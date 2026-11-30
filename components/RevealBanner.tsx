@@ -8,8 +8,8 @@ import { useNow } from './useReveal'
 // The way back into the weekly power-rank reveal: a themed banner on the Power page and a smaller one at the
 // foot of the sidebar. Once a week has unlocked both are buttons that replay it. Before then, from the week's first
 // kickoff to 6 AM Eastern on the Tuesday, they only say when it drops: no ranks, nothing to open. Drawn in the
-// reveal's own language: hairline drafting shapes, a dot grid, the gold crown. Styles and hover motion live in
-// fantasy.css (.ff-rv-banner).
+// reveal's own language: hairline drafting shapes, a dot grid, the gold crown. Styles live in fantasy.css
+// (.ff-rv-banner).
 
 /** The crown's geometry in a 32×24 box, shared with the share card (RevealShare.tsx), which draws it on a canvas. */
 export const CROWN_PATH = 'M5 20V9.5l5.75 4.75L16 6l5.25 8.25L27 9.5V20Z'
@@ -96,11 +96,11 @@ const Move = ({ move, className }: { move: number; className?: string }) => {
   )
 }
 
-/** Hairline drafting shapes for the banner's right side; they move on hover (see fantasy.css). */
+/** Hairline drafting shapes for the banner's right side. */
 const Drafting = ({ rulerOnly }: { /** Just the ruler: for the sidebar card, whose words run the full width. */ rulerOnly?: boolean }) => (
   <svg aria-hidden className="pointer-events-none absolute inset-y-0 right-0 h-full w-[240px] max-w-[60%] overflow-visible" viewBox="0 0 240 76" preserveAspectRatio="xMaxYMid slice">
-    {/* A ruler along the bottom, its ticks sliding on hover. */}
-    <g className="ff-rv-ruler" style={{ '--tx': '-12px' } as CSSProperties}>
+    {/* A ruler along the bottom. */}
+    <g>
       {Array.from({ length: 22 }, (_, i) => (
         <path key={i} className="ff-rv-ink" d={`M${20 + i * 10} ${i % 5 === 0 ? 66 : 70}V74`} />
       ))}
@@ -108,8 +108,8 @@ const Drafting = ({ rulerOnly }: { /** Just the ruler: for the sidebar card, who
     {/* Kept left of the trailing control, so nothing is drawn under its label; phones, with no room beside the
         words, keep only the ruler. */}
     <g className={rulerOnly ? 'hidden' : 'max-sm:hidden'}>
-    <rect className="ff-rv-ink ff-rv-sq" x={40.5} y={14.5} width={28} height={28} />
-    <rect className="ff-rv-ink ff-rv-sq ff-rv-ccw" x={48.5} y={22.5} width={12} height={12} />
+    <rect className="ff-rv-ink" x={40.5} y={14.5} width={28} height={28} />
+    <rect className="ff-rv-ink" x={48.5} y={22.5} width={12} height={12} />
     <path className="ff-rv-ink" d="M0 28.5H40M54.5 42V60" strokeDasharray="2 3" />
     <rect className="ff-rv-ink-fill" x={52.5} y={26.5} width={4} height={4} />
     {/* A small rank trace: up, up, down, up to the top. */}
@@ -141,7 +141,7 @@ const CrownBox = ({ outline }: { outline?: boolean }) => (
   <span className="relative flex h-11 w-11 shrink-0 items-center justify-center border border-ff-accent/50 bg-ff-panel/60">
     <span aria-hidden className="absolute -left-px -top-px h-1.5 w-1.5 border-l border-t border-ff-accent" />
     <span aria-hidden className="absolute -bottom-px -right-px h-1.5 w-1.5 border-b border-r border-ff-accent" />
-    <span className="ff-rv-lift">
+    <span>
       <Crown size={26} outline={outline} />
     </span>
   </span>
@@ -177,7 +177,7 @@ export const PowerBanner = ({ recap, pending, analysis, onOpen }: { recap: Recap
             aria-label={`Replay the week ${recap.week} power rank reveal`}
           >
             <span className="max-sm:hidden">Replay</span> wk {recap.week}
-            <ChevronIcon dir="right" className="ff-rv-nudge" />
+            <ChevronIcon dir="right" />
           </button>
         )}
       </div>
@@ -187,7 +187,6 @@ export const PowerBanner = ({ recap, pending, analysis, onOpen }: { recap: Recap
   const { top, topName, mine } = headline(recap, analysis)
   return (
     <button type="button" onClick={onOpen} className="ff-rv-banner group flex min-h-[72px] w-full items-center gap-3 px-3 py-2.5 text-left sm:gap-4 sm:px-4">
-      <span className="ff-rv-sweep" aria-hidden />
       <Drafting />
       <CrownBox />
       <span className="relative min-w-0 flex-1 leading-tight">
@@ -209,9 +208,9 @@ export const PowerBanner = ({ recap, pending, analysis, onOpen }: { recap: Recap
       </span>
       <span className="relative flex h-8 shrink-0 items-center gap-1.5 border border-ff-accent/60 bg-ff-panel/50 px-2.5 font-mono text-[11px] uppercase tracking-[0.08em] max-sm:hidden">
         Replay
-        <ChevronIcon dir="right" className="ff-rv-nudge" />
+        <ChevronIcon dir="right" />
       </span>
-      <ChevronIcon dir="right" size={14} className="ff-rv-nudge relative sm:hidden" />
+      <ChevronIcon dir="right" size={14} className="relative sm:hidden" />
     </button>
   )
 }
@@ -284,7 +283,7 @@ export const NavBanner = ({
             aria-label={`Replay the week ${recap.week} power rank reveal`}
           >
             Replay wk {recap.week}
-            <ChevronIcon dir="right" size={10} className="ff-rv-nudge" />
+            <ChevronIcon dir="right" size={10} />
           </button>
         )}
       </div>
@@ -299,11 +298,10 @@ export const NavBanner = ({
         // The name starts with the words on the card, so asking for it by what it says (voice control) finds it.
         aria-label={`Wk ${recap.week} power rank: ${mine ? `You're No. ${mine.rankAfter}, ${mine.move === 0 ? 'unchanged' : mine.move > 0 ? `up ${mine.move}` : `down ${-mine.move}`}` : `${topName} is No. 1`}. Replay the reveal.`}
       >
-        <span className="ff-rv-sweep" aria-hidden />
         <Drafting rulerOnly />
         <span className="relative block pr-6 font-mono text-[9.5px] uppercase tracking-[0.1em] text-ff-text2">Wk {recap.week} power rank</span>
         <span className="relative flex min-w-0 items-center gap-2.5">
-          <span className="ff-rv-lift">
+          <span>
             <Crown size={24} />
           </span>
           <span className="min-w-0 flex-1 truncate text-[14px] font-medium leading-tight">
@@ -320,7 +318,7 @@ export const NavBanner = ({
           <span className="min-w-0 truncate">{mine && top && top.rosterId !== mine.rosterId && topName ? `${topName} is No. 1` : 'See how the week moved'}</span>
           <span className="flex shrink-0 items-center gap-1 font-mono text-[10px] uppercase tracking-[0.08em]">
             Replay
-            <ChevronIcon dir="right" size={10} className="ff-rv-nudge" />
+            <ChevronIcon dir="right" size={10} />
           </span>
         </span>
       </button>

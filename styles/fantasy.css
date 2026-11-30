@@ -1048,8 +1048,9 @@ html.ff-page body {
   }
 }
 
-/* Content swapped in place fades up over a quick beat (no travel), so a change never flashes: a phone tab's page, a
-   sheet's first content, a recap panel, a toast. What a sheet shows on a step moves the way the step went: in from
+/* Content swapped in place fades up over a quick beat (no travel), so a change never flashes: a sheet's first
+   content, a recap panel, a toast. A page's tabs swap at once: they are picked too often for any fade to read as
+   anything but delay. What a sheet shows on a step moves the way the step went: in from
    the right going deeper (a player from a team), from the left coming back, like a navigation stack. Keyframes, as
    each runs once on a node that is new; nothing reverses them. Reduced motion keeps the fade and drops the travel. */
 @keyframes ff-fade-in {
@@ -1071,11 +1072,6 @@ html.ff-page body {
 }
 .ff .ff-fade-in {
   animation: ff-fade-in var(--ff-dur-quick) var(--ff-ease-out);
-}
-@media (max-width: 767px) {
-  .ff .ff-page-in {
-    animation: ff-fade-in var(--ff-dur-quick) var(--ff-ease-out);
-  }
 }
 .ff .ff-step-push {
   animation: ff-push var(--ff-dur-panel) var(--ff-ease-out);
@@ -1346,7 +1342,7 @@ html[data-ff-density="comfortable"] .ff .gap-3:not([class*=":gap-"]) { gap: 16px
 }
 
 /* Staggered reveal for the playoff simulator's bracket and story feed, once per run; each item sets its own delay,
-   50ms apart. Opacity and an 8px rise only: a blur on every cell of a bracket costs frames on a phone. */
+   30ms apart and done by 300ms however long the feed runs, so a re-run never holds results back. Opacity and an 8px rise only: a blur on every cell of a bracket costs frames on a phone. */
 @keyframes ff-rise {
   from {
     opacity: 0;
@@ -1645,8 +1641,8 @@ html[data-ff-density="comfortable"] .ff .gap-3:not([class*=":gap-"]) { gap: 16px
 /* ---- Banners ----
  * The Power page's banner and the sidebar's: a quiet raised surface with a hairline all round, a faint dot grid and
  * hairline drafting shapes in the theme's own ink. Colour is left to the crown and the rank arrow. On a pointer that
- * hovers, the shapes come alive: a scan crosses, the squares turn a quarter, the ticks slide, and the crown lifts.
- * A press gives a little on any device. */
+ * hovers, its edge darkens; nothing on it moves, as it sits in the sidebar the pointer crosses all day. A press gives a
+ * little on any device. */
 .ff .ff-rv-banner {
   position: relative;
   isolation: isolate;
@@ -1686,48 +1682,9 @@ html[data-ff-density="comfortable"] .ff .gap-3:not([class*=":gap-"]) { gap: 16px
 .ff .ff-rv-banner .ff-rv-ink-fill {
   fill: rgb(var(--ff-text) / 0.45);
 }
-.ff .ff-rv-banner .ff-rv-sq,
-.ff .ff-rv-banner .ff-rv-ruler,
-.ff .ff-rv-banner .ff-rv-lift,
-.ff .ff-rv-banner .ff-rv-nudge {
-  transform-box: fill-box;
-  transform-origin: center;
-  transition: transform var(--ff-dur-travel) var(--ff-ease-out);
-}
-.ff .ff-rv-banner .ff-rv-sweep {
-  position: absolute;
-  inset: 0 auto 0 0;
-  width: 40%;
-  pointer-events: none;
-  background: linear-gradient(90deg, transparent, rgb(var(--ff-accent) / 0.12) 45%, rgb(var(--ff-accent) / 0.3) 50%, transparent 52%);
-  transform: translateX(-110%);
-  z-index: -1;
-}
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
-  .ff button.ff-rv-banner:hover .ff-rv-sweep {
-    animation: ff-rv-sweep 900ms var(--ff-ease-in-out) both;
-  }
-  .ff button.ff-rv-banner:hover .ff-rv-sq {
-    transform: rotate(90deg);
-  }
-  .ff button.ff-rv-banner:hover .ff-rv-sq.ff-rv-ccw {
-    transform: rotate(-90deg) scale(1.15);
-  }
-  .ff button.ff-rv-banner:hover .ff-rv-ruler {
-    transform: translateX(var(--tx, 8px));
-  }
-  .ff button.ff-rv-banner:hover .ff-rv-lift {
-    transform: translateY(-3px) rotate(-8deg);
-  }
   .ff .ff-rv-replay:hover {
     background-color: rgb(var(--ff-accent) / 0.2);
-  }
-  .ff .ff-rv-replay:hover .ff-rv-nudge,
-  .ff button.ff-rv-banner:hover .ff-rv-nudge {
-    transform: translateX(3px);
-  }
-  .ff button.ff-rv-banner:hover .ff-rv-crown-node {
-    animation: ff-rv-twinkle 700ms var(--ff-ease-in-out) both;
   }
 }
 /* A week on its way: the banner holds still (nothing to open), its crown dashed and unfilled, a cursor blink. */
@@ -1750,16 +1707,6 @@ html[data-ff-density="comfortable"] .ff .gap-3:not([class*=":gap-"]) { gap: 16px
   fill: none;
   stroke: rgb(var(--ff-gold));
   stroke-width: 1;
-}
-@keyframes ff-rv-sweep {
-  to {
-    transform: translateX(300%);
-  }
-}
-@keyframes ff-rv-twinkle {
-  50% {
-    opacity: 0.3;
-  }
 }
 @media (prefers-reduced-motion: reduce) {
   .ff
@@ -2062,7 +2009,7 @@ html[data-ff-density="comfortable"] .ff .gap-3:not([class*=":gap-"]) { gap: 16px
  * Timing is the app's (see "Motion" at the top): the window arrives as a dialog does (panel), the dock as a drawer
  * (travel, drawer curve), steps and cards as small reveals; opened from the keyboard (G) either appears at once
  * ([data-instant]). Two kinds keep their own lengths on the app's curves, as the motion notes allow: the working
- * loops (tick, scan, the log's rule, the mark's twinkle), and a card's landing, one staged sequence of corners,
+ * loops (tick, scan, the mark's twinkle), and a card's landing, one staged sequence of corners,
  * ring and figures counting up (--asgm-count).
  *
  * Surfaces. The conversation groups by space and tone, not by boxes: a card, the work log, a suggestion and a
@@ -2488,9 +2435,10 @@ html:has(.asgm-send[data-state='ready']) .ff .ff-aqua:not(.asgm-send)::after {
   75% { content: '...'; }
 }
 
-/* The work log: a slim strip on the wash. Live, it takes the accent's wash and its rule down the left, a scan runs
-   along its top edge and across the running step; settled, it folds to one line. Its pips count the steps: a square
-   each, the running one ticking in the accent, done ones in the positive ink, a stopped one hollow. */
+/* The work log: a slim strip on the wash. Live, it takes the accent's wash and its rule down the left, and a scan
+   crosses the running step; settled, it folds to one line. Its pips count the steps: a square each, the running one
+   in the accent, done ones in the positive ink, a stopped one hollow. The pips hold still: the open step list under
+   them already ticks and scans for the running step. */
 .ff .asgm-log {
   position: relative;
   background-color: var(--asgm-wash);
@@ -2513,22 +2461,14 @@ html:has(.asgm-send[data-state='ready']) .ff .ff-aqua:not(.asgm-send)::after {
   background: transparent;
   box-shadow: inset 0 0 0 1px rgb(var(--ff-muted));
 }
-/* A new pip fades in; with motion allowed it also scales in, and the running one pulses. Gated by the query rather
-   than overridden under reduced motion, so no selector's weight can let the motion through. */
+/* A new pip fades in; with motion allowed it also scales in. Gated by the query rather than overridden under reduced
+   motion, so no selector's weight can let the motion through. */
 .ff .asgm-pip.is-fresh {
   animation: ff-fade-in var(--ff-dur-quick) var(--ff-ease-out) both;
 }
 @media (prefers-reduced-motion: no-preference) {
   .ff .asgm-pip.is-fresh {
     animation: asgm-pip-in var(--ff-dur-reveal) var(--ff-ease-out) both;
-  }
-  .ff .asgm-pip.is-running {
-    animation: ff-pulse 1s steps(2, jump-none) infinite;
-  }
-  .ff .asgm-pip.is-running.is-fresh {
-    animation:
-      asgm-pip-in var(--ff-dur-reveal) var(--ff-ease-out) both,
-      ff-pulse 1s steps(2, jump-none) var(--ff-dur-reveal) infinite;
   }
 }
 @keyframes asgm-pip-in {
@@ -2576,27 +2516,6 @@ html:has(.asgm-send[data-state='ready']) .ff .ff-aqua:not(.asgm-send)::after {
 }
 .ff .asgm-step .asgm-detail:not(:empty) {
   animation: ff-fade-in var(--ff-dur-quick) var(--ff-ease-out);
-}
-/* The live log's top edge carries a thin scan of its own. */
-.ff .asgm-log.is-live::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 0;
-  height: 1px;
-  background: linear-gradient(90deg, transparent, rgb(var(--ff-accent)) 50%, transparent);
-  background-size: 40% 100%;
-  background-repeat: no-repeat;
-  animation: asgm-rule 1.6s var(--ff-ease-in-out) infinite;
-}
-@keyframes asgm-rule {
-  from {
-    background-position: -40% 0;
-  }
-  to {
-    background-position: 140% 0;
-  }
 }
 /* The steps open and fold on a reveal: the rows' height eases to and from nothing (grid rows, so no height is
    measured). Folded, they are hidden too, from the keyboard and screen readers, once the fold has closed. */
@@ -2705,7 +2624,8 @@ html:has(.asgm-send[data-state='ready']) .ff .ff-aqua:not(.asgm-send)::after {
   }
 }
 
-/* The AI mark turns slowly while the GM works; the badge's corner ticks breathe with it. */
+/* The AI mark turns slowly while the GM works; the badge's corner ticks breathe with it. It holds still under a
+   pointer: the trigger sits in every page's header and takes its hover as a colour change. */
 .ff .asgm-sparkle .asgm-sparkle-a,
 .ff .asgm-sparkle .asgm-sparkle-b {
   transform-box: fill-box;
@@ -2729,12 +2649,6 @@ html:has(.asgm-send[data-state='ready']) .ff .ff-aqua:not(.asgm-send)::after {
 }
 .ff .asgm-badge.is-live > span:not(:last-child) {
   animation: ff-pulse 1.4s steps(2, jump-none) infinite;
-}
-@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
-  .ff .asgm-trigger:hover .asgm-sparkle-a,
-  .ff .asgm-ask:hover .asgm-sparkle-a {
-    animation: asgm-twinkle 900ms var(--ff-ease-in-out) 1;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -2760,7 +2674,6 @@ html:has(.asgm-send[data-state='ready']) .ff .ff-aqua:not(.asgm-send)::after {
     animation: none;
   }
   .ff .asgm-step.is-running::after,
-  .ff .asgm-log.is-live::before,
   .ff .asgm-corner {
     display: none;
   }
