@@ -247,6 +247,8 @@ const AsgmHistory = ({ variant, onBack, onStuck }: { variant: ChatVariant; onBac
                 ref={search}
                 id={ids.search}
                 type="search"
+                enterKeyHint="search"
+                autoCorrect="off"
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
                 onKeyDown={(e) => {

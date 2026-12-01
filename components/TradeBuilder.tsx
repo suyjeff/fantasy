@@ -882,6 +882,7 @@ const SideCard = ({
                 <input
                   type="number"
                   inputMode="numeric"
+                  enterKeyHint="done"
                   min={0}
                   max={left}
                   value={out?.dollars || ''}

@@ -188,6 +188,10 @@ const FreeAgentBrowser = ({ data, analysis, gains, trending }: { data: LeagueDat
         />
         <input
           type="search"
+          enterKeyHint="search"
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Name or team"

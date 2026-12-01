@@ -772,6 +772,7 @@ const Composer = ({ variant, autoFocus, over }: { variant: ChatVariant; autoFocu
                 }
               }}
               placeholder={s.messages.length ? 'Ask a follow-up…' : 'Ask your GM…'}
+              enterKeyHint="send"
               aria-label="Message Assistant GM"
               aria-describedby={hintId}
               maxLength={2000}

@@ -472,7 +472,9 @@ const Shell = (props: ShellProps) => {
             onDismissed={() => setDrawer(false)}
             backdropClassName="bg-black/60"
             panelProps={{ role: 'dialog', 'aria-label': 'Menu' }}
-            panelClassName="ff-drawer h-full w-[86vw] max-w-[320px] shrink-0 border-r border-ff-line bg-ff-panel"
+            // Full height from the notch to the home indicator: its brand row and its foot pad clear of both, and in
+            // landscape it widens by the left inset so the rows keep their width, as the desktop sidebar does.
+            panelClassName="ff-drawer h-full w-[calc(86vw+env(safe-area-inset-left,0px))] max-w-[calc(320px+env(safe-area-inset-left,0px))] shrink-0 border-r border-ff-line bg-ff-panel pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pt-[env(safe-area-inset-top)]"
           >
             <SidebarBody {...props} onNavigate={navigate} onClose={closeDrawer} />
           </SwipeSheet>
