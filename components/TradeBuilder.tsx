@@ -298,8 +298,11 @@ const TeamsSection = ({ deal, update, onView, onClear }: { deal: Deal; update: D
           </button>
         )}
       </div>
-      {open && (
-        <div className="ff-fade-in mt-2.5">
+      {/* Always mounted so it opens by its height and the trade under it moves down instead of jumping (ff-reveal-y);
+          closed, it leaves the tab order. */}
+      <div className={cx('ff-reveal-y', open && 'is-open')}>
+        <div inert={!open}>
+        <div className="pt-2.5">
           <p className="mb-1.5 text-[13px] text-ff-text">{partners.length === 0 ? 'Who are you trading with?' : 'Bring in another team'}</p>
           <ul className="grid grid-cols-2 gap-1.5 sm:grid-cols-3" aria-label="Teams in the league">
             {others.map((t) => (
@@ -322,7 +325,8 @@ const TeamsSection = ({ deal, update, onView, onClear }: { deal: Deal; update: D
             ))}
           </ul>
         </div>
-      )}
+        </div>
+      </div>
     </section>
   )
 }
@@ -467,7 +471,7 @@ const Rosters = ({ deal, update, view, onView }: { deal: Deal; update: DealUpdat
                 </span>
                 {/* A shrunk tab's count, on its face. Accent ink on the panel, outlined: it holds its contrast in every theme. */}
                 {picked > 0 && crowd && !on && (
-                  <span key={picked} aria-hidden className="tb-pop num absolute -bottom-1.5 -right-2 min-w-[16px] border border-ff-accent bg-ff-panel px-[3px] text-center text-[10px] leading-[14px] text-ff-accent md:hidden">
+                  <span key={picked} aria-hidden className={cx(picked === 1 ? 'tb-pop' : 'tb-bump', 'num absolute -bottom-1.5 -right-2 min-w-[16px] border border-ff-accent bg-ff-panel px-[3px] text-center text-[10px] leading-[14px] text-ff-accent md:hidden')}>
                     {picked}
                   </span>
                 )}

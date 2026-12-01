@@ -1,6 +1,6 @@
 # 003 — Count GM card figures without re-rendering React every frame
 
-- **Status**: TODO
+- **Status**: DONE
 - **Commit**: 8d5d9d5
 - **Severity**: MEDIUM
 - **Category**: Performance

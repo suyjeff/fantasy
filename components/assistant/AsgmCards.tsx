@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState, type ReactNode } from 'react'
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { AsgmCard } from '../../lib/assistant'
 import type { Deal } from '../../lib/deal'
 import { useFantasy } from '../FantasyContext'
@@ -19,23 +19,30 @@ import { Badge, DeltaChip, PlayerAvatar, cx, fmt, fmtSigned, pct, reducedMotion 
  *  so it keeps its own length (on the app's ease-out curve) rather than a UI duration. */
 const COUNT_MS = 800
 
-/** A number that counts from `from` to `to` once, when it first shows. */
-export const useTicker = (to: number, from: number, on = true, ms = COUNT_MS) => {
-  const [v, setV] = useState(on && !reducedMotion() ? from : to)
-  useEffect(() => {
-    if (!on || reducedMotion() || from === to) return setV(to)
+/** A figure that counts from `from` to `to` once, when it first shows. Each frame writes the text straight into its
+ *  node, so React renders the figure once rather than every frame while the answer is also streaming in. */
+const Tick = ({ to, from, on, format, ms = COUNT_MS }: { to: number; from: number; on: boolean; format: (n: number) => string; ms?: number }) => {
+  const ref = useRef<HTMLSpanElement>(null)
+  useLayoutEffect(() => {
+    // The text node React rendered, written in place so React's own reference to it stays good.
+    const el = ref.current?.firstChild
+    if (!el || !on || reducedMotion() || from === to) return
     let raf = 0
     const t0 = performance.now()
     const step = (t: number) => {
       const k = Math.min(1, (t - t0) / ms)
       // Ease out: quick off the mark, settling onto the figure.
-      setV(from + (to - from) * (1 - (1 - k) ** 3))
+      el.nodeValue = format(from + (to - from) * (1 - (1 - k) ** 3))
       if (k < 1) raf = requestAnimationFrame(step)
     }
+    el.nodeValue = format(from)
     raf = requestAnimationFrame(step)
-    return () => cancelAnimationFrame(raf)
-  }, [to, from, on, ms])
-  return v
+    return () => {
+      cancelAnimationFrame(raf)
+      el.nodeValue = format(to)
+    }
+  }, [to, from, on, ms]) // eslint-disable-line react-hooks/exhaustive-deps
+  return <span ref={ref}>{format(to)}</span>
 }
 
 /** Registration marks at the four corners; they close in as the card lands. */
@@ -105,7 +112,6 @@ const PlayersCard = ({ card }: { card: Extract<AsgmCard, { kind: 'players' }> })
 
 const LineupCard = ({ card, fresh }: { card: Extract<AsgmCard, { kind: 'lineup' }>; fresh: boolean }) => {
   const { data } = useFantasy()
-  const total = useTicker(card.total.after, card.total.before, fresh)
   const gain = card.total.after - card.total.before
   return (
     <>
@@ -117,7 +123,7 @@ const LineupCard = ({ card, fresh }: { card: Extract<AsgmCard, { kind: 'lineup' 
             <span className="num text-[13px] text-ff-muted line-through decoration-ff-muted/50">{fmt(card.total.before)}</span>
             <span aria-hidden className="font-mono text-[11px] text-ff-muted">→</span>
             <span className="sr-only"> to </span>
-            <span className="num text-[24px] font-semibold leading-none tracking-[-0.02em] text-ff-text">{fmt(total)}</span>
+            <span className="num text-[24px] font-semibold leading-none tracking-[-0.02em] text-ff-text"><Tick to={card.total.after} from={card.total.before} on={fresh} format={fmt} /></span>
           </div>
         </div>
         <DeltaChip value={gain} suffix={<span className="ml-0.5 text-[9.5px]">pts</span>} title="Projected points gained by the changes" />
@@ -201,7 +207,6 @@ const TradeCardView = ({ card, onOpen }: { card: Extract<AsgmCard, { kind: 'trad
 }
 
 const OddsRow = ({ label, before, after, fresh, wide }: { label: ReactNode; before?: number; after: number; fresh: boolean; /** Some row has a before: every row keeps room for the change. */ wide: boolean }) => {
-  const v = useTicker(after, before ?? 0, fresh)
   const [grown, setGrown] = useState(!fresh || reducedMotion())
   useEffect(() => {
     if (grown) return
@@ -218,7 +223,7 @@ const OddsRow = ({ label, before, after, fresh, wide }: { label: ReactNode; befo
         {before != null && <span className="absolute -inset-y-1 w-px bg-ff-text2" style={{ left: `${Math.max(0, Math.min(1, before)) * 100}%` }} title="Before" />}
       </span>
       <span className={cx('asgm-odds-figs flex items-baseline justify-end gap-1.5', wide && 'w-[84px]')}>
-        <span className="num w-10 text-right text-[13px] font-medium text-ff-text">{pct(v)}</span>
+        <span className="num w-10 text-right text-[13px] font-medium text-ff-text"><Tick to={after} from={before ?? 0} on={fresh} format={pct} /></span>
         {before != null && (
           <span className={cx('num w-8 text-right text-[10.5px]', d > 0 ? 'text-ff-pos' : d < 0 ? 'text-ff-neg' : 'text-ff-muted')}>
             {d > 0 ? `+${d}` : d < 0 ? `−${-d}` : '±0'}

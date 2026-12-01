@@ -383,10 +383,12 @@ const Shell = (props: ShellProps) => {
   }
   // Folding the sidebar moves the page at once (padding, so it lays out once, not every frame), then slides the
   // page from where it was to where it now is, on the sidebar's own curve and timing (a panel on the drawer curve),
-  // so the two travel together. From the keyboard ([) all of it happens at once.
+  // so the two travel together. A fold asked for mid-way turns the page around from where it is drawn, as the
+  // sidebar's own transition does. From the keyboard ([) all of it happens at once.
   const shell = useRef<HTMLDivElement>(null)
   const page = useRef<HTMLDivElement>(null)
   const wasOpen = useRef(sidebarOpen)
+  const slide = useRef<Animation | null>(null)
   useLayoutEffect(() => {
     if (wasOpen.current === sidebarOpen) return
     wasOpen.current = sidebarOpen
@@ -394,6 +396,8 @@ const Shell = (props: ShellProps) => {
     const main = el?.parentElement
     if (phone || !el || !main || reducedMotion()) return
     if (byKeyboard()) {
+      slide.current?.cancel()
+      slide.current = null
       const root = shell.current
       root?.setAttribute('data-instant', '')
       void root?.offsetWidth
@@ -404,7 +408,14 @@ const Shell = (props: ShellProps) => {
     // A page narrower than the window sits centred, so it moves half the sidebar's width, not all of it.
     const left = (pad: number) => pad + Math.max(0, (main.clientWidth - pad - max) / 2)
     const dx = left(sidebarOpen ? 0 : 220) - left(sidebarOpen ? 220 : 0)
-    el.animate([{ transform: `translateX(${dx}px)` }, { transform: 'none' }], { duration: motionMs('panel'), easing: motionToken('ease-drawer') })
+    // Where the page is drawn now, if it is still sliding from the last fold: read before that slide is cancelled.
+    const prev = slide.current
+    const drawn = prev && prev.playState === 'running' ? new DOMMatrix(getComputedStyle(el).transform).m41 : 0
+    prev?.cancel()
+    slide.current = null
+    const from = dx + drawn
+    if (Math.abs(from) < 0.5) return
+    slide.current = el.animate([{ transform: `translateX(${from}px)` }, { transform: 'none' }], { duration: motionMs('panel'), easing: motionToken('ease-drawer') })
   }, [sidebarOpen, phone])
   const leagueName = leagues.find((l) => l.id === leagueId)?.name
 
@@ -470,7 +481,7 @@ const Shell = (props: ShellProps) => {
 
       <main className={cx('max-w-full overflow-x-clip pt-[var(--ff-top)] md:pt-0', sidebarOpen && 'md:pl-[calc(220px+env(safe-area-inset-left))]')}>
         <PhoneBarContext.Provider value={setBar}>
-          <div ref={page} className={cx('ff-gutter mx-auto', section === 'gm' ? 'pb-[calc(48px+env(safe-area-inset-bottom)+10px)] md:pb-2' : 'pb-24 md:pb-12', section === 'dash' ? 'max-w-none' : 'max-w-[1440px]')}>{children}</div>
+          <div ref={page} data-page="" className={cx('ff-gutter mx-auto', section === 'gm' ? 'pb-[calc(48px+env(safe-area-inset-bottom)+10px)] md:pb-2' : 'pb-24 md:pb-12', section === 'dash' ? 'max-w-none' : 'max-w-[1440px]')}>{children}</div>
         </PhoneBarContext.Provider>
       </main>
 

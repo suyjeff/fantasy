@@ -278,16 +278,30 @@ const Body = ({ state, set, api, trade, layout, titleId, onMinimize, onClose }: 
             onMinimize={onMinimize}
             onClose={onClose}
           />
-          {notice}
+          <NoticeSlot>{notice}</NoticeSlot>
         </>
       }
     />
   )
 }
 
+/**
+ * Where the undo strip sits: it opens by its height and folds away the same way (ff-reveal-y, 160ms), so the builder
+ * under it moves instead of jumping 44px. While it folds it keeps showing the notice it had, and leaves the tab order.
+ */
+const NoticeSlot = ({ children }: { children: ReactNode }) => {
+  const last = useRef<ReactNode>(null)
+  if (children) last.current = children
+  return (
+    <div className={cx('ff-reveal-y shrink-0', !!children && 'is-open')}>
+      <div inert={!children}>{children ?? last.current}</div>
+    </div>
+  )
+}
+
 /** A strip under the builder's header: what just happened, the way back, and × to let it be. */
 const UndoNotice = ({ text, detail, action, onAction, onDismiss }: { text: string; detail: string | null; action: string; onAction: () => void; onDismiss: () => void }) => (
-  <div className="ff-fade-in flex min-h-11 shrink-0 items-center gap-2 border-b border-ff-line bg-ff-sunken pl-3 md:pl-4">
+  <div className="flex min-h-11 shrink-0 items-center gap-2 border-b border-ff-line bg-ff-sunken pl-3 md:pl-4">
     <p className="min-w-0 flex-1 truncate text-[12.5px] text-ff-text2">
       <span className="text-ff-text">{text}</span>
       {detail && <span className="font-mono text-[11px] text-ff-muted"> · {detail}</span>}

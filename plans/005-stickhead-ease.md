@@ -1,6 +1,6 @@
 # 005 — Use the house colour curve on the sticky header
 
-- **Status**: TODO
+- **Status**: DONE
 - **Commit**: 8d5d9d5
 - **Severity**: LOW
 - **Category**: Cohesion & tokens

@@ -1,6 +1,6 @@
 # 006 — Keep the trade builder's tab count visible while it changes
 
-- **Status**: TODO
+- **Status**: DONE
 - **Commit**: 8d5d9d5
 - **Severity**: LOW
 - **Category**: Interruptibility

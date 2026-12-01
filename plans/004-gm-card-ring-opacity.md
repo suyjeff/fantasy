@@ -1,6 +1,6 @@
 # 004 — Settle the GM card's ring by opacity, not box-shadow
 
-- **Status**: TODO
+- **Status**: DONE
 - **Commit**: 8d5d9d5
 - **Severity**: LOW
 - **Category**: Performance

@@ -1,6 +1,6 @@
 # 001 — Make the page's slide follow the sidebar when the fold is re-toggled mid-way
 
-- **Status**: TODO
+- **Status**: DONE
 - **Commit**: 8d5d9d5
 - **Severity**: MEDIUM
 - **Category**: Interruptibility

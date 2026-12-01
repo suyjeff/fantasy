@@ -1,6 +1,6 @@
 # 002 — Move the GM's running-step scan off the paint path
 
-- **Status**: TODO
+- **Status**: DONE
 - **Commit**: 8d5d9d5
 - **Severity**: MEDIUM
 - **Category**: Performance

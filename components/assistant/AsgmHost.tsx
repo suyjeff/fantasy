@@ -3,7 +3,7 @@ import { useFantasy } from '../FantasyContext'
 import { useModal } from '../Sheet'
 import SwipeSheet, { type SwipeSheetHandle } from '../SwipeSheet'
 import { useTradeDock } from '../TradeDock'
-import { byKeyboard, useMedia, usePhone } from '../ui'
+import { byKeyboard, motionMs, motionToken, reducedMotion, useMedia, usePhone } from '../ui'
 import { AsgmChat } from './AsgmChat'
 import { useAsgm, useAsgmContext, useAsgmControl } from './AsgmProvider'
 import { sectionContext } from './contexts'
@@ -82,23 +82,63 @@ const Float = ({ close, onDock, onExpand }: { close: () => void; onDock?: () => 
   )
 }
 
+/** Makes or gives back the dock's room (`change`), laid out once, then slides the page from where it was drawn to its
+ *  new place on the dock's own timing. Only a page narrower than its column moves sideways (a centred one, on a very
+ *  wide screen); a page that fills it just takes its new width. */
+const shiftPage = (change: () => void, ms: number, instant: boolean) => {
+  const page = document.querySelector<HTMLElement>('[data-page]')
+  const was = page?.getBoundingClientRect().left
+  change()
+  if (!page || was == null || instant || reducedMotion()) return
+  const dx = was - page.getBoundingClientRect().left
+  if (Math.abs(dx) < 1) return
+  page.animate([{ transform: `translateX(${dx}px)` }, { transform: 'none' }], { duration: ms, easing: motionToken('ease-drawer') })
+}
+
 const Dock = ({ close, onDock, onExpand }: { close: () => void; onDock: () => void; onExpand: () => void }) => {
   const panel = useRef<HTMLElement>(null)
   const titleId = useId()
   const instant = useInstant()
+  const leaving = useRef<number | null>(null)
   useGiveBack(panel)
-  useEscape(panel, close)
-  // The page makes room: everything in it moves over by the panel's width, laid out once (not every frame).
+  // The page makes room: everything in it moves over by the panel's width, laid out once (not every frame). The dock
+  // is a transition from the off-screen state its first paint commits to [data-open], like every panel
+  // (styles/fantasy.css, .asgm-dock), so a close mid-arrival turns it around from where it is.
   useLayoutEffect(() => {
     const root = document.documentElement
-    root.dataset.asgmDock = ''
+    shiftPage(() => (root.dataset.asgmDock = ''), motionMs('travel'), !!instant)
+    const el = panel.current
+    if (el) {
+      void el.offsetWidth
+      el.setAttribute('data-open', '')
+      // Opened from the keyboard it is there at once; a later close by pointer still slides.
+      if (instant) {
+        void el.offsetWidth
+        el.removeAttribute('data-instant')
+      }
+    }
     return () => {
       delete root.dataset.asgmDock
     }
-  }, [])
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => window.clearTimeout(leaving.current ?? undefined), [])
+  // Closed by pointer, it leaves by the edge it came in from, a step quicker than it arrived, and the page takes its
+  // room back as it goes. From the keyboard (Escape) it goes at once.
+  const leave = () => {
+    const el = panel.current
+    if (leaving.current != null) return
+    if (!el || byKeyboard()) return close()
+    // Its width comes from the page's dock attribute, which goes now: hold the width it has for the way out.
+    el.style.width = `${el.offsetWidth}px`
+    el.removeAttribute('data-open')
+    el.setAttribute('data-leaving', '')
+    shiftPage(() => delete document.documentElement.dataset.asgmDock, motionMs('panel'), false)
+    leaving.current = window.setTimeout(close, motionMs('panel'))
+  }
+  useEscape(panel, leave)
   return (
     <aside ref={panel} data-asgm="" aria-labelledby={titleId} data-instant={instant} className="asgm-dock fixed bottom-0 right-0 top-0 z-[32] flex flex-col bg-ff-panel pr-[env(safe-area-inset-right)]">
-      <AsgmChat variant="dock" titleId={titleId} onClose={close} onDock={onDock} onExpand={onExpand} />
+      <AsgmChat variant="dock" titleId={titleId} onClose={leave} onDock={onDock} onExpand={onExpand} />
     </aside>
   )
 }

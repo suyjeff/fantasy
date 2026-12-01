@@ -143,7 +143,7 @@
   .ff .ff-stickhead {
     transition-property: background-color, box-shadow;
     transition-duration: var(--ff-dur-quick);
-    transition-timing-function: ease-out;
+    transition-timing-function: ease;
   }
 }
 /* Forced colours drop box-shadow: a real rule takes the hairline's place, in the strip's own last pixel. */
@@ -1929,6 +1929,15 @@ html[data-ff-density="comfortable"] .ff .gap-3:not([class*=":gap-"]) { gap: 16px
 .ff .tb-pop {
   animation: tb-pop var(--ff-dur-reveal) var(--ff-ease-out);
 }
+/* A count that changes after it first showed: a bump with no fade, so the number never blanks between adds. */
+@keyframes tb-bump {
+  from {
+    transform: scale(0.9);
+  }
+}
+.ff .tb-bump {
+  animation: tb-bump var(--ff-dur-reveal) var(--ff-ease-out);
+}
 .ff .tb-mini {
   animation: tb-mini-in var(--ff-dur-reveal) var(--ff-ease-out);
 }
@@ -1989,7 +1998,7 @@ html[data-ff-density="comfortable"] .ff .gap-3:not([class*=":gap-"]) { gap: 16px
   outline-offset: -2px;
 }
 @media (prefers-reduced-motion: reduce) {
-  .ff :is(.tb-slide-next, .tb-slide-prev) {
+  .ff :is(.tb-slide-next, .tb-slide-prev, .tb-bump) {
     animation: none;
   }
   .ff :is(.tb-pop, .tb-mini) {
@@ -2246,7 +2255,10 @@ html:has(.asgm-send[data-state='ready']) .ff .ff-aqua:not(.asgm-send)::after {
   scale: none;
 }
 
-/* The window rises out of its corner; the dock slides in from the edge. */
+/* The window rises out of its corner. The dock is a transition, like the side sheet: off the right edge until its
+   first paint commits, then [data-open] (AsgmHost Dock) brings it in on the travel timing and drawer curve; closed by
+   pointer ([data-leaving]) it goes back out the same edge a step quicker and stops taking clicks. A close mid-arrival
+   turns it around from where it is. */
 @keyframes asgm-float-in {
   from {
     opacity: 0;
@@ -2254,20 +2266,26 @@ html:has(.asgm-send[data-state='ready']) .ff .ff-aqua:not(.asgm-send)::after {
     filter: blur(4px);
   }
 }
-@keyframes asgm-dock-in {
-  from {
-    transform: translateX(100%);
-  }
-}
 .ff .asgm-float {
   transform-origin: 100% 100%;
   animation: asgm-float-in var(--ff-dur-panel) var(--ff-ease-out);
 }
 .ff .asgm-dock {
-  animation: asgm-dock-in var(--ff-dur-travel) var(--ff-ease-drawer);
+  transform: translateX(100%);
+  transition: transform var(--ff-dur-travel) var(--ff-ease-drawer);
 }
-.ff :is(.asgm-float, .asgm-dock)[data-instant] {
+.ff .asgm-dock[data-open] {
+  transform: none;
+}
+.ff .asgm-dock[data-leaving] {
+  transition-duration: var(--ff-dur-panel);
+  pointer-events: none;
+}
+.ff .asgm-float[data-instant] {
   animation: none;
+}
+.ff .asgm-dock[data-instant] {
+  transition: none;
 }
 
 /* Something arriving in the conversation once (the welcome's parts, a question as it is sent, a reply's footer): it
@@ -2490,18 +2508,21 @@ html:has(.asgm-send[data-state='ready']) .ff .ff-aqua:not(.asgm-send)::after {
 .ff .asgm-step.is-running::after {
   content: '';
   position: absolute;
-  inset: 0;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 220%;
   pointer-events: none;
   background: linear-gradient(90deg, transparent, rgb(var(--ff-accent) / 0.08) 45%, rgb(var(--ff-accent) / 0.14) 50%, transparent 58%);
-  background-size: 220% 100%;
+  /* Moved by transform, so the sweep never repaints the row (the row clips it). */
   animation: asgm-scan 1.3s linear infinite;
 }
 @keyframes asgm-scan {
   from {
-    background-position: 160% 0;
+    transform: translateX(-60%);
   }
   to {
-    background-position: -60% 0;
+    transform: translateX(15%);
   }
 }
 .ff .asgm-step.is-fresh {
@@ -2561,9 +2582,17 @@ html:has(.asgm-send[data-state='ready']) .ff .ff-aqua:not(.asgm-send)::after {
 /* A card landing: it rises in out of a soft blur, its corners close in from outside, and a ring settles from the
    accent to nothing. */
 .ff .asgm-card.is-fresh {
-  animation:
-    asgm-card-in var(--ff-dur-travel) var(--ff-ease-out) var(--d, 0ms) both,
-    asgm-card-settle calc(var(--asgm-count) + 300ms) var(--ff-ease-out) var(--d, 0ms) both;
+  animation: asgm-card-in var(--ff-dur-travel) var(--ff-ease-out) var(--d, 0ms) both;
+}
+/* The ring is drawn once and faded by opacity, so the settle never repaints the card. */
+.ff .asgm-card.is-fresh::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  box-shadow: inset 0 0 0 1px rgb(var(--ff-accent) / 0.7);
+  opacity: 0;
+  animation: asgm-card-settle calc(var(--asgm-count) + 300ms) var(--ff-ease-out) var(--d, 0ms) both;
 }
 @keyframes asgm-card-in {
   from {
@@ -2574,10 +2603,10 @@ html:has(.asgm-send[data-state='ready']) .ff .ff-aqua:not(.asgm-send)::after {
 }
 @keyframes asgm-card-settle {
   from {
-    box-shadow: inset 0 0 0 1px rgb(var(--ff-accent) / 0.7);
+    opacity: 1;
   }
   to {
-    box-shadow: inset 0 0 0 1px rgb(var(--ff-accent) / 0);
+    opacity: 0;
   }
 }
 .ff .asgm-corner {
@@ -2656,7 +2685,12 @@ html:has(.asgm-send[data-state='ready']) .ff .ff-aqua:not(.asgm-send)::after {
     animation-name: ff-fade-in;
   }
   .ff .asgm-dock {
-    animation: ff-fade-in var(--ff-dur-panel) var(--ff-ease-out);
+    transform: none;
+    opacity: 0;
+    transition: opacity var(--ff-dur-panel) var(--ff-ease-out);
+  }
+  .ff .asgm-dock[data-open] {
+    opacity: 1;
   }
   .ff :is(.asgm-card.is-fresh, .asgm-step.is-fresh) {
     animation: ff-fade-in var(--ff-dur-quick) var(--ff-ease-out) var(--d, 0ms) both;
@@ -2674,6 +2708,7 @@ html:has(.asgm-send[data-state='ready']) .ff .ff-aqua:not(.asgm-send)::after {
     animation: none;
   }
   .ff .asgm-step.is-running::after,
+  .ff .asgm-card.is-fresh::after,
   .ff .asgm-corner {
     display: none;
   }
