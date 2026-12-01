@@ -53,3 +53,19 @@ Needs a real phone:
 - The backdrop follows the sheet from a scroll listener (main thread). It matched exactly here; if a device recording shows it trailing while the page is busy, move it to a scroll-driven animation (`animation-timeline`) with the listener as fallback.
 - Tap-to-sheet latency is the content render (217ms at 4×). Not a dropped frame, but felt as a delay on a slow phone.
 - Safe areas, keyboard return labels, and the strip's feel under a real thumb.
+
+## 5. Review
+
+`make-interfaces-feel-better` (full): one finding, fixed: the players search was 32px tall on phones (the free-agent
+search is 40px). `code-review` found seven; all fixed:
+
+- Roster strip slid sideways on every open: it now starts on the shown roster (instant), sliding only for a tab tap.
+- Roster strip was as tall as the longest roster: it now takes the shown roster's height.
+- Touch tablets (≥768px) had lost the roster swipe: the strip renders for any coarse pointer.
+- A roster swiped into view ignored taps until the debounce: the landing is taken from `scrollsnapchange` after a touch.
+  Found while verifying: that event also fires for programmatic scrolls and could name the roster being left, so it
+  is only trusted after a finger.
+- GM dock reopened during its 200ms exit closed anyway: the conversation now closes at once and the host keeps the
+  dock for its exit, so a reopen turns it around.
+- GM card figure could stick on a stale value when a count was cut short: the cleanup writes the current figure.
+- Search fields had `rounded-sm` against the square-corner house style.

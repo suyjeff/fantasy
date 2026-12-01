@@ -20,7 +20,7 @@ import { AddIcon, ChevronIcon, TradeIcon } from './icons'
 import { Disclosure } from './Disclosure'
 import PlayerName from './PlayerName'
 import TeamName from './TeamName'
-import { Avatar, Button, Dropdown, PlayerAvatar, WeekBars, cx, fmt, fmtSigned, pct, playerImage, reducedMotion, byKeyboard, usePhone } from './ui'
+import { Avatar, Button, Dropdown, PlayerAvatar, WeekBars, cx, fmt, fmtSigned, pct, playerImage, reducedMotion, byKeyboard, useMedia, usePhone } from './ui'
 import { MAX_DEAL_TEAMS } from '../workers/grades/src/tradeLink'
 import { AskGm } from './assistant/AsgmButtons'
 
@@ -381,7 +381,7 @@ const RosterRow = React.memo(function RosterRow({
 
 /**
  * The rosters, one team at a time, behind large tabs fused into the top of the list. Changing team slides the list
- * the way the tabs went. On a phone the rosters sit side by side in a strip that scrolls sideways and snaps a roster
+ * the way the tabs went. On a touch screen the rosters sit side by side in a strip that scrolls sideways and snaps a roster
  * at a time, so a swipe is the browser's own scroll: the list follows the finger, a flick carries on with its speed,
  * and one caught mid-slide stops where it is held. A tab tap scrolls the strip there (at once from the keyboard). The list is one column at every width: two
  * columns under two tabs read as one roster per tab, so the column under "You" looked like the partner's players.
@@ -399,10 +399,13 @@ const Rosters = ({ deal, update, view, onView }: { deal: Deal; update: DealUpdat
     setDir(byKeyboard() ? 0 : deal.teams.indexOf(t) > deal.teams.indexOf(shown) ? 1 : -1)
     onView(t)
   }
-  const phone = usePhone()
+  // Any touch screen swipes (a tablet's too); a phone is also where the strip is the only way the rosters lay out.
+  const coarse = useMedia('(pointer: coarse)')
+  const swipe = usePhone() || coarse
   const strip = useRef<HTMLDivElement>(null)
-  // The strip lands on a roster: that team becomes the tab. Settled by scrollend where there is one, else once the
-  // scroll has been still for a beat; the tab never changes mid-swipe, so nothing re-renders while the finger moves.
+  // The strip lands on a roster: that team becomes the tab. Taken from where the browser says the swipe will snap
+  // (scrollsnapchange), so the roster coming in takes taps the moment the finger lifts; else at scrollend, else once
+  // the scroll has been still for a beat. The tab never changes mid-swipe, so nothing re-renders while the finger moves.
   const fromStrip = useRef(false)
   const latest = useRef({ shown, teams: deal.teams, onView })
   latest.current = { shown, teams: deal.teams, onView }
@@ -410,30 +413,47 @@ const Rosters = ({ deal, update, view, onView }: { deal: Deal; update: DealUpdat
     const el = strip.current
     if (!el) return
     let timer = 0
-    // A finger resting on the strip mid-swipe is not a landing, however long it rests.
+    // A finger resting on the strip mid-swipe is not a landing, however long it rests. The snap the browser announces
+    // is only taken after a finger: it also fires for the strip's own scrolls (placing it, following a tab), where it
+    // can name the roster being left.
     let held = false
-    const settle = () => {
+    let touched = false
+    const settleTo = (i: number) => {
       window.clearTimeout(timer)
       if (held) return
       const { shown, teams, onView } = latest.current
-      const t = teams[Math.round(el.scrollLeft / Math.max(1, el.clientWidth))]
+      const t = teams[i]
       if (t != null && t !== shown) {
         fromStrip.current = true
         setDir(0)
         onView(t)
       }
     }
+    const settle = () => {
+      settleTo(Math.round(el.scrollLeft / Math.max(1, el.clientWidth)))
+      if (!held) touched = false
+    }
+    const onSnap = (e: Event) => {
+      if (!touched) return
+      const target = (e as Event & { snapTargetInline?: Element | null }).snapTargetInline
+      const i = target ? Array.prototype.indexOf.call(el.children, target) : -1
+      if (i >= 0) settleTo(i)
+    }
     const onScroll = () => {
       window.clearTimeout(timer)
       timer = window.setTimeout(settle, 120)
     }
-    const down = () => (held = true)
+    const down = () => {
+      held = true
+      touched = true
+    }
     const up = () => {
       held = false
       onScroll()
     }
     el.addEventListener('scroll', onScroll, { passive: true })
     el.addEventListener('scrollend', settle)
+    el.addEventListener('scrollsnapchange', onSnap)
     el.addEventListener('touchstart', down, { passive: true })
     el.addEventListener('touchend', up, { passive: true })
     el.addEventListener('touchcancel', up, { passive: true })
@@ -441,22 +461,40 @@ const Rosters = ({ deal, update, view, onView }: { deal: Deal; update: DealUpdat
       window.clearTimeout(timer)
       el.removeEventListener('scroll', onScroll)
       el.removeEventListener('scrollend', settle)
+      el.removeEventListener('scrollsnapchange', onSnap)
       el.removeEventListener('touchstart', down)
       el.removeEventListener('touchend', up)
       el.removeEventListener('touchcancel', up)
     }
-  }, [phone, deal.teams.length > 1]) // eslint-disable-line react-hooks/exhaustive-deps
-  // The tab changed some other way (a tap, the keyboard, a team joining): bring its roster into the strip. Already
-  // there after a swipe, so this does nothing then.
+  }, [swipe, deal.teams.length > 1]) // eslint-disable-line react-hooks/exhaustive-deps
+  // The tab changed some other way (a tap, the keyboard, a team joining): bring its roster into the strip, sliding
+  // there from a tap. A strip that has just appeared starts on it, with no slide. Already there after a swipe.
+  const placed = useRef<HTMLElement | null>(null)
   useLayoutEffect(() => {
     const el = strip.current
     const swiped = fromStrip.current
     fromStrip.current = false
+    const fresh = placed.current !== el
+    placed.current = el
     if (!el || swiped) return
     const left = deal.teams.indexOf(shown) * el.clientWidth
     if (Math.abs(el.scrollLeft - left) < 1) return
-    el.scrollTo({ left, behavior: dir === 0 || reducedMotion() ? 'auto' : 'smooth' })
-  }, [shown, deal.teams.length, phone]) // eslint-disable-line react-hooks/exhaustive-deps
+    el.scrollTo({ left, behavior: fresh || dir === 0 || reducedMotion() ? 'auto' : 'smooth' })
+  }, [shown, deal.teams.length, swipe]) // eslint-disable-line react-hooks/exhaustive-deps
+  // The strip is as tall as the roster on show, not the longest one beside it, so no list sits over empty panel.
+  useLayoutEffect(() => {
+    const el = strip.current
+    if (!el) return
+    const fit = () => {
+      const { shown, teams } = latest.current
+      const list = el.children[teams.indexOf(shown)] as HTMLElement | undefined
+      if (list) el.style.height = `${list.offsetHeight}px`
+    }
+    fit()
+    const ro = new ResizeObserver(fit)
+    for (const list of Array.from(el.children)) ro.observe(list)
+    return () => ro.disconnect()
+  }, [shown, deal.teams.length, swipe])
   const toggle = useMemo(() => (id: string) => update((d) => togglePlayer(d, id, rosters, me)), [update, rosters, me])
   const tabs = useRef<HTMLDivElement>(null)
   // The tabs' keys (arrows wrap, Home and End jump). Handled keys never fall through to scrolling, which on a phone
@@ -548,7 +586,7 @@ const Rosters = ({ deal, update, view, onView }: { deal: Deal; update: DealUpdat
       >
         {single ? (
           <p className="px-3 py-6 text-center text-[12.5px] text-ff-muted">Pick a partner above and their roster opens here beside yours.</p>
-        ) : phone ? (
+        ) : swipe ? (
           // Sideways overscroll stays in the strip, so a swipe past the first roster is never the browser's back.
           <div ref={strip} className="flex snap-x snap-mandatory items-start overflow-x-auto overflow-y-hidden overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {deal.teams.map((t) => (

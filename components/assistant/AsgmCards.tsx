@@ -23,6 +23,10 @@ const COUNT_MS = 800
  *  node, so React renders the figure once rather than every frame while the answer is also streaming in. */
 const Tick = ({ to, from, on, format, ms = COUNT_MS }: { to: number; from: number; on: boolean; format: (n: number) => string; ms?: number }) => {
   const ref = useRef<HTMLSpanElement>(null)
+  // The figure as this render has it, for a count cut short: React writes text only when it changes, so a count
+  // stopped mid-way (its card no longer fresh, the same figure) would otherwise leave its last frame showing.
+  const final = useRef('')
+  final.current = format(to)
   useLayoutEffect(() => {
     // The text node React rendered, written in place so React's own reference to it stays good.
     const el = ref.current?.firstChild
@@ -39,7 +43,7 @@ const Tick = ({ to, from, on, format, ms = COUNT_MS }: { to: number; from: numbe
     raf = requestAnimationFrame(step)
     return () => {
       cancelAnimationFrame(raf)
-      el.nodeValue = format(to)
+      el.nodeValue = final.current
     }
   }, [to, from, on, ms]) // eslint-disable-line react-hooks/exhaustive-deps
   return <span ref={ref}>{format(to)}</span>

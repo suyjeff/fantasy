@@ -95,11 +95,24 @@ const shiftPage = (change: () => void, ms: number, instant: boolean) => {
   page.animate([{ transform: `translateX(${dx}px)` }, { transform: 'none' }], { duration: ms, easing: motionToken('ease-drawer') })
 }
 
-const Dock = ({ close, onDock, onExpand }: { close: () => void; onDock: () => void; onExpand: () => void }) => {
+const Dock = ({
+  close,
+  leaving,
+  onLeave,
+  onDock,
+  onExpand,
+}: {
+  close: () => void
+  /** Closed by pointer and on its way out; the host keeps it for the exit, and an open meanwhile turns it around. */
+  leaving: boolean
+  /** Close by pointer: the host closes the conversation at once and keeps the dock while it leaves. */
+  onLeave: () => void
+  onDock: () => void
+  onExpand: () => void
+}) => {
   const panel = useRef<HTMLElement>(null)
   const titleId = useId()
   const instant = useInstant()
-  const leaving = useRef<number | null>(null)
   useGiveBack(panel)
   // The page makes room: everything in it moves over by the panel's width, laid out once (not every frame). The dock
   // is a transition from the off-screen state its first paint commits to [data-open], like every panel
@@ -121,20 +134,36 @@ const Dock = ({ close, onDock, onExpand }: { close: () => void; onDock: () => vo
       delete root.dataset.asgmDock
     }
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => () => window.clearTimeout(leaving.current ?? undefined), [])
   // Closed by pointer, it leaves by the edge it came in from, a step quicker than it arrived, and the page takes its
-  // room back as it goes. From the keyboard (Escape) it goes at once.
+  // room back as it goes. The conversation is closed from the start, so anything that opens it again in that moment
+  // (a click on Ask, the header's button) brings the dock back from where it is. From the keyboard (Escape) it goes
+  // at once.
   const leave = () => {
-    const el = panel.current
-    if (leaving.current != null) return
-    if (!el || byKeyboard()) return close()
-    // Its width comes from the page's dock attribute, which goes now: hold the width it has for the way out.
-    el.style.width = `${el.offsetWidth}px`
-    el.removeAttribute('data-open')
-    el.setAttribute('data-leaving', '')
-    shiftPage(() => delete document.documentElement.dataset.asgmDock, motionMs('panel'), false)
-    leaving.current = window.setTimeout(close, motionMs('panel'))
+    if (!panel.current || byKeyboard()) return close()
+    onLeave()
   }
+  const first = useRef(true)
+  useLayoutEffect(() => {
+    if (first.current) {
+      first.current = false
+      return
+    }
+    const el = panel.current
+    if (!el) return
+    const root = document.documentElement
+    if (leaving) {
+      // Its width comes from the page's dock attribute, which goes now: hold the width it has for the way out.
+      el.style.width = `${el.offsetWidth}px`
+      el.removeAttribute('data-open')
+      el.setAttribute('data-leaving', '')
+      shiftPage(() => delete root.dataset.asgmDock, motionMs('panel'), false)
+    } else {
+      el.removeAttribute('data-leaving')
+      shiftPage(() => (root.dataset.asgmDock = ''), motionMs('travel'), false)
+      el.style.width = ''
+      el.setAttribute('data-open', '')
+    }
+  }, [leaving])
   useEscape(panel, leave)
   return (
     <aside ref={panel} data-asgm="" aria-labelledby={titleId} data-instant={instant} className="asgm-dock fixed bottom-0 right-0 top-0 z-[32] flex flex-col bg-ff-panel pr-[env(safe-area-inset-right)]">
@@ -178,15 +207,27 @@ export const AsgmHost = () => {
   // Docking takes 400px from the page, and the pages' own layouts go by the window's width, not their own: from
   // 1440px the page keeps at least 820px beside the sidebar, enough for every layout it switches to there.
   const wide = useMedia('(min-width: 1440px)')
-  if (!control || !s.ready || s.onPage || !s.open) return null
+  // The dock stays a moment after the conversation closes, for its way out (Dock, leaving).
+  const [linger, setLinger] = useState(false)
+  const lingerTimer = useRef<number>()
+  useEffect(() => () => window.clearTimeout(lingerTimer.current), [])
+  if (!control || !s.ready || s.onPage || (!s.open && !linger)) return null
   const close = control.close
   const expand = () => {
     control.close()
     s.goPage()
   }
-  if (phone) return <PhoneSheet close={close} onExpand={expand} />
+  const dockOut = () => {
+    setLinger(true)
+    window.clearTimeout(lingerTimer.current)
+    lingerTimer.current = window.setTimeout(() => setLinger(false), motionMs('panel'))
+    close()
+  }
   const toggleDock = () => s.setDocked(!s.docked)
-  return s.docked && wide ? <Dock close={close} onDock={toggleDock} onExpand={expand} /> : <Float close={close} onDock={wide ? toggleDock : undefined} onExpand={expand} />
+  if (s.docked && wide && !phone) return <Dock close={close} leaving={!s.open} onLeave={dockOut} onDock={toggleDock} onExpand={expand} />
+  if (!s.open) return null
+  if (phone) return <PhoneSheet close={close} onExpand={expand} />
+  return <Float close={close} onDock={wide ? toggleDock : undefined} onExpand={expand} />
 }
 
 /** Publishes the page the reader is on as the GM's context. Rendered once, inside the league's providers. */
