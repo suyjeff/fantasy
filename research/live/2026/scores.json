@@ -1,17 +1,17 @@
 {
- "scoredAt": "2026-11-24T23:47:41.957Z",
+ "scoredAt": "2026-12-02T12:59:01.129Z",
  "all": {
   "monke": {
-   "games": 33,
-   "logLoss": 0.7002729925046265,
-   "brier": 0.2538461818181819,
-   "right": 15
+   "games": 44,
+   "logLoss": 0.6461674842661018,
+   "brier": 0.22953181818181828,
+   "right": 23
   },
   "sleeper": {
-   "games": 33,
-   "logLoss": 0.6678211231253887,
-   "brier": 0.24050172727272726,
-   "right": 18
+   "games": 44,
+   "logLoss": 0.6323054145847894,
+   "brier": 0.22387286363636363,
+   "right": 26
   }
  },
  "preKickoff": {
@@ -358,6 +358,116 @@
    "monke": 0.523,
    "sleeper": 0.556,
    "preKickoff": true
+  },
+  {
+   "week": 12,
+   "league": "NYC Fantasy Football",
+   "a": 1,
+   "b": 9,
+   "y": 0,
+   "monke": 0.536,
+   "sleeper": 0.462,
+   "preKickoff": false
+  },
+  {
+   "week": 12,
+   "league": "NYC Fantasy Football",
+   "a": 2,
+   "b": 4,
+   "y": 1,
+   "monke": 0.902,
+   "sleeper": 0.824,
+   "preKickoff": false
+  },
+  {
+   "week": 12,
+   "league": "NYC Fantasy Football",
+   "a": 3,
+   "b": 8,
+   "y": 1,
+   "monke": 0.822,
+   "sleeper": 0.817,
+   "preKickoff": false
+  },
+  {
+   "week": 12,
+   "league": "NYC Fantasy Football",
+   "a": 5,
+   "b": 10,
+   "y": 0,
+   "monke": 0.333,
+   "sleeper": 0.404,
+   "preKickoff": false
+  },
+  {
+   "week": 12,
+   "league": "NYC Fantasy Football",
+   "a": 6,
+   "b": 7,
+   "y": 0,
+   "monke": 0.381,
+   "sleeper": 0.424,
+   "preKickoff": false
+  },
+  {
+   "week": 12,
+   "league": "Monke Football League (MFL)",
+   "a": 1,
+   "b": 11,
+   "y": 1,
+   "monke": 0.763,
+   "sleeper": 0.674,
+   "preKickoff": false
+  },
+  {
+   "week": 12,
+   "league": "Monke Football League (MFL)",
+   "a": 2,
+   "b": 10,
+   "y": 1,
+   "monke": 0.775,
+   "sleeper": 0.753,
+   "preKickoff": false
+  },
+  {
+   "week": 12,
+   "league": "Monke Football League (MFL)",
+   "a": 3,
+   "b": 5,
+   "y": 1,
+   "monke": 0.572,
+   "sleeper": 0.429,
+   "preKickoff": false
+  },
+  {
+   "week": 12,
+   "league": "Monke Football League (MFL)",
+   "a": 4,
+   "b": 7,
+   "y": 1,
+   "monke": 0.652,
+   "sleeper": 0.673,
+   "preKickoff": false
+  },
+  {
+   "week": 12,
+   "league": "Monke Football League (MFL)",
+   "a": 6,
+   "b": 9,
+   "y": 0,
+   "monke": 0.674,
+   "sleeper": 0.622,
+   "preKickoff": false
+  },
+  {
+   "week": 12,
+   "league": "Monke Football League (MFL)",
+   "a": 8,
+   "b": 12,
+   "y": 1,
+   "monke": 0.478,
+   "sleeper": 0.447,
+   "preKickoff": false
   }
  ]
 }
