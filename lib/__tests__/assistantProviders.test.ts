@@ -281,9 +281,10 @@ describe('a whole turn', () => {
     const events: AsgmEvent[] = []
     await runTurn({ history: [], text: 'Should I bench my RB2 against the Ravens?', league: lg, provider: 'house' }, (e) => events.push(e), new AbortController().signal)
     const steps = events.filter((e): e is Extract<AsgmEvent, { type: 'step' }> => e.type === 'step')
-    expect(steps.map((s) => `${s.tool}:${s.status}`)).toEqual(['lineup:running', 'lineup:done', 'playoff_odds:running', 'playoff_odds:done'])
-    expect(steps[2].label).toBe('Running 4,000 playoff sims')
-    expect(events.filter((e) => e.type === 'card').map((e) => (e as { card: { kind: string } }).card.kind)).toEqual(['lineup', 'odds'])
+    // His own call first (start_sit on the one player named), then the lineup around him.
+    expect(steps.map((s) => `${s.tool}:${s.status}`)).toEqual(['start_sit:running', 'start_sit:done', 'lineup:running', 'lineup:done', 'playoff_odds:running', 'playoff_odds:done'])
+    expect(steps[4].label).toBe('Running 4,000 playoff sims')
+    expect(events.filter((e) => e.type === 'card').map((e) => (e as { card: { kind: string } }).card.kind)).toEqual(['players', 'lineup', 'odds'])
     expect(events.filter((e) => e.type === 'text').map((e) => (e as { delta: string }).delta).join('')).toBe('Start Chuba Hubbard.\n- 14.4 projected.')
     expect(events[events.length - 1]).toEqual({ type: 'done', provider: 'house:groq', model: 'm', remaining: 14 })
     // Same question, same turn id, step by step; the system prompt is the worker's, so none is sent.
@@ -384,6 +385,117 @@ describe('a whole turn', () => {
     expect(shown(b)).toBe(final)
     expect(b[b.length - 1]).toMatchObject({ type: 'done' })
   }, 30_000)
+
+  describe('the check on the answer', () => {
+    const Q = 'Should I start Jameson Williams or Josh Downs this week?'
+    const reply = (content: string) => json({ message: { content, tool_calls: [] }, provider: 'workers-ai', model: 'm', remaining: 13 })
+    const WRONG = "Start Jameson Williams.\n- Josh Downs' matchup is tough (ARI WR defense #5) and he trails Williams by 3.2 projected."
+    const RIGHT = "Start Jameson Williams.\n- He projects 10.3 to Josh Downs' 7.1.\n- Downs has the softer matchup (ARI allows the 5th-most WR points), but the projection already counts it."
+    const FIX = "Correction: ARI allows the 5th-most WR points (+12% vs average); that's a favorable matchup for Josh Downs."
+    const shown = (events: AsgmEvent[]) => events.reduce((acc, e) => (e.type === 'text' ? (e.reset ? '' : acc) + e.delta : acc), '')
+    const checkStep = (events: AsgmEvent[]) => events.filter((e): e is Extract<AsgmEvent, { type: 'step' }> => e.type === 'step' && e.tool === 'check')
+
+    it('lets a right answer through untouched, in one call', async () => {
+      const lg = fixtureLeague()
+      mockFetch(reply(RIGHT))
+      const events: AsgmEvent[] = []
+      await runTurn({ history: [], text: Q, league: lg, provider: 'house' }, (e) => events.push(e), new AbortController().signal)
+      expect(calls).toHaveLength(1)
+      expect(events.some((e) => e.type === 'text' && e.reset)).toBe(false)
+      expect(checkStep(events)).toEqual([])
+      expect(shown(events)).toBe(RIGHT)
+      // The pack already holds the call and the tagged reasons.
+      const pack = body(0).messages[0].content as string
+      expect(pack).toMatch(/^Call for Waiver Wolves \(you\): start Jameson Williams over Josh Downs \(in the best week 11 lineup at WR; \+3\.2 projected\)\.$/m)
+      expect(pack).toMatch(/^- Josh Downs: − 3\.2 fewer projected than Jameson Williams \(7\.1 vs 10\.3\); \+ favorable matchup: ARI allows the 5th-most WR pts \(\+12% vs avg\)/m)
+    }, 30_000)
+
+    it('never spends a round trip or a correction on a number alone', async () => {
+      const lg = fixtureLeague()
+      const odd = 'Start Jameson Williams over Josh Downs.\n- He projects 19.6 this week.'
+      mockFetch(reply(odd), reply(RIGHT))
+      const events: AsgmEvent[] = []
+      await runTurn({ history: [], text: Q, league: lg, provider: 'house' }, (e) => events.push(e), new AbortController().signal)
+      expect(calls).toHaveLength(1)
+      expect(events.some((e) => e.type === 'text' && e.reset)).toBe(false)
+      expect(checkStep(events)).toEqual([])
+      expect(shown(events)).toBe(odd)
+    }, 30_000)
+
+    it('repairs a matchup read backwards in one more round trip, and replaces the streamed text', async () => {
+      const lg = fixtureLeague()
+      mockFetch(reply(WRONG), reply(RIGHT))
+      const events: AsgmEvent[] = []
+      await runTurn({ history: [], text: Q, league: lg, provider: 'house' }, (e) => events.push(e), new AbortController().signal)
+      expect(calls).toHaveLength(2)
+      expect(body(1).step).toBe(1)
+      expect(body(1).turn).toBe(body(0).turn)
+      expect(body(1).tools).toEqual([])
+      const last = body(1).messages.slice(-2)
+      expect(last[0]).toMatchObject({ role: 'assistant', content: WRONG })
+      expect(last[1].content).toMatch(/^Your answer contradicts the app's data:\n- You called Josh Downs's matchup tough\. Wrong: ARI allows the 5th-most WR pts \(\+12% vs avg\), a favorable matchup for Josh Downs \(good for him\)\./)
+      expect(events.some((e) => e.type === 'text' && e.reset)).toBe(true)
+      expect(shown(events)).toBe(RIGHT)
+      expect(checkStep(events).map((s) => `${s.status}:${s.detail ?? ''}`)).toEqual(['running:', 'done:1 fix, repaired'])
+      expect(events[events.length - 1]).toMatchObject({ type: 'done', remaining: 13 })
+    }, 30_000)
+
+    it('appends the app\'s correction when the repair is still wrong', async () => {
+      const lg = fixtureLeague()
+      mockFetch(reply(WRONG), reply('Start Jameson Williams. Downs has a brutal matchup with ARI.'))
+      const events: AsgmEvent[] = []
+      await runTurn({ history: [], text: Q, league: lg, provider: 'house' }, (e) => events.push(e), new AbortController().signal)
+      expect(calls).toHaveLength(2)
+      expect(shown(events)).toBe(`Start Jameson Williams. Downs has a brutal matchup with ARI.\n\n${FIX}`)
+      expect(checkStep(events)[1].detail).toBe('1 fix, repaired, then corrected by the app')
+    }, 30_000)
+
+    it('appends the correction when the repair call fails', async () => {
+      const lg = fixtureLeague()
+      mockFetch(reply(WRONG), json({ error: 'x', code: 'provider' }, 502))
+      const events: AsgmEvent[] = []
+      await runTurn({ history: [], text: Q, league: lg, provider: 'house' }, (e) => events.push(e), new AbortController().signal)
+      expect(shown(events)).toBe(`${WRONG}\n\n${FIX}`)
+      expect(events[events.length - 1]).toMatchObject({ type: 'done' })
+    }, 30_000)
+
+    it('corrects without a model call when the question has no round trip left', async () => {
+      const lg = fixtureLeague()
+      const ask = (i: number) => json({ message: { content: '', tool_calls: [{ id: `s${i}`, name: 'standings', arguments: `{"n":${i}}` }] }, provider: 'groq', model: 'm' })
+      mockFetch(ask(0), ask(1), ask(2), reply(WRONG))
+      const events: AsgmEvent[] = []
+      await runTurn({ history: [], text: Q, league: lg, provider: 'house' }, (e) => events.push(e), new AbortController().signal)
+      expect(calls).toHaveLength(4)
+      expect(body(3).step).toBe(3)
+      expect(shown(events)).toBe(`${WRONG}\n\n${FIX}`)
+      expect(checkStep(events)[1].detail).toBe('1 fix, corrected by the app')
+    }, 30_000)
+
+    it('catches a call turned around, and a trade taken that the app declines', async () => {
+      const lg = fixtureLeague()
+      mockFetch(reply('Start Josh Downs.\n- ARI allows the 5th-most WR points.'), reply(RIGHT))
+      const a: AsgmEvent[] = []
+      await runTurn({ history: [], text: Q, league: lg, provider: 'house' }, (e) => a.push(e), new AbortController().signal)
+      expect(body(1).messages[body(1).messages.length - 1].content).toMatch(/Your first line contradicts the app's call\. The call is: start Jameson Williams over Josh Downs \(in the best week 11 lineup at WR; \+3\.2 projected\)\. Josh Downs sits\./)
+      expect(shown(a)).toBe(RIGHT)
+      mockFetch(reply('Make the offer. Puka Nacua is a WR1 when healthy.'), reply("Decline.\n- It costs you 4.2 pts/wk."))
+      const b: AsgmEvent[] = []
+      await runTurn({ history: [], text: 'Would Fourth & Long take Chuba Hubbard for Puka Nacua?', league: lg, provider: 'house' }, (e) => b.push(e), new AbortController().signal)
+      expect(calls).toHaveLength(2)
+      expect(shown(b)).toBe('Decline.\n- It costs you 4.2 pts/wk.')
+    }, 60_000)
+
+    it('gives a judgment on your own key the provider\'s normal reasoning and room for it; a lookup stays low', async () => {
+      const lg = fixtureLeague()
+      const done = () => sse([{ choices: [{ delta: { content: RIGHT } }] }, '[DONE]'].map((x) => (typeof x === 'string' ? x : JSON.stringify(x))), true)
+      mockFetch(done)
+      await runTurn({ history: [], text: Q, league: lg, provider: 'groq', key: key('groq') }, () => {}, new AbortController().signal)
+      expect(body(0)).toMatchObject({ reasoning_effort: 'medium', max_completion_tokens: 3000 })
+      mockFetch(() => sse([JSON.stringify({ choices: [{ delta: { content: 'Hello.' } }] }), '[DONE]'], true))
+      await runTurn({ history: [], text: 'hello', league: lg, provider: 'groq', key: key('groq') }, () => {}, new AbortController().signal)
+      expect(body(0)).toMatchObject({ reasoning_effort: 'low', max_completion_tokens: 1500 })
+    }, 30_000)
+  })
 
   it('reports a stop as aborted', async () => {
     const lg = fixtureLeague()

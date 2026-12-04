@@ -29,6 +29,10 @@ import {
   matchupText,
   memo,
   money,
+  allowsText,
+  nflMatchup,
+  pctText,
+  rankWords,
   opponentIn,
   pct,
   projOf,
@@ -43,6 +47,7 @@ import {
   totalsFor,
 } from './resolve'
 import type { AsgmAction, AsgmCard } from './types'
+import { callFor, matchupReason, names, NO_DOUBLE, playChance, REASONS_KEY, signOf, statusReason, tagged, type CallFact, type Facts, type Reason } from './judge'
 
 // ---------------------------------------------------------------------------------------------------------------
 // Shapes
@@ -57,7 +62,8 @@ export type Schema = {
   enum?: string[]
 }
 
-export type ToolOut = { text: string; cards?: AsgmCard[]; actions?: AsgmAction[]; detail?: string }
+/** `facts`: the calls and matchups the text stands on, for the check on the answer (validate.ts). */
+export type ToolOut = { text: string; cards?: AsgmCard[]; actions?: AsgmAction[]; detail?: string; facts?: Facts }
 export type Args = Record<string, unknown>
 export type ToolDef = {
   name: string
@@ -245,9 +251,26 @@ const lineupTool: ToolDef = {
     out.push('Bench:')
     for (const id of bench.slice(0, 8)) out.push(`- ${playerWeekLine(lg, id, week, { label: labels[id] ? `[${labels[id]}]` : '' })}`)
     const changes = plan.swaps.map((s) => ({ out: s.out ?? '', in: s.in, slot: slotName(slots[s.slot].name), gain: r1(pts(s.in) - (s.out ? pts(s.out) : 0)) }))
-    if (changes.length) out.push(`Changes: ${changes.map((c) => `start ${lname(lg, c.in)} over ${c.out ? lname(lg, c.out) : 'the empty slot'} at ${c.slot} (${signed(c.gain)})`).join('; ')}.`)
-    else if (plan.unplaced.length) out.push(`Changes: move players between slots so ${plan.unplaced.map((u) => lname(lg, u.id)).join(', ')} start.`)
-    else out.push(`Changes: none, the lineup as set is the best one. Call for ${teamName(lg, rid)}${rid === lg.myRosterId ? ' (you)' : ''}: lineup is set, no changes; give the closest call, do not list every starter.`)
+    const swapText = changes.map((c) => `start ${lname(lg, c.in)} over ${c.out ? lname(lg, c.out) : 'the empty slot'} at ${c.slot} (${signed(c.gain)})`).join('; ')
+    const who = callFor(lg, rid)
+    let call: string
+    if (changes.length) {
+      out.push(`Changes: ${swapText}.`)
+      call = `${who}: ${swapText}.`
+    } else if (plan.unplaced.length) {
+      out.push(`Changes: move players between slots so ${names(lg, plan.unplaced.map((u) => u.id))} ${plan.unplaced.length === 1 ? 'starts' : 'start'}.`)
+      call = `${who}: move players between slots so ${names(lg, plan.unplaced.map((u) => u.id))} ${plan.unplaced.length === 1 ? 'starts' : 'start'}.`
+    } else {
+      out.push('Changes: none, the lineup as set is the best one.')
+      call = `${who}: lineup is set, no changes; give the closest call, do not list every starter.`
+    }
+    // The call is first, so it is read first; a sit is anyone on the roster the best lineup leaves out.
+    out.unshift(call)
+    const facts: Facts = {
+      calls: [{ kind: 'start', start: [...bestIds], sit: bench, text: changes.length ? swapText : plan.unplaced.length ? call.replace(/^Call[^:]*:\s*/, '') : 'your lineup is set, no changes' }],
+      seen: [...bestIds, ...bench.slice(0, 8)].map((id) => ({ id, week })),
+      spans: [],
+    }
     // Close calls: each starting slot's best eligible bench player, smallest margin first.
     const calls: { s: string; b: string; margin: number; p: number }[] = []
     best.assignments.forEach((p, i) => {
@@ -261,37 +284,156 @@ const lineupTool: ToolDef = {
     })
     const seen = new Set<string>()
     const close = calls.sort((x, y) => x.margin - y.margin).filter((c) => (seen.has(c.s + c.b) ? false : (seen.add(c.s + c.b), true))).slice(0, 3)
-    if (close.length)
+    if (close.length) {
       out.push(`Close calls: ${close.map((c) => `${lname(lg, c.s)} over ${lname(lg, c.b)} by ${r1(c.margin)} (${lname(lg, c.b)} outscores him ${pct(c.p)} of the time)`).join('; ')}.`)
+      // The closest one's reasons, tagged, so the matchup in it cannot be read backwards.
+      const c = close[0]
+      const rsOf = (id: string) => [statusReason(lg, id, week, pts(id)), matchupReason(lg, id, week)].filter((x): x is Reason => !!x)
+      out.push(`Closest call, reasons (${REASONS_KEY}; ${NO_DOUBLE}): ${lname(lg, c.s)} (starts): + ${r1(c.margin)} more projected${rsOf(c.s).length ? `; ${tagged(rsOf(c.s))}` : ''} | ${lname(lg, c.b)} (bench): − ${r1(c.margin)} fewer projected${rsOf(c.b).length ? `; ${tagged(rsOf(c.b))}` : ''}.`)
+    }
+    const risky = best.assignments.filter((p): p is NonNullable<typeof p> => !!p && p.pts > 0 && playChance(lg, p.id, week) < 1)
+    if (risky.length) out.push(`Questionable starters: ${risky.map((p) => `${lname(lg, p.id)}: ${statusReason(lg, p.id, week, pts(p.id))?.text ?? ''}`).join('; ')}.`)
     const dead = best.assignments.filter((p) => p && !(p.pts > 0)).map((p) => lname(lg, p!.id))
     if (dead.length) out.push(`Holes: ${dead.join(', ')} project 0 (bye or out) and nobody on the bench can fill in; see waivers.`)
     if (week !== currentWeek(lg)) out.push(`Note: week ${week} is ahead; "as set" is today's lineup and projections can still move.`)
     // The decision lines go right under the header, before the lists: what to change, then the closest calls.
-    const lead = out.filter((l) => /^(Changes|Close calls|Holes):/.test(l))
-    const rest = out.filter((l) => !/^(Changes|Close calls|Holes):/.test(l))
-    out.splice(0, out.length, ...rest.slice(0, 2), ...lead, ...rest.slice(2))
+    const DECIDE = /^(Changes|Close calls|Closest call|Questionable starters|Holes)\b/
+    const lead = out.filter((l) => DECIDE.test(l))
+    const rest = out.filter((l) => !DECIDE.test(l))
+    out.splice(0, out.length, ...rest.slice(0, 3), ...lead, ...rest.slice(3))
     const card: AsgmCard = { kind: 'lineup', title: `Week ${week} lineup`, rosterId: rid, week, changes: changes.filter((c) => c.out), total: { before: r1(setTotal), after: r1(best.total) } }
-    return { text: out.join('\n'), cards: [card], detail: changes.length ? `${changes.length} change${changes.length === 1 ? '' : 's'}` : 'lineup is set' }
+    return { text: out.join('\n'), cards: [card], detail: changes.length ? `${changes.length} change${changes.length === 1 ? '' : 's'}` : 'lineup is set', facts }
   },
 }
 
 const startSitTool: ToolDef = {
   name: 'start_sit',
-  description: 'Start/sit between 2–6 players in one week: projections, ranges, odds each outscores the next, matchup, implied team total, injury, last 3 games, snap/touch trend. "my RB2" works.',
+  description: 'Start/sit for 1–6 players in one week: the call, reasons tagged + / − per player, projections, ranges, odds each outscores the next, matchup, implied team total, injury, last 3 games, usage. One player: does he start, is his matchup good. "my RB2" works.',
   params: obj({ players: LIST('Player names or "my RB2".'), week: WEEK_ARG }, ['players']),
   label: (a) => `Comparing ${list(a.players).slice(0, 3).join(', ')}`,
   run: (a, lg) => {
-    const ids = [...new Set(list(a.players).map((x) => must(resolvePlayer(lg, x))))]
-    if (ids.length < 2) fail('name at least two players')
+    const ids = [...new Set(list(a.players).map((x) => must(resolvePlayer(lg, x))))].slice(0, 6)
+    if (!ids.length) fail('name at least one player')
     const week = weekArg(lg, a.week)
     const pts = weekPts(lg, week)
     const totals = totalsFor(lg, week)
     const rows = ids.map((id) => {
       const p = pts(id)
-      return { id, p, sd: rangeOf(lg, id, p).sd }
+      return { id, p, sd: rangeOf(lg, id, p).sd, chance: playChance(lg, id, week) }
     })
     rows.sort((x, y) => y.p - x.p)
-    const out = [`Week ${week}, by projection:`]
+    const facts: Facts = { calls: [], seen: ids.map((id) => ({ id, week })), spans: [] }
+    // Who decides: one roster's best lineup when every player is on it, else the projections head to head.
+    const owners = [...new Set(ids.map((id) => lg.analysis.rosteredBy[id]))]
+    const owner = owners.length === 1 ? (owners[0] ?? null) : ids.some((id) => lg.analysis.rosteredBy[id] === lg.myRosterId) ? lg.myRosterId : null
+    let seat: Map<string | undefined, string> | null = null
+    if (owners.length === 1 && owners[0] != null) {
+      const team = lg.analysis.teamById[owners[0]]
+      const best = optimalLineup(lg.analysis.slots, lp(lg, team.players, pts))
+      seat = new Map(best.assignments.map((p, i) => [p?.id, slotName(lg.analysis.slots[i].name)] as [string | undefined, string]))
+    }
+    const who = callFor(lg, owner)
+    // Risk-adjusted points: the projection times his chance to play. Only a designation, a bye or an injury moves it.
+    const adj = (r: (typeof rows)[number]) => r.p * r.chance
+    let start: string[]
+    let call: string
+    /** Whether the tool made a start/sit call at all (one free agent on his own is only read, never started). */
+    let decided = true
+    // The fallback if a starter is ruled out: someone at least even money to play, the most risk-adjusted points first.
+    const fallback = (pick: string, pool: typeof rows) => [...pool].filter((r) => r.id !== pick && r.chance >= 0.5).sort((x, y) => adj(y) - adj(x) || y.p - x.p)[0] ?? null
+    const riskOf = (pick: (typeof rows)[number], pool: typeof rows) => {
+      if (pick.chance >= 1) return ''
+      const fb = fallback(pick.id, pool)
+      return `. Risk: he is ${pct(pick.chance)} to play (${r1(adj(pick))} risk-adjusted)${fb ? `; if he is ruled out, start ${lname(lg, fb.id)}` : ''}`
+    }
+    // Free agents are never started: they are not on anyone's roster.
+    const free = (r: (typeof rows)[number]) => lg.analysis.rosteredBy[r.id] == null
+    if (rows.length === 1) {
+      const r = rows[0]
+      const slot = seat?.get(r.id)
+      const m = nflMatchup(lg, r.id, week)
+      const mw = m ? `; his matchup is ${m.dir}: ${m.opp} allows ${rankWords(m.rank, m.n)} ${m.pos} pts, ${pctText(m.pct)} vs avg` : ''
+      if (!seat) {
+        // Nobody's lineup to start him in (a free agent): the facts, no start or sit.
+        decided = false
+        start = []
+        call = `Call: ${lname(lg, r.id)} ${gameOf(lg, lg.data.players[r.id]?.team, week).bye ? `is on bye in week ${week}` : `projects ${r1(r.p)} in week ${week}`}${free(r) ? ' (a free agent: add him before he can start)' : ''}${mw}.`
+      } else if (r.chance === 0) {
+        start = []
+        call = `${who}: sit ${lname(lg, r.id)}: ${gameOf(lg, lg.data.players[r.id]?.team, week).bye ? `on bye in week ${week}` : 'not expected to play'}.`
+      } else {
+        start = slot ? [r.id] : []
+        call = slot ? `${who}: start ${lname(lg, r.id)} (in the best week ${week} lineup at ${slot})${mw}.` : `${who}: sit ${lname(lg, r.id)}; the best week ${week} lineup has better options${mw}.`
+      }
+    } else {
+      const starting = seat ? rows.filter((r) => seat!.has(r.id)) : []
+      const pool = rows.filter((r) => !free(r))
+      if (seat && starting.length === rows.length) {
+        start = rows.map((r) => r.id)
+        call = `${who}: start ${rows.length === 2 ? 'both' : 'all of them'} (${rows.map((r) => `${lname(lg, r.id)} at ${seat!.get(r.id)}`).join(', ')}); which one sits in the flex slot changes nothing.`
+      } else if (seat && starting.length >= 2) {
+        start = starting.map((r) => r.id)
+        call = `${who}: start ${names(lg, start)}; sit ${names(lg, rows.filter((r) => !seat!.has(r.id)).map((r) => r.id))} (best week ${week} lineup).`
+      } else if (seat && starting.length === 1) {
+        // The best lineup starts exactly one of them: that is the call, whatever a head to head would say.
+        const pick = starting[0]
+        const rest = rows.filter((r) => r.id !== pick.id)
+        const top = rest[0]
+        const d = pick.p - top.p
+        start = [pick.id]
+        const why = d >= 0 ? `${signed(d)} projected` : `${lname(lg, top.id)} projects more, but the best lineup has no slot for him`
+        call = `${who}: start ${lname(lg, pick.id)} over ${names(lg, rest.map((r) => r.id))} (in the best week ${week} lineup at ${seat.get(pick.id)}; ${why})${riskOf(pick, rest)}.`
+      } else if (!pool.length) {
+        // Only free agents: nobody to start, just the numbers.
+        decided = false
+        start = []
+        call = `Call: ${lname(lg, rows[0].id)} projects the most (${signed(rows[0].p - rows[1].p)} over ${lname(lg, rows[1].id)}); free agents must be added before they can start.`
+      } else {
+        // One spot among them: the projection decides, as the lineup does. A leader likelier to sit than play
+        // (doubtful, out) is weighed by his chance to play instead; a questionable one keeps the spot, with the risk said.
+        const lead0 = pool[0]
+        const pick = lead0.chance >= 0.5 ? lead0 : [...pool].sort((x, y) => adj(y) - adj(x) || y.p - x.p)[0]
+        const rest = rows.filter((r) => r.id !== pick.id)
+        const next = rest[0]
+        start = [pick.id]
+        const flipped = pick.id !== lead0.id
+        const margin = flipped ? adj(pick) - adj(lead0) : pick.p - next.p
+        const why = flipped
+          ? `${lname(lg, lead0.id)} projects more (${r1(lead0.p)}) but is only ${pct(lead0.chance)} to play: ${r1(adj(lead0))} risk-adjusted vs ${r1(adj(pick))}`
+          : margin >= 0
+            ? `${signed(margin)} projected`
+            : `${lname(lg, next.id)} projects more but is a free agent`
+        const none = seat && !starting.length ? `neither starts in the best week ${week} lineup; head to head, ` : ''
+        call = `${who}: ${none}start ${lname(lg, pick.id)} over ${names(lg, rest.map((r) => r.id))} (${why})${Math.abs(margin) < 0.5 && !flipped ? '. Close: nearly a coin flip, the projection breaks the tie' : ''}${riskOf(pick, rest.filter((r) => !free(r)))}.`
+      }
+    }
+    const sit = decided ? ids.filter((id) => !start.includes(id)) : []
+    facts.calls.push(decided ? { kind: 'start', start, sit, text: call.replace(/^Call[^:]*:\s*/, '') } : { kind: 'other', text: call.replace(/^Call[^:]*:\s*/, '') })
+    const out = [call]
+    // Each player's reasons, tagged, against the player he is weighed against.
+    out.push(`Reasons by player (${REASONS_KEY}; ${NO_DOUBLE}):`)
+    const lead = rows[0]
+    for (const r of rows) {
+      const rs: Reason[] = []
+      if (rows.length > 1) {
+        const vs = r.id === lead.id ? rows[1] : lead
+        const d = r.p - vs.p
+        if (Math.abs(d) >= 0.05) rs.push({ sign: d > 0 ? '+' : '−', text: `${Math.abs(d).toFixed(1)} ${d > 0 ? 'more' : 'fewer'} projected than ${lname(lg, vs.id)} (${r1(r.p).toFixed(1)} vs ${r1(vs.p).toFixed(1)})` })
+        else rs.push({ sign: '·', text: `same projection as ${lname(lg, vs.id)} (${r1(r.p)})` })
+      } else rs.push({ sign: '·', text: `projects ${r1(r.p).toFixed(1)}` })
+      const st = statusReason(lg, r.id, week, r.p)
+      if (st) rs.push(st)
+      const mr = matchupReason(lg, r.id, week)
+      if (mr) rs.push(mr)
+      const e = expOf(lg, r.id, week)
+      if (!st && e != null && Math.abs(e - r.p) >= 1.5) rs.push({ sign: e > r.p ? '+' : '−', text: `the app's model expects ${r1(e)} (role and usage ${e > r.p ? 'above' : 'below'} the projection)` })
+      if (seat) {
+        const s = seat.get(r.id)
+        rs.push(s ? { sign: '+', text: `in the best lineup at ${s}` } : { sign: '−', text: 'not in the best lineup' })
+      }
+      out.push(`- ${lname(lg, r.id)}: ${tagged(rs)}`)
+    }
+    out.push(`Week ${week} details, by projection:`)
     for (const r of rows) {
       const pl = lg.data.players[r.id]
       const bits = [playerWeekLine(lg, r.id, week)]
@@ -310,29 +452,14 @@ const startSitTool: ToolDef = {
       const y = rows[i + 1]
       out.push(`${lname(lg, x.id)} outscores ${lname(lg, y.id)} ${pct(beats(x.p, x.sd, y.p, y.sd))} of the time (${signed(x.p - y.p)} projected).`)
     }
-    const top = rows[0]
-    const gap = top.p - rows[1].p
-    // Players on one roster: whether the best lineup starts them all anyway, which makes it no choice at all.
-    const owners = [...new Set(ids.map((id) => lg.analysis.rosteredBy[id]))]
-    if (owners.length === 1 && owners[0] != null) {
-      const team = lg.analysis.teamById[owners[0]]
-      const best = optimalLineup(lg.analysis.slots, lp(lg, team.players, pts))
-      const seat = new Map(best.assignments.map((p, i) => [p?.id, slotName(lg.analysis.slots[i].name)] as [string | undefined, string]))
-      const starting = ids.filter((id) => seat.has(id))
-      if (starting.length === ids.length) {
-        out.push(`All of them start in ${poss(teamName(lg, owners[0]))} best week ${week} lineup (${ids.map((id) => `${lname(lg, id)} at ${seat.get(id)}`).join(', ')}). Call: start ${ids.length === 2 ? 'both' : 'all of them'}; which one sits in the flex slot changes nothing.`)
-        return { text: out.join('\n'), cards: startSitCards(lg, rows, week) }
-      }
-      else if (starting.length) out.push(`Best week ${week} lineup starts ${starting.map((id) => `${lname(lg, id)} (${seat.get(id)})`).join(', ')}; sits ${ids.filter((id) => !seat.has(id)).map((id) => lname(lg, id)).join(', ')}.`)
-    }
-    out.push(gap < 0.5 ? `Call: near coin flip on projection; lean on range and matchup above.` : `Call by the numbers: start ${lname(lg, top.id)}.`)
-    return { text: out.join('\n'), cards: startSitCards(lg, rows, week) }
+    return { text: out.join('\n'), cards: startSitCards(lg, rows, week, decided ? start : null), facts }
   },
 }
 
-const startSitCards = (lg: AsgmLeague, rows: { id: string; p: number }[], week: number): AsgmCard[] => [
-  { kind: 'players', title: `Week ${week} start/sit`, rows: rows.map((r, i) => ({ id: r.id, value: `${r1(r.p)} proj`, note: matchupText(lg, r.id, week) || undefined, tone: i === 0 ? 'good' : 'neutral' })) },
-  { kind: 'compare', title: rows.map((r) => lname(lg, r.id)).join(' vs '), ids: rows.slice(0, 4).map((r) => r.id) },
+/** `start`: who the call starts, or null when there was no start/sit call (a free agent): then no start or sit label. */
+const startSitCards = (lg: AsgmLeague, rows: { id: string; p: number }[], week: number, start: string[] | null): AsgmCard[] => [
+  { kind: 'players', title: `Week ${week} start/sit`, rows: rows.map((r) => ({ id: r.id, value: `${r1(r.p)} proj`, note: [start ? (start.includes(r.id) ? 'start' : 'sit') : '', matchupText(lg, r.id, week), statusText(lg, r.id, week)].filter(Boolean).join(' · ') || undefined, tone: start?.includes(r.id) ? 'good' : 'neutral' })) },
+  ...(rows.length > 1 ? [{ kind: 'compare' as const, title: rows.map((r) => lname(lg, r.id)).join(' vs '), ids: rows.slice(0, 4).map((r) => r.id) }] : []),
 ]
 
 /** Rank at his position by the model's rest-of-season value. */
@@ -348,21 +475,26 @@ const modelPosRank = (lg: AsgmLeague, id: string) =>
     return out
   })[id]
 
-/** One line per horizon week: opponent, defense rank vs his position, expectation. */
+/**
+ * One entry per horizon week: opponent, what that defense means for him (favorable / neutral / unfavorable, with its
+ * points allowed to his position against average), his expectation. "w15* @PIT favorable +12% 10.1".
+ */
 const scheduleLine = (lg: AsgmLeague, id: string, weeks: number[]) => {
   const pl = lg.data.players[id]
-  const allowed = allowedFor(lg, pl?.pos ?? '')
   return weeks
     .map((w) => {
       const g = gameOf(lg, pl?.team, w)
       const e = expOf(lg, id, w)
       const po = lg.data.playoffWeeks.includes(w) ? '*' : ''
       if (g.bye) return `w${w}${po} BYE`
-      const rk = g.opp && allowed[g.opp] ? ` #${allowed[g.opp].rank}` : ''
-      return `w${w}${po} ${g.home === false ? '@' : ''}${g.opp ?? '?'}${rk} ${e != null ? r1(e) : '–'}`
+      const m = nflMatchup(lg, id, w)
+      const how = m ? ` ${m.dir} ${pctText(m.pct)}` : ''
+      return `w${w}${po} ${g.home === false ? '@' : ''}${g.opp ?? '?'}${how} ${e != null ? r1(e) : '–'}`
     })
     .join(' | ')
 }
+/** How a schedule line reads, said once wherever one is printed. */
+const SCHEDULE_KEY = 'week, opponent, the matchup for him (favorable/neutral/unfavorable, that defense\'s pts allowed to his position vs average: + is softer, good for him), his expected pts; * = fantasy playoffs'
 
 const playerTool: ToolDef = {
   name: 'player',
@@ -381,7 +513,11 @@ const playerTool: ToolDef = {
     const st = statusText(lg, id)
     if (st) out.push(`Status: ${st}.`)
     if (pl.depth) out.push(`Depth chart: ${pl.pos}${pl.depth}.`)
-    if (data.horizon.length) out.push(`This week: ${playerWeekLine(lg, id, week)}.`)
+    if (data.horizon.length) {
+      out.push(`This week: ${playerWeekLine(lg, id, week)}.`)
+      const mr = matchupReason(lg, id, week)
+      if (mr) out.push(`Week ${week} matchup for him: ${mr.sign} ${mr.text}; ${NO_DOUBLE}.`)
+    }
     const perWeek = analysis.horizon.perWeek[id]
     const active = analysis.horizon.perActive[id]
     const ctx = data.context[id]
@@ -413,7 +549,7 @@ const playerTool: ToolDef = {
       if (n.kind === 'history') out.push(`Injury history: played ${n.played} of ${n.games} games.`)
       if (n.kind === 'playoffs') out.push(`Playoff weeks ${weeksText(n.weeks)}: projections ${signed(n.vsNormal * 100, 0)}% vs his normal.`)
     }
-    if (data.horizon.length && data.schedule) out.push(`Schedule (week opp #defense-rank-vs-${pl.pos} [1=softest] exp; * = fantasy playoffs): ${scheduleLine(lg, id, data.horizon.map((h) => h.week))}`)
+    if (data.horizon.length && data.schedule) out.push(`Schedule (${SCHEDULE_KEY}): ${scheduleLine(lg, id, data.horizon.map((h) => h.week))}`)
     const trend = data.trending.find((t) => t.player_id === id)
     if (trend) out.push(`Sleeper adds in the last day: ${trend.count.toLocaleString('en-US')}.`)
     const newest = Object.values(data.players).reduce((m, p) => Math.max(m, p.newsAt ?? 0), 0)
@@ -423,6 +559,7 @@ const playerTool: ToolDef = {
       text: out.join('\n'),
       cards: [{ kind: 'players', title: pl.name, rows: [{ id, value: perWeek != null ? `${r1(perWeek)}/wk ROS` : undefined, note: [st, matchupText(lg, id, week)].filter(Boolean).join(' · ') || undefined }] }],
       actions: [{ kind: 'openPlayer', id, label: `Open ${pl.name}` }],
+      facts: { calls: [], seen: [{ id, week }], spans: [] },
     }
   },
 }
@@ -441,7 +578,8 @@ const compareTool: ToolDef = {
     const all = lg.data.horizon.map((h) => h.week)
     const weeks = span === 'week' ? all.slice(0, 1) : span === 'next4' ? all.slice(0, 4) : span === 'playoffs' ? all.filter((w) => lg.data.playoffWeeks.includes(w)) : all
     if (!weeks.length) fail(span === 'playoffs' ? 'the projections do not reach the fantasy playoffs (the app is set to a shorter horizon)' : 'no weeks in that span')
-    const out = [`Span: ${span}, weeks ${weeksText(weeks)}${span === 'playoffs' ? ' (fantasy playoffs)' : ''}. Weekly line: week, opponent, that defense's rank in fantasy points allowed to his position (#1 = gives up the most, softest), his expected points.`]
+    const spanName = span === 'week' ? `week ${weeks[0]}` : span === 'playoffs' ? `the playoffs, weeks ${weeksText(weeks)}` : span === 'next4' ? `the next ${weeks.length} weeks` : `the rest of the season, weeks ${weeksText(weeks)}`
+    const out = [`Span: ${span}, weeks ${weeksText(weeks)}${span === 'playoffs' ? ' (fantasy playoffs)' : ''}.`]
     const rows = ids.map((id) => {
       const pl = lg.data.players[id]
       const allowed = allowedFor(lg, pl.pos)
@@ -449,18 +587,61 @@ const compareTool: ToolDef = {
       const games = weeks.map((w) => gameOf(lg, pl.team, w))
       const idx = games.filter((g) => g.opp && allowed[g.opp]).map((g) => allowed[g.opp!].index)
       const soft = idx.length ? sum(idx) / idx.length : null
-      const ranks = games.filter((g) => g.opp && allowed[g.opp]).map((g) => allowed[g.opp!].rank)
-      return { id, total: sum(exps), avg: sum(exps) / weeks.length, soft, avgRank: ranks.length ? sum(ranks) / ranks.length : null, byes: weeks.filter((_, i) => games[i].bye) }
+      return { id, total: sum(exps), avg: sum(exps) / weeks.length, soft, byes: weeks.filter((_, i) => games[i].bye) }
     })
     rows.sort((x, y) => y.total - x.total)
+    // A schedule's softness as a matchup: what its defenses allow his position against average, + softer.
+    const dirOfSoft = (x: number) => (x >= 1.03 ? 'favorable' : x <= 0.97 ? 'unfavorable' : 'neutral') as 'favorable' | 'neutral' | 'unfavorable'
+    const facts: Facts = { calls: [], seen: [], spans: [] }
+    const [top, second] = rows
+    const gap = top.total - second.total
+    const bySoft = [...rows].filter((r) => r.soft != null).sort((x, y) => y.soft! - x.soft!)
+    const softLine =
+      bySoft.length >= 2
+        ? bySoft[0].soft! - bySoft[1].soft! < 0.03
+          ? `Schedules: about even (${bySoft.map((r) => `${lname(lg, r.id)} ${signed((r.soft! - 1) * 100, 0)}%`).join(', ')} pts allowed vs average).`
+          : `Softer schedule: ${lname(lg, bySoft[0].id)} (opponents allow ${signed((bySoft[0].soft! - 1) * 100, 0)}% vs ${signed((bySoft[1].soft! - 1) * 100, 0)}% pts vs average).`
+        : null
+    // Both answers in one line, so a question about either ("who is better", "whose schedule is softer") finds its own.
+    const posOf_ = (id: string) => lg.data.players[id]?.pos ?? ''
+    const pctOf = (r: (typeof rows)[number]) => `${signed((r.soft! - 1) * 100, 0)}%`
+    const softest = bySoft.length >= 2 && bySoft[0].soft! - bySoft[1].soft! >= 0.03 ? bySoft[0] : null
+    const other = softest ? bySoft[1] : null
+    const sched = softest
+      ? softest.id === top.id
+        ? `, and he has the softer schedule (his opponents allow ${pctOf(softest)} ${posOf_(softest.id)} pts vs average, ${lname(lg, other!.id)}'s ${pctOf(other!)})`
+        : `, though ${lname(lg, softest.id)} has the softer schedule (his opponents allow ${pctOf(softest)} ${posOf_(softest.id)} pts vs average, ${lname(lg, other!.id)}'s ${pctOf(other!)})`
+      : bySoft.length >= 2
+        ? `; schedules about even (${bySoft.map((r) => `${lname(lg, r.id)} ${pctOf(r)}`).join(', ')} pts allowed vs average)`
+        : ''
+    const call = `Call: ${lname(lg, top.id)} is the better bet for ${spanName} (${signed(gap)} expected pts over ${weeks.length} week${weeks.length === 1 ? '' : 's'}${Math.abs(gap) < 1 ? ', close' : ''})${sched}.`
+    facts.calls.push({ kind: 'other', text: call.replace(/^Call:\s*/, '') })
+    out.unshift(call)
+    out.push(`Reasons by player (${REASONS_KEY}; expected points already count every matchup):`)
+    for (const r of rows) {
+      const pl = lg.data.players[r.id]
+      const rs: Reason[] = []
+      const vs = r.id === top.id ? second : top
+      const d = r.total - vs.total
+      rs.push({ sign: Math.abs(d) < 0.05 ? '·' : d > 0 ? '+' : '−', text: `${Math.abs(d).toFixed(1)} ${d >= 0 ? 'more' : 'fewer'} expected pts than ${lname(lg, vs.id)} over the span (${r1(r.avg)}/wk vs ${r1(vs.avg)})` })
+      if (r.soft != null) {
+        const dir = dirOfSoft(r.soft)
+        facts.spans.push({ id: r.id, span, dir, pct: (r.soft - 1) * 100 })
+        rs.push({ sign: signOf(dir), text: `${dir} schedule: his opponents allow ${signed((r.soft - 1) * 100, 0)}% ${pl.pos} pts vs average` })
+      }
+      if (r.byes.length) rs.push({ sign: '−', text: `bye in week ${r.byes.join(', ')}` })
+      const st = statusText(lg, r.id)
+      if (st) rs.push({ sign: '−', text: st })
+      out.push(`- ${lname(lg, r.id)}: ${tagged(rs)}`)
+    }
+    out.push(`Weekly lines (${SCHEDULE_KEY}):`)
     for (const r of rows) {
       const pl = lg.data.players[r.id]
       const ecr = lg.data.consensus?.byId[r.id]
       const bits = [
         `${pl.name} (${tagOf(lg, r.id)})`,
         `${r1(r.avg)} exp/wk, ${r1(r.total)} total`,
-        // The word first: an average rank "#21" reads as good to a model unless it is told #1 is the softest.
-        r.soft != null ? `schedule ${r.soft >= 1.03 ? 'softer than average' : r.soft <= 0.97 ? 'tougher than average' : 'about average'} (${signed((r.soft - 1) * 100, 0)}% pts allowed vs avg; avg defense rank #${r1(r.avgRank)} vs ${pl.pos}, #1 = softest)` : 'schedule: no defense data',
+        r.soft != null ? `schedule ${dirOfSoft(r.soft)} (${signed((r.soft - 1) * 100, 0)}% pts allowed vs avg)` : 'schedule: no defense data',
         r.byes.length ? `bye week ${r.byes.join(', ')}` : '',
         `value ${signed(lg.analysis.market[r.id] ?? 0)}/wk`,
         ecr?.posRank != null ? `ECR ${pl.pos}${Math.round(ecr.posRank)}` : '',
@@ -470,17 +651,9 @@ const compareTool: ToolDef = {
       out.push(`- ${bits.join(' · ')}`)
       out.push(`  ${scheduleLine(lg, r.id, weeks)}`)
     }
-    const bySoft = [...rows].filter((r) => r.soft != null).sort((x, y) => y.soft! - x.soft!)
-    if (bySoft.length >= 2) {
-      const [a, b] = bySoft
-      out.push(
-        a.soft! - b.soft! < 0.03
-          ? `Schedules: about even (${bySoft.map((r) => `${lname(lg, r.id)} ${signed((r.soft! - 1) * 100, 0)}%`).join(', ')} pts allowed vs average).`
-          : `Softer schedule: ${lname(lg, a.id)} (${signed((a.soft! - 1) * 100, 0)}% vs ${signed((b.soft! - 1) * 100, 0)}% pts allowed vs average).`,
-      )
-    }
-    out.push(`Higher expectation over the span: ${lname(lg, rows[0].id)} (${signed(rows[0].total - rows[1].total)} pts over ${weeks.length} week${weeks.length === 1 ? '' : 's'}).`)
-    return { text: out.join('\n'), cards: [{ kind: 'compare', title: `${rows.map((r) => lname(lg, r.id)).join(' vs ')} · ${span}`, ids: rows.map((r) => r.id) }] }
+    if (softLine) out.push(softLine)
+    out.push(`Higher expectation over the span: ${lname(lg, top.id)} (${signed(gap)} pts over ${weeks.length} week${weeks.length === 1 ? '' : 's'}).`)
+    return { text: out.join('\n'), cards: [{ kind: 'compare', title: `${rows.map((r) => lname(lg, r.id)).join(' vs ')} · ${span}`, ids: rows.map((r) => r.id) }], facts }
   },
 }
 
@@ -585,7 +758,8 @@ const priceDeal = async (lg: AsgmLeague, me: number, partner: number, give: stri
   out.push(`Trade value as managers price it (reputation counted): ${teamName(lg, me)} ${signed(mine.value)}, ${teamName(lg, partner)} ${signed(theirs.value)}.`)
   if (acc) {
     out.push(`Accept odds: ${acc.index}/100 (${acc.band})${acc.tier !== 'fair' ? `, deal reads as ${acc.tier}` : ''}${acc.capped ? ' (capped by how lopsided it reads)' : ''}.`)
-    if (acc.signals.length) out.push(`Why: ${acc.signals.map((s) => `${s.tone === 'pos' ? '+' : s.tone === 'neg' ? '−' : '·'} ${s.text}`).join('; ')}.`)
+    // Their side, tagged for their answer, not yours: a + here makes them likelier to say yes.
+    if (acc.signals.length) out.push(`How ${teamName(lg, partner)} reads it (+ likelier to accept, − less likely; not good or bad for you): ${acc.signals.map((s) => `${s.tone === 'pos' ? '+' : s.tone === 'neg' ? '−' : '·'} ${s.text}`).join('; ')}.`)
     if (acc.faab) out.push(`FAAB fix: adding $${acc.faab} evens it in their eyes.`)
   }
   if (lev) {
@@ -607,7 +781,23 @@ const priceDeal = async (lg: AsgmLeague, me: number, partner: number, give: stri
   // First, so it is read first: the verdict for the side asking, whatever the question's wording ("would they take").
   out.unshift(`Call for ${teamName(lg, me)}${me === lg.myRosterId ? ' (you)' : ''}: ${call}`)
   const deadline = Number(data.league.settings?.trade_deadline ?? 0)
-  if (deadline && currentWeek(lg) > deadline) out.push(`Warning: the league's trade deadline (week ${deadline}) has passed.`)
+  const closed = !!deadline && currentWeek(lg) > deadline
+  // The reasons behind it, tagged for the side asking.
+  const rs: Reason[] = [{ sign: mine.lineup > 0.3 ? '+' : mine.lineup < -0.3 ? '−' : '·', text: `lineup ${signed(mine.lineup)} pts/wk over weeks ${weeksText(read.weeks)} (better in ${mine.weeksBetter} of ${read.weeks.length})` }]
+  if (lev) {
+    rs.push({ sign: lev.me.playoffs > 0.005 ? '+' : lev.me.playoffs < -0.005 ? '−' : '·', text: `playoff odds ${signed(lev.me.playoffs * 100, 0)} pts (${pct(lev.after.me.playoffs - lev.me.playoffs)}→${pct(lev.after.me.playoffs)})` })
+    if (Math.abs(lev.me.title) >= 0.005) rs.push({ sign: lev.me.title > 0 ? '+' : '−', text: `title odds ${pct(lev.after.me.title - lev.me.title)}→${pct(lev.after.me.title)}` })
+  }
+  if (acc) rs.push({ sign: acc.index >= 50 ? '+' : acc.index < 35 ? '−' : '·', text: `${acc.index}/100 that ${teamName(lg, partner)} accepts (${acc.band})` })
+  if (acc?.faab) rs.push({ sign: '−', text: `it may take $${acc.faab} of your FAAB to look fair to them` })
+  for (const id of get) {
+    const inj = lg.data.players[id]?.injury
+    if (inj && /^(IR|Out|PUP|Sus|Doubtful|Questionable)/i.test(inj)) rs.push({ sign: '−', text: `${lname(lg, id)} is ${inj}${lg.data.players[id]?.injuryBody ? ` (${lg.data.players[id].injuryBody})` : ''}` })
+  }
+  if (mine.cuts.length) rs.push({ sign: '−', text: `must cut ${mine.cuts.map((c) => lname(lg, c)).join(', ')}` })
+  if (closed) rs.push({ sign: '−', text: `the trade deadline (week ${deadline}) has passed` })
+  out.splice(1, 0, `Reasons for ${teamName(lg, me)} (+ helps, − hurts, · neither): ${tagged(rs)}.`)
+  if (closed) out.push(`Warning: the league's trade deadline (week ${deadline}) has passed.`)
   if (!read.valid) out.push(`Problems: ${read.sides.flatMap((s) => s.problems).join('; ')}.`)
   const verdict = `${signed(mine.lineup)} pts/wk for you${acc ? `, ${acc.index}% they accept (${acc.band})` : ''}`
   const cards: AsgmCard[] = [{ kind: 'trade', title: 'Trade', deal, verdict }]
@@ -622,7 +812,9 @@ const priceDeal = async (lg: AsgmLeague, me: number, partner: number, give: stri
       ]),
     })
   }
-  return { text: out.join('\n'), cards, actions: [{ kind: 'openTrade', deal, label: 'Open in trade builder' }], detail: acc ? `${acc.index}% accept` : undefined }
+  const verdict_: 'decline' | 'offer' | 'wash' = mine.lineup < -0.3 ? 'decline' : mine.lineup > 0.3 ? 'offer' : 'wash'
+  const facts: Facts = { calls: [{ kind: 'trade', verdict: verdict_, text: call }], seen: [], spans: [] }
+  return { text: out.join('\n'), cards, actions: [{ kind: 'openTrade', deal, label: 'Open in trade builder' }], detail: acc ? `${acc.index}% accept` : undefined, facts }
 }
 
 const findTradesTool: ToolDef = {
@@ -690,9 +882,21 @@ const findTradesTool: ToolDef = {
     const out: string[] = []
     if (deadline && currentWeek(lg) > deadline) out.push(`Warning: the trade deadline (week ${deadline}) has passed; these are for reference.`)
     if (!top.length) {
-      out.push(`No trade found${target ? ` for ${lname(lg, target)}` : ''}${sell ? ` moving ${lname(lg, sell)}` : ''}${pos ? ` at ${pos}` : ''} that helps your lineup and reads as fair to the other side.`)
-      return { text: out.join('\n') }
+      const none = `no trade found${target ? ` for ${lname(lg, target)}` : ''}${sell ? ` moving ${lname(lg, sell)}` : ''}${pos ? ` at ${pos}` : ''} that helps your lineup and reads as fair to the other side.`
+      out.unshift(`${callFor(lg, me)}: ${none}`)
+      return { text: out.join('\n'), facts: { calls: [{ kind: 'other', text: none }], seen: [], spans: [] } }
     }
+    // The call: the first offer, with its reasons tagged for you.
+    const first = top[0]
+    const firstDeal = `give ${first.idea.give.map((id) => lname(lg, id)).join(' + ')}, get ${first.idea.get.map((id) => lname(lg, id)).join(' + ')}`
+    const topCall = `send offer 1 to ${teamName(lg, first.idea.partnerId)}: ${firstDeal} (${signed(first.idea.myGain)} pts/wk for you, ${first.acc.index}/100 they accept${first.acc.faab ? `; add $${first.acc.faab} FAAB to even it` : ''}).`
+    out.unshift(`${callFor(lg, me)}: ${topCall}`)
+    const topReasons: Reason[] = [
+      { sign: first.idea.myGain > 0.3 ? '+' : first.idea.myGain < -0.3 ? '−' : '·', text: `your lineup ${signed(first.idea.myGain)} pts/wk (better ${first.idea.weeksBetter} of ${first.idea.weeks} weeks)` },
+      { sign: first.acc.index >= 50 ? '+' : first.acc.index < 35 ? '−' : '·', text: `${first.acc.index}/100 they accept (${first.acc.band})` },
+      ...first.idea.get.filter((id) => /^(IR|Out|PUP|Sus|Doubtful|Questionable)/i.test(lg.data.players[id]?.injury ?? '')).map((id) => ({ sign: '−' as const, text: `${lname(lg, id)} is ${lg.data.players[id].injury}` })),
+    ]
+    out.splice(1, 0, `Offer 1 reasons (+ helps you, − hurts you, · neither): ${tagged(topReasons)}.`)
     out.push(`${ideas.length} deals priced${built ? ' (the trade search plus packages built around him)' : ' from the trade search'}; best ${top.length}, ${target || sell ? 'deals they would likely take first (accept 35+), then by your lineup gain' : 'by your gain × accept odds'}:`)
     top.forEach(({ idea, acc }, i) => {
       out.push(
@@ -706,6 +910,7 @@ const findTradesTool: ToolDef = {
       cards: deals.map((deal, i) => ({ kind: 'trade' as const, title: i === 0 ? 'Best offer' : 'Also worth sending', deal, verdict: `${signed(top[i].idea.myGain)} pts/wk for you, ${top[i].acc.index}% accept` })),
       actions: [{ kind: 'openTrade', deal: deals[0], label: 'Open in trade builder' }],
       detail: `${top.length} offer${top.length === 1 ? '' : 's'}`,
+      facts: { calls: [{ kind: 'other', text: topCall }], seen: [], spans: [] },
     }
   },
 }
@@ -794,8 +999,33 @@ const waiversTool: ToolDef = {
       out.push(`Top free-agent ${pos}s rest of season: ${byRos.map((id) => `${lname(lg, id)} ${r1(analysis.horizon.perWeek[id])}/wk`).join('; ')}.`)
     }
     if (drops.length) out.push(`Your drop order: ${drops.slice(0, 4).map((id) => lname(lg, id)).join(', ')}.`)
+    // The call, first: the best add, else this week's stream, else stand pat; its reasons tagged for you.
+    const up = ups[0]
+    const stream = streams[0]
+    let call: string
+    const rs: Reason[] = []
+    if (up) {
+      const b = bidLine(lg, me, up.id, up.gain)
+      call = `add ${lname(lg, up.id)}${up.drop ? `, drop ${lname(lg, up.drop)}` : ''}${b ? `, bid $${b.bid}` : ''} (${signed(up.gain)} pts/wk${up.slot ? ` at ${slotName(up.slot)}` : ''}).`
+      rs.push({ sign: '+', text: `adds ${Math.abs(up.gain).toFixed(1)} pts/wk to your lineup rest of season` })
+      const mr = matchupReason(lg, up.id, week)
+      if (mr) rs.push({ ...mr, text: `this week: ${mr.text}` })
+      const st = statusReason(lg, up.id, week, projOf(lg, up.id, week))
+      if (st) rs.push(st)
+      const left = lg.models.faab?.remaining[me]
+      if (b && left) rs.push({ sign: b.bid / left > 0.25 ? '−' : '·', text: `costs $${b.bid} of your $${left} (${pct(b.bid / left)})` })
+    } else if (stream) {
+      call = `no free agent upgrades your lineup for the season; this week, stream ${stream.pos} ${lname(lg, stream.id)} (${signed(stream.gain)}${stream.vs ? ` over ${lname(lg, stream.vs)}` : ''}).`
+      rs.push({ sign: '+', text: `${Math.abs(stream.gain).toFixed(1)} more expected this week than ${stream.vs ? lname(lg, stream.vs) : 'an empty slot'}` })
+      const mr = matchupReason(lg, stream.id, week)
+      if (mr) rs.push(mr)
+    } else call = `no move: nobody on the wire${pos ? ` at ${pos}` : ''} upgrades your lineup by a real margin.`
+    out.unshift(`${callFor(lg, me)}: ${call}`)
+    if (rs.length) out.splice(1, 0, `Reasons for the ${up ? 'add' : 'stream'} (+ helps you, − hurts you, · neither; ${NO_DOUBLE}): ${tagged(rs)}.`)
+    const seenIds = [...ups.map((u) => u.id), ...streams.map((x) => x.id)]
     return {
       text: out.join('\n'),
+      facts: { calls: [{ kind: 'other', text: call }], seen: seenIds.map((id) => ({ id, week })), spans: [] },
       cards: rows.length ? [{ kind: 'waivers', title: pos ? `${pos} waiver plan` : 'Waiver plan', rows: rows.slice(0, 6) }] : [],
       actions: [{ kind: 'goto', view: 'waivers', label: 'Open waivers' }],
       detail: `${ups.length} upgrade${ups.length === 1 ? '' : 's'}`,
@@ -819,7 +1049,13 @@ const faabTool: ToolDef = {
     const budget = num(a.budget)
     const gain = faTargets(lg, me, [id]).find((t) => t.id === id)?.add ?? 0
     const b = bidLine(lg, me, id, gain, budget)!
-    const out = [faabSummary(lg, me, budget)!]
+    const have = budget ?? f!.remaining[me] ?? 0
+    const out = [`${callFor(lg, me)}: bid $${b.bid} on ${lname(lg, id)} (${b.tier}; league price $${b.low}–${b.high}).`, faabSummary(lg, me, budget)!]
+    const rs: Reason[] = [{ sign: gain > 0.3 ? '+' : gain < 0.05 ? '−' : '·', text: `adds ${signed(gain)} pts/wk to your lineup` }]
+    if (have > 0) rs.push({ sign: b.bid / have > 0.25 ? '−' : '·', text: `$${b.bid} is ${pct(b.bid / have)} of your $${have}` })
+    const mr = matchupReason(lg, id, currentWeek(lg))
+    if (mr) rs.push({ ...mr, text: `this week: ${mr.text}` })
+    out.splice(1, 0, `Reasons (+ helps you, − hurts you, · neither): ${tagged(rs)}.`)
     out.push(`${lname(lg, id)} (${tagOf(lg, id)}): adds ${signed(gain)} pts/wk to your lineup; value ${signed(lg.analysis.market[id] ?? 0)} pts/wk over replacement; ${r1(lg.analysis.horizon.perWeek[id] ?? 0)} exp/wk ROS.`)
     out.push(`Bid: $${b.bid} (${b.tier}). League price for this value: $${b.low}–${b.high}.`)
     out.push(`Reasons: ${b.reasons.map((r) => r.text).join('; ')}.`)
@@ -832,7 +1068,7 @@ const faabTool: ToolDef = {
       .sort((x, y) => y.week - x.week)
       .slice(0, 4)
     if (comps.length) out.push(`Comparable wins this season: ${comps.map((c) => `${lname(lg, c.player)} $${c.bid} (w${c.week}, ${teamName(lg, c.rosterId)})`).join('; ')}.`)
-    return { text: out.join('\n'), cards: [{ kind: 'waivers', title: `Bid on ${lname(lg, id)}`, rows: [{ add: id, bid: b.bid, note: `$${b.low}–${b.high} league price` }] }] }
+    return { text: out.join('\n'), cards: [{ kind: 'waivers', title: `Bid on ${lname(lg, id)}`, rows: [{ add: id, bid: b.bid, note: `$${b.low}–${b.high} league price` }] }], facts: { calls: [{ kind: 'other', text: `bid $${b.bid} on ${lname(lg, id)}` }], seen: [{ id, week: currentWeek(lg) }], spans: [] } }
   },
 }
 
@@ -955,7 +1191,7 @@ const matchupTool: ToolDef = {
     }
     const swing = [...A.ids, ...B.ids].map((id) => ({ id, sd: rangeOf(lg, id, pts(id)).sd })).sort((x, y) => y.sd - x.sd).slice(0, 4)
     out.push(`Biggest swings (widest ranges): ${swing.map((x) => `${lname(lg, x.id)} ±${r1(x.sd)}`).join(', ')}.`)
-    return { text: out.join('\n'), actions: [{ kind: 'openTeam', rosterId: opp, label: `Open ${teamName(lg, opp)}` }], detail: `${pct(pWin)} to win` }
+    return { text: out.join('\n'), actions: [{ kind: 'openTeam', rosterId: opp, label: `Open ${teamName(lg, opp)}` }], detail: `${pct(pWin)} to win`, facts: { calls: [], seen: [...A.ids, ...B.ids].map((id) => ({ id, week, loose: true })), spans: [] } }
   },
 }
 

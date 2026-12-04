@@ -64,8 +64,12 @@ describe('assistant tools: answers', () => {
     expect(r.ok).toBe(true)
     expect(r.text).toContain('As set: 117.3 projected. Best: 117.3')
     expect(r.text).toContain('Changes: none')
+    // The call first, then the reasons for the closest call, each tagged with its direction.
+    expect(r.text.split('\n')[0]).toBe('Call for Waiver Wolves (you): lineup is set, no changes; give the closest call, do not list every starter.')
     expect(r.text).toMatch(/Close calls: Jameson Williams over Deebo Samuel Sr\. by 3\.1 \(Deebo Samuel Sr\. outscores him \d+% of the time\)/)
-    expect(r.text).toMatch(/Chuba Hubbard \(RB CAR\) · proj 14\.4 · range [\d.]+–[\d.]+ · model exp 16 · vs BAL \(#\d+\/32 pts allowed to RB, \w+\)/)
+    expect(r.text).toMatch(/Closest call, reasons .*Jameson Williams \(starts\): \+ 3\.1 more projected; · neutral matchup: TB allows the 15th-fewest WR pts \(−3% vs avg\) \| Deebo Samuel Sr\. \(bench\): − 3\.1 fewer projected; − unfavorable matchup: MIN allows the 5th-fewest WR pts/)
+    expect(r.text).toMatch(/Chuba Hubbard \(RB CAR\) · proj 14\.4 · range [\d.]+–[\d.]+ · model exp 16 · vs BAL, unfavorable matchup \(BAL allows the 8th-fewest RB pts, −8% vs avg\)/)
+    expect(r.facts?.calls[0]).toMatchObject({ kind: 'start', text: 'your lineup is set, no changes' })
     expect(r.text).toMatch(/A\.J\. Brown .*BYE · Out \(Hamstring\)/)
     const card = r.cards![0]
     expect(card).toMatchObject({ kind: 'lineup', rosterId: 2, week: 11, total: { before: 117.3, after: 117.3 } })
@@ -77,14 +81,64 @@ describe('assistant tools: answers', () => {
 
   it('start_sit: ranks by projection with the odds each beats the next', async () => {
     const r = await run('start_sit', { players: ['my RB2', 'Cam Skattebo', 'Kyle Monangai'] })
-    expect(r.text.split('\n')[1]).toMatch(/^- Cam Skattebo/)
+    expect(r.text.split('\n')[0]).toBe('Call for Waiver Wolves (you): start Cam Skattebo and Chuba Hubbard; sit Kyle Monangai (best week 11 lineup).')
+    expect(r.text).toMatch(/^- Kyle Monangai: − 7\.2 fewer projected than Cam Skattebo \(8\.0 vs 15\.2\); \+ favorable matchup: NO allows the most RB pts \(\+26% vs avg\); − not in the best lineup$/m)
+    expect(r.text).toMatch(/^- Cam Skattebo \(RB NYG\) · proj 15\.2/m)
     expect(r.text).toMatch(/Cam Skattebo outscores Chuba Hubbard \d+% of the time \(\+0\.8 projected\)/)
     expect(r.text).toMatch(/team implied [\d.]+ pts \(betting lines\)/)
     expect(r.cards!.map((c) => c.kind)).toEqual(['players', 'compare'])
     // Two of your players who both start anyway: no choice to make.
-    expect((await run('start_sit', { players: ['Chuba Hubbard', 'Cam Skattebo'] })).text).toMatch(/Call: start both; which one sits in the flex slot changes nothing/)
-    expect((await run('start_sit', { players: ['Chuba Hubbard'] })).text).toMatch(/at least two/)
+    expect((await run('start_sit', { players: ['Chuba Hubbard', 'Cam Skattebo'] })).text).toMatch(/^Call for Waiver Wolves \(you\): start both \(.*\); which one sits in the flex slot changes nothing/)
+    // One player: whether he starts, with his matchup said the right way round.
+    const one = await run('start_sit', { players: ['Kyle Monangai'] })
+    expect(one.text.split('\n')[0]).toBe('Call for Waiver Wolves (you): sit Kyle Monangai; the best week 11 lineup has better options; his matchup is favorable: NO allows the most RB pts, +26% vs avg.')
+    // A questionable leader keeps the call, as in the lineup, with the risk and the fallback said.
+    const q = await run('start_sit', { players: ['Mike Evans', 'Jameson Williams'] })
+    expect(q.text.split('\n')[0]).toBe('Call for Waiver Wolves (you): start Mike Evans over Jameson Williams (+1.0 projected). Risk: he is 75% to play (8.5 risk-adjusted); if he is ruled out, start Jameson Williams.')
+    expect(q.text).toMatch(/^- Mike Evans: \+ 1\.0 more projected than Jameson Williams \(11\.3 vs 10\.3\); − questionable, 75% to play \(11\.3 × 75% = 8\.5 risk-adjusted\)/m)
+    expect(q.facts?.calls[0]).toMatchObject({ kind: 'start', start: [id('Mike Evans')], sit: [id('Jameson Williams')] })
+    // A leader likelier out than in (IR, 30% to play) is weighed by his chance to play, and loses the call.
+    const ir = id('Jacory Croskey-Merritt')
+    const pts = (pid: string) => lg.data.projections?.[pid] ?? 0
+    const lower = Object.keys(lg.analysis.rosteredBy).find((pid) => lg.data.players[pid]?.pos === 'RB' && pts(pid) > 3 && pts(pid) < pts(ir) - 1 && !lg.data.players[pid]?.injury)!
+    const flip = await run('start_sit', { players: [ir, lower] })
+    expect(flip.text.split('\n')[0]).toMatch(new RegExp(`start ${lg.data.players[lower].name} over Jacory Croskey-Merritt \\(Jacory Croskey-Merritt projects more \\(7\\.1\\) but is only 10% to play: 0\\.7 risk-adjusted vs`))
+    // A bye is a zero.
+    const bye = await run('start_sit', { players: ['Blake Corum', 'Kyle Monangai'] })
+    expect(bye.text).toMatch(/start Kyle Monangai over Blake Corum/)
+    expect(bye.text).toMatch(/^- Blake Corum: .*− on bye in week 11: scores 0/m)
   })
+
+  it('start_sit regressions: the lineup decides when it seats one, a free agent is never started, the fallback can play', async () => {
+    // The Bears (DEF, 7.5) are seated; Monangai (8.0) projects more but has no open slot: the lineup's call, not a head to head.
+    const seated = await run('start_sit', { players: ['Chicago Bears', 'Kyle Monangai'] })
+    expect(seated.text.split('\n')[0]).toBe('Call for Waiver Wolves (you): start Chicago Bears over Kyle Monangai (in the best week 11 lineup at DEF; Kyle Monangai projects more, but the best lineup has no slot for him).')
+    expect(seated.facts?.calls[0]).toMatchObject({ kind: 'start', start: ['CHI'], sit: [id('Kyle Monangai')] })
+    // One free agent: facts only, no start or sit call, no start or sit label on the card.
+    const fa = await run('start_sit', { players: ['Jaylen Waddle'] })
+    expect(fa.text.split('\n')[0]).toMatch(/^Call: Jaylen Waddle (projects [\d.]+ in week 11|is on bye in week 11) \(a free agent: add him before he can start\)/)
+    expect(fa.facts?.calls).toEqual([{ kind: 'other', text: expect.any(String) }])
+    const note = (fa.cards![0] as Extract<AsgmCard, { kind: 'players' }>).rows[0].note ?? ''
+    expect(note).not.toMatch(/^(start|sit)\b/)
+    // A free agent who projects more is never the pick either.
+    const mixed = await run('start_sit', { players: ['Jaylen Waddle', 'Josh Downs'] })
+    expect(mixed.facts?.calls[0]).toMatchObject({ kind: 'start', start: [id('Josh Downs')] })
+    // After a flip away from an injured leader, the fallback is someone who can play, never the injured leader.
+    const lg2 = buildAsgmLeague(fixtureData())
+    const ir = Object.values(lg2.data.players).find((p) => p.name === 'Jacory Croskey-Merritt')!.id
+    const evans = Object.values(lg2.data.players).find((p) => p.name === 'Mike Evans')!.id
+    lg2.data.projections![ir] = 20
+    const proj = (pid: string) => lg2.data.projections?.[pid] ?? 0
+    const healthy = Object.keys(lg2.analysis.rosteredBy).find((pid) => lg2.data.players[pid]?.pos === 'WR' && proj(pid) > 3 && proj(pid) < 7 && !lg2.data.players[pid]?.injury && lg2.analysis.rosteredBy[pid] !== lg2.analysis.rosteredBy[evans])!
+    const flip = await runTool('start_sit', { players: [ir, evans, healthy] }, lg2)
+    const line = flip.text.split('\n')[0]
+    expect(line).toMatch(/start Mike Evans over .*but is only 10% to play/)
+    expect(line).toMatch(new RegExp(`if he is ruled out, start ${lg2.data.players[healthy].name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\.$`))
+    expect(line).not.toMatch(/ruled out, start Jacory/)
+    // Nobody else at even money: no fallback clause at all.
+    const alone = await runTool('start_sit', { players: [ir, evans] }, lg2)
+    expect(alone.text.split('\n')[0]).not.toMatch(/ruled out/)
+  }, 60_000)
 
   it('player: value, ranks, form, usage and the schedule with playoff weeks marked', async () => {
     const r = await run('player', { player: 'Zay Flowers' })
@@ -98,11 +152,14 @@ describe('assistant tools: answers', () => {
 
   it('compare_players: who has the softer playoff schedule, week by week', async () => {
     const r = await run('compare_players', { players: ['Zay Flowers', 'Jameson Williams'], span: 'playoffs' })
-    expect(r.text).toMatch(/^Span: playoffs, weeks 15–17 \(fantasy playoffs\)\. Weekly line: .*#1 = gives up the most, softest/)
+    expect(r.text).toMatch(/^Call: Zay Flowers is the better bet for the playoffs, weeks 15–17 \(\+10\.1 expected pts over 3 weeks\); schedules about even/)
     expect(r.text).toMatch(/Schedules: about even \(Zay Flowers −\d+%, Jameson Williams −\d+% pts allowed vs average\)\./)
+    expect(r.text).toMatch(/^- Zay Flowers: \+ 10\.1 more expected pts than Jameson Williams over the span .*; − unfavorable schedule: his opponents allow −\d+% WR pts vs average$/m)
+    expect(r.text).toMatch(/w15\* @PIT (favorable|neutral|unfavorable) [+−]\d+% [\d.]+/)
+    expect(r.facts?.spans.map((s) => s.span)).toEqual(['playoffs', 'playoffs'])
     expect(r.text).toMatch(/Higher expectation over the span: Zay Flowers \(\+10\.1 pts over 3 weeks\)/)
     const ros = await run('compare_players', { players: ['Zay Flowers', 'Christian McCaffrey'] })
-    expect(ros.text).toMatch(/^Span: ros, weeks 11–17/)
+    expect(ros.text).toMatch(/^Span: ros, weeks 11–17/m)
     expect((r.text.match(/w1[5-7]\*/g) ?? []).length).toBe(6)
     expect(r.cards![0]).toMatchObject({ kind: 'compare' })
   })
@@ -132,11 +189,14 @@ describe('assistant tools: answers', () => {
 
   it('waivers and faab_bid: the plan, and a bid that respects the budget it is given', async () => {
     const w = await run('waivers')
-    expect(w.text).toMatch(/^FAAB: you have \$164 of \$200/)
+    expect(w.text.split('\n')[0]).toBe('Call for Waiver Wolves (you): no free agent upgrades your lineup for the season; this week, stream K Cairo Santos (+1.0 over Dominic Zvada).')
+    expect(w.text).toMatch(/^Reasons for the stream .*: \+ 1\.0 more expected this week than Dominic Zvada; \+ favorable matchup: NO allows the 7th-most K pts/m)
+    expect(w.text).toMatch(/^FAAB: you have \$164 of \$200/m)
     expect(w.text).toMatch(/Week 11 streams:/)
     const b = await run('faab_bid', { player: 'Jaylen Waddle', budget: 34 })
     expect(b.ok).toBe(true)
     expect(b.text).toMatch(/you have \$34 of \$200/)
+    expect(b.text).toMatch(/^Call for Waiver Wolves \(you\): bid \$\d+ on Jaylen Waddle/)
     const bid = Number(/Bid: \$(\d+)/.exec(b.text)![1])
     expect(bid).toBeGreaterThanOrEqual(1)
     expect(bid).toBeLessThanOrEqual(34)

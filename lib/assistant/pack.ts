@@ -4,7 +4,7 @@
 import type { Deal } from '../deal'
 import { nameOf, teamName, type AsgmLeague } from './league'
 import { findTeams, findPlayers } from './find'
-import { currentWeek, depthLabels, expOf, gameOf, opponentIn, pct, projOf, r1 } from './resolve'
+import { currentWeek, depthLabels, expOf, gameOf, nflMatchup, opponentIn, pct, projOf, r1 } from './resolve'
 import { priceDeal, runTool, toolLabel, type Args, type ToolOut } from './tools'
 import type { AsgmContext } from './types'
 
@@ -126,12 +126,24 @@ export const planPreRuns = (lg: AsgmLeague, text: string, context: AsgmContext |
   const otherName = other != null ? teamName(lg, other) : undefined
   const meToo = /\b(my|me|i|us|we)\b/i.test(text)
 
+  // A player's NFL matchup this week ("is Diggs' matchup good", "how tough is the defense Hubbard faces"), not a
+  // fantasy one: the start/sit tool reads it for each player. Only explicit matchup or defense words, only this week (no
+  // rest-of-season, playoff or schedule span), and never when a fantasy team is named ("against Fourth & Long").
+  const nflQ =
+    r.players.length > 0 &&
+    !has('trade') &&
+    r.teams.length === 0 &&
+    !r.mineNamed &&
+    /\b(match-?ups?|draws?|defen[cs]es?|secondary)\b/i.test(text) &&
+    !/\b(ros|rest[- ]of[- ](the )?season|playoffs?|next (few|two|three|four|\d+) weeks|schedules?|season)\b/i.test(text) &&
+    !/\b(my|our|their|your|fantasy) (fantasy )?match-?ups?\b|\bwin this week\b|\bwho am i\b/i.test(text)
+
   // League-wide lookups first: they name exactly what they need.
   if (has('owner') && r.players.length) for (const id of r.players.slice(0, 2)) add('player', { player: nameOf(lg, id) })
   if (has('needs')) add('league_needs', r.position && ['QB', 'RB', 'WR', 'TE'].includes(r.position) ? { position: r.position } : {})
   if (has('moves')) add('transactions', { ...(otherName ? { team: otherName } : {}), ...(/trade/i.test(text) ? { type: 'trade' } : /waiver|claim/i.test(text) ? { type: 'waiver' } : {}) })
   if (has('leaders') && r.position) add('rankings', { position: r.position, basis: 'season', pool: 'all' })
-  if (has('opponent') && !has('trade')) add('matchup', { ...(week ? { week } : {}), ...(otherName && !/\bmy\b|\bi\b|\bam\b/i.test(text) ? { team: otherName } : {}) })
+  if (has('opponent') && !has('trade') && !nflQ) add('matchup', { ...(week ? { week } : {}), ...(otherName && !/\bmy\b|\bi\b|\bam\b/i.test(text) ? { team: otherName } : {}) })
   if (has('schedule') && other != null && r.players.length < 2) {
     if (r.teams.length >= 2) add('schedule', { team: otherName, vs: teamName(lg, r.teams[1]) })
     else if (meToo && /head[- ]to[- ]head|h2h|\bvs\b|against|\bplayed\b/i.test(text)) add('schedule', { team: 'me', vs: otherName })
@@ -156,13 +168,19 @@ export const planPreRuns = (lg: AsgmLeague, text: string, context: AsgmContext |
   if (has('lineup') && !has('trade')) {
     if (r.players.length >= 2 && !/playoff|rest of (the )?season|\bros\b/i.test(text)) add('start_sit', { players: r.players.slice(0, 4).map((id) => nameOf(lg, id)), ...(week ? { week } : {}) })
     else if (other != null && !(meToo && /\b(should|do) i\b/i.test(text))) add('lineup', { team: otherName, ...(week ? { week } : {}) })
-    else add('lineup', week ? { week } : {})
+    else {
+      // One player named: his own call first ("should I bench my RB2"), then the lineup around him.
+      if (r.players.length === 1) add('start_sit', { players: [nameOf(lg, r.players[0])], ...(week ? { week } : {}) })
+      add('lineup', week ? { week } : {})
+    }
   }
   if (has('compare') && r.players.length >= 2 && !runs.some((x) => x.tool === 'start_sit' || x.tool === 'evaluate_trade')) {
     if (span === 'week') add('start_sit', { players: r.players.slice(0, 4).map((id) => nameOf(lg, id)), ...(week ? { week } : {}) })
     else add('compare_players', { players: r.players.slice(0, 4).map((id) => nameOf(lg, id)), span })
   }
-  if (has('matchup')) add('matchup', { ...(week ? { week } : {}), ...(r.teams.length && !/\bmy\b|\bi\b/i.test(text) ? { team: teamName(lg, r.teams[0]) } : {}) })
+  // Only into a free slot, never in place of a comparison or a fantasy matchup the question also asked for.
+  if (nflQ && !runs.some((x) => x.tool === 'compare_players' || x.tool === 'matchup')) add('start_sit', { players: r.players.slice(0, 4).map((id) => nameOf(lg, id)), ...(week ? { week } : {}) })
+  if (has('matchup') && !nflQ) add('matchup', { ...(week ? { week } : {}), ...(r.teams.length && !/\bmy\b|\bi\b/i.test(text) ? { team: teamName(lg, r.teams[0]) } : {}) })
   if (has('standings')) add('standings')
   if (has('news') && r.players.length) {
     add('news', { players: r.players.slice(0, 3).map((id) => nameOf(lg, id)) })
@@ -269,7 +287,8 @@ export const leagueBrief = (lg: AsgmLeague, context?: AsgmContext) => {
     for (const id of ids) {
       const p = data.players[id]
       const g = gameOf(lg, p.team, week)
-      const notes = [g.bye ? 'BYE' : g.opp ? `${g.home === false ? '@' : 'vs'} ${g.opp}` : '', p.injury ?? '', analysis.form[id]?.kind ?? ''].filter(Boolean).join(', ')
+      const m = nflMatchup(lg, id, week)
+      const notes = [g.bye ? 'BYE' : g.opp ? `${g.home === false ? '@' : 'vs'} ${g.opp}${m ? ` (${m.dir} matchup)` : ''}` : '', p.injury ?? '', analysis.form[id]?.kind ?? ''].filter(Boolean).join(', ')
       out.push(`${starters.has(id) ? '*' : ' '}${labels[id] ?? p.pos} ${p.name} (${p.team ?? 'FA'}) ${r1(projOf(lg, id, week))} · ${r1(analysis.horizon.perWeek[id] ?? expOf(lg, id, week) ?? 0)}/wk${notes ? ` · ${notes}` : ''}`)
     }
   } else out.push('The asking manager has no team in this league (browsing). Ask which team when it matters.')
@@ -294,6 +313,7 @@ export const packText = (brief: string, pre: { label: string; tool: string; text
   for (const p of pre) parts.push(`[${p.tool}] ${p.label}\n${clip(p.text, TOOL_LIMIT)}`)
   // A pre-run that reached a verdict for the asking manager ("Call for <team> (you): …") says so; the model leads with it
   // however the question is worded. A Call line about another team is about that team, and says so in its own words.
-  if (pre.some((p) => /Call for [^:\n]* \(you\):/.test(p.text))) parts.push('Answer with the app\'s verdict first: the line starting "Call for … (you)" above is the call for the asking manager.')
+  if (pre.some((p) => /Call for [^:\n]* \(you\):/.test(p.text))) parts.push('Answer with the app\'s verdict first: the line starting "Call for … (you)" above is the call for the asking manager. Explain it only from the tagged reasons (+ helps, − hurts), keeping each sign.')
+  else if (pre.some((p) => /^Call\b/m.test(p.text))) parts.push('Lead with the app\'s "Call" line above, then explain it from the tagged reasons (+ helps, − hurts), keeping each sign.')
   return clip(parts.join('\n\n'), PACK_LIMIT)
 }

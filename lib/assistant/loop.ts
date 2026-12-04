@@ -9,6 +9,8 @@ import { quickAnswer } from './quick'
 import { AsgmError, complete, newId, toOpenAiMessages, type Msg, type ToolCall, type ToolSpec } from './providers'
 import { runTool, toolLabel, TOOL_BY_NAME, TOOLS } from './tools'
 import type { AsgmAction, AsgmCard, AsgmContext, AsgmEvent, AsgmMessage, AsgmProvider, StoredKey } from './types'
+import { addFacts, emptyFacts, type Facts } from './judge'
+import { checkAnswer, corrections, repairNote, type Issue } from './validate'
 
 export type TurnInput = { history: AsgmMessage[]; text: string; context?: AsgmContext; league: AsgmLeague; provider: AsgmProvider; key?: StoredKey | null }
 
@@ -58,6 +60,21 @@ export const toolSpecs = (reading?: Reading): ToolSpec[] => {
 
 /** Output tokens a round trip may use (reasoning models count their thinking here too). The house worker clamps its own. */
 const OUT_TOKENS: Partial<Record<AsgmProvider, number>> = { house: 900 }
+/** A judgment on your own key reasons at the provider's normal depth, so it gets room to think as well as answer. */
+const JUDGMENT_OUT = 3000
+
+/** Tools whose result is a call the model must explain: start/sit, lineups, trades, waivers, comparisons. */
+const JUDGMENT_TOOLS = new Set(['start_sit', 'lineup', 'evaluate_trade', 'find_trades', 'waivers', 'faab_bid', 'compare_players', 'trade_values'])
+/** Whether a question is a judgment (a call to make), from what was pre-run and what it reads as. */
+export const isJudgment = (reading: Reading, plan: { tool: string }[]) =>
+  plan.some((p) => JUDGMENT_TOOLS.has(p.tool)) || reading.intents.some((i) => ['trade', 'waivers', 'faab', 'lineup', 'compare', 'values'].includes(i))
+
+/** The findings sure enough to act on: a call or a matchup turned around. Numbers are left to the eval report. */
+const sure = (issues: Issue[]) => issues.filter((i) => i.kind !== 'number')
+
+/** What the model has been shown this turn, as text: the grounding the answer's numbers are checked against. */
+const shownText = (msgs: Msg[]) => msgs.map((m) => m.content).join('\n')
+
 const RESULT_LIMIT = 4_500
 /** Characters of a step's text held back before streaming: longer than any preamble, short enough not to be felt. */
 const HOLD_CHARS = 160
@@ -68,13 +85,15 @@ export const firstPayload = async (args: TurnInput, signal: AbortSignal = new Ab
   const reading = readQuestion(lg, text, args.context)
   const plan = planPreRuns(lg, text, args.context, reading)
   const pre: { label: string; tool: string; text: string; ok: boolean }[] = []
+  const facts: Facts = emptyFacts()
   for (const p of plan) {
     const out = await runPre(lg, p, signal)
     pre.push({ label: preLabel(lg, p), tool: p.tool, text: out.text, ok: out.ok })
+    if (out.ok) addFacts(facts, out.facts)
   }
   const pack = packText(leagueBrief(lg, args.context), pre)
   const messages: Msg[] = [...trimHistory(args.history), { role: 'user', content: `${pack}\n\nQUESTION: ${text.trim().slice(0, 1200)}` }]
-  return { reading, plan, pre, system: ASGM_SYSTEM, messages, tools: toolSpecs(reading), quick: quickAnswer(lg, text, args.context) }
+  return { reading, plan, pre, facts, system: ASGM_SYSTEM, messages, tools: toolSpecs(reading), quick: quickAnswer(lg, text, args.context), judgment: isJudgment(reading, plan) }
 }
 
 /** The model's tool calls that can be run and relayed: known tools, arguments within the relay's limit, the first few. */
@@ -146,6 +165,8 @@ export const runModelTurn = async (args: TurnInput, onEvent: (e: AsgmEvent) => v
   const reading = readQuestion(lg, text, args.context)
   const plan = planPreRuns(lg, text, args.context, reading)
   const pre: { label: string; tool: string; text: string }[] = []
+  // What the tools decided this turn (calls, matchups shown, schedules), for the check on the answer.
+  const facts: Facts = emptyFacts()
   // Calls that already succeeded this turn, and where their result is, so a repeat is pointed at it. Failed calls are
   // not kept: the model may retry them.
   const ran = new Map<string, string>()
@@ -156,7 +177,10 @@ export const runModelTurn = async (args: TurnInput, onEvent: (e: AsgmEvent) => v
     const out = await runPre(lg, p, signal)
     if (signal.aborted) return abortErr()
     onEvent({ type: 'step', id, tool: p.tool, label, status: out.ok ? 'done' : 'error', detail: out.ok ? out.detail : out.text.replace(/^Error:\s*/, '').slice(0, 140) })
-    if (out.ok) emit(out)
+    if (out.ok) {
+      emit(out)
+      addFacts(facts, out.facts)
+    }
     pre.push({ label, tool: p.tool, text: out.text })
     if (!p.deal && out.ok) ran.set(`${p.tool}:${JSON.stringify(p.args)}`, `the [${p.tool}] result in CONTEXT above`)
   }
@@ -164,8 +188,16 @@ export const runModelTurn = async (args: TurnInput, onEvent: (e: AsgmEvent) => v
   const history = trimHistory(args.history)
   const turnMsgs: Msg[] = [{ role: 'user', content: `${pack}\n\nQUESTION: ${text.trim().slice(0, 1200)}` }]
   const tools = toolSpecs(reading)
+  const judgment = isJudgment(reading, plan)
+  // House: low effort always (the free budget; see workers/grades/README.md). Your own key: the provider's normal
+  // reasoning for a judgment, low for anything else.
+  const effort = provider !== 'house' && judgment ? ('medium' as const) : ('low' as const)
+  const maxTokens = OUT_TOKENS[provider] ?? (effort === 'medium' ? JUDGMENT_OUT : 1500)
 
   let answer = ''
+  /** The step that answered, and what the model had been shown by then. */
+  let answeredAt = 0
+  let shown = ''
   /** The free relay failed on a step that offered tools: the next step answers from what is here, with none. */
   let forced = false
   let model = ''
@@ -188,7 +220,8 @@ export const runModelTurn = async (args: TurnInput, onEvent: (e: AsgmEvent) => v
         system: ASGM_SYSTEM,
         messages,
         tools: last ? [] : tools,
-        maxTokens: OUT_TOKENS[provider] ?? 1500,
+        maxTokens,
+        effort,
         signal,
         turn,
         step,
@@ -220,6 +253,8 @@ export const runModelTurn = async (args: TurnInput, onEvent: (e: AsgmEvent) => v
     if (res.remaining != null) remaining = res.remaining
     if (!res.toolCalls.length || last) {
       answer = stepText || res.text
+      answeredAt = step
+      shown = shownText(messages)
       if (!live && answer) onEvent({ type: 'text', delta: answer })
       break
     }
@@ -245,13 +280,51 @@ export const runModelTurn = async (args: TurnInput, onEvent: (e: AsgmEvent) => v
       if (signal.aborted) return abortErr()
       const o = out as { ok: boolean; text: string; detail?: string; cards?: AsgmCard[]; actions?: AsgmAction[] }
       onEvent({ type: 'step', id, tool: c.name, label, status: o.ok ? 'done' : 'error', detail: o.ok ? o.detail : o.text.replace(/^Error:\s*/, '').slice(0, 140) })
-      if (o.ok) emit(o)
+      if (o.ok) {
+        emit(o)
+        if (!where) addFacts(facts, (o as { facts?: Facts }).facts)
+      }
       turnMsgs.push({ role: 'tool', toolCallId: c.id, name: c.name, content: o.text.length > RESULT_LIMIT ? `${o.text.slice(0, RESULT_LIMIT)}\n[…trimmed]` : o.text })
     }
   }
   if (!answer.trim()) {
     onEvent({ type: 'error', code: 'provider', message: 'The model returned an empty answer. Ask again, or try another model.' })
     return
+  }
+
+  // ---- The check: the answer against the app's calls and matchups. One repair round when a step is left, else (or if
+  // the repair is still wrong) the app's own correction line under it. A number the check cannot place is only a
+  // suspicion: it never costs a round trip or puts a line under an answer. ----
+  const issues = sure(checkAnswer(lg, answer, facts, shown))
+  if (issues.length) {
+    const id = newId('s')
+    const label = "Checking the answer against the app's numbers"
+    onEvent({ type: 'step', id, tool: 'check', label, status: 'running' })
+    let final = `${answer.trimEnd()}\n\n${corrections(issues)}`
+    let how = 'corrected by the app'
+    const next = answeredAt + 1
+    if (next < ASGM_MAX_STEPS) {
+      const note = repairNote(issues)
+      turnMsgs.push({ role: 'assistant', content: answer }, { role: 'user', content: note })
+      try {
+        const res = await complete(provider, key, { system: ASGM_SYSTEM, messages: fitMessages(history, turnMsgs, []), tools: [], maxTokens, effort, signal, turn, step: next })
+        if (res.remaining != null) remaining = res.remaining
+        model = res.model || model
+        const fixed = res.text.trim()
+        if (fixed) {
+          const left = sure(checkAnswer(lg, fixed, facts, `${shown}\n${note}`))
+          final = left.length ? `${fixed}\n\n${corrections(left)}` : fixed
+          how = left.length ? 'repaired, then corrected by the app' : 'repaired'
+        }
+      } catch (e) {
+        if (signal.aborted) return abortErr()
+        // The repair failed: the first answer stands, with the app's correction under it.
+      }
+    }
+    if (signal.aborted) return abortErr()
+    onEvent({ type: 'text', delta: '', reset: true })
+    onEvent({ type: 'text', delta: final })
+    onEvent({ type: 'step', id, tool: 'check', label, status: 'done', detail: `${issues.length} fix${issues.length === 1 ? '' : 'es'}, ${how}` })
   }
   onEvent({ type: 'done', provider: served, model, ...(remaining != null ? { remaining } : {}) })
 }

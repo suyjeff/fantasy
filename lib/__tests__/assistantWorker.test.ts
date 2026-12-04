@@ -162,6 +162,11 @@ describe('assistant relay: models', () => {
     expect(String(ai.runs[0].input.instructions)).toContain('TOOL_CALL {"name": "<tool>"')
     expect(m.read('g')).toMatchObject({ q: 1, wai: 1, r: 1 })
     expect(m.read('g').n).toBeCloseTo(neuronsFor(4000, 500), 1)
+    // The tokens it used come back with the answer, so what a question costs can be measured from outside.
+    expect(j.usage).toEqual({ input: 4000, output: 500 })
+    // Reasoning stays low on the free relay: the budget is sized for it (workers/grades/README.md).
+    expect(ai.runs[0].input.reasoning).toEqual({ effort: 'low' })
+    expect(ai.runs[0].input.max_output_tokens).toBe(ASGM.wai.maxOut)
   })
 
   it('takes the native tool call gpt-oss makes on Workers AI, which comes back with no text at all', async () => {

@@ -85,6 +85,19 @@ describe('reading the question', () => {
     expect(plan('Write me a poem about the stock market.')).toEqual([])
   })
 
+  it('reads a player\'s NFL matchup only from explicit, this-week wording', () => {
+    expect(plan("Is Kyle Monangai's matchup good this week?")).toEqual(['start_sit({"players":["Kyle Monangai"]})'])
+    expect(plan('How tough is the defense Jahmyr Gibbs faces?')).toEqual(['start_sit({"players":["Jahmyr Gibbs"]})'])
+    // A span, a fantasy team, a fantasy matchup: not this.
+    expect(plan("Is Zay Flowers' matchup tough in the playoffs?")).not.toContain('start_sit({"players":["Zay Flowers"]})')
+    expect(plan("How are Hubbard's matchups rest of season?").some((x) => x.startsWith('start_sit'))).toBe(false)
+    expect(plan('Can Chuba Hubbard carry me in my matchup against Fourth & Long?').some((x) => x.startsWith('start_sit'))).toBe(false)
+    expect(plan("What's my matchup this week with Hubbard and McCaffrey?")).toContain('matchup({})')
+    // It never takes the place of a comparison.
+    expect(plan('Who has the softer playoff schedule, Zay Flowers or Jameson Williams?')).toEqual(['compare_players({"players":["Zay Flowers","Jameson Williams"],"span":"playoffs"})'])
+    expect(plan('Compare the rest-of-season matchups for Hubbard and Skattebo')[0]).toMatch(/^compare_players/)
+  })
+
   it('pre-runs the right tool for questions about any team', () => {
     expect(plan('which team needs a WR most')).toEqual(['league_needs({"position":"WR"})'])
     expect(plan('Should Pocket Passers bench Mike Washington?')).toEqual(['lineup({"team":"Pocket Passers"})'])
