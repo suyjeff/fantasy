@@ -21,6 +21,8 @@ export type CompleteReq = {
   maxTokens: number
   signal: AbortSignal
   onText?: (delta: string) => void
+  /** Reasoning depth where the model takes one (gpt-oss on Groq): 'medium' for a judgment on your own key. */
+  effort?: 'low' | 'medium'
   /** House only: which question and which round trip of it, for the worker's allowance. */
   turn?: string
   step?: number
@@ -197,7 +199,7 @@ const openAiCompat = async (p: 'groq' | 'openai' | 'openrouter', key: StoredKey,
   // OpenAI's newer models take max_completion_tokens only; Groq takes both; OpenRouter normalises max_tokens.
   if (p === 'openrouter') body.max_tokens = req.maxTokens
   else body.max_completion_tokens = req.maxTokens
-  if (p === 'groq' && /gpt-oss/.test(model)) body.reasoning_effort = 'low'
+  if (p === 'groq' && /gpt-oss/.test(model)) body.reasoning_effort = req.effort ?? 'low'
   const headers: Record<string, string> = { 'content-type': 'application/json', authorization: `Bearer ${key.key}` }
   if (p === 'openrouter') headers['x-title'] = 'Fantasy Assistant GM'
   const res = await call(p, `${cfg.base}/chat/completions`, { method: 'POST', headers, body: JSON.stringify(body) }, req.signal)

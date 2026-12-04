@@ -241,7 +241,16 @@ const waiPrompt = (body: ChatBody) => {
 /** The worst a Workers AI call for this request could cost: its prompt at three characters a token, the whole output allowance. */
 export const worstNeurons = (body: ChatBody) => neuronsFor(Math.ceil(waiPrompt(body).chars / 3), ASGM.wai.maxOut)
 
-export type WaiResult = { reply: Reply | null; neurons: number; calls: number; denied: boolean; /** Why there is no reply, in a few words. */ why?: string }
+export type WaiResult = {
+  reply: Reply | null
+  neurons: number
+  calls: number
+  denied: boolean
+  /** Why there is no reply, in a few words. */
+  why?: string
+  /** Tokens the answering call reported (reasoning counts as output), for measuring what an answer costs. */
+  usage?: { input: number; output: number }
+}
 
 type Shape = 'responses' | 'chat'
 /**
@@ -291,6 +300,7 @@ export const callWorkersAi = async (env: AsgmEnv, body: ChatBody, meter: Meter, 
     }
     waiShape = shape
     const u = usageOf(r)
+    if (u) out.usage = u
     const actual = u ? neuronsFor(u.input, u.output) : worst
     out.neurons += actual
     if (actual !== worst) await meter.settleWai({ worst, actual, now })
@@ -355,6 +365,7 @@ export const handleChat = async (req: Request, env: AsgmEnv, origin: string, ip:
   let reply = await callGroq(env, body, fetcher)
   let provider = 'groq'
   let model: string = ASGM.groq.model
+  let usage: WaiResult['usage']
   if (!reply) {
     if (!env.AI) return refuse(503, 'unavailable', 'The free model is unavailable right now. Try again later, or add your own key in settings.')
     const w = await callWorkersAi(env, body, meter, now)
@@ -365,8 +376,9 @@ export const handleChat = async (req: Request, env: AsgmEnv, origin: string, ip:
     reply = w.reply
     provider = 'workers-ai'
     model = ASGM.wai.model
+    usage = w.usage
   }
-  return send({ message: reply, provider, model, remaining: r.remaining, ...meta }, 200, origin)
+  return send({ message: reply, provider, model, remaining: r.remaining, ...meta, ...(usage ? { usage } : {}) }, 200, origin)
 }
 
 export const handleStatus = async (url: URL, env: AsgmEnv, origin: string, ip: string, now = Date.now()): Promise<Response> => {

@@ -1,5 +1,6 @@
 import { describe, expect, it, beforeEach } from 'vitest'
 import { blocks, nameIndex, plain, spans } from '../../components/assistant/text'
+import { matchupTitle } from '../waivers'
 import { bound, convoFrom, loadBook, nextUtcMidnight, saveBook, MAX_MESSAGES } from '../../components/assistant/store'
 import { sectionContext } from '../../components/assistant/contexts'
 import type { AsgmMessage } from '../assistant/types'
@@ -33,6 +34,19 @@ describe('Assistant GM answer blocks', () => {
       { t: 'p', text: 'three' },
     ])
     expect(blocks('- first\n  carries on')).toEqual([{ t: 'ul', items: ['first carries on'] }])
+    // The app's tagged reasons, copied by a model, are list items with their sign kept.
+    expect(blocks('Start Smith.\n+ 2.0 more projected\n− questionable, 75% to play')).toEqual([
+      { t: 'p', text: 'Start Smith.' },
+      { t: 'ul', items: ['+ 2.0 more projected', '− questionable, 75% to play'] },
+    ])
+    expect(blocks('Start Smith.\n· neutral matchup: TB allows the 15th-fewest WR pts')).toEqual([
+      { t: 'p', text: 'Start Smith.' },
+      { t: 'ul', items: ['· neutral matchup: TB allows the 15th-fewest WR pts'] },
+    ])
+    // The Waivers matchup tooltip: the league's own team count, and a defense's number read the defense's way.
+    const m = { ppg: 9.4, games: 10, index: 1.2, rank: 3 }
+    expect(matchupTitle(m, 'WR', 30)).toBe('9.4 pts a game allowed to WRs over 10 games: the 3rd-most of 30 (+ is softer, good for the player)')
+    expect(matchupTitle({ ...m, rank: 29 }, 'DEF', 30)).toBe('This offense gives up 9.4 pts a game to defenses over 10 games: the 2nd-fewest of 30 (+ is good for the defense facing it)')
   })
   it('reads numbered lists', () => {
     expect(blocks('1. a\n2) b')).toEqual([{ t: 'ul', items: ['a', 'b'] }])

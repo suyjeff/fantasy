@@ -169,6 +169,21 @@ count is per UTC day and resets at 00:00 UTC, the same moment Workers AI's free 
   200 to 250. So Workers AI answers at least 34 and typically about 50 calls a day, and never more than 60 (a
   second cap). If Workers AI rejects one request shape, the worker tries the other only if a second worst case
   still fits, and remembers the shape that worked so later calls are not charged twice.
+  Reasoning effort stays **low** on every call, judgments included. A judgment's first call (start/sit, trade,
+  waivers, compare) sends about 7,000 to 10,000 characters, so its worst case is about 150 to 185 neurons at
+  900 output tokens. Medium effort would need about 2,500 output tokens of room (reasoning counts toward
+  `max_output_tokens`): about 270 neurons of worst case and, at an estimated 800 to 2,000 output tokens, about
+  130 to 210 neurons a call instead of about 95. That cuts the day from about 46 questions (the 60-call cap
+  binds first at low) to about 31 to 46, and every answer waits for 500 to 1,700 more tokens. The app decides every call itself and checks each answer (below), so the
+  model only has to explain, and low is enough. Each Workers AI reply carries the `usage` it reported
+  (`{ input, output }` tokens), so the real numbers can be read off live answers.
+- **The answer check.** The app checks every answer against its own calls and matchups
+  (`lib/assistant/validate.ts`). Only a call or a matchup turned around, read with certainty, gets a repair: one
+  more round trip, inside the same 4-round-trip cap per question and metered like any other (at most one per
+  question, about 95 neurons typical and the usual worst-case reservation). A number the check cannot place never
+  triggers one, and neither does anything it is unsure of. With no round trip left a repair costs nothing: the app
+  appends its own correction line instead. So the check adds at most one call to a question that already fits
+  the cap, and none to a correct answer: the day's 60 Workers AI calls and 8,500 neurons bound it as before.
 - **A second, independent backstop.** On the Workers **Free** account plan, Workers AI past 10,000 neurons
   a day errors instead of billing. Keep the account on the Free plan and nothing here can be billed, whatever
   the meter does.

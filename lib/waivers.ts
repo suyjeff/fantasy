@@ -284,6 +284,23 @@ export const streamRows = (input: {
 
 export type StreamReason = { text: string; tone: 'pos' | 'neg' | 'warn' | 'neutral' }
 
+const ordinalOf = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th'}`
+/**
+ * The Waivers matchup cell's tooltip. For defenses the number is what the offense across gives up to defenses (good
+ * for the defense facing it); for everyone else, what the defense allows to the position (good for the player).
+ */
+export const matchupTitle = (m: Allowed, pos: StreamPos, n: number) =>
+  pos === 'DEF'
+    ? `This offense gives up ${m.ppg.toFixed(1)} pts a game to defenses over ${m.games} games: ${mostWords(m.rank, n)} of ${n} (+ is good for the defense facing it)`
+    : `${m.ppg.toFixed(1)} pts a game allowed to ${pos}s over ${m.games} games: ${mostWords(m.rank, n)} of ${n} (+ is softer, good for the player)`
+
+/** A points-allowed rank in words that say which way is good: "the most", "the 3rd-most", "the 5th-fewest". */
+export const mostWords = (rank: number, n: number) => {
+  if (rank <= Math.ceil(n / 2)) return rank === 1 ? 'the most' : `the ${ordinalOf(rank)}-most`
+  const k = n - rank + 1
+  return k === 1 ? 'the fewest' : `the ${ordinalOf(k)}-fewest`
+}
+
 /**
  * Why a player is on the list, as whole sentences with a tone each: the
  * signals that stand out (top or bottom third of the league), strongest first.
@@ -295,15 +312,15 @@ export const streamReasons = (r: StreamRow, pos: StreamPos, teamCount = 32): Str
   if (pos === 'DEF') {
     if (r.oppTotal)
       out.push({ text: `${r.opp} is projected to score ${r.oppTotal.pts.toFixed(1)} (${src(r.oppTotal)})`, tone: r.oppTotal.pts <= 19 ? 'pos' : r.oppTotal.pts >= 25 ? 'neg' : 'neutral' })
-    if (r.matchup && r.matchup.rank <= third) out.push({ text: `${r.opp} gives up ${r.matchup.ppg.toFixed(1)} fantasy pts a game to defenses, #${r.matchup.rank} most`, tone: 'pos' })
-    if (r.matchup && r.matchup.rank > teamCount - third) out.push({ text: `${r.opp} protects the ball: #${r.matchup.rank} in points allowed to defenses`, tone: 'neg' })
+    if (r.matchup && r.matchup.rank <= third) out.push({ text: `Good matchup: ${r.opp} gives up ${r.matchup.ppg.toFixed(1)} fantasy pts a game to defenses, ${mostWords(r.matchup.rank, teamCount)}`, tone: 'pos' })
+    if (r.matchup && r.matchup.rank > teamCount - third) out.push({ text: `Tough draw: ${r.opp} protects the ball, ${mostWords(r.matchup.rank, teamCount)} pts allowed to defenses`, tone: 'neg' })
     if ((r.stats.sack ?? 0) >= 2.8) out.push({ text: `${r.stats.sack.toFixed(1)} sacks projected`, tone: 'pos' })
     const takeaways = (r.stats.int ?? 0) + (r.stats.fum_rec ?? 0)
     if (takeaways >= 1.3) out.push({ text: `${takeaways.toFixed(1)} takeaways projected`, tone: 'pos' })
   } else {
     if (r.teamTotal) out.push({ text: `His team projects ${r.teamTotal.pts.toFixed(1)} points (${src(r.teamTotal)})`, tone: r.teamTotal.pts >= 26 ? 'pos' : r.teamTotal.pts <= 19 ? 'neg' : 'neutral' })
-    if (r.matchup && r.matchup.rank <= third) out.push({ text: `${r.opp} allows ${r.matchup.ppg.toFixed(1)} pts a game to ${pos}s, #${r.matchup.rank} most`, tone: 'pos' })
-    if (r.matchup && r.matchup.rank > teamCount - third) out.push({ text: `Tough draw: ${r.opp} is #${r.matchup.rank} of ${teamCount} against ${pos}s`, tone: 'neg' })
+    if (r.matchup && r.matchup.rank <= third) out.push({ text: `Good matchup: ${r.opp} allows ${r.matchup.ppg.toFixed(1)} pts a game to ${pos}s, ${mostWords(r.matchup.rank, teamCount)}`, tone: 'pos' })
+    if (r.matchup && r.matchup.rank > teamCount - third) out.push({ text: `Tough draw: ${r.opp} allows ${mostWords(r.matchup.rank, teamCount)} pts to ${pos}s (${r.matchup.ppg.toFixed(1)} a game)`, tone: 'neg' })
     if (pos === 'QB' && (r.stats.rush_yd ?? 0) >= 25) out.push({ text: `${Math.round(r.stats.rush_yd)} rushing yards projected: a floor most QBs lack`, tone: 'pos' })
     if (pos === 'K' && (r.stats.fga ?? 0) >= 2.2) out.push({ text: `${r.stats.fga.toFixed(1)} field-goal tries projected`, tone: 'pos' })
     if (pos === 'RB' && (r.stats.rush_att ?? 0) >= 12) out.push({ text: `${Math.round(r.stats.rush_att)} carries projected: a real share of the backfield`, tone: 'pos' })

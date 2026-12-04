@@ -5,7 +5,7 @@ import { optimalLineup } from '../lineup'
 import { nameOf, teamName, type AsgmLeague } from './league'
 import { namesShared } from './find'
 import { readQuestion } from './pack'
-import { currentWeek, depthLabels, matchupText, pct, r1, rangeOf, statusText } from './resolve'
+import { currentWeek, depthLabels, gameText, matchupText, pct, r1, rangeOf, statusText } from './resolve'
 import { matchupOf, ordinal, standingOf, standingRows, recordOf, weekPts } from './tools'
 import type { AsgmAction, AsgmCard, AsgmContext } from './types'
 
@@ -38,8 +38,8 @@ const outlook = (lg: AsgmLeague, id: string, week: number) => {
   const bits: string[] = []
   if (hasWeekData(lg, week)) {
     const p = weekPts(lg, week)(id)
-    const m = matchupText(lg, id, week)
-    bits.push(m === 'BYE' ? `on bye in week ${week}` : `${r1(p)} projected in week ${week}${m ? ` (${m.replace(/ \(#.*\)$/, '')})` : ''}`)
+    const m = gameText(lg, id, week)
+    bits.push(m === 'BYE' ? `on bye in week ${week}` : `${r1(p)} projected in week ${week}${m ? ` (${m})` : ''}`)
   }
   const ros = lg.analysis.horizon.perWeek[id]
   if (ros != null) bits.push(`${r1(ros)} pts/wk rest of season`)
@@ -130,8 +130,8 @@ const lineup = (lg: AsgmLeague, rid: number, week: number, pos: string | null): 
   const set = (team.roster.starters ?? []).map((id) => (id && id !== '0' && lg.data.players[id] ? id : null))
   const name = teamName(lg, rid)
   const line = (id: string) => `${nameOf(lg, id)} ${r1(pts(id))}${(() => {
-    const m = matchupText(lg, id, week)
-    return m ? ` (${m.replace(/ \(#.*\)$/, '')})` : ''
+    const m = gameText(lg, id, week)
+    return m ? ` (${m})` : ''
   })()}`
   const best = optimalLineup(slots, team.players.filter((id) => lg.data.players[id]).map((id) => ({ id, fpos: lg.data.players[id].fpos?.length ? lg.data.players[id].fpos : [lg.data.players[id].pos], pts: pts(id) })))
   const bestIds = new Set(best.assignments.filter(Boolean).map((p) => p!.id))

@@ -8,6 +8,7 @@ import {
   pointsAllowed,
   positionSpread,
   streamReasons,
+  matchupTitle,
   streamRows,
   WEEKLY_STREAM,
   type Allowed,
@@ -37,9 +38,9 @@ const POS_LABEL: Record<StreamPos, string> = { QB: 'quarterback', RB: 'running b
 /** A matchup as a short tier word with its tone: easy, neutral, tough. */
 const tier = (m: Allowed | null | undefined) => (!m ? null : m.index >= 1.12 ? 'easy' : m.index <= 0.88 ? 'tough' : 'avg')
 
-const MatchupCell = ({ m }: { m: Allowed | null }) =>
+const MatchupCell = ({ m, pos, n }: { m: Allowed | null; pos: StreamPos; n: number }) =>
   m ? (
-    <span className="inline-flex items-center justify-end gap-2" title={`${fmt(m.ppg)} pts a game allowed over ${m.games} games, #${m.rank} in the league`}>
+    <span className="inline-flex items-center justify-end gap-2" title={matchupTitle(m, pos, n)}>
       <CenterMeter value={(m.index - 1) / 0.4} width={36} />
       <span className={cx('w-9', m.index >= 1.12 ? 'text-ff-pos' : m.index <= 0.88 ? 'text-ff-neg' : 'text-ff-text2')}>
         {m.index >= 1 ? '+' : '−'}
@@ -229,7 +230,7 @@ const WaiversView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysi
           ? 'Points this offense gives up to defenses, vs average'
           : `Points this defense allows to ${pos}s, vs average`,
       sort: (r) => r.matchup?.index ?? 0,
-      render: (r) => <MatchupCell m={r.matchup} />,
+      render: (r) => <MatchupCell m={r.matchup} pos={pos} n={teamCount} />,
     },
     {
       key: 'ahead',

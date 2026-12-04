@@ -4,7 +4,7 @@ import { phi } from '../forecast'
 import { normName, lastName } from '../names'
 import { positionCV } from '../slate'
 import type { TrimmedPlayer } from '../types'
-import { impliedTotals, pointsAllowed, type Allowed, type StreamPos, type TeamTotal } from '../waivers'
+import { impliedTotals, mostWords, pointsAllowed, type Allowed, type StreamPos, type TeamTotal } from '../waivers'
 import type { AsgmLeague } from './league'
 
 export const r1 = (x: number | null | undefined) => (x == null || !Number.isFinite(x) ? 0 : Math.round(x * 10) / 10)
@@ -74,19 +74,58 @@ export const gameOf = (lg: AsgmLeague, team: string | null | undefined, week: nu
   return { opp, home: s.home?.[team]?.[week] ?? null, bye: !opp && s.weeks.includes(week) }
 }
 
-/** "vs SF (#28 to RB, tough)" or "BYE", for a player in a week. */
-export const matchupText = (lg: AsgmLeague, id: string, week: number) => {
+/** How a game sets up for a player: good, middling or bad for his scoring. Read off the defense's points allowed. */
+export type MatchDir = 'favorable' | 'neutral' | 'unfavorable'
+
+/**
+ * A player's NFL game in a week against the defense's record vs his position: `rank` 1 allows the most points (the
+ * softest), `pct` is points allowed against the league average (+ softer, − tougher), and `dir` is what that means for
+ * him. Null on a bye, without a game, or without defense data.
+ */
+export type NflMatchup = { opp: string; home: boolean | null; pos: string; rank: number; n: number; pct: number; dir: MatchDir }
+
+/** Top quarter of points allowed is favorable, bottom quarter unfavorable: the one rule every tool and check uses. */
+export const dirOfRank = (rank: number, n: number): MatchDir => (rank <= n / 4 ? 'favorable' : rank > (n * 3) / 4 ? 'unfavorable' : 'neutral')
+
+/** "the most", "the 3rd-most", "the 8th-fewest", "the fewest": a rank that says which way is good. */
+export const rankWords = mostWords
+
+/** +28% / −12%: points allowed against the average defense. */
+export const pctText = (pct: number) => `${signed(pct, 0)}%`
+
+export const nflMatchup = (lg: AsgmLeague, id: string, week: number): NflMatchup | null => {
+  const p = lg.data.players[id]
+  if (!p) return null
+  const g = gameOf(lg, p.team, week)
+  if (g.bye || !g.opp) return null
+  const all = allowedFor(lg, p.pos)
+  const a = all[g.opp]
+  if (!a) return null
+  const n = Object.keys(all).length || 32
+  return { opp: g.opp, home: g.home, pos: p.pos, rank: a.rank, n, pct: (a.index - 1) * 100, dir: dirOfRank(a.rank, n) }
+}
+
+/** "TEN allows the most WR pts (+28% vs avg)". */
+export const allowsText = (m: Pick<NflMatchup, 'opp' | 'pos' | 'rank' | 'n' | 'pct'>) => `${m.opp} allows ${rankWords(m.rank, m.n)} ${m.pos} pts (${pctText(m.pct)} vs avg)`
+
+/** "vs SF", "@ TEN", "BYE" or nothing: the game alone. */
+export const gameText = (lg: AsgmLeague, id: string, week: number) => {
   const p = lg.data.players[id]
   if (!p) return ''
   const g = gameOf(lg, p.team, week)
   if (g.bye) return 'BYE'
-  if (!g.opp) return ''
-  const a = allowedFor(lg, p.pos)[g.opp]
-  const n = Object.keys(allowedFor(lg, p.pos)).length || 32
-  const where = g.home === false ? '@' : 'vs'
-  if (!a) return `${where} ${g.opp}`
-  const word = a.rank <= n / 4 ? 'soft' : a.rank > (n * 3) / 4 ? 'tough' : 'neutral'
-  return `${where} ${g.opp} (#${a.rank}/${n} pts allowed to ${p.pos}, ${word})`
+  return g.opp ? `${g.home === false ? '@' : 'vs'} ${g.opp}` : ''
+}
+
+/**
+ * The game and what it means for him, the effect first so it cannot be read backwards:
+ * "@ TEN, favorable matchup (TEN allows the most WR pts, +28% vs avg)", or "BYE".
+ */
+export const matchupText = (lg: AsgmLeague, id: string, week: number) => {
+  const game = gameText(lg, id, week)
+  const m = nflMatchup(lg, id, week)
+  if (!m) return game
+  return `${game}, ${m.dir} matchup (${m.opp} allows ${rankWords(m.rank, m.n)} ${m.pos} pts, ${pctText(m.pct)} vs avg)`
 }
 
 /** Injury designation and the model's chance he plays this week, when either says anything. */
@@ -98,6 +137,13 @@ export const statusText = (lg: AsgmLeague, id: string, week?: number) => {
   const inj = p.injury ? `${p.injury}${p.injuryBody ? ` (${p.injuryBody})` : ''}` : ''
   if (!inj && play == null) return ''
   return [inj, play != null ? `plays ${pct(play)}` : ''].filter(Boolean).join(', ')
+}
+
+/** His designation ("Questionable") and the model's chance he plays the week, when known. */
+export const availability = (lg: AsgmLeague, id: string, week?: number): { injury: string | null; play: number | null } => {
+  const p = lg.data.players[id]
+  const note = lg.data.context[id]?.notes.find((n) => n.kind === 'status' && (week == null || n.week === week))
+  return { injury: p?.injury ?? null, play: note && note.kind === 'status' ? note.play : null }
 }
 
 const teamOf = (lg: AsgmLeague, id: string) => lg.analysis.rosteredBy[id]

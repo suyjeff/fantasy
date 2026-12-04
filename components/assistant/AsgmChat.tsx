@@ -271,13 +271,21 @@ const Answer = ({ text, live, index }: { text: string; live: boolean; index: Nam
         if (b.t === 'ul')
           return (
             <ul key={i} className="space-y-1">
-              {b.items.map((it, j) => (
-                <li key={j} className="relative pl-4">
-                  <span aria-hidden className="absolute left-[3px] top-[0.66em] h-[4px] w-[4px] bg-ff-accent/70" />
-                  <Line text={it} index={index} />
-                  {last && j === b.items.length - 1 && caret}
-                </li>
-              ))}
+              {b.items.map((it, j) => {
+                // A reason tagged with its direction ("+ …", "− …") wears its sign as the marker, in the tone it means.
+                const sign = /^([+−·])\s+([\s\S]*)$/.exec(it)
+                return (
+                  <li key={j} className="relative pl-4">
+                    {sign ? (
+                      <span className={cx('num absolute left-0 top-0 w-3 text-center font-medium', sign[1] === '+' ? 'text-ff-pos' : sign[1] === '−' ? 'text-ff-neg' : 'text-ff-muted')}>{sign[1]}</span>
+                    ) : (
+                      <span aria-hidden className="absolute left-[3px] top-[0.66em] h-[4px] w-[4px] bg-ff-accent/70" />
+                    )}
+                    <Line text={sign ? sign[2] : it} index={index} />
+                    {last && j === b.items.length - 1 && caret}
+                  </li>
+                )
+              })}
             </ul>
           )
         const call = i === 0 && !b.label

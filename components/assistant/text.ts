@@ -11,7 +11,10 @@ export type Block = { t: 'p'; text: string; label?: string } | { t: 'ul'; items:
 /** Words that open a line as a label in the GM's voice. Set in mono caps, like the app's labels. */
 const LABEL = /^(Risk|Why|Watch|Note|Caveat|Bottom line|Next|Floor|Ceiling|Odds|Verdict)\s*:\s+/i
 
-/** Paragraphs on blank lines, list items on "- ", "* " or "1. ", and a lone line starting "Risk:" as a labelled line. */
+/**
+ * Paragraphs on blank lines, list items on "- ", "* " or "1. ", and a lone line starting "Risk:" as a labelled line.
+ * A line opening with the app's reason tags ("+ ", "− ", "· ") is a list item too, its sign kept: it says which way it cuts.
+ */
 export const blocks = (text: string): Block[] => {
   const out: Block[] = []
   let para: string[] = []
@@ -32,7 +35,7 @@ export const blocks = (text: string): Block[] => {
   }
   for (const raw of text.split('\n')) {
     const line = raw.trim()
-    const item = /^(?:[-*•]|\d+[.)])\s+(.*)$/.exec(line)
+    const item = /^(?:[-*•]|\d+[.)])\s+(.*)$/.exec(line) ?? /^([+−·]\s+.*)$/.exec(line)
     if (!line) {
       flushPara()
       flushList()
