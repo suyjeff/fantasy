@@ -16,6 +16,7 @@ import TeamName from '../TeamName'
 import { MoveList, useMoves } from '../Moves'
 import { ruledOutBy } from '../../lib/grades'
 import PlayerName from '../PlayerName'
+import { ChevronIcon } from '../icons'
 import { useAvailability } from '../useAvailability'
 import { Avatar, Badge, CenterMeter, RowCover, WinBar, Empty, Num, PlayerAvatar, PosTag, Pts, ScoreState, Segmented, Sparkline, ago, compact, cx, fmt, fmtSigned, odds, ownerLabel, simOdds, pct, usePhone } from '../ui'
 
@@ -96,8 +97,8 @@ const useUnsetLineups = (week: number | null) => {
 
 const unsetNote = (u: { names: string[]; asSet: number }, asSet = false) =>
   asSet
-    ? `Lineup not set: ${u.names.join(', ')} can't score this week. Shown as set in Sleeper.`
-    : `Lineup not set: ${u.names.join(', ')} can't score this week. As set in Sleeper it projects ${fmt(u.asSet)}; this assumes the manager swaps in the best option.`
+    ? `${u.names.join(', ')} can't score this week. Shown as set.`
+    : `${u.names.join(', ')} can't score this week. As set: ${fmt(u.asSet)}. This assumes a swap.`
 
 /** This week's pairings with each side's expectation and win probability. */
 const Scoreboard = ({ sel, select }: WidgetProps) => {
@@ -136,9 +137,9 @@ const Scoreboard = ({ sel, select }: WidgetProps) => {
     if (!sd) return <Pts value={started ? pts(k === 'a' ? g.a : g.b) : k === 'a' ? g.muA : g.muB} kind={kind} />
     if (sd.toGo == null) return <Pts value={sd.value} kind="proj" />
     return (
-      <span className={cx('flex flex-col leading-none', k === 'a' ? 'items-end' : 'items-start')} title={`${sd.toGo} starter${sd.toGo === 1 ? '' : 's'} still to play or playing`}>
+      <span className={cx('flex flex-col leading-none', k === 'a' ? 'items-end' : 'items-start')} title={sd.toGo === 1 ? '1 starter left to play' : `${sd.toGo} starters left to play`}>
         <Pts value={sd.value} kind={sd.kind} className={sd.kind === 'proj' ? undefined : 'font-medium'} />
-        <span className="mt-0.5 font-mono text-[10px] text-ff-muted">{sd.toGo ? `${sd.toGo} to go` : 'done'}</span>
+        <span className="mt-0.5 font-mono text-[10px] text-ff-muted">{sd.toGo ? `${sd.toGo} left` : 'done'}</span>
       </span>
     )
   }
@@ -146,11 +147,9 @@ const Scoreboard = ({ sel, select }: WidgetProps) => {
     <div>
       <Th>
         <span className="w-full">wk {week}</span>
-        <span className="shrink-0">{started ? 'pts' : fromSlate ? 'proj' : 'exp'}</span>
-        <span className="w-16 shrink-0 text-center" title={fromSlate ? 'Win odds as the week stands' : 'Pre-game win probability, from the model'}>
-          win
-        </span>
-        <span className="shrink-0">{started ? 'pts' : fromSlate ? 'proj' : 'exp'}</span>
+        <span className="shrink-0">{started ? 'pts' : 'proj'}</span>
+        <span className="w-16 shrink-0 text-center">win</span>
+        <span className="shrink-0">{started ? 'pts' : 'proj'}</span>
       </Th>
       {f.nextWeek.map((g) => (
         <Row key={`${g.a}-${g.b}`} active={sel.team === g.a || sel.team === g.b} className={started ? 'h-10' : undefined}>
@@ -174,13 +173,12 @@ const Scoreboard = ({ sel, select }: WidgetProps) => {
           </button>
         </Row>
       ))}
-      <div className="px-3 py-1.5 font-mono text-[10px] text-ff-muted">
-        {fromSlate ? 'bar = left team’s win odds as the week stands' : 'bar = left team’s pre-game chance, from the model'} ·{' '}
-        {started ? 'points banked so far, starters to go under each' : fromSlate ? 'lineups as set, at Sleeper’s projections' : 'scores are the model’s expectations'}
+      <div className="px-3 py-1.5 text-[11px] text-ff-muted">
+        {started ? 'Points so far, starters left under each.' : fromSlate ? 'Projected with lineups as set.' : 'Projected by the model.'}
         {!started && Object.keys(unset).length > 0 && (
           <>
             {' '}
-            · <span className="text-ff-warn">*</span> lineup has a bye/out starter{fromSlate ? ', scored as set' : '; the expectation assumes the swap'}
+            <span className="text-ff-warn">*</span> Starts someone on a bye or out.
           </>
         )}
       </div>
@@ -200,9 +198,9 @@ const Odds = ({ sel, select }: WidgetProps) => {
       <Th>
         <span className="flex-1">team</span>
         <span className="hidden w-9 text-right sm:inline">rec</span>
-        <span className="w-10 text-right" title="Expected points per week">rtg</span>
-        <span className="hidden w-9 text-right sm:inline" title="Mean simulated wins">W</span>
-        <span className="w-10 text-right">PO</span>
+        <span className="w-12 text-right" title="Projected points per week">pts/wk</span>
+        <span className="hidden w-9 text-right sm:inline" title="Projected wins at season's end">wins</span>
+        <span className="w-14 text-right">playoffs</span>
         <span className="hidden w-9 text-right sm:inline">bye</span>
         <span className="w-[78px] text-right">title</span>
       </Th>
@@ -217,9 +215,9 @@ const Odds = ({ sel, select }: WidgetProps) => {
             <span className="num hidden w-9 text-right text-ff-text2 sm:inline">
               {season.wins}-{season.losses}
             </span>
-            <span className="num w-10 text-right text-ff-text">{fmt(r.rating)}</span>
+            <span className="num w-12 text-right text-ff-text">{fmt(r.rating)}</span>
             <span className="num hidden w-9 text-right text-ff-text2 sm:inline">{fmt(s.wins)}</span>
-            <span className={cx('num w-10 text-right', s.playoffs >= 0.5 ? 'text-ff-text' : 'text-ff-muted')}>{simOdds(s, 'playoffs')}</span>
+            <span className={cx('num w-14 text-right', s.playoffs >= 0.5 ? 'text-ff-text' : 'text-ff-muted')}>{simOdds(s, 'playoffs')}</span>
             <span className="num hidden w-9 text-right text-ff-text2 sm:inline">{simOdds(s, 'bye')}</span>
             <span className="flex w-[78px] items-center justify-end gap-1.5">
               <Bar value={s.title} max={maxTitle} width={30} />
@@ -305,12 +303,11 @@ const Matchup = ({ select }: WidgetProps) => {
         between={[mine, opp].map((rid) =>
           unset[rid] && !m.started ? (
             <div key={rid} className="border-t border-ff-line px-3 py-1.5 text-[11.5px] leading-snug text-ff-text2">
-              <span className="text-ff-warn">{rid === mine ? 'Your' : `${analysis.teamById[rid].name}'s`} lineup isn&apos;t set</span>: {unset[rid].names.join(', ')} can&apos;t score.{' '}
-              {now ? (
-                <>Shown as set.</>
-              ) : (
+              <span className="text-ff-warn">{rid === mine ? 'You start' : `${analysis.teamById[rid].name} starts`}</span> {unset[rid].names.join(', ')}, who can&apos;t score this week.
+              {now ? null : (
                 <>
-                  As set it projects <span className="num">{fmt(unset[rid].asSet)}</span>; the model&apos;s {fmt(rid === mine ? m.a.mu : m.b.mu)} assumes {rid === mine ? 'you swap' : 'they swap'}.
+                  {' '}
+                  The {fmt(rid === mine ? m.a.mu : m.b.mu)} above assumes {rid === mine ? 'you swap' : 'they swap'}; as set it&apos;s <span className="num">{fmt(unset[rid].asSet)}</span>.
                 </>
               )}
             </div>
@@ -320,7 +317,10 @@ const Matchup = ({ select }: WidgetProps) => {
       <div className="mt-auto flex items-center justify-between gap-3 border-t border-ff-line px-3 py-1.5 font-mono text-[10.5px] text-ff-muted">
         <span>wk {game.week}</span>
         <button type="button" onClick={() => openMatchup(game.week, mine, opp)} className="text-ff-text2 hover:text-ff-text">
-          Open matchup →
+          <span className="inline-flex items-center gap-1">
+            Open matchup
+            <ChevronIcon dir="right" size={10} />
+          </span>
         </button>
       </div>
     </div>
@@ -385,9 +385,9 @@ const Lineup = ({ sel, select }: WidgetProps) => {
     <div>
       <Th>
         <span className="w-9">slot</span>
-        <span className="flex-1">wk {week} optimal</span>
-        <span className="w-12 text-right" title="Sleeper's projection for the week, in league scoring">proj</span>
-        <span className="w-10 text-right">plays</span>
+        <span className="flex-1">best lineup, wk {week}</span>
+        <span className="w-12 text-right">proj</span>
+        <span className="w-10 text-right" title="Chance he plays">plays</span>
       </Th>
       {rows.map((r, i) => (
         <Row key={i} onClick={r.id ? () => select({ player: r.id! }) : undefined} active={!!r.id && sel.player === r.id} label={r.id ? `Follow ${data.players[r.id]?.name ?? 'player'}` : undefined}>
@@ -398,7 +398,7 @@ const Lineup = ({ sel, select }: WidgetProps) => {
             {r.id ? (
               <Pts value={r.pts} kind="proj" />
             ) : (
-              <span className="num text-ff-muted" title="The model's estimate for a waiver pickup in this slot, not a Sleeper projection">
+              <span className="num text-ff-muted" title="Estimate for the best waiver pickup here">
                 {fmt(r.pts)} <span className="font-mono text-[9.5px]">est</span>
               </span>
             )}
@@ -431,9 +431,9 @@ const Power = ({ sel, select }: WidgetProps) => {
           value={m}
           onChange={setM}
           options={[
-            ...(models.forecast ? [{ key: 'forecast' as const, label: 'Forecast', title: 'Expected points per week: projected lineup × lineup efficiency' }] : []),
-            { key: 'composite', label: 'Composite', title: 'Results-weighted composite (Power Rank weights)' },
-            { key: 'elo', label: 'Elo', title: 'Results-only Elo with a carried-over prior' },
+            ...(models.forecast ? [{ key: 'forecast' as const, label: 'Forecast', title: 'Projected points per week' }] : []),
+            { key: 'composite', label: 'Composite', title: 'The Power Rank score: record, points and roster' },
+            { key: 'elo', label: 'Elo', title: 'A rating from wins and losses alone' },
           ]}
         />
         <span className="font-mono text-[10px] text-ff-muted">{m === 'forecast' ? 'pts/wk' : m === 'elo' ? 'elo' : 'win % vs avg'}</span>
@@ -466,7 +466,7 @@ const Standings = ({ sel, select }: WidgetProps) => {
         <span className="w-10 text-right">w-l</span>
         <span className="w-14 text-right">pf</span>
         <span className="hidden w-14 text-right sm:inline">pa</span>
-        <span className="w-8 text-right">str</span>
+        <span className="w-12 text-right">streak</span>
       </Th>
       {rows.map((s, i) => (
         <Row key={s.rosterId} onClick={() => select({ team: s.rosterId })} active={sel.team === s.rosterId} label={`Follow ${analysis.teamById[s.rosterId]?.name ?? 'team'}`} className={cx(i === cut - 1 && 'border-b border-dashed border-b-ff-line2')}>
@@ -479,7 +479,7 @@ const Standings = ({ sel, select }: WidgetProps) => {
           </span>
           <span className="num w-14 text-right text-ff-text2">{fmt(s.pf, 0)}</span>
           <span className="num hidden w-14 text-right text-ff-muted sm:inline">{fmt(s.pa, 0)}</span>
-          <span className={cx('num w-8 text-right text-[11px]', s.streak.startsWith('W') ? 'text-ff-pos' : s.streak.startsWith('L') ? 'text-ff-neg' : 'text-ff-muted')}>{s.streak}</span>
+          <span className={cx('num w-12 text-right text-[11px]', s.streak.startsWith('W') ? 'text-ff-pos' : s.streak.startsWith('L') ? 'text-ff-neg' : 'text-ff-muted')}>{s.streak}</span>
         </Row>
       ))}
     </div>
@@ -505,7 +505,7 @@ const Injuries = ({ sel, select }: WidgetProps) => {
         <Segmented<'mine' | 'league'> size="sm" label="Scope" value={scope} onChange={setScope} options={[{ key: 'mine', label: 'Mine' }, { key: 'league', label: 'League' }]} />
         <span className="font-mono text-[10px] text-ff-muted">{rows.length} flagged</span>
       </div>
-      {rows.length === 0 && <div className="px-3 py-6 text-center text-[12px] text-ff-muted">Nothing flagged.</div>}
+      {rows.length === 0 && <div className="px-3 py-6 text-center text-[12px] text-ff-muted">No injuries or status news.</div>}
       {rows.map(({ id, c }) => {
         const note = c.notes.find((n) => n.kind === 'status' || n.kind === 'temporary' || n.kind === 'bump') ?? c.notes[0]
         const d = note ? describeNote(note, data.players) : null
@@ -537,8 +537,8 @@ const Waivers = ({ sel, select }: WidgetProps) => {
     <div>
       <Th>
         <span className="flex-1">free agent</span>
-        <span className="w-12 text-right">+/wk</span>
-        <span className="w-14 text-right">adds</span>
+        <span className="w-12 text-right" title="Points a week he adds to your best lineup">+pts/wk</span>
+        <span className="w-14 text-right" title="Adds across Sleeper in the last day">trending</span>
       </Th>
       {rows.map((t) => (
         <Row key={t.id} onClick={() => select({ player: t.id })} active={sel.player === t.id} label={`Follow ${data.players[t.id]?.name ?? 'player'}`}>
@@ -567,7 +567,7 @@ const PlayerCard = ({ sel }: WidgetProps) => {
     const same = Object.keys(analysis.market).filter((x) => data.players[x]?.pos === p.pos).sort((a, b) => analysis.market[b] - analysis.market[a])
     return same.indexOf(id!) + 1 || null
   }, [p, id, analysis.market, data.players])
-  if (!id || !p) return <Empty title="Pick a player">Select one in any widget on this channel.</Empty>
+  if (!id || !p) return <Empty title="Pick a player">Select one in any widget on the same channel.</Empty>
   const c = data.context[id]
   const v = analysis.values[id]
   const ecr = data.consensus?.byId[id]
@@ -586,20 +586,21 @@ const PlayerCard = ({ sel }: WidgetProps) => {
           </button>
           <div className="mt-0.5 flex items-baseline justify-between gap-2 text-[11.5px] text-ff-muted">
             <span className={cx('truncate', analysis.rosteredBy[id] === analysis.myRosterId && 'text-ff-accent')}>{ownerLabel(status(id), analysis.teamById)}</span>
-            <button onClick={() => openPlayer(id)} className="shrink-0 font-mono text-[10.5px] text-ff-accent hover:underline">
-              Details →
+            <button onClick={() => openPlayer(id)} className="inline-flex shrink-0 items-center gap-1 font-mono text-[10.5px] text-ff-accent hover:underline">
+              Details
+              <ChevronIcon dir="right" size={9} />
             </button>
           </div>
         </div>
       </div>
       <div className="grid grid-cols-3 gap-px border-b border-ff-line bg-ff-line">
         {[
-          ['exp/wk', fmt(analysis.horizon.perWeek[id])],
+          ['proj/wk', fmt(analysis.horizon.perWeek[id])],
           ['plays', pct(c?.play)],
           ['value', fmtSigned(analysis.market[id])],
-          ['model rk', marketRank ? `${p.pos}${marketRank}` : '–'],
-          ['ecr ros', ecr?.posRank ? `${p.pos}${Math.round(ecr.posRank)}` : '–'],
-          ['ecr wk', ecr?.weekRank ? `${p.pos}${Math.round(ecr.weekRank)}` : '–'],
+          ['our rank', marketRank ? `${p.pos}${marketRank}` : '–'],
+          ['experts', ecr?.posRank ? `${p.pos}${Math.round(ecr.posRank)}` : '–'],
+          ['experts wk', ecr?.weekRank ? `${p.pos}${Math.round(ecr.weekRank)}` : '–'],
         ].map(([k, val]) => (
           <div key={k} className="bg-ff-panel px-3 py-1.5">
             <div className="ff-label">{k}</div>
@@ -609,10 +610,13 @@ const PlayerCard = ({ sel }: WidgetProps) => {
       </div>
       <div className="flex-1 space-y-2 overflow-auto p-3">
         <AdjustControl id={id} />
-        {p.newsAt ? <div className="font-mono text-[10.5px] text-ff-muted">sleeper news {ago(p.newsAt)} ago</div> : null}
+        {p.newsAt ? <div className="font-mono text-[10.5px] text-ff-muted">news {ago(p.newsAt)} ago</div> : null}
         {v && v.weekly.length > 0 && (
           <div>
-            <div className="ff-label mb-1">weekly · {v.games} g · ppg {fmt(v.ppg)} · faded = projected</div>
+            <div className="mb-1 flex items-baseline justify-between gap-2">
+              <span className="ff-label">by week</span>
+              <span className="font-mono text-[10px] text-ff-muted">{fmt(v.ppg)} a game</span>
+            </div>
             <Sparkline points={v.weekly.map((w) => w.pts)} projected={pastProjection(data, id, v.weekly.map((w) => w.week))} labels={v.weekly.map((w) => `Wk ${w.week}`)} width={220} height={36} />
           </div>
         )}
@@ -621,7 +625,7 @@ const PlayerCard = ({ sel }: WidgetProps) => {
             <div className="ff-label mb-1">ahead</div>
             <div className="grid grid-cols-7 gap-px border border-ff-line bg-ff-line">
               {c.schedule.slice(0, 14).map((s) => (
-                <span key={s.week} className={cx('bg-ff-panel py-0.5 text-center font-mono text-[10px]', s.playoff ? 'text-ff-accent' : s.opp ? 'text-ff-text2' : 'text-ff-muted')} title={`Week ${s.week}${s.playoff ? ' · fantasy playoffs' : ''}`}>
+                <span key={s.week} className={cx('bg-ff-panel py-0.5 text-center font-mono text-[10px]', s.playoff ? 'text-ff-accent' : s.opp ? 'text-ff-text2' : 'text-ff-muted')} title={s.playoff ? `Week ${s.week}, fantasy playoffs` : `Week ${s.week}`}>
                   {s.opp ?? 'BYE'}
                 </span>
               ))}
@@ -666,8 +670,8 @@ const TeamCard = ({ sel, select }: WidgetProps) => {
         {r && s && (
           <div className="grid grid-cols-3 gap-3 text-right">
             {[
-              ['rtg', fmt(r.rating)],
-              ['po', simOdds(s, 'playoffs')],
+              ['pts/wk', fmt(r.rating)],
+              ['playoffs', simOdds(s, 'playoffs')],
               ['title', simOdds(s, 'title')],
             ].map(([k, v]) => (
               <div key={k}>
@@ -680,7 +684,7 @@ const TeamCard = ({ sel, select }: WidgetProps) => {
       </div>
       <Th>
         <span className="flex-1">player</span>
-        <span className="w-12 text-right">exp</span>
+        <span className="w-12 text-right">proj</span>
         <span className="w-12 text-right">value</span>
       </Th>
       <div className="flex-1">
@@ -722,7 +726,7 @@ const Consensus = ({ sel, select }: WidgetProps) => {
       .sort((a, b) => Math.abs(b.gap) - Math.abs(a.gap))
       .slice(0, 25)
   }, [data, analysis, scope])
-  if (!data.consensus) return <Empty title="Consensus unavailable">FantasyPros rankings could not be read this session.</Empty>
+  if (!data.consensus) return <Empty title="No expert rankings">FantasyPros didn&apos;t load. Reload to try again.</Empty>
   return (
     <div>
       <div className="flex items-center justify-between gap-2 border-b border-ff-line px-3 py-1.5">
@@ -737,13 +741,15 @@ const Consensus = ({ sel, select }: WidgetProps) => {
             { key: 'fa', label: 'FA' },
           ]}
         />
-        <span className="font-mono text-[10px] text-ff-muted">ECR {data.consensus.date ?? ''}</span>
+        <span className="font-mono text-[10px] text-ff-muted">FantasyPros {data.consensus.date ?? ''}</span>
       </div>
       <Th>
         <span className="flex-1">player</span>
-        <span className="w-10 text-right">model</span>
-        <span className="w-10 text-right">ecr</span>
-        <span className="w-16 text-right">read</span>
+        <span className="w-10 text-right">ours</span>
+        <span className="w-12 text-right">experts</span>
+        <span className="w-16 text-right">
+          <span className="sr-only">Buy or sell</span>
+        </span>
       </Th>
       {rows.map((r) => (
         <Row key={r.id} onClick={() => select({ player: r.id })} active={sel.player === r.id} label={`Follow ${data.players[r.id]?.name ?? 'player'}`}>
@@ -751,8 +757,8 @@ const Consensus = ({ sel, select }: WidgetProps) => {
             <PlayerName player={data.players[r.id]} id={r.id} size={18} avatar={false} />
           </span>
           <span className="num w-10 text-right text-ff-text">{r.model}</span>
-          <span className="num w-10 text-right text-ff-text2">{Math.round(r.ecr)}</span>
-          <span className={cx('w-16 text-right font-mono text-[10.5px]', r.gap > 0 ? 'text-ff-pos' : 'text-ff-neg')} title={r.gap > 0 ? 'The model ranks this player higher than the experts: cheaper to buy than he is worth to you.' : 'The experts rank this player higher than the model: worth more in a trade than in your lineup.'}>
+          <span className="num w-12 text-right text-ff-text2">{Math.round(r.ecr)}</span>
+          <span className={cx('w-16 text-right font-mono text-[10.5px]', r.gap > 0 ? 'text-ff-pos' : 'text-ff-neg')} title={r.gap > 0 ? 'We rank him above the experts: likely cheaper to get than he is worth.' : 'The experts rank him above us: likely worth more in a trade than in your lineup.'}>
             {r.gap > 0 ? `buy +${Math.round(r.gap)}` : `sell ${Math.round(r.gap)}`}
           </span>
         </Row>
@@ -761,8 +767,8 @@ const Consensus = ({ sel, select }: WidgetProps) => {
   )
 }
 
-const Activity = ({ select }: WidgetProps) => {
-  const { data, analysis } = useFantasy()
+const Activity = () => {
+  const { data, analysis, openPlayer } = useFantasy()
   const rows = useMemo(() => [...data.transactions].filter((t) => t.status === 'complete').sort((a, b) => b.created - a.created).slice(0, 40), [data.transactions])
   const phone = usePhone()
   if (!rows.length) return <Empty title="Quiet league">No moves yet this season.</Empty>
@@ -785,16 +791,24 @@ const Activity = ({ select }: WidgetProps) => {
               {/* One line; each name truncates itself rather than the line clipping them all, so a name's target can
                   reach past the line without being cut off with it (the dashboard spreads it: useHitSpread). */}
               <span className="flex min-w-0 gap-x-1.5 whitespace-nowrap font-mono text-[10.5px]">
-                {adds.map(([pid]) => (
-                  <button key={pid} onClick={() => select({ player: pid })} className="ff-hit-spread flex min-w-0 text-ff-pos hover:underline">
-                    <span className="truncate">+{data.players[pid]?.name ?? pid}</span>
-                  </button>
-                ))}
-                {drops.map(([pid]) => (
-                  <span key={pid} className="min-w-0 truncate text-ff-muted">
-                    −{data.players[pid]?.name ?? pid}
-                  </span>
-                ))}
+                {[...adds.map(([pid]) => ['+', pid] as const), ...drops.map(([pid]) => ['−', pid] as const)].map(([sign, pid]) => {
+                  const p = data.players[pid]
+                  const tone = sign === '+' ? 'text-ff-pos' : 'text-ff-muted'
+                  // A player the league data no longer carries has no sheet to open: his id, as text.
+                  return p ? (
+                    <button key={sign + pid} type="button" onClick={() => openPlayer(pid)} className={cx('ff-hit-spread flex min-w-0 hover:underline', tone)}>
+                      <span className="truncate">
+                        {sign}
+                        {p.name}
+                      </span>
+                    </button>
+                  ) : (
+                    <span key={sign + pid} className={cx('min-w-0 truncate', tone)}>
+                      {sign}
+                      {pid}
+                    </span>
+                  )
+                })}
                 {t.type === 'trade' && t.roster_ids.length > 1 && <span className="min-w-0 truncate text-ff-muted">with {analysis.teamById[t.roster_ids[1]]?.name}</span>}
               </span>
             </span>
@@ -827,7 +841,7 @@ const Props = ({ sel, select }: WidgetProps) => {
       .sort((a, b) => (scope === 'league' ? Math.abs(b.gap) - Math.abs(a.gap) : b.pts - a.pts))
       .slice(0, 40)
   }, [m, scope, analysis, opp])
-  if (!m) return <Empty title="No lines yet">The prop board fills in during the week before kickoff.</Empty>
+  if (!m) return <Empty title="No lines yet">Betting lines arrive during the week, before kickoff.</Empty>
   return (
     <div>
       <div className="flex items-center justify-between gap-2 border-b border-ff-line px-3 py-1.5">
@@ -843,21 +857,21 @@ const Props = ({ sel, select }: WidgetProps) => {
           ]}
         />
         <span className="font-mono text-[10px] text-ff-muted">
-          wk {m.week} · {m.players} priced
+          {m.players} players, wk {m.week}
         </span>
       </div>
       <Th>
         <span className="flex-1">player</span>
-        <span className="w-11 text-right" title="Fantasy points implied by the prop lines, league scoring">
+        <span className="w-11 text-right" title="Fantasy points the betting lines imply, in your scoring">
           lines
         </span>
         <span className="w-11 text-right">sleeper</span>
-        <span className="w-11 text-right">Δ</span>
-        <span className="hidden w-11 text-right sm:inline" title="Chance of a rushing or receiving TD, margin removed">
-          td%
+        <span className="w-11 text-right">gap</span>
+        <span className="hidden w-11 text-right sm:inline" title="Chance he scores a touchdown">
+          td
         </span>
       </Th>
-      {rows.length === 0 && <div className="px-3 py-6 text-center text-[12px] text-ff-muted">Nobody here has lines yet.</div>}
+      {rows.length === 0 && <div className="px-3 py-6 text-center text-[12px] text-ff-muted">No lines for these players yet.</div>}
       {rows.map((r) => (
         <Row key={r.id} onClick={() => select({ player: r.id })} active={sel.player === r.id} label={`Follow ${data.players[r.id]?.name ?? 'player'}`}>
           <span className="min-w-0 flex-1">
@@ -869,7 +883,6 @@ const Props = ({ sel, select }: WidgetProps) => {
           <span className="num hidden w-11 text-right text-ff-text2 sm:inline">{r.anytimeTd != null ? pct(r.anytimeTd) : ''}</span>
         </Row>
       ))}
-      <div className="px-3 py-1.5 font-mono text-[10px] text-ff-muted">lines = prop medians and prices read as expected stats, scored with your league&apos;s settings</div>
     </div>
   )
 }
@@ -881,7 +894,7 @@ const Gameday = () => {
   const me = analysis.myRosterId
   const mine = me != null ? slate.managers[me] : null
   const m = me != null && mine?.opponent != null ? read(me, mine.opponent) : null
-  if (!live || !mine) return <Empty title="No matchup this week">Gameday follows the NFL regular season.</Empty>
+  if (!live || !mine) return <Empty title="No matchup this week">Gameday runs during the NFL regular season.</Empty>
   const games = Object.fromEntries(slate.games.map((g) => [g.key, g]))
   const top = mine.games.slice(0, 5)
   const maxSwing = Math.max(0.05, top[0]?.swing ?? 0)
@@ -896,28 +909,28 @@ const Gameday = () => {
           <div className="mt-1 truncate text-[11px] text-ff-muted">vs {analysis.teamById[mine.opponent ?? -1]?.name ?? '–'}</div>
         </div>
         <div className="bg-ff-panel px-3 py-2">
-          <div className="ff-label">on the line</div>
-          <div className="num mt-1 text-[20px] font-medium leading-none text-ff-text">{gap == null ? '…' : `${(gap * 100).toFixed(0)}pt`}</div>
-          <div className="mt-1 truncate text-[11px] text-ff-muted">playoff odds, a win against a loss</div>
+          <div className="ff-label">playoff odds at stake</div>
+          <div className="num mt-1 text-[20px] font-medium leading-none text-ff-text">{gap == null ? '…' : `${(gap * 100).toFixed(0)}%`}</div>
+          <div className="mt-1 truncate text-[11px] text-ff-muted">between a win and a loss</div>
         </div>
       </div>
       {m?.started && (
         // Banked against still to play, both sides.
         <div className="flex items-center justify-between gap-2 border-b border-ff-line px-3 py-1.5 text-[11.5px]">
           <span className="flex min-w-0 items-baseline gap-1.5">
-            <span className="ff-label">banked</span>
+            <span className="ff-label">scored</span>
             <Pts value={m.a.banked} kind={m.kindA} className="font-medium" />
             <span className="text-ff-muted">–</span>
             <Pts value={m.b.banked} kind={m.kindB} className="font-medium" />
           </span>
-          <span className="truncate font-mono text-[10px] text-ff-muted" title="Your starters: games over, under way, still to come; then theirs">
-            {m.countA.left + m.countA.live} to go · they {m.countB.left + m.countB.live}
+          <span className="truncate font-mono text-[10px] text-ff-muted" title="Starters still to play or playing, yours then theirs">
+            {m.countA.left + m.countA.live} left, they have {m.countB.left + m.countB.live}
           </span>
         </div>
       )}
       <Th>
         <span className="flex-1">games that decide it</span>
-        <span>±win odds</span>
+        <span title="How far each game can move your win odds">±win %</span>
       </Th>
       {top.map((g) => {
         const game = games[g.key]
@@ -944,33 +957,36 @@ const Gameday = () => {
 const Moves = () => {
   const { analysis, go } = useFantasy()
   const moves = useMoves(analysis.myRosterId, 8)
-  if (analysis.myRosterId == null) return <Empty title="No roster of yours">Pick a league you are in.</Empty>
-  if (!moves.length) return <Empty title="Nothing to do">Lineup is optimal, no starter in doubt, no add worth half a point.</Empty>
+  if (analysis.myRosterId == null) return <Empty title="No team of yours">Pick a league you play in.</Empty>
+  if (!moves.length) return <Empty title="Nothing to do">Your lineup is set and no pickup is worth it.</Empty>
   return (
     <div>
       <MoveList moves={moves} compact />
       <button type="button" onClick={() => go('me')} className="block w-full border-t border-ff-line px-3 py-1.5 text-left font-mono text-[11px] text-ff-muted hover:bg-ff-raised hover:text-ff-text">
-        My team →
+        <span className="inline-flex items-center gap-1">
+          My team
+          <ChevronIcon dir="right" size={10} />
+        </span>
       </button>
     </div>
   )
 }
 
 export const WIDGETS: Record<WidgetKind, Meta> = {
-  moves: { title: 'Moves to make', blurb: 'Lineup fixes, cover for starters who may sit, bye holes and the best adds.', w: 4, h: 9, Body: Moves },
-  matchup: { title: 'My matchup', blurb: 'Both lineups slot by slot, scores as they stand, and your win odds.', w: 4, h: 15, Body: Matchup },
-  odds: { title: 'Playoff odds', blurb: 'Simulated seasons: wins, playoff, bye and title odds.', w: 5, h: 11, Body: Odds },
-  scoreboard: { title: 'Scoreboard', blurb: "This week's games with expected scores and win odds.", w: 6, h: 7, Body: Scoreboard },
-  trades: { title: 'Trade ideas', blurb: 'Best deal from each partner, and how likely each lands.', w: 7, h: 9, Body: TradeIdeas },
-  lineup: { title: 'My lineup', blurb: "Next week's best lineup on Sleeper's projections.", w: 4, h: 9, Body: Lineup },
-  power: { title: 'Power Rank', blurb: 'Rankings under any of the three models.', w: 4, h: 9, Body: Power },
+  moves: { title: 'Moves to make', blurb: 'Lineup fixes, injury cover and the best pickups.', w: 4, h: 9, Body: Moves },
+  matchup: { title: 'My matchup', blurb: 'Both lineups side by side, with live scores and your win odds.', w: 4, h: 15, Body: Matchup },
+  odds: { title: 'Playoff odds', blurb: 'Every team’s chance at the playoffs, a bye and the title.', w: 5, h: 11, Body: Odds },
+  scoreboard: { title: 'Scoreboard', blurb: "This week's matchups with scores and win odds.", w: 6, h: 7, Body: Scoreboard },
+  trades: { title: 'Trade ideas', blurb: 'The best deal with each team, and how likely it lands.', w: 7, h: 9, Body: TradeIdeas },
+  lineup: { title: 'My lineup', blurb: "Your best lineup for the coming week.", w: 4, h: 9, Body: Lineup },
+  power: { title: 'Power Rank', blurb: 'The league ranked three ways.', w: 4, h: 9, Body: Power },
   standings: { title: 'Standings', blurb: 'Record, points and the playoff line.', w: 6, h: 7, Body: Standings },
-  injuries: { title: 'Injury watch', blurb: 'Flagged players and who inherits their work.', w: 4, h: 9, Body: Injuries },
+  injuries: { title: 'Injury watch', blurb: 'Injured and questionable players, and who picks up their work.', w: 4, h: 9, Body: Injuries },
   waivers: { title: 'Waiver wire', blurb: 'Free agents who would start for you.', w: 4, h: 9, Body: Waivers },
-  player: { title: 'Player', blurb: 'Everything on one player. Follows its channel.', w: 3, h: 11, Body: PlayerCard, reads: 'player' },
-  team: { title: 'Team', blurb: 'One roster with its rating and odds. Follows its channel.', w: 5, h: 9, Body: TeamCard, reads: 'team' },
-  consensus: { title: 'Model vs consensus', blurb: 'Where FantasyPros and the model disagree: buys and sells.', w: 4, h: 9, Body: Consensus },
+  player: { title: 'Player', blurb: 'One player in full. Follows the player picked on its channel.', w: 3, h: 11, Body: PlayerCard, reads: 'player' },
+  team: { title: 'Team', blurb: 'One roster with its odds. Follows the team picked on its channel.', w: 5, h: 9, Body: TeamCard, reads: 'team' },
+  consensus: { title: 'Us vs experts', blurb: 'Where we and FantasyPros disagree: who to buy and sell.', w: 4, h: 9, Body: Consensus },
   activity: { title: 'League activity', blurb: 'Trades, claims and pickups as they happen.', w: 4, h: 9, Body: Activity },
-  gameday: { title: 'Gameday', blurb: 'Your win odds, what a win is worth, and the NFL games that decide it.', w: 4, h: 9, Body: Gameday },
-  props: { title: 'Prop board', blurb: 'Betting lines read as fantasy points, against Sleeper.', w: 4, h: 9, Body: Props },
+  gameday: { title: 'Gameday', blurb: 'Your win odds, what a win is worth and the games that decide it.', w: 4, h: 9, Body: Gameday },
+  props: { title: 'Prop board', blurb: 'Betting lines turned into fantasy points, beside Sleeper’s.', w: 4, h: 9, Body: Props },
 }

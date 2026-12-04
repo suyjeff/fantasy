@@ -164,7 +164,6 @@ export const PowerBanner = ({ recap, pending, analysis, onOpen }: { recap: Recap
           <span className="flex items-center gap-1.5 font-mono text-[10.5px] uppercase tracking-[0.1em] text-ff-text2">
             <span aria-hidden className="ff-pulse inline-block h-1.5 w-1.5 bg-ff-accent" />
             Week {pending.week} power rank
-            <span className="normal-case tracking-normal max-sm:hidden"> · compiling</span>
           </span>
           <span className="mt-1 block truncate text-[15px] font-medium sm:text-[16px]">Drops {when}</span>
           {left && <span className="num mt-0.5 block font-mono text-[11.5px] text-ff-text2">{left}</span>}
@@ -192,14 +191,13 @@ export const PowerBanner = ({ recap, pending, analysis, onOpen }: { recap: Recap
       <CrownBox />
       <span className="relative min-w-0 flex-1 leading-tight">
         <span className="block font-mono text-[10.5px] uppercase tracking-[0.1em] text-ff-text2">
-          Week {recap.week} · power rank reveal
-          <span className="normal-case tracking-normal max-sm:hidden"> · composite ranking</span>
+          Week {recap.week} power rank
         </span>
         <span className="mt-1 block truncate text-[15px] font-medium sm:text-[16px]">
           {mine ? (
             <>
               You&apos;re No. {mine.rankAfter} <Move move={mine.move} className="ml-0.5 text-[13px]" />
-              {top && top.rosterId !== mine.rosterId && topName && <span className="font-normal text-ff-text2 max-sm:hidden"> · {topName} is No. 1</span>}
+              {top && top.rosterId !== mine.rosterId && topName && <span className="font-normal text-ff-text2 max-sm:hidden">, {topName} is No. 1</span>}
             </>
           ) : (
             <>{topName} is No. 1</>

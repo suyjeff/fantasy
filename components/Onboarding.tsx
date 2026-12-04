@@ -212,7 +212,7 @@ const Onboarding = ({ initial, onDone, onCancel, cancelLabel, hint }: { initial:
                 <div>
                   <h1 className="text-[22px] font-medium leading-tight tracking-[-0.01em]">Which team is yours?</h1>
                   <p className="mt-1.5 text-[13px] leading-relaxed text-ff-text2">
-                    {found.league.name} · {found.season} · {teams.length} teams
+                    {found.league.name}, {found.season} · {teams.length} teams
                   </p>
                   {found.fallback && (
                     <p className="mt-2 border-l-2 border-ff-warn/60 pl-2.5 text-[12px] leading-[1.5] text-ff-text2">

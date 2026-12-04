@@ -133,7 +133,7 @@ export const scoutTeam = (data: LeagueData, analysis: Analysis, models: Models, 
         label: drag < 0 ? 'Injuries' : 'Covering injuries',
         value: drag,
         unit: '/wk',
-        detail: `${who.length ? who.map(name).join(', ') : drag < 0 ? 'expected absences' : 'teammates out'} · already in the rooms`,
+        detail: `${who.length ? who.map(name).join(', ') : drag < 0 ? 'likely absences' : 'teammates out'}; counted in the positions above`,
         weight: Math.abs(drag),
         players: who,
       })

@@ -161,11 +161,11 @@ export const MatchupScore = ({ m, size = 'lg' }: { m: MatchupHead; size?: 'lg' |
       <div className="mt-1 font-mono text-[11px] text-ff-muted">
         {m.started ? (
           <>
-            <span className={size === 'lg' ? 'hidden sm:inline' : 'hidden'}>heading for </span>
+            <span className={size === 'lg' ? 'hidden sm:inline' : 'hidden'}>on pace for </span>
             <span className={size === 'lg' ? 'sm:hidden' : undefined}>→ </span>
             <Pts value={s.mu} kind="proj" />
             {/* The rest of the line is banked against still to come, in starters. */}
-            <span className={cx('mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 max-sm:gap-x-2.5', align === 'right' && 'justify-end')}>
+            <span className={cx('mt-1 flex flex-wrap items-center gap-y-0.5', size === 'lg' ? 'gap-x-1.5 max-sm:gap-x-2.5' : 'gap-x-2.5', align === 'right' && 'justify-end')}>
               {(['final', 'live'] as const).map((k) =>
                 c[k] > 0 ? (
                   <React.Fragment key={k}>
@@ -173,7 +173,8 @@ export const MatchupScore = ({ m, size = 'lg' }: { m: MatchupHead; size?: 'lg' |
                       <span className="num text-ff-text2">{c[k]}</span>
                       <ScoreState kind={k} />
                     </span>
-                    <span aria-hidden className="max-sm:hidden">
+                    {/* Only where the line has room to stay whole: a dot left at a line's end reads as a stray. */}
+                    <span aria-hidden className={size === 'lg' ? 'max-sm:hidden' : 'hidden'}>
                       ·
                     </span>
                   </React.Fragment>
@@ -197,16 +198,43 @@ export const MatchupScore = ({ m, size = 'lg' }: { m: MatchupHead; size?: 'lg' |
         <span className={cx('font-mono text-[11px] text-ff-muted', size === 'lg' ? 'pt-12' : 'pt-10')}>vs</span>
         {side(m.b, m.kindB, 'right', m.countB)}
       </div>
-      <div className="mt-4 flex items-center gap-2" title={`Win odds ${winText(m, m.p)} – ${winText(m, 1 - m.p)}`}>
-        <span className="num w-10 text-[13px] font-medium text-ff-text">{winText(m, m.p)}</span>
+      <div className="mt-4 flex items-center gap-2">
+        <WinShare text={winText(m, m.p)} />
         <OddsBar p={m.p} height="h-2" />
-        <span className="num w-10 text-right text-[13px] font-medium text-ff-text">{winText(m, 1 - m.p)}</span>
+        <WinShare text={winText(m, 1 - m.p)} right />
       </div>
-      <div className="mt-1 text-center text-[11.5px] text-ff-text2">
-        {m.close ? <span className="text-ff-warn">Close: </span> : null}
-        win odds{m.started ? ', as the week stands' : ''} · margin {fmtSigned(m.a.mu - m.b.mu)} expected
+      <div className="mt-1 text-balance text-center text-[11.5px] text-ff-text2">
+        <Outlook m={m} />
       </div>
     </div>
+  )
+}
+
+/** "86% win": a side's chance, beside the bar. */
+const WinShare = ({ text, right }: { text: string; right?: boolean }) => (
+  <span className={cx('shrink-0 whitespace-nowrap text-[13px]', right && 'text-right')}>
+    <span className="num font-medium text-ff-text">{text}</span> <span className="font-mono text-[10.5px] text-ff-muted">win</span>
+  </span>
+)
+
+/**
+ * One line under the odds: who the numbers favour and by how much, or who won once every game is over. Close
+ * games say so first. Your side is "you"; anyone else's by team name.
+ */
+export const Outlook = ({ m }: { m: MatchupHead }) => {
+  const { analysis } = useFantasy()
+  const margin = m.a.mu - m.b.mu
+  const lead = margin >= 0 ? m.a.rosterId : m.b.rosterId
+  const mine = lead === analysis.myRosterId
+  const name = analysis.teamById[lead]?.name ?? 'They'
+  const by = fmt(Math.abs(margin))
+  if (m.started && m.kindA === 'final' && m.kindB === 'final') return <>{Math.abs(margin) < 0.05 ? 'Tied' : `${mine ? 'You' : name} won by ${by}`}</>
+  if (Math.abs(margin) < 0.05) return <span className="text-ff-warn">Dead even</span>
+  return (
+    <>
+      {m.close ? <span className="text-ff-warn">Close. </span> : null}
+      {mine ? "You're" : name} favored by {by}
+    </>
   )
 }
 
@@ -220,7 +248,8 @@ export type SlotSource = Pick<MatchupRead, 'rows'> & Partial<Pick<MatchupRead, '
  * Every slot against its opposite, QB against QB: each starter with his game (opponent and day, then the score as
  * it stands or his projection), the two scores meeting at the centre over a bar that grows toward the side ahead in
  * that slot. A starter in a live game is lit; box lines show wide, and fold away on a phone, where a name wraps to
- * a second line rather than cut short. A tap opens him, or hands him to `onPlayer` (a dashboard channel) when given.
+ * a second line rather than cut short. A tap on his name opens him; a tap elsewhere in his cell does too, or hands him
+ * to `onPlayer` (a dashboard channel) when given.
  */
 export const SlotTable = ({ m, variant = 'full', empty, onPlayer }: { m: SlotSource; variant?: DuelVariant; empty?: (i: number, side: 'a' | 'b') => React.ReactNode; onPlayer?: (id: string) => void }) => {
   const { data, openPlayer } = useFantasy()
@@ -230,7 +259,10 @@ export const SlotTable = ({ m, variant = 'full', empty, onPlayer }: { m: SlotSou
   const rich = !phone && variant !== 'dense'
   const box = !phone && variant === 'full'
   const portrait = !phone && variant !== 'dense'
-  const scoreW = rich ? (variant === 'full' ? 'w-[100px]' : 'w-[76px]') : 'w-[44px]'
+  // Each wide enough for its longest line, so a score never runs into the names: "Q4 10:12 →23.1 of 20.8" full from
+  // lg (below it the names need the room, and the line drops its projection), "Q4 10:12 →23.1" in the sheet, a clock
+  // alone narrow. Fixed, so the rows do not shift at kickoff.
+  const scoreW = rich ? (variant === 'full' ? 'w-[100px] lg:w-[136px] max-lg:[&_.ff-ws-of]:hidden' : 'w-[88px]') : 'w-[54px]'
   // The row's edge padding sits inside each player's cell, so his hover reaches the edge of the row and stops at the centre.
   const edge = (side: 'left' | 'right') => (variant === 'sheet' ? (side === 'left' ? 'pl-4' : 'pr-4') : variant === 'dense' ? (side === 'left' ? 'pl-2' : 'pr-2') : side === 'left' ? 'pl-3' : 'pr-3')
   const maxEdge = Math.max(4, ...m.rows.map((r) => Math.abs(r.edge)))
@@ -258,7 +290,9 @@ export const SlotTable = ({ m, variant = 'full', empty, onPlayer }: { m: SlotSou
     return (
       <span
         className={cx(
-          'ff-pn-host relative flex min-w-0 flex-1 flex-col justify-center self-stretch',
+          // ff-pn-host lights his name on hover anywhere in the cell, so only where the whole cell opens him.
+          'ff-pn-cell relative flex min-w-0 flex-1 flex-col justify-center self-stretch',
+          !onPlayer && 'ff-pn-host',
           // Hover is an overlay, so the live tint under it stays visible.
           'before:pointer-events-none before:absolute before:inset-0 before:transition-colors hover:before:bg-ff-accent/[0.07]',
           align === 'left' ? 'pr-2' : 'pl-2',
@@ -273,19 +307,21 @@ export const SlotTable = ({ m, variant = 'full', empty, onPlayer }: { m: SlotSou
         ) : (
           <button type="button" tabIndex={-1} aria-hidden onClick={() => openPlayer(id)} className="absolute inset-0 cursor-pointer" />
         )}
+        {/* The name opens his sheet wherever he is; with `onPlayer`, the rest of the cell follows him. */}
         <PlayerName
           player={p}
           id={id}
           size={variant === 'full' ? 32 : 22}
           sub={sub || undefined}
+          reverse={align === 'right'}
           className={cx(
             'max-w-full',
-            // Under md two names share a few hundred pixels: let each take a second line before it is cut.
-            'max-md:[&_.ff-pn-name]:overflow-visible max-md:[&_.ff-pn-name]:whitespace-normal max-md:[&_.ff-pn-name]:[text-overflow:clip]',
+            // Under lg, and in a dashboard widget at any width, two names share a few hundred pixels: let each take a
+            // second line before it is cut.
+            variant === 'dense'
+              ? '[&_.ff-pn-name]:overflow-visible [&_.ff-pn-name]:whitespace-normal [&_.ff-pn-name]:[text-overflow:clip]'
+              : 'max-lg:[&_.ff-pn-name]:overflow-visible max-lg:[&_.ff-pn-name]:whitespace-normal max-lg:[&_.ff-pn-name]:[text-overflow:clip]',
             !portrait && '[&_.ff-pn-av]:!hidden',
-            // The cell's own button takes the tap, so the name does not open the sheet over it.
-            onPlayer && '[&_.ff-pn-hit]:pointer-events-none',
-            align === 'right' && 'flex-row-reverse text-right',
           )}
         />
         {played(id, align)}
@@ -311,7 +347,7 @@ export const SlotTable = ({ m, variant = 'full', empty, onPlayer }: { m: SlotSou
         <li key={i} className="border-b border-ff-line/60 last:border-0">
           <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-stretch">
             <span className="flex min-w-0 items-stretch">{name(r.a, i, 'left')}</span>
-            <span className="relative z-[1] flex flex-col items-center justify-center px-1 py-1.5" title={`${r.slot}: edge ${fmtSigned(r.edge)}, expected points, left minus right`}>
+            <span className="relative z-[1] flex flex-col items-center justify-center px-1 py-1.5" title={Math.abs(r.edge) < 0.05 ? `${r.slot}: even` : `${r.slot}: ${r.edge > 0 ? 'left' : 'right'} favored by ${fmt(Math.abs(r.edge))}`}>
               <span className="flex w-full items-center">
                 <span className={cx('flex shrink-0 justify-end', scoreW)}>{score(r.a, r.sa, 'right')}</span>
                 <span className={cx('shrink-0 text-center font-mono text-[9.5px] text-ff-muted', rich && variant === 'full' ? 'w-10' : 'w-8')}>{r.slot}</span>
@@ -389,7 +425,7 @@ export const LineupDuel = ({
   empty?: (i: number, side: 'a' | 'b') => React.ReactNode
   /** Notes between the totals and the slots. */
   between?: React.ReactNode
-  /** Where a tap on a player goes instead of his sheet. */
+  /** Where a tap on a player's cell, outside his name, goes instead of his sheet. */
   onPlayer?: (id: string) => void
 }) => (
   <div>
@@ -408,7 +444,7 @@ export const Deciders = ({ m, limit = 6, inset }: { m: MatchupRead; limit?: numb
   const { data } = useFantasy()
   const xs = m.deciders.slice(0, limit)
   const px = inset === 'sheet' ? 'px-4' : 'px-3'
-  if (!xs.length) return <p className={cx(px, 'py-3 text-[12px] text-ff-muted')}>Every starter&apos;s game is final.</p>
+  if (!xs.length) return <p className={cx(px, 'py-3 text-[12px] text-ff-muted')}>All games are final.</p>
   return (
     <ul>
       {xs.map((x) => (
@@ -428,7 +464,7 @@ export const Deciders = ({ m, limit = 6, inset }: { m: MatchupRead; limit?: numb
               </>
             )}
           </span>
-          <span className="num w-10 text-right text-[12.5px] text-ff-text" title="Win odds his game moves, a bad game against a good one">
+          <span className="num w-10 text-right text-[12.5px] text-ff-text" title="How far his game can move the win odds">
             ±{((x.swing / 2) * 100).toFixed(0)}
           </span>
         </li>
@@ -437,10 +473,10 @@ export const Deciders = ({ m, limit = 6, inset }: { m: MatchupRead; limit?: numb
   )
 }
 
-/** One sentence on what decides a matchup now: the biggest swing still to play on each side. */
+/** Who a matchup hinges on now: the player still to play who can move it most on each side ("Mahomes and Nabers"). */
 export const decidedBy = (m: MatchupRead, name: (id: string) => string) => {
   const top = m.deciders[0]
-  if (!top) return m.started ? 'All games final.' : null
+  if (!top) return m.started ? 'Final' : null
   const other = m.deciders.find((x) => x.owner !== top.owner)
-  return `${name(top.id)} (±${((top.swing / 2) * 100).toFixed(0)})${other ? ` and ${name(other.id)} (±${((other.swing / 2) * 100).toFixed(0)})` : ''}`
+  return other ? `${name(top.id)} and ${name(other.id)}` : name(top.id)
 }

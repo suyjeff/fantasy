@@ -501,7 +501,7 @@ const SharePanel = ({ deal, onClose, titleId, phone }: { deal: Deal; onClose: ()
         {[...shown, ...hidden].map((b) => {
           const v = b.stats[0]
           // The figure as the card prints it, with the unit that tells points a week from percentage points.
-          const unit = v?.unit === 'pts/wk' || v?.unit === '/wk' ? '/wk' : v?.unit === 'pt' ? ' pt' : ''
+          const unit = v?.unit === 'pts/wk' || v?.unit === '/wk' ? '/wk' : v?.unit === 'pt' ? '%' : ''
           const val = b.key === 'weeks' ? `${facts?.read.weeks.length ?? 0} wks` : v ? `${v.value}${unit}` : null
           return (
             <Switch
@@ -534,7 +534,7 @@ const SharePanel = ({ deal, onClose, titleId, phone }: { deal: Deal; onClose: ()
           label="Points per week"
           checked={ppwOn}
           onChange={setPpw}
-          detail={audience.kind === 'pitch' && facts && !ppwDefault(audience, facts.read, analysis.horizon.perWeek) ? 'Off by default: what they send projects higher' : 'Each player’s expected points a week'}
+          detail={audience.kind === 'pitch' && facts && !ppwDefault(audience, facts.read, analysis.horizon.perWeek) ? 'Off by default: what they send projects higher' : 'Each player’s projected points a week'}
         />
         {data.tradeFaab && hasFaab && <Switch label="FAAB in the trade" checked={faab} onChange={setFaab} detail="The dollars moving, on each side" />}
         <Switch

@@ -1182,6 +1182,17 @@ html[data-ff-density="comfortable"] .ff .gap-3:not([class*=":gap-"]) { gap: 16px
   }
 }
 
+/* A player cell too narrow for his game to read past "vs C…" (a dashboard widget, a 320px phone) shows his position
+   and team alone; the game is in his sheet a tap away. */
+.ff .ff-pn-cell {
+  container-type: inline-size;
+}
+@container (max-width: 95px) {
+  .ff .ff-pn-cell .ff-pn-sub {
+    display: none;
+  }
+}
+
 /* ---------- Tour diagrams ----------
  * Line drawings in the technical style: hairline strokes, square nodes, mono labels. Every element rests in its
  * final, drawn state; the motion (strokes drawing in, nodes arriving, signal flowing along wires) only runs when

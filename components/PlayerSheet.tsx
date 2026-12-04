@@ -55,8 +55,7 @@ const ThisWeek = ({ week, w, pos, loaded }: { week: number; w: PlayerWeek; pos: 
                 of <span className="ff-proj num">{fmt(w.proj)}</span> projected
                 {w.heading != null && (
                   <>
-                    {' '}
-                    · heading for <span className="num text-ff-text2">{fmt(w.heading)}</span>
+                    , on pace for <span className="num text-ff-text2">{fmt(w.heading)}</span>
                   </>
                 )}
               </>
@@ -156,7 +155,7 @@ const PlayerSheet = ({ id }: { id: string }) => {
             <>
               {/* Where he stands, first: free to add, a waiver claim, yours, or another team's (by name, with its badge). */}
               {owner != null && owner !== analysis.myRosterId ? <TeamName id={owner} size={14} /> : <AvailabilityChip a={standing} />}
-              {p.newsAt ? <span>· Sleeper news {ago(p.newsAt)} ago</span> : null}
+              {p.newsAt ? <span>· news {ago(p.newsAt)} ago</span> : null}
             </>
           }
         />
@@ -164,25 +163,25 @@ const PlayerSheet = ({ id }: { id: string }) => {
           <SheetBody>
             {thisWeek && thisWeek.kind !== 'proj' && <ThisWeek week={slate.week} w={thisWeek} pos={p.pos} loaded={now.hasLines} />}
             <div className="grid grid-cols-2 gap-px border-y border-ff-line bg-ff-line">
-              <Stat inset="sheet" label="Exp / wk" value={fmt(perWeek)} sub="rest of season" />
+              <Stat inset="sheet" label="Proj / wk" value={fmt(perWeek)} sub="rest of season" />
               <Stat
                 inset="sheet"
                 label="Value"
                 value={market != null ? fmtSigned(market, 1) : '–'}
-                sub={posRank ? `model ${p.pos}${posRank}` : 'over replacement'}
+                sub={posRank ? `our ${p.pos}${posRank}` : 'over a waiver pickup'}
                 tone={market != null && market > 0 ? 'pos' : undefined}
               />
               <Stat
                 inset="sheet"
-                label="Consensus"
+                label="Experts"
                 value={ecr?.posRank != null ? `${p.pos}${Math.round(ecr.posRank)}` : '–'}
-                sub={ecr?.weekRank != null ? `this week ${p.pos}${Math.round(ecr.weekRank)}` : 'FantasyPros'}
+                sub={ecr?.weekRank != null ? `${p.pos}${Math.round(ecr.weekRank)} this week` : 'FantasyPros'}
               />
               <Stat
                 inset="sheet"
                 label="Plays"
                 value={ctx?.play != null ? pct(ctx.play) : '–'}
-                sub="of weeks ahead"
+                sub="of games ahead"
                 meter={ctx?.play ?? undefined}
                 tone={ctx?.play != null && ctx.play < 0.75 ? 'neg' : ctx?.play != null && ctx.play < 0.9 ? 'warn' : undefined}
               />
@@ -195,7 +194,7 @@ const PlayerSheet = ({ id }: { id: string }) => {
               const fringe = standing.kind === 'mine' && ((market ?? 0) < 2.5 || (out && (market ?? 0) < 5))
               const claim = (standing.kind === 'fa' || standing.kind === 'waivers') && (market ?? 0) > 0.5
               if (!fringe && !claim) return null
-              const why = fringe ? (out ? `${p.injury}: hold him or move on?` : `${fmtSigned(market ?? 0, 1)} value: the edge of your roster`) : `${fmtSigned(market, 1)} value, ${standing.kind === 'waivers' ? 'on waivers' : 'free to add'}`
+              const why = fringe ? (out ? `${p.injury}: hold him or move on?` : `${fmtSigned(market ?? 0, 1)} value, on the edge of your roster`) : `${fmtSigned(market, 1)} value, ${standing.kind === 'waivers' ? 'on waivers' : 'free to add'}`
               const prompt = fringe
                 ? `Keep, trade or drop ${p.name}? He's ${fmt(perWeek)} pts/wk ahead, ${market != null ? `${fmtSigned(market, 1)} value` : 'no value read'}${p.injury ? `, ${p.injury}` : ''}.`
                 : `Is ${p.name} worth a claim, and who would I drop for him? He's ${fmt(perWeek)} pts/wk ahead, ${fmtSigned(market, 1)} value.`
@@ -208,7 +207,7 @@ const PlayerSheet = ({ id }: { id: string }) => {
             })()}
             <section className="px-4 py-3">
               <AdjustControl id={id} />
-              <p className="mt-1.5 text-[11px] leading-snug text-ff-muted">Saved in this browser for this league. Applies everywhere: lineups, trades, odds, waivers.</p>
+              <p className="mt-1.5 text-[11px] leading-snug text-ff-muted">Applies across the app. Saved in this browser.</p>
             </section>
 
             {chart.weeks.length > 0 && (
@@ -234,7 +233,7 @@ const PlayerSheet = ({ id }: { id: string }) => {
                     <div className="text-[10.5px] text-ff-muted">last {pct(usage.lastSnaps)}</div>
                   </div>
                   <div>
-                    <div className="ff-label">Touches + tgts</div>
+                    <div className="ff-label" title="Carries and targets">Touches</div>
                     <div className="num mt-0.5 text-[15px] text-ff-text">{fmt(usage.opps)}</div>
                     <div className="text-[10.5px] text-ff-muted">a game</div>
                   </div>
@@ -248,20 +247,20 @@ const PlayerSheet = ({ id }: { id: string }) => {
                     >
                       {usage.lastOpps}
                     </div>
-                    <div className="text-[10.5px] text-ff-muted">vs {fmt(usage.priorOpps)} before</div>
+                    <div className="text-[10.5px] text-ff-muted">{fmt(usage.priorOpps)} before</div>
                   </div>
                 </div>
               </SheetSection>
             )}
 
             {ctx?.schedule && ctx.schedule.length > 0 && (
-              <SheetSection title="Schedule ahead" aside={data.playoffWeeks.length ? 'blue = fantasy playoffs' : undefined}>
+              <SheetSection title="Schedule ahead" aside={data.playoffWeeks.length ? 'playoff weeks highlighted' : undefined}>
                 <div className="grid grid-cols-7 gap-px border border-ff-line bg-ff-line">
                   {ctx.schedule.slice(0, 14).map((s) => (
                     <span
                       key={s.week}
                       className={cx('bg-ff-panel py-1 text-center font-mono text-[10px] leading-tight', s.playoff ? 'text-ff-accent' : s.opp ? 'text-ff-text2' : 'text-ff-muted')}
-                      title={`Week ${s.week}${s.playoff ? ' · fantasy playoffs' : ''}`}
+                      title={s.playoff ? `Week ${s.week}, fantasy playoffs` : `Week ${s.week}`}
                     >
                       <span className="block text-[8.5px] text-ff-muted">{s.week}</span>
                       {s.opp ?? 'BYE'}

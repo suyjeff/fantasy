@@ -60,15 +60,15 @@ const RosterTable = ({ data, analysis, rosterId, basis, marked }: { data: League
   const ahead: Column<Row>[] = [
     slotCol,
     playerCol,
-    { key: 'exp', label: 'Exp/wk', align: 'right', title: 'Expected points per week over the horizon, after injury odds and teammates’ absences', sort: (r) => analysis.horizon.perWeek[r.id] ?? 0, render: (r) => <span className="text-ff-text">{fmt(analysis.horizon.perWeek[r.id])}</span> },
-    { key: 'raw', label: 'Base', align: 'right', hideBelow: 'sm', title: 'Projection per week over the horizon before injury and role adjustments: Sleeper, with the coming week blended with prop lines', sort: (r) => data.context[r.id]?.raw ?? 0, render: (r) => fmt(data.context[r.id]?.raw) },
+    { key: 'exp', label: 'Proj/wk', align: 'right', title: 'Projected points a week, rest of season, after injury odds and teammates’ absences', sort: (r) => analysis.horizon.perWeek[r.id] ?? 0, render: (r) => <span className="text-ff-text">{fmt(analysis.horizon.perWeek[r.id])}</span> },
+    { key: 'raw', label: 'Base', align: 'right', hideBelow: 'sm', title: 'Projected points a week before injuries and role changes', sort: (r) => data.context[r.id]?.raw ?? 0, render: (r) => fmt(data.context[r.id]?.raw) },
     { key: 'play', label: 'Plays', align: 'right', hideBelow: 'sm', sort: (r) => data.context[r.id]?.play ?? 1, render: (r) => <span className={(data.context[r.id]?.play ?? 1) < 0.8 ? 'text-ff-neg' : ''}>{pct(data.context[r.id]?.play)}</span> },
-    { key: 'loss', label: 'If gone', align: 'right', title: 'Points per week your optimal lineup loses without him', sort: (r) => loss[r.id] ?? 0, render: (r) => <Num value={loss[r.id] != null ? -loss[r.id] : null} signed digits={2} /> },
-    { key: 'mkt', label: 'Value', align: 'right', hideBelow: 'md', title: 'Points per week above replacement at his position', sort: (r) => analysis.market[r.id] ?? -99, render: (r) => fmt(analysis.market[r.id]) },
+    { key: 'loss', label: 'If gone', align: 'right', title: 'Points a week your best lineup loses without him', sort: (r) => loss[r.id] ?? 0, render: (r) => <Num value={loss[r.id] != null ? -loss[r.id] : null} signed digits={2} /> },
+    { key: 'mkt', label: 'Value', align: 'right', hideBelow: 'md', title: 'Points a week over a waiver pickup at his position', sort: (r) => analysis.market[r.id] ?? -99, render: (r) => fmt(analysis.market[r.id]) },
     ...(data.playoffWeeks.length
-      ? [{ key: 'po', label: 'Playoff opp', hideBelow: 'lg' as const, render: (r: Row) => <PlayoffSchedule context={data.context[r.id]} weeks={data.playoffWeeks} /> }]
+      ? [{ key: 'po', label: 'Playoffs', hideBelow: 'lg' as const, render: (r: Row) => <PlayoffSchedule context={data.context[r.id]} weeks={data.playoffWeeks} /> }]
       : []),
-    { key: 'why', label: 'Context', hideBelow: 'md', render: (r) => <ContextNotes context={data.context[r.id]} players={players} max={2} /> },
+    { key: 'why', label: 'Notes', hideBelow: 'md', render: (r) => <ContextNotes context={data.context[r.id]} players={players} max={2} /> },
   ]
 
   const todate: Column<Row>[] = [
@@ -76,10 +76,10 @@ const RosterTable = ({ data, analysis, rosterId, basis, marked }: { data: League
     playerCol,
     { key: 'g', label: 'G', align: 'right', sort: (r) => values[r.id]?.games ?? 0, render: (r) => values[r.id]?.games ?? 0 },
     { key: 'ppg', label: 'PPG', align: 'right', sort: (r) => values[r.id]?.ppg ?? -99, render: (r) => <span className="text-ff-text">{fmt(values[r.id]?.ppg)}</span> },
-    { key: 'range', label: 'Floor–Ceil', align: 'right', hideBelow: 'md', title: '25th to 75th percentile of weekly points', render: (r) => (values[r.id] ? `${fmt(values[r.id].floor)}–${fmt(values[r.id].ceiling)}` : '–') },
-    { key: 'par', label: 'PAR/G', align: 'right', hideBelow: 'sm', title: 'Points above replacement per game', sort: (r) => values[r.id]?.parPerGame ?? -99, render: (r) => fmtSigned(values[r.id]?.parPerGame) },
-    { key: 'war', label: 'WAR', align: 'right', title: 'Wins above replacement to date', sort: (r) => values[r.id]?.war ?? -99, render: (r) => <Num value={values[r.id]?.war} signed digits={2} /> },
-    { key: 'now', label: 'Now', align: 'right', hideBelow: 'md', title: 'Recency-weighted WAR per game', sort: (r) => values[r.id]?.recentWarPerGame ?? -99, render: (r) => fmtSigned(values[r.id]?.recentWarPerGame, 3) },
+    { key: 'range', label: 'Range', align: 'right', hideBelow: 'md', title: 'A typical bad week to a typical good week', render: (r) => (values[r.id] ? `${fmt(values[r.id].floor)}–${fmt(values[r.id].ceiling)}` : '–') },
+    { key: 'par', label: '+Pts/g', align: 'right', hideBelow: 'sm', title: 'Points a game over a waiver pickup', sort: (r) => values[r.id]?.parPerGame ?? -99, render: (r) => fmtSigned(values[r.id]?.parPerGame) },
+    { key: 'war', label: '+Wins', align: 'right', title: 'Wins added over a waiver pickup, season so far', sort: (r) => values[r.id]?.war ?? -99, render: (r) => <Num value={values[r.id]?.war} signed digits={2} /> },
+    { key: 'now', label: 'Now', align: 'right', hideBelow: 'md', title: 'Wins added a game, recent games counting most', sort: (r) => values[r.id]?.recentWarPerGame ?? -99, render: (r) => fmtSigned(values[r.id]?.recentWarPerGame, 3) },
     { key: 'rk', label: 'Pos rk', align: 'right', hideBelow: 'sm', sort: (r) => -(posRanks[r.id] ?? 999), render: (r) => (posRanks[r.id] ? `${players[r.id]?.pos}${posRanks[r.id]}` : '–') },
     {
       key: 'spark',

@@ -182,8 +182,8 @@ export const classifyForm = (input: FormInput): PlayerForm | null => {
 export const formText = (f: PlayerForm) => {
   const what = f.kind === 'buy-low' ? 'down' : 'big'
   return f.games > 1
-    ? `${f.games} ${what} weeks: ${f.actual.toFixed(1)}/g vs ${f.expected.toFixed(1)} expected`
-    : `${what} week: ${f.actual.toFixed(1)} vs ${f.expected.toFixed(1)} expected`
+    ? `${f.games} ${what} weeks: ${f.actual.toFixed(1)}/g vs ${f.expected.toFixed(1)} projected`
+    : `${what} week: ${f.actual.toFixed(1)} vs ${f.expected.toFixed(1)} projected`
 }
 
 /** "Burden" for Luther Burden III, "Cooper" for Omar Cooper Jr. (lives in names.ts, where the trade read also uses it). */

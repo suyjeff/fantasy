@@ -144,7 +144,7 @@ describe('lopsided offers', () => {
       expect(r.index, id).toBeLessThanOrEqual(1)
       expect(r.band, id).toBe('no chance')
       expect(r.signals[0], id).toEqual({ text, tone: 'neg' })
-      expect(r.reasons.join(' '), id).not.toContain('overpay to them by consensus')
+      expect(r.reasons.join(' '), id).not.toContain('overpay for them')
     }
   })
 
@@ -217,7 +217,7 @@ describe('FAAB in a lopsided offer', () => {
     expect(none.tier).toBe('nonsense')
     // The way to make it an offer, though the read stays on the deal as it stands.
     expect(none.faab).not.toBeNull()
-    expect(none.reasons).toContain(`add $${none.faab} FAAB to even it by consensus`)
+    expect(none.reasons).toContain(`add $${none.faab} FAAB to make it look fair`)
     const token = read(idea([], ['doubs'], 0, 1))
     expect(token.tier).toBe('nonsense')
     const paid = read(idea([], ['doubs'], 0.1, 15))

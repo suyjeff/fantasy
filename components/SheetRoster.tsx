@@ -61,7 +61,7 @@ const SheetRoster = ({ rosterId, marked }: { rosterId: number; /** Players an in
       {
         key: 'play',
         label: 'Plays',
-        title: 'Share of the weeks ahead he is expected to play',
+        title: 'Chance he plays in the weeks ahead',
         align: 'right',
         sort: (r) => data.context[r.id]?.play ?? 1,
         render: (r) => {
@@ -72,7 +72,7 @@ const SheetRoster = ({ rosterId, marked }: { rosterId: number; /** Players an in
       {
         key: 'pts',
         label: 'Pts/wk',
-        title: 'Expected points per week ahead, after injury odds and teammates’ absences',
+        title: 'Projected points per week, counting injury risk',
         align: 'right',
         className: '!pr-4',
         sort: (r) => perWeek[r.id] ?? 0,

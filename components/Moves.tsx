@@ -3,6 +3,7 @@ import { findMoves, type Move, type MoveKind } from '../lib/moves'
 import { useFantasy } from './FantasyContext'
 import { providerName } from '../lib/useLeagueData'
 import { useNews } from './useNews'
+import { ChevronIcon } from './icons'
 import { Badge, Empty, Panel, PlayerAvatar, ago, cx, fmt, fmtSigned, pct, useHitSpread } from './ui'
 
 const KIND: Record<MoveKind, { label: string; tone: 'pos' | 'warn' | 'neg' | 'accent' | 'neutral' }> = {
@@ -45,13 +46,13 @@ const NewsSentence = ({ m }: { m: Move }) => {
       <>
         <Who id={m.outId} />: {story.headline}{' '}
         <span className="text-ff-muted">
-          ({ago(story.at)} ago, ESPN). Sleeper has no status change on him yet, so check <Platform /> before kickoff.
+          ({ago(story.at)} ago, ESPN). No status change yet; check <Platform /> before kickoff.
         </span>
       </>
     )
   return (
     <>
-      News on <Who id={m.outId} /> {m.at ? `${ago(m.at)} ago` : 'today'}, with nothing on his status yet. Read it in <Platform /> before kickoff.
+      News on <Who id={m.outId} /> {m.at ? `${ago(m.at)} ago` : 'today'}, no status change yet. Read it in <Platform /> before kickoff.
     </>
   )
 }
@@ -97,12 +98,12 @@ const Sentence = ({ m }: { m: Move }) => {
             <>
               {m.backup ? (
                 <>
-                  Your best {m.slot} backup, <Who id={m.backup} />
-                  <Pts v={m.benchPts} />, is thin: pick up <Who id={m.inId} />
+                  Your {m.slot} backup is <Who id={m.backup} />
+                  <Pts v={m.benchPts} />. Pick up <Who id={m.inId} />
                 </>
               ) : (
                 <>
-                  Nobody on your bench plays {m.slot}: pick up <Who id={m.inId} />
+                  No {m.slot} on your bench. Pick up <Who id={m.inId} />
                 </>
               )}
               <Pts v={m.inPts} />
@@ -126,7 +127,7 @@ const Sentence = ({ m }: { m: Move }) => {
           ) : (
             <>{m.slot} is empty</>
           )}{' '}
-          and nobody on your bench plays {m.slot}. Pick up <Who id={m.inId} />
+          with no {m.slot} on your bench. Pick up <Who id={m.inId} />
           <Pts v={m.inPts} />
         </>
       )
@@ -150,7 +151,7 @@ const Sentence = ({ m }: { m: Move }) => {
           <span className="num">
             {fmt(m.prior, 0)}→{m.last}
           </span>{' '}
-          touches last game: worth a start?
+          touches last game. Consider starting him.
         </>
       ) : (
         <>
@@ -178,7 +179,7 @@ const Worth = ({ m }: { m: Move }) => {
       </span>
     )
   return (
-    <span className="text-right leading-none" title={m.week != null ? `Expected points this move is worth in week ${m.week}` : 'Points per week it adds to your best lineup'}>
+    <span className="text-right leading-none" title={m.week != null ? `Points this adds in week ${m.week}` : 'Points a week this adds to your best lineup'}>
       <span className="num block text-[15px] font-medium text-ff-pos">{fmtSigned(m.gain, 1)}</span>
       <span className="mt-0.5 block font-mono text-[10px] text-ff-muted">{m.week != null ? `wk ${m.week}` : 'per wk'}</span>
     </span>
@@ -245,16 +246,16 @@ const MovesPanel = ({ rosterId }: { rosterId: number }) => {
     >
       {moves.length === 0 ? (
         <div className="p-3">
-          <Empty title="Nothing to do">Your lineup is the best one, no starter is in doubt, and no free agent adds half a point a week.</Empty>
+          <Empty title="Nothing to do">Your lineup is set and no pickup is worth it.</Empty>
         </div>
       ) : (
         <MoveList moves={moves} />
       )}
       {mine && (
         <div className="flex items-center justify-between gap-3 border-t border-ff-line px-3 py-1.5 text-[11.5px] text-ff-muted">
-          <span>Lineup moves use Sleeper&apos;s projections for week {week}; adds use the pricing horizon.</span>
-          <button type="button" onClick={() => go('waivers', 'moves')} className="ff-hit shrink-0 font-mono text-[11px] text-ff-text2 hover:text-ff-text">
-            Waivers →
+          <span>Lineup moves are for week {week}; pickups are ranked on the rest of the season.</span>
+          <button type="button" onClick={() => go('waivers', 'moves')} className="ff-hit inline-flex shrink-0 items-center gap-1 font-mono text-[11px] text-ff-text2 hover:text-ff-text">
+            Waivers <ChevronIcon dir="right" size={10} />
           </button>
         </div>
       )}

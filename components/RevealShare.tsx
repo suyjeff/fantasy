@@ -331,7 +331,7 @@ const SharePanel = ({ recap, input, kit, onClose, stack }: { recap: Recap; input
       )}
     >
       <div className="flex items-center justify-between border-b border-ff-line pl-3">
-        <span className="ff-label">Share · week {recap.week}</span>
+        <span className="ff-label">Share week {recap.week}</span>
         <button type="button" onClick={onClose} className="h-10 px-3 font-mono text-[11px] uppercase tracking-[0.08em] text-ff-muted hover:text-ff-text md:h-8">
           Close
         </button>

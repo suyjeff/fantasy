@@ -117,9 +117,9 @@ describe('what a pitch may show', () => {
   })
   it('shows consensus value only when it goes their way', () => {
     expect(byKey(facts()).value.stats[0].value).toBe('+1.4')
-    expect(byKey(facts({ consensus: -2 })).value).toMatchObject({ available: false, reason: 'consensus favours your side' })
-    expect(byKey(facts({ consensus: 0 })).value.reason).toBe('consensus calls it even')
-    expect(byKey(facts({ consensus: null })).value.reason).toBe('no consensus rankings')
+    expect(byKey(facts({ consensus: -2 })).value).toMatchObject({ available: false, reason: 'experts favor your side' })
+    expect(byKey(facts({ consensus: 0 })).value.reason).toBe('experts call it even')
+    expect(byKey(facts({ consensus: null })).value.reason).toBe('no expert rankings')
   })
   it('shows FAAB they take in, never FAAB they pay', () => {
     const paid = { ...good, sides: good.sides.map((s) => (s.rosterId === THEM ? { ...s, faab: 15 } : { ...s, faab: -15 })) }

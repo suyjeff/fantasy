@@ -91,7 +91,7 @@ const PlayersView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysi
     ) : a.kind === 'team' ? (
       teamName(a.rosterId)
     ) : a.kind === 'waivers' ? (
-      <span className="text-ff-warn">on waivers · {clearsLabel(a.clears)}</span>
+      <span className="text-ff-warn">on waivers, {clearsLabel(a.clears)}</span>
     ) : (
       <span className="text-ff-pos">free agent</span>
     )
@@ -100,7 +100,7 @@ const PlayersView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysi
     key: 'own',
     label: 'Availability',
     hideBelow: 'md',
-    title: 'Free agent, on waivers (dropped lately: a claim until he clears), your team, or the team that has him',
+    title: 'Free agent, on waivers, your team, or the team that has him',
     sort: (id) => {
       const a = status(id)
       return a.kind === 'fa' ? 3 : a.kind === 'waivers' ? 2 : a.kind === 'mine' ? 1 : 0
@@ -128,21 +128,21 @@ const PlayersView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysi
       hideBelow: 'md',
       render: (id) =>
         trending[id] ? (
-          <Badge tone="pos" title={`${trending[id].toLocaleString()} adds across Sleeper in the last 24h`}>
+          <Badge tone="pos" title={`${trending[id].toLocaleString()} Sleeper adds in the last 24 hours`}>
             ↑{compact(trending[id])}
           </Badge>
         ) : null,
     },
     {
       key: 'exp',
-      label: 'Exp/wk',
+      label: 'Proj/wk',
       align: 'right',
-      title: 'Expected points per week over the horizon',
+      title: 'Projected points a week, rest of season',
       sort: (id) => perWeek[id] ?? 0,
       render: (id) => <span className="text-ff-text">{fmt(perWeek[id])}</span>,
     },
     // From xl; below it, in the row's fold-out (see the table's expand).
-    { key: 'raw', label: 'Base', align: 'right', hideBelow: 'xl', title: 'Per week before injury and role adjustments: Sleeper, with the coming week blended with prop lines', sort: (id) => data.context[id]?.raw ?? perWeek[id] ?? 0, render: (id) => fmt(data.context[id]?.raw ?? perWeek[id]) },
+    { key: 'raw', label: 'Base', align: 'right', hideBelow: 'xl', title: 'Projected points a week before injuries and role changes', sort: (id) => data.context[id]?.raw ?? perWeek[id] ?? 0, render: (id) => fmt(data.context[id]?.raw ?? perWeek[id]) },
     ...(data.market
       ? [
           {
@@ -150,14 +150,14 @@ const PlayersView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysi
             label: `Wk${data.market.week} lines`,
             align: 'right' as const,
             hideBelow: 'md' as const,
-            title: `Fantasy points implied by this week's prop lines, league scoring, next to Sleeper's own week ${data.market.week} number`,
+            title: `Points this week's betting lines point to, next to Sleeper's week ${data.market.week} projection`,
             sort: (id: string) => data.market!.byId[id]?.pts ?? -1,
             render: (id: string) => {
               const m = data.market!.byId[id]
               if (!m) return <span className="text-ff-muted">–</span>
               const gap = m.pts - m.sleeper
               return (
-                <span title={`Sleeper ${fmt(m.sleeper)} · lines ${fmt(m.pts)}`}>
+                <span title={`Lines ${fmt(m.pts)}, Sleeper ${fmt(m.sleeper)}`}>
                   <span className="text-ff-text">{fmt(m.pts)}</span>
                   <span className={cx('ml-1 text-[10.5px]', Math.abs(gap) < 0.5 ? 'text-ff-muted' : gap > 0 ? 'text-ff-pos' : 'text-ff-neg')}>{fmtSigned(gap)}</span>
                 </span>
@@ -174,19 +174,19 @@ const PlayersView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysi
       sort: (id) => data.context[id]?.play ?? 1,
       render: (id) => <span className={(data.context[id]?.play ?? 1) < 0.8 ? 'text-ff-neg' : ''}>{pct(data.context[id]?.play)}</span>,
     },
-    { key: 'val', label: 'Value', align: 'right', title: 'Points per week above replacement at the position', sort: (id) => market[id] ?? -99, render: (id) => <Num value={market[id]} /> },
+    { key: 'val', label: 'Value', align: 'right', title: 'Points a week over a waiver pickup at his position', sort: (id) => market[id] ?? -99, render: (id) => <Num value={market[id]} /> },
     ...(data.consensus
       ? [
           {
             key: 'ecr',
-            label: 'ECR',
+            label: 'Experts',
             align: 'right' as const,
-            title: 'FantasyPros expert consensus, rank at the position, rest of season',
+            title: 'Experts’ rank at his position, rest of season',
             sort: (id: string) => -(data.consensus!.byId[id]?.posRank ?? 999),
             render: (id: string) => {
               const e = data.consensus!.byId[id]
               return e?.posRank ? (
-                <span className="text-ff-text2" title={e.sd != null ? `overall ${e.rank ?? '–'} · spread ±${e.sd} (best ${e.best}, worst ${e.worst})` : undefined}>
+                <span className="text-ff-text2" title={e.sd != null ? `overall ${e.rank ?? '–'}; experts range from ${e.best} to ${e.worst}` : undefined}>
                   {players[id].pos}
                   {Math.round(e.posRank)}
                 </span>
@@ -197,11 +197,11 @@ const PlayersView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysi
           },
           {
             key: 'gap',
-            label: 'vs ECR',
+            label: 'vs experts',
             align: 'right' as const,
             // From xl, beside ECR itself; below it, in the row's fold-out, so the row fits without a sideways scroll.
             hideBelow: 'xl' as const,
-            title: 'Consensus position rank minus the model’s. Positive: the model likes this player more than the experts do.',
+            title: 'Experts’ rank minus ours. Positive means we like him more than the experts do.',
             sort: (id: string) => (data.consensus!.byId[id]?.posRank != null && aheadRank[id] ? data.consensus!.byId[id].posRank! - aheadRank[id] : -999),
             render: (id: string) => {
               const e = data.consensus!.byId[id]?.posRank
@@ -216,7 +216,7 @@ const PlayersView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysi
             key: 'you',
             label: 'To you',
             align: 'right' as const,
-            title: 'Points per week he would add to your optimal lineup, after cutting your least useful player',
+            title: 'Points a week he adds to your best lineup, after dropping your least useful player',
             sort: (id: string) => toYou[id] ?? -99,
             render: (id: string) => (rosteredBy[id] === myRosterId ? <span className="text-ff-muted">yours</span> : <Num value={toYou[id]} signed digits={2} />),
           },
@@ -224,11 +224,11 @@ const PlayersView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysi
       : []),
     ...(data.playoffWeeks.length
       ? // From xl, as Context below: the player's sheet has his schedule, playoff weeks marked, at any width.
-        [{ key: 'po', label: 'Playoff opp', hideBelow: 'xl' as const, render: (id: string) => <PlayoffSchedule context={data.context[id]} weeks={data.playoffWeeks} /> }]
+        [{ key: 'po', label: 'Playoffs', hideBelow: 'xl' as const, render: (id: string) => <PlayoffSchedule context={data.context[id]} weeks={data.playoffWeeks} /> }]
       : []),
     // The wordy column from xl, so the figures fit without a sideways scroll on a narrower page (or beside a docked
     // Assistant GM); each row's fold-out still has the notes.
-    { key: 'why', label: 'Context', hideBelow: 'xl', render: (id) => <ContextNotes context={data.context[id]} players={players} max={2} /> },
+    { key: 'why', label: 'Notes', hideBelow: 'xl', render: (id) => <ContextNotes context={data.context[id]} players={players} max={2} /> },
   ]
 
   const todate: Column<string>[] = [
@@ -256,15 +256,15 @@ const PlayersView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysi
       sort: (id) => values[id].riskAdjPpg,
       render: (id) => fmt(values[id].riskAdjPpg),
     },
-    { key: 'range', label: 'Floor–Ceil', align: 'right', hideBelow: 'lg', render: (id) => `${fmt(values[id].floor)}–${fmt(values[id].ceiling)}` },
-    { key: 'par', label: 'PAR/G', align: 'right', hideBelow: 'sm', sort: (id) => values[id].parPerGame, render: (id) => fmtSigned(values[id].parPerGame) },
-    { key: 'war', label: 'WAR', align: 'right', sort: (id) => values[id].war, render: (id) => <Num value={values[id].war} signed digits={2} className="font-medium" /> },
+    { key: 'range', label: 'Range', align: 'right', hideBelow: 'lg', title: 'A typical bad week to a typical good week', render: (id) => `${fmt(values[id].floor)}–${fmt(values[id].ceiling)}` },
+    { key: 'par', label: '+Pts/g', align: 'right', hideBelow: 'sm', title: 'Points a game over a waiver pickup', sort: (id) => values[id].parPerGame, render: (id) => fmtSigned(values[id].parPerGame) },
+    { key: 'war', label: '+Wins', align: 'right', title: 'Wins added over a waiver pickup, season so far', sort: (id) => values[id].war, render: (id) => <Num value={values[id].war} signed digits={2} className="font-medium" /> },
     {
       key: 'now',
       label: 'Now',
       align: 'right',
       hideBelow: 'md',
-      title: 'Recency-weighted WAR per game',
+      title: 'Wins added a game, recent games counting most',
       sort: (id) => values[id].recentWarPerGame,
       render: (id) => fmtSigned(values[id].recentWarPerGame, 3),
     },
@@ -319,7 +319,7 @@ const PlayersView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysi
           <section aria-label="Your reads" className="flex flex-col gap-2 border border-ff-line bg-ff-panel px-3 py-2.5 sm:flex-row sm:items-start">
             <div className="shrink-0 sm:w-[112px] sm:pt-1.5">
               <div className="ff-label text-ff-text2">Your reads</div>
-              <div className="text-[11px] text-ff-muted">{adjusted.length} on file</div>
+              <div className="text-[11px] text-ff-muted">{adjusted.length} saved</div>
             </div>
             <ul className="flex min-w-0 flex-1 flex-wrap gap-1.5">
               {adjusted.map(([id, a]) => (
@@ -367,13 +367,13 @@ const PlayersView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysi
                 basis === 'ahead' && !xl ? (
                   // On the name's edge, as the notes below line their text up with it.
                   <dl className="flex flex-wrap gap-x-5 gap-y-1 pl-[calc(var(--ff-reason-pl,0.75rem)+30px)] pr-3 pt-2 font-mono text-[11px] text-ff-muted">
-                    <div className="flex items-baseline gap-1.5" title="Per week before injury and role adjustments: Sleeper, with the coming week blended with prop lines">
+                    <div className="flex items-baseline gap-1.5" title="Projected points a week before injuries and role changes">
                       <dt>Base</dt>
                       <dd className="num text-ff-text2">{fmt(data.context[id]?.raw ?? perWeek[id])}/wk</dd>
                     </div>
                     {data.consensus && (
-                      <div className="flex items-baseline gap-1.5" title="Consensus position rank minus the model’s. Positive: the model likes this player more than the experts do.">
-                        <dt>vs ECR</dt>
+                      <div className="flex items-baseline gap-1.5" title="Experts’ rank minus ours. Positive means we like him more than the experts do.">
+                        <dt>vs experts</dt>
                         <dd>{ecr != null && aheadRank[id] ? <Num value={ecr - aheadRank[id]} signed digits={0} /> : <span>–</span>}</dd>
                       </div>
                     )}

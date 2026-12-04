@@ -284,12 +284,12 @@ export const acceptRead = (
     say(judged.text!, 'neg')
   }
   if (perceivedAsk != null) {
-    if (sweetener) say(`add $${sweetener} FAAB to even it by consensus`, 'pos')
+    if (sweetener) say(`add $${sweetener} FAAB to make it look fair`, 'pos')
     // A deal past fair has said so in its tier's own words.
     else if (tier.tier === 'fair') {
-      if (perceivedAsk > 1.5) say('looks like an overpay to them by consensus', 'neg')
-      else if (perceivedAsk < -0.5) say('consensus says they win it', 'pos')
-      else say('consensus calls it fair', 'neutral')
+      if (perceivedAsk > 1.5) say('experts would call it an overpay for them', 'neg')
+      else if (perceivedAsk < -0.5) say('experts say they win it', 'pos')
+      else say('experts call it fair', 'neutral')
     }
   } else if (sweetener) say(`add $${sweetener} FAAB to even it`, 'pos')
   const team = behavior?.teams[idea.partnerId]

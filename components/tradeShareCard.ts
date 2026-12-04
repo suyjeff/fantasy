@@ -598,7 +598,7 @@ const memoLabels = (key: string, make: () => string[]) => {
   return v
 }
 /** A unit, longest first: "PTS/WK", "/WK"; "PTS" after a range may go, since the numbers say it. */
-const unitWays = (u: string | null) => (!u ? [''] : u === 'pts/wk' ? ['PTS/WK', '/WK'] : u === 'pts' ? ['PTS', ''] : [u.toUpperCase()])
+const unitWays = (u: string | null) => (!u ? [''] : u === 'pts/wk' ? ['PTS/WK', '/WK'] : u === 'pts' ? ['PTS', ''] : u === 'pt' ? ['%'] : [u.toUpperCase()])
 
 const planStats = (e: Env, w: number, o: StatOpt): Plan | null => memo(e, `stats|${w}|${JSON.stringify(o)}`, () => planStats0(e, w, o))
 const planStats0 = (e: Env, w: number, o: StatOpt): Plan | null => {

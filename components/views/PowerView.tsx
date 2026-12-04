@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import type { Analysis } from '../../lib/analysis'
 import { chance } from '../../lib/format'
-import { SIM, seedOrder } from '../../lib/forecast'
+import { seedOrder } from '../../lib/forecast'
 import { opponentsByWeek, RESULTS_PRIOR_GAMES, type PowerWeights } from '../../lib/power'
 import type { LeagueData } from '../../lib/useLeagueData'
 import { DivergingStacks, Legend } from '../charts'
@@ -112,7 +112,7 @@ const PowerView = ({
       key: 'rating',
       label: 'Rating',
       align: 'right',
-      title: 'Expected points per week ahead: projected optimal lineup (injury odds and byes priced in) × efficiency (points per projected point)',
+      title: 'Projected points a week from here: best lineup, injuries and byes counted, times efficiency',
       sort: (r) => forecast!.byId[r.rosterId].rating,
       render: (r) => (
         <span className="inline-flex items-center justify-end gap-2">
@@ -121,14 +121,14 @@ const PowerView = ({
         </span>
       ),
     },
-    { key: 'proj', label: 'Lineup', align: 'right', title: 'Projected optimal lineup per week, before lineup efficiency', sort: (r) => forecast!.byId[r.rosterId].projected, render: (r) => fmt(forecast!.byId[r.rosterId].projected) },
-    { key: 'eff', label: 'Eff', align: 'right', title: 'Points scored per point of projected optimal lineup, shrunk toward the league. Captures lineup calls and how a roster runs against its projections.', sort: (r) => forecast!.byId[r.rosterId].efficiency, render: (r) => pct(forecast!.byId[r.rosterId].efficiency) },
+    { key: 'proj', label: 'Lineup', align: 'right', title: 'Best lineup, projected points a week', sort: (r) => forecast!.byId[r.rosterId].projected, render: (r) => fmt(forecast!.byId[r.rosterId].projected) },
+    { key: 'eff', label: 'Eff', align: 'right', title: 'Points scored for every point the best lineup was projected. Covers lineup calls and how a roster beats or misses its projections.', sort: (r) => forecast!.byId[r.rosterId].efficiency, render: (r) => pct(forecast!.byId[r.rosterId].efficiency) },
     {
       key: 'form',
       label: 'Form',
       align: 'right',
       hideBelow: 'md',
-      title: 'Points per week beyond its own projections, shrunk. Shown, not counted: the backtest finds it adds noise.',
+      title: 'Points a week over its own projections lately. Shown but not counted; it adds noise.',
       sort: (r) => forecast!.byId[r.rosterId].form,
       render: (r) => <span className="text-ff-muted">{fmtSigned(forecast!.byId[r.rosterId].form)}</span>,
     },
@@ -139,7 +139,7 @@ const PowerView = ({
       sort: (r) => seasonById[r.rosterId].wins + seasonById[r.rosterId].ties / 2,
       render: (r) => `${seasonById[r.rosterId].wins}-${seasonById[r.rosterId].losses}`,
     },
-    { key: 'xw', label: 'Proj W', align: 'right', hideBelow: 'sm', title: 'Mean simulated wins at season end', sort: (r) => forecast!.sim[r.rosterId].wins, render: (r) => fmt(forecast!.sim[r.rosterId].wins) },
+    { key: 'xw', label: 'Proj W', align: 'right', hideBelow: 'sm', title: 'Projected wins at season end', sort: (r) => forecast!.sim[r.rosterId].wins, render: (r) => fmt(forecast!.sim[r.rosterId].wins) },
     { key: 'po', label: 'Playoffs', align: 'right', sort: (r) => forecast!.sim[r.rosterId].playoffs, render: (r) => <span className={forecast!.sim[r.rosterId].playoffs >= 0.5 ? 'text-ff-text' : 'text-ff-muted'}>{simOdds(forecast!.sim[r.rosterId], 'playoffs')}</span> },
     { key: 'title', label: 'Title', align: 'right', sort: (r) => forecast!.sim[r.rosterId].title, render: (r) => simOdds(forecast!.sim[r.rosterId], 'title') },
     { key: 'elo', label: 'Elo', align: 'right', hideBelow: 'xl', sort: (r) => models.eloRated[r.rosterId] ?? 1500, render: (r) => <span className="text-ff-muted">{Math.round(models.eloRated[r.rosterId] ?? 1500)}</span> },
@@ -153,16 +153,16 @@ const PowerView = ({
       key: 'prior',
       label: 'Preseason',
       align: 'right',
-      title: "Last season's closing Elo, regressed a third of the way to 1500 (1500 when there is no last season)",
+      title: "Last season's final Elo, pulled a third of the way back to 1500",
       sort: (r) => models.eloPrior[r.rosterId] ?? 1500,
       render: (r) => <span className="text-ff-muted">{Math.round(models.eloPrior[r.rosterId] ?? 1500)}</span>,
     },
-    { key: 'delta', label: 'Season Δ', align: 'right', title: 'Earned from results this season, judged against both lineups', sort: (r) => (models.elo.final[r.rosterId] ?? 1500) - (models.eloPrior[r.rosterId] ?? 1500), render: (r) => <Num value={(models.elo.final[r.rosterId] ?? 1500) - (models.eloPrior[r.rosterId] ?? 1500)} signed digits={0} /> },
+    { key: 'delta', label: 'Season', align: 'right', title: 'Gained or lost from results this season', sort: (r) => (models.elo.final[r.rosterId] ?? 1500) - (models.eloPrior[r.rosterId] ?? 1500), render: (r) => <Num value={(models.elo.final[r.rosterId] ?? 1500) - (models.eloPrior[r.rosterId] ?? 1500)} signed digits={0} /> },
     {
       key: 'lineup',
       label: 'Lineup',
       align: 'right',
-      title: 'Credit for the projected lineup ahead against an average one. Preseason + season Δ + lineup = Elo',
+      title: 'Credit for the lineup ahead against an average one. Preseason + season + lineup = Elo',
       sort: (r) => (models.eloRated[r.rosterId] ?? 1500) - (models.elo.final[r.rosterId] ?? 1500),
       render: (r) => <Num value={(models.eloRated[r.rosterId] ?? 1500) - (models.elo.final[r.rosterId] ?? 1500)} signed digits={0} />,
     },
@@ -179,7 +179,7 @@ const PowerView = ({
       key: 'score',
       label: 'Power',
       align: 'right',
-      title: 'Chance to beat a league-average team in a given week. 50 is average. Blends all-play record, scoring, recent form, roster strength and lineup efficiency, with results regressed toward average while the sample is small',
+      title: 'Chance to beat an average team in a given week; 50 is average. Blends all-play record, scoring, recent form, roster and lineup efficiency.',
       sort: (r) => powerById[r.rosterId].score,
       render: (r) => (
         <span className="inline-flex items-center justify-end gap-2">
@@ -193,7 +193,7 @@ const PowerView = ({
       label: 'vs avg',
       align: 'right',
       hideBelow: 'sm',
-      title: 'Points per week above or below a league-average team, after regression',
+      title: 'Points a week above or below an average team',
       sort: (r) => powerById[r.rosterId].margin,
       render: (r) => <Num value={powerById[r.rosterId].margin} signed digits={1} />,
     },
@@ -212,7 +212,7 @@ const PowerView = ({
       key: 'luck',
       label: 'Luck',
       align: 'right',
-      title: 'Actual wins minus expected wins from all-play',
+      title: 'Wins minus what the all-play record says you should have',
       sort: (r) => seasonById[r.rosterId].luck,
       render: (r) => (seasonById[r.rosterId].games ? <Num value={seasonById[r.rosterId].luck} signed /> : '–'),
     },
@@ -223,7 +223,7 @@ const PowerView = ({
       label: 'Roster',
       align: 'right',
       hideBelow: 'md',
-      title: 'Forward-looking roster strength: recent WAR/game of the optimal lineup plus a discounted bench',
+      title: 'Roster strength from here: the best lineup plus some credit for the bench',
       sort: (r) => strength[r.rosterId],
       render: (r) => (
         <span className="inline-flex items-center justify-end gap-2">
@@ -232,8 +232,8 @@ const PowerView = ({
         </span>
       ),
     },
-    { key: 'eff', label: 'Eff', align: 'right', hideBelow: 'lg', title: 'Points scored as a share of the best possible lineup', sort: (r) => seasonById[r.rosterId].efficiency, render: (r) => pct(seasonById[r.rosterId].efficiency) },
-    { key: 'sos', label: 'SOS', align: 'right', hideBelow: 'lg', title: 'Average power score of remaining opponents', sort: (r) => powerById[r.rosterId].sos ?? -1, render: (r) => fmt(powerById[r.rosterId].sos, 0) },
+    { key: 'eff', label: 'Eff', align: 'right', hideBelow: 'lg', title: 'Points scored as a share of the best lineup possible', sort: (r) => seasonById[r.rosterId].efficiency, render: (r) => pct(seasonById[r.rosterId].efficiency) },
+    { key: 'sos', label: 'Sched', align: 'right', hideBelow: 'lg', title: 'Average power of the opponents left; 50 is average', sort: (r) => powerById[r.rosterId].sos ?? -1, render: (r) => fmt(powerById[r.rosterId].sos, 0) },
     {
       key: 'spark',
       label: 'Weekly',
@@ -258,7 +258,7 @@ const PowerView = ({
             items={[
               { key: 'rankings', label: 'Rankings' },
               { key: 'standings', label: 'Standings' },
-              { key: 'schedule', label: 'Remaining schedule' },
+              { key: 'schedule', label: 'Schedule' },
             ]}
           />
         }
@@ -267,13 +267,13 @@ const PowerView = ({
         {(recap || pending) && onReveal && here('rankings') && <PowerBanner recap={recap ?? null} pending={pending ?? null} analysis={analysis} onOpen={onReveal} />}
         {me && (
           <StatGrid>
-            {here('rankings') && <Stat label="Your rank" value={held ? '–' : `#${rankIn(order, myRosterId!)}`} sub={held ? 'held until the reveal' : rankModel === 'forecast' ? `rating ${fmt(forecast?.byId[myRosterId!]?.rating)} pts/wk` : rankModel === 'elo' ? `elo ${Math.round(models.eloRated[myRosterId!] ?? 1500)}` : `${fmt(me.power.score, 0)}% vs avg team`} />}
+            {here('rankings') && <Stat label="Your rank" value={held ? '–' : `#${rankIn(order, myRosterId!)}`} sub={held ? 'held until the reveal' : rankModel === 'forecast' ? `${fmt(forecast?.byId[myRosterId!]?.rating)} pts/wk` : rankModel === 'elo' ? `Elo ${Math.round(models.eloRated[myRosterId!] ?? 1500)}` : `beats an average team ${fmt(me.power.score, 0)}%`} />}
             {forecast && here('rankings') && (
               <Stat
                 label="Playoff odds"
                 value={held ? '–' : simOdds(forecast.sim[myRosterId!], 'playoffs')}
                 meter={held ? undefined : forecast.sim[myRosterId!].playoffs}
-                sub={held ? 'held until the reveal' : `title ${simOdds(forecast.sim[myRosterId!], 'title')} · bye ${simOdds(forecast.sim[myRosterId!], 'bye')}`}
+                sub={held ? 'held until the reveal' : `title ${simOdds(forecast.sim[myRosterId!], 'title')}`}
               />
             )}
             {here('standings') && (
@@ -292,13 +292,13 @@ const PowerView = ({
             )}
             {here('standings') && <Stat label="Record" value={`${me.season.wins}-${me.season.losses}${me.season.ties ? `-${me.season.ties}` : ''}`} sub={`all-play ${pct(me.season.allPlayPct)}`} />}
             {here('standings') && <Stat label="Points per game" value={fmt(me.season.ppg)} delta={<DeltaChip value={me.season.ppg - leagueAvgPpg} title="Against the league average" />} sub={`league ${fmt(leagueAvgPpg)}`} />}
-            {!forecast && here('standings') && <Stat label="Luck" value={fmtSigned(me.season.luck, 1)} sub="wins above all-play expectation" />}
+            {!forecast && here('standings') && <Stat label="Luck" value={fmtSigned(me.season.luck, 1)} sub="wins over what your scoring earned" />}
             {here('schedule') && (
               <Stat
                 label="Schedule ahead"
                 value={fmt(me.power.sos, 0)}
                 badge={me.power.sos != null && Math.abs(me.power.sos - 50) >= 1 ? { text: me.power.sos > 50 ? 'harder than average' : 'easier than average', tone: me.power.sos > 50 ? 'warn' : 'pos' } : undefined}
-                sub="opponents' power, 50 = average"
+                sub="opponents' power; 50 is average"
               />
             )}
           </StatGrid>
@@ -332,9 +332,9 @@ const PowerView = ({
                     value={rankModel}
                     onChange={setRankModel}
                     options={[
-                      ...(forecast ? [{ key: 'forecast' as const, label: 'Forecast', title: 'Expected points per week: projected lineup × lineup efficiency. Best calibrated in the backtest.' }] : []),
-                      { key: 'composite', label: 'Composite', title: 'Weighted z-scores of all-play, scoring, form, roster and efficiency' },
-                      { key: 'elo', label: 'Elo', title: 'Results-only Elo with a carried-over prior' },
+                      ...(forecast ? [{ key: 'forecast' as const, label: 'Forecast', title: 'Projected points a week times lineup efficiency. The most accurate of the three.' }] : []),
+                      { key: 'composite', label: 'Composite', title: 'All-play, scoring, form, roster and efficiency, weighted' },
+                      { key: 'elo', label: 'Elo', title: 'Results only, carried over from last season' },
                     ]}
                   />
                 </>
@@ -344,7 +344,7 @@ const PowerView = ({
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-ff-line bg-ff-sunken/50 px-3 py-2 max-sm:py-2.5">
                   <Crown size={15} outline />
                   <p className="min-w-0 flex-1 text-[12.5px] leading-snug text-ff-text2">
-                    {held ? 'Rankings update' : 'These rankings already count'} when Week {pending.week} drops <span className="whitespace-nowrap font-mono text-[11px] text-ff-muted">· {dropsLabel(pending.gate)}</span>
+                    {held ? 'Rankings update' : 'These rankings already count'} when Week {pending.week} drops, <span className="whitespace-nowrap font-mono text-[11px] text-ff-muted">{dropsLabel(pending.gate)}</span>
                   </p>
                   <button
                     type="button"
@@ -390,8 +390,8 @@ const PowerView = ({
                         label={(score) => fmt(score, 0)}
                       />
                       <p className="text-[11.5px] text-ff-muted">
-                        Each bar is a component&apos;s z-score × its weight. Results count <N>{Math.round((played / (played + RESULTS_PRIOR_GAMES)) * 100)}%</N> after <N>{played}</N>{' '}
-                        {played === 1 ? 'game' : 'games'}; roster strength counts in full. Right helps, left hurts; <N>50</N> = average. Weights are in Tuning.
+                        Each bar is how much a part moves the score. Right helps, left hurts; <N>50</N> is average. After <N>{played}</N>{' '}
+                        {played === 1 ? 'game' : 'games'} results count <N>{Math.round((played / (played + RESULTS_PRIOR_GAMES)) * 100)}%</N>; roster counts in full. Weights are in Tuning.
                       </p>
                     </div>
                   )}
@@ -404,7 +404,7 @@ const PowerView = ({
         </TabSection>
 
         <TabSection id="standings" active={tab === 'standings'}>
-          <Panel title="Standings" pad={false} actions={playoffTeams ? <span>{divisions ? 'division winners seed first · ' : ''}playoff line after #{playoffTeams}</span> : null}>
+          <Panel title="Standings" pad={false} actions={playoffTeams ? <span>{divisions ? 'division winners seed first; ' : ''}top {playoffTeams} make it</span> : null}>
             <Table
               rows={standings.map((t, i) => ({ rosterId: t.rosterId, seed: i + 1 }))}
               rowKey={(r) => r.rosterId}
@@ -430,7 +430,7 @@ const PowerView = ({
                   align: 'right',
                   render: (r) => `${fmt(seasonById[r.rosterId].allPlayWins, 0)}-${fmt(seasonById[r.rosterId].allPlayLosses, 0)}`,
                 },
-                { key: 'xw', label: 'xW', align: 'right', hideBelow: 'md', title: 'Expected wins from all-play', render: (r) => fmt(seasonById[r.rosterId].expectedWins, 1) },
+                { key: 'xw', label: 'Earned W', align: 'right', hideBelow: 'md', title: 'Wins the scores earned, by all-play', render: (r) => fmt(seasonById[r.rosterId].expectedWins, 1) },
                 { key: 'luck', label: 'Luck', align: 'right', hideBelow: 'md', render: (r) => <Num value={seasonById[r.rosterId].luck} signed /> },
                 { key: 'streak', label: 'Strk', align: 'right', hideBelow: 'md', render: (r) => seasonById[r.rosterId].streak || '–' },
                 // The power rank is the reveal's own news, so it waits with it.
@@ -458,7 +458,7 @@ export const OddsGrid = ({ onTeam }: { onTeam?: (id: number) => void }) => {
     .map((t) => ({ id: t.rosterId, mean: f.sim[t.rosterId].seeds.reduce((a, p, i) => a + p * i, 0) }))
     .sort((a, b) => a.mean - b.mean)
   return (
-    <Panel title="Seed distribution, the model" pad={false} actions={<span>{f.sims.toLocaleString()} sims · shade = probability</span>}>
+    <Panel title="Where each team finishes" pad={false} actions={<span>darker is likelier</span>}>
       <div className="ff-scroll ff-scroll-x">
         <table className="w-full border-separate border-spacing-0 text-[12px]">
           <thead>
@@ -511,8 +511,7 @@ export const OddsGrid = ({ onTeam }: { onTeam?: (id: number) => void }) => {
         </table>
       </div>
       <p className="border-t border-ff-line px-3 py-2 text-[11.5px] leading-snug text-ff-muted">
-        Scores ~ <N>N(rating, σ={fmt(f.sigma)})</N> around a season level (<N>τ={fmt(f.tau)}</N>), <N>{Math.round(SIM.persistence * 100)}%</N> of edges persisting, then the bracket. Fitted on{' '}
-        <N>1,040</N> finished league-seasons. <N>100%</N> and <N>0%</N> only once clinched. The rule after seed <N>{cut}</N> is the playoff line.
+        From <N>{f.sims.toLocaleString()}</N> simulated seasons, tuned on <N>1,040</N> finished ones. <N>100%</N> and <N>0%</N> only once clinched. The rule after seed <N>{cut}</N> is the playoff line.
       </p>
     </Panel>
   )
@@ -525,15 +524,15 @@ const ScheduleGrid = ({ data, analysis, onTeam }: { data: LeagueData; analysis: 
   const short = (name: string) => (name.length > 9 ? `${name.slice(0, 8)}…` : name)
   const rows = [...teams].sort((a, b) => (powerById[b.rosterId].sos ?? 0) - (powerById[a.rosterId].sos ?? 0))
   const byWeek = useMemo(() => opponentsByWeek(data.matchupsByWeek, weeks), [data.matchupsByWeek, weeks])
-  if (!weeks.length) return <Panel title="Remaining schedule">No regular-season weeks left.</Panel>
+  if (!weeks.length) return <Panel title="Schedule left">The regular season is over.</Panel>
   return (
-    <Panel title="Remaining schedule · hardest first" pad={false} actions={<span>shade = opponent power</span>}>
+    <Panel title="Schedule left, hardest first" pad={false} actions={<span>darker is tougher</span>}>
       <div className="ff-scroll ff-scroll-x">
         <table className="w-full border-separate border-spacing-[2px] text-[11.5px]">
           <thead>
             <tr>
               <th className="sticky left-0 z-10 bg-ff-panel px-2 py-1.5 text-left font-mono text-[10.5px] font-normal uppercase tracking-wider text-ff-muted">Team</th>
-              <th className="px-1 font-mono text-[10.5px] font-normal uppercase tracking-wider text-ff-muted">SOS</th>
+              <th className="px-1 font-mono text-[10.5px] font-normal uppercase tracking-wider text-ff-muted">Avg</th>
               {weeks.map((w) => (
                 <th key={w} className="px-1 font-mono text-[10.5px] font-normal text-ff-muted">
                   {w}
@@ -578,7 +577,7 @@ const ScheduleGrid = ({ data, analysis, onTeam }: { data: LeagueData; analysis: 
         weaker
         <span className="h-2 w-28 " style={{ background: 'linear-gradient(to right, rgb(var(--ff-accent) / 0.06), rgb(var(--ff-accent) / 0.61))' }} />
         stronger
-        <Badge className="ml-2">SOS = average opponent power</Badge>
+        <Badge className="ml-2">avg = opponents&apos; average power</Badge>
       </div>
     </Panel>
   )

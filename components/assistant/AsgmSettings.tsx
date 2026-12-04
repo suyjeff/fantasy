@@ -17,8 +17,8 @@ const providerLabel = (p: string) => (PROVIDER_LABEL as Record<string, string>)[
 
 /** One line on who is answering and what is left, for the GM's header. */
 export const providerLine = (s: Pick<AsgmState, 'provider' | 'house' | 'storedKey' | 'mock'>) => {
-  if (s.mock) return 'mock answers · offline'
-  if (s.provider !== 'house') return `${providerLabel(s.provider).toLowerCase()} · your key${s.storedKey?.model ? ` · ${s.storedKey.model}` : ''}`
+  if (s.mock) return 'mock answers, offline'
+  if (s.provider !== 'house') return `${providerLabel(s.provider).toLowerCase()}${s.storedKey?.model ? ` ${s.storedKey.model}` : ''} · your key`
   if (!s.house) return 'free model'
   return `free model · ${s.house.remaining} of ${s.house.limit} left today`
 }
@@ -220,7 +220,7 @@ const AsgmSettings = ({ onDone, inline }: { onDone?: () => void; inline?: boolea
   const houseId = useId()
   const keyId = useId()
   const reset = s.house ? resetTime(s.house.resetsAt || nextUtcMidnight()) : null
-  const left = s.house ? `${s.house.remaining} of ${s.house.limit} questions left today${reset ? ` · resets ${reset}` : ''}` : 'A few questions a day from this browser, free.'
+  const left = s.house ? `${s.house.remaining} of ${s.house.limit} questions left today${reset ? `, more at ${reset}` : ''}` : 'A few questions a day from this browser, free.'
   return (
     <div className={cx('space-y-3', !inline && 'px-3 pb-4 pt-3')}>
       {!inline && (
