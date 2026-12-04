@@ -364,6 +364,9 @@ const CommandPalette = ({
             aria-activedescendant={results[active] ? `${listId}-${active}` : undefined}
             aria-autocomplete="list"
             autoComplete="off"
+            autoCapitalize="none"
+            autoCorrect="off"
+            enterKeyHint="go"
             spellCheck={false}
             className="min-w-0 flex-1 bg-transparent text-[14px] text-ff-text placeholder:text-ff-muted focus:outline-none"
           />

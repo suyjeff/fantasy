@@ -220,7 +220,7 @@ const Onboarding = ({ initial, onDone, onCancel, cancelLabel, hint }: { initial:
                     </p>
                   )}
                 </div>
-                <div ref={teamList} role="radiogroup" aria-label="Your team" className="ff-scroll max-h-[44vh] overflow-y-auto border border-ff-line">
+                <div ref={teamList} role="radiogroup" aria-label="Your team" className="ff-scroll max-h-[44svh] overflow-y-auto border border-ff-line">
                   {teams.map((t, i) => {
                     const on = t.id === teamId
                     return (

@@ -1,6 +1,6 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react'
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { WIDGETS, type Selection, type WidgetKind } from '../dashboard/widgets'
-import { Button, PageHeader, cx, useHitSpread } from '../ui'
+import { Button, PageHeader, cx, motionMs, motionToken, reducedMotion, useHitSpread } from '../ui'
 import { Callout } from '../Callout'
 import { ChevronIcon } from '../icons'
 
@@ -264,8 +264,31 @@ const DashboardView = () => {
     el.addEventListener('pointerup', onUp)
     el.addEventListener('pointercancel', onUp)
   }
+  // A drop re-flows the grid; each widget that moved slides from where it was drawn to its new slot (on-screen
+  // movement: the travel timing on the in-out curve), so the eye can follow what went where. Drawn positions are read
+  // before the change, so a drop made while the last one is still sliding picks up from mid-slide.
+  const flip = useRef<Map<string, DOMRect> | null>(null)
+  const slides = useRef<Animation[]>([])
+  const widgets = () => Array.from(grid.current?.querySelectorAll<HTMLElement>(':scope > [data-widget]') ?? [])
+  useLayoutEffect(() => {
+    const before = flip.current
+    flip.current = null
+    if (!before) return
+    slides.current.forEach((a) => a.cancel())
+    slides.current = []
+    for (const el of widgets()) {
+      const was = before.get(el.dataset.widget ?? '')
+      if (!was) continue
+      const now = el.getBoundingClientRect()
+      const dx = was.left - now.left
+      const dy = was.top - now.top
+      if (Math.abs(dx) < 1 && Math.abs(dy) < 1) continue
+      slides.current.push(el.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }], { duration: motionMs('travel'), easing: motionToken('ease-in-out') }))
+    }
+  }, [layout])
   const drop = (target: string) => {
     if (!drag || drag.id === target) return
+    if (!reducedMotion()) flip.current = new Map(widgets().map((el) => [el.dataset.widget ?? '', el.getBoundingClientRect()]))
     setLayout((xs) => {
       const from = xs.findIndex((x) => x.id === drag.id)
       const item = xs[from]
@@ -356,6 +379,7 @@ const DashboardView = () => {
             return (
               <section
                 key={w.id}
+                data-widget={w.id}
                 onDragOver={(e) => {
                   if (!drag) return
                   e.preventDefault()

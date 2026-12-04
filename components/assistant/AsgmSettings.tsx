@@ -147,6 +147,9 @@ const KeyForm = () => {
             onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), save())}
             placeholder={meta.hint}
             autoComplete="off"
+            autoCapitalize="none"
+            autoCorrect="off"
+            enterKeyHint="done"
             spellCheck={false}
             aria-describedby={statusId}
             aria-invalid={missing || undefined}
