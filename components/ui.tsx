@@ -1146,7 +1146,7 @@ export const WeekScore = ({ s, pre, align = 'right', short, className }: { s: We
             </span>
           ) : null}
           {!short && (
-            <span className="ff-proj num" title={`Projected ${fmt(s.proj)} before kickoff`}>
+            <span className="ff-proj ff-ws-of num" title={`Projected ${fmt(s.proj)} before kickoff`}>
               {s.kind === 'final' ? 'proj' : 'of'} {fmt(s.proj)}
             </span>
           )}

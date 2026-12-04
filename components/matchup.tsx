@@ -233,9 +233,10 @@ export const SlotTable = ({ m, variant = 'full', empty, onPlayer }: { m: SlotSou
   const rich = !phone && variant !== 'dense'
   const box = !phone && variant === 'full'
   const portrait = !phone && variant !== 'dense'
-  // Each wide enough for its longest line, so a score never runs into the names: "Q4 10:12 →23.1 of 20.8" full,
-  // "Q4 10:12 →23.1" in the sheet, a clock alone narrow. Fixed, so the rows do not shift at kickoff.
-  const scoreW = rich ? (variant === 'full' ? 'w-[136px]' : 'w-[88px]') : 'w-[48px]'
+  // Each wide enough for its longest line, so a score never runs into the names: "Q4 10:12 →23.1 of 20.8" full from
+  // lg (below it the names need the room, and the line drops its projection), "Q4 10:12 →23.1" in the sheet, a clock
+  // alone narrow. Fixed, so the rows do not shift at kickoff.
+  const scoreW = rich ? (variant === 'full' ? 'w-[100px] lg:w-[136px] max-lg:[&_.ff-ws-of]:hidden' : 'w-[88px]') : 'w-[54px]'
   // The row's edge padding sits inside each player's cell, so his hover reaches the edge of the row and stops at the centre.
   const edge = (side: 'left' | 'right') => (variant === 'sheet' ? (side === 'left' ? 'pl-4' : 'pr-4') : variant === 'dense' ? (side === 'left' ? 'pl-2' : 'pr-2') : side === 'left' ? 'pl-3' : 'pr-3')
   const maxEdge = Math.max(4, ...m.rows.map((r) => Math.abs(r.edge)))
@@ -263,7 +264,9 @@ export const SlotTable = ({ m, variant = 'full', empty, onPlayer }: { m: SlotSou
     return (
       <span
         className={cx(
-          'ff-pn-host relative flex min-w-0 flex-1 flex-col justify-center self-stretch',
+          // ff-pn-host lights his name on hover anywhere in the cell, so only where the whole cell opens him.
+          'ff-pn-cell relative flex min-w-0 flex-1 flex-col justify-center self-stretch',
+          !onPlayer && 'ff-pn-host',
           // Hover is an overlay, so the live tint under it stays visible.
           'before:pointer-events-none before:absolute before:inset-0 before:transition-colors hover:before:bg-ff-accent/[0.07]',
           align === 'left' ? 'pr-2' : 'pl-2',
@@ -287,11 +290,11 @@ export const SlotTable = ({ m, variant = 'full', empty, onPlayer }: { m: SlotSou
           reverse={align === 'right'}
           className={cx(
             'max-w-full',
-            // Under md, and in a dashboard widget at any width, two names share a few hundred pixels: let each take a
+            // Under lg, and in a dashboard widget at any width, two names share a few hundred pixels: let each take a
             // second line before it is cut.
             variant === 'dense'
               ? '[&_.ff-pn-name]:overflow-visible [&_.ff-pn-name]:whitespace-normal [&_.ff-pn-name]:[text-overflow:clip]'
-              : 'max-md:[&_.ff-pn-name]:overflow-visible max-md:[&_.ff-pn-name]:whitespace-normal max-md:[&_.ff-pn-name]:[text-overflow:clip]',
+              : 'max-lg:[&_.ff-pn-name]:overflow-visible max-lg:[&_.ff-pn-name]:whitespace-normal max-lg:[&_.ff-pn-name]:[text-overflow:clip]',
             !portrait && '[&_.ff-pn-av]:!hidden',
           )}
         />

@@ -785,16 +785,24 @@ const Activity = () => {
               {/* One line; each name truncates itself rather than the line clipping them all, so a name's target can
                   reach past the line without being cut off with it (the dashboard spreads it: useHitSpread). */}
               <span className="flex min-w-0 gap-x-1.5 whitespace-nowrap font-mono text-[10.5px]">
-                {adds.map(([pid]) => (
-                  <button key={pid} type="button" onClick={() => openPlayer(pid)} className="ff-hit-spread flex min-w-0 text-ff-pos hover:underline">
-                    <span className="truncate">+{data.players[pid]?.name ?? pid}</span>
-                  </button>
-                ))}
-                {drops.map(([pid]) => (
-                  <button key={pid} type="button" onClick={() => openPlayer(pid)} className="ff-hit-spread flex min-w-0 text-ff-muted hover:underline">
-                    <span className="truncate">−{data.players[pid]?.name ?? pid}</span>
-                  </button>
-                ))}
+                {[...adds.map(([pid]) => ['+', pid] as const), ...drops.map(([pid]) => ['−', pid] as const)].map(([sign, pid]) => {
+                  const p = data.players[pid]
+                  const tone = sign === '+' ? 'text-ff-pos' : 'text-ff-muted'
+                  // A player the league data no longer carries has no sheet to open: his id, as text.
+                  return p ? (
+                    <button key={sign + pid} type="button" onClick={() => openPlayer(pid)} className={cx('ff-hit-spread flex min-w-0 hover:underline', tone)}>
+                      <span className="truncate">
+                        {sign}
+                        {p.name}
+                      </span>
+                    </button>
+                  ) : (
+                    <span key={sign + pid} className={cx('min-w-0 truncate', tone)}>
+                      {sign}
+                      {pid}
+                    </span>
+                  )
+                })}
                 {t.type === 'trade' && t.roster_ids.length > 1 && <span className="min-w-0 truncate text-ff-muted">with {analysis.teamById[t.roster_ids[1]]?.name}</span>}
               </span>
             </span>

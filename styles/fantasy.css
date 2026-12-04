@@ -1184,11 +1184,11 @@ html[data-ff-density="comfortable"] .ff .gap-3:not([class*=":gap-"]) { gap: 16px
 
 /* A player cell too narrow for his game to read past "vs C…" (a dashboard widget, a 320px phone) shows his position
    and team alone; the game is in his sheet a tap away. */
-.ff .ff-pn-host {
+.ff .ff-pn-cell {
   container-type: inline-size;
 }
 @container (max-width: 95px) {
-  .ff .ff-pn-host .ff-pn-sub {
+  .ff .ff-pn-cell .ff-pn-sub {
     display: none;
   }
 }
