@@ -761,8 +761,8 @@ const Consensus = ({ sel, select }: WidgetProps) => {
   )
 }
 
-const Activity = ({ select }: WidgetProps) => {
-  const { data, analysis } = useFantasy()
+const Activity = () => {
+  const { data, analysis, openPlayer } = useFantasy()
   const rows = useMemo(() => [...data.transactions].filter((t) => t.status === 'complete').sort((a, b) => b.created - a.created).slice(0, 40), [data.transactions])
   const phone = usePhone()
   if (!rows.length) return <Empty title="Quiet league">No moves yet this season.</Empty>
@@ -786,14 +786,14 @@ const Activity = ({ select }: WidgetProps) => {
                   reach past the line without being cut off with it (the dashboard spreads it: useHitSpread). */}
               <span className="flex min-w-0 gap-x-1.5 whitespace-nowrap font-mono text-[10.5px]">
                 {adds.map(([pid]) => (
-                  <button key={pid} onClick={() => select({ player: pid })} className="ff-hit-spread flex min-w-0 text-ff-pos hover:underline">
+                  <button key={pid} type="button" onClick={() => openPlayer(pid)} className="ff-hit-spread flex min-w-0 text-ff-pos hover:underline">
                     <span className="truncate">+{data.players[pid]?.name ?? pid}</span>
                   </button>
                 ))}
                 {drops.map(([pid]) => (
-                  <span key={pid} className="min-w-0 truncate text-ff-muted">
-                    −{data.players[pid]?.name ?? pid}
-                  </span>
+                  <button key={pid} type="button" onClick={() => openPlayer(pid)} className="ff-hit-spread flex min-w-0 text-ff-muted hover:underline">
+                    <span className="truncate">−{data.players[pid]?.name ?? pid}</span>
+                  </button>
                 ))}
                 {t.type === 'trade' && t.roster_ids.length > 1 && <span className="min-w-0 truncate text-ff-muted">with {analysis.teamById[t.roster_ids[1]]?.name}</span>}
               </span>

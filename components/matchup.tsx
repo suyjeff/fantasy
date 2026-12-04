@@ -165,7 +165,7 @@ export const MatchupScore = ({ m, size = 'lg' }: { m: MatchupHead; size?: 'lg' |
             <span className={size === 'lg' ? 'sm:hidden' : undefined}>→ </span>
             <Pts value={s.mu} kind="proj" />
             {/* The rest of the line is banked against still to come, in starters. */}
-            <span className={cx('mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 max-sm:gap-x-2.5', align === 'right' && 'justify-end')}>
+            <span className={cx('mt-1 flex flex-wrap items-center gap-y-0.5', size === 'lg' ? 'gap-x-1.5 max-sm:gap-x-2.5' : 'gap-x-2.5', align === 'right' && 'justify-end')}>
               {(['final', 'live'] as const).map((k) =>
                 c[k] > 0 ? (
                   <React.Fragment key={k}>
@@ -173,7 +173,8 @@ export const MatchupScore = ({ m, size = 'lg' }: { m: MatchupHead; size?: 'lg' |
                       <span className="num text-ff-text2">{c[k]}</span>
                       <ScoreState kind={k} />
                     </span>
-                    <span aria-hidden className="max-sm:hidden">
+                    {/* Only where the line has room to stay whole: a dot left at a line's end reads as a stray. */}
+                    <span aria-hidden className={size === 'lg' ? 'max-sm:hidden' : 'hidden'}>
                       ·
                     </span>
                   </React.Fragment>
@@ -202,9 +203,10 @@ export const MatchupScore = ({ m, size = 'lg' }: { m: MatchupHead; size?: 'lg' |
         <OddsBar p={m.p} height="h-2" />
         <span className="num w-10 text-right text-[13px] font-medium text-ff-text">{winText(m, 1 - m.p)}</span>
       </div>
-      <div className="mt-1 text-center text-[11.5px] text-ff-text2">
+      <div className="mt-1 text-balance text-center text-[11.5px] text-ff-text2">
         {m.close ? <span className="text-ff-warn">Close: </span> : null}
-        win odds{m.started ? ', as the week stands' : ''} · margin {fmtSigned(m.a.mu - m.b.mu)} expected
+        {/* The dot holds to the words before it, so a wrapped line never starts with it. */}
+        win odds{m.started ? ', as the week stands' : ''}{'\u00a0'}· margin {fmtSigned(m.a.mu - m.b.mu)} expected
       </div>
     </div>
   )
@@ -220,7 +222,8 @@ export type SlotSource = Pick<MatchupRead, 'rows'> & Partial<Pick<MatchupRead, '
  * Every slot against its opposite, QB against QB: each starter with his game (opponent and day, then the score as
  * it stands or his projection), the two scores meeting at the centre over a bar that grows toward the side ahead in
  * that slot. A starter in a live game is lit; box lines show wide, and fold away on a phone, where a name wraps to
- * a second line rather than cut short. A tap opens him, or hands him to `onPlayer` (a dashboard channel) when given.
+ * a second line rather than cut short. A tap on his name opens him; a tap elsewhere in his cell does too, or hands him
+ * to `onPlayer` (a dashboard channel) when given.
  */
 export const SlotTable = ({ m, variant = 'full', empty, onPlayer }: { m: SlotSource; variant?: DuelVariant; empty?: (i: number, side: 'a' | 'b') => React.ReactNode; onPlayer?: (id: string) => void }) => {
   const { data, openPlayer } = useFantasy()
@@ -230,7 +233,9 @@ export const SlotTable = ({ m, variant = 'full', empty, onPlayer }: { m: SlotSou
   const rich = !phone && variant !== 'dense'
   const box = !phone && variant === 'full'
   const portrait = !phone && variant !== 'dense'
-  const scoreW = rich ? (variant === 'full' ? 'w-[100px]' : 'w-[76px]') : 'w-[44px]'
+  // Each wide enough for its longest line, so a score never runs into the names: "Q4 10:12 →23.1 of 20.8" full,
+  // "Q4 10:12 →23.1" in the sheet, a clock alone narrow. Fixed, so the rows do not shift at kickoff.
+  const scoreW = rich ? (variant === 'full' ? 'w-[136px]' : 'w-[88px]') : 'w-[48px]'
   // The row's edge padding sits inside each player's cell, so his hover reaches the edge of the row and stops at the centre.
   const edge = (side: 'left' | 'right') => (variant === 'sheet' ? (side === 'left' ? 'pl-4' : 'pr-4') : variant === 'dense' ? (side === 'left' ? 'pl-2' : 'pr-2') : side === 'left' ? 'pl-3' : 'pr-3')
   const maxEdge = Math.max(4, ...m.rows.map((r) => Math.abs(r.edge)))
@@ -273,19 +278,21 @@ export const SlotTable = ({ m, variant = 'full', empty, onPlayer }: { m: SlotSou
         ) : (
           <button type="button" tabIndex={-1} aria-hidden onClick={() => openPlayer(id)} className="absolute inset-0 cursor-pointer" />
         )}
+        {/* The name opens his sheet wherever he is; with `onPlayer`, the rest of the cell follows him. */}
         <PlayerName
           player={p}
           id={id}
           size={variant === 'full' ? 32 : 22}
           sub={sub || undefined}
+          reverse={align === 'right'}
           className={cx(
             'max-w-full',
-            // Under md two names share a few hundred pixels: let each take a second line before it is cut.
-            'max-md:[&_.ff-pn-name]:overflow-visible max-md:[&_.ff-pn-name]:whitespace-normal max-md:[&_.ff-pn-name]:[text-overflow:clip]',
+            // Under md, and in a dashboard widget at any width, two names share a few hundred pixels: let each take a
+            // second line before it is cut.
+            variant === 'dense'
+              ? '[&_.ff-pn-name]:overflow-visible [&_.ff-pn-name]:whitespace-normal [&_.ff-pn-name]:[text-overflow:clip]'
+              : 'max-md:[&_.ff-pn-name]:overflow-visible max-md:[&_.ff-pn-name]:whitespace-normal max-md:[&_.ff-pn-name]:[text-overflow:clip]',
             !portrait && '[&_.ff-pn-av]:!hidden',
-            // The cell's own button takes the tap, so the name does not open the sheet over it.
-            onPlayer && '[&_.ff-pn-hit]:pointer-events-none',
-            align === 'right' && 'flex-row-reverse text-right',
           )}
         />
         {played(id, align)}
@@ -389,7 +396,7 @@ export const LineupDuel = ({
   empty?: (i: number, side: 'a' | 'b') => React.ReactNode
   /** Notes between the totals and the slots. */
   between?: React.ReactNode
-  /** Where a tap on a player goes instead of his sheet. */
+  /** Where a tap on a player's cell, outside his name, goes instead of his sheet. */
   onPlayer?: (id: string) => void
 }) => (
   <div>
