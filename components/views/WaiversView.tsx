@@ -39,7 +39,7 @@ const tier = (m: Allowed | null | undefined) => (!m ? null : m.index >= 1.12 ? '
 
 const MatchupCell = ({ m }: { m: Allowed | null }) =>
   m ? (
-    <span className="inline-flex items-center justify-end gap-2" title={`${fmt(m.ppg)} pts/g allowed over ${m.games} games; #${m.rank} after regressing toward average`}>
+    <span className="inline-flex items-center justify-end gap-2" title={`${fmt(m.ppg)} pts a game allowed over ${m.games} games, #${m.rank} in the league`}>
       <CenterMeter value={(m.index - 1) / 0.4} width={36} />
       <span className={cx('w-9', m.index >= 1.12 ? 'text-ff-pos' : m.index <= 0.88 ? 'text-ff-neg' : 'text-ff-text2')}>
         {m.index >= 1 ? '+' : '−'}
@@ -53,7 +53,7 @@ const MatchupCell = ({ m }: { m: Allowed | null }) =>
 const TotalCell = ({ t, low }: { t: TeamTotal | null; low?: boolean }) =>
   t ? (
     <span
-      title={t.source === 'market' ? 'From the kicker’s extra-point and field-goal props' : 'Sleeper’s projected points allowed by the opposing defense, built on the Vegas line'}
+      title={t.source === 'market' ? 'From betting props' : 'From the Vegas line'}
     >
       <span className={cx(low ? (t.pts <= 19 ? 'text-ff-pos' : t.pts >= 26 ? 'text-ff-neg' : '') : t.pts >= 26 ? 'text-ff-pos' : t.pts <= 19 ? 'text-ff-neg' : '')}>
         {fmt(t.pts)}
@@ -190,7 +190,7 @@ const WaiversView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysi
       align: 'right',
       // A constant offset from the projection: the headline tile carries it on phones.
       hideBelow: 'sm',
-      title: `Projection minus ${mineLabel} this week`,
+      title: `Points over ${mineLabel} this week`,
       sort: (r) => r.vsMine ?? -99,
       render: (r) => (r.vsMine != null ? <Num value={r.vsMine} signed /> : <span className="text-ff-muted">–</span>),
     },
@@ -198,7 +198,7 @@ const WaiversView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysi
       key: 'boom',
       label: 'Boom',
       align: 'right',
-      title: `Chance of a starter-level week: ${fmt(starter)}+ pts, the average starting ${posLabel} in this league (spread ±${fmt(sd)})`,
+      title: `Chance he scores ${fmt(starter)}+, what an average ${posLabel} starter scores here`,
       sort: (r) => r.boom,
       render: (r) => pct(r.boom),
     },
@@ -207,7 +207,7 @@ const WaiversView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysi
           key: 'oppTotal',
           label: 'Opp total',
           align: 'right',
-          title: 'Points the opponent is expected to score; lower is better for a defense. m = from betting props',
+          title: 'Points his opponent is projected to score; lower is better. m = from betting props',
           sort: (r) => -(r.oppTotal?.pts ?? 99),
           render: (r) => <TotalCell t={r.oppTotal} low />,
         }
@@ -215,7 +215,7 @@ const WaiversView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysi
           key: 'teamTotal',
           label: 'Team total',
           align: 'right',
-          title: 'Points his team is expected to score. m = from betting props',
+          title: 'Points his team is projected to score. m = from betting props',
           sort: (r) => r.teamTotal?.pts ?? 0,
           render: (r) => <TotalCell t={r.teamTotal} />,
         },
@@ -226,8 +226,8 @@ const WaiversView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysi
       hideBelow: 'sm',
       title:
         pos === 'DEF'
-          ? 'Fantasy points this opponent’s offense has handed defenses, vs the league average'
-          : `Fantasy points this defense has allowed to ${pos}s, vs the league average`,
+          ? 'Points this offense gives up to defenses, vs average'
+          : `Points this defense allows to ${pos}s, vs average`,
       sort: (r) => r.matchup?.index ?? 0,
       render: (r) => <MatchupCell m={r.matchup} />,
     },
@@ -235,7 +235,7 @@ const WaiversView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysi
       key: 'ahead',
       label: `Next ${weeks.length}`,
       hideBelow: 'md',
-      title: 'Opponent and projection each week: worth holding, or one and done',
+      title: 'Opponent and projection each week, to tell a hold from a one-week stream',
       sort: (r) => r.ahead.reduce((a, w) => a + w.proj, 0),
       render: (r) => (
         <span className="flex gap-1">
@@ -288,7 +288,7 @@ const WaiversView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysi
         }
       />
       <div className="ff-page-body ff-stack">
-        {!me && <Empty title="You are not in this league">Waiver picks are read against your roster.</Empty>}
+        {!me && <Empty title="You're not in this league">Pick one of your leagues from the menu.</Empty>}
 
         {me && (
           <TabSection id="moves" active={tab === 'moves'}>
@@ -305,7 +305,7 @@ const WaiversView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysi
         {me && (
           <TabSection id="stream" active={tab === 'stream'}>
             {data.horizonSource !== 'projections' ? (
-              <Empty title="No projections to stream from">Streaming reads Sleeper&apos;s projections for the weeks ahead, and there are none right now (the season may be over).</Empty>
+              <Empty title="No projections">Streaming needs projections for the weeks ahead, and there are none right now.</Empty>
             ) : (
           <div className="ff-stack">
             <div className="flex flex-col gap-2 md:flex-row md:flex-wrap md:items-center md:justify-between">
@@ -324,7 +324,7 @@ const WaiversView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysi
               )}
             </div>
               <p className="text-[12px] leading-snug text-ff-muted md:max-w-[440px] md:text-right">
-                One-week pickups where the matchup moves the number most. For backs and receivers, see{' '}
+                One-week pickups chosen on matchup. For backs and receivers, see{' '}
                 {/* Underlined at rest: in a sentence the accent alone sits too close to the text around it (1.4.1). */}
                 <button type="button" onClick={() => onSub('available')} className="text-ff-accent underline decoration-ff-accent/50 underline-offset-2 hover:decoration-current">
                   Free agents
@@ -333,14 +333,14 @@ const WaiversView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysi
               </p>
             </div>
             {!positions.length ? (
-              <Empty title="No positions to stream">This league&apos;s lineup has no slot these positions fill.</Empty>
+              <Empty title="Nothing to stream">Your leagueYour league&apos;s lineup has no kicker or defense slot.apos;s lineup has no QB, TE, K or DEF slot.</Empty>
             ) : (
               <>
                 <StatGrid>
                   <Stat
                     label={posSlots > 1 ? `Your ${pos}${posSlots}` : `Your ${posLabel}`}
                     value={myProj ? fmt(myProj.proj) : '–'}
-                    sub={myProj ? `${players[myProj.id]?.name ?? myProj.id}${myOnBye ? ' · bye or out' : ''}` : 'none rostered'}
+                    sub={myProj ? `${players[myProj.id]?.name ?? myProj.id}${myOnBye ? ', bye or out' : ''}` : 'none rostered'}
                     delta={myOnBye ? <Badge tone="warn">need one</Badge> : undefined}
                   />
                   <Stat
@@ -349,16 +349,16 @@ const WaiversView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysi
                     sub={picks ? players[picks.week.id]?.name : 'no free agents projected'}
                     delta={picks?.week.vsMine != null ? <DeltaChip value={picks.week.vsMine} title={`Against ${mineLabel}`} /> : undefined}
                   />
-                  {!phone && <Stat label="Most upside" value={picks ? pct(picks.upside.boom) : '–'} sub={picks ? `${players[picks.upside.id]?.name} · boom odds` : '–'} />}
+                  {!phone && <Stat label="Most upside" value={picks ? pct(picks.upside.boom) : '–'} sub={picks ? `${players[picks.upside.id]?.name}, to boom` : '–'} />}
                   {!phone && (
                     <Stat
                       label={`Best ${weeks.length}-wk hold`}
                       value={picks ? fmt(picks.hold.ahead.reduce((a, w) => a + w.proj, 0)) : '–'}
-                      sub={picks ? `${players[picks.hold.id]?.name} · wks ${weeks[0]}–${weeks[weeks.length - 1]}` : '–'}
+                      sub={picks ? players[picks.hold.id]?.name : '–'}
                     />
                   )}
                 </StatGrid>
-                <Panel title={`Free-agent ${posLabel}s · week ${week}`} pad={false} actions={<span>{stream.rows.length > streamCap.limit ? `${streamCap.limit} of ${stream.rows.length}` : `${stream.rows.length} shown`}</span>}>
+                <Panel title={`Free-agent ${posLabel}s, week ${week}`} pad={false} actions={<span>{stream.rows.length > streamCap.limit ? `${streamCap.limit} of ${stream.rows.length}` : `${stream.rows.length} shown`}</span>}>
                   {stream.rows.length ? (
                     <Table
                       rows={stream.rows}
@@ -372,15 +372,14 @@ const WaiversView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysi
                       }}
                     />
                   ) : (
-                    <div className="p-4 text-[13px] text-ff-muted">No free agent at this position has a projection for week {week}.</div>
+                    <div className="p-4 text-[13px] text-ff-muted">No free agent here has a week {week} projection.</div>
                   )}
                 </Panel>
                 <Disclosure from="md" summary="What the columns mean" className="max-w-[75ch] text-[11.5px] leading-relaxed text-ff-muted">
-                  <span className="text-ff-text2">Proj</span> blends prop lines into next week. <span className="text-ff-text2">{pos === 'DEF' ? 'Opp total' : 'Team total'}</span>{' '}
-                  {pos === 'DEF' ? 'is what the offense he faces should score' : 'is what his offense should score'} (<N>m</N> = from props, else Vegas via Sleeper).{' '}
+                  <span className="text-ff-text2">Proj</span> mixes betting props into next week. <span className="text-ff-text2">{pos === 'DEF' ? 'Opp total' : 'Team total'}</span>{' '}
+                  {pos === 'DEF' ? 'is what the offense he faces should score' : 'is what his offense should score'} (<N>m</N> = from props, else the Vegas line).{' '}
                   <span className="text-ff-text2">Matchup</span> is what this opponent {pos === 'DEF' ? 'gives up to defenses' : `allows ${pos}s`} vs average
-                  {!ownSeason ? ' (needs this season’s results)' : ''}. <span className="text-ff-text2">Boom</span> is the chance of <N>{fmt(starter)}+</N>, an average starter
-                  (<N>±{fmt(sd)}</N> weekly). Green weeks ahead are easy, red tough.
+                  {!ownSeason ? ' (needs this season’s results)' : ''}. <span className="text-ff-text2">Boom</span> is the chance of <N>{fmt(starter)}+</N>, what an average starter scores. Green weeks ahead are easy, red tough.
                 </Disclosure>
               </>
             )}

@@ -161,7 +161,7 @@ export const MatchupScore = ({ m, size = 'lg' }: { m: MatchupHead; size?: 'lg' |
       <div className="mt-1 font-mono text-[11px] text-ff-muted">
         {m.started ? (
           <>
-            <span className={size === 'lg' ? 'hidden sm:inline' : 'hidden'}>heading for </span>
+            <span className={size === 'lg' ? 'hidden sm:inline' : 'hidden'}>on pace for </span>
             <span className={size === 'lg' ? 'sm:hidden' : undefined}>→ </span>
             <Pts value={s.mu} kind="proj" />
             {/* The rest of the line is banked against still to come, in starters. */}
@@ -198,17 +198,43 @@ export const MatchupScore = ({ m, size = 'lg' }: { m: MatchupHead; size?: 'lg' |
         <span className={cx('font-mono text-[11px] text-ff-muted', size === 'lg' ? 'pt-12' : 'pt-10')}>vs</span>
         {side(m.b, m.kindB, 'right', m.countB)}
       </div>
-      <div className="mt-4 flex items-center gap-2" title={`Win odds ${winText(m, m.p)} – ${winText(m, 1 - m.p)}`}>
-        <span className="num w-10 text-[13px] font-medium text-ff-text">{winText(m, m.p)}</span>
+      <div className="mt-4 flex items-center gap-2">
+        <WinShare text={winText(m, m.p)} />
         <OddsBar p={m.p} height="h-2" />
-        <span className="num w-10 text-right text-[13px] font-medium text-ff-text">{winText(m, 1 - m.p)}</span>
+        <WinShare text={winText(m, 1 - m.p)} right />
       </div>
       <div className="mt-1 text-balance text-center text-[11.5px] text-ff-text2">
-        {m.close ? <span className="text-ff-warn">Close: </span> : null}
-        {/* The dot holds to the words before it, so a wrapped line never starts with it. */}
-        win odds{m.started ? ', as the week stands' : ''}{'\u00a0'}· margin {fmtSigned(m.a.mu - m.b.mu)} expected
+        <Outlook m={m} />
       </div>
     </div>
+  )
+}
+
+/** "86% win": a side's chance, beside the bar. */
+const WinShare = ({ text, right }: { text: string; right?: boolean }) => (
+  <span className={cx('shrink-0 whitespace-nowrap text-[13px]', right && 'text-right')}>
+    <span className="num font-medium text-ff-text">{text}</span> <span className="font-mono text-[10.5px] text-ff-muted">win</span>
+  </span>
+)
+
+/**
+ * One line under the odds: who the numbers favour and by how much, or who won once every game is over. Close
+ * games say so first. Your side is "you"; anyone else's by team name.
+ */
+export const Outlook = ({ m }: { m: MatchupHead }) => {
+  const { analysis } = useFantasy()
+  const margin = m.a.mu - m.b.mu
+  const lead = margin >= 0 ? m.a.rosterId : m.b.rosterId
+  const mine = lead === analysis.myRosterId
+  const name = analysis.teamById[lead]?.name ?? 'They'
+  const by = fmt(Math.abs(margin))
+  if (m.started && m.kindA === 'final' && m.kindB === 'final') return <>{Math.abs(margin) < 0.05 ? 'Tied' : `${mine ? 'You' : name} won by ${by}`}</>
+  if (Math.abs(margin) < 0.05) return <span className="text-ff-warn">Dead even</span>
+  return (
+    <>
+      {m.close ? <span className="text-ff-warn">Close. </span> : null}
+      {mine ? "You're" : name} favored by {by}
+    </>
   )
 }
 
@@ -321,7 +347,7 @@ export const SlotTable = ({ m, variant = 'full', empty, onPlayer }: { m: SlotSou
         <li key={i} className="border-b border-ff-line/60 last:border-0">
           <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-stretch">
             <span className="flex min-w-0 items-stretch">{name(r.a, i, 'left')}</span>
-            <span className="relative z-[1] flex flex-col items-center justify-center px-1 py-1.5" title={`${r.slot}: edge ${fmtSigned(r.edge)}, expected points, left minus right`}>
+            <span className="relative z-[1] flex flex-col items-center justify-center px-1 py-1.5" title={Math.abs(r.edge) < 0.05 ? `${r.slot}: even` : `${r.slot}: ${r.edge > 0 ? 'left' : 'right'} favored by ${fmt(Math.abs(r.edge))}`}>
               <span className="flex w-full items-center">
                 <span className={cx('flex shrink-0 justify-end', scoreW)}>{score(r.a, r.sa, 'right')}</span>
                 <span className={cx('shrink-0 text-center font-mono text-[9.5px] text-ff-muted', rich && variant === 'full' ? 'w-10' : 'w-8')}>{r.slot}</span>
@@ -418,7 +444,7 @@ export const Deciders = ({ m, limit = 6, inset }: { m: MatchupRead; limit?: numb
   const { data } = useFantasy()
   const xs = m.deciders.slice(0, limit)
   const px = inset === 'sheet' ? 'px-4' : 'px-3'
-  if (!xs.length) return <p className={cx(px, 'py-3 text-[12px] text-ff-muted')}>Every starter&apos;s game is final.</p>
+  if (!xs.length) return <p className={cx(px, 'py-3 text-[12px] text-ff-muted')}>All games are final.</p>
   return (
     <ul>
       {xs.map((x) => (
@@ -438,7 +464,7 @@ export const Deciders = ({ m, limit = 6, inset }: { m: MatchupRead; limit?: numb
               </>
             )}
           </span>
-          <span className="num w-10 text-right text-[12.5px] text-ff-text" title="Win odds his game moves, a bad game against a good one">
+          <span className="num w-10 text-right text-[12.5px] text-ff-text" title="How far his game can move the win odds">
             ±{((x.swing / 2) * 100).toFixed(0)}
           </span>
         </li>
@@ -447,10 +473,10 @@ export const Deciders = ({ m, limit = 6, inset }: { m: MatchupRead; limit?: numb
   )
 }
 
-/** One sentence on what decides a matchup now: the biggest swing still to play on each side. */
+/** Who a matchup hinges on now: the player still to play who can move it most on each side ("Mahomes and Nabers"). */
 export const decidedBy = (m: MatchupRead, name: (id: string) => string) => {
   const top = m.deciders[0]
-  if (!top) return m.started ? 'All games final.' : null
+  if (!top) return m.started ? 'Final' : null
   const other = m.deciders.find((x) => x.owner !== top.owner)
-  return `${name(top.id)} (±${((top.swing / 2) * 100).toFixed(0)})${other ? ` and ${name(other.id)} (±${((other.swing / 2) * 100).toFixed(0)})` : ''}`
+  return other ? `${name(top.id)} and ${name(other.id)}` : name(top.id)
 }

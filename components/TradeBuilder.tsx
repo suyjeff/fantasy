@@ -233,7 +233,7 @@ const TeamsSection = ({ deal, update, onView, onClear }: { deal: Deal; update: D
           Teams
         </h3>
         <span className="flex items-center gap-2 font-mono text-[10.5px] text-ff-muted">
-          {partners.length ? `${deal.teams.length} of ${MAX_TEAMS} max` : `up to ${MAX_TEAMS} for a bigger trade`}
+          {partners.length ? `${deal.teams.length} of ${MAX_TEAMS}` : `up to ${MAX_TEAMS}`}
           {dealActive(deal) && (
             <button
               type="button"
@@ -552,11 +552,11 @@ const Hero = ({ side, odds, stale, many, deal, onAsk }: { side: DealSide; odds: 
             <span className="text-[11px] text-ff-muted"> of {weeks}</span>
           </dd>
         </div>
-        <div className="bg-ff-panel px-2.5 py-2" title="Trade value in minus out, as managers price players">
+        <div className="bg-ff-panel px-2.5 py-2" title="Trade value you get minus what you send, as managers see it">
           <dt className="ff-label">Value</dt>
           <dd className={cx('num mt-1 text-[16px]', TEXT[toneOf(side.value, 0.2)])}>{fmtSigned(side.value, 1)}</dd>
         </div>
-        <div className="bg-ff-panel px-2.5 py-2" title={many ? 'Every other team saying yes, taken as independent' : 'Their manager saying yes'}>
+        <div className="bg-ff-panel px-2.5 py-2" title={many ? 'Chance every other team says yes' : 'Chance they say yes'}>
           <dt className="ff-label">{oddsLabel(many)}</dt>
           <dd className={cx('num mt-1 text-[16px]', odds == null ? 'text-ff-muted' : TEXT[oddsTone(odds)])}>{odds == null ? '–' : pct(odds)}</dd>
         </div>
@@ -570,7 +570,7 @@ const Hero = ({ side, odds, stale, many, deal, onAsk }: { side: DealSide; odds: 
         if (!coin && !thin && !split) return null
         const name = (t: number) => analysis.teamById[t]?.name ?? `#${t}`
         const line = dealSummary(deal, side.rosterId, name)
-        const why = coin ? `${oddsLabel(many) === 'All say yes' ? 'Every side saying yes is' : 'They say yes'} about ${pct(odds!)}: no sure thing.` : thin ? `${fmtSigned(v, 1)} pts/wk is close to nothing.` : `It ${v > 0 ? 'helps your lineup but costs trade value' : 'gains trade value but costs your lineup'}.`
+        const why = coin ? `About ${pct(odds!)} ${oddsLabel(many) === 'All say yes' ? 'everyone says' : 'they say'} yes. Could go either way.` : thin ? `${fmtSigned(v, 1)} pts/wk barely moves your lineup.` : `It ${v > 0 ? 'helps your lineup but costs trade value' : 'gains trade value but costs your lineup'}.`
         const prompt = coin
           ? `Should I send this trade (${line})? It's ${fmtSigned(v, 1)} pts/wk for me and about ${pct(odds!)} they say yes. What would get it over the line?`
           : `Is this trade worth making (${line})? It's ${fmtSigned(v, 1)} pts/wk for my lineup and ${fmtSigned(side.value, 1)} in trade value${odds != null ? `, ${pct(odds)} they say yes` : ''}.`
@@ -583,7 +583,7 @@ const Hero = ({ side, odds, stale, many, deal, onAsk }: { side: DealSide; odds: 
       })()}
       {(side.cuts.length > 0 || side.problems.length > 0) && (
         <div className="mt-2 space-y-0.5 text-[11.5px]">
-          {side.cuts.length > 0 && <p className="text-ff-text2">You would cut {side.cuts.map((id) => data.players[id]?.name ?? id).join(', ')} to fit.</p>}
+          {side.cuts.length > 0 && <p className="text-ff-text2">You'd drop {side.cuts.map((id) => data.players[id]?.name ?? id).join(', ')} to make room.</p>}
           {side.problems.map((p) => (
             <p key={p} className="text-ff-neg">
               {p}
@@ -728,7 +728,7 @@ const SideCard = ({
               <span className="ml-0.5 font-mono text-[9.5px] font-normal text-ff-muted">/wk</span>
             </span>
             <span className="block font-mono text-[10px] text-ff-muted">
-              {side.weeksBetter}/{side.perWeek.length} wks · value {fmtSigned(side.value, 1)}
+              better {side.weeksBetter} of {side.perWeek.length} wks
             </span>
           </span>
         )}
@@ -861,7 +861,7 @@ const SideCard = ({
 
       {!mine && (side.cuts.length > 0 || side.problems.length > 0) && (
         <div className="space-y-0.5 border-t border-ff-line px-3 py-2 text-[11.5px]">
-          {side.cuts.length > 0 && <p className="text-ff-muted">Would cut {side.cuts.map((id) => players[id]?.name ?? id).join(', ')} to fit.</p>}
+          {side.cuts.length > 0 && <p className="text-ff-muted">Drops {side.cuts.map((id) => players[id]?.name ?? id).join(', ')} to make room.</p>}
           {side.problems.map((p) => (
             <p key={p} className="text-ff-neg">
               {p}
@@ -890,13 +890,13 @@ const Review = ({ deal, update, pricing, onPick, split, onAsk }: { deal: Deal; u
         <span aria-hidden className="mx-auto mb-3 flex h-10 w-10 items-center justify-center border border-ff-line2 text-ff-muted">
           <TradeIcon size={16} />
         </span>
-        <p className="text-[14px] font-medium text-ff-text">{none ? 'Pick a partner to start' : unpriced ? 'Nothing left to project' : dealActive(deal) ? 'Pricing…' : 'Pick players to move'}</p>
+        <p className="text-[14px] font-medium text-ff-text">{none ? 'Pick a partner to start' : unpriced ? "Season's over" : dealActive(deal) ? 'Pricing…' : 'Pick players to move'}</p>
         <p className="mx-auto mt-1 max-w-[300px] text-[12.5px] text-ff-muted">
           {none
-            ? 'Any team in the league; add more for a three- or four-way trade.'
+            ? 'Any team in the league. Add more for a three- or four-way trade.'
             : unpriced
-              ? 'Trades are priced over the weeks still to be played, and this season has none left.'
-              : 'Pick players from the rosters. Each goes to the other side, or to the team you choose in a bigger trade. Add FAAB to any side.'}
+              ? 'Trades are priced on the weeks left, and there are none.'
+              : 'Each player you pick goes to the other side, or to the team you choose in a bigger trade. FAAB can go on any side.'}
         </p>
         {!split && (
           <button type="button" onClick={onPick} className="transition-colors mt-4 h-10 border border-ff-line2 px-4 text-[13px] text-ff-text hover:bg-ff-raised">
@@ -915,9 +915,8 @@ const Review = ({ deal, update, pricing, onPick, split, onAsk }: { deal: Deal; u
           <SideCard key={s.rosterId} side={s} deal={deal} update={update} accept={accept[s.rosterId]} adding={adding === s.rosterId} setAdding={(on) => setAdding(on ? s.rosterId : null)} />
         ))}
       </div>
-      <Disclosure summary="How it is priced" className="text-[11.5px] leading-relaxed text-ff-muted">
-        Lineup: each team&apos;s best lineup week by week, before and after, extra bodies cut. Trade value: as managers price players (reputation, stars, streamers). FAAB counts at a fraction of what it buys on
-        waivers, more for a team nearly out of it, shown as a range.
+      <Disclosure summary="How it's priced" className="text-[11.5px] leading-relaxed text-ff-muted">
+        Lineup is each team&apos;s best lineup week by week, before and after, with extra players dropped. Trade value is how managers see players: big names cost more, streamers less. FAAB counts for part of what it buys on waivers, more for a team that&apos;s nearly out, so it shows as a range.
       </Disclosure>
     </div>
   )
@@ -1007,7 +1006,7 @@ const Tray = ({ deal, pricing, onReview }: { deal: Deal; pricing: DealPricing; o
       )}
       {/* A plain button: the tray is the builder's own furniture, not the page's one big action. */}
       <Button onClick={onReview} disabled={!ready} className="!h-11 px-4 text-[13.5px] font-medium enabled:border-ff-line2 disabled:!opacity-100 disabled:text-ff-muted">
-        Review <span aria-hidden>→</span>
+        Review <ChevronIcon dir="right" size={11} />
       </Button>
     </div>
   )
@@ -1108,7 +1107,7 @@ export const BuilderHeader = ({
           type="button"
           onClick={onNew}
           aria-label="New trade"
-          title="Start another trade (this one is kept, minimized)"
+          title="Start another trade; this one stays minimized"
           className={cx('transition-colors flex h-10 shrink-0 items-center justify-center gap-1.5 text-[12.5px] text-ff-text2 hover:bg-ff-raised hover:text-ff-text', many ? 'w-10 md:w-auto md:px-2.5' : 'px-2.5')}
         >
           <AddIcon size={12} />
@@ -1118,7 +1117,7 @@ export const BuilderHeader = ({
       <button type="button" onClick={onMinimize} aria-label="Minimize the builder" title="Minimize (Esc)" className="transition-colors flex h-10 w-10 shrink-0 items-center justify-center text-ff-text2 hover:bg-ff-raised hover:text-ff-text">
         <Glyph d={MINIMIZE} />
       </button>
-      <button type="button" onClick={onClose} aria-label="Close and discard the trade" title="Close and discard the trade (you can undo)" className="transition-colors flex h-10 w-10 shrink-0 items-center justify-center text-ff-text2 hover:bg-ff-raised hover:text-ff-neg">
+      <button type="button" onClick={onClose} aria-label="Close and discard the trade" title="Discard the trade (you can undo)" className="transition-colors flex h-10 w-10 shrink-0 items-center justify-center text-ff-text2 hover:bg-ff-raised hover:text-ff-neg">
         <Glyph d={CLOSE} />
       </button>
     </header>
@@ -1206,7 +1205,7 @@ const TradeBuilder = ({
               </div>
             ) : (
               <div className="m-4 flex min-h-[160px] flex-1 items-center justify-center border border-dashed border-ff-line2 px-6 text-center text-[12.5px] text-ff-muted">
-                Both rosters open here once you pick a partner, one tab each.
+                Pick a partner and both rosters open here.
               </div>
             )}
           </div>
@@ -1246,7 +1245,7 @@ const TradeBuilder = ({
         <div className="flex h-[60px] shrink-0 items-center gap-2 border-t border-ff-line bg-ff-panel px-3">
           {/* Back to the first step, named as its tab is (the tray's "Review →" is the way forward). */}
           <button type="button" onClick={() => goStep('pick')} className="transition-colors flex h-11 items-center gap-1.5 border border-ff-line2 px-3.5 text-[13px] text-ff-text hover:bg-ff-raised">
-            <span aria-hidden>←</span> Pick players
+            <ChevronIcon dir="left" size={11} /> Pick players
           </button>
           <span className={cx('min-w-0 flex-1 truncate text-right font-mono text-[11px] text-ff-muted', reviewAction && 'max-[359px]:hidden')}>
             {pricing.odds != null && (

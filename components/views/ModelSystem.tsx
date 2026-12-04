@@ -74,7 +74,7 @@ export const OverviewTab = ({ open }: { open: (s: string) => void }) => {
                 <span className="flex items-baseline gap-2">
                   <span className="num text-[10.5px] text-ff-muted">{st.n}</span>
                   <span className="text-[15px] font-medium text-ff-text">{st.verb}</span>
-                  <span className="ml-auto font-mono text-[10.5px] text-ff-muted group-hover:text-ff-accent">→</span>
+                  <ChevronIcon dir="right" size={10} className="ml-auto self-center text-ff-muted group-hover:text-ff-accent" />
                 </span>
                 <span className="mt-1 block text-[12.5px] leading-snug text-ff-text2">{st.line}</span>
                 <span className="mt-2 inline-block bg-ff-accent/10 px-1.5 py-0.5 font-mono text-[11px] text-ff-accent">{st.fig}</span>
@@ -103,8 +103,8 @@ export const OverviewTab = ({ open }: { open: (s: string) => void }) => {
               <span>
                 Best game predictor: {MODEL_LABEL[best.model]}, Brier <N>{best.brier.toFixed(3)}</N> vs <N>0.250</N> for a coin flip
               </span>
-              <button onClick={() => open('backtest')} className="ff-hit shrink-0 font-mono text-[10.5px] text-ff-muted hover:text-ff-accent">
-                backtest →
+              <button onClick={() => open('backtest')} className="ff-hit inline-flex shrink-0 items-center gap-1 font-mono text-[10.5px] text-ff-muted hover:text-ff-accent">
+                backtest <ChevronIcon dir="right" size={9} />
               </button>
             </li>
           )}
@@ -113,8 +113,8 @@ export const OverviewTab = ({ open }: { open: (s: string) => void }) => {
               <span>
                 A team-week strays <N>±{fmt(f.sigma)}</N> pts from its projection, so single games stay close to coin flips
               </span>
-              <button onClick={() => open('forecast')} className="ff-hit shrink-0 font-mono text-[10.5px] text-ff-muted hover:text-ff-accent">
-                forecast →
+              <button onClick={() => open('forecast')} className="ff-hit inline-flex shrink-0 items-center gap-1 font-mono text-[10.5px] text-ff-muted hover:text-ff-accent">
+                forecast <ChevronIcon dir="right" size={9} />
               </button>
             </li>
           )}
@@ -127,8 +127,8 @@ export const OverviewTab = ({ open }: { open: (s: string) => void }) => {
                 </>
               ) : null}
             </span>
-            <button onClick={() => open('data')} className="ff-hit shrink-0 font-mono text-[10.5px] text-ff-muted hover:text-ff-accent">
-              data →
+            <button onClick={() => open('data')} className="ff-hit inline-flex shrink-0 items-center gap-1 font-mono text-[10.5px] text-ff-muted hover:text-ff-accent">
+              data <ChevronIcon dir="right" size={9} />
             </button>
           </li>
         </ul>
@@ -136,11 +136,11 @@ export const OverviewTab = ({ open }: { open: (s: string) => void }) => {
 
       <div className="ff-grid-gap grid sm:grid-cols-2">
         <button onClick={() => open('value')} className="border border-ff-line bg-ff-panel px-3 py-2.5 text-left hover:border-ff-line2">
-          <span className="ff-label block">Tuning →</span>
+          <span className="ff-label flex items-center gap-1">Tuning <ChevronIcon dir="right" size={9} /></span>
           <span className="mt-1 block text-[12.5px] text-ff-text2">Change how players are valued and how teams are ranked.</span>
         </button>
         <button onClick={() => open('system')} className="border border-ff-line bg-ff-panel px-3 py-2.5 text-left hover:border-ff-line2">
-          <span className="ff-label block">Wiring →</span>
+          <span className="ff-label flex items-center gap-1">Wiring <ChevronIcon dir="right" size={9} /></span>
           <span className="mt-1 block text-[12.5px] text-ff-text2">Every input and model, and what feeds what.</span>
         </button>
       </div>

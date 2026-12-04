@@ -2,6 +2,7 @@ import React, { createContext, useContext, useEffect, useLayoutEffect, useRef, t
 import SwipeSheet, { type SwipeSheetHandle } from './SwipeSheet'
 import { lockScroll } from './scrollLock'
 import { byKeyboard, cx, motionMs, usePhone } from './ui'
+import { ChevronIcon } from './icons'
 
 /**
  * A modal panel's manners, shared by the sheets and the trade builder: focus moves into it, Tab stays inside, Escape
@@ -246,8 +247,9 @@ export const SheetClose = () => {
   return (
     <span className="-mr-1 -mt-1 flex shrink-0 items-center">
       {back && (
-        <button onClick={back} className="h-8 max-w-[120px] truncate px-2 font-mono text-[11px] text-ff-muted hover:bg-ff-raised hover:text-ff-text" title={backLabel ? `Back to ${backLabel}` : 'Back'}>
-          ← {backLabel ?? 'Back'}
+        <button onClick={back} className="inline-flex h-8 max-w-[120px] items-center gap-1 px-2 font-mono text-[11px] text-ff-muted hover:bg-ff-raised hover:text-ff-text" title={backLabel ? `Back to ${backLabel}` : 'Back'}>
+          <ChevronIcon dir="left" size={10} className="shrink-0" />
+          <span className="truncate">{backLabel ?? 'Back'}</span>
         </button>
       )}
       {closeButton}

@@ -128,7 +128,7 @@ const PlayoffsView = ({ sub, onSub }: { sub: string | null; onSub: PageChange })
       <>
         <PageHeader title="Playoffs" />
         <div className="ff-page-body">
-          <Empty title="No forecast yet">The playoff race needs Sleeper&apos;s projections for the weeks ahead.</Empty>
+          <Empty title="No forecast yet">The race needs projections for the weeks ahead. Check back once they&apos;re out.</Empty>
         </div>
       </>
     )
@@ -145,7 +145,7 @@ const PlayoffsView = ({ sub, onSub }: { sub: string | null; onSub: PageChange })
     <Panel
       title="The race"
       pad={false}
-      actions={<span className={cx(pending && 'ff-pulse')}>{pending ? 'simulating…' : tweaked ? 'change vs the model' : `${f.sims.toLocaleString()} seasons`}</span>}
+      actions={<span className={cx(pending && 'ff-pulse')}>{pending ? 'updating…' : tweaked ? 'with your what-ifs' : `${f.sims.toLocaleString()} simulated seasons`}</span>}
     >
       <p className="border-b border-ff-line px-3 py-2 text-[12.5px] leading-[1.5] text-ff-text2">
         {fav != null && (
@@ -156,7 +156,7 @@ const PlayoffsView = ({ sub, onSub }: { sub: string | null; onSub: PageChange })
         )}
         {bubble != null && (
           <>
-            The bubble: <TeamName id={bubble} avatar={false} plain className="font-medium" />, {odds(scenario[bubble]?.playoffs ?? 0)} to get in.
+            On the bubble: <TeamName id={bubble} avatar={false} plain className="font-medium" />, {odds(scenario[bubble]?.playoffs ?? 0)} to get in.
           </>
         )}
       </p>
@@ -215,8 +215,8 @@ const PlayoffsView = ({ sub, onSub }: { sub: string | null; onSub: PageChange })
         </table>
       </div>
       <p className="border-t border-ff-line px-3 py-2 text-[11.5px] text-ff-muted">
-        Teams above the dashed rule make the playoffs ({nPlayoff} of {analysis.teams.length}). Seed cells shade by chance.
-        {tweaked ? ' Green and red are the change your what-ifs make, in points.' : ''}
+        Teams above the dashed line make the playoffs. Darker seed cells are likelier.
+        {tweaked ? ' Green and red show what your what-ifs change.' : ''}
       </p>
     </Panel>
   )
@@ -226,8 +226,7 @@ const PlayoffsView = ({ sub, onSub }: { sub: string | null; onSub: PageChange })
     <Panel title="What if…" pad={false} actions={nLocks ? <span className="text-ff-accent">{nLocks} picked</span> : <span>no picks yet</span>}>
       <div className="border-b border-ff-line p-3">
         <Callout kind="instruction">
-          Choose who wins games not played yet. <b className="font-medium text-ff-text">The race reruns as if those results happened</b>, and shows how every team&apos;s odds move.
-          Tap a team to make it the winner; tap again to undo.
+          Pick winners for games not played yet and <b className="font-medium text-ff-text">every team&apos;s odds update</b>. Tap a team to pick it; tap again to undo.
         </Callout>
       </div>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-ff-line px-3 py-2">
@@ -275,7 +274,7 @@ const PlayoffsView = ({ sub, onSub }: { sub: string | null; onSub: PageChange })
         )}
       </div>
       {weeks.length === 0 ? (
-        <p className="px-3 py-3 text-[12.5px] text-ff-muted">The regular season is over: the seeds are set. Play out the bracket under Play a season.</p>
+        <p className="px-3 py-3 text-[12.5px] text-ff-muted">The regular season is over and the seeds are set. Play out the bracket under Play a season.</p>
       ) : (
         <>
           <FadeStrip className="no-scrollbar flex gap-1 overflow-x-auto border-b border-ff-line px-3 py-2" role="tablist" aria-label="Week">
@@ -364,7 +363,7 @@ const PlayoffsView = ({ sub, onSub }: { sub: string | null; onSub: PageChange })
 
   // ---- One season, played out whole. ----
   const season = (
-    <Panel title="Play a season" pad={false} actions={trace ? <span className="num">season #{trace.t.seed.toString(36).toUpperCase()}</span> : <span>one draw of many</span>}>
+    <Panel title="Play a season" pad={false} actions={trace ? <span className="num">season #{trace.t.seed.toString(36).toUpperCase()}</span> : <span>one of thousands</span>}>
       <div className="flex flex-wrap items-center gap-3 border-b border-ff-line px-3 py-2.5">
         <Button variant="primary" onClick={play} className="transition-colors">
           {trace ? 'Play another season' : 'Play a season'}
@@ -372,7 +371,7 @@ const PlayoffsView = ({ sub, onSub }: { sub: string | null; onSub: PageChange })
         <span className="min-w-0 flex-1 text-[12px] text-ff-muted">
           {stale
             ? 'Your what-ifs changed since this season. Play again to use them.'
-            : `Plays every game left once, then the bracket${nLocks || chaosLabel ? `, with ${[nLocks ? `your ${nLocks} pick${nLocks === 1 ? '' : 's'}` : '', chaosLabel].filter(Boolean).join(' and ')}` : ''}. The race is thousands of these averaged; any one is unlikely, which is the fun.`}
+            : `Plays every game left once, then the bracket${nLocks || chaosLabel ? `, with ${[nLocks ? `your ${nLocks} pick${nLocks === 1 ? '' : 's'}` : '', chaosLabel].filter(Boolean).join(' and ')}` : ''}. The odds average thousands of these.`}
         </span>
       </div>
       {trace && <Headline t={trace.t} run={run} tally={tally} />}
@@ -389,7 +388,7 @@ const PlayoffsView = ({ sub, onSub }: { sub: string | null; onSub: PageChange })
               <div className="ff-label flex justify-between px-3 pb-1 pt-2.5">
                 <span>Final standings</span>
                 <span>
-                  record<span className="hidden sm:inline"> · rest of season</span> · pts
+                  record, pts
                 </span>
               </div>
               <Standings t={trace.t} />
@@ -403,7 +402,7 @@ const PlayoffsView = ({ sub, onSub }: { sub: string | null; onSub: PageChange })
               <Avatar key={t.rosterId} src={t.avatar} name={t.name} size={24} />
             ))}
           </span>
-          Final standings, a bracket, and the stories of one simulated season.
+          One simulated season: final standings, a bracket and what happened.
         </div>
       )}
     </Panel>
@@ -413,7 +412,7 @@ const PlayoffsView = ({ sub, onSub }: { sub: string | null; onSub: PageChange })
     <>
       <PageHeader
         title="Playoffs"
-        meta={`top ${nPlayoff} of ${analysis.teams.length} make it${weeks.length ? ` · ${weeks.length} weeks left` : ''}`}
+        meta={`top ${nPlayoff} of ${analysis.teams.length} make it`}
         tabs={
           <Tabs<Sub>
             requested={sub}
@@ -440,14 +439,14 @@ const PlayoffsView = ({ sub, onSub }: { sub: string | null; onSub: PageChange })
                 badge={
                   tweaked && base
                     ? {
-                        text: `${Math.round((mine.playoffs - base.playoffs) * 100) >= 0 ? '+' : ''}${Math.round((mine.playoffs - base.playoffs) * 100)} with what-ifs`,
+                        text: `${Math.round((mine.playoffs - base.playoffs) * 100) >= 0 ? '+' : ''}${Math.round((mine.playoffs - base.playoffs) * 100)}% with what-ifs`,
                         tone: mine.playoffs >= base.playoffs ? 'pos' : 'neg',
                       }
                     : undefined
                 }
-                sub={`${fmt(mine.wins)} wins on average`}
+                sub={`on pace for ${fmt(mine.wins)} wins`}
               />
-              <Stat label="Bye" value={odds(mine.bye)} sub="a top seed, skipping round one" />
+              <Stat label="Bye" value={odds(mine.bye)} sub="skip round one" />
               <Stat label="Title" value={odds(mine.title)} sub={`final ${odds(mine.final)}`} />
               <Stat label="Most likely seed" value={likelySeed ? `#${likelySeed}` : '–'} sub={likelySeed ? `${odds(mine.seeds[likelySeed])} of seasons` : undefined} />
             </StatGrid>
@@ -456,10 +455,10 @@ const PlayoffsView = ({ sub, onSub }: { sub: string | null; onSub: PageChange })
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border border-ff-accent/40 bg-ff-accent/[0.06] px-3 py-2 text-[12.5px] text-ff-text2">
               <span className="ff-label !text-ff-accent">Scenario</span>
               <span className="min-w-0 flex-1">
-                {[nLocks ? `${nLocks} result${nLocks === 1 ? '' : 's'} picked` : '', chaosLabel].filter(Boolean).join(' · ')}. Odds below are as if these happened.
+                {[nLocks ? `${nLocks} result${nLocks === 1 ? '' : 's'} picked` : '', chaosLabel].filter(Boolean).join(', ')}. Odds below assume these.
               </span>
               <Button size="sm" variant="ghost" onClick={reset} className="!text-ff-text2 hover:!text-ff-text">
-                Back to the model
+                Reset
               </Button>
             </div>
           )}

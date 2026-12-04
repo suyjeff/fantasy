@@ -202,7 +202,7 @@ export const Headline = ({ t, run, tally }: { t: Trace; run: number; tally: { n:
         <span className="ml-auto text-right leading-tight">
           <span className="ff-label block">This visit</span>
           <span className="num text-[12px] text-ff-text2">
-            {tally.n} seasons · in {tally.in} · {tally.titles} {tally.titles === 1 ? 'title' : 'titles'}
+            made it {tally.in} of {tally.n}, {tally.titles} {tally.titles === 1 ? 'title' : 'titles'}
           </span>
         </span>
       )}

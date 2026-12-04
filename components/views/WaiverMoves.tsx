@@ -16,7 +16,7 @@ import { ChevronIcon } from '../icons'
 
 /** The bid's basis in words, so a range of "$1-1" never has to explain itself. */
 const bidNote = (b: BidAdvice, min: number) =>
-  b.tier === 'stream' ? 'the minimum: these turn over weekly' : b.low === b.high ? (b.bid <= min ? 'the league minimum' : `league pays about $${b.low}`) : `league pays $${b.low}–${b.high}`
+  b.tier === 'stream' ? 'the minimum; streamers turn over weekly' : b.low === b.high ? (b.bid <= min ? 'the league minimum' : `league pays about $${b.low}`) : `league pays $${b.low}–${b.high}`
 
 // Bid reasons the outcome block already says in its own words; the rest stay with the case for the move.
 const SHOWN_IN_BID = /^(League pays|Kickers and defenses)/
@@ -215,7 +215,7 @@ const WaiverMoves = ({
       why.push({
         text: (
           <>
-            FantasyPros ranks him{' '}
+            Experts rank him{' '}
             <N>
               {pos}
               {Math.round(ecr.posRank)}
@@ -223,14 +223,14 @@ const WaiverMoves = ({
             rest of season
             {m ? (
               <>
-                , this model{' '}
+                , we rank him{' '}
                 <N>
                   {pos}
                   {m}
                 </N>
               </>
             ) : null}
-            {ahead ? ': experts like him more than projections do' : ''}
+            {ahead ? '; experts like him more' : ''}
           </>
         ),
         tone: ahead ? 'pos' : 'neutral',
@@ -246,7 +246,7 @@ const WaiverMoves = ({
         tone: trending[id] >= 5000 ? 'warn' : 'neutral',
       })
     const rivals = others.filter((r) => analysis.needs[r]?.worstPos === pos).length
-    if (rivals) why.push({ text: `${rivals} other ${rivals === 1 ? 'team is' : 'teams are'} weakest at ${pos} and may bid`, tone: 'warn' })
+    if (rivals) why.push({ text: `${rivals} other ${rivals === 1 ? 'team needs' : 'teams need'} a ${pos} most and may bid`, tone: 'warn' })
     why.push(...contextReasons(data.context[id], players))
     if (bid) why.push(...bid.reasons.filter((r) => !SHOWN_IN_BID.test(r.text)).map((r) => ({ text: r.text, tone: r.tone })))
     return why
@@ -259,7 +259,7 @@ const WaiverMoves = ({
       ? {
           amount: b.bid,
           note: bidNote(b, faab.minBid),
-          title: `This league has paid $${b.low}–${b.high} for similar value. The bid is the lower of his worth to you and that price, capped $1 over the richest rival.`,
+          title: `This league has paid $${b.low}–${b.high} for similar players. The bid is his worth to you or that price, whichever is lower, and never more than $1 over the richest rival.`,
         }
       : null
   const mine = faab ? (faab.remaining[me] ?? 0) : 0
@@ -285,12 +285,12 @@ const WaiverMoves = ({
             label="Your FAAB"
             value={`$${mine}`}
             meter={mine / faab.budget}
-            sub={`of $${faab.budget} · ${richer === 0 ? 'most in the league' : `${richer} ${richer === 1 ? 'team has' : 'teams have'} more`}`}
+            sub={richer === 0 ? 'most in the league' : `${richer} ${richer === 1 ? 'team has' : 'teams have'} more`}
           />
           <Stat
-            label="League going rate"
+            label="Typical bid"
             value={faab.going.n ? `$${faab.going.p50}` : '–'}
-            sub={faab.going.n ? `median winning bid · top 25% $${faab.going.p75}+` : 'no winning bids yet'}
+            sub={faab.going.n ? `median winning bid; big ones $${faab.going.p75}+` : 'no winning bids yet'}
           />
           {!phone && <Stat label="Richest rival" value={rich ? `$${rich[1]}` : '–'} sub={rich ? (analysis.teamById[Number(rich[0])]?.name ?? '–') : '–'} />}
           {!phone && (
@@ -298,22 +298,22 @@ const WaiverMoves = ({
               label="Weeks left"
               value={faab.weeksLeft}
               tone={faab.weeksLeft <= 3 ? 'warn' : undefined}
-              sub={faab.weeksLeft <= 3 ? 'spend it: leftover FAAB is worth nothing' : `regular season · ~$${Math.round(mine / Math.max(1, faab.weeksLeft))} a week to spend`}
+              sub={faab.weeksLeft <= 3 ? 'spend it; leftover FAAB is worth nothing' : `about $${Math.round(mine / Math.max(1, faab.weeksLeft))} a week to spend`}
             />
           )}
         </StatGrid>
       )}
 
       {total === 0 && (
-        <Empty title="No move is worth making">
-          Nobody on the wire beats your starters by enough to matter.{faab ? ' Hold your FAAB: it buys the most right after the next injury.' : ''}
+        <Empty title="Nothing to do">
+          Nobody on waivers beats your starters by enough to matter.{faab ? ' Hold your FAAB for the next injury.' : ''}
         </Empty>
       )}
 
       {plan.upgrades.length > 0 && (
         <Panel title="Lineup upgrades" actions={
             <span>
-              rest of season<span className="max-sm:hidden"> · best first</span>
+              rest of season
             </span>
           } pad={false}>
           <ol className="divide-y divide-ff-line">
@@ -334,7 +334,7 @@ const WaiverMoves = ({
                   bid={bidBlock(bid)}
                   why={caseFor(u.id, u.pos, bid)}
                   alts={u.alts.map((a) => ({ id: a.id, text: <N tone="pos">{fmtSigned(a.add, 1)}</N> }))}
-                  mark={lowValue && i === 0 ? <InsightMark label="best add" title="The note below is about this add" /> : undefined}
+                  mark={lowValue && i === 0 ? <InsightMark label="best add" title="See the note below" /> : undefined}
                   ask={
                     // A bid is a judgement call when the league's going rate is a range and it is real money, or rivals
                     // want him too: the top three such adds get a second opinion.
@@ -373,13 +373,13 @@ const WaiverMoves = ({
                 {
                   text: s.vs ? (
                     <>
-                      Projects <N>{fmt(s.proj)}</N>
-                      {where}; {players[s.vs]?.name ?? 'yours'} projects <N>{fmt(data.horizon[0]?.pts[s.vs] ?? 0)}</N>
+                      Projected <N>{fmt(s.proj)}</N>
+                      {where}; {players[s.vs]?.name ?? 'yours'} is at <N>{fmt(data.horizon[0]?.pts[s.vs] ?? 0)}</N>
                     </>
                   ) : (
                     <>
-                      Projects <N>{fmt(s.proj)}</N>
-                      {where}, and you have no {s.pos} who plays
+                      Projected <N>{fmt(s.proj)}</N>
+                      {where}, and you have no {s.pos} playing
                     </>
                   ),
                   tone: 'pos',
@@ -396,8 +396,8 @@ const WaiverMoves = ({
                   dropSub={s.drop ? valueText(analysis.market[s.drop] ?? 0) : undefined}
                   gain={s.gain}
                   gainUnit="pts"
-                  gainNote={s.vs ? `wk ${week ?? ''}, over ${surname(s.vs)}` : `wk ${week ?? ''}: you have no ${s.pos}`}
-                  bid={faab ? { amount: minBid, note: 'the minimum: a one-week rental' } : null}
+                  gainNote={s.vs ? `wk ${week ?? ''}, over ${surname(s.vs)}` : `wk ${week ?? ''}, you have no ${s.pos}`}
+                  bid={faab ? { amount: minBid, note: 'the minimum; one week only' } : null}
                   why={why}
                   alts={s.alts.map((a) => ({ id: a.id, text: <N>{fmt(a.proj)}</N> }))}
                 />
@@ -415,7 +415,7 @@ const WaiverMoves = ({
               actions={
                 // Ranked on value with a nudge for Sleeper buzz, so the figure on each row is not the whole order.
                 <span>
-                  value + buzz<span className="max-sm:hidden"> · {faab ? 'bid the minimum' : 'bench bets'}</span>
+                  {faab ? 'bid the minimum' : 'bench bets'}
                 </span>
               }
               pad={false}
@@ -425,10 +425,10 @@ const WaiverMoves = ({
                   const ctx = contextReasons(data.context[s.id], players)[0]
                   const why =
                     s.trend >= 1000
-                      ? `${s.trend.toLocaleString()} Sleeper adds in the last day: grab him before the room does`
+                      ? `${s.trend.toLocaleString()} Sleeper adds in the last day; grab him before others do`
                       : ctx
                         ? ctx.text
-                        : `Among the most rest-of-season value left at ${s.pos}; would not start for you yet`
+                        : `Among the best ${s.pos}s left for the rest of the season; wouldn't start for you yet`
                   return <PickRow key={s.id} id={s.id} why={why} figure={fmtSigned(s.value, 1)} label="value/wk" />
                 })}
               </ol>
@@ -443,11 +443,11 @@ const WaiverMoves = ({
                     id={h.id}
                     why={
                       <>
-                        Next up behind <span className="text-ff-text">{players[h.starter]?.name ?? h.starter}</span>: insurance if he goes down
+                        Next up behind <span className="text-ff-text">{players[h.starter]?.name ?? h.starter}</span>, if he goes down
                       </>
                     }
                     figure={fmt(analysis.horizon.perWeek[h.id] ?? 0)}
-                    label="exp/wk"
+                    label="proj/wk"
                   />
                 ))}
               </ol>
@@ -457,7 +457,7 @@ const WaiverMoves = ({
       )}
 
       <div className="flex flex-col items-stretch gap-2 border border-dashed border-ff-line2 px-3 py-3 sm:flex-row sm:items-center sm:justify-between">
-        <p className="text-[12.5px] text-ff-text2">Want someone else? Browse every free agent by position, projection and trend.</p>
+        <p className="text-[12.5px] text-ff-text2">Want someone else? Browse every free agent.</p>
         <Button onClick={onBrowse} className="shrink-0 max-md:h-11">
           Browse free agents
           <ChevronIcon dir="right" className="ml-1" />
@@ -466,15 +466,14 @@ const WaiverMoves = ({
 
       {lowValue && (
         <Callout kind="insight">
-          The best add is worth under <N>0.75</N> pts/wk to you: bid the minimum or hold. FAAB buys the most right after injuries.
+          Your best add is worth under <N>0.75</N> pts/wk. Bid the minimum or hold; FAAB buys the most right after injuries.
         </Callout>
       )}
       <Disclosure from="md" summary="How gain and bids work" className="max-w-[75ch] text-[11.5px] leading-relaxed text-ff-muted">
-        Gain for an upgrade: your best lineup re-solved each week with him in and the drop out. For a stream: his projection this
-        week against the weakest starter you have at the spot. Bids weigh his worth to you against what this league pays for similar
-        value
-        {faab ? `, at about $${Math.round(faab.rate)} per pt/wk${faab.rateN ? ` (${faab.rateN} of this season's bids)` : ' (a default until more bids land)'}` : ''}, and never go
-        past $1 over the richest rival. Streams, stashes and handcuffs are one-week or long-shot bets: bid the minimum.
+        An upgrade&apos;s gain is your best lineup each week with him in and the drop out. A stream&apos;s is his projection this week
+        over your weakest starter there. Bids weigh his worth to you against what this league pays for similar players
+        {faab ? `, about $${Math.round(faab.rate)} per point a week${faab.rateN ? ` (from ${faab.rateN} bids this season)` : ' (a default until more bids land)'}` : ''}, and never go
+        past $1 over the richest rival. Streams, stashes and handcuffs are long shots: bid the minimum.
       </Disclosure>
     </div>
   )

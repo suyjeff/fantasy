@@ -165,12 +165,12 @@ const TradesView = ({
       up.length ? `raise the odds for ${up.join(', ')}` : '',
       down.length ? `lower them for ${down.join(', ')}` : '',
       kept ? `take ${kept} player${kept === 1 ? '' : 's'} off the table` : '',
-      Math.abs(L.global) >= 0.15 ? `nudge every other team's odds ${L.global > 0 ? 'up' : 'down'} a little` : '',
+      Math.abs(L.global) >= 0.15 ? `nudge everyone else's odds ${L.global > 0 ? 'up' : 'down'}` : '',
     ].filter(Boolean)
     // Subject is "Your grade" or "Your N grades", so each verb agrees with it.
     const one = L.n === 1
     const fixed = parts.map((x) => (one ? x.replace(/^raise /, 'raises ').replace(/^lower /, 'lowers ').replace(/^take /, 'takes ').replace(/^nudge /, 'nudges ') : x))
-    return fixed.length ? `${fixed.join('; ')}.` : one ? 'is saved; a few more and grades start to move the odds.' : 'are saved; a few more and they start to move the odds.'
+    return fixed.length ? `${fixed.join('; ')}.` : one ? 'is saved. A few more and grades start to move the odds.' : 'are saved. A few more and they start to move the odds.'
   }, [grades.lessons, movedOdds, teamById])
 
   const shapeCounts = useMemo(() => {
@@ -269,7 +269,7 @@ const TradesView = ({
       <>
         <PageHeader title="Trades" />
         <div className="ff-page-body">
-          <Empty title="No roster of yours in this league">Pick a league you are in from the menu.</Empty>
+          <Empty title="You're not in this league">Pick one of your leagues from the menu.</Empty>
         </div>
       </>
     )
@@ -279,7 +279,7 @@ const TradesView = ({
       <>
         <PageHeader title="Trades" />
         <div className="ff-page-body">
-          <Empty title="Nothing left to project">Trades are priced over the weeks still to be played, and this season has none left.</Empty>
+          <Empty title="Season's over">Trades are priced on the weeks left, and there are none.</Empty>
         </div>
       </>
     )
@@ -296,10 +296,10 @@ const TradesView = ({
         onChange={setMinTheirGain}
         defaultValue={DEFAULT_TRADE_CONFIG.minTheirGain}
         format={(v) => `${fmtSigned(v, 2)} /wk`}
-        hint="Zero means deals they should take on the merits. Below zero shows the ones you would have to talk them into."
+        hint="At zero, only deals that help them. Below zero adds deals you'd have to sell them on."
       />
       <Slider
-        label="Premium you may ask"
+        label="Most you can ask"
         value={maxValueAsk}
         min={0}
         max={12}
@@ -307,7 +307,7 @@ const TradesView = ({
         onChange={setMaxValueAsk}
         defaultValue={DEFAULT_TRADE_CONFIG.maxValueAsk}
         format={(v) => `${v.toFixed(1)} /wk`}
-        hint="Most trade value you may take beyond what you send before an offer reads as a lowball. Priced as managers price players: reputation counts (consensus rank, draft slot), stars cost more than their points, streamers count for little, and the players they drafted cost a premium. Deals that send much more than they get back are dropped too."
+        hint="How much more trade value you can take than you send before an offer reads as a lowball. Value is how managers see players: big names and their own draft picks cost extra, streamers little. Deals where you overpay by as much are dropped too."
       />
     </div>
   )
@@ -330,7 +330,7 @@ const TradesView = ({
         { key: 'one-for-one', label: <>1-for-1 <span className="num text-ff-muted">{shapeCounts['one-for-one'] ?? 0}</span></>, title: 'One player each way' },
         { key: 'consolidate', label: <>Consolidate <span className="num text-ff-muted">{shapeCounts.consolidate ?? 0}</span></>, title: 'You send more players than you get' },
         { key: 'depth', label: <>Depth <span className="num text-ff-muted">{shapeCounts.depth ?? 0}</span></>, title: 'You get more players than you send' },
-        { key: 'swap', label: <>Packages <span className="num text-ff-muted">{shapeCounts.swap ?? 0}</span></>, title: 'Several players each way, even count' },
+        { key: 'swap', label: <>Packages <span className="num text-ff-muted">{shapeCounts.swap ?? 0}</span></>, title: 'Several players each way' },
       ]}
     />
   )
@@ -350,8 +350,8 @@ const TradesView = ({
   const gradeNote =
     grades.lessons.n === 0 ? (
       <Callout kind="instruction">
-        Answer <span className="text-ff-text">Would they?</span> on any card and the odds learn what this league accepts.
-        {sharingOn() && ' It learns from every manager’s grades in this league, anonymously.'}
+        Answer <span className="text-ff-text">Would they?</span> on a few cards and the odds learn what this league accepts.
+        {sharingOn() && ' Grades from every manager here count, anonymously.'}
       </Callout>
     ) : (
       <Callout
@@ -359,7 +359,7 @@ const TradesView = ({
         action={
           ruledOut > 0 && (
             <button type="button" onClick={() => setShowRuledOut((x) => !x)} className="font-mono text-[11px] text-ff-accent hover:underline">
-              {showRuledOut ? `hide the ${ruledOut} ruled out` : `${ruledOut} ruled out · show`}
+              {showRuledOut ? `hide the ${ruledOut} ruled out` : `show ${ruledOut} ruled out`}
             </button>
           )
         }
@@ -404,9 +404,9 @@ const TradesView = ({
                 value={sort}
                 onChange={setSort}
                 options={[
-                  { key: 'mine', label: 'Best for you', title: 'Most points per week added to your lineup' },
-                  { key: 'likely', label: 'Likeliest', title: 'Highest yes-odds: their gain, how the deal looks by consensus rankings, and how active they are' },
-                  { key: 'balanced', label: 'Balanced', title: 'Highest gain for the side that gains less' },
+                  { key: 'mine', label: 'Best for you', title: 'Most points a week for your lineup' },
+                  { key: 'likely', label: 'Likeliest', title: 'Likeliest to be accepted' },
+                  { key: 'balanced', label: 'Balanced', title: 'Best for whichever side gains less' },
                 ]}
               />
               {!phone && (
@@ -443,12 +443,12 @@ const TradesView = ({
                 </div>
               </div>
             )}
-            {!phone && showFilters && <Panel title="Search limits">{filterControls}</Panel>}
+            {!phone && showFilters && <Panel title="Limits">{filterControls}</Panel>}
             {!phone && gradeNote}
 
             {shown.length === 0 ? (
-              <Empty title={search.ideas.length ? 'No deals match these filters' : 'No deal here makes both lineups better'}>
-                {minTheirGain >= 0 ? `Lower "They gain at least" under ${phone ? 'Filters' : 'Limits'} to see offers you would have to talk someone into.` : 'Try a different makeup or partner.'}
+              <Empty title={search.ideas.length ? 'No deals match these filters' : 'No deal helps both lineups'}>
+                {minTheirGain >= 0 ? `Lower "They gain at least" under ${phone ? 'Filters' : 'Limits'} to see deals you'd have to sell.` : 'Try a different makeup or partner.'}
               </Empty>
             ) : (
               <>
@@ -474,7 +474,7 @@ const TradesView = ({
             )}
             {phone && gradeNote}
             <Disclosure from="md" summary="How deals are found" className="text-[11.5px] leading-relaxed text-ff-muted">
-              Deals start from every one-for-one that helps you and grow only when a piece improves them. Numbers are points per week added to each best lineup, injuries priced in; the side taking more players cuts its weakest.
+              Every one-for-one that helps you, grown into bigger deals only when an added piece helps. Numbers are points a week added to each side's best lineup, injuries counted. The side taking more players drops its weakest.
             </Disclosure>
         </TabSection>
 
@@ -484,7 +484,7 @@ const TradesView = ({
 
         <TabSection id="targets" active={tab === 'targets'}>
           <Panel
-            title={phone ? 'Lift your lineup' : 'Who would lift your lineup'}
+            title="Who'd help your lineup"
             pad={false}
             actions={
               <Segmented
@@ -509,26 +509,26 @@ const TradesView = ({
                 return items.length ? <Reasons items={items} /> : null
               }}
               defaultSort="add"
-              empty="Nobody outside your roster would improve your lineup."
+              empty="Nobody outside your roster beats your starters."
               columns={[
                 { key: 'p', label: 'Player', sticky: true, render: (t) => <PlayerName player={players[t.id]} id={t.id} sub={t.ownerId == null ? <span className="text-ff-pos">free agent</span> : <TeamName id={t.ownerId} avatar={false} />} /> },
                 { key: 'slot', label: 'Starts at', hideBelow: 'sm', render: (t) => <span className="font-mono text-[11.5px] text-ff-text2">{t.slot ?? '—'}</span> },
-                { key: 'add', label: 'Adds', align: 'right', title: 'Points per week added to your optimal lineup', sort: (t) => t.add, render: (t) => <Num value={t.add} digits={2} signed /> },
-                { key: 'cost', label: 'Owner loses', align: 'right', hideBelow: 'sm', title: 'Points per week his own lineup loses without him', sort: (t) => t.ownerCost, render: (t) => (t.ownerId == null ? <span className="text-ff-muted">–</span> : <Num value={t.ownerCost} digits={2} />) },
+                { key: 'add', label: 'Adds', align: 'right', title: 'Points a week he adds to your best lineup', sort: (t) => t.add, render: (t) => <Num value={t.add} digits={2} signed /> },
+                { key: 'cost', label: 'They lose', align: 'right', hideBelow: 'sm', title: 'Points a week his team loses without him', sort: (t) => t.ownerCost, render: (t) => (t.ownerId == null ? <span className="text-ff-muted">–</span> : <Num value={t.ownerCost} digits={2} />) },
                 {
                   key: 'surplus',
-                  label: 'Surplus',
+                  label: 'Net',
                   align: 'right',
-                  title: 'Adds to you minus what his owner loses. Positive: worth more to you than to them.',
+                  title: 'Worth more to you than to them when positive',
                   sort: (t) => t.surplus,
                   render: (t) => (t.ownerId == null ? <span className="text-ff-muted">–</span> : <Num value={t.surplus} digits={2} signed />),
                 },
                 { key: 'play', label: 'Plays', align: 'right', hideBelow: 'md', sort: (t) => data.context[t.id]?.play ?? 1, render: (t) => <span className={(data.context[t.id]?.play ?? 1) < 0.8 ? 'text-ff-neg' : ''}>{pct(data.context[t.id]?.play)}</span> },
-                { key: 'mkt', label: 'Value', align: 'right', hideBelow: 'md', title: 'Points per week above replacement', sort: (t) => t.market, render: (t) => fmt(t.market, 1) },
+                { key: 'mkt', label: 'Value', align: 'right', hideBelow: 'md', title: 'Points a week over a waiver pickup', sort: (t) => t.market, render: (t) => fmt(t.market, 1) },
                 ...(data.playoffWeeks.length
-                  ? [{ key: 'po', label: 'Playoff opp', hideBelow: 'lg' as const, render: (t: (typeof targets)[number]) => <PlayoffSchedule context={data.context[t.id]} weeks={data.playoffWeeks} /> }]
+                  ? [{ key: 'po', label: 'Playoffs', hideBelow: 'lg' as const, render: (t: (typeof targets)[number]) => <PlayoffSchedule context={data.context[t.id]} weeks={data.playoffWeeks} /> }]
                   : []),
-                { key: 'why', label: 'Context', hideBelow: 'lg', render: (t) => <ContextNotes context={data.context[t.id]} players={players} max={3} /> },
+                { key: 'why', label: 'Notes', hideBelow: 'lg', render: (t) => <ContextNotes context={data.context[t.id]} players={players} max={3} /> },
               ]}
             />
           </Panel>
@@ -538,7 +538,7 @@ const TradesView = ({
           {/* On a phone the team-by-team cards come first: the grid of numbers is wider than the screen. */}
           <div className="ff-stack">
           <Panel
-            title={needsView === 'position' ? 'Points per week an average starter would add' : 'Each slot against the league average'}
+            title={needsView === 'position' ? 'What an average starter would add' : 'Each slot vs the league'}
             pad={false}
             actions={
               <Segmented
@@ -572,12 +572,12 @@ const TradesView = ({
                       </span>
                     ),
                   },
-                  { key: 'lineup', label: 'Lineup', align: 'right', title: 'Projected optimal lineup, points per week', sort: (t) => needs[t.rosterId]?.lineup ?? 0, render: (t) => fmt(needs[t.rosterId]?.lineup) },
+                  { key: 'lineup', label: 'Lineup', align: 'right', title: 'Best lineup, projected points a week', sort: (t) => needs[t.rosterId]?.lineup ?? 0, render: (t) => fmt(needs[t.rosterId]?.lineup) },
                   ...positions.map((pos) => ({
                     key: pos,
                     label: pos,
                     align: 'right' as const,
-                    title: `Points per week a league-average starting ${pos} would add`,
+                    title: `Points a week an average ${pos} starter would add`,
                     sort: (t: (typeof analysis.teams)[number]) => needs[t.rosterId]?.byPos[pos] ?? 0,
                     render: (t: (typeof analysis.teams)[number]) => {
                       const v = needs[t.rosterId]?.byPos[pos] ?? 0
@@ -597,7 +597,7 @@ const TradesView = ({
             {needsView === 'position' ? (
               <Disclosure from="md" inset summary="How to read this" className="space-y-2 text-[11.5px] leading-[1.5] text-ff-muted md:border-t md:border-ff-line md:px-3 md:py-2.5">
                 <p className="max-w-[78ch]">
-                  <span className="text-ff-text2">How to read it.</span> Each cell is what a league-average starter at that position would add to the team&apos;s lineup, in points per week, after its flex and the waiver wire. Zero means covered; bigger means that team should pay more to fill it. <span className="text-ff-text2">Lineup</span> is the projected best lineup, points per week.
+                  Each cell is the points a week an average starter at that position would add to the team, after its flex and the waiver wire. Zero means covered. The bigger the number, the more that team should pay.
                 </p>
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5" aria-label="Legend">
                   <span className="inline-flex items-center gap-1.5">
@@ -611,16 +611,16 @@ const TradesView = ({
                   <span className="inline-flex items-center gap-1.5">
                     <Meter value={maxNeed * 0.9} max={maxNeed} width={36} tone="neg" />
                     <span className="text-ff-neg">big hole</span>
-                    <span>(within a third of the league&apos;s largest, {fmt(maxNeed)}/wk)</span>
+                    <span>(near the league&apos;s largest, {fmt(maxNeed)}/wk)</span>
                   </span>
                 </div>
               </Disclosure>
             ) : (
-              <p className="border-t border-ff-line px-3 py-2 text-[11.5px] text-ff-muted">Points per week each slot produces against the league average. Blue above, red below.</p>
+              <p className="border-t border-ff-line px-3 py-2 text-[11.5px] text-ff-muted">Points a week each slot scores against the league average. Blue above, red below.</p>
             )}
           </Panel>
 
-          <Panel title="Biggest needs, team by team" actions={!phone && <span>who to call, and with what</span>} pad={false} className="max-md:order-first">
+          <Panel title="Needs by team" actions={!phone && <span>who to call</span>} pad={false} className="max-md:order-first">
             <div className="grid grid-cols-1 gap-px bg-ff-line/60 sm:grid-cols-2 xl:grid-cols-3">
               {needCards.map((c) => (
                 <div key={c.team.rosterId} className={cx('flex min-w-0 flex-col gap-2 bg-ff-panel px-3 py-2.5', c.mine && 'shadow-[inset_2px_0_0_rgb(var(--ff-accent))]')}>
@@ -638,11 +638,11 @@ const TradesView = ({
                         </span>
                       ))
                     ) : (
-                      <span className="text-[12px] text-ff-muted">No hole worth half a point a week</span>
+                      <span className="text-[12px] text-ff-muted">No real holes</span>
                     )}
                     {c.strong && (
                       <span className="text-[11.5px] text-ff-muted">
-                        · strongest at <span className="font-mono text-ff-text2">{c.strong.slot.replace('SUPER_FLEX', 'SF')}</span> <span className="num text-ff-pos">+{fmt(c.strong.gap)}</span>
+                        strongest at <span className="font-mono text-ff-text2">{c.strong.slot.replace('SUPER_FLEX', 'SF')}</span> <span className="num text-ff-pos">+{fmt(c.strong.gap)}</span>
                       </span>
                     )}
                   </div>
@@ -651,7 +651,7 @@ const TradesView = ({
                       <span className="mr-1 font-mono text-ff-pos" aria-hidden>
                         +
                       </span>
-                      Your bench fits: {players[c.supply.id]?.name} <span className="num text-ff-muted">{c.supply.pos} · {fmt(c.supply.pts)}/wk</span>
+                      From your bench: {players[c.supply.id]?.name} <span className="num text-ff-muted">{c.supply.pos} {fmt(c.supply.pts)}/wk</span>
                     </p>
                   )}
                   {!c.mine && c.ideas > 0 && (
@@ -671,7 +671,7 @@ const TradesView = ({
               <GridFill n={needCards.length} wide="xl" />
             </div>
             <Disclosure from="md" inset summary="What holes mean" className="px-3 py-2 text-[11.5px] text-ff-muted md:border-t md:border-ff-line">
-              Holes: positions worth half a point a week or more, red for the league&apos;s biggest. Strongest: the slot furthest above the league average.
+              A hole is a position where an average starter adds half a point a week or more; red marks the league&apos;s biggest. Strongest is the slot furthest above the league average.
             </Disclosure>
           </Panel>
           </div>
@@ -704,7 +704,7 @@ const TradesView = ({
                 const items = contextReasons(data.context[r.id], players)
                 return items.length ? <Reasons items={items} /> : null
               }}
-              empty="Nothing to flag."
+              empty="No injuries or role changes."
               columns={[
                 {
                   key: 'p',
@@ -715,16 +715,16 @@ const TradesView = ({
                   ),
                 },
                 { key: 'play', label: 'Plays', align: 'right', sort: (r) => data.context[r.id]?.play ?? 1, render: (r) => pct(data.context[r.id]?.play) },
-                { key: 'raw', label: 'Base', align: 'right', hideBelow: 'sm', title: 'Points per week before injury and role adjustments (Sleeper, coming week blended with prop lines)', sort: (r) => data.context[r.id]?.raw ?? 0, render: (r) => fmt(data.context[r.id]?.raw) },
-                { key: 'adj', label: 'Expected', align: 'right', title: 'After chance of playing and teammates’ absences', sort: (r) => data.context[r.id]?.adjusted ?? 0, render: (r) => fmt(data.context[r.id]?.adjusted) },
+                { key: 'raw', label: 'Base', align: 'right', hideBelow: 'sm', title: 'Projected points a week before injuries and role changes', sort: (r) => data.context[r.id]?.raw ?? 0, render: (r) => fmt(data.context[r.id]?.raw) },
+                { key: 'adj', label: 'Now', align: 'right', title: 'Projected after his chance of playing and teammates’ absences', sort: (r) => data.context[r.id]?.adjusted ?? 0, render: (r) => fmt(data.context[r.id]?.adjusted) },
                 {
                   key: 'chg',
-                  label: 'Δ',
+                  label: 'Change',
                   align: 'right',
                   sort: (r) => (data.context[r.id]?.adjusted ?? 0) - (data.context[r.id]?.raw ?? 0),
                   render: (r) => <Num value={(data.context[r.id]?.adjusted ?? 0) - (data.context[r.id]?.raw ?? 0)} signed />,
                 },
-                { key: 'why', label: 'What changed', render: (r) => <ContextNotes context={data.context[r.id]} players={players} max={4} /> },
+                { key: 'why', label: 'Why', render: (r) => <ContextNotes context={data.context[r.id]} players={players} max={4} /> },
               ]}
             />
           </Panel>

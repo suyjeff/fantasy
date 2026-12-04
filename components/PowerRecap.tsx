@@ -1,5 +1,4 @@
 import React, { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
-import { SIM } from '../lib/forecast'
 import { type Odds, type Part, type Reason, type Recap, type RecapGame, type RecapTeam } from '../lib/recap'
 import { useFantasy } from './FantasyContext'
 import { Crown } from './RevealBanner'
@@ -195,7 +194,7 @@ const Focus = ({ recap, team, odds }: { recap: Recap; team: RecapTeam; odds: Rec
             <TeamLabel id={team.rosterId} avatar={28} />
           </div>
           <div className="mt-1 font-mono text-[11px] text-ff-muted">
-            {team.rankBefore === team.rankAfter ? `holds No. ${team.rankAfter}` : `No. ${team.rankBefore} → No. ${team.rankAfter}`} · power {fmt(team.scoreBefore)} → {fmt(team.scoreAfter)}
+            {team.rankBefore === team.rankAfter ? `holds No. ${team.rankAfter}` : `No. ${team.rankBefore} → No. ${team.rankAfter}`}, power {fmt(team.scoreBefore)} → {fmt(team.scoreAfter)}
           </div>
         </div>
         <span className={cx('num text-[26px] leading-none', team.rankAfter === 1 ? 'ff-rv-gold' : 'text-ff-text')}>#{team.rankAfter}</span>
@@ -208,7 +207,7 @@ const Focus = ({ recap, team, odds }: { recap: Recap; team: RecapTeam; odds: Rec
           <dd className="num mt-0.5 text-[15px] text-ff-text">{fmt(team.points)}</dd>
           <dd className="font-mono text-[10.5px] text-ff-muted">
             {team.weekRank ? `${team.weekRank} of ${n}` : '–'}
-            {team.expected != null ? ` · proj ${fmt(team.expected, 0)}` : ''}
+            {team.expected != null ? `, proj ${fmt(team.expected, 0)}` : ''}
           </dd>
         </div>
         <div className="bg-ff-panel px-2.5 py-2">
@@ -234,7 +233,7 @@ const Focus = ({ recap, team, odds }: { recap: Recap; team: RecapTeam; odds: Rec
         <div className="bg-ff-panel px-2.5 py-2">
           <dt className="ff-label">Playoffs</dt>
           <dd className="mt-0.5 text-[15px]">{o ? <OddsMove o={o} className="text-[13px]" /> : <span className="num text-ff-muted">{odds ? '–' : '…'}</span>}</dd>
-          <dd className="font-mono text-[10.5px] text-ff-muted">{team.winProb != null ? `had ${pct(team.winProb)} to win` : 'before → after'}</dd>
+          <dd className="font-mono text-[10.5px] text-ff-muted">{team.winProb != null ? `had ${pct(team.winProb)} to win` : 'odds before and after'}</dd>
         </div>
       </dl>
       {miss && miss.diff >= 3 && (
@@ -242,7 +241,7 @@ const Focus = ({ recap, team, odds }: { recap: Recap; team: RecapTeam; odds: Rec
           <span className={miss.decisive ? 'text-ff-neg' : 'text-ff-text2'}>
             Benched {data.players[miss.sat]?.name ?? miss.sat} ({fmt(miss.satPts)}) for {data.players[miss.started]?.name ?? miss.started} ({fmt(miss.startedPts)})
           </span>
-          {miss.decisive ? ': it decided the game.' : `: ${fmt(miss.diff)} pts.`}
+          {miss.decisive ? '. It cost the game.' : `, ${fmt(miss.diff)} pts left on the bench.`}
         </p>
       )}
     </div>
@@ -280,7 +279,7 @@ const GameRow = ({ g, recap }: { g: RecapGame; recap: Recap }) => {
       </div>
       {upset && (
         <div className="mt-1 font-mono text-[10.5px] text-ff-warn">
-          upset · <TeamLabel id={g.winner!} /> had {chance(g.pWinner)} to win
+          upset: <TeamLabel id={g.winner!} /> had {chance(g.pWinner)} to win
         </div>
       )}
     </li>
@@ -348,8 +347,8 @@ const WeekPanels = ({ recap, at }: { recap: Recap; at: (i: number) => CSSPropert
       <Section title="Awards" style={at(2)} className="ff-rv-rise">
         <div className="grid grid-cols-2 border-l border-t border-ff-line lg:grid-cols-3">
           {a.high && <Award label="Top score" value={fmt(a.high.pts)} who={<TeamLabel id={a.high.rosterId} avatar={18} />} tone="gold" />}
-          {a.sharpest && <Award label="Sharpest lineup" value={pct(a.sharpest.accuracy)} unit="of best" who={<TeamLabel id={a.sharpest.rosterId} avatar={18} />} note="points played of points possible" />}
-          {a.ceiling && <Award label="Best possible lineup" value={fmt(a.ceiling.pts)} who={<TeamLabel id={a.ceiling.rosterId} avatar={18} />} note="most in the roster" />}
+          {a.sharpest && <Award label="Sharpest lineup" value={pct(a.sharpest.accuracy)} who={<TeamLabel id={a.sharpest.rosterId} avatar={18} />} note="of the most it could have scored" />}
+          {a.ceiling && <Award label="Best possible lineup" value={fmt(a.ceiling.pts)} who={<TeamLabel id={a.ceiling.rosterId} avatar={18} />} note="most points on the roster" />}
           {a.bench && <Award label="Most left on the bench" value={fmt(a.bench.pts)} who={<TeamLabel id={a.bench.rosterId} avatar={18} />} tone="neg" />}
           {a.closest && (
             <Award
@@ -394,7 +393,7 @@ const WeekPanels = ({ recap, at }: { recap: Recap; at: (i: number) => CSSPropert
                   <span className="block truncate text-[13px] text-ff-text">{name(s.id)}</span>
                   <span className="block truncate font-mono text-[10.5px] text-ff-muted">
                     <TeamLabel id={s.owner} />
-                    {!s.started && <span className="text-ff-warn"> · on the bench</span>}
+                    {!s.started && <span className="text-ff-warn">, on the bench</span>}
                   </span>
                 </span>
                 <span className="num text-[15px] text-ff-text">{fmt(s.pts)}</span>
@@ -453,7 +452,7 @@ const PlayoffPanel = ({ recap, odds, at }: { recap: Recap; odds: Record<number, 
   const swing = [...rows].sort((x, y) => Math.abs(y.o.after.playoffs - y.o.before.playoffs) - Math.abs(x.o.after.playoffs - x.o.before.playoffs))[0]
   const news = rows.filter((r) => r.o.after.clinch && r.o.after.clinch !== r.o.before.clinch)
   return (
-    <Section title="Playoff picture" aside={`top ${cut} · the forecast's ${SIM.sims.toLocaleString()} seasons`} style={at(5)} className="ff-rv-rise">
+    <Section title="Playoff picture" aside={`top ${cut} make it`} style={at(5)} className="ff-rv-rise">
       {(swing || news.length > 0) && (
         <div className="mb-3 space-y-1 text-[12.5px] leading-snug text-ff-text2">
           {news.map((r) => (
@@ -488,7 +487,7 @@ const PlayoffPanel = ({ recap, odds, at }: { recap: Recap; odds: Record<number, 
           )
         })}
       </ul>
-      {cut > 0 && <p className="mt-2 font-mono text-[10.5px] text-ff-muted">dashed rule: the playoff line · tick: odds before the week</p>}
+      {cut > 0 && <p className="mt-2 font-mono text-[10.5px] text-ff-muted">dashed line: playoff cut. tick: odds before the week</p>}
     </Section>
   )
 }
@@ -576,8 +575,7 @@ const PowerRecap = ({
   )
   const footnote = (
     <p className={cx('px-3 py-3 font-mono text-[10.5px] leading-relaxed text-ff-muted', entering && 'ff-rv-in')} style={at(0)}>
-      The composite power ranking (Power → Composite). Power is the chance to beat an average team in a week. Last week&apos;s rank reads results through week {recap.week - 1} and each roster as set for week {recap.week}; this
-      week&apos;s adds week {recap.week}&apos;s results and rosters as they stand now.
+      Power is the chance to beat an average team in a week. Last week&apos;s rank counts results through week {recap.week - 1}; this week&apos;s adds week {recap.week}&apos;s results and current rosters.
     </p>
   )
   const listHead = (

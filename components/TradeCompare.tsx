@@ -11,7 +11,7 @@ import { acceptOf, headline, useDealReader } from './TradeBuilder'
 import { useLeverages, useTradeSides } from './TradeCard'
 import PlayerName from './PlayerName'
 import { Disclosure } from './Disclosure'
-import { BuildIcon, TradeIcon } from './icons'
+import { BuildIcon, ChevronIcon, TradeIcon } from './icons'
 import { SlotKey, useCompare } from './useCompare'
 import { ShareTradeButton } from './TradeShare'
 import { Avatar, Button, Chip, PlayerAvatar, cx, fmt, fmtSigned, isOut, pct, usePhone } from './ui'
@@ -498,7 +498,7 @@ const CompareView = ({ onSuggested }: { onSuggested: () => void }) => {
         </span>
         <p className="text-[14px] font-medium text-ff-text">Compare trades side by side</p>
         <p className="mx-auto mt-1 max-w-[440px] text-[13px] leading-relaxed text-ff-muted">
-          Put up to four trades next to each other and see which one to make: what each does for your lineup and your playoff odds, its value, and how likely it is to be accepted. Add a trade with{' '}
+          Line up to four trades and see which to send. Add one with{' '}
           <span className="text-ff-text2">Compare</span> in the builder or on a suggested trade.
         </p>
         <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
@@ -607,13 +607,13 @@ const CompareView = ({ onSuggested }: { onSuggested: () => void }) => {
       out.push({
         text: `helps ${mine.weeksBetter} week${mine.weeksBetter === 1 ? '' : 's'}`,
         tone: 'warn',
-        title: 'Better in one week at most: a bye patch, not an upgrade',
+        title: 'Better in one week at most: a bye fill, not an upgrade',
       })
     if (mine.cuts.length)
       out.push({
-        text: `you cut ${mine.cuts.map((id) => data.players[id]?.name.split(' ').slice(-1)[0] ?? id).join(', ')}`,
+        text: `you drop ${mine.cuts.map((id) => data.players[id]?.name.split(' ').slice(-1)[0] ?? id).join(', ')}`,
         tone: 'neutral',
-        title: 'Players you would drop to stay under the roster limit',
+        title: 'Players you’d drop to stay under the roster limit',
       })
     for (const s of col.read?.sides ?? []) for (const p of s.problems) out.push({ text: p, tone: 'neg' })
     if (!out.length) return <span className="text-[12px] text-ff-muted">None</span>
@@ -634,7 +634,7 @@ const CompareView = ({ onSuggested }: { onSuggested: () => void }) => {
     {
       key: 'lineup',
       label: 'For your lineup',
-      hint: 'Points per week added to your best lineup, averaged over the weeks left; FAAB counted when it moves',
+      hint: 'Points a week added to your best lineup, rest of season, FAAB included',
       best: best.lineup,
       cell: (col, i) => {
         const wait = cellWait(col)
@@ -648,7 +648,7 @@ const CompareView = ({ onSuggested }: { onSuggested: () => void }) => {
             unit="/wk"
             tone={toneOf(v)}
             best={best.lineup.includes(i) ? 'most' : null}
-            sub={m.faab ? `${fmtSigned(m.net.low, 1)} to ${fmtSigned(m.net.high, 1)} w/ FAAB` : ds.length > 1 ? `wk ${fmtSigned(Math.min(...ds), 1)} to ${fmtSigned(Math.max(...ds), 1)}` : null}
+            sub={m.faab ? `${fmtSigned(m.net.low, 1)} to ${fmtSigned(m.net.high, 1)} with FAAB` : ds.length > 1 ? `${fmtSigned(Math.min(...ds), 1)} to ${fmtSigned(Math.max(...ds), 1)} by week` : null}
           />
         )
       },
@@ -656,55 +656,54 @@ const CompareView = ({ onSuggested }: { onSuggested: () => void }) => {
     {
       key: 'weeks',
       label: 'Weeks better',
-      hint: 'Weeks of those left in which your lineup comes out ahead',
+      hint: 'Weeks left in which your lineup comes out ahead',
       best: best.weeks,
       cell: (col, i) => cellWait(col) ?? <Figure value={String(col.mine!.weeksBetter)} unit={`of ${col.mine!.perWeek.length}`} best={best.weeks.includes(i) ? 'most' : null} />,
     },
     {
       key: 'playoffs',
       label: 'Playoff odds',
-      hint: 'Change in your playoff odds: the same simulated seasons, before and after',
+      hint: 'Change in your playoff odds',
       best: best.playoffs,
       cell: (col, i) => {
         if (col.out) return <Dash sub="out of date" />
         if (!col.two) return <Dash sub="two-team trades only" />
-        if (col.lev === undefined) return <Wait sub="simulating" />
+        if (col.lev === undefined) return <Wait sub="working…" />
         if (!col.lev) return <Dash sub="no projections" />
         const v = col.lev.me.playoffs * 100
         return (
           <Figure
-            value={fmtSigned(v, 1)}
-            unit="pt"
+            value={`${fmtSigned(v, 1)}%`}
             tone={toneOf(v, 0.2)}
             best={best.playoffs.includes(i) ? 'best' : null}
-            sub={Math.abs(col.lev.me.title) >= 0.0005 ? `title ${fmtSigned(col.lev.me.title * 100, 1)}pt` : 'title odds unchanged'}
+            sub={Math.abs(col.lev.me.title) >= 0.0005 ? `title ${fmtSigned(col.lev.me.title * 100, 1)}%` : 'title odds same'}
           />
         )
       },
     },
     {
       key: 'ask',
-      label: 'Value: your ask',
-      hint: 'Trade value you take minus what you send, as managers price players. Positive: you ask for a premium',
+      label: 'Your ask',
+      hint: 'Trade value you get minus what you send, as managers see it. Positive means you’re asking for more',
       best: best.ask,
       cell: (col, i) => cellWait(col) ?? <Figure value={fmtSigned(col.mine!.value, 1)} unit="/wk" best={best.ask.includes(i) ? 'most' : null} />,
     },
     {
       key: 'consensus',
-      label: 'Value: consensus',
-      hint: 'What you come out with in FantasyPros consensus value, priced the same way',
+      label: 'To experts',
+      hint: 'What you come out with by expert rankings',
       best: best.consensus,
       cell: (col, i) => {
         const wait = cellWait(col)
         if (wait) return wait
         const v = consensusOf(col)
-        return v == null ? <Dash sub="no consensus ranks" /> : <Figure value={fmtSigned(v, 1)} unit="/wk" best={best.consensus.includes(i) ? 'most' : null} />
+        return v == null ? <Dash sub="no expert ranks" /> : <Figure value={fmtSigned(v, 1)} unit="/wk" best={best.consensus.includes(i) ? 'most' : null} />
       },
     },
     {
       key: 'odds',
-      label: anyMany ? 'Would they? / all say yes' : 'Would they?',
-      hint: 'How likely they are to say yes: their gain, how the deal looks by consensus, and how they trade. With more than one other team, every one of them saying yes',
+      label: anyMany ? 'Would they all?' : 'Would they?',
+      hint: 'Chance they say yes; with more than one other team, that every one does',
       best: best.odds,
       cell: (col, i) => {
         const wait = cellWait(col)
@@ -724,7 +723,7 @@ const CompareView = ({ onSuggested }: { onSuggested: () => void }) => {
     {
       key: 'starters',
       label: 'Your starters',
-      hint: 'Who comes into and leaves your best lineup on an average week',
+      hint: 'Who joins and leaves your best lineup in a typical week',
       cell: (col) => {
         if (col.out) return <span className="text-[12px] text-ff-muted">–</span>
         if (!col.mine) return <span className="text-[12px] text-ff-muted">–</span>
@@ -739,7 +738,7 @@ const CompareView = ({ onSuggested }: { onSuggested: () => void }) => {
                   {x.kind === 'in' || x.kind === 'filled' ? '+' : x.kind === 'bench' ? '·' : '−'}
                 </span>
                 <span className="min-w-0 text-ff-text">
-                  {x.kind === 'filled' ? `fills the hole at ${x.slot}` : x.kind === 'hole' ? `leaves ${x.slot} to the wire` : nm(x.id)}
+                  {x.kind === 'filled' ? `fills the hole at ${x.slot}` : x.kind === 'hole' ? `leaves ${x.slot} to waivers` : nm(x.id)}
                   <span className="sr-only">{x.kind === 'in' ? ' starts' : x.kind === 'out' ? ' leaves the lineup' : x.kind === 'bench' ? ' to your bench' : ''}</span>
                 </span>
                 {x.id && (
@@ -756,7 +755,7 @@ const CompareView = ({ onSuggested }: { onSuggested: () => void }) => {
     {
       key: 'flags',
       label: 'Flags',
-      hint: 'Injuries, buy-low or sell-high timing, players you would cut, and anything wrong with the deal',
+      hint: 'Injuries, buy-low or sell-high timing, players you’d drop, and anything wrong with the deal',
       cell: flags,
     },
   ]
@@ -782,9 +781,9 @@ const CompareView = ({ onSuggested }: { onSuggested: () => void }) => {
           <span className="min-w-0 [overflow-wrap:anywhere]">with {col.partners.map(nameOf).join(' + ')}</span>
         </div>
         <div className="flex min-w-0 flex-wrap items-center gap-1.5 font-mono text-[10.5px] text-ff-muted">
-          <span>{many ? `${col.item.deal.teams.length}-team · ${moves.length} players` : `${out}-for-${back}`}</span>
+          <span>{many ? `${col.item.deal.teams.length}-team, ${moves.length} players` : `${out}-for-${back}`}</span>
           {col.out && <span className="border border-ff-warn/40 bg-ff-warn/10 px-1 leading-[16px] text-ff-warn">out of date</span>}
-          {best.lineup.includes(i) && best.odds.includes(i) && <span className="text-ff-pos">· top pick</span>}
+          {best.lineup.includes(i) && best.odds.includes(i) && <span className="text-ff-pos">top pick</span>}
         </div>
       </div>
     )
@@ -796,17 +795,17 @@ const CompareView = ({ onSuggested }: { onSuggested: () => void }) => {
         variant={col.out ? 'aqua' : 'outline'}
         className={cx('w-full', col.out && 'ff-aqua-soft')}
         onClick={() => openIn(col.item.deal)}
-        title={col.out ? 'Open it in the builder to change what can no longer be done' : 'Open this trade in the builder'}
+        title={col.out ? 'Fix what changed in the builder' : 'Open this trade in the builder'}
       >
         <BuildIcon size={12} />
         {col.out ? 'Open to fix' : 'Open in builder'}
       </Button>
       <div className="flex gap-1">
         <IconBtn label={`Move trade ${col.letter} left`} onClick={() => c.move(col.item.id, -1)} disabled={i === 0}>
-          ←
+          <ChevronIcon dir="left" size={11} />
         </IconBtn>
         <IconBtn label={`Move trade ${col.letter} right`} onClick={() => c.move(col.item.id, 1)} disabled={i === n - 1}>
-          →
+          <ChevronIcon dir="right" size={11} />
         </IconBtn>
         <ShareTradeButton deal={col.item.deal} variant="cell" label={`Share trade ${col.letter}`} />
         <IconBtn label={`Remove trade ${col.letter} from compare`} onClick={() => c.remove(col.item.id)} danger>
@@ -872,7 +871,7 @@ const CompareView = ({ onSuggested }: { onSuggested: () => void }) => {
           </li>
         ))}
       </ul>
-      <p className="mt-2 text-[12px] leading-snug text-ff-muted">Its figures are left out until it is fixed: open it in the builder to change it, or remove it.</p>
+      <p className="mt-2 text-[12px] leading-snug text-ff-muted">No numbers until it&apos;s fixed. Open it in the builder, or remove it.</p>
     </div>
   )
 
@@ -943,7 +942,7 @@ const CompareView = ({ onSuggested }: { onSuggested: () => void }) => {
                   <span aria-hidden className="flex h-9 w-9 items-center justify-center border border-dashed border-ff-line2 text-ff-muted">
                     +
                   </span>
-                  <p className="max-w-[200px] text-[12.5px] leading-snug text-ff-muted">Add another trade: from the builder, or Compare on a suggested trade.</p>
+                  <p className="max-w-[200px] text-[12.5px] leading-snug text-ff-muted">Add a trade from the builder or a suggested trade.</p>
                   <div className="flex flex-col gap-1.5">
                     {dock && (
                       <Button size="sm" onClick={() => dock.open()}>
@@ -952,7 +951,7 @@ const CompareView = ({ onSuggested }: { onSuggested: () => void }) => {
                       </Button>
                     )}
                     <Button size="sm" variant="ghost" onClick={onSuggested}>
-                      Suggested trades →
+                      Suggested trades <ChevronIcon dir="right" size={10} />
                     </Button>
                   </div>
                 </div>
@@ -985,7 +984,7 @@ const CompareView = ({ onSuggested }: { onSuggested: () => void }) => {
             </Button>
           )}
           <Button size="sm" variant="ghost" onClick={onSuggested}>
-            Suggested →
+            Suggested <ChevronIcon dir="right" size={10} />
           </Button>
         </div>
       )}
@@ -1048,9 +1047,8 @@ const CompareView = ({ onSuggested }: { onSuggested: () => void }) => {
       )}
 
       <Disclosure from="md" summary="How trades are compared" className="text-[11.5px] leading-relaxed text-ff-muted">
-        Each trade is priced afresh from today&apos;s projections, as the builder prices it: your best lineup week by week before and after, value as managers price players, and how likely the other
-        side is to say yes. Playoff odds come from the same simulated seasons before and after, for two-team trades. <span className="text-ff-pos">▲</span> marks the best in each row. A trade whose
-        players have since moved, or whose FAAB is more than is left to pay with, is out of date: open it to fix it.
+        Each trade is priced on today&apos;s projections, the same way the builder prices it. Playoff odds show for two-team trades only. <span className="text-ff-pos">▲</span> marks the best in each row. A trade
+        goes out of date when a player in it moves or its FAAB is more than is left; open it to fix it.
         {/* What each row measures: the row names carry it as a tooltip too, which a finger or a keyboard never sees. */}
         <dl className="mt-2 grid gap-x-4 gap-y-1 sm:grid-cols-[max-content_minmax(0,1fr)]">
           {rows

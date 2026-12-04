@@ -10,6 +10,7 @@ import { boxScore, type WeekNow, useWeekNow } from './useWeekNow'
 import { useBroadcasts } from './useBroadcasts'
 import { teamColor, teamLogo } from '../lib/nfl'
 import { Callout } from './Callout'
+import { ChevronIcon } from './icons'
 
 /** One league starter in the game: who has him, what he projects or scored, his range and what rides on him. */
 const Row = ({ p, max, me, opp, now }: { p: SlatePlayer; max: number; me: number | null; opp: number | null; now: WeekNow }) => {
@@ -26,8 +27,8 @@ const Row = ({ p, max, me, opp, now }: { p: SlatePlayer; max: number; me: number
       <WeekScore s={w} short pre={`${fmt(p.low, 0)}–${fmt(p.high, 0)}`} className="text-[13px]" />
       <span className="flex w-[92px] flex-col items-end gap-0.5">
         <RangeBar p={p} max={max} />
-        <span className="num text-[10.5px] text-ff-text2" title="How far his game moves his manager's win odds">
-          {p.realized != null ? pts(p.realized, true) : `±${pts(p.swing / 2)}`} <span className="text-ff-muted">win</span>
+        <span className="num text-[10.5px] text-ff-text2" title={p.realized != null ? "What his game did to his team's win odds" : "How far his game can move his team's win odds"}>
+          {p.realized != null ? pts(p.realized, true) : `±${pts(p.swing / 2)}`}%
         </span>
       </span>
     </li>
@@ -48,9 +49,9 @@ const GameSheet = ({ gameKey }: { gameKey: string }) => {
   if (!g)
     return (
       <SheetContent>
-        <SheetHeader title={gameKey.split(':')[1]?.replace('@', ' @ ') ?? 'Game'} eyebrow={<span>not on this week&apos;s slate</span>} />
+        <SheetHeader title={gameKey.split(':')[1]?.replace('@', ' @ ') ?? 'Game'} eyebrow={<span>not this week</span>} />
         <div className="border-t border-ff-line px-4 py-4">
-          <Callout kind="instruction">This game is not in the current week. Open it from Gameday instead.</Callout>
+          <Callout kind="instruction">This game isn&apos;t in the current week. This week&apos;s games are on Gameday.</Callout>
         </div>
       </SheetContent>
     )
@@ -79,8 +80,6 @@ const GameSheet = ({ gameKey }: { gameKey: string }) => {
           <header className="flex items-start gap-3 px-4 pb-3 pt-3">
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-1.5 font-mono text-[11px] text-ff-muted">
-                <span>wk {g.week}</span>
-                <span aria-hidden>·</span>
                 {g.final || g.live ? <ScoreState kind={g.final ? 'final' : 'live'} clock={now.clockOf(g)} /> : <span>{dayOf(g.date)}</span>}
                 {cast?.networks.length ? (
                   <>
@@ -90,7 +89,7 @@ const GameSheet = ({ gameKey }: { gameKey: string }) => {
                     </span>
                   </>
                 ) : null}
-                {mine?.games[0]?.key === g.key && <Badge tone="accent">decides your week</Badge>}
+                {mine?.games[0]?.key === g.key && <Badge tone="accent">your biggest game</Badge>}
               </div>
             </div>
             <SheetClose />
@@ -106,7 +105,9 @@ const GameSheet = ({ gameKey }: { gameKey: string }) => {
                     {played ? (
                       <span className="num block text-[15px] text-ff-text">{i === 0 ? board!.us : board!.them}</span>
                     ) : (
-                      <span className="num block text-[11px] text-ff-muted">{total(i === 0 ? g.totals.away : g.totals.home)} proj</span>
+                      <span className="num block text-[11px] text-ff-muted" title={`Projected, from ${source}`}>
+                        {total(i === 0 ? g.totals.away : g.totals.home)} proj
+                      </span>
                     )}
                   </span>
                 </span>
@@ -115,29 +116,18 @@ const GameSheet = ({ gameKey }: { gameKey: string }) => {
           </div>
 
           <SheetBody>
-            <p className="border-t border-ff-line px-4 py-3 text-[12.5px] leading-[1.5] text-ff-text2">
-              <span className="num text-ff-text">{g.players.length}</span> league starter{g.players.length === 1 ? '' : 's'} in it; totals from {source}.{' '}
-              {g.final ? (
-                <>Final. Rows show what each starter scored against his projection and what that did to his manager&apos;s week.</>
-              ) : (
-                <>
-                  Moves win odds <span className="num text-ff-text">±{pts(g.swing / 2)}</span> across the league&apos;s matchups
-                  {forMe ? (
-                    <>
-                      , and yours <span className="num text-ff-text">±{pts(forMe.swing / 2)}</span>
-                    </>
-                  ) : null}
-                  .
-                </>
-              )}
-            </p>
+            {!g.final && forMe ? (
+              <p className="border-t border-ff-line px-4 py-3 text-[12.5px] leading-[1.5] text-ff-text2">
+                This game can move your win odds <span className="num text-ff-text">±{pts(forMe.swing / 2)}%</span>.
+              </p>
+            ) : null}
 
             {g.players.length === 0 ? (
               <p className="border-t border-ff-line px-4 py-3 text-[12.5px] text-ff-muted">No one in this league starts a player in this game.</p>
             ) : (
               [g.away, g.home].map((team) =>
                 side(team).length ? (
-                  <SheetSection key={team} title={team} aside={`${side(team).length} league starter${side(team).length === 1 ? '' : 's'}`}>
+                  <SheetSection key={team} title={team} aside={`${side(team).length} ${side(team).length === 1 ? 'starter' : 'starters'}`}>
                     <ul className="divide-y divide-ff-line/60 border-l-2 pl-2.5" style={{ borderLeftColor: teamColor(team) }}>
                       {side(team).map((p) => (
                         <Row key={p.id} p={p} max={max} me={me} opp={opp} now={now} />
@@ -150,16 +140,17 @@ const GameSheet = ({ gameKey }: { gameKey: string }) => {
           </SheetBody>
 
           <footer className="flex shrink-0 items-center justify-between gap-3 border-t border-ff-line px-4 py-2.5">
-            <span className="min-w-0 truncate text-[11.5px] text-ff-muted">Ranges are each starter&apos;s 20th to 80th percentile game.</span>
+            <span className="min-w-0 truncate text-[11.5px] text-ff-muted">Bars show each starter&apos;s likely range.</span>
             <button
               type="button"
               onClick={() => {
                 close()
                 go('slate', 'week')
               }}
-              className="shrink-0 font-mono text-[11px] text-ff-text2 hover:text-ff-text"
+              className="inline-flex shrink-0 items-center gap-1 font-mono text-[11px] text-ff-text2 hover:text-ff-text"
             >
-              Your week →
+              Your week
+              <ChevronIcon dir="right" size={10} />
             </button>
           </footer>
         </>

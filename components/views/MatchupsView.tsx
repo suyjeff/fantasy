@@ -44,7 +44,7 @@ const Row = ({ m, surname, open }: { m: MatchupRead; surname: (id: string) => st
         {(m.close || by) && (
           <div className="flex items-center gap-1.5 text-[11px] text-ff-muted">
             {m.close && <Badge tone="warn">close</Badge>}
-            <span className="truncate">{by ? (m.deciders.length ? `on ${by}` : by) : ''}</span>
+            <span className="truncate">{by ? (m.deciders.length ? `Hinges on ${by}` : by) : ''}</span>
           </div>
         )}
       </div>
@@ -68,7 +68,7 @@ const Row = ({ m, surname, open }: { m: MatchupRead; surname: (id: string) => st
         </span>
         <span className="hidden min-w-0 items-center gap-1.5 truncate pl-2 text-[11.5px] text-ff-muted lg:flex">
           {m.close && <Badge tone="warn">close</Badge>}
-          <span className="truncate">{by ? (m.deciders.length ? `on ${by}` : by) : ''}</span>
+          <span className="truncate">{by ? (m.deciders.length ? `Hinges on ${by}` : by) : ''}</span>
         </span>
       </div>
     </li>
@@ -102,7 +102,7 @@ const Card = ({ m, mine, surname, open }: { m: MatchupRead; mine: boolean; surna
       {line('b')}
       <div className="flex min-h-[18px] items-center gap-1.5 text-[11px] text-ff-muted">
         {m.close && <Badge tone="warn">close</Badge>}
-        <span className="truncate">{by ? (m.deciders.length ? `Decided by ${by}` : by) : ''}</span>
+        <span className="truncate">{by ? (m.deciders.length ? `Hinges on ${by}` : by) : ''}</span>
       </div>
     </li>
   )
@@ -139,7 +139,7 @@ const MatchupsView = () => {
       <>
         <PageHeader title="Matchups" />
         <div className="ff-page-body">
-          <Empty title="No matchups this week">They show here once {providerName(data.provider)} sets the week&apos;s pairings during the regular season.</Empty>
+          <Empty title="No matchups this week">They appear once {providerName(data.provider)} sets the week&apos;s pairings.</Empty>
         </div>
       </>
     )
@@ -209,12 +209,7 @@ const MatchupsView = () => {
             </ul>
           )}
           <p className="border-t border-ff-line px-3 py-2 text-[11.5px] text-ff-muted">
-            Closest first.
-            <span className="max-sm:hidden">
-              {' '}
-              {started ? 'Scores so far; a game under way counts half its projection still to come. ' : 'Projected scores. '}
-              &ldquo;Close&rdquo; means the expected margin is inside a normal week&apos;s swing.
-            </span>
+            Closest games first. A close one could go either way on an ordinary week.
           </p>
         </Panel>
       </div>

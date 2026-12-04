@@ -156,7 +156,7 @@ describe('the trade read with momentum', () => {
     expect(high.index).toBeLessThan(plain.index)
     // The move is the player's value at his new price, never more.
     expect(plain.perceivedAsk! - low.perceivedAsk!).toBeCloseTo(starValue(6) - starValue(6 * 0.88), 2)
-    expect(low.signals[0]).toEqual({ text: 'T down week: 4.0 vs 14.0 expected, buy low', tone: 'pos' })
+    expect(low.signals[0]).toEqual({ text: 'T down week: 4.0 vs 14.0 projected, buy low', tone: 'pos' })
     expect(high.signals[0].tone).toBe('neg')
   })
 

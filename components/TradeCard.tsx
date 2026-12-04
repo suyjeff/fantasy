@@ -17,7 +17,7 @@ import { formText } from '../lib/momentum'
 import { lastName } from '../lib/names'
 import { streakText } from '../lib/power'
 import { GRADE_LABEL, WHY_LABEL, ideaKey, type Grade, type GradeWhy } from '../lib/grades'
-import { Avatar, Badge, Button, Chip, Figure, PlayerAvatar, Segmented, WeekBars, cx, fmtSigned, isOut, pct, simOdds } from './ui'
+import { Avatar, Badge, Button, Chip, Figure, PlayerAvatar, Segmented, WeekBars, cx, fmtSigned, isOut, pct } from './ui'
 
 export const SHAPE_LABEL: Record<TradeIdea['shape'], string> = {
   'one-for-one': 'Straight swap',
@@ -55,7 +55,7 @@ const PlayerLine = ({ id, data, analysis, notes, side }: { id: string; data: Lea
           {moment && (
             <span
               className="shrink-0 cursor-help font-mono text-[9.5px] font-semibold uppercase text-ff-pos"
-              title={`${formText(moment)[0].toUpperCase()}${formText(moment).slice(1)}. ${moment.kind === 'buy-low' ? 'His outlook holds, but the room prices him off it' : 'His outlook has not moved, but the room prices him off it'}.`}
+              title={`${formText(moment)[0].toUpperCase()}${formText(moment).slice(1)}. ${moment.kind === 'buy-low' ? 'His projection holds, but managers rate him lower' : 'His projection hasn’t moved, but managers rate him higher'}.`}
             >
               {moment.kind === 'buy-low' ? 'buy low' : 'sell high'}
             </span>
@@ -65,13 +65,13 @@ const PlayerLine = ({ id, data, analysis, notes, side }: { id: string; data: Lea
           <span className="font-semibold text-ff-text2">{p?.pos}</span>
           <span>{p?.team ?? 'FA'}</span>
           {ecr?.posRank != null && (
-            <span title="FantasyPros consensus rank, rest of season">
-              · ecr {p?.pos}
+            <span title="Experts' rank, rest of season">
+              experts {p?.pos}
               {Math.round(ecr.posRank)}
             </span>
           )}
           {play != null && play < 0.85 && (
-            <span className={cx('px-1', play < 0.75 ? 'bg-ff-neg/10 text-ff-neg' : 'bg-ff-warn/10 text-ff-warn')} title="Chance he plays in a given week, from his status and history">
+            <span className={cx('px-1', play < 0.75 ? 'bg-ff-neg/10 text-ff-neg' : 'bg-ff-warn/10 text-ff-warn')} title="Chance he plays in a given week">
               plays {pct(play)}
             </span>
           )}
@@ -83,7 +83,7 @@ const PlayerLine = ({ id, data, analysis, notes, side }: { id: string; data: Lea
           </div>
         ) : null}
       </div>
-      <Figure value={perWeek != null ? perWeek.toFixed(1) : '–'} unit="/wk" className="shrink-0" title="Expected points per week over the horizon" />
+      <Figure value={perWeek != null ? perWeek.toFixed(1) : '–'} unit="/wk" className="shrink-0" title="Projected points a week, rest of season" />
     </div>
   )
 }
@@ -345,16 +345,15 @@ const TradeCard = ({
   const lev = useLeverage(idea)
   // The deal as the builder and the comparison hold it.
   const asDeal = useMemo(() => (analysis.myRosterId != null ? dealFromIdea(analysis.myRosterId, idea.partnerId, idea.give, idea.get) : null), [analysis.myRosterId, idea])
-  const odds = models.forecast?.sim[idea.partnerId]
   const mood = models.momentum.teams[idea.partnerId]
   const need = analysis.needs[idea.partnerId]?.worstPos
 
   // Why they would (or would not) say yes, strongest first: what the deal does for them, then who they are.
   const signals: Signal[] = []
-  if (idea.fills) signals.push({ text: `fills their ${idea.fills.slot} ${idea.fills.before.toFixed(1)} → ${idea.fills.after.toFixed(1)}`, tone: 'pos' })
+  if (idea.fills) signals.push({ text: `fills their ${idea.fills.slot} hole, ${idea.fills.before.toFixed(1)} to ${idea.fills.after.toFixed(1)}`, tone: 'pos' })
   if (idea.theirGain >= 0.25) signals.push({ text: `they gain ${idea.theirGain.toFixed(1)}/wk`, tone: 'pos' })
   else if (idea.theirGain <= -0.25) signals.push({ text: `they lose ${Math.abs(idea.theirGain).toFixed(1)}/wk`, tone: 'neg' })
-  if (lev && Math.abs(lev.partner.playoffs) >= 0.005) signals.push({ text: `their playoff odds ${pt(lev.partner.playoffs)}pt`, tone: lev.partner.playoffs > 0 ? 'pos' : 'neg' })
+  if (lev && Math.abs(lev.partner.playoffs) >= 0.005) signals.push({ text: `their playoff odds ${pt(lev.partner.playoffs)}%`, tone: lev.partner.playoffs > 0 ? 'pos' : 'neg' })
   signals.push(...read.signals)
   const shown = open ? signals : signals.slice(0, 3)
   const tone = bandTone(read.band)
@@ -388,11 +387,10 @@ const TradeCard = ({
             )}
             {mood && mood.urgency !== 0 && (
               <span className={mood.streak > 0 ? 'text-ff-pos' : 'text-ff-neg'} title={mood.text ?? undefined}>
-                {' · '}
+                {', '}
                 {streakText(mood.streak)}
               </span>
             )}
-            {odds && <span>{` · PO ${simOdds(odds, 'playoffs')}`}</span>}
             {need && <span>{` · needs ${need}`}</span>}
           </div>
         </div>
@@ -406,18 +404,18 @@ const TradeCard = ({
       <div className="ff-tcard-sides grid flex-1 grid-cols-1">
         {/* Switching options swaps what you send: the column fades in afresh, so the change is seen where it happens. */}
         <div key={v} className={cx('min-w-0 border-b border-ff-line px-3 pb-1.5 pt-2', versions.length > 1 && 'ff-fade-in')}>
-          <div className="ff-label">You send{versions.length > 1 && <span className="normal-case tracking-normal text-ff-accent">{` · option ${v + 1}`}</span>}</div>
+          <div className="ff-label">You send{versions.length > 1 && <span className="normal-case tracking-normal text-ff-accent">{`, option ${v + 1}`}</span>}</div>
           {idea.give.map((id) => (
             <PlayerLine key={id} id={id} data={data} analysis={analysis} side="give" />
           ))}
           {read.faab != null && models.faab && data.tradeFaab && (
-            <div className="flex items-center gap-2.5 py-1.5" title="Sleeper trades can carry FAAB. This much makes the deal read as fair to them without giving up another player.">
+            <div className="flex items-center gap-2.5 py-1.5" title="FAAB that makes the deal fair to them without adding a player">
               <span aria-hidden className="flex h-[34px] w-[34px] shrink-0 items-center justify-center border border-ff-line bg-ff-sunken font-mono text-[13px] text-ff-text2">
                 $
               </span>
               <div className="min-w-0 flex-1 leading-tight">
                 <div className="num text-[13.5px] font-medium text-ff-text">${read.faab} FAAB</div>
-                <div className="truncate font-mono text-[10.5px] text-ff-muted">evens it for them · you have ${models.faab.remaining[analysis.myRosterId ?? -1] ?? 0}</div>
+                <div className="truncate font-mono text-[10.5px] text-ff-muted">evens it; you have ${models.faab.remaining[analysis.myRosterId ?? -1] ?? 0}</div>
               </div>
             </div>
           )}
@@ -448,22 +446,21 @@ const TradeCard = ({
                 </span>
               </span>
             }
-            title="Points per week added to your best lineup, averaged over the horizon"
+            title="Points a week added to your best lineup, rest of season"
           />
         </div>
         <div className={cx('min-w-0 px-3 py-2.5', WASH[playoffTone ?? 'none'])}>
           <Figure
             label="Playoffs"
             size="lg"
-            value={lev === null ? '–' : pt(lev?.me.playoffs)}
-            unit={lev ? 'pt' : undefined}
+            value={lev === null ? '–' : lev ? `${pt(lev.me.playoffs)}%` : pt(undefined)}
             tone={playoffTone}
-            sub={lev ? (Math.abs(lev.me.title) >= 0.0005 ? `title ${pt(lev.me.title)}pt` : 'title odds unchanged') : lev === null ? 'no projections' : 'simulating'}
-            title="Change in your playoff odds: the same simulated seasons, before and after"
+            sub={lev ? (Math.abs(lev.me.title) >= 0.0005 ? `title ${pt(lev.me.title)}%` : 'title odds same') : lev === null ? 'no projections' : 'working…'}
+            title="Change in your playoff odds"
           />
         </div>
-        <div className={cx('min-w-0 px-3 py-2.5', WASH[tone])} title={`Yes-odds ${read.index}/100: their gain, how the deal looks by consensus, and how they trade`}>
-          <div className="ff-label">{read.graded ? 'You said' : 'Will they'}</div>
+        <div className={cx('min-w-0 px-3 py-2.5', WASH[tone])} title={`${read.index}/100 to be accepted, from their gain, how it looks to them, and how often they trade`}>
+          <div className="ff-label">{read.graded ? 'You said' : 'Accepts'}</div>
           <div className={cx('mt-1 text-[16px] font-medium leading-none', tone === 'pos' ? 'text-ff-pos' : tone === 'warn' ? 'text-ff-warn' : 'text-ff-neg')}>
             {read.graded ? GRADE_LABEL[read.graded].toLowerCase() : read.band}
           </div>
@@ -496,9 +493,9 @@ const TradeCard = ({
         <span className="shrink-0 font-medium text-ff-text">{open ? 'Hide details' : 'Show details'}</span>
         {!open && (
           <span className="min-w-0 truncate text-ff-muted">
-            {signals.length > 2 && <span className="sm:hidden">+{signals.length - 2} {signals.length - 2 === 1 ? 'reason' : 'reasons'} · </span>}
-            {signals.length > 3 && <span className="max-sm:hidden">+{signals.length - 3} reasons · </span>}
-            their side, value, week by week
+            {signals.length > 2 && <span className="sm:hidden">+{signals.length - 2} {signals.length - 2 === 1 ? 'reason' : 'reasons'}, </span>}
+            {signals.length > 3 && <span className="max-sm:hidden">+{signals.length - 3} reasons, </span>}
+            their side, week by week
           </span>
         )}
         <span aria-hidden className="ml-auto flex h-6 w-6 shrink-0 items-center justify-center border border-ff-line text-ff-text2 group-hover:border-ff-line2 group-hover:text-ff-text">
@@ -511,17 +508,17 @@ const TradeCard = ({
         <div inert={!open}>
           <div className="space-y-2.5 border-t border-ff-line bg-ff-sunken/40 px-3 py-2.5 text-[11.5px] text-ff-muted">
             <div className="ff-tcard-figs grid grid-cols-2 gap-3">
-              <Figure label="They gain" value={fmtSigned(idea.theirGain, 2)} unit="/wk" title="Points per week added to their best lineup" />
+              <Figure label="They gain" value={fmtSigned(idea.theirGain, 2)} unit="/wk" title="Points a week added to their best lineup" />
               <Figure
                 label="Your ask"
                 value={fmtSigned(idea.valueAsk, 1)}
                 unit="/wk"
-                title="Trade value you take minus what you send, priced as managers price players: consensus rank and draft slot counted, stars dear, streamers cheap, players they drafted dearer. Positive means you ask for a premium."
+                title="Trade value you get minus what you send, as managers see it. Positive means you're asking for more."
               />
               {read.perceivedAsk != null && (
-                <Figure label="By consensus" value={fmtSigned(-read.perceivedAsk, 1)} unit="/wk" title="What they come out with in FantasyPros consensus value, priced the same way. Negative reads as them overpaying." />
+                <Figure label="To experts" value={fmtSigned(-read.perceivedAsk, 1)} unit="/wk" title="What they come out with by expert rankings. Negative looks like they overpay." />
               )}
-              {lev && <Figure label="Their playoffs" value={pt(lev.partner.playoffs)} unit="pt" title="Change in their playoff odds" />}
+              {lev && <Figure label="Their playoffs" value={`${pt(lev.partner.playoffs)}%`} title="Change in their playoff odds" />}
             </div>
             <div>
               <div className="ff-label mb-1">your gain by week</div>
@@ -531,7 +528,7 @@ const TradeCard = ({
               <ul className="space-y-0.5 leading-snug">
                 {idea.myCost > 0.05 && (
                   <li>
-                    Sending costs your lineup <span className="num text-ff-text2">{idea.myCost.toFixed(2)}</span>/wk before the return.
+                    Sending alone costs your lineup <span className="num text-ff-text2">{idea.myCost.toFixed(2)}</span>/wk.
                   </li>
                 )}
                 {idea.myCuts.length > 0 && <li>You drop {idea.myCuts.map(nm).join(', ')} to make room.</li>}
@@ -550,7 +547,7 @@ const TradeCard = ({
         <footer className="ff-tcard-foot mt-auto flex flex-wrap items-center justify-end gap-2 border-t border-ff-line px-3 py-2">
           {asDeal && <ShareTradeButton deal={asDeal} label={`Share this trade with ${team?.name ?? 'them'}`} />}
           {asDeal && <CompareToggle deal={asDeal} className="ff-tcard-fill" />}
-          <Button variant="soft" className="ff-tcard-fill" onClick={() => onBuild(idea)} title="Open this deal in the builder to change it">
+          <Button variant="soft" className="ff-tcard-fill" onClick={() => onBuild(idea)} title="Change this deal in the builder">
             <BuildIcon size={13} />
             Open in builder
           </Button>

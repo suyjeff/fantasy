@@ -177,7 +177,7 @@ const TradeCardView = ({ card, onOpen }: { card: Extract<AsgmCard, { kind: 'trad
                 {faab > 0 && <li className="num text-[12px] text-ff-text2">${faab} FAAB</li>}
                 {!gets.length && faab <= 0 && <li className="text-[12px] text-ff-muted">nothing</li>}
               </ul>
-              <div className="mt-2.5 flex items-baseline gap-1" title="Points a week added to their best lineup, over the horizon">
+              <div className="mt-2.5 flex items-baseline gap-1" title="Points a week added to their best lineup, rest of season">
                 <span className={cx('num text-[17px] font-semibold leading-none', v == null ? 'text-ff-muted' : v > 0.25 ? 'text-ff-pos' : v < -0.25 ? 'text-ff-neg' : 'text-ff-text')}>{v == null ? '…' : fmtSigned(v, 1)}</span>
                 <span className="font-mono text-[10px] text-ff-muted">pts/wk</span>
               </div>
@@ -299,9 +299,9 @@ const CompareCard = ({ card }: { card: Extract<AsgmCard, { kind: 'compare' }> })
   const ids = card.ids.filter((id) => data.players[id]).slice(0, 3)
   const rows: { label: string; title: string; get: (id: string) => number | null; show: (v: number) => string; low?: boolean }[] = [
     { label: 'This week', title: 'Projected points this week', get: (id) => data.projections?.[id] ?? null, show: (v) => fmt(v) },
-    { label: 'Exp / wk', title: 'Expected points a week, rest of season', get: (id) => analysis.horizon.perWeek[id] ?? null, show: (v) => fmt(v) },
-    { label: 'Value', title: 'Points a week over a replacement player', get: (id) => analysis.market[id] ?? null, show: (v) => fmtSigned(v, 1) },
-    { label: 'ECR', title: 'FantasyPros consensus rank at his position, rest of season', get: (id) => data.consensus?.byId[id]?.posRank ?? null, show: (v) => `#${Math.round(v)}`, low: true },
+    { label: 'Proj / wk', title: 'Projected points a week, rest of season', get: (id) => analysis.horizon.perWeek[id] ?? null, show: (v) => fmt(v) },
+    { label: 'Value', title: 'Points a week over a waiver pickup', get: (id) => analysis.market[id] ?? null, show: (v) => fmtSigned(v, 1) },
+    { label: 'Experts', title: 'Experts’ rank at his position, rest of season', get: (id) => data.consensus?.byId[id]?.posRank ?? null, show: (v) => `#${Math.round(v)}`, low: true },
     { label: 'Plays', title: 'Chance he plays in a given week', get: (id) => data.context[id]?.play ?? null, show: (v) => pct(v) },
   ]
   const shown = rows.filter((r) => ids.some((id) => r.get(id) != null))

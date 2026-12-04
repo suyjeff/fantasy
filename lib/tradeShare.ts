@@ -147,10 +147,10 @@ export const shareBlocks = (audience: Audience, facts: ShareFacts, names: (rid: 
   const value = facts.consensus
   out.push(
     value == null
-      ? off('value', 'no consensus rankings')
+      ? off('value', 'no expert rankings')
       : value > EDGE
         ? on('value', [{ key: 'value', label: 'Consensus value', value: pts1(value), unit: '/wk', sub: 'by expert rankings', tone: 'pos' }])
-        : off('value', value < -EDGE ? 'consensus favours your side' : 'consensus calls it even'),
+        : off('value', value < -EDGE ? 'experts favor your side' : 'experts call it even'),
   )
 
   out.push(side.faab > 0 ? on('faab', [{ key: 'faab', label: 'FAAB in', value: `$${side.faab}`, unit: null, sub: null, tone: 'pos' }]) : off('faab', side.faab < 0 ? 'they would pay FAAB' : 'no FAAB comes their way'))

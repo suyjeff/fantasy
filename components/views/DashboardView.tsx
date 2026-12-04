@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { WIDGETS, type Selection, type WidgetKind } from '../dashboard/widgets'
 import { Button, PageHeader, cx, useHitSpread } from '../ui'
 import { Callout } from '../Callout'
+import { ChevronIcon } from '../icons'
 
 // A modular board in the manner of a trading terminal: widgets on a 12-column
 // grid, each with a width and height, reorderable by dragging the title bar,
@@ -89,7 +90,7 @@ const Menu = ({ widget, onChange, onRemove, onMove, close }: { widget: Widget; o
       window.removeEventListener('keydown', onKey)
     }
   }, [close, widget.id])
-  const cell = (active: boolean) => cx('h-6 min-w-[26px] border border-ff-line px-1 font-mono text-[10.5px]', active ? 'bg-ff-text text-ff-panel' : 'text-ff-text2 hover:bg-ff-raised')
+  const cell = (active: boolean) => cx('inline-flex h-6 min-w-[26px] items-center justify-center gap-1 border border-ff-line px-1 font-mono text-[10.5px]', active ? 'bg-ff-text text-ff-panel' : 'text-ff-text2 hover:bg-ff-raised')
   return (
     <div ref={ref} role="menu" className="absolute right-0 top-full z-40 w-[232px] border border-ff-line2 bg-ff-panel p-2 shadow-[0_8px_24px_rgba(0,0,0,0.25)]">
       <div className="ff-label mb-1">width / 12</div>
@@ -118,10 +119,10 @@ const Menu = ({ widget, onChange, onRemove, onMove, close }: { widget: Widget; o
       </div>
       <div className="flex gap-1 border-t border-ff-line pt-2">
         <button className={cell(false)} onClick={() => onMove(-1)}>
-          ← move
+          <ChevronIcon dir="left" size={10} /> move
         </button>
         <button className={cell(false)} onClick={() => onMove(1)}>
-          move →
+          move <ChevronIcon dir="right" size={10} />
         </button>
         <button className={cx(cell(false), 'ml-auto text-ff-neg')} onClick={onRemove}>
           remove
@@ -298,7 +299,7 @@ const DashboardView = () => {
             <span className="inline-flex items-baseline gap-1.5">
               <span aria-hidden className="h-1.5 w-1.5 shrink-0 self-center bg-ff-accent" />
               <span className="text-ff-text2">Editing layout</span>
-              <span className="hidden truncate lg:inline">· drag a title bar to move, an edge to resize</span>
+              <span className="hidden truncate lg:inline">Drag a title bar to move, an edge to resize.</span>
             </span>
           ) : (
             `${layout.length} widget${layout.length === 1 ? '' : 's'}`

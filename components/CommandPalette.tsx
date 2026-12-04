@@ -55,7 +55,7 @@ const TABS: Partial<Record<SectionKey, [string, string][]>> = {
     ['rankings', 'Rankings'],
     ['odds', 'Playoff odds'],
     ['standings', 'Standings'],
-    ['schedule', 'Remaining schedule'],
+    ['schedule', 'Schedule'],
   ],
   players: [
     ['ahead', 'Rest of season'],

@@ -139,7 +139,7 @@ const TeamsIndex = ({ data, analysis, onTeam }: { data: LeagueData; analysis: An
       label: 'Lineup',
       align: 'right',
       hideBelow: 'md',
-      title: 'Best lineup, points per week ahead, against the league average',
+      title: 'Best lineup, points a week from here, against the league average',
       sort: (t) => needs[t.rosterId]?.lineup ?? 0,
       render: (t) => (
         <span className="inline-flex items-baseline gap-1.5">
@@ -174,16 +174,16 @@ const TeamsIndex = ({ data, analysis, onTeam }: { data: LeagueData; analysis: An
 
   return (
     <>
-      <PageHeader title="Teams" meta={`${analysis.teams.length} teams${next[0] ? ` · wk ${next[0].week}` : ''}`} />
+      <PageHeader title="Teams" meta={`${analysis.teams.length} teams`} />
       <div className="ff-page-body ff-stack">
-        <Panel title="League" pad={false} actions={<span>by power · <span className="max-md:hidden">click</span><span className="md:hidden">tap</span> a team for its summary</span>}>
+        <Panel title="League" pad={false} actions={<span>by power</span>}>
           <Table rows={rows} rowKey={(t) => t.rosterId} columns={columns} dense onRowClick={(t) => openTeam(t.rosterId)} rowClass={(t) => (t.rosterId === myRosterId ? 'ff-mine' : '')} />
         </Panel>
         <p className="text-[11.5px] text-ff-muted">
-          <span className="hidden md:inline">Power: chance to beat an average team. Lineup: the best lineup&apos;s points per week ahead, against the league average. </span>
+          <span className="hidden md:inline">Power is the chance to beat an average team. Lineup is the best lineup&apos;s points a week from here, against the league average. </span>
           {myRosterId != null && (
-            <button type="button" onClick={() => onTeam(myRosterId)} className="ff-hit text-ff-text2 underline-offset-2 hover:underline">
-              Your team page →
+            <button type="button" onClick={() => onTeam(myRosterId)} className="ff-hit inline-flex items-center gap-1 text-ff-text2 underline-offset-2 hover:underline">
+              Your team page <ChevronIcon dir="right" size={10} />
             </button>
           )}
         </p>
@@ -228,7 +228,7 @@ const TeamPage = ({ data, analysis, rosterId, page, onPage, onTeam }: Omit<Teams
   const switcher = (
     <div className="flex w-full items-center gap-1 md:w-auto">
       <button type="button" onClick={() => onTeam(null)} className="h-7 shrink-0 px-2 font-mono text-[11px] text-ff-text2 hover:bg-ff-raised hover:text-ff-text">
-        ← All teams
+        <ChevronIcon dir="left" size={10} /> All teams
       </button>
       <span className="flex min-w-0 flex-1 items-stretch border border-ff-line bg-ff-panel md:flex-none">
         <button type="button" onClick={() => step(-1)} aria-label="Previous team" className="flex h-7 w-7 items-center justify-center border-r border-ff-line text-ff-muted hover:bg-ff-raised hover:text-ff-text">
@@ -290,21 +290,21 @@ const TeamPage = ({ data, analysis, rosterId, page, onPage, onTeam }: Omit<Teams
         {(!stacked || tab === 'overview') && (
           <>
         <StatGrid>
-          <Stat label="Power Rank" value={`#${power.rank}`} badge={{ text: `${fmt(power.score, 0)}% vs avg team`, tone: power.score >= 55 ? 'pos' : power.score <= 45 ? 'neg' : 'neutral' }} sub="chance to beat an average team" />
+          <Stat label="Power rank" value={`#${power.rank}`} badge={{ text: `${fmt(power.score, 0)}%`, tone: power.score >= 55 ? 'pos' : power.score <= 45 ? 'neg' : 'neutral' }} sub="to beat an average team" />
           <Stat label="Record" value={`${season.wins}-${season.losses}${season.ties ? `-${season.ties}` : ''}`} sub={`all-play ${fmt(season.allPlayWins, 0)}-${fmt(season.allPlayLosses, 0)}`} />
-          <Stat label="Points per game" value={fmt(season.ppg)} delta={league.ppg ? <DeltaChip value={season.ppg - league.ppg} title="Against the league average" /> : undefined} sub={`last 3: ${fmt(season.recentPpg)}`} />
-          <Stat label="Luck" value={fmtSigned(season.luck, 1)} tone={season.luck >= 0.5 ? 'warn' : undefined} sub="wins vs all-play" />
+          <Stat label="Points per game" value={fmt(season.ppg)} delta={league.ppg ? <DeltaChip value={season.ppg - league.ppg} title="Against the league average" /> : undefined} sub={`last 3 games ${fmt(season.recentPpg)}`} />
+          <Stat label="Luck" value={fmtSigned(season.luck, 1)} tone={season.luck >= 0.5 ? 'warn' : undefined} sub="wins over what scoring earned" />
           <Stat
             label="Lineup efficiency"
             value={pct(season.efficiency)}
-            delta={league.eff ? <DeltaChip value={(season.efficiency - league.eff) * 100} digits={0} suffix="pt" title="Against the league average" /> : undefined}
-            sub="of optimal points scored"
+            delta={league.eff ? <DeltaChip value={(season.efficiency - league.eff) * 100} digits={0} suffix="%" title="Against the league average" /> : undefined}
+            sub="of best-lineup points scored"
           />
           <Stat
-            label="Expected lineup"
+            label="Lineup strength"
             value={fmt(needs[rosterId]?.lineup)}
             delta={needs[rosterId] && league.lineup ? <DeltaChip value={needs[rosterId].lineup - league.lineup} title="Against the league average" /> : undefined}
-            sub={needs[rosterId]?.worstPos ? `pts/wk, model · thinnest at ${needs[rosterId].worstPos}` : 'pts/wk ahead, model'}
+            sub={needs[rosterId]?.worstPos ? `pts/wk; thinnest at ${needs[rosterId].worstPos}` : 'pts/wk from here'}
           />
         </StatGrid>
 
@@ -336,13 +336,13 @@ const TeamPage = ({ data, analysis, rosterId, page, onPage, onTeam }: Omit<Teams
         </TabSection>
 
         <TabSection id="results" active={tab === 'results'}>
-          <Panel title="Weekly results" pad={false} actions={<span>scored vs expected</span>}>
+          <Panel title="Weekly results" pad={false} actions={<span>scored vs projected</span>}>
             {chartWeeks.length > 0 && (
               <div className="border-b border-ff-line px-2 pb-2 pt-3">
                 <ProjectionChart weeks={chartWeeks} actual={chartWeeks.map((w) => scored[w] ?? null)} projected={chartWeeks.map((w) => expected[w] ?? ahead[w] ?? null)} />
                 {/* On a phone the explainer folds away so the chart and the table share the screen. */}
-                <Disclosure from="md" summary="How expected is figured" className="text-[11px] leading-snug text-ff-muted md:mt-1.5 md:px-1">
-                  Expected = best possible lineup on pre-game projections × the manager&apos;s efficiency. A bye or empty slot left in shows as a miss. Dashed weeks are ahead.
+                <Disclosure from="md" summary="How projected is figured" className="text-[11px] leading-snug text-ff-muted md:mt-1.5 md:px-1">
+                  Projected is the best lineup on pre-game projections, times how well this manager sets lineups. A bye or empty slot left in shows as a miss. Dashed weeks are ahead.
                 </Disclosure>
               </div>
             )}
@@ -366,12 +366,12 @@ const TeamPage = ({ data, analysis, rosterId, page, onPage, onTeam }: Omit<Teams
                   label: 'vs proj',
                   align: 'right',
                   hideBelow: 'sm',
-                  title: 'Points scored against the pre-game projection',
+                  title: 'Points over or under the pre-game projection',
                   sort: (w) => (expected[w.week] != null ? w.points - expected[w.week] : -999),
                   render: (w) => (expected[w.week] != null ? <Num value={w.points - expected[w.week]} signed /> : <span className="text-ff-muted">–</span>),
                 },
                 { key: 'margin', label: 'Margin', align: 'right', sort: (w) => w.points - (w.opponentPoints ?? 0), render: (w) => <Num value={w.points - (w.opponentPoints ?? 0)} signed /> },
-                { key: 'opt', label: 'Optimal', align: 'right', hideBelow: 'sm', title: 'Best lineup that could have been started', render: (w) => fmt(w.optimalPoints) },
+                { key: 'opt', label: 'Best', align: 'right', hideBelow: 'sm', title: 'Best lineup that could have been started', render: (w) => fmt(w.optimalPoints) },
                 { key: 'left', label: 'Benched', align: 'right', hideBelow: 'sm', title: 'Points left on the bench', render: (w) => <span className={w.optimalPoints - w.points > 10 ? 'text-ff-warn' : ''}>{fmt(w.optimalPoints - w.points)}</span> },
                 {
                   key: 'ap',
@@ -390,7 +390,7 @@ const TeamPage = ({ data, analysis, rosterId, page, onPage, onTeam }: Omit<Teams
         </TabSection>
 
         <TabSection id="slots" active={tab === 'slots'}>
-          <Panel title="Lineup slots" actions={<span>wk {data.horizon[0]?.week ?? ''} starters · pts/wk ahead</span>} pad={false}>
+          <Panel title="Lineup slots" actions={<span>pts/wk from here</span>} pad={false}>
             <Table
               rows={needs[rosterId]?.slots ?? []}
               rowKey={(s) => s.index}
@@ -399,11 +399,11 @@ const TeamPage = ({ data, analysis, rosterId, page, onPage, onTeam }: Omit<Teams
                 { key: 'who', label: 'Starter', sticky: true, render: (s) => (s.starter ? <PlayerName player={players[s.starter]} id={s.starter} size={22} /> : <FreeAgentPick eligible={s.eligible} week={data.horizon[0]?.week} />) },
                 { key: 'pts', label: 'Pts/wk', align: 'right', render: (s) => <span className="text-ff-text">{fmt(s.pts)}</span> },
                 { key: 'lg', label: 'League', align: 'right', render: (s) => fmt(s.leagueAvg) },
-                { key: 'gap', label: 'Δ', align: 'right', render: (s) => <Num value={s.gap} signed /> },
+                { key: 'gap', label: 'vs lg', align: 'right', render: (s) => <Num value={s.gap} signed /> },
               ]}
             />
             <div className="flex flex-wrap gap-x-4 gap-y-1 border-t border-ff-line px-3 py-2 text-[11.5px] text-ff-muted">
-              <span>An average starter would add, per week:</span>
+              <span>An average starter would add a week:</span>
               {Object.entries(needs[rosterId]?.byPos ?? {})
                 .sort((a, b) => b[1] - a[1])
                 .map(([pos, v]) => (

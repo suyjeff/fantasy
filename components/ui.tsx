@@ -1055,7 +1055,7 @@ export const Fab = ({ children, onClick, hidden, label }: { children: ReactNode;
 /** Banked: a side's points from games already over, with more of its games still to come and none under way. */
 export type PtsKind = 'proj' | 'live' | 'final' | 'banked'
 
-const PTS_TITLE: Record<PtsKind, string> = { proj: 'Projected', live: 'Live: game under way', final: 'Final', banked: 'Banked: points from games already over, more to play' }
+const PTS_TITLE: Record<PtsKind, string> = { proj: 'Projected', live: 'Live: game under way', final: 'Final', banked: 'Scored so far, more games to play' }
 
 /**
  * A fantasy score, marked by what it is, the same way everywhere: a final score in solid ink; a live one with a
@@ -1141,7 +1141,7 @@ export const WeekScore = ({ s, pre, align = 'right', short, className }: { s: We
           {s.kind === 'final' ? (
             <ScoreDelta d={d} title={`Against a projection of ${fmt(s.proj)}`} />
           ) : s.heading != null ? (
-            <span className="ff-proj num text-ff-text2" title="Heading for: what he has, plus his projection for the time left">
+            <span className="ff-proj num text-ff-text2" title="On pace for: what he has plus his projection for the time left">
               →{fmt(s.heading)}
             </span>
           ) : null}
@@ -1362,7 +1362,7 @@ export const isOut = (injury?: string | null) => !!injury && /^(IR|Out|PUP|Sus|N
 /** Who holds a player, for a detail card, in the words every list uses (lib/availability): "Free agent", "On waivers ·
  *  clears Thu", "Your roster", or the team's name. */
 export const ownerLabel = (a: Availability, teamById: Record<number, { name: string } | undefined>) =>
-  a.kind === 'fa' ? 'Free agent' : a.kind === 'waivers' ? `On waivers · ${clearsLabel(a.clears)}` : a.kind === 'mine' ? 'Your roster' : (teamById[a.rosterId]?.name ?? '—')
+  a.kind === 'fa' ? 'Free agent' : a.kind === 'waivers' ? `On waivers, ${clearsLabel(a.clears)}` : a.kind === 'mine' ? 'Your roster' : (teamById[a.rosterId]?.name ?? '—')
 
 export const PosTag = ({ pos, className }: { pos: string; className?: string }) => (
   <span

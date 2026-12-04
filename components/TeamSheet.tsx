@@ -61,7 +61,7 @@ const TeamSheet = ({ rosterId }: { rosterId: number }) => {
             <div className="grid grid-cols-2 gap-px border-y border-ff-line bg-ff-line">
               <Stat inset="sheet" label="Record" value={`${season.wins}-${season.losses}${season.ties ? `-${season.ties}` : ''}`} sub={`${fmt(season.ppg)} pts a game`} />
               <Stat inset="sheet" label="Playoffs" value={sim ? simOdds(sim, 'playoffs') : '–'} meter={sim?.playoffs} sub={sim ? `title ${simOdds(sim, 'title')}` : 'no forecast'} />
-              <Stat inset="sheet" label="Power Rank" value={power ? `#${power.rank}` : '–'} sub={power ? `${fmt(power.score, 0)}% vs an average team` : undefined} />
+              <Stat inset="sheet" label="Power Rank" value={power ? `#${power.rank}` : '–'} sub={power ? `beats an average team ${fmt(power.score, 0)}%` : undefined} />
               <Stat
                 inset="sheet"
                 label="Lineup"
@@ -110,7 +110,7 @@ const TeamSheet = ({ rosterId }: { rosterId: number }) => {
 
             {/* The roster below shows every player; a slot the best lineup cannot fill gets the free agent to pick up. */}
             {need && need.slots.some((s) => !s.starter) && (
-              <SheetSection title={`Open slots, week ${data.horizon[0]?.week ?? ''}`} aside="best free agent">
+              <SheetSection title={`Empty slots, week ${data.horizon[0]?.week ?? ''}`} aside="best pickup">
                 <ul className="divide-y divide-ff-line/60">
                   {need.slots
                     .filter((s) => !s.starter)
@@ -127,16 +127,15 @@ const TeamSheet = ({ rosterId }: { rosterId: number }) => {
             )}
 
             {team.players.length > 0 && (
-              <SheetSection title="Roster" aside={`${team.players.length} players · pts/wk ahead`} flush>
+              <SheetSection title="Roster" aside={`${team.players.length} players`} flush>
                 <SheetRoster rosterId={rosterId} marked={aboutPlayers} />
               </SheetSection>
             )}
           </SheetBody>
 
-          <footer className="flex shrink-0 items-center justify-between gap-3 border-t border-ff-line px-4 py-2.5">
-            <span className="min-w-0 truncate text-[11.5px] text-ff-muted">Roster, results and slots on the team page</span>
+          <footer className="flex shrink-0 items-center justify-end gap-3 border-t border-ff-line px-4 py-2.5">
             <Button size="sm" variant="primary" onClick={open}>
-              Open team page →
+              Open team page
             </Button>
           </footer>
         </>

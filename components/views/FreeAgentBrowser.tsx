@@ -80,16 +80,16 @@ const FreeAgentBrowser = ({ data, analysis, gains, trending }: { data: LeagueDat
       key: 'week',
       label: week ? `Wk ${week}` : 'Week',
       align: 'right',
-      title: `Projected points this week, league scoring`,
+      title: `Projected points this week`,
       sort: (id) => metrics.week[id] ?? -1,
       render: (id) => (metrics.week[id] ? <span className="text-ff-text">{fmt(metrics.week[id])}</span> : <span className="text-ff-muted">–</span>),
     },
     {
       key: 'exp',
-      label: 'Exp/wk',
+      label: 'Proj/wk',
       align: 'right',
       hideBelow: 'sm',
-      title: 'Expected points a week over the rest of the season',
+      title: 'Projected points a week, rest of season',
       sort: (id) => analysis.horizon.perWeek[id] ?? -1,
       render: (id) => fmt(analysis.horizon.perWeek[id]),
     },
@@ -97,7 +97,7 @@ const FreeAgentBrowser = ({ data, analysis, gains, trending }: { data: LeagueDat
       key: 'value',
       label: 'Value',
       align: 'right',
-      title: 'Rest-of-season value: points a week over a replacement player at his position',
+      title: 'Points a week over a waiver pickup at his position, rest of season',
       sort: (id) => analysis.market[id] ?? -99,
       render: (id) => (analysis.market[id] != null ? <Num value={analysis.market[id]} signed /> : <span className="text-ff-muted">–</span>),
     },
@@ -107,7 +107,7 @@ const FreeAgentBrowser = ({ data, analysis, gains, trending }: { data: LeagueDat
             key: 'gain',
             label: 'For you',
             align: 'right' as const,
-            title: 'Points a week he would add to your best lineup over the rest of the season, after the drop it forces. Blank: he would not start for you, or has no projection.',
+            title: 'Points a week he adds to your best lineup, rest of season, after the drop. Blank if he wouldn’t start for you.',
             sort: (id: string) => gains[id] ?? -99,
             render: (id: string) => (gains[id] ? <Num value={gains[id]} signed /> : <span className="text-ff-muted">–</span>),
           },
@@ -118,7 +118,7 @@ const FreeAgentBrowser = ({ data, analysis, gains, trending }: { data: LeagueDat
       label: 'Adds 24h',
       align: 'right',
       hideBelow: 'sm',
-      title: 'Sleeper managers, across all leagues, who added him in the last 24 hours',
+      title: 'Adds across all Sleeper leagues in the last 24 hours',
       sort: (id) => trending[id] ?? 0,
       render: (id) => (trending[id] ? <span className={trending[id] >= 5000 ? 'text-ff-pos' : undefined}>{compact(trending[id])}</span> : <span className="text-ff-muted">–</span>),
     },
@@ -126,10 +126,10 @@ const FreeAgentBrowser = ({ data, analysis, gains, trending }: { data: LeagueDat
       ? [
           {
             key: 'ecr',
-            label: 'ECR',
+            label: 'Experts',
             align: 'right' as const,
             hideBelow: 'md' as const,
-            title: 'FantasyPros consensus rank at his position, rest of season',
+            title: 'Experts’ rank at his position, rest of season',
             sort: (id: string) => -(data.consensus!.byId[id]?.posRank ?? 999),
             render: (id: string) => {
               const r = data.consensus!.byId[id]?.posRank
@@ -139,17 +139,17 @@ const FreeAgentBrowser = ({ data, analysis, gains, trending }: { data: LeagueDat
         ]
       : []),
     { key: 'play', label: 'Plays', align: 'right', hideBelow: 'md', title: 'Chance he plays in the weeks ahead', sort: (id) => data.context[id]?.play ?? 1, render: (id) => pct(data.context[id]?.play) },
-    { key: 'why', label: 'Context', hideBelow: 'xl', render: (id) => <ContextNotes context={data.context[id]} players={players} max={2} /> },
+    { key: 'why', label: 'Notes', hideBelow: 'xl', render: (id) => <ContextNotes context={data.context[id]} players={players} max={2} /> },
   ]
 
   // The menu names every sort the headers offer, so it always says how the table is ordered.
   const SORTS: { key: string; label: string; title: string }[] = [
-    { key: 'value', label: 'Rest of season', title: 'Rest-of-season value over replacement' },
+    { key: 'value', label: 'Rest of season', title: 'Value over a waiver pickup, rest of season' },
     { key: 'week', label: week ? `Week ${week}` : 'This week', title: 'Projected points this week' },
     ...(me != null ? [{ key: 'gain', label: 'For you', title: 'Gain to your best lineup' }] : []),
     { key: 'trend', label: 'Trending', title: 'Sleeper adds in the last 24 hours' },
-    { key: 'exp', label: 'Exp/wk', title: 'Expected points a week, rest of season' },
-    ...(data.consensus ? [{ key: 'ecr', label: 'ECR', title: 'FantasyPros rank at his position' }] : []),
+    { key: 'exp', label: 'Proj/wk', title: 'Projected points a week, rest of season' },
+    ...(data.consensus ? [{ key: 'ecr', label: 'Experts', title: 'Experts’ rank at his position' }] : []),
     { key: 'play', label: 'Plays', title: 'Chance he plays in the weeks ahead' },
     { key: 'p', label: 'Name', title: 'Player name' },
   ]

@@ -67,7 +67,7 @@ const NewsCard = ({ id, data, item }: { id: string; data: LeagueData; item?: New
           })}
         </ul>
       ) : (
-        <p className="mt-1.5 pl-8 text-[12px] leading-[1.45] text-ff-muted">No change to his role or availability on file yet.</p>
+        <p className="mt-1.5 pl-8 text-[12px] leading-[1.45] text-ff-muted">No status or role change yet.</p>
       )}
     </div>
   )
@@ -204,7 +204,7 @@ const MeView = ({
       <>
         <PageHeader title="My team" />
         <div className="ff-page-body">
-          <Empty title="No roster of yours in this league">Pick a league you are in from the menu.</Empty>
+          <Empty title="You're not in this league">Pick one of your leagues from the menu.</Empty>
         </div>
       </>
     )
@@ -247,13 +247,13 @@ const MeView = ({
   const n = analysis.teams.length
 
   const teamLink = (
-    <Button size="sm" variant="ghost" onClick={() => onTeam(me.rosterId)} title="The same team as the league sees it">
-      Team page →
+    <Button size="sm" variant="ghost" onClick={() => onTeam(me.rosterId)} title="Your team as the rest of the league sees it">
+      Team page
     </Button>
   )
 
   const newsPanel = fresh.length > 0 ? (
-    <Panel title="Recent news on your roster" actions={<span>{Object.keys(stories).length ? 'headlines from ESPN' : `player file ${ago(newsAsOf)} old`}</span>} pad={false}>
+    <Panel title="Recent news on your roster" actions={<span>{Object.keys(stories).length ? 'headlines from ESPN' : `updated ${ago(newsAsOf)} ago`}</span>} pad={false}>
       <div className="grid grid-cols-1 gap-px bg-ff-line/60 sm:grid-cols-2 2xl:grid-cols-3">
         {fresh.map((id) => (
           <NewsCard key={id} id={id} data={data} item={stories[id]} />
@@ -262,9 +262,9 @@ const MeView = ({
       </div>
       <Callout kind="instruction" className="m-3">
         {Object.keys(stories).length
-          ? `Headlines are ESPN's. Sleeper only flags that news landed, once a day, so a player with no headline here needs a look in ${providerName(data.provider)}.`
-          : `Sleeper flags that news landed, once a day, but not what it says, and ESPN's headlines did not load. Read it in ${providerName(data.provider)}.`}{' '}
-        Click a name to set your read.
+          ? `Headlines from ESPN. For a player without one, read the news in ${providerName(data.provider)}.`
+          : `ESPN's headlines didn't load. Read the news in ${providerName(data.provider)}.`}{' '}
+        Select a name to set your read.
       </Callout>
     </Panel>
   ) : null
@@ -279,8 +279,8 @@ const MeView = ({
           value={slotBasis}
           onChange={setSlotBasis}
           options={[
-            { key: 'ahead', label: 'Ahead', title: 'Slot strength over the horizon' },
-            { key: 'todate', label: 'To date', title: 'Slot strength in weeks played' },
+            { key: 'ahead', label: 'Ahead', title: 'Rest of season' },
+            { key: 'todate', label: 'To date', title: 'Season so far' },
           ]}
         />
       }
@@ -315,7 +315,7 @@ const MeView = ({
                 })}
                 {shifts.map((r) => (
                   <li key={`shift-${r.i}`}>
-                    Start {players[r.shift!]?.name} <span className="num text-ff-text2">{fmt(proj?.[r.shift!])}</span> in {r.id ? <>{players[r.id]?.name}'s</> : 'the empty'} {r.slot} slot, shifting starters between slots to fit
+                    Start {players[r.shift!]?.name} <span className="num text-ff-text2">{fmt(proj?.[r.shift!])}</span> at {r.slot}, moving other starters to fit
                   </li>
                 ))}
               </ul>
@@ -324,7 +324,7 @@ const MeView = ({
         ) : (
           <div className="flex items-center gap-2 border-b border-ff-line px-3 py-2 text-[12.5px] text-ff-pos">
             <span className="h-1.5 w-1.5 bg-ff-pos" />
-            Your lineup matches the projected optimum.
+            Your lineup is already the best one.
           </div>
         ))}
       {closeCall && (
@@ -383,14 +383,14 @@ const MeView = ({
                 )}
                 {!r.swap && r.shift && (
                   <div className="mt-1 whitespace-normal pl-[30px] text-[11.5px] leading-tight text-ff-text2">
-                    The best lineup starts{' '}
+                    Start{' '}
                     <button type="button" onClick={() => openPlayer(r.shift!)} className="font-medium text-ff-text hover:underline">
                       {players[r.shift]?.name ?? r.shift}
                     </button>{' '}
-                    in this slot, moving starters between slots
+                    here, moving other starters to fit
                   </div>
                 )}
-                {!r.swap && !r.shift && r.sit && <div className="mt-1 whitespace-normal pl-[30px] text-[11.5px] leading-tight text-ff-text2">Sits in the best lineup; another starter takes this slot</div>}
+                {!r.swap && !r.shift && r.sit && <div className="mt-1 whitespace-normal pl-[30px] text-[11.5px] leading-tight text-ff-text2">Bench him; another starter fills this slot</div>}
                 {played(r.id) && (
                   <div className={cx('mt-0.5 w-0 min-w-full whitespace-normal pl-[30px] md:truncate', BOX_LINE)} title={played(r.id)!}>
                     {played(r.id)}
@@ -405,7 +405,7 @@ const MeView = ({
                   key: 'pts',
                   label: weekOn ? 'Pts' : 'Proj',
                   align: 'right' as const,
-                  title: weekOn ? `Week ${week}: final against his projection, live with the clock, or projected` : `Sleeper's projection for week ${week}`,
+                  title: weekOn ? `Week ${week} score` : `Projected for week ${week}`,
                   render: (r: (typeof lineupRows)[number]) => {
                     if (!r.id) return null
                     const w = weekOn ? weekNow.of(r.id) : null
@@ -420,15 +420,15 @@ const MeView = ({
             label: 'Best/wk',
             align: 'right',
             hideBelow: 'sm',
-            title: slotBasis === 'ahead' ? 'Points per week this slot is expected to produce over the horizon, filled by your best possible lineup (not the starter shown)' : 'Average points this slot produced in weeks played, filled by your best possible lineup each week (not the starter shown)',
+            title: slotBasis === 'ahead' ? 'Points a week your best lineup gets from this slot, rest of season' : 'Points a week your best lineup got from this slot, season so far',
             render: (r) => fmt(r.strength?.mine),
           },
-          { key: 'lg', label: 'Lg avg', align: 'right', hideBelow: 'md', title: "The same slot of the average team's best lineup", render: (r) => fmt(r.strength?.league) },
-          { key: 'gap', label: 'vs lg', align: 'right', title: "Your best lineup's slot against the same slot of the average team's best lineup", sort: (r) => (r.strength ? r.strength.mine - r.strength.league : 0), render: (r) => (r.strength ? <Num value={r.strength.mine - r.strength.league} signed /> : null) },
+          { key: 'lg', label: 'League', align: 'right', hideBelow: 'md', title: 'The same slot on an average team', render: (r) => fmt(r.strength?.league) },
+          { key: 'gap', label: 'vs lg', align: 'right', title: 'Your slot against the league average', sort: (r) => (r.strength ? r.strength.mine - r.strength.league : 0), render: (r) => (r.strength ? <Num value={r.strength.mine - r.strength.league} signed /> : null) },
           {
             key: 'rank',
             label: 'Rank',
-            title: "Where your best lineup's slot ranks among the league's, not the starter shown",
+            title: "Your slot's rank in the league",
             align: 'right',
             sort: (r) => -(r.strength?.rank ?? 99),
             render: (r) => (r.strength ? <span className={cx(r.strength.rank <= 3 ? 'text-ff-pos' : r.strength.rank > n - 3 ? 'text-ff-neg' : 'text-ff-text2')}>{r.strength.rank}/{n}</span> : null),
@@ -436,9 +436,7 @@ const MeView = ({
         ]}
       />
       <p className="border-t border-ff-line px-3 py-2 text-[11.5px] text-ff-muted">
-        Starters as set in {providerName(data.provider)}{proj ? `, with week ${week} projections` : ''}. The Best/wk to Rank columns rate the slot, not the starter shown:{' '}
-        {slotBasis === 'ahead' ? 'what your best lineup is expected to put in it a week over the horizon' : 'what your best possible lineup averaged in it in weeks played'}, against the same slot of every team's best lineup. Bench depth is on the
-        Roster page.
+        Starters as set in {providerName(data.provider)}. The last columns rate each slot as your best lineup fills it, against the rest of the league.
       </p>
     </Panel>
   )
@@ -500,28 +498,28 @@ const MeView = ({
           {kpis && (
             <StatGrid>
               <Stat
-                label="Expected lineup"
+                label="Lineup strength"
                 value={fmt(kpis.mine)}
                 delta={<DeltaChip value={kpis.mine - kpis.avg} title="Against the league's average lineup" />}
                 badge={{ text: `#${kpis.rank} of ${n}`, tone: kpis.rank <= Math.ceil(n / 3) ? 'pos' : kpis.rank > n - Math.ceil(n / 3) ? 'neg' : 'neutral' }}
-                sub={`pts/wk ahead, model · league ${fmt(kpis.avg)}`}
+                sub={`pts/wk; league average ${fmt(kpis.avg)}`}
               />
-              <Stat label="Injury drag" value={fmtSigned(-kpis.drag, 1)} tone={kpis.drag > 1.5 ? 'neg' : undefined} sub="pts/wk to expected absences, net" />
-              <Stat label="Biggest hole" value={kpis.hole ?? '–'} tone={kpis.hole ? 'warn' : undefined} sub={kpis.hole ? `an average starter adds ${fmt(kpis.holePts)}/wk` : undefined} />
+              <Stat label="Injury cost" value={fmtSigned(-kpis.drag, 1)} tone={kpis.drag > 1.5 ? 'neg' : undefined} sub="pts/wk lost to missed games" />
+              <Stat label="Biggest hole" value={kpis.hole ?? '–'} tone={kpis.hole ? 'warn' : undefined} sub={kpis.hole ? `a typical starter adds ${fmt(kpis.holePts)}/wk` : undefined} />
               <Stat
                 label="All-play"
                 value={pct(season.allPlayPct)}
                 meter={season.allPlayPct}
                 badge={Math.abs(season.luck) >= 0.5 ? { text: `${season.luck > 0 ? 'lucky' : 'unlucky'} ${fmtSigned(season.luck, 1)} W`, tone: season.luck > 0 ? 'warn' : 'neutral' } : undefined}
-                sub="win rate against every team, every week"
+                sub="win % if you played every team each week"
               />
               {lineupCheck ? (
                 <Stat
-                  label={`Week ${data.projectionWeek} optimal`}
+                  label={`Best lineup, wk ${data.projectionWeek}`}
                   value={fmt(lineupCheck.best)}
-                  delta={<DeltaChip value={lineupCheck.best - lineupCheck.current} title="Against the lineup you have set" />}
-                  badge={changes ? { text: `${changes} swap${changes === 1 ? '' : 's'} to make`, tone: 'warn' } : { text: 'lineup is optimal', tone: 'pos' }}
-                  sub="vs your set lineup"
+                  delta={<DeltaChip value={lineupCheck.best - lineupCheck.current} title="Against your lineup as set" />}
+                  badge={changes ? { text: `${changes} swap${changes === 1 ? '' : 's'} to make`, tone: 'warn' } : { text: 'already set', tone: 'pos' }}
+                  sub="vs your lineup as set"
                 />
               ) : (
                 <Stat label="Points per game" value={fmt(season.ppg)} />

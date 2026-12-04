@@ -27,21 +27,21 @@ export const describeNote = (note: ContextNote, players: PlayerMap): { tone: Ton
     case 'status':
       return {
         tone: 'warn',
-        label: `${note.status} · ${pct(note.play)} wk ${note.week}`,
-        title: `Listed ${note.status}. Counted at ${pct(note.play)} to play in week ${note.week}; teammates get the rest.`,
+        label: `${pct(note.play)} to play`,
+        title: `Listed ${note.status} for week ${note.week}. We count him ${pct(note.play)} likely to play; teammates get the rest.`,
       }
     case 'history':
       return {
         tone: 'bad',
-        label: `played ${note.played}/${note.games}`,
-        title: `Played ${note.played} of his team's last ${note.games}. Expect ${pct(note.rate)} of games ahead; a typical starter plays ${Math.round(BASE_AVAILABILITY * 100)}%.`,
+        label: `played ${note.played} of ${note.games}`,
+        title: `Played ${note.played} of his team's last ${note.games}. We expect him in ${pct(note.rate)} of games ahead; a typical starter plays ${Math.round(BASE_AVAILABILITY * 100)}%.`,
       }
     case 'bump': {
       const who = note.from.map((id) => last(players[id]?.name, id)).join(', ')
       return {
         tone: 'good',
         label: `+${note.pts.toFixed(1)} covering ${who}`,
-        title: `+${note.pts.toFixed(1)} pts/wk on average from the games ${who} should miss.`,
+        title: `About +${note.pts.toFixed(1)} pts a week from the games ${who} should miss.`,
       }
     }
     case 'temporary': {
@@ -49,26 +49,26 @@ export const describeNote = (note: ContextNote, players: PlayerMap): { tone: Ton
       return {
         tone: 'warn',
         label: `bigger role ${weekRange(note.weeks)} only`,
-        title: `${note.during.toFixed(1)}/wk while ${who} is out (${weekRange(note.weeks)}), about ${note.after.toFixed(1)} after. A window to sell high.`,
+        title: `${note.during.toFixed(1)} a week while ${who} is out (${weekRange(note.weeks)}), about ${note.after.toFixed(1)} after. A window to sell high.`,
       }
     }
     case 'returns':
       return note.week
         ? { tone: 'bad', label: `out until wk ${note.week}`, title: `Back in week ${note.week}.` }
-        : { tone: 'bad', label: 'out all horizon', title: 'Not projected to play in any week ahead.' }
+        : { tone: 'bad', label: 'out, no return date', title: 'Not projected to play in any week ahead.' }
     case 'usage': {
       const up = note.last > note.prior
       return {
         tone: up ? 'good' : 'warn',
-        label: `work ${Math.round(note.prior)}→${note.last}`,
-        title: `Carries and targets: ${note.prior.toFixed(1)} a game before, ${note.last} last game, on ${pct(note.lastSnaps)} of snaps.${!up && note.injury ? ` Listed ${note.injury}, so maybe an injury, not a new role.` : ''} About ${Math.round(note.carryover * 100)}% of a swing like this lasts, and Sleeper already counts it.`,
+        label: `touches ${Math.round(note.prior)}→${note.last}`,
+        title: `Carries and targets: ${note.prior.toFixed(1)} a game before, ${note.last} last game, on ${pct(note.lastSnaps)} of snaps.${!up && note.injury ? ` Listed ${note.injury}, so it may be the injury, not a new role.` : ''} Usually only part of a jump like this lasts.`,
       }
     }
     case 'playoffs':
       return {
         tone: note.vsNormal > 0 ? 'good' : 'warn',
         label: `playoffs ${note.vsNormal > 0 ? '+' : ''}${Math.round(note.vsNormal * 100)}%`,
-        title: `${Math.abs(Math.round(note.vsNormal * 100))}% ${note.vsNormal > 0 ? 'above' : 'below'} his usual week in ${weekRange(note.weeks)}, by Sleeper's matchup projections.`,
+        title: `Projected ${Math.abs(Math.round(note.vsNormal * 100))}% ${note.vsNormal > 0 ? 'above' : 'below'} his usual week in the fantasy playoffs (${weekRange(note.weeks)}).`,
       }
   }
 }
@@ -83,7 +83,7 @@ export const ContextNotes = ({ context, players, max = 4 }: { context?: PlayerCo
       {notes.map((n, i) => {
         const d = describeNote(n, players)
         return (
-          <span key={i} title={d.title} className={`inline-block cursor-help whitespace-nowrap rounded-sm px-1.5 py-[1px] text-[10.5px] font-medium leading-[16px] ${TONES[d.tone]}`}>
+          <span key={i} title={d.title} className={`inline-block max-w-full cursor-help truncate whitespace-nowrap rounded-sm px-1.5 py-[1px] text-[10.5px] font-medium leading-[16px] ${TONES[d.tone]}`}>
             {d.label}
           </span>
         )

@@ -3,6 +3,7 @@ import { useFantasy } from './FantasyContext'
 import { Benches, Deciders, LineupDuel, decidedBy, useMatchups } from './matchup'
 import { SheetBody, SheetContent, SheetHeader, SheetSection, useSheet } from './Sheet'
 import { Avatar, Badge, odds, pct } from './ui'
+import { ChevronIcon } from './icons'
 import { AskGm } from './assistant/AsgmButtons'
 
 /**
@@ -54,7 +55,7 @@ const MatchupSheet = ({ week, a, b }: { week: number; a: number; b: number }) =>
     return (
       <SheetContent>
         {header}
-        <p className="border-t border-ff-line px-4 py-4 text-[12.5px] text-ff-muted">This matchup is not on this week&apos;s slate.</p>
+        <p className="border-t border-ff-line px-4 py-4 text-[12.5px] text-ff-muted">This matchup isn&apos;t on this week&apos;s schedule.</p>
       </SheetContent>
     )
 
@@ -69,11 +70,6 @@ const MatchupSheet = ({ week, a, b }: { week: number; a: number; b: number }) =>
         <div className="border-t border-ff-line">
           <LineupDuel m={m} variant="sheet" />
         </div>
-        <div className="border-y border-ff-line bg-ff-panel px-4 py-2.5 text-center">
-          <span className="ff-label">On the line</span>{' '}
-          <span className="num text-[15px] font-medium text-ff-text">{worth(stA) != null && worth(stB) != null ? `${worth(stA)} / ${worth(stB)}` : '…'}</span>
-          <span className="ml-1.5 text-[10.5px] text-ff-muted">playoff points at stake</span>
-        </div>
         {(() => {
           // Your own matchup, still to be decided and not a sure thing: what can you still do to win it?
           const me = analysis.myRosterId
@@ -85,10 +81,7 @@ const MatchupSheet = ({ week, a, b }: { week: number; a: number; b: number }) =>
           const label = `${A?.name ?? '?'} vs ${B?.name ?? '?'}, wk ${week}`
           return (
             <div className="flex items-center justify-between gap-3 border-b border-ff-line px-4 py-2">
-              <span className="min-w-0 truncate text-[12px] text-ff-text2">
-                You&apos;re {pct(p)} to win
-                {m.close ? ': a close one' : ''}
-              </span>
+              <span className="min-w-0 truncate text-[12px] text-ff-text2">You&apos;re {pct(p)} to win</span>
               <AskGm
                 prompt={`How do I beat ${opp?.name ?? 'them'} in week ${week}? I'm ${pct(p)} to win${deciding ? `, and it comes down to ${deciding}` : ''}.`}
                 leave={close}
@@ -98,42 +91,60 @@ const MatchupSheet = ({ week, a, b }: { week: number; a: number; b: number }) =>
           )
         })()}
         {(stA || stB) && (
-          <p className="px-4 py-3 text-[12.5px] leading-[1.5] text-ff-text2">
-            {stA && (
-              <>
-                A win takes <b className="font-medium text-ff-text">{A?.name}</b> to {odds(stA.win.playoffs, stA.win.clinch)} for the playoffs, a loss to {odds(stA.loss.playoffs, stA.loss.clinch)}.{' '}
-              </>
-            )}
-            {stB && (
-              <>
-                For <b className="font-medium text-ff-text">{B?.name}</b>: {odds(stB.win.playoffs, stB.win.clinch)} or {odds(stB.loss.playoffs, stB.loss.clinch)}.
-              </>
-            )}
-          </p>
+          // What this game does to each side's playoff odds: a small table, win against loss.
+          <SheetSection title="Playoff odds">
+            <table className="w-full text-[12.5px]">
+              <thead>
+                <tr className="ff-label text-left">
+                  <th className="pb-1 font-normal">
+                    <span className="sr-only">Team</span>
+                  </th>
+                  <th className="w-16 pb-1 text-right font-normal">win</th>
+                  <th className="w-16 pb-1 text-right font-normal">loss</th>
+                  <th className="w-16 pb-1 text-right font-normal">at stake</th>
+                </tr>
+              </thead>
+              <tbody>
+                {([
+                  [A, stA],
+                  [B, stB],
+                ] as const).map(([t, st]) =>
+                  st ? (
+                    <tr key={t?.rosterId} className="border-t border-ff-line/60">
+                      <td className="max-w-0 truncate py-1.5 text-ff-text">{t?.name}</td>
+                      <td className="num py-1.5 text-right text-ff-text">{odds(st.win.playoffs, st.win.clinch)}</td>
+                      <td className="num py-1.5 text-right text-ff-text2">{odds(st.loss.playoffs, st.loss.clinch)}</td>
+                      <td className="num py-1.5 text-right font-medium text-ff-text">{worth(st)}%</td>
+                    </tr>
+                  ) : null,
+                )}
+              </tbody>
+            </table>
+          </SheetSection>
         )}
-        <SheetSection title="What decides it" aside="± win odds, bad game to good">
-          {deciding && m.deciders.length > 0 && <p className="mb-2 text-[12.5px] text-ff-text2">Comes down to {deciding}.</p>}
+        <SheetSection title="Who decides it" aside="± win odds">
+          {deciding && m.deciders.length > 0 && <p className="mb-2 text-[12.5px] text-ff-text2">Hinges on {deciding}.</p>}
           <div className="-mx-4">
             <Deciders m={m} limit={5} inset="sheet" />
           </div>
         </SheetSection>
-        <SheetSection title="Benches" aside="this week">
+        <SheetSection title="Benches">
           <div className="-mx-4">
             <Benches m={m} a={a} b={b} inset />
           </div>
         </SheetSection>
       </SheetBody>
-      <footer className="flex shrink-0 items-center justify-between gap-3 border-t border-ff-line px-4 py-2.5">
-        <span className="min-w-0 truncate text-[11.5px] text-ff-muted">Select a manager or player to open theirs.</span>
+      <footer className="flex shrink-0 items-center justify-end gap-3 border-t border-ff-line px-4 py-2.5">
         <button
           type="button"
           onClick={() => {
             close()
             go('matchups')
           }}
-          className="shrink-0 font-mono text-[11px] text-ff-text2 hover:text-ff-text"
+          className="inline-flex shrink-0 items-center gap-1 font-mono text-[11px] text-ff-text2 hover:text-ff-text"
         >
-          All matchups →
+          All matchups
+          <ChevronIcon dir="right" size={10} />
         </button>
       </footer>
     </SheetContent>
