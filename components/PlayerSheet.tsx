@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react'
+import React, { useMemo, useRef } from 'react'
 import { ProjectionChart } from './charts'
 import AdjustControl from './AdjustControl'
 import { ContextNotes } from './ContextNotes'
@@ -6,7 +6,10 @@ import { useFantasy } from './FantasyContext'
 import LinesBlock from './LinesBlock'
 import PlayerNews from './PlayerNews'
 import TeamName from './TeamName'
-import { SheetBody, SheetContent, SheetHeader, SheetSection, useSheet } from './Sheet'
+import { SheetBody, SheetContent, SheetFooter, SheetHeader, SheetSection, useSheet } from './Sheet'
+import { TradeIcon } from './icons'
+import { useTradeDock } from './TradeDock'
+import { tradeForIdeas } from '../lib/search'
 import { AskGm } from './assistant/AsgmButtons'
 import { Badge, PlayerAvatar, PosTag, Pts, ScoreDelta, ScoreState, Stat, ago, cx, fmt, fmtSigned, isOut, pct } from './ui'
 import { useSlate } from './useSlate'
@@ -92,8 +95,9 @@ const ThisWeek = ({ week, w, pos, loaded }: { week: number; w: PlayerWeek; pos: 
  * screens, from the bottom on phones. Opens from any player name.
  */
 const PlayerSheet = ({ id }: { id: string }) => {
-  const { data, analysis } = useFantasy()
+  const { data, analysis, openTradeFor } = useFantasy()
   const { close } = useSheet()
+  const dock = useTradeDock()
   const p = data.players[id]
   const ctx = data.context[id]
   const owner = analysis.rosteredBy[id]
@@ -133,6 +137,24 @@ const PlayerSheet = ({ id }: { id: string }) => {
       }),
     }
   }, [data, id, slate.week, thisWeek?.kind, thisWeek?.value])
+
+  // Another manager's player can be traded for (a step deeper in this sheet); yours and free agents cannot.
+  const tradable = !!dock && owner != null && analysis.myRosterId != null && owner !== analysis.myRosterId && !!p
+  // Price his deals on intent (a pointer over the button, or focus on it), in idle time and never forced: a sheet only
+  // read costs nothing, and a tap that comes before the pricing gets the offers' skeleton at once.
+  const primed = useRef(false)
+  const prime = () => {
+    if (primed.current || !tradable) return
+    primed.current = true
+    const w = window as Window & { requestIdleCallback?: (cb: () => void) => number }
+    w.requestIdleCallback?.(() => {
+      try {
+        tradeForIdeas(data, analysis, id)
+      } catch {
+        // The offers sheet prices again, and says so if it fails.
+      }
+    })
+  }
 
   if (!p) return null
   const out = isOut(p.injury)
@@ -276,6 +298,15 @@ const PlayerSheet = ({ id }: { id: string }) => {
               </section>
             )}
           </SheetBody>
+          {tradable && (
+            <SheetFooter className="flex items-center gap-3">
+              <p className="min-w-0 flex-1 text-[11.5px] leading-snug text-ff-muted max-md:hidden">Offers built from your roster, priced for both sides.</p>
+              <button type="button" onPointerEnter={prime} onFocus={prime} onClick={() => openTradeFor(id, owner!)} className="ff-aqua ff-aqua-fab max-md:w-full md:!h-9 md:!text-[13px]">
+                <TradeIcon size={14} />
+                Trade for him
+              </button>
+            </SheetFooter>
+          )}
         </>
     </SheetContent>
   )

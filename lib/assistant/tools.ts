@@ -15,7 +15,8 @@ import { formFactors } from '../momentum'
 import { runSim } from '../simRunner'
 import { describeStanding } from '../currency'
 import { pairSwaps } from '../swaps'
-import { applyTrade, findTargets, findTrades, scoreTrade, DEFAULT_TRADE_CONFIG, SUGGESTED_TRADE_CONFIG, type TradeIdea, type TradeTarget } from '../trades'
+import { applyTrade, findTargets, findTrades, scoreTrade, scoreTrades, DEFAULT_TRADE_CONFIG, SUGGESTED_TRADE_CONFIG, type TradeIdea, type TradeTarget } from '../trades'
+import { packageGives } from '../tradeFor'
 import { planWaivers } from '../waivers'
 import { streakText } from '../power'
 import { nameOf, teamName, type AsgmLeague } from './league'
@@ -852,13 +853,10 @@ const findTradesTool: ToolDef = {
       const price = (id: string) => lg.analysis.tradeMarket[id] ?? 0
       const cands: TradeIdea[] = []
       if (target) {
+        // The same packages the player sheet's "Trade for him" offers (lib/tradeFor), priced on one scorer.
         const p = lg.analysis.rosteredBy[target]!
-        const pool = mine.sort((x, y) => price(y) - price(x)).slice(0, 10)
-        const packs = [...pool.map((x) => [x]), ...pool.flatMap((x, i) => pool.slice(i + 1).map((y) => [x, y]))]
-        for (const give of packs) {
-          const idea = scoreIdea(lg, me, p, give, [target])
-          if (idea) cands.push(idea)
-        }
+        const deals = packageGives(mine, target, price, lg.data.players).map((give) => ({ give, get: [target] }))
+        cands.push(...scoreTrades({ ...tradeInput(lg, me), partner: { rosterId: p, players: lg.analysis.teamById[p]?.players ?? [] }, deals }))
       } else if (sell) {
         for (const t of lg.analysis.teams) {
           if (t.rosterId === me || (partner != null && t.rosterId !== partner)) continue

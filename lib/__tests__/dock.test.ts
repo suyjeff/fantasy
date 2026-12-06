@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { dealFromIdea, emptyDeal, type Deal } from '../deal'
-import { clearTrade, discard, dismissUndo, dockMode, editTrade, emptyDock, expand, MAX_TRADES, minimize, openTrade, startTrade, undoDock, type DockState } from '../dock'
+import { clearTrade, discard, dismissUndo, dockMode, editTrade, emptyDock, expand, MAX_TRADES, minimize, openTrade, startOutcome, startTrade, undoDock, type DockState } from '../dock'
 
 const ME = 1
 const deal = (partner: number, give = 'a1', get = `p${partner}`): Deal => dealFromIdea(ME, partner, [give], [get])
@@ -193,5 +193,27 @@ describe('the trade dock', () => {
       [3, 2],
       [4, 1],
     ])
+  })
+
+  it('says beforehand what a new trade will do, as startTrade then does it', () => {
+    expect(startOutcome(emptyDock().trades, deal(2)).kind).toBe('new')
+    let s = full()
+    expect(startOutcome(s.trades, deal(3))).toMatchObject({ kind: 'same', trade: { id: s.trades[1].id, label: s.trades[1].label } })
+    // Asked with no deal, nothing is ever "the same": a view must ask per deal.
+    expect(startOutcome(s.trades).kind).toBe('replace')
+    const out = startOutcome(s.trades, deal(5))
+    expect(out.kind).toBe('replace')
+    const after = startTrade(s, ME, deal(5))
+    expect(after.undo).toMatchObject({ kind: 'replaced', trade: { id: out.trade!.id } })
+    // A trade with nothing in it is filled instead.
+    s = editTrade(s, s.trades[1].id, (d) => ({ ...d, moves: [] }))
+    expect(startOutcome(s.trades, deal(5)).kind).toBe('idle')
+  })
+
+  it('starts a trade on the roster tab asked for', () => {
+    const d = dealFromIdea(ME, 2, [], ['p2'])
+    const s = startTrade(emptyDock(), ME, d, 'pick', ME)
+    expect(openTrade(s)).toMatchObject({ step: 'pick', view: ME })
+    expect(openTrade(startTrade(emptyDock(), ME, d, 'pick'))?.view).toBe(2)
   })
 })

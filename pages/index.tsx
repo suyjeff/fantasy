@@ -296,6 +296,7 @@ const FantasyPage = () => {
       openTeam: (id: number) => openSheet({ kind: 'team', id }),
       openGame: (key: string) => openSheet({ kind: 'game', key }),
       openMatchup: (week: number, a: number, b: number) => openSheet({ kind: 'matchup', week, a, b }),
+      openTradeFor: (id: string, owner: number) => openSheet({ kind: 'trade', id, owner }),
     }),
     [openSheet],
   )

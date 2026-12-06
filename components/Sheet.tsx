@@ -203,6 +203,14 @@ export const SheetBody = ({ children }: { children: ReactNode }) => {
 }
 
 /**
+ * A sheet's action bar, pinned under its scrolling body where a thumb reaches it on a phone. The phone's sheet already
+ * clears the home indicator (its own safe-area padding), so the bar needs no inset of its own.
+ */
+export const SheetFooter = ({ children, className }: { children: ReactNode; className?: string }) => (
+  <div className={cx('shrink-0 border-t border-ff-line bg-ff-panel px-4 py-2.5', className)}>{children}</div>
+)
+
+/**
  * A titled block inside a sheet. Everything in a sheet sits on one inset (px-4), so left edges line up down the
  * page. `flush` lets a table run edge to edge for its rules; its first and last cells then take that inset
  * themselves (`!pl-4`, `!pr-4`), so the first column still lines up with the title.

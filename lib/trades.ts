@@ -968,6 +968,24 @@ export const scoreTrade = (input: {
   return idea
 }
 
+/**
+ * `scoreTrade` for many deals with one partner, on one scorer: the lineups the deals share (yours as it stands,
+ * theirs, a give side sent in several deals) are solved once. The same numbers, deal for deal; empty deals are skipped.
+ */
+export const scoreTrades = (input: Omit<Parameters<typeof scoreTrade>[0], 'give' | 'get'> & { deals: { give: string[]; get: string[] }[] }): TradeIdea[] => {
+  const { slots, players, horizon, pts, me, partner, capacity, tradeMarket: market, deals } = input
+  if (!horizon.length) return []
+  const scorer = makeDealScorer(slots, players, horizon, input.floor ?? {}, capacity, pts, market, input.currency)
+  const out: TradeIdea[] = []
+  for (const { give, get } of deals) {
+    if (!give.length && !get.length) continue
+    const idea = scorer.score(me, partner, give, get)
+    idea.fills = scorer.fillsFor(partner, idea)
+    out.push(idea)
+  }
+  return out
+}
+
 // ---------- Who is worth chasing ----------
 
 export type TradeTarget = {
