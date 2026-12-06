@@ -76,19 +76,39 @@ const touch = (s: DockState, id: string): DockState => {
 }
 
 /**
+ * What starting a trade with `deal` would do to the trades open: bring up the same deal ('same', with that trade), fill a trade with
+ * nothing in it ('idle'), add one ('new'), or, at the limit, replace the one least recently touched ('replace', with
+ * that trade). startTrade does exactly this; a view can say so before it is done ("replaces Trade 2").
+ */
+export const startOutcome = (
+  trades: readonly Pick<DockTrade, 'id' | 'deal' | 'touched' | 'label'>[],
+  deal?: Deal,
+): { kind: 'idle' | 'new'; trade?: undefined } | { kind: 'same' | 'replace'; trade: Pick<DockTrade, 'id' | 'deal' | 'touched' | 'label'> } => {
+  if (deal) {
+    const k = dealKey(deal)
+    const same = trades.find((t) => dealKey(t.deal) === k)
+    if (same) return { kind: 'same', trade: same }
+  }
+  if (trades.some((t) => !dealActive(t.deal))) return { kind: 'idle' }
+  if (trades.length < MAX_TRADES) return { kind: 'new' }
+  return { kind: 'replace', trade: trades.reduce((lo, t) => (t.touched < lo.touched ? t : lo), trades[0]) }
+}
+
+/**
  * Start a trade: with this deal, or a blank one. The same deal already open is brought up rather than doubled; a
  * trade with nothing in it yet is reused; past the limit, the trade least recently touched gives way (undoable).
+ * `view` is the roster tab to start on (the first other team's, by default).
  */
-export const startTrade = (s: DockState, me: number, deal?: Deal, step?: DockStep): DockState => {
+export const startTrade = (s: DockState, me: number, deal?: Deal, step?: DockStep, view?: number): DockState => {
   const d = deal ?? emptyDeal([me])
   const st: DockStep = step ?? (dealActive(d) ? 'review' : 'pick')
   if (deal) {
     const k = dealKey(deal)
     const same = s.trades.find((t) => dealKey(t.deal) === k)
-    if (same) return expand({ ...s, trades: s.trades.map((t) => (t.id === same.id ? { ...t, step: st } : t)) }, same.id)
+    if (same) return expand({ ...s, trades: s.trades.map((t) => (t.id === same.id ? { ...t, step: st, view: view ?? t.view } : t)) }, same.id)
   }
   const seq = s.seq + 1
-  const fresh = (id: string, label: number): DockTrade => ({ id, deal: d, step: st, view: firstView(d, me), touched: seq, label })
+  const fresh = (id: string, label: number): DockTrade => ({ id, deal: d, step: st, view: view ?? firstView(d, me), touched: seq, label })
   // A spent replace or clear goes with the next start; a discarded trade stays restorable.
   const undo = s.undo?.kind === 'discarded' ? s.undo : null
   const base = { ...s, seq, focus: null, toast: 0, undo }

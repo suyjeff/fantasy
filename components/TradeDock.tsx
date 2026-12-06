@@ -37,6 +37,8 @@ export type OpenTrade = {
   label: number
   /** The one expanded; the rest are minimized. */
   open: boolean
+  /** When it was last opened or edited, as a running count: the lowest is the one a new trade replaces at the limit. */
+  touched: number
 }
 
 export type TradeDockApi = {
@@ -48,8 +50,9 @@ export type TradeDockApi = {
   /**
    * Start a trade: with this deal (at the review when it has something in it), or a blank one. The same deal
    * already open is brought up instead; past the limit, the trade least recently touched gives way, with an undo.
+   * `view` is the roster tab it starts on (the partner's, by default).
    */
-  open: (deal?: Deal, step?: DockStep) => void
+  open: (deal?: Deal, step?: DockStep, view?: number) => void
   /** Open a suggested trade in the builder, priced, at the review. */
   openIdea: (idea: TradeIdea) => void
   /** Bring up a trade already open (by `OpenTrade.id`); the one showing minimizes. */
@@ -93,7 +96,7 @@ export const TradeDockProvider = ({ children }: { children: ReactNode }) => {
             count,
             limit: MAX_TRADES,
             toast,
-            open: (deal, step) => set((s) => dock.startTrade(s, me, deal, step)),
+            open: (deal, step, view) => set((s) => dock.startTrade(s, me, deal, step, view)),
             openIdea: (idea) => set((s) => dock.startTrade(s, me, dealFromIdea(me, idea.partnerId, idea.give, idea.get), 'review')),
             openTrade: (id) => set((s) => dock.expand(s, id)),
             minimize: () => set(dock.minimize),
@@ -105,7 +108,7 @@ export const TradeDockProvider = ({ children }: { children: ReactNode }) => {
           },
     [mode, count, toast, me, set],
   )
-  const trades = useMemo<readonly OpenTrade[]>(() => d.trades.map((t) => ({ id: t.id, deal: t.deal, step: t.step, label: t.label, open: t.id === d.open })), [d.trades, d.open])
+  const trades = useMemo<readonly OpenTrade[]>(() => d.trades.map((t) => ({ id: t.id, deal: t.deal, step: t.step, label: t.label, open: t.id === d.open, touched: t.touched })), [d.trades, d.open])
 
   // The provider and the page under it keep their place whether or not you have a roster here, so a roster coming
   // or going never remounts the page.

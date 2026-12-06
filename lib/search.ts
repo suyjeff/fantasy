@@ -4,6 +4,7 @@
 
 import type { Analysis } from './analysis'
 import { DEFAULT_TRADE_CONFIG, findTargets, findTrades, SUGGESTED_TRADE_CONFIG, type TradeConfig, type TradeIdea, type TradeTarget } from './trades'
+import { targetPackages } from './tradeFor'
 import { formFactors } from './momentum'
 import { roomPrices } from './consensus'
 import type { LeagueData } from './useLeagueData'
@@ -51,6 +52,33 @@ export const searchTrades = (data: LeagueData, analysis: Analysis, config: Parti
   const out = { ideas, ms: (typeof performance !== 'undefined' ? performance.now() : Date.now()) - t0 }
   byConfig.set(key, out)
   return out
+}
+
+// Deals for one player, per analysis: the sheet that offers them can be opened, closed and opened again for free.
+const forCache = new WeakMap<Record<string, number>, Map<string, TradeIdea[]>>()
+
+/**
+ * Every deal priced for one player on another roster (lib/tradeFor targetPackages): the trade search's deals that land
+ * him, and the one- and two-player packages from your roster built around him. `cachedOnly` answers only from what
+ * has been worked out already (undefined when it has not), so a view can tell whether it must wait.
+ */
+export function tradeForIdeas(data: LeagueData, analysis: Analysis, target: string, opts: { cachedOnly: true }): TradeIdea[] | undefined
+export function tradeForIdeas(data: LeagueData, analysis: Analysis, target: string, opts?: { cachedOnly?: false }): TradeIdea[]
+export function tradeForIdeas(data: LeagueData, analysis: Analysis, target: string, opts: { cachedOnly?: boolean } = {}): TradeIdea[] | undefined {
+  const owner = analysis.rosteredBy[target]
+  const key = `${target}:${owner ?? ''}`
+  let byTarget = forCache.get(analysis.market)
+  if (!byTarget) forCache.set(analysis.market, (byTarget = new Map()))
+  const hit = byTarget.get(key)
+  if (hit || opts.cachedOnly) return hit
+  const base = tradeBase(data, analysis)
+  const partner = owner != null ? analysis.teamById[owner] : null
+  const ideas =
+    !base || !partner || owner === analysis.myRosterId
+      ? []
+      : targetPackages({ ...base, partner: { rosterId: partner.rosterId, players: partner.players }, target, searched: searchTrades(data, analysis).ideas })
+  byTarget.set(key, ideas)
+  return ideas
 }
 
 /**

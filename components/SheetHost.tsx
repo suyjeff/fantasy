@@ -5,14 +5,29 @@ import MatchupSheet from './MatchupSheet'
 import PlayerSheet from './PlayerSheet'
 import Sheet, { SheetNavContext } from './Sheet'
 import TeamSheet from './TeamSheet'
+import TradeForSheet from './TradeForSheet'
 import { useAsgmContext } from './assistant/AsgmProvider'
 import type { AsgmContext } from '../lib/assistant'
 
 /** What a sheet can show. Every entity in the app opens one of these. */
-export type SheetRef = { kind: 'player'; id: string } | { kind: 'team'; id: number } | { kind: 'game'; key: string } | { kind: 'matchup'; week: number; a: number; b: number }
+export type SheetRef =
+  | { kind: 'player'; id: string }
+  | { kind: 'team'; id: number }
+  | { kind: 'game'; key: string }
+  | { kind: 'matchup'; week: number; a: number; b: number }
+  /** Offers for a player on another roster, and the team that had him when it opened. */
+  | { kind: 'trade'; id: string; owner: number }
 
 export const sheetKey = (r: SheetRef) =>
-  r.kind === 'player' ? `p:${r.id}` : r.kind === 'team' ? `t:${r.id}` : r.kind === 'game' ? `g:${r.key}` : `m:${r.week}:${Math.min(r.a, r.b)}:${Math.max(r.a, r.b)}`
+  r.kind === 'player'
+    ? `p:${r.id}`
+    : r.kind === 'trade'
+      ? `x:${r.id}`
+      : r.kind === 'team'
+        ? `t:${r.id}`
+        : r.kind === 'game'
+          ? `g:${r.key}`
+          : `m:${r.week}:${Math.min(r.a, r.b)}:${Math.max(r.a, r.b)}`
 
 /**
  * The one sheet: whatever is open shows here, always the same width, and opening something from inside it (a player
@@ -29,12 +44,12 @@ const SheetHost = ({ stack, onBack, onClose }: { stack: SheetRef[]; onBack: () =
   if (!key && seen) setSeen(null)
   else if (key && seen?.key !== key) setSeen({ key, depth: stack.length, step: !seen ? 'open' : stack.length < seen.depth ? 'back' : 'push' })
   // What the sheet shows is what Assistant GM is asked about while it is open.
-  const pl = top?.kind === 'player' ? data.players[top.id] : null
+  const pl = top?.kind === 'player' || top?.kind === 'trade' ? data.players[top.id] : null
   const asgm: AsgmContext | null = !top
     ? null
-    : top.kind === 'player'
+    : top.kind === 'player' || top.kind === 'trade'
       ? pl
-        ? { view: 'sheet/player', label: pl.name, focus: { kind: 'player', id: top.id, label: pl.name } }
+        ? { view: top.kind === 'trade' ? 'sheet/trade-for' : 'sheet/player', label: top.kind === 'trade' ? `Trade for ${pl.name}` : pl.name, focus: { kind: 'player', id: top.id, label: pl.name } }
         : null
       : top.kind === 'team'
         ? analysis.teamById[top.id]
@@ -48,22 +63,25 @@ const SheetHost = ({ stack, onBack, onClose }: { stack: SheetRef[]; onBack: () =
           : null
   useAsgmContext(asgm)
   // A ref to something no longer in the league (a switch mid-render, a stale link) opens nothing rather than an empty sheet.
-  if (!top || (top.kind === 'player' && !data.players[top.id]) || (top.kind === 'team' && !analysis.teamById[top.id])) return null
+  if (!top || ((top.kind === 'player' || top.kind === 'trade') && !data.players[top.id]) || (top.kind === 'team' && !analysis.teamById[top.id])) return null
   const name = (r: SheetRef | undefined): string => {
     if (!r) return ''
     if (r.kind === 'player') return data.players[r.id]?.name.split(' ').slice(-1)[0] ?? 'player'
+    if (r.kind === 'trade') return 'Offers'
     if (r.kind === 'team') return analysis.teamById[r.id]?.name ?? 'team'
     if (r.kind === 'game') return r.key.split(':')[1]?.replace('@', ' @ ') ?? 'game'
     return 'matchup'
   }
   const label =
-    top.kind === 'player'
-      ? `${data.players[top.id]?.name ?? 'Player'} details`
-      : top.kind === 'team'
-        ? `${name(top)} summary`
-        : top.kind === 'game'
-          ? `${name(top)} game`
-          : `${analysis.teamById[top.a]?.name ?? ''} vs ${analysis.teamById[top.b]?.name ?? ''}`
+    top.kind === 'trade'
+      ? `Trade for ${data.players[top.id]?.name ?? 'player'}`
+      : top.kind === 'player'
+        ? `${data.players[top.id]?.name ?? 'Player'} details`
+        : top.kind === 'team'
+          ? `${name(top)} summary`
+          : top.kind === 'game'
+            ? `${name(top)} game`
+            : `${analysis.teamById[top.a]?.name ?? ''} vs ${analysis.teamById[top.b]?.name ?? ''}`
   const prev = stack[stack.length - 2]
   return (
     <Sheet label={label} onClose={onClose} contentKey={sheetKey(top)}>
@@ -71,6 +89,8 @@ const SheetHost = ({ stack, onBack, onClose }: { stack: SheetRef[]; onBack: () =
         <SheetNavContext.Provider value={{ close, phone, back: prev ? onBack : undefined, backLabel: prev ? name(prev) : undefined, step: seen?.step }}>
           {top.kind === 'player' ? (
             <PlayerSheet key={sheetKey(top)} id={top.id} />
+          ) : top.kind === 'trade' ? (
+            <TradeForSheet key={sheetKey(top)} id={top.id} owner={top.owner} />
           ) : top.kind === 'team' ? (
             <TeamSheet key={sheetKey(top)} rosterId={top.id} />
           ) : top.kind === 'game' ? (
