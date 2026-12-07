@@ -214,17 +214,25 @@ const oddsOf = (p: number) => {
  * and (when it is a third trade) which does most for your playoff odds. "Trade B adds the most this season (+3.1/wk);
  * Trade A is likeliest to be accepted (possible)." Odds are compared by their words (bestOdds).
  */
+/**
+ * Why a Compare column has no figure of yours, in its cells' words, or null when it has one to show: you are not in
+ * the trade, there are no weeks left to measure it over, or nothing moves in it yet. In that order, as a trade you
+ * are not in stays so whatever the calendar says.
+ */
+export const unmeasured = (deal: Deal, me: number, weeksLeft: number): string | null =>
+  !deal.teams.includes(me) ? 'you’re not in it' : weeksLeft === 0 ? 'no weeks left' : !dealActive(deal) ? 'nothing moves yet' : null
+
 export const verdictText = (cols: VerdictCol[]): string => {
   const live = cols.map((c, i) => [c, i] as const).filter(([c]) => !c.out)
   if (!cols.length) return ''
   if (!live.length) return cols.length === 1 ? `${cols[0].label} is out of date: open it to fix it, or remove it.` : 'Every trade here is out of date: open one to fix it, or remove them.'
   const priced = live.filter(([c]) => c.lineup != null)
   if (!priced.length) {
-    // Still coming for one at least: say so. Otherwise none of them can be priced, and saying "Pricing…" would never end.
-    if (live.some(([c]) => !c.unpriced)) return 'Pricing…'
+    // Still coming for one at least: say so. Otherwise none of them can be worked out, and "Calculating…" would never end.
+    if (live.some(([c]) => !c.unpriced)) return 'Calculating…'
     const one = live.length === 1
-    if (live.some(([c]) => c.unpriced === 'season')) return `There are no weeks left to project, so ${one ? 'this trade' : 'these trades'} cannot be priced for your lineup.`
-    return one ? `${live[0][0].label} leaves your team out, so there is no lineup of yours to price it on.` : 'None of these trades includes your team, so there is no lineup of yours to price them on.'
+    if (live.some(([c]) => c.unpriced === 'season')) return `There are no weeks left to project, so ${one ? 'this trade' : 'these trades'} can’t be measured against your lineup.`
+    return one ? `${live[0][0].label} leaves your team out, so there is no lineup of yours to measure it against.` : 'None of these trades includes your team, so there is no lineup of yours to measure them against.'
   }
   if (cols.length === 1) {
     const c = cols[0]

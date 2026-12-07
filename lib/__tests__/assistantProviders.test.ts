@@ -283,7 +283,7 @@ describe('a whole turn', () => {
     const steps = events.filter((e): e is Extract<AsgmEvent, { type: 'step' }> => e.type === 'step')
     // His own call first (start_sit on the one player named), then the lineup around him.
     expect(steps.map((s) => `${s.tool}:${s.status}`)).toEqual(['start_sit:running', 'start_sit:done', 'lineup:running', 'lineup:done', 'playoff_odds:running', 'playoff_odds:done'])
-    expect(steps[4].label).toBe('Running 4,000 playoff sims')
+    expect(steps[4].label).toBe('Simulating the playoff race')
     expect(events.filter((e) => e.type === 'card').map((e) => (e as { card: { kind: string } }).card.kind)).toEqual(['players', 'lineup', 'odds'])
     expect(events.filter((e) => e.type === 'text').map((e) => (e as { delta: string }).delta).join('')).toBe('Start Chuba Hubbard.\n- 14.4 projected.')
     expect(events[events.length - 1]).toEqual({ type: 'done', provider: 'house:groq', model: 'm', remaining: 14 })
@@ -436,7 +436,7 @@ describe('a whole turn', () => {
       expect(last[1].content).toMatch(/^Your answer contradicts the app's data:\n- You called Josh Downs's matchup tough\. Wrong: ARI allows the 5th-most WR pts \(\+12% vs avg\), a favorable matchup for Josh Downs \(good for him\)\./)
       expect(events.some((e) => e.type === 'text' && e.reset)).toBe(true)
       expect(shown(events)).toBe(RIGHT)
-      expect(checkStep(events).map((s) => `${s.status}:${s.detail ?? ''}`)).toEqual(['running:', 'done:1 fix, repaired'])
+      expect(checkStep(events).map((s) => `${s.status}:${s.detail ?? ''}`)).toEqual(['running:', 'done:1 fixed'])
       expect(events[events.length - 1]).toMatchObject({ type: 'done', remaining: 13 })
     }, 30_000)
 
@@ -447,7 +447,7 @@ describe('a whole turn', () => {
       await runTurn({ history: [], text: Q, league: lg, provider: 'house' }, (e) => events.push(e), new AbortController().signal)
       expect(calls).toHaveLength(2)
       expect(shown(events)).toBe(`Start Jameson Williams. Downs has a brutal matchup with ARI.\n\n${FIX}`)
-      expect(checkStep(events)[1].detail).toBe('1 fix, repaired, then corrected by the app')
+      expect(checkStep(events)[1].detail).toBe('1 correction below')
     }, 30_000)
 
     it('appends the correction when the repair call fails', async () => {
@@ -468,7 +468,7 @@ describe('a whole turn', () => {
       expect(calls).toHaveLength(4)
       expect(body(3).step).toBe(3)
       expect(shown(events)).toBe(`${WRONG}\n\n${FIX}`)
-      expect(checkStep(events)[1].detail).toBe('1 fix, corrected by the app')
+      expect(checkStep(events)[1].detail).toBe('1 correction below')
     }, 30_000)
 
     it('catches a call turned around, and a trade taken that the app declines', async () => {

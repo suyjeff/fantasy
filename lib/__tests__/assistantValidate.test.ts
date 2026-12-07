@@ -178,6 +178,9 @@ describe('the answer check: the call (a)', () => {
     expect(read("Don't start Downs.")).toEqual({ [D]: 'sit' })
     expect(read("Don't overthink it: start Williams.")).toEqual({ [W]: 'start' })
     expect(read('Start Williams. Downs sits.')).toEqual({ [W]: 'start', [D]: 'sit' })
+    // The call in plain words, as the prompt asks for it, and with the app's own label left on by mistake.
+    expect(read('Start Jameson Williams. Bench Josh Downs.')).toEqual({ [W]: 'start', [D]: 'sit' })
+    expect(read('Call for Waiver Wolves (you): start Williams over Downs.')).toEqual({ [W]: 'start', [D]: 'sit' })
     // The fallback is not the call.
     expect(read('Start Williams; if he is ruled out, start Downs.')).toEqual({ [W]: 'start' })
     expect(read('Start Williams, unless he is out: then Downs.')).toEqual({ [W]: 'start' })
@@ -200,7 +203,7 @@ describe('the answer check: the call (a)', () => {
     expect(await check('Start Williams.')).toEqual([])
     const wrong = await check('Start Josh Downs.\n- ARI allows the 5th-most WR points.')
     expect(kinds(wrong)).toEqual(['call'])
-    expect(wrong[0].fix).toBe("Correction: the app's call is start Jameson Williams over Josh Downs (in the best week 11 lineup at WR; +3.2 projected).")
+    expect(wrong[0].fix).toBe('Correction: Start Jameson Williams over Josh Downs (in the best week 11 lineup at WR; +3.2 projected).')
     expect(kinds(await check('Bench Jameson Williams for Josh Downs.'))).toEqual(['call'])
     expect(kinds(await check('Downs over Williams this week.'))).toEqual(['call'])
     // Only the first line is the call: a later "start Downs if Williams is ruled out" is not.
@@ -211,7 +214,13 @@ describe('the answer check: the call (a)', () => {
     const t = await factsOf('evaluate_trade', { give: ['Chuba Hubbard'], get: ['Puka Nacua'] })
     expect(kinds(await check('Make the offer. Puka Nacua is a WR1 when healthy.', t))).toEqual(['call'])
     expect(kinds(await check('Accept.', t))).toEqual(['call'])
+    // The app's label left on the first line does not hide the verdict after it.
+    expect(kinds(await check('Verdict: Make the offer.', t))).toEqual(['call'])
+    expect(kinds(await check('Bottom line: accept.', t))).toEqual(['call'])
+    expect(kinds(await check('Call for Waiver Wolves (you): make the offer.', t))).toEqual(['call'])
+    expect(await check('Verdict: decline.', t)).toEqual([])
     expect(await check("Decline. It costs you 4.2 pts/wk and 8 points of playoff odds.", t)).toEqual([])
+    expect(await check('Pass on this one.', t)).toEqual([])
     expect(await check("Don't make this trade.", t)).toEqual([])
     expect(await check("Yes, they'd take it, which is the problem: decline.", t)).toEqual([])
   })
@@ -232,7 +241,7 @@ describe('the answer check: numbers (c)', () => {
   it('flags a number the tools never gave', async () => {
     const issues = await check('Start Jameson Williams. He projects 14.7, a clear edge.')
     expect(kinds(issues)).toEqual(['number'])
-    expect(issues[0].fix).toMatch(/^Correction: 14\.7 is not one of the app's numbers/)
+    expect(issues[0].fix).toMatch(/^Correction: 14\.7 isn't in the data/)
   })
 })
 

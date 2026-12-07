@@ -9,10 +9,9 @@ import type { LeagueData } from '../../lib/useLeagueData'
 import { DEFAULT_MODEL, type ModelConfig } from '../../lib/war'
 import { HBars, Histogram, Legend, MiniLines } from '../charts'
 import PlayerName from '../PlayerName'
-import { MONKE } from '../Shell'
 import { useFantasy } from '../FantasyContext'
+import { MONKE } from '../Shell'
 import { Avatar, Badge, Button, N, Num, PageHeader, Panel, Sentences, Stat, StatGrid, Table, TabSection, Tabs, cx, usePhone, fmt, fmtSigned, pct, type Column, type PageChange } from '../ui'
-import { Callout } from '../Callout'
 import { sharingOn } from '../../lib/sharedGrades'
 import { Disclosure } from '../Disclosure'
 import { BacktestTab, BehaviorTab, ForecastTab, OverviewTab, SystemTab } from './ModelSystem'
@@ -34,13 +33,7 @@ const LABEL: Record<Sub, string> = {
   availability: 'Availability',
   engine: 'Trade engine',
 }
-/** Tuning tabs with controls; the rest show their working. */
-const TUNABLE: Sub[] = ['value', 'power']
-
-/**
- * Each tab in one line: what it is for, and what, if anything, you can change there. A tab you can tune or work
- * (`you`, `how`) gets its line as an instruction; the rest are plain descriptions.
- */
+/** Each tab in one line: what it is for, and what, if anything, you can change there (`you`) or do (`how`). */
 const INTRO: Partial<Record<Sub, { what: string; you: string | null; how?: string }>> = {
   system: { what: 'Every input and model, and what feeds what.', how: 'Hover a box to trace it; click to open it.', you: null },
   forecast: { what: 'The team ratings and simulated seasons behind playoff odds and Power Rank.', you: null },
@@ -63,7 +56,6 @@ const near = (a: number, b: number, eps: number) => Math.abs(a - b) <= eps
  * you have pushed it; the readout turns accent when it is off default.
  */
 const Param = ({
-  name,
   label,
   value,
   def,
@@ -75,6 +67,7 @@ const Param = ({
   hint,
   className,
 }: {
+  /** The setting's key in the model config; it names the control for its caller only. */
   name: string
   label: string
   value: number
@@ -94,10 +87,7 @@ const Param = ({
   return (
     <div className={cx('border-b border-ff-line px-3 py-2.5 last:border-b-0', className)}>
       <div className="flex items-baseline justify-between gap-3">
-        <div className="flex min-w-0 items-baseline gap-2">
-          <span className="truncate text-[13px] text-ff-text">{label}</span>
-          <code className="hidden truncate font-mono text-[10.5px] text-ff-muted sm:inline">{name}</code>
-        </div>
+        <span className="min-w-0 truncate text-[13px] text-ff-text">{label}</span>
         <div className="flex shrink-0 items-baseline gap-2">
           {changed && (
             <button onClick={() => onChange(def)} className="ff-hit font-mono text-[10px] uppercase tracking-wider text-ff-muted hover:text-ff-accent">
@@ -231,7 +221,7 @@ const ModelView = ({ mode, data, analysis, sub, onSub, model, setModel, weights,
             value={tab}
             onChange={onSub}
             stacked={stacked}
-            items={subs.map((k) => ({ key: k, label: LABEL[k], ...(mode === 'tuning' && TUNABLE.includes(k) ? { mark: 'tune' } : {}) }))}
+            items={subs.map((k) => ({ key: k, label: LABEL[k] }))}
           />
         }
       />
@@ -242,19 +232,13 @@ const ModelView = ({ mode, data, analysis, sub, onSub, model, setModel, weights,
           const intro = base && k === 'behavior' && sharingOn() ? { ...base, what: `${base.what} They also learn from every manager’s grades in this league, anonymously.` } : base
           return (
             <TabSection key={k} id={k} active={tab === k}>
-              {intro &&
-                (intro.you || intro.how ? (
-                  <Callout kind="instruction" action={<span className={cx('font-mono text-[10.5px]', intro.you ? 'text-ff-accent' : 'text-ff-muted')}>{intro.you ? 'tunable' : 'read-only'}</span>}>
-                    {intro.what}
-                    {intro.how && ` ${intro.how}`}
-                    {intro.you && <span className="text-ff-text"> Yours to set: {intro.you}</span>}
-                  </Callout>
-                ) : (
-                  <div className="flex flex-col gap-1 border-l-2 border-ff-line2 pl-3 text-[12.5px] leading-snug sm:flex-row sm:items-baseline sm:justify-between sm:gap-6">
-                    <span className="text-ff-text2">{intro.what}</span>
-                    <span className="shrink-0 font-mono text-[10.5px] text-ff-muted">read-only</span>
-                  </div>
-                ))}
+              {intro && (
+                <p className="max-w-[80ch] border-l-2 border-ff-line2 pl-3 text-[12.5px] leading-snug text-ff-text2">
+                  {intro.what}
+                  {intro.how && ` ${intro.how}`}
+                  {intro.you && <span className="text-ff-text"> Yours to set: {intro.you}</span>}
+                </p>
+              )}
               {k === 'overview' && <OverviewTab open={open} />}
               {k === 'system' && <SystemTab onSub={open} />}
               {k === 'forecast' && <ForecastTab />}
@@ -324,7 +308,7 @@ const ValueTab = ({ data, analysis, baseline, model, setModel }: { data: LeagueD
 
   const phone = usePhone()
   const params = (
-    <Panel title="Parameters" pad={false} actions={<span className="font-mono text-[10.5px]">war.ts</span>}>
+    <Panel title="Parameters" pad={false}>
       <Param
         name="benchFactor"
         label="Replacement depth"
@@ -552,7 +536,7 @@ power  = 100 · Φ(margin / (σ√2))`}</Code>
 
   return (
     <div className="ff-stack">
-      <Panel title="Weights" pad={false} actions={<span className="font-mono text-[10.5px]">power.ts</span>}>
+      <Panel title="Weights" pad={false}>
         <div className="space-y-2 border-b border-ff-line px-3 py-2.5">
           <div className="flex h-3 gap-[2px] overflow-hidden rounded-[3px]" role="img" aria-label="Normalized weights">
             {shares.map((s) => (s.share > 0 ? <span key={s.key} style={{ width: `${s.share * 100}%`, background: fill(s.slot) }} title={`${s.label} ${pct(s.share)}`} /> : null))}
@@ -641,7 +625,7 @@ const AvailabilityTab = ({ data, analysis }: { data: LeagueData; analysis: Analy
       </div>
 
       <div className="ff-grid-gap grid grid-cols-1 lg:grid-cols-3">
-        <Panel title="Constants" pad={false} actions={<span className="font-mono text-[10.5px]">context.ts</span>}>
+        <Panel title="Constants" pad={false}>
           <Spec
             stacked
             rows={[

@@ -127,8 +127,8 @@ export const shareBlocks = (audience: Audience, facts: ShareFacts, names: (rid: 
   // points, written "pt" as the trade cards write it, and the odds themselves go underneath, so "+11.6" never reads
   // as fantasy points.
   const lev = facts.leverage
-  if (!two || facts.mine === false) out.push(off('odds', 'odds are simulated only for two-team trades you’re in'))
-  else if (lev === undefined) out.push(off('odds', 'still working out the odds'))
+  if (!two || facts.mine === false) out.push(off('odds', 'odds show only for two-team trades you’re in'))
+  else if (lev === undefined) out.push(off('odds', 'still calculating the odds'))
   else if (lev === null) out.push(off('odds', 'no season forecast for this league'))
   else if (lev.playoffs >= ODDS_EDGE) {
     const range = lev.after != null ? `${pct0(lev.after - lev.playoffs)} → ${pct0(lev.after)}` : null

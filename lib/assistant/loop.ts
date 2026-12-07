@@ -154,7 +154,7 @@ export const runModelTurn = async (args: TurnInput, onEvent: (e: AsgmEvent) => v
   if (quick) {
     const id = newId('s')
     onEvent({ type: 'step', id, tool: 'lookup', label: quick.label, status: 'running' })
-    onEvent({ type: 'step', id, tool: 'lookup', label: quick.label, status: 'done', detail: 'no model needed' })
+    onEvent({ type: 'step', id, tool: 'lookup', label: quick.label, status: 'done' })
     emit(quick)
     onEvent({ type: 'text', delta: quick.text })
     onEvent({ type: 'done', provider: 'app', model: 'instant lookup' })
@@ -244,7 +244,9 @@ export const runModelTurn = async (args: TurnInput, onEvent: (e: AsgmEvent) => v
         forced = true
         continue
       }
-      const err = e instanceof AsgmError ? e : new AsgmError('provider', `The model call failed: ${(e as Error)?.message ?? e}. Try again.`)
+      // An error of our own (not the provider's words): its detail is for the console, not the reader.
+      if (!(e instanceof AsgmError) && typeof console !== 'undefined') console.warn('[asgm] model call failed', e)
+      const err = e instanceof AsgmError ? e : new AsgmError('provider', "Couldn't get an answer. Ask again.")
       onEvent({ type: 'error', code: err.code, message: err.message })
       return
     }
@@ -298,10 +300,12 @@ export const runModelTurn = async (args: TurnInput, onEvent: (e: AsgmEvent) => v
   const issues = sure(checkAnswer(lg, answer, facts, shown))
   if (issues.length) {
     const id = newId('s')
-    const label = "Checking the answer against the app's numbers"
+    const label = 'Checking the numbers'
     onEvent({ type: 'step', id, tool: 'check', label, status: 'running' })
     let final = `${answer.trimEnd()}\n\n${corrections(issues)}`
-    let how = 'corrected by the app'
+    // What the reader sees in the step: fixed in the answer, or a correction line under it.
+    let fixed = 0
+    let below = issues.length
     const next = answeredAt + 1
     if (next < ASGM_MAX_STEPS) {
       const note = repairNote(issues)
@@ -310,11 +314,12 @@ export const runModelTurn = async (args: TurnInput, onEvent: (e: AsgmEvent) => v
         const res = await complete(provider, key, { system: ASGM_SYSTEM, messages: fitMessages(history, turnMsgs, []), tools: [], maxTokens, effort, signal, turn, step: next })
         if (res.remaining != null) remaining = res.remaining
         model = res.model || model
-        const fixed = res.text.trim()
-        if (fixed) {
-          const left = sure(checkAnswer(lg, fixed, facts, `${shown}\n${note}`))
-          final = left.length ? `${fixed}\n\n${corrections(left)}` : fixed
-          how = left.length ? 'repaired, then corrected by the app' : 'repaired'
+        const redone = res.text.trim()
+        if (redone) {
+          const left = sure(checkAnswer(lg, redone, facts, `${shown}\n${note}`))
+          final = left.length ? `${redone}\n\n${corrections(left)}` : redone
+          below = left.length
+          fixed = issues.length - Math.min(issues.length, left.length)
         }
       } catch (e) {
         if (signal.aborted) return abortErr()
@@ -324,7 +329,8 @@ export const runModelTurn = async (args: TurnInput, onEvent: (e: AsgmEvent) => v
     if (signal.aborted) return abortErr()
     onEvent({ type: 'text', delta: '', reset: true })
     onEvent({ type: 'text', delta: final })
-    onEvent({ type: 'step', id, tool: 'check', label, status: 'done', detail: `${issues.length} fix${issues.length === 1 ? '' : 'es'}, ${how}` })
+    const detail = [fixed ? `${fixed} fixed` : '', below ? `${below} correction${below === 1 ? '' : 's'} below` : ''].filter(Boolean).join(', ')
+    onEvent({ type: 'step', id, tool: 'check', label, status: 'done', detail })
   }
   onEvent({ type: 'done', provider: served, model, ...(remaining != null ? { remaining } : {}) })
 }

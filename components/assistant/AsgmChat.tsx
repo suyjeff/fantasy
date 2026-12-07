@@ -68,20 +68,18 @@ const IconBtn = ({
 
 const Header = ({ variant, titleId, onClose, onDock, onExpand }: { variant: ChatVariant; titleId: string; onClose?: () => void; onDock?: () => void; onExpand?: () => void }) => {
   const s = useAsgm()
-  const live = !!s.running
   return (
     <header className={cx('relative flex shrink-0 items-center gap-2.5 pl-3 pr-1', variant === 'page' || variant === 'dock' ? 'h-11' : 'h-12')}>
       {/* Under 360px the badge gives its room to the name, so the title is never cut. */}
-      {variant !== 'page' && <AsgmBadge size={28} live={live} className="max-[359px]:hidden" />}
+      {variant !== 'page' && <AsgmBadge size={28} className="max-[359px]:hidden" />}
+      {/* The page names itself in its own header; here the toolbar alone. Working is said once, in the work log. */}
       <div className="min-w-0 flex-1 leading-tight">
-        {variant === 'page' ? (
-          <span className="ff-label">{live ? <span className="text-ff-accent">Working…</span> : 'Conversation'}</span>
-        ) : (
+        {variant !== 'page' && (
           <>
             <h2 id={titleId} className="truncate text-[14px] font-semibold tracking-[-0.005em] text-ff-text">
-              <AsgmName live={live} />
+              <AsgmName />
             </h2>
-            <p className="truncate font-mono text-[10.5px] text-ff-muted">{live ? <span className="text-ff-accent">working…</span> : providerLine(s)}</p>
+            <p className="truncate font-mono text-[10.5px] text-ff-muted">{providerLine(s)}</p>
           </>
         )}
       </div>
@@ -117,7 +115,7 @@ const Header = ({ variant, titleId, onClose, onDock, onExpand }: { variant: Chat
 
 // ---- One answer ----
 
-/** The running clock in the work log, to the tenth of a second. */
+/** The running clock in the work log, to the tenth of a second, while the GM works: an in-flight readout, gone once the answer is in. */
 const useElapsed = (live: boolean) => {
   const [t0] = useState(() => performance.now())
   const [ms, setMs] = useState(0)
@@ -130,7 +128,8 @@ const useElapsed = (live: boolean) => {
 }
 const clock = (ms: number) => `${String(Math.floor(ms / 60000)).padStart(2, '0')}:${String(Math.floor((ms / 1000) % 60)).padStart(2, '0')}.${Math.floor((ms / 100) % 10)}`
 
-/** The state of a step, drawn: a ticking square while it runs, a check once done, a cross if it failed. Never motion alone. */
+/** The state of a step, drawn: a ticking square while it runs (the one motion while the GM works), a check once done,
+ *  a cross if it failed. Never motion alone. */
 const StepGlyph = ({ status }: { status: 'running' | 'done' | 'error' }) =>
   status === 'running' ? (
     <span aria-hidden className="asgm-tick relative flex h-3 w-3 items-center justify-center">
@@ -151,17 +150,13 @@ const StepGlyph = ({ status }: { status: 'running' | 'done' | 'error' }) =>
 
 /**
  * The GM at work: each tool it runs as a line, running then done with what it found, on a slim strip with a pip per
- * step. Open while it works; once the answer is in it folds to one line ("Worked 5 steps · 3.2s"), to open again on a
- * click.
+ * step and a clock while it runs. Open while it works; once the answer is in it folds to one line ("5 steps"), to open
+ * again on a click.
  */
 const WorkLog = ({ m, live, fresh }: { m: Gm; live: boolean; fresh: boolean }) => {
   const [open, setOpen] = useState(live)
   useEffect(() => setOpen(live), [live])
   const elapsed = useElapsed(live)
-  const [took, setTook] = useState<number | null>(null)
-  useEffect(() => {
-    if (!live && fresh && elapsed > 0) setTook(elapsed)
-  }, [live]) // eslint-disable-line react-hooks/exhaustive-deps
   const id = useId()
   const steps = m.steps
   const writing = live && steps.length > 0 && steps.every((s) => s.status !== 'running')
@@ -175,18 +170,16 @@ const WorkLog = ({ m, live, fresh }: { m: Gm; live: boolean; fresh: boolean }) =
         aria-expanded={open}
         aria-controls={id}
         disabled={live}
-        className="asgm-wash-btn group flex h-8 w-full items-center gap-2.5 pl-3 pr-2.5 text-left font-mono text-[10.5px] uppercase tracking-[0.08em] text-ff-text2 transition-colors enabled:hover:text-ff-text max-md:h-10"
+        className="asgm-wash-btn group flex h-8 w-full items-center gap-2 pl-3 pr-2.5 text-left text-[12px] text-ff-text2 transition-colors enabled:hover:text-ff-text max-md:h-10"
       >
         {live ? (
-          <span className="flex items-baseline text-ff-accent">
-            {writing ? 'Writing' : 'Working'}
-            <span aria-hidden className="asgm-dots" />
-          </span>
+          <span className="text-ff-accent">{writing ? 'Writing…' : 'Working…'}</span>
         ) : (
           <>
             <ChevronIcon dir="right" size={9} open={open} className="-ml-0.5 text-ff-muted group-enabled:group-hover:text-ff-text2" />
             <span>
-              {m.error && m.error.code !== 'aborted' ? 'Stopped at' : 'Worked'} {done} step{done === 1 ? '' : 's'}
+              {m.error && m.error.code !== 'aborted' ? 'Stopped after ' : ''}
+              {done} step{done === 1 ? '' : 's'}
             </span>
           </>
         )}
@@ -196,8 +189,8 @@ const WorkLog = ({ m, live, fresh }: { m: Gm; live: boolean; fresh: boolean }) =
             <span key={x.id} className={cx('asgm-pip', x.status === 'running' && 'is-running', x.status === 'error' && 'is-error', fresh && 'is-fresh')} />
           ))}
         </span>
-        {/* Muted at rest; under the pointer's darker wash it steps up to keep 4.5:1. */}
-        <span className="num ml-auto shrink-0 normal-case tracking-normal text-ff-muted group-enabled:group-hover:text-ff-text2">{live ? clock(elapsed) : took != null ? `${(took / 1000).toFixed(1)}s` : ''}</span>
+        {/* The clock, only while it works. Muted on the live wash, where it keeps 4.5:1. */}
+        {live && <span className="num ml-auto shrink-0 text-ff-muted">{clock(elapsed)}</span>}
       </button>
       <div className="asgm-fold" data-open={open}>
         <div>
@@ -464,7 +457,8 @@ const GmMessageView = ({ m, last, index, onGoto }: { m: Gm; last: boolean; index
           )}
           {/* An error carries its own way on (Ask again, or the key), so the footer doesn't offer a second one. */}
           {retry && last && !m.error && <IconBtn d={RETRY} label="Ask again" onClick={retry} className="!h-7 !w-7 max-md:!h-10 max-md:!w-10" />}
-          {m.provider && <span className="ml-1.5 truncate font-mono text-[10px] text-ff-muted">{m.provider.replace(/^house:/, 'free model · ')}</span>}
+          {/* Which of your own key's models answered; the free model, a lookup and the mock say nothing here. */}
+          {m.provider && !/^(house|app|mock)\b/.test(m.provider) && <span className="ml-1.5 truncate font-mono text-[10px] text-ff-muted">{m.provider}</span>}
         </footer>
       )}
     </article>
@@ -479,11 +473,7 @@ const UserMessageView = ({ m }: { m: Extract<AsgmMessage, { role: 'user' }> }) =
     <div className={cx('flex flex-col items-end gap-1 pl-8', fresh && 'asgm-enter')}>
       <p className="max-w-full whitespace-pre-wrap bg-ff-accent/[0.1] px-3 py-2 text-[13.5px] leading-[1.45] text-ff-text [overflow-wrap:anywhere]">{m.text}</p>
       {m.context && (
-        <span className="max-w-full text-right font-mono text-[10px] text-ff-muted [overflow-wrap:anywhere]">
-          <span className="sr-only">Asked about: </span>
-          <span aria-hidden>re: </span>
-          {m.context.label}
-        </span>
+        <span className="max-w-full text-right text-[11px] text-ff-muted [overflow-wrap:anywhere]">About {m.context.label}</span>
       )}
     </div>
   )
@@ -491,50 +481,35 @@ const UserMessageView = ({ m }: { m: Extract<AsgmMessage, { role: 'user' }> }) =
 
 // ---- The empty state ----
 
-/** The empty state: who you are asking about, the promise, and questions to start from; it arrives in that order. */
+/** The empty state: what to ask about, and questions from this league to start from. */
 const Welcome = ({ variant }: { variant: ChatVariant }) => {
   const s = useAsgm()
-  const { data, analysis } = useFantasy()
-  const me = analysis.myRosterId != null ? analysis.teamById[analysis.myRosterId] : null
   const d = (ms: number) => ({ '--d': `${ms}ms` }) as React.CSSProperties
   return (
     <div className={cx('flex flex-1 flex-col', variant === 'page' ? 'justify-center py-6' : 'justify-end')}>
+      {/* The engineering-sheet ground: a dot grid under a wash of the accent, its rule at the top-left and a
+          registration mark at the bottom-right. */}
       <div className="asgm-hero relative mb-5 overflow-hidden px-4 pb-5 pt-5">
         <span aria-hidden className="asgm-grid absolute inset-0" />
         <span aria-hidden className="asgm-reg asgm-reg-br" />
-        <div className="relative flex items-start gap-3.5">
+        <div className="relative flex items-center gap-3.5">
           <AsgmBadge size={40} className="asgm-enter" />
-          <div className="min-w-0">
-            <p className="asgm-enter font-mono text-[10.5px] uppercase tracking-[0.1em] text-ff-text2">
-              {me ? me.name : data.league.name}
-              {data.state.season_type === 'regular' ? ` · wk ${data.state.week}` : ''}
-            </p>
-            <p className="asgm-enter mt-1 text-[19px] font-semibold leading-tight tracking-[-0.015em] text-ff-text" style={d(100)}>
-              Ask for the call.
-            </p>
-            <p className="asgm-enter mt-1.5 text-[12.5px] leading-snug text-ff-text2 [text-wrap:pretty]" style={d(200)}>
-              Lineups, trades, waivers and the playoff race. Every number comes from this app&apos;s own models, run on your league.
-            </p>
-          </div>
+          <p className="asgm-enter min-w-0 text-[15px] font-semibold leading-snug tracking-[-0.01em] text-ff-text [text-wrap:pretty]" style={d(100)}>
+            Ask about your lineup, trades, waivers or playoff odds.
+          </p>
         </div>
       </div>
       {s.suggestions.length > 0 && (
-        <div className="asgm-enter" style={d(300)}>
-          <p className="ff-label mb-2">Try asking</p>
-          <ul className="flex flex-col gap-[3px]">
-            {s.suggestions.map((q) => (
-              <li key={q}>
-                <button type="button" onClick={() => s.send(q)} className="asgm-suggest asgm-press asgm-wash group flex min-h-10 w-full items-center gap-2.5 border border-transparent px-3 py-2 text-left text-[13px] text-ff-text md:min-h-9">
-                  <ChevronIcon dir="right" size={10} className="asgm-chev text-ff-accent" />
-                  <span className="min-w-0 flex-1">{q}</span>
-                  <span aria-hidden className="font-mono text-[11px] text-ff-text2 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
-                    ask ↵
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </div>
+        <ul aria-label="Suggested questions" className="asgm-enter flex flex-col gap-[3px]" style={d(200)}>
+          {s.suggestions.map((q) => (
+            <li key={q}>
+              <button type="button" onClick={() => s.send(q)} className="asgm-suggest asgm-press asgm-wash flex min-h-10 w-full items-center gap-2.5 border border-transparent px-3 py-2 text-left text-[13px] text-ff-text md:min-h-9">
+                <ChevronIcon dir="right" size={10} className="asgm-chev text-ff-accent" />
+                <span className="min-w-0 flex-1">{q}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
       )}
     </div>
   )
@@ -645,8 +620,8 @@ const GROW_LINES = 6
 /**
  * The send button: Aqua's default button, drawn as a gem (styles/fantasy.css, .ff-aqua-gem). One button for the three
  * states, so focus stays on it from send to stop and back: clear glass while there is nothing to send, the accent's gel
- * (breathing, as the default button did) once there is, graphite with a stop square while the answer is written. It is
- * never a submit button: the state can change between press and click, and a press on Stop must never send.
+ * once there is, graphite with a stop square while the answer is written. It holds still in every state. It is never a
+ * submit button: the state can change between press and click, and a press on Stop must never send.
  */
 const SendGem = ({ running, off, onSend, onStop }: { running: boolean; off: boolean; onSend: () => void; onStop: () => void }) => {
   // When the state last changed, and what the button was when the press began: a press that began on Stop, or a click
@@ -789,11 +764,9 @@ const Composer = ({ variant, autoFocus, over }: { variant: ChatVariant; autoFocu
           </div>
           <SendGem running={!!s.running} off={empty || !s.ready} onSend={submit} onStop={s.stop} />
         </div>
-        <p id={hintId} className="mt-1.5 flex items-center justify-between gap-3 font-mono text-[10px] text-ff-muted max-md:sr-only">
-          <span className="truncate">
-            <kbd className="text-ff-text2">Enter</kbd> sends · <kbd className="text-ff-text2">Shift Enter</kbd> new line
-          </span>
-          {variant === 'page' && <span className="truncate">numbers from this app&apos;s models</span>}
+        {/* Enter to send is the convention and the button is in reach: the keys are said to a screen reader only. */}
+        <p id={hintId} className="sr-only">
+          Enter sends. Shift+Enter starts a new line.
         </p>
       </div>
     </form>
@@ -876,14 +849,10 @@ export const AsgmChat = ({
         back()
       }}
     >
-      {/* The header (and the mock's note under it) draw their bottom edge only while the thread is scrolled under them. */}
+      {/* The header draws its bottom edge only while the thread is scrolled under it. In mock mode (?asgm=mock, for
+          development) its line under the name says so. */}
       <div className={cx('asgm-head shrink-0 bg-ff-panel', (pane === 'chat' ? edges.top : paneStuck) && 'is-stuck')}>
         <Header variant={variant} titleId={titleId} onClose={onClose} onDock={onDock} onExpand={onExpand} />
-        {s.mock && (
-          <p className="bg-ff-warn/[0.08] px-3 py-1 font-mono text-[10px] text-ff-text2">
-            <span className="font-semibold text-ff-warn">MOCK</span> · canned answers<span className="max-sm:hidden">, your league&apos;s real players</span>
-          </p>
-        )}
       </div>
       {pane === 'settings' ? (
         <div className="asgm-pane ff-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain" onScroll={(e) => setPaneStuck(e.currentTarget.scrollTop > 2)}>

@@ -403,7 +403,6 @@ const SharePanel = ({ deal, onClose, titleId, phone }: { deal: Deal; onClose: ()
   }
 
   const hasFaab = deal.faab.some((x) => x.dollars > 0)
-  const summary = audience.kind === 'pitch' ? `Shows only what helps ${name(audience.to)}` : 'The trade, and every team’s lineup change'
   const hidden = blocks.filter((b) => !b.available)
   const shown = blocks.filter((b) => b.available)
   const fmtLabel = FORMATS[format]
@@ -442,7 +441,7 @@ const SharePanel = ({ deal, onClose, titleId, phone }: { deal: Deal; onClose: ()
           className={cx('relative block border border-ff-line2 bg-ff-panel shadow-[0_10px_30px_-14px_rgb(0_0_0/0.5)]', (!drawn || !box) && 'invisible')}
           style={{ width: Math.floor(fmtLabel.w * fitScale), height: Math.floor(fmtLabel.h * fitScale) }}
         />
-        {!card && <span className="absolute inset-0 flex items-center justify-center font-mono text-[10.5px] uppercase tracking-[0.1em] text-ff-muted">Nothing to price yet</span>}
+        {!card && <span className="absolute inset-0 flex items-center justify-center text-[12.5px] text-ff-muted">Add players to see the card</span>}
       </div>
       {!phone && sizePicker}
     </div>
@@ -491,8 +490,8 @@ const SharePanel = ({ deal, onClose, titleId, phone }: { deal: Deal; onClose: ()
           })}
         </div>
       </Section>
-      <Section title="On the card" aside={audience.kind === 'pitch' ? `${shown.filter((b) => blockOn(b, include)).length} of ${blocks.length}` : undefined}>
-        {!facts && <p className="py-1 text-[12.5px] text-ff-muted">Pricing the trade…</p>}
+      <Section title="On the card">
+        {!facts && <p className="py-1 text-[12.5px] text-ff-muted">Calculating…</p>}
         {facts && audience.kind === 'pitch' && !shown.length && (
           <p className="mb-1.5 border-l-2 border-ff-warn bg-ff-warn/[0.08] px-2.5 py-1.5 text-[12px] leading-snug text-ff-text2">
             Nothing here helps {name(audience.to)} by the numbers, so the card shows just the trade.
@@ -628,23 +627,16 @@ const SharePanel = ({ deal, onClose, titleId, phone }: { deal: Deal; onClose: ()
         ))}
       </div>
       <p role="status" aria-live="polite" className={cx('mt-2 min-h-[2.75em] font-mono text-[11px] leading-snug', status?.tone === 'bad' ? 'text-ff-neg' : 'text-ff-muted')}>
-        {status?.text ?? (worker ? (curLink?.state === 'ready' ? 'The link shows the wide card in a message and opens the trade in the app.' : curLink?.state === 'blocked' ? curLink.reason : curLink?.state === 'failed' ? LINK_FAILED : '') : 'Sharing by link isn’t set up here. Copy or download the image instead.')}
+        {status?.text ?? (worker ? (curLink?.state === 'ready' ? 'The link shows the wide card in a message and opens the trade in the app.' : curLink?.state === 'blocked' ? curLink.reason : curLink?.state === 'failed' ? LINK_FAILED : '') : '')}
       </p>
     </div>
   )
 
   const head = (
     <header className="flex h-14 shrink-0 items-center gap-2.5 border-b border-ff-line pl-4 pr-1.5">
-      <span aria-hidden className="flex h-8 w-8 shrink-0 items-center justify-center border border-ff-accent/40 bg-ff-accent/10 text-ff-accent">
-        <Glyph d={SHARE} />
-      </span>
-      <div className="min-w-0 flex-1 leading-tight">
-        <h2 id={titleId} className="truncate text-[15px] font-medium text-ff-text">
-          Share trade
-        </h2>
-        {/* A span, not a p: `.ff p` sets text-wrap, which would undo the truncation. */}
-        <span className="block truncate font-mono text-[10.5px] text-ff-muted">{summary}</span>
-      </div>
+      <h2 id={titleId} className="min-w-0 flex-1 truncate text-[15px] font-medium text-ff-text">
+        Share trade
+      </h2>
       <button type="button" onClick={onClose} aria-label="Close (Esc)" title="Close (Esc)" className="transition-colors flex h-10 w-10 shrink-0 items-center justify-center text-ff-text2 hover:bg-ff-raised hover:text-ff-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ff-accent/50 max-md:h-11 max-md:w-11">
         <Glyph d={CLOSE} />
       </button>

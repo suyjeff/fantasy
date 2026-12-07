@@ -96,13 +96,13 @@ describe('what a pitch may show', () => {
     expect(byKey(facts({ leverage: { playoffs: 0.001, title: 0 } })).odds.reason).toBe('their playoff odds hold steady')
     // A title bump alone still helps them.
     expect(byKey(facts({ leverage: { playoffs: 0, title: 0.02 } })).odds.stats[0]).toMatchObject({ label: 'Title odds', value: '+2.0' })
-    expect(byKey(facts({ leverage: undefined })).odds.reason).toBe('still working out the odds')
+    expect(byKey(facts({ leverage: undefined })).odds.reason).toBe('still calculating the odds')
     expect(byKey(facts({ leverage: null })).odds.reason).toBe('no season forecast for this league')
     const three = { ...deal, teams: [1, 2, 3] }
-    expect(byKey(facts({ deal: three })).odds.reason).toBe('odds are simulated only for two-team trades you’re in')
+    expect(byKey(facts({ deal: three })).odds.reason).toBe('odds show only for two-team trades you’re in')
   })
   it('says plainly why there are no odds when you are not in a two-team deal', () => {
-    const why = 'odds are simulated only for two-team trades you’re in'
+    const why = 'odds show only for two-team trades you’re in'
     // A Compare column of other teams' trade: priced, but nobody simulated it for you.
     expect(byKey(facts({ leverage: null, mine: false })).odds.reason).toBe(why)
     const d3: Deal = { teams: [1, 2, 3], moves: [{ player: 'jj', from: 1, to: 2 }, { player: 'cmc', from: 2, to: 3 }], faab: [] }

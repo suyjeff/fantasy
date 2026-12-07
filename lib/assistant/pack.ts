@@ -241,7 +241,7 @@ export const runPre = async (lg: AsgmLeague, p: PreRun, signal?: AbortSignal): P
   return runTool(p.tool, p.args, lg, signal)
 }
 
-export const preLabel = (lg: AsgmLeague, p: PreRun) => (p.deal ? 'Pricing the trade on screen and running 4,000 season sims' : toolLabel(p.tool, p.args, lg))
+export const preLabel = (lg: AsgmLeague, p: PreRun) => (p.deal ? 'Pricing the trade on screen' : toolLabel(p.tool, p.args, lg))
 
 const scoringName = (s: Record<string, number>) => {
   const rec = s.rec ?? 0

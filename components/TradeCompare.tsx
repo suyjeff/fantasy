@@ -1,6 +1,6 @@
 import React, { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { AcceptRead } from '../lib/behavior'
-import { bestOdds, bestOf, slotLetter, staleFaab, staleMoves, verdictText, type CompareItem } from '../lib/compare'
+import { bestOdds, bestOf, slotLetter, staleFaab, staleMoves, unmeasured, verdictText, type CompareItem } from '../lib/compare'
 import { rostersOf, type Deal, type DealFaab, type DealMove, type DealRead, type DealSide } from '../lib/deal'
 import type { Leverage, TradeSides } from '../lib/forecast'
 import { isWaiverFill, makeLineupEval } from '../lib/trades'
@@ -499,7 +499,8 @@ const CompareView = ({ onSuggested }: { onSuggested: () => void }) => {
         </p>
         <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
           {dock && (
-            <Button variant="aqua" onClick={() => dock.open()}>
+            // The page's header holds the Aqua Build a trade wherever it shows (wide screens): one per view.
+            <Button variant={phone ? 'aqua' : 'outline'} onClick={() => dock.open()}>
               <TradeIcon size={14} />
               Build a trade
             </Button>
@@ -519,7 +520,8 @@ const CompareView = ({ onSuggested }: { onSuggested: () => void }) => {
     cell: (col: Col, i: number) => ReactNode
     best?: number[]
   }
-  const cellWait = (col: Col) => (col.out ? <Dash sub="out of date" /> : !col.mine ? <Dash sub="not priced" /> : null)
+  // No figure of yours: say why, as it is (not your trade, no weeks left, or nothing in it yet).
+  const cellWait = (col: Col) => (col.out ? <Dash sub="out of date" /> : !col.mine ? <Dash sub={unmeasured(col.item.deal, me, data.horizon.length) ?? 'not measured'} /> : null)
 
   const playerLine = (id: string, moved: boolean) => {
     const p = data.players[id]
@@ -664,7 +666,7 @@ const CompareView = ({ onSuggested }: { onSuggested: () => void }) => {
       cell: (col, i) => {
         if (col.out) return <Dash sub="out of date" />
         if (!col.two) return <Dash sub="two-team trades only" />
-        if (col.lev === undefined) return <Wait sub="working…" />
+        if (col.lev === undefined) return <Wait sub="calculating…" />
         if (!col.lev) return <Dash sub="no projections" />
         const v = col.lev.me.playoffs * 100
         return (
@@ -1047,7 +1049,7 @@ const CompareView = ({ onSuggested }: { onSuggested: () => void }) => {
       )}
 
       <Disclosure from="md" summary="How trades are compared" className="text-[11.5px] leading-relaxed text-ff-muted">
-        Each trade is priced on today&apos;s projections, the same way the builder prices it. Playoff odds show for two-team trades only. <span className="text-ff-pos">▲</span> marks the best in each row. A trade
+        Each trade is measured on today&apos;s projections, as in the builder. Playoff odds show for two-team trades only. <span className="text-ff-pos">▲</span> marks the best in each row. A trade
         goes out of date when a player in it moves or its FAAB is more than is left; open it to fix it.
         {/* What each row measures: the row names carry it as a tooltip too, which a finger or a keyboard never sees. */}
         <dl className="mt-2 grid gap-x-4 gap-y-1 sm:grid-cols-[max-content_minmax(0,1fr)]">

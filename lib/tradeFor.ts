@@ -193,12 +193,12 @@ export const sendText = (give: string[], name: (id: string) => string, faab?: nu
 /** Why there is no offer, for the sheet (to you) and for a question to Assistant GM (from you). */
 export const EMPTY_TEXT: Record<TradeForEmpty, { you: (team: string) => string; me: (team: string) => string }> = {
   none: {
-    you: () => 'There is nothing on your roster to price a deal for him with.',
-    me: () => 'There is nothing on my roster to price a deal for him with.',
+    you: () => 'Nothing on your roster could go in a deal for him.',
+    me: () => 'Nothing on my roster could go in a deal for him.',
   },
   'ruled-out': {
-    you: (team) => `You told the trade read ${team} won’t move him, so no offer is suggested.`,
-    me: (team) => `I told the trade read ${team} won’t move him.`,
+    you: (team) => `You said ${team} won’t move him, so no offer is suggested.`,
+    me: (team) => `I said ${team} won’t move him.`,
   },
   short: {
     you: (team) => `Nothing you could send matches what ${team} thinks he’s worth: every package reads as lopsided to them.`,
@@ -213,8 +213,8 @@ export const EMPTY_TEXT: Record<TradeForEmpty, { you: (team: string) => string; 
     me: (team) => `The only packages ${team} might take cost my lineup more than 0.5/wk; the rest aren’t even long shots.`,
   },
   'long-shots': {
-    you: (team) => `No package is even a long shot: ${team} would turn each one down, by the trade read.`,
-    me: (team) => `No package is even a long shot: ${team} would turn each one down, by the app’s trade read.`,
+    you: (team) => `No package is even a long shot: ${team} would turn each one down.`,
+    me: (team) => `No package is even a long shot: ${team} would turn each one down.`,
   },
 }
 
@@ -231,7 +231,7 @@ export const pickPrompt = (target: string, team: string, plan: Pick<TradeForPlan
             `${i + 1}) ${sendText(k.idea.give, name, k.read.faab)}${k.idea.get.length > 1 ? ` for ${k.idea.get.map(name).join(' + ')}` : ''} (${k.roles.map((r) => ROLE_LABEL[r].toLowerCase()).join(' and ')}: ${oddsPhrase(k.read.index)}, ${k.idea.myGain >= 0 ? '+' : '−'}${Math.abs(k.idea.myGain).toFixed(1)}/wk for me)`,
         )
         .join('; ')}.`
-    : `How could I get ${target} from ${team}? ${plan.empty ? EMPTY_TEXT[plan.empty].me(team) : 'The app found no offer to suggest.'}`
+    : `How could I get ${target} from ${team}? ${plan.empty ? EMPTY_TEXT[plan.empty].me(team) : 'No offer came up.'}`
 
 /**
  * The note under fewer than three offers, in the words of `isViable`: of everything priced, only these read fair to
@@ -239,5 +239,5 @@ export const pickPrompt = (target: string, team: string, plan: Pick<TradeForPlan
  */
 export const fewerNote = (shown: number, priced: number, team: string) =>
   shown === 1
-    ? `Only one of the ${priced} offers priced reads as fair to ${team}, is at least a long shot and doesn’t cost your lineup more than 0.5/wk.`
-    : `Only ${shown === 2 ? 'two' : shown} of the ${priced} offers priced read as fair to ${team}, are at least long shots and don’t cost your lineup more than 0.5/wk.`
+    ? `Only one of ${priced} possible offers reads as fair to ${team}, is at least a long shot and doesn’t cost your lineup more than 0.5/wk.`
+    : `Only ${shown === 2 ? 'two' : shown} of ${priced} possible offers read as fair to ${team}, are at least long shots and don’t cost your lineup more than 0.5/wk.`

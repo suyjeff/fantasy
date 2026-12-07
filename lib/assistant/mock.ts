@@ -118,7 +118,7 @@ export const runMock = async (lg: AsgmLeague, text: string, onEvent: (e: AsgmEve
     }
 
     // Playoff odds, before and after.
-    await step('playoff_odds', 'Running 2,000 playoff sims', 650)
+    await step('playoff_odds', 'Simulating the playoff race', 650)
     const sim = models.forecast?.sim
     const rows = analysis.teams.slice(0, 4).map((t) => {
       const p = sim?.[t.rosterId]?.playoffs ?? 0.5

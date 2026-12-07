@@ -308,13 +308,13 @@ ${meta.from && meta.kind === 'pitch' ? '' : meta.from ? `<p class="by">Shared by
 <img class="card" src="${esc(image)}" width="${CARD.w}" height="${CARD.h}" alt="${esc(alt)}">
 <div class="go">
 <a class="cta" href="${esc(to)}">Open in Fantasy →</a>
-<p>Opens this trade in the trade builder, priced for your own team, if you are in ${esc(meta.league)}. The first time, you’ll be asked for your fantasy username.</p>
+<p>Opens this trade in the trade builder, with the numbers for your own team, if you’re in ${esc(meta.league)}. The first time, it asks for your fantasy username.</p>
 </div>
 ${meta.note ? `<p class="note">“${esc(meta.note)}”</p>` : ''}
 <div class="sides">${meta.sides.map(side).join('')}</div>
 ${stats}
 ${meta.strip ? `<div class="weeks"><div class="weeks-head"><h2>${esc(meta.to ? `${meta.to} lineup, week by week` : 'Lineup, week by week')}</h2><span class="weeks-sum">${stripSummary(meta.strip, meta.net)}</span></div>${stripSvg(meta.strip, meta.net)}</div>` : ''}
-<div class="foot"><a href="${SITE}">ff.sujeff.com</a> · fantasy football, modelled</div>
+<div class="foot"><a href="${SITE}">ff.sujeff.com</a></div>
 </main>
 </body>
 </html>`

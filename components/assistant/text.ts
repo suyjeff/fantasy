@@ -2,6 +2,8 @@
 // it names turned into the linked name the rest of the app uses. Pure, so it is tested on its own
 // (lib/__tests__/asgmUi.test.ts).
 
+import { unlabel } from '../../lib/assistant/scaffold'
+
 /** A run of an answer: plain words, a bold run, or a name to link. */
 export type Span = { t: 'text'; s: string } | { t: 'bold'; s: string } | { t: 'player'; id: string; s: string } | { t: 'team'; id: number; s: string }
 
@@ -15,7 +17,8 @@ const LABEL = /^(Risk|Why|Watch|Note|Caveat|Bottom line|Next|Floor|Ceiling|Odds|
  * Paragraphs on blank lines, list items on "- ", "* " or "1. ", and a lone line starting "Risk:" as a labelled line.
  * A line opening with the app's reason tags ("+ ", "− ", "· ") is a list item too, its sign kept: it says which way it cuts.
  */
-export const blocks = (text: string): Block[] => {
+export const blocks = (answer: string): Block[] => {
+  const text = unlabel(answer)
   const out: Block[] = []
   let para: string[] = []
   let list: string[] | null = null
@@ -122,7 +125,7 @@ export const spans = (text: string, index: NameIndex | null): Span[] => {
 }
 
 /** The answer as plain text, for copying and for screen readers: list items keep their dashes, bold its words. */
-export const plain = (text: string) => text.replace(/\*\*(.+?)\*\*/g, '$1').trim()
+export const plain = (text: string) => unlabel(text).replace(/\*\*(.+?)\*\*/g, '$1').trim()
 
 /**
  * A saved trade card's verdict and its accept odds, as the card shows them now. Cards saved before the odds became

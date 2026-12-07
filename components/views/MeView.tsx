@@ -260,12 +260,12 @@ const MeView = ({
         ))}
         <GridFill n={fresh.length} wide="2xl" />
       </div>
-      <Callout kind="instruction" className="m-3">
+      <p className="border-t border-ff-line px-3 py-2 text-[11.5px] leading-snug text-ff-muted">
         {Object.keys(stories).length
-          ? `Headlines from ESPN. For a player without one, read the news in ${providerName(data.provider)}.`
+          ? `For a player without a headline, read the news in ${providerName(data.provider)}.`
           : `ESPN's headlines didn't load. Read the news in ${providerName(data.provider)}.`}{' '}
         Select a name to set your read.
-      </Callout>
+      </p>
     </Panel>
   ) : null
 
@@ -518,7 +518,7 @@ const MeView = ({
                   label={`Best lineup, wk ${data.projectionWeek}`}
                   value={fmt(lineupCheck.best)}
                   delta={<DeltaChip value={lineupCheck.best - lineupCheck.current} title="Against your lineup as set" />}
-                  badge={changes ? { text: `${changes} swap${changes === 1 ? '' : 's'} to make`, tone: 'warn' } : { text: 'already set', tone: 'pos' }}
+                  badge={changes ? { text: `${changes} swap${changes === 1 ? '' : 's'} to make`, tone: 'warn' } : undefined}
                   sub="vs your lineup as set"
                 />
               ) : (

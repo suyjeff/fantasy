@@ -161,10 +161,7 @@ export const PowerBanner = ({ recap, pending, analysis, onOpen }: { recap: Recap
         <Drafting />
         <CrownBox outline />
         <span className="relative min-w-0 flex-1 leading-tight">
-          <span className="flex items-center gap-1.5 font-mono text-[10.5px] uppercase tracking-[0.1em] text-ff-text2">
-            <span aria-hidden className="ff-pulse inline-block h-1.5 w-1.5 bg-ff-accent" />
-            Week {pending.week} power rank
-          </span>
+          <span className="block font-mono text-[10.5px] uppercase tracking-[0.1em] text-ff-text2">Week {pending.week} power rank</span>
           <span className="mt-1 block truncate text-[15px] font-medium sm:text-[16px]">Drops {when}</span>
           {left && <span className="num mt-0.5 block font-mono text-[11.5px] text-ff-text2">{left}</span>}
         </span>
@@ -261,10 +258,7 @@ export const NavBanner = ({
     card = (
       <div className="ff-rv-banner is-pending flex min-h-[92px] w-full flex-col justify-between gap-2 p-3" title="Unlocks for everyone in the league at once">
         <Drafting rulerOnly />
-        <span className="relative flex items-center gap-1.5 pr-6 font-mono text-[9.5px] uppercase tracking-[0.1em] text-ff-text2">
-          <span aria-hidden className="ff-blink inline-block h-1 w-1 bg-ff-accent" />
-          Wk {pending.week} power rank
-        </span>
+        <span className="relative block pr-6 font-mono text-[9.5px] uppercase tracking-[0.1em] text-ff-text2">Wk {pending.week} power rank</span>
         <span className="relative flex min-w-0 items-center gap-2.5">
           <Crown size={24} outline />
           <span className="min-w-0 flex-1 leading-tight">

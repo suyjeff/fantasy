@@ -175,7 +175,7 @@ const Scoreboard = ({ sel, select }: WidgetProps) => {
         </Row>
       ))}
       <div className="px-3 py-1.5 text-[11px] text-ff-muted">
-        {started ? 'Points so far, starters left under each.' : fromSlate ? 'Projected with lineups as set.' : 'Projected by the model.'}
+        {started ? 'Points so far, starters left under each.' : fromSlate ? 'Projected with lineups as set.' : 'Projected with best lineups.'}
         {!started && Object.keys(unset).length > 0 && (
           <>
             {' '}

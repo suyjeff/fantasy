@@ -22,7 +22,7 @@ export const SETTINGS_TABS = [
 export type SettingsTab = (typeof SETTINGS_TABS)[number]['key']
 export const isSettingsTab = (s: string | null | undefined): s is SettingsTab => SETTINGS_TABS.some((t) => t.key === s)
 
-/** The league's sync and the engine's readouts, for the Data pane. */
+/** The league's sync, for the Data pane. */
 export type SyncInfo = {
   loading: boolean
   /** What the load is doing right now, while it runs. */
@@ -31,7 +31,6 @@ export type SyncInfo = {
   /** Where the league loads from: Sleeper or ESPN. */
   source: string
   onReload: () => void
-  readouts: { label: string; hint: string; value: string }[]
 }
 
 export type SettingsProps = {
@@ -65,15 +64,20 @@ const HORIZON_LONG: Record<HorizonMode, string> = {
 /** The width every dropdown and slider takes on wide screens, so their edges make one column down the pane. */
 const CONTROL = 'md:w-[220px]'
 
-/** A titled run of rows. */
-const Section = ({ title, children }: { title: string; children: ReactNode }) => {
+/**
+ * A run of rows. A pane with more than one run titles each; a pane that is one run leaves it untitled, since the tab
+ * already names it.
+ */
+const Section = ({ title, children }: { title?: string; children: ReactNode }) => {
   const id = useId()
   return (
-    <section aria-labelledby={id} className="pt-6 first:pt-4">
-      <h3 id={id} className="ff-label pb-2 text-ff-text2">
-        {title}
-      </h3>
-      <div className="divide-y divide-ff-line border-t border-ff-line">{children}</div>
+    <section aria-labelledby={title ? id : undefined} className="pt-6 first:pt-4">
+      {title && (
+        <h3 id={id} className="ff-label pb-2 text-ff-text2">
+          {title}
+        </h3>
+      )}
+      <div className={cx('divide-y divide-ff-line', title && 'border-t border-ff-line')}>{children}</div>
     </section>
   )
 }
@@ -93,9 +97,6 @@ const Row = ({ label, hint, children, stack, labelId }: { label: ReactNode; hint
     <div className={cx('flex min-w-0 shrink-0 items-center gap-2', stack ? 'justify-end max-md:w-full max-md:justify-between' : 'justify-end')}>{children}</div>
   </div>
 )
-
-/** A figure the engine reports, right-aligned in the control column. */
-const Readout = ({ children }: { children: ReactNode }) => <span className="num min-w-[4ch] text-right font-mono text-[13px] text-ff-text">{children}</span>
 
 /** A run of weeks as one unbreakable phrase, so a hint never wraps in the middle of it. */
 const span = (weeks: number[]) =>
@@ -215,14 +216,14 @@ const AppearancePane = ({ prefs, update }: SettingsProps) => {
   const only = onlyMode(theme)
   const systemDark = useMedia('(prefers-color-scheme: dark)')
   return (
-    <Section title="Appearance">
+    <Section>
       <Row label="Theme" hint={only ? `${theme.label} comes in ${only} only.` : 'Each comes in light and dark.'} stack>
         <ThemeSelect value={theme.id} onChange={(id) => update({ theme: id })} className={cx('w-full', CONTROL)} />
       </Row>
       <Row label="Mode" hint={only ? `Set by ${theme.label}.` : prefs.scheme === 'system' ? `Following the device: ${systemDark ? 'dark' : 'light'} now.` : `Always ${prefs.scheme}.`}>
         <ModeControl value={prefs.scheme} onChange={(s) => update({ scheme: s })} only={only} />
       </Row>
-      <Row label="Preview" hint={only ? `The app in ${theme.label}.` : 'The app in both modes; the one on screen is marked.'} stack>
+      <Row label="Preview" stack>
         <ThemePreviews theme={theme} mode={resolveMode(theme, prefs.scheme, systemDark)} className="w-full md:w-[340px]" />
       </Row>
       <Row label="Density" hint="Comfortable sets larger type and taller rows.">
@@ -264,7 +265,7 @@ const ForecastPane = ({ prefs, update, horizonWeeks, playoffWeeks }: SettingsPro
     return () => el.removeEventListener('change', onChange)
   }, [playoffWeeks.length > 0])
   return (
-    <Section title="Pricing">
+    <Section>
       <Row label="Horizon" hint={priced ? <>Trades and waivers are valued over {priced}.</> : 'The weeks trades and waivers are valued over.'} stack>
         <Dropdown
           label="Pricing horizon"
@@ -311,44 +312,17 @@ const ForecastPane = ({ prefs, update, horizonWeeks, playoffWeeks }: SettingsPro
 }
 
 const DataPane = ({ sync }: SettingsProps) => (
-  <>
-    <Section title="Sync">
-      <Row
-        label="Last synced"
-        hint={
-          <span aria-live="polite" className="flex min-w-0 items-baseline gap-1.5">
-            <span aria-hidden className={cx('h-1.5 w-1.5 shrink-0 -translate-y-px', sync.loading ? 'ff-pulse bg-ff-warn' : sync.loadedAt ? 'bg-ff-pos' : 'bg-ff-line2')} />
-            <span className="min-w-0">
-              {sync.loading ? (
-                sync.progress || 'Loading…'
-              ) : (
-                <>
-                  From {sync.source}.<span className="max-md:hidden"> R reloads from any page.</span>
-                </>
-              )}
-            </span>
-          </span>
-        }
-      >
-        <span className="num font-mono text-[12.5px] text-ff-text2">{clock(sync.loadedAt)}</span>
-        <Button size="sm" onClick={sync.onReload} disabled={sync.loading} aria-keyshortcuts="R" className="w-[72px]">
-          {sync.loading ? 'Syncing' : 'Reload'}
-        </Button>
-      </Row>
-    </Section>
-    <Section title="Engine">
-      {sync.readouts.map((r) => (
-        <Row key={r.label} label={r.label} hint={r.hint}>
-          <Readout>{r.value}</Readout>
-        </Row>
-      ))}
-    </Section>
-    <Section title="This browser">
-      <Row label="Start over" hint="Forget your user, settings, grades and reads here.">
-        <StartOver />
-      </Row>
-    </Section>
-  </>
+  <Section>
+    <Row label="Last synced" hint={<span aria-live="polite">{sync.loading ? sync.progress || 'Loading…' : `From ${sync.source}.`}</span>}>
+      <span className="num font-mono text-[12.5px] text-ff-text2">{clock(sync.loadedAt)}</span>
+      <Button size="sm" onClick={sync.onReload} disabled={sync.loading} aria-keyshortcuts="R" title="Reload (R)" className="w-[72px]">
+        {sync.loading ? 'Syncing' : 'Reload'}
+      </Button>
+    </Row>
+    <Row label="Start over" hint="Clears your user, settings, grades and reads from this browser.">
+      <StartOver />
+    </Row>
+  </Section>
 )
 
 const PANES: Record<SettingsTab, (p: SettingsProps) => ReactNode> = { account: AccountPane, appearance: AppearancePane, forecast: ForecastPane, data: DataPane }
@@ -438,7 +412,7 @@ const Settings = (props: SettingsProps) => {
     closeRef.current()
   }, [props.leave])
   useModal(panel, () => closeRef.current())
-  // R reloads from here too (Shell's key stands down while a dialog is open), so the Data pane's hint holds.
+  // R reloads from here too (Shell's key stands down while a dialog is open), so the Reload button's shortcut holds.
   const reloadRef = useRef(props.sync)
   reloadRef.current = props.sync
   useEffect(() => {
@@ -515,7 +489,6 @@ const Settings = (props: SettingsProps) => {
             <h2 id={titleId} className="text-[15px] font-medium tracking-[-0.01em] text-ff-text">
               Settings
             </h2>
-            <span className="truncate font-mono text-[10.5px] text-ff-muted">Saved as you go</span>
           </span>
           {closeButton}
         </header>

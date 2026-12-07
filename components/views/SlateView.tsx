@@ -562,8 +562,7 @@ const SlateView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysis:
 
         <TabSection id="games" active={tab === 'games'}>
           {stacked && decides}
-          <div className="flex items-center justify-between gap-3">
-            <span className="text-[12px] text-ff-muted">{view === 'grid' ? 'Open a game to see who plays in it.' : 'Every league starter, game by game.'}</span>
+          <div className="flex items-center justify-end gap-3">
             <Segmented<'list' | 'grid'>
               size="sm"
               label="Games view"
@@ -577,10 +576,7 @@ const SlateView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysis:
           </div>
           {Object.entries(byDay).map(([day, gs]) => (
             <div key={day} className="space-y-2">
-              <div className="ff-label">
-                {day}
-                <span className="num ml-1.5 text-ff-muted">{gs.length}</span>
-              </div>
+              <h3 className="ff-label">{day}</h3>
               {view === 'grid' ? (
                 <div className="ff-grid-gap grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5">
                   {gs.map((g) => (

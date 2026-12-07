@@ -444,7 +444,7 @@ const PlayoffPanel = ({ recap, odds, at }: { recap: Recap; odds: Record<number, 
   if (!odds)
     return (
       <Section title="Playoff picture" style={at(5)} className="ff-rv-rise">
-        <p className="font-mono text-[11px] text-ff-muted">simulating…</p>
+        <p className="text-[12px] text-ff-muted">Calculating playoff odds…</p>
       </Section>
     )
   const rows = recap.teams.map((t) => ({ t, o: odds[t.rosterId] })).filter((r) => r.o)

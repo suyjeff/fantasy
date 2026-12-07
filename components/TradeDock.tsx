@@ -461,16 +461,11 @@ const Minimized = ({ trade, label, phone, onOpen, onClose, autoFocus }: { trade:
           </>
         ) : (
           <>
-            <span aria-hidden className="flex h-9 w-9 shrink-0 items-center justify-center border border-[color:var(--ink-line)] text-[color:var(--ink-accent)]">
+            <span aria-hidden className="flex w-5 shrink-0 justify-center text-[color:var(--ink-accent)]">
               <TradeIcon size={15} />
             </span>
             <span className="min-w-0 flex-1 leading-tight">
-              <span className="flex items-center gap-1.5 whitespace-nowrap">
-                <span className="font-mono text-[10.5px] uppercase tracking-[0.08em] text-[color:var(--ink-muted)]">{label}</span>
-                <span aria-hidden className="font-mono text-[10px] text-[color:var(--ink-muted)]">
-                  ↗
-                </span>
-              </span>
+              <span className="block whitespace-nowrap font-mono text-[10.5px] uppercase tracking-[0.08em] text-[color:var(--ink-muted)]">{label}</span>
               <span className="mt-0.5 block truncate text-[13px]">{line}</span>
             </span>
           </>

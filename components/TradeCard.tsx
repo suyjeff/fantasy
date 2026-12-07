@@ -276,7 +276,7 @@ const OptionTabs = ({ versions, v, setV, getName, nm }: { versions: TradeIdea[];
   return (
     <div className="border-b border-ff-line bg-ff-sunken/50 px-3 pb-2 pt-1.5">
       <div id={id} className="ff-label mb-1 truncate">
-        {versions.length} ways to get {getName}
+        Ways to get {getName}
       </div>
       <div role="group" aria-labelledby={id} onKeyDown={onKey} className="grid grid-cols-[repeat(auto-fit,minmax(8.5rem,1fr))] gap-1">
         {versions.map((x, i) => {
@@ -457,7 +457,7 @@ const TradeCard = ({
             size="lg"
             value={lev === null ? '–' : lev ? `${pt(lev.me.playoffs)}%` : pt(undefined)}
             tone={playoffTone}
-            sub={lev ? (Math.abs(lev.me.title) >= 0.0005 ? `title ${pt(lev.me.title)}%` : 'title odds same') : lev === null ? 'no projections' : 'working…'}
+            sub={lev ? (Math.abs(lev.me.title) >= 0.0005 ? `title ${pt(lev.me.title)}%` : 'title odds same') : lev === null ? 'no projections' : 'calculating…'}
             title="Change in your playoff odds"
           />
         </div>

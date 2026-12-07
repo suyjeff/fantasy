@@ -2,7 +2,7 @@ import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 're
 import { WIDGETS, type Selection, type WidgetKind } from '../dashboard/widgets'
 import { Button, PageHeader, cx, motionMs, motionToken, reducedMotion, useHitSpread } from '../ui'
 import { Callout } from '../Callout'
-import { ChevronIcon } from '../icons'
+import { ChevronIcon, CloseIcon, MoreIcon } from '../icons'
 
 // A modular board in the manner of a trading terminal: widgets on a 12-column
 // grid, each with a width and height, reorderable by dragging the title bar,
@@ -27,7 +27,6 @@ const MAX_H = 24
 const ROW = 34
 /** Two columns at md (half or full width), the widget's own span from xl. */
 const spanClass = (w: number) => cx(w <= 6 ? 'md:col-span-6' : 'md:col-span-12', 'xl:[grid-column:span_var(--cols)_/_span_var(--cols)]')
-const heightLabel = (h: number) => HEIGHTS.find(([, x]) => x === h)?.[0] ?? String(h)
 
 const DEFAULT_LAYOUT: Widget[] = [
   // Each run of widgets adds up to the 12 columns, so the board starts with no gaps.
@@ -71,6 +70,16 @@ const ChannelChip = ({ ch, onClick }: { ch: number; onClick: () => void }) => (
       {ch || ''}
     </span>
   </button>
+)
+
+/** Outside edit mode, a linked widget keeps its channel's square, read-only: it says why a pick elsewhere changes it. */
+const ChannelMark = ({ ch }: { ch: number }) => (
+  <span className="flex w-7 shrink-0 items-center justify-center" title={`Linked on channel ${ch}: a pick in another widget on it updates this one`}>
+    <span aria-hidden className="flex h-3 w-3 items-center justify-center font-mono text-[8px] leading-none" style={{ background: `rgb(var(--ff-c${ch}))`, color: 'rgb(var(--ff-panel))' }}>
+      {ch}
+    </span>
+    <span className="sr-only">Linked on channel {ch}</span>
+  </span>
 )
 
 const Menu = ({ widget, onChange, onRemove, onMove, close }: { widget: Widget; onChange: (p: Partial<Widget>) => void; onRemove: () => void; onMove: (d: -1 | 1) => void; close: () => void }) => {
@@ -320,13 +329,10 @@ const DashboardView = () => {
             </span>
           ) : editing ? (
             <span className="inline-flex items-baseline gap-1.5">
-              <span aria-hidden className="h-1.5 w-1.5 shrink-0 self-center bg-ff-accent" />
               <span className="text-ff-text2">Editing layout</span>
               <span className="hidden truncate lg:inline">Drag a title bar to move, an edge to resize.</span>
             </span>
-          ) : (
-            `${layout.length} widget${layout.length === 1 ? '' : 's'}`
-          )
+          ) : undefined
         }
         actions={
           <>
@@ -411,10 +417,12 @@ const DashboardView = () => {
                   onDragEnd={() => setDrag(null)}
                   className="flex h-8 shrink-0 cursor-grab items-stretch border-b border-ff-line active:cursor-grabbing"
                 >
-                  <ChannelChip ch={w.ch} onClick={() => patch(w.id, { ch: (w.ch + 1) % (CHANNELS + 1) })} />
-                  <span className="flex min-w-0 flex-1 items-center gap-2 px-2.5">
+                  {/* The channel: a control while editing; outside it, a linked widget keeps its square, read-only, so a pick
+                      in one widget changing another is never a surprise. Unlinked widgets show nothing. */}
+                  {editing ? <ChannelChip ch={w.ch} onClick={() => patch(w.id, { ch: (w.ch + 1) % (CHANNELS + 1) })} /> : w.ch > 0 && <ChannelMark ch={w.ch} />}
+                  <span className={cx('flex min-w-0 flex-1 items-center gap-2 pr-2.5', !editing && w.ch > 0 ? 'pl-0' : 'pl-2.5')}>
                     <span className="ff-label truncate text-ff-text2">{meta.title}</span>
-                    {meta.reads && w.ch > 0 && <span className="hidden font-mono text-[9.5px] text-ff-muted lg:inline">follows ch{w.ch}</span>}
+                    {editing && meta.reads && w.ch > 0 && <span className="hidden font-mono text-[9.5px] text-ff-muted lg:inline">follows channel {w.ch}</span>}
                   </span>
                   <span className="relative flex">
                     <button
@@ -422,10 +430,11 @@ const DashboardView = () => {
                       onClick={() => setMenu(menu === w.id ? null : w.id)}
                       aria-haspopup="menu"
                       aria-expanded={menu === w.id}
-                      className="ff-hit-spread ff-hit-wide flex h-full items-center border-l border-ff-line px-2.5 font-mono text-[11px] text-ff-muted hover:bg-ff-raised hover:text-ff-text"
-                      title="Size, channel, order"
+                      className="ff-hit-spread ff-hit-wide flex h-full items-center px-2 text-ff-muted hover:bg-ff-raised hover:text-ff-text"
+                      aria-label={`${meta.title}: size, channel and order`}
+                      title="Size, channel and order"
                     >
-                      {w.w}·{heightLabel(w.h)}
+                      <MoreIcon size={14} />
                     </button>
                     {menu === w.id && (
                       <Menu
@@ -439,11 +448,11 @@ const DashboardView = () => {
                     <button
                       onClick={() => remove(w)}
                       data-dash-remove={w.id}
-                      className="ff-hit-spread ff-hit-wide flex h-full items-center border-l border-ff-line px-2.5 font-mono text-[11px] text-ff-muted hover:bg-ff-raised hover:text-ff-neg"
+                      className="ff-hit-spread ff-hit-wide flex h-full items-center px-2 text-ff-muted hover:bg-ff-raised hover:text-ff-neg"
                       aria-label={`Remove ${meta.title}`}
                       title="Remove"
                     >
-                      ×
+                      <CloseIcon size={12} />
                     </button>
                   </span>
                 </header>

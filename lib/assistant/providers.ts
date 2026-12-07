@@ -499,7 +499,7 @@ export const testKey = async (k: StoredKey): Promise<{ ok: boolean; message: str
     modelsCache.set(`${k.provider}:${key.key.slice(-6)}`, xs)
     if (k.model && xs.length && !xs.includes(k.model)) return { ok: false, message: `The key works, but ${k.model} isn't in your ${what(k.provider)} model list. Pick another.` }
     const model = k.model || PROVIDERS[k.provider].model || xs[0]
-    return { ok: true, message: `Key works: ${xs.length} model${xs.length === 1 ? '' : 's'} available${model ? `, using ${model}` : ''}. It stays in this browser.` }
+    return { ok: true, message: `Key works: ${xs.length} model${xs.length === 1 ? '' : 's'} available${model ? `, using ${model}` : ''}.` }
   } catch (e) {
     return { ok: false, message: e instanceof AsgmError ? e.message : `Couldn't check the key: ${(e as Error)?.message ?? e}` }
   }

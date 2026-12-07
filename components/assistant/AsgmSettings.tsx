@@ -17,7 +17,7 @@ const providerLabel = (p: string) => (PROVIDER_LABEL as Record<string, string>)[
 
 /** One line on who is answering and what is left, for the GM's header. */
 export const providerLine = (s: Pick<AsgmState, 'provider' | 'house' | 'storedKey' | 'mock'>) => {
-  if (s.mock) return 'mock answers, offline'
+  if (s.mock) return 'mock answers'
   if (s.provider !== 'house') return `${providerLabel(s.provider).toLowerCase()}${s.storedKey?.model ? ` ${s.storedKey.model}` : ''} · your key`
   if (!s.house) return 'free model'
   return `free model · ${s.house.remaining} of ${s.house.limit} left today`
@@ -237,7 +237,7 @@ const AsgmSettings = ({ onDone, inline }: { onDone?: () => void; inline?: boolea
           )}
         </div>
       )}
-      {s.mock && <p className="bg-ff-warn/[0.08] px-3 py-2 text-[12px] text-ff-text2 shadow-[inset_2px_0_0_rgb(var(--ff-warn))]">This page has ?asgm=mock: every answer is canned, whatever is set here.</p>}
+      {s.mock && <p className="bg-ff-warn/[0.08] px-3 py-2 text-[12px] text-ff-text2 shadow-[inset_2px_0_0_rgb(var(--ff-warn))]">Mock mode (?asgm=mock): answers are made up, whatever is set here.</p>}
       <fieldset className="space-y-[3px]">
         <legend className="sr-only">Who answers</legend>
         <Radio
@@ -257,11 +257,8 @@ const AsgmSettings = ({ onDone, inline }: { onDone?: () => void; inline?: boolea
         </Radio>
       </fieldset>
       {s.use === 'key' && !s.storedKey && <p className="text-[12px] text-ff-muted">Until a key is saved, questions go to the free model.</p>}
-      <p className="pt-1 text-[11.5px] leading-snug text-ff-muted">
-        <span>
-          Your key stays in this browser and goes straight to the provider. It never touches our server. The GM reads your league from this page; the model only sees the numbers it asks for.
-        </span>
-      </p>
+      {/* What someone pasting a key needs to know before they do. */}
+      <p className="pt-1 text-[11.5px] leading-snug text-ff-muted">Your key stays in this browser and goes straight to the provider, never to our server.</p>
     </div>
   )
 }

@@ -76,7 +76,6 @@ export const OverviewTab = ({ open }: { open: (s: string) => void }) => {
             <li key={st.n} className="bg-ff-panel">
               <button onClick={() => open(st.tab)} className="group block h-full w-full px-3 py-3 text-left hover:bg-ff-raised">
                 <span className="flex items-baseline gap-2">
-                  <span className="num text-[10.5px] text-ff-muted">{st.n}</span>
                   <span className="text-[15px] font-medium text-ff-text">{st.verb}</span>
                   <ChevronIcon dir="right" size={10} className="ml-auto self-center text-ff-muted group-hover:text-ff-accent" />
                 </span>
@@ -329,10 +328,7 @@ export const SystemTab = ({ onSub }: { onSub: (s: string) => void }) => {
           <div className="relative grid grid-cols-1 gap-3 lg:grid-cols-5 lg:gap-x-10">
             {COLS.map((c, ci) => (
               <div key={c} className="min-w-0 space-y-2">
-                <div className="ff-label flex items-center gap-2">
-                  <span className="num text-ff-muted">{String(ci + 1).padStart(2, '0')}</span>
-                  {c}
-                </div>
+                <div className="ff-label">{c}</div>
                 {nodes
                   .filter((n) => n.col === ci)
                   .map((n) => {
@@ -371,7 +367,7 @@ export const SystemTab = ({ onSub }: { onSub: (s: string) => void }) => {
         </div>
       </Panel>
       <div className="ff-grid-gap grid grid-cols-1 lg:grid-cols-3">
-        <Panel title="Measured" index={1} pad={false}>
+        <Panel title="Measured" pad={false}>
           <Sentences>
             <li>
               Weekly noise {f ? (
@@ -387,7 +383,7 @@ export const SystemTab = ({ onSub }: { onSub: (s: string) => void }) => {
             <li>How well each ranking predicts unseen games</li>
           </Sentences>
         </Panel>
-        <Panel title="Assumed" index={2} pad={false}>
+        <Panel title="Assumed" pad={false}>
           <Sentences>
             <li>
               Next week: props <N>{Math.round(MARKET_WEIGHT * 100)}%</N>, Sleeper <N>{Math.round((1 - MARKET_WEIGHT) * 100)}%</N>
@@ -406,7 +402,7 @@ export const SystemTab = ({ onSub }: { onSub: (s: string) => void }) => {
             </li>
           </Sentences>
         </Panel>
-        <Panel title="Settled by evidence" index={3} pad={false}>
+        <Panel title="Settled by evidence" pad={false}>
           <Sentences>
             <li>
               Form weighted <N>×{FORM_WEIGHT}</N>: it made next-week predictions worse

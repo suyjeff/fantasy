@@ -9,6 +9,7 @@ import { lastName, normName } from '../names'
 import type { CallFact, Facts, SpanFact } from './judge'
 import { nameOf, type AsgmLeague } from './league'
 import { allowsText, nflMatchup, pctText, rankWords, type MatchDir, type NflMatchup } from './resolve'
+import { unlabel } from './scaffold'
 
 export type Issue =
   | { kind: 'call'; call: CallFact; said: string; note: string; fix: string }
@@ -432,19 +433,20 @@ const callIssues = (lg: AsgmLeague, answer: string, facts: Facts): Issue[] => {
         call,
         said: line,
         note: `Your first line contradicts the app's call. The call is: ${text}. ${wrong.map(([id, s]) => `${nameOf(lg, id)} ${s === 'start' ? 'sits' : 'starts'}`).join('; ')}.`,
-        fix: `Correction: the app's call is ${text}.`,
+        fix: `Correction: ${cap(text)}.`,
       })
     }
   }
   const trade = facts.calls.find((c): c is Extract<CallFact, { kind: 'trade' }> => c.kind === 'trade')
   if (trade && trade.verdict !== 'wash') {
-    const l = line.toLowerCase().replace(/^call[^:]*:\s*/, '')
+    // The app's label left on the line ("Call for …:", "Verdict:", "Bottom line:") is not the verdict's first word.
+    const l = unlabel(line).toLowerCase()
     // Only a plain verdict counts ("Accept." / "Decline."): "Yes, they'd take it" answers another question.
     const yes = /^(accept|make (the|this) (offer|trade|deal)|do (it|the deal|this deal|this trade)|offer it|send (it|the offer)|take (the|this) (deal|trade)|smash accept|go for it)\b/.test(l)
     const no = /^(decline|don't|don’t|do not|pass\b|reject|hard pass|skip (it|this)|walk away)/.test(l)
     if ((trade.verdict === 'decline' && yes) || (trade.verdict === 'offer' && no)) {
       const text = trade.text.replace(/\.$/, '')
-      out.push({ kind: 'call', call: trade, said: line, note: `Your first line contradicts the app's call on this trade. The call is: ${text}.`, fix: `Correction: the app's call is ${cap(text)}.` })
+      out.push({ kind: 'call', call: trade, said: line, note: `Your first line contradicts the app's call on this trade. The call is: ${text}.`, fix: `Correction: ${cap(text)}.` })
     }
   }
   return out
@@ -507,7 +509,7 @@ export const badNumbers = (answer: string, sent: string) => {
 export const checkAnswer = (lg: AsgmLeague, answer: string, facts: Facts, sent: string): Issue[] => {
   if (!answer.trim()) return []
   const issues = [...callIssues(lg, answer, facts), ...matchupIssues(lg, answer, facts)]
-  for (const n of badNumbers(answer, sent).slice(0, 3)) issues.push({ kind: 'number', value: n, note: `${n} is not in the app's data; use only numbers from CONTEXT and the tool results.`, fix: `Correction: ${n} is not one of the app's numbers; go by the cards below.` })
+  for (const n of badNumbers(answer, sent).slice(0, 3)) issues.push({ kind: 'number', value: n, note: `${n} is not in the app's data; use only numbers from CONTEXT and the tool results.`, fix: `Correction: ${n} isn't in the data; go by the cards below.` })
   return issues
 }
 

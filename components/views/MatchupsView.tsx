@@ -209,7 +209,7 @@ const MatchupsView = () => {
             </ul>
           )}
           <p className="border-t border-ff-line px-3 py-2 text-[11.5px] text-ff-muted">
-            Closest games first. A close one could go either way on an ordinary week.
+            Closest games first.
           </p>
         </Panel>
       </div>
