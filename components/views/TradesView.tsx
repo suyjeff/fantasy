@@ -50,6 +50,9 @@ type Sort = 'mine' | 'likely' | 'balanced'
 type Makeup = 'any' | TradeShape
 
 const POS_ORDER = ['QB', 'RB', 'WR', 'TE', 'K', 'DEF', 'DL', 'LB', 'DB']
+/** The tag a sort says by putting its deal first. The tag's measure is not the sort's, so it is left off only the card
+ *  shown first, and only when that card carries it; anywhere else it still says something the order does not. */
+const SORT_TAG: Record<Sort, string | null> = { mine: 'Best for you', likely: null, balanced: 'Most even' }
 
 const TradesView = ({
   data,
@@ -279,7 +282,7 @@ const TradesView = ({
       <>
         <PageHeader title="Trades" />
         <div className="ff-page-body">
-          <Empty title="Season's over">Trades are priced on the weeks left, and there are none.</Empty>
+          <Empty title="Season's over">No weeks are left to project a trade over.</Empty>
         </div>
       </>
     )
@@ -350,8 +353,8 @@ const TradesView = ({
   const gradeNote =
     grades.lessons.n === 0 ? (
       <Callout kind="instruction">
-        Answer <span className="text-ff-text">Would they?</span> on a few cards and the odds learn what this league accepts.
-        {sharingOn() && ' Grades from every manager here count, anonymously.'}
+        Your <span className="text-ff-text">Would they?</span> answers adjust the odds for that team.
+        {sharingOn() && ' Answers from every manager in this league count, anonymously.'}
       </Callout>
     ) : (
       <Callout
@@ -374,7 +377,7 @@ const TradesView = ({
         title="Trades"
         actions={
           !phone && (
-            <Button variant="aqua" onClick={openBuilder} title="Put together any deal and see it priced">
+            <Button variant="aqua" onClick={openBuilder}>
               <TradeIcon />
               Build a trade
             </Button>
@@ -455,13 +458,13 @@ const TradesView = ({
                 {/* Two across only where each card gets the room it is laid out for (its send and get side by side), by
                     the page's own width rather than the window's: one column beside a docked Assistant GM. */}
                 <div className="ff-grid-gap grid grid-cols-1 lg:grid-cols-[repeat(auto-fill,minmax(min(100%,500px),1fr))]">
-                  {shown.slice(0, visible).map((versions) => (
+                  {shown.slice(0, visible).map((versions, i) => (
                     <TradeCard
                       key={`${versions[0].partnerId}:${versions[0].get.join('+')}`}
                       versions={versions}
                       data={data}
                       analysis={analysis}
-                      tag={versions.map((x) => tags.get(x)).find(Boolean)}
+                      tag={versions.map((x) => tags.get(x)).find((t) => t && !(i === 0 && t === SORT_TAG[sort]))}
                       gradeMoved={movedOdds.get(versions[0].partnerId)}
                       onBuild={openInBuilder}
                     />
@@ -620,7 +623,7 @@ const TradesView = ({
             )}
           </Panel>
 
-          <Panel title="Needs by team" actions={!phone && <span>who to call</span>} pad={false} className="max-md:order-first">
+          <Panel title="Needs by team" pad={false} className="max-md:order-first">
             <div className="grid grid-cols-1 gap-px bg-ff-line/60 sm:grid-cols-2 xl:grid-cols-3">
               {needCards.map((c) => (
                 <div key={c.team.rosterId} className={cx('flex min-w-0 flex-col gap-2 bg-ff-panel px-3 py-2.5', c.mine && 'shadow-[inset_2px_0_0_rgb(var(--ff-accent))]')}>

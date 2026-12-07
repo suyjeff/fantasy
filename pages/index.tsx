@@ -407,13 +407,6 @@ const FantasyPage = () => {
 
   const section = route.section as SectionKey
   const title = data ? `${sectionLabel(section) ?? 'Fantasy'} · ${data.league.name}` : 'Fantasy'
-  // What the engine is running on, for Settings › Data.
-  const readouts = [
-    { label: 'NFL week', hint: `From ${providerName(data?.provider ?? prefs?.provider ?? 'sleeper')}'s calendar.`, value: data?.state.season_type === 'regular' ? String(data.state.week) : '—' },
-    { label: 'Seasons simulated', hint: 'Run for the playoff odds.', value: models?.forecast ? models.forecast.sims.toLocaleString() : '—' },
-    { label: 'Score noise (σ)', hint: 'How far a team-week strays from its projection, in points.', value: models?.forecast ? models.forecast.sigma.toFixed(1) : '—' },
-    { label: 'Consensus ranks', hint: 'FantasyPros expert consensus (ECR).', value: !data ? '—' : data.consensus ? 'Loaded' : 'Off' },
-  ]
 
   // Until prefs are read (first client render), draw nothing rather than flash the wrong screen.
   if (!prefs) return <div className="ff min-h-dvh bg-ff-bg" />
@@ -482,7 +475,7 @@ const FantasyPage = () => {
       }
     >
       {error && (
-        <div className="mt-4 border border-ff-neg/40 bg-ff-neg/10 px-3 py-2.5 font-mono text-[12px] text-ff-neg">ERR · {error}</div>
+        <div className="mt-4 border border-ff-neg/40 bg-ff-neg/10 px-3 py-2.5 text-[12.5px] text-ff-neg">{error}</div>
       )}
       {data && data.warnings.length > 0 && (
         <div className="mt-3 space-y-0.5">
@@ -515,7 +508,7 @@ const FantasyPage = () => {
             closeSettings()
             setTour(true)
           }}
-          sync={{ loading, progress, loadedAt, source: providerName(data?.provider ?? prefs.provider), onReload: reload, readouts }}
+          sync={{ loading, progress, loadedAt, source: providerName(data?.provider ?? prefs.provider), onReload: reload }}
         />
       )}
       {data && analysis && models && prefs ? (

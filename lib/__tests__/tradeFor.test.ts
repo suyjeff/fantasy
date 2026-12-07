@@ -255,8 +255,8 @@ describe('trade for him: words that leave the sheet', () => {
   })
 
   it('says why fewer than three offers show in the terms of the filter', () => {
-    expect(fewerNote(1, 55, 'Team X')).toBe('Only one of the 55 offers priced reads as fair to Team X, is at least a long shot and doesn’t cost your lineup more than 0.5/wk.')
-    expect(fewerNote(2, 55, 'Team X')).toBe('Only two of the 55 offers priced read as fair to Team X, are at least long shots and don’t cost your lineup more than 0.5/wk.')
+    expect(fewerNote(1, 55, 'Team X')).toBe('Only one of 55 possible offers reads as fair to Team X, is at least a long shot and doesn’t cost your lineup more than 0.5/wk.')
+    expect(fewerNote(2, 55, 'Team X')).toBe('Only two of 55 possible offers read as fair to Team X, are at least long shots and don’t cost your lineup more than 0.5/wk.')
     // The words in the note are isViable's: a long shot (10 in 100) is the least shown.
     expect(isViable(opt(['a'], 10, { myGain: -0.49 }))).toBe(true)
     expect(isViable(opt(['a'], 9, { myGain: 1 }))).toBe(false)

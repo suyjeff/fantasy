@@ -229,7 +229,6 @@ const PlayerSheet = ({ id }: { id: string }) => {
             })()}
             <section className="px-4 py-3">
               <AdjustControl id={id} />
-              <p className="mt-1.5 text-[11px] leading-snug text-ff-muted">Applies across the app. Saved in this browser.</p>
             </section>
 
             {chart.weeks.length > 0 && (
@@ -299,8 +298,7 @@ const PlayerSheet = ({ id }: { id: string }) => {
             )}
           </SheetBody>
           {tradable && (
-            <SheetFooter className="flex items-center gap-3">
-              <p className="min-w-0 flex-1 text-[11.5px] leading-snug text-ff-muted max-md:hidden">Offers built from your roster, priced for both sides.</p>
+            <SheetFooter className="flex items-center justify-end gap-3">
               <button type="button" onPointerEnter={prime} onFocus={prime} onClick={() => openTradeFor(id, owner!)} className="ff-aqua ff-aqua-fab max-md:w-full md:!h-9 md:!text-[13px]">
                 <TradeIcon size={14} />
                 Trade for him

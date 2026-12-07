@@ -174,7 +174,7 @@ const TeamsIndex = ({ data, analysis, onTeam }: { data: LeagueData; analysis: An
 
   return (
     <>
-      <PageHeader title="Teams" meta={`${analysis.teams.length} teams`} />
+      <PageHeader title="Teams" />
       <div className="ff-page-body ff-stack">
         <Panel title="League" pad={false} actions={<span>by power</span>}>
           <Table rows={rows} rowKey={(t) => t.rosterId} columns={columns} dense onRowClick={(t) => openTeam(t.rosterId)} rowClass={(t) => (t.rosterId === myRosterId ? 'ff-mine' : '')} />

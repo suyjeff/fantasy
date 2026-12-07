@@ -9,7 +9,7 @@ import { useOpenTrades, useTradeDock } from './TradeDock'
 import { FootballIcon, GearIcon, HistoryIcon, TradeIcon } from './icons'
 import { useAsgmControl } from './assistant/AsgmProvider'
 import { SETTINGS_TABS, type SettingsTab } from './Settings'
-import { Avatar, PlayerAvatar, cx, fmt, ownerLabel, shortcutLabel } from './ui'
+import { Avatar, PlayerAvatar, cx, fmt, ownerLabel } from './ui'
 
 // Cmd/Ctrl+K: one box that reaches every section and tab, every player in the
 // league's pool, every team, and the settings worth changing in a hurry.
@@ -171,12 +171,13 @@ const CommandPalette = ({
   const fixed = useMemo<Item[]>(() => {
     const items: Item[] = []
     for (const s of SECTIONS) {
-      items.push({ id: `go:${s.key}`, group: 'Go to', label: s.label, hint: <span className="num">{sectionCode(s.key)}</span>, weight: 3, run: () => go(s.key) })
+      const code = sectionCode(s.key)
+      items.push({ id: `go:${s.key}`, group: 'Go to', label: s.label, keywords: s.key === 'monke' ? 'monke model engine forecast backtest' : undefined, hint: code ? <span className="num max-sm:hidden">{code}</span> : undefined, weight: 3, run: () => go(s.key) })
       for (const [sub, label] of TABS[s.key] ?? [])
         items.push({ id: `go:${s.key}/${sub}`, group: 'Go to', label: `${s.label} › ${label}`, keywords: label, weight: 2, run: () => go(s.key, sub) })
     }
-    items.push({ id: 'go:settings', group: 'Go to', label: 'Settings', keywords: 'preferences options theme appearance mode dark light density season horizon account sync data', icon: <GearIcon size={14} />, hint: <span className="num">,</span>, weight: 3, run: () => onSettings() })
-    const SETTINGS_WORDS: Record<SettingsTab, string> = { account: 'user league season switch tour', appearance: 'theme colour color mode dark light density', forecast: 'horizon playoff weight pricing', data: 'sync reload synced engine sims ecr start over reset' }
+    items.push({ id: 'go:settings', group: 'Go to', label: 'Settings', keywords: 'preferences options theme appearance mode dark light density season horizon account sync data', icon: <GearIcon size={14} />, hint: <span className="num max-sm:hidden">,</span>, weight: 3, run: () => onSettings() })
+    const SETTINGS_WORDS: Record<SettingsTab, string> = { account: 'user league season switch tour', appearance: 'theme colour color mode dark light density', forecast: 'horizon playoff weight pricing', data: 'sync reload synced start over reset clear' }
     for (const t of SETTINGS_TABS)
       items.push({ id: `settings:${t.key}`, group: 'Go to', label: `Settings › ${t.label}`, keywords: SETTINGS_WORDS[t.key], weight: 2, run: () => onSettings(t.key) })
     for (const t of analysis.teams)
@@ -405,11 +406,11 @@ const CommandPalette = ({
             )
           })}
         </div>
-        <div className="flex h-8 shrink-0 items-center gap-4 border-t border-ff-line px-3.5 font-mono text-[10.5px] text-ff-muted">
+        {/* The keys, for a keyboard; a phone has none of them. */}
+        <div className="hidden h-8 shrink-0 items-center gap-4 border-t border-ff-line px-3.5 font-mono text-[10.5px] text-ff-muted sm:flex">
           <span>↑↓ move</span>
           <span>↵ open</span>
-          <span className="hidden sm:inline">esc close</span>
-          <span className="ml-auto hidden sm:inline">{shortcutLabel()}</span>
+          <span>esc close</span>
         </div>
       </div>
     </div>

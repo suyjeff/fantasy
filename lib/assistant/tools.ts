@@ -70,7 +70,7 @@ export type ToolDef = {
   name: string
   description: string
   params: Schema
-  /** Present tense, shown while it runs: "Running 4,000 playoff sims". */
+  /** Present tense, shown while it runs: "Simulating the playoff race". */
   label: (args: Args, lg: AsgmLeague) => string
   run: (args: Args, lg: AsgmLeague, signal?: AbortSignal) => ToolOut | Promise<ToolOut>
 }
@@ -712,7 +712,7 @@ const evaluateTool: ToolDef = {
     },
     ['give', 'get'],
   ),
-  label: () => 'Pricing the trade and running 4,000 season sims',
+  label: () => 'Pricing the trade',
   run: async (a, lg, signal) => {
     noHorizon(lg)
     const me = must(resolveTeam(lg, a.team))
@@ -1091,7 +1091,7 @@ const oddsTool: ToolDef = {
   name: 'playoff_odds',
   description: "Season sims: every team's record, playoff/bye/title odds, likely seed, clinch; your odds if you win vs lose this week; what-ifs with assumed results or winning out.",
   params: obj({ team: TEAM_ARG, what_if: LOCK_ARG, win_out: { type: 'boolean', description: 'Team wins every game left.' } }),
-  label: () => 'Running 4,000 playoff sims',
+  label: () => 'Simulating the playoff race',
   run: async (a, lg, signal) => {
     const f = lg.models.forecast ?? fail('no season simulation: the app needs projections ahead and a season still to play')
     const rid = must(resolveTeam(lg, a.team))

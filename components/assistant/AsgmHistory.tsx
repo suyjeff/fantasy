@@ -57,27 +57,11 @@ const Row = ({
           <span className="sr-only">, </span>
           <span className="num shrink-0 pt-px font-mono text-[10.5px] leading-[17px] text-ff-muted">{whenOf(c.updatedAt, now)}</span>
         </span>
-        <span className="flex w-full min-w-0 items-center gap-1.5 font-mono text-[10.5px] leading-[14px] text-ff-text2">
+        {/* The open one is marked by its wash and rule (and aria-current): no stamp. */}
+        <span className="flex w-full min-w-0 items-center text-[11.5px] leading-[15px] text-ff-text2">
           <span className="sr-only">, </span>
-          {open && (
-            <>
-              <span aria-hidden className="h-1.5 w-1.5 shrink-0 bg-ff-accent" />
-              <span className="shrink-0 text-ff-accent">open</span>
-              <span className="sr-only"> now, </span>
-              <span aria-hidden className="text-ff-muted">·</span>
-            </>
-          )}
           <span className="shrink-0">{plural(n, 'question')}</span>
-          {about && (
-            <>
-              <span aria-hidden className="text-ff-muted">·</span>
-              <span className="min-w-0 truncate text-ff-muted">
-                <span className="sr-only">, about </span>
-                <span aria-hidden>re: </span>
-                {about}
-              </span>
-            </>
-          )}
+          {about && <span className="min-w-0 truncate text-ff-muted">, about {about}</span>}
         </span>
       </button>
       {/* Out of the tab order but for the row in reach: Delete on the row does the same. Shown under a pointer when the
@@ -231,7 +215,6 @@ const AsgmHistory = ({ variant, onBack, onStuck }: { variant: ChatVariant; onBac
           <div className="mb-2 flex items-baseline justify-between gap-2">
             <h3 id={ids.title} className="ff-label">
               Past conversations
-              {all.length > 0 && <span className="num ml-1.5 text-ff-muted">{all.length}</span>}
             </h3>
             <button ref={back} type="button" onClick={onBack} className="ff-hit asgm-press inline-flex items-center gap-1 font-mono text-[11px] text-ff-text2 hover:text-ff-text">
               <ChevronIcon dir="left" size={10} />
@@ -345,9 +328,14 @@ const AsgmHistory = ({ variant, onBack, onStuck }: { variant: ChatVariant; onBac
           ) : (
             all.length > 0 && (
               <div className="flex items-center justify-between gap-3">
+                {/* The list's keys, as the command palette shows its own: Del is the one nobody would guess. Said in
+                    full to a screen reader; a phone, with no keys, hears it and sees nothing. */}
                 {hint ? (
                   <p id={ids.hint} className="min-w-0 truncate font-mono text-[10px] text-ff-muted max-md:sr-only">
-                    <kbd className="text-ff-text2">↑↓</kbd> move · <kbd className="text-ff-text2">Enter</kbd> opens · <kbd className="text-ff-text2">Del</kbd> deletes · <kbd className="text-ff-text2">Esc</kbd> back
+                    <span aria-hidden>
+                      <kbd className="text-ff-text2">↑↓</kbd> move · <kbd className="text-ff-text2">↵</kbd> open · <kbd className="text-ff-text2">del</kbd> delete · <kbd className="text-ff-text2">esc</kbd> back
+                    </span>
+                    <span className="sr-only">Arrow keys move through the list, Enter opens a conversation, Delete deletes it, Escape goes back.</span>
                   </p>
                 ) : (
                   <span />

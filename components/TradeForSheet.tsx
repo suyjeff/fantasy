@@ -51,7 +51,7 @@ export const useTradeForIdeas = (id: string, active: boolean) => {
       try {
         setLate({ key: analysis.market, ideas: tradeForIdeas(data, analysis, id), failed: false })
       } catch (e) {
-        console.error('Pricing offers failed', e)
+        console.error('Calculating offers failed', e)
         setLate({ key: analysis.market, ideas: null, failed: true })
       }
     })
@@ -97,7 +97,7 @@ const useGmReach = () => {
     s.provider === 'mock'
       ? 'Mock answers: no model is asked.'
       : s.provider !== 'house'
-        ? 'Asks with your own key.'
+        ? null
         : s.house
           ? `Uses 1 of your ${s.house.remaining} free questions left today.`
           : 'Uses one of today’s free questions.'
@@ -219,7 +219,7 @@ const OfferCard = ({ pick, target, onOpen, open }: { pick: TradeForPick; target:
           context={{ view: 'sheet/trade-for', label: `Offer: ${summary}`, focus: { kind: 'trade', deal, label: summary } }}
           className="max-md:flex-1"
         />
-        <Button variant="soft" className="flex-1 max-md:h-11 md:ml-auto md:flex-none" onClick={() => onOpen(deal)} title={outcome.kind === 'same' ? `Brings up Trade ${outcome.trade.label}, where this offer is already open` : outcome.kind === 'replace' ? `Opens in the builder, in place of Trade ${outcome.trade.label} (you can undo)` : 'Opens in the trade builder, priced, at the review'}>
+        <Button variant="soft" className="flex-1 max-md:h-11 md:ml-auto md:flex-none" onClick={() => onOpen(deal)} title={outcome.kind === 'same' ? `Brings up Trade ${outcome.trade.label}, where this offer is already open` : outcome.kind === 'replace' ? `Opens in the builder, in place of Trade ${outcome.trade.label} (you can undo)` : 'Opens in the trade builder'}>
           <BuildIcon size={13} />
           {outcome.kind === 'same' ? `Go to Trade ${outcome.trade.label}` : 'Open in builder'}
         </Button>
@@ -313,13 +313,13 @@ const TradeForSheet = ({ id, owner }: { id: string; owner: number }) => {
         lead={<PlayerAvatar id={id} player={p} size={48} />}
         eyebrow={
           <>
-            <span className="ff-label !text-ff-accent">Trade for</span>
             <PosTag pos={p.pos} />
             <span>{p.team ?? 'FA'}</span>
             {p.injury && <Badge tone={isOut(p.injury) ? 'neg' : 'warn'}>{p.injury}</Badge>}
           </>
         }
-        title={p.name}
+        // The purpose in the title: without it, this header is the player sheet's.
+        title={`Trade for ${p.name}`}
         sub={live ? <TeamName id={partner} size={14} /> : <span>{status === 'mine' ? 'On your roster' : status === 'gone' ? 'Free agent' : ''}</span>}
       />
       <SheetBody>
@@ -377,9 +377,8 @@ const TradeForSheet = ({ id, owner }: { id: string; owner: number }) => {
           <section aria-labelledby="tf-offers" aria-busy={!plan && !failed} className="px-4 py-3">
             <div className="mb-2.5 flex items-baseline justify-between gap-3">
               <h3 id="tf-offers" className="ff-label">
-                {picks.length ? `${picks.length === 3 ? 'Three' : picks.length === 2 ? 'Two' : 'One'} offer${picks.length === 1 ? '' : 's'} from your roster` : 'Offers from your roster'}
+                Trade offers for {lastName(p.name)}
               </h3>
-              {plan && plan.priced > 0 && <span className="shrink-0 font-mono text-[10.5px] text-ff-muted">{plan.priced} priced</span>}
             </div>
             {/* "Likeliest" is only relative: when even the best chance is slim, say so before the cards. */}
             {plan && !empty && Math.max(...picks.map((k) => k.read.index)) < ODDS_MIN.possible && (
@@ -390,12 +389,12 @@ const TradeForSheet = ({ id, owner }: { id: string; owner: number }) => {
             )}
             {/* Always there, so what it says next is announced: pricing, then what came of it. */}
             <p className="sr-only" role="status">
-              {failed ? 'Unable to price offers.' : !plan ? `Pricing offers for ${p.name}…` : empty ? 'No offer to suggest.' : `${picks.length} offer${picks.length === 1 ? '' : 's'} ready.`}
+              {failed ? 'Couldn’t calculate offers.' : !plan ? `Calculating offers for ${p.name}…` : empty ? 'No offer to suggest.' : `${picks.length} offer${picks.length === 1 ? '' : 's'} ready.`}
             </p>
             {failed ? (
               <div className="border border-ff-line bg-ff-sunken/50 px-3 py-3">
-                <p className="text-[13.5px] font-medium text-ff-text">Unable to price offers for him</p>
-                <p className="mt-1 text-[12.5px] leading-snug text-pretty text-ff-text2">Something in the pricing failed. Try again, or build an offer yourself.</p>
+                <p className="text-[13.5px] font-medium text-ff-text">Couldn’t calculate offers for him</p>
+                <p className="mt-1 text-[12.5px] leading-snug text-pretty text-ff-text2">Try again, or build an offer yourself.</p>
                 <Button className="mt-3 max-md:h-11 max-md:w-full" onClick={retry}>
                   Try again
                 </Button>

@@ -2,7 +2,6 @@ import React, { useMemo } from 'react'
 import { scoutTeam, type ScoutFact, type Scouting } from '../lib/scout'
 import { Callout } from './Callout'
 import { useFantasy } from './FantasyContext'
-import { InsightMark } from './InsightMark'
 import { Panel, cx, fmtSigned } from './ui'
 
 /** The facts the summary line is built on: the biggest help and the biggest hurt. */
@@ -21,7 +20,7 @@ export const useScout = (rosterId: number) => {
   return useMemo(() => scoutTeam(data, analysis, models, rosterId), [data, analysis, models, rosterId])
 }
 
-const Fact = ({ f, marked }: { f: ScoutFact; marked?: boolean }) => {
+const Fact = ({ f }: { f: ScoutFact }) => {
   const good = f.value > 0
   return (
     <li className="flex items-start gap-3 border-b border-ff-line/60 px-3 py-2 last:border-b-0">
@@ -36,10 +35,7 @@ const Fact = ({ f, marked }: { f: ScoutFact; marked?: boolean }) => {
         )}
       </span>
       <span className="min-w-0 leading-tight">
-        <span className="flex items-center gap-1.5 text-[12.5px] text-ff-text">
-          {f.label}
-          {marked && <InsightMark title="The summary above is built on this" />}
-        </span>
+        <span className="block text-[12.5px] text-ff-text">{f.label}</span>
         <span className="mt-0.5 block truncate text-[11px] text-ff-muted" title={f.detail}>
           {f.detail}
         </span>
@@ -59,11 +55,10 @@ const ScoutReport = ({ rosterId, mine, scout }: { rosterId: number; mine?: boole
 const ScoutOwn = ({ rosterId, mine }: { rosterId: number; mine?: boolean }) => <Report s={useScout(rosterId)} mine={mine} />
 
 const Report = ({ s, mine }: { s: Scouting; mine?: boolean }) => {
-  const lead = new Set(leads(s).map((f) => f.key))
   if (!s.strengths.length && !s.weaknesses.length) return null
   return (
     <Panel
-      title={mine ? 'Why your team is where it is' : 'Scouting report'}
+      title={mine ? 'Strengths and weaknesses' : 'Scouting report'}
       pad={false}
       actions={<span title="Each line is measured against the league's average team, in points per week where it can be">vs an average team</span>}
     >
@@ -80,7 +75,7 @@ const Report = ({ s, mine }: { s: Scouting; mine?: boolean }) => {
           {s.strengths.length ? (
             <ul>
               {s.strengths.map((f) => (
-                <Fact key={f.key} f={f} marked={lead.has(f.key)} />
+                <Fact key={f.key} f={f} />
               ))}
             </ul>
           ) : (
@@ -92,7 +87,7 @@ const Report = ({ s, mine }: { s: Scouting; mine?: boolean }) => {
           {s.weaknesses.length ? (
             <ul>
               {s.weaknesses.map((f) => (
-                <Fact key={f.key} f={f} marked={lead.has(f.key)} />
+                <Fact key={f.key} f={f} />
               ))}
             </ul>
           ) : (

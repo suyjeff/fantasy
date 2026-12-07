@@ -117,10 +117,9 @@ export const FootballIcon = ({ className, size = 14 }: { className?: string; siz
 
 /**
  * The AI mark that rides after Assistant GM's name: a four-point star with a small one off its shoulder, in the
- * accent. Solid, so it reads at 9px. `live` lets it turn slowly while the GM is working (motion only, never the only
- * sign of it).
+ * accent. Solid, so it reads at 9px. It holds still: the work log says when the GM is working.
  */
-export const Sparkle = ({ className, size = 10, live, title }: { className?: string; size?: number; live?: boolean; title?: string }) => (
+export const Sparkle = ({ className, size = 10, title }: { className?: string; size?: number; title?: string }) => (
   <svg
     width={size}
     height={size}
@@ -128,10 +127,10 @@ export const Sparkle = ({ className, size = 10, live, title }: { className?: str
     role={title ? 'img' : undefined}
     aria-label={title}
     aria-hidden={title ? undefined : true}
-    className={cx('asgm-sparkle shrink-0 text-ff-accent', live && 'is-live', className)}
+    className={cx('shrink-0 text-ff-accent', className)}
   >
-    <path className="asgm-sparkle-a" d="M5 1.2C5.4 3.9 6.1 4.6 8.8 5C6.1 5.4 5.4 6.1 5 8.8C4.6 6.1 3.9 5.4 1.2 5C3.9 4.6 4.6 3.9 5 1.2Z" fill="currentColor" />
-    <path className="asgm-sparkle-b" d="M9.6 7.4C9.75 8.45 10.05 8.75 11.1 8.9C10.05 9.05 9.75 9.35 9.6 10.4C9.45 9.35 9.15 9.05 8.1 8.9C9.15 8.75 9.45 8.45 9.6 7.4Z" fill="currentColor" />
+    <path d="M5 1.2C5.4 3.9 6.1 4.6 8.8 5C6.1 5.4 5.4 6.1 5 8.8C4.6 6.1 3.9 5.4 1.2 5C3.9 4.6 4.6 3.9 5 1.2Z" fill="currentColor" />
+    <path d="M9.6 7.4C9.75 8.45 10.05 8.75 11.1 8.9C10.05 9.05 9.75 9.35 9.6 10.4C9.45 9.35 9.15 9.05 8.1 8.9C9.15 8.75 9.45 8.45 9.6 7.4Z" fill="currentColor" />
   </svg>
 )
 
@@ -174,6 +173,15 @@ export const SunIcon = ({ className, size = 14 }: { className?: string; size?: n
 export const MoonIcon = ({ className, size = 14 }: { className?: string; size?: number }) => (
   <svg aria-hidden width={size} height={size} viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1" className={cx('shrink-0', className)}>
     <path d="M11.5 8.6A5 5 0 1 1 5.4 2.5a4 4 0 0 0 6.1 6.1Z" />
+  </svg>
+)
+
+/** Three dots: a menu of further options. */
+export const MoreIcon = ({ className, size = 14 }: { className?: string; size?: number }) => (
+  <svg aria-hidden width={size} height={size} viewBox="0 0 14 14" fill="currentColor" shapeRendering="crispEdges" className={cx('shrink-0', className)}>
+    <rect x="2" y="6" width="2" height="2" />
+    <rect x="6" y="6" width="2" height="2" />
+    <rect x="10" y="6" width="2" height="2" />
   </svg>
 )
 

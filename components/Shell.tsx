@@ -2,7 +2,7 @@ import React, { useEffect, useLayoutEffect, useRef, useState, type ReactNode } f
 import Head from 'next/head'
 import { MONKE } from './brand'
 import Tour, { TOUR } from './Tour'
-import { ChevronIcon, GearIcon, PanelIcon, Sparkle } from './icons'
+import { ChevronIcon, CloseIcon, GearIcon, PanelIcon, Sparkle } from './icons'
 import SwipeSheet, { type SwipeSheetHandle } from './SwipeSheet'
 import { lockScroll } from './scrollLock'
 import { Avatar, Dropdown, PhoneBarContext, byKeyboard, cx, motionMs, motionToken, reducedMotion, shortcutLabel, usePhone, type PhoneBarSlot } from './ui'
@@ -13,7 +13,7 @@ export type SectionKey = (typeof SECTION_KEYS)[number]
 type Group = 'Overview' | 'Your team' | 'League' | 'Engine'
 type Section = { key: SectionKey; label: string; short: string; group: Group }
 
-/** Order is the register: the number beside each entry is also its keyboard shortcut. */
+/** Order is the register: an entry's place is also its keyboard shortcut (1–9, then 0 for the tenth). */
 export const SECTIONS: Section[] = [
   { key: 'dash', label: 'Dashboard', short: 'Dash', group: 'Overview' },
   { key: 'slate', label: 'Gameday', short: 'Gameday', group: 'Overview' },
@@ -37,8 +37,12 @@ export const sectionLabel = (key: SectionKey) => SECTIONS.find((s) => s.key === 
 
 export { MONKE }
 
-/** The two-digit register number shown beside a section, which is also its keyboard shortcut (Assistant GM's is G). */
-export const sectionCode = (key: SectionKey) => (key === 'gm' ? 'G' : String(SECTIONS.findIndex((s) => s.key === key) + 1).padStart(2, '0'))
+/** A section's keyboard shortcut: 1–9 for the first nine, 0 for the tenth, G for Assistant GM; null past the tenth. */
+export const sectionCode = (key: SectionKey): string | null => {
+  if (key === 'gm') return 'G'
+  const i = SECTIONS.findIndex((s) => s.key === key) + 1
+  return i <= 9 ? String(i) : i === 10 ? '0' : null
+}
 
 /** What the phone's bottom bar carries; everything else lives in the drawer. */
 const TAB_BAR: SectionKey[] = ['dash', 'slate', 'trades', 'me']
@@ -153,8 +157,9 @@ const SidebarBody = ({
           </span>
         )}
         {onClose && (
-          <button onClick={onClose} className="h-10 px-3 font-mono text-[11px] text-ff-muted hover:bg-ff-raised hover:text-ff-text md:h-8 md:px-2" aria-label="Close menu">
-            ESC
+          // A cross, not "ESC": the drawer opens on phones, which have no Escape key. The key is in the tooltip.
+          <button onClick={onClose} className="flex h-10 w-10 items-center justify-center text-ff-muted hover:bg-ff-raised hover:text-ff-text md:h-8 md:w-8" aria-label="Close menu" title="Close (Esc)">
+            <CloseIcon size={14} />
           </button>
         )}
       </span>
@@ -210,7 +215,7 @@ const SidebarBody = ({
         <div key={g} className="pb-1.5">
           <div className="ff-label px-3 pb-1 pt-3 md:pt-2">{g}</div>
           {SECTIONS.filter((s) => s.group === g).map(({ key, label }) => {
-            const i = SECTIONS.findIndex((s) => s.key === key) + 1
+            const code = sectionCode(key)
             const active = key === section
             return (
               <button
@@ -218,7 +223,7 @@ const SidebarBody = ({
                 data-tour-key={key}
                 onClick={() => onNavigate(key)}
                 aria-current={active ? 'page' : undefined}
-                aria-keyshortcuts={key === 'gm' ? 'G' : i <= 9 ? String(i) : i === 10 ? '0' : undefined}
+                aria-keyshortcuts={code ?? undefined}
                 title={key === 'monke' ? MONKE.long : undefined}
                 className={cx(
                   'group flex h-11 w-full items-center gap-3 px-3 text-left text-[14px] transition-colors md:h-7 md:text-[13px]',
@@ -229,17 +234,14 @@ const SidebarBody = ({
                       : 'text-ff-text2 hover:bg-ff-raised/60 hover:text-ff-text',
                 )}
               >
-                {/* Numbers are keyboard shortcuts, so phones (the drawer) leave them out. Assistant GM's register is its
-                    key, G, in the accent its sparkle carries: the same column as the numbers, no icon. */}
-                <span className={cx('num hidden w-4 text-[10.5px] md:inline', key === 'gm' ? 'text-ff-accent' : active ? 'text-ff-text' : 'text-ff-muted')}>{sectionCode(key)}</span>
                 <span className={cx('flex flex-1 items-center gap-1', active && 'font-medium')}>
                   {label}
                   {key === 'gm' && <Sparkle size={8} className="-mt-2" />}
                 </span>
-                {/* 1–9 then 0 for the tenth; past that a section has no key (Assistant GM's is G). */}
-                {(i <= 10 || key === 'gm') && (
-                  <kbd className="hidden h-[18px] min-w-[18px] items-center justify-center border border-ff-line px-1 font-mono text-[10px] text-ff-muted group-hover:inline-flex md:inline-flex md:opacity-0 md:group-hover:opacity-100">
-                    {key === 'gm' ? 'G' : i === 10 ? 0 : i}
+                {/* The shortcut, as a hint on hover (desktop only: phones have no number keys). */}
+                {code && (
+                  <kbd className="hidden h-[18px] min-w-[18px] items-center justify-center border border-ff-line px-1 font-mono text-[10px] text-ff-muted md:inline-flex md:opacity-0 md:group-hover:opacity-100 md:group-focus-visible:opacity-100">
+                    {code}
                   </kbd>
                 )}
               </button>

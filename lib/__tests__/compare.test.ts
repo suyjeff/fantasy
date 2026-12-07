@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   addCompare,
+  unmeasured,
   bestOf,
   findDeal,
   MAX_COMPARE,
@@ -191,14 +192,14 @@ describe('the verdict', () => {
     expect(verdictText([col('A', null, null, null, true)])).toMatch(/out of date/)
   })
 
-  it('says "Pricing…" only while a figure is still to come', () => {
+  it('says "Calculating…" only while a figure is still to come', () => {
     const wait = (label: string, unpriced?: 'season' | 'yours') => ({ ...col(label, null, null), unpriced })
-    expect(verdictText([wait('A'), wait('B', 'yours')])).toBe('Pricing…')
+    expect(verdictText([wait('A'), wait('B', 'yours')])).toBe('Calculating…')
     // No weeks left to project: it never will be priced.
-    expect(verdictText([wait('A', 'season'), wait('B', 'season')])).toMatch(/^There are no weeks left to project, so these trades cannot be priced/)
-    expect(verdictText([wait('A', 'season')])).toMatch(/so this trade cannot be priced/)
+    expect(verdictText([wait('A', 'season'), wait('B', 'season')])).toMatch(/^There are no weeks left to project, so these trades can’t be measured/)
+    expect(verdictText([wait('A', 'season')])).toMatch(/so this trade can’t be measured/)
     // Deals that leave your team out.
-    expect(verdictText([wait('A', 'yours')])).toBe('Trade A leaves your team out, so there is no lineup of yours to price it on.')
+    expect(verdictText([wait('A', 'yours')])).toBe('Trade A leaves your team out, so there is no lineup of yours to measure it against.')
     expect(verdictText([wait('A', 'yours'), wait('B', 'yours')])).toMatch(/^None of these trades includes your team/)
     // One that cannot be priced takes no part beside those that can.
     expect(verdictText([col('A', 1, 0.3), { ...col('B', null, 0.9), unpriced: 'yours' as const }, col('C', 2, 0.1)])).toBe(
@@ -220,5 +221,17 @@ describe('the verdict', () => {
 
   it('reads one trade on its own, and asks for another', () => {
     expect(verdictText([col('A', 2.4, 0.31)])).toBe('Trade A: +2.4/wk for your lineup; their odds: possible. Add another trade to compare it with.')
+  })
+})
+
+describe('why a column has no figure of yours', () => {
+  const deal = (teams: number[], moves = 1) => ({ teams, moves: Array.from({ length: moves }, (_, i) => ({ player: `p${i}`, from: teams[0], to: teams[1] })), faab: [] })
+  it('names the actual reason, not one reason for all', () => {
+    expect(unmeasured(deal([2, 3]), 1, 5)).toBe('you’re not in it')
+    // Not yours stays not yours, whatever the calendar says.
+    expect(unmeasured(deal([2, 3]), 1, 0)).toBe('you’re not in it')
+    expect(unmeasured(deal([1, 3]), 1, 0)).toBe('no weeks left')
+    expect(unmeasured(deal([1, 3], 0), 1, 5)).toBe('nothing moves yet')
+    expect(unmeasured(deal([1, 3]), 1, 5)).toBeNull()
   })
 })

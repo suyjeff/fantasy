@@ -54,6 +54,21 @@ describe('Assistant GM answer blocks', () => {
   it('drops bold markers when copied', () => {
     expect(plain('**Start** him')).toBe('Start him')
   })
+  it("never shows the app's verdict label a model copied onto its first line", () => {
+    expect(blocks('Call for Waiver Wolves (you): start Smith over Diggs.\n- 2.0 more projected')).toEqual([
+      { t: 'p', text: 'Start Smith over Diggs.' },
+      { t: 'ul', items: ['2.0 more projected'] },
+    ])
+    expect(blocks('Call: decline.')).toEqual([{ t: 'p', text: 'Decline.' }])
+    expect(blocks('Verdict: make the offer.')).toEqual([{ t: 'p', text: 'Make the offer.' }])
+    expect(plain('Call for Waiver Wolves (you): start Smith.')).toBe('Start Smith.')
+    // Only the very start: a phrase that merely opens on "Call", and a labelled line further down, are left alone.
+    expect(blocks('Call it a coin flip: start Smith.')).toEqual([{ t: 'p', text: 'Call it a coin flip: start Smith.' }])
+    expect(blocks('Start Smith.\nBottom line: he is the safer floor.')).toEqual([
+      { t: 'p', text: 'Start Smith.' },
+      { t: 'p', text: 'He is the safer floor.', label: 'Bottom line' },
+    ])
+  })
 })
 
 describe('Assistant GM name linking', () => {

@@ -511,7 +511,7 @@ export const OddsGrid = ({ onTeam }: { onTeam?: (id: number) => void }) => {
         </table>
       </div>
       <p className="border-t border-ff-line px-3 py-2 text-[11.5px] leading-snug text-ff-muted">
-        From <N>{f.sims.toLocaleString()}</N> simulated seasons, tuned on <N>1,040</N> finished ones. <N>100%</N> and <N>0%</N> only once clinched. The rule after seed <N>{cut}</N> is the playoff line.
+        <N>100%</N> and <N>0%</N> only once clinched. The rule after seed <N>{cut}</N> is the playoff line.
       </p>
     </Panel>
   )

@@ -1,4 +1,4 @@
-import React, { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import React, { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { AsgmCard } from '../../lib/assistant'
 import type { Deal } from '../../lib/deal'
 import { useFantasy } from '../FantasyContext'
@@ -13,9 +13,9 @@ import { cardVerdict } from './text'
 
 // The cards Assistant GM lays down as it finds things, drawn with the app's own pieces: player and team names that
 // open their sheets, the trade builder's pricing, the odds bars and stat tiles. A card is content on a wash, not a
-// box: its header is a mono label line, its rows keep the hairlines a table needs and nothing else. Each lands with its
-// corners closing in on it and a ring settling from the accent to nothing (styles/fantasy.css, .asgm-card), and its
-// figures tick from where they were to where they land. Reduced motion: the card fades in, the figures are there.
+// box: its title, then rows that keep the hairlines a table needs and nothing else. Each lands once with its corners
+// closing in on it and a ring settling from the accent to nothing (styles/fantasy.css, .asgm-card), and its figures
+// tick from where they were to where they land. Reduced motion: the card fades in, the figures are there.
 
 /** How long a fresh card's figures count and its bars fill: --asgm-count in styles/fantasy.css. A staged sequence,
  *  so it keeps its own length (on the app's ease-out curve) rather than a UI duration. */
@@ -60,24 +60,17 @@ const Corners = () => (
   </>
 )
 
-const KIND_LABEL: Record<AsgmCard['kind'], string> = { players: 'Players', lineup: 'Lineup', trade: 'Trade', odds: 'Odds', waivers: 'Waivers', compare: 'Compare' }
-
-/** A card's frame: a label line (its number, its kind in the accent, its title, an aside), the wash under it, and the
- *  landing marks. No border: the wash and the space around it group it. */
-export const CardFrame = ({ card, n, aside, children, fresh }: { card: AsgmCard; n: number; aside?: ReactNode; children: ReactNode; fresh: boolean }) => (
-  <section aria-label={`${KIND_LABEL[card.kind]}: ${card.title}`} className={cx('asgm-card relative min-w-0 border border-transparent', fresh && 'is-fresh')} style={{ '--d': `${Math.min(n, 4) * 40}ms` } as React.CSSProperties}>
+/** A card's frame: its title over the wash, and the landing marks. No border: the wash and the space around it group it. */
+export const CardFrame = ({ card, n, children, fresh }: { card: AsgmCard; n: number; children: ReactNode; fresh: boolean }) => {
+  const id = useId()
+  return (
+  <section aria-labelledby={id} className={cx('asgm-card relative min-w-0 border border-transparent', fresh && 'is-fresh')} style={{ '--d': `${Math.min(n, 4) * 40}ms` } as React.CSSProperties}>
     <Corners />
-    <header className="flex min-h-9 items-center justify-between gap-3 px-3 pb-1 pt-2">
-      <span className="flex min-w-0 items-baseline gap-2">
-        <span className="num shrink-0 text-[10px] text-ff-muted">{String(n + 1).padStart(2, '0')}</span>
-        <span className="ff-label shrink-0 !text-ff-accent">{KIND_LABEL[card.kind]}</span>
-        <span className="min-w-0 truncate text-[12.5px] font-semibold text-ff-text">{card.title}</span>
-      </span>
-      {aside && <span className="shrink-0 font-mono text-[10.5px] text-ff-muted">{aside}</span>}
-    </header>
+    <h3 id={id} className="px-3 pb-1 pt-2.5 text-[12.5px] font-semibold leading-snug text-ff-text [overflow-wrap:anywhere]">{card.title}</h3>
     {children}
   </section>
-)
+  )
+}
 
 const TONE = { good: 'text-ff-pos', bad: 'text-ff-neg', neutral: 'text-ff-text' } as const
 /** A tone is never colour alone: a mark beside the figure, and words for a screen reader. */
@@ -379,18 +372,8 @@ export const AsgmCardView = ({ card, n, fresh }: { card: AsgmCard; n: number; fr
   const dock = useTradeDock()
   const { analysis } = useFantasy()
   const me = analysis.myRosterId
-  const aside =
-    card.kind === 'lineup'
-      ? `wk ${card.week}`
-      : card.kind === 'trade'
-        ? `${card.deal.teams.length} teams`
-        : card.kind === 'players' || card.kind === 'waivers'
-          ? `${card.rows.length}`
-          : card.kind === 'odds'
-            ? 'playoffs'
-            : undefined
   return (
-    <CardFrame card={card} n={n} aside={aside} fresh={fresh}>
+    <CardFrame card={card} n={n} fresh={fresh}>
       {card.kind === 'players' ? (
         <PlayersCard card={card} />
       ) : card.kind === 'lineup' ? (

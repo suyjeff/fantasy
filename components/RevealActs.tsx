@@ -65,8 +65,12 @@ const Resolve = ({ text, dur = 700, delay = 0, className }: { text: string; dur?
     return () => cancelAnimationFrame(raf)
   }, [text, dur, delay])
   return (
-    <span ref={ref} className={className} aria-label={text}>
-      {' '}
+    // The noise is for the eye: a screen reader gets the settled text, once (an aria-label on a plain span goes unread).
+    <span className={className}>
+      <span ref={ref} aria-hidden>
+        {' '}
+      </span>
+      <span className="sr-only">{text}</span>
     </span>
   )
 }
@@ -227,15 +231,6 @@ export const ModelAct = ({ recap, box, stacked, dur }: { recap: Recap; box: Box;
       <div className={cx('flex', stacked ? 'flex-col gap-3' : 'items-center justify-center gap-12')}>
         <div className={cx('flex shrink-0 items-center', stacked && 'gap-4')}>
           <GorillaFace size={face} start={0} speed={0.5} className="text-ff-text" />
-          {stacked && (
-            <div className="ff-rv-in font-mono text-[10px] uppercase leading-relaxed tracking-[0.1em] text-ff-muted" style={d(700)}>
-              model online
-              <br />
-              <span className="num normal-case text-ff-text">{teams.length}</span> teams · <span className="num normal-case text-ff-text">{parts.length}</span> parts
-              <br />
-              wk <span className="num text-ff-text">{pad2(recap.week)}</span>
-            </div>
-          )}
         </div>
         {math}
       </div>
@@ -386,7 +381,7 @@ export const RankAct = ({ recap, box, side, phone, rowH, listRef, onPhase }: { r
     <Fit box={box} center={side}>
       <div className={cx('flex', side ? 'items-center justify-center gap-14' : 'flex-col gap-6')}>
         <div className={cx(side ? 'order-2 w-[340px]' : 'h-[104px] shrink-0')}>
-          <Presenter key={phase} recap={recap} phase={phase} sch={sch} pass={pass} stacked={!side} />
+          <Presenter key={phase} recap={recap} phase={phase} sch={sch} stacked={!side} />
         </div>
         <div className={cx('pt-6', side ? 'order-1 w-[400px]' : phone ? 'w-full' : 'mx-auto w-[400px] max-w-full')}>{list}</div>
       </div>
@@ -395,7 +390,7 @@ export const RankAct = ({ recap, box, side, phone, rowH, listRef, onPhase }: { r
 }
 
 /** Beside the list: who is being presented, big. */
-const Presenter = ({ recap, phase, sch, pass, stacked }: { recap: Recap; phase: RankPhase; sch: ReturnType<typeof rankSchedule>; pass: number; stacked: boolean }) => {
+const Presenter = ({ recap, phase, sch, stacked }: { recap: Recap; phase: RankPhase; sch: ReturnType<typeof rankSchedule>; stacked: boolean }) => {
   const { analysis } = useFantasy()
   const n = sch.n
   const big = stacked ? 'text-[20px]' : 'text-[28px]'
@@ -403,7 +398,7 @@ const Presenter = ({ recap, phase, sch, pass, stacked }: { recap: Recap; phase: 
     return (
       <div className="ff-rv-swap-in font-mono text-[11px] uppercase tracking-[0.12em] text-ff-muted">
         Ranking {n} teams
-        <span className="ff-blink ml-1 inline-block h-2.5 w-1.5 translate-y-px bg-ff-accent" />
+        <span aria-hidden className="ff-blink ml-1 inline-block h-2.5 w-1.5 translate-y-px bg-ff-accent" />
       </div>
     )
   if (phase === 'mid') {
@@ -413,19 +408,6 @@ const Presenter = ({ recap, phase, sch, pass, stacked }: { recap: Recap; phase: 
       <div className="ff-rv-swap-in font-mono text-[11px] uppercase tracking-[0.1em] text-ff-muted">
         <div className="text-ff-text2">
           Nos. {pad2(lo)}–{pad2(hi)} · sorting the middle
-        </div>
-        <div className="mt-2 grid w-[220px] grid-cols-2 gap-px border border-ff-line bg-ff-line">
-          <div className="bg-ff-panel px-2.5 py-1.5">
-            <div className="text-[9.5px]">pass</div>
-            <div className="num text-[15px] text-ff-text">
-              {pad2(Math.max(0, Math.min(pass + 1, sch.passes.length)))}
-              <span className="text-ff-muted">/{pad2(sch.passes.length)}</span>
-            </div>
-          </div>
-          <div className="bg-ff-panel px-2.5 py-1.5">
-            <div className="text-[9.5px]">teams</div>
-            <div className="num text-[15px] text-ff-text">{pad2(sch.mid.length)}</div>
-          </div>
         </div>
       </div>
     )

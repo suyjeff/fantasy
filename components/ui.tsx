@@ -79,11 +79,7 @@ export const Label = ({ children, className }: { children: ReactNode; className?
 
 // ---------- Containers ----------
 
-/**
- * The unit of every page: a hairline box with an instrument label. `index`
- * prints a two-digit register number before the title, the way a terminal
- * numbers its panes.
- */
+/** The unit of every page: a hairline box, its title a mono label, with what acts on it at the right. */
 export const Panel = ({
   title,
   actions,
@@ -92,7 +88,6 @@ export const Panel = ({
   bodyClassName,
   pad = true,
   id,
-  index,
 }: {
   title?: ReactNode
   actions?: ReactNode
@@ -101,15 +96,11 @@ export const Panel = ({
   bodyClassName?: string
   pad?: boolean
   id?: string
-  index?: number
 }) => (
   <section id={id} className={cx('min-w-0 border border-ff-line bg-ff-panel', className)}>
     {(title || actions) && (
       <header className="flex h-8 items-center justify-between gap-3 border-b border-ff-line px-3 max-md:h-auto max-md:min-h-8">
-        <span className="flex min-w-0 items-baseline gap-2">
-          {index != null && <span className="num text-[10px] text-ff-muted">{String(index).padStart(2, '0')}</span>}
-          {title ? <Label className="truncate text-ff-text2">{title}</Label> : null}
-        </span>
+        <span className="flex min-w-0 items-baseline gap-2">{title ? <Label className="truncate text-ff-text2">{title}</Label> : null}</span>
         {actions && <div className="ff-panel-actions flex min-w-0 shrink-0 items-center gap-2 font-mono text-[10.5px] text-ff-muted">{actions}</div>}
       </header>
     )}
@@ -299,7 +290,7 @@ export const PageHeader = ({
 /** Picks a page; `replace` swaps the history entry instead of adding one. */
 export type PageChange<K extends string = string> = (k: K, opts?: { replace?: boolean }) => void
 
-export type TabItem<K extends string> = { key: K; label: string; count?: number | null; /** A small mono tag after the label, e.g. "tune". */ mark?: string }
+export type TabItem<K extends string> = { key: K; label: string; count?: number | null; /** A small tag after the label for a state worth seeing from the tab strip, e.g. "2 swaps". */ mark?: string }
 
 const tabLabel = (t: TabItem<string>) => (
   <>
@@ -1156,7 +1147,7 @@ export const PtsKey = ({ className }: { className?: string }) => (
     </span>
     <span className="inline-flex items-center gap-1 text-ff-text">
       <span>
-        <span aria-hidden className="ff-live-dot" />
+        <span aria-hidden className="ff-live-dot is-key" />
         8.0
       </span>
       <ScoreState kind="live" />

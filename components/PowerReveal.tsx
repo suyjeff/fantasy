@@ -3,7 +3,7 @@ import { MONKE } from './brand'
 import { useRevealOdds } from './revealOdds'
 import { useFantasy } from './FantasyContext'
 import PowerRecap from './PowerRecap'
-import { ModelAct, RankAct, pad2, rankSchedule, useBox, type RankPhase } from './RevealActs'
+import { ModelAct, RankAct, rankSchedule, useBox, type RankPhase } from './RevealActs'
 import { Crown } from './RevealBanner'
 import { ShareButton } from './RevealShare'
 import SwipeSheet, { type SwipeSheetHandle } from './SwipeSheet'
@@ -20,35 +20,12 @@ import type { RevealApi, RevealSource } from './useReveal'
 // Reduced motion skips the acts and fades the recap in.
 
 type Act = 'model' | 'rank'
-const ACTS: { key: Act; title: string; dur?: number }[] = [
-  { key: 'model', title: MONKE.name, dur: 2000 },
-  { key: 'rank', title: 'Ranking' },
-]
+const ACTS: { key: Act; dur?: number }[] = [{ key: 'model', dur: 2000 }, { key: 'rank' }]
 const STEPS = [MONKE.name, 'Rank', 'Crown']
 /** The step the crown is in the footer's pipeline. */
 const CROWN_STEP = STEPS.length - 1
 /** How long an act takes to fade out under the next one, which is already arriving. */
 const HANDOFF = 160
-
-/** The elapsed clock in the footer: T+03.21s, ticking until the reveal lands. */
-const Clock = ({ running, run }: { running: boolean; run: number }) => {
-  const ref = useRef<HTMLSpanElement>(null)
-  const t0 = useRef(0)
-  useEffect(() => {
-    t0.current = performance.now()
-  }, [run])
-  useEffect(() => {
-    if (!running) return
-    let raf = 0
-    const tick = (now: number) => {
-      if (ref.current) ref.current.textContent = `T+${((now - t0.current) / 1000).toFixed(2).padStart(5, '0')}s`
-      raf = requestAnimationFrame(tick)
-    }
-    raf = requestAnimationFrame(tick)
-    return () => cancelAnimationFrame(raf)
-  }, [running, run])
-  return <span ref={ref} className="num text-[10.5px] text-ff-muted" />
-}
 
 /** Registration crosshairs at the corners of the stage, like a plotted sheet. */
 const Registration = () => (
@@ -61,8 +38,8 @@ const Registration = () => (
   </>
 )
 
-/** The pipeline along the bottom: which step the reveal is on, and the clock. Compact wherever the frame is narrow. */
-const Pipeline = ({ step, running, run }: { step: number; running: boolean; run: number }) => {
+/** The steps along the bottom: which one the reveal is on, and how to skip. Compact wherever the frame is narrow. */
+const Pipeline = ({ step }: { step: number }) => {
   const [ref, box] = useBox<HTMLElement>()
   const compact = !box || box.w < 860
   const [coarse] = useState(() => typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches)
@@ -76,13 +53,16 @@ const Pipeline = ({ step, running, run }: { step: number; running: boolean; run:
             ))}
           </span>
           <span className="min-w-0 truncate font-mono text-[10.5px] uppercase tracking-[0.1em] text-ff-text2">
-            {pad2(step + 1)}/{pad2(STEPS.length)} {STEPS[step]}
+            <span className="sr-only">
+              Step {step + 1} of {STEPS.length}:{' '}
+            </span>
+            {STEPS[step]}
           </span>
         </>
       ) : (
         <ol className="flex items-center">
           {STEPS.map((s, i) => (
-            <li key={s} className="flex items-center">
+            <li key={s} className="flex items-center" aria-current={i === step ? 'step' : undefined}>
               {i > 0 && <span aria-hidden className={cx('h-px w-6 transition-colors', i <= step ? 'bg-ff-accent' : 'bg-ff-line2')} />}
               <span
                 className={cx(
@@ -90,7 +70,7 @@ const Pipeline = ({ step, running, run }: { step: number; running: boolean; run:
                   i === step ? 'border-ff-accent bg-ff-accent/10 text-ff-accent' : i < step ? 'border-ff-line2 text-ff-text2' : 'border-ff-line text-ff-muted/70',
                 )}
               >
-                {pad2(i + 1)} {s}
+                {s}
               </span>
             </li>
           ))}
@@ -98,7 +78,6 @@ const Pipeline = ({ step, running, run }: { step: number; running: boolean; run:
       )}
       <span className="flex-1" />
       {(!box || box.w >= 420) && <span className="shrink-0 font-mono text-[10px] text-ff-muted">{coarse ? 'tap to skip' : 'click or space to skip'}</span>}
-      <Clock running={running} run={run} />
     </footer>
   )
 }
@@ -299,7 +278,7 @@ export const PowerReveal = ({ source, run, onClose }: { source: RevealSource; ru
       <h2 id="ff-reveal-title" className="ff-label shrink-0 whitespace-nowrap !text-ff-text">
         Power rank
       </h2>
-      <span className="num shrink-0 whitespace-nowrap text-[11px] text-ff-muted">wk {pad2(recap.week)}</span>
+      <span className="num shrink-0 whitespace-nowrap text-[11px] text-ff-muted">wk {recap.week}</span>
       <p id="ff-reveal-summary" className="sr-only">
         {summary}
       </p>
@@ -326,8 +305,6 @@ export const PowerReveal = ({ source, run, onClose }: { source: RevealSource; ru
     </header>
   )
 
-  const title = act === 'rank' && (phase === 'tension' || phase === 'first') ? 'The crown' : (acts.find((x) => x.key === act)?.title ?? '')
-  const actIndex = acts.findIndex((x) => x.key === act)
   const renderAct = (k: Act) => {
     if (!box) return null
     // Side by side wherever the stage is wide, or wider than it is tall (a phone on its side); stacked otherwise.
@@ -350,14 +327,6 @@ export const PowerReveal = ({ source, run, onClose }: { source: RevealSource; ru
         style={{ background: 'repeating-linear-gradient(90deg, rgb(var(--ff-line2)) 0 1px, transparent 1px 8px), repeating-linear-gradient(90deg, rgb(var(--ff-muted)) 0 1px, transparent 1px 40px)', backgroundSize: '100% 4px, 100% 6px', backgroundRepeat: 'no-repeat' }}
       />
       <div className={cx('absolute inset-0 flex flex-col', phone ? 'px-3 pb-3 pt-4' : narrow ? 'px-6 pb-5 pt-6' : 'px-10 pb-6 pt-7')}>
-        <div className="mb-4 flex shrink-0 items-baseline justify-between gap-3 font-mono text-[10.5px] uppercase tracking-[0.12em]">
-          <span key={title} className="ff-rv-wipe text-ff-text">
-            <span className="text-ff-accent">{pad2(title === 'The crown' ? CROWN_STEP + 1 : actIndex + 1)} //</span> {title}
-          </span>
-          <span className="text-ff-muted">
-            wk {pad2(recap.week)} · {recap.games.length} games
-          </span>
-        </div>
         <div ref={area} className="relative min-h-0 flex-1">
           {/* The act on stage, and the one before it fading out underneath for a moment. */}
           {(leaving ? [leaving, act as Act] : [act as Act]).map((k) => (
@@ -376,7 +345,7 @@ export const PowerReveal = ({ source, run, onClose }: { source: RevealSource; ru
       {intro ? (
         <>
           {stageEl}
-          <Pipeline step={step} running={intro} run={play + run} />
+          <Pipeline step={step} />
         </>
       ) : (
         <PowerRecap key={`${play}-${run}`} recap={recap} odds={odds} phone={stack} rowH={recapRowH} from={phone || !narrow ? from.current : null} entering />

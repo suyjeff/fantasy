@@ -650,19 +650,19 @@ const Hero = ({ side, odds, stale, many, deal, onAsk }: { side: DealSide; odds: 
           </span>
         </span>
       </div>
-      <dl className="mt-3 grid grid-cols-3 gap-px border border-ff-line bg-ff-line">
-        <div className="bg-ff-panel px-2.5 py-2">
+      <dl className="mt-3 grid grid-cols-3 divide-x divide-ff-line/70 border-t border-ff-line/70">
+        <div className="py-2 pr-2.5">
           <dt className="ff-label">Weeks better</dt>
           <dd className="num mt-1 text-[16px] text-ff-text">
             {side.weeksBetter}
             <span className="text-[11px] text-ff-muted"> of {weeks}</span>
           </dd>
         </div>
-        <div className="bg-ff-panel px-2.5 py-2" title="Trade value you get minus what you send, as managers see it">
+        <div className="px-2.5 py-2" title="Trade value you get minus what you send, as managers see it">
           <dt className="ff-label">Value</dt>
           <dd className={cx('num mt-1 text-[16px]', TEXT[toneOf(side.value, 0.2)])}>{fmtSigned(side.value, 1)}</dd>
         </div>
-        <div className="bg-ff-panel px-2.5 py-2" title={many ? 'Chance every other team says yes' : 'Chance they say yes'}>
+        <div className="px-2.5 py-2" title={many ? 'Chance every other team says yes' : 'Chance they say yes'}>
           <dt className="ff-label">{oddsHead(many)}</dt>
           <dd className="mt-1 text-[15px] leading-tight">{odds == null ? <span className="num text-ff-muted">–</span> : <OddsWord index={idx(odds)} />}</dd>
         </div>
@@ -998,12 +998,12 @@ const Review = ({ deal, update, pricing, onPick, split, onAsk }: { deal: Deal; u
         <span aria-hidden className="mx-auto mb-3 flex h-10 w-10 items-center justify-center border border-ff-line2 text-ff-muted">
           <TradeIcon size={16} />
         </span>
-        <p className="text-[14px] font-medium text-ff-text">{none ? 'Pick a partner to start' : unpriced ? "Season's over" : dealActive(deal) ? 'Pricing…' : 'Pick players to move'}</p>
+        <p className="text-[14px] font-medium text-ff-text">{none ? 'Pick a partner to start' : unpriced ? "Season's over" : dealActive(deal) ? 'Calculating…' : 'Pick players to move'}</p>
         <p className="mx-auto mt-1 max-w-[300px] text-[12.5px] text-ff-muted">
           {none
             ? 'Any team in the league. Add more for a three- or four-way trade.'
             : unpriced
-              ? 'Trades are priced on the weeks left, and there are none.'
+              ? 'No weeks are left to project a trade over.'
               : 'Each player you pick goes to the other side, or to the team you choose in a bigger trade. FAAB can go on any side.'}
         </p>
         {!split && (
@@ -1023,7 +1023,7 @@ const Review = ({ deal, update, pricing, onPick, split, onAsk }: { deal: Deal; u
           <SideCard key={s.rosterId} side={s} deal={deal} update={update} accept={accept[s.rosterId]} adding={adding === s.rosterId} setAdding={(on) => setAdding(on ? s.rosterId : null)} />
         ))}
       </div>
-      <Disclosure summary="How it's priced" className="text-[11.5px] leading-relaxed text-ff-muted">
+      <Disclosure summary="What the numbers mean" className="text-[11.5px] leading-relaxed text-ff-muted">
         Lineup is each team&apos;s best lineup week by week, before and after, with extra players dropped. Trade value is how managers see players: big names cost more, streamers less. FAAB counts for part of what it buys on waivers, more for a team that&apos;s nearly out, so it shows as a range.
       </Disclosure>
     </div>
@@ -1100,7 +1100,7 @@ const Tray = ({ deal, pricing, onReview }: { deal: Deal; pricing: DealPricing; o
             <span className="block text-[13.5px] font-medium text-ff-text">{n} moving</span>
             <span className={cx('num block truncate text-[11px] transition-opacity', v == null ? 'text-ff-muted' : TEXT[toneOf(v)], pricing.stale && 'opacity-50')}>
               {v == null ? (
-                pricing.unpriced ? 'no weeks left to price' : 'pricing…'
+                pricing.unpriced ? 'no weeks left' : 'calculating…'
               ) : (
                 <>
                   {fmtSigned(v, 1)}/wk<span className="max-[359px]:hidden"> for you</span>
@@ -1177,9 +1177,6 @@ export const BuilderHeader = ({
   }
   return (
     <header className="flex h-14 shrink-0 items-center gap-2 border-b border-ff-line pl-3 pr-1.5 md:gap-2.5 md:pl-4 md:pr-2">
-      <span aria-hidden className={cx('h-8 w-8 shrink-0 items-center justify-center border border-ff-accent/40 bg-ff-accent/10 text-ff-accent', many ? 'hidden md:flex' : 'flex')}>
-        <TradeIcon size={15} />
-      </span>
       <div className="min-w-0 flex-1 leading-tight">
         <h2 id={titleId} className="truncate text-[15px] font-medium text-ff-text">
           {many && cur ? `Trade ${cur.label}` : 'Trade builder'}

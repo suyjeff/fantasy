@@ -41,7 +41,7 @@ export type AsgmAction =
   | { kind: 'goto'; view: string; label: string }
 
 export type AsgmEvent =
-  /** A unit of visible work: a tool call. Label is present-tense, e.g. "Running 2,000 playoff sims". */
+  /** A unit of visible work: a tool call. Label is present-tense, e.g. "Simulating the playoff race". */
   | { type: 'step'; id: string; tool: string; label: string; status: 'running' | 'done' | 'error'; detail?: string }
   | { type: 'card'; id: string; card: AsgmCard }
   | { type: 'action'; id: string; action: AsgmAction }

@@ -461,7 +461,7 @@ const planSides0 = (e: Env, w: number, o: SideOpt): Plan | null => {
         } else {
           const hb = { x: x0, y, w, h: headH }
           const base = y + S.min * CAP
-          if (x.av) picture(e, x.src, x.s.head, x0, Math.round(base - (S.min * CAP) / 2 - x.av / 2), x.av)
+          if (x.av) picture(e, x.src, graphemes(x.s.head.trim())[0] ?? '?', x0, Math.round(base - (S.min * CAP) / 2 - x.av / 2), x.av)
           pen.put(x.head.lines[0], x0 + x.left, base, headF, rgb(tone), { ...hb, x: x0 + x.left, w: w - x.left })
           if (x.hasUnit) pen.put(unit!, x0 + w, base, headF, rgb(p.muted), hb, 'right')
           rule(e, x0, y + headH - S.u - 2, w, x.s.focus ? p.accent : p.line2)

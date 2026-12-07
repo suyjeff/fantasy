@@ -6,7 +6,6 @@ import { useFantasy } from '../FantasyContext'
 import { Bracket, CHAOS, Delta, Feed, Headline, Standings, setupKey, type Chaos } from '../PlayoffLab'
 import TeamName from '../TeamName'
 import { Avatar, Button, Empty, FadeStrip, Meter, PageHeader, Panel, Segmented, Stat, StatGrid, TabSection, Tabs, cx, fmt, odds, pct, probShade, usePhone, type PageChange } from '../ui'
-import { Callout } from '../Callout'
 import { AskGm } from '../assistant/AsgmButtons'
 import { OddsGrid } from './PowerView'
 
@@ -145,7 +144,7 @@ const PlayoffsView = ({ sub, onSub }: { sub: string | null; onSub: PageChange })
     <Panel
       title="The race"
       pad={false}
-      actions={<span className={cx(pending && 'ff-pulse')}>{pending ? 'updating…' : tweaked ? 'with your what-ifs' : `${f.sims.toLocaleString()} simulated seasons`}</span>}
+      actions={pending || tweaked ? <span className={cx(pending && 'ff-pulse')}>{pending ? 'calculating…' : 'with your what-ifs'}</span> : undefined}
     >
       <p className="border-b border-ff-line px-3 py-2 text-[12.5px] leading-[1.5] text-ff-text2">
         {fav != null && (
@@ -223,12 +222,11 @@ const PlayoffsView = ({ sub, onSub }: { sub: string | null; onSub: PageChange })
 
   // ---- What if: fix results in the weeks left. ----
   const whatIf = (
-    <Panel title="What if…" pad={false} actions={nLocks ? <span className="text-ff-accent">{nLocks} picked</span> : <span>no picks yet</span>}>
-      <div className="border-b border-ff-line p-3">
-        <Callout kind="instruction">
-          Pick winners for games not played yet and <b className="font-medium text-ff-text">every team&apos;s odds update</b>. Tap a team to pick it; tap again to undo.
-        </Callout>
-      </div>
+    <Panel title="What if…" pad={false} actions={nLocks ? <span className="text-ff-accent">{nLocks} picked</span> : undefined}>
+      <p className="border-b border-ff-line px-3 py-2 text-[12.5px] leading-[1.5] text-ff-text2">
+        Pick winners for games not played yet and every team&apos;s odds update. Tap a team to pick it; tap again to undo.
+        {me != null && ' Under a game that moves yours: your playoff odds if each side wins.'}
+      </p>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-ff-line px-3 py-2">
         <span className="flex items-center gap-2">
           <span className="ff-label">Luck</span>
@@ -347,9 +345,9 @@ const PlayoffsView = ({ sub, onSub }: { sub: string | null; onSub: PageChange })
                   </div>
                   {lv && me != null && Math.abs(lv.a - lv.b) >= 0.01 && (
                     <div className="mt-1 grid grid-cols-[1fr_auto_1fr] items-baseline gap-2 font-mono text-[10.5px] text-ff-muted">
-                      <span className={cx('num', lv.a > lv.b ? 'text-ff-pos' : 'text-ff-neg')}>you {odds(lv.a)}</span>
-                      <span className="text-center">your playoff odds if each wins</span>
-                      <span className={cx('num text-right', lv.b > lv.a ? 'text-ff-pos' : 'text-ff-neg')}>you {odds(lv.b)}</span>
+                      <span className={cx('num', lv.a > lv.b ? 'text-ff-pos' : 'text-ff-neg')} title="Your playoff odds if this team wins">you {odds(lv.a)}</span>
+                      <span aria-hidden />
+                      <span className={cx('num text-right', lv.b > lv.a ? 'text-ff-pos' : 'text-ff-neg')} title="Your playoff odds if this team wins">you {odds(lv.b)}</span>
                     </div>
                   )}
                 </li>

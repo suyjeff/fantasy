@@ -6,7 +6,6 @@ import FreeAgentPick from './FreeAgentPick'
 import SheetRoster from './SheetRoster'
 import { ResultsChart } from './charts'
 import { Callout } from './Callout'
-import { InsightMark } from './InsightMark'
 import { scoutPlayers, useScout } from './ScoutReport'
 import { SheetBody, SheetContent, SheetHeader, SheetSection, useSheet } from './Sheet'
 import { Avatar, Badge, Button, DeltaChip, Stat, fmt, odds, simOdds } from './ui'
@@ -101,9 +100,7 @@ const TeamSheet = ({ rosterId }: { rosterId: number }) => {
 
             {mine && moves.length > 0 && (
               <section className="border-t border-ff-line">
-                <h3 className="ff-label flex items-center gap-1.5 px-4 pb-1 pt-3">
-                  Moves to make <InsightMark label="advice" title="Advice for your lineup" />
-                </h3>
+                <h3 className="ff-label px-4 pb-1 pt-3">Moves to make</h3>
                 <MoveList moves={moves} compact />
               </section>
             )}

@@ -102,14 +102,9 @@ const Onboarding = ({ initial, onDone, onCancel, cancelLabel, hint }: { initial:
       <FantasyHead title="Fantasy · connect your league" />
       <header className="flex h-11 items-center justify-between border-b border-ff-line bg-ff-panel px-3">
         <Brand />
-        <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-ff-muted">setup</span>
       </header>
       <main className="flex flex-1 items-start justify-center px-4 py-[8vh] sm:items-center sm:py-8">
         <div className="w-full max-w-[440px] border border-ff-line bg-ff-panel">
-          <div className="flex h-8 items-center gap-2 border-b border-ff-line px-3">
-            <span className="num text-[10px] text-ff-muted">{found ? '02' : '01'}</span>
-            <span className="ff-label text-ff-text2">{found ? 'pick your team' : 'connect your league'}</span>
-          </div>
           {/* What happens next, drawn: your league into one model, out to every page. */}
           {!found && (
             <div className="border-b border-ff-line bg-ff-sunken/60 px-2 py-1">

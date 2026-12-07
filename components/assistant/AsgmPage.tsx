@@ -8,7 +8,7 @@ import AsgmSettings, { providerLine } from './AsgmSettings'
 
 /**
  * Assistant GM's own page: the same conversation as the window and the dock, given the screen. On wide screens the
- * settings and what the GM can do sit in a column beside it.
+ * settings sit in a column beside it.
  */
 const AsgmPage = () => {
   const s = useAsgm()
@@ -22,7 +22,7 @@ const AsgmPage = () => {
   return (
     <>
       <PageHeader
-        title={<AsgmName live={!!s.running} />}
+        title={<AsgmName />}
         mobileTitle
         meta={providerLine(s)}
         actions={
@@ -43,32 +43,10 @@ const AsgmPage = () => {
           <span aria-hidden className="asgm-reg asgm-reg-br" />
           <AsgmChat variant="page" titleId={titleId} />
         </section>
-        {/* Not an ff-stack itself: that class sets display and would override `hidden` (styles/fantasy.css). */}
         <div className="hidden xl:block">
-          <div className="ff-stack">
           <Panel title="Who answers">
             <AsgmSettings inline />
           </Panel>
-          <Panel title="How it works">
-            <ul className="space-y-2 text-[12.5px] leading-snug text-ff-text2">
-              <li>
-                <span className="ff-label mr-1.5 !text-ff-text2">Calls</span>The GM leads with the decision, then the numbers behind it.
-              </li>
-              <li>
-                <span className="ff-label mr-1.5 !text-ff-text2">Numbers</span>Every figure comes from this app&apos;s own models, run in your browser on your league: lineups, trade pricing, accept odds, bids, playoff sims.
-              </li>
-              <li>
-                <span className="ff-label mr-1.5 !text-ff-text2">Context</span>It knows the page you are on. Take the chip off to ask without it.
-              </li>
-              <li>
-                <span className="ff-label mr-1.5 !text-ff-text2">History</span>New conversation keeps the last one. Past conversations holds your most recent conversations (up to 30) in this league, in this browser.
-              </li>
-              <li>
-                <span className="ff-label mr-1.5 !text-ff-text2">Anywhere</span>Press <kbd className="border border-ff-line px-1 font-mono text-[10.5px]">G</kbd> on any page, or use the button at the top right.
-              </li>
-            </ul>
-          </Panel>
-          </div>
         </div>
       </div>
     </>

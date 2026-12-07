@@ -61,7 +61,7 @@ const MoveCard = ({
   return (
     <li className="px-3 py-4 sm:px-4">
       <div className="grid grid-cols-[22px_minmax(0,1fr)] gap-x-2 gap-y-3 sm:grid-cols-[26px_minmax(0,1fr)_auto] sm:gap-x-3">
-        <span className="num pt-[5px] text-[11px] text-ff-muted">{String(rank).padStart(2, '0')}</span>
+        <span className="num pt-[5px] text-[11px] text-ff-muted">{rank}</span>
         {/* The swap: the add leads, the drop sits right under it on the same edge. */}
         <div className="min-w-0 space-y-2">
           <div className="flex min-w-0 items-center gap-2">
@@ -456,8 +456,7 @@ const WaiverMoves = ({
         </div>
       )}
 
-      <div className="flex flex-col items-stretch gap-2 border border-dashed border-ff-line2 px-3 py-3 sm:flex-row sm:items-center sm:justify-between">
-        <p className="text-[12.5px] text-ff-text2">Want someone else? Browse every free agent.</p>
+      <div className="flex flex-col items-stretch sm:flex-row">
         <Button onClick={onBrowse} className="shrink-0 max-md:h-11">
           Browse free agents
           <ChevronIcon dir="right" className="ml-1" />

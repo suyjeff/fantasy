@@ -4,17 +4,19 @@ import { FootballIcon, Sparkle } from '../icons'
 import { cx } from '../ui'
 import { useAsgmControl, useAsgmMaybe } from './AsgmProvider'
 
-/** Assistant GM's name as the app writes it: the words, then the AI mark. */
-export const AsgmName = ({ className, live }: { className?: string; live?: boolean }) => (
+/** Assistant GM's name as the app writes it: the words, then the AI mark. The mark holds still: the work log says
+ *  when the GM is working. */
+export const AsgmName = ({ className }: { className?: string }) => (
   <span className={cx('inline-flex items-center gap-1', className)}>
     Assistant GM
-    <Sparkle size={9} live={live} className="-mt-1.5" />
+    <Sparkle size={9} className="-mt-1.5" />
   </span>
 )
 
-/** The ball on a wash of the accent with registration ticks at two corners, as the reveal frames its crown. */
-export const AsgmBadge = ({ size = 28, live, className }: { size?: number; live?: boolean; className?: string }) => (
-  <span aria-hidden className={cx('asgm-badge relative flex shrink-0 items-center justify-center bg-ff-accent/[0.12] text-ff-accent', live && 'is-live', className)} style={{ width: size, height: size }}>
+/** The ball on a wash of the accent with registration ticks at two corners, as the reveal frames its crown. It holds
+ *  still: the work log says when the GM is working. */
+export const AsgmBadge = ({ size = 28, className }: { size?: number; className?: string }) => (
+  <span aria-hidden className={cx('relative flex shrink-0 items-center justify-center bg-ff-accent/[0.12] text-ff-accent', className)} style={{ width: size, height: size }}>
     <span className="absolute left-0 top-0 h-1.5 w-1.5 border-l border-t border-ff-accent" />
     <span className="absolute bottom-0 right-0 h-1.5 w-1.5 border-b border-r border-ff-accent" />
     <FootballIcon size={Math.round(size * 0.52)} />
@@ -94,7 +96,7 @@ export const AsgmHeaderButton = () => {
       <span className="lg:hidden">
         <span className="sr-only">Assistant </span>GM
       </span>
-      <Sparkle size={8} live={!!s.running} className="-ml-0.5 -mt-2" />
+      <Sparkle size={8} className="-ml-0.5 -mt-2" />
       {/* On the panel's own ground, so the muted key keeps 4.5:1 over the open state's tint. */}
       <kbd aria-hidden className="ml-0.5 hidden h-[18px] min-w-[18px] items-center justify-center border border-ff-line bg-ff-panel px-1 font-mono text-[10px] font-normal text-ff-muted xl:inline-flex">
         G
@@ -123,7 +125,7 @@ export const AsgmTopBarButton = () => {
       className="relative flex h-full items-center gap-0.5 border-l border-ff-line px-3 text-ff-accent"
     >
       <FootballIcon size={16} />
-      <Sparkle size={8} live={!!s.running} className="-mt-3" />
+      <Sparkle size={8} className="-mt-3" />
       {(s.unread || s.running) && <span aria-hidden className={cx('absolute right-1.5 top-2.5 h-[6px] w-[6px] bg-ff-accent', s.running && 'ff-pulse')} />}
     </button>
   )

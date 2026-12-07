@@ -44,7 +44,11 @@ export const runTurn = async (args: RunTurnArgs, onEvent: (e: AsgmEvent) => void
     await runModelTurn(args, onEvent, signal)
   } catch (e) {
     if (signal.aborted) onEvent({ type: 'error', code: 'aborted', message: 'Stopped.' })
-    else onEvent({ type: 'error', code: 'provider', message: `Something broke on our side: ${(e as Error)?.message ?? e}. Try again.` })
+    else {
+      // A bug of ours: the detail is for the console, the reader gets what to do.
+      if (typeof console !== 'undefined') console.error('[asgm]', e)
+      onEvent({ type: 'error', code: 'provider', message: "Couldn't get an answer. Ask again." })
+    }
   }
 }
 

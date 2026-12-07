@@ -1,20 +1,10 @@
 import React, { useMemo, useRef } from 'react'
-import { findMoves, type Move, type MoveKind } from '../lib/moves'
+import { findMoves, type Move } from '../lib/moves'
 import { useFantasy } from './FantasyContext'
 import { providerName } from '../lib/useLeagueData'
 import { useNews } from './useNews'
 import { ChevronIcon } from './icons'
-import { Badge, Empty, Panel, PlayerAvatar, ago, cx, fmt, fmtSigned, pct, useHitSpread } from './ui'
-
-const KIND: Record<MoveKind, { label: string; tone: 'pos' | 'warn' | 'neg' | 'accent' | 'neutral' }> = {
-  start: { label: 'START', tone: 'pos' },
-  fill: { label: 'PICK UP', tone: 'neg' },
-  cover: { label: 'COVER', tone: 'warn' },
-  bye: { label: 'BYE', tone: 'warn' },
-  add: { label: 'ADD', tone: 'accent' },
-  role: { label: 'ROLE', tone: 'neutral' },
-  news: { label: 'NEWS', tone: 'neutral' },
-}
+import { Empty, Panel, PlayerAvatar, ago, cx, fmt, fmtSigned, pct, useHitSpread } from './ui'
 
 /** A player inside a sentence: his face and name, opening his sheet. */
 const Who = ({ id }: { id: string | null | undefined }) => {
@@ -170,7 +160,7 @@ const Sentence = ({ m }: { m: Move }) => {
 
 /** The number a move is ranked by, and what it counts. */
 const Worth = ({ m }: { m: Move }) => {
-  if (m.kind === 'news') return <span className="font-mono text-[10.5px] text-ff-muted">check</span>
+  if (m.kind === 'news') return null
   if (m.kind === 'role')
     return (
       <span className="text-right leading-none">
@@ -192,8 +182,8 @@ export const useMoves = (rosterId: number | null, limit?: number) => {
 }
 
 /**
- * The kind tag sits above its sentence, not beside it, so every sentence starts on the list's own left edge, under the
- * heading above it, and wraps back to that edge too. In a sheet the heading sits a step further in, and so do the rows.
+ * One sentence per move, starting with what to do, and the points it is worth at the right. Every sentence starts on
+ * the list's own left edge, under the heading above it. In a sheet the heading sits a step further in, and so do the rows.
  */
 export const MoveList = ({ moves, compact }: { moves: Move[]; compact?: boolean }) => {
   // The names in each sentence are buttons a line tall; on phones their targets reach out as far as they can.
@@ -203,14 +193,9 @@ export const MoveList = ({ moves, compact }: { moves: Move[]; compact?: boolean 
   <ol ref={list} className="divide-y divide-ff-line/70">
     {moves.map((m) => (
       <li key={m.key} className={cx('grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 px-3 [[data-sheet]_&]:px-4', compact ? 'py-2 text-[12px]' : 'py-2.5 text-[13px]')}>
-        <div className="min-w-0">
-          <Badge tone={KIND[m.kind].tone}>
-            {KIND[m.kind].label}
-          </Badge>
-          <p className="mt-1 leading-[1.45] text-ff-text2">
-            <Sentence m={m} />
-          </p>
-        </div>
+        <p className="min-w-0 leading-[1.45] text-ff-text2">
+          <Sentence m={m} />
+        </p>
         <Worth m={m} />
       </li>
     ))}
@@ -234,12 +219,10 @@ const MovesPanel = ({ rosterId }: { rosterId: number }) => {
       pad={false}
       actions={
         <span>
-          {now > 0 ? (
+          {now > 0 && (
             <span className="text-ff-warn">
               {now} before wk {week} kickoff
             </span>
-          ) : (
-            'ranked by points'
           )}
         </span>
       }
@@ -252,8 +235,7 @@ const MovesPanel = ({ rosterId }: { rosterId: number }) => {
         <MoveList moves={moves} />
       )}
       {mine && (
-        <div className="flex items-center justify-between gap-3 border-t border-ff-line px-3 py-1.5 text-[11.5px] text-ff-muted">
-          <span>Lineup moves are for week {week}; pickups are ranked on the rest of the season.</span>
+        <div className="flex items-center justify-end gap-3 border-t border-ff-line px-3 py-1.5 text-[11.5px] text-ff-muted">
           <button type="button" onClick={() => go('waivers', 'moves')} className="ff-hit inline-flex shrink-0 items-center gap-1 font-mono text-[11px] text-ff-text2 hover:text-ff-text">
             Waivers <ChevronIcon dir="right" size={10} />
           </button>
