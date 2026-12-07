@@ -129,6 +129,9 @@ describe('sending grades', () => {
     expect(send[0]).toMatchObject({ partnerId: 2, grade: 'no', why: 'untouchable', player: 'b' })
     expect(JSON.stringify(send)).not.toContain('a>b')
     expect(send[0].key).toBe(hashKey(ideaKey(i)))
+    // The read version a grade was taken on goes with it, so the worker maps it as the app does; none is sent without one.
+    expect(send[0]).not.toHaveProperty('m')
+    expect(pending(grade(i, { m: 2 }), {}).send[0]).toMatchObject({ m: 2 })
     // Already sent at this time: nothing to do.
     expect(pending(g, { [hashKey(ideaKey(i))]: 1 })).toEqual({ send: [], remove: [] })
   })

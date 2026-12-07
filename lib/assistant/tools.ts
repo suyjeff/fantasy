@@ -1,7 +1,7 @@
 // The assistant's tools. Each one calls the app's own engines on the league already loaded in the browser and hands
 // the model a compact text result (names and short numbers, no raw dumps), plus cards and actions for the UI. The
 // model explains; these decide. Every number the assistant may say comes out of here.
-import { acceptRead } from '../behavior'
+import { acceptRead, ODDS_MIN, oddsLabel, oddsPhrase } from '../behavior'
 import { readDeal, rostersOf, type Deal } from '../deal'
 import { suggestBid } from '../faab'
 import { leverageOf, leverageRun, lockKey, phi, type SimTeam } from '../forecast'
@@ -178,6 +178,15 @@ const readIdea = (lg: AsgmLeague, idea: TradeIdea, me: number) => {
   const faab = lg.data.tradeFaab ? lg.models.faab : null
   return acceptRead(idea, me, lg.models.behavior, lg.models.perceived, lg.analysis.currency, faab, lg.models.momentum)
 }
+
+/** Accept odds for the model: the word the app shows, the index after it in brackets ("Long shot (15/100)"). */
+const oddsText = (index: number) => `${oddsLabel(index).label} (${index}/100)`
+/** The same inside brackets of its own: "long shot, 15/100". */
+const oddsInline = (index: number) => `${oddsLabel(index).label.toLowerCase()}, ${index}/100`
+/** In a sentence: "likely they accept (64/100)". */
+const oddsSaid = (index: number) => `${oddsPhrase(index)} (${index}/100)`
+/** How a chance tags a reason for the side asking: likely or better helps, under possible hurts. */
+const oddsSign = (index: number): Reason['sign'] => (index >= ODDS_MIN.likely ? '+' : index < ODDS_MIN.possible ? '−' : '·')
 
 const scoreIdea = (lg: AsgmLeague, me: number, partner: number, give: string[], get: string[]) => {
   const base = tradeInput(lg, me)
@@ -758,7 +767,7 @@ const priceDeal = async (lg: AsgmLeague, me: number, partner: number, give: stri
   out.push(side(theirs, `${teamName(lg, partner)}`))
   out.push(`Trade value as managers price it (reputation counted): ${teamName(lg, me)} ${signed(mine.value)}, ${teamName(lg, partner)} ${signed(theirs.value)}.`)
   if (acc) {
-    out.push(`Accept odds: ${acc.index}/100 (${acc.band})${acc.tier !== 'fair' ? `, deal reads as ${acc.tier}` : ''}${acc.capped ? ' (capped by how lopsided it reads)' : ''}.`)
+    out.push(`Accept odds: ${oddsText(acc.index)}${acc.tier !== 'fair' ? `, deal reads as ${acc.tier}` : ''}${acc.capped ? ' (capped by how lopsided it reads)' : ''}.`)
     // Their side, tagged for their answer, not yours: a + here makes them likelier to say yes.
     if (acc.signals.length) out.push(`How ${teamName(lg, partner)} reads it (+ likelier to accept, − less likely; not good or bad for you): ${acc.signals.map((s) => `${s.tone === 'pos' ? '+' : s.tone === 'neg' ? '−' : '·'} ${s.text}`).join('; ')}.`)
     if (acc.faab) out.push(`FAAB fix: adding $${acc.faab} evens it in their eyes.`)
@@ -773,11 +782,11 @@ const priceDeal = async (lg: AsgmLeague, me: number, partner: number, give: stri
   const odds = lev ? ` and ${signed(lev.me.playoffs * 100, 0)} pts of playoff odds` : ''
   const call =
     mine.lineup < -0.3
-      ? `don't make this trade. It costs ${teamName(lg, me)} ${signed(mine.lineup)} pts/wk${odds}${acc && acc.index >= 50 ? `; ${teamName(lg, partner)} would take it (${acc.index}/100), which is the problem` : ''}.`
+      ? `don't make this trade. It costs ${teamName(lg, me)} ${signed(mine.lineup)} pts/wk${odds}${acc && acc.index >= ODDS_MIN.likely ? `; ${teamName(lg, partner)} would take it (${oddsInline(acc.index)}), which is the problem` : ''}.`
       : mine.lineup > 0.3
-        ? acc && acc.index < 35
-          ? `worth offering (${signed(mine.lineup)} pts/wk${odds}), but they are unlikely to accept (${acc.index}/100).`
-          : `do it: ${signed(mine.lineup)} pts/wk${odds}${acc ? `, ${acc.index}/100 they accept` : ''}.`
+        ? acc && acc.index < ODDS_MIN.possible
+          ? `worth offering (${signed(mine.lineup)} pts/wk${odds}), but they are unlikely to accept (${oddsInline(acc.index)}).`
+          : `do it: ${signed(mine.lineup)} pts/wk${odds}${acc ? `, ${oddsSaid(acc.index)}` : ''}.`
         : `a wash on lineup points (${signed(mine.lineup)} pts/wk${odds}): decide on value and need.`
   // First, so it is read first: the verdict for the side asking, whatever the question's wording ("would they take").
   out.unshift(`Call for ${teamName(lg, me)}${me === lg.myRosterId ? ' (you)' : ''}: ${call}`)
@@ -789,7 +798,7 @@ const priceDeal = async (lg: AsgmLeague, me: number, partner: number, give: stri
     rs.push({ sign: lev.me.playoffs > 0.005 ? '+' : lev.me.playoffs < -0.005 ? '−' : '·', text: `playoff odds ${signed(lev.me.playoffs * 100, 0)} pts (${pct(lev.after.me.playoffs - lev.me.playoffs)}→${pct(lev.after.me.playoffs)})` })
     if (Math.abs(lev.me.title) >= 0.005) rs.push({ sign: lev.me.title > 0 ? '+' : '−', text: `title odds ${pct(lev.after.me.title - lev.me.title)}→${pct(lev.after.me.title)}` })
   }
-  if (acc) rs.push({ sign: acc.index >= 50 ? '+' : acc.index < 35 ? '−' : '·', text: `${acc.index}/100 that ${teamName(lg, partner)} accepts (${acc.band})` })
+  if (acc) rs.push({ sign: oddsSign(acc.index), text: `${teamName(lg, partner)} accepting: ${oddsText(acc.index)}` })
   if (acc?.faab) rs.push({ sign: '−', text: `it may take $${acc.faab} of your FAAB to look fair to them` })
   for (const id of get) {
     const inj = lg.data.players[id]?.injury
@@ -800,8 +809,8 @@ const priceDeal = async (lg: AsgmLeague, me: number, partner: number, give: stri
   out.splice(1, 0, `Reasons for ${teamName(lg, me)} (+ helps, − hurts, · neither): ${tagged(rs)}.`)
   if (closed) out.push(`Warning: the league's trade deadline (week ${deadline}) has passed.`)
   if (!read.valid) out.push(`Problems: ${read.sides.flatMap((s) => s.problems).join('; ')}.`)
-  const verdict = `${signed(mine.lineup)} pts/wk for you${acc ? `, ${acc.index}% they accept (${acc.band})` : ''}`
-  const cards: AsgmCard[] = [{ kind: 'trade', title: 'Trade', deal, verdict }]
+  const verdict = `${signed(mine.lineup)} pts/wk for you`
+  const cards: AsgmCard[] = [{ kind: 'trade', title: 'Trade', deal, verdict, ...(acc ? { odds: acc.index } : {}) }]
   const f = models.forecast
   if (lev && f) {
     cards.push({
@@ -815,7 +824,7 @@ const priceDeal = async (lg: AsgmLeague, me: number, partner: number, give: stri
   }
   const verdict_: 'decline' | 'offer' | 'wash' = mine.lineup < -0.3 ? 'decline' : mine.lineup > 0.3 ? 'offer' : 'wash'
   const facts: Facts = { calls: [{ kind: 'trade', verdict: verdict_, text: call }], seen: [], spans: [] }
-  return { text: out.join('\n'), cards, actions: [{ kind: 'openTrade', deal, label: 'Open in trade builder' }], detail: acc ? `${acc.index}% accept` : undefined, facts }
+  return { text: out.join('\n'), cards, actions: [{ kind: 'openTrade', deal, label: 'Open in trade builder' }], detail: acc ? `${oddsLabel(acc.index).label.toLowerCase()} to accept` : undefined, facts }
 }
 
 const findTradesTool: ToolDef = {
@@ -873,8 +882,10 @@ const findTradesTool: ToolDef = {
       ideas = [...ideas, ...extra]
     }
     const scored = ideas.map((idea) => ({ idea, acc: readIdea(lg, idea, me) }))
-    // A named player: the deals they would take first, then the one that costs your lineup least. Otherwise gain × odds.
-    if (target || sell) scored.sort((x, y) => (y.acc.index >= 35 ? 1 : 0) - (x.acc.index >= 35 ? 1 : 0) || y.idea.myGain - x.idea.myGain)
+    // A named player: the deals with a real chance first (possible or better), then the long shots, then the rest;
+    // within each, the one that helps your lineup most. Otherwise gain × odds.
+    const tierOf = (i: number) => (i >= ODDS_MIN.possible ? 2 : i >= ODDS_MIN['long shot'] ? 1 : 0)
+    if (target || sell) scored.sort((x, y) => tierOf(y.acc.index) - tierOf(x.acc.index) || y.idea.myGain - x.idea.myGain)
     else scored.sort((x, y) => (y.acc.index / 100) * Math.max(0.1, y.idea.myGain + 0.5) - (x.acc.index / 100) * Math.max(0.1, x.idea.myGain + 0.5))
     const top = scored.filter((s) => s.acc.tier === 'fair' || s.acc.tier === 'overpay').slice(0, 4)
     const out: string[] = []
@@ -887,25 +898,25 @@ const findTradesTool: ToolDef = {
     // The call: the first offer, with its reasons tagged for you.
     const first = top[0]
     const firstDeal = `give ${first.idea.give.map((id) => lname(lg, id)).join(' + ')}, get ${first.idea.get.map((id) => lname(lg, id)).join(' + ')}`
-    const topCall = `send offer 1 to ${teamName(lg, first.idea.partnerId)}: ${firstDeal} (${signed(first.idea.myGain)} pts/wk for you, ${first.acc.index}/100 they accept${first.acc.faab ? `; add $${first.acc.faab} FAAB to even it` : ''}).`
+    const topCall = `send offer 1 to ${teamName(lg, first.idea.partnerId)}: ${firstDeal} (${signed(first.idea.myGain)} pts/wk for you, ${oddsSaid(first.acc.index)}${first.acc.faab ? `; add $${first.acc.faab} FAAB to even it` : ''}).`
     out.unshift(`${callFor(lg, me)}: ${topCall}`)
     const topReasons: Reason[] = [
       { sign: first.idea.myGain > 0.3 ? '+' : first.idea.myGain < -0.3 ? '−' : '·', text: `your lineup ${signed(first.idea.myGain)} pts/wk (better ${first.idea.weeksBetter} of ${first.idea.weeks} weeks)` },
-      { sign: first.acc.index >= 50 ? '+' : first.acc.index < 35 ? '−' : '·', text: `${first.acc.index}/100 they accept (${first.acc.band})` },
+      { sign: oddsSign(first.acc.index), text: `their answer: ${oddsText(first.acc.index)}` },
       ...first.idea.get.filter((id) => /^(IR|Out|PUP|Sus|Doubtful|Questionable)/i.test(lg.data.players[id]?.injury ?? '')).map((id) => ({ sign: '−' as const, text: `${lname(lg, id)} is ${lg.data.players[id].injury}` })),
     ]
     out.splice(1, 0, `Offer 1 reasons (+ helps you, − hurts you, · neither): ${tagged(topReasons)}.`)
-    out.push(`${ideas.length} deals priced${built ? ' (the trade search plus packages built around him)' : ' from the trade search'}; best ${top.length}, ${target || sell ? 'deals they would likely take first (accept 35+), then by your lineup gain' : 'by your gain × accept odds'}:`)
+    out.push(`${ideas.length} deals priced${built ? ' (the trade search plus packages built around him)' : ' from the trade search'}; best ${top.length}, ${target || sell ? 'deals with a real chance first (possible or better), then long shots, each by your lineup gain' : 'by your gain × accept odds'}:`)
     top.forEach(({ idea, acc }, i) => {
       out.push(
-        `${i + 1}. With ${teamName(lg, idea.partnerId)}: give ${idea.give.map((id) => `${lname(lg, id)} (${posOf(lg, id)})`).join(' + ')}; get ${idea.get.map((id) => `${lname(lg, id)} (${posOf(lg, id)})`).join(' + ')}. You ${signed(idea.myGain)} pts/wk (better ${idea.weeksBetter}/${idea.weeks} wks), them ${signed(idea.theirGain)}. Accept ${acc.index}/100 (${acc.band})${acc.faab ? `, add $${acc.faab} FAAB to even it` : ''}. ${acc.signals.slice(0, 2).map((s) => s.text).join('; ')}`,
+        `${i + 1}. With ${teamName(lg, idea.partnerId)}: give ${idea.give.map((id) => `${lname(lg, id)} (${posOf(lg, id)})`).join(' + ')}; get ${idea.get.map((id) => `${lname(lg, id)} (${posOf(lg, id)})`).join(' + ')}. You ${signed(idea.myGain)} pts/wk (better ${idea.weeksBetter}/${idea.weeks} wks), them ${signed(idea.theirGain)}. Accept: ${oddsText(acc.index)}${acc.faab ? `, add $${acc.faab} FAAB to even it` : ''}. ${acc.signals.slice(0, 2).map((s) => s.text).join('; ')}`,
       )
     })
     out.push('Use evaluate_trade on one for playoff-odds impact.')
     const deals = top.slice(0, 2).map(({ idea }) => dealOf(me, idea.partnerId, idea.give, idea.get))
     return {
       text: out.join('\n'),
-      cards: deals.map((deal, i) => ({ kind: 'trade' as const, title: i === 0 ? 'Best offer' : 'Also worth sending', deal, verdict: `${signed(top[i].idea.myGain)} pts/wk for you, ${top[i].acc.index}% accept` })),
+      cards: deals.map((deal, i) => ({ kind: 'trade' as const, title: i === 0 ? 'Best offer' : 'Also worth sending', deal, verdict: `${signed(top[i].idea.myGain)} pts/wk for you`, odds: top[i].acc.index })),
       actions: [{ kind: 'openTrade', deal: deals[0], label: 'Open in trade builder' }],
       detail: `${top.length} offer${top.length === 1 ? '' : 's'}`,
       facts: { calls: [{ kind: 'other', text: topCall }], seen: [], spans: [] },

@@ -30,6 +30,12 @@ export type Tokens = {
   pos: string
   neg: string
   warn: string
+  /**
+   * The odds scale's middle ("Possible"): a hue between the caution amber and the gain green. Worked out from warn and
+   * pos (`midInk`) unless a theme sets its own; where no such hue reads as text and stays apart from its neighbours, the
+   * theme's body text.
+   */
+  mid?: string
   s: [string, string, string, string, string]
   /** Dashboard link channels. */
   c: [string, string, string, string]
@@ -504,6 +510,7 @@ export const themeVars = (theme: Theme, mode: Mode): Record<string, string> => {
     '--ff-pos': rgb(t.pos),
     '--ff-neg': rgb(t.neg),
     '--ff-warn': rgb(t.warn),
+    '--ff-mid': rgb(midInk(t)),
     ...Object.fromEntries(t.s.map((c, i) => [`--ff-s${i + 1}`, rgb(c)])),
     ...Object.fromEntries(t.c.map((c, i) => [`--ff-c${i + 1}`, rgb(c)])),
     ...Object.fromEntries(t.k.map((c, i) => [`--ff-k${i + 1}`, rgb(c)])),
@@ -511,6 +518,88 @@ export const themeVars = (theme: Theme, mode: Mode): Record<string, string> => {
     '--ff-gold': mode === 'dark' ? GOLD.dark : GOLD.light,
     '--ff-gold-ink': mode === 'dark' ? GOLD.darkInk : GOLD.lightInk,
   }
+}
+
+// ---- The odds scale's middle ink ----
+
+/** OKLab of a hex colour (Björn Ottosson's matrices), L 0–1. */
+export const oklab = (h: string): [number, number, number] => {
+  const [r, g, b] = hex(h).map((v) => {
+    const c = v / 255
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
+  })
+  const [l, m, s] = [
+    [0.4122214708, 0.5363325363, 0.0514459929],
+    [0.2119034982, 0.6806995451, 0.1073969566],
+    [0.0883024619, 0.2817188376, 0.6299787005],
+  ].map((k) => Math.cbrt(k[0] * r + k[1] * g + k[2] * b))
+  return [0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s, 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s, 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s]
+}
+/** OKLCH (L, C, hue in degrees) to hex, clipped into sRGB. */
+const fromOklch = (L: number, C: number, H: number) => {
+  const a = C * Math.cos((H * Math.PI) / 180)
+  const b = C * Math.sin((H * Math.PI) / 180)
+  const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3
+  const m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3
+  const s = (L - 0.0894841775 * a - 1.291485548 * b) ** 3
+  const lin = [4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s, -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s, -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s]
+  return toHex(lin.map((c) => 255 * Math.min(1, Math.max(0, c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055))))
+}
+/** Distance between two colours in OKLab, ×100 (about 2 is a just-noticeable difference). */
+export const deltaE = (x: string, y: string) => {
+  const [a, b] = [oklab(x), oklab(y)]
+  return 100 * Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2])
+}
+/** The least OKLab distance the middle ink keeps from the caution, gain and accent inks (so it never reads as one of them) and from body text (so it reads as a colour). */
+export const MID_APART = 10
+/** The surfaces the odds words sit on: the panel, the page, raised and sunken, and the panel washed with the ink itself. */
+export const oddsSurfaces = (t: Tokens, ink: string) => [t.panel, t.raised, t.sunken, t.bg, mix(t.panel, ink, 0.08)]
+
+const toLch = (h: string) => {
+  const [L, a, b] = oklab(h)
+  return [L, Math.hypot(a, b), ((Math.atan2(b, a) * 180) / Math.PI + 360) % 360] as const
+}
+/** Where the middle ink's hue and chroma come from: halfway round from warn to pos (the short way), at their mean chroma. */
+const midAim = (t: Tokens) => {
+  const [lw, cw, hw] = toLch(t.warn)
+  const [lp, cp, hp] = toLch(t.pos)
+  const turn = ((hp - hw + 540) % 360) - 180
+  return { L: (lw + lp) / 2, C: (cw + cp) / 2, H: (hw + turn / 2 + 360) % 360, hw, turn }
+}
+/**
+ * What keeps `ink` from serving as a theme's middle odds colour, if anything: it must read as body text (4.5:1) on every
+ * surface the words sit on, stay a colour between the two ends (most of their chroma, its hue in the middle half of the
+ * way from warn to pos), and stand MID_APART from caution, gain, the accent and body text.
+ */
+export const midProblems = (t: Tokens, ink: string): string[] => {
+  const { C, hw, turn } = midAim(t)
+  const [, c, h] = toLch(ink)
+  const f = (((h - hw + 540) % 360) - 180) / turn
+  const out: string[] = []
+  const low = oddsSurfaces(t, ink).map((s) => contrast(ink, s)).filter((x) => x < 4.6)
+  if (low.length) out.push(`contrast ${Math.min(...low).toFixed(2)}`)
+  if (c < 0.75 * C) out.push('too grey')
+  if (f < 0.25 || f > 0.75) out.push('hue not between warn and pos')
+  for (const [name, x] of [['warn', t.warn], ['pos', t.pos], ['accent', t.accent]] as const) if (deltaE(ink, x) < MID_APART) out.push(`too close to ${name}`)
+  if (deltaE(ink, t.text) < MID_APART) out.push('too close to text')
+  return out
+}
+
+/**
+ * The odds scale's middle ink for a theme: its own `mid` when it sets one, else a search from the midAim outward, the
+ * way that adds contrast (darker on a light theme, lighter on a dark one) and, where the gamut allows, a little purer,
+ * for the first colour with no midProblems. A theme with no such colour gets its body text: the word still carries the band.
+ */
+export const midInk = (t: Tokens): string => {
+  if (t.mid) return t.mid
+  const { L, C, H } = midAim(t)
+  const dark = oklab(t.panel)[0] < 0.5
+  for (let i = 0; i <= 40; i++)
+    for (const k of [1, 1.2, 1.4]) {
+      const c = fromOklch(L + (dark ? 1 : -1) * i * 0.01, C * k, H)
+      if (!midProblems(t, c).length) return c
+    }
+  return t.text
 }
 
 /** WCAG relative luminance contrast between two hex colours. */

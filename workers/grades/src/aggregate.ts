@@ -18,6 +18,8 @@ export type StoredGrade = {
   player?: string
   /** The model's log-odds when graded, before any lessons. */
   x: number
+  /** The trade read's version `x` is on; none means version 1. */
+  m?: number
   /** The deal's tier capped that read: the odds were the deal's, not the manager's, so it teaches no residual. */
   capped?: boolean
   ask: number | null
@@ -29,9 +31,14 @@ export type StoredGrade = {
 export type Sum = { sum: number; n: number }
 
 export type PartnerContribution = {
-  /** Residual sum and count: grades that carry no rule of their own. */
+  /** Residual sum and count: grades on the current read that carry no rule of their own. */
   sum: number
   n: number
+  /**
+   * Grades from version 1 of the read, as [grade (index in GRADES), x]: their residual depends on who the manager is
+   * now (gradedX), which only the app knows, so they are summed there, not here.
+   */
+  old: [number, number][]
   dormant: boolean
   untouchable: string[]
   /** Smallest premium balked at, per price scale. */
@@ -49,14 +56,43 @@ export type Prior = {
   /** Residuals across every league, yours left out. */
   global: Sum
   /** Per team in this league, yours left out. */
-  partners: Record<string, { sum: number; n: number; dormant: number; untouchable: string[]; askCap: number | null }>
+  partners: Record<string, { sum: number; n: number; old: [number, number][]; dormant: number; untouchable: string[]; askCap: number | null }>
   /** How many other browsers have graded in this league. */
   clients: number
 }
 
 // Same targets as the app (lib/grades.ts): a grade is a point on the odds scale.
-export const TARGET: Record<Grade, number> = { yes: 0.75, maybe: 0.4, no: 0.07 }
+export const TARGET: Record<Grade, number> = { yes: 0.65, maybe: 0.4, no: 0.07 }
 const logit = (p: number) => Math.log(p / (1 - p))
+
+// ---- Grades from an older read ----
+// The app's trade read is versioned (lib/behavior.ts ACCEPT_VERSION). A grade's residual is its target less the read
+// it was given, so a grade from version 1 is moved onto the current read first. The app imports these, so the
+// worker and the app take the same residual from the same grade by construction.
+
+/** The app's trade read version (lib/behavior.ts ACCEPT_VERSION). */
+export const ACCEPT_VERSION = 2
+/**
+ * The deal part of a version-1 read (its log-odds less v1's manager terms) onto the current read's: the least-squares
+ * line through the 682 suggested trades read both ways on the fixture and a live league, residual sd 0.16.
+ */
+export const RECENTER_V1 = { a: -0.013, b: 0.602 }
+/** The most the current read lets a deal read before your grades (lib/behavior.ts ACCEPT.ceiling, 90%), as log-odds. */
+export const CEILING = logit(0.9)
+/** Who a manager is, as the read counts it now, on each version (lib/behavior.ts managerTerms). */
+export type ManagerTerms = { v1: number; v2: number }
+
+/**
+ * A grade's `x` on the current read: as it is when graded on this version; from version 1, its deal part mapped by
+ * RECENTER_V1 with the manager's current terms put back in place of v1's, no higher than the current read can go.
+ * Without `terms` (who the manager is, unknown) the manager part is taken as even on both.
+ */
+export const gradedX = (r: { x: number; m?: number }, terms?: ManagerTerms | null) =>
+  r.m === ACCEPT_VERSION ? r.x : Math.min(CEILING, RECENTER_V1.a + RECENTER_V1.b * (r.x - (terms?.v1 ?? 0)) + (terms?.v2 ?? 0))
+/** What a grade teaches: its target less the read it was given, on the current read. */
+export const residualOf = (r: { grade: Grade; x: number; m?: number }, terms?: ManagerTerms | null) => logit(TARGET[r.grade]) - gradedX(r, terms)
+/** The most version-1 grades a prior carries per team. */
+export const OLD_PER_PARTNER = 200
 
 export const GRADES: readonly string[] = ['yes', 'maybe', 'no']
 export const WHYS: readonly string[] = ['untouchable', 'lopsided', 'dormant', 'fit']
@@ -82,6 +118,8 @@ export const cleanGrade = (raw: unknown): StoredGrade | null => {
   if (out.why === 'untouchable' && typeof r.player === 'string' && /^[A-Za-z0-9_-]{1,24}$/.test(r.player)) out.player = r.player
   const v = num(r.v)
   if (v !== null && Number.isInteger(v) && v >= 0 && v < 1000) out.v = v
+  const m = num(r.m)
+  if (m !== null && Number.isInteger(m) && m >= 1 && m < 1000) out.m = m
   return out
 }
 
@@ -89,15 +127,18 @@ export const cleanGrade = (raw: unknown): StoredGrade | null => {
 export const contribute = (grades: StoredGrade[], at = 0): Contribution => {
   const out: Contribution = { all: { sum: 0, n: 0 }, partners: {}, at }
   for (const r of grades) {
-    const p = (out.partners[r.partnerId] ??= { sum: 0, n: 0, dormant: false, untouchable: [], ask: {} })
+    const p = (out.partners[r.partnerId] ??= { sum: 0, n: 0, old: [], dormant: false, untouchable: [], ask: {} })
     // A reason that is a rule of its own does not also drag the manager's whole curve.
     const rule = r.why === 'untouchable' || r.why === 'fit'
     if (!rule && !r.capped) {
-      const residual = logit(TARGET[r.grade]) - r.x
-      p.sum += residual
-      p.n++
-      out.all.sum += residual
-      out.all.n++
+      if (r.m === ACCEPT_VERSION) {
+        const residual = residualOf(r)
+        p.sum += residual
+        p.n++
+        out.all.sum += residual
+        out.all.n++
+        // An older grade waits for the app, which knows the manager; it leaves the all-leagues shift, which cannot.
+      } else p.old.push([GRADES.indexOf(r.grade), Math.round(r.x * 1000) / 1000])
     }
     if (r.why === 'dormant') p.dormant = true
     if (r.why === 'untouchable' && r.player && !p.untouchable.includes(r.player)) p.untouchable.push(r.player)
@@ -130,9 +171,10 @@ export const priorFor = (clients: Record<string, Contribution>, sums: Record<str
     if (id === me) continue
     out.clients++
     for (const [pid, p] of Object.entries(c.partners)) {
-      const t = (out.partners[pid] ??= { sum: 0, n: 0, dormant: 0, untouchable: [], askCap: null })
+      const t = (out.partners[pid] ??= { sum: 0, n: 0, old: [], dormant: 0, untouchable: [], askCap: null })
       t.sum += p.sum
       t.n += p.n
+      for (const o of p.old ?? []) if (t.old.length < OLD_PER_PARTNER) t.old.push(o)
       if (p.dormant) t.dormant++
       for (const player of p.untouchable) if (!t.untouchable.includes(player)) t.untouchable.push(player)
       const ask = v === undefined ? undefined : p.ask[v]

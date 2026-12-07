@@ -13,6 +13,7 @@ import {
   staleFaab,
   staleMoves,
   verdictText,
+  bestOdds,
   type CompareSet,
 } from '../compare'
 import { dealFromIdea, dealKey, emptyDeal, type Deal } from '../deal'
@@ -163,30 +164,30 @@ describe('the verdict', () => {
   const col = (label: string, lineup: number | null, odds: number | null, playoffs?: number | null, out = false) => ({ label: `Trade ${label}`, lineup, odds, playoffs, out })
 
   it('names the trade that adds most and the one likeliest to be accepted', () => {
-    expect(verdictText([col('A', 1.2, 0.41), col('B', 3.1, 0.2)])).toBe('Trade B adds the most this season (+3.1/wk); Trade A is likeliest to be accepted (41%).')
+    expect(verdictText([col('A', 1.2, 0.41), col('B', 3.1, 0.2)])).toBe('Trade B adds the most this season (+3.1/wk); Trade A is likeliest to be accepted (possible).')
   })
 
   it('says so in one clause when one trade leads both', () => {
-    expect(verdictText([col('A', 3.1, 0.6), col('B', 1, 0.2)])).toBe('Trade A adds the most this season (+3.1/wk) and is likeliest to be accepted (60%).')
+    expect(verdictText([col('A', 3.1, 0.6), col('B', 1, 0.2)])).toBe('Trade A adds the most this season (+3.1/wk) and is likeliest to be accepted (likely).')
   })
 
   it('adds the playoff odds only when they point to a third trade', () => {
     expect(verdictText([col('A', 1, 0.6, 0.01), col('B', 3, 0.2, 0.02), col('C', 2, 0.3, 0.05)])).toBe(
-      'Trade B adds the most this season (+3.0/wk); Trade A is likeliest to be accepted (60%); Trade C does most for your playoff odds (+5.0pt).',
+      'Trade B adds the most this season (+3.0/wk); Trade A is likeliest to be accepted (likely); Trade C does most for your playoff odds (+5.0pt).',
     )
     expect(verdictText([col('A', 1, 0.6, 0.01), col('B', 3, 0.2, 0.05)])).not.toMatch(/playoff/)
   })
 
   it('shares a lead between trades that tie', () => {
-    expect(verdictText([col('A', 3.05, 0.3), col('B', 3.1, 0.3), col('C', 1, 0.2)])).toBe('Trades A and B add the most this season (+3.1/wk) and are likeliest to be accepted (30%).')
+    expect(verdictText([col('A', 3.05, 0.3), col('B', 3.1, 0.3), col('C', 1, 0.2)])).toBe('Trades A and B add the most this season (+3.1/wk) and are likeliest to be accepted (possible).')
   })
 
   it('says when none helps', () => {
-    expect(verdictText([col('A', -0.4, 0.5), col('B', -1.2, 0.3)])).toBe('None of these makes your lineup better; Trade A costs it least (−0.4/wk) and is likeliest to be accepted (50%).')
+    expect(verdictText([col('A', -0.4, 0.5), col('B', -1.2, 0.3)])).toBe('None of these makes your lineup better; Trade A costs it least (−0.4/wk) and is likeliest to be accepted (likely).')
   })
 
   it('leaves out a trade that is out of date, and says what to do when they all are', () => {
-    expect(verdictText([col('A', 9, 0.9, null, true), col('B', 1, 0.2), col('C', 2, 0.1)])).toBe('Trade C adds the most this season (+2.0/wk); Trade B is likeliest to be accepted (20%).')
+    expect(verdictText([col('A', 9, 0.9, null, true), col('B', 1, 0.4), col('C', 2, 0.1)])).toBe('Trade C adds the most this season (+2.0/wk); Trade B is likeliest to be accepted (possible).')
     expect(verdictText([col('A', null, null, null, true)])).toMatch(/out of date/)
   })
 
@@ -200,12 +201,24 @@ describe('the verdict', () => {
     expect(verdictText([wait('A', 'yours')])).toBe('Trade A leaves your team out, so there is no lineup of yours to price it on.')
     expect(verdictText([wait('A', 'yours'), wait('B', 'yours')])).toMatch(/^None of these trades includes your team/)
     // One that cannot be priced takes no part beside those that can.
-    expect(verdictText([col('A', 1, 0.2), { ...col('B', null, 0.9), unpriced: 'yours' as const }, col('C', 2, 0.1)])).toBe(
-      'Trade C adds the most this season (+2.0/wk); Trade A is likeliest to be accepted (20%).',
+    expect(verdictText([col('A', 1, 0.3), { ...col('B', null, 0.9), unpriced: 'yours' as const }, col('C', 2, 0.1)])).toBe(
+      'Trade C adds the most this season (+2.0/wk); Trade A is likeliest to be accepted (possible).',
     )
   })
 
+  it('compares odds by their words: one band is a tie, and an unrealistic best names no likeliest', () => {
+    // 41 and 48 are both "possible": no winner between them, however the index falls.
+    expect(verdictText([col('A', 1.2, 0.41), col('B', 3.1, 0.48)])).toBe('Trade B adds the most this season (+3.1/wk).')
+    expect(bestOdds([0.41, 0.48])).toEqual([])
+    expect(bestOdds([0.41, 0.48, 0.2])).toEqual([0, 1])
+    expect(verdictText([col('A', 1.2, 0.41), col('B', 3.1, 0.48), col('C', 2, 0.2)])).toBe('Trade B adds the most this season (+3.1/wk); Trades A and B are likeliest to be accepted (possible).')
+    // The best is unrealistic, or no chance at all: no trade here is likely to be accepted, so none is called likeliest.
+    expect(verdictText([col('A', 1.2, 0.08), col('B', 3.1, 0.01)])).toBe('Trade B adds the most this season (+3.1/wk).')
+    expect(bestOdds([0.08, 0.01])).toEqual([])
+    expect(bestOdds([0.02, 0.01])).toEqual([])
+  })
+
   it('reads one trade on its own, and asks for another', () => {
-    expect(verdictText([col('A', 2.4, 0.31)])).toBe('Trade A: +2.4/wk for your lineup, 31% to be accepted. Add another trade to compare it with.')
+    expect(verdictText([col('A', 2.4, 0.31)])).toBe('Trade A: +2.4/wk for your lineup; their odds: possible. Add another trade to compare it with.')
   })
 })

@@ -6,8 +6,9 @@
 // another has checked out for the season, that a third laughs at anything
 // short of a steal. Grading a suggestion says so, and every read after it moves:
 //
-//   a grade      pulls that manager's odds toward it: likely ≈ 75%, maybe ≈ 40%,
-//                no way ≈ 7%. Each grade is a residual on the log-odds scale,
+//   a grade      pulls that manager's odds toward it: likely ≈ 65%, maybe ≈ 40%,
+//                no way ≈ 7% (the read's own bands: likely, possible, unrealistic).
+//                Each grade is a residual on the log-odds scale,
 //                shrunk toward zero until there are several (n / (n + 2)), plus a
 //                smaller league-wide shift (n / (n + 6)) for how generous or harsh
 //                the model is with everyone.
@@ -19,7 +20,8 @@
 // they are also sent, anonymously, and the league's other grades arrive as a prior: your own grades
 // dominate, and the shared ones count for less as they thin out.
 
-import { bandOf, type AcceptRead } from './behavior'
+import { ACCEPT_VERSION, bandOf, type AcceptRead } from './behavior'
+import { GRADES, gradedX, RECENTER_V1, residualOf, TARGET, type ManagerTerms } from '../workers/grades/src/aggregate'
 import { PRICING_VERSION } from './currency'
 import { blendGlobal, blendOffset, shareGrades, SHARED_DORMANT_MIN, type SharedPrior } from './sharedGrades'
 import type { TradeIdea } from './trades'
@@ -38,6 +40,8 @@ export type GradeRecord = {
   player?: string
   /** The model's log-odds when you graded it, before any lessons. */
   x: number
+  /** The trade read's version `x` is on (behavior.ts ACCEPT_VERSION); none means version 1, mapped by `gradedX`. */
+  m?: number
   /** The deal's tier capped that read (behavior.ts TIER_CAP): the odds were the deal's, not the manager's. */
   capped?: boolean
   /** Value you asked of them by consensus, pts/wk. */
@@ -69,7 +73,12 @@ export type Lessons = {
   grades: Grades
 }
 
-export const TARGET: Record<Grade, number> = { yes: 0.75, maybe: 0.4, no: 0.07 }
+/**
+ * Where a grade puts the odds, inside the band of the same word (likely 50–69, possible 25–49, unrealistic 3–9), and
+ * how a grade from an older read is moved onto this one (gradedX): the worker's own, so both take the same residual
+ * from the same grade.
+ */
+export { TARGET, gradedX, residualOf, RECENTER_V1, type ManagerTerms }
 export const GRADE_LABEL: Record<Grade, string> = { yes: 'Likely', maybe: 'Maybe', no: 'No way' }
 export const WHY_LABEL: Record<GradeWhy, string> = {
   untouchable: "won't move him",
@@ -107,8 +116,12 @@ export const saveGrades = (leagueId: string, g: Grades) => {
   shareGrades(leagueId, g)
 }
 
-/** What a set of grades teaches. Positions of players come from `posOf`; `prior` is what others' grades taught, if known. */
-export const learn = (grades: Grades, posOf: (id: string) => string | undefined, prior?: SharedPrior | null): Lessons => {
+/**
+ * What a set of grades teaches. Positions of players come from `posOf`; `prior` is what others' grades taught, if known;
+ * `terms` is who each manager is now (behavior.ts managerTerms), which a grade from version 1 of the read is re-taken
+ * against, so a manager the log now marks checked out is not charged for it twice.
+ */
+export const learn = (grades: Grades, posOf: (id: string) => string | undefined, prior?: SharedPrior | null, terms?: (partnerId: number) => ManagerTerms | null): Lessons => {
   const recs = Object.values(grades)
   const partner: Lessons['partner'] = {}
   const sums: Record<number, number> = {}
@@ -125,11 +138,15 @@ export const learn = (grades: Grades, posOf: (id: string) => string | undefined,
     // A read its tier held down measured the deal, not the manager: "no way" to a deal already near zero says
     // nothing about how they trade, and the cap would make it read as generous. It teaches only its reason.
     if (!rule && !r.capped) {
-      const residual = logit(TARGET[r.grade]) - r.x
+      const current = r.m === ACCEPT_VERSION
+      const residual = residualOf(r, current ? null : terms?.(r.partnerId))
       sums[r.partnerId] = (sums[r.partnerId] ?? 0) + residual
-      all += residual
-      nAll++
       p.n++
+      // The all-leagues shift takes only grades on this read, as the worker's does (it cannot know the manager).
+      if (current) {
+        all += residual
+        nAll++
+      }
     }
     if (r.why === 'dormant') p.dormant = true
     if (r.why === 'untouchable' && r.player) untouchable[r.partnerId] = [...new Set([...(untouchable[r.partnerId] ?? []), r.player])]
@@ -147,13 +164,19 @@ export const learn = (grades: Grades, posOf: (id: string) => string | undefined,
     const id = Number(key)
     if (!Number.isInteger(id)) continue
     const p = (partner[id] ??= { offset: 0, n: 0, dormant: false, shared: 0 })
-    p.shared = sp.n
+    p.shared = sp.n + (sp.old?.length ?? 0)
     if (!p.dormant && sp.dormant >= SHARED_DORMANT_MIN) sharedDormant[id] = true
     const keeps = (sp.untouchable ?? []).filter((x) => !(untouchable[id] ?? []).includes(x))
     if (keeps.length) sharedUntouchable[id] = keeps
     if (askCap[id] === undefined && sp.askCap != null) sharedAskCap[id] = sp.askCap
   }
-  for (const [id, p] of Object.entries(partner)) p.offset = blendOffset(sums[Number(id)] ?? 0, p.n, prior?.partners[id])
+  for (const [id, p] of Object.entries(partner)) {
+    const sp = prior?.partners[id]
+    // Others' version-1 grades come as they were given, and are re-taken here against who the manager is now.
+    const old = sp?.old ?? []
+    const shared = sp ? { sum: sp.sum + old.reduce((a, [g, x]) => a + residualOf({ grade: GRADES[g] as Grade, x }, terms?.(Number(id))), 0), n: sp.n + old.length } : null
+    p.offset = blendOffset(sums[Number(id)] ?? 0, p.n, shared)
+  }
   return {
     n: recs.length,
     global: blendGlobal(all, nAll, prior?.global),
@@ -192,7 +215,8 @@ export const applyLessons = (
   if (p) {
     x += p.offset
     if (p.dormant) {
-      x -= 1.5
+      // The read may already have marked them checked out from the log: your mark says so too, but counts once.
+      if (!read.dormant) x -= 1.5
       signals.unshift({ text: 'you marked this manager as checked out', tone: 'neg' })
     } else if (Math.abs(p.offset) >= 0.2) {
       const up = p.offset > 0
@@ -204,7 +228,7 @@ export const applyLessons = (
     }
   }
   if (lessons.sharedDormant[idea.partnerId]) {
-    x -= 1
+    if (!read.dormant) x -= 1
     signals.unshift({ text: 'others in your league say this manager has checked out', tone: 'neg' })
   }
   const sharedKept = (lessons.sharedUntouchable[idea.partnerId] ?? []).filter((id) => idea.get.includes(id))

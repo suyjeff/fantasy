@@ -188,7 +188,7 @@ describe('the trade read with momentum', () => {
     expect(losing.signals[0]).toEqual({ text: 'run', tone: 'pos' })
     expect(winning.signals[0].tone).toBe('neg')
     // An urgent team forgives part of an overpay when the deal helps it now, not when it does not.
-    const over = { t: 9, g: 5 }
+    const over = { t: 7, g: 5 }
     const helps = { ...idea, theirGain: 1 }
     const gap = (i: TradeIdea) => acceptRead(i, 2, null, over, undefined, null, mood(1, -5)).logit - acceptRead(i, 2, null, over, undefined, null, calm).logit
     expect(gap(helps)).toBeGreaterThan(0.4)

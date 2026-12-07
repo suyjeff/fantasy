@@ -107,13 +107,13 @@ export const runMock = async (lg: AsgmLeague, text: string, onEvent: (e: AsgmEve
     const give = c.bench.slice(0, 2).filter(Boolean)
     const get = c.theirs.slice(2, 3)
     if (give.length && get.length && c.partner !== c.myId) {
-      await step('evaluate_trade', `Pricing a deal with ${teamName(lg, c.partner)}`, 500, '64% accept')
+      await step('evaluate_trade', `Pricing a deal with ${teamName(lg, c.partner)}`, 500, 'likely to accept')
       const deal: Deal = {
         teams: [c.myId, c.partner],
         moves: [...give.map((p) => ({ player: p, from: c.myId, to: c.partner })), ...get.map((p) => ({ player: p, from: c.partner, to: c.myId }))],
         faab: [],
       }
-      card({ kind: 'trade', title: 'Trade to send', deal, verdict: 'Fair, and it fills your flex. About 64% they take it.' })
+      card({ kind: 'trade', title: 'Trade to send', deal, verdict: 'Fair, and it fills your flex', odds: 64 })
       onEvent({ type: 'action', id: id(), action: { kind: 'openTrade', deal, label: 'Open in trade builder' } })
     }
 

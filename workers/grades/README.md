@@ -69,6 +69,16 @@ run the app with `NEXT_PUBLIC_FF_GRADES_URL=http://localhost:8787 npm run dev`.
   browsers marked the manager dormant, players said to be untouchable, and the smallest premium
   balked at. The caller's own grades are left out, so the app never counts them twice.
 
+A grade carries `m`, the version of the app's trade read its log-odds `x` is on (`ACCEPT_VERSION` in
+`src/aggregate.ts`, the same as `lib/behavior.ts`). A grade without one is from version 1. Its residual
+depends on who the manager is now (version 2 counts a checked-out manager and trade history
+differently), which only the app knows, so the worker does not sum it: the prior lists each team's
+version-1 grades as `old: [[grade index, x], …]`, and the app re-takes them with `gradedX`, the same
+function the worker exports. Version-1 grades are left out of the all-leagues total, and a total in a
+browser's key metadata counts only when it was worked out at the current version; an older one rejoins
+the next time that browser grades. Deploy the worker with (or before) an app release that changes
+`ACCEPT_VERSION` or the grade targets.
+
 ### Shared Power Rank links
 
 The app uploads a 1200x630 preview card and a few facts about a ranking, and gets back a short link,

@@ -7,7 +7,9 @@ import TeamName from '../TeamName'
 import { headline, useDealRead } from '../TradeBuilder'
 import { useTradeDock } from '../TradeDock'
 import { BuildIcon } from '../icons'
-import { Badge, DeltaChip, PlayerAvatar, cx, fmt, fmtSigned, pct, reducedMotion } from '../ui'
+import { Badge, DeltaChip, OddsWord, PlayerAvatar, cx, fmt, fmtSigned, pct, reducedMotion } from '../ui'
+import { oddsPhrase } from '../../lib/behavior'
+import { cardVerdict } from './text'
 
 // The cards Assistant GM lays down as it finds things, drawn with the app's own pieces: player and team names that
 // open their sheets, the trade builder's pricing, the odds bars and stat tiles. A card is content on a wash, not a
@@ -163,6 +165,7 @@ const TradeCardView = ({ card, onOpen }: { card: Extract<AsgmCard, { kind: 'trad
   const read = useDealRead(card.deal)
   const me = analysis.myRosterId
   const teams = [...card.deal.teams].sort((a, b) => Number(b === me) - Number(a === me))
+  const verdict = cardVerdict(card.verdict, card.odds)
   return (
     <>
       {/* The sides' columns keep a hairline between them: that is the deal's structure. */}
@@ -195,9 +198,20 @@ const TradeCardView = ({ card, onOpen }: { card: Extract<AsgmCard, { kind: 'trad
           )
         })}
       </div>
-      {(card.verdict || onOpen) && (
+      {(verdict.text || verdict.odds != null || onOpen) && (
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-3 pb-3 pt-2">
-          {card.verdict && <p className="min-w-0 flex-1 text-[12.5px] leading-snug text-ff-text2">{card.verdict}</p>}
+          {(verdict.text || verdict.odds != null) && (
+            <p className="min-w-0 flex-1 text-[12.5px] leading-snug text-ff-text2">
+              {verdict.text}
+              {/* Their answer in the app's words, coloured as on the trade cards; a card saved with a percentage shows its word too. */}
+              {verdict.odds != null && (
+                <>
+                  {verdict.text ? '; ' : ''}
+                  <OddsWord index={verdict.odds} label={verdict.text ? oddsPhrase(verdict.odds) : `${oddsPhrase(verdict.odds)[0].toUpperCase()}${oddsPhrase(verdict.odds).slice(1)}`} />
+                </>
+              )}
+            </p>
+          )}
           {onOpen && (
             <button type="button" onClick={() => onOpen(card.deal)} className="ff-aqua ff-aqua-soft shrink-0">
               <BuildIcon size={12} />

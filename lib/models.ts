@@ -138,6 +138,7 @@ export const buildHistory = (data: LeagueData, analysis: Analysis): HistoryModel
     history: data.history,
     players: data.players,
     market: analysis.tradeMarket,
+    matchupsByWeek: data.matchupsByWeek,
   })
   return { elo, eloPrior, lastSeasonGames, backtest: bt, behavior, past }
 }

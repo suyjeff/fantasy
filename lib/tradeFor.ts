@@ -6,7 +6,7 @@
 // three are picked to differ in what they are for: the one they are likeliest to take, the one best for your lineup,
 // and a consolidation or the most even of the rest. Kept pure, so the sheet and its tests pick the same three.
 
-import type { AcceptRead } from './behavior'
+import { ODDS_MIN, oddsPhrase, type AcceptRead } from './behavior'
 import { UNTRADED_POSITIONS } from './currency'
 import { dealFromIdea, type Deal } from './deal'
 import { scoreTrades, type TradeIdea, type TradeTeam } from './trades'
@@ -69,17 +69,18 @@ export type TradeForPick = TradeForOption & { roles: PickRole[]; why: TaggedReas
 
 /**
  * Why there is nothing to offer: nothing could be priced; every deal is one you graded out; nothing you can spare
- * matches his value; every deal that reads fair costs your lineup more than he adds; or every one is a long shot.
+ * matches his value; every deal that reads fair costs your lineup more than he adds; the only ones with a chance cost
+ * your lineup; or none is even a long shot.
  */
-export type TradeForEmpty = 'none' | 'ruled-out' | 'short' | 'costs-you' | 'long-shots'
+export type TradeForEmpty = 'none' | 'ruled-out' | 'short' | 'costs-you' | 'chance-costs-you' | 'long-shots'
 
 export type TradeForPlan = { picks: TradeForPick[]; priced: number; viable: number; empty: TradeForEmpty | null }
 
-/** Worth showing: not graded out, reads fair (or a small overpay on their side) to them, a real chance, and not a hole in your lineup. */
-export const isViable = (o: TradeForOption) => !o.read.ruledOut && (o.read.tier === 'fair' || o.read.tier === 'overpay') && o.read.index >= 5 && o.idea.myGain > -0.5
+/** Worth showing: not graded out, reads fair (or a small overpay on their side) to them, at least a long shot, and not a hole in your lineup. */
+export const isViable = (o: TradeForOption) => !o.read.ruledOut && (o.read.tier === 'fair' || o.read.tier === 'overpay') && o.read.index >= ODDS_MIN['long shot'] && o.idea.myGain > -0.5
 
-/** The least chance a "Best for you" pick should have, when any deal has it: below it, an offer is mostly a wish. */
-export const VALUE_FLOOR = 15
+/** The least chance a "Best for you" pick should have, when any deal has it: a real chance, "possible" or better; below it, an offer is mostly a wish. */
+export const VALUE_FLOOR = ODDS_MIN.possible
 
 /** The Trades page's sorts, so a pick means what the same word means there. */
 const likelyKey = (o: TradeForOption) => o.read.index + 4 * Math.min(1, o.idea.myGain) + 0.001 * o.idea.myGain
@@ -114,7 +115,7 @@ export const whyOf = (o: TradeForOption, role: PickRole): TaggedReason => {
   if (read.faab) return { sign: '+', text: `with $${read.faab} FAAB added, it reads as fair to them` }
   const pos = read.signals.find((s) => s.tone === 'pos')
   if (pos) return { sign: '+', text: pos.text }
-  return { sign: '·', text: `${read.index}% to accept, ${read.band}` }
+  return { sign: '·', text: oddsPhrase(read.index) }
 }
 
 /**
@@ -146,7 +147,7 @@ export const pickTradeFor = (options: TradeForOption[]): TradeForPlan => {
   // Likeliest among the deals that help you, where any do: a yes to an offer that costs your lineup is no win.
   const helps = ok.filter((o) => o.idea.myGain > 0.05)
   add(best(helps.length ? helps : ok, likelyKey), 'likeliest')
-  // Best for you among the deals with a real chance (15 in 100 or better), where any have one.
+  // Best for you among the deals with a real chance (possible or better), where any have one.
   const real = ok.filter((o) => o.read.index >= VALUE_FLOOR)
   add(best(real.length ? real : ok, valueKey), 'value')
   // The rest come from deals that help you and have a real chance, where there are any.
@@ -171,7 +172,8 @@ const emptyReason = (options: TradeForOption[]): TradeForEmpty => {
   const fair = open.filter((o) => o.read.tier === 'fair' || o.read.tier === 'overpay')
   if (!fair.length) return 'short'
   if (fair.every((o) => o.idea.myGain <= -0.5)) return 'costs-you'
-  return 'long-shots'
+  // Here none that spares your lineup is a long shot (it would be viable). Some that cost it may be: say so.
+  return fair.some((o) => o.read.index >= ODDS_MIN['long shot']) ? 'chance-costs-you' : 'long-shots'
 }
 
 // ---------- Offers as they leave the sheet ----------
@@ -206,9 +208,13 @@ export const EMPTY_TEXT: Record<TradeForEmpty, { you: (team: string) => string; 
     you: () => 'Every package that reads as fair to them costs your lineup more than he adds.',
     me: () => 'Every package that reads as fair to them costs my lineup more than he adds.',
   },
+  'chance-costs-you': {
+    you: (team) => `The only packages ${team} might take cost your lineup more than 0.5/wk; the rest aren’t even long shots.`,
+    me: (team) => `The only packages ${team} might take cost my lineup more than 0.5/wk; the rest aren’t even long shots.`,
+  },
   'long-shots': {
-    you: (team) => `Every package is a long shot: ${team} would turn each one down, by the trade read.`,
-    me: (team) => `Every package is a long shot: ${team} would turn each one down, by the app’s trade read.`,
+    you: (team) => `No package is even a long shot: ${team} would turn each one down, by the trade read.`,
+    me: (team) => `No package is even a long shot: ${team} would turn each one down, by the app’s trade read.`,
   },
 }
 
@@ -222,7 +228,7 @@ export const pickPrompt = (target: string, team: string, plan: Pick<TradeForPlan
     ? `Which offer for ${target} should I send ${team}? ${plan.picks
         .map(
           (k, i) =>
-            `${i + 1}) ${sendText(k.idea.give, name, k.read.faab)}${k.idea.get.length > 1 ? ` for ${k.idea.get.map(name).join(' + ')}` : ''} (${k.roles.map((r) => ROLE_LABEL[r].toLowerCase()).join(' and ')}: ${k.read.index}% they accept, ${k.idea.myGain >= 0 ? '+' : '−'}${Math.abs(k.idea.myGain).toFixed(1)}/wk for me)`,
+            `${i + 1}) ${sendText(k.idea.give, name, k.read.faab)}${k.idea.get.length > 1 ? ` for ${k.idea.get.map(name).join(' + ')}` : ''} (${k.roles.map((r) => ROLE_LABEL[r].toLowerCase()).join(' and ')}: ${oddsPhrase(k.read.index)}, ${k.idea.myGain >= 0 ? '+' : '−'}${Math.abs(k.idea.myGain).toFixed(1)}/wk for me)`,
         )
         .join('; ')}.`
     : `How could I get ${target} from ${team}? ${plan.empty ? EMPTY_TEXT[plan.empty].me(team) : 'The app found no offer to suggest.'}`
@@ -233,5 +239,5 @@ export const pickPrompt = (target: string, team: string, plan: Pick<TradeForPlan
  */
 export const fewerNote = (shown: number, priced: number, team: string) =>
   shown === 1
-    ? `Only one of the ${priced} offers priced reads as fair to ${team}, has a real chance (5 in 100 or better) and doesn’t cost your lineup more than 0.5/wk.`
-    : `Only ${shown === 2 ? 'two' : shown} of the ${priced} offers priced read as fair to ${team}, have a real chance (5 in 100 or better) and don’t cost your lineup more than 0.5/wk.`
+    ? `Only one of the ${priced} offers priced reads as fair to ${team}, is at least a long shot and doesn’t cost your lineup more than 0.5/wk.`
+    : `Only ${shown === 2 ? 'two' : shown} of the ${priced} offers priced read as fair to ${team}, are at least long shots and don’t cost your lineup more than 0.5/wk.`

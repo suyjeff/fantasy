@@ -80,6 +80,9 @@ describe('reading the question', () => {
     expect(plan('Would Fourth & Long take Chuba Hubbard for Puka Nacua?')).toEqual(['evaluate_trade({"give":["Chuba Hubbard"],"get":["Puka Nacua"]})'])
     expect(plan("What would it take to get Ja'Marr Chase?")).toEqual(['find_trades({"target":"Ja\'Marr Chase"})'])
     expect(plan('What if I win out?')).toEqual(['playoff_odds({"win_out":true})'])
+    // Named players and accept odds: the trade is priced, not the playoff race; playoff odds alone still are.
+    expect(plan('What are the odds Fourth & Long accepts Chuba Hubbard for Puka Nacua?')).toEqual(['evaluate_trade({"give":["Chuba Hubbard"],"get":["Puka Nacua"]})'])
+    expect(plan('What are my playoff odds?')[0]).toMatch(/^playoff_odds/)
     expect(plan('Find me a WR upgrade', { view: 'trades', label: 'Trades' })).toEqual(['find_trades({"position":"WR"})'])
     expect(plan('Find me a WR upgrade')).toEqual(['find_trades({"position":"WR"})', 'waivers({"position":"WR"})'])
     expect(plan('Write me a poem about the stock market.')).toEqual([])
@@ -111,6 +114,9 @@ describe('reading the question', () => {
   it('takes what is on screen: a deal, a player, a lineup', () => {
     const deal = { teams: [2, 4], moves: [{ player: '12481', from: 2, to: 4 }, { player: '9493', from: 4, to: 2 }], faab: [] }
     expect(plan('Is this fair?', { view: 'trades/builder', label: 'Trade builder', focus: { kind: 'trade', deal, label: 'x' } })).toEqual(['evaluate_trade(deal)'])
+    // Accept odds are the trade's answer, not the playoff race: the deal is priced, the playoff sims are not run.
+    for (const q of ['What are the odds they accept?', 'what are the chances they say yes to this', 'How likely are they to take it?', 'acceptance odds?'])
+      expect(plan(q, { view: 'trades/builder', label: 'Trade builder', focus: { kind: 'trade', deal, label: 'x' } }), q).toEqual(['evaluate_trade(deal)'])
     expect(plan('Thoughts?', { view: 'players', label: 'Player', focus: { kind: 'player', id: '7594', label: 'Chuba Hubbard' } })).toEqual(['player({"player":"Chuba Hubbard"})'])
     expect(plan('Anything to change?', { view: 'me', label: 'Lineup', focus: { kind: 'lineup', rosterId: 2, week: 12, label: 'Week 12' } })).toEqual(['lineup({"team":"Waiver Wolves","week":12})'])
   })

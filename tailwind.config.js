@@ -50,7 +50,7 @@ module.exports = {
             // triplets so alpha modifiers (bg-ff-accent/10) work.
             colors: {
                 ff: Object.fromEntries(
-                    ['bg', 'panel', 'raised', 'sunken', 'line', 'line2', 'text', 'text2', 'muted', 'accent', 'accent2', 'pos', 'neg', 'warn', 's1', 's2', 's3', 's4', 's5'].map(
+                    ['bg', 'panel', 'raised', 'sunken', 'line', 'line2', 'text', 'text2', 'muted', 'accent', 'accent2', 'pos', 'neg', 'warn', 'mid', 's1', 's2', 's3', 's4', 's5'].map(
                         (k) => [k, `rgb(var(--ff-${k}) / <alpha-value>)`],
                     ),
                 ),

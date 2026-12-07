@@ -4,7 +4,7 @@
 // nothing and the app behaves as if grades were only ever kept in this browser.
 //
 //   sending   when you grade, the deal goes to the worker as roster ids and numbers (a hash of the
-//             deal, the manager's roster id, your grade and reason, the model's odds, the ask) with
+//             deal, the manager's roster id, your grade and reason, the model's odds and its version, the ask) with
 //             a random id for this browser. No names, usernames or accounts.
 //   reading   the worker returns what the league's other browsers learned, with yours left out so a
 //             grade is never counted twice. It is cached for an hour and blended in by learn():
@@ -18,7 +18,8 @@ import { writeStored } from './storage'
 /** What the worker returns: other browsers' grades, summed (workers/grades/src/aggregate.ts `Prior`). */
 export type SharedPrior = {
   global: { sum: number; n: number }
-  partners: Record<string, { sum: number; n: number; dormant: number; untouchable: string[]; askCap: number | null }>
+  /** `old`: others' grades from version 1 of the read, [grade index, x], re-taken in learn() (absent from an older worker). */
+  partners: Record<string, { sum: number; n: number; old?: [number, number][]; dormant: number; untouchable: string[]; askCap: number | null }>
   clients: number
 }
 
@@ -121,6 +122,7 @@ export const pending = (grades: Grades, sent: Record<string, number>) => {
       ...(r.capped ? { capped: true } : {}),
       ask: r.ask == null ? null : Math.round(r.ask * 1000) / 1000,
       ...(r.v != null ? { v: r.v } : {}),
+      ...(r.m != null ? { m: r.m } : {}),
       at: r.at,
     })
   }

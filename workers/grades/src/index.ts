@@ -2,7 +2,7 @@
 // league's other browsers have learned. One KV namespace (GRADES):
 //
 //   c:<league>:<client>   one browser's grades in a league. Written only by that browser, and its
-//                         metadata carries the residual total {s, n} so a listing can sum it unread.
+//                         metadata carries the residual total {s, n, m} so a listing can sum it unread (m: the read version).
 //   snap:l:<league>       the league's browsers added up, rebuilt at most every 10 minutes
 //   snap:g                every browser's residual total, rebuilt at most every 30 minutes
 //
@@ -13,7 +13,7 @@ import { allowed, limited, send } from './common'
 import { LEAGUE_ID } from './links'
 import { handlePost as handleShare, serve as serveShare, type ShareKV } from './share'
 import { handleTradePost, serveTrade } from './trade'
-import { cleanGrade, clientKey, clientOf, contribute, LIMITS, priorFor, type Contribution, type StoredGrade, type Sum } from './aggregate'
+import { ACCEPT_VERSION, cleanGrade, clientKey, clientOf, contribute, LIMITS, priorFor, type Contribution, type StoredGrade, type Sum } from './aggregate'
 import { handleChat, handleStatus, type AiBinding, type AsgmEnv } from './assistant'
 import type { MeterNamespace } from './meter'
 
@@ -92,8 +92,10 @@ const buildLeague = async (env: Env, league: string): Promise<Record<string, Con
 const buildGlobal = async (env: Env): Promise<Record<string, Sum>> => {
   const out: Record<string, Sum> = {}
   for (const k of await listAll(env, 'c:', GLOBAL_PAGES)) {
-    const m = k.metadata as { s?: number; n?: number } | null
-    if (m && Number.isFinite(m.s) && Number.isFinite(m.n)) out[k.name] = { sum: m.s as number, n: m.n as number }
+    // A total is kept on the residual scale it was posted on: one from before the current read (ACCEPT_VERSION, which
+    // moved the targets too) is left out until that browser grades again and its total is worked out afresh.
+    const m = k.metadata as { s?: number; n?: number; m?: number } | null
+    if (m && m.m === ACCEPT_VERSION && Number.isFinite(m.s) && Number.isFinite(m.n)) out[k.name] = { sum: m.s as number, n: m.n as number }
   }
   return out
 }
@@ -129,7 +131,7 @@ async function post(req: Request, env: Env, origin: string): Promise<Response> {
   // This browser's key is the only thing a post writes.
   if (Object.keys(mine).length) {
     const total = contribute(Object.values(mine)).all
-    await env.GRADES.put(ckey, JSON.stringify(mine), { metadata: { s: Math.round(total.sum * 1e4) / 1e4, n: total.n } })
+    await env.GRADES.put(ckey, JSON.stringify(mine), { metadata: { s: Math.round(total.sum * 1e4) / 1e4, n: total.n, m: ACCEPT_VERSION } })
   } else await env.GRADES.delete(ckey)
   return send({ ok: true, stored: Object.keys(mine).length }, 200, origin)
 }

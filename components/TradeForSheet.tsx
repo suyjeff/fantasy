@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react'
-import { bandTone } from '../lib/behavior'
+import { ODDS_MIN, oddsTitle } from '../lib/behavior'
 import { dealFromIdea, dealSummary, type Deal } from '../lib/deal'
 import { startOutcome, type DockTrade } from '../lib/dock'
 import { lastName } from '../lib/names'
@@ -14,7 +14,7 @@ import { SheetBody, SheetContent, SheetFooter, SheetHeader, useSheet } from './S
 import TeamName from './TeamName'
 import { useOpenTrades, useTradeDock } from './TradeDock'
 import { useAsgmControl, useAsgmMaybe } from './assistant/AsgmProvider'
-import { Badge, Button, PlayerAvatar, PosTag, cx, fmt, fmtSigned, isOut } from './ui'
+import { Badge, Button, OddsMeter, OddsWord, PlayerAvatar, PosTag, cx, fmt, fmtSigned, isOut } from './ui'
 
 // "Trade for him": offers for one player on another roster, a step deeper in the player's sheet (Back returns to
 // him). Three deals built from your roster by the trade engine (lib/tradeFor), each a compact card that opens in the
@@ -22,8 +22,6 @@ import { Badge, Button, PlayerAvatar, PosTag, cx, fmt, fmtSigned, isOut } from '
 // free model has a small daily allowance). Every way out of the sheet into the builder or the GM closes it first, so
 // panels never stack.
 
-const TONE_TEXT = { pos: 'text-ff-pos', warn: 'text-ff-warn', neg: 'text-ff-neg' } as const
-const TONE_BAR = { pos: 'bg-ff-pos', warn: 'bg-ff-warn', neg: 'bg-ff-neg' } as const
 
 /** Wait for the sheet to settle (its entrance, or the step in from his sheet) before pricing a first time. */
 const whenIdle = (fn: () => void) => {
@@ -150,7 +148,6 @@ const OfferCard = ({ pick, target, onOpen, open }: { pick: TradeForPick; target:
   const players = data.players
   const nm = (id: string) => players[id]?.name ?? id
   const team = analysis.teamById[idea.partnerId]?.name ?? 'them'
-  const tone = bandTone(read.band)
   // With the FAAB the read assumed you add (TradeCard shows it the same way), so the builder prices what the card shows.
   const faab = read.faab != null && models.faab && data.tradeFaab ? read.faab : null
   const deal = useMemo<Deal>(() => offerDeal(me, idea, faab), [me, idea, faab])
@@ -171,12 +168,9 @@ const OfferCard = ({ pick, target, onOpen, open }: { pick: TradeForPick; target:
     <article aria-label={`${roles}: send ${sendText(idea.give, nm, faab)} for ${names(idea.get, nm)}`} className="min-w-0 border border-ff-line bg-ff-panel">
       <header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-ff-line px-3 py-2">
         <span className="ff-label min-w-0 !text-ff-accent">{roles}</span>
-        <span className="flex shrink-0 items-center gap-2" title={`${read.index} in 100 that ${team} accepts: their gain, how it looks to them, how often they trade`}>
-          <span aria-hidden className="block h-1 w-10 bg-ff-text/10">
-            <span className={cx('block h-full', TONE_BAR[tone])} style={{ width: `${Math.max(4, read.index)}%` }} />
-          </span>
-          <span className={cx('num text-[13px] font-medium', TONE_TEXT[tone])}>{read.index}%</span>
-          <span className="font-mono text-[10.5px] text-ff-muted">{read.band}</span>
+        <span className="flex shrink-0 items-center gap-2" title={`${oddsTitle(read.index)} that ${team} accepts: their gain, how it looks to them, how often they trade`}>
+          <OddsMeter index={read.index} className="w-10" />
+          <OddsWord index={read.index} title={null} className="text-[13px]" />
         </span>
       </header>
       <div className="grid grid-cols-[2.75rem_minmax(0,1fr)] gap-x-2 gap-y-2 px-3 py-2.5">
@@ -388,9 +382,10 @@ const TradeForSheet = ({ id, owner }: { id: string; owner: number }) => {
               {plan && plan.priced > 0 && <span className="shrink-0 font-mono text-[10.5px] text-ff-muted">{plan.priced} priced</span>}
             </div>
             {/* "Likeliest" is only relative: when even the best chance is slim, say so before the cards. */}
-            {plan && !empty && Math.max(...picks.map((k) => k.read.index)) < 35 && (
+            {plan && !empty && Math.max(...picks.map((k) => k.read.index)) < ODDS_MIN.possible && (
               <p className="mb-3 text-[12px] leading-snug text-pretty text-ff-text2">
-                All long shots: the best chance is {Math.max(...picks.map((k) => k.read.index))} in 100. {team} would need talking into any of these.
+                {/* Every pick is at least a long shot (isViable), so under "possible" they all are. */}
+                <OddsWord index={Math.max(...picks.map((k) => k.read.index))} label="All long shots" />: {team} would need talking into any of these.
               </p>
             )}
             {/* Always there, so what it says next is announced: pricing, then what came of it. */}

@@ -60,6 +60,13 @@ const POS_OF: [RegExp, string][] = [
  * typos, and "my RB2" / "<team>'s WR1" labels (lib/assistant/find.ts). */
 export const playersIn = (lg: AsgmLeague, text: string): string[] => findPlayers(lg, text)
 
+/**
+ * A question about whether a trade gets accepted, said with odds or chance words: "what are the odds they accept",
+ * "chances he says yes", "how likely are they to take it", "acceptance odds".
+ */
+export const ACCEPT_ODDS =
+  /\b(odds|chances?|likel(?:y|ihood)|probability)\b[^.?!]{0,40}\b(accept(?:s|ed|ing)?|take (?:it|that|this|the (?:deal|trade|offer))|say(?:s)? yes|agree|bite|go for (?:it|that))\b|\baccept(?:ance)? (?:odds|chances?)\b/
+
 /** A quick reading of the question: what it is about, and who. */
 export const readQuestion = (lg: AsgmLeague, text: string, context?: AsgmContext): Reading => {
   const t = text.toLowerCase()
@@ -67,6 +74,9 @@ export const readQuestion = (lg: AsgmLeague, text: string, context?: AsgmContext
   const add = (i: Intent, re: RegExp) => {
     if (re.test(t) && !intents.includes(i)) intents.push(i)
   }
+  // "What are the odds they accept?" is about a trade's answer, not the playoff race: the word "odds" goes to the trade.
+  const acceptOdds = ACCEPT_ODDS.test(t)
+  if (acceptOdds) intents.push('trade')
   add('faab', /\bfaab\b|\bbid\b|\$\s?\d+|\bbudget\b/)
   add('values', /sell[- ]?high|buy[- ]?low|\bsell\b.*\bwhich\b|which .*\bsell\b|overvalued|undervalued/)
   add('trade', /\btrade|\boffer|\bdeal\b|\baccept|\bsell\b|\bbuy\b|\bacquire|\bpackage|\bfleece|\bsend\b|\bfor my\b|what would it take|\bwant for\b|\bpry\b|\b(take|give|swap|flip)\b.+\bfor\b|\bget\b.+\bfrom\b/)
@@ -80,7 +90,7 @@ export const readQuestion = (lg: AsgmLeague, text: string, context?: AsgmContext
     }
   }
   add('waivers', /waiver|pick ?up|pickup|free agent|\bthe wire\b|\badd\b|\bdrop\b|\bstream/)
-  add('playoffs', /playoff(?!s? (schedule|weeks?|matchups?|slate|run))|\bodds\b|clinch|\bseed|\bmake it\b|\bbye\b(?! week)|win out|eliminat|\btitle\b|championship|what if|if i (win|lose)/)
+  add('playoffs', acceptOdds ? /playoff(?!s? (schedule|weeks?|matchups?|slate|run))|clinch|\bseed|\bmake it\b|\btitle\b|championship/ : /playoff(?!s? (schedule|weeks?|matchups?|slate|run))|\bodds\b|clinch|\bseed|\bmake it\b|\bbye\b(?! week)|win out|eliminat|\btitle\b|championship|what if|if i (win|lose)/)
   add('matchup', /matchup|opponent|\bwin this week|\bbeat\b|\bversus\b.*\bteam\b|who am i (playing|facing)/)
   add('standings', /standings|power rank|\brecord\b|best team|worst team|who'?s winning the league/)
   add('lineup', /\bstart\b|\bsit\b|\bbench\b|\bflex\b|lineup|\bplay\b.*\bover\b|\bstarting\b/)

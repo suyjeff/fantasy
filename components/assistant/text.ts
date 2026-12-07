@@ -123,3 +123,15 @@ export const spans = (text: string, index: NameIndex | null): Span[] => {
 
 /** The answer as plain text, for copying and for screen readers: list items keep their dashes, bold its words. */
 export const plain = (text: string) => text.replace(/\*\*(.+?)\*\*/g, '$1').trim()
+
+/**
+ * A saved trade card's verdict and its accept odds, as the card shows them now. Cards saved before the odds became
+ * words carry them in the text ("+1.2 pts/wk for you, 64% accept", "…, 64% they accept (likely)", "… About 64% they
+ * take it."): that tail comes
+ * off and its number becomes the card's odds, said as the band's word like a new card's.
+ */
+export const cardVerdict = (verdict: string | undefined, odds: number | undefined): { text: string | null; odds: number | null } => {
+  const m = verdict?.match(/[,.;]?\s*(?:about\s+)?(\d{1,3})%\s+(?:they\s+)?(?:accept|take it)(?:\s+\([a-z ]+\))?\.?$/i)
+  if (verdict && m) return { text: verdict.slice(0, m.index).replace(/[\s,.;]+$/, '') || null, odds: odds ?? Math.min(100, Number(m[1])) }
+  return { text: verdict?.trim() || null, odds: odds ?? null }
+}

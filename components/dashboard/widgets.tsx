@@ -15,10 +15,11 @@ import FreeAgentPick, { FreeAgentName } from '../FreeAgentPick'
 import TeamName from '../TeamName'
 import { MoveList, useMoves } from '../Moves'
 import { ruledOutBy } from '../../lib/grades'
+import { oddsTitle } from '../../lib/behavior'
 import PlayerName from '../PlayerName'
 import { ChevronIcon } from '../icons'
 import { useAvailability } from '../useAvailability'
-import { Avatar, Badge, CenterMeter, RowCover, WinBar, Empty, Num, PlayerAvatar, PosTag, Pts, ScoreState, Segmented, Sparkline, ago, compact, cx, fmt, fmtSigned, odds, ownerLabel, simOdds, pct, usePhone } from '../ui'
+import { Avatar, Badge, CenterMeter, OddsWord, RowCover, WinBar, Empty, Num, PlayerAvatar, PosTag, Pts, ScoreState, Segmented, Sparkline, ago, compact, cx, fmt, fmtSigned, odds, ownerLabel, simOdds, pct, usePhone } from '../ui'
 
 /** A widget reads and writes the selection on its channel: a team, a player, or both. */
 export type Selection = { team?: number; player?: string }
@@ -349,7 +350,7 @@ const TradeIdeas = () => {
         <span className="flex-1">send → get</span>
         <span className="w-12 text-right">you</span>
         <span className="w-12 text-right">them</span>
-        <span className="hidden w-16 text-right sm:inline">odds</span>
+        <span className="hidden w-[76px] text-right sm:inline">odds</span>
       </Th>
       {top.map((i) => {
         const read = reads.get(i)!
@@ -365,9 +366,8 @@ const TradeIdeas = () => {
             </span>
             <Num value={i.myGain} signed className="w-12 text-right" />
             <Num value={i.theirGain} signed className="w-12 text-right" />
-            <span className="hidden w-16 text-right font-mono text-[10.5px] sm:inline" title={read.reasons.join('; ')}>
-              <span className={read.band === 'likely' ? 'text-ff-pos' : read.band === 'possible' ? 'text-ff-text2' : 'text-ff-muted'}>{read.index}</span>
-              <span className="text-ff-muted"> /100</span>
+            <span className="hidden w-[76px] truncate text-right text-[11.5px] sm:inline" title={`${oddsTitle(read.index)}: ${read.reasons.join('; ')}`}>
+              <OddsWord index={read.index} title={null} />
             </span>
           </Row>
         )

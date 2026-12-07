@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { cleanGrade, clientKey, clientOf, contribute, priorFor, TARGET, type Contribution, type StoredGrade } from '../../workers/grades/src/aggregate'
+import { ACCEPT_VERSION, CEILING, cleanGrade, clientKey, clientOf, contribute, gradedX, priorFor, RECENTER_V1, TARGET, type Contribution, type StoredGrade } from '../../workers/grades/src/aggregate'
+import { ACCEPT, ACCEPT_VERSION as APP_VERSION, managerTerms, type TeamBehavior } from '../behavior'
+import { gradedX as appGradedX, learn, RECENTER_V1 as APP_RECENTER, TARGET as APP_TARGET, type Grades } from '../grades'
+import type { SharedPrior } from '../sharedGrades'
 
-const g = (over: Partial<StoredGrade> = {}): StoredGrade => ({ key: 'abcd1234', partnerId: 3, grade: 'no', x: 0.5, ask: null, at: 1, ...over })
+const g = (over: Partial<StoredGrade> = {}): StoredGrade => ({ key: 'abcd1234', partnerId: 3, grade: 'no', x: 0.5, m: ACCEPT_VERSION, ask: null, at: 1, ...over })
 const logit = (p: number) => Math.log(p / (1 - p))
 
 describe('grades worker aggregation', () => {
@@ -12,6 +15,61 @@ describe('grades worker aggregation', () => {
     expect(c.partners[3].untouchable).toEqual(['4034'])
     expect(c.partners[5].dormant).toBe(true)
     expect(c.all.n).toBe(3)
+  })
+
+  it('agrees with the app on the targets, the read version, its ceiling and how an older grade is mapped', () => {
+    expect(TARGET).toEqual(APP_TARGET)
+    expect(ACCEPT_VERSION).toBe(APP_VERSION)
+    expect(CEILING).toBeCloseTo(logit(ACCEPT.ceiling), 12)
+    expect(RECENTER_V1).toEqual(APP_RECENTER)
+    // The app uses the worker's own function: the same residual from the same grade, by construction.
+    expect(appGradedX).toBe(gradedX)
+  })
+
+  it('maps a version-1 grade onto the current read: deal part by the fitted line, manager part as the manager is now, capped', () => {
+    const terms = { v1: 0.3, v2: -1.2 }
+    expect(gradedX({ x: 1.5 }, terms)).toBeCloseTo(RECENTER_V1.a + RECENTER_V1.b * (1.5 - 0.3) - 1.2, 12)
+    expect(gradedX({ x: 1.5 })).toBeCloseTo(RECENTER_V1.a + RECENTER_V1.b * 1.5, 12)
+    // No higher than the current read can go, however generous version 1 was.
+    expect(gradedX({ x: 9 })).toBe(CEILING)
+    expect(gradedX({ x: 9 }, { v1: 0, v2: 0.5 })).toBe(CEILING)
+    // A grade on this read is taken as given.
+    expect(gradedX({ x: 1.5, m: ACCEPT_VERSION }, terms)).toBe(1.5)
+  })
+
+  it('leaves version-1 grades out of the worker\'s sums and passes them on, for the app to take against the manager', () => {
+    const c = contribute([g({ key: 'aaaa1', m: undefined, x: 0.4 }), g({ key: 'bbbb2', grade: 'yes', x: 0 }), g({ key: 'cccc3', m: undefined, why: 'fit' })])
+    expect(c.partners[3]).toMatchObject({ n: 1, old: [[2, 0.4]] })
+    expect(c.partners[3].sum).toBeCloseTo(logit(TARGET.yes), 9)
+    expect(c.all.n).toBe(1)
+    const p = priorFor({ a: c, b: c }, {}, 'b', 'L', undefined)
+    expect(p.partners[3].old).toEqual([[2, 0.4]])
+    expect(cleanGrade(g())?.m).toBe(ACCEPT_VERSION)
+    expect(cleanGrade({ ...g(), m: 'two' })?.m).toBeUndefined()
+    expect(cleanGrade({ ...g(), m: 0 })?.m).toBeUndefined()
+  })
+
+  it('does not charge a checked-out manager twice for an old "no way" about idleness, own or shared', () => {
+    const team = (o: Partial<TeamBehavior>): TeamBehavior => ({ rosterId: 3, moves: 1, trades: 0, tradesLast: 0, partners: {}, bought: {}, sold: {}, engagement: 0, lastWeek: 2, dormant: false, ...o })
+    const idle = managerTerms(team({ dormant: true }))
+    const same = managerTerms(team({ dormant: false }))
+    expect(idle.v2).toBeCloseTo(same.v2 - ACCEPT.dormant, 12)
+    // Graded "no way" on version 1, when that read had no notion of dormancy.
+    const grades: Grades = { k: { partnerId: 3, give: ['a'], get: ['b'], grade: 'no', x: -0.8, ask: null, at: 1 } }
+    const flagged = learn(grades, () => undefined, null, () => idle).partner[3].offset
+    const not = learn(grades, () => undefined, null, () => same).partner[3].offset
+    // The current read already takes 1.5 off for checked out; the old grade is re-taken against that read, so its
+    // residual is 1.5 less negative and the 1.5 is counted once, not twice.
+    expect(flagged - not).toBeCloseTo((ACCEPT.dormant * 1) / (1 + 2), 9)
+    expect(flagged).toBeCloseTo((logit(TARGET.no) - gradedX({ x: -0.8 }, idle)) / 3, 9)
+    // The same for another browser's version-1 grade arriving through the shared prior.
+    const prior: SharedPrior = { global: { sum: 0, n: 0 }, partners: { 3: { sum: 0, n: 0, old: [[2, -0.8]], dormant: 0, untouchable: [], askCap: null } }, clients: 1 }
+    const sharedFlagged = learn({}, () => undefined, prior, () => idle).partner[3].offset
+    const sharedNot = learn({}, () => undefined, prior, () => same).partner[3].offset
+    expect(sharedFlagged).toBeGreaterThan(sharedNot)
+    // Without anyone's version-1 grades there is nothing to re-take: an older worker's prior (no `old`) still reads.
+    const legacy = { ...prior, partners: { 3: { sum: -1, n: 2, dormant: 0, untouchable: [], askCap: null } } }
+    expect(learn({}, () => undefined, legacy, () => idle).partner[3].shared).toBe(2)
   })
 
   it('takes no residual from a grade whose read the deal itself capped', () => {
