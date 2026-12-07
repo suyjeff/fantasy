@@ -1,5 +1,5 @@
 import React, { useDeferredValue, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { bandTone, oddsTone, type AcceptRead } from '../lib/behavior'
+import { oddsCaveat, oddsLabel, oddsLabelOf, oddsPhrase, type AcceptRead } from '../lib/behavior'
 import {
   addDealTeam,
   dealActive,
@@ -20,7 +20,7 @@ import { AddIcon, ChevronIcon, TradeIcon } from './icons'
 import { Disclosure } from './Disclosure'
 import PlayerName from './PlayerName'
 import TeamName from './TeamName'
-import { Avatar, Button, Dropdown, PlayerAvatar, WeekBars, cx, fmt, fmtSigned, pct, playerImage, reducedMotion, byKeyboard, useMedia, usePhone } from './ui'
+import { Avatar, Button, Dropdown, OddsWord, PlayerAvatar, WeekBars, cx, fmt, fmtSigned, pct, playerImage, reducedMotion, byKeyboard, useMedia, usePhone } from './ui'
 import { MAX_DEAL_TEAMS } from '../workers/grades/src/tradeLink'
 import { AskGm } from './assistant/AsgmButtons'
 
@@ -88,6 +88,8 @@ export const useDealRead = (deal: Deal, on = true): DealRead | null => {
 /**
  * Each other manager's read of their side, from the same read the suggested trades use, and the odds that every one
  * of them says yes (taken as independent). Shared by the builder and the comparison, so both quote the same odds.
+ * With your grades applied, as the trade cards show it: the bare read is only what a new grade is measured against,
+ * and grades are given on the cards, not here.
  */
 export const acceptOf = (read: DealRead | null, me: number, tradeRead: (idea: TradeIdea, graded?: boolean) => AcceptRead) => {
   const accept: Record<number, AcceptRead> = {}
@@ -115,7 +117,7 @@ export const acceptOf = (read: DealRead | null, me: number, tradeRead: (idea: Tr
       perWeek: [],
       faab: s.faab,
     }
-    accept[s.rosterId] = tradeRead(idea, false)
+    accept[s.rosterId] = tradeRead(idea, true)
   }
   const reads = Object.values(accept)
   return { accept, odds: reads.length ? reads.reduce((a, r) => a * (r.index / 100), 1) : null }
@@ -149,14 +151,16 @@ export const useDealPricing = (deal: Deal, on: boolean): DealPricing => {
 
 // ---- Small pieces ----
 
-// Warn is for the odds alone: a "possible" deal reads amber here as it does on the trade cards (lib/behavior bandTone).
-type Tone = 'pos' | 'neg' | 'warn' | 'neutral'
+// Warn is for the odds alone: a long shot reads amber here as it does on the trade cards (lib/behavior oddsLabel).
+type Tone = 'pos' | 'neg' | 'warn' | 'mid' | 'neutral'
 const toneOf = (v: number, edge = 0.25): Tone => (v > edge ? 'pos' : v < -edge ? 'neg' : 'neutral')
 /** The odds of a yes, named as the trade cards name them: one partner's "Would they?", or every partner's. */
-const oddsLabel = (many: boolean) => (many ? 'All say yes' : 'Would they?')
-const TEXT: Record<Tone, string> = { pos: 'text-ff-pos', neg: 'text-ff-neg', warn: 'text-ff-warn', neutral: 'text-ff-text' }
+const oddsHead = (many: boolean) => (many ? 'All say yes' : 'Would they?')
+/** A chance from 0 to 1 as its index. */
+const idx = (p: number) => Math.round(p * 100)
+const TEXT: Record<Tone, string> = { pos: 'text-ff-pos', neg: 'text-ff-neg', warn: 'text-ff-warn', mid: 'text-ff-mid', neutral: 'text-ff-text' }
 /** Low-key washes for a status: a gain, a loss, or neither, at low alpha so the text on them stays plain. */
-const WASH: Record<Tone, string> = { pos: 'border-ff-pos/30 bg-ff-pos/[0.07]', neg: 'border-ff-neg/30 bg-ff-neg/[0.07]', warn: 'border-ff-warn/30 bg-ff-warn/[0.08]', neutral: 'border-ff-line2 bg-ff-sunken' }
+const WASH: Record<Tone, string> = { pos: 'border-ff-pos/30 bg-ff-pos/[0.07]', neg: 'border-ff-neg/30 bg-ff-neg/[0.07]', warn: 'border-ff-warn/30 bg-ff-warn/[0.08]', mid: 'border-ff-mid/30 bg-ff-mid/[0.07]', neutral: 'border-ff-line2 bg-ff-sunken' }
 
 /** The house's square, hairline glyphs for the builder's own controls. */
 export const Glyph = ({ d, size = 14 }: { d: string; size?: number }) => (
@@ -659,23 +663,26 @@ const Hero = ({ side, odds, stale, many, deal, onAsk }: { side: DealSide; odds: 
           <dd className={cx('num mt-1 text-[16px]', TEXT[toneOf(side.value, 0.2)])}>{fmtSigned(side.value, 1)}</dd>
         </div>
         <div className="bg-ff-panel px-2.5 py-2" title={many ? 'Chance every other team says yes' : 'Chance they say yes'}>
-          <dt className="ff-label">{oddsLabel(many)}</dt>
-          <dd className={cx('num mt-1 text-[16px]', odds == null ? 'text-ff-muted' : TEXT[oddsTone(odds)])}>{odds == null ? '–' : pct(odds)}</dd>
+          <dt className="ff-label">{oddsHead(many)}</dt>
+          <dd className="mt-1 text-[15px] leading-tight">{odds == null ? <span className="num text-ff-muted">–</span> : <OddsWord index={idx(odds)} />}</dd>
         </div>
       </dl>
       {/* A close call gets a second opinion: odds near a coin flip, a gain too small to be sure of, or a lineup gain
           bought with trade value (or the reverse). A clear deal gets none. */}
       {(() => {
-        const coin = odds != null && odds >= 0.3 && odds <= 0.7
+        // By the word shown above, on the same rounded index (lib/behavior oddsCaveat): never against "Very likely".
+        const caveat = odds != null ? oddsCaveat(idx(odds), many) : null
+        const coin = caveat != null
         const thin = Math.abs(v) < 1
         const split = Math.abs(side.value) > 0.5 && Math.sign(side.value) !== Math.sign(v) && Math.abs(v) >= 0.25
         if (!coin && !thin && !split) return null
         const name = (t: number) => analysis.teamById[t]?.name ?? `#${t}`
         const line = dealSummary(deal, side.rosterId, name)
-        const why = coin ? `About ${pct(odds!)} ${oddsLabel(many) === 'All say yes' ? 'everyone says' : 'they say'} yes. Could go either way.` : thin ? `${fmtSigned(v, 1)} pts/wk barely moves your lineup.` : `It ${v > 0 ? 'helps your lineup but costs trade value' : 'gains trade value but costs your lineup'}.`
+        const phrase = odds != null ? oddsPhrase(idx(odds)) : ''
+        const why = caveat ? caveat : thin ? `${fmtSigned(v, 1)} pts/wk barely moves your lineup.` : `It ${v > 0 ? 'helps your lineup but costs trade value' : 'gains trade value but costs your lineup'}.`
         const prompt = coin
-          ? `Should I send this trade (${line})? It's ${fmtSigned(v, 1)} pts/wk for me and about ${pct(odds!)} they say yes. What would get it over the line?`
-          : `Is this trade worth making (${line})? It's ${fmtSigned(v, 1)} pts/wk for my lineup and ${fmtSigned(side.value, 1)} in trade value${odds != null ? `, ${pct(odds)} they say yes` : ''}.`
+          ? `Should I send this trade (${line})? It's ${fmtSigned(v, 1)} pts/wk for me and ${phrase}. What would get it over the line?`
+          : `Is this trade worth making (${line})? It's ${fmtSigned(v, 1)} pts/wk for my lineup and ${fmtSigned(side.value, 1)} in trade value${odds != null ? `, and ${phrase}` : ''}.`
         return (
           <div className="mt-2.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 border-t border-ff-line/70 pt-2.5">
             <span className="min-w-0 text-[11.5px] text-ff-text2">{why}</span>
@@ -809,7 +816,7 @@ const SideCard = ({
   const left = faab?.remaining[side.rosterId] ?? 0
   const tone = toneOf(side.net.mid)
   const nameOf = (t: number) => (t === me ? 'You' : (analysis.teamById[t]?.name ?? ''))
-  const band = accept ? bandTone(accept.band) : 'neutral'
+  const band: Tone = accept ? oddsLabel(accept.index).tone : 'neutral'
   const take = (id: string) => update((d) => ({ ...d, moves: d.moves.filter((m) => m.player !== id) }))
   const faabTo = out?.to ?? others[0]
   // What comes in, FAAB by who pays it (in a bigger deal it can come from more than one team).
@@ -840,9 +847,7 @@ const SideCard = ({
         <div className={cx('border-b px-3 py-2', WASH[band])}>
           <div className="flex items-baseline justify-between gap-2">
             <span className="ff-label">Would they?</span>
-            <span className={cx('num text-[14px] font-medium', TEXT[band])}>
-              {accept.index}% · {accept.band}
-            </span>
+            <OddsWord index={accept.index} className="text-[14px]" />
           </div>
           {accept.signals[0] && (
             <p className="mt-0.5 text-[11.5px] leading-snug text-ff-text2">
@@ -1273,7 +1278,7 @@ const TradeBuilder = ({
     said.current =
       v == null
         ? ''
-        : `${deal.moves.length} moving. ${fmtSigned(v, 1)} points a week for you.${pricing.odds != null ? ` ${oddsLabel(many)} ${pct(pricing.odds)}.` : ''}`
+        : `${deal.moves.length} moving. ${fmtSigned(v, 1)} points a week for you.${pricing.odds != null ? ` ${oddsHead(many)} ${oddsLabelOf(pricing.odds).label}.` : ''}`
   }
   const live = (
     <p role="status" className="sr-only">
@@ -1353,9 +1358,8 @@ const TradeBuilder = ({
           <span className={cx('min-w-0 flex-1 truncate text-right font-mono text-[11px] text-ff-muted', reviewAction && 'max-[359px]:hidden')}>
             {pricing.odds != null && (
               <>
-                <span className={cx(reviewAction && 'max-md:hidden')}>{oddsLabel(many).toLowerCase()} </span>
-                <span className={cx('num text-[12.5px]', TEXT[oddsTone(pricing.odds)])}>{pct(pricing.odds)}</span>
-                {reviewAction && <span className="md:hidden"> yes</span>}
+                <span className={cx(reviewAction && 'max-md:hidden')}>{oddsHead(many).toLowerCase()} </span>
+                <OddsWord index={idx(pricing.odds)} className="text-[12.5px] font-sans" />
               </>
             )}
           </span>

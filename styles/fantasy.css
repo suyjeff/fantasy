@@ -25,6 +25,8 @@
   --ff-pos: 10 122 58;
   --ff-neg: 200 46 46;
   --ff-warn: 150 96 0;
+  /* The odds scale's middle ("Possible"): lib/themes.ts midInk for the default theme. */
+  --ff-mid: 77 80 0;
   --ff-s1: 42 120 214;
   --ff-s2: 235 104 52;
   --ff-s3: 27 175 122;
@@ -245,6 +247,7 @@ html.ff-page body {
     --ff-pos: 46 196 112;
     --ff-neg: 244 102 102;
     --ff-warn: 232 172 60;
+    --ff-mid: 170 186 47;
     --ff-s1: 57 135 229;
     --ff-s2: 217 89 38;
     --ff-s3: 25 158 112;

@@ -151,8 +151,8 @@ describe('lopsided offers', () => {
   it('reads a cut candidate for nothing as merely unlikely', () => {
     const r = read(idea([], ['vaki']))
     expect(r.tier).toBe('overpay')
-    expect(r.index).toBeGreaterThan(5)
-    expect(r.index).toBeLessThanOrEqual(15)
+    expect(r.index).toBeGreaterThanOrEqual(10)
+    expect(r.index).toBeLessThanOrEqual(20)
     expect(r.band).toBe('long shot')
     expect(r.reasons).toContain('nothing back for Vaki, a cut candidate')
   })
@@ -252,7 +252,10 @@ describe('FAAB in a lopsided offer', () => {
       problems: [],
     })
     const deal: DealRead = { sides: [side(2, ['brown'], ['hubbard'], 1, -card.faab!, -0.5), side(1, ['hubbard'], ['brown'], 0.4, card.faab!, 0.5)], valid: true, weeks: [] }
-    const builder = acceptOf(deal, 2, (i) => read(i)).accept[1]
+    const asked: (boolean | undefined)[] = []
+    const builder = acceptOf(deal, 2, (i, graded) => (asked.push(graded), read(i))).accept[1]
+    // The read with your grades applied, the one the card shows, never the bare one a new grade is measured against.
+    expect(asked).toEqual([true])
     expect(builder.logit).toBeCloseTo(card.logit, 9)
     expect(builder.index).toBe(card.index)
     expect(builder.tier).toBe(card.tier)
@@ -314,7 +317,7 @@ describe('keeping the tiers', () => {
     const posOf = () => 'WR'
     expect(applyLessons(r, idea([], ['doubs']), lessons, names, posOf).index).toBeLessThanOrEqual(1)
     const graded = { ...lessons, grades: { '1|>doubs': { partnerId: 1, give: [], get: ['doubs'], grade: 'yes' as const, x: r.logit, ask: r.perceivedAsk, at: 0 } } }
-    expect(applyLessons(r, idea([], ['doubs']), graded, names, posOf).index).toBe(75)
+    expect(applyLessons(r, idea([], ['doubs']), graded, names, posOf).index).toBe(65)
   })
 
   it('learns nothing about a manager from a grade on a read its tier capped', () => {
@@ -338,7 +341,20 @@ describe('keeping the tiers', () => {
   })
 
   it('names the band by the index alone, the same everywhere', () => {
-    expect([0, 4, 5, 34, 35, 59, 60].map(bandOf)).toEqual(['no chance', 'no chance', 'long shot', 'long shot', 'possible', 'possible', 'likely'])
+    expect([0, 2, 3, 9, 10, 24, 25, 49, 50, 69, 70, 100].map(bandOf)).toEqual([
+      'no chance',
+      'no chance',
+      'unrealistic',
+      'unrealistic',
+      'long shot',
+      'long shot',
+      'possible',
+      'possible',
+      'likely',
+      'likely',
+      'very likely',
+      'very likely',
+    ])
   })
 
   it('reads nothing asked of them as fair', () => {

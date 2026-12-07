@@ -169,7 +169,7 @@ describe('assistant tools: answers', () => {
     expect(r.ok).toBe(true)
     expect(r.text).toMatch(/gets Puka Nacua \(WR, [\d.]+\/wk ROS, IR/)
     expect(r.text).toMatch(/Waiver Wolves lineup: −[\d.]+ pts\/wk/)
-    expect(r.text).toMatch(/Accept odds: \d+\/100 \((no chance|long shot|possible|likely)\)/)
+    expect(r.text).toMatch(/Accept odds: (No chance|Unrealistic|Long shot|Possible|Likely|Very likely) \(\d+\/100\)/)
     expect(r.text).toMatch(/Playoff odds: Waiver Wolves \d+%→\d+% \(−\d+ pts\)/)
     const kinds = r.cards!.map((c) => c.kind)
     expect(kinds).toEqual(['trade', 'odds'])

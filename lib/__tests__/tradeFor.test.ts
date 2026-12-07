@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { acceptRead } from '../behavior'
+import { acceptRead, bandOf } from '../behavior'
 import { readDeal, rostersOf } from '../deal'
 import { tradeForIdeas } from '../search'
 import {
@@ -41,7 +41,7 @@ const idea = (give: string[], o: Partial<TradeIdea> = {}): TradeIdea => ({
   perWeek: [],
   ...o,
 })
-const read = (index: number, o: Partial<TradeForRead> = {}): TradeForRead => ({ index, band: index >= 60 ? 'likely' : index >= 35 ? 'possible' : index >= 5 ? 'long shot' : 'no chance', tier: 'fair', signals: [], ...o })
+const read = (index: number, o: Partial<TradeForRead> = {}): TradeForRead => ({ index, band: bandOf(index), tier: 'fair', signals: [], ...o })
 const opt = (give: string[], index: number, o: Partial<TradeIdea> = {}, r: Partial<TradeForRead> = {}): TradeForOption => ({ idea: idea(give, o), read: read(index, r) })
 const gives = (p: { idea: TradeIdea }) => p.idea.give.join('+')
 
@@ -77,7 +77,7 @@ describe('trade for him: picking three', () => {
     const plan = pickTradeFor([
       opt(['a'], 80, { myGain: 2.5, theirGain: 0.8, mutual: 0.8 }),
       opt(['b'], 40, { myGain: 1, theirGain: 0.1, mutual: 0.1 }),
-      opt(['c'], 20, { myGain: 0.8, theirGain: 0.5, mutual: 0.5 }),
+      opt(['c'], 28, { myGain: 0.8, theirGain: 0.5, mutual: 0.5 }),
     ])
     expect(plan.picks.map(gives)).toEqual(['a', 'c', 'b'])
     expect(plan.picks[0].roles).toEqual(['likeliest', 'value'])
@@ -89,8 +89,8 @@ describe('trade for him: picking three', () => {
     const plan = pickTradeFor([
       opt(['a', 'b'], 85, { myGain: -0.4, theirGain: 2, mutual: -0.4 }),
       opt(['c'], 50, { myGain: 0.6, theirGain: 0.5, mutual: 0.5 }),
-      opt(['d'], 7, { myGain: 4, theirGain: -2, mutual: -2 }),
-      opt(['e'], 20, { myGain: 2, theirGain: 0.1, mutual: 0.1 }),
+      opt(['d'], 12, { myGain: 4, theirGain: -2, mutual: -2 }),
+      opt(['e'], 30, { myGain: 2, theirGain: 0.1, mutual: 0.1 }),
     ])
     expect(plan.picks.map(gives)).toEqual(['c', 'e', 'a+b'])
     expect(plan.picks.map((p) => p.roles[0])).toEqual(['likeliest', 'value', 'consolidate'])
@@ -116,6 +116,11 @@ describe('trade for him: picking three', () => {
     expect(pickTradeFor([opt(['a'], 1, {}, { tier: 'nonsense' }), opt(['b'], 2, {}, { tier: 'lopsided' })]).empty).toBe('short')
     expect(pickTradeFor([opt(['a'], 50, { myGain: -1.2 }), opt(['b'], 1, { myGain: -2 }, { tier: 'lopsided' })]).empty).toBe('costs-you')
     expect(pickTradeFor([opt(['a'], 2, { myGain: 1 }), opt(['b'], 4, { myGain: 0.2 })]).empty).toBe('long-shots')
+    // A package that costs your lineup is a real chance: "none is even a long shot" would be false, so it says which.
+    expect(pickTradeFor([opt(['a'], 2, { myGain: 1 }), opt(['b'], 40, { myGain: -1.5 })]).empty).toBe('chance-costs-you')
+    // Long-shots only when nothing that spares your lineup, nor anything else they would read as fair, reaches one.
+    expect(pickTradeFor([opt(['a'], 9, { myGain: 1 }), opt(['b'], 9, { myGain: -1.5 })]).empty).toBe('long-shots')
+    
   })
 
   it('writes each pick a reason for the job it was picked for', () => {
@@ -233,12 +238,12 @@ describe('trade for him: words that leave the sheet', () => {
   it('asks Assistant GM to pick among the offers, FAAB and labels included', () => {
     const plan = pickTradeFor([opt(['a'], 70, { myGain: 2, theirGain: 1, mutual: 1 }, { faab: 4 }), opt(['b'], 30, { myGain: 0.6, theirGain: 0.2, mutual: 0.2 })])
     expect(pickPrompt('Ty', 'Team X', plan, nm)).toBe(
-      'Which offer for Ty should I send Team X? 1) Al + $4 FAAB (likeliest and best for you: 70% they accept, +2.0/wk for me); 2) Bo (most even: 30% they accept, +0.6/wk for me).',
+      'Which offer for Ty should I send Team X? 1) Al + $4 FAAB (likeliest and best for you: very likely they accept, +2.0/wk for me); 2) Bo (most even: possible they accept, +0.6/wk for me).',
     )
   })
 
   it('asks how to get him, with the reason there is no offer, in your own words', () => {
-    const kinds: TradeForEmpty[] = ['none', 'ruled-out', 'short', 'costs-you', 'long-shots']
+    const kinds: TradeForEmpty[] = ['none', 'ruled-out', 'short', 'costs-you', 'chance-costs-you', 'long-shots']
     for (const empty of kinds) {
       const q = pickPrompt('Ty', 'Team X', { picks: [], empty }, nm)
       expect(q).toBe(`How could I get Ty from Team X? ${EMPTY_TEXT[empty].me('Team X')}`)
@@ -250,11 +255,11 @@ describe('trade for him: words that leave the sheet', () => {
   })
 
   it('says why fewer than three offers show in the terms of the filter', () => {
-    expect(fewerNote(1, 55, 'Team X')).toBe('Only one of the 55 offers priced reads as fair to Team X, has a real chance (5 in 100 or better) and doesn’t cost your lineup more than 0.5/wk.')
-    expect(fewerNote(2, 55, 'Team X')).toBe('Only two of the 55 offers priced read as fair to Team X, have a real chance (5 in 100 or better) and don’t cost your lineup more than 0.5/wk.')
-    // The numbers in the note are isViable's.
-    expect(isViable(opt(['a'], 5, { myGain: -0.49 }))).toBe(true)
-    expect(isViable(opt(['a'], 4, { myGain: 1 }))).toBe(false)
+    expect(fewerNote(1, 55, 'Team X')).toBe('Only one of the 55 offers priced reads as fair to Team X, is at least a long shot and doesn’t cost your lineup more than 0.5/wk.')
+    expect(fewerNote(2, 55, 'Team X')).toBe('Only two of the 55 offers priced read as fair to Team X, are at least long shots and don’t cost your lineup more than 0.5/wk.')
+    // The words in the note are isViable's: a long shot (10 in 100) is the least shown.
+    expect(isViable(opt(['a'], 10, { myGain: -0.49 }))).toBe(true)
+    expect(isViable(opt(['a'], 9, { myGain: 1 }))).toBe(false)
     expect(isViable(opt(['a'], 50, { myGain: -0.5 }))).toBe(false)
   })
 })

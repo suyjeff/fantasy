@@ -16,7 +16,7 @@ import PowerView from '../components/views/PowerView'
 import TeamsView from '../components/views/TeamsView'
 import WaiversView from '../components/views/WaiversView'
 import TradesView from '../components/views/TradesView'
-import type { AcceptRead } from '../lib/behavior'
+import { managerTerms, type AcceptRead } from '../lib/behavior'
 import { applyLessons, ideaKey, learn, loadGrades, saveGrades, type GradeRecord, type Grades } from '../lib/grades'
 import { useSharedPrior } from '../lib/sharedGrades'
 import type { TradeIdea } from '../lib/trades'
@@ -244,25 +244,6 @@ const FantasyPage = () => {
   const gradeMap = editedGrades && editedGrades.key === leagueKey ? editedGrades.g : storedGrades
   // Everyone else's grades in this league, when sharing is set up; null otherwise.
   const sharedPrior = useSharedPrior(leagueKey)
-  const grades = useMemo(() => {
-    const players = loaded?.players ?? {}
-    const posOf = (id: string) => players[id]?.pos
-    const name = (id: string) => players[id]?.name ?? id
-    const lessons = learn(gradeMap, posOf, sharedPrior)
-    return {
-      all: gradeMap,
-      lessons,
-      set: (idea: TradeIdea, rec: Omit<GradeRecord, 'partnerId' | 'give' | 'get' | 'at'> | null) => {
-        const next = { ...gradeMap }
-        const k = ideaKey(idea)
-        if (rec) next[k] = { ...rec, partnerId: idea.partnerId, give: idea.give, get: idea.get, at: Date.now() }
-        else delete next[k]
-        if (leagueKey) saveGrades(leagueKey, next)
-        setEditedGrades({ key: leagueKey, g: next })
-      },
-      apply: (read: AcceptRead, idea: TradeIdea) => applyLessons(read, idea, lessons, name, posOf),
-    }
-  }, [gradeMap, leagueKey, loaded?.players, sharedPrior])
   // Everything but the composite ranking depends on the data and the value model;
   // weights only re-rank. Models and the trade search key on the core, so moving
   // a weight slider never reruns the season simulation or the backtest.
@@ -276,6 +257,28 @@ const FantasyPage = () => {
   const analysis = useMemo(() => (core && prefs ? withWeights(core, prefs.weights) : null), [core, prefs?.weights]) // eslint-disable-line react-hooks/exhaustive-deps
   const history = useMemo(() => (loaded && coreLoaded ? buildHistory(loaded, coreLoaded) : null), [loaded, coreLoaded])
   const models = useMemo(() => (data && core && history ? buildModels(data, core, history) : null), [data, core, history])
+  // Your grades, learned once the league's behaviour is known (a grade from an older read is re-taken against it).
+  const grades = useMemo(() => {
+    const players = loaded?.players ?? {}
+    const posOf = (id: string) => players[id]?.pos
+    const name = (id: string) => players[id]?.name ?? id
+    // Who each manager is now, for grades from an older read (lib/grades gradedX).
+    const behavior = models?.behavior
+    const lessons = learn(gradeMap, posOf, sharedPrior, behavior ? (id) => managerTerms(behavior.teams[id]) : undefined)
+    return {
+      all: gradeMap,
+      lessons,
+      set: (idea: TradeIdea, rec: Omit<GradeRecord, 'partnerId' | 'give' | 'get' | 'at'> | null) => {
+        const next = { ...gradeMap }
+        const k = ideaKey(idea)
+        if (rec) next[k] = { ...rec, partnerId: idea.partnerId, give: idea.give, get: idea.get, at: Date.now() }
+        else delete next[k]
+        if (leagueKey) saveGrades(leagueKey, next)
+        setEditedGrades({ key: leagueKey, g: next })
+      },
+      apply: (read: AcceptRead, idea: TradeIdea) => applyLessons(read, idea, lessons, name, posOf),
+    }
+  }, [gradeMap, leagueKey, loaded?.players, sharedPrior, models?.behavior])
   // What Assistant GM reads, and its button for every page header (kept steady, so headers don't re-render for it).
   const asgmLeague = useMemo(() => (data && analysis && models ? { data, analysis, models } : null), [data, analysis, models])
   const goGm = useCallback(() => route.go('gm'), [route.go]) // eslint-disable-line react-hooks/exhaustive-deps

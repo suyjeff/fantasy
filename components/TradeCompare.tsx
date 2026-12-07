@@ -1,6 +1,6 @@
 import React, { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
-import { oddsTone, type AcceptRead } from '../lib/behavior'
-import { bestOf, slotLetter, staleFaab, staleMoves, verdictText, type CompareItem } from '../lib/compare'
+import type { AcceptRead } from '../lib/behavior'
+import { bestOdds, bestOf, slotLetter, staleFaab, staleMoves, verdictText, type CompareItem } from '../lib/compare'
 import { rostersOf, type Deal, type DealFaab, type DealMove, type DealRead, type DealSide } from '../lib/deal'
 import type { Leverage, TradeSides } from '../lib/forecast'
 import { isWaiverFill, makeLineupEval } from '../lib/trades'
@@ -14,7 +14,7 @@ import { Disclosure } from './Disclosure'
 import { BuildIcon, ChevronIcon, TradeIcon } from './icons'
 import { SlotKey, useCompare } from './useCompare'
 import { ShareTradeButton } from './TradeShare'
-import { Avatar, Button, Chip, PlayerAvatar, cx, fmt, fmtSigned, isOut, pct, usePhone } from './ui'
+import { Avatar, Button, Chip, OddsWord, PlayerAvatar, cx, fmt, fmtSigned, isOut, pct, usePhone } from './ui'
 
 // The Compare tab: up to four trades side by side, to answer "which of these should I make?". A sentence first (the
 // verdict), then one column per trade, each row a measure with the best of it marked, then the trades' lineup gain
@@ -41,7 +41,7 @@ type Col = {
   two: boolean
 }
 
-// Warn is for the odds alone: a "possible" deal reads amber here as on the trade cards and in the builder.
+// Warn is a caution (a questionable player, a one-week fix); the odds take their band's own colour (OddsWord), as on the trade cards.
 type Tone = 'pos' | 'neg' | 'warn' | 'neutral'
 const toneOf = (v: number, edge = 0.25): Tone => (v > edge ? 'pos' : v < -edge ? 'neg' : 'neutral')
 const TEXT: Record<Tone, string> = {
@@ -431,11 +431,7 @@ const CompareView = ({ onSuggested }: { onSuggested: () => void }) => {
       0.1,
     ),
     consensus: bestOf(cols.map(consensusOf), 'high', 0.1),
-    odds: bestOf(
-      cols.map((col) => (usable(col) ? col.odds : null)),
-      'high',
-      0.02,
-    ),
+    odds: bestOdds(cols.map((col) => (usable(col) ? col.odds : null))),
   }
   const verdict = verdictText(
     cols.map((col) => ({
@@ -710,11 +706,15 @@ const CompareView = ({ onSuggested }: { onSuggested: () => void }) => {
         if (wait) return wait
         if (col.odds == null) return <Dash sub="–" />
         const a = Object.values(col.accept)
-        const band = col.two && a[0] ? a[0].band : `${a.length} teams`
         const why = a[0]?.signals[0]?.text
         return (
           <>
-            <Figure value={pct(col.odds)} tone={oddsTone(col.odds)} best={best.odds.includes(i) ? 'likeliest' : null} sub={band} />
+            {/* The chance in words, as on the trade cards; with more than one other team, that every one says yes. */}
+            <span className="block whitespace-nowrap leading-6">
+              <OddsWord index={Math.round(col.odds * 100)} className="text-[16px]" />
+              {best.odds.includes(i) && <Best word="likeliest" />}
+            </span>
+            {!(col.two && a[0]) && <span className="block font-mono text-[10.5px] text-ff-muted">all {a.length} teams</span>}
             {why && <span className="mt-0.5 block text-[11px] leading-snug text-ff-text2">{why}</span>}
           </>
         )

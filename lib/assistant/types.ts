@@ -28,7 +28,7 @@ export type AsgmOpen = { prompt?: string; context?: AsgmContext; send?: boolean 
 export type AsgmCard =
   | { kind: 'players'; title: string; rows: { id: string; note?: string; value?: string; tone?: 'good' | 'bad' | 'neutral' }[] }
   | { kind: 'lineup'; title: string; rosterId: number; week: number; changes: { out: string; in: string; slot: string; gain: number }[]; total: { before: number; after: number } }
-  | { kind: 'trade'; title: string; deal: Deal; verdict?: string }
+  | { kind: 'trade'; title: string; deal: Deal; verdict?: string; /** Their accept index (lib/behavior), shown as its word. */ odds?: number }
   | { kind: 'odds'; title: string; rows: { label: string; before?: number; after: number }[] }
   | { kind: 'waivers'; title: string; rows: { add: string; drop?: string; bid?: number; note?: string }[] }
   | { kind: 'compare'; title: string; ids: string[] }

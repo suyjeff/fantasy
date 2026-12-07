@@ -1,5 +1,5 @@
 import { describe, expect, it, beforeEach } from 'vitest'
-import { blocks, nameIndex, plain, spans } from '../../components/assistant/text'
+import { blocks, cardVerdict, nameIndex, plain, spans } from '../../components/assistant/text'
 import { matchupTitle } from '../waivers'
 import { bound, convoFrom, loadBook, nextUtcMidnight, saveBook, MAX_MESSAGES } from '../../components/assistant/store'
 import { sectionContext } from '../../components/assistant/contexts'
@@ -146,5 +146,17 @@ describe('Assistant GM page context', () => {
   })
   it('has none on its own page', () => {
     expect(sectionContext('gm', null, analysis, 11)).toBeNull()
+  })
+})
+
+describe('a trade card\'s verdict, saved before the odds became words', () => {
+  it('takes a trailing percentage off and keeps it as the odds the card says in a word', () => {
+    expect(cardVerdict('+1.2 pts/wk for you, 64% accept', undefined)).toEqual({ text: '+1.2 pts/wk for you', odds: 64 })
+    expect(cardVerdict('−4.2 pts/wk for you, 15% they accept (long shot)', undefined)).toEqual({ text: '−4.2 pts/wk for you', odds: 15 })
+    expect(cardVerdict('Fair, and it fills your flex. About 64% they take it.', undefined)).toEqual({ text: 'Fair, and it fills your flex', odds: 64 })
+    // A new card: words in the text, the index beside it; and the odds with no verdict at all still show.
+    expect(cardVerdict('+1.2 pts/wk for you', 70)).toEqual({ text: '+1.2 pts/wk for you', odds: 70 })
+    expect(cardVerdict(undefined, 30)).toEqual({ text: null, odds: 30 })
+    expect(cardVerdict('Playoff odds up 4%', undefined)).toEqual({ text: 'Playoff odds up 4%', odds: null })
   })
 })

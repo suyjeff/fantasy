@@ -4,8 +4,12 @@ import { gradeSnapshots, loadSnapshots, MARKET_WEIGHT, MEDIAN_TO_MEAN } from '..
 import { useFantasy } from '../FantasyContext'
 import { MONKE } from '../Shell'
 import { surname } from '../../lib/scout'
-import { Badge, N, Num, Panel, Sentences, Stat, StatGrid, Table, cx, fmt, fmtSigned, simOdds, pct } from '../ui'
+import { Badge, N, Num, OddsWord, Panel, Sentences, Stat, StatGrid, Table, cx, fmt, fmtSigned, simOdds, pct } from '../ui'
 import { ChevronIcon } from '../icons'
+import { ACCEPT, ODDS_SCALE, TIER_CAP } from '../../lib/behavior'
+
+/** A weight as the table writes it: two places, no sign. */
+const f2 = (v: number) => Math.abs(v).toFixed(2)
 
 // ---------- Overview ----------
 
@@ -642,7 +646,21 @@ export const BehaviorTab = () => {
             rowKey={(t) => t.rosterId}
             rowClass={(t) => (t.rosterId === analysis.myRosterId ? 'ff-mine' : '')}
             columns={[
-              { key: 't', label: 'Team', sticky: true, render: (t) => <span className="text-ff-text">{t.name}</span> },
+              {
+                key: 't',
+                label: 'Team',
+                sticky: true,
+                render: (t) => (
+                  <span className="text-ff-text">
+                    {t.name}
+                    {b.teams[t.rosterId].dormant && (
+                      <Badge tone="neg" title="Next to no roster moves, or none in weeks: the yes-odds count them as checked out" className="ml-1.5">
+                        checked out
+                      </Badge>
+                    )}
+                  </span>
+                ),
+              },
               { key: 'm', label: 'Moves', align: 'right', sort: (t) => b.teams[t.rosterId].moves, render: (t) => b.teams[t.rosterId].moves },
               {
                 key: 'e',
@@ -705,23 +723,39 @@ export const BehaviorTab = () => {
       <Panel title="Yes-odds weights · judgement, not fit">
         <div className="grid grid-cols-1 gap-x-6 gap-y-1 font-mono text-[11.5px] text-ff-text2 sm:grid-cols-2">
           {[
-            ['their lineup gain', '+0.90 per pt/wk'],
-            ['perceived overpay (consensus)', '−0.45 per pt/wk'],
-            ['perceived bargain for them', '+0.10 per pt/wk, cap 2'],
-            ['engagement (least → most)', '−0.40 → +0.40'],
-            ['trades on record', '+0.25 each, cap 3'],
-            ['has traded with you', '+0.30'],
-            ['each player past 1-for-1', '−0.15'],
+            ['their lineup gain', `+${f2(ACCEPT.gain.per)} per pt/wk, cap ${ACCEPT.gain.max}`],
+            ['their lineup loss', `−${f2(ACCEPT.loss.per)} per pt/wk, cap ${ACCEPT.loss.max}`],
+            ['perceived overpay (consensus)', `−${f2(ACCEPT.give)} per pt/wk`],
+            ['perceived bargain for them', `+${f2(ACCEPT.win.per)} per pt/wk, cap ${ACCEPT.win.max}`],
+            ['clear overpay (tier)', `−${f2(ACCEPT.overpay.step)}, −${f2(ACCEPT.overpay.per)} per pt/wk past`],
+            ['engagement (least → most)', `−${f2(ACCEPT.engagement / 2)} → +${f2(ACCEPT.engagement / 2)}`],
+            ['checked out (by the log)', `−${f2(ACCEPT.dormant)}`],
+            ['trades on record', `+${f2(ACCEPT.history.per)} each, cap ${ACCEPT.history.max}; none −${f2(-ACCEPT.history.none)}`],
+            ['has traded with you', `+${f2(ACCEPT.partner)}`],
+            ['each player past 1-for-1', `−${f2(ACCEPT.body)}`],
+            ['most an index reads', `fair ${Math.round(ACCEPT.ceiling * 100)} · overpay ${Math.round(TIER_CAP.overpay * 100)} · lopsided ${Math.round(TIER_CAP.lopsided * 100)} · nonsense ${Math.round(TIER_CAP.nonsense * 100)}`],
             ['index', 'logistic → 0–100'],
           ].map(([k, v]) => (
             <div key={k} className="flex justify-between gap-3 border-b border-dotted border-ff-line py-1">
               <span className="text-ff-muted">{k}</span>
-              <span>{v}</span>
+              <span className="text-right">{v}</span>
             </div>
           ))}
         </div>
+        {/* How the index is said everywhere: the band's word in its colour. */}
+        <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[12px]">
+          {ODDS_SCALE.map((b, i) => (
+            <span key={b.band} className="whitespace-nowrap">
+              <OddsWord index={b.min} title={null} />
+              <span className="num ml-1 text-ff-muted">
+                {b.min}
+                {i < ODDS_SCALE.length - 1 ? `–${ODDS_SCALE[i + 1].min - 1}` : '+'}
+              </span>
+            </span>
+          ))}
+        </div>
         <p className="mt-2 text-[12px] leading-relaxed text-ff-text2">
-          One league has too few trades to fit, so these are set by hand and kept small. The index ranks offers; it isn&apos;t a probability. Consensus weighs heavily because managers judge offers by public rankings.
+          One league has too few trades to fit, so these are set by hand and kept small, and tuned so the words above mean what they say on the offers the app makes. The index sorts offers; every card says it as a word. Consensus weighs heavily because managers judge offers by public rankings.
         </p>
       </Panel>
     </div>

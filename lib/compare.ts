@@ -5,6 +5,7 @@
 // deal whose players have since moved (a trade, a cut) is out of date, and says so, rather than being priced as if
 // they had not.
 
+import { oddsLabelOf } from './behavior'
 import { dealActive, dealKey, type Deal, type DealFaab, type DealMove } from './deal'
 
 export const MAX_COMPARE = 4
@@ -161,6 +162,20 @@ export const bestOf = (values: (number | null | undefined)[], better: 'high' | '
   return best.length === known.length ? [] : best
 }
 
+/**
+ * Which trades are likeliest to be accepted, by the word the cards show (lib/behavior oddsLabel): every one in the
+ * top one's band, since two "likely" trades are not told apart by a point or two of index. None when every known one
+ * shares the band, or when the best is still "unrealistic" or "no chance": none of them is likely to be accepted.
+ */
+export const bestOdds = (values: (number | null | undefined)[]): number[] => {
+  const known = values.map((v, i) => [v, i] as const).filter((x): x is readonly [number, number] => isNum(x[0]))
+  if (known.length < 2) return []
+  const top = oddsLabelOf(Math.max(...known.map(([v]) => v))).band
+  if (top === 'no chance' || top === 'unrealistic') return []
+  const best = known.filter(([v]) => oddsLabelOf(v).band === top).map(([, i]) => i)
+  return best.length === known.length ? [] : best
+}
+
 export type VerdictCol = {
   /** "Trade A". */
   label: string
@@ -188,12 +203,16 @@ const names = (cols: VerdictCol[], idx: number[]) => {
 }
 const verb = (idx: number[], one: string, many: string) => (idx.length === 1 ? one : many)
 const signed = (v: number, d = 1) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toFixed(d)}`
-const pctOf = (p: number) => `${Math.round(p * 100)}%`
+/** A chance to accept as the cards say it, in a sentence: "likely", "a long shot". */
+const oddsOf = (p: number) => {
+  const w = oddsLabelOf(p).label.toLowerCase()
+  return w === 'long shot' ? 'a long shot' : w
+}
 
 /**
  * The comparison in a sentence, read first: which trade does most for your lineup, which is likeliest to be accepted,
  * and (when it is a third trade) which does most for your playoff odds. "Trade B adds the most this season (+3.1/wk);
- * Trade A is likeliest to be accepted (41%)."
+ * Trade A is likeliest to be accepted (possible)." Odds are compared by their words (bestOdds).
  */
 export const verdictText = (cols: VerdictCol[]): string => {
   const live = cols.map((c, i) => [c, i] as const).filter(([c]) => !c.out)
@@ -209,7 +228,7 @@ export const verdictText = (cols: VerdictCol[]): string => {
   }
   if (cols.length === 1) {
     const c = cols[0]
-    const odds = c.odds != null ? `, ${pctOf(c.odds)} to be accepted` : ''
+    const odds = c.odds != null ? `; their odds: ${oddsOf(c.odds)}` : ''
     return `${c.label}: ${signed(c.lineup!)}/wk for your lineup${odds}. Add another trade to compare it with.`
   }
   // Best by each measure, among the trades that can be made. Ties within 0.1/wk (or 2 points of odds) share it.
@@ -224,7 +243,10 @@ export const verdictText = (cols: VerdictCol[]): string => {
     }
   }
   const gain = pick((c) => c.lineup, 0.1)
-  const yes = pick((c) => c.odds, 0.02)
+  // Likeliest by the word, not the index: trades in the same band tie, and a best that is still unrealistic names none.
+  const oddsVals = cols.map((c) => (c.out || c.unpriced ? null : c.odds))
+  const yesIdx = bestOdds(oddsVals)
+  const yes = { idx: yesIdx, top: yesIdx.length ? oddsVals[yesIdx[0]]! : null }
   const po = pick((c) => c.playoffs, 0.0025)
   const parts: string[] = []
   // The trades the measures compare: those that can be made and priced.
@@ -237,9 +259,9 @@ export const verdictText = (cols: VerdictCol[]): string => {
         : `${names(cols, gain.idx)} ${verb(gain.idx, 'adds', 'add')} the most this season (${signed(gain.top)}/wk)`,
     )
   const sameAs = (a: number[], b: number[]) => a.length === b.length && a.every((i) => b.includes(i))
-  if (yes.top != null && yes.idx.length < all) {
-    if (sameAs(yes.idx, gain.idx) && parts.length) parts[0] += ` and ${verb(yes.idx, 'is', 'are')} likeliest to be accepted (${pctOf(yes.top)})`
-    else parts.push(`${names(cols, yes.idx)} ${verb(yes.idx, 'is', 'are')} likeliest to be accepted (${pctOf(yes.top)})`)
+  if (yes.top != null) {
+    if (sameAs(yes.idx, gain.idx) && parts.length) parts[0] += ` and ${verb(yes.idx, 'is', 'are')} likeliest to be accepted (${oddsOf(yes.top)})`
+    else parts.push(`${names(cols, yes.idx)} ${verb(yes.idx, 'is', 'are')} likeliest to be accepted (${oddsOf(yes.top)})`)
   }
   // The playoff odds only when they point to a trade the other two do not name, and the change is worth a mention.
   if (po.top != null && po.top >= 0.005 && po.idx.length < all && !po.idx.some((i) => gain.idx.includes(i) || yes.idx.includes(i)))

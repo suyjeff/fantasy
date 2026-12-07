@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useId, useMemo, useState } from 'react'
 import type { Analysis } from '../lib/analysis'
-import { bandTone, type AcceptRead } from '../lib/behavior'
+import { ACCEPT_VERSION, oddsLabel, oddsTitle, type AcceptRead } from '../lib/behavior'
 import { leverageOf, leverageRun, type Forecast, type ForecastInput, type Leverage, type TradeSides } from '../lib/forecast'
 import { runSim } from '../lib/simRunner'
 import { applyTrade, type TradeIdea } from '../lib/trades'
@@ -17,7 +17,7 @@ import { formText } from '../lib/momentum'
 import { lastName } from '../lib/names'
 import { streakText } from '../lib/power'
 import { GRADE_LABEL, WHY_LABEL, ideaKey, type Grade, type GradeWhy } from '../lib/grades'
-import { Avatar, Badge, Button, Chip, Figure, PlayerAvatar, Segmented, WeekBars, cx, fmtSigned, isOut, pct } from './ui'
+import { Avatar, Badge, Button, Chip, Figure, OddsMeter, OddsWord, PlayerAvatar, Segmented, WeekBars, cx, fmtSigned, isOut, pct } from './ui'
 
 export const SHAPE_LABEL: Record<TradeIdea['shape'], string> = {
   'one-for-one': 'Straight swap',
@@ -27,11 +27,12 @@ export const SHAPE_LABEL: Record<TradeIdea['shape'], string> = {
 }
 
 /** A cell's wash, by verdict: enough colour to tell the cells apart from each other and the page. */
-const WASH: Record<'pos' | 'neg' | 'warn' | 'none', string> = {
+const WASH: Record<'pos' | 'neg' | 'warn' | 'mid' | 'none', string> = {
   // An inset shadow lays the tint over the panel, not over the hairline grid behind it.
   pos: 'bg-ff-panel shadow-[inset_0_0_0_999px_rgb(var(--ff-pos)/0.07)]',
   neg: 'bg-ff-panel shadow-[inset_0_0_0_999px_rgb(var(--ff-neg)/0.06)]',
   warn: 'bg-ff-panel shadow-[inset_0_0_0_999px_rgb(var(--ff-warn)/0.08)]',
+  mid: 'bg-ff-panel shadow-[inset_0_0_0_999px_rgb(var(--ff-mid)/0.07)]',
   none: 'bg-ff-panel',
 }
 
@@ -195,9 +196,9 @@ const GradeBar = ({ idea, base, nm, posOf }: { idea: TradeIdea; base: AcceptRead
   const rec = grades.all[ideaKey(idea)]
   const pick = (g: Grade) =>
     // Picking the grade you already gave takes it back.
-    rec?.grade === g ? grades.set(idea, null) : grades.set(idea, { grade: g, x: base.logit, capped: base.capped || undefined, ask: base.perceivedAsk, v: PRICING_VERSION, why: g === 'yes' ? undefined : rec?.why, player: g === 'yes' ? undefined : rec?.player })
+    rec?.grade === g ? grades.set(idea, null) : grades.set(idea, { grade: g, x: base.logit, m: ACCEPT_VERSION, capped: base.capped || undefined, ask: base.perceivedAsk, v: PRICING_VERSION, why: g === 'yes' ? undefined : rec?.why, player: g === 'yes' ? undefined : rec?.player })
   const because = (why: GradeWhy, player?: string) =>
-    rec && grades.set(idea, { grade: rec.grade, x: rec.x, capped: rec.capped, ask: rec.ask, v: rec.v, ...(rec.why === why && rec.player === player ? {} : { why, player }) })
+    rec && grades.set(idea, { grade: rec.grade, x: rec.x, m: rec.m, capped: rec.capped, ask: rec.ask, v: rec.v, ...(rec.why === why && rec.player === player ? {} : { why, player }) })
   const givePos = [...new Set(idea.give.map(posOf).filter(Boolean))].join('/')
   const reasons: { why: GradeWhy; player?: string; label: string }[] = [
     ...idea.get.map((id) => ({ why: 'untouchable' as const, player: id, label: `won't move ${nm(id).split(' ').slice(-1)[0]}` })),
@@ -356,7 +357,8 @@ const TradeCard = ({
   if (lev && Math.abs(lev.partner.playoffs) >= 0.005) signals.push({ text: `their playoff odds ${pt(lev.partner.playoffs)}%`, tone: lev.partner.playoffs > 0 ? 'pos' : 'neg' })
   signals.push(...read.signals)
   const shown = open ? signals : signals.slice(0, 3)
-  const tone = bandTone(read.band)
+  // The chance in words, the cell washed in its band's colour.
+  const wash = oddsLabel(read.index).tone
   const playoffTone = lev && lev.me.playoffs > 0.002 ? 'pos' : lev && lev.me.playoffs < -0.002 ? 'neg' : undefined
 
   return (
@@ -459,14 +461,10 @@ const TradeCard = ({
             title="Change in your playoff odds"
           />
         </div>
-        <div className={cx('min-w-0 px-3 py-2.5', WASH[tone])} title={`${read.index}/100 to be accepted, from their gain, how it looks to them, and how often they trade`}>
-          <div className="ff-label">{read.graded ? 'You said' : 'Accepts'}</div>
-          <div className={cx('mt-1 text-[16px] font-medium leading-none', tone === 'pos' ? 'text-ff-pos' : tone === 'warn' ? 'text-ff-warn' : 'text-ff-neg')}>
-            {read.graded ? GRADE_LABEL[read.graded].toLowerCase() : read.band}
-          </div>
-          <span className="mt-2 block h-1 w-full max-w-[72px] bg-ff-text/10">
-            <span className={cx('block h-full', tone === 'pos' ? 'bg-ff-pos' : tone === 'warn' ? 'bg-ff-warn' : 'bg-ff-neg')} style={{ width: `${Math.max(4, read.index)}%` }} />
-          </span>
+        <div className={cx('min-w-0 px-3 py-2.5', WASH[wash])} title={`${oddsTitle(read.index)} to be accepted, from their gain, how it looks to them, and how often they trade`}>
+          <div className="ff-label">{read.graded ? 'You said' : 'Will they'}</div>
+          <OddsWord index={read.index} label={read.graded ? GRADE_LABEL[read.graded] : undefined} title={null} className="mt-1 block text-[15px] leading-tight" />
+          <OddsMeter index={read.index} className="mt-2 w-full max-w-[72px]" />
         </div>
       </div>
 
