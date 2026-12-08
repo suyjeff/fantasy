@@ -5,14 +5,14 @@
 // The odds are the average over thousands of these. A trace is one of them: any single season is unlikely, which is
 // the point. Locked results hold in both.
 
-import { isPlaceholderWeek, playOne, type Forecast, type ForecastInput, type SimInput } from './forecast'
+import { isPlaceholderWeek, playOne, type Forecast, type SimInput } from './forecast'
 
 /**
  * The simulation's input for the simulator: the forecast's own (lib/forecast Forecast.simInput: same model,
  * seasons and draws), with locked results and a chaos factor on the noise. Untouched, it reproduces the forecast's
  * odds exactly.
  */
-export const simInputFor = (_input: ForecastInput, f: Forecast, opts: { locks?: Record<string, number>; chaos?: number } = {}): SimInput => {
+export const simInputFor = (f: Forecast, opts: { locks?: Record<string, number>; chaos?: number } = {}): SimInput => {
   const k = opts.chaos ?? 1
   return { ...f.simInput, sigma: f.simInput.sigma * k, tau: f.simInput.tau * k, locks: opts.locks && Object.keys(opts.locks).length ? opts.locks : undefined }
 }

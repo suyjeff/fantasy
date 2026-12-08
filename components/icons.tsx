@@ -68,21 +68,20 @@ export const OpenIcon = ({ className, size }: { className?: string; size?: numbe
 )
 
 /**
- * A pane with its sidebar ruled off: the show and hide sidebar control. Drawn like the usual panel glyph (a square
- * window, one rule just left of centre) with a hairline stroke; `open` shades the sidebar side, so the same icon
- * says which state it is in and eases between them.
+ * The show and hide sidebar control: a window with its sidebar ruled off, the rule on a half-pixel like the frame so
+ * both are one device pixel. `open` shades the sidebar side, so the icon says which state it is in.
  */
 export const PanelIcon = ({ className, size = 16, open }: { className?: string; size?: number; open?: boolean }) => (
   <svg aria-hidden width={size} height={size} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1" strokeLinecap="round" strokeLinejoin="miter" className={cx('shrink-0', className)}>
     <path
-      d="M1.5 2.5H6v11H1.5Z"
+      d="M1.5 2.5H6.5v11H1.5Z"
       fill="currentColor"
       stroke="none"
       className="motion-safe:transition-opacity motion-safe:duration-ff-reveal motion-safe:ease-ff-out"
       style={{ opacity: open ? 0.22 : 0 }}
     />
     <rect x="1.5" y="2.5" width="13" height="11" />
-    <path d="M6 2.5v11" />
+    <path d="M6.5 2.5v11" />
   </svg>
 )
 
@@ -104,19 +103,29 @@ export const InfoIcon = ({ className, size }: { className?: string; size?: numbe
 )
 
 /**
- * Assistant GM's mark: a coach's headset, the band over the top, a square cup at each ear and the mic boom swung in
- * from the left cup to a solid capsule. Same 14px grid and 1px hairline as the rest; drawn at geometric precision so
- * the band stays round, and it still reads as a headset at 11px.
+ * Assistant GM's mark, a headset. Each size has its own pixel grid so every straight edge sits on a half-pixel and
+ * renders one device pixel wide; on 16 it fills PanelIcon's box, so the two sit level in the phone's top bar.
  */
-export const HeadsetIcon = ({ className, size = 14 }: { className?: string; size?: number }) => (
-  <svg aria-hidden width={size} height={size} viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1" strokeLinecap="square" shapeRendering="geometricPrecision" className={cx('shrink-0', className)}>
-    <path d="M3 7.5V7a4 4 0 0 1 8 0v.5" />
-    <rect x="1.5" y="7.5" width="3" height="3.5" />
-    <rect x="9.5" y="7.5" width="3" height="3.5" />
-    <path d="M3 11v.5A1.5 1.5 0 0 0 4.5 13H7" />
-    <rect x="7" y="12.25" width="2" height="1.5" fill="currentColor" stroke="none" />
-  </svg>
-)
+const HEADSET: Record<12 | 14 | 16, string[]> = {
+  12: ['M1.5 8V7a4.5 4.5 0 0 1 9 0v1', 'M1.5 7.5h2v2h-2zM8.5 7.5h2v2h-2z', 'M2.5 9.5v1H5'],
+  14: ['M1.5 9V8a5.5 5.5 0 0 1 11 0v1', 'M1.5 8.5h3v3h-3zM9.5 8.5h3v3h-3z', 'M3.5 11.5v1H6'],
+  16: ['M1.5 10V9a6.5 6.5 0 0 1 13 0v1', 'M1.5 9.5h3v3h-3zM11.5 9.5h3v3h-3z', 'M3.5 12.5v1H7'],
+}
+/** The capsule, on whole pixels: x, y of a 2×2 square. */
+const CAPSULE: Record<12 | 14 | 16, [number, number]> = { 12: [5, 10], 14: [6, 11], 16: [7, 12] }
+
+export const HeadsetIcon = ({ className, size = 14 }: { className?: string; size?: number }) => {
+  const grid = size >= 15 ? 16 : size >= 13 ? 14 : 12
+  const [cx_, cy] = CAPSULE[grid]
+  return (
+    <svg aria-hidden width={size} height={size} viewBox={`0 0 ${grid} ${grid}`} fill="none" stroke="currentColor" strokeWidth="1" strokeLinecap="square" strokeLinejoin="miter" className={cx('shrink-0', className)}>
+      {HEADSET[grid].map((d) => (
+        <path key={d} d={d} />
+      ))}
+      <rect x={cx_} y={cy} width="2" height="2" fill="currentColor" stroke="none" />
+    </svg>
+  )
+}
 
 /**
  * The AI mark that rides after Assistant GM's name: a four-point star with a small one off its shoulder, in the
@@ -137,7 +146,20 @@ export const Sparkle = ({ className, size = 10, title }: { className?: string; s
   </svg>
 )
 
-// The round ones below (gear, sun, moon) are drawn at geometric precision: crisp edges would stair-step their curves.
+// The round ones below (clover, gear, sun, moon) are drawn at geometric precision: crisp edges would stair-step their curves.
+
+/** Luck: a four-leaf clover drawn for 12px, its leaves' seams on whole pixel columns and rows. */
+const LEAF = 'M0 0C-1.31-.9-2.38-1.89-1.8-2.87C-1.31-3.61-.41-3.44 0-2.62C.41-3.44 1.31-3.61 1.8-2.87C2.38-1.89 1.31-.9 0 0Z'
+export const CloverIcon = ({ className, size = 12 }: { className?: string; size?: number }) => (
+  <svg aria-hidden width={size} height={size} viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1" strokeLinecap="square" strokeLinejoin="round" className={cx('shrink-0', className)}>
+    <g transform="translate(5.5 4.5)">
+      {[-45, 45, 135, 225].map((r) => (
+        <path key={r} transform={`rotate(${r})`} d={LEAF} />
+      ))}
+    </g>
+    <path d="M5.5 7.5c0 1.6.9 2.7 2.5 3.3" />
+  </svg>
+)
 
 /** Settings: an eight-tooth gear with flat tips around an open hub. */
 export const GearIcon = ({ className, size = 14 }: { className?: string; size?: number }) => (

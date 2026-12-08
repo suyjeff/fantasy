@@ -541,7 +541,7 @@ const TradesView = ({
           {/* On a phone the team-by-team cards come first: the grid of numbers is wider than the screen. */}
           <div className="ff-stack">
           <Panel
-            title={needsView === 'position' ? 'What an average starter would add' : 'Each slot vs the league'}
+            title={needsView === 'position' ? 'What an avg starter would add' : 'Each slot vs the league'}
             pad={false}
             actions={
               <Segmented
@@ -580,7 +580,7 @@ const TradesView = ({
                     key: pos,
                     label: pos,
                     align: 'right' as const,
-                    title: `Points a week an average ${pos} starter would add`,
+                    title: `Points a week an avg ${pos} starter would add`,
                     sort: (t: (typeof analysis.teams)[number]) => needs[t.rosterId]?.byPos[pos] ?? 0,
                     render: (t: (typeof analysis.teams)[number]) => {
                       const v = needs[t.rosterId]?.byPos[pos] ?? 0
@@ -600,7 +600,7 @@ const TradesView = ({
             {needsView === 'position' ? (
               <Disclosure from="md" inset summary="How to read this" className="space-y-2 text-[11.5px] leading-[1.5] text-ff-muted md:border-t md:border-ff-line md:px-3 md:py-2.5">
                 <p className="max-w-[78ch]">
-                  Each cell is the points a week an average starter at that position would add to the team, after its flex and the waiver wire. Zero means covered. The bigger the number, the more that team should pay.
+                  Each cell is the points a week an avg starter at that position would add to the team, after its flex and the waiver wire. Zero means covered. The bigger the number, the more that team should pay.
                 </p>
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5" aria-label="Legend">
                   <span className="inline-flex items-center gap-1.5">
@@ -619,7 +619,7 @@ const TradesView = ({
                 </div>
               </Disclosure>
             ) : (
-              <p className="border-t border-ff-line px-3 py-2 text-[11.5px] text-ff-muted">Points a week each slot scores against the league average. Blue above, red below.</p>
+              <p className="border-t border-ff-line px-3 py-2 text-[11.5px] text-ff-muted">Points a week each slot scores against the league avg. Blue above, red below.</p>
             )}
           </Panel>
 
@@ -674,7 +674,7 @@ const TradesView = ({
               <GridFill n={needCards.length} wide="xl" />
             </div>
             <Disclosure from="md" inset summary="What holes mean" className="px-3 py-2 text-[11.5px] text-ff-muted md:border-t md:border-ff-line">
-              A hole is a position where an average starter adds half a point a week or more; red marks the league&apos;s biggest. Strongest is the slot furthest above the league average.
+              A hole is a position where an avg starter adds half a point a week or more; red marks the league&apos;s biggest. Strongest is the slot furthest above the league avg.
             </Disclosure>
           </Panel>
           </div>

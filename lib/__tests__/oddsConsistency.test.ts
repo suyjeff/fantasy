@@ -151,7 +151,7 @@ describe.each(Object.entries(LEAGUES))('odds are one simulation: %s', (name, L) 
   })
 
   it('is the playoff simulator untouched, number for number', () => {
-    expect(simulateSeason(simInputFor(input, f))).toEqual(f.sim)
+    expect(simulateSeason(simInputFor(f))).toEqual(f.sim)
     expect(simulateSeason(f.simInput)).toEqual(f.sim)
   })
 
@@ -178,7 +178,7 @@ describe.each(Object.entries(LEAGUES))('odds are one simulation: %s', (name, L) 
   it('stakes are the simulator with that result picked', () => {
     const stakes = weekStakes(input, f)
     const g = f.nextWeek[0]
-    const aWins = simulateSeason(simInputFor(input, f, { locks: { [lockKey(g)]: g.a } }))
+    const aWins = simulateSeason(simInputFor(f, { locks: { [lockKey(g)]: g.a } }))
     expect(stakes[g.a].win.playoffs).toBe(aWins[g.a].playoffs)
     expect(stakes[g.b].loss.playoffs).toBe(aWins[g.b].playoffs)
   })
@@ -372,7 +372,7 @@ describe('sliced runs', () => {
   it('give exactly the unsliced result, scenario or not', async () => {
     expect(await runSim(f.simInput)).toEqual(f.sim)
     const g = f.nextWeek[0]
-    const locked = simInputFor(input, f, { locks: { [lockKey(g)]: g.b } })
+    const locked = simInputFor(f, { locks: { [lockKey(g)]: g.b } })
     expect(await runSim(locked, { urgent: false })).toEqual(simulateSeason(locked))
   })
   it('drop a run whose signal is aborted', async () => {

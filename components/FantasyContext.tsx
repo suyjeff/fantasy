@@ -29,6 +29,8 @@ export type FantasyCtx = {
    * that has him now, so the sheet can tell if he moves before an offer goes out.
    */
   openTradeFor: (id: string, owner: number) => void
+  /** Open your playoff paths (components/PlayoffPaths). */
+  openPaths?: () => void
   /** Your grades of suggested trades and what they teach the trade read (see lib/grades). */
   grades: {
     all: Grades

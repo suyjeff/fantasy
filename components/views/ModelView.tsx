@@ -374,11 +374,11 @@ Value  = perActive − repl_horizon(pos)`}</Code>
         value={above}
         unit={`of ${withGames.length}`}
         vs={!isDefault && above !== aboveBase ? { d: above - aboveBase, digits: 0, ref: 'vs default' } : undefined}
-        sub="with games"
+        hint="Players with games who score above replacement level."
       />
-      <Stat label="Team score σ" value={fmt(analysis.sigma, 1)} unit="pts" sub="sets the WAR scale" />
-      <Stat label="Trade prices moved" value={isDefault ? '–' : repriced} sub={isDefault ? 'at defaults' : 'rostered, ≥0.25 pts/wk'} />
-      <Stat label="Value weeks" value={data.valueWeeks.length} sub={`${data.valueSeason} · wks ${data.valueWeeks[0] ?? '–'}–${data.valueWeeks[data.valueWeeks.length - 1] ?? '–'}`} />
+      <Stat label="Team score σ" value={fmt(analysis.sigma, 1)} unit="pts" hint="The spread of team scores in a week; it sets the WAR scale." />
+      <Stat label="Trade prices moved" value={isDefault ? '–' : repriced} sub={isDefault ? 'at defaults' : undefined} hint="Rostered players whose price moved by 0.25 pts/wk or more." />
+      <Stat label="Value weeks" value={data.valueWeeks.length} sub={`${data.valueSeason} wks ${data.valueWeeks[0] ?? '–'}–${data.valueWeeks[data.valueWeeks.length - 1] ?? '–'}`} />
     </StatGrid>
   )
   const levels = (
@@ -389,7 +389,7 @@ Value  = perActive − repl_horizon(pos)`}</Code>
         dense
         columns={[
           { key: 'pos', label: 'Pos', render: (r) => <span className="font-mono text-[11.5px] text-ff-text">{r.pos}</span> },
-          { key: 'demand', label: 'Started/wk', align: 'right', title: 'League-wide starter demand, flex slots split by typical usage', render: (r) => fmt(r.demand) },
+          { key: 'demand', label: 'Started/wk', align: 'right', title: 'League-wide starter demand, flex slots split by usage', render: (r) => fmt(r.demand) },
           { key: 'rank', label: 'Repl rank', align: 'right', render: (r) => `${r.pos}${r.rank}` },
           { key: 'td', label: 'To date', align: 'right', title: 'Replacement points per week, season to date', render: (r) => <span className="text-ff-text">{fmt(r.toDate)}</span> },
           ...(!isDefault ? [{ key: 'tdd', label: 'Δ', align: 'right' as const, render: (r: (typeof levelRows)[number]) => <Num value={r.toDate - r.toDateBase} signed /> }] : []),
@@ -511,7 +511,7 @@ const PowerTab = ({ analysis, baseline, weights, setWeights }: { analysis: Analy
         )
       },
     },
-    { key: 'score', label: 'Score', align: 'right', title: 'Chance to beat a league-average team in a week', sort: (p) => p.score, render: (p) => <span className="text-ff-text">{fmt(p.score, 0)}</span> },
+    { key: 'score', label: 'Score', align: 'right', title: 'Chance to beat an avg team in a week', sort: (p) => p.score, render: (p) => <span className="text-ff-text">{fmt(p.score, 0)}</span> },
     ...COMPONENTS.map((c, i) => ({
       key: c.key,
       label: c.label,
@@ -529,8 +529,8 @@ c      = Σ (w_k / Σw) · r · z_k
 margin = c · sd(PPG)          pts/wk vs avg
 power  = 100 · Φ(margin / (σ√2))`}</Code>
       <p className="mt-2 text-[12px] leading-relaxed text-ff-muted">
-        Components are z-scored across the <N>{analysis.teams.length}</N> teams, so only weight shares matter; one with no data yet drops out. Results shrink toward average by
-        games played; roster strength doesn&apos;t. <N>50</N> = an average team. Bars show regressed z, clipped at <N>±2.5</N>.
+        Components are z-scored across the <N>{analysis.teams.length}</N> teams, so only weight shares matter; one with no data yet drops out. Results shrink toward avg by
+        games played; roster strength doesn&apos;t. <N>50</N> = an avg team. Bars show regressed z, clipped at <N>±2.5</N>.
       </p>
     </Panel>
   )
@@ -694,10 +694,10 @@ const AvailabilityTab = ({ data, analysis }: { data: LeagueData; analysis: Analy
   return (
     <div className="ff-stack">
       <StatGrid>
-        <Stat label="League prior" value={pct(BASE_AVAILABILITY)} sub="share of games suited up" />
+        <Stat label="League prior" value={pct(BASE_AVAILABILITY)} hint="The share of games a player suits up for, league-wide." />
         <Stat label="Rostered median" value={rates.length ? pct([...rates].sort((a, b) => a - b)[Math.floor(rates.length / 2)]) : '–'} sub={`${rates.length} skill players`} />
-        <Stat label="Pts/wk removed" value={fmt(totalLost)} sub="injury risk, league-wide" />
-        <Stat label="Pts/wk reassigned" value={fmt(totalGained)} sub="to next men up" />
+        <Stat label="Pts/wk removed" value={fmt(totalLost)} hint="Points a week taken off for injury risk, league-wide." />
+        <Stat label="Pts/wk reassigned" value={fmt(totalGained)} hint="Points a week handed to the next men up." />
       </StatGrid>
 
       {phone ? (
@@ -760,7 +760,7 @@ const EngineTab = ({ data, analysis, baseline }: { data: LeagueData; analysis: A
             key: 'gap',
             label: 'Starter premium',
             align: 'right',
-            title: 'Average starter minus waiver floor: what a hole at this position costs per week',
+            title: 'Avg starter minus waiver floor: what a hole at this position costs per week',
             render: (r) => (
               <span className="flex items-center justify-end gap-2">
                 <span className="hidden h-2 w-20 overflow-hidden rounded-[2px] bg-ff-sunken sm:block">
@@ -828,8 +828,8 @@ const EngineTab = ({ data, analysis, baseline }: { data: LeagueData; analysis: A
           value={data.horizonMode === 'playoffs' && data.playoffWeeks.length ? `×${data.playoffWeight}` : '–'}
           sub={data.playoffWeeks.length ? `wks ${data.playoffWeeks.join(', ')}` : 'no playoff weeks'}
         />
-        <Stat label="Roster capacity" value={analysis.capacity} sub="extra bodies force a cut" />
-        <Stat label="Waiver depth" value={DEFAULT_WAIVER_DEPTH} sub="replacement bodies per position" />
+        <Stat label="Roster capacity" value={analysis.capacity} hint="Players a roster holds; extra bodies force a cut." />
+        <Stat label="Waiver depth" value={DEFAULT_WAIVER_DEPTH} hint="Replacement players counted per position." />
       </StatGrid>
 
       <Panel title="Horizon weeks and weights" actions={<span className="font-mono text-[10.5px]">source: {data.horizonSource}</span>}>
@@ -916,8 +916,8 @@ const DataTab = ({ data, analysis, reload }: { data: LeagueData; analysis: Analy
     <div className="ff-stack">
       <StatGrid>
         <Stat label="Week" value={data.state.week ?? '–'} sub={`${data.state.season} ${data.state.season_type}`} />
-        <Stat label="Points source" value={<span className="text-[15px]">{data.pointsSource}</span>} sub="for player value" />
-        <Stat label="Horizon source" value={<span className="text-[15px]">{data.horizonSource}</span>} sub="for trade pricing" />
+        <Stat label="Points source" value={<span className="text-[15px]">{data.pointsSource}</span>} hint="Where player value's points come from." />
+        <Stat label="Horizon source" value={<span className="text-[15px]">{data.horizonSource}</span>} hint="Where trade pricing's weeks come from." />
         <Stat label="Players modelled" value={Object.keys(analysis.values).length} sub={`${Object.keys(analysis.rosteredBy).length} rostered`} />
       </StatGrid>
       <Panel title="Sources" pad={false} actions={<span className="font-mono text-[10.5px]">{espn ? 'espn · ' : ''}sleeper · github raw</span>}>

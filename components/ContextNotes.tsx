@@ -34,7 +34,7 @@ export const describeNote = (note: ContextNote, players: PlayerMap): { tone: Ton
       return {
         tone: 'bad',
         label: `played ${note.played} of ${note.games}`,
-        title: `Played ${note.played} of his team's last ${note.games}. We expect him in ${pct(note.rate)} of games ahead; a typical starter plays ${Math.round(BASE_AVAILABILITY * 100)}%.`,
+        title: `Played ${note.played} of his team's last ${note.games}. We expect him in ${pct(note.rate)} of games ahead; an avg starter plays ${Math.round(BASE_AVAILABILITY * 100)}%.`,
       }
     case 'bump': {
       const who = note.from.map((id) => last(players[id]?.name, id)).join(', ')

@@ -89,7 +89,7 @@ describe.each(config.leagues)('$name', ({ id }) => {
     if (offseason(loaded[id].data)) return ctx.skip(OFF)
     const f = models.forecast
     if (!f) return
-    expect(simulateSeason(simInputFor(models.forecastInput, f))).toEqual(f.sim)
+    expect(simulateSeason(simInputFor(f))).toEqual(f.sim)
     const week = Math.max(...data.regularWeeks)
     const ms = data.matchupsByWeek[week] ?? []
     const games = ms

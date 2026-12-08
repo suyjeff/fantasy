@@ -149,7 +149,7 @@ const Trades = () => (
 )
 
 const Team = () => (
-  <Frame title="Lineup slots measured against the league average">
+  <Frame title="Lineup slots measured against the league avg">
     {['QB', 'RB', 'RB', 'WR', 'WR', 'TE', 'FLX'].map((s, i) => {
       const y = 20 + i * 19
       const w = [62, 80, 36, 70, 52, 90, 44][i]

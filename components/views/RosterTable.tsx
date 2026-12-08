@@ -76,7 +76,7 @@ const RosterTable = ({ data, analysis, rosterId, basis, marked }: { data: League
     playerCol,
     { key: 'g', label: 'G', align: 'right', sort: (r) => values[r.id]?.games ?? 0, render: (r) => values[r.id]?.games ?? 0 },
     { key: 'ppg', label: 'PPG', align: 'right', sort: (r) => values[r.id]?.ppg ?? -99, render: (r) => <span className="text-ff-text">{fmt(values[r.id]?.ppg)}</span> },
-    { key: 'range', label: 'Range', align: 'right', hideBelow: 'md', title: 'A typical bad week to a typical good week', render: (r) => (values[r.id] ? `${fmt(values[r.id].floor)}–${fmt(values[r.id].ceiling)}` : '–') },
+    { key: 'range', label: 'Range', align: 'right', hideBelow: 'md', title: 'Floor to ceiling: a bad week to a good week', render: (r) => (values[r.id] ? `${fmt(values[r.id].floor)}–${fmt(values[r.id].ceiling)}` : '–') },
     { key: 'par', label: '+Pts/g', align: 'right', hideBelow: 'sm', title: 'Points a game over a waiver pickup', sort: (r) => values[r.id]?.parPerGame ?? -99, render: (r) => fmtSigned(values[r.id]?.parPerGame) },
     { key: 'war', label: '+Wins', align: 'right', title: 'Wins added over a waiver pickup, season so far', sort: (r) => values[r.id]?.war ?? -99, render: (r) => <Num value={values[r.id]?.war} signed digits={2} /> },
     { key: 'now', label: 'Now', align: 'right', hideBelow: 'md', title: 'Wins added a game, recent games counting most', sort: (r) => values[r.id]?.recentWarPerGame ?? -99, render: (r) => fmtSigned(values[r.id]?.recentWarPerGame, 3) },

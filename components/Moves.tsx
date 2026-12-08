@@ -19,12 +19,16 @@ const Who = ({ id }: { id: string | null | undefined }) => {
   )
 }
 
-/** Where the league lives, for "read it in …": a manager reads news where they set lineups. */
+/** Where the league lives, where its news is read: Sleeper or ESPN. */
 const Platform = () => <>{providerName(useFantasy().data.provider)}</>
 
 const Pts = ({ v }: { v: number | undefined }) => (v != null ? <span className="num text-ff-muted"> {fmt(v)}</span> : null)
 
-/** News on a starter: ESPN's headline when it has a recent one, else only that Sleeper flagged it. */
+/**
+ * News on a starter, in one short sentence. ESPN's headline when it has a recent one; otherwise only that the league's
+ * platform flagged him, which is all that is known here, so it says where the news is rather than asking anyone to go
+ * and check.
+ */
 const NewsSentence = ({ m }: { m: Move }) => {
   const { data } = useFantasy()
   const ids = useMemo(() => (m.outId ? [m.outId] : []), [m.outId])
@@ -34,15 +38,13 @@ const NewsSentence = ({ m }: { m: Move }) => {
   if (story)
     return (
       <>
-        <Who id={m.outId} />: {story.headline}{' '}
-        <span className="text-ff-muted">
-          ({ago(story.at)} ago, ESPN). Status unchanged. Check <Platform /> before kickoff.
-        </span>
+        <Who id={m.outId} />: {story.headline} <span className="text-ff-muted">({ago(story.at)} ago, ESPN)</span>
       </>
     )
   return (
     <>
-      News on <Who id={m.outId} /> {m.at ? `${ago(m.at)} ago` : 'today'}, status unchanged. Check it in <Platform />.
+      <Who id={m.outId} /> has new news on <Platform />
+      <span className="text-ff-muted"> ({m.at ? `${ago(m.at)} ago` : 'today'})</span>.
     </>
   )
 }

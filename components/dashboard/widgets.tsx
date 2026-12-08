@@ -1,4 +1,5 @@
 import { gameIsFinal } from '../../lib/gameTime'
+import PlayoffOddsLink from '../PlayoffOddsLink'
 import React, { useMemo, useState } from 'react'
 import { seedOrder } from '../../lib/forecast'
 import { pastProjection } from '../../lib/analysis'
@@ -218,7 +219,7 @@ const Odds = ({ sel, select }: WidgetProps) => {
             </span>
             <span className="ff-xs-hide num w-12 text-right text-ff-text">{fmt(r.rating)}</span>
             <span className="num hidden w-9 text-right text-ff-text2 sm:inline">{fmt(s.wins)}</span>
-            <span className={cx('num w-14 text-right', s.playoffs >= 0.5 ? 'text-ff-text' : 'text-ff-muted')}>{simOdds(s, 'playoffs')}</span>
+            <span className={cx('num w-14 text-right', s.playoffs >= 0.5 ? 'text-ff-text' : 'text-ff-muted')}><PlayoffOddsLink rosterId={r.rosterId}>{simOdds(s, 'playoffs')}</PlayoffOddsLink></span>
             <span className="num hidden w-9 text-right text-ff-text2 sm:inline">{simOdds(s, 'bye')}</span>
             <span className="ff-odds-title flex w-[78px] items-center justify-end gap-1.5">
               <span className="ff-xs-hide inline-flex">
@@ -682,11 +683,13 @@ const TeamCard = ({ sel, select }: WidgetProps) => {
         </div>
         {r && s && (
           <div className="ff-tc-stats grid grid-cols-3 gap-3 text-right">
-            {[
-              ['pts/wk', fmt(r.rating)],
-              ['playoffs', simOdds(s, 'playoffs')],
-              ['title', simOdds(s, 'title')],
-            ].map(([k, v]) => (
+            {(
+              [
+                ['pts/wk', fmt(r.rating)],
+                ['playoffs', <PlayoffOddsLink rosterId={id}>{simOdds(s, 'playoffs')}</PlayoffOddsLink>],
+                ['title', simOdds(s, 'title')],
+              ] as [string, React.ReactNode][]
+            ).map(([k, v]) => (
               <div key={k}>
                 <div className="ff-label">{k}</div>
                 <div className="num text-[13px] text-ff-text">{v}</div>
@@ -916,9 +919,9 @@ const Gameday = () => {
   return (
     <div>
       {/* The app's stat tiles, two across in the widget's hairline grid. */}
-      <div className="grid grid-cols-2 gap-px border-b border-ff-line bg-ff-line [&>*]:border-0">
+      <div className="grid auto-rows-fr grid-cols-2 gap-px border-b border-ff-line bg-ff-line [&>*]:border-0">
         <Stat label="Win odds" value={pct(mine.win)} tone={mine.win >= 0.6 ? 'pos' : mine.win <= 0.4 ? 'neg' : undefined} sub={`vs ${analysis.teamById[mine.opponent ?? -1]?.name ?? '–'}`} />
-        <Stat label="Playoff swing" value={gap == null ? '…' : `${(gap * 100).toFixed(0)}%`} sub="between a win and a loss" />
+        <Stat label="Playoff swing" value={gap == null ? '…' : <PlayoffOddsLink>{`${(gap * 100).toFixed(0)}%`}</PlayoffOddsLink>} hint="How much this game moves your playoff odds, between a win and a loss." />
       </div>
       {m?.started && (
         // Banked against still to play, both sides.

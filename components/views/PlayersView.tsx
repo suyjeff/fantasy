@@ -256,7 +256,7 @@ const PlayersView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysi
       sort: (id) => values[id].riskAdjPpg,
       render: (id) => fmt(values[id].riskAdjPpg),
     },
-    { key: 'range', label: 'Range', align: 'right', hideBelow: 'lg', title: 'A typical bad week to a typical good week', render: (id) => `${fmt(values[id].floor)}–${fmt(values[id].ceiling)}` },
+    { key: 'range', label: 'Range', align: 'right', hideBelow: 'lg', title: 'Floor to ceiling: a bad week to a good week', render: (id) => `${fmt(values[id].floor)}–${fmt(values[id].ceiling)}` },
     { key: 'par', label: '+Pts/g', align: 'right', hideBelow: 'sm', title: 'Points a game over a waiver pickup', sort: (id) => values[id].parPerGame, render: (id) => fmtSigned(values[id].parPerGame) },
     { key: 'war', label: '+Wins', align: 'right', title: 'Wins added over a waiver pickup, season so far', sort: (id) => values[id].war, render: (id) => <Num value={values[id].war} signed digits={2} className="font-medium" /> },
     {

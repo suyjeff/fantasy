@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react'
+import PlayoffOddsLink from '../PlayoffOddsLink'
 import type { Analysis } from '../../lib/analysis'
 import type { SlateGame, SlatePlayer } from '../../lib/slate'
 import { providerName, type LeagueData } from '../../lib/useLeagueData'
@@ -543,20 +544,20 @@ const SlateView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysis:
                     label="Win odds"
                     value={odds(mine.win)}
                     meter={mine.win}
-                    flag={{ text: mine.win >= 0.6 ? 'favored' : mine.win <= 0.4 ? 'underdog' : 'toss-up', tone: mine.win >= 0.6 ? 'pos' : mine.win <= 0.4 ? 'neg' : 'warn' }}
                     sub={`vs ${name(opp)}`}
                   />
                 )}
                 <Stat
                   label="Playoff swing"
-                  value={mine.stakes ? `${pts(mine.stakes.win.playoffs - mine.stakes.loss.playoffs)}%` : '…'}
-                  sub={mine.stakes ? `${odds(mine.stakes.win.playoffs, mine.stakes.win.clinch)} with a win, ${odds(mine.stakes.loss.playoffs, mine.stakes.loss.clinch)} with a loss` : 'Working it out'}
+                  value={mine.stakes ? <PlayoffOddsLink>{`${pts(mine.stakes.win.playoffs - mine.stakes.loss.playoffs)}%`}</PlayoffOddsLink> : '…'}
+                  sub={mine.stakes ? `win ${odds(mine.stakes.win.playoffs, mine.stakes.win.clinch)}, loss ${odds(mine.stakes.loss.playoffs, mine.stakes.loss.clinch)}` : 'Working it out'}
+                  hint="How much this game moves your playoff odds: your odds with a win, then with a loss."
                 />
-                {!yours && <Stat label="Scored" value={fmt(mySide.banked)} unit="pts" sub={`${mySide.left} left to play · they have ${fmt(oppSide.banked)}`} />}
+                {!yours && <Stat label="Scored" value={fmt(mySide.banked)} unit="pts" vs={{ d: mySide.banked - oppSide.banked, ref: 'vs them', title: `They have ${fmt(oppSide.banked)}` }} hint={`${mySide.left} of your starters left to play.`} />}
                 <Stat
                   label="Game to watch"
                   value={mine.games[0] ? label(gameByKey[mine.games[0].key]) : '–'}
-                  sub={mine.games[0] ? `±${pts(mine.games[0].swing / 2)}% to your win odds` : 'Nothing left to play'}
+                  sub={mine.games[0] ? `±${pts(mine.games[0].swing / 2)}% win odds` : 'Nothing left to play'}
                 />
               </StatGrid>
               <div className="ff-grid-gap grid grid-cols-1 xl:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">

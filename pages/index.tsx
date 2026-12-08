@@ -3,7 +3,8 @@ import { FantasyProvider } from '../components/FantasyContext'
 import SheetHost, { sheetKey, type SheetRef } from '../components/SheetHost'
 import { TradeDockProvider } from '../components/TradeDock'
 import Shell, { SECTION_KEYS, routeAlias, sectionLabel, type SectionKey } from '../components/Shell'
-import { byKeyboard, cx, motionMs, motionToken, reducedMotion } from '../components/ui'
+import { byKeyboard, cx, motionMs, motionToken, reducedMotion, simOdds } from '../components/ui'
+import PlayoffOddsLink from '../components/PlayoffOddsLink'
 import DashboardView from '../components/views/DashboardView'
 import Onboarding, { type OnboardResult } from '../components/Onboarding'
 import MeView from '../components/views/MeView'
@@ -296,6 +297,7 @@ const FantasyPage = () => {
       openGame: (key: string) => openSheet({ kind: 'game', key }),
       openMatchup: (week: number, a: number, b: number) => openSheet({ kind: 'matchup', week, a, b }),
       openTradeFor: (id: string, owner: number) => openSheet({ kind: 'trade', id, owner }),
+      openPaths: () => openSheet({ kind: 'paths' }),
     }),
     [openSheet],
   )
@@ -398,6 +400,7 @@ const FantasyPage = () => {
 
   const myTeam = analysis && analysis.myRosterId != null ? analysis.teamById[analysis.myRosterId] : null
   const mySeason = myTeam ? analysis!.seasonById[myTeam.rosterId] : null
+  const myOdds = myTeam ? models?.forecast?.sim[myTeam.rosterId] : undefined
   const horizonWeeks = data?.horizon.map((h) => h.week) ?? []
   const leagueList = useMemo(() => (data?.leagues ?? []).map((l) => ({ id: l.league_id, name: l.name })), [data?.leagues])
 
@@ -442,7 +445,7 @@ const FantasyPage = () => {
       onLeague={(id) => update({ leagueId: id })}
       leagueMeta={data ? `${data.league.season} · ${data.league.total_rosters} teams${data.state.season_type === 'regular' && data.league.season === data.state.season ? ` · wk ${data.state.week}` : ''}` : undefined}
       // Your team and its record, opening My team.
-      me={myTeam ? { name: myTeam.name, avatar: myTeam.avatar, line: mySeason && mySeason.wins + mySeason.losses + mySeason.ties > 0 ? `${mySeason.wins}-${mySeason.losses}${mySeason.ties ? `-${mySeason.ties}` : ''}` : myTeam.owner && myTeam.owner !== 'Unowned' ? myTeam.owner : '', onOpen: () => route.go('me') } : null}
+      me={myTeam ? { name: myTeam.name, avatar: myTeam.avatar, line: mySeason && mySeason.wins + mySeason.losses + mySeason.ties > 0 ? `${mySeason.wins}-${mySeason.losses}${mySeason.ties ? `-${mySeason.ties}` : ''}` : myTeam.owner && myTeam.owner !== 'Unowned' ? myTeam.owner : '', onOpen: () => route.go('me'), odds: myOdds ? <PlayoffOddsLink onOpen={sheetApi.openPaths} className="text-right"><span className="num block text-[12.5px] text-ff-text">{simOdds(myOdds, 'playoffs')}</span><span className="block text-[10px] text-ff-muted">playoffs</span></PlayoffOddsLink> : undefined } : null}
       account={prefs.provider === 'espn' ? `ESPN ${prefs.espnLeagueId}` : `@${prefs.username}`}
       onSettings={openSettings}
       loading={loading}

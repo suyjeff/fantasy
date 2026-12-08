@@ -285,12 +285,14 @@ const WaiverMoves = ({
             label="Your FAAB"
             value={`$${mine}`}
             meter={mine / faab.budget}
-            sub={richer === 0 ? 'most in the league' : `${richer} ${richer === 1 ? 'team has' : 'teams have'} more`}
+            sub={richer === 0 ? 'most in league' : `${richer} ${richer === 1 ? 'team has' : 'teams have'} more`}
+            hint={`Of a $${faab.budget} budget.`}
           />
           <Stat
-            label="Typical bid"
+            label="Median bid"
             value={faab.going.n ? `$${faab.going.p50}` : '–'}
-            sub={faab.going.n ? `median winning bid · big ones $${faab.going.p75}+` : 'no winning bids yet'}
+            sub={faab.going.n ? `big ones $${faab.going.p75}+` : 'no winning bids yet'}
+            hint={faab.going.n ? `The median winning bid in your league; the top quarter went for $${faab.going.p75} or more.` : undefined}
           />
           {!phone && <Stat label="Richest rival" value={rich ? `$${rich[1]}` : '–'} sub={rich ? (analysis.teamById[Number(rich[0])]?.name ?? '–') : '–'} />}
           {!phone && (
@@ -298,7 +300,8 @@ const WaiverMoves = ({
               label="Weeks left"
               value={faab.weeksLeft}
               tone={faab.weeksLeft <= 3 ? 'warn' : undefined}
-              sub={faab.weeksLeft <= 3 ? 'leftover FAAB is worth nothing' : `about $${Math.round(mine / Math.max(1, faab.weeksLeft))} a week`}
+              sub={faab.weeksLeft <= 3 ? 'spend it' : `about $${Math.round(mine / Math.max(1, faab.weeksLeft))} a week`}
+              hint="FAAB left over at the end of the season is worth nothing."
             />
           )}
         </StatGrid>

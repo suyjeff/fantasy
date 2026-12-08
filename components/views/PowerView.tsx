@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react'
+import PlayoffOddsLink from '../PlayoffOddsLink'
 import type { Analysis } from '../../lib/analysis'
 import { chance } from '../../lib/format'
 import { seedOrder } from '../../lib/forecast'
@@ -10,7 +11,7 @@ import { useFantasy } from '../FantasyContext'
 import TeamName from '../TeamName'
 import { Crown, PowerBanner, type RevealPending } from '../RevealBanner'
 import { dropsLabel, type Recap } from '../../lib/recap'
-import { Avatar, Badge, CenterMeter, Meter, Num, PageHeader, Panel, Segmented, Sparkline, N, Stat, StatGrid, Swap, Table, TabSection, Tabs, usePhone, cx, fmt, fmtSigned, odds, pct, probShade, simOdds, type Column, type PageChange } from '../ui'
+import { Avatar, Badge, CenterMeter, Meter, Num, PageHeader, Panel, Segmented, Sparkline, N, Stat, StatGrid, Swap, Table, TabSection, Tabs, usePhone, cx, fmt, fmtSigned, luckNote, odds, pct, probShade, simOdds, type Column, type PageChange } from '../ui'
 
 type Sub = 'rankings' | 'standings' | 'schedule'
 const SUBS: Sub[] = ['rankings', 'standings', 'schedule']
@@ -142,7 +143,7 @@ const PowerView = ({
       render: (r) => `${seasonById[r.rosterId].wins}-${seasonById[r.rosterId].losses}`,
     },
     { key: 'xw', label: 'Proj W', align: 'right', hideBelow: 'sm', title: 'Projected wins at season end', sort: (r) => forecast!.sim[r.rosterId].wins, render: (r) => fmt(forecast!.sim[r.rosterId].wins) },
-    { key: 'po', label: 'Playoffs', align: 'right', sort: (r) => forecast!.sim[r.rosterId].playoffs, render: (r) => <span className={forecast!.sim[r.rosterId].playoffs >= 0.5 ? 'text-ff-text' : 'text-ff-muted'}>{simOdds(forecast!.sim[r.rosterId], 'playoffs')}</span> },
+    { key: 'po', label: 'Playoffs', align: 'right', sort: (r) => forecast!.sim[r.rosterId].playoffs, render: (r) => <span className={forecast!.sim[r.rosterId].playoffs >= 0.5 ? 'text-ff-text' : 'text-ff-muted'}><PlayoffOddsLink rosterId={r.rosterId}>{simOdds(forecast!.sim[r.rosterId], 'playoffs')}</PlayoffOddsLink></span> },
     { key: 'title', label: 'Title', align: 'right', sort: (r) => forecast!.sim[r.rosterId].title, render: (r) => simOdds(forecast!.sim[r.rosterId], 'title') },
     { key: 'elo', label: 'Elo', align: 'right', hideBelow: 'xl', sort: (r) => models.eloRated[r.rosterId] ?? 1500, render: (r) => <span className="text-ff-muted">{Math.round(models.eloRated[r.rosterId] ?? 1500)}</span> },
   ]
@@ -164,7 +165,7 @@ const PowerView = ({
       key: 'lineup',
       label: 'Lineup',
       align: 'right',
-      title: 'Credit for the lineup ahead against an average one. Preseason + season + lineup = Elo',
+      title: 'Credit for the lineup ahead against an avg one. Preseason + season + lineup = Elo',
       sort: (r) => (models.eloRated[r.rosterId] ?? 1500) - (models.elo.final[r.rosterId] ?? 1500),
       render: (r) => <Num value={(models.eloRated[r.rosterId] ?? 1500) - (models.elo.final[r.rosterId] ?? 1500)} signed digits={0} />,
     },
@@ -181,7 +182,7 @@ const PowerView = ({
       key: 'score',
       label: 'Power',
       align: 'right',
-      title: 'Chance to beat an average team in a given week; 50 is average. Blends all-play record, scoring, recent form, roster and lineup efficiency.',
+      title: 'Chance to beat an avg team in a given week; 50 is avg. Blends all-play record, scoring, recent form, roster and lineup efficiency.',
       sort: (r) => powerById[r.rosterId].score,
       render: (r) => (
         <span className="inline-flex items-center justify-end gap-2">
@@ -197,7 +198,7 @@ const PowerView = ({
       label: 'vs avg',
       align: 'right',
       hideBelow: 'sm',
-      title: 'Points a week above or below an average team',
+      title: 'Points a week above or below an avg team',
       sort: (r) => powerById[r.rosterId].margin,
       render: (r) => <Num value={powerById[r.rosterId].margin} signed digits={1} />,
     },
@@ -237,7 +238,7 @@ const PowerView = ({
       ),
     },
     { key: 'eff', label: 'Eff', align: 'right', hideBelow: 'lg', title: 'Points scored as a share of the best lineup possible', sort: (r) => seasonById[r.rosterId].efficiency, render: (r) => pct(seasonById[r.rosterId].efficiency) },
-    { key: 'sos', label: 'Sched', align: 'right', hideBelow: 'lg', title: 'Average power of the opponents left; 50 is average', sort: (r) => powerById[r.rosterId].sos ?? -1, render: (r) => fmt(powerById[r.rosterId].sos, 0) },
+    { key: 'sos', label: 'Sched', align: 'right', hideBelow: 'lg', title: 'Avg power of the opponents left; 50 is avg', sort: (r) => powerById[r.rosterId].sos ?? -1, render: (r) => fmt(powerById[r.rosterId].sos, 0) },
     {
       key: 'spark',
       label: 'Weekly',
@@ -277,12 +278,13 @@ const PowerView = ({
                 label="Your rank"
                 value={held ? '–' : `#${rankIn(order, myRosterId!)}`}
                 unit={held ? undefined : `of ${order.length}`}
-                sub={held ? 'held until the reveal' : rankModel === 'forecast' ? `${fmt(forecast?.byId[myRosterId!]?.rating)} pts/wk` : rankModel === 'elo' ? `Elo ${Math.round(models.eloRated[myRosterId!] ?? 1500)}` : <span title="Power: the chance to beat an average team in a week">power {fmt(me.power.score, 0)}</span>}
+                sub={held ? 'held until the reveal' : rankModel === 'forecast' ? `${fmt(forecast?.byId[myRosterId!]?.rating)} pts/wk` : rankModel === 'elo' ? `Elo ${Math.round(models.eloRated[myRosterId!] ?? 1500)}` : `power ${fmt(me.power.score, 0)}`}
+                hint={!held && rankModel !== 'forecast' && rankModel !== 'elo' ? 'Power: the chance to beat an avg team in a week; 50 is avg.' : undefined}
               />}
             {forecast && here('rankings') && (
               <Stat
                 label="Playoff odds"
-                value={held ? '–' : simOdds(forecast.sim[myRosterId!], 'playoffs')}
+                value={held ? '–' : <PlayoffOddsLink>{simOdds(forecast.sim[myRosterId!], 'playoffs')}</PlayoffOddsLink>}
                 meter={held ? undefined : forecast.sim[myRosterId!].playoffs}
                 sub={held ? 'held until the reveal' : `title ${simOdds(forecast.sim[myRosterId!], 'title')}`}
               />
@@ -295,22 +297,23 @@ const PowerView = ({
                 flag={
                   standingRank && playoffTeams
                     ? standingRank <= playoffTeams
-                      ? { text: 'in a playoff spot', tone: 'pos' }
+                      ? { text: 'playoff spot', tone: 'pos' }
                       : { text: `${standingRank - playoffTeams} spot${standingRank - playoffTeams === 1 ? '' : 's'} out`, tone: 'warn' }
                     : undefined
                 }
-                sub={playoffTeams && standingRank && standingRank > playoffTeams ? `top ${playoffTeams} make it` : undefined}
+                hint={playoffTeams ? `The top ${playoffTeams} make the playoffs.` : undefined}
               />
             )}
             {here('standings') && <Stat label="Record" value={`${me.season.wins}-${me.season.losses}${me.season.ties ? `-${me.season.ties}` : ''}`} sub={`all-play ${pct(me.season.allPlayPct)}`} />}
-            {here('standings') && <Stat label="Points per game" value={fmt(me.season.ppg)} unit="pts" vs={{ d: me.season.ppg - leagueAvgPpg, ref: `vs avg ${fmt(leagueAvgPpg)}` }} />}
-            {!forecast && here('standings') && <Stat label="Luck" value={fmtSigned(me.season.luck, 1)} unit="W" sub="vs what your scoring earned" />}
+            {here('standings') && <Stat label="Points per game" value={fmt(me.season.ppg)} unit="pts" vs={{ d: me.season.ppg - leagueAvgPpg, ref: 'vs avg', title: `League avg ${fmt(leagueAvgPpg)}` }} />}
+            {!forecast && here('standings') && <Stat label="Luck" value={fmtSigned(me.season.luck, 1)} unit="W" {...luckNote(me.season.luck)} hint="Wins above or below what your scoring earned." />}
             {here('schedule') && (
               <Stat
                 label="Schedule ahead"
                 value={fmt(me.power.sos, 0)}
-                flag={me.power.sos != null ? (Math.abs(me.power.sos - 50) >= 1 ? { text: me.power.sos > 50 ? 'harder than average' : 'easier than average', tone: me.power.sos > 50 ? 'warn' : 'pos' } : { text: 'average', tone: 'muted' }) : undefined}
-                sub="opponents' power"
+                flag={me.power.sos != null && Math.abs(me.power.sos - 50) >= 1 ? { text: me.power.sos > 50 ? 'harder than avg' : 'easier than avg', tone: me.power.sos > 50 ? 'warn' : 'pos' } : undefined}
+                sub={me.power.sos != null && Math.abs(me.power.sos - 50) < 1 ? 'avg' : undefined}
+                hint="Your opponents' avg power; 50 is avg."
               />
             )}
           </StatGrid>
@@ -402,7 +405,7 @@ const PowerView = ({
                         label={(score) => fmt(score, 0)}
                       />
                       <p className="text-[11.5px] text-ff-muted">
-                        Each bar is how much a part moves the score. Right helps, left hurts; <N>50</N> is average. After <N>{played}</N>{' '}
+                        Each bar is how much a part moves the score. Right helps, left hurts; <N>50</N> is avg. After <N>{played}</N>{' '}
                         {played === 1 ? 'game' : 'games'} results count <N>{Math.round((played / (played + RESULTS_PRIOR_GAMES)) * 100)}%</N>; roster counts in full. Weights are in Tuning.
                       </p>
                     </div>
@@ -435,6 +438,7 @@ const PowerView = ({
                   },
                 },
                 { key: 'pf', label: 'PF', align: 'right', render: (r) => fmt(seasonById[r.rosterId].pf, 1) },
+                ...(forecast ? [{ key: 'po', label: 'Playoffs', align: 'right' as const, render: (r: { rosterId: number }) => <PlayoffOddsLink rosterId={r.rosterId}>{simOdds(forecast.sim[r.rosterId], 'playoffs')}</PlayoffOddsLink> }] : []),
                 { key: 'pa', label: 'PA', align: 'right', hideBelow: 'md', render: (r) => fmt(seasonById[r.rosterId].pa, 1) },
                 {
                   key: 'ap',
@@ -532,7 +536,7 @@ export const OddsGrid = ({ onTeam }: { onTeam?: (id: number) => void }) => {
                     )
                   })}
                   <td className="num h-8 border-b border-ff-line/60 px-2 text-right text-ff-text2">{fmt(s.wins)}</td>
-                  <td className="num h-8 border-b border-ff-line/60 px-2 text-right text-ff-text">{simOdds(s, 'playoffs')}</td>
+                  <td className="num h-8 border-b border-ff-line/60 px-2 text-right text-ff-text"><PlayoffOddsLink rosterId={s.rosterId}>{simOdds(s, 'playoffs')}</PlayoffOddsLink></td>
                   <td className="num h-8 border-b border-ff-line/60 px-2 text-right text-ff-text2">{simOdds(s, 'bye')}</td>
                   <td className="num h-8 border-b border-ff-line/60 px-2 text-right text-ff-text2">{simOdds(s, 'final')}</td>
                   <td className="num h-8 border-b border-ff-line/60 px-2 text-right text-ff-text">{simOdds(s, 'title')}</td>

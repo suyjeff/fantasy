@@ -575,7 +575,7 @@ const PowerRecap = ({
   )
   const footnote = (
     <p className={cx('px-3 py-3 font-mono text-[10.5px] leading-relaxed text-ff-muted', entering && 'ff-rv-in')} style={at(0)}>
-      Power is the chance to beat an average team in a week. Last week&apos;s rank counts results through week {recap.week - 1}; this week&apos;s adds week {recap.week}&apos;s results and current rosters.
+      Power is the chance to beat an avg team in a week. Last week&apos;s rank counts results through week {recap.week - 1}; this week&apos;s adds week {recap.week}&apos;s results and current rosters.
     </p>
   )
   const listHead = (
@@ -584,7 +584,7 @@ const PowerRecap = ({
       <span className="ff-label w-6" />
       <span className="ff-label flex-1">Team</span>
       <span className="ff-label w-11 text-right">Move</span>
-      <span className="ff-label w-10 text-right" title="Chance to beat an average team in a week">Pwr</span>
+      <span className="ff-label w-10 text-right" title="Chance to beat an avg team in a week">Pwr</span>
       {phone && <span className="w-3" />}
     </div>
   )

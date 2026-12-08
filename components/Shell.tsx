@@ -5,7 +5,7 @@ import Tour, { TOUR } from './Tour'
 import { ChevronIcon, CloseIcon, GearIcon, PanelIcon, ReloadIcon, Sparkle } from './icons'
 import SwipeSheet, { type SwipeSheetHandle } from './SwipeSheet'
 import { lockScroll } from './scrollLock'
-import { Avatar, Dropdown, PhoneBarContext, byKeyboard, cx, motionMs, motionToken, reducedMotion, shortcutLabel, usePhone, type PhoneBarSlot } from './ui'
+import { Avatar, Dropdown, PhoneBarActionsContext, PhoneBarContext, byKeyboard, cx, motionMs, motionToken, reducedMotion, shortcutLabel, usePhone, type PhoneBarSlot } from './ui'
 
 export const SECTION_KEYS = ['dash', 'slate', 'trades', 'me', 'waivers', 'teams', 'playoffs', 'players', 'monke', 'model', 'gm'] as const
 export type SectionKey = (typeof SECTION_KEYS)[number]
@@ -66,10 +66,11 @@ export const sectionCode = (key: SectionKey): string | null => {
 }
 
 /**
- * What the phone's bottom bar carries: the Overview and Your team pages (Assistant GM has its own top-bar button).
- * Every other page is in the drawer, behind the menu button, and in Find: two taps at most.
+ * What the phone's bottom bar carries: four pages, the ones opened most (Assistant GM has its own top-bar button).
+ * Every other page, Waivers among them, is in the drawer behind the menu button, whose search opens the palette: two
+ * taps at most.
  */
-const TAB_BAR: SectionKey[] = ['dash', 'slate', 'trades', 'me', 'waivers']
+const TAB_BAR: SectionKey[] = ['dash', 'slate', 'trades', 'me']
 
 export type ShellProps = {
   section: SectionKey
@@ -80,8 +81,8 @@ export type ShellProps = {
   leagueId: string | null
   onLeague: (id: string) => void
   leagueMeta?: string
-  /** Your team, at the sidebar's foot; `onOpen` makes the row a button to its page. */
-  me?: { name: string; avatar: string | null; line: string; onOpen?: () => void } | null
+  /** Your team, at the sidebar's foot; `onOpen` makes the row a button to its page, `odds` opens your playoff paths. */
+  me?: { name: string; avatar: string | null; line: string; onOpen?: () => void; odds?: ReactNode } | null
   /** Who is signed in (@user, or the ESPN league), for the foot row before a team is known. */
   account: string
   /** Opens the settings dialog: the gear beside your team, and the comma key. */
@@ -92,7 +93,7 @@ export type ShellProps = {
   onRefresh: () => void
   /** Where the league loads from (Sleeper or ESPN), for the reload button's label. */
   source?: string
-  /** Opens the command palette; without it there is no search entry. */
+  /** Opens the command palette (the sidebar's and the drawer's search, and ⌘K); without it there is no search entry. */
   onSearch?: () => void
   /** The first-visit tour, over the page; the sidebar stays clear and lights the section being explained. */
   tour?: boolean
@@ -102,7 +103,7 @@ export type ShellProps = {
   onSidebar?: (open: boolean) => void
   /** A card at the foot of the sections, above your team (the weekly power-rank reveal). Given the drawer's close on phones. */
   navFooter?: (close?: () => void) => ReactNode
-  /** Assistant GM's button for the phone's top bar, beside Find. */
+  /** Assistant GM's button for the phone's top bar, at its right end. */
   assistant?: ReactNode
 }
 
@@ -301,7 +302,8 @@ const SidebarBody = ({
           {me ? <FootWho me={me} /> : <span className="min-w-0 truncate font-mono text-[11px] text-ff-muted">{account}</span>}
         </div>
       )}
-      {/* In the drawer, Reload sits beside Settings: a phone has no R key, and the top bar keeps only Find. */}
+      {me?.odds && <div className="flex shrink-0 items-center px-1.5" onClickCapture={() => onClose?.()}>{me.odds}</div>}
+      {/* In the drawer, Reload sits beside Settings: a phone has no R key, and the top bar has no room for it. */}
       {onClose && (
         <button
           type="button"
@@ -353,6 +355,8 @@ const Shell = (props: ShellProps) => {
   const [drawer, setDrawer] = useState(false)
   // A page can name itself in the phone top bar (see PageHeader); otherwise it shows the section and league.
   const [bar, setBar] = useState<PhoneBarSlot>(null)
+  // The top bar's cell for a page's own control; a page portals into it (PhoneBarActions).
+  const [barActions, setBarActions] = useState<HTMLElement | null>(null)
   const phone = usePhone()
   // The tour lights entries in the sidebar, so it shows the sidebar while it runs.
   const sidebarOpen = props.sidebar !== false || !onSidebar || !!props.tour
@@ -508,12 +512,8 @@ const Shell = (props: ShellProps) => {
             (bar ? bar.sub : leagueName) && <div className="truncate font-mono text-[10.5px] text-ff-muted">{bar ? bar.sub : leagueName}</div>
           )}
         </div>
+        <div ref={setBarActions} className="flex h-full empty:hidden" />
         {props.assistant}
-        {props.onSearch && (
-          <button onClick={props.onSearch} className="flex h-full items-center border-l border-ff-line px-3 font-mono text-[11px] tracking-[0.1em] text-ff-text2" aria-label="Find a page, player or team">
-            FIND
-          </button>
-        )}
       </header>
 
       {/* Phone drawer: swipe it left to close, like any native sheet. */}
@@ -537,12 +537,14 @@ const Shell = (props: ShellProps) => {
 
       <main className={cx('max-w-full overflow-x-clip pt-[var(--ff-top)] md:pt-0', sidebarOpen && 'md:pl-[calc(220px+env(safe-area-inset-left))]')}>
         <PhoneBarContext.Provider value={setBar}>
-          <div ref={page} data-page="" className={cx('ff-gutter', section === 'gm' ? 'pb-[calc(48px+env(safe-area-inset-bottom)+10px)] md:pb-2' : 'pb-24 md:pb-12')}>{children}</div>
+          <PhoneBarActionsContext.Provider value={phone ? barActions : null}>
+            <div ref={page} data-page="" className={cx('ff-gutter', section === 'gm' ? 'pb-[calc(48px+env(safe-area-inset-bottom)+10px)] md:pb-2' : 'pb-24 md:pb-12')}>{children}</div>
+          </PhoneBarActionsContext.Provider>
         </PhoneBarContext.Provider>
       </main>
 
-      {/* Phone tab bar: words, not pictures. The rest of the pages are in the drawer (the menu button) and in Find. */}
-      <nav aria-label="Sections" className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-ff-line bg-ff-panel/95 pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] backdrop-blur md:hidden">
+      {/* Phone tab bar: words, not pictures. The rest of the pages are in the drawer (the menu button) and its search. */}
+      <nav aria-label="Sections" className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t border-ff-line bg-ff-panel/95 pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] backdrop-blur md:hidden">
         {TAB_BAR.map((key) => {
           const s = SECTIONS.find((x) => x.key === key)!
           const active = key === section

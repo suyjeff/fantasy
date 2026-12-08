@@ -2,6 +2,7 @@ import React, { useEffect, useId, useRef, useState, type ReactNode } from 'react
 import type { Prefs } from '../pages/index'
 import { resolveMode, themeById } from '../lib/themes'
 import type { HorizonMode } from '../lib/useLeagueData'
+import { CloseIcon } from './icons'
 import { useLeave, useModal } from './Sheet'
 import SwipeSheet, { type SwipeSheetHandle } from './SwipeSheet'
 import { ModeControl, ThemePreviews, ThemeSelect, onlyMode, type Density } from './ThemePicker'
@@ -446,9 +447,15 @@ const Settings = (props: SettingsProps) => {
       <Pane {...props} />
     </div>
   )
-  const closeButton = (
-    <button type="button" onClick={() => closeRef.current()} aria-label={phone ? 'Close settings' : 'Close (Esc)'} className="-mr-2 h-8 px-2 font-mono text-[11px] text-ff-muted hover:bg-ff-raised hover:text-ff-text focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ff-accent max-md:h-11 max-md:px-3">
-      {phone ? 'DONE' : 'ESC'}
+  // A phone closes it with a swipe down (the grabber says so) or the cross, as the drawer does; a wide screen names its
+  // key, Escape. Neither is a "Done": nothing here waits to be confirmed, every change applies as it is made.
+  const closeButton = phone ? (
+    <button type="button" onClick={() => closeRef.current()} aria-label="Close settings" title="Close (Esc)" className="-mr-3 flex h-11 w-11 items-center justify-center text-ff-muted hover:bg-ff-raised hover:text-ff-text focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ff-accent">
+      <CloseIcon size={14} />
+    </button>
+  ) : (
+    <button type="button" onClick={() => closeRef.current()} aria-label="Close (Esc)" className="-mr-2 h-8 px-2 font-mono text-[11px] text-ff-muted hover:bg-ff-raised hover:text-ff-text focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ff-accent">
+      ESC
     </button>
   )
 

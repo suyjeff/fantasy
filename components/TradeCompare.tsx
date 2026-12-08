@@ -725,7 +725,7 @@ const CompareView = ({ onSuggested }: { onSuggested: () => void }) => {
     {
       key: 'starters',
       label: 'Your starters',
-      hint: 'Who joins and leaves your best lineup in a typical week',
+      hint: 'Who joins and leaves your best lineup in an avg week',
       cell: (col) => {
         if (col.out) return <span className="text-[12px] text-ff-muted">–</span>
         if (!col.mine) return <span className="text-[12px] text-ff-muted">–</span>
