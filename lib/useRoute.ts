@@ -8,12 +8,26 @@ import { useCallback, useEffect, useState } from 'react'
  */
 export type Route<S extends string> = { section: S; sub: string | null; page: string | null }
 
-const parse = <S extends string>(hash: string, sections: readonly S[], fallback: S, aliases: Record<string, string> = {}): Route<S> => {
+/**
+ * Where an old link now lands: a whole path (`matchups` → `slate/matchups`), or null when it has not moved. A map
+ * swaps the first segment and drops the rest; a function sees every segment, for moves that keep the tab.
+ */
+export type RouteAliases = Record<string, string> | ((parts: string[]) => string | null)
+
+const resolve = (raw: string, aliases: RouteAliases): string | null => {
+  const parts = raw.split('/')
+  if (typeof aliases === 'function') return aliases(parts)
+  return Object.hasOwn(aliases, parts[0]) ? aliases[parts[0]] : null
+}
+
+const parse = <S extends string>(hash: string, sections: readonly S[], fallback: S, aliases: RouteAliases = {}): Route<S> & { moved: string | null } => {
   const raw = hash.replace(/^#\/?/, '')
   // An old link to a section that moved lands where it went.
-  const head = raw.split('/')[0]
-  const [section, sub, page] = (Object.hasOwn(aliases, head) ? aliases[head] : raw).split('/')
-  return sections.includes(section as S) ? { section: section as S, sub: sub || null, page: sub && page ? page : null } : { section: fallback, sub: null, page: null }
+  const moved = resolve(raw, aliases)
+  const [section, sub, page] = (moved ?? raw).split('/')
+  return sections.includes(section as S)
+    ? { section: section as S, sub: sub || null, page: sub && page ? page : null, moved }
+    : { section: fallback, sub: null, page: null, moved: null }
 }
 
 const onPhone = () => window.matchMedia('(max-width: 767px)').matches
@@ -30,11 +44,16 @@ const writeHash = (next: string, push: boolean) => {
   else window.history.replaceState(state, '', next)
 }
 
-export const useRoute = <S extends string>(sections: readonly S[], fallback: S, aliases?: Record<string, string>) => {
+export const useRoute = <S extends string>(sections: readonly S[], fallback: S, aliases?: RouteAliases) => {
   const [route, setRoute] = useState<Route<S>>({ section: fallback, sub: null, page: null })
 
   useEffect(() => {
-    const read = () => setRoute(parse(window.location.hash, sections, fallback, aliases))
+    const read = () => {
+      const { moved, ...r } = parse(window.location.hash, sections, fallback, aliases)
+      // The address follows: an old link is rewritten in place to the new one, not kept as a step to go Back to.
+      if (moved != null) writeHash(`#${moved}`, false)
+      setRoute(r)
+    }
     read()
     window.addEventListener('hashchange', read)
     return () => window.removeEventListener('hashchange', read)

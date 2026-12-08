@@ -8,7 +8,7 @@ import { EMPTY_TEXT, fewerNote, offerDeal, offerPrompt, pickPrompt, pickTradeFor
 import type { TradeIdea } from '../lib/trades'
 import type { AsgmContext } from '../lib/assistant'
 import { useFantasy, useTradeRead } from './FantasyContext'
-import { BuildIcon, FootballIcon, Sparkle } from './icons'
+import { BuildIcon, HeadsetIcon, Sparkle } from './icons'
 import PlayerName from './PlayerName'
 import { SheetBody, SheetContent, SheetFooter, SheetHeader, useSheet } from './Sheet'
 import TeamName from './TeamName'
@@ -104,10 +104,10 @@ const useGmReach = () => {
   return { ok: true as const, note, control }
 }
 
-/** Assistant GM's mark on a control: the ball, the words, the AI spark. */
+/** Assistant GM's mark on a control: the headset, the words, the AI spark. */
 const GmLabel = ({ children }: { children: React.ReactNode }) => (
   <>
-    <FootballIcon size={12} />
+    <HeadsetIcon size={12} />
     {children}
     <Sparkle size={7} className="-ml-0.5 -mt-1.5" />
   </>

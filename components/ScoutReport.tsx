@@ -36,13 +36,22 @@ const Fact = ({ f }: { f: ScoutFact }) => {
       </span>
       <span className="min-w-0 leading-tight">
         <span className="block text-[12.5px] text-ff-text">{f.label}</span>
-        <span className="mt-0.5 block truncate text-[11px] text-ff-muted" title={f.detail}>
+        <span className="mt-0.5 block text-[11px] leading-snug text-ff-muted">
           {f.detail}
         </span>
       </span>
     </li>
   )
 }
+
+/** A column's head: which way it cuts, then what its numbers (right under it) are measured against, as a table's
+ *  header names its column. */
+const GroupHead = ({ tone, children }: { tone: 'pos' | 'neg'; children: React.ReactNode }) => (
+  <div className={cx('flex items-baseline gap-2 border-b border-ff-line/60 px-3 py-1.5', tone === 'pos' ? 'bg-ff-pos/[0.05]' : 'bg-ff-neg/[0.05]')}>
+    <span className={cx('ff-label', tone === 'pos' ? 'text-ff-pos' : 'text-ff-neg')}>{children}</span>
+    <span className="ff-label text-ff-muted">vs avg team</span>
+  </div>
+)
 
 /**
  * Why a team is good or bad: the few facts that explain most of it, each
@@ -57,11 +66,7 @@ const ScoutOwn = ({ rosterId, mine }: { rosterId: number; mine?: boolean }) => <
 const Report = ({ s, mine }: { s: Scouting; mine?: boolean }) => {
   if (!s.strengths.length && !s.weaknesses.length) return null
   return (
-    <Panel
-      title={mine ? 'Strengths and weaknesses' : 'Scouting report'}
-      pad={false}
-      actions={<span title="Each line is measured against the league's average team, in points per week where it can be">vs an average team</span>}
-    >
+    <Panel title={mine ? 'Strengths and weaknesses' : 'Scouting report'} pad={false}>
       {s.summary && (
         <div className="border-b border-ff-line">
           <Callout kind="insight" compact>
@@ -71,7 +76,7 @@ const Report = ({ s, mine }: { s: Scouting; mine?: boolean }) => {
       )}
       <div className="grid grid-cols-1 sm:grid-cols-2 sm:divide-x sm:divide-ff-line">
         <div>
-          <div className="ff-label border-b border-ff-line/60 bg-ff-pos/[0.05] px-3 py-1.5 text-ff-pos">Helping</div>
+          <GroupHead tone="pos">Helping</GroupHead>
           {s.strengths.length ? (
             <ul>
               {s.strengths.map((f) => (
@@ -83,7 +88,7 @@ const Report = ({ s, mine }: { s: Scouting; mine?: boolean }) => {
           )}
         </div>
         <div className="border-t border-ff-line sm:border-t-0">
-          <div className="ff-label border-b border-ff-line/60 bg-ff-neg/[0.05] px-3 py-1.5 text-ff-neg">Hurting</div>
+          <GroupHead tone="neg">Hurting</GroupHead>
           {s.weaknesses.length ? (
             <ul>
               {s.weaknesses.map((f) => (

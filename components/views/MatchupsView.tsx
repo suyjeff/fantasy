@@ -1,10 +1,9 @@
 import React, { useEffect, useState } from 'react'
 import { useFantasy } from '../FantasyContext'
 import { providerName } from '../../lib/useLeagueData'
-import { Disclosure } from '../Disclosure'
-import { Benches, LineupDuel, OddsBar, decidedBy, useMatchups, winText, type MatchupRead } from '../matchup'
+import { OddsBar, decidedBy, useMatchups, winText, type MatchupRead } from '../matchup'
 import TeamName from '../TeamName'
-import { Badge, Button, Empty, PageHeader, Panel, Pts, PtsKey, RowCover, Segmented, cx } from '../ui'
+import { Badge, Empty, Panel, Pts, RowCover, Segmented, cx } from '../ui'
 
 type View = 'list' | 'grid'
 
@@ -14,7 +13,7 @@ const Score = ({ m, side }: { m: MatchupRead; side: 'a' | 'b' }) => {
 }
 
 /** One matchup as a list row: both managers, the scores, the odds between them, and who decides it. Phones stack the two sides. */
-const Row = ({ m, surname, open }: { m: MatchupRead; surname: (id: string) => string; open: () => void }) => {
+const Row = ({ m, mine, surname, open }: { m: MatchupRead; mine: boolean; surname: (id: string) => string; open: () => void }) => {
   const { analysis } = useFantasy()
   const by = decidedBy(m, surname)
   const label = `Open ${analysis.teamById[m.a.rosterId]?.name} vs ${analysis.teamById[m.b.rosterId]?.name}`
@@ -34,7 +33,9 @@ const Row = ({ m, surname, open }: { m: MatchupRead; surname: (id: string) => st
     )
   }
   return (
-    <li className="relative px-3 py-2 hover:bg-ff-raised/50">
+    // Yours takes the tint your rows have in every table (.ff-mine), so "yours first" can be seen.
+    <li className={cx('relative px-3 py-2', mine ? 'bg-ff-accent/[0.08] hover:bg-ff-accent/[0.12]' : 'hover:bg-ff-raised/50')}>
+      {mine && <span className="sr-only">Your matchup</span>}
       <RowCover label={label} onClick={open} />
       {/* Phones: the two sides stacked, the odds between them. */}
       <div className="space-y-1.5 sm:hidden">
@@ -109,12 +110,12 @@ const Card = ({ m, mine, surname, open }: { m: MatchupRead; mine: boolean; surna
 }
 
 /**
- * Every head-to-head this week. Yours sits on top in full; the rest are a list or a grid, each opening a sheet with
- * the detail. Close ones are flagged with the players still to decide them.
+ * Every head-to-head this week, Gameday's Matchups tab: a list or a grid, yours first, then the closest, each opening a
+ * sheet with the detail (both lineups, who decides it, the benches). Your week draws yours in full.
  */
 const MatchupsView = () => {
   const { analysis, data, openMatchup } = useFantasy()
-  const { slate, live, week, read, started } = useMatchups()
+  const { slate, live, week, read } = useMatchups()
   const [view, setView] = useState<View>('list')
   useEffect(() => {
     try {
@@ -134,15 +135,7 @@ const MatchupsView = () => {
   const me = analysis.myRosterId
   const surname = (id: string) => data.players[id]?.name.split(' ').slice(-1)[0] ?? id
 
-  if (!live || !slate.matchups.length)
-    return (
-      <>
-        <PageHeader title="Matchups" />
-        <div className="ff-page-body">
-          <Empty title="No matchups this week">They appear once {providerName(data.provider)} sets the week&apos;s pairings.</Empty>
-        </div>
-      </>
-    )
+  if (!live || !slate.matchups.length) return <Empty title="No matchups this week">They appear once {providerName(data.provider)} sets the week&apos;s pairings.</Empty>
 
   const all = slate.matchups
     .map((x) => {
@@ -155,65 +148,45 @@ const MatchupsView = () => {
   const mine = all.find((m) => m.a.rosterId === me) ?? null
   // Closest first among the rest, so the games still in doubt lead.
   const rest = all.filter((m) => m !== mine).sort((x, y) => Math.abs(x.p - 0.5) - Math.abs(y.p - 0.5))
-  const close = all.filter((m) => m.close).length
+  const listed = mine ? [mine, ...rest] : rest
   const open = (m: MatchupRead) => openMatchup(week, m.a.rosterId, m.b.rosterId)
+  const close = all.filter((m) => m.close).length
 
   return (
-    <>
-      <PageHeader title="Matchups" meta={`week ${week}${close ? ` · ${close} close` : ''}`} actions={<PtsKey className="hidden sm:inline-flex" />} />
-      <div className="ff-page-body ff-stack">
-        {mine && (
-          <section aria-label="Your matchup" className="border border-ff-accent/40 bg-ff-panel">
-            <header className="flex h-9 items-center justify-between gap-3 border-b border-ff-line px-3">
-              <span className="ff-label text-ff-text2">Your matchup</span>
-              <Button size="sm" variant="ghost" onClick={() => open(mine)}>
-                Open matchup
-              </Button>
-            </header>
-            <LineupDuel m={mine} />
-            <Disclosure summary="Benches" inset>
-              <div className="-mx-3 -my-2.5">
-                <Benches m={mine} a={mine.a.rosterId} b={mine.b.rosterId} />
-              </div>
-            </Disclosure>
-          </section>
-        )}
-
-        <Panel
-          title={mine ? 'Around the league' : 'This week'}
-          pad={false}
-          actions={
-            <Segmented<View>
-              size="sm"
-              label="Matchups view"
-              value={view}
-              onChange={pickView}
-              options={[
-                { key: 'list', label: 'List', title: 'One row per matchup' },
-                { key: 'grid', label: 'Grid', title: 'A card per matchup' },
-              ]}
-            />
-          }
-        >
-          {view === 'list' ? (
-            <ul className="divide-y divide-ff-line/60">
-              {(mine ? rest : all).map((m) => (
-                <Row key={`${m.a.rosterId}-${m.b.rosterId}`} m={m} surname={surname} open={() => open(m)} />
-              ))}
-            </ul>
-          ) : (
-            <ul className="ff-grid-gap grid grid-cols-1 p-[var(--ff-gl)] sm:grid-cols-2 xl:grid-cols-3">
-              {(mine ? rest : all).map((m) => (
-                <Card key={`${m.a.rosterId}-${m.b.rosterId}`} m={m} mine={false} surname={surname} open={() => open(m)} />
-              ))}
-            </ul>
-          )}
-          <p className="border-t border-ff-line px-3 py-2 text-[11.5px] text-ff-muted">
-            Closest games first.
-          </p>
-        </Panel>
-      </div>
-    </>
+    <Panel
+      title="Every matchup"
+      pad={false}
+      actions={
+        <>
+          {close > 0 && <span className="whitespace-nowrap">{close} close</span>}
+          <Segmented<View>
+          size="sm"
+          label="Matchups view"
+          value={view}
+          onChange={pickView}
+          options={[
+            { key: 'list', label: 'List', title: 'One row per matchup' },
+            { key: 'grid', label: 'Grid', title: 'A card per matchup' },
+          ]}
+        />
+        </>
+      }
+    >
+      {view === 'list' ? (
+        <ul className="divide-y divide-ff-line/60">
+          {listed.map((m) => (
+            <Row key={`${m.a.rosterId}-${m.b.rosterId}`} m={m} mine={m === mine} surname={surname} open={() => open(m)} />
+          ))}
+        </ul>
+      ) : (
+        <ul className="ff-grid-gap grid grid-cols-1 p-[var(--ff-gl)] sm:grid-cols-2 xl:grid-cols-3">
+          {listed.map((m) => (
+            <Card key={`${m.a.rosterId}-${m.b.rosterId}`} m={m} mine={m === mine} surname={surname} open={() => open(m)} />
+          ))}
+        </ul>
+      )}
+      <p className="border-t border-ff-line px-3 py-2 text-[11.5px] text-ff-muted">{mine ? 'Yours first, then the closest games.' : 'Closest games first.'}</p>
+    </Panel>
   )
 }
 

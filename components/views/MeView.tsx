@@ -14,7 +14,7 @@ import MovesPanel from '../Moves'
 import { NewsBlurb } from '../PlayerNews'
 import { useNews } from '../useNews'
 import type { NewsItem } from '../../lib/news'
-import { Button, DeltaChip, Empty, Num, PageHeader, Panel, REASON_MARK, Segmented, Stat, StatGrid, Swap, Table, TabSection, GridFill, Tabs, ago, cx, fmt, fmtSigned, pct, usePhone, type PageChange, type Reason } from '../ui'
+import { Button, Empty, Num, PageHeader, Panel, REASON_MARK, Segmented, Stat, StatGrid, Swap, Table, TabSection, GridFill, Tabs, ago, cx, fmt, fmtSigned, pct, rankFlag, usePhone, type PageChange, type Reason } from '../ui'
 import { Callout } from '../Callout'
 import { AskGm } from '../assistant/AsgmButtons'
 import { lastName } from '../../lib/names'
@@ -390,7 +390,7 @@ const MeView = ({
                     here, moving other starters to fit
                   </div>
                 )}
-                {!r.swap && !r.shift && r.sit && <div className="mt-1 whitespace-normal pl-[30px] text-[11.5px] leading-tight text-ff-text2">Bench him; another starter fills this slot</div>}
+                {!r.swap && !r.shift && r.sit && <div className="mt-1 whitespace-normal pl-[30px] text-[11.5px] leading-tight text-ff-text2">Bench him: another starter fills the slot</div>}
                 {played(r.id) && (
                   <div className={cx('mt-0.5 w-0 min-w-full whitespace-normal pl-[30px] md:truncate', BOX_LINE)} title={played(r.id)!}>
                     {played(r.id)}
@@ -500,29 +500,34 @@ const MeView = ({
               <Stat
                 label="Lineup strength"
                 value={fmt(kpis.mine)}
-                delta={<DeltaChip value={kpis.mine - kpis.avg} title="Against the league's average lineup" />}
-                badge={{ text: `#${kpis.rank} of ${n}`, tone: kpis.rank <= Math.ceil(n / 3) ? 'pos' : kpis.rank > n - Math.ceil(n / 3) ? 'neg' : 'neutral' }}
-                sub={`pts/wk; league average ${fmt(kpis.avg)}`}
+                unit="pts/wk"
+                vs={{ d: kpis.mine - kpis.avg, ref: `vs avg ${fmt(kpis.avg)}` }}
+                flag={rankFlag(kpis.rank, n)}
               />
-              <Stat label="Injury cost" value={fmtSigned(-kpis.drag, 1)} tone={kpis.drag > 1.5 ? 'neg' : undefined} sub="pts/wk lost to missed games" />
-              <Stat label="Biggest hole" value={kpis.hole ?? '–'} tone={kpis.hole ? 'warn' : undefined} sub={kpis.hole ? `a typical starter adds ${fmt(kpis.holePts)}/wk` : undefined} />
+              <Stat label="Injury cost" value={fmtSigned(-kpis.drag, 1)} unit="pts/wk" tone={kpis.drag > 1.5 ? 'neg' : undefined} sub="from expected missed games" />
+              <Stat label="Biggest hole" value={kpis.hole ?? '–'} tone={kpis.hole ? 'warn' : undefined} vs={kpis.hole ? { d: kpis.holePts, ref: `pts/wk with a typical ${kpis.hole}` } : undefined} />
               <Stat
                 label="All-play"
                 value={pct(season.allPlayPct)}
                 meter={season.allPlayPct}
-                badge={Math.abs(season.luck) >= 0.5 ? { text: `${season.luck > 0 ? 'lucky' : 'unlucky'} ${fmtSigned(season.luck, 1)} W`, tone: season.luck > 0 ? 'warn' : 'neutral' } : undefined}
-                sub="win % if you played every team each week"
+                sub="vs every team, every week"
+                flag={
+                  Math.abs(season.luck) >= 0.5
+                    ? { text: `${season.luck > 0 ? 'lucky' : 'unlucky'} ${fmtSigned(season.luck, 1)} W`, tone: season.luck > 0 ? 'warn' : 'muted', title: `${fmt(Math.abs(season.luck), 1)} ${season.luck > 0 ? 'more' : 'fewer'} wins than your scoring earned` }
+                    : undefined
+                }
               />
               {lineupCheck ? (
                 <Stat
-                  label={`Best lineup, wk ${data.projectionWeek}`}
+                  label="Best lineup"
                   value={fmt(lineupCheck.best)}
-                  delta={<DeltaChip value={lineupCheck.best - lineupCheck.current} title="Against your lineup as set" />}
-                  badge={changes ? { text: `${changes} swap${changes === 1 ? '' : 's'} to make`, tone: 'warn' } : undefined}
-                  sub="vs your lineup as set"
+                  unit="pts"
+                  vs={lineupCheck.best - lineupCheck.current >= 0.05 ? { d: lineupCheck.best - lineupCheck.current, ref: 'over yours' } : undefined}
+                  flag={changes ? { text: `${changes} swap${changes === 1 ? '' : 's'}`, tone: 'warn' } : { text: 'no swaps needed', tone: 'muted' }}
+                  sub={`wk ${data.projectionWeek}`}
                 />
               ) : (
-                <Stat label="Points per game" value={fmt(season.ppg)} />
+                <Stat label="Points per game" value={fmt(season.ppg)} unit="pts" />
               )}
             </StatGrid>
           )}

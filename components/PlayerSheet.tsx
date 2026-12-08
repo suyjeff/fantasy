@@ -185,7 +185,7 @@ const PlayerSheet = ({ id }: { id: string }) => {
           <SheetBody>
             {thisWeek && thisWeek.kind !== 'proj' && <ThisWeek week={slate.week} w={thisWeek} pos={p.pos} loaded={now.hasLines} />}
             <div className="grid grid-cols-2 gap-px border-y border-ff-line bg-ff-line">
-              <Stat inset="sheet" label="Proj / wk" value={fmt(perWeek)} sub="rest of season" />
+              <Stat inset="sheet" label="Projected" value={fmt(perWeek)} unit="pts/wk" sub="rest of season" />
               <Stat
                 inset="sheet"
                 label="Value"

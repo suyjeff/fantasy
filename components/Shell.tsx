@@ -2,12 +2,12 @@ import React, { useEffect, useLayoutEffect, useRef, useState, type ReactNode } f
 import Head from 'next/head'
 import { MONKE } from './brand'
 import Tour, { TOUR } from './Tour'
-import { ChevronIcon, CloseIcon, GearIcon, PanelIcon, Sparkle } from './icons'
+import { ChevronIcon, CloseIcon, GearIcon, PanelIcon, ReloadIcon, Sparkle } from './icons'
 import SwipeSheet, { type SwipeSheetHandle } from './SwipeSheet'
 import { lockScroll } from './scrollLock'
 import { Avatar, Dropdown, PhoneBarContext, byKeyboard, cx, motionMs, motionToken, reducedMotion, shortcutLabel, usePhone, type PhoneBarSlot } from './ui'
 
-export const SECTION_KEYS = ['dash', 'slate', 'trades', 'me', 'waivers', 'matchups', 'power', 'playoffs', 'teams', 'players', 'monke', 'model', 'gm'] as const
+export const SECTION_KEYS = ['dash', 'slate', 'trades', 'me', 'waivers', 'teams', 'playoffs', 'players', 'monke', 'model', 'gm'] as const
 export type SectionKey = (typeof SECTION_KEYS)[number]
 
 type Group = 'Overview' | 'Your team' | 'League' | 'Engine'
@@ -20,10 +20,8 @@ export const SECTIONS: Section[] = [
   { key: 'trades', label: 'Trades', short: 'Trades', group: 'Your team' },
   { key: 'me', label: 'My team', short: 'Team', group: 'Your team' },
   { key: 'waivers', label: 'Waivers', short: 'Waivers', group: 'Your team' },
-  { key: 'matchups', label: 'Matchups', short: 'Matchups', group: 'League' },
-  { key: 'power', label: 'Power Rank', short: 'Power Rank', group: 'League' },
-  { key: 'playoffs', label: 'Playoffs', short: 'Playoffs', group: 'League' },
   { key: 'teams', label: 'Teams', short: 'Teams', group: 'League' },
+  { key: 'playoffs', label: 'Playoffs', short: 'Playoffs', group: 'League' },
   { key: 'players', label: 'Players', short: 'Players', group: 'League' },
   { key: 'monke', label: 'M.O.N.K.E.', short: 'MONKE', group: 'Engine' },
   { key: 'model', label: 'Tuning', short: 'Tuning', group: 'Engine' },
@@ -31,6 +29,29 @@ export const SECTIONS: Section[] = [
   { key: 'gm', label: 'Assistant GM', short: 'GM', group: 'Your team' },
 ]
 const GROUPS: Group[] = ['Overview', 'Your team', 'League', 'Engine']
+
+/**
+ * Old addresses of pages that moved, to where they went: Matchups became a Gameday tab, and Power Rank and the
+ * teams list became the Teams page (its first tab is the Power Rank). `?reveal=N#power` share links land through
+ * this too. Returns the new path, or null for one that has not moved.
+ */
+export const routeAlias = ([head, sub, ...rest]: string[]): string | null => {
+  if (head === 'matchup') return 'slate/week'
+  if (head === 'matchups') return 'slate/matchups'
+  if (head === 'power') return sub === 'odds' ? 'playoffs' : sub ? ['teams', sub, ...rest].join('/') : 'teams'
+  // Waivers moved out of My team into their own section.
+  if (head === 'me' && sub === 'waivers') return 'waivers/available'
+  return null
+}
+
+/**
+ * Where a link given as a path ("teams/standings", from an Assistant GM answer) opens: its section and tab, through
+ * routeAlias for a page that has moved since the link was made. Null for a path to no page.
+ */
+export const gotoTarget = (view: string): { section: SectionKey; sub: string | null } | null => {
+  const [section, sub] = (routeAlias(view.split('/')) ?? view).split('/')
+  return (SECTION_KEYS as readonly string[]).includes(section) ? { section: section as SectionKey, sub: sub || null } : null
+}
 
 /** A section's name. */
 export const sectionLabel = (key: SectionKey) => SECTIONS.find((s) => s.key === key)?.label
@@ -44,8 +65,11 @@ export const sectionCode = (key: SectionKey): string | null => {
   return i <= 9 ? String(i) : i === 10 ? '0' : null
 }
 
-/** What the phone's bottom bar carries; everything else lives in the drawer. */
-const TAB_BAR: SectionKey[] = ['dash', 'slate', 'trades', 'me']
+/**
+ * What the phone's bottom bar carries: the Overview and Your team pages (Assistant GM has its own top-bar button).
+ * Every other page is in the drawer, behind the menu button, and in Find: two taps at most.
+ */
+const TAB_BAR: SectionKey[] = ['dash', 'slate', 'trades', 'me', 'waivers']
 
 export type ShellProps = {
   section: SectionKey
@@ -141,6 +165,8 @@ const SidebarBody = ({
   progress,
   onClose,
   onSearch,
+  onRefresh,
+  source,
   tourKey,
   clearToggle,
   navFooter,
@@ -149,9 +175,10 @@ const SidebarBody = ({
     <div className={cx('flex h-11 shrink-0 items-center justify-between border-b border-ff-line pr-2', clearToggle ? 'pl-11' : 'pl-3')}>
       <Brand />
       <span className="flex items-center gap-1">
-        {/* A reload in flight shows here; at rest the header stays clear (the last sync is in Settings › Data). */}
+        {/* A reload in flight shows here; at rest the header stays clear (the last sync is in Settings › Data). Seen
+            only: the shell's one status region says it to screen readers. */}
         {loading && (
-          <span role="status" title={progress} className="flex items-center gap-1.5 px-1 font-mono text-[10px] uppercase tracking-[0.1em] text-ff-muted">
+          <span aria-hidden title={progress} className="flex items-center gap-1.5 px-1 font-mono text-[10px] uppercase tracking-[0.1em] text-ff-muted">
             <span aria-hidden className="ff-pulse h-1.5 w-1.5 bg-ff-warn" />
             Syncing
           </span>
@@ -273,6 +300,19 @@ const SidebarBody = ({
         <div className="flex min-w-0 flex-1 items-center gap-2.5 pl-3 pr-2">
           {me ? <FootWho me={me} /> : <span className="min-w-0 truncate font-mono text-[11px] text-ff-muted">{account}</span>}
         </div>
+      )}
+      {/* In the drawer, Reload sits beside Settings: a phone has no R key, and the top bar keeps only Find. */}
+      {onClose && (
+        <button
+          type="button"
+          onClick={onRefresh}
+          disabled={loading}
+          aria-label={loading ? 'Syncing' : `Reload from ${source ?? 'Sleeper'}`}
+          title={loading ? progress : `Reload from ${source ?? 'Sleeper'}`}
+          className="flex w-14 shrink-0 items-center justify-center border-l border-ff-line text-ff-text2 transition-colors hover:bg-ff-raised hover:text-ff-text focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ff-accent disabled:text-ff-muted"
+        >
+          <ReloadIcon size={16} className={cx(loading && 'motion-safe:animate-spin')} />
+        </button>
       )}
       <button
         type="button"
@@ -444,6 +484,12 @@ const Shell = (props: ShellProps) => {
       )}
       {props.tour && props.onTourEnd && <Tour step={tourStep} setStep={setTourStep} onClose={endTour} phone={phone} />}
 
+      {/* The sync's one live region, always in the page so a change of its text is announced: the sidebar's and the
+          phone top bar's marks are for the eye. */}
+      <div role="status" className="sr-only" data-sync-status="">
+        {loading ? 'Syncing' : ''}
+      </div>
+
       {/* Phone top bar */}
       <header className="fixed inset-x-0 top-0 z-30 flex h-[var(--ff-top)] items-center border-b border-ff-line bg-ff-panel/95 pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] pt-[env(safe-area-inset-top)] backdrop-blur md:hidden">
         <button onClick={() => setDrawer(true)} className="flex h-full items-center border-r border-ff-line px-3 text-ff-text2" aria-label="Open menu">
@@ -451,7 +497,16 @@ const Shell = (props: ShellProps) => {
         </button>
         <div className="min-w-0 flex-1 px-3 leading-tight">
           <div className="truncate text-[15px] font-medium">{bar ? bar.title : sectionLabel(section)}</div>
-          {(bar ? bar.sub : leagueName) && <div className="truncate font-mono text-[10.5px] text-ff-muted">{bar ? bar.sub : leagueName}</div>}
+          {/* A load in flight takes the second line for as long as it runs; Reload itself is in the drawer, by Settings.
+              Seen only: the shell's one status region below says it to screen readers. */}
+          {loading ? (
+            <div aria-hidden title={props.progress} className="flex items-center gap-1.5 font-mono text-[10.5px] text-ff-muted">
+              <span aria-hidden className="ff-pulse h-1.5 w-1.5 shrink-0 bg-ff-warn" />
+              Syncing
+            </div>
+          ) : (
+            (bar ? bar.sub : leagueName) && <div className="truncate font-mono text-[10.5px] text-ff-muted">{bar ? bar.sub : leagueName}</div>
+          )}
         </div>
         {props.assistant}
         {props.onSearch && (
@@ -459,9 +514,6 @@ const Shell = (props: ShellProps) => {
             FIND
           </button>
         )}
-        <button onClick={onRefresh} className="flex h-full items-center border-l border-ff-line px-3 font-mono text-[11px] text-ff-text2" aria-label={`Reload from ${props.source ?? 'Sleeper'}`}>
-          {loading ? <span className="ff-pulse">SYNC</span> : '↻'}
-        </button>
       </header>
 
       {/* Phone drawer: swipe it left to close, like any native sheet. */}
@@ -485,11 +537,11 @@ const Shell = (props: ShellProps) => {
 
       <main className={cx('max-w-full overflow-x-clip pt-[var(--ff-top)] md:pt-0', sidebarOpen && 'md:pl-[calc(220px+env(safe-area-inset-left))]')}>
         <PhoneBarContext.Provider value={setBar}>
-          <div ref={page} data-page="" className={cx('ff-gutter mx-auto', section === 'gm' ? 'pb-[calc(48px+env(safe-area-inset-bottom)+10px)] md:pb-2' : 'pb-24 md:pb-12', section === 'dash' ? 'max-w-none' : 'max-w-[1440px]')}>{children}</div>
+          <div ref={page} data-page="" className={cx('ff-gutter', section === 'gm' ? 'pb-[calc(48px+env(safe-area-inset-bottom)+10px)] md:pb-2' : 'pb-24 md:pb-12')}>{children}</div>
         </PhoneBarContext.Provider>
       </main>
 
-      {/* Phone tab bar: words, not pictures. */}
+      {/* Phone tab bar: words, not pictures. The rest of the pages are in the drawer (the menu button) and in Find. */}
       <nav aria-label="Sections" className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-ff-line bg-ff-panel/95 pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] backdrop-blur md:hidden">
         {TAB_BAR.map((key) => {
           const s = SECTIONS.find((x) => x.key === key)!
@@ -499,15 +551,13 @@ const Shell = (props: ShellProps) => {
               key={key}
               onClick={() => navigate(key)}
               aria-current={active ? 'page' : undefined}
-              className={cx('flex h-12 items-center justify-center border-r border-ff-line text-[12px]', active ? 'bg-ff-raised font-medium text-ff-text' : 'text-ff-muted')}
+              aria-label={s.label === s.short ? undefined : s.label}
+              className={cx('flex h-12 min-w-0 items-center justify-center border-r border-ff-line px-0.5 text-[12px] last:border-r-0', active ? 'bg-ff-raised font-medium text-ff-text' : 'text-ff-muted')}
             >
-              {s.short}
+              <span className="truncate">{s.short}</span>
             </button>
           )
         })}
-        <button onClick={() => setDrawer(true)} className={cx('flex h-12 items-center justify-center text-[12px]', !TAB_BAR.includes(section) ? 'bg-ff-raised font-medium text-ff-text' : 'text-ff-muted')}>
-          More
-        </button>
       </nav>
     </div>
   )

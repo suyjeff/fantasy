@@ -6,7 +6,7 @@ import { useAvailability } from './useAvailability'
 import { SECTIONS, sectionCode, type SectionKey } from './Shell'
 import { Swatch, type Density } from './ThemePicker'
 import { useOpenTrades, useTradeDock } from './TradeDock'
-import { FootballIcon, GearIcon, HistoryIcon, TradeIcon } from './icons'
+import { HeadsetIcon, GearIcon, HistoryIcon, TradeIcon } from './icons'
 import { useAsgmControl } from './assistant/AsgmProvider'
 import { SETTINGS_TABS, type SettingsTab } from './Settings'
 import { Avatar, PlayerAvatar, cx, fmt, ownerLabel } from './ui'
@@ -32,6 +32,7 @@ type Item = {
 const TABS: Partial<Record<SectionKey, [string, string][]>> = {
   slate: [
     ['week', 'Your week'],
+    ['matchups', 'Matchups'],
     ['games', 'Games'],
     ['managers', 'Every manager'],
   ],
@@ -44,6 +45,7 @@ const TABS: Partial<Record<SectionKey, [string, string][]>> = {
   ],
   me: [
     ['overview', 'Overview'],
+    ['lineup', 'Lineup'],
     ['roster', 'Roster'],
   ],
   waivers: [
@@ -51,11 +53,16 @@ const TABS: Partial<Record<SectionKey, [string, string][]>> = {
     ['available', 'Free agents'],
     ['stream', 'Streamers'],
   ],
-  power: [
-    ['rankings', 'Rankings'],
-    ['odds', 'Playoff odds'],
+  teams: [
+    ['rankings', 'Power Rank'],
     ['standings', 'Standings'],
     ['schedule', 'Schedule'],
+  ],
+  playoffs: [
+    ['race', 'The race'],
+    ['whatif', 'What if'],
+    ['season', 'Play a season'],
+    ['seeds', 'Every seed'],
   ],
   players: [
     ['ahead', 'Rest of season'],
@@ -76,6 +83,18 @@ const TABS: Partial<Record<SectionKey, [string, string][]>> = {
     ['engine', 'Trade engine'],
   ],
 }
+
+/** Words that find a page by what used to be its own page, or by what it holds. */
+const SECTION_WORDS: Partial<Record<SectionKey, string>> = {
+  // Matchups, Power Rank, standings and schedule are tabs with entries of their own, which these would outrank.
+  slate: 'nfl this week',
+  teams: 'league table',
+  playoffs: 'playoff odds race seeds bracket',
+  monke: 'monke model engine forecast backtest',
+  model: 'tuning settings weights',
+}
+/** The same for a tab, where its label alone misses a common word for it. */
+const TAB_WORDS: Record<string, string> = { 'playoffs/race': 'playoff odds', 'teams/rankings': 'rankings', 'slate/matchups': 'scoreboard' }
 
 const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
 
@@ -172,9 +191,9 @@ const CommandPalette = ({
     const items: Item[] = []
     for (const s of SECTIONS) {
       const code = sectionCode(s.key)
-      items.push({ id: `go:${s.key}`, group: 'Go to', label: s.label, keywords: s.key === 'monke' ? 'monke model engine forecast backtest' : undefined, hint: code ? <span className="num max-sm:hidden">{code}</span> : undefined, weight: 3, run: () => go(s.key) })
+      items.push({ id: `go:${s.key}`, group: 'Go to', label: s.label, keywords: SECTION_WORDS[s.key], hint: code ? <span className="num max-sm:hidden">{code}</span> : undefined, weight: 3, run: () => go(s.key) })
       for (const [sub, label] of TABS[s.key] ?? [])
-        items.push({ id: `go:${s.key}/${sub}`, group: 'Go to', label: `${s.label} › ${label}`, keywords: label, weight: 2, run: () => go(s.key, sub) })
+        items.push({ id: `go:${s.key}/${sub}`, group: 'Go to', label: `${s.label} › ${label}`, keywords: [label, TAB_WORDS[`${s.key}/${sub}`]].filter(Boolean).join(' '), weight: 2, run: () => go(s.key, sub) })
     }
     items.push({ id: 'go:settings', group: 'Go to', label: 'Settings', keywords: 'preferences options theme appearance mode dark light density season horizon account sync data', icon: <GearIcon size={14} />, hint: <span className="num max-sm:hidden">,</span>, weight: 3, run: () => onSettings() })
     const SETTINGS_WORDS: Record<SettingsTab, string> = { account: 'user league season switch tour', appearance: 'theme colour color mode dark light density', forecast: 'horizon playoff weight pricing', data: 'sync reload synced start over reset clear' }
@@ -229,7 +248,7 @@ const CommandPalette = ({
         }),
       )
     if (asgm) {
-      items.push({ id: 'asgm', group: 'Actions', label: 'Ask Assistant GM', keywords: 'ai assistant gm chat question help advice', icon: <FootballIcon size={14} className="text-ff-accent" />, hint: 'G', weight: 3, run: () => asgm.open() })
+      items.push({ id: 'asgm', group: 'Actions', label: 'Ask Assistant GM', keywords: 'ai assistant gm chat question help advice', icon: <HeadsetIcon size={14} className="text-ff-accent" />, hint: 'G', weight: 3, run: () => asgm.open() })
       items.push({ id: 'asgm:past', group: 'Actions', label: 'Assistant GM › Past conversations', keywords: 'past conversations history previous chats old questions ai assistant gm', icon: <HistoryIcon size={14} />, weight: 2, run: () => asgm.openPast() })
     }
     if (reveal)
@@ -296,7 +315,7 @@ const CommandPalette = ({
     // Something that reads like a question can go straight to Assistant GM: first when it ends in "?", else last.
     const asked = q.trim()
     if (asgm && asked.length >= 6 && (asked.includes(' ') || asked.endsWith('?'))) {
-      const ask: Item = { id: 'asgm:ask', group: 'Actions', label: `Ask Assistant GM: “${asked}”`, icon: <FootballIcon size={14} className="text-ff-accent" />, run: () => asgm.open({ prompt: asked, send: true }) }
+      const ask: Item = { id: 'asgm:ask', group: 'Actions', label: `Ask Assistant GM: “${asked}”`, icon: <HeadsetIcon size={14} className="text-ff-accent" />, run: () => asgm.open({ prompt: asked, send: true }) }
       return asked.endsWith('?') ? [ask, ...found] : [...found, ask]
     }
     return found

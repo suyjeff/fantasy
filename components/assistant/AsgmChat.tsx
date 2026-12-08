@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { AsgmAction, AsgmMessage } from '../../lib/assistant'
 import { useFantasy } from '../FantasyContext'
-import { SECTION_KEYS, type SectionKey } from '../Shell'
+import { gotoTarget } from '../Shell'
 import { CLOSE, Glyph } from '../TradeBuilder'
 import { useTradeDock } from '../TradeDock'
 import { AddIcon, BuildIcon, ChevronIcon, GearIcon, HistoryIcon, OpenIcon, SendIcon, StopIcon } from '../icons'
@@ -385,9 +385,10 @@ const Actions = ({ actions, skipDeals, onGoto }: { actions: AsgmAction[]; skipDe
     else if (a.kind === 'openPlayer') openPlayer(a.id)
     else if (a.kind === 'openTeam') openTeam(a.rosterId)
     else {
-      const [section, sub] = a.view.split('/')
-      if (!(SECTION_KEYS as readonly string[]).includes(section)) return
-      go(section as SectionKey, sub || null)
+      // A page and its tab; a saved answer can point at a page that has since moved (Power Rank, Matchups).
+      const to = gotoTarget(a.view)
+      if (!to) return
+      go(to.section, to.sub)
       window.scrollTo({ top: 0 })
       onGoto?.()
     }

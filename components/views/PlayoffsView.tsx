@@ -434,14 +434,7 @@ const PlayoffsView = ({ sub, onSub }: { sub: string | null; onSub: PageChange })
                 label="Your playoff odds"
                 value={odds(mine.playoffs, mine.clinch)}
                 meter={mine.playoffs}
-                badge={
-                  tweaked && base
-                    ? {
-                        text: `${Math.round((mine.playoffs - base.playoffs) * 100) >= 0 ? '+' : ''}${Math.round((mine.playoffs - base.playoffs) * 100)}% with what-ifs`,
-                        tone: mine.playoffs >= base.playoffs ? 'pos' : 'neg',
-                      }
-                    : undefined
-                }
+                vs={tweaked && base ? { d: Math.round((mine.playoffs - base.playoffs) * 100), digits: 0, suffix: '%', ref: 'with what-ifs', title: `${odds(base.playoffs, base.clinch)} without them` } : undefined}
                 sub={`on pace for ${fmt(mine.wins)} wins`}
               />
               <Stat label="Bye" value={odds(mine.bye)} sub="skip round one" />

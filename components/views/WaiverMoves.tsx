@@ -16,7 +16,7 @@ import { ChevronIcon } from '../icons'
 
 /** The bid's basis in words, so a range of "$1-1" never has to explain itself. */
 const bidNote = (b: BidAdvice, min: number) =>
-  b.tier === 'stream' ? 'the minimum; streamers turn over weekly' : b.low === b.high ? (b.bid <= min ? 'the league minimum' : `league pays about $${b.low}`) : `league pays $${b.low}–${b.high}`
+  b.tier === 'stream' ? 'the minimum: streamers turn over weekly' : b.low === b.high ? (b.bid <= min ? 'the league minimum' : `league pays about $${b.low}`) : `league pays $${b.low}–${b.high}`
 
 // Bid reasons the outcome block already says in its own words; the rest stay with the case for the move.
 const SHOWN_IN_BID = /^(League pays|Kickers and defenses)/
@@ -290,7 +290,7 @@ const WaiverMoves = ({
           <Stat
             label="Typical bid"
             value={faab.going.n ? `$${faab.going.p50}` : '–'}
-            sub={faab.going.n ? `median winning bid; big ones $${faab.going.p75}+` : 'no winning bids yet'}
+            sub={faab.going.n ? `median winning bid · big ones $${faab.going.p75}+` : 'no winning bids yet'}
           />
           {!phone && <Stat label="Richest rival" value={rich ? `$${rich[1]}` : '–'} sub={rich ? (analysis.teamById[Number(rich[0])]?.name ?? '–') : '–'} />}
           {!phone && (
@@ -298,7 +298,7 @@ const WaiverMoves = ({
               label="Weeks left"
               value={faab.weeksLeft}
               tone={faab.weeksLeft <= 3 ? 'warn' : undefined}
-              sub={faab.weeksLeft <= 3 ? 'spend it; leftover FAAB is worth nothing' : `about $${Math.round(mine / Math.max(1, faab.weeksLeft))} a week to spend`}
+              sub={faab.weeksLeft <= 3 ? 'leftover FAAB is worth nothing' : `about $${Math.round(mine / Math.max(1, faab.weeksLeft))} a week`}
             />
           )}
         </StatGrid>
@@ -397,7 +397,7 @@ const WaiverMoves = ({
                   gain={s.gain}
                   gainUnit="pts"
                   gainNote={s.vs ? `wk ${week ?? ''}, over ${surname(s.vs)}` : `wk ${week ?? ''}, you have no ${s.pos}`}
-                  bid={faab ? { amount: minBid, note: 'the minimum; one week only' } : null}
+                  bid={faab ? { amount: minBid, note: 'the minimum, for one week' } : null}
                   why={why}
                   alts={s.alts.map((a) => ({ id: a.id, text: <N>{fmt(a.proj)}</N> }))}
                 />
