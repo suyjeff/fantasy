@@ -14,12 +14,13 @@ import MovesPanel from '../Moves'
 import { NewsBlurb } from '../PlayerNews'
 import { useNews } from '../useNews'
 import type { NewsItem } from '../../lib/news'
-import { Button, Empty, Num, PageHeader, Panel, REASON_MARK, Segmented, Stat, StatGrid, Swap, Table, TabSection, GridFill, Tabs, ago, cx, fmt, fmtSigned, pct, rankFlag, usePhone, type PageChange, type Reason } from '../ui'
+import { Button, Empty, Num, PageHeader, Panel, REASON_MARK, Segmented, Stat, StatGrid, Swap, Table, TabSection, GridFill, Tabs, ago, cx, fmt, fmtSigned, luckNote, pct, rankFlag, simOdds, usePhone, type PageChange, type Reason } from '../ui'
 import { Callout } from '../Callout'
 import { AskGm } from '../assistant/AsgmButtons'
 import { lastName } from '../../lib/names'
 import RosterTable, { type Basis } from './RosterTable'
 import { BOX_LINE, WeekScore } from '../ui'
+import PlayoffOddsLink from '../PlayoffOddsLink'
 import { useSlate } from '../useSlate'
 import { boxScore, useWeekNow } from '../useWeekNow'
 
@@ -89,7 +90,8 @@ const MeView = ({
   // Phones get a page per section. A phone-only key opened on a wide screen (or a link to a section with
   // nothing in it, like news on a quiet day) lands on Overview, which holds it there.
   const stacked = usePhone()
-  const { openPlayer } = useFantasy()
+  const { openPlayer, models } = useFantasy()
+  const myOdds = analysis.myRosterId != null ? models.forecast?.sim[analysis.myRosterId] : undefined
   const [basis, setBasis] = useState<Basis>('ahead')
   const [slotBasis, setSlotBasis] = useState<Basis>('ahead')
   const { myRosterId, teamById, needs, slots } = analysis
@@ -423,8 +425,8 @@ const MeView = ({
             title: slotBasis === 'ahead' ? 'Points a week your best lineup gets from this slot, rest of season' : 'Points a week your best lineup got from this slot, season so far',
             render: (r) => fmt(r.strength?.mine),
           },
-          { key: 'lg', label: 'League', align: 'right', hideBelow: 'md', title: 'The same slot on an average team', render: (r) => fmt(r.strength?.league) },
-          { key: 'gap', label: 'vs lg', align: 'right', title: 'Your slot against the league average', sort: (r) => (r.strength ? r.strength.mine - r.strength.league : 0), render: (r) => (r.strength ? <Num value={r.strength.mine - r.strength.league} signed /> : null) },
+          { key: 'lg', label: 'League', align: 'right', hideBelow: 'md', title: 'The same slot on an avg team', render: (r) => fmt(r.strength?.league) },
+          { key: 'gap', label: 'vs lg', align: 'right', title: 'Your slot against the league avg', sort: (r) => (r.strength ? r.strength.mine - r.strength.league : 0), render: (r) => (r.strength ? <Num value={r.strength.mine - r.strength.league} signed /> : null) },
           {
             key: 'rank',
             label: 'Rank',
@@ -501,34 +503,37 @@ const MeView = ({
                 label="Lineup strength"
                 value={fmt(kpis.mine)}
                 unit="pts/wk"
-                vs={{ d: kpis.mine - kpis.avg, ref: `vs avg ${fmt(kpis.avg)}` }}
                 flag={rankFlag(kpis.rank, n)}
+                hint={`Your best lineup's projected points a week, rest of season. League avg ${fmt(kpis.avg)} (${fmtSigned(kpis.mine - kpis.avg, 1)}).`}
               />
-              <Stat label="Injury cost" value={fmtSigned(-kpis.drag, 1)} unit="pts/wk" tone={kpis.drag > 1.5 ? 'neg' : undefined} sub="from expected missed games" />
-              <Stat label="Biggest hole" value={kpis.hole ?? '–'} tone={kpis.hole ? 'warn' : undefined} vs={kpis.hole ? { d: kpis.holePts, ref: `pts/wk with a typical ${kpis.hole}` } : undefined} />
+              <Stat label="Injury cost" value={fmtSigned(-kpis.drag, 1)} unit="pts/wk" tone={kpis.drag > 1.5 ? 'neg' : undefined} hint="Points a week your lineup loses to games its players are expected to miss." />
+              <Stat
+                label="Biggest hole"
+                value={kpis.hole ?? '–'}
+                tone={kpis.hole ? 'warn' : undefined}
+                vs={kpis.hole ? { d: -kpis.holePts, ref: 'vs avg' } : undefined}
+                hint={kpis.hole ? `An avg ${kpis.hole} would add ${fmt(kpis.holePts, 1)} pts/wk to your lineup.` : undefined}
+              />
               <Stat
                 label="All-play"
                 value={pct(season.allPlayPct)}
                 meter={season.allPlayPct}
-                sub="vs every team, every week"
-                flag={
-                  Math.abs(season.luck) >= 0.5
-                    ? { text: `${season.luck > 0 ? 'lucky' : 'unlucky'} ${fmtSigned(season.luck, 1)} W`, tone: season.luck > 0 ? 'warn' : 'muted', title: `${fmt(Math.abs(season.luck), 1)} ${season.luck > 0 ? 'more' : 'fewer'} wins than your scoring earned` }
-                    : undefined
-                }
+                hint={`Your win rate if you played every team every week.${Math.abs(season.luck) >= 0.5 ? ` Your record has ${fmt(Math.abs(season.luck), 1)} ${season.luck > 0 ? 'more' : 'fewer'} wins than your scoring earned.` : ''}`}
+                {...luckNote(season.luck, true)}
               />
               {lineupCheck ? (
                 <Stat
                   label="Best lineup"
                   value={fmt(lineupCheck.best)}
                   unit="pts"
-                  vs={lineupCheck.best - lineupCheck.current >= 0.05 ? { d: lineupCheck.best - lineupCheck.current, ref: 'over yours' } : undefined}
-                  flag={changes ? { text: `${changes} swap${changes === 1 ? '' : 's'}`, tone: 'warn' } : { text: 'no swaps needed', tone: 'muted' }}
-                  sub={`wk ${data.projectionWeek}`}
+                  vs={changes && lineupCheck.best - lineupCheck.current >= 0.05 ? { d: lineupCheck.best - lineupCheck.current, ref: `with ${changes} swap${changes === 1 ? '' : 's'}` } : undefined}
+                  sub={changes ? undefined : 'no swaps'}
+                  hint={`Your best lineup's projected points in week ${data.projectionWeek}${changes ? `, against ${fmt(lineupCheck.current)} as set` : ', as set'}.`}
                 />
               ) : (
                 <Stat label="Points per game" value={fmt(season.ppg)} unit="pts" />
               )}
+              {myOdds && <Stat label="Playoff odds" value={<PlayoffOddsLink>{simOdds(myOdds, 'playoffs')}</PlayoffOddsLink>} meter={myOdds.playoffs} sub={`title ${simOdds(myOdds, 'title')}`} />}
             </StatGrid>
           )}
           <MovesPanel rosterId={me.rosterId} />

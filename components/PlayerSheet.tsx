@@ -184,27 +184,29 @@ const PlayerSheet = ({ id }: { id: string }) => {
 
           <SheetBody>
             {thisWeek && thisWeek.kind !== 'proj' && <ThisWeek week={slate.week} w={thisWeek} pos={p.pos} loaded={now.hasLines} />}
-            <div className="grid grid-cols-2 gap-px border-y border-ff-line bg-ff-line">
-              <Stat inset="sheet" label="Projected" value={fmt(perWeek)} unit="pts/wk" sub="rest of season" />
+            <div className="grid auto-rows-fr grid-cols-2 gap-px border-y border-ff-line bg-ff-line">
+              <Stat inset="sheet" label="Projected" value={fmt(perWeek)} unit="pts/wk" hint="Points a week, rest of season." />
               <Stat
                 inset="sheet"
                 label="Value"
                 value={market != null ? fmtSigned(market, 1) : '–'}
-                sub={posRank ? `our ${p.pos}${posRank}` : 'over a waiver pickup'}
+                sub={posRank ? `${p.pos}${posRank} by value` : undefined}
+                hint="Points a week over a waiver pickup."
                 tone={market != null && market > 0 ? 'pos' : undefined}
               />
               <Stat
                 inset="sheet"
                 label="Experts"
                 value={ecr?.posRank != null ? `${p.pos}${Math.round(ecr.posRank)}` : '–'}
-                sub={ecr?.weekRank != null ? `${p.pos}${Math.round(ecr.weekRank)} this week` : 'FantasyPros'}
+                sub={ecr?.weekRank != null ? `${p.pos}${Math.round(ecr.weekRank)} this week` : undefined}
+                hint="FantasyPros expert consensus rank, rest of season."
               />
               <Stat
                 inset="sheet"
                 label="Plays"
                 value={ctx?.play != null ? pct(ctx.play) : '–'}
-                sub="of games ahead"
                 meter={ctx?.play ?? undefined}
+                hint="The share of the games ahead he is expected to play."
                 tone={ctx?.play != null && ctx.play < 0.75 ? 'neg' : ctx?.play != null && ctx.play < 0.9 ? 'warn' : undefined}
               />
             </div>

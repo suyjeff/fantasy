@@ -83,8 +83,8 @@ export const TOUR: TourStep[] = [
   },
 ]
 
-/** A step's words with the palette's key filled in; on a phone, which has no keys, the Find button that opens it. */
-const fill = (s: string, phone: boolean) => (phone ? s.replace('Press {K}', 'Tap Find') : s.replace('{K}', shortcutLabel()))
+/** A step's words with the palette's key filled in; on a phone, which has no keys, the menu's search that opens it. */
+const fill = (s: string, phone: boolean) => (phone ? s.replace(/Press \{K\}( anywhere)? to/, 'Use the menu’s search to') : s.replace('{K}', shortcutLabel()))
 
 /**
  * The first-visit tour. The page behind is shaded and blurred, except the sidebar, where the section being

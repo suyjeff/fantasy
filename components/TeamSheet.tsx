@@ -1,4 +1,5 @@
 import React, { useMemo } from 'react'
+import PlayoffOddsLink from './PlayoffOddsLink'
 import { useFantasy } from './FantasyContext'
 import { MoveList, useMoves } from './Moves'
 import TeamName, { TopMark } from './TeamName'
@@ -57,23 +58,24 @@ const TeamSheet = ({ rosterId }: { rosterId: number }) => {
           />
 
           <SheetBody>
-            <div className="grid grid-cols-2 gap-px border-y border-ff-line bg-ff-line">
+            <div className="grid auto-rows-fr grid-cols-2 gap-px border-y border-ff-line bg-ff-line">
               <Stat inset="sheet" label="Record" value={`${season.wins}-${season.losses}${season.ties ? `-${season.ties}` : ''}`} sub={`${fmt(season.ppg)} pts/game`} />
-              <Stat inset="sheet" label="Playoffs" value={sim ? simOdds(sim, 'playoffs') : '–'} meter={sim?.playoffs} sub={sim ? `title ${simOdds(sim, 'title')}` : 'no forecast'} />
+              <Stat inset="sheet" label="Playoffs" value={sim ? <PlayoffOddsLink rosterId={rosterId}>{simOdds(sim, 'playoffs')}</PlayoffOddsLink> : '–'} meter={sim?.playoffs} sub={sim ? `title ${simOdds(sim, 'title')}` : 'no forecast'} />
               <Stat
                 inset="sheet"
                 label="Power Rank"
                 value={power ? `#${power.rank}` : '–'}
                 unit={power ? `of ${analysis.teams.length}` : undefined}
-                sub={power ? <span title="Power: the chance to beat an average team in a week">power {fmt(power.score, 0)}</span> : undefined}
+                sub={power ? `power ${fmt(power.score, 0)}` : undefined}
+                hint={power ? 'Power: the chance to beat an avg team in a week; 50 is avg.' : undefined}
               />
               <Stat
                 inset="sheet"
                 label="Lineup"
                 value={fmt(need?.lineup)}
                 unit="pts/wk"
-                vs={need && league ? { d: need.lineup - league, ref: `vs avg ${fmt(league)}` } : undefined}
-                sub={need?.worstPos ? `thinnest at ${need.worstPos}` : undefined}
+                vs={need && league ? { d: need.lineup - league, ref: 'vs avg', title: `League avg ${fmt(league)}` } : undefined}
+                hint={`Best lineup's projected points a week, rest of season.${need?.worstPos ? ` Thinnest at ${need.worstPos}.` : ''}`}
               />
             </div>
 

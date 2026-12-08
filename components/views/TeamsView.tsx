@@ -25,6 +25,7 @@ import {
   usePhone,
   fmt,
   fmtSigned,
+  luckNote,
   pct,
 } from '../ui'
 import { Disclosure } from '../Disclosure'
@@ -147,23 +148,30 @@ const TeamPage = ({ data, analysis, rosterId, page, onPage, onTeam }: Omit<Teams
             label="Power rank"
             value={`#${power.rank}`}
             unit={`of ${analysis.teams.length}`}
-            flag={{ text: `power ${fmt(power.score, 0)}`, tone: power.score >= 55 ? 'pos' : power.score <= 45 ? 'neg' : 'muted', title: 'Power: the chance to beat an average team in a week; 50 is average' }}
+            flag={{ text: `power ${fmt(power.score, 0)}`, tone: power.score >= 55 ? 'pos' : power.score <= 45 ? 'neg' : 'muted' }}
+            hint="Power: the chance to beat an avg team in a week; 50 is avg."
           />
-          <Stat label="Record" value={`${season.wins}-${season.losses}${season.ties ? `-${season.ties}` : ''}`} sub={`all-play ${fmt(season.allPlayWins, 0)}-${fmt(season.allPlayLosses, 0)}`} />
-          <Stat label="Points per game" value={fmt(season.ppg)} unit="pts" vs={league.ppg ? { d: season.ppg - league.ppg, ref: `vs avg ${fmt(league.ppg)}` } : undefined} sub={`last\u00a03:\u00a0${fmt(season.recentPpg)}`} />
-          <Stat label="Luck" value={fmtSigned(season.luck, 1)} unit="W" tone={season.luck >= 0.5 ? 'warn' : undefined} sub="vs what scoring earned" />
+          <Stat label="Record" value={`${season.wins}-${season.losses}${season.ties ? `-${season.ties}` : ''}`} sub={`all-play ${fmt(season.allPlayWins, 0)}-${fmt(season.allPlayLosses, 0)}`} hint="All-play: the record against every team, every week." />
+          <Stat
+            label="Points per game"
+            value={fmt(season.ppg)}
+            unit="pts"
+            vs={league.ppg ? { d: season.ppg - league.ppg, ref: 'vs avg', title: `League avg ${fmt(league.ppg)}` } : undefined}
+            hint={`Last 3 weeks: ${fmt(season.recentPpg)} a game.${league.ppg ? ` League avg ${fmt(league.ppg)}.` : ''}`}
+          />
+          <Stat label="Luck" value={fmtSigned(season.luck, 1)} unit="W" {...luckNote(season.luck)} hint="Wins above or below what the team's scoring earned." />
           <Stat
             label="Lineup efficiency"
             value={pct(season.efficiency)}
-            vs={league.eff ? { d: (season.efficiency - league.eff) * 100, digits: 0, suffix: '%', ref: `vs avg ${pct(league.eff)}` } : undefined}
-            sub="share of best-lineup points"
+            vs={league.eff ? { d: (season.efficiency - league.eff) * 100, digits: 0, suffix: '%', ref: 'vs avg', title: `League avg ${pct(league.eff)}` } : undefined}
+            hint="The share of the best lineup's points the team started."
           />
           <Stat
             label="Lineup strength"
             value={fmt(needs[rosterId]?.lineup)}
             unit="pts/wk"
-            vs={needs[rosterId] && league.lineup ? { d: needs[rosterId].lineup - league.lineup, ref: `vs avg ${fmt(league.lineup)}` } : undefined}
-            sub={needs[rosterId]?.worstPos ? `thinnest at ${needs[rosterId].worstPos}` : undefined}
+            vs={needs[rosterId] && league.lineup ? { d: needs[rosterId].lineup - league.lineup, ref: 'vs avg', title: `League avg ${fmt(league.lineup)}` } : undefined}
+            hint={`Best lineup's projected points a week, rest of season.${needs[rosterId]?.worstPos ? ` Thinnest at ${needs[rosterId].worstPos}.` : ''}`}
           />
         </StatGrid>
 
@@ -262,7 +270,7 @@ const TeamPage = ({ data, analysis, rosterId, page, onPage, onTeam }: Omit<Teams
               ]}
             />
             <div className="flex flex-wrap gap-x-4 gap-y-1 border-t border-ff-line px-3 py-2 text-[11.5px] text-ff-muted">
-              <span>An average starter would add a week:</span>
+              <span>An avg starter would add a week:</span>
               {Object.entries(needs[rosterId]?.byPos ?? {})
                 .sort((a, b) => b[1] - a[1])
                 .map(([pos, v]) => (

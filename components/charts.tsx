@@ -376,7 +376,7 @@ export const ProjectionChart = ({
         {avg != null && played.length > 1 && (
           <span className="flex items-center gap-1.5">
             <span className="w-3.5 border-t border-dashed border-ff-text2" />
-            average <span className="num text-ff-text">{fmt(avg)}</span>
+            avg <span className="num text-ff-text">{fmt(avg)}</span>
           </span>
         )}
       </div>

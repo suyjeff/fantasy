@@ -14,7 +14,7 @@ const TEXT: Record<RankingModel, { title: string; body: React.ReactNode }> = {
         <p>
           Rating = each week&apos;s best projected lineup, plus the manager&apos;s lineup habit: how many projected points a week the starters they actually use fall
           short of it, empty slots and players left on bye included. The habit is shrunk toward the league&apos;s as if every manager had <N>{LINEUP_PRIOR_GAMES}</N>{' '}
-          average game behind them, since it repeats week after week.
+          avg game behind them, since it repeats week after week.
         </p>
         <p>
           Playoff odds replay the season <N>{SIM.sims.toLocaleString()}</N> times, carrying <N>{Math.round(SIM.persistence * 100)}%</N> of each team&apos;s edge forward. Both
@@ -29,10 +29,10 @@ const TEXT: Record<RankingModel, { title: string; body: React.ReactNode }> = {
       <>
         <p>
           Five signals, each against the league: all-play record, points per game, form, roster strength and lineup efficiency. Early results count as if mixed with{' '}
-          <N>{RESULTS_PRIOR_GAMES}</N> average games, since a few weeks are mostly luck.
+          <N>{RESULTS_PRIOR_GAMES}</N> avg games, since a few weeks are mostly luck.
         </p>
         <p>
-          The score is the chance to beat an average team in a week: <N>50</N> is average. Weights are in Tuning.
+          The score is the chance to beat an avg team in a week: <N>50</N> is avg. Weights are in Tuning.
         </p>
       </>
     ),
@@ -47,7 +47,7 @@ const TEXT: Record<RankingModel, { title: string; body: React.ReactNode }> = {
           loser, more for upsets and blowouts (538&apos;s NFL formula, <N>K={ELO.k}</N>). Losing with your starters out costs less than losing at full strength.
         </p>
         <p>
-          The rating shown adds <N>{Math.round(ELO.lineupShare * 100)}%</N> of each team&apos;s projected-lineup edge over an average lineup, converted at the odds that points edge would give, after 538&apos;s ELWAY. A <N>100</N>-point gap wins about <N>64%</N> of the time.
+          The rating shown adds <N>{Math.round(ELO.lineupShare * 100)}%</N> of each team&apos;s projected-lineup edge over an avg lineup, converted at the odds that points edge would give, after 538&apos;s ELWAY. A <N>100</N>-point gap wins about <N>64%</N> of the time.
         </p>
       </>
     ),

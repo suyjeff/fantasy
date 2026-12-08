@@ -3,6 +3,7 @@ import { useFantasy } from './FantasyContext'
 import GameSheet from './GameSheet'
 import MatchupSheet from './MatchupSheet'
 import PlayerSheet from './PlayerSheet'
+import PlayoffPaths from './PlayoffPaths'
 import Sheet, { SheetNavContext } from './Sheet'
 import TeamSheet from './TeamSheet'
 import TradeForSheet from './TradeForSheet'
@@ -17,9 +18,13 @@ export type SheetRef =
   | { kind: 'matchup'; week: number; a: number; b: number }
   /** Offers for a player on another roster, and the team that had him when it opened. */
   | { kind: 'trade'; id: string; owner: number }
+  /** Your paths into the playoffs. */
+  | { kind: 'paths' }
 
 export const sheetKey = (r: SheetRef) =>
-  r.kind === 'player'
+  r.kind === 'paths'
+    ? 'paths'
+    : r.kind === 'player'
     ? `p:${r.id}`
     : r.kind === 'trade'
       ? `x:${r.id}`
@@ -68,12 +73,15 @@ const SheetHost = ({ stack, onBack, onClose }: { stack: SheetRef[]; onBack: () =
     if (!r) return ''
     if (r.kind === 'player') return data.players[r.id]?.name.split(' ').slice(-1)[0] ?? 'player'
     if (r.kind === 'trade') return 'Offers'
+    if (r.kind === 'paths') return 'Paths'
     if (r.kind === 'team') return analysis.teamById[r.id]?.name ?? 'team'
     if (r.kind === 'game') return r.key.split(':')[1]?.replace('@', ' @ ') ?? 'game'
     return 'matchup'
   }
   const label =
-    top.kind === 'trade'
+    top.kind === 'paths'
+      ? 'Your playoff paths'
+      : top.kind === 'trade'
       ? `Trade for ${data.players[top.id]?.name ?? 'player'}`
       : top.kind === 'player'
         ? `${data.players[top.id]?.name ?? 'Player'} details`
@@ -87,7 +95,9 @@ const SheetHost = ({ stack, onBack, onClose }: { stack: SheetRef[]; onBack: () =
     <Sheet label={label} onClose={onClose} contentKey={sheetKey(top)}>
       {({ close, phone }) => (
         <SheetNavContext.Provider value={{ close, phone, back: prev ? onBack : undefined, backLabel: prev ? name(prev) : undefined, step: seen?.step }}>
-          {top.kind === 'player' ? (
+          {top.kind === 'paths' ? (
+            <PlayoffPaths key="paths" />
+          ) : top.kind === 'player' ? (
             <PlayerSheet key={sheetKey(top)} id={top.id} />
           ) : top.kind === 'trade' ? (
             <TradeForSheet key={sheetKey(top)} id={top.id} owner={top.owner} />

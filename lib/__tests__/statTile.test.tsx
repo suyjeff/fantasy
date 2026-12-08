@@ -27,4 +27,23 @@ describe('stat tile', () => {
       unmount()
     }
   })
+
+  it('shows one note at most: the comparison, else the badge, else the plain fact', () => {
+    const { container, unmount } = render(<Stat label="Lineup strength" value="107.3" unit="pts/wk" vs={{ d: 3.8, ref: 'vs avg' }} flag={{ text: '4th of 12', tone: 'pos' }} sub="thinnest at RB" />)
+    expect(container.textContent).toContain('+3.8\u00a0vs avg')
+    expect(container.textContent).not.toContain('4th of 12')
+    expect(container.textContent).not.toContain('thinnest at RB')
+    expect(container.textContent).not.toContain('·')
+    unmount()
+    const badge = render(<Stat label="Lineup strength" value="107.3" flag={{ text: '4th of 12', tone: 'pos' }} sub="thinnest at RB" />)
+    expect(badge.container.textContent).toContain('4th of 12')
+    expect(badge.container.textContent).not.toContain('thinnest at RB')
+  })
+
+  it('keeps an explanation off the tile, in a tooltip and for screen readers', () => {
+    const { container } = render(<Stat label="Injury cost" value="−9.0" unit="pts/wk" hint="Points a week lost to expected missed games." />)
+    const tile = container.firstElementChild as HTMLElement
+    expect(tile.getAttribute('title')).toBe('Points a week lost to expected missed games.')
+    expect(container.querySelector('.sr-only')?.textContent).toContain('Points a week lost')
+  })
 })

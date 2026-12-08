@@ -1,4 +1,5 @@
 import React, { useLayoutEffect, useMemo, useRef, useState } from 'react'
+import PlayoffOddsLink from '../PlayoffOddsLink'
 import { ELO, EFFICIENCY_PRIOR_GAMES, FORM_PRIOR_GAMES, FORM_WEIGHT, LINEUP_PRIOR_GAMES, SIM, type BacktestModel, type BacktestScore } from '../../lib/forecast'
 import { gradeSnapshots, loadSnapshots, MARKET_WEIGHT, MEDIAN_TO_MEAN } from '../../lib/lines'
 import { useFantasy } from '../FantasyContext'
@@ -91,10 +92,10 @@ export const OverviewTab = ({ open }: { open: (s: string) => void }) => {
       {f && me != null && f.sim[me] && (
         <Panel title="What it says about you" pad={false}>
           <StatGrid className="border-0">
-            <Stat label="Playoffs" value={simOdds(f.sim[me], 'playoffs')} meter={f.sim[me].playoffs} sub={`bye ${simOdds(f.sim[me], 'bye')}`} />
+            <Stat label="Playoffs" value={<PlayoffOddsLink>{simOdds(f.sim[me], 'playoffs')}</PlayoffOddsLink>} meter={f.sim[me].playoffs} sub={`bye ${simOdds(f.sim[me], 'bye')}`} />
             <Stat label="Title" value={simOdds(f.sim[me], 'title')} sub={`final ${simOdds(f.sim[me], 'final')}`} />
-            <Stat label="Lineup rank" value={lineupRank ? `#${lineupRank}` : '–'} unit={`of ${analysis.teams.length}`} sub="projected" />
-            <Stat label="Biggest hole" value={analysis.needs[me]?.worstPos ?? '–'} tone="warn" sub="weakest slot vs league" />
+            <Stat label="Lineup rank" value={lineupRank ? `#${lineupRank}` : '–'} unit={`of ${analysis.teams.length}`} hint="By projected lineup." />
+            <Stat label="Biggest hole" value={analysis.needs[me]?.worstPos ?? '–'} tone="warn" hint="Your weakest slot against the league avg." />
           </StatGrid>
         </Panel>
       )}
@@ -437,10 +438,10 @@ export const ForecastTab = () => {
       <StatGrid>
         <Stat label="Weekly σ" value={fmt(f.sigma)} sub={f.noiseN ? `measured, ${f.noiseN} team-weeks` : 'fallback'} />
         <Stat label="Season τ" value={fmt(f.tau)} sub={`${SIM.tauShare} × σ`} />
-        <Stat label="League eff" value={pct(f.leagueEff)} sub="actual / projected optimum" />
-        <Stat label="Simulations" value={f.sims.toLocaleString()} sub="seasons + bracket" />
+        <Stat label="League eff" value={pct(f.leagueEff)} hint="Points scored over the projected best lineup's points." />
+        <Stat label="Simulations" value={f.sims.toLocaleString()} hint="Seasons played out, playoffs included." />
         <Stat label="Elo K" value={ELO.k} sub={`regress ${Math.round(ELO.regress * 100)}% / summer`} />
-        <Stat label="Form weight" value={`×${FORM_WEIGHT}`} sub="by backtest" />
+        <Stat label="Form weight" value={`×${FORM_WEIGHT}`} hint="Set by backtest." />
       </StatGrid>
       <Panel title="Rating = projected lineup × efficiency (+ form × weight)" pad={false}>
         <Table
@@ -628,12 +629,12 @@ export const BehaviorTab = () => {
   return (
     <div className="ff-stack">
       <StatGrid>
-        <Stat label="Moves" value={b.movesTotal} sub="waiver + FA adds" />
+        <Stat label="Moves" value={b.movesTotal} hint="Waiver and free-agent adds." />
         <Stat label="Trades" value={b.trades.length} sub={data.history ? `incl. ${data.history.season}` : 'this season'} />
-        <Stat label="Median gap" value={b.medianGap == null ? '–' : fmt(b.medianGap)} sub="pts/wk, accepted deals" />
-        <Stat label="Common shape" value={Object.entries(b.shapes).sort((x, y) => y[1] - x[1])[0]?.[0] ?? '–'} sub="by count" />
-        <Stat label="Consensus" value={data.consensus ? 'on' : 'off'} sub="perceived fairness" />
-        <Stat label="Personalities" value="no" sub="deliberately not modelled" />
+        <Stat label="Median gap" value={b.medianGap == null ? '–' : fmt(b.medianGap)} unit="pts/wk" hint="The median value gap in accepted deals." />
+        <Stat label="Common shape" value={Object.entries(b.shapes).sort((x, y) => y[1] - x[1])[0]?.[0] ?? '–'} hint="The most common trade shape, by count." />
+        <Stat label="Consensus" value={data.consensus ? 'on' : 'off'} hint="Perceived fairness from consensus values." />
+        <Stat label="Personalities" value="no" hint="Managers' personalities are deliberately not modelled." />
       </StatGrid>
       <div className="ff-grid-gap grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <Panel title="Managers" pad={false}>

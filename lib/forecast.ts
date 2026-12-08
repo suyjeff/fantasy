@@ -628,7 +628,7 @@ const mix32 = (h: number) => {
   return h >>> 0
 }
 /** The draw slot of a team's season level; weeks use their own number. */
-const LEVEL_SLOT = 4095
+export const LEVEL_SLOT = 4095
 
 /**
  * The simulation's random numbers: a standard normal for season `sim` of stream `seed`, team `team`, in week `slot`.
@@ -693,7 +693,7 @@ export type SimCounts = {
 type SimGame = { week: number; a: number; b: number; ia: number; ib: number; ma: number; mb: number; lock: number | undefined }
 
 /** One run's fixed parts, worked out once: indices, each game's expectation, each round's, the clinches. */
-const compile = (input: SimInput) => {
+export const compile = (input: SimInput) => {
   const { teams, record } = input
   const n = teams.length
   const idx = new Map(teams.map((t, i) => [t, i]))

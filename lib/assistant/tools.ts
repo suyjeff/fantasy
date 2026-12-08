@@ -1112,7 +1112,7 @@ const oddsTool: ToolDef = {
     }
     if (a.win_out) for (const g of sched.filter((x) => x.a === rid || x.b === rid)) locks[lockKey(g)] = rid
     if (a.win_out) locked.push(`${teamName(lg, rid)} wins out`)
-    const scen = Object.keys(locks).length ? await runSim(simInputFor(input, f, { locks }), { urgent: true, signal }) : null
+    const scen = Object.keys(locks).length ? await runSim(simInputFor(f, { locks }), { urgent: true, signal }) : null
     if (signal?.aborted) fail('stopped')
     // This week's stakes for the team: its game won, then lost, on the same seasons.
     const next = f.nextWeek.find((g) => g.a === rid || g.b === rid)

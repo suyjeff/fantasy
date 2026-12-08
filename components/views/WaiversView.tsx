@@ -23,7 +23,7 @@ import FreeAgentBrowser from './FreeAgentBrowser'
 import { Disclosure } from '../Disclosure'
 import { useStatLines } from '../useStatLines'
 import PlayerName from '../PlayerName'
-import { CenterMeter, Empty, N, Num, PageHeader, Panel, Reasons, Segmented, Stat, StatGrid, Table, TabSection, Tabs, usePhone, usePhoneCap, Vs, cx, fmt, pct, type Column, type PageChange, type Reason } from '../ui'
+import { CenterMeter, Empty, N, Num, PageHeader, Panel, Reasons, Segmented, Stat, StatGrid, Table, TabSection, Tabs, usePhone, usePhoneCap, cx, fmt, fmtSigned, pct, type Column, type PageChange, type Reason } from '../ui'
 
 // Moves: what to do, grouped. Free agents: everyone you can add, to browse. Streamers: this week's matchups at the
 // positions you churn. The old "All adds" page (#waivers/adds) is the free-agent browser now.
@@ -199,7 +199,7 @@ const WaiversView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysi
       key: 'boom',
       label: 'Boom',
       align: 'right',
-      title: `Chance he scores ${fmt(starter)}+, what an average ${posLabel} starter scores here`,
+      title: `Chance he scores ${fmt(starter)}+, what an avg ${posLabel} starter scores here`,
       sort: (r) => r.boom,
       render: (r) => pct(r.boom),
     },
@@ -227,8 +227,8 @@ const WaiversView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysi
       hideBelow: 'sm',
       title:
         pos === 'DEF'
-          ? 'Points this offense gives up to defenses, vs average'
-          : `Points this defense allows to ${pos}s, vs average`,
+          ? 'Points this offense gives up to defenses, vs avg'
+          : `Points this defense allows to ${pos}s, vs avg`,
       sort: (r) => r.matchup?.index ?? 0,
       render: (r) => <MatchupCell m={r.matchup} pos={pos} n={teamCount} />,
     },
@@ -334,7 +334,7 @@ const WaiversView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysi
               </p>
             </div>
             {!positions.length ? (
-              <Empty title="Nothing to stream">Your leagueYour league&apos;s lineup has no kicker or defense slot.apos;s lineup has no QB, TE, K or DEF slot.</Empty>
+              <Empty title="Nothing to stream">Your league&apos;s lineup has no QB, TE, K or DEF slot.</Empty>
             ) : (
               <>
                 <StatGrid>
@@ -342,8 +342,9 @@ const WaiversView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysi
                     label={posSlots > 1 ? `Your ${pos}${posSlots}` : `Your ${posLabel}`}
                     value={myProj ? fmt(myProj.proj) : '–'}
                     unit={myProj ? 'pts' : undefined}
+                    flag={myOnBye ? { text: 'bye or out', tone: 'warn' } : undefined}
                     sub={myProj ? (players[myProj.id]?.name ?? myProj.id) : 'none rostered'}
-                    flag={myOnBye ? { text: 'bye or out, need one', tone: 'warn' } : undefined}
+                    hint={myOnBye && myProj ? `${players[myProj.id]?.name ?? myProj.id} is on a bye or out: you need one this week.` : undefined}
                   />
                   <Stat
                     label="Best this week"
@@ -351,21 +352,16 @@ const WaiversView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysi
                     unit={picks ? 'pts' : undefined}
                     sub={
                       picks ? (
+                        // Who, then how far past yours: one line, the name first because it is what you act on.
                         <>
                           {players[picks.week.id]?.name}
-                          {picks.week.vsMine != null && (
-                            <>
-                              {' · '}
-                              <Vs d={picks.week.vsMine} title={`Against ${mineLabel}`}>
-                                vs yours
-                              </Vs>
-                            </>
-                          )}
+                          {picks.week.vsMine != null && <span className={cx('num ml-1', picks.week.vsMine >= 0.05 ? 'text-ff-pos' : picks.week.vsMine <= -0.05 ? 'text-ff-neg' : 'text-ff-text2')}>{fmtSigned(picks.week.vsMine, 1)}</span>}
                         </>
                       ) : (
                         'no free agents projected'
                       )
                     }
+                    hint={picks ? `${players[picks.week.id]?.name ?? ''}${picks.week.vsMine != null ? `, ${fmtSigned(picks.week.vsMine, 1)} pts against ${mineLabel}` : ''}.` : undefined}
                   />
                   {!phone && <Stat label="Most upside" value={picks ? pct(picks.upside.boom) : '–'} unit={picks ? 'to boom' : undefined} sub={picks ? players[picks.upside.id]?.name : undefined} />}
                   {!phone && (
@@ -397,8 +393,8 @@ const WaiversView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysi
                 <Disclosure from="md" summary="What the columns mean" className="max-w-[75ch] text-[11.5px] leading-relaxed text-ff-muted">
                   <span className="text-ff-text2">Proj</span> mixes betting props into next week. <span className="text-ff-text2">{pos === 'DEF' ? 'Opp total' : 'Team total'}</span>{' '}
                   {pos === 'DEF' ? 'is what the offense he faces should score' : 'is what his offense should score'} (<N>m</N> = from props, else the Vegas line).{' '}
-                  <span className="text-ff-text2">Matchup</span> is what this opponent {pos === 'DEF' ? 'gives up to defenses' : `allows ${pos}s`} vs average
-                  {!ownSeason ? ' (needs this season’s results)' : ''}. <span className="text-ff-text2">Boom</span> is the chance of <N>{fmt(starter)}+</N>, what an average starter scores. Green weeks ahead are easy, red tough.
+                  <span className="text-ff-text2">Matchup</span> is what this opponent {pos === 'DEF' ? 'gives up to defenses' : `allows ${pos}s`} vs avg
+                  {!ownSeason ? ' (needs this season’s results)' : ''}. <span className="text-ff-text2">Boom</span> is the chance of <N>{fmt(starter)}+</N>, what an avg starter scores. Green weeks ahead are easy, red tough.
                 </Disclosure>
               </>
             )}

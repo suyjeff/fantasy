@@ -1,10 +1,11 @@
+import { createPortal } from 'react-dom'
 import React, { Children, createContext, isValidElement, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { clearsLabel, type Availability } from '../lib/availability'
 import type { TrimmedPlayer } from '../lib/types'
 import { chance, share } from '../lib/format'
 import { oddsLabel, oddsTitle, type OddsTone } from '../lib/behavior'
 import { ShowMore } from './views/ShowMore'
-import { ChevronIcon } from './icons'
+import { ChevronIcon, CloverIcon } from './icons'
 
 // ---------- Formatting ----------
 
@@ -112,6 +113,15 @@ export const Panel = ({
 export type PhoneBarSlot = { title: ReactNode; sub?: ReactNode } | null
 /** Provided by the shell; `PageHeader` uses it so a page can name itself in the top bar. */
 export const PhoneBarContext = createContext<(slot: PhoneBarSlot) => void>(() => {})
+
+/** The phone top bar's cell for a page's own control (the dashboard's layout menu), provided by the shell. */
+export const PhoneBarActionsContext = createContext<HTMLElement | null>(null)
+/** A page's control in the phone top bar, before Assistant GM: it lives in the page's tree, so it keeps the page's
+ *  state, and shows in the bar. Nothing on a wide screen, where the shell gives no cell. */
+export const PhoneBarActions = ({ children }: { children: ReactNode }) => {
+  const el = useContext(PhoneBarActionsContext)
+  return el ? createPortal(children, el) : null
+}
 
 /**
  * What sits at the far right of every page's title row on a wide screen, after the page's own actions: Assistant GM's
@@ -1173,7 +1183,7 @@ export const DeltaChip = ({ value, digits = 1, suffix, title }: { value: number;
 /** 1st, 2nd, 3rd, 4th, 11th, 12th, 13th, 21st. */
 export const ordinal = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? 'th' : (['th', 'st', 'nd', 'rd'][n % 10] ?? 'th')}`
 
-/** A place in the league as a stat tile's flag: "4th of 12", green in the top third, red in the bottom third. */
+/** A place in the league as a stat tile's badge: "4th of 12", green in the top third, red in the bottom third. */
 export const rankFlag = (rank: number, of: number): StatFlag => ({
   text: `${ordinal(rank)} of ${of}`,
   tone: rank <= Math.ceil(of / 3) ? 'pos' : rank > of - Math.ceil(of / 3) ? 'neg' : 'muted',
@@ -1182,10 +1192,10 @@ export const rankFlag = (rank: number, of: number): StatFlag => ({
 /** A tile value that stands for no value: null, or a dash or ellipsis alone (also "#–"). */
 export const isStatPlaceholder = (v: ReactNode) => v == null || v === false || (typeof v === 'string' && /^#?[\s–—\-…]*$/.test(v))
 
-/** A change against a named reference, the two always together, the reference's value in sight: "+3.2 vs avg 103.3". */
+/** A change against a named reference, the two always together: "+3.2 vs avg". The reference's own value goes in `title`. */
 export type StatVs = { d: number; ref: ReactNode; digits?: number; suffix?: string; /** The reference's own value, for whoever wants it. */ title?: string }
-/** A state worth a glance, as coloured words on the note line: "2 swaps", "lucky +1.0 W", "in a playoff spot". */
-export type StatFlag = { text: ReactNode; tone: Tone | 'muted'; title?: string }
+/** A state worth a glance, as a small tinted badge: "6th of 12", "1 swap". An icon may lead it (luck's clover). */
+export type StatFlag = { text: ReactNode; tone: Tone | 'muted'; title?: string; icon?: ReactNode }
 
 /** The signed number takes the direction's colour, its reference stays muted beside it. */
 export const Vs = ({ d, digits = 1, suffix, children, title }: { d: number; digits?: number; suffix?: string; children: ReactNode; title?: string }) => {
@@ -1203,15 +1213,53 @@ export const Vs = ({ d, digits = 1, suffix, children, title }: { d: number; digi
   )
 }
 
+/** A stat tile's badge: a hairline chip in the tone's colour. A muted flag carries no signal, so it is plain words. */
+export const StatBadge = ({ flag }: { flag: StatFlag }) =>
+  flag.tone === 'muted' ? (
+    <span title={flag.title} className={cx('inline-flex min-w-0 items-center gap-1 text-ff-muted', flag.title && 'cursor-help')}>
+      {flag.icon}
+      <span className="truncate">{flag.text}</span>
+    </span>
+  ) : (
+    <span title={flag.title} className={cx('num inline-flex h-[18px] max-w-full items-center gap-1 whitespace-nowrap border px-1 text-[11px] leading-none', TONE_CHIP[flag.tone], flag.title && 'cursor-help')}>
+      {flag.icon}
+      <span className="truncate">{flag.text}</span>
+    </span>
+  )
+
 /**
- * A headline figure as a tile, in three lines that every tile in a row shares, so their baselines line up:
+ * Luck as a tile's note. Lucky (a record ahead of what the scoring earned) is a clover badge; unlucky has no clover and
+ * no badge, only the words. `withNumber` puts the wins in the note, for a tile whose value is something else.
+ */
+export const luckNote = (luck: number, withNumber = false): { flag?: StatFlag; vs?: StatVs; sub?: ReactNode } =>
+  luck >= 0.5
+    ? {
+        flag: {
+          tone: 'pos',
+          icon: <CloverIcon size={12} />,
+          text: withNumber ? (
+            <>
+              {fmtSigned(luck, 1)} W<span className="sr-only"> lucky</span>
+            </>
+          ) : (
+            'lucky'
+          ),
+        },
+      }
+    : luck <= -0.5
+      ? withNumber
+        ? { vs: { d: luck, suffix: ' W', ref: 'unlucky' } }
+        : { sub: 'unlucky' }
+      : {}
+
+/**
+ * A headline figure as a tile: the thing measured, its value with the unit, and at most one note under it. No
+ * captions that explain: what a tile means goes in `hint`, a tooltip on the tile (and read out with its label).
  *   LABEL          the thing measured, a mono caption
  *   106.5 pts/wk   the value with its unit beside it on one baseline
- *   +3.2 vs league avg · 4th of 12
- *                  one note line: a change with its reference (vs), then a state in coloured words (flag), then
- *                  plain context (sub), joined by middots and wrapping rather than cut off.
- * A probability can carry a hairline meter; it sits at the tile's foot, so it never pushes the note line out of step
- * with the tiles beside it.
+ *   [6th of 12]    one note: a comparison (vs), or a badge (flag), or a short plain fact (sub), whichever is given
+ *                  first. One line, never wrapped, so the tiles in a row keep one height.
+ * A share can carry a meter: a short bar on the note's line, after the note, so it costs no height of its own.
  */
 export const Stat = ({
   label,
@@ -1220,6 +1268,7 @@ export const Stat = ({
   vs,
   flag,
   sub,
+  hint,
   meter,
   tone,
   inset,
@@ -1229,10 +1278,15 @@ export const Stat = ({
   value: ReactNode
   /** Small and muted after the value, on its baseline: "pts/wk", "%", "W". */
   unit?: ReactNode
+  /** A comparison: "+2.2 vs avg". */
   vs?: StatVs
+  /** A badge, for a real signal only: a rank, a count of swaps to make. */
   flag?: StatFlag
+  /** A short plain fact, when there is no comparison or badge: a player's name, "no swaps". */
   sub?: ReactNode
-  /** 0–1: a thin bar at the foot, for odds and shares. */
+  /** What the tile means, as a tooltip: explanations live here, not on the tile. */
+  hint?: string
+  /** 0–1: a short bar on the note's line, for odds and shares. */
   meter?: number
   tone?: Tone
   /** In a sheet's hairline grid: borderless, on the sheet's 16px inset. */
@@ -1243,50 +1297,36 @@ export const Stat = ({
   const blank = isStatPlaceholder(value)
   const shownUnit = blank ? undefined : unit
   const shownVs = blank ? undefined : vs
-  const notes = [
-    shownVs && (
-      <Vs key="vs" d={shownVs.d} digits={shownVs.digits} suffix={shownVs.suffix} title={shownVs.title}>
-        {shownVs.ref}
-      </Vs>
-    ),
-    flag && (
-      <span key="flag" title={flag.title} className={cx('whitespace-nowrap font-medium', TONE_TEXT[flag.tone], flag.title && 'cursor-help')}>
-        {flag.text}
-      </span>
-    ),
-    sub != null && sub !== '' && sub !== false && (
-      <span key="sub" className="text-ff-muted">
-        {sub}
-      </span>
-    ),
-  ].filter(Boolean)
+  const note = shownVs ? (
+    <Vs d={shownVs.d} digits={shownVs.digits} suffix={shownVs.suffix} title={shownVs.title}>
+      {shownVs.ref}
+    </Vs>
+  ) : flag ? (
+    <StatBadge flag={flag} />
+  ) : sub != null && sub !== '' && sub !== false ? (
+    <span className="min-w-0 truncate text-ff-muted" title={typeof sub === 'string' ? sub : undefined}>
+      {sub}
+    </span>
+  ) : null
   return (
-    <div className={cx('flex min-w-0 flex-col bg-ff-panel py-2 sm:py-2.5', inset === 'sheet' ? 'px-4' : 'border border-ff-line px-2.5 sm:px-3', className)}>
-      <div className="ff-label">{label}</div>
+    <div title={hint} className={cx('flex min-w-0 flex-col bg-ff-panel py-2 sm:py-2.5', inset === 'sheet' ? 'px-4' : 'border border-ff-line px-2.5 sm:px-3', hint && 'cursor-help', className)}>
+      <div className="ff-label">
+        {label}
+        {hint && <span className="sr-only">: {hint}</span>}
+      </div>
       <div className="mt-1.5 flex min-w-0 items-baseline gap-1">
         <span className={cx('num min-w-0 text-[18px] font-medium leading-none tracking-[-0.02em] [overflow-wrap:anywhere] sm:text-[21px]', tone && tone !== 'neutral' ? TONE_TEXT[tone] : 'text-ff-text')}>{value}</span>
         {shownUnit != null && <span className="shrink-0 whitespace-nowrap font-mono text-[10.5px] leading-none text-ff-muted">{shownUnit}</span>}
       </div>
-      {notes.length > 0 && (
-        <div className="mt-1.5 text-[11px] leading-[15px]">
-          {notes.map((n, i) => (
-            <React.Fragment key={i}>
-              {i > 0 && (
-                <span aria-hidden className="text-ff-muted">
-                  {' · '}
-                </span>
-              )}
-              {n}
-            </React.Fragment>
-          ))}
+      {(note || meter != null) && (
+        <div className="mt-1.5 flex h-[18px] min-w-0 items-center gap-2 overflow-hidden whitespace-nowrap text-[11px] leading-[15px] [&>span:first-child]:min-w-0 [&>span:first-child]:truncate">
+          {note}
+          {meter != null && (
+            <span aria-hidden className={cx('block h-[3px] min-w-[32px] flex-1 bg-ff-line', note ? 'max-w-[72px]' : 'max-w-[120px]')}>
+              <span className="block h-full bg-ff-accent" style={{ width: `${Math.max(0, Math.min(1, meter)) * 100}%` }} />
+            </span>
+          )}
         </div>
-      )}
-      {meter != null && (
-        <span className="mt-auto block pt-2">
-          <span className="block h-[3px] w-full max-w-[120px] bg-ff-line">
-            <span className="block h-full bg-ff-accent" style={{ width: `${Math.max(0, Math.min(1, meter)) * 100}%` }} />
-          </span>
-        </span>
       )}
     </div>
   )
@@ -1295,14 +1335,15 @@ export const Stat = ({
 /**
  * KPI row: two across on phones so labels wrap rather than cut off, and a
  * column count that divides the tiles at every width, so the hairline grid
- * never shows an empty cell. An odd tile out on phones spans the row.
+ * never shows an empty cell. An odd tile out on phones spans the row. Every row
+ * takes the tallest row's height, so the tiles share one height and their feet line up.
  */
 export const StatGrid = ({ children, className }: { children: ReactNode; className?: string }) => {
   const n = Children.toArray(children).filter(Boolean).length
   const cols = n % 3 === 0 ? (n >= 6 ? 'sm:grid-cols-3 xl:grid-cols-6' : 'sm:grid-cols-3') : n === 4 ? 'sm:grid-cols-2 lg:grid-cols-4' : n === 5 ? 'sm:grid-cols-3 xl:grid-cols-5' : 'sm:grid-cols-3'
   // No empty cells: a short last row's final tile stretches to the edge.
   const fill = n === 5 ? 'sm:max-xl:[&>*:last-child]:col-span-2' : n % 3 === 2 && n !== 2 ? 'sm:[&>*:last-child]:col-span-2' : n % 3 === 1 && n !== 4 ? 'sm:[&>*:last-child]:col-span-3' : null
-  return <div className={cx('grid grid-cols-2 gap-px border border-ff-line bg-ff-line [&>*]:border-0', n % 2 === 1 && 'max-sm:[&>*:last-child]:col-span-2', cols, fill, className)}>{children}</div>
+  return <div data-stat-grid="" className={cx('grid auto-rows-fr grid-cols-2 gap-px border border-ff-line bg-ff-line [&>*]:border-0', n % 2 === 1 && 'max-sm:[&>*:last-child]:col-span-2', cols, fill, className)}>{children}</div>
 }
 
 type Tone = 'neutral' | 'pos' | 'neg' | 'warn' | 'accent'
@@ -1416,11 +1457,6 @@ export const Badge = ({ children, tone = 'neutral', title, className }: { childr
   </span>
 )
 
-/** Legacy name kept for the context chips. */
-export const Pill = ({ children, tone = 'neutral' }: { children: ReactNode; tone?: 'neutral' | 'good' | 'bad' | 'accent' }) => (
-  <Badge tone={tone === 'good' ? 'pos' : tone === 'bad' ? 'neg' : tone}>{children}</Badge>
-)
-
 /** Position identity. The tint carries the hue; the text stays in ink. */
 const POS_TINT: Record<string, string> = {
   QB: 'bg-ff-s5/20 ring-ff-s5/40',
@@ -1453,8 +1489,6 @@ export const PosTag = ({ pos, className }: { pos: string; className?: string }) 
     {pos}
   </span>
 )
-/** Kept for older call sites. */
-export const PosPill = PosTag
 
 // ---------- Images ----------
 

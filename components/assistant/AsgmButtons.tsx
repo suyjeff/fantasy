@@ -19,7 +19,7 @@ export const AsgmBadge = ({ size = 28, className }: { size?: number; className?:
   <span aria-hidden className={cx('relative flex shrink-0 items-center justify-center bg-ff-accent/[0.12] text-ff-accent', className)} style={{ width: size, height: size }}>
     <span className="absolute left-0 top-0 h-1.5 w-1.5 border-l border-t border-ff-accent" />
     <span className="absolute bottom-0 right-0 h-1.5 w-1.5 border-b border-r border-ff-accent" />
-    <HeadsetIcon size={Math.round(size * 0.52)} />
+    <HeadsetIcon size={size >= 36 ? 16 : 14} />
   </span>
 )
 
@@ -61,7 +61,7 @@ export const AskGm = ({
         className,
       )}
     >
-      <HeadsetIcon size={11} />
+      <HeadsetIcon size={12} />
       {label}
       <Sparkle size={7} className="-ml-0.5 -mt-1.5" />
     </button>
@@ -90,7 +90,7 @@ export const AsgmHeaderButton = () => {
       )}
     >
       <span className="flex h-5 w-5 items-center justify-center text-ff-accent">
-        <HeadsetIcon size={13} />
+        <HeadsetIcon size={14} />
       </span>
       <span className="hidden lg:inline">Assistant GM</span>
       <span className="lg:hidden">
@@ -111,7 +111,7 @@ export const AsgmHeaderButton = () => {
   )
 }
 
-/** The phone's way in: a cell at the right of the top bar, beside Find. */
+/** The phone's way in: a cell at the right of the top bar, at its right end. */
 export const AsgmTopBarButton = () => {
   const control = useAsgmControl()
   const s = useAsgmMaybe()

@@ -574,7 +574,7 @@ export const loadLeagueData = async (
     })
     horizon = adjustedResult.horizon
     context = adjustedResult.context
-    if (!seasons.length) warnings.push('Injury history unavailable; every player is given the league-average chance of playing.')
+    if (!seasons.length) warnings.push('Injury history unavailable; every player is given the league avg chance of playing.')
     if (!schedule) warnings.push('NFL schedule unavailable; byes and opponents are not shown.')
   }
 

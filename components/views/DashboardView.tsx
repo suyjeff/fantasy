@@ -1,6 +1,6 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { WIDGETS, type Selection, type WidgetKind } from '../dashboard/widgets'
-import { Button, PageHeader, cx, motionMs, motionToken, reducedMotion, useHitSpread } from '../ui'
+import { Button, PageHeader, PhoneBarActions, cx, motionMs, motionToken, reducedMotion, useHitSpread, usePhone } from '../ui'
 import { Callout } from '../Callout'
 import { ChevronIcon, CloseIcon, MoreIcon } from '../icons'
 
@@ -141,11 +141,165 @@ const Menu = ({ widget, onChange, onRemove, onMove, close }: { widget: Widget; o
   )
 }
 
+/**
+ * The board's controls in one menu (Add widget, Edit layout on a wide screen, Reset layout): a top-bar cell on a phone,
+ * a small button in the title row on a wide screen. Escape or a press outside closes it and focus goes back.
+ */
+const LayoutMenu = ({ phone, editing, isDefault, onAdd, onEdit, onReset }: { phone: boolean; editing: boolean; isDefault: boolean; onAdd: (k: WidgetKind) => void; onEdit: () => void; onReset: () => void }) => {
+  const [open, setOpen] = useState<'menu' | 'catalog' | null>(null)
+  const root = useRef<HTMLDivElement>(null)
+  const trigger = useRef<HTMLButtonElement>(null)
+  const pop = useRef<HTMLDivElement>(null)
+  const close = (refocus = true) => {
+    setOpen(null)
+    if (refocus) trigger.current?.focus({ preventScroll: true })
+  }
+  useEffect(() => {
+    if (!open) return
+    // Into the popover: its first item, so arrows and Enter work at once.
+    pop.current?.querySelector<HTMLElement>('[role="menuitem"]:not([disabled]), [data-widget-kind]')?.focus({ preventScroll: true })
+    const onDown = (e: PointerEvent) => {
+      if (!root.current?.contains(e.target as Node)) close(false)
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        close()
+        return
+      }
+      if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return
+      const items = [...(pop.current?.querySelectorAll<HTMLElement>('[role="menuitem"]:not([disabled])') ?? [])]
+      if (!items.length) return
+      e.preventDefault()
+      const i = items.indexOf(document.activeElement as HTMLElement)
+      items[(i + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length]?.focus()
+    }
+    window.addEventListener('pointerdown', onDown)
+    window.addEventListener('keydown', onKey)
+    return () => {
+      window.removeEventListener('pointerdown', onDown)
+      window.removeEventListener('keydown', onKey)
+    }
+  }, [open]) // eslint-disable-line react-hooks/exhaustive-deps
+  const item = 'flex w-full items-center px-3 text-left text-[12.5px] text-ff-text hover:bg-ff-raised focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ff-accent disabled:text-ff-muted disabled:hover:bg-transparent max-md:h-11 md:h-8'
+  return (
+    <div
+      ref={root}
+      className={cx('relative flex', phone && 'h-full')}
+      onBlur={(e) => {
+        // Focus that leaves the trigger and its popover (Tab past the last item) closes it.
+        if (open && !root.current?.contains(e.relatedTarget as Node | null) && e.relatedTarget) setOpen(null)
+      }}
+    >
+      <button
+        ref={trigger}
+        type="button"
+        data-dash-layout=""
+        onClick={() => setOpen((o) => (o ? null : 'menu'))}
+        aria-haspopup="menu"
+        aria-expanded={!!open}
+        aria-label={phone ? 'Dashboard layout' : undefined}
+        title="Add, edit or reset widgets"
+        className={
+          phone
+            ? cx('flex h-full items-center border-l border-ff-line px-3 text-ff-text2', open && 'bg-ff-raised text-ff-text')
+            : cx(
+                'transition-colors inline-flex h-7 items-center gap-1.5 border px-2 text-[11.5px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ff-accent/40',
+                open ? 'border-ff-line2 bg-ff-raised text-ff-text' : 'border-ff-line bg-ff-panel text-ff-text hover:border-ff-line2 hover:bg-ff-raised',
+              )
+        }
+      >
+        {phone ? (
+          <MoreIcon size={16} />
+        ) : (
+          <>
+            Layout
+            <ChevronIcon open={!!open} size={10} className="text-ff-muted" />
+          </>
+        )}
+      </button>
+      {open === 'menu' && (
+        <div ref={pop} role="menu" aria-label="Dashboard layout" className={cx('z-40 w-[200px] border border-ff-line2 bg-ff-panel py-1 shadow-[0_8px_24px_rgba(0,0,0,0.25)]', phone ? 'fixed right-[var(--ff-gr)] top-[calc(var(--ff-top)+4px)]' : 'absolute right-0 top-full mt-1')}>
+          <button type="button" role="menuitem" className={item} onClick={() => setOpen('catalog')}>
+            Add widget
+          </button>
+          {!phone && (
+            <button
+              type="button"
+              role="menuitem"
+              className={item}
+              onClick={() => {
+                close()
+                onEdit()
+              }}
+            >
+              {editing ? 'Finish editing' : 'Edit layout'}
+            </button>
+          )}
+          <button
+            type="button"
+            role="menuitem"
+            data-dash-reset=""
+            disabled={isDefault}
+            className={item}
+            onClick={() => {
+              // Focus waits on the Undo that Reset brings, so it is not sent back to the trigger.
+              close(false)
+              onReset()
+            }}
+          >
+            Reset layout
+          </button>
+        </div>
+      )}
+      {open === 'catalog' && (
+        <div
+          ref={pop}
+          role="dialog"
+          aria-label="Add widget"
+          className={cx(
+            'z-40 border border-ff-line2 bg-ff-panel shadow-[0_8px_24px_rgba(0,0,0,0.25)]',
+            phone ? 'fixed left-[var(--ff-gl)] right-[var(--ff-gr)] top-[calc(var(--ff-top)+4px)]' : 'absolute right-0 top-full mt-1 w-[300px]',
+          )}
+        >
+          <div className="flex h-8 items-center justify-between border-b border-ff-line pl-3 max-md:h-11">
+            <span className="ff-label">Add widget</span>
+            <button type="button" onClick={() => close()} aria-label="Close" title="Close (Esc)" className="flex h-full w-10 items-center justify-center text-ff-muted hover:bg-ff-raised hover:text-ff-text max-md:w-11">
+              <CloseIcon size={12} />
+            </button>
+          </div>
+          <div className="ff-scroll max-h-[60dvh] overflow-y-auto overscroll-contain">
+            {(Object.keys(WIDGETS) as WidgetKind[]).map((k) => (
+              <button
+                key={k}
+                type="button"
+                data-widget-kind={k}
+                onClick={() => {
+                  close(false)
+                  onAdd(k)
+                }}
+                className="block w-full border-b border-ff-line/60 px-3 py-2 text-left last:border-0 hover:bg-ff-raised focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ff-accent"
+              >
+                <span className="flex items-baseline justify-between">
+                  <span className="text-[12.5px] text-ff-text">{WIDGETS[k].title}</span>
+                  <span className="num text-[10px] text-ff-muted">
+                    {WIDGETS[k].w}×{WIDGETS[k].h}
+                  </span>
+                </span>
+                <span className="block text-[11px] leading-snug text-ff-muted">{WIDGETS[k].blurb}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
 const DashboardView = () => {
   const [layout, setLayout] = useState<Widget[]>(DEFAULT_LAYOUT)
   const [loaded, setLoaded] = useState(false)
   const [menu, setMenu] = useState<string | null>(null)
-  const [catalog, setCatalog] = useState(false)
   const [drag, setDrag] = useState<{ id: string; over: string | null } | null>(null)
   const [resizing, setResizing] = useState<string | null>(null)
   const [editing, setEditing] = useState(false)
@@ -160,6 +314,7 @@ const DashboardView = () => {
   // Focus that waits for the board to commit: set with the layout it belongs to, applied after that render.
   const [focusBack, setFocusBack] = useState<string | null>(null)
   const grid = useRef<HTMLDivElement>(null)
+  const phone = usePhone()
   // Phones: the widgets' small header controls (and small controls inside them) reach out to a thumb-sized target.
   useHitSpread(grid)
   // Channel 0 is "unlinked": each such widget keeps its own selection, keyed by id.
@@ -189,18 +344,18 @@ const DashboardView = () => {
   useEffect(() => {
     if (!focusBack) return
     setFocusBack(null)
-    // What was undone, if it can be seen; otherwise the bar's own controls. Reset hides once edit mode is left on a
-    // wide screen, so undoing a reset from there lands on Edit layout. Scroll-padding keeps it clear of the header.
+    // What was undone, if it can be seen; otherwise the layout menu's trigger (Reset lives in that menu, closed by
+    // then). Scroll-padding keeps it clear of the header.
     const shown = (el: HTMLElement | null) => (el && el.getClientRects().length > 0 ? el : null)
     const pick = (sel: string) => shown(document.querySelector<HTMLElement>(sel))
-    ;(pick(focusBack) ?? pick('[data-dash-edit]') ?? pick('[data-dash-add]'))?.focus()
+    ;(pick(focusBack) ?? pick('[data-dash-layout]'))?.focus()
   }, [focusBack])
   const replace = (next: Widget[], note: string, label: string, back: string) => {
     setUndo({ note, label, prev: layout, after: next, back })
     setLayout(next)
     say(`${note}. Undo is available.`)
   }
-  const reset = () => replace(DEFAULT_LAYOUT, 'Board reset', 'Undo reset', '[data-dash-reset]')
+  const reset = () => replace(DEFAULT_LAYOUT, 'Layout reset', 'Undo reset', '[data-dash-reset]')
   const remove = (w: Widget) => {
     const title = WIDGETS[w.kind].title
     replace(
@@ -215,7 +370,7 @@ const DashboardView = () => {
     if (!undo) return
     setLayout(undo.prev)
     setUndo(null)
-    say(undo.back === '[data-dash-reset]' ? 'Board restored.' : `${undo.note.replace(/^Removed /, '')} restored.`)
+    say(undo.back === '[data-dash-reset]' ? 'Layout restored.' : `${undo.note.replace(/^Removed /, '')} restored.`)
     // Undo goes with the notice, so focus goes back to what was undone once the board has rendered.
     setFocusBack(undo.back)
   }
@@ -234,7 +389,6 @@ const DashboardView = () => {
   const add = (kind: WidgetKind) => {
     const m = WIDGETS[kind]
     setLayout((xs) => [...xs, { id: `w${Date.now().toString(36)}`, kind, w: m.w, h: m.h, ch: m.reads ? 1 : 0 }])
-    setCatalog(false)
     setTimeout(() => window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' }), 50)
   }
   // Drag a handle (right edge: width, bottom edge: height, corner: both); the widget snaps to whole columns and rows.
@@ -335,42 +489,24 @@ const DashboardView = () => {
           ) : undefined
         }
         actions={
-          <>
-            {/* Phones have no edit mode (widgets stack, and each one's size menu and × are always there), so Reset
-                stays out on the bar; on wide screens it lives in edit mode, next to Done. */}
-            <Button size="sm" data-dash-reset onClick={reset} disabled={isDefault} title={isDefault ? 'The board is already the default' : 'Restore the default board (you can undo)'} className={editing ? undefined : 'md:hidden'}>
-              Reset
-            </Button>
-            <div className="relative">
-              <Button size="sm" data-dash-add onClick={() => setCatalog((c) => !c)} aria-expanded={catalog} className={cx(catalog && '!border-ff-line2 !bg-ff-raised')}>
-                + Widget
-              </Button>
-              {catalog && (
-                <div className="fixed left-[var(--ff-gl)] right-[var(--ff-gr)] top-[calc(var(--ff-top)+56px)] z-40 border border-ff-line2 bg-ff-panel shadow-[0_8px_24px_rgba(0,0,0,0.25)] md:absolute md:left-auto md:right-0 md:top-full md:mt-1 md:w-[300px]">
-                  <div className="ff-label border-b border-ff-line px-3 py-1.5">add widget</div>
-                  <div className="ff-scroll max-h-[60dvh] overflow-y-auto overscroll-contain">
-                    {(Object.keys(WIDGETS) as WidgetKind[]).map((k) => (
-                      <button key={k} onClick={() => add(k)} className="block w-full border-b border-ff-line/60 px-3 py-2 text-left last:border-0 hover:bg-ff-raised">
-                        <span className="flex items-baseline justify-between">
-                          <span className="text-[12.5px] text-ff-text">{WIDGETS[k].title}</span>
-                          <span className="num text-[10px] text-ff-muted">
-                            {WIDGETS[k].w}×{WIDGETS[k].h}
-                          </span>
-                        </span>
-                        <span className="block text-[11px] leading-snug text-ff-muted">{WIDGETS[k].blurb}</span>
-                      </button>
-                    ))}
-                  </div>
-                </div>
+          phone ? undefined : (
+            <>
+              {/* Edit mode's way out, the one filled button while it lasts; the way in is in the menu. */}
+              {editing && (
+                <Button size="sm" variant="primary" onClick={() => setEditing(false)} title="Finish editing the layout">
+                  Done
+                </Button>
               )}
-            </div>
-            {/* The mode's way in and out, at the trailing end: Done is the one filled button while editing. */}
-            <Button size="sm" data-dash-edit variant={editing ? 'primary' : 'outline'} onClick={() => setEditing((x) => !x)} title={editing ? 'Finish editing the layout' : 'Show resize handles and grid guides'} className="hidden md:inline-flex">
-              {editing ? 'Done' : 'Edit layout'}
-            </Button>
-          </>
+              <LayoutMenu phone={false} editing={editing} isDefault={isDefault} onAdd={add} onEdit={() => setEditing((x) => !x)} onReset={reset} />
+            </>
+          )
         }
       />
+      {phone && (
+        <PhoneBarActions>
+          <LayoutMenu phone editing={false} isDefault={isDefault} onAdd={add} onEdit={() => {}} onReset={reset} />
+        </PhoneBarActions>
+      )}
       <div role="status" aria-live="polite" className="sr-only">
         {said}
       </div>
@@ -488,7 +624,15 @@ const DashboardView = () => {
         {layout.length === 0 && (
           <div className="flex h-64 items-center justify-center px-3">
             <Callout kind="instruction" title="The board is empty" className="max-w-[420px]">
-              Add a widget with <span className="text-ff-text">+ Widget</span> above, then drag and resize it in Edit layout.
+              {phone ? (
+                <>
+                  Add one from the <MoreIcon size={12} className="inline align-[-1px]" /> menu in the top bar.
+                </>
+              ) : (
+                <>
+                  Add one from <span className="text-ff-text">Layout</span>, then drag and resize it in Edit layout.
+                </>
+              )}
             </Callout>
           </div>
         )}
