@@ -93,7 +93,7 @@ export const OverviewTab = ({ open }: { open: (s: string) => void }) => {
           <StatGrid className="border-0">
             <Stat label="Playoffs" value={simOdds(f.sim[me], 'playoffs')} meter={f.sim[me].playoffs} sub={`bye ${simOdds(f.sim[me], 'bye')}`} />
             <Stat label="Title" value={simOdds(f.sim[me], 'title')} sub={`final ${simOdds(f.sim[me], 'final')}`} />
-            <Stat label="Lineup rank" value={lineupRank ? `#${lineupRank}` : '–'} sub={`of ${analysis.teams.length}, projected`} />
+            <Stat label="Lineup rank" value={lineupRank ? `#${lineupRank}` : '–'} unit={`of ${analysis.teams.length}`} sub="projected" />
             <Stat label="Biggest hole" value={analysis.needs[me]?.worstPos ?? '–'} tone="warn" sub="weakest slot vs league" />
           </StatGrid>
         </Panel>

@@ -7,6 +7,7 @@ import { contextReasons } from '../ContextNotes'
 import { useFantasy } from '../FantasyContext'
 import PlayerName from '../PlayerName'
 import { MatchupScore, SlotTable, useMatchups } from '../matchup'
+import MatchupsView from './MatchupsView'
 import { boxScore, type WeekNow } from '../useWeekNow'
 import { ManagerTag, RangeBar, dayOf, odds, pts } from '../slateBits'
 import {
@@ -26,6 +27,7 @@ import {
   type PageChange,
   Tabs,
   Pts,
+  PtsKey,
   ScoreState,
   WeekScore,
   cx,
@@ -39,8 +41,8 @@ import {
 } from '../ui'
 
 // Lineups is a page of its own on phones only; on wide screens its table sits under Your week.
-type Sub = 'week' | 'lineups' | 'games' | 'managers'
-const SUBS: Sub[] = ['week', 'lineups', 'games', 'managers']
+type Sub = 'week' | 'lineups' | 'matchups' | 'games' | 'managers'
+const SUBS: Sub[] = ['week', 'lineups', 'matchups', 'games', 'managers']
 
 /** One NFL game as a tile: state, projected score, what it moves, and the league starters who matter most in it. */
 const GameTile = ({ g, maxSwing, me, opp, isKey, now }: { g: SlateGame; maxSwing: number; me: number | null; opp: number | null; isKey?: boolean; now: WeekNow }) => {
@@ -218,6 +220,17 @@ const SlateView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysis:
   const label = (g: SlateGame) => `${g.away} @ ${g.home}`
 
   if (!live || !slate.games.length) {
+    // The league's pairings do not depend on the NFL slate: with matchups set and no games to read, the matchups
+    // are the page (the tabs about games and your week's games have nothing to show).
+    if (live && slate.matchups.length)
+      return (
+        <>
+          <PageHeader title="Gameday" actions={<PtsKey className="hidden sm:inline-flex" />} />
+          <div className="ff-page-body ff-stack">
+            <MatchupsView />
+          </div>
+        </>
+      )
     return (
       <>
         <PageHeader title="Gameday" />
@@ -495,7 +508,8 @@ const SlateView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysis:
     <>
       <PageHeader
         title="Gameday"
-        meta={`week ${week} · ${finals} of ${slate.games.length} final`}
+        meta={finals === 0 ? `Week ${week}` : finals === slate.games.length ? `Week ${week} · all games final` : `Week ${week} · ${slate.games.length - finals} game${slate.games.length - finals === 1 ? '' : 's'} left`}
+        actions={tab === 'matchups' ? <PtsKey className="hidden sm:inline-flex" /> : undefined}
         tabs={
           <Tabs<Sub>
             requested={sub}
@@ -505,6 +519,8 @@ const SlateView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysis:
             items={[
               { key: 'week', label: 'Your week' },
               ...(stacked && yours ? [{ key: 'lineups' as const, label: 'Lineups' }] : []),
+              // Every head-to-head this week (once a page of its own, Matchups).
+              ...(slate.matchups.length ? [{ key: 'matchups' as const, label: 'Matchups', count: slate.matchups.length }] : []),
               { key: 'games', label: 'Games', count: slate.games.length },
               { key: 'managers', label: 'Every manager', count: slate.matchups.length * 2 },
             ]}
@@ -527,16 +543,16 @@ const SlateView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysis:
                     label="Win odds"
                     value={odds(mine.win)}
                     meter={mine.win}
-                    badge={{ text: mine.win >= 0.6 ? 'favored' : mine.win <= 0.4 ? 'underdog' : 'toss-up', tone: mine.win >= 0.6 ? 'pos' : mine.win <= 0.4 ? 'neg' : 'warn' }}
+                    flag={{ text: mine.win >= 0.6 ? 'favored' : mine.win <= 0.4 ? 'underdog' : 'toss-up', tone: mine.win >= 0.6 ? 'pos' : mine.win <= 0.4 ? 'neg' : 'warn' }}
                     sub={`vs ${name(opp)}`}
                   />
                 )}
                 <Stat
-                  label="Playoff odds at stake"
+                  label="Playoff swing"
                   value={mine.stakes ? `${pts(mine.stakes.win.playoffs - mine.stakes.loss.playoffs)}%` : '…'}
                   sub={mine.stakes ? `${odds(mine.stakes.win.playoffs, mine.stakes.win.clinch)} with a win, ${odds(mine.stakes.loss.playoffs, mine.stakes.loss.clinch)} with a loss` : 'Working it out'}
                 />
-                {!yours && <Stat label="Scored" value={fmt(mySide.banked)} sub={`${mySide.left} left to play. They have ${fmt(oppSide.banked)}.`} />}
+                {!yours && <Stat label="Scored" value={fmt(mySide.banked)} unit="pts" sub={`${mySide.left} left to play · they have ${fmt(oppSide.banked)}`} />}
                 <Stat
                   label="Game to watch"
                   value={mine.games[0] ? label(gameByKey[mine.games[0].key]) : '–'}
@@ -558,6 +574,10 @@ const SlateView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysis:
 
         <TabSection id="lineups" active={tab === 'lineups'}>
           {lineups ?? <Empty title="No matchup this week">You have a bye, or {providerName(data.provider)} hasn&apos;t set the week&apos;s matchups yet.</Empty>}
+        </TabSection>
+
+        <TabSection id="matchups" active={tab === 'matchups'}>
+          <MatchupsView />
         </TabSection>
 
         <TabSection id="games" active={tab === 'games'}>

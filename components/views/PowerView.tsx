@@ -10,7 +10,7 @@ import { useFantasy } from '../FantasyContext'
 import TeamName from '../TeamName'
 import { Crown, PowerBanner, type RevealPending } from '../RevealBanner'
 import { dropsLabel, type Recap } from '../../lib/recap'
-import { Avatar, Badge, CenterMeter, Meter, Num, PageHeader, Panel, Segmented, Sparkline, N, Stat, StatGrid, Swap, Table, TabSection, Tabs, DeltaChip, usePhone, cx, fmt, fmtSigned, odds, pct, probShade, simOdds, type Column, type PageChange } from '../ui'
+import { Avatar, Badge, CenterMeter, Meter, Num, PageHeader, Panel, Segmented, Sparkline, N, Stat, StatGrid, Swap, Table, TabSection, Tabs, usePhone, cx, fmt, fmtSigned, odds, pct, probShade, simOdds, type Column, type PageChange } from '../ui'
 
 type Sub = 'rankings' | 'standings' | 'schedule'
 const SUBS: Sub[] = ['rankings', 'standings', 'schedule']
@@ -116,7 +116,9 @@ const PowerView = ({
       sort: (r) => forecast!.byId[r.rosterId].rating,
       render: (r) => (
         <span className="inline-flex items-center justify-end gap-2">
-          <CenterMeter value={(forecast!.byId[r.rosterId].rating - ratingAvg) / ratingReach} width={48} />
+          <span className="max-sm:hidden">
+            <CenterMeter value={(forecast!.byId[r.rosterId].rating - ratingAvg) / ratingReach} width={48} />
+          </span>
           <span className="w-10 text-ff-text">{fmt(forecast!.byId[r.rosterId].rating)}</span>
         </span>
       ),
@@ -183,7 +185,9 @@ const PowerView = ({
       sort: (r) => powerById[r.rosterId].score,
       render: (r) => (
         <span className="inline-flex items-center justify-end gap-2">
-          <CenterMeter value={(powerById[r.rosterId].score - 50) / 30} width={48} />
+          <span className="max-sm:hidden">
+            <CenterMeter value={(powerById[r.rosterId].score - 50) / 30} width={48} />
+          </span>
           <span className="w-7 text-ff-text">{fmt(powerById[r.rosterId].score, 0)}</span>
         </span>
       ),
@@ -247,8 +251,10 @@ const PowerView = ({
 
   return (
     <>
+      {/* The Teams page: every team ranked, the standings and the schedule left. A team's own page is under it too
+          (#teams/3, TeamsView), opened from the team sheet that every row here opens. */}
       <PageHeader
-        title="Power Rank"
+        title="Teams"
         tabs={
           <Tabs<Sub>
             requested={sub}
@@ -256,7 +262,7 @@ const PowerView = ({
             onChange={onSub}
             stacked={stacked}
             items={[
-              { key: 'rankings', label: 'Rankings' },
+              { key: 'rankings', label: 'Power Rank' },
               { key: 'standings', label: 'Standings' },
               { key: 'schedule', label: 'Schedule' },
             ]}
@@ -267,7 +273,12 @@ const PowerView = ({
         {(recap || pending) && onReveal && here('rankings') && <PowerBanner recap={recap ?? null} pending={pending ?? null} analysis={analysis} onOpen={onReveal} />}
         {me && (
           <StatGrid>
-            {here('rankings') && <Stat label="Your rank" value={held ? '–' : `#${rankIn(order, myRosterId!)}`} sub={held ? 'held until the reveal' : rankModel === 'forecast' ? `${fmt(forecast?.byId[myRosterId!]?.rating)} pts/wk` : rankModel === 'elo' ? `Elo ${Math.round(models.eloRated[myRosterId!] ?? 1500)}` : `beats an average team ${fmt(me.power.score, 0)}%`} />}
+            {here('rankings') && <Stat
+                label="Your rank"
+                value={held ? '–' : `#${rankIn(order, myRosterId!)}`}
+                unit={held ? undefined : `of ${order.length}`}
+                sub={held ? 'held until the reveal' : rankModel === 'forecast' ? `${fmt(forecast?.byId[myRosterId!]?.rating)} pts/wk` : rankModel === 'elo' ? `Elo ${Math.round(models.eloRated[myRosterId!] ?? 1500)}` : <span title="Power: the chance to beat an average team in a week">power {fmt(me.power.score, 0)}</span>}
+              />}
             {forecast && here('rankings') && (
               <Stat
                 label="Playoff odds"
@@ -280,25 +291,26 @@ const PowerView = ({
               <Stat
                 label="Standing"
                 value={standingRank ? `#${standingRank}` : '–'}
-                badge={
+                unit={standingRank ? `of ${order.length}` : undefined}
+                flag={
                   standingRank && playoffTeams
                     ? standingRank <= playoffTeams
                       ? { text: 'in a playoff spot', tone: 'pos' }
                       : { text: `${standingRank - playoffTeams} spot${standingRank - playoffTeams === 1 ? '' : 's'} out`, tone: 'warn' }
                     : undefined
                 }
-                sub={playoffTeams ? `top ${playoffTeams} make it` : undefined}
+                sub={playoffTeams && standingRank && standingRank > playoffTeams ? `top ${playoffTeams} make it` : undefined}
               />
             )}
             {here('standings') && <Stat label="Record" value={`${me.season.wins}-${me.season.losses}${me.season.ties ? `-${me.season.ties}` : ''}`} sub={`all-play ${pct(me.season.allPlayPct)}`} />}
-            {here('standings') && <Stat label="Points per game" value={fmt(me.season.ppg)} delta={<DeltaChip value={me.season.ppg - leagueAvgPpg} title="Against the league average" />} sub={`league ${fmt(leagueAvgPpg)}`} />}
-            {!forecast && here('standings') && <Stat label="Luck" value={fmtSigned(me.season.luck, 1)} sub="wins over what your scoring earned" />}
+            {here('standings') && <Stat label="Points per game" value={fmt(me.season.ppg)} unit="pts" vs={{ d: me.season.ppg - leagueAvgPpg, ref: `vs avg ${fmt(leagueAvgPpg)}` }} />}
+            {!forecast && here('standings') && <Stat label="Luck" value={fmtSigned(me.season.luck, 1)} unit="W" sub="vs what your scoring earned" />}
             {here('schedule') && (
               <Stat
                 label="Schedule ahead"
                 value={fmt(me.power.sos, 0)}
-                badge={me.power.sos != null && Math.abs(me.power.sos - 50) >= 1 ? { text: me.power.sos > 50 ? 'harder than average' : 'easier than average', tone: me.power.sos > 50 ? 'warn' : 'pos' } : undefined}
-                sub="opponents' power; 50 is average"
+                flag={me.power.sos != null ? (Math.abs(me.power.sos - 50) >= 1 ? { text: me.power.sos > 50 ? 'harder than average' : 'easier than average', tone: me.power.sos > 50 ? 'warn' : 'pos' } : { text: 'average', tone: 'muted' }) : undefined}
+                sub="opponents' power"
               />
             )}
           </StatGrid>
@@ -433,6 +445,26 @@ const PowerView = ({
                 { key: 'xw', label: 'Earned W', align: 'right', hideBelow: 'md', title: 'Wins the scores earned, by all-play', render: (r) => fmt(seasonById[r.rosterId].expectedWins, 1) },
                 { key: 'luck', label: 'Luck', align: 'right', hideBelow: 'md', render: (r) => <Num value={seasonById[r.rosterId].luck} signed /> },
                 { key: 'streak', label: 'Strk', align: 'right', hideBelow: 'md', render: (r) => seasonById[r.rosterId].streak || '–' },
+                {
+                  // The last five results, as the old teams list showed them (the streak alone hides a W-L-W-L run).
+                  key: 'form',
+                  label: 'Last 5',
+                  hideBelow: 'lg',
+                  render: (r) => (
+                    <span className="flex gap-0.5" role="img" aria-label={(seasonById[r.rosterId]?.weeks ?? []).slice(-5).map((w) => w.result ?? '–').join(' ')}>
+                      {(seasonById[r.rosterId]?.weeks ?? []).slice(-5).map((w) => (
+                        <span
+                          key={w.week}
+                          aria-hidden
+                          title={`Week ${w.week}: ${w.result ?? '–'} ${fmt(w.points)}–${fmt(w.opponentPoints)}`}
+                          className={cx('flex h-4 w-4 items-center justify-center font-mono text-[9px] font-medium', w.result === 'W' ? 'bg-ff-pos/15 text-ff-pos' : w.result === 'L' ? 'bg-ff-neg/10 text-ff-neg' : 'bg-ff-sunken text-ff-muted')}
+                        >
+                          {w.result ?? '–'}
+                        </span>
+                      ))}
+                    </span>
+                  ),
+                },
                 // The power rank is the reveal's own news, so it waits with it.
                 ...(held ? [] : [{ key: 'power', label: 'Power', align: 'right' as const, hideBelow: 'sm' as const, render: (r: { rosterId: number; seed: number }) => <span className="text-ff-muted">#{powerById[r.rosterId].rank}</span> }]),
               ]}

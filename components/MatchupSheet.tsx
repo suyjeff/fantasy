@@ -139,7 +139,7 @@ const MatchupSheet = ({ week, a, b }: { week: number; a: number; b: number }) =>
           type="button"
           onClick={() => {
             close()
-            go('matchups')
+            go('slate', 'matchups')
           }}
           className="inline-flex shrink-0 items-center gap-1 font-mono text-[11px] text-ff-text2 hover:text-ff-text"
         >

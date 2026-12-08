@@ -2,13 +2,12 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { FantasyProvider } from '../components/FantasyContext'
 import SheetHost, { sheetKey, type SheetRef } from '../components/SheetHost'
 import { TradeDockProvider } from '../components/TradeDock'
-import Shell, { SECTION_KEYS, sectionLabel, type SectionKey } from '../components/Shell'
+import Shell, { SECTION_KEYS, routeAlias, sectionLabel, type SectionKey } from '../components/Shell'
 import { byKeyboard, cx, motionMs, motionToken, reducedMotion } from '../components/ui'
 import DashboardView from '../components/views/DashboardView'
 import Onboarding, { type OnboardResult } from '../components/Onboarding'
 import MeView from '../components/views/MeView'
 import ModelView, { READOUT } from '../components/views/ModelView'
-import MatchupsView from '../components/views/MatchupsView'
 import PlayoffsView from '../components/views/PlayoffsView'
 import SlateView from '../components/views/SlateView'
 import PlayersView from '../components/views/PlayersView'
@@ -135,7 +134,7 @@ const loadPrefs = (): Prefs => {
 
 const FantasyPage = () => {
   const [prefs, setPrefs] = useState<Prefs | null>(null)
-  const route = useRoute(SECTION_KEYS, 'dash', { matchup: 'slate/week' })
+  const route = useRoute(SECTION_KEYS, 'dash', routeAlias)
   useTheme(prefs?.theme, prefs?.scheme ?? 'system', prefs != null)
   // Density is one attribute on the root; styles/fantasy.css scales type and rows from it.
   useEffect(() => {
@@ -150,13 +149,10 @@ const FantasyPage = () => {
     document.documentElement.classList.add('ff-page')
     return () => document.documentElement.classList.remove('ff-page')
   }, [])
-  // Waivers moved out of My team into their own section; old links still land there.
+  // The Model page split into M.O.N.K.E. (read-only) and Tuning; its read-only tabs moved over. (Other pages that
+  // moved are routed by routeAlias, in Shell.)
   useEffect(() => {
-    if (route.section === 'me' && route.sub === 'waivers') route.go('waivers', 'adds', { replace: true })
-    // The Model page split into M.O.N.K.E. (read-only) and Tuning; its read-only tabs moved over.
     if (route.section === 'model' && route.sub && READOUT.includes(route.sub as (typeof READOUT)[number])) route.go('monke', route.sub, { replace: true })
-    // Playoffs moved out of Power into its own page; your matchup moved into Gameday, the league's into Matchups.
-    if (route.section === 'power' && route.sub === 'odds') route.go('playoffs', null, { replace: true })
   }, [route.section, route.sub]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Settings is a dialog over the page, not a page. `#settings` (an old bookmark, or a link) opens it over whatever
@@ -347,7 +343,7 @@ const FantasyPage = () => {
   // While a link is still finding its league, the reveal that opens by itself waits.
   const reveal = useReveal({ data, analysis, models, prefs: revealPrefs, blocked: !appUp || tour || tourDue || tradeLink || (!!deepLink.link && !deepLink.ready), quiet: toured, deep })
   // The sidebar's power-rank card can be put away until the next week drops. The reveal stays a tap away on the
-  // Power Rank page and in the command palette.
+  // Teams › Power Rank and in the command palette.
   const cardLeague = data ? `${data.league.league_id}:${data.league.season}` : null
   const [cardHidden, setCardHidden] = useState<{ league: string | null; week: number }>({ league: null, week: -1 })
   const hiddenWeek = cardHidden.league === cardLeague ? cardHidden.week : readCardWeek(cardLeague)
@@ -406,6 +402,8 @@ const FantasyPage = () => {
   const leagueList = useMemo(() => (data?.leagues ?? []).map((l) => ({ id: l.league_id, name: l.name })), [data?.leagues])
 
   const section = route.section as SectionKey
+  // A team's own page lives under Teams by its id (#teams/3/results); any other sub is one of the Teams tabs.
+  const isTeam = (sub: string | null) => !!sub && /^\d+$/.test(sub) && !!analysis?.teamById[Number(sub)]
   const title = data ? `${sectionLabel(section) ?? 'Fantasy'} · ${data.league.name}` : 'Fantasy'
 
   // Until prefs are read (first client render), draw nothing rather than flash the wrong screen.
@@ -443,8 +441,8 @@ const FantasyPage = () => {
       leagueId={data?.league.league_id ?? null}
       onLeague={(id) => update({ leagueId: id })}
       leagueMeta={data ? `${data.league.season} · ${data.league.total_rosters} teams${data.state.season_type === 'regular' && data.league.season === data.state.season ? ` · wk ${data.state.week}` : ''}` : undefined}
-      // Your team and its record; the playoff odds live on its page.
-      me={myTeam ? { name: myTeam.name, avatar: myTeam.avatar, line: mySeason && mySeason.wins + mySeason.losses + mySeason.ties > 0 ? `${mySeason.wins}-${mySeason.losses}${mySeason.ties ? `-${mySeason.ties}` : ''}` : myTeam.owner && myTeam.owner !== 'Unowned' ? myTeam.owner : '', onOpen: () => route.go('teams', String(myTeam.rosterId)) } : null}
+      // Your team and its record, opening My team.
+      me={myTeam ? { name: myTeam.name, avatar: myTeam.avatar, line: mySeason && mySeason.wins + mySeason.losses + mySeason.ties > 0 ? `${mySeason.wins}-${mySeason.losses}${mySeason.ties ? `-${mySeason.ties}` : ''}` : myTeam.owner && myTeam.owner !== 'Unowned' ? myTeam.owner : '', onOpen: () => route.go('me') } : null}
       account={prefs.provider === 'espn' ? `ESPN ${prefs.espnLeagueId}` : `@${prefs.username}`}
       onSettings={openSettings}
       loading={loading}
@@ -520,16 +518,16 @@ const FantasyPage = () => {
           {section === 'trades' && <TradesView data={data} analysis={analysis} sub={route.sub} onSub={route.setSub} />}
           {section === 'waivers' && <WaiversView data={data} analysis={analysis} sub={route.sub} onSub={route.setSub} />}
           {section === 'me' && <MeView data={data} analysis={analysis} sub={route.sub} onSub={route.setSub} onTeam={(id) => route.go('teams', String(id))} />}
-          {section === 'power' && (
-            <PowerView data={data} analysis={analysis} sub={route.sub} onSub={route.setSub} onTeam={sheetApi.openTeam} weights={prefs.weights} recap={reveal.source?.recap ?? null} pending={reveal.pending} onReveal={reveal.show} />
-          )}
-          {section === 'teams' && (
-            // Moving to another team keeps the page, so rosters can be compared.
-            <TeamsView data={data} analysis={analysis} sub={route.sub} page={route.page} onPage={route.setPage} onTeam={(id) => route.go('teams', id == null ? null : String(id), { page: route.page })} />
-          )}
+          {section === 'teams' &&
+            (isTeam(route.sub) ? (
+              // One team's page. Moving to another team keeps the page, so rosters can be compared.
+              <TeamsView data={data} analysis={analysis} sub={route.sub} page={route.page} onPage={route.setPage} onTeam={(id) => route.go('teams', id == null ? null : String(id), { page: route.page })} />
+            ) : (
+              // Every team: the Power Rank, the standings and the schedule left, each row opening that team's sheet.
+              <PowerView data={data} analysis={analysis} sub={route.sub} onSub={route.setSub} onTeam={sheetApi.openTeam} weights={prefs.weights} recap={reveal.source?.recap ?? null} pending={reveal.pending} onReveal={reveal.show} />
+            ))}
           {section === 'players' && <PlayersView data={data} analysis={analysis} sub={route.sub} onSub={route.setSub} />}
           {section === 'slate' && <SlateView data={data} analysis={analysis} sub={route.sub} onSub={route.setSub} />}
-          {section === 'matchups' && <MatchupsView />}
           {section === 'gm' && <AsgmPage />}
           {section === 'playoffs' && <PlayoffsView sub={route.sub} onSub={route.setSub} />}
           {(section === 'model' || section === 'monke') && (

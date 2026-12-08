@@ -36,13 +36,13 @@ const NewsSentence = ({ m }: { m: Move }) => {
       <>
         <Who id={m.outId} />: {story.headline}{' '}
         <span className="text-ff-muted">
-          ({ago(story.at)} ago, ESPN). No status change yet; check <Platform /> before kickoff.
+          ({ago(story.at)} ago, ESPN). Status unchanged. Check <Platform /> before kickoff.
         </span>
       </>
     )
   return (
     <>
-      News on <Who id={m.outId} /> {m.at ? `${ago(m.at)} ago` : 'today'}, no status change yet. Read it in <Platform /> before kickoff.
+      News on <Who id={m.outId} /> {m.at ? `${ago(m.at)} ago` : 'today'}, status unchanged. Check it in <Platform />.
     </>
   )
 }
@@ -208,10 +208,9 @@ export const MoveList = ({ moves, compact }: { moves: Move[]; compact?: boolean 
  * cover for starters who may sit, the hole next week's byes open, the best adds, and changes easy to miss.
  */
 const MovesPanel = ({ rosterId }: { rosterId: number }) => {
-  const { data, go, analysis } = useFantasy()
+  const { go, analysis } = useFantasy()
   const moves = useMoves(rosterId)
   const now = moves.filter((m) => m.urgency === 2).length
-  const week = data.horizon[0]?.week
   const mine = rosterId === analysis.myRosterId
   return (
     <Panel
@@ -221,7 +220,7 @@ const MovesPanel = ({ rosterId }: { rosterId: number }) => {
         <span>
           {now > 0 && (
             <span className="text-ff-warn">
-              {now} before wk {week} kickoff
+              {now} due before kickoff
             </span>
           )}
         </span>

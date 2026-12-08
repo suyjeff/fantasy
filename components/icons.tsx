@@ -104,14 +104,17 @@ export const InfoIcon = ({ className, size }: { className?: string; size?: numbe
 )
 
 /**
- * Assistant GM's mark: a football on the diagonal, its laces stitched across the seam. Drawn on the same 14px grid
- * and 1px hairline as the rest; the curves keep geometric precision so the ball stays round at 12px.
+ * Assistant GM's mark: a coach's headset, the band over the top, a square cup at each ear and the mic boom swung in
+ * from the left cup to a solid capsule. Same 14px grid and 1px hairline as the rest; drawn at geometric precision so
+ * the band stays round, and it still reads as a headset at 11px.
  */
-export const FootballIcon = ({ className, size = 14 }: { className?: string; size?: number }) => (
-  <svg aria-hidden width={size} height={size} viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1" strokeLinecap="round" strokeLinejoin="round" shapeRendering="geometricPrecision" className={cx('shrink-0', className)}>
-    <path d="M1.5 12.5C0.6 7 7 0.6 12.5 1.5C13.4 7 7 13.4 1.5 12.5Z" />
-    <path d="M3.4 8.1 5.9 10.6M8.1 3.4 10.6 5.9" />
-    <path d="M5.6 8.4 8.4 5.6M5.8 6.8 7.2 8.2M6.8 5.8 8.2 7.2" />
+export const HeadsetIcon = ({ className, size = 14 }: { className?: string; size?: number }) => (
+  <svg aria-hidden width={size} height={size} viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1" strokeLinecap="square" shapeRendering="geometricPrecision" className={cx('shrink-0', className)}>
+    <path d="M3 7.5V7a4 4 0 0 1 8 0v.5" />
+    <rect x="1.5" y="7.5" width="3" height="3.5" />
+    <rect x="9.5" y="7.5" width="3" height="3.5" />
+    <path d="M3 11v.5A1.5 1.5 0 0 0 4.5 13H7" />
+    <rect x="7" y="12.25" width="2" height="1.5" fill="currentColor" stroke="none" />
   </svg>
 )
 
@@ -150,6 +153,14 @@ export const HistoryIcon = ({ className, size = 14 }: { className?: string; size
     <path d="M1.75 7A5.25 5.25 0 1 0 3.29 3.29" />
     <path d="M1.5 1.75v2.5h2.5" />
     <path d="M7 4.5V7h2.5" />
+  </svg>
+)
+
+/** Reload the league: a rim that turns forward, with a square-cornered arrow where it ends (HistoryIcon's mirror, no hands). */
+export const ReloadIcon = ({ className, size = 14 }: { className?: string; size?: number }) => (
+  <svg aria-hidden width={size} height={size} viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1" strokeLinecap="square" strokeLinejoin="miter" className={cx('shrink-0', className)}>
+    <path d="M12.25 7A5.25 5.25 0 1 1 10.71 3.29" />
+    <path d="M12.5 1.75v2.5H10" />
   </svg>
 )
 

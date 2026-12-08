@@ -19,7 +19,7 @@ import { oddsTitle } from '../../lib/behavior'
 import PlayerName from '../PlayerName'
 import { ChevronIcon } from '../icons'
 import { useAvailability } from '../useAvailability'
-import { Avatar, Badge, CenterMeter, OddsWord, RowCover, WinBar, Empty, Num, PlayerAvatar, PosTag, Pts, ScoreState, Segmented, Sparkline, ago, compact, cx, fmt, fmtSigned, odds, ownerLabel, simOdds, pct, usePhone } from '../ui'
+import { Avatar, Badge, CenterMeter, Stat, OddsWord, RowCover, WinBar, Empty, Num, PlayerAvatar, PosTag, Pts, ScoreState, Segmented, Sparkline, ago, compact, cx, fmt, fmtSigned, odds, ownerLabel, simOdds, pct, usePhone } from '../ui'
 
 /** A widget reads and writes the selection on its channel: a team, a player, or both. */
 export type Selection = { team?: number; player?: string }
@@ -103,7 +103,7 @@ const unsetNote = (u: { names: string[]; asSet: number }, asSet = false) =>
 
 /** This week's pairings with each side's expectation and win probability. */
 const Scoreboard = ({ sel, select }: WidgetProps) => {
-  const { models, data } = useFantasy()
+  const { models, data, analysis } = useFantasy()
   const f = models.forecast
   const unset = useUnsetLineups(f?.nextWeek[0]?.week ?? null)
   const { read, week: slateWeek, slate } = useMatchups()
@@ -150,26 +150,26 @@ const Scoreboard = ({ sel, select }: WidgetProps) => {
         <span className="w-full">wk {week}</span>
         <span className="shrink-0">{started ? 'pts' : 'proj'}</span>
         <span className="w-16 shrink-0 text-center">win</span>
-        <span className="shrink-0">{started ? 'pts' : 'proj'}</span>
+        <span className="ff-wide-only shrink-0">{started ? 'pts' : 'proj'}</span>
       </Th>
       {f.nextWeek.map((g) => (
-        <Row key={`${g.a}-${g.b}`} active={sel.team === g.a || sel.team === g.b} className={started ? 'h-10' : undefined}>
-          <button onClick={() => select({ team: g.a })} className="min-w-0 flex-1 text-left">
+        <Row key={`${g.a}-${g.b}`} active={sel.team === g.a || sel.team === g.b} className={cx('ff-sb-row', started && 'h-10')}>
+          <button onClick={() => select({ team: g.a })} className="ff-sb-a min-w-0 flex-1 text-left">
             <TeamTag id={g.a} plain />
           </button>
-          <span className="num flex w-12 shrink-0 justify-end text-right text-ff-text" title={!started && unset[g.a] ? unsetNote(unset[g.a], fromSlate) : undefined}>
+          <span className="ff-sb-sa num flex w-12 shrink-0 justify-end text-right text-ff-text" title={!started && unset[g.a] ? unsetNote(unset[g.a], fromSlate) : undefined}>
             {!started && unset[g.a] && <span className="text-ff-warn">*</span>}
             {score(g, 'a')}
           </span>
-          <span className="flex w-16 shrink-0 items-center gap-1">
+          <span className="ff-sb-odds flex w-16 shrink-0 items-center gap-1" title={`${analysis.teamById[g.a]?.name ?? 'First team'} ${odds(oddsOf(g))} to win`}>
             <span className="num w-7 text-right text-[10.5px] text-ff-text2">{odds(oddsOf(g)).replace('%', '')}</span>
             <WinBar p={oddsOf(g)} />
           </span>
-          <span className="num flex w-12 shrink-0 text-ff-text" title={!started && unset[g.b] ? unsetNote(unset[g.b], fromSlate) : undefined}>
+          <span className="ff-sb-sb num flex w-12 shrink-0 text-ff-text" title={!started && unset[g.b] ? unsetNote(unset[g.b], fromSlate) : undefined}>
             {score(g, 'b')}
             {!started && unset[g.b] && <span className="text-ff-warn">*</span>}
           </span>
-          <button onClick={() => select({ team: g.b })} className="flex min-w-0 flex-1 justify-end text-right">
+          <button onClick={() => select({ team: g.b })} className="ff-sb-b flex min-w-0 flex-1 justify-end text-right">
             <TeamTag id={g.b} plain />
           </button>
         </Row>
@@ -199,11 +199,11 @@ const Odds = ({ sel, select }: WidgetProps) => {
       <Th>
         <span className="flex-1">team</span>
         <span className="hidden w-9 text-right sm:inline">rec</span>
-        <span className="w-12 text-right" title="Projected points per week">pts/wk</span>
+        <span className="ff-xs-hide w-12 text-right" title="Projected points per week">pts/wk</span>
         <span className="hidden w-9 text-right sm:inline" title="Projected wins at season's end">wins</span>
         <span className="w-14 text-right">playoffs</span>
         <span className="hidden w-9 text-right sm:inline">bye</span>
-        <span className="w-[78px] text-right">title</span>
+        <span className="ff-odds-title w-[78px] text-right">title</span>
       </Th>
       {rows.map((r) => {
         const s = f.sim[r.rosterId]
@@ -216,12 +216,14 @@ const Odds = ({ sel, select }: WidgetProps) => {
             <span className="num hidden w-9 text-right text-ff-text2 sm:inline">
               {season.wins}-{season.losses}
             </span>
-            <span className="num w-12 text-right text-ff-text">{fmt(r.rating)}</span>
+            <span className="ff-xs-hide num w-12 text-right text-ff-text">{fmt(r.rating)}</span>
             <span className="num hidden w-9 text-right text-ff-text2 sm:inline">{fmt(s.wins)}</span>
             <span className={cx('num w-14 text-right', s.playoffs >= 0.5 ? 'text-ff-text' : 'text-ff-muted')}>{simOdds(s, 'playoffs')}</span>
             <span className="num hidden w-9 text-right text-ff-text2 sm:inline">{simOdds(s, 'bye')}</span>
-            <span className="flex w-[78px] items-center justify-end gap-1.5">
-              <Bar value={s.title} max={maxTitle} width={30} />
+            <span className="ff-odds-title flex w-[78px] items-center justify-end gap-1.5">
+              <span className="ff-xs-hide inline-flex">
+                <Bar value={s.title} max={maxTitle} width={30} />
+              </span>
               <span className="num w-9 text-right text-ff-text">{simOdds(s, 'title')}</span>
             </span>
           </Row>
@@ -342,12 +344,13 @@ const TradeIdeas = () => {
   const readOf = useTradeRead()
   const reads = useMemo(() => new Map(top.map((i) => [i, readOf(i)])), [top, readOf])
   if (!ideas.length) return <Empty title="No deals clear the bar">Loosen the limits on the Trades page.</Empty>
-  const name = (id: string) => data.players[id]?.name.split(' ').slice(-1)[0] ?? id
+  // A last name, past a suffix: "Samuel", not "Sr.".
+  const name = (id: string) => data.players[id]?.name.split(' ').filter((w, i, ws) => i === 0 || i < ws.length - 1 || !/^(Jr|Sr|II|III|IV|V)\.?$/.test(w)).slice(-1)[0] ?? id
   return (
     <div>
       <Th>
-        <span className="w-[120px] shrink-0">partner</span>
-        <span className="flex-1">send → get</span>
+        <span className="ff-ti-who w-[120px] shrink-0">partner</span>
+        <span className="ff-wide-only flex-1">send → get</span>
         <span className="w-12 text-right">you</span>
         <span className="w-12 text-right">them</span>
         <span className="hidden w-[76px] text-right sm:inline">odds</span>
@@ -355,11 +358,11 @@ const TradeIdeas = () => {
       {top.map((i) => {
         const read = reads.get(i)!
         return (
-          <Row key={`${i.partnerId}-${i.give.join()}-${i.get.join()}`} onClick={() => go('trades')} label={`Open trades with ${analysis.teamById[i.partnerId]?.name ?? 'this team'}`}>
-            <span className="w-[120px] shrink-0">
+          <Row key={`${i.partnerId}-${i.give.join()}-${i.get.join()}`} onClick={() => go('trades')} label={`Open trades with ${analysis.teamById[i.partnerId]?.name ?? 'this team'}`} className="ff-ti-row">
+            <span className="ff-ti-who w-[120px] shrink-0">
               <TeamTag id={i.partnerId} />
             </span>
-            <span className="min-w-0 flex-1 truncate font-mono text-[11.5px]">
+            <span className="ff-ti-deal min-w-0 flex-1 truncate font-mono text-[11.5px]">
               <span className="text-ff-text2">{i.give.map(name).join(' + ')}</span>
               <span className="px-1.5 text-ff-muted">→</span>
               <span className="text-ff-text">{i.get.map(name).join(' + ')}</span>
@@ -466,7 +469,7 @@ const Standings = ({ sel, select }: WidgetProps) => {
         <span className="w-10 text-right">w-l</span>
         <span className="w-14 text-right">pf</span>
         <span className="hidden w-14 text-right sm:inline">pa</span>
-        <span className="w-12 text-right">streak</span>
+        <span className="ff-xs-hide w-12 text-right">streak</span>
       </Th>
       {rows.map((s, i) => (
         <Row key={s.rosterId} onClick={() => select({ team: s.rosterId })} active={sel.team === s.rosterId} label={`Follow ${analysis.teamById[s.rosterId]?.name ?? 'team'}`} className={cx(i === cut - 1 && 'border-b border-dashed border-b-ff-line2')}>
@@ -479,12 +482,14 @@ const Standings = ({ sel, select }: WidgetProps) => {
           </span>
           <span className="num w-14 text-right text-ff-text2">{fmt(s.pf, 0)}</span>
           <span className="num hidden w-14 text-right text-ff-muted sm:inline">{fmt(s.pa, 0)}</span>
-          <span className={cx('num w-12 text-right text-[11px]', s.streak.startsWith('W') ? 'text-ff-pos' : s.streak.startsWith('L') ? 'text-ff-neg' : 'text-ff-muted')}>{s.streak}</span>
+          <span className={cx('ff-xs-hide num w-12 text-right text-[11px]', s.streak.startsWith('W') ? 'text-ff-pos' : s.streak.startsWith('L') ? 'text-ff-neg' : 'text-ff-muted')}>{s.streak}</span>
         </Row>
       ))}
     </div>
   )
 }
+
+const NOTE_TONE: Record<string, string> = { good: 'text-ff-pos', bad: 'text-ff-neg', warn: 'text-ff-warn' }
 
 const Injuries = ({ sel, select }: WidgetProps) => {
   const { data, analysis } = useFantasy()
@@ -511,14 +516,22 @@ const Injuries = ({ sel, select }: WidgetProps) => {
         const d = note ? describeNote(note, data.players) : null
         return (
           <Row key={id} onClick={() => select({ player: id })} active={sel.player === id} label={`Follow ${data.players[id]?.name ?? 'player'}`}>
+            {/* The status note rides on the team line, so a narrow widget keeps it instead of dropping a column. */}
             <span className="min-w-0 flex-1">
-              <PlayerName player={data.players[id]} id={id} size={18} avatar={false} />
+              <PlayerName
+                player={data.players[id]}
+                id={id}
+                size={18}
+                avatar={false}
+                sub={
+                  d ? (
+                    <span className={cx('font-mono', NOTE_TONE[d.tone ?? ''])} title={d.title}>
+                      {d.label}
+                    </span>
+                  ) : undefined
+                }
+              />
             </span>
-            {d && (
-              <span className={cx('hidden max-w-[45%] truncate font-mono text-[10.5px] sm:inline', d.tone === 'good' ? 'text-ff-pos' : d.tone === 'bad' ? 'text-ff-neg' : d.tone === 'warn' ? 'text-ff-warn' : 'text-ff-muted')} title={d.title}>
-                {d.label}
-              </span>
-            )}
             <span className={cx('num w-10 text-right', c.play < 0.8 ? 'text-ff-neg' : 'text-ff-text2')}>{pct(c.play)}</span>
           </Row>
         )
@@ -659,7 +672,7 @@ const TeamCard = ({ sel, select }: WidgetProps) => {
   const roster = [...team.players].sort((a, b) => (analysis.horizon.perWeek[b] ?? 0) - (analysis.horizon.perWeek[a] ?? 0))
   return (
     <div className="flex h-full flex-col">
-      <div className="flex items-center gap-3 border-b border-ff-line px-3 py-2">
+      <div className="ff-tc-head flex items-center gap-3 border-b border-ff-line px-3 py-2">
         <Avatar src={team.avatar} name={team.name} size={32} />
         <div className="min-w-0 flex-1">
           <div className={cx('truncate text-[14px] font-medium', id === analysis.myRosterId ? 'text-ff-accent' : 'text-ff-text')}>{team.name}</div>
@@ -668,7 +681,7 @@ const TeamCard = ({ sel, select }: WidgetProps) => {
           </div>
         </div>
         {r && s && (
-          <div className="grid grid-cols-3 gap-3 text-right">
+          <div className="ff-tc-stats grid grid-cols-3 gap-3 text-right">
             {[
               ['pts/wk', fmt(r.rating)],
               ['playoffs', simOdds(s, 'playoffs')],
@@ -902,17 +915,10 @@ const Gameday = () => {
   const gap = mine.stakes ? mine.stakes.win.playoffs - mine.stakes.loss.playoffs : null
   return (
     <div>
-      <div className="grid grid-cols-2 gap-px border-b border-ff-line bg-ff-line">
-        <div className="bg-ff-panel px-3 py-2">
-          <div className="ff-label">win odds</div>
-          <div className={cx('num mt-1 text-[20px] font-medium leading-none', mine.win >= 0.6 ? 'text-ff-pos' : mine.win <= 0.4 ? 'text-ff-neg' : 'text-ff-text')}>{pct(mine.win)}</div>
-          <div className="mt-1 truncate text-[11px] text-ff-muted">vs {analysis.teamById[mine.opponent ?? -1]?.name ?? '–'}</div>
-        </div>
-        <div className="bg-ff-panel px-3 py-2">
-          <div className="ff-label">playoff odds at stake</div>
-          <div className="num mt-1 text-[20px] font-medium leading-none text-ff-text">{gap == null ? '…' : `${(gap * 100).toFixed(0)}%`}</div>
-          <div className="mt-1 truncate text-[11px] text-ff-muted">between a win and a loss</div>
-        </div>
+      {/* The app's stat tiles, two across in the widget's hairline grid. */}
+      <div className="grid grid-cols-2 gap-px border-b border-ff-line bg-ff-line [&>*]:border-0">
+        <Stat label="Win odds" value={pct(mine.win)} tone={mine.win >= 0.6 ? 'pos' : mine.win <= 0.4 ? 'neg' : undefined} sub={`vs ${analysis.teamById[mine.opponent ?? -1]?.name ?? '–'}`} />
+        <Stat label="Playoff swing" value={gap == null ? '…' : `${(gap * 100).toFixed(0)}%`} sub="between a win and a loss" />
       </div>
       {m?.started && (
         // Banked against still to play, both sides.

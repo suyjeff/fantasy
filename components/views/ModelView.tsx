@@ -372,10 +372,11 @@ Value  = perActive − repl_horizon(pos)`}</Code>
       <Stat
         label="Above replacement"
         value={above}
-        delta={!isDefault && above !== aboveBase ? <Num value={above - aboveBase} signed digits={0} /> : undefined}
-        sub={`of ${withGames.length} with games`}
+        unit={`of ${withGames.length}`}
+        vs={!isDefault && above !== aboveBase ? { d: above - aboveBase, digits: 0, ref: 'vs default' } : undefined}
+        sub="with games"
       />
-      <Stat label="Team score σ" value={fmt(analysis.sigma, 1)} sub="pts, sets WAR scale" />
+      <Stat label="Team score σ" value={fmt(analysis.sigma, 1)} unit="pts" sub="sets the WAR scale" />
       <Stat label="Trade prices moved" value={isDefault ? '–' : repriced} sub={isDefault ? 'at defaults' : 'rostered, ≥0.25 pts/wk'} />
       <Stat label="Value weeks" value={data.valueWeeks.length} sub={`${data.valueSeason} · wks ${data.valueWeeks[0] ?? '–'}–${data.valueWeeks[data.valueWeeks.length - 1] ?? '–'}`} />
     </StatGrid>

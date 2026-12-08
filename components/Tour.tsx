@@ -23,8 +23,8 @@ export const TOUR: TourStep[] = [
   {
     key: 'slate',
     title: 'Gameday',
-    what: 'Your matchup and the week’s NFL games, read for your league.',
-    can: ['Follow your matchup slot by slot, live', 'Find the games that swing your win odds most', 'Open any NFL game for the league starters in it'],
+    what: 'Your matchup, every other matchup and the week’s NFL games, read for your league.',
+    can: ['Follow your matchup slot by slot, live', 'See every matchup’s score and odds, the close ones first', 'Find the games that swing your win odds most'],
   },
   {
     key: 'trades',
@@ -46,28 +46,16 @@ export const TOUR: TourStep[] = [
     can: ['Get adds, drops and FAAB bids', 'Stream a position for this week', 'Compare every add in points per week'],
   },
   {
-    key: 'matchups',
-    title: 'Matchups',
-    what: 'Every head-to-head this week, yours on top.',
-    can: ['See every score and win odds at once', 'Spot the close ones and who decides them', 'Open a matchup for the slot-by-slot detail'],
-  },
-  {
-    key: 'power',
-    title: 'Power Rank',
-    what: 'Rankings and standings.',
-    can: ['Rank teams three ways', 'Check who has the easier schedule'],
+    key: 'teams',
+    title: 'Teams',
+    what: 'The Power Rank, the standings and every team’s page.',
+    can: ['Rank teams three ways', 'Check the standings and who has the easier schedule', 'Open any team for its roster, results and holes'],
   },
   {
     key: 'playoffs',
     title: 'Playoffs',
     what: 'The playoff race, simulated.',
     can: ['See everyone’s playoff and title odds', 'Pick results and watch the odds move', 'Play out a season, bracket and all'],
-  },
-  {
-    key: 'teams',
-    title: 'Teams',
-    what: 'Every team at a glance, and any roster in full.',
-    can: ['Compare records, form, odds and needs in one table', 'Open a team for a quick summary', 'Scout any team’s strengths and holes'],
   },
   {
     key: 'players',

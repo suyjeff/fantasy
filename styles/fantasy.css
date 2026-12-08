@@ -350,7 +350,6 @@ html.ff-page body {
 :where(.ff .ff-scroll-x) {
   overflow-x: auto;
   overflow-y: hidden;
-  overscroll-behavior-x: contain;
   /* Focus or scrollIntoView lands a control clear of the edge fades. */
   scroll-padding-inline: 28px;
 }
@@ -699,10 +698,59 @@ html.ff-page body {
    docked Assistant GM) drops its optional columns, the ones marked sm:inline, so the names keep their room. */
 .ff .ff-widget-body {
   container-type: inline-size;
+  /* More rows below the fold: a soft shade along the widget's foot, which the end of the list covers once it is
+     reached (the cover scrolls with the rows, the shade stays put), so a widget that scrolls inside says so. */
+  background:
+    linear-gradient(to top, rgb(var(--ff-panel)) 40%, rgb(var(--ff-panel) / 0)) center bottom / 100% 28px no-repeat local,
+    linear-gradient(to top, rgb(var(--ff-text) / 0.09), rgb(var(--ff-text) / 0)) center bottom / 100% 14px no-repeat scroll,
+    rgb(var(--ff-panel));
 }
 @container (max-width: 459px) {
-  .ff .ff-widget-body .sm\:inline {
+  .ff .ff-widget-body .sm\:inline,
+  .ff .ff-widget-body .ff-wide-only {
     display: none;
+  }
+  /* Scoreboard: each pairing on two lines, a team and its score a line each, the odds between them at the right,
+     so names get the width instead of being cut to four letters. */
+  .ff .ff-widget-body .ff-sb-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto 4rem;
+    grid-template-areas: 'a sa odds' 'b sb odds';
+    column-gap: 8px;
+    row-gap: 2px;
+    height: auto;
+    padding-block: 6px;
+  }
+  .ff .ff-widget-body .ff-sb-a { grid-area: a; }
+  .ff .ff-widget-body .ff-sb-b { grid-area: b; justify-content: flex-start; text-align: start; }
+  .ff .ff-widget-body .ff-sb-sa { grid-area: sa; }
+  .ff .ff-widget-body .ff-sb-sb { grid-area: sb; justify-content: flex-end; }
+  .ff .ff-widget-body .ff-sb-sb .flex-col { align-items: flex-end; }
+  .ff .ff-widget-body .ff-sb-odds { grid-area: odds; width: auto; }
+  .ff .ff-widget-body :is(.ff-sb-sa, .ff-sb-sb) { width: auto; }
+  /* Once the week is on, "1 left" rides beside the score instead of under it, so each team keeps one line. */
+  .ff .ff-widget-body :is(.ff-sb-sa, .ff-sb-sb) .flex-col { flex-direction: row; align-items: baseline; gap: 4px; }
+  .ff .ff-widget-body :is(.ff-sb-sa, .ff-sb-sb) .flex-col > .mt-0\.5 { margin-top: 0; }
+  /* Team: the odds go under the name, which keeps the row's width. */
+  .ff .ff-widget-body .ff-tc-head { flex-wrap: wrap; }
+  .ff .ff-widget-body .ff-tc-stats { flex-basis: 100%; text-align: start; }
+  /* Trade ideas: the deal wraps on its own line under the partner rather than being cut short. */
+  .ff .ff-widget-body .ff-ti-row {
+    flex-wrap: wrap;
+    height: auto;
+    row-gap: 2px;
+    padding-block: 6px;
+  }
+  .ff .ff-widget-body .ff-ti-who { flex: 1 1 0; width: auto; min-width: 0; }
+  .ff .ff-widget-body .ff-ti-deal { order: 1; flex-basis: 100%; white-space: normal; }
+}
+/* A phone's widget (under 360px of body): the next optional columns go too, so a name keeps a readable width. */
+@container (max-width: 359px) {
+  .ff .ff-widget-body .ff-xs-hide {
+    display: none;
+  }
+  .ff .ff-widget-body .ff-odds-title {
+    width: 2.75rem;
   }
 }
 /* Edit mode draws the twelve columns behind the widgets. */

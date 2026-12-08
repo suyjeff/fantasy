@@ -415,7 +415,7 @@ const DashboardView = () => {
                     setDrag({ id: w.id, over: null })
                   }}
                   onDragEnd={() => setDrag(null)}
-                  className="flex h-8 shrink-0 cursor-grab items-stretch border-b border-ff-line active:cursor-grabbing"
+                  className="flex h-8 shrink-0 cursor-grab items-stretch border-b border-ff-line active:cursor-grabbing max-md:h-[41px]"
                 >
                   {/* The channel: a control while editing; outside it, a linked widget keeps its square, read-only, so a pick
                       in one widget changing another is never a surprise. Unlinked widgets show nothing. */}

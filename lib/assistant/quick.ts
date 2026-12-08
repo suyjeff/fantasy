@@ -87,7 +87,7 @@ const record = (lg: AsgmLeague, rid: number): Quick => {
 const standings = (lg: AsgmLeague): Quick => {
   const sim = lg.models.forecast?.sim
   const rows = standingRows(lg).map((s, i) => `${i + 1}. ${teamName(lg, s.rosterId)}${you(lg, s.rosterId) ? ' (you)' : ''} ${recordOf(lg, s.rosterId)} · PF ${r1(s.pf)}${sim ? ` · playoffs ${pct(sim[s.rosterId]?.playoffs)}` : ''}`)
-  return { kind: 'standings', label: 'Reading the standings', text: `Standings after week ${Math.max(0, ...lg.data.regularWeeks)}:\n${rows.join('\n')}`, cards: [], actions: [{ kind: 'goto', view: 'power', label: 'Open power ranks' }] }
+  return { kind: 'standings', label: 'Reading the standings', text: `Standings after week ${Math.max(0, ...lg.data.regularWeeks)}:\n${rows.join('\n')}`, cards: [], actions: [{ kind: 'goto', view: 'teams/standings', label: 'Open the standings' }] }
 }
 
 const opponent = (lg: AsgmLeague, rid: number, week: number): Quick | null => {

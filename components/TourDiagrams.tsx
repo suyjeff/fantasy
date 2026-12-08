@@ -104,39 +104,6 @@ const Dash = () => (
   </Frame>
 )
 
-const Matchup = () => (
-  <Frame title="Your lineup against theirs, actual points solid and projections hatched">
-    <Label x={40} y={26} tone="ink">
-      YOU
-    </Label>
-    <Label x={440} y={26} tone="ink" anchor="end">
-      THEM
-    </Label>
-    {[0, 1, 2, 3, 4].map((i) => {
-      const y = 38 + i * 22
-      const mine = [70, 42, 88, 30, 56][i]
-      const theirs = [54, 64, 40, 72, 36][i]
-      const done = i < 2
-      return (
-        <g key={i}>
-          <Label x={240} y={y + 7} anchor="middle" at={i * 80}>
-            {['QB', 'RB', 'WR', 'TE', 'FLX'][i]}
-          </Label>
-          {done ? <Bar x={222 - mine} y={y} w={mine} at={200 + i * 80} /> : <Bar x={222 - mine} y={y} w={mine} hatch at={200 + i * 80} />}
-          {done ? <Bar x={258} y={y} w={theirs} tone="dim" at={260 + i * 80} /> : <Bar x={258} y={y} w={theirs} hatch at={260 + i * 80} />}
-        </g>
-      )
-    })}
-    <path d="M240 34V150" className="grid" />
-    <Label x={40} y={156} at={900}>
-      ▪ FINAL
-    </Label>
-    <Label x={110} y={156} tone="hot" at={950}>
-      ▨ PROJECTED
-    </Label>
-  </Frame>
-)
-
 const Gameday = () => (
   <Frame title="NFL games wired to the managers whose odds they move">
     {['DET @ ARI', 'BAL @ ATL', 'SF @ SEA'].map((g, i) => (
@@ -234,23 +201,6 @@ const Power = () => (
         </Label>
       </g>
     ))}
-  </Frame>
-)
-
-const Teams = () => (
-  <Frame title="One team's roster broken down by position">
-    <Box x={190} y={60} w={100} h={48} label="TEAM" sub="power #3" hot at={0} />
-    {['QB', 'RB', 'WR', 'TE', 'K', 'DEF'].map((p, i) => {
-      const left = i < 3
-      const x = left ? 40 : 360
-      const y = 24 + (i % 3) * 46
-      return (
-        <g key={p}>
-          <Box x={x} y={y} w={80} h={26} label={p} at={200 + i * 90} />
-          <Wire path={left ? `M120 ${y + 13}H155V84H190` : `M290 84H325V${y + 13}H360`} at={300 + i * 90} flow={i === 1} hot={i === 1} />
-        </g>
-      )
-    })}
   </Frame>
 )
 
@@ -356,14 +306,12 @@ const Playoffs = () => (
 export const DIAGRAMS = {
   welcome: Welcome,
   dash: Dash,
-  matchups: Matchup,
   slate: Gameday,
   trades: Trades,
   me: Team,
   waivers: Waivers,
-  power: Power,
+  teams: Power,
   playoffs: Playoffs,
-  teams: Teams,
   players: Players,
   monke: Monke,
   model: Tuning,

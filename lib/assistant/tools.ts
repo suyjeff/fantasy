@@ -1220,7 +1220,7 @@ const standingsTool: ToolDef = {
         `${i + 1} | ${teamName(lg, s.rosterId)}${s.rosterId === lg.myRosterId ? ' (you)' : ''} | ${s.wins}-${s.losses}${s.ties ? `-${s.ties}` : ''} | ${r1(s.pf)} | ${r1(s.pa)} | #${p?.rank ?? '–'} (${r1(p?.score)}) | ${Math.round(models.eloRated[s.rosterId] ?? 0)} | ${sim ? pct(sim[s.rosterId]?.playoffs) : '–'} | ${s.streak || '–'} | ${signed(s.luck)} | ${p?.sos != null ? r1(p.sos) : '–'}`,
       )
     })
-    return { text: out.join('\n'), actions: [{ kind: 'goto', view: 'power', label: 'Open power ranks' }] }
+    return { text: out.join('\n'), actions: [{ kind: 'goto', view: 'teams/standings', label: 'Open the standings' }] }
   },
 }
 

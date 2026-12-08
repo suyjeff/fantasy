@@ -1,6 +1,6 @@
 import React from 'react'
 import type { AsgmContext } from '../../lib/assistant'
-import { FootballIcon, Sparkle } from '../icons'
+import { HeadsetIcon, Sparkle } from '../icons'
 import { cx } from '../ui'
 import { useAsgmControl, useAsgmMaybe } from './AsgmProvider'
 
@@ -13,13 +13,13 @@ export const AsgmName = ({ className }: { className?: string }) => (
   </span>
 )
 
-/** The ball on a wash of the accent with registration ticks at two corners, as the reveal frames its crown. It holds
+/** The headset on a wash of the accent with registration ticks at two corners, as the reveal frames its crown. It holds
  *  still: the work log says when the GM is working. */
 export const AsgmBadge = ({ size = 28, className }: { size?: number; className?: string }) => (
   <span aria-hidden className={cx('relative flex shrink-0 items-center justify-center bg-ff-accent/[0.12] text-ff-accent', className)} style={{ width: size, height: size }}>
     <span className="absolute left-0 top-0 h-1.5 w-1.5 border-l border-t border-ff-accent" />
     <span className="absolute bottom-0 right-0 h-1.5 w-1.5 border-b border-r border-ff-accent" />
-    <FootballIcon size={Math.round(size * 0.52)} />
+    <HeadsetIcon size={Math.round(size * 0.52)} />
   </span>
 )
 
@@ -61,7 +61,7 @@ export const AskGm = ({
         className,
       )}
     >
-      <FootballIcon size={11} />
+      <HeadsetIcon size={11} />
       {label}
       <Sparkle size={7} className="-ml-0.5 -mt-1.5" />
     </button>
@@ -90,7 +90,7 @@ export const AsgmHeaderButton = () => {
       )}
     >
       <span className="flex h-5 w-5 items-center justify-center text-ff-accent">
-        <FootballIcon size={13} />
+        <HeadsetIcon size={13} />
       </span>
       <span className="hidden lg:inline">Assistant GM</span>
       <span className="lg:hidden">
@@ -124,7 +124,7 @@ export const AsgmTopBarButton = () => {
       aria-label={s.unread ? 'Assistant GM, new answer' : s.running ? 'Assistant GM, working' : 'Assistant GM'}
       className="relative flex h-full items-center gap-0.5 border-l border-ff-line px-3 text-ff-accent"
     >
-      <FootballIcon size={16} />
+      <HeadsetIcon size={16} />
       <Sparkle size={8} className="-mt-3" />
       {(s.unread || s.running) && <span aria-hidden className={cx('absolute right-1.5 top-2.5 h-[6px] w-[6px] bg-ff-accent', s.running && 'ff-pulse')} />}
     </button>

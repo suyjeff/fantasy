@@ -23,7 +23,7 @@ import FreeAgentBrowser from './FreeAgentBrowser'
 import { Disclosure } from '../Disclosure'
 import { useStatLines } from '../useStatLines'
 import PlayerName from '../PlayerName'
-import { DeltaChip, Badge, CenterMeter, Empty, N, Num, PageHeader, Panel, Reasons, Segmented, Stat, StatGrid, Table, TabSection, Tabs, usePhone, usePhoneCap, cx, fmt, pct, type Column, type PageChange, type Reason } from '../ui'
+import { CenterMeter, Empty, N, Num, PageHeader, Panel, Reasons, Segmented, Stat, StatGrid, Table, TabSection, Tabs, usePhone, usePhoneCap, Vs, cx, fmt, pct, type Column, type PageChange, type Reason } from '../ui'
 
 // Moves: what to do, grouped. Free agents: everyone you can add, to browse. Streamers: this week's matchups at the
 // positions you churn. The old "All adds" page (#waivers/adds) is the free-agent browser now.
@@ -341,21 +341,39 @@ const WaiversView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysi
                   <Stat
                     label={posSlots > 1 ? `Your ${pos}${posSlots}` : `Your ${posLabel}`}
                     value={myProj ? fmt(myProj.proj) : '–'}
-                    sub={myProj ? `${players[myProj.id]?.name ?? myProj.id}${myOnBye ? ', bye or out' : ''}` : 'none rostered'}
-                    delta={myOnBye ? <Badge tone="warn">need one</Badge> : undefined}
+                    unit={myProj ? 'pts' : undefined}
+                    sub={myProj ? (players[myProj.id]?.name ?? myProj.id) : 'none rostered'}
+                    flag={myOnBye ? { text: 'bye or out, need one', tone: 'warn' } : undefined}
                   />
                   <Stat
                     label="Best this week"
                     value={picks ? fmt(picks.week.proj) : '–'}
-                    sub={picks ? players[picks.week.id]?.name : 'no free agents projected'}
-                    delta={picks?.week.vsMine != null ? <DeltaChip value={picks.week.vsMine} title={`Against ${mineLabel}`} /> : undefined}
+                    unit={picks ? 'pts' : undefined}
+                    sub={
+                      picks ? (
+                        <>
+                          {players[picks.week.id]?.name}
+                          {picks.week.vsMine != null && (
+                            <>
+                              {' · '}
+                              <Vs d={picks.week.vsMine} title={`Against ${mineLabel}`}>
+                                vs yours
+                              </Vs>
+                            </>
+                          )}
+                        </>
+                      ) : (
+                        'no free agents projected'
+                      )
+                    }
                   />
-                  {!phone && <Stat label="Most upside" value={picks ? pct(picks.upside.boom) : '–'} sub={picks ? `${players[picks.upside.id]?.name}, to boom` : '–'} />}
+                  {!phone && <Stat label="Most upside" value={picks ? pct(picks.upside.boom) : '–'} unit={picks ? 'to boom' : undefined} sub={picks ? players[picks.upside.id]?.name : undefined} />}
                   {!phone && (
                     <Stat
                       label={`Best ${weeks.length}-wk hold`}
                       value={picks ? fmt(picks.hold.ahead.reduce((a, w) => a + w.proj, 0)) : '–'}
-                      sub={picks ? players[picks.hold.id]?.name : '–'}
+                      unit={picks ? 'pts' : undefined}
+                      sub={picks ? players[picks.hold.id]?.name : undefined}
                     />
                   )}
                 </StatGrid>

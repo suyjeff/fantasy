@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react'
+import React, { useMemo, useState } from 'react'
 import type { Analysis } from '../../lib/analysis'
 import type { LeagueData } from '../../lib/useLeagueData'
 import { ProjectionChart } from '../charts'
@@ -6,15 +6,11 @@ import { useFantasy } from '../FantasyContext'
 import PlayerName from '../PlayerName'
 import FreeAgentPick from '../FreeAgentPick'
 import ScoutReport, { scoutPlayers, useScout } from '../ScoutReport'
-import MovesPanel from '../Moves'
 import TeamName from '../TeamName'
-import type { TeamInfo } from '../../lib/analysis'
 import {
   Avatar,
   Badge,
-  DeltaChip,
   Dropdown,
-  Meter,
   Num,
   PageHeader,
   Panel,
@@ -26,170 +22,27 @@ import {
   TabSection,
   type PageChange,
   Tabs,
-  cx,
   usePhone,
   fmt,
   fmtSigned,
-  odds,
   pct,
-  simOdds,
-  type Column,
 } from '../ui'
 import { Disclosure } from '../Disclosure'
 import RosterTable, { type Basis } from './RosterTable'
 import { ChevronIcon } from '../icons'
 
-// Phones get a page per section, so the team's summary (figures, moves, scout) is a page of its own there.
+// Phones get a page per section, so the team's summary (figures, scout) is a page of its own there.
 // Wide screens show it above the tabs, and a link to the phone-only page lands on the roster.
 type Inner = 'overview' | 'roster' | 'results' | 'slots'
 const INNERS: Inner[] = ['overview', 'roster', 'results', 'slots']
 
 type TeamsProps = { data: LeagueData; analysis: Analysis; sub: string | null; page: string | null; onPage: PageChange; onTeam: (id: number | null) => void }
 
+/** A team's own page under Teams (#teams/3/results). The teams list itself is the Teams page's tabs (PowerView). */
 const TeamsView = ({ data, analysis, sub, page, onPage, onTeam }: TeamsProps) => {
   const requested = sub ? Number(sub) : NaN
-  // No team named: the whole league at a glance, each row opening a summary sheet.
-  if (!analysis.teamById[requested]) return <TeamsIndex data={data} analysis={analysis} onTeam={onTeam} />
+  if (!analysis.teamById[requested]) return null
   return <TeamPage data={data} analysis={analysis} rosterId={requested} page={page} onPage={onPage} onTeam={onTeam} />
-}
-
-/** Every team in one dense table: standing, form, what each projects, and where each is thin. */
-const TeamsIndex = ({ data, analysis, onTeam }: { data: LeagueData; analysis: Analysis; onTeam: (id: number | null) => void }) => {
-  const { models, openTeam } = useFantasy()
-  const { seasonById, powerById, myRosterId, needs } = analysis
-  const sim = models.forecast?.sim
-  const next = models.forecast?.nextWeek ?? []
-  const leagueLineup = useMemo(() => {
-    const xs = analysis.teams.map((t) => needs[t.rosterId]?.lineup ?? 0).filter((x) => x > 0)
-    return xs.reduce((a, b) => a + b, 0) / (xs.length || 1)
-  }, [analysis.teams, needs])
-  const rows = useMemo(() => [...analysis.teams].sort((a, b) => (powerById[a.rosterId]?.rank ?? 99) - (powerById[b.rosterId]?.rank ?? 99)), [analysis.teams, powerById])
-  const game = (rid: number) => next.find((g) => g.a === rid || g.b === rid)
-
-  const columns: Column<TeamInfo>[] = [
-    { key: 'rank', label: '#', title: 'Power rank', sort: (t) => -(powerById[t.rosterId]?.rank ?? 99), render: (t) => <span className="num text-ff-muted">{powerById[t.rosterId]?.rank ?? '–'}</span> },
-    {
-      key: 'team',
-      label: 'Team',
-      sticky: true,
-      render: (t) => (
-        <span className="flex max-w-[240px] items-center gap-1.5">
-          <TeamName id={t.rosterId} size={24} sub={t.owner && t.owner !== t.name ? `@${t.owner}` : undefined} className="text-[13px]" />
-          {t.rosterId === myRosterId && <Badge tone="accent">you</Badge>}
-        </span>
-      ),
-    },
-    {
-      key: 'rec',
-      label: 'Record',
-      sort: (t) => (seasonById[t.rosterId]?.wins ?? 0) + (seasonById[t.rosterId]?.ppg ?? 0) / 1000,
-      render: (t) => {
-        const s = seasonById[t.rosterId]
-        return s ? `${s.wins}-${s.losses}${s.ties ? `-${s.ties}` : ''}` : '–'
-      },
-    },
-    {
-      key: 'form',
-      label: 'Last 5',
-      // From xl: below it (or beside a docked Assistant GM) the table keeps this week's matchup in view instead.
-      hideBelow: 'xl',
-      render: (t) => (
-        <span className="flex gap-0.5" role="img" aria-label={(seasonById[t.rosterId]?.weeks ?? []).slice(-5).map((w) => w.result ?? '–').join(' ')}>
-          {(seasonById[t.rosterId]?.weeks ?? []).slice(-5).map((w) => (
-            <span
-              key={w.week}
-              aria-hidden
-              title={`Week ${w.week}: ${w.result ?? '–'} ${fmt(w.points)}–${fmt(w.opponentPoints)}`}
-              className={cx('flex h-4 w-4 items-center justify-center font-mono text-[9px] font-medium', w.result === 'W' ? 'bg-ff-pos/15 text-ff-pos' : w.result === 'L' ? 'bg-ff-neg/10 text-ff-neg' : 'bg-ff-sunken text-ff-muted')}
-            >
-              {w.result ?? '–'}
-            </span>
-          ))}
-        </span>
-      ),
-    },
-    { key: 'ppg', label: 'Pts/g', align: 'right', sort: (t) => seasonById[t.rosterId]?.ppg ?? 0, render: (t) => fmt(seasonById[t.rosterId]?.ppg) },
-    {
-      key: 'power',
-      label: 'Power',
-      align: 'right',
-      hideBelow: 'sm',
-      title: 'Chance to beat an average team',
-      sort: (t) => powerById[t.rosterId]?.score ?? 0,
-      render: (t) => <span>{fmt(powerById[t.rosterId]?.score, 0)}%</span>,
-    },
-    ...(sim
-      ? [
-          {
-            key: 'odds',
-            label: 'Playoffs',
-            align: 'right' as const,
-            sort: (t: TeamInfo) => sim[t.rosterId]?.playoffs ?? 0,
-            render: (t: TeamInfo) => (
-              <span className="inline-flex items-center gap-2">
-                <Meter value={sim[t.rosterId]?.playoffs ?? 0} max={1} width={40} thin className="hidden lg:inline-block" />
-                <span className="w-9 text-right text-ff-text">{simOdds(sim[t.rosterId], 'playoffs')}</span>
-              </span>
-            ),
-          },
-        ]
-      : []),
-    {
-      key: 'lineup',
-      label: 'Lineup',
-      align: 'right',
-      hideBelow: 'md',
-      title: 'Best lineup, points a week from here, against the league average',
-      sort: (t) => needs[t.rosterId]?.lineup ?? 0,
-      render: (t) => (
-        <span className="inline-flex items-baseline gap-1.5">
-          {fmt(needs[t.rosterId]?.lineup)}
-          <Num value={(needs[t.rosterId]?.lineup ?? 0) - leagueLineup} signed className="w-9 text-right text-[11px]" />
-        </span>
-      ),
-    },
-    { key: 'need', label: 'Need', hideBelow: 'lg', title: 'Thinnest position', render: (t) => <span className="font-mono text-[11px] text-ff-warn">{needs[t.rosterId]?.worstPos ?? '–'}</span> },
-    {
-      key: 'next',
-      label: next[0] ? `Wk ${next[0].week}` : 'Next',
-      hideBelow: 'lg',
-      title: 'Next opponent, and the win odds against them',
-      render: (t) => {
-        const g = game(t.rosterId)
-        if (!g) return <span className="text-ff-muted">–</span>
-        const opp = g.a === t.rosterId ? g.b : g.a
-        const p = g.a === t.rosterId ? g.pA : 1 - g.pA
-        return (
-          <span className="flex min-w-0 items-center gap-1.5 text-[12px]">
-            <span className="text-ff-muted">vs</span>
-            <span className="flex max-w-[130px]">
-              <TeamName id={opp} avatar={false} />
-            </span>
-            <span className={cx('num', p >= 0.6 ? 'text-ff-pos' : p <= 0.4 ? 'text-ff-neg' : 'text-ff-text2')}>{odds(p)}</span>
-          </span>
-        )
-      },
-    },
-  ]
-
-  return (
-    <>
-      <PageHeader title="Teams" />
-      <div className="ff-page-body ff-stack">
-        <Panel title="League" pad={false} actions={<span>by power</span>}>
-          <Table rows={rows} rowKey={(t) => t.rosterId} columns={columns} dense onRowClick={(t) => openTeam(t.rosterId)} rowClass={(t) => (t.rosterId === myRosterId ? 'ff-mine' : '')} />
-        </Panel>
-        <p className="text-[11.5px] text-ff-muted">
-          <span className="hidden md:inline">Power is the chance to beat an average team. Lineup is the best lineup&apos;s points a week from here, against the league average. </span>
-          {myRosterId != null && (
-            <button type="button" onClick={() => onTeam(myRosterId)} className="ff-hit inline-flex items-center gap-1 text-ff-text2 underline-offset-2 hover:underline">
-              Your team page <ChevronIcon dir="right" size={10} />
-            </button>
-          )}
-        </p>
-      </div>
-    </>
-  )
 }
 
 /** One team in full: roster, results and lineup slots, with a switcher to move between teams. */
@@ -290,25 +143,31 @@ const TeamPage = ({ data, analysis, rosterId, page, onPage, onTeam }: Omit<Teams
         {(!stacked || tab === 'overview') && (
           <>
         <StatGrid>
-          <Stat label="Power rank" value={`#${power.rank}`} badge={{ text: `${fmt(power.score, 0)}%`, tone: power.score >= 55 ? 'pos' : power.score <= 45 ? 'neg' : 'neutral' }} sub="to beat an average team" />
+          <Stat
+            label="Power rank"
+            value={`#${power.rank}`}
+            unit={`of ${analysis.teams.length}`}
+            flag={{ text: `power ${fmt(power.score, 0)}`, tone: power.score >= 55 ? 'pos' : power.score <= 45 ? 'neg' : 'muted', title: 'Power: the chance to beat an average team in a week; 50 is average' }}
+          />
           <Stat label="Record" value={`${season.wins}-${season.losses}${season.ties ? `-${season.ties}` : ''}`} sub={`all-play ${fmt(season.allPlayWins, 0)}-${fmt(season.allPlayLosses, 0)}`} />
-          <Stat label="Points per game" value={fmt(season.ppg)} delta={league.ppg ? <DeltaChip value={season.ppg - league.ppg} title="Against the league average" /> : undefined} sub={`last 3 games ${fmt(season.recentPpg)}`} />
-          <Stat label="Luck" value={fmtSigned(season.luck, 1)} tone={season.luck >= 0.5 ? 'warn' : undefined} sub="wins over what scoring earned" />
+          <Stat label="Points per game" value={fmt(season.ppg)} unit="pts" vs={league.ppg ? { d: season.ppg - league.ppg, ref: `vs avg ${fmt(league.ppg)}` } : undefined} sub={`last\u00a03:\u00a0${fmt(season.recentPpg)}`} />
+          <Stat label="Luck" value={fmtSigned(season.luck, 1)} unit="W" tone={season.luck >= 0.5 ? 'warn' : undefined} sub="vs what scoring earned" />
           <Stat
             label="Lineup efficiency"
             value={pct(season.efficiency)}
-            delta={league.eff ? <DeltaChip value={(season.efficiency - league.eff) * 100} digits={0} suffix="%" title="Against the league average" /> : undefined}
-            sub="of best-lineup points scored"
+            vs={league.eff ? { d: (season.efficiency - league.eff) * 100, digits: 0, suffix: '%', ref: `vs avg ${pct(league.eff)}` } : undefined}
+            sub="share of best-lineup points"
           />
           <Stat
             label="Lineup strength"
             value={fmt(needs[rosterId]?.lineup)}
-            delta={needs[rosterId] && league.lineup ? <DeltaChip value={needs[rosterId].lineup - league.lineup} title="Against the league average" /> : undefined}
-            sub={needs[rosterId]?.worstPos ? `pts/wk; thinnest at ${needs[rosterId].worstPos}` : 'pts/wk from here'}
+            unit="pts/wk"
+            vs={needs[rosterId] && league.lineup ? { d: needs[rosterId].lineup - league.lineup, ref: `vs avg ${fmt(league.lineup)}` } : undefined}
+            sub={needs[rosterId]?.worstPos ? `thinnest at ${needs[rosterId].worstPos}` : undefined}
           />
         </StatGrid>
 
-        {rosterId === myRosterId && <MovesPanel rosterId={rosterId} />}
+        {/* Your own moves to make are on My team; this page is your team as the league sees it. */}
         <ScoutReport rosterId={rosterId} scout={scout} mine={rosterId === myRosterId} />
           </>
         )}

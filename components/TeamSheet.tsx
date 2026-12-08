@@ -8,7 +8,7 @@ import { ResultsChart } from './charts'
 import { Callout } from './Callout'
 import { scoutPlayers, useScout } from './ScoutReport'
 import { SheetBody, SheetContent, SheetHeader, SheetSection, useSheet } from './Sheet'
-import { Avatar, Badge, Button, DeltaChip, Stat, fmt, odds, simOdds } from './ui'
+import { Avatar, Badge, Button, Stat, fmt, odds, simOdds } from './ui'
 
 /**
  * One team at a glance, over the page: where it stands, what it projects, how it got here and what it starts this
@@ -58,15 +58,22 @@ const TeamSheet = ({ rosterId }: { rosterId: number }) => {
 
           <SheetBody>
             <div className="grid grid-cols-2 gap-px border-y border-ff-line bg-ff-line">
-              <Stat inset="sheet" label="Record" value={`${season.wins}-${season.losses}${season.ties ? `-${season.ties}` : ''}`} sub={`${fmt(season.ppg)} pts a game`} />
+              <Stat inset="sheet" label="Record" value={`${season.wins}-${season.losses}${season.ties ? `-${season.ties}` : ''}`} sub={`${fmt(season.ppg)} pts/game`} />
               <Stat inset="sheet" label="Playoffs" value={sim ? simOdds(sim, 'playoffs') : '–'} meter={sim?.playoffs} sub={sim ? `title ${simOdds(sim, 'title')}` : 'no forecast'} />
-              <Stat inset="sheet" label="Power Rank" value={power ? `#${power.rank}` : '–'} sub={power ? `beats an average team ${fmt(power.score, 0)}%` : undefined} />
+              <Stat
+                inset="sheet"
+                label="Power Rank"
+                value={power ? `#${power.rank}` : '–'}
+                unit={power ? `of ${analysis.teams.length}` : undefined}
+                sub={power ? <span title="Power: the chance to beat an average team in a week">power {fmt(power.score, 0)}</span> : undefined}
+              />
               <Stat
                 inset="sheet"
                 label="Lineup"
                 value={fmt(need?.lineup)}
-                delta={need && league ? <DeltaChip value={need.lineup - league} title="Against the league's average lineup" /> : undefined}
-                sub={need?.worstPos ? `thinnest at ${need.worstPos}` : 'pts/wk ahead'}
+                unit="pts/wk"
+                vs={need && league ? { d: need.lineup - league, ref: `vs avg ${fmt(league)}` } : undefined}
+                sub={need?.worstPos ? `thinnest at ${need.worstPos}` : undefined}
               />
             </div>
 
