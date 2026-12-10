@@ -1,56 +1,257 @@
-// The sidebar's cards above your team: the power-rank card and the playoffs card, one stack. The top one shows; the
-// other peeks out under it and a pager flips between them. Each can be put away on its own. Also the Playoffs entry's
-// flair in the section list.
+// The sidebar's cards above your team: the power-rank card and the playoffs card, one stack. The front card sits on
+// the foot; the others peek out above it, each a little higher, narrower and dimmer. Pointing at the stack (or
+// tabbing into it) fans it out to read the ones behind; one picked, swiped or arrowed to comes to the front. Each can
+// be put away on its own. Also the Playoffs entry's flair in the section list.
 
-import React, { useRef, useState, type ReactNode } from 'react'
+import React, { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { lastDoneRound, isUpset } from '../../lib/bracket'
 import { writeStored } from '../../lib/storage'
 import { useFantasy } from '../FantasyContext'
 import { BracketIcon, ChevronIcon, CloseIcon } from '../icons'
 import { Crown, NavBanner, type RevealPending } from '../RevealBanner'
 import type { Recap } from '../../lib/recap'
-import { byKeyboard, cx, fmt, motionMs, odds, simOdds } from '../ui'
+import { byKeyboard, cx, fmt, motionMs, odds, reducedMotion, simOdds } from '../ui'
 import { usePlayoffs, type Playoffs } from '../usePlayoffs'
 
 export type StackCard = { key: string; label: string; node: ReactNode }
 
-/** Cards stacked: the top one in full, the next one's edge under it, square pager dots to flip. */
+/** A card's place in the stack, for the card itself: `leave` as its X starts it going, so the next one moves up at once. */
+const Slot = createContext<{ leave: () => void } | null>(null)
+export const useSlot = () => useContext(Slot)
+
+/** Cards behind the front one that still show; any further back wait out of sight. */
+const BEHIND = 2
+/** How far a swipe goes before it lets go of the card, as a share of the stack's width (a quick flick needs less). */
+const COMMIT = 0.32
+/** Movement before a press becomes a swipe, so a tap on the card still opens it. */
+const SLOP = 8
+const FOCUSABLE = 'button:not([disabled]), a[href]'
+
+/**
+ * Cards stacked, front one on the foot and the rest stepping up behind it. Swipe or drag it sideways (a trackpad's
+ * two-finger swipe too) and it follows, then goes to the back or springs home; press a card behind to bring it
+ * forward; arrow keys cycle while focus is in the stack. Everything moves by transitions, so a change of mind
+ * mid-flight turns it around; with reduced motion nothing travels and the cards cross-fade.
+ */
 export const SideStack = ({ cards, first }: { cards: StackCard[]; /** The card to show first, by key. */ first?: string }) => {
-  const [pick, setPick] = useState<string | null>(null)
+  const keys = cards.map((c) => c.key)
+  // Front first. New cards join at the back; gone ones drop out.
+  const [order, setOrder] = useState<string[]>(() => (first && keys.includes(first) ? [first, ...keys.filter((k) => k !== first)] : keys))
+  const [leaving, setLeaving] = useState<string[]>([])
+  const [drag, setDrag] = useState<number | null>(null)
+  const stack = useRef<HTMLDivElement>(null)
+  // After a change that took the front card from under focus, focus goes to the new front card (or your team).
+  const refocus = useRef(false)
+  const swiped = useRef(false)
+
+  const ord = [...order.filter((k) => keys.includes(k)), ...keys.filter((k) => !order.includes(k))]
+  const gone = leaving.filter((k) => keys.includes(k))
+  const live = ord.filter((k) => !gone.includes(k))
+  const n = live.length
+  const can = n > 1
+
+  // A card put away is gone once its owner drops it; if it comes back later (new playoff news, next week's power
+  // rank), it is a new card, not one still leaving.
+  const keyList = keys.join()
+  useEffect(() => {
+    setLeaving((l) => (l.every((k) => keys.includes(k)) ? l : l.filter((k) => keys.includes(k))))
+  }, [keyList]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // The card to show first comes to the front when it changes (the playoffs begin) or when its card first shows up
+  // after the stack did, unless a card has been picked here meanwhile (swiped, arrowed to or pressed).
+  const picked = useRef(false)
+  const firstIn = !!first && keys.includes(first)
+  const lead = useRef({ first, firstIn })
+  useLayoutEffect(() => {
+    const was = lead.current
+    lead.current = { first, firstIn }
+    if (picked.current || !first || !firstIn || (was.first === first && was.firstIn)) return
+    setOrder((o) => [first, ...o.filter((k) => k !== first)])
+  }, [first, firstIn])
+
+  const cycle = useCallback(
+    (dir: 1 | -1, focus: boolean) => {
+      refocus.current ||= focus
+      picked.current = true
+      setOrder((o) => {
+        const l = [...o.filter((k) => keys.includes(k) && !gone.includes(k)), ...keys.filter((k) => !o.includes(k))]
+        if (l.length < 2) return o
+        return dir > 0 ? [...l.slice(1), l[0]] : [l[l.length - 1], ...l.slice(0, -1)]
+      })
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [keys.join(), gone.join()],
+  )
+  const bring = (key: string) => {
+    refocus.current = true
+    picked.current = true
+    setOrder([key, ...live.filter((k) => k !== key)])
+  }
+  const leave = (key: string) => {
+    refocus.current = true
+    setLeaving((l) => (l.includes(key) ? l : [...l, key]))
+  }
+  // One context value per card for its life (leave touches only state setters and refs), so a swipe's every frame
+  // does not re-render the cards.
+  const slots = useRef(new Map<string, { leave: () => void }>())
+  const slot = (key: string) => {
+    let v = slots.current.get(key)
+    if (!v) slots.current.set(key, (v = { leave: () => leave(key) }))
+    return v
+  }
+
+  // Moves focus once the change above has rendered: the front card's own control, or your team when none is left.
+  const front = live[0]
+  const was = useRef(front)
+  useLayoutEffect(() => {
+    const el = stack.current
+    // With reduced motion nothing travels to show the change: the stack fades in as it now sits, as one picture, so
+    // no card shows through the one in front of it while it fades.
+    if (el && front && was.current !== front && reducedMotion()) el.animate([{ opacity: 0, offset: 0 }], { duration: motionMs('panel'), easing: 'ease-out' })
+    was.current = front
+    if (!refocus.current || !el) return
+    refocus.current = false
+    const at = document.activeElement
+    if (at && at !== document.body && !el.contains(at)) return
+    const next = front ? el.querySelector<HTMLElement>(`[data-card="${front}"] [data-face] :is(${FOCUSABLE})`) : null
+    if (next) next.focus({ preventScroll: true })
+    else el.closest('[data-sidebar-body]')?.querySelector<HTMLElement>('[data-sidebar-foot] button')?.focus({ preventScroll: true })
+  }, [front, n])
+
+  // A press that moves sideways becomes a swipe: the front card follows the pointer, and on release goes to the
+  // back (past COMMIT of the width, or flicked) or springs home. Vertical movement is left to the page (touch-action).
+  const g = useRef<{ id: number; x: number; y: number; on: boolean; vx: number; lx: number; lt: number } | null>(null)
+  const width = () => stack.current?.offsetWidth || 220
+  const end = (dx: number, vx: number) => {
+    const w = width()
+    if (Math.abs(dx) > w * COMMIT || (Math.abs(vx) > 0.5 && Math.abs(dx) > SLOP * 2 && Math.sign(vx) === Math.sign(dx))) cycle(dx < 0 ? 1 : -1, false)
+    setDrag(null)
+  }
+  const onPointerDown = (e: React.PointerEvent) => {
+    if (!can || (e.pointerType === 'mouse' && e.button !== 0)) return
+    g.current = { id: e.pointerId, x: e.clientX, y: e.clientY, on: false, vx: 0, lx: e.clientX, lt: e.timeStamp }
+  }
+  const onPointerMove = (e: React.PointerEvent) => {
+    const s = g.current
+    if (!s || s.id !== e.pointerId) return
+    const dx = e.clientX - s.x
+    const dy = e.clientY - s.y
+    if (!s.on) {
+      if (Math.abs(dy) > SLOP && Math.abs(dy) >= Math.abs(dx)) return void (g.current = null)
+      if (Math.abs(dx) <= SLOP) return
+      s.on = true
+      stack.current?.setPointerCapture(e.pointerId)
+    }
+    const dt = e.timeStamp - s.lt
+    if (dt > 0) s.vx = 0.6 * ((e.clientX - s.lx) / dt) + 0.4 * s.vx
+    s.lx = e.clientX
+    s.lt = e.timeStamp
+    setDrag(dx)
+  }
+  const onPointerUp = (e: React.PointerEvent) => {
+    const s = g.current
+    g.current = null
+    if (!s || !s.on || s.id !== e.pointerId) return
+    // The click that ends a swipe opens nothing.
+    swiped.current = true
+    window.setTimeout(() => (swiped.current = false), 0)
+    // A pointer at rest before letting go is no flick.
+    end(e.clientX - s.x, e.timeStamp - s.lt > 80 ? 0 : s.vx)
+  }
+  const onPointerCancel = () => {
+    if (g.current?.on) setDrag(null)
+    g.current = null
+  }
+
+  // A trackpad's sideways swipe: the card follows the scroll, lets go past COMMIT, and springs home when the
+  // fingers stop short; the momentum after a commit is swallowed so one swipe moves one card.
+  useEffect(() => {
+    const el = stack.current
+    if (!el || !can) return
+    let acc = 0
+    let idle = 0
+    let spent = false
+    const onWheel = (e: WheelEvent) => {
+      if (Math.abs(e.deltaX) <= Math.abs(e.deltaY) || e.ctrlKey) return
+      e.preventDefault()
+      window.clearTimeout(idle)
+      idle = window.setTimeout(() => {
+        spent = false
+        if (acc) setDrag(null)
+        acc = 0
+      }, 160)
+      if (spent) return
+      acc -= e.deltaX
+      if (Math.abs(acc) > el.offsetWidth * COMMIT) {
+        cycle(acc < 0 ? 1 : -1, false)
+        setDrag(null)
+        acc = 0
+        spent = true
+      } else setDrag(acc)
+    }
+    el.addEventListener('wheel', onWheel, { passive: false })
+    return () => {
+      el.removeEventListener('wheel', onWheel)
+      window.clearTimeout(idle)
+    }
+  }, [can, cycle])
+
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    if (!can || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') || e.altKey || e.metaKey || e.ctrlKey) return
+    e.preventDefault()
+    cycle(e.key === 'ArrowRight' ? 1 : -1, true)
+  }
+
   if (!cards.length) return null
-  const top = cards.find((c) => c.key === (pick ?? first)) ?? cards[0]
-  const i = cards.indexOf(top)
-  const next = cards[(i + 1) % cards.length]
+  const p = drag == null ? 0 : Math.min(1, Math.abs(drag) / (width() * COMMIT))
   return (
-    // On the sidebar's 12px edge, as the search field above and the foot below.
-    <div className={cx('shrink-0 border-t border-ff-line px-3 pt-3', cards.length > 1 ? 'pb-1 max-md:pb-0' : 'pb-3')}>
-      <div className="relative">
-        {cards.length > 1 && (
-          // The next card's edge, under this one: pressing it brings that card up.
-          <button type="button" tabIndex={-1} aria-hidden onClick={() => setPick(next.key)} className="ff-stack-under absolute inset-x-2 -bottom-[5px] h-3 border border-ff-line bg-ff-raised" />
-        )}
-        <div key={top.key} className="ff-stack-in relative">
-          {top.node}
-        </div>
-      </div>
-      {cards.length > 1 && (
-        // A short row tucked under the stack's edge; each dot's target is 24 by 20 (36 square on touch), centred on it.
-        <div role="group" aria-label="Sidebar cards" className="mt-2 flex h-3 items-center justify-center max-md:mt-1 max-md:h-9">
-          {cards.map((c) => (
-            <button
+    // On the sidebar's 12px edge, as the search field above and the foot below; the cards behind step up into the top.
+    // A swiped card is clipped at the sidebar's sides; the fan rises freely over the list above.
+    <div className="shrink-0 border-t border-ff-line p-3 [overflow-x:clip]">
+      <div
+        ref={stack}
+        role={can ? 'group' : undefined}
+        aria-label={can ? 'Sidebar cards' : undefined}
+        className="ff-stack"
+        data-drag={drag != null || undefined}
+        style={{ '--back': Math.min(n - 1, BEHIND), '--dx': `${drag ?? 0}px`, '--p': p } as CSSProperties}
+        onKeyDown={onKeyDown}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        onPointerCancel={onPointerCancel}
+        onClickCapture={(e) => {
+          if (!swiped.current) return
+          e.preventDefault()
+          e.stopPropagation()
+        }}
+      >
+        {cards.map((c) => {
+          const out = gone.includes(c.key)
+          const d = out ? 0 : live.indexOf(c.key)
+          return (
+            <div
               key={c.key}
-              type="button"
-              aria-label={c.label}
-              aria-pressed={c === top}
-              title={c.label}
-              onClick={() => setPick(c.key)}
-              className="flex h-5 w-6 shrink-0 items-center justify-center max-md:h-9 max-md:w-9"
+              data-card={c.key}
+              data-d={d}
+              data-leaving={out || undefined}
+              data-hidden={d > BEHIND || undefined}
+              className="ff-stack-card"
+              style={{ '--d': Math.min(d, BEHIND + 1) } as CSSProperties}
+              role={can ? 'group' : undefined}
+              aria-label={can && !out ? `${c.label}, ${d + 1} of ${n}` : undefined}
             >
-              <span className={cx('h-1.5 w-1.5 transition-colors', c === top ? 'bg-ff-text2' : 'bg-ff-line2 hover:bg-ff-muted')} />
-            </button>
-          ))}
-        </div>
-      )}
+              <div data-face="" inert={d > 0 || out}>
+                <Slot.Provider value={slot(c.key)}>{c.node}</Slot.Provider>
+              </div>
+              {d > 0 && !out && (
+                // The card behind as one control: press it (or tab to it, which fans the stack) to bring it forward.
+                <button type="button" tabIndex={d === 1 ? 0 : -1} aria-label={`Show the ${c.label.toLowerCase()} card`} onClick={() => bring(c.key)} className="ff-stack-pick" />
+              )}
+            </div>
+          )
+        })}
+      </div>
     </div>
   )
 }
@@ -72,10 +273,15 @@ const readCard = (p: Playoffs, me: number | null, name: (t: number | null) => st
   return { stamp: `po:${p.round}:${recap ?? ''}:${g?.state ?? ''}`, kind: 'playoffs' as const, round, recap, game: g, me }
 }
 
-/** The playoffs card: when they start and your odds; your game while they are on; the recap; the champion. */
+/**
+ * The playoffs card: your odds and when they start; your game while they are on; the recap; the champion. Drawn in
+ * the power-rank card's three rows (a mono head, the news by its mark, a line under it with where the card goes), so
+ * the two read as one stack. The card is one button to that place; its X is its own.
+ */
 export const PlayoffSideCard = ({ onDismiss, close }: { onDismiss: () => void; close?: () => void }) => {
   const p = usePlayoffs()
   const { analysis, models, data, go, openPaths, openRecap, openMatchup } = useFantasy()
+  const slot = useSlot()
   const me = analysis.myRosterId
   const name = (t: number | null) => (t != null ? (analysis.teamById[t]?.name ?? '?') : '?')
   const c = readCard(p, me, name)
@@ -88,122 +294,118 @@ export const PlayoffSideCard = ({ onDismiss, close }: { onDismiss: () => void; c
     then()
   }
   const dismiss = () => {
-    box.current?.closest('[data-sidebar-body]')?.querySelector<HTMLElement>('[data-sidebar-foot] button')?.focus({ preventScroll: true })
+    if (slot) slot.leave()
+    else box.current?.closest('[data-sidebar-body]')?.querySelector<HTMLElement>('[data-sidebar-foot] button')?.focus({ preventScroll: true })
     setGone(true)
     writeStored(stampKey(data.league.league_id), c.stamp)
     if (byKeyboard()) onDismiss()
     else window.setTimeout(onDismiss, motionMs('quick'))
   }
 
+  const bracket = { label: 'Bracket', run: leave(() => go('playoffs', 'bracket')) }
   let head = ''
-  let body: ReactNode = null
+  // In the crown's 24 by 18 box, so both cards' rows keep one height.
+  let mark: ReactNode = (
+    <span className="flex h-[18px] w-6 shrink-0 items-center justify-center">
+      <BracketIcon size={18} className="ff-po-nav" />
+    </span>
+  )
+  let main: ReactNode = null
+  // The action's label is dropped to its chevron where the line under the news needs the room.
+  let terse = false
+  let sub: ReactNode = null
   let action: { label: string; run: () => void } | null = null
   let live = false
   if (c.kind === 'preview') {
     const s = me != null ? models.forecast?.sim[me] : undefined
+    const when = p.weeksLeft <= 1 ? 'Next week' : `In ${p.weeksLeft} weeks`
     head = `Playoffs · wk ${p.start}`
-    body = (
-      <span className="flex min-w-0 items-end justify-between gap-2">
-        <span className="min-w-0 leading-tight">
-          <span className="block truncate text-[14px] font-medium">{p.weeksLeft <= 1 ? 'Start next week' : `In ${p.weeksLeft} weeks`}</span>
-          <span className="block truncate text-[11px] text-ff-text2">{s?.clinch === 'in' ? 'You clinched' : s?.clinch === 'out' ? 'You are out' : 'Your odds'}</span>
-        </span>
-        {s && <span className={cx('num text-[20px] font-medium leading-none', s.clinch === 'out' && 'text-ff-neg')}>{simOdds(s, 'playoffs')}</span>}
-      </span>
-    )
-    if (openPaths) action = { label: 'Your path', run: leave(openPaths) }
+    main = !s ? when : s.clinch === 'in' ? 'You clinched' : s.clinch === 'out' ? <span className="text-ff-neg">You are out</span> : <><span className="num">{simOdds(s, 'playoffs')}</span> to make it</>
+    sub = s ? when : null
+    if (openPaths) action = { label: 'Paths', run: leave(openPaths) }
   } else if (c.kind === 'done') {
     head = `${data.league.season} champion`
-    body = (
-      <span className="flex min-w-0 items-center gap-2">
-        <Crown size={22} />
-        <span className="min-w-0 text-[14px] font-medium leading-tight [overflow-wrap:anywhere]">{w.champion === me ? 'You won it all' : name(w.champion)}</span>
-      </span>
-    )
-    action = { label: 'Bracket', run: leave(() => go('playoffs', 'bracket')) }
+    mark = <Crown size={24} />
+    main = w.champion === me ? 'You won it all' : name(w.champion)
+    action = bracket
   } else if (c.recap != null && openRecap) {
     const rd = w.rounds[c.recap]
-    const main = rd.games.filter((g) => g.place == null || g.place === 1)
-    const mine = main.find((g) => g.a.team === me || g.b.team === me)
-    const ups = main.filter(isUpset).length
+    const games = rd.games.filter((g) => g.place == null || g.place === 1)
+    const mine = games.find((g) => g.a.team === me || g.b.team === me)
+    const ups = games.filter(isUpset).length
     head = rd.name
-    body = (
-      <span className="block min-w-0 leading-tight">
-        <span className="block truncate text-[14px] font-medium">{mine ? (mine.winner === me ? 'You advance' : 'Your run ends') : `${main.length} ${main.length === 1 ? 'result' : 'results'}`}</span>
-        <span className="block truncate text-[11px] text-ff-text2">{ups ? `${ups} ${ups === 1 ? 'upset' : 'upsets'}` : 'No upsets'}</span>
-      </span>
-    )
+    main = mine ? (mine.winner === me ? 'You advance' : 'Your run ends') : `${games.length} ${games.length === 1 ? 'result' : 'results'}`
+    sub = ups ? `${ups} ${ups === 1 ? 'upset' : 'upsets'}` : 'No upsets'
     action = { label: 'Recap', run: leave(() => openRecap(c.recap!)) }
   } else {
     const g = c.game
-    const rd = c.round
-    head = rd?.name ?? 'Playoffs'
+    head = c.round?.name ?? 'Playoffs'
     if (g && me != null && (g.a.team === me || g.b.team === me)) {
       const flip = g.b.team === me
       const opp = flip ? g.a.team : g.b.team
       const o = (p.odds?.games[g.id] ?? p.bowl?.games[g.id])?.pA
       const pMe = o == null ? null : flip ? 1 - o : o
-      const mine = flip ? g.pb : g.pa
-      const theirs = flip ? g.pa : g.pb
       live = g.state === 'live'
-      body = (
-        <span className="block min-w-0 leading-tight">
-          <span className="flex min-w-0 items-baseline justify-between gap-2">
-            <span className="min-w-0 truncate text-[13.5px] font-medium">vs {name(opp)}</span>
-            {(g.state === 'live' || g.state === 'final') && (
-              <span className="num shrink-0 text-[12px]">
-                {live && <span aria-hidden className="ff-live-dot" />}
-                {fmt(mine)}–{fmt(theirs)}
-              </span>
-            )}
-          </span>
-          <span className="block truncate text-[11px] text-ff-text2">
-            {g.state === 'final' ? (g.winner === me ? 'You go on' : 'Out') : pMe != null ? `${odds(pMe)} to win` : ''}
-            {p.mine.kind === 'missed' ? ` · ${p.losers?.toilet ? 'toilet bowl' : 'consolation'}` : ''}
-          </span>
-        </span>
+      // The name has row two to itself; the score and the odds share the line under it, the action as just its mark.
+      main = `vs ${name(opp)}`
+      const state = g.state === 'final' ? (g.winner === me ? 'You go on' : 'Out') : pMe != null ? `${odds(pMe)} to win` : ''
+      const score = g.state === 'live' || g.state === 'final' ? `${fmt(flip ? g.pb : g.pa)}–${fmt(flip ? g.pa : g.pb)}` : ''
+      sub = (
+        <>
+          {live && <span aria-hidden className="ff-live-dot" />}
+          {score && <span className="num text-ff-text">{score}</span>}
+          {score && state ? ' · ' : ''}
+          {state}
+        </>
       )
+      if (p.mine.kind === 'missed') head = p.losers?.toilet ? 'Toilet bowl' : 'Consolation'
+      terse = true
       const week = g.weeks.includes(p.clock.week) ? p.clock.week : null
-      action = week != null && opp != null ? { label: 'Matchup', run: leave(() => openMatchup(week, me, opp)) } : { label: 'Bracket', run: leave(() => go('playoffs', 'bracket')) }
+      action = week != null && opp != null ? { label: 'Matchup', run: leave(() => openMatchup(week, me, opp)) } : bracket
     } else {
       const s = p.mine
-      const out = s.kind === 'in' && s.standing.kind === 'out'
       const title = me != null && s.kind === 'in' && s.standing.kind === 'alive' ? p.title(me) : null
-      body = (
-        <span className="flex min-w-0 items-end justify-between gap-2">
-          <span className="min-w-0 truncate text-[14px] font-medium leading-tight">{out ? 'You are out' : s.kind === 'in' && s.standing.kind === 'alive' && s.standing.bye ? 'Bye this round' : s.kind === 'missed' ? 'Missed the playoffs' : 'Playoffs'}</span>
-          {title != null && (
-            <span className="text-right leading-none">
-              <span className="num block text-[18px] font-medium">{odds(title)}</span>
-              <span className="block text-[10.5px] text-ff-text2">title</span>
-            </span>
-          )}
-        </span>
-      )
-      action = { label: 'Bracket', run: leave(() => go('playoffs', 'bracket')) }
+      main = s.kind === 'in' && s.standing.kind === 'out' ? 'You are out' : s.kind === 'in' && s.standing.kind === 'alive' && s.standing.bye ? 'Bye this round' : s.kind === 'missed' ? 'Missed the playoffs' : 'Playoffs'
+      if (title != null) sub = <><span className="num">{odds(title)}</span> title odds</>
+      action = bracket
     }
   }
+  const face = (
+    <>
+      <span className="relative block truncate pr-6 font-mono text-[9.5px] uppercase tracking-[0.1em] text-ff-text2">{head}</span>
+      <span className="relative flex min-w-0 items-center gap-2.5">
+        {mark}
+        <span className="min-w-0 flex-1 truncate text-[14px] font-medium leading-tight">{main}</span>
+      </span>
+      <span className="relative flex min-h-[15px] min-w-0 items-center justify-between gap-2 text-[11.5px] text-ff-text2">
+        <span className="min-w-0 truncate">{sub}</span>
+        {action && (
+          <span className="flex shrink-0 items-center gap-1 font-mono text-[10px] uppercase tracking-[0.08em]">
+            <span className={cx(terse && 'sr-only')}>{action.label}</span>
+            <ChevronIcon dir="right" size={10} />
+          </span>
+        )}
+      </span>
+    </>
+  )
+  const surface = cx('ff-po relative flex min-h-[92px] w-full flex-col justify-between gap-2 p-3 text-left', c.kind === 'done' && 'is-crowned', live && 'is-live')
   return (
     <div ref={box} className={cx('ff-leave relative', gone && 'is-gone')}>
-      <div className={cx('ff-po relative flex min-h-[92px] w-full flex-col justify-between gap-2 p-3', c.kind === 'done' && 'is-crowned', live && 'is-live')}>
-        <span className="relative flex items-center gap-1.5 pr-6 font-mono text-[9.5px] uppercase tracking-[0.1em] text-ff-text2">
-          <BracketIcon size={10} className="ff-po-nav" />
-          <span className="truncate">{head}</span>
-        </span>
-        {body}
-        {action && (
-          <button type="button" onClick={action.run} className="ff-rv-replay relative flex h-7 items-center justify-between gap-1.5 border border-ff-line2 bg-ff-panel/70 px-2 font-mono text-[10.5px] uppercase tracking-[0.08em] text-ff-text2 hover:text-ff-text max-md:h-10">
-            {action.label}
-            <ChevronIcon dir="right" size={10} />
-          </button>
-        )}
-      </div>
+      {action ? (
+        <button type="button" onClick={action.run} className={surface}>
+          {face}
+        </button>
+      ) : (
+        <div className={surface}>{face}</div>
+      )}
       <button
         type="button"
         onClick={dismiss}
+        data-stack-x=""
         aria-label="Hide the playoffs card until there is news"
         title="Hide until there is news"
-        className="absolute right-0 top-0 z-10 flex h-8 w-8 items-center justify-center text-ff-muted transition-colors hover:text-ff-text focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ff-accent max-md:h-11 max-md:w-11"
+        // 32px drawn (44 on phones), 40px to the pointer, as the power-rank card's.
+        className="absolute right-0 top-0 z-10 flex h-8 w-8 items-center justify-center text-ff-muted transition-colors before:absolute before:-right-1 before:-top-1 before:h-10 before:w-10 hover:text-ff-text focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ff-accent max-md:h-11 max-md:w-11 max-md:before:hidden"
       >
         <CloseIcon size={12} />
       </button>
@@ -280,28 +482,35 @@ export const SidebarCards = ({
   power: { recap: Recap | null; pending: RevealPending | null; onOpen: () => void; onDismiss: () => void } | null
   close?: () => void
 }) => {
-  const { analysis } = useFantasy()
   const po = usePlayoffCard()
   const [, bump] = useState(0)
   const cards: StackCard[] = []
   if (power)
     cards.push({
       key: 'power',
-      label: 'Power rank card',
-      node: (
-        <NavBanner
-          bare
-          recap={power.recap}
-          pending={power.pending}
-          analysis={analysis}
-          onOpen={() => {
-            close?.()
-            power.onOpen()
-          }}
-          onDismiss={power.onDismiss}
-        />
-      ),
+      label: 'Power rank',
+      node: <PowerCard {...power} close={close} />,
     })
-  if (po.show) cards.push({ key: 'po', label: 'Playoffs card', node: <PlayoffSideCard close={close} onDismiss={() => (po.refresh(), bump((x) => x + 1))} /> })
+  if (po.show) cards.push({ key: 'po', label: 'Playoffs', node: <PlayoffSideCard close={close} onDismiss={() => (po.refresh(), bump((x) => x + 1))} /> })
   return <SideStack cards={cards} first={po.phase === 'playoffs' || po.phase === 'done' ? 'po' : 'power'} />
+}
+
+/** The power-rank card in the stack: told the stack as it is put away, so the next card moves up as it goes. */
+const PowerCard = ({ recap, pending, onOpen, onDismiss, close }: { recap: Recap | null; pending: RevealPending | null; onOpen: () => void; onDismiss: () => void; close?: () => void }) => {
+  const { analysis } = useFantasy()
+  const slot = useSlot()
+  return (
+    <NavBanner
+      bare
+      recap={recap}
+      pending={pending}
+      analysis={analysis}
+      onOpen={() => {
+        close?.()
+        onOpen()
+      }}
+      onDismiss={onDismiss}
+      onLeave={slot?.leave}
+    />
+  )
 }

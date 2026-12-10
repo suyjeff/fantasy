@@ -88,8 +88,15 @@ const PlayerName = ({
         <span className={cx('flex items-baseline gap-1.5 text-[11px] text-ff-muted', reverse && 'justify-end')}>
           {avatar && <span className="font-mono text-[10px] font-semibold text-ff-text2">{player.pos}</span>}
           <span className="font-mono text-[10px]">{player.team ?? 'FA'}</span>
-          {/* Pulled in by the space that follows the dot, so the dot sits evenly between team and game. */}
-          {sub ? <span className="ff-pn-sub -ml-0.5 truncate">· {sub}</span> : null}
+          {/* Pulled in by the space that follows the dot, so the dot sits evenly between team and game. The dot stays
+              whole and the rest truncates on its own, so a team name in it (itself truncating) ends in one clean
+              ellipsis rather than being cut mid-letter under another. */}
+          {sub ? (
+            <span className="ff-pn-sub -ml-0.5 flex min-w-0 items-baseline gap-[0.3em]">
+              <span className="shrink-0">·</span>
+              <span className="min-w-0 truncate">{sub}</span>
+            </span>
+          ) : null}
         </span>
       </span>
     </span>

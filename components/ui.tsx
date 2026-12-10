@@ -6,6 +6,7 @@ import { chance, share } from '../lib/format'
 import { oddsLabel, oddsTitle, type OddsTone } from '../lib/behavior'
 import { ShowMore } from './views/ShowMore'
 import { ChevronIcon, CloverIcon } from './icons'
+import { pageScrollY, scrollPage } from './scrollLock'
 
 // ---------- Formatting ----------
 
@@ -345,9 +346,10 @@ export const Tabs = <K extends string>({ items, value, onChange, stacked, reques
   const popped = useRef(0)
   useEffect(() => {
     if (!stacked) return
-    const onScroll = () => (at.current = window.scrollY)
+    // While a sheet freezes the page the document sits at 0: the page's own offset is the held one.
+    const onScroll = () => (at.current = pageScrollY())
     const onPop = () => (popped.current = Date.now())
-    at.current = window.scrollY
+    at.current = pageScrollY()
     window.addEventListener('scroll', onScroll, { passive: true })
     window.addEventListener('popstate', onPop)
     return () => {
@@ -366,7 +368,7 @@ export const Tabs = <K extends string>({ items, value, onChange, stacked, reques
     const back = Date.now() - popped.current < 600
     const top = back ? (pageScroll.get(`${route}/${value}`) ?? 0) : 0
     at.current = top
-    window.scrollTo({ top, left: 0, behavior: 'instant' as ScrollBehavior })
+    scrollPage(top)
   }, [value]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Keep the picked tab in view in a strip that scrolls: centred when it can be, and with no travel on the first paint.

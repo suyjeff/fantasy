@@ -220,6 +220,7 @@ export const NavBanner = ({
   analysis,
   onOpen,
   onDismiss,
+  onLeave,
   bare,
 }: {
   recap: Recap | null
@@ -227,6 +228,8 @@ export const NavBanner = ({
   analysis: Analysis
   onOpen: () => void
   onDismiss?: () => void
+  /** Told as it starts to go, in place of moving focus to your team: the card stack moves the next card up and focus to it. */
+  onLeave?: () => void
   /** Just the card, for the sidebar's card stack (playoffs/SideCards), which frames it. */
   bare?: boolean
 }) => {
@@ -235,8 +238,9 @@ export const NavBanner = ({
   const [folded, setFolded] = useState(false)
   const box = useRef<HTMLDivElement>(null)
   const dismiss = () => {
-    // The next control down (your team) takes focus before this one goes.
-    box.current?.closest('[data-sidebar-body]')?.querySelector<HTMLElement>('[data-sidebar-foot] button')?.focus({ preventScroll: true })
+    // The next control down (your team) takes focus before this one goes, unless the stack has another card for it.
+    if (onLeave) onLeave()
+    else box.current?.closest('[data-sidebar-body]')?.querySelector<HTMLElement>('[data-sidebar-foot] button')?.focus({ preventScroll: true })
     setFolded(true)
     // It fades and drops away (ff-leave), then goes; from the keyboard it goes at once.
     if (byKeyboard()) onDismiss?.()
@@ -246,6 +250,7 @@ export const NavBanner = ({
     <button
       type="button"
       onClick={dismiss}
+      data-stack-x=""
       aria-label={pending ? `Hide until week ${pending.week}'s power rank drops` : `Hide until the next power rank drops`}
       title="Hide until the next one drops"
       // 32px drawn (44 on phones), 40px to the pointer: the extra reaches out past the card's corner into its margin.
@@ -264,23 +269,27 @@ export const NavBanner = ({
         <span className="relative block pr-6 font-mono text-[9.5px] uppercase tracking-[0.1em] text-ff-text2">Wk {pending.week} power rank</span>
         <span className="relative flex min-w-0 items-center gap-2.5">
           <Crown size={24} outline />
-          <span className="min-w-0 flex-1 leading-tight">
-            <span className="block truncate text-[14px] font-medium">Drops {when}</span>
-            {left && <span className="num mt-0.5 block font-mono text-[10.5px] text-ff-text2">{left}</span>}
-          </span>
+          <span className="min-w-0 flex-1 truncate text-[14px] font-medium leading-tight">Drops {when}</span>
         </span>
-        {/* The last unlocked week stays a tap away; the teaser itself is not a control. */}
-        {recap && (
-          <button
-            type="button"
-            onClick={onOpen}
-            className="ff-rv-replay relative flex h-7 items-center justify-between gap-1.5 border border-ff-line2 bg-ff-panel/70 px-2 font-mono text-[10.5px] uppercase tracking-[0.08em] text-ff-text2 hover:text-ff-text max-md:h-10"
-            aria-label={`Replay the week ${recap.week} power rank reveal`}
-          >
-            Replay wk {recap.week}
-            <ChevronIcon dir="right" size={10} />
-          </button>
-        )}
+        {/* The same three rows as the unlocked card: the countdown where its second line sits, and the last unlocked
+            week a tap away where its Replay sits. The teaser itself is not a control. */}
+        <span className="relative flex min-h-[15px] min-w-0 items-center justify-between gap-2 text-[11.5px] text-ff-text2">
+          <span className="num min-w-0 truncate font-mono text-[10.5px]">{left}</span>
+          {recap && (
+            <button
+              type="button"
+              onClick={onOpen}
+              // The name starts with the words on it (voice control) and says what it replays.
+              aria-label={`Replay wk ${recap.week} power rank`}
+              // 31px tall to the pointer (41 on phones) around a 10px label: down into the card's padding (the card clips
+              // at its edge), and on phones up over the empty end of the row above.
+              className="relative flex shrink-0 items-center gap-1 font-mono text-[10px] uppercase tracking-[0.08em] transition-colors before:absolute before:-inset-x-2 before:-inset-y-2 hover:text-ff-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ff-text max-md:before:-bottom-3 max-md:before:-top-[14px]"
+            >
+              Replay wk {recap.week}
+              <ChevronIcon dir="right" size={10} />
+            </button>
+          )}
+        </span>
       </div>
     )
   } else if (recap) {

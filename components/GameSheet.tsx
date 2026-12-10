@@ -25,7 +25,8 @@ const Row = ({ p, max, me, opp, now }: { p: SlatePlayer; max: number; me: number
         {box && <span className={cx('mt-0.5 block truncate pl-[30px]', BOX_LINE)} title={box}>{box}</span>}
       </span>
       <WeekScore s={w} short pre={`${fmt(p.low, 0)}–${fmt(p.high, 0)}`} className="text-[13px]" />
-      <span className="flex w-[92px] flex-col items-end gap-0.5">
+      {/* Narrower on a small phone, so the name keeps room beside the score. */}
+      <span className="flex w-[92px] flex-col items-end gap-0.5 max-[399px]:w-16">
         <RangeBar p={p} max={max} />
         <span className="num text-[10.5px] text-ff-text2" title={p.realized != null ? "What his game did to his team's win odds" : "How far his game can move his team's win odds"}>
           {p.realized != null ? pts(p.realized, true) : `±${pts(p.swing / 2)}`}%
@@ -41,7 +42,7 @@ const Row = ({ p, max, me, opp, now }: { p: SlatePlayer; max: number; me: number
  */
 const GameSheet = ({ gameKey }: { gameKey: string }) => {
   const { data, analysis, go } = useFantasy()
-  const { close } = useSheet()
+  const { close, phone } = useSheet()
   const { slate, week, proj } = useSlate(data, analysis)
   const now = useWeekNow(slate, proj)
   const casts = useBroadcasts(data.league.season, week)
@@ -72,8 +73,9 @@ const GameSheet = ({ gameKey }: { gameKey: string }) => {
   return (
     <SheetContent>
         <>
-          {/* The two clubs' colors meet in a hairline across the top. */}
-          <div aria-hidden className="flex h-[3px] shrink-0">
+          {/* The two clubs' colors meet in a hairline across the top: edge to edge on a square sheet, inside the curve of
+              a phone sheet's upper corners (and clear of its grabber) on a rounded one. */}
+          <div aria-hidden className={cx('flex h-[3px] shrink-0', phone && 'mx-4 mt-1.5')}>
             <span className="flex-1" style={{ background: teamColor(g.away) }} />
             <span className="flex-1" style={{ background: teamColor(g.home) }} />
           </div>

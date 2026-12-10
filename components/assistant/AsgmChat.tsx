@@ -6,6 +6,7 @@ import { CLOSE, Glyph } from '../TradeBuilder'
 import { useTradeDock } from '../TradeDock'
 import { AddIcon, BuildIcon, ChevronIcon, GearIcon, HistoryIcon, OpenIcon, SendIcon, StopIcon } from '../icons'
 import { cx, reducedMotion } from '../ui'
+import { scrollPage } from '../scrollLock'
 import { AsgmBadge, AsgmName } from './AsgmButtons'
 import { AsgmCardView } from './AsgmCards'
 import AsgmHistory from './AsgmHistory'
@@ -389,7 +390,7 @@ const Actions = ({ actions, skipDeals, onGoto }: { actions: AsgmAction[]; skipDe
       const to = gotoTarget(a.view)
       if (!to) return
       go(to.section, to.sub)
-      window.scrollTo({ top: 0 })
+      scrollPage(0)
       onGoto?.()
     }
   }
@@ -708,7 +709,7 @@ const Composer = ({ variant, autoFocus, over }: { variant: ChatVariant; autoFocu
   const ctx = s.context
   return (
     <form
-      className={cx('asgm-composer shrink-0 bg-ff-panel px-3 pb-2.5 pt-2.5', over && 'is-over', variant === 'sheet' && 'pb-[max(14px,calc(env(safe-area-inset-bottom)-var(--ff-rd-inset)))]', variant === 'page' && 'md:px-5')}
+      className={cx('asgm-composer shrink-0 bg-ff-panel px-3 pb-2.5 pt-2.5', over && 'is-over', variant === 'sheet' && 'pb-[max(10px,env(safe-area-inset-bottom),calc(var(--ff-rd-under,0px)+10px))]', variant === 'page' && 'md:px-5')}
       onSubmit={(e) => {
         e.preventDefault()
         submit()

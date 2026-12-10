@@ -604,7 +604,7 @@ const SharePanel = ({ deal, onClose, titleId, phone }: { deal: Deal; onClose: ()
   ].filter((w): w is { key: string; label: string; run: () => void; disabled: boolean } => !!w)
   const shown_ = curLink?.state === 'ready' && curLink.url ? curLink.url.replace(/^https?:\/\//, '') : null
   const actions = (
-    <div className="border-t border-ff-line bg-ff-panel px-4 py-3">
+    <div className="border-t border-ff-line bg-ff-panel px-4 py-2.5">
       {shown_ && (
         <div className="mb-2 flex h-10 items-center border border-ff-line bg-ff-sunken pl-2.5 font-mono text-[11.5px] text-ff-text2 md:h-9">
           <span className="min-w-0 flex-1 truncate" title={curLink!.url!}>
@@ -615,6 +615,11 @@ const SharePanel = ({ deal, onClose, titleId, phone }: { deal: Deal; onClose: ()
           </button>
         </div>
       )}
+      {/* What a press did, and what the link does once it is ready: over the buttons, so a line arriving grows the bar
+          upward and never moves them, and no room is held under them for a line that may never come. */}
+      <p role="status" aria-live="polite" className={cx('mb-2 font-mono text-[11px] leading-snug empty:mb-0', status?.tone === 'bad' ? 'text-ff-neg' : 'text-ff-muted')}>
+        {status?.text ?? (worker ? (curLink?.state === 'ready' ? 'The link shows the wide card in a message and opens the trade in the app.' : curLink?.state === 'blocked' ? curLink.reason : curLink?.state === 'failed' ? LINK_FAILED : '') : '')}
+      </p>
       {/* One button per way out, and no two doing the same: where the image cannot be copied, downloading it is the
           first choice rather than a second button that says the same thing. On a phone with a share sheet, Share leads:
           it is how a picture gets into a chat there. Two to a row at every width (the panel is narrow on a desktop too),
@@ -626,9 +631,6 @@ const SharePanel = ({ deal, onClose, titleId, phone }: { deal: Deal; onClose: ()
           </Button>
         ))}
       </div>
-      <p role="status" aria-live="polite" className={cx('mt-2 min-h-[2.75em] font-mono text-[11px] leading-snug', status?.tone === 'bad' ? 'text-ff-neg' : 'text-ff-muted')}>
-        {status?.text ?? (worker ? (curLink?.state === 'ready' ? 'The link shows the wide card in a message and opens the trade in the app.' : curLink?.state === 'blocked' ? curLink.reason : curLink?.state === 'failed' ? LINK_FAILED : '') : '')}
-      </p>
     </div>
   )
 
@@ -684,12 +686,13 @@ export const TradeShareSheet = ({ deal, onClose }: { deal: Deal; onClose: () => 
       <SwipeSheet
         ref={swipe}
         side="bottom"
+        fit="device"
         className="z-[60]"
         onDismissed={onClose}
         backdropClassName="bg-black/45"
         panelRef={panel}
         panelProps={{ role: 'dialog', 'aria-modal': true, 'aria-labelledby': titleId, tabIndex: -1 }}
-        panelClassName="ff-rd-foot flex h-[calc(100dvh-28px-var(--ff-rd-inset))] w-full flex-col bg-ff-panel outline-none"
+        panelClassName="ff-rd-foot flex h-[calc(var(--ff-rd-h)-28px-var(--ff-rd-inset))] w-full flex-col bg-ff-panel outline-none"
       >
         <div className="flex h-3 shrink-0 items-end justify-center" aria-hidden>
           <span className="h-1 w-10 bg-ff-line2" />

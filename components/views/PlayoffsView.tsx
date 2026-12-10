@@ -27,7 +27,7 @@ let shownFor: unknown = null
 
 /**
  * The playoff race, simulated. The race is everyone's odds from thousands of seasons played out; "What if" fixes
- * results in the weeks left and reruns the race as if they had happened; "Play a season" plays one season whole,
+ * results in the weeks left and reruns the race as if they had happened; "Simulate" plays one season whole,
  * bracket and stories, under the same picks.
  */
 const PlayoffsView = ({ sub, onSub }: { sub: string | null; onSub: PageChange }) => {
@@ -195,14 +195,14 @@ const PlayoffsView = ({ sub, onSub }: { sub: string | null; onSub: PageChange })
 
   // ---- One season, played out whole. ----
   const season = (
-    <Panel title="Play a season" pad={false} actions={trace ? <span className="num">season #{trace.t.seed.toString(36).toUpperCase()}</span> : <span>one of thousands</span>}>
+    <Panel title="Simulate" pad={false} actions={trace ? <span className="num">season #{trace.t.seed.toString(36).toUpperCase()}</span> : <span>one of thousands</span>}>
       <div className="flex flex-wrap items-center gap-3 border-b border-ff-line px-3 py-2.5">
         <Button variant="primary" onClick={play} className="transition-colors">
-          {trace ? 'Play another season' : 'Play a season'}
+          {trace ? 'Simulate again' : 'Simulate'}
         </Button>
         <span className="min-w-0 flex-1 text-[12px] text-ff-muted">
           {stale
-            ? 'Your picks changed since this season. Play again to use them.'
+            ? 'Your picks changed since this season. Simulate again to use them.'
             : `Plays every game left once, then the bracket${nLocks || chaosLabel ? `, with ${[nLocks ? `your ${nLocks} pick${nLocks === 1 ? '' : 's'}` : '', chaosLabel].filter(Boolean).join(' and ')}` : ''}. The odds average thousands of these.`}
         </span>
       </div>
@@ -255,7 +255,7 @@ const PlayoffsView = ({ sub, onSub }: { sub: string | null; onSub: PageChange })
               { key: 'race', label: 'The race', mark: !stacked && nLocks ? `${nLocks} picks` : undefined },
               ...(stacked ? [{ key: 'whatif' as const, label: 'What if', mark: nLocks ? `${nLocks} picks` : undefined }] : []),
               { key: 'bracket', label: 'Bracket' },
-              { key: 'season', label: 'Play a season' },
+              { key: 'season', label: 'Simulate' },
               { key: 'seeds', label: 'Every seed' },
               { key: 'history', label: 'Champions' },
             ]}

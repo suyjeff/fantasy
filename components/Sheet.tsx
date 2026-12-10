@@ -164,12 +164,13 @@ const Sheet = ({
       <SwipeSheet
         ref={swipe}
         side="bottom"
+        fit="device"
         className="z-50"
         onDismissed={onClose}
         backdropClassName="bg-black/45"
         panelRef={panel}
         panelProps={dialog}
-        panelClassName="ff-rd-foot flex max-h-[88dvh] w-full flex-col bg-ff-panel outline-none"
+        panelClassName="ff-rd-foot flex max-h-[calc(var(--ff-rd-h)-12dvh)] w-full flex-col bg-ff-panel outline-none"
       >
         <div className="mx-auto mt-2 h-1 w-10 shrink-0 bg-ff-line2" aria-hidden />
         {body}
@@ -274,7 +275,8 @@ export const SheetHeader = ({ lead, eyebrow, title, sub }: { lead?: ReactNode; e
     {lead && <span className="shrink-0">{lead}</span>}
     <div className="min-w-0 flex-1">
       {eyebrow && <div className="flex flex-wrap items-center gap-1.5 font-mono text-[11px] text-ff-muted">{eyebrow}</div>}
-      <h2 className="mt-0.5 truncate text-[18px] font-medium leading-tight tracking-[-0.01em] text-ff-text">{title}</h2>
+      {/* Wraps rather than truncates: the title is where a long name (a player, two managers) reads in full. */}
+      <h2 className="mt-0.5 text-balance text-[18px] font-medium leading-tight tracking-[-0.01em] text-ff-text [overflow-wrap:anywhere]">{title}</h2>
       {sub && <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-[11.5px] text-ff-muted">{sub}</div>}
     </div>
     <SheetClose />

@@ -106,16 +106,19 @@ export const useBox = <T extends HTMLElement>() => {
  */
 export const Fit = ({ box, children, center }: { box: Box; children: ReactNode; center?: boolean }) => {
   const inner = useRef<HTMLDivElement>(null)
-  const [fit, setFit] = useState({ s: 1, y: 0 })
+  const [fit, setFit] = useState({ s: 1, x: 0, y: 0 })
   useLayoutEffect(() => {
     const i = inner.current
     if (!i) return
     const measure = () => {
       const nh = i.offsetHeight
-      const nw = i.scrollWidth
+      // The content's own width, which runs past the box where a row is wider than it (the model's matrix on a
+      // small phone): scaled from the top left and centred by that width, so its right edge lands inside the box too.
+      const nw = Math.max(i.scrollWidth, box.w)
       const sc = Math.min(1, box.h / Math.max(1, nh), box.w / Math.max(1, nw))
+      const x = Math.max(0, (box.w - nw * sc) / 2)
       const y = center ? Math.max(0, (box.h - nh * sc) / 2) : 0
-      setFit((f) => (Math.abs(f.s - sc) < 0.002 && Math.abs(f.y - y) < 0.5 ? f : { s: sc, y }))
+      setFit((f) => (Math.abs(f.s - sc) < 0.002 && Math.abs(f.x - x) < 0.5 && Math.abs(f.y - y) < 0.5 ? f : { s: sc, x, y }))
     }
     measure()
     const ro = new ResizeObserver(measure)
@@ -123,7 +126,7 @@ export const Fit = ({ box, children, center }: { box: Box; children: ReactNode; 
     return () => ro.disconnect()
   }, [box, center])
   return (
-    <div ref={inner} className="absolute inset-x-0 top-0 origin-top" style={{ transform: fit.s < 1 || fit.y ? `translateY(${fit.y}px) scale(${fit.s})` : undefined }}>
+    <div ref={inner} className="absolute inset-x-0 top-0 origin-top-left" style={{ transform: fit.s < 1 || fit.y ? `translate(${fit.x}px, ${fit.y}px) scale(${fit.s})` : undefined }}>
       {children}
     </div>
   )
@@ -175,8 +178,9 @@ export const ModelAct = ({ recap, box, stacked, dur }: { recap: Recap; box: Box;
       <div className="ff-rv-in mt-4 font-mono text-[11px] text-ff-text2" style={d(460)}>
         power = Φ( <span className="text-ff-accent">Σ wᵢ·zᵢ</span> · σ<sub className="text-[8px]">ppg</sub> / √2σ )
       </div>
-      {/* The league as a matrix of z-scores, filled a column at a time, with the scan working down it. */}
-      <div className="relative mt-2.5 font-mono text-[10px]">
+      {/* The league as a matrix of z-scores, filled a column at a time, with the scan working down it. As wide as its
+          columns, so the rule and the scan run under the last one where it is wider than a small phone (Fit scales it). */}
+      <div className="relative mt-2.5 w-max min-w-full font-mono text-[10px]">
         <div className="flex border-b border-ff-line pb-1 text-ff-muted">
           <span className="w-[92px] shrink-0 uppercase tracking-[0.08em] sm:w-[120px]">team</span>
           {parts.map((p, c) => (

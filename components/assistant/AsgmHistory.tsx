@@ -297,7 +297,7 @@ const AsgmHistory = ({ variant, onBack, onStuck }: { variant: ChatVariant; onBac
         </div>
       </div>
       {/* The foot: what a delete did and its Undo, then Clear all (asked once, naming how many). */}
-      <div className={cx('asgm-composer shrink-0 bg-ff-panel px-3 pb-2.5 pt-2', over && 'is-over', variant === 'sheet' && 'pb-[max(14px,calc(env(safe-area-inset-bottom)-var(--ff-rd-inset)))]', page && 'md:px-5')}>
+      <div className={cx('asgm-composer shrink-0 bg-ff-panel px-3 pb-2.5 pt-2', over && 'is-over', variant === 'sheet' && 'pb-[max(10px,env(safe-area-inset-bottom),calc(var(--ff-rd-under,0px)+10px))]', page && 'md:px-5')}>
         <div className={cx('flex flex-col gap-2', page && 'mx-auto max-w-[760px]')}>
           <div role="status" className={cx('flex min-w-0 items-center gap-2', !note && 'sr-only')}>
             {note && (

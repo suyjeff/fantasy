@@ -28,7 +28,7 @@ export const RangeBar = ({ p, max }: { p: SlatePlayer; max: number }) => {
 /** A manager as a compact tag: the app's one team name. Your opponent reads in the negative tone. */
 export const ManagerTag = ({ id, opp, avatar }: { id: number; me?: number | null; opp?: number | null; avatar?: boolean }) =>
   id === opp ? (
-    <span className="inline-flex min-w-0 items-center [&_.truncate]:text-ff-neg">
+    <span className="inline-flex min-w-0 max-w-full items-center [&_.truncate]:text-ff-neg">
       <TeamName id={id} avatar={!!avatar} size={16} />
     </span>
   ) : (

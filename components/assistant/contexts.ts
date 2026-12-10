@@ -38,8 +38,10 @@ const SUB: Record<string, string> = {
   schedule: 'Remaining schedule',
   race: 'The race',
   whatif: 'What if',
-  season: 'Play a season',
+  bracket: 'Bracket',
+  season: 'Simulate',
   seeds: 'Every seed',
+  history: 'Champions',
   ahead: 'Rest of season',
   todate: 'Season to date',
 }
