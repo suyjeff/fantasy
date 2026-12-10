@@ -1719,8 +1719,9 @@ html[data-ff-density="comfortable"] .ff .gap-3:not([class*=":gap-"]) { gap: 16px
 }
 
 /* ---- Banners ----
- * The Power page's banner and the sidebar's: a quiet raised surface with a hairline all round, a faint dot grid and
- * hairline drafting shapes in the theme's own ink. Colour is left to the crown and the rank arrow. On a pointer that
+ * The Power page's banner and the sidebar's cards (power rank and playoffs): a quiet raised surface with a hairline
+ * all round, a faint dot grid and hairline drafting shapes in the theme's own ink. Colour is left to the marks (the
+ * crown, the bracket, the rank arrow, a live dot); the edge stays the hairline in every state. On a pointer that
  * hovers, its edge darkens; nothing on it moves, as it sits in the sidebar the pointer crosses all day. A press gives a
  * little on any device. */
 .ff .ff-rv-banner {
@@ -2824,6 +2825,16 @@ html[data-asgm-dock] {
   background: linear-gradient(rgb(var(--ff-gold) / 0.1), rgb(var(--ff-gold) / 0.1)), rgb(var(--ff-panel));
   box-shadow: inset 0 2px 0 rgb(var(--ff-gold));
 }
+/* A playoffs card that is a button (the Dashboard's round recap) gives under a press, as the banners do. */
+@media (prefers-reduced-motion: no-preference) {
+  .ff button.ff-po {
+    transition: scale var(--ff-dur-reveal) var(--ff-ease-out);
+  }
+  .ff button.ff-po:active {
+    scale: 0.985;
+    transition-duration: var(--ff-dur-press);
+  }
+}
 /* The sidebar's Playoffs entry in playoff mode: the bracket mark in gold. */
 .ff .ff-po-nav {
   color: rgb(var(--ff-gold-ink));
@@ -2853,13 +2864,17 @@ html[data-asgm-dock] {
   z-index: calc(10 - var(--d));
   transform-origin: 50% 0;
   transform: translate3d(var(--x, 0px), calc(var(--e) * var(--ff-stack-peek) * -1), 0) scale(calc(1 - var(--e) * 0.05));
-  opacity: calc(1 - var(--e) * 0.2);
 }
-/* At rest a card behind shows only its top edge, which is all there is to see of it and to tap: drawn in the muted ink
-   (3:1 against the sidebar once dimmed, where the hairline was 1.1:1), so the peek reads as a card, not a stray rule. */
-.ff .ff-stack-card:not([data-d='0']) :is(.ff-rv-banner, .ff-po) {
-  --ff-rv-edge: rgb(var(--ff-muted));
-  --ff-po-edge: rgb(var(--ff-muted));
+/* Every card, in front or behind, keeps the banner's own hairline. A card behind is dimmed by a wash of the sidebar's
+   ground inside that hairline (what an opacity would blend toward), so its edge stays at the token's full strength
+   while its face recedes: at rest that edge is all there is of it to see and to tap. */
+.ff .ff-stack-card::after {
+  content: '';
+  position: absolute;
+  inset: 1px;
+  z-index: 1;
+  pointer-events: none;
+  background: rgb(var(--ff-panel) / calc(var(--e) * 0.2));
 }
 .ff .ff-stack-card[data-hidden] {
   opacity: 0;
@@ -2870,7 +2885,8 @@ html[data-asgm-dock] {
   z-index: 20;
   pointer-events: none;
 }
-.ff .ff-stack[data-drag] .ff-stack-card {
+.ff .ff-stack[data-drag] .ff-stack-card,
+.ff .ff-stack[data-drag] .ff-stack-card::after {
   transition: none;
 }
 .ff .ff-stack[data-drag] .ff-stack-card[data-d='0'] {
@@ -2883,34 +2899,19 @@ html[data-asgm-dock] {
 .ff .ff-stack[data-drag] [data-face] button.ff-rv-banner:active {
   background-image: radial-gradient(rgb(var(--ff-text) / 0.07) 1px, transparent 1.3px);
 }
-.ff .ff-stack[data-drag] [data-face] button.ff-po:active {
-  background-image:
-    linear-gradient(rgb(var(--ff-gold)), rgb(var(--ff-gold))),
-    radial-gradient(rgb(var(--ff-text) / 0.07) 1px, transparent 1.3px);
-}
-.ff .ff-stack[data-drag] [data-face] button.ff-po.is-live:active {
-  background-image:
-    linear-gradient(rgb(var(--ff-pos)), rgb(var(--ff-pos))),
-    radial-gradient(rgb(var(--ff-text) / 0.07) 1px, transparent 1.3px);
-}
-.ff .ff-stack[data-drag] [data-face] button.ff-po.is-crowned:active {
-  background-image:
-    linear-gradient(rgb(var(--ff-gold)), rgb(var(--ff-gold))),
-    radial-gradient(rgb(var(--ff-gold) / 0.22) 1px, transparent 1.3px),
-    linear-gradient(rgb(var(--ff-gold) / 0.08), rgb(var(--ff-gold) / 0.08));
-}
+/* Fanned out, the cards behind are read at full strength. */
 .ff .ff-stack:not([data-drag]):has(:focus-visible) .ff-stack-card:not([data-d='0']) {
+  --e: 0;
   transform: translate3d(0, calc(var(--d) * var(--ff-stack-fan) * -1), 0) scale(calc(1 - var(--d) * 0.02));
-  opacity: 1;
 }
 @media (hover: hover) and (pointer: fine) {
   .ff .ff-stack:not([data-drag]):hover .ff-stack-card:not([data-d='0']) {
+    --e: 0;
     transform: translate3d(0, calc(var(--d) * var(--ff-stack-fan) * -1), 0) scale(calc(1 - var(--d) * 0.02));
-    opacity: 1;
   }
-  .ff .ff-stack-card:has(> .ff-stack-pick:hover) :is(.ff-rv-banner, .ff-po) {
-    --ff-rv-edge: rgb(var(--ff-text2));
-    --ff-po-edge: rgb(var(--ff-text2));
+  /* A card behind under the pointer darkens its edge as the front card does under it. */
+  .ff .ff-stack-card:has(> .ff-stack-pick:hover) .ff-rv-banner {
+    --ff-rv-edge: rgb(var(--ff-line2));
   }
 }
 /* A card behind is one control over its face, which is inert until it comes forward; its X shows only at the front. */
@@ -2947,13 +2948,8 @@ html[data-asgm-dock] {
       transform var(--ff-dur-travel) var(--ff-ease-drawer),
       opacity var(--ff-dur-panel) var(--ff-ease-out);
   }
-  /* The playoffs card gives under a press as the power-rank card does. */
-  .ff button.ff-po {
-    transition: scale var(--ff-dur-reveal) var(--ff-ease-out);
-  }
-  .ff button.ff-po:active {
-    scale: 0.985;
-    transition-duration: var(--ff-dur-press);
+  .ff .ff-stack-card::after {
+    transition: background-color var(--ff-dur-panel) var(--ff-ease-out);
   }
 }
 /* Reduced motion: the cards change place at once and the stack fades in as one picture (SideStack), so no card

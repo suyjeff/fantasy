@@ -275,8 +275,8 @@ const readCard = (p: Playoffs, me: number | null, name: (t: number | null) => st
 
 /**
  * The playoffs card: your odds and when they start; your game while they are on; the recap; the champion. Drawn in
- * the power-rank card's three rows (a mono head, the news by its mark, a line under it with where the card goes), so
- * the two read as one stack. The card is one button to that place; its X is its own.
+ * the power-rank card's three rows (a mono head, the news by its mark, a line under it with where the card goes), on
+ * its surface, so the two read as one stack. The card is one button to that place; its X is its own.
  */
 export const PlayoffSideCard = ({ onDismiss, close }: { onDismiss: () => void; close?: () => void }) => {
   const p = usePlayoffs()
@@ -388,7 +388,8 @@ export const PlayoffSideCard = ({ onDismiss, close }: { onDismiss: () => void; c
       </span>
     </>
   )
-  const surface = cx('ff-po relative flex min-h-[92px] w-full flex-col justify-between gap-2 p-3 text-left', c.kind === 'done' && 'is-crowned', live && 'is-live')
+  // The power-rank card's own surface and hairline, whatever the state: the crown, the mark and the live dot say it.
+  const surface = 'ff-rv-banner relative flex min-h-[92px] w-full flex-col justify-between gap-2 p-3 text-left'
   return (
     <div ref={box} className={cx('ff-leave relative', gone && 'is-gone')}>
       {action ? (
