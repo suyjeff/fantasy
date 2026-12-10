@@ -426,13 +426,39 @@ const publish = (fit: ScreenFit) => {
   }
 }
 
+// `rd=debug` in the address prints what this browser reports and what was decided, to calibrate a phone the
+// measured tables miss. Plain DOM, outside React, so it shows whatever the app is doing.
+let debugFlag: boolean | undefined
+const debugging = () => (debugFlag ??= new URLSearchParams(location.search).get('rd') === 'debug')
+const showDebug = (m: ScreenMetrics, fit: ScreenFit) => {
+  let el = document.getElementById('ff-rd-debug')
+  if (!el) {
+    el = document.createElement('pre')
+    el.id = 'ff-rd-debug'
+    el.style.cssText =
+      'position:fixed;top:calc(env(safe-area-inset-top) + 8px);left:8px;right:8px;z-index:2147483647;margin:0;padding:8px;font:11px/1.35 ui-monospace,monospace;white-space:pre-wrap;word-break:break-all;background:rgb(0 0 0/.82);color:#fff;pointer-events:none'
+    document.body.append(el)
+  }
+  const r = (n: number | undefined) => (n === undefined || !Number.isFinite(n) ? String(n) : Math.round(n * 10) / 10)
+  el.textContent = [
+    `aligned ${fit.aligned}  mode ${fit.mode}  key ${fit.key}`,
+    `safari ${isSafari(m.userAgent)} v${safariVersion(m.userAgent)}  portrait ${m.portrait}  standalone ${m.standalone}`,
+    `screen ${m.width}x${m.height} @${m.dpr}  inner ${innerWidth}x${innerHeight}  scale ${r(m.scale)}`,
+    `svh ${r(m.smallViewportHeight)}  lvh ${r(m.largeViewportHeight)}  vv ${r(m.visualViewportHeight)} +${r(m.visualViewportOffsetTop)}`,
+    `topInset ${fit.topInset}  screenBottom ${fit.screenBottom}  visibleBottom ${r(fit.visibleBottom ?? undefined)}  scrollY ${r(scrollY)}`,
+    m.userAgent,
+  ].join('\n')
+}
+
 const refresh = () => {
   if (simulated === undefined) {
     // The test override, only with `rd=` in the address (simulatedMetrics).
     const spec = new URLSearchParams(location.search).get('rd')
     simulated = spec ? simulatedMetrics(spec) : null
   }
-  const next = screenFit(simulated ?? measureScreen())
+  const metrics = simulated ?? measureScreen()
+  const next = screenFit(metrics)
+  if (debugging()) showDebug(metrics, next)
   if (current && sameFit(current, next)) {
     // Only the visual viewport's foot moved: the variable, and the kept reading in place, with no one told.
     if (current.visibleBottom !== next.visibleBottom) {
@@ -485,3 +511,9 @@ const subscribe = (l: () => void) => {
 
 /** The current reading, re-rendering as it changes (null on the server and in the first hydrating render). */
 export const useScreenFit = () => useSyncExternalStore(subscribe, screenFitNow, () => null)
+
+// With `rd=debug`, read the screen from page load rather than from the first sheet, so the readout shows at once.
+if (typeof window !== 'undefined' && new URLSearchParams(location.search).get('rd') === 'debug') {
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => screenFitNow())
+  else setTimeout(() => screenFitNow())
+}
