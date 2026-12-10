@@ -8,7 +8,7 @@ import { EMPTY_TEXT, fewerNote, offerDeal, offerPrompt, pickPrompt, pickTradeFor
 import type { TradeIdea } from '../lib/trades'
 import type { AsgmContext } from '../lib/assistant'
 import { useFantasy, useTradeRead } from './FantasyContext'
-import { BuildIcon, HeadsetIcon, Sparkle } from './icons'
+import { BuildIcon, HeadsetIcon } from './icons'
 import PlayerName from './PlayerName'
 import { SheetBody, SheetContent, SheetFooter, SheetHeader, useSheet } from './Sheet'
 import TeamName from './TeamName'
@@ -104,17 +104,16 @@ const useGmReach = () => {
   return { ok: true as const, note, control }
 }
 
-/** Assistant GM's mark on a control: the headset, the words, the AI spark. */
+/** Assistant GM's mark on a control: the headset, then the words, so the label sits evenly in the capsule. */
 const GmLabel = ({ children }: { children: React.ReactNode }) => (
   <>
     <HeadsetIcon size={12} />
     {children}
-    <Sparkle size={7} className="-ml-0.5 -mt-1.5" />
   </>
 )
 
-const GM_BUTTON =
-  'motion-safe:transition-colors inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap border border-ff-accent/30 bg-ff-accent/[0.04] px-3 font-mono text-[11px] font-medium uppercase tracking-[0.08em] text-ff-accent hover:border-ff-accent/60 hover:bg-ff-accent/[0.08] disabled:cursor-not-allowed disabled:border-ff-line disabled:bg-transparent disabled:text-ff-muted h-11 md:h-8'
+/** Ask GM here is the same capsule as everywhere else (AskGm): the soft glass at its own height and width. */
+const GM_BUTTON = 'ff-aqua ff-aqua-soft ff-aqua-ask shrink-0'
 
 /** One question to Assistant GM about this sheet, asked on the tap and not before. The sheet steps aside first. */
 const AskGmButton = ({ prompt, context, label, className }: { prompt: string; context: AsgmContext; label: string; className?: string }) => {
@@ -217,7 +216,6 @@ const OfferCard = ({ pick, target, onOpen, open }: { pick: TradeForPick; target:
           label="Ask GM"
           prompt={offerPrompt({ idea, read: { ...read, faab } }, team, nm)}
           context={{ view: 'sheet/trade-for', label: `Offer: ${summary}`, focus: { kind: 'trade', deal, label: summary } }}
-          className="max-md:flex-1"
         />
         <Button variant="soft" className="flex-1 max-md:h-11 md:ml-auto md:flex-none" onClick={() => onOpen(deal)} title={outcome.kind === 'same' ? `Brings up Trade ${outcome.trade.label}, where this offer is already open` : outcome.kind === 'replace' ? `Opens in the builder, in place of Trade ${outcome.trade.label} (you can undo)` : 'Opens in the trade builder'}>
           <BuildIcon size={13} />
@@ -406,7 +404,7 @@ const TradeForSheet = ({ id, owner }: { id: string; owner: number }) => {
                 <p className="text-[13.5px] font-medium text-ff-text">No offer to suggest</p>
                 <p className="mt-1 text-[12.5px] leading-snug text-pretty text-ff-text2">{EMPTY_TEXT[empty].you(team)}</p>
                 <p className="mt-1 text-[12.5px] leading-snug text-pretty text-ff-text2">Build one yourself to see how it reads, or ask Assistant GM what it would take.</p>
-                <AskGmButton label="Ask GM" prompt={askPrompt} context={gmContext} className="mt-3 max-md:w-full" />
+                <AskGmButton label="Ask GM" prompt={askPrompt} context={gmContext} className="mt-3" />
               </div>
             ) : (
               <ol className="space-y-3">
@@ -428,7 +426,7 @@ const TradeForSheet = ({ id, owner }: { id: string; owner: number }) => {
         <SheetFooter>
           <GmNote />
           <div className="flex items-center gap-2 md:justify-end">
-            {plan && !empty && picks.length > 1 && <AskGmButton label="Ask GM to pick" prompt={askPrompt} context={gmContext} className="flex-1 md:flex-none" />}
+            {plan && !empty && picks.length > 1 && <AskGmButton label="Ask GM to pick" prompt={askPrompt} context={gmContext} />}
             {/* With nothing to suggest, building one is what the sheet is for: the one Aqua action. */}
             {empty || failed ? (
               <button type="button" onClick={buildOwn} className="ff-aqua ff-aqua-fab flex-1 md:!h-9 md:flex-none md:!text-[13px]" title={ownTitle}>

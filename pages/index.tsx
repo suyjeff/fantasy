@@ -3,8 +3,7 @@ import { FantasyProvider } from '../components/FantasyContext'
 import SheetHost, { sheetKey, type SheetRef } from '../components/SheetHost'
 import { TradeDockProvider } from '../components/TradeDock'
 import Shell, { SECTION_KEYS, routeAlias, sectionLabel, type SectionKey } from '../components/Shell'
-import { byKeyboard, cx, motionMs, motionToken, reducedMotion, simOdds } from '../components/ui'
-import PlayoffOddsLink from '../components/PlayoffOddsLink'
+import { byKeyboard, cx, motionMs, motionToken, reducedMotion } from '../components/ui'
 import DashboardView from '../components/views/DashboardView'
 import Onboarding, { type OnboardResult } from '../components/Onboarding'
 import MeView from '../components/views/MeView'
@@ -43,7 +42,7 @@ import Settings, { isSettingsTab, type SettingsTab } from '../components/Setting
 import CommandPalette from '../components/CommandPalette'
 import { useTheme } from '../lib/useTheme'
 import { RevealHost } from '../components/PowerReveal'
-import { NavBanner } from '../components/RevealBanner'
+import { PlayoffNavFlair, SidebarCards } from '../components/playoffs/SideCards'
 import { useReveal } from '../components/useReveal'
 import { useDeepLink } from '../components/useDeepLink'
 import DeepLinkNote from '../components/DeepLinkNote'
@@ -298,6 +297,8 @@ const FantasyPage = () => {
       openMatchup: (week: number, a: number, b: number) => openSheet({ kind: 'matchup', week, a, b }),
       openTradeFor: (id: string, owner: number) => openSheet({ kind: 'trade', id, owner }),
       openPaths: () => openSheet({ kind: 'paths' }),
+      openBracket: (side: 'winners' | 'losers', id: number) => openSheet({ kind: 'bracket', side, id }),
+      openRecap: (round: number) => openSheet({ kind: 'recap', round }),
     }),
     [openSheet],
   )
@@ -400,11 +401,12 @@ const FantasyPage = () => {
 
   const myTeam = analysis && analysis.myRosterId != null ? analysis.teamById[analysis.myRosterId] : null
   const mySeason = myTeam ? analysis!.seasonById[myTeam.rosterId] : null
-  const myOdds = myTeam ? models?.forecast?.sim[myTeam.rosterId] : undefined
   const horizonWeeks = data?.horizon.map((h) => h.week) ?? []
   const leagueList = useMemo(() => (data?.leagues ?? []).map((l) => ({ id: l.league_id, name: l.name })), [data?.leagues])
 
   const section = route.section as SectionKey
+  // What every league view reads; the sidebar's cards and flair read it too, though the shell sits outside the page.
+  const fctx = data && analysis && models && prefs ? { data, analysis, models, adjust, grades, go: (s: SectionKey, sub?: string | null) => route.go(s, sub ?? undefined), ...sheetApi } : null
   // A team's own page lives under Teams by its id (#teams/3/results); any other sub is one of the Teams tabs.
   const isTeam = (sub: string | null) => !!sub && /^\d+$/.test(sub) && !!analysis?.teamById[Number(sub)]
   const title = data ? `${sectionLabel(section) ?? 'Fantasy'} · ${data.league.name}` : 'Fantasy'
@@ -445,7 +447,7 @@ const FantasyPage = () => {
       onLeague={(id) => update({ leagueId: id })}
       leagueMeta={data ? `${data.league.season} · ${data.league.total_rosters} teams${data.state.season_type === 'regular' && data.league.season === data.state.season ? ` · wk ${data.state.week}` : ''}` : undefined}
       // Your team and its record, opening My team.
-      me={myTeam ? { name: myTeam.name, avatar: myTeam.avatar, line: mySeason && mySeason.wins + mySeason.losses + mySeason.ties > 0 ? `${mySeason.wins}-${mySeason.losses}${mySeason.ties ? `-${mySeason.ties}` : ''}` : myTeam.owner && myTeam.owner !== 'Unowned' ? myTeam.owner : '', onOpen: () => route.go('me'), odds: myOdds ? <PlayoffOddsLink onOpen={sheetApi.openPaths} className="text-right"><span className="num block text-[12.5px] text-ff-text">{simOdds(myOdds, 'playoffs')}</span><span className="block text-[10px] text-ff-muted">playoffs</span></PlayoffOddsLink> : undefined } : null}
+      me={myTeam ? { name: myTeam.name, avatar: myTeam.avatar, line: mySeason && mySeason.wins + mySeason.losses + mySeason.ties > 0 ? `${mySeason.wins}-${mySeason.losses}${mySeason.ties ? `-${mySeason.ties}` : ''}` : myTeam.owner && myTeam.owner !== 'Unowned' ? myTeam.owner : '', onOpen: () => route.go('me') } : null}
       account={prefs.provider === 'espn' ? `ESPN ${prefs.espnLeagueId}` : `@${prefs.username}`}
       onSettings={openSettings}
       loading={loading}
@@ -458,22 +460,19 @@ const FantasyPage = () => {
       tour={tour && appUp}
       onTourEnd={endTour}
       navFooter={
-        showCard && analysis
+        fctx
           ? (closeDrawer) => (
-              <NavBanner
-                key={cardLeague}
-                recap={reveal.source?.recap ?? null}
-                pending={reveal.pending}
-                analysis={analysis}
-                onOpen={() => {
-                  closeDrawer?.()
-                  reveal.show()
-                }}
-                onDismiss={hideCard}
-              />
+              <FantasyProvider value={fctx}>
+                <SidebarCards
+                  key={cardLeague}
+                  close={closeDrawer}
+                  power={showCard ? { recap: reveal.source?.recap ?? null, pending: reveal.pending, onOpen: reveal.show, onDismiss: hideCard } : null}
+                />
+              </FantasyProvider>
             )
           : undefined
       }
+      flair={fctx ? { playoffs: <FantasyProvider value={fctx}><PlayoffNavFlair /></FantasyProvider> } : undefined}
     >
       {error && (
         <div className="mt-4 border border-ff-neg/40 bg-ff-neg/10 px-3 py-2.5 text-[12.5px] text-ff-neg">{error}</div>
@@ -513,7 +512,7 @@ const FantasyPage = () => {
         />
       )}
       {data && analysis && models && prefs ? (
-        <FantasyProvider value={{ data, analysis, models, adjust, grades, go: (s, sub) => route.go(s, sub ?? undefined), ...sheetApi }}>
+        <FantasyProvider value={fctx!}>
         {/* The trade builder's one deal, kept here so it outlives the page that opened it. */}
         <TradeDockProvider>
         <div key={data.league.league_id} ref={view} className={cx('transition-opacity', loading && 'opacity-60')}>

@@ -6,6 +6,7 @@ import {
   getPlayers,
   getRosters,
   getConsensusCsv,
+  getBracket,
   getDraftBoard,
   getLines,
   getScoredProjections,
@@ -39,6 +40,7 @@ import type {
   DraftBoard,
   PlayerMap,
   SleeperLeague,
+  SleeperBracketGame,
   SleeperMatchup,
   SleeperRoster,
   SleeperState,
@@ -140,6 +142,8 @@ export type LeagueData = {
   playoffWeeks: number[]
   /** The same weeks by playoff round (fantasyPlayoffRounds); a round past the NFL's last week is empty. */
   playoffRounds: number[][]
+  /** Sleeper's playoff brackets as it has them (lib/bracket reads them); null for ESPN or when they could not be read. */
+  brackets: { winners: SleeperBracketGame[]; losers: SleeperBracketGame[] } | null
   trending: TrendingEntry[]
   /** This season's transactions, every type. */
   transactions: SleeperTransaction[]
@@ -596,14 +600,17 @@ export const loadLeagueData = async (
   // All optional: each one sharpens a model, none of them is needed to draw the page.
   onProgress('Reading league history')
   const txWeeks = weekList.filter((w) => w <= Math.min(currentWeek, MAX_WEEK))
-  const [txResults, projResults, consensusRows, draftResult] = await Promise.all([
+  const done = league.status === 'complete' || !isCurrentSeason
+  const [txResults, projResults, consensusRows, draftResult, bracketResults] = await Promise.all([
     // An ESPN league's moves and draft came with its weekly payloads.
     espn ? Promise.resolve([espn.transactions]) : settled(txWeeks.map((w) => getTransactions(league.league_id, w, w < currentWeek))),
     settled(regularWeeks.map((w) => getScoredProjections(league.league_id, league.season, w, league.scoring_settings, false))),
     isCurrentSeason ? settled([getConsensusCsv(reduceConsensusCsv)]).then((r) => r[0]) : Promise.resolve(null),
     // Dynasty leagues' latest draft is a rookie draft: its order says nothing about the rest of the pool.
     league.settings?.type === 2 ? Promise.resolve(null) : espn ? Promise.resolve(espn.draft) : settled([getDraftBoard(league.league_id)]).then((r) => r[0]),
+    espn ? Promise.resolve([null, null]) : settled([getBracket(league.league_id, 'winners', done), getBracket(league.league_id, 'losers', done)]),
   ])
+  const brackets = Array.isArray(bracketResults[0]) ? { winners: bracketResults[0], losers: Array.isArray(bracketResults[1]) ? bracketResults[1] : [] } : null
   const transactions = txResults.flatMap((r) => r ?? [])
   const pastProjections: Record<number, Record<string, number>> = {}
   regularWeeks.forEach((w, i) => {
@@ -678,6 +685,7 @@ export const loadLeagueData = async (
     playoffWeight,
     playoffWeeks,
     playoffRounds,
+    brackets,
     trending,
     transactions,
     history,

@@ -431,8 +431,9 @@ export type SegOption<K extends string> = {
   activeClassName?: string
 }
 
-/** A horizontally scrolling strip that fades its right edge on phones while more sits beyond it. */
-export const FadeStrip = ({ className, children, ...rest }: React.HTMLAttributes<HTMLDivElement>) => {
+/** A horizontally scrolling strip that fades its right edge on phones while more sits beyond it. `trailingOnly` keeps
+ *  the leading edge crisp, for a table whose first column sticks there. */
+export const FadeStrip = ({ className, children, trailingOnly, ...rest }: React.HTMLAttributes<HTMLDivElement> & { trailingOnly?: boolean }) => {
   const ref = useRef<HTMLDivElement>(null)
   const [more, setMore] = useState(false)
   const [before, setBefore] = useState(false)
@@ -460,9 +461,9 @@ export const FadeStrip = ({ className, children, ...rest }: React.HTMLAttributes
       className={cx(
         'ff-scroll-x',
         className,
-        more && before && 'max-md:[mask-image:linear-gradient(to_right,transparent,black_10%,black_88%,transparent)]',
-        more && !before && 'max-md:[mask-image:linear-gradient(to_right,black_88%,transparent)]',
-        !more && before && 'max-md:[mask-image:linear-gradient(to_right,transparent,black_10%)]',
+        more && before && !trailingOnly && 'max-md:[mask-image:linear-gradient(to_right,transparent,black_10%,black_88%,transparent)]',
+        more && (!before || trailingOnly) && 'max-md:[mask-image:linear-gradient(to_right,black_88%,transparent)]',
+        !more && before && !trailingOnly && 'max-md:[mask-image:linear-gradient(to_right,transparent,black_10%)]',
       )}
     >
       {children}
@@ -596,8 +597,12 @@ export const motionToken = (name: string) => {
   if (typeof document === 'undefined') return fallback
   return getComputedStyle(document.querySelector('.ff') ?? document.documentElement).getPropertyValue(`--ff-${name}`).trim() || fallback
 }
-/** A duration token in ms: `motionMs('panel')`. */
-export const motionMs = (name: 'press' | 'quick' | 'reveal' | 'panel' | 'travel') => parseFloat(motionToken(`dur-${name}`)) || parseFloat(MOTION_FALLBACK[`dur-${name}`])
+/** A duration token in ms: `motionMs('panel')`. Read in either unit: a CSS minifier may write 160ms as .16s. */
+export const motionMs = (name: 'press' | 'quick' | 'reveal' | 'panel' | 'travel') => {
+  const t = motionToken(`dur-${name}`)
+  const ms = parseFloat(t) * (t.endsWith('s') && !t.endsWith('ms') ? 1000 : 1)
+  return ms || parseFloat(MOTION_FALLBACK[`dur-${name}`])
+}
 
 // How the last action came in. A panel opened or closed from the keyboard (a shortcut, Enter on a focused control,
 // Escape) appears and goes at once: keys are pressed far more often than panels are clicked, and motion after a key
@@ -1340,7 +1345,7 @@ export const Stat = ({
  */
 export const StatGrid = ({ children, className }: { children: ReactNode; className?: string }) => {
   const n = Children.toArray(children).filter(Boolean).length
-  const cols = n % 3 === 0 ? (n >= 6 ? 'sm:grid-cols-3 xl:grid-cols-6' : 'sm:grid-cols-3') : n === 4 ? 'sm:grid-cols-2 lg:grid-cols-4' : n === 5 ? 'sm:grid-cols-3 xl:grid-cols-5' : 'sm:grid-cols-3'
+  const cols = n === 2 ? null : n % 3 === 0 ? (n >= 6 ? 'sm:grid-cols-3 xl:grid-cols-6' : 'sm:grid-cols-3') : n === 4 ? 'sm:grid-cols-2 lg:grid-cols-4' : n === 5 ? 'sm:grid-cols-3 xl:grid-cols-5' : 'sm:grid-cols-3'
   // No empty cells: a short last row's final tile stretches to the edge.
   const fill = n === 5 ? 'sm:max-xl:[&>*:last-child]:col-span-2' : n % 3 === 2 && n !== 2 ? 'sm:[&>*:last-child]:col-span-2' : n % 3 === 1 && n !== 4 ? 'sm:[&>*:last-child]:col-span-3' : null
   return <div data-stat-grid="" className={cx('grid auto-rows-fr grid-cols-2 gap-px border border-ff-line bg-ff-line [&>*]:border-0', n % 2 === 1 && 'max-sm:[&>*:last-child]:col-span-2', cols, fill, className)}>{children}</div>

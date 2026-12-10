@@ -7,12 +7,20 @@ import PlayoffOddsLink from '../PlayoffOddsLink'
 import TeamName from '../TeamName'
 import WhatIf from '../WhatIf'
 import { useLevers, usePlayoffPicks, useScenario } from '../usePlayoffOdds'
-import { Avatar, Button, Empty, Meter, PageHeader, Panel, Stat, StatGrid, TabSection, Tabs, cx, fmt, odds, probShade, reducedMotion, usePhone, type PageChange } from '../ui'
+import { Avatar, Button, Empty, Meter, PageHeader, Panel, Segmented, Stat, StatGrid, TabSection, Tabs, cx, fmt, odds, probShade, reducedMotion, usePhone, type PageChange } from '../ui'
 import { OddsGrid } from './PowerView'
+import { usePlayoffs, type Playoffs } from '../usePlayoffs'
+import { BracketBoard, OddsTable, type OddsCol } from '../playoffs/BracketBoard'
+import { ChampionBanner, PreviewCard, RecapLine } from '../playoffs/PlayoffBanner'
+import { History } from '../playoffs/History'
+import { ChevronIcon } from '../icons'
+import { onPath, type BGame, type Bracket as BracketT } from '../../lib/bracket'
 
-// What if is a page of its own on phones only; on wide screens it sits beside the race.
-type Sub = 'race' | 'whatif' | 'season' | 'seeds'
-const SUBS: Sub[] = ['race', 'whatif', 'season', 'seeds']
+// What if is a page of its own on phones only; on wide screens it sits beside the race. Once the playoffs start the
+// page is the bracket: the race and its tools are over.
+type Sub = 'race' | 'whatif' | 'season' | 'seeds' | 'bracket' | 'odds' | 'history'
+const SUBS: Sub[] = ['race', 'whatif', 'season', 'seeds', 'bracket', 'odds', 'history']
+const LIVE_SUBS: Sub[] = ['bracket', 'history']
 const NONE: Record<string, number> = {}
 /** The picks the paths sheet last sent here, once brought into view (so a later visit does not jump). */
 let shownFor: unknown = null
@@ -25,7 +33,9 @@ let shownFor: unknown = null
 const PlayoffsView = ({ sub, onSub }: { sub: string | null; onSub: PageChange }) => {
   const { models, analysis } = useFantasy()
   const stacked = usePhone()
-  const picked: Sub = SUBS.includes(sub as Sub) ? (sub as Sub) : 'race'
+  const po = usePlayoffs()
+  const set = po.phase === 'playoffs' || po.phase === 'done'
+  const picked: Sub = set ? (LIVE_SUBS.includes(sub as Sub) ? (sub as Sub) : 'bracket') : SUBS.includes(sub as Sub) && sub !== 'odds' ? (sub as Sub) : 'race'
   const tab: Sub = picked === 'whatif' && !stacked ? 'race' : picked
   const f = models.forecast
   const input = models.forecastInput
@@ -75,6 +85,8 @@ const PlayoffsView = ({ sub, onSub }: { sub: string | null; onSub: PageChange })
       [...analysis.teams].map((t) => t.rosterId).sort((a, b) => (scenario[b]?.playoffs ?? 0) - (scenario[a]?.playoffs ?? 0) || (scenario[b]?.wins ?? 0) - (scenario[a]?.wins ?? 0)),
     [analysis.teams, scenario],
   )
+
+  if (set) return <PlayoffsLive po={po} sub={sub} tab={tab} onSub={onSub} stacked={stacked} />
 
   if (!f)
     return (
@@ -242,14 +254,33 @@ const PlayoffsView = ({ sub, onSub }: { sub: string | null; onSub: PageChange })
             items={[
               { key: 'race', label: 'The race', mark: !stacked && nLocks ? `${nLocks} picks` : undefined },
               ...(stacked ? [{ key: 'whatif' as const, label: 'What if', mark: nLocks ? `${nLocks} picks` : undefined }] : []),
+              { key: 'bracket', label: 'Bracket' },
               { key: 'season', label: 'Play a season' },
               { key: 'seeds', label: 'Every seed' },
+              { key: 'history', label: 'Champions' },
             ]}
           />
         }
       />
       <div className="ff-page-body ff-stack">
         <TabSection id="race" active={tab === 'race'}>
+          {po.phase === 'preview' && <PreviewCard p={po} />}
+          {po.phase === 'preview' && po.winners && (
+            <Panel
+              title="Bracket as it stands"
+              pad={false}
+              actions={
+                <button type="button" onClick={() => onSub('bracket')} className="inline-flex h-7 items-center gap-1 font-sans text-[12px] text-ff-text2 hover:text-ff-text max-md:h-10">
+                  Full bracket
+                  <ChevronIcon dir="right" size={10} />
+                </button>
+              }
+            >
+              <div className="ff-po-ground px-3 py-3">
+                <BracketBoard b={po.winners} o={po.odds} sketch compact />
+              </div>
+            </Panel>
+          )}
           {mine && me != null && (
             <StatGrid>
               <Stat
@@ -288,6 +319,146 @@ const PlayoffsView = ({ sub, onSub }: { sub: string | null; onSub: PageChange })
         </TabSection>
         <TabSection id="seeds" active={tab === 'seeds'}>
           <OddsGrid onTeam={() => {}} />
+        </TabSection>
+        <TabSection id="bracket" active={tab === 'bracket'}>
+          {po.winners ? <BracketPanels po={po} /> : <Empty title="No bracket">This league has no playoffs set.</Empty>}
+        </TabSection>
+        <TabSection id="history" active={tab === 'history'}>
+          <History />
+        </TabSection>
+      </div>
+    </>
+  )
+}
+
+/** Everyone's odds through the bracket: once it is set, played out from here; before, from the season's simulations. */
+const useOddsCols = (po: Playoffs): OddsCol[] => {
+  const { models } = useFantasy()
+  const f = models.forecast
+  const b = po.winners
+  if (!b) return []
+  const short = (name: string) => name.replace('Quarterfinals', 'Quarters').replace('Semifinals', 'Semis')
+  const set = po.phase === 'playoffs' || po.phase === 'done'
+  const outBy = (t: number) => {
+    for (const rd of b.rounds) if (rd.games.some((g) => onPath(g) && g.loser === t)) return rd.index
+    return null
+  }
+  const title: OddsCol = {
+    key: 'title',
+    label: 'title',
+    get: (t) => ({
+      p: po.title(t),
+      settled: b.champion != null ? (b.champion === t ? 'in' : 'out') : set ? (outBy(t) != null ? 'out' : null) : f?.sim[t]?.clinch === 'out' ? 'out' : null,
+    }),
+  }
+  if (set) {
+    const reach = po.odds?.reach ?? {}
+    // A round is settled for a team once it is placed in it, or once it is out before it.
+    const placed = (t: number, r: number) => b.rounds[r].games.some((g) => onPath(g) && (g.a.team === t || g.b.team === t)) || (r === 0 && b.byes.includes(t))
+    return [
+      ...b.rounds
+        // Only rounds still ahead: the one being played is settled for everyone.
+        .filter((r) => r.index > po.round)
+        .map<OddsCol>((r) => ({
+          key: `r${r.index}`,
+          label: short(r.name),
+          get: (t) => {
+            const o = outBy(t)
+            if (o != null && o < r.index) return { p: 0, settled: 'out' }
+            return { p: reach[t]?.[r.index] ?? 0, settled: placed(t, r.index) ? 'in' : null }
+          },
+        })),
+      title,
+    ]
+  }
+  const reach = po.reach?.reach
+  return [
+    { key: 'in', label: 'playoffs', get: (t) => ({ p: f?.sim[t]?.playoffs ?? null, settled: f?.sim[t]?.clinch ?? null }) },
+    ...(b.byes.length ? [{ key: 'bye', label: 'bye', get: (t: number) => ({ p: f?.sim[t]?.bye ?? null, settled: f?.sim[t]?.clinch === 'out' ? ('out' as const) : null }) }] : []),
+    ...b.rounds
+      .filter((r) => r.index > 0)
+      .map<OddsCol>((r) => ({ key: `r${r.index}`, label: short(r.name), get: (t) => ({ p: reach ? (reach[t]?.[r.index] ?? 0) : null, settled: f?.sim[t]?.clinch === 'out' ? 'out' : null }) })),
+    title,
+  ]
+}
+
+/** The bracket and everyone's odds through it: as it stands before the playoffs, as it is played during them. */
+const BracketPanels = ({ po, show = 'both' }: { po: Playoffs; show?: 'both' | 'bracket' | 'odds' }) => {
+  const { openTeam, openBracket } = useFantasy()
+  const [side, setSide] = useState<'winners' | 'losers'>('winners')
+  const cols = useOddsCols(po)
+  const set = po.phase === 'playoffs' || po.phase === 'done'
+  const b: BracketT | null = side === 'losers' && po.losers ? po.losers : po.winners
+  if (!b || !po.winners) return null
+  const o = side === 'losers' ? po.bowl : po.odds
+  const open = (g: BGame) => openBracket?.(side, g.id)
+  const rows = set ? po.order.filter((t) => po.winners!.seeds[t] != null) : [...po.order].sort((x, y) => (po.title(y) ?? 0) - (po.title(x) ?? 0) || po.order.indexOf(x) - po.order.indexOf(y))
+  const bowlName = po.losers?.toilet ? 'Toilet bowl' : 'Consolation'
+  return (
+    <>
+      {show !== 'odds' && (
+        <Panel
+          title={set ? (side === 'losers' ? bowlName : 'Bracket') : 'Bracket as it stands'}
+          pad={false}
+          actions={
+            po.losers ? (
+              <Segmented<'winners' | 'losers'>
+                size="sm"
+                label="Bracket"
+                value={side}
+                onChange={setSide}
+                options={[
+                  { key: 'winners', label: 'Title' },
+                  { key: 'losers', label: bowlName },
+                ]}
+              />
+            ) : undefined
+          }
+        >
+          <div className="ff-po-ground px-3 pb-3 pt-2">
+            <BracketBoard b={b} o={o} live={po.live} sketch={!set} onOpen={open} current={set && side === 'winners' ? po.round : undefined} />
+          </div>
+        </Panel>
+      )}
+      {show !== 'bracket' && cols.length > 0 && (
+        <Panel title={set ? 'Odds from here' : 'Odds to reach each round'} pad={false}>
+          <OddsTable rows={rows} cols={cols} seeds={set ? po.winners.seeds : Object.fromEntries(po.order.map((t, i) => [t, i + 1]))} onTeam={openTeam} />
+        </Panel>
+      )}
+    </>
+  )
+}
+
+/** The page once the playoffs are on: the bracket, everyone's odds, the champions. */
+const PlayoffsLive = ({ po, sub, tab, onSub, stacked }: { po: Playoffs; sub: string | null; tab: Sub; onSub: PageChange; stacked: boolean }) => {
+  const { analysis, openRecap } = useFantasy()
+  const w = po.winners!
+  const live = Object.keys(po.live).length > 0 && w.rounds[po.round]?.games.some((g) => g.state === 'live')
+  return (
+    <>
+      <PageHeader
+        title="Playoffs"
+        meta={po.phase === 'done' ? `${analysis.teamById[w.champion ?? -1]?.name ?? ''} won the title` : `${w.rounds[po.round]?.name ?? ''} · wk ${w.rounds[po.round]?.weeks.join('–') ?? ''}${live ? ' · live' : ''}`}
+        tabs={
+          <Tabs<Sub>
+            requested={sub}
+            value={tab}
+            onChange={onSub}
+            stacked={stacked}
+            items={[
+              { key: 'bracket', label: 'Bracket' },
+              { key: 'history', label: 'Champions' },
+            ]}
+          />
+        }
+      />
+      <div className="ff-page-body ff-stack">
+        <TabSection id="bracket" active={tab === 'bracket'}>
+          {po.phase === 'done' ? <ChampionBanner p={po} /> : openRecap && <RecapLine b={w} onOpen={openRecap} />}
+          <BracketPanels po={po} show={po.phase === 'done' ? 'bracket' : 'both'} />
+        </TabSection>
+        <TabSection id="history" active={tab === 'history'}>
+          <History />
         </TabSection>
       </div>
     </>

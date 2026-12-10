@@ -357,6 +357,72 @@ const leverRunner = (b: Bank, input: SimInput, me: number, sims = b.sims) => {
 /** Biggest swing first; ties keep the calendar order. */
 export const byLeverage = (levers: Lever[]) => [...levers].sort((x, y) => y.swing - x.swing || x.week - y.week)
 
+/**
+ * Every team's chance to play in each playoff round and to win it, over the bank's seasons with `input`'s locks: the
+ * bracket odds for everyone, the same seasons as the odds. Index r of `reach` is round r; `title` is the last win.
+ */
+export type ReachRun = { sims: number; reach: Record<number, number[]>; win: Record<number, number[]> }
+
+export function* reachSteps(b: Bank, input: SimInput, slice = 200): Generator<void, ReachRun> {
+  const p = prepare(b, input, null)
+  const { c } = p
+  const { n, W } = b
+  const teams = input.teams
+  const nR = c.rounds.length
+  const reach = teams.map(() => new Float64Array(nR))
+  const win = teams.map(() => new Float64Array(nR))
+  const s = season(b)
+  let k = 0
+  while (k < b.sims) {
+    const end = Math.min(b.sims, k + slice)
+    for (; k < end; k++) {
+      playRegular(b, p, k, s)
+      if (!c.size) continue
+      const standings = standingsOf(p, s)
+      let alive: (number | null)[] = c.order.map((seedNo) => (seedNo <= c.nPlayoff ? standings[seedNo - 1] : null))
+      let round = 0
+      while (alive.length > 1) {
+        const ws = c.rounds[round]
+        const at = b.roundAt[round]
+        const score = (i: number) => {
+          let x = c.roundMean[round][i]
+          for (let j = 0; j < ws.length; j++) x += s.level[i] + p.sigma * b.playoff[(k * W + at + j) * n + i]
+          return x
+        }
+        const next: (number | null)[] = []
+        for (let m = 0; m < alive.length; m += 2) {
+          const x = alive[m]
+          const y = alive[m + 1]
+          if (x === null || y === null) {
+            // A bye reaches and wins its round, as playBracket counts it.
+            const t = x ?? y
+            if (t !== null) {
+              reach[t][round]++
+              win[t][round]++
+            }
+            next.push(t)
+            continue
+          }
+          reach[x][round]++
+          reach[y][round]++
+          const w = score(x) >= score(y) ? x : y
+          win[w][round]++
+          next.push(w)
+        }
+        alive = next
+        round++
+      }
+    }
+    if (k < b.sims) yield
+  }
+  const out: ReachRun = { sims: k, reach: {}, win: {} }
+  teams.forEach((t, i) => {
+    out.reach[t] = Array.from(reach[i], (x) => x / Math.max(1, k))
+    out.win[t] = Array.from(win[i], (x) => x / Math.max(1, k))
+  })
+  return out
+}
+
 // Generators for lib/simRunner runSteps.
 
 export function* drawSteps(b: Bank): Generator<void, Bank> {

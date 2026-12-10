@@ -81,8 +81,8 @@ export type ShellProps = {
   leagueId: string | null
   onLeague: (id: string) => void
   leagueMeta?: string
-  /** Your team, at the sidebar's foot; `onOpen` makes the row a button to its page, `odds` opens your playoff paths. */
-  me?: { name: string; avatar: string | null; line: string; onOpen?: () => void; odds?: ReactNode } | null
+  /** Your team, at the sidebar's foot; `onOpen` makes the row a button to its page. */
+  me?: { name: string; avatar: string | null; line: string; onOpen?: () => void } | null
   /** Who is signed in (@user, or the ESPN league), for the foot row before a team is known. */
   account: string
   /** Opens the settings dialog: the gear beside your team, and the comma key. */
@@ -103,6 +103,8 @@ export type ShellProps = {
   onSidebar?: (open: boolean) => void
   /** A card at the foot of the sections, above your team (the weekly power-rank reveal). Given the drawer's close on phones. */
   navFooter?: (close?: () => void) => ReactNode
+  /** What a section's entry carries after its name (the Playoffs entry's mark and odds in playoff mode). */
+  flair?: Partial<Record<SectionKey, ReactNode>>
   /** Assistant GM's button for the phone's top bar, at its right end. */
   assistant?: ReactNode
 }
@@ -171,6 +173,7 @@ const SidebarBody = ({
   tourKey,
   clearToggle,
   navFooter,
+  flair,
 }: Omit<ShellProps, 'children' | 'title'> & { onClose?: () => void; tourKey?: string | null; /** Leave room at the left of the header for the fixed sidebar toggle. */ clearToggle?: boolean }) => (
   <div className="flex h-full flex-col" data-sidebar-body="">
     <div className={cx('flex h-11 shrink-0 items-center justify-between border-b border-ff-line pr-2', clearToggle ? 'pl-11' : 'pl-3')}>
@@ -262,9 +265,10 @@ const SidebarBody = ({
                       : 'text-ff-text2 hover:bg-ff-raised/60 hover:text-ff-text',
                 )}
               >
-                <span className={cx('flex flex-1 items-center gap-1', active && 'font-medium')}>
+                <span className={cx('flex min-w-0 flex-1 items-center gap-1', active && 'font-medium')}>
                   {label}
                   {key === 'gm' && <Sparkle size={8} className="-mt-2" />}
+                  {flair?.[key]}
                 </span>
                 {/* The shortcut, as a hint on hover (desktop only: phones have no number keys). */}
                 {code && (
@@ -302,7 +306,6 @@ const SidebarBody = ({
           {me ? <FootWho me={me} /> : <span className="min-w-0 truncate font-mono text-[11px] text-ff-muted">{account}</span>}
         </div>
       )}
-      {me?.odds && <div className="flex shrink-0 items-center px-1.5" onClickCapture={() => onClose?.()}>{me.odds}</div>}
       {/* In the drawer, Reload sits beside Settings: a phone has no R key, and the top bar has no room for it. */}
       {onClose && (
         <button

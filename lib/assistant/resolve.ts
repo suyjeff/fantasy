@@ -3,6 +3,8 @@
 import { phi } from '../forecast'
 import { normName, lastName } from '../names'
 import { positionCV } from '../slate'
+import { myPlayoffs, type MyPlayoffs } from '../playoffMode'
+import { roundName } from '../playoffSim'
 import type { TrimmedPlayer } from '../types'
 import { impliedTotals, mostWords, pointsAllowed, type Allowed, type StreamPos, type TeamTotal } from '../waivers'
 import type { AsgmLeague } from './league'
@@ -227,10 +229,25 @@ export const resolveTeam = (lg: AsgmLeague, raw: unknown): Resolved<number> => {
 
 /** This roster's fantasy opponent in a week, from the league's schedule. */
 export const opponentIn = (lg: AsgmLeague, rosterId: number, week: number): number | null => {
+  // A title game this week is the bracket's pairing (a bye has none), whatever the weekly schedule still says.
+  const po = playoffsOf(lg, rosterId)
+  if (po.on && po.week === week && po.alive === true) return po.bye ? null : po.opponent
   const ms = lg.data.matchupsByWeek[week] ?? []
   const m = ms.find((x) => x.roster_id === rosterId)
   if (!m || m.matchup_id == null) return null
   return ms.find((x) => x.matchup_id === m.matchup_id && x.roster_id !== rosterId)?.roster_id ?? null
+}
+
+/** A team's place in the playoffs this week (lib/playoffMode), memoised per league. */
+export const playoffsOf = (lg: AsgmLeague, rosterId: number): MyPlayoffs => memo(lg, `po:${rosterId}`, () => myPlayoffs(lg.data, rosterId))
+
+/** The playoff round a week belongs to, by name ("Semifinals"); null outside the playoff weeks. */
+export const roundOf = (lg: AsgmLeague, week: number): string | null => {
+  const rounds = lg.data.playoffRounds.filter((r) => r.length)
+  const i = rounds.findIndex((r) => r.includes(week))
+  if (i < 0) return null
+  const teams = Number(lg.data.league.settings?.playoff_teams ?? 0)
+  return roundName(2 ** Math.ceil(Math.log2(Math.max(2, teams))) / 2 ** i)
 }
 
 /** Last few games: points scored against Sleeper's pre-game projection. */

@@ -3,6 +3,8 @@ import { WIDGETS, type Selection, type WidgetKind } from '../dashboard/widgets'
 import { Button, PageHeader, PhoneBarActions, cx, motionMs, motionToken, reducedMotion, useHitSpread, usePhone } from '../ui'
 import { Callout } from '../Callout'
 import { ChevronIcon, CloseIcon, MoreIcon } from '../icons'
+import { DashboardPlayoffs } from '../playoffs/PlayoffBanner'
+import { usePlayoffs } from '../usePlayoffs'
 
 // A modular board in the manner of a trading terminal: widgets on a 12-column
 // grid, each with a width and height, reorderable by dragging the title bar,
@@ -296,6 +298,17 @@ const LayoutMenu = ({ phone, editing, isDefault, onAdd, onEdit, onReset }: { pho
   )
 }
 
+/** Playoff mode's head over the board (components/playoffs/PlayoffBanner), when the season is at that point. */
+const PlayoffTop = () => {
+  const p = usePlayoffs()
+  if (p.phase === 'regular') return null
+  return (
+    <div className="mb-[var(--ff-gl)]">
+      <DashboardPlayoffs p={p} />
+    </div>
+  )
+}
+
 const DashboardView = () => {
   const [layout, setLayout] = useState<Widget[]>(DEFAULT_LAYOUT)
   const [loaded, setLoaded] = useState(false)
@@ -511,6 +524,7 @@ const DashboardView = () => {
         {said}
       </div>
       <div className="ff-canvas ff-bleed ff-gutter mt-0 min-h-[calc(100dvh-120px)] py-[var(--ff-gl)]">
+        <PlayoffTop />
         {/* Phones stack widgets at their natural height; the row grid starts at md. */}
         <div ref={grid} className={cx('ff-grid-gap grid grid-cols-1 md:grid-flow-row-dense md:auto-rows-[34px] md:grid-cols-12', editing && 'ff-grid-guides')}>
           {layout.map((w) => {

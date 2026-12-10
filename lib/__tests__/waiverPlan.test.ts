@@ -95,4 +95,12 @@ describe('planWaivers', () => {
     const drops = [...plan.upgrades, ...plan.streams].map((m) => m.drop).filter(Boolean)
     expect(new Set(drops).size).toBe(drops.length)
   })
+  it('in the playoffs, insures a starter who may sit first, before the limit cuts', () => {
+    const playoff = { weeks: [15, 16], weekPtsBy: {}, play: { myRb2: 0.5 } }
+    // Room for one handcuff: the one behind the back who may sit, though the other back is listed first.
+    const one = planWaivers({ ...base, playoff, limits: { handcuffs: 1 } })
+    expect(one.handcuffs).toEqual([{ id: 'cuff3', starter: 'myRb2', value: 0, risk: true }])
+    // The backup left out is free for the other lists again.
+    expect(planWaivers({ ...base, playoff }).handcuffs.map((h) => h.id)).toEqual(['cuff3', 'cuff'])
+  })
 })

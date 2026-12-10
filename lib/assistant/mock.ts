@@ -143,7 +143,8 @@ export const runMock = async (lg: AsgmLeague, text: string, onEvent: (e: AsgmEve
 
     // The answer, streamed a few words at a time.
     const lines = [
-      out && inn ? `Start ${nameOf(lg, inn)}. Bench ${nameOf(lg, out)}.` : 'Your lineup is already set.',
+      // A name that ends in a period (Pitts Sr.) ends the sentence itself.
+      out && inn ? `Start ${nameOf(lg, inn).replace(/\.$/, '')}. Bench ${nameOf(lg, out).replace(/\.$/, '')}.` : 'Your lineup is already set.',
       out && inn ? `- ${nameOf(lg, inn)} projects ${r1(c.pts(inn))} to ${r1(c.pts(out))}, a ${gain}-point edge this week.` : '',
       `- ${nameOf(lg, c.start[0] ?? '')} stays locked in; nothing on your bench touches him.`,
       c.free[0] ? `- ${nameOf(lg, c.free[0])} is the best add on the wire if you need a body.` : '',
