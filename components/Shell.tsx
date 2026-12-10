@@ -66,11 +66,28 @@ export const sectionCode = (key: SectionKey): string | null => {
 }
 
 /**
- * What the phone's bottom bar carries: four pages, the ones opened most (Assistant GM has its own top-bar button).
- * Every other page, Waivers among them, is in the drawer behind the menu button, whose search opens the palette: two
- * taps at most.
+ * What the phone's bottom bar carries unless you pick your own (Settings › Appearance): four pages, the ones opened
+ * most (Assistant GM has its own top-bar button). Every page, these included, is in the drawer behind the menu button,
+ * whose search opens the palette: two taps at most.
  */
-const TAB_BAR: SectionKey[] = ['dash', 'slate', 'trades', 'me']
+export const TAB_BAR: readonly SectionKey[] = ['dash', 'slate', 'trades', 'me']
+/** How many pages the bar holds: below two it is not a choice; past five the labels no longer fit a 320px phone. */
+export const TAB_BAR_MIN = 2
+export const TAB_BAR_MAX = 5
+
+/**
+ * The bar's pages as saved: each read as a page address (so one that has moved since lands where it went), unknown
+ * ones and repeats dropped, the first five kept. Anything that leaves fewer than two is the default.
+ */
+export const readTabBar = (saved: unknown): SectionKey[] => {
+  if (!Array.isArray(saved)) return [...TAB_BAR]
+  const out: SectionKey[] = []
+  for (const v of saved) {
+    const t = typeof v === 'string' ? gotoTarget(v) : null
+    if (t && !out.includes(t.section)) out.push(t.section)
+  }
+  return out.length >= TAB_BAR_MIN ? out.slice(0, TAB_BAR_MAX) : [...TAB_BAR]
+}
 
 export type ShellProps = {
   section: SectionKey
@@ -107,6 +124,8 @@ export type ShellProps = {
   flair?: Partial<Record<SectionKey, ReactNode>>
   /** Assistant GM's button for the phone's top bar, at its right end. */
   assistant?: ReactNode
+  /** The phone tab bar's pages, in order (readTabBar); the default four without it. */
+  tabs?: readonly SectionKey[]
 }
 
 /** The wordmark. Shared by the shell and onboarding. */
@@ -467,6 +486,7 @@ const Shell = (props: ShellProps) => {
     slide.current = el.animate([{ transform: `translateX(${from}px)` }, { transform: 'none' }], { duration: motionMs('panel'), easing: motionToken('ease-drawer') })
   }, [sidebarOpen, phone])
   const leagueName = leagues.find((l) => l.id === leagueId)?.name
+  const tabs = props.tabs ?? TAB_BAR
 
   return (
     // Page headers read data-sidebar to leave room for the show-sidebar button when the sidebar is folded.
@@ -546,9 +566,14 @@ const Shell = (props: ShellProps) => {
         </PhoneBarContext.Provider>
       </main>
 
-      {/* Phone tab bar: words, not pictures. The rest of the pages are in the drawer (the menu button) and its search. */}
-      <nav aria-label="Sections" className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t border-ff-line bg-ff-panel/95 pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] backdrop-blur md:hidden">
-        {TAB_BAR.map((key) => {
+      {/* Phone tab bar: words, not pictures, two to five of them, picked in Settings. Every page is in the drawer (the
+          menu button) and its search. */}
+      <nav
+        aria-label="Sections"
+        style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }}
+        className="fixed inset-x-0 bottom-0 z-30 grid border-t border-ff-line bg-ff-panel/95 pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] backdrop-blur md:hidden"
+      >
+        {tabs.map((key) => {
           const s = SECTIONS.find((x) => x.key === key)!
           const active = key === section
           return (

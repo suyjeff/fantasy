@@ -2,7 +2,8 @@ import React, { useEffect, useId, useRef, useState, type ReactNode } from 'react
 import type { Prefs } from '../pages/index'
 import { resolveMode, themeById } from '../lib/themes'
 import type { HorizonMode } from '../lib/useLeagueData'
-import { CloseIcon } from './icons'
+import { AddIcon, CloseIcon, MoveIcon } from './icons'
+import { SECTIONS, TAB_BAR_MAX, TAB_BAR_MIN, type SectionKey } from './Shell'
 import { useLeave, useModal } from './Sheet'
 import SwipeSheet, { type SwipeSheetHandle } from './SwipeSheet'
 import { ModeControl, ThemePreviews, ThemeSelect, onlyMode, type Density } from './ThemePicker'
@@ -87,8 +88,8 @@ const Section = ({ title, children }: { title?: string; children: ReactNode }) =
  * One setting: its name and a line on what it does on the left, its control on the right. `stack` puts the control
  * under the name on phones, for one that wants the full width (a long dropdown, a slider).
  */
-const Row = ({ label, hint, children, stack, labelId }: { label: ReactNode; hint?: ReactNode; children: ReactNode; stack?: boolean; labelId?: string }) => (
-  <div className={cx('flex min-h-[52px] gap-x-6 py-2.5', stack ? 'flex-col gap-y-2 md:flex-row md:items-center' : 'items-center')}>
+const Row = ({ label, hint, children, stack, top, labelId }: { label: ReactNode; hint?: ReactNode; children: ReactNode; stack?: boolean; /** Name and control from the top, for a tall control. */ top?: boolean; labelId?: string }) => (
+  <div className={cx('flex min-h-[52px] gap-x-6 py-2.5', stack ? cx('flex-col gap-y-2 md:flex-row', top ? 'md:items-start' : 'md:items-center') : 'items-center')}>
     <div className="min-w-0 flex-1">
       <div id={labelId} className="text-[13px] font-medium leading-tight text-ff-text">
         {label}
@@ -212,6 +213,113 @@ const AccountPane = ({ prefs, update, leagues, leagueId, seasons, onTour, onClos
   )
 }
 
+const pageName = (k: SectionKey) => SECTIONS.find((s) => s.key === k)?.label ?? k
+/** The square icon buttons beside each tab's page, joined to it on one hairline. */
+const SLOT_BUTTON =
+  'transition-colors -ml-px flex h-8 w-8 shrink-0 items-center justify-center border border-ff-line bg-ff-panel text-ff-text2 hover:border-ff-line2 hover:bg-ff-raised hover:text-ff-text focus-visible:relative focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ff-accent/40 disabled:text-ff-muted/50 disabled:hover:border-ff-line disabled:hover:bg-ff-panel max-md:h-10 max-md:w-10'
+
+/**
+ * The phone tab bar's pages: the bar as it will read, then one row per tab, top to bottom for left to right, each a
+ * page to pick (one already in the bar swaps places with it), a move up and down and a remove; Add below while there
+ * is room. Focus follows the tab that moved, and a status line says each change for a screen reader.
+ */
+const TabBarSlots = ({ value, onChange }: { value: SectionKey[]; onChange: (v: SectionKey[]) => void }) => {
+  const list = useRef<HTMLOListElement>(null)
+  const [said, setSaid] = useState('')
+  // Where focus goes once a change has rendered: a slot (by place) and the control in it.
+  const next = useRef<{ i: number; act: 'page' | 'up' | 'down' | 'remove' } | null>(null)
+  useEffect(() => {
+    const to = next.current
+    if (!to) return
+    next.current = null
+    const slot = list.current?.querySelector(`[data-tab-slot="${to.i}"]`)
+    const other = { up: 'down', down: 'up', remove: 'page', page: 'page' }[to.act]
+    const pick = (act: string) => slot?.querySelector<HTMLButtonElement>(act === 'page' ? '[role="combobox"]' : `[data-act="${act}"]`)
+    const el = pick(to.act)
+    ;(el && !el.disabled ? el : pick(other))?.focus({ preventScroll: true })
+  }, [value])
+  const n = value.length
+  const change = (v: SectionKey[], say: string, focus?: typeof next.current) => {
+    next.current = focus ?? null
+    // Cleared first, so the same words said twice (a swap undone) are announced again.
+    setSaid('')
+    requestAnimationFrame(() => setSaid(say))
+    onChange(v)
+  }
+  const move = (i: number, d: -1 | 1) => {
+    const v = [...value]
+    ;[v[i], v[i + d]] = [v[i + d], v[i]]
+    change(v, `${pageName(value[i])}, tab ${i + d + 1} of ${n}.`, { i: i + d, act: d < 0 ? 'up' : 'down' })
+  }
+  const remove = (i: number) => change(value.filter((_, j) => j !== i), `${pageName(value[i])} removed.`, { i: Math.min(i, n - 2), act: 'remove' })
+  const set = (i: number, k: SectionKey) => {
+    const j = value.indexOf(k)
+    const v = [...value]
+    if (j >= 0) v[j] = value[i]
+    v[i] = k
+    change(v, j >= 0 ? `${pageName(k)} and ${pageName(value[i])} swapped.` : `${pageName(k)}, tab ${i + 1} of ${n}.`)
+  }
+  const unused = SECTIONS.filter((s) => !value.includes(s.key))
+  return (
+    <div className="flex w-full flex-col gap-2 md:w-[260px]">
+      {/* The bar itself, in its own short names; the list below says the same to a screen reader. */}
+      <div aria-hidden className="grid h-8 border border-ff-line bg-ff-panel" style={{ gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))` }}>
+        {value.map((k, i) => (
+          <span key={k} className={cx('flex min-w-0 items-center justify-center border-ff-line px-0.5 text-[11px] text-ff-text2', i > 0 && 'border-l')}>
+            <span className="truncate">{SECTIONS.find((s) => s.key === k)?.short}</span>
+          </span>
+        ))}
+      </div>
+      <ol ref={list} aria-label="Tabs, left to right" className="flex flex-col gap-1">
+        {value.map((k, i) => {
+          const name = pageName(k)
+          return (
+            <li key={i} data-tab-slot={i} className="flex min-w-0">
+              <Dropdown
+                label={`Tab ${i + 1} of ${n}`}
+                value={k}
+                onChange={(v) => set(i, v as SectionKey)}
+                options={SECTIONS.map((s) => ({ value: s.key, label: s.label }))}
+                className="flex-1"
+                buttonClassName="max-md:!h-10"
+                menuClassName="md:min-w-[180px]"
+              />
+              <button type="button" data-act="up" disabled={i === 0} onClick={() => move(i, -1)} aria-label={`Move ${name} up`} title="Move up" className={SLOT_BUTTON}>
+                <MoveIcon dir="up" size={12} />
+              </button>
+              <button type="button" data-act="down" disabled={i === n - 1} onClick={() => move(i, 1)} aria-label={`Move ${name} down`} title="Move down" className={SLOT_BUTTON}>
+                <MoveIcon dir="down" size={12} />
+              </button>
+              <button type="button" data-act="remove" disabled={n <= TAB_BAR_MIN} onClick={() => remove(i)} aria-label={`Remove ${name}`} title="Remove" className={SLOT_BUTTON}>
+                <CloseIcon size={10} />
+              </button>
+            </li>
+          )
+        })}
+      </ol>
+      {n < TAB_BAR_MAX && (
+        <Dropdown
+          label="Add a tab"
+          value=""
+          onChange={(v) => change([...value, v as SectionKey], `${pageName(v as SectionKey)} added, tab ${n + 1} of ${n + 1}.`, { i: n, act: 'page' })}
+          options={unused.map((s) => ({ value: s.key, label: s.label }))}
+          buttonClassName="transition-colors flex h-8 items-center gap-2 border border-ff-line bg-ff-panel px-2.5 text-[12.5px] text-ff-text2 hover:border-ff-line2 hover:bg-ff-raised hover:text-ff-text max-md:h-10"
+          menuClassName="md:min-w-[180px]"
+          renderButton={() => (
+            <>
+              <AddIcon size={12} />
+              Add tab
+            </>
+          )}
+        />
+      )}
+      <p role="status" className="sr-only">
+        {said}
+      </p>
+    </div>
+  )
+}
+
 const AppearancePane = ({ prefs, update }: SettingsProps) => {
   const theme = themeById(prefs.theme)
   const only = onlyMode(theme)
@@ -237,6 +345,9 @@ const AppearancePane = ({ prefs, update }: SettingsProps) => {
             { key: 'comfortable', label: 'Comfortable' },
           ]}
         />
+      </Row>
+      <Row label="Phone tab bar" hint="Two to five pages along the foot of a phone screen. Every page stays in the menu." stack top>
+        <TabBarSlots value={prefs.tabs} onChange={(tabs) => update({ tabs })} />
       </Row>
     </Section>
   )
