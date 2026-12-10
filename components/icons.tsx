@@ -85,6 +85,14 @@ export const PanelIcon = ({ className, size = 16, open }: { className?: string; 
   </svg>
 )
 
+/** The playoffs: two lines of a bracket joining into the one that goes on, to a square for the winner. */
+export const BracketIcon = ({ className, size }: { className?: string; size?: number }) => (
+  <Svg className={className} size={size}>
+    <path d="M1.5 3.5h4v7h-4M5.5 7h4" />
+    <rect x="9.5" y="5.5" width="3" height="3" />
+  </Svg>
+)
+
 /** An insight: a bulb cut in facets, on a neck and a base rule, with the filament rising into it. */
 export const BulbIcon = ({ className, size }: { className?: string; size?: number }) => (
   <Svg className={className} size={size}>
@@ -161,10 +169,13 @@ export const CloverIcon = ({ className, size = 12 }: { className?: string; size?
   </svg>
 )
 
-/** Settings: an eight-tooth gear with flat tips around an open hub. */
+/**
+ * Settings: a six-tooth gear around an open hub, on HistoryIcon's grid and stroke (1px, square caps, mitred corners),
+ * its top tooth on the vertical axis, flat tips and straight flanks so it stays sharp at 14px.
+ */
 export const GearIcon = ({ className, size = 14 }: { className?: string; size?: number }) => (
-  <svg aria-hidden width={size} height={size} viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1" strokeLinejoin="miter" className={cx('shrink-0', className)}>
-    <path d="M5.64 2.61L5.81 1.12L8.19 1.12L8.36 2.61L9.15 2.93L10.32 2L12 3.68L11.07 4.85L11.39 5.64L12.88 5.81L12.88 8.19L11.39 8.36L11.07 9.15L12 10.32L10.32 12L9.15 11.07L8.36 11.39L8.19 12.88L5.81 12.88L5.64 11.39L4.85 11.07L3.68 12L2 10.32L2.93 9.15L2.61 8.36L1.12 8.19L1.12 5.81L2.61 5.64L2.93 4.85L2 3.68L3.68 2L4.85 2.93Z" />
+  <svg aria-hidden width={size} height={size} viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1" strokeLinecap="square" strokeLinejoin="miter" className={cx('shrink-0', className)}>
+    <path d="M5.55 2.74L6 1.08h2l.45 1.66 1.51.87 1.66-.43 1 1.73-1.21 1.22v1.74l1.21 1.22-1 1.73-1.66-.43-1.51.87L8 12.92H6l-.45-1.66-1.51-.87-1.66.43-1-1.73 1.21-1.22V6.13L1.38 4.91l1-1.73 1.66.43Z" />
     <circle cx="7" cy="7" r="1.75" />
   </svg>
 )

@@ -41,8 +41,6 @@ export const FAAB_TRADE_CAP = 1.5
 /** A FAAB dollar in a trade is optionality, not a player: it counts at this share of what it buys on waivers. */
 const FAAB_TRADE_SHARE = 0.6
 
-const signed = (x: number) => `${x >= 0 ? '+' : '−'}${Math.abs(x).toFixed(1)}`
-
 const quantile = (xs: number[], q: number) => {
   if (!xs.length) return 0
   const s = [...xs].sort((a, b) => a - b)
@@ -124,7 +122,21 @@ export type BidAdvice = {
  * shows a rush on him). Bid the lower, never more than one dollar over the
  * richest other team (any of them can claim him), and never more than you have.
  */
-export const suggestBid = (f: Faab, me: number, input: { gain: number; value: number; trending: number; pos: string }): BidAdvice => {
+export const suggestBid = (
+  f: Faab,
+  me: number,
+  input: {
+    gain: number
+    value: number
+    trending: number
+    pos: string
+    /**
+     * Playoff mode: the weeks you still play. FAAB is worth nothing after the final, so money is for winning these: a
+     * starter-grade add gets what it takes to win him, up to an even share of your money for each week left.
+     */
+    playoffWeeks?: number
+  },
+): BidAdvice => {
   const reasons: BidAdvice['reasons'] = []
   const mine = f.remaining[me] ?? 0
   const rich = Math.max(0, ...Object.entries(f.remaining).map(([r, left]) => (Number(r) === me ? 0 : left)))
@@ -147,17 +159,28 @@ export const suggestBid = (f: Faab, me: number, input: { gain: number; value: nu
   const low = Math.max(minBid, Math.round(market * 0.8))
   const high = Math.max(low, Math.round(market * 1.25))
 
+  // The playoffs: a dollar kept past the final buys nothing. A real upgrade gets what wins him outright, up to an even
+  // share of your money for each week you still play; anything smaller gets the minimum.
+  if (input.playoffWeeks != null && !streamer && !broke) {
+    const real = input.gain >= 0.75
+    const share = Math.max(minBid, Math.ceil(mine / Math.max(1, input.playoffWeeks)))
+    const pb = real ? Math.min(mine, Math.max(minBid, Math.min(rich + 1, share))) : Math.min(mine, minBid)
+    const r: BidAdvice['reasons'] = [{ text: real ? 'FAAB is worth nothing after the final: spend it to win now' : 'Too small a gain to spend on', tone: real ? 'pos' : 'neutral' }]
+    if (real && pb === rich + 1) r.push({ text: `$${pb} beats every other team`, tone: 'pos' })
+    return { bid: pb, low: Math.min(low, pb), high: Math.max(high, pb), tier, reasons: r }
+  }
+
   if (broke)
     reasons.push({ text: minBid ? `You have $${mine} left, under the league's $${minBid} minimum bid` : 'You have no FAAB left, so only a $0 bid is possible', tone: 'neg' })
   if (streamer) {
     reasons.push({ text: 'Kickers and defenses change hands weekly: bid the minimum', tone: 'neutral' })
     return { bid, low: Math.min(mine, minBid), high: Math.max(Math.min(mine, minBid), bid), tier, reasons }
   }
-  if (f.going.n) reasons.push({ text: `League pays $${low}–${high} for ${signed(input.value)}/wk of value (${f.going.n} winning bids, ${f.going.source})`, tone: 'neutral' })
-  reasons.push({ text: `Worth about $${Math.round(worth)} to you: ${signed(input.gain)} pts/wk`, tone: input.gain >= 0.75 ? 'pos' : 'neutral' })
-  if (rush > 1) reasons.push({ text: `${input.trending.toLocaleString()} Sleeper adds in the last day; expect competition`, tone: 'warn' })
-  if (rich + 1 < Math.min(worth, market * 1.1) && rich + 1 <= mine) reasons.push({ text: `No other team has more than $${rich}, so $${rich + 1} wins outright`, tone: 'pos' })
-  if (f.weeksLeft <= 3) reasons.push({ text: `${f.weeksLeft} regular-season weeks left: spend it now`, tone: 'warn' })
+  if (f.going.n) reasons.push({ text: `League pays $${low}–${high} for players like him`, tone: 'neutral' })
+  reasons.push({ text: `${input.gain >= 2 ? 'A clear upgrade' : input.gain >= 0.75 ? 'A real upgrade' : 'A small upgrade'} for you, worth about $${Math.round(worth)}`, tone: input.gain >= 0.75 ? 'pos' : 'neutral' })
+  if (rush > 1) reasons.push({ text: 'A hot add: expect competition', tone: 'warn' })
+  if (rich + 1 < Math.min(worth, market * 1.1) && rich + 1 <= mine) reasons.push({ text: `$${rich + 1} wins outright: no rival has more`, tone: 'pos' })
+  if (f.weeksLeft <= 3) reasons.push({ text: 'Late in the season: spend it now', tone: 'warn' })
   if (bid >= mine && mine > 0 && !broke) reasons.push({ text: `Uses all of your $${mine}`, tone: 'neg' })
   return { bid, low, high, tier, reasons }
 }

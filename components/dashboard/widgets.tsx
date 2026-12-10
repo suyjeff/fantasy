@@ -11,6 +11,10 @@ import AdjustControl from '../AdjustControl'
 import LinesBlock from '../LinesBlock'
 import { describeNote } from '../ContextNotes'
 import { useFantasy, useTradeRead } from '../FantasyContext'
+import { useOneGame } from '../useOneGame'
+import { usePlayoffs, type Playoffs } from '../usePlayoffs'
+import { onPath } from '../../lib/bracket'
+import { isPlayoffMode } from '../../lib/playoffMode'
 import { LineupDuel, useMatchups, type MatchupHead, type SlotSource } from '../matchup'
 import FreeAgentPick, { FreeAgentName } from '../FreeAgentPick'
 import TeamName from '../TeamName'
@@ -192,6 +196,8 @@ const Scoreboard = ({ sel, select }: WidgetProps) => {
 const Odds = ({ sel, select }: WidgetProps) => {
   const { models, analysis } = useFantasy()
   const f = models.forecast
+  const po = usePlayoffs()
+  if (po.phase === 'playoffs' || po.phase === 'done') return <BracketOdds po={po} sel={sel} select={select} />
   if (!f) return <NoForecast />
   const rows = [...f.ratings].sort((a, b) => f.sim[b.rosterId].title - f.sim[a.rosterId].title || f.sim[b.rosterId].playoffs - f.sim[a.rosterId].playoffs)
   const maxTitle = Math.max(0.01, ...rows.map((r) => f.sim[r.rosterId].title))
@@ -234,6 +240,64 @@ const Odds = ({ sel, select }: WidgetProps) => {
   )
 }
 
+/** Your playoff week without a game: a bye, out of it, or the season over. */
+const PlayoffNoGame = ({ po }: { po: Playoffs }) => {
+  const { go } = useFantasy()
+  const m = po.mine
+  const st = m.kind === 'in' || m.kind === 'missed' ? m.standing : null
+  const name = po.winners?.rounds[st && st.kind !== 'won' && st.kind !== 'absent' ? st.round : po.round]?.name.toLowerCase() ?? 'playoffs'
+  const title =
+    po.phase === 'done' ? 'Season over' : st?.kind === 'alive' && st.bye ? 'Bye this week' : st?.kind === 'out' ? `Out in the ${name}` : m.kind === 'missed' ? 'Out of the playoffs' : 'No game this week'
+  return (
+    <Empty title={title}>
+      <button type="button" onClick={() => go('playoffs', 'bracket')} className="text-ff-text2 underline-offset-2 hover:underline">
+        See the bracket
+      </button>
+    </Empty>
+  )
+}
+
+/** In the playoffs: everyone still in it, by title odds from the bracket as it stands; then the teams that are out. */
+const BracketOdds = ({ po, sel, select }: { po: Playoffs } & Pick<WidgetProps, 'sel' | 'select'>) => {
+  const { analysis } = useFantasy()
+  const w = po.winners
+  if (!w) return <NoForecast />
+  const next = Math.min(po.round + 1, w.rounds.length - 1)
+  const rows = Object.keys(w.seeds)
+    .map(Number)
+    .sort((a, b) => (po.title(b) ?? 0) - (po.title(a) ?? 0) || w.seeds[a] - w.seeds[b])
+  const max = Math.max(0.01, ...rows.map((t) => po.title(t) ?? 0))
+  return (
+    <div>
+      <Th>
+        <span className="w-5 text-right">#</span>
+        <span className="flex-1">team</span>
+        {next > po.round && <span className="w-16 text-right">{w.rounds[next].name.replace('finals', 'f').replace('Quarterf', 'Quarters').replace('Semif', 'Semis').toLowerCase()}</span>}
+        <span className="ff-odds-title w-[78px] text-right">title</span>
+      </Th>
+      {rows.map((t) => {
+        const p = po.title(t) ?? 0
+        const out = w.rounds.some((r) => r.games.some((g) => onPath(g) && g.loser === t))
+        return (
+          <Row key={t} onClick={() => select({ team: t })} active={sel.team === t} label={`Follow ${analysis.teamById[t]?.name ?? 'team'}`}>
+            <span className="num w-5 text-right text-[10.5px] text-ff-muted">{w.seeds[t]}</span>
+            <span className={cx('min-w-0 flex-1', out && 'opacity-60')}>
+              <TeamTag id={t} />
+            </span>
+            {next > po.round && <span className={cx('num w-16 text-right', out ? 'text-ff-muted' : 'text-ff-text2')}>{out ? '–' : odds(po.odds?.reach[t]?.[next] ?? 0)}</span>}
+            <span className="ff-odds-title flex w-[78px] items-center justify-end gap-1.5">
+              <span className="ff-xs-hide inline-flex">
+                <Bar value={p} max={max} width={30} />
+              </span>
+              <span className={cx('num w-9 text-right', out ? 'text-ff-muted' : 'text-ff-text')}>{w.champion != null ? (w.champion === t ? '100%' : '0%') : out ? '0%' : odds(p)}</span>
+            </span>
+          </Row>
+        )
+      })}
+    </div>
+  )
+}
+
 /** Next week's lineups, side by side, from the adjusted projections. */
 const useWeekLineup = (rosterId: number | null, week: number | null) => {
   const { data, analysis } = useFantasy()
@@ -259,19 +323,28 @@ const Matchup = ({ select }: WidgetProps) => {
   const { models, analysis, data, openMatchup } = useFantasy()
   const f = models.forecast
   const me = analysis.myRosterId
-  const game = f?.nextWeek.find((g) => g.a === me || g.b === me)
+  const { read, week: slateWeek, slate } = useMatchups()
+  // In the playoffs the forecast has no regular-season week ahead: this week's game is the slate's (a bye or an
+  // elimination leaves none).
+  const onSlate = slate.matchups.find((m) => m.a.rosterId === me || m.b.rosterId === me)
+  const playoffs = isPlayoffMode(data)
+  // In playoff mode only this week's bracket game counts: a regular-season game the forecast still has is not it.
+  const game =
+    (playoffs ? undefined : f?.nextWeek.find((g) => g.a === me || g.b === me)) ??
+    (onSlate && data.playoffWeeks.includes(slateWeek) ? { week: slateWeek, a: onSlate.a.rosterId, b: onSlate.b.rosterId, muA: onSlate.a.mu, muB: onSlate.b.mu, pA: onSlate.pA } : undefined)
+  const po = usePlayoffs()
+  const sigma = f?.sigma ?? models.forecastInput.sigmaFallback
   const flip = game && game.b === me
   const mine = game ? (flip ? game.b : game.a) : null
   const opp = game ? (flip ? game.a : game.b) : null
   const left = useWeekLineup(mine, game?.week ?? null)
   const right = useWeekLineup(opp, game?.week ?? null)
   const unset = useUnsetLineups(game?.week ?? null)
-  const { read, week: slateWeek } = useMatchups()
-  if (!f || !game || mine == null || opp == null) return <NoForecast />
+  if (!game || mine == null || opp == null) return playoffs || data.playoffWeeks.includes(slateWeek) ? <PlayoffNoGame po={po} /> : <NoForecast />
   const now = slateWeek === game.week ? read(mine, opp) : null
   // Without a slate for the week, the forecast stands in: the model's expectation, its best lineups at Sleeper's projections.
   const p = flip ? 1 - game.pA : game.pA
-  const side = (rosterId: number, mu: number): SlateSide => ({ rosterId, mu, sd: f.sigma, banked: 0, left: 0, starters: [] })
+  const side = (rosterId: number, mu: number): SlateSide => ({ rosterId, mu, sd: sigma, banked: 0, left: 0, starters: [] })
   const forecast: MatchupHead & SlotSource = {
     a: side(mine, flip ? game.muB : game.muA),
     b: side(opp, flip ? game.muA : game.muB),
@@ -281,7 +354,7 @@ const Matchup = ({ select }: WidgetProps) => {
     kindB: 'proj',
     countA: { final: 0, live: 0, left: 0 },
     countB: { final: 0, live: 0, left: 0 },
-    close: Math.abs(game.muA - game.muB) < Math.max(8, f.sigma * 0.5),
+    close: Math.abs(game.muA - game.muB) < Math.max(8, sigma * 0.5),
     rows: (left ?? []).map((s, i) => {
       const them = right?.[i]
       const proj = (pts: number) => ({ value: pts, kind: 'proj' as const, expect: pts, proj: pts })
@@ -383,7 +456,20 @@ const TradeIdeas = () => {
 const Lineup = ({ sel, select }: WidgetProps) => {
   const { models, analysis, data } = useFantasy()
   const week = models.forecast?.nextWeek[0]?.week ?? data.horizon[0]?.week ?? null
-  const rows = useWeekLineup(analysis.myRosterId, week)
+  const best = useWeekLineup(analysis.myRosterId, week)
+  // Playoff mode: the lineup likeliest to win this one game, where it differs from the one that projects the most.
+  const one = useOneGame()
+  // Its lineup is read from the slate's projections, so it is taken whole, slot by slot: no one shows twice.
+  const ptsAt = week != null ? (data.projectionsByWeek[week] ?? data.horizon.find((x) => x.week === week)?.pts) : undefined
+  const rows =
+    best && one && one.week === week && one.calls.length
+      ? best.map((r, i) => {
+          const id = one.lineup[i] ?? null
+          if (id === r.id) return r
+          const c = one.calls.find((x) => x.slot === i && x.start === id)
+          return { ...r, id, pts: id ? (best.find((x) => x.id === id)?.pts ?? ptsAt?.[id] ?? 0) : 0, lean: c?.kind }
+        })
+      : best
   if (!rows) return <NoForecast />
   return (
     <div>
@@ -396,7 +482,7 @@ const Lineup = ({ sel, select }: WidgetProps) => {
       {rows.map((r, i) => (
         <Row key={i} onClick={r.id ? () => select({ player: r.id! }) : undefined} active={!!r.id && sel.player === r.id} label={r.id ? `Follow ${data.players[r.id]?.name ?? 'player'}` : undefined}>
           <span className="w-9 font-mono text-[10.5px] text-ff-muted">{r.slot}</span>
-          <span className="min-w-0 flex-1">{r.id ? <PlayerName player={data.players[r.id]} id={r.id} size={18} avatar={false} /> : <FreeAgentPick eligible={r.eligible} week={week} size={18} avatar={false} />}</span>
+          <span className="min-w-0 flex-1">{r.id ? <PlayerName player={data.players[r.id]} id={r.id} size={18} avatar={false} sub={'lean' in r && r.lean ? `for the ${r.lean}` : undefined} /> : <FreeAgentPick eligible={r.eligible} week={week} size={18} avatar={false} />}</span>
           {/* A waiver-filled slot's number is the model's replacement estimate, not anyone's Sleeper projection. */}
           <span className="w-12 text-right">
             {r.id ? (

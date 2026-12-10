@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react'
 import type { Analysis } from '../../lib/analysis'
 import { waiverTargets } from '../../lib/search'
 import { dropCandidates } from '../../lib/moves'
+import { myPlayoffs } from '../../lib/playoffMode'
 import type { LeagueData } from '../../lib/useLeagueData'
 import {
   impliedTotals,
@@ -83,13 +84,17 @@ const WaiversView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysi
   const [pos, setPos] = useState<StreamPos>(positions[positions.length - 1] ?? 'DEF')
   // A phone gets the top of each long table, and asks for more; a new position starts the streamers over.
   const streamCap = usePhoneCap(12, pos)
+  // Playoff mode: only the weeks you still play count (a bye week, or any week once you're out, buys you nothing).
+  const pm = useMemo(() => myPlayoffs(data, analysis.myRosterId), [data, analysis.myRosterId])
+  const bracketWeeks = pm.on && pm.alive === true && pm.weeks.length ? pm.weeks : null
   const weeks = useMemo(
     () =>
       data.horizon
         .map((h) => h.week)
         .filter((w) => !data.playoffWeeks.length || w <= Math.max(...data.playoffWeeks))
+        .filter((w) => !bracketWeeks || bracketWeeks.includes(w))
         .slice(0, AHEAD),
-    [data.horizon, data.playoffWeeks],
+    [data.horizon, data.playoffWeeks, bracketWeeks],
   )
   const [picked, setWeek] = useState<number | null>(null)
   // The weeks roll over on a refresh; a pick that has passed falls back to the coming week.
@@ -158,8 +163,8 @@ const WaiversView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysi
   // projection, not just the top of the pool: the browser's "For you" column reads a blank as "would not start", so
   // it must be one. The cheap screen drops nearly all of them first, so the whole pool costs a few milliseconds.
   const adds = useMemo(
-    () => ((tab === 'available' || tab === 'moves') && me ? waiverTargets(data, analysis, { pool: Infinity, limit: Infinity }) : []),
-    [tab, me, data, analysis],
+    () => ((tab === 'available' || tab === 'moves') && me ? waiverTargets(data, analysis, { pool: Infinity, limit: Infinity, weeks: bracketWeeks ?? undefined }) : []),
+    [tab, me, data, analysis, bracketWeeks],
   )
   const gains = useMemo(() => Object.fromEntries(adds.map((t) => [t.id, t.add])) as Record<string, number>, [adds])
   const trending = useMemo(() => Object.fromEntries(data.trending.map((t) => [t.player_id, t.count])), [data.trending])
@@ -293,13 +298,13 @@ const WaiversView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysi
 
         {me && (
           <TabSection id="moves" active={tab === 'moves'}>
-            <WaiverMoves data={data} analysis={analysis} adds={adds} trending={trending} drops={drops} onBrowse={() => onSub('available')} onStream={() => onSub('stream')} />
+            <WaiverMoves data={data} analysis={analysis} adds={adds} trending={trending} drops={drops} playoffWeeks={bracketWeeks} onBrowse={() => onSub('available')} onStream={() => onSub('stream')} />
           </TabSection>
         )}
 
         {me && (
           <TabSection id="available" active={tab === 'available'}>
-            <FreeAgentBrowser data={data} analysis={analysis} gains={gains} trending={trending} />
+            <FreeAgentBrowser data={data} analysis={analysis} gains={gains} trending={trending} playoffWeeks={bracketWeeks} />
           </TabSection>
         )}
 

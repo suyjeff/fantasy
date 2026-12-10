@@ -31,6 +31,10 @@ export type FantasyCtx = {
   openTradeFor: (id: string, owner: number) => void
   /** Open your playoff paths (components/PlayoffPaths). */
   openPaths?: () => void
+  /** Open a playoff bracket game (components/playoffs/BracketSheets). */
+  openBracket?: (side: 'winners' | 'losers', id: number) => void
+  /** Open a playoff round's recap. */
+  openRecap?: (round: number) => void
   /** Your grades of suggested trades and what they teach the trade read (see lib/grades). */
   grades: {
     all: Grades

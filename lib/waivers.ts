@@ -302,32 +302,32 @@ export const mostWords = (rank: number, n: number) => {
 }
 
 /**
- * Why a player is on the list, as whole sentences with a tone each: the
- * signals that stand out (top or bottom third of the league), strongest first.
+ * Why a player is on the list: the signals that stand out (top or bottom third of the league), strongest first, each
+ * an assessment with at most one number. Middling signals say nothing and are left out.
  */
 export const streamReasons = (r: StreamRow, pos: StreamPos, teamCount = 32): StreamReason[] => {
   const out: StreamReason[] = []
   const third = teamCount / 3
-  const src = (t: TeamTotal) => (t.source === 'market' ? 'from betting lines' : 'from Sleeper, on the Vegas line')
+  const pts = (t: TeamTotal) => t.pts.toFixed(1)
   if (pos === 'DEF') {
-    if (r.oppTotal)
-      out.push({ text: `${r.opp} is projected to score ${r.oppTotal.pts.toFixed(1)} (${src(r.oppTotal)})`, tone: r.oppTotal.pts <= 19 ? 'pos' : r.oppTotal.pts >= 25 ? 'neg' : 'neutral' })
-    if (r.matchup && r.matchup.rank <= third) out.push({ text: `Good matchup: ${r.opp} gives up ${r.matchup.ppg.toFixed(1)} fantasy pts a game to defenses, ${mostWords(r.matchup.rank, teamCount)}`, tone: 'pos' })
-    if (r.matchup && r.matchup.rank > teamCount - third) out.push({ text: `Tough draw: ${r.opp} protects the ball, ${mostWords(r.matchup.rank, teamCount)} pts allowed to defenses`, tone: 'neg' })
-    if ((r.stats.sack ?? 0) >= 2.8) out.push({ text: `${r.stats.sack.toFixed(1)} sacks projected`, tone: 'pos' })
+    if (r.oppTotal && r.oppTotal.pts <= 19) out.push({ text: `Weak offense across: ${r.opp} projects ${pts(r.oppTotal)}`, tone: 'pos' })
+    if (r.oppTotal && r.oppTotal.pts >= 25) out.push({ text: `Strong offense across: ${r.opp} projects ${pts(r.oppTotal)}`, tone: 'neg' })
+    if (r.matchup && r.matchup.rank <= third) out.push({ text: `Mistake-prone: ${r.opp} gives defenses ${mostWords(r.matchup.rank, teamCount)} points`, tone: 'pos' })
+    if (r.matchup && r.matchup.rank > teamCount - third) out.push({ text: `Careful offense: ${r.opp} gives defenses ${mostWords(r.matchup.rank, teamCount)} points`, tone: 'neg' })
+    if ((r.stats.sack ?? 0) >= 2.8) out.push({ text: `Sack upside (${r.stats.sack.toFixed(1)} projected)`, tone: 'pos' })
     const takeaways = (r.stats.int ?? 0) + (r.stats.fum_rec ?? 0)
-    if (takeaways >= 1.3) out.push({ text: `${takeaways.toFixed(1)} takeaways projected`, tone: 'pos' })
+    if (takeaways >= 1.3) out.push({ text: `Takeaway upside (${takeaways.toFixed(1)} projected)`, tone: 'pos' })
   } else {
-    if (r.teamTotal) out.push({ text: `His team projects ${r.teamTotal.pts.toFixed(1)} points (${src(r.teamTotal)})`, tone: r.teamTotal.pts >= 26 ? 'pos' : r.teamTotal.pts <= 19 ? 'neg' : 'neutral' })
-    if (r.matchup && r.matchup.rank <= third) out.push({ text: `Good matchup: ${r.opp} allows ${r.matchup.ppg.toFixed(1)} pts a game to ${pos}s, ${mostWords(r.matchup.rank, teamCount)}`, tone: 'pos' })
-    if (r.matchup && r.matchup.rank > teamCount - third) out.push({ text: `Tough draw: ${r.opp} allows ${mostWords(r.matchup.rank, teamCount)} pts to ${pos}s (${r.matchup.ppg.toFixed(1)} a game)`, tone: 'neg' })
-    if (pos === 'QB' && (r.stats.rush_yd ?? 0) >= 25) out.push({ text: `${Math.round(r.stats.rush_yd)} rushing yards projected: a floor most QBs lack`, tone: 'pos' })
-    if (pos === 'K' && (r.stats.fga ?? 0) >= 2.2) out.push({ text: `${r.stats.fga.toFixed(1)} field-goal tries projected`, tone: 'pos' })
-    if (pos === 'RB' && (r.stats.rush_att ?? 0) >= 12) out.push({ text: `${Math.round(r.stats.rush_att)} carries projected: a real share of the backfield`, tone: 'pos' })
-    if ((pos === 'WR' || pos === 'TE' || pos === 'RB') && (r.stats.rec_tgt ?? 0) >= 5) out.push({ text: `${r.stats.rec_tgt.toFixed(1)} targets projected`, tone: 'pos' })
+    if (r.teamTotal && r.teamTotal.pts >= 26) out.push({ text: `High-scoring offense (${pts(r.teamTotal)} implied)`, tone: 'pos' })
+    if (r.teamTotal && r.teamTotal.pts <= 19) out.push({ text: `Low-scoring offense (${pts(r.teamTotal)} implied)`, tone: 'neg' })
+    if (r.matchup && r.matchup.rank <= third) out.push({ text: `Soft matchup: ${r.opp} allows ${mostWords(r.matchup.rank, teamCount)} ${pos} points`, tone: 'pos' })
+    if (r.matchup && r.matchup.rank > teamCount - third) out.push({ text: `Tough matchup: ${r.opp} allows ${mostWords(r.matchup.rank, teamCount)} ${pos} points`, tone: 'neg' })
+    if (pos === 'QB' && (r.stats.rush_yd ?? 0) >= 25) out.push({ text: `Rushing floor (${Math.round(r.stats.rush_yd)} yds projected)`, tone: 'pos' })
+    if (pos === 'K' && (r.stats.fga ?? 0) >= 2.2) out.push({ text: `Plenty of kicks (${r.stats.fga.toFixed(1)} FG tries)`, tone: 'pos' })
+    if (pos === 'RB' && (r.stats.rush_att ?? 0) >= 12) out.push({ text: `Real share of the backfield (${Math.round(r.stats.rush_att)} carries)`, tone: 'pos' })
+    if ((pos === 'WR' || pos === 'TE' || pos === 'RB') && (r.stats.rec_tgt ?? 0) >= 5) out.push({ text: `Steady targets (${r.stats.rec_tgt.toFixed(1)} projected)`, tone: 'pos' })
   }
-  if (r.home === true) out.push({ text: 'Home game', tone: 'neutral' })
-  if (r.trending >= 500) out.push({ text: `${r.trending.toLocaleString()} Sleeper adds in the last day`, tone: r.trending >= 5000 ? 'warn' : 'neutral' })
+  if (r.trending >= 500) out.push({ text: r.trending >= 5000 ? `Hot add: ${r.trending.toLocaleString()} today` : `Picking up adds (${r.trending.toLocaleString()} today)`, tone: r.trending >= 5000 ? 'warn' : 'neutral' })
   return out
 }
 
@@ -347,9 +347,22 @@ export type PlanTarget = { id: string; add: number; slot: string | null }
 export const STARTS_FOR_YOU = 0.3
 
 export type PlanUpgrade = { id: string; pos: string; gain: number; slot: string | null; drop: string | null; alts: PlanTarget[] }
-export type PlanStream = { id: string; pos: string; proj: number; gain: number; vs: string | null; drop: string | null; alts: { id: string; proj: number }[] }
+export type PlanStream = {
+  id: string
+  pos: string
+  proj: number
+  gain: number
+  vs: string | null
+  drop: string | null
+  alts: { id: string; proj: number }[]
+  /** The week streamed (in the playoffs, your next game, which may not be the coming week). */
+  week?: number
+  /** Playoffs: his projection in each of your later playoff weeks, to hold him through them. */
+  later?: { week: number; proj: number }[]
+}
 export type PlanStash = { id: string; pos: string; value: number; trend: number }
-export type PlanHandcuff = { id: string; starter: string; value: number }
+/** `risk`: the starter he backs up may miss this week (questionable or worse). */
+export type PlanHandcuff = { id: string; starter: string; value: number; risk?: boolean }
 export type WaiverPlan = { upgrades: PlanUpgrade[]; streams: PlanStream[]; stashes: PlanStash[]; handcuffs: PlanHandcuff[] }
 
 export const planWaivers = (input: {
@@ -372,9 +385,17 @@ export const planWaivers = (input: {
   startable: string[]
   starts: Record<string, number>
   limits?: { upgrades?: number; perPos?: number; stashes?: number; handcuffs?: number }
+  /**
+   * Playoff mode: the weeks you still play, each week's projections, and each player's chance to play this week.
+   * Streams target your next game and show the later ones; every back you start gets his handcuff, the ones whose
+   * starter may sit first; a stash needs a later week to be for.
+   */
+  playoff?: { weeks: number[]; weekPtsBy: Record<number, Record<string, number>>; play: Record<string, number> }
 }): WaiverPlan => {
-  const { targets, players, rosteredBy, myPlayers, weekPts, perWeek, value, trending } = input
-  const lim = { upgrades: 6, perPos: 2, stashes: 6, handcuffs: 4, ...input.limits }
+  const { targets, players, rosteredBy, myPlayers, perWeek, value, trending, playoff } = input
+  const streamWeek = playoff?.weeks[0]
+  const weekPts = playoff && streamWeek != null ? (playoff.weekPtsBy[streamWeek] ?? input.weekPts) : input.weekPts
+  const lim = { upgrades: 6, perPos: 2, stashes: playoff && playoff.weeks.length < 2 ? 0 : 6, handcuffs: playoff ? 6 : 4, ...input.limits }
   const used = new Set<string>()
   const cut = new Set<string>()
   const posOf = (id: string) => players[id]?.pos ?? ''
@@ -426,12 +447,13 @@ export const planWaivers = (input: {
     // Streaming a kicker or defense swaps yours out; a quarterback or tight end stream costs a bench spot.
     const drop = dropFor(pos)
     if (drop) cut.add(drop)
-    streams.push({ id: top, pos, proj: weekPts[top], gain, vs, drop, alts: free.slice(1, 3).map((id) => ({ id, proj: weekPts[id] })) })
+    const later = playoff ? playoff.weeks.slice(1).map((w) => ({ week: w, proj: playoff.weekPtsBy[w]?.[top] ?? 0 })) : undefined
+    streams.push({ id: top, pos, proj: weekPts[top], gain, vs, drop, alts: free.slice(1, 3).map((id) => ({ id, proj: weekPts[id] })), ...(playoff ? { week: streamWeek, later } : {}) })
   }
   streams.sort((a, b) => b.gain - a.gain)
 
   // Handcuffs: the free backup on the same NFL team as each running back you start, the next man up on the depth chart.
-  const handcuffs: PlanHandcuff[] = []
+  let handcuffs: PlanHandcuff[] = []
   const starterRbs = input.myStarters.filter((id) => posOf(id) === 'RB' && players[id]?.team).sort((a, b) => (perWeek[b] ?? 0) - (perWeek[a] ?? 0))
   for (const s of starterRbs) {
     const team = players[s].team
@@ -441,9 +463,12 @@ export const planWaivers = (input: {
       .sort((a, b) => (a.depth ?? 99) - (b.depth ?? 99) || (perWeek[b.id] ?? 0) - (perWeek[a.id] ?? 0))[0]
     if (!backup) continue
     used.add(backup.id)
-    handcuffs.push({ id: backup.id, starter: s, value: value[backup.id] ?? 0 })
-    if (handcuffs.length >= lim.handcuffs) break
+    handcuffs.push({ id: backup.id, starter: s, value: value[backup.id] ?? 0, ...(playoff ? { risk: (playoff.play[s] ?? 1) < 0.85 } : {}) })
   }
+  // In the playoffs a starter who may sit is the one to insure first; the limit cuts after that.
+  if (playoff) handcuffs.sort((a, b) => Number(!!b.risk) - Number(!!a.risk))
+  for (const h of handcuffs.slice(lim.handcuffs)) used.delete(h.id)
+  handcuffs = handcuffs.slice(0, lim.handcuffs)
 
   // Stashes: the most rest-of-season value left on the wire among players who would not start for you now, with a
   // nudge for the ones the rest of Sleeper is grabbing. One who would start, but missed the upgrades for their limits,

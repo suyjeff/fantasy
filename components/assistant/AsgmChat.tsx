@@ -708,7 +708,7 @@ const Composer = ({ variant, autoFocus, over }: { variant: ChatVariant; autoFocu
   const ctx = s.context
   return (
     <form
-      className={cx('asgm-composer shrink-0 bg-ff-panel px-3 pb-2.5 pt-2.5', over && 'is-over', variant === 'sheet' && 'pb-[max(10px,env(safe-area-inset-bottom))]', variant === 'page' && 'md:px-5')}
+      className={cx('asgm-composer shrink-0 bg-ff-panel px-3 pb-2.5 pt-2.5', over && 'is-over', variant === 'sheet' && 'pb-[max(14px,calc(env(safe-area-inset-bottom)-var(--ff-rd-inset)))]', variant === 'page' && 'md:px-5')}
       onSubmit={(e) => {
         e.preventDefault()
         submit()

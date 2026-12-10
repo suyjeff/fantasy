@@ -7,7 +7,7 @@ import { planWaivers, type PlanTarget } from '../../lib/waivers'
 import { contextReasons } from '../ContextNotes'
 import { useFantasy } from '../FantasyContext'
 import PlayerName from '../PlayerName'
-import { Badge, Button, Empty, N, Panel, Reasons, Stat, StatGrid, cx, fmt, fmtSigned, usePhone, type Reason } from '../ui'
+import { Badge, Button, Empty, N, Panel, Reasons, Stat, StatGrid, compact, cx, fmt, fmtSigned, usePhone, type Reason } from '../ui'
 import { Callout } from '../Callout'
 import { InsightMark } from '../InsightMark'
 import { Disclosure } from '../Disclosure'
@@ -18,8 +18,11 @@ import { ChevronIcon } from '../icons'
 const bidNote = (b: BidAdvice, min: number) =>
   b.tier === 'stream' ? 'the minimum: streamers turn over weekly' : b.low === b.high ? (b.bid <= min ? 'the league minimum' : `league pays about $${b.low}`) : `league pays $${b.low}–${b.high}`
 
+/** " · wk 17 9.4": a playoff stream's projection in your later playoff weeks, to hold him through them. */
+const laterText = (later?: { week: number; proj: number }[]) => (later?.length ? later.map((l) => ` · wk ${l.week} ${l.proj > 0 ? fmt(l.proj) : 'bye'}`).join('') : '')
+
 // Bid reasons the outcome block already says in its own words; the rest stay with the case for the move.
-const SHOWN_IN_BID = /^(League pays|Kickers and defenses)/
+const SHOWN_IN_BID = /^(League pays|Kickers and defenses|A hot add)/
 
 /**
  * One move, in four parts read top to bottom: who comes and goes, what it buys you and what to bid, why, and who
@@ -152,6 +155,7 @@ const WaiverMoves = ({
   adds,
   trending,
   drops,
+  playoffWeeks,
   onBrowse,
   onStream,
 }: {
@@ -160,6 +164,8 @@ const WaiverMoves = ({
   adds: PlanTarget[]
   trending: Record<string, number>
   drops: string[]
+  /** Playoff mode: the weeks you still play. Gains count only these, streams aim at them, and FAAB is spent on them. */
+  playoffWeeks?: number[] | null
   onBrowse: () => void
   onStream: () => void
 }) => {
@@ -168,7 +174,9 @@ const WaiverMoves = ({
   const faab = models.faab
   const me = analysis.myRosterId
   const players = data.players
-  const week = data.horizon[0]?.week ?? null
+  const po = playoffWeeks?.length ? playoffWeeks : null
+  const week = po ? po[0] : (data.horizon[0]?.week ?? null)
+  const span = po ? (po.length === 1 ? `wk ${po[0]}` : `wks ${po[0]}–${po[po.length - 1]}`) : null
 
   // Model rank at the position, by rest-of-season value, to set beside FantasyPros'.
   const modelRank = useMemo(() => {
@@ -200,8 +208,16 @@ const WaiverMoves = ({
       trending,
       startable,
       starts,
+      playoff: po
+        ? {
+            weeks: po,
+            weekPtsBy: Object.fromEntries(data.horizon.map((h) => [h.week, h.pts])),
+            // This week's chance to play, from the injury report.
+            play: Object.fromEntries(Object.entries(data.context).flatMap(([id, c]) => c.notes.flatMap((n) => (n.kind === 'status' ? [[id, n.play]] : [])))),
+          }
+        : undefined,
     })
-  }, [me, adds, players, analysis, drops, data.horizon, trending])
+  }, [me, adds, players, analysis, drops, data.horizon, data.context, trending, po])
 
   const others = useMemo(() => (me == null ? [] : analysis.teams.map((t) => t.rosterId).filter((r) => r !== me)), [analysis.teams, me])
 
@@ -212,48 +228,44 @@ const WaiverMoves = ({
     if (ecr?.posRank != null) {
       const m = modelRank[id]
       const ahead = m != null && ecr.posRank < m - 3
+      const behind = m != null && ecr.posRank > m + 3
+      const theirs = (
+        <N>
+          {pos}
+          {Math.round(ecr.posRank)}
+        </N>
+      )
+      const ours = (
+        <N>
+          {pos}
+          {m}
+        </N>
+      )
       why.push({
-        text: (
-          <>
-            Experts rank him{' '}
-            <N>
-              {pos}
-              {Math.round(ecr.posRank)}
-            </N>{' '}
-            rest of season
-            {m ? (
-              <>
-                , we rank him{' '}
-                <N>
-                  {pos}
-                  {m}
-                </N>
-              </>
-            ) : null}
-            {ahead ? '; experts like him more' : ''}
-          </>
+        text: ahead ? (
+          <>Experts like him more: {theirs} to our {ours}</>
+        ) : behind ? (
+          <>We like him more than experts: {ours} to their {theirs}</>
+        ) : (
+          <>Experts agree: {theirs}</>
         ),
         tone: ahead ? 'pos' : 'neutral',
       })
     }
     if ((trending[id] ?? 0) >= 200)
       why.push({
-        text: (
-          <>
-            <N>{trending[id].toLocaleString()}</N> Sleeper adds in the last day
-          </>
-        ),
+        text: trending[id] >= 5000 ? 'A hot add across Sleeper' : 'Picking up adds across Sleeper',
         tone: trending[id] >= 5000 ? 'warn' : 'neutral',
       })
     const rivals = others.filter((r) => analysis.needs[r]?.worstPos === pos).length
-    if (rivals) why.push({ text: `${rivals} other ${rivals === 1 ? 'team needs' : 'teams need'} a ${pos} most and may bid`, tone: 'warn' })
+    if (rivals) why.push({ text: `${rivals} ${rivals === 1 ? 'rival needs' : 'rivals need'} a ${pos} most and may bid`, tone: 'warn' })
     why.push(...contextReasons(data.context[id], players))
     if (bid) why.push(...bid.reasons.filter((r) => !SHOWN_IN_BID.test(r.text)).map((r) => ({ text: r.text, tone: r.tone })))
     return why
   }
 
   if (me == null || !plan) return null
-  const bidFor = (id: string, gain: number, pos: string) => (faab ? suggestBid(faab, me, { gain, value: analysis.market[id] ?? 0, trending: trending[id] ?? 0, pos }) : null)
+  const bidFor = (id: string, gain: number, pos: string) => (faab ? suggestBid(faab, me, { gain, value: analysis.market[id] ?? 0, trending: trending[id] ?? 0, pos, playoffWeeks: po?.length }) : null)
   const bidBlock = (b: BidAdvice | null) =>
     b && faab
       ? {
@@ -295,15 +307,18 @@ const WaiverMoves = ({
             hint={faab.going.n ? `The median winning bid in your league; the top quarter went for $${faab.going.p75} or more.` : undefined}
           />
           {!phone && <Stat label="Richest rival" value={rich ? `$${rich[1]}` : '–'} sub={rich ? (analysis.teamById[Number(rich[0])]?.name ?? '–') : '–'} />}
-          {!phone && (
-            <Stat
-              label="Weeks left"
-              value={faab.weeksLeft}
-              tone={faab.weeksLeft <= 3 ? 'warn' : undefined}
-              sub={faab.weeksLeft <= 3 ? 'spend it' : `about $${Math.round(mine / Math.max(1, faab.weeksLeft))} a week`}
-              hint="FAAB left over at the end of the season is worth nothing."
-            />
-          )}
+          {!phone &&
+            (po ? (
+              <Stat label="Weeks to play" value={po.length} tone="warn" sub="spend it" hint="FAAB is worth nothing after the final." />
+            ) : (
+              <Stat
+                label="Weeks left"
+                value={faab.weeksLeft}
+                tone={faab.weeksLeft <= 3 ? 'warn' : undefined}
+                sub={faab.weeksLeft <= 3 ? 'spend it' : `about $${Math.round(mine / Math.max(1, faab.weeksLeft))} a week`}
+                hint="FAAB left over at the end of the season is worth nothing."
+              />
+            ))}
         </StatGrid>
       )}
 
@@ -314,11 +329,7 @@ const WaiverMoves = ({
       )}
 
       {plan.upgrades.length > 0 && (
-        <Panel title="Lineup upgrades" actions={
-            <span>
-              rest of season
-            </span>
-          } pad={false}>
+        <Panel title="Lineup upgrades" actions={<span>{span ?? 'rest of season'}</span>} pad={false}>
           <ol className="divide-y divide-ff-line">
             {plan.upgrades.map((u, i) => {
               const bid = bidFor(u.id, u.gain, u.pos)
@@ -333,7 +344,7 @@ const WaiverMoves = ({
                   dropSub={u.drop ? valueText(analysis.market[u.drop] ?? 0) : undefined}
                   gain={u.gain}
                   gainUnit="pts/wk"
-                  gainNote="to your lineup, rest of season"
+                  gainNote={span ? `to your lineup, ${span}` : 'to your lineup, rest of season'}
                   bid={bidBlock(bid)}
                   why={caseFor(u.id, u.pos, bid)}
                   alts={u.alts.map((a) => ({ id: a.id, text: <N tone="pos">{fmtSigned(a.add, 1)}</N> }))}
@@ -357,7 +368,7 @@ const WaiverMoves = ({
 
       {plan.streams.length > 0 && (
         <Panel
-          title={`Streams for week ${week ?? ''}`}
+          title={`Streams for week ${plan.streams[0]?.week ?? week ?? ''}`}
           pad={false}
           actions={
             <button type="button" onClick={onStream} className="inline-flex items-center gap-1 text-ff-accent underline-offset-2 hover:underline">
@@ -394,7 +405,7 @@ const WaiverMoves = ({
                   key={s.id}
                   rank={i + 1}
                   add={s.id}
-                  addSub={opp ? `${away ? '@' : 'vs'} ${opp}` : undefined}
+                  addSub={opp ? `${away ? '@' : 'vs'} ${opp}${laterText(s.later)}` : undefined}
                   drop={s.drop}
                   dropSub={s.drop ? valueText(analysis.market[s.drop] ?? 0) : undefined}
                   gain={s.gain}
@@ -414,7 +425,7 @@ const WaiverMoves = ({
         <div className="ff-grid-gap grid items-start lg:grid-cols-2">
           {plan.stashes.length > 0 && (
             <Panel
-              title="Stash for later"
+              title={po ? 'Stash for later rounds' : 'Stash for later'}
               actions={
                 // Ranked on value with a nudge for Sleeper buzz, so the figure on each row is not the whole order.
                 <span>
@@ -427,11 +438,11 @@ const WaiverMoves = ({
                 {plan.stashes.map((s) => {
                   const ctx = contextReasons(data.context[s.id], players)[0]
                   const why =
-                    s.trend >= 1000
-                      ? `${s.trend.toLocaleString()} Sleeper adds in the last day; grab him before others do`
-                      : ctx
-                        ? ctx.text
-                        : `Among the best ${s.pos}s left for the rest of the season; wouldn't start for you yet`
+                    ctx
+                      ? `${ctx.label}: ${ctx.text}`
+                      : s.trend >= 1000
+                        ? `A hot add (${compact(s.trend)} today): grab him first`
+                        : `One of the best ${s.pos}s left; not a starter for you yet`
                   return <PickRow key={s.id} id={s.id} why={why} figure={fmtSigned(s.value, 1)} label="value/wk" />
                 })}
               </ol>
@@ -445,9 +456,15 @@ const WaiverMoves = ({
                     key={h.id}
                     id={h.id}
                     why={
-                      <>
-                        Next up behind <span className="text-ff-text">{players[h.starter]?.name ?? h.starter}</span>, if he goes down
-                      </>
+                      h.risk ? (
+                        <>
+                          <span className="text-ff-warn">{players[h.starter]?.name ?? h.starter} may sit this week.</span> He&apos;s next up
+                        </>
+                      ) : (
+                        <>
+                          Next up behind <span className="text-ff-text">{players[h.starter]?.name ?? h.starter}</span>, if he goes down
+                        </>
+                      )
                     }
                     figure={fmt(analysis.horizon.perWeek[h.id] ?? 0)}
                     label="proj/wk"

@@ -4,6 +4,7 @@ import type {
   DraftBoard,
   PlayerMap,
   SleeperLeague,
+  SleeperBracketGame,
   SleeperMatchup,
   SleeperPlayer,
   SleeperRoster,
@@ -164,6 +165,13 @@ export const getMatchups = (leagueId: string, week: number, isPast: boolean) =>
  */
 export const getLiveMatchups = (leagueId: string, week: number) =>
   cachedGet<SleeperMatchup[]>(`/league/${leagueId}/matchups/${week}`, 25_000, { key: `live-matchups:${leagueId}:${week}`, persist: false })
+
+/**
+ * The league's playoff brackets. Sleeper fills them in as the playoffs go (and lays out the field from the standings
+ * before), so they are read fresh while the league plays and kept a day once it is over.
+ */
+export const getBracket = (leagueId: string, side: 'winners' | 'losers', done: boolean) =>
+  cachedGet<SleeperBracketGame[]>(`/league/${leagueId}/${side}_bracket`, done ? 24 * HOUR : 5 * MINUTE)
 
 export const getTrendingAdds = (lookbackHours = 24, limit = 50) =>
   cachedGet<TrendingEntry[]>(

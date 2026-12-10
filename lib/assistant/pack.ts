@@ -4,7 +4,7 @@
 import type { Deal } from '../deal'
 import { nameOf, teamName, type AsgmLeague } from './league'
 import { findTeams, findPlayers } from './find'
-import { currentWeek, depthLabels, expOf, gameOf, nflMatchup, opponentIn, pct, projOf, r1 } from './resolve'
+import { currentWeek, depthLabels, expOf, gameOf, nflMatchup, opponentIn, pct, playoffsOf, projOf, r1, roundOf } from './resolve'
 import { priceDeal, runTool, toolLabel, type Args, type ToolOut } from './tools'
 import type { AsgmContext } from './types'
 
@@ -174,6 +174,9 @@ export const planPreRuns = (lg: AsgmLeague, text: string, context: AsgmContext |
   }
   if (has('waivers') && !has('faab')) add('waivers', r.position && r.position !== 'FLEX' ? { position: r.position } : {})
   if (has('faab') && !free.length) add('waivers', {})
+  // In the playoffs the question is this week's game: the matchup first, the odds after.
+  const live = me != null && playoffsOf(lg, me).on && playoffsOf(lg, me).alive === true && !playoffsOf(lg, me).bye
+  if (has('playoffs') && live && !has('matchup')) add('matchup', week ? { week } : {})
   if (has('playoffs')) add('playoff_odds', /win out/i.test(text) ? { win_out: true } : {})
   if (has('lineup') && !has('trade')) {
     if (r.players.length >= 2 && !/playoff|rest of (the )?season|\bros\b/i.test(text)) add('start_sit', { players: r.players.slice(0, 4).map((id) => nameOf(lg, id)), ...(week ? { week } : {}) })
@@ -279,6 +282,8 @@ export const leagueBrief = (lg: AsgmLeague, context?: AsgmContext) => {
   )
   if (data.horizonSource !== 'projections') out.push('Note: no projections for the weeks ahead are loaded; values come from results so far.')
   const rid = lg.myRosterId
+  const po = rid != null ? playoffsOf(lg, rid) : null
+  if (po?.on) out.push(playoffBrief(lg, rid!, week))
   if (rid != null) {
     const t = analysis.teamById[rid]
     const se = analysis.seasonById[rid]
@@ -304,6 +309,23 @@ export const leagueBrief = (lg: AsgmLeague, context?: AsgmContext) => {
   } else out.push('The asking manager has no team in this league (browsing). Ask which team when it matters.')
   if (context) out.push(`On screen: ${context.label} (${context.view})${context.focus ? `; focused on ${context.focus.label}` : ''}.`)
   return out.join('\n')
+}
+
+/**
+ * Playoff mode, in one line: the round, and where the asking team stands. Every game left is win or go home, so this
+ * week's ceiling and floor matter more than rest-of-season value, and FAAB is worth nothing after the final.
+ */
+export const playoffBrief = (lg: AsgmLeague, rid: number, week: number) => {
+  const po = playoffsOf(lg, rid)
+  if (po.over) return `Playoffs: the season is over${po.finalWeek ? ` (the final was week ${po.finalWeek})` : ''}.${po.champion ? ' You won the title.' : ''} Lineup and waiver moves no longer count.`
+  const round = roundOf(lg, week)
+  const head = `Playoffs: week ${week}${round ? ` is the ${round.toLowerCase()}` : ''}${po.finalWeek ? `; the final is week ${po.finalWeek}` : ''}.`
+  if (po.alive === false) return `${head} You are out of the title race: lineup and waiver moves no longer change your season.`
+  if (po.bye) return `${head} You have a bye this week and play again in week ${po.weeks[0] ?? '?'}: plan for that game. FAAB is worth nothing after the final.`
+  const opp = po.opponent != null ? teamName(lg, po.opponent) : 'your opponent'
+  // No bracket to read: this week's game may be a title game or a consolation one.
+  if (po.alive == null) return `${head} This week vs ${opp}; whether it is a title game is unknown.`
+  return `${head} Win or go home vs ${opp} this week; weeks you can still play: ${po.weeks.join(', ') || week}. Judge starts on this week's ceiling and floor (an underdog needs ceiling, a favourite floor), pickups on those weeks only, and spend FAAB: it is worth nothing after the final.`
 }
 
 export const PACK_LIMIT = 11_000

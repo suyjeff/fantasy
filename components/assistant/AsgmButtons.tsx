@@ -24,8 +24,9 @@ export const AsgmBadge = ({ size = 28, className }: { size?: number; className?:
 )
 
 /**
- * Ask Assistant GM about the call in front of you. One small, quiet control, the same everywhere it appears: only
- * beside decisions that are genuinely close (a coin-flip start, a trade under review, a bid). It opens the GM and asks
+ * Ask Assistant GM about the call in front of you. One small control, the same everywhere it appears: the secondary
+ * Aqua (soft glass) at a panel header's height, with the same space around the label on every side. Only beside
+ * decisions that are genuinely close (a coin-flip start, a trade under review, a bid). It opens the GM and asks
  * `prompt` at once, with `context` attached. `leave` runs first, for a control inside a sheet or the trade builder,
  * which steps aside so the GM is not behind it.
  */
@@ -56,14 +57,10 @@ export const AskGm = ({
       onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && e.stopPropagation()}
       title={`Ask Assistant GM: “${prompt}”`}
       aria-label={`${label}: ${prompt}`}
-      className={cx(
-        'asgm-ask transition-colors ff-hit group/ask relative inline-flex h-6 shrink-0 items-center gap-1 border border-ff-accent/30 bg-ff-accent/[0.04] px-1.5 font-mono text-[10.5px] font-medium uppercase tracking-[0.08em] text-ff-accent hover:border-ff-accent/60 hover:bg-ff-accent/[0.08] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ff-accent',
-        className,
-      )}
+      className={cx('asgm-ask ff-aqua ff-aqua-soft ff-aqua-ask shrink-0', className)}
     >
       <HeadsetIcon size={12} />
       {label}
-      <Sparkle size={7} className="-ml-0.5 -mt-1.5" />
     </button>
   )
 }

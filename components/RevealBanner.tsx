@@ -220,12 +220,15 @@ export const NavBanner = ({
   analysis,
   onOpen,
   onDismiss,
+  bare,
 }: {
   recap: Recap | null
   pending: RevealPending | null
   analysis: Analysis
   onOpen: () => void
   onDismiss?: () => void
+  /** Just the card, for the sidebar's card stack (playoffs/SideCards), which frames it. */
+  bare?: boolean
 }) => {
   // Only a pending card keeps time, for its countdown.
   const now = useNow(30000, !!pending)
@@ -318,7 +321,7 @@ export const NavBanner = ({
   }
   if (!card) return null
   return (
-    <div ref={box} className={cx('ff-leave shrink-0 border-t border-ff-line p-2', folded && 'is-gone')}>
+    <div ref={box} className={cx('ff-leave', bare ? 'relative' : 'shrink-0 border-t border-ff-line p-2', folded && 'is-gone')}>
       <div className="relative">
         {card}
         {close}

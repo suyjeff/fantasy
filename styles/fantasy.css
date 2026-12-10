@@ -901,6 +901,30 @@ html.ff-page body {
 .ff .ff-aqua.ff-aqua-soft::before {
   opacity: 0.5;
 }
+/* Ask GM: the soft glass at a panel header's height. The capsule's end is half its height, so the label sits that far
+   from each end and the same 6px (half the 12px glyph line's slack) above and below: even on every side. */
+.ff .ff-aqua.ff-aqua-ask {
+  height: 24px;
+  padding: 0 10px;
+  gap: 5px;
+  /* Its own type wherever it sits: a panel header's actions set mono caps for their labels, not for this button. */
+  font-family: theme('fontFamily.plex');
+  font-size: 11.5px;
+  letter-spacing: 0;
+  text-transform: none;
+  line-height: 1;
+  white-space: nowrap;
+}
+.ff .ff-aqua.ff-aqua-ask::before {
+  left: 7px;
+  right: 7px;
+  top: 1px;
+}
+/* A disabled Aqua (Ask GM while the GM can't answer) loses its colour and its press. */
+.ff .ff-aqua:disabled {
+  filter: grayscale(1) opacity(0.55);
+  cursor: not-allowed;
+}
 /* The gem: the same gel as a round button for a single glyph (Assistant GM's send). Its deep band runs from above the
    glyph to below it, so a light glyph never sits on the plain accent, which falls under 3:1 in some themes (zinc dark,
    Tokyo Night); the gloss is a small bead at the top, clear of the glyph. */
@@ -1150,15 +1174,22 @@ html[data-ff-density="comfortable"] .ff th.h-8 { height: 36px; }
 html[data-ff-density="comfortable"] .ff :is(button, a, select).h-7 { height: 32px; }
 html[data-ff-density="comfortable"] .ff :is(button, a, select).h-8 { height: 36px; }
 html[data-ff-density="comfortable"] .ff :is(button, a).h-9 { height: 40px; }
-html[data-ff-density="comfortable"] .ff .ff-aqua:not(.ff-aqua-fab):not(.ff-aqua-gem) { height: 30px; }
+html[data-ff-density="comfortable"] .ff .ff-aqua:not(.ff-aqua-fab):not(.ff-aqua-gem):not(.ff-aqua-ask) { height: 30px; }
+html[data-ff-density="comfortable"] .ff .ff-aqua.ff-aqua-ask { height: 26px; }
 /* Phones: an Aqua button is as tall as the square controls in its row (Button, Compare, the GM's actions: 40px, the
    phone target), in either density. Without this its 26px capsule sat short of them, the one small target in a row.
    The second selector carries the density attribute, so it matches the Comfortable rule above in weight and wins on
    order (the first alone would lose to it). */
 @media (max-width: 767.98px) {
-  html .ff .ff-aqua:not(.ff-aqua-fab):not(.ff-aqua-gem),
-  html[data-ff-density] .ff .ff-aqua:not(.ff-aqua-fab):not(.ff-aqua-gem) {
+  html .ff .ff-aqua:not(.ff-aqua-fab):not(.ff-aqua-gem):not(.ff-aqua-ask),
+  html[data-ff-density] .ff .ff-aqua:not(.ff-aqua-fab):not(.ff-aqua-gem):not(.ff-aqua-ask) {
     height: 40px;
+  }
+  /* Ask GM sits in panel headers and text rows: a 28px capsule (over the 24px minimum target), padded to match. */
+  html .ff .ff-aqua.ff-aqua-ask,
+  html[data-ff-density] .ff .ff-aqua.ff-aqua-ask {
+    height: 28px;
+    padding: 0 12px;
   }
 }
 /* Panel and cell padding. */
@@ -2106,12 +2137,8 @@ html[data-asgm-dock] {
     -8px 0 24px -12px var(--asgm-drop),
     -24px 0 64px -32px var(--asgm-drop-deep);
 }
-.ff .asgm-sheet {
-  border-top: 1px solid transparent;
-  box-shadow:
-    0 -1px 0 var(--asgm-ring),
-    0 -12px 40px -8px var(--asgm-drop-deep);
-}
+/* The phone's sheet is outlined by the rounded drawer's hairline (see "Rounded drawer"), which its clip would cut a
+   ring or shadow from. */
 
 /* The header and the composer: no rule while the thread is at rest; a hairline and a soft shadow while it scrolls
    under them, so the edge is drawn only when there is something to separate. */
@@ -2688,5 +2715,169 @@ html[data-asgm-dock] {
   }
   .ff .asgm-press:not(:disabled):not([aria-disabled='true']):active {
     scale: none;
+  }
+}
+
+/* ---------- Playoff mode ----------
+ * The playoffs' own surfaces (components/playoffs): the preview card, the Dashboard's playoff head, the round recap
+ * and the champion. Drawn in the reveal's language, as an event: the engineering-sheet dot grid, corner registration
+ * ticks and a gold rule along the top, gold being the reveal's colour for a title. Nothing here moves at rest; a live
+ * game says so with its score's live dot. */
+.ff .ff-po {
+  isolation: isolate;
+  overflow: hidden;
+  color: rgb(var(--ff-text));
+  --ff-po-edge: rgb(var(--ff-line));
+  background:
+    linear-gradient(rgb(var(--ff-gold)), rgb(var(--ff-gold))) top / 100% 2px no-repeat,
+    radial-gradient(rgb(var(--ff-text) / 0.07) 1px, transparent 1.3px) -6px -6px / 12px 12px,
+    rgb(var(--ff-raised));
+  box-shadow: inset 0 0 0 1px var(--ff-po-edge);
+}
+@media (hover: hover) and (pointer: fine) {
+  .ff button.ff-po:hover {
+    --ff-po-edge: rgb(var(--ff-line2));
+  }
+}
+.ff button.ff-po:focus-visible {
+  outline: 2px solid rgb(var(--ff-text));
+  outline-offset: 2px;
+}
+/* Crowned: the gold runs into the ground. */
+.ff .ff-po.is-crowned {
+  background:
+    linear-gradient(rgb(var(--ff-gold)), rgb(var(--ff-gold))) top / 100% 3px no-repeat,
+    radial-gradient(rgb(var(--ff-gold) / 0.22) 1px, transparent 1.3px) -6px -6px / 12px 12px,
+    linear-gradient(rgb(var(--ff-gold) / 0.08), rgb(var(--ff-gold) / 0.08)),
+    rgb(var(--ff-raised));
+  --ff-po-edge: rgb(var(--ff-gold) / 0.45);
+}
+/* A live game: the top rule turns to the live colour. */
+.ff .ff-po.is-live {
+  background:
+    linear-gradient(rgb(var(--ff-pos)), rgb(var(--ff-pos))) top / 100% 2px no-repeat,
+    radial-gradient(rgb(var(--ff-text) / 0.07) 1px, transparent 1.3px) -6px -6px / 12px 12px,
+    rgb(var(--ff-raised));
+}
+.ff .ff-po-tick {
+  position: absolute;
+  z-index: 1;
+  width: 8px;
+  height: 8px;
+  margin: 5px;
+  border-color: rgb(var(--ff-text2) / 0.55);
+  pointer-events: none;
+}
+/* The mark: the bracket (or the crown) in a gold-edged box with two registration corners. */
+.ff .ff-po-mark {
+  border: 1px solid rgb(var(--ff-gold) / 0.55);
+  background: rgb(var(--ff-panel) / 0.7);
+  color: rgb(var(--ff-gold-ink));
+}
+.ff .ff-po-mark::before,
+.ff .ff-po-mark::after {
+  content: '';
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  border-color: rgb(var(--ff-gold));
+}
+.ff .ff-po-mark::before {
+  left: -1px;
+  top: -1px;
+  border-left: 1px solid;
+  border-top: 1px solid;
+}
+.ff .ff-po-mark::after {
+  right: -1px;
+  bottom: -1px;
+  border-right: 1px solid;
+  border-bottom: 1px solid;
+}
+/* The bracket's ground: the dot grid under the games, faint enough to sit under numbers. */
+.ff .ff-po-ground {
+  background: radial-gradient(rgb(var(--ff-text) / 0.08) 1px, transparent 1.3px) -8px -8px / 16px 16px;
+}
+.ff .ff-bk-game.is-live {
+  box-shadow: inset 0 2px 0 rgb(var(--ff-pos));
+}
+.ff .ff-bk-champ.is-crowned {
+  border-color: rgb(var(--ff-gold) / 0.6);
+  background: linear-gradient(rgb(var(--ff-gold) / 0.1), rgb(var(--ff-gold) / 0.1)), rgb(var(--ff-panel));
+  box-shadow: inset 0 2px 0 rgb(var(--ff-gold));
+}
+/* The sidebar's Playoffs entry in playoff mode: the bracket mark in gold. */
+.ff .ff-po-nav {
+  color: rgb(var(--ff-gold-ink));
+}
+/* The sidebar's card stack (playoffs/SideCards): the card brought up rises into place over a quick beat; the one
+   under it shows only its lower edge. */
+@keyframes ff-stack-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ff .ff-stack-in {
+    animation: ff-stack-in var(--ff-dur-quick) var(--ff-ease-out) both;
+  }
+}
+.ff .ff-stack-under {
+  background:
+    radial-gradient(rgb(var(--ff-text) / 0.07) 1px, transparent 1.3px) -6px -6px / 12px 12px,
+    rgb(var(--ff-raised));
+}
+
+/* ---------- Rounded drawer (components/deviceFit.tsx, components/SwipeSheet.tsx) ----------
+ * A phone's bottom sheets fit the phone, after rounded-drawer (MIT): each floats an inset clear of the screen's sides
+ * and foot, its outline (a clip-path set from script) takes the native sheet's corner at the top and, where its foot
+ * meets the screen's (a home-screen app in portrait), the display's own corner curve offset by the inset below. The
+ * rounding fits the device rather than restyling the app, so wide screens keep their square side sheets and
+ * dialogs. The hairline that a border would draw is a stroke along the same outline, since a border would
+ * be clipped away at the corners; it is twice the width, half of it outside the clip. */
+.ff {
+  --ff-rd-inset: 8px;
+}
+.ff .ff-rd-stage {
+  padding: 0 max(var(--ff-rd-inset, 8px), env(safe-area-inset-right)) var(--ff-rd-inset, 8px) max(var(--ff-rd-inset, 8px), env(safe-area-inset-left));
+}
+/* The home indicator, less the inset the sheet already stands clear of it by; and never less than 6px, so a square
+   control 12px in from the side (a footer's button) clears the curve of the foot's corners. */
+.ff .ff-rd-foot {
+  padding-bottom: max(6px, env(safe-area-inset-bottom) - var(--ff-rd-inset, 8px));
+}
+.ff .ff-rd-edge {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+  fill: none;
+  stroke: rgb(var(--ff-line2));
+  stroke-width: 2;
+}
+@media (forced-colors: active) {
+  .ff .ff-rd-edge {
+    stroke: CanvasText;
+  }
+}
+/* Under reduced motion a swipe sheet (or the phone's drawer) has no travel: it fades in, and fades out a step quicker
+   (SwipeSheet waits the same reveal token before it reports the sheet gone). */
+@keyframes ff-rd-fade {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ff .ff-swipe {
+    animation: ff-rd-fade var(--ff-dur-panel) var(--ff-ease-out);
+  }
+  .ff .ff-swipe[data-leaving] {
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity var(--ff-dur-reveal) var(--ff-ease-out);
   }
 }

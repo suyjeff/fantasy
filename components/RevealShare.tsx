@@ -4,7 +4,8 @@ import { sharedUrl } from '../lib/sharedGrades'
 import { useFantasy } from './FantasyContext'
 import { ogText, postCard, readPalette, renderOgCard, renderRankCard, toBlob, type CardInput, type OgInput } from './shareCards'
 import { deepLinkUrl } from './useDeepLink'
-import { byKeyboard, cx } from './ui'
+import { FitEdge, useDeviceFit } from './deviceFit'
+import { byKeyboard, cx, usePhone } from './ui'
 
 // Sharing the Power Rank. The Share button opens a small sheet: a preview of the card a message will unfurl to, a link
 // that opens the week in the app (asking for a fantasy name first, as any visit does), and the full ranking as a PNG.
@@ -280,6 +281,10 @@ const SharePanel = ({ recap, input, kit, onClose, stack }: { recap: Recap; input
   const [status, setStatus] = useState<Status>(null)
   const timer = useRef(0)
   const root = useRef<HTMLDivElement>(null)
+  // On a phone it sits over the reveal's sheet at that sheet's inset and outline, so the sheet's own clip never cuts it.
+  const phone = usePhone()
+  const fit = stack && phone
+  const edge = useDeviceFit(root, fit)
   useEffect(() => () => window.clearTimeout(timer.current), [])
   const say = useCallback((s: Status) => {
     setStatus(s)
@@ -326,10 +331,13 @@ const SharePanel = ({ recap, input, kit, onClose, stack }: { recap: Recap; input
       // the bottom on phones, where it sits at the screen's foot), and appears at once when opened from the keyboard.
       data-instant={instant || undefined}
       className={cx(
-        'ff-pop z-40 border border-ff-line2 bg-ff-panel shadow-[0_16px_40px_-12px_rgb(0_0_0/0.5)]',
-        stack ? 'ff-pop-up fixed inset-x-2.5 bottom-[calc(env(safe-area-inset-bottom)+10px)]' : 'ff-pop-end absolute right-0 top-full mt-1 w-[360px]',
+        'ff-pop z-40 bg-ff-panel',
+        fit
+          ? 'ff-pop-up ff-rd-foot fixed inset-x-[var(--ff-rd-inset)] bottom-[var(--ff-rd-inset)]'
+          : cx('border border-ff-line2 shadow-[0_16px_40px_-12px_rgb(0_0_0/0.5)]', stack ? 'ff-pop-up fixed inset-x-2.5 bottom-[calc(env(safe-area-inset-bottom)+10px)]' : 'ff-pop-end absolute right-0 top-full mt-1 w-[360px]'),
       )}
     >
+      <FitEdge d={edge} />
       <div className="flex items-center justify-between border-b border-ff-line pl-3">
         <span className="ff-label">Share week {recap.week}</span>
         <button type="button" onClick={onClose} className="h-10 px-3 font-mono text-[11px] uppercase tracking-[0.08em] text-ff-muted hover:text-ff-text md:h-8">

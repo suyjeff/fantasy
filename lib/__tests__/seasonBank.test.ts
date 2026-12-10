@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { lockKey, simulateSeason, type SimInput } from '../forecast'
-import { bankOdds, bankSteps, drawSteps, leverSteps, newBank } from '../seasonBank'
+import { bankOdds, bankSteps, drawSteps, leverSteps, newBank, reachSteps } from '../seasonBank'
 
 const drain = <T>(g: Generator<unknown, T>): T => {
   for (;;) {
@@ -73,5 +73,37 @@ describe('the season bank', () => {
     expect(m.byRecord[3].in / m.byRecord[3].n).toBeGreaterThan(m.byRecord[0].in / m.byRecord[0].n)
     expect(m.rounds[0].reach / base.sims).toBeCloseTo(odds.playoffs, 3)
     expect(m.rounds[m.rounds.length - 1].win / base.sims).toBeCloseTo(odds.title, 3)
+  })
+
+  it('tallies every round for everyone, the same seasons as the odds', () => {
+    const b = filled(base)
+    const odds = bankOdds(drain(bankSteps(b, base)))
+    const r = drain(reachSteps(b, base))
+    for (const t of teams) {
+      expect(r.reach[t][0]).toBeCloseTo(odds[t].playoffs, 3)
+      expect(r.win[t][1]).toBeCloseTo(odds[t].title, 3)
+      expect(r.reach[t][1]).toBeCloseTo(odds[t].final, 3)
+    }
+  })
+
+  it('counts a first-round bye as reaching and winning that round, as the bracket play does', () => {
+    // All six in: seeds 1 and 2 sit out round one.
+    const six = { ...base, playoffTeams: 6 }
+    const b = filled(six)
+    const odds = bankOdds(drain(bankSteps(b, six)))
+    const r = drain(reachSteps(b, six))
+    for (const t of teams) {
+      expect(r.reach[t][0]).toBeCloseTo(odds[t].playoffs, 3)
+      expect(r.reach[t][2]).toBeCloseTo(odds[t].final, 3)
+      expect(r.win[t][2]).toBeCloseTo(odds[t].title, 3)
+      const m = drain(bankSteps(b, six, t)).mine!
+      m.rounds.forEach((rd, i) => {
+        expect(r.reach[t][i]).toBeCloseTo(rd.reach / six.sims, 3)
+        expect(r.win[t][i]).toBeCloseTo(rd.win / six.sims, 3)
+      })
+    }
+    // Round one: all six reach it, two games and two byes go through.
+    expect(teams.reduce((a, t) => a + r.reach[t][0], 0)).toBeCloseTo(6, 6)
+    expect(teams.reduce((a, t) => a + r.win[t][0], 0)).toBeCloseTo(4, 6)
   })
 })

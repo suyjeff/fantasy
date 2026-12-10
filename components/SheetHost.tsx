@@ -4,6 +4,7 @@ import GameSheet from './GameSheet'
 import MatchupSheet from './MatchupSheet'
 import PlayerSheet from './PlayerSheet'
 import PlayoffPaths from './PlayoffPaths'
+import { BracketGameSheet, RoundRecapSheet } from './playoffs/BracketSheets'
 import Sheet, { SheetNavContext } from './Sheet'
 import TeamSheet from './TeamSheet'
 import TradeForSheet from './TradeForSheet'
@@ -20,9 +21,16 @@ export type SheetRef =
   | { kind: 'trade'; id: string; owner: number }
   /** Your paths into the playoffs. */
   | { kind: 'paths' }
+  /** A playoff bracket game, and a playoff round's recap. */
+  | { kind: 'bracket'; side: 'winners' | 'losers'; id: number }
+  | { kind: 'recap'; round: number }
 
 export const sheetKey = (r: SheetRef) =>
-  r.kind === 'paths'
+  r.kind === 'bracket'
+    ? `b:${r.side}:${r.id}`
+    : r.kind === 'recap'
+    ? `r:${r.round}`
+    : r.kind === 'paths'
     ? 'paths'
     : r.kind === 'player'
     ? `p:${r.id}`
@@ -74,12 +82,18 @@ const SheetHost = ({ stack, onBack, onClose }: { stack: SheetRef[]; onBack: () =
     if (r.kind === 'player') return data.players[r.id]?.name.split(' ').slice(-1)[0] ?? 'player'
     if (r.kind === 'trade') return 'Offers'
     if (r.kind === 'paths') return 'Paths'
+    if (r.kind === 'bracket') return 'Game'
+    if (r.kind === 'recap') return 'Recap'
     if (r.kind === 'team') return analysis.teamById[r.id]?.name ?? 'team'
     if (r.kind === 'game') return r.key.split(':')[1]?.replace('@', ' @ ') ?? 'game'
     return 'matchup'
   }
   const label =
-    top.kind === 'paths'
+    top.kind === 'bracket'
+      ? 'Playoff game'
+      : top.kind === 'recap'
+      ? 'Round recap'
+      : top.kind === 'paths'
       ? 'Your playoff paths'
       : top.kind === 'trade'
       ? `Trade for ${data.players[top.id]?.name ?? 'player'}`
@@ -95,7 +109,11 @@ const SheetHost = ({ stack, onBack, onClose }: { stack: SheetRef[]; onBack: () =
     <Sheet label={label} onClose={onClose} contentKey={sheetKey(top)}>
       {({ close, phone }) => (
         <SheetNavContext.Provider value={{ close, phone, back: prev ? onBack : undefined, backLabel: prev ? name(prev) : undefined, step: seen?.step }}>
-          {top.kind === 'paths' ? (
+          {top.kind === 'bracket' ? (
+            <BracketGameSheet key={sheetKey(top)} side={top.side} id={top.id} />
+          ) : top.kind === 'recap' ? (
+            <RoundRecapSheet key={sheetKey(top)} round={top.round} />
+          ) : top.kind === 'paths' ? (
             <PlayoffPaths key="paths" />
           ) : top.kind === 'player' ? (
             <PlayerSheet key={sheetKey(top)} id={top.id} />

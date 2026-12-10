@@ -316,9 +316,9 @@ export const SlotTable = ({ m, variant = 'full', empty, onPlayer }: { m: SlotSou
           reverse={align === 'right'}
           className={cx(
             'max-w-full',
-            // Under lg, and in a dashboard widget at any width, two names share a few hundred pixels: let each take a
-            // second line before it is cut.
-            variant === 'dense'
+            // Under lg, and in a dashboard widget or a sheet at any width, two names share a few hundred pixels: let each
+            // take a second line before it is cut.
+            variant === 'dense' || variant === 'sheet'
               ? '[&_.ff-pn-name]:overflow-visible [&_.ff-pn-name]:whitespace-normal [&_.ff-pn-name]:[text-overflow:clip]'
               : 'max-lg:[&_.ff-pn-name]:overflow-visible max-lg:[&_.ff-pn-name]:whitespace-normal max-lg:[&_.ff-pn-name]:[text-overflow:clip]',
             !portrait && '[&_.ff-pn-av]:!hidden',

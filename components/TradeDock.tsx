@@ -351,7 +351,7 @@ const PhoneSheet = (props: OpenProps) => {
       backdropClassName="bg-black/45"
       panelRef={panel}
       panelProps={{ role: 'dialog', 'aria-modal': true, 'aria-labelledby': titleId, tabIndex: -1 }}
-      panelClassName="flex h-[calc(100dvh-40px)] w-full flex-col border-t border-ff-line2 bg-ff-panel pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_40px_rgba(0,0,0,0.35)] outline-none"
+      panelClassName="ff-rd-foot flex h-[calc(100dvh-40px-var(--ff-rd-inset))] w-full flex-col bg-ff-panel outline-none"
     >
       <div className="flex h-3 shrink-0 items-end justify-center" aria-hidden>
         <span className="h-1 w-10 bg-ff-line2" />

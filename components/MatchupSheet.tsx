@@ -1,10 +1,14 @@
 import React from 'react'
+import { lastName } from '../lib/names'
 import { useFantasy } from './FantasyContext'
 import { Benches, Deciders, LineupDuel, decidedBy, useMatchups } from './matchup'
 import { SheetBody, SheetContent, SheetHeader, SheetSection, useSheet } from './Sheet'
 import { Avatar, Badge, odds, pct } from './ui'
 import { ChevronIcon } from './icons'
 import { AskGm } from './assistant/AsgmButtons'
+import { MatchupPreview, playoffRoundOf } from './MatchupPreview'
+import { OneGameNote } from './OneGameNote'
+import { useOneGame } from './useOneGame'
 
 /**
  * One fantasy matchup over the page: the score as it stands and where it is heading, what it is worth to each side,
@@ -15,9 +19,12 @@ const MatchupSheet = ({ week, a, b }: { week: number; a: number; b: number }) =>
   const { close } = useSheet()
   const { read, slate } = useMatchups()
   const m = read(a, b)
+  // A playoff game: its round leads, and the sheet previews it (thin spots, when each side plays, your lean).
+  const round = playoffRoundOf(data, a, b, week)
+  const one = useOneGame()
   const A = analysis.teamById[a]
   const B = analysis.teamById[b]
-  const surname = (id: string) => data.players[id]?.name.split(' ').slice(-1)[0] ?? id
+  const surname = (id: string) => (data.players[id] ? lastName(data.players[id].name) : id)
   const header = (
     <SheetHeader
       lead={
@@ -29,6 +36,7 @@ const MatchupSheet = ({ week, a, b }: { week: number; a: number; b: number }) =>
       }
       eyebrow={
         <>
+          {round && <span className="text-ff-accent">{round}</span>}
           <span>wk {week}</span>
           {m?.close && <Badge tone="warn">close</Badge>}
           {m &&
@@ -81,16 +89,27 @@ const MatchupSheet = ({ week, a, b }: { week: number; a: number; b: number }) =>
           const label = `${A?.name ?? '?'} vs ${B?.name ?? '?'}, wk ${week}`
           return (
             <div className="flex items-center justify-between gap-3 border-b border-ff-line px-4 py-2">
-              <span className="min-w-0 truncate text-[12px] text-ff-text2">You&apos;re {pct(p)} to win</span>
+              <span className="min-w-0 truncate text-[12px] text-ff-text2">
+                You&apos;re {pct(p)} to win{round && one?.lean && one.week === week ? <>: lean on <span className="font-medium text-ff-text">{one.lean}</span></> : null}
+              </span>
               <AskGm
-                prompt={`How do I beat ${opp?.name ?? 'them'} in week ${week}? I'm ${pct(p)} to win${deciding ? `, and it comes down to ${deciding}` : ''}.`}
+                prompt={
+                  round
+                    ? `How do I beat ${opp?.name ?? 'them'} in the ${round.toLowerCase()}? I'm ${pct(p)} to win${deciding ? `, and it comes down to ${deciding}` : ''}.`
+                    : `How do I beat ${opp?.name ?? 'them'} in week ${week}? I'm ${pct(p)} to win${deciding ? `, and it comes down to ${deciding}` : ''}.`
+                }
                 leave={close}
                 context={{ view: 'sheet/matchup', label, focus: { kind: 'matchup', week, rosterIds: [a, b], label } }}
               />
             </div>
           )
         })()}
-        {(stA || stB) && (
+        {round && one?.lean && (one.opponent === a || one.opponent === b) && one.week === week && (
+          <OneGameNote one={one} name={(id) => data.players[id]?.name ?? id} compact />
+        )}
+        {round && <MatchupPreview m={m} me={analysis.myRosterId} />}
+        {/* Playoff odds are settled once the playoffs start: a game now decides who goes on, which the odds above say. */}
+        {!round && (stA || stB) && (
           // What this game does to each side's playoff odds: a small table, win against loss.
           <SheetSection title="Playoff odds">
             <table className="w-full text-[12.5px]">

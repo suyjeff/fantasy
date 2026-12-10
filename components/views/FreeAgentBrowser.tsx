@@ -19,7 +19,20 @@ const FA_SORTS: FaSort[] = ['week', 'value', 'trend', 'gain']
  * the season, what the rest of Sleeper is adding, or what he would do for your lineup, and search by name or team.
  * The pool is a few hundred rows; it is filtered and sorted in memory and drawn fifty at a time.
  */
-const FreeAgentBrowser = ({ data, analysis, gains, trending }: { data: LeagueData; analysis: Analysis; gains: Record<string, number>; trending: Record<string, number> }) => {
+const FreeAgentBrowser = ({
+  data,
+  analysis,
+  gains,
+  trending,
+  playoffWeeks,
+}: {
+  data: LeagueData
+  analysis: Analysis
+  gains: Record<string, number>
+  trending: Record<string, number>
+  /** Playoff mode: the weeks you still play, which the gains are counted over. */
+  playoffWeeks?: number[] | null
+}) => {
   const { models } = useFantasy()
   const { status } = useAvailability(data, analysis)
   const players = data.players
@@ -61,7 +74,7 @@ const FreeAgentBrowser = ({ data, analysis, gains, trending }: { data: LeagueDat
   const why = (id: string) => {
     const items: Reason[] = [...contextReasons(data.context[id], players)]
     if (faab && me != null && gains[id] > 0)
-      items.push(...suggestBid(faab, me, { gain: gains[id], value: analysis.market[id] ?? 0, trending: trending[id] ?? 0, pos: players[id]?.pos ?? '' }).reasons)
+      items.push(...suggestBid(faab, me, { gain: gains[id], value: analysis.market[id] ?? 0, trending: trending[id] ?? 0, pos: players[id]?.pos ?? '', playoffWeeks: playoffWeeks?.length || undefined }).reasons)
     return items.length ? <Reasons items={items} /> : null
   }
 
@@ -107,7 +120,7 @@ const FreeAgentBrowser = ({ data, analysis, gains, trending }: { data: LeagueDat
             key: 'gain',
             label: 'For you',
             align: 'right' as const,
-            title: 'Points a week he adds to your best lineup, rest of season, after the drop. Blank if he wouldn’t start for you.',
+            title: `Points a week he adds to your best lineup, ${playoffWeeks?.length ? 'over the playoff weeks you still play' : 'rest of season'}, after the drop. Blank if he wouldn’t start for you.`,
             sort: (id: string) => gains[id] ?? -99,
             render: (id: string) => (gains[id] ? <Num value={gains[id]} signed /> : <span className="text-ff-muted">–</span>),
           },

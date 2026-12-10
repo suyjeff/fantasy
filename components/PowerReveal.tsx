@@ -365,7 +365,7 @@ export const PowerReveal = ({ source, run, onClose }: { source: RevealSource; ru
         backdropClassName="bg-black/60"
         panelRef={panel}
         panelProps={dialog}
-        panelClassName="flex h-[calc(100dvh-env(safe-area-inset-top)-10px)] w-full flex-col border-t border-ff-line2 bg-ff-panel pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_40px_rgba(0,0,0,0.4)] outline-none"
+        panelClassName="ff-rd-foot flex h-[calc(100dvh-env(safe-area-inset-top)-10px-var(--ff-rd-inset))] w-full flex-col bg-ff-panel outline-none"
       >
         <div className="mx-auto mt-2 h-1 w-10 shrink-0 bg-ff-line2" aria-hidden />
         {body}

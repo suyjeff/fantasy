@@ -9,6 +9,7 @@ import PlayerName from '../PlayerName'
 import FreeAgentPick from '../FreeAgentPick'
 import { InsightMark } from '../InsightMark'
 import { pairSwaps } from '../../lib/swaps'
+import { shownCalls } from '../../lib/oneGame'
 import ScoutReport, { scoutPlayers, useScout } from '../ScoutReport'
 import MovesPanel from '../Moves'
 import { NewsBlurb } from '../PlayerNews'
@@ -17,12 +18,14 @@ import type { NewsItem } from '../../lib/news'
 import { Button, Empty, Num, PageHeader, Panel, REASON_MARK, Segmented, Stat, StatGrid, Swap, Table, TabSection, GridFill, Tabs, ago, cx, fmt, fmtSigned, luckNote, pct, rankFlag, simOdds, usePhone, type PageChange, type Reason } from '../ui'
 import { Callout } from '../Callout'
 import { AskGm } from '../assistant/AsgmButtons'
+import { OneGameNote, RangeText } from '../OneGameNote'
 import { lastName } from '../../lib/names'
 import RosterTable, { type Basis } from './RosterTable'
 import { BOX_LINE, WeekScore } from '../ui'
 import PlayoffOddsLink from '../PlayoffOddsLink'
 import { useSlate } from '../useSlate'
 import { boxScore, useWeekNow } from '../useWeekNow'
+import { useOneGame } from '../useOneGame'
 
 // Three questions, a page each. Overview: what to do now and why the team is where it is. Lineup: who starts this
 // week, slot by slot, and how strong each slot is against the league. Roster: every player, bench and IR included,
@@ -102,6 +105,8 @@ const MeView = ({
   // The week as played, for the lineup: each starter's game state, score and box score once he has kicked off.
   const { slate, proj: slateProj } = useSlate(data, analysis)
   const weekNow = useWeekNow(slate, slateProj)
+  // Playoff mode: one game, win or go home. The lineup likeliest to win it, leaning on ceiling or floor.
+  const one = useOneGame()
 
   // A link to a page that moved lands on its new home, in place rather than as a step to go Back to.
   const moved = sub != null ? MOVED[sub] : undefined
@@ -197,9 +202,10 @@ const MeView = ({
       const swap = swapAt.get(i) ?? null
       const shift = shiftAt.get(i) ?? null
       const sit = sitAt.has(i)
-      return { i, slot: slot.name.replace('SUPER_FLEX', 'SF'), eligible: slot.eligible, id, swap, shift, sit, flag: !!(swap || shift || sit), strength: slotStrength[i] }
+      const odds = id ? (one?.calls.find((c) => c.sit === id) ?? null) : null
+      return { i, slot: slot.name.replace('SUPER_FLEX', 'SF'), eligible: slot.eligible, id, swap, shift, sit, odds, flag: !!(swap || shift || sit || odds), strength: slotStrength[i] }
     })
-  }, [me, slots, lineupCheck, slotStrength])
+  }, [me, slots, lineupCheck, slotStrength, one])
 
   if (!me) {
     return (
@@ -229,12 +235,14 @@ const MeView = ({
   const surname = (id: string) => (players[id] ? lastName(players[id].name) : id)
   const closeCall = (() => {
     if (!proj || weekOn) return null
+    const moved = new Set(one?.calls.flatMap((c) => [c.start, c.sit]))
     const set = new Set(lineupRows.map((r) => r.id).filter(Boolean))
     const bench = me.players.filter((id) => !set.has(id) && players[id] && (proj[id] ?? 0) > 0)
     let best: { start: string; bench: string; gap: number } | null = null
     for (const r of lineupRows) {
-      if (!r.id || r.swap || r.shift) continue
+      if (!r.id || r.swap || r.shift || moved.has(r.id)) continue
       for (const b of bench) {
+        if (moved.has(b)) continue
         if (!players[b].fpos.some((f) => r.eligible.includes(f))) continue
         const gap = (proj[r.id] ?? 0) - (proj[b] ?? 0)
         if (gap >= 0 && gap < 1 && (!best || gap < best.gap)) best = { start: r.id, bench: b, gap }
@@ -307,7 +315,9 @@ const MeView = ({
                       )}
                       {close && r.id && (
                         <AskGm
-                          className="ml-2 align-[1px]"
+                          // Inline beside the call it asks about; its overhang past the 18px line (24px capsule, 28px on
+                          // phones) taken back in margin, so every line of the list keeps the same rhythm.
+                          className="-my-[3px] ml-2 align-[1px] max-md:-my-[5px]"
                           prompt={`Start ${players[r.swap!]?.name} or ${players[r.id]?.name} at ${r.slot} in week ${week}? They project ${fmt(proj?.[r.swap!])} and ${fmt(proj?.[r.id])}.`}
                           context={lineupCtx}
                         />
@@ -323,22 +333,24 @@ const MeView = ({
               </ul>
             </Callout>
           </div>
-        ) : (
+        ) : one?.lean || (one && shownCalls(one.calls).length) ? null : (
           <div className="flex items-center gap-2 border-b border-ff-line px-3 py-2 text-[12.5px] text-ff-pos">
             <span className="h-1.5 w-1.5 bg-ff-pos" />
             Your lineup is already the best one.
           </div>
         ))}
+      {one?.lean && <OneGameNote one={one} name={(id) => players[id]?.name ?? id} context={lineupCtx} />}
       {closeCall && (
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-ff-line px-3 py-2 text-[12.5px] text-ff-text2">
           <span className="ff-label !text-ff-warn">Close call</span>
           <span className="min-w-0">
-            {surname(closeCall.start)} <span className="num text-ff-text">{fmt(proj?.[closeCall.start])}</span> over {surname(closeCall.bench)}{' '}
-            <span className="num text-ff-text">{fmt(proj?.[closeCall.bench])}</span>
+            {surname(closeCall.start)} <span className="num text-ff-text">{fmt(proj?.[closeCall.start])}</span>
+            {one && <RangeText r={one.range(closeCall.start)} />} over {surname(closeCall.bench)} <span className="num text-ff-text">{fmt(proj?.[closeCall.bench])}</span>
+            {one && <RangeText r={one.range(closeCall.bench)} />}
           </span>
           <AskGm
             className="ml-auto"
-            prompt={`${players[closeCall.start]?.name} or ${players[closeCall.bench]?.name} this week? The projections have them ${fmt(proj?.[closeCall.start])} to ${fmt(proj?.[closeCall.bench])}.`}
+            prompt={`${players[closeCall.start]?.name} or ${players[closeCall.bench]?.name} this week? The projections have them ${fmt(proj?.[closeCall.start])} to ${fmt(proj?.[closeCall.bench])}.${one ? ` It's a playoff game and I'm ${pct(one.shown)} to win.` : ''}`}
             context={lineupCtx}
           />
         </div>
@@ -413,6 +425,18 @@ const MeView = ({
                     const w = weekOn ? weekNow.of(r.id) : null
                     return <WeekScore s={w ?? { kind: 'proj', value: proj[r.id] ?? 0, proj: proj[r.id] ?? 0 }} short={stacked} />
                   },
+                },
+              ]
+            : []),
+          ...(one && !weekOn
+            ? [
+                {
+                  key: 'range',
+                  label: 'Range',
+                  align: 'right' as const,
+                  hideBelow: 'lg' as const,
+                  title: 'A bad week to a good week (20th to 80th percentile)',
+                  render: (r: (typeof lineupRows)[number]) => (r.id ? <span className="num text-ff-text2">{fmt(one.range(r.id).low, 0)}–{fmt(one.range(r.id).high, 0)}</span> : null),
                 },
               ]
             : []),

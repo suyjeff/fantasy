@@ -87,6 +87,23 @@ export type SleeperMatchup = {
   custom_points?: number | null
 }
 
+/**
+ * One game of a Sleeper playoff bracket (/league/{id}/winners_bracket and /losers_bracket): round `r`, game `m`, the
+ * two rosters once known, where each comes from (the winner or loser of an earlier game), the result once decided,
+ * and `p` on a placement game (1 the title or the losers' last game, 3 third place, 5 fifth).
+ */
+export type SleeperBracketGame = {
+  r: number
+  m: number
+  t1: number | null
+  t2: number | null
+  t1_from?: { w?: number; l?: number } | null
+  t2_from?: { w?: number; l?: number } | null
+  w: number | null
+  l: number | null
+  p?: number | null
+}
+
 export type SleeperPlayer = {
   player_id: string
   first_name?: string
