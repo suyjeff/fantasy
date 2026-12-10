@@ -920,6 +920,15 @@ html.ff-page body {
   right: 7px;
   top: 1px;
 }
+/* Ask GM beside a full-size button (a footer's or a card's actions): as tall as its row, with padding to suit. */
+html .ff .ff-aqua.ff-aqua-ask.ff-aqua-ask-fill,
+html[data-ff-density] .ff .ff-aqua.ff-aqua-ask.ff-aqua-ask-fill {
+  height: auto;
+  align-self: stretch;
+  padding: 0 14px;
+  gap: 6px;
+  font-size: 12.5px;
+}
 /* A disabled Aqua (Ask GM while the GM can't answer) loses its colour and its press. */
 .ff .ff-aqua:disabled {
   filter: grayscale(1) opacity(0.55);
@@ -1190,6 +1199,11 @@ html[data-ff-density="comfortable"] .ff .ff-aqua.ff-aqua-ask { height: 26px; }
   html[data-ff-density] .ff .ff-aqua.ff-aqua-ask {
     height: 28px;
     padding: 0 12px;
+  }
+  html .ff .ff-aqua.ff-aqua-ask.ff-aqua-ask-fill,
+  html[data-ff-density] .ff .ff-aqua.ff-aqua-ask.ff-aqua-ask-fill {
+    height: auto;
+    padding: 0 16px;
   }
 }
 /* Panel and cell padding. */

@@ -112,7 +112,7 @@ const GmLabel = ({ children }: { children: React.ReactNode }) => (
   </>
 )
 
-/** Ask GM here is the same capsule as everywhere else (AskGm): the soft glass at its own height and width. */
+/** Ask GM here is the same capsule as everywhere else (AskGm); beside a full-size button it takes the row's height (ff-aqua-ask-fill). */
 const GM_BUTTON = 'ff-aqua ff-aqua-soft ff-aqua-ask shrink-0'
 
 /** One question to Assistant GM about this sheet, asked on the tap and not before. The sheet steps aside first. */
@@ -214,6 +214,7 @@ const OfferCard = ({ pick, target, onOpen, open }: { pick: TradeForPick; target:
       <footer className="flex items-center gap-2 border-t border-ff-line px-3 py-2">
         <AskGmButton
           label="Ask GM"
+          className="ff-aqua-ask-fill"
           prompt={offerPrompt({ idea, read: { ...read, faab } }, team, nm)}
           context={{ view: 'sheet/trade-for', label: `Offer: ${summary}`, focus: { kind: 'trade', deal, label: summary } }}
         />
@@ -426,7 +427,7 @@ const TradeForSheet = ({ id, owner }: { id: string; owner: number }) => {
         <SheetFooter>
           <GmNote />
           <div className="flex items-center gap-2 md:justify-end">
-            {plan && !empty && picks.length > 1 && <AskGmButton label="Ask GM to pick" prompt={askPrompt} context={gmContext} />}
+            {plan && !empty && picks.length > 1 && <AskGmButton label="Ask GM to pick" prompt={askPrompt} context={gmContext} className="ff-aqua-ask-fill" />}
             {/* With nothing to suggest, building one is what the sheet is for: the one Aqua action. */}
             {empty || failed ? (
               <button type="button" onClick={buildOwn} className="ff-aqua ff-aqua-fab flex-1 md:!h-9 md:flex-none md:!text-[13px]" title={ownTitle}>
