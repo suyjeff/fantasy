@@ -2151,8 +2151,12 @@ html[data-asgm-dock] {
     -8px 0 24px -12px var(--asgm-drop),
     -24px 0 64px -32px var(--asgm-drop-deep);
 }
-/* The phone's sheet is outlined by the rounded drawer's hairline (see "Rounded drawer"), which its clip would cut a
-   ring or shadow from. */
+.ff .asgm-sheet {
+  border-top: 1px solid transparent;
+  box-shadow:
+    0 -1px 0 var(--asgm-ring),
+    0 -12px 40px -8px var(--asgm-drop-deep);
+}
 
 /* The header and the composer: no rule while the thread is at rest; a hairline and a soft shadow while it scrolls
    under them, so the edge is drawn only when there is something to separate. */
@@ -2824,32 +2828,173 @@ html[data-asgm-dock] {
 .ff .ff-po-nav {
   color: rgb(var(--ff-gold-ink));
 }
-/* The sidebar's card stack (playoffs/SideCards): the card brought up rises into place over a quick beat; the one
-   under it shows only its lower edge. */
-@keyframes ff-stack-in {
-  from {
-    opacity: 0;
-    transform: translateY(4px);
+/* ---- Sidebar card stack (components/playoffs/SideCards.tsx) ----
+ * The front card sits on the foot; each card behind steps up --ff-stack-peek, 5% narrower and dimmer, so its top edge
+ * shows above. Pointed at, or with keyboard focus inside, the stack fans upward over the section list so the cards
+ * behind can be read and picked; it covers the list rather than pushing it, so nothing else moves. A swipe drags the
+ * front card by --dx and draws the next one forward by the same share, --p. Each card's depth is --d. Every change is
+ * a transition, so one reversed mid-flight turns around where it is; with reduced motion only opacity moves. */
+.ff .ff-stack {
+  --ff-stack-peek: 10px;
+  --ff-stack-fan: 56px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  padding-top: calc(var(--ff-stack-peek) * var(--back, 0));
+  touch-action: pan-y;
+  overscroll-behavior-x: contain;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.ff .ff-stack-card {
+  --e: var(--d);
+  position: relative;
+  grid-area: 1 / 1;
+  align-self: end;
+  z-index: calc(10 - var(--d));
+  transform-origin: 50% 0;
+  transform: translate3d(var(--x, 0px), calc(var(--e) * var(--ff-stack-peek) * -1), 0) scale(calc(1 - var(--e) * 0.05));
+  opacity: calc(1 - var(--e) * 0.2);
+}
+/* At rest a card behind shows only its top edge, which is all there is to see of it and to tap: drawn in the muted ink
+   (3:1 against the sidebar once dimmed, where the hairline was 1.1:1), so the peek reads as a card, not a stray rule. */
+.ff .ff-stack-card:not([data-d='0']) :is(.ff-rv-banner, .ff-po) {
+  --ff-rv-edge: rgb(var(--ff-muted));
+  --ff-po-edge: rgb(var(--ff-muted));
+}
+.ff .ff-stack-card[data-hidden] {
+  opacity: 0;
+  visibility: hidden;
+}
+/* A card put away stays on top while it fades (its own .ff-leave), as the next one comes forward under it. */
+.ff .ff-stack-card[data-leaving] {
+  z-index: 20;
+  pointer-events: none;
+}
+.ff .ff-stack[data-drag] .ff-stack-card {
+  transition: none;
+}
+.ff .ff-stack[data-drag] .ff-stack-card[data-d='0'] {
+  --x: var(--dx);
+}
+.ff .ff-stack[data-drag] .ff-stack-card:not([data-d='0']) {
+  --e: max(var(--d) - var(--p), 0);
+}
+/* A mouse held down to drag keeps the card :active; the press wash is for a press, so the face keeps its own ground. */
+.ff .ff-stack[data-drag] [data-face] button.ff-rv-banner:active {
+  background-image: radial-gradient(rgb(var(--ff-text) / 0.07) 1px, transparent 1.3px);
+}
+.ff .ff-stack[data-drag] [data-face] button.ff-po:active {
+  background-image:
+    linear-gradient(rgb(var(--ff-gold)), rgb(var(--ff-gold))),
+    radial-gradient(rgb(var(--ff-text) / 0.07) 1px, transparent 1.3px);
+}
+.ff .ff-stack[data-drag] [data-face] button.ff-po.is-live:active {
+  background-image:
+    linear-gradient(rgb(var(--ff-pos)), rgb(var(--ff-pos))),
+    radial-gradient(rgb(var(--ff-text) / 0.07) 1px, transparent 1.3px);
+}
+.ff .ff-stack[data-drag] [data-face] button.ff-po.is-crowned:active {
+  background-image:
+    linear-gradient(rgb(var(--ff-gold)), rgb(var(--ff-gold))),
+    radial-gradient(rgb(var(--ff-gold) / 0.22) 1px, transparent 1.3px),
+    linear-gradient(rgb(var(--ff-gold) / 0.08), rgb(var(--ff-gold) / 0.08));
+}
+.ff .ff-stack:not([data-drag]):has(:focus-visible) .ff-stack-card:not([data-d='0']) {
+  transform: translate3d(0, calc(var(--d) * var(--ff-stack-fan) * -1), 0) scale(calc(1 - var(--d) * 0.02));
+  opacity: 1;
+}
+@media (hover: hover) and (pointer: fine) {
+  .ff .ff-stack:not([data-drag]):hover .ff-stack-card:not([data-d='0']) {
+    transform: translate3d(0, calc(var(--d) * var(--ff-stack-fan) * -1), 0) scale(calc(1 - var(--d) * 0.02));
+    opacity: 1;
+  }
+  .ff .ff-stack-card:has(> .ff-stack-pick:hover) :is(.ff-rv-banner, .ff-po) {
+    --ff-rv-edge: rgb(var(--ff-text2));
+    --ff-po-edge: rgb(var(--ff-text2));
+  }
+}
+/* A card behind is one control over its face, which is inert until it comes forward; its X shows only at the front. */
+.ff .ff-stack-card:not([data-d='0']) [data-stack-x] {
+  opacity: 0;
+}
+.ff .ff-stack-pick {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  -webkit-tap-highlight-color: transparent;
+}
+.ff .ff-stack-pick:focus-visible {
+  outline: 2px solid rgb(var(--ff-text));
+  outline-offset: 2px;
+}
+/* Touch: the edge behind shows a little more, and its target reaches up through the stack's top margin (24px all). */
+@media (pointer: coarse) {
+  .ff .ff-stack {
+    --ff-stack-peek: 12px;
+  }
+  .ff .ff-stack-pick::before {
+    content: '';
+    position: absolute;
+    inset: -13px 0 0;
   }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .ff .ff-stack-in {
-    animation: ff-stack-in var(--ff-dur-quick) var(--ff-ease-out) both;
+  .ff .ff-stack {
+    transition: padding-top var(--ff-dur-travel) var(--ff-ease-drawer);
+  }
+  .ff .ff-stack-card {
+    transition:
+      transform var(--ff-dur-travel) var(--ff-ease-drawer),
+      opacity var(--ff-dur-panel) var(--ff-ease-out);
+  }
+  /* The playoffs card gives under a press as the power-rank card does. */
+  .ff button.ff-po {
+    transition: scale var(--ff-dur-reveal) var(--ff-ease-out);
+  }
+  .ff button.ff-po:active {
+    scale: 0.985;
+    transition-duration: var(--ff-dur-press);
   }
 }
-.ff .ff-stack-under {
-  background:
-    radial-gradient(rgb(var(--ff-text) / 0.07) 1px, transparent 1.3px) -6px -6px / 12px 12px,
-    rgb(var(--ff-raised));
+/* Reduced motion: the cards change place at once and the stack fades in as one picture (SideStack), so no card
+   shows through another. A swipe fades the front card instead of moving it, the cards behind out of sight meanwhile. */
+@media (prefers-reduced-motion: reduce) {
+  .ff .ff-stack[data-drag] .ff-stack-card[data-d='0'] {
+    --x: 0px;
+    opacity: calc(1 - var(--p) * 0.6);
+  }
+  .ff .ff-stack[data-drag] .ff-stack-card:not([data-d='0']) {
+    --e: var(--d);
+    opacity: 0;
+  }
+}
+/* Forced colours drop box-shadow, the cards' only edge: an outline in the system ink takes its place, so the cards and
+   the peek of the one behind still show. */
+@media (forced-colors: active) {
+  .ff .ff-rv-banner,
+  .ff .ff-po {
+    outline: 1px solid CanvasText;
+    outline-offset: -1px;
+  }
 }
 
 /* ---------- Rounded drawer (components/deviceFit.tsx, components/SwipeSheet.tsx) ----------
- * A phone's bottom sheets fit the phone, after rounded-drawer (MIT): each floats an inset clear of the screen's sides
- * and foot, its outline (a clip-path set from script) takes the native sheet's corner at the top and, where its foot
- * meets the screen's (a home-screen app in portrait), the display's own corner curve offset by the inset below. The
- * rounding fits the device rather than restyling the app, so wide screens keep their square side sheets and
- * dialogs. The hairline that a border would draw is a stroke along the same outline, since a border would
- * be clipped away at the corners; it is twice the width, half of it outside the clip. */
+ * A phone's glance sheets (a player, a team, a game; SwipeSheet fit="device") fit the phone, after rounded-drawer
+ * (MIT): each floats an inset clear of the screen's sides and foot, its outline (a clip-path set from script) takes
+ * the native sheet's corner at the top and, where its foot meets the screen's (a home-screen app in portrait, or a
+ * Safari tab where sheets run under the toolbar), the display's own corner curve offset by the inset below. The
+ * rounding fits the device rather than restyling the app, so wide screens keep their square side sheets and dialogs,
+ * and the workspaces that take the whole screen on a phone (fit="square") keep the house's square, edge-to-edge
+ * panel. The hairline that a border would draw is a stroke along the same outline, since a border would be clipped
+ * away at the corners; it is twice the width, half of it outside the clip.
+ *
+ * Under Safari's toolbar (deviceFit's ScreenFit.aligned), the root carries the screen's foot and the toolbar's top
+ * edge in document px; elsewhere both are the viewport's foot. A sheet sets --ff-rd-under, how far the toolbar
+ * reaches into its panel, and the panels' foot padding keeps their controls above it. */
+:root {
+  --ff-rd-screen-bottom: 100dvh;
+  --ff-rd-visible-bottom: 100dvh;
+}
 .ff {
   --ff-rd-inset: 8px;
 }
@@ -2857,9 +3002,19 @@ html[data-asgm-dock] {
   padding: 0 max(var(--ff-rd-inset, 8px), env(safe-area-inset-right)) var(--ff-rd-inset, 8px) max(var(--ff-rd-inset, 8px), env(safe-area-inset-left));
 }
 /* The home indicator, less the inset the sheet already stands clear of it by; and never less than 6px, so a square
-   control 12px in from the side (a footer's button) clears the curve of the foot's corners. */
+   control 12px in from the side (a footer's button) clears the curve of the foot's corners. Under the toolbar, the
+   toolbar's reach into the panel: the panel runs on under it, its controls stop at its top edge. */
 .ff .ff-rd-foot {
-  padding-bottom: max(6px, env(safe-area-inset-bottom) - var(--ff-rd-inset, 8px));
+  padding-bottom: max(6px, env(safe-area-inset-bottom) - var(--ff-rd-inset, 8px), var(--ff-rd-under, 0px));
+}
+/* A square sheet's foot: clear of the home indicator, or of the toolbar where it runs under it. */
+.ff .ff-sq-foot {
+  padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--ff-rd-under, 0px));
+}
+/* Something fixed over such a sheet (the reveal's share card) sits above the toolbar's top edge, which is the visual
+   viewport's foot; the fixed layer's own foot is the layout viewport's, lower. */
+html[data-ff-rd-aligned] .ff .ff-above-toolbar {
+  bottom: calc(100% - var(--ff-rd-visible-bottom) + 10px);
 }
 .ff .ff-rd-edge {
   position: absolute;

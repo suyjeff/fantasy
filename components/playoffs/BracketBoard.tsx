@@ -143,7 +143,8 @@ const GameCard = ({ g, c }: { g: BGame; c: Ctx }) => {
   const { analysis } = useFantasy()
   const name = (t: number | null) => (t != null ? (analysis.teamById[t]?.name ?? '?') : 'to be decided')
   const mine = c.me != null && (g.a.team === c.me || g.b.team === c.me)
-  const label = `${name(g.a.team)} vs ${name(g.b.team)}${g.state === 'final' ? `, ${name(g.winner)} ${c.b.toilet ? 'goes on' : 'won'}` : ''}`
+  // The name stands in for the card's contents, so it carries what they show of the state: a live score, or who won.
+  const label = `${name(g.a.team)} vs ${name(g.b.team)}${g.state === 'final' ? `, ${name(g.winner)} ${c.b.toilet ? 'goes on' : 'won'}` : g.state === 'live' ? `, live, ${fmt(g.pa)} to ${fmt(g.pb)}` : ''}`
   const body = (
     <>
       <SideRow g={g} s={g.a} which="a" c={c} />

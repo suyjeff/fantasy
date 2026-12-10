@@ -61,8 +61,8 @@ export const PreviewCard = ({ p }: { p: Playoffs }) => {
             </span>
           </p>
           {openPaths && (
-            <Button variant="soft" onClick={openPaths} aria-label="Your playoff path">
-              Your path
+            <Button variant="soft" onClick={openPaths}>
+              Your paths
               <ChevronIcon dir="right" size={10} />
             </Button>
           )}

@@ -1,5 +1,6 @@
 import React, { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { FitEdge, useDeviceFit } from './deviceFit'
+import { belowViewport, FitEdge, useDeviceFit, useScreenFit } from './deviceFit'
+import { lockScroll, scrollFrozen, scrollHeld } from './scrollLock'
 import { cx, motionMs, reducedMotion } from './ui'
 
 // A phone sheet whose swipe is the browser's own scroll, after React Aria's Sheet
@@ -10,10 +11,20 @@ import { cx, motionMs, reducedMotion } from './ui'
 // edge hands the gesture on to the sheet (scroll chaining). An IntersectionObserver
 // reports when the sheet has fully left the screen, and that is the dismissal.
 //
-// A bottom sheet fits the phone, after rounded-drawer (MIT; see deviceFit.tsx): it floats
-// an inset clear of the screen's sides and foot, its outline follows the display's
-// corners, and it arrives and leaves on the native sheet's spring rather than the
-// browser's smooth scroll. A swipe is still the platform's own.
+// A bottom sheet arrives and leaves on the native sheet's spring rather than the browser's
+// smooth scroll; a swipe is still the platform's own. It comes in two fits, chosen where it
+// is used. `device`, for a glance at something (a player, a team, a game): it fits the phone,
+// after rounded-drawer (MIT; see deviceFit.tsx), floating an inset clear of the screen's sides
+// and foot, its outline following the display's corners. `square`, for a workspace that takes
+// the screen (settings, Assistant GM, the trade builder, the power-rank reveal): the house's
+// square panel, edge to edge.
+//
+// In iOS 26 Safari on a known iPhone (deviceFit's ScreenFit.aligned) either fit runs under the
+// translucent toolbar to the screen's foot: the page is frozen at the document's origin while
+// it is up (scrollLock), and the layer is placed from that origin, as tall as the screen,
+// rather than fixed to the viewport, which stops above the toolbar. Its controls stay above
+// the toolbar: --ff-rd-under is how far the toolbar reaches into the panel, which the panels'
+// foot padding (ff-rd-foot, ff-sq-foot in fantasy.css) and the composer take.
 
 export type SwipeSheetHandle = {
   /** Slide the sheet off screen, then report it dismissed. */
@@ -21,11 +32,16 @@ export type SwipeSheetHandle = {
 }
 
 type Side = 'bottom' | 'left'
+export type SheetFit = 'device' | 'square'
 
 // The native iOS sheet's spring, as rounded-drawer fits it: unit mass, stiffness 400,
 // damping 42 (a touch over critical, so it settles without overshooting).
 const STIFFNESS = 400
 const DAMPING = 42
+
+// The stage clips what its panel holds (see below) but not the panel's own shadow: it reaches this far above the
+// panel's top, as far as the square sheets' drop shadow casts up (0 -8px 40px, the Assistant's 0 -12px 40px -8px).
+const SHADOW_ROOM = '48px'
 
 // iOS Safari paints content behind its toolbar, below what even 100lvh reports, so a
 // bottom sheet needs extra travel to leave the screen entirely (React Aria's figure).
@@ -40,6 +56,8 @@ const SwipeSheet = forwardRef<
   SwipeSheetHandle,
   {
     side: Side
+    /** A bottom sheet's shape: inset and rounded to the phone, or square and edge to edge (see above). */
+    fit?: SheetFit
     /** Called once the sheet is off screen, by swipe or by dismiss(). */
     onDismissed: () => void
     /** The overlay's stacking, e.g. "z-50". */
@@ -50,7 +68,7 @@ const SwipeSheet = forwardRef<
     panelRef?: React.Ref<HTMLDivElement>
     children: ReactNode
   }
->(({ side, onDismissed, className, backdropClassName, panelClassName, panelProps, panelRef, children }, ref) => {
+>(({ side, fit: shape = 'device', onDismissed, className, backdropClassName, panelClassName, panelProps, panelRef, children }, ref) => {
   const root = useRef<HTMLDivElement>(null)
   const scroller = useRef<HTMLDivElement>(null)
   const panel = useRef<HTMLDivElement | null>(null)
@@ -58,11 +76,26 @@ const SwipeSheet = forwardRef<
   const done = useRef(false)
   const dismissedRef = useRef(onDismissed)
   dismissedRef.current = onDismissed
-  const [pad] = useState(() => (side === 'bottom' && iosSafari() ? 'calc(100lvh - 100svh + 58px)' : '0px'))
-  const padPx = useRef<number | null>(null)
   const y = side === 'bottom'
-  // Every bottom sheet is a phone's, and fits it; the side drawer stays square against its edge.
-  const fit = useDeviceFit(panel, y)
+  const screen = useScreenFit()
+  // Run to the screen's foot, under the toolbar (see above). Decided as the sheet mounts and kept for its life: the
+  // page lock is decided as it is taken and kept while held, and the layout has to match it (placed from the
+  // document's origin only on a frozen page), so a rotation or a zoom while the sheet is up changes neither, nor the
+  // travel and the dismissal margin below, which are read once. A page already held the other way (a sheet up since
+  // before the screen became aligned) keeps this one in the viewport.
+  const mounted = useRef<boolean | null>(null)
+  mounted.current ??= y && !!screen?.aligned && (!scrollHeld() || scrollFrozen())
+  const aligned = mounted.current
+  const [iosPad] = useState(() => (side === 'bottom' && iosSafari() ? 'calc(100lvh - 100svh + 58px)' : '0px'))
+  // Below the viewport, iOS Safari still paints: the travel a sheet needs to leave the screen entirely. A sheet that
+  // runs to the screen's foot already has it.
+  const pad = aligned ? '0px' : iosPad
+  const padPx = useRef<{ pad: string; px: number } | null>(null)
+  const square = !y || shape === 'square'
+  // A device sheet takes the phone's outline; the square ones (and the side drawer) stay square against the edge.
+  // Its foot meets the screen's only where it runs there: a sheet kept in the viewport on an aligned screen stops above
+  // the toolbar, so its foot takes the sheet's own corner.
+  const fit = useDeviceFit(panel, !square, aligned || !screen?.aligned)
   const glide = useRef<{ v: number; stop: (resnap?: boolean) => void } | null>(null)
   // The sheet's size along the swipe, kept by a ResizeObserver so scrolling never reads layout.
   const size = useRef(1)
@@ -105,8 +138,8 @@ const SwipeSheet = forwardRef<
     const r = sheet.getBoundingClientRect()
     const s = el.getBoundingClientRect()
     if (!y) return Math.min(positions().gone, at() + (r.right - s.left) + 1)
-    padPx.current ??= toPx(pad)
-    return Math.max(0, at() - (s.bottom + padPx.current - r.top) - 1)
+    if (padPx.current?.pad !== pad) padPx.current = { pad, px: toPx(pad) }
+    return Math.max(0, at() - (s.bottom + padPx.current.px - r.top) - 1)
   }
   // Glide the scroll to `to` on the spring, keeping any speed a glide in progress had. A touch or a wheel on the
   // sheet stops it where it is and hands over to the finger and the snap points.
@@ -127,8 +160,10 @@ const SwipeSheet = forwardRef<
       },
     }
     const step = (now: number) => {
-      const dt = Math.min(0.05, (now - last) / 1000)
-      last = now
+      // A frame's timestamp is when the frame began, which after a long render (the sheet's own mount) can be earlier
+      // than the call above: a negative step runs the spring backwards and flings it past its end in one frame.
+      const dt = Math.min(0.05, Math.max(0, now - last) / 1000)
+      last = Math.max(last, now)
       // Small fixed steps keep the integration steady through a dropped frame.
       const n = Math.max(1, Math.ceil(dt / 0.004))
       for (let i = 0; i < n; i++) {
@@ -164,6 +199,29 @@ const SwipeSheet = forwardRef<
     fallback.current = window.setTimeout(() => shown() < 0.05 && finish(), 900)
   }
   useImperativeHandle(ref, () => ({ dismiss }))
+
+  // Under the toolbar: freeze the page at the document's origin (taken here as well as by the sheet's modal, so it is
+  // frozen before anything below is measured), then place the layer at that origin. The layer's containing block is
+  // the frozen body, or whatever positioned box the sheet was rendered in, so the origin is found by measuring it.
+  useLayoutEffect(() => {
+    const el = root.current
+    if (!aligned || !el) return
+    const unlock = lockScroll()
+    const placeLayer = () => {
+      const cb = (el.offsetParent as HTMLElement | null) ?? document.documentElement
+      const r = cb.getBoundingClientRect()
+      el.style.top = `${-(r.top + cb.clientTop)}px`
+      el.style.left = `${-(r.left + cb.clientLeft)}px`
+      el.style.width = `${document.documentElement.clientWidth}px`
+    }
+    placeLayer()
+    window.addEventListener('resize', placeLayer)
+    return () => {
+      window.removeEventListener('resize', placeLayer)
+      el.style.top = el.style.left = el.style.width = ''
+      unlock()
+    }
+  }, [aligned])
 
   // Mount just off screen, then spring in: the same travel a swipe makes. Under reduced motion it is in place at once
   // and fades in (.ff-swipe).
@@ -210,8 +268,8 @@ const SwipeSheet = forwardRef<
         // Under 1% left on screen counts as gone: a snap can land a fraction of a pixel short of the edge.
         if (entered && entry.intersectionRatio < 0.01) finish()
       },
-      // Count the strip behind the iOS toolbar as on screen, so the sheet closes only once truly gone.
-      { threshold: [0, 0.01, 1], rootMargin: `0px 0px ${y ? toPx(pad) : 0}px 0px` },
+      // Count the strip behind the iOS toolbar as on screen (below the viewport), so the sheet closes only once truly gone.
+      { threshold: [0, 0.01, 1], rootMargin: `0px 0px ${y ? (aligned ? belowViewport() : toPx(pad)) : 0}px 0px` },
     )
     io.observe(sheet)
     return () => {
@@ -232,9 +290,18 @@ const SwipeSheet = forwardRef<
   }
   const P = pad
   const marker = (style: React.CSSProperties) => <div aria-hidden style={{ position: 'absolute', pointerEvents: 'none', ...style }} />
+  // The screen's height for the layout below (--ff-rd-h, which the panels' heights use too), the gap under the panel,
+  // and how far the toolbar reaches into it (--ff-rd-under, for the controls at its foot).
+  const vars = {
+    '--ff-rd-h': aligned ? 'var(--ff-rd-screen-bottom)' : '100dvh',
+    '--ff-rd-gap': square ? '0px' : 'var(--ff-rd-inset, 8px)',
+    '--ff-rd-under': aligned ? 'max(0px, calc(var(--ff-rd-screen-bottom) - var(--ff-rd-gap) - var(--ff-rd-visible-bottom)))' : '0px',
+  } as React.CSSProperties
+  // Placed from the document's origin under the toolbar (left, top and width set above), else fixed to the viewport.
+  const layer: React.CSSProperties = aligned ? { position: 'absolute', top: 0, left: 0, width: '100%', height: 'var(--ff-rd-screen-bottom)', ...vars } : vars
 
   return (
-    <div ref={root} className={cx('ff-swipe fixed inset-0', className)}>
+    <div ref={root} data-fit={y ? (square ? 'square' : 'device') : undefined} data-aligned={aligned || undefined} className={cx('ff-swipe', !aligned && 'fixed inset-0', className)} style={layer}>
       <div ref={backdrop} className={cx('absolute inset-0', backdropClassName)} style={{ opacity: 0 }} />
       <div
         ref={scroller}
@@ -248,19 +315,25 @@ const SwipeSheet = forwardRef<
         }}
       >
         {y ? (
-          <div style={{ position: 'relative', height: `calc(200dvh + ${P})` }}>
+          <div style={{ position: 'relative', height: `calc(2 * var(--ff-rd-h) + ${P})` }}>
             {/* Gone: the top of travel. */}
-            {marker({ top: 0, left: 0, width: 1, height: '100dvh', scrollSnapAlign: 'start' })}
+            {marker({ top: 0, left: 0, width: 1, height: 'var(--ff-rd-h)', scrollSnapAlign: 'start' })}
             <div
               onClick={tapOutside}
-              // The inset the sheet floats in, clear of the screen's sides and foot (and a landscape notch).
-              className="ff-rd-stage"
+              // A device sheet floats in an inset, clear of the screen's sides and foot (and a landscape notch).
+              className={square ? undefined : 'ff-rd-stage'}
               style={{
                 position: 'absolute',
-                top: `calc(100dvh + ${P})`,
+                // From SHADOW_ROOM above the screen's top when open (off screen there), so the panel's shadow falls
+                // inside the clip rather than being cut into a band along the stage's top edge.
+                top: `calc(var(--ff-rd-h) + ${P} - ${SHADOW_ROOM})`,
                 left: 0,
                 width: '100%',
-                height: '100dvh',
+                height: `calc(var(--ff-rd-h) + ${SHADOW_ROOM})`,
+                // Something positioned against the sheet from inside its scrolling body (a screen-reader-only label far
+                // down a list) escapes that body's clip; clipped here, it never lengthens the travel, which would put
+                // the open position past the sheet and leave the backdrop clear. The stage's foot is the travel's end.
+                overflow: 'clip',
                 display: 'flex',
                 flexDirection: 'column',
                 justifyContent: 'flex-end',
@@ -268,13 +341,13 @@ const SwipeSheet = forwardRef<
             >
               <div ref={setPanel} {...panelProps} className={cx('relative', panelClassName)}>
                 {/* Just gone: the sheet's top at the bottom of the screen, so half the sheet's height decides a slow drag. */}
-                {marker({ top: 0, left: 0, width: 1, height: 1, scrollSnapAlign: 'start', scrollMarginTop: `calc(100dvh + ${P})` })}
+                {marker({ top: 0, left: 0, width: 1, height: 1, scrollSnapAlign: 'start', scrollMarginTop: `calc(var(--ff-rd-h) + ${P})` })}
                 <FitEdge d={fit} />
                 {children}
               </div>
             </div>
             {/* Open: the stage fills the screen. */}
-            {marker({ top: `calc(100dvh + ${P})`, left: 0, width: 1, height: '100dvh', scrollSnapAlign: 'end' })}
+            {marker({ top: `calc(var(--ff-rd-h) + ${P})`, left: 0, width: 1, height: 'var(--ff-rd-h)', scrollSnapAlign: 'end' })}
           </div>
         ) : (
           <div style={{ position: 'relative', width: '200vw', height: '100%' }}>

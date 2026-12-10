@@ -1,4 +1,4 @@
-import React, { useLayoutEffect, useState } from 'react'
+import React, { useLayoutEffect, useState, useSyncExternalStore } from 'react'
 
 /*
  * The outline of a sheet that fits the phone it is on: inset from the screen's sides and foot, its top corners the
@@ -31,15 +31,21 @@ import React, { useLayoutEffect, useState } from 'react'
  *   OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
  *   SOFTWARE.
  *
+ * Where the screen is in a Safari tab (further down: the measured document origin per model, the toolbar's layout
+ * inferred from the viewport bounds, and when a sheet may run under the toolbar) is ported from the same packages:
+ * iphone-geometry 0.1.0 (detection.ts, safari-layout.ts) and rounded-drawer 0.1.0 (provider.tsx,
+ * screen-alignment.ts, and the footer rule in style.css), under the same MIT License, Copyright (c) 2026 SkyWT. The
+ * iPhone Duo's layouts are left out.
+ *
  * Kept here rather than taken as the package: the package is a Base UI drawer animated by Motion (about 66 KB
  * gzipped), which would replace the app's own sheet (a native-scroll swipe, focus, Escape, scroll lock, stacking).
- * Only its shape is needed, which is these few functions.
+ * Only its shape and its reading of the screen are needed, which is these few functions.
  */
 
 type Pt = readonly [number, number]
 type Cubic = readonly [Pt, Pt, Pt, Pt]
 /** A display corner as iphone-geometry measures it: a cubic from the edge (0, R) to the diagonal (D, D). */
-type Profile = readonly [R: number, A: number, D: number, B: number]
+export type Profile = readonly [R: number, A: number, D: number, B: number]
 type Shape = { extent: number; segments: Cubic[] }
 
 // Per model, keyed by the screen the browser reports (portrait width, height, device pixel ratio). Where two models
@@ -57,6 +63,8 @@ const PROFILES: Record<string, Profile> = {
   '414:896:3': [45.436, 25.127, 11.411, 5.054], // XS Max, 11 Pro Max
   '414:896:2': [48.509, 26.622, 12.168, 5.358], // XR, 11
 }
+// Models whose display has square corners: known, so a sheet can still run to the screen's foot, with square feet.
+const SQUARE_SCREENS = new Set(['414:736:3', '375:667:2', '320:568:2', '320:480:2', '320:480:1'])
 
 // The upper corner of a native iOS sheet, fitted to its measured contour (not a border-radius). Also every corner of
 // a sheet whose foot is not at the screen's.
@@ -132,13 +140,15 @@ export const fitPath = (w: number, h: number, foot: Shape) => {
 }
 
 /**
- * The lower corners' shape for a surface whose foot sits `inset` above the bottom of the viewport. Only when that is
- * the bottom of the screen (an iPhone in portrait, run from the home screen, where the page has the whole display)
- * does the display's own corner apply; in a browser tab the toolbar or the screen's edge is elsewhere, and the foot
- * takes the sheet's fitted corner instead, as rounded-drawer does.
+ * The lower corners' shape for a surface whose foot sits `inset` above the bottom of its layer. Only when that is the
+ * bottom of the screen does the display's own corner apply: an iPhone in portrait run from the home screen, where the
+ * page has the whole display, or a Safari tab whose sheets run under the toolbar to the screen's foot (`fit.aligned`,
+ * below). Anywhere else the toolbar or the screen's edge is elsewhere, and the foot takes the sheet's fitted corner
+ * instead, as rounded-drawer does.
  */
-export const footShape = (inset: number, atScreenFoot: boolean): Shape => {
+export const footShape = (inset: number, atScreenFoot: boolean, fit: ScreenFit | null = null): Shape => {
   if (!atScreenFoot || typeof window === 'undefined') return SHEET
+  if (fit?.aligned) return fit.profile ? insetCorner(fit.profile, inset) : SQUARE
   const ua = navigator.userAgent
   if (!/\biPhone\b/.test(ua)) return SHEET
   const w = Math.min(screen.width, screen.height)
@@ -156,13 +166,17 @@ export const footShape = (inset: number, atScreenFoot: boolean): Shape => {
  */
 export const useDeviceFit = (ref: React.RefObject<HTMLElement | null>, on: boolean, atScreenFoot = true) => {
   const [d, setD] = useState('')
+  const screenFit = useScreenFit()
+  // Only what the outline reads: the visual viewport's foot changes every frame of the keyboard's travel.
+  const aligned = !!screenFit?.aligned
+  const profile = screenFit?.profile ?? null
   useLayoutEffect(() => {
     const el = ref.current
     if (!on || !el) return
     let last = ''
     const draw = () => {
       const inset = parseFloat(getComputedStyle(el).getPropertyValue('--ff-rd-inset')) || 8
-      const path = fitPath(el.offsetWidth, el.offsetHeight, footShape(inset, atScreenFoot))
+      const path = fitPath(el.offsetWidth, el.offsetHeight, footShape(inset, atScreenFoot, screenFit))
       if (path === last) return
       last = path
       el.style.clipPath = path ? `path('${path}')` : ''
@@ -178,7 +192,7 @@ export const useDeviceFit = (ref: React.RefObject<HTMLElement | null>, on: boole
       window.removeEventListener('resize', draw)
       el.style.clipPath = ''
     }
-  }, [on, atScreenFoot]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [on, atScreenFoot, aligned, profile]) // eslint-disable-line react-hooks/exhaustive-deps
   return d
 }
 
@@ -189,3 +203,285 @@ export const FitEdge = ({ d }: { d: string }) =>
       <path d={d} />
     </svg>
   ) : null
+
+/*
+ * ---------- Where the screen is, in a Safari tab ----------
+ * iOS 26 Safari draws the page under a translucent toolbar, down to the screen's foot, but no viewport unit reaches
+ * there: even 100lvh stops above it. What does reach it is the document itself. With the document unscrolled, its
+ * origin sits a measured distance below the top of the physical screen (per model and toolbar layout), so a layer
+ * at the document's origin, as tall as the screen less that distance, ends at the screen's foot. A sheet there can
+ * sit its inset above the foot with the display's own corners, as a native sheet does, while its controls stay
+ * above the toolbar's top edge (the visual viewport's foot). Sheets only use it where every number is known: an
+ * iPhone in portrait, Safari 26 or later, a model whose corners and document origin were measured, and one of the
+ * three measured toolbar layouts. Everywhere else they keep to the viewport. Ported from iphone-geometry and
+ * rounded-drawer (see the notice at the top of this file).
+ */
+
+export type ToolbarMode = 'compact' | 'bottom' | 'top' | 'unknown'
+
+/** What the browser reports about its screen and viewports: all `detectScreen` reads, so the inference is pure. */
+export type ScreenMetrics = {
+  userAgent: string
+  /** screen.width, screen.height and devicePixelRatio. */
+  width: number
+  height: number
+  dpr: number
+  portrait: boolean
+  smallViewportHeight: number
+  largeViewportHeight: number
+  viewportWidth: number
+  scale?: number
+  visualViewportHeight?: number
+  visualViewportOffsetTop?: number
+  standalone: boolean
+}
+
+/** Whether sheets run to the screen's foot here, and the numbers they use to (CSS px from the document's origin). */
+export type ScreenFit = {
+  aligned: boolean
+  mode: ToolbarMode
+  /** The model's screen, `width:height:dpr`. */
+  key: string
+  /** The display's corner; null for a model with square corners (or none known). */
+  profile: Profile | null
+  /** The document's origin below the top of the physical screen. */
+  topInset: number | null
+  /** The physical screen's foot. */
+  screenBottom: number | null
+  /** The top edge of whatever covers the page from below (the toolbar, the keyboard): the visual viewport's foot. */
+  visibleBottom: number | null
+}
+
+// The document's origin in a portrait Safari tab with the Compact toolbar, measured on every iPhone simulator on iOS
+// 26.5 (iphone-geometry's safari-screen-offsets.csv). The bottom and top layouts are derived from it.
+const TOP_INSETS: Record<string, number> = {
+  '375:667:2': 20, // SE (2nd/3rd generation)
+  '375:812:3': 50, // 12 mini / 13 mini; 11 Pro shares this screen size
+  '390:844:3': 47, // 12 / 13, 14, 16e / 17e
+  '393:852:3': 59, // 14 Pro, 15 / 15 Pro, 16
+  '402:874:3': 62, // 16 Pro, 17 / 17 Pro
+  '414:896:2': 48, // 11
+  '414:896:3': 44, // 11 Pro Max
+  '420:912:3': 68, // Air
+  '428:926:3': 47, // 12 / 13 Pro Max, 14 Plus
+  '430:932:3': 59, // 14 Pro Max, 15 Plus / Pro Max, 16 Plus
+  '440:956:3': 62, // 16 / 17 Pro Max
+}
+// The Bottom layout's expanded toolbar is taller on the Dynamic Island models and Air (a 100px small-to-large viewport
+// difference, against 94px on the rest).
+const TALL_BOTTOM = new Set(['393:852:3', '402:874:3', '420:912:3', '430:932:3', '440:956:3'])
+
+const screenKey = (m: Pick<ScreenMetrics, 'width' | 'height' | 'dpr'>) => `${Math.min(m.width, m.height)}:${Math.max(m.width, m.height)}:${m.dpr}`
+const isIPhone = (ua: string) => /\biPhone\b/i.test(ua) && !/\biPad\b/i.test(ua)
+
+/** Safari, not another browser on its engine. */
+export const isSafari = (ua: string) =>
+  /\bSafari\//.test(ua) && /\bVersion\//.test(ua) && !/\b(?:CriOS|FxiOS|EdgiOS|OPiOS|Chrome|Chromium|Edg|OPR|DuckDuckGo|GSA|YaBrowser)\//i.test(ua)
+
+/** Mobile Safari's major version. The "iPhone OS" token is frozen from iOS 26, so it is read from Safari's own. */
+export const safariVersion = (ua: string) => Number(/\bVersion\/(\d+)[\d.]* Mobile\/\S+ Safari\//.exec(ua)?.[1])
+
+/** The Compact layout's document origin for this model, or null where it was never measured. */
+export const safariTopInset = (m: ScreenMetrics): number | null => {
+  if (!isIPhone(m.userAgent) || !m.portrait || !(safariVersion(m.userAgent) >= 26)) return null
+  const key = screenKey(m)
+  // The 11 Pro shares the 13 mini's screen with a 44px origin; its large viewport (710px) tells them apart.
+  if (key === '375:812:3' && Math.abs(m.largeViewportHeight - 710) <= 2) return 44
+  return TOP_INSETS[key] ?? null
+}
+
+/** Which of the three measured portrait toolbar layouts the viewport bounds match; `unknown` for anything else. */
+export const toolbarMode = (m: ScreenMetrics): ToolbarMode => {
+  const origin = safariTopInset(m)
+  const { smallViewportHeight: small, largeViewportHeight: large, viewportWidth } = m
+  const key = screenKey(m)
+  const w = Math.min(m.width, m.height)
+  const h = Math.max(m.width, m.height)
+  if (origin === null || m.standalone || m.scale !== 1 || !Number.isFinite(viewportWidth) || Math.abs(viewportWidth - w) > 1) return 'unknown'
+  if (!Number.isFinite(small) || !Number.isFinite(large) || small <= 0) return 'unknown'
+  const near = (a: number, b: number) => Math.abs(a - b) <= 2
+  const bottomDelta = TALL_BOTTOM.has(key) ? 100 : 94
+  const found = new Set<ToolbarMode>()
+  for (const o of key === '375:812:3' ? [44, 50] : [origin]) {
+    // Compact and Bottom: the large viewport stops 58px above the screen's foot; the small one above the toolbar.
+    const bottomLarge = h - o - 58
+    if (near(large, bottomLarge)) {
+      if (near(small, bottomLarge - 40)) found.add('compact')
+      if (near(small, bottomLarge - bottomDelta)) found.add('bottom')
+    }
+    // Top: the large viewport spans the screen; the small one leaves out a 60px upper bar and the 92px lower toolbar.
+    if (near(large, h) && near(small, h - o - 152)) found.add('top')
+  }
+  return found.size === 1 ? [...found][0] : 'unknown'
+}
+
+/** The document's origin for a layout. In Top it moves with the upper bar: 16px between its ends, eased between. */
+export const documentTopInset = (m: ScreenMetrics, mode: ToolbarMode): number | null => {
+  const origin = safariTopInset(m)
+  if (origin === null || mode !== 'top') return origin
+  const h = Math.max(m.width, m.height)
+  const topOrigin = screenKey(m) === '375:812:3' ? (Math.abs(m.smallViewportHeight - (h - 44 - 152)) <= 2 ? 44 : 50) : origin
+  const expanded = h - topOrigin - 152
+  const visible = m.visualViewportHeight ?? expanded
+  const progress = Math.max(0, Math.min(1, (visible - expanded) / 108))
+  return topOrigin + 60 - 16 * progress
+}
+
+/** Where the screen is, from what the browser reports. Sheets run to its foot only when every number is known. */
+export const screenFit = (m: ScreenMetrics): ScreenFit => {
+  const ua = m.userAgent
+  const key = screenKey(m)
+  const iphone = isIPhone(ua)
+  const safari = isSafari(ua)
+  const mode = iphone && safari ? toolbarMode(m) : 'unknown'
+  const topInset = mode === 'unknown' ? null : documentTopInset(m, mode)
+  const profile = iphone ? (PROFILES[key] ?? null) : null
+  const corners = profile !== null || (iphone && SQUARE_SCREENS.has(key))
+  const aligned = iphone && safari && safariVersion(ua) >= 26 && corners && topInset !== null && Number.isFinite(topInset)
+  const vv = m.visualViewportHeight
+  const visible = vv !== undefined && Number.isFinite(vv) ? vv + (m.visualViewportOffsetTop ?? 0) : m.smallViewportHeight
+  return {
+    aligned,
+    mode,
+    key,
+    profile: aligned ? profile : null,
+    topInset,
+    screenBottom: aligned ? Math.max(m.width, m.height) - topInset! : null,
+    visibleBottom: aligned ? visible : null,
+  }
+}
+
+const SIM_UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1'
+
+/**
+ * What Safari 26 would report on a model in a toolbar layout, for testing in another browser: `rd=402:874:3:bottom`
+ * in the address (layouts: compact, the default, bottom and top), with the browser's viewport at that layout's large
+ * viewport (here 402 by 754). Null for a model whose origin was never measured.
+ */
+export const simulatedMetrics = (spec: string): ScreenMetrics | null => {
+  const m = /^(\d{3}):(\d{3}):([123])(?::(compact|bottom|top))?$/.exec(spec)
+  if (!m) return null
+  const [w, h, dpr] = [Number(m[1]), Number(m[2]), Number(m[3])]
+  const mode = (m[4] ?? 'compact') as Exclude<ToolbarMode, 'unknown'>
+  const key = `${w}:${h}:${dpr}`
+  const o = TOP_INSETS[key]
+  if (o == null) return null
+  const large = mode === 'top' ? h : h - o - 58
+  const small = mode === 'top' ? h - o - 152 : large - (mode === 'compact' ? 40 : TALL_BOTTOM.has(key) ? 100 : 94)
+  return { userAgent: SIM_UA, width: w, height: h, dpr, portrait: true, smallViewportHeight: small, largeViewportHeight: large, viewportWidth: w, scale: 1, visualViewportHeight: small, visualViewportOffsetTop: 0, standalone: false }
+}
+
+/** Reads the browser. */
+const measureScreen = (): ScreenMetrics => {
+  const probe = document.createElement('div')
+  probe.style.cssText = 'position:absolute;top:0;left:0;width:0;height:0;overflow:hidden;visibility:hidden;pointer-events:none'
+  const small = document.createElement('div')
+  const large = document.createElement('div')
+  small.style.cssText = 'all:initial;display:block;height:100svh'
+  large.style.cssText = 'all:initial;display:block;height:100lvh'
+  probe.append(small, large)
+  document.documentElement.append(probe)
+  const smallViewportHeight = parseFloat(getComputedStyle(small).height)
+  const largeViewportHeight = parseFloat(getComputedStyle(large).height)
+  probe.remove()
+  const vv = window.visualViewport
+  return {
+    userAgent: navigator.userAgent,
+    width: screen.width,
+    height: screen.height,
+    dpr: devicePixelRatio,
+    portrait: screen.width < screen.height && matchMedia('(orientation: portrait)').matches,
+    smallViewportHeight,
+    largeViewportHeight,
+    viewportWidth: innerWidth,
+    scale: vv?.scale,
+    visualViewportHeight: vv?.height,
+    visualViewportOffsetTop: vv?.offsetTop,
+    standalone: (navigator as Navigator & { standalone?: boolean }).standalone === true || !matchMedia('(display-mode: browser)').matches,
+  }
+}
+
+// One reading for the page, kept current on resize, rotation and the visual viewport's changes (the toolbar
+// collapsing, the keyboard). It is written to the root as --ff-rd-screen-bottom and --ff-rd-visible-bottom (the
+// viewport's foot, 100dvh, where sheets do not run to the screen's) for the sheets' CSS. The visual viewport's foot
+// moves every frame while the keyboard slides, so it goes only to the CSS variable: it is no change to the reading
+// that re-renders anything (read the variable, or screenFitNow() at the moment it is needed).
+let current: ScreenFit | null = null
+let simulated: ScreenMetrics | null | undefined
+let started = false
+const listeners = new Set<() => void>()
+
+export const sameFit = (a: ScreenFit | null, b: ScreenFit) =>
+  !!a && a.aligned === b.aligned && a.mode === b.mode && a.key === b.key && a.topInset === b.topInset && a.screenBottom === b.screenBottom && a.profile === b.profile
+
+const publish = (fit: ScreenFit) => {
+  const root = document.documentElement
+  root.toggleAttribute('data-ff-rd-aligned', fit.aligned)
+  if (fit.aligned) {
+    root.style.setProperty('--ff-rd-screen-bottom', `${fit.screenBottom}px`)
+    root.style.setProperty('--ff-rd-visible-bottom', `${fit.visibleBottom}px`)
+  } else {
+    root.style.removeProperty('--ff-rd-screen-bottom')
+    root.style.removeProperty('--ff-rd-visible-bottom')
+  }
+}
+
+const refresh = () => {
+  if (simulated === undefined) {
+    // The test override, only with `rd=` in the address (simulatedMetrics).
+    const spec = new URLSearchParams(location.search).get('rd')
+    simulated = spec ? simulatedMetrics(spec) : null
+  }
+  const next = screenFit(simulated ?? measureScreen())
+  if (current && sameFit(current, next)) {
+    // Only the visual viewport's foot moved: the variable, and the kept reading in place, with no one told.
+    if (current.visibleBottom !== next.visibleBottom) {
+      current.visibleBottom = next.visibleBottom
+      if (next.aligned) document.documentElement.style.setProperty('--ff-rd-visible-bottom', `${next.visibleBottom}px`)
+    }
+    return
+  }
+  current = next
+  publish(next)
+  listeners.forEach((l) => l())
+}
+
+const start = () => {
+  if (started || typeof window === 'undefined') return
+  started = true
+  refresh()
+  let raf = 0
+  const soon = () => {
+    cancelAnimationFrame(raf)
+    raf = requestAnimationFrame(refresh)
+  }
+  window.addEventListener('resize', soon)
+  window.addEventListener('pageshow', soon)
+  window.addEventListener('orientationchange', soon)
+  screen.orientation?.addEventListener?.('change', soon)
+  window.visualViewport?.addEventListener('resize', soon)
+  window.visualViewport?.addEventListener('scroll', soon)
+}
+
+/** The current reading (null on the server). */
+export const screenFitNow = (): ScreenFit | null => {
+  start()
+  return current
+}
+
+/** How far the screen runs below the layout viewport where sheets run to its foot, in px (else 0). */
+export const belowViewport = () => {
+  const fit = screenFitNow()
+  return fit?.aligned && fit.screenBottom != null ? Math.max(0, fit.screenBottom - window.innerHeight) : 0
+}
+
+const subscribe = (l: () => void) => {
+  start()
+  listeners.add(l)
+  return () => {
+    listeners.delete(l)
+  }
+}
+
+/** The current reading, re-rendering as it changes (null on the server and in the first hydrating render). */
+export const useScreenFit = () => useSyncExternalStore(subscribe, screenFitNow, () => null)

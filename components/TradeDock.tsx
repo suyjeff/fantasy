@@ -6,6 +6,7 @@ import type { TradeIdea } from '../lib/trades'
 import { useFantasy } from './FantasyContext'
 import { TradeIcon } from './icons'
 import { useModal } from './Sheet'
+import { belowViewport } from './deviceFit'
 import SwipeSheet, { type SwipeSheetHandle } from './SwipeSheet'
 import TradeBuilder, { BuilderHeader, CLOSE, Glyph, headline, useDealPricing, useDealRead, type DealUpdate } from './TradeBuilder'
 import { AddIcon } from './icons'
@@ -336,7 +337,8 @@ const PhoneSheet = (props: OpenProps) => {
   useEffect(() => {
     const el = panel.current
     if (!el) return
-    const io = new IntersectionObserver(([e]) => e.intersectionRatio >= 0.99 && (intent.current = 'min'), { threshold: 0.99 })
+    // Under Safari's toolbar the sheet runs below the viewport: that strip counts as on screen.
+    const io = new IntersectionObserver(([e]) => e.intersectionRatio >= 0.99 && (intent.current = 'min'), { threshold: 0.99, rootMargin: `0px 0px ${belowViewport()}px 0px` })
     io.observe(el)
     return () => io.disconnect()
   }, [])
@@ -346,12 +348,13 @@ const PhoneSheet = (props: OpenProps) => {
     <SwipeSheet
       ref={swipe}
       side="bottom"
+      fit="square"
       className="z-[45]"
       onDismissed={() => (intent.current === 'close' ? api.close() : api.minimize())}
       backdropClassName="bg-black/45"
       panelRef={panel}
       panelProps={{ role: 'dialog', 'aria-modal': true, 'aria-labelledby': titleId, tabIndex: -1 }}
-      panelClassName="ff-rd-foot flex h-[calc(100dvh-40px-var(--ff-rd-inset))] w-full flex-col bg-ff-panel outline-none"
+      panelClassName="ff-sq-foot flex h-[calc(var(--ff-rd-h)-40px)] w-full flex-col border-t border-ff-line2 bg-ff-panel shadow-[0_-8px_40px_rgba(0,0,0,0.35)] outline-none"
     >
       <div className="flex h-3 shrink-0 items-end justify-center" aria-hidden>
         <span className="h-1 w-10 bg-ff-line2" />

@@ -4,7 +4,7 @@ import { MONKE } from './brand'
 import Tour, { TOUR } from './Tour'
 import { ChevronIcon, CloseIcon, GearIcon, PanelIcon, ReloadIcon, Sparkle } from './icons'
 import SwipeSheet, { type SwipeSheetHandle } from './SwipeSheet'
-import { lockScroll } from './scrollLock'
+import { lockScroll, scrollPage } from './scrollLock'
 import { Avatar, Dropdown, PhoneBarActionsContext, PhoneBarContext, byKeyboard, cx, motionMs, motionToken, reducedMotion, shortcutLabel, usePhone, type PhoneBarSlot } from './ui'
 
 export const SECTION_KEYS = ['dash', 'slate', 'trades', 'me', 'waivers', 'teams', 'playoffs', 'players', 'monke', 'model', 'gm'] as const
@@ -294,7 +294,7 @@ const SidebarBody = ({
           onClick={() => {
             onClose?.()
             me.onOpen?.()
-            window.scrollTo({ top: 0 })
+            scrollPage(0)
           }}
           title="Open your team's page"
           className="group/me flex min-w-0 flex-1 items-center gap-2.5 pl-3 pr-2 text-left transition-colors hover:bg-ff-raised focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ff-accent"
@@ -400,7 +400,7 @@ const Shell = (props: ShellProps) => {
       if (n >= 1 && n <= SECTIONS.length && /^[0-9]$/.test(e.key)) {
         e.preventDefault()
         onNavigate(SECTIONS[n - 1].key)
-        window.scrollTo({ top: 0 })
+        scrollPage(0)
       } else if (e.key === ',') {
         e.preventDefault()
         if (drawer) closeDrawer()
@@ -428,7 +428,7 @@ const Shell = (props: ShellProps) => {
     }
     if (drawer) closeDrawer()
     onNavigate(s)
-    window.scrollTo({ top: 0 })
+    scrollPage(0)
   }
   // Folding the sidebar moves the page at once (padding, so it lays out once, not every frame), then slides the
   // page from where it was to where it now is, on the sidebar's own curve and timing (a panel on the drawer curve),

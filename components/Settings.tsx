@@ -464,12 +464,13 @@ const Settings = (props: SettingsProps) => {
       <SwipeSheet
         ref={swipe}
         side="bottom"
+        fit="square"
         className="z-[55]"
         onDismissed={onClose}
         backdropClassName="bg-black/45"
         panelRef={panel}
         panelProps={dialog}
-        panelClassName="ff-rd-foot flex h-[calc(100dvh-env(safe-area-inset-top)-12px-var(--ff-rd-inset))] w-full flex-col bg-ff-panel outline-none"
+        panelClassName="ff-sq-foot flex h-[calc(var(--ff-rd-h)-env(safe-area-inset-top)-12px)] w-full flex-col border-t border-ff-line2 bg-ff-panel shadow-[0_-8px_40px_rgba(0,0,0,0.35)] outline-none"
       >
         <div className="mx-auto mt-2 h-1 w-10 shrink-0 bg-ff-line2" aria-hidden />
         <header className="flex h-11 shrink-0 items-center justify-between gap-3 px-4">

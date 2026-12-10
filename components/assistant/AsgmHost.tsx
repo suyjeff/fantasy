@@ -184,15 +184,16 @@ const PhoneSheet = ({ close, onExpand }: { close: () => void; onExpand: () => vo
     <SwipeSheet
       ref={swipe}
       side="bottom"
+      fit="square"
       className="z-[44]"
       onDismissed={close}
       backdropClassName="bg-black/45"
       panelRef={panel}
       panelProps={{ role: 'dialog', 'aria-modal': true, 'aria-labelledby': titleId, tabIndex: -1, ...({ 'data-asgm': '' } as object) }}
-      panelClassName="asgm-sheet flex h-[calc(100dvh-40px-var(--ff-rd-inset))] w-full flex-col bg-ff-panel outline-none"
+      panelClassName="asgm-sheet flex h-[calc(var(--ff-rd-h)-40px)] w-full flex-col bg-ff-panel outline-none"
     >
       <div className="flex h-3 shrink-0 items-end justify-center" aria-hidden>
-        <span className="h-1 w-9 bg-ff-text/20" />
+        <span className="h-1 w-10 bg-ff-line2" />
       </div>
       <AsgmChat variant="sheet" titleId={titleId} onClose={leave} onExpand={onExpand} onGoto={leave} />
     </SwipeSheet>

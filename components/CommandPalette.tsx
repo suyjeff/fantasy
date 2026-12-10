@@ -1,5 +1,6 @@
 import React, { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { dealSummary } from '../lib/deal'
+import { playoffView } from '../lib/playoffMode'
 import { THEMES, themeById, type Scheme } from '../lib/themes'
 import { useFantasy } from './FantasyContext'
 import { useAvailability } from './useAvailability'
@@ -61,8 +62,10 @@ const TABS: Partial<Record<SectionKey, [string, string][]>> = {
   playoffs: [
     ['race', 'The race'],
     ['whatif', 'What if'],
-    ['season', 'Play a season'],
+    ['bracket', 'Bracket'],
+    ['season', 'Simulate'],
     ['seeds', 'Every seed'],
+    ['history', 'Champions'],
   ],
   players: [
     ['ahead', 'Rest of season'],
@@ -83,6 +86,12 @@ const TABS: Partial<Record<SectionKey, [string, string][]>> = {
     ['engine', 'Trade engine'],
   ],
 }
+
+/** The Playoffs page once the bracket is set has only these tabs (views/PlayoffsView's PlayoffsLive). */
+const PLAYOFFS_SET: [string, string][] = [
+  ['bracket', 'Bracket'],
+  ['history', 'Champions'],
+]
 
 /** Words that find a page by what used to be its own page, or by what it holds. */
 const SECTION_WORDS: Partial<Record<SectionKey, string>> = {
@@ -163,8 +172,13 @@ const CommandPalette = ({
   /** The latest power-rank reveal, to replay; null before one has dropped. */
   reveal: { week: number; open: () => void } | null
 }) => {
-  const { data, analysis, go, openPlayer } = useFantasy()
+  const { data, analysis, models, go, openPlayer } = useFantasy()
   const { status } = useAvailability(data, analysis)
+  // Once the bracket is set the Playoffs page drops the race, What if, Simulate and Every seed, so the palette does too.
+  const bracketSet = useMemo(() => {
+    const phase = playoffView(data, analysis, models).phase
+    return phase === 'playoffs' || phase === 'done'
+  }, [data, analysis, models])
   const dock = useTradeDock()
   const trades = useOpenTrades()
   const asgm = useAsgmControl()
@@ -192,7 +206,7 @@ const CommandPalette = ({
     for (const s of SECTIONS) {
       const code = sectionCode(s.key)
       items.push({ id: `go:${s.key}`, group: 'Go to', label: s.label, keywords: SECTION_WORDS[s.key], hint: code ? <span className="num max-sm:hidden">{code}</span> : undefined, weight: 3, run: () => go(s.key) })
-      for (const [sub, label] of TABS[s.key] ?? [])
+      for (const [sub, label] of (s.key === 'playoffs' && bracketSet ? PLAYOFFS_SET : TABS[s.key]) ?? [])
         items.push({ id: `go:${s.key}/${sub}`, group: 'Go to', label: `${s.label} › ${label}`, keywords: [label, TAB_WORDS[`${s.key}/${sub}`]].filter(Boolean).join(' '), weight: 2, run: () => go(s.key, sub) })
     }
     items.push({ id: 'go:settings', group: 'Go to', label: 'Settings', keywords: 'preferences options theme appearance mode dark light density season horizon account sync data', icon: <GearIcon size={14} />, hint: <span className="num max-sm:hidden">,</span>, weight: 3, run: () => onSettings() })
@@ -258,7 +272,7 @@ const CommandPalette = ({
     for (const l of leagues)
       if (l.id !== data.league.league_id) items.push({ id: `league:${l.id}`, group: 'Actions', label: `Switch league: ${l.name}`, keywords: 'league', run: () => onLeague(l.id) })
     return items
-  }, [analysis, go, onTheme, onScheme, current, scheme, density, onDensity, onReload, source, onTour, leagues, onLeague, data.league.league_id, dock, trades, onSettings, reveal, asgm])
+  }, [analysis, go, onTheme, onScheme, current, scheme, density, onDensity, onReload, source, onTour, leagues, onLeague, data.league.league_id, dock, trades, onSettings, reveal, asgm, bracketSet])
 
   // Players worth finding: anyone rostered here or with a value or a projection ahead.
   const pool = useMemo(

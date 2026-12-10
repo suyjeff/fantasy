@@ -9,7 +9,7 @@ import { ShareButton } from './RevealShare'
 import SwipeSheet, { type SwipeSheetHandle } from './SwipeSheet'
 import { lockScroll } from './scrollLock'
 import { byKeyboard, cx, motionMs, reducedMotion, usePhone } from './ui'
-import { ChevronIcon } from './icons'
+import { ChevronIcon, ReloadIcon } from './icons'
 import type { RevealApi, RevealSource } from './useReveal'
 
 // The weekly power-rank reveal: two acts (RevealActs.tsx), then the recap.
@@ -294,8 +294,9 @@ export const PowerReveal = ({ source, run, onClose }: { source: RevealSource; ru
         <>
           {/* On a single-column layout the share sits here; on a wide screen it heads the ranking column. */}
           {stack && <ShareButton recap={recap} icon />}
-          <button type="button" onClick={replay} className="h-8 shrink-0 whitespace-nowrap px-2.5 font-mono text-[11px] uppercase tracking-[0.08em] text-ff-text2 hover:bg-ff-raised hover:text-ff-text max-md:h-10" title="Play the reveal again" aria-label="Replay">
-            ↺ <span className="max-[399px]:sr-only">Replay</span>
+          <button type="button" onClick={replay} className="inline-flex h-8 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap px-2.5 font-mono text-[11px] uppercase tracking-[0.08em] text-ff-text2 hover:bg-ff-raised hover:text-ff-text max-md:h-10 max-[399px]:w-10 max-[399px]:px-0" title="Play the reveal again" aria-label="Replay">
+            <ReloadIcon size={13} />
+            <span className="max-[399px]:sr-only">Replay</span>
           </button>
         </>
       )}
@@ -360,14 +361,16 @@ export const PowerReveal = ({ source, run, onClose }: { source: RevealSource; ru
       <SwipeSheet
         ref={swipe}
         side="bottom"
+        fit="square"
         className="z-[70]"
         onDismissed={onClose}
         backdropClassName="bg-black/60"
         panelRef={panel}
         panelProps={dialog}
-        panelClassName="ff-rd-foot flex h-[calc(100dvh-env(safe-area-inset-top)-10px-var(--ff-rd-inset))] w-full flex-col bg-ff-panel outline-none"
+        panelClassName="ff-sq-foot flex h-[calc(var(--ff-rd-h)-env(safe-area-inset-top)-10px)] w-full flex-col border-t border-ff-line2 bg-ff-panel shadow-[0_-8px_40px_rgba(0,0,0,0.35)] outline-none"
       >
-        <div className="mx-auto mt-2 h-1 w-10 shrink-0 bg-ff-line2" aria-hidden />
+        {/* Clear of the header's colour rule under it, so the handle reads as the sheet's, not the rule's. */}
+        <div className="mx-auto mb-1.5 mt-2 h-1 w-10 shrink-0 bg-ff-line2" aria-hidden />
         {body}
       </SwipeSheet>
     )

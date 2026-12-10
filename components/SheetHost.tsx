@@ -79,7 +79,8 @@ const SheetHost = ({ stack, onBack, onClose }: { stack: SheetRef[]; onBack: () =
   if (!top || ((top.kind === 'player' || top.kind === 'trade') && !data.players[top.id]) || (top.kind === 'team' && !analysis.teamById[top.id])) return null
   const name = (r: SheetRef | undefined): string => {
     if (!r) return ''
-    if (r.kind === 'player') return data.players[r.id]?.name.split(' ').slice(-1)[0] ?? 'player'
+    // The last name, past a suffix: "Walker", not "III".
+    if (r.kind === 'player') return data.players[r.id]?.name.split(' ').filter((w) => !/^(jr|sr|ii|iii|iv|v)\.?$/i.test(w)).slice(-1)[0] ?? 'player'
     if (r.kind === 'trade') return 'Offers'
     if (r.kind === 'paths') return 'Paths'
     if (r.kind === 'bracket') return 'Game'

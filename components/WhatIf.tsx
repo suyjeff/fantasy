@@ -154,7 +154,7 @@ const WhatIf = ({
   if (!weeks.length)
     return (
       <Panel title="What if" pad={false}>
-        <p className="px-3 py-3 text-[12.5px] text-ff-muted">The regular season is over and the seeds are set. Play out the bracket under Play a season.</p>
+        <p className="px-3 py-3 text-[12.5px] text-ff-muted">The regular season is over and the seeds are set. Play out the bracket under Simulate.</p>
       </Panel>
     )
 
