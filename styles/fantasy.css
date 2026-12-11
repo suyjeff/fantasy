@@ -3036,3 +3036,18 @@ html[data-ff-rd-aligned] .ff .ff-above-toolbar {
     transition: opacity var(--ff-dur-reveal) var(--ff-ease-out);
   }
 }
+
+/* While a sheet holds the page under Safari's toolbar (scrollLock's data-ff-frozen), a strip at the top for Safari to
+   tint the status bar from, dimmed as the sheet's scrim dims the page (Sheet's bg-black/45). */
+.ff-sbtint {
+  display: none;
+}
+html[data-ff-frozen] .ff-sbtint {
+  display: block;
+  position: fixed;
+  inset: 0 0 auto;
+  height: 12px;
+  z-index: 60;
+  pointer-events: none;
+  background-color: color-mix(in srgb, black 45%, rgb(var(--ff-panel)));
+}

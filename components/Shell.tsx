@@ -531,7 +531,9 @@ const Shell = (props: ShellProps) => {
       </div>
 
       {/* Phone top bar */}
-      <header className="fixed inset-x-0 top-0 z-30 flex h-[var(--ff-top)] items-center border-b border-ff-line bg-ff-panel/95 pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] pt-[env(safe-area-inset-top)] backdrop-blur md:hidden">
+      {/* Shown only while a sheet holds the page under Safari's toolbar (scrollLock): Safari tints the status bar from it. */}
+      <div aria-hidden className="ff-sbtint md:hidden" />
+      <header data-ff-pin="" className="fixed inset-x-0 top-0 z-30 flex h-[var(--ff-top)] items-center border-b border-ff-line bg-ff-panel/95 pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] pt-[env(safe-area-inset-top)] backdrop-blur md:hidden">
         <button onClick={() => setDrawer(true)} className="flex h-full items-center border-r border-ff-line px-3 text-ff-text2" aria-label="Open menu">
           <PanelIcon />
         </button>
@@ -584,7 +586,7 @@ const Shell = (props: ShellProps) => {
       <nav
         aria-label="Sections"
         style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }}
-        className="fixed inset-x-0 bottom-0 z-30 grid border-t border-ff-line bg-ff-panel/95 pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] backdrop-blur md:hidden"
+        data-ff-pin="" className="fixed inset-x-0 bottom-0 z-30 grid border-t border-ff-line bg-ff-panel/95 pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] backdrop-blur md:hidden"
       >
         {tabs.map((key) => {
           const s = SECTIONS.find((x) => x.key === key)!

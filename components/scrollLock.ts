@@ -26,7 +26,7 @@ import { screenFitNow } from './deviceFit'
 type FrozenProp = 'position' | 'top' | 'left' | 'right' | 'height' | 'overflow'
 type Held =
   | { kind: 'hidden'; overflow: string }
-  | { kind: 'frozen'; root: HTMLElement; x: number; y: number; style: Record<FrozenProp, string>; guard: () => void }
+  | { kind: 'frozen'; root: HTMLElement; x: number; y: number; style: Record<FrozenProp, string>; guard: () => void; pins: [HTMLElement, string | null][] }
 const FROZEN: FrozenProp[] = ['position', 'top', 'left', 'right', 'height', 'overflow']
 
 let holders = 0
@@ -69,7 +69,29 @@ const freeze = (root: HTMLElement): Held => {
     if (window.scrollX !== 0 || window.scrollY !== 0) jump(0, 0)
   }
   window.addEventListener('scroll', guard, { passive: true })
-  return { kind: 'frozen', root, x, y, style, guard }
+  return { kind: 'frozen', root, x, y, style, guard, pins: pin() }
+}
+
+/**
+ * Safari 26 paints the strip under its toolbars in the colour of a fixed bar touching that edge, over whatever the page
+ * has there: the phone tab bar would cover the sheet's foot with a solid band. While frozen, the bars marked
+ * `data-ff-pin` are held where they are as absolute boxes in the page instead (no longer fixed, so not sampled), and
+ * the root says so (`data-ff-frozen`, which also dims the status bar to match the scrim: .ff-sbtint).
+ */
+const pin = (): [HTMLElement, string | null][] => {
+  document.documentElement.setAttribute('data-ff-frozen', '')
+  return Array.from(document.querySelectorAll<HTMLElement>('[data-ff-pin]')).map((el) => {
+    const before = el.getAttribute('style')
+    const r = el.getBoundingClientRect()
+    el.style.position = 'absolute'
+    el.style.bottom = 'auto'
+    el.style.right = 'auto'
+    const cb = (el.offsetParent as HTMLElement | null)?.getBoundingClientRect() ?? { top: 0, left: 0 }
+    el.style.top = `${r.top - cb.top}px`
+    el.style.left = `${r.left - cb.left}px`
+    el.style.width = `${r.width}px`
+    return [el, before]
+  })
 }
 
 const unlock = (h: Held) => {
@@ -78,6 +100,11 @@ const unlock = (h: Held) => {
     return
   }
   window.removeEventListener('scroll', h.guard)
+  for (const [el, before] of h.pins) {
+    if (before == null) el.removeAttribute('style')
+    else el.setAttribute('style', before)
+  }
+  document.documentElement.removeAttribute('data-ff-frozen')
   for (const p of FROZEN) h.root.style[p] = h.style[p]
   // In the same task as the unfreezing, so no frame shows the page at its top.
   jump(h.x, h.y)
