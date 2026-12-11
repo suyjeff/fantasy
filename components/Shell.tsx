@@ -396,7 +396,17 @@ const Shell = (props: ShellProps) => {
   // The drawer opens with the current section in view, however far down the list it is.
   useEffect(() => {
     if (!drawer) return
-    const id = requestAnimationFrame(() => document.querySelector('[role="dialog"] nav [aria-current="page"]')?.scrollIntoView({ block: 'center' }))
+    // Only the menu's own list scrolls: scrollIntoView would also move the drawer's swipe scroller, flashing it open
+    // for a frame while it slides in.
+    const id = requestAnimationFrame(() => {
+      const item = document.querySelector<HTMLElement>('[role="dialog"][aria-label="Menu"] nav [aria-current="page"]')
+      let list = item?.parentElement ?? null
+      while (list && !(list.scrollHeight > list.clientHeight && /auto|scroll/.test(getComputedStyle(list).overflowY))) list = list.parentElement
+      if (!item || !list || list.getAttribute('role') === 'dialog') return
+      const a = item.getBoundingClientRect()
+      const b = list.getBoundingClientRect()
+      list.scrollTop += a.top - b.top - (b.height - a.height) / 2
+    })
     return () => cancelAnimationFrame(id)
   }, [drawer])
 

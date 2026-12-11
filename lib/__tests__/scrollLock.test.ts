@@ -52,7 +52,7 @@ describe('lockScroll', () => {
     root.style.top = '3px'
     root.style.overflow = 'auto'
     document.documentElement.style.overflow = 'scroll'
-    const a = lockScroll()
+    const a = lockScroll(true)
     // The root is taken out of the flow where it was; absolute, not fixed, so it is no stacking context and nothing
     // in body (the sheets) is placed against it.
     expect(root.style.position).toBe('absolute')
@@ -92,7 +92,7 @@ describe('lockScroll', () => {
   it('keeps the way it held the page until everyone has let go, even if the screen changes meanwhile', () => {
     fit.aligned = true
     y = 200
-    const a = lockScroll()
+    const a = lockScroll(true)
     fit.aligned = false
     const b = lockScroll()
     a()
@@ -102,7 +102,7 @@ describe('lockScroll', () => {
     expect(document.body.style.overflow).toBe('')
     expect(window.scrollY).toBe(200)
     // The next lock reads the screen afresh.
-    const c = lockScroll()
+    const c = lockScroll(true)
     expect(document.body.style.overflow).toBe('hidden')
     c()
   })
@@ -110,7 +110,7 @@ describe('lockScroll', () => {
   it('lets a scroll asked for while frozen win over the one it held (a navigation under the drawer)', () => {
     fit.aligned = true
     y = 900
-    const release = lockScroll()
+    const release = lockScroll(true)
     expect(scrollHeld()).toBe(true)
     // Read while frozen, the page's offset is the held one, not the document's 0.
     expect(window.scrollY).toBe(0)
@@ -131,6 +131,16 @@ describe('lockScroll', () => {
     expect(pageScrollY()).toBe(340)
   })
 
+  it('only freezes for a sheet under the toolbar; the drawer and side sheets just hold the page', () => {
+    fit.aligned = true
+    y = 300
+    const release = lockScroll()
+    expect(root.style.position).toBe('')
+    expect(document.body.style.overflow).toBe('hidden')
+    expect(y).toBe(300)
+    release()
+  })
+
   it('scrolls the document itself when the page is only hidden, or not held', () => {
     y = 500
     expect(pageScrollY()).toBe(500)
@@ -148,7 +158,7 @@ describe('lockScroll', () => {
     fit.aligned = true
     root.remove()
     y = 300
-    const release = lockScroll()
+    const release = lockScroll(true)
     expect(scrollFrozen()).toBe(false)
     expect(document.body.style.overflow).toBe('hidden')
     expect(window.scrollY).toBe(300)
