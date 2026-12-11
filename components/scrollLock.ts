@@ -9,8 +9,8 @@ import { screenFitNow } from './deviceFit'
 // unscrolled while they are up: they are placed from its origin, which is at a known place on the screen only at the
 // top. There the page is frozen instead: the app's root (Next's #__next) is taken out of the flow where it was
 // (absolute, top: -scrollY), so it looks the same while the document sits at 0, and it goes back to the same pixel, at
-// once, when the last holder lets go. The document itself stops scrolling (overflow hidden on the root element, as
-// rounded-drawer's Base UI lock has it).
+// once, when the last holder lets go. The document is held at its origin by a scroll guard, not by overflow on the root
+// element, which would clip the viewport and stop Safari painting under its toolbar.
 //
 // Neither body nor any ancestor of a sheet may be fixed, transformed or otherwise a containing block while it is up:
 // the sheets are rendered into body (SwipeSheet's portal) and placed against the initial containing block, the only
@@ -26,7 +26,7 @@ import { screenFitNow } from './deviceFit'
 type FrozenProp = 'position' | 'top' | 'left' | 'right' | 'height' | 'overflow'
 type Held =
   | { kind: 'hidden'; overflow: string }
-  | { kind: 'frozen'; root: HTMLElement; x: number; y: number; style: Record<FrozenProp, string>; htmlOverflow: string }
+  | { kind: 'frozen'; root: HTMLElement; x: number; y: number; style: Record<FrozenProp, string>; guard: () => void }
 const FROZEN: FrozenProp[] = ['position', 'top', 'left', 'right', 'height', 'overflow']
 
 let holders = 0
@@ -50,11 +50,9 @@ const place = (root: HTMLElement, y: number) => {
 /** Take the app's root out of the flow where it is, so the document sits at its origin and the page does not move. */
 const freeze = (root: HTMLElement): Held => {
   const r = root.style
-  const html = document.documentElement.style
   const x = window.scrollX
   const y = window.scrollY
   const style = Object.fromEntries(FROZEN.map((p) => [p, r[p]])) as Record<FrozenProp, string>
-  const htmlOverflow = html.overflow
   r.position = 'absolute'
   r.left = '0'
   r.right = '0'
@@ -62,9 +60,16 @@ const freeze = (root: HTMLElement): Held => {
   // to instead of the viewport. Clip leaves them alone, and leaves the fixed bars (whose box is the viewport's) unclipped.
   r.overflow = 'clip'
   place(root, y)
-  html.overflow = 'hidden'
   jump(0, 0)
-  return { kind: 'frozen', root, x, y, style, htmlOverflow }
+  // The document is not locked with overflow: on the root element that clips the viewport, and Safari then paints
+  // nothing below the layout viewport's foot, which is exactly the strip under its toolbar the sheets run into. The
+  // sheet's own scroller contains its gestures (overscroll-behavior), so this only catches what slips past (a scroll
+  // into the strip below the viewport) and puts the document back at its origin.
+  const guard = () => {
+    if (window.scrollX !== 0 || window.scrollY !== 0) jump(0, 0)
+  }
+  window.addEventListener('scroll', guard, { passive: true })
+  return { kind: 'frozen', root, x, y, style, guard }
 }
 
 const unlock = (h: Held) => {
@@ -72,8 +77,8 @@ const unlock = (h: Held) => {
     document.body.style.overflow = h.overflow
     return
   }
+  window.removeEventListener('scroll', h.guard)
   for (const p of FROZEN) h.root.style[p] = h.style[p]
-  document.documentElement.style.overflow = h.htmlOverflow
   // In the same task as the unfreezing, so no frame shows the page at its top.
   jump(h.x, h.y)
 }
