@@ -165,4 +165,19 @@ describe('lockScroll', () => {
     release()
     expect(document.body.style.overflow).toBe('')
   })
+
+  it('holds the fixed bars in place as absolute boxes while frozen, and gives them back', () => {
+    fit.aligned = true
+    y = 200
+    const bar = document.createElement('nav')
+    bar.setAttribute('data-ff-pin', '')
+    bar.setAttribute('style', 'grid-template-columns: 1fr')
+    root.append(bar)
+    const release = lockScroll(true)
+    expect(document.documentElement.hasAttribute('data-ff-frozen')).toBe(true)
+    expect(bar.style.position).toBe('absolute')
+    release()
+    expect(document.documentElement.hasAttribute('data-ff-frozen')).toBe(false)
+    expect(bar.getAttribute('style')).toBe('grid-template-columns: 1fr')
+  })
 })
