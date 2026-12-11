@@ -62,7 +62,8 @@ describe('lockScroll', () => {
     expect(root.style.overflow).toBe('clip')
     expect(root.style.height).toContain('1234.5px')
     // The document stops scrolling; body is left alone.
-    expect(document.documentElement.style.overflow).toBe('hidden')
+    // The root element is never clipped: Safari would stop painting under its toolbar.
+    expect(document.documentElement.style.overflow).toBe('scroll')
     expect(document.body.getAttribute('style')).toBeNull()
     expect(window.scrollY).toBe(0)
     expect(scrollFrozen()).toBe(true)

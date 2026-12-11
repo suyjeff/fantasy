@@ -521,7 +521,8 @@ const layerReadout = () => {
       break
     }
   }
-  return `sheet bottom ${round(el.getBoundingClientRect().bottom)} ${el.dataset.aligned ? 'under' : 'viewport'}  scrollTop ${round(se?.scrollTop)}  cb ${describe(el.offsetParent)}  fixed/transformed above ${clip}`
+  const ov = (e: Element) => { const c = getComputedStyle(e); return `${c.overflowX}/${c.overflowY}` }
+  return `sheet bottom ${round(el.getBoundingClientRect().bottom)} ${el.dataset.aligned ? 'under' : 'viewport'}  scrollTop ${round(se?.scrollTop)}  cb ${describe(el.offsetParent)}  fixed/transformed above ${clip}  overflow html ${ov(document.documentElement)} body ${ov(document.body)}`
 }
 const showDebug = (m: ScreenMetrics, fit: ScreenFit) => {
   // Kept current while a sheet comes and goes, which is no resize.
