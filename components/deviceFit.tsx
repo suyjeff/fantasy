@@ -212,9 +212,17 @@ export const FitEdge = ({ d }: { d: string }) =>
  * at the document's origin, as tall as the screen less that distance, ends at the screen's foot. A sheet there can
  * sit its inset above the foot with the display's own corners, as a native sheet does, while its controls stay
  * above the toolbar's top edge (the visual viewport's foot). Sheets only use it where every number is known: an
- * iPhone in portrait, Safari 26 or later, a model whose corners and document origin were measured, and one of the
- * three measured toolbar layouts. Everywhere else they keep to the viewport. Ported from iphone-geometry and
- * rounded-drawer (see the notice at the top of this file).
+ * iPhone in portrait, Safari 26 or later, at 1x zoom and not from the home screen, in one of the three toolbar
+ * layouts. Everywhere else they keep to the viewport. Ported from iphone-geometry and rounded-drawer (see the notice at
+ * the top of this file).
+ *
+ * The measured models use their measured origins. A model the tables miss (a new size) has its origin derived from
+ * the same geometry, which holds on every measured model: in Compact and Bottom the large viewport stops 58px above
+ * the screen's foot, so the origin is the screen's height less the large viewport less 58; in Top the small viewport
+ * leaves out the origin and the 152px of the two bars. The layout itself is told by the gap between the viewports
+ * (40px Compact, 94 or 100px Bottom, the large viewport spanning the screen in Top), and the corners are the nearest
+ * measured model's by width (square on a home-button screen). The derived origin must also be one a status bar could
+ * give (16 to 80px), else the sheets keep to the viewport.
  */
 
 export type ToolbarMode = 'compact' | 'bottom' | 'top' | 'unknown'
@@ -242,6 +250,8 @@ export type ScreenFit = {
   mode: ToolbarMode
   /** The model's screen, `width:height:dpr`. */
   key: string
+  /** Where the origin came from: the measured table, derived from the viewport bounds (a model the table misses), or neither. */
+  source: 'table' | 'derived' | null
   /** The display's corner; null for a model with square corners (or none known). */
   profile: Profile | null
   /** The document's origin below the top of the physical screen. */
@@ -290,9 +300,47 @@ export const safariTopInset = (m: ScreenMetrics): number | null => {
   return TOP_INSETS[key] ?? null
 }
 
-/** Which of the three measured portrait toolbar layouts the viewport bounds match; `unknown` for anything else. */
+// The toolbar's geometry, the same on every measured model (iphone-geometry's safari-layout): in Compact and Bottom
+// the large viewport stops this far above the screen's foot; the small one a further 40px (Compact) or 94 or 100px
+// (Bottom) up; in Top the small one leaves out the origin and both bars.
+const BELOW_LARGE = 58
+const COMPACT_GAP = 40
+const BOTTOM_GAPS = [94, 100]
+const TOP_BARS = 152
+// An origin a status bar could give: the home-button models' 20px to the Air's 68px, with room either side.
+const ORIGIN_RANGE = [16, 80] as const
+
+/**
+ * The layout and document origin of a model the table misses, from its viewport bounds alone (see above). Null for a
+ * measured model (use the table), anything but a 1x portrait Safari 26 tab on an iPhone, bounds that match no layout,
+ * or an origin no status bar gives.
+ */
+export const derivedLayout = (m: ScreenMetrics): { mode: Exclude<ToolbarMode, 'unknown'>; origin: number } | null => {
+  if (!isIPhone(m.userAgent) || !m.portrait || !(safariVersion(m.userAgent) >= 26) || m.standalone || m.scale !== 1) return null
+  if (screenKey(m) in TOP_INSETS) return null
+  const w = Math.min(m.width, m.height)
+  const h = Math.max(m.width, m.height)
+  const { smallViewportHeight: small, largeViewportHeight: large, viewportWidth } = m
+  if (!Number.isFinite(viewportWidth) || Math.abs(viewportWidth - w) > 1) return null
+  if (!Number.isFinite(small) || !Number.isFinite(large) || small <= 0 || large < small) return null
+  const near = (a: number, b: number) => Math.abs(a - b) <= 2
+  const gap = large - small
+  const found: { mode: Exclude<ToolbarMode, 'unknown'>; origin: number } | null = near(gap, COMPACT_GAP)
+    ? { mode: 'compact', origin: h - large - BELOW_LARGE }
+    : BOTTOM_GAPS.some((g) => near(gap, g))
+      ? { mode: 'bottom', origin: h - large - BELOW_LARGE }
+      : near(large, h)
+        ? { mode: 'top', origin: h - small - TOP_BARS }
+        : null
+  if (!found) return null
+  const origin = Math.round(found.origin)
+  return origin >= ORIGIN_RANGE[0] && origin <= ORIGIN_RANGE[1] ? { mode: found.mode, origin } : null
+}
+
+/** Which of the three portrait toolbar layouts the viewport bounds match; `unknown` for anything else. */
 export const toolbarMode = (m: ScreenMetrics): ToolbarMode => {
   const origin = safariTopInset(m)
+  if (origin === null) return derivedLayout(m)?.mode ?? 'unknown'
   const { smallViewportHeight: small, largeViewportHeight: large, viewportWidth } = m
   const key = screenKey(m)
   const w = Math.min(m.width, m.height)
@@ -317,7 +365,7 @@ export const toolbarMode = (m: ScreenMetrics): ToolbarMode => {
 
 /** The document's origin for a layout. In Top it moves with the upper bar: 16px between its ends, eased between. */
 export const documentTopInset = (m: ScreenMetrics, mode: ToolbarMode): number | null => {
-  const origin = safariTopInset(m)
+  const origin = safariTopInset(m) ?? (mode === 'unknown' ? null : (derivedLayout(m)?.origin ?? null))
   if (origin === null || mode !== 'top') return origin
   const h = Math.max(m.width, m.height)
   const topOrigin = screenKey(m) === '375:812:3' ? (Math.abs(m.smallViewportHeight - (h - 44 - 152)) <= 2 ? 44 : 50) : origin
@@ -325,6 +373,24 @@ export const documentTopInset = (m: ScreenMetrics, mode: ToolbarMode): number | 
   const visible = m.visualViewportHeight ?? expanded
   const progress = Math.max(0, Math.min(1, (visible - expanded) / 108))
   return topOrigin + 60 - 16 * progress
+}
+
+/**
+ * The corners for a model's screen: its measured profile; none for a known square-cornered screen or any home-button
+ * shape (16:9, like the SE's 375:667); else, for a model never measured, the nearest measured models' by width, the
+ * largest corner of those within 8px of the nearest (as the table takes the larger of two models sharing a screen),
+ * so the display never clips the sheet's foot.
+ */
+export const cornerProfile = (key: string): { profile: Profile | null; known: boolean } => {
+  if (PROFILES[key]) return { profile: PROFILES[key], known: true }
+  if (SQUARE_SCREENS.has(key)) return { profile: null, known: true }
+  const [w, h] = key.split(':').map(Number)
+  if (!(w > 0 && h > 0)) return { profile: null, known: false }
+  if (h / w < 2) return { profile: null, known: false }
+  const models = Object.entries(PROFILES).map(([k, p]) => ({ d: Math.abs(Number(k.split(':')[0]) - w), p }))
+  const nearest = Math.min(...models.map((m) => m.d))
+  const near = models.filter((m) => m.d <= nearest + 8).sort((a, b) => b.p[0] - a.p[0])
+  return { profile: near[0]?.p ?? null, known: false }
 }
 
 /** Where the screen is, from what the browser reports. Sheets run to its foot only when every number is known. */
@@ -335,8 +401,12 @@ export const screenFit = (m: ScreenMetrics): ScreenFit => {
   const safari = isSafari(ua)
   const mode = iphone && safari ? toolbarMode(m) : 'unknown'
   const topInset = mode === 'unknown' ? null : documentTopInset(m, mode)
-  const profile = iphone ? (PROFILES[key] ?? null) : null
-  const corners = profile !== null || (iphone && SQUARE_SCREENS.has(key))
+  const source = topInset === null ? null : key in TOP_INSETS ? 'table' : 'derived'
+  // A derived origin takes a derived corner (the nearest model's, or square on a home-button shape); a measured one
+  // only a measured corner.
+  const corner = iphone ? cornerProfile(key) : { profile: null, known: false }
+  const profile = corner.known || source === 'derived' ? corner.profile : null
+  const corners = iphone && (corner.known || source === 'derived')
   const aligned = iphone && safari && safariVersion(ua) >= 26 && corners && topInset !== null && Number.isFinite(topInset)
   const vv = m.visualViewportHeight
   const visible = vv !== undefined && Number.isFinite(vv) ? vv + (m.visualViewportOffsetTop ?? 0) : m.smallViewportHeight
@@ -344,6 +414,7 @@ export const screenFit = (m: ScreenMetrics): ScreenFit => {
     aligned,
     mode,
     key,
+    source,
     profile: aligned ? profile : null,
     topInset,
     screenBottom: aligned ? Math.max(m.width, m.height) - topInset! : null,
@@ -356,18 +427,20 @@ const SIM_UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebK
 /**
  * What Safari 26 would report on a model in a toolbar layout, for testing in another browser: `rd=402:874:3:bottom`
  * in the address (layouts: compact, the default, bottom and top), with the browser's viewport at that layout's large
- * viewport (here 402 by 754). Null for a model whose origin was never measured.
+ * viewport (here 402 by 754). A model never measured takes its origin as a fifth part (`rd=410:890:3:compact:64`), to
+ * try the derived path; null for one without.
  */
 export const simulatedMetrics = (spec: string): ScreenMetrics | null => {
-  const m = /^(\d{3}):(\d{3}):([123])(?::(compact|bottom|top))?$/.exec(spec)
+  const m = /^(\d{3}):(\d{3}):([123])(?::(compact|bottom|top))?(?::(\d{2}))?$/.exec(spec)
   if (!m) return null
   const [w, h, dpr] = [Number(m[1]), Number(m[2]), Number(m[3])]
   const mode = (m[4] ?? 'compact') as Exclude<ToolbarMode, 'unknown'>
   const key = `${w}:${h}:${dpr}`
-  const o = TOP_INSETS[key]
+  const o = TOP_INSETS[key] ?? (m[5] ? Number(m[5]) : null)
   if (o == null) return null
-  const large = mode === 'top' ? h : h - o - 58
-  const small = mode === 'top' ? h - o - 152 : large - (mode === 'compact' ? 40 : TALL_BOTTOM.has(key) ? 100 : 94)
+  const tall = key in TOP_INSETS ? TALL_BOTTOM.has(key) : true
+  const large = mode === 'top' ? h : h - o - BELOW_LARGE
+  const small = mode === 'top' ? h - o - TOP_BARS : large - (mode === 'compact' ? COMPACT_GAP : tall ? 100 : 94)
   return { userAgent: SIM_UA, width: w, height: h, dpr, portrait: true, smallViewportHeight: small, largeViewportHeight: large, viewportWidth: w, scale: 1, visualViewportHeight: small, visualViewportOffsetTop: 0, standalone: false }
 }
 
@@ -429,8 +502,31 @@ const publish = (fit: ScreenFit) => {
 // `rd=debug` in the address prints what this browser reports and what was decided, to calibrate a phone the
 // measured tables miss. Plain DOM, outside React, so it shows whatever the app is doing.
 let debugFlag: boolean | undefined
+let debugTimer = 0
 const debugging = () => (debugFlag ??= new URLSearchParams(location.search).get('rd') === 'debug')
+const round = (n: number | undefined) => (n === undefined || !Number.isFinite(n) ? String(n) : Math.round(n * 10) / 10)
+const describe = (e: Element | null) =>
+  e ? e.tagName.toLowerCase() + (e.id ? `#${e.id}` : '') + (typeof e.className === 'string' && e.className.trim() ? '.' + e.className.trim().split(/\s+/).slice(0, 2).join('.') : '') : 'null'
+/** The open sheet's layer (the topmost): where it ends, the document's scroll, its containing block, and whatever above it would clip it. */
+const layerReadout = () => {
+  const layers = document.querySelectorAll<HTMLElement>('.ff-swipe')
+  const el = layers[layers.length - 1]
+  const se = document.scrollingElement
+  if (!el) return `sheet none  scrollTop ${round(se?.scrollTop)}`
+  let clip = 'none'
+  for (let a = el.parentElement; a && a !== document.documentElement; a = a.parentElement) {
+    const cs = getComputedStyle(a)
+    if (cs.position === 'fixed' || cs.transform !== 'none' || cs.filter !== 'none' || (cs.contain && cs.contain !== 'none') || cs.willChange.includes('transform')) {
+      clip = describe(a)
+      break
+    }
+  }
+  return `sheet bottom ${round(el.getBoundingClientRect().bottom)} ${el.dataset.aligned ? 'under' : 'viewport'}  scrollTop ${round(se?.scrollTop)}  cb ${describe(el.offsetParent)}  fixed/transformed above ${clip}`
+}
 const showDebug = (m: ScreenMetrics, fit: ScreenFit) => {
+  // Kept current while a sheet comes and goes, which is no resize.
+  window.clearInterval(debugTimer)
+  debugTimer = window.setInterval(() => showDebug(m, current ?? fit), 500)
   let el = document.getElementById('ff-rd-debug')
   if (!el) {
     el = document.createElement('pre')
@@ -439,13 +535,14 @@ const showDebug = (m: ScreenMetrics, fit: ScreenFit) => {
       'position:fixed;top:calc(env(safe-area-inset-top) + 8px);left:8px;right:8px;z-index:2147483647;margin:0;padding:8px;font:11px/1.35 ui-monospace,monospace;white-space:pre-wrap;word-break:break-all;background:rgb(0 0 0/.82);color:#fff;pointer-events:none'
     document.body.append(el)
   }
-  const r = (n: number | undefined) => (n === undefined || !Number.isFinite(n) ? String(n) : Math.round(n * 10) / 10)
+  const r = round
   el.textContent = [
     `aligned ${fit.aligned}  mode ${fit.mode}  key ${fit.key}`,
     `safari ${isSafari(m.userAgent)} v${safariVersion(m.userAgent)}  portrait ${m.portrait}  standalone ${m.standalone}`,
     `screen ${m.width}x${m.height} @${m.dpr}  inner ${innerWidth}x${innerHeight}  scale ${r(m.scale)}`,
     `svh ${r(m.smallViewportHeight)}  lvh ${r(m.largeViewportHeight)}  vv ${r(m.visualViewportHeight)} +${r(m.visualViewportOffsetTop)}`,
-    `topInset ${fit.topInset}  screenBottom ${fit.screenBottom}  visibleBottom ${r(fit.visibleBottom ?? undefined)}  scrollY ${r(scrollY)}`,
+    `topInset ${fit.topInset} (${fit.source ?? 'none'})  screenBottom ${fit.screenBottom}  visibleBottom ${r(fit.visibleBottom ?? undefined)}  scrollY ${r(scrollY)}`,
+    layerReadout(),
     m.userAgent,
   ].join('\n')
 }

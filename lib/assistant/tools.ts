@@ -759,7 +759,7 @@ const newsTool: ToolDef = {
 
 /** Both teams' odds before and after, as rows for the odds card. */
 const oddsRows = (lg: AsgmLeague, rows: { rid: number; before: SimTeam | undefined; after: SimTeam | undefined }[], key: 'playoffs' | 'title' = 'playoffs') =>
-  rows.map((r) => ({ label: `${teamName(lg, r.rid)}${r.rid === lg.myRosterId ? ' (you)' : ''}`, before: r.before?.[key], after: r.after?.[key] ?? 0 }))
+  rows.map((r) => ({ label: `${teamName(lg, r.rid)}${r.rid === lg.myRosterId ? ' (you)' : ''}`, rosterId: r.rid, before: r.before?.[key], after: r.after?.[key] ?? 0 }))
 
 const evaluateTool: ToolDef = {
   name: 'evaluate_trade',
@@ -1224,10 +1224,10 @@ const oddsTool: ToolDef = {
     }
     const rows = scen
       ? teams.filter((t) => Math.abs((sim[t.rosterId]?.playoffs ?? 0) - (f.sim[t.rosterId]?.playoffs ?? 0)) >= 0.01 || t.rosterId === rid).slice(0, 6).map((t) => ({ rid: t.rosterId, before: f.sim[t.rosterId], after: sim[t.rosterId] }))
-      : teams.slice(0, Math.max(slots + 2, 6)).map((t) => ({ rid: t.rosterId, before: undefined, after: sim[t.rosterId] }))
+      : teams.map((t) => ({ rid: t.rosterId, before: undefined, after: sim[t.rosterId] }))
     return {
       text: out.join('\n'),
-      cards: [{ kind: 'odds', title: scen ? 'Playoff odds, what-if' : 'Playoff odds', rows: oddsRows(lg, rows) }],
+      cards: [{ kind: 'odds', title: scen ? 'Playoff odds, what-if' : 'Playoff odds', rows: oddsRows(lg, rows), focus: [rid], ...(!scen && slots > 0 ? { cut: slots } : {}) }],
       actions: [{ kind: 'goto', view: 'playoffs', label: 'Open the playoff simulator' }],
       detail: `${pct(sim[rid]?.playoffs)} playoffs`,
     }
@@ -1348,7 +1348,7 @@ const teamTool: ToolDef = {
     }
     return {
       text: out.join('\n'),
-      cards: [{ kind: 'players', title: `${t.name} core`, rows: (need?.slots ?? []).filter((x) => x.starter).slice(0, 6).map((x) => ({ id: x.starter!, value: `${r1(x.pts)}/wk`, tone: x.gap >= 1 ? 'good' : x.gap <= -1 ? 'bad' : 'neutral', note: `${slotName(x.slot)} ${signed(x.gap)} vs avg` })) }],
+      cards: [{ kind: 'players', title: `${t.name} core`, team: rid, rows: (need?.slots ?? []).filter((x) => x.starter).slice(0, 6).map((x) => ({ id: x.starter!, value: `${r1(x.pts)}/wk`, tone: x.gap >= 1 ? 'good' : x.gap <= -1 ? 'bad' : 'neutral', note: `${slotName(x.slot)} ${signed(x.gap)} vs avg` })) }],
       actions: [{ kind: 'openTeam', rosterId: rid, label: `Open ${t.name}` }],
     }
   },

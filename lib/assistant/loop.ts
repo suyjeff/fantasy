@@ -1,7 +1,9 @@
 // One question, end to end: read it, pre-run the obvious tools, make the fewest model calls, run whatever tools the
 // model still asks for (at most ASGM_MAX_STEPS model round trips, the last one without tools), and stream the answer. Every step the user sees is a
-// real unit of work; every card comes from a tool.
+// real unit of work; every card comes from a tool, but only the ones the question asks about are shown (./cards.ts),
+// after the answer.
 import { ASGM_LIMITS, ASGM_MAX_STEPS, ASGM_SYSTEM } from '../../workers/grades/src/asgmShared'
+import { pickCards, type CardCandidate } from './cards'
 import { keys } from './keys'
 import type { AsgmLeague } from './league'
 import { leagueBrief, packText, planPreRuns, preLabel, readQuestion, runPre, type Reading } from './pack'
@@ -131,15 +133,11 @@ export const runModelTurn = async (args: TurnInput, onEvent: (e: AsgmEvent) => v
   const { league: lg, provider, text } = args
   const key = provider === 'house' ? null : (args.key ?? keys.load())
   const turn = newId('t')
-  const seenCards = new Set<string>()
   const seenActions = new Set<string>()
-  const emit = (out: { cards?: AsgmCard[]; actions?: AsgmAction[] }) => {
-    for (const card of out.cards ?? []) {
-      const k = JSON.stringify(card)
-      if (seenCards.has(k)) continue
-      seenCards.add(k)
-      onEvent({ type: 'card', id: newId('c'), card })
-    }
+  // Every card a tool produced this turn is a candidate; the ones the question asks about are shown once the answer is in.
+  const candidates: CardCandidate[] = []
+  const emit = (out: { cards?: AsgmCard[]; actions?: AsgmAction[] }, from: CardCandidate['from'], tool: string, args?: Record<string, unknown>) => {
+    for (const card of out.cards ?? []) candidates.push({ card, tool, args, from })
     for (const action of out.actions ?? []) {
       const k = JSON.stringify(action)
       if (seenActions.has(k)) continue
@@ -148,6 +146,9 @@ export const runModelTurn = async (args: TurnInput, onEvent: (e: AsgmEvent) => v
     }
   }
   const abortErr = () => onEvent({ type: 'error', code: 'aborted', message: 'Stopped.' })
+  const showCards = (reading: Reading) => {
+    for (const card of pickCards(lg, text, reading, args.context, candidates)) onEvent({ type: 'card', id: newId('c'), card })
+  }
 
   // ---- A plain lookup ("who has Puka", "Fourth & Long's record"): answered from the app's data, no model ----
   const quick = quickAnswer(lg, text, args.context)
@@ -155,8 +156,9 @@ export const runModelTurn = async (args: TurnInput, onEvent: (e: AsgmEvent) => v
     const id = newId('s')
     onEvent({ type: 'step', id, tool: 'lookup', label: quick.label, status: 'running' })
     onEvent({ type: 'step', id, tool: 'lookup', label: quick.label, status: 'done' })
-    emit(quick)
+    emit(quick, 'lookup', 'lookup')
     onEvent({ type: 'text', delta: quick.text })
+    showCards(readQuestion(lg, text, args.context))
     onEvent({ type: 'done', provider: 'app', model: 'instant lookup' })
     return
   }
@@ -178,7 +180,7 @@ export const runModelTurn = async (args: TurnInput, onEvent: (e: AsgmEvent) => v
     if (signal.aborted) return abortErr()
     onEvent({ type: 'step', id, tool: p.tool, label, status: out.ok ? 'done' : 'error', detail: out.ok ? out.detail : out.text.replace(/^Error:\s*/, '').slice(0, 140) })
     if (out.ok) {
-      emit(out)
+      emit(out, p.screen ? 'screen' : 'question', p.tool, p.args)
       addFacts(facts, out.facts)
     }
     pre.push({ label, tool: p.tool, text: out.text })
@@ -247,6 +249,8 @@ export const runModelTurn = async (args: TurnInput, onEvent: (e: AsgmEvent) => v
       // An error of our own (not the provider's words): its detail is for the console, not the reader.
       if (!(e instanceof AsgmError) && typeof console !== 'undefined') console.warn('[asgm] model call failed', e)
       const err = e instanceof AsgmError ? e : new AsgmError('provider', "Couldn't get an answer. Ask again.")
+      // What the app already worked out still shows, under the error.
+      showCards(reading)
       onEvent({ type: 'error', code: err.code, message: err.message })
       return
     }
@@ -283,13 +287,14 @@ export const runModelTurn = async (args: TurnInput, onEvent: (e: AsgmEvent) => v
       const o = out as { ok: boolean; text: string; detail?: string; cards?: AsgmCard[]; actions?: AsgmAction[] }
       onEvent({ type: 'step', id, tool: c.name, label, status: o.ok ? 'done' : 'error', detail: o.ok ? o.detail : o.text.replace(/^Error:\s*/, '').slice(0, 140) })
       if (o.ok) {
-        emit(o)
+        emit(o, 'model', c.name, c.args)
         if (!where) addFacts(facts, (o as { facts?: Facts }).facts)
       }
       turnMsgs.push({ role: 'tool', toolCallId: c.id, name: c.name, content: o.text.length > RESULT_LIMIT ? `${o.text.slice(0, RESULT_LIMIT)}\n[…trimmed]` : o.text })
     }
   }
   if (!answer.trim()) {
+    showCards(reading)
     onEvent({ type: 'error', code: 'provider', message: 'The model returned an empty answer. Ask again, or try another model.' })
     return
   }
@@ -332,5 +337,6 @@ export const runModelTurn = async (args: TurnInput, onEvent: (e: AsgmEvent) => v
     const detail = [fixed ? `${fixed} fixed` : '', below ? `${below} correction${below === 1 ? '' : 's'} below` : ''].filter(Boolean).join(', ')
     onEvent({ type: 'step', id, tool: 'check', label, status: 'done', detail })
   }
+  showCards(reading)
   onEvent({ type: 'done', provider: served, model, ...(remaining != null ? { remaining } : {}) })
 }

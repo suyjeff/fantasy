@@ -275,11 +275,11 @@ const PlayersView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysi
     <>
       <PageHeader
         title="Players"
-        tabs={<div className="h-px" />}
+        tabs={<div />}
       />
       <div className="ff-page-body ff-stack">
-        <div className="flex flex-col gap-2 md:flex-row md:flex-wrap md:items-center">
-          <FadeStrip className="no-scrollbar ff-bleed ff-gutter flex gap-2 overflow-x-auto md:!mx-0 md:flex-wrap md:overflow-visible md:!px-0">
+        <div className="flex flex-col gap-[var(--ff-gl)] md:flex-row md:flex-wrap md:items-center">
+          <FadeStrip className="no-scrollbar ff-bleed ff-gutter flex gap-[var(--ff-gl)] overflow-x-auto md:!mx-0 md:flex-wrap md:overflow-visible md:!px-0">
             <Segmented<Basis>
               label="Basis"
               value={basis}
@@ -317,7 +317,7 @@ const PlayersView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysi
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search name or team"
             aria-label="Search players"
-            className="h-8 min-w-[160px] max-md:h-10 md:max-w-[260px] md:flex-1 border border-ff-line bg-ff-panel px-2.5 text-[13px] text-ff-text outline-none placeholder:text-ff-muted focus-visible:border-ff-accent focus-visible:ring-1 focus-visible:ring-ff-accent"
+            className="h-[30px] min-w-[160px] max-md:h-[42px] md:max-w-[260px] md:flex-1 border border-ff-line bg-ff-panel px-2.5 text-[13px] text-ff-text outline-none placeholder:text-ff-muted focus-visible:border-ff-accent focus-visible:ring-1 focus-visible:ring-ff-accent"
           />
         </div>
         {adjusted.length > 0 && (

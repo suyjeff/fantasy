@@ -3,6 +3,7 @@
 // questions are answered in one model call. A quick reading of the question decides which tools those are.
 import type { Deal } from '../deal'
 import { nameOf, teamName, type AsgmLeague } from './league'
+import { FIRST_PERSON, subjectOf } from './cards'
 import { findTeams, findPlayers } from './find'
 import { currentWeek, depthLabels, expOf, gameOf, nflMatchup, opponentIn, pct, playoffsOf, projOf, r1, roundOf } from './resolve'
 import { priceDeal, runTool, toolLabel, type Args, type ToolOut } from './tools'
@@ -31,7 +32,8 @@ export type Intent =
   | 'player'
   | 'general'
 
-export type PreRun = { tool: string; args: Args; deal?: Deal }
+/** A tool to run before the model sees the question. `screen`: planned from what is on screen, not from the question. */
+export type PreRun = { tool: string; args: Args; deal?: Deal; screen?: true }
 
 export type Reading = {
   intents: Intent[]
@@ -119,9 +121,9 @@ export const readQuestion = (lg: AsgmLeague, text: string, context?: AsgmContext
 /** The tools to run before the model sees the question: from what is on screen, then from the question. At most two. */
 export const planPreRuns = (lg: AsgmLeague, text: string, context: AsgmContext | undefined, r: Reading = readQuestion(lg, text, context)): PreRun[] => {
   const runs: PreRun[] = []
-  const add = (tool: string, args: Args = {}, deal?: Deal) => {
+  const add = (tool: string, args: Args = {}, deal?: Deal, screen?: true) => {
     if (runs.length >= 2 || runs.some((x) => x.tool === tool && JSON.stringify(x.args) === JSON.stringify(args))) return
-    runs.push({ tool, args, deal })
+    runs.push({ tool, args, deal, ...(screen ? { screen } : {}) })
   }
   const me = lg.myRosterId
   const mine = r.players.filter((id) => lg.analysis.rosteredBy[id] === me)
@@ -134,7 +136,7 @@ export const planPreRuns = (lg: AsgmLeague, text: string, context: AsgmContext |
 
   const other = r.teams[0]
   const otherName = other != null ? teamName(lg, other) : undefined
-  const meToo = /\b(my|me|i|us|we)\b/i.test(text)
+  const meToo = FIRST_PERSON.test(text)
 
   // A player's NFL matchup this week ("is Diggs' matchup good", "how tough is the defense Hubbard faces"), not a
   // fantasy one: the start/sit tool reads it for each player. Only explicit matchup or defense words, only this week (no
@@ -177,7 +179,12 @@ export const planPreRuns = (lg: AsgmLeague, text: string, context: AsgmContext |
   // In the playoffs the question is this week's game: the matchup first, the odds after.
   const live = me != null && playoffsOf(lg, me).on && playoffsOf(lg, me).alive === true && !playoffsOf(lg, me).bye
   if (has('playoffs') && live && !has('matchup')) add('matchup', week ? { week } : {})
-  if (has('playoffs')) add('playoff_odds', /win out/i.test(text) ? { win_out: true } : {})
+  // A race read for the team the question is about: the one it names ("is Fourth & Long a playoff threat"), else the
+  // one on screen when it names nobody ("their playoff path?"), else yours.
+  // The same subject the card is focused on (cards.ts subjectOf), so the research and the card never disagree.
+  const raceTeam = subjectOf(lg, text, r, context).teams[0]
+  const raceFor = raceTeam != null && raceTeam !== me ? teamName(lg, raceTeam) : undefined
+  if (has('playoffs')) add('playoff_odds', { ...(raceFor ? { team: raceFor } : {}), ...(/win out/i.test(text) ? { win_out: true } : {}) })
   if (has('lineup') && !has('trade')) {
     if (r.players.length >= 2 && !/playoff|rest of (the )?season|\bros\b/i.test(text)) add('start_sit', { players: r.players.slice(0, 4).map((id) => nameOf(lg, id)), ...(week ? { week } : {}) })
     else if (other != null && !(meToo && /\b(should|do) i\b/i.test(text))) add('lineup', { team: otherName, ...(week ? { week } : {}) })
@@ -204,22 +211,22 @@ export const planPreRuns = (lg: AsgmLeague, text: string, context: AsgmContext |
   if (r.players.length === 1 && !runs.length) add('player', { player: nameOf(lg, r.players[0]) })
   if (other != null && !runs.length) add('team', { team: otherName })
 
-  // What is on screen.
+  // What is on screen: context for the model, never a card by itself (lib/assistant/cards.ts).
   if (f) {
-    if (f.kind === 'player') add('player', { player: nameOf(lg, f.id) })
-    if (f.kind === 'trade') add('evaluate_trade', {}, f.deal)
-    if (f.kind === 'lineup') add('lineup', { team: teamName(lg, f.rosterId), week: f.week })
-    if (f.kind === 'matchup') add('matchup', { team: teamName(lg, f.rosterIds[0]), week: f.week })
-    if (f.kind === 'waivers') add('waivers', {})
-    if (f.kind === 'team') add('team', { team: teamName(lg, f.rosterId) })
+    if (f.kind === 'player') add('player', { player: nameOf(lg, f.id) }, undefined, true)
+    if (f.kind === 'trade') add('evaluate_trade', {}, f.deal, true)
+    if (f.kind === 'lineup') add('lineup', { team: teamName(lg, f.rosterId), week: f.week }, undefined, true)
+    if (f.kind === 'matchup') add('matchup', { team: teamName(lg, f.rosterIds[0]), week: f.week }, undefined, true)
+    if (f.kind === 'waivers') add('waivers', {}, undefined, true)
+    if (f.kind === 'team') add('team', { team: teamName(lg, f.rosterId) }, undefined, true)
   }
   if (!runs.length && r.intents.includes('general')) {
     const view = context?.view ?? ''
-    if (/^(me|lineup|dashboard)/.test(view)) add('lineup')
-    else if (/^trades?/.test(view)) add('find_trades')
-    else if (/^waivers?/.test(view)) add('waivers')
-    else if (/^playoffs?/.test(view)) add('playoff_odds')
-    else if (/^(power|teams)/.test(view)) add('standings')
+    if (/^(me|lineup|dashboard)/.test(view)) add('lineup', {}, undefined, true)
+    else if (/^trades?/.test(view)) add('find_trades', {}, undefined, true)
+    else if (/^waivers?/.test(view)) add('waivers', {}, undefined, true)
+    else if (/^playoffs?/.test(view)) add('playoff_odds', {}, undefined, true)
+    else if (/^(power|teams)/.test(view)) add('standings', {}, undefined, true)
   }
   return runs
 }
