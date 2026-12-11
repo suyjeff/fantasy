@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sheet lab</title>
+<style>
+  :root { background: #f4f1ea; color: #1c1c1e; font: 15px -apple-system, system-ui, sans-serif; }
+  body { margin: 0; }
+  .pick { position: absolute; top: 0; left: 0; right: 0; z-index: 7; padding: 12px 14px; background: #fff; border-bottom: 1px solid #ddd; }
+  .pick h1 { margin: 0 0 6px; font-size: 17px; }
+  .pick p { margin: 4px 0 8px; color: #555; font-size: 13px; }
+  .pick a { display: inline-block; margin: 0 6px 6px 0; padding: 8px 10px; border: 1px solid #bbb; color: #111; text-decoration: none; font-weight: 600; }
+  .pick a.on { background: #111; color: #fff; }
+  .row { padding: 14px; border-bottom: 1px solid #e4e0d6; }
+  /* The sheet: from the document's origin to past the screen's foot, striped so it shows how far Safari paints. */
+  .scrim { position: absolute; left: 0; right: 0; top: 0; background: rgb(0 0 0 / 0.45); z-index: 5; }
+  .sheet { position: absolute; left: 8px; right: 8px; z-index: 6; border-radius: 40px 40px 56px 56px; overflow: hidden;
+    background: repeating-linear-gradient(180deg, #2f7d4f 0 20px, #e0b43c 20px 40px); }
+  .sheet b { display: block; padding: 14px 18px; background: #fff; font-size: 14px; }
+  .tabbar { position: fixed; left: 0; right: 0; bottom: 0; height: 48px; background: #fff; border-top: 1px solid #ccc; z-index: 4;
+    display: flex; align-items: center; justify-content: center; font-weight: 600; }
+  /* Variant 1: the library's demo. The document never scrolls; an inner box does. */
+  body.demo { position: relative; min-height: 100dvh; overflow: hidden; overscroll-behavior: none; }
+  body.demo main { height: 100dvh; overflow-y: auto; }
+  html.clip { overflow-x: clip; }
+  html.clip body { overflow-x: clip; }
+</style>
+</head>
+<body>
+<div class="pick">
+  <h1>Sheet lab</h1>
+  <p>Open each variant. Look at the bottom of the screen: do the green and yellow stripes show through Safari's toolbar, or is there a solid band?</p>
+  <div id="links"></div>
+  <p id="info"></p>
+</div>
+<main id="root"><div style="height:220px"></div><div id="rows"></div></main>
+<div id="tabbar" class="tabbar" hidden>Fixed tab bar</div>
+<script>
+  const V = {
+    1: 'Demo: inner scroller',
+    2: 'Page scrolls',
+    3: '2 + html clip',
+    4: '2 + fixed tab bar',
+    5: '2 + frozen root',
+    6: 'Ours: 3 + 4 + 5',
+    7: '6 without the tab bar',
+  }
+  const v = Number(new URLSearchParams(location.search).get('v') || 1)
+  document.getElementById('links').innerHTML = Object.entries(V).map(([k, t]) => `<a href="?v=${k}" class="${+k === v ? 'on' : ''}">${k}. ${t}</a>`).join('')
+  document.getElementById('rows').innerHTML = Array.from({ length: 60 }, (_, i) => `<div class="row">Row ${i + 1}</div>`).join('')
+  // Measured Safari document origins (iphone-geometry); else from the large viewport.
+  const TOP = { '375:812:3': 50, '390:844:3': 47, '393:852:3': 59, '402:874:3': 62, '414:896:2': 48, '414:896:3': 44, '420:912:3': 68, '428:926:3': 47, '430:932:3': 59, '440:956:3': 62, '375:667:2': 20 }
+  const probe = document.createElement('div')
+  probe.style.cssText = 'position:absolute;top:0;height:100lvh;width:0;visibility:hidden'
+  document.body.append(probe)
+  const lvh = probe.getBoundingClientRect().height
+  probe.remove()
+  const key = `${Math.min(screen.width, screen.height)}:${Math.max(screen.width, screen.height)}:${devicePixelRatio}`
+  const inset = TOP[key] ?? Math.max(screen.width, screen.height) - lvh - 58
+  const bottom = Math.max(screen.width, screen.height) - inset
+  const html = document.documentElement
+  const root = document.getElementById('root')
+  if (v === 1) document.body.classList.add('demo')
+  if (v === 3 || v === 6 || v === 7) html.classList.add('clip')
+  if (v === 4 || v === 6) document.getElementById('tabbar').hidden = false
+  const open = () => {
+    // Variants 5–7 do what the app does: scroll down, then hold the page by its root and put the document at 0.
+    if (v >= 5) {
+      const y = 900
+      window.scrollTo(0, y)
+      root.style.cssText = `position:absolute;left:0;right:0;top:${-y}px;height:calc(${y}px + ${bottom}px);overflow:clip`
+      window.scrollTo({ top: 0, behavior: 'instant' })
+    }
+    const scrim = document.createElement('div')
+    scrim.className = 'scrim'
+    scrim.style.height = bottom + 'px'
+    const sheet = document.createElement('div')
+    sheet.className = 'sheet'
+    sheet.style.top = bottom * 0.4 + 'px'
+    sheet.style.height = bottom * 0.6 - 8 + 'px'
+    sheet.innerHTML = '<b>Sheet ends 8px above the screen bottom</b>'
+    document.body.append(scrim, sheet)
+    document.getElementById('info').textContent = `variant ${v} · screen ${key} · inset ${inset} · bottom ${bottom} · inner ${innerHeight} · lvh ${lvh}`
+  }
+  setTimeout(open, 300)
+</script>
+</body>
+</html>
