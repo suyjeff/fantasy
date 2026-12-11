@@ -17,8 +17,8 @@ import { useAsgmContext } from './assistant/AsgmProvider'
 
 // The trade builder's home: up to three trades for the whole app, kept above the pages so they survive being
 // minimized and moving between sections. One is open at a time: a sheet from the bottom on a phone, a large dialog
-// on a wide screen. The rest are minimized: bars stacked above the phone's tab bar, or cards side by side in the
-// bottom-right corner. Anything that builds a deal ("Open in builder" on a trade card, the Build a trade buttons, an
+// on a wide screen. The rest are minimized: bars stacked in a card floating clear of the phone's foot, or cards side
+// by side in the bottom-right corner. Anything that builds a deal ("Open in builder" on a trade card, the Build a trade buttons, an
 // old #trades/builder link) opens it here, as a trade of its own. The list itself, and what each action does to it,
 // is lib/dock.
 //
@@ -181,27 +181,32 @@ const DockHost = ({ state, set, api }: HostProps) => {
         {said && `${said} Undo is available.`}
       </p>
       {/* Room at the end of the page for the stack, so it never covers the last of it. */}
-      {items.length > 0 && <div aria-hidden style={{ height: phone ? items.length * BAR + (more ? NEW_TAB : 0) : 76 }} />}
+      {items.length > 0 && <div aria-hidden style={{ height: phone ? items.length * BAR + (more ? NEW_TAB + NEW_GAP : 0) + FLOAT : 76 }} />}
       {items.length > 0 && (
         <div
           role="region"
           aria-label={minimized.length > 1 ? 'Minimized trades' : 'Minimized trade'}
           className={cx(
             'fixed z-[31] flex',
+            // On a phone it floats clear of the screen's foot and sides: iOS Safari paints the strip under its toolbar
+            // in the colour of anything fixed against the bottom edge, over the sheets that run there (SwipeSheet). Its
+            // bars step out while a sheet holds the page, all but a discard's notice (.tb-dock-phone, fantasy.css).
             phone
-              ? 'inset-x-0 bottom-[calc(48px+env(safe-area-inset-bottom))] flex-col shadow-[0_-10px_28px_-10px_rgba(0,0,0,0.5)]'
+              ? 'tb-dock-phone tb-ink bottom-[calc(env(safe-area-inset-bottom)+10px)] left-[max(10px,env(safe-area-inset-left))] right-[max(10px,env(safe-area-inset-right))] flex-col border-x border-b shadow-[0_10px_30px_-6px_rgba(0,0,0,0.55),0_2px_6px_rgba(0,0,0,0.25)]'
               : 'asgm-clear bottom-4 right-4 max-w-[calc(100vw-32px)] items-end justify-end gap-2',
           )}
         >
           {/* One accent rule across the top of the phone's stack, not one per bar. */}
-          {phone && <span aria-hidden className="absolute inset-x-0 -top-px z-[1] h-[2px] bg-[color:var(--ink-accent)]" />}
-          {/* On a phone the build button steps aside while trades are minimized; a tab on the stack starts another. */}
+          {phone && <span aria-hidden className="absolute -inset-x-px -top-px z-[1] h-[2px] bg-[color:var(--ink-accent)]" />}
+          {/* On a phone the build button steps aside while trades are minimized; a button over the stack starts another,
+              floating NEW_GAP clear of it so it never reads as part of the card. Its hit area reaches down across the gap
+              (44px in all) without growing the button. */}
           {more && (
             <button
               type="button"
               onClick={() => api.open()}
-              className="tb-ink tb-ink-btn transition-colors absolute bottom-full right-[max(0px,env(safe-area-inset-right))] flex items-center gap-1.5 border-x border-t px-3 text-[12.5px] font-medium"
-              style={{ height: NEW_TAB }}
+              className="tb-new tb-ink tb-ink-btn transition-colors absolute -right-px flex items-center gap-1.5 border px-3 text-[12.5px] font-medium shadow-[0_10px_30px_-6px_rgba(0,0,0,0.55),0_2px_6px_rgba(0,0,0,0.25)] before:absolute before:inset-x-0 before:top-full before:h-[9px] before:content-['']"
+              style={{ height: NEW_TAB, bottom: `calc(100% + ${NEW_GAP}px)` }}
             >
               <span className="text-[color:var(--ink-accent)]">
                 <AddIcon size={11} />
@@ -415,19 +420,22 @@ const DesktopDialog = (props: OpenProps) => {
   )
 }
 
-/** A phone bar's height, and the New trade tab's above the stack. */
+/** A phone bar's height, the New trade button's over the stack, and the gap between them. */
 const BAR = 44
 const NEW_TAB = 36
+const NEW_GAP = 8
+/** How far the phone's card floats above the screen's foot (bottom-[…+10px]). */
+const FLOAT = 10
 
 /**
- * One place in the minimized stack: a single-line bar above the phone's tab bar (three of them take 132px), or a
+ * One place in the minimized stack: a single-line bar in the phone's floating card (three of them take 132px), or a
  * card in the corner, on the dock's ink.
  */
 const slot = (phone: boolean) =>
   cx(
     'tb-mini tb-ink relative flex items-stretch',
     phone
-      ? 'h-11 w-full border-t pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]'
+      ? 'h-11 w-full border-t'
       : 'h-[60px] w-[300px] min-w-0 shrink border shadow-[0_10px_30px_-6px_rgba(0,0,0,0.55),0_2px_6px_rgba(0,0,0,0.25)]',
   )
 
@@ -526,7 +534,7 @@ const Discarded = ({ text, line, phone, onUndo, onDismiss }: { text: string; lin
   }, [held, onDismiss])
   return (
     <div
-      className={slot(phone)}
+      className={cx(slot(phone), 'tb-gone')}
       // Only a mouse holds it: a finger is never "over" it, and a tap that left it held would keep it up for good.
       onPointerEnter={(e) => e.pointerType === 'mouse' && setHover(true)}
       onPointerLeave={() => setHover(false)}

@@ -36,6 +36,10 @@ import { cx, motionMs, reducedMotion } from './ui'
 export type SwipeSheetHandle = {
   /** Slide the sheet off screen, then report it dismissed. */
   dismiss: () => void
+  /** A sheet mounted `held`: show `px` of it, as a finger drags it in from outside the sheet. */
+  track: (px: number) => void
+  /** A sheet mounted `held`: let go at `v` px/s (positive toward open), springing open or away as a swipe would. */
+  release: (v: number) => void
 }
 
 type Side = 'bottom' | 'left'
@@ -59,6 +63,18 @@ const iosSafari = () => {
   return ios && /Safari/.test(ua) && !/CriOS|FxiOS|EdgiOS/.test(ua)
 }
 
+// The status bar's tint (.ff-sbtint) is one strip shared by every sheet under the toolbar: it follows the scrim that
+// shows most, so a sheet opened over another (a share sheet over the trade builder) never fades it while the scrim
+// beneath is still full. Each sheet's share, by sheet, while it is up.
+const tints = new Map<object, number>()
+const tintStrip = (key: object, shown: number | null) => {
+  if (shown == null) tints.delete(key)
+  else tints.set(key, shown)
+  const el = document.querySelector<HTMLElement>('.ff-sbtint')
+  // Back to full once none is up (the page unfreezes, hiding it, then).
+  if (el) el.style.opacity = tints.size ? String(Math.max(...tints.values())) : ''
+}
+
 const SwipeSheet = forwardRef<
   SwipeSheetHandle,
   {
@@ -67,6 +83,9 @@ const SwipeSheet = forwardRef<
     fit?: SheetFit
     /** Called once the sheet is off screen, by swipe or by dismiss(). */
     onDismissed: () => void
+    /** Mount just off screen and stay there for track() and release() (a drag from outside, the phone's top bar),
+     *  rather than springing in. */
+    held?: boolean
     /** The overlay's stacking, e.g. "z-50". */
     className?: string
     backdropClassName: string
@@ -75,7 +94,7 @@ const SwipeSheet = forwardRef<
     panelRef?: React.Ref<HTMLDivElement>
     children: ReactNode
   }
->(({ side, fit: shape = 'device', onDismissed, className, backdropClassName, panelClassName, panelProps, panelRef, children }, ref) => {
+>(({ side, fit: shape = 'device', onDismissed, held = false, className, backdropClassName, panelClassName, panelProps, panelRef, children }, ref) => {
   const root = useRef<HTMLDivElement>(null)
   const scroller = useRef<HTMLDivElement>(null)
   const panel = useRef<HTMLDivElement | null>(null)
@@ -107,6 +126,8 @@ const SwipeSheet = forwardRef<
   // The sheet's size along the swipe, kept by a ResizeObserver so scrolling never reads layout.
   const size = useRef(1)
   const fallback = useRef<number>()
+  // While a finger outside the sheet drags it (held), the scroll position it rests at off screen; null once let go.
+  const hold = useRef<number | null>(null)
 
   const finish = () => {
     if (done.current) return
@@ -149,10 +170,10 @@ const SwipeSheet = forwardRef<
     return Math.max(0, at() - (s.bottom + padPx.current.px - r.top) - 1)
   }
   // Glide the scroll to `to` on the spring, keeping any speed a glide in progress had. A touch or a wheel on the
-  // sheet stops it where it is and hands over to the finger and the snap points.
-  const springTo = (to: number, then?: () => void) => {
+  // sheet stops it where it is and hands over to the finger (see the mount effect below).
+  const springTo = (to: number, then?: () => void, v0?: number) => {
     const from = at()
-    const v = glide.current?.v ?? 0
+    const v = v0 ?? glide.current?.v ?? 0
     glide.current?.stop(false)
     snapping(false)
     let x = from - to
@@ -205,7 +226,25 @@ const SwipeSheet = forwardRef<
     window.clearTimeout(fallback.current)
     fallback.current = window.setTimeout(() => shown() < 0.05 && finish(), 900)
   }
-  useImperativeHandle(ref, () => ({ dismiss }))
+  // Scroll units per px toward open: a bottom sheet opens as its scroll grows, the side drawer as it shrinks.
+  const toward = y ? 1 : -1
+  const track = (px: number) => {
+    const base = hold.current
+    if (base == null || done.current || !scroller.current) return
+    const { open } = positions()
+    place(Math.max(Math.min(open, base), Math.min(Math.max(open, base), base + toward * Math.max(0, px))))
+  }
+  // Open on a flick toward open, away on one back, else by whether half the sheet shows: what the snap points decide
+  // for a swipe on the sheet itself. The spring carries on at the finger's speed.
+  const release = (v: number) => {
+    if (hold.current == null || done.current || !scroller.current) return
+    hold.current = null
+    const open = v > 400 || (v > -400 && shown() >= 0.5)
+    const sv = toward * Math.max(-4000, Math.min(4000, v))
+    if (open) springTo(positions().open, undefined, sv)
+    else springTo(justGone(), finish, sv)
+  }
+  useImperativeHandle(ref, () => ({ dismiss, track, release }))
 
   // Under the toolbar: freeze the page at the document's origin (taken here as well as by the sheet's modal, so it is
   // frozen before anything below is measured). The layer, in body, is placed against the initial containing block,
@@ -227,14 +266,76 @@ const SwipeSheet = forwardRef<
     snapping(false)
     place(positions().open)
     place(justGone())
-    springTo(positions().open)
-    const stop = () => glide.current?.stop()
-    el.addEventListener('touchstart', stop, { passive: true })
-    el.addEventListener('wheel', stop, { passive: true })
+    if (held) {
+      // Rests just off screen, measured now, for the finger to bring in (track) and let go (release).
+      hold.current = at()
+      if (panel.current) size.current = (y ? panel.current.offsetHeight : panel.current.offsetWidth) || 1
+    } else springTo(positions().open)
+    // A touch or a wheel mid-glide catches the sheet where it is drawn. Snapping stays off while it is in hand: turned
+    // back on between its resting points it would re-snap at once, jumping the sheet out from under the finger. Once
+    // the finger is up and the scroll has come to rest (any momentum spent), the spring takes it to whichever resting
+    // point is nearer and turns snapping back on there.
+    let caught = false
+    let touching = false
+    let rest = 0
+    const settle = () => {
+      window.clearTimeout(rest)
+      rest = window.setTimeout(() => {
+        if (!caught || touching) return
+        caught = false
+        // A tap that started something else meanwhile (a tap outside, which dismisses) has its own glide.
+        if (glide.current || done.current) return
+        if (shown() >= 0.5) springTo(positions().open)
+        else springTo(justGone(), finish)
+      }, 120)
+    }
+    // The touches' targets, which hear their own end even once a re-render has taken them out of the document (and the
+    // end no longer reaches the scroller or the window).
+    let targets: EventTarget[] = []
+    const unwatch = () => {
+      for (const t of targets) {
+        t.removeEventListener('touchend', lift)
+        t.removeEventListener('touchcancel', lift)
+      }
+      targets = []
+    }
+    const grab = (e: Event) => {
+      if (e.type === 'touchstart') {
+        touching = true
+        if (e.target && !targets.includes(e.target)) {
+          targets.push(e.target)
+          e.target.addEventListener('touchend', lift, { passive: true })
+          e.target.addEventListener('touchcancel', lift, { passive: true })
+        }
+      }
+      if (!glide.current) return
+      glide.current.stop(false)
+      caught = true
+      if (e.type === 'wheel') settle()
+    }
+    // In hand until the last finger is up: lifting one of two leaves the sheet held.
+    function lift(e: Event) {
+      touching = ((e as TouchEvent).touches?.length ?? 0) > 0
+      if (touching) return
+      unwatch()
+      if (caught) settle()
+    }
+    const scrolled = () => caught && !touching && settle()
+    el.addEventListener('touchstart', grab, { passive: true })
+    el.addEventListener('wheel', grab, { passive: true })
+    // On the window too, captured, so an end nothing passes on still lets go.
+    window.addEventListener('touchend', lift, { passive: true, capture: true })
+    window.addEventListener('touchcancel', lift, { passive: true, capture: true })
+    el.addEventListener('scroll', scrolled, { passive: true })
     return () => {
       glide.current?.stop(false)
-      el.removeEventListener('touchstart', stop)
-      el.removeEventListener('wheel', stop)
+      window.clearTimeout(rest)
+      unwatch()
+      el.removeEventListener('touchstart', grab)
+      el.removeEventListener('wheel', grab)
+      window.removeEventListener('touchend', lift, { capture: true })
+      window.removeEventListener('touchcancel', lift, { capture: true })
+      el.removeEventListener('scroll', scrolled)
     }
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -243,8 +344,14 @@ const SwipeSheet = forwardRef<
     const el = scroller.current
     const sheet = panel.current
     if (!el || !sheet) return
+    // Under the toolbar the status bar's tint (.ff-sbtint, shown while the page is frozen) is this scrim at the screen's
+    // top, so it fades with it as the sheet is dragged (or with the one beneath, where that shows more: tintStrip);
+    // written to the strip itself, never a variable everything inherits.
+    const key = {}
     const shade = () => {
-      if (backdrop.current) backdrop.current.style.opacity = String(shown())
+      const s = shown()
+      if (backdrop.current) backdrop.current.style.opacity = String(s)
+      if (aligned) tintStrip(key, s)
     }
     const ro = new ResizeObserver(() => {
       size.current = (y ? sheet.offsetHeight : sheet.offsetWidth) || 1
@@ -258,13 +365,15 @@ const SwipeSheet = forwardRef<
         // Entered once at least 1% has shown, so the first sliver of the entrance never reads as a dismissal.
         entered ||= entry.intersectionRatio >= 0.01
         // Under 1% left on screen counts as gone: a snap can land a fraction of a pixel short of the edge.
-        if (entered && entry.intersectionRatio < 0.01) finish()
+        // A finger dragging it from outside (held) may take it back off screen and bring it in again.
+        if (entered && entry.intersectionRatio < 0.01 && hold.current == null) finish()
       },
       // Count the strip behind the iOS toolbar as on screen (below the viewport), so the sheet closes only once truly gone.
       { threshold: [0, 0.01, 1], rootMargin: `0px 0px ${y ? (aligned ? belowViewport() : toPx(pad)) : 0}px 0px` },
     )
     io.observe(sheet)
     return () => {
+      if (aligned) tintStrip(key, null)
       ro.disconnect()
       el.removeEventListener('scroll', shade)
       io.disconnect()

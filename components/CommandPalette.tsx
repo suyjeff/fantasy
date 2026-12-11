@@ -210,7 +210,7 @@ const CommandPalette = ({
         items.push({ id: `go:${s.key}/${sub}`, group: 'Go to', label: `${s.label} › ${label}`, keywords: [label, TAB_WORDS[`${s.key}/${sub}`]].filter(Boolean).join(' '), weight: 2, run: () => go(s.key, sub) })
     }
     items.push({ id: 'go:settings', group: 'Go to', label: 'Settings', keywords: 'preferences options theme appearance mode dark light density season horizon account sync data', icon: <GearIcon size={14} />, hint: <span className="num max-sm:hidden">,</span>, weight: 3, run: () => onSettings() })
-    const SETTINGS_WORDS: Record<SettingsTab, string> = { account: 'user league season switch tour', appearance: 'theme colour color mode dark light density tab bar tabs phone mobile bottom navigation', forecast: 'horizon playoff weight pricing', data: 'sync reload synced start over reset clear' }
+    const SETTINGS_WORDS: Record<SettingsTab, string> = { account: 'user league season switch tour', appearance: 'theme colour color mode dark light density', forecast: 'horizon playoff weight pricing', data: 'sync reload synced start over reset clear' }
     for (const t of SETTINGS_TABS)
       items.push({ id: `settings:${t.key}`, group: 'Go to', label: `Settings › ${t.label}`, keywords: SETTINGS_WORDS[t.key], weight: 2, run: () => onSettings(t.key) })
     for (const t of analysis.teams)

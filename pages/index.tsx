@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { FantasyProvider } from '../components/FantasyContext'
 import SheetHost, { sheetKey, type SheetRef } from '../components/SheetHost'
 import { TradeDockProvider } from '../components/TradeDock'
-import Shell, { SECTION_KEYS, TAB_BAR, readTabBar, routeAlias, sectionLabel, type SectionKey } from '../components/Shell'
+import Shell, { SECTION_KEYS, routeAlias, sectionLabel, type SectionKey } from '../components/Shell'
 import { byKeyboard, cx, motionMs, motionToken, reducedMotion } from '../components/ui'
 import DashboardView from '../components/views/DashboardView'
 import Onboarding, { type OnboardResult } from '../components/Onboarding'
@@ -119,8 +119,6 @@ export type Prefs = {
   tradeView: TradeView
   /** The desktop sidebar: shown, or folded away behind a show-sidebar button. */
   sidebar: boolean
-  /** The phone tab bar's pages, in order: two to five (Shell's readTabBar). */
-  tabs: SectionKey[]
 }
 
 const TOUR_KEY = 'ff:tour:v1'
@@ -162,16 +160,16 @@ const loadPrefs = (): Prefs => {
     density: 'compact',
     tradeView: DEFAULT_TRADE_VIEW,
     sidebar: true,
-    tabs: [...TAB_BAR],
   }
   try {
     const raw = window.localStorage.getItem(PREFS_KEY)
     if (!raw) return base
-    const p = JSON.parse(raw) as Partial<Prefs>
+    // `tabs` was the phone tab bar's pages, since retired (every page is in the drawer): dropped, so the next save forgets it.
+    const { tabs: _tabs, ...p } = JSON.parse(raw) as Partial<Prefs> & { tabs?: unknown }
     // Prefs saved before onboarding existed carry a username but no flag: they get the (pre-filled) form once.
     const known = p.provider === 'espn' ? !!p.espnLeagueId : !!p.username
     // A saved theme that has since been retired (gray, neutral, stone) falls back to the default.
-    return { ...base, ...p, theme: themeById(p.theme).id, tabs: readTabBar(p.tabs), tradeView: readTradeView(p.tradeView), onboarded: p.onboarded === true && known, model: { ...DEFAULT_MODEL, ...(p.model ?? {}) }, weights: { ...DEFAULT_POWER_WEIGHTS, ...(p.weights ?? {}) } }
+    return { ...base, ...p, theme: themeById(p.theme).id, tradeView: readTradeView(p.tradeView), onboarded: p.onboarded === true && known, model: { ...DEFAULT_MODEL, ...(p.model ?? {}) }, weights: { ...DEFAULT_POWER_WEIGHTS, ...(p.weights ?? {}) } }
   } catch {
     return base
   }
@@ -508,7 +506,6 @@ const FantasyPage = () => {
       onSearch={data ? () => setPalette(true) : undefined}
       sidebar={prefs.sidebar}
       onSidebar={(open) => update({ sidebar: open })}
-      tabs={prefs.tabs}
       tour={tour && appUp}
       onTourEnd={endTour}
       navFooter={

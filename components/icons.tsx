@@ -44,13 +44,6 @@ export const SendIcon = ({ className, size }: { className?: string; size?: numbe
   </Svg>
 )
 
-/** Move a thing up or down a list: an arrow, set apart from a dropdown's chevron beside it. */
-export const MoveIcon = ({ dir = 'up', className, size }: { dir?: 'up' | 'down'; className?: string; size?: number }) => (
-  <Svg className={className} size={size}>
-    <path d="M7 11.5v-9M3.5 6 7 2.5 10.5 6" transform={dir === 'down' ? 'rotate(180 7 7)' : undefined} strokeWidth="1.25" shapeRendering="geometricPrecision" />
-  </Svg>
-)
-
 /** Stop: a filled square, the one fill here, as it marks a state (an answer being written). */
 export const StopIcon = ({ className, size }: { className?: string; size?: number }) => (
   <Svg className={className} size={size}>

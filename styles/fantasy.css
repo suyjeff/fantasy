@@ -155,15 +155,9 @@
     margin-bottom: -1px;
   }
 }
-/* Focus and anchors land clear of the pinned header (--ff-stick, its bottom edge, set by PageHeader) and, on a phone,
-   of the tab bar at the bottom. */
+/* Focus and anchors land clear of the pinned header (--ff-stick, its bottom edge, set by PageHeader). */
 html.ff-page {
   scroll-padding-top: calc(var(--ff-stick, 0px) + 8px);
-}
-@media (max-width: 767px) {
-  html.ff-page {
-    scroll-padding-bottom: calc(48px + env(safe-area-inset-bottom, 0px) + 8px);
-  }
 }
 
 /* The canvas: wherever no box is painted (behind Safari's translucent toolbar, past a rubber-band, under a sheet's
@@ -203,6 +197,13 @@ html.ff-page body {
   html.ff-page body {
     overflow-x: clip;
   }
+}
+/* While a sheet freezes the page under Safari's toolbar, the frozen app root clips itself, so the page-level clip is
+   dropped: an html/body overflow clip on a page that isn't scrolling makes Safari paint a solid band under its toolbar
+   instead of the sheet. */
+html.ff-page[data-ff-frozen],
+html.ff-page[data-ff-frozen] body {
+  overflow-x: visible;
 }
 .ff {
   max-width: 100%;
@@ -2091,6 +2092,24 @@ html[data-ff-density="comfortable"] .ff .gap-3:not([class*=":gap-"]) { gap: 16px
   background: var(--ink-bg);
   color: var(--ink-text);
   border-color: var(--ink-line);
+}
+/* The phone's minimized trades step out while a sheet holds the page under Safari's toolbar (scrollLock): nothing
+   fixed stays near the screen's foot for Safari to extend into a band over the sheet. A discard's notice (.tb-gone)
+   stays, floating clear of the foot as ever, and over a sheet left up beneath the builder it closed (Assistant GM,
+   z-44), so its Undo can still be seen, focused and pressed; it never sits over a sheet opened after it (z-50 up). */
+html[data-ff-frozen] .ff .tb-dock-phone .tb-new,
+html[data-ff-frozen] .ff .tb-dock-phone > .tb-mini:not(.tb-gone) {
+  display: none;
+}
+html[data-ff-frozen] .ff .tb-dock-phone {
+  z-index: 46;
+}
+html[data-ff-frozen] .ff .tb-dock-phone:not(:has(> .tb-gone)) {
+  visibility: hidden;
+}
+/* The phone's other floating bits near the foot (Fab, DeepLinkNote) step out with it. */
+html[data-ff-frozen] .ff-frozen-out {
+  visibility: hidden;
 }
 /* Hover only where a pointer hovers: a tap would otherwise leave the bar under the finger lit. */
 @media (hover: hover) and (pointer: fine) {
