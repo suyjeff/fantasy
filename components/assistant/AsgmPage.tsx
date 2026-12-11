@@ -38,7 +38,7 @@ const AsgmPage = () => {
         Conversation with Assistant GM
       </h2>
       <div className="ff-page-body ff-grid-gap grid grid-cols-1 items-start xl:grid-cols-[minmax(0,1fr)_320px]">
-        <section aria-labelledby={titleId} className="asgm-page relative flex h-[calc(100dvh-var(--ff-top)-48px-env(safe-area-inset-bottom)-20px)] min-h-[380px] flex-col border border-ff-line bg-ff-panel md:h-[calc(100dvh-44px-var(--ff-gl)-12px)]">
+        <section aria-labelledby={titleId} className="asgm-page relative flex h-[calc(100dvh-var(--ff-top)-env(safe-area-inset-bottom)-20px)] min-h-[380px] flex-col border border-ff-line bg-ff-panel md:h-[calc(100dvh-44px-var(--ff-gl)-12px)]">
           <span aria-hidden className="asgm-reg asgm-reg-tl" />
           <span aria-hidden className="asgm-reg asgm-reg-br" />
           <AsgmChat variant="page" titleId={titleId} />

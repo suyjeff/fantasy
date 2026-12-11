@@ -74,9 +74,10 @@ const freeze = (root: HTMLElement): Held => {
 
 /**
  * Safari 26 paints the strip under its toolbars in the colour of a fixed bar touching that edge, over whatever the page
- * has there: the phone tab bar would cover the sheet's foot with a solid band. While frozen, the bars marked
- * `data-ff-pin` are held where they are as absolute boxes in the page instead (no longer fixed, so not sampled), and
- * the root says so (`data-ff-frozen`, which also dims the status bar to match the scrim: .ff-sbtint).
+ * has there. So nothing fixed touches the screen's foot on a phone (the app has no bottom bar), and while frozen the
+ * bars marked `data-ff-pin` (the phone's top bar) are held where they are as absolute boxes in the page instead (no
+ * longer fixed, so not sampled), and the root says so (`data-ff-frozen`, which also dims the status bar to match the
+ * scrim: .ff-sbtint).
  */
 const pin = (): [HTMLElement, string | null][] => {
   document.documentElement.setAttribute('data-ff-frozen', '')

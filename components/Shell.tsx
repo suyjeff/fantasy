@@ -65,30 +65,6 @@ export const sectionCode = (key: SectionKey): string | null => {
   return i <= 9 ? String(i) : i === 10 ? '0' : null
 }
 
-/**
- * What the phone's bottom bar carries unless you pick your own (Settings › Appearance): four pages, the ones opened
- * most (Assistant GM has its own top-bar button). Every page, these included, is in the drawer behind the menu button,
- * whose search opens the palette: two taps at most.
- */
-export const TAB_BAR: readonly SectionKey[] = ['dash', 'slate', 'trades', 'me']
-/** How many pages the bar holds: below two it is not a choice; past five the labels no longer fit a 320px phone. */
-export const TAB_BAR_MIN = 2
-export const TAB_BAR_MAX = 5
-
-/**
- * The bar's pages as saved: each read as a page address (so one that has moved since lands where it went), unknown
- * ones and repeats dropped, the first five kept. Anything that leaves fewer than two is the default.
- */
-export const readTabBar = (saved: unknown): SectionKey[] => {
-  if (!Array.isArray(saved)) return [...TAB_BAR]
-  const out: SectionKey[] = []
-  for (const v of saved) {
-    const t = typeof v === 'string' ? gotoTarget(v) : null
-    if (t && !out.includes(t.section)) out.push(t.section)
-  }
-  return out.length >= TAB_BAR_MIN ? out.slice(0, TAB_BAR_MAX) : [...TAB_BAR]
-}
-
 export type ShellProps = {
   section: SectionKey
   onNavigate: (s: SectionKey) => void
@@ -124,8 +100,6 @@ export type ShellProps = {
   flair?: Partial<Record<SectionKey, ReactNode>>
   /** Assistant GM's button for the phone's top bar, at its right end. */
   assistant?: ReactNode
-  /** The phone tab bar's pages, in order (readTabBar); the default four without it. */
-  tabs?: readonly SectionKey[]
 }
 
 /** The wordmark. Shared by the shell and onboarding. */
@@ -211,7 +185,7 @@ const SidebarBody = ({
         )}
         {onClose && (
           // A cross, not "ESC": the drawer opens on phones, which have no Escape key. The key is in the tooltip.
-          <button onClick={onClose} className="flex h-10 w-10 items-center justify-center text-ff-muted hover:bg-ff-raised hover:text-ff-text md:h-8 md:w-8" aria-label="Close menu" title="Close (Esc)">
+          <button onClick={onClose} className="-mr-1 flex h-11 w-11 items-center justify-center text-ff-muted hover:bg-ff-raised hover:text-ff-text md:mr-0 md:h-8 md:w-8" aria-label="Close menu" title="Close (Esc)">
             <CloseIcon size={14} />
           </button>
         )}
@@ -369,6 +343,113 @@ const FootWho = ({ me }: { me: NonNullable<ShellProps['me']> }) => (
   </>
 )
 
+/** A drag on the phone's top bar, from first touch: undecided, then the drawer's (`dx` shown so far), then let go. */
+type Pull = { x0: number; y0: number; state: 'wait' | 'drag' | 'let-go'; dx: number; v: number; trail: { x: number; t: number }[]; opened: boolean }
+
+/** Safari's back swipe starts at the screen's left edge: a touch that starts this close to it is never the drawer's. */
+export const PULL_EDGE = 28
+/** How far a finger moves before the drag is read as sideways or not. */
+const PULL_SLOP = 10
+/** Under reduced motion the drawer does not follow: a drag this far right opens it. */
+const PULL_OPEN = 40
+
+/**
+ * The phone drawer's swipe to open: a rightward drag that starts on the top bar (not within PULL_EDGE of the screen's
+ * left edge) and runs more across than down. The drawer mounts held just off screen and follows the finger (`track`,
+ * the px dragged), then springs open or away on release at the finger's speed (`release`, px/s), as its own swipe
+ * does. A drag read as down or left, or a second finger, is left to the browser; a tap is left to the buttons. Under
+ * reduced motion it just opens, once the drag passes PULL_OPEN. Returns the cleanup.
+ */
+export const pullDrawer = (
+  el: HTMLElement,
+  pull: React.MutableRefObject<Pull | null>,
+  to: { open: (follow: boolean) => void; track: (px: number) => void; release: (v: number) => void },
+  flung: React.MutableRefObject<number | null> = { current: null },
+) => {
+  // Let go of a drag in hand: the speed over its last 100ms carries the drawer open or away. The speed is kept apart
+  // (`flung`) for a drawer still mounting, as the next touch takes `pull` over (pullHandoff).
+  const letGo = (p: Pull, now: number) => {
+    const recent = p.trail.filter((s) => now - s.t <= 100)
+    const a = recent[0]
+    const b = recent[recent.length - 1]
+    p.v = a && b && b.t > a.t ? ((b.x - a.x) / (b.t - a.t)) * 1000 : 0
+    p.state = 'let-go'
+    if (p.opened) flung.current = p.v
+    if (p.opened && !reducedMotion()) to.release(p.v)
+  }
+  const start = (e: TouchEvent) => {
+    // A second finger ends a drag in hand.
+    if (pull.current?.state === 'drag') letGo(pull.current, e.timeStamp)
+    const t = e.touches[0]
+    pull.current = e.touches.length === 1 && t.clientX >= PULL_EDGE ? { x0: t.clientX, y0: t.clientY, state: 'wait', dx: 0, v: 0, trail: [], opened: false } : null
+  }
+  const move = (e: TouchEvent) => {
+    const p = pull.current
+    if (!p || p.state === 'let-go') return
+    if (e.touches.length !== 1) {
+      if (p.state === 'drag') letGo(p, e.timeStamp)
+      else pull.current = null
+      return
+    }
+    const t = e.touches[0]
+    if (p.state === 'wait') {
+      const dx = t.clientX - p.x0
+      const dy = t.clientY - p.y0
+      if (Math.hypot(dx, dy) < PULL_SLOP) return
+      if (dx <= 0 || Math.abs(dy) >= Math.abs(dx)) {
+        pull.current = null
+        return
+      }
+      // From here on: the drawer meets the finger where the drag was recognised, so it never jumps.
+      p.state = 'drag'
+      p.x0 = t.clientX
+    }
+    if (e.cancelable) e.preventDefault()
+    p.dx = Math.max(0, t.clientX - p.x0)
+    p.trail.push({ x: t.clientX, t: e.timeStamp })
+    if (p.trail.length > 6) p.trail.shift()
+    if (reducedMotion()) {
+      if (!p.opened && t.clientX - p.x0 + PULL_SLOP >= PULL_OPEN) {
+        p.opened = true
+        to.open(false)
+      }
+      return
+    }
+    if (!p.opened) {
+      p.opened = true
+      flung.current = null
+      to.open(true)
+    } else to.track(p.dx)
+  }
+  const end = (e: TouchEvent) => {
+    const p = pull.current
+    if (!p || p.state !== 'drag') {
+      pull.current = null
+      return
+    }
+    // No click on the button the drag began on.
+    if (e.cancelable) e.preventDefault()
+    letGo(p, e.timeStamp)
+  }
+  el.addEventListener('touchstart', start, { passive: true })
+  el.addEventListener('touchmove', move, { passive: false })
+  el.addEventListener('touchend', end, { passive: false })
+  el.addEventListener('touchcancel', end, { passive: false })
+  return () => {
+    el.removeEventListener('touchstart', start)
+    el.removeEventListener('touchmove', move)
+    el.removeEventListener('touchend', end)
+    el.removeEventListener('touchcancel', end)
+  }
+}
+
+/**
+ * What the drawer, mounting a frame into the drag that opened it, takes up: the finger where it has got to, or the
+ * speed it was let go at (`flung`, kept by pullDrawer), even if another touch has since replaced the pull.
+ */
+export const pullHandoff = (p: Pull | null, flung: number | null): { track: number } | { release: number } =>
+  p?.state === 'drag' ? { track: p.dx } : { release: flung ?? 0 }
+
 const typing = (e: KeyboardEvent) => {
   const t = e.target as HTMLElement | null
   // An open dropdown takes letters and digits for type-ahead.
@@ -389,9 +470,51 @@ const Shell = (props: ShellProps) => {
   useEffect(() => {
     if (!phone) setDrawer(false)
   }, [phone])
+  // Faces a page may never use but the drawer and sheets do (the wordmark's weight, the mono fallbacks behind Chivo)
+  // load once the page is idle. Left to first use, they land mid-slide, and the swap relays out the page under the
+  // spring, a frame or more lost on every first open. Only the latin subsets: the others stay on demand.
+  useEffect(() => {
+    if (typeof document === 'undefined' || !document.fonts) return
+    const warm = () => {
+      for (const f of document.fonts) if (f.status === 'unloaded' && /^U\+0+-0*FF\b/i.test(f.unicodeRange)) f.load().catch(() => {})
+    }
+    if (typeof window.requestIdleCallback === 'function') {
+      const id = window.requestIdleCallback(warm, { timeout: 4000 })
+      return () => window.cancelIdleCallback(id)
+    }
+    const id = window.setTimeout(warm, 2500)
+    return () => window.clearTimeout(id)
+  }, [])
   const drawerSheet = useRef<SwipeSheetHandle>(null)
   // Closing slides the drawer away first; it unmounts once it is off screen.
   const closeDrawer = () => (drawerSheet.current ? drawerSheet.current.dismiss() : setDrawer(false))
+
+  // A rightward drag on the phone's top bar brings the drawer in under the finger (pullDrawer); `held` while it does.
+  const topBar = useRef<HTMLElement>(null)
+  const pull = useRef<Pull | null>(null)
+  const flung = useRef<number | null>(null)
+  const [held, setHeld] = useState(false)
+  useEffect(() => {
+    const el = topBar.current
+    if (!el || !phone) return
+    return pullDrawer(el, pull, {
+      open: (follow) => {
+        setHeld(follow)
+        setDrawer(true)
+      },
+      track: (px) => drawerSheet.current?.track(px),
+      release: (v) => drawerSheet.current?.release(v),
+    }, flung)
+  }, [phone])
+  // The drawer mounts a frame into the drag: it takes up wherever the finger has got to by then (or is let go at once,
+  // after a quick flick).
+  useLayoutEffect(() => {
+    if (!drawer || !held) return
+    const h = pullHandoff(pull.current, flung.current)
+    flung.current = null
+    if ('track' in h) drawerSheet.current?.track(h.track)
+    else drawerSheet.current?.release(h.release)
+  }, [drawer, held])
 
   // The drawer opens with the current section in view, however far down the list it is.
   useEffect(() => {
@@ -499,7 +622,6 @@ const Shell = (props: ShellProps) => {
     slide.current = el.animate([{ transform: `translateX(${from}px)` }, { transform: 'none' }], { duration: motionMs('panel'), easing: motionToken('ease-drawer') })
   }, [sidebarOpen, phone])
   const leagueName = leagues.find((l) => l.id === leagueId)?.name
-  const tabs = props.tabs ?? TAB_BAR
 
   return (
     // Page headers read data-sidebar to leave room for the show-sidebar button when the sidebar is folded.
@@ -533,8 +655,15 @@ const Shell = (props: ShellProps) => {
       {/* Phone top bar */}
       {/* Shown only while a sheet holds the page under Safari's toolbar (scrollLock): Safari tints the status bar from it. */}
       <div aria-hidden className="ff-sbtint md:hidden" />
-      <header data-ff-pin="" className="fixed inset-x-0 top-0 z-30 flex h-[var(--ff-top)] items-center border-b border-ff-line bg-ff-panel/95 pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] pt-[env(safe-area-inset-top)] backdrop-blur md:hidden">
-        <button onClick={() => setDrawer(true)} className="flex h-full items-center border-r border-ff-line px-3 text-ff-text2" aria-label="Open menu">
+      {/* Pan-y: a sideways drag on it is the drawer's (pullDrawer), never the page's. Its words are the bar's, not text
+          to copy: a press held before a drag never starts a selection. */}
+      <header ref={topBar} data-ff-pin="" className="fixed inset-x-0 top-0 z-30 flex touch-pan-y touch-pinch-zoom select-none h-[var(--ff-top)] items-center border-b border-ff-line bg-ff-panel/95 pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] pt-[env(safe-area-inset-top)] backdrop-blur md:hidden">
+        <button
+          onClick={() => {
+            setHeld(false)
+            setDrawer(true)
+          }}
+          className="flex h-full min-w-11 items-center justify-center border-r border-ff-line px-3 text-ff-text2" aria-label="Open menu">
           <PanelIcon />
         </button>
         <div className="min-w-0 flex-1 px-3 leading-tight">
@@ -550,7 +679,8 @@ const Shell = (props: ShellProps) => {
             (bar ? bar.sub : leagueName) && <div className="truncate font-mono text-[10.5px] text-ff-muted">{bar ? bar.sub : leagueName}</div>
           )}
         </div>
-        <div ref={setBarActions} className="flex h-full empty:hidden" />
+        {/* A page's control here is at least 44px across for a thumb, however narrow its icon. */}
+        <div ref={setBarActions} className="flex h-full empty:hidden [&_button]:min-w-11" />
         {props.assistant}
       </header>
 
@@ -560,13 +690,17 @@ const Shell = (props: ShellProps) => {
           <SwipeSheet
             ref={drawerSheet}
             side="left"
+            held={held}
             className="z-40"
-            onDismissed={() => setDrawer(false)}
+            onDismissed={() => {
+              setDrawer(false)
+              setHeld(false)
+            }}
             backdropClassName="bg-black/60"
             panelProps={{ role: 'dialog', 'aria-label': 'Menu' }}
             // Full height from the notch to the home indicator: its brand row and its foot pad clear of both, and in
             // landscape it widens by the left inset so the rows keep their width, as the desktop sidebar does.
-            panelClassName="ff-drawer h-full w-[calc(86vw+env(safe-area-inset-left,0px))] max-w-[calc(320px+env(safe-area-inset-left,0px))] shrink-0 border-r border-ff-line bg-ff-panel pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pt-[env(safe-area-inset-top)]"
+            panelClassName="ff-drawer h-full select-none w-[calc(86vw+env(safe-area-inset-left,0px))] max-w-[calc(320px+env(safe-area-inset-left,0px))] shrink-0 border-r border-ff-line bg-ff-panel pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pt-[env(safe-area-inset-top)]"
           >
             <SidebarBody {...props} onNavigate={navigate} onClose={closeDrawer} />
           </SwipeSheet>
@@ -576,34 +710,11 @@ const Shell = (props: ShellProps) => {
       <main className={cx('max-w-full overflow-x-clip pt-[var(--ff-top)] md:pt-0', sidebarOpen && 'md:pl-[calc(220px+env(safe-area-inset-left))]')}>
         <PhoneBarContext.Provider value={setBar}>
           <PhoneBarActionsContext.Provider value={phone ? barActions : null}>
-            <div ref={page} data-page="" className={cx('ff-gutter', section === 'gm' ? 'pb-[calc(48px+env(safe-area-inset-bottom)+10px)] md:pb-2' : 'pb-24 md:pb-12')}>{children}</div>
+            <div ref={page} data-page="" className={cx('ff-gutter', section === 'gm' ? 'pb-[calc(env(safe-area-inset-bottom)+10px)] md:pb-2' : 'pb-[calc(env(safe-area-inset-bottom)+32px)] md:pb-12')}>{children}</div>
           </PhoneBarActionsContext.Provider>
         </PhoneBarContext.Provider>
       </main>
 
-      {/* Phone tab bar: words, not pictures, two to five of them, picked in Settings. Every page is in the drawer (the
-          menu button) and its search. */}
-      <nav
-        aria-label="Sections"
-        style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }}
-        data-ff-pin="" className="fixed inset-x-0 bottom-0 z-30 grid border-t border-ff-line bg-ff-panel/95 pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] backdrop-blur md:hidden"
-      >
-        {tabs.map((key) => {
-          const s = SECTIONS.find((x) => x.key === key)!
-          const active = key === section
-          return (
-            <button
-              key={key}
-              onClick={() => navigate(key)}
-              aria-current={active ? 'page' : undefined}
-              aria-label={s.label === s.short ? undefined : s.label}
-              className={cx('flex h-12 min-w-0 items-center justify-center border-r border-ff-line px-0.5 text-[12px] last:border-r-0', active ? 'bg-ff-raised font-medium text-ff-text' : 'text-ff-muted')}
-            >
-              <span className="truncate">{s.short}</span>
-            </button>
-          )
-        })}
-      </nav>
     </div>
   )
 }
