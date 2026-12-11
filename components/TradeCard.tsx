@@ -447,7 +447,13 @@ const TradeCard = ({
         </div>
       </div>
 
-      {shown.length > 0 && (
+      {/* While their playoff odds are still being worked out the reasons wait in a placeholder row, so the chips do not
+          reflow when that reason lands in its place. */}
+      {lev === undefined ? (
+        <div aria-hidden className="px-3 py-2">
+          <span className="ff-breathe block h-5 w-2/3 max-w-[18rem] bg-ff-sunken" />
+        </div>
+      ) : shown.length > 0 && (
         <div className="flex flex-wrap items-center gap-1 px-3 py-2">
           {shown.map((r, i) => (
             // A reason wraps rather than cut off: the long ones ("would never happen: …") are the ones that matter.

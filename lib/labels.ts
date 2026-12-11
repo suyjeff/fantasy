@@ -30,6 +30,8 @@ export const injuryOut = (status?: string | null) => {
 }
 
 export const FREE_AGENT = 'Free agent'
+/** A free agent named in a tight row, where "FA" would read as no NFL team. */
+export const PICKUP = 'pickup'
 export const ON_WAIVERS = 'On waivers'
 export const YOUR_TEAM = 'Your team'
 /** A team that is yours, where a row has room for one short word. */
