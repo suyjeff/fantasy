@@ -1,9 +1,8 @@
 import React from 'react'
 import type { TrimmedPlayer } from '../lib/types'
 import { useFantasyMaybe } from './FantasyContext'
-import { PlayerAvatar, PosTag, cx, isOut, signedPct } from './ui'
-
-const injuryTone = (injury: string | null) => (!injury ? null : isOut(injury) ? 'text-ff-neg' : 'text-ff-warn')
+import { PlayerAvatar, PosTag, cx, signedPct } from './ui'
+import { InjuryTag } from './AvailabilityChip'
 
 /** Name cell: portrait, position, name with injury tag, and a muted second line. */
 const PlayerName = ({
@@ -27,7 +26,6 @@ const PlayerName = ({
   const ctx = useFantasyMaybe()
   const adj = ctx?.adjust.all[id]
   if (!player) return <span className="text-ff-muted">{id}</span>
-  const tone = injuryTone(player.injury)
   return (
     <span className={cx('ff-pn flex min-w-0 items-center gap-2', reverse && 'flex-row-reverse text-right', className)}>
       {avatar && ctx ? (
@@ -74,7 +72,7 @@ const PlayerName = ({
           ) : (
             <span className="truncate text-[13px] tracking-tight text-ff-text">{player.name}</span>
           )}
-          {player.injury && <span className={cx('shrink-0 font-mono text-[9.5px] font-semibold uppercase', tone)}>{player.injury.slice(0, 3)}</span>}
+          {player.injury && <InjuryTag status={player.injury} />}
           {adj && (
             <span
               className={cx('num relative z-[1] shrink-0 px-1 text-[10.5px] font-semibold leading-[15px]', adj.pct >= 0 ? 'bg-ff-pos/12 text-ff-pos' : 'bg-ff-neg/10 text-ff-neg')}

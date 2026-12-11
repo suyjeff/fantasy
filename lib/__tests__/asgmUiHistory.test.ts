@@ -23,7 +23,6 @@ import {
   type AsgmConvo,
 } from '../../components/assistant/store'
 import type { AsgmMessage } from '../assistant/types'
-import { writeCached } from '../storage'
 
 // Assistant GM's past conversations: many per league, kept within bounds, the old single one brought over.
 
@@ -142,8 +141,8 @@ describe('Assistant GM past conversations: bounds and order', () => {
     expect(window.localStorage.getItem('ff:asgm:chats:L1')).toBeNull()
   })
   it('stays within the quota handling: a full store makes room by dropping cache', () => {
-    // Through the cache's own writer, so lib/storage knows the entry is there to drop.
-    writeCached('ff:v9:big', `{"t":1}${'x'.repeat(100)}`)
+    // An API cache copy an older page left in localStorage.
+    window.localStorage.setItem('ff:v9:big', `{"t":1}${'x'.repeat(100)}`)
     const real = Storage.prototype.setItem
     let calls = 0
     const set = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, k: string, v: string) {

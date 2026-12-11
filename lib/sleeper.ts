@@ -15,75 +15,79 @@ import type {
   TrimmedPlayer,
   WeekStats,
 } from './types'
-import { removeStored, trimCache, writeCached } from './storage'
+import { idbClear, idbGet, idbMeta, idbPrune, idbSet, idbTouch, type Meta } from './idbCache'
+import { STALE_LOCAL, removeStored } from './storage'
 
 const BASE = 'https://api.sleeper.app/v1'
-// v3: trimmed players carry the news timestamp; v2 added depth-chart and injury fields.
-// Older copies are purged on load (purgeStaleCache), so the bump frees their quota.
+// v3: trimmed players carry the news timestamp. The cache lives in IndexedDB; copies under this prefix in localStorage are its old home.
 const CACHE_PREFIX = 'ff:v3:'
 
 const MINUTE = 60_000
 const HOUR = 60 * MINUTE
+const DAY = 24 * HOUR
 
-type CacheEntry<T> = { t: number; data: T }
+type Entry<T = unknown> = Meta & { data: T }
 
-const memory = new Map<string, CacheEntry<unknown>>()
+const memory = new Map<string, Entry>()
+/** Entries written before a clear are not read back, though the database may not have caught up yet. */
+let clearedAt = 0
 
-const hasStorage = () => {
-  try {
-    return typeof window !== 'undefined' && !!window.localStorage
-  } catch {
-    return false
+/**
+ * How one load reads the cache, passed to each request. `stale` serves any copy however old (`usedStale` says one
+ * was); `changed` says a response came back different from the copy it replaced (or had none to replace).
+ */
+export type CacheScope = { stale?: boolean; usedStale: boolean; changed: boolean }
+type Scope = CacheScope | null | undefined
+
+/** What the cache holds for `key`: memory first, then the database's metadata (no payload read). */
+const known = async (key: string): Promise<Meta | undefined> => {
+  const mem = memory.get(key)
+  if (mem) return mem
+  const m = await idbMeta(key)
+  // A write that raced the read is newer: keep it.
+  return memory.get(key) ?? (m && m.t >= clearedAt ? m : undefined)
+}
+
+const readData = async <T>(key: string): Promise<T | undefined> => {
+  const mem = memory.get(key)
+  if (mem) return mem.data as T
+  const data = await idbGet<T>(key)
+  return (memory.get(key)?.data as T | undefined) ?? data
+}
+
+/** A response's fingerprint: its length and a 32-bit FNV-1a hash of its text. */
+const fingerprint = (text: string) => {
+  let h = 0x811c9dc5
+  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193)
+  return `${text.length}:${(h >>> 0).toString(36)}`
+}
+
+/** Stores a response; true when it differs from the copy it replaces. Memory-only entries always count as new. */
+const writeCache = (key: string, data: unknown, f: string | undefined, persist: boolean, old: Meta | undefined) => {
+  const t = Date.now()
+  const same = persist && f != null && old?.f === f
+  memory.set(key, { t, f, data })
+  if (persist) {
+    if (same) idbTouch(key, { t, f }, data)
+    else idbSet(key, { t, f }, data)
   }
+  return !same
 }
-
-const readCache = <T>(key: string, ttl: number): T | null => {
-  const now = Date.now()
-  const mem = memory.get(key) as CacheEntry<T> | undefined
-  if (mem && now - mem.t < ttl) return mem.data
-  if (!hasStorage()) return null
-  try {
-    const raw = window.localStorage.getItem(CACHE_PREFIX + key)
-    if (!raw) return null
-    const entry = JSON.parse(raw) as CacheEntry<T>
-    if (now - entry.t >= ttl) return null
-    memory.set(key, entry)
-    return entry.data
-  } catch {
-    return null
-  }
-}
-
-const writeCache = <T>(key: string, data: T, persist = true) => {
-  const entry: CacheEntry<T> = { t: Date.now(), data }
-  memory.set(key, entry)
-  // Within the cache's budget (lib/storage); one that is not kept still serves this visit from memory.
-  if (persist) writeCached(CACHE_PREFIX + key, JSON.stringify(entry))
-}
-
-const removeKeys = removeStored
 
 export const clearFantasyCache = () => {
   memory.clear()
-  removeKeys((k) => k.startsWith(CACHE_PREFIX))
+  clearedAt = Date.now()
+  void idbClear()
+  removeStored((k) => k.startsWith(CACHE_PREFIX))
 }
 
-/** Free the quota held by caches from older versions of this page. */
+/** Frees what older versions of this page left behind: cached responses in localStorage, and entries over a week old. */
 let purged = false
 export const purgeStaleCache = () => {
   if (purged) return
   purged = true
-  removeKeys((k) => /^ff:v\d+:/.test(k) && !k.startsWith(CACHE_PREFIX))
-  // Transactions moved to tx2 (FAAB bids kept); the old copies are dead weight.
-  removeKeys((k) => k.startsWith(`${CACHE_PREFIX}tx:`))
-  // Week stats moved to actuals2 (zero-point players kept).
-  removeKeys((k) => k.startsWith(`${CACHE_PREFIX}actuals:`))
-  // Scored projections moved to scored-proj2 (derived to the league's keys).
-  removeKeys((k) => k.startsWith(`${CACHE_PREFIX}scored-proj:`))
-  // The player database moved to its own versioned key; the old copy is the biggest thing kept.
-  removeKeys((k) => k === `${CACHE_PREFIX}${BASE}/players/nfl`)
-  // A cache that filled the quota before it had a budget leaves no room for settings: bring it back under.
-  trimCache()
+  removeStored((k) => STALE_LOCAL.test(k))
+  void idbPrune(Date.now() - 8 * DAY)
 }
 
 export class SleeperError extends Error {
@@ -94,70 +98,114 @@ export class SleeperError extends Error {
   }
 }
 
-const fetchJson = async <T>(url: string, text = false): Promise<T> => {
+/** A response as read off the wire, with its fingerprint. */
+type Raw<T> = { raw: T; f: string }
+
+const fetchRaw = async <T>(url: string, text = false): Promise<Raw<T>> => {
   const res = await fetch(url, { headers: { accept: text ? 'text/csv,text/plain' : 'application/json' } })
   if (!res.ok) throw new SleeperError(`${res.status} ${res.statusText} for ${url}`, res.status)
-  return (text ? await res.text() : await res.json()) as T
+  const body = await res.text()
+  return { raw: (text ? body : JSON.parse(body)) as T, f: fingerprint(body) }
+}
+
+/** Requests in flight by URL: two readings of one payload (a week's projections, scored and as lines) share it. */
+const inflight = new Map<string, Promise<Raw<unknown>>>()
+const fetchShared = <T>(url: string, text = false): Promise<Raw<T>> => {
+  const k = `${text ? 't' : 'j'}:${url}`
+  let p = inflight.get(k) as Promise<Raw<T>> | undefined
+  if (!p) {
+    p = fetchRaw<T>(url, text).finally(() => inflight.delete(k))
+    inflight.set(k, p)
+  }
+  return p
+}
+
+/** A loader's result that carries its response's fingerprint (cachedGet's); any other is fingerprinted from its JSON. */
+class Fetched<R> {
+  constructor(
+    readonly data: R,
+    readonly f: string,
+  ) {}
+}
+
+/** Misses in flight by cache key, so two loads at once (a league and its prefetch) make one request. */
+const pending = new Map<string, Promise<{ data: unknown; changed: boolean }>>()
+
+/**
+ * Serves `key` from the cache (memory, then IndexedDB) within `ttl`, else from `load`, which is stored (in memory only
+ * when `persist` is false). In a stale scope any copy serves, however old.
+ */
+export const cached = async <R>(key: string, ttl: number, load: () => Promise<R | Fetched<R>>, persist = true, s?: Scope): Promise<R> => {
+  const meta = await known(key)
+  const fresh = !!meta && Date.now() - meta.t < ttl
+  if (meta && (fresh || s?.stale)) {
+    const data = await readData<R>(key)
+    if (data !== undefined) {
+      if (!memory.has(key)) memory.set(key, { ...meta, data })
+      if (!fresh) s!.usedStale = true
+      return data
+    }
+  }
+  let p = pending.get(key)
+  if (!p) {
+    p = load()
+      .then((out) => {
+        const { data, f } = out instanceof Fetched ? out : { data: out, f: persist ? fingerprint(JSON.stringify(out) ?? '') : undefined }
+        return { data: data as unknown, changed: writeCache(key, data, f, persist, meta) }
+      })
+      .finally(() => pending.delete(key))
+    pending.set(key, p)
+  }
+  const r = await p
+  if (r.changed && s) s.changed = true
+  return r.data as R
 }
 
 /**
- * Cached GET. `ttl` in ms. Set persist=false for payloads too big for localStorage.
- * `transform` runs before caching so the stored payload is already trimmed.
+ * Cached GET. `ttl` in ms. Set persist=false for payloads that change by the minute. `transform` runs before caching
+ * so the stored payload is already trimmed; one that depends on league settings needs its own `key`.
  */
-const cachedGet = async <T, R = T>(
+const cachedGet = <T, R = T>(
   path: string,
   ttl: number,
-  opts: { persist?: boolean; transform?: (raw: T) => R; base?: string; key?: string; text?: boolean } = {},
+  opts: { persist?: boolean; transform?: (raw: T) => R; base?: string; key?: string; text?: boolean; scope?: Scope } = {},
 ): Promise<R> => {
   const url = (opts.base ?? BASE) + path
-  // A transform that depends on league settings needs its own key so two
-  // leagues with different scoring do not read each other's cached result.
-  const cacheKey = opts.key ?? url
-  const cached = readCache<R>(cacheKey, ttl)
-  if (cached !== null) return cached
-  const raw = await fetchJson<T>(url, opts.text)
-  const data = (opts.transform ? opts.transform(raw) : (raw as unknown)) as R
-  writeCache(cacheKey, data, opts.persist ?? true)
-  return data
-}
-
-/**
- * The same two-level cache for a request this file does not make (ESPN's
- * league API): `load` runs only on a miss, and what it returns is stored.
- */
-export const cached = async <R>(key: string, ttl: number, load: () => Promise<R>, persist = true): Promise<R> => {
-  const hit = readCache<R>(key, ttl)
-  if (hit !== null) return hit
-  const data = await load()
-  writeCache(key, data, persist)
-  return data
+  return cached<R>(
+    opts.key ?? url,
+    ttl,
+    async () => {
+      const { raw, f } = await fetchShared<T>(url, opts.text)
+      // A transform can depend on more than the body (a league's scoring): its output is what gets fingerprinted.
+      return opts.transform ? opts.transform(raw) : new Fetched(raw as unknown as R, f)
+    },
+    opts.persist ?? true,
+    opts.scope,
+  )
 }
 
 // ---------- Documented endpoints ----------
 
-export const getUser = (usernameOrId: string) =>
-  cachedGet<SleeperUser>(`/user/${encodeURIComponent(usernameOrId)}`, 6 * HOUR)
+export const getUser = (usernameOrId: string, scope?: Scope) =>
+  cachedGet<SleeperUser>(`/user/${encodeURIComponent(usernameOrId)}`, 6 * HOUR, { scope })
 
-export const getState = () => cachedGet<SleeperState>('/state/nfl', 30 * MINUTE)
+export const getState = (scope?: Scope) => cachedGet<SleeperState>('/state/nfl', 30 * MINUTE, { scope })
 
-export const getUserLeagues = (userId: string, season: string) =>
-  cachedGet<SleeperLeague[]>(`/user/${userId}/leagues/nfl/${season}`, 30 * MINUTE)
+export const getUserLeagues = (userId: string, season: string, scope?: Scope) =>
+  cachedGet<SleeperLeague[]>(`/user/${userId}/leagues/nfl/${season}`, 30 * MINUTE, { scope })
 
-export const getLeague = (leagueId: string) =>
-  cachedGet<SleeperLeague>(`/league/${leagueId}`, 30 * MINUTE)
+export const getLeague = (leagueId: string, scope?: Scope) =>
+  cachedGet<SleeperLeague>(`/league/${leagueId}`, 30 * MINUTE, { scope })
 
-export const getRosters = (leagueId: string) =>
-  cachedGet<SleeperRoster[]>(`/league/${leagueId}/rosters`, 10 * MINUTE)
+export const getRosters = (leagueId: string, scope?: Scope) =>
+  cachedGet<SleeperRoster[]>(`/league/${leagueId}/rosters`, 10 * MINUTE, { scope })
 
-export const getLeagueUsers = (leagueId: string) =>
-  cachedGet<SleeperUser[]>(`/league/${leagueId}/users`, 30 * MINUTE)
+export const getLeagueUsers = (leagueId: string, scope?: Scope) =>
+  cachedGet<SleeperUser[]>(`/league/${leagueId}/users`, 30 * MINUTE, { scope })
 
 /** Past weeks are immutable so they cache for a day; the live week refreshes often. */
-export const getMatchups = (leagueId: string, week: number, isPast: boolean) =>
-  cachedGet<SleeperMatchup[]>(
-    `/league/${leagueId}/matchups/${week}`,
-    isPast ? 24 * HOUR : 5 * MINUTE,
-  )
+export const getMatchups = (leagueId: string, week: number, isPast: boolean, scope?: Scope) =>
+  cachedGet<SleeperMatchup[]>(`/league/${leagueId}/matchups/${week}`, isPast ? 24 * HOUR : 5 * MINUTE, { scope })
 
 /**
  * The week's matchups read again while its games are on: points move each play, so memory only, and kept for less
@@ -170,14 +218,11 @@ export const getLiveMatchups = (leagueId: string, week: number) =>
  * The league's playoff brackets. Sleeper fills them in as the playoffs go (and lays out the field from the standings
  * before), so they are read fresh while the league plays and kept a day once it is over.
  */
-export const getBracket = (leagueId: string, side: 'winners' | 'losers', done: boolean) =>
-  cachedGet<SleeperBracketGame[]>(`/league/${leagueId}/${side}_bracket`, done ? 24 * HOUR : 5 * MINUTE)
+export const getBracket = (leagueId: string, side: 'winners' | 'losers', done: boolean, scope?: Scope) =>
+  cachedGet<SleeperBracketGame[]>(`/league/${leagueId}/${side}_bracket`, done ? 24 * HOUR : 5 * MINUTE, { scope })
 
-export const getTrendingAdds = (lookbackHours = 24, limit = 50) =>
-  cachedGet<TrendingEntry[]>(
-    `/players/nfl/trending/add?lookback_hours=${lookbackHours}&limit=${limit}`,
-    HOUR,
-  )
+export const getTrendingAdds = (lookbackHours = 24, limit = 50, scope?: Scope) =>
+  cachedGet<TrendingEntry[]>(`/players/nfl/trending/add?lookback_hours=${lookbackHours}&limit=${limit}`, HOUR, { scope })
 
 const KEEP_POSITIONS = new Set(['QB', 'RB', 'WR', 'TE', 'K', 'DEF', 'DL', 'LB', 'DB'])
 
@@ -201,7 +246,7 @@ export const trimPlayer = (p: SleeperPlayer): TrimmedPlayer | null => {
     depth: p.depth_chart_order ?? null,
     injuryBody: p.injury_body_part ?? null,
     newsAt: p.news_updated ?? null,
-    // Only when known: most players have none, and the cached copy has to fit in localStorage.
+    // Only when known: most players have none, and every byte of the cached copy is read back on each visit.
     ...(p.espn_id != null ? { espnId: String(p.espn_id) } : {}),
   }
 }
@@ -210,10 +255,11 @@ const PLAYERS_KEY = 'players:v2'
 
 /**
  * The full player dump is ~5MB and Sleeper asks that it be pulled at most daily.
- * We trim it to fantasy-relevant fields before caching so it fits in localStorage.
+ * We trim it to fantasy-relevant fields before caching so the kept copy is a fraction of the size.
  */
-export const getPlayers = () =>
+export const getPlayers = (scope?: Scope) =>
   cachedGet<Record<string, SleeperPlayer>, PlayerMap>('/players/nfl', 24 * HOUR, {
+    scope,
     // Keyed by version: v2 keeps each player's ESPN id, which an ESPN league needs to read its rosters.
     key: PLAYERS_KEY,
     transform: (raw) => {
@@ -234,8 +280,8 @@ export const getPlayers = () =>
 // These are the endpoints the Sleeper app itself uses. They are not in the public
 // docs, so every caller treats them as optional and degrades to matchup data.
 
-export const getWeekStats = (season: string, week: number, isPast: boolean) =>
-  cachedGet<WeekStats>(`/stats/nfl/regular/${season}/${week}`, isPast ? 24 * HOUR : 10 * MINUTE)
+export const getWeekStats = (season: string, week: number, isPast: boolean, scope?: Scope) =>
+  cachedGet<WeekStats>(`/stats/nfl/regular/${season}/${week}`, isPast ? 24 * HOUR : 10 * MINUTE, { scope })
 
 export const getWeekProjections = (season: string, week: number) =>
   cachedGet<WeekStats>(`/projections/nfl/regular/${season}/${week}`, 3 * HOUR, { persist: false })
@@ -259,11 +305,13 @@ export const getScoredProjections = (
   scoring: Record<string, number>,
   /** The next week or two move with every injury report; later ones barely move. */
   near = true,
+  scope?: Scope,
 ) =>
   cachedGet<WeekStats, Record<string, number>>(
     `/projections/nfl/regular/${season}/${week}`,
     near ? 3 * HOUR : 12 * HOUR,
     {
+      scope,
       // v2: lines are derived to the league's keys before scoring (lib/scoring deriveProjectionLine).
       key: `scored-proj2:${leagueId}:${season}:${week}`,
       transform: (raw) => {
@@ -282,9 +330,9 @@ export const getScoredProjections = (
  * /v1), but it is what the Sleeper app itself loads. Byes are the weeks a team
  * is missing from it.
  */
-export const getSchedule = (season: string) =>
+export const getSchedule = (season: string, scope?: Scope) =>
   // Short-lived: the rows carry each game's status, which Gameday reads to know what is final.
-  cachedGet<ScheduleGame[]>(`/schedule/nfl/regular/${season}`, 20 * MINUTE, { base: 'https://api.sleeper.app' })
+  cachedGet<ScheduleGame[]>(`/schedule/nfl/regular/${season}`, 20 * MINUTE, { base: 'https://api.sleeper.app', scope })
 
 /** The schedule read again while games are on, for each game's status: memory only, kept for less than the poll's gap. */
 export const getLiveSchedule = (season: string) =>
@@ -295,8 +343,9 @@ export const getLiveSchedule = (season: string) =>
  * stat line (~1.2MB) reduced to one number per player. A finished season never
  * changes, so it caches for a week.
  */
-export const getSeasonGamesPlayed = (season: string) =>
+export const getSeasonGamesPlayed = (season: string, scope?: Scope) =>
   cachedGet<WeekStats, Record<string, number>>(`/stats/nfl/regular/${season}`, 7 * 24 * HOUR, {
+    scope,
     key: `season-gp:${season}`,
     transform: (raw) => {
       const out: Record<string, number> = {}
@@ -326,8 +375,9 @@ type RawTransaction = {
  * One week's transactions: trades, waiver claims, free-agent pickups. Small,
  * and a finished week never changes, so past weeks cache for a day.
  */
-export const getTransactions = (leagueId: string, week: number, isPast: boolean) =>
+export const getTransactions = (leagueId: string, week: number, isPast: boolean, scope?: Scope) =>
   cachedGet<RawTransaction[], SleeperTransaction[]>(`/league/${leagueId}/transactions/${week}`, isPast ? 24 * HOUR : 10 * MINUTE, {
+    scope,
     // v2: keeps FAAB bids and FAAB moved in trades. v3: keeps when each went through.
     key: `tx3:${leagueId}:${week}`,
     transform: (raw) =>
@@ -352,8 +402,9 @@ export const getTransactions = (leagueId: string, week: number, isPast: boolean)
  * than the raw ~650KB. Feeds the prop-line scoring, which needs the
  * categories the lines do not price (fumbles, two-pointers, bonuses).
  */
-export const getWeekStatLines = (season: string, week: number) =>
+export const getWeekStatLines = (season: string, week: number, scope?: Scope) =>
   cachedGet<WeekStats, WeekStats>(`/projections/nfl/regular/${season}/${week}`, 3 * HOUR, {
+    scope,
     key: `proj-lines:${season}:${week}`,
     transform: (raw) => {
       const out: WeekStats = {}
@@ -416,8 +467,8 @@ export const getWeekActuals = (leagueId: string, season: string, week: number, s
  * caching. About 100KB gzipped; Sleeper's CDN caches it for 30 seconds, and
  * this page reads it at most every 20 minutes.
  */
-export const getLines = <R>(transform: (raw: unknown) => R) =>
-  cachedGet<unknown, R>('/lines/available?sports%5B%5D=nfl', 20 * MINUTE, { base: 'https://api.sleeper.app', key: 'lines:nfl', transform })
+export const getLines = <R>(transform: (raw: unknown) => R, scope?: Scope) =>
+  cachedGet<unknown, R>('/lines/available?sports%5B%5D=nfl', 20 * MINUTE, { base: 'https://api.sleeper.app', key: 'lines:nfl', transform, scope })
 
 // ---------- Outside rankings ----------
 
@@ -429,8 +480,8 @@ export const getLines = <R>(transform: (raw: unknown) => R) =>
  * calls FantasyPros itself, so there is no scraping and nothing to get blocked.
  */
 export const CONSENSUS_URL = 'https://raw.githubusercontent.com/dynastyprocess/data/master/files/db_fpecr_latest.csv'
-export const getConsensusCsv = <R>(transform: (csv: string) => R) =>
-  cachedGet<string, R>('', 12 * HOUR, { base: CONSENSUS_URL, key: 'consensus:fpecr', text: true, transform })
+export const getConsensusCsv = <R>(transform: (csv: string) => R, scope?: Scope) =>
+  cachedGet<string, R>('', 12 * HOUR, { base: CONSENSUS_URL, key: 'consensus:fpecr', text: true, transform, scope })
 
 // ---------- Image helpers ----------
 
@@ -450,8 +501,9 @@ type RawPick = { player_id?: string | null; pick_no?: number; metadata?: { amoun
  * they paid. The latest finished draft counts; no draft (or one that failed to load) is simply no signal. A
  * completed draft never changes, so it caches for a day.
  */
-export const getDraftBoard = async (leagueId: string): Promise<DraftBoard | null> => {
+export const getDraftBoard = async (leagueId: string, scope?: Scope): Promise<DraftBoard | null> => {
   const drafts = await cachedGet<RawDraft[], { id: string; type: string; at: number }[]>(`/league/${leagueId}/drafts`, 6 * HOUR, {
+    scope,
     key: `drafts:${leagueId}`,
     transform: (raw) =>
       (Array.isArray(raw) ? raw : [])
@@ -463,6 +515,7 @@ export const getDraftBoard = async (leagueId: string): Promise<DraftBoard | null
   return cachedGet<RawPick[], DraftBoard>(`/draft/${latest.id}/picks`, 24 * HOUR, {
     key: `draft:${latest.id}`,
     transform: (raw) => draftBoard(Array.isArray(raw) ? raw : [], latest.type),
+    scope,
   })
 }
 

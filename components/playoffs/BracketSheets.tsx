@@ -6,7 +6,7 @@ import { isUpset, type BGame, type Bracket } from '../../lib/bracket'
 import { optimalLineup } from '../../lib/lineup'
 import { useFantasy } from '../FantasyContext'
 import PlayerName from '../PlayerName'
-import { SheetBody, SheetClose, SheetContent, SheetFooter, SheetHeader, SheetSection, useSheet } from '../Sheet'
+import { PairLead, SheetBody, SheetClose, SheetContent, SheetFooter, SheetHeader, SheetSection, useSheet } from '../Sheet'
 import { Avatar, Button, Pts, ScoreState, WinBar, cx, fmt, odds } from '../ui'
 import { usePlayoffs, type Playoffs } from '../usePlayoffs'
 import { placeName } from './BracketBoard'
@@ -122,13 +122,7 @@ export const BracketGameSheet = ({ side, id }: { side: 'winners' | 'losers'; id:
   return (
     <SheetContent>
       <SheetHeader
-        lead={
-          <span aria-hidden className="flex items-center gap-1">
-            <Avatar src={analysis.teamById[g.a.team ?? -1]?.avatar ?? null} name={name(g.a.team)} size={30} />
-            <span className="font-mono text-[9px] uppercase text-ff-muted">vs</span>
-            <Avatar src={analysis.teamById[g.b.team ?? -1]?.avatar ?? null} name={name(g.b.team)} size={30} />
-          </span>
-        }
+        lead={<PairLead a={<Avatar src={analysis.teamById[g.a.team ?? -1]?.avatar ?? null} name={name(g.a.team)} fill />} b={<Avatar src={analysis.teamById[g.b.team ?? -1]?.avatar ?? null} name={name(g.b.team)} fill />} />}
         eyebrow={
           <>
             <span>{label}</span>

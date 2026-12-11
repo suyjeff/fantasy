@@ -14,14 +14,33 @@ export const scoreStatLine = (
   scoring: Record<string, number>,
 ): number => {
   if (!stats) return 0
+  const { keys, weights } = weightsOf(scoring)
   let total = 0
-  for (const key of Object.keys(scoring)) {
-    const weight = scoring[key]
-    const value = stats[key]
-    if (!weight || !value) continue
-    total += weight * value
+  for (let i = 0; i < keys.length; i++) {
+    const value = stats[keys[i]]
+    if (!value) continue
+    total += weights[i] * value
   }
   return Math.round(total * 100) / 100
+}
+
+/** A league's non-zero weights in the settings' own order (same sum, same bits), compiled once per settings object. */
+type Compiled = { keys: string[]; weights: number[]; /** Whether it scores a key a projection line may need derived. */ buckets: boolean }
+const compiled = new WeakMap<Record<string, number>, Compiled>()
+const weightsOf = (scoring: Record<string, number>) => {
+  let c = compiled.get(scoring)
+  if (!c) {
+    c = { keys: [], weights: [], buckets: false }
+    for (const key of Object.keys(scoring)) {
+      const weight = scoring[key]
+      if (!weight) continue
+      c.keys.push(key)
+      c.weights.push(weight)
+      if (key === 'fgm_50_59' || key.startsWith('pts_allow_') || key.startsWith('yds_allow_')) c.buckets = true
+    }
+    compiled.set(scoring, c)
+  }
+  return c
 }
 
 /**
@@ -104,7 +123,7 @@ export const deriveProjectionLine = (line: StatLine, scoring: Record<string, num
 
 /** A Sleeper projection line in a league's scoring: derived to the league's keys, then scored like any stat line. */
 export const scoreProjectionLine = (line: StatLine | undefined | null, scoring: Record<string, number>) =>
-  line ? scoreStatLine(deriveProjectionLine(line, scoring), scoring) : 0
+  line ? scoreStatLine(weightsOf(scoring).buckets ? deriveProjectionLine(line, scoring) : line, scoring) : 0
 
 /** A bucketed key's family and range: "fgm_50p" → fgm, 50 to ∞; "fgm_50_59" → fgm, 50 to 59. Null if not bucketed. */
 const rangeOf = (k: string): { family: string; lo: number; hi: number } | null => {

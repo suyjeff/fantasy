@@ -9,7 +9,8 @@ import { ResultsChart } from './charts'
 import { Callout } from './Callout'
 import { scoutPlayers, useScout } from './ScoutReport'
 import { SheetBody, SheetContent, SheetHeader, SheetSection, useSheet } from './Sheet'
-import { Avatar, Badge, Button, Stat, fmt, odds, simOdds } from './ui'
+import { Avatar, Button, Stat, fmt, odds, simOdds } from './ui'
+import { MineTag } from './AvailabilityChip'
 
 /**
  * One team at a glance, over the page: where it stands, what it projects, how it got here and what it starts this
@@ -45,16 +46,22 @@ const TeamSheet = ({ rosterId }: { rosterId: number }) => {
     <SheetContent>
         <>
           <SheetHeader
-            lead={<Avatar src={team.avatar} name={team.name} size={48} />}
+            lead={<Avatar src={team.avatar} name={team.name} fill />}
             eyebrow={
               <>
                 <span className="num">#{power?.rank ?? '–'} power rank</span>
                 {power?.rank === 1 && <TopMark />}
-                {mine && <Badge tone="accent">you</Badge>}
               </>
             }
             title={team.name}
-            sub={team.owner && team.owner !== team.name ? <span className="font-mono">@{team.owner}</span> : undefined}
+            sub={
+              mine || (team.owner && team.owner !== team.name) ? (
+                <>
+                  {mine && <MineTag />}
+                  {team.owner && team.owner !== team.name && <span className="font-mono text-[11px]">@{team.owner}</span>}
+                </>
+              ) : undefined
+            }
           />
 
           <SheetBody>

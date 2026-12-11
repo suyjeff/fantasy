@@ -17,12 +17,13 @@ import {
 import type { TradeIdea } from '../lib/trades'
 import { useFantasy, useTradeRead } from './FantasyContext'
 import { AddIcon, ChevronIcon, TradeIcon } from './icons'
-import { Disclosure } from './Disclosure'
+import { Footnote } from './Footnote'
 import PlayerName from './PlayerName'
 import TeamName from './TeamName'
 import { Avatar, Button, Dropdown, OddsWord, PlayerAvatar, WeekBars, cx, fmt, fmtSigned, pct, playerImage, reducedMotion, byKeyboard, useMedia, usePhone } from './ui'
 import { MAX_DEAL_TEAMS } from '../workers/grades/src/tradeLink'
 import { AskGm } from './assistant/AsgmButtons'
+import { injuryShort } from '../lib/labels'
 
 // The trade builder's body: pick the teams and the players, then review the deal priced for every side. On a phone
 // the two are steps of one sheet; on a wide screen they sit side by side. It holds no deal of its own: the dock
@@ -363,7 +364,7 @@ const RosterRow = React.memo(function RosterRow({
         <PlayerAvatar id={id} player={p} size={32} />
         <span className="min-w-0 flex-1 leading-tight">
           <span className="block truncate text-[14px] text-ff-text md:text-[13px]">{p?.name}</span>
-          <span className={cx('block truncate font-mono text-[10.5px]', on ? 'text-ff-accent' : 'text-ff-muted')}>{on ? `→ ${movingTo}` : [p?.pos, p?.team, p?.injury].filter(Boolean).join(' · ')}</span>
+          <span className={cx('block truncate font-mono text-[10.5px]', on ? 'text-ff-accent' : 'text-ff-muted')}>{on ? `→ ${movingTo}` : [p?.pos, p?.team, p?.injury && injuryShort(p.injury)].filter(Boolean).join(' · ')}</span>
         </span>
         <span className="num shrink-0 text-right text-[13px] text-ff-text2">
           {fmt(analysis.horizon.perWeek[id])}
@@ -1023,9 +1024,9 @@ const Review = ({ deal, update, pricing, onPick, split, onAsk }: { deal: Deal; u
           <SideCard key={s.rosterId} side={s} deal={deal} update={update} accept={accept[s.rosterId]} adding={adding === s.rosterId} setAdding={(on) => setAdding(on ? s.rosterId : null)} />
         ))}
       </div>
-      <Disclosure summary="What the numbers mean" className="text-[11.5px] leading-relaxed text-ff-muted">
+      <Footnote label="What the numbers mean">
         Lineup is each team&apos;s best lineup week by week, before and after, with extra players dropped. Trade value is how managers see players: big names cost more, streamers less. FAAB counts for part of what it buys on waivers, more for a team that&apos;s nearly out, so it shows as a range.
-      </Disclosure>
+      </Footnote>
     </div>
   )
 }

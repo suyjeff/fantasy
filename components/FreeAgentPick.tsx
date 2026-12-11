@@ -1,4 +1,5 @@
 import React from 'react'
+import { FREE_AGENT } from '../lib/labels'
 import { bestFreeAgent as bestFreeAgentIn } from '../lib/moves'
 import type { LeagueData } from '../lib/useLeagueData'
 import { useFantasy } from './FantasyContext'
@@ -23,7 +24,7 @@ const FreeAgentPick = ({ eligible, week, size = 22, avatar = true }: { eligible:
   const { data } = useFantasy()
   const id = useFreeAgent(eligible, week)
   if (!id) return <span className="text-ff-muted">waiver pickup</span>
-  return <PlayerName player={data.players[id]} id={id} size={size} avatar={avatar} sub={<span className="font-mono text-[10px] text-ff-pos">free agent</span>} />
+  return <PlayerName player={data.players[id]} id={id} size={size} avatar={avatar} sub={<span className="text-ff-pos">{FREE_AGENT}</span>} />
 }
 
 export default FreeAgentPick

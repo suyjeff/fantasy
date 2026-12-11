@@ -16,6 +16,7 @@ import { NewsBlurb } from '../PlayerNews'
 import { useNews } from '../useNews'
 import type { NewsItem } from '../../lib/news'
 import { Button, Empty, Num, PageHeader, Panel, REASON_MARK, Segmented, Stat, StatGrid, Swap, Table, TabSection, GridFill, Tabs, ago, cx, fmt, fmtSigned, luckNote, pct, rankFlag, simOdds, usePhone, type PageChange, type Reason } from '../ui'
+import { Footnote } from '../Footnote'
 import { Callout } from '../Callout'
 import { AskGm } from '../assistant/AsgmButtons'
 import { OneGameNote, RangeText } from '../OneGameNote'
@@ -26,6 +27,7 @@ import PlayoffOddsLink from '../PlayoffOddsLink'
 import { useSlate } from '../useSlate'
 import { boxScore, useWeekNow } from '../useWeekNow'
 import { useOneGame } from '../useOneGame'
+import { newsAgo } from '../../lib/labels'
 
 // Three questions, a page each. Overview: what to do now and why the team is where it is. Lineup: who starts this
 // week, slot by slot, and how strong each slot is against the league. Roster: every player, bench and IR included,
@@ -49,7 +51,7 @@ const NewsCard = ({ id, data, item }: { id: string; data: LeagueData; item?: New
   return (
     <div className="min-w-0 bg-ff-panel px-3 py-2.5">
       {/* With a headline the story is the news; without one, only that Sleeper flagged it. */}
-      <PlayerName player={players[id]} id={id} size={24} sub={item ? undefined : flagged ? `news ${ago(flagged)} ago` : undefined} />
+      <PlayerName player={players[id]} id={id} size={24} sub={item ? undefined : flagged ? newsAgo(ago(flagged)) : undefined} />
       {item && <NewsBlurb item={item} className="mt-2 pl-8" />}
       {why.length ? (
         <ul className="mt-2 space-y-2">
@@ -270,12 +272,12 @@ const MeView = ({
         ))}
         <GridFill n={fresh.length} wide="2xl" />
       </div>
-      <p className="border-t border-ff-line px-3 py-2 text-[11.5px] leading-snug text-ff-muted">
+      <Footnote inset label="About the news">
         {Object.keys(stories).length
           ? `For a player without a headline, read the news in ${providerName(data.provider)}.`
           : `ESPN's headlines didn't load. Read the news in ${providerName(data.provider)}.`}{' '}
         Select a name to set your read.
-      </p>
+      </Footnote>
     </Panel>
   ) : null
 
@@ -461,9 +463,9 @@ const MeView = ({
           },
         ]}
       />
-      <p className="border-t border-ff-line px-3 py-2 text-[11.5px] text-ff-muted">
+      <Footnote inset label="About the lineup">
         Starters as set in {providerName(data.provider)}. The last columns rate each slot as your best lineup fills it, against the rest of the league.
-      </p>
+      </Footnote>
     </Panel>
   )
 

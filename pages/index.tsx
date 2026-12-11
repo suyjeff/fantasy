@@ -6,15 +6,8 @@ import Shell, { SECTION_KEYS, TAB_BAR, readTabBar, routeAlias, sectionLabel, typ
 import { byKeyboard, cx, motionMs, motionToken, reducedMotion } from '../components/ui'
 import DashboardView from '../components/views/DashboardView'
 import Onboarding, { type OnboardResult } from '../components/Onboarding'
-import MeView from '../components/views/MeView'
-import ModelView, { READOUT } from '../components/views/ModelView'
-import PlayoffsView from '../components/views/PlayoffsView'
-import SlateView from '../components/views/SlateView'
-import PlayersView from '../components/views/PlayersView'
-import PowerView from '../components/views/PowerView'
-import TeamsView from '../components/views/TeamsView'
-import WaiversView from '../components/views/WaiversView'
-import TradesView from '../components/views/TradesView'
+import { READOUT } from '../components/views/modelTabs'
+import { DEFAULT_TRADE_VIEW, readTradeView, type TradeView } from '../lib/tradeView'
 import { managerTerms, type AcceptRead } from '../lib/behavior'
 import { applyLessons, ideaKey, learn, loadGrades, saveGrades, type GradeRecord, type Grades } from '../lib/grades'
 import { useSharedPrior } from '../lib/sharedGrades'
@@ -24,6 +17,8 @@ import { analyze, withWeights } from '../lib/analysis'
 import { buildHistory, buildModels } from '../lib/models'
 import { DEFAULT_POWER_WEIGHTS, type PowerWeights } from '../lib/power'
 import { purgeStaleCache } from '../lib/sleeper'
+import { whenIdle } from '../lib/idle'
+import { sharePlayoffs } from '../components/usePlayoffs'
 import { writeStored } from '../lib/storage'
 import {
   DEFAULT_HORIZON_MODE,
@@ -39,7 +34,6 @@ import { DEFAULT_MODEL, type ModelConfig } from '../lib/war'
 import { DEFAULT_THEME, themeById, type Scheme } from '../lib/themes'
 import { type Density } from '../components/ThemePicker'
 import Settings, { isSettingsTab, type SettingsTab } from '../components/Settings'
-import CommandPalette from '../components/CommandPalette'
 import { useTheme } from '../lib/useTheme'
 import { RevealHost } from '../components/PowerReveal'
 import { PlayoffNavFlair, SidebarCards } from '../components/playoffs/SideCards'
@@ -50,8 +44,53 @@ import { SharedTradeOpener } from '../components/TradeShare'
 import { AsgmProvider } from '../components/assistant/AsgmProvider'
 import { AsgmHost, AsgmRoute } from '../components/assistant/AsgmHost'
 import { AsgmHeaderButton, AsgmTopBarButton } from '../components/assistant/AsgmButtons'
-import AsgmPage from '../components/assistant/AsgmPage'
 import { PageTrailContext } from '../components/ui'
+import dynamic, { type Loader } from 'next/dynamic'
+
+// Every page but the dashboard is its own chunk, fetched in idle time once the league is up (preloadViews).
+/**
+ * A page's outline while its code or the league loads, on the page's own rhythm so nothing moves when it lands: the
+ * header's rows (`head`: the title row from md; `tabs`: its tab strip; `row`: a phone's action row under the tabs),
+ * then four blocks.
+ */
+const ViewLoading = ({ head = true, tabs = true, row = false }: { head?: boolean; tabs?: boolean; row?: boolean }) => (
+  <div aria-hidden>
+    {head && <div className="ff-bleed hidden h-11 border-b border-ff-line md:block" />}
+    {head && tabs && <div className="ff-bleed h-11 shadow-[inset_0_-1px_0_rgb(var(--ff-line))] md:h-9" />}
+    {head && row && <div className="h-10 md:hidden" />}
+    <div className="ff-page-body ff-grid-gap grid lg:grid-cols-2">
+      {[0, 1, 2, 3].map((i) => (
+        <div key={i} className="ff-breathe h-56 border border-ff-line bg-ff-panel" />
+      ))}
+    </div>
+  </div>
+)
+const VIEW_LOADERS: (() => Promise<unknown>)[] = []
+/** A page's chunk, listed for preloadViews; `outline` is its header's shape for ViewLoading. */
+const lazy = <P,>(load: () => ReturnType<Extract<Loader<P>, () => unknown>>, outline: { tabs?: boolean; row?: boolean } | null = {}) => {
+  VIEW_LOADERS.push(load)
+  return dynamic(load, { loading: outline ? () => <ViewLoading {...outline} /> : () => null })
+}
+const MeView = lazy(() => import('../components/views/MeView'))
+const PlayoffsView = lazy(() => import('../components/views/PlayoffsView'), { row: true })
+const SlateView = lazy(() => import('../components/views/SlateView'), { row: true })
+const PlayersView = lazy(() => import('../components/views/PlayersView'), { tabs: false })
+const PowerView = lazy(() => import('../components/views/PowerView'))
+const TeamsView = lazy(() => import('../components/views/TeamsView'))
+const WaiversView = lazy(() => import('../components/views/WaiversView'))
+const TradesView = lazy(() => import('../components/views/TradesView'))
+const AsgmPage = lazy(() => import('../components/assistant/AsgmPage'), { tabs: false })
+const CommandPalette = lazy(() => import('../components/CommandPalette'), null)
+const ModelView = lazy(() => import('../components/views/ModelView'))
+let viewsPreloaded = false
+const preloadViews = () => {
+  if (viewsPreloaded) return
+  viewsPreloaded = true
+  const next = (i: number) => {
+    if (i < VIEW_LOADERS.length) whenIdle(() => void VIEW_LOADERS[i]().catch(() => {}).finally(() => next(i + 1)), 4000)
+  }
+  next(0)
+}
 
 const PREFS_KEY = 'ff:prefs'
 
@@ -76,6 +115,8 @@ export type Prefs = {
   scheme: Scheme
   /** Compact (the default) or comfortable: type size and row height across the app. */
   density: Density
+  /** How much each suggested trade shows on the Trades page: one row, the players, or everything. */
+  tradeView: TradeView
   /** The desktop sidebar: shown, or folded away behind a show-sidebar button. */
   sidebar: boolean
   /** The phone tab bar's pages, in order: two to five (Shell's readTabBar). */
@@ -119,6 +160,7 @@ const loadPrefs = (): Prefs => {
     theme: DEFAULT_THEME,
     scheme: 'system',
     density: 'compact',
+    tradeView: DEFAULT_TRADE_VIEW,
     sidebar: true,
     tabs: [...TAB_BAR],
   }
@@ -129,7 +171,7 @@ const loadPrefs = (): Prefs => {
     // Prefs saved before onboarding existed carry a username but no flag: they get the (pre-filled) form once.
     const known = p.provider === 'espn' ? !!p.espnLeagueId : !!p.username
     // A saved theme that has since been retired (gray, neutral, stone) falls back to the default.
-    return { ...base, ...p, theme: themeById(p.theme).id, tabs: readTabBar(p.tabs), onboarded: p.onboarded === true && known, model: { ...DEFAULT_MODEL, ...(p.model ?? {}) }, weights: { ...DEFAULT_POWER_WEIGHTS, ...(p.weights ?? {}) } }
+    return { ...base, ...p, theme: themeById(p.theme).id, tabs: readTabBar(p.tabs), tradeView: readTradeView(p.tradeView), onboarded: p.onboarded === true && known, model: { ...DEFAULT_MODEL, ...(p.model ?? {}) }, weights: { ...DEFAULT_POWER_WEIGHTS, ...(p.weights ?? {}) } }
   } catch {
     return base
   }
@@ -190,9 +232,7 @@ const FantasyPage = () => {
   const leaveSettings = useCallback(() => setSettingsLeave((n) => n + 1), [])
 
   useEffect(() => {
-    purgeStaleCache()
-    const p = loadPrefs()
-    setPrefs(p)
+    setPrefs(loadPrefs())
   }, [])
   useEffect(() => {
     if (!prefs) return
@@ -256,6 +296,7 @@ const FantasyPage = () => {
   const analysis = useMemo(() => (core && prefs ? withWeights(core, prefs.weights) : null), [core, prefs?.weights]) // eslint-disable-line react-hooks/exhaustive-deps
   const history = useMemo(() => (loaded && coreLoaded ? buildHistory(loaded, coreLoaded) : null), [loaded, coreLoaded])
   const models = useMemo(() => (data && core && history ? buildModels(data, core, history) : null), [data, core, history])
+  const playoffs = useMemo(() => (data && analysis && models ? sharePlayoffs(data, analysis, models) : null), [data, analysis, models])
   // Your grades, learned once the league's behaviour is known (a grade from an older read is re-taken against it).
   const grades = useMemo(() => {
     const players = loaded?.players ?? {}
@@ -314,6 +355,13 @@ const FantasyPage = () => {
   canPalette.current = appUp
   useEffect(() => {
     if (!appUp) setPalette(false)
+  }, [appUp])
+
+  // Once the league is drawn: the other pages' code, and old cache entries cleared, while nothing else is going on.
+  useEffect(() => {
+    if (!appUp) return
+    preloadViews()
+    return whenIdle(purgeStaleCache, 5000)
   }, [appUp])
 
   // The tour runs on a first visit, once a league is up to point at; after that only when asked for.
@@ -409,7 +457,7 @@ const FantasyPage = () => {
 
   const section = route.section as SectionKey
   // What every league view reads; the sidebar's cards and flair read it too, though the shell sits outside the page.
-  const fctx = data && analysis && models && prefs ? { data, analysis, models, adjust, grades, go: (s: SectionKey, sub?: string | null) => route.go(s, sub ?? undefined), ...sheetApi } : null
+  const fctx = data && analysis && models && playoffs && prefs ? { data, analysis, models, playoffs, adjust, grades, go: (s: SectionKey, sub?: string | null) => route.go(s, sub ?? undefined), ...sheetApi } : null
   // A team's own page lives under Teams by its id (#teams/3/results); any other sub is one of the Teams tabs.
   const isTeam = (sub: string | null) => !!sub && /^\d+$/.test(sub) && !!analysis?.teamById[Number(sub)]
   const title = data ? `${sectionLabel(section) ?? 'Fantasy'} · ${data.league.name}` : 'Fantasy'
@@ -515,13 +563,13 @@ const FantasyPage = () => {
           sync={{ loading, progress, loadedAt, source: providerName(data?.provider ?? prefs.provider), onReload: reload }}
         />
       )}
-      {data && analysis && models && prefs ? (
-        <FantasyProvider value={fctx!}>
+      {fctx ? (
+        <FantasyProvider value={fctx}>
         {/* The trade builder's one deal, kept here so it outlives the page that opened it. */}
         <TradeDockProvider>
         <div key={data.league.league_id} ref={view} className={cx('transition-opacity', loading && 'opacity-60')}>
           {section === 'dash' && <DashboardView />}
-          {section === 'trades' && <TradesView data={data} analysis={analysis} sub={route.sub} onSub={route.setSub} />}
+          {section === 'trades' && <TradesView data={data} analysis={analysis} sub={route.sub} onSub={route.setSub} view={prefs.tradeView} onView={(v) => update({ tradeView: v })} />}
           {section === 'waivers' && <WaiversView data={data} analysis={analysis} sub={route.sub} onSub={route.setSub} />}
           {section === 'me' && <MeView data={data} analysis={analysis} sub={route.sub} onSub={route.setSub} onTeam={(id) => route.go('teams', String(id))} />}
           {section === 'teams' &&
@@ -592,12 +640,8 @@ const FantasyPage = () => {
               <span className="ff-pulse h-1.5 w-1.5 shrink-0 bg-ff-warn" />
               <span className="ff-caret min-w-0 truncate">{loading ? progress : 'starting'}</span>
             </div>
-            {/* The page's own rhythm (ff-page-body, ff-grid-gap), so nothing moves when the data arrives. */}
-            <div className="ff-page-body ff-grid-gap grid lg:grid-cols-2">
-              {[0, 1, 2, 3].map((i) => (
-                <div key={i} className="ff-breathe h-56 border border-ff-line bg-ff-panel" />
-              ))}
-            </div>
+            {/* The page's own rhythm, so nothing moves when the data arrives. */}
+            <ViewLoading head={false} />
           </div>
         )
       )}

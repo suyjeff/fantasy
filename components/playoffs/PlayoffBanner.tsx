@@ -1,13 +1,15 @@
-// Playoff mode's own surfaces at the top of the Dashboard and the Playoffs page: the preview before the playoffs
-// (your odds, a way to your path), your game while they are on (live score, odds, what you need), the round's recap
-// when one is in, and the champion once crowned. Drawn in the reveal's language (fantasy.css .ff-po): a dot grid, a
-// gold rule, registration marks. Motion only for what is live.
+// Playoff mode's surfaces atop the Dashboard and Playoffs page (preview, your game, round recap, champion), drawn in
+// the reveal's language (fantasy.css .ff-po).
 
-import React from 'react'
+import React, { useMemo } from 'react'
 import { lastDoneRound, isUpset, onPath, type BGame, type Bracket } from '../../lib/bracket'
+import { countdown } from '../../lib/gameTime'
+import { firstKickoff } from '../../lib/kickoff'
 import { useFantasy } from '../FantasyContext'
 import { BracketIcon, ChevronIcon } from '../icons'
 import { Crown } from '../RevealBanner'
+import { useBroadcasts } from '../useBroadcasts'
+import { useNow } from '../useReveal'
 import { Avatar, Button, Pts, WinBar, cx, fmt, odds, simOdds } from '../ui'
 import type { Playoffs } from '../usePlayoffs'
 import { usePaths } from '../usePlayoffOdds'
@@ -29,26 +31,47 @@ export const PlayoffMark = ({ size = 40, crown }: { size?: number; crown?: boole
   </span>
 )
 
-const weeksText = (n: number) => (n <= 1 ? 'final wk' : `${n} wks left`)
+const PREVIEW_TTL = 3 * 3600_000
 
-/**
- * Before the playoffs: when they start, your odds, and your path (the paths sheet, which also says when you are out).
- * The same card tops the Dashboard and the Playoffs page.
- */
+const KICK = new Intl.DateTimeFormat(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' })
+
+/** Before the playoffs: the countdown to the first playoff week's first kickoff (lib/kickoff), your odds and your paths. */
 export const PreviewCard = ({ p }: { p: Playoffs }) => {
-  const { analysis, models, openPaths } = useFantasy()
+  const { analysis, models, data, openPaths } = useFantasy()
   const me = analysis.myRosterId
   const s = me != null ? models.forecast?.sim[me] : undefined
   const status = s?.clinch === 'in' ? 'Clinched' : s?.clinch === 'out' ? 'Eliminated' : null
   const { paths } = usePaths(s && s.clinch === 'in' ? (models.forecast ?? undefined) : undefined, me)
+  // A future week's networks and kickoffs barely move: cached for hours, not the live poll's seconds.
+  const espn = useBroadcasts(data.league.season, p.start, 0, PREVIEW_TTL)
+  const kick = useMemo(() => firstKickoff(p.start, espn, data.schedule?.games), [p.start, espn, data.schedule?.games])
+  const now = useNow(60_000, kick != null && kick > Date.now(), true)
+  const left = kick != null && kick > now ? countdown(kick - now) : null
   return (
-    <section aria-label="Playoffs preview" className="ff-po relative flex flex-wrap items-center gap-x-4 gap-y-3 px-3 py-3 sm:flex-nowrap sm:px-4">
-      <Ticks />
+    <section aria-label="Playoffs preview" className="ff-po is-preview relative flex flex-wrap items-center gap-x-4 gap-y-3 px-3 py-3 sm:flex-nowrap sm:px-4">
       <PlayoffMark />
       <div className="min-w-0 flex-1 leading-tight">
-        <h2 className="text-[15px] font-medium sm:text-[16px]">Playoffs start week {p.start}</h2>
+        <h2 className="text-balance text-[15px] font-medium sm:text-[16px]">
+          {left ? (
+            <>
+              The playoffs begin in{' '}
+              {/* The units a step back from the figures, and a mono space narrowed so the three read as one time. */}
+              <time dateTime={left.iso} title={`Kickoff ${KICK.format(kick!)}`} className="num whitespace-nowrap [word-spacing:-0.25em]">
+                {left.parts.map(([n, u], i) => (
+                  <React.Fragment key={u}>
+                    {i ? ' ' : ''}
+                    {n}
+                    <span className="text-ff-text2">{u}</span>
+                  </React.Fragment>
+                ))}
+              </time>
+            </>
+          ) : (
+            `The playoffs begin in week ${p.start}`
+          )}
+        </h2>
         <p className="mt-1 font-mono text-[11px] text-ff-text2">
-          {weeksText(p.weeksLeft)} · top {p.nPlayoff} of {analysis.teams.length}
+          wk {p.start} · top {p.nPlayoff} of {analysis.teams.length}
         </p>
       </div>
       {s && (

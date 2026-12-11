@@ -8,6 +8,7 @@ import TeamName from '../TeamName'
 import WhatIf from '../WhatIf'
 import { useLevers, usePlayoffPicks, useScenario } from '../usePlayoffOdds'
 import { Avatar, Button, Empty, Meter, PageHeader, Panel, Segmented, Stat, StatGrid, TabSection, Tabs, cx, fmt, odds, probShade, reducedMotion, usePhone, type PageChange } from '../ui'
+import { Footnote } from '../Footnote'
 import { OddsGrid } from './PowerView'
 import { usePlayoffs, type Playoffs } from '../usePlayoffs'
 import { BracketBoard, OddsTable, type OddsCol } from '../playoffs/BracketBoard'
@@ -179,10 +180,10 @@ const PlayoffsView = ({ sub, onSub }: { sub: string | null; onSub: PageChange })
           </tbody>
         </table>
       </div>
-      <p className="border-t border-ff-line px-3 py-2 text-[11.5px] text-ff-muted">
+      <Footnote inset label="How to read the seeds">
         Teams above the dashed line make the playoffs. Darker seed cells are likelier.
         {tweaked ? ' Green and red show what your picks change.' : ''}
-      </p>
+      </Footnote>
     </Panel>
   )
 

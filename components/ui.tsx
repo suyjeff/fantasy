@@ -1,6 +1,7 @@
 import { createPortal } from 'react-dom'
 import React, { Children, createContext, isValidElement, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { clearsLabel, type Availability } from '../lib/availability'
+import type { Availability } from '../lib/availability'
+import { availabilityText, injuryOut } from '../lib/labels'
 import type { TrimmedPlayer } from '../lib/types'
 import { chance, share } from '../lib/format'
 import { oddsLabel, oddsTitle, type OddsTone } from '../lib/behavior'
@@ -433,6 +434,63 @@ export type SegOption<K extends string> = {
   activeClassName?: string
 }
 
+/** A RichSegmented option: a figure at the end of the label's line, and a detail line under it. */
+export type RichSegOption<K extends string> = SegOption<K> & { aside?: ReactNode; detail?: ReactNode; /** Full text for a detail that may be cut off. */ detailTitle?: string }
+
+/** Radio-group keys for a segmented control: arrows move the choice along (or only focus, `manual`) and take focus with it. */
+const segKeys =
+  <K extends string>(options: SegOption<K>[], value: K, onChange: (k: K) => void, manual: boolean | undefined, i: number) =>
+  (e: React.KeyboardEvent<HTMLButtonElement>) => {
+    const step = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : e.key === 'Home' || e.key === 'End' ? 0 : null
+    if (step === null) return
+    e.preventDefault()
+    // From the focused option (with nothing picked, the first or last for the direction).
+    const at = manual ? i : options.findIndex((x) => x.key === value)
+    const next = step === 0 ? (e.key === 'Home' ? 0 : options.length - 1) : at < 0 ? (step > 0 ? 0 : options.length - 1) : (at + step + options.length) % options.length
+    if (!manual) onChange(options[next].key)
+    ;(e.currentTarget.parentElement?.children[next] as HTMLElement | undefined)?.focus()
+  }
+
+/** Segmented with two-line options (label and figure, then a detail), sharing hairlines; under 7.5rem each, they wrap to more rows. */
+export const RichSegmented = <K extends string>({ options, value, onChange, label, manual, disabled }: { options: RichSegOption<NoInfer<K>>[]; value: K; onChange: (k: NoInfer<K>) => void; label?: string; manual?: boolean; disabled?: boolean }) => (
+  <div
+    role="radiogroup"
+    aria-label={label}
+    aria-disabled={disabled || undefined}
+    className={cx('grid min-w-0 grid-cols-[repeat(auto-fit,minmax(7.5rem,1fr))] gap-px p-px', disabled && 'pointer-events-none opacity-50')}
+  >
+    {options.map((o, i) => {
+      const active = o.key === value
+      return (
+        <button
+          key={o.key}
+          type="button"
+          role="radio"
+          aria-checked={active}
+          disabled={disabled}
+          tabIndex={active || (i === 0 && !options.some((x) => x.key === value)) ? 0 : -1}
+          title={o.title}
+          onClick={() => onChange(o.key)}
+          onKeyDown={segKeys(options, value, onChange, manual, i)}
+          className={cx(
+            // The ring draws each option's hairline into the 1px gap, so neighbours share one and a short last row leaves no stub.
+            'grid min-h-10 min-w-0 grid-cols-[minmax(0,1fr)_auto] content-center items-baseline gap-x-2 gap-y-0.5 px-2.5 py-1.5 text-left shadow-[0_0_0_1px_rgb(var(--ff-line))] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ff-accent max-md:min-h-11',
+            active ? (o.activeClassName ?? 'bg-ff-text text-ff-panel') : 'bg-ff-panel text-ff-text2 hover:bg-ff-raised hover:text-ff-text',
+          )}
+        >
+          <span className="truncate text-[12px] font-medium">{o.label}</span>
+          {o.aside != null ? <span className={cx('num whitespace-nowrap font-mono text-[10.5px]', !active && 'text-ff-text')}>{o.aside}</span> : <span />}
+          {o.detail != null && (
+            <span title={o.detailTitle} className={cx('col-span-2 min-w-0 truncate text-[11px]', active ? 'text-ff-panel/75' : 'text-ff-muted')}>
+              {o.detail}
+            </span>
+          )}
+        </button>
+      )
+    })}
+  </div>
+)
+
 /** A horizontally scrolling strip that fades its right edge on phones while more sits beyond it. `trailingOnly` keeps
  *  the leading edge crisp, for a table whose first column sticks there. */
 export const FadeStrip = ({ className, children, trailingOnly, ...rest }: React.HTMLAttributes<HTMLDivElement> & { trailingOnly?: boolean }) => {
@@ -508,17 +566,7 @@ export const Segmented = <K extends string>({
           tabIndex={active || (i === 0 && !options.some((x) => x.key === value)) ? 0 : -1}
           title={o.title}
           onClick={() => onChange(o.key)}
-          onKeyDown={(e) => {
-            // Radio-group keys: arrows move the choice along and take focus with it.
-            const step = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0
-            if (!step) return
-            e.preventDefault()
-            // From the focused option (with nothing picked, the first or last for the direction).
-            const at = manual ? i : options.findIndex((x) => x.key === value)
-            const next = at < 0 ? (step > 0 ? 0 : options.length - 1) : (at + step + options.length) % options.length
-            if (!manual) onChange(options[next].key)
-            ;(e.currentTarget.parentElement?.children[next] as HTMLElement | undefined)?.focus()
-          }}
+          onKeyDown={segKeys(options, value, onChange, manual, i)}
           className={cx(
             'min-w-6 shrink-0 whitespace-nowrap border-r border-ff-line transition-colors last:border-r-0',
             size === 'sm' ? 'h-6 px-2 text-[11px] max-md:h-10' : 'h-7 px-2.5 text-[12px] max-md:h-10',
@@ -713,7 +761,7 @@ export const useHitSpread = (root: React.RefObject<HTMLElement | null>) => {
 }
 
 // Server render has no layout; the effect only matters in the browser.
-const useIsoLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect
+export const useIsoLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect
 
 /**
  * Content that changes with a picker: the new content fades in over a quick beat, so a switch never flashes. The box
@@ -1452,7 +1500,7 @@ export const OddsMeter = ({ index, className }: { index: number; className?: str
 export const Chip = ({ children, tone = 'neutral', title, className }: { children: ReactNode; tone?: Tone; title?: string; className?: string }) => (
   <span
     title={title}
-    className={cx('inline-flex max-w-full items-center gap-1 whitespace-nowrap border px-1.5 py-[1px] text-[11.5px] leading-[18px]', TONE_CHIP[tone], title && 'cursor-help', className)}
+    className={cx('inline-flex max-w-full items-center gap-1 whitespace-nowrap border px-1.5 py-[1px] font-sans text-[11.5px] leading-[18px]', TONE_CHIP[tone], title && 'cursor-help', className)}
   >
     <span className="truncate">{children}</span>
   </span>
@@ -1477,13 +1525,11 @@ export const N = ({ children, tone }: { children: ReactNode; tone?: 'pos' | 'neg
   <span className={cx('num whitespace-nowrap bg-ff-sunken px-1 py-px text-[0.92em]', tone === 'pos' ? 'text-ff-pos' : tone === 'neg' ? 'text-ff-neg' : tone === 'accent' ? 'text-ff-accent' : 'text-ff-text')}>{children}</span>
 )
 
-/** Injury statuses that mean he does not play: IR, Out, PUP, suspended, not active. */
-export const isOut = (injury?: string | null) => !!injury && /^(IR|Out|PUP|Sus|NA)/i.test(injury)
+/** Injury statuses that mean he does not play (lib/labels' table): IR, Out, PUP, suspended, not active. */
+export const isOut = injuryOut
 
-/** Who holds a player, for a detail card, in the words every list uses (lib/availability): "Free agent", "On waivers ·
- *  clears Thu", "Your roster", or the team's name. */
-export const ownerLabel = (a: Availability, teamById: Record<number, { name: string } | undefined>) =>
-  a.kind === 'fa' ? 'Free agent' : a.kind === 'waivers' ? `On waivers, ${clearsLabel(a.clears)}` : a.kind === 'mine' ? 'Your roster' : (teamById[a.rosterId]?.name ?? '—')
+/** Who holds a player, in the words every list uses (lib/labels availabilityText). */
+export const ownerLabel = (a: Availability, teamById: Record<number, { name: string } | undefined>) => availabilityText(a, (r) => teamById[r]?.name)
 
 export const PosTag = ({ pos, className }: { pos: string; className?: string }) => (
   <span
@@ -1507,34 +1553,41 @@ const initials = (name: string) =>
     .map((w) => w[0]?.toUpperCase())
     .join('')
 
-const Img = ({ src, alt, size, className, fallback }: { src: string | null; alt: string; size: number; className?: string; fallback: string }) => {
+/**
+ * A square picture that never shows the browser's broken-image mark: on a failed load, `fallback` (initials) on the
+ * sunken square, or nothing at all when `bare` (a logo on the page itself). `fill` takes its parent's box instead of `size`.
+ */
+export const Img = ({ src, alt, size = 24, fill, bare, className, fallback }: { src: string | null; alt: string; size?: number; fill?: boolean; bare?: boolean; className?: string; fallback?: string }) => {
   // Remember which src failed, so a slot reused for another image tries again.
   const [failedSrc, setFailedSrc] = useState<string | null>(null)
   const failed = failedSrc === src
   return (
-    <span className={cx('relative inline-flex shrink-0 items-center justify-center overflow-hidden bg-ff-sunken text-ff-muted ring-1 ring-ff-line', className)} style={{ width: size, height: size }}>
+    <span
+      className={cx('relative inline-flex shrink-0 items-center justify-center overflow-hidden', !bare && 'bg-ff-sunken text-ff-muted ring-1 ring-ff-line', fill && 'h-full w-full [container-type:size]', className)}
+      style={fill ? undefined : { width: size, height: size }}
+    >
       {src && !failed ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={src} alt={alt} loading="lazy" decoding="async" onError={() => setFailedSrc(src)} className="h-full w-full object-cover object-top" />
-      ) : (
-        <span className="font-mono font-medium" style={{ fontSize: Math.max(9, size * 0.36) }}>
+        <img src={src} alt={alt} loading="lazy" decoding="async" onError={() => setFailedSrc(src)} className={cx('h-full w-full', bare ? 'object-contain' : 'object-cover object-top')} />
+      ) : fallback ? (
+        <span className="font-mono font-medium" style={{ fontSize: fill ? 'max(9px, 36cqi)' : Math.max(9, size * 0.36) }}>
           {fallback}
         </span>
-      )}
+      ) : null}
     </span>
   )
 }
 
-export const Avatar = ({ src, name, size = 24 }: { src: string | null; name: string; size?: number }) => (
-  <Img src={src} alt="" size={size} className="rounded-[2px]" fallback={initials(name).slice(0, 1)} />
+export const Avatar = ({ src, name, size = 24, fill }: { src: string | null; name: string; size?: number; fill?: boolean }) => (
+  <Img src={src} alt="" size={size} fill={fill} className="rounded-[2px]" fallback={initials(name).slice(0, 1)} />
 )
 
 export const playerImage = (id: string, player?: TrimmedPlayer) =>
   player?.pos === 'DEF' ? `https://sleepercdn.com/images/team_logos/nfl/${id.toLowerCase()}.png` : `https://sleepercdn.com/content/nfl/players/thumb/${id}.jpg`
 
 /** Headshot, or the team logo for a defense. */
-export const PlayerAvatar = ({ id, player, size = 28, className }: { id: string; player?: TrimmedPlayer; size?: number; className?: string }) => (
-  <Img src={playerImage(id, player)} alt="" size={size} className={cx('rounded-[2px]', player?.pos === 'DEF' && 'bg-transparent', className)} fallback={initials(player?.name ?? id)} />
+export const PlayerAvatar = ({ id, player, size = 28, fill, className }: { id: string; player?: TrimmedPlayer; size?: number; fill?: boolean; className?: string }) => (
+  <Img src={playerImage(id, player)} alt="" size={size} fill={fill} className={cx('rounded-[2px]', player?.pos === 'DEF' && 'bg-transparent', className)} fallback={initials(player?.name ?? id)} />
 )
 
 // ---------- Small charts ----------

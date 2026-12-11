@@ -21,7 +21,7 @@ import { contextReasons } from '../ContextNotes'
 import { useFantasy } from '../FantasyContext'
 import WaiverMoves from './WaiverMoves'
 import FreeAgentBrowser from './FreeAgentBrowser'
-import { Disclosure } from '../Disclosure'
+import { Footnote } from '../Footnote'
 import { useStatLines } from '../useStatLines'
 import PlayerName from '../PlayerName'
 import { CenterMeter, Empty, N, Num, PageHeader, Panel, Reasons, Segmented, Stat, StatGrid, Table, TabSection, Tabs, usePhone, usePhoneCap, cx, fmt, fmtSigned, pct, type Column, type PageChange, type Reason } from '../ui'
@@ -395,12 +395,12 @@ const WaiversView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysi
                     <div className="p-4 text-[13px] text-ff-muted">No free agent here has a week {week} projection.</div>
                   )}
                 </Panel>
-                <Disclosure from="md" summary="What the columns mean" className="max-w-[75ch] text-[11.5px] leading-relaxed text-ff-muted">
+                <Footnote label="What the columns mean">
                   <span className="text-ff-text2">Proj</span> mixes betting props into next week. <span className="text-ff-text2">{pos === 'DEF' ? 'Opp total' : 'Team total'}</span>{' '}
                   {pos === 'DEF' ? 'is what the offense he faces should score' : 'is what his offense should score'} (<N>m</N> = from props, else the Vegas line).{' '}
                   <span className="text-ff-text2">Matchup</span> is what this opponent {pos === 'DEF' ? 'gives up to defenses' : `allows ${pos}s`} vs avg
                   {!ownSeason ? ' (needs this season’s results)' : ''}. <span className="text-ff-text2">Boom</span> is the chance of <N>{fmt(starter)}+</N>, what an avg starter scores. Green weeks ahead are easy, red tough.
-                </Disclosure>
+                </Footnote>
               </>
             )}
           </div>

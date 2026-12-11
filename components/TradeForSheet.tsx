@@ -3,6 +3,7 @@ import { ODDS_MIN, oddsTitle } from '../lib/behavior'
 import { dealFromIdea, dealSummary, type Deal } from '../lib/deal'
 import { startOutcome, type DockTrade } from '../lib/dock'
 import { lastName } from '../lib/names'
+import { whenIdle } from '../lib/idle'
 import { tradeForIdeas } from '../lib/search'
 import { EMPTY_TEXT, fewerNote, offerDeal, offerPrompt, pickPrompt, pickTradeFor, ROLE_LABEL, sendText, type TradeForPick } from '../lib/tradeFor'
 import type { TradeIdea } from '../lib/trades'
@@ -11,10 +12,11 @@ import { useFantasy, useTradeRead } from './FantasyContext'
 import { BuildIcon, HeadsetIcon } from './icons'
 import PlayerName from './PlayerName'
 import { SheetBody, SheetContent, SheetFooter, SheetHeader, useSheet } from './Sheet'
-import TeamName from './TeamName'
 import { useOpenTrades, useTradeDock } from './TradeDock'
 import { useAsgmControl, useAsgmMaybe } from './assistant/AsgmProvider'
-import { Badge, Button, OddsMeter, OddsWord, PlayerAvatar, PosTag, cx, fmt, fmtSigned, isOut } from './ui'
+import { Button, OddsMeter, OddsWord, PlayerAvatar, PosTag, cx, fmt, fmtSigned } from './ui'
+import { AvailabilityChip, InjuryChip } from './AvailabilityChip'
+import { useAvailability } from './useAvailability'
 
 // "Trade for him": offers for one player on another roster, a step deeper in the player's sheet (Back returns to
 // him). Three deals built from your roster by the trade engine (lib/tradeFor), each a compact card that opens in the
@@ -22,17 +24,6 @@ import { Badge, Button, OddsMeter, OddsWord, PlayerAvatar, PosTag, cx, fmt, fmtS
 // free model has a small daily allowance). Every way out of the sheet into the builder or the GM closes it first, so
 // panels never stack.
 
-
-/** Wait for the sheet to settle (its entrance, or the step in from his sheet) before pricing a first time. */
-const whenIdle = (fn: () => void) => {
-  const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number; cancelIdleCallback?: (id: number) => void }
-  if (w.requestIdleCallback) {
-    const id = w.requestIdleCallback(fn, { timeout: 350 })
-    return () => w.cancelIdleCallback?.(id)
-  }
-  const id = window.setTimeout(fn, 60)
-  return () => window.clearTimeout(id)
-}
 
 /**
  * The deals for him, worked out once per analysis (lib/search tradeForIdeas): at once when known, else after a
@@ -54,7 +45,8 @@ export const useTradeForIdeas = (id: string, active: boolean) => {
         console.error('Calculating offers failed', e)
         setLate({ key: analysis.market, ideas: null, failed: true })
       }
-    })
+      // Once the sheet has settled (its entrance, or the step in from his sheet).
+    }, 350)
     return () => {
       live = false
       cancel()
@@ -271,6 +263,7 @@ const TradeForSheet = ({ id, owner }: { id: string; owner: number }) => {
   const status: 'ok' | 'moved' | 'mine' | 'gone' | 'spectator' = me == null || !dock ? 'spectator' : now == null ? 'gone' : now === me ? 'mine' : now !== owner ? 'moved' : 'ok'
   const partner = now != null && now !== me ? now : owner
   const team = analysis.teamById[partner]?.name ?? 'their team'
+  const standing = useAvailability(data, analysis).status(id)
   const { ideas, failed, retry } = useTradeForIdeas(id, status === 'ok' || status === 'moved')
   const plan = useMemo(() => (ideas ? pickTradeFor(ideas.map((idea) => ({ idea, read: readOf(idea) }))) : null), [ideas, readOf])
   const need = analysis.needs[partner]?.worstPos
@@ -309,17 +302,17 @@ const TradeForSheet = ({ id, owner }: { id: string; owner: number }) => {
   return (
     <SheetContent>
       <SheetHeader
-        lead={<PlayerAvatar id={id} player={p} size={48} />}
+        lead={<PlayerAvatar id={id} player={p} fill />}
         eyebrow={
           <>
             <PosTag pos={p.pos} />
             <span>{p.team ?? 'FA'}</span>
-            {p.injury && <Badge tone={isOut(p.injury) ? 'neg' : 'warn'}>{p.injury}</Badge>}
+            {p.injury && <InjuryChip status={p.injury} />}
           </>
         }
         // The purpose in the title: without it, this header is the player sheet's.
         title={`Trade for ${p.name}`}
-        sub={live ? <TeamName id={partner} size={14} /> : <span>{status === 'mine' ? 'On your roster' : status === 'gone' ? 'Free agent' : ''}</span>}
+        sub={status === 'spectator' ? undefined : <AvailabilityChip a={standing} />}
       />
       <SheetBody>
         {/* His numbers scroll with the offers: only the header stays, so a short screen (or 200% zoom) keeps room for them. */}

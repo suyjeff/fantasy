@@ -11,10 +11,12 @@ import { acceptOf, headline, useDealReader } from './TradeBuilder'
 import { useLeverages, useTradeSides } from './TradeCard'
 import PlayerName from './PlayerName'
 import { Disclosure } from './Disclosure'
+import { Footnote } from './Footnote'
 import { BuildIcon, ChevronIcon, TradeIcon } from './icons'
 import { SlotKey, useCompare } from './useCompare'
 import { ShareTradeButton } from './TradeShare'
 import { Avatar, Button, Chip, OddsWord, PlayerAvatar, cx, fmt, fmtSigned, isOut, pct, usePhone } from './ui'
+import { injuryLabel, injuryShort } from '../lib/labels'
 
 // The Compare tab: up to four trades side by side, to answer "which of these should I make?". A sentence first (the
 // verdict), then one column per trade, each row a measure with the best of it marked, then the trades' lineup gain
@@ -584,9 +586,9 @@ const CompareView = ({ onSuggested }: { onSuggested: () => void }) => {
       const inj = data.players[id]?.injury
       if (inj)
         out.push({
-          text: `${data.players[id]?.name.split(' ').slice(-1)[0]} ${inj.slice(0, 3).toUpperCase()}`,
+          text: `${data.players[id]?.name.split(' ').slice(-1)[0]} ${injuryShort(inj)}`,
           tone: isOut(inj) ? 'neg' : 'warn',
-          title: `${data.players[id]?.name}: ${inj}`,
+          title: `${data.players[id]?.name}: ${injuryLabel(inj)}`,
         })
     }
     for (const id of [...mine.receives, ...mine.sends]) {
@@ -1048,7 +1050,7 @@ const CompareView = ({ onSuggested }: { onSuggested: () => void }) => {
         </section>
       )}
 
-      <Disclosure from="md" summary="How trades are compared" className="text-[11.5px] leading-relaxed text-ff-muted">
+      <Footnote label="How trades are compared">
         Each trade is measured on today&apos;s projections, as in the builder. Playoff odds show for two-team trades only. <span className="text-ff-pos">▲</span> marks the best in each row. A trade
         goes out of date when a player in it moves or its FAAB is more than is left; open it to fix it.
         {/* What each row measures: the row names carry it as a tooltip too, which a finger or a keyboard never sees. */}
@@ -1062,7 +1064,7 @@ const CompareView = ({ onSuggested }: { onSuggested: () => void }) => {
               </React.Fragment>
             ))}
         </dl>
-      </Disclosure>
+      </Footnote>
     </div>
   )
 }

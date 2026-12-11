@@ -9,7 +9,8 @@ import { ContextNotes } from './ContextNotes'
 import { dealFromIdea } from '../lib/deal'
 import { CompareToggle } from './useCompare'
 import { ShareTradeButton } from './TradeShare'
-import { BuildIcon, ChevronIcon } from './icons'
+import { BuildIcon, CardIcon, ChevronIcon, DetailIcon, RowsIcon } from './icons'
+import { InjuryTag } from './AvailabilityChip'
 import { InsightMark } from './InsightMark'
 import { useFantasy, useTradeRead } from './FantasyContext'
 import { PRICING_VERSION } from '../lib/currency'
@@ -17,7 +18,7 @@ import { formText } from '../lib/momentum'
 import { lastName } from '../lib/names'
 import { streakText } from '../lib/power'
 import { GRADE_LABEL, WHY_LABEL, ideaKey, type Grade, type GradeWhy } from '../lib/grades'
-import { Avatar, Badge, Button, Chip, Figure, OddsMeter, OddsWord, PlayerAvatar, Segmented, WeekBars, cx, fmtSigned, isOut, pct } from './ui'
+import { Avatar, Badge, Button, Chip, Figure, OddsMeter, OddsWord, PlayerAvatar, RichSegmented, RowCover, Segmented, WeekBars, cx, fmtSigned, pct } from './ui'
 
 export const SHAPE_LABEL: Record<TradeIdea['shape'], string> = {
   'one-for-one': 'Straight swap',
@@ -42,7 +43,6 @@ const PlayerLine = ({ id, data, analysis, notes, side }: { id: string; data: Lea
   const perWeek = analysis.horizon.perWeek[id]
   const play = ctx?.play
   const ecr = data.consensus?.byId[id]
-  const out = isOut(p?.injury)
   // Recent form, marked only where it favours you: a player you get off a dud, one you send off a spike.
   const form = analysis.form[id]
   const moment = form && (side === 'get' ? form.kind === 'buy-low' : form.kind === 'sell-high') ? form : null
@@ -52,7 +52,7 @@ const PlayerLine = ({ id, data, analysis, notes, side }: { id: string; data: Lea
       <div className="min-w-0 flex-1 leading-tight">
         <div className="flex items-center gap-1.5">
           <span className="truncate text-[13.5px] font-medium text-ff-text">{p?.name ?? id}</span>
-          {p?.injury && <span className={cx('shrink-0 font-mono text-[9.5px] font-semibold uppercase', out ? 'text-ff-neg' : 'text-ff-warn')}>{p.injury.slice(0, 3)}</span>}
+          {p?.injury && <InjuryTag status={p.injury} />}
           {moment && (
             <span
               className="shrink-0 cursor-help font-mono text-[9.5px] font-semibold uppercase text-ff-pos"
@@ -258,56 +258,36 @@ const GradeBar = ({ idea, base, nm, posOf }: { idea: TradeIdea; base: AcceptRead
   )
 }
 
-/**
- * The other ways to land the same players from this team, as tabs under the header. Each says what it sends (its
- * shape) and what it does for you, so that there is a choice, and how the options differ, shows before any click.
- * Every tab is in the tab order; the arrow keys also step between them.
- */
+/** The other ways to land the same players from this team, each with its gain and what sets it apart. */
 const OptionTabs = ({ versions, v, setV, getName, nm }: { versions: TradeIdea[]; v: number; setV: (i: number) => void; getName: string; nm: (id: string) => string }) => {
   const id = useId()
-  const onKey = (e: React.KeyboardEvent<HTMLDivElement>) => {
-    const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
-    if (!step) return
-    e.preventDefault()
-    const next = (v + step + versions.length) % versions.length
-    setV(next)
-    e.currentTarget.querySelectorAll('button')[next]?.focus()
-  }
   return (
-    <div className="border-b border-ff-line bg-ff-sunken/50 px-3 pb-2 pt-1.5">
-      <div id={id} className="ff-label mb-1 truncate">
+    <div className="border-b border-ff-line px-3 pb-2.5 pt-2">
+      <div id={id} aria-hidden className="ff-label mb-1 truncate">
         Ways to get {getName}
       </div>
-      <div role="group" aria-labelledby={id} onKeyDown={onKey} className="grid grid-cols-[repeat(auto-fit,minmax(8.5rem,1fr))] gap-1">
-        {versions.map((x, i) => {
-          const on = i === v
-          // What sets this option apart: the players only some options send (the rest go in every one), else its shape.
+      <RichSegmented<string>
+        label={`Ways to get ${getName}`}
+        value={String(v)}
+        onChange={(k) => setV(Number(k))}
+        options={versions.map((x, i) => {
+          // The players only some options send, else its shape.
           const own = x.give.filter((p) => !versions.every((o) => o.give.includes(p)))
-          return (
-            <button
-              key={i}
-              type="button"
-              aria-pressed={on}
-              onClick={() => setV(i)}
-              className={cx(
-                'transition-colors flex min-h-10 min-w-0 flex-col justify-center gap-0.5 border px-2 py-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ff-accent/50 max-md:min-h-11',
-                on ? 'border-ff-accent bg-ff-panel text-ff-text shadow-[inset_0_-2px_0_rgb(var(--ff-accent))]' : 'border-ff-line bg-ff-panel/60 text-ff-text2 hover:border-ff-line2 hover:bg-ff-panel hover:text-ff-text',
-              )}
-            >
-              <span className="flex items-baseline justify-between gap-2 text-[12px] font-medium">
-                <span>
-                  Option {i + 1}
-                  <span className="sr-only"> of {versions.length},</span>
-                </span>
-                <span className="num font-mono text-[10.5px]">{fmtSigned(x.myGain, 1)}/wk</span>
-              </span>
-              <span className="truncate text-[11px]">
-                {own.length ? `with ${own.map((p) => lastName(nm(p))).join(', ')}` : `${x.give.length}-for-${x.get.length}`}
-              </span>
-            </button>
-          )
+          const detail = own.length ? `with ${own.map((p) => lastName(nm(p))).join(', ')}` : `${x.give.length}-for-${x.get.length}`
+          return {
+            key: String(i),
+            label: (
+              <>
+                Option {i + 1}
+                <span className="sr-only"> of {versions.length},</span>
+              </>
+            ),
+            aside: `${fmtSigned(x.myGain, 1)}/wk`,
+            detail,
+            detailTitle: `You send ${x.give.map(nm).join(', ')}`,
+          }
         })}
-      </div>
+      />
     </div>
   )
 }
@@ -319,6 +299,7 @@ const TradeCard = ({
   tag,
   gradeMoved,
   onBuild,
+  view = 'players',
 }: {
   /** Ways to land the same players from the same team, best first. */
   versions: TradeIdea[]
@@ -329,11 +310,12 @@ const TradeCard = ({
   /** Your grades moved this team's odds: the grades note on the Trades page names it. */
   gradeMoved?: 'up' | 'down'
   onBuild?: (idea: TradeIdea) => void
+  /** Players: who moves and the verdict. Breakdown adds every reason, their side and the week-by-week gain. */
+  view?: Exclude<TradeView, 'summary'>
 }) => {
   const { models, grades } = useFantasy()
   const [v, setV] = useState(0)
-  const [open, setOpen] = useState(false)
-  const detailId = useId()
+  const open = view === 'breakdown'
   const idea = versions[Math.min(v, versions.length - 1)]
   const team = analysis.teamById[idea.partnerId]
   const season = analysis.seasonById[idea.partnerId]
@@ -363,8 +345,7 @@ const TradeCard = ({
 
   return (
     <article className={cx('ff-tcard flex min-w-0 flex-col border border-ff-line bg-ff-panel transition-opacity', read.ruledOut && 'opacity-60 hover:opacity-100 focus-within:opacity-100')}>
-      {/* The name and the tags share a line while the name keeps 8rem; past that the tags wrap under it. The meta
-          line runs the full width below, so the tags never squeeze it, and ends in an ellipsis if it must. */}
+      {/* The tags share the name's line while it keeps 8rem, else wrap under it; the meta line runs full width below. */}
       <header className="flex items-start gap-2 border-b border-ff-line px-3 py-2">
         <Avatar src={team?.avatar ?? null} name={team?.name ?? '?'} size={24} />
         <div className="min-w-0 flex-1 leading-tight">
@@ -400,11 +381,9 @@ const TradeCard = ({
 
       {versions.length > 1 && <OptionTabs versions={versions} v={v} setV={setV} getName={idea.get.length === 1 ? nm(idea.get[0]) : idea.get.map((id) => lastName(nm(id))).join(' + ')} nm={nm} />}
 
-      {/* Cards sit in a grid whose rows share the tallest card's height: this section takes up the slack, so the
-          send and get columns (and the rule between them) run to the verdict and the footer stays at the bottom. They sit
-          side by side once the card itself is wide enough (ff-tcard-sides, in fantasy.css), not the viewport. */}
+      {/* Takes up the row's slack so the footer stays at the bottom; side by side once the card is wide (ff-tcard-sides). */}
       <div className="ff-tcard-sides grid flex-1 grid-cols-1">
-        {/* Switching options swaps what you send: the column fades in afresh, so the change is seen where it happens. */}
+        {/* Switching options fades what you send in afresh, so the change is seen where it happens. */}
         <div key={v} className={cx('min-w-0 border-b border-ff-line px-3 pb-1.5 pt-2', versions.length > 1 && 'ff-fade-in')}>
           <div className="ff-label">You send{versions.length > 1 && <span className="normal-case tracking-normal text-ff-accent">{`, option ${v + 1}`}</span>}</div>
           {idea.give.map((id) => (
@@ -469,7 +448,7 @@ const TradeCard = ({
       </div>
 
       {shown.length > 0 && (
-        <div className="flex flex-wrap gap-1 px-3 py-2">
+        <div className="flex flex-wrap items-center gap-1 px-3 py-2">
           {shown.map((r, i) => (
             // A reason wraps rather than cut off: the long ones ("would never happen: …") are the ones that matter.
             <Chip key={i} tone={r.tone} className={cx('[&>span]:whitespace-normal', !open && i >= 2 && 'max-sm:hidden')}>
@@ -477,34 +456,18 @@ const TradeCard = ({
               {r.text}
             </Chip>
           ))}
+          {/* What the Players view leaves out, counted, so it is not lost: Breakdown shows the rest. Two show on a phone, three wider. */}
+          {!open && signals.length > 2 && (
+            <span className="font-mono text-[10.5px] text-ff-muted" title="The rest show in the Breakdown view">
+              <span className="sm:hidden">+{signals.length - 2} more</span>
+              {signals.length > 3 && <span className="max-sm:hidden">+{signals.length - 3} more</span>}
+            </span>
+          )}
         </div>
       )}
 
-      {/* The expander names what it opens, and how many reasons are folded away (two show on a phone, three wider). */}
-      <button
-        type="button"
-        onClick={() => setOpen((o) => !o)}
-        aria-expanded={open}
-        aria-controls={detailId}
-        className="group flex min-h-10 w-full items-center gap-2 border-t border-ff-line px-3 text-left text-[12px] hover:bg-ff-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ff-accent/50 max-md:min-h-11"
-      >
-        <span className="shrink-0 font-medium text-ff-text">{open ? 'Hide details' : 'Show details'}</span>
-        {!open && (
-          <span className="min-w-0 truncate text-ff-muted">
-            {signals.length > 2 && <span className="sm:hidden">+{signals.length - 2} {signals.length - 2 === 1 ? 'reason' : 'reasons'}, </span>}
-            {signals.length > 3 && <span className="max-sm:hidden">+{signals.length - 3} reasons, </span>}
-            their side, week by week
-          </span>
-        )}
-        <span aria-hidden className="ml-auto flex h-6 w-6 shrink-0 items-center justify-center border border-ff-line text-ff-text2 group-hover:border-ff-line2 group-hover:text-ff-text">
-          <ChevronIcon open={open} />
-        </span>
-      </button>
-
-      {/* Always mounted so it can slide open: the row grows from 0 to its height, and closed it leaves the tab order. */}
-      <div id={detailId} className={cx('ff-reveal-y', open && 'is-open')}>
-        <div inert={!open}>
-          <div className="space-y-2.5 border-t border-ff-line bg-ff-sunken/40 px-3 py-2.5 text-[11.5px] text-ff-muted">
+      {open && (
+          <div className="space-y-2.5 border-t border-ff-line px-3 py-2.5 text-[11.5px] text-ff-muted">
             <div className="ff-tcard-figs grid grid-cols-2 gap-3">
               <Figure label="They gain" value={fmtSigned(idea.theirGain, 2)} unit="/wk" title="Points a week added to their best lineup" />
               <Figure
@@ -534,13 +497,11 @@ const TradeCard = ({
               </ul>
             )}
           </div>
-        </div>
-      </div>
+      )}
 
       <GradeBar idea={idea} base={base} nm={nm} posOf={(id) => players[id]?.pos} />
 
-      {/* The actions, all one height (40px on a phone, 32px wider). On a narrow card they fill the row, and narrower
-          still Open in builder wraps to a row of its own (ff-tcard-foot, in fantasy.css); share is an icon below md. */}
+      {/* On a narrow card the actions fill the row, and Open in builder wraps to its own (ff-tcard-foot). */}
       {onBuild && (
         <footer className="ff-tcard-foot mt-auto flex flex-wrap items-center justify-end gap-2 border-t border-ff-line px-3 py-2">
           {asDeal && <ShareTradeButton deal={asDeal} label={`Share this trade with ${team?.name ?? 'them'}`} />}
@@ -552,6 +513,82 @@ const TradeCard = ({
         </footer>
       )}
     </article>
+  )
+}
+
+/** How much each suggested trade shows on the Trades page, saved with your other display settings. */
+import type { TradeView } from '../lib/tradeView'
+export type { TradeView }
+export const TRADE_VIEWS: { key: TradeView; label: string; sub: string; Icon: typeof RowsIcon }[] = [
+  { key: 'summary', label: 'Summary', sub: 'One line per deal: team, players, net, odds', Icon: RowsIcon },
+  { key: 'players', label: 'Players', sub: 'Players each way, the verdict, your grade', Icon: CardIcon },
+  { key: 'breakdown', label: 'Breakdown', sub: 'Every reason, their side, week by week', Icon: DetailIcon },
+]
+
+/** The Summary view's columns, shared by its header and rows (from md; a phone folds each row into two lines). */
+const TRADE_ROW_COLS = 'md:grid-cols-[minmax(0,13rem)_minmax(0,1fr)_5rem_7.5rem_1rem]'
+
+/** The Summary view's column heads, from md. */
+export const TradeRowHead = () => (
+  <div aria-hidden className={cx('hidden items-center gap-x-4 border-b border-ff-line px-3 py-1.5 md:grid', TRADE_ROW_COLS)}>
+    <span className="ff-label">Team</span>
+    <span className="ff-label">You send, you get</span>
+    <span className="ff-label text-end">For you</span>
+    <span className="ff-label">Will they</span>
+    <span />
+  </div>
+)
+
+/** One suggested trade as one row (the Summary view); the whole row opens it in the builder. */
+export const TradeRow = ({ versions, data, analysis, tag, gradeMoved, onBuild }: { versions: TradeIdea[]; data: LeagueData; analysis: Analysis; tag?: string; gradeMoved?: 'up' | 'down'; onBuild: (idea: TradeIdea) => void }) => {
+  const idea = versions[0]
+  const team = analysis.teamById[idea.partnerId]
+  const readOf = useTradeRead()
+  const read = useMemo(() => readOf(idea), [readOf, idea])
+  const nm = (id: string) => lastName(data.players[id]?.name ?? id)
+  const send = idea.give.map(nm).join(', ')
+  const get = idea.get.map(nm).join(', ')
+  return (
+    <li
+      className={cx(
+        'relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-0.5 px-3 py-2 hover:bg-ff-raised max-md:min-h-14 md:min-h-10 md:py-1.5',
+        TRADE_ROW_COLS,
+        read.ruledOut && 'opacity-60 hover:opacity-100 focus-within:opacity-100',
+      )}
+    >
+      <RowCover
+        label={`${team?.name ?? 'Trade'}: you send ${send}, you get ${get}${versions.length > 1 ? `, ${versions.length} ways` : ''}. ${fmtSigned(idea.myGain, 1)} a week for you, ${read.graded ? GRADE_LABEL[read.graded] : oddsLabel(read.index).label}. Open in builder`}
+        onClick={() => onBuild(idea)}
+      />
+      {/* A phone folds the row into two lines, the net beside the team. */}
+      <span className="flex min-w-0 items-center gap-2 text-[13px] text-ff-text">
+        <Avatar src={team?.avatar ?? null} name={team?.name ?? '?'} size={20} />
+        <span className="truncate font-medium">{team?.name}</span>
+        {tag && (
+          <Badge tone="accent" className="max-lg:hidden">
+            {tag}
+          </Badge>
+        )}
+        {gradeMoved && <InsightMark label={gradeMoved === 'up' ? 'odds up' : 'odds down'} title={`Your grades ${gradeMoved === 'up' ? 'raised' : 'lowered'} this team's odds`} className="[&>span]:sr-only" />}
+      </span>
+      <span className="min-w-0 truncate text-[12px] text-ff-text2">
+        {send}
+        <span aria-hidden className="mx-1.5 font-mono text-ff-muted">
+          →
+        </span>
+        <span className="text-ff-text">{get}</span>
+        {versions.length > 1 && <span className="ms-2 font-mono text-[10.5px] text-ff-muted">{versions.length} ways</span>}
+      </span>
+      <span className={cx('num text-end font-mono text-[13px] font-semibold max-md:col-start-2 max-md:row-start-1', idea.myGain > 0 ? 'text-ff-pos' : 'text-ff-neg')}>
+        {fmtSigned(idea.myGain, 1)}
+        <span className="ms-0.5 text-[10.5px] font-normal text-ff-muted">/wk</span>
+      </span>
+      <span className="flex items-center justify-end gap-2 md:justify-start">
+        <OddsWord index={read.index} label={read.graded ? GRADE_LABEL[read.graded] : undefined} title={null} className="whitespace-nowrap text-[12px]" />
+        <OddsMeter index={read.index} className="w-10 max-md:hidden" />
+      </span>
+      <ChevronIcon dir="right" className="text-ff-muted max-md:hidden" />
+    </li>
   )
 }
 

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { buildRecap, countdown, dropsLabel, lineupCalls, mergeSims, recapOdds, recapOddsRuns, revealGate, revealStale, revealState, revealWeek, sortPasses, weeksBefore, zonedInstant } from '../recap'
+import { buildRecap, dropsIn, dropsLabel, lineupCalls, mergeSims, recapOdds, recapOddsRuns, revealGate, revealStale, revealState, revealWeek, sortPasses, weeksBefore } from '../recap'
+import { zonedInstant } from '../gameTime'
 import type { Forecast } from '../forecast'
 import { DEFAULT_POWER_WEIGHTS } from '../power'
 import { startingSlots } from '../lineup'
@@ -115,10 +116,10 @@ describe('reveal timing', () => {
   it('labels the drop in Eastern time and counts down to it', () => {
     const g = revealGate(games, 5)!
     expect(dropsLabel(g)).toBe('Tue 6 AM ET')
-    expect(countdown(g, Date.parse('2026-10-13T02:30:00Z'))).toBe('in 7h 30m')
-    expect(countdown(g, Date.parse('2026-10-11T08:00:00Z'))).toBe('in 2d 2h')
-    expect(countdown(g, Date.parse('2026-10-13T09:48:30Z'))).toBe('in 12m')
-    expect(countdown(g, g.getTime())).toBeNull()
+    expect(dropsIn(g, Date.parse('2026-10-13T02:30:00Z'))).toBe('in 7h 30m')
+    expect(dropsIn(g, Date.parse('2026-10-11T08:00:00Z'))).toBe('in 2d 2h')
+    expect(dropsIn(g, Date.parse('2026-10-13T09:48:30Z'))).toBe('in 12m')
+    expect(dropsIn(g, g.getTime())).toBeNull()
   })
   it('goes stale once the next week has kicked off', () => {
     const next = [...games, { week: 6, home: 'A', away: 'C', status: 'pre_game', date: '2026-10-15' }, { week: 6, home: 'B', away: 'D', status: 'pre_game', date: '2026-10-18' }]

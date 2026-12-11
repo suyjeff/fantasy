@@ -5,8 +5,9 @@ import { seedOrder } from '../../lib/forecast'
 import { pastProjection } from '../../lib/analysis'
 import { deadStarters } from '../../lib/lineup'
 import type { SlateSide } from '../../lib/slate'
-import { isWaiverFill, makeLineupEval } from '../../lib/trades'
-import { searchTrades, waiverTargets } from '../../lib/search'
+import { isWaiverFill, makeLineupEval, type TradeIdea } from '../../lib/trades'
+import { waiverTargets } from '../../lib/search'
+import { useTradeSearch } from '../useTradeSearch'
 import AdjustControl from '../AdjustControl'
 import LinesBlock from '../LinesBlock'
 import { describeNote } from '../ContextNotes'
@@ -24,7 +25,10 @@ import { oddsTitle } from '../../lib/behavior'
 import PlayerName from '../PlayerName'
 import { ChevronIcon } from '../icons'
 import { useAvailability } from '../useAvailability'
-import { Avatar, Badge, CenterMeter, Stat, OddsWord, RowCover, WinBar, Empty, Num, PlayerAvatar, PosTag, Pts, ScoreState, Segmented, Sparkline, ago, compact, cx, fmt, fmtSigned, odds, ownerLabel, simOdds, pct, usePhone } from '../ui'
+import { Avatar, CenterMeter, Stat, OddsWord, RowCover, WinBar, Empty, Num, PlayerAvatar, PosTag, Pts, ScoreState, Segmented, Sparkline, ago, compact, cx, fmt, fmtSigned, odds, ownerLabel, simOdds, pct, usePhone } from '../ui'
+import { FREE_AGENT, YOU, newsAgo } from '../../lib/labels'
+import { lastName } from '../../lib/names'
+import { InjuryChip } from '../AvailabilityChip'
 
 /** A widget reads and writes the selection on its channel: a team, a player, or both. */
 export type Selection = { team?: number; player?: string }
@@ -404,9 +408,13 @@ const Matchup = ({ select }: WidgetProps) => {
   )
 }
 
+const NO_IDEAS: TradeIdea[] = []
+
 const TradeIdeas = () => {
   const { data, analysis, go, grades } = useFantasy()
-  const ideas = useMemo(() => searchTrades(data, analysis).ideas, [data, analysis])
+  // The search runs once the board has painted; until then the widget breathes like the loader's panels.
+  const { ideas: found, failed } = useTradeSearch()
+  const ideas = found ?? NO_IDEAS
   // One per partner, best for you first, leaving out what your grades ruled out; only those few get a full read.
   const top = useMemo(() => {
     const seen = new Set<number>()
@@ -417,15 +425,16 @@ const TradeIdeas = () => {
   }, [ideas, grades.lessons])
   const readOf = useTradeRead()
   const reads = useMemo(() => new Map(top.map((i) => [i, readOf(i)])), [top, readOf])
+  if (failed) return <Empty title="Deals could not be worked out">Try the Trades page.</Empty>
+  if (!found) return <div aria-busy className="ff-breathe h-full min-h-24 bg-ff-panel" />
   if (!ideas.length) return <Empty title="No deals clear the bar">Loosen the limits on the Trades page.</Empty>
-  // A last name, past a suffix: "Samuel", not "Sr.".
-  const name = (id: string) => data.players[id]?.name.split(' ').filter((w, i, ws) => i === 0 || i < ws.length - 1 || !/^(Jr|Sr|II|III|IV|V)\.?$/.test(w)).slice(-1)[0] ?? id
+  const name = (id: string) => lastName(data.players[id]?.name ?? id)
   return (
     <div>
       <Th>
         <span className="ff-ti-who w-[120px] shrink-0">partner</span>
         <span className="ff-wide-only flex-1">send → get</span>
-        <span className="w-12 text-right">you</span>
+        <span className="w-12 text-right">{YOU}</span>
         <span className="w-12 text-right">them</span>
         <span className="hidden w-[76px] text-right sm:inline">odds</span>
       </Th>
@@ -636,7 +645,7 @@ const Waivers = ({ sel, select }: WidgetProps) => {
   return (
     <div>
       <Th>
-        <span className="flex-1">free agent</span>
+        <span className="flex-1">{FREE_AGENT}</span>
         <span className="w-12 text-right" title="Points a week he adds to your best lineup">+pts/wk</span>
         <span className="w-14 text-right" title="Adds across Sleeper in the last day">trending</span>
       </Th>
@@ -679,7 +688,7 @@ const PlayerCard = ({ sel }: WidgetProps) => {
           <div className="flex items-center gap-2">
             <PosTag pos={p.pos} />
             <span className="font-mono text-[11px] text-ff-muted">{p.team ?? 'FA'}</span>
-            {p.injury && <Badge tone="warn">{p.injury}</Badge>}
+            {p.injury && <InjuryChip status={p.injury} />}
           </div>
           <button onClick={() => openPlayer(id)} className="mt-1 block max-w-full truncate text-left text-[17px] font-medium leading-tight text-ff-text hover:underline">
             {p.name}
@@ -710,7 +719,7 @@ const PlayerCard = ({ sel }: WidgetProps) => {
       </div>
       <div className="flex-1 space-y-2 overflow-auto p-3">
         <AdjustControl id={id} />
-        {p.newsAt ? <div className="font-mono text-[10.5px] text-ff-muted">news {ago(p.newsAt)} ago</div> : null}
+        {p.newsAt ? <div className="font-mono text-[10.5px] text-ff-muted">{newsAgo(ago(p.newsAt))}</div> : null}
         {v && v.weekly.length > 0 && (
           <div>
             <div className="mb-1 flex items-baseline justify-between gap-2">
@@ -840,7 +849,7 @@ const Consensus = ({ sel, select }: WidgetProps) => {
           options={[
             { key: 'mine', label: 'Mine' },
             { key: 'rostered', label: 'Rostered' },
-            { key: 'fa', label: 'FA' },
+            { key: 'fa', label: 'Free agents' },
           ]}
         />
         <span className="font-mono text-[10px] text-ff-muted">FantasyPros {data.consensus.date ?? ''}</span>

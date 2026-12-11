@@ -14,13 +14,12 @@ import { MONKE } from '../Shell'
 import { Avatar, Badge, Button, N, Num, PageHeader, Panel, Sentences, Stat, StatGrid, Table, TabSection, Tabs, cx, usePhone, fmt, fmtSigned, pct, type Column, type PageChange } from '../ui'
 import { sharingOn } from '../../lib/sharedGrades'
 import { Disclosure } from '../Disclosure'
+import { Footnote } from '../Footnote'
 import { BacktestTab, BehaviorTab, ForecastTab, OverviewTab, SystemTab } from './ModelSystem'
 import { COMPONENTS } from './PowerView'
+import { YOU } from '../../lib/labels'
 
-type Sub = 'overview' | 'system' | 'value' | 'availability' | 'engine' | 'forecast' | 'backtest' | 'behavior' | 'power' | 'data'
-/** M.O.N.K.E.: what the engine is saying and how well it has done. Tuning: what you can change, and the method behind it. */
-export const READOUT: Sub[] = ['overview', 'system', 'forecast', 'backtest', 'behavior', 'data']
-export const TUNING: Sub[] = ['value', 'power', 'availability', 'engine']
+import { READOUT, TUNING, type Sub } from './modelTabs'
 const LABEL: Record<Sub, string> = {
   overview: 'Overview',
   system: 'Wiring',
@@ -528,10 +527,12 @@ r      = n / (n + ${RESULTS_PRIOR_GAMES})   results only; roster r = 1
 c      = Σ (w_k / Σw) · r · z_k
 margin = c · sd(PPG)          pts/wk vs avg
 power  = 100 · Φ(margin / (σ√2))`}</Code>
-      <p className="mt-2 text-[12px] leading-relaxed text-ff-muted">
-        Components are z-scored across the <N>{analysis.teams.length}</N> teams, so only weight shares matter; one with no data yet drops out. Results shrink toward avg by
-        games played; roster strength doesn&apos;t. <N>50</N> = an avg team. Bars show regressed z, clipped at <N>±2.5</N>.
-      </p>
+      <div className="mt-2">
+        <Footnote label="How the weights become a score">
+          Components are z-scored across the <N>{analysis.teams.length}</N> teams, so only weight shares matter; one with no data yet drops out. Results shrink toward avg by
+          games played; roster strength doesn&apos;t. <N>50</N> = an avg team. Bars show regressed z, clipped at <N>±2.5</N>.
+        </Footnote>
+      </div>
     </Panel>
   )
 
@@ -567,9 +568,7 @@ power  = 100 · Φ(margin / (σ√2))`}</Code>
         <Panel title="Rankings at these weights" pad={false} actions={changed ? <span className="num">{moved} teams moved</span> : <span>defaults</span>}>
           <Table rows={analysis.power} rowKey={(p) => p.rosterId} columns={columns} defaultSort="rk" defaultDesc rowClass={(p) => cx(p.rosterId === analysis.myRosterId && 'ff-mine')} />
         </Panel>
-        <Disclosure from="md" summary="How the weights become a score">
-          {method}
-        </Disclosure>
+        {method}
       </div>
     </div>
   )
@@ -599,7 +598,7 @@ const AvailabilityTab = ({ data, analysis }: { data: LeagueData; analysis: Analy
   )
   const totalLost = adjusted.reduce((a, r) => a + r.c.lost, 0)
   const totalGained = adjusted.reduce((a, r) => a + r.c.gained, 0)
-  const owner = (id: string) => (analysis.rosteredBy[id] === analysis.myRosterId ? <span className="text-ff-accent">you</span> : analysis.teamById[analysis.rosteredBy[id]]?.name)
+  const owner = (id: string) => (analysis.rosteredBy[id] === analysis.myRosterId ? <span className="text-ff-accent">{YOU}</span> : analysis.teamById[analysis.rosteredBy[id]]?.name)
 
   const pricing = (
     <>
@@ -947,7 +946,7 @@ const DataTab = ({ data, analysis, reload }: { data: LeagueData; analysis: Analy
       <Panel title="Cache">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="max-w-xl text-[12.5px] text-ff-muted">
-            Cached in this browser under <code className="font-mono text-ff-text2">ff:v3:*</code>. Clearing refetches everything above.
+            Cached in this browser (IndexedDB). Clearing refetches everything above.
           </p>
           <Button
             onClick={() => {

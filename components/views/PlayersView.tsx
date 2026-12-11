@@ -8,12 +8,15 @@ import { useFantasy } from '../FantasyContext'
 import PlayerName from '../PlayerName'
 import { ShowMore } from './ShowMore'
 import { AvailabilityChip } from '../AvailabilityChip'
+import { availabilityText } from '../../lib/labels'
 import { useAvailability } from '../useAvailability'
-import { clearsLabel, filterPlayers, POS_FILTERS, type Availability, type OwnFilter, type PosFilter } from '../../lib/availability'
+import { filterPlayers, POS_FILTERS, type Availability, type OwnFilter, type PosFilter } from '../../lib/availability'
 import { Badge, FadeStrip, Num, PageHeader, Panel, Reasons, Segmented, Sparkline, Table, compact, cx, fmt, fmtSigned, pct, signedPct, PlayerAvatar, usePhone, useXl, type Column } from '../ui'
 
 type Basis = 'ahead' | 'todate'
 const PAGE = 60
+/** The standing's tone, under the name on a phone; another team's name stays plain. */
+const OWNER_TONE: Record<Availability['kind'], string | undefined> = { mine: 'text-ff-accent', team: undefined, waivers: 'text-ff-warn', fa: 'text-ff-pos' }
 
 /**
  * A note worth reading without a click: he is back from injury, covering for an injured starter, likely out,
@@ -85,16 +88,7 @@ const PlayersView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysi
 
   const teamName = (r: number) => teamById[r]?.name
   // On a phone the standing rides under the name, in words; wider screens give it a column of its own.
-  const ownerText = (a: Availability) =>
-    a.kind === 'mine' ? (
-      <span className="text-ff-accent">your team</span>
-    ) : a.kind === 'team' ? (
-      teamName(a.rosterId)
-    ) : a.kind === 'waivers' ? (
-      <span className="text-ff-warn">on waivers, {clearsLabel(a.clears)}</span>
-    ) : (
-      <span className="text-ff-pos">free agent</span>
-    )
+  const ownerText = (a: Availability) => <span className={OWNER_TONE[a.kind]}>{availabilityText(a, teamName)}</span>
   const owner = (id: string) => (phone ? ownerText(status(id)) : undefined)
   const availCol: Column<string> = {
     key: 'own',
