@@ -212,7 +212,7 @@ const SwipeSheet = forwardRef<
   // whose origin is then the document's.
   useLayoutEffect(() => {
     if (!aligned) return
-    return lockScroll()
+    return lockScroll(true)
   }, [aligned])
 
   // Mount just off screen, then spring in: the same travel a swipe makes. Under reduced motion it is in place at once

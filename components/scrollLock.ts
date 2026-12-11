@@ -84,11 +84,13 @@ const unlock = (h: Held) => {
 }
 
 /** Hold the page still. Returns the release, which is safe to call more than once. */
-export const lockScroll = () => {
+export const lockScroll = (freezeIt = false) => {
   if (typeof document === 'undefined') return () => {}
   if (holders++ === 0) {
     const root = appRoot()
-    if (root && screenFitNow()?.aligned) held = freeze(root)
+    // Only a sheet that runs under Safari's toolbar needs the page frozen at its origin; anything else (the drawer, a
+    // side sheet) just holds it, so opening one never moves the page or the toolbar.
+    if (freezeIt && root && screenFitNow()?.aligned) held = freeze(root)
     else {
       held = { kind: 'hidden', overflow: document.body.style.overflow }
       document.body.style.overflow = 'hidden'
