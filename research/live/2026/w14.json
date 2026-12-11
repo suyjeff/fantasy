@@ -1,0 +1,355 @@
+{
+ "season": "2026",
+ "week": 14,
+ "loggedAt": "2026-12-11T09:54:38.929Z",
+ "leagues": [
+  {
+   "id": "1398004152843419648",
+   "name": "NYC Fantasy Football",
+   "sigma": 22.03,
+   "games": [
+    {
+     "a": 1,
+     "b": 8,
+     "nameA": "Madagascar Cookies",
+     "nameB": "Wasian invasion",
+     "monke": {
+      "muA": 101.29,
+      "muB": 91.41,
+      "pA": 0.624
+     },
+     "sleeper": {
+      "projA": 98.56,
+      "projB": 66.79,
+      "pA": 0.846
+     },
+     "kickedOff": {
+      "a": 2,
+      "b": 0
+     }
+    },
+    {
+     "a": 2,
+     "b": 7,
+     "nameA": "chode",
+     "nameB": "matyyice",
+     "monke": {
+      "muA": 117.99,
+      "muB": 105.91,
+      "pA": 0.651
+     },
+     "sleeper": {
+      "projA": 120.59,
+      "projB": 109.34,
+      "pA": 0.641
+     },
+     "kickedOff": {
+      "a": 0,
+      "b": 1
+     }
+    },
+    {
+     "a": 3,
+     "b": 6,
+     "nameA": "bababanik",
+     "nameB": "Emillionaires",
+     "monke": {
+      "muA": 103.89,
+      "muB": 95.34,
+      "pA": 0.608
+     },
+     "sleeper": {
+      "projA": 111.56,
+      "projB": 98.56,
+      "pA": 0.662
+     },
+     "kickedOff": {
+      "a": 0,
+      "b": 1
+     }
+    },
+    {
+     "a": 4,
+     "b": 10,
+     "nameA": "visheshshah00",
+     "nameB": "joshuagans",
+     "monke": {
+      "muA": 81.77,
+      "muB": 112.83,
+      "pA": 0.159
+     },
+     "sleeper": {
+      "projA": 90.64,
+      "projB": 119.11,
+      "pA": 0.18
+     },
+     "kickedOff": {
+      "a": 1,
+      "b": 2
+     }
+    },
+    {
+     "a": 5,
+     "b": 9,
+     "nameA": "Show me your TDs",
+     "nameB": "vinnyk1122",
+     "monke": {
+      "muA": 113.22,
+      "muB": 92.83,
+      "pA": 0.744
+     },
+     "sleeper": {
+      "projA": 115.32,
+      "projB": 98.01,
+      "pA": 0.711
+     },
+     "kickedOff": {
+      "a": 0,
+      "b": 2
+     }
+    }
+   ],
+   "odds": {
+    "1": {
+     "playoffs": 0,
+     "title": 0,
+     "clinch": "out"
+    },
+    "2": {
+     "playoffs": 0.88,
+     "title": 0.112,
+     "clinch": null
+    },
+    "3": {
+     "playoffs": 1,
+     "title": 0.31,
+     "clinch": "in"
+    },
+    "4": {
+     "playoffs": 0,
+     "title": 0,
+     "clinch": "out"
+    },
+    "5": {
+     "playoffs": 1,
+     "title": 0.178,
+     "clinch": "in"
+    },
+    "6": {
+     "playoffs": 1,
+     "title": 0.068,
+     "clinch": "in"
+    },
+    "7": {
+     "playoffs": 1,
+     "title": 0.215,
+     "clinch": "in"
+    },
+    "8": {
+     "playoffs": 0.565,
+     "title": 0.041,
+     "clinch": null
+    },
+    "9": {
+     "playoffs": 0,
+     "title": 0,
+     "clinch": "out"
+    },
+    "10": {
+     "playoffs": 0.556,
+     "title": 0.078,
+     "clinch": null
+    }
+   }
+  },
+  {
+   "id": "1383663532456833024",
+   "name": "Monke Football League (MFL)",
+   "sigma": 21.53,
+   "games": [
+    {
+     "a": 1,
+     "b": 9,
+     "nameA": "Madagascar Cookies",
+     "nameB": "lildeesh",
+     "monke": {
+      "muA": 102.03,
+      "muB": 104.37,
+      "pA": 0.469
+     },
+     "sleeper": {
+      "projA": 105.81,
+      "projB": 106.1,
+      "pA": 0.496
+     },
+     "kickedOff": {
+      "a": 0,
+      "b": 0
+     }
+    },
+    {
+     "a": 2,
+     "b": 6,
+     "nameA": "Gibby & Bibby",
+     "nameB": "Monketonio Brown",
+     "monke": {
+      "muA": 100.83,
+      "muB": 125.05,
+      "pA": 0.213
+     },
+     "sleeper": {
+      "projA": 111.07,
+      "projB": 128.38,
+      "pA": 0.285
+     },
+     "kickedOff": {
+      "a": 1,
+      "b": 1
+     }
+    },
+    {
+     "a": 3,
+     "b": 4,
+     "nameA": "Longshanksv5",
+     "nameB": "Kisma Nuts",
+     "monke": {
+      "muA": 94.77,
+      "muB": 108.21,
+      "pA": 0.33
+     },
+     "sleeper": {
+      "projA": 94.13,
+      "projB": 117.83,
+      "pA": 0.218
+     },
+     "kickedOff": {
+      "a": 0,
+      "b": 0
+     }
+    },
+    {
+     "a": 5,
+     "b": 12,
+     "nameA": " ",
+     "nameB": "sirthatsfoul",
+     "monke": {
+      "muA": 91.72,
+      "muB": 95.09,
+      "pA": 0.456
+     },
+     "sleeper": {
+      "projA": 99.68,
+      "projB": 96.26,
+      "pA": 0.545
+     },
+     "kickedOff": {
+      "a": 3,
+      "b": 1
+     }
+    },
+    {
+     "a": 7,
+     "b": 8,
+     "nameA": "BBG Tee Baggin The League",
+     "nameB": "FUCK THE BEARS FUCK",
+     "monke": {
+      "muA": 97.8,
+      "muB": 90.87,
+      "pA": 0.59
+     },
+     "sleeper": {
+      "projA": 102.15,
+      "projB": 96.52,
+      "pA": 0.573
+     },
+     "kickedOff": {
+      "a": 1,
+      "b": 0
+     }
+    },
+    {
+     "a": 10,
+     "b": 11,
+     "nameA": "Mind Goblins",
+     "nameB": "Crank Hog FC ",
+     "monke": {
+      "muA": 85.16,
+      "muB": 90.18,
+      "pA": 0.435
+     },
+     "sleeper": {
+      "projA": 86.81,
+      "projB": 93.29,
+      "pA": 0.416
+     },
+     "kickedOff": {
+      "a": 0,
+      "b": 1
+     }
+    }
+   ],
+   "odds": {
+    "1": {
+     "playoffs": 0,
+     "title": 0,
+     "clinch": "out"
+    },
+    "2": {
+     "playoffs": 1,
+     "title": 0.246,
+     "clinch": "in"
+    },
+    "3": {
+     "playoffs": 0.165,
+     "title": 0.018,
+     "clinch": null
+    },
+    "4": {
+     "playoffs": 1,
+     "title": 0.129,
+     "clinch": null
+    },
+    "5": {
+     "playoffs": 0.011,
+     "title": 0.001,
+     "clinch": null
+    },
+    "6": {
+     "playoffs": 1,
+     "title": 0.236,
+     "clinch": null
+    },
+    "7": {
+     "playoffs": 0.824,
+     "title": 0.075,
+     "clinch": null
+    },
+    "8": {
+     "playoffs": 1,
+     "title": 0.111,
+     "clinch": "in"
+    },
+    "9": {
+     "playoffs": 1,
+     "title": 0.184,
+     "clinch": "in"
+    },
+    "10": {
+     "playoffs": 0,
+     "title": 0,
+     "clinch": "out"
+    },
+    "11": {
+     "playoffs": 0,
+     "title": 0,
+     "clinch": "out"
+    },
+    "12": {
+     "playoffs": 0,
+     "title": 0,
+     "clinch": null
+    }
+   }
+  }
+ ]
+}
