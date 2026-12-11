@@ -1,5 +1,5 @@
 import React from 'react'
-import { FREE_AGENT } from '../lib/labels'
+import { FREE_AGENT, PICKUP } from '../lib/labels'
 import { bestFreeAgent as bestFreeAgentIn } from '../lib/moves'
 import type { LeagueData } from '../lib/useLeagueData'
 import { useFantasy } from './FantasyContext'
@@ -29,14 +29,14 @@ const FreeAgentPick = ({ eligible, week, size = 22, avatar = true }: { eligible:
 
 export default FreeAgentPick
 
-/** Just the name, for a tight row: "Surname FA". */
+/** Just the name, for a tight row: "Surname pickup" ("FA" already means no NFL team in a player's team slot). */
 export const FreeAgentName = ({ eligible, week }: { eligible: string[]; week?: number | null }) => {
   const { data } = useFantasy()
   const id = useFreeAgent(eligible, week)
-  if (!id) return <>waiver pickup</>
+  if (!id) return <>waiver {PICKUP}</>
   return (
     <>
-      {data.players[id]?.name} <span className="font-mono text-[10px] text-ff-pos">FA</span>
+      {data.players[id]?.name} <span className="font-mono text-[10px] text-ff-pos">{PICKUP}</span>
     </>
   )
 }
