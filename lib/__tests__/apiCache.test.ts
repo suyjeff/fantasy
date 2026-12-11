@@ -1,0 +1,94 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { CacheScope } from '../sleeper'
+
+// lib/sleeper's cache: what a stale scope serves, when a refetch counts as a change, and one request for two readers.
+describe('the API cache', () => {
+  let mod: typeof import('../sleeper')
+  let calls: string[]
+  let body: unknown
+  const scope = (stale = false): CacheScope => ({ stale, usedStale: false, changed: false })
+  beforeEach(async () => {
+    vi.resetModules()
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-10T12:00:00Z'))
+    calls = []
+    body = { season: '2026', week: 14 }
+    vi.stubGlobal('fetch', async (url: string) => {
+      calls.push(url)
+      return { ok: true, text: async () => JSON.stringify(body) }
+    })
+    mod = await import('../sleeper')
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+  })
+
+  it('serves a copy within its time, and an old one only to a stale scope', async () => {
+    await mod.getState()
+    await mod.getState()
+    expect(calls).toHaveLength(1)
+    vi.setSystemTime(new Date('2026-12-10T13:00:00Z'))
+    const s = scope(true)
+    await mod.getState(s)
+    expect(calls).toHaveLength(1)
+    expect(s.usedStale).toBe(true)
+    await mod.getState()
+    expect(calls).toHaveLength(2)
+  })
+
+  it("flags a change on the reading scope only when a response's fingerprint moves", async () => {
+    const first = scope()
+    await mod.getState(first)
+    expect(first.changed).toBe(true)
+    vi.setSystemTime(new Date('2026-12-10T13:00:00Z'))
+    const same = scope()
+    await mod.getState(same)
+    expect(calls).toHaveLength(2)
+    expect(same.changed).toBe(false)
+    vi.setSystemTime(new Date('2026-12-10T14:00:00Z'))
+    body = { season: '2026', week: 15 }
+    const moved = scope()
+    const other = scope()
+    expect((await mod.getState(moved)).week).toBe(15)
+    expect(moved.changed).toBe(true)
+    expect(other.changed).toBe(false)
+  })
+
+  it('flags a change for every scope waiting on the same request', async () => {
+    const a = scope()
+    const b = scope()
+    await Promise.all([mod.getState(a), mod.getState(b)])
+    expect(calls).toHaveLength(1)
+    expect(a.changed && b.changed).toBe(true)
+  })
+
+  it('carries the scope through a two-step request (the draft board)', async () => {
+    vi.stubGlobal('fetch', async (url: string) => {
+      calls.push(url)
+      const out = url.endsWith('/drafts') ? [{ draft_id: 'D', status: 'complete', type: 'snake', start_time: 1 }] : [{ player_id: 'p1', pick_no: 1 }]
+      return { ok: true, text: async () => JSON.stringify(out) }
+    })
+    await mod.getDraftBoard('L')
+    vi.setSystemTime(new Date('2026-12-12T12:00:00Z'))
+    const s = scope(true)
+    expect((await mod.getDraftBoard('L', s))?.rank).toEqual({ p1: 1 })
+    expect(calls).toHaveLength(2)
+    expect(s.usedStale).toBe(true)
+  })
+
+  it('makes one request for two readings of one payload at once', async () => {
+    body = { p1: { pts_ppr: 10, rec: 5 } }
+    const [scored, lines] = await Promise.all([mod.getScoredProjections('L', '2026', 14, { rec: 1 }), mod.getWeekStatLines('2026', 14)])
+    expect(calls).toHaveLength(1)
+    expect(scored).toEqual({ p1: 5 })
+    expect(Object.keys(lines)).toEqual(['p1'])
+  })
+
+  it('reads nothing back after a clear', async () => {
+    await mod.getState()
+    mod.clearFantasyCache()
+    await mod.getState()
+    expect(calls).toHaveLength(2)
+  })
+})

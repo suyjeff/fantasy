@@ -5,17 +5,17 @@ import { ContextNotes } from './ContextNotes'
 import { useFantasy } from './FantasyContext'
 import LinesBlock from './LinesBlock'
 import PlayerNews from './PlayerNews'
-import TeamName from './TeamName'
 import { SheetBody, SheetContent, SheetFooter, SheetHeader, SheetSection, useSheet } from './Sheet'
 import { TradeIcon } from './icons'
 import { useTradeDock } from './TradeDock'
 import { tradeForIdeas } from '../lib/search'
 import { AskGm } from './assistant/AsgmButtons'
-import { Badge, PlayerAvatar, PosTag, Pts, ScoreDelta, ScoreState, Stat, ago, cx, fmt, fmtSigned, isOut, pct } from './ui'
+import { PlayerAvatar, PosTag, Pts, ScoreDelta, ScoreState, Stat, cx, fmt, fmtSigned, isOut, pct } from './ui'
 import { useSlate } from './useSlate'
 import { boxParts, useWeekNow, type PlayerWeek } from './useWeekNow'
 import { useAvailability } from './useAvailability'
-import { AvailabilityChip } from './AvailabilityChip'
+import { AvailabilityChip, InjuryChip } from './AvailabilityChip'
+import { injuryLabel } from '../lib/labels'
 
 /**
  * His game this week once it has kicked off, apart from what was expected of him: the score in solid ink with its
@@ -163,24 +163,18 @@ const PlayerSheet = ({ id }: { id: string }) => {
     <SheetContent>
         <>
           <SheetHeader
-          lead={<PlayerAvatar id={id} player={p} size={56} />}
-          eyebrow={
-            <>
-              <PosTag pos={p.pos} />
-              <span>{p.team ?? 'FA'}</span>
-              {p.injury && <Badge tone={out ? 'neg' : 'warn'}>{p.injury}</Badge>}
-              {ctx?.byes.length ? <span>bye wk {ctx.byes.join(', ')}</span> : null}
-            </>
-          }
-          title={p.name}
-          sub={
-            <>
-              {/* Where he stands, first: free to add, a waiver claim, yours, or another team's (by name, with its badge). */}
-              {owner != null && owner !== analysis.myRosterId ? <TeamName id={owner} size={14} /> : <AvailabilityChip a={standing} />}
-              {p.newsAt ? <span>· news {ago(p.newsAt)} ago</span> : null}
-            </>
-          }
-        />
+            lead={<PlayerAvatar id={id} player={p} fill />}
+            eyebrow={
+              <>
+                <PosTag pos={p.pos} />
+                <span>{p.team ?? 'FA'}</span>
+                {p.injury && <InjuryChip status={p.injury} />}
+                {ctx?.byes.length ? <span>bye wk {ctx.byes.join(', ')}</span> : null}
+              </>
+            }
+            title={p.name}
+            sub={<AvailabilityChip a={standing} />}
+          />
 
           <SheetBody>
             {thisWeek && thisWeek.kind !== 'proj' && <ThisWeek week={slate.week} w={thisWeek} pos={p.pos} loaded={now.hasLines} />}
@@ -218,7 +212,7 @@ const PlayerSheet = ({ id }: { id: string }) => {
               const fringe = standing.kind === 'mine' && ((market ?? 0) < 2.5 || (out && (market ?? 0) < 5))
               const claim = (standing.kind === 'fa' || standing.kind === 'waivers') && (market ?? 0) > 0.5
               if (!fringe && !claim) return null
-              const why = fringe ? (out ? `${p.injury}: hold him or move on?` : `${fmtSigned(market ?? 0, 1)} value, on the edge of your roster`) : `${fmtSigned(market, 1)} value, ${standing.kind === 'waivers' ? 'on waivers' : 'free to add'}`
+              const why = fringe ? (out ? `${injuryLabel(p.injury ?? '')}: hold him or move on?` : `${fmtSigned(market ?? 0, 1)} value, on the edge of your roster`) : `${fmtSigned(market, 1)} value, ${standing.kind === 'waivers' ? 'on waivers' : 'free to add'}`
               const prompt = fringe
                 ? `Keep, trade or drop ${p.name}? He's ${fmt(perWeek)} pts/wk ahead, ${market != null ? `${fmtSigned(market, 1)} value` : 'no value read'}${p.injury ? `, ${p.injury}` : ''}.`
                 : `Is ${p.name} worth a claim, and who would I drop for him? He's ${fmt(perWeek)} pts/wk ahead, ${fmtSigned(market, 1)} value.`
@@ -233,13 +227,14 @@ const PlayerSheet = ({ id }: { id: string }) => {
               <AdjustControl id={id} />
             </section>
 
+            {/* What has been reported on him, when ESPN has anything: nothing shows otherwise. */}
+            <PlayerNews id={id} max={3} section />
+
             {chart.weeks.length > 0 && (
               <SheetSection title="By week" aside="scored vs projected">
                 <ProjectionChart weeks={chart.weeks} actual={chart.actual} projected={chart.projected} labels={chart.labels} highlight={data.playoffWeeks} height={190} />
               </SheetSection>
             )}
-
-            <PlayerNews id={id} max={3} section />
 
             {ctx?.notes.length ? (
               <SheetSection title="Context">

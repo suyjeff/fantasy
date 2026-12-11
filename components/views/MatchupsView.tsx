@@ -4,6 +4,8 @@ import { providerName } from '../../lib/useLeagueData'
 import { OddsBar, decidedBy, useMatchups, winText, type MatchupRead } from '../matchup'
 import TeamName from '../TeamName'
 import { Badge, Empty, Panel, Pts, RowCover, Segmented, cx } from '../ui'
+import { Footnote } from '../Footnote'
+import { CLOSE } from '../../lib/labels'
 
 type View = 'list' | 'grid'
 
@@ -44,7 +46,7 @@ const Row = ({ m, mine, surname, open }: { m: MatchupRead; mine: boolean; surnam
         {side('b')}
         {(m.close || by) && (
           <div className="flex items-center gap-1.5 text-[11px] text-ff-muted">
-            {m.close && <Badge tone="warn">close</Badge>}
+            {m.close && <Badge tone="warn">{CLOSE}</Badge>}
             <span className="truncate">{by ? (m.deciders.length ? `Hinges on ${by}` : by) : ''}</span>
           </div>
         )}
@@ -68,7 +70,7 @@ const Row = ({ m, mine, surname, open }: { m: MatchupRead; mine: boolean; surnam
           <TeamName id={m.b.rosterId} size={20} reverse className="text-[13px]" />
         </span>
         <span className="hidden min-w-0 items-center gap-1.5 truncate pl-2 text-[11.5px] text-ff-muted lg:flex">
-          {m.close && <Badge tone="warn">close</Badge>}
+          {m.close && <Badge tone="warn">{CLOSE}</Badge>}
           <span className="truncate">{by ? (m.deciders.length ? `Hinges on ${by}` : by) : ''}</span>
         </span>
       </div>
@@ -102,7 +104,7 @@ const Card = ({ m, mine, surname, open }: { m: MatchupRead; mine: boolean; surna
       <OddsBar p={m.p} height="h-1" />
       {line('b')}
       <div className="flex min-h-[18px] items-center gap-1.5 text-[11px] text-ff-muted">
-        {m.close && <Badge tone="warn">close</Badge>}
+        {m.close && <Badge tone="warn">{CLOSE}</Badge>}
         <span className="truncate">{by ? (m.deciders.length ? `Hinges on ${by}` : by) : ''}</span>
       </div>
     </li>
@@ -185,7 +187,7 @@ const MatchupsView = () => {
           ))}
         </ul>
       )}
-      <p className="border-t border-ff-line px-3 py-2 text-[11.5px] text-ff-muted">{mine ? 'Yours first, then the closest games.' : 'Closest games first.'}</p>
+      <Footnote inset label="Order">{mine ? 'Yours first, then the closest games.' : 'Closest games first.'}</Footnote>
     </Panel>
   )
 }

@@ -28,9 +28,10 @@ import {
   luckNote,
   pct,
 } from '../ui'
-import { Disclosure } from '../Disclosure'
+import { Footnote } from '../Footnote'
 import RosterTable, { type Basis } from './RosterTable'
 import { ChevronIcon } from '../icons'
+import { MineTag } from '../AvailabilityChip'
 
 // Phones get a page per section, so the team's summary (figures, scout) is a page of its own there.
 // Wide screens show it above the tabs, and a link to the phone-only page lands on the roster.
@@ -118,7 +119,7 @@ const TeamPage = ({ data, analysis, rosterId, page, onPage, onTeam }: Omit<Teams
           <span className="inline-flex items-center gap-2">
             <Avatar src={team.avatar} name={team.name} size={20} />
             {team.name}
-            {rosterId === myRosterId && <Badge tone="accent">you</Badge>}
+            {rosterId === myRosterId && <MineTag short />}
           </span>
         }
         actions={stacked ? undefined : switcher}
@@ -207,10 +208,11 @@ const TeamPage = ({ data, analysis, rosterId, page, onPage, onTeam }: Omit<Teams
             {chartWeeks.length > 0 && (
               <div className="border-b border-ff-line px-2 pb-2 pt-3">
                 <ProjectionChart weeks={chartWeeks} actual={chartWeeks.map((w) => scored[w] ?? null)} projected={chartWeeks.map((w) => expected[w] ?? ahead[w] ?? null)} />
-                {/* On a phone the explainer folds away so the chart and the table share the screen. */}
-                <Disclosure from="md" summary="How projected is figured" className="text-[11px] leading-snug text-ff-muted md:mt-1.5 md:px-1">
-                  Projected is the best lineup on pre-game projections, times how well this manager sets lineups. A bye or empty slot left in shows as a miss. Dashed weeks are ahead.
-                </Disclosure>
+                <div className="mt-1.5 px-1">
+                  <Footnote label="How projected is figured">
+                    Projected is the best lineup on pre-game projections, times how well this manager sets lineups. A bye or empty slot left in shows as a miss. Dashed weeks are ahead.
+                  </Footnote>
+                </div>
               </div>
             )}
             <Table

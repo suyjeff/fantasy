@@ -98,15 +98,33 @@ const readSeen = (key: string) => {
 // Made room for if storage is full: a mark that fails to stick opens the reveal again on every load.
 const writeSeen = (key: string) => writeStored(key, String(Date.now()))
 
-/** The time, read again every `ms` while `on`: for a banner's countdown, so only the banner re-renders. */
-export const useNow = (ms = 30000, on = true) => {
+/**
+ * The time, read again every `ms` while `on` and the page is in view (and as it comes back into view): for a banner's
+ * countdown, so only the banner re-renders. `align` ticks on the turn of each minute instead, so a minute countdown
+ * moves with the clock.
+ */
+export const useNow = (ms = 30000, on = true, align = false) => {
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
     if (!on) return
-    setNow(Date.now())
-    const id = window.setInterval(() => setNow(Date.now()), ms)
-    return () => window.clearInterval(id)
-  }, [ms, on])
+    let id = 0
+    const tick = () => {
+      setNow(Date.now())
+      arm()
+    }
+    const arm = () => {
+      window.clearTimeout(id)
+      if (document.visibilityState === 'hidden') return
+      id = window.setTimeout(tick, align ? 60_000 - (Date.now() % 60_000) + 50 : ms)
+    }
+    const wake = () => (document.visibilityState === 'visible' ? tick() : window.clearTimeout(id))
+    tick()
+    document.addEventListener('visibilitychange', wake)
+    return () => {
+      window.clearTimeout(id)
+      document.removeEventListener('visibilitychange', wake)
+    }
+  }, [ms, on, align])
   return now
 }
 

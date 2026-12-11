@@ -70,21 +70,21 @@ export const useHourTick = () => {
  * Where to watch each NFL game of a week, from ESPN's public scoreboard, with the score and clock once it starts. It
  * is a nicety: if the request fails or is blocked, games simply show no network. Each reading carries when it was
  * fetched (`at`), so a reader can tell a feed that has gone quiet from one that is current (lib/gameTime).
- * Cached for 45 seconds in memory and this tab’s session storage, and read again each time a sheet opens or `tick`
- * (useLiveTick) moves.
+ * Cached for `ttl` (45 seconds by default) in memory and this tab’s session storage, and read again each time a sheet
+ * opens or `tick` (useLiveTick) moves.
  */
-export const useBroadcasts = (season: string, week: number | null, tick = 0) => {
+export const useBroadcasts = (season: string, week: number | null, tick = 0, ttl = TTL) => {
   const key = `ff:espn:${season}:${week}`
   const [data, setData] = useState<Record<string, Broadcast>>(() => memory.get(key)?.data ?? {})
   useEffect(() => {
     if (week == null) return
     const hit = memory.get(key)
-    if (hit && Date.now() - hit.at < TTL) return setData(hit.data)
+    if (hit && Date.now() - hit.at < ttl) return setData(hit.data)
     try {
       const raw = window.sessionStorage.getItem(key)
       if (raw) {
         const saved = JSON.parse(raw) as { at: number; data: Record<string, Broadcast> }
-        if (Date.now() - saved.at < TTL) {
+        if (Date.now() - saved.at < ttl) {
           memory.set(key, saved)
           return setData(saved.data)
         }
@@ -119,6 +119,6 @@ export const useBroadcasts = (season: string, week: number | null, tick = 0) => 
     return () => {
       live = false
     }
-  }, [key, season, week, tick])
+  }, [key, season, week, tick, ttl])
   return data
 }

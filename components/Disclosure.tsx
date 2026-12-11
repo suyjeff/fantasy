@@ -6,7 +6,8 @@ import { ChevronIcon } from './icons'
  * One closed-by-default disclosure for the working and small print behind a page: the part you read once, not
  * each visit. `from="md"` keeps the content plainly on screen from md up and folds it only on phones, where a
  * screen of explanation under the data pushes the data away. `inset` is for use inside a Panel (a top rule, no
- * frame). `className` styles the content, wherever it renders.
+ * frame). `className` styles the content, wherever it renders. A note of small print under a table or chart is a
+ * Footnote (components/Footnote), not this.
  */
 export const Disclosure = ({
   summary,

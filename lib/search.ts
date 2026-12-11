@@ -11,7 +11,7 @@ import type { LeagueData } from './useLeagueData'
 
 // Keyed on the market-value table, which keeps its identity across composite
 // weight changes (see withWeights) but is rebuilt whenever prices can move.
-const cache = new WeakMap<Record<string, number>, Map<string, { ideas: TradeIdea[]; ms: number }>>()
+const cache = new WeakMap<Record<string, number>, Map<string, Searched>>()
 
 export const tradeBase = (data: LeagueData, analysis: Analysis, rosterId: number | null = analysis.myRosterId) => {
   const me = rosterId != null ? analysis.teamById[rosterId] : null
@@ -36,14 +36,27 @@ export const tradeBase = (data: LeagueData, analysis: Analysis, rosterId: number
   }
 }
 
-export const searchTrades = (data: LeagueData, analysis: Analysis, config: Partial<TradeConfig> = {}) => {
-  // The full effective config, so callers that spell out a default share the entry.
+type Searched = { ideas: TradeIdea[]; ms: number }
+
+/** The full effective config and its key, so callers that spell out a default share the entry. */
+const configKey = (config: Partial<TradeConfig>) => {
   const full: TradeConfig = { ...DEFAULT_TRADE_CONFIG, ...SUGGESTED_TRADE_CONFIG, ...config }
-  const key = JSON.stringify(full)
+  return { full, key: JSON.stringify(full) }
+}
+const DEFAULT_KEY = configKey({})
+
+/**
+ * The trade search for this analysis and config, run once and shared. `cachedOnly` answers only from what has been
+ * run already (undefined when it has not), so a view can tell whether it must wait.
+ */
+export function searchTrades(data: LeagueData, analysis: Analysis, config: Partial<TradeConfig> | undefined, opts: { cachedOnly: true }): Searched | undefined
+export function searchTrades(data: LeagueData, analysis: Analysis, config?: Partial<TradeConfig>, opts?: { cachedOnly?: false }): Searched
+export function searchTrades(data: LeagueData, analysis: Analysis, config: Partial<TradeConfig> = {}, opts: { cachedOnly?: boolean } = {}): Searched | undefined {
+  const { full, key } = Object.keys(config).length ? configKey(config) : DEFAULT_KEY
   let byConfig = cache.get(analysis.market)
   if (!byConfig) cache.set(analysis.market, (byConfig = new Map()))
   const hit = byConfig.get(key)
-  if (hit) return hit
+  if (hit || opts.cachedOnly) return hit
   const base = tradeBase(data, analysis)
   if (!base) return { ideas: [] as TradeIdea[], ms: 0 }
   const others = analysis.teams.filter((t) => t.rosterId !== analysis.myRosterId).map((t) => ({ rosterId: t.rosterId, players: t.players }))

@@ -154,7 +154,10 @@ export const FantasyHead = ({ title }: { title: string }) => (
     {/* The default theme's top bar, until the chosen theme is known (useTheme then sets its own tag). */}
     <meta key="theme-dark" name="theme-color" content="#111114" media="(prefers-color-scheme: dark)" />
     <meta key="theme-light" name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
-    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    {/* The football mark: SVG where the browser takes it, a 32px PNG where not, and a 180px one for a home screen. */}
+    <link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png" />
+    <link rel="icon" href="/favicon.svg" sizes="any" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     {/* A plain link to the app unfurls to the weekly Power Rank card; a shared ranking's own link has its own (workers/grades). */}
     <meta key="og:type" property="og:type" content="website" />
     <meta key="og:site_name" property="og:site_name" content="sujeff.com / Fantasy" />

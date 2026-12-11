@@ -3,7 +3,8 @@ import PlayoffOddsLink from '../PlayoffOddsLink'
 import type { Analysis } from '../../lib/analysis'
 import type { SlateGame, SlatePlayer } from '../../lib/slate'
 import { providerName, type LeagueData } from '../../lib/useLeagueData'
-import { Disclosure } from '../Disclosure'
+import { Footnote } from '../Footnote'
+import { BIGGEST_GAME } from '../../lib/labels'
 import { contextReasons } from '../ContextNotes'
 import { useFantasy } from '../FantasyContext'
 import PlayerName from '../PlayerName'
@@ -13,7 +14,7 @@ import { boxScore, type WeekNow } from '../useWeekNow'
 import { ManagerTag, RangeBar, dayOf, odds, pts } from '../slateBits'
 import {
   Avatar,
-  Badge,
+  Chip,
   Empty,
   GridFill,
   Meter,
@@ -151,7 +152,7 @@ const GameCard = ({
       }
       actions={
         <span className="flex items-center gap-2">
-          {involved && <Badge tone="accent">your biggest game</Badge>}
+          {involved && <Chip tone="accent">{BIGGEST_GAME}</Chip>}
           {g.final || g.live ? <ScoreState kind={g.final ? 'final' : 'live'} clock={now.clockOf(g)} /> : <span>{dayOf(g.date)}</span>}
         </span>
       }
@@ -494,9 +495,9 @@ const SlateView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysis:
     </Panel>
   ) : null
 
-  // What the columns on the game cards mean: a line to read once, so a phone keeps it behind a disclosure.
+  // What the columns on the game cards mean: a line to read once (Footnote cuts it to two lines until opened).
   const legend = (
-    <p className="text-[11.5px] leading-relaxed text-ff-muted">
+    <p>
       Win odds: how far a player&apos;s game can move his team&apos;s chances this week. Playoffs: the same for playoff odds. Once a game is final, both show what it did. Numbers
       beside teams are projected points.
     </p>
@@ -613,9 +614,7 @@ const SlateView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysis:
               )}
             </div>
           ))}
-          <Disclosure from="md" summary="What the columns mean">
-            {legend}
-          </Disclosure>
+          <Footnote label="What the columns mean">{legend}</Footnote>
         </TabSection>
 
         <TabSection id="managers" active={tab === 'managers'}>

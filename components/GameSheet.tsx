@@ -2,9 +2,10 @@ import React from 'react'
 import type { SlateGame, SlatePlayer } from '../lib/slate'
 import { useFantasy } from './FantasyContext'
 import PlayerName from './PlayerName'
-import { SheetBody, SheetClose, SheetContent, SheetHeader, SheetSection, useSheet } from './Sheet'
+import { SheetBody, SheetClose, SheetContent, SheetEyebrow, SheetHeader, SheetSection, useSheet } from './Sheet'
 import { ManagerTag, RangeBar, dayOf, pts } from './slateBits'
-import { BOX_LINE, Badge, ScoreState, WeekScore, cx, fmt } from './ui'
+import { BOX_LINE, Chip, Img, ScoreState, WeekScore, cx, fmt } from './ui'
+import { BIGGEST_GAME } from '../lib/labels'
 import { useSlate } from './useSlate'
 import { boxScore, type WeekNow, useWeekNow } from './useWeekNow'
 import { useBroadcasts } from './useBroadcasts'
@@ -79,9 +80,9 @@ const GameSheet = ({ gameKey }: { gameKey: string }) => {
             <span className="flex-1" style={{ background: teamColor(g.away) }} />
             <span className="flex-1" style={{ background: teamColor(g.home) }} />
           </div>
-          <header className="flex items-start gap-3 px-4 pb-3 pt-3">
+          <header className="flex items-start gap-3 px-4 pb-3 pt-4">
             <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-center gap-1.5 font-mono text-[11px] text-ff-muted">
+              <SheetEyebrow>
                 {g.final || g.live ? <ScoreState kind={g.final ? 'final' : 'live'} clock={now.clockOf(g)} /> : <span>{dayOf(g.date)}</span>}
                 {cast?.networks.length ? (
                   <>
@@ -91,8 +92,8 @@ const GameSheet = ({ gameKey }: { gameKey: string }) => {
                     </span>
                   </>
                 ) : null}
-                {mine?.games[0]?.key === g.key && <Badge tone="accent">your biggest game</Badge>}
-              </div>
+                {mine?.games[0]?.key === g.key && <Chip tone="accent">{BIGGEST_GAME}</Chip>}
+              </SheetEyebrow>
             </div>
             <SheetClose />
           </header>
@@ -101,7 +102,7 @@ const GameSheet = ({ gameKey }: { gameKey: string }) => {
               <React.Fragment key={t}>
                 {i === 1 && <span className="font-mono text-[12px] text-ff-muted">@</span>}
                 <span className={cx('flex min-w-0 items-center gap-2.5', i === 1 && 'flex-row-reverse text-right')}>
-                  <img src={teamLogo(t)} alt="" width={40} height={40} className="h-10 w-10 shrink-0 object-contain" loading="lazy" />
+                  <Img bare src={teamLogo(t)} alt="" size={40} />
                   <span className="min-w-0 leading-tight">
                     <span className="block font-mono text-[20px] font-semibold tracking-[-0.01em] text-ff-text">{t}</span>
                     {played ? (

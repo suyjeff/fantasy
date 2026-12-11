@@ -282,10 +282,35 @@ html.ff-page body {
  * screen of figures into a field of speckles. Scoped to the app so the other
  * pages keep their type.
  */
+/* FF Percent: Plex Mono's "%" alone (U+25), at 80%, in place of Chivo's smudged one. */
+@font-face {
+  font-family: 'FF Percent';
+  font-style: normal;
+  font-weight: 100 450;
+  font-display: swap;
+  size-adjust: 80%;
+  unicode-range: U+25;
+  src: url('../node_modules/@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-400-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'FF Percent';
+  font-style: normal;
+  font-weight: 451 900;
+  font-display: swap;
+  size-adjust: 80%;
+  unicode-range: U+25;
+  src: url('../node_modules/@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-500-normal.woff2') format('woff2');
+}
 .ff .font-mono,
 .ff .num,
 .ff .ff-label {
-  font-family: 'Chivo Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
+  font-family: 'FF Percent', 'Chivo Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
+}
+
+/* No ligatures ("@thejeffanator", not "thejeﬀanator"); preflight's font-feature-settings: inherit carries it into form controls. */
+.ff {
+  font-feature-settings: 'liga' 0, 'clig' 0;
+  font-variant-ligatures: no-common-ligatures;
 }
 
 /* Numbers align in columns and read as data. */
@@ -2719,6 +2744,13 @@ html[data-asgm-dock] {
   outline: 2px solid rgb(var(--ff-text));
   outline-offset: 2px;
 }
+/* The preview (PreviewCard): the top rule's gold drawn as the whole hairline, all four sides alike, and no rule. */
+.ff .ff-po.is-preview {
+  --ff-po-edge: rgb(var(--ff-gold));
+  background:
+    radial-gradient(rgb(var(--ff-text) / 0.07) 1px, transparent 1.3px) -6px -6px / 12px 12px,
+    rgb(var(--ff-raised));
+}
 /* Crowned: the gold runs into the ground. */
 .ff .ff-po.is-crowned {
   background:
@@ -2797,14 +2829,13 @@ html[data-asgm-dock] {
   color: rgb(var(--ff-gold-ink));
 }
 /* ---- Sidebar card stack (components/playoffs/SideCards.tsx) ----
- * The front card sits on the foot; each card behind steps up --ff-stack-peek, 5% narrower and dimmer, so its top edge
- * shows above. Pointed at, or with keyboard focus inside, the stack fans upward over the section list so the cards
- * behind can be read and picked; it covers the list rather than pushing it, so nothing else moves. A swipe drags the
- * front card by --dx and draws the next one forward by the same share, --p. Each card's depth is --d. Every change is
- * a transition, so one reversed mid-flight turns around where it is; with reduced motion only opacity moves. */
+ * Each card behind (depth --d) steps up --ff-stack-peek, narrower and dimmer, and lifts --ff-stack-lift more on hover or
+ * focus; a swipe drags the front card by --dx and draws the next forward by --p. Reduced motion moves only opacity. */
 .ff .ff-stack {
   --ff-stack-peek: 10px;
-  --ff-stack-fan: 56px;
+  --ff-stack-lift: 4px;
+  /* Past the 240ms travel token on purpose: a lift this small at travel speed reads as a twitch. */
+  --ff-stack-lift-dur: 360ms;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   padding-top: calc(var(--ff-stack-peek) * var(--back, 0));
@@ -2856,15 +2887,16 @@ html[data-asgm-dock] {
 .ff .ff-stack[data-drag] [data-face] button.ff-rv-banner:active {
   background-image: radial-gradient(rgb(var(--ff-text) / 0.07) 1px, transparent 1.3px);
 }
-/* Fanned out, the cards behind are read at full strength. */
+/* Pointed at or tabbed into, the cards behind lift a step: a few px more edge, never their face. */
+.ff .ff-stack-card {
+  translate: 0 0;
+}
 .ff .ff-stack:not([data-drag]):has(:focus-visible) .ff-stack-card:not([data-d='0']) {
-  --e: 0;
-  transform: translate3d(0, calc(var(--d) * var(--ff-stack-fan) * -1), 0) scale(calc(1 - var(--d) * 0.02));
+  translate: 0 calc(var(--d) * var(--ff-stack-lift) * -1);
 }
 @media (hover: hover) and (pointer: fine) {
   .ff .ff-stack:not([data-drag]):hover .ff-stack-card:not([data-d='0']) {
-    --e: 0;
-    transform: translate3d(0, calc(var(--d) * var(--ff-stack-fan) * -1), 0) scale(calc(1 - var(--d) * 0.02));
+    translate: 0 calc(var(--d) * var(--ff-stack-lift) * -1);
   }
   /* A card behind under the pointer darkens its edge as the front card does under it. */
   .ff .ff-stack-card:has(> .ff-stack-pick:hover) .ff-rv-banner {
@@ -2903,6 +2935,7 @@ html[data-asgm-dock] {
   .ff .ff-stack-card {
     transition:
       transform var(--ff-dur-travel) var(--ff-ease-drawer),
+      translate var(--ff-stack-lift-dur) var(--ff-ease-drawer),
       opacity var(--ff-dur-panel) var(--ff-ease-out);
   }
   .ff .ff-stack-card::after {

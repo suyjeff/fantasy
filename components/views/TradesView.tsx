@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
+import { FREE_AGENT, YOU } from '../../lib/labels'
 import type { Analysis } from '../../lib/analysis'
 import { ideaKey } from '../../lib/grades'
 import { searchTrades, tradeBase } from '../../lib/search'
@@ -7,25 +8,27 @@ import type { LeagueData } from '../../lib/useLeagueData'
 import { ContextNotes, PlayoffSchedule, contextReasons } from '../ContextNotes'
 import PlayerName from '../PlayerName'
 import TeamName from '../TeamName'
-import TradeCard from '../TradeCard'
+import TradeCard, { TRADE_VIEWS, TradeRow, TradeRowHead, type TradeView } from '../TradeCard'
 import { useTradeDock } from '../TradeDock'
 import CompareView from '../TradeCompare'
 import { useCompare } from '../useCompare'
 import { ChevronIcon, TradeIcon } from '../icons'
+import { MineTag } from '../AvailabilityChip'
 import { Callout } from '../Callout'
 import { ShowMore } from './ShowMore'
-import { Disclosure } from '../Disclosure'
+import { Footnote } from '../Footnote'
 import { sharingOn } from '../../lib/sharedGrades'
 import { useFantasy, useTradeRead } from '../FantasyContext'
 import {
   Avatar,
-  Badge,
   Button,
+  Dropdown,
   Empty,
   Meter,
   Num,
   PageHeader,
   Panel,
+  PhoneBarActions,
   Reasons,
   Segmented,
   Select,
@@ -59,12 +62,18 @@ const TradesView = ({
   analysis,
   sub,
   onSub,
+  view: savedView,
+  onView,
 }: {
   data: LeagueData
   analysis: Analysis
   sub: string | null
   onSub: (s: string, opts?: { replace?: boolean }) => void
+  /** How much each suggested trade shows (a saved preference). */
+  view?: TradeView
+  onView: (v: TradeView) => void
 }) => {
+  const view: TradeView = TRADE_VIEWS.some((x) => x.key === savedView) ? savedView! : 'players'
   const tab: Sub = SUBS.includes(sub as Sub) ? (sub as Sub) : 'suggested'
   const dock = useTradeDock()
   const compare = useCompare()
@@ -87,7 +96,8 @@ const TradesView = ({
   const [minTheirGain, setMinTheirGain] = useState(DEFAULT_TRADE_CONFIG.minTheirGain)
   const [maxValueAsk, setMaxValueAsk] = useState(DEFAULT_TRADE_CONFIG.maxValueAsk)
   const [showFilters, setShowFilters] = useState(false)
-  const step = phone ? 5 : 10
+  // Summary rows are a line each, so a batch of them is longer.
+  const step = view === 'summary' ? (phone ? 15 : 25) : phone ? 5 : 10
   const [visible, setVisible] = useState(step)
   // On a phone the deal filters share one panel behind a single button.
   const [moreOpen, setMoreOpen] = useState(false)
@@ -145,6 +155,12 @@ const TradesView = ({
     if (balanced && !out.has(balanced)) out.set(balanced, 'Most even')
     return out
   }, [search.ideas])
+  // The deals on screen, each with its key and tag, for either view.
+  const page = shown.slice(0, visible).map((versions, i) => ({
+    key: `${versions[0].partnerId}:${versions[0].get.join('+')}`,
+    versions,
+    tag: versions.map((x) => tags.get(x)).find((t) => t && !(i === 0 && t === SORT_TAG[sort])),
+  }))
 
   // What the grades changed, in a sentence: whose odds moved, and what is off the table.
   // The teams that sentence names, so their cards can carry the mark.
@@ -349,6 +365,47 @@ const TradesView = ({
         ))}
     </Select>
   )
+  // How much each deal shows: the filter row's last control wide, the top bar's on a phone. The view in use names itself.
+  const viewSeg = (
+    <Segmented<TradeView>
+      label="Trade view"
+      value={view}
+      onChange={onView}
+      options={TRADE_VIEWS.map(({ key, label, sub, Icon }) => ({
+        key,
+        title: `${label}: ${sub}`,
+        label: (
+          <span className="inline-flex items-center gap-1.5">
+            <Icon size={13} />
+            <span className={key === view ? undefined : 'sr-only'}>{label}</span>
+          </span>
+        ),
+      }))}
+    />
+  )
+  const viewMenu = (
+    <Dropdown
+      label="Trade view"
+      value={view}
+      onChange={(v) => onView(v as TradeView)}
+      options={TRADE_VIEWS.map((x) => ({ value: x.key, label: x.label, sub: x.sub }))}
+      // The menu hangs from the top bar (the root left unpositioned), at its right edge, and wraps rather than run off a
+      // 320px screen.
+      className="!static flex h-full"
+      buttonClassName="h-full"
+      menuClassName="left-auto right-3 w-max !min-w-0 max-w-[calc(100%-1.5rem)] [&_.whitespace-nowrap]:whitespace-normal"
+      renderButton={(cur, open) => {
+        const Icon = TRADE_VIEWS.find((x) => x.key === view)!.Icon
+        return (
+          <span className={cx('flex h-full items-center border-l border-ff-line px-3 text-ff-text2', open && 'bg-ff-raised text-ff-text')}>
+            <Icon size={16} />
+            <span className="sr-only">{cur?.label}</span>
+          </span>
+        )
+      }}
+    />
+  )
+
   // What your grades have taught the odds. A phone reads the deals first and this after them.
   const gradeNote =
     grades.lessons.n === 0 ? (
@@ -420,8 +477,10 @@ const TradesView = ({
                     Limits
                     {limitsChanged && <span className="h-1.5 w-1.5  bg-ff-warn" />}
                   </Button>
+                  <div className="ms-auto">{viewSeg}</div>
                 </>
               )}
+              {phone && <PhoneBarActions>{viewMenu}</PhoneBarActions>}
               {phone && (
                 <Button size="md" variant={moreOpen ? 'primary' : 'outline'} onClick={() => setMoreOpen((o) => !o)} aria-expanded={moreOpen}>
                   Filters
@@ -457,28 +516,31 @@ const TradesView = ({
               <>
                 {/* Two across only where each card gets the room it is laid out for (its send and get side by side), by
                     the page's own width rather than the window's: one column beside a docked Assistant GM. */}
-                <div className="ff-grid-gap grid grid-cols-1 lg:grid-cols-[repeat(auto-fill,minmax(min(100%,500px),1fr))]">
-                  {shown.slice(0, visible).map((versions, i) => (
-                    <TradeCard
-                      key={`${versions[0].partnerId}:${versions[0].get.join('+')}`}
-                      versions={versions}
-                      data={data}
-                      analysis={analysis}
-                      tag={versions.map((x) => tags.get(x)).find((t) => t && !(i === 0 && t === SORT_TAG[sort]))}
-                      gradeMoved={movedOdds.get(versions[0].partnerId)}
-                      onBuild={openInBuilder}
-                    />
-                  ))}
-                </div>
+                {view === 'summary' ? (
+                  <div className="border border-ff-line bg-ff-panel">
+                    <TradeRowHead />
+                    <ul className="divide-y divide-ff-line">
+                      {page.map(({ key, versions, tag }) => (
+                        <TradeRow key={key} versions={versions} tag={tag} data={data} analysis={analysis} gradeMoved={movedOdds.get(versions[0].partnerId)} onBuild={openInBuilder} />
+                      ))}
+                    </ul>
+                  </div>
+                ) : (
+                  <div className="ff-grid-gap grid grid-cols-1 lg:grid-cols-[repeat(auto-fill,minmax(min(100%,500px),1fr))]">
+                    {page.map(({ key, versions, tag }) => (
+                      <TradeCard key={key} versions={versions} tag={tag} data={data} analysis={analysis} gradeMoved={movedOdds.get(versions[0].partnerId)} onBuild={openInBuilder} view={view} />
+                    ))}
+                  </div>
+                )}
                 {shown.length > visible && (
-                  <ShowMore step={step} left={shown.length - visible} onMore={() => setVisible((v) => v + step)} rows=":scope > *" />
+                  <ShowMore step={step} left={shown.length - visible} onMore={() => setVisible((v) => v + step)} rows={view === 'summary' ? 'li' : ':scope > *'} />
                 )}
               </>
             )}
             {phone && gradeNote}
-            <Disclosure from="md" summary="How deals are found" className="text-[11.5px] leading-relaxed text-ff-muted">
+            <Footnote label="How deals are found">
               Every one-for-one that helps you, grown into bigger deals only when an added piece helps. Numbers are points a week added to each side's best lineup, injuries counted. The side taking more players drops its weakest.
-            </Disclosure>
+            </Footnote>
         </TabSection>
 
         <TabSection id="compare" active={tab === 'compare'}>
@@ -514,7 +576,7 @@ const TradesView = ({
               defaultSort="add"
               empty="Nobody outside your roster beats your starters."
               columns={[
-                { key: 'p', label: 'Player', sticky: true, render: (t) => <PlayerName player={players[t.id]} id={t.id} sub={t.ownerId == null ? <span className="text-ff-pos">free agent</span> : <TeamName id={t.ownerId} avatar={false} />} /> },
+                { key: 'p', label: 'Player', sticky: true, render: (t) => <PlayerName player={players[t.id]} id={t.id} sub={t.ownerId == null ? <span className="text-ff-pos">{FREE_AGENT}</span> : <TeamName id={t.ownerId} avatar={false} />} /> },
                 { key: 'slot', label: 'Starts at', hideBelow: 'sm', render: (t) => <span className="font-mono text-[11.5px] text-ff-text2">{t.slot ?? '—'}</span> },
                 { key: 'add', label: 'Adds', align: 'right', title: 'Points a week he adds to your best lineup', sort: (t) => t.add, render: (t) => <Num value={t.add} digits={2} signed /> },
                 { key: 'cost', label: 'They lose', align: 'right', hideBelow: 'sm', title: 'Points a week his team loses without him', sort: (t) => t.ownerCost, render: (t) => (t.ownerId == null ? <span className="text-ff-muted">–</span> : <Num value={t.ownerCost} digits={2} />) },
@@ -571,7 +633,7 @@ const TradesView = ({
                       <span className="flex items-center gap-2">
                         <Avatar src={t.avatar} name={t.name} size={20} />
                         <span className={cx('max-w-[150px] truncate', t.rosterId === myRosterId && 'font-medium')}>{t.name}</span>
-                        {t.rosterId === myRosterId && <Badge tone="accent">you</Badge>}
+                        {t.rosterId === myRosterId && <MineTag short />}
                       </span>
                     ),
                   },
@@ -598,8 +660,8 @@ const TradesView = ({
               <SlotGrid analysis={analysis} />
             )}
             {needsView === 'position' ? (
-              <Disclosure from="md" inset summary="How to read this" className="space-y-2 text-[11.5px] leading-[1.5] text-ff-muted md:border-t md:border-ff-line md:px-3 md:py-2.5">
-                <p className="max-w-[78ch]">
+              <Footnote inset label="How to read this" className="space-y-1.5">
+                <p>
                   Each cell is the points a week an avg starter at that position would add to the team, after its flex and the waiver wire. Zero means covered. The bigger the number, the more that team should pay.
                 </p>
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5" aria-label="Legend">
@@ -617,9 +679,11 @@ const TradesView = ({
                     <span>(near the league&apos;s largest, {fmt(maxNeed)}/wk)</span>
                   </span>
                 </div>
-              </Disclosure>
+              </Footnote>
             ) : (
-              <p className="border-t border-ff-line px-3 py-2 text-[11.5px] text-ff-muted">Points a week each slot scores against the league avg. Blue above, red below.</p>
+              <Footnote inset label="How to read this">
+                Points a week each slot scores against the league avg. Blue above, red below.
+              </Footnote>
             )}
           </Panel>
 
@@ -630,7 +694,7 @@ const TradesView = ({
                   <div className="flex min-w-0 items-center gap-2">
                     <Avatar src={c.team.avatar} name={c.team.name} size={20} />
                     <span className={cx('min-w-0 flex-1 truncate text-[13px] text-ff-text', c.mine && 'font-medium')}>{c.team.name}</span>
-                    {c.mine ? <Badge tone="accent">you</Badge> : <span className="num text-[11px] text-ff-muted">{fmt(c.lineup)}/wk</span>}
+                    {c.mine ? <MineTag short /> : <span className="num text-[11px] text-ff-muted">{fmt(c.lineup)}/wk</span>}
                   </div>
                   <div className="flex flex-wrap items-center gap-1.5">
                     {c.holes.length ? (
@@ -673,9 +737,9 @@ const TradesView = ({
               ))}
               <GridFill n={needCards.length} wide="xl" />
             </div>
-            <Disclosure from="md" inset summary="What holes mean" className="px-3 py-2 text-[11.5px] text-ff-muted md:border-t md:border-ff-line">
+            <Footnote inset label="What holes mean">
               A hole is a position where an avg starter adds half a point a week or more; red marks the league&apos;s biggest. Strongest is the slot furthest above the league avg.
-            </Disclosure>
+            </Footnote>
           </Panel>
           </div>
         </TabSection>
@@ -714,7 +778,7 @@ const TradesView = ({
                   label: 'Player',
                   sticky: true,
                   render: (r) => (
-                    <PlayerName player={players[r.id]} id={r.id} sub={r.owner == null ? <span className="text-ff-pos">free agent</span> : r.owner === myRosterId ? <span className="text-ff-accent">you</span> : <TeamName id={r.owner} avatar={false} />} />
+                    <PlayerName player={players[r.id]} id={r.id} sub={r.owner == null ? <span className="text-ff-pos">{FREE_AGENT}</span> : r.owner === myRosterId ? <span className="text-ff-accent">{YOU}</span> : <TeamName id={r.owner} avatar={false} />} />
                   ),
                 },
                 { key: 'play', label: 'Plays', align: 'right', sort: (r) => data.context[r.id]?.play ?? 1, render: (r) => pct(data.context[r.id]?.play) },

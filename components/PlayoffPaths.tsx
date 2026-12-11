@@ -180,7 +180,7 @@ const PlayoffPaths = () => {
 
   const header = (
     <SheetHeader
-      lead={team ? <Avatar src={team.avatar} name={team.name} size={40} /> : undefined}
+      lead={team ? <Avatar src={team.avatar} name={team.name} fill /> : undefined}
       title="Your playoff paths"
       sub={nPlayoff ? <span>Top {nPlayoff} of {analysis.teams.length} make it</span> : undefined}
     />

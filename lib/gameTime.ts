@@ -68,3 +68,34 @@ export const gameIsLive = (g: Game | undefined, feed: FeedState | FeedReading | 
   if (f) return f === 'in'
   return sleeperLive(g) && !longPastByCalendar(g?.date, now)
 }
+
+const EASTERN = 'America/New_York'
+
+/** The UTC offset of a time zone at an instant, in ms (Eastern daylight time is −4h). */
+const zoneOffset = (at: number, timeZone: string) => {
+  const parts = new Intl.DateTimeFormat('en-US', { timeZone, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric' }).formatToParts(new Date(at))
+  const get = (t: string) => Number(parts.find((p) => p.type === t)?.value ?? 0)
+  return Date.UTC(get('year'), get('month') - 1, get('day'), get('hour'), get('minute'), get('second')) - Math.floor(at / 1000) * 1000
+}
+
+/** The instant a wall-clock time happens in a time zone, Eastern by default (DST-safe: the offset is read at the instant itself). */
+export const zonedInstant = (y: number, m: number, d: number, hour: number, minute = 0, timeZone = EASTERN): Date => {
+  const wall = Date.UTC(y, m - 1, d, hour, minute)
+  let at = wall - zoneOffset(wall, timeZone)
+  // Across a DST change the first guess can be an hour out; once more settles it.
+  at = wall - zoneOffset(at, timeZone)
+  return new Date(at)
+}
+
+/**
+ * Time left, split for display: [3, 'd'], [4, 'h'], [12, 'm'] (leading zero units dropped), and an ISO duration for
+ * <time>. Minutes round up, so it reads 1m to the end.
+ */
+export const countdown = (ms: number) => {
+  const total = Math.max(0, Math.ceil(ms / 60_000))
+  const d = Math.floor(total / 1440)
+  const h = Math.floor((total % 1440) / 60)
+  const m = total % 60
+  const parts: [number, 'd' | 'h' | 'm'][] = d ? [[d, 'd'], [h, 'h'], [m, 'm']] : h ? [[h, 'h'], [m, 'm']] : [[m, 'm']]
+  return { parts, iso: `P${d ? `${d}D` : ''}T${h}H${m}M` }
+}

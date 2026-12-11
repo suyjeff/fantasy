@@ -32,19 +32,7 @@ describe('storage within its quota', () => {
   })
   afterEach(() => vi.unstubAllGlobals())
 
-  it('keeps the cache inside its budget, dropping the oldest first', () => {
-    for (let i = 0; i < 8; i++) expect(mod.writeCached(`ff:v3:week${i}`, entry(1000 + i, 600_000))).toBe(true)
-    let cache = 0
-    for (let i = 0; i < store.length; i++) {
-      const k = store.key(i)!
-      cache += k.length + store.getItem(k)!.length
-    }
-    expect(cache).toBeLessThanOrEqual(mod.CACHE_BUDGET)
-    expect(store.getItem('ff:v3:week0')).toBeNull()
-    expect(store.getItem('ff:v3:week7')).not.toBeNull()
-  })
-
-  it('makes room for a mark that must stick when a cache from before the budget filled storage', () => {
+  it('makes room for a mark that must stick by dropping the cache an older page left there', () => {
     // Filled to the brim before this page kept a budget.
     for (let i = 0; i < 9; i++) store.setItem(`ff:v3:week${i}`, entry(1000 + i, 550_000))
     let used = 0
@@ -53,25 +41,6 @@ describe('storage within its quota', () => {
     expect(() => store.setItem('ff:reveal:L:2026:7', '1')).toThrow()
     expect(mod.writeStored('ff:reveal:L:2026:7', '1')).toBe(true)
     expect(store.getItem('ff:reveal:L:2026:7')).toBe('1')
-    expect(store.getItem('ff:v3:week0')).toBeNull()
-    expect(store.getItem('ff:v3:week8')).not.toBeNull()
-  })
-
-  it('brings an overfull cache back under on load, never touching settings', () => {
-    store.setItem('ff:prefs', '{"onboarded":true}')
-    for (let i = 0; i < 8; i++) store.setItem(`ff:v3:week${i}`, entry(1000 + i, 550_000))
-    mod.trimCache()
-    expect(store.getItem('ff:prefs')).toBe('{"onboarded":true}')
-    let cache = 0
-    for (let i = 0; i < store.length; i++) {
-      const k = store.key(i)!
-      if (k.startsWith('ff:v3:')) cache += k.length + store.getItem(k)!.length
-    }
-    expect(cache).toBeLessThanOrEqual(mod.CACHE_BUDGET)
-  })
-
-  it('does not keep a response bigger than the whole budget', () => {
-    expect(mod.writeCached('ff:v3:huge', entry(1, mod.CACHE_BUDGET))).toBe(false)
-    expect(store.getItem('ff:v3:huge')).toBeNull()
+    for (let i = 0; i < store.length; i++) expect(store.key(i)).not.toMatch(/^ff:v\d+:/)
   })
 })

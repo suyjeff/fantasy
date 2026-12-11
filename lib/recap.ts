@@ -7,7 +7,7 @@ import { addCounts, finishSim, simulateCounts, winProb, type Forecast, type SimC
 import { optimalLineup, type LineupPlayer, type Slot } from './lineup'
 import { activeParts, buildTeamSeasons, buildTeamWeeks, computePower, type PowerWeights, type TeamSeason, type TeamWeek } from './power'
 import type { ScheduleGame } from './context'
-import { longPastByCalendar } from './gameTime'
+import { countdown, longPastByCalendar, zonedInstant } from './gameTime'
 import { chance } from './format'
 import type { PlayerMap, SleeperMatchup } from './types'
 
@@ -484,22 +484,6 @@ export const weeksBefore = (matchupsByWeek: Record<number, SleeperMatchup[]>, we
 /** The reveal's clock: every gate is read in US Eastern time, wherever the viewer is. */
 export const REVEAL_TZ = 'America/New_York'
 
-/** The UTC offset of a time zone at an instant, in ms (Eastern daylight time is −4h). */
-const zoneOffset = (at: number, timeZone: string) => {
-  const parts = new Intl.DateTimeFormat('en-US', { timeZone, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric' }).formatToParts(new Date(at))
-  const get = (t: string) => Number(parts.find((p) => p.type === t)?.value ?? 0)
-  return Date.UTC(get('year'), get('month') - 1, get('day'), get('hour'), get('minute'), get('second')) - Math.floor(at / 1000) * 1000
-}
-
-/** The instant a wall-clock time happens in a time zone (DST-safe: the offset is read at the instant itself). */
-export const zonedInstant = (y: number, m: number, d: number, hour: number, timeZone = REVEAL_TZ): Date => {
-  const wall = Date.UTC(y, m - 1, d, hour)
-  let at = wall - zoneOffset(wall, timeZone)
-  // Across a DST change the first guess can be an hour out; once more settles it.
-  at = wall - zoneOffset(at, timeZone)
-  return new Date(at)
-}
-
 /**
  * When a week's reveal unlocks: 6:00 AM Eastern on the Tuesday after the week's last game (the Monday night game), the
  * same instant for everyone. A week whose games ran past Monday unlocks at 6 AM Eastern the day after its last one.
@@ -523,16 +507,10 @@ export const dropsLabel = (gate: Date) => {
   return `${get('weekday')} ${get('hour')}${min && min !== '00' ? `:${min}` : ''} ${get('dayPeriod')} ET`
 }
 
-/** Time left to a gate, coarse: "in 2d 5h", "in 7h 29m", "in 12m", or null once it has passed. */
-export const countdown = (gate: Date, now: number) => {
+/** Time left to a gate, coarse (gameTime countdown's two largest units): "in 2d 5h", "in 7h 29m", "in 12m"; null once passed. */
+export const dropsIn = (gate: Date, now: number) => {
   const ms = gate.getTime() - now
-  if (ms <= 0) return null
-  const m = Math.ceil(ms / 60000)
-  const d = Math.floor(m / 1440)
-  const h = Math.floor((m % 1440) / 60)
-  if (d > 0) return `in ${d}d ${h}h`
-  if (h > 0) return `in ${h}h ${m % 60}m`
-  return `in ${m}m`
+  return ms > 0 ? `in ${countdown(ms).parts.slice(0, 2).map(([n, u]) => `${n}${u}`).join(' ')}` : null
 }
 
 /** A week has kicked off once any of its NFL games has started or finished by Sleeper's status, or points are on the board. */

@@ -7,6 +7,7 @@ import { opponentsByWeek, RESULTS_PRIOR_GAMES, type PowerWeights } from '../../l
 import type { LeagueData } from '../../lib/useLeagueData'
 import { DivergingStacks, Legend } from '../charts'
 import ModelExplainer, { type RankingModel } from '../ModelExplainer'
+import { Footnote } from '../Footnote'
 import { useFantasy } from '../FantasyContext'
 import TeamName from '../TeamName'
 import { Crown, PowerBanner, type RevealPending } from '../RevealBanner'
@@ -546,9 +547,9 @@ export const OddsGrid = ({ onTeam }: { onTeam?: (id: number) => void }) => {
           </tbody>
         </table>
       </div>
-      <p className="border-t border-ff-line px-3 py-2 text-[11.5px] leading-snug text-ff-muted">
+      <Footnote inset label="How to read the odds">
         <N>100%</N> and <N>0%</N> only once clinched. The rule after seed <N>{cut}</N> is the playoff line.
-      </p>
+      </Footnote>
     </Panel>
   )
 }

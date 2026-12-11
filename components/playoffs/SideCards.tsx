@@ -1,7 +1,7 @@
 // The sidebar's cards above your team: the power-rank card and the playoffs card, one stack. The front card sits on
 // the foot; the others peek out above it, each a little higher, narrower and dimmer. Pointing at the stack (or
-// tabbing into it) fans it out to read the ones behind; one picked, swiped or arrowed to comes to the front. Each can
-// be put away on its own. Also the Playoffs entry's flair in the section list.
+// tabbing into it) lifts the ones behind a few px, to say they are there; one picked, swiped or arrowed to comes to
+// the front. Each can be put away on its own. Also the Playoffs entry's flair in the section list.
 
 import React, { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { lastDoneRound, isUpset } from '../../lib/bracket'
@@ -206,7 +206,7 @@ export const SideStack = ({ cards, first }: { cards: StackCard[]; /** The card t
   const p = drag == null ? 0 : Math.min(1, Math.abs(drag) / (width() * COMMIT))
   return (
     // On the sidebar's 12px edge, as the search field above and the foot below; the cards behind step up into the top.
-    // A swiped card is clipped at the sidebar's sides; the fan rises freely over the list above.
+    // A swiped card is clipped at the sidebar's sides; the cards behind rise freely into the padding above.
     <div className="shrink-0 border-t border-ff-line p-3 [overflow-x:clip]">
       <div
         ref={stack}
@@ -245,7 +245,7 @@ export const SideStack = ({ cards, first }: { cards: StackCard[]; /** The card t
                 <Slot.Provider value={slot(c.key)}>{c.node}</Slot.Provider>
               </div>
               {d > 0 && !out && (
-                // The card behind as one control: press it (or tab to it, which fans the stack) to bring it forward.
+                // The card behind as one control: press it (or tab to it, which lifts the stack) to bring it forward.
                 <button type="button" tabIndex={d === 1 ? 0 : -1} aria-label={`Show the ${c.label.toLowerCase()} card`} onClick={() => bring(c.key)} className="ff-stack-pick" />
               )}
             </div>

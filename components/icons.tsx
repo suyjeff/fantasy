@@ -236,6 +236,28 @@ export const MoreIcon = ({ className, size = 14 }: { className?: string; size?: 
   </svg>
 )
 
+/** A card cut into one-line rows: the Trades page's Summary view. Framed like its two siblings, so it never reads as a menu's three bars. */
+export const RowsIcon = ({ className, size }: { className?: string; size?: number }) => (
+  <Svg className={className} size={size}>
+    <path d="M1.5 1.5h11v11h-11zM1.5 5.17h11M1.5 8.83h11" />
+  </Svg>
+)
+
+/** A card with two columns over a strip: the Trades page's Players view. */
+export const CardIcon = ({ className, size }: { className?: string; size?: number }) => (
+  <Svg className={className} size={size}>
+    <path d="M1.5 1.5h11v11h-11zM7 1.5v6M1.5 7.5h11" />
+  </Svg>
+)
+
+/** A card that runs on into bars: the Trades page's Breakdown view. */
+export const DetailIcon = ({ className, size }: { className?: string; size?: number }) => (
+  <Svg className={className} size={size}>
+    <path d="M1.5 1.5h11v11h-11zM1.5 5.5h11" />
+    <path d="M4 10.5v-2M6.5 10.5v-3M9 10.5v-1.5M11 10.5v-2.5" />
+  </Svg>
+)
+
 /** Dismiss: two hairlines crossed. */
 export const CloseIcon = ({ className, size = 14 }: { className?: string; size?: number }) => (
   <svg aria-hidden width={size} height={size} viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1" strokeLinecap="square" className={cx('shrink-0', className)}>

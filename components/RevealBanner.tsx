@@ -1,6 +1,6 @@
 import React, { useRef, useState, type CSSProperties } from 'react'
 import type { Analysis } from '../lib/analysis'
-import { countdown, dropsLabel, type Recap } from '../lib/recap'
+import { dropsIn, dropsLabel, type Recap } from '../lib/recap'
 import { byKeyboard, cx, motionMs } from './ui'
 import { ChevronIcon, CloseIcon } from './icons'
 import { useNow } from './useReveal'
@@ -134,7 +134,7 @@ const Drafting = ({ rulerOnly }: { /** Just the ruler: for the sidebar card, who
 export type RevealPending = { week: number; gate: Date }
 
 /** "Drops Tue 6 AM ET", and the time left while there is any. */
-const dropText = (pending: RevealPending, now: number) => ({ when: dropsLabel(pending.gate), left: countdown(pending.gate, now) })
+const dropText = (pending: RevealPending, now: number) => ({ when: dropsLabel(pending.gate), left: dropsIn(pending.gate, now) })
 
 /** The crown's box on the Power page's banner, with registration ticks at two corners. */
 const CrownBox = ({ outline }: { outline?: boolean }) => (

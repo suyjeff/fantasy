@@ -7,12 +7,15 @@ import type { SectionKey } from './Shell'
 import { acceptRead, type AcceptRead } from '../lib/behavior'
 import type { GradeRecord, Grades, Lessons } from '../lib/grades'
 import type { TradeIdea } from '../lib/trades'
+import type { PlayoffsShared } from './usePlayoffs'
 
 /** What every view reads: the raw league, the core analysis, and the models built on it. */
 export type FantasyCtx = {
   data: LeagueData
   analysis: Analysis
   models: Models
+  /** The playoffs, worked out once for the tree (components/usePlayoffs sharePlayoffs). */
+  playoffs: PlayoffsShared
   /** Your nudges to player projections (see lib/adjust). */
   adjust: { all: Adjustments; week: number | null; set: (id: string, a: Adjustment | null) => void }
   go: (section: SectionKey, sub?: string | null) => void

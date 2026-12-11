@@ -1,12 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect width="64" height="64" rx="12" fill="#18181b" />
-  <text
-    x="50%"
-    y="50%"
-    dominant-baseline="central"
-    text-anchor="middle"
-    font-size="42"
-    font-family="'Segoe UI Emoji', 'Apple Color Emoji', 'Noto Color Emoji', sans-serif"
-    fill="#f5f5f4"
-  >𝗃</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <rect width="32" height="32" fill="#3b2414"/>
+  <g transform="rotate(-45 16 16)">
+    <path fill="#f2c14e" fill-rule="evenodd" d="M2.59 16A16.02 16.02 0 0 1 29.41 16A16.02 16.02 0 0 1 2.59 16ZM4.43 16A14.52 14.52 0 0 1 27.57 16A14.52 14.52 0 0 1 4.43 16Z"/>
+    <path fill="none" stroke="#f2c14e" stroke-width="1.5" d="M11.5 16H20.5M13 14V18M16 14V18M19 14V18"/>
+  </g>
 </svg>

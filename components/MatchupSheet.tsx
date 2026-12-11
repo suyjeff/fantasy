@@ -2,8 +2,9 @@ import React from 'react'
 import { lastName } from '../lib/names'
 import { useFantasy } from './FantasyContext'
 import { Benches, Deciders, LineupDuel, decidedBy, useMatchups } from './matchup'
-import { SheetBody, SheetContent, SheetHeader, SheetSection, useSheet } from './Sheet'
-import { Avatar, Badge, odds, pct } from './ui'
+import { PairLead, SheetBody, SheetContent, SheetHeader, SheetSection, useSheet } from './Sheet'
+import { Avatar, Chip, ScoreState, odds, pct } from './ui'
+import { CLOSE_GAME } from '../lib/labels'
 import { ChevronIcon } from './icons'
 import { AskGm } from './assistant/AsgmButtons'
 import { MatchupPreview, playoffRoundOf } from './MatchupPreview'
@@ -27,23 +28,18 @@ const MatchupSheet = ({ week, a, b }: { week: number; a: number; b: number }) =>
   const surname = (id: string) => (data.players[id] ? lastName(data.players[id].name) : id)
   const header = (
     <SheetHeader
-      lead={
-        <span aria-hidden className="flex items-center gap-1">
-          <Avatar src={A?.avatar ?? null} name={A?.name ?? '?'} size={30} />
-          <span className="font-mono text-[9px] uppercase text-ff-muted">vs</span>
-          <Avatar src={B?.avatar ?? null} name={B?.name ?? '?'} size={30} />
-        </span>
-      }
+      lead={<PairLead a={<Avatar src={A?.avatar ?? null} name={A?.name ?? '?'} fill />} b={<Avatar src={B?.avatar ?? null} name={B?.name ?? '?'} fill />} />}
       eyebrow={
         <>
           {round && <span className="text-ff-accent">{round}</span>}
           <span>wk {week}</span>
-          {m?.close && <Badge tone="warn">close</Badge>}
+          {m?.close && <Chip tone="warn">{CLOSE_GAME}</Chip>}
+          {/* Final and live in the tag every game and bracket sheet uses; before and between, in words. */}
           {m &&
             (m.kindA === 'final' && m.kindB === 'final' ? (
-              <span className="text-ff-text2">final</span>
+              <ScoreState kind="final" />
             ) : m.kindA === 'live' || m.kindB === 'live' ? (
-              <span className="text-ff-pos">live</span>
+              <ScoreState kind="live" />
             ) : m.started ? (
               <span className="text-ff-text2">under way</span>
             ) : (

@@ -1,7 +1,7 @@
 import React from 'react'
 import { ELO, LINEUP_PRIOR_GAMES, SIM } from '../lib/forecast'
 import { RESULTS_PRIOR_GAMES } from '../lib/power'
-import { Disclosure } from './Disclosure'
+import { Footnote } from './Footnote'
 import { N } from './ui'
 
 export type RankingModel = 'forecast' | 'composite' | 'elo'
@@ -54,13 +54,12 @@ const TEXT: Record<RankingModel, { title: string; body: React.ReactNode }> = {
   },
 }
 
-/** A quiet "how this works" under a ranking: closed by default, there for the curious. */
+/** A quiet "how this works" under a ranking: its title and first line, the rest a chevron away. */
 const ModelExplainer = ({ model }: { model: RankingModel }) => (
-  // Sits on the panel above it: the overlap makes one hairline of the two borders.
-  <div className="-mt-px">
-    <Disclosure summary={TEXT[model].title} className="max-w-[72ch] space-y-2 text-[12.5px] leading-relaxed text-ff-text2">
+  <div className="pt-2">
+    <Footnote label={TEXT[model].title} lead className="space-y-2">
       {TEXT[model].body}
-    </Disclosure>
+    </Footnote>
   </div>
 )
 

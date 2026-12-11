@@ -266,21 +266,36 @@ export const SheetClose = () => {
   )
 }
 
+/** A sheet header's rows of tags and facts: every item one height, so a chip and a word sit level. */
+const TAG_ROW = 'flex min-h-5 flex-wrap items-center gap-x-2 gap-y-1 leading-5 text-ff-muted [&>*]:h-5 [&>*]:py-0'
+
+/** The mono line of facts over a sheet's title. */
+export const SheetEyebrow = ({ children }: { children: ReactNode }) => <div className={cx(TAG_ROW, 'font-mono text-[11px]')}>{children}</div>
+
 /**
- * The top of every sheet: a leading picture (portrait, logo, avatars), a small mono line of facts, the title, a
- * line under it, then back and close at the trailing edge.
+ * The top of every sheet: a square picture, then the facts, the title (wrapping, never cut) and a line of tags, with back
+ * and close at the trailing edge. The square's side is 29% of the header's width, 64 to 96px; the text is at least as tall.
  */
 export const SheetHeader = ({ lead, eyebrow, title, sub }: { lead?: ReactNode; eyebrow?: ReactNode; title: ReactNode; sub?: ReactNode }) => (
-  <header className="flex items-start gap-3 px-4 pb-3 pt-4">
-    {lead && <span className="shrink-0">{lead}</span>}
-    <div className="min-w-0 flex-1">
-      {eyebrow && <div className="flex flex-wrap items-center gap-1.5 font-mono text-[11px] text-ff-muted">{eyebrow}</div>}
-      {/* Wraps rather than truncates: the title is where a long name (a player, two managers) reads in full. */}
-      <h2 className="mt-0.5 text-balance text-[18px] font-medium leading-tight tracking-[-0.01em] text-ff-text [overflow-wrap:anywhere]">{title}</h2>
-      {sub && <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-[11.5px] text-ff-muted">{sub}</div>}
+  <header className="flex items-start gap-4 p-4 [--lead:clamp(64px,29cqi,96px)] [container-type:inline-size]">
+    {lead != null && <span className="flex aspect-square w-[var(--lead)] shrink-0 items-center justify-center">{lead}</span>}
+    <div className={cx('flex min-w-0 flex-1 items-start gap-2', lead != null && 'min-h-[var(--lead)]')}>
+      <div className="flex min-w-0 flex-1 flex-col gap-2 self-center">
+        {eyebrow && <SheetEyebrow>{eyebrow}</SheetEyebrow>}
+        <h2 className="text-pretty text-[20px] font-medium leading-[1.2] tracking-[-0.015em] text-ff-text hyphens-auto [overflow-wrap:anywhere]">{title}</h2>
+        {sub && <div className={cx(TAG_ROW, 'text-[12px]')}>{sub}</div>}
+      </div>
+      <SheetClose />
     </div>
-    <SheetClose />
   </header>
+)
+
+/** Two teams' pictures in one square, corner to corner: the lead of a matchup's sheet. Give each a filling picture. */
+export const PairLead = ({ a, b }: { a: ReactNode; b: ReactNode }) => (
+  <span aria-hidden className="relative block h-full w-full">
+    <span className="absolute left-0 top-0 h-[62%] w-[62%]">{a}</span>
+    <span className="absolute bottom-0 right-0 h-[62%] w-[62%] bg-ff-panel p-[2px]">{b}</span>
+  </span>
 )
 
 /**

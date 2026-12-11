@@ -10,7 +10,7 @@ import PlayerName from '../PlayerName'
 import { Badge, Button, Empty, N, Panel, Reasons, Stat, StatGrid, compact, cx, fmt, fmtSigned, usePhone, type Reason } from '../ui'
 import { Callout } from '../Callout'
 import { InsightMark } from '../InsightMark'
-import { Disclosure } from '../Disclosure'
+import { Footnote } from '../Footnote'
 import { AskGm } from '../assistant/AsgmButtons'
 import { ChevronIcon } from '../icons'
 
@@ -488,12 +488,12 @@ const WaiverMoves = ({
           Your best add is worth under <N>0.75</N> pts/wk. Bid the minimum or hold; FAAB buys the most right after injuries.
         </Callout>
       )}
-      <Disclosure from="md" summary="How gain and bids work" className="max-w-[75ch] text-[11.5px] leading-relaxed text-ff-muted">
+      <Footnote label="How gain and bids work">
         An upgrade&apos;s gain is your best lineup each week with him in and the drop out. A stream&apos;s is his projection this week
         over your weakest starter there. Bids weigh his worth to you against what this league pays for similar players
         {faab ? `, about $${Math.round(faab.rate)} per point a week${faab.rateN ? ` (from ${faab.rateN} bids this season)` : ' (a default until more bids land)'}` : ''}, and never go
         past $1 over the richest rival. Streams, stashes and handcuffs are long shots: bid the minimum.
-      </Disclosure>
+      </Footnote>
     </div>
   )
 }

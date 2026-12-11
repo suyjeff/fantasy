@@ -13,7 +13,7 @@
 //    in words a manager can act on.
 
 import { normName } from './names'
-import { cached, draftBoard, getState } from './sleeper'
+import { cached, draftBoard, getState, type CacheScope } from './sleeper'
 import type {
   DraftBoard,
   PlayerMap,
@@ -323,19 +323,24 @@ export const trimEspnWeek = (raw: EspnRawLeague, week: number): EspnWeek => ({
 const leagueUrl = (leagueId: string, season: string) => `${ESPN_API}/seasons/${season}/segments/0/leagues/${encodeURIComponent(leagueId)}`
 
 /** Settings, teams with rosters, members, the whole schedule's scores, status and the draft. */
-export const getEspnLeague = (leagueId: string, season: string) =>
-  cached(`espn:league:${leagueId}:${season}`, 10 * MINUTE, async () =>
-    trimEspnLeague(
-      (await espnFetch(
-        `${leagueUrl(leagueId, season)}?view=mSettings&view=mTeam&view=mRoster&view=mMatchup&view=mStatus&view=mDraftDetail`,
-        leagueId,
-        season,
-      )) as EspnRawLeague,
-    ),
+export const getEspnLeague = (leagueId: string, season: string, scope?: CacheScope | null) =>
+  cached(
+    `espn:league:${leagueId}:${season}`,
+    10 * MINUTE,
+    async () =>
+      trimEspnLeague(
+        (await espnFetch(
+          `${leagueUrl(leagueId, season)}?view=mSettings&view=mTeam&view=mRoster&view=mMatchup&view=mStatus&view=mDraftDetail`,
+          leagueId,
+          season,
+        )) as EspnRawLeague,
+      ),
+    true,
+    scope,
   )
 
 /** One week's lineups with each player's points, plus that week's moves. A finished week never changes. */
-export const getEspnWeek = (leagueId: string, season: string, week: number, isPast: boolean) =>
+export const getEspnWeek = (leagueId: string, season: string, week: number, isPast: boolean, scope?: CacheScope | null) =>
   cached(
     `espn:week:${leagueId}:${season}:${week}`,
     isPast ? 24 * HOUR : 5 * MINUTE,
@@ -349,6 +354,7 @@ export const getEspnWeek = (leagueId: string, season: string, week: number, isPa
         week,
       ),
     isPast,
+    scope,
   )
 
 export type NflSeasons = { current: string; previous: string | null }
@@ -373,13 +379,14 @@ export const findEspnLeague = async (
   leagueId: string,
   season: string | null | undefined,
   seasons: NflSeasons,
+  scope?: CacheScope | null,
 ): Promise<{ league: EspnLeague; season: string; fallback: boolean }> => {
-  if (season) return { league: await getEspnLeague(leagueId, season), season, fallback: false }
+  if (season) return { league: await getEspnLeague(leagueId, season, scope), season, fallback: false }
   try {
-    return { league: await getEspnLeague(leagueId, seasons.current), season: seasons.current, fallback: false }
+    return { league: await getEspnLeague(leagueId, seasons.current, scope), season: seasons.current, fallback: false }
   } catch (e) {
     if (!(e instanceof EspnError && e.kind === 'not-found') || !seasons.previous) throw e
-    return { league: await getEspnLeague(leagueId, seasons.previous), season: seasons.previous, fallback: true }
+    return { league: await getEspnLeague(leagueId, seasons.previous, scope), season: seasons.previous, fallback: true }
   }
 }
 
@@ -392,7 +399,7 @@ export type EspnNames = Record<number, { name: string; pos: number; team: number
  * to go on. A plain GET without ESPN's filter header (which would need a
  * preflight); like the rest of this file, its shape is unverified.
  */
-export const getEspnPlayerNames = (season: string) =>
+export const getEspnPlayerNames = (season: string, scope?: CacheScope | null) =>
   cached(
     `espn:players:${season}`,
     24 * HOUR,
@@ -404,6 +411,7 @@ export const getEspnPlayerNames = (season: string) =>
       return out
     },
     false,
+    scope,
   )
 
 /** Players a move or draft pick names that no roster or lineup carried: these need names from elsewhere. */
