@@ -277,12 +277,12 @@ export const SheetEyebrow = ({ children }: { children: ReactNode }) => <div clas
  * and close at the trailing edge. The square's side is 29% of the header's width, 64 to 96px; the text is at least as tall.
  */
 export const SheetHeader = ({ lead, eyebrow, title, sub }: { lead?: ReactNode; eyebrow?: ReactNode; title: ReactNode; sub?: ReactNode }) => (
-  <header className="flex items-start gap-4 p-4 [--lead:clamp(64px,29cqi,96px)] [container-type:inline-size]">
+  <header className="flex items-start gap-3 px-4 py-3 [--lead:64px] [container-type:inline-size] sm:gap-4 sm:py-4 sm:[--lead:clamp(64px,22cqi,88px)]">
     {lead != null && <span className="flex aspect-square w-[var(--lead)] shrink-0 items-center justify-center">{lead}</span>}
     <div className={cx('flex min-w-0 flex-1 items-start gap-2', lead != null && 'min-h-[var(--lead)]')}>
-      <div className="flex min-w-0 flex-1 flex-col gap-2 self-center">
+      <div className="flex min-w-0 flex-1 flex-col gap-1.5 self-center sm:gap-2">
         {eyebrow && <SheetEyebrow>{eyebrow}</SheetEyebrow>}
-        <h2 className="text-pretty text-[20px] font-medium leading-[1.2] tracking-[-0.015em] text-ff-text hyphens-auto [overflow-wrap:anywhere]">{title}</h2>
+        <h2 className="text-pretty text-[18px] font-medium leading-[1.2] sm:text-[20px] tracking-[-0.015em] text-ff-text hyphens-auto [overflow-wrap:anywhere]">{title}</h2>
         {sub && <div className={cx(TAG_ROW, 'text-[12px]')}>{sub}</div>}
       </div>
       <SheetClose />
