@@ -592,9 +592,10 @@ const FantasyPage = () => {
               <span className="ff-pulse h-1.5 w-1.5 shrink-0 bg-ff-warn" />
               <span className="ff-caret min-w-0 truncate">{loading ? progress : 'starting'}</span>
             </div>
-            <div className="mt-4 grid gap-px border border-ff-line bg-ff-line lg:grid-cols-2">
+            {/* The page's own rhythm (ff-page-body, ff-grid-gap), so nothing moves when the data arrives. */}
+            <div className="ff-page-body ff-grid-gap grid lg:grid-cols-2">
               {[0, 1, 2, 3].map((i) => (
-                <div key={i} className="ff-breathe h-56 bg-ff-panel" />
+                <div key={i} className="ff-breathe h-56 border border-ff-line bg-ff-panel" />
               ))}
             </div>
           </div>

@@ -29,7 +29,7 @@ export const PlayoffMark = ({ size = 40, crown }: { size?: number; crown?: boole
   </span>
 )
 
-const weeksText = (n: number) => (n <= 1 ? 'this is the last week' : `${n} weeks to go`)
+const weeksText = (n: number) => (n <= 1 ? 'final wk' : `${n} wks left`)
 
 /**
  * Before the playoffs: when they start, your odds, and your path (the paths sheet, which also says when you are out).
@@ -55,8 +55,8 @@ export const PreviewCard = ({ p }: { p: Playoffs }) => {
         <div className="flex items-center gap-3 max-sm:w-full max-sm:justify-between">
           <p className="flex items-baseline gap-1.5 leading-none">
             <span className={cx('num text-[24px] font-medium tracking-[-0.02em]', s.clinch === 'out' ? 'text-ff-neg' : 'text-ff-text')}>{simOdds(s, 'playoffs')}</span>
-            <span className="text-[11px] text-ff-text2">
-              {status ?? 'to make it'}
+            <span className="font-mono text-[11px] text-ff-text2">
+              {status ?? 'odds'}
               {s.clinch === 'in' && paths?.seed ? `, likely #${paths.seed.seed}` : ''}
             </span>
           </p>

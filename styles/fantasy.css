@@ -166,6 +166,18 @@ html.ff-page {
   }
 }
 
+/* The canvas: wherever no box is painted (behind Safari's translucent toolbar, past a rubber-band, under a sheet's
+   scrim) shows the page's own ground, never the browser's default white. useTheme puts the chosen theme's on the root
+   element; these are the default theme's, for until it is known. */
+html:has(> body .ff) {
+  background-color: rgb(246 246 247);
+}
+@media (prefers-color-scheme: dark) {
+  html:has(> body .ff) {
+    background-color: rgb(9 9 11);
+  }
+}
+
 /* The app owns its scroll: pulling past the top never reloads the whole league (Android's pull-to-refresh). */
 html:has(body .ff),
 html:has(body .ff) body {
@@ -2080,22 +2092,20 @@ html[data-ff-density="comfortable"] .ff .gap-3:not([class*=":gap-"]) { gap: 16px
 
 /* ---------- Assistant GM (components/assistant) ----------
  * Motion only where the reader is waiting on work, or once as something arrives: the running step's square ticks and a
- * scan crosses it, the clock runs, the answer streams behind a caret; a card lands once, its registration marks
- * closing in and a ring settling from the accent to nothing, its figures counting to where they land. Nothing idle
- * loops. Every state is also said in words or glyphs (a check, a cross, "Working…"), never by motion alone, and under
- * reduced motion every one of these is a plain fade or nothing.
+ * scan crosses it, the clock runs, the answer streams behind a caret; a card rises in once, under its answer.
+ * Nothing idle loops. Every state is also said in words or glyphs (a check, a cross, "Working…"), never by motion
+ * alone, and under reduced motion every one of these is a plain fade or nothing.
  * Timing is the app's (see "Motion" at the top): the window arrives as a dialog does (panel), the dock as a drawer
  * (travel, drawer curve), steps and cards as small reveals; opened from the keyboard (G) either appears at once
- * ([data-instant]). Two kinds keep their own lengths on the app's curves, as the motion notes allow: the working
- * loops (tick, scan), and a card's landing, one staged sequence of corners,
- * ring and figures counting up (--asgm-count).
+ * ([data-instant]). The working loops (tick, scan) keep their own lengths on the app's curves, as the motion notes
+ * allow.
  *
- * Surfaces. The conversation groups by space and tone, not by boxes: a card, the work log, a suggestion and a
+ * Surfaces. The conversation groups by space and tone, not by boxes: the work log, a suggestion and a
  * setting sit on a wash of the theme's ink (--asgm-wash, a step off the panel in light and dark alike), the question
  * on a wash of the accent, an error on a wash of the warning with its rule down the left. Hairlines stay where they
- * are structure: rows in a table, the columns of a trade, a field's edge. The window and the dock float on layered
- * shadows with a one-pixel ring (white in dark mode, where a shadow alone vanishes) over a transparent border, which
- * is what forced-colours mode draws. The header and the composer draw their edge only while the thread runs under
+ * are structure: a card (a small table), its rows, the columns of a trade, a field's edge. The window and the dock
+ * float on layered shadows with a one-pixel ring (white in dark mode, where a shadow alone vanishes) over a
+ * transparent border, which is what forced-colours mode draws. The header and the composer draw their edge only while the thread runs under
  * them (.is-stuck, .is-over). */
 
 /* Docked at the right from 1440px: the page makes room rather than being covered. The trade dock's minimized cards
@@ -2104,9 +2114,6 @@ html[data-asgm-dock] {
   --asgm-w: 400px;
 }
 .ff {
-  /* A card's landing: its figures count and its bars fill over this (AsgmCards useTicker), its corners and ring
-     settle over a little longer. */
-  --asgm-count: 800ms;
   /* The content surfaces' washes, at rest and under a pointer: the ink over the panel, so every theme gets a step
      the same distance off its own panel (darker in light mode, lighter in dark). Text on them keeps 4.5:1. */
   --asgm-wash: rgb(var(--ff-text) / 0.035);
@@ -2603,101 +2610,53 @@ html[data-asgm-dock] {
   overflow: hidden;
 }
 
-/* A card: content on the wash, no frame; its rows keep their hairlines, which are the table's structure. It lays out
-   by its own width. Narrow (a phone, a 320px window), an odds row gives its team the whole first line and draws the
-   bar under it, so a name is never cut to two letters to make room for the bar. */
+/* A card: a small table inside a hairline (AsgmCards), compact until its "All …" opens it. It lays out by its own
+   width: wide, a row's note sits between the name and the figure; narrow (a phone, a 320px window), the note goes
+   under the name and an odds row drops its bar, so a name is never cut to make room for decoration. */
 .ff .asgm-card {
   container-type: inline-size;
-  background-color: var(--asgm-wash);
 }
-@container (max-width: 380px) {
-  .ff .asgm-odds {
+.ff .asgm-row {
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) auto;
+}
+@container (max-width: 420px) {
+  .ff .asgm-row {
     grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-areas: 'name figs' 'bar bar';
-    row-gap: 4px;
+    grid-template-areas: 'name fig' 'note note';
   }
-  .ff .asgm-odds-name {
+  .ff .asgm-row > :nth-child(3) {
+    grid-area: fig;
+  }
+  .ff .asgm-row-name {
     grid-area: name;
   }
-  .ff .asgm-odds-bar {
-    grid-area: bar;
+  /* Under the name, on its edge: past the portrait (players), past the ADD badge and portrait (waivers). */
+  .ff .asgm-row-note {
+    grid-area: note;
+    padding-left: var(--asgm-note-in, 28px);
   }
-  .ff .asgm-odds-figs {
-    grid-area: figs;
+  .ff .asgm-row-note:empty {
+    display: none;
+  }
+}
+@container (max-width: 300px) {
+  .ff .asgm-odds {
+    grid-template-columns: 16px minmax(0, 1fr) auto;
+  }
+  .ff .asgm-odds-bar {
+    display: none;
   }
 }
 
-/* A card landing: it rises in out of a soft blur, its corners close in from outside, and a ring settles from the
-   accent to nothing. */
+/* A card landing, once, under the answer it belongs to: it rises in out of a soft blur. */
 .ff .asgm-card.is-fresh {
   animation: asgm-card-in var(--ff-dur-travel) var(--ff-ease-out) var(--d, 0ms) both;
-}
-/* The ring is drawn once and faded by opacity, so the settle never repaints the card. */
-.ff .asgm-card.is-fresh::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  box-shadow: inset 0 0 0 1px rgb(var(--ff-accent) / 0.7);
-  opacity: 0;
-  animation: asgm-card-settle calc(var(--asgm-count) + 300ms) var(--ff-ease-out) var(--d, 0ms) both;
 }
 @keyframes asgm-card-in {
   from {
     opacity: 0;
     transform: translateY(12px);
     filter: blur(4px);
-  }
-}
-@keyframes asgm-card-settle {
-  from {
-    opacity: 1;
-  }
-  to {
-    opacity: 0;
-  }
-}
-.ff .asgm-corner {
-  position: absolute;
-  z-index: 1;
-  width: 6px;
-  height: 6px;
-  pointer-events: none;
-  border-color: rgb(var(--ff-accent));
-  border-style: solid;
-  border-width: 0;
-  opacity: 0;
-}
-.ff .asgm-corner-tl { left: 0; top: 0; border-left-width: 1px; border-top-width: 1px; --cx: -6px; --cy: -6px; }
-.ff .asgm-corner-tr { right: 0; top: 0; border-right-width: 1px; border-top-width: 1px; --cx: 6px; --cy: -6px; }
-.ff .asgm-corner-bl { left: 0; bottom: 0; border-left-width: 1px; border-bottom-width: 1px; --cx: -6px; --cy: 6px; }
-.ff .asgm-corner-br { right: 0; bottom: 0; border-right-width: 1px; border-bottom-width: 1px; --cx: 6px; --cy: 6px; }
-.ff .asgm-card.is-fresh .asgm-corner {
-  animation: asgm-corner calc(var(--asgm-count) + 300ms) var(--ff-ease-out) var(--d, 0ms) both;
-}
-/* An odds bar filling in step with its figure. */
-.ff .asgm-fill {
-  transform-origin: left;
-}
-@media (prefers-reduced-motion: no-preference) {
-  .ff .asgm-fill {
-    transition: transform var(--asgm-count) var(--ff-ease-out);
-  }
-}
-@keyframes asgm-corner {
-  0% {
-    opacity: 0;
-    transform: translate(var(--cx), var(--cy));
-  }
-  30% {
-    opacity: 1;
-    transform: none;
-  }
-  70% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0;
   }
 }
 
@@ -2719,9 +2678,7 @@ html[data-asgm-dock] {
   .ff :is(.asgm-tick, .asgm-caret) {
     animation: none;
   }
-  .ff .asgm-step.is-running::after,
-  .ff .asgm-card.is-fresh::after,
-  .ff .asgm-corner {
+  .ff .asgm-step.is-running::after {
     display: none;
   }
   .ff :is(.asgm-press, .asgm-suggest .asgm-chev) {

@@ -62,9 +62,9 @@ Playoffs (when CONTEXT has a "Playoffs:" line):
 
 Tools:
 - CONTEXT already holds what the app pre-ran for this question. If it answers the question, answer straight away without tools.
-- Otherwise call the one or two tools that fill the gap, then answer. Do not narrate tool use. Pass player names as written; "my RB2"-style labels work.
+- Otherwise call the one or two tools that fill the gap, then answer. Only what the question needs: a team's playoff path is playoff_odds for that team, not its roster too. Do not narrate tool use. Pass player names as written; "my RB2"-style labels work.
 - A tool result starting "Error:" means fix the argument once, or tell the manager what's missing.
-- Cards with the details appear under your answer, so don't repeat whole tables: pick the numbers that decide it.
+- What you look up is for you, not shown. The app adds at most one small card under your answer, about what was asked (the odds around the team asked about, the lineup change, the trade). Never write a table or point to a card: give the few numbers that decide it.
 - Stay on fantasy football and this league; decline anything else in one line.`
 
 /** House relay limits, shared so the app can keep its requests inside them. */

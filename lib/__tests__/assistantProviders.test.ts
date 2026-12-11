@@ -227,10 +227,11 @@ describe('a whole turn', () => {
     const events: AsgmEvent[] = []
     await runTurn({ history: [], text: 'what team has Puka', league: lg, provider: 'house' }, (e) => events.push(e), new AbortController().signal)
     expect(calls).toHaveLength(0)
-    expect(events.map((e) => e.type)).toEqual(['step', 'step', 'card', 'action', 'text', 'done'])
+    // The answer first, then its card under it.
+    expect(events.map((e) => e.type)).toEqual(['step', 'step', 'action', 'text', 'card', 'done'])
     expect(events[1]).toMatchObject({ type: 'step', tool: 'lookup', status: 'done', label: 'Looking up who has Puka Nacua' })
-    expect((events[4] as { delta: string }).delta).toMatch(/^Fourth & Long has Puka Nacua \(WR, LAR\), their WR\d\./)
-    expect(events[3]).toMatchObject({ action: { kind: 'openTeam', rosterId: 4 } })
+    expect((events[3] as { delta: string }).delta).toMatch(/^Fourth & Long has Puka Nacua \(WR, LAR\), their WR\d\./)
+    expect(events[2]).toMatchObject({ action: { kind: 'openTeam', rosterId: 4 } })
     expect(events[5]).toEqual({ type: 'done', provider: 'app', model: 'instant lookup' })
     // A judgment about the same player is the model's.
     mockFetch(json({ message: { content: 'Pass.', tool_calls: [] }, provider: 'workers-ai', model: 'm' }))
@@ -284,7 +285,10 @@ describe('a whole turn', () => {
     // His own call first (start_sit on the one player named), then the lineup around him.
     expect(steps.map((s) => `${s.tool}:${s.status}`)).toEqual(['start_sit:running', 'start_sit:done', 'lineup:running', 'lineup:done', 'playoff_odds:running', 'playoff_odds:done'])
     expect(steps[4].label).toBe('Simulating the playoff race')
-    expect(events.filter((e) => e.type === 'card').map((e) => (e as { card: { kind: string } }).card.kind)).toEqual(['players', 'lineup', 'odds'])
+    // One card, the call on the player asked about: the lineup is the second thing it answers, and the playoff odds the
+    // model looked up for itself are not what was asked.
+    expect(events.filter((e) => e.type === 'card').map((e) => (e as { card: { kind: string } }).card.kind)).toEqual(['players'])
+    expect(events.findIndex((e) => e.type === 'card')).toBeGreaterThan(events.findIndex((e) => e.type === 'text'))
     expect(events.filter((e) => e.type === 'text').map((e) => (e as { delta: string }).delta).join('')).toBe('Start Chuba Hubbard.\n- 14.4 projected.')
     expect(events[events.length - 1]).toEqual({ type: 'done', provider: 'house:groq', model: 'm', remaining: 14 })
     // Same question, same turn id, step by step; the system prompt is the worker's, so none is sent.
@@ -295,6 +299,25 @@ describe('a whole turn', () => {
     expect(body(0).messages[0].content).toMatch(/^CONTEXT/)
     expect(body(1).messages.slice(-2).map((m: { role: string }) => m.role)).toEqual(['assistant', 'tool'])
     expect(body(1).messages[body(1).messages.length - 1].content).toMatch(/simulated seasons/)
+  }, 30_000)
+
+  it("shows one compact card for one team's playoff path, whatever is on screen or looked up", async () => {
+    const lg = fixtureLeague()
+    // The model also scouts the team's roster to research the answer: that is not shown.
+    mockFetch(
+      json({ message: { content: '', tool_calls: [{ id: 'c1', name: 'team', arguments: '{"team":"Fourth & Long"}' }] }, provider: 'groq', model: 'm' }),
+      json({ message: { content: 'Fourth & Long are in good shape.', tool_calls: [] }, provider: 'groq', model: 'm' }),
+    )
+    const events: AsgmEvent[] = []
+    const context = { view: 'sheet/team', label: 'Fourth & Long', focus: { kind: 'team' as const, rosterId: 4, label: 'Fourth & Long' } }
+    await runTurn({ history: [], text: 'Fourth & Long playoff path', context, league: lg, provider: 'house' }, (e) => events.push(e), new AbortController().signal)
+    const steps = events.filter((e): e is Extract<AsgmEvent, { type: 'step' }> => e.type === 'step' && e.status === 'done').map((s) => s.tool)
+    expect(steps).toEqual(['playoff_odds', 'team', 'team'])
+    // The race read for the team asked about.
+    expect(body(0).messages[0].content).toMatch(/\[playoff_odds\][^\n]*\n[\s\S]*This week \(\d+\) vs /)
+    const cards = events.flatMap((e) => (e.type === 'card' ? [e.card] : []))
+    expect(cards).toHaveLength(1)
+    expect(cards[0]).toMatchObject({ kind: 'odds', focus: [4] })
   }, 30_000)
 
   it('makes at most four model calls, the last without tools', async () => {

@@ -7,47 +7,74 @@ import { screenFitNow } from './deviceFit'
 //
 // Where sheets run under Safari's toolbar to the screen's foot (deviceFit's ScreenFit.aligned), the document has to be
 // unscrolled while they are up: they are placed from its origin, which is at a known place on the screen only at the
-// top. There the page is frozen instead: the body is fixed where it was (top: -scrollY), so it looks the same while
-// the document sits at 0, and it goes back to the same pixel, at once, when the last holder lets go.
+// top. There the page is frozen instead: the app's root (Next's #__next) is taken out of the flow where it was
+// (absolute, top: -scrollY), so it looks the same while the document sits at 0, and it goes back to the same pixel, at
+// once, when the last holder lets go. The document itself stops scrolling (overflow hidden on the root element, as
+// rounded-drawer's Base UI lock has it).
+//
+// Neither body nor any ancestor of a sheet may be fixed, transformed or otherwise a containing block while it is up:
+// the sheets are rendered into body (SwipeSheet's portal) and placed against the initial containing block, the only
+// box Safari paints under its toolbar. A fixed layer is clipped at the layout viewport's foot, which is the toolbar's
+// top edge. So the root that is frozen is absolute (not fixed: that would also be a stacking context, putting
+// everything in the page under the sheets), and it is clipped to the screen's foot, so the frozen page leaves the
+// document nothing to scroll.
 //
 // While frozen, the page's scroll is the held offset, not the document's: anything that moves the page (a navigation
 // to the top of the next page, a tab coming back to where it was left) does it with scrollPage, which moves the held
 // offset, and reads it with pageScrollY, so the release lands where the page was last asked to be.
 
-type FrozenProp = 'position' | 'top' | 'left' | 'right' | 'width' | 'overflow'
-type Held = { kind: 'hidden'; overflow: string } | { kind: 'frozen'; x: number; y: number; style: Record<FrozenProp, string> }
-const FROZEN: FrozenProp[] = ['position', 'top', 'left', 'right', 'width', 'overflow']
+type FrozenProp = 'position' | 'top' | 'left' | 'right' | 'height' | 'overflow'
+type Held =
+  | { kind: 'hidden'; overflow: string }
+  | { kind: 'frozen'; root: HTMLElement; x: number; y: number; style: Record<FrozenProp, string>; htmlOverflow: string }
+const FROZEN: FrozenProp[] = ['position', 'top', 'left', 'right', 'height', 'overflow']
 
 let holders = 0
 let held: Held | null = null
 
 const jump = (left: number, top: number) => window.scrollTo({ left, top, behavior: 'instant' as ScrollBehavior })
 
-/** Fix the body where it is, so the document sits at its origin and the page does not appear to move. */
-const freeze = (): Held => {
-  const b = document.body.style
+/** The app's own root, which is what a freeze holds still: never body, which the sheets are rendered into. */
+export const appRoot = (): HTMLElement | null => (typeof document === 'undefined' ? null : document.getElementById('__next'))
+
+/** Whether a freeze is possible here (an app root to hold). */
+export const canFreeze = () => appRoot() !== null
+
+// The frozen root runs from the page's top (above the screen) to the screen's foot: what shows, and what runs on
+// under the toolbar, and nothing below it to scroll to.
+const place = (root: HTMLElement, y: number) => {
+  root.style.top = `${-y}px`
+  root.style.height = `calc(${y}px + var(--ff-rd-screen-bottom, 100lvh))`
+}
+
+/** Take the app's root out of the flow where it is, so the document sits at its origin and the page does not move. */
+const freeze = (root: HTMLElement): Held => {
+  const r = root.style
+  const html = document.documentElement.style
   const x = window.scrollX
   const y = window.scrollY
-  const style = Object.fromEntries(FROZEN.map((p) => [p, b[p]])) as Record<FrozenProp, string>
-  b.position = 'fixed'
-  b.top = `${-y}px`
-  b.left = '0'
-  b.right = '0'
-  b.width = '100%'
-  // The sheets are laid out in the body, from the document's origin down past the viewport: nothing may clip them.
-  b.overflow = 'visible'
+  const style = Object.fromEntries(FROZEN.map((p) => [p, r[p]])) as Record<FrozenProp, string>
+  const htmlOverflow = html.overflow
+  r.position = 'absolute'
+  r.left = '0'
+  r.right = '0'
+  // Clip, not hidden: hidden would make the root a scroll container, which the page's sticky headers would then stick
+  // to instead of the viewport. Clip leaves them alone, and leaves the fixed bars (whose box is the viewport's) unclipped.
+  r.overflow = 'clip'
+  place(root, y)
+  html.overflow = 'hidden'
   jump(0, 0)
-  return { kind: 'frozen', x, y, style }
+  return { kind: 'frozen', root, x, y, style, htmlOverflow }
 }
 
 const unlock = (h: Held) => {
-  const b = document.body.style
   if (h.kind === 'hidden') {
-    b.overflow = h.overflow
+    document.body.style.overflow = h.overflow
     return
   }
-  for (const p of FROZEN) b[p] = h.style[p]
-  // In the same task as the unfixing, so no frame shows the page at its top.
+  for (const p of FROZEN) h.root.style[p] = h.style[p]
+  document.documentElement.style.overflow = h.htmlOverflow
+  // In the same task as the unfreezing, so no frame shows the page at its top.
   jump(h.x, h.y)
 }
 
@@ -55,7 +82,8 @@ const unlock = (h: Held) => {
 export const lockScroll = () => {
   if (typeof document === 'undefined') return () => {}
   if (holders++ === 0) {
-    if (screenFitNow()?.aligned) held = freeze()
+    const root = appRoot()
+    if (root && screenFitNow()?.aligned) held = freeze(root)
     else {
       held = { kind: 'hidden', overflow: document.body.style.overflow }
       document.body.style.overflow = 'hidden'
@@ -83,14 +111,14 @@ export const scrollHeld = () => holders > 0
 export const pageScrollY = () => (held?.kind === 'frozen' ? held.y : window.scrollY)
 
 /**
- * Scroll the page to `top`, at once. While frozen it moves the held page instead (the body's offset, and where the
+ * Scroll the page to `top`, at once. While frozen it moves the held page instead (the root's offset, and where the
  * release puts the document), so a scroll asked for under a sheet or the drawer is not undone when they close.
  */
 export const scrollPage = (top: number) => {
   if (held?.kind === 'frozen') {
     held.x = 0
     held.y = Math.max(0, top)
-    document.body.style.top = `${-held.y}px`
+    place(held.root, held.y)
     return
   }
   jump(0, top)

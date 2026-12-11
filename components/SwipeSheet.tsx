@@ -1,6 +1,7 @@
 import React, { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { belowViewport, FitEdge, useDeviceFit, useScreenFit } from './deviceFit'
-import { lockScroll, scrollFrozen, scrollHeld } from './scrollLock'
+import { canFreeze, lockScroll, scrollFrozen, scrollHeld } from './scrollLock'
 import { cx, motionMs, reducedMotion } from './ui'
 
 // A phone sheet whose swipe is the browser's own scroll, after React Aria's Sheet
@@ -25,6 +26,12 @@ import { cx, motionMs, reducedMotion } from './ui'
 // rather than fixed to the viewport, which stops above the toolbar. Its controls stay above
 // the toolbar: --ff-rd-under is how far the toolbar reaches into the panel, which the panels'
 // foot padding (ff-rd-foot, ff-sq-foot in fantasy.css) and the composer take.
+//
+// Safari paints under its toolbar only what is placed against the initial containing block: a
+// layer inside anything fixed (or transformed, or otherwise a containing block) is clipped at
+// the layout viewport's foot, the toolbar's top edge. So that layer is rendered into body
+// (BodyLayer, below), as rounded-drawer's portal is, inside a copy of the app's `.ff` root, so
+// its styles, theme and density hold as they did in place.
 
 export type SwipeSheetHandle = {
   /** Slide the sheet off screen, then report it dismissed. */
@@ -84,7 +91,7 @@ const SwipeSheet = forwardRef<
   // travel and the dismissal margin below, which are read once. A page already held the other way (a sheet up since
   // before the screen became aligned) keeps this one in the viewport.
   const mounted = useRef<boolean | null>(null)
-  mounted.current ??= y && !!screen?.aligned && (!scrollHeld() || scrollFrozen())
+  mounted.current ??= y && !!screen?.aligned && canFreeze() && (!scrollHeld() || scrollFrozen())
   const aligned = mounted.current
   const [iosPad] = useState(() => (side === 'bottom' && iosSafari() ? 'calc(100lvh - 100svh + 58px)' : '0px'))
   // Below the viewport, iOS Safari still paints: the travel a sheet needs to leave the screen entirely. A sheet that
@@ -201,26 +208,11 @@ const SwipeSheet = forwardRef<
   useImperativeHandle(ref, () => ({ dismiss }))
 
   // Under the toolbar: freeze the page at the document's origin (taken here as well as by the sheet's modal, so it is
-  // frozen before anything below is measured), then place the layer at that origin. The layer's containing block is
-  // the frozen body, or whatever positioned box the sheet was rendered in, so the origin is found by measuring it.
+  // frozen before anything below is measured). The layer, in body, is placed against the initial containing block,
+  // whose origin is then the document's.
   useLayoutEffect(() => {
-    const el = root.current
-    if (!aligned || !el) return
-    const unlock = lockScroll()
-    const placeLayer = () => {
-      const cb = (el.offsetParent as HTMLElement | null) ?? document.documentElement
-      const r = cb.getBoundingClientRect()
-      el.style.top = `${-(r.top + cb.clientTop)}px`
-      el.style.left = `${-(r.left + cb.clientLeft)}px`
-      el.style.width = `${document.documentElement.clientWidth}px`
-    }
-    placeLayer()
-    window.addEventListener('resize', placeLayer)
-    return () => {
-      window.removeEventListener('resize', placeLayer)
-      el.style.top = el.style.left = el.style.width = ''
-      unlock()
-    }
+    if (!aligned) return
+    return lockScroll()
   }, [aligned])
 
   // Mount just off screen, then spring in: the same travel a swipe makes. Under reduced motion it is in place at once
@@ -297,10 +289,10 @@ const SwipeSheet = forwardRef<
     '--ff-rd-gap': square ? '0px' : 'var(--ff-rd-inset, 8px)',
     '--ff-rd-under': aligned ? 'max(0px, calc(var(--ff-rd-screen-bottom) - var(--ff-rd-gap) - var(--ff-rd-visible-bottom)))' : '0px',
   } as React.CSSProperties
-  // Placed from the document's origin under the toolbar (left, top and width set above), else fixed to the viewport.
+  // Placed from the document's origin under the toolbar, else fixed to the viewport.
   const layer: React.CSSProperties = aligned ? { position: 'absolute', top: 0, left: 0, width: '100%', height: 'var(--ff-rd-screen-bottom)', ...vars } : vars
 
-  return (
+  const content = (
     <div ref={root} data-fit={y ? (square ? 'square' : 'device') : undefined} data-aligned={aligned || undefined} className={cx('ff-swipe', !aligned && 'fixed inset-0', className)} style={layer}>
       <div ref={backdrop} className={cx('absolute inset-0', backdropClassName)} style={{ opacity: 0 }} />
       <div
@@ -367,8 +359,46 @@ const SwipeSheet = forwardRef<
       </div>
     </div>
   )
+  return aligned ? <BodyLayer>{content}</BodyLayer> : content
 })
 SwipeSheet.displayName = 'SwipeSheet'
+
+/**
+ * Renders a sheet's layer into body, so nothing it is drawn in can clip it short of the screen's foot (see above). It
+ * goes inside a copy of the `.ff` root it was rendered in (its class, with the theme, the type and the text colour,
+ * and its data attributes), kept in step with it, and `display: contents`, so it is no box of its own: the layer's
+ * containing block stays the initial one, and every `.ff` style and custom property applies as it did in place.
+ * React's context, events and focus are the tree's, as for any portal; the layers stack by when they opened.
+ */
+const BodyLayer = ({ children }: { children: ReactNode }) => {
+  const anchor = useRef<HTMLSpanElement>(null)
+  const [scope, setScope] = useState<Record<string, string>>({ className: 'ff' })
+  useLayoutEffect(() => {
+    const from = anchor.current?.closest<HTMLElement>('.ff')
+    if (!from) return
+    const read = () => {
+      const next: Record<string, string> = { className: from.className }
+      for (const a of Array.from(from.attributes)) if (a.name.startsWith('data-')) next[a.name] = a.value
+      setScope((prev) => (Object.keys(next).length === Object.keys(prev).length && Object.keys(next).every((k) => prev[k] === next[k]) ? prev : next))
+    }
+    read()
+    const watch = new MutationObserver(read)
+    watch.observe(from, { attributes: true })
+    return () => watch.disconnect()
+  }, [])
+  return (
+    <>
+      <span ref={anchor} hidden />
+      {typeof document !== 'undefined' &&
+        createPortal(
+          <div {...scope} data-ff-layer="" style={{ display: 'contents' }}>
+            {children}
+          </div>,
+          document.body,
+        )}
+    </>
+  )
+}
 
 /** Resolve a CSS length (calc with viewport units) to px by measuring it. */
 const toPx = (length: string) => {

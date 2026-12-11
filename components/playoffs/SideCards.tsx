@@ -320,7 +320,7 @@ export const PlayoffSideCard = ({ onDismiss, close }: { onDismiss: () => void; c
     const s = me != null ? models.forecast?.sim[me] : undefined
     const when = p.weeksLeft <= 1 ? 'Next week' : `In ${p.weeksLeft} weeks`
     head = `Playoffs · wk ${p.start}`
-    main = !s ? when : s.clinch === 'in' ? 'You clinched' : s.clinch === 'out' ? <span className="text-ff-neg">You are out</span> : <><span className="num">{simOdds(s, 'playoffs')}</span> to make it</>
+    main = !s ? when : s.clinch === 'in' ? 'You clinched' : s.clinch === 'out' ? <span className="text-ff-neg">You are out</span> : <><span className="num">{simOdds(s, 'playoffs')}</span> <span className="font-mono text-[11px] font-normal text-ff-text2">odds</span></>
     sub = s ? when : null
     if (openPaths) action = { label: 'Paths', run: leave(openPaths) }
   } else if (c.kind === 'done') {

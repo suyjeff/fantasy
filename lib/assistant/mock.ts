@@ -2,10 +2,14 @@
 // what the UI is built and screenshot-tested against (`?asgm=mock`). Every id it names is a real one from the league.
 //
 // A question that starts with "!quota", "!budget", "!rate", "!offline", "!provider", "!key" or "!aborted" ends in that error
-// instead, so every error state can be drawn.
+// instead, so every error state can be drawn. "!cards" draws one card of every kind, compact; "!cards full" draws each
+// whole. Any other question gets the cards the real picker would give it (./cards.ts): "Madagascar Cookies playoff
+// path" one compact odds card, "show me everyone's playoff odds" the whole table.
 import type { Deal } from '../deal'
+import { pickCards, subjectOf, type CardCandidate } from './cards'
 import { nameOf, teamName, type AsgmLeague } from './league'
-import type { AsgmCard, AsgmErrorCode, AsgmEvent } from './types'
+import { readQuestion, type Intent } from './pack'
+import type { AsgmCard, AsgmContext, AsgmErrorCode, AsgmEvent } from './types'
 
 const ERRORS: Record<AsgmErrorCode, string> = {
   quota: "That's today's free questions for this browser. They reset at midnight UTC, or add your own key in settings to keep going.",
@@ -52,8 +56,12 @@ export const mockCast = (lg: AsgmLeague) => {
   return { myId, partner, start: start.length ? start : sorted, bench: bench.length ? bench : sorted.slice(-3), theirs, free, pts }
 }
 
-export const runMock = async (lg: AsgmLeague, text: string, onEvent: (e: AsgmEvent) => void, signal: AbortSignal) => {
+/** The mock's previews of every card: `!cards` draws one of each kind compact, `!cards full` draws each one whole. */
+const PREVIEW = /^!cards\b(\s+full)?/i
+
+export const runMock = async (lg: AsgmLeague, text: string, onEvent: (e: AsgmEvent) => void, signal: AbortSignal, context?: AsgmContext) => {
   const forced = /^!(quota|budget|rate|offline|provider|key|aborted)\b/i.exec(text.trim())
+  const preview = PREVIEW.exec(text.trim())
   let n = 0
   const id = () => `m${++n}`
   const step = async (tool: string, label: string, ms: number, detail?: string) => {
@@ -62,7 +70,6 @@ export const runMock = async (lg: AsgmLeague, text: string, onEvent: (e: AsgmEve
     await sleep(ms, signal)
     onEvent({ type: 'step', id: sid, tool, label, status: 'done', detail })
   }
-  const card = (c: AsgmCard) => onEvent({ type: 'card', id: id(), card: c })
   try {
     const { data, analysis, models } = lg
     const c = mockCast(lg)
@@ -74,87 +81,136 @@ export const runMock = async (lg: AsgmLeague, text: string, onEvent: (e: AsgmEve
       return
     }
 
-    await step('get_context', `Reading ${teamName(lg, c.myId)}'s roster`, 300, `${analysis.teamById[c.myId]?.players.length ?? 0} players`)
+    // What the question is about decides what the mock looks up, as the real turn's pre-runs do; the cards it finds
+    // are candidates, and the same picker as the real turn chooses which the answer shows (./cards.ts).
+    const reading = readQuestion(lg, text, context)
+    const has = (...xs: Intent[]) => !!preview || xs.some((x) => reading.intents.includes(x))
+    const subject = subjectOf(lg, text, reading, context)
+    const who = subject.teams[0] ?? c.myId
+    const candidates: CardCandidate[] = []
+    const card = (tool: string, cd: AsgmCard) => candidates.push({ card: cd, tool, from: 'question' })
+
+    await step('get_context', `Reading ${teamName(lg, who)}'s roster`, 300, `${analysis.teamById[who]?.players.length ?? 0} players`)
 
     // Lineup: the best bench player in for the weakest starter.
     const out = c.start[c.start.length - 1]
     const inn = c.bench[0]
-    await step('optimize_lineup', `Optimizing week ${week} lineup`, 450, '1 change')
     const before = r1(c.start.reduce((s, p) => s + c.pts(p), 0))
     const gain = r1(Math.max(0.4, c.pts(inn) - c.pts(out)))
-    if (out && inn) {
-      card({
-        kind: 'lineup',
-        title: `Week ${week} lineup`,
-        rosterId: c.myId,
-        week,
-        changes: [{ out, in: inn, slot: data.players[inn]?.pos === data.players[out]?.pos ? data.players[out]?.pos ?? 'FLEX' : 'FLEX', gain }],
-        total: { before, after: r1(before + gain) },
+    const close = [c.start[c.start.length - 2], out, inn, c.start[0]].filter((x): x is string => !!x)
+    if (has('lineup', 'compare', 'general', 'player')) {
+      await step('optimize_lineup', `Optimizing week ${week} lineup`, 450, '1 change')
+      if (out && inn) {
+        const second = c.bench[1] && c.start[c.start.length - 2] ? [{ out: c.start[c.start.length - 2], in: c.bench[1], slot: 'FLEX', gain: r1(Math.max(0.2, gain / 3)) }] : []
+        card('lineup', {
+          kind: 'lineup',
+          title: `Week ${week} lineup`,
+          rosterId: c.myId,
+          week,
+          changes: [{ out, in: inn, slot: data.players[inn]?.pos === data.players[out]?.pos ? (data.players[out]?.pos ?? 'FLEX') : 'FLEX', gain }, ...(preview ? second : [])],
+          total: { before, after: r1(before + gain) },
+        })
+      }
+      await step('start_sit', 'Reading projections, ranges and matchups', 400)
+      card('start_sit', {
+        kind: 'players',
+        title: 'Close calls',
+        rows: close.map((p, i) => ({ id: p, value: `${r1(c.pts(p))} proj`, note: i === 2 ? 'Softer matchup, healthy' : i === 0 ? 'Safe floor' : i === 1 ? 'Questionable, tough defense' : 'Locked in', tone: i === 2 ? 'good' : i === 1 ? 'bad' : 'neutral' })),
       })
+      if (out && inn) card('compare_players', { kind: 'compare', title: `${nameOf(lg, inn)} vs ${nameOf(lg, out)}`, ids: [inn, out] })
     }
 
-    // Players and a head-to-head.
-    await step('player_outlook', 'Reading projections, ranges and matchups', 400)
-    const close = [c.start[c.start.length - 2], out, inn].filter((x): x is string => !!x)
-    card({
-      kind: 'players',
-      title: 'Close calls',
-      rows: close.map((p, i) => ({ id: p, value: `${r1(c.pts(p))} proj`, note: i === close.length - 1 ? 'Softer matchup, healthy' : i === 0 ? 'Safe floor' : 'Questionable, tough defense', tone: i === close.length - 1 ? 'good' : i === 0 ? 'neutral' : 'bad' })),
-    })
-    if (out && inn) card({ kind: 'compare', title: `${nameOf(lg, inn)} vs ${nameOf(lg, out)}`, ids: [inn, out] })
+    // A team's core, when the question is about a roster.
+    if (has('roster', 'team')) {
+      await step('team', `Scouting ${teamName(lg, who)}`, 350)
+      const need = analysis.needs[who]
+      const rows = (need?.slots ?? []).filter((x) => x.starter).slice(0, 6).map((x) => ({ id: x.starter!, value: `${r1(x.pts)}/wk`, tone: (x.gap >= 1 ? 'good' : x.gap <= -1 ? 'bad' : 'neutral') as 'good' | 'bad' | 'neutral', note: `${x.slot} ${x.gap >= 0 ? '+' : '−'}${r1(Math.abs(x.gap))} vs avg` }))
+      if (rows.length) card('team', { kind: 'players', title: `${teamName(lg, who)} core`, team: who, rows })
+    }
 
     // A trade with the first other team.
     const give = c.bench.slice(0, 2).filter(Boolean)
     const get = c.theirs.slice(2, 3)
-    if (give.length && get.length && c.partner !== c.myId) {
+    let deal: Deal | null = null
+    if (has('trade', 'values') && give.length && get.length && c.partner !== c.myId) {
       await step('evaluate_trade', `Pricing a deal with ${teamName(lg, c.partner)}`, 500, 'likely to accept')
-      const deal: Deal = {
+      deal = {
         teams: [c.myId, c.partner],
         moves: [...give.map((p) => ({ player: p, from: c.myId, to: c.partner })), ...get.map((p) => ({ player: p, from: c.partner, to: c.myId }))],
         faab: [],
       }
-      card({ kind: 'trade', title: 'Trade to send', deal, verdict: 'Fair, and it fills your flex', odds: 64 })
+      card('evaluate_trade', { kind: 'trade', title: 'Trade to send', deal, verdict: 'Fair, and it fills your flex', odds: 64 })
       onEvent({ type: 'action', id: id(), action: { kind: 'openTrade', deal, label: 'Open in trade builder' } })
     }
 
-    // Playoff odds, before and after.
-    await step('playoff_odds', 'Simulating the playoff race', 650)
+    // Playoff odds: every team, best first, the asking team's after a win this week.
     const sim = models.forecast?.sim
-    const rows = analysis.teams.slice(0, 4).map((t) => {
-      const p = sim?.[t.rosterId]?.playoffs ?? 0.5
-      return t.rosterId === c.myId ? { label: t.name, before: p, after: Math.min(1, p + 0.04) } : { label: t.name, after: p }
-    })
-    card({ kind: 'odds', title: 'Playoff odds', rows })
-
-    // Waivers.
-    await step('waiver_targets', 'Scanning the wire', 350, `${Math.min(3, c.free.length)} targets`)
-    if (c.free.length) {
-      const budget = models.faab ? models.faab.remaining[c.myId] ?? 0 : null
-      card({
-        kind: 'waivers',
-        title: 'Waiver plan',
-        rows: c.free.slice(0, 3).map((p, i) => ({ add: p, drop: c.bench[c.bench.length - 1 - i], bid: budget != null ? Math.max(1, Math.round(budget * (0.18 - i * 0.05))) : undefined, note: i === 0 ? 'Starts for you this week' : 'Bench stash' })),
+    const race = [...analysis.teams].map((t) => ({ t, p: sim?.[t.rosterId]?.playoffs ?? 0.5 })).sort((a, b) => b.p - a.p)
+    const cut = Number(data.league.settings?.playoff_teams ?? 0) || undefined
+    if (has('playoffs')) {
+      await step('playoff_odds', 'Simulating the playoff race', 650, `${Math.round((sim?.[who]?.playoffs ?? 0.5) * 100)}% playoffs`)
+      const whatIf = /what if|win out|if i win/i.test(text)
+      card('playoff_odds', {
+        kind: 'odds',
+        title: whatIf ? 'Playoff odds, what-if' : 'Playoff odds',
+        rows: race.map(({ t, p }) => ({ label: `${t.name}${t.rosterId === lg.myRosterId ? ' (you)' : ''}`, rosterId: t.rosterId, after: whatIf && t.rosterId === who ? Math.min(1, p + 0.08) : p, ...(whatIf && t.rosterId === who ? { before: p } : {}) })),
+        focus: [who],
+        ...(cut && !whatIf ? { cut } : {}),
       })
     }
 
-    if (inn) onEvent({ type: 'action', id: id(), action: { kind: 'openPlayer', id: inn, label: `Open ${nameOf(lg, inn)}` } })
-    if (c.partner !== c.myId) onEvent({ type: 'action', id: id(), action: { kind: 'openTeam', rosterId: c.partner, label: `Open ${teamName(lg, c.partner)}` } })
-    onEvent({ type: 'action', id: id(), action: { kind: 'goto', view: 'waivers', label: 'Go to waivers' } })
+    // Waivers.
+    if (has('waivers', 'faab')) {
+      await step('waiver_targets', 'Scanning the wire', 350, `${Math.min(3, c.free.length)} targets`)
+      if (c.free.length) {
+        const budget = models.faab ? (models.faab.remaining[c.myId] ?? 0) : null
+        card('waivers', {
+          kind: 'waivers',
+          title: 'Waiver plan',
+          rows: c.free.slice(0, 4).map((p, i) => ({ add: p, drop: c.bench[c.bench.length - 1 - i], bid: budget != null ? Math.max(1, Math.round(budget * (0.18 - i * 0.04))) : undefined, note: i === 0 ? 'Starts for you this week' : 'Bench stash' })),
+        })
+      }
+    }
 
-    // The answer, streamed a few words at a time.
-    const lines = [
-      // A name that ends in a period (Pitts Sr.) ends the sentence itself.
-      out && inn ? `Start ${nameOf(lg, inn).replace(/\.$/, '')}. Bench ${nameOf(lg, out).replace(/\.$/, '')}.` : 'Your lineup is already set.',
-      out && inn ? `- ${nameOf(lg, inn)} projects ${r1(c.pts(inn))} to ${r1(c.pts(out))}, a ${gain}-point edge this week.` : '',
-      `- ${nameOf(lg, c.start[0] ?? '')} stays locked in; nothing on your bench touches him.`,
-      c.free[0] ? `- ${nameOf(lg, c.free[0])} is the best add on the wire if you need a body.` : '',
-      'Risk: this is the mock assistant, so the numbers are illustrative.',
-    ].filter(Boolean)
-    const words = lines.join('\n').split(/(?<=\s)/)
+    // The preview shows every kind (compact, or whole with "full"); a question shows what the picker chooses.
+    const full = !!preview?.[1]
+    const shown = preview ? candidates.filter((x, i, all) => all.findIndex((y) => y.card.kind === x.card.kind) === i).map((x) => (full ? { ...x.card, full: true } : x.card)) : pickCards(lg, text, reading, context, candidates)
+
+    if (inn && has('lineup', 'player')) onEvent({ type: 'action', id: id(), action: { kind: 'openPlayer', id: inn, label: `Open ${nameOf(lg, inn)}` } })
+    if (has('playoffs')) onEvent({ type: 'action', id: id(), action: { kind: 'goto', view: 'playoffs', label: 'Open the playoff simulator' } })
+    if (has('waivers', 'faab')) onEvent({ type: 'action', id: id(), action: { kind: 'goto', view: 'waivers', label: 'Go to waivers' } })
+
+    // The answer, led by what the question was about, streamed a few words at a time.
+    const at = race.findIndex((x) => x.t.rosterId === who)
+    const pctOf = (p: number) => `${Math.round(p * 100)}%`
+    const lead = shown[0]?.kind ?? (has('playoffs') ? 'odds' : has('trade') ? 'trade' : has('waivers', 'faab') ? 'waivers' : 'lineup')
+    // A name that ends in a period (Pitts Sr.) ends the sentence itself.
+    const nm = (x: string) => nameOf(lg, x).replace(/\.$/, '')
+    const lines =
+      lead === 'odds' && at >= 0
+        ? [
+            `${teamName(lg, who)} ${who === lg.myRosterId ? 'are' : 'is'} at ${pctOf(race[at].p)} to make the playoffs, ${at + 1}${['st', 'nd', 'rd'][at] ?? 'th'} in the race.`,
+            cut ? `- The top ${cut} get in; ${at < cut ? `${race[cut]?.t.name ?? 'the next team'} is first out at ${pctOf(race[cut]?.p ?? 0)}` : `${race[cut - 1]?.t.name ?? 'the last team in'} holds the last spot at ${pctOf(race[cut - 1]?.p ?? 0)}`}.` : '',
+            race[at + 1] ? `- ${race[at + 1].t.name} is right behind at ${pctOf(race[at + 1].p)}.` : '',
+          ]
+        : lead === 'trade' && deal
+          ? ['Make the offer.', `- ${nameOf(lg, get[0])} fills your flex; you give ${give.map((p) => nameOf(lg, p)).join(' and ')}.`, `- ${teamName(lg, c.partner)} likely says yes.`]
+          : lead === 'waivers' && c.free[0]
+            ? [`Add ${nm(c.free[0])}.`, `- ${nameOf(lg, c.free[0])} is the best add on the wire.`]
+            : lead === 'players' && shown[0]?.kind === 'players' && shown[0].team != null
+              ? [`${teamName(lg, shown[0].team)}'s lineup runs through ${nameOf(lg, shown[0].rows[0]?.id ?? '')}.`, `- ${shown[0].rows.length} starters in the core.`]
+              : [
+                  out && inn ? `Start ${nm(inn)}. Bench ${nm(out)}.` : 'Your lineup is set. No changes.',
+                  out && inn ? `- ${nameOf(lg, inn)} projects ${r1(c.pts(inn))} to ${r1(c.pts(out))}, a ${gain}-point edge this week.` : '',
+                  `- ${nameOf(lg, c.start[0] ?? '')} stays locked in; nothing on your bench touches him.`,
+                ]
+    const words = [...lines.filter(Boolean), 'Risk: this is the mock assistant, so the numbers are illustrative.'].join('\n').split(/(?<=\s)/)
     for (let i = 0; i < words.length; i += 3) {
       onEvent({ type: 'text', delta: words.slice(i, i + 3).join('') })
       await sleep(35, signal)
     }
+    // Cards land under the answer, once it is in.
+    for (const cd of shown) onEvent({ type: 'card', id: id(), card: cd })
     onEvent({ type: 'done', provider: 'mock', model: 'mock-gm', remaining: 19 })
   } catch (e) {
     if (signal.aborted || (e as Error)?.name === 'AbortError') onEvent({ type: 'error', code: 'aborted', message: ERRORS.aborted })

@@ -9,9 +9,11 @@ import { lockScroll, pageScrollY, scrollFrozen, scrollHeld, scrollPage } from '.
 describe('lockScroll', () => {
   let y = 0
   let x = 0
+  // Next's root, which a freeze holds; body is where the sheets go, and is never touched by one.
+  let root: HTMLElement
   const scrollTo = vi.fn((o: ScrollToOptions) => {
-    // A fixed body leaves the document nothing to scroll: it sits at 0 whatever is asked.
-    const frozen = document.body.style.position === 'fixed'
+    // A frozen root leaves the document nothing to scroll: it sits at 0 whatever is asked.
+    const frozen = root.style.position === 'absolute'
     y = frozen ? 0 : (o.top ?? y)
     x = frozen ? 0 : (o.left ?? x)
   })
@@ -23,6 +25,9 @@ describe('lockScroll', () => {
     Object.defineProperty(window, 'scrollX', { configurable: true, get: () => x })
     window.scrollTo = scrollTo as unknown as typeof window.scrollTo
     document.body.removeAttribute('style')
+    document.documentElement.removeAttribute('style')
+    document.body.innerHTML = '<div id="__next"></div>'
+    root = document.getElementById('__next')!
   })
   afterEach(() => {
     fit.aligned = false
@@ -41,33 +46,40 @@ describe('lockScroll', () => {
     expect(scrollTo).not.toHaveBeenCalled()
   })
 
-  it('under the toolbar, freezes the page at the document origin and puts it back at the same pixel', () => {
+  it('under the toolbar, freezes the app root at the document origin and puts it back at the same pixel', () => {
     fit.aligned = true
     y = 1234.5
-    document.body.style.top = '3px'
-    document.body.style.overflow = 'hidden'
+    root.style.top = '3px'
+    root.style.overflow = 'auto'
+    document.documentElement.style.overflow = 'scroll'
     const a = lockScroll()
-    expect(document.body.style.position).toBe('fixed')
-    expect(document.body.style.top).toBe('-1234.5px')
-    expect(document.body.style.left).toBe('0px')
-    expect(document.body.style.right).toBe('0px')
-    expect(document.body.style.width).toBe('100%')
-    expect(document.body.style.overflow).toBe('visible')
+    // The root is taken out of the flow where it was; absolute, not fixed, so it is no stacking context and nothing
+    // in body (the sheets) is placed against it.
+    expect(root.style.position).toBe('absolute')
+    expect(root.style.top).toBe('-1234.5px')
+    expect(root.style.left).toBe('0px')
+    expect(root.style.right).toBe('0px')
+    expect(root.style.overflow).toBe('clip')
+    expect(root.style.height).toContain('1234.5px')
+    // The document stops scrolling; body is left alone.
+    expect(document.documentElement.style.overflow).toBe('hidden')
+    expect(document.body.getAttribute('style')).toBeNull()
     expect(window.scrollY).toBe(0)
     expect(scrollFrozen()).toBe(true)
 
     // A sheet over the sheet shares the freeze: nothing is measured or moved again.
     const b = lockScroll()
-    expect(document.body.style.top).toBe('-1234.5px')
+    expect(root.style.top).toBe('-1234.5px')
     a()
-    expect(document.body.style.position).toBe('fixed')
+    expect(root.style.position).toBe('absolute')
     expect(window.scrollY).toBe(0)
 
     b()
-    expect(document.body.style.position).toBe('')
-    expect(document.body.style.top).toBe('3px')
-    expect(document.body.style.width).toBe('')
-    expect(document.body.style.overflow).toBe('hidden')
+    expect(root.style.position).toBe('')
+    expect(root.style.top).toBe('3px')
+    expect(root.style.height).toBe('')
+    expect(root.style.overflow).toBe('auto')
+    expect(document.documentElement.style.overflow).toBe('scroll')
     expect(window.scrollY).toBe(1234.5)
     expect(scrollTo).toHaveBeenLastCalledWith({ left: 0, top: 1234.5, behavior: 'instant' })
     expect(scrollFrozen()).toBe(false)
@@ -84,7 +96,8 @@ describe('lockScroll', () => {
     const b = lockScroll()
     a()
     b()
-    expect(document.body.style.position).toBe('')
+    expect(root.style.position).toBe('')
+    expect(document.documentElement.style.overflow).toBe('')
     expect(document.body.style.overflow).toBe('')
     expect(window.scrollY).toBe(200)
     // The next lock reads the screen afresh.
@@ -103,12 +116,13 @@ describe('lockScroll', () => {
     expect(pageScrollY()).toBe(900)
     scrollPage(0)
     expect(pageScrollY()).toBe(0)
-    // The frozen body shows the page where it was asked to be, and the document stays at its origin.
-    expect(document.body.style.top).toBe('0px')
+    // The frozen root shows the page where it was asked to be, and the document stays at its origin.
+    expect(root.style.top).toBe('0px')
     expect(window.scrollY).toBe(0)
     // A tab coming back to where it was left, still under the sheet.
     scrollPage(340)
-    expect(document.body.style.top).toBe('-340px')
+    expect(root.style.top).toBe('-340px')
+    expect(root.style.height).toContain('340px')
     expect(pageScrollY()).toBe(340)
     release()
     expect(scrollHeld()).toBe(false)
@@ -127,5 +141,17 @@ describe('lockScroll', () => {
     expect(pageScrollY()).toBe(120)
     release()
     expect(window.scrollY).toBe(120)
+  })
+
+  it('hides the overflow instead where there is no app root to freeze', () => {
+    fit.aligned = true
+    root.remove()
+    y = 300
+    const release = lockScroll()
+    expect(scrollFrozen()).toBe(false)
+    expect(document.body.style.overflow).toBe('hidden')
+    expect(window.scrollY).toBe(300)
+    release()
+    expect(document.body.style.overflow).toBe('')
   })
 })

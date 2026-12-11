@@ -5,7 +5,8 @@ import { resolveMode, themeById, themeVars, tokensFor, type Mode, type Scheme } 
  * Applies a theme to every `.ff` root: one injected stylesheet, `html .ff { … }`, which outranks
  * the defaults in fantasy.css (`.ff`) and their dark-mode media query, so the onboarding screen,
  * the loader and the app all follow without passing anything down. Follows the system's light or
- * dark setting live when the theme has both and the scheme is "system". Until `ready` (saved
+ * dark setting live when the theme has both and the scheme is "system". The root element takes the
+ * theme's page colour as its background, so the canvas is never the browser's white. Until `ready` (saved
  * preferences read), nothing is injected and the stylesheet defaults hold, so a dark system or a
  * saved theme never flashes the default light theme first.
  */
@@ -55,11 +56,15 @@ export const useTheme = (id: string | null | undefined, scheme: Scheme, ready = 
       document.head.prepend(chrome)
     }
     chrome.content = tokensFor(theme, mode).panel
+    // The canvas, which shows wherever nothing is painted (behind Safari's toolbar, past a rubber-band): the page's
+    // ground, not the browser's white (fantasy.css has the default theme's for before this).
+    document.documentElement.style.backgroundColor = `rgb(${vars['--ff-bg']})`
   }, [theme, mode, ready])
   useEffect(
     () => () => {
       document.getElementById('ff-theme')?.remove()
       document.getElementById('ff-theme-color')?.remove()
+      document.documentElement.style.removeProperty('background-color')
     },
     [],
   )

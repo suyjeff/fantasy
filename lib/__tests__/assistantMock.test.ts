@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { runTurn } from '../assistant'
-import type { AsgmEvent } from '../assistant/types'
+import type { AsgmCard, AsgmEvent } from '../assistant/types'
 import { fixtureLeague } from './assistantFixture'
 
 const run = async (text: string, signal = new AbortController().signal) => {
@@ -10,11 +10,14 @@ const run = async (text: string, signal = new AbortController().signal) => {
 }
 
 describe('mock provider', () => {
-  it('emits steps, every card kind with real ids, actions, text and done', async () => {
+  const kinds = (events: AsgmEvent[]) => events.flatMap((e) => (e.type === 'card' ? [e.card] : []))
+
+  it('previews every card kind with real ids, actions, text and done', async () => {
     const lg = fixtureLeague()
-    const events = await run('Who should I start?')
-    const kinds = new Set(events.flatMap((e) => (e.type === 'card' ? [e.card.kind] : [])))
-    expect([...kinds].sort()).toEqual(['compare', 'lineup', 'odds', 'players', 'trade', 'waivers'])
+    const events = await run('!cards')
+    expect(kinds(events).map((c) => c.kind).sort()).toEqual(['compare', 'lineup', 'odds', 'players', 'trade', 'waivers'])
+    expect(kinds(events).some((c) => c.full)).toBe(false)
+    expect(kinds(await run('!cards full')).every((c) => c.full)).toBe(true)
     const steps = events.filter((e) => e.type === 'step')
     expect(steps.filter((s) => s.type === 'step' && s.status === 'running').length).toBe(steps.filter((s) => s.type === 'step' && s.status === 'done').length)
     for (const e of events) if (e.type === 'card' && e.card.kind === 'players') for (const r of e.card.rows) expect(lg.data.players[r.id]).toBeTruthy()
@@ -22,6 +25,23 @@ describe('mock provider', () => {
     const text = events.flatMap((e) => (e.type === 'text' ? [e.delta] : [])).join('')
     expect(text).toMatch(/^Start /)
     expect(events[events.length - 1]).toMatchObject({ type: 'done', provider: 'mock' })
+  }, 30_000)
+
+  it('answers a question with the one card it asks about, under the answer', async () => {
+    const start = await run('Who should I start?')
+    expect(kinds(start).map((c) => c.kind)).toEqual(['lineup'])
+    expect(start.findIndex((e) => e.type === 'card')).toBeGreaterThan(start.findLastIndex((e) => e.type === 'text'))
+    // One team's playoff path: one compact odds card, pointed at that team; no roster, no lineup.
+    const path = kinds(await run('Fourth & Long playoff path'))
+    expect(path.map((c) => c.kind)).toEqual(['odds'])
+    const odds = path[0] as Extract<AsgmCard, { kind: 'odds' }>
+    expect(odds.full).toBeUndefined()
+    expect(odds.focus).toEqual([4])
+    expect(odds.rows.length).toBe(fixtureLeague().analysis.teams.length)
+    // The whole table when it is asked for.
+    expect(kinds(await run("Show me everyone's playoff odds"))[0]).toMatchObject({ kind: 'odds', full: true })
+    // A question with no card in it gets none.
+    expect(kinds(await run('Write me a poem about the stock market.'))).toEqual([])
   }, 30_000)
 
   it('ends in a forced error', async () => {

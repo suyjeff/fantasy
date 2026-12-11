@@ -35,12 +35,13 @@ export type RunTurnArgs = {
 }
 
 /**
- * One question, answered. Events arrive in order: steps (tool calls, running then done), cards and actions as tools
- * produce them, then the answer as text deltas, then `done`, or `error` at any point. Never throws.
+ * One question, answered. Events arrive in order: steps (tool calls, running then done) and actions as tools produce
+ * them, then the answer as text deltas, then the cards cards.ts picks for the question, then `done`; or `error` at any
+ * point (after the picked cards, where the tools had already run). Never throws.
  */
 export const runTurn = async (args: RunTurnArgs, onEvent: (e: AsgmEvent) => void, signal: AbortSignal): Promise<void> => {
   try {
-    if (args.provider === 'mock' || mockForced()) return await runMock(args.league, args.text, onEvent, signal)
+    if (args.provider === 'mock' || mockForced()) return await runMock(args.league, args.text, onEvent, signal, args.context)
     await runModelTurn(args, onEvent, signal)
   } catch (e) {
     if (signal.aborted) onEvent({ type: 'error', code: 'aborted', message: 'Stopped.' })

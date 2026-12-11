@@ -314,7 +314,7 @@ const WaiversView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysi
               <Empty title="No projections">Streaming needs projections for the weeks ahead, and there are none right now.</Empty>
             ) : (
           <div className="ff-stack">
-            <div className="flex flex-col gap-2 md:flex-row md:flex-wrap md:items-center md:justify-between">
+            <div className="flex flex-col gap-[var(--ff-gl)] md:flex-row md:flex-wrap md:items-center md:justify-between">
             <div className="flex flex-wrap items-center gap-2">
               <Segmented<StreamPos> label="Position" value={pos} onChange={setPos} options={positions.map((p) => ({ key: p, label: p }))} />
               {weeks.length > 1 && (

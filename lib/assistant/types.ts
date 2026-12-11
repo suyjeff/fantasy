@@ -24,14 +24,28 @@ export type AsgmContext = {
 /** Opening the assistant from anywhere. `send: true` asks the question at once. */
 export type AsgmOpen = { prompt?: string; context?: AsgmContext; send?: boolean }
 
-/** Generative cards the UI renders with the app's own components. */
-export type AsgmCard =
-  | { kind: 'players'; title: string; rows: { id: string; note?: string; value?: string; tone?: 'good' | 'bad' | 'neutral' }[] }
+/**
+ * Generative cards the UI renders with the app's own components. Tools make them; lib/assistant/cards.ts picks the
+ * one (rarely more) an answer shows. Every card draws compact, the rows that matter and a control to show the rest;
+ * `full` draws it whole from the start, for a question that asked for the whole table.
+ */
+export type AsgmCard = (
+  | { kind: 'players'; title: string; /** Whose players these are, when they are one team's. */ team?: number; rows: { id: string; note?: string; value?: string; tone?: 'good' | 'bad' | 'neutral' }[] }
   | { kind: 'lineup'; title: string; rosterId: number; week: number; changes: { out: string; in: string; slot: string; gain: number }[]; total: { before: number; after: number } }
   | { kind: 'trade'; title: string; deal: Deal; verdict?: string; /** Their accept index (lib/behavior), shown as its word. */ odds?: number }
-  | { kind: 'odds'; title: string; rows: { label: string; before?: number; after: number }[] }
+  | {
+      kind: 'odds'
+      title: string
+      /** Best odds first. */
+      rows: { label: string; rosterId?: number; before?: number; after: number }[]
+      /** The teams the question is about: compact, these rows and their neighbours. */
+      focus?: number[]
+      /** Playoff spots: the line drawn under that many rows. */
+      cut?: number
+    }
   | { kind: 'waivers'; title: string; rows: { add: string; drop?: string; bid?: number; note?: string }[] }
   | { kind: 'compare'; title: string; ids: string[] }
+) & { full?: boolean }
 
 /** Buttons that hand off to the existing UI. */
 export type AsgmAction =
