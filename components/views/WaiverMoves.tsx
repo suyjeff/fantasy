@@ -478,7 +478,7 @@ const WaiverMoves = ({
       )}
 
       <div className="flex flex-col items-stretch sm:flex-row">
-        <Button onClick={onBrowse} className="shrink-0 max-md:h-11">
+        <Button size="lg" onClick={onBrowse} className="shrink-0">
           Browse free agents
           <ChevronIcon dir="right" className="ml-1" />
         </Button>

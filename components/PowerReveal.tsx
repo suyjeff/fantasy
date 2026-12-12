@@ -284,7 +284,7 @@ export const PowerReveal = ({ source, run, onClose }: { source: RevealSource; ru
       </p>
       <span className="flex-1" />
       {intro ? (
-        <button type="button" onClick={skip} className="h-8 shrink-0 whitespace-nowrap px-2.5 font-mono text-[11px] uppercase tracking-[0.08em] text-ff-text2 hover:bg-ff-raised hover:text-ff-text max-md:h-10">
+        <button type="button" onClick={skip} className="h-ctl-md shrink-0 whitespace-nowrap px-2.5 font-mono text-[11px] uppercase tracking-[0.08em] text-ff-text2 hover:bg-ff-raised hover:text-ff-text">
           <span className="inline-flex items-center gap-1">
             Skip
             <ChevronIcon dir="right" />
@@ -294,13 +294,13 @@ export const PowerReveal = ({ source, run, onClose }: { source: RevealSource; ru
         <>
           {/* On a single-column layout the share sits here; on a wide screen it heads the ranking column. */}
           {stack && <ShareButton recap={recap} icon />}
-          <button type="button" onClick={replay} className="inline-flex h-8 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap px-2.5 font-mono text-[11px] uppercase tracking-[0.08em] text-ff-text2 hover:bg-ff-raised hover:text-ff-text max-md:h-10 max-[399px]:w-10 max-[399px]:px-0" title="Play the reveal again" aria-label="Replay">
+          <button type="button" onClick={replay} className="inline-flex h-ctl-md shrink-0 items-center justify-center gap-1.5 whitespace-nowrap px-2.5 font-mono text-[11px] uppercase tracking-[0.08em] text-ff-text2 hover:bg-ff-raised hover:text-ff-text max-[399px]:w-10 max-[399px]:px-0" title="Play the reveal again" aria-label="Replay">
             <ReloadIcon size={13} />
             <span className="max-[399px]:sr-only">Replay</span>
           </button>
         </>
       )}
-      <button type="button" onClick={close} className="h-8 shrink-0 whitespace-nowrap px-2.5 font-mono text-[11px] text-ff-muted hover:bg-ff-raised hover:text-ff-text max-md:h-10" aria-label={phone ? 'Close' : 'Close (Esc)'}>
+      <button type="button" onClick={close} className="h-ctl-md shrink-0 whitespace-nowrap px-2.5 font-mono text-[11px] text-ff-muted hover:bg-ff-raised hover:text-ff-text" aria-label={phone ? 'Close' : 'Close (Esc)'}>
         {phone ? 'Done' : 'ESC'}
       </button>
     </header>

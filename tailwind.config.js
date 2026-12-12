@@ -41,6 +41,8 @@ module.exports = {
         // Ambient loops are the app's own (styles/fantasy.css); Tailwind's spin, ping, pulse and bounce are not used.
         animation: { none: 'none' },
         extend: {
+            // Control heights (styles/fantasy.css, "Control heights"): h-ctl-md, w-ctl-sm, size-ctl-lg and so on.
+            spacing: { 'ctl-sm': 'var(--ff-ctl-sm)', 'ctl-md': 'var(--ff-ctl-md)', 'ctl-lg': 'var(--ff-ctl-lg)' },
             fontFamily: {
                 sans: ['"IBM Plex Sans"', 'system-ui', 'sans-serif'],
                 mono: ['"IBM Plex Mono"', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'Consolas', 'monospace'],

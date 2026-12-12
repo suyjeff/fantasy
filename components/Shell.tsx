@@ -113,7 +113,7 @@ const SidebarToggle = ({ open, onClick, className }: { open: boolean; onClick: (
     aria-label={open ? 'Hide sidebar' : 'Show sidebar'}
     aria-keyshortcuts="["
     title={`${open ? 'Hide' : 'Show'} sidebar ([)`}
-    className={cx('flex h-7 w-7 items-center justify-center text-ff-muted/60 transition-colors hover:bg-ff-raised hover:text-ff-text2', className)}
+    className={cx('flex size-ctl-sm items-center justify-center text-ff-muted/60 transition-colors hover:bg-ff-raised hover:text-ff-text2', className)}
   >
     <PanelIcon open={open} />
   </button>
@@ -185,7 +185,7 @@ const SidebarBody = ({
         )}
         {onClose && (
           // A cross, not "ESC": the drawer opens on phones, which have no Escape key. The key is in the tooltip.
-          <button onClick={onClose} className="-mr-1 flex h-11 w-11 items-center justify-center text-ff-muted hover:bg-ff-raised hover:text-ff-text md:mr-0 md:h-8 md:w-8" aria-label="Close menu" title="Close (Esc)">
+          <button onClick={onClose} className="-mr-1 flex size-ctl-lg items-center justify-center text-ff-muted hover:bg-ff-raised hover:text-ff-text md:mr-0" aria-label="Close menu" title="Close (Esc)">
             <CloseIcon size={14} />
           </button>
         )}

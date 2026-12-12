@@ -5,7 +5,7 @@ import { dealActive, type Deal } from '../lib/deal'
 import { writeStored } from '../lib/storage'
 import { useFantasy } from './FantasyContext'
 import { AddIcon } from './icons'
-import { cx } from './ui'
+import { CTL_H, CTL_SQ, cx, type ControlSize } from './ui'
 
 // The comparison set (lib/compare), for the whole app: the Trades page's Compare tab shows it; the builder, the
 // trade cards and the minimized trades add to it. Kept per league in localStorage, as deals, so it survives a
@@ -153,7 +153,7 @@ export const SlotKey = ({ slot, className }: { slot: number; className?: string 
  * Add a deal to the comparison, or see that it is in (and take it out). Where the deal came from the comparison and
  * has changed since (`tradeId` links it), it offers to update that column, or add the change as a column of its own.
  */
-export const CompareToggle = ({ deal, tradeId, className }: { deal: Deal; tradeId?: string; className?: string }) => {
+export const CompareToggle = ({ deal, tradeId, className, size = 'md' }: { deal: Deal; tradeId?: string; className?: string; /** Its step on the control-height scale, to match the row it sits in. */ size?: ControlSize }) => {
   const c = useCompare()
   const item = c?.find(deal) ?? null
   useEffect(() => {
@@ -163,7 +163,7 @@ export const CompareToggle = ({ deal, tradeId, className }: { deal: Deal; tradeI
   const ready = dealActive(deal) && deal.teams.length > 1
   // An empty trade has nothing to put in a column's place.
   const linked = !item && tradeId && ready ? c.linkOf(tradeId) : null
-  const base = cx('transition-colors inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap border h-10 px-3 text-[12.5px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ff-accent/40 md:h-8', className)
+  const base = cx('transition-colors inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap border px-3 text-[12.5px]', CTL_H[size], 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ff-accent/40', className)
   if (item)
     return (
       <button
@@ -200,7 +200,7 @@ export const CompareToggle = ({ deal, tradeId, className }: { deal: Deal; tradeI
             onClick={() => c.add(deal)}
             aria-label="Add this version to compare as a trade of its own"
             title="Add this version as a trade of its own"
-            className={cx(base, '-ml-px w-10 !px-0 border-ff-line2 text-ff-text2 hover:bg-ff-raised hover:text-ff-text md:w-8')}
+            className={cx(base, CTL_SQ[size], '-ml-px !px-0 border-ff-line2 text-ff-text2 hover:bg-ff-raised hover:text-ff-text')}
           >
             <AddIcon size={12} />
           </button>

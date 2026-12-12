@@ -203,7 +203,7 @@ const TradeCardView = ({ card, n, fresh, onOpen }: { card: Extract<AsgmCard, { k
             </p>
           )}
           {onOpen && (
-            <button type="button" onClick={() => onOpen(card.deal)} className="ff-aqua ff-aqua-soft shrink-0">
+            <button type="button" onClick={() => onOpen(card.deal)} className="ff-aqua ff-aqua-soft !h-ctl-sm shrink-0">
               <BuildIcon size={12} />
               Open in builder
             </button>

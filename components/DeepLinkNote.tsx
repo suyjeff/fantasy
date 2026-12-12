@@ -14,7 +14,7 @@ const DeepLinkNote = ({ text, onDismiss }: { text: string; onDismiss: () => void
           <Crown size={16} outline />
         </span>
         <p className="min-w-0 flex-1 text-[13px] leading-snug text-ff-text2">{text}</p>
-        <button type="button" onClick={onDismiss} className="h-8 shrink-0 px-2.5 font-mono text-[11px] uppercase tracking-[0.08em] text-ff-muted hover:bg-ff-raised hover:text-ff-text max-md:h-10">
+        <button type="button" onClick={onDismiss} className="h-ctl-md shrink-0 px-2.5 font-mono text-[11px] uppercase tracking-[0.08em] text-ff-muted hover:bg-ff-raised hover:text-ff-text">
           Got it
         </button>
       </div>

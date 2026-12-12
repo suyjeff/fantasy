@@ -118,13 +118,14 @@ const Menu = ({ widget, tier, onChange, onRemove, onMove, close }: { widget: Wid
     }
   }, [close, widget.id])
   const show = menuControls(tier)
-  const cell = (active: boolean) => cx('inline-flex h-6 min-w-[26px] items-center justify-center gap-1 border border-ff-line px-1 font-mono text-[10.5px]', active ? 'bg-ff-text text-ff-panel' : 'text-ff-text2 hover:bg-ff-raised')
+  // The small control step: one height through the menu, and a thumb's 40px on a phone, where a row's cells share its width.
+  const cell = (active: boolean) => cx('inline-flex h-ctl-sm min-w-[26px] items-center justify-center gap-1 border border-ff-line px-1 font-mono text-[10.5px]', active ? 'bg-ff-text text-ff-panel' : 'text-ff-text2 hover:bg-ff-raised')
   return (
     <div ref={ref} role="menu" className="absolute right-0 top-full z-40 w-[232px] border border-ff-line2 bg-ff-panel p-2 shadow-[0_8px_24px_rgba(0,0,0,0.25)]">
       {show.width === 'cols' && (
         <>
           <div className="ff-label mb-1">width / 12</div>
-          <div className="mb-2 flex flex-wrap gap-1">
+          <div className="mb-2 flex flex-wrap gap-1 max-md:[&>button]:flex-1">
             {WIDTHS.map((w) => (
               <button key={w} className={cell(widget.w === w)} onClick={() => onChange({ w })}>
                 {w}
@@ -136,7 +137,7 @@ const Menu = ({ widget, tier, onChange, onRemove, onMove, close }: { widget: Wid
       {show.width === 'halves' && (
         <>
           <div className="ff-label mb-1">width</div>
-          <div className="mb-2 flex gap-1">
+          <div className="mb-2 flex gap-1 max-md:[&>button]:flex-1">
             {/* Two columns here: half or full. A pick keeps the span when it is already on that side. */}
             <button className={cell(widget.w <= HALF)} onClick={() => widget.w > HALF && onChange({ w: HALF })}>
               half
@@ -150,7 +151,7 @@ const Menu = ({ widget, tier, onChange, onRemove, onMove, close }: { widget: Wid
       {show.height && (
         <>
           <div className="ff-label mb-1">height</div>
-          <div className="mb-2 flex gap-1">
+          <div className="mb-2 flex gap-1 max-md:[&>button]:flex-1">
             {HEIGHTS.map(([k, h]) => (
               <button key={k} className={cell(widget.h === h)} onClick={() => onChange({ h })}>
                 {k}
@@ -160,7 +161,7 @@ const Menu = ({ widget, tier, onChange, onRemove, onMove, close }: { widget: Wid
         </>
       )}
       <div className="ff-label mb-1">channel</div>
-      <div className="mb-2 flex gap-1">
+      <div className="mb-2 flex gap-1 max-md:[&>button]:flex-1">
         {Array.from({ length: CHANNELS + 1 }, (_, c) => (
           <button key={c} className={cell(widget.ch === c)} onClick={() => onChange({ ch: c })}>
             {c === 0 ? '—' : c}
@@ -176,7 +177,7 @@ const Menu = ({ widget, tier, onChange, onRemove, onMove, close }: { widget: Wid
           {show.order === 'vertical' ? 'down' : 'move'} <ChevronIcon dir={show.order === 'vertical' ? 'down' : 'right'} size={10} />
         </button>
         <button
-          className="ml-auto inline-flex h-6 items-center justify-center border border-ff-neg/40 px-1.5 font-mono text-[10.5px] text-ff-neg transition-colors hover:border-ff-neg/70 hover:bg-ff-neg/[0.08] active:bg-ff-neg/[0.16]"
+          className="ml-auto inline-flex h-ctl-sm items-center justify-center border border-ff-neg/40 px-1.5 font-mono text-[10.5px] text-ff-neg transition-colors hover:border-ff-neg/70 hover:bg-ff-neg/[0.08] active:bg-ff-neg/[0.16]"
           onClick={onRemove}
         >
           remove
@@ -249,7 +250,7 @@ const LayoutMenu = ({ phone, editing, isDefault, onAdd, onEdit, onReset }: { pho
           phone
             ? cx('flex h-full items-center border-l border-ff-line px-3 text-ff-text2', open && 'bg-ff-raised text-ff-text')
             : cx(
-                'transition-colors inline-flex h-7 items-center gap-1.5 border px-2 text-[11.5px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ff-accent/40',
+                'transition-colors inline-flex h-ctl-sm items-center gap-1.5 border px-2 text-[11.5px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ff-accent/40',
                 open ? 'border-ff-line2 bg-ff-raised text-ff-text' : 'border-ff-line bg-ff-panel text-ff-text hover:border-ff-line2 hover:bg-ff-raised',
               )
         }
@@ -535,7 +536,7 @@ const DashboardView = () => {
                 type="button"
                 onClick={restore}
                 aria-label={undo.label}
-                className="inline-flex h-7 shrink-0 items-center px-1.5 font-sans text-[12.5px] font-medium text-ff-accent hover:bg-ff-raised max-md:h-10"
+                className="inline-flex h-ctl-sm shrink-0 items-center px-1.5 font-sans text-[12.5px] font-medium text-ff-accent hover:bg-ff-raised"
               >
                 Undo
               </button>

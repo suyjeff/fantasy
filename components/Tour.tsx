@@ -183,11 +183,11 @@ const Tour = ({ step, setStep, onClose, phone }: { step: number; setStep: (n: nu
           aria-describedby="ff-tour-what"
           className="ff-modal-in pointer-events-auto flex max-h-full w-full max-w-[600px] flex-col border border-ff-line2 bg-ff-panel shadow-[0_24px_64px_-24px_rgb(0_0_0/0.5)]"
         >
-          <header className="flex h-9 shrink-0 items-center justify-between gap-3 border-b border-ff-line px-3">
+          <header className="flex min-h-9 shrink-0 items-center justify-between gap-3 border-b border-ff-line px-3">
             <span className="text-[12px] text-ff-muted">
               Step <span className="num">{step + 1}</span> of <span className="num">{TOUR.length}</span>
             </span>
-            <button type="button" onClick={onClose} className="-mr-1.5 h-7 px-2 text-[12px] text-ff-muted hover:bg-ff-raised hover:text-ff-text">
+            <button type="button" onClick={onClose} className="-mr-1.5 h-ctl-sm px-2 text-[12px] text-ff-muted hover:bg-ff-raised hover:text-ff-text">
               Skip tour
             </button>
           </header>
@@ -224,7 +224,7 @@ const Tour = ({ step, setStep, onClose, phone }: { step: number; setStep: (n: nu
                 <button
                   type="button"
                   onClick={() => setStep(step - 1)}
-                  className="h-8 border border-ff-line px-3 text-[12.5px] text-ff-text2 hover:bg-ff-raised hover:text-ff-text"
+                  className="h-ctl-md border border-ff-line px-3 text-[12.5px] text-ff-text2 hover:bg-ff-raised hover:text-ff-text"
                 >
                   Back
                 </button>
@@ -233,7 +233,7 @@ const Tour = ({ step, setStep, onClose, phone }: { step: number; setStep: (n: nu
                 ref={next}
                 type="button"
                 onClick={() => (last ? onClose() : setStep(step + 1))}
-                className="h-8 bg-ff-text px-4 text-[12.5px] font-medium text-ff-panel hover:bg-ff-text/85"
+                className="h-ctl-md bg-ff-text px-4 text-[12.5px] font-medium text-ff-panel hover:bg-ff-text/85"
               >
                 {last ? 'Done' : 'Next'}
               </button>

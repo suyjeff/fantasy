@@ -410,8 +410,9 @@ const SharePanel = ({ deal, onClose, titleId, phone }: { deal: Deal; onClose: ()
 
   const sizePicker = (
     <div className="flex items-center justify-between gap-3">
+      {/* The large step: on a wide screen it closes the preview's column on the line the share buttons close theirs. */}
       <Segmented<CardFormat>
-        size="sm"
+        size="lg"
         label="Size"
         value={format}
         onChange={setFormat}
@@ -561,7 +562,7 @@ const SharePanel = ({ deal, onClose, titleId, phone }: { deal: Deal; onClose: ()
             onChange={(e) => setNote(e.target.value)}
             aria-describedby={noteCut && note ? `${titleId}-note-n ${titleId}-note-cut` : `${titleId}-note-n`}
             placeholder={audience.kind === 'pitch' ? 'Open to tweaks. Let me know!' : 'Thoughts on this one?'}
-            className="h-10 w-full border border-ff-line bg-ff-sunken px-2.5 text-[13px] text-ff-text max-md:text-[16px] placeholder:text-ff-muted focus:border-ff-accent focus:outline-none md:h-9"
+            className="h-ctl-lg w-full border border-ff-line bg-ff-sunken px-2.5 text-[13px] text-ff-text max-md:text-[16px] placeholder:text-ff-muted focus:border-ff-accent focus:outline-none"
           />
           {noteCut && note && (
             <p id={`${titleId}-note-cut`} className="mt-1 font-mono text-[10.5px] leading-snug text-ff-muted">
@@ -606,7 +607,7 @@ const SharePanel = ({ deal, onClose, titleId, phone }: { deal: Deal; onClose: ()
   const actions = (
     <div className="border-t border-ff-line bg-ff-panel px-4 py-2.5">
       {shown_ && (
-        <div className="mb-2 flex h-10 items-center border border-ff-line bg-ff-sunken pl-2.5 font-mono text-[11.5px] text-ff-text2 md:h-9">
+        <div className="mb-2 flex h-ctl-lg items-center border border-ff-line bg-ff-sunken pl-2.5 font-mono text-[11.5px] text-ff-text2">
           <span className="min-w-0 flex-1 truncate" title={curLink!.url!}>
             {shown_}
           </span>
@@ -626,7 +627,7 @@ const SharePanel = ({ deal, onClose, titleId, phone }: { deal: Deal; onClose: ()
           so each label has its padding; with an odd number the first, the main one, takes a row of its own. */}
       <div className="grid grid-cols-2 gap-2">
         {ways.map((w, i) => (
-          <Button key={w.key} variant={i === 0 ? 'primary' : 'outline'} onClick={w.run} disabled={w.disabled} className={cx('w-full min-w-0 px-3 md:h-9', ways.length % 2 === 1 && i === 0 && 'col-span-2')}>
+          <Button key={w.key} size="lg" variant={i === 0 ? 'primary' : 'outline'} onClick={w.run} disabled={w.disabled} className={cx('w-full min-w-0 px-3', ways.length % 2 === 1 && i === 0 && 'col-span-2')}>
             {w.label}
           </Button>
         ))}
@@ -639,7 +640,7 @@ const SharePanel = ({ deal, onClose, titleId, phone }: { deal: Deal; onClose: ()
       <h2 id={titleId} className="min-w-0 flex-1 truncate text-[15px] font-medium text-ff-text">
         Share trade
       </h2>
-      <button type="button" onClick={onClose} aria-label="Close (Esc)" title="Close (Esc)" className="transition-colors flex h-10 w-10 shrink-0 items-center justify-center text-ff-text2 hover:bg-ff-raised hover:text-ff-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ff-accent/50 max-md:h-11 max-md:w-11">
+      <button type="button" onClick={onClose} aria-label="Close (Esc)" title="Close (Esc)" className="transition-colors flex size-ctl-md shrink-0 items-center justify-center text-ff-text2 hover:bg-ff-raised hover:text-ff-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ff-accent/50 max-md:h-11 max-md:w-11">
         <Glyph d={CLOSE} />
       </button>
     </header>
@@ -737,7 +738,7 @@ export const ShareTradeButton = ({ deal, variant = 'compact', className, label =
         title={ready ? label : 'Add players to share the trade'}
         className={cx(
           'transition-colors inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap text-ff-text2 hover:bg-ff-raised hover:text-ff-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ff-accent/40 disabled:pointer-events-none disabled:opacity-40',
-          icon ? 'h-10 w-10' : variant === 'cell' ? 'h-10 min-w-0 flex-1 border border-ff-line text-[13px] md:h-8' : 'h-10 w-10 border border-ff-line md:h-8 md:w-auto md:px-3 md:text-[12.5px]',
+          icon ? 'size-ctl-md' : variant === 'cell' ? 'h-ctl-md min-w-0 flex-1 border border-ff-line text-[13px]' : 'h-ctl-md w-10 border border-ff-line md:w-auto md:px-3 md:text-[12.5px]',
           open && 'bg-ff-raised text-ff-text',
           className,
         )}

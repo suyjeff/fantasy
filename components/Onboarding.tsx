@@ -260,7 +260,7 @@ const Onboarding = ({ initial, onDone, onCancel, cancelLabel, hint }: { initial:
               {checking && <span className="ff-caret text-ff-muted">looking up {espn ? `league ${parseLeagueId(leagueText) ?? ''}` : name.trim()}</span>}
             </div>
             {sharingOn() && <p className="text-[11.5px] leading-snug text-ff-muted">Trade odds learn from every manager’s grades in this league, anonymously.</p>}
-            <Button type="submit" variant="primary" className="h-11 w-full text-[14px]" disabled={checking || !ready}>
+            <Button type="submit" variant="primary" className="!h-11 w-full text-[14px]" disabled={checking || !ready}>
               {checking ? 'Checking…' : !espn ? 'Load my leagues' : found ? 'Load my team' : 'Find my league'}
             </Button>
             {espn && found ? (

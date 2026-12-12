@@ -288,7 +288,7 @@ const PlayoffsView = ({
               title="Bracket"
               pad={false}
               actions={
-                <button type="button" onClick={() => onSub('bracket')} className="inline-flex h-7 items-center gap-1 font-sans text-[12px] text-ff-text2 hover:text-ff-text max-md:h-10">
+                <button type="button" onClick={() => onSub('bracket')} className="inline-flex h-ctl-sm items-center gap-1 font-sans text-[12px] text-ff-text2 hover:text-ff-text">
                   Full bracket
                   <ChevronIcon dir="right" size={10} />
                 </button>
@@ -480,7 +480,7 @@ const BracketTabs = ({ ids, value, onChange, tabs }: { ids: string; value: Side;
             tabIndex={on ? 0 : -1}
             onClick={() => onChange(t.key)}
             className={cx(
-              'ff-label relative flex h-9 min-w-0 items-center justify-center px-3 transition-colors focus-visible:-outline-offset-2 max-md:h-11',
+              'ff-label relative flex h-ctl-lg min-w-0 items-center justify-center px-3 transition-colors focus-visible:-outline-offset-2',
               on ? '!text-ff-text' : 'hover:bg-ff-raised/60 hover:!text-ff-text2',
             )}
           >

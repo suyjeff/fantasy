@@ -295,7 +295,7 @@ const PlayerSheet = ({ id }: { id: string }) => {
           </SheetBody>
           {tradable && (
             <SheetFooter className="flex items-center justify-end gap-3">
-              <button type="button" onClick={tradeFor} className="ff-aqua ff-aqua-fab max-md:w-full md:!h-9 md:!text-[13px]">
+              <button type="button" onClick={tradeFor} className="ff-aqua ff-aqua-fab !h-ctl-lg max-md:w-full md:!text-[13px]">
                 <TradeIcon size={14} />
                 {tradeForLabel(p.pos)}
               </button>

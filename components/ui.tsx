@@ -397,8 +397,9 @@ export const Tabs = <K extends string>({ items, value, onChange, stacked, reques
             role="tab"
             aria-selected={active}
             onClick={() => onChange(t.key)}
-            // A thumb needs 44px; the strip sits under the top bar, so the taller row costs a little page.
-            className={cx('relative h-9 shrink-0 px-3 text-[13px] transition-colors first:pl-0.5 max-md:h-11', active ? 'text-ff-text' : 'text-ff-muted hover:text-ff-text')}
+            // The large control step: 36px, and the 44px a thumb needs on a phone (the strip sits under the top bar, so
+            // the taller row costs a little page).
+            className={cx('relative h-ctl-lg shrink-0 px-3 text-[13px] transition-colors first:pl-0.5', active ? 'text-ff-text' : 'text-ff-muted hover:text-ff-text')}
           >
             {tabLabel(t)}
             {active && <span className="absolute inset-x-0 bottom-0 h-[2px] bg-ff-text" />}
@@ -538,6 +539,14 @@ export const FadeStrip = ({
   )
 }
 
+/** A control's step on the shared height scale (styles/fantasy.css, "Control heights"): 28, 32 or 36px on a wide
+ *  screen, 40, 40 or 44px on a phone. Controls that sit side by side take the same one. */
+export type ControlSize = 'sm' | 'md' | 'lg'
+/** The outer height, frame included, of a control of each step. */
+export const CTL_H: Record<ControlSize, string> = { sm: 'h-ctl-sm', md: 'h-ctl-md', lg: 'h-ctl-lg' }
+/** A square of each step, for an icon-only control. */
+export const CTL_SQ: Record<ControlSize, string> = { sm: 'h-ctl-sm w-ctl-sm', md: 'h-ctl-md w-ctl-md', lg: 'h-ctl-lg w-ctl-lg' }
+
 /** Same data, a different cut of it. */
 export const Segmented = <K extends string>({
   options,
@@ -552,7 +561,8 @@ export const Segmented = <K extends string>({
   options: SegOption<NoInfer<K>>[]
   value: K
   onChange: (k: NoInfer<K>) => void
-  size?: 'sm' | 'md'
+  /** Its step on the control-height scale; the frame is inside it, so it lines up with a Button of the same size. */
+  size?: ControlSize
   label?: string
   /** Fill the row, splitting it evenly between the options. */
   block?: boolean
@@ -561,7 +571,7 @@ export const Segmented = <K extends string>({
   /** Shown, with the option in effect still marked, but locked. */
   disabled?: boolean
 }) => (
-  <FadeStrip role="radiogroup" aria-label={label} aria-disabled={disabled || undefined} className={cx('no-scrollbar max-w-full shrink-0 overflow-x-auto border border-ff-line bg-ff-panel', block ? 'flex w-full [&>button]:flex-1' : 'inline-flex', disabled && 'pointer-events-none opacity-50 [&>button]:cursor-default')}>
+  <FadeStrip role="radiogroup" aria-label={label} aria-disabled={disabled || undefined} className={cx('no-scrollbar max-w-full shrink-0 overflow-x-auto border border-ff-line bg-ff-panel', CTL_H[size], block ? 'flex w-full [&>button]:flex-1' : 'inline-flex', disabled && 'pointer-events-none opacity-50 [&>button]:cursor-default')}>
     {options.map((o, i) => {
       const active = o.key === value
       return (
@@ -575,8 +585,9 @@ export const Segmented = <K extends string>({
           onClick={() => onChange(o.key)}
           onKeyDown={segKeys(options, value, onChange, manual, i)}
           className={cx(
-            'min-w-6 shrink-0 whitespace-nowrap border-r border-ff-line transition-colors last:border-r-0',
-            size === 'sm' ? 'h-6 px-2 text-[11px] max-md:h-10' : 'h-7 px-2.5 text-[12px] max-md:h-10',
+            // The options fill the frame, so the whole control is one step tall, frame included.
+            'h-full min-w-6 shrink-0 whitespace-nowrap border-r border-ff-line transition-colors last:border-r-0',
+            size === 'sm' ? 'px-2 text-[11px]' : size === 'md' ? 'px-2.5 text-[12px]' : 'px-3 text-[12.5px]',
             active ? (o.activeClassName ?? 'bg-ff-text text-ff-panel') : 'text-ff-text2 hover:bg-ff-raised hover:text-ff-text',
           )}
         >
@@ -810,6 +821,7 @@ export const Dropdown = ({
   buttonClassName,
   renderButton,
   menuClassName,
+  size = 'md',
 }: {
   value: string
   options: DropdownOption[]
@@ -817,6 +829,8 @@ export const Dropdown = ({
   label: string
   className?: string
   buttonClassName?: string
+  /** The trigger's step on the control-height scale (the default face; a custom face sets its own). */
+  size?: ControlSize
   /** Custom face for the trigger; gets the current option and whether the list is open. */
   renderButton?: (current: DropdownOption | undefined, open: boolean) => ReactNode
   menuClassName?: string
@@ -931,7 +945,8 @@ export const Dropdown = ({
         onKeyDown={onKey}
         className={cx(
           'w-full text-left outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ff-accent/40',
-          renderButton ? null : 'flex h-8 items-center border border-ff-line bg-ff-panel text-[12.5px] text-ff-text hover:border-ff-line2',
+          // A caller's own type size (buttonClassName) wins over the default rather than racing it on order.
+          renderButton ? null : cx('flex items-center border border-ff-line bg-ff-panel text-ff-text hover:border-ff-line2', CTL_H[size], !/(^|\s)text-\[\d/.test(buttonClassName ?? '') && 'text-[12.5px]'),
           buttonClassName,
         )}
       >
@@ -1011,12 +1026,14 @@ export const Select = ({
   children,
   className,
   label,
+  size,
 }: {
   value: string | number
   onChange: (v: string) => void
   children: ReactNode
   className?: string
   label: string
+  size?: ControlSize
 }) => {
   const options: DropdownOption[] = Children.toArray(children)
     .filter(isValidElement)
@@ -1024,7 +1041,7 @@ export const Select = ({
       const p = el.props as { value?: string | number; children?: ReactNode; disabled?: boolean }
       return { value: String(p.value ?? ''), label: p.children, disabled: p.disabled }
     })
-  return <Dropdown value={String(value)} options={options} onChange={onChange} label={label} className={cx('inline-block', className)} />
+  return <Dropdown value={String(value)} options={options} onChange={onChange} label={label} size={size} className={cx('inline-block', className)} />
 }
 
 export const Button = ({
@@ -1043,7 +1060,8 @@ export const Button = ({
   /** aqua: the one action a view exists for (build a trade); primary: a confirming action; soft: an accent action
    *  repeated down a list (Open in builder), tinted so the aqua one stays the loudest on the page. */
   variant?: 'outline' | 'ghost' | 'primary' | 'aqua' | 'soft'
-  size?: 'sm' | 'md'
+  /** Its step on the control-height scale: a Button lines up with a Segmented, Dropdown or field of the same size. */
+  size?: ControlSize
   className?: string
   title?: string
   type?: 'button' | 'submit'
@@ -1057,8 +1075,12 @@ export const Button = ({
     onClick={onClick}
     className={cx(
       'transition-colors inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ff-accent/40',
-      // Phone targets are 40px; the desktop sizes are for a pointer.
-      size === 'sm' ? 'h-7 px-2 text-[11.5px] max-md:h-10' : 'h-8 px-3 text-[12.5px] max-md:h-10',
+      // The shared height scale: dense on a wide screen, the touch target on a phone. Aqua's capsule sets its own height
+      // in CSS, so it takes the step with weight.
+      variant === 'aqua' ? { sm: '!h-ctl-sm', md: '!h-ctl-md', lg: '!h-ctl-lg' }[size] : CTL_H[size],
+      // A caller that sets its own type size (a form's one big button) owns it; two arbitrary sizes would race on order.
+      !/(^|\s)text-\[\d/.test(className ?? '') && (size === 'sm' ? 'text-[11.5px]' : size === 'md' ? 'text-[12.5px]' : 'text-[13px]'),
+      size === 'sm' ? 'px-2' : size === 'md' ? 'px-3' : 'px-3.5',
       variant === 'primary' && 'bg-ff-text text-ff-panel hover:bg-ff-text/85',
       variant === 'aqua' && 'ff-aqua',
       // The label is the accent taken a fifth of the way to the text colour: at least 5:1 on its tint, hover included,
