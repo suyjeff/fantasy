@@ -440,7 +440,7 @@ const WaiverMoves = ({
                   const ctx = contextReasons(data.context[s.id], players)[0]
                   const why =
                     ctx
-                      ? `${ctx.label}: ${ctx.text}`
+                      ? `${ctx.label}: ${typeof ctx.text === 'string' ? ctx.text.charAt(0).toLowerCase() + ctx.text.slice(1) : ctx.text}`
                       : s.trend >= 1000
                         ? `A hot add (${compact(s.trend)} today): grab ${objectOf(s.pos)} first`
                         : `One of the best ${s.pos}s left; not a starter for you yet`

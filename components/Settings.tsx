@@ -476,7 +476,7 @@ const Settings = (props: SettingsProps) => {
       <CloseIcon size={14} />
     </button>
   ) : (
-    <button type="button" onClick={() => closeRef.current()} aria-label="Close (Esc)" className="-mr-2 h-ctl-md px-2 font-mono text-[11px] text-ff-muted hover:bg-ff-raised hover:text-ff-text focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ff-accent">
+    <button type="button" onClick={() => closeRef.current()} aria-label="Esc, close" className="-mr-2 h-ctl-md px-2 font-mono text-[11px] text-ff-muted hover:bg-ff-raised hover:text-ff-text focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ff-accent">
       ESC
     </button>
   )

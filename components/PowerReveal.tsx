@@ -300,7 +300,8 @@ export const PowerReveal = ({ source, run, onClose }: { source: RevealSource; ru
           </button>
         </>
       )}
-      <button type="button" onClick={close} className="h-ctl-md shrink-0 whitespace-nowrap px-2.5 font-mono text-[11px] text-ff-muted hover:bg-ff-raised hover:text-ff-text" aria-label={phone ? 'Close' : 'Close (Esc)'}>
+      {/* Set like Skip and Replay beside it; the name starts with the word on it, so voice control can say what it sees. */}
+      <button type="button" onClick={close} className="h-ctl-md shrink-0 whitespace-nowrap px-2.5 font-mono text-[11px] uppercase tracking-[0.08em] text-ff-muted hover:bg-ff-raised hover:text-ff-text" aria-label={phone ? 'Done' : 'Esc, close'}>
         {phone ? 'Done' : 'ESC'}
       </button>
     </header>

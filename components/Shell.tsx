@@ -83,6 +83,9 @@ export type ShellProps = {
   loading: boolean
   /** What a load is doing, while it runs (the sidebar's sync mark carries it as a tooltip). */
   progress: string
+  /** The league's first load in words, while there is no page yet: the phone top bar's second line says it (the page's
+      outline carries it on wider screens). */
+  boot?: string
   onRefresh: () => void
   /** Where the league loads from (Sleeper or ESPN), for the reload button's label. */
   source?: string
@@ -207,7 +210,8 @@ const SidebarBody = ({
             <span className="min-w-0">
               <span className="ff-label block">League</span>
               <span className="mt-0.5 block truncate text-[13px] font-medium text-ff-text">{cur?.label ?? '—'}</span>
-              {leagueMeta && <span className="block truncate font-mono text-[10.5px] text-ff-muted">{leagueMeta}</span>}
+              {/* Held while the league loads, so the rows below never move when it lands. */}
+              <span className="block truncate font-mono text-[10.5px] text-ff-muted">{leagueMeta ?? '\u00a0'}</span>
             </span>
             <ChevronIcon open={open} size={10} className="text-ff-muted" />
           </span>
@@ -215,27 +219,28 @@ const SidebarBody = ({
       />
     </div>
 
-    {onSearch && (
-      <div className="shrink-0 border-b border-ff-line px-3 py-2.5 md:py-2">
-        <button
-          type="button"
-          onClick={() => {
-            onClose?.()
-            onSearch()
-          }}
-          data-tour-key="finish"
-          className={cx(
-            'flex h-11 w-full items-center gap-2 border bg-ff-sunken px-2 text-left md:h-7 text-[12px] text-ff-muted hover:border-ff-line2 hover:text-ff-text2',
-            tourKey === 'finish' ? 'border-ff-accent text-ff-text2' : 'border-ff-line',
-          )}
-          aria-keyshortcuts="Meta+K Control+K"
-        >
-          <ChevronIcon dir="right" size={10} className="text-ff-accent" />
-          <span className="flex-1">Jump to…</span>
-          <kbd className="font-mono text-[10px] max-md:hidden">{shortcutLabel()}</kbd>
-        </button>
-      </div>
-    )}
+    {/* Its row is kept while the league loads (the button waits, unseen, until there is something to jump to), so the
+        sections under it are where they will stay. */}
+    <div className="shrink-0 border-b border-ff-line px-3 py-2.5 md:py-2">
+      <button
+        type="button"
+        onClick={() => {
+          onClose?.()
+          onSearch?.()
+        }}
+        data-tour-key="finish"
+        className={cx(
+          'flex h-11 w-full items-center gap-2 border bg-ff-sunken px-2 text-left md:h-7 text-[12px] text-ff-muted hover:border-ff-line2 hover:text-ff-text2',
+          !onSearch && 'invisible',
+          tourKey === 'finish' ? 'border-ff-accent text-ff-text2' : 'border-ff-line',
+        )}
+        aria-keyshortcuts="Meta+K Control+K"
+      >
+        <ChevronIcon dir="right" size={10} className="text-ff-accent" />
+        <span className="flex-1">Jump to…</span>
+        <kbd className="font-mono text-[10px] max-md:hidden">{shortcutLabel()}</kbd>
+      </button>
+    </div>
 
     <nav className="ff-scroll py-1.5 md:flex-1 md:overflow-y-auto md:overscroll-contain" aria-label="Sections">
       {GROUPS.map((g) => (
@@ -670,13 +675,14 @@ const Shell = (props: ShellProps) => {
           <div className="truncate text-[15px] font-medium">{bar ? bar.title : sectionLabel(section)}</div>
           {/* A load in flight takes the second line for as long as it runs; Reload itself is in the drawer, by Settings.
               Seen only: the shell's one status region below says it to screen readers. */}
-          {loading ? (
-            <div aria-hidden title={props.progress} className="flex items-center gap-1.5 font-mono text-[10.5px] text-ff-muted">
+          {props.boot != null || loading ? (
+            <div aria-hidden title={props.progress} className="flex min-w-0 items-center gap-1.5 font-mono text-[10.5px] text-ff-muted">
               <span aria-hidden className="ff-pulse h-1.5 w-1.5 shrink-0 bg-ff-warn" />
-              Syncing
+              <span className="min-w-0 truncate">{props.boot ?? 'Syncing'}</span>
             </div>
           ) : (
-            (bar ? bar.sub : leagueName) && <div className="truncate font-mono text-[10.5px] text-ff-muted">{bar ? bar.sub : leagueName}</div>
+            // Always two lines, so the title never re-centres when the league's name (or a sync) fills the second.
+            <div className="truncate font-mono text-[10.5px] text-ff-muted">{(bar ? bar.sub : leagueName) || ' '}</div>
           )}
         </div>
         {/* A page's control here is at least 44px across for a thumb, however narrow its icon. */}
@@ -710,7 +716,9 @@ const Shell = (props: ShellProps) => {
       <main className={cx('max-w-full overflow-x-clip pt-[var(--ff-top)] md:pt-0', sidebarOpen && 'md:pl-[calc(220px+env(safe-area-inset-left))]')}>
         <PhoneBarContext.Provider value={setBar}>
           <PhoneBarActionsContext.Provider value={phone ? barActions : null}>
-            <div ref={page} data-page="" className={cx('ff-gutter', section === 'gm' ? 'pb-[calc(env(safe-area-inset-bottom)+10px)] md:pb-2' : 'pb-[calc(env(safe-area-inset-bottom)+32px)] md:pb-12')}>{children}</div>
+            {/* flow-root: a first block's top margin stays inside, so this box sits in one place whatever page (or
+                outline) fills it, and a swap of page never reads as the page moving. */}
+            <div ref={page} data-page="" className={cx('ff-gutter flow-root', section === 'gm' ? 'pb-[calc(env(safe-area-inset-bottom)+10px)] md:pb-2' : 'pb-[calc(env(safe-area-inset-bottom)+32px)] md:pb-12')}>{children}</div>
           </PhoneBarActionsContext.Provider>
         </PhoneBarContext.Provider>
       </main>

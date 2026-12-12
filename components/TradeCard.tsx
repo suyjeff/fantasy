@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useId, useMemo, useState } from 'react'
+import React, { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { pronouns } from '../lib/pronoun'
 import type { Analysis } from '../lib/analysis'
 import { ACCEPT_VERSION, oddsLabel, oddsTitle, type AcceptRead } from '../lib/behavior'
@@ -343,9 +343,28 @@ const TradeCard = ({
   if (idea.fills) signals.push({ text: `fills their ${idea.fills.slot} hole, ${idea.fills.before.toFixed(1)} to ${idea.fills.after.toFixed(1)}`, tone: 'pos' })
   if (idea.theirGain >= 0.25) signals.push({ text: `they gain ${idea.theirGain.toFixed(1)}/wk`, tone: 'pos' })
   else if (idea.theirGain <= -0.25) signals.push({ text: `they lose ${Math.abs(idea.theirGain).toFixed(1)}/wk`, tone: 'neg' })
-  if (lev && Math.abs(lev.partner.playoffs) >= 0.005) signals.push({ text: `their playoff odds ${pt(lev.partner.playoffs)}%`, tone: lev.partner.playoffs > 0 ? 'pos' : 'neg' })
   signals.push(...read.signals)
   const shown = open ? signals : signals.slice(0, 3)
+  // Their playoff odds land seconds later (a season simulation per trade), so that reason keeps the row's last place:
+  // a blank chip of its own length while it is worked out, then the reason. If there turns out to be none, the slot
+  // stays as blank space when nothing else on its line is as tall, so the row (and the buttons under it) never shrink;
+  // anywhere else it simply goes, as nothing follows it and its line keeps its height.
+  const playoff: Signal | null = lev && Math.abs(lev.partner.playoffs) >= 0.005 ? { text: `their playoff odds ${pt(lev.partner.playoffs)}%`, tone: lev.partner.playoffs > 0 ? 'pos' : 'neg' } : null
+  const slot = useRef<HTMLSpanElement>(null)
+  const holdSlot = useRef(false)
+  useLayoutEffect(() => {
+    if (lev !== undefined || !slot.current) return
+    // Held when nothing on its line is as tall as it (alone, or beside only the "+N more" text): taking it away would
+    // shorten the row.
+    const own = slot.current.getBoundingClientRect()
+    let tallest = 0
+    for (let e = slot.current.previousElementSibling; e; e = e.previousElementSibling) {
+      const r = e.getBoundingClientRect()
+      if (r.height && r.bottom > own.top + 1 && r.top < own.bottom - 1) tallest = Math.max(tallest, r.height)
+    }
+    holdSlot.current = tallest < own.height - 0.5
+  })
+  const slotKind = lev === undefined ? 'pending' : playoff ? 'reason' : holdSlot.current ? 'held' : null
   // The chance in words, the cell washed in its band's colour.
   const wash = oddsLabel(read.index).tone
   const playoffTone = lev && lev.me.playoffs > 0.002 ? 'pos' : lev && lev.me.playoffs < -0.002 ? 'neg' : undefined
@@ -454,13 +473,7 @@ const TradeCard = ({
         </div>
       </div>
 
-      {/* While their playoff odds are still being worked out the reasons wait in a placeholder row, so the chips do not
-          reflow when that reason lands in its place. */}
-      {lev === undefined ? (
-        <div aria-hidden className="px-3 py-2">
-          <span className="ff-breathe block h-5 w-2/3 max-w-[18rem] bg-ff-sunken" />
-        </div>
-      ) : shown.length > 0 && (
+      {(shown.length > 0 || slotKind) && (
         <div className="flex flex-wrap items-center gap-1 px-3 py-2">
           {shown.map((r, i) => (
             // A reason wraps rather than cut off: the long ones ("would never happen: …") are the ones that matter.
@@ -476,6 +489,18 @@ const TradeCard = ({
               {signals.length > 3 && <span className="max-sm:hidden">+{signals.length - 3} more</span>}
             </span>
           )}
+          {slotKind === 'reason' && playoff ? (
+            <span ref={slot} className="inline-flex">
+              <Chip tone={playoff.tone}>
+                {playoff.tone === 'pos' ? '+ ' : '− '}
+                {playoff.text}
+              </Chip>
+            </span>
+          ) : slotKind ? (
+            <span ref={slot} aria-hidden className={cx('inline-flex', slotKind === 'held' && 'invisible')}>
+              <Chip className="ff-breathe !border-transparent !text-transparent">+ their playoff odds +0.0%</Chip>
+            </span>
+          ) : null}
         </div>
       )}
 

@@ -377,6 +377,14 @@ html.ff-page[data-ff-frozen] body {
   background-position: -6px -6px;
 }
 
+/* A photo's edge: pure black or white at 10%, inside the picture, so a theme's tinted hairline never fringes it.
+   light-dark() follows the color-scheme each theme sets (lib/useTheme). */
+.ff .ff-img-edge {
+  outline: 1px solid rgb(0 0 0 / 0.1);
+  outline: 1px solid light-dark(rgb(0 0 0 / 0.1), rgb(255 255 255 / 0.1));
+  outline-offset: -1px;
+}
+
 /* Thin, quiet scrollbars for dense panes. */
 .ff .ff-scroll {
   scrollbar-width: thin;

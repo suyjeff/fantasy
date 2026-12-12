@@ -9,6 +9,7 @@ import Onboarding, { type OnboardResult } from '../components/Onboarding'
 import { READOUT } from '../components/views/modelTabs'
 import { DEFAULT_TRADE_VIEW, readTradeView, type TradeView } from '../lib/tradeView'
 import { readBracketView, type BracketLayout } from '../lib/bracketView'
+import { isPlayoffMode } from '../lib/playoffMode'
 import { managerTerms, type AcceptRead } from '../lib/behavior'
 import { applyLessons, ideaKey, learn, loadGrades, saveGrades, type GradeRecord, type Grades } from '../lib/grades'
 import { useSharedPrior } from '../lib/sharedGrades'
@@ -53,38 +54,77 @@ import { PageTrailContext } from '../components/ui'
 import dynamic, { type Loader } from 'next/dynamic'
 
 // Every page but the dashboard is its own chunk, fetched in idle time once the league is up (preloadViews).
+type Outline = { tabs?: boolean; row?: boolean }
 /**
  * A page's outline while its code or the league loads, on the page's own rhythm so nothing moves when it lands: the
- * header's rows (`head`: the title row from md; `tabs`: its tab strip; `row`: a phone's action row under the tabs),
- * then four blocks.
+ * header's rows (the title row from md; `tabs`: its tab strip; `row`: a phone's action row under the tabs),
+ * then four blocks. `note` is the league's load in words, set in the title row (on a phone, in the tab strip; the top
+ * bar says it where a page has neither).
  */
-const ViewLoading = ({ head = true, tabs = true, row = false }: { head?: boolean; tabs?: boolean; row?: boolean }) => (
-  <div aria-hidden>
-    {head && <div className="ff-bleed hidden h-11 border-b border-ff-line md:block" />}
-    {head && tabs && <div className="ff-bleed h-11 shadow-[inset_0_-1px_0_rgb(var(--ff-line))] md:h-9" />}
-    {head && row && <div className="h-10 md:hidden" />}
-    <div className="ff-page-body ff-grid-gap grid lg:grid-cols-2">
-      {[0, 1, 2, 3].map((i) => (
-        <div key={i} className="ff-breathe h-56 border border-ff-line bg-ff-panel" />
-      ))}
+const ViewLoading = ({ tabs = true, row = false, note }: Outline & { note?: string }) => {
+  const mark = note != null && (
+    <>
+      <span className="ff-pulse h-1.5 w-1.5 shrink-0 bg-ff-warn" />
+      <span className="ff-caret min-w-0 truncate">{note}</span>
+    </>
+  )
+  return (
+    <div aria-hidden>
+      <div className="ff-bleed ff-gutter hidden h-11 items-center gap-2.5 border-b border-ff-line font-mono text-[11.5px] text-ff-muted md:flex">{mark}</div>
+      {tabs && (
+        <div className="ff-bleed ff-gutter flex h-11 items-center gap-2.5 font-mono text-[11.5px] text-ff-muted shadow-[inset_0_-1px_0_rgb(var(--ff-line))] md:h-9 md:[&>*]:hidden">{mark}</div>
+      )}
+      {row && <div className="h-10 md:hidden" />}
+      <div className="ff-page-body ff-grid-gap grid lg:grid-cols-2">
+        {[0, 1, 2, 3].map((i) => (
+          <div key={i} className="ff-breathe h-56 border border-ff-line bg-ff-panel" />
+        ))}
+      </div>
     </div>
-  </div>
-)
+  )
+}
+/**
+ * Whether the Playoffs page is in its playoff-weeks form, whose header adds a phone row (the round and week). Known
+ * once the league is in; before that, as it was last time (kept across visits), so the first frame has the right shape.
+ */
+const PO_LIVE_KEY = 'ff:outline:playoffs-live'
+let playoffsLive = (() => {
+  try {
+    return typeof window !== 'undefined' && window.localStorage.getItem(PO_LIVE_KEY) === '1'
+  } catch {
+    return false
+  }
+})()
+/** Each page's header, for its outline: tabs unless it has none, and a phone row under them where it has one. */
+const OUTLINE: Record<SectionKey, Outline> = {
+  dash: { tabs: false },
+  slate: { row: true },
+  trades: {},
+  me: {},
+  waivers: {},
+  teams: {},
+  playoffs: {}, // and a row in playoff weeks: outlineOf
+  players: { tabs: false },
+  monke: {},
+  model: {},
+  gm: { tabs: false },
+}
+const outlineOf = (s: SectionKey): Outline => (s === 'playoffs' ? { row: playoffsLive } : OUTLINE[s])
 const VIEW_LOADERS: (() => Promise<unknown>)[] = []
 /** A page's chunk, listed for preloadViews; `outline` is its header's shape for ViewLoading. */
-const lazy = <P,>(load: () => ReturnType<Extract<Loader<P>, () => unknown>>, outline: { tabs?: boolean; row?: boolean } | null = {}) => {
+const lazy = <P,>(load: () => ReturnType<Extract<Loader<P>, () => unknown>>, outline: Outline | (() => Outline) | null = {}) => {
   VIEW_LOADERS.push(load)
-  return dynamic(load, { loading: outline ? () => <ViewLoading {...outline} /> : () => null })
+  return dynamic(load, { loading: outline ? () => <ViewLoading {...(typeof outline === 'function' ? outline() : outline)} /> : () => null })
 }
 const MeView = lazy(() => import('../components/views/MeView'))
-const PlayoffsView = lazy(() => import('../components/views/PlayoffsView'), { row: true })
-const SlateView = lazy(() => import('../components/views/SlateView'), { row: true })
-const PlayersView = lazy(() => import('../components/views/PlayersView'), { tabs: false })
+const PlayoffsView = lazy(() => import('../components/views/PlayoffsView'), () => outlineOf('playoffs'))
+const SlateView = lazy(() => import('../components/views/SlateView'), OUTLINE.slate)
+const PlayersView = lazy(() => import('../components/views/PlayersView'), OUTLINE.players)
 const PowerView = lazy(() => import('../components/views/PowerView'))
 const TeamsView = lazy(() => import('../components/views/TeamsView'))
 const WaiversView = lazy(() => import('../components/views/WaiversView'))
 const TradesView = lazy(() => import('../components/views/TradesView'))
-const AsgmPage = lazy(() => import('../components/assistant/AsgmPage'), { tabs: false })
+const AsgmPage = lazy(() => import('../components/assistant/AsgmPage'), OUTLINE.gm)
 const CommandPalette = lazy(() => import('../components/CommandPalette'), null)
 const ModelView = lazy(() => import('../components/views/ModelView'))
 let viewsPreloaded = false
@@ -326,6 +366,11 @@ const FantasyPage = () => {
   const history = useMemo(() => (loaded && coreLoaded ? buildHistory(loaded, coreLoaded) : null), [loaded, coreLoaded])
   const models = useMemo(() => (data && core && history ? buildModels(data, core, history) : null), [data, core, history])
   const playoffs = useMemo(() => (data && analysis && models ? sharePlayoffs(data, analysis, models) : null), [data, analysis, models])
+  // The Playoffs outline follows the league's phase from here on, and the next visit starts from it.
+  if (data) playoffsLive = isPlayoffMode(data)
+  useEffect(() => {
+    if (data) writeStored(PO_LIVE_KEY, isPlayoffMode(data) ? '1' : '0')
+  }, [data])
   // Your grades, learned once the league's behaviour is known (a grade from an older read is re-taken against it).
   const grades = useMemo(() => {
     const players = loaded?.players ?? {}
@@ -535,6 +580,7 @@ const FantasyPage = () => {
       onSettings={openSettings}
       loading={loading}
       progress={progress}
+      boot={fctx || error ? undefined : loading ? progress : 'starting'}
       onRefresh={reload}
       source={providerName(data?.provider ?? prefs.provider)}
       onSearch={data ? () => setPalette(true) : undefined}
@@ -665,15 +711,9 @@ const FantasyPage = () => {
         </FantasyProvider>
       ) : (
         !error && (
-          // Padding, not margin: a top margin here collapses through to the page and shows a strip of body.
-          <div className="pb-6">
-            <div className="ff-bleed ff-gutter flex h-11 items-center gap-2.5 border-b border-ff-line font-mono text-[11.5px] text-ff-muted">
-              <span className="ff-pulse h-1.5 w-1.5 shrink-0 bg-ff-warn" />
-              <span className="ff-caret min-w-0 truncate">{loading ? progress : 'starting'}</span>
-            </div>
-            {/* The page's own rhythm, so nothing moves when the data arrives. */}
-            <ViewLoading head={false} />
-          </div>
+          // The page's own outline from the first frame, with the load's progress in its header, so nothing moves when
+          // the page's code and then the league arrive.
+          <ViewLoading {...outlineOf(section)} note={loading ? progress : 'starting'} />
         )
       )}
     </Shell>

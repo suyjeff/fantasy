@@ -356,7 +356,7 @@ const SlateView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysis:
           <>
             <b className="font-medium text-ff-text">
               {players[p.id]?.name} scored {fmt(p.actual)}
-            </b>{' '}
+            </b>
             , {fmtSigned(p.actual! - p.proj)} against {pronouns(p.pos).his} projection. Your win odds {p.realized! > 0 ? 'rose' : 'fell'} {pts(Math.abs(p.realized!))}%.
           </>
         ),
@@ -512,7 +512,8 @@ const SlateView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysis:
       <PageHeader
         title="Gameday"
         meta={finals === 0 ? `Week ${week}` : finals === slate.games.length ? `Week ${week} · all games final` : `Week ${week} · ${slate.games.length - finals} game${slate.games.length - finals === 1 ? '' : 's'} left`}
-        actions={tab === 'matchups' ? <PtsKey className="hidden sm:inline-flex" /> : undefined}
+        // Wide screens only: on a phone the action row would grow for it on one tab and the page under the tabs would jump.
+        actions={tab === 'matchups' && !stacked ? <PtsKey /> : undefined}
         tabs={
           <Tabs<Sub>
             requested={sub}
