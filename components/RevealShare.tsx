@@ -266,7 +266,7 @@ const Btn = ({ children, onClick, disabled, primary, className }: { children: Re
     onClick={onClick}
     disabled={disabled}
     className={cx(
-      'inline-flex h-10 min-w-0 flex-1 items-center justify-center gap-1.5 whitespace-nowrap border px-2 font-mono text-[11px] uppercase tracking-[0.08em] md:h-9 disabled:cursor-default disabled:opacity-50',
+      'inline-flex h-ctl-lg min-w-0 flex-1 items-center justify-center gap-1.5 whitespace-nowrap border px-2 font-mono text-[11px] uppercase tracking-[0.08em] disabled:cursor-default disabled:opacity-50',
       primary ? 'border-[rgb(var(--ff-accent-deep))] bg-[rgb(var(--ff-accent-deep))] text-[rgb(var(--ff-on-accent))] enabled:hover:brightness-110' : 'border-ff-line2 text-ff-text2 enabled:hover:bg-ff-raised enabled:hover:text-ff-text',
       className,
     )}
@@ -334,7 +334,7 @@ const SharePanel = ({ recap, input, kit, onClose, stack }: { recap: Recap; input
     >
       <div className="flex items-center justify-between border-b border-ff-line pl-3">
         <span className="ff-label">Share week {recap.week}</span>
-        <button type="button" onClick={onClose} className="h-10 px-3 font-mono text-[11px] uppercase tracking-[0.08em] text-ff-muted hover:text-ff-text md:h-8">
+        <button type="button" onClick={onClose} className="h-ctl-md px-3 font-mono text-[11px] uppercase tracking-[0.08em] text-ff-muted hover:text-ff-text">
           Close
         </button>
       </div>
@@ -437,7 +437,7 @@ export const ShareButton = ({ recap, icon, className }: { recap: Recap; icon?: b
         title="Share the power rank"
         className={cx(
           'inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap font-mono text-[11px] uppercase tracking-[0.08em] text-ff-text2 hover:bg-ff-raised hover:text-ff-text active:bg-ff-raised',
-          icon ? 'h-10 w-10 md:h-8 md:w-8' : 'h-8 border border-ff-line2 px-2.5 max-md:h-10',
+          icon ? 'h-ctl-md w-ctl-md' : 'h-ctl-md border border-ff-line2 px-2.5',
           open && 'bg-ff-raised text-ff-text',
         )}
       >

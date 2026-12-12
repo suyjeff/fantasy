@@ -82,7 +82,7 @@ export const AsgmHeaderButton = () => {
       aria-keyshortcuts="G"
       title={shown ? 'Close Assistant GM (G)' : 'Ask Assistant GM (G)'}
       className={cx(
-        'asgm-trigger transition-colors relative flex h-7 shrink-0 items-center gap-1.5 border pl-1.5 pr-2 text-[12px] font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ff-accent',
+        'asgm-trigger transition-colors relative flex h-ctl-sm shrink-0 items-center gap-1.5 border pl-1.5 pr-2 text-[12px] font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ff-accent',
         shown ? 'border-ff-accent/60 bg-ff-accent/[0.08] text-ff-text' : 'border-ff-line bg-ff-panel text-ff-text hover:border-ff-line2 hover:bg-ff-raised',
       )}
     >

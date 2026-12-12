@@ -197,7 +197,6 @@ const FreeAgentBrowser = ({
             ),
           }))}
           className="lg:w-[200px]"
-          buttonClassName="max-md:h-10"
         />
         <input
           type="search"
@@ -209,7 +208,7 @@ const FreeAgentBrowser = ({
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Name or team"
           aria-label="Search available players by name or team"
-          className="h-8 min-w-0 border border-ff-line bg-ff-panel px-2.5 text-[13px] text-ff-text outline-none placeholder:text-ff-muted focus-visible:border-ff-accent focus-visible:ring-1 focus-visible:ring-ff-accent max-md:h-10 lg:w-[260px]"
+          className="h-ctl-md min-w-0 border border-ff-line bg-ff-panel px-2.5 text-[13px] text-ff-text outline-none placeholder:text-ff-muted focus-visible:border-ff-accent focus-visible:ring-1 focus-visible:ring-ff-accent lg:w-[260px]"
         />
         </div>
       </div>

@@ -246,7 +246,7 @@ export const SheetClose = () => {
   const closeButton = (
     <button
       onClick={close}
-      className={cx('h-8 px-2 font-mono text-[11px] text-ff-muted hover:bg-ff-raised hover:text-ff-text', phone && 'sr-only focus-visible:not-sr-only focus-visible:h-8 focus-visible:px-2')}
+      className={cx('h-ctl-md px-2 font-mono text-[11px] text-ff-muted hover:bg-ff-raised hover:text-ff-text', phone && 'sr-only focus-visible:not-sr-only focus-visible:h-ctl-md focus-visible:px-2')}
       // The name carries the visible key, so voice control can say what it sees.
       aria-label={phone ? 'Close' : 'Close (Esc)'}
     >
@@ -258,7 +258,7 @@ export const SheetClose = () => {
   return (
     <span className="-mr-1 -mt-1 flex shrink-0 items-center">
       {back && (
-        <button onClick={back} className="inline-flex h-8 max-w-[120px] items-center gap-1 px-2 font-mono text-[11px] text-ff-muted hover:bg-ff-raised hover:text-ff-text" title={backLabel ? `Back to ${backLabel}` : 'Back'}>
+        <button onClick={back} className="inline-flex h-ctl-md max-w-[120px] items-center gap-1 px-2 font-mono text-[11px] text-ff-muted hover:bg-ff-raised hover:text-ff-text" title={backLabel ? `Back to ${backLabel}` : 'Back'}>
           <ChevronIcon dir="left" size={10} className="shrink-0" />
           <span className="truncate">{backLabel ?? 'Back'}</span>
         </button>

@@ -72,7 +72,7 @@ const Row = ({
         onClick={onDelete}
         aria-label={`Delete “${c.title}”`}
         title="Delete (Del)"
-        className="asgm-press flex w-10 shrink-0 items-center justify-center text-ff-muted hover:bg-ff-neg/[0.08] hover:text-ff-neg focus-visible:opacity-100 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ff-accent group-hover:opacity-100 group-focus-within:opacity-100 md:w-8 [@media(hover:hover)_and_(pointer:fine)]:opacity-0"
+        className="asgm-press flex w-ctl-md shrink-0 items-center justify-center text-ff-muted hover:bg-ff-neg/[0.08] hover:text-ff-neg focus-visible:opacity-100 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ff-accent group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:hover)_and_(pointer:fine)]:opacity-0"
       >
         <Glyph d={CLOSE} size={11} />
       </button>
@@ -251,7 +251,7 @@ const AsgmHistory = ({ variant, onBack, onStuck }: { variant: ChatVariant; onBac
                 placeholder="Search questions and answers"
                 autoComplete="off"
                 aria-describedby={hint ? ids.hint : undefined}
-                className="h-9 w-full border border-ff-line2 bg-[var(--asgm-wash)] px-2.5 text-[13px] text-ff-text transition-[border-color,background-color,box-shadow] duration-ff-quick placeholder:text-ff-muted focus:border-ff-accent/70 focus:bg-ff-panel focus:shadow-[0_0_0_3px_rgb(var(--ff-accent)/0.14)] focus:outline-none max-md:h-11 [&::-webkit-search-cancel-button]:hidden"
+                className="h-ctl-lg w-full border border-ff-line2 bg-[var(--asgm-wash)] px-2.5 text-[13px] text-ff-text transition-[border-color,background-color,box-shadow] duration-ff-quick placeholder:text-ff-muted focus:border-ff-accent/70 focus:bg-ff-panel focus:shadow-[0_0_0_3px_rgb(var(--ff-accent)/0.14)] focus:outline-none [&::-webkit-search-cancel-button]:hidden"
               />
             </div>
           )}
@@ -304,7 +304,7 @@ const AsgmHistory = ({ variant, onBack, onStuck }: { variant: ChatVariant; onBac
               <>
                 <span className="min-w-0 flex-1 truncate font-mono text-[11px] text-ff-text2">{note}</span>
                 {undo && (
-                  <button ref={undoBtn} type="button" onClick={putBack} className="asgm-press h-8 shrink-0 border border-transparent bg-ff-text/[0.07] px-3 text-[12.5px] font-medium text-ff-text hover:bg-ff-text/[0.12] max-md:h-10">
+                  <button ref={undoBtn} type="button" onClick={putBack} className="asgm-press h-ctl-md shrink-0 border border-transparent bg-ff-text/[0.07] px-3 text-[12.5px] font-medium text-ff-text hover:bg-ff-text/[0.12]">
                     Undo
                   </button>
                 )}
@@ -317,11 +317,11 @@ const AsgmHistory = ({ variant, onBack, onStuck }: { variant: ChatVariant; onBac
               <button
                 type="button"
                 onClick={() => remove(all.map((c) => c.id), null)}
-                className="asgm-press h-8 border border-transparent bg-ff-neg/[0.12] px-3 text-[12.5px] font-medium text-ff-neg hover:bg-ff-neg/[0.18] max-md:h-10"
+                className="asgm-press h-ctl-md border border-transparent bg-ff-neg/[0.12] px-3 text-[12.5px] font-medium text-ff-neg hover:bg-ff-neg/[0.18]"
               >
                 Delete all {all.length}
               </button>
-              <button ref={cancel} type="button" onClick={() => setConfirm(false)} className="asgm-press h-8 border border-transparent bg-ff-text/[0.07] px-3 text-[12.5px] font-medium text-ff-text hover:bg-ff-text/[0.12] max-md:h-10">
+              <button ref={cancel} type="button" onClick={() => setConfirm(false)} className="asgm-press h-ctl-md border border-transparent bg-ff-text/[0.07] px-3 text-[12.5px] font-medium text-ff-text hover:bg-ff-text/[0.12]">
                 Cancel
               </button>
             </div>
@@ -341,7 +341,7 @@ const AsgmHistory = ({ variant, onBack, onStuck }: { variant: ChatVariant; onBac
                   <span />
                 )}
                 {all.length > 1 && (
-                  <button type="button" onClick={() => setConfirm(true)} className="asgm-press h-8 shrink-0 px-2 text-[12px] text-ff-text2 hover:bg-ff-neg/[0.08] hover:text-ff-neg max-md:h-10">
+                  <button type="button" onClick={() => setConfirm(true)} className="asgm-press h-ctl-md shrink-0 px-2 text-[12px] text-ff-text2 hover:bg-ff-neg/[0.08] hover:text-ff-neg">
                     Clear all
                   </button>
                 )}

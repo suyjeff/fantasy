@@ -56,7 +56,7 @@ const IconBtn = ({
     title={title ?? label}
     className={cx(
       // Under 360px a header of five keeps the name whole: each gives up 4px of width, never height.
-      'asgm-press asgm-wash-btn flex h-10 w-10 shrink-0 items-center justify-center text-ff-text2 hover:text-ff-text focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ff-accent max-[359px]:w-9 md:h-8 md:w-8',
+      'asgm-press asgm-wash-btn flex h-ctl-md w-ctl-md shrink-0 items-center justify-center text-ff-text2 hover:text-ff-text focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ff-accent max-[359px]:w-9',
       pressed && 'bg-[var(--asgm-wash-hover)] text-ff-text',
       className,
     )}
@@ -171,7 +171,7 @@ const WorkLog = ({ m, live, fresh }: { m: Gm; live: boolean; fresh: boolean }) =
         aria-expanded={open}
         aria-controls={id}
         disabled={live}
-        className="asgm-wash-btn group flex h-8 w-full items-center gap-2 pl-3 pr-2.5 text-left text-[12px] text-ff-text2 transition-colors enabled:hover:text-ff-text max-md:h-10"
+        className="asgm-wash-btn group flex h-ctl-md w-full items-center gap-2 pl-3 pr-2.5 text-left text-[12px] text-ff-text2 transition-colors enabled:hover:text-ff-text"
       >
         {live ? (
           <span className="text-ff-accent">{writing ? 'Writing…' : 'Working…'}</span>
@@ -360,12 +360,12 @@ const ErrorNote = ({ m, onRetry }: { m: Gm; onRetry?: () => void }) => {
       {(needKey || (onRetry && e.code !== 'quota' && e.code !== 'budget')) && (
         <div className="mt-2.5 flex flex-wrap gap-2">
           {needKey && (
-            <button type="button" onClick={() => s.setSettings(true)} className="asgm-press h-8 border border-transparent bg-ff-text px-3 text-[12.5px] font-medium text-ff-panel hover:bg-ff-text/85 max-md:h-10">
+            <button type="button" onClick={() => s.setSettings(true)} className="asgm-press h-ctl-md border border-transparent bg-ff-text px-3 text-[12.5px] font-medium text-ff-panel hover:bg-ff-text/85">
               {e.code === 'key' ? 'Check your key' : 'Add your own key'}
             </button>
           )}
           {onRetry && e.code !== 'quota' && e.code !== 'budget' && (
-            <button type="button" onClick={onRetry} className="asgm-press h-8 border border-transparent bg-ff-text/[0.07] px-3 text-[12.5px] font-medium text-ff-text hover:bg-ff-text/[0.12] max-md:h-10">
+            <button type="button" onClick={onRetry} className="asgm-press h-ctl-md border border-transparent bg-ff-text/[0.07] px-3 text-[12.5px] font-medium text-ff-text hover:bg-ff-text/[0.12]">
               Ask again
             </button>
           )}
@@ -398,7 +398,7 @@ const Actions = ({ actions, skipDeals, onGoto }: { actions: AsgmAction[]; skipDe
     <div className="flex flex-wrap gap-1.5">
       {shown.map((a, i) =>
         a.kind === 'openTrade' && dock ? (
-          <button key={i} type="button" onClick={() => run(a)} className="ff-aqua ff-aqua-soft">
+          <button key={i} type="button" onClick={() => run(a)} className="ff-aqua ff-aqua-soft !h-ctl-sm">
             <BuildIcon size={12} />
             {a.label}
           </button>
@@ -407,7 +407,7 @@ const Actions = ({ actions, skipDeals, onGoto }: { actions: AsgmAction[]; skipDe
             key={i}
             type="button"
             onClick={() => run(a)}
-            className="asgm-press asgm-wash inline-flex h-7 max-w-full items-center gap-1.5 border border-transparent pl-2.5 pr-2 text-[12px] font-medium text-ff-text max-md:h-10"
+            className="asgm-press asgm-wash inline-flex h-ctl-sm max-w-full items-center gap-1.5 border border-transparent pl-2.5 pr-2 text-[12px] font-medium text-ff-text"
           >
             <span className="truncate">{a.label}</span>
             <span aria-hidden className="flex text-ff-text2">
@@ -455,10 +455,10 @@ const GmMessageView = ({ m, last, index, onGoto }: { m: Gm; last: boolean; index
       {!live && (m.text || m.error) && (
         <footer className={cx('-ml-2 -mt-1 flex items-center gap-0.5 text-ff-muted', fresh && 'asgm-enter')}>
           {m.text && (
-            <IconBtn d={copied ? CHECK : COPY} label={copied ? 'Copied' : 'Copy the answer'} onClick={copy} className={cx('!h-7 !w-7 max-md:!h-10 max-md:!w-10', copied && '!text-ff-pos')} />
+            <IconBtn d={copied ? CHECK : COPY} label={copied ? 'Copied' : 'Copy the answer'} onClick={copy} className={cx('!h-ctl-sm !w-ctl-sm', copied && '!text-ff-pos')} />
           )}
           {/* An error carries its own way on (Ask again, or the key), so the footer doesn't offer a second one. */}
-          {retry && last && !m.error && <IconBtn d={RETRY} label="Ask again" onClick={retry} className="!h-7 !w-7 max-md:!h-10 max-md:!w-10" />}
+          {retry && last && !m.error && <IconBtn d={RETRY} label="Ask again" onClick={retry} className="!h-ctl-sm !w-ctl-sm" />}
           {/* Which of your own key's models answered; the free model, a lookup and the mock say nothing here. */}
           {m.provider && !/^(house|app|mock)\b/.test(m.provider) && <span className="ml-1.5 truncate font-mono text-[10px] text-ff-muted">{m.provider}</span>}
         </footer>

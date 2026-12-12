@@ -366,7 +366,7 @@ const PowerView = ({
                   <button
                     type="button"
                     onClick={() => setPeek((v) => !v)}
-                    className="h-7 shrink-0 border border-ff-line2 px-2.5 font-mono text-[10.5px] uppercase tracking-[0.08em] text-ff-text2 hover:bg-ff-raised hover:text-ff-text max-sm:h-10"
+                    className="h-ctl-sm shrink-0 border border-ff-line2 px-2.5 font-mono text-[10.5px] uppercase tracking-[0.08em] text-ff-text2 hover:bg-ff-raised hover:text-ff-text"
                   >
                     {held ? 'Show anyway' : 'Hide again'}
                   </button>

@@ -212,7 +212,7 @@ const GradeBar = ({ idea, base, nm, posOf }: { idea: TradeIdea; base: AcceptRead
       {/* One row at any width: the question, three answers filling the space, and a mark once saved. */}
       <div className="flex items-center gap-2">
         <span className="ff-label shrink-0">Would they?</span>
-        <span className="min-w-0 flex-1 max-md:[&_button]:h-11 sm:max-w-[300px]">
+        <span className="min-w-0 flex-1 sm:max-w-[300px]">
           <Segmented<Grade | ''>
             size="sm"
             block

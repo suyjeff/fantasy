@@ -82,28 +82,31 @@ const TeamPage = ({ data, analysis, rosterId, page, onPage, onTeam }: Omit<Teams
   // In the header on wide screens; on phones its own full-width row above the page, where the top bar names the section.
   const switcher = (
     <div className="flex w-full items-center gap-1 md:w-auto">
-      <button type="button" onClick={() => onTeam(null)} className="h-7 shrink-0 px-2 font-mono text-[11px] text-ff-text2 hover:bg-ff-raised hover:text-ff-text">
+      <button type="button" onClick={() => onTeam(null)} className="h-ctl-sm shrink-0 px-2 font-mono text-[11px] text-ff-text2 hover:bg-ff-raised hover:text-ff-text">
         <ChevronIcon dir="left" size={10} /> All teams
       </button>
-      <span className="flex min-w-0 flex-1 items-stretch border border-ff-line bg-ff-panel md:flex-none">
-        <button type="button" onClick={() => step(-1)} aria-label="Previous team" className="flex h-7 w-7 items-center justify-center border-r border-ff-line text-ff-muted hover:bg-ff-raised hover:text-ff-text">
+      {/* One small control step, frame included: the steppers and the picker fill it. */}
+      <span className="flex h-ctl-sm min-w-0 flex-1 items-stretch border border-ff-line bg-ff-panel md:flex-none">
+        <button type="button" onClick={() => step(-1)} aria-label="Previous team" className="flex w-ctl-sm items-center justify-center border-r border-ff-line text-ff-muted hover:bg-ff-raised hover:text-ff-text">
           <ChevronIcon dir="left" />
         </button>
         <Dropdown
           label="Team"
           className="min-w-0 flex-1"
+          // A block, so it sits at the frame's top rather than on a text line's baseline.
+          buttonClassName="block"
           value={String(rosterId)}
           onChange={(v) => onTeam(Number(v))}
           options={order.map((t) => ({ value: String(t.rosterId), label: t.name, text: t.name, sub: `#${powerById[t.rosterId]?.rank ?? '–'} · ${seasonById[t.rosterId]?.wins ?? 0}-${seasonById[t.rosterId]?.losses ?? 0}` }))}
           menuClassName="!right-0 !left-auto w-[240px]"
           renderButton={(cur, open) => (
-            <span className="flex h-7 w-full items-center gap-1.5 px-2 text-left text-[12px] text-ff-text hover:bg-ff-raised md:w-[190px]">
+            <span className="flex h-[calc(var(--ff-ctl-sm)-2px)] w-full items-center gap-1.5 px-2 text-left text-[12px] text-ff-text hover:bg-ff-raised md:w-[190px]">
               <span className="min-w-0 flex-1 truncate">{cur?.label}</span>
               <ChevronIcon open={open} className="text-ff-muted" />
             </span>
           )}
         />
-        <button type="button" onClick={() => step(1)} aria-label="Next team" className="flex h-7 w-7 items-center justify-center border-l border-ff-line text-ff-muted hover:bg-ff-raised hover:text-ff-text">
+        <button type="button" onClick={() => step(1)} aria-label="Next team" className="flex w-ctl-sm items-center justify-center border-l border-ff-line text-ff-muted hover:bg-ff-raised hover:text-ff-text">
           <ChevronIcon dir="right" />
         </button>
       </span>

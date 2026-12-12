@@ -435,7 +435,7 @@ const TradesView = ({
         title="Trades"
         actions={
           !phone && (
-            <Button variant="aqua" onClick={openBuilder}>
+            <Button variant="aqua" size="sm" onClick={openBuilder}>
               <TradeIcon />
               Build a trade
             </Button>

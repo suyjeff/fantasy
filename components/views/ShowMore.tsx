@@ -13,7 +13,8 @@ export const ShowMore = ({ step, left, onMore, rows, className }: { step: number
   return (
     <div ref={wrap} className={`flex justify-center${className ? ` ${className}` : ''}`}>
       <Button
-        className="max-md:h-11 max-md:w-full"
+        size="lg"
+        className="max-md:w-full"
         onClick={() => {
           const list = wrap.current?.previousElementSibling
           // Keyed rows keep their elements when they move, so identity tells old rows from new ones.

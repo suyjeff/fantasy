@@ -169,7 +169,7 @@ export const PowerBanner = ({ recap, pending, analysis, onOpen }: { recap: Recap
           <button
             type="button"
             onClick={onOpen}
-            className="ff-rv-replay relative flex h-11 shrink-0 items-center gap-1.5 border border-ff-accent/60 bg-ff-panel/50 px-2.5 font-mono text-[11px] uppercase tracking-[0.08em] sm:h-8"
+            className="ff-rv-replay relative flex h-ctl-md shrink-0 items-center gap-1.5 border border-ff-accent/60 bg-ff-panel/50 px-2.5 font-mono text-[11px] uppercase tracking-[0.08em]"
             aria-label={`Replay the week ${recap.week} power rank reveal`}
           >
             <span className="max-sm:hidden">Replay</span> wk {recap.week}
@@ -201,7 +201,7 @@ export const PowerBanner = ({ recap, pending, analysis, onOpen }: { recap: Recap
         </span>
         {mine && top && top.rosterId !== mine.rosterId && topName && <span className="mt-0.5 block truncate text-[12px] text-ff-text2 sm:hidden">{topName} is No. 1</span>}
       </span>
-      <span className="relative flex h-8 shrink-0 items-center gap-1.5 border border-ff-accent/60 bg-ff-panel/50 px-2.5 font-mono text-[11px] uppercase tracking-[0.08em] max-sm:hidden">
+      <span className="relative flex h-ctl-md shrink-0 items-center gap-1.5 border border-ff-accent/60 bg-ff-panel/50 px-2.5 font-mono text-[11px] uppercase tracking-[0.08em] max-sm:hidden">
         Replay
         <ChevronIcon dir="right" />
       </span>

@@ -130,10 +130,10 @@ const StartOver = () => {
     )
   return (
     <span role="group" aria-label="Start over" className="flex gap-1.5">
-      <button ref={cancel} type="button" onClick={() => setConfirm(false)} className="transition-colors h-8 border border-ff-line bg-ff-panel px-3 text-[12.5px] text-ff-text2 hover:bg-ff-raised max-md:h-10">
+      <button ref={cancel} type="button" onClick={() => setConfirm(false)} className="transition-colors h-ctl-md border border-ff-line bg-ff-panel px-3 text-[12.5px] text-ff-text2 hover:bg-ff-raised">
         Cancel
       </button>
-      <button type="button" onClick={startOver} className="transition-colors h-8 border border-ff-neg/50 bg-ff-neg/10 px-3 text-[12.5px] font-medium text-ff-neg hover:bg-ff-neg/15 max-md:h-10">
+      <button type="button" onClick={startOver} className="transition-colors h-ctl-md border border-ff-neg/50 bg-ff-neg/10 px-3 text-[12.5px] font-medium text-ff-neg hover:bg-ff-neg/15">
         Clear and restart
       </button>
     </span>
@@ -185,7 +185,6 @@ const AccountPane = ({ prefs, update, leagues, leagueId, seasons, onTour, onClos
               options={leagues.map((l) => ({ value: l.id, label: l.name }))}
               className={cx('w-full', CONTROL)}
               menuClassName="md:!left-auto md:right-0 max-w-[min(360px,calc(100vw-32px))] [&_.whitespace-nowrap]:truncate"
-              buttonClassName="max-md:!h-10"
             />
           ) : (
             <span className="min-w-0 max-w-[220px] truncate text-[13px] text-ff-text2">{leagues[0]?.name ?? 'Not loaded'}</span>
@@ -273,7 +272,6 @@ const ForecastPane = ({ prefs, update, horizonWeeks, playoffWeeks }: SettingsPro
           value={prefs.horizon}
           onChange={(h) => update({ horizon: h as HorizonMode })}
           className={cx('w-full', CONTROL)}
-          buttonClassName="max-md:!h-10"
           menuClassName="md:!left-auto md:right-0"
           options={[
             { value: 'next6', label: '6 weeks', sub: HORIZON_LONG.next6 },
@@ -365,7 +363,7 @@ const TabList = ({ tab, onTab, vertical, idBase }: { tab: SettingsTab; onTab: (t
             onClick={() => onTab(t.key)}
             className={cx(
               'relative shrink-0 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ff-accent/40',
-              vertical ? 'flex h-8 items-center px-2 text-[13px]' : 'h-11 px-3 text-[13px]',
+              vertical ? 'flex h-ctl-md items-center px-2 text-[13px]' : 'h-ctl-lg px-3 text-[13px]',
               on ? (vertical ? 'bg-ff-raised font-medium text-ff-text' : 'text-ff-text') : 'text-ff-text2 hover:bg-ff-raised/60 hover:text-ff-text',
             )}
           >
@@ -450,11 +448,11 @@ const Settings = (props: SettingsProps) => {
   // A phone closes it with a swipe down (the grabber says so) or the cross, as the drawer does; a wide screen names its
   // key, Escape. Neither is a "Done": nothing here waits to be confirmed, every change applies as it is made.
   const closeButton = phone ? (
-    <button type="button" onClick={() => closeRef.current()} aria-label="Close settings" title="Close (Esc)" className="-mr-3 flex h-11 w-11 items-center justify-center text-ff-muted hover:bg-ff-raised hover:text-ff-text focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ff-accent">
+    <button type="button" onClick={() => closeRef.current()} aria-label="Close settings" title="Close (Esc)" className="-mr-3 flex size-ctl-lg items-center justify-center text-ff-muted hover:bg-ff-raised hover:text-ff-text focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ff-accent">
       <CloseIcon size={14} />
     </button>
   ) : (
-    <button type="button" onClick={() => closeRef.current()} aria-label="Close (Esc)" className="-mr-2 h-8 px-2 font-mono text-[11px] text-ff-muted hover:bg-ff-raised hover:text-ff-text focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ff-accent">
+    <button type="button" onClick={() => closeRef.current()} aria-label="Close (Esc)" className="-mr-2 h-ctl-md px-2 font-mono text-[11px] text-ff-muted hover:bg-ff-raised hover:text-ff-text focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ff-accent">
       ESC
     </button>
   )

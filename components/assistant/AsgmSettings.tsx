@@ -107,7 +107,7 @@ const KeyForm = () => {
     setRemoved(null)
     setStatus({ kind: 'idle', text: 'Key put back.' })
   }
-  const field = 'h-9 w-full border border-ff-line2 bg-ff-panel px-2.5 text-[13px] text-ff-text placeholder:text-ff-muted focus:border-ff-accent/70 focus:outline-none focus:shadow-[0_0_0_3px_rgb(var(--ff-accent)/0.12)] max-md:h-11'
+  const field = 'h-ctl-lg w-full border border-ff-line2 bg-ff-panel px-2.5 text-[13px] text-ff-text placeholder:text-ff-muted focus:border-ff-accent/70 focus:outline-none focus:shadow-[0_0_0_3px_rgb(var(--ff-accent)/0.12)]'
   return (
     <div className="space-y-2.5">
       <div>
@@ -121,7 +121,8 @@ const KeyForm = () => {
           }}
           options={KEY_CHOICES.map((p) => ({ value: p.id, label: p.label }))}
           className="block"
-          buttonClassName="!h-9 w-full max-md:!h-11"
+          size="lg"
+          buttonClassName="w-full"
         />
       </div>
       <div>
@@ -160,7 +161,7 @@ const KeyForm = () => {
             onClick={() => setShow(!show)}
             aria-pressed={show}
             aria-label={show ? 'Hide the key' : 'Show the key'}
-            className="transition-colors h-9 shrink-0 border border-l-0 border-ff-line2 px-2.5 font-mono text-[10.5px] uppercase tracking-[0.06em] text-ff-text2 hover:bg-ff-raised hover:text-ff-text max-md:h-11"
+            className="transition-colors h-ctl-lg shrink-0 border border-l-0 border-ff-line2 px-2.5 font-mono text-[10.5px] uppercase tracking-[0.06em] text-ff-text2 hover:bg-ff-raised hover:text-ff-text"
           >
             {show ? 'Hide' : 'Show'}
           </button>
@@ -168,22 +169,22 @@ const KeyForm = () => {
       </div>
       <div className="flex flex-wrap items-center gap-2">
         {dirty ? (
-          <button type="button" onClick={save} className="asgm-press h-8 border border-transparent bg-ff-text px-3 text-[12.5px] font-medium text-ff-panel hover:bg-ff-text/85 max-md:h-10">
+          <button type="button" onClick={save} className="asgm-press h-ctl-md border border-transparent bg-ff-text px-3 text-[12.5px] font-medium text-ff-panel hover:bg-ff-text/85">
             Save and test
           </button>
         ) : (
-          <button type="button" onClick={test} className="asgm-press h-8 border border-transparent bg-ff-text/[0.07] px-3 text-[12.5px] font-medium text-ff-text hover:bg-ff-text/[0.12] max-md:h-10">
+          <button type="button" onClick={test} className="asgm-press h-ctl-md border border-transparent bg-ff-text/[0.07] px-3 text-[12.5px] font-medium text-ff-text hover:bg-ff-text/[0.12]">
             Test key
           </button>
         )}
         {saved && (
-          <button type="button" onClick={remove} className="asgm-press h-8 px-2.5 text-[12.5px] text-ff-text2 hover:bg-ff-neg/[0.08] hover:text-ff-neg max-md:h-10">
+          <button type="button" onClick={remove} className="asgm-press h-ctl-md px-2.5 text-[12.5px] text-ff-text2 hover:bg-ff-neg/[0.08] hover:text-ff-neg">
             Remove key
           </button>
         )}
         {/* Removing acts at once; Undo puts the key back, since nothing else in the app keeps a copy. */}
         {!saved && removed && (
-          <button type="button" onClick={undo} className="asgm-press h-8 border border-transparent bg-ff-text/[0.07] px-3 text-[12.5px] font-medium text-ff-text hover:bg-ff-text/[0.12] max-md:h-10">
+          <button type="button" onClick={undo} className="asgm-press h-ctl-md border border-transparent bg-ff-text/[0.07] px-3 text-[12.5px] font-medium text-ff-text hover:bg-ff-text/[0.12]">
             Undo
           </button>
         )}
@@ -205,7 +206,8 @@ const KeyForm = () => {
               onChange={(v) => s.setStoredKey({ ...saved, model: v || undefined })}
               options={[{ value: '', label: 'Recommended', sub: 'the GM picks a capable one' }, ...models.map((m) => ({ value: m, label: m }))]}
               className="block"
-              buttonClassName="!h-9 w-full font-mono text-[12px] max-md:!h-11"
+              size="lg"
+              buttonClassName="w-full font-mono text-[12px]"
               menuClassName="max-h-[260px]"
             />
           ) : (

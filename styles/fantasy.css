@@ -81,6 +81,34 @@
   -webkit-tap-highlight-color: transparent;
   touch-action: manipulation;
 }
+/* ---------- Control heights ----------
+ * Every control's outer height, frame included, is one of three steps (Tailwind: h-ctl-sm, h-ctl-md, h-ctl-lg, and
+ * the same names for w- and size-), so controls that sit side by side line up whatever kind they are: Button,
+ * Segmented, Dropdown, a field, Aqua, an icon button. Pick a row's step once and give it to every control in the row.
+ *            desktop  comfortable  phone (< 768px, either density)
+ *   sm       28px     32px         40px   dense rows: panel headers, filters, a card's actions
+ *   md       32px     36px         40px   the default: toolbars, page actions, form rows
+ *   lg       36px     40px         44px   tab strips, sheet footers, the builder's steps, the top bar
+ * Phones take the touch target for every step (40px, 44px for lg); desktop keeps the dense instrument sizes. */
+:root {
+  --ff-ctl-sm: 28px;
+  --ff-ctl-md: 32px;
+  --ff-ctl-lg: 36px;
+}
+html[data-ff-density='comfortable'] {
+  --ff-ctl-sm: 32px;
+  --ff-ctl-md: 36px;
+  --ff-ctl-lg: 40px;
+}
+@media (max-width: 767.98px) {
+  :root,
+  html[data-ff-density] {
+    --ff-ctl-sm: 40px;
+    --ff-ctl-md: 40px;
+    --ff-ctl-lg: 44px;
+  }
+}
+
 /* touch-action narrows only down to the nearest scroller, so controls inside sheets, tables and menus take it
    themselves. Pinch zoom stays. */
 .ff :is(button, a[href], [role='button'], summary, label, input, select, textarea) {
@@ -907,7 +935,9 @@ html.ff-page[data-ff-frozen] body {
   gap: 0.35em;
   border-radius: 999px;
   border: 1px solid rgb(var(--ff-accent-deep));
-  height: 26px;
+  /* The medium control step (Control heights), so it lines up with the square controls in its row in every density
+     and on a phone. Button's aqua variant takes its own size's step over this. */
+  height: var(--ff-ctl-md);
   padding: 0 1.1em;
   font-size: 12px;
   font-weight: 500;
@@ -1298,20 +1328,15 @@ html[data-ff-density="comfortable"] .ff .text-sm { font-size: 15px; }
 html[data-ff-density="comfortable"] .ff td.h-\[38px\] { height: 46px; }
 html[data-ff-density="comfortable"] .ff td.h-8 { height: 38px; }
 html[data-ff-density="comfortable"] .ff th.h-8 { height: 36px; }
-html[data-ff-density="comfortable"] .ff :is(button, a, select).h-7 { height: 32px; }
-html[data-ff-density="comfortable"] .ff :is(button, a, select).h-8 { height: 36px; }
-html[data-ff-density="comfortable"] .ff :is(button, a).h-9 { height: 40px; }
-html[data-ff-density="comfortable"] .ff .ff-aqua:not(.ff-aqua-fab):not(.ff-aqua-gem):not(.ff-aqua-ask) { height: 30px; }
+/* Controls on the height scale (h-ctl-*) take Comfortable from its tokens. These are for the few fixed-height ones
+   left, on a wide screen only: on a phone they would undo the touch heights a max-md: class sets. */
+@media (min-width: 768px) {
+  html[data-ff-density="comfortable"] .ff :is(button, a, select).h-7 { height: 32px; }
+  html[data-ff-density="comfortable"] .ff :is(button, a, select).h-8 { height: 36px; }
+  html[data-ff-density="comfortable"] .ff :is(button, a).h-9 { height: 40px; }
+}
 html[data-ff-density="comfortable"] .ff .ff-aqua.ff-aqua-ask { height: 26px; }
-/* Phones: an Aqua button is as tall as the square controls in its row (Button, Compare, the GM's actions: 40px, the
-   phone target), in either density. Without this its 26px capsule sat short of them, the one small target in a row.
-   The second selector carries the density attribute, so it matches the Comfortable rule above in weight and wins on
-   order (the first alone would lose to it). */
 @media (max-width: 767.98px) {
-  html .ff .ff-aqua:not(.ff-aqua-fab):not(.ff-aqua-gem):not(.ff-aqua-ask),
-  html[data-ff-density] .ff .ff-aqua:not(.ff-aqua-fab):not(.ff-aqua-gem):not(.ff-aqua-ask) {
-    height: 40px;
-  }
   /* Ask GM sits in panel headers and text rows: a 28px capsule (over the 24px minimum target), padded to match. */
   html .ff .ff-aqua.ff-aqua-ask,
   html[data-ff-density] .ff .ff-aqua.ff-aqua-ask {

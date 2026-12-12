@@ -173,14 +173,14 @@ export const CLOSE = 'M3.5 3.5l7 7M10.5 3.5l-7 7'
 export const MINIMIZE = 'M3 10.5h8'
 const CHECK = 'M3.5 7.2l2.4 2.4 4.6-5'
 
-/** A small square × for taking something out, 40px on a phone. */
+/** A small square × for taking something out: the small control step, as the pickers on its row (40px on a phone). */
 const RemoveButton = ({ label, onClick }: { label: string; onClick: () => void }) => (
   <button
     type="button"
     onClick={onClick}
     aria-label={label}
     title={label}
-    className="transition-colors flex h-10 w-10 shrink-0 items-center justify-center text-ff-muted hover:bg-ff-raised hover:text-ff-neg md:h-8 md:w-8"
+    className="transition-colors flex size-ctl-sm shrink-0 items-center justify-center text-ff-muted hover:bg-ff-raised hover:text-ff-neg"
   >
     <Glyph d={CLOSE} size={12} />
   </button>
@@ -198,7 +198,7 @@ const DestPicker = ({ label, value, teams, onChange }: { label: string; value: n
       options={teams.map((t) => ({ value: String(t), label: t === me ? 'You' : (analysis.teamById[t]?.name ?? String(t)) }))}
       menuClassName="!right-0 !left-auto w-[200px]"
       renderButton={(cur, open) => (
-        <span className="flex h-10 max-w-[124px] items-center gap-1 border border-ff-line px-2 font-mono text-[11px] text-ff-text2 hover:border-ff-line2 md:h-7 md:px-1.5 md:text-[10.5px]">
+        <span className="flex h-ctl-sm max-w-[124px] items-center gap-1 border border-ff-line px-2 font-mono text-[11px] text-ff-text2 hover:border-ff-line2 md:px-1.5 md:text-[10.5px]">
           <span className="text-ff-muted">to</span>
           <span className="truncate">{cur?.label}</span>
           <ChevronIcon open={open} size={10} className="text-ff-muted" />
@@ -755,7 +755,7 @@ const SideRow = ({ lead, children, where, onRemove, removeLabel, wide }: { lead:
     </span>
     <span className="ms-auto flex shrink-0 items-center gap-1">
       {where}
-      {onRemove ? <RemoveButton label={removeLabel ?? 'Take it out'} onClick={onRemove} /> : <span aria-hidden className="w-10 md:w-8" />}
+      {onRemove ? <RemoveButton label={removeLabel ?? 'Take it out'} onClick={onRemove} /> : <span aria-hidden className="w-ctl-sm" />}
     </span>
   </li>
 )
@@ -769,7 +769,7 @@ const DollarTile = ({ dashed }: { dashed?: boolean }) => (
 
 /** "to Team X" or "from Team X" where nothing is to be chosen: the same place and type as the picker. */
 const Where = ({ dir, team }: { dir: 'to' | 'from'; team: string }) => (
-  <span className="flex h-10 max-w-[148px] items-center gap-1 px-2 font-mono text-[11px] text-ff-muted md:h-7 md:px-1.5 md:text-[10.5px]">
+  <span className="flex h-ctl-sm max-w-[148px] items-center gap-1 px-2 font-mono text-[11px] text-ff-muted md:px-1.5 md:text-[10.5px]">
     {dir} <span className="truncate text-ff-text2" title={team}>{team}</span>
   </span>
 )
@@ -919,7 +919,7 @@ const SideCard = ({
             {/* A sentence with a blank in it: "Add FAAB $[  ] of $164". */}
             <label className="flex items-center gap-x-1.5 whitespace-nowrap text-[13px] text-ff-text2">
               <span>Add FAAB</span>
-              <span className="flex h-10 items-center border border-ff-line2 bg-ff-bg focus-within:outline focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-ff-accent md:h-7">
+              <span className="flex h-ctl-sm items-center border border-ff-line2 bg-ff-bg focus-within:outline focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-ff-accent">
                 <span aria-hidden className="pl-2 font-mono text-[11px] text-ff-muted">
                   $
                 </span>
@@ -1008,7 +1008,7 @@ const Review = ({ deal, update, pricing, onPick, split, onAsk }: { deal: Deal; u
               : 'Each player you pick goes to the other side, or to the team you choose in a bigger trade. FAAB can go on any side.'}
         </p>
         {!split && (
-          <button type="button" onClick={onPick} className="transition-colors mt-4 h-10 border border-ff-line2 px-4 text-[13px] text-ff-text hover:bg-ff-raised">
+          <button type="button" onClick={onPick} className="transition-colors mt-4 h-ctl-md border border-ff-line2 px-4 text-[13px] text-ff-text hover:bg-ff-raised">
             {none ? 'Pick a partner' : 'Open the rosters'}
           </button>
         )}
@@ -1114,7 +1114,7 @@ const Tray = ({ deal, pricing, onReview }: { deal: Deal; pricing: DealPricing; o
         <span className="min-w-0 flex-1 text-[12.5px] leading-snug text-ff-muted">{deal.teams.length < 2 ? 'Pick a partner to see their roster' : 'Pick players to put in the trade'}</span>
       )}
       {/* A plain button: the tray is the builder's own furniture, not the page's one big action. */}
-      <Button onClick={onReview} disabled={!ready} className="!h-11 px-4 text-[13.5px] font-medium enabled:border-ff-line2 disabled:!opacity-100 disabled:text-ff-muted">
+      <Button size="lg" onClick={onReview} disabled={!ready} className="font-medium enabled:border-ff-line2 disabled:!opacity-100 disabled:text-ff-muted">
         Review <ChevronIcon dir="right" size={11} />
       </Button>
     </div>
@@ -1186,7 +1186,9 @@ export const BuilderHeader = ({
       </div>
       {actions}
       {many && (
-        <div ref={list} role="tablist" aria-label="Open trades" onKeyDown={onKey} className="flex shrink-0 border border-ff-line">
+        // The header's controls are all the medium step, this strip's frame included (a phone's 40px keeps the title room
+        // beside five of them); its tabs fill it.
+        <div ref={list} role="tablist" aria-label="Open trades" onKeyDown={onKey} className="flex h-ctl-md shrink-0 border border-ff-line">
           {tabs!.map((t) => (
             <button
               key={t.id}
@@ -1198,7 +1200,7 @@ export const BuilderHeader = ({
               title={`Trade ${t.label}: ${t.line}`}
               onClick={() => !t.current && go(t.id)}
               className={cx(
-                'num relative flex h-9 w-9 items-center justify-center text-[13px] [&:not(:first-child)]:border-l [&:not(:first-child)]:border-ff-line md:h-8 md:w-8 md:text-[12.5px]',
+                'num relative flex h-full w-9 items-center justify-center text-[13px] [&:not(:first-child)]:border-l [&:not(:first-child)]:border-ff-line md:w-8 md:text-[12.5px]',
                 t.current ? 'bg-ff-raised font-medium text-ff-text' : 'text-ff-muted hover:bg-ff-raised hover:text-ff-text',
               )}
             >
@@ -1214,16 +1216,16 @@ export const BuilderHeader = ({
           onClick={onNew}
           aria-label="New trade"
           title="Start another trade; this one stays minimized"
-          className={cx('transition-colors flex h-10 shrink-0 items-center justify-center gap-1.5 text-[12.5px] text-ff-text2 hover:bg-ff-raised hover:text-ff-text', many ? 'w-10 md:w-auto md:px-2.5' : 'px-2.5')}
+          className={cx('transition-colors flex h-ctl-md shrink-0 items-center justify-center gap-1.5 text-[12.5px] text-ff-text2 hover:bg-ff-raised hover:text-ff-text', many ? 'w-ctl-md md:w-auto md:px-2.5' : 'px-2.5')}
         >
           <AddIcon size={12} />
           <span className={cx(many && 'max-md:sr-only')}>New</span>
         </button>
       )}
-      <button type="button" onClick={onMinimize} aria-label="Minimize the builder" title="Minimize (Esc)" className="transition-colors flex h-10 w-10 shrink-0 items-center justify-center text-ff-text2 hover:bg-ff-raised hover:text-ff-text">
+      <button type="button" onClick={onMinimize} aria-label="Minimize the builder" title="Minimize (Esc)" className="transition-colors flex size-ctl-md shrink-0 items-center justify-center text-ff-text2 hover:bg-ff-raised hover:text-ff-text">
         <Glyph d={MINIMIZE} />
       </button>
-      <button type="button" onClick={onClose} aria-label="Close and discard the trade" title="Discard the trade (you can undo)" className="transition-colors flex h-10 w-10 shrink-0 items-center justify-center text-ff-text2 hover:bg-ff-raised hover:text-ff-neg">
+      <button type="button" onClick={onClose} aria-label="Close and discard the trade" title="Discard the trade (you can undo)" className="transition-colors flex size-ctl-md shrink-0 items-center justify-center text-ff-text2 hover:bg-ff-raised hover:text-ff-neg">
         <Glyph d={CLOSE} />
       </button>
     </header>
@@ -1350,7 +1352,7 @@ const TradeBuilder = ({
       ) : (
         <div className="flex h-[60px] shrink-0 items-center gap-2 border-t border-ff-line bg-ff-panel px-3">
           {/* Back to the first step, named as its tab is (the tray's "Review →" is the way forward). */}
-          <button type="button" onClick={() => goStep('pick')} className="transition-colors flex h-11 items-center gap-1.5 border border-ff-line2 px-3.5 text-[13px] text-ff-text hover:bg-ff-raised">
+          <button type="button" onClick={() => goStep('pick')} className="transition-colors flex h-ctl-lg items-center gap-1.5 border border-ff-line2 px-3.5 text-[13px] text-ff-text hover:bg-ff-raised">
             <ChevronIcon dir="left" size={11} /> Pick players
           </button>
           <span className={cx('min-w-0 flex-1 truncate text-right font-mono text-[11px] text-ff-muted', reviewAction && 'max-[359px]:hidden')}>

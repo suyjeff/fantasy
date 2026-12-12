@@ -268,7 +268,7 @@ const Body = ({ state, set, api, trade, layout, titleId, onMinimize, onClose }: 
       setView={setView}
       layout={layout}
       onClear={clear}
-      reviewAction={<CompareToggle deal={trade.deal} tradeId={id} className="md:hidden" />}
+      reviewAction={<CompareToggle deal={trade.deal} tradeId={id} size="lg" className="md:hidden" />}
       onAsk={onMinimize}
       header={
         <>
@@ -315,10 +315,10 @@ const UndoNotice = ({ text, detail, action, onAction, onDismiss }: { text: strin
       <span className="text-ff-text">{text}</span>
       {detail && <span className="font-mono text-[11px] text-ff-muted"> · {detail}</span>}
     </p>
-    <button type="button" onClick={onAction} className="transition-colors h-11 shrink-0 px-3 text-[13px] font-medium text-ff-accent hover:bg-ff-raised md:h-9">
+    <button type="button" onClick={onAction} className="transition-colors h-ctl-lg shrink-0 px-3 text-[13px] font-medium text-ff-accent hover:bg-ff-raised">
       {action}
     </button>
-    <button type="button" onClick={onDismiss} aria-label="Dismiss" title="Dismiss" className="transition-colors flex h-11 w-11 shrink-0 items-center justify-center border-l border-ff-line text-ff-muted hover:bg-ff-raised hover:text-ff-text md:h-9 md:w-9">
+    <button type="button" onClick={onDismiss} aria-label="Dismiss" title="Dismiss" className="transition-colors flex h-ctl-lg w-ctl-lg shrink-0 items-center justify-center border-l border-ff-line text-ff-muted hover:bg-ff-raised hover:text-ff-text">
       <Glyph d={CLOSE} size={12} />
     </button>
   </div>

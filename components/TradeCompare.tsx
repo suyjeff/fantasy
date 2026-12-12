@@ -168,7 +168,7 @@ const IconBtn = ({ label, onClick, children, disabled, danger }: { label: string
     aria-label={label}
     title={label}
     className={cx(
-      'transition-colors flex h-10 min-w-0 flex-1 items-center justify-center border border-ff-line text-[13px] text-ff-text2 hover:bg-ff-raised hover:text-ff-text disabled:pointer-events-none disabled:opacity-35 md:h-8',
+      'transition-colors flex h-ctl-md min-w-0 flex-1 items-center justify-center border border-ff-line text-[13px] text-ff-text2 hover:bg-ff-raised hover:text-ff-text disabled:pointer-events-none disabled:opacity-35',
       danger && 'hover:!text-ff-neg',
     )}
   >

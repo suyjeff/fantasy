@@ -12,9 +12,6 @@ import { ChevronIcon, CloseIcon } from './icons'
 import { Avatar, Button, Panel, Segmented, cx, odds } from './ui'
 import type { Scenario } from './usePlayoffOdds'
 
-/** A small Button's height set to a small Segmented's outer height (h-6, max-md:h-10, plus its 1px frame). */
-const SEG_SM_H = '!h-[26px] max-md:!h-[42px]'
-
 type Game = { week: number; a: number; b: number }
 type SetPicks = (next: Picks | ((p: Picks) => Picks)) => void
 
@@ -251,7 +248,7 @@ const WhatIf = ({
                       onClick={() => toggle(g, w)}
                       aria-label={`Clear pick: ${name(w)} over ${name(l)}, week ${g.week}`}
                       title="Clear this pick"
-                      className="flex h-7 w-7 shrink-0 items-center justify-center text-ff-muted hover:bg-ff-raised hover:text-ff-text focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ff-accent max-md:h-9 max-md:w-9"
+                      className="flex size-ctl-sm shrink-0 items-center justify-center text-ff-muted hover:bg-ff-raised hover:text-ff-text focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ff-accent"
                     >
                       <CloseIcon size={10} />
                     </button>
@@ -277,12 +274,11 @@ const WhatIf = ({
       <div className="flex flex-wrap items-center gap-1.5 border-b border-ff-line px-3 py-2">
         {me != null && myGames.length > 0 && (
           <>
-            {/* One height across the row: the small Segmented beside them is its 24px buttons (40px on a phone) inside a
-                1px frame, so these take 26px (42px). */}
-            <Button size="sm" onClick={() => winOut(true)} className={SEG_SM_H}>
+            {/* One height across the row: small Buttons and the small Segmented beside them share the sm control step. */}
+            <Button size="sm" onClick={() => winOut(true)}>
               I win out
             </Button>
-            <Button size="sm" onClick={() => winOut(false)} className={SEG_SM_H}>
+            <Button size="sm" onClick={() => winOut(false)}>
               I lose out
             </Button>
           </>
