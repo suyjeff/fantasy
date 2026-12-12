@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Haptics lab</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { margin: 0; padding: calc(env(safe-area-inset-top) + 12px) 12px 40px; font: 14px/1.4 ui-monospace, Menlo, monospace; background: Canvas; color: CanvasText; }
+  h1 { font-size: 15px; margin: 0 0 4px; }
+  p { margin: 0 0 12px; opacity: .7; }
+  .row { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid color-mix(in srgb, CanvasText 15%, transparent); }
+  .row button { flex: 1; min-height: 44px; font: inherit; text-align: left; padding: 0 10px; border: 1px solid color-mix(in srgb, CanvasText 40%, transparent); background: transparent; color: inherit; }
+  .n { width: 28px; text-align: right; opacity: .6; }
+  .res { width: 64px; text-align: right; }
+  #env { white-space: pre-wrap; opacity: .7; margin-bottom: 8px; }
+  #visible { transform: scale(1.4); margin: 0 8px; }
+  /* Persistent hidden switches, all near the top of the page (nothing fixed near the bottom edge). */
+  .hold { position: absolute; top: 0; left: 0; pointer-events: none; }
+</style>
+</head>
+<body>
+<h1>Haptics lab</h1>
+<p>Tap each row once. Note which ones you feel. Row 1 is a real switch: tap the switch itself.</p>
+<div id="env"></div>
+
+<div class="row"><span class="n">1</span><span style="flex:1">Real switch, tap it directly</span><input id="visible" type="checkbox" switch><span class="res" id="r1"></span></div>
+<div id="rows"></div>
+
+<label class="hold" id="h-opacity" style="opacity:0;width:1px;height:1px;overflow:hidden" aria-hidden="true"><input type="checkbox" switch tabindex="-1"></label>
+<label class="hold" id="h-faint" style="opacity:.01;width:40px;height:30px" aria-hidden="true"><input type="checkbox" switch tabindex="-1"></label>
+<label class="hold" id="h-off" style="left:-200px" aria-hidden="true"><input type="checkbox" switch tabindex="-1"></label>
+<label class="hold" id="h-vis" style="visibility:hidden" aria-hidden="true"><input type="checkbox" switch tabindex="-1"></label>
+<label class="hold" id="h-clip" style="clip-path:inset(50%);width:40px;height:30px" aria-hidden="true"><input type="checkbox" switch tabindex="-1"></label>
+
+<script>
+  const env = document.getElementById('env')
+  env.textContent = [
+    navigator.userAgent,
+    'vibrate api: ' + (typeof navigator.vibrate === 'function'),
+    'switch supported: ' + ('switch' in HTMLInputElement.prototype),
+    'pointer coarse: ' + matchMedia('(pointer: coarse)').matches,
+  ].join('\n')
+
+  const vis = document.getElementById('visible')
+  let n1 = 0
+  vis.addEventListener('change', () => (document.getElementById('r1').textContent = 'chg ' + ++n1))
+
+  const hold = (id) => document.getElementById(id)
+  const fresh = (style, where) => {
+    const l = document.createElement('label')
+    l.setAttribute('aria-hidden', 'true')
+    Object.assign(l.style, style)
+    const i = document.createElement('input')
+    i.type = 'checkbox'
+    i.setAttribute('switch', '')
+    l.append(i)
+    ;(where || document.body).append(l)
+    return l
+  }
+  const changed = (label) => {
+    const i = label.querySelector('input')
+    let c = 0
+    const f = () => c++
+    i.addEventListener('change', f)
+    return () => (i.removeEventListener('change', f), c)
+  }
+
+  const variants = [
+    ['Label click → the visible switch in row 1', () => { const l = vis.closest('label') || vis; vis.click(); return 'ok' }, 'click'],
+    ['display:none label, in body (library default)', () => { const l = fresh({ display: 'none' }); const d = changed(l); l.click(); const c = d(); l.remove(); return 'chg ' + c }, 'click'],
+    ['display:none label, in head (ios-haptics)', () => { const l = fresh({ display: 'none' }, document.head); const d = changed(l); l.click(); const c = d(); l.remove(); return 'chg ' + c }, 'click'],
+    ['Rendered, opacity 0, 1px (kept)', () => { const l = hold('h-opacity'); const d = changed(l); l.click(); return 'chg ' + d() }, 'click'],
+    ['Rendered, opacity .01 (kept)', () => { const l = hold('h-faint'); const d = changed(l); l.click(); return 'chg ' + d() }, 'click'],
+    ['Rendered, off-screen left (kept)', () => { const l = hold('h-off'); const d = changed(l); l.click(); return 'chg ' + d() }, 'click'],
+    ['visibility:hidden (kept)', () => { const l = hold('h-vis'); const d = changed(l); l.click(); return 'chg ' + d() }, 'click'],
+    ['clip-path inset 50% (kept)', () => { const l = hold('h-clip'); const d = changed(l); l.click(); return 'chg ' + d() }, 'click'],
+    ['Rendered opacity .01, fired on touchend', () => { const l = hold('h-faint'); const d = changed(l); l.click(); return 'chg ' + d() }, 'touchend'],
+    ['Rendered opacity .01, input.click() (no label)', () => { const l = hold('h-faint'); const d = changed(l); l.querySelector('input').click(); return 'chg ' + d() }, 'click'],
+    ['navigator.vibrate(40)', () => String(navigator.vibrate ? navigator.vibrate(40) : 'none'), 'click'],
+  ]
+  const rows = document.getElementById('rows')
+  variants.forEach(([name, run, on], k) => {
+    const row = document.createElement('div')
+    row.className = 'row'
+    const num = document.createElement('span')
+    num.className = 'n'
+    num.textContent = k + 2
+    const b = document.createElement('button')
+    b.textContent = name
+    const res = document.createElement('span')
+    res.className = 'res'
+    const go = (e) => {
+      try { res.textContent = run() } catch (err) { res.textContent = 'err' }
+    }
+    if (on === 'touchend') b.addEventListener('touchend', go)
+    else b.addEventListener('click', go)
+    row.append(num, b, res)
+    rows.append(row)
+  })
+</script>
+</body>
+</html>
