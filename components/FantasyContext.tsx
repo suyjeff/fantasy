@@ -27,11 +27,6 @@ export type FantasyCtx = {
   openGame: (key: string) => void
   /** Open a fantasy matchup's sheet. */
   openMatchup: (week: number, a: number, b: number) => void
-  /**
-   * Offers for a player on another roster, a step deeper in the sheet (Back returns to his sheet). `owner` is the team
-   * that has him now, so the sheet can tell if he moves before an offer goes out.
-   */
-  openTradeFor: (id: string, owner: number) => void
   /** Open your playoff paths (components/PlayoffPaths). */
   openPaths?: () => void
   /** Open a playoff bracket game (components/playoffs/BracketSheets). */

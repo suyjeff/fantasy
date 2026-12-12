@@ -8,7 +8,9 @@ import SheetRoster from './SheetRoster'
 import { ResultsChart } from './charts'
 import { Callout } from './Callout'
 import { scoutPlayers, useScout } from './ScoutReport'
-import { SheetBody, SheetContent, SheetHeader, SheetSection, useSheet } from './Sheet'
+import { SheetBody, SheetContent, SheetFooter, SheetHeader, SheetSection, useSheet } from './Sheet'
+import { ArrowIcon } from './icons'
+import { possessive } from '../lib/names'
 import { Avatar, Button, Stat, fmt, odds, simOdds } from './ui'
 import { MineTag } from './AvailabilityChip'
 
@@ -146,11 +148,16 @@ const TeamSheet = ({ rosterId }: { rosterId: number }) => {
             )}
           </SheetBody>
 
-          <footer className="flex shrink-0 items-center justify-end gap-3 border-t border-ff-line px-4 py-2.5">
-            <Button size="sm" variant="primary" onClick={open}>
-              Open team page
+          {/* The way through to the full page, said with the team's name: full width on a phone, as the player sheet's
+              action is, at the right from md. */}
+          <SheetFooter className="flex items-center justify-end">
+            <Button variant="primary" onClick={open} title="Every panel for this team, under Teams" className="min-w-0 gap-2 max-md:w-full max-md:!justify-between md:max-w-[360px]">
+              <span className="min-w-0 truncate">
+                Open <span className="font-medium">{possessive(team.name)}</span> team page
+              </span>
+              <ArrowIcon size={14} />
             </Button>
-          </footer>
+          </SheetFooter>
         </>
     </SheetContent>
   )

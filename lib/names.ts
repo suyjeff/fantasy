@@ -24,3 +24,13 @@ export const lastName = (name: string) => {
   while (parts.length > 1 && /^(jr|sr|ii|iii|iv|v)\.?$/i.test(parts[parts.length - 1])) parts.pop()
   return parts.length > 1 ? parts[parts.length - 1] : name
 }
+
+/**
+ * A name as an owner: "Kisma Nuts'" for one ending in s, "Gibby & Bibby's" otherwise. A name that is already a
+ * possessive ("Bob's", "Bob’s") stays as it is.
+ */
+export const possessive = (name: string) => {
+  const n = name.trim()
+  if (/['’]s$/i.test(n)) return n
+  return `${n}${/s$/i.test(n) ? "'" : "'s"}`
+}

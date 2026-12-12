@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useId, useMemo, useState } from 'react'
+import { pronouns } from '../lib/pronoun'
 import type { Analysis } from '../lib/analysis'
 import { ACCEPT_VERSION, oddsLabel, oddsTitle, type AcceptRead } from '../lib/behavior'
 import { leverageOf, leverageRun, type Forecast, type ForecastInput, type Leverage, type TradeSides } from '../lib/forecast'
@@ -56,7 +57,7 @@ const PlayerLine = ({ id, data, analysis, notes, side }: { id: string; data: Lea
           {moment && (
             <span
               className="shrink-0 cursor-help font-mono text-[9.5px] font-semibold uppercase text-ff-pos"
-              title={`${formText(moment)[0].toUpperCase()}${formText(moment).slice(1)}. ${moment.kind === 'buy-low' ? 'His projection holds, but managers rate him lower' : 'His projection hasn’t moved, but managers rate him higher'}.`}
+              title={`${formText(moment)[0].toUpperCase()}${formText(moment).slice(1)}. ${moment.kind === 'buy-low' ? `${pronouns(p?.pos).His} projection holds, but managers rate ${pronouns(p?.pos).him} lower` : `${pronouns(p?.pos).His} projection hasn’t moved, but managers rate ${pronouns(p?.pos).him} higher`}.`}
             >
               {moment.kind === 'buy-low' ? 'buy low' : 'sell high'}
             </span>

@@ -71,7 +71,7 @@ export const PreviewCard = ({ p }: { p: Playoffs }) => {
           )}
         </h2>
         <p className="mt-1 font-mono text-[11px] text-ff-text2">
-          wk {p.start} · top {p.nPlayoff} of {analysis.teams.length}
+          wk {p.start}
         </p>
       </div>
       {s && (

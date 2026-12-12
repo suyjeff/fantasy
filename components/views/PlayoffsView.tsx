@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react'
+import React, { useEffect, useId, useMemo, useRef, useState } from 'react'
 import type { SimTeam } from '../../lib/forecast'
 import { seasonStories, simInputFor, simulateOnce, type Story, type Trace } from '../../lib/playoffSim'
 import { useFantasy } from '../FantasyContext'
@@ -7,15 +7,17 @@ import PlayoffOddsLink from '../PlayoffOddsLink'
 import TeamName from '../TeamName'
 import WhatIf from '../WhatIf'
 import { useLevers, usePlayoffPicks, useScenario } from '../usePlayoffOdds'
-import { Avatar, Button, Empty, Meter, PageHeader, Panel, Segmented, Stat, StatGrid, TabSection, Tabs, cx, fmt, odds, probShade, reducedMotion, usePhone, type PageChange } from '../ui'
+import { Avatar, Button, Empty, Meter, PageHeader, Panel, Stat, StatGrid, TabSection, Tabs, cx, fmt, odds, probShade, reducedMotion, usePhone, type PageChange } from '../ui'
 import { Footnote } from '../Footnote'
 import { OddsGrid } from './PowerView'
 import { usePlayoffs, type Playoffs } from '../usePlayoffs'
 import { BracketBoard, OddsTable, type OddsCol } from '../playoffs/BracketBoard'
 import { ChampionBanner, PreviewCard, RecapLine } from '../playoffs/PlayoffBanner'
 import { History } from '../playoffs/History'
+import { StickyScroll } from '../StickyScroll'
 import { ChevronIcon } from '../icons'
 import { onPath, type BGame, type Bracket as BracketT } from '../../lib/bracket'
+import { whoIsIn, type BracketLayout } from '../../lib/bracketView'
 
 // What if is a page of its own on phones only; on wide screens it sits beside the race. Once the playoffs start the
 // page is the bracket: the race and its tools are over.
@@ -31,7 +33,18 @@ let shownFor: unknown = null
  * results in the weeks left and reruns the race as if they had happened; "Simulate" plays one season whole,
  * bracket and stories, under the same picks.
  */
-const PlayoffsView = ({ sub, onSub }: { sub: string | null; onSub: PageChange }) => {
+const PlayoffsView = ({
+  sub,
+  onSub,
+  bracketView = null,
+  onBracketView,
+}: {
+  sub: string | null
+  onSub: PageChange
+  /** The bracket's saved view (prefs): a list of rounds or the mapped bracket; null, whichever fits. */
+  bracketView?: BracketLayout | null
+  onBracketView?: (v: BracketLayout) => void
+}) => {
   const { models, analysis } = useFantasy()
   const stacked = usePhone()
   const po = usePlayoffs()
@@ -87,7 +100,8 @@ const PlayoffsView = ({ sub, onSub }: { sub: string | null; onSub: PageChange })
     [analysis.teams, scenario],
   )
 
-  if (set) return <PlayoffsLive po={po} sub={sub} tab={tab} onSub={onSub} stacked={stacked} />
+  const view = { layout: bracketView, onLayout: onBracketView }
+  if (set) return <PlayoffsLive po={po} sub={sub} tab={tab} onSub={onSub} stacked={stacked} view={view} />
 
   if (!f)
     return (
@@ -126,17 +140,19 @@ const PlayoffsView = ({ sub, onSub }: { sub: string | null; onSub: PageChange })
           </>
         )}
       </p>
-      <div className="ff-scroll ff-scroll-x">
+      <StickyScroll fade={false}>
         <table className="w-full border-separate border-spacing-0 text-[12px]">
           <thead>
             <tr className="ff-label">
-              <th className="sticky left-0 z-10 h-7 border-b border-ff-line bg-ff-panel pl-3 pr-2 text-left font-normal">team</th>
-              <th className="hidden h-7 border-b border-ff-line px-2 text-left font-normal sm:table-cell" title="Chance of each finishing seed, 1 on the left">
+              <th className="ff-stick sticky left-0 z-10 h-7 border-b border-ff-line bg-ff-panel pl-3 pr-2 text-left font-normal">
+                <span className="ff-stick-name">team</span>
+              </th>
+              <th data-col="seeds" className="hidden h-7 border-b border-ff-line px-2 text-left font-normal sm:table-cell" title="Chance of each finishing seed, 1 on the left">
                 seed 1 → {analysis.teams.length}
               </th>
-              <th className="h-7 border-b border-ff-line px-2 text-right font-normal">wins</th>
-              <th className="h-7 border-b border-ff-line px-2 text-right font-normal">playoffs</th>
-              <th className="h-7 border-b border-ff-line pl-2 pr-3 text-right font-normal">title</th>
+              <th data-col="wins" className="h-7 border-b border-ff-line px-2 text-right font-normal">wins</th>
+              <th data-col="playoffs" className="h-7 border-b border-ff-line px-2 text-right font-normal">playoffs</th>
+              <th data-col="title" className="h-7 border-b border-ff-line pl-2 pr-3 text-right font-normal">title</th>
             </tr>
           </thead>
           <tbody className={cx('transition-opacity', pending && 'opacity-70')}>
@@ -144,10 +160,12 @@ const PlayoffsView = ({ sub, onSub }: { sub: string | null; onSub: PageChange })
               const s = scenario[id]
               const b = baseline[id]
               return (
-                <tr key={id} className={cx(i === nPlayoff - 1 && '[&>td]:border-dashed [&>td]:border-b-ff-line2')}>
-                  <td className="sticky left-0 z-[1] h-8 border-b border-ff-line/60 bg-ff-panel pl-3 pr-2">
-                    <span className="flex max-w-[180px]">
-                      <TeamName id={id} size={16} />
+                <tr key={id} className={cx(i === nPlayoff - 1 && i < rows.length - 1 && 'ff-cut-row')}>
+                  <td className="ff-stick sticky left-0 z-[1] h-8 border-b border-ff-line/60 bg-ff-panel pl-3 pr-2">
+                    <span className="ff-stick-name">
+                      <span className="flex max-w-[180px]">
+                        <TeamName id={id} size={16} />
+                      </span>
                     </span>
                   </td>
                   <td className="hidden h-8 border-b border-ff-line/60 px-2 sm:table-cell">
@@ -179,7 +197,7 @@ const PlayoffsView = ({ sub, onSub }: { sub: string | null; onSub: PageChange })
             })}
           </tbody>
         </table>
-      </div>
+      </StickyScroll>
       <Footnote inset label="How to read the seeds">
         Teams above the dashed line make the playoffs. Darker seed cells are likelier.
         {tweaked ? ' Green and red show what your picks change.' : ''}
@@ -245,7 +263,6 @@ const PlayoffsView = ({ sub, onSub }: { sub: string | null; onSub: PageChange })
     <>
       <PageHeader
         title="Playoffs"
-        meta={`top ${nPlayoff} of ${analysis.teams.length} make it`}
         tabs={
           <Tabs<Sub>
             requested={sub}
@@ -268,7 +285,7 @@ const PlayoffsView = ({ sub, onSub }: { sub: string | null; onSub: PageChange })
           {po.phase === 'preview' && <PreviewCard p={po} />}
           {po.phase === 'preview' && po.winners && (
             <Panel
-              title="Bracket as it stands"
+              title="Bracket"
               pad={false}
               actions={
                 <button type="button" onClick={() => onSub('bracket')} className="inline-flex h-7 items-center gap-1 font-sans text-[12px] text-ff-text2 hover:text-ff-text max-md:h-10">
@@ -278,7 +295,7 @@ const PlayoffsView = ({ sub, onSub }: { sub: string | null; onSub: PageChange })
               }
             >
               <div className="ff-po-ground px-3 py-3">
-                <BracketBoard b={po.winners} o={po.odds} sketch compact />
+                <BracketBoard b={po.winners} o={po.odds} sketch compact note={whoIsIn(po.winners, true)} />
               </div>
             </Panel>
           )}
@@ -322,7 +339,7 @@ const PlayoffsView = ({ sub, onSub }: { sub: string | null; onSub: PageChange })
           <OddsGrid onTeam={() => {}} />
         </TabSection>
         <TabSection id="bracket" active={tab === 'bracket'}>
-          {po.winners ? <BracketPanels po={po} /> : <Empty title="No bracket">This league has no playoffs set.</Empty>}
+          {po.winners ? <BracketPanels po={po} {...view} /> : <Empty title="No bracket">This league has no playoffs set.</Empty>}
         </TabSection>
         <TabSection id="history" active={tab === 'history'}>
           <History />
@@ -383,11 +400,15 @@ const useOddsCols = (po: Playoffs): OddsCol[] => {
   ]
 }
 
-/** The bracket and everyone's odds through it: as it stands before the playoffs, as it is played during them. */
-const BracketPanels = ({ po, show = 'both' }: { po: Playoffs; show?: 'both' | 'bracket' | 'odds' }) => {
+/**
+ * The bracket and everyone's odds through it: before the playoffs, as the standings would seed it; during them, as
+ * played. Where the league has a bowl, the tabs across the top are the panel's heading and the switch between them.
+ */
+const BracketPanels = ({ po, show = 'both', layout, onLayout }: { po: Playoffs; show?: 'both' | 'bracket' | 'odds'; layout?: BracketLayout | null; onLayout?: (l: BracketLayout) => void }) => {
   const { openTeam, openBracket } = useFantasy()
   const [side, setSide] = useState<'winners' | 'losers'>('winners')
   const cols = useOddsCols(po)
+  const ids = useId()
   const set = po.phase === 'playoffs' || po.phase === 'done'
   const b: BracketT | null = side === 'losers' && po.losers ? po.losers : po.winners
   if (!b || !po.winners) return null
@@ -395,32 +416,30 @@ const BracketPanels = ({ po, show = 'both' }: { po: Playoffs; show?: 'both' | 'b
   const open = (g: BGame) => openBracket?.(side, g.id)
   const rows = set ? po.order.filter((t) => po.winners!.seeds[t] != null) : [...po.order].sort((x, y) => (po.title(y) ?? 0) - (po.title(x) ?? 0) || po.order.indexOf(x) - po.order.indexOf(y))
   const bowlName = po.losers?.toilet ? 'Toilet bowl' : 'Consolation'
+  const board = <BracketBoard b={b} o={o} live={po.live} sketch={!set} onOpen={open} current={set && side === 'winners' ? po.round : undefined} layout={layout} onLayout={onLayout} note={whoIsIn(b, !set)} />
   return (
     <>
-      {show !== 'odds' && (
-        <Panel
-          title={set ? (side === 'losers' ? bowlName : 'Bracket') : 'Bracket as it stands'}
-          pad={false}
-          actions={
-            po.losers ? (
-              <Segmented<'winners' | 'losers'>
-                size="sm"
-                label="Bracket"
-                value={side}
-                onChange={setSide}
-                options={[
-                  { key: 'winners', label: 'Title' },
-                  { key: 'losers', label: bowlName },
-                ]}
-              />
-            ) : undefined
-          }
-        >
-          <div className="ff-po-ground px-3 pb-3 pt-2">
-            <BracketBoard b={b} o={o} live={po.live} sketch={!set} onOpen={open} current={set && side === 'winners' ? po.round : undefined} />
-          </div>
-        </Panel>
-      )}
+      {show !== 'odds' &&
+        (po.losers ? (
+          <section className="min-w-0 border border-ff-line bg-ff-panel" aria-label="Bracket">
+            <BracketTabs
+              ids={ids}
+              value={side}
+              onChange={setSide}
+              tabs={[
+                { key: 'winners', label: 'Title bracket' },
+                { key: 'losers', label: bowlName },
+              ]}
+            />
+            <div role="tabpanel" id={`${ids}-panel`} aria-labelledby={`${ids}-${side}`} className="ff-po-ground px-3 pb-3 pt-2">
+              {board}
+            </div>
+          </section>
+        ) : (
+          <Panel title="Bracket" pad={false}>
+            <div className="ff-po-ground px-3 pb-3 pt-2">{board}</div>
+          </Panel>
+        ))}
       {show !== 'bracket' && cols.length > 0 && (
         <Panel title={set ? 'Odds from here' : 'Odds to reach each round'} pad={false}>
           <OddsTable rows={rows} cols={cols} seeds={set ? po.winners.seeds : Object.fromEntries(po.order.map((t, i) => [t, i + 1]))} onTeam={openTeam} />
@@ -430,8 +449,52 @@ const BracketPanels = ({ po, show = 'both' }: { po: Playoffs; show?: 'both' | 'b
   )
 }
 
+type Side = 'winners' | 'losers'
+/**
+ * Tabs the width of the panel, in place of its header: each half names a bracket in the header's mono label, the one
+ * shown in ink over a 2px rule. One tab stop; the arrows, Home and End move between them.
+ */
+const BracketTabs = ({ ids, value, onChange, tabs }: { ids: string; value: Side; onChange: (s: Side) => void; tabs: { key: Side; label: string }[] }) => {
+  const list = useRef<HTMLDivElement>(null)
+  const onKey = (e: React.KeyboardEvent) => {
+    const at = tabs.findIndex((t) => t.key === value)
+    const i = e.key === 'ArrowRight' ? (at + 1) % tabs.length : e.key === 'ArrowLeft' ? (at + tabs.length - 1) % tabs.length : e.key === 'Home' ? 0 : e.key === 'End' ? tabs.length - 1 : -1
+    if (i < 0) return
+    e.preventDefault()
+    onChange(tabs[i].key)
+    requestAnimationFrame(() => list.current?.querySelector<HTMLElement>(`[data-tab="${tabs[i].key}"]`)?.focus())
+  }
+  return (
+    <div ref={list} role="tablist" aria-label="Bracket" onKeyDown={onKey} className="grid border-b border-ff-line" style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }}>
+      {tabs.map((t) => {
+        const on = t.key === value
+        return (
+          <button
+            key={t.key}
+            id={`${ids}-${t.key}`}
+            type="button"
+            role="tab"
+            data-tab={t.key}
+            aria-selected={on}
+            aria-controls={`${ids}-panel`}
+            tabIndex={on ? 0 : -1}
+            onClick={() => onChange(t.key)}
+            className={cx(
+              'ff-label relative flex h-9 min-w-0 items-center justify-center px-3 transition-colors focus-visible:-outline-offset-2 max-md:h-11',
+              on ? '!text-ff-text' : 'hover:bg-ff-raised/60 hover:!text-ff-text2',
+            )}
+          >
+            <span className="truncate">{t.label}</span>
+            <span aria-hidden className={cx('absolute inset-x-0 bottom-[-1px] h-[2px]', on ? 'bg-ff-text' : 'bg-transparent')} />
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
 /** The page once the playoffs are on: the bracket, everyone's odds, the champions. */
-const PlayoffsLive = ({ po, sub, tab, onSub, stacked }: { po: Playoffs; sub: string | null; tab: Sub; onSub: PageChange; stacked: boolean }) => {
+const PlayoffsLive = ({ po, sub, tab, onSub, stacked, view }: { po: Playoffs; sub: string | null; tab: Sub; onSub: PageChange; stacked: boolean; view: { layout: BracketLayout | null; onLayout?: (l: BracketLayout) => void } }) => {
   const { analysis, openRecap } = useFantasy()
   const w = po.winners!
   const live = Object.keys(po.live).length > 0 && w.rounds[po.round]?.games.some((g) => g.state === 'live')
@@ -456,7 +519,7 @@ const PlayoffsLive = ({ po, sub, tab, onSub, stacked }: { po: Playoffs; sub: str
       <div className="ff-page-body ff-stack">
         <TabSection id="bracket" active={tab === 'bracket'}>
           {po.phase === 'done' ? <ChampionBanner p={po} /> : openRecap && <RecapLine b={w} onOpen={openRecap} />}
-          <BracketPanels po={po} show={po.phase === 'done' ? 'bracket' : 'both'} />
+          <BracketPanels po={po} show={po.phase === 'done' ? 'bracket' : 'both'} {...view} />
         </TabSection>
         <TabSection id="history" active={tab === 'history'}>
           <History />

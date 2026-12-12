@@ -9,7 +9,7 @@ import { useAsgmControl, useAsgmMaybe } from './AsgmProvider'
 export const AsgmName = ({ className }: { className?: string }) => (
   <span className={cx('inline-flex items-center gap-1', className)}>
     Assistant GM
-    <Sparkle size={9} className="-mt-1.5" />
+    <Sparkle size={12} className="-mt-1" />
   </span>
 )
 
@@ -93,7 +93,7 @@ export const AsgmHeaderButton = () => {
       <span className="lg:hidden">
         <span className="sr-only">Assistant </span>GM
       </span>
-      <Sparkle size={8} className="-ml-0.5 -mt-2" />
+      <Sparkle size={12} className="-ml-0.5 -mt-1" />
       {/* On the panel's own ground, so the muted key keeps 4.5:1 over the open state's tint. */}
       <kbd aria-hidden className="ml-0.5 hidden h-[18px] min-w-[18px] items-center justify-center border border-ff-line bg-ff-panel px-1 font-mono text-[10px] font-normal text-ff-muted xl:inline-flex">
         G
@@ -122,7 +122,7 @@ export const AsgmTopBarButton = () => {
       className="relative flex h-full items-center gap-0.5 border-l border-ff-line px-3 text-ff-accent"
     >
       <HeadsetIcon size={16} />
-      <Sparkle size={8} className="-mt-3" />
+      <Sparkle size={12} className="-mt-2.5" />
       {(s.unread || s.running) && <span aria-hidden className={cx('absolute right-1.5 top-2.5 h-[6px] w-[6px] bg-ff-accent', s.running && 'ff-pulse')} />}
     </button>
   )

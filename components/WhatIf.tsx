@@ -12,6 +12,9 @@ import { ChevronIcon, CloseIcon } from './icons'
 import { Avatar, Button, Panel, Segmented, cx, odds } from './ui'
 import type { Scenario } from './usePlayoffOdds'
 
+/** A small Button's height set to a small Segmented's outer height (h-6, max-md:h-10, plus its 1px frame). */
+const SEG_SM_H = '!h-[26px] max-md:!h-[42px]'
+
 type Game = { week: number; a: number; b: number }
 type SetPicks = (next: Picks | ((p: Picks) => Picks)) => void
 
@@ -274,10 +277,12 @@ const WhatIf = ({
       <div className="flex flex-wrap items-center gap-1.5 border-b border-ff-line px-3 py-2">
         {me != null && myGames.length > 0 && (
           <>
-            <Button size="sm" onClick={() => winOut(true)}>
+            {/* One height across the row: the small Segmented beside them is its 24px buttons (40px on a phone) inside a
+                1px frame, so these take 26px (42px). */}
+            <Button size="sm" onClick={() => winOut(true)} className={SEG_SM_H}>
               I win out
             </Button>
-            <Button size="sm" onClick={() => winOut(false)}>
+            <Button size="sm" onClick={() => winOut(false)} className={SEG_SM_H}>
               I lose out
             </Button>
           </>

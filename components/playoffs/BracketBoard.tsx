@@ -6,8 +6,10 @@ import React, { useLayoutEffect, useMemo, useState } from 'react'
 import { onPath, type BGame, type Bracket, type BracketOdds, type Side } from '../../lib/bracket'
 import { useFantasy } from '../FantasyContext'
 import { Crown } from '../RevealBanner'
-import { Avatar, FadeStrip, Pts, ScoreState, cx, fmt, odds, useMedia } from '../ui'
+import { Avatar, Pts, ScoreState, Segmented, cx, fmt, odds, useMedia } from '../ui'
+import type { BracketLayout } from '../../lib/bracketView'
 import type { LiveNow } from '../usePlayoffs'
+import { StickyScroll, type ColumnEnter } from '../StickyScroll'
 
 /** Main games in the order they meet: depth-first from the title game, so each round lines up with the next. */
 export const boardOrder = (b: Bracket) => {
@@ -120,7 +122,6 @@ const SideRow = ({ g, s, which, c }: { g: BGame; s: Side; which: 'a' | 'b'; c: C
 
 /** A game's foot: when it is played and how it stands. */
 const GameFoot = ({ g, c }: { g: BGame; c: Ctx }) => {
-  const odd = c.o?.games[g.id]
   const label = g.place != null && g.place !== 1 ? placeName(c.b, g.place) : null
   return (
     <div className="flex h-5 items-center gap-1.5 border-t border-ff-line/60 px-2 font-mono text-[9.5px] uppercase tracking-[0.05em] text-ff-muted">
@@ -132,8 +133,6 @@ const GameFoot = ({ g, c }: { g: BGame; c: Ctx }) => {
         <ScoreState kind="final" />
       ) : g.state === 'live' ? (
         <ScoreState kind="live" />
-      ) : odd?.likely && !(g.a.team != null && g.b.team != null) ? null : c.sketch && g.state === 'upcoming' ? (
-        <span className="normal-case tracking-normal">as it stands</span>
       ) : null}
     </div>
   )
@@ -150,7 +149,8 @@ const GameCard = ({ g, c }: { g: BGame; c: Ctx }) => {
       <SideRow g={g} s={g.a} which="a" c={c} />
       <div className="mx-1.5 h-px bg-ff-line/60" />
       <SideRow g={g} s={g.b} which="b" c={c} />
-      {!c.compact && <GameFoot g={g} c={c} />}
+      {/* The foot says what the round's heading does not: a placement game's place, or a game on or over. */}
+      {!c.compact && (g.state === 'final' || g.state === 'live' || (g.place != null && g.place !== 1)) && <GameFoot g={g} c={c} />}
     </>
   )
   const cls = cx(
@@ -167,6 +167,52 @@ const GameCard = ({ g, c }: { g: BGame; c: Ctx }) => {
       {body}
     </div>
   )
+}
+
+/** A team into the next round without playing this one: its row as a game's, and "bye" where the chance would be. */
+const ByeCard = ({ s, into, c }: { s: Side; into: string; c: Ctx }) => {
+  const { analysis } = useFantasy()
+  const t = s.team != null ? analysis.teamById[s.team] : null
+  const mine = s.team != null && s.team === c.me
+  return (
+    <div data-bye={into} className="ff-bk-game relative block w-full border border-dashed border-ff-line2 bg-ff-panel">
+      <div data-side="a" className={cx('flex h-8 items-center gap-1.5 pl-1.5 pr-2 text-[12.5px]', mine && 'shadow-[inset_2px_0_0_rgb(var(--ff-accent))]')}>
+        <span className="num w-5 shrink-0 text-right text-[10px] text-ff-muted">{s.seed ?? ''}</span>
+        {t ? (
+          <>
+            <Avatar src={t.avatar} name={t.name} size={18} />
+            <span className={cx('min-w-0 flex-1 truncate', mine ? 'text-ff-accent' : 'text-ff-text')}>{t.name}</span>
+          </>
+        ) : (
+          <span className="min-w-0 flex-1 truncate font-mono text-[10.5px] text-ff-muted">Seed {s.seed}</span>
+        )}
+        <span className="shrink-0 font-mono text-[9.5px] uppercase tracking-[0.05em] text-ff-muted">bye</span>
+      </div>
+    </div>
+  )
+}
+
+/** A column of the mapped bracket's first round: its games, and where a later game has a side that skipped it, that
+ *  side's bye, in the order the next round meets them, so each feeds the game beside it. */
+type Col0 = { kind: 'game'; g: BGame } | { kind: 'bye'; s: Side; into: string }
+export const firstColumn = (b: Bracket, main: (r: number) => BGame[]): Col0[] => {
+  const first = main(0)
+  if (b.rounds.length < 2) return first.map((g) => ({ kind: 'game', g }))
+  const used = new Set<number>()
+  const out: Col0[] = []
+  for (const g of main(1))
+    for (const which of ['a', 'b'] as const) {
+      const s = g[which]
+      if (s.from?.take === 'w') {
+        const src = first.find((x) => x.id === s.from!.game)
+        if (src && !used.has(src.id)) {
+          used.add(src.id)
+          out.push({ kind: 'game', g: src })
+        }
+      } else if (!s.from && (s.team != null || s.seed != null)) out.push({ kind: 'bye', s, into: `${g.id}${which}` })
+    }
+  for (const g of first) if (!used.has(g.id)) out.push({ kind: 'game', g })
+  return out
 }
 
 /** Who wins it: the champion once crowned, the favourites before. */
@@ -250,6 +296,15 @@ const Connectors = ({ root, b, deps }: { root: HTMLDivElement | null; b: Bracket
         const to = card(g.id)
         if (!to) continue
         for (const s of [g.a, g.b]) {
+          const which = s === g.a ? 'a' : 'b'
+          // A side that skipped the round before: from its bye card, where the mapped bracket draws one.
+          const bye = !s.from ? el.querySelector<HTMLElement>(`[data-bye="${g.id}${which}"]`) : null
+          if (bye) {
+            const row = to.querySelector(`[data-side="${which}"]`)?.getBoundingClientRect() ?? to.getBoundingClientRect()
+            const e = exit(bye)
+            out.push({ d: elbow(e.x, e.y, to.getBoundingClientRect().left - base.left, mid(row) - base.top), on: false })
+            continue
+          }
           if (s.from?.take !== 'w') continue
           const from = card(s.from.game)
           if (!from) continue
@@ -284,9 +339,15 @@ const Connectors = ({ root, b, deps }: { root: HTMLDivElement | null; b: Bracket
   )
 }
 
+/** A round's column in the mapped bracket, its gap included: the width the board needs to show it as columns
+ *  (auto-fit) and the least it draws them at when asked to on a narrower screen (it then scrolls in its own box). */
+const COL_W = { full: 244, compact: 240 } as const
+
 /**
- * The whole bracket. Wide: rounds as columns, connectors between, the champion at the end, placement games beneath.
- * Phone: each round under the last, its games in a column.
+ * The whole bracket, as a `list` (each round under the last, its games side by side from sm) or a `map` (rounds as
+ * columns with connectors, byes in round one, the champion at the end, placement games beneath). `layout` picks one;
+ * unset, it is the map where the board's own width fits COL_W a column, the list where it does not. `onLayout` shows
+ * the switch, with `note` beside it.
  */
 export const BracketBoard = ({
   b,
@@ -296,6 +357,9 @@ export const BracketBoard = ({
   onOpen,
   compact,
   current,
+  layout,
+  onLayout,
+  note,
 }: {
   b: Bracket
   o: BracketOdds | null
@@ -306,12 +370,20 @@ export const BracketBoard = ({
   compact?: boolean
   /** The round being played, marked in its heading. */
   current?: number
+  /** `list`: the rounds one under another; `map`: rounds as columns with connectors, scrolling sideways in its own box
+   *  where the page is narrower. Unset: whichever fits the board's width. */
+  layout?: BracketLayout | null
+  /** Shows the List / Bracket switch over the board, with `note` beside it. */
+  onLayout?: (l: BracketLayout) => void
+  /** A line over the board: who is in it ("Top 6 qualify"). */
+  note?: React.ReactNode
 }) => {
   const { analysis } = useFantasy()
-  // Rounds as columns need the room for them (about 228px a column, 240 in the preview); short of it, the rounds stack,
-  // as on a phone. Measured off the board's own box, not the window: a docked Assistant GM takes 400px from the page.
+  // Rounds as columns need the room for them (COL_W a column, gaps included); short of it, the rounds stack, as on a
+  // phone. Measured off the board's own box, not the window: a docked Assistant GM takes 400px from the page.
   const cols = b.rounds.length + (compact ? 0 : 1)
-  const guess = useMedia(compact ? '(max-width: 1023px)' : '(max-width: 1179px)')
+  // Before the board is measured: the window less the page's chrome, near enough.
+  const guess = useMedia(compact ? '(max-width: 1023px)' : '(max-width: 1279px)')
   const [box, setBox] = useState<HTMLDivElement | null>(null)
   const [width, setWidth] = useState<number | null>(null)
   useLayoutEffect(() => {
@@ -321,10 +393,13 @@ export const BracketBoard = ({
     ro.observe(box)
     return () => ro.disconnect()
   }, [box])
-  const phone = width == null ? guess : width < cols * (compact ? 240 : 228)
+  const colW = COL_W[compact ? 'compact' : 'full']
+  const fits = !(width == null ? guess : width < cols * colW)
+  const shown: BracketLayout = layout ?? (fits ? 'map' : 'list')
   // Held in state, not a ref: the connectors measure it in a layout effect, which runs before a parent's ref is set.
   const [root, setRoot] = useState<HTMLDivElement | null>(null)
   const { main, extra } = useMemo(() => boardOrder(b), [b])
+  const col0 = useMemo(() => firstColumn(b, main), [b, main])
   const c: Ctx = { b, o, me: analysis.myRosterId, live, sketch, onOpen, compact }
   const head = (r: number) => (
     <div className="flex h-6 items-baseline justify-between gap-2 font-mono text-[10px] uppercase tracking-[0.06em] text-ff-muted">
@@ -332,13 +407,31 @@ export const BracketBoard = ({
       {b.rounds[r].weeks.length > 0 && <span className="num normal-case">wk {b.rounds[r].weeks.join('–')}</span>}
     </div>
   )
-  if (phone) {
+  const bar = (note || onLayout) && (
+    <div className="mb-2 flex min-h-7 items-center justify-between gap-3">
+      <span className="min-w-0 truncate font-mono text-[10.5px] text-ff-muted">{note}</span>
+      {onLayout && (
+        <Segmented<BracketLayout>
+          size="sm"
+          label="Bracket view"
+          value={shown}
+          onChange={onLayout}
+          options={[
+            { key: 'list', label: 'List', title: 'Each round under the last' },
+            { key: 'map', label: 'Bracket', title: 'Rounds as columns, joined to the game each winner plays next' },
+          ]}
+        />
+      )}
+    </div>
+  )
+  let body: React.ReactNode
+  if (shown === 'list') {
     // From 640px a round's games sit side by side, and the champion beside the title game.
     const pair = 'grid gap-2 sm:grid-cols-2 sm:gap-x-3'
     const lastRound = b.rounds.length - 1
     const champBeside = !compact && main(lastRound).length === 1
-    return (
-      <div ref={setBox} className="grid gap-4">
+    body = (
+      <div className="grid gap-4">
         {b.rounds.map((r) => (
           <section key={r.index} aria-label={r.name}>
             {head(r.index)}
@@ -362,39 +455,47 @@ export const BracketBoard = ({
         )}
       </div>
     )
-  }
-  return (
-    <div ref={setBox} className="ff-scroll ff-scroll-x -mx-1 overflow-x-auto px-1 pb-1">
-      <div ref={setRoot} className="relative" style={{ minWidth: cols * (compact ? 176 : 212) }}>
-        <Connectors root={root} b={b} deps={`${phone}${compact}${o ? 1 : 0}`} />
-        <div className="relative grid gap-x-6" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
-          {b.rounds.map((r) => (
-            <div key={r.index}>{head(r.index)}</div>
-          ))}
-          {!compact && <div>{b.kind === 'winners' ? <div className="h-6" /> : null}</div>}
-          {b.rounds.map((r) => (
-            <div key={r.index} className="flex flex-col justify-around gap-3 py-1">
-              {main(r.index).map((g) => (
-                <GameCard key={g.id} g={g} c={c} />
+  } else {
+    // Each column at least a card's width: on a phone the board is wider than the screen and scrolls in its own box.
+    body = (
+      <div className="ff-scroll ff-scroll-x -mx-1 overflow-x-auto px-1 pb-1">
+        <div ref={setRoot} className="relative" style={{ minWidth: cols * colW }}>
+          <Connectors root={root} b={b} deps={`${shown}${compact}${o ? 1 : 0}${col0.length}`} />
+          <div className="relative grid gap-x-6" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
+            {b.rounds.map((r) => (
+              <div key={r.index}>{head(r.index)}</div>
+            ))}
+            {!compact && <div>{b.kind === 'winners' ? <div className="h-6" /> : null}</div>}
+            {b.rounds.map((r) => (
+              <div key={r.index} className="flex flex-col justify-around gap-3 py-1">
+                {r.index === 0
+                  ? col0.map((x) => (x.kind === 'game' ? <GameCard key={x.g.id} g={x.g} c={c} /> : <ByeCard key={`bye${x.into}`} s={x.s} into={x.into} c={c} />))
+                  : main(r.index).map((g) => <GameCard key={g.id} g={g} c={c} />)}
+              </div>
+            ))}
+            {!compact && (
+              <div className="flex flex-col justify-center py-1">
+                <ChampionSlot c={c} />
+              </div>
+            )}
+          </div>
+          {!compact && extra.length > 0 && (
+            <div aria-label="Placement games" role="group" className="relative mt-4 grid gap-x-6 border-t border-dashed border-ff-line2 pt-4" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
+              {extra.map((g) => (
+                <div key={g.id} style={{ gridColumn: `${g.round + 1} / span 1` }}>
+                  <GameCard g={g} c={c} />
+                </div>
               ))}
-            </div>
-          ))}
-          {!compact && (
-            <div className="flex flex-col justify-center py-1">
-              <ChampionSlot c={c} />
             </div>
           )}
         </div>
-        {!compact && extra.length > 0 && (
-          <div aria-label="Placement games" role="group" className="relative mt-4 grid gap-x-6 border-t border-dashed border-ff-line2 pt-4" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
-            {extra.map((g) => (
-              <div key={g.id} style={{ gridColumn: `${g.round + 1} / span 1` }}>
-                <GameCard g={g} c={c} />
-              </div>
-            ))}
-          </div>
-        )}
       </div>
+    )
+  }
+  return (
+    <div ref={setBox} className="min-w-0">
+      {bar}
+      {body}
     </div>
   )
 }
@@ -402,17 +503,19 @@ export const BracketBoard = ({
 export type OddsCol = { key: string; label: string; title?: string; get: (t: number) => { p: number | null; settled?: 'in' | 'out' | null; text?: string } }
 
 /** Everyone's odds to get through each round and win it all, a row a team, tinted by the odds like the seed tables. */
-export const OddsTable = ({ rows, cols, seeds, onTeam }: { rows: number[]; cols: OddsCol[]; seeds: Record<number, number>; onTeam?: (t: number) => void }) => {
+export const OddsTable = ({ rows, cols, seeds, onTeam, onColumnEnter }: { rows: number[]; cols: OddsCol[]; seeds: Record<number, number>; onTeam?: (t: number) => void; onColumnEnter?: (e: ColumnEnter) => void }) => {
   const { analysis } = useFantasy()
   const me = analysis.myRosterId
   return (
-    <FadeStrip trailingOnly className="ff-scroll overflow-x-auto">
+    <StickyScroll onColumnEnter={onColumnEnter}>
       <table className="w-full border-separate border-spacing-0 text-[12px]">
         <thead>
           <tr className="ff-label">
-            <th className="sticky left-0 z-10 h-7 border-b border-ff-line bg-ff-panel pl-3 pr-2 text-left font-normal">team</th>
+            <th className="ff-stick sticky left-0 z-10 h-7 border-b border-ff-line bg-ff-panel pl-3 pr-2 text-left font-normal">
+              <span className="ff-stick-name">team</span>
+            </th>
             {cols.map((c, i) => (
-              <th key={c.key} title={c.title} className={cx('h-7 whitespace-nowrap border-b border-ff-line px-1 text-right font-normal', i === cols.length - 1 && 'pr-3')}>
+              <th key={c.key} data-col={c.key} title={c.title} className={cx('h-7 whitespace-nowrap border-b border-ff-line px-1 text-right font-normal', i === cols.length - 1 && 'pr-3')}>
                 {/* Inset as the figures below are inside their tint, so each label ends where its numbers do. */}
                 <span className="px-1.5">{c.label}</span>
               </th>
@@ -431,7 +534,8 @@ export const OddsTable = ({ rows, cols, seeds, onTeam }: { rows: number[]; cols:
             )
             return (
               <tr key={t} className={cx(out && '[&_td]:text-ff-muted')}>
-                <td className={cx('sticky left-0 z-[1] h-8 border-b border-ff-line/60 bg-ff-panel pl-3 pr-2', t === me && 'shadow-[inset_2px_0_0_rgb(var(--ff-accent))]')}>
+                <td className={cx('ff-stick sticky left-0 z-[1] h-8 border-b border-ff-line/60 bg-ff-panel pl-3 pr-2', t === me && 'shadow-[inset_2px_0_0_rgb(var(--ff-accent))]')}>
+                  <span className="ff-stick-name">
                   <span className="flex max-w-[200px] items-center gap-1.5">
                     <span className="num w-4 shrink-0 text-right text-[10px] text-ff-muted">{seeds[t] ?? ''}</span>
                     {onTeam ? (
@@ -441,6 +545,7 @@ export const OddsTable = ({ rows, cols, seeds, onTeam }: { rows: number[]; cols:
                     ) : (
                       <span className={cx('flex min-w-0 items-center gap-1.5', out && 'opacity-60')}>{who}</span>
                     )}
+                  </span>
                   </span>
                 </td>
                 {cols.map((c, i) => {
@@ -458,7 +563,7 @@ export const OddsTable = ({ rows, cols, seeds, onTeam }: { rows: number[]; cols:
           })}
         </tbody>
       </table>
-    </FadeStrip>
+    </StickyScroll>
   )
 }
 

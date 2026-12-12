@@ -18,9 +18,10 @@ import type { NewsItem } from '../../lib/news'
 import { Button, Empty, Num, PageHeader, Panel, REASON_MARK, Segmented, Stat, StatGrid, Swap, Table, TabSection, GridFill, Tabs, ago, cx, fmt, fmtSigned, luckNote, pct, rankFlag, simOdds, usePhone, type PageChange, type Reason } from '../ui'
 import { Footnote } from '../Footnote'
 import { Callout } from '../Callout'
+import { ArrowIcon } from '../icons'
 import { AskGm } from '../assistant/AsgmButtons'
 import { OneGameNote, RangeText } from '../OneGameNote'
-import { lastName } from '../../lib/names'
+import { lastName, possessive } from '../../lib/names'
 import RosterTable, { type Basis } from './RosterTable'
 import { BOX_LINE, WeekScore } from '../ui'
 import PlayoffOddsLink from '../PlayoffOddsLink'
@@ -258,9 +259,21 @@ const MeView = ({
   const changes = lineupCheck?.changes ?? 0
   const n = analysis.teams.length
 
+  // Where it goes, said on the button: the team's page under Teams, as the rest of the league sees it.
+  const teamPageTitle = 'Your team as the rest of the league sees it, under Teams'
   const teamLink = (
-    <Button size="sm" variant="ghost" onClick={() => onTeam(me.rosterId)} title="Your team as the rest of the league sees it">
-      Team page
+    <Button size="sm" variant="outline" onClick={() => onTeam(me.rosterId)} title={teamPageTitle}>
+      Open team page
+      <ArrowIcon size={12} />
+    </Button>
+  )
+  // On a phone it closes the Overview page: a full-width action, as a sheet's footer action is there, naming the team.
+  const teamLinkWide = (
+    <Button variant="outline" onClick={() => onTeam(me.rosterId)} title={teamPageTitle} className="w-full !justify-between gap-3 !px-3">
+      <span className="min-w-0 truncate">
+        Open <span className="font-medium">{possessive(me.name)}</span> team page
+      </span>
+      <ArrowIcon size={14} className="text-ff-text2" />
     </Button>
   )
 
@@ -565,7 +578,7 @@ const MeView = ({
           <MovesPanel rosterId={me.rosterId} />
           <ScoutReport rosterId={me.rosterId} scout={scout} mine />
           {!stacked && newsPanel}
-          {stacked && <div className="flex justify-end">{teamLink}</div>}
+          {stacked && teamLinkWide}
         </TabSection>
         {stacked && (
           <TabSection id="news" active={tab === 'news'}>

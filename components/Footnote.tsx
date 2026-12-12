@@ -38,7 +38,9 @@ const CUT_MASK = 'linear-gradient(#000,#000) top / 100% calc(100% - 1lh) no-repe
 
 /**
  * The small print under a screen, a table or a chart, cut to `lines` lines with a chevron that opens the rest. `label`
- * names the chevron (and heads the note, `lead`); `inset` sits it at the foot of a Panel.
+ * names the chevron (and heads the note, `lead`); `inset` sits it at the foot of a Panel. A `lead` note is its heading
+ * row plus `lines - 1` whole lines of body from md up; on a phone it folds to the heading row alone, so the cut never
+ * lands mid-line under a paragraph gap.
  */
 export const Footnote = ({
   label,
@@ -56,36 +58,59 @@ export const Footnote = ({
   className?: string
 }) => {
   const body = useRef<HTMLDivElement>(null)
-  const { long, open, setOpen } = useClamp(body, lines)
+  const bodyLines = lead ? Math.max(1, lines - 1) : lines
+  const { long, open, setOpen } = useClamp(body, bodyLines)
   const id = useId()
   const cut = long && !open
+  // A tap on the cut text opens it too; the button is the way in for the keyboard and screen readers.
+  const tapOpen = cut ? () => !window.getSelection()?.toString() && setOpen(true) : undefined
+  const toggle = long && (
+    <button
+      type="button"
+      aria-expanded={open}
+      aria-controls={id}
+      aria-label={label}
+      title={open ? 'Show less' : 'Show all'}
+      onClick={() => setOpen((o) => !o)}
+      // 20px to the eye, sitting on the first line; a 44px target on a phone.
+      className="relative mt-px flex h-5 w-5 shrink-0 items-center justify-center border border-ff-line text-ff-text2 before:absolute before:-inset-3 hover:border-ff-line2 hover:text-ff-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ff-accent md:before:-inset-1.5"
+    >
+      <ChevronIcon open={open} size={10} />
+    </button>
+  )
+  if (lead)
+    return (
+      <div data-footnote="" className={cx('min-w-0 text-[11.5px] leading-relaxed text-ff-muted', inset && 'border-t border-ff-line px-3 py-2')}>
+        <div className="flex min-w-0 items-start gap-3">
+          <div onClick={tapOpen} className={cx('min-w-0 flex-1 font-medium text-ff-text2', cut && 'cursor-pointer')}>
+            {label}
+          </div>
+          {toggle}
+        </div>
+        <div
+          ref={body}
+          id={id}
+          onClick={tapOpen}
+          // Cut: whole lines from md up, faded at the end of the last; nothing under the heading on a phone.
+          className={cx('min-w-0', cut && 'max-h-[var(--fn-h)] cursor-pointer overflow-hidden max-md:max-h-0', className)}
+          style={cut ? ({ '--fn-h': `${bodyLines}lh`, mask: CUT_MASK, WebkitMask: CUT_MASK } as React.CSSProperties) : undefined}
+        >
+          {children}
+        </div>
+      </div>
+    )
   return (
     <div data-footnote="" className={cx('flex min-w-0 items-start gap-3 text-[11.5px] leading-relaxed text-ff-muted', inset && 'border-t border-ff-line px-3 py-2')}>
       <div
         ref={body}
         id={id}
-        // A tap on the cut text opens it too; the button is the way in for the keyboard and screen readers.
-        onClick={cut ? () => !window.getSelection()?.toString() && setOpen(true) : undefined}
+        onClick={tapOpen}
         className={cx('min-w-0 flex-1', cut && 'cursor-pointer overflow-hidden', className)}
         style={cut ? { maxHeight: `${lines}lh`, mask: CUT_MASK, WebkitMask: CUT_MASK } : undefined}
       >
-        {lead && <div className="font-medium text-ff-text2">{label}</div>}
         {children}
       </div>
-      {long && (
-        <button
-          type="button"
-          aria-expanded={open}
-          aria-controls={id}
-          aria-label={label}
-          title={open ? 'Show less' : 'Show all'}
-          onClick={() => setOpen((o) => !o)}
-          // 20px to the eye, sitting on the first line; a 44px target on a phone.
-          className="relative mt-px flex h-5 w-5 shrink-0 items-center justify-center border border-ff-line text-ff-text2 before:absolute before:-inset-3 hover:border-ff-line2 hover:text-ff-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ff-accent md:before:-inset-1.5"
-        >
-          <ChevronIcon open={open} size={10} />
-        </button>
-      )}
+      {toggle}
     </div>
   )
 }

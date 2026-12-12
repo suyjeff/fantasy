@@ -229,7 +229,7 @@ const OddsCard = ({ card, n, fresh }: { card: Extract<AsgmCard, { kind: 'odds' }
   // Ranks only for the whole race: a trade's or a what-if's few teams are not places in it.
   const race = card.rows.length === analysis.teams.length
   return (
-    <CardFrame card={card} n={n} fresh={fresh} meta={cut ? `Top ${cut} make it` : undefined} more={o.more(card.rows.length, 'teams', hidden)}>
+    <CardFrame card={card} n={n} fresh={fresh} more={o.more(card.rows.length, 'teams', hidden)}>
       <ol id={o.controls} className={cx(ROWS, !race && 'list-none')}>
         {shown.map((i, k) => {
           const r = card.rows[i]

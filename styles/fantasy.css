@@ -391,6 +391,86 @@ html.ff-page[data-ff-frozen] body {
   outline-offset: -2px;
 }
 
+/* A table that scrolls sideways under a sticky first column (components/StickyScroll.tsx, lib/stickyScroll.ts). As it
+   scrolls, the first column gives up --ff-cut of its width, one pixel per pixel scrolled up to --ff-cut-max: it keeps
+   its laid-out width (--ff-stick-w, measured at rest) and is clipped, so the table never reflows under the finger, and
+   its names are cut to an ellipsis at the new edge. Where the browser has scroll-driven animations the scroll drives
+   --ff-cut here; elsewhere the component writes it from a passive scroll listener. */
+@property --ff-cut {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0px;
+}
+.ff .ff-stick {
+  /* Held at its measured width every way (a cell's width alone gives way when the table is squeezed). */
+  width: var(--ff-stick-w, auto);
+  min-width: var(--ff-stick-w, 0px);
+  max-width: var(--ff-stick-w, none);
+  clip-path: inset(0 var(--ff-cut) 0 0);
+}
+.ff .ff-stick-name {
+  display: block;
+  min-width: 0;
+  max-width: calc(var(--ff-stick-in, 100vw) - var(--ff-cut));
+}
+/* Once measured (the column's width held), what each cell holds fits the cut; never while measuring, when a
+   percentage would size the column off itself. */
+.ff .ff-stick-scroll[data-measured] .ff-stick-name > * {
+  max-width: 100%;
+}
+/* The column's edge, while something has scrolled under it. */
+.ff .ff-stick-scroll[data-stuck] .ff-stick::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: var(--ff-cut);
+  width: 1px;
+  background: rgb(var(--ff-line));
+  pointer-events: none;
+}
+@keyframes ff-stick-cut {
+  from {
+    --ff-cut: 0px;
+  }
+  to {
+    --ff-cut: var(--ff-cut-max, 0px);
+  }
+}
+@supports (animation-timeline: scroll()) {
+  .ff .ff-stick-scroll {
+    animation: ff-stick-cut linear both;
+    animation-timeline: scroll(self inline);
+    animation-range: 0px var(--ff-cut-max, 0px);
+  }
+}
+
+/* The playoff cut in a table of teams: the app's cut rule (a dashed line2 hairline, as on the race and the dashboard's
+   standings) under the last team in, with a small mono "cut" tick at its start, on the rule. The tick's cell is
+   positioned only where it is not already (a sticky cell keeps its sticky). */
+.ff tr.ff-cut-row > td {
+  border-bottom: 1px dashed rgb(var(--ff-line2));
+}
+:where(.ff tr.ff-cut-row > td:first-child) {
+  position: relative;
+}
+.ff tr.ff-cut-row > td:first-child::after {
+  content: 'cut';
+  position: absolute;
+  left: 4px;
+  bottom: -5px;
+  z-index: 2;
+  padding: 0 3px;
+  background: rgb(var(--ff-panel));
+  font-family: 'Chivo Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
+  font-size: 8.5px;
+  line-height: 9px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: rgb(var(--ff-muted));
+  pointer-events: none;
+}
+
 /* Range inputs: a hairline track filled to the value and a square thumb. */
 .ff input[type='range'].ff-range {
   -webkit-appearance: none;

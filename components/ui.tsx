@@ -493,8 +493,15 @@ export const RichSegmented = <K extends string>({ options, value, onChange, labe
 
 /** A horizontally scrolling strip that fades its right edge on phones while more sits beyond it. `trailingOnly` keeps
  *  the leading edge crisp, for a table whose first column sticks there. */
-export const FadeStrip = ({ className, children, trailingOnly, ...rest }: React.HTMLAttributes<HTMLDivElement> & { trailingOnly?: boolean }) => {
-  const ref = useRef<HTMLDivElement>(null)
+export const FadeStrip = ({
+  className,
+  children,
+  trailingOnly,
+  scrollRef,
+  ...rest
+}: React.HTMLAttributes<HTMLDivElement> & { trailingOnly?: boolean; /** The strip itself, for a caller that watches its scroll too. */ scrollRef?: React.MutableRefObject<HTMLDivElement | null> }) => {
+  const own = useRef<HTMLDivElement>(null)
+  const ref = scrollRef ?? own
   const [more, setMore] = useState(false)
   const [before, setBefore] = useState(false)
   useEffect(() => {

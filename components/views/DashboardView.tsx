@@ -1,6 +1,6 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { WIDGETS, type Selection, type WidgetKind } from '../dashboard/widgets'
-import { Button, PageHeader, PhoneBarActions, cx, motionMs, motionToken, reducedMotion, useHitSpread, usePhone } from '../ui'
+import { Button, PageHeader, PhoneBarActions, cx, motionMs, motionToken, reducedMotion, useHitSpread, usePhone, useXl } from '../ui'
 import { Callout } from '../Callout'
 import { ChevronIcon, CloseIcon, MoreIcon } from '../icons'
 import { DashboardPlayoffs } from '../playoffs/PlayoffBanner'
@@ -84,7 +84,23 @@ const ChannelMark = ({ ch }: { ch: number }) => (
   </span>
 )
 
-const Menu = ({ widget, onChange, onRemove, onMove, close }: { widget: Widget; onChange: (p: Partial<Widget>) => void; onRemove: () => void; onMove: (d: -1 | 1) => void; close: () => void }) => {
+/**
+ * How the board lays widgets out at this width, and so which of a widget's settings do anything: `stack` (phones) is
+ * one column at each widget's natural height, so only the order counts; `halves` (md to xl) is two columns, a widget
+ * half or full width by its span, on the row grid; `grid` (xl) is the 12-column grid, span for span.
+ */
+export type Tier = 'stack' | 'halves' | 'grid'
+/** The settings a widget's menu offers at a tier: only those that change the board there. */
+export const menuControls = (tier: Tier) => ({
+  width: tier === 'stack' ? null : tier === 'halves' ? ('halves' as const) : ('cols' as const),
+  height: tier !== 'stack',
+  channel: true,
+  order: tier === 'stack' ? ('vertical' as const) : ('horizontal' as const),
+})
+/** At `halves`, a span of 6 or less is half the board and more is all of it (spanClass). */
+const HALF = 6
+
+const Menu = ({ widget, tier, onChange, onRemove, onMove, close }: { widget: Widget; tier: Tier; onChange: (p: Partial<Widget>) => void; onRemove: () => void; onMove: (d: -1 | 1) => void; close: () => void }) => {
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => {
     // A press on this widget's own toggle is left to the toggle, so clicking it closes the menu instead of reopening it.
@@ -101,25 +117,48 @@ const Menu = ({ widget, onChange, onRemove, onMove, close }: { widget: Widget; o
       window.removeEventListener('keydown', onKey)
     }
   }, [close, widget.id])
+  const show = menuControls(tier)
   const cell = (active: boolean) => cx('inline-flex h-6 min-w-[26px] items-center justify-center gap-1 border border-ff-line px-1 font-mono text-[10.5px]', active ? 'bg-ff-text text-ff-panel' : 'text-ff-text2 hover:bg-ff-raised')
   return (
     <div ref={ref} role="menu" className="absolute right-0 top-full z-40 w-[232px] border border-ff-line2 bg-ff-panel p-2 shadow-[0_8px_24px_rgba(0,0,0,0.25)]">
-      <div className="ff-label mb-1">width / 12</div>
-      <div className="mb-2 flex flex-wrap gap-1">
-        {WIDTHS.map((w) => (
-          <button key={w} className={cell(widget.w === w)} onClick={() => onChange({ w })}>
-            {w}
-          </button>
-        ))}
-      </div>
-      <div className="ff-label mb-1">height</div>
-      <div className="mb-2 flex gap-1">
-        {HEIGHTS.map(([k, h]) => (
-          <button key={k} className={cell(widget.h === h)} onClick={() => onChange({ h })}>
-            {k}
-          </button>
-        ))}
-      </div>
+      {show.width === 'cols' && (
+        <>
+          <div className="ff-label mb-1">width / 12</div>
+          <div className="mb-2 flex flex-wrap gap-1">
+            {WIDTHS.map((w) => (
+              <button key={w} className={cell(widget.w === w)} onClick={() => onChange({ w })}>
+                {w}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+      {show.width === 'halves' && (
+        <>
+          <div className="ff-label mb-1">width</div>
+          <div className="mb-2 flex gap-1">
+            {/* Two columns here: half or full. A pick keeps the span when it is already on that side. */}
+            <button className={cell(widget.w <= HALF)} onClick={() => widget.w > HALF && onChange({ w: HALF })}>
+              half
+            </button>
+            <button className={cell(widget.w > HALF)} onClick={() => widget.w <= HALF && onChange({ w: 12 })}>
+              full
+            </button>
+          </div>
+        </>
+      )}
+      {show.height && (
+        <>
+          <div className="ff-label mb-1">height</div>
+          <div className="mb-2 flex gap-1">
+            {HEIGHTS.map(([k, h]) => (
+              <button key={k} className={cell(widget.h === h)} onClick={() => onChange({ h })}>
+                {k}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
       <div className="ff-label mb-1">channel</div>
       <div className="mb-2 flex gap-1">
         {Array.from({ length: CHANNELS + 1 }, (_, c) => (
@@ -129,13 +168,17 @@ const Menu = ({ widget, onChange, onRemove, onMove, close }: { widget: Widget; o
         ))}
       </div>
       <div className="flex gap-1 border-t border-ff-line pt-2">
+        {/* One column on a phone: the order is top to bottom. */}
         <button className={cell(false)} onClick={() => onMove(-1)}>
-          <ChevronIcon dir="left" size={10} /> move
+          <ChevronIcon dir={show.order === 'vertical' ? 'up' : 'left'} size={10} /> {show.order === 'vertical' ? 'up' : 'move'}
         </button>
         <button className={cell(false)} onClick={() => onMove(1)}>
-          move <ChevronIcon dir="right" size={10} />
+          {show.order === 'vertical' ? 'down' : 'move'} <ChevronIcon dir={show.order === 'vertical' ? 'down' : 'right'} size={10} />
         </button>
-        <button className={cx(cell(false), 'ml-auto text-ff-neg')} onClick={onRemove}>
+        <button
+          className="ml-auto inline-flex h-6 items-center justify-center border border-ff-neg/40 px-1.5 font-mono text-[10.5px] text-ff-neg transition-colors hover:border-ff-neg/70 hover:bg-ff-neg/[0.08] active:bg-ff-neg/[0.16]"
+          onClick={onRemove}
+        >
           remove
         </button>
       </div>
@@ -328,6 +371,9 @@ const DashboardView = () => {
   const [focusBack, setFocusBack] = useState<string | null>(null)
   const grid = useRef<HTMLDivElement>(null)
   const phone = usePhone()
+  // What a widget's settings can change at this width; the menu follows a resize or Assistant GM docking.
+  const xl = useXl()
+  const tier: Tier = phone ? 'stack' : xl ? 'grid' : 'halves'
   // Phones: the widgets' small header controls (and small controls inside them) reach out to a thumb-sized target.
   useHitSpread(grid)
   // Channel 0 is "unlinked": each such widget keeps its own selection, keyed by id.
@@ -589,6 +635,7 @@ const DashboardView = () => {
                     {menu === w.id && (
                       <Menu
                         widget={w}
+                        tier={tier}
                         onChange={(p) => patch(w.id, p)}
                         onRemove={() => remove(w)}
                         onMove={(d) => move(w.id, d)}

@@ -20,35 +20,38 @@ export const useScout = (rosterId: number) => {
   return useMemo(() => scoutTeam(data, analysis, models, rosterId), [data, analysis, models, rosterId])
 }
 
-/** The figure column: the number right-aligned in tabular figures, then a fixed slot for its unit, so every "+3.8",
- *  "−10.5" and "+1.5" in a list sits on one decimal point and every "/wk" and "W" starts at one edge. */
-const NUM = 'w-[52px] text-right'
-const UNIT = 'w-[24px] pl-0.5 text-left'
+/** The figure column, a table's: one fixed width for the head and every row, all starting at its left edge. The
+ *  number sits in a slot as wide as the widest it shows ("−12.3": five mono figures, 5ch), so every "/wk" and "W"
+ *  starts at one edge, a quarter of the figures' em (4px) after it. */
+const ROW = 'grid grid-cols-[minmax(0,1fr)_72px] items-baseline gap-3 px-3'
+const NUM = 'w-[5ch] shrink-0 text-left'
 
 const Fact = ({ f }: { f: ScoutFact }) => {
   const good = f.value > 0
   return (
-    <li className="flex items-baseline gap-3 border-b border-ff-line/60 px-3 py-2 last:border-b-0">
-      <span className="min-w-0 flex-1 leading-tight">
+    <li className={cx(ROW, 'border-b border-ff-line/60 py-2 last:border-b-0')}>
+      <span className="min-w-0 leading-tight">
         <span className="block text-[12.5px] text-ff-text">{f.label}</span>
         <span className="mt-0.5 block text-[11px] leading-snug text-ff-muted">{f.detail}</span>
       </span>
-      <span className={cx('flex shrink-0 items-baseline', good ? 'text-ff-pos' : 'text-ff-neg')}>
+      <span className={cx('flex items-baseline', good ? 'text-ff-pos' : 'text-ff-neg')}>
         {f.unit === 'rank' ? (
-          <span className={cx(NUM, 'font-mono text-[10.5px] uppercase tracking-wide')}>{good ? 'easy' : 'hard'}</span>
+          <span className="font-mono text-[10.5px] uppercase tracking-wide">{good ? 'easy' : 'hard'}</span>
         ) : (
-          <span className={cx(NUM, 'num text-[15px] font-medium leading-none')}>{fmtSigned(f.value, 1)}</span>
+          <>
+            <span className={cx(NUM, 'num text-[15px] font-medium leading-none')}>{fmtSigned(f.value, 1)}</span>
+            <span className="ml-1 font-mono text-[10px] leading-none text-ff-muted">{f.unit === 'wins' ? 'W' : f.unit === '/wk' ? '/wk' : ''}</span>
+          </>
         )}
-        <span className={cx(UNIT, 'font-mono text-[10px] leading-none text-ff-muted')}>{f.unit === 'wins' ? 'W' : f.unit === '/wk' ? '/wk' : ''}</span>
       </span>
     </li>
   )
 }
 
-/** A column's head, as a table's: which way it cuts on the left, over the facts, and what the figures are measured
- *  against on the right, over the figures. */
+/** A column's head, as a table's: which way it cuts over the facts, and what the figures are measured against over
+ *  the figure column, from the same left edge as the figures. */
 const GroupHead = ({ tone, children }: { tone: 'pos' | 'neg'; children: React.ReactNode }) => (
-  <div className={cx('flex items-baseline justify-between gap-3 border-b border-ff-line/60 px-3 py-1.5', tone === 'pos' ? 'bg-ff-pos/[0.05]' : 'bg-ff-neg/[0.05]')}>
+  <div className={cx(ROW, 'border-b border-ff-line/60 py-1.5', tone === 'pos' ? 'bg-ff-pos/[0.05]' : 'bg-ff-neg/[0.05]')}>
     <span className={cx('ff-label', tone === 'pos' ? 'text-ff-pos' : 'text-ff-neg')}>{children}</span>
     <span className="ff-label text-ff-muted">vs avg</span>
   </div>

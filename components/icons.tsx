@@ -67,6 +67,13 @@ export const OpenIcon = ({ className, size }: { className?: string; size?: numbe
   </Svg>
 )
 
+/** Goes to another page: a shaft and a square head, pointing right. On the half-pixel, so the shaft is one pixel. */
+export const ArrowIcon = ({ className, size }: { className?: string; size?: number }) => (
+  <Svg className={className} size={size}>
+    <path d="M2.5 7.5h9M8.5 4.5l3 3-3 3" />
+  </Svg>
+)
+
 /**
  * The show and hide sidebar control: a window with its sidebar ruled off, the rule on a half-pixel like the frame so
  * both are one device pixel. `open` shades the sidebar side, so the icon says which state it is in.
@@ -137,9 +144,11 @@ export const HeadsetIcon = ({ className, size = 14 }: { className?: string; size
 
 /**
  * The AI mark that rides after Assistant GM's name: a four-point star with a small one off its shoulder, in the
- * accent. Solid, so it reads at 9px. It holds still: the work log says when the GM is working.
+ * accent. Drawn on a 12px grid with both stars' axes on pixel centres, so at 12px (the size beside 13-15px text) each
+ * tip is one whole pixel column or row, not two half-grey ones. Solid; it holds still: the work log says when the GM
+ * is working.
  */
-export const Sparkle = ({ className, size = 10, title }: { className?: string; size?: number; title?: string }) => (
+export const Sparkle = ({ className, size = 12, title }: { className?: string; size?: number; title?: string }) => (
   <svg
     width={size}
     height={size}
@@ -149,8 +158,8 @@ export const Sparkle = ({ className, size = 10, title }: { className?: string; s
     aria-hidden={title ? undefined : true}
     className={cx('shrink-0 text-ff-accent', className)}
   >
-    <path d="M5 1.2C5.4 3.9 6.1 4.6 8.8 5C6.1 5.4 5.4 6.1 5 8.8C4.6 6.1 3.9 5.4 1.2 5C3.9 4.6 4.6 3.9 5 1.2Z" fill="currentColor" />
-    <path d="M9.6 7.4C9.75 8.45 10.05 8.75 11.1 8.9C10.05 9.05 9.75 9.35 9.6 10.4C9.45 9.35 9.15 9.05 8.1 8.9C9.15 8.75 9.45 8.45 9.6 7.4Z" fill="currentColor" />
+    <path d="M5.5 1.5Q6.1 5.9 10.5 6.5Q6.1 7.1 5.5 11.5Q4.9 7.1 0.5 6.5Q4.9 5.9 5.5 1.5Z" fill="currentColor" />
+    <path d="M10.5 0Q10.75 1.25 12 1.5Q10.75 1.75 10.5 3Q10.25 1.75 9 1.5Q10.25 1.25 10.5 0Z" fill="currentColor" />
   </svg>
 )
 
