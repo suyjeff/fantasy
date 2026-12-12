@@ -6,6 +6,7 @@ import { CLOSE, Glyph } from '../TradeBuilder'
 import { useTradeDock } from '../TradeDock'
 import { AddIcon, BuildIcon, ChevronIcon, GearIcon, HistoryIcon, OpenIcon, SendIcon, StopIcon } from '../icons'
 import { cx, reducedMotion } from '../ui'
+import { haptic } from '../../lib/haptics'
 import { scrollPage } from '../scrollLock'
 import { AsgmBadge, AsgmName } from './AsgmButtons'
 import { AsgmCardView } from './AsgmCards'
@@ -505,7 +506,7 @@ const Welcome = ({ variant }: { variant: ChatVariant }) => {
         <ul aria-label="Suggested questions" className="asgm-enter flex flex-col gap-[3px]" style={d(200)}>
           {s.suggestions.map((q) => (
             <li key={q}>
-              <button type="button" onClick={() => s.send(q)} className="asgm-suggest asgm-press asgm-wash flex min-h-10 w-full items-center gap-2.5 border border-transparent px-3 py-2 text-left text-[13px] text-ff-text md:min-h-9">
+              <button type="button" onClick={() => (haptic.tap(), s.send(q))} className="asgm-suggest asgm-press asgm-wash flex min-h-10 w-full items-center gap-2.5 border border-transparent px-3 py-2 text-left text-[13px] text-ff-text md:min-h-9">
                 <ChevronIcon dir="right" size={10} className="asgm-chev text-ff-accent" />
                 <span className="min-w-0 flex-1">{q}</span>
               </button>
@@ -704,6 +705,8 @@ const Composer = ({ variant, autoFocus, over }: { variant: ChatVariant; autoFocu
     // written, rather than the button being dead.
     if (empty || !s.ready) return box.current?.focus()
     if (s.running) return
+    // Sent: a tap under the finger (lib/haptics stays silent for the keyboard's return key, which clicks on its own).
+    haptic.tap()
     s.send(s.draft)
   }
   const ctx = s.context

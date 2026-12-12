@@ -19,6 +19,7 @@ import { formText } from '../lib/momentum'
 import { lastName } from '../lib/names'
 import { streakText } from '../lib/power'
 import { GRADE_LABEL, WHY_LABEL, ideaKey, type Grade, type GradeWhy } from '../lib/grades'
+import { haptic } from '../lib/haptics'
 import { Avatar, Badge, Button, Chip, Figure, OddsMeter, OddsWord, PlayerAvatar, RichSegmented, RowCover, Segmented, WeekBars, cx, fmtSigned, pct } from './ui'
 
 export const SHAPE_LABEL: Record<TradeIdea['shape'], string> = {
@@ -196,8 +197,8 @@ const GradeBar = ({ idea, base, nm, posOf }: { idea: TradeIdea; base: AcceptRead
   const { grades } = useFantasy()
   const rec = grades.all[ideaKey(idea)]
   const pick = (g: Grade) =>
-    // Picking the grade you already gave takes it back.
-    rec?.grade === g ? grades.set(idea, null) : grades.set(idea, { grade: g, x: base.logit, m: ACCEPT_VERSION, capped: base.capped || undefined, ask: base.perceivedAsk, v: PRICING_VERSION, why: g === 'yes' ? undefined : rec?.why, player: g === 'yes' ? undefined : rec?.player })
+    // Picking the grade you already gave takes it back (a lighter tick than the save's tap, which the control plays).
+    rec?.grade === g ? (grades.set(idea, null), haptic.tick()) : grades.set(idea, { grade: g, x: base.logit, m: ACCEPT_VERSION, capped: base.capped || undefined, ask: base.perceivedAsk, v: PRICING_VERSION, why: g === 'yes' ? undefined : rec?.why, player: g === 'yes' ? undefined : rec?.player })
   const because = (why: GradeWhy, player?: string) =>
     rec && grades.set(idea, { grade: rec.grade, x: rec.x, m: rec.m, capped: rec.capped, ask: rec.ask, v: rec.v, ...(rec.why === why && rec.player === player ? {} : { why, player }) })
   const givePos = [...new Set(idea.give.map(posOf).filter(Boolean))].join('/')
@@ -218,6 +219,7 @@ const GradeBar = ({ idea, base, nm, posOf }: { idea: TradeIdea; base: AcceptRead
             block
             label="Would they take it?"
             manual
+            feel="tap"
             value={rec?.grade ?? ''}
             onChange={(g) => g && pick(g)}
             options={[
@@ -243,7 +245,11 @@ const GradeBar = ({ idea, base, nm, posOf }: { idea: TradeIdea; base: AcceptRead
                 key={`${r.why}:${r.player ?? ''}`}
                 type="button"
                 aria-pressed={on}
-                onClick={() => because(r.why, r.player)}
+                onClick={() => {
+                  // On or off (a second press takes the reason back): a toggle either way.
+                  because(r.why, r.player)
+                  haptic.toggle()
+                }}
                 className={cx(
                   'border px-1.5 py-0.5 text-[11px] transition-colors',
                   on ? 'border-ff-accent bg-ff-accent/10 text-ff-text' : 'border-ff-line text-ff-text2 hover:border-ff-line2 hover:text-ff-text',

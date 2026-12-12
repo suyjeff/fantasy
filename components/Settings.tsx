@@ -9,6 +9,7 @@ import { ModeControl, ThemePreviews, ThemeSelect, onlyMode, type Density } from 
 import { Button, Dropdown, Segmented, cx, useMedia, usePhone } from './ui'
 import { useAsgmControl, useAsgmMaybe } from './assistant/AsgmProvider'
 import { providerLine } from './assistant/AsgmSettings'
+import { haptic } from '../lib/haptics'
 
 // Settings, as a dialog over whatever page is open: a list of categories down the left (a strip of tabs along the
 // top on phones) and the picked one's settings on the right, one row each, name and a line on what it does at the
@@ -237,6 +238,23 @@ const AppearancePane = ({ prefs, update }: SettingsProps) => {
           ]}
         />
       </Row>
+      {/* Only where there is a finger to feel it. Set before the control's own tick, so turning it on is felt. */}
+      {haptic.available() && (
+        <Row label="Haptics" hint="Light taps as you switch, pick and drag.">
+          <Segmented<'on' | 'off'>
+            label="Haptics"
+            value={prefs.haptics ? 'on' : 'off'}
+            onChange={(v) => {
+              haptic.setEnabled(v === 'on')
+              update({ haptics: v === 'on' })
+            }}
+            options={[
+              { key: 'off', label: 'Off' },
+              { key: 'on', label: 'On' },
+            ]}
+          />
+        </Row>
+      )}
     </Section>
   )
 }
@@ -298,7 +316,10 @@ const ForecastPane = ({ prefs, update, horizonWeeks, playoffWeeks }: SettingsPro
               disabled={!playoffs}
               aria-labelledby={weightId}
               aria-valuetext={`${weight} times a regular week`}
-              onChange={(e) => setWeight(Number(e.target.value))}
+              onChange={(e) => {
+                setWeight(Number(e.target.value))
+                haptic.tick()
+              }}
               className="ff-range min-w-0 flex-1 disabled:cursor-default max-md:h-10"
               style={{ ['--fill' as string]: `${(weight / 3) * 100}%` }}
             />
@@ -360,7 +381,10 @@ const TabList = ({ tab, onTab, vertical, idBase }: { tab: SettingsTab; onTab: (t
             aria-controls={`${idBase}-panel`}
             tabIndex={on ? 0 : -1}
             data-settings-tab={t.key}
-            onClick={() => onTab(t.key)}
+            onClick={() => {
+              if (!on) haptic.tick()
+              onTab(t.key)
+            }}
             className={cx(
               'relative shrink-0 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ff-accent/40',
               vertical ? 'flex h-ctl-md items-center px-2 text-[13px]' : 'h-ctl-lg px-3 text-[13px]',

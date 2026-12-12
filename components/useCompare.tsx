@@ -6,6 +6,7 @@ import { writeStored } from '../lib/storage'
 import { useFantasy } from './FantasyContext'
 import { AddIcon } from './icons'
 import { CTL_H, CTL_SQ, cx, type ControlSize } from './ui'
+import { haptic } from '../lib/haptics'
 
 // The comparison set (lib/compare), for the whole app: the Trades page's Compare tab shows it; the builder, the
 // trade cards and the minimized trades add to it. Kept per league in localStorage, as deals, so it survives a
@@ -170,7 +171,7 @@ export const CompareToggle = ({ deal, tradeId, className, size = 'md' }: { deal:
         type="button"
         aria-pressed
         aria-label={`Comparing as trade ${cmp.slotLetter(item.slot)}`}
-        onClick={() => c.remove(item.id)}
+        onClick={() => (haptic.toggle(), c.remove(item.id))}
         title={`In compare as trade ${cmp.slotLetter(item.slot)}. Press to take it out.`}
         className={cx(base, 'group border-ff-pos/40 bg-ff-pos/[0.08] text-ff-text hover:border-ff-neg/40 hover:bg-ff-neg/[0.06]')}
       >
@@ -187,7 +188,7 @@ export const CompareToggle = ({ deal, tradeId, className, size = 'md' }: { deal:
       <span className={cx('inline-flex shrink-0', className)}>
         <button
           type="button"
-          onClick={() => c.replace(linked.id, deal)}
+          onClick={() => (haptic.toggle(), c.replace(linked.id, deal))}
           title={`Put this version in place of trade ${cmp.slotLetter(linked.slot)} in compare`}
           className={cx(base, '!ml-0 border-ff-accent/40 bg-ff-accent/[0.08] text-ff-text hover:bg-ff-accent/[0.14]')}
         >
@@ -197,7 +198,7 @@ export const CompareToggle = ({ deal, tradeId, className, size = 'md' }: { deal:
         {!c.full && (
           <button
             type="button"
-            onClick={() => c.add(deal)}
+            onClick={() => (haptic.toggle(), c.add(deal))}
             aria-label="Add this version to compare as a trade of its own"
             title="Add this version as a trade of its own"
             className={cx(base, CTL_SQ[size], '-ml-px !px-0 border-ff-line2 text-ff-text2 hover:bg-ff-raised hover:text-ff-text')}
@@ -217,7 +218,7 @@ export const CompareToggle = ({ deal, tradeId, className, size = 'md' }: { deal:
     <button
       type="button"
       disabled={!ready}
-      onClick={() => c.add(deal)}
+      onClick={() => (haptic.toggle(), c.add(deal))}
       aria-label="Add to compare"
       title={ready ? 'Add to the comparison on the Trades page' : 'Put players in the trade to compare it'}
       className={cx(base, 'border-ff-line2 bg-ff-panel text-ff-text hover:bg-ff-raised disabled:text-ff-muted disabled:hover:bg-ff-panel')}

@@ -8,6 +8,7 @@ import TeamName from '../TeamName'
 import WhatIf from '../WhatIf'
 import { useLevers, usePlayoffPicks, useScenario } from '../usePlayoffOdds'
 import { Avatar, Button, Empty, Meter, PageHeader, Panel, Stat, StatGrid, TabSection, Tabs, cx, fmt, odds, probShade, reducedMotion, usePhone, type PageChange } from '../ui'
+import { haptic } from '../../lib/haptics'
 import { Footnote } from '../Footnote'
 import { OddsGrid } from './PowerView'
 import { usePlayoffs, type Playoffs } from '../usePlayoffs'
@@ -478,7 +479,10 @@ const BracketTabs = ({ ids, value, onChange, tabs }: { ids: string; value: Side;
             aria-selected={on}
             aria-controls={`${ids}-panel`}
             tabIndex={on ? 0 : -1}
-            onClick={() => onChange(t.key)}
+            onClick={() => {
+              if (!on) haptic.tick()
+              onChange(t.key)
+            }}
             className={cx(
               'ff-label relative flex h-ctl-lg min-w-0 items-center justify-center px-3 transition-colors focus-visible:-outline-offset-2',
               on ? '!text-ff-text' : 'hover:bg-ff-raised/60 hover:!text-ff-text2',

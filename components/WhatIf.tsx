@@ -10,6 +10,7 @@ import { AskGm } from './assistant/AsgmButtons'
 import { useFantasy } from './FantasyContext'
 import { ChevronIcon, CloseIcon } from './icons'
 import { Avatar, Button, Panel, Segmented, cx, odds } from './ui'
+import { haptic } from '../lib/haptics'
 import type { Scenario } from './usePlayoffOdds'
 
 type Game = { week: number; a: number; b: number }
@@ -112,13 +113,17 @@ const WhatIf = ({
   const [openWeeks, setOpenWeeks] = useState<Record<number, boolean>>({})
 
   const set = (fn: (l: Record<string, number>) => Record<string, number>) => setPicks((p) => ({ ...p, locks: fn(p.locks), from: null }))
-  const toggle = (g: Game, w: number) =>
+  // A winner picked or cleared is a toggle under the finger; the bulk picks below (win out, favorites, a week cleared,
+  // reset) tap once for the lot.
+  const toggle = (g: Game, w: number) => {
+    haptic.toggle()
     set((L) => {
       const next = { ...L }
       if (next[lockKey(g)] === w) delete next[lockKey(g)]
       else next[lockKey(g)] = w
       return next
     })
+  }
   const winOut = (win: boolean) =>
     set((L) => {
       const next = { ...L }
@@ -200,7 +205,7 @@ const WhatIf = ({
             <span className="ml-auto flex items-center gap-1.5">
               {scenario.pending && !scenario.batching && <span className="ff-pulse font-mono text-[10.5px] text-ff-muted">Updating</span>}
               {scenario.pending && scenario.batching && (
-                <Button size="sm" variant="primary" onClick={scenario.apply}>
+                <Button size="sm" variant="primary" haptic="tap" onClick={scenario.apply}>
                   Update odds
                 </Button>
               )}
@@ -219,7 +224,7 @@ const WhatIf = ({
               {from && nLocks ? <span className="text-[11.5px] text-ff-muted"> from your paths: {from}</span> : null}
               {chaos !== 'normal' && <span className="text-[11.5px] text-ff-muted">, {chaosLabel}</span>}
             </span>
-            <Button size="sm" variant="ghost" onClick={reset}>
+            <Button size="sm" variant="ghost" haptic="tap" onClick={reset}>
               Reset
             </Button>
           </div>
@@ -275,10 +280,10 @@ const WhatIf = ({
         {me != null && myGames.length > 0 && (
           <>
             {/* One height across the row: small Buttons and the small Segmented beside them share the sm control step. */}
-            <Button size="sm" onClick={() => winOut(true)}>
+            <Button size="sm" haptic="tap" onClick={() => winOut(true)}>
               I win out
             </Button>
-            <Button size="sm" onClick={() => winOut(false)}>
+            <Button size="sm" haptic="tap" onClick={() => winOut(false)}>
               I lose out
             </Button>
           </>
@@ -361,12 +366,12 @@ const WhatIf = ({
                 <div id={`wi-week-${w}`}>
                   <div className="flex flex-wrap gap-1.5 px-3 pb-1">
                     {picked < games.length && (
-                      <Button size="sm" onClick={() => favorites(w)}>
+                      <Button size="sm" haptic="tap" onClick={() => favorites(w)}>
                         Pick favorites
                       </Button>
                     )}
                     {picked > 0 && (
-                      <Button size="sm" variant="ghost" onClick={() => clearWeek(w)}>
+                      <Button size="sm" variant="ghost" haptic="tap" onClick={() => clearWeek(w)}>
                         Clear week {w}
                       </Button>
                     )}

@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { belowViewport, FitEdge, useDeviceFit, useScreenFit } from './deviceFit'
 import { canFreeze, lockScroll, scrollFrozen, scrollHeld } from './scrollLock'
 import { cx, motionMs, reducedMotion } from './ui'
+import { sheetFeel } from './sheetFeel'
 
 // A phone sheet whose swipe is the browser's own scroll, after React Aria's Sheet
 // (react-aria-components, Apache-2.0). The sheet sits in a scroll container two
@@ -128,6 +129,10 @@ const SwipeSheet = forwardRef<
   const fallback = useRef<number>()
   // While a finger outside the sheet drags it (held), the scroll position it rests at off screen; null once let go.
   const hold = useRef<number | null>(null)
+  // The tick at the line where letting go changes the outcome (half shown), as the finger crosses it or, on iOS, as it
+  // lifts (sheetFeel).
+  const feel = useRef<ReturnType<typeof sheetFeel>>()
+  feel.current ??= sheetFeel()
 
   const finish = () => {
     if (done.current) return
@@ -233,6 +238,7 @@ const SwipeSheet = forwardRef<
     if (base == null || done.current || !scroller.current) return
     const { open } = positions()
     place(Math.max(Math.min(open, base), Math.min(Math.max(open, base), base + toward * Math.max(0, px))))
+    feel.current!.tracked(shown())
   }
   // Open on a flick toward open, away on one back, else by whether half the sheet shows: what the snap points decide
   // for a swipe on the sheet itself. The spring carries on at the finger's speed.
@@ -240,6 +246,7 @@ const SwipeSheet = forwardRef<
     if (hold.current == null || done.current || !scroller.current) return
     hold.current = null
     const open = v > 400 || (v > -400 && shown() >= 0.5)
+    feel.current!.released(open)
     const sv = toward * Math.max(-4000, Math.min(4000, v))
     if (open) springTo(positions().open, undefined, sv)
     else springTo(justGone(), finish, sv)
@@ -302,6 +309,7 @@ const SwipeSheet = forwardRef<
     const grab = (e: Event) => {
       if (e.type === 'touchstart') {
         touching = true
+        feel.current!.grab(shown())
         if (e.target && !targets.includes(e.target)) {
           targets.push(e.target)
           e.target.addEventListener('touchend', lift, { passive: true })
@@ -316,6 +324,7 @@ const SwipeSheet = forwardRef<
     // In hand until the last finger is up: lifting one of two leaves the sheet held.
     function lift(e: Event) {
       touching = ((e as TouchEvent).touches?.length ?? 0) > 0
+      if (!touching) feel.current!.lift(shown(), performance.now())
       if (touching) return
       unwatch()
       if (caught) settle()
@@ -348,17 +357,20 @@ const SwipeSheet = forwardRef<
     // top, so it fades with it as the sheet is dragged (or with the one beneath, where that shows more: tintStrip);
     // written to the strip itself, never a variable everything inherits.
     const key = {}
-    const shade = () => {
+    // From a scroll (the sheet moved) or a resize (the line moved under it): only the first can tick.
+    const shade = (byScroll: boolean) => {
       const s = shown()
+      if (scroller.current) feel.current!.moved(s, toward * at(), performance.now(), byScroll)
       if (backdrop.current) backdrop.current.style.opacity = String(s)
       if (aligned) tintStrip(key, s)
     }
     const ro = new ResizeObserver(() => {
       size.current = (y ? sheet.offsetHeight : sheet.offsetWidth) || 1
-      shade()
+      shade(false)
     })
     ro.observe(sheet)
-    el.addEventListener('scroll', shade, { passive: true })
+    const scrolled = () => shade(true)
+    el.addEventListener('scroll', scrolled, { passive: true })
     let entered = false
     const io = new IntersectionObserver(
       ([entry]) => {
@@ -375,7 +387,7 @@ const SwipeSheet = forwardRef<
     return () => {
       if (aligned) tintStrip(key, null)
       ro.disconnect()
-      el.removeEventListener('scroll', shade)
+      el.removeEventListener('scroll', scrolled)
       io.disconnect()
       window.clearTimeout(fallback.current)
     }

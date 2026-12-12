@@ -14,6 +14,7 @@ import { CompareProvider, CompareToggle } from './useCompare'
 import { ShareTradeButton } from './TradeShare'
 import { byKeyboard, cx, fmtSigned, motionMs, useMedia, usePhone } from './ui'
 import { useAsgmContext } from './assistant/AsgmProvider'
+import { haptic } from '../lib/haptics'
 
 // The trade builder's home: up to three trades for the whole app, kept above the pages so they survive being
 // minimized and moving between sections. One is open at a time: a sheet from the bottom on a phone, a large dialog
@@ -315,7 +316,7 @@ const UndoNotice = ({ text, detail, action, onAction, onDismiss }: { text: strin
       <span className="text-ff-text">{text}</span>
       {detail && <span className="font-mono text-[11px] text-ff-muted"> · {detail}</span>}
     </p>
-    <button type="button" onClick={onAction} className="transition-colors h-ctl-lg shrink-0 px-3 text-[13px] font-medium text-ff-accent hover:bg-ff-raised">
+    <button type="button" onClick={() => (haptic.tap(), onAction())} className="transition-colors h-ctl-lg shrink-0 px-3 text-[13px] font-medium text-ff-accent hover:bg-ff-raised">
       {action}
     </button>
     <button type="button" onClick={onDismiss} aria-label="Dismiss" title="Dismiss" className="transition-colors flex h-ctl-lg w-ctl-lg shrink-0 items-center justify-center border-l border-ff-line text-ff-muted hover:bg-ff-raised hover:text-ff-text">
@@ -496,7 +497,7 @@ const Minimized = ({ trade, label, phone, onOpen, onClose, autoFocus }: { trade:
       </button>
       <button
         type="button"
-        onClick={onClose}
+        onClick={() => (haptic.warn(), onClose())}
         aria-label={`Discard ${what}`}
         title="Discard the trade (you can undo)"
         className="tb-ink-btn transition-colors flex w-11 shrink-0 items-center justify-center border-l border-[color:var(--ink-line)] text-[color:var(--ink-muted)] hover:text-[color:var(--ink-neg)]"
@@ -545,7 +546,7 @@ const Discarded = ({ text, line, phone, onUndo, onDismiss }: { text: string; lin
         <span className="shrink-0 text-[13px] font-medium">{text}</span>
         <span className="truncate font-mono text-[10.5px] text-[color:var(--ink-muted)]">{line}</span>
       </p>
-      <button ref={undoRef} type="button" onClick={onUndo} className="tb-ink-btn transition-colors shrink-0 px-4 text-[13.5px] font-medium text-[color:var(--ink-accent)]">
+      <button ref={undoRef} type="button" onClick={() => (haptic.tap(), onUndo())} className="tb-ink-btn transition-colors shrink-0 px-4 text-[13.5px] font-medium text-[color:var(--ink-accent)]">
         Undo
       </button>
       <button type="button" onClick={onDismiss} aria-label="Dismiss" title="Dismiss" className="tb-ink-btn transition-colors flex w-11 shrink-0 items-center justify-center border-l border-[color:var(--ink-line)] text-[color:var(--ink-muted)]">

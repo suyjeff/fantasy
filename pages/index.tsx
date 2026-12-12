@@ -21,9 +21,13 @@ import { purgeStaleCache } from '../lib/sleeper'
 import { whenIdle } from '../lib/idle'
 import { sharePlayoffs } from '../components/usePlayoffs'
 import { writeStored } from '../lib/storage'
+import { OUTCOME_MS, haptic } from '../lib/haptics'
+import { subscribeColumnEnter } from '../components/StickyScroll'
 import {
   DEFAULT_HORIZON_MODE,
   DEFAULT_PLAYOFF_WEIGHT,
+  LOAD_PREFS,
+  patchLoads,
   providerName,
   useLeagueData,
   type HorizonMode,
@@ -122,7 +126,12 @@ export type Prefs = {
   sidebar: boolean
   /** The Playoffs page's bracket: a list of rounds or the mapped bracket; null, whichever fits the width. */
   bracketView: BracketLayout | null
+  /** Light taps under the finger on a touch screen (lib/haptics). */
+  haptics: boolean
 }
+
+// The settings a load reads (opts, below) are named in lib/useLeagueData; each must be one of these.
+void (LOAD_PREFS satisfies readonly (keyof Prefs)[])
 
 const TOUR_KEY = 'ff:tour:v1'
 /** Per league and season, the latest power-rank week whose sidebar card was put away. */
@@ -164,6 +173,7 @@ const loadPrefs = (): Prefs => {
     tradeView: DEFAULT_TRADE_VIEW,
     sidebar: true,
     bracketView: null,
+    haptics: true,
   }
   try {
     const raw = window.localStorage.getItem(PREFS_KEY)
@@ -173,7 +183,7 @@ const loadPrefs = (): Prefs => {
     // Prefs saved before onboarding existed carry a username but no flag: they get the (pre-filled) form once.
     const known = p.provider === 'espn' ? !!p.espnLeagueId : !!p.username
     // A saved theme that has since been retired (gray, neutral, stone) falls back to the default.
-    return { ...base, ...p, theme: themeById(p.theme).id, tradeView: readTradeView(p.tradeView), bracketView: readBracketView(p.bracketView), onboarded: p.onboarded === true && known, model: { ...DEFAULT_MODEL, ...(p.model ?? {}) }, weights: { ...DEFAULT_POWER_WEIGHTS, ...(p.weights ?? {}) } }
+    return { ...base, ...p, theme: themeById(p.theme).id, tradeView: readTradeView(p.tradeView), bracketView: readBracketView(p.bracketView), haptics: p.haptics !== false, onboarded: p.onboarded === true && known, model: { ...DEFAULT_MODEL, ...(p.model ?? {}) }, weights: { ...DEFAULT_POWER_WEIGHTS, ...(p.weights ?? {}) } }
   } catch {
     return base
   }
@@ -191,6 +201,12 @@ const FantasyPage = () => {
       delete document.documentElement.dataset.ffDensity
     }
   }, [prefs?.density]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Haptics follow the setting; a side-scrolled table's columns tick as a swipe brings them in (lib/haptics decides
+  // whether a finger is on that table, or its momentum still carries it).
+  useEffect(() => {
+    if (prefs) haptic.setEnabled(prefs.haptics !== false)
+  }, [prefs?.haptics]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => subscribeColumnEnter((e) => void haptic.column(e.scroller)), [])
   // The page scrolls vertically only: styles/fantasy.css locks the sideways axis on html/body while this class is set.
   useEffect(() => {
     document.documentElement.classList.add('ff-page')
@@ -255,7 +271,18 @@ const FantasyPage = () => {
       ? { ...common, provider: 'espn', leagueId: prefs.espnLeagueId, teamId: prefs.espnTeamId }
       : { ...common, provider: 'sleeper', username: prefs.username, leagueId: prefs.leagueId }
   }, [ready, prefs?.provider, prefs?.username, prefs?.leagueId, prefs?.espnLeagueId, prefs?.espnTeamId, prefs?.season, prefs?.horizon, prefs?.playoffWeight]) // eslint-disable-line react-hooks/exhaustive-deps
-  const { data: loaded, error, loading, progress, reload } = useLeagueData(opts)
+  const { data: loaded, error, loading, progress, reload: reloadLeague } = useLeagueData(opts)
+  // A load that fails after it was asked for (Reload, or a setting that loads again: another league, season or
+  // horizon) knocks; the first load and the background ones, which nothing asked for, stay silent, as does a load that
+  // works. lib/haptics further keeps it to a load a touch asked for.
+  const askedAt = useRef(-Infinity)
+  const reload = useCallback(() => {
+    askedAt.current = performance.now()
+    reloadLeague()
+  }, [reloadLeague])
+  useEffect(() => {
+    if (error && performance.now() - askedAt.current < OUTCOME_MS) haptic.error({ late: true })
+  }, [error])
   // Your nudges for this league, applied to the data itself so every model downstream uses them.
   // Read in the same render the league arrives in, so no model is built with another league's reads.
   const leagueKey = loaded?.league.league_id ?? null
@@ -449,7 +476,11 @@ const FantasyPage = () => {
   }, [data])
 
   // Functional form, so two updates in one handler (Model's "Reset all") both land.
-  const update = (patch: Partial<Prefs>) => setPrefs((p) => (p ? { ...p, ...patch } : p))
+  const update = (patch: Partial<Prefs>) => {
+    // Only a change that loads the league again is a load asked for (askedAt, above); a theme or a view is not.
+    if (patchLoads(patch)) askedAt.current = performance.now()
+    setPrefs((p) => (p ? { ...p, ...patch } : p))
+  }
 
   const myTeam = analysis && analysis.myRosterId != null ? analysis.teamById[analysis.myRosterId] : null
   const mySeason = myTeam ? analysis!.seasonById[myTeam.rosterId] : null

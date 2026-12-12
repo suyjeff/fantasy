@@ -8,6 +8,7 @@ import { oddsLabel, oddsTitle, type OddsTone } from '../lib/behavior'
 import { ShowMore } from './views/ShowMore'
 import { ChevronIcon, CloverIcon } from './icons'
 import { pageScrollY, scrollPage } from './scrollLock'
+import { haptic, type PressHaptic } from '../lib/haptics'
 
 // ---------- Formatting ----------
 
@@ -396,7 +397,10 @@ export const Tabs = <K extends string>({ items, value, onChange, stacked, reques
             ref={active ? activeTab : undefined}
             role="tab"
             aria-selected={active}
-            onClick={() => onChange(t.key)}
+            onClick={() => {
+              onChange(t.key)
+              if (!active) haptic.tick()
+            }}
             // The large control step: 36px, and the 44px a thumb needs on a phone (the strip sits under the top bar, so
             // the taller row costs a little page).
             className={cx('relative h-ctl-lg shrink-0 px-3 text-[13px] transition-colors first:pl-0.5', active ? 'text-ff-text' : 'text-ff-muted hover:text-ff-text')}
@@ -471,7 +475,10 @@ export const RichSegmented = <K extends string>({ options, value, onChange, labe
           disabled={disabled}
           tabIndex={active || (i === 0 && !options.some((x) => x.key === value)) ? 0 : -1}
           title={o.title}
-          onClick={() => onChange(o.key)}
+          onClick={() => {
+            onChange(o.key)
+            if (!active) haptic.tick()
+          }}
           onKeyDown={segKeys(options, value, onChange, manual, i)}
           className={cx(
             // The ring draws each option's hairline into the 1px gap, so neighbours share one and a short last row leaves no stub.
@@ -557,6 +564,7 @@ export const Segmented = <K extends string>({
   block,
   manual,
   disabled,
+  feel = 'tick',
 }: {
   options: SegOption<NoInfer<K>>[]
   value: K
@@ -570,6 +578,9 @@ export const Segmented = <K extends string>({
   manual?: boolean
   /** Shown, with the option in effect still marked, but locked. */
   disabled?: boolean
+  /** The haptic a new pick plays on a touch screen (lib/haptics): a tick for a view switch, a tap for a choice that is
+   *  saved (a grade); none where the caller plays its own. */
+  feel?: 'tick' | 'tap' | null
 }) => (
   <FadeStrip role="radiogroup" aria-label={label} aria-disabled={disabled || undefined} className={cx('no-scrollbar max-w-full shrink-0 overflow-x-auto border border-ff-line bg-ff-panel', CTL_H[size], block ? 'flex w-full [&>button]:flex-1' : 'inline-flex', disabled && 'pointer-events-none opacity-50 [&>button]:cursor-default')}>
     {options.map((o, i) => {
@@ -582,7 +593,11 @@ export const Segmented = <K extends string>({
           disabled={disabled}
           tabIndex={active || (i === 0 && !options.some((x) => x.key === value)) ? 0 : -1}
           title={o.title}
-          onClick={() => onChange(o.key)}
+          onClick={() => {
+            onChange(o.key)
+            // After the change, so a choice that turns haptics on (Settings) is felt.
+            if (!active && feel) haptic[feel]()
+          }}
           onKeyDown={segKeys(options, value, onChange, manual, i)}
           className={cx(
             // The options fill the frame, so the whole control is one step tall, frame included.
@@ -883,7 +898,10 @@ export const Dropdown = ({
     setOpen(false)
     // A tap on an option would otherwise leave focus on a node that is about to unmount (and so on the page).
     trigger.current?.focus({ preventScroll: true })
-    if (o.value !== value) onChange(o.value)
+    if (o.value !== value) {
+      onChange(o.value)
+      haptic.tick()
+    }
   }
   const step = (d: number) => {
     let i = active
@@ -1053,6 +1071,7 @@ export const Button = ({
   title,
   type = 'button',
   disabled,
+  haptic: feel,
   ...rest
 }: {
   children: ReactNode
@@ -1066,13 +1085,23 @@ export const Button = ({
   title?: string
   type?: 'button' | 'submit'
   disabled?: boolean
+  /** A haptic the press plays on a touch screen (lib/haptics), for a button whose press commits something (an undo, a
+   *  bulk pick). Off by default: most buttons open or move, and the screen's change says enough. */
+  haptic?: PressHaptic
 } & React.AriaAttributes & { [K in `data-${string}`]?: string | number | boolean | undefined }) => (
   <button
     {...rest}
     type={type}
     title={title}
     disabled={disabled}
-    onClick={onClick}
+    onClick={
+      feel && onClick
+        ? () => {
+            onClick()
+            haptic.play(feel)
+          }
+        : onClick
+    }
     className={cx(
       'transition-colors inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ff-accent/40',
       // The shared height scale: dense on a wide screen, the touch target on a phone. Aqua's capsule sets its own height
@@ -1849,7 +1878,10 @@ export const Slider = ({
         <span className="flex items-baseline gap-2">
           {changed && (
             <button
-              onClick={() => onChange(defaultValue!)}
+              onClick={() => {
+                onChange(defaultValue!)
+                haptic.tick()
+              }}
               className="font-mono text-[10.5px] uppercase tracking-wider text-ff-muted hover:text-ff-accent"
               title={`Reset to ${format ? format(defaultValue!) : defaultValue}`}
             >
@@ -1865,7 +1897,11 @@ export const Slider = ({
         max={max}
         step={step}
         value={value}
-        onChange={(e) => onChange(Number(e.target.value))}
+        onChange={(e) => {
+          onChange(Number(e.target.value))
+          // One tick a step, as a stepped iOS slider does.
+          haptic.tick()
+        }}
         className="ff-range mt-1 w-full"
         style={{ ['--fill' as string]: `${((value - min) / (max - min || 1)) * 100}%` }}
       />

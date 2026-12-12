@@ -2,6 +2,7 @@ import React, { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } f
 import { CLOSE, Glyph } from '../TradeBuilder'
 import { ChevronIcon, HistoryIcon } from '../icons'
 import { cx } from '../ui'
+import { haptic } from '../../lib/haptics'
 import type { ChatVariant } from './AsgmChat'
 import { useAsgm } from './AsgmProvider'
 import { contextOf, groupOf, joinRemoved, matches, questionsIn, whenOf, type AsgmConvo, type AsgmGroup, type AsgmRemoved } from './store'
@@ -164,6 +165,8 @@ const AsgmHistory = ({ variant, onBack, onStuck }: { variant: ChatVariant; onBac
   const remove = (target: string[], next: string | null) => {
     const r = s.removeConvos(target)
     if (!r.convos.length) return
+    // Deleted, with an undo: two knocks, as a discarded trade; putting it back taps once.
+    haptic.warn()
     const joined = joinRemoved(undo, r)
     setUndo(joined)
     setNote(joined.convos.length === 1 ? `Deleted “${joined.convos[0].title}”.` : `Deleted ${plural(joined.convos.length, 'conversation')}.`)
@@ -177,6 +180,7 @@ const AsgmHistory = ({ variant, onBack, onStuck }: { variant: ChatVariant; onBac
   const putBack = () => {
     if (!undo || undo.league !== s.leagueKey) return setUndo(null)
     s.restoreConvos(undo)
+    haptic.tap()
     setNote(undo.convos.length === 1 ? 'Conversation put back.' : `${plural(undo.convos.length, 'conversation')} put back.`)
     setFocusTo({ id: undo.convos[0]?.id ?? null })
     setUndo(null)

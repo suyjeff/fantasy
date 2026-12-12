@@ -2,6 +2,7 @@ import React, { useEffect, useId, useRef, useState } from 'react'
 import { KEY_PROVIDERS, PROVIDER_LABEL, PROVIDERS, listModels, testKey, type StoredKey } from '../../lib/assistant'
 import { ChevronIcon } from '../icons'
 import { Dropdown, cx } from '../ui'
+import { haptic } from '../../lib/haptics'
 import type { AsgmState } from './AsgmProvider'
 import { useAsgm } from './AsgmProvider'
 import { nextUtcMidnight, resetTime } from './store'
@@ -28,7 +29,7 @@ export const providerLine = (s: Pick<AsgmState, 'provider' | 'house' | 'storedKe
 const Radio = ({ checked, onSelect, title, sub, children, id }: { checked: boolean; onSelect: () => void; title: string; sub: React.ReactNode; children?: React.ReactNode; id: string }) => (
   <div className={cx('border border-transparent transition-[background-color,box-shadow] duration-ff-quick', checked ? 'bg-ff-accent/[0.07] shadow-[inset_2px_0_0_rgb(var(--ff-accent))]' : 'asgm-wash asgm-wash-btn')}>
     <label htmlFor={id} className="flex min-h-11 cursor-pointer items-start gap-2.5 px-3 py-2.5">
-      <input id={id} type="radio" name="asgm-use" checked={checked} onChange={onSelect} className="peer sr-only" />
+      <input id={id} type="radio" name="asgm-use" checked={checked} onChange={() => (onSelect(), haptic.tick())} className="peer sr-only" />
       <span aria-hidden className={cx('mt-[3px] flex h-3.5 w-3.5 shrink-0 items-center justify-center border bg-ff-panel peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ff-accent', checked ? 'border-ff-accent' : 'border-ff-muted/70')}>
         {checked && <span className="h-1.5 w-1.5 bg-ff-accent" />}
       </span>
@@ -85,14 +86,18 @@ const KeyForm = () => {
     setStatus({ kind: 'busy', text: `Checking with ${meta.label}…` })
     const r = await testKey(k).catch(() => ({ ok: false, message: `Couldn't reach ${meta.label}.` }))
     setStatus({ kind: r.ok ? 'ok' : 'bad', text: r.message || (r.ok ? 'Key works.' : 'That key did not work.') })
+    // The key checked out, or did not: the answer to "Save and test" and "Test key", late, as it waits on the provider.
+    haptic[r.ok ? 'success' : 'error']({ late: true })
   }
   const test = async () => {
     if (!saved) return
     setStatus({ kind: 'busy', text: `Checking with ${providerLabel(saved.provider)}…` })
     const r = await testKey(saved).catch(() => ({ ok: false, message: `Couldn't reach ${providerLabel(saved.provider)}.` }))
     setStatus({ kind: r.ok ? 'ok' : 'bad', text: r.message || (r.ok ? 'Key works.' : 'That key did not work.') })
+    haptic[r.ok ? 'success' : 'error']({ late: true })
   }
   const remove = () => {
+    haptic.warn()
     setRemoved(saved)
     s.setStoredKey(null)
     setKey('')
@@ -101,6 +106,7 @@ const KeyForm = () => {
   }
   const undo = () => {
     if (!removed) return
+    haptic.tap()
     s.setStoredKey(removed)
     setProvider(removed.provider)
     setKey(removed.key)
