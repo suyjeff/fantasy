@@ -6,6 +6,7 @@ import { Brand, FantasyHead } from './Shell'
 import { DIAGRAMS } from './TourDiagrams'
 import { sharingOn } from '../lib/sharedGrades'
 import { Avatar, Button, Segmented, cx } from './ui'
+import { haptic } from '../lib/haptics'
 import { ChevronIcon } from './icons'
 
 export type OnboardResult = { provider: 'sleeper'; username: string } | { provider: 'espn'; leagueId: string; teamId: number }
@@ -32,6 +33,11 @@ const Onboarding = ({ initial, onDone, onCancel, cancelLabel, hint }: { initial:
   const [name, setName] = useState(initial.username)
   const [leagueText, setLeagueText] = useState(initial.espnLeagueId ?? '')
   const [state, setState] = useState<Status>({ kind: 'idle' })
+  // A check that comes back wrong (no such user, no answer) knocks, as a form that will not go through; lib/haptics
+  // keeps it to one a touch asked for.
+  useEffect(() => {
+    if (state.kind === 'error') haptic.error({ late: true })
+  }, [state])
   // ESPN's second step: the league, found, and the team you pick in it.
   const [found, setFound] = useState<{ league: EspnLeague; season: string; fallback: boolean; current: string } | null>(null)
   const [teamId, setTeamId] = useState<number | null>(initial.espnTeamId)
@@ -226,6 +232,7 @@ const Onboarding = ({ initial, onDone, onCancel, cancelLabel, hint }: { initial:
                         aria-checked={on}
                         tabIndex={on || (teamId == null && i === 0) ? 0 : -1}
                         onClick={() => {
+                          if (!on) haptic.tick()
                           setTeamId(t.id)
                           if (state.kind === 'error') setState({ kind: 'idle' })
                         }}

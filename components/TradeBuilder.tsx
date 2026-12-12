@@ -24,6 +24,7 @@ import { Avatar, Button, Dropdown, OddsWord, PlayerAvatar, WeekBars, cx, fmt, fm
 import { MAX_DEAL_TEAMS } from '../workers/grades/src/tradeLink'
 import { AskGm } from './assistant/AsgmButtons'
 import { injuryShort } from '../lib/labels'
+import { haptic } from '../lib/haptics'
 
 // The trade builder's body: pick the teams and the players, then review the deal priced for every side. On a phone
 // the two are steps of one sheet; on a wide screen they sit side by side. It holds no deal of its own: the dock
@@ -177,7 +178,10 @@ const CHECK = 'M3.5 7.2l2.4 2.4 4.6-5'
 const RemoveButton = ({ label, onClick }: { label: string; onClick: () => void }) => (
   <button
     type="button"
-    onClick={onClick}
+    onClick={() => {
+      onClick()
+      haptic.toggle()
+    }}
     aria-label={label}
     title={label}
     className="transition-colors flex size-ctl-sm shrink-0 items-center justify-center text-ff-muted hover:bg-ff-raised hover:text-ff-neg"
@@ -226,6 +230,7 @@ const TeamsSection = ({ deal, update, onView, onClear }: { deal: Deal; update: D
   }
   const facts = (id: number) => [record(id), analysis.needs[id]?.worstPos && `needs ${analysis.needs[id]?.worstPos}`].filter(Boolean).join(' · ')
   const add = (id: number) => {
+    haptic.toggle()
     update((d) => addDealTeam(d, id))
     setChoosing(false)
     onView(id)
@@ -242,7 +247,10 @@ const TeamsSection = ({ deal, update, onView, onClear }: { deal: Deal; update: D
           {dealActive(deal) && (
             <button
               type="button"
-              onClick={onClear}
+              onClick={() => {
+                haptic.warn()
+                onClear()
+              }}
               className="ff-hit -my-1 border-l border-ff-line py-1 pl-2 text-ff-text2 hover:text-ff-neg"
               title="Take every player and all FAAB out"
             >
@@ -356,7 +364,10 @@ const RosterRow = React.memo(function RosterRow({
     <li>
       <button
         type="button"
-        onClick={() => onToggle(id)}
+        onClick={() => {
+          onToggle(id)
+          haptic.toggle()
+        }}
         aria-pressed={on}
         className={cx('group relative flex h-[52px] w-full min-w-0 items-center gap-2.5 px-3 text-left md:h-11', on ? 'bg-ff-accent/[0.09]' : 'hover:bg-ff-raised')}
       >
@@ -401,6 +412,7 @@ const Rosters = ({ deal, update, view, onView }: { deal: Deal; update: DealUpdat
   const [dir, setDir] = useState<1 | -1 | 0>(1)
   const go = (t: number) => {
     if (t === shown) return
+    haptic.tick()
     setDir(byKeyboard() ? 0 : deal.teams.indexOf(t) > deal.teams.indexOf(shown) ? 1 : -1)
     onView(t)
   }
@@ -429,6 +441,8 @@ const Rosters = ({ deal, update, view, onView }: { deal: Deal; update: DealUpdat
       const { shown, teams, onView } = latest.current
       const t = teams[i]
       if (t != null && t !== shown) {
+        // A swipe that lands on another roster ticks, as a tap on its tab does.
+        haptic.tick()
         fromStrip.current = true
         setDir(0)
         onView(t)
@@ -724,7 +738,7 @@ const InlinePicker = ({ team, deal, update, onDone }: { team: number; deal: Deal
       <ul className="ff-scroll max-h-[264px] divide-y divide-ff-line overflow-y-auto overscroll-contain">
         {left.map((id) => (
           <li key={id}>
-            <button type="button" onClick={() => update((d) => togglePlayer(d, id, rosters, me))} className="flex h-11 w-full min-w-0 items-center gap-2.5 px-3 text-left hover:bg-ff-raised">
+            <button type="button" onClick={() => (update((d) => togglePlayer(d, id, rosters, me)), haptic.toggle())} className="flex h-11 w-full min-w-0 items-center gap-2.5 px-3 text-left hover:bg-ff-raised">
               <PlayerAvatar id={id} player={data.players[id]} size={26} />
               <span className="min-w-0 flex-1 truncate text-[13px] text-ff-text">{data.players[id]?.name}</span>
               <span className="font-mono text-[10.5px] text-ff-muted">
@@ -1198,7 +1212,7 @@ export const BuilderHeader = ({
               tabIndex={t.current ? 0 : -1}
               aria-label={`Trade ${t.label}: ${t.line}`}
               title={`Trade ${t.label}: ${t.line}`}
-              onClick={() => !t.current && go(t.id)}
+              onClick={() => !t.current && (haptic.tick(), go(t.id))}
               className={cx(
                 'num relative flex h-full w-9 items-center justify-center text-[13px] [&:not(:first-child)]:border-l [&:not(:first-child)]:border-ff-line md:w-8 md:text-[12.5px]',
                 t.current ? 'bg-ff-raised font-medium text-ff-text' : 'text-ff-muted hover:bg-ff-raised hover:text-ff-text',
@@ -1225,7 +1239,7 @@ export const BuilderHeader = ({
       <button type="button" onClick={onMinimize} aria-label="Minimize the builder" title="Minimize (Esc)" className="transition-colors flex size-ctl-md shrink-0 items-center justify-center text-ff-text2 hover:bg-ff-raised hover:text-ff-text">
         <Glyph d={MINIMIZE} />
       </button>
-      <button type="button" onClick={onClose} aria-label="Close and discard the trade" title="Discard the trade (you can undo)" className="transition-colors flex size-ctl-md shrink-0 items-center justify-center text-ff-text2 hover:bg-ff-raised hover:text-ff-neg">
+      <button type="button" onClick={() => (haptic.warn(), onClose())} aria-label="Close and discard the trade" title="Discard the trade (you can undo)" className="transition-colors flex size-ctl-md shrink-0 items-center justify-center text-ff-text2 hover:bg-ff-raised hover:text-ff-neg">
         <Glyph d={CLOSE} />
       </button>
     </header>
@@ -1295,6 +1309,7 @@ const TradeBuilder = ({
     if (box && top && box.scrollTop < top.offsetTop) box.scrollTo({ top: top.offsetTop, behavior: reducedMotion() ? 'auto' : 'smooth' })
   }
   const goStep = (s: BuilderStep) => {
+    if (s !== step) haptic.tick()
     setStep(s)
     scroller.current?.scrollTo({ top: 0 })
   }

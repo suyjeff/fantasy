@@ -34,6 +34,7 @@ import { useLeverages, useTradeSides } from './TradeCard'
 import { useTradeDock } from './TradeDock'
 import { cardSources, drawTradeCard, FORMATS, loadCardFonts, loadPictures, paletteOf, picturesReady, renderTradeCard, type CardFormat, type CardTheme } from './tradeShareCard'
 import { Avatar, Button, Segmented, cx, usePhone } from './ui'
+import { haptic } from '../lib/haptics'
 
 // Sharing a trade: a Share button on every place a trade shows (a suggested card, the builder, a Compare column) opens
 // this sheet. It shows the card as it will be sent and the few choices that shape it: who it is for, which figures go
@@ -105,7 +106,10 @@ const Switch = ({ label, detail, checked, disabled, onChange, value }: { label: 
         role="switch"
         checked={checked}
         disabled={disabled}
-        onChange={(e) => onChange(e.target.checked)}
+        onChange={(e) => {
+          onChange(e.target.checked)
+          haptic.toggle()
+        }}
         aria-labelledby={value != null ? `${id}-l ${id}-v` : `${id}-l`}
         aria-describedby={detail ? `${id}-d` : undefined}
         className="peer sr-only"
@@ -212,7 +216,9 @@ const uploadLink = async (card: TradeCard, theme: CardTheme): Promise<string> =>
   }
 }
 
-type Status = null | { tone: 'ok' | 'bad'; text: string }
+/** `fallback`: the way asked for failed but another went through (downloaded instead, a link to copy by hand): shown as
+ *  a problem, felt as nothing, since what follows (the download) answers for itself. */
+type Status = null | { tone: 'ok' | 'bad' | 'fallback'; text: string }
 
 // ---- The sheet ----
 
@@ -234,10 +240,14 @@ const SharePanel = ({ deal, onClose, titleId, phone }: { deal: Deal; onClose: ()
   const [link, setLink] = useState<{ key: string; url: string | null; state: 'working' | 'ready' | 'failed' | 'blocked'; reason?: string } | null>(null)
   const timer = useRef(0)
   useEffect(() => () => window.clearTimeout(timer.current), [])
+  // What came of a press: done is a light double, a failure three knocks, a fallback nothing. Late: making a link can
+  // wait on the network.
   const say = useCallback((s: Status) => {
+    if (s?.tone === 'ok') haptic.success({ late: true })
+    else if (s?.tone === 'bad') haptic.error({ late: true })
     setStatus(s)
     window.clearTimeout(timer.current)
-    if (s) timer.current = window.setTimeout(() => setStatus(null), s.tone === 'bad' ? 6000 : 3000)
+    if (s) timer.current = window.setTimeout(() => setStatus(null), s.tone === 'ok' ? 3000 : 6000)
   }, [])
 
   const facts = useShareFacts(deal, audience)
@@ -358,7 +368,7 @@ const SharePanel = ({ deal, onClose, titleId, phone }: { deal: Deal; onClose: ()
     navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]).then(
       () => say({ tone: 'ok', text: 'Image copied: paste it into a message' }),
       () => {
-        say({ tone: 'bad', text: 'This browser would not copy the image, so it was downloaded instead.' })
+        say({ tone: 'fallback', text: 'This browser would not copy the image, so it was downloaded instead.' })
         download()
       },
     )
@@ -383,7 +393,7 @@ const SharePanel = ({ deal, onClose, titleId, phone }: { deal: Deal; onClose: ()
     remember(linkCache, linkKey, () => uploadLink(card, theme)).then(
       (url) => {
         setLink((l) => (l?.key === linkKey ? { key: linkKey, url, state: 'ready' } : l))
-        copyText(url).then((ok) => say(ok ? { tone: 'ok', text: 'Link copied' } : { tone: 'bad', text: 'Link made: copy it from the field.' }))
+        copyText(url).then((ok) => say(ok ? { tone: 'ok', text: 'Link copied' } : { tone: 'fallback', text: 'Link made: copy it from the field.' }))
       },
       (e) => {
         const reason = e instanceof NoLink ? e.message : null
@@ -467,7 +477,7 @@ const SharePanel = ({ deal, onClose, titleId, phone }: { deal: Deal; onClose: ()
                   'has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-1 has-[:focus-visible]:outline-ff-accent',
                 )}
               >
-                <input type="radio" name={`${titleId}-aud`} checked={on} onChange={() => pickAudience(o.a)} aria-labelledby={`${oid}-l`} aria-describedby={`${oid}-d`} className="sr-only" />
+                <input type="radio" name={`${titleId}-aud`} checked={on} onChange={() => (pickAudience(o.a), haptic.tick())} aria-labelledby={`${oid}-l`} aria-describedby={`${oid}-d`} className="sr-only" />
                 {o.t != null ? (
                   <Avatar src={o.avatar} name={name(o.t)} size={20} />
                 ) : (
@@ -618,7 +628,7 @@ const SharePanel = ({ deal, onClose, titleId, phone }: { deal: Deal; onClose: ()
       )}
       {/* What a press did, and what the link does once it is ready: over the buttons, so a line arriving grows the bar
           upward and never moves them, and no room is held under them for a line that may never come. */}
-      <p role="status" aria-live="polite" className={cx('mb-2 font-mono text-[11px] leading-snug empty:mb-0', status?.tone === 'bad' ? 'text-ff-neg' : 'text-ff-muted')}>
+      <p role="status" aria-live="polite" className={cx('mb-2 font-mono text-[11px] leading-snug empty:mb-0', status && status.tone !== 'ok' ? 'text-ff-neg' : 'text-ff-muted')}>
         {status?.text ?? (worker ? (curLink?.state === 'ready' ? 'The link shows the wide card in a message and opens the trade in the app.' : curLink?.state === 'blocked' ? curLink.reason : curLink?.state === 'failed' ? LINK_FAILED : '') : '')}
       </p>
       {/* One button per way out, and no two doing the same: where the image cannot be copied, downloading it is the

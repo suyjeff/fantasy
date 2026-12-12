@@ -5,6 +5,7 @@ import { useFantasy } from './FantasyContext'
 import { ogText, postCard, readPalette, renderOgCard, renderRankCard, toBlob, type CardInput, type OgInput } from './shareCards'
 import { deepLinkUrl } from './useDeepLink'
 import { byKeyboard, cx } from './ui'
+import { haptic } from '../lib/haptics'
 
 // Sharing the Power Rank. The Share button opens a small sheet: a preview of the card a message will unfurl to, a link
 // that opens the week in the app (asking for a fantasy name first, as any visit does), and the full ranking as a PNG.
@@ -282,6 +283,7 @@ const SharePanel = ({ recap, input, kit, onClose, stack }: { recap: Recap; input
   const root = useRef<HTMLDivElement>(null)
   useEffect(() => () => window.clearTimeout(timer.current), [])
   const say = useCallback((s: Status) => {
+    if (s) haptic[s.tone === 'ok' ? 'success' : 'error']({ late: true })
     setStatus(s)
     window.clearTimeout(timer.current)
     if (s) timer.current = window.setTimeout(() => setStatus(null), s.tone === 'bad' ? 6000 : 3000)
