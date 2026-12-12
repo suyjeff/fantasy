@@ -248,7 +248,7 @@ export const SheetClose = () => {
       onClick={close}
       className={cx('h-ctl-md px-2 font-mono text-[11px] text-ff-muted hover:bg-ff-raised hover:text-ff-text', phone && 'sr-only focus-visible:not-sr-only focus-visible:h-ctl-md focus-visible:px-2')}
       // The name carries the visible key, so voice control can say what it sees.
-      aria-label={phone ? 'Close' : 'Close (Esc)'}
+      aria-label={phone ? 'Close' : 'Esc, close'}
     >
       {phone ? 'Close' : 'ESC'}
     </button>

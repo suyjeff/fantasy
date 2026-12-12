@@ -1,5 +1,6 @@
 import React from 'react'
 import { lastName } from '../lib/names'
+import { pronouns } from '../lib/pronoun'
 import { BASE_AVAILABILITY, type ContextNote, type PlayerContext } from '../lib/context'
 import type { PlayerMap } from '../lib/types'
 import { pct, type Reason } from './ui'
@@ -113,7 +114,7 @@ export const explainNote = (note: ContextNote, players: PlayerMap): { tone: Tone
     case 'history':
       return { tone: 'bad', label: 'Misses games', text: `Played ${note.played} of his team's last ${note.games}` }
     case 'bump':
-      return { tone: 'good', label: `More work with ${who(note.from)} out`, text: `About +${note.pts.toFixed(1)} pts a week while they miss games` }
+      return { tone: 'good', label: `More work with ${who(note.from)} out`, text: `About +${note.pts.toFixed(1)} pts a week while ${note.from.length > 1 ? 'they miss' : `${pronouns(players[note.from[0]]?.pos).he} misses`} games` }
     case 'temporary':
       return { tone: 'warn', label: 'A short-term role', text: `Featured while ${who(note.behind)} is out (${weekRange(note.weeks)}), smaller after` }
     case 'returns':

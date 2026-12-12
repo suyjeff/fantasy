@@ -14,7 +14,7 @@ import { Callout } from './Callout'
 import { ChevronIcon } from './icons'
 
 /** One league starter in the game: who has him, what he projects or scored, his range and what rides on him. */
-const Row = ({ p, max, me, opp, now }: { p: SlatePlayer; max: number; me: number | null; opp: number | null; now: WeekNow }) => {
+const Row = ({ p, max, me, opp, now, head }: { p: SlatePlayer; max: number; me: number | null; opp: number | null; now: WeekNow; /** The state the sheet's header shows for the game. */ head: 'live' | 'final' | null }) => {
   const { data } = useFantasy()
   const w = now.of(p.id) ?? { kind: 'proj' as const, value: p.proj, proj: p.proj, line: null, game: null }
   const box = w.kind === 'proj' ? '' : boxScore(w.line, p.pos).join(' · ')
@@ -25,7 +25,9 @@ const Row = ({ p, max, me, opp, now }: { p: SlatePlayer; max: number; me: number
         {/* What he has done, once his game is on: the box score, on the name's edge. */}
         {box && <span className={cx('mt-0.5 block truncate pl-[30px]', BOX_LINE)} title={box}>{box}</span>}
       </span>
-      <WeekScore s={w} short pre={`${fmt(p.low, 0)}–${fmt(p.high, 0)}`} className="text-[13px]" />
+      {/* The game's state is said once, in the header; a row whose own read differs (the live feed ahead of or behind
+          the slate) keeps its mark. */}
+      <WeekScore s={w} short state={w.kind !== head} pre={`${fmt(p.low, 0)}–${fmt(p.high, 0)}`} className="text-[13px]" />
       {/* Narrower on a small phone, so the name keeps room beside the score. */}
       <span className="flex w-[92px] flex-col items-end gap-0.5 max-[399px]:w-16">
         <RangeBar p={p} max={max} />
@@ -133,7 +135,7 @@ const GameSheet = ({ gameKey }: { gameKey: string }) => {
                   <SheetSection key={team} title={team} aside={`${side(team).length} ${side(team).length === 1 ? 'starter' : 'starters'}`}>
                     <ul className="divide-y divide-ff-line/60 border-l-2 pl-2.5" style={{ borderLeftColor: teamColor(team) }}>
                       {side(team).map((p) => (
-                        <Row key={p.id} p={p} max={max} me={me} opp={opp} now={now} />
+                        <Row key={p.id} p={p} max={max} me={me} opp={opp} now={now} head={g.final ? 'final' : g.live ? 'live' : null} />
                       ))}
                     </ul>
                   </SheetSection>

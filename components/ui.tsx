@@ -1232,18 +1232,22 @@ export const BOX_LINE = 'font-mono text-[10.5px] leading-[1.35] text-ff-text2'
  * A player's score this week, read the same way in every table and scorecard. Before kickoff it is his projection,
  * with `pre` under it (his range, say). Once his game starts it is what he has scored, in solid ink, over a line that
  * says where it stands: LIVE with the clock and where he is heading, or FINAL with how far he beat or missed his
- * projection. The projection stays beside it, muted, as the yardstick; `short` drops it where room is tight.
+ * projection. The projection stays beside it, muted, as the yardstick; `short` drops it where room is tight, and
+ * `state={false}` drops the LIVE/FINAL mark in a list that shares one game and says its state once above it.
  */
-export const WeekScore = ({ s, pre, align = 'right', short, className }: { s: WeekState; pre?: ReactNode; align?: 'left' | 'right'; short?: boolean; className?: string }) => {
+export const WeekScore = ({ s, pre, align = 'right', short, state = true, className }: { s: WeekState; pre?: ReactNode; align?: 'left' | 'right'; short?: boolean; state?: boolean; className?: string }) => {
   const d = s.value - s.proj
   return (
     <span className={cx('inline-flex flex-col leading-tight', align === 'right' ? 'items-end' : 'items-start', className)}>
       <Pts value={s.value} kind={s.kind} quiet className={s.kind === 'proj' ? undefined : 'font-medium'} />
       {s.kind === 'proj' ? (
         pre != null ? <span className="mt-0.5 font-mono text-[10px] text-ff-muted">{pre}</span> : null
+      ) : !state && s.kind === 'live' && s.heading == null && short ? (
+        // Nothing to say on this line, but it keeps its height, so the row matches its neighbours.
+        <span className="mt-0.5 font-mono text-[10px]">{'\u00a0'}</span>
       ) : (
         <span className="mt-0.5 inline-flex items-center gap-1 whitespace-nowrap font-mono text-[10px] text-ff-muted">
-          <ScoreState kind={s.kind} clock={s.clock} />
+          {state && <ScoreState kind={s.kind} clock={s.clock} />}
           {s.kind === 'final' ? (
             <ScoreDelta d={d} title={`Against a projection of ${fmt(s.proj)}`} />
           ) : s.heading != null ? (
@@ -1615,18 +1619,21 @@ const initials = (name: string) =>
  * A square picture that never shows the browser's broken-image mark: on a failed load, `fallback` (initials) on the
  * sunken square, or nothing at all when `bare` (a logo on the page itself). `fill` takes its parent's box instead of `size`.
  */
-export const Img = ({ src, alt, size = 24, fill, bare, className, fallback }: { src: string | null; alt: string; size?: number; fill?: boolean; bare?: boolean; className?: string; fallback?: string }) => {
+export const Img = ({ src, alt, size = 24, fill, bare, edge = true, className, fallback }: { src: string | null; alt: string; size?: number; fill?: boolean; bare?: boolean; /** A photo's own edge (off for transparent artwork, a team logo). */ edge?: boolean; className?: string; fallback?: string }) => {
   // Remember which src failed, so a slot reused for another image tries again.
   const [failedSrc, setFailedSrc] = useState<string | null>(null)
   const failed = failedSrc === src
+  // A photo takes a neutral edge inside its own box (styles/fantasy.css, .ff-img-edge), never the theme's tinted
+  // hairline, which fringes a picture in the theme's hue; initials and logos keep the slot's hairline frame.
+  const photo = !bare && edge && !!src && !failed
   return (
     <span
-      className={cx('relative inline-flex shrink-0 items-center justify-center overflow-hidden', !bare && 'bg-ff-sunken text-ff-muted ring-1 ring-ff-line', fill && 'h-full w-full [container-type:size]', className)}
+      className={cx('relative inline-flex shrink-0 items-center justify-center overflow-hidden', !bare && 'bg-ff-sunken text-ff-muted', !bare && !photo && 'ring-1 ring-ff-line', fill && 'h-full w-full [container-type:size]', className)}
       style={fill ? undefined : { width: size, height: size }}
     >
       {src && !failed ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={src} alt={alt} loading="lazy" decoding="async" onError={() => setFailedSrc(src)} className={cx('h-full w-full', bare ? 'object-contain' : 'object-cover object-top')} />
+        <img src={src} alt={alt} loading="lazy" decoding="async" onError={() => setFailedSrc(src)} className={cx('h-full w-full', bare ? 'object-contain' : 'object-cover object-top', photo && 'ff-img-edge')} />
       ) : fallback ? (
         <span className="font-mono font-medium" style={{ fontSize: fill ? 'max(9px, 36cqi)' : Math.max(9, size * 0.36) }}>
           {fallback}
@@ -1645,7 +1652,7 @@ export const playerImage = (id: string, player?: TrimmedPlayer) =>
 
 /** Headshot, or the team logo for a defense. */
 export const PlayerAvatar = ({ id, player, size = 28, fill, className }: { id: string; player?: TrimmedPlayer; size?: number; fill?: boolean; className?: string }) => (
-  <Img src={playerImage(id, player)} alt="" size={size} fill={fill} className={cx('rounded-[2px]', player?.pos === 'DEF' && 'bg-transparent', className)} fallback={initials(player?.name ?? id)} />
+  <Img src={playerImage(id, player)} alt="" size={size} fill={fill} edge={player?.pos !== 'DEF'} className={cx('rounded-[2px]', player?.pos === 'DEF' && 'bg-transparent', className)} fallback={initials(player?.name ?? id)} />
 )
 
 // ---------- Small charts ----------
@@ -2008,14 +2015,25 @@ export function Table<T>({
   const [more, setMore] = useState(false)
   const [open, setOpen] = useState<Set<string | number>>(() => new Set())
   const offered = useRef(new Set<string | number>())
-  useEffect(() => {
+  // Rows already on screen at the last paint: one whose note turns prominent after that opens only if it is below the
+  // fold, so a note arriving late never pushes the rows being read (or about to be tapped) down the page.
+  const painted = useRef(new Set<string | number>())
+  // Before paint, so a row that arrives open is drawn open.
+  useLayoutEffect(() => {
     if (!defaultOpen || !expand) return
     const add: (string | number)[] = []
     for (const r of rows) {
       const k = rowKey(r)
-      // Marked once it has been opened for you, so a row whose note turns prominent later still gets its turn.
+      // Marked once it has been opened for you (or left shut because it was in view), so each row gets one turn.
       if (offered.current.has(k) || !defaultOpen(r) || (canExpand && !canExpand(r))) continue
       offered.current.add(k)
+      if (painted.current.has(k)) {
+        // Found by the row itself (it has no toggle until its first note). A row with no box (a hidden tab, a folded
+        // panel) is not on screen and opens; one on screen or scrolled past stays shut, as opening it would push down
+        // what is being read.
+        const box = scroller.current?.querySelector(`tr[data-row-key="${CSS.escape(String(k))}"]`)?.getBoundingClientRect()
+        if (box && box.height > 0 && box.top < window.innerHeight) continue
+      }
       add.push(k)
     }
     if (add.length) setOpen((o) => new Set([...o, ...add]))
@@ -2073,6 +2091,9 @@ export function Table<T>({
   const align = (c: Column<T>) => (c.align === 'right' ? 'text-right' : c.align === 'center' ? 'text-center' : 'text-left')
   // Cut after sorting: sorting a header reorders the whole list, not just the rows that happen to be showing.
   const visible = cap && sorted.length > cap.limit ? sorted.slice(0, cap.limit) : sorted
+  useEffect(() => {
+    painted.current = new Set(visible.map(rowKey))
+  })
   const left = sorted.length - visible.length
   const details = !!expand
   const expandable = expand ? visible.filter((r) => (canExpand ? canExpand(r) : expand(r) != null)).map(rowKey) : []
@@ -2161,6 +2182,7 @@ export function Table<T>({
               return (
               <React.Fragment key={k}>
               <tr
+                data-row-key={String(k)}
                 onClick={onRowClick ? () => onRowClick(row) : undefined}
                 tabIndex={onRowClick ? 0 : undefined}
                 onKeyDown={
