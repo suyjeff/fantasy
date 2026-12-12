@@ -8,6 +8,7 @@ import DashboardView from '../components/views/DashboardView'
 import Onboarding, { type OnboardResult } from '../components/Onboarding'
 import { READOUT } from '../components/views/modelTabs'
 import { DEFAULT_TRADE_VIEW, readTradeView, type TradeView } from '../lib/tradeView'
+import { readBracketView, type BracketLayout } from '../lib/bracketView'
 import { managerTerms, type AcceptRead } from '../lib/behavior'
 import { applyLessons, ideaKey, learn, loadGrades, saveGrades, type GradeRecord, type Grades } from '../lib/grades'
 import { useSharedPrior } from '../lib/sharedGrades'
@@ -119,6 +120,8 @@ export type Prefs = {
   tradeView: TradeView
   /** The desktop sidebar: shown, or folded away behind a show-sidebar button. */
   sidebar: boolean
+  /** The Playoffs page's bracket: a list of rounds or the mapped bracket; null, whichever fits the width. */
+  bracketView: BracketLayout | null
 }
 
 const TOUR_KEY = 'ff:tour:v1'
@@ -160,6 +163,7 @@ const loadPrefs = (): Prefs => {
     density: 'compact',
     tradeView: DEFAULT_TRADE_VIEW,
     sidebar: true,
+    bracketView: null,
   }
   try {
     const raw = window.localStorage.getItem(PREFS_KEY)
@@ -169,7 +173,7 @@ const loadPrefs = (): Prefs => {
     // Prefs saved before onboarding existed carry a username but no flag: they get the (pre-filled) form once.
     const known = p.provider === 'espn' ? !!p.espnLeagueId : !!p.username
     // A saved theme that has since been retired (gray, neutral, stone) falls back to the default.
-    return { ...base, ...p, theme: themeById(p.theme).id, tradeView: readTradeView(p.tradeView), onboarded: p.onboarded === true && known, model: { ...DEFAULT_MODEL, ...(p.model ?? {}) }, weights: { ...DEFAULT_POWER_WEIGHTS, ...(p.weights ?? {}) } }
+    return { ...base, ...p, theme: themeById(p.theme).id, tradeView: readTradeView(p.tradeView), bracketView: readBracketView(p.bracketView), onboarded: p.onboarded === true && known, model: { ...DEFAULT_MODEL, ...(p.model ?? {}) }, weights: { ...DEFAULT_POWER_WEIGHTS, ...(p.weights ?? {}) } }
   } catch {
     return base
   }
@@ -337,7 +341,6 @@ const FantasyPage = () => {
       openTeam: (id: number) => openSheet({ kind: 'team', id }),
       openGame: (key: string) => openSheet({ kind: 'game', key }),
       openMatchup: (week: number, a: number, b: number) => openSheet({ kind: 'matchup', week, a, b }),
-      openTradeFor: (id: string, owner: number) => openSheet({ kind: 'trade', id, owner }),
       openPaths: () => openSheet({ kind: 'paths' }),
       openBracket: (side: 'winners' | 'losers', id: number) => openSheet({ kind: 'bracket', side, id }),
       openRecap: (round: number) => openSheet({ kind: 'recap', round }),
@@ -580,7 +583,7 @@ const FantasyPage = () => {
           {section === 'players' && <PlayersView data={data} analysis={analysis} sub={route.sub} onSub={route.setSub} />}
           {section === 'slate' && <SlateView data={data} analysis={analysis} sub={route.sub} onSub={route.setSub} />}
           {section === 'gm' && <AsgmPage />}
-          {section === 'playoffs' && <PlayoffsView sub={route.sub} onSub={route.setSub} />}
+          {section === 'playoffs' && <PlayoffsView sub={route.sub} onSub={route.setSub} bracketView={prefs.bracketView} onBracketView={(v) => update({ bracketView: v })} />}
           {(section === 'model' || section === 'monke') && (
             <ModelView
               key={section}

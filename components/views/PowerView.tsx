@@ -13,6 +13,7 @@ import TeamName from '../TeamName'
 import { Crown, PowerBanner, type RevealPending } from '../RevealBanner'
 import { dropsLabel, type Recap } from '../../lib/recap'
 import { Avatar, Badge, CenterMeter, Meter, Num, PageHeader, Panel, Segmented, Sparkline, N, Stat, StatGrid, Swap, Table, TabSection, Tabs, usePhone, cx, fmt, fmtSigned, luckNote, odds, pct, probShade, simOdds, type Column, type PageChange } from '../ui'
+import { StickyScroll } from '../StickyScroll'
 
 type Sub = 'rankings' | 'standings' | 'schedule'
 const SUBS: Sub[] = ['rankings', 'standings', 'schedule']
@@ -420,12 +421,12 @@ const PowerView = ({
         </TabSection>
 
         <TabSection id="standings" active={tab === 'standings'}>
-          <Panel title="Standings" pad={false} actions={playoffTeams ? <span>{divisions ? 'division winners seed first; ' : ''}top {playoffTeams} make it</span> : null}>
+          <Panel title="Standings" pad={false} actions={divisions && playoffTeams ? <span>division winners seed first</span> : null}>
             <Table
               rows={standings.map((t, i) => ({ rosterId: t.rosterId, seed: i + 1 }))}
               rowKey={(r) => r.rosterId}
               onRowClick={(r) => onTeam(r.rosterId)}
-              rowClass={(r) => cx(r.rosterId === myRosterId && 'ff-mine', r.seed === playoffTeams && '[&>td]:border-b-2 [&>td]:border-b-ff-accent/50')}
+              rowClass={(r) => cx(r.rosterId === myRosterId && 'ff-mine', r.seed === playoffTeams && r.seed < standings.length && 'ff-cut-row')}
               columns={[
                 { key: 'seed', label: '#', render: (r) => <span className="num text-ff-muted">{r.seed}</span> },
                 { key: 'team', label: 'Team', sticky: true, render: (r) => <TeamCell analysis={analysis} rosterId={r.rosterId} /> },
@@ -496,18 +497,20 @@ export const OddsGrid = ({ onTeam }: { onTeam?: (id: number) => void }) => {
     .sort((a, b) => a.mean - b.mean)
   return (
     <Panel title="Where each team finishes" pad={false} actions={<span>darker is likelier</span>}>
-      <div className="ff-scroll ff-scroll-x">
+      <StickyScroll fade={false}>
         <table className="w-full border-separate border-spacing-0 text-[12px]">
           <thead>
             <tr>
-              <th className="ff-label sticky left-0 z-10 h-8 border-b border-ff-line bg-ff-panel px-3 text-left font-normal">team</th>
+              <th className="ff-label ff-stick sticky left-0 z-10 h-8 border-b border-ff-line bg-ff-panel px-3 text-left font-normal">
+                <span className="ff-stick-name">team</span>
+              </th>
               {Array.from({ length: n }, (_, i) => (
-                <th key={i} className={cx('ff-label h-8 w-11 border-b border-ff-line text-center font-normal', i + 1 === cut && 'border-r border-r-ff-line2')}>
+                <th key={i} data-col={`seed${i + 1}`} className={cx('ff-label h-8 w-11 border-b border-ff-line text-center font-normal', i + 1 === cut && 'border-r border-r-ff-line2')}>
                   {i + 1}
                 </th>
               ))}
               {['wins', 'playoffs', 'bye', 'final', 'title'].map((k) => (
-                <th key={k} className="ff-label h-8 border-b border-ff-line px-2 text-right font-normal">
+                <th key={k} data-col={k} className="ff-label h-8 border-b border-ff-line px-2 text-right font-normal">
                   {k}
                 </th>
               ))}
@@ -518,9 +521,11 @@ export const OddsGrid = ({ onTeam }: { onTeam?: (id: number) => void }) => {
               const s = f.sim[id]
               return (
                 <tr key={id} onClick={onTeam ? () => onTeam(id) : undefined} className="hover:bg-ff-raised">
-                  <td className="sticky left-0 z-[1] h-8 border-b border-ff-line/60 bg-ff-panel px-3">
-                    <span className="flex max-w-[180px]">
-                      <TeamName id={id} avatar={false} />
+                  <td className="ff-stick sticky left-0 z-[1] h-8 border-b border-ff-line/60 bg-ff-panel px-3">
+                    <span className="ff-stick-name">
+                      <span className="flex max-w-[180px]">
+                        <TeamName id={id} avatar={false} />
+                      </span>
                     </span>
                   </td>
                   {Array.from({ length: n }, (_, i) => {
@@ -546,7 +551,7 @@ export const OddsGrid = ({ onTeam }: { onTeam?: (id: number) => void }) => {
             })}
           </tbody>
         </table>
-      </div>
+      </StickyScroll>
       <Footnote inset label="How to read the odds">
         <N>100%</N> and <N>0%</N> only once clinched. The rule after seed <N>{cut}</N> is the playoff line.
       </Footnote>
@@ -563,15 +568,17 @@ const ScheduleGrid = ({ data, analysis, onTeam }: { data: LeagueData; analysis: 
   const byWeek = useMemo(() => opponentsByWeek(data.matchupsByWeek, weeks), [data.matchupsByWeek, weeks])
   if (!weeks.length) return <Panel title="Schedule left">The regular season is over.</Panel>
   return (
-    <Panel title="Schedule left, hardest first" pad={false} actions={<span>darker is tougher</span>}>
-      <div className="ff-scroll ff-scroll-x">
+    <Panel title="Schedule left, hardest first" pad={false}>
+      <StickyScroll fade={false}>
         <table className="w-full border-separate border-spacing-[2px] text-[11.5px]">
           <thead>
             <tr>
-              <th className="sticky left-0 z-10 bg-ff-panel px-2 py-1.5 text-left font-mono text-[10.5px] font-normal uppercase tracking-wider text-ff-muted">Team</th>
-              <th className="px-1 font-mono text-[10.5px] font-normal uppercase tracking-wider text-ff-muted">Avg</th>
+              <th className="ff-stick sticky left-0 z-10 bg-ff-panel px-2 py-1.5 text-left font-mono text-[10.5px] font-normal uppercase tracking-wider text-ff-muted">
+                <span className="ff-stick-name">Team</span>
+              </th>
+              <th data-col="avg" className="px-1 font-mono text-[10.5px] font-normal uppercase tracking-wider text-ff-muted">Avg</th>
               {weeks.map((w) => (
-                <th key={w} className="px-1 font-mono text-[10.5px] font-normal text-ff-muted">
+                <th key={w} data-col={`wk${w}`} className="px-1 font-mono text-[10.5px] font-normal text-ff-muted">
                   {w}
                 </th>
               ))}
@@ -582,10 +589,12 @@ const ScheduleGrid = ({ data, analysis, onTeam }: { data: LeagueData; analysis: 
               const opps = byWeek[t.rosterId] ?? {}
               return (
                 <tr key={t.rosterId}>
-                  <td className="sticky left-0 z-10 bg-ff-panel px-2 py-1">
-                    <button onClick={() => onTeam(t.rosterId)} className={cx('max-w-[140px] truncate text-left hover:underline', t.rosterId === myRosterId ? 'font-medium text-ff-accent' : 'text-ff-text')}>
-                      {t.name}
-                    </button>
+                  <td className="ff-stick sticky left-0 z-10 bg-ff-panel px-2 py-1">
+                    <span className="ff-stick-name">
+                      <button onClick={() => onTeam(t.rosterId)} className={cx('block max-w-[140px] truncate text-left hover:underline', t.rosterId === myRosterId ? 'font-medium text-ff-accent' : 'text-ff-text')}>
+                        {t.name}
+                      </button>
+                    </span>
                   </td>
                   <td className="num px-1 text-center text-ff-text">{fmt(powerById[t.rosterId].sos, 0)}</td>
                   {weeks.map((w) => {
@@ -609,12 +618,13 @@ const ScheduleGrid = ({ data, analysis, onTeam }: { data: LeagueData; analysis: 
             })}
           </tbody>
         </table>
-      </div>
-      <div className="flex items-center gap-2 border-t border-ff-line px-3 py-2 text-[11px] text-ff-muted">
+      </StickyScroll>
+      {/* The table's only key: on a narrow phone the badge takes a line of its own rather than squeezing the swatch. */}
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 border-t border-ff-line px-3 py-2 text-[11px] text-ff-muted">
         weaker
-        <span className="h-2 w-28 " style={{ background: 'linear-gradient(to right, rgb(var(--ff-accent) / 0.06), rgb(var(--ff-accent) / 0.61))' }} />
+        <span className="h-2 w-28 shrink-0" style={{ background: 'linear-gradient(to right, rgb(var(--ff-accent) / 0.06), rgb(var(--ff-accent) / 0.61))' }} />
         stronger
-        <Badge className="ml-2">avg = opponents&apos; average power</Badge>
+        <Badge className="sm:ml-2">avg = opponents&apos; average power</Badge>
       </div>
     </Panel>
   )

@@ -1,4 +1,4 @@
-import React, { useMemo, useRef } from 'react'
+import React, { useMemo } from 'react'
 import { ProjectionChart } from './charts'
 import AdjustControl from './AdjustControl'
 import { ContextNotes } from './ContextNotes'
@@ -8,7 +8,8 @@ import PlayerNews from './PlayerNews'
 import { SheetBody, SheetContent, SheetFooter, SheetHeader, SheetSection, useSheet } from './Sheet'
 import { TradeIcon } from './icons'
 import { useTradeDock } from './TradeDock'
-import { tradeForIdeas } from '../lib/search'
+import { dealFromIdea } from '../lib/deal'
+import { pronouns, tradeForLabel } from '../lib/pronoun'
 import { AskGm } from './assistant/AsgmButtons'
 import { PlayerAvatar, PosTag, Pts, ScoreDelta, ScoreState, Stat, cx, fmt, fmtSigned, isOut, pct } from './ui'
 import { useSlate } from './useSlate'
@@ -84,7 +85,7 @@ const ThisWeek = ({ week, w, pos, loaded }: { week: number; w: PlayerWeek; pos: 
           )}
         </dl>
       ) : loaded ? (
-        <p className="mt-2 text-[12px] text-ff-muted">{w.kind === 'final' ? 'No stats recorded for him in this game.' : 'No stats for him yet.'}</p>
+        <p className="mt-2 text-[12px] text-ff-muted">{w.kind === 'final' ? 'No stats recorded in this game.' : 'No stats yet.'}</p>
       ) : null}
     </section>
   )
@@ -95,8 +96,8 @@ const ThisWeek = ({ week, w, pos, loaded }: { week: number; w: PlayerWeek; pos: 
  * screens, from the bottom on phones. Opens from any player name.
  */
 const PlayerSheet = ({ id }: { id: string }) => {
-  const { data, analysis, openTradeFor } = useFantasy()
-  const { close } = useSheet()
+  const { data, analysis } = useFantasy()
+  const { close, dismiss } = useSheet()
   const dock = useTradeDock()
   const p = data.players[id]
   const ctx = data.context[id]
@@ -138,22 +139,16 @@ const PlayerSheet = ({ id }: { id: string }) => {
     }
   }, [data, id, slate.week, thisWeek?.kind, thisWeek?.value])
 
-  // Another manager's player can be traded for (a step deeper in this sheet); yours and free agents cannot.
+  // Another manager's player can be traded for, in the trade builder; yours and free agents cannot.
   const tradable = !!dock && owner != null && analysis.myRosterId != null && owner !== analysis.myRosterId && !!p
-  // Price his deals on intent (a pointer over the button, or focus on it), in idle time and never forced: a sheet only
-  // read costs nothing, and a tap that comes before the pricing gets the offers' skeleton at once.
-  const primed = useRef(false)
-  const prime = () => {
-    if (primed.current || !tradable) return
-    primed.current = true
-    const w = window as Window & { requestIdleCallback?: (cb: () => void) => number }
-    w.requestIdleCallback?.(() => {
-      try {
-        tradeForIdeas(data, analysis, id)
-      } catch {
-        // The offers sheet prices again, and says so if it fails.
-      }
-    })
+  // The builder takes the sheet's place: him coming to you from his team, your roster open to pick what to send. The
+  // sheet goes at once (no exit under the builder's entrance), so focus is back on what opened it before the builder
+  // takes it, and goes back there when the builder closes.
+  const tradeFor = () => {
+    const me = analysis.myRosterId
+    if (!tradable || me == null) return
+    ;(dismiss ?? close)()
+    dock!.open(dealFromIdea(me, owner!, [], [id]), 'pick', me)
   }
 
   if (!p) return null
@@ -200,7 +195,7 @@ const PlayerSheet = ({ id }: { id: string }) => {
                 label="Plays"
                 value={ctx?.play != null ? pct(ctx.play) : '–'}
                 meter={ctx?.play ?? undefined}
-                hint="The share of the games ahead he is expected to play."
+                hint={`The share of the games ahead ${pronouns(p.pos).he} is expected to play.`}
                 tone={ctx?.play != null && ctx.play < 0.75 ? 'neg' : ctx?.play != null && ctx.play < 0.9 ? 'warn' : undefined}
               />
             </div>
@@ -300,9 +295,9 @@ const PlayerSheet = ({ id }: { id: string }) => {
           </SheetBody>
           {tradable && (
             <SheetFooter className="flex items-center justify-end gap-3">
-              <button type="button" onPointerEnter={prime} onFocus={prime} onClick={() => openTradeFor(id, owner!)} className="ff-aqua ff-aqua-fab max-md:w-full md:!h-9 md:!text-[13px]">
+              <button type="button" onClick={tradeFor} className="ff-aqua ff-aqua-fab max-md:w-full md:!h-9 md:!text-[13px]">
                 <TradeIcon size={14} />
-                Trade for him
+                {tradeForLabel(p.pos)}
               </button>
             </SheetFooter>
           )}

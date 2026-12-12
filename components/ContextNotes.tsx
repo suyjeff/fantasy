@@ -69,7 +69,7 @@ export const describeNote = (note: ContextNote, players: PlayerMap): { tone: Ton
       return {
         tone: note.vsNormal > 0 ? 'good' : 'warn',
         label: `playoffs ${note.vsNormal > 0 ? '+' : ''}${Math.round(note.vsNormal * 100)}%`,
-        title: `Projected ${Math.abs(Math.round(note.vsNormal * 100))}% ${note.vsNormal > 0 ? 'above' : 'below'} his usual week in the fantasy playoffs (${weekRange(note.weeks)}).`,
+        title: `Projected ${Math.abs(Math.round(note.vsNormal * 100))}% ${note.vsNormal > 0 ? 'above' : 'below'} a usual week in the fantasy playoffs (${weekRange(note.weeks)}).`,
       }
   }
 }
@@ -137,7 +137,7 @@ export const explainNote = (note: ContextNote, players: PlayerMap): { tone: Tone
       return {
         tone: note.vsNormal > 0 ? 'good' : 'warn',
         label: note.vsNormal > 0 ? 'Soft playoff schedule' : 'Tough playoff schedule',
-        text: `${note.vsNormal > 0 ? '+' : '−'}${Math.abs(Math.round(note.vsNormal * 100))}% on his usual week, ${weekRange(note.weeks)}`,
+        text: `${note.vsNormal > 0 ? '+' : '−'}${Math.abs(Math.round(note.vsNormal * 100))}% on a usual week, ${weekRange(note.weeks)}`,
       }
   }
 }

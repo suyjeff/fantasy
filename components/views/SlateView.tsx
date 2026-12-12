@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react'
+import { objectOf, pronouns } from '../../lib/pronoun'
 import PlayoffOddsLink from '../PlayoffOddsLink'
 import type { Analysis } from '../../lib/analysis'
 import type { SlateGame, SlatePlayer } from '../../lib/slate'
@@ -310,7 +311,7 @@ const SlateView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysis:
         text: (
           <>
             <b className="font-medium text-ff-text">{empty.map((id) => players[id]?.name).join(', ')} can&apos;t score this week.</b> Out or on a bye. Swap{' '}
-            {empty.length === 1 ? 'him' : 'them'} out.
+            {empty.length === 1 ? objectOf(players[empty[0]]?.pos) : 'them'} out.
           </>
         ),
         tone: 'neg',
@@ -356,7 +357,7 @@ const SlateView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysis:
             <b className="font-medium text-ff-text">
               {players[p.id]?.name} scored {fmt(p.actual)}
             </b>{' '}
-            , {fmtSigned(p.actual! - p.proj)} against his projection. Your win odds {p.realized! > 0 ? 'rose' : 'fell'} {pts(Math.abs(p.realized!))}%.
+            , {fmtSigned(p.actual! - p.proj)} against {pronouns(p.pos).his} projection. Your win odds {p.realized! > 0 ? 'rose' : 'fell'} {pts(Math.abs(p.realized!))}%.
           </>
         ),
         tone: p.realized! > 0 ? 'pos' : 'neg',
@@ -424,7 +425,7 @@ const SlateView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysis:
     const st = slate.managers[p.owner]?.stakes
     const items: Reason[] = []
     const box = p.actual != null || p.live != null ? boxScore(now.of(p.id)?.line, p.pos).join(', ') : ''
-    if (box) items.push({ text: `${p.actual != null ? 'His game' : 'So far'}: ${box}`, tone: 'neutral' })
+    if (box) items.push({ text: `${p.actual != null ? `${pronouns(p.pos).His} game` : 'So far'}: ${box}`, tone: 'neutral' })
     if (p.actual != null)
       items.push({
         text: `Scored ${fmt(p.actual)}, projected ${fmt(p.proj)}. ${owner}'s win odds moved ${pts(p.realized ?? 0, true)}%`,
@@ -436,7 +437,7 @@ const SlateView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysis:
     }
     if (st && p.standing != null)
       items.push({
-        text: `About ${pts(Math.abs(p.standing))}% of ${owner}'s playoff odds ride on him`,
+        text: `About ${pts(Math.abs(p.standing))}% of ${owner}'s playoff odds ride on ${pronouns(p.pos).him}`,
         tone: 'neutral',
       })
     const tt = totals[p.team]

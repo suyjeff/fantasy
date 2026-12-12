@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react'
+import { objectOf } from '../../lib/pronoun'
 import type { Analysis } from '../../lib/analysis'
 import { suggestBid, type BidAdvice } from '../../lib/faab'
 import { lastName } from '../../lib/names'
@@ -243,9 +244,9 @@ const WaiverMoves = ({
       )
       why.push({
         text: ahead ? (
-          <>Experts like him more: {theirs} to our {ours}</>
+          <>Experts like {objectOf(pos)} more: {theirs} to our {ours}</>
         ) : behind ? (
-          <>We like him more than experts: {ours} to their {theirs}</>
+          <>We like {objectOf(pos)} more than experts: {ours} to their {theirs}</>
         ) : (
           <>Experts agree: {theirs}</>
         ),
@@ -441,7 +442,7 @@ const WaiverMoves = ({
                     ctx
                       ? `${ctx.label}: ${ctx.text}`
                       : s.trend >= 1000
-                        ? `A hot add (${compact(s.trend)} today): grab him first`
+                        ? `A hot add (${compact(s.trend)} today): grab ${objectOf(s.pos)} first`
                         : `One of the best ${s.pos}s left; not a starter for you yet`
                   return <PickRow key={s.id} id={s.id} why={why} figure={fmtSigned(s.value, 1)} label="value/wk" />
                 })}

@@ -19,6 +19,7 @@ import { ShowMore } from './ShowMore'
 import { Footnote } from '../Footnote'
 import { sharingOn } from '../../lib/sharedGrades'
 import { useFantasy, useTradeRead } from '../FantasyContext'
+import { StickyScroll } from '../StickyScroll'
 import {
   Avatar,
   Button,
@@ -808,15 +809,18 @@ const TradesView = ({
 /** Teams by lineup slot, colored by distance from the league average at that slot. */
 const SlotGrid = ({ analysis }: { analysis: Analysis }) => {
   const { needs, slots, teams, myRosterId } = analysis
+  const { openTeam } = useFantasy()
   const maxGap = Math.max(1, ...teams.flatMap((t) => needs[t.rosterId]?.slots.map((s) => Math.abs(s.gap)) ?? []))
   return (
-    <div className="ff-scroll ff-scroll-x">
+    <StickyScroll fade={false}>
       <table className="w-full border-separate border-spacing-[2px] text-[12px]">
         <thead>
           <tr>
-            <th className="sticky left-0 z-10 bg-ff-panel px-2 py-1.5 text-left font-mono text-[10.5px] font-normal uppercase tracking-wider text-ff-muted">Team</th>
+            <th className="ff-stick sticky left-0 z-10 bg-ff-panel px-2 py-1.5 text-left font-mono text-[10.5px] font-normal uppercase tracking-wider text-ff-muted">
+              <span className="ff-stick-name">Team</span>
+            </th>
             {slots.map((s, i) => (
-              <th key={i} className="px-1 py-1.5 text-center font-mono text-[10.5px] font-normal uppercase tracking-wider text-ff-muted">
+              <th key={i} data-col={`slot${i}`} className="px-1 py-1.5 text-center font-mono text-[10.5px] font-normal uppercase tracking-wider text-ff-muted">
                 {s.name.replace('SUPER_FLEX', 'SF')}
               </th>
             ))}
@@ -825,7 +829,14 @@ const SlotGrid = ({ analysis }: { analysis: Analysis }) => {
         <tbody>
           {teams.map((t) => (
             <tr key={t.rosterId}>
-              <td className={cx('sticky left-0 z-10 max-w-[140px] truncate bg-ff-panel px-2 py-1', t.rosterId === myRosterId ? 'font-medium text-ff-accent' : 'text-ff-text')}>{t.name}</td>
+              <td className={cx('ff-stick sticky left-0 z-10 bg-ff-panel px-2 py-1', t.rosterId === myRosterId ? 'font-medium text-ff-accent' : 'text-ff-text')}>
+                <span className="ff-stick-name">
+                  {/* A name cut short as the table scrolls is still a tap from the team in full. */}
+                  <button type="button" onClick={() => openTeam(t.rosterId)} title={t.name} className="block max-w-[140px] truncate text-left hover:underline">
+                    {t.name}
+                  </button>
+                </span>
+              </td>
               {needs[t.rosterId]?.slots.map((s) => {
                 const a = Math.min(1, Math.abs(s.gap) / maxGap)
                 const bg = s.gap >= 0 ? `rgb(var(--ff-accent) / ${0.08 + a * 0.5})` : `rgb(var(--ff-neg) / ${0.08 + a * 0.5})`
@@ -839,7 +850,7 @@ const SlotGrid = ({ analysis }: { analysis: Analysis }) => {
           ))}
         </tbody>
       </table>
-    </div>
+    </StickyScroll>
   )
 }
 

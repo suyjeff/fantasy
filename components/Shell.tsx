@@ -263,7 +263,7 @@ const SidebarBody = ({
               >
                 <span className={cx('flex min-w-0 flex-1 items-center gap-1', active && 'font-medium')}>
                   {label}
-                  {key === 'gm' && <Sparkle size={8} className="-mt-2" />}
+                  {key === 'gm' && <Sparkle size={12} className="-mt-1" />}
                   {flair?.[key]}
                 </span>
                 {/* The shortcut, as a hint on hover (desktop only: phones have no number keys). */}
