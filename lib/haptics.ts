@@ -136,6 +136,84 @@ const listen = () => {
 }
 listen()
 
+// `?haptics=debug`: a readout of every haptic asked for and what became of it, plus buttons that bypass the app's
+// gating (the library directly, a bare iOS switch, navigator.vibrate), to tell an app bug from a device that won't.
+type Debug = { log: (line: string) => void; count: () => void }
+let debug: Debug | null = null
+const trace = (name: HapticName, what: string) => debug?.log(`${name}: ${what}`)
+const debugPanel = (): Debug | null => {
+  if (typeof window === 'undefined' || !/[?&]haptics=debug\b/.test(window.location.search)) return null
+  const box = document.createElement('div')
+  box.setAttribute('aria-hidden', 'true')
+  Object.assign(box.style, {
+    position: 'fixed', top: 'calc(env(safe-area-inset-top) + 64px)', right: '8px', zIndex: '2147483647', width: '240px',
+    font: '11px/1.35 ui-monospace, monospace', background: 'rgba(0,0,0,.85)', color: '#fff', padding: '6px', whiteSpace: 'pre-wrap',
+  })
+  const head = document.createElement('div')
+  const lines = document.createElement('div')
+  const row = document.createElement('div')
+  row.style.display = 'flex'
+  row.style.gap = '4px'
+  row.style.margin = '4px 0'
+  let toggles = 0
+  const lastLines: string[] = []
+  const render = () => {
+    head.textContent = [
+      `coarse ${coarse()} · setting ${setting}`,
+      `vibrate api ${typeof navigator.vibrate === 'function'}`,
+      `switch toggles ${toggles}`,
+      navigator.userAgent.replace(/^Mozilla\/5\.0 /, '').slice(0, 90),
+    ].join('\n')
+    lines.textContent = lastLines.join('\n')
+  }
+  const button = (label: string, run: () => void) => {
+    const b = document.createElement('button')
+    b.textContent = label
+    Object.assign(b.style, { flex: '1', height: '36px', background: '#333', color: '#fff', border: '1px solid #777', font: 'inherit' })
+    b.addEventListener('click', () => {
+      try {
+        run()
+        out.log(`test ${label}: ran`)
+      } catch (e) {
+        out.log(`test ${label}: threw ${String(e)}`)
+      }
+    })
+    row.append(b)
+  }
+  const out: Debug = {
+    log: (line) => {
+      lastLines.unshift(`${Math.round(now())} ${line}`)
+      lastLines.length = Math.min(lastLines.length, 12)
+      render()
+    },
+    count: () => {
+      toggles++
+      render()
+    },
+  }
+  button('lib', () => void haptics().trigger([{ duration: 40, intensity: 1 }]))
+  button('switch', () => {
+    const l = document.createElement('label')
+    l.style.display = 'none'
+    const i = document.createElement('input')
+    i.type = 'checkbox'
+    i.setAttribute('switch', '')
+    i.addEventListener('change', () => out.count())
+    l.append(i)
+    document.body.append(l)
+    l.click()
+    l.remove()
+  })
+  button('vibrate', () => out.log(`vibrate -> ${String(navigator.vibrate?.(40))}`))
+  box.append(head, row, lines)
+  const mount = () => document.body.append(box)
+  if (document.body) mount()
+  else window.addEventListener('DOMContentLoaded', mount, { once: true })
+  render()
+  return out
+}
+debug = debugPanel()
+
 /** The hidden switch the library clicks on iOS: kept out of the layout, focus, the accessibility tree and the page's events. */
 const harden = (label: HTMLLabelElement) => {
   if (label.dataset.ffHaptics != null) return
@@ -149,6 +227,7 @@ const harden = (label: HTMLLabelElement) => {
   // Its clicks and the switch's change stop here, short of the document, so nothing listening there hears a phantom tap.
   const stop = (e: Event) => e.stopPropagation()
   for (const t of ['click', 'change', 'input']) label.addEventListener(t, stop)
+  label.addEventListener('change', () => debug?.count())
 }
 
 const haptics = () => {
@@ -176,17 +255,18 @@ export type PlayOptions = {
 
 /** Plays a haptic if haptics are on, this is a touch screen, and a touch just caused it. True if it played. */
 const play = (name: HapticName, opts?: PlayOptions) => {
-  if (!setting || !coarse()) return false
+  if (!setting) return trace(name, 'off'), false
+  if (!coarse()) return trace(name, 'fine pointer'), false
   const t = now()
-  if (!intended(t, opts?.late ? OUTCOME_MS : INTENT_MS)) return false
+  if (!intended(t, opts?.late ? OUTCOME_MS : INTENT_MS)) return trace(name, 'no touch'), false
   const { rank } = HAPTICS[name]
   const pattern = patternOf(name)
   // A burst (a primitive and its caller both answering one tap, two changes in one frame) plays once: the first, or
   // a heavier one that follows it. Nothing lighter interrupts a pattern still playing.
-  if (t - lastAt < GAP_MS && rank <= lastRank) return false
-  if (t < busyUntil && rank < lastRank) return false
+  if (t - lastAt < GAP_MS && rank <= lastRank) return trace(name, 'burst'), false
+  if (t < busyUntil && rank < lastRank) return trace(name, 'busy'), false
   if (name === 'column') {
-    if (t - lastColumnAt < COLUMN_GAP_MS) return false
+    if (t - lastColumnAt < COLUMN_GAP_MS) return trace(name, 'column gap'), false
     lastColumnAt = t
   }
   lastAt = t
@@ -196,9 +276,11 @@ const play = (name: HapticName, opts?: PlayOptions) => {
     void haptics()
       .trigger(pattern)
       ?.catch(() => {})
-  } catch {
+  } catch (e) {
     // A browser that refuses (no activation yet, a blocked frame): nothing to feel, nothing to report.
+    return trace(name, `threw ${String(e)}`), false
   }
+  trace(name, WebHaptics.isSupported === true ? 'played (vibrate)' : 'played (switch)')
   return true
 }
 
