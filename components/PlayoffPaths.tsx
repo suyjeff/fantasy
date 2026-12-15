@@ -98,7 +98,6 @@ const Bracket = ({ p, certain }: { p: Paths; certain: (r: number) => boolean }) 
             </div>
           </li>
         </ol>
-        <div className="mt-2 text-right font-mono text-[10px] uppercase tracking-[0.06em] text-ff-muted">Right: your chance to reach each round</div>
       </div>
       <figcaption className="sr-only">
         <ol>
