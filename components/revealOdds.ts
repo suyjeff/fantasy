@@ -3,26 +3,31 @@ import type { Analysis } from '../lib/analysis'
 import type { Models } from '../lib/models'
 import { joinOdds, mergeSims, RECAP_SLICE, recapOddsRuns, type Odds, type Recap } from '../lib/recap'
 import type { SimCounts } from '../lib/forecast'
+import { hurry, runSteps, type Task } from '../lib/simRunner'
 import type { LeagueData } from '../lib/useLeagueData'
 import type { RevealSource } from './useReveal'
 
-// The reveal's playoff odds, before and after the week: thousands of simulated seasons, run a slice at a time in the
-// page's idle moments so they never hold up a frame. They start as soon as the week's recap exists (the banner's
-// load), so by the time anyone opens the reveal they are usually done; one cache per recap serves every caller.
+// The reveal's playoff odds, before and after the week: thousands of simulated seasons, run a slice at a time on the
+// page's shared work queue (lib/simRunner) so they never hold up a frame. They start ahead of time only when the reveal
+// is about to open by itself (useReveal), or when something showing it asks (prime); otherwise when it opens. One entry
+// per recap serves every caller. A run nobody waits for any more stops at its next slice, keeping the slices it has
+// done, and picks up from there if asked for again.
 
-type Entry = { value: Record<number, Odds> | null; done: Promise<Record<number, Odds>>; /** Someone is waiting: run between frames, not only when idle. */ urgent: boolean }
+type Run = { done: Promise<Record<number, Odds> | null>; task: Task; stop: AbortController; holders: number }
+type Entry = {
+  value: Record<number, Odds> | null
+  /** The slices simulated so far: before the week, and after it (unless the forecast's own seasons stand for after). */
+  before: SimCounts[]
+  after: SimCounts[]
+  steps: () => Generator<void, Record<number, Odds>>
+  run: Run | null
+}
 const cache = new WeakMap<Recap, Entry>()
 
-// In the background, a slice runs only when the page is idle. Once the reveal is open and waiting, slices run between
-// frames instead: each is a few milliseconds, so the animation keeps its frames and the odds land within a second.
-const next = (e: Entry, f: () => void) => {
-  const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }
-  if (!e.urgent && w.requestIdleCallback) w.requestIdleCallback(f, { timeout: 250 })
-  else window.setTimeout(f, e.urgent ? 0 : 16)
-}
+/** Priority among urgent work while a reveal is open and waiting on its odds: ahead of the background simulations. */
+const OPEN_PRIORITY = 2
 
-/** Start (or find) the odds for a recap. Null when the league has no season model to simulate with. */
-export const revealOdds = (source: RevealSource, data: LeagueData, analysis: Analysis, models: Models): Entry | null => {
+const entryFor = (source: RevealSource, data: LeagueData, analysis: Analysis, models: Models): Entry | null => {
   const f = models.forecast
   if (!f) return null
   const hit = cache.get(source.recap)
@@ -45,41 +50,86 @@ export const revealOdds = (source: RevealSource, data: LeagueData, analysis: Ana
   const settled = data.regularWeeks.length ? Math.max(...data.regularWeeks) : null
   const now = settled === source.recap.week ? f.sim : null
   const slices = Math.ceil(f.sims / RECAP_SLICE)
-  const before: SimCounts[] = []
-  const after: SimCounts[] = []
-  const entry = { value: null, urgent: false } as Entry
-  entry.done = new Promise((resolve) => {
-    // Each turn runs slices for about 6ms, always at least one, then waits for the next turn.
-    const step = () => {
-      const t0 = performance.now()
-      do {
+  const entry: Entry = {
+    value: null,
+    before: [],
+    after: [],
+    run: null,
+    // A slice per step, before and after in turn.
+    *steps() {
+      const { before, after } = entry
+      while (before.length < slices || (!now && after.length < slices)) {
         const k = before.length
         if (now || after.length === k) before.push(runs.before(k, RECAP_SLICE))
         else after.push(runs.after(before.length - 1, RECAP_SLICE))
-      } while ((before.length < slices || (!now && after.length < slices)) && performance.now() - t0 < 6)
-      if (before.length < slices || (!now && after.length < slices)) return next(entry, step)
-      entry.value = joinOdds(rosterIds, mergeSims(before), now ?? mergeSims(after))
-      resolve(entry.value)
-    }
-    next(entry, step)
-  })
+        yield
+      }
+      return joinOdds(rosterIds, mergeSims(before), now ?? mergeSims(after))
+    },
+  }
   cache.set(source.recap, entry)
   return entry
+}
+
+/**
+ * Start (or join) the odds for a recap: `done` resolves to them, or to null if `signal` aborts first. While anyone
+ * holds it the run goes on; once every holder has aborted it stops. `urgent` when the reveal is open and waiting.
+ * Null when the league has no season model to simulate with.
+ */
+export const revealOdds = (
+  source: RevealSource,
+  data: LeagueData,
+  analysis: Analysis,
+  models: Models,
+  opts: { urgent?: boolean; signal?: AbortSignal } = {},
+): { value: Record<number, Odds> | null; done: Promise<Record<number, Odds> | null> } | null => {
+  const e = entryFor(source, data, analysis, models)
+  if (!e) return null
+  if (e.value) return { value: e.value, done: Promise.resolve(e.value) }
+  if (opts.signal?.aborted) return { value: null, done: Promise.resolve(null) }
+  if (!e.run || e.run.stop.signal.aborted) {
+    const stop = new AbortController()
+    const { done, task } = runSteps(e.steps(), { urgent: !!opts.urgent, priority: opts.urgent ? OPEN_PRIORITY : undefined, signal: stop.signal })
+    const run: Run = { done: done.then((v) => (v ? (e.value = v) : null)), task, stop, holders: 0 }
+    e.run = run
+    void run.done.then(() => {
+      if (e.run === run) e.run = null
+    })
+  } else if (opts.urgent) hurry(e.run.task, OPEN_PRIORITY)
+  const run = e.run
+  run.holders++
+  let held = true
+  const release = () => {
+    if (!held) return
+    held = false
+    if (--run.holders <= 0 && !e.value) run.stop.abort()
+  }
+  void run.done.then(release)
+  const done = opts.signal
+    ? new Promise<Record<number, Odds> | null>((resolve) => {
+        opts.signal!.addEventListener('abort', () => {
+          release()
+          resolve(null)
+        })
+        run.done.then(resolve)
+      })
+    : run.done
+  return { value: null, done }
 }
 
 /** The odds for the reveal on screen: null until they land. */
 export const useRevealOdds = (source: RevealSource, data: LeagueData, analysis: Analysis, models: Models) => {
   const [odds, setOdds] = useState<Record<number, Odds> | null>(() => cache.get(source.recap)?.value ?? null)
   useEffect(() => {
-    const e = revealOdds(source, data, analysis, models)
+    const stop = new AbortController()
+    const e = revealOdds(source, data, analysis, models, { urgent: true, signal: stop.signal })
     if (!e) return
-    if (e.value) return setOdds(e.value)
-    e.urgent = true
-    let live = true
-    e.done.then((v) => live && setOdds(v))
-    return () => {
-      live = false
+    if (e.value) {
+      setOdds(e.value)
+      return
     }
+    e.done.then((v) => v && !stop.signal.aborted && setOdds(v))
+    return () => stop.abort()
   }, [source, data, analysis, models])
   return odds
 }

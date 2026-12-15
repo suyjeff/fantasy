@@ -48,6 +48,8 @@ export type SleeperLeague = {
     [k: string]: unknown
   }
   previous_league_id?: string | null
+  /** The league's own draft (its latest, as a rule): what the draft board's picks are read from. */
+  draft_id?: string | null
   avatar?: string | null
 }
 

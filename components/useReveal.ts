@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Analysis } from '../lib/analysis'
 import type { Models } from '../lib/models'
 import { hasMedianGame, type PowerWeights } from '../lib/power'
-import { buildRecap, dropsLabel, revealSeenKey, revealStale, revealState, weeksBefore, type Recap } from '../lib/recap'
+import { buildRecap, dropsLabel, revealGate, revealSeenKey, revealStale, revealState, weeksBefore, type Recap } from '../lib/recap'
+import { modelKey } from '../lib/leagueMerge'
 import type { SleeperMatchup } from '../lib/types'
 import type { LeagueData } from '../lib/useLeagueData'
 import { revealOdds } from './revealOdds'
@@ -49,8 +50,9 @@ const strengthGoingInto = (data: LeagueData, analysis: Analysis, model: ModelCon
 // without revaluing anyone.
 const strengthCache = new WeakMap<LeagueData, Map<string, { teams: Analysis['teams']; value: Record<number, number> | null }>>()
 const strengthBefore = (data: LeagueData, analysis: Analysis, model: ModelConfig, week: number) => {
-  const byKey = strengthCache.get(data) ?? new Map()
-  strengthCache.set(data, byKey)
+  // By model key: a patch of the league (lib/leagueMerge) changes nothing this reads.
+  const byKey = strengthCache.get(modelKey(data)) ?? new Map()
+  strengthCache.set(modelKey(data), byKey)
   const key = `${week}:${model.benchFactor}:${model.halfLife}:${model.riskAversion}`
   const hit = byKey.get(key)
   if (hit && hit.teams === analysis.teams) return hit.value
@@ -154,44 +156,102 @@ export const useReveal = ({
   /** A shared link asking for a week (or the latest); `finish` is called once it is used, with a note if it could not be. */
   deep?: { week: number | 'latest'; finish: (note?: string) => void } | null
 }) => {
-  // The page's own clock moves rarely: every five minutes (a week can start between reloads) and once at the gate
-  // (below), so the whole page does not re-render on a countdown's beat.
-  const now = useNow(5 * 60_000)
-  const [gateTick, setGateTick] = useState(0)
-  const state = useMemo(() => {
-    if (!data) return { revealed: null, pending: null }
-    return revealState({
-      regularWeeks: data.regularWeeks,
-      matchupsByWeek: data.matchupsByWeek,
-      games: data.schedule?.games,
-      week: data.state.week,
-      playoffStart: playoffStartOf(data),
-      current: data.league.season === data.state.season && data.state.season_type === 'regular',
-      now: Math.max(now, gateTick),
-    })
-  }, [data, now, gateTick])
+  // The page's own clock: what the reveal shows moves only when a week's gate passes, so the clock is read again only
+  // then (one timer, for the next gate or a half-hourly re-check) and when the tab comes back into view, and it moves (re-rendering the page) only
+  // when what it reads changes. A tab return with nothing new draws nothing.
+  const [clock, setClock] = useState(() => Date.now())
+  const read = useCallback(
+    (now: number) =>
+      data
+        ? revealState({
+            regularWeeks: data.regularWeeks,
+            matchupsByWeek: data.matchupsByWeek,
+            games: data.schedule?.games,
+            week: data.state.week,
+            playoffStart: playoffStartOf(data),
+            current: data.league.season === data.state.season && data.state.season_type === 'regular',
+            now,
+          })
+        : { revealed: null, pending: null },
+    [data],
+  )
+  const state = useMemo(() => read(clock), [read, clock])
+  const latest = useRef(state)
+  latest.current = state
+  useEffect(() => {
+    if (!data) return
+    let id = 0
+    const check = () => {
+      const t = Date.now()
+      if (!sameReveal(read(t), latest.current)) setClock(t)
+    }
+    const arm = () => {
+      window.clearTimeout(id)
+      if (document.visibilityState === 'hidden') return
+      // The next gate, or a coarse re-check: a week also turns final by the calendar (a game the cached schedule still
+      // has in progress a day after its date, lib/recap weekFinal), which is no gate instant. A re-check that finds
+      // nothing new sets no state.
+      const gate = nextGate(data.schedule?.games, Date.now())
+      const wait = Math.min(gate == null ? Infinity : gate - Date.now() + 500, RECHECK_MS)
+      id = window.setTimeout(() => {
+        check()
+        arm()
+      }, Math.max(0, wait))
+    }
+    const wake = () => {
+      if (document.visibilityState !== 'visible') return window.clearTimeout(id)
+      check()
+      arm()
+    }
+    // A gate may have passed between the first read and now (the league took a while to load).
+    check()
+    arm()
+    document.addEventListener('visibilitychange', wake)
+    return () => {
+      window.clearTimeout(id)
+      document.removeEventListener('visibilitychange', wake)
+    }
+  }, [data, read])
   const week = state.revealed
   const pendingWeek = state.pending?.week ?? null
   const pendingGate = state.pending?.gate.getTime() ?? null
   const pending = useMemo(() => (pendingWeek != null && pendingGate != null ? { week: pendingWeek, gate: new Date(pendingGate) } : null), [pendingWeek, pendingGate])
 
-  // Wake exactly when the pending week unlocks, so it opens at 6 AM ET without waiting for the next five-minute read.
-  useEffect(() => {
-    if (pendingGate == null) return
-    const wait = pendingGate - Date.now() + 500
-    if (wait <= 0 || wait > 2 ** 31 - 1) return
-    const id = window.setTimeout(() => setGateTick(Date.now()), wait)
-    return () => window.clearTimeout(id)
-  }, [pendingGate])
+  // Keyed on the league's model key: a patch (new trending adds, points in the week being played) changes nothing the
+  // recap reads, so the recap, and the odds cached on it, stay.
+  const mk = data ? modelKey(data) : null
+  // The matchups too: a patch can move points in a week still being played, and the recap reads that week's scores.
+  // A trending-only patch keeps the same matchups object.
+  const mbw = data?.matchupsByWeek
+  const source = useMemo(() => (data && analysis && models && prefs && week != null ? recapSource(data, analysis, models, prefs, week) : null), [mk, mbw, analysis, models, prefs, week]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const source = useMemo(() => (data && analysis && models && prefs && week != null ? recapSource(data, analysis, models, prefs, week) : null), [data, analysis, models, prefs, week])
+  const leagueId = data?.league.league_id
+  const season = data?.league.season
+  // Whether this week's reveal is due to be shown: not yet seen (it opens by itself), or still within its window (the
+  // banner and card offer it until the next week kicks off). Only then are its odds worked out ahead of time; an old
+  // week's are worked out when it opens, or when something showing it asks (prime).
+  // Read once per recap: opening it marks it seen, and that must not stop the odds it is about to show.
+  const due = useMemo(
+    () => !!(source && leagueId && season && week != null && data && data.league.season === data.state.season && (!readSeen(revealSeenKey(leagueId, season, week)) || !staleNow(data, week))),
+    [source], // eslint-disable-line react-hooks/exhaustive-deps
+  )
 
-  // Start the reveal's playoff simulation in idle time once the page has settled, so it is ready before it opens.
+  // Ahead of time, in the page's idle moments on the shared work queue, once the page has settled; stopped when the
+  // week (or the league) changes.
+  const [primed, setPrimed] = useState<Recap | null>(null)
   useEffect(() => {
-    if (!source || !data || !analysis || !models) return
-    const id = window.setTimeout(() => revealOdds(source, data, analysis, models), 1500)
-    return () => window.clearTimeout(id)
-  }, [source, data, analysis, models])
+    if (!source || !data || !analysis || !models || !(due || primed === source.recap)) return
+    const stop = new AbortController()
+    const id = window.setTimeout(() => revealOdds(source, data, analysis, models, { signal: stop.signal }), 1500)
+    return () => {
+      window.clearTimeout(id)
+      stop.abort()
+    }
+  }, [source, due, primed]) // eslint-disable-line react-hooks/exhaustive-deps
+  /** Work the odds out ahead of time: for a banner or card that shows this week's reveal and may be opened. */
+  const prime = useCallback(() => {
+    if (source) setPrimed(source.recap)
+  }, [source])
 
   const [open, setOpen] = useState<RevealOpen | null>(null)
   // An earlier week asked for by a shared link, replayed in place of the latest while it is open.
@@ -204,10 +264,7 @@ export const useReveal = ({
     setOpen(null)
     setReplayWeek(null)
   }, [])
-  const replaySource = useMemo(() => (data && analysis && models && prefs && replayWeek != null ? recapSource(data, analysis, models, prefs, replayWeek) : null), [data, analysis, models, prefs, replayWeek])
-
-  const leagueId = data?.league.league_id
-  const season = data?.league.season
+  const replaySource = useMemo(() => (data && analysis && models && prefs && replayWeek != null ? recapSource(data, analysis, models, prefs, replayWeek) : null), [mk, mbw, analysis, models, prefs, replayWeek]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // A shared link (`?league=…&reveal=<week>`, or `?reveal=1` for the latest): replay that week once it has unlocked, and
   // say so when it has not. The league was already chosen (useDeepLink) and the tour and onboarding have had the screen.
@@ -247,7 +304,29 @@ export const useReveal = ({
 
   // What the open reveal shows: the replayed week when a link asked for one, else the latest.
   const view = replaySource ?? source
-  return { week, source, view, pending, open, show, close }
+  return { week, source, view, pending, open, show, close, prime }
+}
+
+const staleNow = (data: LeagueData, week: number) => {
+  const stale = revealStale(data.schedule?.games, week)
+  return !!stale && Date.now() >= stale.getTime()
+}
+
+/** How often the reveal's state is read again between gates, ms. */
+const RECHECK_MS = 30 * 60_000
+
+/** Two reads of the reveal's state say the same thing. */
+const sameReveal = (a: ReturnType<typeof revealState>, b: ReturnType<typeof revealState>) =>
+  a.revealed === b.revealed && a.pending?.week === b.pending?.week && a.pending?.gate.getTime() === b.pending?.gate.getTime()
+
+/** The next instant after `now` that a week's reveal unlocks: the only time revealState's answer can move by itself. */
+const nextGate = (games: Parameters<typeof revealGate>[0], now: number) => {
+  let next: number | null = null
+  for (const w of new Set((games ?? []).map((g) => g.week))) {
+    const g = revealGate(games, w)?.getTime()
+    if (g != null && g > now && (next == null || g < next)) next = g
+  }
+  return next
 }
 
 export type RevealApi = ReturnType<typeof useReveal>

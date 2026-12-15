@@ -18,6 +18,18 @@ export const subscribeColumnEnter = (fn: ColumnListener) => {
   }
 }
 
+/** A node that is, or holds, a data column's head or a first-column cell. */
+const carries = (n: Node) => n instanceof Element && (n.matches('[data-col], .ff-stick') || !!n.querySelector('[data-col], .ff-stick'))
+/** Whether a mutation can change the first column's width or the heads in the table. */
+const matters = (r: MutationRecord) => {
+  const at = r.target instanceof Element ? r.target : r.target.parentElement
+  if (at?.closest('.ff-stick')) return true
+  if (r.type !== 'childList') return false
+  for (const n of r.addedNodes) if (carries(n)) return true
+  for (const n of r.removedNodes) if (carries(n)) return true
+  return false
+}
+
 /** Whether the browser drives the column's width off the scroll itself (styles/fantasy.css, .ff-stick-scroll). */
 const scrollDriven = () => typeof CSS !== 'undefined' && !!CSS.supports?.('animation-timeline: scroll()')
 
@@ -136,9 +148,12 @@ export const StickyScroll = ({
     ro.observe(el)
     if (el.firstElementChild) ro.observe(el.firstElementChild)
     // Rows and heads that change without changing the table's size (a new week's columns, a renamed team): measured
-    // again once a frame at most, which also picks up heads mounted since.
-    const mo = new MutationObserver(() => {
-      if (!pending) pending = requestAnimationFrame(() => ((pending = 0), measure()))
+    // again once a frame at most, which also picks up heads mounted since. Only a change that can move the first
+    // column or the set of heads counts: text in the data cells (live scores, ticking every few seconds in every
+    // table) is let go without a layout read.
+    const mo = new MutationObserver((records) => {
+      if (pending || !records.some(matters)) return
+      pending = requestAnimationFrame(() => ((pending = 0), measure()))
     })
     mo.observe(el, { childList: true, subtree: true, characterData: true })
     return () => {

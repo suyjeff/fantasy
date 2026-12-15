@@ -754,7 +754,12 @@ const makeDealScorer = (
  * week, and only those exact numbers are reported or filtered on. Uneven deals
  * cost the side taking more bodies its least useful player, and say who.
  */
-export const findTrades = (input: TradeSearchInput): TradeIdea[] => {
+/**
+ * The trade search as steps (findTrades runs it through): it yields between pieces of work (a partner's seeds, each
+ * parent grown, each deal priced exactly), so a caller can spread it over turns of the main thread (lib/simRunner
+ * runSteps) and stop it when its answer is no longer wanted. The answer is the same however it is run.
+ */
+export function* findTradesSteps(input: TradeSearchInput): Generator<void, TradeIdea[]> {
   const cfg = { ...DEFAULT_TRADE_CONFIG, ...(input.config ?? {}) }
   const { slots, players, horizon, pts, me, others, capacity, tradeMarket: market } = input
   const floor = input.floor ?? {}
@@ -849,6 +854,7 @@ export const findTrades = (input: TradeSearchInput): TradeIdea[] => {
     let beam: State[] = []
     for (const get of targets) for (const give of mine) beam.push(evaluate([give], [get]))
     beam = diverseTop(beam, cfg.beamWidth, 0)
+    yield
 
     // Growth: one player at a time, on either side, only when it helps.
     for (let size = 3; size <= cfg.maxPlayers && beam.length; size++) {
@@ -870,6 +876,7 @@ export const findTrades = (input: TradeSearchInput): TradeIdea[] => {
             next.push(s)
           }
         }
+        yield
       }
       beam = diverseTop(next, cfg.beamWidth, 3)
     }
@@ -882,6 +889,7 @@ export const findTrades = (input: TradeSearchInput): TradeIdea[] => {
       else if (idea.theirGain < cfg.minTheirGain) funnel.rejectedTheirGain++
       else if (idea.weeks >= 3 && idea.weeksBetter < cfg.minWeeksBetter) funnel.rejectedBye++
       else ideas.push(idea)
+      yield
     }
   }
   funnel.kept = ideas.length
@@ -936,9 +944,21 @@ export const findTrades = (input: TradeSearchInput): TradeIdea[] => {
   for (const idea of chosen) {
     const them = others.find((t) => t.rosterId === idea.partnerId)
     if (them) idea.fills = scorer.fillsFor(them, idea)
+    yield
   }
   return chosen
 }
+
+/** Run a generator of work to the end, at once. */
+export const drain = <T>(gen: Generator<unknown, T>): T => {
+  for (;;) {
+    const r = gen.next()
+    if (r.done) return r.value
+  }
+}
+
+/** The trade search, at once (findTradesSteps run to the end). */
+export const findTrades = (input: TradeSearchInput): TradeIdea[] => drain(findTradesSteps(input))
 
 /**
  * Price one hand-built deal with the same week-by-week math the search uses.

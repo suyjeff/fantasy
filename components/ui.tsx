@@ -303,12 +303,26 @@ export const PageHeader = ({
 /** Picks a page; `replace` swaps the history entry instead of adding one. */
 export type PageChange<K extends string = string> = (k: K, opts?: { replace?: boolean }) => void
 
-export type TabItem<K extends string> = { key: K; label: string; count?: number | null; /** A small tag after the label for a state worth seeing from the tab strip, e.g. "2 swaps". */ mark?: string }
+export type TabItem<K extends string> = {
+  key: K
+  label: string
+  /** 'pending': a count on its way, held at two digits' width so the strip does not move when it lands. */
+  count?: number | 'pending' | null
+  /** A small tag after the label for a state worth seeing from the tab strip, e.g. "2 swaps". */ mark?: string
+}
+
+/** A count still being worked out: two digits' room, blinking, so the number that replaces it moves nothing. */
+export const PendingCount = () => (
+  <span aria-hidden className="relative inline-block">
+    <span className="invisible">00</span>
+    <span className="ff-pulse absolute inset-0 text-center">··</span>
+  </span>
+)
 
 const tabLabel = (t: TabItem<string>) => (
   <>
     {t.label}
-    {t.count != null && <span className="num ml-1.5 text-[10.5px] text-ff-muted">{t.count}</span>}
+    {t.count != null && <span className="num ml-1.5 text-[10.5px] text-ff-muted">{t.count === 'pending' ? <PendingCount /> : t.count}</span>}
     {t.mark && <span className="ml-1.5 bg-ff-accent/10 px-1 py-px align-[1px] font-mono text-[9.5px] text-ff-accent">{t.mark}</span>}
   </>
 )

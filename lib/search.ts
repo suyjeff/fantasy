@@ -1,9 +1,12 @@
 // One trade search per analysis and config, shared by every view that wants it.
-// The search takes a few hundred milliseconds; the dashboard widget and the
-// Trades page asking for the same thing should pay for it once.
+// The search takes a few hundred milliseconds (several times that on a slow phone); the dashboard widget and the
+// Trades page asking for the same thing should pay for it once. It runs in steps on the page's shared work queue
+// (lib/simRunner), a few milliseconds a turn, so the page keeps drawing while it goes (searchTradesAsync); a caller
+// that cannot wait (a sheet's deals, the assistant) runs what is left of it at once (searchTrades).
 
 import type { Analysis } from './analysis'
-import { DEFAULT_TRADE_CONFIG, findTargets, findTrades, SUGGESTED_TRADE_CONFIG, type TradeConfig, type TradeIdea, type TradeTarget } from './trades'
+import { DEFAULT_TRADE_CONFIG, findTargets, findTradesSteps, SUGGESTED_TRADE_CONFIG, type TradeConfig, type TradeIdea, type TradeTarget } from './trades'
+import { hurry, runSteps, type Task } from './simRunner'
 import { targetPackages } from './tradeFor'
 import { formFactors } from './momentum'
 import { roomPrices } from './consensus'
@@ -36,7 +39,7 @@ export const tradeBase = (data: LeagueData, analysis: Analysis, rosterId: number
   }
 }
 
-type Searched = { ideas: TradeIdea[]; ms: number }
+export type Searched = { ideas: TradeIdea[]; ms: number }
 
 /** The full effective config and its key, so callers that spell out a default share the entry. */
 const configKey = (config: Partial<TradeConfig>) => {
@@ -45,26 +48,139 @@ const configKey = (config: Partial<TradeConfig>) => {
 }
 const DEFAULT_KEY = configKey({})
 
+const clock = () => (typeof performance !== 'undefined' ? performance.now() : Date.now())
+
 /**
- * The trade search for this analysis and config, run once and shared. `cachedOnly` answers only from what has been
- * run already (undefined when it has not), so a view can tell whether it must wait.
+ * A search under way: its steps (shared by the queue and by a caller that finishes it at once), how long they have
+ * taken, and its answer once there is one. An error is kept as the answer, so every reader sees it.
  */
-export function searchTrades(data: LeagueData, analysis: Analysis, config: Partial<TradeConfig> | undefined, opts: { cachedOnly: true }): Searched | undefined
-export function searchTrades(data: LeagueData, analysis: Analysis, config?: Partial<TradeConfig>, opts?: { cachedOnly?: false }): Searched
-export function searchTrades(data: LeagueData, analysis: Analysis, config: Partial<TradeConfig> = {}, opts: { cachedOnly?: boolean } = {}): Searched | undefined {
+type Running = {
+  gen: Generator<void, TradeIdea[]>
+  ms: number
+  out: Searched | null
+  error: unknown
+  run: { done: Promise<Searched | null>; task: Task; stop: AbortController; waiting: number } | null
+}
+const running = new WeakMap<Record<string, number>, Map<string, Running>>()
+
+/** The search for this analysis and config: already answered, under way, or newly set up (not yet started). */
+const entryFor = (data: LeagueData, analysis: Analysis, config: Partial<TradeConfig>) => {
   const { full, key } = Object.keys(config).length ? configKey(config) : DEFAULT_KEY
   let byConfig = cache.get(analysis.market)
   if (!byConfig) cache.set(analysis.market, (byConfig = new Map()))
   const hit = byConfig.get(key)
-  if (hit || opts.cachedOnly) return hit
-  const base = tradeBase(data, analysis)
-  if (!base) return { ideas: [] as TradeIdea[], ms: 0 }
-  const others = analysis.teams.filter((t) => t.rosterId !== analysis.myRosterId).map((t) => ({ rosterId: t.rosterId, players: t.players }))
-  const t0 = typeof performance !== 'undefined' ? performance.now() : Date.now()
-  const ideas = findTrades({ ...base, others, config: full })
-  const out = { ideas, ms: (typeof performance !== 'undefined' ? performance.now() : Date.now()) - t0 }
-  byConfig.set(key, out)
-  return out
+  if (hit) return { hit, key, byConfig }
+  let live = running.get(analysis.market)
+  if (!live) running.set(analysis.market, (live = new Map()))
+  let e = live.get(key)
+  if (!e) {
+    const base = tradeBase(data, analysis)
+    const others = analysis.teams.filter((t) => t.rosterId !== analysis.myRosterId).map((t) => ({ rosterId: t.rosterId, players: t.players }))
+    const gen = base ? findTradesSteps({ ...base, others, config: full }) : (function* () { return [] as TradeIdea[] })()
+    e = { gen, ms: 0, out: null, error: null, run: null }
+    live.set(key, e)
+  }
+  return { entry: e, key, byConfig, live }
+}
+
+/** Take one step of a search, or all of them (`all`); true once it has its answer (or failed). */
+const advance = (e: Running, all: boolean, settle: () => void) => {
+  if (e.out || e.error) return true
+  const t0 = clock()
+  try {
+    for (;;) {
+      const r = e.gen.next()
+      if (r.done) {
+        e.out = { ideas: r.value, ms: e.ms + clock() - t0 }
+        break
+      }
+      if (!all) {
+        e.ms += clock() - t0
+        return false
+      }
+    }
+  } catch (err) {
+    e.error = err ?? new Error('Trade search failed')
+  }
+  settle()
+  return true
+}
+
+/**
+ * The trade search for this analysis and config, run once and shared. `cachedOnly` answers only from what has been
+ * run already (undefined when it has not), so a view can tell whether it must wait. Without it the search is run to
+ * its end at once: what a background run has done already counts. Throws what the search threw.
+ */
+export function searchTrades(data: LeagueData, analysis: Analysis, config: Partial<TradeConfig> | undefined, opts: { cachedOnly: true }): Searched | undefined
+export function searchTrades(data: LeagueData, analysis: Analysis, config?: Partial<TradeConfig>, opts?: { cachedOnly?: false }): Searched
+export function searchTrades(data: LeagueData, analysis: Analysis, config: Partial<TradeConfig> = {}, opts: { cachedOnly?: boolean } = {}): Searched | undefined {
+  if (opts.cachedOnly) {
+    const { key } = Object.keys(config).length ? configKey(config) : DEFAULT_KEY
+    return cache.get(analysis.market)?.get(key)
+  }
+  const r = entryFor(data, analysis, config)
+  if (r.hit) return r.hit
+  const e = r.entry!
+  advance(e, true, () => settle(e, r.key, r.byConfig, r.live!))
+  if (e.error) throw e.error
+  return e.out!
+}
+
+const settle = (e: Running, key: string, byConfig: Map<string, Searched>, live: Map<string, Running>) => {
+  if (e.out) byConfig.set(key, e.out)
+  if (live.get(key) === e) live.delete(key)
+}
+
+/**
+ * The trade search run in steps on the shared work queue (lib/simRunner), joined by every caller that asks for the
+ * same analysis and config. `urgent` when someone is looking at the answer: steps then run between frames, not only
+ * in idle moments. Resolves to the answer, or null if `signal` was aborted first; a search no caller waits for any
+ * more stops at its next step (and starts again where it was if asked for again). Rejects with what the search threw.
+ */
+export const searchTradesAsync = (
+  data: LeagueData,
+  analysis: Analysis,
+  config: Partial<TradeConfig> = {},
+  opts: { urgent?: boolean; signal?: AbortSignal } = {},
+): Promise<Searched | null> => {
+  const r = entryFor(data, analysis, config)
+  if (r.hit) return Promise.resolve(r.hit)
+  const e = r.entry!
+  if (e.error) return Promise.reject(e.error)
+  if (opts.signal?.aborted) return Promise.resolve(null)
+  // A run every caller has left is on its way out of the queue: a new caller starts it again from where it stopped.
+  if (!e.run || e.run.stop.signal.aborted) {
+    const stop = new AbortController()
+    const steps = function* (): Generator<void, Searched | null> {
+      while (!advance(e, false, () => settle(e, r.key, r.byConfig, r.live!))) yield
+      return e.out
+    }
+    const { done, task } = runSteps(steps(), { urgent: !!opts.urgent, signal: stop.signal })
+    e.run = { done, task, stop, waiting: 0 }
+    // Dropped (no one waiting) or over: the next ask queues it again from where it stopped.
+    void done.then(() => {
+      if (e.run?.task === task) e.run = null
+    })
+  } else if (opts.urgent) hurry(e.run.task)
+  const run = e.run
+  run.waiting++
+  return new Promise<Searched | null>((resolve, reject) => {
+    let left = false
+    const leave = () => {
+      if (left) return
+      left = true
+      if (--run.waiting <= 0 && !e.out && !e.error) run.stop.abort()
+    }
+    opts.signal?.addEventListener('abort', () => {
+      leave()
+      resolve(null)
+    })
+    run.done.then(() => {
+      leave()
+      if (e.error) reject(e.error)
+      else resolve(e.out)
+    })
+  })
 }
 
 // Deals for one player, per analysis: the sheet that offers them can be opened, closed and opened again for free.

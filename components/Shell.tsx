@@ -1,11 +1,19 @@
-import React, { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import Head from 'next/head'
 import { MONKE } from './brand'
-import Tour, { TOUR } from './Tour'
+import dynamic from 'next/dynamic'
+import { TOUR } from './tourSteps'
+import { fallback, retryOnce } from './lazyLoad'
 import { ChevronIcon, CloseIcon, GearIcon, PanelIcon, ReloadIcon, Sparkle } from './icons'
 import SwipeSheet, { type SwipeSheetHandle } from './SwipeSheet'
 import { lockScroll, scrollPage } from './scrollLock'
 import { Avatar, Dropdown, PhoneBarActionsContext, PhoneBarContext, byKeyboard, cx, motionMs, motionToken, reducedMotion, shortcutLabel, usePhone, type PhoneBarSlot } from './ui'
+
+/** The tour runs on a first visit and when asked for: its own chunk, with its diagrams, fetched in idle time once
+ *  the league is up (preloadTour, pages/index). */
+const loadTour = retryOnce(() => import('./Tour'))
+export const preloadTour = () => loadTour().catch(() => {})
+const Tour = dynamic(loadTour, { loading: fallback() })
 
 export const SECTION_KEYS = ['dash', 'slate', 'trades', 'me', 'waivers', 'teams', 'playoffs', 'players', 'monke', 'model', 'gm'] as const
 export type SectionKey = (typeof SECTION_KEYS)[number]
@@ -493,6 +501,8 @@ const Shell = (props: ShellProps) => {
   const drawerSheet = useRef<SwipeSheetHandle>(null)
   // Closing slides the drawer away first; it unmounts once it is off screen.
   const closeDrawer = () => (drawerSheet.current ? drawerSheet.current.dismiss() : setDrawer(false))
+  // The same function every render, for the drawer's cards (memoized, components/playoffs/SideCards).
+  const closeDrawerSteady = useCallback(() => (drawerSheet.current ? drawerSheet.current.dismiss() : setDrawer(false)), [])
 
   // A rightward drag on the phone's top bar brings the drawer in under the finger (pullDrawer); `held` while it does.
   const topBar = useRef<HTMLElement>(null)
@@ -708,7 +718,7 @@ const Shell = (props: ShellProps) => {
             // landscape it widens by the left inset so the rows keep their width, as the desktop sidebar does.
             panelClassName="ff-drawer h-full select-none w-[calc(86vw+env(safe-area-inset-left,0px))] max-w-[calc(320px+env(safe-area-inset-left,0px))] shrink-0 border-r border-ff-line bg-ff-panel pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pt-[env(safe-area-inset-top)]"
           >
-            <SidebarBody {...props} onNavigate={navigate} onClose={closeDrawer} />
+            <SidebarBody {...props} onNavigate={navigate} onClose={closeDrawerSteady} />
           </SwipeSheet>
         </div>
       )}

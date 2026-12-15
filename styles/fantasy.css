@@ -2016,8 +2016,9 @@ html[data-ff-density="comfortable"] .ff .gap-3:not([class*=":gap-"]) { gap: 16px
   }
 }
 
-/* Line art: ink and gold strokes; square nodes. */
-.ff .ff-rv-art :is(.ff-rv-ink, .ff-rv-gold) {
+/* Line art: ink, accent, construction and gold strokes; square nodes. The tone classes are built from a name
+   (components/RevealArt, `ff-rv-${tone}`), so no search for the literal class finds them: keep these. */
+.ff .ff-rv-art :is(.ff-rv-ink, .ff-rv-hot, .ff-rv-cons, .ff-rv-gold) {
   fill: none;
   stroke-width: 1.25;
   stroke-linecap: round;
@@ -2026,8 +2027,21 @@ html[data-ff-density="comfortable"] .ff .gap-3:not([class*=":gap-"]) { gap: 16px
 .ff .ff-rv-art .ff-rv-ink {
   stroke: rgb(var(--ff-text));
 }
+.ff .ff-rv-art .ff-rv-hot {
+  stroke: rgb(var(--ff-accent));
+}
+.ff .ff-rv-art .ff-rv-cons {
+  stroke: rgb(var(--ff-line2));
+  stroke-width: 1;
+}
 .ff .ff-rv-art .ff-rv-gold {
   stroke: rgb(var(--ff-gold));
+}
+.ff .ff-rv-art .ff-rv-mute {
+  fill: none;
+  stroke: rgb(var(--ff-muted));
+  stroke-width: 1;
+  stroke-linecap: round;
 }
 .ff .ff-rv-art .ff-rv-node {
   fill: rgb(var(--ff-text2));

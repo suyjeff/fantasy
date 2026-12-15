@@ -1,4 +1,4 @@
-import React, { useMemo, type ReactNode } from 'react'
+import React, { useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { analyze, withWeights, type Analysis } from '../../lib/analysis'
 import { AVAILABILITY_PRIOR_GAMES, BASE_AVAILABILITY, HEALTHY_DECAY, NEXT_MAN_SHARE, SKILL_POSITIONS, STATUS_PLAY, TRANSFER, playProbability } from '../../lib/context'
 import { starterDemand } from '../../lib/lineup'
@@ -65,9 +65,15 @@ const Param = ({
   format = (v) => String(v),
   hint,
   className,
+  onRelease = false,
 }: {
   /** The setting's key in the model config; it names the control for its caller only. */
   name: string
+  /**
+   * Apply on release rather than on every step: a drag shows its value as it goes and sets it once let go (each arrow
+   * key still sets it at once). For settings that redo the whole forecast, the season simulation included.
+   */
+  onRelease?: boolean
   label: string
   value: number
   def: number
@@ -79,6 +85,43 @@ const Param = ({
   hint?: ReactNode
   className?: string
 }) => {
+  // The value under the thumb while a drag is held, set when it is let go. Let go is the input's change event, or
+  // the pointer lifting, cancelled or focus leaving (a drag that ends where it began fires no change): each settles
+  // the draft, and sets the value only if it moved. A new value from outside (reset, Reset all) drops any draft.
+  const [draft, setDraft] = useState<number | null>(null)
+  const [was, setWas] = useState(value)
+  if (was !== value) {
+    setWas(value)
+    if (draft != null) setDraft(null)
+  }
+  const input = useRef<HTMLInputElement>(null)
+  const commit = useRef(onChange)
+  commit.current = onChange
+  const current = useRef(value)
+  current.current = value
+  useEffect(() => {
+    const el = input.current
+    if (!el || !onRelease) return
+    const done = () => {
+      setDraft(null)
+      const v = Number(el.value)
+      if (v !== current.current) {
+        current.current = v
+        commit.current(v)
+      }
+    }
+    const events = ['change', 'pointerup', 'pointercancel', 'blur'] as const
+    for (const t of events) el.addEventListener(t, done)
+    // A drag let go outside the input (no implicit capture) still ends it.
+    const down = () => window.addEventListener('pointerup', done, { once: true })
+    el.addEventListener('pointerdown', down)
+    return () => {
+      for (const t of events) el.removeEventListener(t, done)
+      el.removeEventListener('pointerdown', down)
+      window.removeEventListener('pointerup', done)
+    }
+  }, [onRelease])
+  value = draft ?? value
   const changed = !near(value, def, step / 2)
   const at = (v: number) => (v - min) / (max - min || 1)
   // A 14px thumb travels 14px less than the track; keep the tick under its centre.
@@ -105,7 +148,8 @@ const Param = ({
           max={max}
           step={step}
           value={value}
-          onChange={(e) => onChange(Number(e.target.value))}
+          ref={input}
+          onChange={(e) => (onRelease ? setDraft(Number(e.target.value)) : onChange(Number(e.target.value)))}
           className="ff-range relative w-full"
           style={{ ['--fill' as string]: `${at(value) * 100}%` }}
         />
@@ -188,11 +232,14 @@ const ModelView = ({ mode, data, analysis, sub, onSub, model, setModel, weights,
 
   // The same league run at the defaults, so every readout can show what your settings moved.
   // Weights alone only re-rank, so that case skips the full re-analysis.
-  const modelChanged = changed.some((k) => !k.startsWith('w.'))
-  const baseline = useMemo(
-    () => (!changed.length ? analysis : modelChanged ? analyze(data, DEFAULT_MODEL, DEFAULT_POWER_WEIGHTS) : withWeights(analysis, DEFAULT_POWER_WEIGHTS)),
-    [data, changed.join(','), analysis], // eslint-disable-line react-hooks/exhaustive-deps
-  )
+  // From the model as the page has settled on it (pages/index defers it), so the defaults' analysis runs in the same
+  // deferred render as the page's own, never in the slider's release.
+  const settled = useDeferredValue(model)
+  const modelChanged = diffList(settled, weights).some((k) => !k.startsWith('w.'))
+  // The defaults' analysis depends on the league alone: worked out once, not again for every step of a slider.
+  const defaults = useMemo(() => (modelChanged ? analyze(data, DEFAULT_MODEL, DEFAULT_POWER_WEIGHTS) : null), [data, modelChanged])
+  const atDefaults = !changed.length
+  const baseline = useMemo(() => (atDefaults ? analysis : (defaults ?? withWeights(analysis, DEFAULT_POWER_WEIGHTS))), [atDefaults, defaults, analysis])
 
   return (
     <>
@@ -310,6 +357,7 @@ const ValueTab = ({ data, analysis, baseline, model, setModel }: { data: LeagueD
     <Panel title="Parameters" pad={false}>
       <Param
         name="benchFactor"
+        onRelease
         label="Replacement depth"
         value={model.benchFactor}
         def={DEFAULT_MODEL.benchFactor}
@@ -326,6 +374,7 @@ const ValueTab = ({ data, analysis, baseline, model, setModel }: { data: LeagueD
       />
       <Param
         name="halfLife"
+        onRelease
         label="Recency half-life"
         value={model.halfLife}
         def={DEFAULT_MODEL.halfLife}
@@ -338,6 +387,7 @@ const ValueTab = ({ data, analysis, baseline, model, setModel }: { data: LeagueD
       />
       <Param
         name="riskAversion"
+        onRelease
         label="Risk aversion"
         value={model.riskAversion}
         def={DEFAULT_MODEL.riskAversion}

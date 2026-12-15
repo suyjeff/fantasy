@@ -292,3 +292,12 @@ export const ChevronIcon = ({ dir = 'down', open, className, size = 12 }: { dir?
     <path d="M3 5.25l4 4 4-4" transform={CHEVRON_TURN[dir]} />
   </svg>
 )
+
+/** The house's square, hairline glyphs for the builder's own controls. */
+export const Glyph = ({ d, size = 14 }: { d: string; size?: number }) => (
+  <svg aria-hidden width={size} height={size} viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.25" strokeLinecap="square" className="shrink-0">
+    <path d={d} />
+  </svg>
+)
+export const CLOSE = 'M3.5 3.5l7 7M10.5 3.5l-7 7'
+export const MINIMIZE = 'M3 10.5h8'

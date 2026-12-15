@@ -4,15 +4,23 @@ import { useModal } from '../Sheet'
 import SwipeSheet, { type SwipeSheetHandle } from '../SwipeSheet'
 import { useTradeDock } from '../TradeDock'
 import { byKeyboard, motionMs, motionToken, reducedMotion, useMedia, usePhone } from '../ui'
-import { AsgmChat } from './AsgmChat'
+import dynamic from 'next/dynamic'
+import type { AsgmChat as AsgmChatType } from './AsgmChat'
 import { useAsgm, useAsgmContext, useAsgmControl } from './AsgmProvider'
 import { sectionContext } from './contexts'
+import { fallback, retryOnce } from '../lazyLoad'
 
 // Where the conversation shows when it is not on its own page. Wide screens: a window floating in the bottom-right
 // corner (above the trade dock's minimized cards when there are some), or, from 1440px, docked as a panel down the
 // right side that the page moves over for (styles/fantasy.css, html[data-asgm-dock]); it is never laid over the page.
 // Phones: a sheet from the bottom, nearly the screen's height, swiped down or tapped above to close, as the trade
 // builder's is.
+
+/** The conversation's code: its own chunk, fetched in idle time once the league is up (preloadAsgmChat) or when the GM
+ *  first opens. The window, the dock and the sheet are drawn at once around it, so nothing moves when it lands. */
+const loadChat = retryOnce(() => import('./AsgmChat').then((m) => m.AsgmChat))
+export const preloadAsgmChat = () => loadChat().catch(() => {})
+const AsgmChat = dynamic(loadChat, { loading: fallback() }) as typeof AsgmChatType
 
 /** Give focus back where it came from when the GM goes, unless the reader has since put it somewhere on purpose. */
 const useGiveBack = (panel: React.RefObject<HTMLElement | null>) => {

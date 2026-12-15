@@ -1,20 +1,18 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import {
-  buildAsgmLeague,
-  houseStatus,
-  keys,
-  mockForced,
-  runTurn,
-  suggestions as suggest,
-  type AsgmContext,
-  type AsgmEvent,
-  type AsgmHouseStatus,
-  type AsgmLeague,
-  type AsgmMessage,
-  type AsgmOpen,
-  type AsgmProvider as Provider,
-  type StoredKey,
-} from '../../lib/assistant'
+import type {
+  AsgmContext,
+  AsgmEvent,
+  AsgmHouseStatus,
+  AsgmMessage,
+  AsgmOpen,
+  AsgmProvider as Provider,
+  StoredKey,
+} from '../../lib/assistant/types'
+// The light parts only: the engine itself (lib/assistant: the turn loop, its tools, the providers, the mock) is fetched
+// on the first question, or once the GM is in front of someone (loadEngine), so it never weighs on the page's first load.
+import { buildAsgmLeague, type AsgmLeague } from '../../lib/assistant/league'
+import { keys } from '../../lib/assistant/keys'
+import { suggestions as suggest } from '../../lib/assistant/suggest'
 import type { Analysis } from '../../lib/analysis'
 import type { Models } from '../../lib/models'
 import type { LeagueData } from '../../lib/useLeagueData'
@@ -154,6 +152,23 @@ const typing = (e: KeyboardEvent) => {
 }
 
 const DOCK_KEY = 'ff:asgm:dock'
+const NO_SUGGESTIONS: string[] = []
+
+/** The engine's chunk: asked for once and kept. A failed fetch is forgotten, so the next question tries again. */
+let engine: Promise<typeof import('../../lib/assistant')> | null = null
+export const loadEngine = () => {
+  if (!engine) engine = import('../../lib/assistant').catch((e) => ((engine = null), Promise.reject(e)))
+  return engine
+}
+
+/** True when the page was opened with `?asgm=mock` (the engine's own check, without loading the engine for it). */
+const mockForced = () => {
+  try {
+    return typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('asgm') === 'mock'
+  } catch {
+    return false
+  }
+}
 
 export const AsgmProvider = ({
   league: input,
@@ -219,15 +234,32 @@ export const AsgmProvider = ({
   }, [])
   // Today's allowance, asked once the GM is first in front of someone (and again after a reset could have happened).
   const visible = open || onPage
+  // In view: the engine is fetched now, so the first question does not wait on it.
+  useEffect(() => {
+    if (visible) loadEngine().catch(() => {})
+  }, [visible])
+  // Asked again (houseAsk) when it could not be had (the engine's code or the house unreachable): on the next question,
+  // or when the window has focus again.
+  const [houseAsk, setHouseAsk] = useState(0)
+  const askHouse = useCallback(() => setHouseAsk((n) => n + 1), [])
   useEffect(() => {
     if (!visible || provider !== 'house') return
     if (house && house.resetsAt > Date.now()) return
     let live = true
-    houseStatus().then((h) => live && setHouse(h))
+    loadEngine()
+      .then((m) => m.houseStatus())
+      .then((h) => live && setHouse(h), () => live && setHouse(null))
     return () => {
       live = false
     }
-  }, [visible, provider]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [visible, provider, houseAsk]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!visible || provider !== 'house' || house !== null) return
+    window.addEventListener('focus', askHouse)
+    return () => window.removeEventListener('focus', askHouse)
+  }, [visible, provider, house, askHouse])
+  const houseMissing = useRef(false)
+  houseMissing.current = house === null
 
   // ---- The conversations, per league ----
   // `list` holds only conversations with something said in them; the open one joins it as its first question is asked.
@@ -338,6 +370,8 @@ export const AsgmProvider = ({
       const q = text.trim()
       const { league: lg, provider: pv, chat: c, running: busy, context: here, storedKey: key } = latest.current
       if (!q || !lg || busy) return
+      // The allowance could not be had before: ask for it again with this question.
+      if (pv === 'house' && houseMissing.current) askHouse()
       const msgs = c.list.find((x) => x.id === c.current)?.messages ?? []
       const convo = c.current
       const about = ctx ?? here
@@ -388,7 +422,19 @@ export const AsgmProvider = ({
         }
       }
       // The key held here, not only what storage has: where storage is blocked, the one saved this visit still works.
-      runTurn({ history, text: q, context: about, league: lg, provider: pv, key: pv === 'house' || pv === 'mock' ? null : key }, onEvent, ctl.signal).finally(() => {
+      // The engine is fetched on the first question (if being in view has not fetched it already); a fetch that fails
+      // ends the answer as any other error does.
+      loadEngine()
+        .then(
+          (m) => m.runTurn({ history, text: q, context: about, league: lg, provider: pv, key: pv === 'house' || pv === 'mock' ? null : key }, onEvent, ctl.signal),
+          () =>
+            onEvent(
+              typeof navigator !== 'undefined' && navigator.onLine === false
+                ? { type: 'error', code: 'offline', message: "Can't reach Assistant GM. Check your connection and ask again." }
+                : { type: 'error', code: 'provider', message: "Couldn't get an answer. Ask again." },
+            ),
+        )
+        .finally(() => {
         flush()
         // Steps still running when it ended (a stop, an error) end as stopped, so nothing spins for ever.
         patch(convo, gm.id, (m) => ({ ...m, steps: m.steps.map((s) => (s.status === 'running' ? { ...s, status: 'error', detail: s.detail ?? 'stopped' } : s)) }))
@@ -397,7 +443,7 @@ export const AsgmProvider = ({
         if (!openRef.current) setUnread(true)
       })
     },
-    [flush, patch],
+    [flush, patch, askHouse],
   )
   const stop = useCallback(() => run.current?.ctl.abort(), [])
   const retry = useCallback(
@@ -546,7 +592,8 @@ export const AsgmProvider = ({
     return () => window.removeEventListener('keydown', onKey)
   }, [ready, control])
 
-  const suggestions = useMemo(() => (league ? suggest(context, league) : []), [league, context])
+  // Only while the conversation is in view: the context changes with every sheet and page, and nothing else shows them.
+  const suggestions = useMemo(() => (league && visible ? suggest(context, league) : NO_SUGGESTIONS), [league, context, visible])
 
   const state: AsgmState = {
     ready,

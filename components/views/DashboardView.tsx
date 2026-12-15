@@ -360,8 +360,11 @@ const PlayoffTop = () => {
 }
 
 const DashboardView = () => {
-  const [layout, setLayout] = useState<Widget[]>(DEFAULT_LAYOUT)
-  const [loaded, setLoaded] = useState(false)
+  // The saved board from the first render (the page only draws once prefs are read, on the client), so the default
+  // board is never mounted first and then swapped out.
+  const [layout, setLayout] = useState<Widget[]>(load)
+  // Whether the board has been saved since mount (the first save is skipped when storage already holds it).
+  const loaded = useRef(false)
   const [menu, setMenu] = useState<string | null>(null)
   const [drag, setDrag] = useState<{ id: string; over: string | null } | null>(null)
   const [resizing, setResizing] = useState<string | null>(null)
@@ -387,17 +390,18 @@ const DashboardView = () => {
   const [selection, setSelection] = useState<Record<string, Selection>>({})
 
   useEffect(() => {
-    setLayout(load())
-    setLoaded(true)
-  }, [])
-  useEffect(() => {
-    if (!loaded) return
     try {
-      window.localStorage.setItem(STORAGE, JSON.stringify(layout))
+      const next = JSON.stringify(layout)
+      // On mount, only a board that load() corrected (an old default height, a corrupt one replaced) is written back.
+      if (!loaded.current) {
+        loaded.current = true
+        if (window.localStorage.getItem(STORAGE) === next) return
+      }
+      window.localStorage.setItem(STORAGE, next)
     } catch {
       // Layout simply does not persist in a private window.
     }
-  }, [layout, loaded])
+  }, [layout])
 
   useEffect(() => {
     if (undo && layout !== undo.after) setUndo(null)

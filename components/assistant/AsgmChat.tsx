@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef,
 import type { AsgmAction, AsgmMessage } from '../../lib/assistant'
 import { useFantasy } from '../FantasyContext'
 import { gotoTarget } from '../Shell'
-import { CLOSE, Glyph } from '../TradeBuilder'
+import { CLOSE, Glyph } from '../icons'
 import { useTradeDock } from '../TradeDock'
 import { AddIcon, BuildIcon, ChevronIcon, GearIcon, HistoryIcon, OpenIcon, SendIcon, StopIcon } from '../icons'
 import { cx, reducedMotion } from '../ui'

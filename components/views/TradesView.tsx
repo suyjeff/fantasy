@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { FREE_AGENT, YOU } from '../../lib/labels'
 import type { Analysis } from '../../lib/analysis'
 import { ideaKey } from '../../lib/grades'
-import { searchTrades, tradeBase } from '../../lib/search'
+import { tradeBase } from '../../lib/search'
 import { DEFAULT_TRADE_CONFIG, findTargets, type TradeIdea, type TradeShape } from '../../lib/trades'
 import type { LeagueData } from '../../lib/useLeagueData'
 import { ContextNotes, PlayoffSchedule, contextReasons } from '../ContextNotes'
@@ -10,6 +10,7 @@ import PlayerName from '../PlayerName'
 import TeamName from '../TeamName'
 import TradeCard, { TRADE_VIEWS, TradeRow, TradeRowHead, type TradeView } from '../TradeCard'
 import { useTradeDock } from '../TradeDock'
+import { useTradeSearch } from '../useTradeSearch'
 import CompareView from '../TradeCompare'
 import { useCompare } from '../useCompare'
 import { ChevronIcon, TradeIcon } from '../icons'
@@ -29,6 +30,7 @@ import {
   Num,
   PageHeader,
   Panel,
+  PendingCount,
   PhoneBarActions,
   Reasons,
   Segmented,
@@ -57,6 +59,9 @@ const POS_ORDER = ['QB', 'RB', 'WR', 'TE', 'K', 'DEF', 'DL', 'LB', 'DB']
 /** The tag a sort says by putting its deal first. The tag's measure is not the sort's, so it is left off only the card
  *  shown first, and only when that card carries it; anywhere else it still says something the order does not. */
 const SORT_TAG: Record<Sort, string | null> = { mine: 'Best for you', likely: null, balanced: 'Most even' }
+
+/** No suggestions yet: the search has not answered (or failed). */
+const NO_IDEAS: TradeIdea[] = []
 
 const TradesView = ({
   data,
@@ -110,7 +115,11 @@ const TradesView = ({
   const base = useMemo(() => tradeBase(data, analysis), [data, analysis])
 
   const { grades } = useFantasy()
-  const search = useMemo(() => searchTrades(data, analysis, { minTheirGain, maxValueAsk }), [data, analysis, minTheirGain, maxValueAsk])
+  // Run in steps on the page's work queue (urgent: someone is looking), so the page draws while it goes. The last
+  // answer stays on screen, dimmed, while a new one (other limits, a nudge) is worked out.
+  const found = useTradeSearch({ minTheirGain, maxValueAsk }, { urgent: true })
+  const search = useMemo(() => ({ ideas: found.ideas ?? NO_IDEAS }), [found.ideas])
+  const searching = found.ideas === null && !found.failed
   const readOf = useTradeRead()
   const reads = useMemo(() => new Map(search.ideas.map((i) => [i, readOf(i)])), [search.ideas, readOf])
   // Deals your grades rule out (a "no way", or a player you said they keep) step aside unless asked for.
@@ -346,11 +355,11 @@ const TradesView = ({
       value={makeup}
       onChange={setMakeup}
       options={[
-        { key: 'any', label: <>Any <span className="num text-ff-muted">{shapeCounts.any ?? 0}</span></> },
-        { key: 'one-for-one', label: <>1-for-1 <span className="num text-ff-muted">{shapeCounts['one-for-one'] ?? 0}</span></>, title: 'One player each way' },
-        { key: 'consolidate', label: <>Consolidate <span className="num text-ff-muted">{shapeCounts.consolidate ?? 0}</span></>, title: 'You send more players than you get' },
-        { key: 'depth', label: <>Depth <span className="num text-ff-muted">{shapeCounts.depth ?? 0}</span></>, title: 'You get more players than you send' },
-        { key: 'swap', label: <>Packages <span className="num text-ff-muted">{shapeCounts.swap ?? 0}</span></>, title: 'Several players each way' },
+        { key: 'any', label: <>Any <span className="num text-ff-muted">{found.ideas ? (shapeCounts.any ?? 0) : <PendingCount />}</span></> },
+        { key: 'one-for-one', label: <>1-for-1 <span className="num text-ff-muted">{found.ideas ? (shapeCounts['one-for-one'] ?? 0) : <PendingCount />}</span></>, title: 'One player each way' },
+        { key: 'consolidate', label: <>Consolidate <span className="num text-ff-muted">{found.ideas ? (shapeCounts.consolidate ?? 0) : <PendingCount />}</span></>, title: 'You send more players than you get' },
+        { key: 'depth', label: <>Depth <span className="num text-ff-muted">{found.ideas ? (shapeCounts.depth ?? 0) : <PendingCount />}</span></>, title: 'You get more players than you send' },
+        { key: 'swap', label: <>Packages <span className="num text-ff-muted">{found.ideas ? (shapeCounts.swap ?? 0) : <PendingCount />}</span></>, title: 'Several players each way' },
       ]}
     />
   )
@@ -447,7 +456,7 @@ const TradesView = ({
             onChange={(k) => onSub(k)}
             stacked={phone}
             items={[
-              { key: 'suggested', label: 'Suggested', count: search.ideas.length },
+              { key: 'suggested', label: 'Suggested', count: found.ideas ? search.ideas.length : 'pending' },
               { key: 'compare', label: 'Compare', count: compare?.items.length || null, mark: 'BETA' },
               { key: 'targets', label: 'Targets', count: targets.length },
               { key: 'needs', label: 'League needs' },
@@ -509,7 +518,21 @@ const TradesView = ({
             {!phone && showFilters && <Panel title="Limits">{filterControls}</Panel>}
             {!phone && gradeNote}
 
-            {shown.length === 0 ? (
+            {searching ? (
+              // The search's first answer is on its way: the outline of a first page of deals, not "no deals". As tall as
+              // the page it stands for, so what follows it (the footnote) is already below the fold when the deals land.
+              view === 'summary' ? (
+                <div aria-busy aria-label="Finding trades" className="ff-breathe border border-ff-line bg-ff-panel" style={{ height: step * 44 }} />
+              ) : (
+                <div aria-busy aria-label="Finding trades" className="ff-grid-gap grid grid-cols-1 lg:grid-cols-[repeat(auto-fill,minmax(min(100%,500px),1fr))]">
+                  {Array.from({ length: step }, (_, i) => (
+                    <div key={i} className="ff-breathe h-56 border border-ff-line bg-ff-panel" />
+                  ))}
+                </div>
+              )
+            ) : found.failed ? (
+              <Empty title="Couldn't work out trades">Something went wrong finding deals. Reload the league to try again.</Empty>
+            ) : shown.length === 0 ? (
               <Empty title={search.ideas.length ? 'No deals match these filters' : 'No deal helps both lineups'}>
                 {minTheirGain >= 0 ? `Lower "They gain at least" under ${phone ? 'Filters' : 'Limits'} to see deals you'd have to sell.` : 'Try a different makeup or partner.'}
               </Empty>
@@ -518,7 +541,7 @@ const TradesView = ({
                 {/* Two across only where each card gets the room it is laid out for (its send and get side by side), by
                     the page's own width rather than the window's: one column beside a docked Assistant GM. */}
                 {view === 'summary' ? (
-                  <div className="border border-ff-line bg-ff-panel">
+                  <div aria-busy={found.pending || undefined} className={cx('border border-ff-line bg-ff-panel motion-safe:transition-opacity', found.pending && 'opacity-60')}>
                     <TradeRowHead />
                     <ul className="divide-y divide-ff-line">
                       {page.map(({ key, versions, tag }) => (
@@ -527,7 +550,7 @@ const TradesView = ({
                     </ul>
                   </div>
                 ) : (
-                  <div className="ff-grid-gap grid grid-cols-1 lg:grid-cols-[repeat(auto-fill,minmax(min(100%,500px),1fr))]">
+                  <div aria-busy={found.pending || undefined} className={cx('ff-grid-gap grid grid-cols-1 motion-safe:transition-opacity lg:grid-cols-[repeat(auto-fill,minmax(min(100%,500px),1fr))]', found.pending && 'opacity-60')}>
                     {page.map(({ key, versions, tag }) => (
                       <TradeCard key={key} versions={versions} tag={tag} data={data} analysis={analysis} gradeMoved={movedOdds.get(versions[0].partnerId)} onBuild={openInBuilder} view={view} />
                     ))}

@@ -67,6 +67,7 @@ import type { Horizon } from './trades'
 import { playoffRoundWeeks } from './forecast'
 import type { WeekPoints } from './war'
 import { idle } from './idle'
+import { mergeLeague, patchLeague, pointsOnly } from './leagueMerge'
 
 export type PointsSource = 'stats' | 'matchups' | 'proxy-stats' | 'proxy-matchups' | 'none'
 
@@ -164,6 +165,13 @@ export type LeagueData = {
   /** Prop lines for the coming week, read as expected stats and points, when the board has them. */
   market: MarketWeek | null
   warnings: string[]
+  /** The first week not yet settled (past every week once the season is over). Weeks from it on are still to be played. */
+  currentWeek?: number
+  /**
+   * Which load this is: new for each load, kept by a patch (lib/leagueMerge) and by your nudges (lib/adjust). What a
+   * forced read of the live week keys on, so a reload asks again and a nudge does not.
+   */
+  loadId?: number
 }
 
 export type LeagueHistory = {
@@ -397,10 +405,13 @@ const startRequests = (league: SleeperLeague, state: SleeperState, currentWeek: 
     statLines: horizonWeeks.length ? one(getWeekStatLines(season, horizonWeeks[0], s)) : null,
     trending: plan.live ? one(getTrendingAdds(24, 50, s)) : null,
     transactions: espn ? null : byWeek(weekList.filter((w) => w <= Math.min(currentWeek, MAX_WEEK)), (w) => getTransactions(id, w, w < currentWeek, s)),
-    pastProjections: byWeek(before.filter((w) => w < playoffStart), (w) => getScoredProjections(id, season, w, scoring, false, s)),
+    // Played weeks' projections are frozen: kept for days under their own key (lib/sleeper getScoredProjections).
+    pastProjections: byWeek(before.filter((w) => w < playoffStart), (w) => getScoredProjections(id, season, w, scoring, false, s, true)),
     consensus: isCurrentSeason ? one(getConsensusCsv(reduceConsensusCsv, s)) : null,
     // Dynasty leagues' latest draft is a rookie draft: its order says nothing about the rest of the pool.
-    draft: espn || league.settings?.type === 2 ? null : one(getDraftBoard(id, s)),
+    // Its picks are asked for alongside the list of drafts once the league is past its draft (before then there are
+    // none to read early).
+    draft: espn || league.settings?.type === 2 ? null : one(getDraftBoard(id, s, league.status === 'pre_draft' || league.status === 'drafting' ? null : league.draft_id)),
     brackets: espn ? null : Promise.all([one(getBracket(id, 'winners', done, s)), one(getBracket(id, 'losers', done, s))]),
     history: prevId ? startHistory(prevId, s) : null,
   }
@@ -408,18 +419,24 @@ const startRequests = (league: SleeperLeague, state: SleeperState, currentWeek: 
 
 type Requests = ReturnType<typeof startRequests>
 
-/** Last season's league, rosters, regular-season matchups and moves, each stage as soon as the one before is in. */
+/** A season's regular-season weeks when its league says nothing else: week 1 to the playoffs' usual start, 15. */
+const USUAL_WEEKS = range(1, 14)
+
+/**
+ * Last season's league, rosters, regular-season matchups and moves, all at once: the moves need nothing from the league,
+ * and its matchups go out for the usual weeks (USUAL_WEEKS) alongside it, the rest once the league says which weeks
+ * it played (a guess that was too long costs the extra weeks' requests).
+ */
 const startHistory = (prevId: string, s: CacheScope | null) => {
   const head = Promise.all([one(getLeague(prevId, s)), one(getRosters(prevId, s))])
+  const guessed = new Map(USUAL_WEEKS.map((w) => [w, one(getMatchups(prevId, w, true, s))]))
+  const tx = Promise.all(Array.from({ length: MAX_WEEK }, (_, i) => one(getTransactions(prevId, i + 1, true, s))))
   const rest = head.then(([pl]) => {
     if (!pl) return null
     const prevStart = pl.settings?.start_week ?? 1
     const prevPlayoff = pl.settings?.playoff_week_start ?? 15
     const weeks = Array.from({ length: prevPlayoff - prevStart }, (_, i) => prevStart + i)
-    return Promise.all([
-      Promise.all(weeks.map((w) => one(getMatchups(prevId, w, true, s)))).then((ms) => ({ weeks, ms })),
-      Promise.all(Array.from({ length: MAX_WEEK }, (_, i) => one(getTransactions(prevId, i + 1, true, s)))),
-    ])
+    return Promise.all([Promise.all(weeks.map((w) => guessed.get(w) ?? one(getMatchups(prevId, w, true, s)))).then((ms) => ({ weeks, ms })), tx])
   })
   return { head, rest }
 }
@@ -690,7 +707,7 @@ export const loadLeagueData = async (
   const [txResults, projResults, consensusRows, draftResult, bracketResults] = await Promise.all([
     // An ESPN league's moves and draft came with its weekly payloads.
     espn ? Promise.resolve([espn.transactions]) : Promise.all([...req.transactions!.values()]),
-    Promise.all(regularWeeks.map((w) => req.pastProjections.get(w) ?? one(getScoredProjections(league.league_id, league.season, w, league.scoring_settings, false, scope)))),
+    Promise.all(regularWeeks.map((w) => req.pastProjections.get(w) ?? one(getScoredProjections(league.league_id, league.season, w, league.scoring_settings, false, scope, true)))),
     req.consensus ?? Promise.resolve(null),
     espn ? Promise.resolve(league.settings?.type === 2 ? null : espn.draft) : (req.draft ?? Promise.resolve(null)),
     req.brackets ?? Promise.resolve([null, null]),
@@ -773,8 +790,12 @@ export const loadLeagueData = async (
     draft: draftResult && draftResult.picks >= league.total_rosters * 6 ? draftResult : null,
     market,
     warnings,
+    currentWeek,
+    loadId: ++loads,
   }
 }
+
+let loads = 0
 
 /**
  * Puts what a switch to another of the user's Sleeper leagues reads first in the cache (the league, its rosters and
@@ -800,12 +821,49 @@ export const prefetchLeague = async (leagueId: string, mode: HorizonMode = DEFAU
   }
 }
 
+/** How old a drawn copy of the prop board may be and still stand for the visit when a newer one comes in, ms. */
+const LINES_STAND = 3 * 60 * 60_000
+
+/** What a background check found: nothing to redraw, a patch of fields no model reads, or the league rebuilt. */
+export type Refreshed = { data: LeagueData | null; kind: 'none' | 'patch' | 'rebuild'; changed: string[] }
+
+/**
+ * Which of the responses that came back different a background check can take without loading the league again: the
+ * trending adds (nothing models them), the matchups of a week still being played (patched if only points moved: the
+ * live poll reads those), and the prop board when the copy on screen is recent (it stands for the visit: the next
+ * load reads the new one). Anything else is a model input.
+ */
+const light = (key: string, drawn: LeagueData, drawnAt: Map<string, number> | undefined, now: number): 'trending' | 'lines' | number | null => {
+  if (key.includes('/players/nfl/trending/add')) return 'trending'
+  if (key === 'lines:nfl' || key.startsWith('proj-lines2:')) {
+    const t = drawnAt?.get(key)
+    return t == null || now - t < LINES_STAND ? 'lines' : null
+  }
+  const m = /\/league\/(\d+)\/matchups\/(\d+)$/.exec(key)
+  if (m && m[1] === drawn.league.league_id && drawn.currentWeek != null && Number(m[2]) >= drawn.currentWeek) return Number(m[2])
+  return null
+}
+
 /**
  * The background check after a load drawn from old copies: every request the load makes, read by the cache's limits
- * in `s`. Sleeper's are known from the league as drawn; an ESPN league's requests are its load.
+ * in `s` (which collects the keys of the responses that changed). Sleeper's are known from the league as drawn; an
+ * ESPN league's requests are its load. What changed then decides what the page gets (Refreshed):
+ *   - nothing, or only the prop board while the drawn copy is recent: nothing;
+ *   - only trending adds or points in the weeks being played: a patch of the drawn league (lib/leagueMerge), which no
+ *     model builds again;
+ *   - else the league loaded again (from the cache, now fresh) and merged over the drawn one: unchanged parts keep their
+ *     identity, and a load whose model inputs came out the same is still a patch, or nothing.
+ * `drawnAt` is when each copy the drawn load served stale was fetched.
  */
-const refreshLeague = async (opts: LoadOptions, drawn: LeagueData, s: CacheScope): Promise<LeagueData | null> => {
-  if (opts.provider === 'espn') return loadLeagueData(opts, () => {}, s)
+export const refreshLeague = async (opts: LoadOptions, drawn: LeagueData, s: CacheScope, drawnAt?: Map<string, number>): Promise<Refreshed> => {
+  const none: Refreshed = { data: null, kind: 'none', changed: [] }
+  s.changedKeys ??= new Set()
+  if (opts.provider === 'espn') {
+    const fresh = await loadLeagueData(opts, () => {}, s)
+    if (!s.changed) return none
+    const m = mergeLeague(drawn, fresh)
+    return { data: m.kind === 'none' ? null : m.data, kind: m.kind, changed: [...s.changedKeys] }
+  }
   const core = leagueCore(drawn.league.league_id, s)
   const [state, league] = await Promise.all([
     getState(s),
@@ -818,7 +876,34 @@ const refreshLeague = async (opts: LoadOptions, drawn: LeagueData, s: CacheScope
     ...[...new Set([opts.season ?? drawn.state.league_season ?? drawn.state.season, drawn.league.season])].map((season) => getUserLeagues(drawn.me.user_id, season, s)),
   ])
   await allOf(startRequests(league, state, currentWeekOf(league, state), opts.horizon ?? DEFAULT_HORIZON_MODE, false, s))
-  return null
+  const changed = [...s.changedKeys]
+  if (!s.changed) return none
+  const now = Date.now()
+  const kinds = changed.map((k) => light(k, drawn, drawnAt, now))
+  if (kinds.every((k) => k != null)) {
+    const patch: Partial<LeagueData> = {}
+    if (kinds.includes('trending')) {
+      const t = await one(getTrendingAdds(24, 50))
+      if (Array.isArray(t)) patch.trending = t
+    }
+    let points = true
+    const weeks = kinds.filter((k): k is number => typeof k === 'number')
+    if (weeks.length) {
+      const mbw = { ...drawn.matchupsByWeek }
+      for (const w of weeks) {
+        const ms = await one(getMatchups(drawn.league.league_id, w, false))
+        if (!ms || !pointsOnly(drawn.matchupsByWeek[w], ms)) points = false
+        else mbw[w] = ms
+      }
+      patch.matchupsByWeek = mbw
+    }
+    if (points) {
+      if (!patch.trending && !patch.matchupsByWeek) return { data: null, kind: 'none', changed }
+      return { data: patchLeague(drawn, patch), kind: 'patch', changed }
+    }
+  }
+  const m = mergeLeague(drawn, await loadLeagueData(opts))
+  return { data: m.kind === 'none' ? null : m.data, kind: m.kind, changed }
 }
 
 /** The settings (pages/index Prefs) a load is built from: changing any of them loads the league again. */
@@ -850,7 +935,7 @@ export const useLeagueData = (opts: LoadOptions | null) => {
     // then checks it in the background and swaps in what changed.
     const asked = lastNonce.current !== nonce
     lastNonce.current = nonce
-    const scope: CacheScope = { stale: !asked, usedStale: false, changed: false }
+    const scope: CacheScope = { stale: !asked, usedStale: false, changed: false, staleAt: new Map() }
     setLoading(true)
     setError(null)
     const fail = (e: unknown) => {
@@ -868,16 +953,15 @@ export const useLeagueData = (opts: LoadOptions | null) => {
         setData(d)
         setLoading(false)
         if (!scope.usedStale) return
-        // Drawn from older copies: read again in the background; only a response that changed redraws the league.
-        const check: CacheScope = { usedStale: false, changed: false }
-        return refreshLeague(opts, d, check)
-          .then((loaded) => (check.changed && active.current === id ? (loaded ?? loadLeagueData(opts)) : null))
-          .then(
-            (fresh) => {
-              if (fresh && active.current === id) setData(fresh)
-            },
-            () => {},
-          )
+        // Drawn from older copies: read again in the background. Only a change to what a model reads builds the league
+        // again; a feed nothing models (trending, points in the week being played) is patched in (refreshLeague).
+        const check: CacheScope = { usedStale: false, changed: false, changedKeys: new Set() }
+        return refreshLeague(opts, d, check, scope.staleAt).then(
+          (r) => {
+            if (r.data && active.current === id) setData(r.data)
+          },
+          () => {},
+        )
       }, fail)
       .finally(() => {
         if (active.current === id) setLoading(false)

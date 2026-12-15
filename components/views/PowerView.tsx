@@ -47,6 +47,7 @@ const PowerView = ({
   recap,
   pending,
   onReveal,
+  onPrime,
 }: {
   data: LeagueData
   analysis: Analysis
@@ -59,6 +60,8 @@ const PowerView = ({
   /** The next week's reveal while it is on its way: the banner says when it drops and shows nothing of it. */
   pending?: RevealPending | null
   onReveal?: () => void
+  /** Work the reveal's odds out ahead of time, while its banner is on screen (useReveal prime). */
+  onPrime?: () => void
 }) => {
   const tab: Sub = SUBS.includes(sub as Sub) ? (sub as Sub) : 'rankings'
   const stacked = usePhone()
@@ -68,6 +71,11 @@ const PowerView = ({
   // The rankings already count a week whose reveal has not dropped, so they would give it away: hold them back
   // behind a notice until it drops, unless the viewer chooses to look.
   const spoiled = !!pending && data.regularWeeks.includes(pending.week)
+  // The banner is showing this week's reveal, a tap from opening: its odds are worked out now, in idle moments.
+  const bannerShown = !!(recap || pending) && !!onReveal && here('rankings')
+  useEffect(() => {
+    if (bannerShown && recap) onPrime?.()
+  }, [bannerShown, recap, onPrime])
   const [peek, setPeek] = useState(false)
   const held = spoiled && !peek
   // A different week coming up is a fresh reveal to hold back.

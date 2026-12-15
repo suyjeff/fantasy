@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { tradeValue } from '../lib/currency'
-import { dealActive, type Deal } from '../lib/deal'
+import { type Deal } from '../lib/deal'
 import { formText } from '../lib/momentum'
 import { sharedUrl } from '../lib/sharedGrades'
 import {
@@ -10,7 +10,6 @@ import {
   buildCard,
   cardFileName,
   cardText,
-  decodeDeal,
   linkMeta,
   linkProblem,
   ppwDefault,
@@ -29,9 +28,9 @@ import { copyText, save } from './RevealShare'
 import { useModal } from './Sheet'
 import { postCard, toBlob } from './shareCards'
 import SwipeSheet, { type SwipeSheetHandle } from './SwipeSheet'
-import { CLOSE, Glyph, useDealRead } from './TradeBuilder'
+import { useDealRead } from './dealRead'
+import { CLOSE, Glyph } from './icons'
 import { useLeverages, useTradeSides } from './TradeCard'
-import { useTradeDock } from './TradeDock'
 import { cardSources, drawTradeCard, FORMATS, loadCardFonts, loadPictures, paletteOf, picturesReady, renderTradeCard, type CardFormat, type CardTheme } from './tradeShareCard'
 import { Avatar, Button, Segmented, cx, usePhone } from './ui'
 import { haptic } from '../lib/haptics'
@@ -42,7 +41,6 @@ import { haptic } from '../lib/haptics'
 // rest is listed, greyed, with why. Then out: a PNG, the image on the clipboard, the device's share sheet, or a link
 // (workers/grades/src/trade.ts) whose preview is the wide card and which opens the deal in the app.
 
-const SHARE = 'M7 9V1.5M4 4.25 7 1.25l3 3M2.5 7v5.5h9V7'
 const TICK = 'M3.5 7.2l2.4 2.4 4.6-5'
 
 /** Everything known about the deal for one recipient: the read, their odds, the slot it fills, value and timing. */
@@ -729,57 +727,4 @@ export const TradeShareSheet = ({ deal, onClose }: { deal: Deal; onClose: () => 
   )
 }
 
-/**
- * The Share control for a trade. `icon`: a square icon button (a header); `cell`: an icon filling its share of a row of
- * them (a Compare column); `compact`: icon only on a phone, icon and word from md up (a card's footer).
- */
-export const ShareTradeButton = ({ deal, variant = 'compact', className, label = 'Share this trade' }: { deal: Deal; variant?: 'icon' | 'compact' | 'cell'; className?: string; label?: string }) => {
-  const [open, setOpen] = useState(false)
-  const ready = dealActive(deal) && deal.teams.length > 1
-  const icon = variant === 'icon'
-  return (
-    <>
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        disabled={!ready}
-        aria-haspopup="dialog"
-        aria-label={label}
-        title={ready ? label : 'Add players to share the trade'}
-        className={cx(
-          'transition-colors inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap text-ff-text2 hover:bg-ff-raised hover:text-ff-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ff-accent/40 disabled:pointer-events-none disabled:opacity-40',
-          icon ? 'size-ctl-md' : variant === 'cell' ? 'h-ctl-md min-w-0 flex-1 border border-ff-line text-[13px]' : 'h-ctl-md w-10 border border-ff-line md:w-auto md:px-3 md:text-[12.5px]',
-          open && 'bg-ff-raised text-ff-text',
-          className,
-        )}
-      >
-        <Glyph d={SHARE} size={13} />
-        {variant === 'compact' && <span className="max-md:hidden">Share</span>}
-      </button>
-      {open && <TradeShareSheet deal={deal} onClose={() => setOpen(false)} />}
-    </>
-  )
-}
-
-/**
- * A shared trade link, once its league is on screen (useDeepLink): the deal goes into the builder, at its review, for
- * whoever opened it. Players who have moved since are left out, with a note; a visitor with no team here, or a link
- * that is not a deal, gets a plain note instead.
- */
-export const SharedTradeOpener = ({ trade, finish }: { trade: string | null; finish: (note?: string) => void }) => {
-  const { analysis } = useFantasy()
-  const dock = useTradeDock()
-  useEffect(() => {
-    if (!trade) return
-    const deal = decodeDeal(trade)
-    if (!deal) return finish('That trade link is incomplete, so it can’t open. Ask whoever sent it for a new one.')
-    if (!dock) return finish('This account has no team in that league, so the trade can’t open in the builder. Use “Switch user” (or “Switch league or team” for ESPN) in Settings to open it as a member.')
-    if (deal.teams.some((t) => !analysis.teamById[t])) return finish('A team in that trade has left the league, so it can’t open. Ask whoever sent it for a new one.')
-    const moved = deal.moves.filter((m) => !analysis.teamById[m.from]?.players.includes(m.player))
-    const live: Deal = { ...deal, moves: deal.moves.filter((m) => !moved.includes(m)) }
-    if (!dealActive(live)) return finish('Everyone in that trade has moved since it was shared, so there is nothing left to open.')
-    dock.open(live, 'review')
-    finish(moved.length ? `${moved.length === 1 ? 'One player' : `${moved.length} players`} in that trade moved since it was shared, so ${moved.length === 1 ? 'he is' : 'they are'} left out.` : undefined)
-  }, [trade]) // eslint-disable-line react-hooks/exhaustive-deps
-  return null
-}
+export default TradeShareSheet

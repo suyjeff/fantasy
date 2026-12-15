@@ -24,6 +24,7 @@ import {
 } from './trades'
 import type { SleeperRoster, SleeperUser } from './types'
 import type { LeagueData } from './useLeagueData'
+import { isPatch, modelKey } from './leagueMerge'
 import {
   playerValues,
   positionRanks,
@@ -91,7 +92,23 @@ export type Analysis = {
 export const teamDisplayName = (user: SleeperUser | undefined, rosterId: number) =>
   user?.metadata?.team_name || user?.display_name || `Team ${rosterId}`
 
+// Analyses by model key (lib/leagueMerge) and settings: a patch of a league (a background check that found new trending
+// adds, or points in the week being played) reads the analysis already built for the league it patches.
+const analyses = new WeakMap<LeagueData, Map<string, Analysis>>()
+
 export const analyze = (data: LeagueData, model: ModelConfig, weights: PowerWeights): Analysis => {
+  const key = modelKey(data)
+  const k = JSON.stringify([model, weights])
+  const hit = isPatch(data) ? analyses.get(key)?.get(k) : undefined
+  if (hit) return hit
+  const out = analyzeLeague(data, model, weights)
+  const byKey = analyses.get(key) ?? new Map<string, Analysis>()
+  analyses.set(key, byKey)
+  byKey.set(k, out)
+  return out
+}
+
+const analyzeLeague = (data: LeagueData, model: ModelConfig, weights: PowerWeights): Analysis => {
   const { league, rosters, users, players, weekPoints, valueWeeks, regularWeeks, futureWeeks, matchupsByWeek } = data
   const slots = startingSlots(league.roster_positions ?? [])
   const numTeams = league.total_rosters || rosters.length

@@ -85,6 +85,53 @@ describe('the API cache', () => {
     expect(Object.keys(lines)).toEqual(['p1'])
   })
 
+  it('names the keys that changed, and when each copy served stale was fetched', async () => {
+    await mod.getState()
+    vi.setSystemTime(new Date('2026-12-10T13:00:00Z'))
+    const drawn: CacheScope = { stale: true, usedStale: false, changed: false, staleAt: new Map() }
+    await mod.getState(drawn)
+    expect([...drawn.staleAt!]).toEqual([['https://api.sleeper.app/v1/state/nfl', new Date('2026-12-10T12:00:00Z').getTime()]])
+    body = { season: '2026', week: 15 }
+    const check: CacheScope = { usedStale: false, changed: false, changedKeys: new Set() }
+    await mod.getState(check)
+    expect([...check.changedKeys!]).toEqual(['https://api.sleeper.app/v1/state/nfl'])
+  })
+
+  it('downloads a week of projections once for every league that scores it', async () => {
+    body = { p1: { pts_ppr: 10, rec: 5, adp_dd_ppr: 40 }, p2: { adp_dd_ppr: 300 } }
+    const a = await mod.getScoredProjections('A', '2026', 14, { rec: 1 })
+    const b = await mod.getScoredProjections('B', '2026', 14, { rec: 0.5 })
+    const lines = await mod.getWeekStatLines('2026', 14)
+    expect(calls).toHaveLength(1)
+    expect(a).toEqual({ p1: 5 })
+    expect(b).toEqual({ p1: 2.5 })
+    expect(lines).toEqual({ p1: { pts_ppr: 10, rec: 5 } })
+  })
+
+  it('keeps a played week of projections for days, and a week ahead for hours', async () => {
+    body = { p1: { rec: 5 } }
+    await mod.getScoredProjections('A', '2026', 10, { rec: 1 }, false, undefined, true)
+    await mod.getScoredProjections('A', '2026', 15, { rec: 1 }, true)
+    expect(calls).toHaveLength(2)
+    vi.setSystemTime(new Date('2026-12-13T12:00:00Z'))
+    await mod.getScoredProjections('A', '2026', 10, { rec: 1 }, false, undefined, true)
+    expect(calls).toHaveLength(2)
+    await mod.getScoredProjections('A', '2026', 15, { rec: 1 }, true)
+    expect(calls).toHaveLength(3)
+  })
+
+  it("scores a played week again at once when the league's scoring changes, from the lines it already has", async () => {
+    body = { p1: { rec: 5 } }
+    expect(await mod.getScoredProjections('A', '2026', 10, { rec: 1 }, false, undefined, true)).toEqual({ p1: 5 })
+    expect(await mod.getScoredProjections('A', '2026', 10, { rec: 0.5 }, false, undefined, true)).toEqual({ p1: 2.5 })
+    expect(calls).toHaveLength(1)
+  })
+
+  it('keeps only what the value model reads of a week of stats', async () => {
+    body = { p1: { gp: 1, rec: 5, rec_yd: 50, pts_ppr: 10, pos_rank_ppr: 3, rec_lng: 22, tm_off_snp: 60, off_snp: 40 }, p2: { gp: 0, tm_off_snp: 60 }, p3: { gms_active: 1 } }
+    expect(await mod.getWeekStats('2026', 9, true)).toEqual({ p1: { gp: 1, rec: 5, rec_yd: 50, tm_off_snp: 60, off_snp: 40 } })
+  })
+
   it('reads nothing back after a clear', async () => {
     await mod.getState()
     mod.clearFantasyCache()

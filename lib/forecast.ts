@@ -1109,13 +1109,21 @@ export const backtest = (
     const teamIds = [...new Set(s.weeks.flatMap((w) => (s.teamWeeks[w] ?? []).map((t) => t.rosterId)))]
     const games = gamesFrom(s.teamWeeks, s.weeks)
     const marginSd = ctx.sigma * Math.SQRT2
-    // Each team's projected lineup in every week with projections, for the lineup-aware Elo.
+    // Each team-week's lineup numbers, worked out once: every later week reads them again (O(weeks × teams), not
+    // O(weeks² × teams)). `proj` is its best projected lineup (also the lineup-aware Elo's), `managed` what the lineup
+    // it set scored with dead slots filled, `started` the projection of the starters it used.
     const lineupByWeek: Record<number, Record<number, number>> = {}
+    const done: Record<number, { rosterId: number; proj: number; managed: number; started: number; points: number }[]> = {}
     for (const w of s.weeks) {
       const pw = s.pastProjections?.[w]
       if (!pw) continue
       const ev = makeLineupEval(ctx.slots, ctx.players, pw, ctx.floor)
-      lineupByWeek[w] = Object.fromEntries((s.teamWeeks[w] ?? []).map((t) => [t.rosterId, ev.total(t.players)]))
+      const tws = s.teamWeeks[w] ?? []
+      const rows = tws.map((t) => ({ t, proj: ev.total(t.players) }))
+      lineupByWeek[w] = Object.fromEntries(rows.map((r) => [r.t.rosterId, r.proj]))
+      done[w] = rows
+        .filter((r) => r.proj > 0)
+        .map(({ t, proj }) => ({ rosterId: t.rosterId, proj, managed: managedPoints(t, ctx.slots, pw, ctx.floor), started: t.starters.reduce((a, id) => a + (pw[id] ?? 0), 0), points: t.points }))
     }
     const elo = runElo(games, teamIds, s.eloStart ?? {}, marginSd, lineupByWeek)
     for (let wi = 1; wi < s.weeks.length; wi++) {
@@ -1140,20 +1148,14 @@ export const backtest = (
       // Lineup habit and form going into the week, both against each roster's own projection in earlier weeks.
       const formSum: Record<number, { sum: number; n: number; actual: number; proj: number; gap: number; raw: number }> = {}
       for (const w of prior) {
-        const pw = s.pastProjections?.[w]
-        if (!pw) continue
-        const lineup = makeLineupEval(ctx.slots, ctx.players, pw, ctx.floor)
-        for (const t of s.teamWeeks[w] ?? []) {
-          const proj = lineup.total(t.players)
-          if (!(proj > 0)) continue
-          const f = (formSum[t.rosterId] ??= { sum: 0, n: 0, actual: 0, proj: 0, gap: 0, raw: 0 })
-          const pts = managedPoints(t, ctx.slots, pw, ctx.floor)
-          f.sum += pts - proj
+        for (const d of done[w] ?? []) {
+          const f = (formSum[d.rosterId] ??= { sum: 0, n: 0, actual: 0, proj: 0, gap: 0, raw: 0 })
+          f.sum += d.managed - d.proj
           f.n++
-          f.actual += pts
-          f.proj += proj
-          f.gap += t.starters.reduce((a, id) => a + (pw[id] ?? 0), 0) - proj
-          f.raw += t.points - proj
+          f.actual += d.managed
+          f.proj += d.proj
+          f.gap += d.started - d.proj
+          f.raw += d.points - d.proj
         }
       }
       const formAll = Object.values(formSum)
@@ -1183,12 +1185,10 @@ export const backtest = (
         if (ea != null && eb != null) p.elo = eloWinProb(ea - eb + lineupEdge(lineupByWeek[week]?.[g.a], lineupByWeek[week]?.[g.b], ctx.sigma))
         if (power[g.a] != null && power[g.b] != null) p.power = winProb(power[g.a], power[g.b], ctx.sigma)
         if (proj) {
-          const twA = (s.teamWeeks[week] ?? []).find((t) => t.rosterId === g.a)
-          const twB = (s.teamWeeks[week] ?? []).find((t) => t.rosterId === g.b)
-          if (twA && twB) {
-            const lineup = makeLineupEval(ctx.slots, ctx.players, proj, ctx.floor)
-            const pa = lineup.total(twA.players)
-            const pb = lineup.total(twB.players)
+          // The same lineup totals the Elo read, worked out once above.
+          const pa = lineupByWeek[week]?.[g.a]
+          const pb = lineupByWeek[week]?.[g.b]
+          if (pa != null && pb != null) {
             if (pa > 0 && pb > 0) {
               p.projection = winProb(pa, pb, ctx.sigma)
               p.forecast = winProb(pa + gapOf(g.a), pb + gapOf(g.b), ctx.sigma)
