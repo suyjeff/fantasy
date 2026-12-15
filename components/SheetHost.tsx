@@ -8,34 +8,10 @@ import { BracketGameSheet, RoundRecapSheet } from './playoffs/BracketSheets'
 import Sheet, { SheetNavContext } from './Sheet'
 import TeamSheet from './TeamSheet'
 import { useAsgmContext } from './assistant/AsgmProvider'
-import type { AsgmContext } from '../lib/assistant'
+import type { AsgmContext } from '../lib/assistant/types'
+import { sheetKey, type SheetRef } from './sheetRef'
 
-/** What a sheet can show. Every entity in the app opens one of these. */
-export type SheetRef =
-  | { kind: 'player'; id: string }
-  | { kind: 'team'; id: number }
-  | { kind: 'game'; key: string }
-  | { kind: 'matchup'; week: number; a: number; b: number }
-  /** Your paths into the playoffs. */
-  | { kind: 'paths' }
-  /** A playoff bracket game, and a playoff round's recap. */
-  | { kind: 'bracket'; side: 'winners' | 'losers'; id: number }
-  | { kind: 'recap'; round: number }
-
-export const sheetKey = (r: SheetRef) =>
-  r.kind === 'bracket'
-    ? `b:${r.side}:${r.id}`
-    : r.kind === 'recap'
-    ? `r:${r.round}`
-    : r.kind === 'paths'
-    ? 'paths'
-    : r.kind === 'player'
-    ? `p:${r.id}`
-    : r.kind === 'team'
-        ? `t:${r.id}`
-        : r.kind === 'game'
-          ? `g:${r.key}`
-          : `m:${r.week}:${Math.min(r.a, r.b)}:${Math.max(r.a, r.b)}`
+export { sheetKey, type SheetRef }
 
 /**
  * The one sheet: whatever is open shows here, always the same width, and opening something from inside it (a player

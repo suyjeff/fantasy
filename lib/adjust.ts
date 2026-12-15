@@ -14,6 +14,7 @@
 // the news itself, which is what this is for.
 
 import type { LeagueData } from './useLeagueData'
+import { deriveLeague, isPatch, modelKey } from './leagueMerge'
 import { writeStored } from './storage'
 
 export type Adjustment = {
@@ -68,9 +69,28 @@ export const appliesTo = (a: Adjustment, week: number) => (a.scope === 'season' 
  * adjusted horizon, the coming week's projections, and the raw horizon too,
  * so the gap between raw and adjusted (the injury drag) stays about injuries.
  */
+// The adjusted copy per model key and set of nudges: a patch of the league (lib/leagueMerge) reuses it with the patched
+// fields laid over it, so the models built on it are not built again.
+const adjusted = new WeakMap<LeagueData, WeakMap<Adjustments, LeagueData>>()
+
 export const applyAdjustments = (data: LeagueData, adj: Adjustments): LeagueData => {
   const ids = Object.keys(adj)
   if (!ids.length) return data
+  const key = modelKey(data)
+  const byAdj = adjusted.get(key) ?? new WeakMap<Adjustments, LeagueData>()
+  adjusted.set(key, byAdj)
+  const hit = isPatch(data) ? byAdj.get(adj) : undefined
+  if (hit) {
+    // The nudged fields come from the copy built on the model key; everything else is this patch's.
+    const out = { ...data, horizon: hit.horizon, rawHorizon: hit.rawHorizon, projections: hit.projections, projectionsByWeek: hit.projectionsByWeek }
+    return deriveLeague(out, hit)
+  }
+  const out = scaled(data, adj, ids)
+  byAdj.set(adj, out)
+  return deriveLeague(out, out)
+}
+
+const scaled = (data: LeagueData, adj: Adjustments, ids: string[]): LeagueData => {
   const scale = (week: number, pts: Record<string, number>) => {
     let out: Record<string, number> | null = null
     for (const id of ids) {

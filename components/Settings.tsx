@@ -10,19 +10,13 @@ import { Button, Dropdown, Segmented, cx, useMedia, usePhone } from './ui'
 import { useAsgmControl, useAsgmMaybe } from './assistant/AsgmProvider'
 import { providerLine } from './assistant/AsgmSettings'
 import { haptic } from '../lib/haptics'
+import { SETTINGS_TABS, isSettingsTab, type SettingsTab } from './settingsTabs'
 
 // Settings, as a dialog over whatever page is open: a list of categories down the left (a strip of tabs along the
 // top on phones) and the picked one's settings on the right, one row each, name and a line on what it does at the
 // left, the control at the right. Everything applies and saves as it is changed.
 
-export const SETTINGS_TABS = [
-  { key: 'account', label: 'Account' },
-  { key: 'appearance', label: 'Appearance' },
-  { key: 'forecast', label: 'Forecast' },
-  { key: 'data', label: 'Data' },
-] as const
-export type SettingsTab = (typeof SETTINGS_TABS)[number]['key']
-export const isSettingsTab = (s: string | null | undefined): s is SettingsTab => SETTINGS_TABS.some((t) => t.key === s)
+export { SETTINGS_TABS, isSettingsTab, type SettingsTab }
 
 /** The league's sync, for the Data pane. */
 export type SyncInfo = {

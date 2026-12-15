@@ -9,7 +9,7 @@ import { Swatch, type Density } from './ThemePicker'
 import { useOpenTrades, useTradeDock } from './TradeDock'
 import { HeadsetIcon, GearIcon, HistoryIcon, TradeIcon } from './icons'
 import { useAsgmControl } from './assistant/AsgmProvider'
-import { SETTINGS_TABS, type SettingsTab } from './Settings'
+import { SETTINGS_TABS, type SettingsTab } from './settingsTabs'
 import { Avatar, PlayerAvatar, cx, fmt, ownerLabel } from './ui'
 
 // Cmd/Ctrl+K: one box that reaches every section and tab, every player in the
@@ -172,7 +172,9 @@ const CommandPalette = ({
   /** The latest power-rank reveal, to replay; null before one has dropped. */
   reveal: { week: number; open: () => void } | null
 }) => {
-  const { data, analysis, models, go, openPlayer } = useFantasy()
+  // The analysis before the power weights: the palette reads no power ranking, so a weight slider never rebuilds its
+  // player pool or rereads the bracket.
+  const { data, core: analysis, models, go, openPlayer } = useFantasy()
   const { status } = useAvailability(data, analysis)
   // Once the bracket is set the Playoffs page drops the race, What if, Simulate and Every seed, so the palette does too.
   const bracketSet = useMemo(() => {

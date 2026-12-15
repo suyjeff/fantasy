@@ -107,18 +107,36 @@ type Write = { meta: Meta; data?: unknown; hasData?: boolean; keep?: unknown }
 const writes = new Map<string, Write>()
 let cancelFlush: (() => void) | null = null
 
+/** A turn's share of the main thread for copying payloads into the database, ms. */
+const TURN_MS = 8
+/** A payload this long (its response's length, from the fingerprint) is copied in a turn of its own. */
+const BIG = 150_000
+const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now())
+/** A write's payload size, as far as its fingerprint (`length:hash`, lib/sleeper) says; unknown counts as small. */
+const sizeOf = (w: Write) => (w.hasData ? parseInt(w.meta.f ?? '', 10) || 0 : 0)
+
+/**
+ * Writes what is queued, a turn at a time: each put copies its payload (structured clone) on the main thread, and a cold
+ * load queues megabytes, so a turn stops after about TURN_MS and the rest waits for the next idle moment. A large payload
+ * is written alone in its turn. The queue is read in order and a key written again while it waits keeps its place
+ * with the latest payload, so the last write for a key always lands last.
+ */
 const flushWrites = async () => {
   cancelFlush = null
   if (!writes.size) return
-  const batch = [...writes]
-  writes.clear()
   const db = await open()
-  if (!db) return
+  if (!db) return writes.clear()
+  const t0 = now()
   try {
     const tx = db.transaction([DATA, META], 'readwrite')
     const data = tx.objectStore(DATA)
     const meta = tx.objectStore(META)
-    for (const [k, w] of batch) {
+    let n = 0
+    for (const [k, w] of writes) {
+      const big = sizeOf(w) >= BIG
+      if (big && n > 0) break
+      writes.delete(k)
+      n++
       meta.put(w.meta, k)
       if (w.hasData) data.put(w.data, k)
       else if (w.keep !== undefined) {
@@ -127,10 +145,13 @@ const flushWrites = async () => {
           if (has.result === undefined) data.put(w.keep, k)
         }
       }
+      if (big || now() - t0 >= TURN_MS) break
     }
   } catch {
     // Over quota or closed: the memory copy still serves this visit.
+    writes.clear()
   }
+  if (writes.size) cancelFlush ??= whenIdle(() => void flushWrites(), 1000)
 }
 
 const queue = (key: string, w: Write) => {
@@ -159,6 +180,24 @@ export const idbClear = async () => {
     const tx = db.transaction([DATA, META], 'readwrite')
     tx.objectStore(DATA).clear()
     tx.objectStore(META).clear()
+  } catch {
+    // ignore
+  }
+}
+
+/** Removes every entry whose key `drop` picks (an older version's keys), found by their metadata alone. */
+export const idbDrop = async (drop: (key: string) => boolean) => {
+  const keys = [...(await allMeta()).keys()].filter(drop)
+  if (!keys.length) return
+  const db = await open()
+  if (!db) return
+  try {
+    const tx = db.transaction([DATA, META], 'readwrite')
+    for (const k of keys) {
+      tx.objectStore(META).delete(k)
+      tx.objectStore(DATA).delete(k)
+      void metas?.then((m) => m.delete(k))
+    }
   } catch {
     // ignore
   }

@@ -13,6 +13,12 @@ import type { PlayoffsShared } from './usePlayoffs'
 export type FantasyCtx = {
   data: LeagueData
   analysis: Analysis
+  /**
+   * The analysis before the power weights: the same as `analysis` in everything but the power ranking, and kept when
+   * a weight slider moves. Key work that reads no power ranking (the slate, the playoffs, the palette's player pool)
+   * on this, so a weight change never redoes it.
+   */
+  core: Analysis
   models: Models
   /** The playoffs, worked out once for the tree (components/usePlayoffs sharePlayoffs). */
   playoffs: PlayoffsShared

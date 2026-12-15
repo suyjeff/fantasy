@@ -437,7 +437,7 @@ export const usePlayoffCard = () => {
  * The Playoffs entry's flair in the section list: before the playoffs your odds as a data badge; during them the
  * bracket mark in gold with your title odds (a live dot only while your game is on); the crown for a champion.
  */
-export const PlayoffNavFlair = () => {
+export const PlayoffNavFlair = React.memo(function PlayoffNavFlair() {
   const p = usePlayoffs()
   const { analysis, models } = useFantasy()
   const me = analysis.myRosterId
@@ -470,19 +470,19 @@ export const PlayoffNavFlair = () => {
       </span>
     </>
   )
-}
+})
 
 /**
  * The sidebar's card stack: the power-rank card (while there is one to show) and the playoffs card (while it has
  * something not put away). In playoff mode the playoffs card is on top.
  */
-export const SidebarCards = ({
+export const SidebarCards = React.memo(function SidebarCards({
   power,
   close,
 }: {
-  power: { recap: Recap | null; pending: RevealPending | null; onOpen: () => void; onDismiss: () => void } | null
+  power: { recap: Recap | null; pending: RevealPending | null; onOpen: () => void; onDismiss: () => void; onPrime?: () => void } | null
   close?: () => void
-}) => {
+}) {
   const po = usePlayoffCard()
   const [, bump] = useState(0)
   const cards: StackCard[] = []
@@ -494,12 +494,16 @@ export const SidebarCards = ({
     })
   if (po.show) cards.push({ key: 'po', label: 'Playoffs', node: <PlayoffSideCard close={close} onDismiss={() => (po.refresh(), bump((x) => x + 1))} /> })
   return <SideStack cards={cards} first={po.phase === 'playoffs' || po.phase === 'done' ? 'po' : 'power'} />
-}
+})
 
 /** The power-rank card in the stack: told the stack as it is put away, so the next card moves up as it goes. */
-const PowerCard = ({ recap, pending, onOpen, onDismiss, close }: { recap: Recap | null; pending: RevealPending | null; onOpen: () => void; onDismiss: () => void; close?: () => void }) => {
+const PowerCard = ({ recap, pending, onOpen, onDismiss, onPrime, close }: { recap: Recap | null; pending: RevealPending | null; onOpen: () => void; onDismiss: () => void; onPrime?: () => void; close?: () => void }) => {
   const { analysis } = useFantasy()
   const slot = useSlot()
+  // On screen and a tap from opening: the reveal's odds are worked out now, in idle moments (useReveal prime).
+  useEffect(() => {
+    if (recap) onPrime?.()
+  }, [recap, onPrime])
   return (
     <NavBanner
       bare

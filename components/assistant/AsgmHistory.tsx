@@ -1,5 +1,5 @@
 import React, { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { CLOSE, Glyph } from '../TradeBuilder'
+import { CLOSE, Glyph } from '../icons'
 import { ChevronIcon, HistoryIcon } from '../icons'
 import { cx } from '../ui'
 import { haptic } from '../../lib/haptics'

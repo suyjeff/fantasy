@@ -4,6 +4,7 @@ import { stakesOf, stakesRuns, type Forecast, type Stakes } from '../lib/forecas
 import { runSim } from '../lib/simRunner'
 import { buildSlate, positionCV, type Slate } from '../lib/slate'
 import type { LeagueData } from '../lib/useLeagueData'
+import { modelKey } from '../lib/leagueMerge'
 import { impliedTotals, type TeamTotal } from '../lib/waivers'
 import { calendarSig, endsFrom, feedFrom, freshGames, freshMatchups, nextWindow, pendingSettle, shouldPoll, weekGames, weekOn, weekSettled } from '../lib/liveWeek'
 import { useFantasy } from './FantasyContext'
@@ -12,7 +13,8 @@ import { liveKey, recordEnds, stickySettled, useLiveWeekRefresh, useLiveWeekSnap
 import { useStatLines } from './useStatLines'
 
 // Most views ask for the slate (the dashboard alone, several times over): it is built once per load and set of
-// inputs, and every caller reads the same one. Keyed by the league data, so a reload starts fresh.
+// inputs, and every caller reads the same one. Keyed by the league's model key (lib/leagueMerge), so a reload starts
+// fresh and a patch of the league (new trending adds) does not; the inputs it reads are its deps.
 type Built = { deps: unknown[]; slate: Slate; totals: Record<string, TeamTotal> }
 const built = new WeakMap<LeagueData, Built>()
 const sameDeps = (a: unknown[], b: unknown[]) => a.length === b.length && a.every((x, i) => Object.is(x, b[i]))
@@ -41,8 +43,12 @@ const stakesFor = (f: Forecast) => {
   return run
 }
 
-/** This week's slate for the league (lib/slate), with what a win is worth simulated in the background. */
-export const useSlate = (data: LeagueData, analysis: Analysis) => {
+/**
+ * This week's slate for the league (lib/slate), with what a win is worth simulated in the background. Of the analysis
+ * it reads only the teams and each team's lineup (`needs`), which the power weights do not touch: the core analysis or
+ * the weighted one both do, and a weight slider's tick rebuilds nothing.
+ */
+export const useSlate = (data: LeagueData, analysis: Pick<Analysis, 'teams' | 'needs'>) => {
   const { models } = useFantasy()
   const players = data.players
   const live = data.state.season_type === 'regular' && data.league.season === data.state.season
@@ -87,7 +93,8 @@ export const useSlate = (data: LeagueData, analysis: Analysis) => {
     key ? { leagueId, season: data.league.season, week, scoring: data.league.scoring_settings ?? {}, sleeper: data.provider !== 'espn', settled } : null,
     poll,
     tick,
-    data,
+    // Forced once per load (a Reload), not per league object: a nudge or a patch is a new object and the same load.
+    data.loadId ?? modelKey(data),
   )
   const clock = feedFrom(casts, now)
   const cal = calendarSig(games, now)
@@ -107,13 +114,15 @@ export const useSlate = (data: LeagueData, analysis: Analysis) => {
     }
   }, [models, week])
 
+  const { teams, needs } = analysis
+  const weekMatchups = data.matchupsByWeek[week]
   const { slate, totals } = useMemo(() => {
-    const deps = [analysis, models, stakes, statLines, proj, clock.sig, cal, points.at, snap?.games?.at, actuals?.at, hour]
-    const hit = built.get(data)
+    const deps = [teams, needs, models, stakes, statLines, proj, clock.sig, cal, points.at, snap?.games?.at, actuals?.at, hour, week, weekMatchups, games, data.schedule, data.market, data.weekPoints, data.valueWeeks, data.horizon]
+    const hit = built.get(modelKey(data))
     if (hit && sameDeps(hit.deps, deps)) return hit
     const lineups: Record<number, string[]> = {}
     if (data.horizon[0]?.week === week)
-      for (const t of analysis.teams) lineups[t.rosterId] = (analysis.needs[t.rosterId]?.slots.map((s) => s.starter).filter(Boolean) as string[]) ?? []
+      for (const t of teams) lineups[t.rosterId] = (needs[t.rosterId]?.slots.map((s) => s.starter).filter(Boolean) as string[]) ?? []
     const totals = impliedTotals({ week, schedule: data.schedule, statLines, market: data.market, players })
     const slate = buildSlate({
       week,
@@ -133,9 +142,9 @@ export const useSlate = (data: LeagueData, analysis: Analysis) => {
       now,
     })
     const out = { deps, slate, totals }
-    built.set(data, out)
+    built.set(modelKey(data), out)
     return out
-  }, [data, analysis, models, stakes, statLines, proj, week, players, clock.sig, cal, points.at, snap?.games?.at, actuals?.at, hour]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [teams, needs, models, stakes, statLines, proj, week, players, clock.sig, cal, points.at, snap?.games?.at, actuals?.at, hour, weekMatchups, games, data.schedule, data.market, data.weekPoints, data.valueWeeks, data.horizon]) // eslint-disable-line react-hooks/exhaustive-deps
 
   return { slate, live, week, proj, totals, settled }
 }

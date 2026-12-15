@@ -1,5 +1,7 @@
 import React, { useEffect, useId, useRef, useState } from 'react'
-import { KEY_PROVIDERS, PROVIDER_LABEL, PROVIDERS, listModels, testKey, type StoredKey } from '../../lib/assistant'
+import { KEY_PROVIDERS } from '../../lib/assistant/keys'
+import { PROVIDER_LABEL, PROVIDERS, listModels, testKey } from '../../lib/assistant/providers'
+import type { StoredKey } from '../../lib/assistant/types'
 import { ChevronIcon } from '../icons'
 import { Dropdown, cx } from '../ui'
 import { haptic } from '../../lib/haptics'

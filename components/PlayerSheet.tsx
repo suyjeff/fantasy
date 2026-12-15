@@ -96,7 +96,7 @@ const ThisWeek = ({ week, w, pos, loaded }: { week: number; w: PlayerWeek; pos: 
  * screens, from the bottom on phones. Opens from any player name.
  */
 const PlayerSheet = ({ id }: { id: string }) => {
-  const { data, analysis } = useFantasy()
+  const { data, analysis, core } = useFantasy()
   const { close, dismiss } = useSheet()
   const dock = useTradeDock()
   const p = data.players[id]
@@ -108,7 +108,7 @@ const PlayerSheet = ({ id }: { id: string }) => {
   const perWeek = analysis.horizon.perWeek[id]
   const market = analysis.market[id]
   // This week as played, once his game has kicked off.
-  const { slate, proj } = useSlate(data, analysis)
+  const { slate, proj } = useSlate(data, core)
   const now = useWeekNow(slate, proj)
   const thisWeek = now.of(id)
   const posRank = useMemo(() => {
