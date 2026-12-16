@@ -1,11 +1,13 @@
 import React, { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import PlayoffOddsLink from '../PlayoffOddsLink'
+import { usePlayoffs } from '../usePlayoffs'
+import { PlayoffStat } from '../playoffs/Status'
 import { ELO, EFFICIENCY_PRIOR_GAMES, FORM_PRIOR_GAMES, FORM_WEIGHT, LINEUP_PRIOR_GAMES, SIM, type BacktestModel, type BacktestScore } from '../../lib/forecast'
 import { gradeSnapshots, loadSnapshots, MARKET_WEIGHT, MEDIAN_TO_MEAN } from '../../lib/lines'
 import { useFantasy } from '../FantasyContext'
 import { MONKE } from '../Shell'
 import { surname } from '../../lib/scout'
-import { Badge, N, Num, OddsWord, Panel, Sentences, Stat, StatGrid, Table, cx, fmt, fmtSigned, simOdds, pct } from '../ui'
+import { Badge, N, Num, OddsWord, Panel, Sentences, Stat, StatGrid, Table, cx, fmt, fmtSigned, simOdds, odds, pct } from '../ui'
 import { ChevronIcon } from '../icons'
 import { ACCEPT, ODDS_SCALE, TIER_CAP } from '../../lib/behavior'
 
@@ -17,6 +19,7 @@ const f2 = (v: number) => Math.abs(v).toFixed(2)
 /** What the engine does, in four steps with today's numbers, then what it says about you. */
 export const OverviewTab = ({ open }: { open: (s: string) => void }) => {
   const { data, analysis, models } = useFantasy()
+  const po = usePlayoffs()
   const f = models.forecast
   const me = analysis.myRosterId
   const best = [...models.backtest.scores].filter((x) => x.model !== 'coin').sort((a, b) => a.brier - b.brier)[0]
@@ -92,8 +95,14 @@ export const OverviewTab = ({ open }: { open: (s: string) => void }) => {
       {f && me != null && f.sim[me] && (
         <Panel title="What it says about you" pad={false}>
           <StatGrid className="border-0">
-            <Stat label="Playoffs" value={<PlayoffOddsLink>{simOdds(f.sim[me], 'playoffs')}</PlayoffOddsLink>} meter={f.sim[me].playoffs} sub={`bye ${simOdds(f.sim[me], 'bye')}`} />
-            <Stat label="Title" value={simOdds(f.sim[me], 'title')} sub={`final ${simOdds(f.sim[me], 'final')}`} />
+            {po.set ? (
+              <PlayoffStat rosterId={me} />
+            ) : (
+              <>
+                <Stat label="Playoffs" value={<PlayoffOddsLink>{simOdds(f.sim[me], 'playoffs')}</PlayoffOddsLink>} meter={f.sim[me].playoffs} sub={`bye ${simOdds(f.sim[me], 'bye')}`} />
+                <Stat label="Title" value={simOdds(f.sim[me], 'title')} sub={`final ${simOdds(f.sim[me], 'final')}`} />
+              </>
+            )}
             <Stat label="Lineup rank" value={lineupRank ? `#${lineupRank}` : '–'} unit={`of ${analysis.teams.length}`} hint="By projected lineup." />
             <Stat label="Biggest hole" value={analysis.needs[me]?.worstPos ?? '–'} tone="warn" hint="Your weakest slot against the league avg." />
           </StatGrid>
@@ -222,6 +231,7 @@ const EDGES: [NodeId, NodeId][] = [
 
 export const SystemTab = ({ onSub }: { onSub: (s: string) => void }) => {
   const { data, analysis, models } = useFantasy()
+  const po = usePlayoffs()
   const f = models.forecast
   const best = [...models.backtest.scores].filter((s) => s.model !== 'coin').sort((a, b) => a.brier - b.brier)[0]
   const removed = Object.values(data.context).reduce((a, c) => a + c.lost, 0)
@@ -254,7 +264,9 @@ export const SystemTab = ({ onSub }: { onSub: (s: string) => void }) => {
     { id: 'behavior', col: 3, label: 'Behaviour read', stat: `${models.behavior.trades.length} trades seen`, tab: 'behavior', note: 'Engagement, trade history, perceived fairness.' },
     { id: 'cards', col: 4, label: 'Trade cards', stat: 'Δ odds · yes-odds', note: 'Every suggestion carries leverage and acceptance.' },
     { id: 'power', col: 4, label: 'Power rankings', stat: '3 models', note: 'Choose Forecast, Composite or Elo.' },
-    { id: 'odds', col: 4, label: 'Playoff odds', stat: f && analysis.myRosterId != null ? `you ${simOdds(f.sim[analysis.myRosterId], 'playoffs')}` : '–', tab: 'forecast', note: 'Playoffs, byes, finals, titles, seeds.' },
+    po.set
+      ? { id: 'odds', col: 4, label: 'Bracket odds', stat: analysis.myRosterId != null ? `you ${odds(po.title(analysis.myRosterId))} title` : '–', tab: 'forecast', note: 'Each game left played out from the bracket as it stands.' }
+      : { id: 'odds', col: 4, label: 'Playoff odds', stat: f && analysis.myRosterId != null ? `you ${simOdds(f.sim[analysis.myRosterId], 'playoffs')}` : '–', tab: 'forecast', note: 'Playoffs, byes, finals, titles, seeds.' },
     { id: 'backtest', col: 4, label: 'Backtest', stat: best ? `best: ${best.model} ${best.brier.toFixed(3)}` : '–', tab: 'backtest', note: 'Every model graded on games it had not seen.' },
   ]
 

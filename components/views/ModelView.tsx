@@ -792,7 +792,8 @@ const EngineTab = ({ data, analysis, baseline }: { data: LeagueData; analysis: A
   const maxStarter = Math.max(1, ...rows.map((r) => r.starter))
   const playoff = new Set(data.playoffWeeks)
   const totalWeight = data.horizon.reduce((a, w) => a + (w.weight ?? 1), 0) || 1
-  const modeLabel = data.horizonMode === 'next6' ? 'Next 6 weeks' : data.horizonMode === 'regular' ? 'Rest of regular season' : 'Rest of season + playoffs'
+  // Past the regular season every mode plans the playoff weeks left (lib/useLeagueData planWeeks).
+  const modeLabel = data.horizon[0] && data.playoffWeeks.includes(data.horizon[0].week) && data.horizonSource === 'projections' ? 'Playoff weeks left' : data.horizonMode === 'next6' ? 'Next 6 weeks' : data.horizonMode === 'regular' ? 'Rest of regular season' : 'Rest of season + playoffs'
 
   const posPricing = (
     <Panel title="Position pricing over the horizon" pad={false}>

@@ -89,8 +89,9 @@ export type Analysis = {
   form: Record<string, PlayerForm>
 }
 
+/** A blank team name (Sleeper keeps a lone space for one cleared) falls back to the manager's name. */
 export const teamDisplayName = (user: SleeperUser | undefined, rosterId: number) =>
-  user?.metadata?.team_name || user?.display_name || `Team ${rosterId}`
+  user?.metadata?.team_name?.trim() || user?.display_name || `Team ${rosterId}`
 
 // Analyses by model key (lib/leagueMerge) and settings: a patch of a league (a background check that found new trending
 // adds, or points in the week being played) reads the analysis already built for the league it patches.

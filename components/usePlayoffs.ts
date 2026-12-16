@@ -7,7 +7,7 @@ import { projectBracket, type BracketOdds, type LiveSide } from '../lib/bracket'
 import type { Forecast } from '../lib/forecast'
 import type { Models } from '../lib/models'
 import { cachedReach, playReach } from '../lib/playoffOdds'
-import { myPlace, playoffView, type MyPlace, type PlayoffView } from '../lib/playoffMode'
+import { bracketsBefore, myPlace, playoffView, pointsBefore, teamPlayoffs, type MyPlace, type PlayoffView, type TeamPlayoffs } from '../lib/playoffMode'
 import type { ReachRun } from '../lib/seasonBank'
 import type { Slate } from '../lib/slate'
 import type { LeagueData } from '../lib/useLeagueData'
@@ -30,6 +30,12 @@ export type Playoffs = PlayoffView & {
   live: Record<number, LiveNow>
   /** Expected points for a team in a week, for the weeks ahead. */
   mean: (rosterId: number, week: number) => number
+  /** The bracket is set: the playoffs are on or over. */
+  set: boolean
+  /** A team's place in them once they are set (lib/playoffMode teamPlayoffs); null before. */
+  status: (rosterId: number) => TeamPlayoffs | null
+  /** Title odds at the start of each round so far (sharePlayoffs trail). */
+  trail: () => TrailPoint[]
 }
 
 /** Everyone's round odds from the forecast's seasons, worked out when first asked for. */
@@ -49,10 +55,15 @@ const useReach = (f: Forecast | null, on: boolean) => {
 type Projected = { odds: BracketOdds | null; bowl: BracketOdds | null }
 type At = { view: PlayoffView; live: Record<number, LiveNow>; project: Projected }
 
+/** Everyone's title odds at the start of a round (or, last, once a champion is crowned). */
+export type TrailPoint = { round: number; label: string; title: Record<number, number> }
+
 /** The playoffs worked out once per league tree (pages/index, via FantasyCtx), live overlay included, for every caller. */
 export type PlayoffsShared = {
   mean: (rosterId: number, week: number) => number
   at: (slate: Slate, week: number) => At
+  /** Title odds at the start of each round played so far, the current one last (worked out when first asked for). */
+  trail: () => TrailPoint[]
 }
 
 export const sharePlayoffs = (data: LeagueData, analysis: Analysis, models: Models): PlayoffsShared => {
@@ -60,10 +71,10 @@ export const sharePlayoffs = (data: LeagueData, analysis: Analysis, models: Mode
   const mean = f ? f.mean : (t: number) => analysis.seasonById[t]?.ppg ?? 100
   const sigma = f?.sigma ?? models.forecastInput.sigmaFallback
   const tau = f?.tau ?? 0
-  const project = (view: PlayoffView, live: Record<number, LiveNow>): Projected => {
+  const project = (view: PlayoffView, live: Record<number, LiveNow>, sims = 4000): Projected => {
     const liveSides: Record<number, LiveSide> = {}
     for (const [t, x] of Object.entries(live)) liveSides[Number(t)] = { mu: x.mu, sd: x.sd }
-    const p = { mean, sigma, tau, live: liveSides, liveWeek: view.clock.week, points: view.points, sims: 4000 }
+    const p = { mean, sigma, tau, live: liveSides, liveWeek: view.clock.week, points: view.points, sims }
     return {
       odds: view.winners && view.phase !== 'regular' ? projectBracket(view.winners, p) : null,
       bowl: view.losers && view.phase !== 'regular' ? projectBracket(view.losers, p) : null,
@@ -71,10 +82,33 @@ export const sharePlayoffs = (data: LeagueData, analysis: Analysis, models: Mode
   }
   let base: PlayoffView | null = null
   let still: At | null = null
+  let trail: TrailPoint[] | null = null
   // By slate: the week is the league's, fixed for the tree.
   const bySlate = new WeakMap<Slate, At>()
   return {
     mean,
+    trail: () => {
+      base ??= playoffView(data, analysis, models)
+      if (trail) return trail
+      const v0 = base
+      const w = v0.winners
+      if (!w || (v0.phase !== 'playoffs' && v0.phase !== 'done')) return (trail = [])
+      const out: TrailPoint[] = []
+      const upTo = w.champion != null ? w.rounds.length - 1 : v0.round
+      for (let r = 0; r <= upTo; r++) {
+        const now = r === v0.round && w.champion == null
+        // A round as it stood at its start: its results and every later one's undone, its weeks' points not yet in.
+        const v = now
+          ? v0
+          : playoffView(data.brackets ? { ...data, brackets: bracketsBefore(data.brackets, r + 1) } : data, analysis, models, {
+              points: pointsBefore(v0.points, v0.rounds, r),
+              clock: { week: v0.rounds[r]?.[0] ?? v0.clock.week, started: false },
+            })
+        out.push({ round: r, label: w.rounds[r].name, title: project(v, {}, now ? 4000 : 2000).odds?.title ?? {} })
+      }
+      if (w.champion != null) out.push({ round: w.rounds.length, label: 'Champion', title: Object.fromEntries(Object.keys(w.seeds).map((t) => [t, Number(t) === w.champion ? 1 : 0])) })
+      return (trail = out)
+    },
     at: (slate, week) => {
       base ??= playoffView(data, analysis, models)
       const playoffWeek = base.rounds.flat().includes(week) && (base.phase === 'playoffs' || base.phase === 'done')
@@ -109,5 +143,6 @@ export const usePlayoffs = (): Playoffs => {
   const reach = useReach(f, view.phase === 'preview' || view.phase === 'regular')
   const set = view.phase === 'playoffs' || view.phase === 'done'
   const title = (t: number) => (set ? (project.odds?.title[t] ?? 0) : (f?.sim[t]?.title ?? null))
-  return { ...view, mine: myPlace(view, analysis.myRosterId), ...project, reach: set ? null : reach, title, live, mean: playoffs.mean }
+  const status = (t: number) => (set ? teamPlayoffs(view, project.odds, project.bowl, t) : null)
+  return { ...view, mine: myPlace(view, analysis.myRosterId), ...project, reach: set ? null : reach, title, live, mean: playoffs.mean, set, status, trail: playoffs.trail }
 }

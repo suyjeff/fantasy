@@ -10,6 +10,8 @@ import { AskGm } from './assistant/AsgmButtons'
 import { MatchupPreview, playoffRoundOf } from './MatchupPreview'
 import { OneGameNote } from './OneGameNote'
 import { useOneGame } from './useOneGame'
+import { usePlayoffs } from './usePlayoffs'
+import { gameStakes } from './playoffs/Status'
 
 /**
  * One fantasy matchup over the page: the score as it stands and where it is heading, what it is worth to each side,
@@ -23,6 +25,7 @@ const MatchupSheet = ({ week, a, b }: { week: number; a: number; b: number }) =>
   // A playoff game: its round leads, and the sheet previews it (thin spots, when each side plays, your lean).
   const round = playoffRoundOf(data, a, b, week)
   const one = useOneGame()
+  const po = usePlayoffs()
   const A = analysis.teamById[a]
   const B = analysis.teamById[b]
   const surname = (id: string) => (data.players[id] ? lastName(data.players[id].name) : id)
@@ -63,6 +66,9 @@ const MatchupSheet = ({ week, a, b }: { week: number; a: number; b: number }) =>
       </SheetContent>
     )
 
+  const nameOf = (t: number) => analysis.teamById[t]?.name ?? '?'
+  const sA = po.set ? gameStakes(po, a, nameOf) : null
+  const sB = po.set ? gameStakes(po, b, nameOf) : null
   const stA = slate.managers[a]?.stakes
   const stB = slate.managers[b]?.stakes
   const worth = (s: typeof stA) => (s ? Math.round((s.win.playoffs - s.loss.playoffs) * 100) : null)
@@ -104,6 +110,36 @@ const MatchupSheet = ({ week, a, b }: { week: number; a: number; b: number }) =>
           <OneGameNote one={one} name={(id) => data.players[id]?.name ?? id} compact />
         )}
         {round && <MatchupPreview m={m} me={analysis.myRosterId} />}
+        {po.set && (sA || sB) && (
+          // What the game is for on each side: the title odds a win carries, a place, or the toilet bowl's last place.
+          <SheetSection title="At stake">
+            <dl className="grid gap-1 text-[12.5px]">
+              {([
+                [A, sA],
+                [B, sB],
+              ] as const).map(([t, x]) =>
+                x ? (
+                  <div key={t?.rosterId} className="flex min-w-0 items-baseline justify-between gap-3 border-t border-ff-line/60 pt-1.5 first:border-t-0 first:pt-0">
+                    <dt className="min-w-0 truncate text-ff-text">{t?.name}</dt>
+                    <dd className="shrink-0 text-ff-text2">
+                      {x.label === 'Title with a win' ? (
+                        <>
+                          <span className="num font-medium text-ff-text">{x.value}</span> title with a win
+                        </>
+                      ) : x.label === 'Last place' ? (
+                        <>
+                          <span className="num font-medium text-ff-text">{x.value}</span> to finish last
+                        </>
+                      ) : (
+                        <>{x.value}</>
+                      )}
+                    </dd>
+                  </div>
+                ) : null,
+              )}
+            </dl>
+          </SheetSection>
+        )}
         {/* Playoff odds are settled once the playoffs start: a game now decides who goes on, which the odds above say. */}
         {!round && (stA || stB) && (
           // What this game does to each side's playoff odds: a small table, win against loss.

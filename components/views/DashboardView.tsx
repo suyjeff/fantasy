@@ -5,6 +5,8 @@ import { Callout } from '../Callout'
 import { ChevronIcon, CloseIcon, MoreIcon } from '../icons'
 import { DashboardPlayoffs } from '../playoffs/PlayoffBanner'
 import { usePlayoffs } from '../usePlayoffs'
+import { useFantasy } from '../FantasyContext'
+import { tradeWindow } from '../../lib/playoffMode'
 import { haptic } from '../../lib/haptics'
 
 // A modular board in the manner of a trading terminal: widgets on a 12-column
@@ -363,6 +365,12 @@ const DashboardView = () => {
   // The saved board from the first render (the page only draws once prefs are read, on the client), so the default
   // board is never mounted first and then swapped out.
   const [layout, setLayout] = useState<Widget[]>(load)
+  const poSet = usePlayoffs().set
+  // Past the trade deadline the trade-ideas widget is a one-line notice: it takes two rows of the board, whatever size
+  // it was given, so the widgets after it close up (the saved size comes back with trades, and while editing).
+  const { data } = useFantasy()
+  const tradesClosed = useMemo(() => tradeWindow(data).closed, [data])
+  const rowsOf = (w: Widget) => (w.kind === 'trades' && tradesClosed && !editing ? 2 : w.h)
   // Whether the board has been saved since mount (the first save is skipped when storage already holds it).
   const loaded = useRef(false)
   const [menu, setMenu] = useState<string | null>(null)
@@ -630,7 +638,7 @@ const DashboardView = () => {
                   resizing === w.id && 'ff-resizing',
                   editing && 'ff-editing',
                 )}
-                style={{ ['--rows' as string]: w.h, ['--cols' as string]: w.w }}
+                style={{ ['--rows' as string]: rowsOf(w), ['--cols' as string]: w.w }}
               >
                 <header
                   draggable
@@ -647,7 +655,7 @@ const DashboardView = () => {
                       in one widget changing another is never a surprise. Unlinked widgets show nothing. */}
                   {editing ? <ChannelChip ch={w.ch} onClick={() => (haptic.tick(), patch(w.id, { ch: (w.ch + 1) % (CHANNELS + 1) }))} /> : w.ch > 0 && <ChannelMark ch={w.ch} />}
                   <span className={cx('flex min-w-0 flex-1 items-center gap-2 pr-2.5', !editing && w.ch > 0 ? 'pl-0' : 'pl-2.5')}>
-                    <span className="ff-label truncate text-ff-text2">{meta.title}</span>
+                    <span className="ff-label truncate text-ff-text2">{(poSet && meta.poTitle) || meta.title}</span>
                     {editing && meta.reads && w.ch > 0 && <span className="hidden font-mono text-[9.5px] text-ff-muted lg:inline">follows channel {w.ch}</span>}
                   </span>
                   <span className="relative flex">

@@ -11,6 +11,7 @@ import { useFantasy } from './FantasyContext'
 import { useBroadcasts, useHourTick, useLiveTick } from './useBroadcasts'
 import { liveKey, recordEnds, stickySettled, useLiveWeekRefresh, useLiveWeekSnapshot } from './useLiveWeek'
 import { useStatLines } from './useStatLines'
+import { pairWeek } from '../lib/playoffMode'
 
 // Most views ask for the slate (the dashboard alone, several times over): it is built once per load and set of
 // inputs, and every caller reads the same one. Keyed by the league's model key (lib/leagueMerge), so a reload starts
@@ -82,7 +83,15 @@ export const useSlate = (data: LeagueData, analysis: Pick<Analysis, 'teams' | 'n
   const settled = stickySettled(key, weekSettled(games, ends, now))
   // The page's copy of the matchups may be minutes old from its cache: it counts as read before any end, so a game
   // over settles on a live read.
-  const points = freshMatchups(data.matchupsByWeek[week] ?? [], snap?.matchups ?? null, 0)
+  // A live read comes in Sleeper's pairs, which lag the bracket's until a playoff week is processed and keep placeholder
+  // pairs past the final: paired by the same rule as the page's copy (lib/playoffMode pairWeek).
+  const liveMatchups = useMemo(() => {
+    const ms = snap?.matchups
+    if (!ms) return null
+    const paired = pairWeek(ms.matchups, week, data.brackets, data.playoffRounds)
+    return paired === ms.matchups ? ms : { ...ms, matchups: paired }
+  }, [snap?.matchups, data.playoffRounds, data.brackets, week])
+  const points = freshMatchups(data.matchupsByWeek[week] ?? [], liveMatchups, 0)
   const actuals = snap?.actuals ? { pts: snap.actuals.data.pts, at: snap.actuals.at } : null
   const pointsAt = Math.max(points.at, actuals?.at ?? 0)
   const poll = on && (shouldPoll(games, casts, now) || pendingSettle(casts, pointsAt, now))

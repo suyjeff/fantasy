@@ -707,6 +707,7 @@ const FantasyPage = () => {
       sidebar={prefs.sidebar}
       onSidebar={on.sidebar}
       tour={tour && appUp}
+      tourPlayoffs={data ? isPlayoffMode(data) : false}
       onTourEnd={endTour}
       navFooter={navFooter}
       flair={flair}

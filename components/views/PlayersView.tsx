@@ -1,3 +1,4 @@
+import { isPlayoffMode } from '../../lib/playoffMode'
 import React, { useEffect, useMemo, useState } from 'react'
 import { pastProjection, type Analysis } from '../../lib/analysis'
 import { applyTrade, makeHorizonEval } from '../../lib/trades'
@@ -34,6 +35,9 @@ const prominent = (notes: PlayerContext['notes'] | undefined) =>
 
 const PlayersView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysis: Analysis; sub: string | null; onSub: (s: string) => void }) => {
   const basis: Basis = sub === 'todate' ? 'todate' : 'ahead'
+  // In the playoffs the weeks ahead are the playoff weeks still to play; the schedule column keeps only those.
+  const inPlayoffs = isPlayoffMode(data)
+  const poLeft = inPlayoffs ? data.playoffWeeks.filter((w) => w >= (data.projectionWeek ?? data.state.week)) : data.playoffWeeks
   const [pos, setPos] = useState<PosFilter>('ALL')
   const [own, setOwn] = useState<OwnFilter>('all')
   const [query, setQuery] = useState('')
@@ -218,7 +222,7 @@ const PlayersView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysi
       : []),
     ...(data.playoffWeeks.length
       ? // From xl, as Context below: the player's sheet has his schedule, playoff weeks marked, at any width.
-        [{ key: 'po', label: 'Playoffs', hideBelow: 'xl' as const, render: (id: string) => <PlayoffSchedule context={data.context[id]} weeks={data.playoffWeeks} /> }]
+        [{ key: 'po', label: 'Playoffs', hideBelow: 'xl' as const, render: (id: string) => <PlayoffSchedule context={data.context[id]} weeks={poLeft} /> }]
       : []),
     // The wordy column from xl, so the figures fit without a sideways scroll on a narrower page (or beside a docked
     // Assistant GM); each row's fold-out still has the notes.
@@ -279,7 +283,7 @@ const PlayersView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysi
               value={basis}
               onChange={(b) => onSub(b)}
               options={[
-                { key: 'ahead', label: 'Rest of season' },
+                { key: 'ahead', label: inPlayoffs ? 'Playoff weeks left' : 'Rest of season' },
                 { key: 'todate', label: 'Season to date' },
               ]}
             />

@@ -13,11 +13,12 @@ import { Footnote } from '../Footnote'
 import { OddsGrid } from './PowerView'
 import { usePlayoffs, type Playoffs } from '../usePlayoffs'
 import { BracketBoard, OddsTable, type OddsCol } from '../playoffs/BracketBoard'
-import { ChampionBanner, PreviewCard, RecapLine } from '../playoffs/PlayoffBanner'
+import { ChampionBanner, PlayoffHome, PreviewCard, RecapLine } from '../playoffs/PlayoffBanner'
+import { BowlStakes, FinalStandings, RoundGames, TitleOdds, TitleTrail } from '../playoffs/Road'
 import { History } from '../playoffs/History'
 import { StickyScroll } from '../StickyScroll'
 import { ChevronIcon } from '../icons'
-import { onPath, type BGame, type Bracket as BracketT } from '../../lib/bracket'
+import { bowlName, onPath, type BGame, type Bracket as BracketT } from '../../lib/bracket'
 import { whoIsIn, type BracketLayout } from '../../lib/bracketView'
 
 // What if is a page of its own on phones only; on wide screens it sits beside the race. Once the playoffs start the
@@ -407,7 +408,8 @@ const useOddsCols = (po: Playoffs): OddsCol[] => {
  */
 const BracketPanels = ({ po, show = 'both', layout, onLayout }: { po: Playoffs; show?: 'both' | 'bracket' | 'odds'; layout?: BracketLayout | null; onLayout?: (l: BracketLayout) => void }) => {
   const { openTeam, openBracket } = useFantasy()
-  const [side, setSide] = useState<'winners' | 'losers'>('winners')
+  // In the toilet bowl yourself, its bracket is the one shown first.
+  const [side, setSide] = useState<'winners' | 'losers'>(() => (po.phase === 'playoffs' && po.mine.kind === 'missed' && po.losers ? 'losers' : 'winners'))
   const cols = useOddsCols(po)
   const ids = useId()
   const set = po.phase === 'playoffs' || po.phase === 'done'
@@ -416,7 +418,7 @@ const BracketPanels = ({ po, show = 'both', layout, onLayout }: { po: Playoffs; 
   const o = side === 'losers' ? po.bowl : po.odds
   const open = (g: BGame) => openBracket?.(side, g.id)
   const rows = set ? po.order.filter((t) => po.winners!.seeds[t] != null) : [...po.order].sort((x, y) => (po.title(y) ?? 0) - (po.title(x) ?? 0) || po.order.indexOf(x) - po.order.indexOf(y))
-  const bowlName = po.losers?.toilet ? 'Toilet bowl' : 'Consolation'
+  const bowlTab = bowlName(po.losers)
   const board = <BracketBoard b={b} o={o} live={po.live} sketch={!set} onOpen={open} current={set && side === 'winners' ? po.round : undefined} layout={layout} onLayout={onLayout} note={whoIsIn(b, !set)} />
   return (
     <>
@@ -429,7 +431,7 @@ const BracketPanels = ({ po, show = 'both', layout, onLayout }: { po: Playoffs; 
               onChange={setSide}
               tabs={[
                 { key: 'winners', label: 'Title bracket' },
-                { key: 'losers', label: bowlName },
+                { key: 'losers', label: bowlTab },
               ]}
             />
             <div role="tabpanel" id={`${ids}-panel`} aria-labelledby={`${ids}-${side}`} className="ff-po-ground px-3 pb-3 pt-2">
@@ -497,16 +499,34 @@ const BracketTabs = ({ ids, value, onChange, tabs }: { ids: string; value: Side;
   )
 }
 
-/** The page once the playoffs are on: the bracket, everyone's odds, the champions. */
+/**
+ * The page once the playoffs are on: your road, this round's games, the title odds and how they moved, the bracket,
+ * everyone's odds from here and the toilet bowl; once it is over, the champion, the final standings and the bracket.
+ */
 const PlayoffsLive = ({ po, sub, tab, onSub, stacked, view }: { po: Playoffs; sub: string | null; tab: Sub; onSub: PageChange; stacked: boolean; view: { layout: BracketLayout | null; onLayout?: (l: BracketLayout) => void } }) => {
-  const { analysis, openRecap } = useFantasy()
+  const { analysis, openRecap, openBracket } = useFantasy()
   const w = po.winners!
-  const live = Object.keys(po.live).length > 0 && w.rounds[po.round]?.games.some((g) => g.state === 'live')
+  const done = po.phase === 'done'
+  const rd = w.rounds[po.round]
+  const live = Object.keys(po.live).length > 0 && rd?.games.some((g) => g.state === 'live')
+  const open = openBracket ? (side: 'winners' | 'losers', g: BGame) => openBracket(side, g.id) : undefined
+  const moved = po.trail().length >= 2
+  const bowlFirst = !done && po.mine.kind === 'missed' && !!po.losers
+  const titlePanel = (
+    <Panel title={done ? 'Title odds by round' : 'Title odds'} pad={false} actions={!done && moved ? <span>± since {po.trail()[po.trail().length - 2].label.toLowerCase()}</span> : undefined}>
+      {!done && <TitleOdds p={po} />}
+      {moved && (
+        <div className={cx(!done && 'border-t border-ff-line')}>
+          <TitleTrail p={po} />
+        </div>
+      )}
+    </Panel>
+  )
   return (
     <>
       <PageHeader
         title="Playoffs"
-        meta={po.phase === 'done' ? `${analysis.teamById[w.champion ?? -1]?.name ?? ''} won the title` : `${w.rounds[po.round]?.name ?? ''} · wk ${w.rounds[po.round]?.weeks.join('–') ?? ''}${live ? ' · live' : ''}`}
+        meta={done ? `${analysis.teamById[w.champion ?? -1]?.name ?? ''} won the title` : `${rd?.name ?? ''} · wk ${rd?.weeks.join('–') ?? ''}${live ? ' · live' : ''}`}
         tabs={
           <Tabs<Sub>
             requested={sub}
@@ -522,8 +542,30 @@ const PlayoffsLive = ({ po, sub, tab, onSub, stacked, view }: { po: Playoffs; su
       />
       <div className="ff-page-body ff-stack">
         <TabSection id="bracket" active={tab === 'bracket'}>
-          {po.phase === 'done' ? <ChampionBanner p={po} /> : openRecap && <RecapLine b={w} onOpen={openRecap} />}
-          <BracketPanels po={po} show={po.phase === 'done' ? 'bracket' : 'both'} {...view} />
+          {done ? <ChampionBanner p={po} /> : <PlayoffHome p={po} />}
+          {!done && openRecap && <RecapLine b={w} onOpen={openRecap} />}
+          {/* In the toilet bowl yourself, its race comes first. */}
+          {bowlFirst && <BowlStakes p={po} onOpen={open ? (g) => open('losers', g) : undefined} />}
+          {done ? (
+            <div className="ff-grid-gap grid grid-cols-1 items-start lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+              <FinalStandings p={po} />
+              {titlePanel}
+            </div>
+          ) : (
+            <div className="ff-grid-gap grid grid-cols-1 items-start xl:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
+              <Panel title={`This round · ${rd?.name ?? ''}`} pad={false} actions={<span className="num">wk {rd?.weeks.join('–')}</span>}>
+                <div className="ff-po-ground p-3">
+                  <RoundGames p={po} onOpen={open} />
+                </div>
+              </Panel>
+              {titlePanel}
+            </div>
+          )}
+          <BracketPanels po={po} show="bracket" {...view} />
+          <div className="ff-grid-gap grid grid-cols-1 items-start xl:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
+            {!done && <BracketPanels po={po} show="odds" />}
+            {po.losers && !done && !bowlFirst && <BowlStakes p={po} onOpen={open ? (g) => open('losers', g) : undefined} />}
+          </div>
         </TabSection>
         <TabSection id="history" active={tab === 'history'}>
           <History />

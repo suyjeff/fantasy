@@ -15,8 +15,8 @@ const fill = (s: string, phone: boolean) => (phone ? s.replace(/Press \{K\}( any
  * explained is lit; a centered card says what it is and what you can do there, over a small
  * animated diagram. Esc, Skip, or the last step end it, and it never runs again unless asked for.
  */
-const Tour = ({ step, setStep, onClose, phone }: { step: number; setStep: (n: number) => void; onClose: () => void; phone: boolean }) => {
-  const base = TOUR[step]
+const Tour = ({ step, setStep, onClose, phone, playoffs }: { step: number; setStep: (n: number) => void; onClose: () => void; phone: boolean; playoffs?: boolean }) => {
+  const base = playoffs && TOUR[step].playoffs ? { ...TOUR[step], ...TOUR[step].playoffs } : TOUR[step]
   // With shared grades on, say whose grades the trade odds learn from.
   const s = base.shared && sharingOn() ? { ...base, can: base.can.map((c, i) => (i === base.shared!.at ? base.shared!.text : c)) } : base
   const Diagram = DIAGRAMS[s.key]

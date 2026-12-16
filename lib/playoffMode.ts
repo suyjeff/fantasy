@@ -7,11 +7,11 @@
 // results so far.
 
 import type { Analysis } from './analysis'
-import { buildBracket, currentRound, seedsFrom, standingOf, weekPoints, type Bracket, type Standing, type WeekClock } from './bracket'
+import { bowlName, buildBracket, currentRound, gameOf, onPath, seedsFrom, standingOf, weekPoints, type BGame, type Bracket, type BracketOdds, type Standing, type WeekClock } from './bracket'
 import { divisionsOf } from './forecast'
 import type { Models } from './models'
 import { hasMedianGame, medianResults } from './power'
-import type { SleeperBracketGame } from './types'
+import type { SleeperBracketGame, SleeperMatchup } from './types'
 import type { LeagueData } from './useLeagueData'
 
 /** One game of Sleeper's winners bracket (lib/types SleeperBracketGame). */
@@ -19,8 +19,8 @@ export type BracketRow = SleeperBracketGame
 
 type ModeData = Pick<LeagueData, 'league' | 'state' | 'playoffWeeks' | 'playoffRounds' | 'matchupsByWeek' | 'projectionWeek'> & Partial<Pick<LeagueData, 'brackets' | 'rosters' | 'provider'>>
 
-/** The week the app plans for: the projection week, else the NFL week. */
-const weekOf = (data: ModeData) => data.projectionWeek ?? data.state.display_week ?? data.state.week
+/** The week the app plans for: the projection week, else the NFL week (Sleeper's display week lags it by a day or two). */
+const weekOf = (data: ModeData) => data.projectionWeek ?? Math.max(Number(data.state.week ?? 0), Number(data.state.display_week ?? 0))
 
 /** On from the league's first playoff week to the end of its season (a completed season stays on: champion and history). */
 export const isPlayoffMode = (data: ModeData): boolean => {
@@ -256,4 +256,203 @@ export const myPlace = (v: PlayoffView, me: number | null): MyPlace => {
   const seed = v.order.indexOf(me) + 1
   if (v.winners.seeds[me] != null) return { kind: 'in', seed, standing: standingOf(v.winners, me, v.round) }
   return { kind: 'missed', seed, standing: v.losers ? standingOf(v.losers, me, Math.min(v.round, v.losers.rounds.length - 1)) : null }
+}
+
+// ---------- Playoff weeks' pairings ----------
+
+/**
+ * Each bracket game of a round whose two sides are known, from Sleeper's brackets with the results so far: the title
+ * bracket's games (placement games included) and the bowl's. Sides fed by an earlier game are filled from its result.
+ */
+export const roundPairs = (brackets: { winners: BracketRow[]; losers: BracketRow[] }, round: number): [number, number][] => {
+  const out: [number, number][] = []
+  for (const b of [brackets.winners, brackets.losers]) {
+    const by = new Map(b.map((g) => [g.m, g]))
+    const side = (t: number | null, f: BracketRow['t1_from']): number | null => {
+      if (t != null) return t
+      const src = f ? by.get((f.w ?? f.l) as number) : undefined
+      return src ? ((f!.w != null ? src.w : src.l) ?? null) : null
+    }
+    for (const g of b) {
+      if (g.r !== round) continue
+      const a = side(g.t1, g.t1_from)
+      const c = side(g.t2, g.t2_from)
+      if (a != null && c != null && a !== c) out.push([a, c])
+    }
+  }
+  return out
+}
+
+/**
+ * A playoff week's matchups paired the way the brackets pair them. Until Sleeper processes a playoff week its matchups
+ * carry the regular season's placeholder pairs (you against a team you are not playing); a team with no game that week
+ * (a bye, or a round not yet set) gets none. A week Sleeper has already paired as the brackets do comes back as it is.
+ */
+export const pairAsBracket = (ms: SleeperMatchup[], pairs: [number, number][]): SleeperMatchup[] => {
+  if (!ms.length) return ms
+  const id = new Map<number, number>()
+  pairs.forEach(([a, b], i) => {
+    id.set(a, i + 1)
+    id.set(b, i + 1)
+  })
+  const partner = (m: SleeperMatchup) => (m.matchup_id == null ? null : (ms.find((x) => x.matchup_id === m.matchup_id && x.roster_id !== m.roster_id)?.roster_id ?? null))
+  const agrees = ms.every((m) => {
+    const p = pairs.find((x) => x.includes(m.roster_id))
+    return p ? partner(m) === (p[0] === m.roster_id ? p[1] : p[0]) : m.matchup_id == null
+  })
+  if (agrees) return ms
+  return ms.map((m) => ({ ...m, matchup_id: id.get(m.roster_id) ?? null }))
+}
+
+/**
+ * One week's matchups as the league plays them: a playoff week paired as the brackets pair it (pairAsBracket); a week
+ * after the final with no games at all, whatever pairs Sleeper keeps for the NFL's last weeks; any other week as it is.
+ * The page's copy and the live poll both go through it, so they never disagree.
+ */
+export const pairWeek = (
+  ms: SleeperMatchup[],
+  week: number,
+  brackets: { winners: BracketRow[]; losers: BracketRow[] } | null | undefined,
+  rounds: number[][],
+): SleeperMatchup[] => {
+  if (!brackets?.winners?.length || !ms.length) return ms
+  const last = Math.max(0, ...rounds.flat())
+  if (last && week > last) return ms.some((m) => m.matchup_id != null) ? ms.map((m) => ({ ...m, matchup_id: null })) : ms
+  const ri = rounds.findIndex((r) => r.includes(week))
+  return ri < 0 ? ms : pairAsBracket(ms, roundPairs(brackets, ri + 1))
+}
+
+/** Every week's matchups as the league plays them (pairWeek); the regular season untouched. */
+export const withBracketPairs = (
+  matchupsByWeek: Record<number, SleeperMatchup[]>,
+  brackets: { winners: BracketRow[]; losers: BracketRow[] } | null,
+  rounds: number[][],
+): Record<number, SleeperMatchup[]> => {
+  if (!brackets?.winners?.length) return matchupsByWeek
+  let out = matchupsByWeek
+  for (const [w, ms] of Object.entries(matchupsByWeek)) {
+    const next = pairWeek(ms, Number(w), brackets, rounds)
+    if (next !== ms) out = { ...out, [w]: next }
+  }
+  return out
+}
+
+// ---------- Every team's place, for the tables ----------
+
+/** A round's name cut to fit a table cell. */
+export const shortRound = (name: string) => name.replace('Quarterfinals', 'Quarters').replace('Semifinals', 'Semis')
+
+const nth = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? 'th' : (['th', 'st', 'nd', 'rd'][n % 10] ?? 'th')}`
+
+/** Where a team finished, once its last placement game (title, 3rd, 5th, or the bowl's) is in: "1st", "3rd", "12th". */
+export const finishOf = (v: Pick<PlayoffView, 'winners' | 'losers'>, t: number): string | null => {
+  for (const b of [v.winners, v.losers]) {
+    if (!b) continue
+    const seeds = Object.values(b.seeds)
+    for (const g of b.rounds.flatMap((r) => r.games)) {
+      if (g.place == null || g.winner == null || (g.winner !== t && g.loser !== t)) continue
+      const k = g.place + (g.winner === t ? 0 : 1)
+      const place = b.kind === 'winners' ? k : b.toilet ? Math.max(...seeds) + 1 - k : Math.min(...seeds) - 1 + k
+      return nth(place)
+    }
+  }
+  return null
+}
+
+export type TeamPlayoffs = {
+  seed: number | null
+  /**
+   * alive     still playing for the title this round
+   * bye       through to the next round without a game
+   * out       lost in the title bracket (it may still play for a place)
+   * bowl      missed the playoffs: in the toilet bowl, or done
+   * champion  won the title
+   */
+  kind: 'alive' | 'bye' | 'out' | 'bowl' | 'champion'
+  /** A cell's worth: "Semis", "Bye", "Out, quarters", "Toilet bowl", "Champion", or the place once it is decided. */
+  label: string
+  /** Title odds; 0 once out. */
+  title: number
+  /** This round's game, if the team has one (a placement or bowl game included). */
+  game: BGame | null
+  /** The chance to win this round's game (in the bowl, to go on); null without one or once it is final. */
+  win: number | null
+  /** This round's opponent. */
+  opp: number | null
+}
+
+/** One team's place in the playoffs as they stand: for tables, sheets and every view that marks who is still alive. */
+export const teamPlayoffs = (v: PlayoffView, odds: BracketOdds | null, bowl: BracketOdds | null, t: number): TeamPlayoffs | null => {
+  const w = v.winners
+  if (!w) return null
+  const seed = v.order.indexOf(t) + 1 || null
+  const inTitle = w.seeds[t] != null
+  const b = inTitle ? w : v.losers
+  const o = inTitle ? odds : bowl
+  const r = b ? Math.min(v.round, b.rounds.length - 1) : 0
+  const game = b ? gameOf(b, t, r) : null
+  const opp = game ? (game.a.team === t ? game.b.team : game.a.team) : null
+  const pA = game ? o?.games[game.id]?.pA : null
+  const win = game && game.state !== 'final' && pA != null ? (game.a.team === t ? pA : 1 - pA) : null
+  const done = w.champion != null
+  const finish = done ? finishOf(v, t) : null
+  const base = { seed, title: odds?.title[t] ?? 0, game, win, opp }
+  if (!inTitle) return { ...base, title: 0, kind: 'bowl', label: finish ?? (v.losers ? bowlName(v.losers) : 'Missed') }
+  const st = standingOf(w, t, v.round)
+  if (st.kind === 'won') return { ...base, title: 1, kind: 'champion', label: 'Champion' }
+  if (st.kind === 'out') return { ...base, title: 0, kind: 'out', label: finish ?? `Out, ${shortRound(w.rounds[st.round].name).toLowerCase()}` }
+  if (st.kind === 'alive' && !st.game && w.rounds[r + 1]?.games.some((g) => onPath(g) && (g.a.team === t || g.b.team === t) && !(g.a.team === t ? g.a.from : g.b.from)))
+    return { ...base, kind: 'bye', label: 'Bye' }
+  return { ...base, kind: 'alive', label: shortRound(w.rounds[r]?.name ?? 'Playoffs') }
+}
+
+// ---------- Trades ----------
+
+export type TradeWindow = {
+  /** No more trades this season: the deadline has passed, the league has trades off, or the season is over. */
+  closed: boolean
+  /** The last week trades are allowed, when the league sets one. */
+  deadline: number | null
+  /** Players each team keeps for next season (a keeper league), or 0. */
+  keepers: number
+  dynasty: boolean
+}
+
+/** Whether trades are still open (Sleeper's trade_deadline is the last week a trade goes through; 99 is none). */
+export const tradeWindow = (data: ModeData): TradeWindow => {
+  const s = data.league.settings ?? {}
+  const d = Number(s.trade_deadline ?? 0)
+  const deadline = d > 0 && d < 99 ? d : null
+  const over = data.league.status === 'complete' || (isPlayoffMode(data) && myPlayoffs(data, -1).over)
+  const current = data.state.season === data.league.season
+  const closed = Number(s.disable_trades ?? 0) === 1 || over || (current && deadline != null && weekOf(data) > deadline)
+  return { closed, deadline, keepers: Number(s.max_keepers ?? 0), dynasty: Number(s.type ?? 0) === 2 }
+}
+
+// ---------- The playoffs as they stood ----------
+
+/**
+ * Sleeper's brackets as they stood before round `round` (1-based) was played: that round's results and every later
+ * round's undone, with the sides later rounds took from them cleared. For title odds as they were a week or two ago.
+ */
+export const bracketsBefore = (brackets: { winners: BracketRow[]; losers: BracketRow[] }, round: number) => {
+  const undo = (b: BracketRow[]) =>
+    b.map((g) =>
+      g.r < round
+        ? g
+        : {
+            ...g,
+            w: null,
+            l: null,
+            t1: g.r > round && g.t1_from ? null : g.t1,
+            t2: g.r > round && g.t2_from ? null : g.t2,
+          },
+    )
+  return { winners: undo(brackets.winners), losers: undo(brackets.losers) }
+}
+
+/** The weeks before round `round` (0-based) began: the points a view at its start may read. */
+export const pointsBefore = (points: Record<number, Record<number, number>>, rounds: number[][], round: number) => {
+  const start = rounds[round]?.[0] ?? Infinity
+  return Object.fromEntries(Object.entries(points).filter(([w]) => Number(w) < start)) as Record<number, Record<number, number>>
 }

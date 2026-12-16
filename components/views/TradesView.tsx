@@ -1,3 +1,4 @@
+import { tradeWindow, type TradeWindow } from '../../lib/playoffMode'
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { FREE_AGENT, YOU } from '../../lib/labels'
 import type { Analysis } from '../../lib/analysis'
@@ -115,6 +116,9 @@ const TradesView = ({
   const base = useMemo(() => tradeBase(data, analysis), [data, analysis])
 
   const { grades } = useFantasy()
+  // Past the deadline (or the season), ideas are for looking only: folded away behind the notice until asked for.
+  const tw = useMemo(() => tradeWindow(data), [data])
+  const [browse, setBrowse] = useState(false)
   // Run in steps on the page's work queue (urgent: someone is looking), so the page draws while it goes. The last
   // answer stays on screen, dimmed, while a new one (other limits, a nudge) is worked out.
   const found = useTradeSearch({ minTheirGain, maxValueAsk }, { urgent: true })
@@ -468,6 +472,9 @@ const TradesView = ({
 
       <div className={cx('ff-page-body ff-stack', fab && 'max-md:pb-16')}>
         <TabSection id="suggested" active={tab === 'suggested'}>
+            {tw.closed && <TradesClosed w={tw} open={browse} onToggle={() => setBrowse((b) => !b)} />}
+            {(!tw.closed || browse) && (
+            <>
             <div className="flex flex-wrap items-center gap-2">
               <Segmented<Sort>
                 label="Sort"
@@ -565,6 +572,8 @@ const TradesView = ({
             <Footnote label="How deals are found">
               Every one-for-one that helps you, grown into bigger deals only when an added piece helps. Numbers are points a week added to each side's best lineup, injuries counted. The side taking more players drops its weakest.
             </Footnote>
+            </>
+            )}
         </TabSection>
 
         <TabSection id="compare" active={tab === 'compare'}>
@@ -878,3 +887,19 @@ const SlotGrid = ({ analysis }: { analysis: Analysis }) => {
 }
 
 export default TradesView
+
+/** Trades are over for the season: when they closed, what a keeper league carries over, and the ideas on request. */
+const TradesClosed = ({ w, open, onToggle }: { w: TradeWindow; open: boolean; onToggle: () => void }) => (
+  <section aria-label="Trades closed" className="flex flex-wrap items-center gap-x-4 gap-y-2 border border-ff-line bg-ff-panel px-3 py-2.5">
+    <div className="min-w-0 flex-1 leading-snug">
+      <h2 className="text-[13.5px] font-medium text-ff-text">Trades are closed</h2>
+      <p className="mt-0.5 text-[12.5px] text-ff-text2">
+        {w.deadline != null ? `The deadline was week ${w.deadline}.` : 'Not until next season.'}
+        {w.dynasty ? ' Ideas below value this season only, not your dynasty.' : w.keepers ? ` Keepers: ${w.keepers} a team. Ideas below value this season only.` : ''}
+      </p>
+    </div>
+    <Button size="sm" variant="outline" onClick={onToggle} aria-expanded={open}>
+      {open ? 'Hide ideas' : 'Show ideas'}
+    </Button>
+  </section>
+)

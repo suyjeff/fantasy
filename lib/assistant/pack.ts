@@ -5,7 +5,8 @@ import type { Deal } from '../deal'
 import { nameOf, teamName, type AsgmLeague } from './league'
 import { FIRST_PERSON, subjectOf } from './cards'
 import { findTeams, findPlayers } from './find'
-import { currentWeek, depthLabels, expOf, gameOf, nflMatchup, opponentIn, pct, playoffsOf, projOf, r1, roundOf } from './resolve'
+import { playoffView } from '../playoffMode'
+import { currentWeek, depthLabels, memo, expOf, gameOf, nflMatchup, opponentIn, pct, playoffsOf, projOf, r1, roundOf } from './resolve'
 import { priceDeal, runTool, toolLabel, type Args, type ToolOut } from './tools'
 import type { AsgmContext } from './types'
 
@@ -327,7 +328,22 @@ export const playoffBrief = (lg: AsgmLeague, rid: number, week: number) => {
   if (po.over) return `Playoffs: the season is over${po.finalWeek ? ` (the final was week ${po.finalWeek})` : ''}.${po.champion ? ' You won the title.' : ''} Lineup and waiver moves no longer count.`
   const round = roundOf(lg, week)
   const head = `Playoffs: week ${week}${round ? ` is the ${round.toLowerCase()}` : ''}${po.finalWeek ? `; the final is week ${po.finalWeek}` : ''}.`
-  if (po.alive === false) return `${head} You are out of the title race: lineup and waiver moves no longer change your season.`
+  if (po.alive === false) {
+    // Out of the title race but still paired this week: a placement game, or the toilet bowl.
+    const ms = lg.data.matchupsByWeek[week] ?? []
+    const mine = ms.find((m) => m.roster_id === rid)
+    const opp = mine?.matchup_id != null ? ms.find((m) => m.matchup_id === mine.matchup_id && m.roster_id !== rid)?.roster_id : undefined
+    if (opp == null) return `${head} You are out of the title race: lineup and waiver moves no longer change your season.`
+    // In the losers' bracket: a toilet bowl plays down (the loser goes on toward last), a consolation plays up.
+    const bowl = (lg.data.brackets?.losers ?? []).some((g) => g.t1 === rid || g.t2 === rid)
+    const toilet = bowl && !!memo(lg, 'po:bowl', () => playoffView(lg.data, lg.analysis, lg.models).losers?.toilet)
+    const what = !bowl
+      ? 'it decides your final place'
+      : toilet
+        ? 'a toilet bowl game, where the loser goes on toward last place'
+        : 'a consolation game, where the winner goes on toward the best place left'
+    return `${head} You are out of the title race, but this week vs ${teamName(lg, opp)} still counts: ${what}. Plan for this week only; FAAB is worth nothing after the final.`
+  }
   if (po.bye) return `${head} You have a bye this week and play again in week ${po.weeks[0] ?? '?'}: plan for that game. FAAB is worth nothing after the final.`
   const opp = po.opponent != null ? teamName(lg, po.opponent) : 'your opponent'
   // No bracket to read: this week's game may be a title game or a consolation one.

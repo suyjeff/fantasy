@@ -68,6 +68,7 @@ import { playoffRoundWeeks } from './forecast'
 import type { WeekPoints } from './war'
 import { idle } from './idle'
 import { mergeLeague, patchLeague, pointsOnly } from './leagueMerge'
+import { withBracketPairs } from './playoffMode'
 
 export type PointsSource = 'stats' | 'matchups' | 'proxy-stats' | 'proxy-matchups' | 'none'
 
@@ -375,6 +376,8 @@ const planWeeks = (league: SleeperLeague, state: SleeperState, currentWeek: numb
   const live = isCurrentSeason && (state.season_type === 'regular' || state.season_type === 'pre')
   let horizonWeeks = live ? weekList.filter((w) => w >= upcoming && w <= lastWeek) : []
   if (mode === 'next6') horizonWeeks = horizonWeeks.filter((w) => w < playoffStart).slice(0, 6)
+  // Once the regular season is over every mode plans the same weeks: the playoff weeks left, this one first.
+  if (live && upcoming >= playoffStart) horizonWeeks = weekList.filter((w) => w >= upcoming && playoffWeeks.includes(w))
   return { playoffStart, isCurrentSeason, live, weekList, playoffRounds, playoffWeeks, upcoming, horizonWeeks }
 }
 
@@ -693,7 +696,9 @@ export const loadLeagueData = async (
     horizon = valueWeeks.map((w) => ({ week: w, pts: weekPoints[w] ?? {} }))
     rawHorizon = horizon
     horizonSource = 'results'
-    warnings.push(`Projections unavailable; trade values use ${valueSeason} results instead of the weeks ahead.`)
+    // Once the season's last week is played there are no weeks ahead to project: nothing is missing.
+    const over = req.plan.live && req.plan.upcoming > Math.max(playoffStart - 1, ...playoffWeeks)
+    if (!over) warnings.push(`Projections unavailable; trade values use ${valueSeason} results instead of the weeks ahead.`)
   }
 
   if (req.trending) {
@@ -759,7 +764,8 @@ export const loadLeagueData = async (
     users,
     rosters,
     players,
-    matchupsByWeek,
+    // Playoff weeks paired as the brackets pair them (Sleeper keeps placeholder pairs until it processes the week).
+    matchupsByWeek: withBracketPairs(matchupsByWeek, brackets, playoffRounds),
     regularWeeks,
     futureWeeks,
     valueWeeks,

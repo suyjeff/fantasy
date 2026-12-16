@@ -14,6 +14,8 @@ import { Crown, PowerBanner, type RevealPending } from '../RevealBanner'
 import { dropsLabel, type Recap } from '../../lib/recap'
 import { Avatar, Badge, CenterMeter, Meter, Num, PageHeader, Panel, Segmented, Sparkline, N, Stat, StatGrid, Swap, Table, TabSection, Tabs, usePhone, cx, fmt, fmtSigned, luckNote, odds, pct, probShade, simOdds, type Column, type PageChange } from '../ui'
 import { StickyScroll } from '../StickyScroll'
+import { usePlayoffs } from '../usePlayoffs'
+import { PlayoffStatus, outRow } from '../playoffs/Status'
 
 type Sub = 'rankings' | 'standings' | 'schedule'
 const SUBS: Sub[] = ['rankings', 'standings', 'schedule']
@@ -83,6 +85,11 @@ const PowerView = ({
   useEffect(() => setPeek(false), [pendingWeek])
   const { models } = useFantasy()
   const forecast = models.forecast
+  // Once the bracket is set, seeds and who is still alive replace the race's projected wins and playoff odds, and the
+  // title odds are the bracket's.
+  const po = usePlayoffs()
+  const set = po.set
+  const poRow = (r: { rosterId: number }) => cx(r.rosterId === myRosterId && 'ff-mine', set && outRow(po.status(r.rosterId)))
   const [rankModel, setRankModel] = useState<RankModel>(forecast ? 'forecast' : 'composite')
   const { seasonById, powerById, strength, myRosterId, teams } = analysis
   const played = data.regularWeeks.length
@@ -152,9 +159,17 @@ const PowerView = ({
       sort: (r) => seasonById[r.rosterId].wins + seasonById[r.rosterId].ties / 2,
       render: (r) => `${seasonById[r.rosterId].wins}-${seasonById[r.rosterId].losses}`,
     },
-    { key: 'xw', label: 'Proj W', align: 'right', hideBelow: 'sm', title: 'Projected wins at season end', sort: (r) => forecast!.sim[r.rosterId].wins, render: (r) => fmt(forecast!.sim[r.rosterId].wins) },
-    { key: 'po', label: 'Playoffs', align: 'right', sort: (r) => forecast!.sim[r.rosterId].playoffs, render: (r) => <span className={forecast!.sim[r.rosterId].playoffs >= 0.5 ? 'text-ff-text' : 'text-ff-muted'}><PlayoffOddsLink rosterId={r.rosterId}>{simOdds(forecast!.sim[r.rosterId], 'playoffs')}</PlayoffOddsLink></span> },
-    { key: 'title', label: 'Title', align: 'right', sort: (r) => forecast!.sim[r.rosterId].title, render: (r) => simOdds(forecast!.sim[r.rosterId], 'title') },
+    ...(set
+      ? ([
+          { key: 'seed', label: 'Seed', align: 'right', hideBelow: 'sm', sort: (r) => -(po.status(r.rosterId)?.seed ?? 99), render: (r) => <span className="text-ff-text2">{po.status(r.rosterId)?.seed ?? '–'}</span> },
+          { key: 'po', label: 'Playoffs', align: 'right', sort: (r) => po.title(r.rosterId) ?? 0, render: (r) => <PlayoffStatus s={po.status(r.rosterId)} /> },
+          { key: 'title', label: 'Title', align: 'right', sort: (r) => po.title(r.rosterId) ?? 0, render: (r) => odds(po.title(r.rosterId), po.status(r.rosterId)?.kind === 'champion' ? 'in' : (po.title(r.rosterId) ?? 0) === 0 ? 'out' : null) },
+        ] as Column<{ rosterId: number }>[])
+      : ([
+          { key: 'xw', label: 'Proj W', align: 'right', hideBelow: 'sm', title: 'Projected wins at season end', sort: (r) => forecast!.sim[r.rosterId].wins, render: (r) => fmt(forecast!.sim[r.rosterId].wins) },
+          { key: 'po', label: 'Playoffs', align: 'right', sort: (r) => forecast!.sim[r.rosterId].playoffs, render: (r) => <span className={forecast!.sim[r.rosterId].playoffs >= 0.5 ? 'text-ff-text' : 'text-ff-muted'}><PlayoffOddsLink rosterId={r.rosterId}>{simOdds(forecast!.sim[r.rosterId], 'playoffs')}</PlayoffOddsLink></span> },
+          { key: 'title', label: 'Title', align: 'right', sort: (r) => forecast!.sim[r.rosterId].title, render: (r) => simOdds(forecast!.sim[r.rosterId], 'title') },
+        ] as Column<{ rosterId: number }>[])),
     { key: 'elo', label: 'Elo', align: 'right', hideBelow: 'xl', sort: (r) => models.eloRated[r.rosterId] ?? 1500, render: (r) => <span className="text-ff-muted">{Math.round(models.eloRated[r.rosterId] ?? 1500)}</span> },
   ]
 
@@ -291,7 +306,18 @@ const PowerView = ({
                 sub={held ? 'held until the reveal' : rankModel === 'forecast' ? `${fmt(forecast?.byId[myRosterId!]?.rating)} pts/wk` : rankModel === 'elo' ? `Elo ${Math.round(models.eloRated[myRosterId!] ?? 1500)}` : `power ${fmt(me.power.score, 0)}`}
                 hint={!held && rankModel !== 'forecast' && rankModel !== 'elo' ? 'Power: the chance to beat an avg team in a week; 50 is avg.' : undefined}
               />}
-            {forecast && here('rankings') && (
+            {set && here('rankings') && (
+              <Stat
+                label="Title odds"
+                value={odds(po.title(myRosterId!), po.status(myRosterId!)?.kind === 'champion' ? 'in' : (po.title(myRosterId!) ?? 0) === 0 ? 'out' : null)}
+                meter={po.title(myRosterId!) ?? 0}
+                sub={(() => {
+                  const st = po.status(myRosterId!)
+                  return st ? (st.win != null && st.kind === 'alive' ? `${st.label} · ${odds(st.win)} to advance` : st.label) : undefined
+                })()}
+              />
+            )}
+            {forecast && !set && here('rankings') && (
               <Stat
                 label="Playoff odds"
                 value={held ? '–' : <PlayoffOddsLink>{simOdds(forecast.sim[myRosterId!], 'playoffs')}</PlayoffOddsLink>}
@@ -305,19 +331,24 @@ const PowerView = ({
                 value={standingRank ? `#${standingRank}` : '–'}
                 unit={standingRank ? `of ${order.length}` : undefined}
                 flag={
-                  standingRank && playoffTeams
+                  standingRank && playoffTeams && set
+                    ? (() => {
+                        const st = po.status(myRosterId!)
+                        return st ? { text: st.label.toLowerCase(), tone: st.kind === 'out' || st.kind === 'bowl' ? 'warn' : 'pos' } : undefined
+                      })()
+                    : standingRank && playoffTeams
                     ? standingRank <= playoffTeams
                       ? { text: 'playoff spot', tone: 'pos' }
                       : { text: `${standingRank - playoffTeams} spot${standingRank - playoffTeams === 1 ? '' : 's'} out`, tone: 'warn' }
                     : undefined
                 }
-                hint={playoffTeams ? `The top ${playoffTeams} make the playoffs.` : undefined}
+                hint={playoffTeams && !set ? `The top ${playoffTeams} make the playoffs.` : undefined}
               />
             )}
             {here('standings') && <Stat label="Record" value={`${me.season.wins}-${me.season.losses}${me.season.ties ? `-${me.season.ties}` : ''}`} sub={`all-play ${pct(me.season.allPlayPct)}`} />}
             {here('standings') && <Stat label="Points per game" value={fmt(me.season.ppg)} unit="pts" vs={{ d: me.season.ppg - leagueAvgPpg, ref: 'vs avg', title: `League avg ${fmt(leagueAvgPpg)}` }} />}
             {!forecast && here('standings') && <Stat label="Luck" value={fmtSigned(me.season.luck, 1)} unit="W" {...luckNote(me.season.luck)} hint="Wins above or below what your scoring earned." />}
-            {here('schedule') && (
+            {here('schedule') && !set && (
               <Stat
                 label="Schedule ahead"
                 value={fmt(me.power.sos, 0)}
@@ -385,16 +416,16 @@ const PowerView = ({
               <div>
                 <Swap k={`${rankModel}-${view}`}>
                   {rankModel === 'forecast' && forecast ? (
-                    <Table rows={forecastOrder.map((rosterId) => ({ rosterId }))} columns={forecastColumns} rowKey={(r) => r.rosterId} onRowClick={(r) => onTeam(r.rosterId)} rowClass={(r) => (r.rosterId === myRosterId ? 'ff-mine' : '')} />
+                    <Table rows={forecastOrder.map((rosterId) => ({ rosterId }))} columns={forecastColumns} rowKey={(r) => r.rosterId} onRowClick={(r) => onTeam(r.rosterId)} rowClass={poRow} />
                   ) : rankModel === 'elo' ? (
-                    <Table rows={eloOrder.map((rosterId) => ({ rosterId }))} columns={eloColumns} rowKey={(r) => r.rosterId} onRowClick={(r) => onTeam(r.rosterId)} rowClass={(r) => (r.rosterId === myRosterId ? 'ff-mine' : '')} />
+                    <Table rows={eloOrder.map((rosterId) => ({ rosterId }))} columns={eloColumns} rowKey={(r) => r.rosterId} onRowClick={(r) => onTeam(r.rosterId)} rowClass={poRow} />
                   ) : view === 'table' ? (
                     <Table
                       rows={analysis.power.map((p) => ({ rosterId: p.rosterId }))}
                       columns={powerColumns}
                       rowKey={(r) => r.rosterId}
                       onRowClick={(r) => onTeam(r.rosterId)}
-                      rowClass={(r) => (r.rosterId === myRosterId ? 'ff-mine' : '')}
+                      rowClass={poRow}
                     />
                   ) : (
                     <div className="space-y-3 p-3">
@@ -434,7 +465,7 @@ const PowerView = ({
               rows={standings.map((t, i) => ({ rosterId: t.rosterId, seed: i + 1 }))}
               rowKey={(r) => r.rosterId}
               onRowClick={(r) => onTeam(r.rosterId)}
-              rowClass={(r) => cx(r.rosterId === myRosterId && 'ff-mine', r.seed === playoffTeams && r.seed < standings.length && 'ff-cut-row')}
+              rowClass={(r) => cx(r.rosterId === myRosterId && 'ff-mine', r.seed === playoffTeams && r.seed < standings.length && 'ff-cut-row', set && outRow(po.status(r.rosterId)))}
               columns={[
                 { key: 'seed', label: '#', render: (r) => <span className="num text-ff-muted">{r.seed}</span> },
                 { key: 'team', label: 'Team', sticky: true, render: (r) => <TeamCell analysis={analysis} rosterId={r.rosterId} /> },
@@ -448,7 +479,11 @@ const PowerView = ({
                   },
                 },
                 { key: 'pf', label: 'PF', align: 'right', render: (r) => fmt(seasonById[r.rosterId].pf, 1) },
-                ...(forecast ? [{ key: 'po', label: 'Playoffs', align: 'right' as const, render: (r: { rosterId: number }) => <PlayoffOddsLink rosterId={r.rosterId}>{simOdds(forecast.sim[r.rosterId], 'playoffs')}</PlayoffOddsLink> }] : []),
+                ...(set
+                  ? [{ key: 'po', label: 'Playoffs', align: 'right' as const, render: (r: { rosterId: number }) => <PlayoffStatus s={po.status(r.rosterId)} /> }]
+                  : forecast
+                    ? [{ key: 'po', label: 'Playoffs', align: 'right' as const, render: (r: { rosterId: number }) => <PlayoffOddsLink rosterId={r.rosterId}>{simOdds(forecast.sim[r.rosterId], 'playoffs')}</PlayoffOddsLink> }]
+                    : []),
                 { key: 'pa', label: 'PA', align: 'right', hideBelow: 'md', render: (r) => fmt(seasonById[r.rosterId].pa, 1) },
                 {
                   key: 'ap',

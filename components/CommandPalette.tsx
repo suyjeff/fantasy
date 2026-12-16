@@ -1,6 +1,6 @@
 import React, { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { dealSummary } from '../lib/deal'
-import { playoffView } from '../lib/playoffMode'
+import { myPlayoffs, playoffView } from '../lib/playoffMode'
 import { THEMES, themeById, type Scheme } from '../lib/themes'
 import { useFantasy } from './FantasyContext'
 import { useAvailability } from './useAvailability'
@@ -98,7 +98,7 @@ const SECTION_WORDS: Partial<Record<SectionKey, string>> = {
   // Matchups, Power Rank, standings and schedule are tabs with entries of their own, which these would outrank.
   slate: 'nfl this week',
   teams: 'league table',
-  playoffs: 'playoff odds race seeds bracket',
+  playoffs: 'playoff odds race seeds bracket title toilet bowl champion',
   monke: 'monke model engine forecast backtest',
   model: 'tuning settings weights',
 }
@@ -174,7 +174,7 @@ const CommandPalette = ({
 }) => {
   // The analysis before the power weights: the palette reads no power ranking, so a weight slider never rebuilds its
   // player pool or rereads the bracket.
-  const { data, core: analysis, models, go, openPlayer } = useFantasy()
+  const { data, core: analysis, models, go, openPlayer, openMatchup } = useFantasy()
   const { status } = useAvailability(data, analysis)
   // Once the bracket is set the Playoffs page drops the race, What if, Simulate and Every seed, so the palette does too.
   const bracketSet = useMemo(() => {
@@ -211,6 +211,10 @@ const CommandPalette = ({
       for (const [sub, label] of (s.key === 'playoffs' && bracketSet ? PLAYOFFS_SET : TABS[s.key]) ?? [])
         items.push({ id: `go:${s.key}/${sub}`, group: 'Go to', label: `${s.label} › ${label}`, keywords: [label, TAB_WORDS[`${s.key}/${sub}`]].filter(Boolean).join(' '), weight: 2, run: () => go(s.key, sub) })
     }
+    // Your playoff game this week, a step from anywhere.
+    const pm = bracketSet ? myPlayoffs(data, analysis.myRosterId) : null
+    if (pm?.opponent != null && analysis.myRosterId != null)
+      items.push({ id: 'po:matchup', group: 'Go to', label: 'Playoffs › Your matchup', keywords: `playoff game opponent ${analysis.teamById[pm.opponent]?.name ?? ''}`, weight: 3, run: () => openMatchup(pm.week, analysis.myRosterId!, pm.opponent!) })
     items.push({ id: 'go:settings', group: 'Go to', label: 'Settings', keywords: 'preferences options theme appearance mode dark light density season horizon account sync data', icon: <GearIcon size={14} />, hint: <span className="num max-sm:hidden">,</span>, weight: 3, run: () => onSettings() })
     const SETTINGS_WORDS: Record<SettingsTab, string> = { account: 'user league season switch tour', appearance: 'theme colour color mode dark light density', forecast: 'horizon playoff weight pricing', data: 'sync reload synced start over reset clear' }
     for (const t of SETTINGS_TABS)
@@ -274,7 +278,7 @@ const CommandPalette = ({
     for (const l of leagues)
       if (l.id !== data.league.league_id) items.push({ id: `league:${l.id}`, group: 'Actions', label: `Switch league: ${l.name}`, keywords: 'league', run: () => onLeague(l.id) })
     return items
-  }, [analysis, go, onTheme, onScheme, current, scheme, density, onDensity, onReload, source, onTour, leagues, onLeague, data.league.league_id, dock, trades, onSettings, reveal, asgm, bracketSet])
+  }, [analysis, go, onTheme, onScheme, current, scheme, density, onDensity, onReload, source, onTour, leagues, onLeague, data.league.league_id, dock, trades, onSettings, reveal, asgm, bracketSet, data, openMatchup])
 
   // Players worth finding: anyone rostered here or with a value or a projection ahead.
   const pool = useMemo(
