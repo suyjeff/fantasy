@@ -2,7 +2,8 @@ import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, type R
 import { dealActive, dealSummary } from '../lib/deal'
 import * as dock from '../lib/dock'
 import { MAX_TRADES, type DockStep, type DockTrade } from '../lib/dock'
-import { haptic } from '../lib/haptics'
+import { feedback } from '../lib/feedback'
+import { HapticSwitch } from './HapticSwitch'
 import { useFantasy } from './FantasyContext'
 import { useModal } from './Sheet'
 import { belowViewport } from './deviceFit'
@@ -113,8 +114,9 @@ const UndoNotice = ({ text, detail, action, onAction, onDismiss }: { text: strin
       <span className="text-ff-text">{text}</span>
       {detail && <span className="font-mono text-[11px] text-ff-muted"> · {detail}</span>}
     </p>
-    <button type="button" onClick={() => (haptic.tap(), onAction())} className="transition-colors h-ctl-lg shrink-0 px-3 text-[13px] font-medium text-ff-accent hover:bg-ff-raised">
+    <button type="button" onClick={() => (feedback.undo(), onAction())} className="transition-colors h-ctl-lg shrink-0 px-3 text-[13px] font-medium text-ff-accent hover:bg-ff-raised">
       {action}
+      <HapticSwitch />
     </button>
     <button type="button" onClick={onDismiss} aria-label="Dismiss" title="Dismiss" className="transition-colors flex h-ctl-lg w-ctl-lg shrink-0 items-center justify-center border-l border-ff-line text-ff-muted hover:bg-ff-raised hover:text-ff-text">
       <Glyph d={CLOSE} size={12} />
@@ -220,6 +222,13 @@ const DesktopDialog = (props: OpenProps) => {
 
 
 /** Whichever fits: the phone's sheet or the wide screen's dialog. */
-const TradeDockOpen = ({ phone, ...props }: OpenProps & { phone: boolean }) => (phone ? <PhoneSheet {...props} /> : <DesktopDialog {...props} />)
+const TradeDockOpen = ({ phone, ...props }: OpenProps & { phone: boolean }) => {
+  // Heard as the builder opens and as it closes or minimizes; a discard's own cue (lib/feedback, warn) covers its close.
+  useEffect(() => {
+    feedback.open()
+    return () => void feedback.close()
+  }, [])
+  return phone ? <PhoneSheet {...props} /> : <DesktopDialog {...props} />
+}
 
 export default TradeDockOpen

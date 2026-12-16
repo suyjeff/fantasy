@@ -24,6 +24,8 @@ import { LoadFailed, fallback, retryOnce } from '../components/lazyLoad'
 import { sharePlayoffs } from '../components/usePlayoffs'
 import { writeStored } from '../lib/storage'
 import { OUTCOME_MS, haptic } from '../lib/haptics'
+import { feedback } from '../lib/feedback'
+import { sound } from '../lib/sound'
 import { subscribeColumnEnter } from '../components/StickyScroll'
 import {
   DEFAULT_HORIZON_MODE,
@@ -215,6 +217,8 @@ export type Prefs = {
   bracketView: BracketLayout | null
   /** Light taps under the finger on a touch screen (lib/haptics). */
   haptics: boolean
+  /** A few interface sounds for the moments that matter (lib/sound). */
+  sound: boolean
 }
 
 // The settings a load reads (opts, below) are named in lib/useLeagueData; each must be one of these.
@@ -261,6 +265,7 @@ const loadPrefs = (): Prefs => {
     sidebar: true,
     bracketView: null,
     haptics: true,
+    sound: true,
   }
   try {
     const raw = window.localStorage.getItem(PREFS_KEY)
@@ -270,7 +275,7 @@ const loadPrefs = (): Prefs => {
     // Prefs saved before onboarding existed carry a username but no flag: they get the (pre-filled) form once.
     const known = p.provider === 'espn' ? !!p.espnLeagueId : !!p.username
     // A saved theme that has since been retired (gray, neutral, stone) falls back to the default.
-    return { ...base, ...p, theme: themeById(p.theme).id, tradeView: readTradeView(p.tradeView), bracketView: readBracketView(p.bracketView), haptics: p.haptics !== false, onboarded: p.onboarded === true && known, model: { ...DEFAULT_MODEL, ...(p.model ?? {}) }, weights: { ...DEFAULT_POWER_WEIGHTS, ...(p.weights ?? {}) } }
+    return { ...base, ...p, theme: themeById(p.theme).id, tradeView: readTradeView(p.tradeView), bracketView: readBracketView(p.bracketView), haptics: p.haptics !== false, sound: p.sound !== false, onboarded: p.onboarded === true && known, model: { ...DEFAULT_MODEL, ...(p.model ?? {}) }, weights: { ...DEFAULT_POWER_WEIGHTS, ...(p.weights ?? {}) } }
   } catch {
     return base
   }
@@ -293,6 +298,9 @@ const FantasyPage = () => {
   useEffect(() => {
     if (prefs) haptic.setEnabled(prefs.haptics !== false)
   }, [prefs?.haptics]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (prefs) sound.setEnabled(prefs.sound !== false)
+  }, [prefs?.sound]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => subscribeColumnEnter((e) => void haptic.column(e.scroller)), [])
   // The page scrolls vertically only: styles/fantasy.css locks the sideways axis on html/body while this class is set.
   useEffect(() => {
@@ -360,16 +368,25 @@ const FantasyPage = () => {
   }, [ready, prefs?.provider, prefs?.username, prefs?.leagueId, prefs?.espnLeagueId, prefs?.espnTeamId, prefs?.season, prefs?.horizon, prefs?.playoffWeight]) // eslint-disable-line react-hooks/exhaustive-deps
   const { data: loaded, error, loading, progress, reload: reloadLeague } = useLeagueData(opts)
   // A load that fails after it was asked for (Reload, or a setting that loads again: another league, season or
-  // horizon) knocks; the first load and the background ones, which nothing asked for, stay silent, as does a load that
-  // works. lib/haptics further keeps it to a load a touch asked for.
+  // horizon) knocks, and one that works says so softly; the first load and the background ones, which nothing asked
+  // for, stay silent. lib/feedback further keeps it to a load an input asked for.
   const askedAt = useRef(-Infinity)
   const reload = useCallback(() => {
     askedAt.current = performance.now()
     reloadLeague()
   }, [reloadLeague])
   useEffect(() => {
-    if (error && performance.now() - askedAt.current < OUTCOME_MS) haptic.error({ late: true })
+    if (error && performance.now() - askedAt.current < OUTCOME_MS) feedback.error({ late: true })
   }, [error])
+  const wasLoading = useRef(false)
+  useEffect(() => {
+    const done = wasLoading.current && !loading
+    wasLoading.current = loading
+    if (done && !error && performance.now() - askedAt.current < OUTCOME_MS) {
+      askedAt.current = -Infinity
+      feedback.done({ late: true })
+    }
+  }, [loading]) // eslint-disable-line react-hooks/exhaustive-deps
   // Your nudges for this league, applied to the data itself so every model downstream uses them.
   // Read in the same render the league arrives in, so no model is built with another league's reads.
   const leagueKey = loaded?.league.league_id ?? null
@@ -785,7 +802,7 @@ const FantasyPage = () => {
         <AsgmRoute section={section} sub={route.sub} />
         <AsgmHost />
         {sheets.length > 0 && <SheetHost stack={sheets} onBack={backSheet} onClose={closeSheet} />}
-        {reveal.open && reveal.view && <PowerReveal source={reveal.view} run={reveal.open.run} onClose={reveal.close} />}
+        {reveal.open && reveal.view && <PowerReveal source={reveal.view} run={reveal.open.run} asked={reveal.open.asked} onClose={reveal.close} />}
         {deepLink.trade && <SharedTradeOpener trade={deepLink.trade} finish={deepLink.finish} />}
         {deepLink.note && <DeepLinkNote text={deepLink.note.text} onDismiss={deepLink.dismiss} />}
         {paletteUsed && (

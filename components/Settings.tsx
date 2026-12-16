@@ -10,6 +10,9 @@ import { Button, Dropdown, Segmented, cx, useMedia, usePhone } from './ui'
 import { useAsgmControl, useAsgmMaybe } from './assistant/AsgmProvider'
 import { providerLine } from './assistant/AsgmSettings'
 import { haptic } from '../lib/haptics'
+import { sound } from '../lib/sound'
+import { feedback } from '../lib/feedback'
+import { HapticSwitch } from './HapticSwitch'
 import { SETTINGS_TABS, isSettingsTab, type SettingsTab } from './settingsTabs'
 
 // Settings, as a dialog over whatever page is open: a list of categories down the left (a strip of tabs along the
@@ -207,6 +210,8 @@ const AccountPane = ({ prefs, update, leagues, leagueId, seasons, onTour, onClos
 }
 
 const AppearancePane = ({ prefs, update }: SettingsProps) => {
+  // The sound library comes in now, so the click that turns sound on can start audio inside its own gesture.
+  useEffect(() => sound.preload(), [])
   const theme = themeById(prefs.theme)
   const only = onlyMode(theme)
   const systemDark = useMedia('(prefers-color-scheme: dark)')
@@ -243,12 +248,29 @@ const AppearancePane = ({ prefs, update }: SettingsProps) => {
               update({ haptics: v === 'on' })
             }}
             options={[
-              { key: 'off', label: 'Off' },
-              { key: 'on', label: 'On' },
+              // On iOS the tick is the switch under the finger: felt turning haptics on, whatever the setting was.
+              { key: 'off', label: 'Off', feel: false },
+              { key: 'on', label: 'On', feel: true },
             ]}
           />
         </Row>
       )}
+      {/* Turning it on starts audio inside that click and plays one cue, so it is heard at once. */}
+      <Row label="Sound" hint="Soft cues as you drag, build trades and run forecasts.">
+        <Segmented<'on' | 'off'>
+          label="Sound"
+          value={prefs.sound ? 'on' : 'off'}
+          onChange={(v) => {
+            if (v === 'on') sound.turnOn({ cue: 'toggle', emphasis: 'subtle' })
+            else sound.setEnabled(false)
+            update({ sound: v === 'on' })
+          }}
+          options={[
+            { key: 'off', label: 'Off' },
+            { key: 'on', label: 'On' },
+          ]}
+        />
+      </Row>
     </Section>
   )
 }
@@ -387,6 +409,7 @@ const TabList = ({ tab, onTab, vertical, idBase }: { tab: SettingsTab; onTab: (t
           >
             {t.label}
             {on && <span aria-hidden className={cx('absolute bg-ff-text', vertical ? 'inset-y-0 left-0 w-[2px]' : 'inset-x-3 bottom-0 h-[2px]')} />}
+            <HapticSwitch when={!on} />
           </button>
         )
       })}
@@ -401,6 +424,11 @@ const TabList = ({ tab, onTab, vertical, idBase }: { tab: SettingsTab; onTab: (t
  */
 const Settings = (props: SettingsProps) => {
   const { tab, onTab, onClose, reopen } = props
+  // Heard as it opens and as it goes, when someone opened or closed it.
+  useEffect(() => {
+    feedback.open()
+    return () => void feedback.close()
+  }, [])
   const phone = usePhone()
   const idBase = useId()
   const panel = useRef<HTMLDivElement>(null)

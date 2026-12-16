@@ -9,6 +9,8 @@ import { ShowMore } from './views/ShowMore'
 import { ChevronIcon, CloverIcon } from './icons'
 import { pageScrollY, scrollPage } from './scrollLock'
 import { haptic, type PressHaptic } from '../lib/haptics'
+import { HapticSwitch } from './HapticSwitch'
+import { aquaSound } from '../lib/sound'
 
 // ---------- Formatting ----------
 
@@ -421,6 +423,7 @@ export const Tabs = <K extends string>({ items, value, onChange, stacked, reques
           >
             {tabLabel(t)}
             {active && <span className="absolute inset-x-0 bottom-0 h-[2px] bg-ff-text" />}
+            <HapticSwitch when={!active} />
           </button>
         )
       })}
@@ -451,6 +454,9 @@ export type SegOption<K extends string> = {
   title?: string
   /** Replaces the default selected look (bg-ff-text text-ff-panel), for options that carry a tone. */
   activeClassName?: string
+  /** Segmented: picking this option is felt whatever the Haptics setting says (true: the setting's own On) or never
+   *  (false: its Off). */
+  feel?: boolean
 }
 
 /** A RichSegmented option: a figure at the end of the label's line, and a detail line under it. */
@@ -507,6 +513,7 @@ export const RichSegmented = <K extends string>({ options, value, onChange, labe
               {o.detail}
             </span>
           )}
+          <HapticSwitch disabled={disabled} when={!active} />
         </button>
       )
     })}
@@ -579,6 +586,7 @@ export const Segmented = <K extends string>({
   manual,
   disabled,
   feel = 'tick',
+  again,
 }: {
   options: SegOption<NoInfer<K>>[]
   value: K
@@ -595,6 +603,8 @@ export const Segmented = <K extends string>({
   /** The haptic a new pick plays on a touch screen (lib/haptics): a tick for a view switch, a tap for a choice that is
    *  saved (a grade); none where the caller plays its own. */
   feel?: 'tick' | 'tap' | null
+  /** A tap on the option already picked plays a haptic too, the caller's own (a grade taken back). */
+  again?: boolean
 }) => (
   <FadeStrip role="radiogroup" aria-label={label} aria-disabled={disabled || undefined} className={cx('no-scrollbar max-w-full shrink-0 overflow-x-auto border border-ff-line bg-ff-panel', CTL_H[size], block ? 'flex w-full [&>button]:flex-1' : 'inline-flex', disabled && 'pointer-events-none opacity-50 [&>button]:cursor-default')}>
     {options.map((o, i) => {
@@ -621,6 +631,7 @@ export const Segmented = <K extends string>({
           )}
         >
           {o.label}
+          <HapticSwitch disabled={disabled} when={(active ? !!again : !!feel) && o.feel !== false} always={o.feel} />
         </button>
       )
     })}
@@ -1041,6 +1052,7 @@ export const Dropdown = ({
                   <span className={cx('block whitespace-nowrap', selected && 'font-medium')}>{o.label}</span>
                   {o.sub && <span className="block whitespace-nowrap font-mono text-[10.5px] text-ff-muted">{o.sub}</span>}
                 </span>
+                <HapticSwitch disabled={o.disabled} when={!selected} />
               </div>
               </React.Fragment>
             )
@@ -1086,6 +1098,7 @@ export const Button = ({
   type = 'button',
   disabled,
   haptic: feel,
+  hapticSwitch,
   ...rest
 }: {
   children: ReactNode
@@ -1102,9 +1115,12 @@ export const Button = ({
   /** A haptic the press plays on a touch screen (lib/haptics), for a button whose press commits something (an undo, a
    *  bulk pick). Off by default: most buttons open or move, and the screen's change says enough. */
   haptic?: PressHaptic
+  /** The press plays a haptic of its own (its onClick calls lib/haptics): carry the switch an iPhone needs for it. */
+  hapticSwitch?: boolean
 } & React.AriaAttributes & { [K in `data-${string}`]?: string | number | boolean | undefined }) => (
   <button
     {...rest}
+    {...(variant === 'aqua' ? aquaSound : {})}
     type={type}
     title={title}
     disabled={disabled}
@@ -1135,6 +1151,7 @@ export const Button = ({
     )}
   >
     {children}
+    <HapticSwitch disabled={disabled} when={(!!feel || !!hapticSwitch) && !!onClick} />
   </button>
 )
 
@@ -1166,7 +1183,7 @@ export const Fab = ({ children, onClick, hidden, label }: { children: ReactNode;
       hidden ? 'opacity-0 duration-ff-quick motion-safe:translate-y-2' : 'opacity-100 duration-ff-panel',
     )}
   >
-    <button type="button" onClick={onClick} aria-label={label} tabIndex={hidden ? -1 : undefined} aria-hidden={hidden || undefined} className={cx('ff-aqua ff-aqua-fab', !hidden && 'pointer-events-auto')}>
+    <button type="button" onClick={onClick} aria-label={label} tabIndex={hidden ? -1 : undefined} aria-hidden={hidden || undefined} {...aquaSound} className={cx('ff-aqua ff-aqua-fab', !hidden && 'pointer-events-auto')}>
       {children}
     </button>
   </div>
@@ -1907,6 +1924,7 @@ export const Slider = ({
               title={`Reset to ${format ? format(defaultValue!) : defaultValue}`}
             >
               reset
+              <HapticSwitch />
             </button>
           )}
           <span className={cx('num text-[13px]', changed ? 'text-ff-accent' : 'text-ff-text')}>{format ? format(value) : value}</span>

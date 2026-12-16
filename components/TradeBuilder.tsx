@@ -22,6 +22,8 @@ import { MAX_DEAL_TEAMS } from '../workers/grades/src/tradeLink'
 import { AskGm } from './assistant/AsgmButtons'
 import { injuryShort } from '../lib/labels'
 import { haptic } from '../lib/haptics'
+import { feedback } from '../lib/feedback'
+import { HapticSwitch } from './HapticSwitch'
 
 // Pricing and the small glyphs live apart (dealRead, icons), so the dock's minimized cards, the share button and
 // Assistant GM's cards can use them without this file, which loads when a trade is opened.
@@ -60,13 +62,14 @@ const RemoveButton = ({ label, onClick }: { label: string; onClick: () => void }
     type="button"
     onClick={() => {
       onClick()
-      haptic.toggle()
+      feedback.toggle()
     }}
     aria-label={label}
     title={label}
     className="transition-colors flex size-ctl-sm shrink-0 items-center justify-center text-ff-muted hover:bg-ff-raised hover:text-ff-neg"
   >
     <Glyph d={CLOSE} size={12} />
+    <HapticSwitch />
   </button>
 )
 
@@ -110,7 +113,7 @@ const TeamsSection = ({ deal, update, onView, onClear }: { deal: Deal; update: D
   }
   const facts = (id: number) => [record(id), analysis.needs[id]?.worstPos && `needs ${analysis.needs[id]?.worstPos}`].filter(Boolean).join(' · ')
   const add = (id: number) => {
-    haptic.toggle()
+    feedback.toggle()
     update((d) => addDealTeam(d, id))
     setChoosing(false)
     onView(id)
@@ -128,13 +131,14 @@ const TeamsSection = ({ deal, update, onView, onClear }: { deal: Deal; update: D
             <button
               type="button"
               onClick={() => {
-                haptic.warn()
+                feedback.warn()
                 onClear()
               }}
               className="ff-hit -my-1 border-l border-ff-line py-1 pl-2 text-ff-text2 hover:text-ff-neg"
               title="Take every player and all FAAB out"
             >
               Clear players
+              <HapticSwitch />
             </button>
           )}
         </span>
@@ -213,6 +217,7 @@ const TeamsSection = ({ deal, update, onView, onClear }: { deal: Deal; update: D
                     <span className={cx('block truncate text-ff-text', partners.length ? 'text-[12.5px]' : 'text-[13.5px]')}>{t.name}</span>
                     <span className="block truncate font-mono text-[10px] text-ff-muted">{facts(t.rosterId)}</span>
                   </span>
+                  <HapticSwitch />
                 </button>
               </li>
             ))}
@@ -246,7 +251,7 @@ const RosterRow = React.memo(function RosterRow({
         type="button"
         onClick={() => {
           onToggle(id)
-          haptic.toggle()
+          feedback.toggle()
         }}
         aria-pressed={on}
         className={cx('group relative flex h-[52px] w-full min-w-0 items-center gap-2.5 px-3 text-left md:h-11', on ? 'bg-ff-accent/[0.09]' : 'hover:bg-ff-raised')}
@@ -270,6 +275,7 @@ const RosterRow = React.memo(function RosterRow({
         >
           <Glyph d={CHECK} size={12} />
         </span>
+        <HapticSwitch />
       </button>
     </li>
   )
@@ -472,6 +478,7 @@ const Rosters = ({ deal, update, view, onView }: { deal: Deal; update: DealUpdat
                 <span className={cx('block truncate text-[13px]', on ? 'font-medium text-ff-text' : 'text-ff-text2')}>{t === me ? 'You' : team?.name}</span>
                 <span className={cx('block truncate font-mono text-[10px]', picked ? 'text-ff-accent' : 'text-ff-muted')}>{picked ? `${picked} picked` : `${rosters[t]?.length ?? 0} players`}</span>
               </span>
+              <HapticSwitch when={!on} />
             </button>
           )
         })}
@@ -618,7 +625,7 @@ const InlinePicker = ({ team, deal, update, onDone }: { team: number; deal: Deal
       <ul className="ff-scroll max-h-[264px] divide-y divide-ff-line overflow-y-auto overscroll-contain">
         {left.map((id) => (
           <li key={id}>
-            <button type="button" onClick={() => (update((d) => togglePlayer(d, id, rosters, me)), haptic.toggle())} className="flex h-11 w-full min-w-0 items-center gap-2.5 px-3 text-left hover:bg-ff-raised">
+            <button type="button" onClick={() => (update((d) => togglePlayer(d, id, rosters, me)), feedback.toggle())} className="flex h-11 w-full min-w-0 items-center gap-2.5 px-3 text-left hover:bg-ff-raised">
               <PlayerAvatar id={id} player={data.players[id]} size={26} />
               <span className="min-w-0 flex-1 truncate text-[13px] text-ff-text">{data.players[id]?.name}</span>
               <span className="font-mono text-[10.5px] text-ff-muted">
@@ -627,6 +634,7 @@ const InlinePicker = ({ team, deal, update, onDone }: { team: number; deal: Deal
               <span aria-hidden className="flex h-6 w-6 items-center justify-center border border-ff-line2 text-ff-text2">
                 <AddIcon size={11} />
               </span>
+              <HapticSwitch />
             </button>
           </li>
         ))}
@@ -904,6 +912,7 @@ const Review = ({ deal, update, pricing, onPick, split, onAsk }: { deal: Deal; u
         {!split && (
           <button type="button" onClick={onPick} className="transition-colors mt-4 h-ctl-md border border-ff-line2 px-4 text-[13px] text-ff-text hover:bg-ff-raised">
             {none ? 'Pick a partner' : 'Open the rosters'}
+            <HapticSwitch />
           </button>
         )}
       </div>
@@ -966,6 +975,7 @@ const StepTabs = ({ step, setStep, count, ids }: { step: BuilderStep; setStep: (
             </span>
           )}
           <span aria-hidden className={cx('absolute inset-x-4 bottom-[-1px] h-[2px]', step === s ? 'bg-ff-text' : 'bg-transparent')} />
+          <HapticSwitch when={step !== s} />
         </button>
       ))}
     </div>
@@ -1008,7 +1018,7 @@ const Tray = ({ deal, pricing, onReview }: { deal: Deal; pricing: DealPricing; o
         <span className="min-w-0 flex-1 text-[12.5px] leading-snug text-ff-muted">{deal.teams.length < 2 ? 'Pick a partner to see their roster' : 'Pick players to put in the trade'}</span>
       )}
       {/* A plain button: the tray is the builder's own furniture, not the page's one big action. */}
-      <Button size="lg" onClick={onReview} disabled={!ready} className="font-medium enabled:border-ff-line2 disabled:!opacity-100 disabled:text-ff-muted">
+      <Button size="lg" onClick={onReview} disabled={!ready} hapticSwitch className="font-medium enabled:border-ff-line2 disabled:!opacity-100 disabled:text-ff-muted">
         Review <ChevronIcon dir="right" size={11} />
       </Button>
     </div>
@@ -1100,6 +1110,7 @@ export const BuilderHeader = ({
             >
               {t.label}
               {t.current && <span aria-hidden className="absolute inset-x-0 -top-px h-[2px] bg-ff-accent" />}
+              <HapticSwitch when={!t.current} />
             </button>
           ))}
         </div>
@@ -1119,8 +1130,9 @@ export const BuilderHeader = ({
       <button type="button" onClick={onMinimize} aria-label="Minimize the builder" title="Minimize (Esc)" className="transition-colors flex size-ctl-md shrink-0 items-center justify-center text-ff-text2 hover:bg-ff-raised hover:text-ff-text">
         <Glyph d={MINIMIZE} />
       </button>
-      <button type="button" onClick={() => (haptic.warn(), onClose())} aria-label="Close and discard the trade" title="Discard the trade (you can undo)" className="transition-colors flex size-ctl-md shrink-0 items-center justify-center text-ff-text2 hover:bg-ff-raised hover:text-ff-neg">
+      <button type="button" onClick={() => (feedback.warn(), onClose())} aria-label="Close and discard the trade" title="Discard the trade (you can undo)" className="transition-colors flex size-ctl-md shrink-0 items-center justify-center text-ff-text2 hover:bg-ff-raised hover:text-ff-neg">
         <Glyph d={CLOSE} />
+        <HapticSwitch />
       </button>
     </header>
   )
@@ -1249,6 +1261,7 @@ const TradeBuilder = ({
           {/* Back to the first step, named as its tab is (the tray's "Review →" is the way forward). */}
           <button type="button" onClick={() => goStep('pick')} className="transition-colors flex h-ctl-lg items-center gap-1.5 border border-ff-line2 px-3.5 text-[13px] text-ff-text hover:bg-ff-raised">
             <ChevronIcon dir="left" size={11} /> Pick players
+            <HapticSwitch />
           </button>
           <span className={cx('min-w-0 flex-1 truncate text-right font-mono text-[11px] text-ff-muted', reviewAction && 'max-[359px]:hidden')}>
             {pricing.odds != null && (

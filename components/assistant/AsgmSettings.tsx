@@ -5,6 +5,8 @@ import type { StoredKey } from '../../lib/assistant/types'
 import { ChevronIcon } from '../icons'
 import { Dropdown, cx } from '../ui'
 import { haptic } from '../../lib/haptics'
+import { feedback } from '../../lib/feedback'
+import { HapticSwitch } from '../HapticSwitch'
 import type { AsgmState } from './AsgmProvider'
 import { useAsgm } from './AsgmProvider'
 import { nextUtcMidnight, resetTime } from './store'
@@ -39,6 +41,7 @@ const Radio = ({ checked, onSelect, title, sub, children, id }: { checked: boole
         <span className="block text-[13px] font-semibold text-ff-text">{title}</span>
         <span className="mt-0.5 block text-[12px] leading-snug text-ff-text2">{sub}</span>
       </span>
+      <HapticSwitch when={!checked} />
     </label>
     {checked && children && <div className="px-3 pb-3 pl-[34px] pt-0.5">{children}</div>}
   </div>
@@ -89,17 +92,17 @@ const KeyForm = () => {
     const r = await testKey(k).catch(() => ({ ok: false, message: `Couldn't reach ${meta.label}.` }))
     setStatus({ kind: r.ok ? 'ok' : 'bad', text: r.message || (r.ok ? 'Key works.' : 'That key did not work.') })
     // The key checked out, or did not: the answer to "Save and test" and "Test key", late, as it waits on the provider.
-    haptic[r.ok ? 'success' : 'error']({ late: true })
+    feedback[r.ok ? 'success' : 'error']({ late: true })
   }
   const test = async () => {
     if (!saved) return
     setStatus({ kind: 'busy', text: `Checking with ${providerLabel(saved.provider)}…` })
     const r = await testKey(saved).catch(() => ({ ok: false, message: `Couldn't reach ${providerLabel(saved.provider)}.` }))
     setStatus({ kind: r.ok ? 'ok' : 'bad', text: r.message || (r.ok ? 'Key works.' : 'That key did not work.') })
-    haptic[r.ok ? 'success' : 'error']({ late: true })
+    feedback[r.ok ? 'success' : 'error']({ late: true })
   }
   const remove = () => {
-    haptic.warn()
+    feedback.warn()
     setRemoved(saved)
     s.setStoredKey(null)
     setKey('')
@@ -108,7 +111,7 @@ const KeyForm = () => {
   }
   const undo = () => {
     if (!removed) return
-    haptic.tap()
+    feedback.undo()
     s.setStoredKey(removed)
     setProvider(removed.provider)
     setKey(removed.key)
@@ -188,12 +191,14 @@ const KeyForm = () => {
         {saved && (
           <button type="button" onClick={remove} className="asgm-press h-ctl-md px-2.5 text-[12.5px] text-ff-text2 hover:bg-ff-neg/[0.08] hover:text-ff-neg">
             Remove key
+            <HapticSwitch />
           </button>
         )}
         {/* Removing acts at once; Undo puts the key back, since nothing else in the app keeps a copy. */}
         {!saved && removed && (
           <button type="button" onClick={undo} className="asgm-press h-ctl-md border border-transparent bg-ff-text/[0.07] px-3 text-[12.5px] font-medium text-ff-text hover:bg-ff-text/[0.12]">
             Undo
+            <HapticSwitch />
           </button>
         )}
       </div>

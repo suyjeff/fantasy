@@ -5,8 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 const lib = vi.hoisted(() => ({ triggers: [] as unknown[], made: 0 }))
 vi.mock('web-haptics', () => ({
   WebHaptics: class {
-    // No Vibration API: the iOS path.
-    static isSupported = false
+    // The Vibration API (Android) unless a test takes it away (an iPhone).
+    static isSupported = true
     hapticLabel: HTMLLabelElement | null = null
     constructor() {
       lib.made++
@@ -34,7 +34,11 @@ vi.mock('web-haptics', () => ({
   },
 }))
 
-import { COLUMN_GAP_MS, GAP_MS, HAPTICS, INTENT_MS, IOS_SEGMENT, MOMENTUM_MS, OUTCOME_MS, haptic, patternMs, patternOf, resetHaptics, swiping, type HapticName } from '../haptics'
+import { WebHaptics } from 'web-haptics'
+import { COLUMN_GAP_MS, GAP_MS, HAPTICS, INTENT_MS, MOMENTUM_MS, OUTCOME_MS, SWITCH_MS, haptic, patternMs, resetHaptics, subscribeHaptics, swiping, switchTapped, type HapticName } from '../haptics'
+
+const patternOf = (n: HapticName) => HAPTICS[n].pattern
+const setVibrate = (on: boolean) => ((WebHaptics as unknown as { isSupported: boolean }).isSupported = on)
 
 let clock = 0
 let coarse = true
@@ -54,6 +58,7 @@ beforeEach(() => {
   resetHaptics()
   lib.triggers = []
   lib.made = 0
+  setVibrate(true)
   clock = 10_000
   coarse = true
   vi.spyOn(performance, 'now').mockImplementation(() => clock)
@@ -98,27 +103,6 @@ describe('vocabulary', () => {
     expect(HAPTICS.success.pattern).toHaveLength(2)
     expect(HAPTICS.warn.pattern).toHaveLength(2)
     expect(HAPTICS.error.pattern).toHaveLength(3)
-  })
-
-  it('spaces multi-pulse patterns so iOS ticks once per pulse, even at 30fps', () => {
-    // The library ticks iOS's switch once an on-segment begins, if 16 + (1 − intensity) × 184 ms have passed since the
-    // last tick, and again only after that long: each pulse must start at least that long after the one before (with
-    // room to spare for a late frame), be shorter than it, and outlast a 30fps frame so one always lands in it.
-    // (hapticsIos.test.ts runs the real library on a frame clock.)
-    for (const n of ['warn', 'success', 'error'] as const) {
-      const p = HAPTICS[n].ios!
-      expect(p.length).toBe(HAPTICS[n].pattern.length)
-      for (let i = 0; i < p.length; i++) {
-        const need = 16 + (1 - (p[i].intensity ?? 0.5)) * 184
-        expect(p[i].duration).toBeGreaterThanOrEqual(IOS_SEGMENT)
-        expect(p[i].duration).toBeGreaterThan(1000 / 30)
-        expect(p[i].duration).toBeLessThan(need)
-        if (i > 0) expect(p[i - 1].duration + (p[i].delay ?? 0)).toBeGreaterThanOrEqual(need + 10)
-      }
-      // The same rhythm as Android's knocks.
-      const starts = (q: typeof p) => q.reduce<number[]>((a, v, i) => [...a, i ? a[i - 1] + q[i - 1].duration + (v.delay ?? 0) : 0], [])
-      expect(starts(p)).toEqual(starts(HAPTICS[n].pattern))
-    }
   })
 
   it('ranks outcomes over selection', () => {
@@ -284,7 +268,9 @@ describe('columns', () => {
 })
 
 describe('the library', () => {
-  it('says a gesture waits for the lift where there is no Vibration API (iOS)', () => {
+  it('plays mid-gesture where the Vibration API is, and waits for the lift where it is not (iOS)', () => {
+    expect(haptic.midGesture()).toBe(true)
+    setVibrate(false)
     expect(haptic.midGesture()).toBe(false)
   })
 
@@ -318,5 +304,69 @@ describe('the library', () => {
     label.click()
     document.removeEventListener('click', heard)
     expect(heard).not.toHaveBeenCalled()
+  })
+})
+
+describe('on an iPhone (no Vibration API)', () => {
+  beforeEach(() => setVibrate(false))
+
+  it('takes the switch path only on a touch screen', () => {
+    expect(haptic.switchPath()).toBe(true)
+    coarse = false
+    resetHaptics()
+    expect(haptic.switchPath()).toBe(false)
+  })
+
+  it('never calls the library: a haptic is the tick of the switch the finger landed on', () => {
+    tap()
+    switchTapped()
+    expect(haptic.tick()).toBe(true)
+    clock += 200
+    tap()
+    switchTapped()
+    expect(haptic.warn()).toBe(true)
+    expect(lib.made).toBe(0)
+    expect(lib.triggers).toHaveLength(0)
+    expect(document.querySelector('label')).toBeNull()
+  })
+
+  it('is silent where no switch took the tap: a drag, a late outcome', () => {
+    touch('touchstart', 1)
+    window.dispatchEvent(new Event('dragstart'))
+    expect(haptic.lift()).toBe(false)
+    tap()
+    switchTapped()
+    clock += SWITCH_MS + 1
+    expect(haptic.success()).toBe(false)
+    clock += 2000
+    expect(haptic.error({ late: true })).toBe(false)
+    expect(lib.triggers).toHaveLength(0)
+  })
+
+  it('keeps the setting, the touch gate and the throttle', () => {
+    haptic.setEnabled(false)
+    tap()
+    switchTapped()
+    expect(haptic.tick()).toBe(false)
+    haptic.setEnabled(true)
+    clock += 5
+    key()
+    expect(haptic.tick()).toBe(false)
+    tap()
+    switchTapped()
+    expect(haptic.tick()).toBe(true)
+    // A primitive and its caller answering one tap: once.
+    expect(haptic.tick()).toBe(false)
+  })
+
+  it('tells the switches when the setting changes', () => {
+    const heard = vi.fn()
+    const off = subscribeHaptics(heard)
+    haptic.setEnabled(false)
+    haptic.setEnabled(false)
+    haptic.setEnabled(true)
+    off()
+    haptic.setEnabled(false)
+    expect(heard).toHaveBeenCalledTimes(2)
   })
 })

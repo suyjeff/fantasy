@@ -17,6 +17,7 @@ import { boxParts, useWeekNow, type PlayerWeek } from './useWeekNow'
 import { useAvailability } from './useAvailability'
 import { AvailabilityChip, InjuryChip } from './AvailabilityChip'
 import { injuryLabel } from '../lib/labels'
+import { aquaSound } from '../lib/sound'
 
 /**
  * His game this week once it has kicked off, apart from what was expected of him: the score in solid ink with its
@@ -295,7 +296,7 @@ const PlayerSheet = ({ id }: { id: string }) => {
           </SheetBody>
           {tradable && (
             <SheetFooter className="flex items-center justify-end gap-3">
-              <button type="button" onClick={tradeFor} className="ff-aqua ff-aqua-fab !h-ctl-lg max-md:w-full md:!text-[13px]">
+              <button type="button" onClick={tradeFor} {...aquaSound} className="ff-aqua ff-aqua-fab !h-ctl-lg max-md:w-full md:!text-[13px]">
                 <TradeIcon size={14} />
                 {tradeForLabel(p.pos)}
               </button>

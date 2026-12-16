@@ -2,7 +2,8 @@ import React, { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } f
 import { CLOSE, Glyph } from '../icons'
 import { ChevronIcon, HistoryIcon } from '../icons'
 import { cx } from '../ui'
-import { haptic } from '../../lib/haptics'
+import { feedback } from '../../lib/feedback'
+import { HapticSwitch } from '../HapticSwitch'
 import type { ChatVariant } from './AsgmChat'
 import { useAsgm } from './AsgmProvider'
 import { contextOf, groupOf, joinRemoved, matches, questionsIn, whenOf, type AsgmConvo, type AsgmGroup, type AsgmRemoved } from './store'
@@ -76,6 +77,7 @@ const Row = ({
         className="asgm-press flex w-ctl-md shrink-0 items-center justify-center text-ff-muted hover:bg-ff-neg/[0.08] hover:text-ff-neg focus-visible:opacity-100 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ff-accent group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:hover)_and_(pointer:fine)]:opacity-0"
       >
         <Glyph d={CLOSE} size={11} />
+        <HapticSwitch />
       </button>
     </li>
   )
@@ -166,7 +168,7 @@ const AsgmHistory = ({ variant, onBack, onStuck }: { variant: ChatVariant; onBac
     const r = s.removeConvos(target)
     if (!r.convos.length) return
     // Deleted, with an undo: two knocks, as a discarded trade; putting it back taps once.
-    haptic.warn()
+    feedback.warn()
     const joined = joinRemoved(undo, r)
     setUndo(joined)
     setNote(joined.convos.length === 1 ? `Deleted “${joined.convos[0].title}”.` : `Deleted ${plural(joined.convos.length, 'conversation')}.`)
@@ -180,7 +182,7 @@ const AsgmHistory = ({ variant, onBack, onStuck }: { variant: ChatVariant; onBac
   const putBack = () => {
     if (!undo || undo.league !== s.leagueKey) return setUndo(null)
     s.restoreConvos(undo)
-    haptic.tap()
+    feedback.undo()
     setNote(undo.convos.length === 1 ? 'Conversation put back.' : `${plural(undo.convos.length, 'conversation')} put back.`)
     setFocusTo({ id: undo.convos[0]?.id ?? null })
     setUndo(null)
@@ -310,6 +312,7 @@ const AsgmHistory = ({ variant, onBack, onStuck }: { variant: ChatVariant; onBac
                 {undo && (
                   <button ref={undoBtn} type="button" onClick={putBack} className="asgm-press h-ctl-md shrink-0 border border-transparent bg-ff-text/[0.07] px-3 text-[12.5px] font-medium text-ff-text hover:bg-ff-text/[0.12]">
                     Undo
+                    <HapticSwitch />
                   </button>
                 )}
               </>
@@ -324,6 +327,7 @@ const AsgmHistory = ({ variant, onBack, onStuck }: { variant: ChatVariant; onBac
                 className="asgm-press h-ctl-md border border-transparent bg-ff-neg/[0.12] px-3 text-[12.5px] font-medium text-ff-neg hover:bg-ff-neg/[0.18]"
               >
                 Delete all {all.length}
+                <HapticSwitch />
               </button>
               <button ref={cancel} type="button" onClick={() => setConfirm(false)} className="asgm-press h-ctl-md border border-transparent bg-ff-text/[0.07] px-3 text-[12.5px] font-medium text-ff-text hover:bg-ff-text/[0.12]">
                 Cancel

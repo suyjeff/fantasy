@@ -11,6 +11,7 @@ import { BuildIcon, ChevronIcon } from '../icons'
 import { Badge, OddsWord, cx, fmt, fmtSigned, pct } from '../ui'
 import { oddsPhrase } from '../../lib/behavior'
 import { cardVerdict } from './text'
+import { aquaSound } from '../../lib/sound'
 
 // The card an answer shows (lib/assistant/cards.ts picks it), drawn with the app's own pieces: player and team names
 // that open their sheets, the trade builder's pricing, odds as thin bars. A card is a small table inside a hairline:
@@ -203,7 +204,7 @@ const TradeCardView = ({ card, n, fresh, onOpen }: { card: Extract<AsgmCard, { k
             </p>
           )}
           {onOpen && (
-            <button type="button" onClick={() => onOpen(card.deal)} className="ff-aqua ff-aqua-soft !h-ctl-sm shrink-0">
+            <button type="button" onClick={() => onOpen(card.deal)} {...aquaSound} className="ff-aqua ff-aqua-soft !h-ctl-sm shrink-0">
               <BuildIcon size={12} />
               Open in builder
             </button>

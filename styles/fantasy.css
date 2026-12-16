@@ -1627,6 +1627,32 @@ html[data-ff-density="comfortable"] .ff .gap-3:not([class*=":gap-"]) { gap: 16px
   }
 }
 
+/* Haptic switch (components/HapticSwitch): the see-through switch an iPhone needs under the finger to play a control's
+   haptic. It covers its control and takes no room; a control left unpositioned is positioned for it (at no specificity,
+   so a control's own position wins), and one that reaches past its edges on a phone (ff-hit, ff-hit-spread) takes the
+   switch out as far, so a tap anywhere the control answers lands on it. */
+:where(:has(> .ff-haptic-switch)) {
+  position: relative;
+}
+.ff-haptic-switch {
+  -webkit-tap-highlight-color: transparent;
+}
+@media (max-width: 767px) {
+  .ff .ff-hit > .ff-haptic-switch {
+    top: -12px;
+    bottom: -12px;
+    height: auto;
+  }
+  .ff .ff-hit-spread > .ff-haptic-switch {
+    top: calc(-1 * var(--hit-t, 0px));
+    bottom: calc(-1 * var(--hit-b, 0px));
+    left: calc(-1 * var(--hit-l, 0px));
+    right: calc(-1 * var(--hit-r, 0px));
+    width: auto;
+    height: auto;
+  }
+}
+
 /* The phone drawer is a touch surface: the menus its controls open get 44px rows. */
 @media (max-width: 767px) {
   .ff .ff-drawer [role='option'] {

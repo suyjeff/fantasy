@@ -10,7 +10,8 @@ import SwipeSheet, { type SwipeSheetHandle } from './SwipeSheet'
 import { lockScroll } from './scrollLock'
 import { byKeyboard, cx, motionMs, reducedMotion, usePhone } from './ui'
 import { ChevronIcon, ReloadIcon } from './icons'
-import type { RevealApi, RevealSource } from './useReveal'
+import { revealCue, type RevealApi, type RevealSource } from './useReveal'
+import { feedback } from '../lib/feedback'
 
 // The weekly power-rank reveal: two acts (RevealActs.tsx), then the recap.
 //   M.O.N.K.E. 2.0s  the model's face drawn as a study, the composite worked through with real numbers
@@ -86,7 +87,7 @@ const Pipeline = ({ step }: { step: number }) => {
  * The reveal itself, for a recap already built. `run` restarts it from the top when it changes from outside (a
  * banner pressed while it is open).
  */
-export const PowerReveal = ({ source, run, onClose }: { source: RevealSource; run: number; onClose: () => void }) => {
+export const PowerReveal = ({ source, run, asked = false, onClose }: { source: RevealSource; run: number; /** A press opened it (lib/feedback: only then is it heard). */ asked?: boolean; onClose: () => void }) => {
   const { data, analysis, models } = useFantasy()
   const { recap } = source
   const phone = usePhone()
@@ -167,6 +168,19 @@ export const PowerReveal = ({ source, run, onClose }: { source: RevealSource; ru
     return () => timers.current.forEach(window.clearTimeout)
   }, [play, run, reduced, finish])
 
+  // Heard only for a reveal someone opened, or replayed (revealCue): a count as the ranks roll in, over the roll, and one
+  // soft note as the week lands. One that opened by itself stays silent.
+  const pressed = useRef(asked)
+  pressed.current = pressed.current || asked
+  const heard = useRef<Act | 'done' | null>(null)
+  useEffect(() => {
+    const was = heard.current
+    heard.current = act
+    const cue = revealCue(act, was, pressed.current)
+    if (cue === 'count') feedback.count({ late: true, duration: Math.min(2000, sch.total) })
+    else if (cue === 'ready') feedback.ready({ late: true })
+  }, [act]) // eslint-disable-line react-hooks/exhaustive-deps
+
   const onPhase = useCallback((p: RankPhase) => {
     setPhase(p)
     if (p === 'tension' || p === 'first') setStep(CROWN_STEP)
@@ -176,7 +190,10 @@ export const PowerReveal = ({ source, run, onClose }: { source: RevealSource; ru
     if (act === 'done') return
     finish(act === 'rank' && phase === 'first')
   }, [act, phase, finish])
-  const replay = useCallback(() => setPlay((p) => p + 1), [])
+  const replay = useCallback(() => {
+    pressed.current = true
+    setPlay((p) => p + 1)
+  }, [])
   const [area, box] = useBox<HTMLDivElement>()
 
   // ---- The frame: a modal on wide screens, a full-height sheet on phones. ----
@@ -400,7 +417,7 @@ export const PowerReveal = ({ source, run, onClose }: { source: RevealSource; ru
 export const RevealHost = ({ api }: { api: RevealApi }) => {
   if (!api.open) return null
   if (!api.view) return null
-  return <PowerReveal source={api.view} run={api.open.run} onClose={api.close} />
+  return <PowerReveal source={api.view} run={api.open.run} asked={api.open.asked} onClose={api.close} />
 }
 
 export default PowerReveal

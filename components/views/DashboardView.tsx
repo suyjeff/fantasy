@@ -8,6 +8,8 @@ import { usePlayoffs } from '../usePlayoffs'
 import { useFantasy } from '../FantasyContext'
 import { tradeWindow } from '../../lib/playoffMode'
 import { haptic } from '../../lib/haptics'
+import { feedback } from '../../lib/feedback'
+import { HapticSwitch } from '../HapticSwitch'
 
 // A modular board in the manner of a trading terminal: widgets on a 12-column
 // grid, each with a width and height, reorderable by dragging the title bar,
@@ -74,6 +76,7 @@ const ChannelChip = ({ ch, onClick }: { ch: number; onClick: () => void }) => (
     <span className={cx('flex h-3 w-3 items-center justify-center font-mono text-[8px] leading-none', !ch && 'border border-ff-line2 text-ff-muted')} style={ch ? { background: `rgb(var(--ff-c${ch}))`, color: 'rgb(var(--ff-panel))' } : undefined}>
       {ch || ''}
     </span>
+    <HapticSwitch />
   </button>
 )
 
@@ -103,7 +106,7 @@ export const menuControls = (tier: Tier) => ({
 /** At `halves`, a span of 6 or less is half the board and more is all of it (spanClass). */
 const HALF = 6
 
-const Menu = ({ widget, tier, onChange, onRemove, onMove, close }: { widget: Widget; tier: Tier; onChange: (p: Partial<Widget>) => void; onRemove: () => void; onMove: (d: -1 | 1) => void; close: () => void }) => {
+const Menu = ({ widget, tier, onChange, onRemove, onMove, canMove, close }: { widget: Widget; tier: Tier; onChange: (p: Partial<Widget>) => void; onRemove: () => void; onMove: (d: -1 | 1) => void; /** A step it can take (one past either end of the board is silent). */ canMove: (d: -1 | 1) => boolean; close: () => void }) => {
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => {
     // A press on this widget's own toggle is left to the toggle, so clicking it closes the menu instead of reopening it.
@@ -137,6 +140,7 @@ const Menu = ({ widget, tier, onChange, onRemove, onMove, close }: { widget: Wid
             {WIDTHS.map((w) => (
               <button key={w} className={cell(widget.w === w)} onClick={() => set({ w })}>
                 {w}
+                <HapticSwitch when={widget.w !== w} />
               </button>
             ))}
           </div>
@@ -149,9 +153,11 @@ const Menu = ({ widget, tier, onChange, onRemove, onMove, close }: { widget: Wid
             {/* Two columns here: half or full. A pick keeps the span when it is already on that side. */}
             <button className={cell(widget.w <= HALF)} onClick={() => widget.w > HALF && set({ w: HALF })}>
               half
+              <HapticSwitch when={widget.w > HALF} />
             </button>
             <button className={cell(widget.w > HALF)} onClick={() => widget.w <= HALF && set({ w: 12 })}>
               full
+              <HapticSwitch when={widget.w <= HALF} />
             </button>
           </div>
         </>
@@ -163,6 +169,7 @@ const Menu = ({ widget, tier, onChange, onRemove, onMove, close }: { widget: Wid
             {HEIGHTS.map(([k, h]) => (
               <button key={k} className={cell(widget.h === h)} onClick={() => set({ h })}>
                 {k}
+                <HapticSwitch when={widget.h !== h} />
               </button>
             ))}
           </div>
@@ -173,6 +180,7 @@ const Menu = ({ widget, tier, onChange, onRemove, onMove, close }: { widget: Wid
         {Array.from({ length: CHANNELS + 1 }, (_, c) => (
           <button key={c} className={cell(widget.ch === c)} onClick={() => set({ ch: c })}>
             {c === 0 ? '—' : c}
+            <HapticSwitch when={widget.ch !== c} />
           </button>
         ))}
       </div>
@@ -180,15 +188,18 @@ const Menu = ({ widget, tier, onChange, onRemove, onMove, close }: { widget: Wid
         {/* One column on a phone: the order is top to bottom. */}
         <button className={cell(false)} onClick={() => onMove(-1)}>
           <ChevronIcon dir={show.order === 'vertical' ? 'up' : 'left'} size={10} /> {show.order === 'vertical' ? 'up' : 'move'}
+          <HapticSwitch when={canMove(-1)} />
         </button>
         <button className={cell(false)} onClick={() => onMove(1)}>
           {show.order === 'vertical' ? 'down' : 'move'} <ChevronIcon dir={show.order === 'vertical' ? 'down' : 'right'} size={10} />
+          <HapticSwitch when={canMove(1)} />
         </button>
         <button
           className="ml-auto inline-flex h-ctl-sm items-center justify-center border border-ff-neg/40 px-1.5 font-mono text-[10.5px] text-ff-neg transition-colors hover:border-ff-neg/70 hover:bg-ff-neg/[0.08] active:bg-ff-neg/[0.16]"
           onClick={onRemove}
         >
           remove
+          <HapticSwitch />
         </button>
       </div>
     </div>
@@ -303,6 +314,7 @@ const LayoutMenu = ({ phone, editing, isDefault, onAdd, onEdit, onReset }: { pho
             }}
           >
             Reset layout
+            <HapticSwitch disabled={isDefault} />
           </button>
         </div>
       )}
@@ -341,6 +353,7 @@ const LayoutMenu = ({ phone, editing, isDefault, onAdd, onEdit, onReset }: { pho
                   </span>
                 </span>
                 <span className="block text-[11px] leading-snug text-ff-muted">{WIDGETS[k].blurb}</span>
+                <HapticSwitch />
               </button>
             ))}
           </div>
@@ -435,11 +448,11 @@ const DashboardView = () => {
   }
   // Taking widgets away knocks twice (it can be undone); the undo and an added widget tap once.
   const reset = () => {
-    haptic.warn()
+    feedback.warn()
     replace(DEFAULT_LAYOUT, 'Layout reset', 'Undo reset', '[data-dash-reset]')
   }
   const remove = (w: Widget) => {
-    haptic.warn()
+    feedback.warn()
     const title = WIDGETS[w.kind].title
     replace(
       layout.filter((x) => x.id !== w.id),
@@ -451,7 +464,7 @@ const DashboardView = () => {
   }
   const restore = () => {
     if (!undo) return
-    haptic.tap()
+    feedback.undo()
     setLayout(undo.prev)
     setUndo(null)
     say(undo.back === '[data-dash-reset]' ? 'Layout restored.' : `${undo.note.replace(/^Removed /, '')} restored.`)
@@ -461,6 +474,10 @@ const DashboardView = () => {
 
   const keyFor = (w: Widget) => (w.ch ? `ch${w.ch}` : w.id)
   const patch = (id: string, p: Partial<Widget>) => setLayout((xs) => xs.map((x) => (x.id === id ? { ...x, ...p } : x)))
+  const canMove = (id: string, d: -1 | 1) => {
+    const to = layout.findIndex((x) => x.id === id) + d
+    return to >= 0 && to < layout.length
+  }
   const move = (id: string, d: -1 | 1) =>
     setLayout((xs) => {
       const i = xs.findIndex((x) => x.id === id)
@@ -471,7 +488,7 @@ const DashboardView = () => {
       return out
     })
   const add = (kind: WidgetKind) => {
-    haptic.tap()
+    feedback.tap()
     const m = WIDGETS[kind]
     setLayout((xs) => [...xs, { id: `w${Date.now().toString(36)}`, kind, w: m.w, h: m.h, ch: m.reads ? 1 : 0 }])
     setTimeout(() => window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' }), 50)
@@ -540,9 +557,12 @@ const DashboardView = () => {
       slides.current.push(el.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }], { duration: motionMs('travel'), easing: motionToken('ease-in-out') }))
     }
   }, [layout])
+  // Whether the widget being dragged was set down somewhere new: a drag that ends any other way is let go.
+  const moved = useRef(false)
   const drop = (target: string) => {
     if (!drag || drag.id === target) return
-    haptic.drop()
+    moved.current = true
+    feedback.drop()
     if (!reducedMotion()) flip.current = new Map(widgets().map((el) => [el.dataset.widget ?? '', el.getBoundingClientRect()]))
     setLayout((xs) => {
       const from = xs.findIndex((x) => x.id === drag.id)
@@ -571,6 +591,7 @@ const DashboardView = () => {
                 className="inline-flex h-ctl-sm shrink-0 items-center px-1.5 font-sans text-[12.5px] font-medium text-ff-accent hover:bg-ff-raised"
               >
                 Undo
+                <HapticSwitch />
               </button>
             </span>
           ) : editing ? (
@@ -645,10 +666,14 @@ const DashboardView = () => {
                   onDragStart={(e) => {
                     e.dataTransfer.effectAllowed = 'move'
                     e.dataTransfer.setData('text/plain', w.id)
-                    haptic.lift()
+                    moved.current = false
+                    feedback.lift()
                     setDrag({ id: w.id, over: null })
                   }}
-                  onDragEnd={() => setDrag(null)}
+                  onDragEnd={() => {
+                    if (!moved.current) feedback.cancel()
+                    setDrag(null)
+                  }}
                   className="flex h-8 shrink-0 cursor-grab items-stretch border-b border-ff-line active:cursor-grabbing max-md:h-[41px]"
                 >
                   {/* The channel: a control while editing; outside it, a linked widget keeps its square, read-only, so a pick
@@ -678,10 +703,10 @@ const DashboardView = () => {
                         onRemove={() => remove(w)}
                         onMove={(d) => {
                           // A step it can take ticks; one past either end of the board is silent.
-                          const to = layout.findIndex((x) => x.id === w.id) + d
-                          if (to >= 0 && to < layout.length) haptic.tick()
+                          if (canMove(w.id, d)) haptic.tick()
                           move(w.id, d)
                         }}
+                        canMove={(d) => canMove(w.id, d)}
                         close={() => setMenu(null)}
                       />
                     )}
@@ -693,6 +718,7 @@ const DashboardView = () => {
                       title="Remove"
                     >
                       <CloseIcon size={12} />
+                      <HapticSwitch />
                     </button>
                   </span>
                 </header>
