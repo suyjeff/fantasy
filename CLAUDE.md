@@ -14,3 +14,28 @@ Any change to what the app looks like or how it moves goes through the design sk
 The house style wins where a skill disagrees with it: dense, technical, square corners (except phone quick-look sheets, which fit the device via `SwipeSheet fit="device"` and `components/deviceFit.tsx`; full-screen phone panels such as Settings, Assistant GM, the trade builder and the power reveal stay `fit="square"`), 1px hairlines, IBM Plex Sans with mono labels, `ff-` colour tokens (`styles/fantasy.css`, `lib/themes.ts`), one accent, little motion and all of it under `motion-safe`. Icons live in `components/icons.tsx`; chevrons are always `ChevronIcon`, never text glyphs. Breadcrumb separators inside text labels (command palette: `Settings › Appearance`) stay as the "›" character.
 
 Check UI changes in a browser at 320, 390, 768 and 1280px, in a light and a dark theme, before calling them done.
+
+## Agent briefs and verification for this repo
+
+### Every brief must carry these constraints
+- House style: dense, technical, square; Plex Sans, with Chivo Mono for data labels; dot grids; terse copy. Cut over-explanatory labels rather than adding them.
+- Players are he/his (team defenses neutral via lib/pronoun.ts); managers are never gendered.
+- Never put a position:fixed element touching the phone's bottom edge, and never set overflow on html: Safari 26 paints a solid band under its toolbar.
+- Control heights come from the shared tokens only (h-ctl-sm/md/lg, --ff-ctl-*).
+- Phone quick-look sheets are SwipeSheet fit="device"; Settings, Assistant GM, the trade builder and the power reveal are fit="square".
+- Always load the app with ?asgm=mock when testing.
+- Never run the Next.js security/upgrade command the dev server suggests without asking.
+- Never put model names or IDs in code, comments, commits or PRs.
+
+### Reuse these scripts (don't rewrite them)
+- scripts/audits/heights.cjs: control-height audit (0 mismatches, 0 clips at 390 and 1280)
+- scripts/audits/fixedbottom.cjs: nothing fixed on the phone's bottom edge
+- scripts/audits/cls.cjs: layout shift per route at 390 and 1280
+- scripts/audits/har.cjs: HAR replay helper for league data
+
+They replay a recorded league from `.audit/league.har` with its identity in `.audit/league.json` (both gitignored; see the header of har.cjs), against the app on `PORT` (default 3040).
+
+### Checks, once per round before merge
+- npx tsc --noEmit -p . and npx vitest run
+- npm run build (retry once if Next prints its security notice)
+- The four audits above, plus no horizontal overflow at 320
