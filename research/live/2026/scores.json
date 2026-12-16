@@ -1,31 +1,31 @@
 {
- "scoredAt": "2026-12-09T01:13:24.837Z",
+ "scoredAt": "2026-12-16T07:18:58.650Z",
  "all": {
   "monke": {
-   "games": 55,
-   "logLoss": 0.6143865577748178,
-   "brier": 0.21491447272727288,
-   "right": 32
+   "games": 66,
+   "logLoss": 0.5909530460503515,
+   "brier": 0.20374916666666681,
+   "right": 42
   },
   "sleeper": {
-   "games": 55,
-   "logLoss": 0.6094933024283614,
-   "brier": 0.21298565454545448,
-   "right": 35
+   "games": 66,
+   "logLoss": 0.5837720089927191,
+   "brier": 0.20106284848484843,
+   "right": 44
   }
  },
  "preKickoff": {
   "monke": {
-   "games": 19,
-   "logLoss": 0.6795902787143381,
-   "brier": 0.24396905263157892,
-   "right": 8
+   "games": 21,
+   "logLoss": 0.6640802914242736,
+   "brier": 0.23639395238095234,
+   "right": 10
   },
   "sleeper": {
-   "games": 19,
-   "logLoss": 0.6596608137823537,
-   "brier": 0.23403942105263156,
-   "right": 11
+   "games": 21,
+   "logLoss": 0.6411730957720151,
+   "brier": 0.2257280476190476,
+   "right": 13
   }
  },
  "games": [
@@ -578,6 +578,116 @@
    "monke": 0.761,
    "sleeper": 0.78,
    "preKickoff": true
+  },
+  {
+   "week": 14,
+   "league": "NYC Fantasy Football",
+   "a": 1,
+   "b": 8,
+   "y": 1,
+   "monke": 0.624,
+   "sleeper": 0.846,
+   "preKickoff": false
+  },
+  {
+   "week": 14,
+   "league": "NYC Fantasy Football",
+   "a": 2,
+   "b": 7,
+   "y": 1,
+   "monke": 0.651,
+   "sleeper": 0.641,
+   "preKickoff": false
+  },
+  {
+   "week": 14,
+   "league": "NYC Fantasy Football",
+   "a": 3,
+   "b": 6,
+   "y": 1,
+   "monke": 0.608,
+   "sleeper": 0.662,
+   "preKickoff": false
+  },
+  {
+   "week": 14,
+   "league": "NYC Fantasy Football",
+   "a": 4,
+   "b": 10,
+   "y": 0,
+   "monke": 0.159,
+   "sleeper": 0.18,
+   "preKickoff": false
+  },
+  {
+   "week": 14,
+   "league": "NYC Fantasy Football",
+   "a": 5,
+   "b": 9,
+   "y": 1,
+   "monke": 0.744,
+   "sleeper": 0.711,
+   "preKickoff": false
+  },
+  {
+   "week": 14,
+   "league": "Monke Football League (MFL)",
+   "a": 1,
+   "b": 9,
+   "y": 0,
+   "monke": 0.469,
+   "sleeper": 0.496,
+   "preKickoff": true
+  },
+  {
+   "week": 14,
+   "league": "Monke Football League (MFL)",
+   "a": 2,
+   "b": 6,
+   "y": 0,
+   "monke": 0.213,
+   "sleeper": 0.285,
+   "preKickoff": false
+  },
+  {
+   "week": 14,
+   "league": "Monke Football League (MFL)",
+   "a": 3,
+   "b": 4,
+   "y": 0,
+   "monke": 0.33,
+   "sleeper": 0.218,
+   "preKickoff": true
+  },
+  {
+   "week": 14,
+   "league": "Monke Football League (MFL)",
+   "a": 5,
+   "b": 12,
+   "y": 0,
+   "monke": 0.456,
+   "sleeper": 0.545,
+   "preKickoff": false
+  },
+  {
+   "week": 14,
+   "league": "Monke Football League (MFL)",
+   "a": 7,
+   "b": 8,
+   "y": 0,
+   "monke": 0.59,
+   "sleeper": 0.573,
+   "preKickoff": false
+  },
+  {
+   "week": 14,
+   "league": "Monke Football League (MFL)",
+   "a": 10,
+   "b": 11,
+   "y": 0,
+   "monke": 0.435,
+   "sleeper": 0.416,
+   "preKickoff": false
   }
  ]
 }
