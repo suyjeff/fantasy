@@ -1,7 +1,7 @@
 import { graphemes, nameVariants, playerNameVariants, subVariants, type CardSide, type CardStat, type TradeCard } from '../lib/tradeShare'
 import type { TrimmedPlayer } from '../lib/types'
 import { DARK, LIGHT, loadImage, readPalette, rgb, type Palette } from './shareCards'
-import { playerImage } from './ui'
+import { playerImage } from './ds'
 
 // The trade card, drawn on a canvas so it is the same picture on every device. Three sizes: a square for chats, the
 // 1200×630 link preview, and a tall one for stories. Drawing is synchronous and takes a few milliseconds, so the share

@@ -8,12 +8,27 @@ import { planWaivers, type PlanTarget } from '../../lib/waivers'
 import { contextReasons } from '../ContextNotes'
 import { useFantasy } from '../FantasyContext'
 import PlayerName from '../PlayerName'
-import { Badge, Button, Empty, N, Panel, Reasons, Stat, StatGrid, compact, cx, fmt, fmtSigned, usePhone, type Reason } from '../ui'
-import { Callout } from '../Callout'
+import {
+  Badge,
+  Button,
+  Empty,
+  N,
+  Panel,
+  Reasons,
+  Stat,
+  StatGrid,
+  compact,
+  cx,
+  fmt,
+  fmtSigned,
+  usePhone,
+  type Reason,
+  Callout,
+  Footnote,
+  ChevronIcon,
+} from '../ds'
 import { InsightMark } from '../InsightMark'
-import { Footnote } from '../Footnote'
 import { AskGm } from '../assistant/AsgmButtons'
-import { ChevronIcon } from '../icons'
 
 /** The bid's basis in words, so a range of "$1-1" never has to explain itself. */
 const bidNote = (b: BidAdvice, min: number) =>
@@ -65,7 +80,7 @@ const MoveCard = ({
   return (
     <li className="px-3 py-4 sm:px-4">
       <div className="grid grid-cols-[22px_minmax(0,1fr)] gap-x-2 gap-y-3 sm:grid-cols-[26px_minmax(0,1fr)_auto] sm:gap-x-3">
-        <span className="num pt-[5px] text-[11px] text-ff-muted">{rank}</span>
+        <span className="num pt-[5px] text-11 text-ff-muted">{rank}</span>
         {/* The swap: the add leads, the drop sits right under it on the same edge. */}
         <div className="min-w-0 space-y-2">
           <div className="flex min-w-0 items-center gap-2">
@@ -89,15 +104,15 @@ const MoveCard = ({
           <div className="min-w-0 px-3 py-2">
             <dt className="ff-label">Gain</dt>
             <dd className="mt-1 flex items-baseline gap-1.5">
-              <span className={cx('num text-[20px] font-medium leading-none', gain > 0 ? 'text-ff-pos' : 'text-ff-text')}>{fmtSigned(gain, 1)}</span>
-              <span className="font-mono text-[10.5px] text-ff-muted">{gainUnit}</span>
+              <span className={cx('num text-20 font-medium leading-none', gain > 0 ? 'text-ff-pos' : 'text-ff-text')}>{fmtSigned(gain, 1)}</span>
+              <span className="font-mono text-10.5 text-ff-muted">{gainUnit}</span>
             </dd>
-            <dd className="mt-1 text-[11px] leading-snug text-ff-muted">{gainNote}</dd>
+            <dd className="mt-1 text-11 leading-snug text-ff-muted">{gainNote}</dd>
           </div>
-          <div className="min-w-0 border-l border-ff-line px-3 py-2" title={bid?.title}>
+          <div className="min-w-0 border-s border-ff-line px-3 py-2" title={bid?.title}>
             <dt className="ff-label">Bid</dt>
-            <dd className={cx('num mt-1 text-[20px] font-medium leading-none', bid ? 'text-ff-text' : 'text-ff-muted')}>{bid ? `$${bid.amount}` : '–'}</dd>
-            <dd className="mt-1 text-[11px] leading-snug text-ff-muted">{bid ? bid.note : 'no FAAB in this league'}</dd>
+            <dd className={cx('num mt-1 text-20 font-medium leading-none', bid ? 'text-ff-text' : 'text-ff-muted')}>{bid ? `$${bid.amount}` : '–'}</dd>
+            <dd className="mt-1 text-11 leading-snug text-ff-muted">{bid ? bid.note : 'no FAAB in this league'}</dd>
             {ask && <dd className="mt-1.5">{ask}</dd>}
           </div>
         </dl>
@@ -114,7 +129,7 @@ const MoveCard = ({
                 <h4 className="ff-label pb-1.5 sm:pb-0 sm:pt-2">Or</h4>
                 <ul className="flex min-w-0 flex-wrap gap-2">
                   {alts.map((a) => (
-                    <li key={a.id} className="flex min-w-0 max-w-full items-center gap-2 border border-ff-line py-1 pl-1.5 pr-2">
+                    <li key={a.id} className="flex min-w-0 max-w-full items-center gap-2 border border-ff-line py-1 ps-1.5 pe-2">
                       <PlayerName player={players[a.id]} id={a.id} avatar={false} />
                       <span className="shrink-0">{a.text}</span>
                     </li>
@@ -136,10 +151,10 @@ const PickRow = ({ id, why, figure, label }: { id: string; why: React.ReactNode;
     <li className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 px-3 py-2.5">
       <div className="min-w-0">
         <PlayerName player={data.players[id]} id={id} size={26} />
-        <p className="mt-1 pl-[34px] text-[12px] leading-snug text-ff-text2 [overflow-wrap:anywhere]">{why}</p>
+        <p className="mt-1 ps-[34px] text-12 leading-snug text-ff-text2 [overflow-wrap:anywhere]">{why}</p>
       </div>
-      <div className="pt-0.5 text-right">
-        <div className="num text-[15px] leading-none text-ff-text">{figure}</div>
+      <div className="pt-0.5 text-end">
+        <div className="num text-15 leading-none text-ff-text">{figure}</div>
         <div className="ff-label mt-1">{label}</div>
       </div>
     </li>
@@ -480,7 +495,7 @@ const WaiverMoves = ({
       <div className="flex flex-col items-stretch sm:flex-row">
         <Button size="lg" onClick={onBrowse} className="shrink-0">
           Browse free agents
-          <ChevronIcon dir="right" className="ml-1" />
+          <ChevronIcon dir="right" className="ms-1" />
         </Button>
       </div>
 
@@ -509,7 +524,7 @@ const MoveWhy = ({ items }: { items: Reason[] }) => {
     <div className="min-w-0 [--ff-reason-pl:0px]">
       <Reasons items={long && !open ? items.slice(0, show) : items} />
       {long && (
-        <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="py-1 font-mono text-[11px] text-ff-accent hover:underline">
+        <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="py-1 font-mono text-11 text-ff-accent hover:underline">
           {open ? 'Fewer reasons' : `${items.length - show} more reasons`}
         </button>
       )}

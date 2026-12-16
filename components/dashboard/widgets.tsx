@@ -25,9 +25,35 @@ import { MoveList, useMoves } from '../Moves'
 import { ruledOutBy } from '../../lib/grades'
 import { oddsTitle } from '../../lib/behavior'
 import PlayerName from '../PlayerName'
-import { ChevronIcon } from '../icons'
+import {
+  ChevronIcon,
+  Avatar,
+  CenterMeter,
+  Stat,
+  OddsWord,
+  RowCover,
+  WinBar,
+  Empty,
+  Num,
+  PlayerAvatar,
+  PosTag,
+  Pts,
+  ScoreState,
+  Segmented,
+  Sparkline,
+  ago,
+  compact,
+  cx,
+  fmt,
+  fmtSigned,
+  odds,
+  ownerLabel,
+  simOdds,
+  pct,
+  usePhone,
+  TextButton,
+} from '../ds'
 import { useAvailability } from '../useAvailability'
-import { Avatar, CenterMeter, Stat, OddsWord, RowCover, WinBar, Empty, Num, PlayerAvatar, PosTag, Pts, ScoreState, Segmented, Sparkline, ago, compact, cx, fmt, fmtSigned, odds, ownerLabel, simOdds, pct, usePhone } from '../ui'
 import { FREE_AGENT, YOU, newsAgo } from '../../lib/labels'
 import { lastName } from '../../lib/names'
 import { InjuryChip } from '../AvailabilityChip'
@@ -63,7 +89,7 @@ type Meta = { title: string; /** The title in playoff mode, where the widget rea
  * one click target without wrapping the player names (themselves buttons) in another button.
  */
 const Row = ({ children, onClick, active, className, label }: { children: React.ReactNode; onClick?: () => void; active?: boolean; className?: string; label?: string }) => (
-  <div className={cx('relative flex h-8 items-center gap-2 border-b border-ff-line/60 px-3 text-[12.5px] last:border-0', onClick && 'hover:bg-ff-raised', active && 'bg-ff-raised', className)}>
+  <div className={cx('relative flex h-8 items-center gap-2 border-b border-ff-line/60 px-3 text-12.5 last:border-0', onClick && 'hover:bg-ff-raised', active && 'bg-ff-raised', className)}>
     {onClick && <RowCover label={label ?? 'Select'} onClick={onClick} pressed={active ?? false} />}
     {children}
   </div>
@@ -73,7 +99,7 @@ const Th = ({ children }: { children: React.ReactNode }) => <div className="ff-l
 
 /** A bar inside a cell: hairline track, solid fill, square ends. */
 const Bar = ({ value, max = 1, slot = 'accent', width = 48 }: { value: number; max?: number; slot?: string; width?: number }) => (
-  <span className="inline-block h-[6px] bg-ff-sunken align-middle" style={{ width }}>
+  <span className="inline-block h-1.5 bg-ff-sunken align-middle" style={{ width }}>
     <span className="block h-full" style={{ width: `${Math.max(0, Math.min(1, value / max)) * 100}%`, background: `rgb(var(--ff-${slot}))` }} />
   </span>
 )
@@ -173,7 +199,7 @@ const Scoreboard = ({ sel, select }: WidgetProps) => {
     return (
       <span className={cx('flex flex-col leading-none', k === 'a' ? 'items-end' : 'items-start')} title={sd.toGo === 1 ? '1 starter left to play' : `${sd.toGo} starters left to play`}>
         <Pts value={sd.value} kind={sd.kind} className={sd.kind === 'proj' ? undefined : 'font-medium'} />
-        <span className="mt-0.5 font-mono text-[10px] text-ff-muted">{sd.toGo ? `${sd.toGo} left` : 'done'}</span>
+        <span className="mt-0.5 font-mono text-10 text-ff-muted">{sd.toGo ? `${sd.toGo} left` : 'done'}</span>
       </span>
     )
   }
@@ -189,28 +215,28 @@ const Scoreboard = ({ sel, select }: WidgetProps) => {
         <React.Fragment key={`${g.a}-${g.b}`}>
         {g.group && g.group !== next[i - 1]?.group && <div className="ff-label flex h-6 items-center border-b border-ff-line/60 bg-ff-sunken/40 px-3">{g.group}</div>}
         <Row active={sel.team === g.a || sel.team === g.b} className={cx('ff-sb-row', started && 'h-10')}>
-          <button onClick={() => select({ team: g.a })} className="ff-sb-a min-w-0 flex-1 text-left">
+          <button onClick={() => select({ team: g.a })} className="ff-sb-a min-w-0 flex-1 text-start">
             <TeamTag id={g.a} plain />
           </button>
-          <span className="ff-sb-sa num flex w-12 shrink-0 justify-end text-right text-ff-text" title={!started && unset[g.a] ? unsetNote(unset[g.a], fromSlate) : undefined}>
+          <span className="ff-sb-sa num flex w-12 shrink-0 justify-end text-end text-ff-text" title={!started && unset[g.a] ? unsetNote(unset[g.a], fromSlate) : undefined}>
             {!started && unset[g.a] && <span className="text-ff-warn">*</span>}
             {score(g, 'a')}
           </span>
           <span className="ff-sb-odds flex w-16 shrink-0 items-center gap-1" title={`${analysis.teamById[g.a]?.name ?? 'First team'} ${odds(oddsOf(g))} to win`}>
-            <span className="num w-7 text-right text-[10.5px] text-ff-text2">{odds(oddsOf(g)).replace('%', '')}</span>
+            <span className="num w-7 text-end text-10.5 text-ff-text2">{odds(oddsOf(g)).replace('%', '')}</span>
             <WinBar p={oddsOf(g)} />
           </span>
           <span className="ff-sb-sb num flex w-12 shrink-0 text-ff-text" title={!started && unset[g.b] ? unsetNote(unset[g.b], fromSlate) : undefined}>
             {score(g, 'b')}
             {!started && unset[g.b] && <span className="text-ff-warn">*</span>}
           </span>
-          <button onClick={() => select({ team: g.b })} className="ff-sb-b flex min-w-0 flex-1 justify-end text-right">
+          <button onClick={() => select({ team: g.b })} className="ff-sb-b flex min-w-0 flex-1 justify-end text-end">
             <TeamTag id={g.b} plain />
           </button>
         </Row>
         </React.Fragment>
       ))}
-      <div className="px-3 py-1.5 text-[11px] text-ff-muted">
+      <div className="px-3 py-1.5 text-11 text-ff-muted">
         {started ? 'Points so far, starters left under each.' : fromSlate ? 'Projected with lineups as set.' : 'Projected with best lineups.'}
         {!started && Object.keys(unset).length > 0 && (
           <>
@@ -236,12 +262,12 @@ const Odds = ({ sel, select }: WidgetProps) => {
     <div>
       <Th>
         <span className="flex-1">team</span>
-        <span className="hidden w-9 text-right sm:inline">rec</span>
-        <span className="ff-xs-hide w-12 text-right" title="Projected points per week">pts/wk</span>
-        <span className="hidden w-9 text-right sm:inline" title="Projected wins at season's end">wins</span>
-        <span className="w-14 text-right">playoffs</span>
-        <span className="hidden w-9 text-right sm:inline">bye</span>
-        <span className="ff-odds-title w-[78px] text-right">title</span>
+        <span className="hidden w-9 text-end sm:inline">rec</span>
+        <span className="ff-xs-hide w-12 text-end" title="Projected points per week">pts/wk</span>
+        <span className="hidden w-9 text-end sm:inline" title="Projected wins at season’s end">wins</span>
+        <span className="w-14 text-end">playoffs</span>
+        <span className="hidden w-9 text-end sm:inline">bye</span>
+        <span className="ff-odds-title w-[78px] text-end">title</span>
       </Th>
       {rows.map((r) => {
         const s = f.sim[r.rosterId]
@@ -251,18 +277,18 @@ const Odds = ({ sel, select }: WidgetProps) => {
             <span className="min-w-0 flex-1">
               <TeamTag id={r.rosterId} />
             </span>
-            <span className="num hidden w-9 text-right text-ff-text2 sm:inline">
+            <span className="num hidden w-9 text-end text-ff-text2 sm:inline">
               {season.wins}-{season.losses}
             </span>
-            <span className="ff-xs-hide num w-12 text-right text-ff-text">{fmt(r.rating)}</span>
-            <span className="num hidden w-9 text-right text-ff-text2 sm:inline">{fmt(s.wins)}</span>
-            <span className={cx('num w-14 text-right', s.playoffs >= 0.5 ? 'text-ff-text' : 'text-ff-muted')}><PlayoffOddsLink rosterId={r.rosterId}>{simOdds(s, 'playoffs')}</PlayoffOddsLink></span>
-            <span className="num hidden w-9 text-right text-ff-text2 sm:inline">{simOdds(s, 'bye')}</span>
+            <span className="ff-xs-hide num w-12 text-end text-ff-text">{fmt(r.rating)}</span>
+            <span className="num hidden w-9 text-end text-ff-text2 sm:inline">{fmt(s.wins)}</span>
+            <span className={cx('num w-14 text-end', s.playoffs >= 0.5 ? 'text-ff-text' : 'text-ff-muted')}><PlayoffOddsLink rosterId={r.rosterId}>{simOdds(s, 'playoffs')}</PlayoffOddsLink></span>
+            <span className="num hidden w-9 text-end text-ff-text2 sm:inline">{simOdds(s, 'bye')}</span>
             <span className="ff-odds-title flex w-[78px] items-center justify-end gap-1.5">
               <span className="ff-xs-hide inline-flex">
                 <Bar value={s.title} max={maxTitle} width={30} />
               </span>
-              <span className="num w-9 text-right text-ff-text">{simOdds(s, 'title')}</span>
+              <span className="num w-9 text-end text-ff-text">{simOdds(s, 'title')}</span>
             </span>
           </Row>
         )
@@ -281,9 +307,9 @@ const PlayoffNoGame = ({ po }: { po: Playoffs }) => {
     po.phase === 'done' ? 'Season over' : st?.kind === 'alive' && st.bye ? 'Bye this week' : st?.kind === 'out' ? `Out in the ${name}` : m.kind === 'missed' ? 'Out of the playoffs' : 'No game this week'
   return (
     <Empty title={title}>
-      <button type="button" onClick={() => go('playoffs', 'bracket')} className="text-ff-text2 underline-offset-2 hover:underline">
+      <TextButton tone="quiet" onClick={() => go('playoffs', 'bracket')}>
         See the bracket
-      </button>
+      </TextButton>
     </Empty>
   )
 }
@@ -301,26 +327,26 @@ const BracketOdds = ({ po, sel, select }: { po: Playoffs } & Pick<WidgetProps, '
   return (
     <div>
       <Th>
-        <span className="w-5 text-right">#</span>
+        <span className="w-5 text-end">#</span>
         <span className="flex-1">team</span>
-        {next > po.round && <span className="w-16 text-right">{w.rounds[next].name.replace('finals', 'f').replace('Quarterf', 'Quarters').replace('Semif', 'Semis').toLowerCase()}</span>}
-        <span className="ff-odds-title w-[78px] text-right">title</span>
+        {next > po.round && <span className="w-16 text-end">{w.rounds[next].name.replace('finals', 'f').replace('Quarterf', 'Quarters').replace('Semif', 'Semis').toLowerCase()}</span>}
+        <span className="ff-odds-title w-[78px] text-end">title</span>
       </Th>
       {rows.map((t) => {
         const p = po.title(t) ?? 0
         const out = w.rounds.some((r) => r.games.some((g) => onPath(g) && g.loser === t))
         return (
           <Row key={t} onClick={() => select({ team: t })} active={sel.team === t} label={`Follow ${analysis.teamById[t]?.name ?? 'team'}`}>
-            <span className="num w-5 text-right text-[10.5px] text-ff-muted">{w.seeds[t]}</span>
+            <span className="num w-5 text-end text-10.5 text-ff-muted">{w.seeds[t]}</span>
             <span className={cx('min-w-0 flex-1', out && 'opacity-60')}>
               <TeamTag id={t} />
             </span>
-            {next > po.round && <span className={cx('num w-16 text-right', out ? 'text-ff-muted' : 'text-ff-text2')}>{out ? '–' : odds(po.odds?.reach[t]?.[next] ?? 0)}</span>}
+            {next > po.round && <span className={cx('num w-16 text-end', out ? 'text-ff-muted' : 'text-ff-text2')}>{out ? '–' : odds(po.odds?.reach[t]?.[next] ?? 0)}</span>}
             <span className="ff-odds-title flex w-[78px] items-center justify-end gap-1.5">
               <span className="ff-xs-hide inline-flex">
                 <Bar value={p} max={max} width={30} />
               </span>
-              <span className={cx('num w-9 text-right', out ? 'text-ff-muted' : 'text-ff-text')}>{w.champion != null ? (w.champion === t ? '100%' : '0%') : out ? '0%' : odds(p)}</span>
+              <span className={cx('num w-9 text-end', out ? 'text-ff-muted' : 'text-ff-text')}>{w.champion != null ? (w.champion === t ? '100%' : '0%') : out ? '0%' : odds(p)}</span>
             </span>
           </Row>
         )
@@ -410,7 +436,7 @@ const Matchup = ({ select }: WidgetProps) => {
         onPlayer={(id) => select({ player: id })}
         between={[mine, opp].map((rid) =>
           unset[rid] && !m.started ? (
-            <div key={rid} className="border-t border-ff-line px-3 py-1.5 text-[11.5px] leading-snug text-ff-text2">
+            <div key={rid} className="border-t border-ff-line px-3 py-1.5 text-11.5 leading-snug text-ff-text2">
               <span className="text-ff-warn">{rid === mine ? 'You start' : `${analysis.teamById[rid].name} starts`}</span> {unset[rid].names.join(', ')}, who can&apos;t score this week.
               {now ? null : (
                 <>
@@ -422,7 +448,7 @@ const Matchup = ({ select }: WidgetProps) => {
           ) : null,
         )}
       />
-      <div className="mt-auto flex items-center justify-between gap-3 border-t border-ff-line px-3 py-1.5 font-mono text-[10.5px] text-ff-muted">
+      <div className="mt-auto flex items-center justify-between gap-3 border-t border-ff-line px-3 py-1.5 font-mono text-10.5 text-ff-muted">
         <span>wk {game.week}</span>
         <button type="button" onClick={() => openMatchup(game.week, mine, opp)} className="text-ff-text2 hover:text-ff-text">
           <span className="inline-flex items-center gap-1">
@@ -456,7 +482,7 @@ const TradeIdeas = () => {
   // Closed: one line (the board gives the widget two rows; DashboardView), with the way to the ideas as a link.
   if (tw.closed)
     return (
-      <div className="flex min-h-10 flex-wrap items-center justify-between gap-x-4 gap-y-1 px-3 py-2 text-[12.5px]">
+      <div className="flex min-h-10 flex-wrap items-center justify-between gap-x-4 gap-y-1 px-3 py-2 text-12.5">
         <span className="min-w-0 text-ff-text2">
           <span className="font-medium text-ff-text">Trades are closed</span>
           {tw.deadline != null ? <span className="text-ff-muted"> · deadline wk {tw.deadline}</span> : null}
@@ -476,9 +502,9 @@ const TradeIdeas = () => {
       <Th>
         <span className="ff-ti-who w-[120px] shrink-0">partner</span>
         <span className="ff-wide-only flex-1">send → get</span>
-        <span className="w-12 text-right">{YOU}</span>
-        <span className="w-12 text-right">them</span>
-        <span className="hidden w-[76px] text-right sm:inline">odds</span>
+        <span className="w-12 text-end">{YOU}</span>
+        <span className="w-12 text-end">them</span>
+        <span className="hidden w-[76px] text-end sm:inline">odds</span>
       </Th>
       {top.map((i) => {
         const read = reads.get(i)!
@@ -487,14 +513,14 @@ const TradeIdeas = () => {
             <span className="ff-ti-who w-[120px] shrink-0">
               <TeamTag id={i.partnerId} />
             </span>
-            <span className="ff-ti-deal min-w-0 flex-1 truncate font-mono text-[11.5px]">
+            <span className="ff-ti-deal min-w-0 flex-1 truncate font-mono text-11.5">
               <span className="text-ff-text2">{i.give.map(name).join(' + ')}</span>
               <span className="px-1.5 text-ff-muted">→</span>
               <span className="text-ff-text">{i.get.map(name).join(' + ')}</span>
             </span>
-            <Num value={i.myGain} signed className="w-12 text-right" />
-            <Num value={i.theirGain} signed className="w-12 text-right" />
-            <span className="hidden w-[76px] truncate text-right text-[11.5px] sm:inline" title={`${oddsTitle(read.index)}: ${read.reasons.join('; ')}`}>
+            <Num value={i.myGain} signed className="w-12 text-end" />
+            <Num value={i.theirGain} signed className="w-12 text-end" />
+            <span className="hidden w-[76px] truncate text-end text-11.5 sm:inline" title={`${oddsTitle(read.index)}: ${read.reasons.join('; ')}`}>
               <OddsWord index={read.index} title={null} />
             </span>
           </Row>
@@ -527,24 +553,24 @@ const Lineup = ({ sel, select }: WidgetProps) => {
       <Th>
         <span className="w-9">slot</span>
         <span className="flex-1">best lineup, wk {week}</span>
-        <span className="w-12 text-right">proj</span>
-        <span className="w-10 text-right" title="Chance he plays">plays</span>
+        <span className="w-12 text-end">proj</span>
+        <span className="w-10 text-end" title="Chance he plays">plays</span>
       </Th>
       {rows.map((r, i) => (
         <Row key={i} onClick={r.id ? () => select({ player: r.id! }) : undefined} active={!!r.id && sel.player === r.id} label={r.id ? `Follow ${data.players[r.id]?.name ?? 'player'}` : undefined}>
-          <span className="w-9 font-mono text-[10.5px] text-ff-muted">{r.slot}</span>
+          <span className="w-9 font-mono text-10.5 text-ff-muted">{r.slot}</span>
           <span className="min-w-0 flex-1">{r.id ? <PlayerName player={data.players[r.id]} id={r.id} size={18} avatar={false} sub={'lean' in r && r.lean ? `for the ${r.lean}` : undefined} /> : <FreeAgentPick eligible={r.eligible} week={week} size={18} avatar={false} />}</span>
           {/* A waiver-filled slot's number is the model's replacement estimate, not anyone's Sleeper projection. */}
-          <span className="w-12 text-right">
+          <span className="w-12 text-end">
             {r.id ? (
               <Pts value={r.pts} kind="proj" />
             ) : (
               <span className="num text-ff-muted" title="Estimate for the best waiver pickup here">
-                {fmt(r.pts)} <span className="font-mono text-[9.5px]">est</span>
+                {fmt(r.pts)} <span className="font-mono text-9.5">est</span>
               </span>
             )}
           </span>
-          <span className="num w-10 text-right text-ff-text2">{r.id ? pct(data.context[r.id]?.play) : ''}</span>
+          <span className="num w-10 text-end text-ff-text2">{r.id ? pct(data.context[r.id]?.play) : ''}</span>
         </Row>
       ))}
     </div>
@@ -577,7 +603,7 @@ const Power = ({ sel, select }: WidgetProps) => {
             { key: 'elo', label: 'Elo', title: 'A rating from wins and losses alone' },
           ]}
         />
-        <span className="font-mono text-[10px] text-ff-muted">{m === 'forecast' ? 'pts/wk' : m === 'elo' ? 'elo' : 'win % vs avg'}</span>
+        <span className="font-mono text-10 text-ff-muted">{m === 'forecast' ? 'pts/wk' : m === 'elo' ? 'elo' : 'win % vs avg'}</span>
       </div>
       {rows.map((r, i) => (
         <Row key={r.id} onClick={() => select({ team: r.id })} active={sel.team === r.id} label={`Follow ${analysis.teamById[r.id]?.name ?? 'team'}`}>
@@ -586,7 +612,7 @@ const Power = ({ sel, select }: WidgetProps) => {
             <TeamTag id={r.id} />
           </span>
           <CenterMeter value={(r.v - mid) / reach} width={56} />
-          <span className="num w-12 text-right text-ff-text">{m === 'elo' ? Math.round(r.v) : fmt(r.v, m === 'forecast' ? 1 : 0)}</span>
+          <span className="num w-12 text-end text-ff-text">{m === 'elo' ? Math.round(r.v) : fmt(r.v, m === 'forecast' ? 1 : 0)}</span>
         </Row>
       ))}
     </div>
@@ -606,10 +632,10 @@ const Standings = ({ sel, select }: WidgetProps) => {
       <Th>
         <span className="w-5">#</span>
         <span className="flex-1">team</span>
-        <span className="w-10 text-right">w-l</span>
-        <span className="w-14 text-right">pf</span>
-        <span className="hidden w-14 text-right sm:inline">pa</span>
-        {po.set ? <span className="w-[76px] text-right">playoffs</span> : <span className="ff-xs-hide w-12 text-right">streak</span>}
+        <span className="w-10 text-end">w-l</span>
+        <span className="w-14 text-end">pf</span>
+        <span className="hidden w-14 text-end sm:inline">pa</span>
+        {po.set ? <span className="w-[76px] text-end">playoffs</span> : <span className="ff-xs-hide w-12 text-end">streak</span>}
       </Th>
       {rows.map((s, i) => (
         <Row key={s.rosterId} onClick={() => select({ team: s.rosterId })} active={sel.team === s.rosterId} label={`Follow ${analysis.teamById[s.rosterId]?.name ?? 'team'}`} className={cx(i === cut - 1 && 'border-b border-dashed border-b-ff-line2')}>
@@ -617,17 +643,17 @@ const Standings = ({ sel, select }: WidgetProps) => {
           <span className="min-w-0 flex-1">
             <TeamTag id={s.rosterId} />
           </span>
-          <span className="num w-10 text-right text-ff-text">
+          <span className="num w-10 text-end text-ff-text">
             {s.wins}-{s.losses}
           </span>
-          <span className="num w-14 text-right text-ff-text2">{fmt(s.pf, 0)}</span>
-          <span className="num hidden w-14 text-right text-ff-muted sm:inline">{fmt(s.pa, 0)}</span>
+          <span className="num w-14 text-end text-ff-text2">{fmt(s.pf, 0)}</span>
+          <span className="num hidden w-14 text-end text-ff-muted sm:inline">{fmt(s.pa, 0)}</span>
           {po.set ? (
-            <span className="w-[76px] truncate text-right text-[11.5px]">
+            <span className="w-[76px] truncate text-end text-11.5">
               <PlayoffStatus s={po.status(s.rosterId)} />
             </span>
           ) : (
-            <span className={cx('ff-xs-hide num w-12 text-right text-[11px]', s.streak.startsWith('W') ? 'text-ff-pos' : s.streak.startsWith('L') ? 'text-ff-neg' : 'text-ff-muted')}>{s.streak}</span>
+            <span className={cx('ff-xs-hide num w-12 text-end text-11', s.streak.startsWith('W') ? 'text-ff-pos' : s.streak.startsWith('L') ? 'text-ff-neg' : 'text-ff-muted')}>{s.streak}</span>
           )}
         </Row>
       ))}
@@ -654,9 +680,9 @@ const Injuries = ({ sel, select }: WidgetProps) => {
     <div>
       <div className="flex items-center justify-between border-b border-ff-line px-3 py-1.5">
         <Segmented<'mine' | 'league'> size="sm" label="Scope" value={scope} onChange={setScope} options={[{ key: 'mine', label: 'Mine' }, { key: 'league', label: 'League' }]} />
-        <span className="font-mono text-[10px] text-ff-muted">{rows.length} flagged</span>
+        <span className="font-mono text-10 text-ff-muted">{rows.length} flagged</span>
       </div>
-      {rows.length === 0 && <div className="px-3 py-6 text-center text-[12px] text-ff-muted">No injuries or status news.</div>}
+      {rows.length === 0 && <div className="px-3 py-6 text-center text-12 text-ff-muted">No injuries or status news.</div>}
       {rows.map(({ id, c }) => {
         const note = c.notes.find((n) => n.kind === 'status' || n.kind === 'temporary' || n.kind === 'bump') ?? c.notes[0]
         const d = note ? describeNote(note, data.players) : null
@@ -678,7 +704,7 @@ const Injuries = ({ sel, select }: WidgetProps) => {
                 }
               />
             </span>
-            <span className={cx('num w-10 text-right', c.play < 0.8 ? 'text-ff-neg' : 'text-ff-text2')}>{pct(c.play)}</span>
+            <span className={cx('num w-10 text-end', c.play < 0.8 ? 'text-ff-neg' : 'text-ff-text2')}>{pct(c.play)}</span>
           </Row>
         )
       })}
@@ -696,16 +722,16 @@ const Waivers = ({ sel, select }: WidgetProps) => {
     <div>
       <Th>
         <span className="flex-1">{FREE_AGENT}</span>
-        <span className="w-12 text-right" title="Points a week he adds to your best lineup">+pts/wk</span>
-        <span className="w-14 text-right" title="Adds across Sleeper in the last day">trending</span>
+        <span className="w-12 text-end" title="Points a week he adds to your best lineup">+pts/wk</span>
+        <span className="w-14 text-end" title="Adds across Sleeper in the last day">trending</span>
       </Th>
       {rows.map((t) => (
         <Row key={t.id} onClick={() => select({ player: t.id })} active={sel.player === t.id} label={`Follow ${data.players[t.id]?.name ?? 'player'}`}>
           <span className="min-w-0 flex-1">
             <PlayerName player={data.players[t.id]} id={t.id} size={18} avatar={false} sub={t.slot ? `fills ${t.slot}` : undefined} />
           </span>
-          <Num value={t.add} signed digits={2} className="w-12 text-right" />
-          <span className="num w-14 text-right text-[11px] text-ff-muted">{trending[t.id] ? `↑${compact(trending[t.id])}` : ''}</span>
+          <Num value={t.add} signed digits={2} className="w-12 text-end" />
+          <span className="num w-14 text-end text-11 text-ff-muted">{trending[t.id] ? `↑${compact(trending[t.id])}` : ''}</span>
         </Row>
       ))}
     </div>
@@ -737,18 +763,18 @@ const PlayerCard = ({ sel }: WidgetProps) => {
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
             <PosTag pos={p.pos} />
-            <span className="font-mono text-[11px] text-ff-muted">{p.team ?? 'FA'}</span>
+            <span className="font-mono text-11 text-ff-muted">{p.team ?? 'FA'}</span>
             {p.injury && <InjuryChip status={p.injury} />}
           </div>
-          <button onClick={() => openPlayer(id)} className="mt-1 block max-w-full truncate text-left text-[17px] font-medium leading-tight text-ff-text hover:underline">
+          <button onClick={() => openPlayer(id)} className="mt-1 block max-w-full truncate text-start text-17 font-medium leading-tight text-ff-text hover:underline">
             {p.name}
           </button>
-          <div className="mt-0.5 flex items-baseline justify-between gap-2 text-[11.5px] text-ff-muted">
+          <div className="mt-0.5 flex items-baseline justify-between gap-2 text-11.5 text-ff-muted">
             <span className={cx('truncate', analysis.rosteredBy[id] === analysis.myRosterId && 'text-ff-accent')}>{ownerLabel(status(id), analysis.teamById)}</span>
-            <button onClick={() => openPlayer(id)} className="inline-flex shrink-0 items-center gap-1 font-mono text-[10.5px] text-ff-accent hover:underline">
+            <TextButton onClick={() => openPlayer(id)} className="inline-flex shrink-0 items-center gap-1 font-mono text-10.5">
               Details
               <ChevronIcon dir="right" size={9} />
-            </button>
+            </TextButton>
           </div>
         </div>
       </div>
@@ -763,18 +789,18 @@ const PlayerCard = ({ sel }: WidgetProps) => {
         ].map(([k, val]) => (
           <div key={k} className="bg-ff-panel px-3 py-1.5">
             <div className="ff-label">{k}</div>
-            <div className="num text-[14px] text-ff-text">{val}</div>
+            <div className="num text-14 text-ff-text">{val}</div>
           </div>
         ))}
       </div>
       <div className="flex-1 space-y-2 overflow-auto p-3">
         <AdjustControl id={id} />
-        {p.newsAt ? <div className="font-mono text-[10.5px] text-ff-muted">{newsAgo(ago(p.newsAt))}</div> : null}
+        {p.newsAt ? <div className="font-mono text-10.5 text-ff-muted">{newsAgo(ago(p.newsAt))}</div> : null}
         {v && v.weekly.length > 0 && (
           <div>
             <div className="mb-1 flex items-baseline justify-between gap-2">
               <span className="ff-label">by week</span>
-              <span className="font-mono text-[10px] text-ff-muted">{fmt(v.ppg)} a game</span>
+              <span className="font-mono text-10 text-ff-muted">{fmt(v.ppg)} a game</span>
             </div>
             <Sparkline points={v.weekly.map((w) => w.pts)} projected={pastProjection(data, id, v.weekly.map((w) => w.week))} labels={v.weekly.map((w) => `Wk ${w.week}`)} width={220} height={36} />
           </div>
@@ -784,7 +810,7 @@ const PlayerCard = ({ sel }: WidgetProps) => {
             <div className="ff-label mb-1">ahead</div>
             <div className="grid grid-cols-7 gap-px border border-ff-line bg-ff-line">
               {c.schedule.slice(0, 14).map((s) => (
-                <span key={s.week} className={cx('bg-ff-panel py-0.5 text-center font-mono text-[10px]', s.playoff ? 'text-ff-accent' : s.opp ? 'text-ff-text2' : 'text-ff-muted')} title={s.playoff ? `Week ${s.week}, fantasy playoffs` : `Week ${s.week}`}>
+                <span key={s.week} className={cx('bg-ff-panel py-0.5 text-center font-mono text-10', s.playoff ? 'text-ff-accent' : s.opp ? 'text-ff-text2' : 'text-ff-muted')} title={s.playoff ? `Week ${s.week}, fantasy playoffs` : `Week ${s.week}`}>
                   {s.opp ?? 'BYE'}
                 </span>
               ))}
@@ -797,7 +823,7 @@ const PlayerCard = ({ sel }: WidgetProps) => {
             {c.notes.map((n, i) => {
               const d = describeNote(n, data.players)
               return (
-                <div key={i} className="font-mono text-[10.5px] text-ff-text2" title={d.title}>
+                <div key={i} className="font-mono text-10.5 text-ff-text2" title={d.title}>
                   › {d.label}
                 </div>
               )
@@ -823,13 +849,13 @@ const TeamCard = ({ sel, select }: WidgetProps) => {
       <div className="ff-tc-head flex items-center gap-3 border-b border-ff-line px-3 py-2">
         <Avatar src={team.avatar} name={team.name} size={32} />
         <div className="min-w-0 flex-1">
-          <div className={cx('truncate text-[14px] font-medium', id === analysis.myRosterId ? 'text-ff-accent' : 'text-ff-text')}>{team.name}</div>
-          <div className="truncate font-mono text-[10.5px] text-ff-muted">
+          <div className={cx('truncate text-14 font-medium', id === analysis.myRosterId ? 'text-ff-accent' : 'text-ff-text')}>{team.name}</div>
+          <div className="truncate font-mono text-10.5 text-ff-muted">
             {analysis.seasonById[id].wins}-{analysis.seasonById[id].losses} · {team.owner}
           </div>
         </div>
         {r && s && (
-          <div className="ff-tc-stats grid grid-cols-3 gap-3 text-right">
+          <div className="ff-tc-stats grid grid-cols-3 gap-3 text-end">
             {(
               [
                 ['pts/wk', fmt(r.rating)],
@@ -839,7 +865,7 @@ const TeamCard = ({ sel, select }: WidgetProps) => {
             ).map(([k, v]) => (
               <div key={k}>
                 <div className="ff-label">{k}</div>
-                <div className="num text-[13px] text-ff-text">{v}</div>
+                <div className="num text-13 text-ff-text">{v}</div>
               </div>
             ))}
           </div>
@@ -847,8 +873,8 @@ const TeamCard = ({ sel, select }: WidgetProps) => {
       </div>
       <Th>
         <span className="flex-1">player</span>
-        <span className="w-12 text-right">proj</span>
-        <span className="w-12 text-right">value</span>
+        <span className="w-12 text-end">proj</span>
+        <span className="w-12 text-end">value</span>
       </Th>
       <div className="flex-1">
         {roster.map((pid) => (
@@ -856,8 +882,8 @@ const TeamCard = ({ sel, select }: WidgetProps) => {
             <span className="min-w-0 flex-1">
               <PlayerName player={data.players[pid]} id={pid} size={18} avatar={false} />
             </span>
-            <span className="num w-12 text-right text-ff-text">{fmt(analysis.horizon.perWeek[pid])}</span>
-            <Num value={analysis.market[pid]} digits={1} className="w-12 text-right text-ff-text2" />
+            <span className="num w-12 text-end text-ff-text">{fmt(analysis.horizon.perWeek[pid])}</span>
+            <Num value={analysis.market[pid]} digits={1} className="w-12 text-end text-ff-text2" />
           </Row>
         ))}
       </div>
@@ -904,13 +930,13 @@ const Consensus = ({ sel, select }: WidgetProps) => {
             { key: 'fa', label: 'Free agents' },
           ]}
         />
-        <span className="font-mono text-[10px] text-ff-muted">FantasyPros {data.consensus.date ?? ''}</span>
+        <span className="font-mono text-10 text-ff-muted">FantasyPros {data.consensus.date ?? ''}</span>
       </div>
       <Th>
         <span className="flex-1">player</span>
-        <span className="w-10 text-right">ours</span>
-        <span className="w-12 text-right">experts</span>
-        <span className="w-16 text-right">
+        <span className="w-10 text-end">ours</span>
+        <span className="w-12 text-end">experts</span>
+        <span className="w-16 text-end">
           <span className="sr-only">Buy or sell</span>
         </span>
       </Th>
@@ -919,9 +945,9 @@ const Consensus = ({ sel, select }: WidgetProps) => {
           <span className="min-w-0 flex-1">
             <PlayerName player={data.players[r.id]} id={r.id} size={18} avatar={false} />
           </span>
-          <span className="num w-10 text-right text-ff-text">{r.model}</span>
-          <span className="num w-12 text-right text-ff-text2">{Math.round(r.ecr)}</span>
-          <span className={cx('w-16 text-right font-mono text-[10.5px]', r.gap > 0 ? 'text-ff-pos' : 'text-ff-neg')} title={r.gap > 0 ? 'We rank him above the experts: likely cheaper to get than he is worth.' : 'The experts rank him above us: likely worth more in a trade than in your lineup.'}>
+          <span className="num w-10 text-end text-ff-text">{r.model}</span>
+          <span className="num w-12 text-end text-ff-text2">{Math.round(r.ecr)}</span>
+          <span className={cx('w-16 text-end font-mono text-10.5', r.gap > 0 ? 'text-ff-pos' : 'text-ff-neg')} title={r.gap > 0 ? 'We rank him above the experts: likely cheaper to get than he is worth.' : 'The experts rank him above us: likely worth more in a trade than in your lineup.'}>
             {r.gap > 0 ? `buy +${Math.round(r.gap)}` : `sell ${Math.round(r.gap)}`}
           </span>
         </Row>
@@ -942,9 +968,9 @@ const Activity = () => {
         const adds = Object.entries(t.adds ?? {})
         const drops = Object.entries(t.drops ?? {})
         return (
-          <div key={i} className="flex items-start gap-2 border-b border-ff-line/60 px-3 py-1.5 text-[12px] last:border-0">
-            <span className="num w-7 shrink-0 pt-px text-[10px] text-ff-muted">{ago(t.created)}</span>
-            <span className={cx('w-8 shrink-0 pt-px font-mono text-[10px]', t.type === 'trade' ? 'text-ff-accent' : 'text-ff-text2')}>{TAG[t.type] ?? t.type.slice(0, 3).toUpperCase()}</span>
+          <div key={i} className="flex items-start gap-2 border-b border-ff-line/60 px-3 py-1.5 text-12 last:border-0">
+            <span className="num w-7 shrink-0 pt-px text-10 text-ff-muted">{ago(t.created)}</span>
+            <span className={cx('w-8 shrink-0 pt-px font-mono text-10', t.type === 'trade' ? 'text-ff-accent' : 'text-ff-text2')}>{TAG[t.type] ?? t.type.slice(0, 3).toUpperCase()}</span>
             <span className="min-w-0 flex-1">
               <span className="block truncate">
                 {/* Phones: the team is plain text here, so the line of +Players under it can take the row's height
@@ -953,7 +979,7 @@ const Activity = () => {
               </span>
               {/* One line; each name truncates itself rather than the line clipping them all, so a name's target can
                   reach past the line without being cut off with it (the dashboard spreads it: useHitSpread). */}
-              <span className="flex min-w-0 gap-x-1.5 whitespace-nowrap font-mono text-[10.5px]">
+              <span className="flex min-w-0 gap-x-1.5 whitespace-nowrap font-mono text-10.5">
                 {[...adds.map(([pid]) => ['+', pid] as const), ...drops.map(([pid]) => ['−', pid] as const)].map(([sign, pid]) => {
                   const p = data.players[pid]
                   const tone = sign === '+' ? 'text-ff-pos' : 'text-ff-muted'
@@ -1019,31 +1045,31 @@ const Props = ({ sel, select }: WidgetProps) => {
             { key: 'league', label: 'Biggest gaps' },
           ]}
         />
-        <span className="font-mono text-[10px] text-ff-muted">
+        <span className="font-mono text-10 text-ff-muted">
           {m.players} players, wk {m.week}
         </span>
       </div>
       <Th>
         <span className="flex-1">player</span>
-        <span className="w-11 text-right" title="Fantasy points the betting lines imply, in your scoring">
+        <span className="w-11 text-end" title="Fantasy points the betting lines imply, in your scoring">
           lines
         </span>
-        <span className="w-11 text-right">sleeper</span>
-        <span className="w-11 text-right">gap</span>
-        <span className="hidden w-11 text-right sm:inline" title="Chance he scores a touchdown">
+        <span className="w-11 text-end">sleeper</span>
+        <span className="w-11 text-end">gap</span>
+        <span className="hidden w-11 text-end sm:inline" title="Chance he scores a touchdown">
           td
         </span>
       </Th>
-      {rows.length === 0 && <div className="px-3 py-6 text-center text-[12px] text-ff-muted">No lines for these players yet.</div>}
+      {rows.length === 0 && <div className="px-3 py-6 text-center text-12 text-ff-muted">No lines for these players yet.</div>}
       {rows.map((r) => (
         <Row key={r.id} onClick={() => select({ player: r.id })} active={sel.player === r.id} label={`Follow ${data.players[r.id]?.name ?? 'player'}`}>
           <span className="min-w-0 flex-1">
             <PlayerName player={data.players[r.id]} id={r.id} size={18} avatar={false} />
           </span>
-          <span className="num w-11 text-right text-ff-text">{fmt(r.pts)}</span>
-          <span className="num w-11 text-right text-ff-muted">{fmt(r.sleeper)}</span>
-          <Num value={r.gap} signed className="w-11 text-right" />
-          <span className="num hidden w-11 text-right text-ff-text2 sm:inline">{r.anytimeTd != null ? pct(r.anytimeTd) : ''}</span>
+          <span className="num w-11 text-end text-ff-text">{fmt(r.pts)}</span>
+          <span className="num w-11 text-end text-ff-muted">{fmt(r.sleeper)}</span>
+          <Num value={r.gap} signed className="w-11 text-end" />
+          <span className="num hidden w-11 text-end text-ff-text2 sm:inline">{r.anytimeTd != null ? pct(r.anytimeTd) : ''}</span>
         </Row>
       ))}
     </div>
@@ -1079,14 +1105,14 @@ const Gameday = () => {
       </div>
       {m?.started && (
         // Banked against still to play, both sides.
-        <div className="flex items-center justify-between gap-2 border-b border-ff-line px-3 py-1.5 text-[11.5px]">
+        <div className="flex items-center justify-between gap-2 border-b border-ff-line px-3 py-1.5 text-11.5">
           <span className="flex min-w-0 items-baseline gap-1.5">
             <span className="ff-label">scored</span>
             <Pts value={m.a.banked} kind={m.kindA} className="font-medium" />
             <span className="text-ff-muted">–</span>
             <Pts value={m.b.banked} kind={m.kindB} className="font-medium" />
           </span>
-          <span className="truncate font-mono text-[10px] text-ff-muted" title="Starters still to play or playing, yours then theirs">
+          <span className="truncate font-mono text-10 text-ff-muted" title="Starters still to play or playing, yours then theirs">
             {m.countA.left + m.countA.live} left, they have {m.countB.left + m.countB.live}
           </span>
         </div>
@@ -1099,16 +1125,16 @@ const Gameday = () => {
         const game = games[g.key]
         return (
           <Row key={g.key} onClick={() => openGame(g.key)} label={`Open ${game.away} at ${game.home}`} className="h-auto py-1.5">
-            <span className="w-[76px] shrink-0 font-mono text-[11.5px] font-semibold text-ff-text">
+            <span className="w-[76px] shrink-0 font-mono text-11.5 font-semibold text-ff-text">
               {game.away} @ {game.home}
             </span>
-            <span className="min-w-0 flex-1 truncate text-[11.5px] text-ff-text2">
+            <span className="min-w-0 flex-1 truncate text-11.5 text-ff-text2">
               {g.mine.length > 0 && <span className="text-ff-accent">{g.mine.map(last).join(', ')}</span>}
               {g.mine.length > 0 && g.theirs.length > 0 && <span className="text-ff-muted"> vs </span>}
               {g.theirs.length > 0 && <span className="text-ff-neg">{g.theirs.map(last).join(', ')}</span>}
             </span>
             {game.final || game.live ? <ScoreState kind={game.final ? 'final' : 'live'} clock={now.clockOf(game)} /> : <Bar value={g.swing} max={maxSwing} width={36} />}
-            <span className="num w-8 text-right text-[11.5px] text-ff-text">{game.final ? '–' : `±${((g.swing / 2) * 100).toFixed(0)}`}</span>
+            <span className="num w-8 text-end text-11.5 text-ff-text">{game.final ? '–' : `±${((g.swing / 2) * 100).toFixed(0)}`}</span>
           </Row>
         )
       })}
@@ -1125,7 +1151,7 @@ const Moves = () => {
   return (
     <div>
       <MoveList moves={moves} compact />
-      <button type="button" onClick={() => go('me')} className="block w-full border-t border-ff-line px-3 py-1.5 text-left font-mono text-[11px] text-ff-muted hover:bg-ff-raised hover:text-ff-text">
+      <button type="button" onClick={() => go('me')} className="block w-full border-t border-ff-line px-3 py-1.5 text-start font-mono text-11 text-ff-muted hover:bg-ff-raised hover:text-ff-text">
         <span className="inline-flex items-center gap-1">
           My team
           <ChevronIcon dir="right" size={10} />

@@ -2,9 +2,8 @@ import { act, cleanup, render } from '@testing-library/react'
 import React, { useState } from 'react'
 import { WebHaptics } from 'web-haptics'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { HapticSwitch } from '../../components/HapticSwitch'
+import { HapticSwitch, Segmented } from '../../components/ds'
 import { haptic, resetHaptics } from '../haptics'
-import { Segmented } from '../../components/ui'
 
 // The switch an iPhone needs under the finger: when a control carries one, and how a tap on it becomes one tap on the
 // control. jsdom has no Vibration API, so this is the iPhone's path unless a test gives it one.

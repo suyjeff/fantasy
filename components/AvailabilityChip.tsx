@@ -2,7 +2,7 @@ import React from 'react'
 import type { Availability } from '../lib/availability'
 import { YOU, YOUR_TEAM, availabilityText, injuryLabel, injuryShort } from '../lib/labels'
 import TeamName from './TeamName'
-import { Chip, cx, isOut } from './ui'
+import { Chip, cx, isOut } from './ds'
 
 /** "Your team" (or "You", `short`), one look wherever a team or player is yours. */
 export const MineTag = ({ short, className }: { short?: boolean; className?: string }) => (
@@ -26,7 +26,7 @@ export const AvailabilityChip = ({ a, teamName, className, short }: { a: Availab
       )
     const name = availabilityText(a, teamName)
     return (
-      <Chip className={cx('max-w-[160px]', className)} title={name}>
+      <Chip className={cx('max-w-40', className)} title={name}>
         {name}
       </Chip>
     )
@@ -51,7 +51,7 @@ export const InjuryChip = ({ status, className }: { status: string; className?: 
 
 /** His injury designation in a name cell or table, as its short code ("Q", "OUT", "IR"); the full word is the tooltip and what a screen reader says. */
 export const InjuryTag = ({ status, className }: { status: string; className?: string }) => (
-  <span title={injuryLabel(status)} className={cx('shrink-0 font-mono text-[9.5px] font-semibold uppercase', isOut(status) ? 'text-ff-neg' : 'text-ff-warn', className)}>
+  <span title={injuryLabel(status)} className={cx('shrink-0 font-mono text-9.5 font-semibold uppercase', isOut(status) ? 'text-ff-neg' : 'text-ff-warn', className)}>
     <span aria-hidden>{injuryShort(status)}</span>
     <span className="sr-only">{injuryLabel(status)}</span>
   </span>

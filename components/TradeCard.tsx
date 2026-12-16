@@ -10,7 +10,29 @@ import { ContextNotes } from './ContextNotes'
 import { dealFromIdea } from '../lib/deal'
 import { CompareToggle } from './useCompare'
 import { ShareTradeButton } from './TradeShareButton'
-import { BuildIcon, CardIcon, ChevronIcon, DetailIcon, RowsIcon } from './icons'
+import {
+  BuildIcon,
+  CardIcon,
+  ChevronIcon,
+  DetailIcon,
+  RowsIcon,
+  HapticSwitch,
+  Avatar,
+  Badge,
+  Button,
+  Chip,
+  Figure,
+  OddsMeter,
+  OddsWord,
+  PlayerAvatar,
+  RichSegmented,
+  RowCover,
+  Segmented,
+  WeekBars,
+  cx,
+  fmtSigned,
+  pct,
+} from './ds'
 import { InjuryTag } from './AvailabilityChip'
 import { InsightMark } from './InsightMark'
 import { useFantasy, useTradeRead } from './FantasyContext'
@@ -21,8 +43,6 @@ import { streakText } from '../lib/power'
 import { GRADE_LABEL, WHY_LABEL, ideaKey, type Grade, type GradeWhy } from '../lib/grades'
 import { haptic } from '../lib/haptics'
 import { feedback } from '../lib/feedback'
-import { HapticSwitch } from './HapticSwitch'
-import { Avatar, Badge, Button, Chip, Figure, OddsMeter, OddsWord, PlayerAvatar, RichSegmented, RowCover, Segmented, WeekBars, cx, fmtSigned, pct } from './ui'
 
 export const SHAPE_LABEL: Record<TradeIdea['shape'], string> = {
   'one-for-one': 'Straight swap',
@@ -55,18 +75,18 @@ const PlayerLine = ({ id, data, analysis, notes, side }: { id: string; data: Lea
       <PlayerAvatar id={id} player={p} size={34} />
       <div className="min-w-0 flex-1 leading-tight">
         <div className="flex items-center gap-1.5">
-          <span className="truncate text-[13.5px] font-medium text-ff-text">{p?.name ?? id}</span>
+          <span className="truncate text-13.5 font-medium text-ff-text">{p?.name ?? id}</span>
           {p?.injury && <InjuryTag status={p.injury} />}
           {moment && (
             <span
-              className="shrink-0 cursor-help font-mono text-[9.5px] font-semibold uppercase text-ff-pos"
+              className="shrink-0 cursor-help font-mono text-9.5 font-semibold uppercase text-ff-pos"
               title={`${formText(moment)[0].toUpperCase()}${formText(moment).slice(1)}. ${moment.kind === 'buy-low' ? `${pronouns(p?.pos).His} projection holds, but managers rate ${pronouns(p?.pos).him} lower` : `${pronouns(p?.pos).His} projection hasn’t moved, but managers rate ${pronouns(p?.pos).him} higher`}.`}
             >
               {moment.kind === 'buy-low' ? 'buy low' : 'sell high'}
             </span>
           )}
         </div>
-        <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 font-mono text-[10.5px] text-ff-muted">
+        <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 font-mono text-10.5 text-ff-muted">
           <span className="font-semibold text-ff-text2">{p?.pos}</span>
           <span>{p?.team ?? 'FA'}</span>
           {ecr?.posRank != null && (
@@ -239,14 +259,18 @@ const GradeBar = ({ idea, base, nm, posOf }: { idea: TradeIdea; base: AcceptRead
           />
         </span>
         {rec && (
-          <span className="shrink-0 font-mono text-[10px] text-ff-pos" role="status">
+          <span aria-hidden className="shrink-0 font-mono text-10 text-ff-pos">
             saved
           </span>
         )}
+        {/* On the page before it has anything to say, so the word is announced when it arrives. */}
+        <span role="status" className="sr-only">
+          {rec ? 'Saved' : ''}
+        </span>
       </div>
       {rec && rec.grade !== 'yes' && (
         <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Why not">
-          <span className="mr-0.5 text-[11px] text-ff-muted">Why?</span>
+          <span className="me-0.5 text-11 text-ff-muted">Why?</span>
           {reasons.map((r) => {
             const on = rec.why === r.why && (r.why !== 'untouchable' || rec.player === r.player)
             return (
@@ -260,7 +284,7 @@ const GradeBar = ({ idea, base, nm, posOf }: { idea: TradeIdea; base: AcceptRead
                   haptic.toggle()
                 }}
                 className={cx(
-                  'border px-1.5 py-0.5 text-[11px] transition-colors',
+                  'border px-1.5 py-0.5 text-11 transition-colors',
                   on ? 'border-ff-accent bg-ff-accent/10 text-ff-text' : 'border-ff-line text-ff-text2 hover:border-ff-line2 hover:text-ff-text',
                 )}
               >
@@ -386,7 +410,7 @@ const TradeCard = ({
         <Avatar src={team?.avatar ?? null} name={team?.name ?? '?'} size={24} />
         <div className="min-w-0 flex-1 leading-tight">
           <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
-            <div className="flex min-w-0 flex-[1_1_8rem] items-center gap-2 text-[13.5px] font-medium text-ff-text">
+            <div className="flex min-w-0 flex-[1_1_8rem] items-center gap-2 text-13.5 font-medium text-ff-text">
               <span className="truncate">{team?.name}</span>
               {gradeMoved && <InsightMark label={gradeMoved === 'up' ? 'odds up' : 'odds down'} title={`Your grades ${gradeMoved === 'up' ? 'raised' : 'lowered'} this team's odds`} className="max-sm:[&>span]:sr-only" />}
             </div>
@@ -397,7 +421,7 @@ const TradeCard = ({
               </Badge>
             </div>
           </div>
-          <div className="mt-0.5 truncate font-mono text-[10.5px] text-ff-muted">
+          <div className="mt-0.5 truncate font-mono text-10.5 text-ff-muted">
             {season && (
               <span className="text-ff-text2">
                 {season.wins}-{season.losses}
@@ -427,12 +451,12 @@ const TradeCard = ({
           ))}
           {read.faab != null && models.faab && data.tradeFaab && (
             <div className="flex items-center gap-2.5 py-1.5" title="FAAB that makes the deal fair to them without adding a player">
-              <span aria-hidden className="flex h-[34px] w-[34px] shrink-0 items-center justify-center border border-ff-line bg-ff-sunken font-mono text-[13px] text-ff-text2">
+              <span aria-hidden className="flex size-[34px] shrink-0 items-center justify-center border border-ff-line bg-ff-sunken font-mono text-13 text-ff-text2">
                 $
               </span>
               <div className="min-w-0 flex-1 leading-tight">
-                <div className="num text-[13.5px] font-medium text-ff-text">${read.faab} FAAB</div>
-                <div className="truncate font-mono text-[10.5px] text-ff-muted">evens it; you have ${models.faab.remaining[analysis.myRosterId ?? -1] ?? 0}</div>
+                <div className="num text-13.5 font-medium text-ff-text">${read.faab} FAAB</div>
+                <div className="truncate font-mono text-10.5 text-ff-muted">evens it; you have ${models.faab.remaining[analysis.myRosterId ?? -1] ?? 0}</div>
               </div>
             </div>
           )}
@@ -478,7 +502,7 @@ const TradeCard = ({
         </div>
         <div className={cx('min-w-0 px-3 py-2.5', WASH[wash])} title={`${oddsTitle(read.index)} to be accepted, from their gain, how it looks to them, and how often they trade`}>
           <div className="ff-label">{read.graded ? 'You said' : 'Will they'}</div>
-          <OddsWord index={read.index} label={read.graded ? GRADE_LABEL[read.graded] : undefined} title={null} className="mt-1 block text-[15px] leading-tight" />
+          <OddsWord index={read.index} label={read.graded ? GRADE_LABEL[read.graded] : undefined} title={null} className="mt-1 block text-15 leading-tight" />
           <OddsMeter index={read.index} className="mt-2 w-full max-w-[72px]" />
         </div>
       </div>
@@ -487,14 +511,14 @@ const TradeCard = ({
         <div className="flex flex-wrap items-center gap-1 px-3 py-2">
           {shown.map((r, i) => (
             // A reason wraps rather than cut off: the long ones ("would never happen: …") are the ones that matter.
-            <Chip key={i} tone={r.tone} className={cx('[&>span]:whitespace-normal', !open && i >= 2 && 'max-sm:hidden')}>
+            <Chip key={i} tone={r.tone} wrap className={cx(!open && i >= 2 && 'max-sm:hidden')}>
               {r.tone === 'pos' ? '+ ' : r.tone === 'neg' ? '− ' : ''}
               {r.text}
             </Chip>
           ))}
           {/* What the Players view leaves out, counted, so it is not lost: Breakdown shows the rest. Two show on a phone, three wider. */}
           {!open && signals.length > 2 && (
-            <span className="font-mono text-[10.5px] text-ff-muted" title="The rest show in the Breakdown view">
+            <span className="font-mono text-10.5 text-ff-muted" title="The rest show in the Breakdown view">
               <span className="sm:hidden">+{signals.length - 2} more</span>
               {signals.length > 3 && <span className="max-sm:hidden">+{signals.length - 3} more</span>}
             </span>
@@ -515,14 +539,14 @@ const TradeCard = ({
       )}
 
       {open && (
-          <div className="space-y-2.5 border-t border-ff-line px-3 py-2.5 text-[11.5px] text-ff-muted">
+          <div className="space-y-2.5 border-t border-ff-line px-3 py-2.5 text-11.5 text-ff-muted">
             <div className="ff-tcard-figs grid grid-cols-2 gap-3">
               <Figure label="They gain" value={fmtSigned(idea.theirGain, 2)} unit="/wk" title="Points a week added to their best lineup" />
               <Figure
                 label="Your ask"
                 value={fmtSigned(idea.valueAsk, 1)}
                 unit="/wk"
-                title="Trade value you get minus what you send, as managers see it. Positive means you're asking for more."
+                title="Trade value you get minus what you send, as managers see it. Positive means you’re asking for more."
               />
               {read.perceivedAsk != null && (
                 <Figure label="To experts" value={fmtSigned(-read.perceivedAsk, 1)} unit="/wk" title="What they come out with by expert rankings. Negative looks like they overpay." />
@@ -609,7 +633,7 @@ export const TradeRow = ({ versions, data, analysis, tag, gradeMoved, onBuild }:
         onClick={() => onBuild(idea)}
       />
       {/* A phone folds the row into two lines, the net beside the team. */}
-      <span className="flex min-w-0 items-center gap-2 text-[13px] text-ff-text">
+      <span className="flex min-w-0 items-center gap-2 text-13 text-ff-text">
         <Avatar src={team?.avatar ?? null} name={team?.name ?? '?'} size={20} />
         <span className="truncate font-medium">{team?.name}</span>
         {tag && (
@@ -619,20 +643,20 @@ export const TradeRow = ({ versions, data, analysis, tag, gradeMoved, onBuild }:
         )}
         {gradeMoved && <InsightMark label={gradeMoved === 'up' ? 'odds up' : 'odds down'} title={`Your grades ${gradeMoved === 'up' ? 'raised' : 'lowered'} this team's odds`} className="[&>span]:sr-only" />}
       </span>
-      <span className="min-w-0 truncate text-[12px] text-ff-text2">
+      <span className="min-w-0 truncate text-12 text-ff-text2">
         {send}
         <span aria-hidden className="mx-1.5 font-mono text-ff-muted">
           →
         </span>
         <span className="text-ff-text">{get}</span>
-        {versions.length > 1 && <span className="ms-2 font-mono text-[10.5px] text-ff-muted">{versions.length} ways</span>}
+        {versions.length > 1 && <span className="ms-2 font-mono text-10.5 text-ff-muted">{versions.length} ways</span>}
       </span>
-      <span className={cx('num text-end font-mono text-[13px] font-semibold max-md:col-start-2 max-md:row-start-1', idea.myGain > 0 ? 'text-ff-pos' : 'text-ff-neg')}>
+      <span className={cx('num text-end font-mono text-13 font-semibold max-md:col-start-2 max-md:row-start-1', idea.myGain > 0 ? 'text-ff-pos' : 'text-ff-neg')}>
         {fmtSigned(idea.myGain, 1)}
-        <span className="ms-0.5 text-[10.5px] font-normal text-ff-muted">/wk</span>
+        <span className="ms-0.5 text-10.5 font-normal text-ff-muted">/wk</span>
       </span>
       <span className="flex items-center justify-end gap-2 md:justify-start">
-        <OddsWord index={read.index} label={read.graded ? GRADE_LABEL[read.graded] : undefined} title={null} className="whitespace-nowrap text-[12px]" />
+        <OddsWord index={read.index} label={read.graded ? GRADE_LABEL[read.graded] : undefined} title={null} className="whitespace-nowrap text-12" />
         <OddsMeter index={read.index} className="w-10 max-md:hidden" />
       </span>
       <ChevronIcon dir="right" className="text-ff-muted max-md:hidden" />

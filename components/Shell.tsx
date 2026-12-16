@@ -4,10 +4,29 @@ import { MONKE } from './brand'
 import dynamic from 'next/dynamic'
 import { TOUR } from './tourSteps'
 import { fallback, retryOnce } from './lazyLoad'
-import { ChevronIcon, CloseIcon, GearIcon, PanelIcon, ReloadIcon, Sparkle } from './icons'
-import SwipeSheet, { type SwipeSheetHandle } from './SwipeSheet'
-import { lockScroll, scrollPage } from './scrollLock'
-import { Avatar, Dropdown, PhoneBarActionsContext, PhoneBarContext, byKeyboard, cx, motionMs, motionToken, reducedMotion, shortcutLabel, usePhone, type PhoneBarSlot } from './ui'
+import {
+  ChevronIcon,
+  CloseIcon,
+  GearIcon,
+  PanelIcon,
+  ReloadIcon,
+  Sparkle,
+  Avatar,
+  Dropdown,
+  PhoneBarActionsContext,
+  PhoneBarContext,
+  byKeyboard,
+  cx,
+  motionMs,
+  motionToken,
+  reducedMotion,
+  shortcutLabel,
+  usePhone,
+  type PhoneBarSlot,
+  IconButton,
+} from './ds'
+import SwipeSheet, { type SwipeSheetHandle } from './ds/SwipeSheet'
+import { lockScroll, scrollPage } from './ds/scrollLock'
 
 /** The tour runs on a first visit and when asked for: its own chunk, with its diagrams, fetched in idle time once
  *  the league is up (preloadTour, pages/index). */
@@ -116,20 +135,21 @@ export type ShellProps = {
 }
 
 /** The wordmark. Shared by the shell and onboarding. */
-export const Brand = () => <span className="text-[14px] font-semibold tracking-[-0.01em] text-ff-text">Fantasy</span>
+export const Brand = () => <span className="text-14 font-semibold tracking-[-0.01em] text-ff-text">Fantasy</span>
 
 /** One button that never moves: the sidebar slides under it, and the icon only shades or clears its sidebar side. */
 const SidebarToggle = ({ open, onClick, className }: { open: boolean; onClick: () => void; className?: string }) => (
-  <button
-    type="button"
+  <IconButton
+    size="sm"
+    tone="faint"
     onClick={onClick}
-    aria-label={open ? 'Hide sidebar' : 'Show sidebar'}
+    label={open ? 'Hide sidebar' : 'Show sidebar'}
     aria-keyshortcuts="["
     title={`${open ? 'Hide' : 'Show'} sidebar ([)`}
-    className={cx('flex size-ctl-sm items-center justify-center text-ff-muted/60 transition-colors hover:bg-ff-raised hover:text-ff-text2', className)}
+    className={className}
   >
     <PanelIcon open={open} />
-  </button>
+  </IconButton>
 )
 
 /** Document head for every fantasy screen. */
@@ -185,22 +205,22 @@ const SidebarBody = ({
   flair,
 }: Omit<ShellProps, 'children' | 'title'> & { onClose?: () => void; tourKey?: string | null; /** Leave room at the left of the header for the fixed sidebar toggle. */ clearToggle?: boolean }) => (
   <div className="flex h-full flex-col" data-sidebar-body="">
-    <div className={cx('flex h-11 shrink-0 items-center justify-between border-b border-ff-line pr-2', clearToggle ? 'pl-11' : 'pl-3')}>
+    <div className={cx('flex h-11 shrink-0 items-center justify-between border-b border-ff-line pe-2', clearToggle ? 'ps-11' : 'ps-3')}>
       <Brand />
       <span className="flex items-center gap-1">
         {/* A reload in flight shows here; at rest the header stays clear (the last sync is in Settings › Data). Seen
             only: the shell's one status region says it to screen readers. */}
         {loading && (
-          <span aria-hidden title={progress} className="flex items-center gap-1.5 px-1 font-mono text-[10px] uppercase tracking-[0.1em] text-ff-muted">
-            <span aria-hidden className="ff-pulse h-1.5 w-1.5 bg-ff-warn" />
+          <span aria-hidden title={progress} className="flex items-center gap-1.5 px-1 font-mono text-10 uppercase tracking-[0.1em] text-ff-muted">
+            <span aria-hidden className="ff-pulse size-1.5 bg-ff-warn" />
             Syncing
           </span>
         )}
         {onClose && (
           // A cross, not "ESC": the drawer opens on phones, which have no Escape key. The key is in the tooltip.
-          <button onClick={onClose} className="-mr-1 flex size-ctl-lg items-center justify-center text-ff-muted hover:bg-ff-raised hover:text-ff-text md:mr-0" aria-label="Close menu" title="Close (Esc)">
+          <IconButton size="lg" onClick={onClose} label="Close menu" title="Close (Esc)" className="-me-1 md:me-0">
             <CloseIcon size={14} />
-          </button>
+          </IconButton>
         )}
       </span>
     </div>
@@ -219,9 +239,9 @@ const SidebarBody = ({
           <span className="flex items-center justify-between gap-2 px-3 py-2.5">
             <span className="min-w-0">
               <span className="ff-label block">League</span>
-              <span className="mt-0.5 block truncate text-[13px] font-medium text-ff-text">{cur?.label ?? '—'}</span>
+              <span className="mt-0.5 block truncate text-13 font-medium text-ff-text">{cur?.label ?? '—'}</span>
               {/* Held while the league loads, so the rows below never move when it lands. */}
-              <span className="block truncate font-mono text-[10.5px] text-ff-muted">{leagueMeta ?? '\u00a0'}</span>
+              <span className="block truncate font-mono text-10.5 text-ff-muted">{leagueMeta ?? '\u00a0'}</span>
             </span>
             <ChevronIcon open={open} size={10} className="text-ff-muted" />
           </span>
@@ -240,7 +260,7 @@ const SidebarBody = ({
         }}
         data-tour-key="finish"
         className={cx(
-          'flex h-11 w-full items-center gap-2 border bg-ff-sunken px-2 text-left md:h-7 text-[12px] text-ff-muted hover:border-ff-line2 hover:text-ff-text2',
+          'flex h-11 w-full items-center gap-2 border bg-ff-sunken px-2 text-start md:h-7 text-12 text-ff-muted hover:border-ff-line2 hover:text-ff-text2',
           !onSearch && 'invisible',
           tourKey === 'finish' ? 'border-ff-accent text-ff-text2' : 'border-ff-line',
         )}
@@ -248,7 +268,7 @@ const SidebarBody = ({
       >
         <ChevronIcon dir="right" size={10} className="text-ff-accent" />
         <span className="flex-1">Jump to…</span>
-        <kbd className="font-mono text-[10px] max-md:hidden">{shortcutLabel()}</kbd>
+        <kbd className="font-mono text-10 max-md:hidden">{shortcutLabel()}</kbd>
       </button>
     </div>
 
@@ -268,7 +288,7 @@ const SidebarBody = ({
                 aria-keyshortcuts={code ?? undefined}
                 title={key === 'monke' ? MONKE.long : undefined}
                 className={cx(
-                  'group flex h-11 w-full items-center gap-3 px-3 text-left text-[14px] transition-colors md:h-7 md:text-[13px]',
+                  'group flex h-11 w-full items-center gap-3 px-3 text-start text-14 transition-colors md:h-7 md:text-13',
                   tourKey === key
                     ? 'bg-ff-accent/10 text-ff-text shadow-[inset_2px_0_0_rgb(var(--ff-accent))]'
                     : active
@@ -283,7 +303,7 @@ const SidebarBody = ({
                 </span>
                 {/* The shortcut, as a hint on hover (desktop only: phones have no number keys). */}
                 {code && (
-                  <kbd className="hidden h-[18px] min-w-[18px] items-center justify-center border border-ff-line px-1 font-mono text-[10px] text-ff-muted md:inline-flex md:opacity-0 md:group-hover:opacity-100 md:group-focus-visible:opacity-100">
+                  <kbd className="hidden h-[18px] min-w-[18px] items-center justify-center border border-ff-line px-1 font-mono text-10 text-ff-muted md:inline-flex md:opacity-0 md:group-hover:opacity-100 md:group-focus-visible:opacity-100">
                     {code}
                   </kbd>
                 )}
@@ -307,14 +327,14 @@ const SidebarBody = ({
             me.onOpen?.()
             scrollPage(0)
           }}
-          title="Open your team's page"
-          className="group/me flex min-w-0 flex-1 items-center gap-2.5 pl-3 pr-2 text-left transition-colors hover:bg-ff-raised focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ff-accent"
+          title="Open your team’s page"
+          className="group/me flex min-w-0 flex-1 items-center gap-2.5 ps-3 pe-2 text-start transition-colors hover:bg-ff-raised focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ff-accent"
         >
           <FootWho me={me} />
         </button>
       ) : (
-        <div className="flex min-w-0 flex-1 items-center gap-2.5 pl-3 pr-2">
-          {me ? <FootWho me={me} /> : <span className="min-w-0 truncate font-mono text-[11px] text-ff-muted">{account}</span>}
+        <div className="flex min-w-0 flex-1 items-center gap-2.5 ps-3 pe-2">
+          {me ? <FootWho me={me} /> : <span className="min-w-0 truncate font-mono text-11 text-ff-muted">{account}</span>}
         </div>
       )}
       {/* In the drawer, Reload sits beside Settings: a phone has no R key, and the top bar has no room for it. */}
@@ -325,7 +345,7 @@ const SidebarBody = ({
           disabled={loading}
           aria-label={loading ? 'Syncing' : `Reload from ${source ?? 'Sleeper'}`}
           title={loading ? progress : `Reload from ${source ?? 'Sleeper'}`}
-          className="flex w-14 shrink-0 items-center justify-center border-l border-ff-line text-ff-text2 transition-colors hover:bg-ff-raised hover:text-ff-text focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ff-accent disabled:text-ff-muted"
+          className="flex w-14 shrink-0 items-center justify-center border-s border-ff-line text-ff-text2 transition-colors hover:bg-ff-raised hover:text-ff-text focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ff-accent disabled:text-ff-muted"
         >
           <ReloadIcon size={16} className={cx(loading && 'motion-safe:animate-spin')} />
         </button>
@@ -352,8 +372,8 @@ const FootWho = ({ me }: { me: NonNullable<ShellProps['me']> }) => (
   <>
     <Avatar src={me.avatar} name={me.name} size={24} />
     <span className="min-w-0 flex-1 leading-tight">
-      <span className="block truncate text-[13px] font-medium text-ff-text">{me.name}</span>
-      {me.line && <span className="num block truncate font-mono text-[10.5px] text-ff-muted">{me.line}</span>}
+      <span className="block truncate text-13 font-medium text-ff-text">{me.name}</span>
+      {me.line && <span className="num block truncate font-mono text-10.5 text-ff-muted">{me.line}</span>}
     </span>
   </>
 )
@@ -642,7 +662,7 @@ const Shell = (props: ShellProps) => {
 
   return (
     // Page headers read data-sidebar to leave room for the show-sidebar button when the sidebar is folded.
-    <div ref={shell} className="ff group/shell min-h-dvh bg-ff-bg text-ff-text antialiased" data-sidebar={sidebarOpen ? 'open' : 'closed'}>
+    <div ref={shell} className="ff group/shell min-h-dvh bg-ff-bg text-ff-text" data-sidebar={sidebarOpen ? 'open' : 'closed'}>
       <FantasyHead title={title} />
 
       {/* Desktop sidebar. Folded, it slides off to the left and leaves the tab order. */}
@@ -657,7 +677,7 @@ const Shell = (props: ShellProps) => {
       </aside>
       {/* The toggle is fixed over the sidebar's header row and the page's, so it stays put as the sidebar goes. */}
       {onSidebar && !props.tour && (
-        <div className="fixed left-0 top-0 z-40 hidden h-11 items-center pl-[calc(8px+env(safe-area-inset-left))] md:flex">
+        <div className="fixed start-0 top-0 z-40 hidden h-11 items-center pl-[calc(8px+env(safe-area-inset-left))] md:flex">
           <SidebarToggle open={sidebarOpen} onClick={() => onSidebar(!sidebarOpen)} />
         </div>
       )}
@@ -680,21 +700,21 @@ const Shell = (props: ShellProps) => {
             setHeld(false)
             setDrawer(true)
           }}
-          className="flex h-full min-w-11 items-center justify-center border-r border-ff-line px-3 text-ff-text2" aria-label="Open menu">
+          className="flex h-full min-w-11 items-center justify-center border-e border-ff-line px-3 text-ff-text2" aria-label="Open menu">
           <PanelIcon />
         </button>
         <div className="min-w-0 flex-1 px-3 leading-tight">
-          <div className="truncate text-[15px] font-medium">{bar ? bar.title : sectionLabel(section)}</div>
+          <div className="truncate text-15 font-medium">{bar ? bar.title : sectionLabel(section)}</div>
           {/* A load in flight takes the second line for as long as it runs; Reload itself is in the drawer, by Settings.
               Seen only: the shell's one status region below says it to screen readers. */}
           {props.boot != null || loading ? (
-            <div aria-hidden title={props.progress} className="flex min-w-0 items-center gap-1.5 font-mono text-[10.5px] text-ff-muted">
-              <span aria-hidden className="ff-pulse h-1.5 w-1.5 shrink-0 bg-ff-warn" />
+            <div aria-hidden title={props.progress} className="flex min-w-0 items-center gap-1.5 font-mono text-10.5 text-ff-muted">
+              <span aria-hidden className="ff-pulse size-1.5 shrink-0 bg-ff-warn" />
               <span className="min-w-0 truncate">{props.boot ?? 'Syncing'}</span>
             </div>
           ) : (
             // Always two lines, so the title never re-centres when the league's name (or a sync) fills the second.
-            <div className="truncate font-mono text-[10.5px] text-ff-muted">{(bar ? bar.sub : leagueName) || ' '}</div>
+            <div className="truncate font-mono text-10.5 text-ff-muted">{(bar ? bar.sub : leagueName) || ' '}</div>
           )}
         </div>
         {/* A page's control here is at least 44px across for a thumb, however narrow its icon. */}

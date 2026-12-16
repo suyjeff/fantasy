@@ -3,8 +3,7 @@ import { findMoves, type Move } from '../lib/moves'
 import { useFantasy } from './FantasyContext'
 import { providerName } from '../lib/useLeagueData'
 import { useNews } from './useNews'
-import { ChevronIcon } from './icons'
-import { Empty, Panel, PlayerAvatar, ago, cx, fmt, fmtSigned, pct, useHitSpread } from './ui'
+import { ChevronIcon, Empty, Panel, PlayerAvatar, ago, cx, fmt, fmtSigned, pct, useHitSpread } from './ds'
 
 /** A player inside a sentence: his face and name, opening his sheet. */
 const Who = ({ id }: { id: string | null | undefined }) => {
@@ -13,7 +12,7 @@ const Who = ({ id }: { id: string | null | undefined }) => {
   const p = data.players[id]
   return (
     <button type="button" onClick={() => openPlayer(id)} className="ff-hit-spread inline-flex max-w-full items-baseline gap-1 align-baseline font-medium text-ff-text hover:underline">
-      {p && <PlayerAvatar player={p} id={id} size={16} className="translate-y-[2px] self-start" />}
+      {p && <PlayerAvatar player={p} id={id} size={16} className="translate-y-0.5 self-start" />}
       <span className="truncate">{p?.name ?? id}</span>
     </button>
   )
@@ -165,15 +164,15 @@ const Worth = ({ m }: { m: Move }) => {
   if (m.kind === 'news') return null
   if (m.kind === 'role')
     return (
-      <span className="text-right leading-none">
-        <span className={cx('num block text-[15px] font-medium', m.inId ? 'text-ff-pos' : 'text-ff-warn')}>{fmtSigned((m.last ?? 0) - (m.prior ?? 0), 0)}</span>
-        <span className="mt-0.5 block font-mono text-[10px] text-ff-muted">touches</span>
+      <span className="text-end leading-none">
+        <span className={cx('num block text-15 font-medium', m.inId ? 'text-ff-pos' : 'text-ff-warn')}>{fmtSigned((m.last ?? 0) - (m.prior ?? 0), 0)}</span>
+        <span className="mt-0.5 block font-mono text-10 text-ff-muted">touches</span>
       </span>
     )
   return (
-    <span className="text-right leading-none" title={m.week != null ? `Points this adds in week ${m.week}` : 'Points a week this adds to your best lineup'}>
-      <span className="num block text-[15px] font-medium text-ff-pos">{fmtSigned(m.gain, 1)}</span>
-      <span className="mt-0.5 block font-mono text-[10px] text-ff-muted">{m.week != null ? `wk ${m.week}` : 'per wk'}</span>
+    <span className="text-end leading-none" title={m.week != null ? `Points this adds in week ${m.week}` : 'Points a week this adds to your best lineup'}>
+      <span className="num block text-15 font-medium text-ff-pos">{fmtSigned(m.gain, 1)}</span>
+      <span className="mt-0.5 block font-mono text-10 text-ff-muted">{m.week != null ? `wk ${m.week}` : 'per wk'}</span>
     </span>
   )
 }
@@ -194,7 +193,7 @@ export const MoveList = ({ moves, compact }: { moves: Move[]; compact?: boolean 
   return (
   <ol ref={list} className="divide-y divide-ff-line/70">
     {moves.map((m) => (
-      <li key={m.key} className={cx('grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 px-3 [[data-sheet]_&]:px-4', compact ? 'py-2 text-[12px]' : 'py-2.5 text-[13px]')}>
+      <li key={m.key} className={cx('grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 px-3 [[data-sheet]_&]:px-4', compact ? 'py-2 text-12' : 'py-2.5 text-13')}>
         <p className="min-w-0 leading-[1.45] text-ff-text2">
           <Sentence m={m} />
         </p>
@@ -236,8 +235,8 @@ const MovesPanel = ({ rosterId }: { rosterId: number }) => {
         <MoveList moves={moves} />
       )}
       {mine && (
-        <div className="flex items-center justify-end gap-3 border-t border-ff-line px-3 py-1.5 text-[11.5px] text-ff-muted">
-          <button type="button" onClick={() => go('waivers', 'moves')} className="ff-hit inline-flex shrink-0 items-center gap-1 font-mono text-[11px] text-ff-text2 hover:text-ff-text">
+        <div className="flex items-center justify-end gap-3 border-t border-ff-line px-3 py-1.5 text-11.5 text-ff-muted">
+          <button type="button" onClick={() => go('waivers', 'moves')} className="ff-hit inline-flex shrink-0 items-center gap-1 font-mono text-11 text-ff-text2 hover:text-ff-text">
             Waivers <ChevronIcon dir="right" size={10} />
           </button>
         </div>

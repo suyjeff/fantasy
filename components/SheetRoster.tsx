@@ -3,7 +3,7 @@ import { useFantasy } from './FantasyContext'
 import PlayerName from './PlayerName'
 import { blankEmpty, rosterRows, type RosterRow as Row } from '../lib/roster'
 import { InsightMark } from './InsightMark'
-import { Table, cx, fmt, pct, type Column } from './ui'
+import { Table, cx, fmt, pct, type Column } from './ds'
 
 /**
  * A team's whole roster in a sheet, dense: slot, player (opens his sheet; his NFL team and injury tag ride with the
@@ -25,7 +25,7 @@ const SheetRoster = ({ rosterId, marked }: { rosterId: number; /** Players an in
         label: 'Slot',
         className: '!pl-4',
         sort: (r) => -r.n,
-        render: (r) => <span className={cx('font-mono text-[11px]', r.starter ? 'text-ff-text2' : 'text-ff-muted')}>{r.slot}</span>,
+        render: (r) => <span className={cx('font-mono text-11', r.starter ? 'text-ff-text2' : 'text-ff-muted')}>{r.slot}</span>,
       },
       {
         key: 'player',

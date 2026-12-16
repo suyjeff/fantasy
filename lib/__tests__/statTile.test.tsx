@@ -1,7 +1,7 @@
 import { cleanup, render } from '@testing-library/react'
 import React from 'react'
 import { afterEach, describe, expect, it } from 'vitest'
-import { Stat, isStatPlaceholder } from '../../components/ui'
+import { Stat, isStatPlaceholder } from '../../components/ds'
 
 afterEach(cleanup)
 

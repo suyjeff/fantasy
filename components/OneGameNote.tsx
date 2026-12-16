@@ -3,11 +3,11 @@ import type { AsgmContext } from '../lib/assistant'
 import { shownCalls, winGain, type OneGame } from '../lib/oneGame'
 import { AskGm } from './assistant/AsgmButtons'
 import { useFantasy } from './FantasyContext'
-import { cx, fmt, pct } from './ui'
+import { cx, fmt, pct } from './ds'
 
 /** "4–19": a player's bad week to his good week. */
 export const RangeText = ({ r }: { r: { low: number; high: number } }) => (
-  <span className="num ml-1 text-[11px] text-ff-muted" title="A bad week to a good week">
+  <span className="num ms-1 text-11 text-ff-muted" title="A bad week to a good week">
     {fmt(r.low, 0)}–{fmt(r.high, 0)}
   </span>
 )
@@ -35,7 +35,7 @@ export const OneGameNote = ({
   const calls = shownCalls(one.calls)
   if (compact && !calls.length) return null
   return (
-    <div className={cx('border-b border-ff-line py-2 text-[12.5px] leading-snug', compact ? 'px-4' : 'px-3')}>
+    <div className={cx('border-b border-ff-line py-2 text-12.5 leading-snug', compact ? 'px-4' : 'px-3')}>
       {!compact && (
       <p className="text-ff-text2">
         <span className="num font-medium text-ff-text">{pct(one.shown ?? one.p)}</span> to win vs <span className="text-ff-text">{teamName(one.opponent)}</span>: lean on{' '}
@@ -55,7 +55,7 @@ export const OneGameNote = ({
               <span className="num text-ff-pos">{winGain(c.dWin)} to win</span>
               {context && calls[0] === c && (
                 <AskGm
-                  className="ml-auto self-center"
+                  className="ms-auto self-center"
                   prompt={`Playoff game, I'm ${pct(one.shown ?? one.p)} to win. Start ${name(c.start)} over ${name(c.sit)} for the ${c.kind}? They project ${fmt(c.dProj, 1)} apart.`}
                   context={context}
                 />

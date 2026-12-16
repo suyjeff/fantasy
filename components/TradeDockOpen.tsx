@@ -3,17 +3,14 @@ import { dealActive, dealSummary } from '../lib/deal'
 import * as dock from '../lib/dock'
 import { MAX_TRADES, type DockStep, type DockTrade } from '../lib/dock'
 import { feedback } from '../lib/feedback'
-import { HapticSwitch } from './HapticSwitch'
+import { HapticSwitch, useModal, CLOSE, Glyph, byKeyboard, cx, motionMs, useMedia } from './ds'
 import { useFantasy } from './FantasyContext'
-import { useModal } from './Sheet'
-import { belowViewport } from './deviceFit'
-import SwipeSheet, { type SwipeSheetHandle } from './SwipeSheet'
+import { belowViewport } from './ds/deviceFit'
+import SwipeSheet, { type SwipeSheetHandle } from './ds/SwipeSheet'
 import TradeBuilder, { BuilderHeader } from './TradeBuilder'
 import { useDealPricing, type DealUpdate } from './dealRead'
-import { CLOSE, Glyph } from './icons'
 import { CompareToggle } from './useCompare'
 import { ShareTradeButton } from './TradeShareButton'
-import { byKeyboard, cx, motionMs, useMedia } from './ui'
 import { useAsgmContext } from './assistant/AsgmProvider'
 import type { HostProps } from './TradeDock'
 
@@ -109,16 +106,16 @@ const NoticeSlot = ({ children }: { children: ReactNode }) => {
 
 /** A strip under the builder's header: what just happened, the way back, and × to let it be. */
 const UndoNotice = ({ text, detail, action, onAction, onDismiss }: { text: string; detail: string | null; action: string; onAction: () => void; onDismiss: () => void }) => (
-  <div className="flex min-h-11 shrink-0 items-center gap-2 border-b border-ff-line bg-ff-sunken pl-3 md:pl-4">
-    <p className="min-w-0 flex-1 truncate text-[12.5px] text-ff-text2">
+  <div className="flex min-h-11 shrink-0 items-center gap-2 border-b border-ff-line bg-ff-sunken ps-3 md:ps-4">
+    <p className="min-w-0 flex-1 truncate text-12.5 text-ff-text2">
       <span className="text-ff-text">{text}</span>
-      {detail && <span className="font-mono text-[11px] text-ff-muted"> · {detail}</span>}
+      {detail && <span className="font-mono text-11 text-ff-muted"> · {detail}</span>}
     </p>
-    <button type="button" onClick={() => (feedback.undo(), onAction())} className="transition-colors h-ctl-lg shrink-0 px-3 text-[13px] font-medium text-ff-accent hover:bg-ff-raised">
+    <button type="button" onClick={() => (feedback.undo(), onAction())} className="transition-colors h-ctl-lg shrink-0 px-3 text-13 font-medium text-ff-accent hover:bg-ff-raised">
       {action}
       <HapticSwitch />
     </button>
-    <button type="button" onClick={onDismiss} aria-label="Dismiss" title="Dismiss" className="transition-colors flex h-ctl-lg w-ctl-lg shrink-0 items-center justify-center border-l border-ff-line text-ff-muted hover:bg-ff-raised hover:text-ff-text">
+    <button type="button" onClick={onDismiss} aria-label="Dismiss" title="Dismiss" className="transition-colors flex h-ctl-lg w-ctl-lg shrink-0 items-center justify-center border-s border-ff-line text-ff-muted hover:bg-ff-raised hover:text-ff-text">
       <Glyph d={CLOSE} size={12} />
     </button>
   </div>
@@ -210,7 +207,7 @@ const DesktopDialog = (props: OpenProps) => {
         aria-labelledby={titleId}
         tabIndex={-1}
         className={cx(
-          'tb-dialog relative flex h-full max-h-[900px] w-full flex-col border border-ff-line2 bg-ff-panel shadow-[0_24px_80px_-12px_rgba(0,0,0,0.5)] outline-none',
+          'tb-dialog relative flex max-h-[900px] size-full flex-col border border-ff-line2 bg-ff-panel shadow-[0_24px_80px_-12px_rgba(0,0,0,0.5)] outline-none',
           wide ? 'max-w-[1240px]' : 'max-w-[680px]',
         )}
       >

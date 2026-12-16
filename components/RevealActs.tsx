@@ -6,7 +6,7 @@ import { useFantasy } from './FantasyContext'
 import { Phrase, RowBody, TeamLabel } from './PowerRecap'
 import { GorillaFace, Poop } from './RevealArt'
 import { Crown } from './RevealBanner'
-import { cx, fmt, reducedMotion } from './ui'
+import { cx, fmt, reducedMotion } from './ds'
 
 // The two acts of the power-rank reveal (PowerReveal.tsx runs them in order):
 //   Model      the model introduces itself: a gorilla drawn as a technical study, its name, and the composite
@@ -164,32 +164,32 @@ export const ModelAct = ({ recap, box, stacked, dur }: { recap: Recap; box: Box;
   const math = (
     <div className="min-w-0 flex-1">
       <div className="font-mono uppercase">
-        <div className="flex items-baseline gap-[0.08em] text-[30px] leading-none tracking-[0.02em] text-ff-text sm:text-[40px]">
+        <div className="flex items-baseline gap-[0.08em] text-30 leading-none tracking-[0.02em] text-ff-text sm:text-40">
           {name.split('').map((c, i) => (
             <span key={i} className={cx('ff-rv-in', c === '.' && 'text-ff-accent')} style={d(120 + i * 30)}>
               {c}
             </span>
           ))}
         </div>
-        <div className="ff-rv-wipe mt-1.5 text-[9.5px] tracking-[0.14em] text-ff-muted sm:text-[10.5px]" style={d(380)}>
+        <div className="ff-rv-wipe mt-1.5 text-9.5 tracking-[0.14em] text-ff-muted sm:text-10.5" style={d(380)}>
           {MONKE.long}
         </div>
       </div>
-      <div className="ff-rv-in mt-4 font-mono text-[11px] text-ff-text2" style={d(460)}>
-        power = Φ( <span className="text-ff-accent">Σ wᵢ·zᵢ</span> · σ<sub className="text-[8px]">ppg</sub> / √2σ )
+      <div className="ff-rv-in mt-4 font-mono text-11 text-ff-text2" style={d(460)}>
+        power = Φ( <span className="text-ff-accent">Σ wᵢ·zᵢ</span> · σ<sub className="text-8">ppg</sub> / √2σ )
       </div>
       {/* The league as a matrix of z-scores, filled a column at a time, with the scan working down it. As wide as its
           columns, so the rule and the scan run under the last one where it is wider than a small phone (Fit scales it). */}
-      <div className="relative mt-2.5 w-max min-w-full font-mono text-[10px]">
+      <div className="relative mt-2.5 w-max min-w-full font-mono text-10">
         <div className="flex border-b border-ff-line pb-1 text-ff-muted">
           <span className="w-[92px] shrink-0 uppercase tracking-[0.08em] sm:w-[120px]">team</span>
           {parts.map((p, c) => (
-            <span key={p.key} className="ff-rv-in w-11 shrink-0 text-right uppercase" style={d(500 + c * 45)}>
+            <span key={p.key} className="ff-rv-in w-11 shrink-0 text-end uppercase" style={d(500 + c * 45)}>
               {p.label}
-              <span className="block text-[9px] text-ff-accent">{recap.weights[p.key].toFixed(2)}</span>
+              <span className="block text-9 text-ff-accent">{recap.weights[p.key].toFixed(2)}</span>
             </span>
           ))}
-          <span className="ff-rv-in w-12 shrink-0 text-right uppercase text-ff-text" style={d(760)}>
+          <span className="ff-rv-in w-12 shrink-0 text-end uppercase text-ff-text" style={d(760)}>
             pwr
           </span>
         </div>
@@ -197,22 +197,22 @@ export const ModelAct = ({ recap, box, stacked, dur }: { recap: Recap; box: Box;
           <span aria-hidden className="ff-rv-scanrow absolute inset-x-0 top-0 border-y border-ff-accent/70 bg-ff-accent/[0.07]" style={{ height: rowH, transform: `translateY(${Math.min(row, teams.length - 1) * rowH}px)` }} />
           {teams.map((t, r) => (
             <div key={t.rosterId} className="relative flex items-center" style={{ height: rowH }}>
-              <span className="ff-rv-in w-[92px] shrink-0 truncate pr-2 font-plex text-[10.5px] sm:w-[120px]" style={d(500 + r * 14)}>
+              <span className="ff-rv-in w-[92px] shrink-0 truncate pe-2 font-plex text-10.5 sm:w-[120px]" style={d(500 + r * 14)}>
                 <TeamLabel id={t.rosterId} />
               </span>
               {parts.map((p, c) => (
-                <span key={p.key} className="ff-rv-in num w-11 shrink-0 text-right" style={{ ...d(540 + c * 45 + r * 8), background: zShade(t.components[p.key]) }}>
+                <span key={p.key} className="ff-rv-in num w-11 shrink-0 text-end" style={{ ...d(540 + c * 45 + r * 8), background: zShade(t.components[p.key]) }}>
                   {t.components[p.key] >= 0 ? '+' : '−'}
                   {Math.abs(t.components[p.key]).toFixed(2)}
                 </span>
               ))}
-              <span className={cx('num w-12 shrink-0 text-right', r <= row ? 'text-ff-text' : 'text-transparent')}>{fmt(t.scoreAfter)}</span>
+              <span className={cx('num w-12 shrink-0 text-end', r <= row ? 'text-ff-text' : 'text-transparent')}>{fmt(t.scoreAfter)}</span>
             </div>
           ))}
         </div>
       </div>
       {/* The working for the row under the scan. */}
-      <div key={cur.rosterId} className="ff-rv-in mt-2 truncate font-mono text-[10.5px] text-ff-text2" style={d(0)}>
+      <div key={cur.rosterId} className="ff-rv-in mt-2 truncate font-mono text-10.5 text-ff-text2" style={d(0)}>
         <span className="text-ff-muted">Σ </span>
         {parts.map((p, i) => (
           <React.Fragment key={p.key}>
@@ -323,7 +323,7 @@ export const RankAct = ({ recap, box, side, phone, rowH, listRef, onPhase }: { r
       {/* The empty slots, waiting: a hairline and the number they will hold. */}
       {Array.from({ length: n }, (_, s) => (
         <div key={s} className={cx('absolute inset-x-0 flex items-center border-b border-dashed border-ff-line2/70 px-3 transition-opacity duration-ff-travel ease-ff-out', filled.has(s) && 'opacity-0')} style={{ top: s * rowH, height: rowH }}>
-          <span className="ml-[34px] h-px w-16 bg-ff-line2/70" />
+          <span className="ms-[34px] h-px w-16 bg-ff-line2/70" />
         </div>
       ))}
       {placed.map(({ id, slot, how, i }) => {
@@ -359,24 +359,24 @@ export const RankAct = ({ recap, box, side, phone, rowH, listRef, onPhase }: { r
         <span
           key={s}
           aria-hidden
-          className={cx('num pointer-events-none absolute left-3 z-10 flex w-6 items-center text-[12px]', s === 0 && crowned ? 'ff-rv-gold font-medium' : s === n - 1 && sch.hasLast && filled.has(s) ? 'text-ff-neg' : 'text-ff-muted')}
+          className={cx('num pointer-events-none absolute start-3 z-10 flex w-6 items-center text-12', s === 0 && crowned ? 'ff-rv-gold font-medium' : s === n - 1 && sch.hasLast && filled.has(s) ? 'text-ff-neg' : 'text-ff-muted')}
           style={{ top: s * rowH, height: rowH }}
         >
           {pad2(s + 1)}
         </span>
       ))}
-      <div aria-hidden className="absolute inset-x-0 -top-6 flex h-5 items-end gap-2.5 px-3 font-mono text-[9.5px] uppercase tracking-[0.1em] text-ff-muted">
+      <div aria-hidden className="absolute inset-x-0 -top-6 flex h-5 items-end gap-2.5 px-3 font-mono text-9.5 uppercase tracking-[0.1em] text-ff-muted">
         <span className="w-6">rk</span>
         <span className="flex-1" />
-        <span className="w-11 text-right">vs lw</span>
-        <span className="w-10 text-right">pwr</span>
+        <span className="w-11 text-end">vs lw</span>
+        <span className="w-10 text-end">pwr</span>
       </div>
       {side &&
         phase === 'mid' &&
         swaps.map((i) => (
-          <span key={`${pass}-${i}`} aria-hidden className="ff-rv-cmp absolute -right-7 flex w-5 items-center" style={{ top: i * rowH + rowH / 2, height: rowH }}>
-            <span className="h-full w-2 border-y border-r border-ff-accent" />
-            <span className="ml-0.5 font-mono text-[10px] text-ff-accent">⇅</span>
+          <span key={`${pass}-${i}`} aria-hidden className="ff-rv-cmp absolute -end-7 flex w-5 items-center" style={{ top: i * rowH + rowH / 2, height: rowH }}>
+            <span className="h-full w-2 border-y border-e border-ff-accent" />
+            <span className="ms-0.5 font-mono text-10 text-ff-accent">⇅</span>
           </span>
         ))}
     </div>
@@ -397,19 +397,19 @@ export const RankAct = ({ recap, box, side, phone, rowH, listRef, onPhase }: { r
 const Presenter = ({ recap, phase, sch, stacked }: { recap: Recap; phase: RankPhase; sch: ReturnType<typeof rankSchedule>; stacked: boolean }) => {
   const { analysis } = useFantasy()
   const n = sch.n
-  const big = stacked ? 'text-[20px]' : 'text-[28px]'
+  const big = stacked ? 'text-20' : 'text-28'
   if (phase === 'frame')
     return (
-      <div className="ff-rv-swap-in font-mono text-[11px] uppercase tracking-[0.12em] text-ff-muted">
+      <div className="ff-rv-swap-in font-mono text-11 uppercase tracking-[0.12em] text-ff-muted">
         Ranking {n} teams
-        <span aria-hidden className="ff-blink ml-1 inline-block h-2.5 w-1.5 translate-y-px bg-ff-accent" />
+        <span aria-hidden className="ff-blink ms-1 inline-block h-2.5 w-1.5 translate-y-px bg-ff-accent" />
       </div>
     )
   if (phase === 'mid') {
     const lo = 4
     const hi = n - (sch.hasLast ? 1 : 0)
     return (
-      <div className="ff-rv-swap-in font-mono text-[11px] uppercase tracking-[0.1em] text-ff-muted">
+      <div className="ff-rv-swap-in font-mono text-11 uppercase tracking-[0.1em] text-ff-muted">
         <div className="text-ff-text2">
           Nos. {pad2(lo)}–{pad2(hi)} · sorting the middle
         </div>
@@ -422,13 +422,13 @@ const Presenter = ({ recap, phase, sch, stacked }: { recap: Recap; phase: RankPh
       <div className={cx('ff-rv-swap-in flex', stacked ? 'items-center gap-4' : 'flex-col items-start')}>
         <Poop size={stacked ? 64 : 104} start={60} speed={0.5} className={stacked ? '' : 'mb-3'} />
         <div className="min-w-0">
-          <div className="font-mono text-[11px] uppercase tracking-[0.14em]">
+          <div className="font-mono text-11 uppercase tracking-[0.14em]">
             <span className="text-ff-neg">No. {pad2(n)} · last place</span>
           </div>
           <div className={cx('ff-rv-sink mt-1 truncate font-medium leading-tight tracking-[-0.015em]', big)} style={d(120)}>
             <TeamLabel id={t.rosterId} />
           </div>
-          <div className="ff-rv-in mt-1.5 font-mono text-[11px] text-ff-muted" style={d(300)}>
+          <div className="ff-rv-in mt-1.5 font-mono text-11 text-ff-muted" style={d(300)}>
             {t.wins}-{t.losses}
             {t.ties ? `-${t.ties}` : ''} · power {fmt(t.scoreAfter)}
             {t.reasons[0] && (
@@ -448,20 +448,20 @@ const Presenter = ({ recap, phase, sch, stacked }: { recap: Recap; phase: RankPh
     const t = recap.teams[phase === 'third' ? 2 : 1]
     return (
       <div className={cx('ff-rv-swap-in flex', stacked ? 'items-center gap-4' : 'flex-col items-start')}>
-        <div className={cx('num leading-none tracking-[-0.04em] text-ff-text', stacked ? 'text-[56px]' : 'mb-2 text-[96px]')}>
+        <div className={cx('num leading-none tracking-[-0.04em] text-ff-text', stacked ? 'text-56' : 'mb-2 text-96')}>
           <Resolve text={pad2(t.rankAfter)} dur={280} />
         </div>
         <div className="min-w-0">
-          <div className="font-mono text-[11px] uppercase tracking-[0.14em] text-ff-accent">No. {pad2(t.rankAfter)}</div>
+          <div className="font-mono text-11 uppercase tracking-[0.14em] text-ff-accent">No. {pad2(t.rankAfter)}</div>
           <div className={cx('ff-rv-wipe mt-1 truncate font-medium leading-tight tracking-[-0.015em]', big)} style={d(120)}>
             <TeamLabel id={t.rosterId} />
           </div>
-          <div className="ff-rv-in mt-1.5 font-mono text-[11px] text-ff-muted" style={d(260)}>
+          <div className="ff-rv-in mt-1.5 font-mono text-11 text-ff-muted" style={d(260)}>
             {t.wins}-{t.losses}
             {t.ties ? `-${t.ties}` : ''} · power {fmt(t.scoreAfter)} · {t.move > 0 ? `up ${t.move}` : t.move < 0 ? `down ${-t.move}` : 'held'}
           </div>
           {!stacked && t.reasons[0] && (
-            <div className="ff-rv-in mt-2 max-w-[320px] text-[13px] leading-snug text-ff-text2" style={d(360)}>
+            <div className="ff-rv-in mt-2 max-w-80 text-13 leading-snug text-ff-text2" style={d(360)}>
               <Phrase parts={t.reasons[0].parts} />
             </div>
           )}
@@ -474,12 +474,12 @@ const Presenter = ({ recap, phase, sch, stacked }: { recap: Recap; phase: RankPh
   if (phase === 'tension')
     return (
       <div className={cx('ff-rv-swap-in flex', stacked ? 'items-center gap-4' : 'flex-col items-start')}>
-        <div className={cx('relative flex shrink-0 items-center justify-center border border-dashed border-ff-line2', stacked ? 'h-[72px] w-[72px]' : 'mb-4 h-[132px] w-[132px]')}>
+        <div className={cx('relative flex shrink-0 items-center justify-center border border-dashed border-ff-line2', stacked ? 'size-[72px]' : 'mb-4 size-[132px]')}>
           <span className="ff-rv-scan-box absolute inset-x-0 top-0 h-px bg-[rgb(var(--ff-gold))]" style={{ '--h': stacked ? '71px' : '131px' } as CSSProperties} />
-          <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-ff-muted">no. 01</span>
+          <span className="font-mono text-10 uppercase tracking-[0.12em] text-ff-muted">no. 01</span>
         </div>
         <div className="min-w-0">
-          <div className="font-mono text-[11px] uppercase tracking-[0.14em] text-ff-muted">Resolving No. 01</div>
+          <div className="font-mono text-11 uppercase tracking-[0.14em] text-ff-muted">Resolving No. 01</div>
           <div className={cx('mt-1 truncate font-medium leading-tight tracking-[-0.015em] text-ff-text', big)}>
             <Resolve text={name} dur={420} />
           </div>
@@ -489,7 +489,7 @@ const Presenter = ({ recap, phase, sch, stacked }: { recap: Recap; phase: RankPh
   const before = top.rankBefore
   return (
     <div className={cx('ff-rv-swap-in flex', stacked ? 'items-center gap-4' : 'flex-col items-start')}>
-      <div className={cx('relative flex shrink-0 items-center justify-center', stacked ? 'h-[72px] w-[72px]' : 'mb-4 h-[132px] w-[132px]')}>
+      <div className={cx('relative flex shrink-0 items-center justify-center', stacked ? 'size-[72px]' : 'mb-4 size-[132px]')}>
         <span aria-hidden className="ff-rv-ping absolute inset-[18%]" style={d(250)} />
         <span aria-hidden className="ff-rv-ping absolute inset-[18%]" style={d(500)} />
         <span aria-hidden className="ff-rv-in absolute inset-0 border border-[rgb(var(--ff-gold)/0.6)]" style={d(0)} />
@@ -499,19 +499,19 @@ const Presenter = ({ recap, phase, sch, stacked }: { recap: Recap; phase: RankPh
         <Crown size={stacked ? 46 : 84} drawing delay={60} title="Crowned No. 1" />
       </div>
       <div className="min-w-0">
-        <div className="ff-rv-wipe font-mono text-[11px] uppercase tracking-[0.16em]" style={d(320)}>
+        <div className="ff-rv-wipe font-mono text-11 uppercase tracking-[0.16em]" style={d(320)}>
           <span className="ff-rv-gold">No. 01</span>
           <span className="text-ff-muted"> · week {recap.week}</span>
         </div>
-        <div className={cx('ff-rv-in mt-1 truncate font-medium leading-tight tracking-[-0.015em]', stacked ? 'text-[22px]' : 'text-[32px]')} style={d(120)}>
+        <div className={cx('ff-rv-in mt-1 truncate font-medium leading-tight tracking-[-0.015em]', stacked ? 'text-22' : 'text-32')} style={d(120)}>
           <TeamLabel id={top.rosterId} />
         </div>
-        <div className="ff-rv-rise mt-1.5 font-mono text-[11px] text-ff-muted" style={d(480)}>
+        <div className="ff-rv-rise mt-1.5 font-mono text-11 text-ff-muted" style={d(480)}>
           {top.wins}-{top.losses}
           {top.ties ? `-${top.ties}` : ''} · power {fmt(top.scoreAfter)} · {(before === 1 ? 'holds No. 1 for another week' : `up from No. ${before}`).toLowerCase()}
         </div>
         {!stacked && top.reasons[0] && (
-          <div className="ff-rv-rise mt-3 max-w-[320px] text-[13px] leading-snug text-ff-text2" style={d(620)}>
+          <div className="ff-rv-rise mt-3 max-w-80 text-13 leading-snug text-ff-text2" style={d(620)}>
             <Phrase parts={top.reasons[0].parts} />
           </div>
         )}

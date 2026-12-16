@@ -7,12 +7,32 @@ import type { PlayerContext } from '../../lib/context'
 import { ContextNotes, PlayoffSchedule, contextReasons } from '../ContextNotes'
 import { useFantasy } from '../FantasyContext'
 import PlayerName from '../PlayerName'
-import { ShowMore } from './ShowMore'
+import {
+  ShowMore,
+  Badge,
+  FadeStrip,
+  Num,
+  PageHeader,
+  Panel,
+  Reasons,
+  Segmented,
+  Sparkline,
+  Table,
+  compact,
+  cx,
+  fmt,
+  fmtSigned,
+  pct,
+  signedPct,
+  PlayerAvatar,
+  usePhone,
+  useXl,
+  type Column,
+} from '../ds'
 import { AvailabilityChip } from '../AvailabilityChip'
 import { availabilityText } from '../../lib/labels'
 import { useAvailability } from '../useAvailability'
 import { filterPlayers, POS_FILTERS, type Availability, type OwnFilter, type PosFilter } from '../../lib/availability'
-import { Badge, FadeStrip, Num, PageHeader, Panel, Reasons, Segmented, Sparkline, Table, compact, cx, fmt, fmtSigned, pct, signedPct, PlayerAvatar, usePhone, useXl, type Column } from '../ui'
 
 type Basis = 'ahead' | 'todate'
 const PAGE = 60
@@ -112,7 +132,7 @@ const PlayersView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysi
       label: 'Rk',
       sort: (id) => -(aheadRank[id] ?? 999),
       render: (id) => (
-        <span className="font-mono text-[11px] text-ff-muted">
+        <span className="font-mono text-11 text-ff-muted">
           {players[id].pos}
           {aheadRank[id]}
         </span>
@@ -157,7 +177,7 @@ const PlayersView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysi
               return (
                 <span title={`Lines ${fmt(m.pts)}, Sleeper ${fmt(m.sleeper)}`}>
                   <span className="text-ff-text">{fmt(m.pts)}</span>
-                  <span className={cx('ml-1 text-[10.5px]', Math.abs(gap) < 0.5 ? 'text-ff-muted' : gap > 0 ? 'text-ff-pos' : 'text-ff-neg')}>{fmtSigned(gap)}</span>
+                  <span className={cx('ms-1 text-10.5', Math.abs(gap) < 0.5 ? 'text-ff-muted' : gap > 0 ? 'text-ff-pos' : 'text-ff-neg')}>{fmtSigned(gap)}</span>
                 </span>
               )
             },
@@ -235,7 +255,7 @@ const PlayersView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysi
       label: 'Rk',
       sort: (id) => -(posRanks[id] ?? 999),
       render: (id) => (
-        <span className="font-mono text-[11px] text-ff-muted">
+        <span className="font-mono text-11 text-ff-muted">
           {players[id].pos}
           {posRanks[id]}
         </span>
@@ -315,34 +335,34 @@ const PlayersView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysi
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search name or team"
             aria-label="Search players"
-            className="h-ctl-md min-w-[160px] md:max-w-[260px] md:flex-1 border border-ff-line bg-ff-panel px-2.5 text-[13px] text-ff-text outline-none placeholder:text-ff-muted focus-visible:border-ff-accent focus-visible:ring-1 focus-visible:ring-ff-accent"
+            className="h-ctl-md min-w-40 md:max-w-[260px] md:flex-1 border border-ff-line bg-ff-panel px-2.5 text-13 text-ff-text outline-none placeholder:text-ff-muted focus-visible:border-ff-accent focus-visible:ring-1 focus-visible:ring-ff-accent"
           />
         </div>
         {adjusted.length > 0 && (
           <section aria-label="Your reads" className="flex flex-col gap-2 border border-ff-line bg-ff-panel px-3 py-2.5 sm:flex-row sm:items-start">
-            <div className="shrink-0 sm:w-[112px] sm:pt-1.5">
+            <div className="shrink-0 sm:w-28 sm:pt-1.5">
               <div className="ff-label text-ff-text2">Your reads</div>
-              <div className="text-[11px] text-ff-muted">{adjusted.length} saved</div>
+              <div className="text-11 text-ff-muted">{adjusted.length} saved</div>
             </div>
             <ul className="flex min-w-0 flex-1 flex-wrap gap-1.5">
               {adjusted.map(([id, a]) => (
-                <li key={id} className="flex h-9 items-center gap-2 border border-ff-line bg-ff-bg pl-1.5 pr-0.5">
+                <li key={id} className="flex h-9 items-center gap-2 border border-ff-line bg-ff-bg ps-1.5 pe-0.5">
                   <button type="button" onClick={() => openPlayer(id)} className="flex min-w-0 items-center gap-1.5 hover:[&>span]:underline">
                     <PlayerAvatar id={id} player={players[id]} size={22} />
-                    <span className="max-w-[140px] truncate text-[12.5px] text-ff-text underline-offset-2">{players[id]?.name ?? id}</span>
+                    <span className="max-w-[140px] truncate text-12.5 text-ff-text underline-offset-2">{players[id]?.name ?? id}</span>
                   </button>
                   <span
-                    className={cx('num px-1.5 py-0.5 text-[12.5px] font-semibold leading-none', a.pct >= 0 ? 'bg-ff-pos/12 text-ff-pos' : 'bg-ff-neg/10 text-ff-neg')}
+                    className={cx('num px-1.5 py-0.5 text-12.5 font-semibold leading-none', a.pct >= 0 ? 'bg-ff-pos/12 text-ff-pos' : 'bg-ff-neg/10 text-ff-neg')}
                     title={`Your read: ${signedPct(a.pct)} on his projection`}
                   >
                     {signedPct(a.pct)}
                   </span>
-                  <span className="font-mono text-[10px] text-ff-muted">{a.scope === 'week' ? `wk ${a.week}` : 'season'}</span>
+                  <span className="font-mono text-10 text-ff-muted">{a.scope === 'week' ? `wk ${a.week}` : 'season'}</span>
                   <button
                     type="button"
                     onClick={() => adjust.set(id, null)}
                     aria-label={`Clear your read on ${players[id]?.name ?? id}`}
-                    className="flex h-8 w-7 items-center justify-center font-mono text-[12px] text-ff-muted hover:bg-ff-raised hover:text-ff-neg"
+                    className="flex h-8 w-7 items-center justify-center font-mono text-12 text-ff-muted hover:bg-ff-raised hover:text-ff-neg"
                   >
                     ×
                   </button>
@@ -369,7 +389,7 @@ const PlayersView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysi
               const figures =
                 basis === 'ahead' && !xl ? (
                   // On the name's edge, as the notes below line their text up with it.
-                  <dl className="flex flex-wrap gap-x-5 gap-y-1 pl-[calc(var(--ff-reason-pl,0.75rem)+30px)] pr-3 pt-2 font-mono text-[11px] text-ff-muted">
+                  <dl className="flex flex-wrap gap-x-5 gap-y-1 ps-[calc(var(--ff-reason-pl,0.75rem)+30px)] pe-3 pt-2 font-mono text-11 text-ff-muted">
                     <div className="flex items-baseline gap-1.5" title="Projected points a week before injuries and role changes">
                       <dt>Base</dt>
                       <dd className="num text-ff-text2">{fmt(data.context[id]?.raw ?? perWeek[id])}/wk</dd>

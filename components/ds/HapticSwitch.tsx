@@ -1,5 +1,5 @@
 import { useCallback, useRef, useSyncExternalStore } from 'react'
-import { haptic, subscribeHaptics, switchTapped, switchToggled } from '../lib/haptics'
+import { haptic, subscribeHaptics, switchTapped, switchToggled } from '../../lib/haptics'
 
 // An iPhone plays a haptic only when a real finger lands on an <input type="checkbox" switch>: a switch clicked from
 // code is silent (lib/haptics). So a control that plays a haptic on a tap carries a switch over itself, see-through

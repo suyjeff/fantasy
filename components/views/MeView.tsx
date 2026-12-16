@@ -15,15 +15,43 @@ import MovesPanel from '../Moves'
 import { NewsBlurb } from '../PlayerNews'
 import { useNews } from '../useNews'
 import type { NewsItem } from '../../lib/news'
-import { Button, Empty, Num, PageHeader, Panel, REASON_MARK, Segmented, Stat, StatGrid, Swap, Table, TabSection, GridFill, Tabs, ago, cx, fmt, fmtSigned, luckNote, pct, rankFlag, simOdds, usePhone, type PageChange, type Reason } from '../ui'
-import { Footnote } from '../Footnote'
-import { Callout } from '../Callout'
-import { ArrowIcon } from '../icons'
+import {
+  Button,
+  Empty,
+  Num,
+  PageHeader,
+  Panel,
+  REASON_MARK,
+  Segmented,
+  Stat,
+  StatGrid,
+  Swap,
+  Table,
+  TabSection,
+  GridFill,
+  Tabs,
+  ago,
+  cx,
+  fmt,
+  fmtSigned,
+  luckNote,
+  pct,
+  rankFlag,
+  simOdds,
+  usePhone,
+  type PageChange,
+  type Reason,
+  Footnote,
+  Callout,
+  ArrowIcon,
+  BOX_LINE,
+  WeekScore,
+  TextButton,
+} from '../ds'
 import { AskGm } from '../assistant/AsgmButtons'
 import { OneGameNote, RangeText } from '../OneGameNote'
 import { lastName, possessive } from '../../lib/names'
 import RosterTable, { type Basis } from './RosterTable'
-import { BOX_LINE, WeekScore } from '../ui'
 import PlayoffOddsLink from '../PlayoffOddsLink'
 import { PlayoffStat } from '../playoffs/Status'
 import { usePlayoffs } from '../usePlayoffs'
@@ -55,7 +83,7 @@ const NewsCard = ({ id, data, item }: { id: string; data: LeagueData; item?: New
     <div className="min-w-0 bg-ff-panel px-3 py-2.5">
       {/* With a headline the story is the news; without one, only that Sleeper flagged it. */}
       <PlayerName player={players[id]} id={id} size={24} sub={item ? undefined : flagged ? newsAgo(ago(flagged)) : undefined} />
-      {item && <NewsBlurb item={item} className="mt-2 pl-8" />}
+      {item && <NewsBlurb item={item} className="mt-2 ps-8" />}
       {why.length ? (
         <ul className="mt-2 space-y-2">
           {why.map((r, i) => {
@@ -63,20 +91,20 @@ const NewsCard = ({ id, data, item }: { id: string; data: LeagueData; item?: New
             return (
               <li key={i} className="grid grid-cols-[24px_minmax(0,1fr)] gap-x-2">
                 {/* 18px square on the label's 18px line, centred under the portrait. */}
-                <span className={cx('flex h-[18px] w-[18px] items-center justify-center justify-self-center font-mono text-[12px] font-semibold leading-none', m.cls)}>
+                <span className={cx('flex size-[18px] items-center justify-center justify-self-center font-mono text-12 font-semibold leading-none', m.cls)}>
                   <span aria-hidden>{m.glyph}</span>
                   {m.sr && <span className="sr-only">{m.sr}</span>}
                 </span>
                 <span className="min-w-0">
-                  <span className="block text-[12.5px] font-medium leading-[18px] text-ff-text">{r.label}</span>
-                  <span className="mt-0.5 block text-[12px] leading-[1.45] text-ff-text2">{r.text}</span>
+                  <span className="block text-12.5 font-medium leading-18 text-ff-text">{r.label}</span>
+                  <span className="mt-0.5 block text-12 leading-[1.45] text-ff-text2">{r.text}</span>
                 </span>
               </li>
             )
           })}
         </ul>
       ) : (
-        <p className="mt-1.5 pl-8 text-[12px] leading-[1.45] text-ff-muted">No status or role change yet.</p>
+        <p className="mt-1.5 ps-8 text-12 leading-[1.45] text-ff-muted">No status or role change yet.</p>
       )}
     </div>
   )
@@ -218,7 +246,7 @@ const MeView = ({
       <>
         <PageHeader title="My team" />
         <div className="ff-page-body">
-          <Empty title="You're not in this league">Pick one of your leagues from the menu.</Empty>
+          <Empty title="You’re not in this league">Pick one of your leagues from the menu.</Empty>
         </div>
       </>
     )
@@ -316,7 +344,7 @@ const MeView = ({
       {lineupCheck &&
         (changes ? (
           <div className="border-b border-ff-line">
-            <Callout kind="insight" compact>
+            <Callout kind="insight" variant="bare">
               <ul className="space-y-0.5 text-ff-text">
                 {swaps.map((r) => {
                   // Within a point and a half, the projections alone don't settle it: worth a second opinion.
@@ -335,7 +363,7 @@ const MeView = ({
                         <AskGm
                           // Inline beside the call it asks about; its overhang past the 18px line (24px capsule, 28px on
                           // phones) taken back in margin, so every line of the list keeps the same rhythm.
-                          className="-my-[3px] ml-2 align-[1px] max-md:-my-[5px]"
+                          className="-my-[3px] ms-2 align-[1px] max-md:-my-[5px]"
                           prompt={`Start ${players[r.swap!]?.name} or ${players[r.id]?.name} at ${r.slot} in week ${week}? They project ${fmt(proj?.[r.swap!])} and ${fmt(proj?.[r.id])}.`}
                           context={lineupCtx}
                         />
@@ -352,14 +380,14 @@ const MeView = ({
             </Callout>
           </div>
         ) : one?.lean || (one && shownCalls(one.calls).length) ? null : (
-          <div className="flex items-center gap-2 border-b border-ff-line px-3 py-2 text-[12.5px] text-ff-pos">
-            <span className="h-1.5 w-1.5 bg-ff-pos" />
+          <div className="flex items-center gap-2 border-b border-ff-line px-3 py-2 text-12.5 text-ff-pos">
+            <span className="size-1.5 shrink-0 bg-ff-pos" />
             Your lineup is already the best one.
           </div>
         ))}
       {one?.lean && <OneGameNote one={one} name={(id) => players[id]?.name ?? id} context={lineupCtx} />}
       {closeCall && (
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-ff-line px-3 py-2 text-[12.5px] text-ff-text2">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-ff-line px-3 py-2 text-12.5 text-ff-text2">
           <span className="ff-label !text-ff-warn">Close call</span>
           <span className="min-w-0">
             {surname(closeCall.start)} <span className="num text-ff-text">{fmt(proj?.[closeCall.start])}</span>
@@ -367,7 +395,7 @@ const MeView = ({
             {one && <RangeText r={one.range(closeCall.bench)} />}
           </span>
           <AskGm
-            className="ml-auto"
+            className="ms-auto"
             prompt={`${players[closeCall.start]?.name} or ${players[closeCall.bench]?.name} this week? The projections have them ${fmt(proj?.[closeCall.start])} to ${fmt(proj?.[closeCall.bench])}.${one ? ` It's a playoff game and I'm ${pct(one.shown)} to win.` : ''}`}
             context={lineupCtx}
           />
@@ -378,7 +406,7 @@ const MeView = ({
         rows={lineupRows}
         rowKey={(r) => r.i}
         columns={[
-          { key: 'slot', label: 'Slot', render: (r) => <span className="font-mono text-[11px] text-ff-text2">{r.slot}</span> },
+          { key: 'slot', label: 'Slot', render: (r) => <span className="font-mono text-11 text-ff-text2">{r.slot}</span> },
           {
             key: 'who',
             label: 'Starter',
@@ -399,11 +427,11 @@ const MeView = ({
                 )}
                 {/* The swap, under the man it replaces: on the portrait's right edge, so it reads as part of his row. */}
                 {r.swap && (
-                  <div className="mt-1 whitespace-normal pl-[30px] text-[11.5px] leading-tight text-ff-text2">
+                  <div className="mt-1 whitespace-normal ps-[30px] text-11.5 leading-tight text-ff-text2">
                     Start{' '}
-                    <button type="button" onClick={() => openPlayer(r.swap!)} className="font-medium text-ff-text hover:underline">
+                    <TextButton tone="ink" onClick={() => openPlayer(r.swap!)}>
                       {players[r.swap]?.name ?? r.swap}
-                    </button>{' '}
+                    </TextButton>{' '}
                     instead
                     {proj && (
                       <>
@@ -414,17 +442,17 @@ const MeView = ({
                   </div>
                 )}
                 {!r.swap && r.shift && (
-                  <div className="mt-1 whitespace-normal pl-[30px] text-[11.5px] leading-tight text-ff-text2">
+                  <div className="mt-1 whitespace-normal ps-[30px] text-11.5 leading-tight text-ff-text2">
                     Start{' '}
-                    <button type="button" onClick={() => openPlayer(r.shift!)} className="font-medium text-ff-text hover:underline">
+                    <TextButton tone="ink" onClick={() => openPlayer(r.shift!)}>
                       {players[r.shift]?.name ?? r.shift}
-                    </button>{' '}
+                    </TextButton>{' '}
                     here, moving other starters to fit
                   </div>
                 )}
-                {!r.swap && !r.shift && r.sit && <div className="mt-1 whitespace-normal pl-[30px] text-[11.5px] leading-tight text-ff-text2">Bench him: another starter fills the slot</div>}
+                {!r.swap && !r.shift && r.sit && <div className="mt-1 whitespace-normal ps-[30px] text-11.5 leading-tight text-ff-text2">Bench him: another starter fills the slot</div>}
                 {played(r.id) && (
-                  <div className={cx('mt-0.5 w-0 min-w-full whitespace-normal pl-[30px] md:truncate', BOX_LINE)} title={played(r.id)!}>
+                  <div className={cx('mt-0.5 w-0 min-w-full whitespace-normal ps-[30px] md:truncate', BOX_LINE)} title={played(r.id)!}>
                     {played(r.id)}
                   </div>
                 )}
@@ -504,8 +532,8 @@ const MeView = ({
       {/* The scouting line, so the players it is built on can be marked where they stand in the roster. */}
       {scout.summary && (
         <div className="border-b border-ff-line">
-          <Callout kind="insight" compact>
-            <span className="text-[13px] text-ff-text">{scout.summary}</span>
+          <Callout kind="insight" variant="bare">
+            <span className="text-13 text-ff-text">{scout.summary}</span>
           </Callout>
         </div>
       )}

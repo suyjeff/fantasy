@@ -3,7 +3,7 @@
 import React, { useEffect, type ReactNode } from 'react'
 import { bankFor } from '../lib/playoffOdds'
 import { useFantasyMaybe } from './FantasyContext'
-import { cx, simOdds } from './ui'
+import { cx, simOdds } from './ds'
 
 export const PlayoffOddsLink = ({
   children,

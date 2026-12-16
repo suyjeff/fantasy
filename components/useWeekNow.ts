@@ -7,7 +7,7 @@ import type { StatLine } from '../lib/types'
 import { useFantasy } from './FantasyContext'
 import { useBroadcasts, useLiveTick } from './useBroadcasts'
 import { liveKey, useLiveWeekSnapshot } from './useLiveWeek'
-import type { WeekState } from './ui'
+import { type WeekState } from './ds'
 
 // The week as it is being played, beside the week as it was expected: each player's game state, what he has
 // scored, the clock where ESPN answers, and his box score from Sleeper's stats feed. Projections live in the slate;

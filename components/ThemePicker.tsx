@@ -1,7 +1,6 @@
 import React from 'react'
 import { THEMES, tokensFor, type Mode, type Scheme, type Theme } from '../lib/themes'
-import { MoonIcon, SunIcon, SystemIcon } from './icons'
-import { Dropdown, Segmented, cx } from './ui'
+import { MoonIcon, SunIcon, SystemIcon, Dropdown, Segmented, cx } from './ds'
 
 export type Density = 'compact' | 'comfortable'
 
@@ -67,7 +66,7 @@ const ThemeName = ({ theme, tag }: { theme: Theme; tag?: boolean }) => {
     <span className="flex min-w-0 items-center gap-2">
       <Swatch theme={theme} />
       <span className="min-w-0 truncate">{theme.label}</span>
-      {tag && only && <span className="ml-auto pl-2 font-mono text-[10px] text-ff-muted">{only}</span>}
+      {tag && only && <span className="ms-auto ps-2 font-mono text-10 text-ff-muted">{only}</span>}
     </span>
   )
 }
@@ -79,7 +78,7 @@ export const ThemeSelect = ({ value, onChange, className }: { value: string; onC
     value={value}
     onChange={onChange}
     className={className}
-    menuClassName="!left-auto right-0 max-h-[300px] min-w-[220px]"
+    menuClassName="!start-auto end-0 max-h-[300px] min-w-[220px]"
     options={THEMES.map((t) => ({
       value: t.id,
       text: t.label,
@@ -124,8 +123,8 @@ export const ThemePreviews = ({ theme, mode, className }: { theme: Theme; mode: 
           <div className={cx('border', m === mode ? 'border-ff-text2' : 'border-ff-line')}>
             <ThemePreview theme={theme} mode={m} />
           </div>
-          <figcaption className="mt-1 flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.08em] text-ff-muted">
-            <span aria-hidden className={cx('h-1 w-1', m === mode ? 'bg-ff-accent' : 'bg-ff-line2')} />
+          <figcaption className="mt-1 flex items-center gap-1.5 font-mono text-10 uppercase tracking-[0.08em] text-ff-muted">
+            <span aria-hidden className={cx('size-1 shrink-0', m === mode ? 'bg-ff-accent' : 'bg-ff-line2')} />
             {m}
             {m === mode && <span className="normal-case tracking-normal text-ff-text2">· on screen</span>}
           </figcaption>

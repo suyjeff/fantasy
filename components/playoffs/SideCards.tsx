@@ -7,10 +7,9 @@ import React, { createContext, useCallback, useContext, useEffect, useLayoutEffe
 import { bowlName, lastDoneRound, isUpset } from '../../lib/bracket'
 import { writeStored } from '../../lib/storage'
 import { useFantasy } from '../FantasyContext'
-import { BracketIcon, ChevronIcon, CloseIcon } from '../icons'
+import { BracketIcon, ChevronIcon, CloseIcon, byKeyboard, cx, fmt, motionMs, odds, reducedMotion, simOdds } from '../ds'
 import { Crown, NavBanner, type RevealPending } from '../RevealBanner'
 import type { Recap } from '../../lib/recap'
-import { byKeyboard, cx, fmt, motionMs, odds, reducedMotion, simOdds } from '../ui'
 import { usePlayoffs, type Playoffs } from '../usePlayoffs'
 
 export type StackCard = { key: string; label: string; node: ReactNode }
@@ -320,7 +319,7 @@ export const PlayoffSideCard = ({ onDismiss, close }: { onDismiss: () => void; c
     const s = me != null ? models.forecast?.sim[me] : undefined
     const when = p.weeksLeft <= 1 ? 'Next week' : `In ${p.weeksLeft} weeks`
     head = `Playoffs · wk ${p.start}`
-    main = !s ? when : s.clinch === 'in' ? 'You clinched' : s.clinch === 'out' ? <span className="text-ff-neg">You are out</span> : <><span className="num">{simOdds(s, 'playoffs')}</span> <span className="font-mono text-[11px] font-normal text-ff-text2">odds</span></>
+    main = !s ? when : s.clinch === 'in' ? 'You clinched' : s.clinch === 'out' ? <span className="text-ff-neg">You are out</span> : <><span className="num">{simOdds(s, 'playoffs')}</span> <span className="font-mono text-11 font-normal text-ff-text2">odds</span></>
     sub = s ? when : null
     if (openPaths) action = { label: 'Paths', run: leave(openPaths) }
   } else if (c.kind === 'done') {
@@ -375,15 +374,15 @@ export const PlayoffSideCard = ({ onDismiss, close }: { onDismiss: () => void; c
   }
   const face = (
     <>
-      <span className="relative block truncate pr-6 font-mono text-[9.5px] uppercase tracking-[0.1em] text-ff-text2">{head}</span>
+      <span className="relative block truncate pe-6 font-mono text-9.5 uppercase tracking-[0.1em] text-ff-text2">{head}</span>
       <span className="relative flex min-w-0 items-center gap-2.5">
         {mark}
-        <span className="min-w-0 flex-1 truncate text-[14px] font-medium leading-tight">{main}</span>
+        <span className="min-w-0 flex-1 truncate text-14 font-medium leading-tight">{main}</span>
       </span>
-      <span className="relative flex min-h-[15px] min-w-0 items-center justify-between gap-2 text-[11.5px] text-ff-text2">
+      <span className="relative flex min-h-[15px] min-w-0 items-center justify-between gap-2 text-11.5 text-ff-text2">
         <span className="min-w-0 truncate">{sub}</span>
         {action && (
-          <span className="flex shrink-0 items-center gap-1 font-mono text-[10px] uppercase tracking-[0.08em]">
+          <span className="flex shrink-0 items-center gap-1 font-mono text-10 uppercase tracking-[0.08em]">
             <span className={cx(terse && 'sr-only')}>{action.label}</span>
             <ChevronIcon dir="right" size={10} />
           </span>
@@ -409,7 +408,7 @@ export const PlayoffSideCard = ({ onDismiss, close }: { onDismiss: () => void; c
         aria-label="Hide the playoffs card until there is news"
         title="Hide until there is news"
         // 32px drawn (44 on phones), 40px to the pointer, as the power-rank card's.
-        className="absolute right-0 top-0 z-10 flex h-8 w-8 items-center justify-center text-ff-muted transition-colors before:absolute before:-right-1 before:-top-1 before:h-10 before:w-10 hover:text-ff-text focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ff-accent max-md:h-11 max-md:w-11 max-md:before:hidden"
+        className="absolute end-0 top-0 z-10 flex size-8 items-center justify-center text-ff-muted transition-colors before:absolute before:-end-1 before:-top-1 before:size-10 hover:text-ff-text focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ff-accent max-md:size-11 max-md:before:hidden"
       >
         <CloseIcon size={12} />
       </button>
@@ -447,11 +446,11 @@ export const PlayoffNavFlair = React.memo(function PlayoffNavFlair() {
   if (p.phase === 'regular' || !p.winners) return null
   if (p.phase === 'preview') {
     const s = me != null ? models.forecast?.sim[me] : undefined
-    return s ? <span className="num ml-auto font-mono text-[10.5px] text-ff-muted">{simOdds(s, 'playoffs')}</span> : null
+    return s ? <span className="num ms-auto font-mono text-10.5 text-ff-muted">{simOdds(s, 'playoffs')}</span> : null
   }
   if (p.phase === 'done')
     return (
-      <span className="ml-auto flex items-center" title={`${analysis.teamById[p.winners.champion ?? -1]?.name ?? ''} won the title`}>
+      <span className="ms-auto flex items-center" title={`${analysis.teamById[p.winners.champion ?? -1]?.name ?? ''} won the title`}>
         <Crown size={14} />
       </span>
     )
@@ -463,10 +462,10 @@ export const PlayoffNavFlair = React.memo(function PlayoffNavFlair() {
   return (
     <>
       <BracketIcon size={10} className="ff-po-nav" />
-      <span className="ml-auto flex items-center gap-1.5">
-        {live && <span aria-hidden className="ff-live-dot !mr-0" title="Your game is on" />}
+      <span className="ms-auto flex items-center gap-1.5">
+        {live && <span aria-hidden className="ff-live-dot !me-0" title="Your game is on" />}
         {title != null && (
-          <span className="ff-po-nav num font-mono text-[10.5px]" title="Your title odds">
+          <span className="ff-po-nav num font-mono text-10.5" title="Your title odds">
             {odds(title)}
           </span>
         )}

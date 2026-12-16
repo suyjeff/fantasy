@@ -1,5 +1,5 @@
 import React, { type CSSProperties } from 'react'
-import { cx } from './ui'
+import { cx } from './ds'
 
 // Line art for the power-rank reveal, drawn like the tour's diagrams: hairline strokes on a construction grid, square
 // nodes at the points that matter, small mono labels. Each stroke traces itself in (stroke-dashoffset over a
@@ -30,7 +30,7 @@ const Tag = ({ x, y, at, children, anchor }: { x: number; y: number; at: number;
 export const GorillaFace = ({ size = 200, start = 0, speed = 1, className }: { size?: number; start?: number; /** Under 1 draws it faster: every delay scaled, each stroke quicker. */ speed?: number; className?: string }) => {
   const t = (ms: number) => start + ms * speed
   return (
-    <svg viewBox="0 0 200 200" width={size} height={size} className={cx('ff-dg ff-rv-art block overflow-visible', speed < 1 && 'ff-rv-quick', className)} role="img" aria-label="The model's gorilla, drawn as a technical study">
+    <svg viewBox="0 0 200 200" width={size} height={size} className={cx('ff-dg ff-rv-art block overflow-visible', speed < 1 && 'ff-rv-quick', className)} role="img" aria-label="The model’s gorilla, drawn as a technical study">
       {/* Construction: the bounding circle, the centre axis and the eye line. */}
       <Ln p="M100 15a84 84 0 1 1 0 168a84 84 0 1 1 0-168" at={t(0)} tone="cons" />
       <Ln p="M100 6V194" at={t(80)} tone="cons" />

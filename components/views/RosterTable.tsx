@@ -6,7 +6,7 @@ import type { LeagueData } from '../../lib/useLeagueData'
 import { ContextNotes, PlayoffSchedule, contextReasons } from '../ContextNotes'
 import { InsightMark } from '../InsightMark'
 import PlayerName from '../PlayerName'
-import { Num, Reasons, Sparkline, Table, cx, fmt, fmtSigned, pct, type Column } from '../ui'
+import { Num, Reasons, Sparkline, Table, cx, fmt, fmtSigned, pct, type Column } from '../ds'
 
 export type Basis = 'ahead' | 'todate'
 
@@ -37,7 +37,7 @@ const RosterTable = ({ data, analysis, rosterId, basis, marked }: { data: League
   const slotCol: Column<Row> = {
     key: 'slot',
     label: 'Slot',
-    render: (r) => <span className={cx('font-mono text-[11px]', r.starter ? 'text-ff-text2' : 'text-ff-muted')}>{r.slot}</span>,
+    render: (r) => <span className={cx('font-mono text-11', r.starter ? 'text-ff-text2' : 'text-ff-muted')}>{r.slot}</span>,
   }
   const playerCol: Column<Row> = {
     key: 'player',

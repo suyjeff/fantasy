@@ -1,7 +1,7 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 // The real library on an iPhone (no Vibration API). A switch clicked from code plays nothing there, so lib/haptics
-// never asks the library: the haptic is the switch under the finger (components/HapticSwitch), and the library's own
+// never asks the library: the haptic is the switch under the finger (components/ds/HapticSwitch), and the library's own
 // hidden switch is never built.
 
 let haptics: typeof import('../haptics')

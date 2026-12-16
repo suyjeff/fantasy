@@ -6,7 +6,7 @@ import React, { useLayoutEffect, useMemo, useState } from 'react'
 import { onPath, type BGame, type Bracket, type BracketOdds, type Side } from '../../lib/bracket'
 import { useFantasy } from '../FantasyContext'
 import { Crown } from '../RevealBanner'
-import { Avatar, Pts, ScoreState, Segmented, cx, fmt, odds, useMedia } from '../ui'
+import { Avatar, Pts, ScoreState, Segmented, cx, fmt, odds, useMedia } from '../ds'
 import type { BracketLayout } from '../../lib/bracketView'
 import type { LiveNow } from '../usePlayoffs'
 import { StickyScroll, type ColumnEnter } from '../StickyScroll'
@@ -80,12 +80,12 @@ const SideRow = ({ g, s, which, c }: { g: BGame; s: Side; which: 'a' | 'b'; c: C
     <div
       data-side={which}
       className={cx(
-        'flex h-8 items-center gap-1.5 pl-1.5 pr-2 text-[12.5px]',
+        'flex h-8 items-center gap-1.5 ps-1.5 pe-2 text-12.5',
         mine && 'shadow-[inset_2px_0_0_rgb(var(--ff-accent))]',
         gone && 'text-ff-muted',
       )}
     >
-      <span className="num w-5 shrink-0 text-right text-[10px] text-ff-muted">{s.seed ?? ''}</span>
+      <span className="num w-5 shrink-0 text-end text-10 text-ff-muted">{s.seed ?? ''}</span>
       {t ? (
         <>
           <span className={cx(gone && 'opacity-55 grayscale-[0.6]')}>
@@ -103,16 +103,16 @@ const SideRow = ({ g, s, which, c }: { g: BGame; s: Side; which: 'a' | 'b'; c: C
           </span>
         </>
       ) : (
-        <span className="min-w-0 flex-1 truncate font-mono text-[10.5px] text-ff-muted">{sourceText(c.b, s)}</span>
+        <span className="min-w-0 flex-1 truncate font-mono text-10.5 text-ff-muted">{sourceText(c.b, s)}</span>
       )}
-      {t && p != null && g.state !== 'final' && <span className={cx('num w-8 shrink-0 text-right text-[10.5px]', p >= 0.5 ? 'text-ff-text2' : 'text-ff-muted')}>{odds(p)}</span>}
+      {t && p != null && g.state !== 'final' && <span className={cx('num w-8 shrink-0 text-end text-10.5', p >= 0.5 ? 'text-ff-text2' : 'text-ff-muted')}>{odds(p)}</span>}
       {!t && likely != null && odd?.likely && (
-        <span className="num w-8 shrink-0 text-right text-[10.5px] text-ff-muted" title={onPath(g) ? 'Chance this team gets here' : 'How often it is this pairing'}>
+        <span className="num w-8 shrink-0 text-end text-10.5 text-ff-muted" title={onPath(g) ? 'Chance this team gets here' : 'How often it is this pairing'}>
           {odds(onPath(g) ? (c.o?.reach[likely]?.[g.round] ?? odd.likely.share) : odd.likely.share)}
         </span>
       )}
       {t && pts != null && (
-        <span className={cx('w-11 shrink-0 text-right text-[12px]', go && 'font-medium')}>
+        <span className={cx('w-11 shrink-0 text-end text-12', go && 'font-medium')}>
           <Pts value={pts} kind={kind} quiet className={cx(gone && '!text-ff-muted')} />
         </span>
       )}
@@ -124,7 +124,7 @@ const SideRow = ({ g, s, which, c }: { g: BGame; s: Side; which: 'a' | 'b'; c: C
 const GameFoot = ({ g, c }: { g: BGame; c: Ctx }) => {
   const label = g.place != null && g.place !== 1 ? placeName(c.b, g.place) : null
   return (
-    <div className="flex h-5 items-center gap-1.5 border-t border-ff-line/60 px-2 font-mono text-[9.5px] uppercase tracking-[0.05em] text-ff-muted">
+    <div className="flex h-5 items-center gap-1.5 border-t border-ff-line/60 px-2 font-mono text-9.5 uppercase tracking-[0.05em] text-ff-muted">
       <span className="min-w-0 flex-1 truncate">
         {label ? `${label} · ` : ''}
         {g.weeks.length ? `wk ${g.weeks.join('–')}` : ''}
@@ -154,7 +154,7 @@ const GameCard = ({ g, c }: { g: BGame; c: Ctx }) => {
     </>
   )
   const cls = cx(
-    'ff-bk-game relative block w-full border bg-ff-panel text-left',
+    'ff-bk-game relative block w-full border bg-ff-panel text-start',
     mine ? 'border-ff-accent/60' : 'border-ff-line',
     g.state === 'live' && 'is-live',
   )
@@ -176,17 +176,17 @@ const ByeCard = ({ s, into, c }: { s: Side; into: string; c: Ctx }) => {
   const mine = s.team != null && s.team === c.me
   return (
     <div data-bye={into} className="ff-bk-game relative block w-full border border-dashed border-ff-line2 bg-ff-panel">
-      <div data-side="a" className={cx('flex h-8 items-center gap-1.5 pl-1.5 pr-2 text-[12.5px]', mine && 'shadow-[inset_2px_0_0_rgb(var(--ff-accent))]')}>
-        <span className="num w-5 shrink-0 text-right text-[10px] text-ff-muted">{s.seed ?? ''}</span>
+      <div data-side="a" className={cx('flex h-8 items-center gap-1.5 ps-1.5 pe-2 text-12.5', mine && 'shadow-[inset_2px_0_0_rgb(var(--ff-accent))]')}>
+        <span className="num w-5 shrink-0 text-end text-10 text-ff-muted">{s.seed ?? ''}</span>
         {t ? (
           <>
             <Avatar src={t.avatar} name={t.name} size={18} />
             <span className={cx('min-w-0 flex-1 truncate', mine ? 'text-ff-accent' : 'text-ff-text')}>{t.name}</span>
           </>
         ) : (
-          <span className="min-w-0 flex-1 truncate font-mono text-[10.5px] text-ff-muted">Seed {s.seed}</span>
+          <span className="min-w-0 flex-1 truncate font-mono text-10.5 text-ff-muted">Seed {s.seed}</span>
         )}
-        <span className="shrink-0 font-mono text-[9.5px] uppercase tracking-[0.05em] text-ff-muted">bye</span>
+        <span className="shrink-0 font-mono text-9.5 uppercase tracking-[0.05em] text-ff-muted">bye</span>
       </div>
     </div>
   )
@@ -230,8 +230,8 @@ const ChampionSlot = ({ c }: { c: Ctx }) => {
   if (b.kind === 'losers')
     return champ ? (
       <div className="border border-ff-line bg-ff-panel px-2.5 py-2">
-        <div className="font-mono text-[9.5px] uppercase tracking-[0.06em] text-ff-muted">{b.toilet ? 'Last place' : 'Consolation'}</div>
-        <div className="mt-1 flex items-center gap-1.5 text-[13px] font-medium">
+        <div className="font-mono text-9.5 uppercase tracking-[0.06em] text-ff-muted">{b.toilet ? 'Last place' : 'Consolation'}</div>
+        <div className="mt-1 flex items-center gap-1.5 text-13 font-medium">
           <Avatar src={champ.avatar} name={champ.name} size={18} />
           <span className="min-w-0 truncate">{champ.name}</span>
         </div>
@@ -241,20 +241,20 @@ const ChampionSlot = ({ c }: { c: Ctx }) => {
     <div data-champ className={cx('ff-bk-champ relative border px-2.5 pb-2 pt-2', champ ? 'is-crowned' : 'border-ff-line bg-ff-panel')}>
       <div className="flex items-center gap-2">
         <Crown size={20} outline={!champ} />
-        <span className="font-mono text-[9.5px] uppercase tracking-[0.06em] text-ff-text2">Champion</span>
+        <span className="font-mono text-9.5 uppercase tracking-[0.06em] text-ff-text2">Champion</span>
       </div>
       {champ ? (
-        <div className="mt-1.5 flex items-center gap-2 text-[14px] font-medium">
+        <div className="mt-1.5 flex items-center gap-2 text-14 font-medium">
           <Avatar src={champ.avatar} name={champ.name} size={22} />
           <span className={cx('min-w-0 truncate', b.champion === c.me && 'text-ff-accent')}>{champ.name}</span>
         </div>
       ) : (
         <ol className="mt-1.5 space-y-1">
           {favs.map(({ t, p }) => (
-            <li key={t} className="flex items-center gap-1.5 text-[12px]">
+            <li key={t} className="flex items-center gap-1.5 text-12">
               <Avatar src={analysis.teamById[t]?.avatar ?? null} name={analysis.teamById[t]?.name ?? '?'} size={16} />
               <span className={cx('min-w-0 flex-1 truncate', t === c.me ? 'text-ff-accent' : 'text-ff-text2')}>{analysis.teamById[t]?.name}</span>
-              <span className="num text-[11px] text-ff-text">{odds(p)}</span>
+              <span className="num text-11 text-ff-text">{odds(p)}</span>
             </li>
           ))}
         </ol>
@@ -331,7 +331,7 @@ const Connectors = ({ root, b, deps }: { root: HTMLDivElement | null; b: Bracket
     return () => ro.disconnect()
   }, [root, b, deps])
   return (
-    <svg aria-hidden className="pointer-events-none absolute left-0 top-0" width={box.w} height={box.h}>
+    <svg aria-hidden className="pointer-events-none absolute start-0 top-0" width={box.w} height={box.h}>
       {paths.map((p, i) => (
         <path key={i} d={p.d} fill="none" strokeWidth={1} shapeRendering="crispEdges" className={p.on ? 'stroke-ff-text2' : 'stroke-ff-line2'} />
       ))}
@@ -402,14 +402,14 @@ export const BracketBoard = ({
   const col0 = useMemo(() => firstColumn(b, main), [b, main])
   const c: Ctx = { b, o, me: analysis.myRosterId, live, sketch, onOpen, compact }
   const head = (r: number) => (
-    <div className="flex h-6 items-baseline justify-between gap-2 font-mono text-[10px] uppercase tracking-[0.06em] text-ff-muted">
+    <div className="flex h-6 items-baseline justify-between gap-2 font-mono text-10 uppercase tracking-[0.06em] text-ff-muted">
       <span className={cx(r === current ? 'text-ff-text' : '')}>{b.rounds[r].name}</span>
       {b.rounds[r].weeks.length > 0 && <span className="num normal-case">wk {b.rounds[r].weeks.join('–')}</span>}
     </div>
   )
   const bar = (note || onLayout) && (
     <div className="mb-2 flex min-h-7 items-center justify-between gap-3">
-      <span className="min-w-0 truncate font-mono text-[10.5px] text-ff-muted">{note}</span>
+      <span className="min-w-0 truncate font-mono text-10.5 text-ff-muted">{note}</span>
       {onLayout && (
         <Segmented<BracketLayout>
           size="sm"
@@ -508,14 +508,14 @@ export const OddsTable = ({ rows, cols, seeds, onTeam, onColumnEnter }: { rows: 
   const me = analysis.myRosterId
   return (
     <StickyScroll onColumnEnter={onColumnEnter}>
-      <table className="w-full border-separate border-spacing-0 text-[12px]">
+      <table className="w-full border-separate border-spacing-0 text-12">
         <thead>
           <tr className="ff-label">
-            <th className="ff-stick sticky left-0 z-10 h-7 border-b border-ff-line bg-ff-panel pl-3 pr-2 text-left font-normal">
+            <th className="ff-stick sticky start-0 z-10 h-7 border-b border-ff-line bg-ff-panel ps-3 pe-2 text-start font-normal">
               <span className="ff-stick-name">team</span>
             </th>
             {cols.map((c, i) => (
-              <th key={c.key} data-col={c.key} title={c.title} className={cx('h-7 whitespace-nowrap border-b border-ff-line px-1 text-right font-normal', i === cols.length - 1 && 'pr-3')}>
+              <th key={c.key} data-col={c.key} title={c.title} className={cx('h-7 whitespace-nowrap border-b border-ff-line px-1 text-end font-normal', i === cols.length - 1 && 'pe-3')}>
                 {/* Inset as the figures below are inside their tint, so each label ends where its numbers do. */}
                 <span className="px-1.5">{c.label}</span>
               </th>
@@ -534,10 +534,10 @@ export const OddsTable = ({ rows, cols, seeds, onTeam, onColumnEnter }: { rows: 
             )
             return (
               <tr key={t} className={cx(out && '[&_td]:text-ff-muted')}>
-                <td className={cx('ff-stick sticky left-0 z-[1] h-8 border-b border-ff-line/60 bg-ff-panel pl-3 pr-2', t === me && 'shadow-[inset_2px_0_0_rgb(var(--ff-accent))]')}>
+                <td className={cx('ff-stick sticky start-0 z-[1] h-8 border-b border-ff-line/60 bg-ff-panel ps-3 pe-2', t === me && 'shadow-[inset_2px_0_0_rgb(var(--ff-accent))]')}>
                   <span className="ff-stick-name">
                   <span className="flex max-w-[200px] items-center gap-1.5">
-                    <span className="num w-4 shrink-0 text-right text-[10px] text-ff-muted">{seeds[t] ?? ''}</span>
+                    <span className="num w-4 shrink-0 text-end text-10 text-ff-muted">{seeds[t] ?? ''}</span>
                     {onTeam ? (
                       <button type="button" onClick={() => onTeam(t)} className={cx('flex min-w-0 items-center gap-1.5 hover:underline', out && 'opacity-60')}>
                         {who}
@@ -551,9 +551,9 @@ export const OddsTable = ({ rows, cols, seeds, onTeam, onColumnEnter }: { rows: 
                 {cols.map((c, i) => {
                   const v = c.get(t)
                   return (
-                    <td key={c.key} className={cx('h-8 border-b border-ff-line/60 px-1 text-right', i === cols.length - 1 && 'pr-3')}>
-                      <span className={cx('num inline-block min-w-[44px] px-1.5 py-0.5 text-right', i === cols.length - 1 && 'font-medium')} style={{ background: v.p != null && !v.text ? heat(v.p) : undefined }}>
-                        {v.text ? <span className="font-mono text-[10px] text-ff-muted">{v.text}</span> : v.p == null ? '–' : odds(v.p, v.settled)}
+                    <td key={c.key} className={cx('h-8 border-b border-ff-line/60 px-1 text-end', i === cols.length - 1 && 'pe-3')}>
+                      <span className={cx('num inline-block min-w-11 px-1.5 py-0.5 text-end', i === cols.length - 1 && 'font-medium')} style={{ background: v.p != null && !v.text ? heat(v.p) : undefined }}>
+                        {v.text ? <span className="font-mono text-10 text-ff-muted">{v.text}</span> : v.p == null ? '–' : odds(v.p, v.settled)}
                       </span>
                     </td>
                   )

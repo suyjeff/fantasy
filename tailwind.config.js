@@ -43,6 +43,16 @@ module.exports = {
         extend: {
             // Control heights (styles/fantasy.css, "Control heights"): h-ctl-md, w-ctl-sm, size-ctl-lg and so on.
             spacing: { 'ctl-sm': 'var(--ff-ctl-sm)', 'ctl-md': 'var(--ff-ctl-md)', 'ctl-lg': 'var(--ff-ctl-lg)' },
+            // The type scale, named by pixel size: text-10.5 is 10.5px. Dense on purpose, in half steps through the UI
+            // sizes. A size not listed here fails `npm run lint` (outtrue/no-raw-values): add it here and to the
+            // Comfortable density step in styles/fantasy.css, never as text-[Npx].
+            fontSize: Object.fromEntries(
+                [8, 8.5, 9, 9.5, 10, 10.5, 11, 11.5, 12, 12.5, 13, 13.5, 14, 15, 16, 17, 18, 19, 20, 21, 22, 24, 26, 28, 30, 32, 34, 40, 42, 56, 96].map((n) => [n, `${n}px`]),
+            ),
+            // Fixed line heights in px, for a line that has to match a control or a chip: leading-18 is 18px.
+            lineHeight: Object.fromEntries([13, 14, 15, 16, 17, 18].map((n) => [n, `${n}px`])),
+            // The square house style's only radii, in px: rounded-2 is 2px.
+            borderRadius: Object.fromEntries([1, 2, 3, 4].map((n) => [n, `${n}px`])),
             fontFamily: {
                 sans: ['"IBM Plex Sans"', 'system-ui', 'sans-serif'],
                 mono: ['"IBM Plex Mono"', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'Consolas', 'monospace'],

@@ -7,8 +7,7 @@ import { gradeSnapshots, loadSnapshots, MARKET_WEIGHT, MEDIAN_TO_MEAN } from '..
 import { useFantasy } from '../FantasyContext'
 import { MONKE } from '../Shell'
 import { surname } from '../../lib/scout'
-import { Badge, N, Num, OddsWord, Panel, Sentences, Stat, StatGrid, Table, cx, fmt, fmtSigned, simOdds, odds, pct } from '../ui'
-import { ChevronIcon } from '../icons'
+import { Badge, N, Num, OddsWord, Panel, Sentences, Stat, StatGrid, Table, cx, fmt, fmtSigned, simOdds, odds, pct, ChevronIcon } from '../ds'
 import { ACCEPT, ODDS_SCALE, TIER_CAP } from '../../lib/behavior'
 
 /** A weight as the table writes it: two places, no sign. */
@@ -72,20 +71,20 @@ export const OverviewTab = ({ open }: { open: (s: string) => void }) => {
   return (
     <>
       <Panel title="What it does" pad={false}>
-        <p className="border-b border-ff-line px-3 py-2 text-[12.5px] text-ff-text2">
+        <p className="border-b border-ff-line px-3 py-2 text-12.5 text-ff-text2">
           <span className="font-mono text-ff-text">{MONKE.name}</span> <span className="text-ff-muted">·</span> {MONKE.long}
         </p>
         <ol className="grid grid-cols-1 gap-px bg-ff-line sm:grid-cols-2 xl:grid-cols-4">
           {steps.map((st) => (
             <li key={st.n} className="bg-ff-panel">
-              <button onClick={() => open(st.tab)} className="group block h-full w-full px-3 py-3 text-left hover:bg-ff-raised">
+              <button onClick={() => open(st.tab)} className="group block size-full px-3 py-3 text-start hover:bg-ff-raised">
                 <span className="flex items-baseline gap-2">
-                  <span className="text-[15px] font-medium text-ff-text">{st.verb}</span>
-                  <ChevronIcon dir="right" size={10} className="ml-auto self-center text-ff-muted group-hover:text-ff-accent" />
+                  <span className="text-15 font-medium text-ff-text">{st.verb}</span>
+                  <ChevronIcon dir="right" size={10} className="ms-auto self-center text-ff-muted group-hover:text-ff-accent" />
                 </span>
-                <span className="mt-1 block text-[12.5px] leading-snug text-ff-text2">{st.line}</span>
-                <span className="mt-2 inline-block bg-ff-accent/10 px-1.5 py-0.5 font-mono text-[11px] text-ff-accent">{st.fig}</span>
-                <span className="mt-2 block text-[11px] leading-snug text-ff-muted">from {st.from}</span>
+                <span className="mt-1 block text-12.5 leading-snug text-ff-text2">{st.line}</span>
+                <span className="mt-2 inline-block bg-ff-accent/10 px-1.5 py-0.5 font-mono text-11 text-ff-accent">{st.fig}</span>
+                <span className="mt-2 block text-11 leading-snug text-ff-muted">from {st.from}</span>
               </button>
             </li>
           ))}
@@ -110,13 +109,13 @@ export const OverviewTab = ({ open }: { open: (s: string) => void }) => {
       )}
 
       <Panel title="How far to trust it" pad={false}>
-        <ul className="divide-y divide-ff-line text-[12.5px] leading-snug text-ff-text2">
+        <ul className="divide-y divide-ff-line text-12.5 leading-snug text-ff-text2">
           {best && (
             <li className="flex items-baseline justify-between gap-3 px-3 py-2">
               <span>
                 Best game predictor: {MODEL_LABEL[best.model]}, Brier <N>{best.brier.toFixed(3)}</N> vs <N>0.250</N> for a coin flip
               </span>
-              <button onClick={() => open('backtest')} className="ff-hit inline-flex shrink-0 items-center gap-1 font-mono text-[10.5px] text-ff-muted hover:text-ff-accent">
+              <button onClick={() => open('backtest')} className="ff-hit inline-flex shrink-0 items-center gap-1 font-mono text-10.5 text-ff-muted hover:text-ff-accent">
                 backtest <ChevronIcon dir="right" size={9} />
               </button>
             </li>
@@ -126,7 +125,7 @@ export const OverviewTab = ({ open }: { open: (s: string) => void }) => {
               <span>
                 A team-week strays <N>±{fmt(f.sigma)}</N> pts from its projection, so single games stay close to coin flips
               </span>
-              <button onClick={() => open('forecast')} className="ff-hit inline-flex shrink-0 items-center gap-1 font-mono text-[10.5px] text-ff-muted hover:text-ff-accent">
+              <button onClick={() => open('forecast')} className="ff-hit inline-flex shrink-0 items-center gap-1 font-mono text-10.5 text-ff-muted hover:text-ff-accent">
                 forecast <ChevronIcon dir="right" size={9} />
               </button>
             </li>
@@ -140,7 +139,7 @@ export const OverviewTab = ({ open }: { open: (s: string) => void }) => {
                 </>
               ) : null}
             </span>
-            <button onClick={() => open('data')} className="ff-hit inline-flex shrink-0 items-center gap-1 font-mono text-[10.5px] text-ff-muted hover:text-ff-accent">
+            <button onClick={() => open('data')} className="ff-hit inline-flex shrink-0 items-center gap-1 font-mono text-10.5 text-ff-muted hover:text-ff-accent">
               data <ChevronIcon dir="right" size={9} />
             </button>
           </li>
@@ -148,13 +147,13 @@ export const OverviewTab = ({ open }: { open: (s: string) => void }) => {
       </Panel>
 
       <div className="ff-grid-gap grid sm:grid-cols-2">
-        <button onClick={() => open('value')} className="border border-ff-line bg-ff-panel px-3 py-2.5 text-left hover:border-ff-line2">
+        <button onClick={() => open('value')} className="border border-ff-line bg-ff-panel px-3 py-2.5 text-start hover:border-ff-line2">
           <span className="ff-label flex items-center gap-1">Tuning <ChevronIcon dir="right" size={9} /></span>
-          <span className="mt-1 block text-[12.5px] text-ff-text2">Change how players are valued and how teams are ranked.</span>
+          <span className="mt-1 block text-12.5 text-ff-text2">Change how players are valued and how teams are ranked.</span>
         </button>
-        <button onClick={() => open('system')} className="border border-ff-line bg-ff-panel px-3 py-2.5 text-left hover:border-ff-line2">
+        <button onClick={() => open('system')} className="border border-ff-line bg-ff-panel px-3 py-2.5 text-start hover:border-ff-line2">
           <span className="ff-label flex items-center gap-1">Wiring <ChevronIcon dir="right" size={9} /></span>
-          <span className="mt-1 block text-[12.5px] text-ff-text2">Every input and model, and what feeds what.</span>
+          <span className="mt-1 block text-12.5 text-ff-text2">Every input and model, and what feeds what.</span>
         </button>
       </div>
     </>
@@ -359,18 +358,18 @@ export const SystemTab = ({ onSub }: { onSub: (s: string) => void }) => {
                         onClick={() => n.tab && onSub(n.tab)}
                         title={n.note}
                         className={cx(
-                          'block w-full border bg-ff-panel px-2.5 py-1.5 text-left transition-opacity',
+                          'block w-full border bg-ff-panel px-2.5 py-1.5 text-start transition-opacity',
                           hover === n.id ? 'border-ff-accent' : 'border-ff-line hover:border-ff-line2',
                           dim && 'opacity-30',
                           n.tab ? 'cursor-pointer' : 'cursor-default',
                         )}
                       >
                         <span className="flex items-baseline justify-between gap-2">
-                          <span className="truncate text-[12.5px] text-ff-text">{n.label}</span>
+                          <span className="truncate text-12.5 text-ff-text">{n.label}</span>
                           {n.tab && <ChevronIcon dir="right" size={10} className="self-center text-ff-muted" />}
                         </span>
-                        <span className="num block truncate text-[10.5px] text-ff-text2">{n.stat}</span>
-                        <span className="block truncate font-mono text-[9.5px] text-ff-muted lg:hidden">→ {feeds(n.id).join(', ') || 'shown'}</span>
+                        <span className="num block truncate text-10.5 text-ff-text2">{n.stat}</span>
+                        <span className="block truncate font-mono text-9.5 text-ff-muted lg:hidden">→ {feeds(n.id).join(', ') || 'shown'}</span>
                       </button>
                     )
                   })}
@@ -477,7 +476,7 @@ export const ForecastTab = () => {
       </Panel>
       <Panel title="Method · after ELWAY and 538 NFL Elo" pad={false}>
         {/* The rules run the full width; the text keeps its 90ch measure. */}
-        <Sentences className="[&>li]:pr-[max(0.75rem,calc(100%-90ch))]">
+        <Sentences measure>
           <li>
             <N>rating = projected best lineup × efficiency</N>, week by week, with injury odds and byes priced in.
           </li>
@@ -542,25 +541,25 @@ const LinesTracker = () => {
       {grade ? (
         <div className="space-y-1.5">
           {rows.map((r) => (
-            <div key={r.k} className="grid grid-cols-[150px_minmax(0,1fr)_56px] items-center gap-3 text-[12.5px]">
+            <div key={r.k} className="grid grid-cols-[150px_minmax(0,1fr)_56px] items-center gap-3 text-12.5">
               <span className="text-ff-text2">{r.k}</span>
-              <span className="h-[6px] bg-ff-sunken">
+              <span className="h-1.5 bg-ff-sunken">
                 <span className="block h-full bg-ff-s1" style={{ width: `${(r.v / worst) * 100}%` }} />
               </span>
-              <span className="num text-right text-ff-text">{r.v.toFixed(2)}</span>
+              <span className="num text-end text-ff-text">{r.v.toFixed(2)}</span>
             </div>
           ))}
-          <p className="pt-1 font-mono text-[10.5px] text-ff-muted">
+          <p className="pt-1 font-mono text-10.5 text-ff-muted">
             {grade.n} player-weeks · wk {grade.weeks.join(', ')} · filed in this browser before kickoff
           </p>
         </div>
       ) : (
-        <p className="text-[12.5px] leading-relaxed text-ff-text2">
+        <p className="text-12.5 leading-relaxed text-ff-text2">
           There&apos;s no free archive of old prop lines, so this browser keeps one: each load before kickoff files the lines and Sleeper&apos;s numbers, graded once the week is scored.{' '}
           {filed.length ? (
-            <span className="font-mono text-[11px] text-ff-muted">Filed so far: wk {filed.join(', ')}. First grade after those games finish.</span>
+            <span className="font-mono text-11 text-ff-muted">Filed so far: wk {filed.join(', ')}. First grade after those games finish.</span>
           ) : (
-            <span className="font-mono text-[11px] text-ff-muted">Nothing filed yet.</span>
+            <span className="font-mono text-11 text-ff-muted">Nothing filed yet.</span>
           )}
         </p>
       )}
@@ -595,7 +594,7 @@ export const BacktestTab = () => {
               sort: (r) => r.skill,
               render: (r) => (
                 <span className="inline-flex items-center justify-end gap-2">
-                  <span className="relative inline-block h-[6px] w-24 bg-ff-sunken">
+                  <span className="relative inline-block h-1.5 w-24 bg-ff-sunken">
                     <span className="absolute inset-y-0 left-1/2 w-px bg-ff-line2" />
                     <span className={cx('absolute inset-y-0', r.skill >= 0 ? 'bg-ff-pos' : 'bg-ff-neg')} style={{ left: r.skill >= 0 ? '50%' : `${50 - (Math.abs(r.skill) / maxSkill) * 50}%`, width: `${(Math.abs(r.skill) / maxSkill) * 50}%` }} />
                   </span>
@@ -608,7 +607,7 @@ export const BacktestTab = () => {
             { key: 'rel', label: 'Reliability', hideBelow: 'lg', render: (r) => (r.model === 'coin' ? null : <Reliability s={r} />) },
           ]}
         />
-        <div className="grid grid-cols-1 gap-4 border-t border-ff-line px-3 py-2.5 text-[12px] leading-relaxed text-ff-text2 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 border-t border-ff-line px-3 py-2.5 text-12 leading-relaxed text-ff-text2 lg:grid-cols-2">
           <p>
             Week <i>w</i> is predicted from weeks before <i>w</i> only. Projection models cover this season; results models also run on last. On the <N>{bt.commonN}</N> games
             all of them predicted:{' '}
@@ -663,7 +662,7 @@ export const BehaviorTab = () => {
                   <span className="text-ff-text">
                     {t.name}
                     {b.teams[t.rosterId].dormant && (
-                      <Badge tone="neg" title="Next to no roster moves, or none in weeks: the yes-odds count them as checked out" className="ml-1.5">
+                      <Badge tone="neg" title="Next to no roster moves, or none in weeks: the yes-odds count them as checked out" className="ms-1.5">
                         checked out
                       </Badge>
                     )}
@@ -678,7 +677,7 @@ export const BehaviorTab = () => {
                 sort: (t) => b.teams[t.rosterId].engagement,
                 render: (t) => (
                   <span className="inline-flex items-center gap-2">
-                    <span className="inline-block h-[6px] w-14 bg-ff-sunken">
+                    <span className="inline-block h-1.5 w-14 bg-ff-sunken">
                       <span className="block h-full bg-ff-s1" style={{ width: `${b.teams[t.rosterId].engagement * 100}%` }} />
                     </span>
                     {pct(b.teams[t.rosterId].engagement)}
@@ -691,7 +690,7 @@ export const BehaviorTab = () => {
                 label: 'Bought',
                 hideBelow: 'md',
                 render: (t) => (
-                  <span className="font-mono text-[11px] text-ff-text2">
+                  <span className="font-mono text-11 text-ff-text2">
                     {Object.entries(b.teams[t.rosterId].bought)
                       .map(([p, n]) => `${p}${n > 1 ? `×${n}` : ''}`)
                       .join(' ') || '–'}
@@ -703,12 +702,12 @@ export const BehaviorTab = () => {
         </Panel>
         <Panel title="Trade log" pad={false}>
           {b.trades.length === 0 ? (
-            <p className="px-3 py-6 text-center text-[12px] text-ff-muted">No trades yet. Yes-odds lean on engagement and consensus.</p>
+            <p className="px-3 py-6 text-center text-12 text-ff-muted">No trades yet. Yes-odds lean on engagement and consensus.</p>
           ) : (
             <div className="ff-scroll max-h-[420px] overflow-auto">
               {b.trades.map((t, i) => (
-                <div key={i} className="border-b border-ff-line/60 px-3 py-2 text-[12px] last:border-0">
-                  <div className="flex items-center gap-2 font-mono text-[10.5px] text-ff-muted">
+                <div key={i} className="border-b border-ff-line/60 px-3 py-2 text-12 last:border-0">
+                  <div className="flex items-center gap-2 font-mono text-10.5 text-ff-muted">
                     <span>
                       {t.season} wk {t.week}
                     </span>
@@ -730,7 +729,7 @@ export const BehaviorTab = () => {
         </Panel>
       </div>
       <Panel title="Yes-odds weights · judgement, not fit">
-        <div className="grid grid-cols-1 gap-x-6 gap-y-1 font-mono text-[11.5px] text-ff-text2 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-x-6 gap-y-1 font-mono text-11.5 text-ff-text2 sm:grid-cols-2">
           {[
             ['their lineup gain', `+${f2(ACCEPT.gain.per)} per pt/wk, cap ${ACCEPT.gain.max}`],
             ['their lineup loss', `−${f2(ACCEPT.loss.per)} per pt/wk, cap ${ACCEPT.loss.max}`],
@@ -747,23 +746,23 @@ export const BehaviorTab = () => {
           ].map(([k, v]) => (
             <div key={k} className="flex justify-between gap-3 border-b border-dotted border-ff-line py-1">
               <span className="text-ff-muted">{k}</span>
-              <span className="text-right">{v}</span>
+              <span className="text-end">{v}</span>
             </div>
           ))}
         </div>
         {/* How the index is said everywhere: the band's word in its colour. */}
-        <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[12px]">
+        <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-12">
           {ODDS_SCALE.map((b, i) => (
             <span key={b.band} className="whitespace-nowrap">
               <OddsWord index={b.min} title={null} />
-              <span className="num ml-1 text-ff-muted">
+              <span className="num ms-1 text-ff-muted">
                 {b.min}
                 {i < ODDS_SCALE.length - 1 ? `–${ODDS_SCALE[i + 1].min - 1}` : '+'}
               </span>
             </span>
           ))}
         </div>
-        <p className="mt-2 text-[12px] leading-relaxed text-ff-text2">
+        <p className="mt-2 text-12 leading-relaxed text-ff-text2">
           One league has too few trades to fit, so these are set by hand and kept small, and tuned so the words above mean what they say on the offers the app makes. The index sorts offers; every card says it as a word. Consensus weighs heavily because managers judge offers by public rankings.
         </p>
       </Panel>

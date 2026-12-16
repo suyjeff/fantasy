@@ -6,10 +6,9 @@ import PowerRecap from './PowerRecap'
 import { ModelAct, RankAct, rankSchedule, useBox, type RankPhase } from './RevealActs'
 import { Crown } from './RevealBanner'
 import { ShareButton } from './RevealShare'
-import SwipeSheet, { type SwipeSheetHandle } from './SwipeSheet'
-import { lockScroll } from './scrollLock'
-import { byKeyboard, cx, motionMs, reducedMotion, usePhone } from './ui'
-import { ChevronIcon, ReloadIcon } from './icons'
+import SwipeSheet, { type SwipeSheetHandle } from './ds/SwipeSheet'
+import { lockScroll } from './ds/scrollLock'
+import { byKeyboard, cx, motionMs, reducedMotion, usePhone, ChevronIcon, ReloadIcon } from './ds'
 import { revealCue, type RevealApi, type RevealSource } from './useReveal'
 import { feedback } from '../lib/feedback'
 
@@ -53,7 +52,7 @@ const Pipeline = ({ step }: { step: number }) => {
               <span key={s} className={cx('h-1.5 w-4 transition-colors', i < step ? 'bg-ff-text2/60' : i === step ? 'bg-ff-accent' : 'bg-ff-line2')} />
             ))}
           </span>
-          <span className="min-w-0 truncate font-mono text-[10.5px] uppercase tracking-[0.1em] text-ff-text2">
+          <span className="min-w-0 truncate font-mono text-10.5 uppercase tracking-[0.1em] text-ff-text2">
             <span className="sr-only">
               Step {step + 1} of {STEPS.length}:{' '}
             </span>
@@ -64,10 +63,10 @@ const Pipeline = ({ step }: { step: number }) => {
         <ol className="flex items-center">
           {STEPS.map((s, i) => (
             <li key={s} className="flex items-center" aria-current={i === step ? 'step' : undefined}>
-              {i > 0 && <span aria-hidden className={cx('h-px w-6 transition-colors', i <= step ? 'bg-ff-accent' : 'bg-ff-line2')} />}
+              {i > 0 && <span aria-hidden className={cx('h-px w-6 shrink-0 transition-colors', i <= step ? 'bg-ff-accent' : 'bg-ff-line2')} />}
               <span
                 className={cx(
-                  'border px-1.5 font-mono text-[10px] uppercase leading-[18px] tracking-[0.1em] transition-colors',
+                  'border px-1.5 font-mono text-10 uppercase leading-18 tracking-[0.1em] transition-colors',
                   i === step ? 'border-ff-accent bg-ff-accent/10 text-ff-accent' : i < step ? 'border-ff-line2 text-ff-text2' : 'border-ff-line text-ff-muted/70',
                 )}
               >
@@ -78,7 +77,7 @@ const Pipeline = ({ step }: { step: number }) => {
         </ol>
       )}
       <span className="flex-1" />
-      {(!box || box.w >= 420) && <span className="shrink-0 font-mono text-[10px] text-ff-muted">{coarse ? 'tap to skip' : 'click or space to skip'}</span>}
+      {(!box || box.w >= 420) && <span className="shrink-0 font-mono text-10 text-ff-muted">{coarse ? 'tap to skip' : 'click or space to skip'}</span>}
     </footer>
   )
 }
@@ -289,19 +288,19 @@ export const PowerReveal = ({ source, run, asked = false, onClose }: { source: R
     mine ? ` You are No. ${mine.rankAfter}, ${mine.move > 0 ? `up ${mine.move}` : mine.move < 0 ? `down ${-mine.move}` : 'unchanged'} from last week.` : ''
   }`
   const header = (
-    <header className="relative flex h-11 shrink-0 items-center gap-2.5 border-b border-ff-line pl-3 pr-1.5">
-      <span aria-hidden className="absolute inset-x-0 top-0 h-[2px]" style={{ background: 'linear-gradient(90deg, var(--ff-rv-a), var(--ff-rv-b))' }} />
+    <header className="relative flex h-11 shrink-0 items-center gap-2.5 border-b border-ff-line ps-3 pe-1.5">
+      <span aria-hidden className="absolute inset-x-0 top-0 h-0.5" style={{ background: 'linear-gradient(90deg, var(--ff-rv-a), var(--ff-rv-b))' }} />
       <Crown size={18} />
       <h2 id="ff-reveal-title" className="ff-label shrink-0 whitespace-nowrap !text-ff-text">
         Power rank
       </h2>
-      <span className="num shrink-0 whitespace-nowrap text-[11px] text-ff-muted">wk {recap.week}</span>
+      <span className="num shrink-0 whitespace-nowrap text-11 text-ff-muted">wk {recap.week}</span>
       <p id="ff-reveal-summary" className="sr-only">
         {summary}
       </p>
       <span className="flex-1" />
       {intro ? (
-        <button type="button" onClick={skip} className="h-ctl-md shrink-0 whitespace-nowrap px-2.5 font-mono text-[11px] uppercase tracking-[0.08em] text-ff-text2 hover:bg-ff-raised hover:text-ff-text">
+        <button type="button" onClick={skip} className="h-ctl-md shrink-0 whitespace-nowrap px-2.5 font-mono text-11 uppercase tracking-[0.08em] text-ff-text2 hover:bg-ff-raised hover:text-ff-text">
           <span className="inline-flex items-center gap-1">
             Skip
             <ChevronIcon dir="right" />
@@ -311,14 +310,14 @@ export const PowerReveal = ({ source, run, asked = false, onClose }: { source: R
         <>
           {/* On a single-column layout the share sits here; on a wide screen it heads the ranking column. */}
           {stack && <ShareButton recap={recap} icon />}
-          <button type="button" onClick={replay} className="inline-flex h-ctl-md shrink-0 items-center justify-center gap-1.5 whitespace-nowrap px-2.5 font-mono text-[11px] uppercase tracking-[0.08em] text-ff-text2 hover:bg-ff-raised hover:text-ff-text max-[399px]:w-10 max-[399px]:px-0" title="Play the reveal again" aria-label="Replay">
+          <button type="button" onClick={replay} className="inline-flex h-ctl-md shrink-0 items-center justify-center gap-1.5 whitespace-nowrap px-2.5 font-mono text-11 uppercase tracking-[0.08em] text-ff-text2 hover:bg-ff-raised hover:text-ff-text max-[399px]:w-10 max-[399px]:px-0" title="Play the reveal again" aria-label="Replay">
             <ReloadIcon size={13} />
             <span className="max-[399px]:sr-only">Replay</span>
           </button>
         </>
       )}
       {/* Set like Skip and Replay beside it; the name starts with the word on it, so voice control can say what it sees. */}
-      <button type="button" onClick={close} className="h-ctl-md shrink-0 whitespace-nowrap px-2.5 font-mono text-[11px] uppercase tracking-[0.08em] text-ff-muted hover:bg-ff-raised hover:text-ff-text" aria-label={phone ? 'Done' : 'Esc, close'}>
+      <button type="button" onClick={close} className="h-ctl-md shrink-0 whitespace-nowrap px-2.5 font-mono text-11 uppercase tracking-[0.08em] text-ff-muted hover:bg-ff-raised hover:text-ff-text" aria-label={phone ? 'Done' : 'Esc, close'}>
         {phone ? 'Done' : 'ESC'}
       </button>
     </header>

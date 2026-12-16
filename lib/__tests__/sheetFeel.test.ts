@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 const h = vi.hoisted(() => ({ mid: true, ticks: 0 }))
 vi.mock('../../lib/haptics', () => ({ haptic: { midGesture: () => h.mid, tick: () => (h.ticks++, true) } }))
 
-import { opensOnRelease, sheetFeel, trailSpeed } from '../../components/sheetFeel'
+import { opensOnRelease, sheetFeel, trailSpeed } from '../../components/ds/sheetFeel'
 
 // A sheet 600px tall: `pos` px toward open, shown = pos / 600.
 const H = 600

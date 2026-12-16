@@ -1,5 +1,5 @@
 import React from 'react'
-import { cx } from './ui'
+import { cx } from './cx'
 
 // The app's few icons, drawn on a 14px grid in the house's technical style: 1px hairlines, square ends, crisp
 // edges, no fills but for the one mark that carries state. They take the colour of the text around them.

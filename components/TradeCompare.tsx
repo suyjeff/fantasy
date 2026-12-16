@@ -10,12 +10,26 @@ import { useTradeDock } from './TradeDock'
 import { acceptOf, headline, useDealReader } from './dealRead'
 import { useLeverages, useTradeSides } from './TradeCard'
 import PlayerName from './PlayerName'
-import { Disclosure } from './Disclosure'
-import { Footnote } from './Footnote'
-import { BuildIcon, ChevronIcon, TradeIcon } from './icons'
+import {
+  Disclosure,
+  Footnote,
+  BuildIcon,
+  ChevronIcon,
+  TradeIcon,
+  Avatar,
+  Button,
+  Chip,
+  OddsWord,
+  PlayerAvatar,
+  cx,
+  fmt,
+  fmtSigned,
+  isOut,
+  pct,
+  usePhone,
+} from './ds'
 import { SlotKey, useCompare } from './useCompare'
 import { ShareTradeButton } from './TradeShareButton'
-import { Avatar, Button, Chip, OddsWord, PlayerAvatar, cx, fmt, fmtSigned, isOut, pct, usePhone } from './ui'
 import { injuryLabel, injuryShort } from '../lib/labels'
 
 // The Compare tab: up to four trades side by side, to answer "which of these should I make?". A sentence first (the
@@ -129,7 +143,7 @@ const useStarterChanges = () => {
 
 /** The mark on a row's best value: a word as well as the wash, so it never rests on colour alone. */
 const Best = ({ word = 'best' }: { word?: string }) => (
-  <span className="ml-1.5 inline-flex items-center gap-0.5 border border-ff-pos/35 px-1 align-[2px] font-mono text-[9.5px] uppercase leading-[15px] tracking-[0.04em] text-ff-pos">
+  <span className="ms-1.5 inline-flex items-center gap-0.5 border border-ff-pos/35 px-1 align-[2px] font-mono text-9.5 uppercase leading-15 tracking-[0.04em] text-ff-pos">
     <span aria-hidden>▲</span>
     {word}
   </span>
@@ -138,25 +152,25 @@ const Best = ({ word = 'best' }: { word?: string }) => (
 /** Shown where a figure is still coming: the same size as the figure, so nothing moves when it lands. */
 const Wait = ({ sub }: { sub: string }) => (
   <>
-    <span className="num block text-[18px] leading-6 text-ff-muted">···</span>
-    <span className="block font-mono text-[10.5px] text-ff-muted">{sub}</span>
+    <span className="num block text-18 leading-6 text-ff-muted">···</span>
+    <span className="block font-mono text-10.5 text-ff-muted">{sub}</span>
   </>
 )
 const Dash = ({ sub }: { sub: string }) => (
   <>
-    <span className="num block text-[18px] leading-6 text-ff-muted">–</span>
-    <span className="block font-mono text-[10.5px] text-ff-muted">{sub}</span>
+    <span className="num block text-18 leading-6 text-ff-muted">–</span>
+    <span className="block font-mono text-10.5 text-ff-muted">{sub}</span>
   </>
 )
 
 const Figure = ({ value, unit, tone = 'neutral', sub, best }: { value: string; unit?: string; tone?: Tone; sub?: ReactNode; best?: string | null }) => (
   <>
     <span className="block whitespace-nowrap leading-6">
-      <span className={cx('num text-[18px] font-medium', TEXT[tone])}>{value}</span>
-      {unit && <span className={cx('font-mono text-[10.5px] text-ff-muted', unit.startsWith('/') ? 'ml-0.5' : 'ml-1')}>{unit}</span>}
+      <span className={cx('num text-18 font-medium', TEXT[tone])}>{value}</span>
+      {unit && <span className={cx('font-mono text-10.5 text-ff-muted', unit.startsWith('/') ? 'ms-0.5' : 'ms-1')}>{unit}</span>}
       {best && <Best word={best} />}
     </span>
-    {sub != null && <span className="block font-mono text-[10.5px] text-ff-muted">{sub}</span>}
+    {sub != null && <span className="block font-mono text-10.5 text-ff-muted">{sub}</span>}
   </>
 )
 
@@ -168,7 +182,7 @@ const IconBtn = ({ label, onClick, children, disabled, danger }: { label: string
     aria-label={label}
     title={label}
     className={cx(
-      'transition-colors flex h-ctl-md min-w-0 flex-1 items-center justify-center border border-ff-line text-[13px] text-ff-text2 hover:bg-ff-raised hover:text-ff-text disabled:pointer-events-none disabled:opacity-35',
+      'transition-colors flex h-ctl-md min-w-0 flex-1 items-center justify-center border border-ff-line text-13 text-ff-text2 hover:bg-ff-raised hover:text-ff-text disabled:pointer-events-none disabled:opacity-35',
       danger && 'hover:!text-ff-neg',
     )}
   >
@@ -275,7 +289,7 @@ const LineupChart = ({ series, playoffWeeks }: { series: Series[]; playoffWeeks:
         {band.length > 0 && (
           <g>
             <rect x={bandFrom} y={pad.t} width={Math.max(0, pad.l + iw + (weeks.length > 1 ? iw / (weeks.length - 1) / 2 : 0) - bandFrom)} height={ih} className="fill-ff-text/[0.04]" />
-            <text x={bandFrom + 4} y={pad.t - 4} className="fill-ff-muted font-mono text-[9.5px]">
+            <text x={bandFrom + 4} y={pad.t - 4} className="fill-ff-muted font-mono text-9.5">
               playoffs
             </text>
           </g>
@@ -283,14 +297,14 @@ const LineupChart = ({ series, playoffWeeks }: { series: Series[]; playoffWeeks:
         {ticks.map((t) => (
           <g key={t}>
             <line x1={pad.l} x2={pad.l + iw} y1={y(t)} y2={y(t)} className={t === 0 ? 'stroke-ff-text2/40' : 'stroke-ff-line'} strokeWidth={1} />
-            <text x={pad.l - 6} y={y(t) + 3} textAnchor="end" className="fill-ff-muted font-mono text-[9.5px]">
+            <text x={pad.l - 6} y={y(t) + 3} textAnchor="end" className="fill-ff-muted font-mono text-9.5">
               {t === 0 ? '0' : fmtSigned(t, Number.isInteger(step) ? 0 : 1)}
             </text>
           </g>
         ))}
         {weeks.map((wk, i) =>
           weeks.length <= 10 || i % 2 === 0 || i === weeks.length - 1 ? (
-            <text key={wk} x={x(i)} y={H - 6} textAnchor="middle" className="fill-ff-muted font-mono text-[9.5px]">
+            <text key={wk} x={x(i)} y={H - 6} textAnchor="middle" className="fill-ff-muted font-mono text-9.5">
               {i === 0 ? `wk ${wk}` : wk}
             </text>
           ) : null,
@@ -313,7 +327,7 @@ const LineupChart = ({ series, playoffWeeks }: { series: Series[]; playoffWeeks:
               />
               {last && <circle cx={last[0]} cy={y(last[1])} r={4} fill={ink(s.slot)} className="stroke-ff-panel" strokeWidth={2} />}
               {last && end && (
-                <text x={last[0] + 8} y={end.yy + 3.5} className="fill-ff-text2 font-mono text-[10.5px] font-medium">
+                <text x={last[0] + 8} y={end.yy + 3.5} className="fill-ff-text2 font-mono text-10.5 font-medium">
                   {s.letter}
                 </text>
               )}
@@ -331,7 +345,7 @@ const LineupChart = ({ series, playoffWeeks }: { series: Series[]; playoffWeeks:
             right: flip ? w - x(hover!) + 10 : undefined,
           }}
         >
-          <div className="mb-1 font-mono text-[10px] uppercase tracking-[0.06em] text-ff-muted">
+          <div className="mb-1 font-mono text-10 uppercase tracking-[0.06em] text-ff-muted">
             Week {hw}
             {playoffWeeks.includes(hw) && ' · playoffs'}
           </div>
@@ -340,8 +354,8 @@ const LineupChart = ({ series, playoffWeeks }: { series: Series[]; playoffWeeks:
             return (
               <div key={s.key} className="flex items-center gap-2 py-px">
                 <LineKey slot={s.slot} />
-                <span className={cx('num w-12 text-[12.5px] font-medium', v == null ? 'text-ff-muted' : TEXT[toneOf(v)])}>{v == null ? '–' : fmtSigned(v, 1)}</span>
-                <span className="font-mono text-[10.5px] text-ff-text2">Trade {s.letter}</span>
+                <span className={cx('num w-12 text-12.5 font-medium', v == null ? 'text-ff-muted' : TEXT[toneOf(v)])}>{v == null ? '–' : fmtSigned(v, 1)}</span>
+                <span className="font-mono text-10.5 text-ff-text2">Trade {s.letter}</span>
               </div>
             )
           })}
@@ -491,11 +505,11 @@ const CompareView = ({ onSuggested }: { onSuggested: () => void }) => {
   if (!items.length)
     return (
       <div className="border border-dashed border-ff-line2 px-4 py-10 text-center">
-        <span aria-hidden className="mx-auto mb-3 flex h-10 w-10 items-center justify-center border border-ff-line2 text-ff-muted">
+        <span aria-hidden className="mx-auto mb-3 flex size-10 items-center justify-center border border-ff-line2 text-ff-muted">
           <TradeIcon size={16} />
         </span>
-        <p className="text-[14px] font-medium text-ff-text">Compare trades side by side</p>
-        <p className="mx-auto mt-1 max-w-[440px] text-[13px] leading-relaxed text-ff-muted">
+        <p className="text-14 font-medium text-ff-text">Compare trades side by side</p>
+        <p className="mx-auto mt-1 max-w-[440px] text-13 leading-relaxed text-ff-muted">
           Line up to four trades and see which to send. Add one with{' '}
           <span className="text-ff-text2">Compare</span> in the builder or on a suggested trade.
         </p>
@@ -534,31 +548,31 @@ const CompareView = ({ onSuggested }: { onSuggested: () => void }) => {
         <li key={id} className="flex min-w-0 items-center gap-2 py-0.5">
           <PlayerAvatar id={id} player={p} size={22} className="opacity-60" />
           <span className="min-w-0 leading-tight">
-            <span className="block truncate text-[13px] text-ff-text2 line-through decoration-ff-warn">{p?.name ?? id}</span>
-            <span className="block truncate font-mono text-[10.5px] text-ff-warn">now {owner == null ? 'a free agent' : nameOf(owner)}</span>
+            <span className="block truncate text-13 text-ff-text2 line-through decoration-ff-warn">{p?.name ?? id}</span>
+            <span className="block truncate font-mono text-10.5 text-ff-warn">now {owner == null ? 'a free agent' : nameOf(owner)}</span>
           </span>
         </li>
       )
     return (
       <li key={id} className="min-w-0 py-0.5">
-        <PlayerName player={p} id={id} size={22} className="text-[12.5px]" sub={`${fmt(analysis.horizon.perWeek[id])}/wk`} />
+        <PlayerName player={p} id={id} size={22} className="text-12.5" sub={`${fmt(analysis.horizon.perWeek[id])}/wk`} />
       </li>
     )
   }
   const faabLine = (dollars: number, dir: 'out' | 'in') =>
     dollars > 0 && (
-      <li className="flex items-center gap-2 py-0.5 text-[12.5px] text-ff-text">
-        <span aria-hidden className="flex h-[22px] w-[22px] shrink-0 items-center justify-center border border-ff-line2 bg-ff-sunken font-mono text-[11px] text-ff-text2">
+      <li className="flex items-center gap-2 py-0.5 text-12.5 text-ff-text">
+        <span aria-hidden className="flex size-[22px] shrink-0 items-center justify-center border border-ff-line2 bg-ff-sunken font-mono text-11 text-ff-text2">
           $
         </span>
         <span className="num">${dollars}</span>
-        <span className="font-mono text-[10.5px] text-ff-muted">FAAB {dir === 'out' ? 'out' : 'in'}</span>
+        <span className="font-mono text-10.5 text-ff-muted">FAAB {dir === 'out' ? 'out' : 'in'}</span>
       </li>
     )
   const flow = (col: Col, dir: 'send' | 'get') => {
     const moves = col.item.deal.moves.filter((m) => (dir === 'send' ? m.from === me : m.to === me))
     const dollars = col.item.deal.faab.reduce((a, x) => a + (dir === 'send' ? (x.from === me ? x.dollars : 0) : x.to === me ? x.dollars : 0), 0)
-    if (!moves.length && !dollars) return <span className="text-[12px] text-ff-muted">Nothing</span>
+    if (!moves.length && !dollars) return <span className="text-12 text-ff-muted">Nothing</span>
     return (
       <ul className="min-w-0">
         {moves.map((m) => playerLine(m.player, col.stale.includes(m) && !(rosters[m.from] ?? []).includes(m.player)))}
@@ -569,7 +583,7 @@ const CompareView = ({ onSuggested }: { onSuggested: () => void }) => {
   const flags = (col: Col) => {
     if (col.out)
       return (
-        <p className="text-[12px] leading-snug text-ff-warn">
+        <p className="text-12 leading-snug text-ff-warn">
           {!col.stale.length
             ? 'It pays more FAAB than is left to pay with.'
             : `${col.stale.length === 1 ? `${data.players[col.stale[0].player]?.name ?? 'A player'} has moved` : `${col.stale.length} players have moved`} since you added it.`}
@@ -616,11 +630,11 @@ const CompareView = ({ onSuggested }: { onSuggested: () => void }) => {
         title: 'Players you’d drop to stay under the roster limit',
       })
     for (const s of col.read?.sides ?? []) for (const p of s.problems) out.push({ text: p, tone: 'neg' })
-    if (!out.length) return <span className="text-[12px] text-ff-muted">None</span>
+    if (!out.length) return <span className="text-12 text-ff-muted">None</span>
     return (
       <div className="flex flex-wrap gap-1">
         {out.map((f) => (
-          <Chip key={f.text} tone={f.tone} title={f.title} className="!text-[11px]">
+          <Chip key={f.text} tone={f.tone} title={f.title} className="!text-11">
             {f.text}
           </Chip>
         ))}
@@ -715,11 +729,11 @@ const CompareView = ({ onSuggested }: { onSuggested: () => void }) => {
           <>
             {/* The chance in words, as on the trade cards; with more than one other team, that every one says yes. */}
             <span className="block whitespace-nowrap leading-6">
-              <OddsWord index={Math.round(col.odds * 100)} className="text-[16px]" />
+              <OddsWord index={Math.round(col.odds * 100)} className="text-16" />
               {best.odds.includes(i) && <Best word="likeliest" />}
             </span>
-            {!(col.two && a[0]) && <span className="block font-mono text-[10.5px] text-ff-muted">all {a.length} teams</span>}
-            {why && <span className="mt-0.5 block text-[11px] leading-snug text-ff-text2">{why}</span>}
+            {!(col.two && a[0]) && <span className="block font-mono text-10.5 text-ff-muted">all {a.length} teams</span>}
+            {why && <span className="mt-0.5 block text-11 leading-snug text-ff-text2">{why}</span>}
           </>
         )
       },
@@ -729,13 +743,13 @@ const CompareView = ({ onSuggested }: { onSuggested: () => void }) => {
       label: 'Your starters',
       hint: 'Who joins and leaves your best lineup in an avg week',
       cell: (col) => {
-        if (col.out) return <span className="text-[12px] text-ff-muted">–</span>
-        if (!col.mine) return <span className="text-[12px] text-ff-muted">–</span>
+        if (col.out) return <span className="text-12 text-ff-muted">–</span>
+        if (!col.mine) return <span className="text-12 text-ff-muted">–</span>
         const ch = starters(col.item.deal, col.mine)
-        if (!ch.length) return <span className="text-[12px] text-ff-muted">No change</span>
+        if (!ch.length) return <span className="text-12 text-ff-muted">No change</span>
         const nm = (id?: string) => (id ? (data.players[id]?.name ?? id) : '')
         return (
-          <ul className="space-y-0.5 text-[12px] leading-snug">
+          <ul className="space-y-0.5 text-12 leading-snug">
             {ch.map((x, k) => (
               <li key={k} className="flex min-w-0 items-baseline gap-1.5">
                 <span aria-hidden className={cx('w-2.5 shrink-0 text-center font-mono', x.kind === 'in' || x.kind === 'filled' ? 'text-ff-pos' : x.kind === 'bench' ? 'text-ff-muted' : 'text-ff-neg')}>
@@ -746,7 +760,7 @@ const CompareView = ({ onSuggested }: { onSuggested: () => void }) => {
                   <span className="sr-only">{x.kind === 'in' ? ' starts' : x.kind === 'out' ? ' leaves the lineup' : x.kind === 'bench' ? ' to your bench' : ''}</span>
                 </span>
                 {x.id && (
-                  <span className="ml-auto shrink-0 font-mono text-[10px] text-ff-muted" title={x.wire ? `His ${x.slot} spot goes to a waiver pickup` : undefined}>
+                  <span className="ms-auto shrink-0 font-mono text-10 text-ff-muted" title={x.wire ? `His ${x.slot} spot goes to a waiver pickup` : undefined}>
                     {x.kind === 'bench' ? 'bench' : x.wire ? `${x.slot}→FA` : x.slot}
                   </span>
                 )}
@@ -774,19 +788,19 @@ const CompareView = ({ onSuggested }: { onSuggested: () => void }) => {
     return (
       <div className="flex min-w-0 flex-col gap-1.5">
         <div className="flex min-w-0 items-start gap-2">
-          <span className="flex h-6 shrink-0 items-center gap-1.5 border border-ff-line2 px-1.5 font-mono text-[11.5px] font-medium text-ff-text">
+          <span className="flex h-6 shrink-0 items-center gap-1.5 border border-ff-line2 px-1.5 font-mono text-11.5 font-medium text-ff-text">
             <SlotKey slot={col.item.slot} />
             {col.letter}
           </span>
-          <span className="min-w-0 pt-[3px] text-[13px] font-medium leading-snug text-ff-text">{getsOf(col)}</span>
+          <span className="min-w-0 pt-[3px] text-13 font-medium leading-snug text-ff-text">{getsOf(col)}</span>
         </div>
-        <div className="flex min-w-0 items-center gap-1.5 text-[12px] leading-snug text-ff-text2">
+        <div className="flex min-w-0 items-center gap-1.5 text-12 leading-snug text-ff-text2">
           {!many && <Avatar src={analysis.teamById[col.partners[0]]?.avatar ?? null} name={nameOf(col.partners[0])} size={16} />}
           <span className="min-w-0 [overflow-wrap:anywhere]">with {col.partners.map(nameOf).join(' + ')}</span>
         </div>
-        <div className="flex min-w-0 flex-wrap items-center gap-1.5 font-mono text-[10.5px] text-ff-muted">
+        <div className="flex min-w-0 flex-wrap items-center gap-1.5 font-mono text-10.5 text-ff-muted">
           <span>{many ? `${col.item.deal.teams.length}-team, ${moves.length} players` : `${out}-for-${back}`}</span>
-          {col.out && <span className="border border-ff-warn/40 bg-ff-warn/10 px-1 leading-[16px] text-ff-warn">out of date</span>}
+          {col.out && <span className="border border-ff-warn/40 bg-ff-warn/10 px-1 leading-16 text-ff-warn">out of date</span>}
           {best.lineup.includes(i) && best.odds.includes(i) && <span className="text-ff-pos">top pick</span>}
         </div>
       </div>
@@ -822,7 +836,7 @@ const CompareView = ({ onSuggested }: { onSuggested: () => void }) => {
   )
 
   const labelCell = (key: string, label: ReactNode, hint?: string) => (
-    <div key={`l-${key}`} role="rowheader" title={hint} className="sticky left-0 z-[2] bg-ff-sunken px-2 py-2.5 md:px-3">
+    <div key={`l-${key}`} role="rowheader" title={hint} className="sticky start-0 z-[2] bg-ff-sunken px-2 py-2.5 md:px-3">
       <span className="ff-label block !leading-[1.35] [overflow-wrap:anywhere]">{label}</span>
     </div>
   )
@@ -856,7 +870,7 @@ const CompareView = ({ onSuggested }: { onSuggested: () => void }) => {
       style={{ gridColumn: i + 2, gridRow: `${k + 2} / span ${rows.length - k}` }}
     >
       <p className="ff-label !text-ff-warn">Out of date</p>
-      <ul className="mt-1.5 space-y-1 text-[12.5px] leading-snug text-ff-text">
+      <ul className="mt-1.5 space-y-1 text-12.5 leading-snug text-ff-text">
         {col.stale.map((m) => {
           const owner = analysis.rosteredBy[m.player]
           const who = data.players[m.player]?.name ?? 'A player'
@@ -875,7 +889,7 @@ const CompareView = ({ onSuggested }: { onSuggested: () => void }) => {
           </li>
         ))}
       </ul>
-      <p className="mt-2 text-[12px] leading-snug text-ff-muted">No numbers until it&apos;s fixed. Open it in the builder, or remove it.</p>
+      <p className="mt-2 text-12 leading-snug text-ff-muted">No numbers until it&apos;s fixed. Open it in the builder, or remove it.</p>
     </div>
   )
 
@@ -893,7 +907,7 @@ const CompareView = ({ onSuggested }: { onSuggested: () => void }) => {
     <div className="ff-stack">
       <section aria-label="Verdict" className="flex items-start gap-3 border border-ff-line bg-ff-panel px-3 py-2.5 md:px-4">
         <span className="ff-label mt-[3px] shrink-0">Verdict</span>
-        <p aria-live="polite" className="min-w-0 text-[13.5px] leading-snug text-ff-text">
+        <p aria-live="polite" className="min-w-0 text-13.5 leading-snug text-ff-text">
           {verdict}
         </p>
       </section>
@@ -904,16 +918,16 @@ const CompareView = ({ onSuggested }: { onSuggested: () => void }) => {
             <div className="ff-fade-in overflow-hidden border border-ff-line bg-ff-line shadow-[0_8px_18px_-10px_rgba(0,0,0,0.45)]">
               <div ref={cloneRow} className="grid gap-px" style={{ gridTemplateColumns: template }}>
                 <div ref={cloneLabel} className="relative z-[1] flex items-center bg-ff-sunken px-2.5 md:px-3">
-                  <span className="font-mono text-[10px] text-ff-muted">{n} of 4</span>
+                  <span className="font-mono text-10 text-ff-muted">{n} of 4</span>
                 </div>
                 {cols.map((col) => (
                   <div key={col.item.id} className="relative flex h-9 min-w-0 items-center gap-2 bg-ff-panel px-2.5 md:px-3">
-                    <span className="absolute inset-x-0 top-0 h-[2px]" style={{ background: ink(col.item.slot) }} />
-                    <span className="flex shrink-0 items-center gap-1.5 font-mono text-[11.5px] font-medium text-ff-text">
+                    <span className="absolute inset-x-0 top-0 h-0.5" style={{ background: ink(col.item.slot) }} />
+                    <span className="flex shrink-0 items-center gap-1.5 font-mono text-11.5 font-medium text-ff-text">
                       <SlotKey slot={col.item.slot} />
                       {col.letter}
                     </span>
-                    <span className="min-w-0 truncate text-[12.5px] text-ff-text2" title={getsOf(col)}>
+                    <span className="min-w-0 truncate text-12.5 text-ff-text2" title={getsOf(col)}>
                       {getsOf(col)}
                     </span>
                   </div>
@@ -926,12 +940,12 @@ const CompareView = ({ onSuggested }: { onSuggested: () => void }) => {
         <div ref={scroller} className={cx('ff-scroll ff-scroll-x border border-ff-line', n > 2 && 'max-md:snap-x max-md:snap-proximity')} style={{ scrollPaddingInlineStart: 'var(--lab)' }}>
           <div role="table" aria-label="Trades compared" className="grid gap-px bg-ff-line" style={{ gridTemplateColumns: template }}>
             <div role="row" className="contents">
-              <div ref={headCell} role="columnheader" className="sticky left-0 z-[2] flex items-end bg-ff-sunken px-2.5 py-2.5 md:px-3">
-                <span className="font-mono text-[10px] text-ff-muted">{n} of 4</span>
+              <div ref={headCell} role="columnheader" className="sticky start-0 z-[2] flex items-end bg-ff-sunken px-2.5 py-2.5 md:px-3">
+                <span className="font-mono text-10 text-ff-muted">{n} of 4</span>
               </div>
               {cols.map((col, i) => (
                 <div key={`h-${col.item.id}`} role="columnheader" className="relative min-w-0 snap-start bg-ff-panel px-2 py-2.5 md:px-3">
-                  <span aria-hidden className="absolute inset-x-0 top-0 h-[2px]" style={{ background: ink(col.item.slot) }} />
+                  <span aria-hidden className="absolute inset-x-0 top-0 h-0.5" style={{ background: ink(col.item.slot) }} />
                   {head(col, i)}
                 </div>
               ))}
@@ -943,10 +957,10 @@ const CompareView = ({ onSuggested }: { onSuggested: () => void }) => {
                     gridColumn: n + 2,
                   }}
                 >
-                  <span aria-hidden className="flex h-9 w-9 items-center justify-center border border-dashed border-ff-line2 text-ff-muted">
+                  <span aria-hidden className="flex size-9 items-center justify-center border border-dashed border-ff-line2 text-ff-muted">
                     +
                   </span>
-                  <p className="max-w-[200px] text-[12.5px] leading-snug text-ff-muted">Add a trade from the builder or a suggested trade.</p>
+                  <p className="max-w-[200px] text-12.5 leading-snug text-ff-muted">Add a trade from the builder or a suggested trade.</p>
                   <div className="flex flex-col gap-1.5">
                     {dock && (
                       <Button size="sm" onClick={() => dock.open()}>
@@ -980,7 +994,7 @@ const CompareView = ({ onSuggested }: { onSuggested: () => void }) => {
 
       {phone && n < 4 && (
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-[12.5px] text-ff-muted">Add another:</span>
+          <span className="text-12.5 text-ff-muted">Add another:</span>
           {dock && (
             <Button size="sm" onClick={() => dock.open()}>
               <TradeIcon size={12} />
@@ -1002,7 +1016,7 @@ const CompareView = ({ onSuggested }: { onSuggested: () => void }) => {
             {/* The legend: always there, so no trade is told apart by colour alone. A line key, as the marks are lines. */}
             <ul className="flex flex-wrap gap-x-3 gap-y-1" aria-label="Legend">
               {series.map((s) => (
-                <li key={s.key} className="flex min-w-0 items-center gap-1.5 text-[11.5px] text-ff-text2">
+                <li key={s.key} className="flex min-w-0 items-center gap-1.5 text-11.5 text-ff-text2">
                   <LineKey slot={s.slot} />
                   <span className="font-mono font-medium text-ff-text">{s.letter}</span>
                   <span className="min-w-0">{s.name}</span>
@@ -1015,12 +1029,12 @@ const CompareView = ({ onSuggested }: { onSuggested: () => void }) => {
           </div>
           <Disclosure inset summary="As a table" className="px-3 pb-3">
             <div className="ff-scroll ff-scroll-x">
-              <table className="w-full text-[12px]">
+              <table className="w-full text-12">
                 <thead>
-                  <tr className="font-mono text-[10.5px] text-ff-muted">
-                    <th className="py-1 pr-3 text-left font-normal">Week</th>
+                  <tr className="font-mono text-10.5 text-ff-muted">
+                    <th className="py-1 pe-3 text-start font-normal">Week</th>
                     {series.map((s) => (
-                      <th key={s.key} className="px-2 py-1 text-right font-normal">
+                      <th key={s.key} className="px-2 py-1 text-end font-normal">
                         Trade {s.letter}
                       </th>
                     ))}
@@ -1029,14 +1043,14 @@ const CompareView = ({ onSuggested }: { onSuggested: () => void }) => {
                 <tbody>
                   {series[0].values.map((v) => (
                     <tr key={v.week} className="border-t border-ff-line">
-                      <td className="num py-1 pr-3 text-ff-text2">
+                      <td className="num py-1 pe-3 text-ff-text2">
                         {v.week}
-                        {data.playoffWeeks.includes(v.week) && <span className="ml-1.5 font-mono text-[10px] text-ff-muted">playoffs</span>}
+                        {data.playoffWeeks.includes(v.week) && <span className="ms-1.5 font-mono text-10 text-ff-muted">playoffs</span>}
                       </td>
                       {series.map((s) => {
                         const d = s.values.find((x) => x.week === v.week)?.delta
                         return (
-                          <td key={s.key} className={cx('num px-2 py-1 text-right', d == null ? 'text-ff-muted' : TEXT[toneOf(d)])}>
+                          <td key={s.key} className={cx('num px-2 py-1 text-end', d == null ? 'text-ff-muted' : TEXT[toneOf(d)])}>
                             {d == null ? '–' : fmtSigned(d, 1)}
                           </td>
                         )

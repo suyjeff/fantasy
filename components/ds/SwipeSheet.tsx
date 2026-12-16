@@ -2,7 +2,8 @@ import React, { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, use
 import { createPortal } from 'react-dom'
 import { belowViewport, FitEdge, useDeviceFit, useScreenFit } from './deviceFit'
 import { canFreeze, lockScroll, scrollFrozen, scrollHeld } from './scrollLock'
-import { cx, motionMs, reducedMotion } from './ui'
+import { cx } from './cx'
+import { motionMs, reducedMotion } from './hooks'
 import { sheetFeel } from './sheetFeel'
 
 // A phone sheet whose swipe is the browser's own scroll, after React Aria's Sheet

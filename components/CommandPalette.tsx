@@ -7,10 +7,9 @@ import { useAvailability } from './useAvailability'
 import { SECTIONS, sectionCode, type SectionKey } from './Shell'
 import { Swatch, type Density } from './ThemePicker'
 import { useOpenTrades, useTradeDock } from './TradeDock'
-import { HeadsetIcon, GearIcon, HistoryIcon, TradeIcon } from './icons'
+import { HeadsetIcon, GearIcon, HistoryIcon, TradeIcon, Avatar, PlayerAvatar, cx, fmt, ownerLabel } from './ds'
 import { useAsgmControl } from './assistant/AsgmProvider'
 import { SETTINGS_TABS, type SettingsTab } from './settingsTabs'
-import { Avatar, PlayerAvatar, cx, fmt, ownerLabel } from './ui'
 
 // Cmd/Ctrl+K: one box that reaches every section and tab, every player in the
 // league's pool, every team, and the settings worth changing in a hurry.
@@ -389,7 +388,7 @@ const CommandPalette = ({
         onKeyDown={onKey}
       >
         <div className="flex h-12 shrink-0 items-center gap-2.5 border-b border-ff-line px-3.5">
-          <span aria-hidden className="font-mono text-[14px] text-ff-accent">
+          <span aria-hidden className="font-mono text-14 text-ff-accent">
             ›
           </span>
           <input
@@ -408,12 +407,12 @@ const CommandPalette = ({
             autoCorrect="off"
             enterKeyHint="go"
             spellCheck={false}
-            className="min-w-0 flex-1 bg-transparent text-[14px] text-ff-text placeholder:text-ff-muted focus:outline-none"
+            className="min-w-0 flex-1 bg-transparent text-14 text-ff-text placeholder:text-ff-muted focus:outline-none"
           />
-          <kbd className="hidden border border-ff-line px-1.5 py-0.5 font-mono text-[10px] text-ff-muted sm:inline">esc</kbd>
+          <kbd className="hidden border border-ff-line px-1.5 py-0.5 font-mono text-10 text-ff-muted sm:inline">esc</kbd>
         </div>
         <div ref={list} id={listId} role="listbox" aria-label="Results" className="ff-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain py-1">
-          {results.length === 0 && <div className="px-4 py-8 text-center text-[13px] text-ff-muted">Nothing matches &ldquo;{q}&rdquo;. Try a surname, a team or a page.</div>}
+          {results.length === 0 && <div className="px-4 py-8 text-center text-13 text-ff-muted">Nothing matches &ldquo;{q}&rdquo;. Try a surname, a team or a page.</div>}
           {results.map((item, i) => {
             const heading = item.group !== results[i - 1]?.group ? item.group : null
             return (
@@ -430,13 +429,13 @@ const CommandPalette = ({
                   aria-selected={i === active}
                   onPointerMove={() => i !== active && setActive(i)}
                   onClick={() => run(item)}
-                  className={cx('mx-1.5 flex h-9 cursor-pointer items-center gap-2.5 px-2 text-[13px]', i === active ? 'bg-ff-raised text-ff-text' : 'text-ff-text2')}
+                  className={cx('mx-1.5 flex h-9 cursor-pointer items-center gap-2.5 px-2 text-13', i === active ? 'bg-ff-raised text-ff-text' : 'text-ff-text2')}
                 >
-                  <span className="flex w-5 shrink-0 justify-center">{item.icon ?? <span className="h-1.5 w-1.5 bg-ff-line2" />}</span>
+                  <span className="flex w-5 shrink-0 justify-center">{item.icon ?? <span className="size-1.5 bg-ff-line2" />}</span>
                   <span className="min-w-0 flex-1 truncate">{item.label}</span>
-                  {item.hint && <span className="min-w-0 max-w-[60%] truncate text-[11px] text-ff-muted">{item.hint}</span>}
+                  {item.hint && <span className="min-w-0 max-w-[60%] truncate text-11 text-ff-muted">{item.hint}</span>}
                   {i === active && (
-                    <span aria-hidden className="shrink-0 font-mono text-[11px] text-ff-accent">
+                    <span aria-hidden className="shrink-0 font-mono text-11 text-ff-accent">
                       ↵
                     </span>
                   )}
@@ -446,7 +445,7 @@ const CommandPalette = ({
           })}
         </div>
         {/* The keys, for a keyboard; a phone has none of them. */}
-        <div className="hidden h-8 shrink-0 items-center gap-4 border-t border-ff-line px-3.5 font-mono text-[10.5px] text-ff-muted sm:flex">
+        <div className="hidden h-8 shrink-0 items-center gap-4 border-t border-ff-line px-3.5 font-mono text-10.5 text-ff-muted sm:flex">
           <span>↑↓ move</span>
           <span>↵ open</span>
           <span>esc close</span>

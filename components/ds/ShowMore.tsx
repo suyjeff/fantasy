@@ -1,5 +1,6 @@
 import React, { useRef } from 'react'
-import { Button } from '../ui'
+import { Button } from './Button'
+import { cx } from './cx'
 
 /**
  * "Show N more" under a list that grows in batches. It unmounts when the last batch arrives, which would drop
@@ -11,7 +12,7 @@ export const ShowMore = ({ step, left, onMore, rows, className }: { step: number
   const wrap = useRef<HTMLDivElement>(null)
   const n = Math.min(step, left)
   return (
-    <div ref={wrap} className={`flex justify-center${className ? ` ${className}` : ''}`}>
+    <div ref={wrap} className={cx('flex justify-center', className)}>
       <Button
         size="lg"
         className="max-md:w-full"

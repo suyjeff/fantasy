@@ -8,10 +8,8 @@ import type { Chaos, Picks } from '../lib/playoffPicks'
 import { byLeverage, type Lever } from '../lib/seasonBank'
 import { AskGm } from './assistant/AsgmButtons'
 import { useFantasy } from './FantasyContext'
-import { ChevronIcon, CloseIcon } from './icons'
-import { Avatar, Button, Panel, Segmented, cx, odds } from './ui'
+import { ChevronIcon, CloseIcon, Avatar, Button, Panel, Segmented, cx, odds, HapticSwitch, IconButton } from './ds'
 import { feedback } from '../lib/feedback'
-import { HapticSwitch } from './HapticSwitch'
 import type { Scenario } from './usePlayoffOdds'
 
 type Game = { week: number; a: number; b: number }
@@ -39,21 +37,21 @@ const GameRow = ({ g, pA, lever, me, locked, onPick, label }: { g: Game; pA: num
         title={`${t?.name ?? 'Team'} beats ${other?.name ?? 'team'}`}
         onClick={() => onPick(g, id)}
         className={cx(
-          'transition-colors flex min-h-[44px] min-w-0 flex-1 items-center gap-2 border px-2 py-1.5 text-left focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ff-accent',
-          align === 'right' && 'flex-row-reverse text-right',
+          'transition-colors flex min-h-11 min-w-0 flex-1 items-center gap-2 border px-2 py-1.5 text-start focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ff-accent',
+          align === 'right' && 'flex-row-reverse text-end',
           on ? 'border-ff-accent bg-ff-accent/10' : off ? 'border-dashed border-ff-line bg-ff-sunken/50 [&_.truncate]:text-ff-text2' : 'border-ff-line bg-ff-panel hover:border-ff-line2 hover:bg-ff-raised/50',
         )}
       >
         <Avatar src={t?.avatar ?? null} name={t?.name ?? '?'} size={22} />
         <span className="min-w-0 flex-1 leading-tight">
-          <span className={cx('block truncate text-[12.5px]', id === me ? 'font-medium text-ff-accent' : 'text-ff-text')}>{t?.name}</span>
+          <span className={cx('block truncate text-12.5', id === me ? 'font-medium text-ff-accent' : 'text-ff-text')}>{t?.name}</span>
           <span className="sr-only">
             {' '}
             beats {other?.name}, week {g.week}:
           </span>
-          <span className={cx('num block text-[10.5px]', on ? 'text-ff-text' : 'text-ff-muted')}>{on ? 'Wins' : off ? 'Loses' : `${odds(p)} to win`}</span>
+          <span className={cx('num block text-10.5', on ? 'text-ff-text' : 'text-ff-muted')}>{on ? 'Wins' : off ? 'Loses' : `${odds(p)} to win`}</span>
           {shows && you != null && (
-            <span className={cx('num block text-[10.5px]', you >= ifOf(id === g.a ? g.b : g.a)! ? 'text-ff-pos' : 'text-ff-neg')}>you {odds(you)}</span>
+            <span className={cx('num block text-10.5', you >= ifOf(id === g.a ? g.b : g.a)! ? 'text-ff-pos' : 'text-ff-neg')}>you {odds(you)}</span>
           )}
         </span>
         <HapticSwitch />
@@ -62,10 +60,10 @@ const GameRow = ({ g, pA, lever, me, locked, onPick, label }: { g: Game; pA: num
   }
   return (
     <li className="px-3 py-2 max-md:scroll-mt-[calc(var(--ff-top)+72px)]">
-      {label && <div className="mb-1 flex items-baseline justify-between gap-2 font-mono text-[10.5px] text-ff-muted">{label}</div>}
+      {label && <div className="mb-1 flex items-baseline justify-between gap-2 font-mono text-10.5 text-ff-muted">{label}</div>}
       <div className="flex items-stretch gap-1.5">
         {side(g.a, pA, 'left')}
-        <span className="flex w-6 shrink-0 items-center justify-center font-mono text-[10px] text-ff-muted" aria-hidden>
+        <span className="flex w-6 shrink-0 items-center justify-center font-mono text-10 text-ff-muted" aria-hidden>
           vs
         </span>
         {side(g.b, 1 - pA, 'right')}
@@ -182,7 +180,7 @@ const WhatIf = ({
   if (!weeks.length)
     return (
       <Panel title="What if" pad={false}>
-        <p className="px-3 py-3 text-[12.5px] text-ff-muted">The regular season is over and the seeds are set. Play out the bracket under Simulate.</p>
+        <p className="px-3 py-3 text-12.5 text-ff-muted">The regular season is over and the seeds are set. Play out the bracket under Simulate.</p>
       </Panel>
     )
 
@@ -209,24 +207,24 @@ const WhatIf = ({
           <div className="flex min-h-10 flex-wrap items-center gap-x-3 gap-y-1">
             <span className="ff-label">Playoff odds</span>
             <span className="flex items-baseline gap-1.5" aria-live="polite" aria-atomic="true">
-              <span className={cx('num text-[20px] font-medium leading-none', tweaked ? 'text-ff-muted' : 'text-ff-text')}>
+              <span className={cx('num text-20 font-medium leading-none', tweaked ? 'text-ff-muted' : 'text-ff-text')}>
                 {tweaked && <span className="sr-only">Without picks </span>}
                 {odds(before.playoffs, before.clinch)}
               </span>
               {tweaked && (
                 <>
                   <ChevronIcon dir="right" size={10} className="self-center text-ff-muted" />
-                  <span className={cx('num text-[20px] font-medium leading-none text-ff-text transition-opacity', scenario.pending && 'opacity-40')}>
+                  <span className={cx('num text-20 font-medium leading-none text-ff-text transition-opacity', scenario.pending && 'opacity-40')}>
                     <span className="sr-only">, with picks </span>
                     {scenario.pending ? <span className="sr-only">updating</span> : odds(after.playoffs, after.clinch)}
                     {scenario.pending && <span aria-hidden>{odds(after.playoffs, after.clinch)}</span>}
                   </span>
-                  {!scenario.pending && d !== 0 && <span className={cx('num text-[12px]', d > 0 ? 'text-ff-pos' : 'text-ff-neg')}>{d > 0 ? `+${d}` : `−${-d}`}</span>}
+                  {!scenario.pending && d !== 0 && <span className={cx('num text-12', d > 0 ? 'text-ff-pos' : 'text-ff-neg')}>{d > 0 ? `+${d}` : `−${-d}`}</span>}
                 </>
               )}
             </span>
-            <span className="ml-auto flex items-center gap-1.5">
-              {scenario.pending && !scenario.batching && <span className="ff-pulse font-mono text-[10.5px] text-ff-muted">Updating</span>}
+            <span className="ms-auto flex items-center gap-1.5">
+              {scenario.pending && !scenario.batching && <span className="ff-pulse font-mono text-10.5 text-ff-muted">Updating</span>}
               {scenario.pending && scenario.batching && (
                 <Button size="sm" variant="primary" haptic="tap" onClick={scenario.apply}>
                   Update odds
@@ -235,7 +233,7 @@ const WhatIf = ({
             </span>
           </div>
         ) : (
-          <span className="text-[12.5px] text-ff-text2">Pick winners and every team&apos;s odds update.</span>
+          <span className="text-12.5 text-ff-text2">Pick winners and every team&apos;s odds update.</span>
         )}
       </div>
 
@@ -244,8 +242,8 @@ const WhatIf = ({
           <div className="flex min-h-8 items-center justify-between gap-2">
             <span className="min-w-0">
               <span className="ff-label">{nLocks ? `${nLocks} ${nLocks === 1 ? 'pick' : 'picks'}` : 'No picks'}</span>
-              {from && nLocks ? <span className="text-[11.5px] text-ff-muted"> from your paths: {from}</span> : null}
-              {chaos !== 'normal' && <span className="text-[11.5px] text-ff-muted">, {chaosLabel}</span>}
+              {from && nLocks ? <span className="text-11.5 text-ff-muted"> from your paths: {from}</span> : null}
+              {chaos !== 'normal' && <span className="text-11.5 text-ff-muted">, {chaosLabel}</span>}
             </span>
             <Button size="sm" variant="ghost" haptic="tap" onClick={reset}>
               Reset
@@ -253,7 +251,7 @@ const WhatIf = ({
           </div>
         )}
         {tweaked && seedBefore && seedAfter && seedBefore.seed !== seedAfter.seed && !scenario.pending && (
-          <p className="text-[11.5px] text-ff-muted">
+          <p className="text-11.5 text-ff-muted">
             Likeliest seed #{seedBefore.seed} → #{seedAfter.seed}
           </p>
         )}
@@ -264,23 +262,22 @@ const WhatIf = ({
                 const w = locks[lockKey(g)]
                 const l = w === g.a ? g.b : g.a
                 return (
-                  <li key={lockKey(g)} className="flex max-w-full items-center border border-ff-line bg-ff-sunken/40 text-[11.5px]">
-                    <span className="min-w-0 truncate py-1 pl-2 pr-1" title={`Week ${g.week}: ${name(w)} over ${name(l)}`}>
+                  <li key={lockKey(g)} className="flex max-w-full items-center border border-ff-line bg-ff-sunken/40 text-11.5">
+                    <span className="min-w-0 truncate py-1 ps-2 pe-1" title={`Week ${g.week}: ${name(w)} over ${name(l)}`}>
                       <span className="num text-ff-muted">wk {g.week} </span>
                       <span className={cx(w === me ? 'text-ff-accent' : 'text-ff-text')}>{name(w)}</span>
                       <span className="text-ff-muted"> over </span>
                       <span className={cx(l === me ? 'text-ff-accent' : 'text-ff-text2')}>{name(l)}</span>
                     </span>
-                    <button
-                      type="button"
+                    <IconButton
+                      size="sm"
                       onClick={() => toggle(g, w)}
-                      aria-label={`Clear pick: ${name(w)} over ${name(l)}, week ${g.week}`}
+                      label={`Clear pick: ${name(w)} over ${name(l)}, week ${g.week}`}
                       title="Clear this pick"
-                      className="flex size-ctl-sm shrink-0 items-center justify-center text-ff-muted hover:bg-ff-raised hover:text-ff-text focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ff-accent"
                     >
                       <CloseIcon size={10} />
                       <HapticSwitch />
-                    </button>
+                    </IconButton>
                   </li>
                 )
               })}
@@ -294,7 +291,7 @@ const WhatIf = ({
             </ul>
           </>
         ) : (
-          <p className="text-[11.5px] leading-[1.45] text-ff-muted">
+          <p className="text-11.5 leading-[1.45] text-ff-muted">
             Pick a winner for any game left. Games you leave alone stay simulated.{me != null && ' Under each team: your odds if it wins.'}
           </p>
         )}
@@ -312,7 +309,7 @@ const WhatIf = ({
             </Button>
           </>
         )}
-        <span className="ml-auto flex items-center gap-2">
+        <span className="ms-auto flex items-center gap-2">
           <span className="ff-label">Luck</span>
           <Segmented<Chaos>
             size="sm"
@@ -332,7 +329,7 @@ const WhatIf = ({
         <section aria-labelledby="wi-top">
           <h3 id="wi-top" className="flex items-baseline justify-between gap-2 px-3 pb-1 pt-2.5">
             <span className="ff-label">Games that move your odds</span>
-            {refining && baseLevers && <span className="ff-pulse font-mono text-[10.5px] text-ff-muted">Updating swings</span>}
+            {refining && baseLevers && <span className="ff-pulse font-mono text-10.5 text-ff-muted">Updating swings</span>}
           </h3>
           {top.length ? (
             <ul className="divide-y divide-ff-line/60">
@@ -358,7 +355,7 @@ const WhatIf = ({
               })}
             </ul>
           ) : (
-            <p className="px-3 pb-2.5 text-[12px] text-ff-muted">{baseLevers ? 'No game left moves your odds by a point or more.' : 'Working out which games matter'}</p>
+            <p className="px-3 pb-2.5 text-12 text-ff-muted">{baseLevers ? 'No game left moves your odds by a point or more.' : 'Working out which games matter'}</p>
           )}
         </section>
       )}
@@ -376,14 +373,14 @@ const WhatIf = ({
                   aria-expanded={open}
                   aria-controls={open ? `wi-week-${w}` : undefined}
                   onClick={() => setOpenWeeks((o) => ({ ...o, [w]: !open }))}
-                  className="flex min-h-11 w-full items-center gap-2 px-3 text-left hover:bg-ff-raised/50 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ff-accent"
+                  className="flex min-h-11 w-full items-center gap-2 px-3 text-start hover:bg-ff-raised/50 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ff-accent"
                 >
-                  <span className="text-[12.5px] font-medium text-ff-text">Week {w}</span>
-                  <span className="text-[11.5px] text-ff-muted">
+                  <span className="text-12.5 font-medium text-ff-text">Week {w}</span>
+                  <span className="text-11.5 text-ff-muted">
                     {games.length} {games.length === 1 ? 'game' : 'games'}
                     {picked ? `, ${picked} picked` : ''}
                   </span>
-                  <ChevronIcon className={cx('ff-turn ml-auto text-ff-muted', open && '[rotate:180deg]')} />
+                  <ChevronIcon className={cx('ff-turn ms-auto text-ff-muted', open && '[rotate:180deg]')} />
                 </button>
               </h3>
               {open && (

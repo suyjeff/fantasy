@@ -4,18 +4,8 @@ import PlayoffOddsLink from '../PlayoffOddsLink'
 import type { Analysis } from '../../lib/analysis'
 import type { SlateGame, SlatePlayer } from '../../lib/slate'
 import { providerName, type LeagueData } from '../../lib/useLeagueData'
-import { Footnote } from '../Footnote'
-import { BIGGEST_GAME } from '../../lib/labels'
-import { contextReasons } from '../ContextNotes'
-import { useFantasy } from '../FantasyContext'
-import PlayerName from '../PlayerName'
-import { MatchupScore, SlotTable, useMatchups } from '../matchup'
-import MatchupsView from './MatchupsView'
-import { usePlayoffs } from '../usePlayoffs'
-import { gameStakes } from '../playoffs/Status'
-import { boxScore, type WeekNow } from '../useWeekNow'
-import { ManagerTag, RangeBar, dayOf, odds, pts } from '../slateBits'
 import {
+  Footnote,
   Avatar,
   Chip,
   Empty,
@@ -43,7 +33,18 @@ import {
   type Column,
   type Reason,
   BOX_LINE,
-} from '../ui'
+  TextButton,
+} from '../ds'
+import { BIGGEST_GAME } from '../../lib/labels'
+import { contextReasons } from '../ContextNotes'
+import { useFantasy } from '../FantasyContext'
+import PlayerName from '../PlayerName'
+import { MatchupScore, SlotTable, useMatchups } from '../matchup'
+import MatchupsView from './MatchupsView'
+import { usePlayoffs } from '../usePlayoffs'
+import { gameStakes } from '../playoffs/Status'
+import { boxScore, type WeekNow } from '../useWeekNow'
+import { ManagerTag, RangeBar, dayOf, odds, pts } from '../slateBits'
 
 // Lineups is a page of its own on phones only; on wide screens its table sits under Your week.
 type Sub = 'week' | 'lineups' | 'matchups' | 'games' | 'managers'
@@ -60,43 +61,43 @@ const GameTile = ({ g, maxSwing, me, opp, isKey, now }: { g: SlateGame; maxSwing
       type="button"
       onClick={() => openGame(g.key)}
       className={cx(
-        'transition-colors group flex min-w-0 flex-col gap-2 border bg-ff-panel px-3 py-2.5 text-left hover:border-ff-line2 hover:bg-ff-raised/40',
+        'transition-colors group flex min-w-0 flex-col gap-2 border bg-ff-panel px-3 py-2.5 text-start hover:border-ff-line2 hover:bg-ff-raised/40',
         isKey ? 'border-ff-accent/50' : 'border-ff-line',
       )}
     >
       <span className="flex w-full items-baseline justify-between gap-2">
-        <span className="font-mono text-[13px] font-semibold text-ff-text">
+        <span className="font-mono text-13 font-semibold text-ff-text">
           {g.away} <span className="font-normal text-ff-muted">@</span> {g.home}
         </span>
         {g.final || g.live ? (
           <ScoreState kind={g.final ? 'final' : 'live'} clock={now.clockOf(g)} />
         ) : (
-          <span className="font-mono text-[10.5px] text-ff-muted">{dayOf(g.date).split(',')[0]}</span>
+          <span className="font-mono text-10.5 text-ff-muted">{dayOf(g.date).split(',')[0]}</span>
         )}
       </span>
       <span className="flex w-full items-center gap-2">
         {score && score.us != null && score.them != null ? (
           // Once it has started, the score itself, in ink, where the projection was.
-          <span className="num text-[12px] font-medium text-ff-text" title={g.final ? 'Final score' : 'Score so far'}>
+          <span className="num text-12 font-medium text-ff-text" title={g.final ? 'Final score' : 'Score so far'}>
             {score.us}–{score.them}
           </span>
         ) : (
-          <span className="num text-[11px] text-ff-muted" title="Projected score">
+          <span className="num text-11 text-ff-muted" title="Projected score">
             {g.totals.away ? fmt(g.totals.away.pts) : '–'}–{g.totals.home ? fmt(g.totals.home.pts) : '–'}
           </span>
         )}
         <span className="h-1 flex-1 bg-ff-line" aria-hidden>
           <span className={cx('block h-full', g.final ? 'bg-ff-text2/40' : 'bg-ff-accent')} style={{ width: `${Math.min(100, (g.swing / maxSwing) * 100)}%` }} />
         </span>
-        <span className="num w-8 text-right text-[11px] text-ff-text2" title={g.final ? 'Final' : 'How far it can move win odds across the league'}>
+        <span className="num w-8 text-end text-11 text-ff-text2" title={g.final ? 'Final' : 'How far it can move win odds across the league'}>
           {g.final ? '–' : `±${pts(g.swing / 2)}`}
         </span>
       </span>
-      <span className="min-h-[2.9em] space-y-0.5 text-[11.5px] leading-[1.45]">
+      <span className="min-h-[2.9em] space-y-0.5 text-11.5 leading-[1.45]">
         {top.length ? (
           top.map((p) => (
             <span key={p.id} className="flex min-w-0 items-center gap-1.5">
-              <span aria-hidden className={cx('h-1.5 w-1.5 shrink-0', p.owner === me ? 'bg-ff-accent' : p.owner === opp ? 'bg-ff-neg' : 'bg-ff-line2')} />
+              <span aria-hidden className={cx('size-1.5 shrink-0', p.owner === me ? 'bg-ff-accent' : p.owner === opp ? 'bg-ff-neg' : 'bg-ff-line2')} />
               <span className={cx('min-w-0 flex-1 truncate', p.owner === me ? 'text-ff-text' : 'text-ff-text2')}>{data.players[p.id]?.name}</span>
               {p.owner === me && <span className="sr-only">(yours)</span>}
               {p.owner === opp && <span className="sr-only">(your opponent&apos;s)</span>}
@@ -110,7 +111,7 @@ const GameTile = ({ g, maxSwing, me, opp, isKey, now }: { g: SlateGame; maxSwing
           <span className="text-ff-muted">No starters in this league</span>
         )}
       </span>
-      {isKey && <span className="font-mono text-[10px] text-ff-accent">your biggest game</span>}
+      {isKey && <span className="font-mono text-10 text-ff-accent">your biggest game</span>}
     </button>
   )
 }
@@ -144,12 +145,12 @@ const GameCard = ({
       pad={false}
       title={
         <span className="flex items-baseline gap-2 normal-case tracking-normal">
-          <button type="button" onClick={() => openGame(g.key)} title="Open the game" className="font-mono text-[12px] font-semibold text-ff-text hover:underline">
+          <button type="button" onClick={() => openGame(g.key)} title="Open the game" className="font-mono text-12 font-semibold text-ff-text hover:underline">
             {g.away}
-            {score ? <span className="num ml-1 text-ff-text">{score.us}</span> : g.totals.away && <span className="ml-1 font-normal text-ff-muted">{fmt(g.totals.away.pts)}</span>}
+            {score ? <span className="num ms-1 text-ff-text">{score.us}</span> : g.totals.away && <span className="ms-1 font-normal text-ff-muted">{fmt(g.totals.away.pts)}</span>}
             <span className="mx-1.5 font-normal text-ff-muted">@</span>
             {g.home}
-            {score ? <span className="num ml-1 text-ff-text">{score.them}</span> : g.totals.home && <span className="ml-1 font-normal text-ff-muted">{fmt(g.totals.home.pts)}</span>}
+            {score ? <span className="num ms-1 text-ff-text">{score.them}</span> : g.totals.home && <span className="ms-1 font-normal text-ff-muted">{fmt(g.totals.home.pts)}</span>}
           </button>
         </span>
       }
@@ -163,7 +164,7 @@ const GameCard = ({
       {g.players.length ? (
         <>
           <Table rows={rows} rowKey={(p) => p.id} columns={columns(max)} dense canExpand={() => true} expand={expand} />
-          <div className="flex items-center justify-between gap-3 border-t border-ff-line px-3 py-1.5 text-[11px] text-ff-muted">
+          <div className="flex items-center justify-between gap-3 border-t border-ff-line px-3 py-1.5 text-11 text-ff-muted">
             <span>
               {g.final ? (
                 'Final'
@@ -174,14 +175,14 @@ const GameCard = ({
               )}
             </span>
             {g.players.length > 6 && (
-              <button type="button" onClick={() => setAll((x) => !x)} className="font-mono text-ff-accent hover:underline">
+              <TextButton onClick={() => setAll((x) => !x)} className="font-mono">
                 {all ? 'Show fewer' : `Show all ${g.players.length}`}
-              </button>
+              </TextButton>
             )}
           </div>
         </>
       ) : (
-        <p className="px-3 py-3 text-[12px] text-ff-muted">Nobody in this league starts a player in this game.</p>
+        <p className="px-3 py-3 text-12 text-ff-muted">Nobody in this league starts a player in this game.</p>
       )}
     </Panel>
   )
@@ -234,9 +235,9 @@ const SlateView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysis:
     ps && (ps.kind === 'bye' || ps.kind === 'out' || ps.kind === 'bowl' || ps.kind === 'champion' || po.winners?.champion != null) ? (
       <Empty title={ps.kind === 'bye' ? 'Bye this week' : po.winners?.champion != null ? 'The season is over' : 'Your season is over'}>
         {ps.kind === 'bye' ? 'You play again next round. ' : ''}
-        <button type="button" onClick={() => go('playoffs', 'bracket')} className="text-ff-text2 underline-offset-2 hover:underline">
+        <TextButton tone="quiet" onClick={() => go('playoffs', 'bracket')}>
           See the bracket
-        </button>
+        </TextButton>
       </Empty>
     ) : (
       <Empty title="No matchup this week">You have a bye, or {providerName(data.provider)} hasn&apos;t set the week&apos;s matchups yet.</Empty>
@@ -260,9 +261,9 @@ const SlateView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysis:
         <div className="ff-page-body">
           {po.winners?.champion != null ? (
             <Empty title="The season is over">
-              <button type="button" onClick={() => go('playoffs', 'bracket')} className="text-ff-text2 underline-offset-2 hover:underline">
+              <TextButton tone="quiet" onClick={() => go('playoffs', 'bracket')}>
                 See the bracket
-              </button>
+              </TextButton>
             </Empty>
           ) : (
             <Empty title="No NFL games this week">Gameday returns with the regular season.</Empty>
@@ -423,7 +424,7 @@ const SlateView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysis:
           <span className="block min-w-0">
             <PlayerName player={players[p.id]} id={p.id} size={22} sub={<ManagerTag id={p.owner} me={me} opp={opp} />} />
             {box && (
-              <span className={cx('mt-0.5 block w-0 min-w-full truncate pl-[30px]', BOX_LINE)} title={box}>
+              <span className={cx('mt-0.5 block w-0 min-w-full truncate ps-[30px]', BOX_LINE)} title={box}>
                 {box}
               </span>
             )}
@@ -512,18 +513,18 @@ const SlateView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysis:
           return (
             <li key={g.key} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 border-b border-ff-line/60 px-3 py-2 last:border-0">
               <span className="flex min-w-0 items-baseline gap-2">
-                <span className="font-mono text-[12px] font-semibold text-ff-text">{label(game)}</span>
+                <span className="font-mono text-12 font-semibold text-ff-text">{label(game)}</span>
                 {game.final || game.live ? (
                   <ScoreState kind={game.final ? 'final' : 'live'} clock={now.clockOf(game)} />
                 ) : (
-                  <span className="font-mono text-[10.5px] text-ff-muted">{dayOf(game.date)}</span>
+                  <span className="font-mono text-10.5 text-ff-muted">{dayOf(game.date)}</span>
                 )}
               </span>
               <span className="flex items-center gap-2">
                 <Meter value={g.swing} max={maxSwing} width={64} />
-                <span className="num w-10 text-right text-[12px] text-ff-text">±{pts(g.swing / 2)}%</span>
+                <span className="num w-10 text-end text-12 text-ff-text">±{pts(g.swing / 2)}%</span>
               </span>
-              <span className="col-span-2 flex flex-wrap gap-x-3 gap-y-0.5 text-[11.5px]">
+              <span className="col-span-2 flex flex-wrap gap-x-3 gap-y-0.5 text-11.5">
                 {g.mine.length > 0 && (
                   <span className="text-ff-text2">
                     <span className="text-ff-accent">yours</span> {g.mine.map((id) => players[id]?.name.split(' ').slice(-1)[0]).join(', ')}
@@ -615,7 +616,7 @@ const SlateView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysis:
               </StatGrid>
               <div className="ff-grid-gap grid grid-cols-1 xl:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
                 <Panel title="Things to watch" pad={false}>
-                  {watch.length ? <Reasons items={watch} columns={1} /> : <p className="px-3 py-3 text-[12px] text-ff-muted">Nothing stands out yet.</p>}
+                  {watch.length ? <Reasons items={watch} columns={1} /> : <p className="px-3 py-3 text-12 text-ff-muted">Nothing stands out yet.</p>}
                 </Panel>
                 {!stacked && decides}
               </div>
@@ -670,7 +671,7 @@ const SlateView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysis:
         </TabSection>
 
         <TabSection id="managers" active={tab === 'managers'}>
-          <Panel title="Every manager's week" pad={false}>
+          <Panel title="Every manager’s week" pad={false}>
             <div className="grid grid-cols-1 gap-px bg-ff-line/60 sm:grid-cols-2 xl:grid-cols-3">
               {Object.values(slate.managers)
                 .sort(
@@ -691,13 +692,13 @@ const SlateView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysis:
                   const ms = stakeOf(m.rosterId)
                   return (
                     <div key={m.rosterId} className={cx('min-w-0 space-y-2 bg-ff-panel px-3 py-2.5', m.rosterId === me && 'shadow-[inset_2px_0_0_rgb(var(--ff-accent))]')}>
-                      <div className="flex min-w-0 items-center justify-between gap-2 text-[13px]">
+                      <div className="flex min-w-0 items-center justify-between gap-2 text-13">
                         <ManagerTag id={m.rosterId} me={me} opp={opp} avatar />
-                        <span className={cx('num shrink-0 text-[15px] font-medium', m.win >= 0.6 ? 'text-ff-pos' : m.win <= 0.4 ? 'text-ff-neg' : 'text-ff-text')}>
+                        <span className={cx('num shrink-0 text-15 font-medium', m.win >= 0.6 ? 'text-ff-pos' : m.win <= 0.4 ? 'text-ff-neg' : 'text-ff-text')}>
                           {odds(m.win)}
                         </span>
                       </div>
-                      <div className="text-[11.5px] text-ff-muted">
+                      <div className="text-11.5 text-ff-muted">
                         vs <span className="text-ff-text2">{name(m.opponent)}</span>
                         {gap != null && (
                           <span className="block">
@@ -720,10 +721,10 @@ const SlateView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysis:
                           </span>
                         )}
                       </div>
-                      <div className="space-y-0.5 text-[12px] leading-[1.45] text-ff-text2">
+                      <div className="space-y-0.5 text-12 leading-[1.45] text-ff-text2">
                         {key && (
                           <div>
-                            <span className="text-ff-muted">Watch</span> <span className="font-mono text-[11.5px] text-ff-text">{label(key)}</span>{' '}
+                            <span className="text-ff-muted">Watch</span> <span className="font-mono text-11.5 text-ff-text">{label(key)}</span>{' '}
                             <span className="num text-ff-muted">±{pts(m.games[0].swing / 2)}%</span>
                           </div>
                         )}

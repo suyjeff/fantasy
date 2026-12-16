@@ -1,7 +1,7 @@
 import React from 'react'
 import { appliesTo } from '../lib/adjust'
 import { useFantasy } from './FantasyContext'
-import { Segmented, cx, fmt, signedPct } from './ui'
+import { Segmented, cx, fmt, signedPct } from './ds'
 
 const STEPS = [-0.5, -0.25, -0.1, 0, 0.1, 0.25, 0.5]
 
@@ -41,7 +41,7 @@ const AdjustControl = ({ id, className }: { id: string; className?: string }) =>
     <div className={cx('space-y-1.5', className)}>
       <div className="flex items-baseline justify-between gap-2">
         <span className="ff-label">your read</span>
-        <span className="num text-[10.5px] text-ff-muted">
+        <span className="num text-10.5 text-ff-muted">
           wk {week} proj {fmt(before)}
           {pct ? <span className="text-ff-accent"> → {fmt(now)}</span> : null}
         </span>

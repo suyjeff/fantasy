@@ -3,7 +3,7 @@ import { lastName } from '../lib/names'
 import { pronouns } from '../lib/pronoun'
 import { BASE_AVAILABILITY, type ContextNote, type PlayerContext } from '../lib/context'
 import type { PlayerMap } from '../lib/types'
-import { pct, type Reason } from './ui'
+import { cx, pct, type Reason } from './ds'
 
 const last = (name: string | undefined, id: string) => (name ? lastName(name) : id)
 
@@ -85,7 +85,7 @@ export const ContextNotes = ({ context, players, max = 4 }: { context?: PlayerCo
       {notes.map((n, i) => {
         const d = describeNote(n, players)
         return (
-          <span key={i} title={d.title} className={`inline-block max-w-full cursor-help truncate whitespace-nowrap rounded-sm px-1.5 py-[1px] text-[10.5px] font-medium leading-[16px] ${TONES[d.tone]}`}>
+          <span key={i} title={d.title} className={cx('inline-block max-w-full cursor-help truncate whitespace-nowrap rounded-sm px-1.5 py-px text-10.5 font-medium leading-16', TONES[d.tone])}>
             {d.label}
           </span>
         )

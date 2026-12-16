@@ -5,13 +5,30 @@ import { ContextNotes } from './ContextNotes'
 import { useFantasy } from './FantasyContext'
 import LinesBlock from './LinesBlock'
 import PlayerNews from './PlayerNews'
-import { SheetBody, SheetContent, SheetFooter, SheetHeader, SheetSection, useSheet } from './Sheet'
-import { TradeIcon } from './icons'
+import {
+  SheetBody,
+  SheetContent,
+  SheetFooter,
+  SheetHeader,
+  SheetSection,
+  useSheet,
+  TradeIcon,
+  PlayerAvatar,
+  PosTag,
+  Pts,
+  ScoreDelta,
+  ScoreState,
+  Stat,
+  cx,
+  fmt,
+  fmtSigned,
+  isOut,
+  pct,
+} from './ds'
 import { useTradeDock } from './TradeDock'
 import { dealFromIdea } from '../lib/deal'
 import { pronouns, tradeForLabel } from '../lib/pronoun'
 import { AskGm } from './assistant/AsgmButtons'
-import { PlayerAvatar, PosTag, Pts, ScoreDelta, ScoreState, Stat, cx, fmt, fmtSigned, isOut, pct } from './ui'
 import { useSlate } from './useSlate'
 import { boxParts, useWeekNow, type PlayerWeek } from './useWeekNow'
 import { useAvailability } from './useAvailability'
@@ -34,7 +51,7 @@ const ThisWeek = ({ week, w, pos, loaded }: { week: number; w: PlayerWeek; pos: 
       <div className="flex items-baseline justify-between gap-3">
         <span className="ff-label">Week {week}</span>
         {g && (
-          <span className="font-mono text-[11px] text-ff-muted">
+          <span className="font-mono text-11 text-ff-muted">
             {result && <span className={cx('font-semibold', result === 'W' ? 'text-ff-pos' : result === 'L' ? 'text-ff-neg' : 'text-ff-text2')}>{result} </span>}
             {g.us != null && g.them != null && (
               <span className="num text-ff-text2">
@@ -46,10 +63,10 @@ const ThisWeek = ({ week, w, pos, loaded }: { week: number; w: PlayerWeek; pos: 
         )}
       </div>
       <div className="mt-2 flex items-end gap-3">
-        <Pts value={w.value} kind={w.kind} quiet className="text-[30px] font-medium leading-none tracking-[-0.03em]" />
+        <Pts value={w.value} kind={w.kind} quiet className="text-30 font-medium leading-none tracking-[-0.03em]" />
         <span className="flex flex-col items-start gap-1 pb-px">
           <ScoreState kind={w.kind} clock={w.clock} />
-          <span className="font-mono text-[11px] text-ff-muted">
+          <span className="font-mono text-11 text-ff-muted">
             {w.kind === 'final' ? (
               <>
                 <ScoreDelta d={d} /> against{' '}
@@ -69,7 +86,7 @@ const ThisWeek = ({ week, w, pos, loaded }: { week: number; w: PlayerWeek; pos: 
         </span>
       </div>
       {parts.length || snaps != null ? (
-        <dl className="mt-3 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 text-[12.5px]">
+        <dl className="mt-3 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 text-12.5">
           {parts.map((p) => (
             <React.Fragment key={p.label}>
               <dt className="ff-label self-center">{p.label}</dt>
@@ -86,7 +103,7 @@ const ThisWeek = ({ week, w, pos, loaded }: { week: number; w: PlayerWeek; pos: 
           )}
         </dl>
       ) : loaded ? (
-        <p className="mt-2 text-[12px] text-ff-muted">{w.kind === 'final' ? 'No stats recorded in this game.' : 'No stats yet.'}</p>
+        <p className="mt-2 text-12 text-ff-muted">{w.kind === 'final' ? 'No stats recorded in this game.' : 'No stats yet.'}</p>
       ) : null}
     </section>
   )
@@ -214,7 +231,7 @@ const PlayerSheet = ({ id }: { id: string }) => {
                 : `Is ${p.name} worth a claim, and who would I drop for him? He's ${fmt(perWeek)} pts/wk ahead, ${fmtSigned(market, 1)} value.`
               return (
                 <div className="flex items-center justify-between gap-3 border-b border-ff-line px-4 py-2">
-                  <span className="min-w-0 truncate text-[12px] text-ff-text2">{why}</span>
+                  <span className="min-w-0 truncate text-12 text-ff-text2">{why}</span>
                   <AskGm prompt={prompt} leave={close} context={{ view: 'sheet/player', label: p.name, focus: { kind: 'player', id, label: p.name } }} />
                 </div>
               )
@@ -243,25 +260,25 @@ const PlayerSheet = ({ id }: { id: string }) => {
                 <div className="grid grid-cols-3 gap-3">
                   <div>
                     <div className="ff-label">Snaps</div>
-                    <div className="num mt-0.5 text-[15px] text-ff-text">{pct(usage.snaps)}</div>
-                    <div className="text-[10.5px] text-ff-muted">last {pct(usage.lastSnaps)}</div>
+                    <div className="num mt-0.5 text-15 text-ff-text">{pct(usage.snaps)}</div>
+                    <div className="text-10.5 text-ff-muted">last {pct(usage.lastSnaps)}</div>
                   </div>
                   <div>
                     <div className="ff-label" title="Carries and targets">Touches</div>
-                    <div className="num mt-0.5 text-[15px] text-ff-text">{fmt(usage.opps)}</div>
-                    <div className="text-[10.5px] text-ff-muted">a game</div>
+                    <div className="num mt-0.5 text-15 text-ff-text">{fmt(usage.opps)}</div>
+                    <div className="text-10.5 text-ff-muted">a game</div>
                   </div>
                   <div>
                     <div className="ff-label">Last game</div>
                     <div
                       className={cx(
-                        'num mt-0.5 text-[15px]',
+                        'num mt-0.5 text-15',
                         usage.lastOpps > usage.priorOpps + 3 ? 'text-ff-pos' : usage.lastOpps < usage.priorOpps - 3 ? 'text-ff-neg' : 'text-ff-text',
                       )}
                     >
                       {usage.lastOpps}
                     </div>
-                    <div className="text-[10.5px] text-ff-muted">{fmt(usage.priorOpps)} before</div>
+                    <div className="text-10.5 text-ff-muted">{fmt(usage.priorOpps)} before</div>
                   </div>
                 </div>
               </SheetSection>
@@ -274,10 +291,10 @@ const PlayerSheet = ({ id }: { id: string }) => {
                   {ctx.schedule.slice(0, 14).map((s) => (
                     <span
                       key={s.week}
-                      className={cx('bg-ff-panel py-1 text-center font-mono text-[10px] leading-tight', s.playoff ? 'text-ff-accent' : s.opp ? 'text-ff-text2' : 'text-ff-muted')}
+                      className={cx('bg-ff-panel py-1 text-center font-mono text-10 leading-tight', s.playoff ? 'text-ff-accent' : s.opp ? 'text-ff-text2' : 'text-ff-muted')}
                       title={s.playoff ? `Week ${s.week}, fantasy playoffs` : `Week ${s.week}`}
                     >
-                      <span className="block text-[8.5px] text-ff-muted">{s.week}</span>
+                      <span className="block text-8.5 text-ff-muted">{s.week}</span>
                       {s.opp ?? 'BYE'}
                     </span>
                   ))}
@@ -296,7 +313,7 @@ const PlayerSheet = ({ id }: { id: string }) => {
           </SheetBody>
           {tradable && (
             <SheetFooter className="flex items-center justify-end gap-3">
-              <button type="button" onClick={tradeFor} {...aquaSound} className="ff-aqua ff-aqua-fab !h-ctl-lg max-md:w-full md:!text-[13px]">
+              <button type="button" onClick={tradeFor} {...aquaSound} className="ff-aqua ff-aqua-fab !h-ctl-lg max-md:w-full md:!text-13">
                 <TradeIcon size={14} />
                 {tradeForLabel(p.pos)}
               </button>

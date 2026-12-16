@@ -1,6 +1,7 @@
 import React, { useId, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { ChevronIcon } from './icons'
-import { cx, useIsoLayoutEffect } from './ui'
+import { cx } from './cx'
+import { useIsoLayoutEffect } from './hooks'
 
 // One ResizeObserver for every clamped block on the page, each with its own callback.
 const clampCallbacks = new Map<Element, () => void>()
@@ -73,14 +74,14 @@ export const Footnote = ({
       title={open ? 'Show less' : 'Show all'}
       onClick={() => setOpen((o) => !o)}
       // 20px to the eye, sitting on the first line; a 44px target on a phone.
-      className="relative mt-px flex h-5 w-5 shrink-0 items-center justify-center border border-ff-line text-ff-text2 before:absolute before:-inset-3 hover:border-ff-line2 hover:text-ff-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ff-accent md:before:-inset-1.5"
+      className="relative mt-px flex size-5 shrink-0 items-center justify-center border border-ff-line text-ff-text2 before:absolute before:-inset-3 hover:border-ff-line2 hover:text-ff-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ff-accent md:before:-inset-1.5"
     >
       <ChevronIcon open={open} size={10} />
     </button>
   )
   if (lead)
     return (
-      <div data-footnote="" className={cx('min-w-0 text-[11.5px] leading-relaxed text-ff-muted', inset && 'border-t border-ff-line px-3 py-2')}>
+      <div data-footnote="" className={cx('min-w-0 text-11.5 leading-relaxed text-ff-muted', inset && 'border-t border-ff-line px-3 py-2')}>
         <div className="flex min-w-0 items-start gap-3">
           <div onClick={tapOpen} className={cx('min-w-0 flex-1 font-medium text-ff-text2', cut && 'cursor-pointer')}>
             {label}
@@ -100,7 +101,7 @@ export const Footnote = ({
       </div>
     )
   return (
-    <div data-footnote="" className={cx('flex min-w-0 items-start gap-3 text-[11.5px] leading-relaxed text-ff-muted', inset && 'border-t border-ff-line px-3 py-2')}>
+    <div data-footnote="" className={cx('flex min-w-0 items-start gap-3 text-11.5 leading-relaxed text-ff-muted', inset && 'border-t border-ff-line px-3 py-2')}>
       <div
         ref={body}
         id={id}

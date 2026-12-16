@@ -14,15 +14,12 @@ import { useTradeDock } from '../TradeDock'
 import { useTradeSearch } from '../useTradeSearch'
 import CompareView from '../TradeCompare'
 import { useCompare } from '../useCompare'
-import { ChevronIcon, TradeIcon } from '../icons'
-import { MineTag } from '../AvailabilityChip'
-import { Callout } from '../Callout'
-import { ShowMore } from './ShowMore'
-import { Footnote } from '../Footnote'
-import { sharingOn } from '../../lib/sharedGrades'
-import { useFantasy, useTradeRead } from '../FantasyContext'
-import { StickyScroll } from '../StickyScroll'
 import {
+  ChevronIcon,
+  TradeIcon,
+  Callout,
+  ShowMore,
+  Footnote,
   Avatar,
   Button,
   Dropdown,
@@ -48,7 +45,12 @@ import {
   pct,
   usePhone,
   usePhoneCap,
-} from '../ui'
+  TextButton,
+} from '../ds'
+import { MineTag } from '../AvailabilityChip'
+import { sharingOn } from '../../lib/sharedGrades'
+import { useFantasy, useTradeRead } from '../FantasyContext'
+import { StickyScroll } from '../StickyScroll'
 
 // The builder was a tab here; it is now the trade dock (components/TradeDock), over every page.
 type Sub = 'suggested' | 'compare' | 'targets' | 'needs' | 'injuries'
@@ -302,7 +304,7 @@ const TradesView = ({
       <>
         <PageHeader title="Trades" />
         <div className="ff-page-body">
-          <Empty title="You're not in this league">Pick one of your leagues from the menu.</Empty>
+          <Empty title="You’re not in this league">Pick one of your leagues from the menu.</Empty>
         </div>
       </>
     )
@@ -312,7 +314,7 @@ const TradesView = ({
       <>
         <PageHeader title="Trades" />
         <div className="ff-page-body">
-          <Empty title="Season's over">No weeks are left to project a trade over.</Empty>
+          <Empty title="Season’s over">No weeks are left to project a trade over.</Empty>
         </div>
       </>
     )
@@ -407,11 +409,11 @@ const TradesView = ({
       // 320px screen.
       className="!static flex h-full"
       buttonClassName="h-full"
-      menuClassName="left-auto right-3 w-max !min-w-0 max-w-[calc(100%-1.5rem)] [&_.whitespace-nowrap]:whitespace-normal"
+      menuClassName="start-auto end-3 w-max !min-w-0 max-w-[calc(100%-1.5rem)] [&_.whitespace-nowrap]:whitespace-normal"
       renderButton={(cur, open) => {
         const Icon = TRADE_VIEWS.find((x) => x.key === view)!.Icon
         return (
-          <span className={cx('flex h-full items-center border-l border-ff-line px-3 text-ff-text2', open && 'bg-ff-raised text-ff-text')}>
+          <span className={cx('flex h-full items-center border-s border-ff-line px-3 text-ff-text2', open && 'bg-ff-raised text-ff-text')}>
             <Icon size={16} />
             <span className="sr-only">{cur?.label}</span>
           </span>
@@ -432,9 +434,9 @@ const TradesView = ({
         kind="insight"
         action={
           ruledOut > 0 && (
-            <button type="button" onClick={() => setShowRuledOut((x) => !x)} className="font-mono text-[11px] text-ff-accent hover:underline">
+            <TextButton onClick={() => setShowRuledOut((x) => !x)} className="font-mono text-11">
               {showRuledOut ? `hide the ${ruledOut} ruled out` : `show ${ruledOut} ruled out`}
-            </button>
+            </TextButton>
           )
         }
       >
@@ -492,7 +494,7 @@ const TradesView = ({
                   {partnerSel}
                   <Button size="md" variant={showFilters ? 'primary' : 'outline'} onClick={() => setShowFilters((s) => !s)}>
                     Limits
-                    {limitsChanged && <span className="h-1.5 w-1.5  bg-ff-warn" />}
+                    {limitsChanged && <span className="size-1.5  bg-ff-warn" />}
                   </Button>
                   <div className="ms-auto">{viewSeg}</div>
                 </>
@@ -529,16 +531,16 @@ const TradesView = ({
               // The search's first answer is on its way: the outline of a first page of deals, not "no deals". As tall as
               // the page it stands for, so what follows it (the footnote) is already below the fold when the deals land.
               view === 'summary' ? (
-                <div aria-busy aria-label="Finding trades" className="ff-breathe border border-ff-line bg-ff-panel" style={{ height: step * 44 }} />
+                <div role="img" aria-busy aria-label="Finding trades" className="ff-breathe border border-ff-line bg-ff-panel" style={{ height: step * 44 }} />
               ) : (
-                <div aria-busy aria-label="Finding trades" className="ff-grid-gap grid grid-cols-1 lg:grid-cols-[repeat(auto-fill,minmax(min(100%,500px),1fr))]">
+                <div role="img" aria-busy aria-label="Finding trades" className="ff-grid-gap grid grid-cols-1 lg:grid-cols-[repeat(auto-fill,minmax(min(100%,500px),1fr))]">
                   {Array.from({ length: step }, (_, i) => (
                     <div key={i} className="ff-breathe h-56 border border-ff-line bg-ff-panel" />
                   ))}
                 </div>
               )
             ) : found.failed ? (
-              <Empty title="Couldn't work out trades">Something went wrong finding deals. Reload the league to try again.</Empty>
+              <Empty title="Couldn’t work out trades">Something went wrong finding deals. Reload the league to try again.</Empty>
             ) : shown.length === 0 ? (
               <Empty title={search.ideas.length ? 'No deals match these filters' : 'No deal helps both lineups'}>
                 {minTheirGain >= 0 ? `Lower "They gain at least" under ${phone ? 'Filters' : 'Limits'} to see deals you'd have to sell.` : 'Try a different makeup or partner.'}
@@ -570,7 +572,7 @@ const TradesView = ({
             )}
             {phone && gradeNote}
             <Footnote label="How deals are found">
-              Every one-for-one that helps you, grown into bigger deals only when an added piece helps. Numbers are points a week added to each side's best lineup, injuries counted. The side taking more players drops its weakest.
+              Every one-for-one that helps you, grown into bigger deals only when an added piece helps. Numbers are points a week added to each side’s best lineup, injuries counted. The side taking more players drops its weakest.
             </Footnote>
             </>
             )}
@@ -582,7 +584,7 @@ const TradesView = ({
 
         <TabSection id="targets" active={tab === 'targets'}>
           <Panel
-            title="Who'd help your lineup"
+            title="Who’d help your lineup"
             pad={false}
             actions={
               <Segmented
@@ -610,7 +612,7 @@ const TradesView = ({
               empty="Nobody outside your roster beats your starters."
               columns={[
                 { key: 'p', label: 'Player', sticky: true, render: (t) => <PlayerName player={players[t.id]} id={t.id} sub={t.ownerId == null ? <span className="text-ff-pos">{FREE_AGENT}</span> : <TeamName id={t.ownerId} avatar={false} />} /> },
-                { key: 'slot', label: 'Starts at', hideBelow: 'sm', render: (t) => <span className="font-mono text-[11.5px] text-ff-text2">{t.slot ?? '—'}</span> },
+                { key: 'slot', label: 'Starts at', hideBelow: 'sm', render: (t) => <span className="font-mono text-11.5 text-ff-text2">{t.slot ?? '—'}</span> },
                 { key: 'add', label: 'Adds', align: 'right', title: 'Points a week he adds to your best lineup', sort: (t) => t.add, render: (t) => <Num value={t.add} digits={2} signed /> },
                 { key: 'cost', label: 'They lose', align: 'right', hideBelow: 'sm', title: 'Points a week his team loses without him', sort: (t) => t.ownerCost, render: (t) => (t.ownerId == null ? <span className="text-ff-muted">–</span> : <Num value={t.ownerCost} digits={2} />) },
                 {
@@ -697,7 +699,7 @@ const TradesView = ({
                 <p>
                   Each cell is the points a week an avg starter at that position would add to the team, after its flex and the waiver wire. Zero means covered. The bigger the number, the more that team should pay.
                 </p>
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5" aria-label="Legend">
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5" role="group" aria-label="Legend">
                   <span className="inline-flex items-center gap-1.5">
                     <Meter value={maxNeed * 0.08} max={maxNeed} width={36} tone="accent" />
                     covered
@@ -726,45 +728,44 @@ const TradesView = ({
                 <div key={c.team.rosterId} className={cx('flex min-w-0 flex-col gap-2 bg-ff-panel px-3 py-2.5', c.mine && 'shadow-[inset_2px_0_0_rgb(var(--ff-accent))]')}>
                   <div className="flex min-w-0 items-center gap-2">
                     <Avatar src={c.team.avatar} name={c.team.name} size={20} />
-                    <span className={cx('min-w-0 flex-1 truncate text-[13px] text-ff-text', c.mine && 'font-medium')}>{c.team.name}</span>
-                    {c.mine ? <MineTag short /> : <span className="num text-[11px] text-ff-muted">{fmt(c.lineup)}/wk</span>}
+                    <span className={cx('min-w-0 flex-1 truncate text-13 text-ff-text', c.mine && 'font-medium')}>{c.team.name}</span>
+                    {c.mine ? <MineTag short /> : <span className="num text-11 text-ff-muted">{fmt(c.lineup)}/wk</span>}
                   </div>
                   <div className="flex flex-wrap items-center gap-1.5">
                     {c.holes.length ? (
                       c.holes.map((h) => (
-                        <span key={h.pos} className={cx('inline-flex items-baseline gap-1 border px-1.5 py-0.5 font-mono text-[11px]', h.big ? 'border-ff-neg/40 bg-ff-neg/10 text-ff-neg' : 'border-ff-line text-ff-text2')}>
+                        <span key={h.pos} className={cx('inline-flex items-baseline gap-1 border px-1.5 py-0.5 font-mono text-11', h.big ? 'border-ff-neg/40 bg-ff-neg/10 text-ff-neg' : 'border-ff-line text-ff-text2')}>
                           {h.pos}
                           <span className="num">+{fmt(h.pts)}</span>
                         </span>
                       ))
                     ) : (
-                      <span className="text-[12px] text-ff-muted">No real holes</span>
+                      <span className="text-12 text-ff-muted">No real holes</span>
                     )}
                     {c.strong && (
-                      <span className="text-[11.5px] text-ff-muted">
+                      <span className="text-11.5 text-ff-muted">
                         strongest at <span className="font-mono text-ff-text2">{c.strong.slot.replace('SUPER_FLEX', 'SF')}</span> <span className="num text-ff-pos">+{fmt(c.strong.gap)}</span>
                       </span>
                     )}
                   </div>
                   {c.supply && (
-                    <p className="text-[12px] leading-[1.45] text-ff-text2">
-                      <span className="mr-1 font-mono text-ff-pos" aria-hidden>
+                    <p className="text-12 leading-[1.45] text-ff-text2">
+                      <span className="me-1 font-mono text-ff-pos" aria-hidden>
                         +
                       </span>
                       From your bench: {players[c.supply.id]?.name} <span className="num text-ff-muted">{c.supply.pos} {fmt(c.supply.pts)}/wk</span>
                     </p>
                   )}
                   {!c.mine && c.ideas > 0 && (
-                    <button
-                      type="button"
+                    <TextButton
                       onClick={() => {
                         setPartner(c.team.rosterId)
                         onSub('suggested')
                       }}
-                      className="mt-auto self-start font-mono text-[11px] text-ff-accent hover:underline"
+                      className="mt-auto self-start font-mono text-11"
                     >
                       See {c.ideas} deal{c.ideas === 1 ? '' : 's'} with them
-                    </button>
+                    </TextButton>
                   )}
                 </div>
               ))}
@@ -845,14 +846,14 @@ const SlotGrid = ({ analysis }: { analysis: Analysis }) => {
   const maxGap = Math.max(1, ...teams.flatMap((t) => needs[t.rosterId]?.slots.map((s) => Math.abs(s.gap)) ?? []))
   return (
     <StickyScroll fade={false}>
-      <table className="w-full border-separate border-spacing-[2px] text-[12px]">
+      <table className="w-full border-separate border-spacing-0.5 text-12">
         <thead>
           <tr>
-            <th className="ff-stick sticky left-0 z-10 bg-ff-panel px-2 py-1.5 text-left font-mono text-[10.5px] font-normal uppercase tracking-wider text-ff-muted">
+            <th className="ff-stick sticky start-0 z-10 bg-ff-panel px-2 py-1.5 text-start font-mono text-10.5 font-normal uppercase tracking-wider text-ff-muted">
               <span className="ff-stick-name">Team</span>
             </th>
             {slots.map((s, i) => (
-              <th key={i} data-col={`slot${i}`} className="px-1 py-1.5 text-center font-mono text-[10.5px] font-normal uppercase tracking-wider text-ff-muted">
+              <th key={i} data-col={`slot${i}`} className="px-1 py-1.5 text-center font-mono text-10.5 font-normal uppercase tracking-wider text-ff-muted">
                 {s.name.replace('SUPER_FLEX', 'SF')}
               </th>
             ))}
@@ -861,10 +862,10 @@ const SlotGrid = ({ analysis }: { analysis: Analysis }) => {
         <tbody>
           {teams.map((t) => (
             <tr key={t.rosterId}>
-              <td className={cx('ff-stick sticky left-0 z-10 bg-ff-panel px-2 py-1', t.rosterId === myRosterId ? 'font-medium text-ff-accent' : 'text-ff-text')}>
+              <td className={cx('ff-stick sticky start-0 z-10 bg-ff-panel px-2 py-1', t.rosterId === myRosterId ? 'font-medium text-ff-accent' : 'text-ff-text')}>
                 <span className="ff-stick-name">
                   {/* A name cut short as the table scrolls is still a tap from the team in full. */}
-                  <button type="button" onClick={() => openTeam(t.rosterId)} title={t.name} className="block max-w-[140px] truncate text-left hover:underline">
+                  <button type="button" onClick={() => openTeam(t.rosterId)} title={t.name} className="block max-w-[140px] truncate text-start hover:underline">
                     {t.name}
                   </button>
                 </span>
@@ -873,7 +874,7 @@ const SlotGrid = ({ analysis }: { analysis: Analysis }) => {
                 const a = Math.min(1, Math.abs(s.gap) / maxGap)
                 const bg = s.gap >= 0 ? `rgb(var(--ff-accent) / ${0.08 + a * 0.5})` : `rgb(var(--ff-neg) / ${0.08 + a * 0.5})`
                 return (
-                  <td key={s.index} className="num h-8 min-w-[52px] rounded-[1px] px-1 text-center text-ff-text" style={{ background: Math.abs(s.gap) < 0.25 ? 'rgb(var(--ff-sunken))' : bg }} title={`${s.slot}: ${s.pts.toFixed(1)} pts/wk, league ${s.leagueAvg.toFixed(1)}`}>
+                  <td key={s.index} className="num h-8 min-w-[52px] rounded-1 px-1 text-center text-ff-text" style={{ background: Math.abs(s.gap) < 0.25 ? 'rgb(var(--ff-sunken))' : bg }} title={`${s.slot}: ${s.pts.toFixed(1)} pts/wk, league ${s.leagueAvg.toFixed(1)}`}>
                     {fmtSigned(s.gap, 1)}
                   </td>
                 )
@@ -892,8 +893,8 @@ export default TradesView
 const TradesClosed = ({ w, open, onToggle }: { w: TradeWindow; open: boolean; onToggle: () => void }) => (
   <section aria-label="Trades closed" className="flex flex-wrap items-center gap-x-4 gap-y-2 border border-ff-line bg-ff-panel px-3 py-2.5">
     <div className="min-w-0 flex-1 leading-snug">
-      <h2 className="text-[13.5px] font-medium text-ff-text">Trades are closed</h2>
-      <p className="mt-0.5 text-[12.5px] text-ff-text2">
+      <h2 className="text-13.5 font-medium text-ff-text">Trades are closed</h2>
+      <p className="mt-0.5 text-12.5 text-ff-text2">
         {w.deadline != null ? `The deadline was week ${w.deadline}.` : 'Not until next season.'}
         {w.dynasty ? ' Ideas below value this season only, not your dynasty.' : w.keepers ? ` Keepers: ${w.keepers} a team. Ideas below value this season only.` : ''}
       </p>

@@ -3,8 +3,7 @@ import { type Odds, type Part, type Reason, type Recap, type RecapGame, type Rec
 import { useFantasy } from './FantasyContext'
 import { Crown } from './RevealBanner'
 import { ShareButton } from './RevealShare'
-import { Avatar, PlayerAvatar, PosTag, Segmented, cx, fmt, motionToken, odds as chance, pct } from './ui'
-import { ChevronIcon } from './icons'
+import { Avatar, PlayerAvatar, PosTag, Segmented, cx, fmt, motionToken, odds as chance, pct, ChevronIcon } from './ds'
 
 // What the reveal settles into: the new ranking with each team's move, and the week that made it. On wide screens
 // the ranking holds the left column and the week reads down the right; on phones they are three pages under tabs.
@@ -46,7 +45,8 @@ export const Phrase = ({ parts }: { parts: Part[] }) => (
 /** Places gained or lost: ▲2 in the gain colour, ▼1 in the loss colour, a dash for holding. */
 export const MoveChip = ({ move, className }: { move: number; className?: string }) => (
   <span
-    className={cx('num inline-flex items-center justify-end text-[11.5px]', move > 0 ? 'text-ff-pos' : move < 0 ? 'text-ff-neg' : 'text-ff-muted', className)}
+    className={cx('num inline-flex items-center justify-end text-11.5', move > 0 ? 'text-ff-pos' : move < 0 ? 'text-ff-neg' : 'text-ff-muted', className)}
+    role="img"
     aria-label={move > 0 ? `up ${move}` : move < 0 ? `down ${-move}` : 'no change'}
   >
     {move > 0 ? `▲${move}` : move < 0 ? `▼${-move}` : '–'}
@@ -87,7 +87,7 @@ export const RowBody = ({
   const mine = team.rosterId === analysis.myRosterId
   return (
     <>
-      <span className={cx('num w-6 shrink-0 text-[12px]', showRank ? (rank === 1 ? 'ff-rv-gold font-medium' : 'text-ff-muted') : 'invisible')}>{pad2(rank)}</span>
+      <span className={cx('num w-6 shrink-0 text-12', showRank ? (rank === 1 ? 'ff-rv-gold font-medium' : 'text-ff-muted') : 'invisible')}>{pad2(rank)}</span>
       <span className="relative shrink-0">
         <Avatar src={t?.avatar ?? null} name={t?.name ?? '?'} size={24} />
         {crowned && (
@@ -97,10 +97,10 @@ export const RowBody = ({
         )}
       </span>
       <span className="min-w-0 flex-1 leading-tight">
-        <span className={cx('block truncate text-[13.5px]', mine ? 'font-medium text-ff-accent' : 'text-ff-text')} title={t?.name}>
+        <span className={cx('block truncate text-13.5', mine ? 'font-medium text-ff-accent' : 'text-ff-text')} title={t?.name}>
           {t?.name ?? `#${team.rosterId}`}
         </span>
-        <span className="block truncate font-mono text-[10.5px] text-ff-muted">
+        <span className="block truncate font-mono text-10.5 text-ff-muted">
           {team.wins}-{team.losses}
           {team.ties ? `-${team.ties}` : ''}
           {team.result && (
@@ -112,13 +112,13 @@ export const RowBody = ({
         </span>
       </span>
       {!showMove && moveStandIn != null ? (
-        <span className="w-11 shrink-0 text-right">{moveStandIn}</span>
+        <span className="w-11 shrink-0 text-end">{moveStandIn}</span>
       ) : (
-        <span className={cx('w-11 shrink-0 text-right', !showMove && 'invisible', showMove && moveIn != null && 'ff-rv-rise')} style={moveIn != null ? d(moveIn) : undefined}>
+        <span className={cx('w-11 shrink-0 text-end', !showMove && 'invisible', showMove && moveIn != null && 'ff-rv-rise')} style={moveIn != null ? d(moveIn) : undefined}>
           <MoveChip move={team.move} />
         </span>
       )}
-      <span className="num w-10 shrink-0 text-right text-[13px] text-ff-text">{score ?? fmt(team.scoreAfter, 1)}</span>
+      <span className="num w-10 shrink-0 text-end text-13 text-ff-text">{score ?? fmt(team.scoreAfter, 1)}</span>
       {trailing}
     </>
   )
@@ -129,7 +129,7 @@ const Section = ({ title, aside, children, className, style }: { title: string; 
   <section className={cx('border-t border-ff-line px-4 py-3.5 first:border-t-0', className)} style={style}>
     <div className="mb-2.5 flex items-baseline justify-between gap-2">
       <h3 className="ff-label">{title}</h3>
-      {aside && <span className="font-mono text-[10.5px] text-ff-muted">{aside}</span>}
+      {aside && <span className="font-mono text-10.5 text-ff-muted">{aside}</span>}
     </div>
     {children}
   </section>
@@ -137,14 +137,14 @@ const Section = ({ title, aside, children, className, style }: { title: string; 
 
 /** One award: a label, a big figure, and whose it is. */
 const Award = ({ label, value, unit, who, note, tone }: { label: string; value: ReactNode; unit?: string; who: ReactNode; note?: ReactNode; tone?: 'gold' | 'pos' | 'neg' }) => (
-  <div className="min-w-0 border-b border-r border-ff-line bg-ff-panel px-3 py-2.5 max-sm:px-2.5">
+  <div className="min-w-0 border-b border-e border-ff-line bg-ff-panel px-3 py-2.5 max-sm:px-2.5">
     <div className="ff-label truncate">{label}</div>
-    <div className={cx('num mt-1 text-[20px] leading-none', tone === 'gold' ? 'ff-rv-gold' : tone === 'pos' ? 'text-ff-pos' : tone === 'neg' ? 'text-ff-neg' : 'text-ff-text')}>
+    <div className={cx('num mt-1 text-20 leading-none', tone === 'gold' ? 'ff-rv-gold' : tone === 'pos' ? 'text-ff-pos' : tone === 'neg' ? 'text-ff-neg' : 'text-ff-text')}>
       {value}
-      {unit && <span className="ml-1 text-[11px] text-ff-muted">{unit}</span>}
+      {unit && <span className="ms-1 text-11 text-ff-muted">{unit}</span>}
     </div>
-    <div className="mt-1.5 truncate text-[12px]">{who}</div>
-    {note && <div className="mt-0.5 truncate font-mono text-[10.5px] text-ff-muted">{note}</div>}
+    <div className="mt-1.5 truncate text-12">{who}</div>
+    {note && <div className="mt-0.5 truncate font-mono text-10.5 text-ff-muted">{note}</div>}
   </div>
 )
 
@@ -154,8 +154,8 @@ const Reasons = ({ reasons }: { reasons: Reason[] }) =>
   reasons.length ? (
     <ul className="space-y-1">
       {reasons.map((r, i) => (
-        <li key={i} className="flex gap-2 text-[12.5px] leading-snug text-ff-text2">
-          <span aria-hidden className={cx('mt-[6px] h-1.5 w-1.5 shrink-0', reasonDot(r))} />
+        <li key={i} className="flex gap-2 text-12.5 leading-snug text-ff-text2">
+          <span aria-hidden className={cx('mt-1.5 size-1.5 shrink-0', reasonDot(r))} />
           <span className="min-w-0">
             <Phrase parts={r.parts} />
           </span>
@@ -171,11 +171,11 @@ const OddsMove = ({ o, className }: { o: Odds; className?: string }) => {
   const dlt = Math.round((b - a) * 100)
   const label = (s: Odds['after']) => (s.clinch === 'in' ? 'IN' : s.clinch === 'out' ? 'OUT' : chance(s.playoffs))
   return (
-    <span className={cx('num inline-flex items-baseline gap-1.5 whitespace-nowrap text-[12px]', className)}>
+    <span className={cx('num inline-flex items-baseline gap-1.5 whitespace-nowrap text-12', className)}>
       <span className="text-ff-muted">{label(o.before)}</span>
       <span aria-hidden className="text-ff-muted">→</span>
       <span className="text-ff-text">{label(o.after)}</span>
-      {dlt !== 0 && <span className={cx('text-[11px]', dlt > 0 ? 'text-ff-pos' : 'text-ff-neg')}>{dlt > 0 ? `+${dlt}` : `−${-dlt}`}</span>}
+      {dlt !== 0 && <span className={cx('text-11', dlt > 0 ? 'text-ff-pos' : 'text-ff-neg')}>{dlt > 0 ? `+${dlt}` : `−${-dlt}`}</span>}
     </span>
   )
 }
@@ -190,32 +190,32 @@ const Focus = ({ recap, team, odds }: { recap: Recap; team: RecapTeam; odds: Rec
     <div className="space-y-3">
       <div className="flex items-start gap-3">
         <div className="min-w-0 flex-1">
-          <div className="text-[16px] font-medium leading-tight">
+          <div className="text-16 font-medium leading-tight">
             <TeamLabel id={team.rosterId} avatar={28} />
           </div>
-          <div className="mt-1 font-mono text-[11px] text-ff-muted">
+          <div className="mt-1 font-mono text-11 text-ff-muted">
             {team.rankBefore === team.rankAfter ? `holds No. ${team.rankAfter}` : `No. ${team.rankBefore} → No. ${team.rankAfter}`}, power {fmt(team.scoreBefore)} → {fmt(team.scoreAfter)}
           </div>
         </div>
-        <span className={cx('num text-[26px] leading-none', team.rankAfter === 1 ? 'ff-rv-gold' : 'text-ff-text')}>#{team.rankAfter}</span>
-        {team.move !== 0 && <MoveChip move={team.move} className="mt-1 text-[13px]" />}
+        <span className={cx('num text-26 leading-none', team.rankAfter === 1 ? 'ff-rv-gold' : 'text-ff-text')}>#{team.rankAfter}</span>
+        {team.move !== 0 && <MoveChip move={team.move} className="mt-1 text-13" />}
       </div>
       <Reasons reasons={team.reasons} />
       <dl className="grid grid-cols-2 gap-px border border-ff-line bg-ff-line sm:grid-cols-4">
         <div className="bg-ff-panel px-2.5 py-2">
           <dt className="ff-label">Scored</dt>
-          <dd className="num mt-0.5 text-[15px] text-ff-text">{fmt(team.points)}</dd>
-          <dd className="font-mono text-[10.5px] text-ff-muted">
+          <dd className="num mt-0.5 text-15 text-ff-text">{fmt(team.points)}</dd>
+          <dd className="font-mono text-10.5 text-ff-muted">
             {team.weekRank ? `${team.weekRank} of ${n}` : '–'}
             {team.expected != null ? `, proj ${fmt(team.expected, 0)}` : ''}
           </dd>
         </div>
         <div className="bg-ff-panel px-2.5 py-2">
           <dt className="ff-label">Result</dt>
-          <dd className={cx('num mt-0.5 text-[15px]', team.result === 'W' ? 'text-ff-pos' : team.result === 'L' ? 'text-ff-neg' : 'text-ff-text')}>
+          <dd className={cx('num mt-0.5 text-15', team.result === 'W' ? 'text-ff-pos' : team.result === 'L' ? 'text-ff-neg' : 'text-ff-text')}>
             {team.result ?? '–'} {team.oppPoints != null ? `${fmt(team.points)}–${fmt(team.oppPoints)}` : ''}
           </dd>
-          <dd className="truncate font-mono text-[10.5px] text-ff-muted">
+          <dd className="truncate font-mono text-10.5 text-ff-muted">
             {team.opponent != null ? (
               <>
                 vs <TeamLabel id={team.opponent} />
@@ -227,17 +227,17 @@ const Focus = ({ recap, team, odds }: { recap: Recap; team: RecapTeam; odds: Rec
         </div>
         <div className="bg-ff-panel px-2.5 py-2">
           <dt className="ff-label">Lineup</dt>
-          <dd className="num mt-0.5 text-[15px] text-ff-text">{team.optimal > 0 ? pct(team.accuracy) : '–'}</dd>
-          <dd className="font-mono text-[10.5px] text-ff-muted">{team.bench > 0 ? `${fmt(team.bench)} on bench` : 'best possible'}</dd>
+          <dd className="num mt-0.5 text-15 text-ff-text">{team.optimal > 0 ? pct(team.accuracy) : '–'}</dd>
+          <dd className="font-mono text-10.5 text-ff-muted">{team.bench > 0 ? `${fmt(team.bench)} on bench` : 'best possible'}</dd>
         </div>
         <div className="bg-ff-panel px-2.5 py-2">
           <dt className="ff-label">Playoffs</dt>
-          <dd className="mt-0.5 text-[15px]">{o ? <OddsMove o={o} className="text-[13px]" /> : <span className="num text-ff-muted">{odds ? '–' : '…'}</span>}</dd>
-          <dd className="font-mono text-[10.5px] text-ff-muted">{team.winProb != null ? `had ${pct(team.winProb)} to win` : 'odds before and after'}</dd>
+          <dd className="mt-0.5 text-15">{o ? <OddsMove o={o} className="text-13" /> : <span className="num text-ff-muted">{odds ? '–' : '…'}</span>}</dd>
+          <dd className="font-mono text-10.5 text-ff-muted">{team.winProb != null ? `had ${pct(team.winProb)} to win` : 'odds before and after'}</dd>
         </div>
       </dl>
       {miss && miss.diff >= 3 && (
-        <p className="text-[12px] leading-snug text-ff-muted">
+        <p className="text-12 leading-snug text-ff-muted">
           <span className={miss.decisive ? 'text-ff-neg' : 'text-ff-text2'}>
             Benched {data.players[miss.sat]?.name ?? miss.sat} ({fmt(miss.satPts)}) for {data.players[miss.started]?.name ?? miss.started} ({fmt(miss.startedPts)})
           </span>
@@ -255,18 +255,18 @@ const GameRow = ({ g, recap }: { g: RecapGame; recap: Recap }) => {
   // Winner in the accent, loser in a muted red; a tie leaves both neutral.
   const bar = (id: number) => (g.winner == null ? 'bg-ff-muted/50' : g.winner === id ? 'bg-ff-accent' : 'bg-ff-neg/70')
   const side = (id: number, pts: number, right?: boolean) => (
-    <span className={cx('flex min-w-0 flex-1 items-center gap-2', right && 'flex-row-reverse text-right')}>
-      <span className={cx('min-w-0 flex-1 truncate text-[12.5px]', g.winner === id ? 'font-medium' : 'opacity-70')}>
+    <span className={cx('flex min-w-0 flex-1 items-center gap-2', right && 'flex-row-reverse text-end')}>
+      <span className={cx('min-w-0 flex-1 truncate text-12.5', g.winner === id ? 'font-medium' : 'opacity-70')}>
         <TeamLabel id={id} />
       </span>
-      <span className={cx('num text-[13px]', g.winner === id ? 'text-ff-text' : 'text-ff-muted')}>{fmt(pts)}</span>
+      <span className={cx('num text-13', g.winner === id ? 'text-ff-text' : 'text-ff-muted')}>{fmt(pts)}</span>
     </span>
   )
   return (
     <li className="py-2">
       <div className="flex items-center gap-3">
         {side(g.a, g.pa)}
-        <span className="num w-12 shrink-0 text-center text-[10.5px] text-ff-muted">Δ{fmt(g.margin)}</span>
+        <span className="num w-12 shrink-0 text-center text-10.5 text-ff-muted">Δ{fmt(g.margin)}</span>
         {side(g.b, g.pb, true)}
       </div>
       <div className="mt-1.5 flex items-center gap-[3px]" aria-hidden>
@@ -278,7 +278,7 @@ const GameRow = ({ g, recap }: { g: RecapGame; recap: Recap }) => {
         </span>
       </div>
       {upset && (
-        <div className="mt-1 font-mono text-[10.5px] text-ff-warn">
+        <div className="mt-1 font-mono text-10.5 text-ff-warn">
           upset: <TeamLabel id={g.winner!} /> had {chance(g.pWinner)} to win
         </div>
       )}
@@ -333,7 +333,7 @@ const WeekPanels = ({ recap, at }: { recap: Recap; at: (i: number) => CSSPropert
   return (
     <>
       <Section title="The week in three" style={at(0)} className="ff-rv-rise">
-        <div className="grid grid-cols-3 border-l border-t border-ff-line">{headlines(recap).slice(0, 3)}</div>
+        <div className="grid grid-cols-3 border-s border-t border-ff-line">{headlines(recap).slice(0, 3)}</div>
       </Section>
 
       <Section title="Results" aside={`avg ${fmt(recap.leagueAvg)}`} style={at(1)} className="ff-rv-rise">
@@ -345,7 +345,7 @@ const WeekPanels = ({ recap, at }: { recap: Recap; at: (i: number) => CSSPropert
       </Section>
 
       <Section title="Awards" style={at(2)} className="ff-rv-rise">
-        <div className="grid grid-cols-2 border-l border-t border-ff-line lg:grid-cols-3">
+        <div className="grid grid-cols-2 border-s border-t border-ff-line lg:grid-cols-3">
           {a.high && <Award label="Top score" value={fmt(a.high.pts)} who={<TeamLabel id={a.high.rosterId} avatar={18} />} tone="gold" />}
           {a.sharpest && <Award label="Sharpest lineup" value={pct(a.sharpest.accuracy)} who={<TeamLabel id={a.sharpest.rosterId} avatar={18} />} note="of the most it could have scored" />}
           {a.ceiling && <Award label="Best possible lineup" value={fmt(a.ceiling.pts)} who={<TeamLabel id={a.ceiling.rosterId} avatar={18} />} note="most points on the roster" />}
@@ -390,13 +390,13 @@ const WeekPanels = ({ recap, at }: { recap: Recap; at: (i: number) => CSSPropert
                 <PosTag pos={s.pos} />
                 <PlayerAvatar id={s.id} player={data.players[s.id]} size={28} />
                 <span className="min-w-0 flex-1 leading-tight">
-                  <span className="block truncate text-[13px] text-ff-text">{name(s.id)}</span>
-                  <span className="block truncate font-mono text-[10.5px] text-ff-muted">
+                  <span className="block truncate text-13 text-ff-text">{name(s.id)}</span>
+                  <span className="block truncate font-mono text-10.5 text-ff-muted">
                     <TeamLabel id={s.owner} />
                     {!s.started && <span className="text-ff-warn">, on the bench</span>}
                   </span>
                 </span>
-                <span className="num text-[15px] text-ff-text">{fmt(s.pts)}</span>
+                <span className="num text-15 text-ff-text">{fmt(s.pts)}</span>
               </li>
             ))}
           </ul>
@@ -407,8 +407,8 @@ const WeekPanels = ({ recap, at }: { recap: Recap; at: (i: number) => CSSPropert
         <Section title="Lineup calls" style={at(4)} className="ff-rv-rise">
           <ul className="space-y-2">
             {recap.calls.good && (
-              <li className="flex gap-2.5 text-[12.5px] leading-snug">
-                <span className="mt-0.5 shrink-0 bg-ff-pos/10 px-1 font-mono text-[10px] leading-[16px] text-ff-pos">GOOD</span>
+              <li className="flex gap-2.5 text-12.5 leading-snug">
+                <span className="mt-0.5 shrink-0 bg-ff-pos/10 px-1 font-mono text-10 leading-16 text-ff-pos">GOOD</span>
                 <span className="min-w-0 text-ff-text2">
                   <span className="font-medium">
                     <TeamLabel id={recap.calls.good.rosterId} />
@@ -418,8 +418,8 @@ const WeekPanels = ({ recap, at }: { recap: Recap; at: (i: number) => CSSPropert
               </li>
             )}
             {recap.calls.bad && (
-              <li className="flex gap-2.5 text-[12.5px] leading-snug">
-                <span className="mt-0.5 shrink-0 bg-ff-neg/10 px-1 font-mono text-[10px] leading-[16px] text-ff-neg">MISS</span>
+              <li className="flex gap-2.5 text-12.5 leading-snug">
+                <span className="mt-0.5 shrink-0 bg-ff-neg/10 px-1 font-mono text-10 leading-16 text-ff-neg">MISS</span>
                 <span className="min-w-0 text-ff-text2">
                   <span className="font-medium">
                     <TeamLabel id={recap.calls.bad.rosterId} />
@@ -444,7 +444,7 @@ const PlayoffPanel = ({ recap, odds, at }: { recap: Recap; odds: Record<number, 
   if (!odds)
     return (
       <Section title="Playoff picture" style={at(5)} className="ff-rv-rise">
-        <p className="text-[12px] text-ff-muted">Calculating playoff odds…</p>
+        <p className="text-12 text-ff-muted">Calculating playoff odds…</p>
       </Section>
     )
   const rows = recap.teams.map((t) => ({ t, o: odds[t.rosterId] })).filter((r) => r.o)
@@ -454,10 +454,10 @@ const PlayoffPanel = ({ recap, odds, at }: { recap: Recap; odds: Record<number, 
   return (
     <Section title="Playoff picture" style={at(5)} className="ff-rv-rise">
       {(swing || news.length > 0) && (
-        <div className="mb-3 space-y-1 text-[12.5px] leading-snug text-ff-text2">
+        <div className="mb-3 space-y-1 text-12.5 leading-snug text-ff-text2">
           {news.map((r) => (
             <p key={r.t.rosterId}>
-              <span className={cx('mr-1.5 px-1 font-mono text-[10px]', r.o.after.clinch === 'in' ? 'bg-ff-pos/10 text-ff-pos' : 'bg-ff-neg/10 text-ff-neg')}>{r.o.after.clinch === 'in' ? 'CLINCHED' : 'ELIMINATED'}</span>
+              <span className={cx('me-1.5 px-1 font-mono text-10', r.o.after.clinch === 'in' ? 'bg-ff-pos/10 text-ff-pos' : 'bg-ff-neg/10 text-ff-neg')}>{r.o.after.clinch === 'in' ? 'CLINCHED' : 'ELIMINATED'}</span>
               <TeamLabel id={r.t.rosterId} />
             </p>
           ))}
@@ -474,12 +474,12 @@ const PlayoffPanel = ({ recap, odds, at }: { recap: Recap; odds: Record<number, 
           const a = r.o.after.playoffs
           return (
             <li key={r.t.rosterId} className={cx('flex items-center gap-2.5 py-1.5', i === cut - 1 && cut > 0 && 'border-b border-dashed border-ff-accent/60 pb-2', i === cut && 'pt-2')}>
-              <span className="min-w-0 flex-1 truncate text-[12.5px]">
+              <span className="min-w-0 flex-1 truncate text-12.5">
                 <TeamLabel id={r.t.rosterId} avatar={18} />
               </span>
               {/* Before as a hairline tick, after as the bar: the gap is the week. */}
               <span className="relative h-2 w-24 shrink-0 bg-ff-sunken sm:w-32" aria-hidden>
-                <span className={cx('absolute inset-y-0 left-0', a >= b ? 'bg-ff-accent' : 'bg-ff-accent/60')} style={{ width: `${a * 100}%` }} />
+                <span className={cx('absolute inset-y-0 start-0', a >= b ? 'bg-ff-accent' : 'bg-ff-accent/60')} style={{ width: `${a * 100}%` }} />
                 <span className="absolute -inset-y-0.5 w-px bg-ff-text" style={{ left: `calc(${b * 100}% - 0.5px)` }} />
               </span>
               <OddsMove o={r.o} className="w-[118px] justify-end" />
@@ -487,7 +487,7 @@ const PlayoffPanel = ({ recap, odds, at }: { recap: Recap; odds: Record<number, 
           )
         })}
       </ul>
-      {cut > 0 && <p className="mt-2 font-mono text-[10.5px] text-ff-muted">dashed line: playoff cut. tick: odds before the week</p>}
+      {cut > 0 && <p className="mt-2 font-mono text-10.5 text-ff-muted">dashed line: playoff cut. tick: odds before the week</p>}
     </Section>
   )
 }
@@ -553,14 +553,14 @@ const PowerRecap = ({
               onClick={() => (phone ? setOpen(selected ? null : t.rosterId) : setFocus(t.rosterId))}
               style={{ height: rowH, ...(entering && !from ? d(60 + i * 30) : {}) }}
               className={cx(
-                'ff-rv-row relative flex w-full items-center gap-2.5 border-b border-ff-line/60 px-3 text-left',
+                'ff-rv-row relative flex w-full items-center gap-2.5 border-b border-ff-line/60 px-3 text-start',
                 entering && !from && 'ff-rv-rise',
                 i === 0 ? 'ff-rv-gold-row' : selected ? 'bg-ff-raised shadow-[inset_2px_0_0_rgb(var(--ff-accent))]' : 'hover:bg-ff-raised/60',
               )}
             >
               <RowBody team={t} rank={t.rankAfter} crowned={i === 0} hatDelay={entering && !from ? 400 : 0} />
               {phone && (
-                <ChevronIcon open={selected} className="-mr-1 text-ff-muted" />
+                <ChevronIcon open={selected} className="-me-1 text-ff-muted" />
               )}
             </button>
             {phone && selected && (
@@ -574,7 +574,7 @@ const PowerRecap = ({
     </ol>
   )
   const footnote = (
-    <p className={cx('px-3 py-3 font-mono text-[10.5px] leading-relaxed text-ff-muted', entering && 'ff-rv-in')} style={at(0)}>
+    <p className={cx('px-3 py-3 font-mono text-10.5 leading-relaxed text-ff-muted', entering && 'ff-rv-in')} style={at(0)}>
       Power is the chance to beat an avg team in a week. Last week&apos;s rank counts results through week {recap.week - 1}; this week&apos;s adds week {recap.week}&apos;s results and current rosters.
     </p>
   )
@@ -583,8 +583,8 @@ const PowerRecap = ({
       <span className="ff-label w-6">Rk</span>
       <span className="ff-label w-6" />
       <span className="ff-label flex-1">Team</span>
-      <span className="ff-label w-11 text-right">Move</span>
-      <span className="ff-label w-10 text-right" title="Chance to beat an avg team in a week">Pwr</span>
+      <span className="ff-label w-11 text-end">Move</span>
+      <span className="ff-label w-10 text-end" title="Chance to beat an avg team in a week">Pwr</span>
       {phone && <span className="w-3" />}
     </div>
   )
@@ -632,8 +632,8 @@ const PowerRecap = ({
 
   return (
     <div className="grid min-h-0 flex-1 grid-cols-[400px_minmax(0,1fr)]">
-      <div className="relative z-10 flex min-h-0 flex-col border-r border-ff-line">
-        <div className={cx('relative z-20 flex h-11 shrink-0 items-center justify-between gap-2 border-b border-ff-line pl-3 pr-2', entering && 'ff-rv-in')} style={at(0)}>
+      <div className="relative z-10 flex min-h-0 flex-col border-e border-ff-line">
+        <div className={cx('relative z-20 flex h-11 shrink-0 items-center justify-between gap-2 border-b border-ff-line ps-3 pe-2', entering && 'ff-rv-in')} style={at(0)}>
           <span className="ff-label">Week {recap.week} ranking</span>
           <ShareButton recap={recap} />
         </div>

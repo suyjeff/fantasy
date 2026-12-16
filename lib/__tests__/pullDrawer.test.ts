@@ -4,7 +4,7 @@ import { PULL_EDGE, pullDrawer, pullHandoff } from '../../components/Shell'
 // The phone drawer's swipe to open, from the top bar: what it takes, what it leaves to the browser and the buttons.
 
 let reduce = false
-vi.mock('../../components/ui', async (orig) => ({ ...(await orig<typeof import('../../components/ui')>()), reducedMotion: () => reduce }))
+vi.mock('../../components/ds', async (orig) => ({ ...(await orig<typeof import('../../components/ds')>()), reducedMotion: () => reduce }))
 
 const fire = (el: HTMLElement, type: string, x: number | null, y = 20, t = 0, fingers = 1) => {
   const e = new Event(type, { bubbles: true, cancelable: true })

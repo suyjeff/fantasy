@@ -6,8 +6,24 @@ import { bowlName, isUpset, type BGame, type Bracket } from '../../lib/bracket'
 import { optimalLineup } from '../../lib/lineup'
 import { useFantasy } from '../FantasyContext'
 import PlayerName from '../PlayerName'
-import { PairLead, SheetBody, SheetClose, SheetContent, SheetFooter, SheetHeader, SheetSection, useSheet } from '../Sheet'
-import { Avatar, Button, Pts, ScoreState, WinBar, cx, fmt, odds } from '../ui'
+import {
+  PairLead,
+  SheetBody,
+  SheetClose,
+  SheetContent,
+  SheetFooter,
+  SheetHeader,
+  SheetSection,
+  useSheet,
+  Avatar,
+  Button,
+  Pts,
+  ScoreState,
+  WinBar,
+  cx,
+  fmt,
+  odds,
+} from '../ds'
 import { usePlayoffs, type Playoffs } from '../usePlayoffs'
 import { placeName } from './BracketBoard'
 import { PlayoffMark, Ticks } from './PlayoffBanner'
@@ -50,7 +66,7 @@ const Lineups = ({ g, week }: { g: BGame; week: number }) => {
   if (!A && !B) return null
   const kind = week < clock.week ? 'final' : played ? 'live' : 'proj'
   return (
-    <table className="w-full table-fixed border-separate border-spacing-0 text-[12px]">
+    <table className="w-full table-fixed border-separate border-spacing-0 text-12">
       <colgroup>
         <col />
         <col className="w-10" />
@@ -62,7 +78,7 @@ const Lineups = ({ g, week }: { g: BGame; week: number }) => {
           const b = B?.[i]
           const cell = (x: { id: string | null; pts: number } | undefined, right?: boolean, other?: number) =>
             x?.id ? (
-              <button type="button" onClick={() => openPlayer(x.id!)} className={cx('flex w-full min-w-0 items-center gap-2', right && 'flex-row-reverse text-right')}>
+              <button type="button" onClick={() => openPlayer(x.id!)} className={cx('flex w-full min-w-0 items-center gap-2', right && 'flex-row-reverse text-end')}>
                 {/* Two names share the sheet's width: each takes a second line before it is cut, and on a phone the portrait
                     goes (his position stays in the line under his name), as in the matchup sheet. */}
                 <span
@@ -73,16 +89,16 @@ const Lineups = ({ g, week }: { g: BGame; week: number }) => {
                 >
                   <PlayerName id={x.id} player={data.players[x.id]} size={20} reverse={right} />
                 </span>
-                <Pts value={x.pts} kind={kind} quiet className={cx('w-10 shrink-0', right ? 'text-left' : 'text-right', other != null && x.pts < other && '!text-ff-muted')} />
+                <Pts value={x.pts} kind={kind} quiet className={cx('w-10 shrink-0', right ? 'text-start' : 'text-end', other != null && x.pts < other && '!text-ff-muted')} />
               </button>
             ) : (
-              <span className="font-mono text-[10.5px] text-ff-muted">empty</span>
+              <span className="font-mono text-10.5 text-ff-muted">empty</span>
             )
           return (
             <tr key={i}>
-              <td className="overflow-hidden border-b border-ff-line/60 py-1.5 pr-2">{cell(a, false, b?.pts)}</td>
-              <td className="border-b border-ff-line/60 px-1 text-center font-mono text-[9.5px] uppercase text-ff-muted">{slot.name.replace('SUPER_FLEX', 'SF').replace('REC_FLEX', 'RF')}</td>
-              <td className="overflow-hidden border-b border-ff-line/60 py-1.5 pl-2">{cell(b, true, a?.pts)}</td>
+              <td className="overflow-hidden border-b border-ff-line/60 py-1.5 pe-2">{cell(a, false, b?.pts)}</td>
+              <td className="border-b border-ff-line/60 px-1 text-center font-mono text-9.5 uppercase text-ff-muted">{slot.name.replace('SUPER_FLEX', 'SF').replace('REC_FLEX', 'RF')}</td>
+              <td className="overflow-hidden border-b border-ff-line/60 py-1.5 ps-2">{cell(b, true, a?.pts)}</td>
             </tr>
           )
         })}
@@ -103,7 +119,7 @@ export const BracketGameSheet = ({ side, id }: { side: 'winners' | 'losers'; id:
       <SheetContent>
         <SheetHeader title="Playoff game" />
         <SheetBody>
-          <p className="px-4 pb-4 text-[13px] text-ff-text2">This game isn&apos;t in the bracket any more.</p>
+          <p className="px-4 pb-4 text-13 text-ff-text2">This game isn&apos;t in the bracket any more.</p>
         </SheetBody>
       </SheetContent>
     )
@@ -139,9 +155,9 @@ export const BracketGameSheet = ({ side, id }: { side: 'winners' | 'losers'; id:
       <SheetBody>
         <div className="grid grid-cols-2 gap-px border-y border-ff-line bg-ff-line">
           {sides.map(({ s, pts, p: pw }, i) => (
-            <div key={i} className={cx('bg-ff-panel px-4 py-3', i === 1 && 'text-right')}>
-              <div className="flex items-center gap-1.5 text-[12px] text-ff-text2" style={{ flexDirection: i === 1 ? 'row-reverse' : 'row' }}>
-                <span className="num text-[10.5px] text-ff-muted">{s.seed ? `#${s.seed}` : ''}</span>
+            <div key={i} className={cx('bg-ff-panel px-4 py-3', i === 1 && 'text-end')}>
+              <div className="flex items-center gap-1.5 text-12 text-ff-text2" style={{ flexDirection: i === 1 ? 'row-reverse' : 'row' }}>
+                <span className="num text-10.5 text-ff-muted">{s.seed ? `#${s.seed}` : ''}</span>
                 {s.team != null ? (
                   <button type="button" onClick={() => openTeam(s.team!)} className="min-w-0 truncate hover:underline">
                     {name(s.team)}
@@ -150,8 +166,8 @@ export const BracketGameSheet = ({ side, id }: { side: 'winners' | 'losers'; id:
                   <span className="min-w-0 truncate">To be decided</span>
                 )}
               </div>
-              <div className={cx('mt-1 text-[26px] leading-none', g.winner === s.team && g.state === 'final' && 'font-medium')}>{pts != null ? <Pts value={pts} kind={kind} quiet /> : <span className="text-ff-muted">–</span>}</div>
-              <div className="num mt-1 text-[11.5px] text-ff-muted">{g.state === 'final' ? (g.winner === s.team ? (b.toilet ? 'goes on' : 'won') : '') : pw != null ? `${odds(pw)} to ${b.toilet ? 'go on' : 'win'}` : ''}</div>
+              <div className={cx('mt-1 text-26 leading-none', g.winner === s.team && g.state === 'final' && 'font-medium')}>{pts != null ? <Pts value={pts} kind={kind} quiet /> : <span className="text-ff-muted">–</span>}</div>
+              <div className="num mt-1 text-11.5 text-ff-muted">{g.state === 'final' ? (g.winner === s.team ? (b.toilet ? 'goes on' : 'won') : '') : pw != null ? `${odds(pw)} to ${b.toilet ? 'go on' : 'win'}` : ''}</div>
             </div>
           ))}
         </div>
@@ -162,7 +178,7 @@ export const BracketGameSheet = ({ side, id }: { side: 'winners' | 'losers'; id:
         )}
         {(g.a.team == null || g.b.team == null) && odd?.likely && (
           <SheetSection title="Likeliest pairing">
-            <p className="text-[12.5px] text-ff-text2">
+            <p className="text-12.5 text-ff-text2">
               {name(odd.likely.a)} vs {name(odd.likely.b)}, <span className="num text-ff-text">{odds(odd.likely.share)}</span> of the time.
             </p>
           </SheetSection>
@@ -239,12 +255,12 @@ export const RoundRecapSheet = ({ round }: { round: number }) => {
           <div className="flex items-center gap-3">
             <PlayoffMark size={36} crown={rd.index === b.rounds.length - 1} />
             <div className="min-w-0 flex-1 leading-tight">
-              <p className="font-mono text-[10.5px] uppercase tracking-[0.1em] text-ff-text2">
+              <p className="font-mono text-10.5 uppercase tracking-[0.1em] text-ff-text2">
                 {data.league.season} playoffs · wk {rd.weeks.join('–')}
               </p>
-              <h2 className="mt-1 text-[19px] font-medium tracking-[-0.01em]">{rd.name}</h2>
+              <h2 className="mt-1 text-19 font-medium tracking-[-0.01em]">{rd.name}</h2>
             </div>
-            <span className="relative z-[2] -mr-2 -mt-2 self-start">
+            <span className="relative z-[2] -me-2 -mt-2 self-start">
               <SheetClose />
             </span>
           </div>
@@ -258,8 +274,8 @@ export const RoundRecapSheet = ({ round }: { round: number }) => {
           <SheetSection title="Still standing" aside="title">
             <ul className="-my-1 divide-y divide-ff-line/60">
               {left.map((t) => (
-                <li key={t} className="flex items-center gap-2 py-1.5 text-[12.5px]">
-                  <span className="num w-5 text-right text-[10px] text-ff-muted">{b.seeds[t]}</span>
+                <li key={t} className="flex items-center gap-2 py-1.5 text-12.5">
+                  <span className="num w-5 text-end text-10 text-ff-muted">{b.seeds[t]}</span>
                   <Avatar src={analysis.teamById[t]?.avatar ?? null} name={name(t)} size={18} />
                   <span className={cx('min-w-0 flex-1 truncate', t === me ? 'text-ff-accent' : 'text-ff-text')}>{name(t)}</span>
                   <span className="num text-ff-text">{odds(p.title(t))}</span>
@@ -288,8 +304,8 @@ const RecapGame = ({ g, b, me, delay }: { g: BGame; b: Bracket; me: number | nul
   const sl = w === g.a.team ? g.b.seed : g.a.seed
   const upset = isUpset(g)
   const row = (t: number, seed: number | null, pts: number | null, won: boolean) => (
-    <div className={cx('flex h-8 items-center gap-2 px-2.5 text-[13px]', !won && 'text-ff-muted')}>
-      <span className="num w-5 shrink-0 text-right text-[10px] text-ff-muted">{seed ?? ''}</span>
+    <div className={cx('flex h-8 items-center gap-2 px-2.5 text-13', !won && 'text-ff-muted')}>
+      <span className="num w-5 shrink-0 text-end text-10 text-ff-muted">{seed ?? ''}</span>
       <span className={cx(!won && 'opacity-55 grayscale-[0.6]')}>
         <Avatar src={analysis.teamById[t]?.avatar ?? null} name={analysis.teamById[t]?.name ?? '?'} size={20} />
       </span>
@@ -302,7 +318,7 @@ const RecapGame = ({ g, b, me, delay }: { g: BGame; b: Bracket; me: number | nul
       {row(w, sw, pw, true)}
       <div className="mx-2.5 h-px bg-ff-line/60" />
       {row(l, sl, pl, false)}
-      <div className="flex h-5 items-center justify-between border-t border-ff-line/60 px-2.5 font-mono text-[9.5px] uppercase tracking-[0.05em] text-ff-muted">
+      <div className="flex h-5 items-center justify-between border-t border-ff-line/60 px-2.5 font-mono text-9.5 uppercase tracking-[0.05em] text-ff-muted">
         <span>{g.place != null && g.place !== 1 ? placeName(b, g.place) : `by ${fmt(Math.abs((pw ?? 0) - (pl ?? 0)))}`}</span>
         {upset && <span className="text-ff-warn">Upset</span>}
       </div>

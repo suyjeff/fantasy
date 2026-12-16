@@ -1,5 +1,5 @@
 import React, { type ReactNode } from 'react'
-import { cx } from './ui'
+import { cx } from './ds'
 
 // What a split-off piece of the app (its own chunk, loaded with next/dynamic) shows when its code does not come. A
 // dropped connection gets one more try (retryOnce); a chunk that is gone for good (a tab left open across a deploy,
@@ -22,9 +22,9 @@ export const LoadFailed = ({ inline = false }: { inline?: boolean }) => (
       inline ? 'py-6' : 'pointer-events-none fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+16px)] z-[70] px-4',
     )}
   >
-    <div className="pointer-events-auto flex h-11 items-center gap-3 border border-ff-line2 bg-ff-panel pl-3 text-[12.5px] text-ff-text2 shadow-[0_10px_30px_-6px_rgba(0,0,0,0.35)]">
+    <div className="pointer-events-auto flex h-11 items-center gap-3 border border-ff-line2 bg-ff-panel ps-3 text-12.5 text-ff-text2 shadow-[0_10px_30px_-6px_rgba(0,0,0,0.35)]">
       <span>Couldn&apos;t load.</span>
-      <button type="button" onClick={() => window.location.reload()} className="transition-colors h-full border-l border-ff-line px-3 font-medium text-ff-accent hover:bg-ff-raised">
+      <button type="button" onClick={() => window.location.reload()} className="transition-colors h-full border-s border-ff-line px-3 font-medium text-ff-accent hover:bg-ff-raised">
         Reload
       </button>
     </div>

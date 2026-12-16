@@ -5,11 +5,9 @@ import type { Provider } from '../lib/useLeagueData'
 import { Brand, FantasyHead } from './Shell'
 import { DIAGRAMS } from './TourDiagrams'
 import { sharingOn } from '../lib/sharedGrades'
-import { Avatar, Button, Segmented, cx } from './ui'
+import { Avatar, Button, Segmented, cx, HapticSwitch, ChevronIcon } from './ds'
 import { haptic } from '../lib/haptics'
 import { feedback } from '../lib/feedback'
-import { HapticSwitch } from './HapticSwitch'
-import { ChevronIcon } from './icons'
 
 export type OnboardResult = { provider: 'sleeper'; username: string } | { provider: 'espn'; leagueId: string; teamId: number }
 
@@ -106,7 +104,7 @@ const Onboarding = ({ initial, onDone, onCancel, cancelLabel, hint }: { initial:
   const teams = found ? espnTeamChoices(found.league) : []
   const ready = espn ? (found ? teamId != null : !!parseLeagueId(leagueText)) : !!name.trim()
   return (
-    <div className="ff ff-canvas flex min-h-svh flex-col bg-ff-bg text-ff-text antialiased">
+    <div className="ff ff-canvas flex min-h-svh flex-col bg-ff-bg text-ff-text">
       <FantasyHead title="Fantasy · connect your league" />
       <header className="flex h-11 items-center justify-between border-b border-ff-line bg-ff-panel px-3">
         <Brand />
@@ -135,19 +133,19 @@ const Onboarding = ({ initial, onDone, onCancel, cancelLabel, hint }: { initial:
             </div>
           )}
           <form onSubmit={submit} className="space-y-4 p-4 sm:p-5">
-            {hint && <p className="border-l-2 border-ff-accent/60 pl-2.5 text-[12.5px] leading-[1.5] text-ff-text2">{hint}</p>}
+            {hint && <p className="border-s-2 border-ff-accent/60 ps-2.5 text-12.5 leading-[1.5] text-ff-text2">{hint}</p>}
             {!espn && (
               <>
                 <div>
-                  <h1 className="text-[22px] font-medium leading-tight tracking-[-0.01em]">What&apos;s your Sleeper username?</h1>
-                  <p className="mt-1.5 text-[13px] leading-relaxed text-ff-text2">
+                  <h1 className="text-22 font-medium leading-tight tracking-[-0.01em]">What&apos;s your Sleeper username?</h1>
+                  <p className="mt-1.5 text-13 leading-relaxed text-ff-text2">
                     The @handle on your Sleeper profile (tap your avatar in the app), not your display name. Capitals don&apos;t matter. No password, no sign-up.
                   </p>
                 </div>
                 <label className="block">
                   <span className="ff-label mb-1.5 block">username</span>
                   <span className={cx('flex h-11 items-center border bg-ff-sunken focus-within:ring-2 focus-within:ring-ff-accent/40', state.kind === 'error' ? 'border-ff-neg/60' : 'border-ff-line')}>
-                    <span className="pl-3 font-mono text-[14px] text-ff-muted">@</span>
+                    <span className="ps-3 font-mono text-14 text-ff-muted">@</span>
                     <input
                       ref={input}
                       value={name}
@@ -164,7 +162,7 @@ const Onboarding = ({ initial, onDone, onCancel, cancelLabel, hint }: { initial:
                       aria-describedby="onboard-msg"
                       disabled={checking}
                       placeholder="username"
-                      className="h-full min-w-0 flex-1 bg-transparent px-1.5 font-mono text-[16px] text-ff-text outline-none placeholder:text-ff-muted/60"
+                      className="h-full min-w-0 flex-1 bg-transparent px-1.5 font-mono text-16 text-ff-text outline-none placeholder:text-ff-muted/60"
                     />
                   </span>
                 </label>
@@ -174,15 +172,15 @@ const Onboarding = ({ initial, onDone, onCancel, cancelLabel, hint }: { initial:
             {espn && !found && (
               <>
                 <div>
-                  <h1 className="text-[22px] font-medium leading-tight tracking-[-0.01em]">What&apos;s your ESPN league ID?</h1>
-                  <p className="mt-1.5 text-[13px] leading-relaxed text-ff-text2">
+                  <h1 className="text-22 font-medium leading-tight tracking-[-0.01em]">What&apos;s your ESPN league ID?</h1>
+                  <p className="mt-1.5 text-13 leading-relaxed text-ff-text2">
                     Open your league on fantasy.espn.com and copy the number after <span className="font-mono text-ff-text">leagueId=</span> in the address bar. Pasting the whole address works too.
                   </p>
                 </div>
                 <label className="block">
                   <span className="ff-label mb-1.5 block">league id</span>
                   <span className={cx('flex h-11 items-center border bg-ff-sunken focus-within:ring-2 focus-within:ring-ff-accent/40', state.kind === 'error' ? 'border-ff-neg/60' : 'border-ff-line')}>
-                    <span className="pl-3 font-mono text-[14px] text-ff-muted">#</span>
+                    <span className="ps-3 font-mono text-14 text-ff-muted">#</span>
                     <input
                       ref={input}
                       value={leagueText}
@@ -200,11 +198,11 @@ const Onboarding = ({ initial, onDone, onCancel, cancelLabel, hint }: { initial:
                       aria-describedby="onboard-msg onboard-note"
                       disabled={checking}
                       placeholder="e.g. 1234567"
-                      className="h-full min-w-0 flex-1 bg-transparent px-1.5 font-mono text-[16px] text-ff-text outline-none placeholder:text-ff-muted/60"
+                      className="h-full min-w-0 flex-1 bg-transparent px-1.5 font-mono text-16 text-ff-text outline-none placeholder:text-ff-muted/60"
                     />
                   </span>
                 </label>
-                <p id="onboard-note" className="border-l-2 border-ff-warn/60 pl-2.5 text-[12px] leading-[1.5] text-ff-text2">
+                <p id="onboard-note" className="border-s-2 border-ff-warn/60 ps-2.5 text-12 leading-[1.5] text-ff-text2">
                   Only leagues viewable to the public work. {ESPN_PRIVATE_HELP}
                 </p>
               </>
@@ -213,12 +211,12 @@ const Onboarding = ({ initial, onDone, onCancel, cancelLabel, hint }: { initial:
             {espn && found && (
               <>
                 <div>
-                  <h1 className="text-[22px] font-medium leading-tight tracking-[-0.01em]">Which team is yours?</h1>
-                  <p className="mt-1.5 text-[13px] leading-relaxed text-ff-text2">
+                  <h1 className="text-22 font-medium leading-tight tracking-[-0.01em]">Which team is yours?</h1>
+                  <p className="mt-1.5 text-13 leading-relaxed text-ff-text2">
                     {found.league.name}, {found.season} · {teams.length} teams
                   </p>
                   {found.fallback && (
-                    <p className="mt-2 border-l-2 border-ff-warn/60 pl-2.5 text-[12px] leading-[1.5] text-ff-text2">
+                    <p className="mt-2 border-s-2 border-ff-warn/60 ps-2.5 text-12 leading-[1.5] text-ff-text2">
                       This league hasn&apos;t started its {found.current} season on ESPN yet, so these are last season&apos;s teams. It switches to {found.current} by itself once the league renews.
                     </p>
                   )}
@@ -247,16 +245,16 @@ const Onboarding = ({ initial, onDone, onCancel, cancelLabel, hint }: { initial:
                           ;(e.currentTarget.parentElement?.children[(i + step + teams.length) % teams.length] as HTMLElement | undefined)?.focus()
                         }}
                         className={cx(
-                          'flex h-11 w-full items-center gap-2.5 border-b border-ff-line px-3 text-left last:border-b-0',
+                          'flex h-11 w-full items-center gap-2.5 border-b border-ff-line px-3 text-start last:border-b-0',
                           on ? 'bg-ff-accent/10' : 'hover:bg-ff-raised',
                         )}
                       >
                         <Avatar src={t.logo} name={t.name} size={24} />
                         <span className="min-w-0 flex-1 leading-tight">
-                          <span className="block truncate text-[13.5px] text-ff-text">{t.name}</span>
-                          <span className="block truncate font-mono text-[10.5px] text-ff-muted">{t.owner}</span>
+                          <span className="block truncate text-13.5 text-ff-text">{t.name}</span>
+                          <span className="block truncate font-mono text-10.5 text-ff-muted">{t.owner}</span>
                         </span>
-                        <span aria-hidden className={cx('h-3 w-3 shrink-0 border', on ? 'border-ff-accent bg-ff-accent' : 'border-ff-line2')} />
+                        <span aria-hidden className={cx('size-3 shrink-0 border', on ? 'border-ff-accent bg-ff-accent' : 'border-ff-line2')} />
                         <HapticSwitch when={!on} />
                       </button>
                     )
@@ -265,12 +263,12 @@ const Onboarding = ({ initial, onDone, onCancel, cancelLabel, hint }: { initial:
               </>
             )}
 
-            <div id="onboard-msg" aria-live="polite" className="min-h-[18px] font-mono text-[11.5px] leading-snug">
+            <div id="onboard-msg" aria-live="polite" className="min-h-[18px] font-mono text-11.5 leading-snug">
               {state.kind === 'error' && <span className="text-ff-neg">! {state.msg}</span>}
               {checking && <span className="ff-caret text-ff-muted">looking up {espn ? `league ${parseLeagueId(leagueText) ?? ''}` : name.trim()}</span>}
             </div>
-            {sharingOn() && <p className="text-[11.5px] leading-snug text-ff-muted">Trade odds learn from every manager’s grades in this league, anonymously.</p>}
-            <Button type="submit" variant="primary" className="!h-11 w-full text-[14px]" disabled={checking || !ready}>
+            {sharingOn() && <p className="text-11.5 leading-snug text-ff-muted">Trade odds learn from every manager’s grades in this league, anonymously.</p>}
+            <Button type="submit" variant="primary" className="!h-11 w-full text-14" disabled={checking || !ready}>
               {checking ? 'Checking…' : !espn ? 'Load my leagues' : found ? 'Load my team' : 'Find my league'}
             </Button>
             {espn && found ? (
@@ -280,14 +278,14 @@ const Onboarding = ({ initial, onDone, onCancel, cancelLabel, hint }: { initial:
                   setFound(null)
                   setState({ kind: 'idle' })
                 }}
-                className="flex w-full items-center justify-center gap-1 py-1 font-mono text-[11px] text-ff-muted hover:text-ff-text"
+                className="flex w-full items-center justify-center gap-1 py-1 font-mono text-11 text-ff-muted hover:text-ff-text"
               >
                 <ChevronIcon dir="left" />
                 a different league
               </button>
             ) : (
               onCancel && (
-                <button type="button" onClick={onCancel} className="w-full py-1 font-mono text-[11px] text-ff-muted hover:text-ff-text">
+                <button type="button" onClick={onCancel} className="w-full py-1 font-mono text-11 text-ff-muted hover:text-ff-text">
                   {cancelLabel ?? 'cancel'}
                 </button>
               )

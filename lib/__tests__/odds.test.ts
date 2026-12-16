@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { odds, pct, simOdds } from '../../components/ui'
+import { odds, pct, simOdds } from '../../components/ds'
 import { chance, share } from '../format'
 import { clinchStatus, divisionsOf, seedOrder, simulateSeason } from '../forecast'
 

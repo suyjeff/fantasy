@@ -1,15 +1,28 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { WIDGETS, type Selection, type WidgetKind } from '../dashboard/widgets'
-import { Button, PageHeader, PhoneBarActions, cx, motionMs, motionToken, reducedMotion, useHitSpread, usePhone, useXl } from '../ui'
-import { Callout } from '../Callout'
-import { ChevronIcon, CloseIcon, MoreIcon } from '../icons'
+import {
+  Button,
+  PageHeader,
+  PhoneBarActions,
+  cx,
+  motionMs,
+  motionToken,
+  reducedMotion,
+  useHitSpread,
+  usePhone,
+  useXl,
+  Callout,
+  ChevronIcon,
+  CloseIcon,
+  MoreIcon,
+  HapticSwitch,
+} from '../ds'
 import { DashboardPlayoffs } from '../playoffs/PlayoffBanner'
 import { usePlayoffs } from '../usePlayoffs'
 import { useFantasy } from '../FantasyContext'
 import { tradeWindow } from '../../lib/playoffMode'
 import { haptic } from '../../lib/haptics'
 import { feedback } from '../../lib/feedback'
-import { HapticSwitch } from '../HapticSwitch'
 
 // A modular board in the manner of a trading terminal: widgets on a 12-column
 // grid, each with a width and height, reorderable by dragging the title bar,
@@ -71,9 +84,9 @@ const ChannelChip = ({ ch, onClick }: { ch: number; onClick: () => void }) => (
     onClick={onClick}
     title={ch ? `Linked on channel ${ch}. Click to change.` : 'Not linked. Click to link to a channel.'}
     aria-label={ch ? `Channel ${ch}` : 'Unlinked'}
-    className="ff-hit-spread ff-hit-wide flex h-full w-8 shrink-0 items-center justify-center border-r border-ff-line hover:bg-ff-raised"
+    className="ff-hit-spread ff-hit-wide flex h-full w-8 shrink-0 items-center justify-center border-e border-ff-line hover:bg-ff-raised"
   >
-    <span className={cx('flex h-3 w-3 items-center justify-center font-mono text-[8px] leading-none', !ch && 'border border-ff-line2 text-ff-muted')} style={ch ? { background: `rgb(var(--ff-c${ch}))`, color: 'rgb(var(--ff-panel))' } : undefined}>
+    <span className={cx('flex size-3 items-center justify-center font-mono text-8 leading-none', !ch && 'border border-ff-line2 text-ff-muted')} style={ch ? { background: `rgb(var(--ff-c${ch}))`, color: 'rgb(var(--ff-panel))' } : undefined}>
       {ch || ''}
     </span>
     <HapticSwitch />
@@ -83,7 +96,7 @@ const ChannelChip = ({ ch, onClick }: { ch: number; onClick: () => void }) => (
 /** Outside edit mode, a linked widget keeps its channel's square, read-only: it says why a pick elsewhere changes it. */
 const ChannelMark = ({ ch }: { ch: number }) => (
   <span className="flex w-7 shrink-0 items-center justify-center" title={`Linked on channel ${ch}: a pick in another widget on it updates this one`}>
-    <span aria-hidden className="flex h-3 w-3 items-center justify-center font-mono text-[8px] leading-none" style={{ background: `rgb(var(--ff-c${ch}))`, color: 'rgb(var(--ff-panel))' }}>
+    <span aria-hidden className="flex size-3 items-center justify-center font-mono text-8 leading-none" style={{ background: `rgb(var(--ff-c${ch}))`, color: 'rgb(var(--ff-panel))' }}>
       {ch}
     </span>
     <span className="sr-only">Linked on channel {ch}</span>
@@ -130,9 +143,9 @@ const Menu = ({ widget, tier, onChange, onRemove, onMove, canMove, close }: { wi
     onChange(p)
   }
   // The small control step: one height through the menu, and a thumb's 40px on a phone, where a row's cells share its width.
-  const cell = (active: boolean) => cx('inline-flex h-ctl-sm min-w-[26px] items-center justify-center gap-1 border border-ff-line px-1 font-mono text-[10.5px]', active ? 'bg-ff-text text-ff-panel' : 'text-ff-text2 hover:bg-ff-raised')
+  const cell = (active: boolean) => cx('inline-flex h-ctl-sm min-w-[26px] items-center justify-center gap-1 border border-ff-line px-1 font-mono text-10.5', active ? 'bg-ff-text text-ff-panel' : 'text-ff-text2 hover:bg-ff-raised')
   return (
-    <div ref={ref} role="menu" className="absolute right-0 top-full z-40 w-[232px] border border-ff-line2 bg-ff-panel p-2 shadow-[0_8px_24px_rgba(0,0,0,0.25)]">
+    <div ref={ref} role="menu" className="absolute end-0 top-full z-40 w-[232px] border border-ff-line2 bg-ff-panel p-2 shadow-[0_8px_24px_rgba(0,0,0,0.25)]">
       {show.width === 'cols' && (
         <>
           <div className="ff-label mb-1">width / 12</div>
@@ -195,7 +208,7 @@ const Menu = ({ widget, tier, onChange, onRemove, onMove, canMove, close }: { wi
           <HapticSwitch when={canMove(1)} />
         </button>
         <button
-          className="ml-auto inline-flex h-ctl-sm items-center justify-center border border-ff-neg/40 px-1.5 font-mono text-[10.5px] text-ff-neg transition-colors hover:border-ff-neg/70 hover:bg-ff-neg/[0.08] active:bg-ff-neg/[0.16]"
+          className="ms-auto inline-flex h-ctl-sm items-center justify-center border border-ff-neg/40 px-1.5 font-mono text-10.5 text-ff-neg transition-colors hover:border-ff-neg/70 hover:bg-ff-neg/[0.08] active:bg-ff-neg/[0.16]"
           onClick={onRemove}
         >
           remove
@@ -246,7 +259,7 @@ const LayoutMenu = ({ phone, editing, isDefault, onAdd, onEdit, onReset }: { pho
       window.removeEventListener('keydown', onKey)
     }
   }, [open]) // eslint-disable-line react-hooks/exhaustive-deps
-  const item = 'flex w-full items-center px-3 text-left text-[12.5px] text-ff-text hover:bg-ff-raised focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ff-accent disabled:text-ff-muted disabled:hover:bg-transparent max-md:h-11 md:h-8'
+  const item = 'flex w-full items-center px-3 text-left text-12.5 text-ff-text hover:bg-ff-raised focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ff-accent disabled:text-ff-muted disabled:hover:bg-transparent max-md:h-11 md:h-8'
   return (
     <div
       ref={root}
@@ -267,9 +280,9 @@ const LayoutMenu = ({ phone, editing, isDefault, onAdd, onEdit, onReset }: { pho
         title="Add, edit or reset widgets"
         className={
           phone
-            ? cx('flex h-full items-center border-l border-ff-line px-3 text-ff-text2', open && 'bg-ff-raised text-ff-text')
+            ? cx('flex h-full items-center border-s border-ff-line px-3 text-ff-text2', open && 'bg-ff-raised text-ff-text')
             : cx(
-                'transition-colors inline-flex h-ctl-sm items-center gap-1.5 border px-2 text-[11.5px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ff-accent/40',
+                'transition-colors inline-flex h-ctl-sm items-center gap-1.5 border px-2 text-11.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ff-accent/40',
                 open ? 'border-ff-line2 bg-ff-raised text-ff-text' : 'border-ff-line bg-ff-panel text-ff-text hover:border-ff-line2 hover:bg-ff-raised',
               )
         }
@@ -284,7 +297,7 @@ const LayoutMenu = ({ phone, editing, isDefault, onAdd, onEdit, onReset }: { pho
         )}
       </button>
       {open === 'menu' && (
-        <div ref={pop} role="menu" aria-label="Dashboard layout" className={cx('z-40 w-[200px] border border-ff-line2 bg-ff-panel py-1 shadow-[0_8px_24px_rgba(0,0,0,0.25)]', phone ? 'fixed right-[var(--ff-gr)] top-[calc(var(--ff-top)+4px)]' : 'absolute right-0 top-full mt-1')}>
+        <div ref={pop} role="menu" aria-label="Dashboard layout" className={cx('z-40 w-[200px] border border-ff-line2 bg-ff-panel py-1 shadow-[0_8px_24px_rgba(0,0,0,0.25)]', phone ? 'fixed end-[var(--ff-gr)] top-[calc(var(--ff-top)+4px)]' : 'absolute end-0 top-full mt-1')}>
           <button type="button" role="menuitem" className={item} onClick={() => setOpen('catalog')}>
             Add widget
           </button>
@@ -325,10 +338,10 @@ const LayoutMenu = ({ phone, editing, isDefault, onAdd, onEdit, onReset }: { pho
           aria-label="Add widget"
           className={cx(
             'z-40 border border-ff-line2 bg-ff-panel shadow-[0_8px_24px_rgba(0,0,0,0.25)]',
-            phone ? 'fixed left-[var(--ff-gl)] right-[var(--ff-gr)] top-[calc(var(--ff-top)+4px)]' : 'absolute right-0 top-full mt-1 w-[300px]',
+            phone ? 'fixed start-[var(--ff-gl)] end-[var(--ff-gr)] top-[calc(var(--ff-top)+4px)]' : 'absolute end-0 top-full mt-1 w-[300px]',
           )}
         >
-          <div className="flex h-8 items-center justify-between border-b border-ff-line pl-3 max-md:h-11">
+          <div className="flex h-8 items-center justify-between border-b border-ff-line ps-3 max-md:h-11">
             <span className="ff-label">Add widget</span>
             <button type="button" onClick={() => close()} aria-label="Close" title="Close (Esc)" className="flex h-full w-10 items-center justify-center text-ff-muted hover:bg-ff-raised hover:text-ff-text max-md:w-11">
               <CloseIcon size={12} />
@@ -344,15 +357,15 @@ const LayoutMenu = ({ phone, editing, isDefault, onAdd, onEdit, onReset }: { pho
                   close(false)
                   onAdd(k)
                 }}
-                className="block w-full border-b border-ff-line/60 px-3 py-2 text-left last:border-0 hover:bg-ff-raised focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ff-accent"
+                className="block w-full border-b border-ff-line/60 px-3 py-2 text-start last:border-0 hover:bg-ff-raised focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ff-accent"
               >
                 <span className="flex items-baseline justify-between">
-                  <span className="text-[12.5px] text-ff-text">{WIDGETS[k].title}</span>
-                  <span className="num text-[10px] text-ff-muted">
+                  <span className="text-12.5 text-ff-text">{WIDGETS[k].title}</span>
+                  <span className="num text-10 text-ff-muted">
                     {WIDGETS[k].w}×{WIDGETS[k].h}
                   </span>
                 </span>
-                <span className="block text-[11px] leading-snug text-ff-muted">{WIDGETS[k].blurb}</span>
+                <span className="block text-11 leading-snug text-ff-muted">{WIDGETS[k].blurb}</span>
                 <HapticSwitch />
               </button>
             ))}
@@ -491,7 +504,7 @@ const DashboardView = () => {
     feedback.tap()
     const m = WIDGETS[kind]
     setLayout((xs) => [...xs, { id: `w${Date.now().toString(36)}`, kind, w: m.w, h: m.h, ch: m.reads ? 1 : 0 }])
-    setTimeout(() => window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' }), 50)
+    setTimeout(() => window.scrollTo({ top: document.body.scrollHeight, behavior: reducedMotion() ? 'instant' : 'smooth' }), 50)
   }
   // Drag a handle (right edge: width, bottom edge: height, corner: both); the widget snaps to whole columns and rows.
   const startResize = (e: React.PointerEvent<HTMLElement>, w: Widget, axes: 'x' | 'y' | 'xy') => {
@@ -588,7 +601,7 @@ const DashboardView = () => {
                 type="button"
                 onClick={restore}
                 aria-label={undo.label}
-                className="inline-flex h-ctl-sm shrink-0 items-center px-1.5 font-sans text-[12.5px] font-medium text-ff-accent hover:bg-ff-raised"
+                className="inline-flex h-ctl-sm shrink-0 items-center px-1.5 font-sans text-12.5 font-medium text-ff-accent hover:bg-ff-raised"
               >
                 Undo
                 <HapticSwitch />
@@ -679,9 +692,9 @@ const DashboardView = () => {
                   {/* The channel: a control while editing; outside it, a linked widget keeps its square, read-only, so a pick
                       in one widget changing another is never a surprise. Unlinked widgets show nothing. */}
                   {editing ? <ChannelChip ch={w.ch} onClick={() => (haptic.tick(), patch(w.id, { ch: (w.ch + 1) % (CHANNELS + 1) }))} /> : w.ch > 0 && <ChannelMark ch={w.ch} />}
-                  <span className={cx('flex min-w-0 flex-1 items-center gap-2 pr-2.5', !editing && w.ch > 0 ? 'pl-0' : 'pl-2.5')}>
+                  <span className={cx('flex min-w-0 flex-1 items-center gap-2 pe-2.5', !editing && w.ch > 0 ? 'ps-0' : 'ps-2.5')}>
                     <span className="ff-label truncate text-ff-text2">{(poSet && meta.poTitle) || meta.title}</span>
-                    {editing && meta.reads && w.ch > 0 && <span className="hidden font-mono text-[9.5px] text-ff-muted lg:inline">follows channel {w.ch}</span>}
+                    {editing && meta.reads && w.ch > 0 && <span className="hidden font-mono text-9.5 text-ff-muted lg:inline">follows channel {w.ch}</span>}
                   </span>
                   <span className="relative flex">
                     <button

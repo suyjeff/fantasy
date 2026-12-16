@@ -1,9 +1,8 @@
 import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { useFantasy } from '../FantasyContext'
-import { useModal } from '../Sheet'
-import SwipeSheet, { type SwipeSheetHandle } from '../SwipeSheet'
+import { useModal, byKeyboard, motionMs, motionToken, reducedMotion, useMedia, usePhone } from '../ds'
+import SwipeSheet, { type SwipeSheetHandle } from '../ds/SwipeSheet'
 import { useTradeDock } from '../TradeDock'
-import { byKeyboard, motionMs, motionToken, reducedMotion, useMedia, usePhone } from '../ui'
 import dynamic from 'next/dynamic'
 import type { AsgmChat as AsgmChatType } from './AsgmChat'
 import { useAsgm, useAsgmContext, useAsgmControl } from './AsgmProvider'
@@ -79,7 +78,7 @@ const Float = ({ close, onDock, onExpand }: { close: () => void; onDock?: () => 
       aria-labelledby={titleId}
       data-instant={instant}
       // Elevation by layered shadows and a ring, not a frame (styles/fantasy.css, .asgm-float).
-      className="asgm-float fixed right-4 z-[33] flex w-[360px] max-w-[calc(100vw-32px)] flex-col bg-ff-panel lg:w-[400px]"
+      className="asgm-float fixed end-4 z-[33] flex w-[360px] max-w-[calc(100vw-32px)] flex-col bg-ff-panel lg:w-[400px]"
       // Never up into the page's 44px title row, where the GM's own button lives.
       // Under 1024px (a tablet, a narrow window) it is narrower and at most about two thirds of the height, so the
       // page it is talking about stays in view above and beside it; a full sheet there would hide the page entirely.
@@ -174,7 +173,7 @@ const Dock = ({
   }, [leaving])
   useEscape(panel, leave)
   return (
-    <aside ref={panel} data-asgm="" aria-labelledby={titleId} data-instant={instant} className="asgm-dock fixed bottom-0 right-0 top-0 z-[32] flex flex-col bg-ff-panel pr-[env(safe-area-inset-right)]">
+    <aside ref={panel} data-asgm="" aria-labelledby={titleId} data-instant={instant} className="asgm-dock fixed bottom-0 end-0 top-0 z-[32] flex flex-col bg-ff-panel pr-[env(safe-area-inset-right)]">
       <AsgmChat variant="dock" titleId={titleId} onClose={leave} onDock={onDock} onExpand={onExpand} />
     </aside>
   )

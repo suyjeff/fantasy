@@ -4,7 +4,7 @@ import { sharedUrl } from '../lib/sharedGrades'
 import { useFantasy } from './FantasyContext'
 import { ogText, postCard, readPalette, renderOgCard, renderRankCard, toBlob, type CardInput, type OgInput } from './shareCards'
 import { deepLinkUrl } from './useDeepLink'
-import { byKeyboard, cx } from './ui'
+import { byKeyboard, cx } from './ds'
 import { haptic } from '../lib/haptics'
 
 // Sharing the Power Rank. The Share button opens a small sheet: a preview of the card a message will unfurl to, a link
@@ -267,7 +267,7 @@ const Btn = ({ children, onClick, disabled, primary, className }: { children: Re
     onClick={onClick}
     disabled={disabled}
     className={cx(
-      'inline-flex h-ctl-lg min-w-0 flex-1 items-center justify-center gap-1.5 whitespace-nowrap border px-2 font-mono text-[11px] uppercase tracking-[0.08em] disabled:cursor-default disabled:opacity-50',
+      'inline-flex h-ctl-lg min-w-0 flex-1 items-center justify-center gap-1.5 whitespace-nowrap border px-2 font-mono text-11 uppercase tracking-[0.08em] disabled:cursor-default disabled:opacity-50',
       primary ? 'border-[rgb(var(--ff-accent-deep))] bg-[rgb(var(--ff-accent-deep))] text-[rgb(var(--ff-on-accent))] enabled:hover:brightness-110' : 'border-ff-line2 text-ff-text2 enabled:hover:bg-ff-raised enabled:hover:text-ff-text',
       className,
     )}
@@ -331,12 +331,12 @@ const SharePanel = ({ recap, input, kit, onClose, stack }: { recap: Recap; input
         'ff-pop z-40 border border-ff-line2 bg-ff-panel shadow-[0_16px_40px_-12px_rgb(0_0_0/0.5)]',
         // Over the reveal's square sheet it is a square card above the screen's foot (and above Safari's toolbar,
         // where the sheet runs under it: ff-above-toolbar).
-        stack ? 'ff-pop-up ff-above-toolbar fixed inset-x-2.5 bottom-[calc(env(safe-area-inset-bottom)+10px)]' : 'ff-pop-end absolute right-0 top-full mt-1 w-[360px]',
+        stack ? 'ff-pop-up ff-above-toolbar fixed inset-x-2.5 bottom-[calc(env(safe-area-inset-bottom)+10px)]' : 'ff-pop-end absolute end-0 top-full mt-1 w-[360px]',
       )}
     >
-      <div className="flex items-center justify-between border-b border-ff-line pl-3">
+      <div className="flex items-center justify-between border-b border-ff-line ps-3">
         <span className="ff-label">Share week {recap.week}</span>
-        <button type="button" onClick={onClose} className="h-ctl-md px-3 font-mono text-[11px] uppercase tracking-[0.08em] text-ff-muted hover:text-ff-text">
+        <button type="button" onClick={onClose} className="h-ctl-md px-3 font-mono text-11 uppercase tracking-[0.08em] text-ff-muted hover:text-ff-text">
           Close
         </button>
       </div>
@@ -345,24 +345,24 @@ const SharePanel = ({ recap, input, kit, onClose, stack }: { recap: Recap; input
         <div className="relative aspect-[1200/630] w-full overflow-hidden border border-ff-line bg-ff-sunken">
           {kit.preview ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={kit.preview} alt={`Preview: ${title}. ${description}`} className="ff-fade-in h-full w-full object-cover" />
+            <img src={kit.preview} alt={`Preview: ${title}. ${description}`} className="ff-fade-in size-full object-cover" />
           ) : (
-            <span className="absolute inset-0 flex items-center justify-center font-mono text-[10.5px] uppercase tracking-[0.1em] text-ff-muted ff-breathe">Drawing the preview…</span>
+            <span className="absolute inset-0 flex items-center justify-center font-mono text-10.5 uppercase tracking-[0.1em] text-ff-muted ff-breathe">Drawing the preview…</span>
           )}
         </div>
         <div>
           <div className="ff-label mb-1">Link</div>
-          <div className="flex h-9 items-center border border-ff-line bg-ff-sunken px-2.5 font-mono text-[11.5px] text-ff-text2">
+          <div className="flex h-9 items-center border border-ff-line bg-ff-sunken px-2.5 font-mono text-11.5 text-ff-text2">
             <span className="min-w-0 flex-1 truncate" title={href ?? undefined}>
               {preparing ? <span className="ff-breathe text-ff-muted">Preparing…</span> : shown}
             </span>
             {kit.linkStatus === 'failed' && (
-              <button type="button" onClick={kit.retryLink} className="-mr-1.5 ml-2 h-8 shrink-0 px-2 uppercase tracking-[0.08em] text-ff-accent hover:bg-ff-raised">
+              <button type="button" onClick={kit.retryLink} className="-me-1.5 ms-2 h-8 shrink-0 px-2 uppercase tracking-[0.08em] text-ff-accent hover:bg-ff-raised">
                 Retry
               </button>
             )}
           </div>
-          <p className="mt-1 text-[11.5px] leading-snug text-ff-muted">
+          <p className="mt-1 text-11.5 leading-snug text-ff-muted">
             {kit.linkStatus === 'failed'
               ? 'Could not make the preview link. This plain link still opens the week; retry for the preview.'
               : plain
@@ -383,7 +383,7 @@ const SharePanel = ({ recap, input, kit, onClose, stack }: { recap: Recap; input
             {kit.fileFailed ? 'Retry PNG' : kit.file ? 'Download PNG' : 'PNG…'}
           </Btn>
         </div>
-        <p role="status" aria-live="polite" className={cx('min-h-[1.1em] font-mono text-[11px]', status?.tone === 'bad' ? 'text-ff-neg' : 'text-ff-muted')}>
+        <p role="status" aria-live="polite" className={cx('min-h-[1.1em] font-mono text-11', status?.tone === 'bad' ? 'text-ff-neg' : 'text-ff-muted')}>
           {status?.text}
         </p>
       </div>
@@ -438,7 +438,7 @@ export const ShareButton = ({ recap, icon, className }: { recap: Recap; icon?: b
         aria-label={icon ? 'Share the power rank' : undefined}
         title="Share the power rank"
         className={cx(
-          'inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap font-mono text-[11px] uppercase tracking-[0.08em] text-ff-text2 hover:bg-ff-raised hover:text-ff-text active:bg-ff-raised',
+          'inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap font-mono text-11 uppercase tracking-[0.08em] text-ff-text2 hover:bg-ff-raised hover:text-ff-text active:bg-ff-raised',
           icon ? 'h-ctl-md w-ctl-md' : 'h-ctl-md border border-ff-line2 px-2.5',
           open && 'bg-ff-raised text-ff-text',
         )}

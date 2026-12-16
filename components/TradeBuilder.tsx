@@ -13,22 +13,43 @@ import {
   type DealSide,
 } from '../lib/deal'
 import { useFantasy } from './FantasyContext'
-import { AddIcon, ChevronIcon, TradeIcon } from './icons'
-import { Footnote } from './Footnote'
+import {
+  AddIcon,
+  ChevronIcon,
+  TradeIcon,
+  Footnote,
+  Avatar,
+  Button,
+  Dropdown,
+  OddsWord,
+  PlayerAvatar,
+  WeekBars,
+  cx,
+  fmt,
+  fmtSigned,
+  pct,
+  playerImage,
+  reducedMotion,
+  byKeyboard,
+  useMedia,
+  usePhone,
+  HapticSwitch,
+  CLOSE,
+  Glyph,
+  MINIMIZE,
+  IconButton,
+} from './ds'
 import PlayerName from './PlayerName'
 import TeamName from './TeamName'
-import { Avatar, Button, Dropdown, OddsWord, PlayerAvatar, WeekBars, cx, fmt, fmtSigned, pct, playerImage, reducedMotion, byKeyboard, useMedia, usePhone } from './ui'
 import { MAX_DEAL_TEAMS } from '../workers/grades/src/tradeLink'
 import { AskGm } from './assistant/AsgmButtons'
 import { injuryShort } from '../lib/labels'
 import { haptic } from '../lib/haptics'
 import { feedback } from '../lib/feedback'
-import { HapticSwitch } from './HapticSwitch'
 
 // Pricing and the small glyphs live apart (dealRead, icons), so the dock's minimized cards, the share button and
 // Assistant GM's cards can use them without this file, which loads when a trade is opened.
 import { acceptOf, headline, useDealPricing, useDealRead, useDealReader, type DealPricing, type DealUpdate } from './dealRead'
-import { CLOSE, Glyph, MINIMIZE } from './icons'
 export { acceptOf, headline, useDealPricing, useDealRead, useDealReader, CLOSE, Glyph, MINIMIZE }
 export type { DealPricing, DealUpdate }
 
@@ -58,19 +79,18 @@ const CHECK = 'M3.5 7.2l2.4 2.4 4.6-5'
 
 /** A small square × for taking something out: the small control step, as the pickers on its row (40px on a phone). */
 const RemoveButton = ({ label, onClick }: { label: string; onClick: () => void }) => (
-  <button
-    type="button"
+  <IconButton
     onClick={() => {
       onClick()
       feedback.toggle()
     }}
-    aria-label={label}
-    title={label}
-    className="transition-colors flex size-ctl-sm shrink-0 items-center justify-center text-ff-muted hover:bg-ff-raised hover:text-ff-neg"
+    label={label}
+    size="sm"
+    intent="danger"
   >
     <Glyph d={CLOSE} size={12} />
     <HapticSwitch />
-  </button>
+  </IconButton>
 )
 
 /** "to Team X" with a caret: where a player or a FAAB payment goes, in a deal of three or four. */
@@ -83,9 +103,9 @@ const DestPicker = ({ label, value, teams, onChange }: { label: string; value: n
       value={String(value)}
       onChange={(v) => onChange(Number(v))}
       options={teams.map((t) => ({ value: String(t), label: t === me ? 'You' : (analysis.teamById[t]?.name ?? String(t)) }))}
-      menuClassName="!right-0 !left-auto w-[200px]"
+      menuClassName="!end-0 !start-auto w-[200px]"
       renderButton={(cur, open) => (
-        <span className="flex h-ctl-sm max-w-[124px] items-center gap-1 border border-ff-line px-2 font-mono text-[11px] text-ff-text2 hover:border-ff-line2 md:px-1.5 md:text-[10.5px]">
+        <span className="flex h-ctl-sm max-w-[124px] items-center gap-1 border border-ff-line px-2 font-mono text-11 text-ff-text2 hover:border-ff-line2 md:px-1.5 md:text-10.5">
           <span className="text-ff-muted">to</span>
           <span className="truncate">{cur?.label}</span>
           <ChevronIcon open={open} size={10} className="text-ff-muted" />
@@ -125,7 +145,7 @@ const TeamsSection = ({ deal, update, onView, onClear }: { deal: Deal; update: D
         <h3 id="tb-teams" className="ff-label">
           Teams
         </h3>
-        <span className="flex items-center gap-2 font-mono text-[10.5px] text-ff-muted">
+        <span className="flex items-center gap-2 font-mono text-10.5 text-ff-muted">
           {partners.length ? `${deal.teams.length} of ${MAX_TEAMS}` : `up to ${MAX_TEAMS}`}
           {dealActive(deal) && (
             <button
@@ -134,7 +154,7 @@ const TeamsSection = ({ deal, update, onView, onClear }: { deal: Deal; update: D
                 feedback.warn()
                 onClear()
               }}
-              className="ff-hit -my-1 border-l border-ff-line py-1 pl-2 text-ff-text2 hover:text-ff-neg"
+              className="ff-hit -my-1 border-s border-ff-line py-1 ps-2 text-ff-text2 hover:text-ff-neg"
               title="Take every player and all FAAB out"
             >
               Clear players
@@ -148,11 +168,11 @@ const TeamsSection = ({ deal, update, onView, onClear }: { deal: Deal; update: D
           const team = analysis.teamById[t]
           return (
             <div key={t} className={cx('ff-fade-in flex min-w-0 items-center border bg-ff-panel', t === me ? 'border-ff-accent/40' : 'border-ff-line2')}>
-              <button type="button" onClick={() => onView(t)} className="transition-colors flex min-h-[52px] min-w-0 flex-1 items-center gap-2.5 px-2.5 py-2 text-left hover:bg-ff-raised" title={`Show ${t === me ? 'your' : `${team?.name}'s`} roster`}>
+              <button type="button" onClick={() => onView(t)} className="transition-colors flex min-h-[52px] min-w-0 flex-1 items-center gap-2.5 px-2.5 py-2 text-start hover:bg-ff-raised" title={`Show ${t === me ? 'your' : `${team?.name}'s`} roster`}>
                 <Avatar src={team?.avatar ?? null} name={team?.name ?? ''} size={30} />
                 <span className="min-w-0 leading-tight">
-                  <span className={cx('block truncate text-[13.5px] font-medium', t === me ? 'text-ff-accent' : 'text-ff-text')}>{t === me ? 'You' : team?.name}</span>
-                  <span className="block truncate font-mono text-[10.5px] text-ff-muted">{t === me ? team?.name : facts(t)}</span>
+                  <span className={cx('block truncate text-13.5 font-medium', t === me ? 'text-ff-accent' : 'text-ff-text')}>{t === me ? 'You' : team?.name}</span>
+                  <span className="block truncate font-mono text-10.5 text-ff-muted">{t === me ? team?.name : facts(t)}</span>
                 </span>
               </button>
               {t !== me && <RemoveButton label={`Take ${team?.name} out of the trade`} onClick={() => update((d) => removeDealTeam(d, t))} />}
@@ -161,12 +181,12 @@ const TeamsSection = ({ deal, update, onView, onClear }: { deal: Deal; update: D
         })}
         {partners.length === 0 && (
           <div className="flex min-h-[52px] min-w-0 items-center gap-2.5 border border-dashed border-ff-line2 px-2.5 text-ff-muted">
-            <span aria-hidden className="flex h-[30px] w-[30px] shrink-0 items-center justify-center border border-ff-line2 font-mono text-[13px]">
+            <span aria-hidden className="flex size-[30px] shrink-0 items-center justify-center border border-ff-line2 font-mono text-13">
               ?
             </span>
             <span className="min-w-0 leading-tight">
-              <span className="block truncate text-[13.5px] text-ff-text2">Partner</span>
-              <span className="block truncate font-mono text-[10.5px]">pick below</span>
+              <span className="block truncate text-13.5 text-ff-text2">Partner</span>
+              <span className="block truncate font-mono text-10.5">pick below</span>
             </span>
           </div>
         )}
@@ -176,7 +196,7 @@ const TeamsSection = ({ deal, update, onView, onClear }: { deal: Deal; update: D
             onClick={() => setChoosing((x) => !x)}
             aria-expanded={open}
             className={cx(
-              'transition-colors flex min-h-[44px] items-center justify-center gap-2 border border-dashed px-3 text-[13px] md:min-h-[36px]',
+              'transition-colors flex min-h-11 items-center justify-center gap-2 border border-dashed px-3 text-13 md:min-h-9',
               open ? 'border-ff-text2 bg-ff-raised text-ff-text' : 'border-ff-line2 text-ff-text2 hover:border-ff-text2 hover:text-ff-text',
               deal.teams.length % 2 === 0 && 'col-span-2',
             )}
@@ -200,7 +220,7 @@ const TeamsSection = ({ deal, update, onView, onClear }: { deal: Deal; update: D
       <div className={cx('ff-reveal-y', open && 'is-open')}>
         <div inert={!open}>
         <div className="pt-2.5">
-          <p className="mb-1.5 text-[13px] text-ff-text">{partners.length === 0 ? 'Who are you trading with?' : 'Bring in another team'}</p>
+          <p className="mb-1.5 text-13 text-ff-text">{partners.length === 0 ? 'Who are you trading with?' : 'Bring in another team'}</p>
           <ul className="grid grid-cols-2 gap-1.5 sm:grid-cols-3" aria-label="Teams in the league">
             {others.map((t) => (
               <li key={t.rosterId}>
@@ -208,14 +228,14 @@ const TeamsSection = ({ deal, update, onView, onClear }: { deal: Deal; update: D
                   type="button"
                   onClick={() => add(t.rosterId)}
                   className={cx(
-                    'transition-colors flex w-full min-w-0 items-center gap-2.5 border border-ff-line bg-ff-sunken/60 px-2.5 text-left hover:border-ff-line2 hover:bg-ff-raised',
-                    partners.length ? 'min-h-[48px] py-1.5' : 'min-h-[56px] py-2',
+                    'transition-colors flex w-full min-w-0 items-center gap-2.5 border border-ff-line bg-ff-sunken/60 px-2.5 text-start hover:border-ff-line2 hover:bg-ff-raised',
+                    partners.length ? 'min-h-12 py-1.5' : 'min-h-14 py-2',
                   )}
                 >
                   <Avatar src={t.avatar} name={t.name} size={partners.length ? 26 : 30} />
                   <span className="min-w-0 leading-tight">
-                    <span className={cx('block truncate text-ff-text', partners.length ? 'text-[12.5px]' : 'text-[13.5px]')}>{t.name}</span>
-                    <span className="block truncate font-mono text-[10px] text-ff-muted">{facts(t.rosterId)}</span>
+                    <span className={cx('block truncate text-ff-text', partners.length ? 'text-12.5' : 'text-13.5')}>{t.name}</span>
+                    <span className="block truncate font-mono text-10 text-ff-muted">{facts(t.rosterId)}</span>
                   </span>
                   <HapticSwitch />
                 </button>
@@ -254,22 +274,22 @@ const RosterRow = React.memo(function RosterRow({
           feedback.toggle()
         }}
         aria-pressed={on}
-        className={cx('group relative flex h-[52px] w-full min-w-0 items-center gap-2.5 px-3 text-left md:h-11', on ? 'bg-ff-accent/[0.09]' : 'hover:bg-ff-raised')}
+        className={cx('group relative flex h-[52px] w-full min-w-0 items-center gap-2.5 px-3 text-start md:h-11', on ? 'bg-ff-accent/[0.09]' : 'hover:bg-ff-raised')}
       >
-        <span aria-hidden className={cx('absolute inset-y-0 left-0 w-[2px]', on ? 'bg-ff-accent' : 'bg-transparent')} />
+        <span aria-hidden className={cx('absolute inset-y-0 start-0 w-0.5', on ? 'bg-ff-accent' : 'bg-transparent')} />
         <PlayerAvatar id={id} player={p} size={32} />
         <span className="min-w-0 flex-1 leading-tight">
-          <span className="block truncate text-[14px] text-ff-text md:text-[13px]">{p?.name}</span>
-          <span className={cx('block truncate font-mono text-[10.5px]', on ? 'text-ff-accent' : 'text-ff-muted')}>{on ? `→ ${movingTo}` : [p?.pos, p?.team, p?.injury && injuryShort(p.injury)].filter(Boolean).join(' · ')}</span>
+          <span className="block truncate text-14 text-ff-text md:text-13">{p?.name}</span>
+          <span className={cx('block truncate font-mono text-10.5', on ? 'text-ff-accent' : 'text-ff-muted')}>{on ? `→ ${movingTo}` : [p?.pos, p?.team, p?.injury && injuryShort(p.injury)].filter(Boolean).join(' · ')}</span>
         </span>
-        <span className="num shrink-0 text-right text-[13px] text-ff-text2">
+        <span className="num shrink-0 text-end text-13 text-ff-text2">
           {fmt(analysis.horizon.perWeek[id])}
-          <span className="ml-0.5 font-mono text-[9.5px] text-ff-muted">/wk</span>
+          <span className="ms-0.5 font-mono text-9.5 text-ff-muted">/wk</span>
         </span>
         <span
           aria-hidden
           className={cx(
-            'flex h-5 w-5 shrink-0 items-center justify-center border',
+            'flex size-5 shrink-0 items-center justify-center border',
             on ? 'border-[rgb(var(--ff-accent-deep))] bg-[rgb(var(--ff-accent-deep))] text-[rgb(var(--ff-on-accent))]' : 'border-ff-line2 text-transparent group-hover:border-ff-text2',
           )}
         >
@@ -457,26 +477,26 @@ const Rosters = ({ deal, update, view, onView }: { deal: Deal; update: DealUpdat
               onClick={() => go(t)}
               className={cx(
                 // Neighbouring tabs share a hairline (each overlaps the last by 1px); the chosen one sits on top, open below.
-                'relative flex h-14 min-w-0 flex-1 items-center gap-2 border-x border-t border-ff-line px-2.5 text-left [&:not(:first-child)]:-ml-px md:h-12',
+                'relative flex h-14 min-w-0 flex-1 items-center gap-2 border-x border-t border-ff-line px-2.5 text-start [&:not(:first-child)]:-ms-px md:h-12',
                 on ? 'z-[1] bg-ff-panel' : 'border-b bg-ff-sunken text-ff-muted hover:bg-ff-raised',
                 crowd && !on && 'max-md:w-[52px] max-md:flex-none max-md:justify-center max-md:px-0',
               )}
             >
-              {on && <span aria-hidden className="absolute inset-x-[-1px] -top-px h-[2px] bg-ff-accent" />}
+              {on && <span aria-hidden className="absolute -inset-x-px -top-px h-0.5 bg-ff-accent" />}
               <span className="relative shrink-0">
                 <span className={cx('block', !on && 'opacity-60 grayscale-[40%]')}>
                   <Avatar src={team?.avatar ?? null} name={team?.name ?? ''} size={26} />
                 </span>
                 {/* A shrunk tab's count, on its face. Accent ink on the panel, outlined: it holds its contrast in every theme. */}
                 {picked > 0 && crowd && !on && (
-                  <span key={picked} aria-hidden className={cx(picked === 1 ? 'tb-pop' : 'tb-bump', 'num absolute -bottom-1.5 -right-2 min-w-[16px] border border-ff-accent bg-ff-panel px-[3px] text-center text-[10px] leading-[14px] text-ff-accent md:hidden')}>
+                  <span key={picked} aria-hidden className={cx(picked === 1 ? 'tb-pop' : 'tb-bump', 'num absolute -bottom-1.5 -end-2 min-w-4 border border-ff-accent bg-ff-panel px-[3px] text-center text-10 leading-14 text-ff-accent md:hidden')}>
                     {picked}
                   </span>
                 )}
               </span>
               <span className={cx('min-w-0 flex-1 leading-tight', crowd && !on && 'max-md:hidden')}>
-                <span className={cx('block truncate text-[13px]', on ? 'font-medium text-ff-text' : 'text-ff-text2')}>{t === me ? 'You' : team?.name}</span>
-                <span className={cx('block truncate font-mono text-[10px]', picked ? 'text-ff-accent' : 'text-ff-muted')}>{picked ? `${picked} picked` : `${rosters[t]?.length ?? 0} players`}</span>
+                <span className={cx('block truncate text-13', on ? 'font-medium text-ff-text' : 'text-ff-text2')}>{t === me ? 'You' : team?.name}</span>
+                <span className={cx('block truncate font-mono text-10', picked ? 'text-ff-accent' : 'text-ff-muted')}>{picked ? `${picked} picked` : `${rosters[t]?.length ?? 0} players`}</span>
               </span>
               <HapticSwitch when={!on} />
             </button>
@@ -491,7 +511,7 @@ const Rosters = ({ deal, update, view, onView }: { deal: Deal; update: DealUpdat
         className="min-h-0 overflow-hidden border-x border-b border-ff-line bg-ff-panel"
       >
         {single ? (
-          <p className="px-3 py-6 text-center text-[12.5px] text-ff-muted">Pick a partner above and their roster opens here beside yours.</p>
+          <p className="px-3 py-6 text-center text-12.5 text-ff-muted">Pick a partner above and their roster opens here beside yours.</p>
         ) : swipe ? (
           // Sideways overscroll stays in the strip, so a swipe past the first roster is never the browser's back.
           <div ref={strip} className="flex snap-x snap-mandatory items-start overflow-x-auto overflow-y-hidden overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
@@ -533,40 +553,40 @@ const Hero = ({ side, odds, stale, many, deal, onAsk }: { side: DealSide; odds: 
     <section aria-label="What it does for you" aria-busy={stale || undefined} className={cx('border px-3.5 pb-3 pt-3 transition-opacity md:px-4', WASH[tone], stale && 'opacity-60')}>
       <div className="flex items-baseline justify-between gap-2">
         <span className={cx('ff-label !text-current', TEXT[tone])}>{word}</span>
-        <span className="font-mono text-[10.5px] text-ff-muted">{side.faab ? 'lineup + FAAB' : 'your lineup'}</span>
+        <span className="font-mono text-10.5 text-ff-muted">{side.faab ? 'lineup + FAAB' : 'your lineup'}</span>
       </div>
       <div className="mt-2 flex items-end justify-between gap-3">
         <div className="leading-none">
-          <span className={cx('num text-[40px] font-medium tracking-[-0.03em]', TEXT[tone])}>{fmtSigned(v, 1)}</span>
-          <span className="ml-1 font-mono text-[11px] text-ff-muted">pts/wk</span>
+          <span className={cx('num text-40 font-medium tracking-[-0.03em]', TEXT[tone])}>{fmtSigned(v, 1)}</span>
+          <span className="ms-1 font-mono text-11 text-ff-muted">pts/wk</span>
           {side.faab !== 0 && Math.abs(side.net.high - side.net.low) >= 0.1 && (
-            <span className="num mt-1.5 block text-[11px] text-ff-muted">
+            <span className="num mt-1.5 block text-11 text-ff-muted">
               {fmtSigned(side.net.low, 1)} to {fmtSigned(side.net.high, 1)} with the FAAB
             </span>
           )}
         </div>
         <span className="flex flex-col items-end pb-0.5">
           <WeekBars weeks={side.perWeek.map((w) => ({ week: w.week, value: w.delta }))} highlight={data.playoffWeeks} barWidth={weeks > 12 ? 5 : 7} height={30} />
-          <span className="mt-0.5 font-mono text-[9.5px] text-ff-muted">
+          <span className="mt-0.5 font-mono text-9.5 text-ff-muted">
             wk {side.perWeek[0]?.week}–{side.perWeek[weeks - 1]?.week}
           </span>
         </span>
       </div>
       <dl className="mt-3 grid grid-cols-3 divide-x divide-ff-line/70 border-t border-ff-line/70">
-        <div className="py-2 pr-2.5">
+        <div className="py-2 pe-2.5">
           <dt className="ff-label">Weeks better</dt>
-          <dd className="num mt-1 text-[16px] text-ff-text">
+          <dd className="num mt-1 text-16 text-ff-text">
             {side.weeksBetter}
-            <span className="text-[11px] text-ff-muted"> of {weeks}</span>
+            <span className="text-11 text-ff-muted"> of {weeks}</span>
           </dd>
         </div>
         <div className="px-2.5 py-2" title="Trade value you get minus what you send, as managers see it">
           <dt className="ff-label">Value</dt>
-          <dd className={cx('num mt-1 text-[16px]', TEXT[toneOf(side.value, 0.2)])}>{fmtSigned(side.value, 1)}</dd>
+          <dd className={cx('num mt-1 text-16', TEXT[toneOf(side.value, 0.2)])}>{fmtSigned(side.value, 1)}</dd>
         </div>
         <div className="px-2.5 py-2" title={many ? 'Chance every other team says yes' : 'Chance they say yes'}>
           <dt className="ff-label">{oddsHead(many)}</dt>
-          <dd className="mt-1 text-[15px] leading-tight">{odds == null ? <span className="num text-ff-muted">–</span> : <OddsWord index={idx(odds)} />}</dd>
+          <dd className="mt-1 text-15 leading-tight">{odds == null ? <span className="num text-ff-muted">–</span> : <OddsWord index={idx(odds)} />}</dd>
         </div>
       </dl>
       {/* A close call gets a second opinion: odds near a coin flip, a gain too small to be sure of, or a lineup gain
@@ -587,14 +607,14 @@ const Hero = ({ side, odds, stale, many, deal, onAsk }: { side: DealSide; odds: 
           : `Is this trade worth making (${line})? It's ${fmtSigned(v, 1)} pts/wk for my lineup and ${fmtSigned(side.value, 1)} in trade value${odds != null ? `, and ${phrase}` : ''}.`
         return (
           <div className="mt-2.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 border-t border-ff-line/70 pt-2.5">
-            <span className="min-w-0 text-[11.5px] text-ff-text2">{why}</span>
+            <span className="min-w-0 text-11.5 text-ff-text2">{why}</span>
             <AskGm prompt={prompt} leave={onAsk} context={{ view: 'trades/builder', label: `Trade builder: ${line}`, focus: { kind: 'trade', deal, label: line } }} />
           </div>
         )
       })()}
       {(side.cuts.length > 0 || side.problems.length > 0) && (
-        <div className="mt-2 space-y-0.5 text-[11.5px]">
-          {side.cuts.length > 0 && <p className="text-ff-text2">You'd drop {side.cuts.map((id) => data.players[id]?.name ?? id).join(', ')} to make room.</p>}
+        <div className="mt-2 space-y-0.5 text-11.5">
+          {side.cuts.length > 0 && <p className="text-ff-text2">You’d drop {side.cuts.map((id) => data.players[id]?.name ?? id).join(', ')} to make room.</p>}
           {side.problems.map((p) => (
             <p key={p} className="text-ff-neg">
               {p}
@@ -616,29 +636,29 @@ const InlinePicker = ({ team, deal, update, onDone }: { team: number; deal: Deal
   const left = (rosters[team] ?? []).filter((id) => data.players[id] && !moving.has(id)).sort((a, b) => (perWeek[b] ?? 0) - (perWeek[a] ?? 0))
   return (
     <div className="ff-fade-in mt-1.5 border border-ff-line2 bg-ff-bg">
-      <div className="flex h-10 items-center justify-between gap-2 border-b border-ff-line pl-3 md:h-9">
+      <div className="flex h-10 items-center justify-between gap-2 border-b border-ff-line ps-3 md:h-9">
         <span className="ff-label truncate">{team === me ? 'Your roster' : `${analysis.teamById[team]?.name}'s roster`}</span>
-        <button type="button" onClick={onDone} className="h-full px-3.5 text-[12.5px] font-medium text-ff-accent hover:bg-ff-raised">
+        <button type="button" onClick={onDone} className="h-full px-3.5 text-12.5 font-medium text-ff-accent hover:bg-ff-raised">
           Done
         </button>
       </div>
       <ul className="ff-scroll max-h-[264px] divide-y divide-ff-line overflow-y-auto overscroll-contain">
         {left.map((id) => (
           <li key={id}>
-            <button type="button" onClick={() => (update((d) => togglePlayer(d, id, rosters, me)), feedback.toggle())} className="flex h-11 w-full min-w-0 items-center gap-2.5 px-3 text-left hover:bg-ff-raised">
+            <button type="button" onClick={() => (update((d) => togglePlayer(d, id, rosters, me)), feedback.toggle())} className="flex h-11 w-full min-w-0 items-center gap-2.5 px-3 text-start hover:bg-ff-raised">
               <PlayerAvatar id={id} player={data.players[id]} size={26} />
-              <span className="min-w-0 flex-1 truncate text-[13px] text-ff-text">{data.players[id]?.name}</span>
-              <span className="font-mono text-[10.5px] text-ff-muted">
+              <span className="min-w-0 flex-1 truncate text-13 text-ff-text">{data.players[id]?.name}</span>
+              <span className="font-mono text-10.5 text-ff-muted">
                 {data.players[id]?.pos} · {fmt(perWeek[id])}
               </span>
-              <span aria-hidden className="flex h-6 w-6 items-center justify-center border border-ff-line2 text-ff-text2">
+              <span aria-hidden className="flex size-6 items-center justify-center border border-ff-line2 text-ff-text2">
                 <AddIcon size={11} />
               </span>
               <HapticSwitch />
             </button>
           </li>
         ))}
-        {!left.length && <li className="px-3 py-3 text-[12px] text-ff-muted">Everyone on this roster is already in the trade.</li>}
+        {!left.length && <li className="px-3 py-3 text-12 text-ff-muted">Everyone on this roster is already in the trade.</li>}
       </ul>
     </div>
   )
@@ -650,7 +670,7 @@ const InlinePicker = ({ team, deal, update, onDone }: { team: number; deal: Deal
  */
 const SideRow = ({ lead, children, where, onRemove, removeLabel, wide }: { lead: ReactNode; children: ReactNode; where?: ReactNode; onRemove?: () => void; removeLabel?: string; /** Needs more room before what trails it fits beside it. */ wide?: boolean }) => (
   // Where it goes wraps under the name when both cannot fit, rather than cut the name short.
-  <li className="ff-fade-in flex min-h-[48px] flex-wrap items-center gap-x-2.5 md:min-h-[44px]">
+  <li className="ff-fade-in flex min-h-12 flex-wrap items-center gap-x-2.5 md:min-h-11">
     <span className={cx('flex min-w-0 flex-1 items-center gap-2.5', wide ? 'basis-[15.5rem]' : 'basis-[10rem]')}>
       {lead}
       <span className="min-w-0 flex-1">{children}</span>
@@ -664,14 +684,14 @@ const SideRow = ({ lead, children, where, onRemove, removeLabel, wide }: { lead:
 
 /** The square tile money sits on, the size of a face, so a FAAB line lines up with the players. */
 const DollarTile = ({ dashed }: { dashed?: boolean }) => (
-  <span aria-hidden className={cx('flex h-7 w-7 shrink-0 items-center justify-center border font-mono text-[12px]', dashed ? 'border-dashed border-ff-line2 text-ff-muted' : 'border-ff-line2 bg-ff-sunken text-ff-text2')}>
+  <span aria-hidden className={cx('flex size-7 shrink-0 items-center justify-center border font-mono text-12', dashed ? 'border-dashed border-ff-line2 text-ff-muted' : 'border-ff-line2 bg-ff-sunken text-ff-text2')}>
     $
   </span>
 )
 
 /** "to Team X" or "from Team X" where nothing is to be chosen: the same place and type as the picker. */
 const Where = ({ dir, team }: { dir: 'to' | 'from'; team: string }) => (
-  <span className="flex h-ctl-sm max-w-[148px] items-center gap-1 px-2 font-mono text-[11px] text-ff-muted md:px-1.5 md:text-[10.5px]">
+  <span className="flex h-ctl-sm max-w-[148px] items-center gap-1 px-2 font-mono text-11 text-ff-muted md:px-1.5 md:text-10.5">
     {dir} <span className="truncate text-ff-text2" title={team}>{team}</span>
   </span>
 )
@@ -681,7 +701,7 @@ const Flow = ({ title, tally, children, tint }: { title: string; tally: string; 
   <div className={cx('px-3 pb-2 pt-2.5', tint && 'bg-ff-sunken/50')}>
     <div className="flex h-5 items-center justify-between gap-2">
       <h4 className="ff-label">{title}</h4>
-      {tally && <span className="font-mono text-[10.5px] text-ff-muted">{tally}</span>}
+      {tally && <span className="font-mono text-10.5 text-ff-muted">{tally}</span>}
     </div>
     <ul className="mt-1 divide-y divide-ff-line/70">{children}</ul>
   </div>
@@ -728,18 +748,18 @@ const SideCard = ({
 
   return (
     <section aria-label={mine ? 'Your side' : `${team?.name}'s side`} className="border border-ff-line bg-ff-panel">
-      <header className="flex min-h-[48px] items-center justify-between gap-2 border-b border-ff-line px-3 py-1.5">
+      <header className="flex min-h-12 items-center justify-between gap-2 border-b border-ff-line px-3 py-1.5">
         <span className="flex min-w-0 items-center gap-2">
-          <TeamName id={side.rosterId} size={24} className="text-[13.5px] font-medium" />
+          <TeamName id={side.rosterId} size={24} className="text-13.5 font-medium" />
           {mine && <span className="ff-label shrink-0">your side</span>}
         </span>
         {!mine && (
-          <span className="shrink-0 text-right leading-tight">
-            <span className={cx('num block text-[14px] font-medium', TEXT[tone])}>
+          <span className="shrink-0 text-end leading-tight">
+            <span className={cx('num block text-14 font-medium', TEXT[tone])}>
               {fmtSigned(side.net.mid, 1)}
-              <span className="ml-0.5 font-mono text-[9.5px] font-normal text-ff-muted">/wk</span>
+              <span className="ms-0.5 font-mono text-9.5 font-normal text-ff-muted">/wk</span>
             </span>
-            <span className="block font-mono text-[10px] text-ff-muted">
+            <span className="block font-mono text-10 text-ff-muted">
               better {side.weeksBetter} of {side.perWeek.length} wks
             </span>
           </span>
@@ -750,10 +770,10 @@ const SideCard = ({
         <div className={cx('border-b px-3 py-2', WASH[band])}>
           <div className="flex items-baseline justify-between gap-2">
             <span className="ff-label">Would they?</span>
-            <OddsWord index={accept.index} className="text-[14px]" />
+            <OddsWord index={accept.index} className="text-14" />
           </div>
           {accept.signals[0] && (
-            <p className="mt-0.5 text-[11.5px] leading-snug text-ff-text2">
+            <p className="mt-0.5 text-11.5 leading-snug text-ff-text2">
               {accept.signals
                 .map((x) => x.text)
                 .slice(0, 2)
@@ -789,11 +809,11 @@ const SideCard = ({
         ) : (
           <li>
             {/* Shaped like a line of the list (a tile where the face goes), so adding reads as the next line. */}
-            <button type="button" onClick={() => setAdding(true)} className="transition-colors group -mx-1 flex min-h-[48px] w-[calc(100%+8px)] items-center gap-2.5 px-1 text-left hover:bg-ff-raised md:min-h-[44px]">
-              <span aria-hidden className="flex h-7 w-7 shrink-0 items-center justify-center border border-dashed border-ff-line2 text-ff-muted group-hover:border-ff-text2 group-hover:text-ff-text">
+            <button type="button" onClick={() => setAdding(true)} className="transition-colors group -mx-1 flex min-h-12 w-[calc(100%+8px)] items-center gap-2.5 px-1 text-start hover:bg-ff-raised md:min-h-11">
+              <span aria-hidden className="flex size-7 shrink-0 items-center justify-center border border-dashed border-ff-line2 text-ff-muted group-hover:border-ff-text2 group-hover:text-ff-text">
                 <AddIcon size={12} />
               </span>
-              <span className="min-w-0 truncate text-[13px] text-ff-text2 group-hover:text-ff-text">
+              <span className="min-w-0 truncate text-13 text-ff-text2 group-hover:text-ff-text">
                 {mine ? 'Add a player of yours' : `Add a player of theirs`}
               </span>
             </button>
@@ -819,10 +839,10 @@ const SideCard = ({
             removeLabel="Take the FAAB out"
           >
             {/* A sentence with a blank in it: "Add FAAB $[  ] of $164". */}
-            <label className="flex items-center gap-x-1.5 whitespace-nowrap text-[13px] text-ff-text2">
+            <label className="flex items-center gap-x-1.5 whitespace-nowrap text-13 text-ff-text2">
               <span>Add FAAB</span>
               <span className="flex h-ctl-sm items-center border border-ff-line2 bg-ff-bg focus-within:outline focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-ff-accent">
-                <span aria-hidden className="pl-2 font-mono text-[11px] text-ff-muted">
+                <span aria-hidden className="ps-2 font-mono text-11 text-ff-muted">
                   $
                 </span>
                 <input
@@ -838,11 +858,11 @@ const SideCard = ({
                     // Its destination passed through, so clearing the field to type a new figure keeps where it goes.
                     update((d) => setDealFaab(d, side.rosterId, n, d.faab.find((x) => x.from === side.rosterId)?.to))
                   }}
-                  className="num h-full w-14 appearance-none bg-transparent px-1 text-[16px] text-ff-text outline-none placeholder:text-ff-muted [-moz-appearance:textfield] md:w-12 md:text-[12.5px] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                  className="num h-full w-14 appearance-none bg-transparent px-1 text-16 text-ff-text outline-none placeholder:text-ff-muted [-moz-appearance:textfield] md:w-12 md:text-12.5 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
                   aria-label={`${mine ? 'FAAB you add' : `FAAB ${team?.name} adds`}, of $${left} left`}
                 />
               </span>
-              <span aria-hidden className="font-mono text-[11px] text-ff-muted">
+              <span aria-hidden className="font-mono text-11 text-ff-muted">
                 of ${left}
               </span>
             </label>
@@ -862,16 +882,16 @@ const SideCard = ({
           })}
           {faabIn.map((x) => (
             <SideRow key={`faab-${x.from}`} lead={<DollarTile />} where={many ? <Where dir="from" team={nameOf(x.from)} /> : null}>
-              <span className="num text-[13px] text-ff-text">${x.dollars}</span>
-              <span className="ms-1.5 font-mono text-[10.5px] text-ff-muted">FAAB</span>
+              <span className="num text-13 text-ff-text">${x.dollars}</span>
+              <span className="ms-1.5 font-mono text-10.5 text-ff-muted">FAAB</span>
             </SideRow>
           ))}
-          {!side.receives.length && !faabIn.length && <li className="py-2 text-[12.5px] text-ff-muted">Nothing yet</li>}
+          {!side.receives.length && !faabIn.length && <li className="py-2 text-12.5 text-ff-muted">Nothing yet</li>}
         </Flow>
       </div>
 
       {!mine && (side.cuts.length > 0 || side.problems.length > 0) && (
-        <div className="space-y-0.5 border-t border-ff-line px-3 py-2 text-[11.5px]">
+        <div className="space-y-0.5 border-t border-ff-line px-3 py-2 text-11.5">
           {side.cuts.length > 0 && <p className="text-ff-muted">Drops {side.cuts.map((id) => players[id]?.name ?? id).join(', ')} to make room.</p>}
           {side.problems.map((p) => (
             <p key={p} className="text-ff-neg">
@@ -898,11 +918,11 @@ const Review = ({ deal, update, pricing, onPick, split, onAsk }: { deal: Deal; u
     const unpriced = !none && dealActive(deal) && pricing.unpriced
     return (
       <div className="px-4 py-10 text-center">
-        <span aria-hidden className="mx-auto mb-3 flex h-10 w-10 items-center justify-center border border-ff-line2 text-ff-muted">
+        <span aria-hidden className="mx-auto mb-3 flex size-10 items-center justify-center border border-ff-line2 text-ff-muted">
           <TradeIcon size={16} />
         </span>
-        <p className="text-[14px] font-medium text-ff-text">{none ? 'Pick a partner to start' : unpriced ? "Season's over" : dealActive(deal) ? 'Calculating…' : 'Pick players to move'}</p>
-        <p className="mx-auto mt-1 max-w-[300px] text-[12.5px] text-ff-muted">
+        <p className="text-14 font-medium text-ff-text">{none ? 'Pick a partner to start' : unpriced ? "Season’s over" : dealActive(deal) ? 'Calculating…' : 'Pick players to move'}</p>
+        <p className="mx-auto mt-1 max-w-[300px] text-12.5 text-ff-muted">
           {none
             ? 'Any team in the league. Add more for a three- or four-way trade.'
             : unpriced
@@ -910,7 +930,7 @@ const Review = ({ deal, update, pricing, onPick, split, onAsk }: { deal: Deal; u
               : 'Each player you pick goes to the other side, or to the team you choose in a bigger trade. FAAB can go on any side.'}
         </p>
         {!split && (
-          <button type="button" onClick={onPick} className="transition-colors mt-4 h-ctl-md border border-ff-line2 px-4 text-[13px] text-ff-text hover:bg-ff-raised">
+          <button type="button" onClick={onPick} className="transition-colors mt-4 h-ctl-md border border-ff-line2 px-4 text-13 text-ff-text hover:bg-ff-raised">
             {none ? 'Pick a partner' : 'Open the rosters'}
             <HapticSwitch />
           </button>
@@ -965,16 +985,16 @@ const StepTabs = ({ step, setStep, count, ids }: { step: BuilderStep; setStep: (
           aria-controls={`${ids}-panel`}
           tabIndex={step === s ? 0 : -1}
           onClick={() => setStep(s)}
-          className={cx('relative flex h-11 items-center justify-center gap-1.5 text-[13px] focus-visible:-outline-offset-2', step === s ? 'font-medium text-ff-text' : 'text-ff-muted hover:text-ff-text2')}
+          className={cx('relative flex h-11 items-center justify-center gap-1.5 text-13 focus-visible:-outline-offset-2', step === s ? 'font-medium text-ff-text' : 'text-ff-muted hover:text-ff-text2')}
         >
           {s === 'pick' ? 'Pick players' : 'Review'}
           {s === 'review' && count > 0 && (
-            <span className={cx('num text-[12px] font-normal', step === s ? 'text-ff-text2' : 'text-ff-accent')}>
+            <span className={cx('num text-12 font-normal', step === s ? 'text-ff-text2' : 'text-ff-accent')}>
               <span aria-hidden className="text-ff-muted">· </span>
               {count} moving
             </span>
           )}
-          <span aria-hidden className={cx('absolute inset-x-4 bottom-[-1px] h-[2px]', step === s ? 'bg-ff-text' : 'bg-transparent')} />
+          <span aria-hidden className={cx('absolute inset-x-4 -bottom-px h-0.5', step === s ? 'bg-ff-text' : 'bg-transparent')} />
           <HapticSwitch when={step !== s} />
         </button>
       ))}
@@ -996,14 +1016,14 @@ const Tray = ({ deal, pricing, onReview }: { deal: Deal; pricing: DealPricing; o
         <>
           <span className="flex shrink-0 -space-x-2" aria-hidden>
             {deal.moves.slice(0, 4).map((m) => (
-              <span key={m.player} className="tb-pop rounded-[2px] ring-2 ring-ff-panel">
+              <span key={m.player} className="tb-pop rounded-2 ring-2 ring-ff-panel">
                 <PlayerAvatar id={m.player} player={data.players[m.player]} size={28} />
               </span>
             ))}
           </span>
           <span className="min-w-0 flex-1 leading-tight">
-            <span className="block text-[13.5px] font-medium text-ff-text">{n} moving</span>
-            <span className={cx('num block truncate text-[11px] transition-opacity', v == null ? 'text-ff-muted' : TEXT[toneOf(v)], pricing.stale && 'opacity-50')}>
+            <span className="block text-13.5 font-medium text-ff-text">{n} moving</span>
+            <span className={cx('num block truncate text-11 transition-opacity', v == null ? 'text-ff-muted' : TEXT[toneOf(v)], pricing.stale && 'opacity-50')}>
               {v == null ? (
                 pricing.unpriced ? 'no weeks left' : 'calculating…'
               ) : (
@@ -1015,7 +1035,7 @@ const Tray = ({ deal, pricing, onReview }: { deal: Deal; pricing: DealPricing; o
           </span>
         </>
       ) : (
-        <span className="min-w-0 flex-1 text-[12.5px] leading-snug text-ff-muted">{deal.teams.length < 2 ? 'Pick a partner to see their roster' : 'Pick players to put in the trade'}</span>
+        <span className="min-w-0 flex-1 text-12.5 leading-snug text-ff-muted">{deal.teams.length < 2 ? 'Pick a partner to see their roster' : 'Pick players to put in the trade'}</span>
       )}
       {/* A plain button: the tray is the builder's own furniture, not the page's one big action. */}
       <Button size="lg" onClick={onReview} disabled={!ready} hapticSwitch className="font-medium enabled:border-ff-line2 disabled:!opacity-100 disabled:text-ff-muted">
@@ -1081,12 +1101,12 @@ export const BuilderHeader = ({
     if (i !== at) go(tabs[i].id)
   }
   return (
-    <header className="flex h-14 shrink-0 items-center gap-2 border-b border-ff-line pl-3 pr-1.5 md:gap-2.5 md:pl-4 md:pr-2">
+    <header className="flex h-14 shrink-0 items-center gap-2 border-b border-ff-line ps-3 pe-1.5 md:gap-2.5 md:ps-4 md:pe-2">
       <div className="min-w-0 flex-1 leading-tight">
-        <h2 id={titleId} className="truncate text-[15px] font-medium text-ff-text">
+        <h2 id={titleId} className="truncate text-15 font-medium text-ff-text">
           {many && cur ? `Trade ${cur.label}` : 'Trade builder'}
         </h2>
-        <p className="truncate font-mono text-[10.5px] text-ff-muted">{summary}</p>
+        <p className="truncate font-mono text-10.5 text-ff-muted">{summary}</p>
       </div>
       {actions}
       {many && (
@@ -1104,12 +1124,12 @@ export const BuilderHeader = ({
               title={`Trade ${t.label}: ${t.line}`}
               onClick={() => !t.current && (haptic.tick(), go(t.id))}
               className={cx(
-                'num relative flex h-full w-9 items-center justify-center text-[13px] [&:not(:first-child)]:border-l [&:not(:first-child)]:border-ff-line md:w-8 md:text-[12.5px]',
+                'num relative flex h-full w-9 items-center justify-center text-13 [&:not(:first-child)]:border-s [&:not(:first-child)]:border-ff-line md:w-8 md:text-12.5',
                 t.current ? 'bg-ff-raised font-medium text-ff-text' : 'text-ff-muted hover:bg-ff-raised hover:text-ff-text',
               )}
             >
               {t.label}
-              {t.current && <span aria-hidden className="absolute inset-x-0 -top-px h-[2px] bg-ff-accent" />}
+              {t.current && <span aria-hidden className="absolute inset-x-0 -top-px h-0.5 bg-ff-accent" />}
               <HapticSwitch when={!t.current} />
             </button>
           ))}
@@ -1121,19 +1141,19 @@ export const BuilderHeader = ({
           onClick={onNew}
           aria-label="New trade"
           title="Start another trade; this one stays minimized"
-          className={cx('transition-colors flex h-ctl-md shrink-0 items-center justify-center gap-1.5 text-[12.5px] text-ff-text2 hover:bg-ff-raised hover:text-ff-text', many ? 'w-ctl-md md:w-auto md:px-2.5' : 'px-2.5')}
+          className={cx('transition-colors flex h-ctl-md shrink-0 items-center justify-center gap-1.5 text-12.5 text-ff-text2 hover:bg-ff-raised hover:text-ff-text', many ? 'w-ctl-md md:w-auto md:px-2.5' : 'px-2.5')}
         >
           <AddIcon size={12} />
           <span className={cx(many && 'max-md:sr-only')}>New</span>
         </button>
       )}
-      <button type="button" onClick={onMinimize} aria-label="Minimize the builder" title="Minimize (Esc)" className="transition-colors flex size-ctl-md shrink-0 items-center justify-center text-ff-text2 hover:bg-ff-raised hover:text-ff-text">
+      <IconButton tone="ink" onClick={onMinimize} label="Minimize the builder" title="Minimize (Esc)">
         <Glyph d={MINIMIZE} />
-      </button>
-      <button type="button" onClick={() => (feedback.warn(), onClose())} aria-label="Close and discard the trade" title="Discard the trade (you can undo)" className="transition-colors flex size-ctl-md shrink-0 items-center justify-center text-ff-text2 hover:bg-ff-raised hover:text-ff-neg">
+      </IconButton>
+      <IconButton tone="ink" intent="danger" onClick={() => (feedback.warn(), onClose())} label="Close and discard the trade" title="Discard the trade (you can undo)">
         <Glyph d={CLOSE} />
         <HapticSwitch />
-      </button>
+      </IconButton>
     </header>
   )
 }
@@ -1212,14 +1232,14 @@ const TradeBuilder = ({
         {header}
         {live}
         <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
-          <div className="ff-scroll flex min-h-0 flex-col overflow-y-auto overscroll-contain border-r border-ff-line">
+          <div className="ff-scroll flex min-h-0 flex-col overflow-y-auto overscroll-contain border-e border-ff-line">
             <TeamsSection deal={deal} update={update} onView={setView} onClear={onClear} />
             {deal.teams.length > 1 ? (
               <div className="px-4 pb-4 pt-3">
                 <Rosters deal={deal} update={update} view={view} onView={setView} />
               </div>
             ) : (
-              <div className="m-4 flex min-h-[160px] flex-1 items-center justify-center border border-dashed border-ff-line2 px-6 text-center text-[12.5px] text-ff-muted">
+              <div className="m-4 flex min-h-40 flex-1 items-center justify-center border border-dashed border-ff-line2 px-6 text-center text-12.5 text-ff-muted">
                 Pick a partner and both rosters open here.
               </div>
             )}
@@ -1259,15 +1279,15 @@ const TradeBuilder = ({
       ) : (
         <div className="flex h-[60px] shrink-0 items-center gap-2 border-t border-ff-line bg-ff-panel px-3">
           {/* Back to the first step, named as its tab is (the tray's "Review →" is the way forward). */}
-          <button type="button" onClick={() => goStep('pick')} className="transition-colors flex h-ctl-lg items-center gap-1.5 border border-ff-line2 px-3.5 text-[13px] text-ff-text hover:bg-ff-raised">
+          <button type="button" onClick={() => goStep('pick')} className="transition-colors flex h-ctl-lg items-center gap-1.5 border border-ff-line2 px-3.5 text-13 text-ff-text hover:bg-ff-raised">
             <ChevronIcon dir="left" size={11} /> Pick players
             <HapticSwitch />
           </button>
-          <span className={cx('min-w-0 flex-1 truncate text-right font-mono text-[11px] text-ff-muted', reviewAction && 'max-[359px]:hidden')}>
+          <span className={cx('min-w-0 flex-1 truncate text-end font-mono text-11 text-ff-muted', reviewAction && 'max-[359px]:hidden')}>
             {pricing.odds != null && (
               <>
                 <span className={cx(reviewAction && 'max-md:hidden')}>{oddsHead(many).toLowerCase()} </span>
-                <OddsWord index={idx(pricing.odds)} className="text-[12.5px] font-sans" />
+                <OddsWord index={idx(pricing.odds)} className="text-12.5 font-sans" />
               </>
             )}
           </span>

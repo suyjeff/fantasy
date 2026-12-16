@@ -9,7 +9,7 @@ import { seedsFrom } from '../../lib/bracket'
 import { divisionsOf } from '../../lib/forecast'
 import { useFantasy } from '../FantasyContext'
 import { Crown } from '../RevealBanner'
-import { Avatar, Panel, cx, fmt } from '../ui'
+import { Avatar, Panel, cx, fmt } from '../ds'
 
 type Finalist = { name: string; owner: string; avatar: string | null; points: number | null; /** This season's team with the same manager. */ now: number | null; /** Its playoff seed that season, from the final standings. */ seed: number | null }
 export type Title = { season: string; champion: Finalist; runnerUp: Finalist | null }
@@ -108,10 +108,10 @@ export const History = () => {
   return (
     <Panel title="Champions" pad={false} actions={!s?.done ? <span className="ff-pulse">Reading past seasons</span> : undefined}>
       {seeds.length > 0 && titles.length > 1 && (
-        <dl aria-label="Title games by seed" className="flex flex-wrap gap-x-5 gap-y-1 border-b border-ff-line px-3 py-2 text-[12px]">
+        <dl aria-label="Title games by seed" className="flex flex-wrap gap-x-5 gap-y-1 border-b border-ff-line px-3 py-2 text-12">
           {seeds.map(([seed, x]) => (
             <div key={seed} className="flex items-baseline gap-1.5">
-              <dt className="font-mono text-[10px] uppercase tracking-[0.06em] text-ff-muted">#{seed} seed</dt>
+              <dt className="font-mono text-10 uppercase tracking-[0.06em] text-ff-muted">#{seed} seed</dt>
               <dd className="num text-ff-text2">
                 {x.won} {x.won === 1 ? 'title' : 'titles'}
                 {x.lost ? <span className="text-ff-muted">, {x.lost} lost final{x.lost === 1 ? '' : 's'}</span> : null}
@@ -121,7 +121,7 @@ export const History = () => {
         </dl>
       )}
       {titles.length === 0 && s?.done ? (
-        <p className="px-3 py-4 text-[12.5px] text-ff-muted">No champion yet. The first one is crowned after this season&apos;s final.</p>
+        <p className="px-3 py-4 text-12.5 text-ff-muted">No champion yet. The first one is crowned after this season&apos;s final.</p>
       ) : (
         <ol className="divide-y divide-ff-line/60">
           {titles.map((t) => {
@@ -129,26 +129,26 @@ export const History = () => {
             const n = counts.get(t.champion.owner) ?? 1
             return (
               <li key={t.season} className={cx('grid grid-cols-[3rem_minmax(0,1fr)_auto] items-center gap-3 px-3 py-2.5 sm:grid-cols-[3rem_minmax(0,26rem)_auto] sm:justify-start', t.champion.now === me && t.champion.now != null && 'bg-ff-accent/[0.05]')}>
-                <span className="num text-[12px] text-ff-text2">{t.season}</span>
+                <span className="num text-12 text-ff-text2">{t.season}</span>
                 <span className="flex min-w-0 items-center gap-2">
                   <Crown size={16} />
                   <Avatar src={team?.avatar ?? t.champion.avatar} name={t.champion.name} size={22} />
                   <span className="min-w-0 leading-tight">
                     {t.champion.now != null ? (
-                      <button type="button" onClick={() => openTeam(t.champion.now!)} className={cx('block max-w-full text-left text-[13px] font-medium [overflow-wrap:anywhere] hover:underline', t.champion.now === me ? 'text-ff-accent' : 'text-ff-text')}>
+                      <button type="button" onClick={() => openTeam(t.champion.now!)} className={cx('block max-w-full text-start text-13 font-medium [overflow-wrap:anywhere] hover:underline', t.champion.now === me ? 'text-ff-accent' : 'text-ff-text')}>
                         {t.champion.name}
                       </button>
                     ) : (
-                      <span className="block text-[13px] font-medium [overflow-wrap:anywhere]">{t.champion.name}</span>
+                      <span className="block text-13 font-medium [overflow-wrap:anywhere]">{t.champion.name}</span>
                     )}
-                    <span className="block truncate text-[11px] text-ff-muted">
+                    <span className="block truncate text-11 text-ff-muted">
                       {t.champion.seed ? `#${t.champion.seed} seed · ` : ''}
                       {t.runnerUp ? `over ${t.runnerUp.name}${t.runnerUp.seed ? ` (#${t.runnerUp.seed})` : ''}` : ''}
                       {n > 1 ? ` · ${n} titles` : ''}
                     </span>
                   </span>
                 </span>
-                <span className="num text-right text-[12px] text-ff-text2">
+                <span className="num text-end text-12 text-ff-text2">
                   {t.champion.points != null && t.runnerUp?.points != null ? `${fmt(t.champion.points)}–${fmt(t.runnerUp.points)}` : ''}
                 </span>
               </li>

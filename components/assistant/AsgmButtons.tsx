@@ -1,7 +1,6 @@
 import React from 'react'
 import type { AsgmContext } from '../../lib/assistant'
-import { HeadsetIcon, Sparkle } from '../icons'
-import { cx } from '../ui'
+import { HeadsetIcon, Sparkle, cx } from '../ds'
 import { useAsgmControl, useAsgmMaybe } from './AsgmProvider'
 import { aquaSound } from '../../lib/sound'
 
@@ -18,8 +17,8 @@ export const AsgmName = ({ className }: { className?: string }) => (
  *  still: the work log says when the GM is working. */
 export const AsgmBadge = ({ size = 28, className }: { size?: number; className?: string }) => (
   <span aria-hidden className={cx('relative flex shrink-0 items-center justify-center bg-ff-accent/[0.12] text-ff-accent', className)} style={{ width: size, height: size }}>
-    <span className="absolute left-0 top-0 h-1.5 w-1.5 border-l border-t border-ff-accent" />
-    <span className="absolute bottom-0 right-0 h-1.5 w-1.5 border-b border-r border-ff-accent" />
+    <span className="absolute start-0 top-0 size-1.5 border-s border-t border-ff-accent" />
+    <span className="absolute bottom-0 end-0 size-1.5 border-b border-e border-ff-accent" />
     <HeadsetIcon size={size >= 36 ? 16 : 14} />
   </span>
 )
@@ -84,25 +83,25 @@ export const AsgmHeaderButton = () => {
       aria-keyshortcuts="G"
       title={shown ? 'Close Assistant GM (G)' : 'Ask Assistant GM (G)'}
       className={cx(
-        'asgm-trigger transition-colors relative flex h-ctl-sm shrink-0 items-center gap-1.5 border pl-1.5 pr-2 text-[12px] font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ff-accent',
+        'asgm-trigger transition-colors relative flex h-ctl-sm shrink-0 items-center gap-1.5 border ps-1.5 pe-2 text-12 font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ff-accent',
         shown ? 'border-ff-accent/60 bg-ff-accent/[0.08] text-ff-text' : 'border-ff-line bg-ff-panel text-ff-text hover:border-ff-line2 hover:bg-ff-raised',
       )}
     >
-      <span className="flex h-5 w-5 items-center justify-center text-ff-accent">
+      <span className="flex size-5 items-center justify-center text-ff-accent">
         <HeadsetIcon size={14} />
       </span>
       <span className="hidden lg:inline">Assistant GM</span>
       <span className="lg:hidden">
         <span className="sr-only">Assistant </span>GM
       </span>
-      <Sparkle size={12} className="-ml-0.5 -mt-1" />
+      <Sparkle size={12} className="-ms-0.5 -mt-1" />
       {/* On the panel's own ground, so the muted key keeps 4.5:1 over the open state's tint. */}
-      <kbd aria-hidden className="ml-0.5 hidden h-[18px] min-w-[18px] items-center justify-center border border-ff-line bg-ff-panel px-1 font-mono text-[10px] font-normal text-ff-muted xl:inline-flex">
+      <kbd aria-hidden className="ms-0.5 hidden h-[18px] min-w-[18px] items-center justify-center border border-ff-line bg-ff-panel px-1 font-mono text-10 font-normal text-ff-muted xl:inline-flex">
         G
       </kbd>
       {(s.unread || (s.running && !shown)) && (
-        <span className="absolute -right-[3px] -top-[3px] flex h-[7px] w-[7px]">
-          <span className={cx('h-full w-full bg-ff-accent', s.running && 'ff-pulse')} />
+        <span className="absolute -end-[3px] -top-[3px] flex size-[7px]">
+          <span className={cx('size-full bg-ff-accent', s.running && 'ff-pulse')} />
           <span className="sr-only">{s.running ? ', working on an answer' : ', new answer'}</span>
         </span>
       )}
@@ -121,11 +120,11 @@ export const AsgmTopBarButton = () => {
       data-asgm-trigger=""
       onClick={() => control.open()}
       aria-label={s.unread ? 'Assistant GM, new answer' : s.running ? 'Assistant GM, working' : 'Assistant GM'}
-      className="relative flex h-full items-center gap-0.5 border-l border-ff-line px-3 text-ff-accent"
+      className="relative flex h-full items-center gap-0.5 border-s border-ff-line px-3 text-ff-accent"
     >
       <HeadsetIcon size={16} />
       <Sparkle size={12} className="-mt-2.5" />
-      {(s.unread || s.running) && <span aria-hidden className={cx('absolute right-1.5 top-2.5 h-[6px] w-[6px] bg-ff-accent', s.running && 'ff-pulse')} />}
+      {(s.unread || s.running) && <span aria-hidden className={cx('absolute end-1.5 top-2.5 size-1.5 bg-ff-accent', s.running && 'ff-pulse')} />}
     </button>
   )
 }

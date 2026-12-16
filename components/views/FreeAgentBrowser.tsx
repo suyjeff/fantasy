@@ -8,7 +8,7 @@ import { ContextNotes, contextReasons } from '../ContextNotes'
 import { useFantasy } from '../FantasyContext'
 import PlayerName from '../PlayerName'
 import { useAvailability } from '../useAvailability'
-import { Dropdown, FadeStrip, Num, Panel, Reasons, Segmented, Table, compact, fmt, pct, type Column, type Reason, type RowCap, type TableSort } from '../ui'
+import { Dropdown, FadeStrip, Num, Panel, Reasons, Segmented, Table, compact, fmt, pct, type Column, type Reason, type RowCap, type TableSort } from '../ds'
 
 const PAGE = 50
 /** The sorts with a best-first order of their own (lib/availability sortPlayers); the rest are the table's. */
@@ -86,7 +86,7 @@ const FreeAgentBrowser = ({
       sort: (id) => players[id]?.name ?? id,
       render: (id) => {
         const a = status(id)
-        return <PlayerName player={players[id]} id={id} size={24} sub={a.kind === 'waivers' ? <AvailabilityChip a={a} short className="!py-0 !text-[10px] !leading-[14px]" /> : undefined} />
+        return <PlayerName player={players[id]} id={id} size={24} sub={a.kind === 'waivers' ? <AvailabilityChip a={a} short className="!py-0 !text-10 !leading-14" /> : undefined} />
       },
     },
     {
@@ -189,7 +189,7 @@ const FreeAgentBrowser = ({
                 <span className="text-ff-muted max-[359px]:sr-only">Sort </span>
                 {o.label}
                 {/* The way it runs, as the header's arrow shows it. */}
-                <span aria-hidden className="ml-1 text-ff-muted">
+                <span aria-hidden className="ms-1 text-ff-muted">
                   {sort.desc ? '↓' : '↑'}
                 </span>
                 <span className="sr-only">{sort.desc ? ', high to low' : ', low to high'}</span>
@@ -208,7 +208,7 @@ const FreeAgentBrowser = ({
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Name or team"
           aria-label="Search available players by name or team"
-          className="h-ctl-md min-w-0 border border-ff-line bg-ff-panel px-2.5 text-[13px] text-ff-text outline-none placeholder:text-ff-muted focus-visible:border-ff-accent focus-visible:ring-1 focus-visible:ring-ff-accent lg:w-[260px]"
+          className="h-ctl-md min-w-0 border border-ff-line bg-ff-panel px-2.5 text-13 text-ff-text outline-none placeholder:text-ff-muted focus-visible:border-ff-accent focus-visible:ring-1 focus-visible:ring-ff-accent lg:w-[260px]"
         />
         </div>
       </div>
