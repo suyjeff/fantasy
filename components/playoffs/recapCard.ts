@@ -5,7 +5,7 @@ import { isUpset, type BGame, type Bracket } from '../../lib/bracket'
 import type { TeamInfo } from '../../lib/analysis'
 import { save } from '../RevealShare'
 import { MONO, SANS, crown, fit, loadImage, readPalette, rgb, toBlob } from '../shareCards'
-import { fmt, odds } from '../ui'
+import { fmt, odds } from '../ds'
 
 export type RecapInput = {
   league: string

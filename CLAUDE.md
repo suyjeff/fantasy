@@ -11,7 +11,7 @@ Any change to what the app looks like or how it moves goes through the design sk
 - `emil-design-eng`: component and motion decisions. `animate`, `choreograph`, `review-animations`, `remove-animations` and `animation-performance` for motion specifically.
 - `break-ui` for worst-case data, `mobile-native` for phone feel, `gestures` for sheets and drags.
 
-The house style wins where a skill disagrees with it: dense, technical, square corners (except phone quick-look sheets, which fit the device via `SwipeSheet fit="device"` and `components/deviceFit.tsx`; full-screen phone panels such as Settings, Assistant GM, the trade builder and the power reveal stay `fit="square"`), 1px hairlines, IBM Plex Sans with mono labels, `ff-` colour tokens (`styles/fantasy.css`, `lib/themes.ts`), one accent, little motion and all of it under `motion-safe`. Icons live in `components/icons.tsx`; chevrons are always `ChevronIcon`, never text glyphs. Breadcrumb separators inside text labels (command palette: `Settings › Appearance`) stay as the "›" character.
+The house style wins where a skill disagrees with it: dense, technical, square corners (except phone quick-look sheets, which fit the device via `SwipeSheet fit="device"` and `components/ds/deviceFit.tsx`; full-screen phone panels such as Settings, Assistant GM, the trade builder and the power reveal stay `fit="square"`), 1px hairlines, IBM Plex Sans with mono labels, `ff-` colour tokens (`styles/fantasy.css`, `lib/themes.ts`), one accent, little motion and all of it under `motion-safe`. Icons live in `components/ds/icons.tsx`; chevrons are always `ChevronIcon`, never text glyphs. Breadcrumb separators inside text labels (command palette: `Settings › Appearance`) stay as the "›" character.
 
 Check UI changes in a browser at 320, 390, 768 and 1280px, in a light and a dark theme, before calling them done.
 
@@ -37,5 +37,6 @@ They replay a recorded league from `.audit/league.har` with its identity in `.au
 
 ### Checks, once per round before merge
 - npx tsc --noEmit -p . and npx vitest run
+- npm run lint: outtrue's design-system rules (oxlint.config.mts; primitives in components/ds, listed in its INDEX.md)
 - npm run build (retry once if Next prints its security notice)
 - The four audits above, plus no horizontal overflow at 320

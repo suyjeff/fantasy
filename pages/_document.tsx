@@ -39,7 +39,8 @@ const Document = () => (
       <link rel="preconnect" href="https://api.sleeper.app" crossOrigin="anonymous" />
       <link rel="preconnect" href="https://sleepercdn.com" />
     </Head>
-    <body>
+    {/* Grayscale smoothing everywhere, portaled sheets included. */}
+    <body className="antialiased">
       <Main />
       <NextScript />
     </body>

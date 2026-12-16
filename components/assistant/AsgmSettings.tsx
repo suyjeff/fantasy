@@ -2,11 +2,9 @@ import React, { useEffect, useId, useRef, useState } from 'react'
 import { KEY_PROVIDERS } from '../../lib/assistant/keys'
 import { PROVIDER_LABEL, PROVIDERS, listModels, testKey } from '../../lib/assistant/providers'
 import type { StoredKey } from '../../lib/assistant/types'
-import { ChevronIcon } from '../icons'
-import { Dropdown, cx } from '../ui'
+import { ChevronIcon, Dropdown, cx, HapticSwitch } from '../ds'
 import { haptic } from '../../lib/haptics'
 import { feedback } from '../../lib/feedback'
-import { HapticSwitch } from '../HapticSwitch'
 import type { AsgmState } from './AsgmProvider'
 import { useAsgm } from './AsgmProvider'
 import { nextUtcMidnight, resetTime } from './store'
@@ -34,16 +32,16 @@ const Radio = ({ checked, onSelect, title, sub, children, id }: { checked: boole
   <div className={cx('border border-transparent transition-[background-color,box-shadow] duration-ff-quick', checked ? 'bg-ff-accent/[0.07] shadow-[inset_2px_0_0_rgb(var(--ff-accent))]' : 'asgm-wash asgm-wash-btn')}>
     <label htmlFor={id} className="flex min-h-11 cursor-pointer items-start gap-2.5 px-3 py-2.5">
       <input id={id} type="radio" name="asgm-use" checked={checked} onChange={() => (onSelect(), haptic.tick())} className="peer sr-only" />
-      <span aria-hidden className={cx('mt-[3px] flex h-3.5 w-3.5 shrink-0 items-center justify-center border bg-ff-panel peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ff-accent', checked ? 'border-ff-accent' : 'border-ff-muted/70')}>
-        {checked && <span className="h-1.5 w-1.5 bg-ff-accent" />}
+      <span aria-hidden className={cx('mt-[3px] flex size-3.5 shrink-0 items-center justify-center border bg-ff-panel peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ff-accent', checked ? 'border-ff-accent' : 'border-ff-muted/70')}>
+        {checked && <span className="size-1.5 bg-ff-accent" />}
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block text-[13px] font-semibold text-ff-text">{title}</span>
-        <span className="mt-0.5 block text-[12px] leading-snug text-ff-text2">{sub}</span>
+        <span className="block text-13 font-semibold text-ff-text">{title}</span>
+        <span className="mt-0.5 block text-12 leading-snug text-ff-text2">{sub}</span>
       </span>
       <HapticSwitch when={!checked} />
     </label>
-    {checked && children && <div className="px-3 pb-3 pl-[34px] pt-0.5">{children}</div>}
+    {checked && children && <div className="px-3 pb-3 ps-[34px] pt-0.5">{children}</div>}
   </div>
 )
 
@@ -118,7 +116,7 @@ const KeyForm = () => {
     setRemoved(null)
     setStatus({ kind: 'idle', text: 'Key put back.' })
   }
-  const field = 'h-ctl-lg w-full border border-ff-line2 bg-ff-panel px-2.5 text-[13px] text-ff-text placeholder:text-ff-muted focus:border-ff-accent/70 focus:outline-none focus:shadow-[0_0_0_3px_rgb(var(--ff-accent)/0.12)]'
+  const field = 'h-ctl-lg w-full border border-ff-line2 bg-ff-panel px-2.5 text-13 text-ff-text placeholder:text-ff-muted focus:border-ff-accent/70 focus:outline-none focus:shadow-[0_0_0_3px_rgb(var(--ff-accent)/0.12)]'
   return (
     <div className="space-y-2.5">
       <div>
@@ -141,7 +139,7 @@ const KeyForm = () => {
           <label htmlFor={keyId} className="ff-label">
             API key
           </label>
-          <a href={meta.where} target="_blank" rel="noreferrer" className="ff-hit font-mono text-[10.5px] text-ff-accent hover:underline">
+          <a href={meta.where} target="_blank" rel="noreferrer" className="ff-hit font-mono text-10.5 text-ff-accent hover:underline">
             get a {meta.label} key<span className="sr-only"> (opens in a new tab)</span>
             <span aria-hidden> ↗</span>
           </a>
@@ -172,7 +170,7 @@ const KeyForm = () => {
             onClick={() => setShow(!show)}
             aria-pressed={show}
             aria-label={show ? 'Hide the key' : 'Show the key'}
-            className="transition-colors h-ctl-lg shrink-0 border border-l-0 border-ff-line2 px-2.5 font-mono text-[10.5px] uppercase tracking-[0.06em] text-ff-text2 hover:bg-ff-raised hover:text-ff-text"
+            className="transition-colors h-ctl-lg shrink-0 border border-s-0 border-ff-line2 px-2.5 font-mono text-10.5 uppercase tracking-[0.06em] text-ff-text2 hover:bg-ff-raised hover:text-ff-text"
           >
             {show ? 'Hide' : 'Show'}
           </button>
@@ -180,30 +178,30 @@ const KeyForm = () => {
       </div>
       <div className="flex flex-wrap items-center gap-2">
         {dirty ? (
-          <button type="button" onClick={save} className="asgm-press h-ctl-md border border-transparent bg-ff-text px-3 text-[12.5px] font-medium text-ff-panel hover:bg-ff-text/85">
+          <button type="button" onClick={save} className="asgm-press h-ctl-md border border-transparent bg-ff-text px-3 text-12.5 font-medium text-ff-panel hover:bg-ff-text/85">
             Save and test
           </button>
         ) : (
-          <button type="button" onClick={test} className="asgm-press h-ctl-md border border-transparent bg-ff-text/[0.07] px-3 text-[12.5px] font-medium text-ff-text hover:bg-ff-text/[0.12]">
+          <button type="button" onClick={test} className="asgm-press h-ctl-md border border-transparent bg-ff-text/[0.07] px-3 text-12.5 font-medium text-ff-text hover:bg-ff-text/[0.12]">
             Test key
           </button>
         )}
         {saved && (
-          <button type="button" onClick={remove} className="asgm-press h-ctl-md px-2.5 text-[12.5px] text-ff-text2 hover:bg-ff-neg/[0.08] hover:text-ff-neg">
+          <button type="button" onClick={remove} className="asgm-press h-ctl-md px-2.5 text-12.5 text-ff-text2 hover:bg-ff-neg/[0.08] hover:text-ff-neg">
             Remove key
             <HapticSwitch />
           </button>
         )}
         {/* Removing acts at once; Undo puts the key back, since nothing else in the app keeps a copy. */}
         {!saved && removed && (
-          <button type="button" onClick={undo} className="asgm-press h-ctl-md border border-transparent bg-ff-text/[0.07] px-3 text-[12.5px] font-medium text-ff-text hover:bg-ff-text/[0.12]">
+          <button type="button" onClick={undo} className="asgm-press h-ctl-md border border-transparent bg-ff-text/[0.07] px-3 text-12.5 font-medium text-ff-text hover:bg-ff-text/[0.12]">
             Undo
             <HapticSwitch />
           </button>
         )}
       </div>
-      <p id={statusId} role="status" className={cx('min-h-[16px] font-mono text-[11px]', status.kind === 'ok' ? 'text-ff-pos' : status.kind === 'bad' ? 'text-ff-neg' : 'text-ff-muted')}>
-        {status.kind === 'busy' && <span aria-hidden className="ff-pulse mr-1.5 inline-block h-1.5 w-1.5 bg-ff-accent align-middle" />}
+      <p id={statusId} role="status" className={cx('min-h-4 font-mono text-11', status.kind === 'ok' ? 'text-ff-pos' : status.kind === 'bad' ? 'text-ff-neg' : 'text-ff-muted')}>
+        {status.kind === 'busy' && <span aria-hidden className="ff-pulse me-1.5 inline-block size-1.5 bg-ff-accent align-middle" />}
         {status.kind === 'ok' && '✓ '}
         {status.text}
       </p>
@@ -211,7 +209,7 @@ const KeyForm = () => {
         <div>
           <span className="ff-label mb-1 block">Model</span>
           {models == null ? (
-            <p className="font-mono text-[11px] text-ff-muted">Loading {providerLabel(saved.provider)}&apos;s models…</p>
+            <p className="font-mono text-11 text-ff-muted">Loading {providerLabel(saved.provider)}&apos;s models…</p>
           ) : models.length ? (
             <Dropdown
               label="Model"
@@ -220,11 +218,11 @@ const KeyForm = () => {
               options={[{ value: '', label: 'Recommended', sub: 'the GM picks a capable one' }, ...models.map((m) => ({ value: m, label: m }))]}
               className="block"
               size="lg"
-              buttonClassName="w-full font-mono text-[12px]"
+              buttonClassName="w-full font-mono text-12"
               menuClassName="max-h-[260px]"
             />
           ) : (
-            <p className="text-[12px] leading-snug text-ff-text2">{providerLabel(saved.provider)} didn&apos;t list its models, so the GM uses its recommended one.</p>
+            <p className="text-12 leading-snug text-ff-text2">{providerLabel(saved.provider)} didn&apos;t list its models, so the GM uses its recommended one.</p>
           )}
         </div>
       )}
@@ -245,14 +243,14 @@ const AsgmSettings = ({ onDone, inline }: { onDone?: () => void; inline?: boolea
         <div className="flex items-baseline justify-between gap-2">
           <h3 className="ff-label">Who answers</h3>
           {onDone && (
-            <button type="button" onClick={onDone} className="ff-hit asgm-press inline-flex items-center gap-1 font-mono text-[11px] text-ff-text2 hover:text-ff-text">
+            <button type="button" onClick={onDone} className="ff-hit asgm-press inline-flex items-center gap-1 font-mono text-11 text-ff-text2 hover:text-ff-text">
               <ChevronIcon dir="left" size={10} />
               back<span className="sr-only"> to the conversation</span>
             </button>
           )}
         </div>
       )}
-      {s.mock && <p className="bg-ff-warn/[0.08] px-3 py-2 text-[12px] text-ff-text2 shadow-[inset_2px_0_0_rgb(var(--ff-warn))]">Mock mode (?asgm=mock): answers are made up, whatever is set here.</p>}
+      {s.mock && <p className="bg-ff-warn/[0.08] px-3 py-2 text-12 text-ff-text2 shadow-[inset_2px_0_0_rgb(var(--ff-warn))]">Mock mode (?asgm=mock): answers are made up, whatever is set here.</p>}
       <fieldset className="space-y-[3px]">
         <legend className="sr-only">Who answers</legend>
         <Radio
@@ -271,9 +269,9 @@ const AsgmSettings = ({ onDone, inline }: { onDone?: () => void; inline?: boolea
           <KeyForm />
         </Radio>
       </fieldset>
-      {s.use === 'key' && !s.storedKey && <p className="text-[12px] text-ff-muted">Until a key is saved, questions go to the free model.</p>}
+      {s.use === 'key' && !s.storedKey && <p className="text-12 text-ff-muted">Until a key is saved, questions go to the free model.</p>}
       {/* What someone pasting a key needs to know before they do. */}
-      <p className="pt-1 text-[11.5px] leading-snug text-ff-muted">Your key stays in this browser and goes straight to the provider, never to our server.</p>
+      <p className="pt-1 text-11.5 leading-snug text-ff-muted">Your key stays in this browser and goes straight to the provider, never to our server.</p>
     </div>
   )
 }

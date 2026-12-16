@@ -1,6 +1,5 @@
 import React from 'react'
-import { BulbIcon } from './icons'
-import { cx } from './ui'
+import { BulbIcon, cx } from './ds'
 
 /**
  * What an insight points at. An insight note says what is worth doing; this goes beside the name or value it is
@@ -11,7 +10,7 @@ import { cx } from './ui'
 export const InsightMark = ({ label, title, className }: { label?: string; title?: string; className?: string }) => (
   <span
     title={title ?? 'The insight on this page is about this'}
-    className={cx('inline-flex shrink-0 items-center gap-1', label && 'font-mono text-[10.5px] text-ff-text2', className)}
+    className={cx('inline-flex shrink-0 items-center gap-1', label && 'font-mono text-10.5 text-ff-text2', className)}
   >
     {/* The hue is for the glyph (past the 3:1 a graphic needs on the page in both themes); words stay in the body ink. */}
     <BulbIcon size={12} className="text-[rgb(var(--ff-c4))]" />

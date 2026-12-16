@@ -7,8 +7,7 @@ import PlayerName from '../PlayerName'
 import TeamName from '../TeamName'
 import { headline, useDealRead } from '../dealRead'
 import { useTradeDock } from '../TradeDock'
-import { BuildIcon, ChevronIcon } from '../icons'
-import { Badge, OddsWord, cx, fmt, fmtSigned, pct } from '../ui'
+import { BuildIcon, ChevronIcon, Badge, OddsWord, cx, fmt, fmtSigned, pct } from '../ds'
 import { oddsPhrase } from '../../lib/behavior'
 import { cardVerdict } from './text'
 import { aquaSound } from '../../lib/sound'
@@ -25,18 +24,18 @@ const CardFrame = ({ card, n, fresh, meta, more, children }: { card: AsgmCard; n
   const id = useId()
   return (
     <section aria-labelledby={id} className={cx('asgm-card min-w-0 border border-ff-line', fresh && 'is-fresh')} style={{ '--d': `${Math.min(n, 3) * 40}ms` } as React.CSSProperties}>
-      <div className={cx('flex min-h-8 items-center gap-2 border-b border-ff-line/70 pl-2.5', more ? 'pr-1' : 'pr-2.5')}>
-        <h3 id={id} className="min-w-0 flex-1 py-1.5 text-[12px] font-semibold leading-snug text-ff-text [overflow-wrap:anywhere]">
+      <div className={cx('flex min-h-8 items-center gap-2 border-b border-ff-line/70 ps-2.5', more ? 'pe-1' : 'pe-2.5')}>
+        <h3 id={id} className="min-w-0 flex-1 py-1.5 text-12 font-semibold leading-snug text-ff-text [overflow-wrap:anywhere]">
           {card.title}
         </h3>
-        {meta && <span className="shrink-0 text-[11px] text-ff-muted">{meta}</span>}
+        {meta && <span className="shrink-0 text-11 text-ff-muted">{meta}</span>}
         {more && (
           <button
             type="button"
             onClick={more.toggle}
             aria-expanded={more.open}
             aria-controls={more.controls}
-            className="ff-hit asgm-press flex h-6 shrink-0 items-center gap-1 px-1.5 text-[11.5px] text-ff-text2 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ff-accent [@media(hover:hover)]:hover:bg-[var(--asgm-wash-hover)] [@media(hover:hover)]:hover:text-ff-text"
+            className="ff-hit asgm-press flex h-6 shrink-0 items-center gap-1 px-1.5 text-11.5 text-ff-text2 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ff-accent [@media(hover:hover)]:hover:bg-[var(--asgm-wash-hover)] [@media(hover:hover)]:hover:text-ff-text"
           >
             All {more.count} {more.noun}
             <ChevronIcon dir="down" size={9} open={more.open} />
@@ -64,11 +63,11 @@ const TONE_WORDS = { good: '(favorable)', bad: '(unfavorable)' } as const
 
 /** A figure in a tone, its mark beside it. */
 const Toned = ({ value, tone }: { value: ReactNode; tone?: 'good' | 'bad' | 'neutral' }) => (
-  <span className={cx('num flex shrink-0 items-baseline justify-end gap-1 text-right text-[12px]', TONE[tone ?? 'neutral'])}>
+  <span className={cx('num flex shrink-0 items-baseline justify-end gap-1 text-end text-12', TONE[tone ?? 'neutral'])}>
     {value}
     {tone && tone !== 'neutral' && (
       <>
-        <span aria-hidden className="text-[8.5px]">
+        <span aria-hidden className="text-8.5">
           {TONE_MARK[tone]}
         </span>
         <span className="sr-only">{TONE_WORDS[tone]}</span>
@@ -93,7 +92,7 @@ const PlayersCard = ({ card, n, fresh }: { card: Extract<AsgmCard, { kind: 'play
         {rows.map((r) => (
           <li key={r.id} className={ROW}>
             <PlayerName player={data.players[r.id]} id={r.id} size={20} className="asgm-row-name min-w-0" />
-            {r.note ? <span className="asgm-row-note text-[11px] leading-snug text-ff-text2 [overflow-wrap:anywhere]">{r.note}</span> : <span className="asgm-row-note" />}
+            {r.note ? <span className="asgm-row-note text-11 leading-snug text-ff-text2 [overflow-wrap:anywhere]">{r.note}</span> : <span className="asgm-row-note" />}
             {r.value ? <Toned value={r.value} tone={r.tone} /> : <span />}
           </li>
         ))}
@@ -115,7 +114,7 @@ const LineupCard = ({ card, n, fresh }: { card: Extract<AsgmCard, { kind: 'lineu
       fresh={fresh}
       more={o.more(card.changes.length, 'changes', hidden)}
       meta={
-        <span className="num flex items-baseline gap-1.5 text-[11.5px]" title="Projected points, set lineup to best lineup">
+        <span className="num flex items-baseline gap-1.5 text-11.5" title="Projected points, set lineup to best lineup">
           <span className="sr-only">Projected from </span>
           <span className="text-ff-muted line-through decoration-ff-muted/50">{fmt(card.total.before)}</span>
           <span aria-hidden className="text-ff-muted">→</span>
@@ -128,14 +127,14 @@ const LineupCard = ({ card, n, fresh }: { card: Extract<AsgmCard, { kind: 'lineu
       <ol id={o.controls} className={ROWS}>
         {changes.map((c) => (
           <li key={`${c.out}-${c.in}`} className="grid grid-cols-[30px_minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 px-2.5 py-1.5">
-            <span className="row-span-2 self-start pt-[3px] font-mono text-[10px] font-semibold text-ff-text2">{c.slot.replace('SUPER_FLEX', 'SF')}</span>
+            <span className="row-span-2 self-start pt-[3px] font-mono text-10 font-semibold text-ff-text2">{c.slot.replace('SUPER_FLEX', 'SF')}</span>
             <span className="flex min-w-0 items-center gap-2">
               <Badge tone="pos" className="w-9 shrink-0 justify-center">
                 START
               </Badge>
               <PlayerName player={data.players[c.in]} id={c.in} size={18} className="min-w-0" />
             </span>
-            <span className="num row-span-2 self-center text-right text-[12px] font-medium text-ff-pos">{fmtSigned(c.gain, 1)}</span>
+            <span className="num row-span-2 self-center text-end text-12 font-medium text-ff-pos">{fmtSigned(c.gain, 1)}</span>
             {/* The SIT badge sets it apart; dimming the row would take its text under 4.5:1. */}
             <span className="flex min-w-0 items-center gap-2">
               <Badge tone="neg" className="w-9 shrink-0 justify-center">
@@ -168,7 +167,7 @@ const TradeCardView = ({ card, n, fresh, onOpen }: { card: Extract<AsgmCard, { k
           return (
             <div key={t} className="flex min-w-0 flex-col px-2.5 py-1.5">
               {/* The team whole (a name is never cut to make room for its figure), then what it gets, then the figure. */}
-              <span className="flex min-w-0 flex-wrap items-baseline gap-x-1 text-[12px]">
+              <span className="flex min-w-0 flex-wrap items-baseline gap-x-1 text-12">
                 <TeamName id={t} size={14} className="min-w-0 font-medium" />
                 <span className="text-ff-muted">gets</span>
               </span>
@@ -178,12 +177,12 @@ const TradeCardView = ({ card, n, fresh, onOpen }: { card: Extract<AsgmCard, { k
                     <PlayerName player={data.players[id]} id={id} size={18} />
                   </li>
                 ))}
-                {faab > 0 && <li className="num text-[12px] text-ff-text2">${faab} FAAB</li>}
-                {!gets.length && faab <= 0 && <li className="text-[12px] text-ff-muted">nothing</li>}
+                {faab > 0 && <li className="num text-12 text-ff-text2">${faab} FAAB</li>}
+                {!gets.length && faab <= 0 && <li className="text-12 text-ff-muted">nothing</li>}
               </ul>
               <span className="mt-1 flex items-baseline gap-1" title="Points a week added to their best lineup, rest of season">
-                <span className={cx('num text-[12.5px] font-semibold', v == null ? 'text-ff-muted' : v > 0.25 ? 'text-ff-pos' : v < -0.25 ? 'text-ff-neg' : 'text-ff-text')}>{v == null ? '…' : fmtSigned(v, 1)}</span>
-                <span className="font-mono text-[10px] text-ff-muted">pts/wk</span>
+                <span className={cx('num text-12.5 font-semibold', v == null ? 'text-ff-muted' : v > 0.25 ? 'text-ff-pos' : v < -0.25 ? 'text-ff-neg' : 'text-ff-text')}>{v == null ? '…' : fmtSigned(v, 1)}</span>
+                <span className="font-mono text-10 text-ff-muted">pts/wk</span>
               </span>
             </div>
           )
@@ -192,7 +191,7 @@ const TradeCardView = ({ card, n, fresh, onOpen }: { card: Extract<AsgmCard, { k
       {(verdict.text || verdict.odds != null || onOpen) && (
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 border-t border-ff-line/60 px-2.5 py-1.5">
           {(verdict.text || verdict.odds != null) && (
-            <p className="min-w-0 flex-1 text-[12px] leading-snug text-ff-text2">
+            <p className="min-w-0 flex-1 text-12 leading-snug text-ff-text2">
               {verdict.text}
               {/* Their answer in the app's words, coloured as on the trade cards; a card saved with a percentage shows its word too. */}
               {verdict.odds != null && (
@@ -251,18 +250,18 @@ const OddsCard = ({ card, n, fresh }: { card: Extract<AsgmCard, { kind: 'odds' }
                 line && '!border-dashed !border-t-ff-text2/60',
               )}
             >
-              {race && <span className="num text-right text-[10.5px] text-ff-muted">{i + 1}</span>}
-              <span className={cx('flex min-w-0 items-center text-[12px] text-ff-text', hit && 'font-semibold')}>
+              {race && <span className="num text-end text-10.5 text-ff-muted">{i + 1}</span>}
+              <span className={cx('flex min-w-0 items-center text-12 text-ff-text', hit && 'font-semibold')}>
                 {team != null ? <TeamName id={team} size={14} /> : r.label}
                 {hit && <span className="sr-only"> (asked about)</span>}
               </span>
               <span aria-hidden className="asgm-odds-bar relative h-[3px] bg-ff-line">
-                <span className="absolute inset-y-0 left-0 bg-ff-accent" style={{ width: `${Math.max(0, Math.min(1, r.after)) * 100}%` }} />
+                <span className="absolute inset-y-0 start-0 bg-ff-accent" style={{ width: `${Math.max(0, Math.min(1, r.after)) * 100}%` }} />
               </span>
               <span className="flex items-baseline justify-end gap-1.5">
-                <span className="num w-9 text-right text-[12px] font-medium text-ff-text">{pct(r.after)}</span>
+                <span className="num w-9 text-end text-12 font-medium text-ff-text">{pct(r.after)}</span>
                 {d != null && r.before != null && (
-                  <span className={cx('num w-7 text-right text-[10.5px]', d > 0 ? 'text-ff-pos' : d < 0 ? 'text-ff-neg' : 'text-ff-muted')}>
+                  <span className={cx('num w-7 text-end text-10.5', d > 0 ? 'text-ff-pos' : d < 0 ? 'text-ff-neg' : 'text-ff-muted')}>
                     {d > 0 ? `+${d}` : d < 0 ? `−${-d}` : '±0'}
                     <span className="sr-only"> points, from {pct(r.before)}</span>
                   </span>
@@ -303,8 +302,8 @@ const WaiversCard = ({ card, n, fresh }: { card: Extract<AsgmCard, { kind: 'waiv
                 </span>
               )}
             </div>
-            {r.note ? <span className="asgm-row-note text-[11px] leading-snug text-ff-text2 [overflow-wrap:anywhere]">{r.note}</span> : <span className="asgm-row-note" />}
-            <span className={cx('num text-right text-[13px] font-semibold', r.bid != null ? 'text-ff-text' : 'text-ff-muted')} title="FAAB bid">
+            {r.note ? <span className="asgm-row-note text-11 leading-snug text-ff-text2 [overflow-wrap:anywhere]">{r.note}</span> : <span className="asgm-row-note" />}
+            <span className={cx('num text-end text-13 font-semibold', r.bid != null ? 'text-ff-text' : 'text-ff-muted')} title="FAAB bid">
               {r.bid != null ? `$${r.bid}` : '–'}
               <span className="sr-only"> bid</span>
             </span>
@@ -337,12 +336,12 @@ const CompareCard = ({ card, n, fresh }: { card: Extract<AsgmCard, { kind: 'comp
       <div className="grid px-2.5" style={cols}>
         <span />
         {ids.map((id) => (
-          <div key={id} className="min-w-0 py-1.5 pl-2">
+          <div key={id} className="min-w-0 py-1.5 ps-2">
             <PlayerName player={data.players[id]} id={id} size={18} className="min-w-0 max-w-full" />
           </div>
         ))}
       </div>
-      <dl id={o.controls} className="px-2.5 text-[12px]">
+      <dl id={o.controls} className="px-2.5 text-12">
         {shown.map((r) => {
           const vals = ids.map((id) => r.get(id))
           const nums = vals.filter((v): v is number => v != null)
@@ -356,11 +355,11 @@ const CompareCard = ({ card, n, fresh }: { card: Extract<AsgmCard, { kind: 'comp
               {vals.map((v, i) => {
                 const top = v != null && v === best && !tie
                 return (
-                  <dd key={ids[i]} className={cx('num flex items-center gap-1 py-1 pl-2 text-[12px]', top ? 'font-semibold text-ff-pos' : 'text-ff-text')}>
+                  <dd key={ids[i]} className={cx('num flex items-center gap-1 py-1 ps-2 text-12', top ? 'font-semibold text-ff-pos' : 'text-ff-text')}>
                     {v == null ? <span className="text-ff-muted">–</span> : r.show(v)}
                     {top && (
                       <>
-                        <span aria-hidden className="text-[8.5px]">
+                        <span aria-hidden className="text-8.5">
                           ▲
                         </span>
                         <span className="sr-only">(better)</span>

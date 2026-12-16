@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cornerProfile, derivedLayout, documentTopInset, isSafari, safariVersion, sameFit, screenFit, simulatedMetrics, toolbarMode, type ScreenMetrics } from '../../components/deviceFit'
+import { cornerProfile, derivedLayout, documentTopInset, isSafari, safariVersion, sameFit, screenFit, simulatedMetrics, toolbarMode, type ScreenMetrics } from '../../components/ds/deviceFit'
 
 const SAFARI_26 = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.1 Mobile/15E148 Safari/604.1'
 const SAFARI_18 = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.6 Mobile/15E148 Safari/604.1'

@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { cx, fmt, fmtSigned, linePath } from './ui'
+import { cx, fmt, fmtSigned, linePath } from './ds'
 
 // Small SVG charts for the fantasy app. One axis each, hairline grid, thin
 // marks with rounded-sm data ends, a 2px surface gap between touching marks, and
@@ -26,7 +26,7 @@ const useWidth = (initial: number) => {
 
 const Tip = ({ x, y, children, width }: { x: number; y: number; children: React.ReactNode; width: number }) => (
   <span
-    className="pointer-events-none absolute z-30 whitespace-nowrap rounded-sm bg-ff-text px-1.5 py-0.5 font-mono text-[10.5px] text-ff-panel"
+    className="pointer-events-none absolute z-30 whitespace-nowrap rounded-sm bg-ff-text px-1.5 py-0.5 font-mono text-10.5 text-ff-panel"
     style={{ left: Math.max(0, Math.min(x, width - 120)), top: Math.max(0, y - 24) }}
   >
     {children}
@@ -36,8 +36,8 @@ const Tip = ({ x, y, children, width }: { x: number; y: number; children: React.
 export const Legend = ({ items }: { items: { label: string; slot: string; value?: string }[] }) => (
   <div className="flex flex-wrap gap-x-3 gap-y-1">
     {items.map((it) => (
-      <span key={it.label} className="flex items-center gap-1.5 text-[11.5px] text-ff-text2">
-        <span className="h-2 w-2 rounded-[2px]" style={{ background: fill(it.slot) }} />
+      <span key={it.label} className="flex items-center gap-1.5 text-11.5 text-ff-text2">
+        <span className="size-2 shrink-0 rounded-2" style={{ background: fill(it.slot) }} />
         {it.label}
         {it.value && <span className="num text-ff-text">{it.value}</span>}
       </span>
@@ -85,7 +85,7 @@ export const Histogram = ({
           return (
             <g key={t}>
               <line x1={pad.l} x2={w - pad.r} y1={y} y2={y} className="stroke-ff-line" strokeWidth={1} />
-              <text x={pad.l - 6} y={y + 3} textAnchor="end" className="fill-ff-muted font-mono text-[9.5px]">
+              <text x={pad.l - 6} y={y + 3} textAnchor="end" className="fill-ff-muted font-mono text-9.5">
                 {t}
               </text>
             </g>
@@ -110,7 +110,7 @@ export const Histogram = ({
         })}
         <line x1={pad.l} x2={w - pad.r} y1={pad.t + ih} y2={pad.t + ih} className="stroke-ff-line2" strokeWidth={1} />
         {[lo, (lo + hi) / 2, hi].map((v, i) => (
-          <text key={i} x={x(v)} y={height - 5} textAnchor={i === 0 ? 'start' : i === 2 ? 'end' : 'middle'} className="fill-ff-muted font-mono text-[9.5px]">
+          <text key={i} x={x(v)} y={height - 5} textAnchor={i === 0 ? 'start' : i === 2 ? 'end' : 'middle'} className="fill-ff-muted font-mono text-9.5">
             {format(v)}
           </text>
         ))}
@@ -118,7 +118,7 @@ export const Histogram = ({
           <g>
             <line x1={x(marker)} x2={x(marker)} y1={pad.t} y2={pad.t + ih} className="stroke-ff-text" strokeWidth={1.5} />
             {markerLabel && (
-              <text x={x(marker) + 4} y={pad.t + 9} className="fill-ff-text font-mono text-[10px]">
+              <text x={x(marker) + 4} y={pad.t + 9} className="fill-ff-text font-mono text-10">
                 {markerLabel}
               </text>
             )}
@@ -169,14 +169,14 @@ export const MiniLines = ({
         {ticks.map((t, i) => (
           <g key={i}>
             <line x1={pad.l} x2={w - pad.r} y1={y(t)} y2={y(t)} className="stroke-ff-line" strokeWidth={1} />
-            <text x={pad.l - 6} y={y(t) + 3} textAnchor="end" className="fill-ff-muted font-mono text-[9.5px]">
+            <text x={pad.l - 6} y={y(t) + 3} textAnchor="end" className="fill-ff-muted font-mono text-9.5">
               {yFormat(t)}
             </text>
           </g>
         ))}
         {xs.map((xv, i) =>
           i % Math.max(1, Math.ceil(xs.length / 8)) === 0 || i === xs.length - 1 ? (
-            <text key={i} x={x(i)} y={height - 5} textAnchor="middle" className="fill-ff-muted font-mono text-[9.5px]">
+            <text key={i} x={x(i)} y={height - 5} textAnchor="middle" className="fill-ff-muted font-mono text-9.5">
               {xLabel(xv)}
             </text>
           ) : null,
@@ -193,7 +193,7 @@ export const MiniLines = ({
               strokeLinecap="round"
             />
             <circle cx={x(s.values.length - 1)} cy={y(s.values[s.values.length - 1])} r={4} fill={fill(s.slot)} className="stroke-ff-panel" strokeWidth={2} />
-            <text x={x(s.values.length - 1) + 8} y={y(s.values[s.values.length - 1]) + 3} className="fill-ff-text2 text-[10.5px]">
+            <text x={x(s.values.length - 1) + 8} y={y(s.values[s.values.length - 1]) + 3} className="fill-ff-text2 text-10.5">
               {s.label}
             </text>
             {hover !== null && <circle cx={x(hover)} cy={y(s.values[hover])} r={4} fill={fill(s.slot)} className="stroke-ff-panel" strokeWidth={2} />}
@@ -204,11 +204,11 @@ export const MiniLines = ({
         ))}
       </svg>
       {hover !== null && (
-        <span className="pointer-events-none absolute z-30 bg-ff-text px-2 py-1 font-mono text-[10.5px] leading-relaxed text-ff-panel" style={{ left: Math.min(x(hover) + 8, w - 150), top: pad.t }}>
+        <span className="pointer-events-none absolute z-30 bg-ff-text px-2 py-1 font-mono text-10.5 leading-relaxed text-ff-panel" style={{ left: Math.min(x(hover) + 8, w - 150), top: pad.t }}>
           <span className="block opacity-70">{xLabel(xs[hover])}</span>
           {series.map((s) => (
             <span key={s.label} className="flex items-center gap-1.5">
-              <span className="h-1.5 w-1.5 " style={{ background: fill(s.slot) }} />
+              <span className="size-1.5 shrink-0" style={{ background: fill(s.slot) }} />
               {s.label} {yFormat(s.values[hover])}
             </span>
           ))}
@@ -229,7 +229,7 @@ const ColumnTip = ({ x, width, top, children }: { x: number; width: number; top:
   const flip = x > width * 0.55
   return (
     <span
-      className="pointer-events-none absolute z-30 bg-ff-text px-2 py-1 font-mono text-[10.5px] leading-relaxed text-ff-panel"
+      className="pointer-events-none absolute z-30 bg-ff-text px-2 py-1 font-mono text-10.5 leading-relaxed text-ff-panel"
       style={{ left: flip ? x - 12 : x + 12, top, transform: flip ? 'translateX(-100%)' : undefined }}
     >
       {children}
@@ -238,7 +238,7 @@ const ColumnTip = ({ x, width, top, children }: { x: number; width: number; top:
 }
 
 /** Value labels sit in ink with a surface halo so they stay readable over gridlines and neighbouring marks. */
-const valueLabel = 'fill-ff-text font-mono text-[10px] [paint-order:stroke] stroke-ff-panel [stroke-width:3px]'
+const valueLabel = 'fill-ff-text font-mono text-10 [paint-order:stroke] stroke-ff-panel [stroke-width:3px]'
 
 /**
  * Results against expectations, week by week. Each played week is a column of
@@ -297,14 +297,14 @@ export const ProjectionChart = ({
         {ticks.map((t, i) => (
           <g key={i}>
             <line x1={pad.l} x2={w - pad.r} y1={y(t)} y2={y(t)} className={i === 0 ? 'stroke-ff-line2' : 'stroke-ff-line'} strokeWidth={1} />
-            <text x={pad.l - 6} y={y(t) + 3} textAnchor="end" className="fill-ff-muted font-mono text-[9.5px]">
+            <text x={pad.l - 6} y={y(t) + 3} textAnchor="end" className="fill-ff-muted font-mono text-9.5">
               {Math.round(t)}
             </text>
           </g>
         ))}
         {weeks.map((wk, i) =>
           i % Math.max(1, Math.ceil(weeks.length / Math.max(4, Math.floor(iw / 34)))) === 0 || i === weeks.length - 1 ? (
-            <text key={i} x={x(i)} y={height - 5} textAnchor="middle" className="fill-ff-muted font-mono text-[9.5px]">
+            <text key={i} x={x(i)} y={height - 5} textAnchor="middle" className="fill-ff-muted font-mono text-9.5">
               {wk}
             </text>
           ) : null,
@@ -356,9 +356,9 @@ export const ProjectionChart = ({
           {diff != null && <span className="block">{fmtSigned(diff)} vs proj</span>}
         </ColumnTip>
       )}
-      <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 px-1 text-[11px] text-ff-text2">
+      <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 px-1 text-11 text-ff-text2">
         <span className="flex items-center gap-1.5">
-          <span className="h-2.5 w-2 bg-ff-accent" />
+          <span className="h-2.5 w-2 shrink-0 bg-ff-accent" />
           scored
         </span>
         {hasProj && (
@@ -433,7 +433,7 @@ export const ResultsChart = ({
         {[0, hi / 2, hi].map((t, i) => (
           <g key={i}>
             <line x1={pad.l} x2={w - pad.r} y1={y(t)} y2={y(t)} className={i === 0 ? 'stroke-ff-line2' : 'stroke-ff-line'} strokeWidth={1} />
-            <text x={pad.l - 6} y={y(t) + 3} textAnchor="end" className="fill-ff-muted font-mono text-[9.5px]">
+            <text x={pad.l - 6} y={y(t) + 3} textAnchor="end" className="fill-ff-muted font-mono text-9.5">
               {Math.round(t)}
             </text>
           </g>
@@ -465,10 +465,10 @@ export const ResultsChart = ({
               className={cx('stroke-ff-line2', r.result === 'W' ? 'fill-ff-pos/20' : r.result === 'L' ? 'fill-ff-neg/20' : 'fill-ff-line/50')}
               strokeWidth={1}
             />
-            <text x={x(i)} y={pad.t + ih + 4 + strip / 2 + 3.5} textAnchor="middle" className="fill-ff-text font-mono text-[10.5px] font-semibold">
+            <text x={x(i)} y={pad.t + ih + 4 + strip / 2 + 3.5} textAnchor="middle" className="fill-ff-text font-mono text-10.5 font-semibold">
               {r.result ?? '–'}
             </text>
-            <text x={x(i)} y={height - 3} textAnchor="middle" className="fill-ff-muted font-mono text-[9.5px]">
+            <text x={x(i)} y={height - 3} textAnchor="middle" className="fill-ff-muted font-mono text-9.5">
               {r.week}
             </text>
           </g>
@@ -489,9 +489,9 @@ export const ResultsChart = ({
           {rows[h].opponentPoints != null && <span className="block opacity-80">{fmtSigned(rows[h].points - rows[h].opponentPoints!)} margin</span>}
         </ColumnTip>
       )}
-      <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 px-1 text-[11px] text-ff-text2">
+      <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 px-1 text-11 text-ff-text2">
         <span className="flex items-center gap-1.5">
-          <span className="h-2.5 w-2 bg-ff-accent" />
+          <span className="h-2.5 w-2 shrink-0 bg-ff-accent" />
           {teamLabel}
         </span>
         <span className="flex items-center gap-1.5">
@@ -504,7 +504,7 @@ export const ResultsChart = ({
             season avg <span className="num text-ff-text">{fmt(avg)}</span>
           </span>
         )}
-        <span className="font-mono text-[10px] text-ff-muted">W / L under each week</span>
+        <span className="font-mono text-10 text-ff-muted">W / L under each week</span>
       </div>
     </div>
   )
@@ -550,7 +550,7 @@ export const DivergingStacks = ({
           return (
             <g key={r.key}>
               <foreignObject x={0} y={cy - 10} width={labelW - 8} height={20}>
-                <div className="truncate text-[12px] leading-5 text-ff-text">{r.label}</div>
+                <div className="truncate text-12 leading-5 text-ff-text">{r.label}</div>
               </foreignObject>
               {r.values.map((v, pi) => {
                 const width = Math.abs(v) * scale
@@ -572,7 +572,7 @@ export const DivergingStacks = ({
                   />
                 )
               })}
-              <text x={w - 4} y={cy + 4} textAnchor="end" className="fill-ff-text font-mono text-[11px]">
+              <text x={w - 4} y={cy + 4} textAnchor="end" className="fill-ff-text font-mono text-11">
                 {label ? label(r.total ?? r.values.reduce((a, b) => a + b, 0)) : fmtSigned(r.values.reduce((a, b) => a + b, 0), 2)}
               </text>
             </g>
@@ -605,10 +605,10 @@ export const HBars = ({
     <div className="space-y-1.5">
       {rows.map((r) => (
         <div key={r.key} className="grid grid-cols-[72px_1fr] items-center gap-2" title={r.sub}>
-          <div className="truncate text-[12px] text-ff-text2">{r.label}</div>
+          <div className="truncate text-12 text-ff-text2">{r.label}</div>
           <div className="flex items-center gap-2">
-            <span className="h-3 rounded-r-[4px]" style={{ width: `${Math.max(1, (Math.abs(r.value) / top) * 100) * 0.82}%`, background: fill(slot) }} />
-            <span className={cx('num shrink-0 text-[11.5px] text-ff-text')}>{format(r.value)}</span>
+            <span className="h-3 rounded-e-4" style={{ width: `${Math.max(1, (Math.abs(r.value) / top) * 100) * 0.82}%`, background: fill(slot) }} />
+            <span className={cx('num shrink-0 text-11.5 text-ff-text')}>{format(r.value)}</span>
           </div>
         </div>
       ))}

@@ -3,7 +3,7 @@ import { sharingOn } from '../lib/sharedGrades'
 import { MONKE } from './brand'
 import { DIAGRAMS } from './TourDiagrams'
 import { TOUR, type TourStep } from './tourSteps'
-import { cx, shortcutLabel } from './ui'
+import { cx, shortcutLabel } from './ds'
 
 export { TOUR, type TourStep }
 
@@ -92,13 +92,13 @@ const Tour = ({ step, setStep, onClose, phone, playoffs }: { step: number; setSt
     // The root lets pointer events through, so the lit sidebar stays clickable (a click there jumps the tour to it).
     <div className="pointer-events-none fixed inset-0 z-[60]" role="presentation">
       {/* The shade: everything but the sidebar on wide screens, everything on phones. */}
-      <div aria-hidden onClick={onClose} className="pointer-events-auto absolute inset-0 bg-ff-bg/70 backdrop-blur-[3px] md:left-[220px]" />
+      <div aria-hidden onClick={onClose} className="pointer-events-auto absolute inset-0 bg-ff-bg/70 backdrop-blur-[3px] md:start-[220px]" />
       {leader && (
-        <svg aria-hidden className="ff-dg pointer-events-none absolute inset-0 h-full w-full overflow-visible">
+        <svg aria-hidden className="ff-dg pointer-events-none absolute inset-0 size-full overflow-visible">
           <path key={s.key} d={leader} pathLength={1} className="wire hot draw" />
         </svg>
       )}
-      <div className="pointer-events-none absolute inset-0 flex items-center justify-center p-3 md:left-[220px] md:p-8">
+      <div className="pointer-events-none absolute inset-0 flex items-center justify-center p-3 md:start-[220px] md:p-8">
         <div
           ref={card}
           role="dialog"
@@ -108,10 +108,10 @@ const Tour = ({ step, setStep, onClose, phone, playoffs }: { step: number; setSt
           className="ff-modal-in pointer-events-auto flex max-h-full w-full max-w-[600px] flex-col border border-ff-line2 bg-ff-panel shadow-[0_24px_64px_-24px_rgb(0_0_0/0.5)]"
         >
           <header className="flex min-h-9 shrink-0 items-center justify-between gap-3 border-b border-ff-line px-3">
-            <span className="text-[12px] text-ff-muted">
+            <span className="text-12 text-ff-muted">
               Step <span className="num">{step + 1}</span> of <span className="num">{TOUR.length}</span>
             </span>
-            <button type="button" onClick={onClose} className="-mr-1.5 h-ctl-sm px-2 text-[12px] text-ff-muted hover:bg-ff-raised hover:text-ff-text">
+            <button type="button" onClick={onClose} className="-me-1.5 h-ctl-sm px-2 text-12 text-ff-muted hover:bg-ff-raised hover:text-ff-text">
               Skip tour
             </button>
           </header>
@@ -120,17 +120,17 @@ const Tour = ({ step, setStep, onClose, phone, playoffs }: { step: number; setSt
           </div>
           <div className="min-h-0 space-y-3 overflow-y-auto overscroll-contain px-4 py-4 sm:px-5">
             <div>
-              <h2 id="ff-tour-title" className="text-[20px] font-medium leading-tight tracking-[-0.01em] text-ff-text">
+              <h2 id="ff-tour-title" className="text-20 font-medium leading-tight tracking-[-0.01em] text-ff-text">
                 {s.title}
               </h2>
-              <p id="ff-tour-what" className="mt-1 text-[13.5px] leading-[1.5] text-ff-text2">
+              <p id="ff-tour-what" className="mt-1 text-13.5 leading-[1.5] text-ff-text2">
                 {fill(s.what, phone)}
               </p>
             </div>
-            <ul aria-label="What you can do" className="space-y-1 text-[13px] leading-[1.45] text-ff-text">
+            <ul aria-label="What you can do" className="space-y-1 text-13 leading-[1.45] text-ff-text">
               {s.can.map((c) => (
                 <li key={c} className="flex gap-2">
-                  <span aria-hidden className="mt-[7px] h-1 w-1 shrink-0 bg-ff-accent" />
+                  <span aria-hidden className="mt-[7px] size-1 shrink-0 bg-ff-accent" />
                   {fill(c, phone)}
                 </li>
               ))}
@@ -148,7 +148,7 @@ const Tour = ({ step, setStep, onClose, phone, playoffs }: { step: number; setSt
                 <button
                   type="button"
                   onClick={() => setStep(step - 1)}
-                  className="h-ctl-md border border-ff-line px-3 text-[12.5px] text-ff-text2 hover:bg-ff-raised hover:text-ff-text"
+                  className="h-ctl-md border border-ff-line px-3 text-12.5 text-ff-text2 hover:bg-ff-raised hover:text-ff-text"
                 >
                   Back
                 </button>
@@ -157,7 +157,7 @@ const Tour = ({ step, setStep, onClose, phone, playoffs }: { step: number; setSt
                 ref={next}
                 type="button"
                 onClick={() => (last ? onClose() : setStep(step + 1))}
-                className="h-ctl-md bg-ff-text px-4 text-[12.5px] font-medium text-ff-panel hover:bg-ff-text/85"
+                className="h-ctl-md bg-ff-text px-4 text-12.5 font-medium text-ff-panel hover:bg-ff-text/85"
               >
                 {last ? 'Done' : 'Next'}
               </button>

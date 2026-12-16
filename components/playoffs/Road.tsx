@@ -10,7 +10,7 @@ import { finishOf, shortRound } from '../../lib/playoffMode'
 import { useFantasy } from '../FantasyContext'
 import { useMatchups } from '../matchup'
 import { Crown } from '../RevealBanner'
-import { Avatar, Panel, PosTag, Pts, RowCover, WinBar, cx, fmt, odds } from '../ui'
+import { Avatar, Panel, PosTag, Pts, RowCover, WinBar, cx, fmt, odds } from '../ds'
 import type { Playoffs } from '../usePlayoffs'
 import { placeName } from './BracketBoard'
 
@@ -66,10 +66,10 @@ export const KeyPlayers = ({ players, right, className }: { players: KeyPlayer[]
     <ul className={cx('relative grid min-w-0 gap-1', className)}>
       {players.map((p) => (
         <li key={p.id}>
-          <button type="button" onClick={() => openPlayer(p.id)} className={cx('flex h-6 w-full min-w-0 items-center gap-1.5 text-left text-[12px] hover:text-ff-text', right && 'flex-row-reverse text-right')}>
-            <PosTag pos={p.pos} className="!h-4 !w-[26px] !text-[9px]" />
+          <button type="button" onClick={() => openPlayer(p.id)} className={cx('flex h-6 w-full min-w-0 items-center gap-1.5 text-start text-12 hover:text-ff-text', right && 'flex-row-reverse text-end')}>
+            <PosTag pos={p.pos} className="!h-4 !w-[26px] !text-9" />
             <span className="min-w-0 flex-1 truncate text-ff-text2">{lastName(data.players[p.id]?.name ?? p.id)}</span>
-            <Pts value={p.pts} kind={p.kind} quiet className="shrink-0 text-[11.5px]" />
+            <Pts value={p.pts} kind={p.kind} quiet className="shrink-0 text-11.5" />
           </button>
         </li>
       ))}
@@ -127,9 +127,9 @@ export const Road = ({ p, me, className }: { p: Playoffs; me: number; className?
   return (
     <ol aria-label="Your road to the title" className={cx('grid min-w-0 content-start gap-1.5', className)}>
       {legs.map((l) => (
-        <li key={l.round} className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 text-[12px]">
+        <li key={l.round} className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 text-12">
           <span className="min-w-0 truncate">
-            <span className="font-mono text-[10px] uppercase tracking-[0.06em] text-ff-text2">{shortRound(l.name)}</span>
+            <span className="font-mono text-10 uppercase tracking-[0.06em] text-ff-text2">{shortRound(l.name)}</span>
             {l.opp != null && (
               <span className="text-ff-muted">
                 {' '}
@@ -140,8 +140,8 @@ export const Road = ({ p, me, className }: { p: Playoffs; me: number; className?
           <span className="num text-ff-text">{odds(l.reach, l.mine ? 'in' : null)}</span>
         </li>
       ))}
-      <li className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 border-t border-ff-line/70 pt-1.5 text-[12px]">
-        <span className="font-mono text-[10px] uppercase tracking-[0.06em] text-ff-text2">Title</span>
+      <li className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 border-t border-ff-line/70 pt-1.5 text-12">
+        <span className="font-mono text-10 uppercase tracking-[0.06em] text-ff-text2">Title</span>
         <span className="num font-medium text-ff-text">{odds(p.title(me))}</span>
       </li>
     </ol>
@@ -174,8 +174,8 @@ export const TitleOdds = ({ p, limit }: { p: Playoffs; limit?: number }) => {
         const d = was != null ? now - was : null
         return (
           <li key={t}>
-            <button type="button" onClick={() => openTeam(t)} className={cx('grid h-9 w-full grid-cols-[1.25rem_minmax(0,1fr)_minmax(40px,22%)_3rem_2.75rem] items-center gap-2 px-3 text-left text-[12.5px] hover:bg-ff-raised/60', out && 'text-ff-muted')}>
-              <span className="num text-right text-[10px] text-ff-muted">{w.seeds[t]}</span>
+            <button type="button" onClick={() => openTeam(t)} className={cx('grid h-9 w-full grid-cols-[1.25rem_minmax(0,1fr)_minmax(40px,22%)_3rem_2.75rem] items-center gap-2 px-3 text-start text-12.5 hover:bg-ff-raised/60', out && 'text-ff-muted')}>
+              <span className="num text-end text-10 text-ff-muted">{w.seeds[t]}</span>
               <span className={cx('flex min-w-0 items-center gap-1.5', out && 'opacity-60')}>
                 <Avatar src={analysis.teamById[t]?.avatar ?? null} name={nameOf(analysis, t)} size={18} />
                 <span className={cx('truncate', t === me ? 'text-ff-accent' : out ? '' : 'text-ff-text')}>{nameOf(analysis, t)}</span>
@@ -183,8 +183,8 @@ export const TitleOdds = ({ p, limit }: { p: Playoffs; limit?: number }) => {
               <span aria-hidden className="h-1.5 bg-ff-line/50">
                 <span className={cx('block h-full', t === me ? 'bg-ff-accent' : 'bg-ff-text2')} style={{ width: `${(now / max) * 100}%` }} />
               </span>
-              <span className={cx('num text-right', out ? '' : 'font-medium text-ff-text')}>{odds(now, w.champion != null || out ? (now ? 'in' : 'out') : null)}</span>
-              <span className={cx('num text-right text-[11px]', d == null || Math.abs(d) < 0.005 ? 'text-ff-muted' : d > 0 ? 'text-ff-pos' : 'text-ff-neg')}>
+              <span className={cx('num text-end', out ? '' : 'font-medium text-ff-text')}>{odds(now, w.champion != null || out ? (now ? 'in' : 'out') : null)}</span>
+              <span className={cx('num text-end text-11', d == null || Math.abs(d) < 0.005 ? 'text-ff-muted' : d > 0 ? 'text-ff-pos' : 'text-ff-neg')}>
                 {d == null ? '' : Math.abs(d) < 0.005 ? '–' : `${d > 0 ? '+' : '−'}${Math.round(Math.abs(d) * 100)}`}
               </span>
             </button>
@@ -241,12 +241,12 @@ export const TitleTrail = ({ p }: { p: Playoffs }) => {
           })}
         </svg>
       </div>
-      <div className="mt-1.5 flex justify-between font-mono text-[9.5px] uppercase tracking-[0.06em] text-ff-muted">
+      <div className="mt-1.5 flex justify-between font-mono text-9.5 uppercase tracking-[0.06em] text-ff-muted">
         {trail.map((pt) => (
           <span key={pt.round}>{shortRound(pt.label)}</span>
         ))}
       </div>
-      <figcaption className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[11.5px] text-ff-text2">
+      <figcaption className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-11.5 text-ff-text2">
         {[lead, ...(me != null && me !== lead && w.seeds[me] != null ? [me] : [])].map((t) => (
           <span key={t} className="inline-flex items-center gap-1.5">
             <span aria-hidden className={cx('h-0.5 w-3', t === me ? 'bg-ff-accent' : 'bg-ff-text')} />
@@ -268,15 +268,15 @@ const GameSide = ({ t, seed, pts, kind, p, won, keys }: { t: number | null; seed
   return (
     <div className="min-w-0">
       <div className={cx('flex h-8 min-w-0 items-center gap-2', won === false && 'text-ff-muted')}>
-        <span className="num w-4 shrink-0 text-right text-[10px] text-ff-muted">{seed ?? ''}</span>
+        <span className="num w-4 shrink-0 text-end text-10 text-ff-muted">{seed ?? ''}</span>
         <span className={cx(won === false && 'opacity-55')}>
           <Avatar src={t != null ? (analysis.teamById[t]?.avatar ?? null) : null} name={nameOf(analysis, t)} size={20} />
         </span>
-        <span className={cx('min-w-0 flex-1 truncate text-[13px]', t === me ? 'text-ff-accent' : won === false ? '' : 'text-ff-text', won && 'font-medium')}>{nameOf(analysis, t)}</span>
-        {p != null && <span className="num shrink-0 text-[11px] text-ff-text2">{odds(p)}</span>}
-        <span className="w-12 shrink-0 text-right text-[14px]">{pts != null ? <Pts value={pts} kind={kind} quiet className={cx(won && 'font-medium')} /> : <span className="text-ff-muted">–</span>}</span>
+        <span className={cx('min-w-0 flex-1 truncate text-13', t === me ? 'text-ff-accent' : won === false ? '' : 'text-ff-text', won && 'font-medium')}>{nameOf(analysis, t)}</span>
+        {p != null && <span className="num shrink-0 text-11 text-ff-text2">{odds(p)}</span>}
+        <span className="w-12 shrink-0 text-end text-14">{pts != null ? <Pts value={pts} kind={kind} quiet className={cx(won && 'font-medium')} /> : <span className="text-ff-muted">–</span>}</span>
       </div>
-      {keys.length > 0 && <KeyPlayers players={keys} className="pl-6 pr-0" />}
+      {keys.length > 0 && <KeyPlayers players={keys} className="ps-6 pe-0" />}
     </div>
   )
 }
@@ -317,7 +317,7 @@ export const GameCard = ({ g, b, p, onOpen, keyOf, keys = 2 }: { g: BGame; b: Br
   const mine = g.a.team === analysis.myRosterId || g.b.team === analysis.myRosterId
   const body = (
     <>
-      <div className="flex h-6 items-center justify-between gap-2 border-b border-ff-line/60 px-3 font-mono text-[9.5px] uppercase tracking-[0.06em] text-ff-muted">
+      <div className="flex h-6 items-center justify-between gap-2 border-b border-ff-line/60 px-3 font-mono text-9.5 uppercase tracking-[0.06em] text-ff-muted">
         <span className="truncate">{label}</span>
         <span className="flex shrink-0 items-center gap-2">
           {watch && <span className="text-ff-warn">Upset watch</span>}
@@ -335,7 +335,7 @@ export const GameCard = ({ g, b, p, onOpen, keyOf, keys = 2 }: { g: BGame; b: Br
   )
   // The whole card opens the game; the key players above it open their own sheets (RowCover).
   return (
-    <div className={cx('ff-po-card relative min-w-0 border bg-ff-panel text-left', mine ? 'border-ff-accent/50' : 'border-ff-line', g.state === 'live' && 'ff-bk-game is-live', onOpen && 'transition-colors hover:border-ff-line2')}>
+    <div className={cx('ff-po-card relative min-w-0 border bg-ff-panel text-start', mine ? 'border-ff-accent/50' : 'border-ff-line', g.state === 'live' && 'ff-bk-game is-live', onOpen && 'transition-colors hover:border-ff-line2')}>
       {onOpen && <RowCover label={`Open ${nameOf(analysis, g.a.team)} vs ${nameOf(analysis, g.b.team)}`} onClick={() => onOpen(g)} />}
       {body}
     </div>
@@ -371,12 +371,12 @@ const ByeLine = ({ p, teams }: { p: Playoffs; teams: number[] }) => {
       {teams.map((t) => {
         const leg = roadOf(p, t)[0]
         return (
-          <li key={t} className="flex min-w-0 items-center gap-2 bg-ff-panel px-3 py-2 text-[12.5px]">
-            <span className="num w-4 shrink-0 text-right text-[10px] text-ff-muted">{p.winners?.seeds[t]}</span>
+          <li key={t} className="flex min-w-0 items-center gap-2 bg-ff-panel px-3 py-2 text-12.5">
+            <span className="num w-4 shrink-0 text-end text-10 text-ff-muted">{p.winners?.seeds[t]}</span>
             <Avatar src={analysis.teamById[t]?.avatar ?? null} name={nameOf(analysis, t)} size={18} />
             <span className={cx('min-w-0 truncate', t === analysis.myRosterId ? 'text-ff-accent' : 'text-ff-text')}>{nameOf(analysis, t)}</span>
-            <span className="ff-po-nav shrink-0 font-mono text-[10px] uppercase tracking-[0.06em]">Bye</span>
-            <span className="ml-auto min-w-0 truncate text-right text-[11.5px] text-ff-muted">
+            <span className="ff-po-nav shrink-0 font-mono text-10 uppercase tracking-[0.06em]">Bye</span>
+            <span className="ms-auto min-w-0 truncate text-end text-11.5 text-ff-muted">
               {leg?.opp != null ? (
                 <>
                   likely <span className="text-ff-text2">{nameOf(analysis, leg.opp)}</span> <span className="num">{leg.share != null ? odds(leg.share) : ''}</span>
@@ -413,14 +413,14 @@ export const BowlStakes = ({ p, onOpen }: { p: Playoffs; onOpen?: (g: BGame) => 
       <ul className="divide-y divide-ff-line/60">
         {rows.map(({ t, p: v }) => (
           <li key={t}>
-            <button type="button" onClick={() => openTeam(t)} className="grid h-8 w-full grid-cols-[1.25rem_minmax(0,1fr)_3rem] items-center gap-2 px-3 text-left text-[12.5px] hover:bg-ff-raised/60">
-              <span className="num text-right text-[10px] text-ff-muted">{b.seeds[t]}</span>
+            <button type="button" onClick={() => openTeam(t)} className="grid h-8 w-full grid-cols-[1.25rem_minmax(0,1fr)_3rem] items-center gap-2 px-3 text-start text-12.5 hover:bg-ff-raised/60">
+              <span className="num text-end text-10 text-ff-muted">{b.seeds[t]}</span>
               <span className="flex min-w-0 items-center gap-1.5">
                 <Avatar src={analysis.teamById[t]?.avatar ?? null} name={nameOf(analysis, t)} size={18} />
                 <span className={cx('truncate', t === me ? 'text-ff-accent' : v === 0 ? 'text-ff-muted' : 'text-ff-text')}>{nameOf(analysis, t)}</span>
               </span>
               {/* Last place is bad news, in red; winning a consolation is not. */}
-              <span className={cx('num text-right', b.toilet && v >= 0.35 ? 'font-medium text-ff-neg' : v === 0 ? 'text-ff-muted' : 'text-ff-text')}>{done ? (v ? (b.toilet ? 'Last' : 'Won') : '') : odds(v, v === 0 ? 'out' : null)}</span>
+              <span className={cx('num text-end', b.toilet && v >= 0.35 ? 'font-medium text-ff-neg' : v === 0 ? 'text-ff-muted' : 'text-ff-text')}>{done ? (v ? (b.toilet ? 'Last' : 'Won') : '') : odds(v, v === 0 ? 'out' : null)}</span>
             </button>
           </li>
         ))}
@@ -453,13 +453,13 @@ export const FinalStandings = ({ p }: { p: Playoffs }) => {
       <ol className="divide-y divide-ff-line/60">
         {rows.map(({ t, f }) => (
           <li key={t}>
-            <button type="button" onClick={() => openTeam(t)} className="grid h-8 w-full grid-cols-[2.25rem_minmax(0,1fr)_2rem] items-center gap-2 px-3 text-left text-[12.5px] hover:bg-ff-raised/60">
+            <button type="button" onClick={() => openTeam(t)} className="grid h-8 w-full grid-cols-[2.25rem_minmax(0,1fr)_2rem] items-center gap-2 px-3 text-start text-12.5 hover:bg-ff-raised/60">
               <span className="num inline-flex items-center gap-1 text-ff-text2">{t === w.champion ? <Crown size={13} /> : (f ?? '–')}</span>
               <span className="flex min-w-0 items-center gap-1.5">
                 <Avatar src={analysis.teamById[t]?.avatar ?? null} name={nameOf(analysis, t)} size={18} />
                 <span className={cx('truncate', t === me ? 'text-ff-accent' : 'text-ff-text', t === w.champion && 'font-medium')}>{nameOf(analysis, t)}</span>
               </span>
-              <span className="num text-right text-[11px] text-ff-muted">{p.order.indexOf(t) + 1}</span>
+              <span className="num text-end text-11 text-ff-muted">{p.order.indexOf(t) + 1}</span>
             </button>
           </li>
         ))}

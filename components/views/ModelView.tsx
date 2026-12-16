@@ -11,10 +11,31 @@ import { HBars, Histogram, Legend, MiniLines } from '../charts'
 import PlayerName from '../PlayerName'
 import { useFantasy } from '../FantasyContext'
 import { MONKE } from '../Shell'
-import { Avatar, Badge, Button, N, Num, PageHeader, Panel, Sentences, Stat, StatGrid, Table, TabSection, Tabs, cx, usePhone, fmt, fmtSigned, pct, type Column, type PageChange } from '../ui'
+import {
+  Avatar,
+  Badge,
+  Button,
+  N,
+  Num,
+  PageHeader,
+  Panel,
+  Sentences,
+  Stat,
+  StatGrid,
+  Table,
+  TabSection,
+  Tabs,
+  cx,
+  usePhone,
+  fmt,
+  fmtSigned,
+  pct,
+  type Column,
+  type PageChange,
+  Disclosure,
+  Footnote,
+} from '../ds'
 import { sharingOn } from '../../lib/sharedGrades'
-import { Disclosure } from '../Disclosure'
-import { Footnote } from '../Footnote'
 import { BacktestTab, BehaviorTab, ForecastTab, OverviewTab, SystemTab } from './ModelSystem'
 import { COMPONENTS } from './PowerView'
 import { YOU } from '../../lib/labels'
@@ -138,14 +159,14 @@ const Param = ({
   return (
     <div className={cx('border-b border-ff-line px-3 py-2.5 last:border-b-0', className)}>
       <div className="flex items-baseline justify-between gap-3">
-        <span className="min-w-0 truncate text-[13px] text-ff-text">{label}</span>
+        <span className="min-w-0 truncate text-13 text-ff-text">{label}</span>
         <div className="flex shrink-0 items-baseline gap-2">
           {changed && (
-            <button onClick={() => onChange(def)} className="ff-hit font-mono text-[10px] uppercase tracking-wider text-ff-muted hover:text-ff-accent">
+            <button onClick={() => onChange(def)} className="ff-hit font-mono text-10 uppercase tracking-wider text-ff-muted hover:text-ff-accent">
               reset
             </button>
           )}
-          <span className={cx('num min-w-[44px] rounded-sm bg-ff-sunken px-1.5 py-0.5 text-right text-[12.5px]', changed ? 'text-ff-accent' : 'text-ff-text')}>{format(value)}</span>
+          <span className={cx('num min-w-11 rounded-sm bg-ff-sunken px-1.5 py-0.5 text-end text-12.5', changed ? 'text-ff-accent' : 'text-ff-text')}>{format(value)}</span>
         </div>
       </div>
       <div className="relative mt-1">
@@ -163,12 +184,12 @@ const Param = ({
           style={{ ['--fill' as string]: `${at(value) * 100}%` }}
         />
       </div>
-      <div className="flex justify-between font-mono text-[10px] text-ff-muted">
+      <div className="flex justify-between font-mono text-10 text-ff-muted">
         <span>{format(min)}</span>
         <span>default {format(def)}</span>
         <span>{format(max)}</span>
       </div>
-      {hint && <p className="mt-1 text-[11.5px] leading-snug text-ff-muted">{hint}</p>}
+      {hint && <p className="mt-1 text-11.5 leading-snug text-ff-muted">{hint}</p>}
     </div>
   )
 }
@@ -178,16 +199,16 @@ const Spec = ({ rows, stacked }: { rows: { k: string; v: ReactNode; note?: React
   <div className="divide-y divide-ff-line">
     {rows.map((r) => (
       <div key={r.k} className={cx('grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 px-3 py-1.5', !stacked && 'sm:grid-cols-[150px_56px_minmax(0,1fr)]')}>
-        <code className="truncate font-mono text-[11.5px] text-ff-text2">{r.k}</code>
-        <span className="num text-right text-[12.5px] text-ff-text">{r.v}</span>
-        {r.note && <span className={cx('col-span-2 text-[11.5px] leading-snug text-ff-muted', !stacked && 'sm:col-span-1')}>{r.note}</span>}
+        <code className="truncate font-mono text-11.5 text-ff-text2">{r.k}</code>
+        <span className="num text-end text-12.5 text-ff-text">{r.v}</span>
+        {r.note && <span className={cx('col-span-2 text-11.5 leading-snug text-ff-muted', !stacked && 'sm:col-span-1')}>{r.note}</span>}
       </div>
     ))}
   </div>
 )
 
 const Code = ({ children }: { children: string }) => (
-  <pre className="ff-scroll ff-scroll-x rounded-sm border border-ff-line bg-ff-sunken px-3 py-2.5 font-mono text-[11.5px] leading-relaxed text-ff-text2">{children}</pre>
+  <pre className="ff-scroll ff-scroll-x rounded-sm border border-ff-line bg-ff-sunken px-3 py-2.5 font-mono text-11.5 leading-relaxed text-ff-text2">{children}</pre>
 )
 
 /** z-score as a bar either side of a centre line, clipped at ±2.5. */
@@ -195,17 +216,17 @@ const ZBar = ({ z, slot }: { z: number; slot: string }) => {
   const w = Math.min(1, Math.abs(z) / 2.5) * 50
   return (
     <span className="inline-flex items-center gap-1.5" title={`z ${fmtSigned(z, 2)}`}>
-      <span className="relative h-2.5 w-14 rounded-[2px] bg-ff-sunken">
+      <span className="relative h-2.5 w-14 rounded-2 bg-ff-sunken">
         <span className="absolute inset-y-0 left-1/2 w-px bg-ff-line2" />
-        <span className="absolute inset-y-[1px] rounded-[2px]" style={{ background: fill(slot), width: `${w}%`, left: z >= 0 ? '50%' : `${50 - w}%` }} />
+        <span className="absolute inset-y-px rounded-2" style={{ background: fill(slot), width: `${w}%`, left: z >= 0 ? '50%' : `${50 - w}%` }} />
       </span>
-      <span className="num w-9 text-right text-[11px] text-ff-text2">{fmtSigned(z, 1)}</span>
+      <span className="num w-9 text-end text-11 text-ff-text2">{fmtSigned(z, 1)}</span>
     </span>
   )
 }
 
 const RankDelta = ({ d }: { d: number }) =>
-  d === 0 ? <span className="num text-ff-muted">·</span> : <span className={cx('num text-[11.5px]', d > 0 ? 'text-ff-pos' : 'text-ff-neg')}>{d > 0 ? `▲${d}` : `▼${-d}`}</span>
+  d === 0 ? <span className="num text-ff-muted">·</span> : <span className={cx('num text-11.5', d > 0 ? 'text-ff-pos' : 'text-ff-neg')}>{d > 0 ? `▲${d}` : `▼${-d}`}</span>
 
 /** Every parameter that differs from its default, as `key: default → now`. */
 const diffList = (model: ModelConfig, weights: PowerWeights) => {
@@ -288,7 +309,7 @@ const ModelView = ({ mode, data, analysis, sub, onSub, model, setModel, weights,
           return (
             <TabSection key={k} id={k} active={tab === k}>
               {intro && (
-                <p className="max-w-[80ch] border-l-2 border-ff-line2 pl-3 text-[12.5px] leading-snug text-ff-text2">
+                <p className="max-w-[80ch] border-s-2 border-ff-line2 ps-3 text-12.5 leading-snug text-ff-text2">
                   {intro.what}
                   {intro.how && ` ${intro.how}`}
                   {intro.you && <span className="text-ff-text"> Yours to set: {intro.you}</span>}
@@ -414,7 +435,7 @@ const ValueTab = ({ data, analysis, baseline, model, setModel }: { data: LeagueD
     </Panel>
   )
   const definitions = (
-    <Panel title="Definitions" bodyClassName="space-y-2 text-[12.5px] leading-relaxed text-ff-text2">
+    <Panel title="Definitions" bodyClassName="space-y-2 text-12.5 leading-relaxed text-ff-text2">
       <Code>{`PAR_w  = pts_w − repl(pos, w)
 WAR_w  = Φ(PAR_w / σ√2) − 0.5
 σ      = ${fmt(analysis.sigma, 2)}  (team score sd)
@@ -446,7 +467,7 @@ Value  = perActive − repl_horizon(pos)`}</Code>
         rowKey={(r) => r.pos}
         dense
         columns={[
-          { key: 'pos', label: 'Pos', render: (r) => <span className="font-mono text-[11.5px] text-ff-text">{r.pos}</span> },
+          { key: 'pos', label: 'Pos', render: (r) => <span className="font-mono text-11.5 text-ff-text">{r.pos}</span> },
           { key: 'demand', label: 'Started/wk', align: 'right', title: 'League-wide starter demand, flex slots split by usage', render: (r) => fmt(r.demand) },
           { key: 'rank', label: 'Repl rank', align: 'right', render: (r) => `${r.pos}${r.rank}` },
           { key: 'td', label: 'To date', align: 'right', title: 'Replacement points per week, season to date', render: (r) => <span className="text-ff-text">{fmt(r.toDate)}</span> },
@@ -599,7 +620,7 @@ power  = 100 · Φ(margin / (σ√2))`}</Code>
     <div className="ff-stack">
       <Panel title="Weights" pad={false}>
         <div className="space-y-2 border-b border-ff-line px-3 py-2.5">
-          <div className="flex h-3 gap-[2px] overflow-hidden rounded-[3px]" role="img" aria-label="Normalized weights">
+          <div className="flex h-3 gap-0.5 overflow-hidden rounded-3" role="img" aria-label="Normalized weights">
             {shares.map((s) => (s.share > 0 ? <span key={s.key} style={{ width: `${s.share * 100}%`, background: fill(s.slot) }} title={`${s.label} ${pct(s.share)}`} /> : null))}
           </div>
           <Legend items={shares.map((s) => ({ label: s.label, slot: s.slot, value: pct(s.share) }))} />
@@ -618,7 +639,7 @@ power  = 100 · Φ(margin / (σ√2))`}</Code>
               format={(v) => v.toFixed(2)}
               onChange={(v) => setWeights({ ...weights, [c.key]: v })}
               hint={POWER_HINT[c.key]}
-              className="sm:odd:border-r xl:border-b-0 xl:border-r xl:last:border-r-0"
+              className="sm:odd:border-e xl:border-b-0 xl:border-e xl:last:border-e-0"
             />
           ))}
         </div>
@@ -697,11 +718,11 @@ const AvailabilityTab = ({ data, analysis }: { data: LeagueData; analysis: Analy
         </Panel>
         <Panel title="Designation vs projection → P(play)">
           <HBars rows={Object.entries(STATUS_PLAY).map(([k, v]) => ({ key: k, label: k, value: v }))} format={(v) => pct(v)} max={1} />
-          <p className="mt-2 text-[11.5px] text-ff-muted">Only applies when Sleeper projects a player its own report rules out.</p>
+          <p className="mt-2 text-11.5 text-ff-muted">Only applies when Sleeper projects a player its own report rules out.</p>
         </Panel>
         <Panel title="Points that move to teammates">
           <HBars rows={Object.entries(TRANSFER).map(([k, v]) => ({ key: k, label: k, value: v }))} format={(v) => pct(v)} max={1} slot="s2" />
-          <p className="mt-2 text-[11.5px] text-ff-muted">Measured on 2026 weeks where Sleeper zeroed a starter, then brought him back.</p>
+          <p className="mt-2 text-11.5 text-ff-muted">Measured on 2026 weeks where Sleeper zeroed a starter, then brought him back.</p>
         </Panel>
       </div>
     </>
@@ -811,7 +832,7 @@ const EngineTab = ({ data, analysis, baseline }: { data: LeagueData; analysis: A
         rowKey={(r) => r.pos}
         dense
         columns={[
-          { key: 'pos', label: 'Pos', render: (r) => <span className="font-mono text-[11.5px] text-ff-text">{r.pos}</span> },
+          { key: 'pos', label: 'Pos', render: (r) => <span className="font-mono text-11.5 text-ff-text">{r.pos}</span> },
           { key: 'repl', label: 'Waiver floor', align: 'right', title: 'Replacement level per active week: what an empty slot is filled with', render: (r) => fmt(r.repl) },
           ...(analysis !== baseline ? [{ key: 'd', label: 'Δ', align: 'right' as const, render: (r: (typeof rows)[number]) => <Num value={r.repl - r.base} signed /> }] : []),
           { key: 'st', label: 'Avg starter', align: 'right', render: (r) => <span className="text-ff-text">{fmt(r.starter)}</span> },
@@ -822,8 +843,8 @@ const EngineTab = ({ data, analysis, baseline }: { data: LeagueData; analysis: A
             title: 'Avg starter minus waiver floor: what a hole at this position costs per week',
             render: (r) => (
               <span className="flex items-center justify-end gap-2">
-                <span className="hidden h-2 w-20 overflow-hidden rounded-[2px] bg-ff-sunken sm:block">
-                  <span className="block h-full rounded-r-[3px] bg-ff-s1" style={{ width: `${Math.max(0, (r.starter - r.repl) / maxStarter) * 100}%` }} />
+                <span className="hidden h-2 w-20 overflow-hidden rounded-2 bg-ff-sunken sm:block">
+                  <span className="block h-full rounded-r-3 bg-ff-s1" style={{ width: `${Math.max(0, (r.starter - r.repl) / maxStarter) * 100}%` }} />
                 </span>
                 <span className="text-ff-text">{fmt(r.starter - r.repl)}</span>
               </span>
@@ -850,7 +871,7 @@ const EngineTab = ({ data, analysis, baseline }: { data: LeagueData; analysis: A
           − 2.50 · max(0, minTheirGain − theirGain)
           − 0.60 · valueImbalance(get, give)
           − 0.15 · max(0, players − 2)`}</Code>
-      <p className="mt-2 text-[12px] leading-relaxed text-ff-muted">
+      <p className="mt-2 text-12 leading-relaxed text-ff-muted">
         Ranks partial deals during the search. Finalists are scored exactly: both teams&apos; best lineups, week by week, before and after, with the side taking extra bodies cutting its
         weakest player.
       </p>
@@ -868,9 +889,9 @@ const EngineTab = ({ data, analysis, baseline }: { data: LeagueData; analysis: A
           ['trim', 'Drop any player whose removal leaves both sides at least as well off.'],
           ['dedupe', 'Near-copies (≥ 60% overlap) fold into versions, at most 3, each better for them.'],
         ].map(([k, v], i) => (
-          <li key={k} className="grid grid-cols-[22px_74px_minmax(0,1fr)] items-baseline gap-2 px-3 py-1.5 text-[12px]">
+          <li key={k} className="grid grid-cols-[22px_74px_minmax(0,1fr)] items-baseline gap-2 px-3 py-1.5 text-12">
             <span className="num text-ff-muted">{i + 1}</span>
-            <code className="font-mono text-[11.5px] text-ff-text">{k}</code>
+            <code className="font-mono text-11.5 text-ff-text">{k}</code>
             <span className="text-ff-text2">{v}</span>
           </li>
         ))}
@@ -891,27 +912,27 @@ const EngineTab = ({ data, analysis, baseline }: { data: LeagueData; analysis: A
         <Stat label="Waiver depth" value={DEFAULT_WAIVER_DEPTH} hint="Replacement players counted per position." />
       </StatGrid>
 
-      <Panel title="Horizon weeks and weights" actions={<span className="font-mono text-[10.5px]">source: {data.horizonSource}</span>}>
+      <Panel title="Horizon weeks and weights" actions={<span className="font-mono text-10.5">source: {data.horizonSource}</span>}>
         {data.horizon.length ? (
-          <div className="ff-scroll ff-scroll-x flex gap-[2px] pb-1">
+          <div className="ff-scroll ff-scroll-x flex gap-0.5 pb-1">
             {data.horizon.map((w) => {
               const share = (w.weight ?? 1) / totalWeight
               return (
                 <div key={w.week} className="flex min-w-[22px] flex-1 flex-col items-center gap-1" title={`Week ${w.week}: weight ${fmt(w.weight ?? 1, 2)} (${pct(share)} of the price)`}>
-                  <div className="flex h-16 w-full items-end rounded-[3px] bg-ff-sunken">
+                  <div className="flex h-16 w-full items-end rounded-3 bg-ff-sunken">
                     <span
-                      className={cx('w-full rounded-t-[4px]', playoff.has(w.week) ? 'bg-ff-s3' : 'bg-ff-s1')}
+                      className={cx('w-full rounded-t-4', playoff.has(w.week) ? 'bg-ff-s3' : 'bg-ff-s1')}
                       style={{ height: `${Math.max(4, (share / Math.max(...data.horizon.map((x) => (x.weight ?? 1) / totalWeight))) * 100)}%` }}
                     />
                   </div>
-                  <span className="num text-[10.5px] text-ff-text2">{w.week}</span>
-                  <span className="num text-[10px] text-ff-muted">{pct(share)}</span>
+                  <span className="num text-10.5 text-ff-text2">{w.week}</span>
+                  <span className="num text-10 text-ff-muted">{pct(share)}</span>
                 </div>
               )
             })}
           </div>
         ) : (
-          <p className="text-[12.5px] text-ff-muted">No weeks left to price.</p>
+          <p className="text-12.5 text-ff-muted">No weeks left to price.</p>
         )}
         <div className="mt-2">
           <Legend items={[{ label: 'Regular season', slot: 's1' }, ...(data.playoffWeeks.some((w) => data.horizon.some((h) => h.week === w)) ? [{ label: 'Fantasy playoffs', slot: 's3' }] : [])]} />
@@ -975,17 +996,17 @@ const DataTab = ({ data, analysis, reload }: { data: LeagueData; analysis: Analy
     <div className="ff-stack">
       <StatGrid>
         <Stat label="Week" value={data.state.week ?? '–'} sub={`${data.state.season} ${data.state.season_type}`} />
-        <Stat label="Points source" value={<span className="text-[15px]">{data.pointsSource}</span>} hint="Where player value's points come from." />
-        <Stat label="Horizon source" value={<span className="text-[15px]">{data.horizonSource}</span>} hint="Where trade pricing's weeks come from." />
+        <Stat label="Points source" value={<span className="text-15">{data.pointsSource}</span>} hint="Where player value's points come from." />
+        <Stat label="Horizon source" value={<span className="text-15">{data.horizonSource}</span>} hint="Where trade pricing's weeks come from." />
         <Stat label="Players modelled" value={Object.keys(analysis.values).length} sub={`${Object.keys(analysis.rosteredBy).length} rostered`} />
       </StatGrid>
-      <Panel title="Sources" pad={false} actions={<span className="font-mono text-[10.5px]">{espn ? 'espn · ' : ''}sleeper · github raw</span>}>
+      <Panel title="Sources" pad={false} actions={<span className="font-mono text-10.5">{espn ? 'espn · ' : ''}sleeper · github raw</span>}>
         <Table
           rows={rows}
           rowKey={(r) => r.src}
           dense
           columns={[
-            { key: 'src', label: 'Endpoint', render: (r) => <code className="font-mono text-[11.5px] text-ff-text2">{r.src}</code> },
+            { key: 'src', label: 'Endpoint', render: (r) => <code className="font-mono text-11.5 text-ff-text2">{r.src}</code> },
             { key: 'what', label: 'Feeds', hideBelow: 'sm', render: (r) => <span className="text-ff-text">{r.what}</span> },
             { key: 'n', label: 'Rows', align: 'right', render: (r) => r.n },
             { key: 'ttl', label: 'Cache', align: 'right', hideBelow: 'md', render: (r) => <span className="text-ff-muted">{r.ttl}</span> },
@@ -1005,7 +1026,7 @@ const DataTab = ({ data, analysis, reload }: { data: LeagueData; analysis: Analy
       )}
       <Panel title="Cache">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="max-w-xl text-[12.5px] text-ff-muted">
+          <p className="max-w-xl text-12.5 text-ff-muted">
             Cached in this browser (IndexedDB). Clearing refetches everything above.
           </p>
           <Button

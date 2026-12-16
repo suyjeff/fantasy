@@ -4,10 +4,8 @@ import { MAX_COMPARE, type CompareItem, type CompareSet } from '../lib/compare'
 import { dealActive, type Deal } from '../lib/deal'
 import { writeStored } from '../lib/storage'
 import { useFantasy } from './FantasyContext'
-import { AddIcon } from './icons'
-import { CTL_H, CTL_SQ, cx, type ControlSize } from './ui'
+import { AddIcon, CTL_H, CTL_SQ, cx, type ControlSize, HapticSwitch } from './ds'
 import { feedback } from '../lib/feedback'
-import { HapticSwitch } from './HapticSwitch'
 
 // The comparison set (lib/compare), for the whole app: the Trades page's Compare tab shows it; the builder, the
 // trade cards and the minimized trades add to it. Kept per league in localStorage, as deals, so it survives a
@@ -148,7 +146,7 @@ const Boxed = ({ d, fill, className }: { d: string; fill?: string; className?: s
 
 /** The colour of a comparison slot, as a small square: the same colour its column and line carry. */
 export const SlotKey = ({ slot, className }: { slot: number; className?: string }) => (
-  <span aria-hidden className={cx('inline-block h-2 w-2 shrink-0', className)} style={{ background: `rgb(var(--ff-k${slot + 1}))` }} />
+  <span aria-hidden className={cx('inline-block size-2 shrink-0', className)} style={{ background: `rgb(var(--ff-k${slot + 1}))` }} />
 )
 
 /**
@@ -165,7 +163,7 @@ export const CompareToggle = ({ deal, tradeId, className, size = 'md' }: { deal:
   const ready = dealActive(deal) && deal.teams.length > 1
   // An empty trade has nothing to put in a column's place.
   const linked = !item && tradeId && ready ? c.linkOf(tradeId) : null
-  const base = cx('transition-colors inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap border px-3 text-[12.5px]', CTL_H[size], 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ff-accent/40', className)
+  const base = cx('transition-colors inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap border px-3 text-12.5', CTL_H[size], 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ff-accent/40', className)
   if (item)
     return (
       <button
@@ -193,7 +191,7 @@ export const CompareToggle = ({ deal, tradeId, className, size = 'md' }: { deal:
           type="button"
           onClick={() => (feedback.toggle(), c.replace(linked.id, deal))}
           title={`Put this version in place of trade ${cmp.slotLetter(linked.slot)} in compare`}
-          className={cx(base, '!ml-0 border-ff-accent/40 bg-ff-accent/[0.08] text-ff-text hover:bg-ff-accent/[0.14]')}
+          className={cx(base, '!ms-0 border-ff-accent/40 bg-ff-accent/[0.08] text-ff-text hover:bg-ff-accent/[0.14]')}
         >
           <SlotKey slot={linked.slot} />
           Update compare
@@ -205,7 +203,7 @@ export const CompareToggle = ({ deal, tradeId, className, size = 'md' }: { deal:
             onClick={() => (feedback.toggle(), c.add(deal))}
             aria-label="Add this version to compare as a trade of its own"
             title="Add this version as a trade of its own"
-            className={cx(base, CTL_SQ[size], '-ml-px !px-0 border-ff-line2 text-ff-text2 hover:bg-ff-raised hover:text-ff-text')}
+            className={cx(base, CTL_SQ[size], '-ms-px !px-0 border-ff-line2 text-ff-text2 hover:bg-ff-raised hover:text-ff-text')}
           >
             <AddIcon size={12} />
             <HapticSwitch />

@@ -3,7 +3,7 @@ import { FantasyProvider } from '../components/FantasyContext'
 import { sheetKey, type SheetRef } from '../components/sheetRef'
 import { TradeDockProvider, preloadTradeBuilder } from '../components/TradeDock'
 import Shell, { SECTION_KEYS, preloadTour, routeAlias, sectionLabel, type SectionKey } from '../components/Shell'
-import { byKeyboard, cx, motionMs, motionToken, reducedMotion } from '../components/ui'
+import { byKeyboard, cx, motionMs, motionToken, reducedMotion, PageTrailContext } from '../components/ds'
 import DashboardView from '../components/views/DashboardView'
 import type { OnboardResult } from '../components/Onboarding'
 import { READOUT } from '../components/views/modelTabs'
@@ -52,7 +52,6 @@ import { preloadTradeShare } from '../components/TradeShareButton'
 import { AsgmProvider } from '../components/assistant/AsgmProvider'
 import { AsgmHost, AsgmRoute, preloadAsgmChat } from '../components/assistant/AsgmHost'
 import { AsgmHeaderButton, AsgmTopBarButton } from '../components/assistant/AsgmButtons'
-import { PageTrailContext } from '../components/ui'
 import dynamic, { type Loader } from 'next/dynamic'
 
 // Every page but the dashboard is its own chunk, fetched in idle time once the league is up (preloadViews).
@@ -66,15 +65,15 @@ type Outline = { tabs?: boolean; row?: boolean }
 const ViewLoading = ({ tabs = true, row = false, note }: Outline & { note?: string }) => {
   const mark = note != null && (
     <>
-      <span className="ff-pulse h-1.5 w-1.5 shrink-0 bg-ff-warn" />
+      <span className="ff-pulse size-1.5 shrink-0 bg-ff-warn" />
       <span className="ff-caret min-w-0 truncate">{note}</span>
     </>
   )
   return (
     <div aria-hidden>
-      <div className="ff-bleed ff-gutter hidden h-11 items-center gap-2.5 border-b border-ff-line font-mono text-[11.5px] text-ff-muted md:flex">{mark}</div>
+      <div className="ff-bleed ff-gutter hidden h-11 items-center gap-2.5 border-b border-ff-line font-mono text-11.5 text-ff-muted md:flex">{mark}</div>
       {tabs && (
-        <div className="ff-bleed ff-gutter flex h-11 items-center gap-2.5 font-mono text-[11.5px] text-ff-muted shadow-[inset_0_-1px_0_rgb(var(--ff-line))] md:h-9 md:[&>*]:hidden">{mark}</div>
+        <div className="ff-bleed ff-gutter flex h-11 items-center gap-2.5 font-mono text-11.5 text-ff-muted shadow-[inset_0_-1px_0_rgb(var(--ff-line))] md:h-9 md:[&>*]:hidden">{mark}</div>
       )}
       {row && <div className="h-10 md:hidden" />}
       <div className="ff-page-body ff-grid-gap grid lg:grid-cols-2">
@@ -730,12 +729,12 @@ const FantasyPage = () => {
       flair={flair}
     >
       {error && (
-        <div className="mt-4 border border-ff-neg/40 bg-ff-neg/10 px-3 py-2.5 text-[12.5px] text-ff-neg">{error}</div>
+        <div className="mt-4 border border-ff-neg/40 bg-ff-neg/10 px-3 py-2.5 text-12.5 text-ff-neg">{error}</div>
       )}
       {data && data.warnings.length > 0 && (
         <div className="mt-3 space-y-0.5">
           {data.warnings.map((w) => (
-            <div key={w} className="font-mono text-[11px] text-ff-warn">
+            <div key={w} className="font-mono text-11 text-ff-warn">
               ! {w}
             </div>
           ))}

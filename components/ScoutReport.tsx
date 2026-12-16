@@ -1,8 +1,7 @@
 import React, { useMemo } from 'react'
 import { scoutTeam, type ScoutFact, type Scouting } from '../lib/scout'
-import { Callout } from './Callout'
+import { Callout, Panel, cx, fmtSigned } from './ds'
 import { useFantasy } from './FantasyContext'
-import { Panel, cx, fmtSigned } from './ui'
 
 /** The facts the summary line is built on: the biggest help and the biggest hurt. */
 const leads = (s: Scouting) => [s.strengths[0], s.weaknesses[0]].filter(Boolean)
@@ -24,23 +23,23 @@ export const useScout = (rosterId: number) => {
  *  number sits in a slot as wide as the widest it shows ("−12.3": five mono figures, 5ch), so every "/wk" and "W"
  *  starts at one edge, a quarter of the figures' em (4px) after it. */
 const ROW = 'grid grid-cols-[minmax(0,1fr)_72px] items-baseline gap-3 px-3'
-const NUM = 'w-[5ch] shrink-0 text-left'
+const NUM = 'w-[5ch] shrink-0 text-start'
 
 const Fact = ({ f }: { f: ScoutFact }) => {
   const good = f.value > 0
   return (
     <li className={cx(ROW, 'border-b border-ff-line/60 py-2 last:border-b-0')}>
       <span className="min-w-0 leading-tight">
-        <span className="block text-[12.5px] text-ff-text">{f.label}</span>
-        <span className="mt-0.5 block text-[11px] leading-snug text-ff-muted">{f.detail}</span>
+        <span className="block text-12.5 text-ff-text">{f.label}</span>
+        <span className="mt-0.5 block text-11 leading-snug text-ff-muted">{f.detail}</span>
       </span>
       <span className={cx('flex items-baseline', good ? 'text-ff-pos' : 'text-ff-neg')}>
         {f.unit === 'rank' ? (
-          <span className="font-mono text-[10.5px] uppercase tracking-wide">{good ? 'easy' : 'hard'}</span>
+          <span className="font-mono text-10.5 uppercase tracking-wide">{good ? 'easy' : 'hard'}</span>
         ) : (
           <>
-            <span className={cx(NUM, 'num text-[15px] font-medium leading-none')}>{fmtSigned(f.value, 1)}</span>
-            <span className="ml-1 font-mono text-[10px] leading-none text-ff-muted">{f.unit === 'wins' ? 'W' : f.unit === '/wk' ? '/wk' : ''}</span>
+            <span className={cx(NUM, 'num text-15 font-medium leading-none')}>{fmtSigned(f.value, 1)}</span>
+            <span className="ms-1 font-mono text-10 leading-none text-ff-muted">{f.unit === 'wins' ? 'W' : f.unit === '/wk' ? '/wk' : ''}</span>
           </>
         )}
       </span>
@@ -73,8 +72,8 @@ const Report = ({ s, mine }: { s: Scouting; mine?: boolean }) => {
     <Panel title={mine ? 'Strengths and weaknesses' : 'Scouting report'} pad={false}>
       {s.summary && (
         <div className="border-b border-ff-line">
-          <Callout kind="insight" compact>
-            <span className="text-[13px] text-ff-text">{s.summary}</span>
+          <Callout kind="insight" variant="bare">
+            <span className="text-13 text-ff-text">{s.summary}</span>
           </Callout>
         </div>
       )}
@@ -88,7 +87,7 @@ const Report = ({ s, mine }: { s: Scouting; mine?: boolean }) => {
               ))}
             </ul>
           ) : (
-            <p className="px-3 py-2 text-[11.5px] text-ff-muted">Nothing stands out above avg.</p>
+            <p className="px-3 py-2 text-11.5 text-ff-muted">Nothing stands out above avg.</p>
           )}
         </div>
         <div className="border-t border-ff-line sm:border-t-0">
@@ -100,7 +99,7 @@ const Report = ({ s, mine }: { s: Scouting; mine?: boolean }) => {
               ))}
             </ul>
           ) : (
-            <p className="px-3 py-2 text-[11.5px] text-ff-muted">No real hole.</p>
+            <p className="px-3 py-2 text-11.5 text-ff-muted">No real hole.</p>
           )}
         </div>
       </div>

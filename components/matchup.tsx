@@ -5,7 +5,7 @@ import { useFantasy } from './FantasyContext'
 import PlayerName from './PlayerName'
 import TeamName from './TeamName'
 import { dayOf } from './slateBits'
-import { BOX_LINE, Pts, ScoreState, WeekScore, WinBar, cx, fmt, fmtSigned, odds, pct, usePhone, type PtsKind } from './ui'
+import { BOX_LINE, Pts, ScoreState, WeekScore, WinBar, cx, fmt, fmtSigned, odds, pct, usePhone, type PtsKind } from './ds'
 import { useSlate } from './useSlate'
 import { boxScore, useWeekNow, type WeekNow } from './useWeekNow'
 
@@ -149,16 +149,16 @@ export const MatchupScore = ({ m, size = 'lg' }: { m: MatchupHead; size?: 'lg' |
     const s = analysis.seasonById[id]
     return s ? `${s.wins}-${s.losses}${s.ties ? `-${s.ties}` : ''}` : ''
   }
-  const big = size === 'lg' ? 'text-[34px] sm:text-[42px]' : 'text-[28px]'
+  const big = size === 'lg' ? 'text-34 sm:text-42' : 'text-28'
   const side = (s: SlateSide, kind: PtsKind, align: 'left' | 'right', c: SideCount) => (
-    <div className={cx('min-w-0', align === 'right' && 'text-right')}>
+    <div className={cx('min-w-0', align === 'right' && 'text-end')}>
       <div className={cx('flex min-w-0', align === 'right' && 'justify-end')}>
-        <TeamName id={s.rosterId} size={size === 'lg' ? 28 : 24} sub={record(s.rosterId)} reverse={align === 'right'} className="text-[14px] font-medium" />
+        <TeamName id={s.rosterId} size={size === 'lg' ? 28 : 24} sub={record(s.rosterId)} reverse={align === 'right'} className="text-14 font-medium" />
       </div>
       <div className={cx('mt-2 font-medium leading-none tracking-[-0.03em]', big)}>
         <Pts value={m.started ? s.banked : s.mu} kind={m.started ? kind : 'proj'} />
       </div>
-      <div className="mt-1 font-mono text-[11px] text-ff-muted">
+      <div className="mt-1 font-mono text-11 text-ff-muted">
         {m.started ? (
           <>
             <span className={size === 'lg' ? 'hidden sm:inline' : 'hidden'}>on pace for </span>
@@ -195,7 +195,7 @@ export const MatchupScore = ({ m, size = 'lg' }: { m: MatchupHead; size?: 'lg' |
     <div>
       <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-start gap-3 sm:gap-6">
         {side(m.a, m.kindA, 'left', m.countA)}
-        <span className={cx('font-mono text-[11px] text-ff-muted', size === 'lg' ? 'pt-12' : 'pt-10')}>vs</span>
+        <span className={cx('font-mono text-11 text-ff-muted', size === 'lg' ? 'pt-12' : 'pt-10')}>vs</span>
         {side(m.b, m.kindB, 'right', m.countB)}
       </div>
       <div className="mt-4 flex items-center gap-2">
@@ -203,7 +203,7 @@ export const MatchupScore = ({ m, size = 'lg' }: { m: MatchupHead; size?: 'lg' |
         <OddsBar p={m.p} height="h-2" />
         <WinShare text={winText(m, 1 - m.p)} right />
       </div>
-      <div className="mt-1 text-balance text-center text-[11.5px] text-ff-text2">
+      <div className="mt-1 text-balance text-center text-11.5 text-ff-text2">
         <Outlook m={m} />
       </div>
     </div>
@@ -212,8 +212,8 @@ export const MatchupScore = ({ m, size = 'lg' }: { m: MatchupHead; size?: 'lg' |
 
 /** "86% win": a side's chance, beside the bar. */
 const WinShare = ({ text, right }: { text: string; right?: boolean }) => (
-  <span className={cx('shrink-0 whitespace-nowrap text-[13px]', right && 'text-right')}>
-    <span className="num font-medium text-ff-text">{text}</span> <span className="font-mono text-[10.5px] text-ff-muted">win</span>
+  <span className={cx('shrink-0 whitespace-nowrap text-13', right && 'text-end')}>
+    <span className="num font-medium text-ff-text">{text}</span> <span className="font-mono text-10.5 text-ff-muted">win</span>
   </span>
 )
 
@@ -233,7 +233,7 @@ export const Outlook = ({ m }: { m: MatchupHead }) => {
   return (
     <>
       {m.close ? <span className="text-ff-warn">Close. </span> : null}
-      {mine ? "You're" : name} favored by {by}
+      {mine ? "You’re" : name} favored by {by}
     </>
   )
 }
@@ -264,7 +264,7 @@ export const SlotTable = ({ m, variant = 'full', empty, onPlayer }: { m: SlotSou
   // alone narrow. Fixed, so the rows do not shift at kickoff.
   const scoreW = rich ? (variant === 'full' ? 'w-[100px] lg:w-[136px] max-lg:[&_.ff-ws-of]:hidden' : 'w-[88px]') : 'w-[54px]'
   // The row's edge padding sits inside each player's cell, so his hover reaches the edge of the row and stops at the centre.
-  const edge = (side: 'left' | 'right') => (variant === 'sheet' ? (side === 'left' ? 'pl-4' : 'pr-4') : variant === 'dense' ? (side === 'left' ? 'pl-2' : 'pr-2') : side === 'left' ? 'pl-3' : 'pr-3')
+  const edge = (side: 'left' | 'right') => (variant === 'sheet' ? (side === 'left' ? 'ps-4' : 'pe-4') : variant === 'dense' ? (side === 'left' ? 'ps-2' : 'pe-2') : side === 'left' ? 'ps-3' : 'pe-3')
   const maxEdge = Math.max(4, ...m.rows.map((r) => Math.abs(r.edge)))
 
   // His box score under his name once his game has started.
@@ -274,14 +274,14 @@ export const SlotTable = ({ m, variant = 'full', empty, onPlayer }: { m: SlotSou
     const line = boxScore(w.line, data.players[id]?.pos ?? '').join(' · ') || (m.now.hasLines && w.kind === 'final' ? 'no stats' : '')
     if (!line) return null
     return (
-      <span title={line} className={cx('mt-0.5 block truncate', BOX_LINE, align === 'right' ? 'pr-[40px]' : 'pl-[40px]')}>
+      <span title={line} className={cx('mt-0.5 block truncate', BOX_LINE, align === 'right' ? 'pe-10' : 'ps-10')}>
         {line}
       </span>
     )
   }
   // Each player is a cell of his own: it lights on hover, wherever the pointer is on it, and a click anywhere on it opens him.
   const name = (id: string | null, i: number, align: 'left' | 'right') => {
-    if (!id) return <span className={cx('flex flex-1 items-center py-2 text-[12px] text-ff-neg', align === 'left' ? 'pr-2' : 'justify-end pl-2', edge(align))}>{empty?.(i, align === 'left' ? 'a' : 'b') ?? 'empty'}</span>
+    if (!id) return <span className={cx('flex flex-1 items-center py-2 text-12 text-ff-neg', align === 'left' ? 'pe-2' : 'justify-end ps-2', edge(align))}>{empty?.(i, align === 'left' ? 'a' : 'b') ?? 'empty'}</span>
     const p = data.players[id]
     const w = m.now?.of(id)
     const g = p?.team ? m.gameOf?.(p.team) : undefined
@@ -295,7 +295,7 @@ export const SlotTable = ({ m, variant = 'full', empty, onPlayer }: { m: SlotSou
           !onPlayer && 'ff-pn-host',
           // Hover is an overlay, so the live tint under it stays visible.
           'before:pointer-events-none before:absolute before:inset-0 before:transition-colors hover:before:bg-ff-accent/[0.07]',
-          align === 'left' ? 'pr-2' : 'pl-2',
+          align === 'left' ? 'pe-2' : 'ps-2',
           edge(align),
           variant === 'dense' ? 'py-1' : 'py-1.5',
           align === 'right' && 'items-end text-right',
@@ -329,13 +329,13 @@ export const SlotTable = ({ m, variant = 'full', empty, onPlayer }: { m: SlotSou
     )
   }
   const score = (id: string | null, sc: SlotRow['sa'], align: 'left' | 'right') => {
-    if (!id || !sc) return <span className="num text-[12.5px] text-ff-muted">–</span>
+    if (!id || !sc) return <span className="num text-12.5 text-ff-muted">–</span>
     const w = m.now?.of(id)
-    if (m.now && !w) return <span className="font-mono text-[10px] text-ff-muted">bye</span>
-    if (rich && w) return <WeekScore s={w} short={variant !== 'full'} align={align} className="text-[14px]" />
+    if (m.now && !w) return <span className="font-mono text-10 text-ff-muted">bye</span>
+    if (rich && w) return <WeekScore s={w} short={variant !== 'full'} align={align} className="text-14" />
     return (
       <span className={cx('inline-flex flex-col leading-tight', align === 'right' ? 'items-end' : 'items-start')}>
-        <Pts value={sc.value} kind={sc.kind} quiet className={cx('text-[13px]', sc.kind !== 'proj' && 'font-medium')} />
+        <Pts value={sc.value} kind={sc.kind} quiet className={cx('text-13', sc.kind !== 'proj' && 'font-medium')} />
         {/* The dashboard folds FINAL away: solid ink says it, and only a game on keeps its tag. */}
         {w && (variant !== 'dense' || sc.kind === 'live') && <ScoreState kind={sc.kind} clock={w.clock} className="mt-0.5" />}
       </span>
@@ -350,7 +350,7 @@ export const SlotTable = ({ m, variant = 'full', empty, onPlayer }: { m: SlotSou
             <span className="relative z-[1] flex flex-col items-center justify-center px-1 py-1.5" title={Math.abs(r.edge) < 0.05 ? `${r.slot}: even` : `${r.slot}: ${r.edge > 0 ? 'left' : 'right'} favored by ${fmt(Math.abs(r.edge))}`}>
               <span className="flex w-full items-center">
                 <span className={cx('flex shrink-0 justify-end', scoreW)}>{score(r.a, r.sa, 'right')}</span>
-                <span className={cx('shrink-0 text-center font-mono text-[9.5px] text-ff-muted', rich && variant === 'full' ? 'w-10' : 'w-8')}>{r.slot}</span>
+                <span className={cx('shrink-0 text-center font-mono text-9.5 text-ff-muted', rich && variant === 'full' ? 'w-10' : 'w-8')}>{r.slot}</span>
                 <span className={cx('flex shrink-0 justify-start', scoreW)}>{score(r.b, r.sb, 'left')}</span>
               </span>
               <span className="relative mt-1 block h-1 w-full bg-ff-sunken" aria-hidden>
@@ -380,28 +380,28 @@ export const Benches = ({ m, a, b, inset }: { m: Pick<MatchupRead, 'now'>; a: nu
     const at = (x: string) => m.now.of(x)?.value ?? per[x] ?? 0
     return { id, name: team?.name ?? '', ids: ids.sort((x, y) => at(y) - at(x)) }
   })
-  if (!sides.some((s) => s.ids.length)) return <p className={cx('py-2 text-[12px] text-ff-muted', inset ? 'px-4' : 'px-3')}>Nobody on either bench.</p>
+  if (!sides.some((s) => s.ids.length)) return <p className={cx('py-2 text-12 text-ff-muted', inset ? 'px-4' : 'px-3')}>Nobody on either bench.</p>
   return (
     <div className={cx('grid grid-cols-2 gap-x-4 py-2', inset ? 'px-4' : 'px-3')}>
       {sides.map((s) => (
         <div key={s.id} className="min-w-0">
-          <div className="mb-1 truncate font-mono text-[10.5px] text-ff-muted">{s.name}</div>
+          <div className="mb-1 truncate font-mono text-10.5 text-ff-muted">{s.name}</div>
           {s.ids.length ? (
             <ul className="divide-y divide-ff-line/60">
               {s.ids.map((id) => {
                 const w = m.now.of(id)
                 return (
-                  <li key={id} className="flex h-8 items-center gap-2 text-[12.5px]">
+                  <li key={id} className="flex h-8 items-center gap-2 text-12.5">
                     <span className="min-w-0 flex-1">
                       <PlayerName player={data.players[id]} id={id} size={18} className="max-sm:[&_.ff-pn-av]:!hidden" />
                     </span>
-                    {w ? <Pts value={w.value} kind={w.kind} quiet={false} className="shrink-0 text-[12.5px]" /> : <span className="shrink-0 font-mono text-[10px] text-ff-muted">bye</span>}
+                    {w ? <Pts value={w.value} kind={w.kind} quiet={false} className="shrink-0 text-12.5" /> : <span className="shrink-0 font-mono text-10 text-ff-muted">bye</span>}
                   </li>
                 )
               })}
             </ul>
           ) : (
-            <p className="text-[12px] text-ff-muted">Nobody on the bench.</p>
+            <p className="text-12 text-ff-muted">Nobody on the bench.</p>
           )}
         </div>
       ))}
@@ -444,27 +444,27 @@ export const Deciders = ({ m, limit = 6, inset }: { m: MatchupRead; limit?: numb
   const { data } = useFantasy()
   const xs = m.deciders.slice(0, limit)
   const px = inset === 'sheet' ? 'px-4' : 'px-3'
-  if (!xs.length) return <p className={cx(px, 'py-3 text-[12px] text-ff-muted')}>All games are final.</p>
+  if (!xs.length) return <p className={cx(px, 'py-3 text-12 text-ff-muted')}>All games are final.</p>
   return (
     <ul>
       {xs.map((x) => (
         <li key={x.id} className={cx('flex items-center gap-2 border-b border-ff-line/60 py-1.5 last:border-0', px)}>
           <span className="min-w-0 flex-1">
-            <PlayerName player={data.players[x.id]} id={x.id} size={22} sub={<TeamName id={x.owner} avatar={false} plain className="text-[11px]" />} />
+            <PlayerName player={data.players[x.id]} id={x.id} size={22} sub={<TeamName id={x.owner} avatar={false} plain className="text-11" />} />
           </span>
-          <span className="text-right text-[11.5px] leading-tight">
+          <span className="text-end text-11.5 leading-tight">
             {x.live != null && m.now.of(x.id) ? (
               <WeekScore s={m.now.of(x.id)!} short />
             ) : (
               <>
                 <Pts value={x.proj} kind="proj" />
-                <span className="block font-mono text-[10px] text-ff-muted">
+                <span className="block font-mono text-10 text-ff-muted">
                   {fmt(x.low, 0)}–{fmt(x.high, 0)}
                 </span>
               </>
             )}
           </span>
-          <span className="num w-10 text-right text-[12.5px] text-ff-text" title="How far his game can move the win odds">
+          <span className="num w-10 text-end text-12.5 text-ff-text" title="How far his game can move the win odds">
             ±{((x.swing / 2) * 100).toFixed(0)}
           </span>
         </li>

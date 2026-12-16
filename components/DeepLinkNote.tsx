@@ -9,12 +9,12 @@ const DeepLinkNote = ({ text, onDismiss }: { text: string; onDismiss: () => void
   }, [text, onDismiss])
   return (
     <div className="ff ff-frozen-out pointer-events-none fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+16px)] z-[80] flex justify-center px-3 md:bottom-5">
-      <div role="status" className="ff-fade-in pointer-events-auto flex max-w-[460px] items-start gap-2.5 border border-ff-line2 bg-ff-panel py-2.5 pl-3 pr-1.5 shadow-[0_12px_32px_-12px_rgb(0_0_0/0.45)]">
+      <div role="status" className="ff-fade-in pointer-events-auto flex max-w-[460px] items-start gap-2.5 border border-ff-line2 bg-ff-panel py-2.5 ps-3 pe-1.5 shadow-[0_12px_32px_-12px_rgb(0_0_0/0.45)]">
         <span className="mt-0.5">
           <Crown size={16} outline />
         </span>
-        <p className="min-w-0 flex-1 text-[13px] leading-snug text-ff-text2">{text}</p>
-        <button type="button" onClick={onDismiss} className="h-ctl-md shrink-0 px-2.5 font-mono text-[11px] uppercase tracking-[0.08em] text-ff-muted hover:bg-ff-raised hover:text-ff-text">
+        <p className="min-w-0 flex-1 text-13 leading-snug text-ff-text2">{text}</p>
+        <button type="button" onClick={onDismiss} className="h-ctl-md shrink-0 px-2.5 font-mono text-11 uppercase tracking-[0.08em] text-ff-muted hover:bg-ff-raised hover:text-ff-text">
           Got it
         </button>
       </div>

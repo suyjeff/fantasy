@@ -2,16 +2,30 @@ import React from 'react'
 import type { SlateGame, SlatePlayer } from '../lib/slate'
 import { useFantasy } from './FantasyContext'
 import PlayerName from './PlayerName'
-import { SheetBody, SheetClose, SheetContent, SheetEyebrow, SheetHeader, SheetSection, useSheet } from './Sheet'
+import {
+  SheetBody,
+  SheetClose,
+  SheetContent,
+  SheetEyebrow,
+  SheetHeader,
+  SheetSection,
+  useSheet,
+  BOX_LINE,
+  Chip,
+  Img,
+  ScoreState,
+  WeekScore,
+  cx,
+  fmt,
+  Callout,
+  ChevronIcon,
+} from './ds'
 import { ManagerTag, RangeBar, dayOf, pts } from './slateBits'
-import { BOX_LINE, Chip, Img, ScoreState, WeekScore, cx, fmt } from './ui'
 import { BIGGEST_GAME } from '../lib/labels'
 import { useSlate } from './useSlate'
 import { boxScore, type WeekNow, useWeekNow } from './useWeekNow'
 import { useBroadcasts } from './useBroadcasts'
 import { teamColor, teamLogo } from '../lib/nfl'
-import { Callout } from './Callout'
-import { ChevronIcon } from './icons'
 
 /** One league starter in the game: who has him, what he projects or scored, his range and what rides on him. */
 const Row = ({ p, max, me, opp, now, head }: { p: SlatePlayer; max: number; me: number | null; opp: number | null; now: WeekNow; /** The state the sheet's header shows for the game. */ head: 'live' | 'final' | null }) => {
@@ -23,15 +37,15 @@ const Row = ({ p, max, me, opp, now, head }: { p: SlatePlayer; max: number; me: 
       <span className="min-w-0">
         <PlayerName player={data.players[p.id]} id={p.id} size={22} sub={<ManagerTag id={p.owner} me={me} opp={opp} />} />
         {/* What he has done, once his game is on: the box score, on the name's edge. */}
-        {box && <span className={cx('mt-0.5 block truncate pl-[30px]', BOX_LINE)} title={box}>{box}</span>}
+        {box && <span className={cx('mt-0.5 block truncate ps-[30px]', BOX_LINE)} title={box}>{box}</span>}
       </span>
       {/* The game's state is said once, in the header; a row whose own read differs (the live feed ahead of or behind
           the slate) keeps its mark. */}
-      <WeekScore s={w} short state={w.kind !== head} pre={`${fmt(p.low, 0)}–${fmt(p.high, 0)}`} className="text-[13px]" />
+      <WeekScore s={w} short state={w.kind !== head} pre={`${fmt(p.low, 0)}–${fmt(p.high, 0)}`} className="text-13" />
       {/* Narrower on a small phone, so the name keeps room beside the score. */}
       <span className="flex w-[92px] flex-col items-end gap-0.5 max-[399px]:w-16">
         <RangeBar p={p} max={max} />
-        <span className="num text-[10.5px] text-ff-text2" title={p.realized != null ? "What his game did to his team's win odds" : "How far his game can move his team's win odds"}>
+        <span className="num text-10.5 text-ff-text2" title={p.realized != null ? "What his game did to his team’s win odds" : "How far his game can move his team’s win odds"}>
           {p.realized != null ? pts(p.realized, true) : `±${pts(p.swing / 2)}`}%
         </span>
       </span>
@@ -102,15 +116,15 @@ const GameSheet = ({ gameKey }: { gameKey: string }) => {
           <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3 px-4 pb-4">
             {[g.away, g.home].map((t, i) => (
               <React.Fragment key={t}>
-                {i === 1 && <span className="font-mono text-[12px] text-ff-muted">@</span>}
-                <span className={cx('flex min-w-0 items-center gap-2.5', i === 1 && 'flex-row-reverse text-right')}>
+                {i === 1 && <span className="font-mono text-12 text-ff-muted">@</span>}
+                <span className={cx('flex min-w-0 items-center gap-2.5', i === 1 && 'flex-row-reverse text-end')}>
                   <Img bare src={teamLogo(t)} alt="" size={40} />
                   <span className="min-w-0 leading-tight">
-                    <span className="block font-mono text-[20px] font-semibold tracking-[-0.01em] text-ff-text">{t}</span>
+                    <span className="block font-mono text-20 font-semibold tracking-[-0.01em] text-ff-text">{t}</span>
                     {played ? (
-                      <span className="num block text-[15px] text-ff-text">{i === 0 ? board!.us : board!.them}</span>
+                      <span className="num block text-15 text-ff-text">{i === 0 ? board!.us : board!.them}</span>
                     ) : (
-                      <span className="num block text-[11px] text-ff-muted" title={`Projected, from ${source}`}>
+                      <span className="num block text-11 text-ff-muted" title={`Projected, from ${source}`}>
                         {total(i === 0 ? g.totals.away : g.totals.home)} proj
                       </span>
                     )}
@@ -122,18 +136,18 @@ const GameSheet = ({ gameKey }: { gameKey: string }) => {
 
           <SheetBody>
             {!g.final && forMe ? (
-              <p className="border-t border-ff-line px-4 py-3 text-[12.5px] leading-[1.5] text-ff-text2">
+              <p className="border-t border-ff-line px-4 py-3 text-12.5 leading-[1.5] text-ff-text2">
                 This game can move your win odds <span className="num text-ff-text">±{pts(forMe.swing / 2)}%</span>.
               </p>
             ) : null}
 
             {g.players.length === 0 ? (
-              <p className="border-t border-ff-line px-4 py-3 text-[12.5px] text-ff-muted">No one in this league starts a player in this game.</p>
+              <p className="border-t border-ff-line px-4 py-3 text-12.5 text-ff-muted">No one in this league starts a player in this game.</p>
             ) : (
               [g.away, g.home].map((team) =>
                 side(team).length ? (
                   <SheetSection key={team} title={team} aside={`${side(team).length} ${side(team).length === 1 ? 'starter' : 'starters'}`}>
-                    <ul className="divide-y divide-ff-line/60 border-l-2 pl-2.5" style={{ borderLeftColor: teamColor(team) }}>
+                    <ul className="divide-y divide-ff-line/60 border-s-2 ps-2.5" style={{ borderLeftColor: teamColor(team) }}>
                       {side(team).map((p) => (
                         <Row key={p.id} p={p} max={max} me={me} opp={opp} now={now} head={g.final ? 'final' : g.live ? 'live' : null} />
                       ))}
@@ -145,14 +159,14 @@ const GameSheet = ({ gameKey }: { gameKey: string }) => {
           </SheetBody>
 
           <footer className="flex shrink-0 items-center justify-between gap-3 border-t border-ff-line px-4 py-2.5">
-            <span className="min-w-0 truncate text-[11.5px] text-ff-muted">Bars show each starter&apos;s likely range.</span>
+            <span className="min-w-0 truncate text-11.5 text-ff-muted">Bars show each starter&apos;s likely range.</span>
             <button
               type="button"
               onClick={() => {
                 close()
                 go('slate', 'week')
               }}
-              className="inline-flex shrink-0 items-center gap-1 font-mono text-[11px] text-ff-text2 hover:text-ff-text"
+              className="inline-flex shrink-0 items-center gap-1 font-mono text-11 text-ff-text2 hover:text-ff-text"
             >
               Your week
               <ChevronIcon dir="right" size={10} />

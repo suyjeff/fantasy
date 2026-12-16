@@ -25,17 +25,14 @@ import {
 } from '../lib/tradeShare'
 import { useFantasy } from './FantasyContext'
 import { copyText, save } from './RevealShare'
-import { useModal } from './Sheet'
+import { useModal, CLOSE, Glyph, Avatar, Button, Segmented, cx, usePhone, HapticSwitch, IconButton } from './ds'
 import { postCard, toBlob } from './shareCards'
-import SwipeSheet, { type SwipeSheetHandle } from './SwipeSheet'
+import SwipeSheet, { type SwipeSheetHandle } from './ds/SwipeSheet'
 import { useDealRead } from './dealRead'
-import { CLOSE, Glyph } from './icons'
 import { useLeverages, useTradeSides } from './TradeCard'
 import { cardSources, drawTradeCard, FORMATS, loadCardFonts, loadPictures, paletteOf, picturesReady, renderTradeCard, type CardFormat, type CardTheme } from './tradeShareCard'
-import { Avatar, Button, Segmented, cx, usePhone } from './ui'
 import { haptic } from '../lib/haptics'
 import { feedback } from '../lib/feedback'
-import { HapticSwitch } from './HapticSwitch'
 
 // Sharing a trade: a Share button on every place a trade shows (a suggested card, the builder, a Compare column) opens
 // this sheet. It shows the card as it will be sent and the few choices that shape it: who it is for, which figures go
@@ -121,21 +118,21 @@ const Switch = ({ label, detail, checked, disabled, onChange, value }: { label: 
           on ? 'border-ff-accent bg-ff-accent/15' : disabled ? 'border-dashed border-ff-line2 bg-transparent' : 'border-ff-line2 bg-ff-sunken',
         )}
       >
-        <span className={cx('absolute left-[2px] top-[2px] h-3 w-3 transition-[transform,background-color] duration-ff-reveal ease-ff-out motion-reduce:transition-colors', on ? 'translate-x-[14px] bg-ff-accent' : disabled ? 'bg-ff-line2' : 'bg-ff-muted')} />
+        <span className={cx('absolute left-0.5 top-0.5 size-3 transition-[transform,background-color] duration-ff-reveal ease-ff-out motion-reduce:transition-colors', on ? 'translate-x-3.5 bg-ff-accent' : disabled ? 'bg-ff-line2' : 'bg-ff-muted')} />
       </span>
       <span className="min-w-0 flex-1 leading-tight">
         <span className="flex items-baseline justify-between gap-2">
-          <span id={`${id}-l`} className={cx('text-[13px]', disabled ? 'text-ff-text2' : 'text-ff-text')}>
+          <span id={`${id}-l`} className={cx('text-13', disabled ? 'text-ff-text2' : 'text-ff-text')}>
             {label}
           </span>
           {value != null && (
-            <span id={`${id}-v`} className={cx('num shrink-0 whitespace-nowrap text-[12px]', on ? 'text-ff-pos' : 'text-ff-muted')}>
+            <span id={`${id}-v`} className={cx('num shrink-0 whitespace-nowrap text-12', on ? 'text-ff-pos' : 'text-ff-muted')}>
               {value}
             </span>
           )}
         </span>
         {detail && (
-          <span id={`${id}-d`} className="mt-0.5 block font-mono text-[10.5px] leading-snug text-ff-muted">
+          <span id={`${id}-d`} className="mt-0.5 block font-mono text-10.5 leading-snug text-ff-muted">
             {detail}
           </span>
         )}
@@ -150,7 +147,7 @@ const Section = ({ title, children, aside }: { title: string; children: ReactNod
   <section className="border-t border-ff-line px-4 py-3 first:border-t-0">
     <div className="mb-1.5 flex items-baseline justify-between gap-2">
       <h3 className="ff-label">{title}</h3>
-      {aside && <span className="font-mono text-[10.5px] text-ff-muted">{aside}</span>}
+      {aside && <span className="font-mono text-10.5 text-ff-muted">{aside}</span>}
     </div>
     {children}
   </section>
@@ -430,7 +427,7 @@ const SharePanel = ({ deal, onClose, titleId, phone }: { deal: Deal; onClose: ()
         onChange={setFormat}
         options={(Object.keys(FORMATS) as CardFormat[]).map((f) => ({ key: f, label: FORMATS[f].label, title: FORMATS[f].hint }))}
       />
-      <span className="min-w-0 truncate font-mono text-[10.5px] text-ff-muted">{fmtLabel.hint}</span>
+      <span className="min-w-0 truncate font-mono text-10.5 text-ff-muted">{fmtLabel.hint}</span>
     </div>
   )
   // On a phone the preview stays pinned above the choices as they scroll, so every change shows where it lands; on a
@@ -454,7 +451,7 @@ const SharePanel = ({ deal, onClose, titleId, phone }: { deal: Deal; onClose: ()
           className={cx('relative block border border-ff-line2 bg-ff-panel shadow-[0_10px_30px_-14px_rgb(0_0_0/0.5)]', (!drawn || !box) && 'invisible')}
           style={{ width: Math.floor(fmtLabel.w * fitScale), height: Math.floor(fmtLabel.h * fitScale) }}
         />
-        {!card && <span className="absolute inset-0 flex items-center justify-center text-[12.5px] text-ff-muted">Add players to see the card</span>}
+        {!card && <span className="absolute inset-0 flex items-center justify-center text-12.5 text-ff-muted">Add players to see the card</span>}
       </div>
       {!phone && sizePicker}
     </div>
@@ -483,19 +480,19 @@ const SharePanel = ({ deal, onClose, titleId, phone }: { deal: Deal; onClose: ()
                 {o.t != null ? (
                   <Avatar src={o.avatar} name={name(o.t)} size={20} />
                 ) : (
-                  <span aria-hidden className="flex h-5 w-5 shrink-0 items-center justify-center border border-ff-line2 font-mono text-[10px] text-ff-muted">
+                  <span aria-hidden className="flex size-5 shrink-0 items-center justify-center border border-ff-line2 font-mono text-10 text-ff-muted">
                     L
                   </span>
                 )}
                 <span className="min-w-0 flex-1 leading-tight">
-                  <span id={`${oid}-l`} className="block break-words text-[13px] text-ff-text">
+                  <span id={`${oid}-l`} className="block break-words text-13 text-ff-text">
                     {o.label}
                   </span>
-                  <span id={`${oid}-d`} className="mt-0.5 block font-mono text-[10.5px] leading-snug text-ff-muted">
+                  <span id={`${oid}-d`} className="mt-0.5 block font-mono text-10.5 leading-snug text-ff-muted">
                     {o.sub}
                   </span>
                 </span>
-                <span aria-hidden className={cx('flex h-4 w-4 shrink-0 items-center justify-center', on ? 'text-ff-accent' : 'invisible')}>
+                <span aria-hidden className={cx('flex size-4 shrink-0 items-center justify-center', on ? 'text-ff-accent' : 'invisible')}>
                   <Glyph d={TICK} />
                 </span>
                 <HapticSwitch when={!on} />
@@ -505,9 +502,9 @@ const SharePanel = ({ deal, onClose, titleId, phone }: { deal: Deal; onClose: ()
         </div>
       </Section>
       <Section title="On the card">
-        {!facts && <p className="py-1 text-[12.5px] text-ff-muted">Calculating…</p>}
+        {!facts && <p className="py-1 text-12.5 text-ff-muted">Calculating…</p>}
         {facts && audience.kind === 'pitch' && !shown.length && (
-          <p className="mb-1.5 border-l-2 border-ff-warn bg-ff-warn/[0.08] px-2.5 py-1.5 text-[12px] leading-snug text-ff-text2">
+          <p className="mb-1.5 border-s-2 border-ff-warn bg-ff-warn/[0.08] px-2.5 py-1.5 text-12 leading-snug text-ff-text2">
             Nothing here helps {name(audience.to)} by the numbers, so the card shows just the trade.
           </p>
         )}
@@ -540,7 +537,7 @@ const SharePanel = ({ deal, onClose, titleId, phone }: { deal: Deal; onClose: ()
             />
           )
         })}
-        {audience.kind === 'pitch' && <p className="mt-1.5 text-[11.5px] leading-snug text-ff-muted">Your own gain, your ask and the odds they say yes never go on the card.</p>}
+        {audience.kind === 'pitch' && <p className="mt-1.5 text-11.5 leading-snug text-ff-muted">Your own gain, your ask and the odds they say yes never go on the card.</p>}
       </Section>
       <Section title="Details">
         <Switch
@@ -558,11 +555,11 @@ const SharePanel = ({ deal, onClose, titleId, phone }: { deal: Deal; onClose: ()
         />
         <div className="pt-2">
           <div className="mb-1 flex items-baseline justify-between">
-            <label htmlFor={`${titleId}-note`} className="text-[13px] text-ff-text">
+            <label htmlFor={`${titleId}-note`} className="text-13 text-ff-text">
               Note <span className="text-ff-muted">(optional)</span>
             </label>
             {/* Read with the field, not announced at every key: the field itself stops at the limit. */}
-            <span id={`${titleId}-note-n`} className={cx('num text-[10.5px]', note.length >= NOTE_MAX ? 'text-ff-warn' : 'text-ff-muted')}>
+            <span id={`${titleId}-note-n`} className={cx('num text-10.5', note.length >= NOTE_MAX ? 'text-ff-warn' : 'text-ff-muted')}>
               {note.length}/{NOTE_MAX}
               <span className="sr-only"> characters</span>
             </span>
@@ -575,10 +572,10 @@ const SharePanel = ({ deal, onClose, titleId, phone }: { deal: Deal; onClose: ()
             onChange={(e) => setNote(e.target.value)}
             aria-describedby={noteCut && note ? `${titleId}-note-n ${titleId}-note-cut` : `${titleId}-note-n`}
             placeholder={audience.kind === 'pitch' ? 'Open to tweaks. Let me know!' : 'Thoughts on this one?'}
-            className="h-ctl-lg w-full border border-ff-line bg-ff-sunken px-2.5 text-[13px] text-ff-text max-md:text-[16px] placeholder:text-ff-muted focus:border-ff-accent focus:outline-none"
+            className="h-ctl-lg w-full border border-ff-line bg-ff-sunken px-2.5 text-13 text-ff-text max-md:text-16 placeholder:text-ff-muted focus:border-ff-accent focus:outline-none"
           />
           {noteCut && note && (
-            <p id={`${titleId}-note-cut`} className="mt-1 font-mono text-[10.5px] leading-snug text-ff-muted">
+            <p id={`${titleId}-note-cut`} className="mt-1 font-mono text-10.5 leading-snug text-ff-muted">
               Too long for the {fmtLabel.label} card, so it’s cut short there.{worker ? ' It’s whole on the link.' : ''}
             </p>
           )}
@@ -620,18 +617,18 @@ const SharePanel = ({ deal, onClose, titleId, phone }: { deal: Deal; onClose: ()
   const actions = (
     <div className="border-t border-ff-line bg-ff-panel px-4 py-2.5">
       {shown_ && (
-        <div className="mb-2 flex h-ctl-lg items-center border border-ff-line bg-ff-sunken pl-2.5 font-mono text-[11.5px] text-ff-text2">
+        <div className="mb-2 flex h-ctl-lg items-center border border-ff-line bg-ff-sunken ps-2.5 font-mono text-11.5 text-ff-text2">
           <span className="min-w-0 flex-1 truncate" title={curLink!.url!}>
             {shown_}
           </span>
-          <button type="button" onClick={() => copyText(curLink!.url!).then((ok) => say(ok ? { tone: 'ok', text: 'Link copied' } : { tone: 'bad', text: 'Could not copy. Select the link and copy it.' }))} className="h-full shrink-0 border-l border-ff-line px-3 uppercase tracking-[0.08em] text-ff-accent transition-colors hover:bg-ff-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ff-accent/50">
+          <button type="button" onClick={() => copyText(curLink!.url!).then((ok) => say(ok ? { tone: 'ok', text: 'Link copied' } : { tone: 'bad', text: 'Could not copy. Select the link and copy it.' }))} className="h-full shrink-0 border-s border-ff-line px-3 uppercase tracking-[0.08em] text-ff-accent transition-colors hover:bg-ff-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ff-accent/50">
             Copy
           </button>
         </div>
       )}
       {/* What a press did, and what the link does once it is ready: over the buttons, so a line arriving grows the bar
           upward and never moves them, and no room is held under them for a line that may never come. */}
-      <p role="status" aria-live="polite" className={cx('mb-2 font-mono text-[11px] leading-snug empty:mb-0', status && status.tone !== 'ok' ? 'text-ff-neg' : 'text-ff-muted')}>
+      <p role="status" aria-live="polite" className={cx('mb-2 font-mono text-11 leading-snug empty:mb-0', status && status.tone !== 'ok' ? 'text-ff-neg' : 'text-ff-muted')}>
         {status?.text ?? (worker ? (curLink?.state === 'ready' ? 'The link shows the wide card in a message and opens the trade in the app.' : curLink?.state === 'blocked' ? curLink.reason : curLink?.state === 'failed' ? LINK_FAILED : '') : '')}
       </p>
       {/* One button per way out, and no two doing the same: where the image cannot be copied, downloading it is the
@@ -649,13 +646,13 @@ const SharePanel = ({ deal, onClose, titleId, phone }: { deal: Deal; onClose: ()
   )
 
   const head = (
-    <header className="flex h-14 shrink-0 items-center gap-2.5 border-b border-ff-line pl-4 pr-1.5">
-      <h2 id={titleId} className="min-w-0 flex-1 truncate text-[15px] font-medium text-ff-text">
+    <header className="flex h-14 shrink-0 items-center gap-2.5 border-b border-ff-line ps-4 pe-1.5">
+      <h2 id={titleId} className="min-w-0 flex-1 truncate text-15 font-medium text-ff-text">
         Share trade
       </h2>
-      <button type="button" onClick={onClose} aria-label="Close (Esc)" title="Close (Esc)" className="transition-colors flex size-ctl-md shrink-0 items-center justify-center text-ff-text2 hover:bg-ff-raised hover:text-ff-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ff-accent/50 max-md:h-11 max-md:w-11">
+      <IconButton tone="ink" onClick={onClose} label="Close (Esc)" className="max-md:size-11">
         <Glyph d={CLOSE} />
-      </button>
+      </IconButton>
     </header>
   )
 
@@ -674,7 +671,7 @@ const SharePanel = ({ deal, onClose, titleId, phone }: { deal: Deal; onClose: ()
     <>
       {head}
       <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_340px]">
-        <div className="flex min-h-0 flex-col border-r border-ff-line bg-ff-bg">{preview}</div>
+        <div className="flex min-h-0 flex-col border-e border-ff-line bg-ff-bg">{preview}</div>
         <div className="flex min-h-0 flex-col">
           <div className="ff-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain">{controls}</div>
           {actions}
@@ -722,7 +719,7 @@ export const TradeShareSheet = ({ deal, onClose }: { deal: Deal; onClose: () => 
           aria-modal="true"
           aria-labelledby={titleId}
           tabIndex={-1}
-          className="ff-fade-in relative flex h-full max-h-[820px] w-full max-w-[1120px] flex-col border border-ff-line2 bg-ff-panel shadow-[0_24px_80px_-12px_rgba(0,0,0,0.5)] outline-none"
+          className="ff-fade-in relative flex max-h-[820px] size-full max-w-[1120px] flex-col border border-ff-line2 bg-ff-panel shadow-[0_24px_80px_-12px_rgba(0,0,0,0.5)] outline-none"
         >
           {body}
         </div>

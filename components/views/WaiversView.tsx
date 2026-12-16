@@ -24,10 +24,33 @@ import { contextReasons } from '../ContextNotes'
 import { useFantasy } from '../FantasyContext'
 import WaiverMoves from './WaiverMoves'
 import FreeAgentBrowser from './FreeAgentBrowser'
-import { Footnote } from '../Footnote'
+import {
+  Footnote,
+  CenterMeter,
+  Empty,
+  N,
+  Num,
+  PageHeader,
+  Panel,
+  Reasons,
+  Segmented,
+  Stat,
+  StatGrid,
+  Table,
+  TabSection,
+  Tabs,
+  usePhone,
+  usePhoneCap,
+  cx,
+  fmt,
+  fmtSigned,
+  pct,
+  type Column,
+  type PageChange,
+  type Reason,
+} from '../ds'
 import { useStatLines } from '../useStatLines'
 import PlayerName from '../PlayerName'
-import { CenterMeter, Empty, N, Num, PageHeader, Panel, Reasons, Segmented, Stat, StatGrid, Table, TabSection, Tabs, usePhone, usePhoneCap, cx, fmt, fmtSigned, pct, type Column, type PageChange, type Reason } from '../ui'
 
 // Moves: what to do, grouped. Free agents: everyone you can add, to browse. Streamers: this week's matchups at the
 // positions you churn. The old "All adds" page (#waivers/adds) is the free-agent browser now.
@@ -63,7 +86,7 @@ const TotalCell = ({ t, low }: { t: TeamTotal | null; low?: boolean }) =>
       <span className={cx(low ? (t.pts <= 19 ? 'text-ff-pos' : t.pts >= 26 ? 'text-ff-neg' : '') : t.pts >= 26 ? 'text-ff-pos' : t.pts <= 19 ? 'text-ff-neg' : '')}>
         {fmt(t.pts)}
       </span>
-      {t.source === 'market' && <span className="ml-0.5 text-[9px] text-ff-accent">m</span>}
+      {t.source === 'market' && <span className="ms-0.5 text-9 text-ff-accent">m</span>}
     </span>
   ) : (
     <span className="text-ff-muted">–</span>
@@ -200,7 +223,7 @@ const WaiversView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysi
       label: 'Player',
       sticky: true,
       sort: (r) => players[r.id]?.name ?? r.id,
-      render: (r) => <PlayerName id={r.id} player={players[r.id]} size={24} sub={<span className="font-mono text-[10px]">{r.opp ? `${r.home === false ? '@' : 'vs'} ${r.opp}` : 'BYE'}</span>} />,
+      render: (r) => <PlayerName id={r.id} player={players[r.id]} size={24} sub={<span className="font-mono text-10">{r.opp ? `${r.home === false ? '@' : 'vs'} ${r.opp}` : 'BYE'}</span>} />,
     },
     {
       key: 'proj',
@@ -271,7 +294,7 @@ const WaiversView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysi
                 key={w.week}
                 title={`Wk ${w.week}: ${w.opp ?? 'bye'} · proj ${fmt(w.proj)}`}
                 className={cx(
-                  'inline-flex w-[52px] flex-col items-center border px-1 py-0.5 font-mono text-[10px] leading-tight',
+                  'inline-flex w-[52px] flex-col items-center border px-1 py-0.5 font-mono text-10 leading-tight',
                   w.week === week ? 'border-ff-accent/60' : 'border-ff-line',
                   t === 'easy' ? 'bg-ff-pos/10' : t === 'tough' ? 'bg-ff-neg/10' : '',
                 )}
@@ -314,12 +337,12 @@ const WaiversView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysi
       />
       <div className="ff-page-body ff-stack">
         {poNote && (
-          <section aria-label="Playoffs" className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 border border-ff-line bg-ff-panel px-3 py-2.5 text-[12.5px] leading-snug">
+          <section aria-label="Playoffs" className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 border border-ff-line bg-ff-panel px-3 py-2.5 text-12.5 leading-snug">
             <h2 className="font-medium text-ff-text">{poNote.title}</h2>
             <p className="min-w-0 text-ff-text2">{poNote.body}</p>
           </section>
         )}
-        {!me && <Empty title="You're not in this league">Pick one of your leagues from the menu.</Empty>}
+        {!me && <Empty title="You’re not in this league">Pick one of your leagues from the menu.</Empty>}
 
         {me && (
           <TabSection id="moves" active={tab === 'moves'}>
@@ -354,7 +377,7 @@ const WaiversView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysi
                 />
               )}
             </div>
-              <p className="text-[12px] leading-snug text-ff-muted md:max-w-[440px] md:text-right">
+              <p className="text-12 leading-snug text-ff-muted md:max-w-[440px] md:text-end">
                 One-week pickups chosen on matchup. For backs and receivers, see{' '}
                 {/* Underlined at rest: in a sentence the accent alone sits too close to the text around it (1.4.1). */}
                 <button type="button" onClick={() => onSub('available')} className="text-ff-accent underline decoration-ff-accent/50 underline-offset-2 hover:decoration-current">
@@ -385,7 +408,7 @@ const WaiversView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysi
                         // Who, then how far past yours: one line, the name first because it is what you act on.
                         <>
                           {players[picks.week.id]?.name}
-                          {picks.week.vsMine != null && <span className={cx('num ml-1', picks.week.vsMine >= 0.05 ? 'text-ff-pos' : picks.week.vsMine <= -0.05 ? 'text-ff-neg' : 'text-ff-text2')}>{fmtSigned(picks.week.vsMine, 1)}</span>}
+                          {picks.week.vsMine != null && <span className={cx('num ms-1', picks.week.vsMine >= 0.05 ? 'text-ff-pos' : picks.week.vsMine <= -0.05 ? 'text-ff-neg' : 'text-ff-text2')}>{fmtSigned(picks.week.vsMine, 1)}</span>}
                         </>
                       ) : (
                         'no free agents projected'
@@ -417,7 +440,7 @@ const WaiversView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysi
                       }}
                     />
                   ) : (
-                    <div className="p-4 text-[13px] text-ff-muted">No free agent here has a week {week} projection.</div>
+                    <div className="p-4 text-13 text-ff-muted">No free agent here has a week {week} projection.</div>
                   )}
                 </Panel>
                 <Footnote label="What the columns mean">

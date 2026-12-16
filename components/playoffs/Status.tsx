@@ -2,7 +2,7 @@
 
 import type { TeamPlayoffs } from '../../lib/playoffMode'
 import { Crown } from '../RevealBanner'
-import { Stat, cx, odds } from '../ui'
+import { Stat, cx, odds } from '../ds'
 import { usePlayoffs, type Playoffs } from '../usePlayoffs'
 import { placeName } from './BracketBoard'
 

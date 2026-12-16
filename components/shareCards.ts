@@ -1,7 +1,7 @@
 import { CROWN_BAND, CROWN_NODES, CROWN_NODE_R, CROWN_PATH } from './RevealBanner'
 import { POOP_BODY, POOP_FACE } from './RevealArt'
 import { sharedUrl } from '../lib/sharedGrades'
-import { fmt } from './ui'
+import { fmt } from './ds'
 
 // The pictures the Power Rank reveal shares, drawn straight onto a canvas so they are the same on every device and
 // need no library: the full-ranking card (a download) and the 1200×630 link-preview card (RevealShare.tsx).

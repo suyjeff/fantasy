@@ -2,13 +2,10 @@ import React, { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef,
 import type { AsgmAction, AsgmMessage } from '../../lib/assistant'
 import { useFantasy } from '../FantasyContext'
 import { gotoTarget } from '../Shell'
-import { CLOSE, Glyph } from '../icons'
+import { CLOSE, Glyph, AddIcon, BuildIcon, ChevronIcon, GearIcon, HistoryIcon, OpenIcon, SendIcon, StopIcon, cx, reducedMotion, HapticSwitch } from '../ds'
 import { useTradeDock } from '../TradeDock'
-import { AddIcon, BuildIcon, ChevronIcon, GearIcon, HistoryIcon, OpenIcon, SendIcon, StopIcon } from '../icons'
-import { cx, reducedMotion } from '../ui'
 import { feedback } from '../../lib/feedback'
-import { HapticSwitch } from '../HapticSwitch'
-import { scrollPage } from '../scrollLock'
+import { scrollPage } from '../ds/scrollLock'
 import { AsgmBadge, AsgmName } from './AsgmButtons'
 import { AsgmCardView } from './AsgmCards'
 import AsgmHistory from './AsgmHistory'
@@ -73,17 +70,17 @@ const IconBtn = ({
 const Header = ({ variant, titleId, onClose, onDock, onExpand }: { variant: ChatVariant; titleId: string; onClose?: () => void; onDock?: () => void; onExpand?: () => void }) => {
   const s = useAsgm()
   return (
-    <header className={cx('relative flex shrink-0 items-center gap-2.5 pl-3 pr-1', variant === 'page' || variant === 'dock' ? 'h-11' : 'h-12')}>
+    <header className={cx('relative flex shrink-0 items-center gap-2.5 ps-3 pe-1', variant === 'page' || variant === 'dock' ? 'h-11' : 'h-12')}>
       {/* Under 360px the badge gives its room to the name, so the title is never cut. */}
       {variant !== 'page' && <AsgmBadge size={28} className="max-[359px]:hidden" />}
       {/* The page names itself in its own header; here the toolbar alone. Working is said once, in the work log. */}
       <div className="min-w-0 flex-1 leading-tight">
         {variant !== 'page' && (
           <>
-            <h2 id={titleId} className="truncate text-[14px] font-semibold tracking-[-0.005em] text-ff-text">
+            <h2 id={titleId} className="truncate text-14 font-semibold tracking-[-0.005em] text-ff-text">
               <AsgmName />
             </h2>
-            <p className="truncate font-mono text-[10.5px] text-ff-muted">{providerLine(s)}</p>
+            <p className="truncate font-mono text-10.5 text-ff-muted">{providerLine(s)}</p>
           </>
         )}
       </div>
@@ -112,7 +109,7 @@ const Header = ({ variant, titleId, onClose, onDock, onExpand }: { variant: Chat
         {onClose && <IconBtn d={CLOSE} label="Close Assistant GM" title="Close (Esc)" onClick={onClose} className="hover:!text-ff-text" />}
       </div>
       {/* The accent rule along the top, as the dock's minimized trades carry. */}
-      {(variant === 'float' || variant === 'dock') && <span aria-hidden className="absolute inset-x-0 -top-px h-[2px] bg-ff-accent" />}
+      {(variant === 'float' || variant === 'dock') && <span aria-hidden className="absolute inset-x-0 -top-px h-0.5 bg-ff-accent" />}
     </header>
   )
 }
@@ -136,18 +133,18 @@ const clock = (ms: number) => `${String(Math.floor(ms / 60000)).padStart(2, '0')
  *  a cross if it failed. Never motion alone. */
 const StepGlyph = ({ status }: { status: 'running' | 'done' | 'error' }) =>
   status === 'running' ? (
-    <span aria-hidden className="asgm-tick relative flex h-3 w-3 items-center justify-center">
-      <span className="h-2 w-2 border border-ff-accent" />
-      <span className="absolute h-1 w-1 bg-ff-accent" />
+    <span aria-hidden className="asgm-tick relative flex size-3 items-center justify-center">
+      <span className="size-2 border border-ff-accent" />
+      <span className="absolute size-1 bg-ff-accent" />
     </span>
   ) : status === 'done' ? (
-    <span aria-hidden className="flex h-3 w-3 items-center justify-center text-ff-pos">
+    <span aria-hidden className="flex size-3 items-center justify-center text-ff-pos">
       <svg width="12" height="12" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="square">
         <path d={CHECK} />
       </svg>
     </span>
   ) : (
-    <span aria-hidden className="flex h-3 w-3 items-center justify-center text-ff-muted">
+    <span aria-hidden className="flex size-3 items-center justify-center text-ff-muted">
       <Glyph d={CLOSE} size={11} />
     </span>
   )
@@ -174,13 +171,13 @@ const WorkLog = ({ m, live, fresh }: { m: Gm; live: boolean; fresh: boolean }) =
         aria-expanded={open}
         aria-controls={id}
         disabled={live}
-        className="asgm-wash-btn group flex h-ctl-md w-full items-center gap-2 pl-3 pr-2.5 text-left text-[12px] text-ff-text2 transition-colors enabled:hover:text-ff-text"
+        className="asgm-wash-btn group flex h-ctl-md w-full items-center gap-2 ps-3 pe-2.5 text-start text-12 text-ff-text2 transition-colors enabled:hover:text-ff-text"
       >
         {live ? (
           <span className="text-ff-accent">{writing ? 'Writing…' : 'Working…'}</span>
         ) : (
           <>
-            <ChevronIcon dir="right" size={9} open={open} className="-ml-0.5 text-ff-muted group-enabled:group-hover:text-ff-text2" />
+            <ChevronIcon dir="right" size={9} open={open} className="-ms-0.5 text-ff-muted group-enabled:group-hover:text-ff-text2" />
             <span>
               {m.error && m.error.code !== 'aborted' ? 'Stopped after ' : ''}
               {done} step{done === 1 ? '' : 's'}
@@ -194,30 +191,30 @@ const WorkLog = ({ m, live, fresh }: { m: Gm; live: boolean; fresh: boolean }) =
           ))}
         </span>
         {/* The clock, only while it works. Muted on the live wash, where it keeps 4.5:1. */}
-        {live && <span className="num ml-auto shrink-0 text-ff-muted">{clock(elapsed)}</span>}
+        {live && <span className="num ms-auto shrink-0 text-ff-muted">{clock(elapsed)}</span>}
       </button>
       <div className="asgm-fold" data-open={open}>
         <div>
           <ol id={id} className="pb-1.5" aria-label="Steps">
             {steps.map((s) => (
-              <li key={s.id} className={cx('asgm-step relative grid grid-cols-[12px_minmax(0,1fr)_auto] items-start gap-x-2.5 overflow-hidden py-[5px] pl-3 pr-2.5', s.status === 'running' && 'is-running', fresh && 'is-fresh')}>
+              <li key={s.id} className={cx('asgm-step relative grid grid-cols-[12px_minmax(0,1fr)_auto] items-start gap-x-2.5 overflow-hidden py-[5px] ps-3 pe-2.5', s.status === 'running' && 'is-running', fresh && 'is-fresh')}>
                 <span className="flex h-[18px] items-center">
                   <StepGlyph status={s.status} />
                 </span>
                 {/* Wrapped, never cut: a step's label and what it found (an error's reason included) are read whole. */}
-                <span className={cx('min-w-0 text-[12.5px] leading-[18px] [overflow-wrap:anywhere]', s.status === 'running' ? 'text-ff-text' : 'text-ff-text2')}>
+                <span className={cx('min-w-0 text-12.5 leading-18 [overflow-wrap:anywhere]', s.status === 'running' ? 'text-ff-text' : 'text-ff-text2')}>
                   {s.label}
                   <span className="sr-only">{s.status === 'running' ? ', running' : s.status === 'done' ? ', done' : ', stopped'}</span>
                 </span>
-                <span className={cx('asgm-detail max-w-[150px] text-right font-mono text-[10.5px] leading-[18px] [overflow-wrap:anywhere]', s.status === 'error' ? 'text-ff-muted' : 'text-ff-text2')}>{s.detail ?? ''}</span>
+                <span className={cx('asgm-detail max-w-[150px] text-end font-mono text-10.5 leading-18 [overflow-wrap:anywhere]', s.status === 'error' ? 'text-ff-muted' : 'text-ff-text2')}>{s.detail ?? ''}</span>
               </li>
             ))}
             {live && !steps.length && (
-              <li className="asgm-step is-running relative grid grid-cols-[12px_minmax(0,1fr)] items-start gap-x-2.5 overflow-hidden py-[5px] pl-3 pr-2.5">
+              <li className="asgm-step is-running relative grid grid-cols-[12px_minmax(0,1fr)] items-start gap-x-2.5 overflow-hidden py-[5px] ps-3 pe-2.5">
                 <span className="flex h-[18px] items-center">
                   <StepGlyph status="running" />
                 </span>
-                <span className="text-[12.5px] leading-[18px] text-ff-text">Reading the question</span>
+                <span className="text-12.5 leading-18 text-ff-text">Reading the question</span>
               </li>
             )}
           </ol>
@@ -260,9 +257,9 @@ const Line = ({ text, index }: { text: string; index: NameIndex | null }) => {
 const Answer = ({ text, live, index }: { text: string; live: boolean; index: NameIndex | null }) => {
   const bs = useMemo(() => blocks(text), [text])
   const caret = live ? <span aria-hidden className="asgm-caret" /> : null
-  if (!bs.length) return live ? <p className="text-[16px] leading-snug">{caret}</p> : null
+  if (!bs.length) return live ? <p className="text-16 leading-snug">{caret}</p> : null
   return (
-    <div className="space-y-2 text-[13.5px] leading-[1.55] text-ff-text2">
+    <div className="space-y-2 text-13.5 leading-[1.55] text-ff-text2">
       {bs.map((b, i) => {
         const last = i === bs.length - 1
         if (b.t === 'ul')
@@ -272,11 +269,11 @@ const Answer = ({ text, live, index }: { text: string; live: boolean; index: Nam
                 // A reason tagged with its direction ("+ …", "− …") wears its sign as the marker, in the tone it means.
                 const sign = /^([+−·])\s+([\s\S]*)$/.exec(it)
                 return (
-                  <li key={j} className="relative pl-4">
+                  <li key={j} className="relative ps-4">
                     {sign ? (
-                      <span className={cx('num absolute left-0 top-0 w-3 text-center font-medium', sign[1] === '+' ? 'text-ff-pos' : sign[1] === '−' ? 'text-ff-neg' : 'text-ff-muted')}>{sign[1]}</span>
+                      <span className={cx('num absolute start-0 top-0 w-3 text-center font-medium', sign[1] === '+' ? 'text-ff-pos' : sign[1] === '−' ? 'text-ff-neg' : 'text-ff-muted')}>{sign[1]}</span>
                     ) : (
-                      <span aria-hidden className="absolute left-[3px] top-[0.66em] h-[4px] w-[4px] bg-ff-accent/70" />
+                      <span aria-hidden className="absolute start-[3px] top-[0.66em] size-1 bg-ff-accent/70" />
                     )}
                     <Line text={sign ? sign[2] : it} index={index} />
                     {last && j === b.items.length - 1 && caret}
@@ -290,12 +287,12 @@ const Answer = ({ text, live, index }: { text: string; live: boolean; index: Nam
           <p
             key={i}
             className={cx(
-              call && 'pb-0.5 text-[16px] font-semibold leading-[1.35] tracking-[-0.012em] text-ff-text [text-wrap:pretty]',
-              b.label && 'text-[12.5px] leading-[1.5]',
+              call && 'pb-0.5 text-16 font-semibold leading-[1.35] tracking-[-0.012em] text-ff-text [text-wrap:pretty]',
+              b.label && 'text-12.5 leading-[1.5]',
             )}
           >
             {b.label && (
-              <span className={cx('ff-label mr-1.5 align-[1px]', /risk|caveat|watch/i.test(b.label) ? '!text-ff-warn' : '!text-ff-text2')}>
+              <span className={cx('ff-label me-1.5 align-[1px]', /risk|caveat|watch/i.test(b.label) ? '!text-ff-warn' : '!text-ff-text2')}>
                 {b.label}
                 <span className="sr-only">: </span>
               </span>
@@ -328,7 +325,7 @@ const ErrorNote = ({ m, onRetry }: { m: Gm; onRetry?: () => void }) => {
   const e = m.error!
   if (e.code === 'aborted')
     return (
-      <p className="flex items-center gap-2 font-mono text-[11px] text-ff-muted">
+      <p className="flex items-center gap-2 font-mono text-11 text-ff-muted">
         <span>Stopped.</span>
         {onRetry && (
           <button type="button" onClick={onRetry} className="ff-hit text-ff-text2 underline decoration-ff-muted/60 underline-offset-2 transition-colors hover:text-ff-text">
@@ -354,21 +351,21 @@ const ErrorNote = ({ m, onRetry }: { m: Gm; onRetry?: () => void }) => {
     // visit must not announce itself again.
     // A wash of the warning with its rule down the left, as the app marks a row that needs you; the mark and the title
     // say it, not the colour.
-    <div className="bg-ff-warn/[0.08] py-2.5 pl-3.5 pr-3 shadow-[inset_2px_0_0_rgb(var(--ff-warn))]">
-      <p className="flex items-center gap-1.5 text-[13px] font-semibold text-ff-text">
+    <div className="bg-ff-warn/[0.08] py-2.5 ps-3.5 pe-3 shadow-[inset_2px_0_0_rgb(var(--ff-warn))]">
+      <p className="flex items-center gap-1.5 text-13 font-semibold text-ff-text">
         <span aria-hidden className="font-mono text-ff-warn">!</span>
         {ERROR_TITLE[e.code] ?? ERROR_TITLE.provider}
       </p>
-      <p className="mt-0.5 text-[12.5px] leading-snug text-ff-text2">{body}</p>
+      <p className="mt-0.5 text-12.5 leading-snug text-ff-text2">{body}</p>
       {(needKey || (onRetry && e.code !== 'quota' && e.code !== 'budget')) && (
         <div className="mt-2.5 flex flex-wrap gap-2">
           {needKey && (
-            <button type="button" onClick={() => s.setSettings(true)} className="asgm-press h-ctl-md border border-transparent bg-ff-text px-3 text-[12.5px] font-medium text-ff-panel hover:bg-ff-text/85">
+            <button type="button" onClick={() => s.setSettings(true)} className="asgm-press h-ctl-md border border-transparent bg-ff-text px-3 text-12.5 font-medium text-ff-panel hover:bg-ff-text/85">
               {e.code === 'key' ? 'Check your key' : 'Add your own key'}
             </button>
           )}
           {onRetry && e.code !== 'quota' && e.code !== 'budget' && (
-            <button type="button" onClick={onRetry} className="asgm-press h-ctl-md border border-transparent bg-ff-text/[0.07] px-3 text-[12.5px] font-medium text-ff-text hover:bg-ff-text/[0.12]">
+            <button type="button" onClick={onRetry} className="asgm-press h-ctl-md border border-transparent bg-ff-text/[0.07] px-3 text-12.5 font-medium text-ff-text hover:bg-ff-text/[0.12]">
               Ask again
             </button>
           )}
@@ -410,7 +407,7 @@ const Actions = ({ actions, skipDeals, onGoto }: { actions: AsgmAction[]; skipDe
             key={i}
             type="button"
             onClick={() => run(a)}
-            className="asgm-press asgm-wash inline-flex h-ctl-sm max-w-full items-center gap-1.5 border border-transparent pl-2.5 pr-2 text-[12px] font-medium text-ff-text"
+            className="asgm-press asgm-wash inline-flex h-ctl-sm max-w-full items-center gap-1.5 border border-transparent ps-2.5 pe-2 text-12 font-medium text-ff-text"
           >
             <span className="truncate">{a.label}</span>
             <span aria-hidden className="flex text-ff-text2">
@@ -456,14 +453,14 @@ const GmMessageView = ({ m, last, index, onGoto }: { m: Gm; last: boolean; index
       {!live && <Actions actions={m.actions} skipDeals={deals} onGoto={onGoto} />}
       {m.error && <ErrorNote m={m} onRetry={retry} />}
       {!live && (m.text || m.error) && (
-        <footer className={cx('-ml-2 -mt-1 flex items-center gap-0.5 text-ff-muted', fresh && 'asgm-enter')}>
+        <footer className={cx('-ms-2 -mt-1 flex items-center gap-0.5 text-ff-muted', fresh && 'asgm-enter')}>
           {m.text && (
             <IconBtn d={copied ? CHECK : COPY} label={copied ? 'Copied' : 'Copy the answer'} onClick={copy} className={cx('!h-ctl-sm !w-ctl-sm', copied && '!text-ff-pos')} />
           )}
           {/* An error carries its own way on (Ask again, or the key), so the footer doesn't offer a second one. */}
           {retry && last && !m.error && <IconBtn d={RETRY} label="Ask again" onClick={retry} className="!h-ctl-sm !w-ctl-sm" />}
           {/* Which of your own key's models answered; the free model, a lookup and the mock say nothing here. */}
-          {m.provider && !/^(house|app|mock)\b/.test(m.provider) && <span className="ml-1.5 truncate font-mono text-[10px] text-ff-muted">{m.provider}</span>}
+          {m.provider && !/^(house|app|mock)\b/.test(m.provider) && <span className="ms-1.5 truncate font-mono text-10 text-ff-muted">{m.provider}</span>}
         </footer>
       )}
     </article>
@@ -475,10 +472,10 @@ const UserMessageView = ({ m }: { m: Extract<AsgmMessage, { role: 'user' }> }) =
   const [fresh] = useState(() => m.at >= VISIT && !landed.has(m.id))
   useEffect(() => void landed.add(m.id), [m.id])
   return (
-    <div className={cx('flex flex-col items-end gap-1 pl-8', fresh && 'asgm-enter')}>
-      <p className="max-w-full whitespace-pre-wrap bg-ff-accent/[0.1] px-3 py-2 text-[13.5px] leading-[1.45] text-ff-text [overflow-wrap:anywhere]">{m.text}</p>
+    <div className={cx('flex flex-col items-end gap-1 ps-8', fresh && 'asgm-enter')}>
+      <p className="max-w-full whitespace-pre-wrap bg-ff-accent/[0.1] px-3 py-2 text-13.5 leading-[1.45] text-ff-text [overflow-wrap:anywhere]">{m.text}</p>
       {m.context && (
-        <span className="max-w-full text-right text-[11px] text-ff-muted [overflow-wrap:anywhere]">About {m.context.label}</span>
+        <span className="max-w-full text-end text-11 text-ff-muted [overflow-wrap:anywhere]">About {m.context.label}</span>
       )}
     </div>
   )
@@ -499,7 +496,7 @@ const Welcome = ({ variant }: { variant: ChatVariant }) => {
         <span aria-hidden className="asgm-reg asgm-reg-br" />
         <div className="relative flex items-center gap-3.5">
           <AsgmBadge size={40} className="asgm-enter" />
-          <p className="asgm-enter min-w-0 text-[15px] font-semibold leading-snug tracking-[-0.01em] text-ff-text [text-wrap:pretty]" style={d(100)}>
+          <p className="asgm-enter min-w-0 text-15 font-semibold leading-snug tracking-[-0.01em] text-ff-text [text-wrap:pretty]" style={d(100)}>
             Ask about your lineup, trades, waivers or playoff odds.
           </p>
         </div>
@@ -508,7 +505,7 @@ const Welcome = ({ variant }: { variant: ChatVariant }) => {
         <ul aria-label="Suggested questions" className="asgm-enter flex flex-col gap-[3px]" style={d(200)}>
           {s.suggestions.map((q) => (
             <li key={q}>
-              <button type="button" onClick={() => (feedback.tap(), s.send(q))} className="asgm-suggest asgm-press asgm-wash flex min-h-10 w-full items-center gap-2.5 border border-transparent px-3 py-2 text-left text-[13px] text-ff-text md:min-h-9">
+              <button type="button" onClick={() => (feedback.tap(), s.send(q))} className="asgm-suggest asgm-press asgm-wash flex min-h-10 w-full items-center gap-2.5 border border-transparent px-3 py-2 text-start text-13 text-ff-text md:min-h-9">
                 <ChevronIcon dir="right" size={10} className="asgm-chev text-ff-accent" />
                 <span className="min-w-0 flex-1">{q}</span>
                 <HapticSwitch />
@@ -729,9 +726,9 @@ const Composer = ({ variant, autoFocus, over }: { variant: ChatVariant; autoFocu
           <div className="mb-2 flex min-w-0 items-center gap-1.5">
             {/* The label wraps rather than being cut: it is what the question will be about, read whole. A wash of the
                 accent with its square, no frame; transparent edges for forced colours. */}
-            <span className="asgm-chip inline-flex min-h-6 min-w-0 max-w-full items-stretch border border-transparent bg-ff-accent/[0.09] font-mono text-[10.5px] text-ff-text2">
-              <span className="flex min-w-0 items-center gap-1.5 py-[3px] pl-2 pr-1 leading-[16px]">
-                <span aria-hidden className="h-1.5 w-1.5 shrink-0 bg-ff-accent" />
+            <span className="asgm-chip inline-flex min-h-6 min-w-0 max-w-full items-stretch border border-transparent bg-ff-accent/[0.09] font-mono text-10.5 text-ff-text2">
+              <span className="flex min-w-0 items-center gap-1.5 py-[3px] ps-2 pe-1 leading-16">
+                <span aria-hidden className="size-1.5 shrink-0 bg-ff-accent" />
                 <span className="sr-only">Asking about: </span>
                 <span className="min-w-0 [overflow-wrap:anywhere]">{ctx.label}</span>
               </span>
@@ -770,7 +767,7 @@ const Composer = ({ variant, autoFocus, over }: { variant: ChatVariant; autoFocu
               aria-label="Message Assistant GM"
               aria-describedby={hintId}
               maxLength={2000}
-              className="ff-scroll resize-none bg-transparent text-[13px] text-ff-text placeholder:text-ff-muted focus:outline-none"
+              className="ff-scroll resize-none bg-transparent text-13 text-ff-text placeholder:text-ff-muted focus:outline-none"
             />
           </div>
           <SendGem running={!!s.running} off={empty || !s.ready} onSend={submit} onStop={s.stop} />

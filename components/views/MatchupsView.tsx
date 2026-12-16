@@ -3,8 +3,7 @@ import { useFantasy } from '../FantasyContext'
 import { providerName } from '../../lib/useLeagueData'
 import { OddsBar, decidedBy, useMatchups, winText, type MatchupRead } from '../matchup'
 import TeamName from '../TeamName'
-import { Badge, Empty, Panel, Pts, RowCover, Segmented, cx } from '../ui'
-import { Footnote } from '../Footnote'
+import { Badge, Empty, Panel, Pts, RowCover, Segmented, cx, Footnote } from '../ds'
 import { CLOSE } from '../../lib/labels'
 
 type View = 'list' | 'grid'
@@ -25,10 +24,10 @@ const Row = ({ m, mine, surname, open }: { m: MatchupRead; mine: boolean; surnam
     return (
       <span className="flex items-center gap-2">
         <span className="relative flex min-w-0 flex-1">
-          <TeamName id={s.rosterId} size={20} className="text-[13px]" />
+          <TeamName id={s.rosterId} size={20} className="text-13" />
         </span>
-        <span className="num w-9 text-right text-[10.5px] text-ff-muted">{winText(m, p)}</span>
-        <span className="w-12 text-right text-[14px] font-medium">
+        <span className="num w-9 text-end text-10.5 text-ff-muted">{winText(m, p)}</span>
+        <span className="w-12 text-end text-14 font-medium">
           <Score m={m} side={k} />
         </span>
       </span>
@@ -45,7 +44,7 @@ const Row = ({ m, mine, surname, open }: { m: MatchupRead; mine: boolean; surnam
         <OddsBar p={m.p} height="h-1" />
         {side('b')}
         {(m.close || by) && (
-          <div className="flex items-center gap-1.5 text-[11px] text-ff-muted">
+          <div className="flex items-center gap-1.5 text-11 text-ff-muted">
             {m.close && <Badge tone="warn">{CLOSE}</Badge>}
             <span className="truncate">{by ? (m.deciders.length ? `Hinges on ${by}` : by) : ''}</span>
           </div>
@@ -53,23 +52,23 @@ const Row = ({ m, mine, surname, open }: { m: MatchupRead; mine: boolean; surnam
       </div>
       <div className="hidden grid-cols-[minmax(0,1fr)_3.25rem_minmax(56px,7rem)_3.25rem_minmax(0,1fr)] items-center gap-2 sm:grid lg:grid-cols-[minmax(0,1fr)_3.5rem_8rem_3.5rem_minmax(0,1fr)_minmax(0,14rem)]">
         <span className="relative flex min-w-0">
-          <TeamName id={m.a.rosterId} size={20} className="text-[13px]" />
+          <TeamName id={m.a.rosterId} size={20} className="text-13" />
         </span>
-        <span className="text-right text-[13.5px] font-medium">
+        <span className="text-end text-13.5 font-medium">
           <Score m={m} side="a" />
         </span>
         <span className="flex items-center gap-1.5">
-          <span className="num w-8 text-right text-[10.5px] text-ff-muted">{winText(m, m.p)}</span>
+          <span className="num w-8 text-end text-10.5 text-ff-muted">{winText(m, m.p)}</span>
           <OddsBar p={m.p} />
-          <span className="num w-8 text-[10.5px] text-ff-muted">{winText(m, 1 - m.p)}</span>
+          <span className="num w-8 text-10.5 text-ff-muted">{winText(m, 1 - m.p)}</span>
         </span>
-        <span className="text-[13.5px] font-medium">
+        <span className="text-13.5 font-medium">
           <Score m={m} side="b" />
         </span>
         <span className="relative flex min-w-0 justify-end">
-          <TeamName id={m.b.rosterId} size={20} reverse className="text-[13px]" />
+          <TeamName id={m.b.rosterId} size={20} reverse className="text-13" />
         </span>
-        <span className="hidden min-w-0 items-center gap-1.5 truncate pl-2 text-[11.5px] text-ff-muted lg:flex">
+        <span className="hidden min-w-0 items-center gap-1.5 truncate ps-2 text-11.5 text-ff-muted lg:flex">
           {m.close && <Badge tone="warn">{CLOSE}</Badge>}
           <span className="truncate">{by ? (m.deciders.length ? `Hinges on ${by}` : by) : ''}</span>
         </span>
@@ -88,10 +87,10 @@ const Card = ({ m, mine, surname, open }: { m: MatchupRead; mine: boolean; surna
     return (
       <div className="flex items-center gap-2">
         <span className="relative flex min-w-0 flex-1">
-          <TeamName id={s.rosterId} size={22} className="text-[13px]" />
+          <TeamName id={s.rosterId} size={22} className="text-13" />
         </span>
-        <span className="num w-9 text-right text-[10.5px] text-ff-muted">{winText(m, p)}</span>
-        <span className={cx('w-14 text-right text-[16px] font-medium', p >= 0.5 ? 'text-ff-text' : 'text-ff-text2')}>
+        <span className="num w-9 text-end text-10.5 text-ff-muted">{winText(m, p)}</span>
+        <span className={cx('w-14 text-end text-16 font-medium', p >= 0.5 ? 'text-ff-text' : 'text-ff-text2')}>
           <Score m={m} side={side} />
         </span>
       </div>
@@ -103,7 +102,7 @@ const Card = ({ m, mine, surname, open }: { m: MatchupRead; mine: boolean; surna
       {line('a')}
       <OddsBar p={m.p} height="h-1" />
       {line('b')}
-      <div className="flex min-h-[18px] items-center gap-1.5 text-[11px] text-ff-muted">
+      <div className="flex min-h-[18px] items-center gap-1.5 text-11 text-ff-muted">
         {m.close && <Badge tone="warn">{CLOSE}</Badge>}
         <span className="truncate">{by ? (m.deciders.length ? `Hinges on ${by}` : by) : ''}</span>
       </div>

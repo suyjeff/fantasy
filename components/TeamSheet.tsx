@@ -8,12 +8,9 @@ import TeamName, { TopMark } from './TeamName'
 import FreeAgentPick from './FreeAgentPick'
 import SheetRoster from './SheetRoster'
 import { ResultsChart } from './charts'
-import { Callout } from './Callout'
+import { Callout, SheetBody, SheetContent, SheetFooter, SheetHeader, SheetSection, useSheet, ArrowIcon, Avatar, Button, Stat, fmt, odds, simOdds } from './ds'
 import { scoutPlayers, useScout } from './ScoutReport'
-import { SheetBody, SheetContent, SheetFooter, SheetHeader, SheetSection, useSheet } from './Sheet'
-import { ArrowIcon } from './icons'
 import { possessive } from '../lib/names'
-import { Avatar, Button, Stat, fmt, odds, simOdds } from './ui'
 import { MineTag } from './AvailabilityChip'
 
 /**
@@ -63,7 +60,7 @@ const TeamSheet = ({ rosterId }: { rosterId: number }) => {
               mine || (team.owner && team.owner !== team.name) ? (
                 <>
                   {mine && <MineTag />}
-                  {team.owner && team.owner !== team.name && <span className="font-mono text-[11px]">@{team.owner}</span>}
+                  {team.owner && team.owner !== team.name && <span className="font-mono text-11">@{team.owner}</span>}
                 </>
               ) : undefined
             }
@@ -92,20 +89,20 @@ const TeamSheet = ({ rosterId }: { rosterId: number }) => {
             </div>
 
             {scout.summary && (
-              <Callout kind="insight" compact className="border-b border-b-ff-line">
-                <span className="text-[13px] text-ff-text">{scout.summary}</span>
+              <Callout kind="insight" variant="bare" className="border-b border-b-ff-line">
+                <span className="text-13 text-ff-text">{scout.summary}</span>
               </Callout>
             )}
 
             {game && opp != null && p != null && (
               <SheetSection title={`Week ${game.week}`} aside="projected">
-                <div className="flex items-center gap-2 text-[13px]">
+                <div className="flex items-center gap-2 text-13">
                   <span className="text-ff-muted">vs</span>
                   <span className="flex min-w-0 flex-1">
                     <TeamName id={opp} size={18} />
                   </span>
                   <span className="num text-ff-text">{odds(p)}</span>
-                  <span className="text-[11.5px] text-ff-muted">to win</span>
+                  <span className="text-11.5 text-ff-muted">to win</span>
                 </div>
               </SheetSection>
             )}
@@ -133,8 +130,8 @@ const TeamSheet = ({ rosterId }: { rosterId: number }) => {
                   {need.slots
                     .filter((s) => !s.starter)
                     .map((s) => (
-                      <li key={s.index} className="flex h-8 items-center gap-2 text-[12.5px]">
-                        <span className="w-8 shrink-0 font-mono text-[10.5px] text-ff-muted">{s.slot.replace('SUPER_FLEX', 'SF')}</span>
+                      <li key={s.index} className="flex h-8 items-center gap-2 text-12.5">
+                        <span className="w-8 shrink-0 font-mono text-10.5 text-ff-muted">{s.slot.replace('SUPER_FLEX', 'SF')}</span>
                         <span className="min-w-0 flex-1">
                           <FreeAgentPick eligible={s.eligible} week={data.horizon[0]?.week} size={20} />
                         </span>

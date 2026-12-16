@@ -1,7 +1,8 @@
 import React, { createContext, useContext, useEffect, useLayoutEffect, useRef, type ReactNode } from 'react'
 import SwipeSheet, { type SwipeSheetHandle } from './SwipeSheet'
 import { lockScroll } from './scrollLock'
-import { byKeyboard, cx, motionMs, usePhone } from './ui'
+import { cx } from './cx'
+import { byKeyboard, motionMs, usePhone } from './hooks'
 import { ChevronIcon } from './icons'
 
 /**
@@ -184,7 +185,7 @@ const Sheet = ({
         ref={panel}
         {...dialog}
         style={{ width }}
-        className="ff-sheet absolute inset-y-0 right-0 flex max-w-full flex-col border-l border-ff-line bg-ff-panel pr-[env(safe-area-inset-right)] shadow-[-12px_0_40px_rgba(0,0,0,0.3)] outline-none"
+        className="ff-sheet absolute inset-y-0 end-0 flex max-w-full flex-col border-s border-ff-line bg-ff-panel pr-[env(safe-area-inset-right)] shadow-[-12px_0_40px_rgba(0,0,0,0.3)] outline-none"
       >
         {body}
       </div>
@@ -220,7 +221,7 @@ export const SheetSection = ({ title, children, aside, flush }: { title: string;
   <section className="border-t border-ff-line px-4 py-3">
     <div className="mb-2 flex items-baseline justify-between gap-2">
       <h3 className="ff-label">{title}</h3>
-      {aside && <span className="font-mono text-[10.5px] text-ff-muted">{aside}</span>}
+      {aside && <span className="font-mono text-10.5 text-ff-muted">{aside}</span>}
     </div>
     {flush ? <div className="-mx-4">{children}</div> : children}
   </section>
@@ -246,7 +247,7 @@ export const SheetClose = () => {
   const closeButton = (
     <button
       onClick={close}
-      className={cx('h-ctl-md px-2 font-mono text-[11px] text-ff-muted hover:bg-ff-raised hover:text-ff-text', phone && 'sr-only focus-visible:not-sr-only focus-visible:h-ctl-md focus-visible:px-2')}
+      className={cx('h-ctl-md px-2 font-mono text-11 text-ff-muted hover:bg-ff-raised hover:text-ff-text', phone && 'sr-only focus-visible:not-sr-only focus-visible:h-ctl-md focus-visible:px-2')}
       // The name carries the visible key, so voice control can say what it sees.
       aria-label={phone ? 'Close' : 'Esc, close'}
     >
@@ -256,9 +257,9 @@ export const SheetClose = () => {
   // Alone on a phone, the hidden button leaves the title the header's full width.
   if (phone && !back) return closeButton
   return (
-    <span className="-mr-1 -mt-1 flex shrink-0 items-center">
+    <span className="-me-1 -mt-1 flex shrink-0 items-center">
       {back && (
-        <button onClick={back} className="inline-flex h-ctl-md max-w-[120px] items-center gap-1 px-2 font-mono text-[11px] text-ff-muted hover:bg-ff-raised hover:text-ff-text" title={backLabel ? `Back to ${backLabel}` : 'Back'}>
+        <button onClick={back} className="inline-flex h-ctl-md max-w-[120px] items-center gap-1 px-2 font-mono text-11 text-ff-muted hover:bg-ff-raised hover:text-ff-text" title={backLabel ? `Back to ${backLabel}` : 'Back'}>
           <ChevronIcon dir="left" size={10} className="shrink-0" />
           <span className="truncate">{backLabel ?? 'Back'}</span>
         </button>
@@ -272,7 +273,7 @@ export const SheetClose = () => {
 const TAG_ROW = 'flex min-h-5 flex-wrap items-center gap-x-2 gap-y-1 leading-5 text-ff-muted [&>*]:h-5 [&>*]:py-0'
 
 /** The mono line of facts over a sheet's title. */
-export const SheetEyebrow = ({ children }: { children: ReactNode }) => <div className={cx(TAG_ROW, 'font-mono text-[11px]')}>{children}</div>
+export const SheetEyebrow = ({ children }: { children: ReactNode }) => <div className={cx(TAG_ROW, 'font-mono text-11')}>{children}</div>
 
 /**
  * The top of every sheet: a square picture, then the facts, the title (wrapping, never cut) and a line of tags, with back
@@ -284,8 +285,8 @@ export const SheetHeader = ({ lead, eyebrow, title, sub }: { lead?: ReactNode; e
     <div className={cx('flex min-w-0 flex-1 items-start gap-2', lead != null && 'min-h-[var(--lead)]')}>
       <div className="flex min-w-0 flex-1 flex-col gap-1.5 self-center sm:gap-2">
         {eyebrow && <SheetEyebrow>{eyebrow}</SheetEyebrow>}
-        <h2 className="text-pretty text-[18px] font-medium leading-[1.2] sm:text-[20px] tracking-[-0.015em] text-ff-text hyphens-auto [overflow-wrap:anywhere]">{title}</h2>
-        {sub && <div className={cx(TAG_ROW, 'text-[12px]')}>{sub}</div>}
+        <h2 className="text-pretty text-18 font-medium leading-[1.2] sm:text-20 tracking-[-0.015em] text-ff-text hyphens-auto [overflow-wrap:anywhere]">{title}</h2>
+        {sub && <div className={cx(TAG_ROW, 'text-12')}>{sub}</div>}
       </div>
       <SheetClose />
     </div>
@@ -294,9 +295,9 @@ export const SheetHeader = ({ lead, eyebrow, title, sub }: { lead?: ReactNode; e
 
 /** Two teams' pictures in one square, corner to corner: the lead of a matchup's sheet. Give each a filling picture. */
 export const PairLead = ({ a, b }: { a: ReactNode; b: ReactNode }) => (
-  <span aria-hidden className="relative block h-full w-full">
-    <span className="absolute left-0 top-0 h-[62%] w-[62%]">{a}</span>
-    <span className="absolute bottom-0 right-0 h-[62%] w-[62%] bg-ff-panel p-[2px]">{b}</span>
+  <span aria-hidden className="relative block size-full">
+    <span className="absolute start-0 top-0 size-[62%]">{a}</span>
+    <span className="absolute bottom-0 end-0 size-[62%] bg-ff-panel p-0.5">{b}</span>
   </span>
 )
 

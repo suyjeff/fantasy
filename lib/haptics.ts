@@ -9,7 +9,7 @@ import { WebHaptics, type Vibration } from 'web-haptics'
 //
 // iPhone: there is no Vibration API, and the library's trick (clicking a hidden <input type="checkbox" switch> from
 // code) plays nothing: iOS plays the switch haptic only when a real finger lands on a switch. So each tappable control
-// that plays a haptic carries a transparent switch over itself (components/HapticSwitch): the finger lands on it, iOS
+// that plays a haptic carries a transparent switch over itself (components/ds/HapticSwitch): the finger lands on it, iOS
 // ticks, and the switch hands the tap to the control. `play` here never calls the library on an iPhone; it keeps the
 // throttle and the debug trace, and the haptic is whatever the switch under the finger already played. Every haptic is
 // the same single system tick there: no lengths, no patterns.
@@ -84,7 +84,7 @@ let keyAt = -Infinity
 let fingers = 0
 let liftAt = -Infinity
 let touchTarget: EventTarget | null = null
-// When a finger last landed on a control's switch (components/HapticSwitch), on an iPhone.
+// When a finger last landed on a control's switch (components/ds/HapticSwitch), on an iPhone.
 let switchAt = -Infinity
 /** How soon after a switch took a tap a haptic counts as the tick it already played. */
 export const SWITCH_MS = 100

@@ -1,9 +1,6 @@
 import React, { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { CLOSE, Glyph } from '../icons'
-import { ChevronIcon, HistoryIcon } from '../icons'
-import { cx } from '../ui'
+import { CLOSE, Glyph, ChevronIcon, HistoryIcon, cx, HapticSwitch } from '../ds'
 import { feedback } from '../../lib/feedback'
-import { HapticSwitch } from '../HapticSwitch'
 import type { ChatVariant } from './AsgmChat'
 import { useAsgm } from './AsgmProvider'
 import { contextOf, groupOf, joinRemoved, matches, questionsIn, whenOf, type AsgmConvo, type AsgmGroup, type AsgmRemoved } from './store'
@@ -52,15 +49,15 @@ const Row = ({
         onFocus={onFocus}
         aria-current={open || undefined}
         aria-keyshortcuts="Delete"
-        className="flex min-h-11 min-w-0 flex-1 flex-col gap-[3px] py-2 pl-3 pr-1 text-left focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ff-accent"
+        className="flex min-h-11 min-w-0 flex-1 flex-col gap-[3px] py-2 ps-3 pe-1 text-start focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ff-accent"
       >
         <span className="flex w-full items-start gap-3">
-          <span className="line-clamp-2 min-w-0 flex-1 text-[13px] leading-[18px] text-ff-text [overflow-wrap:anywhere]">{c.title}</span>
+          <span className="line-clamp-2 min-w-0 flex-1 text-13 leading-18 text-ff-text [overflow-wrap:anywhere]">{c.title}</span>
           <span className="sr-only">, </span>
-          <span className="num shrink-0 pt-px font-mono text-[10.5px] leading-[17px] text-ff-muted">{whenOf(c.updatedAt, now)}</span>
+          <span className="num shrink-0 pt-px font-mono text-10.5 leading-17 text-ff-muted">{whenOf(c.updatedAt, now)}</span>
         </span>
         {/* The open one is marked by its wash and rule (and aria-current): no stamp. */}
-        <span className="flex w-full min-w-0 items-center text-[11.5px] leading-[15px] text-ff-text2">
+        <span className="flex w-full min-w-0 items-center text-11.5 leading-15 text-ff-text2">
           <span className="sr-only">, </span>
           <span className="shrink-0">{plural(n, 'question')}</span>
           {about && <span className="min-w-0 truncate text-ff-muted">, about {about}</span>}
@@ -222,7 +219,7 @@ const AsgmHistory = ({ variant, onBack, onStuck }: { variant: ChatVariant; onBac
             <h3 id={ids.title} className="ff-label">
               Past conversations
             </h3>
-            <button ref={back} type="button" onClick={onBack} className="ff-hit asgm-press inline-flex items-center gap-1 font-mono text-[11px] text-ff-text2 hover:text-ff-text">
+            <button ref={back} type="button" onClick={onBack} className="ff-hit asgm-press inline-flex items-center gap-1 font-mono text-11 text-ff-text2 hover:text-ff-text">
               <ChevronIcon dir="left" size={10} />
               back<span className="sr-only"> to the conversation</span>
             </button>
@@ -257,18 +254,18 @@ const AsgmHistory = ({ variant, onBack, onStuck }: { variant: ChatVariant; onBac
                 placeholder="Search questions and answers"
                 autoComplete="off"
                 aria-describedby={hint ? ids.hint : undefined}
-                className="h-ctl-lg w-full border border-ff-line2 bg-[var(--asgm-wash)] px-2.5 text-[13px] text-ff-text transition-[border-color,background-color,box-shadow] duration-ff-quick placeholder:text-ff-muted focus:border-ff-accent/70 focus:bg-ff-panel focus:shadow-[0_0_0_3px_rgb(var(--ff-accent)/0.14)] focus:outline-none [&::-webkit-search-cancel-button]:hidden"
+                className="h-ctl-lg w-full border border-ff-line2 bg-[var(--asgm-wash)] px-2.5 text-13 text-ff-text transition-[border-color,background-color,box-shadow] duration-ff-quick placeholder:text-ff-muted focus:border-ff-accent/70 focus:bg-ff-panel focus:shadow-[0_0_0_3px_rgb(var(--ff-accent)/0.14)] focus:outline-none [&::-webkit-search-cancel-button]:hidden"
               />
             </div>
           )}
-          {s.running && all.length > 0 && <p className="mb-1 pt-1 font-mono text-[10.5px] leading-snug text-ff-muted">An answer is being written: opening another conversation stops it.</p>}
+          {s.running && all.length > 0 && <p className="mb-1 pt-1 font-mono text-10.5 leading-snug text-ff-muted">An answer is being written: opening another conversation stops it.</p>}
           {all.length === 0 ? (
             <div className="mt-1 flex items-start gap-2.5 bg-[var(--asgm-wash)] px-3 py-3">
-              <HistoryIcon size={14} className="mt-[2px] text-ff-muted" />
-              <p className="text-[13px] leading-snug text-ff-text2 [text-wrap:pretty]">No past conversations yet. Ask something and it&apos;ll show up here.</p>
+              <HistoryIcon size={14} className="mt-0.5 text-ff-muted" />
+              <p className="text-13 leading-snug text-ff-text2 [text-wrap:pretty]">No past conversations yet. Ask something and it&apos;ll show up here.</p>
             </div>
           ) : !order.length ? (
-            <p className="py-6 text-[13px] leading-snug text-ff-text2 [overflow-wrap:anywhere]">
+            <p className="py-6 text-13 leading-snug text-ff-text2 [overflow-wrap:anywhere]">
               No conversations match “{q.trim()}”.{' '}
               <button type="button" onClick={() => (setQ(''), search.current?.focus())} className="ff-hit text-ff-text underline decoration-ff-muted/60 underline-offset-2 hover:decoration-ff-text">
                 Clear the search
@@ -308,9 +305,9 @@ const AsgmHistory = ({ variant, onBack, onStuck }: { variant: ChatVariant; onBac
           <div role="status" className={cx('flex min-w-0 items-center gap-2', !note && 'sr-only')}>
             {note && (
               <>
-                <span className="min-w-0 flex-1 truncate font-mono text-[11px] text-ff-text2">{note}</span>
+                <span className="min-w-0 flex-1 truncate font-mono text-11 text-ff-text2">{note}</span>
                 {undo && (
-                  <button ref={undoBtn} type="button" onClick={putBack} className="asgm-press h-ctl-md shrink-0 border border-transparent bg-ff-text/[0.07] px-3 text-[12.5px] font-medium text-ff-text hover:bg-ff-text/[0.12]">
+                  <button ref={undoBtn} type="button" onClick={putBack} className="asgm-press h-ctl-md shrink-0 border border-transparent bg-ff-text/[0.07] px-3 text-12.5 font-medium text-ff-text hover:bg-ff-text/[0.12]">
                     Undo
                     <HapticSwitch />
                   </button>
@@ -320,16 +317,16 @@ const AsgmHistory = ({ variant, onBack, onStuck }: { variant: ChatVariant; onBac
           </div>
           {confirm ? (
             <div className="flex flex-wrap items-center gap-2">
-              <span className="min-w-0 flex-1 text-[12.5px] text-ff-text">Delete all {plural(all.length, 'conversation')}?</span>
+              <span className="min-w-0 flex-1 text-12.5 text-ff-text">Delete all {plural(all.length, 'conversation')}?</span>
               <button
                 type="button"
                 onClick={() => remove(all.map((c) => c.id), null)}
-                className="asgm-press h-ctl-md border border-transparent bg-ff-neg/[0.12] px-3 text-[12.5px] font-medium text-ff-neg hover:bg-ff-neg/[0.18]"
+                className="asgm-press h-ctl-md border border-transparent bg-ff-neg/[0.12] px-3 text-12.5 font-medium text-ff-neg hover:bg-ff-neg/[0.18]"
               >
                 Delete all {all.length}
                 <HapticSwitch />
               </button>
-              <button ref={cancel} type="button" onClick={() => setConfirm(false)} className="asgm-press h-ctl-md border border-transparent bg-ff-text/[0.07] px-3 text-[12.5px] font-medium text-ff-text hover:bg-ff-text/[0.12]">
+              <button ref={cancel} type="button" onClick={() => setConfirm(false)} className="asgm-press h-ctl-md border border-transparent bg-ff-text/[0.07] px-3 text-12.5 font-medium text-ff-text hover:bg-ff-text/[0.12]">
                 Cancel
               </button>
             </div>
@@ -339,7 +336,7 @@ const AsgmHistory = ({ variant, onBack, onStuck }: { variant: ChatVariant; onBac
                 {/* The list's keys, as the command palette shows its own: Del is the one nobody would guess. Said in
                     full to a screen reader; a phone, with no keys, hears it and sees nothing. */}
                 {hint ? (
-                  <p id={ids.hint} className="min-w-0 truncate font-mono text-[10px] text-ff-muted max-md:sr-only">
+                  <p id={ids.hint} className="min-w-0 truncate font-mono text-10 text-ff-muted max-md:sr-only">
                     <span aria-hidden>
                       <kbd className="text-ff-text2">↑↓</kbd> move · <kbd className="text-ff-text2">↵</kbd> open · <kbd className="text-ff-text2">del</kbd> delete · <kbd className="text-ff-text2">esc</kbd> back
                     </span>
@@ -349,7 +346,7 @@ const AsgmHistory = ({ variant, onBack, onStuck }: { variant: ChatVariant; onBac
                   <span />
                 )}
                 {all.length > 1 && (
-                  <button type="button" onClick={() => setConfirm(true)} className="asgm-press h-ctl-md shrink-0 px-2 text-[12px] text-ff-text2 hover:bg-ff-neg/[0.08] hover:text-ff-neg">
+                  <button type="button" onClick={() => setConfirm(true)} className="asgm-press h-ctl-md shrink-0 px-2 text-12 text-ff-text2 hover:bg-ff-neg/[0.08] hover:text-ff-neg">
                     Clear all
                   </button>
                 )}

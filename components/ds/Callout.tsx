@@ -1,6 +1,6 @@
 import React, { type ReactNode } from 'react'
 import { BulbIcon, InfoIcon } from './icons'
-import { cx } from './ui'
+import { cx } from './cx'
 
 /**
  * Two kinds of note, set apart from the data around them: an insight says what is worth doing, an instruction says
@@ -31,7 +31,7 @@ export const Callout = ({
   title,
   children,
   action,
-  compact,
+  variant = 'boxed',
   className,
 }: {
   kind: keyof typeof KIND
@@ -40,8 +40,8 @@ export const Callout = ({
   children?: ReactNode
   /** A control at the end of the note: a link or a small button that acts on what it says. */
   action?: ReactNode
-  /** For inside a panel or sheet that already has its frame: no border and no tint, just the icon before the text. */
-  compact?: boolean
+  /** bare: for inside a panel or sheet that already has its frame: no border and no tint, just the icon before the text. */
+  variant?: 'boxed' | 'bare'
   className?: string
 }) => {
   const k = KIND[kind]
@@ -50,8 +50,8 @@ export const Callout = ({
     <div
       role="note"
       className={cx(
-        'flex items-start gap-2.5 text-[12.5px] leading-[1.45] text-ff-text2 [&_.text-ff-muted]:text-ff-text2',
-        compact ? 'px-3 py-2.5 sm:px-4' : cx('border px-3 py-2', k.edge, k.wash),
+        'flex items-start gap-2.5 text-12.5 leading-[1.45] text-ff-text2 [&_.text-ff-muted]:text-ff-text2',
+        variant === 'bare' ? 'px-3 py-2.5 sm:px-4' : cx('border px-3 py-2', k.edge, k.wash),
         className,
       )}
     >

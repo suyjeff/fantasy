@@ -27,10 +27,10 @@ import {
   fmtSigned,
   luckNote,
   pct,
-} from '../ui'
-import { Footnote } from '../Footnote'
+  Footnote,
+  ChevronIcon,
+} from '../ds'
 import RosterTable, { type Basis } from './RosterTable'
-import { ChevronIcon } from '../icons'
 import { MineTag } from '../AvailabilityChip'
 
 // Phones get a page per section, so the team's summary (figures, scout) is a page of its own there.
@@ -82,12 +82,12 @@ const TeamPage = ({ data, analysis, rosterId, page, onPage, onTeam }: Omit<Teams
   // In the header on wide screens; on phones its own full-width row above the page, where the top bar names the section.
   const switcher = (
     <div className="flex w-full items-center gap-1 md:w-auto">
-      <button type="button" onClick={() => onTeam(null)} className="h-ctl-sm shrink-0 px-2 font-mono text-[11px] text-ff-text2 hover:bg-ff-raised hover:text-ff-text">
+      <button type="button" onClick={() => onTeam(null)} className="h-ctl-sm shrink-0 px-2 font-mono text-11 text-ff-text2 hover:bg-ff-raised hover:text-ff-text">
         <ChevronIcon dir="left" size={10} /> All teams
       </button>
       {/* One small control step, frame included: the steppers and the picker fill it. */}
       <span className="flex h-ctl-sm min-w-0 flex-1 items-stretch border border-ff-line bg-ff-panel md:flex-none">
-        <button type="button" onClick={() => step(-1)} aria-label="Previous team" className="flex w-ctl-sm items-center justify-center border-r border-ff-line text-ff-muted hover:bg-ff-raised hover:text-ff-text">
+        <button type="button" onClick={() => step(-1)} aria-label="Previous team" className="flex w-ctl-sm items-center justify-center border-e border-ff-line text-ff-muted hover:bg-ff-raised hover:text-ff-text">
           <ChevronIcon dir="left" />
         </button>
         <Dropdown
@@ -98,15 +98,15 @@ const TeamPage = ({ data, analysis, rosterId, page, onPage, onTeam }: Omit<Teams
           value={String(rosterId)}
           onChange={(v) => onTeam(Number(v))}
           options={order.map((t) => ({ value: String(t.rosterId), label: t.name, text: t.name, sub: `#${powerById[t.rosterId]?.rank ?? '–'} · ${seasonById[t.rosterId]?.wins ?? 0}-${seasonById[t.rosterId]?.losses ?? 0}` }))}
-          menuClassName="!right-0 !left-auto w-[240px]"
+          menuClassName="!end-0 !start-auto w-60"
           renderButton={(cur, open) => (
-            <span className="flex h-[calc(var(--ff-ctl-sm)-2px)] w-full items-center gap-1.5 px-2 text-left text-[12px] text-ff-text hover:bg-ff-raised md:w-[190px]">
+            <span className="flex h-[calc(var(--ff-ctl-sm)-2px)] w-full items-center gap-1.5 px-2 text-start text-12 text-ff-text hover:bg-ff-raised md:w-[190px]">
               <span className="min-w-0 flex-1 truncate">{cur?.label}</span>
               <ChevronIcon open={open} className="text-ff-muted" />
             </span>
           )}
         />
-        <button type="button" onClick={() => step(1)} aria-label="Next team" className="flex w-ctl-sm items-center justify-center border-l border-ff-line text-ff-muted hover:bg-ff-raised hover:text-ff-text">
+        <button type="button" onClick={() => step(1)} aria-label="Next team" className="flex w-ctl-sm items-center justify-center border-s border-ff-line text-ff-muted hover:bg-ff-raised hover:text-ff-text">
           <ChevronIcon dir="right" />
         </button>
       </span>
@@ -267,14 +267,14 @@ const TeamPage = ({ data, analysis, rosterId, page, onPage, onTeam }: Omit<Teams
               rows={needs[rosterId]?.slots ?? []}
               rowKey={(s) => s.index}
               columns={[
-                { key: 'slot', label: 'Slot', render: (s) => <span className="font-mono text-[11px] text-ff-text2">{s.slot.replace('SUPER_FLEX', 'SF')}</span> },
+                { key: 'slot', label: 'Slot', render: (s) => <span className="font-mono text-11 text-ff-text2">{s.slot.replace('SUPER_FLEX', 'SF')}</span> },
                 { key: 'who', label: 'Starter', sticky: true, render: (s) => (s.starter ? <PlayerName player={players[s.starter]} id={s.starter} size={22} /> : <FreeAgentPick eligible={s.eligible} week={data.horizon[0]?.week} />) },
                 { key: 'pts', label: 'Pts/wk', align: 'right', render: (s) => <span className="text-ff-text">{fmt(s.pts)}</span> },
                 { key: 'lg', label: 'League', align: 'right', render: (s) => fmt(s.leagueAvg) },
                 { key: 'gap', label: 'vs lg', align: 'right', render: (s) => <Num value={s.gap} signed /> },
               ]}
             />
-            <div className="flex flex-wrap gap-x-4 gap-y-1 border-t border-ff-line px-3 py-2 text-[11.5px] text-ff-muted">
+            <div className="flex flex-wrap gap-x-4 gap-y-1 border-t border-ff-line px-3 py-2 text-11.5 text-ff-muted">
               <span>An avg starter would add a week:</span>
               {Object.entries(needs[rosterId]?.byPos ?? {})
                 .sort((a, b) => b[1] - a[1])

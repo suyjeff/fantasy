@@ -2,10 +2,8 @@ import React from 'react'
 import { lastName } from '../lib/names'
 import { useFantasy } from './FantasyContext'
 import { Benches, Deciders, LineupDuel, decidedBy, useMatchups } from './matchup'
-import { PairLead, SheetBody, SheetContent, SheetHeader, SheetSection, useSheet } from './Sheet'
-import { Avatar, Chip, ScoreState, odds, pct } from './ui'
+import { PairLead, SheetBody, SheetContent, SheetHeader, SheetSection, useSheet, Avatar, Chip, ScoreState, odds, pct, ChevronIcon } from './ds'
 import { CLOSE_GAME } from '../lib/labels'
-import { ChevronIcon } from './icons'
 import { AskGm } from './assistant/AsgmButtons'
 import { MatchupPreview, playoffRoundOf } from './MatchupPreview'
 import { OneGameNote } from './OneGameNote'
@@ -62,7 +60,7 @@ const MatchupSheet = ({ week, a, b }: { week: number; a: number; b: number }) =>
     return (
       <SheetContent>
         {header}
-        <p className="border-t border-ff-line px-4 py-4 text-[12.5px] text-ff-muted">This matchup isn&apos;t on this week&apos;s schedule.</p>
+        <p className="border-t border-ff-line px-4 py-4 text-12.5 text-ff-muted">This matchup isn&apos;t on this week&apos;s schedule.</p>
       </SheetContent>
     )
 
@@ -91,7 +89,7 @@ const MatchupSheet = ({ week, a, b }: { week: number; a: number; b: number }) =>
           const label = `${A?.name ?? '?'} vs ${B?.name ?? '?'}, wk ${week}`
           return (
             <div className="flex items-center justify-between gap-3 border-b border-ff-line px-4 py-2">
-              <span className="min-w-0 truncate text-[12px] text-ff-text2">
+              <span className="min-w-0 truncate text-12 text-ff-text2">
                 You&apos;re {pct(p)} to win{round && one?.lean && one.week === week ? <>: lean on <span className="font-medium text-ff-text">{one.lean}</span></> : null}
               </span>
               <AskGm
@@ -113,7 +111,7 @@ const MatchupSheet = ({ week, a, b }: { week: number; a: number; b: number }) =>
         {po.set && (sA || sB) && (
           // What the game is for on each side: the title odds a win carries, a place, or the toilet bowl's last place.
           <SheetSection title="At stake">
-            <dl className="grid gap-1 text-[12.5px]">
+            <dl className="grid gap-1 text-12.5">
               {([
                 [A, sA],
                 [B, sB],
@@ -144,15 +142,15 @@ const MatchupSheet = ({ week, a, b }: { week: number; a: number; b: number }) =>
         {!round && (stA || stB) && (
           // What this game does to each side's playoff odds: a small table, win against loss.
           <SheetSection title="Playoff odds">
-            <table className="w-full text-[12.5px]">
+            <table className="w-full text-12.5">
               <thead>
-                <tr className="ff-label text-left">
+                <tr className="ff-label text-start">
                   <th className="pb-1 font-normal">
                     <span className="sr-only">Team</span>
                   </th>
-                  <th className="w-16 pb-1 text-right font-normal">win</th>
-                  <th className="w-16 pb-1 text-right font-normal">loss</th>
-                  <th className="w-16 pb-1 text-right font-normal">at stake</th>
+                  <th className="w-16 pb-1 text-end font-normal">win</th>
+                  <th className="w-16 pb-1 text-end font-normal">loss</th>
+                  <th className="w-16 pb-1 text-end font-normal">at stake</th>
                 </tr>
               </thead>
               <tbody>
@@ -163,9 +161,9 @@ const MatchupSheet = ({ week, a, b }: { week: number; a: number; b: number }) =>
                   st ? (
                     <tr key={t?.rosterId} className="border-t border-ff-line/60">
                       <td className="max-w-0 truncate py-1.5 text-ff-text">{t?.name}</td>
-                      <td className="num py-1.5 text-right text-ff-text">{odds(st.win.playoffs, st.win.clinch)}</td>
-                      <td className="num py-1.5 text-right text-ff-text2">{odds(st.loss.playoffs, st.loss.clinch)}</td>
-                      <td className="num py-1.5 text-right font-medium text-ff-text">{worth(st)}%</td>
+                      <td className="num py-1.5 text-end text-ff-text">{odds(st.win.playoffs, st.win.clinch)}</td>
+                      <td className="num py-1.5 text-end text-ff-text2">{odds(st.loss.playoffs, st.loss.clinch)}</td>
+                      <td className="num py-1.5 text-end font-medium text-ff-text">{worth(st)}%</td>
                     </tr>
                   ) : null,
                 )}
@@ -174,7 +172,7 @@ const MatchupSheet = ({ week, a, b }: { week: number; a: number; b: number }) =>
           </SheetSection>
         )}
         <SheetSection title="Who decides it" aside="± win odds">
-          {deciding && m.deciders.length > 0 && <p className="mb-2 text-[12.5px] text-ff-text2">Hinges on {deciding}.</p>}
+          {deciding && m.deciders.length > 0 && <p className="mb-2 text-12.5 text-ff-text2">Hinges on {deciding}.</p>}
           <div className="-mx-4">
             <Deciders m={m} limit={5} inset="sheet" />
           </div>
@@ -192,7 +190,7 @@ const MatchupSheet = ({ week, a, b }: { week: number; a: number; b: number }) =>
             close()
             go('slate', 'matchups')
           }}
-          className="inline-flex shrink-0 items-center gap-1 font-mono text-[11px] text-ff-text2 hover:text-ff-text"
+          className="inline-flex shrink-0 items-center gap-1 font-mono text-11 text-ff-text2 hover:text-ff-text"
         >
           All matchups
           <ChevronIcon dir="right" size={10} />

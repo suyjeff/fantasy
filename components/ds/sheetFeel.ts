@@ -1,4 +1,4 @@
-import { haptic } from '../lib/haptics'
+import { haptic } from '../../lib/haptics'
 
 // What a sheet's swipe feels like (SwipeSheet): one tick at the line where letting go changes the outcome, half the
 // sheet shown. Where haptics play mid-gesture (Android) it ticks as the finger carries the sheet across the line, once

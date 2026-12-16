@@ -2,17 +2,14 @@ import React, { useEffect, useId, useRef, useState, type ReactNode } from 'react
 import type { Prefs } from '../pages/index'
 import { resolveMode, themeById } from '../lib/themes'
 import type { HorizonMode } from '../lib/useLeagueData'
-import { CloseIcon } from './icons'
-import { useLeave, useModal } from './Sheet'
-import SwipeSheet, { type SwipeSheetHandle } from './SwipeSheet'
+import { CloseIcon, useLeave, useModal, Button, Dropdown, Segmented, cx, useMedia, usePhone, HapticSwitch, IconButton } from './ds'
+import SwipeSheet, { type SwipeSheetHandle } from './ds/SwipeSheet'
 import { ModeControl, ThemePreviews, ThemeSelect, onlyMode, type Density } from './ThemePicker'
-import { Button, Dropdown, Segmented, cx, useMedia, usePhone } from './ui'
 import { useAsgmControl, useAsgmMaybe } from './assistant/AsgmProvider'
 import { providerLine } from './assistant/AsgmSettings'
 import { haptic } from '../lib/haptics'
 import { sound } from '../lib/sound'
 import { feedback } from '../lib/feedback'
-import { HapticSwitch } from './HapticSwitch'
 import { SETTINGS_TABS, isSettingsTab, type SettingsTab } from './settingsTabs'
 
 // Settings, as a dialog over whatever page is open: a list of categories down the left (a strip of tabs along the
@@ -88,10 +85,10 @@ const Section = ({ title, children }: { title?: string; children: ReactNode }) =
 const Row = ({ label, hint, children, stack, top, labelId }: { label: ReactNode; hint?: ReactNode; children: ReactNode; stack?: boolean; /** Name and control from the top, for a tall control. */ top?: boolean; labelId?: string }) => (
   <div className={cx('flex min-h-[52px] gap-x-6 py-2.5', stack ? cx('flex-col gap-y-2 md:flex-row', top ? 'md:items-start' : 'md:items-center') : 'items-center')}>
     <div className="min-w-0 flex-1">
-      <div id={labelId} className="text-[13px] font-medium leading-tight text-ff-text">
+      <div id={labelId} className="text-13 font-medium leading-tight text-ff-text">
         {label}
       </div>
-      {hint && <p className="mt-1 text-pretty text-[12px] leading-snug text-ff-muted">{hint}</p>}
+      {hint && <p className="mt-1 text-pretty text-12 leading-snug text-ff-muted">{hint}</p>}
     </div>
     <div className={cx('flex min-w-0 shrink-0 items-center gap-2', stack ? 'justify-end max-md:w-full max-md:justify-between' : 'justify-end')}>{children}</div>
   </div>
@@ -128,10 +125,10 @@ const StartOver = () => {
     )
   return (
     <span role="group" aria-label="Start over" className="flex gap-1.5">
-      <button ref={cancel} type="button" onClick={() => setConfirm(false)} className="transition-colors h-ctl-md border border-ff-line bg-ff-panel px-3 text-[12.5px] text-ff-text2 hover:bg-ff-raised">
+      <button ref={cancel} type="button" onClick={() => setConfirm(false)} className="transition-colors h-ctl-md border border-ff-line bg-ff-panel px-3 text-12.5 text-ff-text2 hover:bg-ff-raised">
         Cancel
       </button>
-      <button type="button" onClick={startOver} className="transition-colors h-ctl-md border border-ff-neg/50 bg-ff-neg/10 px-3 text-[12.5px] font-medium text-ff-neg hover:bg-ff-neg/15">
+      <button type="button" onClick={startOver} className="transition-colors h-ctl-md border border-ff-neg/50 bg-ff-neg/10 px-3 text-12.5 font-medium text-ff-neg hover:bg-ff-neg/15">
         Clear and restart
       </button>
     </span>
@@ -145,7 +142,7 @@ const AssistantSection = ({ onClose }: { onClose: () => void }) => {
   if (!control || !s?.ready) return null
   return (
     <Section title="Assistant GM">
-      <Row label="Model and key" hint={<>The free model, or your own key, kept in this browser. Now: <span className="font-mono text-[11.5px]">{providerLine(s)}</span>.</>}>
+      <Row label="Model and key" hint={<>The free model, or your own key, kept in this browser. Now: <span className="font-mono text-11.5">{providerLine(s)}</span>.</>}>
         <Button
           size="sm"
           onClick={() => {
@@ -169,7 +166,7 @@ const AccountPane = ({ prefs, update, leagues, leagueId, seasons, onTour, onClos
     <>
       <Section title="League">
         <Row label={espn ? 'ESPN league' : 'Sleeper user'} hint={espn ? 'The league and team this page reads.' : 'Whose leagues this page reads.'} stack>
-          <span className="min-w-0 truncate font-mono text-[12.5px] text-ff-text2">{espn ? prefs.espnLeagueId : `@${prefs.username}`}</span>
+          <span className="min-w-0 truncate font-mono text-12.5 text-ff-text2">{espn ? prefs.espnLeagueId : `@${prefs.username}`}</span>
           <Button size="sm" onClick={() => update({ onboarded: false })}>
             {espn ? 'Switch' : 'Switch user'}
           </Button>
@@ -182,10 +179,10 @@ const AccountPane = ({ prefs, update, leagues, leagueId, seasons, onTour, onClos
               onChange={(id) => update({ leagueId: id })}
               options={leagues.map((l) => ({ value: l.id, label: l.name }))}
               className={cx('w-full', CONTROL)}
-              menuClassName="md:!left-auto md:right-0 max-w-[min(360px,calc(100vw-32px))] [&_.whitespace-nowrap]:truncate"
+              menuClassName="md:!start-auto md:end-0 max-w-[min(360px,calc(100vw-32px))] [&_.whitespace-nowrap]:truncate"
             />
           ) : (
-            <span className="min-w-0 max-w-[220px] truncate text-[13px] text-ff-text2">{leagues[0]?.name ?? 'Not loaded'}</span>
+            <span className="min-w-0 max-w-[220px] truncate text-13 text-ff-text2">{leagues[0]?.name ?? 'Not loaded'}</span>
           )}
         </Row>
         <Row label="Season" hint="An earlier season opens that year's league as it finished.">
@@ -306,7 +303,7 @@ const ForecastPane = ({ prefs, update, horizonWeeks, playoffWeeks }: SettingsPro
           value={prefs.horizon}
           onChange={(h) => update({ horizon: h as HorizonMode })}
           className={cx('w-full', CONTROL)}
-          menuClassName="md:!left-auto md:right-0"
+          menuClassName="md:!start-auto md:end-0"
           options={[
             { value: 'next6', label: '6 weeks', sub: HORIZON_LONG.next6 },
             { value: 'regular', label: 'Season', sub: HORIZON_LONG.regular },
@@ -339,7 +336,7 @@ const ForecastPane = ({ prefs, update, horizonWeeks, playoffWeeks }: SettingsPro
               className="ff-range min-w-0 flex-1 disabled:cursor-default max-md:h-10"
               style={{ ['--fill' as string]: `${(weight / 3) * 100}%` }}
             />
-            <span className="num w-8 shrink-0 text-right font-mono text-[12.5px] text-ff-text">{weight}×</span>
+            <span className="num w-8 shrink-0 text-end font-mono text-12.5 text-ff-text">{weight}×</span>
           </span>
         </Row>
       )}
@@ -350,7 +347,7 @@ const ForecastPane = ({ prefs, update, horizonWeeks, playoffWeeks }: SettingsPro
 const DataPane = ({ sync }: SettingsProps) => (
   <Section>
     <Row label="Last synced" hint={<span aria-live="polite">{sync.loading ? sync.progress || 'Loading…' : `From ${sync.source}.`}</span>}>
-      <span className="num font-mono text-[12.5px] text-ff-text2">{clock(sync.loadedAt)}</span>
+      <span className="num font-mono text-12.5 text-ff-text2">{clock(sync.loadedAt)}</span>
       <Button size="sm" onClick={sync.onReload} disabled={sync.loading} aria-keyshortcuts="R" title="Reload (R)" className="w-[72px]">
         {sync.loading ? 'Syncing' : 'Reload'}
       </Button>
@@ -402,13 +399,13 @@ const TabList = ({ tab, onTab, vertical, idBase }: { tab: SettingsTab; onTab: (t
               onTab(t.key)
             }}
             className={cx(
-              'relative shrink-0 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ff-accent/40',
-              vertical ? 'flex h-ctl-md items-center px-2 text-[13px]' : 'h-ctl-lg px-3 text-[13px]',
+              'relative shrink-0 text-start outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ff-accent/40',
+              vertical ? 'flex h-ctl-md items-center px-2 text-13' : 'h-ctl-lg px-3 text-13',
               on ? (vertical ? 'bg-ff-raised font-medium text-ff-text' : 'text-ff-text') : 'text-ff-text2 hover:bg-ff-raised/60 hover:text-ff-text',
             )}
           >
             {t.label}
-            {on && <span aria-hidden className={cx('absolute bg-ff-text', vertical ? 'inset-y-0 left-0 w-[2px]' : 'inset-x-3 bottom-0 h-[2px]')} />}
+            {on && <span aria-hidden className={cx('absolute bg-ff-text', vertical ? 'inset-y-0 start-0 w-0.5' : 'inset-x-3 bottom-0 h-0.5')} />}
             <HapticSwitch when={!on} />
           </button>
         )
@@ -494,11 +491,11 @@ const Settings = (props: SettingsProps) => {
   // A phone closes it with a swipe down (the grabber says so) or the cross, as the drawer does; a wide screen names its
   // key, Escape. Neither is a "Done": nothing here waits to be confirmed, every change applies as it is made.
   const closeButton = phone ? (
-    <button type="button" onClick={() => closeRef.current()} aria-label="Close settings" title="Close (Esc)" className="-mr-3 flex size-ctl-lg items-center justify-center text-ff-muted hover:bg-ff-raised hover:text-ff-text focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ff-accent">
+    <IconButton size="lg" onClick={() => closeRef.current()} label="Close settings" title="Close (Esc)" className="-me-3">
       <CloseIcon size={14} />
-    </button>
+    </IconButton>
   ) : (
-    <button type="button" onClick={() => closeRef.current()} aria-label="Esc, close" className="-mr-2 h-ctl-md px-2 font-mono text-[11px] text-ff-muted hover:bg-ff-raised hover:text-ff-text focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ff-accent">
+    <button type="button" onClick={() => closeRef.current()} aria-label="Esc, close" className="-me-2 h-ctl-md px-2 font-mono text-11 text-ff-muted hover:bg-ff-raised hover:text-ff-text focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ff-accent">
       ESC
     </button>
   )
@@ -518,7 +515,7 @@ const Settings = (props: SettingsProps) => {
       >
         <div className="mx-auto mt-2 h-1 w-10 shrink-0 bg-ff-line2" aria-hidden />
         <header className="flex h-11 shrink-0 items-center justify-between gap-3 px-4">
-          <h2 id={titleId} className="text-[16px] font-medium tracking-[-0.01em] text-ff-text">
+          <h2 id={titleId} className="text-16 font-medium tracking-[-0.01em] text-ff-text">
             Settings
           </h2>
           {closeButton}
@@ -536,19 +533,19 @@ const Settings = (props: SettingsProps) => {
         {...dialog}
         className="ff-dialog relative flex h-[min(620px,100%)] w-full max-w-[880px] flex-col border border-ff-line2 bg-ff-panel shadow-[0_24px_64px_-12px_rgba(0,0,0,0.4)] outline-none"
       >
-        <header className="flex h-11 shrink-0 items-center justify-between gap-3 border-b border-ff-line pl-4 pr-3">
+        <header className="flex h-11 shrink-0 items-center justify-between gap-3 border-b border-ff-line ps-4 pe-3">
           <span className="flex min-w-0 items-baseline gap-2.5">
-            <h2 id={titleId} className="text-[15px] font-medium tracking-[-0.01em] text-ff-text">
+            <h2 id={titleId} className="text-15 font-medium tracking-[-0.01em] text-ff-text">
               Settings
             </h2>
           </span>
           {closeButton}
         </header>
         <div className="flex min-h-0 flex-1">
-          <div className="flex w-[180px] shrink-0 flex-col justify-between border-r border-ff-line p-2">
+          <div className="flex w-[180px] shrink-0 flex-col justify-between border-e border-ff-line p-2">
             <TabList tab={tab} onTab={onTab} vertical idBase={idBase} />
-            <p className="px-2 pb-1 font-mono text-[10.5px] text-ff-muted">
-              <kbd className="mr-1.5 inline-flex h-[18px] min-w-[18px] items-center justify-center border border-ff-line px-1 text-[10px]">,</kbd>
+            <p className="px-2 pb-1 font-mono text-10.5 text-ff-muted">
+              <kbd className="me-1.5 inline-flex h-[18px] min-w-[18px] items-center justify-center border border-ff-line px-1 text-10">,</kbd>
               opens settings from any page
             </p>
           </div>

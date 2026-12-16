@@ -1,6 +1,6 @@
 import React from 'react'
 import { useFantasyMaybe } from './FantasyContext'
-import { Avatar, cx } from './ui'
+import { Avatar, cx } from './ds'
 
 /** The league's top team by power: a small mark beside its name wherever it appears, never louder than the name. */
 export const TopMark = ({ className }: { className?: string }) => (
@@ -47,13 +47,13 @@ const TeamName = ({
   const body = (
     <>
       {avatar && <Avatar src={t.avatar} name={t.name} size={size} />}
-      <span className={cx('min-w-0 leading-tight', reverse && 'text-right')}>
+      <span className={cx('min-w-0 leading-tight', reverse && 'text-end')}>
         {name}
-        {sub != null && sub !== '' && <span className="block truncate font-mono text-[10.5px] font-normal text-ff-muted">{sub}</span>}
+        {sub != null && sub !== '' && <span className="block truncate font-mono text-10.5 font-normal text-ff-muted">{sub}</span>}
       </span>
     </>
   )
-  const cls = cx('inline-flex min-w-0 max-w-full items-center gap-1.5 text-left', reverse && 'flex-row-reverse', className)
+  const cls = cx('inline-flex min-w-0 max-w-full items-center gap-1.5 text-start', reverse && 'flex-row-reverse', className)
   if (plain || !ctx) return <span className={cls}>{body}</span>
   return (
     <button
@@ -66,7 +66,7 @@ const TeamName = ({
       onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && e.stopPropagation()}
       className={cx(
         cls,
-        'ff-tn relative -my-1.5 rounded-[2px] py-1.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ff-accent [@media(hover:hover)]:[&:hover_.truncate]:text-ff-accent [@media(hover:hover)]:[&:hover_.truncate]:underline [@media(hover:hover)]:[&:hover_.truncate]:decoration-ff-accent/40 [@media(hover:hover)]:[&:hover_.truncate]:underline-offset-[3px]',
+        'ff-tn relative -my-1.5 rounded-2 py-1.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ff-accent [@media(hover:hover)]:[&:hover_.truncate]:text-ff-accent [@media(hover:hover)]:[&:hover_.truncate]:underline [@media(hover:hover)]:[&:hover_.truncate]:decoration-ff-accent/40 [@media(hover:hover)]:[&:hover_.truncate]:underline-offset-[3px]',
       )}
       title={`${t.name}${t.owner && t.owner !== t.name ? ` · @${t.owner}` : ''}: open summary`}
     >

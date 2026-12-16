@@ -1,8 +1,7 @@
 import React from 'react'
 import { ELO, LINEUP_PRIOR_GAMES, SIM } from '../lib/forecast'
 import { RESULTS_PRIOR_GAMES } from '../lib/power'
-import { Footnote } from './Footnote'
-import { N } from './ui'
+import { Footnote, N } from './ds'
 
 export type RankingModel = 'forecast' | 'composite' | 'elo'
 

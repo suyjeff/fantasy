@@ -6,7 +6,7 @@ import type { LeagueData } from '../lib/useLeagueData'
 import { useFantasy } from './FantasyContext'
 import type { MatchupRead } from './matchup'
 import { dayOf } from './slateBits'
-import { cx, fmt } from './ui'
+import { cx, fmt } from './ds'
 
 // A playoff matchup's preview, for its sheet: what round it is, where each side is thin this week, and when each
 // side's starters play. The lineups and the odds are the sheet's own (components/MatchupSheet).
@@ -98,11 +98,11 @@ export const MatchupPreview = ({ m, me }: { m: MatchupRead; me: number | null })
       {weak.length > 0 && (
         <section className="border-t border-ff-line px-4 py-3">
           <h3 className="ff-label mb-2">{sides.length === 1 ? 'Where they’re thin' : 'Thin spots'}</h3>
-          <ul className="space-y-1.5 text-[12.5px]">
+          <ul className="space-y-1.5 text-12.5">
             {weak.flatMap((w) =>
               w.xs.map((x) => (
                 <li key={`${w.s}${x.slot}${x.id}`} className="grid grid-cols-[36px_minmax(0,1fr)] items-baseline gap-x-2">
-                  <span className="font-mono text-[10.5px] text-ff-muted">{x.slot}</span>
+                  <span className="font-mono text-10.5 text-ff-muted">{x.slot}</span>
                   <span className="min-w-0 text-ff-text2">
                     {x.id ? <span className="text-ff-text">{surname(x.id)}</span> : null}
                     {x.id ? ', ' : ''}
@@ -117,21 +117,21 @@ export const MatchupPreview = ({ m, me }: { m: MatchupRead; me: number | null })
       {days.length > 0 && (
         <section className="border-t border-ff-line px-4 py-3">
           <h3 className="ff-label mb-2">When they play</h3>
-          <table className="w-full table-fixed text-[12px]">
+          <table className="w-full table-fixed text-12">
             <tbody>
               {days.map(([key, d]) => (
                 <tr key={key} className="border-t border-ff-line/60 first:border-0 align-baseline">
-                  <th scope="row" className="w-[76px] py-1.5 pr-2 text-left font-mono text-[10.5px] font-normal text-ff-muted">
+                  <th scope="row" className="w-[76px] py-1.5 pe-2 text-start font-mono text-10.5 font-normal text-ff-muted">
                     {key === 'bye' ? 'no game' : dayOf(d.date).replace(/,.*$/, '')}
                     {key !== 'bye' && <span className="block">{dayOf(d.date).replace(/^[^,]*,\s*/, '')}</span>}
                   </th>
-                  <td className={cx('py-1.5 pr-2 text-ff-text', !d.a.length && 'text-ff-muted')}>
-                    <span className="num mr-1.5 text-ff-text2">{d.a.length}</span>
+                  <td className={cx('py-1.5 pe-2 text-ff-text', !d.a.length && 'text-ff-muted')}>
+                    <span className="num me-1.5 text-ff-text2">{d.a.length}</span>
                     {d.a.map(surname).join(', ')}
                   </td>
-                  <td className={cx('py-1.5 text-right text-ff-text', !d.b.length && 'text-ff-muted')}>
+                  <td className={cx('py-1.5 text-end text-ff-text', !d.b.length && 'text-ff-muted')}>
                     {d.b.map(surname).join(', ')}
-                    <span className="num ml-1.5 text-ff-text2">{d.b.length}</span>
+                    <span className="num ms-1.5 text-ff-text2">{d.b.length}</span>
                   </td>
                 </tr>
               ))}

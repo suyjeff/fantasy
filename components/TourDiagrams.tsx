@@ -250,7 +250,7 @@ const Monke = () => (
 )
 
 const Tuning = () => (
-  <Frame title="Sliders that reshape the model's curve">
+  <Frame title="Sliders that reshape the model’s curve">
     {[0, 1, 2].map((i) => (
       <g key={i}>
         <Label x={40} y={34 + i * 40} tone="ink">

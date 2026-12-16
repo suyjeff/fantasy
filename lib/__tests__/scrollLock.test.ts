@@ -2,9 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 // Whether sheets run under Safari's toolbar decides how the page is held; the rest of deviceFit is not needed here.
 const fit = { aligned: false }
-vi.mock('../../components/deviceFit', () => ({ screenFitNow: () => fit }))
+vi.mock('../../components/ds/deviceFit', () => ({ screenFitNow: () => fit }))
 
-import { lockScroll, pageScrollY, scrollFrozen, scrollHeld, scrollPage } from '../../components/scrollLock'
+import { lockScroll, pageScrollY, scrollFrozen, scrollHeld, scrollPage } from '../../components/ds/scrollLock'
 
 describe('lockScroll', () => {
   let y = 0

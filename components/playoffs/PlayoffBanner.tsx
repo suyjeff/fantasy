@@ -6,11 +6,10 @@ import { bowlName, lastDoneRound, isUpset, onPath, type BGame, type Bracket } fr
 import { countdown } from '../../lib/gameTime'
 import { firstKickoff } from '../../lib/kickoff'
 import { useFantasy } from '../FantasyContext'
-import { BracketIcon, ChevronIcon } from '../icons'
+import { BracketIcon, ChevronIcon, Avatar, Button, Pts, WinBar, cx, fmt, odds, simOdds } from '../ds'
 import { Crown } from '../RevealBanner'
 import { useBroadcasts } from '../useBroadcasts'
 import { useNow } from '../useReveal'
-import { Avatar, Button, Pts, WinBar, cx, fmt, odds, simOdds } from '../ui'
 import type { Playoffs } from '../usePlayoffs'
 import { usePaths } from '../usePlayoffOdds'
 import { finishOf, shortRound } from '../../lib/playoffMode'
@@ -54,7 +53,7 @@ export const PreviewCard = ({ p }: { p: Playoffs }) => {
     <section aria-label="Playoffs preview" className="ff-po is-preview relative flex flex-wrap items-center gap-x-4 gap-y-3 px-3 py-3 sm:flex-nowrap sm:px-4">
       <PlayoffMark />
       <div className="min-w-0 flex-1 leading-tight">
-        <h2 className="text-balance text-[15px] font-medium sm:text-[16px]">
+        <h2 className="text-balance text-15 font-medium sm:text-16">
           {left ? (
             <>
               The playoffs begin in{' '}
@@ -73,15 +72,15 @@ export const PreviewCard = ({ p }: { p: Playoffs }) => {
             `The playoffs begin in week ${p.start}`
           )}
         </h2>
-        <p className="mt-1 font-mono text-[11px] text-ff-text2">
+        <p className="mt-1 font-mono text-11 text-ff-text2">
           wk {p.start}
         </p>
       </div>
       {s && (
         <div className="flex items-center gap-3 max-sm:w-full max-sm:justify-between">
           <p className="flex items-baseline gap-1.5 leading-none">
-            <span className={cx('num text-[24px] font-medium tracking-[-0.02em]', s.clinch === 'out' ? 'text-ff-neg' : 'text-ff-text')}>{simOdds(s, 'playoffs')}</span>
-            <span className="font-mono text-[11px] text-ff-text2">
+            <span className={cx('num text-24 font-medium tracking-[-0.02em]', s.clinch === 'out' ? 'text-ff-neg' : 'text-ff-text')}>{simOdds(s, 'playoffs')}</span>
+            <span className="font-mono text-11 text-ff-text2">
               {status ?? 'odds'}
               {s.clinch === 'in' && paths?.seed ? `, likely #${paths.seed.seed}` : ''}
             </span>
@@ -104,16 +103,16 @@ const Side = ({ t, seed, pts, kind, win, right }: { t: number | null; seed: numb
   const team = t != null ? analysis.teamById[t] : null
   const mine = t != null && t === analysis.myRosterId
   return (
-    <div className={cx('flex min-w-0 flex-1 items-center gap-2', right && 'flex-row-reverse text-right')}>
+    <div className={cx('flex min-w-0 flex-1 items-center gap-2', right && 'flex-row-reverse text-end')}>
       {/* The narrowest phones give the avatar's room to the name. */}
       <span className="shrink-0 max-[359px]:hidden">
         <Avatar src={team?.avatar ?? null} name={team?.name ?? '?'} size={28} />
       </span>
       <div className="min-w-0 leading-tight">
-        <div className={cx('truncate text-[13.5px] font-medium', mine ? 'text-ff-accent' : 'text-ff-text')}>{mine ? 'You' : (team?.name ?? 'To be decided')}</div>
-        <div className="num whitespace-nowrap text-[10.5px] text-ff-muted">{seed ? `#${seed} seed` : ''}</div>
+        <div className={cx('truncate text-13.5 font-medium', mine ? 'text-ff-accent' : 'text-ff-text')}>{mine ? 'You' : (team?.name ?? 'To be decided')}</div>
+        <div className="num whitespace-nowrap text-10.5 text-ff-muted">{seed ? `#${seed} seed` : ''}</div>
       </div>
-      <div className={cx('shrink-0 text-[17px] leading-none sm:text-[20px]', right ? 'mr-auto' : 'ml-auto', win === false && 'opacity-60')}>{pts != null && <Pts value={pts} kind={kind} quiet className={cx(win && 'font-medium')} />}</div>
+      <div className={cx('shrink-0 text-17 leading-none sm:text-20', right ? 'me-auto' : 'ms-auto', win === false && 'opacity-60')}>{pts != null && <Pts value={pts} kind={kind} quiet className={cx(win && 'font-medium')} />}</div>
     </div>
   )
 }
@@ -142,18 +141,18 @@ const YourGame = ({ p, g, bowl }: { p: Playoffs; g: BGame; /** A toilet bowl gam
     <div className="grid w-full min-w-0 grid-cols-[minmax(0,1fr)] gap-2">
       <div className="flex min-w-0 items-center gap-2 sm:gap-3">
         <Side t={mine.team} seed={mine.seed} pts={ptsMe ?? null} kind={kind} win={g.state === 'final' ? g.winner === me : undefined} />
-        <span className="font-mono text-[10px] uppercase text-ff-muted">vs</span>
+        <span className="font-mono text-10 uppercase text-ff-muted">vs</span>
         <Side t={theirs.team} seed={theirs.seed} pts={ptsThem ?? null} kind={kind} win={g.state === 'final' ? g.winner === theirs.team : undefined} right />
       </div>
       {pMe != null && g.state !== 'final' && (
         <div className="flex items-center gap-2">
-          <span className="num w-9 text-[12px] text-ff-text">{odds(pMe)}</span>
+          <span className="num w-9 text-12 text-ff-text">{odds(pMe)}</span>
           <WinBar p={pMe} height="h-1" />
-          <span className="num w-9 text-right text-[12px] text-ff-text2">{odds(1 - pMe)}</span>
+          <span className="num w-9 text-end text-12 text-ff-text2">{odds(1 - pMe)}</span>
         </div>
       )}
       {says && (
-        <p className="min-w-0 text-[12.5px] text-ff-text2">
+        <p className="min-w-0 text-12.5 text-ff-text2">
           {need != null && live ? (
             <>
               {need <= 0.05 ? (
@@ -294,21 +293,21 @@ export const PlayoffHome = ({ p, onBracket }: { p: Playoffs; onBracket?: () => v
       <div className={cx('flex min-w-0 items-center gap-3', 'lg:col-span-full')}>
         <PlayoffMark size={32} crown={final && alive} />
         <div className="min-w-0 flex-1 leading-tight">
-          <h2 className="truncate text-[15px] font-medium">{heading}</h2>
-          <p className="num mt-0.5 truncate font-mono text-[10.5px] text-ff-text2">
+          <h2 className="truncate text-15 font-medium">{heading}</h2>
+          <p className="num mt-0.5 truncate font-mono text-10.5 text-ff-text2">
             {sub ? `${sub} · ` : ''}wk {(inBowl ? game!.weeks : round?.weeks)?.join('–')}
             {live ? ' · live' : ''}
           </p>
         </div>
         {title != null ? (
-          <div className="text-right leading-none">
-            <div className="num text-[22px] font-medium tracking-[-0.02em] text-ff-text">{odds(title)}</div>
-            <div className="mt-1 text-[11px] text-ff-text2">title</div>
+          <div className="text-end leading-none">
+            <div className="num text-22 font-medium tracking-[-0.02em] text-ff-text">{odds(title)}</div>
+            <div className="mt-1 text-11 text-ff-text2">title</div>
           </div>
         ) : last != null ? (
-          <div className="text-right leading-none">
-            <div className={cx('num text-[22px] font-medium tracking-[-0.02em]', last >= 0.35 ? 'text-ff-neg' : 'text-ff-text')}>{odds(last)}</div>
-            <div className="mt-1 text-[11px] text-ff-text2">last place</div>
+          <div className="text-end leading-none">
+            <div className={cx('num text-22 font-medium tracking-[-0.02em]', last >= 0.35 ? 'text-ff-neg' : 'text-ff-text')}>{odds(last)}</div>
+            <div className="mt-1 text-11 text-ff-text2">last place</div>
           </div>
         ) : null}
       </div>
@@ -317,20 +316,20 @@ export const PlayoffHome = ({ p, onBracket }: { p: Playoffs; onBracket?: () => v
           <YourGame p={p} g={game} bowl={inBowl} />
         ) : feeder ? (
           <div className="grid gap-1.5">
-            <p className="text-[12.5px] text-ff-text2">
+            <p className="text-12.5 text-ff-text2">
               Next: {w.rounds[p.round + 1]?.name.toLowerCase()}, wk {w.rounds[p.round + 1]?.weeks.join('–')}, against the winner of
             </p>
             <GameCard g={feeder} b={w} p={p} keys={0} />
           </div>
         ) : where ? (
-          <p className="text-[13px] text-ff-text2">{where}</p>
+          <p className="text-13 text-ff-text2">{where}</p>
         ) : null}
       </div>
       {keys && (
-        <div className={cx('grid min-w-0 content-start gap-1.5 border-ff-line/70 max-xl:border-t max-xl:pt-2.5', right ? 'lg:col-start-1 xl:col-start-2 xl:row-start-2 xl:border-l xl:pl-6' : 'xl:col-start-2 xl:row-start-2 xl:border-l xl:pl-6')}>
-          <div className="grid grid-cols-2 gap-x-4 font-mono text-[10px] uppercase tracking-[0.06em] text-ff-muted">
+        <div className={cx('grid min-w-0 content-start gap-1.5 border-ff-line/70 max-xl:border-t max-xl:pt-2.5', right ? 'lg:col-start-1 xl:col-start-2 xl:row-start-2 xl:border-s xl:ps-6' : 'xl:col-start-2 xl:row-start-2 xl:border-s xl:ps-6')}>
+          <div className="grid grid-cols-2 gap-x-4 font-mono text-10 uppercase tracking-[0.06em] text-ff-muted">
             <span>{bye ? `Your best, wk ${week ?? ''}` : 'Yours'}</span>
-            {theirKeys.length > 0 && <span className="text-right">Theirs</span>}
+            {theirKeys.length > 0 && <span className="text-end">Theirs</span>}
           </div>
           <div className="grid grid-cols-2 gap-x-4 [&_li:nth-child(3)]:max-sm:hidden">
             <KeyPlayers players={bye ? mineKeys.slice(0, 3) : mineKeys} />
@@ -339,7 +338,7 @@ export const PlayoffHome = ({ p, onBracket }: { p: Playoffs; onBracket?: () => v
         </div>
       )}
       {right && (
-        <div className="min-w-0 border-ff-line/70 max-lg:border-t max-lg:pt-2.5 lg:col-start-2 lg:row-span-2 lg:row-start-2 lg:border-l lg:pl-6 xl:col-start-3 xl:row-span-1">
+        <div className="min-w-0 border-ff-line/70 max-lg:border-t max-lg:pt-2.5 lg:col-start-2 lg:row-span-2 lg:row-start-2 lg:border-s lg:ps-6 xl:col-start-3 xl:row-span-1">
           {right}
         </div>
       )}
@@ -370,10 +369,10 @@ const MiniOdds = ({ label, rows, me }: { label: string; rows: { t: number; p: nu
   const { analysis } = useFantasy()
   return (
     <div className="grid min-w-0 content-start gap-1.5">
-      <span className="font-mono text-[10px] uppercase tracking-[0.06em] text-ff-muted">{label}</span>
+      <span className="font-mono text-10 uppercase tracking-[0.06em] text-ff-muted">{label}</span>
       <ol className="grid gap-1">
         {rows.map(({ t, p }) => (
-          <li key={t} className="flex min-w-0 items-center gap-2 text-[12px]">
+          <li key={t} className="flex min-w-0 items-center gap-2 text-12">
             <Avatar src={analysis.teamById[t]?.avatar ?? null} name={analysis.teamById[t]?.name ?? '?'} size={16} />
             <span className={cx('min-w-0 flex-1 truncate', t === me ? 'text-ff-accent' : 'text-ff-text2')}>{t === me ? 'You' : analysis.teamById[t]?.name}</span>
             <span className="num text-ff-text">{odds(p)}</span>
@@ -410,23 +409,23 @@ export const ChampionBanner = ({ p, onBracket }: { p: Playoffs; onBracket?: () =
       <Ticks />
       <PlayoffMark size={48} crown />
       <div className="min-w-0 flex-1 leading-tight">
-        <p className="font-mono text-[10.5px] uppercase tracking-[0.1em] text-ff-text2">{data.league.season} champion</p>
-        <h2 className="mt-1 flex min-w-0 items-center gap-2 text-[19px] font-medium tracking-[-0.01em]">
+        <p className="font-mono text-10.5 uppercase tracking-[0.1em] text-ff-text2">{data.league.season} champion</p>
+        <h2 className="mt-1 flex min-w-0 items-center gap-2 text-19 font-medium tracking-[-0.01em]">
           <Avatar src={champ?.avatar ?? null} name={champ?.name ?? '?'} size={26} />
           {/* The one name this banner is for: it wraps rather than being cut. */}
           <span className="min-w-0 text-balance [overflow-wrap:anywhere]">{mine ? 'You won the title' : champ?.name}</span>
         </h2>
         {final && won != null && lost != null && (
-          <p className="mt-1 text-[12.5px] text-ff-text2">
+          <p className="mt-1 text-12.5 text-ff-text2">
             <span className="num text-ff-text">{fmt(won)}</span>–<span className="num">{fmt(lost)}</span> over {final.loser === analysis.myRosterId ? 'you' : (analysis.teamById[final.loser ?? -1]?.name ?? '?')}
             {!mine && finish ? <span className="text-ff-muted"> · you finished {finish}</span> : null}
           </p>
         )}
         {road.length > 1 && (
-          <ol aria-label="The champion's road" className="mt-2 flex flex-wrap gap-x-4 gap-y-1 font-mono text-[10.5px] text-ff-text2">
+          <ol aria-label="The champion’s road" className="mt-2 flex flex-wrap gap-x-4 gap-y-1 font-mono text-10.5 text-ff-text2">
             {road.map((x) => (
               <li key={x.round} className="whitespace-nowrap">
-                <span className="uppercase tracking-[0.06em] text-ff-muted">{shortRound(x.name)}</span> {x.score} <span className="font-sans text-[11.5px]">{x.opp === analysis.myRosterId ? 'you' : (analysis.teamById[x.opp ?? -1]?.name ?? '?')}</span>
+                <span className="uppercase tracking-[0.06em] text-ff-muted">{shortRound(x.name)}</span> {x.score} <span className="font-sans text-11.5">{x.opp === analysis.myRosterId ? 'you' : (analysis.teamById[x.opp ?? -1]?.name ?? '?')}</span>
               </li>
             ))}
           </ol>
@@ -456,8 +455,8 @@ export const RecapLine = ({ b, onOpen }: { b: Bracket; onOpen: (round: number) =
   const me = analysis.myRosterId
   const my = main.find((g) => g.a.team === me || g.b.team === me)
   return (
-    <button type="button" onClick={() => onOpen(r)} className="ff-po group relative flex w-full items-center gap-3 px-3 py-2.5 text-left sm:px-4">
-      <span className="min-w-0 flex-1 truncate text-[13px]">
+    <button type="button" onClick={() => onOpen(r)} className="ff-po group relative flex w-full items-center gap-3 px-3 py-2.5 text-start sm:px-4">
+      <span className="min-w-0 flex-1 truncate text-13">
         <span className="font-medium">{rd.name} recap</span>
         <span className="text-ff-text2">
           {my ? (my.winner === me ? ' · you advanced' : ' · you went out') : ''}

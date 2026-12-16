@@ -4,9 +4,8 @@ import React from 'react'
 import type { Paths, PathRow, PathRound } from '../lib/playoffPaths'
 import { AskGm } from './assistant/AsgmButtons'
 import { useFantasy } from './FantasyContext'
-import { SheetBody, SheetContent, SheetFooter, SheetHeader, SheetSection, useSheet } from './Sheet'
+import { SheetBody, SheetContent, SheetFooter, SheetHeader, SheetSection, useSheet, Avatar, Badge, Button, Stat, cx, odds, simOdds } from './ds'
 import { share } from '../lib/format'
-import { Avatar, Badge, Button, Stat, cx, odds, simOdds } from './ui'
 import { usePaths, usePlayoffPicks } from './usePlayoffOdds'
 
 /** "A", "A and B", "A, B and C". */
@@ -18,11 +17,11 @@ const Reg = ({ at }: { at: 'tl' | 'tr' | 'bl' | 'br' }) => (
   <span
     aria-hidden
     className={cx(
-      'absolute h-2 w-2 border-ff-text2/60',
-      at === 'tl' && 'left-1 top-1 border-l border-t',
-      at === 'tr' && 'right-1 top-1 border-r border-t',
-      at === 'bl' && 'bottom-1 left-1 border-b border-l',
-      at === 'br' && 'bottom-1 right-1 border-b border-r',
+      'absolute size-2 border-ff-text2/60',
+      at === 'tl' && 'start-1 top-1 border-s border-t',
+      at === 'tr' && 'end-1 top-1 border-e border-t',
+      at === 'bl' && 'bottom-1 start-1 border-b border-s',
+      at === 'br' && 'bottom-1 end-1 border-b border-e',
     )}
   />
 )
@@ -42,25 +41,25 @@ const Bracket = ({ p, certain }: { p: Paths; certain: (r: number) => boolean }) 
     const { bye, opp } = across(rd, i)
     return (
       <div className="relative min-w-0 flex-1 border border-ff-line bg-ff-panel">
-        <div className="flex h-7 items-center gap-1.5 border-b border-ff-line/60 px-2 text-[12px]">
-          <span className="num w-5 shrink-0 text-right text-[10px] text-ff-muted">{i === 0 && seed ? `#${seed}` : ''}</span>
+        <div className="flex h-7 items-center gap-1.5 border-b border-ff-line/60 px-2 text-12">
+          <span className="num w-5 shrink-0 text-end text-10 text-ff-muted">{i === 0 && seed ? `#${seed}` : ''}</span>
           <Avatar src={me?.avatar ?? null} name={me?.name ?? 'You'} size={16} />
           <span className="min-w-0 flex-1 truncate font-medium text-ff-accent">You</span>
         </div>
-        <div className="flex h-7 items-center gap-1.5 px-2 text-[12px]">
-          <span className="num w-5 shrink-0 text-right text-[10px] text-ff-muted">{i === 0 && !bye && p.first?.oppSeed ? `#${p.first.oppSeed}` : ''}</span>
+        <div className="flex h-7 items-center gap-1.5 px-2 text-12">
+          <span className="num w-5 shrink-0 text-end text-10 text-ff-muted">{i === 0 && !bye && p.first?.oppSeed ? `#${p.first.oppSeed}` : ''}</span>
           {bye ? (
-            <span className="font-mono text-[10.5px] text-ff-muted">bye</span>
+            <span className="font-mono text-10.5 text-ff-muted">bye</span>
           ) : opp ? (
             <>
               <Avatar src={analysis.teamById[opp.id]?.avatar ?? null} name={name(opp.id)} size={16} />
               <span className="min-w-0 flex-1 truncate text-ff-text2">{name(opp.id)}</span>
-              <span className="num shrink-0 text-[10.5px] text-ff-muted" title="How often it is this team, when you play this round">
+              <span className="num shrink-0 text-10.5 text-ff-muted" title="How often it is this team, when you play this round">
                 {share(opp.share)}
               </span>
             </>
           ) : (
-            <span className="font-mono text-[10.5px] text-ff-muted">to be decided</span>
+            <span className="font-mono text-10.5 text-ff-muted">to be decided</span>
           )}
         </div>
       </div>
@@ -76,25 +75,25 @@ const Bracket = ({ p, certain }: { p: Paths; certain: (r: number) => boolean }) 
         <ol className="grid gap-0">
           {live.map((rd, i) => (
             <li key={rd.name} className="grid grid-cols-[minmax(0,1fr)_3.25rem] gap-x-2">
-              <div className="flex items-baseline justify-between pb-1 font-mono text-[10px] uppercase tracking-[0.06em] text-ff-muted">
+              <div className="flex items-baseline justify-between pb-1 font-mono text-10 uppercase tracking-[0.06em] text-ff-muted">
                 <span>{rd.name}</span>
                 {rd.weeks.length > 0 && <span className="num normal-case">wk {rd.weeks.join('–')}</span>}
               </div>
               <div />
               <div className="flex">{box(rd, i)}</div>
-              <div className="flex items-center gap-1 border-l border-ff-text2/50 pl-1.5">
-                <span className="num text-[12px] text-ff-text">{reach(rd, i)}</span>
+              <div className="flex items-center gap-1 border-s border-ff-text2/50 ps-1.5">
+                <span className="num text-12 text-ff-text">{reach(rd, i)}</span>
               </div>
-              <div className="ml-6 h-4 w-px bg-ff-text2/50" />
+              <div className="ms-6 h-4 w-px bg-ff-text2/50" />
               <div />
             </li>
           ))}
           <li className="grid grid-cols-[minmax(0,1fr)_3.25rem] gap-x-2">
             <div className="flex h-9 items-center justify-between border border-ff-accent/60 bg-ff-accent/[0.07] px-2">
-              <span className="font-mono text-[10.5px] uppercase tracking-[0.06em] text-ff-accent">Champion</span>
+              <span className="font-mono text-10.5 uppercase tracking-[0.06em] text-ff-accent">Champion</span>
             </div>
-            <div className="flex items-center border-l border-ff-text2/50 pl-1.5">
-              <span className="num text-[12px] font-medium text-ff-accent">{simOdds(p.odds, 'title')}</span>
+            <div className="flex items-center border-s border-ff-text2/50 ps-1.5">
+              <span className="num text-12 font-medium text-ff-accent">{simOdds(p.odds, 'title')}</span>
             </div>
           </li>
         </ol>
@@ -128,24 +127,24 @@ const Path = ({ r, p, onPick }: { r: PathRow; p: Paths; onPick: (r: PathRow) => 
       <div className="flex items-start gap-3">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-baseline gap-x-2">
-            <span className="text-[13.5px] font-medium text-ff-text">{rowName(r)}</span>
-            <span className="num text-[11px] text-ff-muted">{odds(r.chance)} chance</span>
+            <span className="text-13.5 font-medium text-ff-text">{rowName(r)}</span>
+            <span className="num text-11 text-ff-muted">{odds(r.chance)} chance</span>
           </div>
-          <p className="mt-0.5 text-[12px] leading-[1.45] text-ff-text2">{how}</p>
+          <p className="mt-0.5 text-12 leading-[1.45] text-ff-text2">{how}</p>
           {r.alt && (
-            <p className="mt-0.5 text-[11.5px] leading-[1.45] text-ff-muted">
+            <p className="mt-0.5 text-11.5 leading-[1.45] text-ff-muted">
               {r.alt.lostTo.length ? `Lose to ${list(r.alt.lostTo.map(name))} instead` : `Beat ${list(r.alt.beat.map(name))} instead`}: <span className="num text-ff-text2">{odds(r.alt.odds)}</span>
             </p>
           )}
           {r.need && (
-            <p className="mt-0.5 text-[11.5px] leading-[1.45] text-ff-muted">
+            <p className="mt-0.5 text-11.5 leading-[1.45] text-ff-muted">
               If {name(r.need.winner)} beats {name(r.need.loser)} in week {r.need.week}: <span className="num text-ff-text2">{odds(r.need.odds)}</span>
             </p>
           )}
         </div>
-        <div className="shrink-0 text-right">
-          <div className={cx('num text-[18px] font-medium leading-none', r.odds.clinch === 'out' ? 'text-ff-neg' : 'text-ff-text')}>{value}</div>
-          <div className="mt-1 text-[11px] text-ff-muted">{clinched ? (p.byes > 0 ? 'bye' : 'seed') : r.seed && r.odds.playoffs >= 0.05 ? `likely #${r.seed.seed} seed` : ''}</div>
+        <div className="shrink-0 text-end">
+          <div className={cx('num text-18 font-medium leading-none', r.odds.clinch === 'out' ? 'text-ff-neg' : 'text-ff-text')}>{value}</div>
+          <div className="mt-1 text-11 text-ff-muted">{clinched ? (p.byes > 0 ? 'bye' : 'seed') : r.seed && r.odds.playoffs >= 0.05 ? `likely #${r.seed.seed} seed` : ''}</div>
         </div>
       </div>
       <Button size="sm" className="mt-1.5" onClick={() => onPick(r)} aria-label={`Pick these results: ${rowName(r)}`}>
@@ -189,7 +188,7 @@ const PlayoffPaths = () => {
       <SheetContent>
         {header}
         <SheetBody>
-          <p className="px-4 pb-4 text-[13px] leading-[1.5] text-ff-text2">
+          <p className="px-4 pb-4 text-13 leading-[1.5] text-ff-text2">
             {me == null ? 'Choose your team in Settings to see your playoff paths.' : 'No playoff odds yet. They need projections for the weeks ahead.'}
           </p>
         </SheetBody>
@@ -214,8 +213,8 @@ const PlayoffPaths = () => {
       {header}
       <SheetBody>
         <div className="flex items-baseline gap-3 px-4 pb-3">
-          <span className={cx('num text-[34px] font-medium leading-none tracking-[-0.02em]', status === 'out' ? 'text-ff-neg' : 'text-ff-text')}>{simOdds(s, 'playoffs')}</span>
-          <span className="min-w-0 text-[12.5px] leading-[1.4] text-ff-text2">
+          <span className={cx('num text-34 font-medium leading-none tracking-[-0.02em]', status === 'out' ? 'text-ff-neg' : 'text-ff-text')}>{simOdds(s, 'playoffs')}</span>
+          <span className="min-w-0 text-12.5 leading-[1.4] text-ff-text2">
             {status === 'in' ? (
               <>
                 <Badge tone="pos">Clinched</Badge> You&apos;re in.
@@ -266,12 +265,12 @@ const PlayoffPaths = () => {
               {myLeft.map((g) => {
                 const opp = g.a === me ? g.b : g.a
                 return (
-                  <li key={`${g.week}-${opp}`} className="flex items-baseline gap-3 py-2 text-[12.5px]">
-                    <span className="num w-10 shrink-0 text-[10.5px] text-ff-muted">wk {g.week}</span>
+                  <li key={`${g.week}-${opp}`} className="flex items-baseline gap-3 py-2 text-12.5">
+                    <span className="num w-10 shrink-0 text-10.5 text-ff-muted">wk {g.week}</span>
                     <span className="min-w-0 flex-1 truncate text-ff-text" title={name(opp)}>
                       vs {name(opp)}
                     </span>
-                    <span className="shrink-0 text-[11.5px] text-ff-muted">
+                    <span className="shrink-0 text-11.5 text-ff-muted">
                       their playoff odds <span className="num text-ff-text2">{simOdds(f.sim[opp], 'playoffs')}</span>
                     </span>
                   </li>
@@ -283,13 +282,13 @@ const PlayoffPaths = () => {
 
         {underway ? (
           <SheetSection title="Playoffs">
-            <p className="text-[12.5px] leading-[1.5] text-ff-text2">
+            <p className="text-12.5 leading-[1.5] text-ff-text2">
               {status === 'out' ? 'The playoffs are underway without you.' : 'The playoffs are underway. Your games are on Gameday.'}
             </p>
           </SheetSection>
         ) : !paths ? (
           <SheetSection title="Your paths">
-            <p aria-busy="true" className="ff-pulse font-mono text-[11px] text-ff-muted">
+            <p aria-busy="true" className="ff-pulse font-mono text-11 text-ff-muted">
               Working out your paths
             </p>
           </SheetSection>
@@ -306,7 +305,7 @@ const PlayoffPaths = () => {
             )}
             {status !== 'out' && seasonOver && (
               <SheetSection title="Your paths">
-                <p className="text-[12.5px] leading-[1.5] text-ff-text2">The regular season is over. Your seed is set.</p>
+                <p className="text-12.5 leading-[1.5] text-ff-text2">The regular season is over. Your seed is set.</p>
               </SheetSection>
             )}
 
@@ -320,14 +319,14 @@ const PlayoffPaths = () => {
                     const lo = Math.min(g.ifA, g.ifB)
                     return (
                       <li key={g.key} className="flex items-start gap-3 py-2">
-                        <span className="num w-10 shrink-0 pt-0.5 text-[10.5px] text-ff-muted">wk {g.week}</span>
-                        <span className="min-w-0 flex-1 text-[12.5px] leading-[1.45]">
+                        <span className="num w-10 shrink-0 pt-0.5 text-10.5 text-ff-muted">wk {g.week}</span>
+                        <span className="min-w-0 flex-1 text-12.5 leading-[1.45]">
                           <span className="block truncate text-ff-text">
                             <span className={cx(g.a === me && 'text-ff-accent')}>{g.a === me ? 'You' : name(g.a)}</span>
                             <span className="text-ff-muted"> vs </span>
                             <span className={cx(g.b === me && 'text-ff-accent')}>{g.b === me ? 'You' : name(g.b)}</span>
                           </span>
-                          <span className="block text-[11.5px] text-ff-muted">
+                          <span className="block text-11.5 text-ff-muted">
                             {yours ? (
                               <>
                                 Win: <span className="num text-ff-text2">{odds(hi)}</span>, lose: <span className="num text-ff-text2">{odds(lo)}</span>
@@ -339,7 +338,7 @@ const PlayoffPaths = () => {
                             )}
                           </span>
                         </span>
-                        <span className="num shrink-0 text-[12px] text-ff-text">{Math.round(g.swing * 100)}</span>
+                        <span className="num shrink-0 text-12 text-ff-text">{Math.round(g.swing * 100)}</span>
                       </li>
                     )
                   })}
@@ -377,7 +376,7 @@ const PlayoffPaths = () => {
             {status === 'out' || seasonOver ? 'Open the race' : 'Open What if'}
           </Button>
         )}
-        <AskGm className="ml-auto" leave={close} prompt={askPrompt} context={{ view: 'playoffs/paths', label: 'Your playoff paths', focus: team ? { kind: 'team', rosterId: me, label: team.name } : undefined }} />
+        <AskGm className="ms-auto" leave={close} prompt={askPrompt} context={{ view: 'playoffs/paths', label: 'Your playoff paths', focus: team ? { kind: 'team', rosterId: me, label: team.name } : undefined }} />
       </SheetFooter>
     </SheetContent>
   )

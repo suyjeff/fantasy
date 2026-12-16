@@ -1173,7 +1173,7 @@ html[data-ff-density] .ff .ff-aqua.ff-aqua-ask.ff-aqua-ask-fill {
   }
 }
 
-/* Panels. Each is a transition from the hidden state its first paint commits to [data-open] (components/Sheet.tsx,
+/* Panels. Each is a transition from the hidden state its first paint commits to [data-open] (components/ds/Sheet.tsx,
    useLeave), so closing one while it is still arriving turns it around from wherever it is, and one asked to stay
    while leaving comes back the same way. The scrim fades on its panel's own duration and curve, so the two land
    together. Leaving is one step quicker than arriving, and the panel stops taking clicks as it goes. Opened or closed
@@ -1307,29 +1307,29 @@ html[data-ff-density] .ff .ff-aqua.ff-aqua-ask.ff-aqua-ask-fill {
  * The app is set compact. Comfortable is one switch on the root that scales every type size the components
  * use by about a tenth and opens up rows, controls and panel padding, so it reaches every screen without each
  * component knowing about it. */
-html[data-ff-density="comfortable"] .ff .text-\[8px\] { font-size: 9px; }
-html[data-ff-density="comfortable"] .ff .text-\[8\.5px\] { font-size: 9.5px; }
-html[data-ff-density="comfortable"] .ff .text-\[9px\] { font-size: 10px; }
-html[data-ff-density="comfortable"] .ff .text-\[9\.5px\] { font-size: 10.5px; }
-html[data-ff-density="comfortable"] .ff .text-\[10px\] { font-size: 11px; }
-html[data-ff-density="comfortable"] .ff .text-\[10\.5px\] { font-size: 11.5px; }
-html[data-ff-density="comfortable"] .ff .text-\[11px\] { font-size: 12px; }
-html[data-ff-density="comfortable"] .ff .text-\[11\.5px\] { font-size: 12.5px; }
-html[data-ff-density="comfortable"] .ff .text-\[12px\] { font-size: 13px; }
-html[data-ff-density="comfortable"] .ff .text-\[12\.5px\] { font-size: 13.5px; }
-html[data-ff-density="comfortable"] .ff .text-\[13px\] { font-size: 14px; }
-html[data-ff-density="comfortable"] .ff .text-\[13\.5px\] { font-size: 14.5px; }
-html[data-ff-density="comfortable"] .ff .text-\[14px\] { font-size: 15px; }
-html[data-ff-density="comfortable"] .ff .text-\[15px\] { font-size: 16px; }
-html[data-ff-density="comfortable"] .ff .text-\[16px\] { font-size: 17px; }
-html[data-ff-density="comfortable"] .ff .text-\[17px\] { font-size: 18px; }
-html[data-ff-density="comfortable"] .ff .text-\[18px\] { font-size: 19px; }
-html[data-ff-density="comfortable"] .ff .text-\[19px\] { font-size: 20px; }
-html[data-ff-density="comfortable"] .ff .text-\[20px\] { font-size: 21px; }
-html[data-ff-density="comfortable"] .ff .text-\[21px\] { font-size: 22px; }
-html[data-ff-density="comfortable"] .ff .text-\[22px\] { font-size: 23px; }
-html[data-ff-density="comfortable"] .ff .text-\[26px\] { font-size: 27px; }
-@media (min-width: 640px) { html[data-ff-density="comfortable"] .ff .sm\:text-\[11px\] { font-size: 12px; } html[data-ff-density="comfortable"] .ff .sm\:text-\[21px\] { font-size: 22px; } }
+html[data-ff-density="comfortable"] .ff .text-8 { font-size: 9px; }
+html[data-ff-density="comfortable"] .ff .text-8\.5 { font-size: 9.5px; }
+html[data-ff-density="comfortable"] .ff .text-9 { font-size: 10px; }
+html[data-ff-density="comfortable"] .ff .text-9\.5 { font-size: 10.5px; }
+html[data-ff-density="comfortable"] .ff .text-10 { font-size: 11px; }
+html[data-ff-density="comfortable"] .ff .text-10\.5 { font-size: 11.5px; }
+html[data-ff-density="comfortable"] .ff .text-11 { font-size: 12px; }
+html[data-ff-density="comfortable"] .ff .text-11\.5 { font-size: 12.5px; }
+html[data-ff-density="comfortable"] .ff .text-12 { font-size: 13px; }
+html[data-ff-density="comfortable"] .ff .text-12\.5 { font-size: 13.5px; }
+html[data-ff-density="comfortable"] .ff .text-13 { font-size: 14px; }
+html[data-ff-density="comfortable"] .ff .text-13\.5 { font-size: 14.5px; }
+html[data-ff-density="comfortable"] .ff .text-14 { font-size: 15px; }
+html[data-ff-density="comfortable"] .ff .text-15 { font-size: 16px; }
+html[data-ff-density="comfortable"] .ff .text-16 { font-size: 17px; }
+html[data-ff-density="comfortable"] .ff .text-17 { font-size: 18px; }
+html[data-ff-density="comfortable"] .ff .text-18 { font-size: 19px; }
+html[data-ff-density="comfortable"] .ff .text-19 { font-size: 20px; }
+html[data-ff-density="comfortable"] .ff .text-20 { font-size: 21px; }
+html[data-ff-density="comfortable"] .ff .text-21 { font-size: 22px; }
+html[data-ff-density="comfortable"] .ff .text-22 { font-size: 23px; }
+html[data-ff-density="comfortable"] .ff .text-26 { font-size: 27px; }
+@media (min-width: 640px) { html[data-ff-density="comfortable"] .ff .sm\:text-11 { font-size: 12px; } html[data-ff-density="comfortable"] .ff .sm\:text-21 { font-size: 22px; } }
 html[data-ff-density="comfortable"] .ff .text-xs { font-size: 13px; }
 html[data-ff-density="comfortable"] .ff .text-sm { font-size: 15px; }
 /* Rows and controls. */
@@ -1612,7 +1612,7 @@ html[data-ff-density="comfortable"] .ff .gap-3:not([class*=":gap-"]) { gap: 16px
 }
 
 /* Controls set inside text or a tight strip reach out toward 44px on phones, as far as their neighbours allow
-   (useHitSpread in components/ui.tsx measures the room and sets --hit-*). */
+   (useHitSpread in components/ds/hooks.ts measures the room and sets --hit-*). */
 @media (max-width: 767px) {
   .ff .ff-hit-spread {
     position: relative;
@@ -1627,7 +1627,7 @@ html[data-ff-density="comfortable"] .ff .gap-3:not([class*=":gap-"]) { gap: 16px
   }
 }
 
-/* Haptic switch (components/HapticSwitch): the see-through switch an iPhone needs under the finger to play a control's
+/* Haptic switch (components/ds/HapticSwitch): the see-through switch an iPhone needs under the finger to play a control's
    haptic. It covers its control and takes no room; a control left unpositioned is positioned for it (at no specificity,
    so a control's own position wins), and one that reaches past its edges on a phone (ff-hit, ff-hit-spread) takes the
    switch out as far, so a tap anywhere the control answers lands on it. */
@@ -3153,7 +3153,7 @@ html[data-asgm-dock] {
   }
 }
 
-/* ---------- Rounded drawer (components/deviceFit.tsx, components/SwipeSheet.tsx) ----------
+/* ---------- Rounded drawer (components/ds/deviceFit.tsx, components/ds/SwipeSheet.tsx) ----------
  * A phone's glance sheets (a player, a team, a game; SwipeSheet fit="device") fit the phone, after rounded-drawer
  * (MIT): each floats an inset clear of the screen's sides and foot, its outline (a clip-path set from script) takes
  * the native sheet's corner at the top and, where its foot meets the screen's (a home-screen app in portrait, or a

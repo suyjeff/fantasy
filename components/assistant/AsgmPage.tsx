@@ -1,6 +1,5 @@
 import React, { useEffect, useId } from 'react'
-import { Button, PageHeader, Panel, usePhone } from '../ui'
-import { AddIcon } from '../icons'
+import { Button, PageHeader, Panel, usePhone, AddIcon } from '../ds'
 import { AsgmName } from './AsgmButtons'
 import { AsgmChat } from './AsgmChat'
 import { useAsgm, useAsgmControl } from './AsgmProvider'

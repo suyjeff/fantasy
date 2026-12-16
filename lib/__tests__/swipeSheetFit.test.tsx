@@ -4,13 +4,13 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 
 // Whether the screen is one where sheets run under Safari's toolbar, as a test sets it; the rest of deviceFit is real.
 const screen = { fit: null as { aligned: boolean; profile: null } | null }
-vi.mock('../../components/deviceFit', async (real) => {
-  const m = await real<typeof import('../../components/deviceFit')>()
+vi.mock('../../components/ds/deviceFit', async (real) => {
+  const m = await real<typeof import('../../components/ds/deviceFit')>()
   return { ...m, useScreenFit: () => screen.fit, screenFitNow: () => screen.fit, belowViewport: () => 0 }
 })
 
-import SwipeSheet from '../../components/SwipeSheet'
-import { lockScroll, scrollFrozen } from '../../components/scrollLock'
+import SwipeSheet from '../../components/ds/SwipeSheet'
+import { lockScroll, scrollFrozen } from '../../components/ds/scrollLock'
 
 beforeAll(() => {
   // jsdom has neither observer nor media queries; the sheet needs them only to move.

@@ -36,7 +36,7 @@ export const FreeAgentName = ({ eligible, week }: { eligible: string[]; week?: n
   if (!id) return <>waiver {PICKUP}</>
   return (
     <>
-      {data.players[id]?.name} <span className="font-mono text-[10px] text-ff-pos">{PICKUP}</span>
+      {data.players[id]?.name} <span className="font-mono text-10 text-ff-pos">{PICKUP}</span>
     </>
   )
 }

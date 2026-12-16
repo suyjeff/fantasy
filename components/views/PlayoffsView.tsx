@@ -7,10 +7,29 @@ import PlayoffOddsLink from '../PlayoffOddsLink'
 import TeamName from '../TeamName'
 import WhatIf from '../WhatIf'
 import { useLevers, usePlayoffPicks, useScenario } from '../usePlayoffOdds'
-import { Avatar, Button, Empty, Meter, PageHeader, Panel, Stat, StatGrid, TabSection, Tabs, cx, fmt, odds, probShade, reducedMotion, usePhone, type PageChange } from '../ui'
+import {
+  Avatar,
+  Button,
+  Empty,
+  Meter,
+  PageHeader,
+  Panel,
+  Stat,
+  StatGrid,
+  TabSection,
+  Tabs,
+  cx,
+  fmt,
+  odds,
+  probShade,
+  reducedMotion,
+  usePhone,
+  type PageChange,
+  HapticSwitch,
+  Footnote,
+  ChevronIcon,
+} from '../ds'
 import { haptic } from '../../lib/haptics'
-import { HapticSwitch } from '../HapticSwitch'
-import { Footnote } from '../Footnote'
 import { OddsGrid } from './PowerView'
 import { usePlayoffs, type Playoffs } from '../usePlayoffs'
 import { BracketBoard, OddsTable, type OddsCol } from '../playoffs/BracketBoard'
@@ -18,7 +37,6 @@ import { ChampionBanner, PlayoffHome, PreviewCard, RecapLine } from '../playoffs
 import { BowlStakes, FinalStandings, RoundGames, TitleOdds, TitleTrail } from '../playoffs/Road'
 import { History } from '../playoffs/History'
 import { StickyScroll } from '../StickyScroll'
-import { ChevronIcon } from '../icons'
 import { bowlName, onPath, type BGame, type Bracket as BracketT } from '../../lib/bracket'
 import { whoIsIn, type BracketLayout } from '../../lib/bracketView'
 
@@ -130,7 +148,7 @@ const PlayoffsView = ({
       pad={false}
       actions={pending || tweaked ? <span className={cx(pending && 'ff-pulse')}>{pending ? 'Updating' : 'with your picks'}</span> : undefined}
     >
-      <p className="border-b border-ff-line px-3 py-2 text-[12.5px] leading-[1.5] text-ff-text2">
+      <p className="border-b border-ff-line px-3 py-2 text-12.5 leading-[1.5] text-ff-text2">
         {fav != null && (
           <>
             <TeamName id={fav} avatar={false} plain className="font-medium" /> {(scenario[fav]?.title ?? 0) >= 0.25 ? 'is the clear title favorite' : 'leads an open title race'} at{' '}
@@ -144,18 +162,18 @@ const PlayoffsView = ({
         )}
       </p>
       <StickyScroll fade={false}>
-        <table className="w-full border-separate border-spacing-0 text-[12px]">
+        <table className="w-full border-separate border-spacing-0 text-12">
           <thead>
             <tr className="ff-label">
-              <th className="ff-stick sticky left-0 z-10 h-7 border-b border-ff-line bg-ff-panel pl-3 pr-2 text-left font-normal">
+              <th className="ff-stick sticky start-0 z-10 h-7 border-b border-ff-line bg-ff-panel ps-3 pe-2 text-start font-normal">
                 <span className="ff-stick-name">team</span>
               </th>
-              <th data-col="seeds" className="hidden h-7 border-b border-ff-line px-2 text-left font-normal sm:table-cell" title="Chance of each finishing seed, 1 on the left">
+              <th data-col="seeds" className="hidden h-7 border-b border-ff-line px-2 text-start font-normal sm:table-cell" title="Chance of each finishing seed, 1 on the left">
                 seed 1 → {analysis.teams.length}
               </th>
-              <th data-col="wins" className="h-7 border-b border-ff-line px-2 text-right font-normal">wins</th>
-              <th data-col="playoffs" className="h-7 border-b border-ff-line px-2 text-right font-normal">playoffs</th>
-              <th data-col="title" className="h-7 border-b border-ff-line pl-2 pr-3 text-right font-normal">title</th>
+              <th data-col="wins" className="h-7 border-b border-ff-line px-2 text-end font-normal">wins</th>
+              <th data-col="playoffs" className="h-7 border-b border-ff-line px-2 text-end font-normal">playoffs</th>
+              <th data-col="title" className="h-7 border-b border-ff-line ps-2 pe-3 text-end font-normal">title</th>
             </tr>
           </thead>
           <tbody className={cx('transition-opacity', pending && 'opacity-70')}>
@@ -164,7 +182,7 @@ const PlayoffsView = ({
               const b = baseline[id]
               return (
                 <tr key={id} className={cx(i === nPlayoff - 1 && i < rows.length - 1 && 'ff-cut-row')}>
-                  <td className="ff-stick sticky left-0 z-[1] h-8 border-b border-ff-line/60 bg-ff-panel pl-3 pr-2">
+                  <td className="ff-stick sticky start-0 z-[1] h-8 border-b border-ff-line/60 bg-ff-panel ps-3 pe-2">
                     <span className="ff-stick-name">
                       <span className="flex max-w-[180px]">
                         <TeamName id={id} size={16} />
@@ -177,22 +195,22 @@ const PlayoffsView = ({
                         <span
                           key={k}
                           title={`${odds(p)} to finish ${k + 1}`}
-                          className={cx('h-3.5 w-2.5 transition-colors', k + 1 === nPlayoff && 'mr-[3px]')}
+                          className={cx('h-3.5 w-2.5 transition-colors', k + 1 === nPlayoff && 'me-[3px]')}
                           style={{ background: probShade(p) ?? 'rgb(var(--ff-line) / 0.5)' }}
                         />
                       ))}
                     </span>
                   </td>
-                  <td className="num h-8 border-b border-ff-line/60 px-2 text-right text-ff-text2">{fmt(s?.wins)}</td>
-                  <td className="h-8 whitespace-nowrap border-b border-ff-line/60 px-2 text-right">
+                  <td className="num h-8 border-b border-ff-line/60 px-2 text-end text-ff-text2">{fmt(s?.wins)}</td>
+                  <td className="h-8 whitespace-nowrap border-b border-ff-line/60 px-2 text-end">
                     <span className="inline-flex items-center justify-end gap-1.5">
                       <Meter value={s?.playoffs ?? 0} max={1} width={48} thin className="hidden md:inline-block" />
-                      <span className="num w-10 text-right text-ff-text">{tweaked ? odds(s?.playoffs, s?.clinch) : <PlayoffOddsLink rosterId={id}>{odds(s?.playoffs, s?.clinch)}</PlayoffOddsLink>}</span>
+                      <span className="num w-10 text-end text-ff-text">{tweaked ? odds(s?.playoffs, s?.clinch) : <PlayoffOddsLink rosterId={id}>{odds(s?.playoffs, s?.clinch)}</PlayoffOddsLink>}</span>
                       {tweaked && <Delta v={(s?.playoffs ?? 0) - (b?.playoffs ?? 0)} />}
                     </span>
                   </td>
-                  <td className="h-8 whitespace-nowrap border-b border-ff-line/60 pl-2 pr-3 text-right">
-                    <span className="num inline-block w-10 text-right text-ff-text2">{odds(s?.title)}</span>
+                  <td className="h-8 whitespace-nowrap border-b border-ff-line/60 ps-2 pe-3 text-end">
+                    <span className="num inline-block w-10 text-end text-ff-text2">{odds(s?.title)}</span>
                     {tweaked && <Delta v={(s?.title ?? 0) - (b?.title ?? 0)} />}
                   </td>
                 </tr>
@@ -222,7 +240,7 @@ const PlayoffsView = ({
         <Button variant="primary" onClick={play} className="transition-colors">
           {trace ? 'Simulate again' : 'Simulate'}
         </Button>
-        <span className="min-w-0 flex-1 text-[12px] text-ff-muted">
+        <span className="min-w-0 flex-1 text-12 text-ff-muted">
           {stale
             ? 'Your picks changed since this season. Simulate again to use them.'
             : `Plays every game left once, then the bracket${nLocks || chaosLabel ? `, with ${[nLocks ? `your ${nLocks} pick${nLocks === 1 ? '' : 's'}` : '', chaosLabel].filter(Boolean).join(' and ')}` : ''}. The odds average thousands of these.`}
@@ -231,7 +249,7 @@ const PlayoffsView = ({
       {trace && <Headline t={trace.t} run={run} tally={tally} />}
       {trace ? (
         <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
-          <div className="border-b border-ff-line lg:border-b-0 lg:border-r">
+          <div className="border-b border-ff-line lg:border-b-0 lg:border-e">
             <div className="ff-label px-3 pb-1 pt-2.5">What happened</div>
             <Feed stories={trace.stories} run={run} />
           </div>
@@ -250,7 +268,7 @@ const PlayoffsView = ({
           </div>
         </div>
       ) : (
-        <div className="grid gap-3 px-3 py-8 text-center text-[12.5px] text-ff-muted">
+        <div className="grid gap-3 px-3 py-8 text-center text-12.5 text-ff-muted">
           <span className="mx-auto flex gap-1" aria-hidden>
             {analysis.teams.slice(0, 6).map((t) => (
               <Avatar key={t.rosterId} src={t.avatar} name={t.name} size={24} />
@@ -291,7 +309,7 @@ const PlayoffsView = ({
               title="Bracket"
               pad={false}
               actions={
-                <button type="button" onClick={() => onSub('bracket')} className="inline-flex h-ctl-sm items-center gap-1 font-sans text-[12px] text-ff-text2 hover:text-ff-text">
+                <button type="button" onClick={() => onSub('bracket')} className="inline-flex h-ctl-sm items-center gap-1 font-sans text-12 text-ff-text2 hover:text-ff-text">
                   Full bracket
                   <ChevronIcon dir="right" size={10} />
                 </button>
@@ -317,7 +335,7 @@ const PlayoffsView = ({
             </StatGrid>
           )}
           {tweaked && (
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border border-ff-accent/40 bg-ff-accent/[0.06] px-3 py-2 text-[12.5px] text-ff-text2">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border border-ff-accent/40 bg-ff-accent/[0.06] px-3 py-2 text-12.5 text-ff-text2">
               <span className="ff-label !text-ff-accent">Scenario</span>
               <span className="min-w-0 flex-1">
                 {[nLocks ? `${nLocks} result${nLocks === 1 ? '' : 's'} picked` : '', chaosLabel].filter(Boolean).join(', ')}. Odds below assume these.
@@ -492,7 +510,7 @@ const BracketTabs = ({ ids, value, onChange, tabs }: { ids: string; value: Side;
             )}
           >
             <span className="truncate">{t.label}</span>
-            <span aria-hidden className={cx('absolute inset-x-0 bottom-[-1px] h-[2px]', on ? 'bg-ff-text' : 'bg-transparent')} />
+            <span aria-hidden className={cx('absolute inset-x-0 -bottom-px h-0.5', on ? 'bg-ff-text' : 'bg-transparent')} />
             <HapticSwitch when={!on} />
           </button>
         )
