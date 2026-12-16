@@ -14,8 +14,10 @@ import { describeNote } from '../ContextNotes'
 import { useFantasy, useTradeRead } from '../FantasyContext'
 import { useOneGame } from '../useOneGame'
 import { usePlayoffs, type Playoffs } from '../usePlayoffs'
-import { onPath } from '../../lib/bracket'
-import { isPlayoffMode } from '../../lib/playoffMode'
+import { bowlName, onPath } from '../../lib/bracket'
+import { isPlayoffMode, tradeWindow } from '../../lib/playoffMode'
+import { PlayoffStatus, gameStakes } from '../playoffs/Status'
+import { placeName } from '../playoffs/BracketBoard'
 import { LineupDuel, useMatchups, type MatchupHead, type SlotSource } from '../matchup'
 import FreeAgentPick, { FreeAgentName } from '../FreeAgentPick'
 import TeamName from '../TeamName'
@@ -52,7 +54,7 @@ export type WidgetKind =
   | 'gameday'
   | 'moves'
 
-type Meta = { title: string; blurb: string; w: number; h: number; Body: (p: WidgetProps) => JSX.Element; reads?: 'team' | 'player' }
+type Meta = { title: string; /** The title in playoff mode, where the widget reads the bracket. */ poTitle?: string; blurb: string; w: number; h: number; Body: (p: WidgetProps) => JSX.Element; reads?: 'team' | 'player' }
 
 // ---------- Shared bits ----------
 
@@ -114,10 +116,32 @@ const unsetNote = (u: { names: string[]; asSet: number }, asSet = false) =>
 const Scoreboard = ({ sel, select }: WidgetProps) => {
   const { models, data, analysis } = useFantasy()
   const f = models.forecast
-  const unset = useUnsetLineups(f?.nextWeek[0]?.week ?? null)
   const { read, week: slateWeek, slate } = useMatchups()
-  if (!f || !f.nextWeek.length) return <NoForecast />
-  const week = f.nextWeek[0].week
+  // In the playoffs the week's games are the bracket's (the slate pairs them so), grouped by what each is for: the
+  // title round, the placement games, the toilet bowl.
+  const po = usePlayoffs()
+  type G = { week: number; a: number; b: number; pA: number; muA: number; muB: number; group?: string }
+  const groupOf = (t: number) => {
+    const st = po.status(t)
+    const g = st?.game
+    if (!st || !g) return ''
+    if (st.kind === 'bowl') return bowlName(po.losers)
+    return g.place != null && g.place !== 1 && po.winners ? placeName(po.winners, g.place) : (po.winners?.rounds[g.round]?.name ?? '')
+  }
+  const order = (x: string) => (x === bowlName(po.losers) ? 2 : / place$/.test(x) ? 1 : 0)
+  const next: G[] = po.set
+    ? slate.matchups
+        .map((m) => {
+          const r = read(m.a.rosterId, m.b.rosterId)
+          return { week: slateWeek, a: m.a.rosterId, b: m.b.rosterId, pA: r?.p ?? 0.5, muA: r?.a.mu ?? 0, muB: r?.b.mu ?? 0, group: groupOf(m.a.rosterId) }
+        })
+        .sort((x, y) => order(x.group) - order(y.group) || x.group.localeCompare(y.group))
+    : (f?.nextWeek ?? [])
+  const unset = useUnsetLineups(next[0]?.week ?? null)
+  if (po.set && !next.length) return <Empty title="No games this week">{po.winners?.champion != null ? 'The season is over.' : 'The next round is not set yet.'}</Empty>
+  if (!f && !po.set) return <NoForecast />
+  if (!next.length) return <NoForecast />
+  const week = next[0].week
   const live = data.matchupsByWeek[week] ?? []
   const pts = (rid: number) => live.find((m) => m.roster_id === rid)?.points ?? 0
   const slateGames = slateWeek === week ? slate.games : null
@@ -132,17 +156,17 @@ const Scoreboard = ({ sel, select }: WidgetProps) => {
   // Each side as the slate reads it (shared with every other view; each pairing read once): before kickoff, the lineup
   // as set at Sleeper's projections, the same total as the matchup itself; once the week is on, points banked and
   // starters still to play. The model's own expectation stands in only when there is no slate for the week.
-  const reads = new Map(f.nextWeek.map((g) => [g, slateWeek === week ? read(g.a, g.b) : null]))
-  const sideOf = (g: (typeof f.nextWeek)[number], k: 'a' | 'b') => {
+  const reads = new Map(next.map((g) => [g, slateWeek === week ? read(g.a, g.b) : null]))
+  const sideOf = (g: G, k: 'a' | 'b') => {
     const r = reads.get(g)
     if (!r) return null
     const c = k === 'a' ? r.countA : r.countB
     if (!started) return { value: k === 'a' ? r.a.mu : r.b.mu, kind: 'proj' as const, toGo: null }
     return { value: k === 'a' ? r.a.banked : r.b.banked, kind: k === 'a' ? r.kindA : r.kindB, toGo: c.left + c.live }
   }
-  const oddsOf = (g: (typeof f.nextWeek)[number]) => reads.get(g)?.p ?? g.pA
-  const fromSlate = f.nextWeek.some((g) => reads.get(g))
-  const score = (g: (typeof f.nextWeek)[number], k: 'a' | 'b') => {
+  const oddsOf = (g: G) => reads.get(g)?.p ?? g.pA
+  const fromSlate = next.some((g) => reads.get(g))
+  const score = (g: G, k: 'a' | 'b') => {
     const sd = sideOf(g, k)
     if (!sd) return <Pts value={started ? pts(k === 'a' ? g.a : g.b) : k === 'a' ? g.muA : g.muB} kind={kind} />
     if (sd.toGo == null) return <Pts value={sd.value} kind="proj" />
@@ -161,8 +185,10 @@ const Scoreboard = ({ sel, select }: WidgetProps) => {
         <span className="w-16 shrink-0 text-center">win</span>
         <span className="ff-wide-only shrink-0">{started ? 'pts' : 'proj'}</span>
       </Th>
-      {f.nextWeek.map((g) => (
-        <Row key={`${g.a}-${g.b}`} active={sel.team === g.a || sel.team === g.b} className={cx('ff-sb-row', started && 'h-10')}>
+      {next.map((g, i) => (
+        <React.Fragment key={`${g.a}-${g.b}`}>
+        {g.group && g.group !== next[i - 1]?.group && <div className="ff-label flex h-6 items-center border-b border-ff-line/60 bg-ff-sunken/40 px-3">{g.group}</div>}
+        <Row active={sel.team === g.a || sel.team === g.b} className={cx('ff-sb-row', started && 'h-10')}>
           <button onClick={() => select({ team: g.a })} className="ff-sb-a min-w-0 flex-1 text-left">
             <TeamTag id={g.a} plain />
           </button>
@@ -182,6 +208,7 @@ const Scoreboard = ({ sel, select }: WidgetProps) => {
             <TeamTag id={g.b} plain />
           </button>
         </Row>
+        </React.Fragment>
       ))}
       <div className="px-3 py-1.5 text-[11px] text-ff-muted">
         {started ? 'Points so far, starters left under each.' : fromSlate ? 'Projected with lineups as set.' : 'Projected with best lineups.'}
@@ -425,6 +452,21 @@ const TradeIdeas = () => {
   }, [ideas, grades.lessons])
   const readOf = useTradeRead()
   const reads = useMemo(() => new Map(top.map((i) => [i, readOf(i)])), [top, readOf])
+  const tw = useMemo(() => tradeWindow(data), [data])
+  // Closed: one line (the board gives the widget two rows; DashboardView), with the way to the ideas as a link.
+  if (tw.closed)
+    return (
+      <div className="flex min-h-10 flex-wrap items-center justify-between gap-x-4 gap-y-1 px-3 py-2 text-[12.5px]">
+        <span className="min-w-0 text-ff-text2">
+          <span className="font-medium text-ff-text">Trades are closed</span>
+          {tw.deadline != null ? <span className="text-ff-muted"> · deadline wk {tw.deadline}</span> : null}
+        </span>
+        <button type="button" onClick={() => go('trades')} className="inline-flex h-ctl-sm shrink-0 items-center gap-1 text-ff-accent underline underline-offset-2 hover:text-ff-text">
+          See ideas anyway
+          <ChevronIcon dir="right" size={10} />
+        </button>
+      </div>
+    )
   if (failed) return <Empty title="Deals could not be worked out">Try the Trades page.</Empty>
   if (!found) return <div aria-busy className="ff-breathe h-full min-h-24 bg-ff-panel" />
   if (!ideas.length) return <Empty title="No deals clear the bar">Loosen the limits on the Trades page.</Empty>
@@ -557,6 +599,8 @@ const Standings = ({ sel, select }: WidgetProps) => {
   // Playoff order: by record, with each division's winner seeded first in a league with divisions.
   const divisions = models.forecastInput.divisions
   const rows = seedOrder(analysis.seasons, (s) => s.wins + s.ties / 2, (s) => s.pf, divisions ? (s) => divisions[s.rosterId] : undefined)
+  // Once the bracket is set the streak is done with: each seed's place in the playoffs takes its column.
+  const po = usePlayoffs()
   return (
     <div>
       <Th>
@@ -565,7 +609,7 @@ const Standings = ({ sel, select }: WidgetProps) => {
         <span className="w-10 text-right">w-l</span>
         <span className="w-14 text-right">pf</span>
         <span className="hidden w-14 text-right sm:inline">pa</span>
-        <span className="ff-xs-hide w-12 text-right">streak</span>
+        {po.set ? <span className="w-[76px] text-right">playoffs</span> : <span className="ff-xs-hide w-12 text-right">streak</span>}
       </Th>
       {rows.map((s, i) => (
         <Row key={s.rosterId} onClick={() => select({ team: s.rosterId })} active={sel.team === s.rosterId} label={`Follow ${analysis.teamById[s.rosterId]?.name ?? 'team'}`} className={cx(i === cut - 1 && 'border-b border-dashed border-b-ff-line2')}>
@@ -578,7 +622,13 @@ const Standings = ({ sel, select }: WidgetProps) => {
           </span>
           <span className="num w-14 text-right text-ff-text2">{fmt(s.pf, 0)}</span>
           <span className="num hidden w-14 text-right text-ff-muted sm:inline">{fmt(s.pa, 0)}</span>
-          <span className={cx('ff-xs-hide num w-12 text-right text-[11px]', s.streak.startsWith('W') ? 'text-ff-pos' : s.streak.startsWith('L') ? 'text-ff-neg' : 'text-ff-muted')}>{s.streak}</span>
+          {po.set ? (
+            <span className="w-[76px] truncate text-right text-[11.5px]">
+              <PlayoffStatus s={po.status(s.rosterId)} />
+            </span>
+          ) : (
+            <span className={cx('ff-xs-hide num w-12 text-right text-[11px]', s.streak.startsWith('W') ? 'text-ff-pos' : s.streak.startsWith('L') ? 'text-ff-neg' : 'text-ff-muted')}>{s.streak}</span>
+          )}
         </Row>
       ))}
     </div>
@@ -765,6 +815,8 @@ const TeamCard = ({ sel, select }: WidgetProps) => {
   const team = analysis.teamById[id]
   const r = models.forecast?.byId[id]
   const s = models.forecast?.sim[id]
+  const po = usePlayoffs()
+  const ps = po.status(id)
   const roster = [...team.players].sort((a, b) => (analysis.horizon.perWeek[b] ?? 0) - (analysis.horizon.perWeek[a] ?? 0))
   return (
     <div className="flex h-full flex-col">
@@ -781,8 +833,8 @@ const TeamCard = ({ sel, select }: WidgetProps) => {
             {(
               [
                 ['pts/wk', fmt(r.rating)],
-                ['playoffs', <PlayoffOddsLink rosterId={id}>{simOdds(s, 'playoffs')}</PlayoffOddsLink>],
-                ['title', simOdds(s, 'title')],
+                ps ? ['playoffs', <PlayoffStatus s={ps} />] : ['playoffs', <PlayoffOddsLink rosterId={id}>{simOdds(s, 'playoffs')}</PlayoffOddsLink>],
+                ['title', ps ? odds(ps.title, ps.kind === 'champion' ? 'in' : ps.title === 0 ? 'out' : null) : simOdds(s, 'title')],
               ] as [string, React.ReactNode][]
             ).map(([k, v]) => (
               <div key={k}>
@@ -1005,7 +1057,10 @@ const Gameday = () => {
   const me = analysis.myRosterId
   const mine = me != null ? slate.managers[me] : null
   const m = me != null && mine?.opponent != null ? read(me, mine.opponent) : null
+  const po = usePlayoffs()
+  if (po.set && (!mine || mine.opponent == null)) return <PlayoffNoGame po={po} />
   if (!live || !mine) return <Empty title="No matchup this week">Gameday runs during the NFL regular season.</Empty>
+  const stake = po.set && me != null ? gameStakes(po, me, (t) => analysis.teamById[t]?.name ?? '?') : null
   const games = Object.fromEntries(slate.games.map((g) => [g.key, g]))
   const top = mine.games.slice(0, 5)
   const maxSwing = Math.max(0.05, top[0]?.swing ?? 0)
@@ -1016,7 +1071,11 @@ const Gameday = () => {
       {/* The app's stat tiles, two across in the widget's hairline grid. */}
       <div className="grid auto-rows-fr grid-cols-2 gap-px border-b border-ff-line bg-ff-line [&>*]:border-0">
         <Stat label="Win odds" value={pct(mine.win)} tone={mine.win >= 0.6 ? 'pos' : mine.win <= 0.4 ? 'neg' : undefined} sub={`vs ${analysis.teamById[mine.opponent ?? -1]?.name ?? '–'}`} />
-        <Stat label="Playoff swing" value={gap == null ? '…' : <PlayoffOddsLink>{`${(gap * 100).toFixed(0)}%`}</PlayoffOddsLink>} hint="How much this game moves your playoff odds, between a win and a loss." />
+        {po.set ? (
+          stake ? <Stat label={stake.label} value={stake.value} sub={stake.sub} /> : <Stat label="Title odds" value={odds(me != null ? po.title(me) : null)} />
+        ) : (
+          <Stat label="Playoff swing" value={gap == null ? '…' : <PlayoffOddsLink>{`${(gap * 100).toFixed(0)}%`}</PlayoffOddsLink>} hint="How much this game moves your playoff odds, between a win and a loss." />
+        )}
       </div>
       {m?.started && (
         // Banked against still to play, both sides.
@@ -1079,12 +1138,12 @@ const Moves = () => {
 export const WIDGETS: Record<WidgetKind, Meta> = {
   moves: { title: 'Moves to make', blurb: 'Lineup fixes, injury cover and the best pickups.', w: 4, h: 9, Body: Moves },
   matchup: { title: 'My matchup', blurb: 'Both lineups side by side, with live scores and your win odds.', w: 4, h: 15, Body: Matchup },
-  odds: { title: 'Playoff odds', blurb: 'Every team’s chance at the playoffs, a bye and the title.', w: 5, h: 11, Body: Odds },
+  odds: { title: 'Playoff odds', poTitle: 'Title odds', blurb: 'Every team’s chance at the playoffs, a bye and the title.', w: 5, h: 11, Body: Odds },
   scoreboard: { title: 'Scoreboard', blurb: "This week's matchups with scores and win odds.", w: 6, h: 7, Body: Scoreboard },
   trades: { title: 'Trade ideas', blurb: 'The best deal with each team, and how likely it lands.', w: 7, h: 9, Body: TradeIdeas },
   lineup: { title: 'My lineup', blurb: "Your best lineup for the coming week.", w: 4, h: 9, Body: Lineup },
   power: { title: 'Power Rank', blurb: 'The league ranked three ways.', w: 4, h: 9, Body: Power },
-  standings: { title: 'Standings', blurb: 'Record, points and the playoff line.', w: 6, h: 7, Body: Standings },
+  standings: { title: 'Standings', poTitle: 'Seeds', blurb: 'Record, points and the playoff line.', w: 6, h: 7, Body: Standings },
   injuries: { title: 'Injury watch', blurb: 'Injured and questionable players, and who picks up their work.', w: 4, h: 9, Body: Injuries },
   waivers: { title: 'Waiver wire', blurb: 'Free agents who would start for you.', w: 4, h: 9, Body: Waivers },
   player: { title: 'Player', blurb: 'One player in full. Follows the player picked on its channel.', w: 3, h: 11, Body: PlayerCard, reads: 'player' },

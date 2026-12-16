@@ -4,7 +4,16 @@ import type { DiagramKey } from './TourDiagrams'
 // The tour's steps, apart from the tour itself (components/Tour, with its diagrams), which loads when it runs: the
 // shell only needs their order.
 
-export type TourStep = { key: DiagramKey; title: string; what: string; can: string[]; /** Replaces the `can` line at that index while grade sharing is on. */ shared?: { at: number; text: string } }
+export type TourStep = {
+  key: DiagramKey
+  title: string
+  what: string
+  can: string[]
+  /** Replaces the `can` line at that index while grade sharing is on. */
+  shared?: { at: number; text: string }
+  /** The words once the league is in its playoffs. */
+  playoffs?: { what: string; can: string[] }
+}
 
 /** What each page is for, in the order the sidebar lists them. */
 export const TOUR: TourStep[] = [
@@ -56,6 +65,7 @@ export const TOUR: TourStep[] = [
     title: 'Playoffs',
     what: 'The playoff race, simulated.',
     can: ['See everyone’s playoff and title odds', 'Pick results and watch the odds move', 'Play out a season, bracket and all'],
+    playoffs: { what: 'The bracket, live.', can: ['See this round’s games and who decides them', 'Follow everyone’s title odds round by round', 'Check the toilet bowl’s race for last'] },
   },
   {
     key: 'players',

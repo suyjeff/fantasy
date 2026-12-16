@@ -101,6 +101,8 @@ export type ShellProps = {
   onSearch?: () => void
   /** The first-visit tour, over the page; the sidebar stays clear and lights the section being explained. */
   tour?: boolean
+  /** The league is in its playoffs: the tour describes the Playoffs page as the bracket, not the race. */
+  tourPlayoffs?: boolean
   onTourEnd?: () => void
   /** The desktop sidebar shown (the default) or folded away; folding needs `onSidebar`. */
   sidebar?: boolean
@@ -659,7 +661,7 @@ const Shell = (props: ShellProps) => {
           <SidebarToggle open={sidebarOpen} onClick={() => onSidebar(!sidebarOpen)} />
         </div>
       )}
-      {props.tour && props.onTourEnd && <Tour step={tourStep} setStep={setTourStep} onClose={endTour} phone={phone} />}
+      {props.tour && props.onTourEnd && <Tour step={tourStep} setStep={setTourStep} onClose={endTour} phone={phone} playoffs={props.tourPlayoffs} />}
 
       {/* The sync's one live region, always in the page so a change of its text is announced: the sidebar's and the
           phone top bar's marks are for the eye. */}

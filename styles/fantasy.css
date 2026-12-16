@@ -2906,6 +2906,14 @@ html[data-asgm-dock] {
     rgb(var(--ff-raised));
   --ff-po-edge: rgb(var(--ff-gold) / 0.45);
 }
+/* The title game: the gold rule thickens and the dot grid takes the gold, a step short of the crowned champion. */
+.ff .ff-po.is-final {
+  background:
+    linear-gradient(rgb(var(--ff-gold)), rgb(var(--ff-gold))) top / 100% 3px no-repeat,
+    radial-gradient(rgb(var(--ff-gold) / 0.18) 1px, transparent 1.3px) -6px -6px / 12px 12px,
+    rgb(var(--ff-raised));
+  --ff-po-edge: rgb(var(--ff-gold) / 0.35);
+}
 /* A live game: the top rule turns to the live colour. */
 .ff .ff-po.is-live {
   background:
@@ -2969,6 +2977,15 @@ html[data-asgm-dock] {
     scale: 0.985;
     transition-duration: var(--ff-dur-press);
   }
+}
+/* A team out of the title race in a table (components/playoffs/Status outRow): its name and figures greyed, its avatar
+ * faded, so the teams still playing for it stand out. Yours keeps its accent. */
+.ff tr.ff-po-out > td,
+.ff tr.ff-po-out > td *:not(.text-ff-accent, .ff-po-nav) {
+  color: rgb(var(--ff-muted));
+}
+.ff tr.ff-po-out > td :is(img, .ff-av) {
+  opacity: 0.5;
 }
 /* The sidebar's Playoffs entry in playoff mode: the bracket mark in gold. */
 .ff .ff-po-nav {

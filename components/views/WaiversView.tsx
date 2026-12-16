@@ -3,6 +3,9 @@ import type { Analysis } from '../../lib/analysis'
 import { waiverTargets } from '../../lib/search'
 import { dropCandidates } from '../../lib/moves'
 import { myPlayoffs } from '../../lib/playoffMode'
+import { usePlayoffs } from '../usePlayoffs'
+import { placeName } from '../playoffs/BracketBoard'
+import { bowlName } from '../../lib/bracket'
 import type { LeagueData } from '../../lib/useLeagueData'
 import {
   impliedTotals,
@@ -86,7 +89,23 @@ const WaiversView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysi
   const streamCap = usePhoneCap(12, pos)
   // Playoff mode: only the weeks you still play count (a bye week, or any week once you're out, buys you nothing).
   const pm = useMemo(() => myPlayoffs(data, analysis.myRosterId), [data, analysis.myRosterId])
-  const bracketWeeks = pm.on && pm.alive === true && pm.weeks.length ? pm.weeks : null
+  // Out of the title race, a pickup is only worth this week's placement or bowl game, or nothing at all.
+  const po = usePlayoffs()
+  const st = analysis.myRosterId != null ? po.status(analysis.myRosterId) : null
+  const lastGame = (st?.kind === 'out' || st?.kind === 'bowl') && st.game && st.game.state !== 'final' ? st.game.weeks : null
+  const bracketWeeks = pm.on && pm.alive === true && pm.weeks.length ? pm.weeks : lastGame
+  const poNote =
+    !st || po.winners?.champion != null
+      ? po.winners?.champion != null && po.set
+        ? { title: 'The season is over', body: 'No games left to play.' }
+        : null
+      : st.kind === 'bye'
+        ? { title: 'Bye this week', body: `Pickups count from week ${pm.weeks[0] ?? ''}.` }
+        : (st.kind === 'out' || st.kind === 'bowl') && st.game && st.game.state !== 'final'
+          ? { title: st.kind === 'bowl' ? `${bowlName(po.losers)} week` : `Playing for ${st.game.place != null && po.winners ? placeName(po.winners, st.game.place).toLowerCase() : 'a place'}`, body: 'Only this week counts.' }
+          : st.kind === 'out' || st.kind === 'bowl'
+            ? { title: 'Your season is over', body: 'No games left to play.' }
+            : null
   const weeks = useMemo(
     () =>
       data.horizon
@@ -294,6 +313,12 @@ const WaiversView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysi
         }
       />
       <div className="ff-page-body ff-stack">
+        {poNote && (
+          <section aria-label="Playoffs" className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 border border-ff-line bg-ff-panel px-3 py-2.5 text-[12.5px] leading-snug">
+            <h2 className="font-medium text-ff-text">{poNote.title}</h2>
+            <p className="min-w-0 text-ff-text2">{poNote.body}</p>
+          </section>
+        )}
         {!me && <Empty title="You're not in this league">Pick one of your leagues from the menu.</Empty>}
 
         {me && (

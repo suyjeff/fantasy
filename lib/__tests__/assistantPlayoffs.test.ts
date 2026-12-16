@@ -5,7 +5,7 @@ import { opponentIn } from '../assistant/resolve'
 import { suggestions } from '../assistant/suggest'
 import { oneGameFor, runTool, weekPts } from '../assistant/tools'
 import { optimalLineup } from '../lineup'
-import { isPlayoffMode, myPlayoffs } from '../playoffMode'
+import { isPlayoffMode, myPlayoffs, playoffView } from '../playoffMode'
 import { waiverTargets } from '../search'
 import type { SleeperBracketGame } from '../types'
 import type { LeagueData } from '../useLeagueData'
@@ -190,5 +190,43 @@ describe('playoff mode for the decision tools', () => {
     expect(waiverTargets(d, lg.analysis, { weeks: [11, 12, 13], rosterId: lg.analysis.myRosterId! })).toEqual(mine)
     const theirs = waiverTargets(d, lg.analysis, { weeks: [11, 12, 13], rosterId: 9 })
     expect(theirs).not.toEqual(mine)
+  })
+})
+
+describe('the GM brief once you are out', () => {
+  it('says a placement game still counts, and that a team with no game has nothing left', () => {
+    const lost = playoffData(bracket({ 1: { w: 9, l: 2 }, 2: { w: 3, l: 5 } }))
+    lost.state = { ...lost.state, week: 12, display_week: 12 }
+    lost.projectionWeek = 12
+    const wk = (lost.matchupsByWeek[12] ?? []).map((m) => ({ ...m, matchup_id: m.roster_id === 2 || m.roster_id === 5 ? 1 : null }))
+    lost.matchupsByWeek = { ...lost.matchupsByWeek, 12: wk }
+    expect(playoffBrief(buildAsgmLeague(lost, 2), 2, 12)).toMatch(/out of the title race, but this week vs .+ still counts: it decides your final place/)
+    lost.matchupsByWeek = { ...lost.matchupsByWeek, 12: wk.map((m) => ({ ...m, matchup_id: null })) }
+    expect(playoffBrief(buildAsgmLeague(lost, 2), 2, 12)).toMatch(/out of the title race: lineup and waiver moves no longer change your season/)
+  })
+})
+
+describe('the GM brief in the losers’ bracket', () => {
+  // The fixture's four teams outside the title bracket in a bowl: byes to its best two (a consolation, which plays up) or
+  // its worst two (a toilet bowl, which plays down); round one is week 11.
+  const bowlBrief = (toilet: boolean) => {
+    const d = playoffData(bracket())
+    const lg0 = buildAsgmLeague(d)
+    const order = playoffView(d, lg0.analysis, lg0.models).order
+    // The teams the fixture's bracket leaves out, best seed first.
+    const titled = new Set(d.brackets!.winners.flatMap((x) => [x.t1, x.t2]))
+    const f = order.filter((t) => !titled.has(t))
+    const [byeA, byeB, x, y] = toilet ? [f[3], f[2], f[0], f[1]] : [f[0], f[1], f[2], f[3]]
+    d.brackets = {
+      winners: d.brackets!.winners,
+      losers: [g({ r: 1, m: 1, t1: x, t2: y }), g({ r: 2, m: 2, t1: byeA, t2_from: { w: 1 } }), g({ r: 2, m: 3, t1: byeB, t2: null })],
+    }
+    d.matchupsByWeek = { ...d.matchupsByWeek, 11: (d.matchupsByWeek[11] ?? []).map((m) => ({ ...m, matchup_id: m.roster_id === x || m.roster_id === y ? 1 : null })) }
+    return playoffBrief(buildAsgmLeague(d, x), x, 11)
+  }
+  it('says the loser goes on in a toilet bowl, and the winner in a consolation', () => {
+    expect(bowlBrief(true)).toMatch(/a toilet bowl game, where the loser goes on toward last place/)
+    expect(bowlBrief(false)).toMatch(/a consolation game, where the winner goes on toward the best place left/)
+    expect(bowlBrief(false)).not.toMatch(/last place/)
   })
 })

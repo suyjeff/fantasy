@@ -4,7 +4,7 @@
 // the front. Each can be put away on its own. Also the Playoffs entry's flair in the section list.
 
 import React, { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
-import { lastDoneRound, isUpset } from '../../lib/bracket'
+import { bowlName, lastDoneRound, isUpset } from '../../lib/bracket'
 import { writeStored } from '../../lib/storage'
 import { useFantasy } from '../FantasyContext'
 import { BracketIcon, ChevronIcon, CloseIcon } from '../icons'
@@ -343,8 +343,11 @@ export const PlayoffSideCard = ({ onDismiss, close }: { onDismiss: () => void; c
     if (g && me != null && (g.a.team === me || g.b.team === me)) {
       const flip = g.b.team === me
       const opp = flip ? g.a.team : g.b.team
-      const o = (p.odds?.games[g.id] ?? p.bowl?.games[g.id])?.pA
-      const pMe = o == null ? null : flip ? 1 - o : o
+      // Game ids are per bracket; in a toilet bowl the side that goes on loses, so the card gives the odds to win.
+      const bowl = p.mine.kind === 'missed'
+      const o = (bowl ? p.bowl : p.odds)?.games[g.id]?.pA
+      const on = o == null ? null : flip ? 1 - o : o
+      const pMe = on != null && bowl && p.losers?.toilet ? 1 - on : on
       live = g.state === 'live'
       // The name has row two to itself; the score and the odds share the line under it, the action as just its mark.
       main = `vs ${name(opp)}`
@@ -358,7 +361,7 @@ export const PlayoffSideCard = ({ onDismiss, close }: { onDismiss: () => void; c
           {state}
         </>
       )
-      if (p.mine.kind === 'missed') head = p.losers?.toilet ? 'Toilet bowl' : 'Consolation'
+      if (p.mine.kind === 'missed') head = bowlName(p.losers)
       terse = true
       const week = g.weeks.includes(p.clock.week) ? p.clock.week : null
       action = week != null && opp != null ? { label: 'Matchup', run: leave(() => openMatchup(week, me, opp)) } : bracket

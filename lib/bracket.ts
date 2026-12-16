@@ -73,7 +73,13 @@ export const seedsFrom = (rows: { rosterId: number; wins: number; ties?: number;
 
 /** A round's name in a bracket of `size` slots; the bowl's rounds are named by their number, its last for what it decides. */
 export const nameRound = (kind: Bracket['kind'], toilet: boolean, size: number, r: number, rounds: number) =>
-  kind === 'winners' ? roundName(size / 2 ** r) : r === rounds - 1 ? (toilet ? 'Last place' : 'Consolation') : `Round ${r + 1}`
+  kind === 'winners' ? roundName(size / 2 ** r) : r === rounds - 1 ? (toilet ? 'Last place' : 'Consolation final') : `Round ${r + 1}`
+
+/**
+ * What the league's second bracket is called: a toilet bowl when it plays down (the loser goes on toward last place),
+ * a consolation when it plays up.
+ */
+export const bowlName = (b: Pick<Bracket, 'toilet'> | null | undefined) => (b && !b.toilet ? 'Consolation' : 'Toilet bowl')
 
 /** Each team's points in each week, from the week's matchups (custom points where the commissioner set them). */
 export const weekPoints = (matchupsByWeek: Record<number, SleeperMatchup[]>, weeks: number[]) => {

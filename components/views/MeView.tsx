@@ -25,6 +25,8 @@ import { lastName, possessive } from '../../lib/names'
 import RosterTable, { type Basis } from './RosterTable'
 import { BOX_LINE, WeekScore } from '../ui'
 import PlayoffOddsLink from '../PlayoffOddsLink'
+import { PlayoffStat } from '../playoffs/Status'
+import { usePlayoffs } from '../usePlayoffs'
 import { useSlate } from '../useSlate'
 import { boxScore, useWeekNow } from '../useWeekNow'
 import { useOneGame } from '../useOneGame'
@@ -98,6 +100,7 @@ const MeView = ({
   const stacked = usePhone()
   const { openPlayer, models, core } = useFantasy()
   const myOdds = analysis.myRosterId != null ? models.forecast?.sim[analysis.myRosterId] : undefined
+  const po = usePlayoffs()
   const [basis, setBasis] = useState<Basis>('ahead')
   const [slotBasis, setSlotBasis] = useState<Basis>('ahead')
   const { myRosterId, teamById, needs, slots } = analysis
@@ -572,7 +575,7 @@ const MeView = ({
               ) : (
                 <Stat label="Points per game" value={fmt(season.ppg)} unit="pts" />
               )}
-              {myOdds && <Stat label="Playoff odds" value={<PlayoffOddsLink>{simOdds(myOdds, 'playoffs')}</PlayoffOddsLink>} meter={myOdds.playoffs} sub={`title ${simOdds(myOdds, 'title')}`} />}
+              {po.set ? <PlayoffStat rosterId={me.rosterId} /> : myOdds && <Stat label="Playoff odds" value={<PlayoffOddsLink>{simOdds(myOdds, 'playoffs')}</PlayoffOddsLink>} meter={myOdds.playoffs} sub={`title ${simOdds(myOdds, 'title')}`} />}
             </StatGrid>
           )}
           <MovesPanel rosterId={me.rosterId} />

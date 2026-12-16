@@ -2,7 +2,7 @@
 // recap in the reveal's look, to share.
 
 import React, { useMemo, useState } from 'react'
-import { isUpset, type BGame, type Bracket } from '../../lib/bracket'
+import { bowlName, isUpset, type BGame, type Bracket } from '../../lib/bracket'
 import { optimalLineup } from '../../lib/lineup'
 import { useFantasy } from '../FantasyContext'
 import PlayerName from '../PlayerName'
@@ -109,7 +109,7 @@ export const BracketGameSheet = ({ side, id }: { side: 'winners' | 'losers'; id:
     )
   const odd = o?.games[g.id]
   const rd = b.rounds[g.round]
-  const label = g.place != null && g.place !== 1 ? placeName(b, g.place) : b.kind === 'losers' ? `${b.toilet ? 'Toilet bowl' : 'Consolation'} · ${rd.name}` : rd.name
+  const label = g.place != null && g.place !== 1 ? placeName(b, g.place) : b.kind === 'losers' ? `${bowlName(b)} · ${rd.name}` : rd.name
   const name = (t: number | null) => (t != null ? (analysis.teamById[t]?.name ?? '?') : 'To be decided')
   const kind = g.state === 'final' ? 'final' : g.state === 'live' ? 'live' : 'proj'
   const sides = [

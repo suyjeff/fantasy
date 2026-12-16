@@ -11,6 +11,8 @@ import { useFantasy } from '../FantasyContext'
 import PlayerName from '../PlayerName'
 import { MatchupScore, SlotTable, useMatchups } from '../matchup'
 import MatchupsView from './MatchupsView'
+import { usePlayoffs } from '../usePlayoffs'
+import { gameStakes } from '../playoffs/Status'
 import { boxScore, type WeekNow } from '../useWeekNow'
 import { ManagerTag, RangeBar, dayOf, odds, pts } from '../slateBits'
 import {
@@ -221,6 +223,24 @@ const SlateView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysis:
   const yours = me != null && opp != null ? read(me, opp) : null
   const name = (id: number | null) => (id == null ? '–' : (analysis.teamById[id]?.name ?? '–'))
   const label = (g: SlateGame) => `${g.away} @ ${g.home}`
+  // Once the bracket is set a game is worth title odds, a place or last place, not playoff odds (components/playoffs/Status).
+  const po = usePlayoffs()
+  const { go } = useFantasy()
+  const stakeOf = (t: number) => (po.set ? gameStakes(po, t, (x) => name(x)) : null)
+  const myStake = me != null ? stakeOf(me) : null
+  // No game of yours this week: in the playoffs, why (a bye, out, the season over); else a bye or unset matchups.
+  const ps = po.set && me != null ? po.status(me) : null
+  const noGame =
+    ps && (ps.kind === 'bye' || ps.kind === 'out' || ps.kind === 'bowl' || ps.kind === 'champion' || po.winners?.champion != null) ? (
+      <Empty title={ps.kind === 'bye' ? 'Bye this week' : po.winners?.champion != null ? 'The season is over' : 'Your season is over'}>
+        {ps.kind === 'bye' ? 'You play again next round. ' : ''}
+        <button type="button" onClick={() => go('playoffs', 'bracket')} className="text-ff-text2 underline-offset-2 hover:underline">
+          See the bracket
+        </button>
+      </Empty>
+    ) : (
+      <Empty title="No matchup this week">You have a bye, or {providerName(data.provider)} hasn&apos;t set the week&apos;s matchups yet.</Empty>
+    )
 
   if (!live || !slate.games.length) {
     // The league's pairings do not depend on the NFL slate: with matchups set and no games to read, the matchups
@@ -238,7 +258,15 @@ const SlateView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysis:
       <>
         <PageHeader title="Gameday" />
         <div className="ff-page-body">
-          <Empty title="No NFL games this week">Gameday returns with the regular season.</Empty>
+          {po.winners?.champion != null ? (
+            <Empty title="The season is over">
+              <button type="button" onClick={() => go('playoffs', 'bracket')} className="text-ff-text2 underline-offset-2 hover:underline">
+                See the bracket
+              </button>
+            </Empty>
+          ) : (
+            <Empty title="No NFL games this week">Gameday returns with the regular season.</Empty>
+          )}
         </div>
       </>
     )
@@ -247,7 +275,25 @@ const SlateView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysis:
   // ---- Things to watch, for you: the few facts that decide your week, each as a sentence. ----
   const watch: Reason[] = []
   if (mine && mySide && oppSide) {
-    const st = mine.stakes
+    const st = po.set ? null : mine.stakes
+    if (myStake && ps && !stacked)
+      watch.push({
+        text:
+          ps.kind === 'alive' ? (
+            <>
+              <b className="font-medium text-ff-text">Win and your title odds go to {myStake.value}.</b> A loss ends your season.
+            </>
+          ) : ps.kind === 'out' ? (
+            <>
+              <b className="font-medium text-ff-text">Playing for {myStake.value.toLowerCase()}.</b>
+            </>
+          ) : (
+            <>
+              <b className="font-medium text-ff-text">{myStake.value} to finish last.</b> A win keeps you out of it.
+            </>
+          ),
+        tone: ps.kind === 'alive' ? 'warn' : 'neutral',
+      })
     // The On the line tile says the same on a phone, where it sits just above.
     if (st && !stacked) {
       const gap = st.win.playoffs - st.loss.playoffs
@@ -550,12 +596,16 @@ const SlateView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysis:
                     sub={`vs ${name(opp)}`}
                   />
                 )}
+                {po.set ? (
+                  myStake && <Stat label={myStake.label} value={myStake.value} sub={myStake.sub} />
+                ) : (
                 <Stat
                   label="Playoff swing"
                   value={mine.stakes ? <PlayoffOddsLink>{`${pts(mine.stakes.win.playoffs - mine.stakes.loss.playoffs)}%`}</PlayoffOddsLink> : '…'}
                   sub={mine.stakes ? `win ${odds(mine.stakes.win.playoffs, mine.stakes.win.clinch)}, loss ${odds(mine.stakes.loss.playoffs, mine.stakes.loss.clinch)}` : 'Working it out'}
                   hint="How much this game moves your playoff odds: your odds with a win, then with a loss."
                 />
+                )}
                 {!yours && <Stat label="Scored" value={fmt(mySide.banked)} unit="pts" vs={{ d: mySide.banked - oppSide.banked, ref: 'vs them', title: `They have ${fmt(oppSide.banked)}` }} hint={`${mySide.left} of your starters left to play.`} />}
                 <Stat
                   label="Game to watch"
@@ -572,12 +622,12 @@ const SlateView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysis:
               {yours && !stacked && lineups}
             </>
           ) : (
-            <Empty title="No matchup this week">You have a bye, or {providerName(data.provider)} hasn&apos;t set the week&apos;s matchups yet.</Empty>
+            noGame
           )}
         </TabSection>
 
         <TabSection id="lineups" active={tab === 'lineups'}>
-          {lineups ?? <Empty title="No matchup this week">You have a bye, or {providerName(data.provider)} hasn&apos;t set the week&apos;s matchups yet.</Empty>}
+          {lineups ?? noGame}
         </TabSection>
 
         <TabSection id="matchups" active={tab === 'matchups'}>
@@ -626,7 +676,9 @@ const SlateView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysis:
                 .sort(
                   (a, b) =>
                     Number(b.rosterId === me) - Number(a.rosterId === me) ||
-                    (b.stakes ? b.stakes.win.playoffs - b.stakes.loss.playoffs : 0) - (a.stakes ? a.stakes.win.playoffs - a.stakes.loss.playoffs : 0),
+                    (po.set
+                      ? (stakeOf(b.rosterId)?.gap ?? 0) - (stakeOf(a.rosterId)?.gap ?? 0)
+                      : (b.stakes ? b.stakes.win.playoffs - b.stakes.loss.playoffs : 0) - (a.stakes ? a.stakes.win.playoffs - a.stakes.loss.playoffs : 0)),
                 )
                 .map((m) => {
                   const key = m.games[0] ? gameByKey[m.games[0].key] : null
@@ -635,7 +687,8 @@ const SlateView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysis:
                     .map((id) => slate.byId[id])
                     .filter((p): p is SlatePlayer => !!p && p.actual == null)
                     .sort((a, b) => b.swing - a.swing)[0]
-                  const gap = m.stakes ? m.stakes.win.playoffs - m.stakes.loss.playoffs : null
+                  const gap = !po.set && m.stakes ? m.stakes.win.playoffs - m.stakes.loss.playoffs : null
+                  const ms = stakeOf(m.rosterId)
                   return (
                     <div key={m.rosterId} className={cx('min-w-0 space-y-2 bg-ff-panel px-3 py-2.5', m.rosterId === me && 'shadow-[inset_2px_0_0_rgb(var(--ff-accent))]')}>
                       <div className="flex min-w-0 items-center justify-between gap-2 text-[13px]">
@@ -649,6 +702,21 @@ const SlateView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysis:
                         {gap != null && (
                           <span className="block">
                             <span className={cx('num', gap >= 0.12 ? 'text-ff-warn' : 'text-ff-text2')}>{pts(gap)}%</span> playoff odds at stake
+                          </span>
+                        )}
+                        {ms && (
+                          <span className="block">
+                            {ms.label === 'Title with a win' ? (
+                              <>
+                                <span className="num text-ff-text2">{ms.value}</span> title with a win
+                              </>
+                            ) : ms.label === 'Last place' ? (
+                              <>
+                                <span className="num text-ff-text2">{ms.value}</span> to finish last
+                              </>
+                            ) : (
+                              <>For {ms.value.toLowerCase()}</>
+                            )}
                           </span>
                         )}
                       </div>
