@@ -161,6 +161,7 @@ const debugPanel = (): Debug | null => {
       `coarse ${coarse()} · setting ${setting}`,
       `vibrate api ${typeof navigator.vibrate === 'function'}`,
       `switch path ${switchPath()} · tap switches ${toggles}`,
+      `sound pref ${soundPref()} · audioSession ${session()?.type ?? 'n/a'}`,
       navigator.userAgent.replace(/^Mozilla\/5\.0 /, '').slice(0, 90),
     ].join('\n')
     lines.textContent = lastLines.join('\n')
@@ -206,7 +207,53 @@ const debugPanel = (): Debug | null => {
     l.remove()
   })
   button('vibrate', () => out.log(`vibrate -> ${String(navigator.vibrate?.(40))}`))
-  box.append(head, row, lines)
+  // Sound: a bare Web Audio beep (no library), the same beep allowed past the silent switch, and the app's library.
+  const sounds = document.createElement('div')
+  Object.assign(sounds.style, { display: 'flex', gap: '4px', margin: '0 0 4px' })
+  const soundButton = (label: string, run: () => void) => {
+    button(label, run)
+    sounds.append(row.lastChild as Node)
+  }
+  type Session = { type?: string }
+  const session = () => (navigator as Navigator & { audioSession?: Session }).audioSession
+  let ctx: AudioContext | null = null
+  const beep = () => {
+    const C = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
+    if (!C) return out.log('beep: no Web Audio')
+    ctx ??= new C()
+    void ctx.resume().then(() => out.log(`beep: context ${ctx?.state}`))
+    const o = ctx.createOscillator()
+    const g = ctx.createGain()
+    o.frequency.value = 880
+    g.gain.setValueAtTime(0.25, ctx.currentTime)
+    g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.15)
+    o.connect(g).connect(ctx.destination)
+    o.start()
+    o.stop(ctx.currentTime + 0.16)
+  }
+  let cue: typeof import('cuelume') | null = null
+  void import('cuelume').then((m) => (cue = m), () => out.log('cuelume: failed to load'))
+  soundButton('beep', beep)
+  soundButton('beep·silent', () => {
+    const s = session()
+    if (s) s.type = 'playback'
+    out.log(`audioSession -> ${s?.type ?? 'n/a'}`)
+    beep()
+  })
+  soundButton('cuelume', () => {
+    if (!cue) return out.log('cuelume: not loaded yet')
+    void cue.unlock().then((ok) => out.log(`cuelume unlock -> ${ok}`))
+    cue.setEnabled(true)
+    cue.play('success', { emphasis: 'strong' })
+  })
+  const soundPref = () => {
+    try {
+      return (JSON.parse(localStorage.getItem('ff:prefs') || '{}') as { sound?: boolean }).sound !== false
+    } catch {
+      return '?'
+    }
+  }
+  box.append(head, row, sounds, lines)
   const mount = () => document.body.append(box)
   if (document.body) mount()
   else window.addEventListener('DOMContentLoaded', mount, { once: true })
