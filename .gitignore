@@ -17,3 +17,6 @@ __pycache__/
 
 # Written by next dev
 /AGENTS.md
+
+# Local audit inputs and output (scripts/audits/har.cjs): league data, never committed
+/.audit/
