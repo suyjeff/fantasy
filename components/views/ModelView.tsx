@@ -20,6 +20,7 @@ import { COMPONENTS } from './PowerView'
 import { YOU } from '../../lib/labels'
 
 import { READOUT, TUNING, type Sub } from './modelTabs'
+import { feedback } from '../../lib/feedback'
 const LABEL: Record<Sub, string> = {
   overview: 'Overview',
   system: 'Wiring',
@@ -102,18 +103,26 @@ const Param = ({
   useEffect(() => {
     const el = input.current
     if (!el || !onRelease) return
+    // A drag let go redoes the forecast: heard once, as its numbers come in (never per step, nor per arrow key).
+    let dragging = false
     const done = () => {
       setDraft(null)
       const v = Number(el.value)
+      const dragged = dragging
+      dragging = false
       if (v !== current.current) {
         current.current = v
         commit.current(v)
+        if (dragged) feedback.count({ duration: 500 })
       }
     }
     const events = ['change', 'pointerup', 'pointercancel', 'blur'] as const
     for (const t of events) el.addEventListener(t, done)
     // A drag let go outside the input (no implicit capture) still ends it.
-    const down = () => window.addEventListener('pointerup', done, { once: true })
+    const down = () => {
+      dragging = true
+      window.addEventListener('pointerup', done, { once: true })
+    }
     el.addEventListener('pointerdown', down)
     return () => {
       for (const t of events) el.removeEventListener(t, done)

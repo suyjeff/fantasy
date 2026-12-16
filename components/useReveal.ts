@@ -17,8 +17,17 @@ export type RevealSource = {
   matchupsByWeek: Record<number, SleeperMatchup[]>
 }
 
-/** A reveal on screen. `run` is bumped to play it again from the start. */
-export type RevealOpen = { run: number }
+/** A reveal on screen. `run` is bumped to play it again from the start; `asked` when a press opened it (a banner, the
+ *  palette, Replay), not the reveal opening by itself or for a shared link. */
+export type RevealOpen = { run: number; asked?: boolean }
+
+/**
+ * What the reveal says aloud as its act changes: a count as the ranks start rolling, one ready as the week lands
+ * (played out or skipped to). Only for a reveal someone asked for: one that opened by itself stays silent, however
+ * recently the page was touched (a Reload, onboarding, a scroll while loading).
+ */
+export const revealCue = (act: string, was: string | null, asked: boolean): 'count' | 'ready' | null =>
+  !asked || act === was ? null : act === 'rank' ? 'count' : act === 'done' && was !== 'done' ? 'ready' : null
 
 const playoffStartOf = (data: LeagueData) => Number(data.league.settings?.playoff_week_start ?? 15)
 
@@ -258,7 +267,7 @@ export const useReveal = ({
   const [replayWeek, setReplayWeek] = useState<number | null>(null)
   const show = useCallback(() => {
     setReplayWeek(null)
-    setOpen((o) => ({ run: (o?.run ?? 0) + 1 }))
+    setOpen((o) => ({ run: (o?.run ?? 0) + 1, asked: true }))
   }, [])
   const close = useCallback(() => {
     setOpen(null)

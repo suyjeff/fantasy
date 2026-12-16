@@ -9,6 +9,7 @@ import WhatIf from '../WhatIf'
 import { useLevers, usePlayoffPicks, useScenario } from '../usePlayoffOdds'
 import { Avatar, Button, Empty, Meter, PageHeader, Panel, Stat, StatGrid, TabSection, Tabs, cx, fmt, odds, probShade, reducedMotion, usePhone, type PageChange } from '../ui'
 import { haptic } from '../../lib/haptics'
+import { HapticSwitch } from '../HapticSwitch'
 import { Footnote } from '../Footnote'
 import { OddsGrid } from './PowerView'
 import { usePlayoffs, type Playoffs } from '../usePlayoffs'
@@ -492,6 +493,7 @@ const BracketTabs = ({ ids, value, onChange, tabs }: { ids: string; value: Side;
           >
             <span className="truncate">{t.label}</span>
             <span aria-hidden className={cx('absolute inset-x-0 bottom-[-1px] h-[2px]', on ? 'bg-ff-text' : 'bg-transparent')} />
+            <HapticSwitch when={!on} />
           </button>
         )
       })}

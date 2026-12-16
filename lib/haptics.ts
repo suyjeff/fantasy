@@ -2,56 +2,43 @@ import { WebHaptics, type Vibration } from 'web-haptics'
 
 // Haptics: a light tap under the finger as a control switches, a sheet passes the point where letting go closes it,
 // a widget is picked up and set down, a link is copied. One small vocabulary, used through `haptic` below, never raw
-// patterns or the library itself, so every place that buzzes speaks the same language at the same weight.
+// patterns or the library itself, so every place that buzzes speaks the same language at the same weight. Where a
+// moment also deserves a sound, the call site asks lib/feedback instead, which plays the haptic from here with it.
 //
-// The library (web-haptics) vibrates through navigator.vibrate on Android. iOS has no Vibration API: it clicks a
-// hidden <input type="checkbox" switch>, and iOS 18 plays the system switch haptic for each toggle. A pattern there
-// is a run of identical light ticks (one per on-segment of the pattern, below), so the vocabulary differs on iOS by
-// count and rhythm, on Android also by length.
+// Android: the library (web-haptics) vibrates through navigator.vibrate, each haptic its own length and rhythm.
+//
+// iPhone: there is no Vibration API, and the library's trick (clicking a hidden <input type="checkbox" switch> from
+// code) plays nothing: iOS plays the switch haptic only when a real finger lands on a switch. So each tappable control
+// that plays a haptic carries a transparent switch over itself (components/HapticSwitch): the finger lands on it, iOS
+// ticks, and the switch hands the tap to the control. `play` here never calls the library on an iPhone; it keeps the
+// throttle and the debug trace, and the haptic is whatever the switch under the finger already played. Every haptic is
+// the same single system tick there: no lengths, no patterns.
+// What a finger cannot be on a switch for stays silent on an iPhone, and still plays on Android: a slider step and a
+// resize snap (pointermove), a dragged widget's lift, slots and drop (drag events), a swiped roster landing, a
+// side-scrolled table's columns (scroll), a sheet's or the drawer's threshold (`midGesture`: it ticks mid-swipe where
+// the Vibration API is, and on the lift elsewhere, which no switch is under), a native <select> and text fields, and
+// success or error that comes back late from the network (`late`), long after the tap's switch has ticked.
 //
 // Only touch counts. Nothing plays on a fine pointer (a desktop, a laptop's trackpad), nothing for the keyboard, and
 // nothing that a touch did not just cause: each haptic must follow a touch within INTENT_MS (an async outcome, such
 // as a copied link, within OUTCOME_MS), so data arriving, timers and programmatic changes stay silent.
-//
-// Which ones depend on iOS user activation. Safari very likely plays the switch haptic only while a tap is being
-// handled (touchend, click) or just after. These fire from a tap and play everywhere: tick on Segmented, Tabs,
-// Dropdown and the other tab strips, toggle, tap, warn, and success or error when the outcome comes back at once.
-// These fire mid-gesture or later, so they may be silent on an iPhone and still play on Android: tick on a slider
-// step and a resize snap (pointermove), tick as a dragged widget crosses into a new slot and lift and drop (HTML drag
-// events), tick as a swiped roster lands, column as a side-scrolled table's columns come into view (scroll), and
-// success or error that waits on the network (the extra pulses of any pattern, too, which follow on frames after the
-// tap). A sheet's or the drawer's threshold is the one gesture that adapts (`midGesture`): where haptics play
-// mid-gesture it ticks as the finger crosses it (touchmove); elsewhere the tick waits for the finger to lift
-// (touchend) and plays if the sheet is going (or the drawer opening), judged by the flick's speed as a release is
-// (components/sheetFeel).
 
 export type HapticName = 'column' | 'tick' | 'toggle' | 'tap' | 'lift' | 'drop' | 'warn' | 'success' | 'error'
 
 /** The haptics a press can play (a Button's `haptic`); the rest answer a drag or a scroll. */
 export type PressHaptic = Exclude<HapticName, 'column' | 'lift' | 'drop'>
 
-/** One pulse of `ms` on Android (full strength: the library's intensity only shortens a pulse this short), one tick on iOS. */
+/** One pulse of `ms` (full strength: the library's intensity only shortens a pulse this short). */
 const pulse = (ms: number): Vibration[] => [{ duration: ms, intensity: 1 }]
-/** Android: pulses of these lengths, `every` ms apart from start to start, each at full strength. */
+/** Pulses of these lengths, `every` ms apart from start to start, each at full strength. */
 const knocks = (every: number, ms: number[]): Vibration[] => ms.map((d, i) => ({ duration: d, intensity: 1, ...(i > 0 ? { delay: every - ms[i - 1] } : {}) }))
 
-/** How long each on-segment of an iOS pattern lasts: longer than a frame at 30fps (Low Power Mode), so one lands in it. */
-export const IOS_SEGMENT = 34
 /**
- * iOS: `n` ticks, `every` ms apart from start to start. The library ticks the switch on the first frame of an
- * on-segment once 16 + (1 − intensity) × 184 ms have passed since the last tick, and again only after as long: the
- * intensity sets that spacing, which must fit inside `every` (so each segment's tick plays) and outlast a segment (so
- * none plays twice).
+ * Each haptic: its pattern on Android, and its rank when two land together (the heavier wins, see `play`). Kept light:
+ * a tick is 7ms, the heaviest single pulse 14ms; the outcomes are two or three short knocks, not buzzes. On an iPhone
+ * each is the switch's one tick.
  */
-const ticks = (n: number, every: number, intensity: number): Vibration[] =>
-  Array.from({ length: n }, (_, i) => ({ duration: IOS_SEGMENT, intensity, ...(i > 0 ? { delay: every - IOS_SEGMENT } : {}) }))
-
-/**
- * Each haptic: its pattern on Android (`pattern`) and, where it has several pulses, on iOS (`ios`), and its rank when
- * two land together (the heavier wins, see `play`). Kept light: a tick is 7ms, the heaviest single pulse 14ms; the
- * outcomes are two or three short knocks, not buzzes.
- */
-export const HAPTICS: Record<HapticName, { pattern: Vibration[]; ios?: Vibration[]; rank: number; use: string }> = {
+export const HAPTICS: Record<HapticName, { pattern: Vibration[]; rank: number; use: string }> = {
   column: { pattern: pulse(5), rank: 0, use: 'A column of a side-scrolled table comes into view.' },
   tick: { pattern: pulse(7), rank: 1, use: 'A discrete value changes: a segment, tab, step, slot, or a threshold crossed mid-drag.' },
   toggle: { pattern: pulse(9), rank: 2, use: 'Something is put in or taken out: a player into a deal, a game winner, a chip.' },
@@ -59,14 +46,12 @@ export const HAPTICS: Record<HapticName, { pattern: Vibration[]; ios?: Vibration
   lift: { pattern: pulse(10), rank: 3, use: 'A widget picked up to move.' },
   drop: { pattern: pulse(14), rank: 4, use: 'A dragged widget set down in its new place.' },
   // Two even knocks, slower than success's: something went, and can come back.
-  warn: { pattern: knocks(130, [12, 12]), ios: ticks(2, 130, 0.6), rank: 5, use: 'Something removed or discarded, with an undo.' },
+  warn: { pattern: knocks(130, [12, 12]), rank: 5, use: 'Something removed or discarded, with an undo.' },
   // Light, then firmer: done.
-  success: { pattern: knocks(90, [8, 14]), ios: ticks(2, 90, 0.75), rank: 5, use: 'A real outcome: a link or image copied, an image saved.' },
-  error: { pattern: knocks(110, [12, 12, 12]), ios: ticks(3, 110, 0.7), rank: 6, use: 'Something asked for failed.' },
+  success: { pattern: knocks(90, [8, 14]), rank: 5, use: 'A real outcome: a link or image copied, an image saved.' },
+  error: { pattern: knocks(110, [12, 12, 12]), rank: 6, use: 'Something asked for failed.' },
 }
 
-/** The pattern a haptic plays here: Android's where the Vibration API is, else iOS's. */
-export const patternOf = (name: HapticName) => (WebHaptics.isSupported === true ? HAPTICS[name].pattern : (HAPTICS[name].ios ?? HAPTICS[name].pattern))
 /** How long a pattern runs, first pulse to last pulse's end. */
 export const patternMs = (p: Vibration[]) => p.reduce((t, v) => t + (v.delay ?? 0) + v.duration, 0)
 
@@ -99,11 +84,25 @@ let keyAt = -Infinity
 let fingers = 0
 let liftAt = -Infinity
 let touchTarget: EventTarget | null = null
+// When a finger last landed on a control's switch (components/HapticSwitch), on an iPhone.
+let switchAt = -Infinity
+/** How soon after a switch took a tap a haptic counts as the tick it already played. */
+export const SWITCH_MS = 100
+
+// Who wants to know when the setting or the pointer changes (each control's switch).
+const listeners = new Set<() => void>()
+const changed = () => listeners.forEach((fn) => fn())
 
 const coarse = () => {
-  if (coarseQuery === undefined) coarseQuery = typeof window !== 'undefined' && typeof window.matchMedia === 'function' ? window.matchMedia('(pointer: coarse)') : null
+  if (coarseQuery === undefined) {
+    coarseQuery = typeof window !== 'undefined' && typeof window.matchMedia === 'function' ? window.matchMedia('(pointer: coarse)') : null
+    coarseQuery?.addEventListener?.('change', changed)
+  }
   return !!coarseQuery?.matches
 }
+
+/** Whether taps play their haptic from a switch under the finger: a touch screen with no Vibration API (an iPhone). */
+const switchPath = () => coarse() && WebHaptics.isSupported !== true
 
 // Listened to from the window, captured and passive, so every touch is seen before any handler that plays a haptic.
 const listen = () => {
@@ -138,7 +137,7 @@ listen()
 
 // `?haptics=debug`: a readout of every haptic asked for and what became of it, plus buttons that bypass the app's
 // gating (the library directly, a bare iOS switch, navigator.vibrate), to tell an app bug from a device that won't.
-type Debug = { log: (line: string) => void; count: () => void }
+type Debug = { log: (line: string) => void; count: () => void; render: () => void }
 let debug: Debug | null = null
 const trace = (name: HapticName, what: string) => debug?.log(`${name}: ${what}`)
 const debugPanel = (): Debug | null => {
@@ -161,7 +160,7 @@ const debugPanel = (): Debug | null => {
     head.textContent = [
       `coarse ${coarse()} · setting ${setting}`,
       `vibrate api ${typeof navigator.vibrate === 'function'}`,
-      `switch toggles ${toggles}`,
+      `switch path ${switchPath()} · tap switches ${toggles}`,
       navigator.userAgent.replace(/^Mozilla\/5\.0 /, '').slice(0, 90),
     ].join('\n')
     lines.textContent = lastLines.join('\n')
@@ -190,15 +189,17 @@ const debugPanel = (): Debug | null => {
       toggles++
       render()
     },
+    render,
   }
   button('lib', () => void haptics().trigger([{ duration: 40, intensity: 1 }]))
+  // A switch clicked from code, as the library does: on an iPhone this toggles and plays nothing.
   button('switch', () => {
     const l = document.createElement('label')
     l.style.display = 'none'
     const i = document.createElement('input')
     i.type = 'checkbox'
     i.setAttribute('switch', '')
-    i.addEventListener('change', () => out.count())
+    i.addEventListener('change', () => out.log('test switch: toggled'))
     l.append(i)
     document.body.append(l)
     l.click()
@@ -214,7 +215,7 @@ const debugPanel = (): Debug | null => {
 }
 debug = debugPanel()
 
-/** The hidden switch the library clicks on iOS: kept out of the layout, focus, the accessibility tree and the page's events. */
+/** The hidden switch the library clicks on iOS (only the debug panel's `lib` button gets there now): kept out of the layout, focus, the accessibility tree and the page's events. */
 const harden = (label: HTMLLabelElement) => {
   if (label.dataset.ffHaptics != null) return
   label.dataset.ffHaptics = ''
@@ -227,7 +228,6 @@ const harden = (label: HTMLLabelElement) => {
   // Its clicks and the switch's change stop here, short of the document, so nothing listening there hears a phantom tap.
   const stop = (e: Event) => e.stopPropagation()
   for (const t of ['click', 'change', 'input']) label.addEventListener(t, stop)
-  label.addEventListener('change', () => debug?.count())
 }
 
 const haptics = () => {
@@ -260,7 +260,7 @@ const play = (name: HapticName, opts?: PlayOptions) => {
   const t = now()
   if (!intended(t, opts?.late ? OUTCOME_MS : INTENT_MS)) return trace(name, 'no touch'), false
   const { rank } = HAPTICS[name]
-  const pattern = patternOf(name)
+  const { pattern } = HAPTICS[name]
   // A burst (a primitive and its caller both answering one tap, two changes in one frame) plays once: the first, or
   // a heavier one that follows it. Nothing lighter interrupts a pattern still playing.
   if (t - lastAt < GAP_MS && rank <= lastRank) return trace(name, 'burst'), false
@@ -271,6 +271,14 @@ const play = (name: HapticName, opts?: PlayOptions) => {
   }
   lastAt = t
   lastRank = rank
+  // An iPhone: the switch under the finger already ticked, once, whatever the name; or no switch was there (a drag, a
+  // late outcome) and nothing can play. Never the library: a switch clicked from code is silent.
+  if (switchPath()) {
+    busyUntil = t
+    const tapped = t - switchAt <= SWITCH_MS
+    trace(name, tapped ? 'switch (tap)' : 'silent (no switch under the tap)')
+    return tapped
+  }
   busyUntil = t + patternMs(pattern)
   try {
     void haptics()
@@ -280,7 +288,7 @@ const play = (name: HapticName, opts?: PlayOptions) => {
     // A browser that refuses (no activation yet, a blocked frame): nothing to feel, nothing to report.
     return trace(name, `threw ${String(e)}`), false
   }
-  trace(name, WebHaptics.isSupported === true ? 'played (vibrate)' : 'played (switch)')
+  trace(name, 'played (vibrate)')
   return true
 }
 
@@ -298,7 +306,10 @@ export const haptic = {
     return setting
   },
   setEnabled(on: boolean) {
+    if (on === setting) return
     setting = on
+    changed()
+    debug?.render()
   },
   /** Whether this is a touch screen, where haptics can play at all (and the setting is worth showing). */
   available: () => coarse(),
@@ -307,6 +318,8 @@ export const haptic = {
    * Without it (iOS's switch) a gesture's feedback is given as the finger lifts, inside the tap's activation.
    */
   midGesture: () => WebHaptics.isSupported === true,
+  /** Whether a tap's haptic comes from a switch under the finger (an iPhone): where each control carries one. */
+  switchPath,
   /** A discrete value changed: a segment, a tab, a step, a slot crossed, a threshold passed mid-drag. */
   tick: (opts?: PlayOptions) => play('tick', opts),
   /** Something put in or taken out of a set: a player into a deal, a game's winner, a filter chip. */
@@ -331,6 +344,21 @@ export const haptic = {
   play,
 }
 
+/** Calls `fn` when the setting or the pointer changes: what decides whether controls carry a switch. */
+export const subscribeHaptics = (fn: () => void) => {
+  listeners.add(fn)
+  coarse()
+  return () => void listeners.delete(fn)
+}
+
+/** A finger landed on a control's switch: the haptic the control asks for next is the tick iOS plays for it. */
+export const switchTapped = () => {
+  switchAt = now()
+}
+
+/** A control's switch toggled (what iOS plays its haptic for): counted in the `?haptics=debug` readout. */
+export const switchToggled = () => debug?.count()
+
 /** For tests: forget every touch, throttle and setting, and the instance. */
 export const resetHaptics = () => {
   setting = true
@@ -346,4 +374,5 @@ export const resetHaptics = () => {
   fingers = 0
   liftAt = -Infinity
   touchTarget = null
+  switchAt = -Infinity
 }

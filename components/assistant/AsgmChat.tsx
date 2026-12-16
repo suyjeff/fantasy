@@ -6,7 +6,8 @@ import { CLOSE, Glyph } from '../icons'
 import { useTradeDock } from '../TradeDock'
 import { AddIcon, BuildIcon, ChevronIcon, GearIcon, HistoryIcon, OpenIcon, SendIcon, StopIcon } from '../icons'
 import { cx, reducedMotion } from '../ui'
-import { haptic } from '../../lib/haptics'
+import { feedback } from '../../lib/feedback'
+import { HapticSwitch } from '../HapticSwitch'
 import { scrollPage } from '../scrollLock'
 import { AsgmBadge, AsgmName } from './AsgmButtons'
 import { AsgmCardView } from './AsgmCards'
@@ -15,6 +16,7 @@ import { useAsgm, useAsgmControl } from './AsgmProvider'
 import AsgmSettings, { providerLine } from './AsgmSettings'
 import { nextUtcMidnight, resetTime } from './store'
 import { blocks, nameIndex, plain, spans, type NameIndex } from './text'
+import { aquaSound } from '../../lib/sound'
 
 // The conversation, one component for every way it is shown: `float` (the window in the corner), `dock` (the panel at
 // the right), `page` (Assistant GM's own page) and `sheet` (the phone's). A question is a wash of the accent at the
@@ -399,7 +401,7 @@ const Actions = ({ actions, skipDeals, onGoto }: { actions: AsgmAction[]; skipDe
     <div className="flex flex-wrap gap-1.5">
       {shown.map((a, i) =>
         a.kind === 'openTrade' && dock ? (
-          <button key={i} type="button" onClick={() => run(a)} className="ff-aqua ff-aqua-soft !h-ctl-sm">
+          <button key={i} type="button" onClick={() => run(a)} {...aquaSound} className="ff-aqua ff-aqua-soft !h-ctl-sm">
             <BuildIcon size={12} />
             {a.label}
           </button>
@@ -506,9 +508,10 @@ const Welcome = ({ variant }: { variant: ChatVariant }) => {
         <ul aria-label="Suggested questions" className="asgm-enter flex flex-col gap-[3px]" style={d(200)}>
           {s.suggestions.map((q) => (
             <li key={q}>
-              <button type="button" onClick={() => (haptic.tap(), s.send(q))} className="asgm-suggest asgm-press asgm-wash flex min-h-10 w-full items-center gap-2.5 border border-transparent px-3 py-2 text-left text-[13px] text-ff-text md:min-h-9">
+              <button type="button" onClick={() => (feedback.tap(), s.send(q))} className="asgm-suggest asgm-press asgm-wash flex min-h-10 w-full items-center gap-2.5 border border-transparent px-3 py-2 text-left text-[13px] text-ff-text md:min-h-9">
                 <ChevronIcon dir="right" size={10} className="asgm-chev text-ff-accent" />
                 <span className="min-w-0 flex-1">{q}</span>
+                <HapticSwitch />
               </button>
             </li>
           ))}
@@ -655,10 +658,13 @@ const SendGem = ({ running, off, onSend, onStop }: { running: boolean; off: bool
       aria-label={running ? 'Stop the answer' : 'Send'}
       title={running ? 'Stop' : 'Send (Enter)'}
       data-state={running ? 'stop' : off ? 'off' : 'ready'}
+      {...aquaSound}
       className="ff-aqua ff-aqua-gem asgm-send"
     >
       <SendIcon className="asgm-send-ico is-go" />
       <StopIcon className="asgm-send-ico is-stop" />
+      {/* Sending taps (lib/haptics); Stop, and a press with nothing to send, are silent. */}
+      <HapticSwitch when={!running && !off} />
     </button>
   )
 }
@@ -706,7 +712,7 @@ const Composer = ({ variant, autoFocus, over }: { variant: ChatVariant; autoFocu
     if (empty || !s.ready) return box.current?.focus()
     if (s.running) return
     // Sent: a tap under the finger (lib/haptics stays silent for the keyboard's return key, which clicks on its own).
-    haptic.tap()
+    feedback.tap()
     s.send(s.draft)
   }
   const ctx = s.context
@@ -792,6 +798,9 @@ const Announcer = () => {
     if (s.running && !prev) setSay('Assistant GM is working on it.')
     else if (!s.running && prev) {
       const m = s.messages.find((x) => x.id === prev)
+      // Heard once the answer is in (never per streamed word): a soft note, or a muted chord for one that failed. A
+      // stopped answer is silent; the press that stopped it was the cue.
+      if (m?.role === 'gm' && m.error?.code !== 'aborted') feedback[m.error ? 'error' : 'ready']({ late: true, heardOnly: true })
       if (m?.role === 'gm') setSay(m.error ? `${ERROR_TITLE[m.error.code] ?? ERROR_TITLE.provider}. ${m.error.code === 'aborted' ? '' : m.error.message}` : `Assistant GM: ${plain(m.text)}${m.cards.length ? ` ${m.cards.length} card${m.cards.length === 1 ? '' : 's'} below.` : ''}`)
     }
   }, [s.running, s.messages])

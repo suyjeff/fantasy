@@ -34,6 +34,8 @@ import { useLeverages, useTradeSides } from './TradeCard'
 import { cardSources, drawTradeCard, FORMATS, loadCardFonts, loadPictures, paletteOf, picturesReady, renderTradeCard, type CardFormat, type CardTheme } from './tradeShareCard'
 import { Avatar, Button, Segmented, cx, usePhone } from './ui'
 import { haptic } from '../lib/haptics'
+import { feedback } from '../lib/feedback'
+import { HapticSwitch } from './HapticSwitch'
 
 // Sharing a trade: a Share button on every place a trade shows (a suggested card, the builder, a Compare column) opens
 // this sheet. It shows the card as it will be sent and the few choices that shape it: who it is for, which figures go
@@ -138,6 +140,8 @@ const Switch = ({ label, detail, checked, disabled, onChange, value }: { label: 
           </span>
         )}
       </span>
+      {/* Over the whole row: the tap lands on it (iOS ticks) and it clicks the label, which flips the checkbox. */}
+      <HapticSwitch disabled={disabled} />
     </label>
   )
 }
@@ -241,8 +245,8 @@ const SharePanel = ({ deal, onClose, titleId, phone }: { deal: Deal; onClose: ()
   // What came of a press: done is a light double, a failure three knocks, a fallback nothing. Late: making a link can
   // wait on the network.
   const say = useCallback((s: Status) => {
-    if (s?.tone === 'ok') haptic.success({ late: true })
-    else if (s?.tone === 'bad') haptic.error({ late: true })
+    if (s?.tone === 'ok') feedback.success({ late: true })
+    else if (s?.tone === 'bad') feedback.error({ late: true })
     setStatus(s)
     window.clearTimeout(timer.current)
     if (s) timer.current = window.setTimeout(() => setStatus(null), s.tone === 'ok' ? 3000 : 6000)
@@ -494,6 +498,7 @@ const SharePanel = ({ deal, onClose, titleId, phone }: { deal: Deal; onClose: ()
                 <span aria-hidden className={cx('flex h-4 w-4 shrink-0 items-center justify-center', on ? 'text-ff-accent' : 'invisible')}>
                   <Glyph d={TICK} />
                 </span>
+                <HapticSwitch when={!on} />
               </label>
             )
           })}

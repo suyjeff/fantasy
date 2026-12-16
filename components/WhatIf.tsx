@@ -1,7 +1,7 @@
 // The What if picker: pick winners for any games left (the rest stay simulated) and see your playoff odds move. The
 // games that move your odds most come first; the rest wait, folded by week.
 
-import React, { useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { lockKey, type Forecast, type ForecastInput, type SimTeam } from '../lib/forecast'
 import { gameWinProb, likeliestSeed } from '../lib/playoffPaths'
 import type { Chaos, Picks } from '../lib/playoffPicks'
@@ -10,13 +10,16 @@ import { AskGm } from './assistant/AsgmButtons'
 import { useFantasy } from './FantasyContext'
 import { ChevronIcon, CloseIcon } from './icons'
 import { Avatar, Button, Panel, Segmented, cx, odds } from './ui'
-import { haptic } from '../lib/haptics'
+import { feedback } from '../lib/feedback'
+import { HapticSwitch } from './HapticSwitch'
 import type { Scenario } from './usePlayoffOdds'
 
 type Game = { week: number; a: number; b: number }
 type SetPicks = (next: Picks | ((p: Picks) => Picks)) => void
 
 const TOP = 6
+/** How long the odds take to settle as a run lands (their fade back in): what the count runs over. */
+const COUNT_MS = 400
 
 /** One game: both sides as buttons (tap to pick, again to clear), your odds under each side if it wins. */
 const GameRow = ({ g, pA, lever, me, locked, onPick, label }: { g: Game; pA: number; lever: Lever | undefined; me: number | null; locked: number | undefined; onPick: (g: Game, w: number) => void; label?: React.ReactNode }) => {
@@ -53,6 +56,7 @@ const GameRow = ({ g, pA, lever, me, locked, onPick, label }: { g: Game; pA: num
             <span className={cx('num block text-[10.5px]', you >= ifOf(id === g.a ? g.b : g.a)! ? 'text-ff-pos' : 'text-ff-neg')}>you {odds(you)}</span>
           )}
         </span>
+        <HapticSwitch />
       </button>
     )
   }
@@ -112,11 +116,30 @@ const WhatIf = ({
   }, [baseLevers, input.schedule])
   const [openWeeks, setOpenWeeks] = useState<Record<number, boolean>>({})
 
+  // The odds someone asked for, landing: one count as the new numbers come in. Picks that change after the first
+  // render are asked for (a winner, win out, a week cleared, Reset, the luck); the odds land when the run they started
+  // finishes, or at once when it was already run (then the pick's own toggle is the cue).
+  const pickKey = `${chaos}|${Object.entries(locks).sort().join(',')}`
+  const asked = useRef(false)
+  const shownKey = useRef(pickKey)
+  const wasPending = useRef(scenario.pending)
+  useEffect(() => {
+    if (pickKey !== shownKey.current) {
+      shownKey.current = pickKey
+      asked.current = true
+    }
+    const landed = wasPending.current && !scenario.pending
+    wasPending.current = scenario.pending
+    if (!asked.current || scenario.pending) return
+    asked.current = false
+    feedback.count({ late: landed, duration: COUNT_MS })
+  }, [pickKey, scenario.pending])
+
   const set = (fn: (l: Record<string, number>) => Record<string, number>) => setPicks((p) => ({ ...p, locks: fn(p.locks), from: null }))
   // A winner picked or cleared is a toggle under the finger; the bulk picks below (win out, favorites, a week cleared,
   // reset) tap once for the lot.
   const toggle = (g: Game, w: number) => {
-    haptic.toggle()
+    feedback.toggle()
     set((L) => {
       const next = { ...L }
       if (next[lockKey(g)] === w) delete next[lockKey(g)]
@@ -256,6 +279,7 @@ const WhatIf = ({
                       className="flex size-ctl-sm shrink-0 items-center justify-center text-ff-muted hover:bg-ff-raised hover:text-ff-text focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ff-accent"
                     >
                       <CloseIcon size={10} />
+                      <HapticSwitch />
                     </button>
                   </li>
                 )

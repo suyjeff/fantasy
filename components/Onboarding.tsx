@@ -7,6 +7,8 @@ import { DIAGRAMS } from './TourDiagrams'
 import { sharingOn } from '../lib/sharedGrades'
 import { Avatar, Button, Segmented, cx } from './ui'
 import { haptic } from '../lib/haptics'
+import { feedback } from '../lib/feedback'
+import { HapticSwitch } from './HapticSwitch'
 import { ChevronIcon } from './icons'
 
 export type OnboardResult = { provider: 'sleeper'; username: string } | { provider: 'espn'; leagueId: string; teamId: number }
@@ -36,7 +38,7 @@ const Onboarding = ({ initial, onDone, onCancel, cancelLabel, hint }: { initial:
   // A check that comes back wrong (no such user, no answer) knocks, as a form that will not go through; lib/haptics
   // keeps it to one a touch asked for.
   useEffect(() => {
-    if (state.kind === 'error') haptic.error({ late: true })
+    if (state.kind === 'error') feedback.error({ late: true })
   }, [state])
   // ESPN's second step: the league, found, and the team you pick in it.
   const [found, setFound] = useState<{ league: EspnLeague; season: string; fallback: boolean; current: string } | null>(null)
@@ -255,6 +257,7 @@ const Onboarding = ({ initial, onDone, onCancel, cancelLabel, hint }: { initial:
                           <span className="block truncate font-mono text-[10.5px] text-ff-muted">{t.owner}</span>
                         </span>
                         <span aria-hidden className={cx('h-3 w-3 shrink-0 border', on ? 'border-ff-accent bg-ff-accent' : 'border-ff-line2')} />
+                        <HapticSwitch when={!on} />
                       </button>
                     )
                   })}

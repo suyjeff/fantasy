@@ -9,7 +9,8 @@ import { AddIcon, CLOSE, Glyph, TradeIcon } from './icons'
 import { headline, useDealRead } from './dealRead'
 import { CompareProvider } from './useCompare'
 import { cx, fmtSigned, usePhone } from './ui'
-import { haptic } from '../lib/haptics'
+import { feedback } from '../lib/feedback'
+import { HapticSwitch } from './HapticSwitch'
 import { fallback, retryOnce } from './lazyLoad'
 
 // The trade builder's home: up to three trades for the whole app, kept above the pages so they survive being
@@ -303,12 +304,13 @@ const Minimized = ({ trade, label, phone, onOpen, onClose, autoFocus }: { trade:
       </button>
       <button
         type="button"
-        onClick={() => (haptic.warn(), onClose())}
+        onClick={() => (feedback.warn(), onClose())}
         aria-label={`Discard ${what}`}
         title="Discard the trade (you can undo)"
         className="tb-ink-btn transition-colors flex w-11 shrink-0 items-center justify-center border-l border-[color:var(--ink-line)] text-[color:var(--ink-muted)] hover:text-[color:var(--ink-neg)]"
       >
         <Glyph d={CLOSE} />
+        <HapticSwitch />
       </button>
     </div>
   )
@@ -352,8 +354,9 @@ const Discarded = ({ text, line, phone, onUndo, onDismiss }: { text: string; lin
         <span className="shrink-0 text-[13px] font-medium">{text}</span>
         <span className="truncate font-mono text-[10.5px] text-[color:var(--ink-muted)]">{line}</span>
       </p>
-      <button ref={undoRef} type="button" onClick={() => (haptic.tap(), onUndo())} className="tb-ink-btn transition-colors shrink-0 px-4 text-[13.5px] font-medium text-[color:var(--ink-accent)]">
+      <button ref={undoRef} type="button" onClick={() => (feedback.undo(), onUndo())} className="tb-ink-btn transition-colors shrink-0 px-4 text-[13.5px] font-medium text-[color:var(--ink-accent)]">
         Undo
+        <HapticSwitch />
       </button>
       <button type="button" onClick={onDismiss} aria-label="Dismiss" title="Dismiss" className="tb-ink-btn transition-colors flex w-11 shrink-0 items-center justify-center border-l border-[color:var(--ink-line)] text-[color:var(--ink-muted)]">
         <Glyph d={CLOSE} />

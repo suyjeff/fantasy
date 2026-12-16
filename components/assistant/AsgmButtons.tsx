@@ -3,6 +3,7 @@ import type { AsgmContext } from '../../lib/assistant'
 import { HeadsetIcon, Sparkle } from '../icons'
 import { cx } from '../ui'
 import { useAsgmControl, useAsgmMaybe } from './AsgmProvider'
+import { aquaSound } from '../../lib/sound'
 
 /** Assistant GM's name as the app writes it: the words, then the AI mark. The mark holds still: the work log says
  *  when the GM is working. */
@@ -57,6 +58,7 @@ export const AskGm = ({
       onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && e.stopPropagation()}
       title={`Ask Assistant GM: “${prompt}”`}
       aria-label={`${label}: ${prompt}`}
+      {...aquaSound}
       className={cx('asgm-ask ff-aqua ff-aqua-soft ff-aqua-ask shrink-0', className)}
     >
       <HeadsetIcon size={12} />
