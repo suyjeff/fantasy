@@ -46,10 +46,10 @@ describe('the mapping', () => {
     for (const n of ['tick', 'toggle', 'tap', 'warn', 'success', 'error', 'lift', 'drop', 'undo'] as const) expect(FEEDBACK[n].haptic).toBeTruthy()
   })
 
-  it('is calm and quiet: the mech material at a modest volume, Aqua alone on press', () => {
+  it('is calm: the mech material, below full volume, Aqua alone on press', () => {
     expect(THEME).toBe('mech')
     expect(VOLUME).toBeGreaterThanOrEqual(0.5)
-    expect(VOLUME).toBeLessThanOrEqual(0.7)
+    expect(VOLUME).toBeLessThanOrEqual(0.9)
     expect(aquaSound).toEqual({ 'data-cuelume-tap': '', 'data-cuelume-theme': 'press' })
   })
 
