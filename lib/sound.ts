@@ -23,7 +23,7 @@ type Cuelume = typeof import('cuelume')
 
 /** The base material and the global volume. */
 export const THEME = 'mech' as const
-export const VOLUME = 0.6
+export const VOLUME = 0.9
 /** How soon after an input a cue may follow it, and how long an outcome it asked for may take. */
 export const INTENT_MS = 1000
 export const OUTCOME_MS = 15000
@@ -51,6 +51,9 @@ let lastRank = -1
 // For tests: what was played (cue and options), in order. A page that sets `window.__ffSoundLog` to an array (a
 // browser test) gets each cue pushed to it as well.
 let tap: ((cue: Cue, opts: PlayOptions) => void) | null = null
+// The ?haptics=debug readout: every cue asked for and what became of it (played, or which gate held it back).
+let trace: ((line: string) => void) | null = null
+export const traceSounds = (fn: ((line: string) => void) | null) => (trace = fn)
 const heard = (cue: string, opts: PlayOptions) => {
   tap?.(cue as Cue, opts)
   const log = (window as { __ffSoundLog?: string[] }).__ffSoundLog
@@ -137,13 +140,15 @@ export const sound = {
   },
   /** Plays a cue if sound is on and someone just caused it. True if it played (or will, once the library is in). */
   play(spec: SoundSpec, opts?: { late?: boolean }) {
-    if (!setting || typeof window === 'undefined') return false
+    if (typeof window === 'undefined') return false
+    const say = (what: string) => trace?.(`sound ${spec.cue}${spec.emphasis ? ` ${spec.emphasis}` : ''}: ${what}`)
+    if (!setting) return say('off'), false
     const t = now()
     const late = !!opts?.late
-    if (t - inputAt > (late ? OUTCOME_MS : INTENT_MS)) return false
+    if (t - inputAt > (late ? OUTCOME_MS : INTENT_MS)) return say(`no input (${Math.round(t - inputAt)}ms)`), false
     const rank = RANK[spec.cue]
-    if (!late && playedFor === action && rank <= playedRank) return false
-    if (t - lastAt < GAP_MS && rank <= lastRank) return false
+    if (!late && playedFor === action && rank <= playedRank) return say('this tap already played one'), false
+    if (t - lastAt < GAP_MS && rank <= lastRank) return say('burst'), false
     if (!late) {
       playedFor = action
       playedRank = rank
@@ -152,8 +157,13 @@ export const sound = {
     lastRank = rank
     const { cue, ...options } = spec
     heard(cue, options)
-    if (lib) lib.play(cue, options)
-    else void load()?.then((m) => m?.play(cue, options))
+    if (lib) {
+      lib.play(cue, options)
+      say('played')
+    } else {
+      say('loading the library first')
+      void load()?.then((m) => (m ? (m.play(cue, options), say('played after load')) : say('library failed to load')))
+    }
     return true
   },
 }

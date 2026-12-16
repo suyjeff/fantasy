@@ -254,6 +254,8 @@ const debugPanel = (): Debug | null => {
     }
   }
   box.append(head, row, sounds, lines)
+  // The app's own sounds: each cue asked for and what became of it.
+  void import('./sound').then((m) => m.traceSounds((line) => out.log(line)))
   const mount = () => document.body.append(box)
   if (document.body) mount()
   else window.addEventListener('DOMContentLoaded', mount, { once: true })
