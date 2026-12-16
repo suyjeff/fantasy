@@ -1339,9 +1339,9 @@ html[data-ff-density="comfortable"] .ff th.h-8 { height: 36px; }
 /* Controls on the height scale (h-ctl-*) take Comfortable from its tokens. These are for the few fixed-height ones
    left, on a wide screen only: on a phone they would undo the touch heights a max-md: class sets. */
 @media (min-width: 768px) {
-  html[data-ff-density="comfortable"] .ff :is(button, a, select).h-7 { height: 32px; }
-  html[data-ff-density="comfortable"] .ff :is(button, a, select).h-8 { height: 36px; }
-  html[data-ff-density="comfortable"] .ff :is(button, a).h-9 { height: 40px; }
+  html[data-ff-density="comfortable"] .ff :is(button, a, select):is(.h-7, .size-7) { height: 32px; }
+  html[data-ff-density="comfortable"] .ff :is(button, a, select):is(.h-8, .size-8) { height: 36px; }
+  html[data-ff-density="comfortable"] .ff :is(button, a):is(.h-9, .size-9) { height: 40px; }
 }
 html[data-ff-density="comfortable"] .ff .ff-aqua.ff-aqua-ask { height: 26px; }
 @media (max-width: 767.98px) {
