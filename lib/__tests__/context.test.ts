@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest'
 import {
   AVAILABILITY_PRIOR_GAMES,
   BASE_AVAILABILITY,
+  RECENT_MIN_GAMES,
+  missesGames,
+  spanText,
   NEXT_MAN_SHARE,
   STATUS_PLAY,
   TRANSFER,
@@ -87,8 +90,40 @@ describe('availabilityRates', () => {
     expect(withCurrent.fragile.games).toBe(38)
     expect(withCurrent.fragile.played).toBe(18)
   })
+  it('reads the recent window as this season once it stands alone', () => {
+    const r = availabilityRates(players, seasons, 2026, { gp: { fragile: 9, ironman: 13 }, teamGames: { KC: 13 } })
+    // The rate still counts every season; the window a person reads is this one.
+    expect(r.fragile.games).toBe(47)
+    expect(r.fragile.recent).toEqual({ played: 9, games: 13, span: 'season' })
+    expect(r.ironman.recent).toEqual({ played: 13, games: 13, span: 'season' })
+  })
+  it('adds last season while this one is too short to stand alone', () => {
+    const r = availabilityRates(players, seasons, 2026, { gp: { fragile: 2 }, teamGames: { KC: RECENT_MIN_GAMES - 1 } })
+    expect(r.fragile.recent).toEqual({ played: 10, games: 17 + RECENT_MIN_GAMES - 1, span: 'since-last' })
+  })
+  it('uses last season alone before this one starts', () => {
+    expect(rates.fragile.recent).toEqual({ played: 8, games: 17, span: 'last-season' })
+    // Two seasons back never enters the window.
+    expect(rates.lostSeason.recent).toEqual({ played: 0, games: 17, span: 'last-season' })
+  })
   it('skips positions the model does not cover', () => {
     expect(rates.kicker).toBeUndefined()
+  })
+})
+
+describe('missesGames', () => {
+  it('needs two games missed and under 80% of them', () => {
+    expect(missesGames({ played: 9, games: 13 })).toBe(true)
+    expect(missesGames({ played: 12, games: 13 })).toBe(false)
+    // One game missed of four is 75%, but one game is not a pattern.
+    expect(missesGames({ played: 3, games: 4 })).toBe(false)
+    expect(missesGames({ played: 1, games: 3 })).toBe(false)
+    expect(missesGames(undefined)).toBe(false)
+  })
+  it('names the window', () => {
+    expect(spanText('season')).toBe('this season')
+    expect(spanText('since-last')).toBe('since last season')
+    expect(spanText('last-season')).toBe('last season')
   })
 })
 
@@ -212,14 +247,26 @@ describe('adjustHorizon', () => {
 
   it('charges injury history to the player and credits his handcuff', () => {
     const players: PlayerMap = { rb1: P('rb1', 'RB', 'KC'), rb2: P('rb2', 'RB', 'KC') }
-    const availability = { rb1: { rate: 0.6, games: 34, played: 20 }, rb2: { rate: 1, games: 34, played: 34 } }
+    const availability: Record<string, Availability> = {
+      rb1: { rate: 0.6, games: 34, played: 20, recent: { played: 7, games: 12, span: 'season' } },
+      rb2: { rate: 1, games: 34, played: 34 },
+    }
     const horizon: Horizon = [5, 6, 7].map((week) => ({ week, pts: { rb1: 15, rb2: 3 } }))
     const { horizon: adj, context } = adjustHorizon({ horizon, players, availability, schedule })
     expect(adj[2].pts.rb1).toBeLessThan(15)
     expect(adj[2].pts.rb2).toBeGreaterThan(3)
     // Later weeks carry more risk than the next game does.
     expect(adj[2].pts.rb1).toBeLessThan(adj[0].pts.rb1)
-    expect(context.rb1.notes.some((n) => n.kind === 'history')).toBe(true)
+    expect(context.rb1.notes).toContainEqual({ kind: 'history', played: 7, games: 12, span: 'season', rate: 0.6 })
+  })
+
+  it('leaves out the history note when only the long tail is bad', () => {
+    const players: PlayerMap = { rb1: P('rb1', 'RB', 'KC') }
+    // Missed half of two seasons back, healthy all this one: the rate remembers, the note does not.
+    const availability: Record<string, Availability> = { rb1: { rate: 0.75, games: 47, played: 34, recent: { played: 13, games: 13, span: 'season' } } }
+    const horizon: Horizon = [5, 6, 7].map((week) => ({ week, pts: { rb1: 15 } }))
+    const { context } = adjustHorizon({ horizon, players, availability, schedule })
+    expect(context.rb1.notes.some((n) => n.kind === 'history')).toBe(false)
   })
 
   it('moves nothing in a bye week', () => {

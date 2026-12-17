@@ -9,6 +9,7 @@ const SECTION: Record<string, string> = {
   trades: 'Trades',
   me: 'My team',
   waivers: 'Waivers',
+  startsit: 'Start or sit',
   playoffs: 'Playoffs',
   teams: 'Teams',
   players: 'Players',
@@ -44,6 +45,8 @@ const SUB: Record<string, string> = {
   history: 'Champions',
   ahead: 'Rest of season',
   todate: 'Season to date',
+  players: 'Head to head',
+  combos: 'Combos',
 }
 
 /** The page's context: its name (and tab), and what it is about where that is one thing (your lineup, a team). */

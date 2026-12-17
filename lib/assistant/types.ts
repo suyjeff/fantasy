@@ -12,6 +12,8 @@ export type AsgmFocus =
   | { kind: 'matchup'; week: number; rosterIds: [number, number]; label: string }
   | { kind: 'lineup'; rosterId: number; week: number; label: string }
   | { kind: 'waivers'; rosterId: number; label: string }
+  /** A start-or-sit comparison: each option is one player, or a set started together. */
+  | { kind: 'startsit'; week: number; options: string[][]; label: string }
 
 export type AsgmContext = {
   /** Section and sub-tab, e.g. "trades/builder". */

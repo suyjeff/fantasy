@@ -34,7 +34,7 @@ const loadTour = retryOnce(() => import('./Tour'))
 export const preloadTour = () => loadTour().catch(() => {})
 const Tour = dynamic(loadTour, { loading: fallback() })
 
-export const SECTION_KEYS = ['dash', 'slate', 'trades', 'me', 'waivers', 'teams', 'playoffs', 'players', 'monke', 'model', 'gm'] as const
+export const SECTION_KEYS = ['dash', 'slate', 'trades', 'me', 'waivers', 'teams', 'playoffs', 'players', 'monke', 'model', 'startsit', 'gm'] as const
 export type SectionKey = (typeof SECTION_KEYS)[number]
 
 type Group = 'Overview' | 'Your team' | 'League' | 'Engine'
@@ -52,6 +52,8 @@ export const SECTIONS: Section[] = [
   { key: 'players', label: 'Players', short: 'Players', group: 'League' },
   { key: 'monke', label: 'M.O.N.K.E.', short: 'MONKE', group: 'Engine' },
   { key: 'model', label: 'Tuning', short: 'Tuning', group: 'Engine' },
+  // Past the tenth, so it takes no number and every page before it keeps its own. It is listed with your team.
+  { key: 'startsit', label: 'Start or sit', short: 'Start/sit', group: 'Your team' },
   // Last in the register, so it takes no number; its key is G. It is listed with your team.
   { key: 'gm', label: 'Assistant GM', short: 'GM', group: 'Your team' },
 ]

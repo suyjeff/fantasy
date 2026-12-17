@@ -21,7 +21,7 @@ const scan = (p) => p.evaluate(() => {
     const ctx = await context(b, { width, height: width === 420 ? 786 : 700 })
     const p = await ctx.newPage()
     const q = `?asgm=mock${rd ? '&rd=420:912:3:compact' : ''}`
-    for (const hash of ['dash', 'players', 'trades', 'gm', 'players+sheet', 'dash+drawer']) {
+    for (const hash of ['dash', 'players', 'trades', 'startsit', 'gm', 'players+sheet', 'dash+drawer']) {
       const [h, extra] = hash.split('+')
       await p.goto(`${base()}/${q}&n=${rows.length}#${h}`, { waitUntil: 'domcontentloaded' })
       await p.waitForSelector('main h1, main [role="table"], main table, main section', { timeout: 240000 })

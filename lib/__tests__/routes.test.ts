@@ -18,8 +18,9 @@ describe('old addresses land on the page that took them over', () => {
   it('leaves current addresses alone', () => {
     for (const p of [['teams', '3', 'results'], ['slate', 'games'], ['me', 'lineup'], ['dash']]) expect(routeAlias(p)).toBeNull()
   })
-  it('gives every page but Assistant GM a number key', () => {
-    expect(SECTIONS.map((s) => sectionCode(s.key))).toEqual(['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', 'G'])
+  it('gives the first ten pages a number key, and Assistant GM its G', () => {
+    // Start or sit came in past the tenth, so every page's number stayed where it was.
+    expect(SECTIONS.map((s) => sectionCode(s.key))).toEqual(['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', null, 'G'])
   })
   it('names the Teams tabs and the Gameday matchups for Assistant GM', () => {
     expect(sectionContext('teams', 'rankings', null, 11)).toEqual({ view: 'teams/rankings', label: 'Teams › Power Rank' })

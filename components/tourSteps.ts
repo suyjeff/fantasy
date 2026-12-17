@@ -55,6 +55,12 @@ export const TOUR: TourStep[] = [
     can: ['Get adds, drops and FAAB bids', 'Stream a position for this week', 'Compare every add in points per week'],
   },
   {
+    key: 'startsit',
+    title: 'Start or sit',
+    what: 'Two to four players, or two pairs, for this week.',
+    can: ['See each one’s floor, ceiling and odds', 'Get a straight call, or why it’s close', 'Ask Assistant GM for a short read'],
+  },
+  {
     key: 'teams',
     title: 'Teams',
     what: 'The Power Rank, the standings and every team’s page.',

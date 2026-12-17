@@ -9,6 +9,8 @@ import type { Deal } from '../deal'
 import { pickCards, subjectOf, type CardCandidate } from './cards'
 import { nameOf, teamName, type AsgmLeague } from './league'
 import { readQuestion, type Intent } from './pack'
+import { nflMatchup } from './resolve'
+import { pronouns } from '../pronoun'
 import type { AsgmCard, AsgmContext, AsgmErrorCode, AsgmEvent } from './types'
 
 const ERRORS: Record<AsgmErrorCode, string> = {
@@ -78,6 +80,19 @@ export const runMock = async (lg: AsgmLeague, text: string, onEvent: (e: AsgmEve
       await step('get_context', 'Reading your league', 250)
       const code = forced[1].toLowerCase() as AsgmErrorCode
       onEvent({ type: 'error', code, message: ERRORS[code] })
+      return
+    }
+
+    // The start-or-sit page asks about exactly its players, for a short read: the call and the reason, from the
+    // league's own numbers, as the real turn's start_sit tool would give them.
+    if (context?.focus?.kind === 'startsit') {
+      await step('start_sit', 'Reading projections, ranges and matchups', 420, `${context.focus.options.flat().length} players`)
+      const words = startSitTake(lg, context.focus.week, context.focus.options.filter((o) => o.length)).split(/(?<=\s)/)
+      for (let i = 0; i < words.length; i += 3) {
+        onEvent({ type: 'text', delta: words.slice(i, i + 3).join('') })
+        await sleep(35, signal)
+      }
+      onEvent({ type: 'done', provider: 'mock', model: 'mock-gm', remaining: 19 })
       return
     }
 
@@ -216,6 +231,27 @@ export const runMock = async (lg: AsgmLeague, text: string, onEvent: (e: AsgmEve
     if (signal.aborted || (e as Error)?.name === 'AbortError') onEvent({ type: 'error', code: 'aborted', message: ERRORS.aborted })
     else onEvent({ type: 'error', code: 'provider', message: `Mock failed: ${(e as Error)?.message ?? e}` })
   }
+}
+
+/** The mock's start-or-sit read: two or three sentences on the options, best first by the model's week. */
+export const startSitTake = (lg: AsgmLeague, week: number, options: string[][]) => {
+  const h = lg.data.horizon.find((x) => x.week === week)?.pts
+  const pts = (id: string) => h?.[id] ?? lg.data.projections?.[id] ?? 0
+  const score = (o: string[]) => o.reduce((s, id) => s + pts(id), 0)
+  const ranked = [...options].sort((a, b) => score(b) - score(a))
+  const [a, b] = ranked
+  if (!a || !b) return 'Add a second player and I’ll make the call.'
+  const nm = (o: string[]) => o.map((id) => nameOf(lg, id).replace(/\.$/, '')).join(' and ')
+  const d = score(a) - score(b)
+  const close = d < 1.5
+  const m = a.length === 1 ? nflMatchup(lg, a[0], week) : null
+  return [
+    `${close ? 'Lean' : 'Start'} ${nm(a)}${close ? ', but it’s close' : ''}.`,
+    `${a.length > 1 ? 'They project' : `${pronouns(lg.data.players[a[0]]?.pos).He} projects`} ${r1(score(a))} to ${r1(score(b))} for ${nm(b)}${close ? '; injury news before kickoff should settle it' : ''}.`,
+    m && m.dir !== 'neutral' ? `${m.opp} is a ${m.dir === 'favorable' ? 'soft' : 'tough'} draw for a ${m.pos}.` : '',
+  ]
+    .filter(Boolean)
+    .join(' ')
 }
 
 export const MOCK_ERRORS = ERRORS
