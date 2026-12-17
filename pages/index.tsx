@@ -39,6 +39,7 @@ import {
   type Provider,
 } from '../lib/useLeagueData'
 import { useRoute } from '../lib/useRoute'
+import { setReportScrub } from '../lib/report'
 import { DEFAULT_MODEL, type ModelConfig } from '../lib/war'
 import { DEFAULT_THEME, themeById, type Scheme } from '../lib/themes'
 import { type Density } from '../components/ThemePicker'
@@ -366,6 +367,10 @@ const FantasyPage = () => {
       : { ...common, provider: 'sleeper', username: prefs.username, leagueId: prefs.leagueId }
   }, [ready, prefs?.provider, prefs?.username, prefs?.leagueId, prefs?.espnLeagueId, prefs?.espnTeamId, prefs?.season, prefs?.horizon, prefs?.playoffWeight]) // eslint-disable-line react-hooks/exhaustive-deps
   const { data: loaded, error, loading, progress, reload: reloadLeague } = useLeagueData(opts)
+  // Error reports (lib/report) leave this league's names out.
+  useEffect(() => {
+    if (loaded) setReportScrub([loaded.league.name, ...loaded.leagues.map((l) => l.name), ...[loaded.me, ...loaded.users].flatMap((u) => [u.username, u.display_name, u.metadata?.team_name])])
+  }, [loaded])
   // A load that fails after it was asked for (Reload, or a setting that loads again: another league, season or
   // horizon) knocks, and one that works says so softly; the first load and the background ones, which nothing asked
   // for, stay silent. lib/feedback further keeps it to a load an input asked for.
@@ -662,7 +667,7 @@ const FantasyPage = () => {
   const navFooter = useMemo(
     () =>
       fctx
-        ? (closeDrawer: () => void) => (
+        ? (closeDrawer?: () => void) => (
             <FantasyProvider value={fctx}>
               <SidebarCards key={cardLeague} close={closeDrawer} power={power} />
             </FantasyProvider>
@@ -761,7 +766,7 @@ const FantasyPage = () => {
           sync={{ loading, progress, loadedAt, source: providerName(data?.provider ?? prefs.provider), onReload: reload }}
         />
       )}
-      {fctx ? (
+      {fctx && data && analysis ? (
         <FantasyProvider value={fctx}>
         {/* The trade builder's one deal, kept here so it outlives the page that opened it. */}
         <TradeDockProvider>

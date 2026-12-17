@@ -80,7 +80,7 @@ export type WidgetKind =
   | 'gameday'
   | 'moves'
 
-type Meta = { title: string; /** The title in playoff mode, where the widget reads the bracket. */ poTitle?: string; blurb: string; w: number; h: number; Body: (p: WidgetProps) => JSX.Element; reads?: 'team' | 'player' }
+type Meta = { title: string; /** The title in playoff mode, where the widget reads the bracket. */ poTitle?: string; blurb: string; w: number; h: number; Body: (p: WidgetProps) => React.JSX.Element; reads?: 'team' | 'player' }
 
 // ---------- Shared bits ----------
 

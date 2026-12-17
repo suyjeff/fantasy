@@ -218,7 +218,7 @@ describe('a league patched by a background check', () => {
   it('patches a game status in the schedule, keeping the parts the models read', () => {
     const drawn = withWeek()
     const fresh = structuredClone(drawn)
-    fresh.schedule!.games = fresh.schedule!.games.map((g, i) => (i === 0 ? { ...g, status: g.status === 'in_game' ? 'complete' : 'in_game' } : g))
+    fresh.schedule!.games = fresh.schedule!.games!.map((g, i) => (i === 0 ? { ...g, status: g.status === 'in_game' ? 'complete' : 'in_game' } : g))
     const m = mergeLeague(drawn, fresh)
     expect(m.kind).toBe('patch')
     expect(m.data.schedule).not.toBe(drawn.schedule)

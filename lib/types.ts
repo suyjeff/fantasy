@@ -7,7 +7,7 @@ export type SleeperUser = {
   display_name?: string
   avatar?: string | null
   metadata?: { team_name?: string; avatar?: string } | null
-  is_owner?: boolean
+  is_owner?: boolean | null
 }
 
 export type SleeperState = {

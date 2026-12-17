@@ -127,12 +127,12 @@ const SwipeSheet = forwardRef<
   const glide = useRef<{ v: number; stop: (resnap?: boolean) => void } | null>(null)
   // The sheet's size along the swipe, kept by a ResizeObserver so scrolling never reads layout.
   const size = useRef(1)
-  const fallback = useRef<number>()
+  const fallback = useRef<number | undefined>(undefined)
   // While a finger outside the sheet drags it (held), the scroll position it rests at off screen; null once let go.
   const hold = useRef<number | null>(null)
   // The tick at the line where letting go changes the outcome (half shown), as the finger crosses it or, on iOS, as it
   // lifts (sheetFeel).
-  const feel = useRef<ReturnType<typeof sheetFeel>>()
+  const feel = useRef<ReturnType<typeof sheetFeel> | undefined>(undefined)
   feel.current ??= sheetFeel()
 
   const finish = () => {

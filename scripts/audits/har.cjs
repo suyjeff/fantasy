@@ -2,8 +2,11 @@
 // offline, and seeds the app's prefs so it opens straight into that league.
 //
 // Local inputs (never committed; this repo is public):
-//   .audit/league.har   a HAR of the Sleeper API responses for one league (or set FF_HAR)
-//   .audit/league.json  {"username": "...", "leagueId": "..."} for that league (or set FF_USERNAME, FF_LEAGUE)
+//   .audit/league.har   a HAR of the Sleeper API responses for one league (or set FF_HAR; .har or .har.gz)
+//   .audit/league.json  {"username": "...", "leagueId": "..."} for that league, read from beside the HAR (or set
+//                       FF_USERNAME, FF_LEAGUE)
+// Without .audit/league.har (CI), the audits replay the anonymized fixture in scripts/audits/fixture, made from it by
+// anonymize-har.cjs.
 // Record a HAR by loading the app in Chromium with DevTools' "Save all as HAR", or Playwright's recordHar.
 // Env: PORT (default 3040) or FF_URL for the app, OUT for artifacts (default .audit/out/<audit>), PLAYWRIGHT for a
 // Playwright install outside node_modules.
@@ -23,14 +26,27 @@ const playwright = () => {
 }
 const { chromium, devices } = playwright()
 
-const HAR = process.env.FF_HAR || path.join(AUDIT, 'league.har')
+const FIXTURE = path.join(__dirname, 'fixture', 'league.har.gz')
+const SOURCE = path.resolve(process.env.FF_HAR || (fs.existsSync(path.join(AUDIT, 'league.har')) ? path.join(AUDIT, 'league.har') : FIXTURE))
+// Playwright replays a plain .har: a .har.gz is unpacked once into the temp directory, keyed by its size and time.
+const playable = (src) => {
+  if (!src.endsWith('.gz') || !fs.existsSync(src)) return src
+  const st = fs.statSync(src)
+  const dst = path.join(require('os').tmpdir(), `ff-audit-${st.size}-${Math.round(st.mtimeMs)}.har`)
+  if (!fs.existsSync(dst)) {
+    fs.writeFileSync(`${dst}.part`, require('zlib').gunzipSync(fs.readFileSync(src)))
+    fs.renameSync(`${dst}.part`, dst)
+  }
+  return dst
+}
+const HAR = playable(SOURCE)
 const identity = () => {
   let file = {}
   try {
-    file = JSON.parse(fs.readFileSync(path.join(AUDIT, 'league.json'), 'utf8'))
+    file = JSON.parse(fs.readFileSync(path.join(path.dirname(SOURCE), 'league.json'), 'utf8'))
   } catch {}
   const id = { username: process.env.FF_USERNAME || file.username, leagueId: process.env.FF_LEAGUE || file.leagueId }
-  if (!id.username || !id.leagueId) throw new Error('Set FF_USERNAME and FF_LEAGUE, or write .audit/league.json.')
+  if (!id.username || !id.leagueId) throw new Error(`Set FF_USERNAME and FF_LEAGUE, or write league.json beside ${SOURCE}.`)
   return id
 }
 const base = () => process.env.FF_URL || `http://localhost:${process.env.PORT || 3040}`

@@ -11,6 +11,7 @@ import {
   playProbability,
   usageFromStats,
   type Availability,
+  type SeasonGames,
 } from '../context'
 import { horizonValues, makeHorizonEval, type Horizon } from '../trades'
 import { startingSlots } from '../lineup'
@@ -61,7 +62,7 @@ describe('availabilityRates', () => {
     rookie: P('rookie', 'WR', 'KC', { exp: 0 }),
     kicker: P('kicker', 'K', 'KC'),
   }
-  const seasons = [
+  const seasons: SeasonGames[] = [
     { season: 2025, gp: { ironman: 17, fragile: 8 }, teamGames: 17 },
     { season: 2024, gp: { ironman: 17, fragile: 9, lostSeason: 17 }, teamGames: 17 },
   ]

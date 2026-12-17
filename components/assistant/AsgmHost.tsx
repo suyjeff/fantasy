@@ -217,7 +217,7 @@ export const AsgmHost = () => {
   const wide = useMedia('(min-width: 1440px)')
   // The dock stays a moment after the conversation closes, for its way out (Dock, leaving).
   const [linger, setLinger] = useState(false)
-  const lingerTimer = useRef<number>()
+  const lingerTimer = useRef<number | undefined>(undefined)
   useEffect(() => () => window.clearTimeout(lingerTimer.current), [])
   if (!control || !s.ready || s.onPage || (!s.open && !linger)) return null
   const close = control.close
