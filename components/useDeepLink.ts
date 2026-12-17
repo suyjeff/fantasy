@@ -145,7 +145,7 @@ export const useDeepLink = ({
   // Gave up on the link's league. When a season was switched for it, put things back and carry on with the same week in
   // the visitor's own league.
   const giveUp = useCallback(() => {
-    const week = link?.week
+    const week = link?.week ?? null
     if (before.current && link?.season) {
       const back = before.current
       sawLoad.current = false

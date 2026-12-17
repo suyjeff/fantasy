@@ -157,7 +157,7 @@ const Path = ({ r, p, onPick }: { r: PathRow; p: Paths; onPick: (r: PathRow) => 
 const PlayoffPaths = () => {
   const { data, analysis, models, go } = useFantasy()
   const { close } = useSheet()
-  const f = models.forecast
+  const f = models.forecast ?? undefined
   const me = analysis.myRosterId
   const team = me != null ? analysis.teamById[me] : null
   const nPlayoff = Math.min(models.forecastInput.playoffTeams, analysis.teams.length)

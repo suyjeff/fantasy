@@ -173,7 +173,7 @@ const DesktopDialog = (props: OpenProps) => {
   const wide = useMedia('(min-width: 1024px)')
   const root = useRef<HTMLDivElement>(null)
   const panel = useRef<HTMLDivElement>(null)
-  const timer = useRef<number>()
+  const timer = useRef<number | undefined>(undefined)
   // In like the other panels: a transition from the hidden state the first paint commits, at once from the keyboard.
   useLayoutEffect(() => {
     const el = root.current

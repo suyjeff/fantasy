@@ -9,9 +9,17 @@ import "@fontsource/chivo-mono/500.css";
 import "@fontsource/chivo-mono/600.css";
 import "../styles/fantasy.css";
 import type { AppProps } from "next/app";
+import { useEffect } from "react";
+import { ErrorBoundary } from "../components/ErrorBoundary";
+import { installReporting } from "../lib/report";
 
 function MyApp({ Component, pageProps }: AppProps) {
-  return <Component {...pageProps} />;
+  useEffect(installReporting, []);
+  return (
+    <ErrorBoundary>
+      <Component {...pageProps} />
+    </ErrorBoundary>
+  );
 }
 
 export default MyApp;

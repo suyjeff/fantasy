@@ -1,0 +1,88 @@
+name: Checks
+
+# Every pull request, and every push to a branch other than main (main deploys through deploy.yml): types, lint, tests,
+# the static build, and the layout audits replaying the anonymized league fixture (scripts/audits/fixture, made by
+# scripts/audits/anonymize-har.cjs) against the built out/ served locally. Mark the "checks" job required on main.
+on:
+  pull_request:
+  push:
+    branches-ignore: [main]
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    env:
+      PLAYWRIGHT_VERSION: 1.63.0
+      PORT: 3040
+      NEXT_TELEMETRY_DISABLED: 1
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Type-check
+        run: npx tsc --noEmit -p .
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Test
+        run: npm test
+
+      - name: Build
+        run: npm run build
+
+      - name: Install Playwright
+        run: |
+          npm install --no-save "playwright@${PLAYWRIGHT_VERSION}"
+          npx playwright install --with-deps chromium
+
+      - name: Serve out/
+        run: |
+          nohup python3 -m http.server "$PORT" --bind 127.0.0.1 --directory out > /tmp/serve.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf "http://localhost:$PORT/" > /dev/null && exit 0; sleep 1; done
+          cat /tmp/serve.log
+          exit 1
+
+      - name: Audit control heights (390, 1280)
+        run: |
+          W=390,1280 OUT=audit-out/heights node scripts/audits/heights.cjs | tee heights.log
+          grep -q ' 0 mismatched rows, 0 clipped controls' heights.log
+
+      - name: Audit fixed elements on the phone's bottom edge
+        run: |
+          OUT=audit-out/fixedbottom node scripts/audits/fixedbottom.cjs | tee fixedbottom.log
+          test -s fixedbottom.log
+          # One row per page and width, then its hits (" | " between them) or "none". A SwipeSheet's full-screen
+          # gesture layer (ff-swipe fixed inset-0, while a sheet or the drawer is open off an aligned iPhone) is the
+          # one hit main has today; anything else fails.
+          if grep -v ' none$' fixedbottom.log | sed -E 's/^[0-9]+( rd|   ) [^ ]+ +//; s/ \| /\n/g' | grep -v '^div\.ff-swipe\.fixed\.inset-0\.'; then
+            echo "::error title=Fixed element on the phone's bottom edge::See the hits above."
+            exit 1
+          fi
+
+      - name: Keep the audit output
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: audit-out
+          path: audit-out
+          retention-days: 7
+          if-no-files-found: ignore

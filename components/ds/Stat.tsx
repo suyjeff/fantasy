@@ -208,7 +208,7 @@ export const Figure = ({
 }) => (
   <div className={cx('min-w-0', title && 'cursor-help', className)} title={title}>
     {label && <div className="ff-label truncate">{label}</div>}
-    <div className={cx('flex items-baseline gap-1', label && (size === 'hero' ? 'mt-1' : 'mt-0.5'))}>
+    <div className={cx('flex items-baseline gap-1', !!label && (size === 'hero' ? 'mt-1' : 'mt-0.5'))}>
       <span
         className={cx(
           'num leading-none',

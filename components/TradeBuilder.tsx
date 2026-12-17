@@ -1283,10 +1283,10 @@ const TradeBuilder = ({
             <ChevronIcon dir="left" size={11} /> Pick players
             <HapticSwitch />
           </button>
-          <span className={cx('min-w-0 flex-1 truncate text-end font-mono text-11 text-ff-muted', reviewAction && 'max-[359px]:hidden')}>
+          <span className={cx('min-w-0 flex-1 truncate text-end font-mono text-11 text-ff-muted', !!reviewAction && 'max-[359px]:hidden')}>
             {pricing.odds != null && (
               <>
-                <span className={cx(reviewAction && 'max-md:hidden')}>{oddsHead(many).toLowerCase()} </span>
+                <span className={cx(!!reviewAction && 'max-md:hidden')}>{oddsHead(many).toLowerCase()} </span>
                 <OddsWord index={idx(pricing.odds)} className="text-12.5 font-sans" />
               </>
             )}

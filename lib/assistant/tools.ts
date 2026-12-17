@@ -90,7 +90,8 @@ const TEAM_ARG = S('Team or manager name, or "me" (default).')
 const WEEK_ARG = N('NFL week (default: this week).')
 
 class ToolError extends Error {}
-const fail = (msg: string): never => {
+// Annotated as a whole so a call to it narrows like a throw (an arrow's own return type does not).
+const fail: (msg: string) => never = (msg) => {
   throw new ToolError(msg)
 }
 const must = <T>(r: { ok: true; value: T } | { ok: false; error: string }): T => (r.ok === true ? (r as { value: T }).value : fail((r as { error: string }).error))
@@ -1135,7 +1136,7 @@ const faabTool: ToolDef = {
     const poWeeks = po.on && po.alive === true && po.weeks.length ? po.weeks : null
     const gain = (poWeeks ? waiverTargets(lg.data, lg.analysis, { weeks: poWeeks, pool: Infinity, limit: Infinity, rosterId: me }) : faTargets(lg, me, [id])).find((t) => t.id === id)?.add ?? 0
     const b = bidLine(lg, me, id, gain, budget, poWeeks?.length)!
-    const have = budget ?? f!.remaining[me] ?? 0
+    const have = budget ?? f.remaining[me] ?? 0
     const out = [`${callFor(lg, me)}: bid $${b.bid} on ${lname(lg, id)} (${b.tier}; league price $${b.low}–${b.high}).`, faabSummary(lg, me, budget)!]
     const rs: Reason[] = [{ sign: gain > 0.3 ? '+' : gain < 0.05 ? '−' : '·', text: `adds ${signed(gain)} pts/wk to your lineup` }]
     if (have > 0) rs.push({ sign: b.bid / have > 0.25 ? '−' : '·', text: `$${b.bid} is ${pct(b.bid / have)} of your $${have}` })

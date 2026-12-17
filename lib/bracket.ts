@@ -469,7 +469,7 @@ export const projectBracket = (b: Bracket, p: ProjectInput): BracketOdds => {
         winner.set(g.id, w)
         loser.set(g.id, l)
         if (path) win[w][rd.index]++
-        else {
+        else if (g.place != null) {
           ;(place[g.place] ??= {})[w] = ((place[g.place] ??= {})[w] ?? 0) + 1
           ;(place[g.place + 1] ??= {})[l] = ((place[g.place + 1] ??= {})[l] ?? 0) + 1
         }

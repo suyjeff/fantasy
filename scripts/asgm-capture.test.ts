@@ -38,7 +38,7 @@ const trim = (d: LeagueData): LeagueData => {
     users,
     players: pick(d.players)!,
     weekPoints: Object.fromEntries(Object.entries(d.weekPoints).map(([w, x]) => [w, pick(x)!])),
-    projections: pick(d.projections),
+    projections: pick(d.projections) ?? null,
     projectionsByWeek: Object.fromEntries(Object.entries(d.projectionsByWeek).map(([w, x]) => [w, pick(x)!])),
     horizon: d.horizon.map((h) => ({ ...h, pts: pick(h.pts)! })),
     rawHorizon: d.rawHorizon.map((h) => ({ ...h, pts: pick(h.pts)! })),

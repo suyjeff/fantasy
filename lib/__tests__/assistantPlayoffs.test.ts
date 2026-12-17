@@ -128,7 +128,7 @@ describe('playoff mode for the decision tools', () => {
   it('without a Sleeper bracket, reads who is alive from the seeds and the results so far', () => {
     // Standings: 5, 7, 8, 3, 6, 2 make it (6 teams); 5 and 7 have byes, 8 meets 2 and 3 meets 6.
     const d = playoffData([])
-    d.brackets = undefined
+    d.brackets = null
     expect(myPlayoffs(d, 2)).toMatchObject({ alive: true, bye: false, opponent: 8, weeks: [11, 12, 13] })
     expect(myPlayoffs(d, 5)).toMatchObject({ alive: true, bye: true, opponent: null, weeks: [12, 13] })
     // Missed the playoffs: a consolation game is no title game.
@@ -139,7 +139,7 @@ describe('playoff mode for the decision tools', () => {
     expect(oneGameFor(lg, 9, 11)).toBeNull()
     // Round two, after 2 lost to 8 in round one: out; 8 goes on.
     const r2 = playoffData([])
-    r2.brackets = undefined
+    r2.brackets = null
     for (const m of r2.matchupsByWeek[11]) m.points = m.roster_id === 8 ? 120 : m.roster_id === 2 ? 100 : 90 + m.roster_id
     r2.state = { ...r2.state, week: 12, display_week: 12 }
     r2.projectionWeek = 12
@@ -150,11 +150,11 @@ describe('playoff mode for the decision tools', () => {
   it('with nothing to seed from, says nothing it cannot know', () => {
     // No bracket and no rosters to seed: the schedule's opponent, alive unknown.
     const d = playoffData([])
-    d.brackets = undefined
+    d.brackets = null
     d.rosters = []
     expect(myPlayoffs(d, 2)).toMatchObject({ on: true, alive: null, opponent: 8 })
     const lg = buildAsgmLeague(playoffData(bracket()), 2)
-    lg.data.brackets = undefined
+    lg.data.brackets = null
     lg.data.rosters = []
     lg.memo.clear()
     const brief = playoffBrief(lg, 2, 11)
@@ -167,7 +167,7 @@ describe('playoff mode for the decision tools', () => {
     // Roster 6, an underdog in round one (no bracket): a boom-or-bust bench back set just under a steady starter, so
     // the odds start him over the projection.
     const d = playoffData([])
-    d.brackets = undefined
+    d.brackets = null
     const lg0 = buildAsgmLeague(d, 6)
     const pts = weekPts(lg0, 11)
     const team = lg0.analysis.teamById[6]

@@ -72,7 +72,7 @@ const PlayoffsView = ({
   const set = po.phase === 'playoffs' || po.phase === 'done'
   const picked: Sub = set ? (LIVE_SUBS.includes(sub as Sub) ? (sub as Sub) : 'bracket') : SUBS.includes(sub as Sub) && sub !== 'odds' ? (sub as Sub) : 'race'
   const tab: Sub = picked === 'whatif' && !stacked ? 'race' : picked
-  const f = models.forecast
+  const f = models.forecast ?? undefined
   const input = models.forecastInput
   const me = analysis.myRosterId
   const nPlayoff = Math.min(input.playoffTeams, analysis.teams.length)
