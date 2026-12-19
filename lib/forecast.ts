@@ -927,10 +927,13 @@ export type Forecast = {
   mean: (rosterId: number, week: number) => number
 }
 
+/** A forecast's `mean`, from its ratings alone: how a forecast sent between threads (lib/engine) gets it back. */
+export const forecastMean = (byId: Record<number, TeamRating>) => (t: number, w: number) => byId[t]?.byWeek[w] ?? byId[t]?.rating ?? 0
+
 export const buildForecast = (input: ForecastInput, sims = SIM.sims, past = pastByWeek(input)): Forecast => {
   const { ratings, noise, leagueEff, leagueGap } = teamRatings(input, past)
   const byId = Object.fromEntries(ratings.map((r) => [r.rosterId, r])) as Record<number, TeamRating>
-  const mean = (t: number, w: number) => byId[t]?.byWeek[w] ?? byId[t]?.rating ?? 0
+  const mean = forecastMean(byId)
   const tau = SIM.tauShare * noise.sigma
   const ids = input.teams.map((t) => t.rosterId)
   const simInput: SimInput = {

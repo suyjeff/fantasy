@@ -1,0 +1,183 @@
+// The page's side of the model build (lib/engine): builds run in a worker (lib/engine.worker.ts) so the main thread
+// stays free while the season simulation runs, and on the main thread, as they always did, where a worker cannot be
+// made (an old browser, a blocked script) or fails.
+//
+// The league goes to the worker once per model key (lib/leagueMerge): a patch of it, or a change to your nudges or the
+// model settings, sends only those. One build runs at a time and only the latest asked for waits behind it; a build
+// asked for again before it starts is dropped, and one superseded while it runs is ignored when it lands.
+
+import type { Adjustments } from './adjust'
+import { build, unpack, type Built, type Packed } from './engine'
+import { modelKey } from './leagueMerge'
+import type { LeagueData } from './useLeagueData'
+import type { ModelConfig } from './war'
+
+export type EngineIn = { type: 'league'; key: number; data: LeagueData } | { type: 'run'; id: number; key: number; live: Adjustments; model: ModelConfig }
+export type EngineOut =
+  | {
+      type: 'done'
+      id: number
+      packed: Packed
+      /** The worker's time on it, ms: keying it, looking for it in the cache, building it (0 for a kept one), packing it. */
+      ms: { key: number; cache: number; build: number; pack: number }
+    }
+  | { type: 'error'; id: number; message: string }
+  | { type: 'stat'; what: string; ms: number }
+
+/** A build asked for: `done` resolves to it, or to null once cancelled. */
+export type EngineJob = { done: Promise<Built | null>; cancel: () => void }
+
+type Job = {
+  id: number
+  loaded: LeagueData
+  data: LeagueData
+  live: Adjustments
+  model: ModelConfig
+  cancelled: boolean
+  resolve: (b: Built | null) => void
+  reject: (e: unknown) => void
+}
+
+/** A build that has not answered in this long is given up on, and the worker with it. */
+const STALL_MS = 20000
+
+const now = () => performance.now()
+/** A timing for DevTools' performance panel (and the audits, which read them back). */
+const note = (what: string, ms: number) => {
+  try {
+    performance.measure(`engine ${what}`, { start: now() - ms, duration: ms })
+  } catch {
+    // No user timing: nothing to note.
+  }
+}
+
+let worker: Worker | null = null
+/** The worker could not be made or has failed: every build runs on the main thread from here on. */
+let broken = typeof Worker === 'undefined'
+const keys = new WeakMap<LeagueData, number>()
+let nextKey = 1
+let sentKey = 0
+let nextId = 1
+let running: Job | null = null
+let waiting: Job | null = null
+let stall: ReturnType<typeof setTimeout> | null = null
+
+/** On the main thread, in a task of its own so whatever asked for it has painted first. */
+const runHere = (job: Job) => {
+  setTimeout(() => {
+    if (job.cancelled) return job.resolve(null)
+    try {
+      const { core, history, models } = build(job.loaded, job.live, job.model)
+      job.resolve({ core, history, models })
+    } catch (e) {
+      job.reject(e)
+    }
+  }, 0)
+}
+
+const giveUp = () => {
+  broken = true
+  worker?.terminate()
+  worker = null
+  if (stall) clearTimeout(stall)
+  const jobs = [running, waiting].filter((j): j is Job => !!j)
+  running = waiting = null
+  jobs.forEach(runHere)
+}
+
+const onMessage = (e: MessageEvent<EngineOut>) => {
+  const t0 = now()
+  const msg = e.data
+  const read = now() - t0
+  if (msg.type === 'stat') return note(msg.what, msg.ms)
+  const job = running
+  if (!job || job.id !== msg.id) return
+  if (stall) clearTimeout(stall)
+  running = null
+  if (msg.type === 'error') runHere(job)
+  else if (job.cancelled) job.resolve(null)
+  else {
+    for (const k of ['key', 'cache', 'build', 'pack'] as const) if (msg.ms[k]) note(k, msg.ms[k])
+    note('build in', read)
+    const t1 = now()
+    try {
+      job.resolve(unpack(msg.packed, job.data))
+      note('unpack', now() - t1)
+    } catch {
+      runHere(job)
+    }
+  }
+  if (waiting) {
+    const next = waiting
+    waiting = null
+    start(next)
+  }
+}
+
+const spawn = () => {
+  if (worker || broken) return worker
+  try {
+    worker = new Worker(new URL('./engine.worker.ts', import.meta.url))
+    worker.onmessage = onMessage
+    // The script did not load (a deploy took it away, a policy blocked it) or threw: build here instead.
+    worker.onerror = giveUp
+    worker.onmessageerror = giveUp
+  } catch {
+    broken = true
+    worker = null
+  }
+  return worker
+}
+
+const start = (job: Job) => {
+  const w = spawn()
+  if (!w) return runHere(job)
+  running = job
+  const basis = modelKey(job.loaded)
+  let key = keys.get(basis)
+  if (key === undefined) keys.set(basis, (key = nextKey++))
+  try {
+    if (key !== sentKey) {
+      const t0 = now()
+      w.postMessage({ type: 'league', key, data: job.loaded } satisfies EngineIn)
+      note('league out', now() - t0)
+      sentKey = key
+    }
+    w.postMessage({ type: 'run', id: job.id, key, live: job.live, model: job.model } satisfies EngineIn)
+  } catch {
+    // Something in the league that cannot be copied: this build, and the rest, run here.
+    sentKey = 0
+    running = null
+    broken = true
+    return runHere(job)
+  }
+  stall = setTimeout(giveUp, STALL_MS)
+}
+
+/**
+ * The models for `loaded` with your nudges (`live`, already laid on it as `data`) and the model settings: the same
+ * build pages/index made in render, off the main thread where it can be.
+ */
+export const runEngine = (loaded: LeagueData, data: LeagueData, live: Adjustments, model: ModelConfig): EngineJob => {
+  let job!: Job
+  const done = new Promise<Built | null>((resolve, reject) => {
+    job = { id: nextId++, loaded, data, live, model, cancelled: false, resolve, reject }
+  })
+  if (broken) runHere(job)
+  else if (running) {
+    // Only the latest build waits: the one it replaces was never started.
+    waiting?.resolve(null)
+    waiting = job
+  } else start(job)
+  const cancel = () => {
+    job.cancelled = true
+    if (waiting === job) {
+      waiting = null
+      job.resolve(null)
+    }
+  }
+  return { done, cancel }
+}
+
+/** Starts the worker (its script and the model code in it) while the league loads, so the first build does not wait for it. */
+export const preloadEngine = () => void spawn()
