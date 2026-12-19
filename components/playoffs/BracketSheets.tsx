@@ -83,13 +83,13 @@ const Lineups = ({ g, week }: { g: BGame; week: number }) => {
                     goes (his position stays in the line under his name), as in the matchup sheet. */}
                 <span
                   className={cx(
-                    'min-w-0 flex-1 overflow-hidden [&_*]:max-w-full [&_.ff-pn-name]:overflow-visible [&_.ff-pn-name]:whitespace-normal [&_.ff-pn-name]:[text-overflow:clip] [&_:has(>.ff-pn-name)]:flex-wrap [&_:has(>.ff-pn-name)]:gap-y-0',
-                    phone && '[&_.ff-pn-av]:!hidden',
+                    'min-w-0 flex-1 overflow-hidden **:max-w-full [&_.ff-pn-name]:overflow-visible [&_.ff-pn-name]:whitespace-normal [&_.ff-pn-name]:text-clip [&_:has(>.ff-pn-name)]:flex-wrap [&_:has(>.ff-pn-name)]:gap-y-0',
+                    phone && '[&_.ff-pn-av]:hidden!',
                   )}
                 >
                   <PlayerName id={x.id} player={data.players[x.id]} size={20} reverse={right} />
                 </span>
-                <Pts value={x.pts} kind={kind} quiet className={cx('w-10 shrink-0', right ? 'text-start' : 'text-end', other != null && x.pts < other && '!text-ff-muted')} />
+                <Pts value={x.pts} kind={kind} quiet className={cx('w-10 shrink-0', right ? 'text-start' : 'text-end', other != null && x.pts < other && 'text-ff-muted!')} />
               </button>
             ) : (
               <span className="font-mono text-10.5 text-ff-muted">empty</span>
@@ -255,12 +255,12 @@ export const RoundRecapSheet = ({ round }: { round: number }) => {
           <div className="flex items-center gap-3">
             <PlayoffMark size={36} crown={rd.index === b.rounds.length - 1} />
             <div className="min-w-0 flex-1 leading-tight">
-              <p className="font-mono text-10.5 uppercase tracking-[0.1em] text-ff-text2">
+              <p className="font-mono text-10.5 uppercase tracking-widest text-ff-text2">
                 {data.league.season} playoffs · wk {rd.weeks.join('–')}
               </p>
               <h2 className="mt-1 text-19 font-medium tracking-[-0.01em]">{rd.name}</h2>
             </div>
-            <span className="relative z-[2] -me-2 -mt-2 self-start">
+            <span className="relative z-2 -me-2 -mt-2 self-start">
               <SheetClose />
             </span>
           </div>
@@ -318,7 +318,7 @@ const RecapGame = ({ g, b, me, delay }: { g: BGame; b: Bracket; me: number | nul
       {row(w, sw, pw, true)}
       <div className="mx-2.5 h-px bg-ff-line/60" />
       {row(l, sl, pl, false)}
-      <div className="flex h-5 items-center justify-between border-t border-ff-line/60 px-2.5 font-mono text-9.5 uppercase tracking-[0.05em] text-ff-muted">
+      <div className="flex h-5 items-center justify-between border-t border-ff-line/60 px-2.5 font-mono text-9.5 uppercase tracking-wider text-ff-muted">
         <span>{g.place != null && g.place !== 1 ? placeName(b, g.place) : `by ${fmt(Math.abs((pw ?? 0) - (pl ?? 0)))}`}</span>
         {upset && <span className="text-ff-warn">Upset</span>}
       </div>

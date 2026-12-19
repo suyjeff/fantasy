@@ -12,10 +12,10 @@ export type Reason = {
 // the words beside it. The glyph carries the meaning as well as the colour (1.4.1). The tone inks clear 4.5:1 on the
 // panel, and the glyph needs only 3:1 on its tint. The news cards on My team use the same squares.
 export const REASON_MARK: Record<NonNullable<Reason['tone']>, { glyph: string; sr: string; cls: string }> = {
-  pos: { glyph: '+', sr: 'Helps: ', cls: 'bg-ff-pos/12 text-ff-pos ring-1 ring-inset ring-ff-pos/30' },
-  neg: { glyph: '−', sr: 'Hurts: ', cls: 'bg-ff-neg/12 text-ff-neg ring-1 ring-inset ring-ff-neg/30' },
+  pos: { glyph: '+', sr: 'Helps: ', cls: 'text-ff-pos ring-1 ring-inset ring-ff-pos/30' },
+  neg: { glyph: '−', sr: 'Hurts: ', cls: 'text-ff-neg ring-1 ring-inset ring-ff-neg/30' },
   warn: { glyph: '!', sr: 'Caution: ', cls: 'bg-ff-warn/15 text-ff-warn ring-1 ring-inset ring-ff-warn/35' },
-  accent: { glyph: '›', sr: '', cls: 'bg-ff-accent/12 text-ff-accent ring-1 ring-inset ring-ff-accent/30' },
+  accent: { glyph: '›', sr: '', cls: 'text-ff-accent ring-1 ring-inset ring-ff-accent/30' },
   neutral: { glyph: 'i', sr: '', cls: 'bg-ff-sunken text-ff-muted ring-1 ring-inset ring-ff-line' },
 }
 
@@ -31,8 +31,8 @@ export const Reasons = ({ items, title, columns = 2 }: { items: Reason[]; title?
   const two = columns === 2 && items.length > 3
   return (
     <div className="min-w-0">
-      {title && <div className="ff-label pb-1 ps-[var(--ff-reason-pl,0.75rem)] pe-3 pt-2.5">{title}</div>}
-      <ul className={cx('grid min-w-0 ps-[var(--ff-reason-pl,0.75rem)] pe-3 text-12.5 leading-[1.45]', two && 'md:grid-cols-2 md:gap-x-6')}>
+      {title && <div className="ff-label pb-1 ps-(--ff-reason-pl,0.75rem) pe-3 pt-2.5">{title}</div>}
+      <ul className={cx('grid min-w-0 ps-(--ff-reason-pl,0.75rem) pe-3 text-12.5 leading-[1.45]', two && 'md:grid-cols-2 md:gap-x-6')}>
         {items.map((r, i) => {
           const m = REASON_MARK[r.tone ?? 'neutral']
           return (
@@ -42,7 +42,7 @@ export const Reasons = ({ items, title, columns = 2 }: { items: Reason[]; title?
                 <span aria-hidden>{m.glyph}</span>
                 {m.sr && <span className="sr-only">{m.sr}</span>}
               </span>
-              <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+              <span className="min-w-0 flex-1 wrap-anywhere">
                 {r.label != null ? (
                   <>
                     <span className="block font-medium leading-18 text-ff-text">{r.label}</span>

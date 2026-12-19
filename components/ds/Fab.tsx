@@ -13,7 +13,7 @@ export const Fab = ({ children, onClick, hidden, label }: { children: ReactNode;
       'bottom-[calc(env(safe-area-inset-bottom)+14px)]',
       // In over a panel's 200ms, out over a quick 120ms: the state being entered sets the duration. Reduced motion
       // keeps the fade and drops the 8px travel.
-      'transition-[opacity,transform] ease-ff-out',
+      'transition-[opacity,translate] ease-ff-out',
       hidden ? 'opacity-0 duration-ff-quick motion-safe:translate-y-2' : 'opacity-100 duration-ff-panel',
     )}
   >

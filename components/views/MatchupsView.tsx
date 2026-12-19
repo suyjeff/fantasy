@@ -35,7 +35,7 @@ const Row = ({ m, mine, surname, open }: { m: MatchupRead; mine: boolean; surnam
   }
   return (
     // Yours takes the tint your rows have in every table (.ff-mine), so "yours first" can be seen.
-    <li className={cx('relative px-3 py-2', mine ? 'bg-ff-accent/[0.08] hover:bg-ff-accent/[0.12]' : 'hover:bg-ff-raised/50')}>
+    <li className={cx('relative px-3 py-2', mine ? 'bg-ff-accent/8 hover:bg-ff-accent/12' : 'hover:bg-ff-raised/50')}>
       {mine && <span className="sr-only">Your matchup</span>}
       <RowCover label={label} onClick={open} />
       {/* Phones: the two sides stacked, the odds between them. */}
@@ -180,7 +180,7 @@ const MatchupsView = () => {
           ))}
         </ul>
       ) : (
-        <ul className="ff-grid-gap grid grid-cols-1 p-[var(--ff-gl)] sm:grid-cols-2 xl:grid-cols-3">
+        <ul className="ff-grid-gap grid grid-cols-1 p-(--ff-gl) sm:grid-cols-2 xl:grid-cols-3">
           {listed.map((m) => (
             <Card key={`${m.a.rosterId}-${m.b.rosterId}`} m={m} mine={m === mine} surname={surname} open={() => open(m)} />
           ))}

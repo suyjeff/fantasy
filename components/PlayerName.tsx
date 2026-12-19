@@ -38,7 +38,7 @@ const PlayerName = ({
             e.stopPropagation()
             ctx.openPlayer(id)
           }}
-          className="ff-pn-hit ff-pn-av relative z-[1] shrink-0"
+          className="ff-pn-hit ff-pn-av relative z-1 shrink-0"
         >
           <PlayerAvatar id={id} player={player} size={size} />
         </button>
@@ -62,7 +62,7 @@ const PlayerName = ({
               onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && e.stopPropagation()}
               // Above a row's own select button; padding takes the target to 24px tall (WCAG 2.5.8) and a matching negative margin keeps the line where it was.
               className={cx(
-                'ff-pn-hit ff-pn-name relative z-[1] -my-1 truncate py-1 text-13 tracking-tight text-ff-text underline-offset-[3px] focus-visible:underline focus-visible:outline-none',
+                'ff-pn-hit ff-pn-name relative z-1 -my-1 truncate py-1 text-13 tracking-tight text-ff-text underline-offset-[3px] focus-visible:underline focus-visible:outline-hidden',
                 reverse ? 'text-end' : 'text-start',
               )}
               title={`${player.name}: details and your read`}
@@ -75,7 +75,7 @@ const PlayerName = ({
           {player.injury && <InjuryTag status={player.injury} />}
           {adj && (
             <span
-              className={cx('num relative z-[1] shrink-0 px-1 text-10.5 font-semibold leading-15', adj.pct >= 0 ? 'bg-ff-pos/12 text-ff-pos' : 'bg-ff-neg/10 text-ff-neg')}
+              className={cx('num relative z-1 shrink-0 px-1 text-10.5 font-semibold leading-15', adj.pct >= 0 ? 'text-ff-pos' : 'bg-ff-neg/10 text-ff-neg')}
               title={`Your read: ${signedPct(adj.pct)} on his projection, ${adj.scope === 'week' ? `week ${adj.week} only` : 'every week ahead'}`}
             >
               {signedPct(adj.pct)}

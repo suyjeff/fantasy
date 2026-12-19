@@ -1,5 +1,6 @@
 /// <reference types="vitest/config" />
 import { execSync } from 'node:child_process'
+import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig, type Plugin } from 'vite'
 import { configDefaults } from 'vitest/config'
@@ -68,7 +69,10 @@ const page = (): Plugin => ({
 })
 
 export default defineConfig({
-  plugins: [react(), page()],
+  // Tailwind's own optimizer targets newer browsers than build.target (Firefox 128, where :has() works), so it may merge or
+  // reorder a :has() rule with others, and Firefox before 121 drops the whole rule. Vite's CSS minifier does that pass
+  // instead, for build.target (build.cssTarget follows it), prefixes included.
+  plugins: [react(), tailwindcss({ optimize: false }), page()],
   build: {
     outDir: 'out',
     emptyOutDir: true,

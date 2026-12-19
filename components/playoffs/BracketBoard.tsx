@@ -113,7 +113,7 @@ const SideRow = ({ g, s, which, c }: { g: BGame; s: Side; which: 'a' | 'b'; c: C
       )}
       {t && pts != null && (
         <span className={cx('w-11 shrink-0 text-end text-12', go && 'font-medium')}>
-          <Pts value={pts} kind={kind} quiet className={cx(gone && '!text-ff-muted')} />
+          <Pts value={pts} kind={kind} quiet className={cx(gone && 'text-ff-muted!')} />
         </span>
       )}
     </div>
@@ -124,7 +124,7 @@ const SideRow = ({ g, s, which, c }: { g: BGame; s: Side; which: 'a' | 'b'; c: C
 const GameFoot = ({ g, c }: { g: BGame; c: Ctx }) => {
   const label = g.place != null && g.place !== 1 ? placeName(c.b, g.place) : null
   return (
-    <div className="flex h-5 items-center gap-1.5 border-t border-ff-line/60 px-2 font-mono text-9.5 uppercase tracking-[0.05em] text-ff-muted">
+    <div className="flex h-5 items-center gap-1.5 border-t border-ff-line/60 px-2 font-mono text-9.5 uppercase tracking-wider text-ff-muted">
       <span className="min-w-0 flex-1 truncate">
         {label ? `${label} · ` : ''}
         {g.weeks.length ? `wk ${g.weeks.join('–')}` : ''}
@@ -159,7 +159,7 @@ const GameCard = ({ g, c }: { g: BGame; c: Ctx }) => {
     g.state === 'live' && 'is-live',
   )
   return c.onOpen && (g.a.team != null || g.b.team != null) ? (
-    <button type="button" data-game={g.id} onClick={() => c.onOpen!(g)} aria-label={label} className={cx(cls, 'transition-colors hover:border-ff-line2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ff-accent')}>
+    <button type="button" data-game={g.id} onClick={() => c.onOpen!(g)} aria-label={label} className={cx(cls, 'transition-colors hover:border-ff-line2 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ff-accent')}>
       {body}
     </button>
   ) : (
@@ -186,7 +186,7 @@ const ByeCard = ({ s, into, c }: { s: Side; into: string; c: Ctx }) => {
         ) : (
           <span className="min-w-0 flex-1 truncate font-mono text-10.5 text-ff-muted">Seed {s.seed}</span>
         )}
-        <span className="shrink-0 font-mono text-9.5 uppercase tracking-[0.05em] text-ff-muted">bye</span>
+        <span className="shrink-0 font-mono text-9.5 uppercase tracking-wider text-ff-muted">bye</span>
       </div>
     </div>
   )
@@ -331,7 +331,7 @@ const Connectors = ({ root, b, deps }: { root: HTMLDivElement | null; b: Bracket
     return () => ro.disconnect()
   }, [root, b, deps])
   return (
-    <svg aria-hidden className="pointer-events-none absolute start-0 top-0" width={box.w} height={box.h}>
+    <svg aria-hidden className="pointer-events-none absolute inset-s-0 top-0" width={box.w} height={box.h}>
       {paths.map((p, i) => (
         <path key={i} d={p.d} fill="none" strokeWidth={1} shapeRendering="crispEdges" className={p.on ? 'stroke-ff-text2' : 'stroke-ff-line2'} />
       ))}
@@ -511,7 +511,7 @@ export const OddsTable = ({ rows, cols, seeds, onTeam, onColumnEnter }: { rows: 
       <table className="w-full border-separate border-spacing-0 text-12">
         <thead>
           <tr className="ff-label">
-            <th className="ff-stick sticky start-0 z-10 h-7 border-b border-ff-line bg-ff-panel ps-3 pe-2 text-start font-normal">
+            <th className="ff-stick sticky inset-s-0 z-10 h-7 border-b border-ff-line bg-ff-panel ps-3 pe-2 text-start font-normal">
               <span className="ff-stick-name">team</span>
             </th>
             {cols.map((c, i) => (
@@ -534,7 +534,7 @@ export const OddsTable = ({ rows, cols, seeds, onTeam, onColumnEnter }: { rows: 
             )
             return (
               <tr key={t} className={cx(out && '[&_td]:text-ff-muted')}>
-                <td className={cx('ff-stick sticky start-0 z-[1] h-8 border-b border-ff-line/60 bg-ff-panel ps-3 pe-2', t === me && 'shadow-[inset_2px_0_0_rgb(var(--ff-accent))]')}>
+                <td className={cx('ff-stick sticky inset-s-0 z-1 h-8 border-b border-ff-line/60 bg-ff-panel ps-3 pe-2', t === me && 'shadow-[inset_2px_0_0_rgb(var(--ff-accent))]')}>
                   <span className="ff-stick-name">
                   <span className="flex max-w-[200px] items-center gap-1.5">
                     <span className="num w-4 shrink-0 text-end text-10 text-ff-muted">{seeds[t] ?? ''}</span>

@@ -105,7 +105,7 @@ const Side = ({ t, seed, pts, kind, win, right }: { t: number | null; seed: numb
   return (
     <div className={cx('flex min-w-0 flex-1 items-center gap-2', right && 'flex-row-reverse text-end')}>
       {/* The narrowest phones give the avatar's room to the name. */}
-      <span className="shrink-0 max-[359px]:hidden">
+      <span className="shrink-0 max-[360px]:hidden">
         <Avatar src={team?.avatar ?? null} name={team?.name ?? '?'} size={28} />
       </span>
       <div className="min-w-0 leading-tight">
@@ -331,7 +331,7 @@ export const PlayoffHome = ({ p, onBracket }: { p: Playoffs; onBracket?: () => v
             <span>{bye ? `Your best, wk ${week ?? ''}` : 'Yours'}</span>
             {theirKeys.length > 0 && <span className="text-end">Theirs</span>}
           </div>
-          <div className="grid grid-cols-2 gap-x-4 [&_li:nth-child(3)]:max-sm:hidden">
+          <div className="grid grid-cols-2 gap-x-4 max-sm:[&_li:nth-child(3)]:hidden">
             <KeyPlayers players={bye ? mineKeys.slice(0, 3) : mineKeys} />
             {bye ? <KeyPlayers players={mineKeys.slice(3)} /> : theirKeys.length > 0 && <KeyPlayers players={theirKeys} right />}
           </div>
@@ -349,12 +349,12 @@ export const PlayoffHome = ({ p, onBracket }: { p: Playoffs; onBracket?: () => v
           </Button>
         )}
         {(onNow || bye) && (
-          <Button size="sm" variant="ghost" onClick={() => go('me', 'lineup')} className="!text-ff-text2 hover:!text-ff-text">
+          <Button size="sm" variant="ghost" onClick={() => go('me', 'lineup')} className="text-ff-text2! hover:text-ff-text!">
             Lineup
           </Button>
         )}
         {onBracket && (
-          <Button size="sm" variant="ghost" onClick={onBracket} className="!text-ff-text2 hover:!text-ff-text">
+          <Button size="sm" variant="ghost" onClick={onBracket} className="text-ff-text2! hover:text-ff-text!">
             Bracket
             <ChevronIcon dir="right" size={10} />
           </Button>
@@ -409,11 +409,11 @@ export const ChampionBanner = ({ p, onBracket }: { p: Playoffs; onBracket?: () =
       <Ticks />
       <PlayoffMark size={48} crown />
       <div className="min-w-0 flex-1 leading-tight">
-        <p className="font-mono text-10.5 uppercase tracking-[0.1em] text-ff-text2">{data.league.season} champion</p>
+        <p className="font-mono text-10.5 uppercase tracking-widest text-ff-text2">{data.league.season} champion</p>
         <h2 className="mt-1 flex min-w-0 items-center gap-2 text-19 font-medium tracking-[-0.01em]">
           <Avatar src={champ?.avatar ?? null} name={champ?.name ?? '?'} size={26} />
           {/* The one name this banner is for: it wraps rather than being cut. */}
-          <span className="min-w-0 text-balance [overflow-wrap:anywhere]">{mine ? 'You won the title' : champ?.name}</span>
+          <span className="min-w-0 text-balance wrap-anywhere">{mine ? 'You won the title' : champ?.name}</span>
         </h2>
         {final && won != null && lost != null && (
           <p className="mt-1 text-12.5 text-ff-text2">
@@ -434,7 +434,7 @@ export const ChampionBanner = ({ p, onBracket }: { p: Playoffs; onBracket?: () =
       {onBracket && (
         // On a phone, a row of its own at the right, so the name has the width.
         <div className="flex justify-end self-end max-sm:-mt-2 max-sm:basis-full">
-          <Button size="sm" variant="ghost" onClick={onBracket} className="!text-ff-text2 hover:!text-ff-text">
+          <Button size="sm" variant="ghost" onClick={onBracket} className="text-ff-text2! hover:text-ff-text!">
             Bracket
             <ChevronIcon dir="right" size={10} />
           </Button>
@@ -476,7 +476,7 @@ export const DashboardPlayoffs = ({ p }: { p: Playoffs }) => {
   if (p.phase === 'done') return <ChampionBanner p={p} onBracket={bracket} />
   if (p.phase !== 'playoffs' || !p.winners) return null
   return (
-    <div className="grid gap-[var(--ff-gl)]">
+    <div className="grid gap-(--ff-gl)">
       <PlayoffHome p={p} onBracket={bracket} />
       {openRecap && <RecapLine b={p.winners} onOpen={openRecap} />}
     </div>

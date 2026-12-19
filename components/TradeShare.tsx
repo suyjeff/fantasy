@@ -114,11 +114,11 @@ const Switch = ({ label, detail, checked, disabled, onChange, value }: { label: 
       <span
         aria-hidden
         className={cx(
-          'relative mt-0.5 flex h-[18px] w-8 shrink-0 items-center border transition-colors peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ff-accent',
+          'relative mt-0.5 flex h-[18px] w-8 shrink-0 items-center border transition-colors peer-focus-visible:outline-solid peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ff-accent',
           on ? 'border-ff-accent bg-ff-accent/15' : disabled ? 'border-dashed border-ff-line2 bg-transparent' : 'border-ff-line2 bg-ff-sunken',
         )}
       >
-        <span className={cx('absolute left-0.5 top-0.5 size-3 transition-[transform,background-color] duration-ff-reveal ease-ff-out motion-reduce:transition-colors', on ? 'translate-x-3.5 bg-ff-accent' : disabled ? 'bg-ff-line2' : 'bg-ff-muted')} />
+        <span className={cx('absolute left-0.5 top-0.5 size-3 transition-[translate,background-color] duration-ff-reveal ease-ff-out motion-reduce:transition-colors', on ? 'translate-x-3.5 bg-ff-accent' : disabled ? 'bg-ff-line2' : 'bg-ff-muted')} />
       </span>
       <span className="min-w-0 flex-1 leading-tight">
         <span className="flex items-baseline justify-between gap-2">
@@ -434,7 +434,7 @@ const SharePanel = ({ deal, onClose, titleId, phone }: { deal: Deal; onClose: ()
   // screen too short for that (a small phone on its side, or zoomed in) it scrolls away with them, so the choices
   // keep the room.
   const preview = (
-    <div className={cx('flex flex-col gap-2', phone ? 'top-0 z-[2] border-b border-ff-line bg-ff-panel px-4 pb-3 pt-1 [@media(min-height:700px)]:sticky' : 'min-h-0 flex-1 p-5')}>
+    <div className={cx('flex flex-col gap-2', phone ? 'top-0 z-2 border-b border-ff-line bg-ff-panel px-4 pb-3 pt-1 [@media(min-height:700px)]:sticky' : 'min-h-0 flex-1 p-5')}>
       <div
         // Pinned, it keeps to a third of the screen; on a short one (a phone on its side, or zoomed in) it scrolls away
         // with the choices, so it may take most of the height.
@@ -473,7 +473,7 @@ const SharePanel = ({ deal, onClose, titleId, phone }: { deal: Deal; onClose: ()
                 className={cx(
                   'flex min-h-11 cursor-pointer items-center gap-2.5 border px-2.5 py-2 transition-colors md:min-h-10',
                   on ? 'border-ff-accent bg-ff-accent/10' : 'border-ff-line hover:border-ff-line2 hover:bg-ff-raised',
-                  'has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-1 has-[:focus-visible]:outline-ff-accent',
+                  'has-focus-visible:outline-solid has-focus-visible:outline-2 has-focus-visible:outline-offset-1 has-focus-visible:outline-ff-accent',
                 )}
               >
                 <input type="radio" name={`${titleId}-aud`} checked={on} onChange={() => (pickAudience(o.a), haptic.tick())} aria-labelledby={`${oid}-l`} aria-describedby={`${oid}-d`} className="sr-only" />
@@ -485,7 +485,7 @@ const SharePanel = ({ deal, onClose, titleId, phone }: { deal: Deal; onClose: ()
                   </span>
                 )}
                 <span className="min-w-0 flex-1 leading-tight">
-                  <span id={`${oid}-l`} className="block break-words text-13 text-ff-text">
+                  <span id={`${oid}-l`} className="block wrap-break-word text-13 text-ff-text">
                     {o.label}
                   </span>
                   <span id={`${oid}-d`} className="mt-0.5 block font-mono text-10.5 leading-snug text-ff-muted">
@@ -504,7 +504,7 @@ const SharePanel = ({ deal, onClose, titleId, phone }: { deal: Deal; onClose: ()
       <Section title="On the card">
         {!facts && <p className="py-1 text-12.5 text-ff-muted">Calculating…</p>}
         {facts && audience.kind === 'pitch' && !shown.length && (
-          <p className="mb-1.5 border-s-2 border-ff-warn bg-ff-warn/[0.08] px-2.5 py-1.5 text-12 leading-snug text-ff-text2">
+          <p className="mb-1.5 border-s-2 border-ff-warn bg-ff-warn/8 px-2.5 py-1.5 text-12 leading-snug text-ff-text2">
             Nothing here helps {name(audience.to)} by the numbers, so the card shows just the trade.
           </p>
         )}
@@ -572,7 +572,7 @@ const SharePanel = ({ deal, onClose, titleId, phone }: { deal: Deal; onClose: ()
             onChange={(e) => setNote(e.target.value)}
             aria-describedby={noteCut && note ? `${titleId}-note-n ${titleId}-note-cut` : `${titleId}-note-n`}
             placeholder={audience.kind === 'pitch' ? 'Open to tweaks. Let me know!' : 'Thoughts on this one?'}
-            className="h-ctl-lg w-full border border-ff-line bg-ff-sunken px-2.5 text-13 text-ff-text max-md:text-16 placeholder:text-ff-muted focus:border-ff-accent focus:outline-none"
+            className="h-ctl-lg w-full border border-ff-line bg-ff-sunken px-2.5 text-13 text-ff-text max-md:text-16 placeholder:text-ff-muted focus:border-ff-accent focus:outline-hidden"
           />
           {noteCut && note && (
             <p id={`${titleId}-note-cut`} className="mt-1 font-mono text-10.5 leading-snug text-ff-muted">
@@ -621,7 +621,7 @@ const SharePanel = ({ deal, onClose, titleId, phone }: { deal: Deal; onClose: ()
           <span className="min-w-0 flex-1 truncate" title={curLink!.url!}>
             {shown_}
           </span>
-          <button type="button" onClick={() => copyText(curLink!.url!).then((ok) => say(ok ? { tone: 'ok', text: 'Link copied' } : { tone: 'bad', text: 'Could not copy. Select the link and copy it.' }))} className="h-full shrink-0 border-s border-ff-line px-3 uppercase tracking-[0.08em] text-ff-accent transition-colors hover:bg-ff-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ff-accent/50">
+          <button type="button" onClick={() => copyText(curLink!.url!).then((ok) => say(ok ? { tone: 'ok', text: 'Link copied' } : { tone: 'bad', text: 'Could not copy. Select the link and copy it.' }))} className="h-full shrink-0 border-s border-ff-line px-3 uppercase tracking-[0.08em] text-ff-accent transition-colors hover:bg-ff-raised focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ff-accent/50">
             Copy
           </button>
         </div>
@@ -698,12 +698,12 @@ export const TradeShareSheet = ({ deal, onClose }: { deal: Deal; onClose: () => 
         ref={swipe}
         side="bottom"
         fit="device"
-        className="z-[60]"
+        className="z-60"
         onDismissed={onClose}
         backdropClassName="bg-black/45"
         panelRef={panel}
         panelProps={{ role: 'dialog', 'aria-modal': true, 'aria-labelledby': titleId, tabIndex: -1 }}
-        panelClassName="ff-rd-foot flex h-[calc(var(--ff-rd-h)-28px-var(--ff-rd-inset))] w-full flex-col bg-ff-panel outline-none"
+        panelClassName="ff-rd-foot flex h-[calc(var(--ff-rd-h)-28px-var(--ff-rd-inset))] w-full flex-col bg-ff-panel outline-hidden"
       >
         <div className="flex h-3 shrink-0 items-end justify-center" aria-hidden>
           <span className="h-1 w-10 bg-ff-line2" />
@@ -711,7 +711,7 @@ export const TradeShareSheet = ({ deal, onClose }: { deal: Deal; onClose: () => 
         {body}
       </SwipeSheet>
     ) : (
-      <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 lg:p-6" role="presentation">
+      <div className="fixed inset-0 z-60 flex items-center justify-center p-4 lg:p-6" role="presentation">
         <div className="ff-fade-in absolute inset-0 bg-black/45" onClick={onClose} />
         <div
           ref={panel}
@@ -719,7 +719,7 @@ export const TradeShareSheet = ({ deal, onClose }: { deal: Deal; onClose: () => 
           aria-modal="true"
           aria-labelledby={titleId}
           tabIndex={-1}
-          className="ff-fade-in relative flex max-h-[820px] size-full max-w-[1120px] flex-col border border-ff-line2 bg-ff-panel shadow-[0_24px_80px_-12px_rgba(0,0,0,0.5)] outline-none"
+          className="ff-fade-in relative flex max-h-[820px] size-full max-w-[1120px] flex-col border border-ff-line2 bg-ff-panel shadow-[0_24px_80px_-12px_rgba(0,0,0,0.5)] outline-hidden"
         >
           {body}
         </div>

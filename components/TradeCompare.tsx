@@ -183,7 +183,7 @@ const IconBtn = ({ label, onClick, children, disabled, danger }: { label: string
     title={label}
     className={cx(
       'transition-colors flex h-ctl-md min-w-0 flex-1 items-center justify-center border border-ff-line text-13 text-ff-text2 hover:bg-ff-raised hover:text-ff-text disabled:pointer-events-none disabled:opacity-35',
-      danger && 'hover:!text-ff-neg',
+      danger && 'hover:text-ff-neg!',
     )}
   >
     {children}
@@ -268,7 +268,7 @@ const LineupChart = ({ series, playoffWeeks }: { series: Series[]; playoffWeeks:
   return (
     <div
       ref={box}
-      className="relative touch-pan-y select-none outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ff-accent"
+      className="relative touch-pan-y select-none outline-hidden focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ff-accent"
       tabIndex={0}
       role="group"
       aria-label={`Your lineup gain by week, for each trade. ${series.map((s) => `Trade ${s.letter}: ${s.values.map((v) => `week ${v.week} ${fmtSigned(v.delta, 1)}`).join(', ')}`).join('. ')}`}
@@ -288,7 +288,7 @@ const LineupChart = ({ series, playoffWeeks }: { series: Series[]; playoffWeeks:
       <svg width={w} height={H} className="block" aria-hidden>
         {band.length > 0 && (
           <g>
-            <rect x={bandFrom} y={pad.t} width={Math.max(0, pad.l + iw + (weeks.length > 1 ? iw / (weeks.length - 1) / 2 : 0) - bandFrom)} height={ih} className="fill-ff-text/[0.04]" />
+            <rect x={bandFrom} y={pad.t} width={Math.max(0, pad.l + iw + (weeks.length > 1 ? iw / (weeks.length - 1) / 2 : 0) - bandFrom)} height={ih} className="fill-ff-text/4" />
             <text x={bandFrom + 4} y={pad.t - 4} className="fill-ff-muted font-mono text-9.5">
               playoffs
             </text>
@@ -634,7 +634,7 @@ const CompareView = ({ onSuggested }: { onSuggested: () => void }) => {
     return (
       <div className="flex flex-wrap gap-1">
         {out.map((f) => (
-          <Chip key={f.text} tone={f.tone} title={f.title} className="!text-11">
+          <Chip key={f.text} tone={f.tone} title={f.title} className="text-11!">
             {f.text}
           </Chip>
         ))}
@@ -796,7 +796,7 @@ const CompareView = ({ onSuggested }: { onSuggested: () => void }) => {
         </div>
         <div className="flex min-w-0 items-center gap-1.5 text-12 leading-snug text-ff-text2">
           {!many && <Avatar src={analysis.teamById[col.partners[0]]?.avatar ?? null} name={nameOf(col.partners[0])} size={16} />}
-          <span className="min-w-0 [overflow-wrap:anywhere]">with {col.partners.map(nameOf).join(' + ')}</span>
+          <span className="min-w-0 wrap-anywhere">with {col.partners.map(nameOf).join(' + ')}</span>
         </div>
         <div className="flex min-w-0 flex-wrap items-center gap-1.5 font-mono text-10.5 text-ff-muted">
           <span>{many ? `${col.item.deal.teams.length}-team, ${moves.length} players` : `${out}-for-${back}`}</span>
@@ -836,8 +836,8 @@ const CompareView = ({ onSuggested }: { onSuggested: () => void }) => {
   )
 
   const labelCell = (key: string, label: ReactNode, hint?: string) => (
-    <div key={`l-${key}`} role="rowheader" title={hint} className="sticky start-0 z-[2] bg-ff-sunken px-2 py-2.5 md:px-3">
-      <span className="ff-label block !leading-[1.35] [overflow-wrap:anywhere]">{label}</span>
+    <div key={`l-${key}`} role="rowheader" title={hint} className="sticky inset-s-0 z-2 bg-ff-sunken px-2 py-2.5 md:px-3">
+      <span className="ff-label block leading-[1.35]! wrap-anywhere">{label}</span>
     </div>
   )
   const cell = (key: string, col: Col, body: ReactNode, mark?: boolean, extra?: string) => (
@@ -869,7 +869,7 @@ const CompareView = ({ onSuggested }: { onSuggested: () => void }) => {
       className="bg-ff-panel px-2 py-3 shadow-[inset_0_0_0_999px_rgb(var(--ff-warn)/0.05)] md:px-3"
       style={{ gridColumn: i + 2, gridRow: `${k + 2} / span ${rows.length - k}` }}
     >
-      <p className="ff-label !text-ff-warn">Out of date</p>
+      <p className="ff-label text-ff-warn!">Out of date</p>
       <ul className="mt-1.5 space-y-1 text-12.5 leading-snug text-ff-text">
         {col.stale.map((m) => {
           const owner = analysis.rosteredBy[m.player]
@@ -913,11 +913,11 @@ const CompareView = ({ onSuggested }: { onSuggested: () => void }) => {
       </section>
 
       <div className="[--col:136px] [--lab:92px] md:[--col:200px] md:[--lab:156px]">
-        <div aria-hidden className="sticky z-[6] h-0" style={{ top: stickAt }}>
+        <div aria-hidden className="sticky z-6 h-0" style={{ top: stickAt }}>
           {stuck && (
             <div className="ff-fade-in overflow-hidden border border-ff-line bg-ff-line shadow-[0_8px_18px_-10px_rgba(0,0,0,0.45)]">
               <div ref={cloneRow} className="grid gap-px" style={{ gridTemplateColumns: template }}>
-                <div ref={cloneLabel} className="relative z-[1] flex items-center bg-ff-sunken px-2.5 md:px-3">
+                <div ref={cloneLabel} className="relative z-1 flex items-center bg-ff-sunken px-2.5 md:px-3">
                   <span className="font-mono text-10 text-ff-muted">{n} of 4</span>
                 </div>
                 {cols.map((col) => (
@@ -940,7 +940,7 @@ const CompareView = ({ onSuggested }: { onSuggested: () => void }) => {
         <div ref={scroller} className={cx('ff-scroll ff-scroll-x border border-ff-line', n > 2 && 'max-md:snap-x max-md:snap-proximity')} style={{ scrollPaddingInlineStart: 'var(--lab)' }}>
           <div role="table" aria-label="Trades compared" className="grid gap-px bg-ff-line" style={{ gridTemplateColumns: template }}>
             <div role="row" className="contents">
-              <div ref={headCell} role="columnheader" className="sticky start-0 z-[2] flex items-end bg-ff-sunken px-2.5 py-2.5 md:px-3">
+              <div ref={headCell} role="columnheader" className="sticky inset-s-0 z-2 flex items-end bg-ff-sunken px-2.5 py-2.5 md:px-3">
                 <span className="font-mono text-10 text-ff-muted">{n} of 4</span>
               </div>
               {cols.map((col, i) => (

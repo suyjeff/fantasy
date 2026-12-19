@@ -149,7 +149,7 @@ export const Dropdown = ({
         onClick={() => (open ? setOpen(false) : show())}
         onKeyDown={onKey}
         className={cx(
-          'w-full text-start outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ff-accent/40',
+          'w-full text-start outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ff-accent/40',
           // A caller's own type size (buttonClassName) wins over the default rather than racing it on order.
           renderButton ? null : cx('flex items-center border border-ff-line bg-ff-panel text-ff-text hover:border-ff-line2', CTL_H[size], !/(^|\s)text-\d/.test(buttonClassName ?? '') && 'text-12.5'),
           buttonClassName,
@@ -174,7 +174,7 @@ export const Dropdown = ({
           aria-label={label}
           data-instant={instant || undefined}
           className={cx(
-            'ff-pop ff-scroll absolute start-0 z-50 max-h-[260px] min-w-full overflow-y-auto overscroll-contain border border-ff-line2 bg-ff-panel py-1 shadow-[0_10px_28px_rgba(0,0,0,0.22)]',
+            'ff-pop ff-scroll absolute inset-s-0 z-50 max-h-[260px] min-w-full overflow-y-auto overscroll-contain border border-ff-line2 bg-ff-panel py-1 shadow-[0_10px_28px_rgba(0,0,0,0.22)]',
             up ? 'ff-pop-up bottom-full mb-1' : 'top-full mt-1',
             menuClassName,
           )}

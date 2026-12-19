@@ -134,7 +134,7 @@ export const PageHeader = ({
         <h1 className="sr-only">{title}</h1>
         {(tabs || row) && markEl}
         {tabs && (
-          <div ref={tabEdge.ref} className={cx('ff-pagehead ff-pagetabs ff-bleed ff-gutter sticky top-[var(--ff-top)] z-20', tabEdge.className)}>
+          <div ref={tabEdge.ref} className={cx('ff-pagehead ff-pagetabs ff-bleed ff-gutter sticky top-(--ff-top) z-20', tabEdge.className)}>
             {tabs}
           </div>
         )}
@@ -143,7 +143,7 @@ export const PageHeader = ({
           // row sits on the same edges as the cards under it.
           <div
             ref={rowEdge.ref}
-            className={cx('ff-pagehead ff-bleed ff-gutter flex items-center justify-between gap-3', actions ? 'min-h-[52px] py-1.5' : 'min-h-10 py-1', !tabs && cx('sticky top-[var(--ff-top)] z-20', rowEdge.className))}
+            className={cx('ff-pagehead ff-bleed ff-gutter flex items-center justify-between gap-3', actions ? 'min-h-[52px] py-1.5' : 'min-h-10 py-1', !tabs && cx('sticky top-(--ff-top) z-20', rowEdge.className))}
           >
             {meta && !inBar ? <span className="min-w-0 flex-1 font-mono text-10.5 text-ff-muted">{meta}</span> : <span />}
             {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
@@ -157,10 +157,10 @@ export const PageHeader = ({
   return (
     <>
       {!tabs && markEl}
-      <div ref={headEdge.ref} className={cx('ff-pagehead ff-bleed z-20 md:sticky md:top-0', headEdge.className, tabs ? cx('ff-stickhead', stuck && 'is-lifted') : 'sticky top-[var(--ff-top)]', actions || meta || mobileTitle ? '' : 'hidden md:block')}>
+      <div ref={headEdge.ref} className={cx('ff-pagehead ff-bleed z-20 md:sticky md:top-0', headEdge.className, tabs ? cx('ff-stickhead', stuck && 'is-lifted') : 'sticky top-(--ff-top)', actions || meta || mobileTitle ? '' : 'hidden md:block')}>
         <div
           className={cx(
-            'ff-gutter items-center justify-between gap-3 md:flex md:h-11 md:border-b md:border-ff-line md:group-data-[sidebar=closed]/shell:ps-12 ff-fold-x motion-safe:md:transition-[padding] motion-safe:md:duration-ff-panel motion-safe:md:ease-ff-drawer',
+            'ff-gutter items-center justify-between gap-3 md:flex md:h-11 md:border-b md:border-ff-line md:[.ff[data-sidebar=closed]_&]:ps-12 ff-fold-x motion-safe:md:transition-[padding] motion-safe:md:duration-ff-panel motion-safe:md:ease-ff-drawer',
             actions || meta || mobileTitle ? 'flex py-2 md:py-0' : 'hidden',
           )}
         >
@@ -183,7 +183,7 @@ export const PageHeader = ({
       </div>
       {tabs && markEl}
       {tabs && (
-        <div ref={tabEdge.ref} className={cx('ff-pagehead ff-pagetabs ff-bleed ff-gutter sticky top-[var(--ff-top)] z-20 md:top-11', tabEdge.className)}>
+        <div ref={tabEdge.ref} className={cx('ff-pagehead ff-pagetabs ff-bleed ff-gutter sticky top-(--ff-top) z-20 md:top-11', tabEdge.className)}>
           {tabs}
         </div>
       )}

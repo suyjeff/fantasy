@@ -10,10 +10,10 @@ export const TONE_TEXT: Record<Tone | 'muted', string> = {
 }
 export const TONE_CHIP: Record<Tone, string> = {
   neutral: 'border-ff-line bg-ff-sunken text-ff-text2',
-  pos: 'border-ff-pos/25 bg-ff-pos/[0.08] text-ff-pos',
-  neg: 'border-ff-neg/25 bg-ff-neg/[0.08] text-ff-neg',
+  pos: 'border-ff-pos/25 bg-ff-pos/8 text-ff-pos',
+  neg: 'border-ff-neg/25 bg-ff-neg/8 text-ff-neg',
   warn: 'border-ff-warn/30 bg-ff-warn/10 text-ff-warn',
-  accent: 'border-ff-accent/25 bg-ff-accent/[0.08] text-ff-accent',
+  accent: 'border-ff-accent/25 bg-ff-accent/8 text-ff-accent',
 }
 
 export const TONE: Record<Tone, string> = {

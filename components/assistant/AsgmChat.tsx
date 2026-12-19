@@ -56,8 +56,8 @@ const IconBtn = ({
     title={title ?? label}
     className={cx(
       // Under 360px a header of five keeps the name whole: each gives up 4px of width, never height.
-      'asgm-press asgm-wash-btn flex h-ctl-md w-ctl-md shrink-0 items-center justify-center text-ff-text2 hover:text-ff-text focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ff-accent max-[359px]:w-9',
-      pressed && 'bg-[var(--asgm-wash-hover)] text-ff-text',
+      'asgm-press asgm-wash-btn flex h-ctl-md w-ctl-md shrink-0 items-center justify-center text-ff-text2 hover:text-ff-text focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ff-accent max-[360px]:w-9',
+      pressed && 'bg-(--asgm-wash-hover) text-ff-text',
       className,
     )}
   >
@@ -72,7 +72,7 @@ const Header = ({ variant, titleId, onClose, onDock, onExpand }: { variant: Chat
   return (
     <header className={cx('relative flex shrink-0 items-center gap-2.5 ps-3 pe-1', variant === 'page' || variant === 'dock' ? 'h-11' : 'h-12')}>
       {/* Under 360px the badge gives its room to the name, so the title is never cut. */}
-      {variant !== 'page' && <AsgmBadge size={28} className="max-[359px]:hidden" />}
+      {variant !== 'page' && <AsgmBadge size={28} className="max-[360px]:hidden" />}
       {/* The page names itself in its own header; here the toolbar alone. Working is said once, in the work log. */}
       <div className="min-w-0 flex-1 leading-tight">
         {variant !== 'page' && (
@@ -106,7 +106,7 @@ const Header = ({ variant, titleId, onClose, onDock, onExpand }: { variant: Chat
         </IconBtn>
         {onDock && <IconBtn d={variant === 'dock' ? FLOAT : DOCK} label={variant === 'dock' ? 'Float the window' : 'Dock to the right'} onClick={onDock} />}
         {onExpand && <IconBtn d={EXPAND} label="Open as a page" onClick={onExpand} />}
-        {onClose && <IconBtn d={CLOSE} label="Close Assistant GM" title="Close (Esc)" onClick={onClose} className="hover:!text-ff-text" />}
+        {onClose && <IconBtn d={CLOSE} label="Close Assistant GM" title="Close (Esc)" onClick={onClose} className="hover:text-ff-text!" />}
       </div>
       {/* The accent rule along the top, as the dock's minimized trades carry. */}
       {(variant === 'float' || variant === 'dock') && <span aria-hidden className="absolute inset-x-0 -top-px h-0.5 bg-ff-accent" />}
@@ -177,7 +177,7 @@ const WorkLog = ({ m, live, fresh }: { m: Gm; live: boolean; fresh: boolean }) =
           <span className="text-ff-accent">{writing ? 'Writing…' : 'Working…'}</span>
         ) : (
           <>
-            <ChevronIcon dir="right" size={9} open={open} className="-ms-0.5 text-ff-muted group-enabled:group-hover:text-ff-text2" />
+            <ChevronIcon dir="right" size={9} open={open} className="-ms-0.5 text-ff-muted group-hover:text-ff-text2" />
             <span>
               {m.error && m.error.code !== 'aborted' ? 'Stopped after ' : ''}
               {done} step{done === 1 ? '' : 's'}
@@ -202,11 +202,11 @@ const WorkLog = ({ m, live, fresh }: { m: Gm; live: boolean; fresh: boolean }) =
                   <StepGlyph status={s.status} />
                 </span>
                 {/* Wrapped, never cut: a step's label and what it found (an error's reason included) are read whole. */}
-                <span className={cx('min-w-0 text-12.5 leading-18 [overflow-wrap:anywhere]', s.status === 'running' ? 'text-ff-text' : 'text-ff-text2')}>
+                <span className={cx('min-w-0 text-12.5 leading-18 wrap-anywhere', s.status === 'running' ? 'text-ff-text' : 'text-ff-text2')}>
                   {s.label}
                   <span className="sr-only">{s.status === 'running' ? ', running' : s.status === 'done' ? ', done' : ', stopped'}</span>
                 </span>
-                <span className={cx('asgm-detail max-w-[150px] text-end font-mono text-10.5 leading-18 [overflow-wrap:anywhere]', s.status === 'error' ? 'text-ff-muted' : 'text-ff-text2')}>{s.detail ?? ''}</span>
+                <span className={cx('asgm-detail max-w-[150px] text-end font-mono text-10.5 leading-18 wrap-anywhere', s.status === 'error' ? 'text-ff-muted' : 'text-ff-text2')}>{s.detail ?? ''}</span>
               </li>
             ))}
             {live && !steps.length && (
@@ -271,9 +271,9 @@ const Answer = ({ text, live, index }: { text: string; live: boolean; index: Nam
                 return (
                   <li key={j} className="relative ps-4">
                     {sign ? (
-                      <span className={cx('num absolute start-0 top-0 w-3 text-center font-medium', sign[1] === '+' ? 'text-ff-pos' : sign[1] === '−' ? 'text-ff-neg' : 'text-ff-muted')}>{sign[1]}</span>
+                      <span className={cx('num absolute inset-s-0 top-0 w-3 text-center font-medium', sign[1] === '+' ? 'text-ff-pos' : sign[1] === '−' ? 'text-ff-neg' : 'text-ff-muted')}>{sign[1]}</span>
                     ) : (
-                      <span aria-hidden className="absolute start-[3px] top-[0.66em] size-1 bg-ff-accent/70" />
+                      <span aria-hidden className="absolute inset-s-[3px] top-[0.66em] size-1 bg-ff-accent/70" />
                     )}
                     <Line text={sign ? sign[2] : it} index={index} />
                     {last && j === b.items.length - 1 && caret}
@@ -287,12 +287,12 @@ const Answer = ({ text, live, index }: { text: string; live: boolean; index: Nam
           <p
             key={i}
             className={cx(
-              call && 'pb-0.5 text-16 font-semibold leading-[1.35] tracking-[-0.012em] text-ff-text [text-wrap:pretty]',
-              b.label && 'text-12.5 leading-[1.5]',
+              call && 'pb-0.5 text-16 font-semibold leading-[1.35] tracking-[-0.012em] text-ff-text text-pretty',
+              b.label && 'text-12.5 leading-normal',
             )}
           >
             {b.label && (
-              <span className={cx('ff-label me-1.5 align-[1px]', /risk|caveat|watch/i.test(b.label) ? '!text-ff-warn' : '!text-ff-text2')}>
+              <span className={cx('ff-label me-1.5 align-[1px]', /risk|caveat|watch/i.test(b.label) ? 'text-ff-warn!' : 'text-ff-text2!')}>
                 {b.label}
                 <span className="sr-only">: </span>
               </span>
@@ -351,7 +351,7 @@ const ErrorNote = ({ m, onRetry }: { m: Gm; onRetry?: () => void }) => {
     // visit must not announce itself again.
     // A wash of the warning with its rule down the left, as the app marks a row that needs you; the mark and the title
     // say it, not the colour.
-    <div className="bg-ff-warn/[0.08] py-2.5 ps-3.5 pe-3 shadow-[inset_2px_0_0_rgb(var(--ff-warn))]">
+    <div className="bg-ff-warn/8 py-2.5 ps-3.5 pe-3 shadow-[inset_2px_0_0_rgb(var(--ff-warn))]">
       <p className="flex items-center gap-1.5 text-13 font-semibold text-ff-text">
         <span aria-hidden className="font-mono text-ff-warn">!</span>
         {ERROR_TITLE[e.code] ?? ERROR_TITLE.provider}
@@ -365,7 +365,7 @@ const ErrorNote = ({ m, onRetry }: { m: Gm; onRetry?: () => void }) => {
             </button>
           )}
           {onRetry && e.code !== 'quota' && e.code !== 'budget' && (
-            <button type="button" onClick={onRetry} className="asgm-press h-ctl-md border border-transparent bg-ff-text/[0.07] px-3 text-12.5 font-medium text-ff-text hover:bg-ff-text/[0.12]">
+            <button type="button" onClick={onRetry} className="asgm-press h-ctl-md border border-transparent bg-ff-text/[0.07] px-3 text-12.5 font-medium text-ff-text hover:bg-ff-text/12">
               Ask again
             </button>
           )}
@@ -398,7 +398,7 @@ const Actions = ({ actions, skipDeals, onGoto }: { actions: AsgmAction[]; skipDe
     <div className="flex flex-wrap gap-1.5">
       {shown.map((a, i) =>
         a.kind === 'openTrade' && dock ? (
-          <button key={i} type="button" onClick={() => run(a)} {...aquaSound} className="ff-aqua ff-aqua-soft !h-ctl-sm">
+          <button key={i} type="button" onClick={() => run(a)} {...aquaSound} className="ff-aqua ff-aqua-soft h-ctl-sm!">
             <BuildIcon size={12} />
             {a.label}
           </button>
@@ -453,12 +453,12 @@ const GmMessageView = ({ m, last, index, onGoto }: { m: Gm; last: boolean; index
       {!live && <Actions actions={m.actions} skipDeals={deals} onGoto={onGoto} />}
       {m.error && <ErrorNote m={m} onRetry={retry} />}
       {!live && (m.text || m.error) && (
-        <footer className={cx('-ms-2 -mt-1 flex items-center gap-0.5 text-ff-muted', fresh && 'asgm-enter')}>
+        <footer className={cx('-ms-2 flex items-center gap-0.5 text-ff-muted', fresh && 'asgm-enter')}>
           {m.text && (
-            <IconBtn d={copied ? CHECK : COPY} label={copied ? 'Copied' : 'Copy the answer'} onClick={copy} className={cx('!h-ctl-sm !w-ctl-sm', copied && '!text-ff-pos')} />
+            <IconBtn d={copied ? CHECK : COPY} label={copied ? 'Copied' : 'Copy the answer'} onClick={copy} className={cx('h-ctl-sm! w-ctl-sm!', copied && 'text-ff-pos!')} />
           )}
           {/* An error carries its own way on (Ask again, or the key), so the footer doesn't offer a second one. */}
-          {retry && last && !m.error && <IconBtn d={RETRY} label="Ask again" onClick={retry} className="!h-ctl-sm !w-ctl-sm" />}
+          {retry && last && !m.error && <IconBtn d={RETRY} label="Ask again" onClick={retry} className="h-ctl-sm! w-ctl-sm!" />}
           {/* Which of your own key's models answered; the free model, a lookup and the mock say nothing here. */}
           {m.provider && !/^(house|app|mock)\b/.test(m.provider) && <span className="ms-1.5 truncate font-mono text-10 text-ff-muted">{m.provider}</span>}
         </footer>
@@ -473,9 +473,9 @@ const UserMessageView = ({ m }: { m: Extract<AsgmMessage, { role: 'user' }> }) =
   useEffect(() => void landed.add(m.id), [m.id])
   return (
     <div className={cx('flex flex-col items-end gap-1 ps-8', fresh && 'asgm-enter')}>
-      <p className="max-w-full whitespace-pre-wrap bg-ff-accent/[0.1] px-3 py-2 text-13.5 leading-[1.45] text-ff-text [overflow-wrap:anywhere]">{m.text}</p>
+      <p className="max-w-full whitespace-pre-wrap bg-ff-accent/10 px-3 py-2 text-13.5 leading-[1.45] text-ff-text wrap-anywhere">{m.text}</p>
       {m.context && (
-        <span className="max-w-full text-end text-11 text-ff-muted [overflow-wrap:anywhere]">About {m.context.label}</span>
+        <span className="max-w-full text-end text-11 text-ff-muted wrap-anywhere">About {m.context.label}</span>
       )}
     </div>
   )
@@ -496,7 +496,7 @@ const Welcome = ({ variant }: { variant: ChatVariant }) => {
         <span aria-hidden className="asgm-reg asgm-reg-br" />
         <div className="relative flex items-center gap-3.5">
           <AsgmBadge size={40} className="asgm-enter" />
-          <p className="asgm-enter min-w-0 text-15 font-semibold leading-snug tracking-[-0.01em] text-ff-text [text-wrap:pretty]" style={d(100)}>
+          <p className="asgm-enter min-w-0 text-15 font-semibold leading-snug tracking-[-0.01em] text-ff-text text-pretty" style={d(100)}>
             Ask about your lineup, trades, waivers or playoff odds.
           </p>
         </div>
@@ -594,7 +594,7 @@ const Thread = ({ variant, onGoto, onEdges }: { variant: ChatVariant; onGoto?: (
   return (
     <div
       ref={scroller}
-      className={cx('ff-scroll relative min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable]', variant === 'sheet' ? 'overscroll-auto' : 'overscroll-contain')}
+      className={cx('ff-scroll relative min-h-0 flex-1 overflow-y-auto scrollbar-gutter-stable', variant === 'sheet' ? 'overscroll-auto' : 'overscroll-contain')}
       role="log"
       aria-label="Conversation with Assistant GM"
       aria-live="off"
@@ -726,11 +726,11 @@ const Composer = ({ variant, autoFocus, over }: { variant: ChatVariant; autoFocu
           <div className="mb-2 flex min-w-0 items-center gap-1.5">
             {/* The label wraps rather than being cut: it is what the question will be about, read whole. A wash of the
                 accent with its square, no frame; transparent edges for forced colours. */}
-            <span className="asgm-chip inline-flex min-h-6 min-w-0 max-w-full items-stretch border border-transparent bg-ff-accent/[0.09] font-mono text-10.5 text-ff-text2">
+            <span className="asgm-chip inline-flex min-h-6 min-w-0 max-w-full items-stretch border border-transparent bg-ff-accent/9 font-mono text-10.5 text-ff-text2">
               <span className="flex min-w-0 items-center gap-1.5 py-[3px] ps-2 pe-1 leading-16">
                 <span aria-hidden className="size-1.5 shrink-0 bg-ff-accent" />
                 <span className="sr-only">Asking about: </span>
-                <span className="min-w-0 [overflow-wrap:anywhere]">{ctx.label}</span>
+                <span className="min-w-0 wrap-anywhere">{ctx.label}</span>
               </span>
               <button
                 type="button"
@@ -741,7 +741,7 @@ const Composer = ({ variant, autoFocus, over }: { variant: ChatVariant; autoFocu
                 }}
                 aria-label={`Don't send ${ctx.label} as context`}
                 title="Ask without this context"
-                className="ff-hit asgm-press flex min-h-6 w-6 shrink-0 items-center justify-center text-ff-text2 hover:bg-ff-accent/[0.12] hover:text-ff-text"
+                className="ff-hit asgm-press flex min-h-6 w-6 shrink-0 items-center justify-center text-ff-text2 hover:bg-ff-accent/12 hover:text-ff-text"
               >
                 <Glyph d={CLOSE} size={10} />
               </button>
@@ -749,7 +749,7 @@ const Composer = ({ variant, autoFocus, over }: { variant: ChatVariant; autoFocu
           </div>
         )}
         {/* A field keeps its edge (it is a control); it sits on the wash until it has the cursor. */}
-        <div className="asgm-input flex items-end border border-ff-line2 bg-[var(--asgm-wash)] transition-[border-color,background-color,box-shadow] duration-ff-quick hover:border-ff-muted/50 focus-within:border-ff-accent/70 focus-within:bg-ff-panel focus-within:shadow-[0_0_0_3px_rgb(var(--ff-accent)/0.14)]">
+        <div className="asgm-input flex items-end border border-ff-line2 bg-(--asgm-wash) transition-[border-color,background-color,box-shadow] duration-ff-quick hover:border-ff-muted/50 focus-within:border-ff-accent/70 focus-within:bg-ff-panel focus-within:shadow-[0_0_0_3px_rgb(var(--ff-accent)/0.14)]">
           <div className="asgm-type">
             <textarea
               ref={box}
@@ -767,7 +767,7 @@ const Composer = ({ variant, autoFocus, over }: { variant: ChatVariant; autoFocu
               aria-label="Message Assistant GM"
               aria-describedby={hintId}
               maxLength={2000}
-              className="ff-scroll resize-none bg-transparent text-13 text-ff-text placeholder:text-ff-muted focus:outline-none"
+              className="ff-scroll resize-none bg-transparent text-13 text-ff-text placeholder:text-ff-muted focus:outline-hidden"
             />
           </div>
           <SendGem running={!!s.running} off={empty || !s.ready} onSend={submit} onStop={s.stop} />

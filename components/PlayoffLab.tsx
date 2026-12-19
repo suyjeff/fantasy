@@ -80,7 +80,7 @@ export const Feed = ({ stories, run }: { stories: Story[]; run: number }) => (
         key={`${run}:${s.key}`}
         className={cx(
           'ff-rise grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 px-3 py-2.5',
-          s.kind === 'you' && 'bg-ff-accent/[0.06] shadow-[inset_2px_0_0_rgb(var(--ff-accent))]',
+          s.kind === 'you' && 'bg-ff-accent/6 shadow-[inset_2px_0_0_rgb(var(--ff-accent))]',
         )}
         style={{ animationDelay: `${60 + Math.min(i, 8) * 30}ms` }}
       >

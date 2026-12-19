@@ -90,15 +90,15 @@ const Tour = ({ step, setStep, onClose, phone, playoffs }: { step: number; setSt
 
   return (
     // The root lets pointer events through, so the lit sidebar stays clickable (a click there jumps the tour to it).
-    <div className="pointer-events-none fixed inset-0 z-[60]" role="presentation">
+    <div className="pointer-events-none fixed inset-0 z-60" role="presentation">
       {/* The shade: everything but the sidebar on wide screens, everything on phones. */}
-      <div aria-hidden onClick={onClose} className="pointer-events-auto absolute inset-0 bg-ff-bg/70 backdrop-blur-[3px] md:start-[220px]" />
+      <div aria-hidden onClick={onClose} className="pointer-events-auto absolute inset-0 bg-ff-bg/70 backdrop-blur-[3px] md:inset-s-[220px]" />
       {leader && (
         <svg aria-hidden className="ff-dg pointer-events-none absolute inset-0 size-full overflow-visible">
           <path key={s.key} d={leader} pathLength={1} className="wire hot draw" />
         </svg>
       )}
-      <div className="pointer-events-none absolute inset-0 flex items-center justify-center p-3 md:start-[220px] md:p-8">
+      <div className="pointer-events-none absolute inset-0 flex items-center justify-center p-3 md:inset-s-[220px] md:p-8">
         <div
           ref={card}
           role="dialog"
@@ -123,7 +123,7 @@ const Tour = ({ step, setStep, onClose, phone, playoffs }: { step: number; setSt
               <h2 id="ff-tour-title" className="text-20 font-medium leading-tight tracking-[-0.01em] text-ff-text">
                 {s.title}
               </h2>
-              <p id="ff-tour-what" className="mt-1 text-13.5 leading-[1.5] text-ff-text2">
+              <p id="ff-tour-what" className="mt-1 text-13.5 leading-normal text-ff-text2">
                 {fill(s.what, phone)}
               </p>
             </div>

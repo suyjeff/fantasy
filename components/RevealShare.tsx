@@ -331,7 +331,7 @@ const SharePanel = ({ recap, input, kit, onClose, stack }: { recap: Recap; input
         'ff-pop z-40 border border-ff-line2 bg-ff-panel shadow-[0_16px_40px_-12px_rgb(0_0_0/0.5)]',
         // Over the reveal's square sheet it is a square card above the screen's foot (and above Safari's toolbar,
         // where the sheet runs under it: ff-above-toolbar).
-        stack ? 'ff-pop-up ff-above-toolbar fixed inset-x-2.5 bottom-[calc(env(safe-area-inset-bottom)+10px)]' : 'ff-pop-end absolute end-0 top-full mt-1 w-[360px]',
+        stack ? 'ff-pop-up ff-above-toolbar fixed inset-x-2.5 bottom-[calc(env(safe-area-inset-bottom)+10px)]' : 'ff-pop-end absolute inset-e-0 top-full mt-1 w-[360px]',
       )}
     >
       <div className="flex items-center justify-between border-b border-ff-line ps-3">
@@ -342,11 +342,11 @@ const SharePanel = ({ recap, input, kit, onClose, stack }: { recap: Recap; input
       </div>
       <div className="space-y-3 p-3">
         {/* What a message will show: the same card the link carries. */}
-        <div className="relative aspect-[1200/630] w-full overflow-hidden border border-ff-line bg-ff-sunken">
+        <div className="relative aspect-1200/630 w-full overflow-hidden border border-ff-line bg-ff-sunken">
           {kit.preview ? (
             <img src={kit.preview} alt={`Preview: ${title}. ${description}`} className="ff-fade-in size-full object-cover" />
           ) : (
-            <span className="absolute inset-0 flex items-center justify-center font-mono text-10.5 uppercase tracking-[0.1em] text-ff-muted ff-breathe">Drawing the preview…</span>
+            <span className="absolute inset-0 flex items-center justify-center font-mono text-10.5 uppercase tracking-widest text-ff-muted ff-breathe">Drawing the preview…</span>
           )}
         </div>
         <div>

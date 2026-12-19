@@ -73,7 +73,7 @@ const oddsHead = (many: boolean) => (many ? 'All say yes' : 'Would they?')
 const idx = (p: number) => Math.round(p * 100)
 const TEXT: Record<Tone, string> = { pos: 'text-ff-pos', neg: 'text-ff-neg', warn: 'text-ff-warn', mid: 'text-ff-mid', neutral: 'text-ff-text' }
 /** Low-key washes for a status: a gain, a loss, or neither, at low alpha so the text on them stays plain. */
-const WASH: Record<Tone, string> = { pos: 'border-ff-pos/30 bg-ff-pos/[0.07]', neg: 'border-ff-neg/30 bg-ff-neg/[0.07]', warn: 'border-ff-warn/30 bg-ff-warn/[0.08]', mid: 'border-ff-mid/30 bg-ff-mid/[0.07]', neutral: 'border-ff-line2 bg-ff-sunken' }
+const WASH: Record<Tone, string> = { pos: 'border-ff-pos/30 bg-ff-pos/[0.07]', neg: 'border-ff-neg/30 bg-ff-neg/[0.07]', warn: 'border-ff-warn/30 bg-ff-warn/8', mid: 'border-ff-mid/30 bg-ff-mid/[0.07]', neutral: 'border-ff-line2 bg-ff-sunken' }
 
 const CHECK = 'M3.5 7.2l2.4 2.4 4.6-5'
 
@@ -103,7 +103,7 @@ const DestPicker = ({ label, value, teams, onChange }: { label: string; value: n
       value={String(value)}
       onChange={(v) => onChange(Number(v))}
       options={teams.map((t) => ({ value: String(t), label: t === me ? 'You' : (analysis.teamById[t]?.name ?? String(t)) }))}
-      menuClassName="!end-0 !start-auto w-[200px]"
+      menuClassName="inset-e-0! inset-s-auto! w-[200px]"
       renderButton={(cur, open) => (
         <span className="flex h-ctl-sm max-w-[124px] items-center gap-1 border border-ff-line px-2 font-mono text-11 text-ff-text2 hover:border-ff-line2 md:px-1.5 md:text-10.5">
           <span className="text-ff-muted">to</span>
@@ -274,9 +274,9 @@ const RosterRow = React.memo(function RosterRow({
           feedback.toggle()
         }}
         aria-pressed={on}
-        className={cx('group relative flex h-[52px] w-full min-w-0 items-center gap-2.5 px-3 text-start md:h-11', on ? 'bg-ff-accent/[0.09]' : 'hover:bg-ff-raised')}
+        className={cx('group relative flex h-[52px] w-full min-w-0 items-center gap-2.5 px-3 text-start md:h-11', on ? 'bg-ff-accent/9' : 'hover:bg-ff-raised')}
       >
-        <span aria-hidden className={cx('absolute inset-y-0 start-0 w-0.5', on ? 'bg-ff-accent' : 'bg-transparent')} />
+        <span aria-hidden className={cx('absolute inset-y-0 inset-s-0 w-0.5', on ? 'bg-ff-accent' : 'bg-transparent')} />
         <PlayerAvatar id={id} player={p} size={32} />
         <span className="min-w-0 flex-1 leading-tight">
           <span className="block truncate text-14 text-ff-text md:text-13">{p?.name}</span>
@@ -477,19 +477,19 @@ const Rosters = ({ deal, update, view, onView }: { deal: Deal; update: DealUpdat
               onClick={() => go(t)}
               className={cx(
                 // Neighbouring tabs share a hairline (each overlaps the last by 1px); the chosen one sits on top, open below.
-                'relative flex h-14 min-w-0 flex-1 items-center gap-2 border-x border-t border-ff-line px-2.5 text-start [&:not(:first-child)]:-ms-px md:h-12',
-                on ? 'z-[1] bg-ff-panel' : 'border-b bg-ff-sunken text-ff-muted hover:bg-ff-raised',
+                'relative flex h-14 min-w-0 flex-1 items-center gap-2 border-x border-t border-ff-line px-2.5 text-start not-first:-ms-px md:h-12',
+                on ? 'z-1 bg-ff-panel' : 'border-b bg-ff-sunken text-ff-muted hover:bg-ff-raised',
                 crowd && !on && 'max-md:w-[52px] max-md:flex-none max-md:justify-center max-md:px-0',
               )}
             >
               {on && <span aria-hidden className="absolute -inset-x-px -top-px h-0.5 bg-ff-accent" />}
               <span className="relative shrink-0">
-                <span className={cx('block', !on && 'opacity-60 grayscale-[40%]')}>
+                <span className={cx('block', !on && 'opacity-60 grayscale-40')}>
                   <Avatar src={team?.avatar ?? null} name={team?.name ?? ''} size={26} />
                 </span>
                 {/* A shrunk tab's count, on its face. Accent ink on the panel, outlined: it holds its contrast in every theme. */}
                 {picked > 0 && crowd && !on && (
-                  <span key={picked} aria-hidden className={cx(picked === 1 ? 'tb-pop' : 'tb-bump', 'num absolute -bottom-1.5 -end-2 min-w-4 border border-ff-accent bg-ff-panel px-[3px] text-center text-10 leading-14 text-ff-accent md:hidden')}>
+                  <span key={picked} aria-hidden className={cx(picked === 1 ? 'tb-pop' : 'tb-bump', 'num absolute -bottom-1.5 -inset-e-2 min-w-4 border border-ff-accent bg-ff-panel px-[3px] text-center text-10 leading-14 text-ff-accent md:hidden')}>
                     {picked}
                   </span>
                 )}
@@ -514,7 +514,7 @@ const Rosters = ({ deal, update, view, onView }: { deal: Deal; update: DealUpdat
           <p className="px-3 py-6 text-center text-12.5 text-ff-muted">Pick a partner above and their roster opens here beside yours.</p>
         ) : swipe ? (
           // Sideways overscroll stays in the strip, so a swipe past the first roster is never the browser's back.
-          <div ref={strip} className="flex snap-x snap-mandatory items-start overflow-x-auto overflow-y-hidden overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <div ref={strip} className="flex snap-x snap-mandatory items-start overflow-x-auto overflow-y-hidden overscroll-x-contain scrollbar-none [&::-webkit-scrollbar]:hidden">
             {deal.teams.map((t) => (
               <ul key={t} inert={t !== shown} aria-hidden={t !== shown || undefined} className="w-full shrink-0 snap-start snap-always divide-y divide-ff-line">
                 {(rosters[t] ?? [])
@@ -552,7 +552,7 @@ const Hero = ({ side, odds, stale, many, deal, onAsk }: { side: DealSide; odds: 
   return (
     <section aria-label="What it does for you" aria-busy={stale || undefined} className={cx('border px-3.5 pb-3 pt-3 transition-opacity md:px-4', WASH[tone], stale && 'opacity-60')}>
       <div className="flex items-baseline justify-between gap-2">
-        <span className={cx('ff-label !text-current', TEXT[tone])}>{word}</span>
+        <span className={cx('ff-label text-current!', TEXT[tone])}>{word}</span>
         <span className="font-mono text-10.5 text-ff-muted">{side.faab ? 'lineup + FAAB' : 'your lineup'}</span>
       </div>
       <div className="mt-2 flex items-end justify-between gap-3">
@@ -671,7 +671,7 @@ const InlinePicker = ({ team, deal, update, onDone }: { team: number; deal: Deal
 const SideRow = ({ lead, children, where, onRemove, removeLabel, wide }: { lead: ReactNode; children: ReactNode; where?: ReactNode; onRemove?: () => void; removeLabel?: string; /** Needs more room before what trails it fits beside it. */ wide?: boolean }) => (
   // Where it goes wraps under the name when both cannot fit, rather than cut the name short.
   <li className="ff-fade-in flex min-h-12 flex-wrap items-center gap-x-2.5 md:min-h-11">
-    <span className={cx('flex min-w-0 flex-1 items-center gap-2.5', wide ? 'basis-[15.5rem]' : 'basis-[10rem]')}>
+    <span className={cx('flex min-w-0 flex-1 items-center gap-2.5', wide ? 'basis-62' : 'basis-40')}>
       {lead}
       <span className="min-w-0 flex-1">{children}</span>
     </span>
@@ -841,7 +841,7 @@ const SideCard = ({
             {/* A sentence with a blank in it: "Add FAAB $[  ] of $164". */}
             <label className="flex items-center gap-x-1.5 whitespace-nowrap text-13 text-ff-text2">
               <span>Add FAAB</span>
-              <span className="flex h-ctl-sm items-center border border-ff-line2 bg-ff-bg focus-within:outline focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-ff-accent">
+              <span className="flex h-ctl-sm items-center border border-ff-line2 bg-ff-bg focus-within:outline-solid focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-ff-accent">
                 <span aria-hidden className="ps-2 font-mono text-11 text-ff-muted">
                   $
                 </span>
@@ -858,7 +858,7 @@ const SideCard = ({
                     // Its destination passed through, so clearing the field to type a new figure keeps where it goes.
                     update((d) => setDealFaab(d, side.rosterId, n, d.faab.find((x) => x.from === side.rosterId)?.to))
                   }}
-                  className="num h-full w-14 appearance-none bg-transparent px-1 text-16 text-ff-text outline-none placeholder:text-ff-muted [-moz-appearance:textfield] md:w-12 md:text-12.5 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                  className="num h-full w-14 appearance-none bg-transparent px-1 text-16 text-ff-text outline-hidden placeholder:text-ff-muted [-moz-appearance:textfield] md:w-12 md:text-12.5 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
                   aria-label={`${mine ? 'FAAB you add' : `FAAB ${team?.name} adds`}, of $${left} left`}
                 />
               </span>
@@ -1038,7 +1038,7 @@ const Tray = ({ deal, pricing, onReview }: { deal: Deal; pricing: DealPricing; o
         <span className="min-w-0 flex-1 text-12.5 leading-snug text-ff-muted">{deal.teams.length < 2 ? 'Pick a partner to see their roster' : 'Pick players to put in the trade'}</span>
       )}
       {/* A plain button: the tray is the builder's own furniture, not the page's one big action. */}
-      <Button size="lg" onClick={onReview} disabled={!ready} hapticSwitch className="font-medium enabled:border-ff-line2 disabled:!opacity-100 disabled:text-ff-muted">
+      <Button size="lg" onClick={onReview} disabled={!ready} hapticSwitch className="font-medium enabled:border-ff-line2 disabled:opacity-100! disabled:text-ff-muted">
         Review <ChevronIcon dir="right" size={11} />
       </Button>
     </div>
@@ -1124,7 +1124,7 @@ export const BuilderHeader = ({
               title={`Trade ${t.label}: ${t.line}`}
               onClick={() => !t.current && (haptic.tick(), go(t.id))}
               className={cx(
-                'num relative flex h-full w-9 items-center justify-center text-13 [&:not(:first-child)]:border-s [&:not(:first-child)]:border-ff-line md:w-8 md:text-12.5',
+                'num relative flex h-full w-9 items-center justify-center text-13 not-first:border-s not-first:border-ff-line md:w-8 md:text-12.5',
                 t.current ? 'bg-ff-raised font-medium text-ff-text' : 'text-ff-muted hover:bg-ff-raised hover:text-ff-text',
               )}
             >

@@ -77,7 +77,7 @@ const Float = ({ close, onDock, onExpand }: { close: () => void; onDock?: () => 
       aria-labelledby={titleId}
       data-instant={instant}
       // Elevation by layered shadows and a ring, not a frame (styles/fantasy.css, .asgm-float).
-      className="asgm-float fixed end-4 z-[33] flex w-[360px] max-w-[calc(100vw-32px)] flex-col bg-ff-panel lg:w-[400px]"
+      className="asgm-float fixed inset-e-4 z-33 flex w-[360px] max-w-[calc(100vw-32px)] flex-col bg-ff-panel lg:w-[400px]"
       // Never up into the page's 44px title row, where the GM's own button lives.
       // Under 1024px (a tablet, a narrow window) it is narrower and at most about two thirds of the height, so the
       // page it is talking about stays in view above and beside it; a full sheet there would hide the page entirely.
@@ -172,7 +172,7 @@ const Dock = ({
   }, [leaving])
   useEscape(panel, leave)
   return (
-    <aside ref={panel} data-asgm="" aria-labelledby={titleId} data-instant={instant} className="asgm-dock fixed bottom-0 end-0 top-0 z-[32] flex flex-col bg-ff-panel pr-[env(safe-area-inset-right)]">
+    <aside ref={panel} data-asgm="" aria-labelledby={titleId} data-instant={instant} className="asgm-dock fixed bottom-0 inset-e-0 top-0 z-32 flex flex-col bg-ff-panel pr-[env(safe-area-inset-right)]">
       <AsgmChat variant="dock" titleId={titleId} onClose={leave} onDock={onDock} onExpand={onExpand} />
     </aside>
   )
@@ -191,12 +191,12 @@ const PhoneSheet = ({ close, onExpand }: { close: () => void; onExpand: () => vo
       ref={swipe}
       side="bottom"
       fit="square"
-      className="z-[44]"
+      className="z-44"
       onDismissed={close}
       backdropClassName="bg-black/45"
       panelRef={panel}
       panelProps={{ role: 'dialog', 'aria-modal': true, 'aria-labelledby': titleId, tabIndex: -1, ...({ 'data-asgm': '' } as object) }}
-      panelClassName="asgm-sheet flex h-[calc(var(--ff-rd-h)-40px)] w-full flex-col bg-ff-panel outline-none"
+      panelClassName="asgm-sheet flex h-[calc(var(--ff-rd-h)-40px)] w-full flex-col bg-ff-panel outline-hidden"
     >
       <div className="flex h-3 shrink-0 items-end justify-center" aria-hidden>
         <span className="h-1 w-10 bg-ff-line2" />

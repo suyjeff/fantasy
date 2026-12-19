@@ -359,13 +359,13 @@ export const RankAct = ({ recap, box, side, phone, rowH, listRef, onPhase }: { r
         <span
           key={s}
           aria-hidden
-          className={cx('num pointer-events-none absolute start-3 z-10 flex w-6 items-center text-12', s === 0 && crowned ? 'ff-rv-gold font-medium' : s === n - 1 && sch.hasLast && filled.has(s) ? 'text-ff-neg' : 'text-ff-muted')}
+          className={cx('num pointer-events-none absolute inset-s-3 z-10 flex w-6 items-center text-12', s === 0 && crowned ? 'ff-rv-gold font-medium' : s === n - 1 && sch.hasLast && filled.has(s) ? 'text-ff-neg' : 'text-ff-muted')}
           style={{ top: s * rowH, height: rowH }}
         >
           {pad2(s + 1)}
         </span>
       ))}
-      <div aria-hidden className="absolute inset-x-0 -top-6 flex h-5 items-end gap-2.5 px-3 font-mono text-9.5 uppercase tracking-[0.1em] text-ff-muted">
+      <div aria-hidden className="absolute inset-x-0 -top-6 flex h-5 items-end gap-2.5 px-3 font-mono text-9.5 uppercase tracking-widest text-ff-muted">
         <span className="w-6">rk</span>
         <span className="flex-1" />
         <span className="w-11 text-end">vs lw</span>
@@ -374,7 +374,7 @@ export const RankAct = ({ recap, box, side, phone, rowH, listRef, onPhase }: { r
       {side &&
         phase === 'mid' &&
         swaps.map((i) => (
-          <span key={`${pass}-${i}`} aria-hidden className="ff-rv-cmp absolute -end-7 flex w-5 items-center" style={{ top: i * rowH + rowH / 2, height: rowH }}>
+          <span key={`${pass}-${i}`} aria-hidden className="ff-rv-cmp absolute -inset-e-7 flex w-5 items-center" style={{ top: i * rowH + rowH / 2, height: rowH }}>
             <span className="h-full w-2 border-y border-e border-ff-accent" />
             <span className="ms-0.5 font-mono text-10 text-ff-accent">⇅</span>
           </span>
@@ -409,7 +409,7 @@ const Presenter = ({ recap, phase, sch, stacked }: { recap: Recap; phase: RankPh
     const lo = 4
     const hi = n - (sch.hasLast ? 1 : 0)
     return (
-      <div className="ff-rv-swap-in font-mono text-11 uppercase tracking-[0.1em] text-ff-muted">
+      <div className="ff-rv-swap-in font-mono text-11 uppercase tracking-widest text-ff-muted">
         <div className="text-ff-text2">
           Nos. {pad2(lo)}–{pad2(hi)} · sorting the middle
         </div>

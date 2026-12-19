@@ -100,7 +100,7 @@ export const Picker = ({
               autoCorrect="off"
               spellCheck={false}
               enterKeyHint="search"
-              className="h-ctl-lg w-full border border-ff-line2 bg-ff-panel px-2.5 text-16 text-ff-text placeholder:text-ff-muted focus:border-ff-accent/70 focus:outline-none md:text-13 [&::-webkit-search-cancel-button]:hidden"
+              className="h-ctl-lg w-full border border-ff-line2 bg-ff-panel px-2.5 text-16 text-ff-text placeholder:text-ff-muted focus:border-ff-accent/70 focus:outline-hidden md:text-13 [&::-webkit-search-cancel-button]:hidden"
             />
             {!q.trim() && (
               <Segmented<Pool>

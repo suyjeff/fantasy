@@ -163,7 +163,7 @@ export const CompareToggle = ({ deal, tradeId, className, size = 'md' }: { deal:
   const ready = dealActive(deal) && deal.teams.length > 1
   // An empty trade has nothing to put in a column's place.
   const linked = !item && tradeId && ready ? c.linkOf(tradeId) : null
-  const base = cx('transition-colors inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap border px-3 text-12.5', CTL_H[size], 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ff-accent/40', className)
+  const base = cx('transition-colors inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap border px-3 text-12.5', CTL_H[size], 'focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ff-accent/40', className)
   if (item)
     return (
       <button
@@ -172,7 +172,7 @@ export const CompareToggle = ({ deal, tradeId, className, size = 'md' }: { deal:
         aria-label={`Comparing as trade ${cmp.slotLetter(item.slot)}`}
         onClick={() => (feedback.toggle(), c.remove(item.id))}
         title={`In compare as trade ${cmp.slotLetter(item.slot)}. Press to take it out.`}
-        className={cx(base, 'group border-ff-pos/40 bg-ff-pos/[0.08] text-ff-text hover:border-ff-neg/40 hover:bg-ff-neg/[0.06]')}
+        className={cx(base, 'group border-ff-pos/40 bg-ff-pos/8 text-ff-text hover:border-ff-neg/40 hover:bg-ff-neg/6')}
       >
         {/* The same word as the button that put it in, and its box in the same place: filled in the colour of its
             column and ticked, so toggling moves nothing. Under the pointer it is an empty box with a cross, to take
@@ -191,7 +191,7 @@ export const CompareToggle = ({ deal, tradeId, className, size = 'md' }: { deal:
           type="button"
           onClick={() => (feedback.toggle(), c.replace(linked.id, deal))}
           title={`Put this version in place of trade ${cmp.slotLetter(linked.slot)} in compare`}
-          className={cx(base, '!ms-0 border-ff-accent/40 bg-ff-accent/[0.08] text-ff-text hover:bg-ff-accent/[0.14]')}
+          className={cx(base, 'ms-0! border-ff-accent/40 bg-ff-accent/8 text-ff-text hover:bg-ff-accent/[0.14]')}
         >
           <SlotKey slot={linked.slot} />
           Update compare
@@ -203,7 +203,7 @@ export const CompareToggle = ({ deal, tradeId, className, size = 'md' }: { deal:
             onClick={() => (feedback.toggle(), c.add(deal))}
             aria-label="Add this version to compare as a trade of its own"
             title="Add this version as a trade of its own"
-            className={cx(base, CTL_SQ[size], '-ms-px !px-0 border-ff-line2 text-ff-text2 hover:bg-ff-raised hover:text-ff-text')}
+            className={cx(base, CTL_SQ[size], '-ms-px px-0! border-ff-line2 text-ff-text2 hover:bg-ff-raised hover:text-ff-text')}
           >
             <AddIcon size={12} />
             <HapticSwitch />

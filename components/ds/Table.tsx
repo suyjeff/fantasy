@@ -193,22 +193,22 @@ export function Table<T>({
     })
   // With a toggle column first, pinned columns sit just right of it.
   // The expand column is 28px, widened to 40px on phones so the arrow is a thumb's target.
-  const pin = details ? 'start-7 max-md:start-10' : 'start-0'
+  const pin = details ? 'inset-s-7 max-md:inset-s-10' : 'inset-s-0'
   const span = columns.length + (details ? 1 : 0)
   return (
     <div className="relative">
-      {more && <div aria-hidden className="pointer-events-none absolute inset-y-0 end-0 z-30 w-8 bg-gradient-to-l from-ff-panel to-transparent" />}
+      {more && <div aria-hidden className="pointer-events-none absolute inset-y-0 inset-e-0 z-30 w-8 bg-linear-to-l from-ff-panel to-transparent" />}
       <div
         ref={scroller}
         tabIndex={scrolls ? 0 : undefined}
-        className={cx('ff-scroll focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ff-accent', maxHeight ? 'overflow-auto' : 'ff-scroll-x')}
+        className={cx('ff-scroll focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ff-accent', maxHeight ? 'overflow-auto' : 'ff-scroll-x')}
         style={maxHeight ? { maxHeight } : undefined}
       >
         <table className="w-full border-collapse text-13">
           <thead className="sticky top-0 z-10">
             <tr>
               {details && (
-                <th className="sticky start-0 z-20 h-8 w-7 border-b max-md:w-10 border-ff-line bg-ff-panel p-0">
+                <th className="sticky inset-s-0 z-20 h-8 w-7 border-b max-md:w-10 border-ff-line bg-ff-panel p-0">
                   {expandable.length > 0 && (
                     <button
                       type="button"
@@ -240,7 +240,7 @@ export function Table<T>({
                     <button
                       type="button"
                       onClick={() => toggle(c)}
-                      className="-mx-1 inline-flex h-8 select-none items-center whitespace-nowrap px-1 uppercase hover:text-ff-text focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ff-accent"
+                      className="-mx-1 inline-flex h-8 select-none items-center whitespace-nowrap px-1 uppercase hover:text-ff-text focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ff-accent"
                     >
                       {c.label}
                       {sortKey === c.key && <span aria-hidden className="ms-0.5 text-ff-text"><ChevronIcon dir={desc ? 'down' : 'up'} size={10} className="align-[-1px]" /></span>}
@@ -284,14 +284,14 @@ export function Table<T>({
                   // The rule is an inset shadow on the cells, not a border on the row: a collapsed border disappears under pinned cells.
                   'group',
                   !isOpen && '[&>td]:shadow-[inset_0_-1px_0_rgb(var(--ff-line)/0.6)] [&:last-child>td]:shadow-none',
-                  onRowClick && 'cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ff-accent',
+                  onRowClick && 'cursor-pointer focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ff-accent',
                   'hover:bg-ff-raised',
                   // An open row keeps the panel's surface and drops its rule, so the band beneath it reads as part of it.
                   rowClass?.(row),
                 )}
               >
                 {details && (
-                  <td className="sticky start-0 z-[1] w-7 bg-ff-panel p-0 align-middle max-md:w-10 group-hover:bg-ff-raised">
+                  <td className="sticky inset-s-0 z-1 w-7 bg-ff-panel p-0 align-middle max-md:w-10 group-hover:bg-ff-raised">
                     {hasDetail.has(k) && (
                       <button
                         type="button"
@@ -321,7 +321,7 @@ export function Table<T>({
                       'whitespace-nowrap px-1.5 py-1 align-middle first:ps-2.5 last:pe-2.5 sm:px-2 sm:first:ps-3 sm:last:pe-3',
                       align(c),
                       c.align === 'right' && 'num',
-                      c.sticky && cx('sticky z-[1] max-w-[170px] overflow-hidden bg-ff-panel group-hover:bg-ff-raised sm:max-w-[300px]', pin),
+                      c.sticky && cx('sticky z-1 max-w-[170px] overflow-hidden bg-ff-panel group-hover:bg-ff-raised sm:max-w-[300px]', pin),
                         c.hideBelow && HIDE[c.hideBelow],
                       c.className,
                     )}
@@ -337,7 +337,7 @@ export function Table<T>({
                     {/* Pinned to the visible width so it wraps there instead of running under the right edge. The left
                         padding puts the 18px mark and its 12px gap just ahead of the name's text, and never closer than 12px to the edge. */}
                     <div
-                      className="sticky left-0 min-w-0 max-w-[100vw] border-b border-ff-line/60 pb-1.5 [overflow-wrap:anywhere] [tr:last-child_&]:border-b-0"
+                      className="sticky left-0 min-w-0 max-w-[100vw] border-b border-ff-line/60 pb-1.5 wrap-anywhere [tr:last-child_&]:border-b-0"
                       style={{ width: viewW ?? undefined, ['--ff-reason-pl' as string]: textX != null ? `max(12px, ${textX - 30}px)` : undefined }}
                     >
                       {detail}

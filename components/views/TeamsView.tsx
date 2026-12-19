@@ -98,7 +98,7 @@ const TeamPage = ({ data, analysis, rosterId, page, onPage, onTeam }: Omit<Teams
           value={String(rosterId)}
           onChange={(v) => onTeam(Number(v))}
           options={order.map((t) => ({ value: String(t.rosterId), label: t.name, text: t.name, sub: `#${powerById[t.rosterId]?.rank ?? '–'} · ${seasonById[t.rosterId]?.wins ?? 0}-${seasonById[t.rosterId]?.losses ?? 0}` }))}
-          menuClassName="!end-0 !start-auto w-60"
+          menuClassName="inset-e-0! inset-s-auto! w-60"
           renderButton={(cur, open) => (
             <span className="flex h-[calc(var(--ff-ctl-sm)-2px)] w-full items-center gap-1.5 px-2 text-start text-12 text-ff-text hover:bg-ff-raised md:w-[190px]">
               <span className="min-w-0 flex-1 truncate">{cur?.label}</span>

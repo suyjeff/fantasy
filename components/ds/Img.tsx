@@ -23,7 +23,7 @@ export const Img = ({ src, alt, size = 24, fill, bare, edge = true, className, f
   const photo = !bare && edge && !!src && !failed
   return (
     <span
-      className={cx('relative inline-flex shrink-0 items-center justify-center overflow-hidden', !bare && 'bg-ff-sunken text-ff-muted', !bare && !photo && 'ring-1 ring-ff-line', fill && 'size-full [container-type:size]', className)}
+      className={cx('relative inline-flex shrink-0 items-center justify-center overflow-hidden', !bare && 'bg-ff-sunken text-ff-muted', !bare && !photo && 'ring-1 ring-ff-line', fill && 'size-full @container-size', className)}
       style={fill ? undefined : { width: size, height: size }}
     >
       {src && !failed ? (

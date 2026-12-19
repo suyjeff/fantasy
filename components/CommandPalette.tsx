@@ -383,7 +383,7 @@ const CommandPalette = ({
   }
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-start justify-center px-2 pt-[max(12px,10vh)] sm:px-4" role="presentation">
+    <div className="fixed inset-0 z-60 flex items-start justify-center px-2 pt-[max(12px,10vh)] sm:px-4" role="presentation">
       <div className="absolute inset-0 bg-black/40" onClick={onClose} />
       <div
         role="dialog"
@@ -412,7 +412,7 @@ const CommandPalette = ({
             autoCorrect="off"
             enterKeyHint="go"
             spellCheck={false}
-            className="min-w-0 flex-1 bg-transparent text-14 text-ff-text placeholder:text-ff-muted focus:outline-none"
+            className="min-w-0 flex-1 bg-transparent text-14 text-ff-text placeholder:text-ff-muted focus:outline-hidden"
           />
           <kbd className="hidden border border-ff-line px-1.5 py-0.5 font-mono text-10 text-ff-muted sm:inline">esc</kbd>
         </div>
@@ -438,7 +438,7 @@ const CommandPalette = ({
                 >
                   <span className="flex w-5 shrink-0 justify-center">{item.icon ?? <span className="size-1.5 bg-ff-line2" />}</span>
                   <span className="min-w-0 flex-1 truncate">{item.label}</span>
-                  {item.hint && <span className="min-w-0 max-w-[60%] truncate text-11 text-ff-muted">{item.hint}</span>}
+                  {item.hint && <span className="min-w-0 max-w-3/5 truncate text-11 text-ff-muted">{item.hint}</span>}
                   {i === active && (
                     <span aria-hidden className="shrink-0 font-mono text-11 text-ff-accent">
                       ↵

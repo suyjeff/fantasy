@@ -5,7 +5,8 @@ export const shortcutLabel = () => (typeof navigator !== 'undefined' && /Mac|iP(
 
 /**
  * Whether the page is at xl as the `xl:` classes read it: 1280px of page, so a 1680px window while Assistant GM is
- * docked beside it (tailwind.config.js). For a choice made in script that has to agree with what an xl: class shows.
+ * docked beside it (styles/globals.css, the xl variant). For a choice made in script that has to agree with what an
+ * xl: class shows.
  */
 export const useXl = () => {
   const read = () =>

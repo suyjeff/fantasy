@@ -13,7 +13,7 @@ export const NewsBlurb = ({ item, className, lines = 2 }: { item: NewsItem; clas
     <div className={cx('min-w-0', className)}>
       <p className="text-13 font-medium leading-[1.35] text-ff-text">{item.headline}</p>
       {item.body && (
-        <p ref={body} id={bodyId} className={cx('mt-1 text-12.5 leading-[1.5] text-ff-text2', open ? null : lines === 0 ? 'hidden' : 'line-clamp-2')}>
+        <p ref={body} id={bodyId} className={cx('mt-1 text-12.5 leading-normal text-ff-text2', open ? null : lines === 0 ? 'hidden' : 'line-clamp-2')}>
           {item.body}
         </p>
       )}

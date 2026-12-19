@@ -249,7 +249,7 @@ const SlateView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysis:
     if (live && slate.matchups.length)
       return (
         <>
-          <PageHeader title="Gameday" actions={<PtsKey className="hidden sm:inline-flex" />} />
+          <PageHeader title="Gameday" actions={<PtsKey className="max-sm:hidden" />} />
           <div className="ff-page-body ff-stack">
             <MatchupsView />
           </div>

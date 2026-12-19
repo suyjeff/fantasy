@@ -179,7 +179,7 @@ const AccountPane = ({ prefs, update, leagues, leagueId, seasons, onTour, onClos
               onChange={(id) => update({ leagueId: id })}
               options={leagues.map((l) => ({ value: l.id, label: l.name }))}
               className={cx('w-full', CONTROL)}
-              menuClassName="md:!start-auto md:end-0 max-w-[min(360px,calc(100vw-32px))] [&_.whitespace-nowrap]:truncate"
+              menuClassName="md:inset-s-auto! md:inset-e-0 max-w-[min(360px,calc(100vw-32px))] [&_.whitespace-nowrap]:truncate"
             />
           ) : (
             <span className="min-w-0 max-w-[220px] truncate text-13 text-ff-text2">{leagues[0]?.name ?? 'Not loaded'}</span>
@@ -303,7 +303,7 @@ const ForecastPane = ({ prefs, update, horizonWeeks, playoffWeeks }: SettingsPro
           value={prefs.horizon}
           onChange={(h) => update({ horizon: h as HorizonMode })}
           className={cx('w-full', CONTROL)}
-          menuClassName="md:!start-auto md:end-0"
+          menuClassName="md:inset-s-auto! md:inset-e-0"
           options={[
             { value: 'next6', label: '6 weeks', sub: HORIZON_LONG.next6 },
             { value: 'regular', label: 'Season', sub: HORIZON_LONG.regular },
@@ -399,13 +399,13 @@ const TabList = ({ tab, onTab, vertical, idBase }: { tab: SettingsTab; onTab: (t
               onTab(t.key)
             }}
             className={cx(
-              'relative shrink-0 text-start outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ff-accent/40',
+              'relative shrink-0 text-start outline-hidden transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ff-accent/40',
               vertical ? 'flex h-ctl-md items-center px-2 text-13' : 'h-ctl-lg px-3 text-13',
               on ? (vertical ? 'bg-ff-raised font-medium text-ff-text' : 'text-ff-text') : 'text-ff-text2 hover:bg-ff-raised/60 hover:text-ff-text',
             )}
           >
             {t.label}
-            {on && <span aria-hidden className={cx('absolute bg-ff-text', vertical ? 'inset-y-0 start-0 w-0.5' : 'inset-x-3 bottom-0 h-0.5')} />}
+            {on && <span aria-hidden className={cx('absolute bg-ff-text', vertical ? 'inset-y-0 inset-s-0 w-0.5' : 'inset-x-3 bottom-0 h-0.5')} />}
             <HapticSwitch when={!on} />
           </button>
         )
@@ -484,7 +484,7 @@ const Settings = (props: SettingsProps) => {
   const dialog = { role: 'dialog', 'aria-modal': true, 'aria-labelledby': titleId, tabIndex: -1 } as const
   const Pane = PANES[tab]
   const content = (
-    <div ref={body} id={`${idBase}-panel`} role="tabpanel" aria-labelledby={`${idBase}-tab-${tab}`} className={cx('ff-scroll min-h-0 flex-1 overflow-y-auto px-4 pb-8 md:px-6', phone ? 'overscroll-auto' : 'overscroll-contain [scrollbar-gutter:stable]')}>
+    <div ref={body} id={`${idBase}-panel`} role="tabpanel" aria-labelledby={`${idBase}-tab-${tab}`} className={cx('ff-scroll min-h-0 flex-1 overflow-y-auto px-4 pb-8 md:px-6', phone ? 'overscroll-auto' : 'overscroll-contain scrollbar-gutter-stable')}>
       <Pane {...props} />
     </div>
   )
@@ -495,7 +495,7 @@ const Settings = (props: SettingsProps) => {
       <CloseIcon size={14} />
     </IconButton>
   ) : (
-    <button type="button" onClick={() => closeRef.current()} aria-label="Esc, close" className="-me-2 h-ctl-md px-2 font-mono text-11 text-ff-muted hover:bg-ff-raised hover:text-ff-text focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ff-accent">
+    <button type="button" onClick={() => closeRef.current()} aria-label="Esc, close" className="-me-2 h-ctl-md px-2 font-mono text-11 text-ff-muted hover:bg-ff-raised hover:text-ff-text focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ff-accent">
       ESC
     </button>
   )
@@ -506,12 +506,12 @@ const Settings = (props: SettingsProps) => {
         ref={swipe}
         side="bottom"
         fit="square"
-        className="z-[55]"
+        className="z-55"
         onDismissed={onClose}
         backdropClassName="bg-black/45"
         panelRef={panel}
         panelProps={dialog}
-        panelClassName="ff-sq-foot flex h-[calc(var(--ff-rd-h)-env(safe-area-inset-top)-12px)] w-full flex-col border-t border-ff-line2 bg-ff-panel shadow-[0_-8px_40px_rgba(0,0,0,0.35)] outline-none"
+        panelClassName="ff-sq-foot flex h-[calc(var(--ff-rd-h)-env(safe-area-inset-top)-12px)] w-full flex-col border-t border-ff-line2 bg-ff-panel shadow-[0_-8px_40px_rgba(0,0,0,0.35)] outline-hidden"
       >
         <div className="mx-auto mt-2 h-1 w-10 shrink-0 bg-ff-line2" aria-hidden />
         <header className="flex h-11 shrink-0 items-center justify-between gap-3 px-4">
@@ -526,12 +526,12 @@ const Settings = (props: SettingsProps) => {
     )
 
   return (
-    <div ref={root} className="ff-dialog-root fixed inset-0 z-[55] flex items-center justify-center p-6" role="presentation">
+    <div ref={root} className="ff-dialog-root fixed inset-0 z-55 flex items-center justify-center p-6" role="presentation">
       <div aria-hidden className="ff-scrim absolute inset-0 bg-black/45" onClick={() => closeRef.current()} />
       <div
         ref={panel}
         {...dialog}
-        className="ff-dialog relative flex h-[min(620px,100%)] w-full max-w-[880px] flex-col border border-ff-line2 bg-ff-panel shadow-[0_24px_64px_-12px_rgba(0,0,0,0.4)] outline-none"
+        className="ff-dialog relative flex h-[min(620px,100%)] w-full max-w-[880px] flex-col border border-ff-line2 bg-ff-panel shadow-[0_24px_64px_-12px_rgba(0,0,0,0.4)] outline-hidden"
       >
         <header className="flex h-11 shrink-0 items-center justify-between gap-3 border-b border-ff-line ps-4 pe-3">
           <span className="flex min-w-0 items-baseline gap-2.5">

@@ -43,7 +43,7 @@ const Row = ({ p, max, me, opp, now, head }: { p: SlatePlayer; max: number; me: 
           the slate) keeps its mark. */}
       <WeekScore s={w} short state={w.kind !== head} pre={`${fmt(p.low, 0)}–${fmt(p.high, 0)}`} className="text-13" />
       {/* Narrower on a small phone, so the name keeps room beside the score. */}
-      <span className="flex w-[92px] flex-col items-end gap-0.5 max-[399px]:w-16">
+      <span className="flex w-[92px] flex-col items-end gap-0.5 max-[400px]:w-16">
         <RangeBar p={p} max={max} />
         <span className="num text-10.5 text-ff-text2" title={p.realized != null ? "What his game did to his team’s win odds" : "How far his game can move his team’s win odds"}>
           {p.realized != null ? pts(p.realized, true) : `±${pts(p.swing / 2)}`}%
@@ -136,7 +136,7 @@ const GameSheet = ({ gameKey }: { gameKey: string }) => {
 
           <SheetBody>
             {!g.final && forMe ? (
-              <p className="border-t border-ff-line px-4 py-3 text-12.5 leading-[1.5] text-ff-text2">
+              <p className="border-t border-ff-line px-4 py-3 text-12.5 leading-normal text-ff-text2">
                 This game can move your win odds <span className="num text-ff-text">±{pts(forMe.swing / 2)}%</span>.
               </p>
             ) : null}

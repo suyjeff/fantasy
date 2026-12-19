@@ -8,6 +8,6 @@ export const RowCover = ({ label, onClick, pressed }: { label: string; onClick: 
     aria-label={label}
     aria-pressed={pressed}
     onClick={onClick}
-    className="absolute inset-0 cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ff-accent"
+    className="absolute inset-0 cursor-pointer focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ff-accent"
   />
 )

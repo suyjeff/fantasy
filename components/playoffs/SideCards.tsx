@@ -206,7 +206,7 @@ export const SideStack = ({ cards, first }: { cards: StackCard[]; /** The card t
   return (
     // On the sidebar's 12px edge, as the search field above and the foot below; the cards behind step up into the top.
     // A swiped card is clipped at the sidebar's sides; the cards behind rise freely into the padding above.
-    <div className="shrink-0 border-t border-ff-line p-3 [overflow-x:clip]">
+    <div className="shrink-0 border-t border-ff-line p-3 overflow-x-clip">
       <div
         ref={stack}
         role={can ? 'group' : undefined}
@@ -374,7 +374,7 @@ export const PlayoffSideCard = ({ onDismiss, close }: { onDismiss: () => void; c
   }
   const face = (
     <>
-      <span className="relative block truncate pe-6 font-mono text-9.5 uppercase tracking-[0.1em] text-ff-text2">{head}</span>
+      <span className="relative block truncate pe-6 font-mono text-9.5 uppercase tracking-widest text-ff-text2">{head}</span>
       <span className="relative flex min-w-0 items-center gap-2.5">
         {mark}
         <span className="min-w-0 flex-1 truncate text-14 font-medium leading-tight">{main}</span>
@@ -408,7 +408,7 @@ export const PlayoffSideCard = ({ onDismiss, close }: { onDismiss: () => void; c
         aria-label="Hide the playoffs card until there is news"
         title="Hide until there is news"
         // 32px drawn (44 on phones), 40px to the pointer, as the power-rank card's.
-        className="absolute end-0 top-0 z-10 flex size-8 items-center justify-center text-ff-muted transition-colors before:absolute before:-end-1 before:-top-1 before:size-10 hover:text-ff-text focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ff-accent max-md:size-11 max-md:before:hidden"
+        className="absolute inset-e-0 top-0 z-10 flex size-8 items-center justify-center text-ff-muted transition-colors before:absolute before:-inset-e-1 before:-top-1 before:size-10 hover:text-ff-text focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ff-accent max-md:size-11 max-md:before:hidden"
       >
         <CloseIcon size={12} />
       </button>
@@ -463,7 +463,7 @@ export const PlayoffNavFlair = React.memo(function PlayoffNavFlair() {
     <>
       <BracketIcon size={10} className="ff-po-nav" />
       <span className="ms-auto flex items-center gap-1.5">
-        {live && <span aria-hidden className="ff-live-dot !me-0" title="Your game is on" />}
+        {live && <span aria-hidden className="ff-live-dot me-0!" title="Your game is on" />}
         {title != null && (
           <span className="ff-po-nav num font-mono text-10.5" title="Your title odds">
             {odds(title)}

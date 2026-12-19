@@ -299,7 +299,7 @@ export const SlotTable = ({ m, variant = 'full', empty, onPlayer }: { m: SlotSou
           edge(align),
           variant === 'dense' ? 'py-1' : 'py-1.5',
           align === 'right' && 'items-end text-right',
-          w?.kind === 'live' && 'bg-ff-pos/[0.06]',
+          w?.kind === 'live' && 'bg-ff-pos/6',
         )}
       >
         {onPlayer ? (
@@ -319,9 +319,9 @@ export const SlotTable = ({ m, variant = 'full', empty, onPlayer }: { m: SlotSou
             // Under lg, and in a dashboard widget or a sheet at any width, two names share a few hundred pixels: let each
             // take a second line before it is cut.
             variant === 'dense' || variant === 'sheet'
-              ? '[&_.ff-pn-name]:overflow-visible [&_.ff-pn-name]:whitespace-normal [&_.ff-pn-name]:[text-overflow:clip]'
-              : 'max-lg:[&_.ff-pn-name]:overflow-visible max-lg:[&_.ff-pn-name]:whitespace-normal max-lg:[&_.ff-pn-name]:[text-overflow:clip]',
-            !portrait && '[&_.ff-pn-av]:!hidden',
+              ? '[&_.ff-pn-name]:overflow-visible [&_.ff-pn-name]:whitespace-normal [&_.ff-pn-name]:text-clip'
+              : 'max-lg:[&_.ff-pn-name]:overflow-visible max-lg:[&_.ff-pn-name]:whitespace-normal max-lg:[&_.ff-pn-name]:text-clip',
+            !portrait && '[&_.ff-pn-av]:hidden!',
           )}
         />
         {played(id, align)}
@@ -347,7 +347,7 @@ export const SlotTable = ({ m, variant = 'full', empty, onPlayer }: { m: SlotSou
         <li key={i} className="border-b border-ff-line/60 last:border-0">
           <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-stretch">
             <span className="flex min-w-0 items-stretch">{name(r.a, i, 'left')}</span>
-            <span className="relative z-[1] flex flex-col items-center justify-center px-1 py-1.5" title={Math.abs(r.edge) < 0.05 ? `${r.slot}: even` : `${r.slot}: ${r.edge > 0 ? 'left' : 'right'} favored by ${fmt(Math.abs(r.edge))}`}>
+            <span className="relative z-1 flex flex-col items-center justify-center px-1 py-1.5" title={Math.abs(r.edge) < 0.05 ? `${r.slot}: even` : `${r.slot}: ${r.edge > 0 ? 'left' : 'right'} favored by ${fmt(Math.abs(r.edge))}`}>
               <span className="flex w-full items-center">
                 <span className={cx('flex shrink-0 justify-end', scoreW)}>{score(r.a, r.sa, 'right')}</span>
                 <span className={cx('shrink-0 text-center font-mono text-9.5 text-ff-muted', rich && variant === 'full' ? 'w-10' : 'w-8')}>{r.slot}</span>
@@ -393,7 +393,7 @@ export const Benches = ({ m, a, b, inset }: { m: Pick<MatchupRead, 'now'>; a: nu
                 return (
                   <li key={id} className="flex h-8 items-center gap-2 text-12.5">
                     <span className="min-w-0 flex-1">
-                      <PlayerName player={data.players[id]} id={id} size={18} className="max-sm:[&_.ff-pn-av]:!hidden" />
+                      <PlayerName player={data.players[id]} id={id} size={18} className="max-sm:[&_.ff-pn-av]:hidden!" />
                     </span>
                     {w ? <Pts value={w.value} kind={w.kind} quiet={false} className="shrink-0 text-12.5" /> : <span className="shrink-0 font-mono text-10 text-ff-muted">bye</span>}
                   </li>

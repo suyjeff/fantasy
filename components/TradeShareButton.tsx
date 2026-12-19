@@ -32,7 +32,7 @@ export const ShareTradeButton = ({ deal, variant = 'compact', className, label =
         aria-label={label}
         title={ready ? label : 'Add players to share the trade'}
         className={cx(
-          'transition-colors inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap text-ff-text2 hover:bg-ff-raised hover:text-ff-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ff-accent/40 disabled:pointer-events-none disabled:opacity-40',
+          'transition-colors inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap text-ff-text2 hover:bg-ff-raised hover:text-ff-text focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ff-accent/40 disabled:pointer-events-none disabled:opacity-40',
           icon ? 'size-ctl-md' : variant === 'cell' ? 'h-ctl-md min-w-0 flex-1 border border-ff-line text-13' : 'h-ctl-md w-10 border border-ff-line md:w-auto md:px-3 md:text-12.5',
           open && 'bg-ff-raised text-ff-text',
           className,

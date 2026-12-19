@@ -41,7 +41,7 @@ export const PlayoffOddsLink = ({
       }}
       onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && e.stopPropagation()}
       className={cx(
-        'ff-hit relative z-[1] -mx-0.5 inline-block px-0.5 text-inherit underline decoration-ff-line2 decoration-dotted underline-offset-[3px] transition-colors hover:text-ff-accent hover:decoration-ff-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ff-accent',
+        'ff-hit relative z-1 -mx-0.5 inline-block px-0.5 text-inherit underline decoration-ff-line2 decoration-dotted underline-offset-[3px] transition-colors hover:text-ff-accent hover:decoration-ff-accent focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ff-accent',
         className,
       )}
     >

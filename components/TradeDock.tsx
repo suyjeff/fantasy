@@ -190,17 +190,17 @@ const DockHost = ({ state, set, api }: HostProps) => {
           role="region"
           aria-label={minimized.length > 1 ? 'Minimized trades' : 'Minimized trade'}
           className={cx(
-            'fixed z-[31] flex',
+            'fixed z-31 flex',
             // On a phone it floats clear of the screen's foot and sides: iOS Safari paints the strip under its toolbar
             // in the colour of anything fixed against the bottom edge, over the sheets that run there (SwipeSheet). Its
             // bars step out while a sheet holds the page, all but a discard's notice (.tb-dock-phone, fantasy.css).
             phone
               ? 'tb-dock-phone tb-ink bottom-[calc(env(safe-area-inset-bottom)+10px)] left-[max(10px,env(safe-area-inset-left))] right-[max(10px,env(safe-area-inset-right))] flex-col border-x border-b shadow-[0_10px_30px_-6px_rgba(0,0,0,0.55),0_2px_6px_rgba(0,0,0,0.25)]'
-              : 'asgm-clear bottom-4 end-4 max-w-[calc(100vw-32px)] items-end justify-end gap-2',
+              : 'asgm-clear bottom-4 inset-e-4 max-w-[calc(100vw-32px)] items-end justify-end gap-2',
           )}
         >
           {/* One accent rule across the top of the phone's stack, not one per bar. */}
-          {phone && <span aria-hidden className="absolute -inset-x-px -top-px z-[1] h-0.5 bg-[color:var(--ink-accent)]" />}
+          {phone && <span aria-hidden className="absolute -inset-x-px -top-px z-1 h-0.5 bg-(--ink-accent)" />}
           {/* On a phone the build button steps aside while trades are minimized; a button over the stack starts another,
               floating NEW_GAP clear of it so it never reads as part of the card. Its hit area reaches down across the gap
               (44px in all) without growing the button. */}
@@ -208,10 +208,10 @@ const DockHost = ({ state, set, api }: HostProps) => {
             <button
               type="button"
               onClick={() => api.open()}
-              className="tb-new tb-ink tb-ink-btn transition-colors absolute -end-px flex items-center gap-1.5 border px-3 text-12.5 font-medium shadow-[0_10px_30px_-6px_rgba(0,0,0,0.55),0_2px_6px_rgba(0,0,0,0.25)] before:absolute before:inset-x-0 before:top-full before:h-[9px] before:content-['']"
+              className="tb-new tb-ink tb-ink-btn transition-colors absolute -inset-e-px flex items-center gap-1.5 border px-3 text-12.5 font-medium shadow-[0_10px_30px_-6px_rgba(0,0,0,0.55),0_2px_6px_rgba(0,0,0,0.25)] before:absolute before:inset-x-0 before:top-full before:h-[9px] before:content-['']"
               style={{ height: NEW_TAB, bottom: `calc(100% + ${NEW_GAP}px)` }}
             >
-              <span className="text-[color:var(--ink-accent)]">
+              <span className="text-(--ink-accent)">
                 <AddIcon size={11} />
               </span>
               New trade
@@ -244,7 +244,7 @@ const slot = (phone: boolean) =>
       : 'h-[60px] w-[300px] min-w-0 shrink border shadow-[0_10px_30px_-6px_rgba(0,0,0,0.55),0_2px_6px_rgba(0,0,0,0.25)]',
   )
 
-const INK_TONE = (v: number | null) => (v == null ? 'text-[color:var(--ink-muted)]' : v > 0.25 ? 'text-[color:var(--ink-pos)]' : v < -0.25 ? 'text-[color:var(--ink-neg)]' : 'text-[color:var(--ink-text)]')
+const INK_TONE = (v: number | null) => (v == null ? 'text-(--ink-muted)' : v > 0.25 ? 'text-(--ink-pos)' : v < -0.25 ? 'text-(--ink-neg)' : 'text-(--ink-text)')
 
 /**
  * A minimized trade. Shows the deal in a line and your lineup change, reopens on a tap; × discards it (undoable).
@@ -265,23 +265,23 @@ const Minimized = ({ trade, label, phone, onOpen, onClose, autoFocus }: { trade:
   }, [autoFocus])
   return (
     <div className={slot(phone)}>
-      {!phone && <span aria-hidden className="absolute inset-x-0 -top-px h-0.5 bg-[color:var(--ink-accent)]" />}
-      <button ref={open} type="button" onClick={onOpen} className={cx('tb-ink-btn transition-colors flex min-w-0 flex-1 items-center text-start outline-none', phone ? 'gap-2.5 ps-3 pe-2' : 'gap-2.5 ps-2.5 pe-2')} aria-label={`Open ${what}: ${dealSummary(trade.deal, me, name, lineup)}`}>
+      {!phone && <span aria-hidden className="absolute inset-x-0 -top-px h-0.5 bg-(--ink-accent)" />}
+      <button ref={open} type="button" onClick={onOpen} className={cx('tb-ink-btn transition-colors flex min-w-0 flex-1 items-center text-start outline-hidden', phone ? 'gap-2.5 ps-3 pe-2' : 'gap-2.5 ps-2.5 pe-2')} aria-label={`Open ${what}: ${dealSummary(trade.deal, me, name, lineup)}`}>
         {phone ? (
           <>
             {/* Its number where there are several; the trade glyph where there is one. */}
-            <span aria-hidden className="num flex h-6 min-w-6 shrink-0 items-center justify-center border border-[color:var(--ink-line)] px-1 text-11.5 text-[color:var(--ink-accent)]">
+            <span aria-hidden className="num flex h-6 min-w-6 shrink-0 items-center justify-center border border-(--ink-line) px-1 text-11.5 text-(--ink-accent)">
               {label === 'Trade builder' ? <TradeIcon size={12} /> : label.replace('Trade ', '')}
             </span>
             <span className="min-w-0 flex-1 truncate text-13">{line}</span>
           </>
         ) : (
           <>
-            <span aria-hidden className="flex w-5 shrink-0 justify-center text-[color:var(--ink-accent)]">
+            <span aria-hidden className="flex w-5 shrink-0 justify-center text-(--ink-accent)">
               <TradeIcon size={15} />
             </span>
             <span className="min-w-0 flex-1 leading-tight">
-              <span className="block whitespace-nowrap font-mono text-10.5 uppercase tracking-[0.08em] text-[color:var(--ink-muted)]">{label}</span>
+              <span className="block whitespace-nowrap font-mono text-10.5 uppercase tracking-[0.08em] text-(--ink-muted)">{label}</span>
               <span className="mt-0.5 block truncate text-13">{line}</span>
             </span>
           </>
@@ -290,12 +290,12 @@ const Minimized = ({ trade, label, phone, onOpen, onClose, autoFocus }: { trade:
           (phone ? (
             <span className={cx('num shrink-0 text-end text-13.5 font-medium', INK_TONE(lineup))}>
               {fmtSigned(lineup, 1)}
-              <span className="ms-0.5 font-mono text-9.5 font-normal text-[color:var(--ink-muted)]">/wk</span>
+              <span className="ms-0.5 font-mono text-9.5 font-normal text-(--ink-muted)">/wk</span>
             </span>
           ) : (
             <span className={cx('num shrink-0 text-end text-15 font-medium leading-none', INK_TONE(lineup))}>
               {fmtSigned(lineup, 1)}
-              <span className="block pt-0.5 font-mono text-9.5 font-normal text-[color:var(--ink-muted)]">/wk</span>
+              <span className="block pt-0.5 font-mono text-9.5 font-normal text-(--ink-muted)">/wk</span>
             </span>
           ))}
       </button>
@@ -304,7 +304,7 @@ const Minimized = ({ trade, label, phone, onOpen, onClose, autoFocus }: { trade:
         onClick={() => (feedback.warn(), onClose())}
         aria-label={`Discard ${what}`}
         title="Discard the trade (you can undo)"
-        className="tb-ink-btn transition-colors flex w-11 shrink-0 items-center justify-center border-s border-[color:var(--ink-line)] text-[color:var(--ink-muted)] hover:text-[color:var(--ink-neg)]"
+        className="tb-ink-btn transition-colors flex w-11 shrink-0 items-center justify-center border-s border-(--ink-line) text-(--ink-muted) hover:text-(--ink-neg)"
       >
         <Glyph d={CLOSE} />
         <HapticSwitch />
@@ -349,13 +349,13 @@ const Discarded = ({ text, line, phone, onUndo, onDismiss }: { text: string; lin
     >
       <p className={cx('flex min-w-0 flex-1 justify-center ps-3 leading-tight', phone ? 'items-center gap-1.5 whitespace-nowrap' : 'flex-col')}>
         <span className="shrink-0 text-13 font-medium">{text}</span>
-        <span className="truncate font-mono text-10.5 text-[color:var(--ink-muted)]">{line}</span>
+        <span className="truncate font-mono text-10.5 text-(--ink-muted)">{line}</span>
       </p>
-      <button ref={undoRef} type="button" onClick={() => (feedback.undo(), onUndo())} className="tb-ink-btn transition-colors shrink-0 px-4 text-13.5 font-medium text-[color:var(--ink-accent)]">
+      <button ref={undoRef} type="button" onClick={() => (feedback.undo(), onUndo())} className="tb-ink-btn transition-colors shrink-0 px-4 text-13.5 font-medium text-(--ink-accent)">
         Undo
         <HapticSwitch />
       </button>
-      <button type="button" onClick={onDismiss} aria-label="Dismiss" title="Dismiss" className="tb-ink-btn transition-colors flex w-11 shrink-0 items-center justify-center border-s border-[color:var(--ink-line)] text-[color:var(--ink-muted)]">
+      <button type="button" onClick={onDismiss} aria-label="Dismiss" title="Dismiss" className="tb-ink-btn transition-colors flex w-11 shrink-0 items-center justify-center border-s border-(--ink-line) text-(--ink-muted)">
         <Glyph d={CLOSE} />
       </button>
     </div>

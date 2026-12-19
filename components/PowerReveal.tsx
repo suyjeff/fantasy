@@ -52,7 +52,7 @@ const Pipeline = ({ step }: { step: number }) => {
               <span key={s} className={cx('h-1.5 w-4 transition-colors', i < step ? 'bg-ff-text2/60' : i === step ? 'bg-ff-accent' : 'bg-ff-line2')} />
             ))}
           </span>
-          <span className="min-w-0 truncate font-mono text-10.5 uppercase tracking-[0.1em] text-ff-text2">
+          <span className="min-w-0 truncate font-mono text-10.5 uppercase tracking-widest text-ff-text2">
             <span className="sr-only">
               Step {step + 1} of {STEPS.length}:{' '}
             </span>
@@ -66,7 +66,7 @@ const Pipeline = ({ step }: { step: number }) => {
               {i > 0 && <span aria-hidden className={cx('h-px w-6 shrink-0 transition-colors', i <= step ? 'bg-ff-accent' : 'bg-ff-line2')} />}
               <span
                 className={cx(
-                  'border px-1.5 font-mono text-10 uppercase leading-18 tracking-[0.1em] transition-colors',
+                  'border px-1.5 font-mono text-10 uppercase leading-18 tracking-widest transition-colors',
                   i === step ? 'border-ff-accent bg-ff-accent/10 text-ff-accent' : i < step ? 'border-ff-line2 text-ff-text2' : 'border-ff-line text-ff-muted/70',
                 )}
               >
@@ -291,7 +291,7 @@ export const PowerReveal = ({ source, run, asked = false, onClose }: { source: R
     <header className="relative flex h-11 shrink-0 items-center gap-2.5 border-b border-ff-line ps-3 pe-1.5">
       <span aria-hidden className="absolute inset-x-0 top-0 h-0.5" style={{ background: 'linear-gradient(90deg, var(--ff-rv-a), var(--ff-rv-b))' }} />
       <Crown size={18} />
-      <h2 id="ff-reveal-title" className="ff-label shrink-0 whitespace-nowrap !text-ff-text">
+      <h2 id="ff-reveal-title" className="ff-label shrink-0 whitespace-nowrap text-ff-text!">
         Power rank
       </h2>
       <span className="num shrink-0 whitespace-nowrap text-11 text-ff-muted">wk {recap.week}</span>
@@ -310,9 +310,9 @@ export const PowerReveal = ({ source, run, asked = false, onClose }: { source: R
         <>
           {/* On a single-column layout the share sits here; on a wide screen it heads the ranking column. */}
           {stack && <ShareButton recap={recap} icon />}
-          <button type="button" onClick={replay} className="inline-flex h-ctl-md shrink-0 items-center justify-center gap-1.5 whitespace-nowrap px-2.5 font-mono text-11 uppercase tracking-[0.08em] text-ff-text2 hover:bg-ff-raised hover:text-ff-text max-[399px]:w-10 max-[399px]:px-0" title="Play the reveal again" aria-label="Replay">
+          <button type="button" onClick={replay} className="inline-flex h-ctl-md shrink-0 items-center justify-center gap-1.5 whitespace-nowrap px-2.5 font-mono text-11 uppercase tracking-[0.08em] text-ff-text2 hover:bg-ff-raised hover:text-ff-text max-[400px]:w-10 max-[400px]:px-0" title="Play the reveal again" aria-label="Replay">
             <ReloadIcon size={13} />
-            <span className="max-[399px]:sr-only">Replay</span>
+            <span className="max-[400px]:sr-only">Replay</span>
           </button>
         </>
       )}
@@ -379,12 +379,12 @@ export const PowerReveal = ({ source, run, asked = false, onClose }: { source: R
         ref={swipe}
         side="bottom"
         fit="square"
-        className="z-[70]"
+        className="z-70"
         onDismissed={onClose}
         backdropClassName="bg-black/60"
         panelRef={panel}
         panelProps={dialog}
-        panelClassName="ff-sq-foot flex h-[calc(var(--ff-rd-h)-env(safe-area-inset-top)-10px)] w-full flex-col border-t border-ff-line2 bg-ff-panel shadow-[0_-8px_40px_rgba(0,0,0,0.35)] outline-none"
+        panelClassName="ff-sq-foot flex h-[calc(var(--ff-rd-h)-env(safe-area-inset-top)-10px)] w-full flex-col border-t border-ff-line2 bg-ff-panel shadow-[0_-8px_40px_rgba(0,0,0,0.35)] outline-hidden"
       >
         {/* Clear of the header's colour rule under it, so the handle reads as the sheet's, not the rule's. */}
         <div className="mx-auto mb-1.5 mt-2 h-1 w-10 shrink-0 bg-ff-line2" aria-hidden />
@@ -396,7 +396,7 @@ export const PowerReveal = ({ source, run, asked = false, onClose }: { source: R
     // A short window (a phone on its side) gives the frame the whole screen, safe areas aside.
     <div
       ref={root}
-      className="ff-rv-root fixed inset-0 z-[70] flex items-center justify-center p-6 [@media(max-height:560px)]:pb-[env(safe-area-inset-bottom)] [@media(max-height:560px)]:pl-[env(safe-area-inset-left)] [@media(max-height:560px)]:pr-[env(safe-area-inset-right)] [@media(max-height:560px)]:pt-[env(safe-area-inset-top)]"
+      className="ff-rv-root fixed inset-0 z-70 flex items-center justify-center p-6 [@media(max-height:560px)]:pb-[env(safe-area-inset-bottom)] [@media(max-height:560px)]:pl-[env(safe-area-inset-left)] [@media(max-height:560px)]:pr-[env(safe-area-inset-right)] [@media(max-height:560px)]:pt-[env(safe-area-inset-top)]"
       role="presentation"
     >
       {/* Shade only, no backdrop blur: blurring the page under a moving frame costs every frame on a weak GPU. */}
@@ -404,7 +404,7 @@ export const PowerReveal = ({ source, run, asked = false, onClose }: { source: R
       <div
         ref={panel}
         {...dialog}
-        className="ff-rv-frame relative flex h-[min(820px,calc(100dvh-48px))] w-[min(1140px,100%)] flex-col border border-ff-line2 bg-ff-panel shadow-[0_32px_80px_-24px_rgb(0_0_0/0.6)] outline-none [@media(max-height:560px)]:h-full"
+        className="ff-rv-frame relative flex h-[min(820px,calc(100dvh-48px))] w-[min(1140px,100%)] flex-col border border-ff-line2 bg-ff-panel shadow-[0_32px_80px_-24px_rgb(0_0_0/0.6)] outline-hidden [@media(max-height:560px)]:h-full"
       >
         {body}
       </div>

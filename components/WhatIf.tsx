@@ -37,8 +37,8 @@ const GameRow = ({ g, pA, lever, me, locked, onPick, label }: { g: Game; pA: num
         title={`${t?.name ?? 'Team'} beats ${other?.name ?? 'team'}`}
         onClick={() => onPick(g, id)}
         className={cx(
-          'transition-colors flex min-h-11 min-w-0 flex-1 items-center gap-2 border px-2 py-1.5 text-start focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ff-accent',
-          align === 'right' && 'flex-row-reverse text-end',
+          'transition-colors flex min-h-11 min-w-0 flex-1 items-center gap-2 border px-2 py-1.5 focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ff-accent',
+          align === 'right' ? 'flex-row-reverse text-end' : 'text-start',
           on ? 'border-ff-accent bg-ff-accent/10' : off ? 'border-dashed border-ff-line bg-ff-sunken/50 [&_.truncate]:text-ff-text2' : 'border-ff-line bg-ff-panel hover:border-ff-line2 hover:bg-ff-raised/50',
         )}
       >
@@ -202,7 +202,7 @@ const WhatIf = ({
       }
     >
       {/* Sticky on phones, so the odds stay in view down the games. */}
-      <div className="border-b border-ff-line bg-ff-panel px-3 py-2 max-md:sticky max-md:top-[var(--ff-top)] max-md:z-10">
+      <div className="border-b border-ff-line bg-ff-panel px-3 py-2 max-md:sticky max-md:top-(--ff-top) max-md:z-10">
         {before && after ? (
           <div className="flex min-h-10 flex-wrap items-center gap-x-3 gap-y-1">
             <span className="ff-label">Playoff odds</span>
@@ -373,14 +373,14 @@ const WhatIf = ({
                   aria-expanded={open}
                   aria-controls={open ? `wi-week-${w}` : undefined}
                   onClick={() => setOpenWeeks((o) => ({ ...o, [w]: !open }))}
-                  className="flex min-h-11 w-full items-center gap-2 px-3 text-start hover:bg-ff-raised/50 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ff-accent"
+                  className="flex min-h-11 w-full items-center gap-2 px-3 text-start hover:bg-ff-raised/50 focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ff-accent"
                 >
                   <span className="text-12.5 font-medium text-ff-text">Week {w}</span>
                   <span className="text-11.5 text-ff-muted">
                     {games.length} {games.length === 1 ? 'game' : 'games'}
                     {picked ? `, ${picked} picked` : ''}
                   </span>
-                  <ChevronIcon className={cx('ff-turn ms-auto text-ff-muted', open && '[rotate:180deg]')} />
+                  <ChevronIcon className={cx('ff-turn ms-auto text-ff-muted', open && 'rotate-180')} />
                 </button>
               </h3>
               {open && (

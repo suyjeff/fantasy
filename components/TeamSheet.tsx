@@ -151,7 +151,7 @@ const TeamSheet = ({ rosterId }: { rosterId: number }) => {
           {/* The way through to the full page, said with the team's name: full width on a phone, as the player sheet's
               action is, at the right from md. */}
           <SheetFooter className="flex items-center justify-end">
-            <Button variant="primary" onClick={open} title="Every panel for this team, under Teams" className="min-w-0 gap-2 max-md:w-full max-md:!justify-between md:max-w-[360px]">
+            <Button variant="primary" onClick={open} title="Every panel for this team, under Teams" className="min-w-0 gap-2 max-md:w-full max-md:justify-between! md:max-w-[360px]">
               <span className="min-w-0 truncate">
                 Open <span className="font-medium">{possessive(team.name)}</span> team page
               </span>
