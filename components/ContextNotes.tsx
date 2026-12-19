@@ -1,7 +1,7 @@
 import React from 'react'
 import { lastName } from '../lib/names'
 import { pronouns } from '../lib/pronoun'
-import { BASE_AVAILABILITY, type ContextNote, type PlayerContext } from '../lib/context'
+import { BASE_AVAILABILITY, spanText, type ContextNote, type PlayerContext } from '../lib/context'
 import type { PlayerMap } from '../lib/types'
 import { cx, pct, type Reason } from './ds'
 
@@ -36,7 +36,7 @@ export const describeNote = (note: ContextNote, players: PlayerMap): { tone: Ton
       return {
         tone: 'bad',
         label: `played ${note.played} of ${note.games}`,
-        title: `Played ${note.played} of his team's last ${note.games}. We expect him in ${pct(note.rate)} of games ahead; an avg starter plays ${Math.round(BASE_AVAILABILITY * 100)}%.`,
+        title: `Played ${note.played} of ${note.games} ${spanText(note.span)}. We expect him in ${pct(note.rate)} of games ahead; an avg starter plays ${Math.round(BASE_AVAILABILITY * 100)}%.`,
       }
     case 'bump': {
       const who = note.from.map((id) => last(players[id]?.name, id)).join(', ')
@@ -112,7 +112,7 @@ export const explainNote = (note: ContextNote, players: PlayerMap): { tone: Tone
         text: `${pct(note.play)} to play in wk ${note.week}`,
       }
     case 'history':
-      return { tone: 'bad', label: 'Misses games', text: `Played ${note.played} of his team's last ${note.games}` }
+      return { tone: 'bad', label: 'Misses games', text: `Played ${note.played} of ${note.games} ${spanText(note.span)}` }
     case 'bump':
       return { tone: 'good', label: `More work with ${who(note.from)} out`, text: `About +${note.pts.toFixed(1)} pts a week while ${note.from.length > 1 ? 'they miss' : `${pronouns(players[note.from[0]]?.pos).he} misses`} games` }
     case 'temporary':

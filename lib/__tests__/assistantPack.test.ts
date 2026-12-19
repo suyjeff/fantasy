@@ -291,3 +291,20 @@ describe('instant lookups answer only pure lookups', () => {
     expect(packText('brief', [{ label: 'x', tool: 'evaluate_trade', text: "Call for Pocket Passers: don't make this trade." }])).not.toMatch(hint)
   })
 })
+
+describe('the start-or-sit page', () => {
+  const me = lg.myRosterId!
+  const ids = lg.analysis.teamById[me].players.slice(0, 2)
+  const context: AsgmContext = { view: 'startsit/players', label: 'Start or sit', focus: { kind: 'startsit', week: lg.data.horizon[0]?.week ?? 1, options: ids.map((id) => [id]), label: 'Start or sit' } }
+  it('reads its players exactly, as context from the screen rather than a lead card', () => {
+    const runs = planPreRuns(lg, 'what do you think?', context)
+    const ss = runs.find((r) => r.tool === 'start_sit')
+    expect(ss?.screen).toBe(true)
+    expect(ss?.args.players).toEqual(names(ids))
+  })
+  it('lets the question come first', () => {
+    const runs = planPreRuns(lg, 'which team needs a WR most', context)
+    expect(runs[0].tool).not.toBe('start_sit')
+    expect(runs.filter((r) => r.tool === 'start_sit').every((r) => r.screen)).toBe(true)
+  })
+})

@@ -24,7 +24,7 @@
 const { launch, context, out, base } = require('./har.cjs')
 const OUT = out('heights')
 const WIDTHS = (process.env.W || '320,390,430,1280').split(',').map(Number)
-const ROUTES = ['dash', 'slate', 'trades', 'me', 'waivers', 'teams', 'teams/1', 'playoffs', 'players', 'monke', 'model', 'gm']
+const ROUTES = ['dash', 'slate', 'trades', 'me', 'waivers', 'startsit', 'teams', 'teams/1', 'playoffs', 'players', 'monke', 'model', 'gm']
 const ONLY = process.env.ONLY ? process.env.ONLY.split(',') : null
 const STATES = (process.env.STATES || 'routes,sheets').split(',')
 const SHOTS = !!process.env.SHOTS
@@ -252,6 +252,14 @@ function measure(scopeSel) {
           await run('dash+widget-menu', '[role=menu]')
           await p.keyboard.press('Escape')
         } else console.log(`${width} no widget menu toggle`)
+      }
+      // Start or sit: the player picker, and the full comparison of four.
+      if (want('startsit') || want('picker')) {
+        await go(p, 'startsit/players')
+        await p.evaluate(() => [...document.querySelectorAll('main button')].find((x) => /^Add a/.test(x.textContent.trim()))?.click())
+        await p.waitForTimeout(1500)
+        await run('startsit-picker', '[role=dialog][aria-modal=true]')
+        await p.keyboard.press('Escape')
       }
       // Player sheet.
       if (want('players') || want('playersheet')) {

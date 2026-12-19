@@ -104,6 +104,7 @@ const OUTLINE: Record<SectionKey, Outline> = {
   trades: {},
   me: {},
   waivers: {},
+  startsit: {},
   teams: {},
   playoffs: {}, // and a row in playoff weeks: outlineOf
   players: { tabs: false },
@@ -128,6 +129,7 @@ const PlayersView = lazy(() => import('../components/views/PlayersView'), OUTLIN
 const PowerView = lazy(() => import('../components/views/PowerView'))
 const TeamsView = lazy(() => import('../components/views/TeamsView'))
 const WaiversView = lazy(() => import('../components/views/WaiversView'))
+const StartSitView = lazy(() => import('../components/views/StartSitView'))
 const TradesView = lazy(() => import('../components/views/TradesView'))
 const AsgmPage = lazy(() => import('../components/assistant/AsgmPage'), OUTLINE.gm)
 const loadPalette = retryOnce(() => import('../components/CommandPalette'))
@@ -774,6 +776,7 @@ const FantasyPage = () => {
           {section === 'dash' && <Dashboard />}
           {section === 'trades' && <TradesView data={data} analysis={analysis} sub={route.sub} onSub={route.setSub} view={prefs.tradeView} onView={on.tradeView} />}
           {section === 'waivers' && <WaiversView data={data} analysis={analysis} sub={route.sub} onSub={route.setSub} />}
+          {section === 'startsit' && <StartSitView sub={route.sub} onSub={route.setSub} />}
           {section === 'me' && <MeView data={data} analysis={analysis} sub={route.sub} onSub={route.setSub} onTeam={on.team} />}
           {section === 'teams' &&
             (isTeam(route.sub) ? (

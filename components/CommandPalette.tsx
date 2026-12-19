@@ -66,6 +66,10 @@ const TABS: Partial<Record<SectionKey, [string, string][]>> = {
     ['seeds', 'Every seed'],
     ['history', 'Champions'],
   ],
+  startsit: [
+    ['players', 'Head to head'],
+    ['combos', 'Combos'],
+  ],
   players: [
     ['ahead', 'Rest of season'],
     ['todate', 'Season to date'],
@@ -100,6 +104,7 @@ const SECTION_WORDS: Partial<Record<SectionKey, string>> = {
   playoffs: 'playoff odds race seeds bracket title toilet bowl champion',
   monke: 'monke model engine forecast backtest',
   model: 'tuning settings weights',
+  startsit: 'start sit bench who to start lineup decision compare players flex',
 }
 /** The same for a tab, where its label alone misses a common word for it. */
 const TAB_WORDS: Record<string, string> = { 'playoffs/race': 'playoff odds', 'teams/rankings': 'rankings', 'slate/matchups': 'scoreboard' }

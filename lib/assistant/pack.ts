@@ -220,6 +220,8 @@ export const planPreRuns = (lg: AsgmLeague, text: string, context: AsgmContext |
     if (f.kind === 'matchup') add('matchup', { team: teamName(lg, f.rosterIds[0]), week: f.week }, undefined, true)
     if (f.kind === 'waivers') add('waivers', {}, undefined, true)
     if (f.kind === 'team') add('team', { team: teamName(lg, f.rosterId) }, undefined, true)
+    // The start-or-sit page names its players exactly: no reading of names needed.
+    if (f.kind === 'startsit') add('start_sit', { players: [...new Set(f.options.flat())].slice(0, 6).map((id) => nameOf(lg, id)), week: f.week }, undefined, true)
   }
   if (!runs.length && r.intents.includes('general')) {
     const view = context?.view ?? ''

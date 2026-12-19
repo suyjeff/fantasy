@@ -188,6 +188,27 @@ const Waivers = () => (
   </Frame>
 )
 
+const StartSit = () => (
+  <Frame title="Two players' simulated weeks on one axis, and the call">
+    <path d="M40 132H300" className="wire draw" pathLength={1} style={d(0)} />
+    {[0, 1].map((i) => {
+      const y = 42 + i * 46
+      return (
+        <g key={i}>
+          <Label x={40} y={y - 8} at={i * 120}>
+            {i ? 'PLAYER B' : 'PLAYER A'}
+          </Label>
+          <path d={`M${[60, 84][i]} ${y + 6}H${[260, 236][i]}`} className={i ? 'wire draw' : 'wire hot draw'} pathLength={1} style={d(200 + i * 120)} />
+          <Bar x={[110, 120][i]} y={y + 1} w={[92, 66][i]} h={10} tone={i ? 'dim' : undefined} at={400 + i * 120} />
+        </g>
+      )
+    })}
+    <Box x={348} y={40} w={104} h={44} label="START A" sub="wins 58% of wks" hot at={900} />
+    <Wire path="M260 48H300V62H348" hot at={1000} flow />
+    <Box x={348} y={100} w={104} h={36} label="CLOSE: WHY" at={1100} />
+  </Frame>
+)
+
 const Power = () => (
   <Frame title="Teams ranked by rating, with playoff odds">
     {[0, 1, 2, 3, 4, 5].map((i) => (
@@ -310,6 +331,7 @@ export const DIAGRAMS = {
   trades: Trades,
   me: Team,
   waivers: Waivers,
+  startsit: StartSit,
   teams: Power,
   playoffs: Playoffs,
   players: Players,

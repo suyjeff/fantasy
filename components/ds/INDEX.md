@@ -4,7 +4,7 @@ Every primitive the app builds its screens from. Import from the folder, `compon
 
 ## Controls
 
-- Button: runs an action, in five looks (outline, ghost, primary, soft, aqua) on the control-height scale. `components/ds/Button`
+- Button: runs an action, in six looks (outline, ghost, primary, soft, aqua, aqua-soft) on the control-height scale. `components/ds/Button`
 - IconButton: a square button holding one icon (close, minimize, remove), named by its `label`. `components/ds/IconButton`
 - TextButton: a button that reads as a link, set in running text or at the end of a row. `components/ds/TextButton`
 - Fab: the phone's floating action button, clear of the screen's foot. `components/ds/Fab`

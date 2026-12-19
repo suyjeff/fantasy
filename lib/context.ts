@@ -88,13 +88,35 @@ export type SeasonGames = {
   teamGames: number
 }
 
+/** The window a games-played count covers, for saying it in words. */
+export type RecentSpan = 'season' | 'since-last' | 'last-season'
+
 export type Availability = {
   /** Long-run probability of suiting up for a given team game. */
   rate: number
   /** Games he was on a roster for, in the seasons counted. */
   games: number
   played: number
+  /**
+   * The same count over the window a person reads as recent: this season alone once his team has played
+   * RECENT_MIN_GAMES, this season and last before that, last season in the preseason. The rate keeps the long
+   * history (it predicts better); what is shown and what raises a note is this.
+   */
+  recent?: { played: number; games: number; span: RecentSpan }
 }
+
+/** Team games this season before it stands alone as the recent window; before then last season is added. */
+export const RECENT_MIN_GAMES = 4
+
+/** A recent window as words: "this season", "since last season", "last season". */
+export const spanText = (span: RecentSpan) => (span === 'season' ? 'this season' : span === 'since-last' ? 'since last season' : 'last season')
+
+/**
+ * Whether a recent games-played count earns an injury-history note: at least two games missed and under 80%
+ * of his team's games, over enough games to mean something (a full season, or this season once it stands alone).
+ */
+export const missesGames = (r: { played: number; games: number } | undefined): r is { played: number; games: number } =>
+  !!r && r.games >= RECENT_MIN_GAMES && r.games - r.played >= 2 && r.played / r.games < 0.8
 
 /**
  * Shrunk games-played rate. A whole season at zero counts when the player was
@@ -114,6 +136,7 @@ export const availabilityRates = (
     if (!SKILL_POSITIONS.includes(p.pos as (typeof SKILL_POSITIONS)[number])) continue
     let games = 0
     let played = 0
+    let lastSeason: { played: number; games: number } | null = null
     for (const s of seasons) {
       const yearsAgo = currentSeason - s.season
       const gp = s.gp[id] ?? 0
@@ -121,16 +144,29 @@ export const availabilityRates = (
       if (!inLeague) continue
       games += s.teamGames
       played += Math.min(gp, s.teamGames)
+      if (yearsAgo === 1) lastSeason = { played: Math.min(gp, s.teamGames), games: s.teamGames }
     }
+    let now: { played: number; games: number } | null = null
     if (current && p.team) {
       const teamGames = current.teamGames[p.team] ?? 0
       if (teamGames > 0) {
-        games += teamGames
-        played += Math.min(current.gp[id] ?? 0, teamGames)
+        now = { played: Math.min(current.gp[id] ?? 0, teamGames), games: teamGames }
+        games += now.games
+        played += now.played
       }
     }
+    const recent: Availability['recent'] =
+      now && now.games >= RECENT_MIN_GAMES
+        ? { ...now, span: 'season' }
+        : now && lastSeason
+          ? { played: now.played + lastSeason.played, games: now.games + lastSeason.games, span: 'since-last' }
+          : now
+            ? { ...now, span: 'season' }
+            : lastSeason
+              ? { ...lastSeason, span: 'last-season' }
+              : undefined
     const k = AVAILABILITY_PRIOR_GAMES
-    out[id] = { rate: round2((played + k * BASE_AVAILABILITY) / (games + k)), games, played }
+    out[id] = { rate: round2((played + k * BASE_AVAILABILITY) / (games + k)), games, played, ...(recent ? { recent } : {}) }
   }
   return out
 }
@@ -246,7 +282,7 @@ export const usageFromStats = (weeks: { week: number; stats: Record<string, Stat
 
 export type ContextNote =
   | { kind: 'status'; status: string; week: number; play: number }
-  | { kind: 'history'; played: number; games: number; rate: number }
+  | { kind: 'history'; played: number; games: number; span: RecentSpan; rate: number }
   | { kind: 'bump'; from: string[]; pts: number }
   | { kind: 'temporary'; weeks: number[]; behind: string[]; during: number; after: number }
   | { kind: 'returns'; week: number | null }
@@ -430,7 +466,9 @@ export const adjustHorizon = (input: AdjustInput): { horizon: Horizon; context: 
     const notes: ContextNote[] = []
     if (statusNote[id]) notes.push(statusNote[id])
     const av = availability[id] ?? null
-    if (av && av.games >= 17 && av.played / av.games < 0.8) notes.push({ kind: 'history', played: av.played, games: av.games, rate: av.rate })
+    // The note reads off the recent window, not the long history behind the rate: three seasons back is a
+    // preseason question, and a player healthy all this season should not carry a note for 2024.
+    if (missesGames(av?.recent)) notes.push({ kind: 'history', played: av!.recent!.played, games: av!.recent!.games, span: av!.recent!.span, rate: av!.rate })
     if (gainedBy[id] && gainedBy[id] / totalWeight >= 0.5) {
       // Name only the absences doing the work, not every deep reserve whose
       // sliver of expected missed time rounds into the total.

@@ -9,7 +9,7 @@ const LABEL = process.env.LABEL || 'before'
 const OUT = out(`cls/${LABEL}`)
 fs.mkdirSync(OUT, { recursive: true })
 const WIDTHS = (process.env.W || '390,1280').split(',').map(Number)
-const ROUTES = ['dash', 'slate', 'trades', 'me', 'waivers', 'teams', 'teams/1', 'playoffs', 'players', 'monke', 'model', 'gm']
+const ROUTES = ['dash', 'slate', 'trades', 'me', 'waivers', 'startsit', 'teams', 'teams/1', 'playoffs', 'players', 'monke', 'model', 'gm']
 const ONLY = process.env.ONLY ? process.env.ONLY.split(',') : null
 const FLOWS = process.env.FLOWS !== '0'
 const DATA_DELAY = 700

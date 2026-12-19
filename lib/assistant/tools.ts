@@ -16,6 +16,7 @@ import { scoutTeam } from '../scout'
 import { formFactors } from '../momentum'
 import { runSim } from '../simRunner'
 import { describeStanding } from '../currency'
+import { spanText } from '../context'
 import { pairSwaps } from '../swaps'
 import { applyTrade, findTargets, findTrades, scoreTrade, scoreTrades, DEFAULT_TRADE_CONFIG, SUGGESTED_TRADE_CONFIG, type TradeIdea, type TradeTarget } from '../trades'
 import { packageGives } from '../tradeFor'
@@ -619,7 +620,7 @@ const playerTool: ToolDef = {
       if (n.kind === 'bump') out.push(`Role bump: +${r1(n.pts)} pts/wk from absences of ${n.from.map((x) => lname(lg, x)).join(', ')}.`)
       if (n.kind === 'temporary') out.push(`Temporary role: ${r1(n.during)}/wk while ${n.behind.map((x) => lname(lg, x)).join(', ')} out (weeks ${weeksText(n.weeks)}), ${r1(n.after)} after.`)
       if (n.kind === 'returns') out.push(n.week ? `Projected back week ${n.week}.` : 'Not projected to play again in the horizon.')
-      if (n.kind === 'history') out.push(`Injury history: played ${n.played} of ${n.games} games.`)
+      if (n.kind === 'history') out.push(`Injury history: played ${n.played} of ${n.games} games ${spanText(n.span)}.`)
       if (n.kind === 'playoffs') out.push(`Playoff weeks ${weeksText(n.weeks)}: projections ${signed(n.vsNormal * 100, 0)}% vs his normal.`)
     }
     if (data.horizon.length && data.schedule) out.push(`Schedule (${SCHEDULE_KEY}): ${scheduleLine(lg, id, data.horizon.map((h) => h.week))}`)
