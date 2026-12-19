@@ -16,7 +16,7 @@ import { gameStakes } from './playoffs/Status'
  * the players still to decide it, and every slot against its opposite. Managers and players open their own sheets.
  */
 const MatchupSheet = ({ week, a, b }: { week: number; a: number; b: number }) => {
-  const { data, analysis, go } = useFantasy()
+  const { data, analysis, go } = useFantasy('data', 'analysis', 'go')
   const { close } = useSheet()
   const { read, slate } = useMatchups()
   const m = read(a, b)

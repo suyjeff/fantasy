@@ -140,7 +140,7 @@ const round1 = (x: number) => Math.round(x * 10) / 10
 
 /** The league's numbers the reading needs, built once per load. */
 const useEnv = () => {
-  const { data, analysis, core, models } = useFantasy()
+  const { data, analysis, core, models } = useFantasy('data', 'analysis', 'core', 'models')
   const asgm = useAsgmMaybe()
   const own = useMemo(() => buildAsgmLeague({ data, analysis: core, models }, analysis.myRosterId), [data, core, models, analysis.myRosterId])
   // The assistant's copy shares its memo (matchups, totals) when it is the same league.
@@ -527,7 +527,7 @@ const save = (league: string, s: Saved) => {
  * opens on your roster's closest call, so the page shows a comparison from the start.
  */
 export const useStartSitPicks = () => {
-  const { data, analysis } = useFantasy()
+  const { data, analysis } = useFantasy('data', 'analysis')
   const league = data.league.league_id
   const me = analysis.myRosterId
   const seeds = useMemo(() => {

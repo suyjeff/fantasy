@@ -70,7 +70,7 @@ export const useOpenTrades = () => useContext(TradesCtx)
 export type Set = (fn: (d: DockState) => DockState) => void
 
 export const TradeDockProvider = ({ children }: { children: ReactNode }) => {
-  const { data, analysis } = useFantasy()
+  const { data, analysis } = useFantasy('data', 'analysis')
   const me = analysis.myRosterId
   const league = data.league.league_id
   const [state, setState] = useState(() => ({ league, dock: dock.emptyDock() }))
@@ -133,7 +133,7 @@ const OpenTradeHost = dynamic(loadOpen, { loading: fallback() })
 export type HostProps = { state: DockState; set: Set; api: TradeDockApi }
 
 const DockHost = ({ state, set, api }: HostProps) => {
-  const { analysis } = useFantasy()
+  const { analysis } = useFantasy('analysis')
   const phone = usePhone()
   const me = analysis.myRosterId!
   const name = (t: number) => analysis.teamById[t]?.name ?? `#${t}`
@@ -251,7 +251,7 @@ const INK_TONE = (v: number | null) => (v == null ? 'text-(--ink-muted)' : v > 0
  * On a phone it is one line: its number, the deal, the figure.
  */
 const Minimized = ({ trade, label, phone, onOpen, onClose, autoFocus }: { trade: DockTrade; label: string; phone: boolean; onOpen: () => void; onClose: () => void; autoFocus: boolean }) => {
-  const { analysis } = useFantasy()
+  const { analysis } = useFantasy('analysis')
   const me = analysis.myRosterId!
   const name = (t: number) => analysis.teamById[t]?.name ?? `#${t}`
   // Priced once per deal and kept (TradeBuilder's useDealRead), so minimizing never prices a deal again.

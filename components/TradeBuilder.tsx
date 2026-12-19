@@ -95,7 +95,7 @@ const RemoveButton = ({ label, onClick }: { label: string; onClick: () => void }
 
 /** "to Team X" with a caret: where a player or a FAAB payment goes, in a deal of three or four. */
 const DestPicker = ({ label, value, teams, onChange }: { label: string; value: number; teams: number[]; onChange: (to: number) => void }) => {
-  const { analysis } = useFantasy()
+  const { analysis } = useFantasy('analysis')
   const me = analysis.myRosterId
   return (
     <Dropdown
@@ -119,7 +119,7 @@ const DestPicker = ({ label, value, teams, onChange }: { label: string; value: n
 
 /** Who is in the deal, as cards of their own, and the league to choose more from. */
 const TeamsSection = ({ deal, update, onView, onClear }: { deal: Deal; update: DealUpdate; onView: (t: number) => void; /** Take every player and all FAAB out (with an undo). */ onClear: () => void }) => {
-  const { analysis } = useFantasy()
+  const { analysis } = useFantasy('analysis')
   const me = analysis.myRosterId!
   const partners = deal.teams.filter((t) => t !== me)
   const [choosing, setChoosing] = useState(false)
@@ -262,7 +262,7 @@ const RosterRow = React.memo(function RosterRow({
   movingTo: string | null
   onToggle: (id: string) => void
 }) {
-  const { data, analysis } = useFantasy()
+  const { data, analysis } = useFantasy('data', 'analysis')
   const p = data.players[id]
   const on = movingTo != null
   return (
@@ -309,7 +309,7 @@ const RosterRow = React.memo(function RosterRow({
  * columns under two tabs read as one roster per tab, so the column under "You" looked like the partner's players.
  */
 const Rosters = ({ deal, update, view, onView }: { deal: Deal; update: DealUpdate; view: number; onView: (t: number) => void }) => {
-  const { data, analysis } = useFantasy()
+  const { data, analysis } = useFantasy('data', 'analysis')
   const me = analysis.myRosterId!
   const perWeek = analysis.horizon.perWeek
   const rosters = useMemo(() => rostersOf(analysis), [analysis])
@@ -544,7 +544,7 @@ const Rosters = ({ deal, update, view, onView }: { deal: Deal; update: DealUpdat
 
 /** The verdict for you, first and largest: what your lineup gains a week, how often, at what value, and the odds. */
 const Hero = ({ side, odds, stale, many, deal, onAsk }: { side: DealSide; odds: number | null; stale: boolean; /** Two or more other teams, so "yes" is all of them. */ many: boolean; deal: Deal; onAsk?: () => void }) => {
-  const { data, analysis } = useFantasy()
+  const { data, analysis } = useFantasy('data', 'analysis')
   const v = side.faab ? side.net.mid : side.lineup
   const tone = toneOf(v)
   const word = tone === 'pos' ? 'Better for you' : tone === 'neg' ? 'Worse for you' : 'About even for you'
@@ -628,7 +628,7 @@ const Hero = ({ side, odds, stale, many, deal, onAsk }: { side: DealSide; odds: 
 
 /** Players still on a team's roster, to add to what it sends, right where the side is being read. */
 const InlinePicker = ({ team, deal, update, onDone }: { team: number; deal: Deal; update: DealUpdate; onDone: () => void }) => {
-  const { data, analysis } = useFantasy()
+  const { data, analysis } = useFantasy('data', 'analysis')
   const me = analysis.myRosterId!
   const rosters = useMemo(() => rostersOf(analysis), [analysis])
   const perWeek = analysis.horizon.perWeek
@@ -726,7 +726,7 @@ const SideCard = ({
   adding: boolean
   setAdding: (on: boolean) => void
 }) => {
-  const { data, analysis, models } = useFantasy()
+  const { data, analysis, models } = useFantasy('data', 'analysis', 'models')
   const me = analysis.myRosterId!
   const players = data.players
   const perWeek = analysis.horizon.perWeek
@@ -906,7 +906,7 @@ const SideCard = ({
 
 const Review = ({ deal, update, pricing, onPick, split, onAsk }: { deal: Deal; update: DealUpdate; pricing: DealPricing; onPick: () => void; split: boolean; onAsk?: () => void }) => {
   const many = deal.teams.length > 2
-  const { analysis } = useFantasy()
+  const { analysis } = useFantasy('analysis')
   const me = analysis.myRosterId!
   const { read, accept, odds, stale } = pricing
   const [adding, setAdding] = useState<number | null>(null)
@@ -1004,7 +1004,7 @@ const StepTabs = ({ step, setStep, count, ids }: { step: BuilderStep; setStep: (
 
 /** While picking: the deal so far in one fixed line, never pushing the rosters about. */
 const Tray = ({ deal, pricing, onReview }: { deal: Deal; pricing: DealPricing; onReview: () => void }) => {
-  const { data, analysis } = useFantasy()
+  const { data, analysis } = useFantasy('data', 'analysis')
   const me = analysis.myRosterId!
   const n = deal.moves.length
   const mine = pricing.read?.sides.find((s) => s.rosterId === me)
@@ -1191,7 +1191,7 @@ const TradeBuilder = ({
   /** Assistant GM is being asked about this deal: the builder steps aside (minimizes) so the GM is in front. */
   onAsk?: () => void
 }) => {
-  const { analysis } = useFantasy()
+  const { analysis } = useFantasy('analysis')
   const me = analysis.myRosterId
   const ids = useId()
   const many = deal.teams.length > 2

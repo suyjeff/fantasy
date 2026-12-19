@@ -117,7 +117,7 @@ const TradesView = ({
   )
   const base = useMemo(() => tradeBase(data, analysis), [data, analysis])
 
-  const { grades } = useFantasy()
+  const { grades } = useFantasy('grades')
   // Past the deadline (or the season), ideas are for looking only: folded away behind the notice until asked for.
   const tw = useMemo(() => tradeWindow(data), [data])
   const [browse, setBrowse] = useState(false)
@@ -842,7 +842,7 @@ const TradesView = ({
 /** Teams by lineup slot, colored by distance from the league average at that slot. */
 const SlotGrid = ({ analysis }: { analysis: Analysis }) => {
   const { needs, slots, teams, myRosterId } = analysis
-  const { openTeam } = useFantasy()
+  const { openTeam } = useFantasy('openTeam')
   const maxGap = Math.max(1, ...teams.flatMap((t) => needs[t.rosterId]?.slots.map((s) => Math.abs(s.gap)) ?? []))
   return (
     <StickyScroll fade={false}>

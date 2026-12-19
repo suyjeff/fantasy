@@ -10,7 +10,7 @@ import { useTradeDock } from './TradeDock'
  * that is not a deal, gets a plain note instead.
  */
 const SharedTradeOpener = ({ trade, finish }: { trade: string | null; finish: (note?: string) => void }) => {
-  const { analysis } = useFantasy()
+  const { analysis } = useFantasy('analysis')
   const dock = useTradeDock()
   useEffect(() => {
     if (!trade) return

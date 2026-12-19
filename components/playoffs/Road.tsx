@@ -27,7 +27,7 @@ export type KeyOf = (team: number | null, week: number | null, n: number) => Key
  * most; for a later week, its best lineup's top projections. One reader of the slate for a whole list of games.
  */
 export const useKeyOf = (): KeyOf => {
-  const { data, analysis } = useFantasy()
+  const { data, analysis } = useFantasy('data', 'analysis')
   const { slate, week: slateWeek } = useMatchups()
   return useCallback<KeyOf>(
     (team, week, n) => {
@@ -60,7 +60,7 @@ export const useKeyOf = (): KeyOf => {
 
 /** A column of key players: position, surname, points; each opens his sheet. */
 export const KeyPlayers = ({ players, right, className }: { players: KeyPlayer[]; right?: boolean; className?: string }) => {
-  const { data, openPlayer } = useFantasy()
+  const { data, openPlayer } = useFantasy('data', 'openPlayer')
   if (!players.length) return null
   return (
     <ul className={cx('relative grid min-w-0 gap-1', className)}>
@@ -121,7 +121,7 @@ export const roadOf = (p: Playoffs, me: number): Leg[] => {
 
 /** Your road as a short ladder: each round ahead with your odds to reach it and your likeliest opponent there. */
 export const Road = ({ p, me, className }: { p: Playoffs; me: number; className?: string }) => {
-  const { analysis } = useFantasy()
+  const { analysis } = useFantasy('analysis')
   const legs = roadOf(p, me)
   if (!legs.length) return null
   return (
@@ -155,7 +155,7 @@ export const Road = ({ p, me, className }: { p: Playoffs; me: number; className?
  * been played); then the teams that are out, greyed.
  */
 export const TitleOdds = ({ p, limit }: { p: Playoffs; limit?: number }) => {
-  const { analysis, openTeam } = useFantasy()
+  const { analysis, openTeam } = useFantasy('analysis', 'openTeam')
   const w = p.winners
   const trail = p.trail()
   if (!w) return null
@@ -200,7 +200,7 @@ export const TitleOdds = ({ p, limit }: { p: Playoffs; limit?: number }) => {
  * accent, the leader in ink, the rest in hairline grey; each line's end labelled with its odds now.
  */
 export const TitleTrail = ({ p }: { p: Playoffs }) => {
-  const { analysis } = useFantasy()
+  const { analysis } = useFantasy('analysis')
   const w = p.winners
   // The round being played as the rest of the page has it (live, lineups as set), not the trail's own read of it.
   const raw = p.trail()
@@ -263,7 +263,7 @@ export const TitleTrail = ({ p }: { p: Playoffs }) => {
 
 /** A side of a game card: seed, team, points (projected, live or final), odds to go on, the key players beneath. */
 const GameSide = ({ t, seed, pts, kind, p, won, keys }: { t: number | null; seed: number | null; pts: number | null; kind: 'proj' | 'live' | 'final'; p: number | null; won: boolean | null; keys: KeyPlayer[] }) => {
-  const { analysis } = useFantasy()
+  const { analysis } = useFantasy('analysis')
   const me = analysis.myRosterId
   return (
     <div className="min-w-0">
@@ -283,7 +283,7 @@ const GameSide = ({ t, seed, pts, kind, p, won, keys }: { t: number | null; seed
 
 /** One of this round's games as a card: both sides, the odds bar, an upset flag, the key players; opens its sheet. */
 export const GameCard = ({ g, b, p, onOpen, keyOf, keys = 2 }: { g: BGame; b: Bracket; p: Playoffs; onOpen?: (g: BGame) => void; /** Each side's key players (useKeyOf), when the card shows them. */ keyOf?: KeyOf; keys?: number }) => {
-  const { analysis } = useFantasy()
+  const { analysis } = useFantasy('analysis')
   const o = (b.kind === 'winners' ? p.odds : p.bowl)?.games[g.id]
   const week = g.weeks.find((w) => w >= p.clock.week) ?? g.weeks[g.weeks.length - 1] ?? null
   const ka = keyOf ? keyOf(g.a.team, week, keys) : []
@@ -365,7 +365,7 @@ export const RoundGames = ({ p, onOpen }: { p: Playoffs; onOpen?: (side: 'winner
 
 /** The teams resting this round, and whom each likely meets next. */
 const ByeLine = ({ p, teams }: { p: Playoffs; teams: number[] }) => {
-  const { analysis } = useFantasy()
+  const { analysis } = useFantasy('analysis')
   return (
     <ul className="grid gap-px border border-ff-line bg-ff-line">
       {teams.map((t) => {
@@ -397,7 +397,7 @@ const ByeLine = ({ p, teams }: { p: Playoffs; teams: number[] }) => {
  * and this round's bowl games.
  */
 export const BowlStakes = ({ p, onOpen }: { p: Playoffs; onOpen?: (g: BGame) => void }) => {
-  const { analysis, openTeam } = useFantasy()
+  const { analysis, openTeam } = useFantasy('analysis', 'openTeam')
   const b = p.losers
   if (!b) return null
   const me = analysis.myRosterId
@@ -440,7 +440,7 @@ export const BowlStakes = ({ p, onOpen }: { p: Playoffs; onOpen?: (g: BGame) => 
 
 /** Where everyone finished: the title bracket's places, then the bowl's, by place. */
 export const FinalStandings = ({ p }: { p: Playoffs }) => {
-  const { analysis, openTeam } = useFantasy()
+  const { analysis, openTeam } = useFantasy('analysis', 'openTeam')
   const w = p.winners
   if (!w || w.champion == null) return null
   const me = analysis.myRosterId

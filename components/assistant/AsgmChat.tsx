@@ -226,7 +226,7 @@ const WorkLog = ({ m, live, fresh }: { m: Gm; live: boolean; fresh: boolean }) =
 
 /** One line of the answer, names linked to their sheets. */
 const Line = ({ text, index }: { text: string; index: NameIndex | null }) => {
-  const { openPlayer, openTeam, analysis } = useFantasy()
+  const { openPlayer, openTeam, analysis } = useFantasy('openPlayer', 'openTeam', 'analysis')
   return (
     <>
       {spans(text, index).map((x, i) =>
@@ -377,7 +377,7 @@ const ErrorNote = ({ m, onRetry }: { m: Gm; onRetry?: () => void }) => {
 
 /** The way from an answer to the app: open the trade in the builder, a player's or team's sheet, a page. */
 const Actions = ({ actions, skipDeals, onGoto }: { actions: AsgmAction[]; skipDeals: Set<string>; onGoto?: () => void }) => {
-  const { openPlayer, openTeam, go } = useFantasy()
+  const { openPlayer, openTeam, go } = useFantasy('openPlayer', 'openTeam', 'go')
   const dock = useTradeDock()
   const shown = actions.filter((a) => !(a.kind === 'openTrade' && skipDeals.has(JSON.stringify(a.deal))))
   if (!shown.length) return null
@@ -525,7 +525,7 @@ type Edges = { top: boolean; more: boolean }
 
 const Thread = ({ variant, onGoto, onEdges }: { variant: ChatVariant; onGoto?: () => void; onEdges: (e: Edges) => void }) => {
   const s = useAsgm()
-  const { data, analysis } = useFantasy()
+  const { data, analysis } = useFantasy('data', 'analysis')
   const scroller = useRef<HTMLDivElement>(null)
   const inner = useRef<HTMLDivElement>(null)
   // The names an answer may link: every rostered player in full; surnames alone for yours and the ones in the cards.

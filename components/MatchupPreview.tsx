@@ -79,7 +79,7 @@ const schedule = (m: MatchupRead, data: LeagueData) => {
 }
 
 export const MatchupPreview = ({ m, me }: { m: MatchupRead; me: number | null }) => {
-  const { data, analysis } = useFantasy()
+  const { data, analysis } = useFantasy('data', 'analysis')
   // Every team's starters at a position this week, by projection: what a starter is measured against.
   const peersAt = (pos: string) => {
     const pts = data.projectionsByWeek[m.week] ?? data.horizon.find((h) => h.week === m.week)?.pts ?? {}

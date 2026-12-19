@@ -29,7 +29,7 @@ export const OneGameNote = ({
   /** Only the changes, for a view that already says the odds and the lean. */
   compact?: boolean
 }) => {
-  const { analysis } = useFantasy()
+  const { analysis } = useFantasy('analysis')
   const teamName = (id: number) => analysis.teamById[id]?.name ?? 'them'
   const lean = one.lean === 'ceiling' ? 'ceiling' : 'floor'
   const calls = shownCalls(one.calls)

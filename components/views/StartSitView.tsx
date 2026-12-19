@@ -71,7 +71,7 @@ const gameLine = (r: PlayerRead) => [r.player.pos, r.player.team ?? 'FA', r.game
 // ---------- The players ----------
 
 const PlayerCard = ({ r, slot, pick, close, fresh, onRemove, onSwap }: { r: PlayerRead; slot: string; pick: boolean; close: boolean; /** Just added: fades in, as what joins a trade does. Never on the page's first draw. */ fresh: boolean; onRemove: () => void; onSwap: () => void }) => {
-  const { openPlayer, analysis } = useFantasy()
+  const { openPlayer, analysis } = useFantasy('openPlayer', 'analysis')
   const phone = usePhone()
   const risk = r.outlook.play < 1 && r.scored == null
   return (
@@ -146,7 +146,7 @@ const AddSlot = ({ onAdd, label, hint, compact, wide, quiet }: { onAdd: () => vo
 
 /** A combo's set: its two players, its total, and a slot for whoever is missing. */
 const SetCard = ({ name, ids, read, option, slot, pick, lead, onAdd, onRemove }: { name: string; ids: string[]; read: Read; option: OptionRead | undefined; slot: string; pick: boolean; /** Its first empty slot is the page's next one to fill. */ lead: boolean; onAdd: (index: number) => void; onRemove: (id: string) => void }) => {
-  const { openPlayer } = useFantasy()
+  const { openPlayer } = useFantasy('openPlayer')
   return (
     <article className={cx('flex min-w-0 flex-col border bg-ff-panel', pick ? 'border-ff-accent/60 shadow-[inset_0_2px_0_rgb(var(--ff-accent))]' : 'border-ff-line')}>
       <header className="flex h-8 items-center justify-between gap-2 border-b border-ff-line px-3">
@@ -227,7 +227,7 @@ const Figure = ({ label, value, sub, tone }: { label: string; value: ReactNode; 
 )
 
 const Verdict = ({ read, name, avatars, mode }: { read: Read; name: (k: string) => string; avatars: (k: string) => ReactNode; mode: Mode }) => {
-  const { data } = useFantasy()
+  const { data } = useFantasy('data')
   const v = read.verdict
   if (!v) return null
   const pick = read.options.find((o) => o.key === v.pick)
@@ -356,7 +356,7 @@ const Verdict = ({ read, name, avatars, mode }: { read: Read; name: (k: string) 
 type Row = { label: string; title?: string; values: (o: OptionRead) => { text: ReactNode; n?: number | null }; best?: 'high' | 'low' }
 
 const H2H = ({ read, mode, label, colour }: { read: Read; mode: Mode; label: (o: OptionRead) => ReactNode; colour: (o: OptionRead) => string }) => {
-  const { data } = useFantasy()
+  const { data } = useFantasy('data')
   const opts = read.options
   const n = opts.length
   const one = (o: OptionRead) => (o.ids.length === 1 ? read.players[o.ids[0]] : undefined)
@@ -507,7 +507,7 @@ const H2H = ({ read, mode, label, colour }: { read: Read; mode: Mode; label: (o:
 
 /** Each option in your lineup this week: the slot it takes, who sits for it, the total and your odds. */
 const LineupPanel = ({ read, mode, name, colour }: { read: Read; mode: Mode; name: (k: string) => string; colour: (o: OptionRead) => string }) => {
-  const { data } = useFantasy()
+  const { data } = useFantasy('data')
   if (read.totalNow == null) return null
   const best = Math.max(...read.options.map((o) => o.win ?? o.seat?.total ?? 0))
   return (
@@ -555,7 +555,7 @@ const LineupPanel = ({ read, mode, name, colour }: { read: Read; mode: Mode; nam
 // ---------- The page ----------
 
 const StartSitView = ({ sub, onSub }: { sub: string | null; onSub: PageChange }) => {
-  const { data, analysis } = useFantasy()
+  const { data, analysis } = useFantasy('data', 'analysis')
   const phone = usePhone()
   const mode: Mode = sub === 'combos' ? 'combos' : 'players'
   const { picks, update, seeds } = useStartSitPicks()

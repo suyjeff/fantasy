@@ -50,7 +50,7 @@ const stakesFor = (f: Forecast) => {
  * the weighted one both do, and a weight slider's tick rebuilds nothing.
  */
 export const useSlate = (data: LeagueData, analysis: Pick<Analysis, 'teams' | 'needs'>) => {
-  const { models } = useFantasy()
+  const { models } = useFantasy('models')
   const players = data.players
   const live = data.state.season_type === 'regular' && data.league.season === data.state.season
   const week = data.state.week

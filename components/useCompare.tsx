@@ -41,7 +41,7 @@ const read = (key: string): CompareSet => {
 }
 
 export const CompareProvider = ({ children }: { children: ReactNode }) => {
-  const { data } = useFantasy()
+  const { data } = useFantasy('data')
   const key = cmp.compareKey(data.league.league_id)
   // Read after mounting (the page is prerendered without storage), then kept in step with it.
   const [state, setState] = useState<{ key: string; items: CompareSet } | null>(null)

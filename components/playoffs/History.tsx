@@ -54,7 +54,7 @@ const titleOf = async (league: SleeperLeague, nowOf: (owner: string | null) => n
 }
 
 export const useChampions = (on: boolean) => {
-  const { data, analysis } = useFantasy()
+  const { data, analysis } = useFantasy('data', 'analysis')
   const [state, setState] = useState<{ key: string; titles: Title[]; done: boolean } | null>(null)
   const key = `${data.league.league_id}`
   useEffect(() => {
@@ -84,7 +84,7 @@ export const useChampions = (on: boolean) => {
 
 /** Every champion the league has had, newest first. */
 export const History = () => {
-  const { data, analysis, openTeam } = useFantasy()
+  const { data, analysis, openTeam } = useFantasy('data', 'analysis', 'openTeam')
   const s = useChampions(true)
   const me = analysis.myRosterId
   if (data.provider === 'espn') return null

@@ -45,7 +45,7 @@ export const NewsBlurb = ({ item, className, lines = 2 }: { item: NewsItem; clas
 
 /** A player's latest headlines, newest first; nothing at all until ESPN has some, so a sheet shows no empty section. */
 const PlayerNews = ({ id, max = 3, className, section }: { id: string; max?: number; className?: string; section?: boolean }) => {
-  const { data } = useFantasy()
+  const { data } = useFantasy('data')
   const ids = useMemo(() => [id], [id])
   const items = useNews(ids, data.players)[id]?.slice(0, max)
   if (!items?.length) return null

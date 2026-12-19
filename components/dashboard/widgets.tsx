@@ -117,7 +117,7 @@ const NoForecast = () => <Empty title="No forecast">Needs Sleeper projections fo
  * already assumes the best lineup, so this only explains a gap with Sleeper.
  */
 const useUnsetLineups = (week: number | null) => {
-  const { data, analysis } = useFantasy()
+  const { data, analysis } = useFantasy('data', 'analysis')
   return useMemo(() => {
     const out: Record<number, { names: string[]; asSet: number }> = {}
     // Sleeper's projection for the week, as the lineup is set: who scores nothing, and the total as it stands.
@@ -140,7 +140,7 @@ const unsetNote = (u: { names: string[]; asSet: number }, asSet = false) =>
 
 /** This week's pairings with each side's expectation and win probability. */
 const Scoreboard = ({ sel, select }: WidgetProps) => {
-  const { models, data, analysis } = useFantasy()
+  const { models, data, analysis } = useFantasy('models', 'data', 'analysis')
   const f = models.forecast
   const { read, week: slateWeek, slate } = useMatchups()
   // In the playoffs the week's games are the bracket's (the slate pairs them so), grouped by what each is for: the
@@ -251,7 +251,7 @@ const Scoreboard = ({ sel, select }: WidgetProps) => {
 
 /** Season simulation: projected wins, playoff, bye and title odds. */
 const Odds = ({ sel, select }: WidgetProps) => {
-  const { models, analysis } = useFantasy()
+  const { models, analysis } = useFantasy('models', 'analysis')
   const f = models.forecast
   const po = usePlayoffs()
   if (po.phase === 'playoffs' || po.phase === 'done') return <BracketOdds po={po} sel={sel} select={select} />
@@ -299,7 +299,7 @@ const Odds = ({ sel, select }: WidgetProps) => {
 
 /** Your playoff week without a game: a bye, out of it, or the season over. */
 const PlayoffNoGame = ({ po }: { po: Playoffs }) => {
-  const { go } = useFantasy()
+  const { go } = useFantasy('go')
   const m = po.mine
   const st = m.kind === 'in' || m.kind === 'missed' ? m.standing : null
   const name = po.winners?.rounds[st && st.kind !== 'won' && st.kind !== 'absent' ? st.round : po.round]?.name.toLowerCase() ?? 'playoffs'
@@ -316,7 +316,7 @@ const PlayoffNoGame = ({ po }: { po: Playoffs }) => {
 
 /** In the playoffs: everyone still in it, by title odds from the bracket as it stands; then the teams that are out. */
 const BracketOdds = ({ po, sel, select }: { po: Playoffs } & Pick<WidgetProps, 'sel' | 'select'>) => {
-  const { analysis } = useFantasy()
+  const { analysis } = useFantasy('analysis')
   const w = po.winners
   if (!w) return <NoForecast />
   const next = Math.min(po.round + 1, w.rounds.length - 1)
@@ -357,7 +357,7 @@ const BracketOdds = ({ po, sel, select }: { po: Playoffs } & Pick<WidgetProps, '
 
 /** Next week's lineups, side by side, from the adjusted projections. */
 const useWeekLineup = (rosterId: number | null, week: number | null) => {
-  const { data, analysis } = useFantasy()
+  const { data, analysis } = useFantasy('data', 'analysis')
   return useMemo(() => {
     if (rosterId == null || week == null) return null
     // Sleeper's projection for the week, the number shown as projected everywhere; the model's horizon if it has none.
@@ -377,7 +377,7 @@ const useWeekLineup = (rosterId: number | null, week: number | null) => {
  * banked points and live odds; before, next week's best lineups from the adjusted projections.
  */
 const Matchup = ({ select }: WidgetProps) => {
-  const { models, analysis, data, openMatchup } = useFantasy()
+  const { models, analysis, data, openMatchup } = useFantasy('models', 'analysis', 'data', 'openMatchup')
   const f = models.forecast
   const me = analysis.myRosterId
   const { read, week: slateWeek, slate } = useMatchups()
@@ -464,7 +464,7 @@ const Matchup = ({ select }: WidgetProps) => {
 const NO_IDEAS: TradeIdea[] = []
 
 const TradeIdeas = () => {
-  const { data, analysis, go, grades } = useFantasy()
+  const { data, analysis, go, grades } = useFantasy('data', 'analysis', 'go', 'grades')
   // The search runs once the board has painted; until then the widget breathes like the loader's panels.
   const { ideas: found, failed } = useTradeSearch()
   const ideas = found ?? NO_IDEAS
@@ -531,7 +531,7 @@ const TradeIdeas = () => {
 }
 
 const Lineup = ({ sel, select }: WidgetProps) => {
-  const { models, analysis, data } = useFantasy()
+  const { models, analysis, data } = useFantasy('models', 'analysis', 'data')
   const week = models.forecast?.nextWeek[0]?.week ?? data.horizon[0]?.week ?? null
   const best = useWeekLineup(analysis.myRosterId, week)
   // Playoff mode: the lineup likeliest to win this one game, where it differs from the one that projects the most.
@@ -579,7 +579,7 @@ const Lineup = ({ sel, select }: WidgetProps) => {
 
 type PowerModel = 'forecast' | 'composite' | 'elo'
 const Power = ({ sel, select }: WidgetProps) => {
-  const { models, analysis } = useFantasy()
+  const { models, analysis } = useFantasy('models', 'analysis')
   const [m, setM] = useState<PowerModel>(models.forecast ? 'forecast' : 'composite')
   const rows = analysis.teams.map((t) => {
     const v = m === 'forecast' ? (models.forecast?.byId[t.rosterId]?.rating ?? 0) : m === 'elo' ? (models.eloRated[t.rosterId] ?? 1500) : analysis.powerById[t.rosterId].score
@@ -620,7 +620,7 @@ const Power = ({ sel, select }: WidgetProps) => {
 }
 
 const Standings = ({ sel, select }: WidgetProps) => {
-  const { analysis, data, models } = useFantasy()
+  const { analysis, data, models } = useFantasy('analysis', 'data', 'models')
   const cut = Number(data.league.settings?.playoff_teams ?? 6)
   // Playoff order: by record, with each division's winner seeded first in a league with divisions.
   const divisions = models.forecastInput.divisions
@@ -664,7 +664,7 @@ const Standings = ({ sel, select }: WidgetProps) => {
 const NOTE_TONE: Record<string, string> = { good: 'text-ff-pos', bad: 'text-ff-neg', warn: 'text-ff-warn' }
 
 const Injuries = ({ sel, select }: WidgetProps) => {
-  const { data, analysis } = useFantasy()
+  const { data, analysis } = useFantasy('data', 'analysis')
   const [scope, setScope] = useState<'mine' | 'league'>('mine')
   const rows = useMemo(
     () =>
@@ -713,7 +713,7 @@ const Injuries = ({ sel, select }: WidgetProps) => {
 }
 
 const Waivers = ({ sel, select }: WidgetProps) => {
-  const { data, analysis } = useFantasy()
+  const { data, analysis } = useFantasy('data', 'analysis')
   const me = analysis.myRosterId != null ? analysis.teamById[analysis.myRosterId] : null
   const trending = useMemo(() => Object.fromEntries(data.trending.map((t) => [t.player_id, t.count])), [data.trending])
   const rows = useMemo(() => (me ? waiverTargets(data, analysis, { pool: 120, limit: 15 }) : []), [me, data, analysis])
@@ -739,7 +739,7 @@ const Waivers = ({ sel, select }: WidgetProps) => {
 }
 
 const PlayerCard = ({ sel }: WidgetProps) => {
-  const { data, analysis, openPlayer } = useFantasy()
+  const { data, analysis, openPlayer } = useFantasy('data', 'analysis', 'openPlayer')
   const { status } = useAvailability(data, analysis)
   const fallback = useMemo(() => {
     const me = analysis.myRosterId != null ? analysis.teamById[analysis.myRosterId] : null
@@ -836,7 +836,7 @@ const PlayerCard = ({ sel }: WidgetProps) => {
 }
 
 const TeamCard = ({ sel, select }: WidgetProps) => {
-  const { data, analysis, models } = useFantasy()
+  const { data, analysis, models } = useFantasy('data', 'analysis', 'models')
   const id = sel.team ?? analysis.myRosterId ?? analysis.teams[0].rosterId
   const team = analysis.teamById[id]
   const r = models.forecast?.byId[id]
@@ -893,7 +893,7 @@ const TeamCard = ({ sel, select }: WidgetProps) => {
 
 /** Where the model and the expert consensus disagree most. */
 const Consensus = ({ sel, select }: WidgetProps) => {
-  const { data, analysis } = useFantasy()
+  const { data, analysis } = useFantasy('data', 'analysis')
   const [scope, setScope] = useState<'mine' | 'rostered' | 'fa'>('mine')
   const rows = useMemo(() => {
     if (!data.consensus) return []
@@ -957,7 +957,7 @@ const Consensus = ({ sel, select }: WidgetProps) => {
 }
 
 const Activity = () => {
-  const { data, analysis, openPlayer } = useFantasy()
+  const { data, analysis, openPlayer } = useFantasy('data', 'analysis', 'openPlayer')
   const rows = useMemo(() => [...data.transactions].filter((t) => t.status === 'complete').sort((a, b) => b.created - a.created).slice(0, 40), [data.transactions])
   const phone = usePhone()
   if (!rows.length) return <Empty title="Quiet league">No moves yet this season.</Empty>
@@ -1010,7 +1010,7 @@ const Activity = () => {
 
 /** The week's prop board, read as fantasy points next to Sleeper's projection. */
 const Props = ({ sel, select }: WidgetProps) => {
-  const { data, analysis, models } = useFantasy()
+  const { data, analysis, models } = useFantasy('data', 'analysis', 'models')
   const [scope, setScope] = useState<'mine' | 'opp' | 'league'>('mine')
   const m = data.market
   const opp = useMemo(() => {
@@ -1078,7 +1078,7 @@ const Props = ({ sel, select }: WidgetProps) => {
 
 /** This week from the NFL side: your win odds, what a win is worth, and the games that decide it. */
 const Gameday = () => {
-  const { data, analysis, openGame } = useFantasy()
+  const { data, analysis, openGame } = useFantasy('data', 'analysis', 'openGame')
   const { slate, live, read, now } = useMatchups()
   const me = analysis.myRosterId
   const mine = me != null ? slate.managers[me] : null
@@ -1144,7 +1144,7 @@ const Gameday = () => {
 
 /** The moves worth making on your roster, most urgent first. */
 const Moves = () => {
-  const { analysis, go } = useFantasy()
+  const { analysis, go } = useFantasy('analysis', 'go')
   const moves = useMoves(analysis.myRosterId, 8)
   if (analysis.myRosterId == null) return <Empty title="No team of yours">Pick a league you play in.</Empty>
   if (!moves.length) return <Empty title="Nothing to do">Your lineup is set and no pickup is worth it.</Empty>

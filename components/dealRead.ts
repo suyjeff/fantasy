@@ -33,7 +33,7 @@ export const headline = (side: DealSide | undefined) => (side ? (side.faab ? sid
  * however many places show it.
  */
 export const useDealReader = () => {
-  const { data, analysis, models } = useFantasy()
+  const { data, analysis, models } = useFantasy('data', 'analysis', 'models')
   const { slots, horizonReplacement: floor, capacity, horizon, tradeMarket, currency, teams } = analysis
   const rosters = useMemo(() => rostersOf({ teams }), [teams])
   // Only where trades can carry FAAB (not ESPN): otherwise the money is never priced.
@@ -107,7 +107,7 @@ const LAG_MS = 250
  * long: marking every edit dimmed the figures for a frame or two and brought them straight back, a flicker on each tap.
  */
 export const useDealPricing = (deal: Deal, on: boolean): DealPricing => {
-  const { data, analysis } = useFantasy()
+  const { data, analysis } = useFantasy('data', 'analysis')
   const tradeRead = useTradeRead()
   const deferred = useDeferredValue(deal)
   const me = analysis.myRosterId ?? -1

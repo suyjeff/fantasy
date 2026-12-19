@@ -12,7 +12,7 @@ export const bestFreeAgent = (data: LeagueData, rosteredBy: Record<string, numbe
 }
 
 export const useFreeAgent = (eligible: string[], week?: number | null) => {
-  const { data, analysis } = useFantasy()
+  const { data, analysis } = useFantasy('data', 'analysis')
   return bestFreeAgent(data, analysis.rosteredBy, eligible, week)
 }
 
@@ -21,7 +21,7 @@ export const useFreeAgent = (eligible: string[], week?: number | null) => {
  * eligible for it that week, marked FA. Falls back to plain words when nobody qualifies.
  */
 const FreeAgentPick = ({ eligible, week, size = 22, avatar = true }: { eligible: string[]; week?: number | null; size?: number; avatar?: boolean }) => {
-  const { data } = useFantasy()
+  const { data } = useFantasy('data')
   const id = useFreeAgent(eligible, week)
   if (!id) return <span className="text-ff-muted">waiver pickup</span>
   return <PlayerName player={data.players[id]} id={id} size={size} avatar={avatar} sub={<span className="text-ff-pos">{FREE_AGENT}</span>} />
@@ -31,7 +31,7 @@ export default FreeAgentPick
 
 /** Just the name, for a tight row: "Surname pickup" ("FA" already means no NFL team in a player's team slot). */
 export const FreeAgentName = ({ eligible, week }: { eligible: string[]; week?: number | null }) => {
-  const { data } = useFantasy()
+  const { data } = useFantasy('data')
   const id = useFreeAgent(eligible, week)
   if (!id) return <>waiver {PICKUP}</>
   return (

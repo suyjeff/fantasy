@@ -87,7 +87,7 @@ const Pipeline = ({ step }: { step: number }) => {
  * banner pressed while it is open).
  */
 export const PowerReveal = ({ source, run, asked = false, onClose }: { source: RevealSource; run: number; /** A press opened it (lib/feedback: only then is it heard). */ asked?: boolean; onClose: () => void }) => {
-  const { data, analysis, models } = useFantasy()
+  const { data, analysis, models } = useFantasy('data', 'analysis', 'models')
   const { recap } = source
   const phone = usePhone()
   // Between a phone and a wide screen (a tablet, a narrow window) the frame is too narrow to set the acts side by

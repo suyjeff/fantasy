@@ -75,7 +75,7 @@ const MoveCard = ({
   /** Assistant GM, for a bid that is a real judgement call. */
   ask?: React.ReactNode
 }) => {
-  const { data } = useFantasy()
+  const { data } = useFantasy('data')
   const players = data.players
   return (
     <li className="px-3 py-4 sm:px-4">
@@ -146,7 +146,7 @@ const MoveCard = ({
 
 /** A light move (a stash, a handcuff): the player, the one reason, and the number it is ranked by, labelled. */
 const PickRow = ({ id, why, figure, label }: { id: string; why: React.ReactNode; figure: React.ReactNode; label: string }) => {
-  const { data } = useFantasy()
+  const { data } = useFantasy('data')
   return (
     <li className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 px-3 py-2.5">
       <div className="min-w-0">
@@ -185,7 +185,7 @@ const WaiverMoves = ({
   onBrowse: () => void
   onStream: () => void
 }) => {
-  const { models } = useFantasy()
+  const { models } = useFantasy('models')
   const phone = usePhone()
   const faab = models.faab
   const me = analysis.myRosterId

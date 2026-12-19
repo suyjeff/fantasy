@@ -37,7 +37,7 @@ const findGame = (p: Playoffs, side: 'winners' | 'losers', id: number) => {
 
 /** A team's lineup for a week: the starters it played once the week is in, else its best by Sleeper's projection. */
 const useLineup = (team: number | null, week: number | undefined, played: boolean) => {
-  const { data, analysis } = useFantasy()
+  const { data, analysis } = useFantasy('data', 'analysis')
   return useMemo(() => {
     if (team == null || week == null) return null
     if (played) {
@@ -57,7 +57,7 @@ const useLineup = (team: number | null, week: number | undefined, played: boolea
 
 /** Both lineups slot by slot, the better of each pair in ink. */
 const Lineups = ({ g, week }: { g: BGame; week: number }) => {
-  const { data, analysis, openPlayer } = useFantasy()
+  const { data, analysis, openPlayer } = useFantasy('data', 'analysis', 'openPlayer')
   const { clock } = usePlayoffs()
   const { phone } = useSheet()
   const played = week < clock.week || (week === clock.week && clock.started)
@@ -110,7 +110,7 @@ const Lineups = ({ g, week }: { g: BGame; week: number }) => {
 /** One bracket game over the page. */
 export const BracketGameSheet = ({ side, id }: { side: 'winners' | 'losers'; id: number }) => {
   const p = usePlayoffs()
-  const { analysis, openMatchup, openTeam } = useFantasy()
+  const { analysis, openMatchup, openTeam } = useFantasy('analysis', 'openMatchup', 'openTeam')
   const { close } = useSheet()
   const { b, g, o } = findGame(p, side, id)
   const [wk, setWk] = useState<number | null>(null)
@@ -224,7 +224,7 @@ export const BracketGameSheet = ({ side, id }: { side: 'winners' | 'losers'; id:
 /** A round's results in the reveal's look: who went on, by how much, the upsets, you, and who is left. */
 export const RoundRecapSheet = ({ round }: { round: number }) => {
   const p = usePlayoffs()
-  const { analysis, data } = useFantasy()
+  const { analysis, data } = useFantasy('analysis', 'data')
   const [busy, setBusy] = useState<string | null>(null)
   const b = p.winners
   const rd = b?.rounds[round]
@@ -295,7 +295,7 @@ export const RoundRecapSheet = ({ round }: { round: number }) => {
 }
 
 const RecapGame = ({ g, b, me, delay }: { g: BGame; b: Bracket; me: number | null; delay: number }) => {
-  const { analysis } = useFantasy()
+  const { analysis } = useFantasy('analysis')
   const w = g.winner!
   const l = g.loser!
   const pw = w === g.a.team ? g.pa : g.pb

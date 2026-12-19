@@ -7,7 +7,7 @@ import { ChevronIcon, Empty, Panel, PlayerAvatar, ago, cx, fmt, fmtSigned, pct, 
 
 /** A player inside a sentence: his face and name, opening his sheet. */
 const Who = ({ id }: { id: string | null | undefined }) => {
-  const { data, openPlayer } = useFantasy()
+  const { data, openPlayer } = useFantasy('data', 'openPlayer')
   if (!id) return <span className="text-ff-muted">nobody</span>
   const p = data.players[id]
   return (
@@ -19,7 +19,7 @@ const Who = ({ id }: { id: string | null | undefined }) => {
 }
 
 /** Where the league lives, where its news is read: Sleeper or ESPN. */
-const Platform = () => <>{providerName(useFantasy().data.provider)}</>
+const Platform = () => <>{providerName(useFantasy('data').data.provider)}</>
 
 const Pts = ({ v }: { v: number | undefined }) => (v != null ? <span className="num text-ff-muted"> {fmt(v)}</span> : null)
 
@@ -29,7 +29,7 @@ const Pts = ({ v }: { v: number | undefined }) => (v != null ? <span className="
  * and check.
  */
 const NewsSentence = ({ m }: { m: Move }) => {
-  const { data } = useFantasy()
+  const { data } = useFantasy('data')
   const ids = useMemo(() => (m.outId ? [m.outId] : []), [m.outId])
   const latest = useNews(ids, data.players)[m.outId ?? '']?.[0]
   // The same day the news panel counts as fresh; an older story is not what Sleeper just flagged.
@@ -178,7 +178,7 @@ const Worth = ({ m }: { m: Move }) => {
 }
 
 export const useMoves = (rosterId: number | null, limit?: number) => {
-  const { data, analysis, models } = useFantasy()
+  const { data, analysis, models } = useFantasy('data', 'analysis', 'models')
   return useMemo(() => (rosterId == null ? [] : findMoves(data, analysis, rosterId, { perceived: models.perceived, limit })), [data, analysis, models.perceived, rosterId, limit])
 }
 
@@ -209,7 +209,7 @@ export const MoveList = ({ moves, compact }: { moves: Move[]; compact?: boolean 
  * cover for starters who may sit, the hole next week's byes open, the best adds, and changes easy to miss.
  */
 const MovesPanel = ({ rosterId }: { rosterId: number }) => {
-  const { go, analysis } = useFantasy()
+  const { go, analysis } = useFantasy('go', 'analysis')
   const moves = useMoves(rosterId)
   const now = moves.filter((m) => m.urgency === 2).length
   const mine = rosterId === analysis.myRosterId

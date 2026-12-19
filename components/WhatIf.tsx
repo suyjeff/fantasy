@@ -21,7 +21,7 @@ const COUNT_MS = 400
 
 /** One game: both sides as buttons (tap to pick, again to clear), your odds under each side if it wins. */
 const GameRow = ({ g, pA, lever, me, locked, onPick, label }: { g: Game; pA: number; lever: Lever | undefined; me: number | null; locked: number | undefined; onPick: (g: Game, w: number) => void; label?: React.ReactNode }) => {
-  const { analysis } = useFantasy()
+  const { analysis } = useFantasy('analysis')
   const ifOf = (id: number) => (lever ? (id === lever.a ? lever.ifA : lever.ifB) : null)
   const shows = lever && me != null && Math.abs(lever.ifA - lever.ifB) >= 0.01
   const side = (id: number, p: number, align: 'left' | 'right') => {
@@ -94,7 +94,7 @@ const WhatIf = ({
   baseLevers: Lever[] | null
   refining: boolean
 }) => {
-  const { analysis } = useFantasy()
+  const { analysis } = useFantasy('analysis')
   const { locks, chaos, from } = picks
   const nLocks = Object.keys(locks).length
   const tweaked = nLocks > 0 || chaos !== 'normal'

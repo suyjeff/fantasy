@@ -66,7 +66,7 @@ const PlayoffsView = ({
   bracketView?: BracketLayout | null
   onBracketView?: (v: BracketLayout) => void
 }) => {
-  const { models, analysis } = useFantasy()
+  const { models, analysis } = useFantasy('models', 'analysis')
   const stacked = usePhone()
   const po = usePlayoffs()
   const set = po.phase === 'playoffs' || po.phase === 'done'
@@ -372,7 +372,7 @@ const PlayoffsView = ({
 
 /** Everyone's odds through the bracket: once it is set, played out from here; before, from the season's simulations. */
 const useOddsCols = (po: Playoffs): OddsCol[] => {
-  const { models } = useFantasy()
+  const { models } = useFantasy('models')
   const f = models.forecast
   const b = po.winners
   if (!b) return []
@@ -426,7 +426,7 @@ const useOddsCols = (po: Playoffs): OddsCol[] => {
  * played. Where the league has a bowl, the tabs across the top are the panel's heading and the switch between them.
  */
 const BracketPanels = ({ po, show = 'both', layout, onLayout }: { po: Playoffs; show?: 'both' | 'bracket' | 'odds'; layout?: BracketLayout | null; onLayout?: (l: BracketLayout) => void }) => {
-  const { openTeam, openBracket } = useFantasy()
+  const { openTeam, openBracket } = useFantasy('openTeam', 'openBracket')
   // In the toilet bowl yourself, its bracket is the one shown first.
   const [side, setSide] = useState<'winners' | 'losers'>(() => (po.phase === 'playoffs' && po.mine.kind === 'missed' && po.losers ? 'losers' : 'winners'))
   const cols = useOddsCols(po)
@@ -524,7 +524,7 @@ const BracketTabs = ({ ids, value, onChange, tabs }: { ids: string; value: Side;
  * everyone's odds from here and the toilet bowl; once it is over, the champion, the final standings and the bracket.
  */
 const PlayoffsLive = ({ po, sub, tab, onSub, stacked, view }: { po: Playoffs; sub: string | null; tab: Sub; onSub: PageChange; stacked: boolean; view: { layout: BracketLayout | null; onLayout?: (l: BracketLayout) => void } }) => {
-  const { analysis, openRecap, openBracket } = useFantasy()
+  const { analysis, openRecap, openBracket } = useFantasy('analysis', 'openRecap', 'openBracket')
   const w = po.winners!
   const done = po.phase === 'done'
   const rd = w.rounds[po.round]

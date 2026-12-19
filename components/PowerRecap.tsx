@@ -14,7 +14,7 @@ const pad2 = (n: number) => String(n).padStart(2, '0')
 
 /** A team's name, avatar optional, your team in the accent. Plain text: inside the reveal nothing opens a sheet. */
 export const TeamLabel = ({ id, avatar = 0, className }: { id: number; avatar?: number; className?: string }) => {
-  const { analysis } = useFantasy()
+  const { analysis } = useFantasy('analysis')
   const t = analysis.teamById[id]
   if (!t) return <span className="text-ff-muted">#{id}</span>
   return (
@@ -82,7 +82,7 @@ export const RowBody = ({
   hatDelay?: number
   trailing?: ReactNode
 }) => {
-  const { analysis } = useFantasy()
+  const { analysis } = useFantasy('analysis')
   const t = analysis.teamById[team.rosterId]
   const mine = team.rosterId === analysis.myRosterId
   return (
@@ -183,7 +183,7 @@ const OddsMove = ({ o, className }: { o: Odds; className?: string }) => {
 
 /** The selected team's week: where it went and why, its game, its lineup, its playoff odds. */
 const Focus = ({ recap, team, odds }: { recap: Recap; team: RecapTeam; odds: Record<number, Odds> | null }) => {
-  const { data } = useFantasy()
+  const { data } = useFantasy('data')
   const n = recap.teams.length
   const o = odds?.[team.rosterId]
   const miss = team.miss
@@ -328,7 +328,7 @@ const headlines = (recap: Recap): ReactNode[] => {
 
 /** The week: headline moves, every result, the awards, the best players, and the calls. */
 const WeekPanels = ({ recap, at }: { recap: Recap; at: (i: number) => CSSProperties }) => {
-  const { data } = useFantasy()
+  const { data } = useFantasy('data')
   const a = recap.awards
   const name = (id: string) => data.players[id]?.name ?? id
   return (
@@ -439,7 +439,7 @@ const WeekPanels = ({ recap, at }: { recap: Recap; at: (i: number) => CSSPropert
 
 /** The playoff race before and after the week, on the same simulation: who moved, who is in, who is out. */
 const PlayoffPanel = ({ recap, odds, at }: { recap: Recap; odds: Record<number, Odds> | null; at: (i: number) => CSSProperties }) => {
-  const { data, models } = useFantasy()
+  const { data, models } = useFantasy('data', 'models')
   const cut = Number(data.league.settings?.playoff_teams ?? 0)
   if (!models.forecast) return null
   if (!odds)
@@ -514,7 +514,7 @@ const PowerRecap = ({
   from: DOMRect | null
   entering: boolean
 }) => {
-  const { analysis, models } = useFantasy()
+  const { analysis, models } = useFantasy('analysis', 'models')
   const [focus, setFocus] = useState<number>(analysis.myRosterId != null && recap.byId[analysis.myRosterId] ? analysis.myRosterId : recap.teams[0]?.rosterId)
   const [tab, setTab] = useState<Tab>('ranks')
   const [open, setOpen] = useState<number | null>(null)

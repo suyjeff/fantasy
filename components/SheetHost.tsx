@@ -18,7 +18,7 @@ export { sheetKey, type SheetRef }
  * from a team, a manager from a matchup) swaps the content in place, with a way back, rather than stacking panels.
  */
 const SheetHost = ({ stack, onBack, onClose }: { stack: SheetRef[]; onBack: () => void; onClose: () => void }) => {
-  const { data, analysis } = useFantasy()
+  const { data, analysis } = useFantasy('data', 'analysis')
   const top = stack[stack.length - 1]
   // How the sheet got to what it shows now, decided once per change of content: a shorter trail is a step back.
   // Kept as state updated during render (React's pattern for deriving from a change in props), so a render React

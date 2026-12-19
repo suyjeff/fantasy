@@ -279,7 +279,7 @@ const readCard = (p: Playoffs, me: number | null, name: (t: number | null) => st
  */
 export const PlayoffSideCard = ({ onDismiss, close }: { onDismiss: () => void; close?: () => void }) => {
   const p = usePlayoffs()
-  const { analysis, models, data, go, openPaths, openRecap, openMatchup } = useFantasy()
+  const { analysis, models, data, go, openPaths, openRecap, openMatchup } = useFantasy('analysis', 'models', 'data', 'go', 'openPaths', 'openRecap', 'openMatchup')
   const slot = useSlot()
   const me = analysis.myRosterId
   const name = (t: number | null) => (t != null ? (analysis.teamById[t]?.name ?? '?') : '?')
@@ -428,7 +428,7 @@ const readStored = (key: string) => {
 /** Whether the playoffs card has something to say that was not put away: the phase and stamp it would show. */
 export const usePlayoffCard = () => {
   const p = usePlayoffs()
-  const { data, analysis } = useFantasy()
+  const { data, analysis } = useFantasy('data', 'analysis')
   const c = readCard(p, analysis.myRosterId, () => '')
   const [, bump] = useState(0)
   if (!c) return { show: false, phase: p.phase, refresh: () => bump((x) => x + 1) }
@@ -441,7 +441,7 @@ export const usePlayoffCard = () => {
  */
 export const PlayoffNavFlair = React.memo(function PlayoffNavFlair() {
   const p = usePlayoffs()
-  const { analysis, models } = useFantasy()
+  const { analysis, models } = useFantasy('analysis', 'models')
   const me = analysis.myRosterId
   if (p.phase === 'regular' || !p.winners) return null
   if (p.phase === 'preview') {
@@ -500,7 +500,7 @@ export const SidebarCards = React.memo(function SidebarCards({
 
 /** The power-rank card in the stack: told the stack as it is put away, so the next card moves up as it goes. */
 const PowerCard = ({ recap, pending, onOpen, onDismiss, onPrime, close }: { recap: Recap | null; pending: RevealPending | null; onOpen: () => void; onDismiss: () => void; onPrime?: () => void; close?: () => void }) => {
-  const { analysis } = useFantasy()
+  const { analysis } = useFantasy('analysis')
   const slot = useSlot()
   // On screen and a tap from opening: the reveal's odds are worked out now, in idle moments (useReveal prime).
   useEffect(() => {

@@ -29,7 +29,7 @@ const Reg = ({ at }: { at: 'tl' | 'tr' | 'bl' | 'br' }) => (
 /** Your likely bracket, a round a row with your chance to get there on the right; the figcaption says it in words. */
 const Bracket = ({ p, certain }: { p: Paths; certain: (r: number) => boolean }) => {
   const reach = (rd: PathRound, r: number) => (certain(r) ? '100%' : odds(rd.reach))
-  const { analysis } = useFantasy()
+  const { analysis } = useFantasy('analysis')
   const name = (id: number) => analysis.teamById[id]?.name ?? '?'
   const me = analysis.teamById[p.me]
   const seed = p.first?.seed
@@ -116,7 +116,7 @@ const Bracket = ({ p, certain }: { p: Paths; certain: (r: number) => boolean }) 
 }
 
 const Path = ({ r, p, onPick }: { r: PathRow; p: Paths; onPick: (r: PathRow) => void }) => {
-  const { analysis } = useFantasy()
+  const { analysis } = useFantasy('analysis')
   const name = (id: number) => analysis.teamById[id]?.name ?? '?'
   const clinched = p.odds.clinch === 'in'
   const how =
@@ -155,7 +155,7 @@ const Path = ({ r, p, onPick }: { r: PathRow; p: Paths; onPick: (r: PathRow) => 
 }
 
 const PlayoffPaths = () => {
-  const { data, analysis, models, go } = useFantasy()
+  const { data, analysis, models, go } = useFantasy('data', 'analysis', 'models', 'go')
   const { close } = useSheet()
   const f = models.forecast ?? undefined
   const me = analysis.myRosterId

@@ -1,4 +1,6 @@
-import { createContext, useCallback, useContext } from 'react'
+import { useCallback } from 'react'
+import { shallow } from '../lib/store'
+import { useApp } from './appStore'
 import type { Adjustment, Adjustments } from '../lib/adjust'
 import type { Analysis } from '../lib/analysis'
 import type { Models } from '../lib/models'
@@ -9,7 +11,7 @@ import type { GradeRecord, Grades, Lessons } from '../lib/grades'
 import type { TradeIdea } from '../lib/trades'
 import type { PlayoffsShared } from './usePlayoffs'
 
-/** What every view reads: the raw league, the core analysis, and the models built on it. */
+/** What every view reads: the raw league, the core analysis, and the models built on it, with your reads of it. */
 export type FantasyCtx = {
   data: LeagueData
   analysis: Analysis
@@ -49,24 +51,36 @@ export type FantasyCtx = {
   }
 }
 
-const Ctx = createContext<FantasyCtx | null>(null)
-export const FantasyProvider = Ctx.Provider
+// The league as every view reads it lives in the page's store (components/appStore), written by src/App. A component
+// names the parts it reads, and re-renders when one of those changes: a nudge re-renders what reads `adjust`, not
+// every view that reads the league.
 
-/** The context when there is one: for pieces like player names that also render outside a league view. */
-export const useFantasyMaybe = () => useContext(Ctx)
+const pick = <K extends keyof FantasyCtx>(c: FantasyCtx, keys: readonly K[]) => {
+  const out = {} as Pick<FantasyCtx, K>
+  for (const k of keys) out[k] = c[k]
+  return out
+}
 
-export const useFantasy = () => {
-  const c = useContext(Ctx)
-  if (!c) throw new Error('useFantasy outside FantasyProvider')
+/** The parts of the league named, re-rendering when one of them changes. Only inside a league view. */
+export const useFantasy = <K extends keyof FantasyCtx>(...keys: K[]): Pick<FantasyCtx, K> => {
+  const c = useApp((s) => (s.fantasy ? pick(s.fantasy, keys) : null), shallow)
+  if (!c) throw new Error('useFantasy outside a league')
   return c
 }
+
+/**
+ * What `select` reads of the league when there is one (null when there is none): for pieces like player names that
+ * also render outside a league view. Re-renders when the selection changes (by `equal`, Object.is by default).
+ */
+export const useFantasyMaybe = <T,>(select: (c: FantasyCtx) => T, equal?: (a: T | null, b: T | null) => boolean): T | null =>
+  useApp((s) => (s.fantasy ? select(s.fantasy) : null), equal)
 
 /**
  * How a trade is likely to land for you: the trade read, with your grades applied unless `graded` is false
  * (the bare read is what a new grade is measured against).
  */
 export const useTradeRead = () => {
-  const { data, analysis, models, grades } = useFantasy()
+  const { data, analysis, models, grades } = useFantasy('data', 'analysis', 'models', 'grades')
   // Where trades cannot carry FAAB (ESPN), there is no sweetener to suggest.
   const faab = data.tradeFaab ? models.faab : null
   return useCallback(

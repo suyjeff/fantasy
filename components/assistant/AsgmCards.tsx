@@ -82,7 +82,7 @@ const ROWS = 'divide-y divide-ff-line/60'
 const ROW = 'asgm-row grid items-center gap-x-3 px-2.5 py-1'
 
 const PlayersCard = ({ card, n, fresh }: { card: Extract<AsgmCard, { kind: 'players' }>; n: number; fresh: boolean }) => {
-  const { data } = useFantasy()
+  const { data } = useFantasy('data')
   const o = useOpen(card)
   const hidden = card.rows.length > COMPACT_ROWS + 1
   const rows = o.open || !hidden ? card.rows : card.rows.slice(0, COMPACT_ROWS)
@@ -102,7 +102,7 @@ const PlayersCard = ({ card, n, fresh }: { card: Extract<AsgmCard, { kind: 'play
 }
 
 const LineupCard = ({ card, n, fresh }: { card: Extract<AsgmCard, { kind: 'lineup' }>; n: number; fresh: boolean }) => {
-  const { data } = useFantasy()
+  const { data } = useFantasy('data')
   const o = useOpen(card)
   const gain = card.total.after - card.total.before
   const hidden = card.changes.length > 2
@@ -151,7 +151,7 @@ const LineupCard = ({ card, n, fresh }: { card: Extract<AsgmCard, { kind: 'lineu
 
 /** A deal as the builder prices it: what each team gets, and what it does to their lineup a week. Always whole. */
 const TradeCardView = ({ card, n, fresh, onOpen }: { card: Extract<AsgmCard, { kind: 'trade' }>; n: number; fresh: boolean; onOpen?: (deal: Deal) => void }) => {
-  const { data, analysis } = useFantasy()
+  const { data, analysis } = useFantasy('data', 'analysis')
   const read = useDealRead(card.deal)
   const me = analysis.myRosterId
   const teams = [...card.deal.teams].sort((a, b) => Number(b === me) - Number(a === me))
@@ -215,7 +215,7 @@ const TradeCardView = ({ card, n, fresh, onOpen }: { card: Extract<AsgmCard, { k
 }
 
 const OddsCard = ({ card, n, fresh }: { card: Extract<AsgmCard, { kind: 'odds' }>; n: number; fresh: boolean }) => {
-  const { analysis } = useFantasy()
+  const { analysis } = useFantasy('analysis')
   const o = useOpen(card)
   const byName = useMemo(() => new Map(analysis.teams.map((t) => [t.name, t.rosterId])), [analysis.teams])
   const me = analysis.myRosterId
@@ -277,7 +277,7 @@ const OddsCard = ({ card, n, fresh }: { card: Extract<AsgmCard, { kind: 'odds' }
 }
 
 const WaiversCard = ({ card, n, fresh }: { card: Extract<AsgmCard, { kind: 'waivers' }>; n: number; fresh: boolean }) => {
-  const { data } = useFantasy()
+  const { data } = useFantasy('data')
   const o = useOpen(card)
   const hidden = card.rows.length > 2
   const rows = o.open || !hidden ? card.rows : card.rows.slice(0, 2)
@@ -316,7 +316,7 @@ const WaiversCard = ({ card, n, fresh }: { card: Extract<AsgmCard, { kind: 'waiv
 
 /** Players side by side on the figures the app reads them by; the better figure in each row is marked. */
 const CompareCard = ({ card, n, fresh }: { card: Extract<AsgmCard, { kind: 'compare' }>; n: number; fresh: boolean }) => {
-  const { data, analysis } = useFantasy()
+  const { data, analysis } = useFantasy('data', 'analysis')
   const o = useOpen(card)
   const ids = card.ids.filter((id) => data.players[id]).slice(0, 3)
   const rows: { label: string; title: string; get: (id: string) => number | null; show: (v: number) => string; low?: boolean }[] = [
@@ -379,7 +379,7 @@ const CompareCard = ({ card, n, fresh }: { card: Extract<AsgmCard, { kind: 'comp
 /** One card, whichever kind. `fresh` cards land; ones restored from an earlier visit are simply there. */
 export const AsgmCardView = ({ card, n, fresh }: { card: AsgmCard; n: number; fresh: boolean }) => {
   const dock = useTradeDock()
-  const { analysis } = useFantasy()
+  const { analysis } = useFantasy('analysis')
   const me = analysis.myRosterId
   return card.kind === 'players' ? (
     <PlayersCard card={card} n={n} fresh={fresh} />

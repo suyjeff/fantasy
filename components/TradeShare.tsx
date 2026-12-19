@@ -44,7 +44,7 @@ const TICK = 'M3.5 7.2l2.4 2.4 4.6-5'
 
 /** Everything known about the deal for one recipient: the read, their odds, the slot it fills, value and timing. */
 const useShareFacts = (deal: Deal, audience: Audience): ShareFacts | null => {
-  const { data, analysis, models } = useFantasy()
+  const { data, analysis, models } = useFantasy('data', 'analysis', 'models')
   const read = useDealRead(deal)
   const me = analysis.myRosterId
   // Playoff odds come from the trade cards' cache (and are simulated in idle time if not there yet): two teams, you in it.
@@ -222,7 +222,7 @@ type Status = null | { tone: 'ok' | 'bad' | 'fallback'; text: string }
 // ---- The sheet ----
 
 const SharePanel = ({ deal, onClose, titleId, phone }: { deal: Deal; onClose: () => void; titleId: string; phone: boolean }) => {
-  const { data, analysis } = useFantasy()
+  const { data, analysis } = useFantasy('data', 'analysis')
   const me = analysis.myRosterId ?? -1
   const name = useCallback((rid: number) => analysis.teamById[rid]?.name ?? `Team ${rid}`, [analysis.teamById])
   const partners = deal.teams.filter((t) => t !== me)

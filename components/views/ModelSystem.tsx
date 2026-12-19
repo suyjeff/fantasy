@@ -17,7 +17,7 @@ const f2 = (v: number) => Math.abs(v).toFixed(2)
 
 /** What the engine does, in four steps with today's numbers, then what it says about you. */
 export const OverviewTab = ({ open }: { open: (s: string) => void }) => {
-  const { data, analysis, models } = useFantasy()
+  const { data, analysis, models } = useFantasy('data', 'analysis', 'models')
   const po = usePlayoffs()
   const f = models.forecast
   const me = analysis.myRosterId
@@ -229,7 +229,7 @@ const EDGES: [NodeId, NodeId][] = [
 ]
 
 export const SystemTab = ({ onSub }: { onSub: (s: string) => void }) => {
-  const { data, analysis, models } = useFantasy()
+  const { data, analysis, models } = useFantasy('data', 'analysis', 'models')
   const po = usePlayoffs()
   const f = models.forecast
   const best = [...models.backtest.scores].filter((s) => s.model !== 'coin').sort((a, b) => a.brier - b.brier)[0]
@@ -440,7 +440,7 @@ export const SystemTab = ({ onSub }: { onSub: (s: string) => void }) => {
 // ---------- Forecast ----------
 
 export const ForecastTab = () => {
-  const { models, analysis } = useFantasy()
+  const { models, analysis } = useFantasy('models', 'analysis')
   const f = models.forecast
   if (!f) return <Panel title="Forecast">Needs projections for the weeks ahead.</Panel>
   const rows = [...f.ratings].sort((a, b) => b.rating - a.rating)
@@ -524,7 +524,7 @@ const Reliability = ({ s }: { s: BacktestScore }) => {
 
 /** Prop lines against Sleeper on finished weeks, from snapshots this browser filed before kickoff. */
 const LinesTracker = () => {
-  const { data } = useFantasy()
+  const { data } = useFantasy('data')
   const snaps = useMemo(() => loadSnapshots(data.league.season), [data.league.season])
   const grade = useMemo(() => (data.valueSeason === data.league.season ? gradeSnapshots(snaps, data.weekPoints) : null), [snaps, data])
   const filed = Object.keys(snaps).map(Number).sort((a, b) => a - b)
@@ -568,7 +568,7 @@ const LinesTracker = () => {
 }
 
 export const BacktestTab = () => {
-  const { models, data } = useFantasy()
+  const { models, data } = useFantasy('models', 'data')
   const bt = models.backtest
   const rows = [...bt.scores].sort((a, b) => a.brier - b.brier)
   const maxSkill = Math.max(0.05, ...rows.map((r) => Math.abs(r.skill)))
@@ -633,7 +633,7 @@ export const BacktestTab = () => {
 // ---------- Behaviour ----------
 
 export const BehaviorTab = () => {
-  const { models, analysis, data } = useFantasy()
+  const { models, analysis, data } = useFantasy('models', 'analysis', 'data')
   const b = models.behavior
   const teams = [...analysis.teams].sort((x, y) => b.teams[y.rosterId].engagement - b.teams[x.rosterId].engagement)
   const name = (id: string) => data.players[id]?.name ?? id

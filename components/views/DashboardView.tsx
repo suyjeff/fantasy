@@ -394,7 +394,7 @@ const DashboardView = () => {
   const poSet = usePlayoffs().set
   // Past the trade deadline the trade-ideas widget is a one-line notice: it takes two rows of the board, whatever size
   // it was given, so the widgets after it close up (the saved size comes back with trades, and while editing).
-  const { data } = useFantasy()
+  const { data } = useFantasy('data')
   const tradesClosed = useMemo(() => tradeWindow(data).closed, [data])
   const rowsOf = (w: Widget) => (w.kind === 'trades' && tradesClosed && !editing ? 2 : w.h)
   // Whether the board has been saved since mount (the first save is skipped when storage already holds it).

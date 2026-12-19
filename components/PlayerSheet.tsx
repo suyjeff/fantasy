@@ -114,7 +114,7 @@ const ThisWeek = ({ week, w, pos, loaded }: { week: number; w: PlayerWeek; pos: 
  * screens, from the bottom on phones. Opens from any player name.
  */
 const PlayerSheet = ({ id }: { id: string }) => {
-  const { data, analysis, core } = useFantasy()
+  const { data, analysis, core } = useFantasy('data', 'analysis', 'core')
   const { close, dismiss } = useSheet()
   const dock = useTradeDock()
   const p = data.players[id]

@@ -18,10 +18,10 @@ export const PlayoffOddsLink = ({
   onOpen?: () => void
   className?: string
 }) => {
-  const ctx = useFantasyMaybe()
-  const me = ctx?.analysis.myRosterId ?? null
-  const f = ctx?.models.forecast
-  const open = onOpen ?? ctx?.openPaths
+  const me = useFantasyMaybe((c) => c.analysis.myRosterId) ?? null
+  const f = useFantasyMaybe((c) => c.models.forecast)
+  const paths = useFantasyMaybe((c) => c.openPaths)
+  const open = onOpen ?? paths
   const mine = rosterId == null || rosterId === me
   // Draw the seasons in idle time, so the sheet opens onto numbers.
   useEffect(() => {

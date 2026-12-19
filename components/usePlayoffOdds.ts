@@ -17,7 +17,7 @@ const BATCH_MS = 900
 
 /** Your What if picks for this league and forecast, games still open only (lib/playoffPicks). */
 export const usePlayoffPicks = () => {
-  const { data, models } = useFantasy()
+  const { data, models } = useFantasy('data', 'models')
   return usePicks(data.league.league_id, models.forecast ?? undefined, models.forecastInput.schedule)
 }
 

@@ -28,7 +28,7 @@ const TONE: Record<string, string> = {
  * caught: a benching, a coach's hint, a role you expect to change.
  */
 const AdjustControl = ({ id, className }: { id: string; className?: string }) => {
-  const { data, adjust } = useFantasy()
+  const { data, adjust } = useFantasy('data', 'adjust')
   const week = adjust.week
   if (week == null) return null
   const cur = adjust.all[id]

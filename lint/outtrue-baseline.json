@@ -41,8 +41,7 @@
     "components/views/WaiversView.tsx": 1,
     "lib/tradeShare.ts": 1,
     "lib/useLeagueData.ts": 2,
-    "lib/useRoute.ts": 1,
-    "src/App.tsx": 12
+    "src/App.tsx": 6
   },
   "outtrue/layout-only-classname": {
     "components/dashboard/widgets.tsx": 1,

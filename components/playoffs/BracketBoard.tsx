@@ -64,7 +64,7 @@ const sourceText = (b: Bracket, s: Side) => {
 
 /** One side of a game: seed, avatar, name, its chance, its points. */
 const SideRow = ({ g, s, which, c }: { g: BGame; s: Side; which: 'a' | 'b'; c: Ctx }) => {
-  const { analysis } = useFantasy()
+  const { analysis } = useFantasy('analysis')
   const t = s.team != null ? analysis.teamById[s.team] : null
   const go = g.winner != null && g.winner === s.team
   const gone = g.winner != null && g.winner !== s.team
@@ -139,7 +139,7 @@ const GameFoot = ({ g, c }: { g: BGame; c: Ctx }) => {
 }
 
 const GameCard = ({ g, c }: { g: BGame; c: Ctx }) => {
-  const { analysis } = useFantasy()
+  const { analysis } = useFantasy('analysis')
   const name = (t: number | null) => (t != null ? (analysis.teamById[t]?.name ?? '?') : 'to be decided')
   const mine = c.me != null && (g.a.team === c.me || g.b.team === c.me)
   // The name stands in for the card's contents, so it carries what they show of the state: a live score, or who won.
@@ -171,7 +171,7 @@ const GameCard = ({ g, c }: { g: BGame; c: Ctx }) => {
 
 /** A team into the next round without playing this one: its row as a game's, and "bye" where the chance would be. */
 const ByeCard = ({ s, into, c }: { s: Side; into: string; c: Ctx }) => {
-  const { analysis } = useFantasy()
+  const { analysis } = useFantasy('analysis')
   const t = s.team != null ? analysis.teamById[s.team] : null
   const mine = s.team != null && s.team === c.me
   return (
@@ -217,7 +217,7 @@ export const firstColumn = (b: Bracket, main: (r: number) => BGame[]): Col0[] =>
 
 /** Who wins it: the champion once crowned, the favourites before. */
 const ChampionSlot = ({ c }: { c: Ctx }) => {
-  const { analysis } = useFantasy()
+  const { analysis } = useFantasy('analysis')
   const { b, o } = c
   const champ = b.champion != null ? analysis.teamById[b.champion] : null
   const favs = o
@@ -378,7 +378,7 @@ export const BracketBoard = ({
   /** A line over the board: who is in it ("Top 6 qualify"). */
   note?: React.ReactNode
 }) => {
-  const { analysis } = useFantasy()
+  const { analysis } = useFantasy('analysis')
   // Rounds as columns need the room for them (COL_W a column, gaps included); short of it, the rounds stack, as on a
   // phone. Measured off the board's own box, not the window: a docked Assistant GM takes 400px from the page.
   const cols = b.rounds.length + (compact ? 0 : 1)
@@ -504,7 +504,7 @@ export type OddsCol = { key: string; label: string; title?: string; get: (t: num
 
 /** Everyone's odds to get through each round and win it all, a row a team, tinted by the odds like the seed tables. */
 export const OddsTable = ({ rows, cols, seeds, onTeam, onColumnEnter }: { rows: number[]; cols: OddsCol[]; seeds: Record<number, number>; onTeam?: (t: number) => void; onColumnEnter?: (e: ColumnEnter) => void }) => {
-  const { analysis } = useFantasy()
+  const { analysis } = useFantasy('analysis')
   const me = analysis.myRosterId
   return (
     <StickyScroll onColumnEnter={onColumnEnter}>

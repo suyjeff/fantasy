@@ -53,6 +53,49 @@ const prominent = (notes: PlayerContext['notes'] | undefined) =>
       (n.kind === 'usage' && Math.abs(n.last - n.prior) >= 8),
   )
 
+/**
+ * Your reads on players (components/AdjustControl), each a way to the player and to clear it. It reads your nudges
+ * itself, so a nudge re-renders this list and not the table beside it.
+ */
+const YourReads = ({ players }: { players: LeagueData['players'] }) => {
+  const { adjust, openPlayer } = useFantasy('adjust', 'openPlayer')
+  const adjusted = Object.entries(adjust.all)
+  if (!adjusted.length) return null
+  return (
+    <section aria-label="Your reads" className="flex flex-col gap-2 border border-ff-line bg-ff-panel px-3 py-2.5 sm:flex-row sm:items-start">
+      <div className="shrink-0 sm:w-28 sm:pt-1.5">
+        <div className="ff-label text-ff-text2">Your reads</div>
+        <div className="text-11 text-ff-muted">{adjusted.length} saved</div>
+      </div>
+      <ul className="flex min-w-0 flex-1 flex-wrap gap-1.5">
+        {adjusted.map(([id, a]) => (
+          <li key={id} className="flex h-9 items-center gap-2 border border-ff-line bg-ff-bg ps-1.5 pe-0.5">
+            <button type="button" onClick={() => openPlayer(id)} className="flex min-w-0 items-center gap-1.5 [&>span]:hover:underline">
+              <PlayerAvatar id={id} player={players[id]} size={22} />
+              <span className="max-w-[140px] truncate text-12.5 text-ff-text underline-offset-2">{players[id]?.name ?? id}</span>
+            </button>
+            <span
+              className={cx('num px-1.5 py-0.5 text-12.5 font-semibold leading-none', a.pct >= 0 ? 'text-ff-pos' : 'bg-ff-neg/10 text-ff-neg')}
+              title={`Your read: ${signedPct(a.pct)} on his projection`}
+            >
+              {signedPct(a.pct)}
+            </span>
+            <span className="font-mono text-10 text-ff-muted">{a.scope === 'week' ? `wk ${a.week}` : 'season'}</span>
+            <button
+              type="button"
+              onClick={() => adjust.set(id, null)}
+              aria-label={`Clear your read on ${players[id]?.name ?? id}`}
+              className="flex h-8 w-7 items-center justify-center font-mono text-12 text-ff-muted hover:bg-ff-raised hover:text-ff-neg"
+            >
+              ×
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
 const PlayersView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysis: Analysis; sub: string | null; onSub: (s: string) => void }) => {
   const basis: Basis = sub === 'todate' ? 'todate' : 'ahead'
   // In the playoffs the weeks ahead are the playoff weeks still to play; the schedule column keeps only those.
@@ -67,10 +110,9 @@ const PlayersView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysi
   const perWeek = analysis.horizon.perWeek
   const trending = useMemo(() => Object.fromEntries(data.trending.map((t) => [t.player_id, t.count])), [data.trending])
   useEffect(() => setLimit(PAGE), [pos, own, query, basis])
-  const { adjust, openPlayer } = useFantasy()
+  const { openPlayer } = useFantasy('openPlayer')
   const phone = usePhone()
   const xl = useXl()
-  const adjusted = Object.entries(adjust.all)
   const { status } = useAvailability(data, analysis)
   const positions = useMemo(() => [...new Set(analysis.slots.flatMap((s) => s.eligible))], [analysis.slots])
   const flex = useMemo(() => analysis.slots.find((s) => s.name === 'FLEX')?.eligible ?? ['RB', 'WR', 'TE'], [analysis.slots])
@@ -338,39 +380,7 @@ const PlayersView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysi
             className="h-ctl-md min-w-40 md:max-w-[260px] md:flex-1 border border-ff-line bg-ff-panel px-2.5 text-13 text-ff-text outline-hidden placeholder:text-ff-muted focus-visible:border-ff-accent focus-visible:ring-1 focus-visible:ring-ff-accent"
           />
         </div>
-        {adjusted.length > 0 && (
-          <section aria-label="Your reads" className="flex flex-col gap-2 border border-ff-line bg-ff-panel px-3 py-2.5 sm:flex-row sm:items-start">
-            <div className="shrink-0 sm:w-28 sm:pt-1.5">
-              <div className="ff-label text-ff-text2">Your reads</div>
-              <div className="text-11 text-ff-muted">{adjusted.length} saved</div>
-            </div>
-            <ul className="flex min-w-0 flex-1 flex-wrap gap-1.5">
-              {adjusted.map(([id, a]) => (
-                <li key={id} className="flex h-9 items-center gap-2 border border-ff-line bg-ff-bg ps-1.5 pe-0.5">
-                  <button type="button" onClick={() => openPlayer(id)} className="flex min-w-0 items-center gap-1.5 [&>span]:hover:underline">
-                    <PlayerAvatar id={id} player={players[id]} size={22} />
-                    <span className="max-w-[140px] truncate text-12.5 text-ff-text underline-offset-2">{players[id]?.name ?? id}</span>
-                  </button>
-                  <span
-                    className={cx('num px-1.5 py-0.5 text-12.5 font-semibold leading-none', a.pct >= 0 ? 'text-ff-pos' : 'bg-ff-neg/10 text-ff-neg')}
-                    title={`Your read: ${signedPct(a.pct)} on his projection`}
-                  >
-                    {signedPct(a.pct)}
-                  </span>
-                  <span className="font-mono text-10 text-ff-muted">{a.scope === 'week' ? `wk ${a.week}` : 'season'}</span>
-                  <button
-                    type="button"
-                    onClick={() => adjust.set(id, null)}
-                    aria-label={`Clear your read on ${players[id]?.name ?? id}`}
-                    className="flex h-8 w-7 items-center justify-center font-mono text-12 text-ff-muted hover:bg-ff-raised hover:text-ff-neg"
-                  >
-                    ×
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
+        <YourReads players={players} />
         <Panel pad={false}>
           <Table
             rows={visible}

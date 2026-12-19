@@ -67,7 +67,7 @@ export type MatchupRead = {
 
 /** Every matchup this week, read for display, from the shared slate. */
 export const useMatchups = () => {
-  const { data, analysis, core } = useFantasy()
+  const { data, analysis, core } = useFantasy('data', 'analysis', 'core')
   const { slate, live, week, proj, totals } = useSlate(data, core)
   const raw = data.matchupsByWeek[week] ?? []
   const lineupOf = useMemo(
@@ -144,7 +144,7 @@ export type MatchupHead = Pick<MatchupRead, 'a' | 'b' | 'p' | 'started' | 'kindA
 
 /** A matchup's headline: both managers, their scores as they stand, where each is heading, and the odds. */
 export const MatchupScore = ({ m, size = 'lg' }: { m: MatchupHead; size?: 'lg' | 'md' }) => {
-  const { analysis } = useFantasy()
+  const { analysis } = useFantasy('analysis')
   const record = (id: number) => {
     const s = analysis.seasonById[id]
     return s ? `${s.wins}-${s.losses}${s.ties ? `-${s.ties}` : ''}` : ''
@@ -222,7 +222,7 @@ const WinShare = ({ text, right }: { text: string; right?: boolean }) => (
  * games say so first. Your side is "you"; anyone else's by team name.
  */
 export const Outlook = ({ m }: { m: MatchupHead }) => {
-  const { analysis } = useFantasy()
+  const { analysis } = useFantasy('analysis')
   const margin = m.a.mu - m.b.mu
   const lead = margin >= 0 ? m.a.rosterId : m.b.rosterId
   const mine = lead === analysis.myRosterId
@@ -252,7 +252,7 @@ export type SlotSource = Pick<MatchupRead, 'rows'> & Partial<Pick<MatchupRead, '
  * to `onPlayer` (a dashboard channel) when given.
  */
 export const SlotTable = ({ m, variant = 'full', empty, onPlayer }: { m: SlotSource; variant?: DuelVariant; empty?: (i: number, side: 'a' | 'b') => React.ReactNode; onPlayer?: (id: string) => void }) => {
-  const { data, openPlayer } = useFantasy()
+  const { data, openPlayer } = useFantasy('data', 'openPlayer')
   const phone = usePhone()
   // Wide: each score carries its game line (state, delta or heading) and the name its box score. Narrow: the score
   // with a state tag under it, no portrait where two names must share a few hundred pixels.
@@ -372,7 +372,7 @@ export const SlotTable = ({ m, variant = 'full', empty, onPlayer }: { m: SlotSou
 
 /** Each side's bench, with what the week has made of him: his score once his game is on, his projection before. */
 export const Benches = ({ m, a, b, inset }: { m: Pick<MatchupRead, 'now'>; a: number; b: number; inset?: boolean }) => {
-  const { data, analysis } = useFantasy()
+  const { data, analysis } = useFantasy('data', 'analysis')
   const per = analysis.horizon.perWeek
   const sides = [a, b].map((id) => {
     const team = analysis.teamById[id]
@@ -441,7 +441,7 @@ export const LineupDuel = ({
 
 /** The players still to play who move the odds most, each with whose he is and his range. */
 export const Deciders = ({ m, limit = 6, inset }: { m: MatchupRead; limit?: number; inset?: 'sheet' }) => {
-  const { data } = useFantasy()
+  const { data } = useFantasy('data')
   const xs = m.deciders.slice(0, limit)
   const px = inset === 'sheet' ? 'px-4' : 'px-3'
   if (!xs.length) return <p className={cx(px, 'py-3 text-12 text-ff-muted')}>All games are final.</p>

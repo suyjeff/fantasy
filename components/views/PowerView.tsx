@@ -111,7 +111,7 @@ const PowerView = ({
   // A different week coming up is a fresh reveal to hold back.
   const pendingWeek = pending?.week
   useEffect(() => setPeek(false), [pendingWeek])
-  const { models } = useFantasy()
+  const { models } = useFantasy('models')
   const forecast = models.forecast
   // Once the bracket is set, seeds and who is still alive replace the race's projected wins and playoff odds, and the
   // title odds are the bracket's.
@@ -559,7 +559,7 @@ const PowerView = ({
 
 /** Seed probabilities from the season simulation, one row per team, plus the odds that matter. */
 export const OddsGrid = ({ onTeam }: { onTeam?: (id: number) => void }) => {
-  const { models, analysis, data } = useFantasy()
+  const { models, analysis, data } = useFantasy('models', 'analysis', 'data')
   const f = models.forecast!
   const n = analysis.teams.length
   const cut = Number(data.league.settings?.playoff_teams ?? 0)

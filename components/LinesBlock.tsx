@@ -5,7 +5,7 @@ import { fmt, pct } from './ds'
 
 /** A player's prop lines for the coming week, each read as an expected stat, beside what they add up to. */
 const LinesBlock = ({ id }: { id: string }) => {
-  const { data } = useFantasy()
+  const { data } = useFantasy('data')
   const m = data.market!.byId[id]
   return (
     <div>

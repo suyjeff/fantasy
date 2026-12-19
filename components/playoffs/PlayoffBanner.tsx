@@ -39,7 +39,7 @@ const KICK = new Intl.DateTimeFormat(undefined, { weekday: 'short', month: 'shor
 
 /** Before the playoffs: the countdown to the first playoff week's first kickoff (lib/kickoff), your odds and your paths. */
 export const PreviewCard = ({ p }: { p: Playoffs }) => {
-  const { analysis, models, data, openPaths } = useFantasy()
+  const { analysis, models, data, openPaths } = useFantasy('analysis', 'models', 'data', 'openPaths')
   const me = analysis.myRosterId
   const s = me != null ? models.forecast?.sim[me] : undefined
   const status = s?.clinch === 'in' ? 'Clinched' : s?.clinch === 'out' ? 'Eliminated' : null
@@ -99,7 +99,7 @@ export const PreviewCard = ({ p }: { p: Playoffs }) => {
 
 /** Your side and theirs in one row: avatar, name, seed, the score (live, final or projected). */
 const Side = ({ t, seed, pts, kind, win, right }: { t: number | null; seed: number | null; pts: number | null; kind: 'proj' | 'live' | 'final'; win?: boolean; right?: boolean }) => {
-  const { analysis } = useFantasy()
+  const { analysis } = useFantasy('analysis')
   const team = t != null ? analysis.teamById[t] : null
   const mine = t != null && t === analysis.myRosterId
   return (
@@ -119,7 +119,7 @@ const Side = ({ t, seed, pts, kind, win, right }: { t: number | null; seed: numb
 
 /** Your game this round, as it stands: the two sides, the odds, and while it is on, what you need. */
 const YourGame = ({ p, g, bowl }: { p: Playoffs; g: BGame; /** A toilet bowl game (its odds are the bowl's). */ bowl?: boolean }) => {
-  const { analysis } = useFantasy()
+  const { analysis } = useFantasy('analysis')
   const me = analysis.myRosterId!
   const flip = g.b.team === me
   const [mine, theirs] = flip ? [g.b, g.a] : [g.a, g.b]
@@ -225,7 +225,7 @@ const feederOf = (p: Playoffs, me: number): BGame | null => {
  * reads at a glance; on a wide screen its three parts sit side by side across the full width.
  */
 export const PlayoffHome = ({ p, onBracket }: { p: Playoffs; onBracket?: () => void }) => {
-  const { analysis, openMatchup, go } = useFantasy()
+  const { analysis, openMatchup, go } = useFantasy('analysis', 'openMatchup', 'go')
   const me = analysis.myRosterId
   const name = (t: number | null) => (t != null ? (analysis.teamById[t]?.name ?? '?') : '?')
   const w = p.winners
@@ -366,7 +366,7 @@ export const PlayoffHome = ({ p, onBracket }: { p: Playoffs; onBracket?: () => v
 
 /** A short ranked list of odds: the title favourites, or the bowl's race (for last place, or for the win). */
 const MiniOdds = ({ label, rows, me }: { label: string; rows: { t: number; p: number }[]; me: number | null }) => {
-  const { analysis } = useFantasy()
+  const { analysis } = useFantasy('analysis')
   return (
     <div className="grid min-w-0 content-start gap-1.5">
       <span className="font-mono text-10 uppercase tracking-[0.06em] text-ff-muted">{label}</span>
@@ -385,7 +385,7 @@ const MiniOdds = ({ label, rows, me }: { label: string; rows: { t: number; p: nu
 
 /** The champion, crowned: their final, and where you finished. */
 export const ChampionBanner = ({ p, onBracket }: { p: Playoffs; onBracket?: () => void }) => {
-  const { analysis, data } = useFantasy()
+  const { analysis, data } = useFantasy('analysis', 'data')
   const w = p.winners
   if (!w || w.champion == null) return null
   const champ = analysis.teamById[w.champion]
@@ -446,7 +446,7 @@ export const ChampionBanner = ({ p, onBracket }: { p: Playoffs; onBracket?: () =
 
 /** A line when a round is in: how many upsets, how you did, and the recap to open. */
 export const RecapLine = ({ b, onOpen }: { b: Bracket; onOpen: (round: number) => void }) => {
-  const { analysis } = useFantasy()
+  const { analysis } = useFantasy('analysis')
   const r = lastDoneRound(b)
   if (r < 0 || b.champion != null) return null
   const rd = b.rounds[r]
@@ -470,7 +470,7 @@ export const RecapLine = ({ b, onOpen }: { b: Bracket; onOpen: (round: number) =
 
 /** The Dashboard's top in each phase: the preview before the playoffs, playoff mode's head during, the champion after. */
 export const DashboardPlayoffs = ({ p }: { p: Playoffs }) => {
-  const { go, openRecap } = useFantasy()
+  const { go, openRecap } = useFantasy('go', 'openRecap')
   const bracket = () => go('playoffs', 'bracket')
   if (p.phase === 'preview') return <PreviewCard p={p} />
   if (p.phase === 'done') return <ChampionBanner p={p} onBracket={bracket} />

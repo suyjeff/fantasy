@@ -85,7 +85,7 @@ export const boxScore = (s: StatLine | null | undefined, pos: string): string[] 
  * scoring. Null for a player with no game this week.
  */
 export const useWeekNow = (slate: Slate, proj: Record<string, number>) => {
-  const { data } = useFantasy()
+  const { data } = useFantasy('data')
   const { league, players } = data
   const started = slate.games.some((g) => g.final || g.live)
   const week = started ? slate.week : null

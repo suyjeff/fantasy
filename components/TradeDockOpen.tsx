@@ -22,7 +22,7 @@ type OpenProps = HostProps & { trade: DockTrade }
 
 /** The trade showing, in the builder. Keyed by trade: switching trades starts its pricing and pickers afresh. */
 const Body = ({ state, set, api, trade, layout, titleId, onMinimize, onClose }: OpenProps & { layout: 'steps' | 'split'; titleId: string; onMinimize: () => void; onClose: () => void }) => {
-  const { analysis } = useFantasy()
+  const { analysis } = useFantasy('analysis')
   const me = analysis.myRosterId!
   const name = (t: number) => analysis.teamById[t]?.name ?? `#${t}`
   const id = trade.id

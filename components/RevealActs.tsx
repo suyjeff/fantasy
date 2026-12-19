@@ -395,7 +395,7 @@ export const RankAct = ({ recap, box, side, phone, rowH, listRef, onPhase }: { r
 
 /** Beside the list: who is being presented, big. */
 const Presenter = ({ recap, phase, sch, stacked }: { recap: Recap; phase: RankPhase; sch: ReturnType<typeof rankSchedule>; stacked: boolean }) => {
-  const { analysis } = useFantasy()
+  const { analysis } = useFantasy('analysis')
   const n = sch.n
   const big = stacked ? 'text-20' : 'text-28'
   if (phase === 'frame')

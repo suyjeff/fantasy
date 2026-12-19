@@ -11,7 +11,7 @@ import { Table, cx, fmt, pct, type Column } from './ds'
  * up with the section title above it.
  */
 const SheetRoster = ({ rosterId, marked }: { rosterId: number; /** Players an insight above is about. */ marked?: Set<string> }) => {
-  const { data, analysis } = useFantasy()
+  const { data, analysis } = useFantasy('data', 'analysis')
   const team = analysis.teamById[rosterId]
   const rows = useMemo(() => (team ? rosterRows(team, data.league.roster_positions) : []), [team, data.league.roster_positions])
   const players = data.players

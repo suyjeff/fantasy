@@ -46,7 +46,7 @@ export const save = (file: File): 'downloaded' | 'opened' => {
 
 /** What a share is made from: the rows, the facts the link preview carries, and who is looking. */
 const useShareInput = (recap: Recap) => {
-  const { data, analysis } = useFantasy()
+  const { data, analysis } = useFantasy('data', 'analysis')
   return useMemo(() => {
     const league = data.league.name || 'Power rank'
     const teams = recap.teams.map((t) => {

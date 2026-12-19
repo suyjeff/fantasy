@@ -15,7 +15,7 @@ export const scoutPlayers = (s: Scouting) => new Set(leads(s).flatMap((f) => f.p
 
 /** A team's scouting report, for a page that marks the players it names. */
 export const useScout = (rosterId: number) => {
-  const { data, analysis, models } = useFantasy()
+  const { data, analysis, models } = useFantasy('data', 'analysis', 'models')
   return useMemo(() => scoutTeam(data, analysis, models, rosterId), [data, analysis, models, rosterId])
 }
 

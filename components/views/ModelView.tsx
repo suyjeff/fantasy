@@ -251,7 +251,7 @@ type Props = {
 }
 
 const ModelView = ({ mode, data, analysis, sub, onSub, model, setModel, weights, setWeights, reload }: Props & { mode: 'readout' | 'tuning' }) => {
-  const { go } = useFantasy()
+  const { go } = useFantasy('go')
   const subs = mode === 'readout' ? READOUT : TUNING
   const tab: Sub = subs.includes(sub as Sub) ? (sub as Sub) : subs[0]
   const changed = diffList(model, weights)

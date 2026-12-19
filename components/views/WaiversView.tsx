@@ -101,7 +101,7 @@ const WaiversView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysi
   }, [moved]) // eslint-disable-line react-hooks/exhaustive-deps
   // On a phone each tab is its own page, so pages are kept short and the small print folds away.
   const phone = usePhone()
-  const { models } = useFantasy()
+  const { models } = useFantasy('models')
   const { players } = data
   const me = analysis.myRosterId != null ? analysis.teamById[analysis.myRosterId] : null
   const startable = useMemo(() => new Set(analysis.slots.flatMap((s) => s.eligible)), [analysis.slots])

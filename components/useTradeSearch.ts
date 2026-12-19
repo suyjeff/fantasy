@@ -15,7 +15,7 @@ type Late = { market: object; key: string; searched: Searched | null; failed: bo
  * never in a skeleton that stays.
  */
 export const useTradeSearch = (config?: Partial<TradeConfig>, opts: { urgent?: boolean } = {}) => {
-  const { data, analysis } = useFantasy()
+  const { data, analysis } = useFantasy('data', 'analysis')
   const key = JSON.stringify(config ?? {})
   const known = searchTrades(data, analysis, config, { cachedOnly: true })
   const [late, setLate] = useState<Late | null>(null)

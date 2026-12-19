@@ -239,7 +239,7 @@ export const AsgmHost = () => {
 
 /** Publishes the page the reader is on as the GM's context. Rendered once, inside the league's providers. */
 export const AsgmRoute = ({ section, sub }: { section: string; sub: string | null }) => {
-  const { data, analysis } = useFantasy()
+  const { data, analysis } = useFantasy('data', 'analysis')
   useAsgmContext(sectionContext(section, sub, analysis, data.projectionWeek ?? data.horizon[0]?.week ?? null))
   return null
 }

@@ -52,7 +52,7 @@ const SUBS: Sub[] = ['week', 'lineups', 'matchups', 'games', 'managers']
 
 /** One NFL game as a tile: state, projected score, what it moves, and the league starters who matter most in it. */
 const GameTile = ({ g, maxSwing, me, opp, isKey, now }: { g: SlateGame; maxSwing: number; me: number | null; opp: number | null; isKey?: boolean; now: WeekNow }) => {
-  const { data, openGame } = useFantasy()
+  const { data, openGame } = useFantasy('data', 'openGame')
   const top = g.players.slice(0, 3)
   // From the away side, as the tile reads: away first.
   const score = g.final || g.live ? now.scoreFor(g.away) : null
@@ -132,7 +132,7 @@ const GameCard = ({
   now: WeekNow
 }) => {
   const [all, setAll] = useState(false)
-  const { openGame } = useFantasy()
+  const { openGame } = useFantasy('openGame')
   const max = Math.max(10, ...g.players.map((p) => Math.max(p.high, p.actual ?? 0)))
   const rows = all ? g.players : g.players.slice(0, 6)
   // The score once the game has started (away, home); projected totals before.
@@ -226,7 +226,7 @@ const SlateView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysis:
   const label = (g: SlateGame) => `${g.away} @ ${g.home}`
   // Once the bracket is set a game is worth title odds, a place or last place, not playoff odds (components/playoffs/Status).
   const po = usePlayoffs()
-  const { go } = useFantasy()
+  const { go } = useFantasy('go')
   const stakeOf = (t: number) => (po.set ? gameStakes(po, t, (x) => name(x)) : null)
   const myStake = me != null ? stakeOf(me) : null
   // No game of yours this week: in the playoffs, why (a bye, out, the season over); else a bye or unset matchups.

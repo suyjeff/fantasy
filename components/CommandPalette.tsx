@@ -178,7 +178,7 @@ const CommandPalette = ({
 }) => {
   // The analysis before the power weights: the palette reads no power ranking, so a weight slider never rebuilds its
   // player pool or rereads the bracket.
-  const { data, core: analysis, models, go, openPlayer, openMatchup } = useFantasy()
+  const { data, core: analysis, models, go, openPlayer, openMatchup } = useFantasy('data', 'core', 'models', 'go', 'openPlayer', 'openMatchup')
   const { status } = useAvailability(data, analysis)
   // Once the bracket is set the Playoffs page drops the race, What if, Simulate and Every seed, so the palette does too.
   const bracketSet = useMemo(() => {

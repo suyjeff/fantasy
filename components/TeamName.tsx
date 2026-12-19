@@ -33,11 +33,12 @@ const TeamName = ({
   plain?: boolean
   className?: string
 }) => {
-  const ctx = useFantasyMaybe()
-  const t = ctx?.analysis.teamById[id]
+  // The team, whether it is yours or No. 1, and the steady opener: what this name shows, and nothing else of the league.
+  const t = useFantasyMaybe((c) => c.analysis.teamById[id])
+  const mine = useFantasyMaybe((c) => id === c.analysis.myRosterId)
+  const top = useFantasyMaybe((c) => c.analysis.powerById[id]?.rank === 1)
+  const openTeam = useFantasyMaybe((c) => c.openTeam)
   if (!t) return <span className="text-ff-muted">#{id}</span>
-  const mine = id === ctx?.analysis.myRosterId
-  const top = ctx?.analysis.powerById[id]?.rank === 1
   const name = (
     <span className={cx('flex min-w-0 items-center gap-1', reverse && 'flex-row-reverse')}>
       <span className={cx('truncate', mine ? 'text-ff-accent' : 'text-ff-text')}>{t.name}</span>
@@ -54,13 +55,13 @@ const TeamName = ({
     </>
   )
   const cls = cx('inline-flex min-w-0 max-w-full items-center gap-1.5 text-start', reverse && 'flex-row-reverse', className)
-  if (plain || !ctx) return <span className={cls}>{body}</span>
+  if (plain || !openTeam) return <span className={cls}>{body}</span>
   return (
     <button
       type="button"
       onClick={(e) => {
         e.stopPropagation()
-        ctx.openTeam(id)
+        openTeam(id)
       }}
       // A clickable row acts on Enter and Space too; on the name, the key belongs to the name.
       onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && e.stopPropagation()}
@@ -75,4 +76,4 @@ const TeamName = ({
   )
 }
 
-export default TeamName
+export default React.memo(TeamName)

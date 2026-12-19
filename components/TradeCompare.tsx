@@ -97,7 +97,7 @@ const startersCache = new WeakMap<object, WeakMap<Deal, StarterChange[]>>()
 
 /** Which of your starters change, on the average week: who comes into the lineup and who leaves it. */
 const useStarterChanges = () => {
-  const { data, analysis } = useFantasy()
+  const { data, analysis } = useFantasy('data', 'analysis')
   const { slots, horizon, horizonReplacement, teamById } = analysis
   return useMemo(() => {
     const ev = makeLineupEval(slots, data.players, horizon.perWeek, horizonReplacement)
@@ -368,7 +368,7 @@ const LineupChart = ({ series, playoffWeeks }: { series: Series[]; playoffWeeks:
 // ---- The view ----
 
 const CompareView = ({ onSuggested }: { onSuggested: () => void }) => {
-  const { data, analysis, models } = useFantasy()
+  const { data, analysis, models } = useFantasy('data', 'analysis', 'models')
   const c = useCompare()
   const dock = useTradeDock()
   const phone = usePhone()

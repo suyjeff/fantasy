@@ -18,7 +18,7 @@ import { MineTag } from './AvailabilityChip'
  * week, with a way through to the full team page. Opens from the Teams index and anywhere a team is named.
  */
 const TeamSheet = ({ rosterId }: { rosterId: number }) => {
-  const { data, analysis, models, go } = useFantasy()
+  const { data, analysis, models, go } = useFantasy('data', 'analysis', 'models', 'go')
   const { close: onClose } = useSheet()
   const team = analysis.teamById[rosterId]
   const season = analysis.seasonById[rosterId]

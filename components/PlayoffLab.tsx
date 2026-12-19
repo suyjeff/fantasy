@@ -25,7 +25,7 @@ export const Delta = ({ v, className }: { v: number; className?: string }) => {
 
 /** Two managers squaring off: the winner, then the other, dimmed. One avatar for a story about one team. */
 const FaceOff = ({ a, b }: { a: number; b: number | null }) => {
-  const { analysis } = useFantasy()
+  const { analysis } = useFantasy('analysis')
   const A = analysis.teamById[a]
   const B = b != null ? analysis.teamById[b] : null
   return (
@@ -56,7 +56,7 @@ const KIND: Record<Story['kind'], { label: string; tone: string }> = {
 }
 
 const StoryText = ({ s }: { s: Story }) => {
-  const { analysis } = useFantasy()
+  const { analysis } = useFantasy('analysis')
   return (
     <>
       {s.parts.map((p, i) =>
@@ -101,7 +101,7 @@ export const Feed = ({ stories, run }: { stories: Story[]; run: number }) => (
 
 /** One bracket game: both sides with seed and score, the winner lit. */
 const Match = ({ g }: { g: BracketGame }) => {
-  const { analysis } = useFantasy()
+  const { analysis } = useFantasy('analysis')
   const side = (id: number | null, seed: number | null, pts: number | null) => {
     const t = id != null ? analysis.teamById[id] : null
     const won = id != null && g.winner === id && g.a != null && g.b != null
@@ -136,7 +136,7 @@ const Match = ({ g }: { g: BracketGame }) => {
 
 /** The bracket, a column per round, revealed round by round. */
 export const Bracket = ({ t, run }: { t: Trace; run: number }) => {
-  const { analysis } = useFantasy()
+  const { analysis } = useFantasy('analysis')
   const champ = t.champion != null ? analysis.teamById[t.champion] : null
   return (
     <div className="ff-scroll ff-scroll-x">
@@ -172,7 +172,7 @@ export const Bracket = ({ t, run }: { t: Trace; run: number }) => {
 
 /** The season in one line: who won it, how you did, and your tally across the seasons played. */
 export const Headline = ({ t, run, tally }: { t: Trace; run: number; tally: { n: number; in: number; titles: number } }) => {
-  const { analysis } = useFantasy()
+  const { analysis } = useFantasy('analysis')
   const me = analysis.myRosterId
   const champ = t.champion != null ? analysis.teamById[t.champion] : null
   const mine = me != null ? t.standings.find((r) => r.rosterId === me) : null
@@ -212,7 +212,7 @@ export const Headline = ({ t, run, tally }: { t: Trace; run: number; tally: { n:
 
 /** Final standings of the season played out, the playoff line drawn under the last seed in. */
 export const Standings = ({ t }: { t: Trace }) => {
-  const { analysis } = useFantasy()
+  const { analysis } = useFantasy('analysis')
   return (
     <ol className="text-12">
       {t.standings.map((r) => {

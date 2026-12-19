@@ -62,7 +62,7 @@ const TeamPage = ({ data, analysis, rosterId, page, onPage, onTeam }: Omit<Teams
   const scout = useScout(rosterId)
   const scouted = useMemo(() => scoutPlayers(scout), [scout])
   const players = data.players
-  const { models } = useFantasy()
+  const { models } = useFantasy('models')
   const expected = models.expectedPast[rosterId] ?? {}
   const ahead = models.forecast?.byId[rosterId]?.byWeek ?? {}
   const chartWeeks = [...data.regularWeeks, ...data.futureWeeks.filter((w) => ahead[w] != null)]

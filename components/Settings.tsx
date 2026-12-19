@@ -1,5 +1,5 @@
 import React, { useEffect, useId, useRef, useState, type ReactNode } from 'react'
-import type { Prefs } from '../src/App'
+import type { Prefs } from './prefs'
 import { resolveMode, themeById } from '../lib/themes'
 import type { HorizonMode } from '../lib/useLeagueData'
 import { CloseIcon, useLeave, useModal, Button, Dropdown, Segmented, cx, useMedia, usePhone, HapticSwitch, IconButton } from './ds'

@@ -29,7 +29,7 @@ import { teamColor, teamLogo } from '../lib/nfl'
 
 /** One league starter in the game: who has him, what he projects or scored, his range and what rides on him. */
 const Row = ({ p, max, me, opp, now, head }: { p: SlatePlayer; max: number; me: number | null; opp: number | null; now: WeekNow; /** The state the sheet's header shows for the game. */ head: 'live' | 'final' | null }) => {
-  const { data } = useFantasy()
+  const { data } = useFantasy('data')
   const w = now.of(p.id) ?? { kind: 'proj' as const, value: p.proj, proj: p.proj, line: null, game: null }
   const box = w.kind === 'proj' ? '' : boxScore(w.line, p.pos).join(' · ')
   return (
@@ -58,7 +58,7 @@ const Row = ({ p, max, me, opp, now, head }: { p: SlatePlayer; max: number; me: 
  * by team, with what each game moves. It summarises; Gameday holds the full breakdown.
  */
 const GameSheet = ({ gameKey }: { gameKey: string }) => {
-  const { data, analysis, core, go } = useFantasy()
+  const { data, analysis, core, go } = useFantasy('data', 'analysis', 'core', 'go')
   const { close, phone } = useSheet()
   const { slate, week, proj } = useSlate(data, core)
   const now = useWeekNow(slate, proj)

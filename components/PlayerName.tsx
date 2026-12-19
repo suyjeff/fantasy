@@ -23,12 +23,13 @@ const PlayerName = ({
   reverse?: boolean
   className?: string
 }) => {
-  const ctx = useFantasyMaybe()
-  const adj = ctx?.adjust.all[id]
+  // Only your read on this player and the steady opener: a nudge re-renders his names, not every name.
+  const adj = useFantasyMaybe((c) => c.adjust.all[id])
+  const open = useFantasyMaybe((c) => c.openPlayer)
   if (!player) return <span className="text-ff-muted">{id}</span>
   return (
     <span className={cx('ff-pn flex min-w-0 items-center gap-2', reverse && 'flex-row-reverse text-end', className)}>
-      {avatar && ctx ? (
+      {avatar && open ? (
         // The portrait opens him too, for the pointer; the name is the one keyboard stop.
         <button
           type="button"
@@ -36,7 +37,7 @@ const PlayerName = ({
           aria-hidden
           onClick={(e) => {
             e.stopPropagation()
-            ctx.openPlayer(id)
+            open(id)
           }}
           className="ff-pn-hit ff-pn-av relative z-1 shrink-0"
         >
@@ -50,13 +51,13 @@ const PlayerName = ({
       <span className="min-w-0 leading-tight">
         {/* Reversed, the tags sit on the inner side so the name keeps the outer edge. */}
         <span className={cx('flex items-center gap-1.5', reverse && 'flex-row-reverse')}>
-          {ctx ? (
+          {open ? (
             <button
               type="button"
               onClick={(e) => {
                 // A name inside a clickable row opens the player, not the row.
                 e.stopPropagation()
-                ctx.openPlayer(id)
+                open(id)
               }}
               // Rows act on Enter and Space too; the key belongs to the name.
               onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && e.stopPropagation()}
@@ -101,4 +102,4 @@ const PlayerName = ({
   )
 }
 
-export default PlayerName
+export default React.memo(PlayerName)

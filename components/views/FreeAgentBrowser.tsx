@@ -33,7 +33,7 @@ const FreeAgentBrowser = ({
   /** Playoff mode: the weeks you still play, which the gains are counted over. */
   playoffWeeks?: number[] | null
 }) => {
-  const { models } = useFantasy()
+  const { models } = useFantasy('models')
   const { status } = useAvailability(data, analysis)
   const players = data.players
   const [pos, setPos] = useState<PosFilter>('ALL')

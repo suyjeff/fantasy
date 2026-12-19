@@ -126,7 +126,7 @@ const MeView = ({
   // Phones get a page per section. A phone-only key opened on a wide screen (or a link to a section with
   // nothing in it, like news on a quiet day) lands on Overview, which holds it there.
   const stacked = usePhone()
-  const { openPlayer, models, core } = useFantasy()
+  const { openPlayer, models, core } = useFantasy('openPlayer', 'models', 'core')
   const myOdds = analysis.myRosterId != null ? models.forecast?.sim[analysis.myRosterId] : undefined
   const po = usePlayoffs()
   const [basis, setBasis] = useState<Basis>('ahead')

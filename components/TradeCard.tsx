@@ -152,7 +152,7 @@ const idle = () =>
 
 /** Both rosters after a two-team trade, each side cutting its weakest if it ends up over the limit. */
 export const useTradeSides = () => {
-  const { analysis } = useFantasy()
+  const { analysis } = useFantasy('analysis')
   return useCallback(
     (partner: number, give: string[], get: string[]): TradeSides | null => {
       const me = analysis.myRosterId != null ? analysis.teamById[analysis.myRosterId] : null
@@ -176,7 +176,7 @@ export const useTradeSides = () => {
  * one is still simulating, null where there is no forecast to run it on.
  */
 export const useLeverages = (trades: (TradeSides | null)[]): (Leverage | null | undefined)[] => {
-  const { models } = useFantasy()
+  const { models } = useFantasy('models')
   const f = models.forecast
   const keys = trades.map((t) => (t ? leverageKey(t) : null))
   const sig = keys.join('~')
@@ -216,7 +216,7 @@ type Signal = AcceptRead['signals'][number]
  * a reason ("won't move him", "asks too much") becomes a rule the trade read applies to every deal.
  */
 const GradeBar = ({ idea, base, nm, posOf }: { idea: TradeIdea; base: AcceptRead; nm: (id: string) => string; posOf: (id: string) => string | undefined }) => {
-  const { grades } = useFantasy()
+  const { grades } = useFantasy('grades')
   const rec = grades.all[ideaKey(idea)]
   const pick = (g: Grade) => {
     // Picking the grade you already gave takes it back (a lighter tick than the save's tap, which the control plays).
@@ -354,7 +354,7 @@ const TradeCard = ({
   /** Players: who moves and the verdict. Breakdown adds every reason, their side and the week-by-week gain. */
   view?: Exclude<TradeView, 'summary'>
 }) => {
-  const { models, grades } = useFantasy()
+  const { models, grades } = useFantasy('models', 'grades')
   const [v, setV] = useState(0)
   const open = view === 'breakdown'
   const idea = versions[Math.min(v, versions.length - 1)]

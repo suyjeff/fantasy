@@ -15,7 +15,7 @@ const Score = ({ m, side }: { m: MatchupRead; side: 'a' | 'b' }) => {
 
 /** One matchup as a list row: both managers, the scores, the odds between them, and who decides it. Phones stack the two sides. */
 const Row = ({ m, mine, surname, open }: { m: MatchupRead; mine: boolean; surname: (id: string) => string; open: () => void }) => {
-  const { analysis } = useFantasy()
+  const { analysis } = useFantasy('analysis')
   const by = decidedBy(m, surname)
   const label = `Open ${analysis.teamById[m.a.rosterId]?.name} vs ${analysis.teamById[m.b.rosterId]?.name}`
   const side = (k: 'a' | 'b') => {
@@ -79,7 +79,7 @@ const Row = ({ m, mine, surname, open }: { m: MatchupRead; mine: boolean; surnam
 
 /** One matchup as a card: the two sides stacked, the odds, and what decides it. */
 const Card = ({ m, mine, surname, open }: { m: MatchupRead; mine: boolean; surname: (id: string) => string; open: () => void }) => {
-  const { analysis } = useFantasy()
+  const { analysis } = useFantasy('analysis')
   const by = decidedBy(m, surname)
   const line = (side: 'a' | 'b') => {
     const s = side === 'a' ? m.a : m.b
@@ -115,7 +115,7 @@ const Card = ({ m, mine, surname, open }: { m: MatchupRead; mine: boolean; surna
  * sheet with the detail (both lineups, who decides it, the benches). Your week draws yours in full.
  */
 const MatchupsView = () => {
-  const { analysis, data, openMatchup } = useFantasy()
+  const { analysis, data, openMatchup } = useFantasy('analysis', 'data', 'openMatchup')
   const { slate, live, week, read } = useMatchups()
   const [view, setView] = useState<View>('list')
   useEffect(() => {
