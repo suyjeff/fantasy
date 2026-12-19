@@ -15,8 +15,9 @@ import { applyLessons, ideaKey, learn, loadGrades, saveGrades, type GradeRecord,
 import { useSharedPrior, type SharedPrior } from '../lib/sharedGrades'
 import type { TradeIdea } from '../lib/trades'
 import { applyAdjustments, liveAdjustments, loadAdjustments, saveAdjustments, type Adjustment, type Adjustments } from '../lib/adjust'
-import { analyze, withWeights } from '../lib/analysis'
-import { buildHistory, buildModels } from '../lib/models'
+import { withWeights } from '../lib/analysis'
+import { preloadEngine } from '../lib/engineClient'
+import { useEngine } from '../components/useEngine'
 import { DEFAULT_POWER_WEIGHTS, type PowerWeights } from '../lib/power'
 import { purgeStaleCache } from '../lib/sleeper'
 import { whenIdle } from '../lib/idle'
@@ -49,6 +50,7 @@ import { PlayoffNavFlair, SidebarCards } from '../components/playoffs/SideCards'
 import { useReveal } from '../components/useReveal'
 import { useDeepLink } from '../components/useDeepLink'
 import DeepLinkNote from '../components/DeepLinkNote'
+import UpdateNote, { useUpdate } from '../components/UpdateNote'
 import { preloadTradeShare } from '../components/TradeShareButton'
 import { AsgmProvider } from '../components/assistant/AsgmProvider'
 import { AsgmHost, AsgmRoute, preloadAsgmChat } from '../components/assistant/AsgmHost'
@@ -401,7 +403,7 @@ const FantasyPage = () => {
   const adj = edited && edited.key === leagueKey ? edited.adj : stored
   const firstWeek = loaded?.horizon[0]?.week ?? null
   const live = useMemo(() => liveAdjustments(adj, firstWeek), [adj, firstWeek])
-  const data = useMemo(() => (loaded ? applyAdjustments(loaded, live) : null), [loaded, live])
+  const nudged = useMemo(() => (loaded ? applyAdjustments(loaded, live) : null), [loaded, live])
   const adjust = useMemo(
     () => ({
       all: live,
@@ -429,15 +431,16 @@ const FantasyPage = () => {
   // Your reads change the weeks ahead only: the history-based models (Elo, the backtest, league behaviour)
   // are built once from the league as loaded and kept when a read changes.
   // The Model › Tuning sliders apply on release, and what they set is deferred: the page answers at once with the
-  // forecast it has, and the new one (a fresh analysis, the history and the season simulation) is worked out in a
-  // render of its own after, rather than inside the slider's input event.
+  // forecast it has. The build itself (a fresh analysis, the history and the season simulation) runs off the main
+  // thread (lib/engine), and until it lands the page keeps drawing the last one with the league it was built for, so
+  // the league drawn (`data`) and its models always go together.
   const model = useDeferredValue(prefs?.model)
   const weights = useDeferredValue(prefs?.weights)
-  const coreLoaded = useMemo(() => (loaded && model ? analyze(loaded, model, DEFAULT_POWER_WEIGHTS) : null), [loaded, model])
-  const core = useMemo(() => (data && model ? (data === loaded ? coreLoaded : analyze(data, model, DEFAULT_POWER_WEIGHTS)) : null), [data, loaded, coreLoaded, model])
+  const drawn = useEngine(loaded, nudged, live, model)
+  const data = drawn?.data ?? null
+  const core = drawn?.core ?? null
+  const models = drawn?.models ?? null
   const analysis = useMemo(() => (core && weights ? withWeights(core, weights) : null), [core, weights])
-  const history = useMemo(() => (loaded && coreLoaded ? buildHistory(loaded, coreLoaded) : null), [loaded, coreLoaded])
-  const models = useMemo(() => (data && core && history ? buildModels(data, core, history) : null), [data, core, history])
   // Keyed on the core, not the weighted analysis: the playoffs read no power ranking, so a weight slider never
   // reworks the bracket's odds.
   const playoffs = useMemo(() => (data && core && models ? sharePlayoffs(data, core, models) : null), [data, core, models])
@@ -509,9 +512,11 @@ const FantasyPage = () => {
   }, [appUp])
 
   // The sheet's and the trade builder's code come in while the league itself loads (fetched and evaluated in a moment
-  // the page spends waiting on the network anyway), so a tap on the first frame of the board opens one at once.
+  // the page spends waiting on the network anyway), so a tap on the first frame of the board opens one at once. The
+  // model build's worker starts then too, so the league's first build does not wait on its script.
   useEffect(() => {
     if (!prefs?.onboarded) return
+    preloadEngine()
     void loadSheets().catch(() => {})
     void preloadTradeBuilder()
   }, [prefs?.onboarded])
@@ -681,6 +686,8 @@ const FantasyPage = () => {
   // A team's own page lives under Teams by its id (#teams/3/results); any other sub is one of the Teams tabs.
   const isTeam = (sub: string | null) => !!sub && /^\d+$/.test(sub) && !!analysis?.teamById[Number(sub)]
   const title = data ? `${sectionLabel(section) ?? 'Fantasy'} · ${data.league.name}` : 'Fantasy'
+  // A new deploy waiting in the service worker: offered, never forced.
+  const appUpdate = useUpdate()
 
   // Until prefs are read (first client render), draw nothing rather than flash the wrong screen.
   if (!prefs) return <div className="ff min-h-dvh bg-ff-bg" />
@@ -838,9 +845,10 @@ const FantasyPage = () => {
         !error && (
           // The page's own outline from the first frame, with the load's progress in its header, so nothing moves when
           // the page's code and then the league arrive.
-          <ViewLoading {...outlineOf(section)} note={loading ? progress : 'starting'} />
+          <ViewLoading {...outlineOf(section)} note={loading ? progress : nudged ? 'Simulating the season' : 'starting'} />
         )
       )}
+      {appUpdate.reload && <UpdateNote onReload={appUpdate.reload} onDismiss={appUpdate.dismiss} />}
     </Shell>
     </PageTrailContext.Provider>
     </AsgmProvider>

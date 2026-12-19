@@ -2267,6 +2267,10 @@ html[data-ff-frozen] .ff .tb-dock-phone:not(:has(> .tb-gone)) {
 html[data-ff-frozen] .ff-frozen-out {
   visibility: hidden;
 }
+/* A note floating over the page (a new version, a shared link): lifted off it by a soft shadow, in every theme. */
+.ff .ff-note-lift {
+  box-shadow: 0 12px 32px -12px rgb(0 0 0 / 0.45);
+}
 /* Hover only where a pointer hovers: a tap would otherwise leave the bar under the finger lit. */
 @media (hover: hover) and (pointer: fine) {
   .ff .tb-ink-btn:hover {
