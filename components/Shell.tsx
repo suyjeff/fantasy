@@ -1,9 +1,7 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import Head from 'next/head'
 import { MONKE } from './brand'
-import dynamic from 'next/dynamic'
 import { TOUR } from './tourSteps'
-import { fallback, retryOnce } from './lazyLoad'
+import { dynamic, fallback, retryOnce } from './lazyLoad'
 import {
   ChevronIcon,
   CloseIcon,
@@ -29,7 +27,7 @@ import SwipeSheet, { type SwipeSheetHandle } from './ds/SwipeSheet'
 import { lockScroll, scrollPage } from './ds/scrollLock'
 
 /** The tour runs on a first visit and when asked for: its own chunk, with its diagrams, fetched in idle time once
- *  the league is up (preloadTour, pages/index). */
+ *  the league is up (preloadTour, src/App). */
 const loadTour = retryOnce(() => import('./Tour'))
 export const preloadTour = () => loadTour().catch(() => {})
 const Tour = dynamic(loadTour, { loading: fallback() })
@@ -154,36 +152,15 @@ const SidebarToggle = ({ open, onClick, className }: { open: boolean; onClick: (
   </IconButton>
 )
 
-/** Document head for every fantasy screen. */
-export const FantasyHead = ({ title }: { title: string }) => (
-  <Head>
-    <title>{title}</title>
-    <meta name="viewport" content="initial-scale=1.0, width=device-width, viewport-fit=cover, interactive-widget=resizes-content" />
-    <meta name="robots" content="noindex" />
-    {/* The default theme's top bar, until the chosen theme is known (useTheme then sets its own tag). */}
-    <meta key="theme-dark" name="theme-color" content="#111114" media="(prefers-color-scheme: dark)" />
-    <meta key="theme-light" name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
-    {/* The football mark: SVG where the browser takes it, a 32px PNG where not, and a 180px one for a home screen. */}
-    <link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png" />
-    <link rel="icon" href="/favicon.svg" sizes="any" type="image/svg+xml" />
-    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-    {/* A plain link to the app unfurls to the weekly Power Rank card; a shared ranking's own link has its own (workers/grades). */}
-    <meta key="og:type" property="og:type" content="website" />
-    <meta key="og:site_name" property="og:site_name" content="sujeff.com / Fantasy" />
-    <meta key="og:title" property="og:title" content="Weekly Power Rank" />
-    <meta key="og:description" property="og:description" content="Your fantasy league, ranked and explained. A new Power Rank every Tuesday at 6 AM ET." />
-    <meta key="og:url" property="og:url" content="https://ff.sujeff.com" />
-    <meta key="og:image" property="og:image" content="https://ff.sujeff.com/og.png" />
-    <meta key="og:image:type" property="og:image:type" content="image/png" />
-    <meta key="og:image:width" property="og:image:width" content="1200" />
-    <meta key="og:image:height" property="og:image:height" content="630" />
-    <meta key="og:image:alt" property="og:image:alt" content="Weekly Power Rank: your league, ranked and explained. New ranking every Tuesday, 6 AM ET." />
-    <meta key="twitter:card" name="twitter:card" content="summary_large_image" />
-    <meta key="twitter:title" name="twitter:title" content="Weekly Power Rank" />
-    <meta key="twitter:description" name="twitter:description" content="Your fantasy league, ranked and explained. A new Power Rank every Tuesday at 6 AM ET." />
-    <meta key="twitter:image" name="twitter:image" content="https://ff.sujeff.com/og.png" />
-  </Head>
-)
+/**
+ * The tab's title for every fantasy screen. The rest of the document's head (viewport, icons, link previews, the
+ * default theme colours) is static, in index.html.
+ */
+export const useTitle = (title: string) => {
+  useEffect(() => {
+    document.title = title
+  }, [title])
+}
 
 const SidebarBody = ({
   section,
@@ -495,6 +472,7 @@ const typing = (e: KeyboardEvent) => {
 
 const Shell = (props: ShellProps) => {
   const { section, onNavigate, children, title, loading, onRefresh, leagues, leagueId, onSidebar } = props
+  useTitle(title)
   const [drawer, setDrawer] = useState(false)
   // A page can name itself in the phone top bar (see PageHeader); otherwise it shows the section and league.
   const [bar, setBar] = useState<PhoneBarSlot>(null)
@@ -665,8 +643,6 @@ const Shell = (props: ShellProps) => {
   return (
     // Page headers read data-sidebar to leave room for the show-sidebar button when the sidebar is folded.
     <div ref={shell} className="ff group/shell min-h-dvh bg-ff-bg text-ff-text" data-sidebar={sidebarOpen ? 'open' : 'closed'}>
-      <FantasyHead title={title} />
-
       {/* Desktop sidebar. Folded, it slides off to the left and leaves the tab order. */}
       <aside
         inert={!sidebarOpen}

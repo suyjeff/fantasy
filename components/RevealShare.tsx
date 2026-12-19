@@ -344,7 +344,6 @@ const SharePanel = ({ recap, input, kit, onClose, stack }: { recap: Recap; input
         {/* What a message will show: the same card the link carries. */}
         <div className="relative aspect-[1200/630] w-full overflow-hidden border border-ff-line bg-ff-sunken">
           {kit.preview ? (
-            // eslint-disable-next-line @next/next/no-img-element
             <img src={kit.preview} alt={`Preview: ${title}. ${description}`} className="ff-fade-in size-full object-cover" />
           ) : (
             <span className="absolute inset-0 flex items-center justify-center font-mono text-10.5 uppercase tracking-[0.1em] text-ff-muted ff-breathe">Drawing the preview…</span>

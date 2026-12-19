@@ -2,20 +2,22 @@
 // deploy can still load the code it was built with. Registered in production only (lib/sw.ts).
 //
 //   Pages         network first; past NAV_TIMEOUT_MS (or offline, or a server error) the shell this version cached.
-//   /_next/static cache first: the chunks, styles and fonts there are named by their contents, so a copy never goes
+//   /assets/      cache first: the chunks, styles and fonts there are named by their contents, so a copy never goes
 //                 stale. Each version has its own cache, and a version's cache outlives it by KEEP_DAYS, so an open tab
-//                 built on it still finds its own chunks after a deploy has taken them off the server. The two
-//                 manifests Next names by build id instead (_buildManifest.js, _ssgManifest.js) can change under the
-//                 same name (the same commit built with other settings), so they go network first, cache second.
+//                 built on it still finds its own chunks after a deploy has taken them off the server.
+//   /_next/static the same, for the versions built with Next.js before the move to Vite (their code lived there): a
+//                 tab still running one, once this worker has taken over from its own, finds its chunks in that
+//                 version's cache, which tidy() drops on the usual terms. Nothing is fetched there any more, so the
+//                 rule can go once those caches are gone (KEEP_DAYS after the first Vite version took over).
 //   Anything on another origin (Sleeper, the grades worker, the assistant's providers), and the data snapshots
 //   published with the site under /data/, is never touched here: the league's data has its own cache in IndexedDB
 //   (lib/idbCache).
 //
-// BUILD below is written by scripts/sw-manifest.mjs after `next build`: this version's id (a digest of the page and
-// every file of the app's code, which the page also carries, in its ff-version meta), the Next build it belongs to,
-// the shell to cache at install (the page, its entry chunks, its stylesheet, its fonts) and the rest of its code,
-// cached once the page is idle. Any change to the app's code changes it, and so changes this file, which is what tells
-// a browser there is a new version; a rebuild that changes only /data/ does not.
+// BUILD below is written by scripts/sw-manifest.mjs after `vite build`: this version's id (a digest of the page and
+// every file of the app's code, which the page also carries, in its ff-version meta), the build it belongs to (the
+// commit), the shell to cache at install (the page, its entry chunks, its stylesheet, its fonts) and the rest of its
+// code, cached once the page is idle. Any change to the app's code changes it, and so changes this file, which is what
+// tells a browser there is a new version; a rebuild that changes only /data/ does not.
 
 const BUILD = { version: 'dev', build: 'dev', shell: [], warm: [] } // @build
 
@@ -30,8 +32,8 @@ const KEEP_VERSIONS = 3
 const MAX_ENTRIES = 400
 const PAGES = new Set(['/', '/index.html'])
 
-/** Next's manifests, named by build id rather than by contents. */
-const BY_BUILD = /^\/_next\/static\/[^/]+\/_(build|ssg)Manifest\.js$/
+/** Files named by their contents: this version's (/assets/) and those of the versions built with Next.js. */
+const HASHED = /^\/(assets|_next\/static)\//
 
 const isOurs = (name) => name.startsWith('ff-shell-') || name.startsWith('ff-static-')
 const versionOf = (name) => name.replace(/^ff-(shell|static)-/, '')
@@ -131,25 +133,6 @@ const cacheFirst = async (event) => {
   return res
 }
 
-/** Next's manifests: the server's copy, this version's past NAV_TIMEOUT_MS or offline, then any version's. */
-const networkFirst = async (event) => {
-  const req = event.request
-  const net = fetch(req)
-  const late = new Promise((r) => setTimeout(r, NAV_TIMEOUT_MS, null))
-  const res = await Promise.race([net.then((r) => (r.ok ? r : null), () => null), late])
-  if (res) {
-    const copy = res.clone()
-    event.waitUntil(caches.open(STATIC).then((c) => c.put(req, copy)))
-    return res
-  }
-  const kept = (await caches.match(req, { cacheName: STATIC, ignoreVary: true })) || (await caches.match(req, { ignoreVary: true }))
-  if (kept) {
-    event.waitUntil(net.catch(() => {}))
-    return kept
-  }
-  return net
-}
-
 const navigate = async (event, url) => {
   const net = Promise.resolve(event.preloadResponse)
     .catch(() => undefined)
@@ -172,8 +155,7 @@ self.addEventListener('fetch', (event) => {
   // Another origin's request goes out as if there were no worker here.
   if (url.origin !== self.location.origin) return
   if (req.mode === 'navigate') return event.respondWith(navigate(event, url))
-  if (BY_BUILD.test(url.pathname)) return event.respondWith(networkFirst(event))
-  if (url.pathname.startsWith('/_next/static/')) return event.respondWith(cacheFirst(event))
+  if (HASHED.test(url.pathname)) return event.respondWith(cacheFirst(event))
 })
 
 /** The rest of this version's code, a few files at a time, so a tab on it can still load any of it after a deploy. */

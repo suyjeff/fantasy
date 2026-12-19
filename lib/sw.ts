@@ -2,9 +2,9 @@
 // idle, and says when a new version is waiting. Nothing reloads by itself: the page offers a Reload (UpdateNote), and
 // only that press lets the new version take over (skipWaiting), then reloads onto it.
 //
-// Never in development, and never on a page opened with ?asgm=mock (every test and audit opens it so), where any
-// worker an earlier visit registered is removed, so tests always see the network; ?sw=1 keeps it on for a test of
-// the worker itself.
+// Never in development, and never on a page opened with ?asgm=mock (every test and audit opens it so): there any
+// worker an earlier visit registered is removed, so development and tests always see the network; ?sw=1 keeps it on
+// under ?asgm=mock for a test of the worker itself.
 
 import { whenIdle } from './idle'
 
@@ -38,9 +38,11 @@ const versionOf = (w: ServiceWorker) =>
  * to take over, or one another tab has already moved to. Returns a cleanup.
  */
 export const startServiceWorker = (onUpdate: (reload: () => void) => void): (() => void) => {
-  if (process.env.NODE_ENV !== 'production' || typeof window === 'undefined' || !('serviceWorker' in navigator)) return () => {}
+  if (typeof window === 'undefined' || !('serviceWorker' in navigator)) return () => {}
   const sw = navigator.serviceWorker
-  if (testing()) {
+  // Development, or a test: no worker, and none left from before (a production build served on this origin earlier
+  // would otherwise keep answering for the page).
+  if (!import.meta.env.PROD || testing()) {
     void sw.getRegistrations().then((rs) => rs.forEach((r) => void r.unregister()), () => {})
     return () => {}
   }

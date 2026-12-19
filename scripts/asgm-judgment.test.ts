@@ -18,10 +18,10 @@ const reply = (content: string) => new Response(JSON.stringify({ message: { cont
 const shown = (events: AsgmEvent[]) => events.reduce((acc, e) => (e.type === 'text' ? (e.reset ? '' : acc) + e.delta : acc), '')
 
 beforeAll(() => {
-  process.env.NEXT_PUBLIC_FF_GRADES_URL = 'https://worker.test'
+  process.env.VITE_FF_GRADES_URL = 'https://worker.test'
 })
 afterAll(() => {
-  delete process.env.NEXT_PUBLIC_FF_GRADES_URL
+  delete process.env.VITE_FF_GRADES_URL
   resetHouseVersion()
   vi.unstubAllGlobals()
 })

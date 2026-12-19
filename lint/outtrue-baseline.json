@@ -9,7 +9,6 @@
     "components/CommandPalette.tsx": 1,
     "components/ds/deviceFit.tsx": 1,
     "components/ds/hooks.ts": 2,
-    "components/ds/Img.tsx": 1,
     "components/ds/Sheet.tsx": 2,
     "components/ds/SwipeSheet.tsx": 2,
     "components/ds/Table.tsx": 1,
@@ -19,7 +18,6 @@
     "components/playoffs/SideCards.tsx": 2,
     "components/PowerRecap.tsx": 1,
     "components/PowerReveal.tsx": 1,
-    "components/RevealShare.tsx": 1,
     "components/Settings.tsx": 1,
     "components/SharedTradeOpener.tsx": 1,
     "components/Shell.tsx": 1,
@@ -44,7 +42,7 @@
     "lib/tradeShare.ts": 1,
     "lib/useLeagueData.ts": 2,
     "lib/useRoute.ts": 1,
-    "pages/index.tsx": 12
+    "src/App.tsx": 12
   },
   "outtrue/layout-only-classname": {
     "components/dashboard/widgets.tsx": 1,

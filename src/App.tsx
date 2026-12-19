@@ -21,7 +21,7 @@ import { useEngine } from '../components/useEngine'
 import { DEFAULT_POWER_WEIGHTS, type PowerWeights } from '../lib/power'
 import { purgeStaleCache } from '../lib/sleeper'
 import { whenIdle } from '../lib/idle'
-import { LoadFailed, fallback, retryOnce } from '../components/lazyLoad'
+import { LoadFailed, dynamic, fallback, retryOnce } from '../components/lazyLoad'
 import { sharePlayoffs } from '../components/usePlayoffs'
 import { writeStored } from '../lib/storage'
 import { OUTCOME_MS, haptic } from '../lib/haptics'
@@ -55,7 +55,6 @@ import { preloadTradeShare } from '../components/TradeShareButton'
 import { AsgmProvider } from '../components/assistant/AsgmProvider'
 import { AsgmHost, AsgmRoute, preloadAsgmChat } from '../components/assistant/AsgmHost'
 import { AsgmHeaderButton, AsgmTopBarButton } from '../components/assistant/AsgmButtons'
-import dynamic, { type Loader } from 'next/dynamic'
 
 // Every page but the dashboard is its own chunk, fetched in idle time once the league is up (preloadViews).
 type Outline = { tabs?: boolean; row?: boolean }
@@ -117,7 +116,7 @@ const OUTLINE: Record<SectionKey, Outline> = {
 const outlineOf = (s: SectionKey): Outline => (s === 'playoffs' ? { row: playoffsLive } : OUTLINE[s])
 const VIEW_LOADERS: (() => Promise<unknown>)[] = []
 /** A page's chunk, listed for preloadViews; `outline` is its header's shape for ViewLoading. */
-const lazy = <P,>(raw: () => ReturnType<Extract<Loader<P>, () => unknown>>, outline: Outline | (() => Outline) | null = {}) => {
+const lazy = <P extends object>(raw: () => Promise<{ default: React.ComponentType<P> }>, outline: Outline | (() => Outline) | null = {}) => {
   const load = retryOnce(raw)
   VIEW_LOADERS.push(load)
   // Memoized: a page re-renders for its own props and the league, not for every change on the page around it (a

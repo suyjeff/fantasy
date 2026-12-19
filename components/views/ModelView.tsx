@@ -262,7 +262,7 @@ const ModelView = ({ mode, data, analysis, sub, onSub, model, setModel, weights,
 
   // The same league run at the defaults, so every readout can show what your settings moved.
   // Weights alone only re-rank, so that case skips the full re-analysis.
-  // From the model as the page has settled on it (pages/index defers it), so the defaults' analysis runs in the same
+  // From the model as the page has settled on it (src/App defers it), so the defaults' analysis runs in the same
   // deferred render as the page's own, never in the slider's release.
   const settled = useDeferredValue(model)
   const modelChanged = diffList(settled, weights).some((k) => !k.startsWith('w.'))

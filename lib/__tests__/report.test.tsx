@@ -14,8 +14,8 @@ let beacon: ReturnType<typeof vi.fn>
 const sent = (): ErrorReport[] => beacon.mock.calls.map((c) => JSON.parse(String(c[1])))
 
 beforeEach(() => {
-  vi.stubEnv('NODE_ENV', 'production')
-  vi.stubEnv('NEXT_PUBLIC_FF_GRADES_URL', 'https://worker.test/')
+  vi.stubEnv('PROD', true)
+  vi.stubEnv('VITE_FF_GRADES_URL', 'https://worker.test/')
   beacon = vi.fn(() => true)
   Object.defineProperty(navigator, 'sendBeacon', { value: beacon, configurable: true })
   localStorage.clear()
@@ -35,8 +35,8 @@ describe('scrub', () => {
     expect(scrub('No user named SomeOne here', ['someone'])).toBe('No user named _ here')
     // Six or more digits go (an ESPN league id), but a stack frame's line and column stay.
     expect(scrub('espn league 4823156 failed')).toBe('espn league # failed')
-    expect(scrub('at a (https://ff.sujeff.com/_next/static/chunks/1.js:1:2345678)')).toBe('at a (https://ff.sujeff.com/_next/static/chunks/1.js:1:2345678)')
-    expect(scrub('at b (https://ff.sujeff.com/_next/static/chunks/1.js:1234567:89)')).toBe('at b (https://ff.sujeff.com/_next/static/chunks/1.js:1234567:89)')
+    expect(scrub('at a (https://ff.sujeff.com/assets/index-Bx3k9qLm.js:1:2345678)')).toBe('at a (https://ff.sujeff.com/assets/index-Bx3k9qLm.js:1:2345678)')
+    expect(scrub('at b (https://ff.sujeff.com/assets/index-Bx3k9qLm.js:1234567:89)')).toBe('at b (https://ff.sujeff.com/assets/index-Bx3k9qLm.js:1234567:89)')
   })
 })
 
@@ -88,10 +88,10 @@ describe('report', () => {
   })
 
   it('is off in development and with no worker', () => {
-    vi.stubEnv('NODE_ENV', 'development')
+    vi.stubEnv('PROD', false)
     expect(report(new Error('dev'))).toBe(false)
-    vi.stubEnv('NODE_ENV', 'production')
-    vi.stubEnv('NEXT_PUBLIC_FF_GRADES_URL', '')
+    vi.stubEnv('PROD', true)
+    vi.stubEnv('VITE_FF_GRADES_URL', '')
     expect(report(new Error('no worker'))).toBe(false)
     expect(beacon).not.toHaveBeenCalled()
   })

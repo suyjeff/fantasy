@@ -102,7 +102,7 @@ export const useDeepLink = ({
 }) => {
   const [link, setLink] = useState<DeepLink | null>(null)
   const [note, setNote] = useState<DeepNote | null>(null)
-  // The address carried a trade this visit, opened or not: the reveal stays shut for it (pages/index.tsx).
+  // The address carried a trade this visit, opened or not: the reveal stays shut for it (src/App.tsx).
   const [sharedTrade, setSharedTrade] = useState(false)
   // After asking for the link's league: waiting for the load to start, then to land.
   const [switching, setSwitching] = useState(false)
@@ -113,8 +113,7 @@ export const useDeepLink = ({
   const backTo = useRef<string | null>(null)
   const before = useRef<{ leagueId: string | null; season: string | null } | null>(null)
 
-  // A trade turned away on arrival: said at once, its parameters taken off once the league is up (Next puts the query
-  // back while it hydrates, so earlier would not hold).
+  // A trade turned away on arrival: said at once, its parameters taken off once the league is up.
   const refused = useRef(false)
 
   useEffect(() => {

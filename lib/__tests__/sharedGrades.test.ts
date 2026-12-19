@@ -111,7 +111,7 @@ describe('sending grades', () => {
   })
 
   it('does nothing at all when no worker is configured', async () => {
-    vi.stubEnv('NEXT_PUBLIC_FF_GRADES_URL', '')
+    vi.stubEnv('VITE_FF_GRADES_URL', '')
     const f = vi.fn()
     vi.stubGlobal('fetch', f)
     expect(sharingOn()).toBe(false)
@@ -137,7 +137,7 @@ describe('sending grades', () => {
   })
 
   it('posts after a pause, once, with a stable client id, and remembers what it sent', async () => {
-    vi.stubEnv('NEXT_PUBLIC_FF_GRADES_URL', 'https://example.workers.dev/')
+    vi.stubEnv('VITE_FF_GRADES_URL', 'https://example.workers.dev/')
     const f = vi.fn(async () => ({ ok: true }) as Response)
     vi.stubGlobal('fetch', f)
     const g = grade(idea(2, ['a'], ['b']))
@@ -165,7 +165,7 @@ describe('sending grades', () => {
   })
 
   it('keeps unsent grades for next time when the worker is down', async () => {
-    vi.stubEnv('NEXT_PUBLIC_FF_GRADES_URL', 'https://example.workers.dev')
+    vi.stubEnv('VITE_FF_GRADES_URL', 'https://example.workers.dev')
     const f = vi.fn(async () => {
       throw new Error('offline')
     })

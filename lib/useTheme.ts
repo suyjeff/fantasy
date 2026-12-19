@@ -46,8 +46,7 @@ export const useTheme = (id: string | null | undefined, scheme: Scheme, ready = 
       requestAnimationFrame(() => hold.remove())
     }
     // The browser chrome (status bar, address bar) takes the colour of the bar it meets: the phone top bar's panel.
-    // Its own tag, outside next/head, so a page title changing never puts back a stale colour; first in the head,
-    // so it wins over the default pair FantasyHead sets for before the theme is known.
+    // Its own tag, first in the head, so it wins over the default pair index.html sets for before the theme is known.
     let chrome = document.getElementById('ff-theme-color') as HTMLMetaElement | null
     if (!chrome) {
       chrome = document.createElement('meta')

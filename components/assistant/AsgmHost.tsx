@@ -3,11 +3,10 @@ import { useFantasy } from '../FantasyContext'
 import { useModal, byKeyboard, motionMs, motionToken, reducedMotion, useMedia, usePhone } from '../ds'
 import SwipeSheet, { type SwipeSheetHandle } from '../ds/SwipeSheet'
 import { useTradeDock } from '../TradeDock'
-import dynamic from 'next/dynamic'
 import type { AsgmChat as AsgmChatType } from './AsgmChat'
 import { useAsgm, useAsgmContext, useAsgmControl } from './AsgmProvider'
 import { sectionContext } from './contexts'
-import { fallback, retryOnce } from '../lazyLoad'
+import { dynamic, fallback, retryOnce } from '../lazyLoad'
 
 // Where the conversation shows when it is not on its own page. Wide screens: a window floating in the bottom-right
 // corner (above the trade dock's minimized cards when there are some), or, from 1440px, docked as a panel down the

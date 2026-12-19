@@ -220,7 +220,7 @@ html:has(body .ff) body {
 
 /* The page only scrolls up and down. Anything wider than the screen (a strip, a table) scrolls inside its own
    ff-scroll-x box; nothing may widen or pan the page itself. iOS Safari lets the whole page rubber-band sideways when
-   any box pokes past the edge, so the lock is on html and body (the class is set by pages/index.tsx), not left to main.
+   any box pokes past the edge, so the lock is on html and body (the class is set by src/App.tsx), not left to main.
    html is the one that matters: a hidden/clip overflow there propagates to the viewport. body gets clip only (never
    hidden, which would make it a scroll container and break the sticky page headers). */
 html.ff-page {

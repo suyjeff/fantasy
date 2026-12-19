@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { LOAD_PREFS, patchLoads } from '../useLeagueData'
 
-// Which settings changes load the league again: those count as a load asked for (a failure then knocks, pages/index).
+// Which settings changes load the league again: those count as a load asked for (a failure then knocks, src/App).
 
 describe('patchLoads', () => {
   it('is true for each setting a load is built from', () => {

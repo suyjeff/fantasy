@@ -6,7 +6,7 @@
 // the ids and username in prefs, and the loaded league's names (setReportScrub) are scrubbed from every field.
 //
 // At most MAX_PER_SESSION reports a session, and one per distinct message. Off in development, on localhost, under
-// ?asgm=mock and when the worker's address (NEXT_PUBLIC_FF_GRADES_URL) is unset.
+// ?asgm=mock and when the worker's address (VITE_FF_GRADES_URL) is unset.
 
 import { sharedUrl } from './sharedGrades'
 
@@ -19,7 +19,7 @@ export type ErrorReport = {
   stack: string
   /** location.hash, scrubbed: the route (#players, #teams/3). */
   hash: string
-  /** The Next build id (__NEXT_DATA__.buildId), or '' when unknown. */
+  /** The build id (the commit, from index.html's ff-build meta: vite.config.ts), or '' when unknown. */
   build: string
   ua: string
   /** Epoch milliseconds. */
@@ -78,14 +78,13 @@ const errorParts = (e: unknown): { msg: string; stack: string } => {
 /** The report for an error, as sent: built from the error and this page, with nothing identifying left in it. */
 export const buildReport = (e: unknown, extraStack = ''): ErrorReport => {
   const { msg, stack } = errorParts(e)
-  const next = (window as unknown as { __NEXT_DATA__?: { buildId?: string } }).__NEXT_DATA__
   const known = knownNames()
   return {
     v: 1,
     msg: scrub(msg, known).slice(0, 500),
     stack: scrub(`${stack}${extraStack ? `\n${extraStack}` : ''}`, known).slice(0, STACK_MAX),
     hash: scrub(window.location.hash, known).slice(0, 120),
-    build: next?.buildId ?? '',
+    build: document.querySelector<HTMLMetaElement>('meta[name="ff-build"]')?.content ?? '',
     ua: navigator.userAgent.slice(0, 300),
     t: Date.now(),
   }
@@ -93,7 +92,7 @@ export const buildReport = (e: unknown, extraStack = ''): ErrorReport => {
 
 /** Whether this page sends reports at all, and where to. */
 export const reportUrl = (): string | null => {
-  if (process.env.NODE_ENV !== 'production' || typeof window === 'undefined') return null
+  if (!import.meta.env.PROD || typeof window === 'undefined') return null
   const host = window.location.hostname
   if (host === 'localhost' || host === '127.0.0.1' || host === '[::1]' || host === '::1') return null
   if (new URLSearchParams(window.location.search).get('asgm') === 'mock') return null

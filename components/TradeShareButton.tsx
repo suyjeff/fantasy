@@ -1,8 +1,7 @@
 import React, { useState } from 'react'
-import dynamic from 'next/dynamic'
 import { dealActive, type Deal } from '../lib/deal'
 import { Glyph, cx } from './ds'
-import { fallback, retryOnce } from './lazyLoad'
+import { dynamic, fallback, retryOnce } from './lazyLoad'
 
 // The Share button every trade carries. The sheet it opens (components/TradeShare, with the card renderer) is its own
 // chunk, fetched in idle time once the league is up (preloadTradeShare) or when a pointer comes near the button.

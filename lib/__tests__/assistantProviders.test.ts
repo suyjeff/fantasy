@@ -178,10 +178,10 @@ describe('errors say what to do next', () => {
     }
   }
   beforeEach(() => {
-    process.env.NEXT_PUBLIC_FF_GRADES_URL = 'https://worker.test'
+    process.env.VITE_FF_GRADES_URL = 'https://worker.test'
   })
   afterEach(() => {
-    delete process.env.NEXT_PUBLIC_FF_GRADES_URL
+    delete process.env.VITE_FF_GRADES_URL
   })
 
   it('maps provider failures to the contract’s codes', async () => {
@@ -207,17 +207,17 @@ describe('errors say what to do next', () => {
     expect((await code(json({ code: 'steps' }, 429), 'house'))!.code).toBe('rate')
     expect((await code(json({}, 429), 'house'))!.code).toBe('rate')
     expect((await code(new TypeError('Failed to fetch'), 'house'))!.code).toBe('offline')
-    delete process.env.NEXT_PUBLIC_FF_GRADES_URL
+    delete process.env.VITE_FF_GRADES_URL
     expect((await code(json({}), 'house'))!.message).toMatch(/isn't set up on this site/)
   })
 })
 
 describe('a whole turn', () => {
   beforeEach(() => {
-    process.env.NEXT_PUBLIC_FF_GRADES_URL = 'https://worker.test'
+    process.env.VITE_FF_GRADES_URL = 'https://worker.test'
   })
   afterEach(() => {
-    delete process.env.NEXT_PUBLIC_FF_GRADES_URL
+    delete process.env.VITE_FF_GRADES_URL
     resetHouseVersion()
   })
 

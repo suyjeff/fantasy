@@ -33,7 +33,7 @@ const TAG = process.env.TAG || 'audit'
 const go = async (p, hash) => {
   await p.goto(`${base()}/?asgm=mock&r=${Math.random()}#${hash}`, { waitUntil: 'domcontentloaded' })
   await p.waitForSelector('main [data-page] > *, main h1, main section', { timeout: 240000 })
-  await p.addStyleTag({ content: 'nextjs-portal { display: none !important; } *, *::before, *::after { transition: none !important; animation: none !important; }' })
+  await p.addStyleTag({ content: '*, *::before, *::after { transition: none !important; animation: none !important; }' })
   await p.waitForTimeout(1800)
   if (process.env.ALL) await p.evaluate(() => (window.__allRows = true))
 }

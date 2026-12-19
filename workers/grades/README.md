@@ -58,7 +58,7 @@ Without `CLOUDFLARE_API_TOKEN` the workflow skips with a notice instead of faili
 id stays in `wrangler.toml`; the deploy does not create it.
 
 To try it locally: `npx wrangler dev` serves the worker on http://localhost:8787 (with a local KV);
-run the app with `NEXT_PUBLIC_FF_GRADES_URL=http://localhost:8787 npm run dev`.
+run the app with `VITE_FF_GRADES_URL=http://localhost:8787 npm run dev`.
 
 ## Endpoints
 

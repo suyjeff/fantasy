@@ -17,7 +17,7 @@ describe.skipIf(!env.ASGM_EVAL)('assistant battery, live', () => {
     if (provider !== 'house' && !env.ASGM_KEY) throw new Error('Set ASGM_KEY (or use ASGM_PROVIDER=house with ASGM_HOUSE_URL).')
     if (provider === 'house') {
       if (!env.ASGM_HOUSE_URL) throw new Error('Set ASGM_HOUSE_URL to the worker, e.g. https://ff-grades.<you>.workers.dev')
-      process.env.NEXT_PUBLIC_FF_GRADES_URL = env.ASGM_HOUSE_URL
+      process.env.VITE_FF_GRADES_URL = env.ASGM_HOUSE_URL
     }
     const key: StoredKey | null = provider === 'house' ? null : { provider: provider as StoredKey['provider'], key: env.ASGM_KEY!, ...(env.ASGM_MODEL ? { model: env.ASGM_MODEL } : {}) }
     // Everything sent to the model, for the grounding check; the worker wants a browser origin.

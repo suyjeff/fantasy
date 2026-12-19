@@ -1,6 +1,6 @@
 // Everyone's grades, folded into your trade odds, through a tiny worker (workers/grades).
 //
-// It only runs when NEXT_PUBLIC_FF_GRADES_URL is set at build time. Unset, every function here does
+// It only runs when VITE_FF_GRADES_URL is set at build time. Unset, every function here does
 // nothing and the app behaves as if grades were only ever kept in this browser.
 //
 //   sending   when you grade, the deal goes to the worker as roster ids and numbers (a hash of the
@@ -25,7 +25,7 @@ export type SharedPrior = {
 
 /** The worker's address, read when needed so the unset case stays a no-op. */
 export const sharedUrl = (): string | null => {
-  const u = (typeof process !== 'undefined' ? process.env.NEXT_PUBLIC_FF_GRADES_URL : '') ?? ''
+  const u = import.meta.env.VITE_FF_GRADES_URL ?? ''
   return u.trim().replace(/\/+$/, '') || null
 }
 export const sharingOn = () => sharedUrl() !== null
