@@ -7,7 +7,7 @@ import { screenFitNow } from './deviceFit'
 //
 // Where sheets run under Safari's toolbar to the screen's foot (deviceFit's ScreenFit.aligned), the document has to be
 // unscrolled while they are up: they are placed from its origin, which is at a known place on the screen only at the
-// top. There the page is frozen instead: the app's root (Next's #__next) is taken out of the flow where it was
+// top. There the page is frozen instead: the app's root (#root, index.html) is taken out of the flow where it was
 // (absolute, top: -scrollY), so it looks the same while the document sits at 0, and it goes back to the same pixel, at
 // once, when the last holder lets go. The document is held at its origin by a scroll guard, not by overflow on the root
 // element, which would clip the viewport and stop Safari painting under its toolbar.
@@ -35,7 +35,7 @@ let held: Held | null = null
 const jump = (left: number, top: number) => window.scrollTo({ left, top, behavior: 'instant' as ScrollBehavior })
 
 /** The app's own root, which is what a freeze holds still: never body, which the sheets are rendered into. */
-export const appRoot = (): HTMLElement | null => (typeof document === 'undefined' ? null : document.getElementById('__next'))
+export const appRoot = (): HTMLElement | null => (typeof document === 'undefined' ? null : document.getElementById('root'))
 
 /** Whether a freeze is possible here (an app root to hold). */
 export const canFreeze = () => appRoot() !== null

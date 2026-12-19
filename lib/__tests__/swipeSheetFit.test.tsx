@@ -27,8 +27,8 @@ beforeEach(() => {
   screen.fit = null
   document.body.removeAttribute('style')
   document.documentElement.removeAttribute('style')
-  // Next's root, which the page freeze holds (the sheets themselves go into body).
-  if (!document.getElementById('__next')) document.body.prepend(Object.assign(document.createElement('div'), { id: '__next' }))
+  // The app's root (#root), which the page freeze holds (the sheets themselves go into body).
+  if (!document.getElementById('root')) document.body.prepend(Object.assign(document.createElement('div'), { id: 'root' }))
 })
 afterEach(cleanup)
 
@@ -54,7 +54,7 @@ describe('SwipeSheet layout under the toolbar', () => {
     expect(scrollFrozen()).toBe(true)
     cleanup()
     expect(scrollFrozen()).toBe(false)
-    expect(document.getElementById('__next')!.style.position).toBe('')
+    expect(document.getElementById('root')!.style.position).toBe('')
     expect(document.documentElement.style.overflow).toBe('')
   })
 

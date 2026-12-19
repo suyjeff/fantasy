@@ -1,10 +1,8 @@
 # Dependencies
 /node_modules
 
-# Next.js
-/.next/
+# The build (vite build, scripts/sw-manifest.mjs)
 /out/
-next-env.d.ts
 *.tsbuildinfo
 
 .DS_Store
@@ -18,8 +16,5 @@ next-env.d.ts
 /research/*.log
 __pycache__/
 
-# Written by next dev
-/AGENTS.md
-
 # Local audit inputs and output (scripts/audits/har.cjs): league data, never committed
-/.audit/
+/.audit

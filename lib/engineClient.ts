@@ -157,7 +157,7 @@ const onMessage = (e: MessageEvent<EngineOut>) => {
 const spawn = () => {
   if (worker || broken) return worker
   try {
-    worker = new Worker(new URL('./engine.worker.ts', import.meta.url))
+    worker = new Worker(new URL('./engine.worker.ts', import.meta.url), { type: 'module' })
     worker.onmessage = onMessage
     // The script did not load (a deploy took it away, a policy blocked it) or threw: build here instead.
     worker.onerror = giveUp
@@ -196,7 +196,7 @@ const start = (job: Job) => {
 
 /**
  * The models for `loaded` with your nudges (`live`, already laid on it as `data`) and the model settings: the same
- * build pages/index made in render, off the main thread where it can be.
+ * build src/App made in render, off the main thread where it can be.
  */
 export const runEngine = (loaded: LeagueData, data: LeagueData, live: Adjustments, model: ModelConfig): EngineJob => {
   let job!: Job

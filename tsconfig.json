@@ -20,12 +20,13 @@
     "target": "ES2017"
   },
   "include": [
-    "next-env.d.ts",
     "**/*.ts",
+    "vite.config.mts",
     "**/*.tsx"
   ],
   "exclude": [
     "node_modules",
-    "workers"
+    "workers",
+    "out"
   ]
 }

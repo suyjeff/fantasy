@@ -38,7 +38,7 @@ const versionOf = (w: ServiceWorker) =>
  * to take over, or one another tab has already moved to. Returns a cleanup.
  */
 export const startServiceWorker = (onUpdate: (reload: () => void) => void): (() => void) => {
-  if (process.env.NODE_ENV !== 'production' || typeof window === 'undefined' || !('serviceWorker' in navigator)) return () => {}
+  if (!import.meta.env.PROD || typeof window === 'undefined' || !('serviceWorker' in navigator)) return () => {}
   const sw = navigator.serviceWorker
   if (testing()) {
     void sw.getRegistrations().then((rs) => rs.forEach((r) => void r.unregister()), () => {})

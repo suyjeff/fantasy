@@ -1,5 +1,4 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import dynamic from 'next/dynamic'
 import { dealFromIdea, dealSummary, type Deal } from '../lib/deal'
 import * as dock from '../lib/dock'
 import { MAX_TRADES, type DockState, type DockStep, type DockTrade } from '../lib/dock'
@@ -9,7 +8,7 @@ import { AddIcon, CLOSE, Glyph, TradeIcon, cx, fmtSigned, usePhone, HapticSwitch
 import { headline, useDealRead } from './dealRead'
 import { CompareProvider } from './useCompare'
 import { feedback } from '../lib/feedback'
-import { fallback, retryOnce } from './lazyLoad'
+import { dynamic, fallback, retryOnce } from './lazyLoad'
 
 // The trade builder's home: up to three trades for the whole app, kept above the pages so they survive being
 // minimized and moving between sections. One is open at a time: a sheet from the bottom on a phone, a large dialog

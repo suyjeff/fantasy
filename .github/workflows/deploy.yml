@@ -4,7 +4,7 @@ name: Deploy to GitHub Pages
 # heavy, settled payloads (the player directory, finished weeks' stats, past seasons' games, the season's projections),
 # cuts them, and writes public/data, which the build copies to out/data. The app reads them same-origin when they are
 # fresh and Sleeper otherwise (lib/snapshots.ts). The data is never committed: each run makes it again, carrying final
-# files over from the deployed site. A scheduled run builds the same commit with the same build id (next.config.mjs),
+# files over from the deployed site. A scheduled run builds the same commit with the same build id (vite.config.mts),
 # so the app it ships is identical and only /data changes.
 on:
   push:
@@ -53,8 +53,9 @@ jobs:
       - name: Build
         run: npm run build
         env:
-          # The shared-grades worker (workers/grades). Unset, grades stay in each browser.
-          NEXT_PUBLIC_FF_GRADES_URL: ${{ vars.FF_GRADES_URL || secrets.FF_GRADES_URL }}
+          # The shared-grades worker (workers/grades), read by the app as import.meta.env.VITE_FF_GRADES_URL. Unset,
+          # grades stay in each browser.
+          VITE_FF_GRADES_URL: ${{ vars.FF_GRADES_URL || secrets.FF_GRADES_URL }}
 
       - name: Deploy
         uses: peaceiris/actions-gh-pages@v3

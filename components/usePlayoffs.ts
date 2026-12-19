@@ -58,7 +58,7 @@ type At = { view: PlayoffView; live: Record<number, LiveNow>; project: Projected
 /** Everyone's title odds at the start of a round (or, last, once a champion is crowned). */
 export type TrailPoint = { round: number; label: string; title: Record<number, number> }
 
-/** The playoffs worked out once per league tree (pages/index, via FantasyCtx), live overlay included, for every caller. */
+/** The playoffs worked out once per league tree (src/App, via FantasyCtx), live overlay included, for every caller. */
 export type PlayoffsShared = {
   mean: (rosterId: number, week: number) => number
   at: (slate: Slate, week: number) => At

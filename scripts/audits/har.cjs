@@ -73,18 +73,12 @@ const context = async (browser, { width, height, scheme = 'light', reduce = fals
     localStorage.setItem('ff:tour:v1', '1')
     for (const ss of ['2025', '2026']) for (let w = 1; w <= 18; w++) localStorage.setItem(`ff:reveal:${id.leagueId}:${ss}:${w}`, '1')
     if (standalone) Object.defineProperty(navigator, 'standalone', { get: () => true })
-    document.addEventListener('DOMContentLoaded', () => {
-      const st = document.createElement('style')
-      st.textContent = 'nextjs-portal { display: none !important; }'
-      document.head.appendChild(st)
-    })
   }, { scheme, standalone, id: identity() })
   return ctx
 }
 const ready = async (page, hash = 'players') => {
   await page.goto(`${base()}/?asgm=mock#${hash}`, { waitUntil: 'domcontentloaded' })
   await page.waitForSelector('main h1, main [role="table"], main table', { timeout: 240000 })
-  await page.addStyleTag({ content: 'nextjs-portal { display: none !important; }' })
   await page.waitForTimeout(1200)
 }
 const overflow = (page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)

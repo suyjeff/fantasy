@@ -2,9 +2,9 @@
   "name": "fantasy",
   "private": true,
   "scripts": {
-    "dev": "next dev --webpack",
-    "build": "next build --webpack && node scripts/sw-manifest.mjs",
-    "start": "next start",
+    "dev": "vite",
+    "build": "vite build && node scripts/sw-manifest.mjs",
+    "preview": "vite preview",
     "test": "vitest run --passWithNoTests",
     "test:accuracy": "vitest run --config vitest.accuracy.config.ts",
     "lint": "oxlint -c oxlint.config.mts"
@@ -14,7 +14,6 @@
     "@fontsource/ibm-plex-mono": "^5.3.0",
     "@fontsource/ibm-plex-sans": "^5.3.0",
     "cuelume": "^0.2.10",
-    "next": "^16.5.1",
     "react": "^19.2.4",
     "react-dom": "^19.2.4",
     "web-haptics": "0.0.6"
@@ -24,6 +23,7 @@
     "@types/node": "^22.5.4",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
     "autoprefixer": "^10.4.20",
     "jsdom": "^27.0.1",
     "outtrue": "1.1.0",
@@ -31,6 +31,7 @@
     "postcss": "^8.4.45",
     "tailwindcss": "^3.4.19",
     "typescript": "5.9.3",
+    "vite": "^8.3.8",
     "vitest": "^4.0.0"
   },
   "overrides": {

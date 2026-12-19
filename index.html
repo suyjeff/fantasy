@@ -1,0 +1,45 @@
+<!doctype html>
+<!-- The page (vite.config.ts builds it to out/index.html). The build adds the build id and the first faces' preloads
+     after the charset, and scripts/sw-manifest.mjs the version (meta ff-version). The language is declared so screen
+     readers pronounce it right (WCAG 3.1.1). -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="initial-scale=1.0, width=device-width, viewport-fit=cover, interactive-widget=resizes-content" />
+    <title>Fantasy</title>
+    <meta name="robots" content="noindex" />
+    <!-- The default theme's top bar, until the chosen theme is known (lib/useTheme then sets its own tag, first). -->
+    <meta name="theme-color" content="#111114" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+    <!-- The league's first request (fetch, no credentials: the anonymous pool) and its pictures (plain images, which use
+         the credentialed pool, so that preconnect carries no crossorigin) start their connections with the page. -->
+    <link rel="preconnect" href="https://api.sleeper.app" crossorigin="anonymous" />
+    <link rel="preconnect" href="https://sleepercdn.com" />
+    <!-- The football mark: SVG where the browser takes it, a 32px PNG where not, and a 180px one for a home screen. -->
+    <link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png" />
+    <link rel="icon" href="/favicon.svg" sizes="any" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <!-- A plain link to the app unfurls to the weekly Power Rank card; a shared ranking's own link has its own (workers/grades). -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="sujeff.com / Fantasy" />
+    <meta property="og:title" content="Weekly Power Rank" />
+    <meta property="og:description" content="Your fantasy league, ranked and explained. A new Power Rank every Tuesday at 6 AM ET." />
+    <meta property="og:url" content="https://ff.sujeff.com" />
+    <meta property="og:image" content="https://ff.sujeff.com/og.png" />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Weekly Power Rank: your league, ranked and explained. New ranking every Tuesday, 6 AM ET." />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Weekly Power Rank" />
+    <meta name="twitter:description" content="Your fantasy league, ranked and explained. A new Power Rank every Tuesday at 6 AM ET." />
+    <meta name="twitter:image" content="https://ff.sujeff.com/og.png" />
+    <script type="module" src="/src/main.tsx"></script>
+  </head>
+  <!-- Grayscale smoothing everywhere, portaled sheets included. -->
+  <body class="antialiased">
+    <!-- The app's root (components/ds/scrollLock holds it still under a sheet). Until the code runs it holds the blank
+         canvas in the default theme's ground, as the static export's page did. -->
+    <div id="root"><div class="ff min-h-dvh bg-ff-bg"></div></div>
+  </body>
+</html>

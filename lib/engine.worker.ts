@@ -11,7 +11,7 @@ import type { LeagueData } from './useLeagueData'
 const scope = self as unknown as { onmessage: ((e: MessageEvent<EngineIn>) => void) | null; postMessage: (m: EngineOut) => void; location: { href: string } }
 const now = () => performance.now()
 /** Development rebuilds this script under the same name, so a kept build could be an older engine's: none are kept. */
-const KEEP = process.env.NODE_ENV === 'production'
+const KEEP = import.meta.env.PROD
 
 let league: { key: number; data: LeagueData; digest: Promise<string | null> | null } | null = null
 const run = createBuilder()

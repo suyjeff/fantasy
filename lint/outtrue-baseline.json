@@ -44,7 +44,7 @@
     "lib/tradeShare.ts": 1,
     "lib/useLeagueData.ts": 2,
     "lib/useRoute.ts": 1,
-    "pages/index.tsx": 12
+    "src/App.tsx": 12
   },
   "outtrue/layout-only-classname": {
     "components/dashboard/widgets.tsx": 1,

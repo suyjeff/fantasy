@@ -32,16 +32,10 @@ const parse = <S extends string>(hash: string, sections: readonly S[], fallback:
 
 const onPhone = () => window.matchMedia('(max-width: 767px)').matches
 
-/**
- * Write the hash into the current history entry, or into a new one. Next's router ignores popstate entries without
- * its own state, so the existing state is kept; its `as` is the URL Next takes the entry to on Back, so it follows
- * the hash too (stale, Back would land on the page we left). A pushed entry also needs a key of its own.
- */
+/** Write the hash into the current history entry, or into a new one, keeping the entry's state. */
 const writeHash = (next: string, push: boolean) => {
-  const prev = window.history.state
-  const state = prev && typeof prev === 'object' && 'as' in prev ? { ...prev, as: `${window.location.pathname}${window.location.search}${next}` } : prev
-  if (push) window.history.pushState(state && typeof state === 'object' && 'key' in state ? { ...state, key: Math.random().toString(36).slice(2, 10) } : state, '', next)
-  else window.history.replaceState(state, '', next)
+  if (push) window.history.pushState(window.history.state, '', next)
+  else window.history.replaceState(window.history.state, '', next)
 }
 
 export const useRoute = <S extends string>(sections: readonly S[], fallback: S, aliases?: RouteAliases) => {

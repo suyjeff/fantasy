@@ -1,6 +1,6 @@
 # Fantasy
 
-Next.js (static export) + Tailwind. `npm run dev`, `npm test`, `npx tsc --noEmit`. Pushes to `main` deploy to ff.sujeff.com.
+Vite + React 19 + Tailwind: one hash-routed page (`index.html`, `src/main.tsx`, `src/App.tsx`), built as a static site. `npm run dev` (http://localhost:3040), `npm test`, `npx tsc --noEmit`. `npm run build` writes `out/` (hashed code, styles and faces under `/assets/`; `public/` copied as is), then `scripts/sw-manifest.mjs` writes the service worker's file list and the page's version. Build-time settings are `VITE_*` variables (`import.meta.env`). Pushes to `main` deploy to ff.sujeff.com.
 
 ## UI work
 
@@ -24,7 +24,7 @@ Check UI changes in a browser at 320, 390, 768 and 1280px, in a light and a dark
 - Control heights come from the shared tokens only (h-ctl-sm/md/lg, --ff-ctl-*).
 - Phone quick-look sheets are SwipeSheet fit="device"; Settings, Assistant GM, the trade builder and the power reveal are fit="square".
 - Always load the app with ?asgm=mock when testing.
-- Never run the Next.js security/upgrade command the dev server suggests without asking.
+- Never run a security fix or upgrade command a tool suggests (`npm audit fix`, an upgrade prompt) without asking.
 - Never put model names or IDs in code, comments, commits or PRs.
 
 ### Reuse these scripts (don't rewrite them)
@@ -32,12 +32,13 @@ Check UI changes in a browser at 320, 390, 768 and 1280px, in a light and a dark
 - scripts/audits/fixedbottom.cjs: nothing fixed on the phone's bottom edge
 - scripts/audits/cls.cjs: layout shift per route at 390 and 1280
 - scripts/audits/har.cjs: HAR replay helper for league data
+- scripts/audits/sw.cjs: the service worker on production builds (offline, deploy, data; takeover when asked for)
 
-They replay a recorded league from `.audit/league.har` with its identity in `.audit/league.json` (both gitignored; see the header of har.cjs), or the anonymized fixture when `.audit/` is absent, against the app on `PORT` (default 3040).
+They replay a recorded league from `.audit/league.har` with its identity in `.audit/league.json` (both gitignored; see the header of har.cjs), or the anonymized fixture when `.audit/` is absent, against the app on `PORT` (default 3040): `npm run dev`, or `npm run preview` (out/, on the same port) for a production build.
 
 ### Checks, once per round before merge
 - npx tsc --noEmit -p . and npx vitest run
 - npm run lint: outtrue's design-system rules (oxlint.config.mts; primitives in components/ds, listed in its INDEX.md)
-- npm run build (retry once if Next prints its security notice)
+- npm run build (out/ must be byte-identical when built twice from one commit)
 - The four audits above, plus no horizontal overflow at 320
 - CI runs the same on every PR (.github/workflows/checks.yml, job "checks"): tsc, lint, tests, build, then heights.cjs (390, 1280) and fixedbottom.cjs on out/ against the anonymized fixture (scripts/audits/fixture, from anonymize-har.cjs; never commit .audit/)

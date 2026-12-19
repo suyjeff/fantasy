@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react'
 import { EspnError, ESPN_PRIVATE_HELP, espnTeamChoices, findEspnLeague, nflSeasons, type EspnLeague } from '../lib/espn'
 import { getUser, SleeperError } from '../lib/sleeper'
 import type { Provider } from '../lib/useLeagueData'
-import { Brand, FantasyHead } from './Shell'
+import { Brand, useTitle } from './Shell'
 import { DIAGRAMS } from './TourDiagrams'
 import { sharingOn } from '../lib/sharedGrades'
 import { Avatar, Button, Segmented, cx, HapticSwitch, ChevronIcon } from './ds'
@@ -33,6 +33,7 @@ const Onboarding = ({ initial, onDone, onCancel, cancelLabel, hint }: { initial:
   const [name, setName] = useState(initial.username)
   const [leagueText, setLeagueText] = useState(initial.espnLeagueId ?? '')
   const [state, setState] = useState<Status>({ kind: 'idle' })
+  useTitle('Fantasy · connect your league')
   // A check that comes back wrong (no such user, no answer) knocks, as a form that will not go through; lib/haptics
   // keeps it to one a touch asked for.
   useEffect(() => {
@@ -105,7 +106,6 @@ const Onboarding = ({ initial, onDone, onCancel, cancelLabel, hint }: { initial:
   const ready = espn ? (found ? teamId != null : !!parseLeagueId(leagueText)) : !!name.trim()
   return (
     <div className="ff ff-canvas flex min-h-svh flex-col bg-ff-bg text-ff-text">
-      <FantasyHead title="Fantasy · connect your league" />
       <header className="flex h-11 items-center justify-between border-b border-ff-line bg-ff-panel px-3">
         <Brand />
       </header>

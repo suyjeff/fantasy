@@ -22,7 +22,6 @@ jobs:
     env:
       PLAYWRIGHT_VERSION: 1.63.0
       PORT: 3040
-      NEXT_TELEMETRY_DISABLED: 1
 
     steps:
       - name: Checkout

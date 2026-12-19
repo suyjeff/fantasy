@@ -912,7 +912,7 @@ export const refreshLeague = async (opts: LoadOptions, drawn: LeagueData, s: Cac
   return { data: m.kind === 'none' ? null : m.data, kind: m.kind, changed }
 }
 
-/** The settings (pages/index Prefs) a load is built from: changing any of them loads the league again. */
+/** The settings (src/App Prefs) a load is built from: changing any of them loads the league again. */
 export const LOAD_PREFS = ['provider', 'username', 'leagueId', 'espnLeagueId', 'espnTeamId', 'season', 'horizon', 'playoffWeight'] as const
 /** Whether a settings change loads the league again (rather than only redrawing it: a theme, density, a view). */
 export const patchLoads = (patch: object) => LOAD_PREFS.some((k) => k in patch)

@@ -9,7 +9,7 @@ import { lockScroll, pageScrollY, scrollFrozen, scrollHeld, scrollPage } from '.
 describe('lockScroll', () => {
   let y = 0
   let x = 0
-  // Next's root, which a freeze holds; body is where the sheets go, and is never touched by one.
+  // The app's root (#root), which a freeze holds; body is where the sheets go, and is never touched by one.
   let root: HTMLElement
   const scrollTo = vi.fn((o: ScrollToOptions) => {
     // A frozen root leaves the document nothing to scroll: it sits at 0 whatever is asked.
@@ -26,8 +26,8 @@ describe('lockScroll', () => {
     window.scrollTo = scrollTo as unknown as typeof window.scrollTo
     document.body.removeAttribute('style')
     document.documentElement.removeAttribute('style')
-    document.body.innerHTML = '<div id="__next"></div>'
-    root = document.getElementById('__next')!
+    document.body.innerHTML = '<div id="root"></div>'
+    root = document.getElementById('root')!
   })
   afterEach(() => {
     fit.aligned = false
