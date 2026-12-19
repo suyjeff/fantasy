@@ -2,17 +2,20 @@
 // deploy can still load the code it was built with. Registered in production only (lib/sw.ts).
 //
 //   Pages         network first; past NAV_TIMEOUT_MS (or offline, or a server error) the shell this version cached.
-//   /_next/static cache first: every file there is named by its contents, so a copy never goes stale. Each version
-//                 has its own cache, and a version's cache outlives it by KEEP_DAYS, so an open tab built on it still
-//                 finds its own chunks after a deploy has taken them off the server.
+//   /_next/static cache first: the chunks, styles and fonts there are named by their contents, so a copy never goes
+//                 stale. Each version has its own cache, and a version's cache outlives it by KEEP_DAYS, so an open tab
+//                 built on it still finds its own chunks after a deploy has taken them off the server. The two
+//                 manifests Next names by build id instead (_buildManifest.js, _ssgManifest.js) can change under the
+//                 same name (the same commit built with other settings), so they go network first, cache second.
 //   Anything on another origin (Sleeper, the grades worker, the assistant's providers), and the data snapshots
 //   published with the site under /data/, is never touched here: the league's data has its own cache in IndexedDB
 //   (lib/idbCache).
 //
-// BUILD below is written by scripts/sw-manifest.mjs after `next build`: this version's id, the Next build it belongs
-// to, the shell to cache at install (the page, its entry chunks, its stylesheet, its fonts) and the rest of its code,
-// cached once the page is idle. Every deploy changes it, and so changes this file, which is what tells a browser there
-// is a new version.
+// BUILD below is written by scripts/sw-manifest.mjs after `next build`: this version's id (a digest of the page and
+// every file of the app's code, which the page also carries, in its ff-version meta), the Next build it belongs to,
+// the shell to cache at install (the page, its entry chunks, its stylesheet, its fonts) and the rest of its code,
+// cached once the page is idle. Any change to the app's code changes it, and so changes this file, which is what tells
+// a browser there is a new version; a rebuild that changes only /data/ does not.
 
 const BUILD = { version: 'dev', build: 'dev', shell: [], warm: [] } // @build
 
@@ -27,6 +30,9 @@ const KEEP_VERSIONS = 3
 const MAX_ENTRIES = 400
 const PAGES = new Set(['/', '/index.html'])
 
+/** Next's manifests, named by build id rather than by contents. */
+const BY_BUILD = /^\/_next\/static\/[^/]+\/_(build|ssg)Manifest\.js$/
+
 const isOurs = (name) => name.startsWith('ff-shell-') || name.startsWith('ff-static-')
 const versionOf = (name) => name.replace(/^ff-(shell|static)-/, '')
 
@@ -40,37 +46,54 @@ self.addEventListener('install', (event) => {
       const page = await fetch('/', { cache: 'no-cache' })
       if (!page.ok) throw new Error(`sw: page ${page.status}`)
       const html = await page.clone().text()
-      if (!html.includes(`"buildId":"${BUILD.build}"`)) throw new Error('sw: page is from another build')
+      if (!html.includes(`<meta name="ff-version" content="${BUILD.version}"`)) throw new Error('sw: page is from another version')
+      await noteInstalled()
       await (await caches.open(SHELL)).put('/', page)
       await (await caches.open(STATIC)).addAll(BUILD.shell)
     })(),
   )
 })
 
-/** Replaced versions, by when they were replaced (ms), kept in META. */
-const readRetired = async () => {
-  const res = await (await caches.open(META)).match('/retired')
+const readMeta = async (key) => {
+  const res = await (await caches.open(META)).match(key)
   return res ? res.json() : {}
 }
-const writeRetired = async (retired) => (await caches.open(META)).put('/retired', new Response(JSON.stringify(retired), { headers: { 'content-type': 'application/json' } }))
+const writeMeta = async (key, value) => (await caches.open(META)).put(key, new Response(JSON.stringify(value), { headers: { 'content-type': 'application/json' } }))
+/** Replaced versions, by when they were replaced (ms). */
+const readRetired = () => readMeta('/retired')
+const writeRetired = (retired) => writeMeta('/retired', retired)
+/** Versions by when they began to install (ms): which of two is the older. */
+const noteInstalled = async () => {
+  const installed = await readMeta('/installed')
+  installed[BUILD.version] = Date.now()
+  await writeMeta('/installed', installed)
+}
 
 /**
  * Drops the code of versions replaced more than KEEP_DAYS ago or past the KEEP_VERSIONS latest. `replace`: this
- * version has just taken over, so every other version here is one it replaced (noted as of now) and their pages go.
- * Otherwise only versions already noted are dropped, so a newer version still waiting to take over keeps its caches.
+ * version has just taken over, so every version here that began to install before it (or before installs were noted)
+ * is one it replaced: noted as of now, its page dropped. A newer version, installing or waiting to take over, is never
+ * touched, and without `replace` only versions already noted are dropped.
  */
 const tidy = async (replace) => {
   const names = (await caches.keys()).filter(isOurs)
   const retired = await readRetired()
+  const installed = await readMeta('/installed')
   const now = Date.now()
-  if (replace) for (const v of new Set(names.map(versionOf))) if (v !== BUILD.version && !retired[v]) retired[v] = now
+  const mine = installed[BUILD.version] ?? now
+  const older = (v) => v !== BUILD.version && !(installed[v] >= mine)
+  if (replace) for (const v of new Set(names.map(versionOf))) if (older(v) && !retired[v]) retired[v] = now
   delete retired[BUILD.version]
   const order = Object.keys(retired).sort((a, b) => retired[b] - retired[a])
   const drop = new Set(order.filter((v, i) => i >= KEEP_VERSIONS || now - retired[v] > KEEP_DAYS * 864e5))
-  const gone = (n) => drop.has(versionOf(n)) || (replace && n.startsWith('ff-shell-') && versionOf(n) !== BUILD.version)
+  const gone = (n) => drop.has(versionOf(n)) || (replace && n.startsWith('ff-shell-') && older(versionOf(n)))
   await Promise.all(names.filter(gone).map((n) => caches.delete(n)))
-  for (const v of drop) delete retired[v]
+  for (const v of drop) {
+    delete retired[v]
+    delete installed[v]
+  }
   await writeRetired(retired)
+  await writeMeta('/installed', installed)
 }
 
 self.addEventListener('activate', (event) => {
@@ -108,6 +131,25 @@ const cacheFirst = async (event) => {
   return res
 }
 
+/** Next's manifests: the server's copy, this version's past NAV_TIMEOUT_MS or offline, then any version's. */
+const networkFirst = async (event) => {
+  const req = event.request
+  const net = fetch(req)
+  const late = new Promise((r) => setTimeout(r, NAV_TIMEOUT_MS, null))
+  const res = await Promise.race([net.then((r) => (r.ok ? r : null), () => null), late])
+  if (res) {
+    const copy = res.clone()
+    event.waitUntil(caches.open(STATIC).then((c) => c.put(req, copy)))
+    return res
+  }
+  const kept = (await caches.match(req, { cacheName: STATIC, ignoreVary: true })) || (await caches.match(req, { ignoreVary: true }))
+  if (kept) {
+    event.waitUntil(net.catch(() => {}))
+    return kept
+  }
+  return net
+}
+
 const navigate = async (event, url) => {
   const net = Promise.resolve(event.preloadResponse)
     .catch(() => undefined)
@@ -130,6 +172,7 @@ self.addEventListener('fetch', (event) => {
   // Another origin's request goes out as if there were no worker here.
   if (url.origin !== self.location.origin) return
   if (req.mode === 'navigate') return event.respondWith(navigate(event, url))
+  if (BY_BUILD.test(url.pathname)) return event.respondWith(networkFirst(event))
   if (url.pathname.startsWith('/_next/static/')) return event.respondWith(cacheFirst(event))
 })
 
@@ -148,8 +191,8 @@ self.addEventListener('message', (event) => {
   const msg = event.data || {}
   // The page's Reload: this waiting version takes over, and the page reloads onto it (lib/sw.ts).
   if (msg.type === 'skip') self.skipWaiting()
-  // Which build this version serves, so a page already on it is not told to reload.
-  else if (msg.type === 'build') event.ports[0]?.postMessage({ build: BUILD.build, version: BUILD.version })
+  // Which version this worker serves, so a page already on it is not told to reload.
+  else if (msg.type === 'version') event.ports[0]?.postMessage({ build: BUILD.build, version: BUILD.version })
   // The page is idle: cache the rest of the code and tidy replaced versions.
   else if (msg.type === 'idle') event.waitUntil(Promise.all([warm(), tidy(false)]).catch(() => {}))
 })

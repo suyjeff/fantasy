@@ -6,18 +6,30 @@
 //   deploy   a tab open on build A across a deploy of build B (A's files gone, as a gh-pages deploy leaves them): the
 //            tab must still open every view whose chunk B replaced (kept out of the tab until then), then see
 //            "New version", and Reload must land on B.
+//   data     a tab open on A across a redeploy of A with only a data snapshot added under /data/: no notice.
 //
-// Env: PORT or FF_URL for the server; MODE=offline|deploy (default both). For deploy: SITE, the directory that server
-// serves (its contents are replaced), and A and B, two builds' out/ directories: a build, a one-line change to a view,
-// another build. The build id comes from the commit (next.config.mjs), so give each its own:
-//   GITHUB_SHA=aaaa npm run build && cp -r out /tmp/A; (edit a view) GITHUB_SHA=bbbb npm run build && cp -r out /tmp/B
+// Env: PORT or FF_URL for the server; MODE=offline,deploy,data (default all). For deploy and data: SITE, the directory
+// that server serves (its contents are replaced), and A and B, two builds' out/ directories: a build, a one-line
+// change to a view, another build (the same commit will do: the version is a digest of the code, not the build id).
 // W (default 390).
 const fs = require('fs')
 const path = require('path')
 const { launch, context, base } = require('./har.cjs')
 
 const W = Number(process.env.W || 390)
-const MODE = process.env.MODE || 'offline,deploy'
+const MODE = process.env.MODE || 'offline,deploy,data'
+const versionIn = (dir) => fs.readFileSync(path.join(dir, 'index.html'), 'utf8').match(/<meta name="ff-version" content="([^"]+)"/)[1]
+const pageVersion = (p) => p.evaluate(() => document.querySelector('meta[name="ff-version"]')?.content)
+const swap = (dir, extra) => {
+  const { SITE } = process.env
+  for (const f of fs.readdirSync(SITE)) fs.rmSync(path.join(SITE, f), { recursive: true, force: true })
+  fs.cpSync(dir, SITE, { recursive: true })
+  for (const [f, text] of Object.entries(extra ?? {})) {
+    fs.mkdirSync(path.dirname(path.join(SITE, f)), { recursive: true })
+    fs.writeFileSync(path.join(SITE, f), text)
+  }
+}
+
 const VIEWS = ['dash', 'slate', 'trades', 'me', 'waivers', 'startsit', 'teams', 'playoffs', 'players', 'model']
 
 const drawn = (p) => p.waitForSelector('main h1', { timeout: 120000 })
@@ -25,6 +37,8 @@ const failed = (p) => p.evaluate(() => [...document.querySelectorAll('[role=aler
 const controlled = (p) => p.waitForFunction(() => !!navigator.serviceWorker.controller, null, { timeout: 90000 })
 
 const offline = async (b) => {
+  // A build of its own when given one; otherwise whatever the server serves.
+  if (process.env.SITE && process.env.A) swap(process.env.A)
   const ctx = await context(b, { width: W })
   const p = await ctx.newPage()
   await p.goto(`${base()}/?asgm=mock&sw=1#dash`, { waitUntil: 'domcontentloaded' })
@@ -51,15 +65,12 @@ const offline = async (b) => {
 const deploy = async (b) => {
   const { SITE, A, B } = process.env
   if (!SITE || !A || !B) throw new Error('deploy: set SITE, A and B (see the header).')
+  if (versionIn(A) === versionIn(B)) throw new Error('deploy: A and B are the same version')
   const files = (dir) => new Set(fs.readdirSync(path.join(dir, '_next/static/chunks')))
   const inB = files(B)
   // A's chunks that B replaced, but not the page's entry chunks: what an open tab would load later.
   const html = fs.readFileSync(path.join(A, 'index.html'), 'utf8')
   const gone = [...files(A)].filter((f) => f.endsWith('.js') && !inB.has(f) && !html.includes(f)).map((f) => `/_next/static/chunks/${f}`)
-  const swap = (dir) => {
-    for (const f of fs.readdirSync(SITE)) fs.rmSync(path.join(SITE, f), { recursive: true, force: true })
-    fs.cpSync(dir, SITE, { recursive: true })
-  }
   swap(A)
   const ctx = await context(b, { width: W })
   // Until the deploy the tab never loads those chunks (as if it had not got to them): their scripts fail.
@@ -93,12 +104,30 @@ const deploy = async (b) => {
   if (note) {
     await Promise.all([p.waitForNavigation({ timeout: 30000 }), p.getByRole('button', { name: 'Reload' }).click()])
     await drawn(p)
-    const buildB = fs.readFileSync(path.join(B, 'index.html'), 'utf8').match(/"buildId":"([^"]+)"/)[1]
-    landed = (await p.evaluate(() => window.__NEXT_DATA__?.buildId)) === buildB
+    landed = (await pageVersion(p)) === versionIn(B)
   }
   console.log(`deploy   ${W}  ${gone.length} replaced chunks · views that failed after the deploy: ${rows.join(', ') || 'none'} · notice ${note ? 'shown' : 'NOT shown'} · Reload ${landed ? 'landed on B' : 'did NOT land on B'}`)
   await ctx.close()
   return !rows.length && note && landed
+}
+
+const dataOnly = async (b) => {
+  const { SITE, A } = process.env
+  if (!SITE || !A) throw new Error('data: set SITE and A (see the header).')
+  swap(A)
+  const ctx = await context(b, { width: W })
+  const p = await ctx.newPage()
+  await p.goto(`${base()}/?asgm=mock&sw=1#dash`, { waitUntil: 'domcontentloaded' })
+  await drawn(p)
+  await controlled(p)
+  swap(A, { 'data/manifest.json': JSON.stringify({ at: Date.now() }) })
+  await p.evaluate(async () => (await navigator.serviceWorker.getRegistration())?.update())
+  await p.waitForTimeout(5000)
+  const note = !!(await p.$('text=New version'))
+  const waiting = await p.evaluate(async () => !!(await navigator.serviceWorker.getRegistration())?.waiting)
+  console.log(`data     ${W}  a data-only redeploy: notice ${note ? 'SHOWN' : 'none'} · new worker ${waiting ? 'WAITING' : 'none'}`)
+  await ctx.close()
+  return !note && !waiting
 }
 
 ;(async () => {
@@ -106,6 +135,7 @@ const deploy = async (b) => {
   let ok = true
   if (MODE.includes('offline')) ok = (await offline(b)) && ok
   if (MODE.includes('deploy')) ok = (await deploy(b)) && ok
+  if (MODE.includes('data')) ok = (await dataOnly(b)) && ok
   await b.close()
   process.exit(ok ? 0 : 1)
 })()

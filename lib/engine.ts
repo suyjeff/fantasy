@@ -39,14 +39,18 @@ export const build = (loaded: LeagueData, live: Adjustments, model: ModelConfig)
  */
 export const createBuilder = () => {
   let held: { loaded: LeagueData; model: string; coreLoaded: Analysis; history: HistoryModels } | null = null
-  return (loaded: LeagueData, live: Adjustments, model: ModelConfig) => {
+  /** `step`: called between the build's parts, so a worker can say it is still working (lib/engineClient's watch). */
+  return (loaded: LeagueData, live: Adjustments, model: ModelConfig, step: () => void = () => {}) => {
     const m = JSON.stringify(model)
     if (!held || held.loaded !== loaded || held.model !== m) {
       const coreLoaded = analyze(loaded, model, DEFAULT_POWER_WEIGHTS)
+      step()
       held = { loaded, model: m, coreLoaded, history: buildHistory(loaded, coreLoaded) }
+      step()
     }
     const data = applyAdjustments(loaded, live)
     const core = data === loaded ? held.coreLoaded : analyze(data, model, DEFAULT_POWER_WEIGHTS)
+    step()
     return { data, core, history: held.history, models: buildModels(data, core, held.history) }
   }
 }

@@ -13,23 +13,24 @@ const CHECK_MS = 30 * 60 * 1000
 /** A Reload whose worker never takes over reloads anyway after this long. */
 const TAKEOVER_MS = 3000
 
-type Win = Window & { __NEXT_DATA__?: { buildId?: string } }
-
 const testing = () => {
   const q = new URLSearchParams(window.location.search)
   return q.get('asgm') === 'mock' && q.get('sw') !== '1'
 }
 
-/** The build a worker serves (public/sw.js answers 'build'), or null if it does not say in time. */
-const buildOf = (w: ServiceWorker) =>
+/**
+ * The version a worker serves (public/sw.js answers 'version'), or null if it does not say in time. The version is a
+ * digest of the app's code (scripts/sw-manifest.mjs), so it moves with any change to it, the build id or not.
+ */
+const versionOf = (w: ServiceWorker) =>
   new Promise<string | null>((resolve) => {
     const ch = new MessageChannel()
     const t = setTimeout(() => resolve(null), 1500)
-    ch.port1.onmessage = (e: MessageEvent<{ build?: string }>) => {
+    ch.port1.onmessage = (e: MessageEvent<{ version?: string }>) => {
       clearTimeout(t)
-      resolve(e.data?.build ?? null)
+      resolve(e.data?.version ?? null)
     }
-    w.postMessage({ type: 'build' }, [ch.port2])
+    w.postMessage({ type: 'version' }, [ch.port2])
   })
 
 /**
@@ -43,7 +44,8 @@ export const startServiceWorker = (onUpdate: (reload: () => void) => void): (() 
     void sw.getRegistrations().then((rs) => rs.forEach((r) => void r.unregister()), () => {})
     return () => {}
   }
-  const page = (window as Win).__NEXT_DATA__?.buildId ?? null
+  // This page's version, written into it with the worker's file list.
+  const page = document.querySelector<HTMLMetaElement>('meta[name="ff-version"]')?.content ?? null
   let stopped = false
   let asked = false
   let reg: ServiceWorkerRegistration | null = null
@@ -57,21 +59,22 @@ export const startServiceWorker = (onUpdate: (reload: () => void) => void): (() 
     waiting.postMessage({ type: 'skip' })
     setTimeout(reloadNow, TAKEOVER_MS)
   }
-  /** Offer the Reload if `w` serves another build than this page. One that does not say is let be: the next check asks again. */
+  /** Offer the Reload if `w` serves another version than this page. One that does not say is let be: the next check asks again. */
   const consider = async (w: ServiceWorker | null | undefined, reload: () => void) => {
-    if (!w || stopped) return
-    const b = await buildOf(w)
-    if (!stopped && b !== null && b !== page) onUpdate(reload)
+    if (!w || stopped || !page) return
+    const v = await versionOf(w)
+    if (!stopped && v !== null && v !== page) onUpdate(reload)
   }
   const watch = (r: ServiceWorkerRegistration) => {
     // Only an update: the first install on a visit has nothing to replace.
-    if (r.waiting && sw.controller) void consider(r.waiting, apply)
-    r.addEventListener('updatefound', () => {
-      const w = r.installing
+    const follow = (w: ServiceWorker | null) =>
       w?.addEventListener('statechange', () => {
         if (w.state === 'installed' && sw.controller) void consider(w, apply)
       })
-    })
+    if (r.waiting && sw.controller) void consider(r.waiting, apply)
+    // One already installing when registration resolved (its updatefound has been and gone).
+    follow(r.installing)
+    r.addEventListener('updatefound', () => follow(r.installing))
   }
   const onController = () => {
     if (asked) return reloadNow()

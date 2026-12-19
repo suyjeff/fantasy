@@ -23,6 +23,8 @@ export type EngineOut =
     }
   | { type: 'error'; id: number; message: string }
   | { type: 'stat'; what: string; ms: number }
+  /** Still building: sent as a build starts and between its parts. */
+  | { type: 'alive' }
 
 /** A build asked for: `done` resolves to it, or to null once cancelled. */
 export type EngineJob = { done: Promise<Built | null>; cancel: () => void }
@@ -38,8 +40,15 @@ type Job = {
   reject: (e: unknown) => void
 }
 
-/** A build that has not answered in this long is given up on, and the worker with it. */
-const STALL_MS = 20000
+/**
+ * A worker that has said nothing for this long while the page is in view is taken for hung: it is replaced, and what it
+ * was building is built here. It says something as each build starts and between the build's parts, each well under a
+ * second on a fast machine and a few on a slow phone. Time the page spends hidden (a frozen background tab) is not
+ * counted.
+ */
+const SILENCE_MS = 15000
+/** Hangs before builds stay on the main thread for the rest of the visit. */
+const MAX_STALLS = 2
 
 const now = () => performance.now()
 /** A timing for DevTools' performance panel (and the audits, which read them back). */
@@ -60,7 +69,10 @@ let sentKey = 0
 let nextId = 1
 let running: Job | null = null
 let waiting: Job | null = null
-let stall: ReturnType<typeof setTimeout> | null = null
+let stalls = 0
+let watch: ReturnType<typeof setInterval> | null = null
+let silent = 0
+let lastTick = 0
 
 /** On the main thread, in a task of its own so whatever asked for it has painted first. */
 const runHere = (job: Job) => {
@@ -75,24 +87,52 @@ const runHere = (job: Job) => {
   }, 0)
 }
 
-const giveUp = () => {
-  broken = true
+/** The worker is gone: what it had runs here. `forGood`: no worker again this visit. */
+const drop = (forGood: boolean) => {
+  if (forGood) broken = true
   worker?.terminate()
   worker = null
-  if (stall) clearTimeout(stall)
+  sentKey = 0
+  stopWatch()
   const jobs = [running, waiting].filter((j): j is Job => !!j)
   running = waiting = null
   jobs.forEach(runHere)
+}
+/** The script did not load (a deploy took it away, a policy blocked it) or a message could not be read: for good. */
+const giveUp = () => drop(true)
+
+const heard = () => {
+  silent = 0
+  lastTick = now()
+}
+const stopWatch = () => {
+  if (watch) clearInterval(watch)
+  watch = null
+}
+/** Counts the worker's silence while a build runs, in view only; a tick late by more than two seconds (the page itself
+ *  was paused) counts as two. */
+const startWatch = () => {
+  heard()
+  watch ??= setInterval(() => {
+    const t = now()
+    if (typeof document === 'undefined' || document.visibilityState !== 'hidden') silent += Math.min(t - lastTick, 2000)
+    lastTick = t
+    if (silent < SILENCE_MS) return
+    stalls++
+    drop(stalls >= MAX_STALLS)
+  }, 1000)
 }
 
 const onMessage = (e: MessageEvent<EngineOut>) => {
   const t0 = now()
   const msg = e.data
   const read = now() - t0
+  heard()
+  if (msg.type === 'alive') return
   if (msg.type === 'stat') return note(msg.what, msg.ms)
   const job = running
   if (!job || job.id !== msg.id) return
-  if (stall) clearTimeout(stall)
+  stopWatch()
   running = null
   if (msg.type === 'error') runHere(job)
   else if (job.cancelled) job.resolve(null)
@@ -151,7 +191,7 @@ const start = (job: Job) => {
     broken = true
     return runHere(job)
   }
-  stall = setTimeout(giveUp, STALL_MS)
+  startWatch()
 }
 
 /**

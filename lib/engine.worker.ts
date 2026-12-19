@@ -32,8 +32,11 @@ scope.onmessage = async (e) => {
     scope.postMessage({ type: 'stat', what: 'league in', ms: t1 - t0 })
     return
   }
+  // Still working: the page gives up on a worker only after a long silence (lib/engineClient).
+  const alive = () => scope.postMessage({ type: 'alive' })
   try {
     if (!league || league.key !== msg.key) throw new Error('engine: no league')
+    alive()
     const key = await keyOf(msg).catch(() => null)
     const t2 = now()
     const kept = key ? await cachedBuild(key) : null
@@ -42,7 +45,7 @@ scope.onmessage = async (e) => {
       return
     }
     const t3 = now()
-    const { data, core, history, models } = run(league.data, msg.live, msg.model)
+    const { data, core, history, models } = run(league.data, msg.live, msg.model, alive)
     const t4 = now()
     const packed = pack({ core, history, models }, data)
     const t5 = now()
