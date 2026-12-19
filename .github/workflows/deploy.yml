@@ -1,8 +1,26 @@
 name: Deploy to GitHub Pages
 
+# On every push to main, and on a schedule that only refreshes the data: scripts/snapshot/build.mts fetches Sleeper's
+# heavy, settled payloads (the player directory, finished weeks' stats, past seasons' games, the season's projections),
+# cuts them, and writes public/data, which the build copies to out/data. The app reads them same-origin when they are
+# fresh and Sleeper otherwise (lib/snapshots.ts). The data is never committed: each run makes it again, carrying final
+# files over from the deployed site. A scheduled run builds the same commit with the same build id (next.config.mjs),
+# so the app it ships is identical and only /data changes.
 on:
   push:
     branches: [main]
+  workflow_dispatch:
+  schedule:
+    # Every 3 hours (UTC), all week: projections ahead, last week's stat corrections, the player directory (12-hourly).
+    - cron: "17 */3 * * *"
+    # Hourly on Sunday through the inactives and the early and late kickoffs (16:00-23:59 UTC covers EST and EDT).
+    - cron: "47 15-23 * * 0"
+    # Before the Monday and Thursday night games (00:15 UTC the next day); Sunday night is covered above.
+    - cron: "47 23 * * 1,4"
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
 
 jobs:
   build-and-deploy:
@@ -23,8 +41,15 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      # The commit was tested when it was pushed; a scheduled run only refreshes the data.
       - name: Test
+        if: github.event_name != 'schedule'
         run: npm test
+
+      # Never fails the deploy: without snapshots the app reads Sleeper for everything.
+      - name: Snapshot Sleeper data
+        continue-on-error: true
+        run: node --experimental-strip-types scripts/snapshot/build.mts --out public/data --previous https://ff.sujeff.com
 
       - name: Build
         run: npm run build
@@ -38,3 +63,5 @@ jobs:
           github_token: ${{ secrets.GITHUB_TOKEN }}
           publish_dir: ./out
           cname: ff.sujeff.com
+          # One commit on gh-pages, not one per data refresh: the branch would otherwise grow by megabytes a day.
+          force_orphan: true

@@ -15,10 +15,13 @@ import { handlePost as handleShare, serve as serveShare, type ShareKV } from './
 import { handleTradePost, serveTrade } from './trade'
 import { ACCEPT_VERSION, cleanGrade, clientKey, clientOf, contribute, LIMITS, priorFor, type Contribution, type StoredGrade, type Sum } from './aggregate'
 import { handleChat, handleStatus, type AiBinding, type AsgmEnv } from './assistant'
-import type { MeterNamespace } from './meter'
+import { netKey, type MeterNamespace } from './meter'
+import { REPORT, reportLogOf, sameSecret, validReport, type ReportNamespace } from './report'
 
-// The Assistant GM's meter, a SQLite-backed Durable Object (wrangler.toml): exported from the main module, as wrangler wants.
+// The Assistant GM's meter and the error-report log, SQLite-backed Durable Objects (wrangler.toml): exported from the
+// main module, as wrangler wants.
 export { AsgmMeter } from './meter'
+export { ReportLog } from './report'
 
 export interface Env {
   GRADES: ShareKV
@@ -28,6 +31,32 @@ export interface Env {
   AI?: AiBinding
   /** Optional secret: the assistant's first-choice model on Groq's free tier (`wrangler secret put GROQ_API_KEY`). */
   GROQ_API_KEY?: string
+  /** The client error reports (src/report.ts), a SQLite-backed Durable Object. Without it reports are refused. */
+  REPORT_LOG?: ReportNamespace
+  /** Optional secret: unlocks GET /report (`wrangler secret put REPORT_KEY`). Unset, the listing is off. */
+  REPORT_KEY?: string
+}
+
+/** POST /report: one client error, validated and kept within the caps (src/report.ts). sendBeacon reads no reply. */
+async function report(req: Request, env: Env, origin: string, ip: string): Promise<Response> {
+  if (limited(`rp:${ip}`, REPORT.ipPerMinute)) return send({ error: 'slow down' }, 429, origin, { 'retry-after': '60' })
+  if (Number(req.headers.get('content-length') ?? 0) > REPORT.maxBytes) return send({ error: 'too large' }, 413, origin)
+  const r = validReport(await req.text())
+  if (typeof r === 'string') return send({ error: r }, r === 'too large' ? 413 : 400, origin)
+  if (!env.REPORT_LOG) return send({ error: 'reports are off' }, 503, origin)
+  const added = await reportLogOf(env.REPORT_LOG).add({ net: await netKey(ip), now: Date.now(), report: r })
+  return added.ok ? send(null, 204, origin) : send({ error: 'slow down' }, 429, origin)
+}
+
+/** GET /report with `authorization: Bearer <REPORT_KEY>`: the latest reports, newest first. Off without REPORT_KEY. The
+ * key is never taken from the address, which proxies and logs keep. */
+async function listReports(req: Request, url: URL, env: Env, ip: string): Promise<Response> {
+  const json = (body: unknown, status: number) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } })
+  if (limited(`rk:${ip}`, 20)) return json({ error: 'slow down' }, 429)
+  const given = /^Bearer\s+(.+)$/i.exec(req.headers.get('authorization') ?? '')?.[1] ?? ''
+  if (!env.REPORT_KEY || !env.REPORT_LOG || !given || !sameSecret(given, env.REPORT_KEY)) return json({ error: 'not found' }, 404)
+  const limit = Number(url.searchParams.get('limit') ?? 100)
+  return json(await reportLogOf(env.REPORT_LOG).list({ limit, now: Date.now() }), 200)
 }
 
 const LEAGUE = LEAGUE_ID
@@ -168,6 +197,14 @@ export default {
         return new Response('Server error', { status: 500 })
       }
     }
+    // The report listing is read by its owner from anywhere (a terminal): its bearer key is the gate, not CORS.
+    if (url.pathname === '/report' && req.method === 'GET') {
+      try {
+        return await listReports(req, url, env, req.headers.get('cf-connecting-ip') ?? 'unknown')
+      } catch {
+        return new Response('Server error', { status: 500 })
+      }
+    }
     const origin = allowed(req.headers.get('origin'))
     if (req.method === 'OPTIONS') return send(null, origin ? 204 : 403, origin)
     if (!origin) return send({ error: 'origin not allowed' }, 403, null)
@@ -178,6 +215,7 @@ export default {
         if (limited(`as:${ip}`, 60)) return send({ error: 'slow down' }, 429, origin, { 'retry-after': '60' })
         return await handleStatus(url, env as unknown as AsgmEnv, origin, ip)
       }
+      if (url.pathname === '/report' && req.method === 'POST') return await report(req, env, origin, ip)
       if (url.pathname === '/share' && req.method === 'POST') return await handleShare(req, env, origin, ip)
       if (url.pathname === '/trade' && req.method === 'POST') return await handleTradePost(req, env, origin, ip)
       if (url.pathname === '/grades' && req.method === 'POST') {

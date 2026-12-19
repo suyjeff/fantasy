@@ -19,3 +19,13 @@ class_name = "AsgmMeter"
 [[migrations]]
 tag = "asgm-v1"
 new_sqlite_classes = ["AsgmMeter"]
+
+# Client error reports (POST /report; GET /report with the REPORT_KEY secret): a ring buffer of the latest 500 and the
+# daily caps that keep it, in one SQLite-backed Durable Object (src/report.ts).
+[[durable_objects.bindings]]
+name = "REPORT_LOG"
+class_name = "ReportLog"
+
+[[migrations]]
+tag = "report-v1"
+new_sqlite_classes = ["ReportLog"]

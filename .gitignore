@@ -10,6 +10,9 @@ next-env.d.ts
 .DS_Store
 .env*.local
 
+# Snapshots of Sleeper's data (scripts/snapshot/build.mts), made by the deploy and never committed
+/public/data/
+
 # Research data (pulled by research/scripts, large)
 /research/data/
 /research/*.log
