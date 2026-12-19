@@ -166,7 +166,7 @@ const Param = ({
               reset
             </button>
           )}
-          <span className={cx('num min-w-11 rounded-sm bg-ff-sunken px-1.5 py-0.5 text-end text-12.5', changed ? 'text-ff-accent' : 'text-ff-text')}>{format(value)}</span>
+          <span className={cx('num min-w-11 rounded-xs bg-ff-sunken px-1.5 py-0.5 text-end text-12.5', changed ? 'text-ff-accent' : 'text-ff-text')}>{format(value)}</span>
         </div>
       </div>
       <div className="relative mt-1">
@@ -208,7 +208,7 @@ const Spec = ({ rows, stacked }: { rows: { k: string; v: ReactNode; note?: React
 )
 
 const Code = ({ children }: { children: string }) => (
-  <pre className="ff-scroll ff-scroll-x rounded-sm border border-ff-line bg-ff-sunken px-3 py-2.5 font-mono text-11.5 leading-relaxed text-ff-text2">{children}</pre>
+  <pre className="ff-scroll ff-scroll-x rounded-xs border border-ff-line bg-ff-sunken px-3 py-2.5 font-mono text-11.5 leading-relaxed text-ff-text2">{children}</pre>
 )
 
 /** z-score as a bar either side of a centre line, clipped at ±2.5. */
@@ -639,7 +639,7 @@ power  = 100 · Φ(margin / (σ√2))`}</Code>
               format={(v) => v.toFixed(2)}
               onChange={(v) => setWeights({ ...weights, [c.key]: v })}
               hint={POWER_HINT[c.key]}
-              className="sm:odd:border-e xl:border-b-0 xl:border-e xl:last:border-e-0"
+              className="sm:odd:border-e xl:border-b-0 xl:border-e last:xl:border-e-0"
             />
           ))}
         </div>

@@ -74,7 +74,7 @@ export const Footnote = ({
       title={open ? 'Show less' : 'Show all'}
       onClick={() => setOpen((o) => !o)}
       // 20px to the eye, sitting on the first line; a 44px target on a phone.
-      className="relative mt-px flex size-5 shrink-0 items-center justify-center border border-ff-line text-ff-text2 before:absolute before:-inset-3 hover:border-ff-line2 hover:text-ff-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ff-accent md:before:-inset-1.5"
+      className="relative mt-px flex size-5 shrink-0 items-center justify-center border border-ff-line text-ff-text2 before:absolute before:-inset-3 hover:border-ff-line2 hover:text-ff-text focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ff-accent md:before:-inset-1.5"
     >
       <ChevronIcon open={open} size={10} />
     </button>
@@ -93,7 +93,7 @@ export const Footnote = ({
           id={id}
           onClick={tapOpen}
           // Cut: whole lines from md up, faded at the end of the last; nothing under the heading on a phone.
-          className={cx('min-w-0', cut && 'max-h-[var(--fn-h)] cursor-pointer overflow-hidden max-md:max-h-0', className)}
+          className={cx('min-w-0', cut && 'max-h-(--fn-h) cursor-pointer overflow-hidden max-md:max-h-0', className)}
           style={cut ? ({ '--fn-h': `${bodyLines}lh`, mask: CUT_MASK, WebkitMask: CUT_MASK } as React.CSSProperties) : undefined}
         >
           {children}

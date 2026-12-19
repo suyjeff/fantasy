@@ -572,7 +572,7 @@ export const OddsGrid = ({ onTeam }: { onTeam?: (id: number) => void }) => {
         <table className="w-full border-separate border-spacing-0 text-12">
           <thead>
             <tr>
-              <th className="ff-label ff-stick sticky start-0 z-10 h-8 border-b border-ff-line bg-ff-panel px-3 text-start font-normal">
+              <th className="ff-label ff-stick sticky inset-s-0 z-10 h-8 border-b border-ff-line bg-ff-panel px-3 text-start font-normal">
                 <span className="ff-stick-name">team</span>
               </th>
               {Array.from({ length: n }, (_, i) => (
@@ -592,7 +592,7 @@ export const OddsGrid = ({ onTeam }: { onTeam?: (id: number) => void }) => {
               const s = f.sim[id]
               return (
                 <tr key={id} onClick={onTeam ? () => onTeam(id) : undefined} className="hover:bg-ff-raised">
-                  <td className="ff-stick sticky start-0 z-[1] h-8 border-b border-ff-line/60 bg-ff-panel px-3">
+                  <td className="ff-stick sticky inset-s-0 z-1 h-8 border-b border-ff-line/60 bg-ff-panel px-3">
                     <span className="ff-stick-name">
                       <span className="flex max-w-[180px]">
                         <TeamName id={id} avatar={false} />
@@ -644,7 +644,7 @@ const ScheduleGrid = ({ data, analysis, onTeam }: { data: LeagueData; analysis: 
         <table className="w-full border-separate border-spacing-0.5 text-11.5">
           <thead>
             <tr>
-              <th className="ff-stick sticky start-0 z-10 bg-ff-panel px-2 py-1.5 text-start font-mono text-10.5 font-normal uppercase tracking-wider text-ff-muted">
+              <th className="ff-stick sticky inset-s-0 z-10 bg-ff-panel px-2 py-1.5 text-start font-mono text-10.5 font-normal uppercase tracking-wider text-ff-muted">
                 <span className="ff-stick-name">Team</span>
               </th>
               <th data-col="avg" className="px-1 font-mono text-10.5 font-normal uppercase tracking-wider text-ff-muted">Avg</th>
@@ -660,7 +660,7 @@ const ScheduleGrid = ({ data, analysis, onTeam }: { data: LeagueData; analysis: 
               const opps = byWeek[t.rosterId] ?? {}
               return (
                 <tr key={t.rosterId}>
-                  <td className="ff-stick sticky start-0 z-10 bg-ff-panel px-2 py-1">
+                  <td className="ff-stick sticky inset-s-0 z-10 bg-ff-panel px-2 py-1">
                     <span className="ff-stick-name">
                       <button onClick={() => onTeam(t.rosterId)} className={cx('block max-w-[140px] truncate text-start hover:underline', t.rosterId === myRosterId ? 'font-medium text-ff-accent' : 'text-ff-text')}>
                         {t.name}

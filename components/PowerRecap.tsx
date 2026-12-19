@@ -90,8 +90,9 @@ export const RowBody = ({
       <span className={cx('num w-6 shrink-0 text-12', showRank ? (rank === 1 ? 'ff-rv-gold font-medium' : 'text-ff-muted') : 'invisible')}>{pad2(rank)}</span>
       <span className="relative shrink-0">
         <Avatar src={t?.avatar ?? null} name={t?.name ?? '?'} size={24} />
+        {/* The tilt is a transform (not the rotate property) so the hat's entrance, which animates transform, lands on it. */}
         {crowned && (
-          <span className="ff-rv-hat absolute -left-[5px] -top-[7px] -rotate-[14deg]" style={d(hatDelay)}>
+          <span className="ff-rv-hat absolute left-[-5px] top-[-7px] [transform:rotate(-14deg)]" style={d(hatDelay)}>
             <Crown size={14} />
           </span>
         )}
@@ -479,7 +480,7 @@ const PlayoffPanel = ({ recap, odds, at }: { recap: Recap; odds: Record<number, 
               </span>
               {/* Before as a hairline tick, after as the bar: the gap is the week. */}
               <span className="relative h-2 w-24 shrink-0 bg-ff-sunken sm:w-32" aria-hidden>
-                <span className={cx('absolute inset-y-0 start-0', a >= b ? 'bg-ff-accent' : 'bg-ff-accent/60')} style={{ width: `${a * 100}%` }} />
+                <span className={cx('absolute inset-y-0 inset-s-0', a >= b ? 'bg-ff-accent' : 'bg-ff-accent/60')} style={{ width: `${a * 100}%` }} />
                 <span className="absolute -inset-y-0.5 w-px bg-ff-text" style={{ left: `calc(${b * 100}% - 0.5px)` }} />
               </span>
               <OddsMove o={r.o} className="w-[118px] justify-end" />

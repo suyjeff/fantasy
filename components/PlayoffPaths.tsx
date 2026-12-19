@@ -18,10 +18,10 @@ const Reg = ({ at }: { at: 'tl' | 'tr' | 'bl' | 'br' }) => (
     aria-hidden
     className={cx(
       'absolute size-2 border-ff-text2/60',
-      at === 'tl' && 'start-1 top-1 border-s border-t',
-      at === 'tr' && 'end-1 top-1 border-e border-t',
-      at === 'bl' && 'bottom-1 start-1 border-b border-s',
-      at === 'br' && 'bottom-1 end-1 border-b border-e',
+      at === 'tl' && 'inset-s-1 top-1 border-s border-t',
+      at === 'tr' && 'inset-e-1 top-1 border-e border-t',
+      at === 'bl' && 'bottom-1 inset-s-1 border-b border-s',
+      at === 'br' && 'bottom-1 inset-e-1 border-b border-e',
     )}
   />
 )
@@ -188,7 +188,7 @@ const PlayoffPaths = () => {
       <SheetContent>
         {header}
         <SheetBody>
-          <p className="px-4 pb-4 text-13 leading-[1.5] text-ff-text2">
+          <p className="px-4 pb-4 text-13 leading-normal text-ff-text2">
             {me == null ? 'Choose your team in Settings to see your playoff paths.' : 'No playoff odds yet. They need projections for the weeks ahead.'}
           </p>
         </SheetBody>
@@ -282,7 +282,7 @@ const PlayoffPaths = () => {
 
         {underway ? (
           <SheetSection title="Playoffs">
-            <p className="text-12.5 leading-[1.5] text-ff-text2">
+            <p className="text-12.5 leading-normal text-ff-text2">
               {status === 'out' ? 'The playoffs are underway without you.' : 'The playoffs are underway. Your games are on Gameday.'}
             </p>
           </SheetSection>
@@ -305,7 +305,7 @@ const PlayoffPaths = () => {
             )}
             {status !== 'out' && seasonOver && (
               <SheetSection title="Your paths">
-                <p className="text-12.5 leading-[1.5] text-ff-text2">The regular season is over. Your seed is set.</p>
+                <p className="text-12.5 leading-normal text-ff-text2">The regular season is over. Your seed is set.</p>
               </SheetSection>
             )}
 

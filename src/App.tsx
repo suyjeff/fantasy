@@ -75,7 +75,7 @@ const ViewLoading = ({ tabs = true, row = false, note }: Outline & { note?: stri
     <div aria-hidden>
       <div className="ff-bleed ff-gutter hidden h-11 items-center gap-2.5 border-b border-ff-line font-mono text-11.5 text-ff-muted md:flex">{mark}</div>
       {tabs && (
-        <div className="ff-bleed ff-gutter flex h-11 items-center gap-2.5 font-mono text-11.5 text-ff-muted shadow-[inset_0_-1px_0_rgb(var(--ff-line))] md:h-9 md:[&>*]:hidden">{mark}</div>
+        <div className="ff-bleed ff-gutter flex h-11 items-center gap-2.5 font-mono text-11.5 text-ff-muted shadow-[inset_0_-1px_0_rgb(var(--ff-line))] md:h-9 md:*:hidden">{mark}</div>
       )}
       {row && <div className="h-10 md:hidden" />}
       <div className="ff-page-body ff-grid-gap grid lg:grid-cols-2">

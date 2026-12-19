@@ -97,7 +97,7 @@ const Move = ({ move, className }: { move: number; className?: string }) => {
 
 /** Hairline drafting shapes for the banner's right side. */
 const Drafting = ({ rulerOnly }: { /** Just the ruler: for the sidebar card, whose words run the full width. */ rulerOnly?: boolean }) => (
-  <svg aria-hidden className="pointer-events-none absolute inset-y-0 end-0 h-full w-60 max-w-[60%] overflow-visible" viewBox="0 0 240 76" preserveAspectRatio="xMaxYMid slice">
+  <svg aria-hidden className="pointer-events-none absolute inset-y-0 inset-e-0 h-full w-60 max-w-3/5 overflow-visible" viewBox="0 0 240 76" preserveAspectRatio="xMaxYMid slice">
     {/* A ruler along the bottom. */}
     <g>
       {Array.from({ length: 22 }, (_, i) => (
@@ -138,8 +138,8 @@ const dropText = (pending: RevealPending, now: number) => ({ when: dropsLabel(pe
 /** The crown's box on the Power page's banner, with registration ticks at two corners. */
 const CrownBox = ({ outline }: { outline?: boolean }) => (
   <span className="relative flex size-11 shrink-0 items-center justify-center border border-ff-accent/50 bg-ff-panel/60">
-    <span aria-hidden className="absolute -start-px -top-px size-1.5 border-s border-t border-ff-accent" />
-    <span aria-hidden className="absolute -bottom-px -end-px size-1.5 border-b border-e border-ff-accent" />
+    <span aria-hidden className="absolute -inset-s-px -top-px size-1.5 border-s border-t border-ff-accent" />
+    <span aria-hidden className="absolute -bottom-px -inset-e-px size-1.5 border-b border-e border-ff-accent" />
     <span>
       <Crown size={26} outline={outline} />
     </span>
@@ -160,7 +160,7 @@ export const PowerBanner = ({ recap, pending, analysis, onOpen }: { recap: Recap
         <Drafting />
         <CrownBox outline />
         <span className="relative min-w-0 flex-1 leading-tight">
-          <span className="block font-mono text-10.5 uppercase tracking-[0.1em] text-ff-text2">Week {pending.week} power rank</span>
+          <span className="block font-mono text-10.5 uppercase tracking-widest text-ff-text2">Week {pending.week} power rank</span>
           <span className="mt-1 block truncate text-15 font-medium sm:text-16">Drops {when}</span>
           {left && <span className="num mt-0.5 block font-mono text-11.5 text-ff-text2">{left}</span>}
         </span>
@@ -185,7 +185,7 @@ export const PowerBanner = ({ recap, pending, analysis, onOpen }: { recap: Recap
       <Drafting />
       <CrownBox />
       <span className="relative min-w-0 flex-1 leading-tight">
-        <span className="block font-mono text-10.5 uppercase tracking-[0.1em] text-ff-text2">
+        <span className="block font-mono text-10.5 uppercase tracking-widest text-ff-text2">
           Week {recap.week} power rank
         </span>
         <span className="mt-1 block truncate text-15 font-medium sm:text-16">
@@ -253,7 +253,7 @@ export const NavBanner = ({
       aria-label={pending ? `Hide until week ${pending.week}'s power rank drops` : `Hide until the next power rank drops`}
       title="Hide until the next one drops"
       // 32px drawn (44 on phones), 40px to the pointer: the extra reaches out past the card's corner into its margin.
-      className="absolute end-0 top-0 z-10 flex size-8 items-center justify-center text-ff-muted transition-colors before:absolute before:-end-1 before:-top-1 before:size-10 hover:text-ff-text focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ff-accent max-md:size-11 max-md:before:hidden"
+      className="absolute inset-e-0 top-0 z-10 flex size-8 items-center justify-center text-ff-muted transition-colors before:absolute before:-inset-e-1 before:-top-1 before:size-10 hover:text-ff-text focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ff-accent max-md:size-11 max-md:before:hidden"
     >
       <CloseIcon size={12} />
     </button>
@@ -265,7 +265,7 @@ export const NavBanner = ({
     card = (
       <div className="ff-rv-banner is-pending flex min-h-[92px] w-full flex-col justify-between gap-2 p-3" title="Unlocks for everyone in the league at once">
         <Drafting rulerOnly />
-        <span className="relative block pe-6 font-mono text-9.5 uppercase tracking-[0.1em] text-ff-text2">Wk {pending.week} power rank</span>
+        <span className="relative block pe-6 font-mono text-9.5 uppercase tracking-widest text-ff-text2">Wk {pending.week} power rank</span>
         <span className="relative flex min-w-0 items-center gap-2.5">
           <Crown size={24} outline />
           <span className="min-w-0 flex-1 truncate text-14 font-medium leading-tight">Drops {when}</span>
@@ -282,7 +282,7 @@ export const NavBanner = ({
               aria-label={`Replay wk ${recap.week} power rank`}
               // 31px tall to the pointer (41 on phones) around a 10px label: down into the card's padding (the card clips
               // at its edge), and on phones up over the empty end of the row above.
-              className="relative flex shrink-0 items-center gap-1 font-mono text-10 uppercase tracking-[0.08em] transition-colors before:absolute before:-inset-x-2 before:-inset-y-2 hover:text-ff-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ff-text max-md:before:-bottom-3 max-md:before:-top-3.5"
+              className="relative flex shrink-0 items-center gap-1 font-mono text-10 uppercase tracking-[0.08em] transition-colors before:absolute before:-inset-x-2 before:-inset-y-2 hover:text-ff-text focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ff-text max-md:before:-bottom-3 max-md:before:-top-3.5"
             >
               Replay wk {recap.week}
               <ChevronIcon dir="right" size={10} />
@@ -302,7 +302,7 @@ export const NavBanner = ({
         aria-label={`Wk ${recap.week} power rank: ${mine ? `You're No. ${mine.rankAfter}, ${mine.move === 0 ? 'unchanged' : mine.move > 0 ? `up ${mine.move}` : `down ${-mine.move}`}` : `${topName} is No. 1`}. Replay the reveal.`}
       >
         <Drafting rulerOnly />
-        <span className="relative block pe-6 font-mono text-9.5 uppercase tracking-[0.1em] text-ff-text2">Wk {recap.week} power rank</span>
+        <span className="relative block pe-6 font-mono text-9.5 uppercase tracking-widest text-ff-text2">Wk {recap.week} power rank</span>
         <span className="relative flex min-w-0 items-center gap-2.5">
           <span>
             <Crown size={24} />

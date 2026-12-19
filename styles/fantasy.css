@@ -79,7 +79,7 @@
      dashboard canvas) pull out by exactly these and pad back in by them. */
   --ff-gl: max(var(--ff-pad), env(safe-area-inset-left, 0px));
   --ff-gr: max(var(--ff-pad), env(safe-area-inset-right, 0px));
-  font-family: theme('fontFamily.plex');
+  font-family: --theme(--font-plex inline);
   /* Touch: no grey flash over tapped controls (each draws its own press), and no wait for a double-tap zoom. */
   -webkit-tap-highlight-color: transparent;
   touch-action: manipulation;
@@ -915,7 +915,7 @@ html.ff-page[data-ff-frozen] body {
   }
 }
 /* Edit mode draws the twelve columns behind the widgets. */
-/* At xl, as the grid's classes read it: a wider window while Assistant GM is docked (tailwind.config.js). */
+/* At xl, as the grid's classes read it: a wider window while Assistant GM is docked (the xl variant, styles/globals.css). */
 @media (min-width: 1280px) {
   html:not([data-asgm-dock]) .ff .ff-grid-guides {
     background-image: linear-gradient(to right, rgb(var(--ff-accent) / 0.06) calc(100% - var(--ff-gl)), transparent 0);
@@ -1076,7 +1076,7 @@ html.ff-page[data-ff-frozen] body {
   padding: 0 10px;
   gap: 5px;
   /* Its own type wherever it sits: a panel header's actions set mono caps for their labels, not for this button. */
-  font-family: theme('fontFamily.plex');
+  font-family: --theme(--font-plex inline);
   font-size: 11.5px;
   letter-spacing: 0;
   text-transform: none;
@@ -1374,7 +1374,8 @@ html[data-ff-density="comfortable"] .ff .px-3:not([class*=":px-"]) { padding-lef
 html[data-ff-density="comfortable"] .ff .py-2:not([class*=":py-"]) { padding-top: 10px; padding-bottom: 10px; }
 html[data-ff-density="comfortable"] .ff .py-2\.5:not([class*=":py-"]) { padding-top: 12px; padding-bottom: 12px; }
 html[data-ff-density="comfortable"] .ff .py-1\.5:not([class*=":py-"]) { padding-top: 7px; padding-bottom: 7px; }
-html[data-ff-density="comfortable"] .ff .space-y-3 > :not([hidden]) ~ :not([hidden]) { margin-top: 16px; }
+/* Tailwind 4's space-y-3 spaces a column by the bottom margin of every child but the last. */
+html[data-ff-density="comfortable"] .ff .space-y-3 > :not(:last-child) { margin-block-end: 16px; }
 /* The page rhythm (ff-stack, ff-grid-gap, ff-page-body) is the gutter, so comfortable opens the gutter and the gaps
    between cards together, as space-y-3 did before the pages moved onto it. */
 html[data-ff-density="comfortable"] .ff {
@@ -2597,7 +2598,7 @@ html[data-asgm-dock] {
 }
 
 /* Press: the GM's own controls give to 0.96 on the app's press timing; disabled ones never do. Hover is a change of
-   wash or ink, only where a pointer hovers (Tailwind's hover: is gated the same way, tailwind.config.js). */
+   wash or ink, only where a pointer hovers (Tailwind's hover: is gated the same way, styles/globals.css). */
 .ff .asgm-press {
   transition-property: scale, background-color, color, box-shadow;
   transition-duration: var(--ff-dur-press), var(--ff-dur-quick), var(--ff-dur-quick), var(--ff-dur-quick);

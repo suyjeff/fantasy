@@ -407,9 +407,9 @@ const TradesView = ({
       options={TRADE_VIEWS.map((x) => ({ value: x.key, label: x.label, sub: x.sub }))}
       // The menu hangs from the top bar (the root left unpositioned), at its right edge, and wraps rather than run off a
       // 320px screen.
-      className="!static flex h-full"
+      className="static! flex h-full"
       buttonClassName="h-full"
-      menuClassName="start-auto end-3 w-max !min-w-0 max-w-[calc(100%-1.5rem)] [&_.whitespace-nowrap]:whitespace-normal"
+      menuClassName="inset-s-auto inset-e-3 w-max min-w-0! max-w-[calc(100%-1.5rem)] [&_.whitespace-nowrap]:whitespace-normal"
       renderButton={(cur, open) => {
         const Icon = TRADE_VIEWS.find((x) => x.key === view)!.Icon
         return (
@@ -510,9 +510,9 @@ const TradesView = ({
             </div>
             {/* Always mounted so it can slide: the row grows from 0 to its height, and closed it leaves the tab order. */}
             {phone && (
-              <div className={cx('ff-reveal-y -mt-[var(--ff-gl)]', moreOpen && 'is-open')}>
+              <div className={cx('ff-reveal-y -mt-(--ff-gl)', moreOpen && 'is-open')}>
                 <div inert={!moreOpen}>
-                  <div className="pt-[var(--ff-gl)]">
+                  <div className="pt-(--ff-gl)">
                     <Panel title="Filters">
                       <div className="space-y-3">
                         {makeupSeg}
@@ -849,7 +849,7 @@ const SlotGrid = ({ analysis }: { analysis: Analysis }) => {
       <table className="w-full border-separate border-spacing-0.5 text-12">
         <thead>
           <tr>
-            <th className="ff-stick sticky start-0 z-10 bg-ff-panel px-2 py-1.5 text-start font-mono text-10.5 font-normal uppercase tracking-wider text-ff-muted">
+            <th className="ff-stick sticky inset-s-0 z-10 bg-ff-panel px-2 py-1.5 text-start font-mono text-10.5 font-normal uppercase tracking-wider text-ff-muted">
               <span className="ff-stick-name">Team</span>
             </th>
             {slots.map((s, i) => (
@@ -862,7 +862,7 @@ const SlotGrid = ({ analysis }: { analysis: Analysis }) => {
         <tbody>
           {teams.map((t) => (
             <tr key={t.rosterId}>
-              <td className={cx('ff-stick sticky start-0 z-10 bg-ff-panel px-2 py-1', t.rosterId === myRosterId ? 'font-medium text-ff-accent' : 'text-ff-text')}>
+              <td className={cx('ff-stick sticky inset-s-0 z-10 bg-ff-panel px-2 py-1', t.rosterId === myRosterId ? 'font-medium text-ff-accent' : 'text-ff-text')}>
                 <span className="ff-stick-name">
                   {/* A name cut short as the table scrolls is still a tap from the team in full. */}
                   <button type="button" onClick={() => openTeam(t.rosterId)} title={t.name} className="block max-w-[140px] truncate text-start hover:underline">

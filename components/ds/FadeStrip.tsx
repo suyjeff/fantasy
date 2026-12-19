@@ -38,9 +38,9 @@ export const FadeStrip = ({
       className={cx(
         'ff-scroll-x',
         className,
-        more && before && !trailingOnly && 'max-md:[mask-image:linear-gradient(to_right,transparent,black_10%,black_88%,transparent)]',
-        more && (!before || trailingOnly) && 'max-md:[mask-image:linear-gradient(to_right,black_88%,transparent)]',
-        !more && before && !trailingOnly && 'max-md:[mask-image:linear-gradient(to_right,transparent,black_10%)]',
+        more && before && !trailingOnly && 'max-md:mask-[linear-gradient(to_right,transparent,black_10%,black_88%,transparent)]',
+        more && (!before || trailingOnly) && 'max-md:mask-[linear-gradient(to_right,black_88%,transparent)]',
+        !more && before && !trailingOnly && 'max-md:mask-[linear-gradient(to_right,transparent,black_10%)]',
       )}
     >
       {children}

@@ -69,7 +69,7 @@ export const LoadFailed = ({ inline = false }: { inline?: boolean }) => (
     role="alert"
     className={cx(
       'flex items-center justify-center',
-      inline ? 'py-6' : 'pointer-events-none fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+16px)] z-[70] px-4',
+      inline ? 'py-6' : 'pointer-events-none fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+16px)] z-70 px-4',
     )}
   >
     <div className="pointer-events-auto flex h-11 items-center gap-3 border border-ff-line2 bg-ff-panel ps-3 text-12.5 text-ff-text2 shadow-[0_10px_30px_-6px_rgba(0,0,0,0.35)]">

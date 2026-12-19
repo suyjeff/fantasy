@@ -119,7 +119,7 @@ export const GmTake = ({ question, context, cacheKey, disabled }: { question: st
         {state.status === 'running' && (
           <div className="min-h-14">
             {state.text ? (
-              <p className="text-13 leading-[1.5] text-ff-text">{terse(state.text)}</p>
+              <p className="text-13 leading-normal text-ff-text">{terse(state.text)}</p>
             ) : (
               <p className="flex items-center gap-2 font-mono text-11 text-ff-muted">
                 <span aria-hidden className="ff-breathe inline-block size-1.5 shrink-0 bg-ff-accent" />
@@ -130,7 +130,7 @@ export const GmTake = ({ question, context, cacheKey, disabled }: { question: st
         )}
         {state.status === 'done' && (
           <div className={cx(state.kept && 'ff-fade-in')}>
-            <p className={cx('text-13 leading-[1.5] text-ff-text')}>{state.text || 'No read came back. Ask again.'}</p>
+            <p className={cx('text-13 leading-normal text-ff-text')}>{state.text || 'No read came back. Ask again.'}</p>
             <TextButton onClick={more} className="mt-2 font-mono text-10.5">
               Follow up in Assistant GM
             </TextButton>

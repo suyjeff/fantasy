@@ -128,18 +128,18 @@ export const History = () => {
             const team = t.champion.now != null ? analysis.teamById[t.champion.now] : null
             const n = counts.get(t.champion.owner) ?? 1
             return (
-              <li key={t.season} className={cx('grid grid-cols-[3rem_minmax(0,1fr)_auto] items-center gap-3 px-3 py-2.5 sm:grid-cols-[3rem_minmax(0,26rem)_auto] sm:justify-start', t.champion.now === me && t.champion.now != null && 'bg-ff-accent/[0.05]')}>
+              <li key={t.season} className={cx('grid grid-cols-[3rem_minmax(0,1fr)_auto] items-center gap-3 px-3 py-2.5 sm:grid-cols-[3rem_minmax(0,26rem)_auto] sm:justify-start', t.champion.now === me && t.champion.now != null && 'bg-ff-accent/5')}>
                 <span className="num text-12 text-ff-text2">{t.season}</span>
                 <span className="flex min-w-0 items-center gap-2">
                   <Crown size={16} />
                   <Avatar src={team?.avatar ?? t.champion.avatar} name={t.champion.name} size={22} />
                   <span className="min-w-0 leading-tight">
                     {t.champion.now != null ? (
-                      <button type="button" onClick={() => openTeam(t.champion.now!)} className={cx('block max-w-full text-start text-13 font-medium [overflow-wrap:anywhere] hover:underline', t.champion.now === me ? 'text-ff-accent' : 'text-ff-text')}>
+                      <button type="button" onClick={() => openTeam(t.champion.now!)} className={cx('block max-w-full text-start text-13 font-medium wrap-anywhere hover:underline', t.champion.now === me ? 'text-ff-accent' : 'text-ff-text')}>
                         {t.champion.name}
                       </button>
                     ) : (
-                      <span className="block text-13 font-medium [overflow-wrap:anywhere]">{t.champion.name}</span>
+                      <span className="block text-13 font-medium wrap-anywhere">{t.champion.name}</span>
                     )}
                     <span className="block truncate text-11 text-ff-muted">
                       {t.champion.seed ? `#${t.champion.seed} seed · ` : ''}

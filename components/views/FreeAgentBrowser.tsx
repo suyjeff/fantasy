@@ -86,7 +86,7 @@ const FreeAgentBrowser = ({
       sort: (id) => players[id]?.name ?? id,
       render: (id) => {
         const a = status(id)
-        return <PlayerName player={players[id]} id={id} size={24} sub={a.kind === 'waivers' ? <AvailabilityChip a={a} short className="!py-0 !text-10 !leading-14" /> : undefined} />
+        return <PlayerName player={players[id]} id={id} size={24} sub={a.kind === 'waivers' ? <AvailabilityChip a={a} short className="py-0! text-10! leading-14!" /> : undefined} />
       },
     },
     {
@@ -171,7 +171,7 @@ const FreeAgentBrowser = ({
     <div className="ff-stack">
       {/* Position first (the filter people reach for), then the sort and the search, which share a row at every width. */}
       <div className="flex flex-col gap-2 lg:flex-row lg:items-center">
-        <FadeStrip className="no-scrollbar ff-bleed ff-gutter flex overflow-x-auto md:!mx-0 md:!px-0">
+        <FadeStrip className="no-scrollbar ff-bleed ff-gutter flex overflow-x-auto md:mx-0! md:px-0!">
           <Segmented<PosFilter> label="Position" value={pos} onChange={setPos} options={POS_FILTERS.filter((p) => p === 'ALL' || (p === 'FLEX' ? flex.length > 1 : positions.includes(p))).map((p) => ({ key: p, label: p === 'ALL' ? 'All' : p }))} />
         </FadeStrip>
         <div className="grid grid-cols-[minmax(0,auto)_minmax(0,1fr)] gap-2 lg:flex lg:flex-1 lg:items-center">
@@ -186,7 +186,7 @@ const FreeAgentBrowser = ({
             face: (
               <>
                 {/* The narrowest phones drop the word (the menu is named "Sort by"), so the search keeps room for its text. */}
-                <span className="text-ff-muted max-[359px]:sr-only">Sort </span>
+                <span className="text-ff-muted max-[360px]:sr-only">Sort </span>
                 {o.label}
                 {/* The way it runs, as the header's arrow shows it. */}
                 <span aria-hidden className="ms-1 text-ff-muted">
@@ -208,7 +208,7 @@ const FreeAgentBrowser = ({
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Name or team"
           aria-label="Search available players by name or team"
-          className="h-ctl-md min-w-0 border border-ff-line bg-ff-panel px-2.5 text-13 text-ff-text outline-none placeholder:text-ff-muted focus-visible:border-ff-accent focus-visible:ring-1 focus-visible:ring-ff-accent lg:w-[260px]"
+          className="h-ctl-md min-w-0 border border-ff-line bg-ff-panel px-2.5 text-13 text-ff-text outline-hidden placeholder:text-ff-muted focus-visible:border-ff-accent focus-visible:ring-1 focus-visible:ring-ff-accent lg:w-[260px]"
         />
         </div>
       </div>

@@ -151,12 +151,12 @@ const PhoneSheet = (props: OpenProps) => {
       ref={swipe}
       side="bottom"
       fit="square"
-      className="z-[45]"
+      className="z-45"
       onDismissed={() => (intent.current === 'close' ? api.close() : api.minimize())}
       backdropClassName="bg-black/45"
       panelRef={panel}
       panelProps={{ role: 'dialog', 'aria-modal': true, 'aria-labelledby': titleId, tabIndex: -1 }}
-      panelClassName="ff-sq-foot flex h-[calc(var(--ff-rd-h)-40px)] w-full flex-col border-t border-ff-line2 bg-ff-panel shadow-[0_-8px_40px_rgba(0,0,0,0.35)] outline-none"
+      panelClassName="ff-sq-foot flex h-[calc(var(--ff-rd-h)-40px)] w-full flex-col border-t border-ff-line2 bg-ff-panel shadow-[0_-8px_40px_rgba(0,0,0,0.35)] outline-hidden"
     >
       <div className="flex h-3 shrink-0 items-end justify-center" aria-hidden>
         <span className="h-1 w-10 bg-ff-line2" />
@@ -198,7 +198,7 @@ const DesktopDialog = (props: OpenProps) => {
   useModal(panel, () => leave('min'))
   const titleId = useId()
   return (
-    <div ref={root} className="tb-dialog-root fixed inset-0 z-[45] flex items-center justify-center p-4 lg:p-6" role="presentation">
+    <div ref={root} className="tb-dialog-root fixed inset-0 z-45 flex items-center justify-center p-4 lg:p-6" role="presentation">
       <div className="tb-scrim absolute inset-0 bg-black/45" onClick={() => leave('min')} />
       <div
         ref={panel}
@@ -207,7 +207,7 @@ const DesktopDialog = (props: OpenProps) => {
         aria-labelledby={titleId}
         tabIndex={-1}
         className={cx(
-          'tb-dialog relative flex max-h-[900px] size-full flex-col border border-ff-line2 bg-ff-panel shadow-[0_24px_80px_-12px_rgba(0,0,0,0.5)] outline-none',
+          'tb-dialog relative flex max-h-[900px] size-full flex-col border border-ff-line2 bg-ff-panel shadow-[0_24px_80px_-12px_rgba(0,0,0,0.5)] outline-hidden',
           wide ? 'max-w-[1240px]' : 'max-w-[680px]',
         )}
       >

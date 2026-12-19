@@ -1,6 +1,6 @@
 # Design system
 
-Every primitive the app builds its screens from. Import from the folder, `components/ds` (`import { Button } from '../ds'`); `npm run lint` (outtrue) holds the rest of the app to them and keeps this list in step with the files. Tokens (colour, type scale, control heights, motion) live in `tailwind.config.js` and `styles/fantasy.css`.
+Every primitive the app builds its screens from. Import from the folder, `components/ds` (`import { Button } from '../ds'`); `npm run lint` (outtrue) holds the rest of the app to them and keeps this list in step with the files. Tokens (colour, type scale, control heights, motion) are named for Tailwind in `styles/globals.css` (`@theme`) and valued in `styles/fantasy.css`.
 
 ## Controls
 

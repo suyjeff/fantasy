@@ -300,7 +300,7 @@ const MeView = ({
   )
   // On a phone it closes the Overview page: a full-width action, as a sheet's footer action is there, naming the team.
   const teamLinkWide = (
-    <Button variant="outline" onClick={() => onTeam(me.rosterId)} title={teamPageTitle} className="w-full !justify-between gap-3 !px-3">
+    <Button variant="outline" onClick={() => onTeam(me.rosterId)} title={teamPageTitle} className="w-full justify-between! gap-3 px-3!">
       <span className="min-w-0 truncate">
         Open <span className="font-medium">{possessive(me.name)}</span> team page
       </span>
@@ -363,7 +363,7 @@ const MeView = ({
                         <AskGm
                           // Inline beside the call it asks about; its overhang past the 18px line (24px capsule, 28px on
                           // phones) taken back in margin, so every line of the list keeps the same rhythm.
-                          className="-my-[3px] ms-2 align-[1px] max-md:-my-[5px]"
+                          className="my-[-3px] ms-2 align-[1px] max-md:my-[-5px]"
                           prompt={`Start ${players[r.swap!]?.name} or ${players[r.id]?.name} at ${r.slot} in week ${week}? They project ${fmt(proj?.[r.swap!])} and ${fmt(proj?.[r.id])}.`}
                           context={lineupCtx}
                         />
@@ -388,7 +388,7 @@ const MeView = ({
       {one?.lean && <OneGameNote one={one} name={(id) => players[id]?.name ?? id} context={lineupCtx} />}
       {closeCall && (
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-ff-line px-3 py-2 text-12.5 text-ff-text2">
-          <span className="ff-label !text-ff-warn">Close call</span>
+          <span className="ff-label text-ff-warn!">Close call</span>
           <span className="min-w-0">
             {surname(closeCall.start)} <span className="num text-ff-text">{fmt(proj?.[closeCall.start])}</span>
             {one && <RangeText r={one.range(closeCall.start)} />} over {surname(closeCall.bench)} <span className="num text-ff-text">{fmt(proj?.[closeCall.bench])}</span>

@@ -125,5 +125,5 @@ export const HapticSwitch = ({
     }
   }, [])
   if (!on || ((disabled || !when) && !keep)) return null
-  return <input ref={ref} type="checkbox" {...SWITCH} tabIndex={-1} aria-hidden className="ff-haptic-switch absolute inset-0 !m-0 size-full cursor-[inherit] p-0 opacity-0" />
+  return <input ref={ref} type="checkbox" {...SWITCH} tabIndex={-1} aria-hidden className="ff-haptic-switch absolute inset-0 m-0! size-full cursor-[inherit] p-0 opacity-0" />
 }

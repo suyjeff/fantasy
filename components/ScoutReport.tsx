@@ -50,7 +50,7 @@ const Fact = ({ f }: { f: ScoutFact }) => {
 /** A column's head, as a table's: which way it cuts over the facts, and what the figures are measured against over
  *  the figure column, from the same left edge as the figures. */
 const GroupHead = ({ tone, children }: { tone: 'pos' | 'neg'; children: React.ReactNode }) => (
-  <div className={cx(ROW, 'border-b border-ff-line/60 py-1.5', tone === 'pos' ? 'bg-ff-pos/[0.05]' : 'bg-ff-neg/[0.05]')}>
+  <div className={cx(ROW, 'border-b border-ff-line/60 py-1.5', tone === 'pos' ? 'bg-ff-pos/5' : 'bg-ff-neg/5')}>
     <span className={cx('ff-label', tone === 'pos' ? 'text-ff-pos' : 'text-ff-neg')}>{children}</span>
     <span className="ff-label text-ff-muted">vs avg</span>
   </div>

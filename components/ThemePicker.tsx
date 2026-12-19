@@ -78,7 +78,7 @@ export const ThemeSelect = ({ value, onChange, className }: { value: string; onC
     value={value}
     onChange={onChange}
     className={className}
-    menuClassName="!start-auto end-0 max-h-[300px] min-w-[220px]"
+    menuClassName="inset-s-auto! inset-e-0 max-h-[300px] min-w-[220px]"
     options={THEMES.map((t) => ({
       value: t.id,
       text: t.label,

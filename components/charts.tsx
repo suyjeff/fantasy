@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react'
 import { cx, fmt, fmtSigned, linePath } from './ds'
 
 // Small SVG charts for the fantasy app. One axis each, hairline grid, thin
-// marks with rounded-sm data ends, a 2px surface gap between touching marks, and
+// marks with rounded-xs data ends, a 2px surface gap between touching marks, and
 // a hover readout on every mark. Text stays in ink; color rides the marks.
 
 /** Categorical slots in fixed order (validated palette, stepped per mode in fantasy.css). */
@@ -26,7 +26,7 @@ const useWidth = (initial: number) => {
 
 const Tip = ({ x, y, children, width }: { x: number; y: number; children: React.ReactNode; width: number }) => (
   <span
-    className="pointer-events-none absolute z-30 whitespace-nowrap rounded-sm bg-ff-text px-1.5 py-0.5 font-mono text-10.5 text-ff-panel"
+    className="pointer-events-none absolute z-30 whitespace-nowrap rounded-xs bg-ff-text px-1.5 py-0.5 font-mono text-10.5 text-ff-panel"
     style={{ left: Math.max(0, Math.min(x, width - 120)), top: Math.max(0, y - 24) }}
   >
     {children}
@@ -293,7 +293,7 @@ export const ProjectionChart = ({
   return (
     <div className="relative" ref={ref} onMouseLeave={() => setHover(null)}>
       <svg width={w} height={height} className="block" role="img" aria-label={`Weekly ${unit}, scored against projected${avg != null ? `, average ${fmt(avg)}` : ''}`}>
-        {weeks.map((wk, i) => (highlight.includes(wk) ? <rect key={`h${i}`} x={x(i) - step / 2} y={pad.t} width={step} height={ih} className="fill-ff-accent/[0.06]" /> : null))}
+        {weeks.map((wk, i) => (highlight.includes(wk) ? <rect key={`h${i}`} x={x(i) - step / 2} y={pad.t} width={step} height={ih} className="fill-ff-accent/6" /> : null))}
         {ticks.map((t, i) => (
           <g key={i}>
             <line x1={pad.l} x2={w - pad.r} y1={y(t)} y2={y(t)} className={i === 0 ? 'stroke-ff-line2' : 'stroke-ff-line'} strokeWidth={1} />
@@ -309,7 +309,7 @@ export const ProjectionChart = ({
             </text>
           ) : null,
         )}
-        {h !== null && <rect x={x(h) - step / 2} y={pad.t} width={step} height={ih} className="fill-ff-text/[0.05]" />}
+        {h !== null && <rect x={x(h) - step / 2} y={pad.t} width={step} height={ih} className="fill-ff-text/5" />}
         {weeks.map((_, i) => {
           const v = actual[i]
           const p = projected[i]
@@ -438,7 +438,7 @@ export const ResultsChart = ({
             </text>
           </g>
         ))}
-        {h !== null && <rect x={x(h) - step / 2} y={pad.t} width={step} height={ih + 4 + strip} className="fill-ff-text/[0.05]" />}
+        {h !== null && <rect x={x(h) - step / 2} y={pad.t} width={step} height={ih + 4 + strip} className="fill-ff-text/5" />}
         {rows.map((r, i) => (
           <g key={r.week} opacity={h === null || h === i ? 1 : 0.6}>
             <rect x={x(i) - bw - 0.5} y={y(r.points)} width={bw} height={Math.max(0, y(0) - y(r.points))} className="fill-ff-accent" />

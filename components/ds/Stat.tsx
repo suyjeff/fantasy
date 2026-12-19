@@ -148,7 +148,7 @@ export const Stat = ({
         {hint && <span className="sr-only">: {hint}</span>}
       </div>
       <div className="mt-1.5 flex min-w-0 items-baseline gap-1">
-        <span className={cx('num min-w-0 text-18 font-medium leading-none tracking-[-0.02em] [overflow-wrap:anywhere] sm:text-21', tone && tone !== 'neutral' ? TONE_TEXT[tone] : 'text-ff-text')}>{value}</span>
+        <span className={cx('num min-w-0 text-18 font-medium leading-none tracking-[-0.02em] wrap-anywhere sm:text-21', tone && tone !== 'neutral' ? TONE_TEXT[tone] : 'text-ff-text')}>{value}</span>
         {shownUnit != null && <span className="shrink-0 whitespace-nowrap font-mono text-10.5 leading-none text-ff-muted">{shownUnit}</span>}
       </div>
       {(note || meter != null) && (
@@ -175,8 +175,8 @@ export const StatGrid = ({ children, className }: { children: ReactNode; classNa
   const n = Children.toArray(children).filter(Boolean).length
   const cols = n === 2 ? null : n % 3 === 0 ? (n >= 6 ? 'sm:grid-cols-3 xl:grid-cols-6' : 'sm:grid-cols-3') : n === 4 ? 'sm:grid-cols-2 lg:grid-cols-4' : n === 5 ? 'sm:grid-cols-3 xl:grid-cols-5' : 'sm:grid-cols-3'
   // No empty cells: a short last row's final tile stretches to the edge.
-  const fill = n === 5 ? 'sm:max-xl:[&>*:last-child]:col-span-2' : n % 3 === 2 && n !== 2 ? 'sm:[&>*:last-child]:col-span-2' : n % 3 === 1 && n !== 4 ? 'sm:[&>*:last-child]:col-span-3' : null
-  return <div data-stat-grid="" className={cx('grid auto-rows-fr grid-cols-2 gap-px border border-ff-line bg-ff-line [&>*]:border-0', n % 2 === 1 && 'max-sm:[&>*:last-child]:col-span-2', cols, fill, className)}>{children}</div>
+  const fill = n === 5 ? 'sm:[&>*:last-child]:max-xl:col-span-2' : n % 3 === 2 && n !== 2 ? 'sm:[&>*:last-child]:col-span-2' : n % 3 === 1 && n !== 4 ? 'sm:[&>*:last-child]:col-span-3' : null
+  return <div data-stat-grid="" className={cx('grid auto-rows-fr grid-cols-2 gap-px border border-ff-line bg-ff-line *:border-0', n % 2 === 1 && 'max-sm:[&>*:last-child]:col-span-2', cols, fill, className)}>{children}</div>
 }
 
 /**

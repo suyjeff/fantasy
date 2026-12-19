@@ -66,8 +66,8 @@ export const KeyPlayers = ({ players, right, className }: { players: KeyPlayer[]
     <ul className={cx('relative grid min-w-0 gap-1', className)}>
       {players.map((p) => (
         <li key={p.id}>
-          <button type="button" onClick={() => openPlayer(p.id)} className={cx('flex h-6 w-full min-w-0 items-center gap-1.5 text-start text-12 hover:text-ff-text', right && 'flex-row-reverse text-end')}>
-            <PosTag pos={p.pos} className="!h-4 !w-[26px] !text-9" />
+          <button type="button" onClick={() => openPlayer(p.id)} className={cx('flex h-6 w-full min-w-0 items-center gap-1.5 text-12 hover:text-ff-text', right ? 'flex-row-reverse text-end' : 'text-start')}>
+            <PosTag pos={p.pos} className="h-4! w-[26px]! text-9!" />
             <span className="min-w-0 flex-1 truncate text-ff-text2">{lastName(data.players[p.id]?.name ?? p.id)}</span>
             <Pts value={p.pts} kind={p.kind} quiet className="shrink-0 text-11.5" />
           </button>
@@ -352,7 +352,7 @@ export const RoundGames = ({ p, onOpen }: { p: Playoffs; onOpen?: (side: 'winner
   const byes = p.round === 0 ? w.byes : []
   const keyOf = useKeyOf()
   return (
-    <div className="grid gap-[var(--ff-gl)]">
+    <div className="grid gap-(--ff-gl)">
       <div className="ff-grid-gap grid grid-cols-1 md:grid-cols-2">
         {games.map((g) => (
           <GameCard key={g.id} g={g} b={w} p={p} keyOf={keyOf} onOpen={onOpen ? (x) => onOpen('winners', x) : undefined} />

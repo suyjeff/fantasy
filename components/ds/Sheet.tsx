@@ -171,7 +171,7 @@ const Sheet = ({
         backdropClassName="bg-black/45"
         panelRef={panel}
         panelProps={dialog}
-        panelClassName="ff-rd-foot flex max-h-[calc(var(--ff-rd-h)-12dvh)] w-full flex-col bg-ff-panel outline-none"
+        panelClassName="ff-rd-foot flex max-h-[calc(var(--ff-rd-h)-12dvh)] w-full flex-col bg-ff-panel outline-hidden"
       >
         <div className="mx-auto mt-2 h-1 w-10 shrink-0 bg-ff-line2" aria-hidden />
         {body}
@@ -185,7 +185,7 @@ const Sheet = ({
         ref={panel}
         {...dialog}
         style={{ width }}
-        className="ff-sheet absolute inset-y-0 end-0 flex max-w-full flex-col border-s border-ff-line bg-ff-panel pr-[env(safe-area-inset-right)] shadow-[-12px_0_40px_rgba(0,0,0,0.3)] outline-none"
+        className="ff-sheet absolute inset-y-0 inset-e-0 flex max-w-full flex-col border-s border-ff-line bg-ff-panel pr-[env(safe-area-inset-right)] shadow-[-12px_0_40px_rgba(0,0,0,0.3)] outline-hidden"
       >
         {body}
       </div>
@@ -197,7 +197,7 @@ const Sheet = ({
 export const SheetBody = ({ children }: { children: ReactNode }) => {
   const { phone } = useSheet()
   return (
-    <div className={cx('ff-scroll min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable]', phone ? 'overscroll-auto' : 'overscroll-contain')}>
+    <div className={cx('ff-scroll min-h-0 flex-1 overflow-y-auto scrollbar-gutter-stable', phone ? 'overscroll-auto' : 'overscroll-contain')}>
       {children}
       <div className="h-4" />
     </div>
@@ -215,7 +215,7 @@ export const SheetFooter = ({ children, className }: { children: ReactNode; clas
 /**
  * A titled block inside a sheet. Everything in a sheet sits on one inset (px-4), so left edges line up down the
  * page. `flush` lets a table run edge to edge for its rules; its first and last cells then take that inset
- * themselves (`!pl-4`, `!pr-4`), so the first column still lines up with the title.
+ * themselves (`pl-4!`, `pr-4!`), so the first column still lines up with the title.
  */
 export const SheetSection = ({ title, children, aside, flush }: { title: string; children: ReactNode; aside?: ReactNode; flush?: boolean }) => (
   <section className="border-t border-ff-line px-4 py-3">
@@ -270,7 +270,7 @@ export const SheetClose = () => {
 }
 
 /** A sheet header's rows of tags and facts: every item one height, so a chip and a word sit level. */
-const TAG_ROW = 'flex min-h-5 flex-wrap items-center gap-x-2 gap-y-1 leading-5 text-ff-muted [&>*]:h-5 [&>*]:py-0'
+const TAG_ROW = 'flex min-h-5 flex-wrap items-center gap-x-2 gap-y-1 leading-5 text-ff-muted *:h-5 *:py-0'
 
 /** The mono line of facts over a sheet's title. */
 export const SheetEyebrow = ({ children }: { children: ReactNode }) => <div className={cx(TAG_ROW, 'font-mono text-11')}>{children}</div>
@@ -280,12 +280,12 @@ export const SheetEyebrow = ({ children }: { children: ReactNode }) => <div clas
  * and close at the trailing edge. The square's side is 29% of the header's width, 64 to 96px; the text is at least as tall.
  */
 export const SheetHeader = ({ lead, eyebrow, title, sub }: { lead?: ReactNode; eyebrow?: ReactNode; title: ReactNode; sub?: ReactNode }) => (
-  <header className="flex items-start gap-3 px-4 py-3 [--lead:64px] [container-type:inline-size] sm:gap-4 sm:py-4 sm:[--lead:clamp(64px,22cqi,88px)]">
-    {lead != null && <span className="flex aspect-square w-[var(--lead)] shrink-0 items-center justify-center">{lead}</span>}
-    <div className={cx('flex min-w-0 flex-1 items-start gap-2', lead != null && 'min-h-[var(--lead)]')}>
+  <header className="flex items-start gap-3 px-4 py-3 [--lead:64px] @container sm:gap-4 sm:py-4 sm:[--lead:clamp(64px,22cqi,88px)]">
+    {lead != null && <span className="flex aspect-square w-(--lead) shrink-0 items-center justify-center">{lead}</span>}
+    <div className={cx('flex min-w-0 flex-1 items-start gap-2', lead != null && 'min-h-(--lead)')}>
       <div className="flex min-w-0 flex-1 flex-col gap-1.5 self-center sm:gap-2">
         {eyebrow && <SheetEyebrow>{eyebrow}</SheetEyebrow>}
-        <h2 className="text-pretty text-18 font-medium leading-[1.2] sm:text-20 tracking-[-0.015em] text-ff-text hyphens-auto [overflow-wrap:anywhere]">{title}</h2>
+        <h2 className="text-pretty text-18 font-medium leading-[1.2] sm:text-20 tracking-[-0.015em] text-ff-text hyphens-auto wrap-anywhere">{title}</h2>
         {sub && <div className={cx(TAG_ROW, 'text-12')}>{sub}</div>}
       </div>
       <SheetClose />
@@ -296,8 +296,8 @@ export const SheetHeader = ({ lead, eyebrow, title, sub }: { lead?: ReactNode; e
 /** Two teams' pictures in one square, corner to corner: the lead of a matchup's sheet. Give each a filling picture. */
 export const PairLead = ({ a, b }: { a: ReactNode; b: ReactNode }) => (
   <span aria-hidden className="relative block size-full">
-    <span className="absolute start-0 top-0 size-[62%]">{a}</span>
-    <span className="absolute bottom-0 end-0 size-[62%] bg-ff-panel p-0.5">{b}</span>
+    <span className="absolute inset-s-0 top-0 size-[62%]">{a}</span>
+    <span className="absolute bottom-0 inset-e-0 size-[62%] bg-ff-panel p-0.5">{b}</span>
   </span>
 )
 

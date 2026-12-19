@@ -275,7 +275,7 @@ const OPEN_TURN = { down: '180deg', up: '180deg', left: '-90deg', right: '90deg'
 /** The app's one chevron: an open line V for every expander, dropdown, pager and "go" hint. Takes the text colour;
  *  point it with `dir`. Give an expander's or a dropdown's chevron `open`, and it turns as the thing it controls
  *  opens and closes, on the shared reveal timing (`ff-turn`), the same everywhere. A native <details> turns it with
- *  `className="ff-turn group-open:[rotate:180deg]"`. */
+ *  `className="ff-turn group-open:rotate-180"`. */
 export const ChevronIcon = ({ dir = 'down', open, className, size = 12 }: { dir?: keyof typeof CHEVRON_TURN; open?: boolean; className?: string; size?: number }) => (
   <svg
     aria-hidden

@@ -74,7 +74,7 @@ export const Outcomes = ({ rows }: { rows: OutcomeRow[] }) => {
           )
         })}
       </div>
-      <p className="mt-2 font-mono text-10 leading-[1.5] text-ff-muted">
+      <p className="mt-2 font-mono text-10 leading-normal text-ff-muted">
         {DRAWS.toLocaleString('en-US')} simulated weeks. Bar: middle half · line: 10th–90th · tick: median.
       </p>
     </div>

@@ -142,7 +142,7 @@
     "components/TeamSheet.tsx": 1,
     "components/ThemePicker.tsx": 2,
     "components/Tour.tsx": 6,
-    "components/TradeBuilder.tsx": 15,
+    "components/TradeBuilder.tsx": 13,
     "components/TradeCard.tsx": 3,
     "components/TradeCompare.tsx": 9,
     "components/TradeDock.tsx": 6,

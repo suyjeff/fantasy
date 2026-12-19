@@ -16,9 +16,9 @@ export const AsgmName = ({ className }: { className?: string }) => (
 /** The headset on a wash of the accent with registration ticks at two corners, as the reveal frames its crown. It holds
  *  still: the work log says when the GM is working. */
 export const AsgmBadge = ({ size = 28, className }: { size?: number; className?: string }) => (
-  <span aria-hidden className={cx('relative flex shrink-0 items-center justify-center bg-ff-accent/[0.12] text-ff-accent', className)} style={{ width: size, height: size }}>
-    <span className="absolute start-0 top-0 size-1.5 border-s border-t border-ff-accent" />
-    <span className="absolute bottom-0 end-0 size-1.5 border-b border-e border-ff-accent" />
+  <span aria-hidden className={cx('relative flex shrink-0 items-center justify-center bg-ff-accent/12 text-ff-accent', className)} style={{ width: size, height: size }}>
+    <span className="absolute inset-s-0 top-0 size-1.5 border-s border-t border-ff-accent" />
+    <span className="absolute bottom-0 inset-e-0 size-1.5 border-b border-e border-ff-accent" />
     <HeadsetIcon size={size >= 36 ? 16 : 14} />
   </span>
 )
@@ -83,8 +83,8 @@ export const AsgmHeaderButton = () => {
       aria-keyshortcuts="G"
       title={shown ? 'Close Assistant GM (G)' : 'Ask Assistant GM (G)'}
       className={cx(
-        'asgm-trigger transition-colors relative flex h-ctl-sm shrink-0 items-center gap-1.5 border ps-1.5 pe-2 text-12 font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ff-accent',
-        shown ? 'border-ff-accent/60 bg-ff-accent/[0.08] text-ff-text' : 'border-ff-line bg-ff-panel text-ff-text hover:border-ff-line2 hover:bg-ff-raised',
+        'asgm-trigger transition-colors relative flex h-ctl-sm shrink-0 items-center gap-1.5 border ps-1.5 pe-2 text-12 font-medium focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ff-accent',
+        shown ? 'border-ff-accent/60 bg-ff-accent/8 text-ff-text' : 'border-ff-line bg-ff-panel text-ff-text hover:border-ff-line2 hover:bg-ff-raised',
       )}
     >
       <span className="flex size-5 items-center justify-center text-ff-accent">
@@ -100,7 +100,7 @@ export const AsgmHeaderButton = () => {
         G
       </kbd>
       {(s.unread || (s.running && !shown)) && (
-        <span className="absolute -end-[3px] -top-[3px] flex size-[7px]">
+        <span className="absolute inset-e-[-3px] top-[-3px] flex size-[7px]">
           <span className={cx('size-full bg-ff-accent', s.running && 'ff-pulse')} />
           <span className="sr-only">{s.running ? ', working on an answer' : ', new answer'}</span>
         </span>
@@ -124,7 +124,7 @@ export const AsgmTopBarButton = () => {
     >
       <HeadsetIcon size={16} />
       <Sparkle size={12} className="-mt-2.5" />
-      {(s.unread || s.running) && <span aria-hidden className={cx('absolute end-1.5 top-2.5 size-1.5 bg-ff-accent', s.running && 'ff-pulse')} />}
+      {(s.unread || s.running) && <span aria-hidden className={cx('absolute inset-e-1.5 top-2.5 size-1.5 bg-ff-accent', s.running && 'ff-pulse')} />}
     </button>
   )
 }

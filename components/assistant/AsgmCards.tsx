@@ -25,7 +25,7 @@ const CardFrame = ({ card, n, fresh, meta, more, children }: { card: AsgmCard; n
   return (
     <section aria-labelledby={id} className={cx('asgm-card min-w-0 border border-ff-line', fresh && 'is-fresh')} style={{ '--d': `${Math.min(n, 3) * 40}ms` } as React.CSSProperties}>
       <div className={cx('flex min-h-8 items-center gap-2 border-b border-ff-line/70 ps-2.5', more ? 'pe-1' : 'pe-2.5')}>
-        <h3 id={id} className="min-w-0 flex-1 py-1.5 text-12 font-semibold leading-snug text-ff-text [overflow-wrap:anywhere]">
+        <h3 id={id} className="min-w-0 flex-1 py-1.5 text-12 font-semibold leading-snug text-ff-text wrap-anywhere">
           {card.title}
         </h3>
         {meta && <span className="shrink-0 text-11 text-ff-muted">{meta}</span>}
@@ -35,7 +35,7 @@ const CardFrame = ({ card, n, fresh, meta, more, children }: { card: AsgmCard; n
             onClick={more.toggle}
             aria-expanded={more.open}
             aria-controls={more.controls}
-            className="ff-hit asgm-press flex h-6 shrink-0 items-center gap-1 px-1.5 text-11.5 text-ff-text2 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ff-accent [@media(hover:hover)]:hover:bg-[var(--asgm-wash-hover)] [@media(hover:hover)]:hover:text-ff-text"
+            className="ff-hit asgm-press flex h-6 shrink-0 items-center gap-1 px-1.5 text-11.5 text-ff-text2 focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ff-accent [@media(hover:hover)]:hover:bg-(--asgm-wash-hover) [@media(hover:hover)]:hover:text-ff-text"
           >
             All {more.count} {more.noun}
             <ChevronIcon dir="down" size={9} open={more.open} />
@@ -92,7 +92,7 @@ const PlayersCard = ({ card, n, fresh }: { card: Extract<AsgmCard, { kind: 'play
         {rows.map((r) => (
           <li key={r.id} className={ROW}>
             <PlayerName player={data.players[r.id]} id={r.id} size={20} className="asgm-row-name min-w-0" />
-            {r.note ? <span className="asgm-row-note text-11 leading-snug text-ff-text2 [overflow-wrap:anywhere]">{r.note}</span> : <span className="asgm-row-note" />}
+            {r.note ? <span className="asgm-row-note text-11 leading-snug text-ff-text2 wrap-anywhere">{r.note}</span> : <span className="asgm-row-note" />}
             {r.value ? <Toned value={r.value} tone={r.tone} /> : <span />}
           </li>
         ))}
@@ -203,7 +203,7 @@ const TradeCardView = ({ card, n, fresh, onOpen }: { card: Extract<AsgmCard, { k
             </p>
           )}
           {onOpen && (
-            <button type="button" onClick={() => onOpen(card.deal)} {...aquaSound} className="ff-aqua ff-aqua-soft !h-ctl-sm shrink-0">
+            <button type="button" onClick={() => onOpen(card.deal)} {...aquaSound} className="ff-aqua ff-aqua-soft h-ctl-sm! shrink-0">
               <BuildIcon size={12} />
               Open in builder
             </button>
@@ -247,7 +247,7 @@ const OddsCard = ({ card, n, fresh }: { card: Extract<AsgmCard, { kind: 'odds' }
                 'asgm-odds grid items-center gap-x-2.5 px-2.5 py-1',
                 race ? 'grid-cols-[16px_minmax(0,1fr)_minmax(28px,64px)_auto]' : 'grid-cols-[minmax(0,1fr)_minmax(28px,64px)_auto]',
                 hit && 'bg-ff-accent/[0.07] shadow-[inset_2px_0_0_rgb(var(--ff-accent))]',
-                line && '!border-dashed !border-t-ff-text2/60',
+                line && 'border-dashed! border-t-ff-text2/60!',
               )}
             >
               {race && <span className="num text-end text-10.5 text-ff-muted">{i + 1}</span>}
@@ -256,7 +256,7 @@ const OddsCard = ({ card, n, fresh }: { card: Extract<AsgmCard, { kind: 'odds' }
                 {hit && <span className="sr-only"> (asked about)</span>}
               </span>
               <span aria-hidden className="asgm-odds-bar relative h-[3px] bg-ff-line">
-                <span className="absolute inset-y-0 start-0 bg-ff-accent" style={{ width: `${Math.max(0, Math.min(1, r.after)) * 100}%` }} />
+                <span className="absolute inset-y-0 inset-s-0 bg-ff-accent" style={{ width: `${Math.max(0, Math.min(1, r.after)) * 100}%` }} />
               </span>
               <span className="flex items-baseline justify-end gap-1.5">
                 <span className="num w-9 text-end text-12 font-medium text-ff-text">{pct(r.after)}</span>
@@ -302,7 +302,7 @@ const WaiversCard = ({ card, n, fresh }: { card: Extract<AsgmCard, { kind: 'waiv
                 </span>
               )}
             </div>
-            {r.note ? <span className="asgm-row-note text-11 leading-snug text-ff-text2 [overflow-wrap:anywhere]">{r.note}</span> : <span className="asgm-row-note" />}
+            {r.note ? <span className="asgm-row-note text-11 leading-snug text-ff-text2 wrap-anywhere">{r.note}</span> : <span className="asgm-row-note" />}
             <span className={cx('num text-end text-13 font-semibold', r.bid != null ? 'text-ff-text' : 'text-ff-muted')} title="FAAB bid">
               {r.bid != null ? `$${r.bid}` : '–'}
               <span className="sr-only"> bid</span>

@@ -532,7 +532,7 @@ const TradeCard = ({
             </span>
           ) : slotKind ? (
             <span ref={slot} aria-hidden className={cx('inline-flex', slotKind === 'held' && 'invisible')}>
-              <Chip className="ff-breathe !border-transparent !text-transparent">+ their playoff odds +0.0%</Chip>
+              <Chip className="ff-breathe border-transparent! text-transparent!">+ their playoff odds +0.0%</Chip>
             </span>
           ) : null}
         </div>

@@ -1,3 +1,257 @@
-@import 'tailwindcss/base';
-@import 'tailwindcss/components';
-@import 'tailwindcss/utilities';
+/*
+ * Tailwind 4 (@tailwindcss/vite) and the app's design tokens. The token values (the ff- colours as RGB triplets, the
+ * control heights, the motion lengths and curves, the page gutter) live in styles/fantasy.css and lib/themes.ts; this
+ * file names them for Tailwind, so bg-ff-accent/10, h-ctl-md, text-12.5 and duration-ff-quick exist and nothing
+ * off-system does.
+ */
+
+@import 'tailwindcss' source(none);
+
+/*
+ * The app's own CSS goes into the utilities layer, after Tailwind's utilities, so a .ff rule and a utility meet in one
+ * layer and the more specific wins, the later on a tie: the order Tailwind 3 gave them as unlayered CSS. Left
+ * unlayered it would beat every utility whatever its specificity (a zero-specificity :where() default included), and
+ * a utility's !important would beat its !important ones. divide.css keeps Tailwind 3's dividers (see there).
+ */
+@import './divide.css' layer(utilities);
+@import './fantasy.css' layer(utilities);
+
+/* Only the app's own markup is scanned: not lib/, scripts/, research/, the docs or the skills' notes. */
+@source '../index.html';
+@source '../src/**/*.{js,ts,jsx,tsx}';
+@source '../components/**/*.{js,ts,jsx,tsx}';
+
+@theme {
+  /* xl and 2xl are the custom variants below. */
+  --breakpoint-*: initial;
+  --breakpoint-sm: 640px;
+  --breakpoint-md: 768px;
+  --breakpoint-lg: 1024px;
+
+  --font-sans: 'IBM Plex Sans', system-ui, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --font-plex: 'IBM Plex Sans', system-ui, sans-serif;
+
+  /* The type scale, named by pixel size: text-10.5 is 10.5px. Dense on purpose, in half steps through the UI sizes. A
+     size not listed here fails `npm run lint` (outtrue/no-raw-values): add it here and to the Comfortable density step
+     in styles/fantasy.css, never as text-[Npx]. Size only: a text- class leaves the line height to its context. */
+  --text-8: 8px;
+  --text-8\.5: 8.5px;
+  --text-9: 9px;
+  --text-9\.5: 9.5px;
+  --text-10: 10px;
+  --text-10\.5: 10.5px;
+  --text-11: 11px;
+  --text-11\.5: 11.5px;
+  --text-12: 12px;
+  --text-12\.5: 12.5px;
+  --text-13: 13px;
+  --text-13\.5: 13.5px;
+  --text-14: 14px;
+  --text-15: 15px;
+  --text-16: 16px;
+  --text-17: 17px;
+  --text-18: 18px;
+  --text-19: 19px;
+  --text-20: 20px;
+  --text-21: 21px;
+  --text-22: 22px;
+  --text-24: 24px;
+  --text-26: 26px;
+  --text-28: 28px;
+  --text-30: 30px;
+  --text-32: 32px;
+  --text-34: 34px;
+  --text-40: 40px;
+  --text-42: 42px;
+  --text-56: 56px;
+  --text-96: 96px;
+  /* Tailwind's own text-xs and text-sm keep Tailwind 3's line heights in rem, which a child at another size inherits
+     as a length (Tailwind 4 writes a ratio). */
+  --text-xs--line-height: 1rem;
+  --text-sm--line-height: 1.25rem;
+
+  /* Fixed line heights in px, for a line that has to match a control or a chip: leading-18 is 18px. */
+  --leading-13: 13px;
+  --leading-14: 14px;
+  --leading-15: 15px;
+  --leading-16: 16px;
+  --leading-17: 17px;
+  --leading-18: 18px;
+
+  /* The square house style's only radii, in px: rounded-2 is 2px. */
+  --radius-1: 1px;
+  --radius-2: 2px;
+  --radius-3: 3px;
+  --radius-4: 4px;
+
+  /* Ambient loops are the app's own (styles/fantasy.css); Tailwind's spin, ping, pulse and bounce are not used. */
+  --animate-*: initial;
+}
+
+/*
+ * Tokens whose values are the app's own custom properties, which are set on .ff (and swapped there by a theme), not
+ * on :root. Inline, so a utility writes rgb(var(--ff-accent)) itself and reads it where it is used, as Tailwind 3's
+ * config did; a --color-ff-accent on :root would resolve before .ff has set --ff-accent.
+ */
+@theme inline {
+  /* App tokens. Values live in styles/fantasy.css as RGB triplets, so a theme can swap them; an alpha modifier
+     (bg-ff-accent/10) mixes the colour with transparent. */
+  --color-ff-bg: rgb(var(--ff-bg));
+  --color-ff-panel: rgb(var(--ff-panel));
+  --color-ff-raised: rgb(var(--ff-raised));
+  --color-ff-sunken: rgb(var(--ff-sunken));
+  --color-ff-line: rgb(var(--ff-line));
+  --color-ff-line2: rgb(var(--ff-line2));
+  --color-ff-text: rgb(var(--ff-text));
+  --color-ff-text2: rgb(var(--ff-text2));
+  --color-ff-muted: rgb(var(--ff-muted));
+  --color-ff-accent: rgb(var(--ff-accent));
+  --color-ff-accent2: rgb(var(--ff-accent2));
+  --color-ff-pos: rgb(var(--ff-pos));
+  --color-ff-neg: rgb(var(--ff-neg));
+  --color-ff-warn: rgb(var(--ff-warn));
+  --color-ff-mid: rgb(var(--ff-mid));
+  --color-ff-s1: rgb(var(--ff-s1));
+  --color-ff-s2: rgb(var(--ff-s2));
+  --color-ff-s3: rgb(var(--ff-s3));
+  --color-ff-s4: rgb(var(--ff-s4));
+  --color-ff-s5: rgb(var(--ff-s5));
+
+  /* Control heights (styles/fantasy.css, "Control heights"): h-ctl-md, w-ctl-sm, size-ctl-lg and so on. */
+  --spacing-ctl-sm: var(--ff-ctl-sm);
+  --spacing-ctl-md: var(--ff-ctl-md);
+  --spacing-ctl-lg: var(--ff-ctl-lg);
+
+  /* Motion: the app's tokens only (styles/fantasy.css, "Motion"), replacing Tailwind's curves so an off-system curve
+     cannot be written. A bare `transition-colors` is a quick colour change on plain ease. */
+  --default-transition-duration: var(--ff-dur-quick);
+  --default-transition-timing-function: ease;
+  --transition-duration-ff-press: var(--ff-dur-press);
+  --transition-duration-ff-quick: var(--ff-dur-quick);
+  --transition-duration-ff-reveal: var(--ff-dur-reveal);
+  --transition-duration-ff-panel: var(--ff-dur-panel);
+  --transition-duration-ff-travel: var(--ff-dur-travel);
+  --ease-*: initial;
+  --ease-ff-out: var(--ff-ease-out);
+  --ease-ff-in-out: var(--ff-ease-in-out);
+  --ease-ff-drawer: var(--ff-ease-drawer);
+}
+
+/* Hover styles only where a pointer can hover, so taps never leave a stuck hover: the same gate as the hover rules in
+   styles/fantasy.css (Tailwind 4's own hover: checks (hover: hover) alone). group-hover: and peer-hover: follow it. */
+@custom-variant hover {
+  @media (hover: hover) and (pointer: fine) {
+    &:hover {
+      @slot;
+    }
+  }
+}
+
+/*
+ * The two wide breakpoints follow the page's own width, not the window's. Assistant GM can dock a 400-440px panel at
+ * the right (from 1440px; html[data-asgm-dock], components/assistant/AsgmHost.tsx) and the page moves over for it, so
+ * a page in a 1440px window then has the width a 1040px window gives it. Every layout keyed to xl or 2xl switches as
+ * it would at that width: xl needs 1280px of page beside the dock (a 1680px window), 2xl 1536px (1976px). sm, md and
+ * lg are untouched: a docked page always has the width they ask for. The dock's width: styles/fantasy.css.
+ *
+ * Each form carries html in its selector, one element (and for the min-width forms an attribute) more than a plain
+ * utility, so an xl or max-xl class wins over an sm, md or lg one whatever the order. The hazard that buys: xl: and
+ * 2xl: rules also beat state variants on the same property, hover:, focus:, aria-* and the like. Don't pair an
+ * xl:/2xl: utility with a state variant that sets the same property on the same element; put the state on a wrapper,
+ * or give the state its own xl: form (xl:hover:bg-...), which carries the same extra specificity.
+ */
+@custom-variant xl {
+  @media (min-width: 1280px) {
+    html:not([data-asgm-dock]) & {
+      @slot;
+    }
+  }
+  @media (min-width: 1680px) {
+    html[data-asgm-dock] & {
+      @slot;
+    }
+  }
+}
+@custom-variant 2xl {
+  @media (min-width: 1536px) {
+    html:not([data-asgm-dock]) & {
+      @slot;
+    }
+  }
+  @media (min-width: 1976px) {
+    html[data-asgm-dock] & {
+      @slot;
+    }
+  }
+}
+@custom-variant max-xl {
+  @media (max-width: 1279.98px) {
+    html & {
+      @slot;
+    }
+  }
+  @media (max-width: 1679.98px) {
+    html[data-asgm-dock] & {
+      @slot;
+    }
+  }
+}
+@custom-variant max-2xl {
+  @media (max-width: 1535.98px) {
+    html & {
+      @slot;
+    }
+  }
+  @media (max-width: 1975.98px) {
+    html[data-asgm-dock] & {
+      @slot;
+    }
+  }
+}
+
+/* Tailwind 3's base styles that Tailwind 4 changed, kept so every element looks as it did. */
+@layer base {
+  /* A border with no colour of its own is light grey, not the text colour. */
+  *,
+  ::after,
+  ::before,
+  ::backdrop,
+  ::file-selector-button {
+    border-color: rgb(229 231 235);
+  }
+  input::placeholder,
+  textarea::placeholder {
+    color: rgb(156 163 175);
+  }
+  button,
+  [role='button'] {
+    cursor: pointer;
+  }
+  :disabled {
+    cursor: default;
+  }
+  /* Tailwind 4 gives form controls the whole font of their parent (font: inherit); Tailwind 3 inherited the family,
+     size, weight, line height and spacing only, so a button inside a .num keeps proportional figures and ligatures. */
+  button,
+  input,
+  optgroup,
+  select,
+  textarea {
+    font-style: normal;
+    font-variant: normal;
+    font-stretch: normal;
+    font-kerning: auto;
+    font-optical-sizing: auto;
+  }
+  /* Tailwind 4 zeroes every element's padding; Tailwind 3 left table cells their 1px. */
+  td,
+  th {
+    padding: 1px;
+  }
+  [type='search'] {
+    -webkit-appearance: textfield;
+    appearance: textfield;
+    outline-offset: -2px;
+  }
+}

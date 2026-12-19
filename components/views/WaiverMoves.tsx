@@ -151,7 +151,7 @@ const PickRow = ({ id, why, figure, label }: { id: string; why: React.ReactNode;
     <li className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 px-3 py-2.5">
       <div className="min-w-0">
         <PlayerName player={data.players[id]} id={id} size={26} />
-        <p className="mt-1 ps-[34px] text-12 leading-snug text-ff-text2 [overflow-wrap:anywhere]">{why}</p>
+        <p className="mt-1 ps-[34px] text-12 leading-snug text-ff-text2 wrap-anywhere">{why}</p>
       </div>
       <div className="pt-0.5 text-end">
         <div className="num text-15 leading-none text-ff-text">{figure}</div>

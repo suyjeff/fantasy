@@ -214,7 +214,7 @@ const Scoreboard = ({ sel, select }: WidgetProps) => {
       {next.map((g, i) => (
         <React.Fragment key={`${g.a}-${g.b}`}>
         {g.group && g.group !== next[i - 1]?.group && <div className="ff-label flex h-6 items-center border-b border-ff-line/60 bg-ff-sunken/40 px-3">{g.group}</div>}
-        <Row active={sel.team === g.a || sel.team === g.b} className={cx('ff-sb-row', started && 'h-10')}>
+        <Row active={sel.team === g.a || sel.team === g.b} className="ff-sb-row">
           <button onClick={() => select({ team: g.a })} className="ff-sb-a min-w-0 flex-1 text-start">
             <TeamTag id={g.a} plain />
           </button>
@@ -1095,7 +1095,7 @@ const Gameday = () => {
   return (
     <div>
       {/* The app's stat tiles, two across in the widget's hairline grid. */}
-      <div className="grid auto-rows-fr grid-cols-2 gap-px border-b border-ff-line bg-ff-line [&>*]:border-0">
+      <div className="grid auto-rows-fr grid-cols-2 gap-px border-b border-ff-line bg-ff-line *:border-0">
         <Stat label="Win odds" value={pct(mine.win)} tone={mine.win >= 0.6 ? 'pos' : mine.win <= 0.4 ? 'neg' : undefined} sub={`vs ${analysis.teamById[mine.opponent ?? -1]?.name ?? '–'}`} />
         {po.set ? (
           stake ? <Stat label={stake.label} value={stake.value} sub={stake.sub} /> : <Stat label="Title odds" value={odds(me != null ? po.title(me) : null)} />

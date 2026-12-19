@@ -133,7 +133,7 @@ const Onboarding = ({ initial, onDone, onCancel, cancelLabel, hint }: { initial:
             </div>
           )}
           <form onSubmit={submit} className="space-y-4 p-4 sm:p-5">
-            {hint && <p className="border-s-2 border-ff-accent/60 ps-2.5 text-12.5 leading-[1.5] text-ff-text2">{hint}</p>}
+            {hint && <p className="border-s-2 border-ff-accent/60 ps-2.5 text-12.5 leading-normal text-ff-text2">{hint}</p>}
             {!espn && (
               <>
                 <div>
@@ -162,7 +162,7 @@ const Onboarding = ({ initial, onDone, onCancel, cancelLabel, hint }: { initial:
                       aria-describedby="onboard-msg"
                       disabled={checking}
                       placeholder="username"
-                      className="h-full min-w-0 flex-1 bg-transparent px-1.5 font-mono text-16 text-ff-text outline-none placeholder:text-ff-muted/60"
+                      className="h-full min-w-0 flex-1 bg-transparent px-1.5 font-mono text-16 text-ff-text outline-hidden placeholder:text-ff-muted/60"
                     />
                   </span>
                 </label>
@@ -198,11 +198,11 @@ const Onboarding = ({ initial, onDone, onCancel, cancelLabel, hint }: { initial:
                       aria-describedby="onboard-msg onboard-note"
                       disabled={checking}
                       placeholder="e.g. 1234567"
-                      className="h-full min-w-0 flex-1 bg-transparent px-1.5 font-mono text-16 text-ff-text outline-none placeholder:text-ff-muted/60"
+                      className="h-full min-w-0 flex-1 bg-transparent px-1.5 font-mono text-16 text-ff-text outline-hidden placeholder:text-ff-muted/60"
                     />
                   </span>
                 </label>
-                <p id="onboard-note" className="border-s-2 border-ff-warn/60 ps-2.5 text-12 leading-[1.5] text-ff-text2">
+                <p id="onboard-note" className="border-s-2 border-ff-warn/60 ps-2.5 text-12 leading-normal text-ff-text2">
                   Only leagues viewable to the public work. {ESPN_PRIVATE_HELP}
                 </p>
               </>
@@ -216,7 +216,7 @@ const Onboarding = ({ initial, onDone, onCancel, cancelLabel, hint }: { initial:
                     {found.league.name}, {found.season} · {teams.length} teams
                   </p>
                   {found.fallback && (
-                    <p className="mt-2 border-s-2 border-ff-warn/60 ps-2.5 text-12 leading-[1.5] text-ff-text2">
+                    <p className="mt-2 border-s-2 border-ff-warn/60 ps-2.5 text-12 leading-normal text-ff-text2">
                       This league hasn&apos;t started its {found.current} season on ESPN yet, so these are last season&apos;s teams. It switches to {found.current} by itself once the league renews.
                     </p>
                   )}
@@ -268,7 +268,7 @@ const Onboarding = ({ initial, onDone, onCancel, cancelLabel, hint }: { initial:
               {checking && <span className="ff-caret text-ff-muted">looking up {espn ? `league ${parseLeagueId(leagueText) ?? ''}` : name.trim()}</span>}
             </div>
             {sharingOn() && <p className="text-11.5 leading-snug text-ff-muted">Trade odds learn from every manager’s grades in this league, anonymously.</p>}
-            <Button type="submit" variant="primary" className="!h-11 w-full text-14" disabled={checking || !ready}>
+            <Button type="submit" variant="primary" className="h-11! w-full text-14" disabled={checking || !ready}>
               {checking ? 'Checking…' : !espn ? 'Load my leagues' : found ? 'Load my team' : 'Find my league'}
             </Button>
             {espn && found ? (

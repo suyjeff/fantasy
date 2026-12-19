@@ -32,7 +32,7 @@ const Radio = ({ checked, onSelect, title, sub, children, id }: { checked: boole
   <div className={cx('border border-transparent transition-[background-color,box-shadow] duration-ff-quick', checked ? 'bg-ff-accent/[0.07] shadow-[inset_2px_0_0_rgb(var(--ff-accent))]' : 'asgm-wash asgm-wash-btn')}>
     <label htmlFor={id} className="flex min-h-11 cursor-pointer items-start gap-2.5 px-3 py-2.5">
       <input id={id} type="radio" name="asgm-use" checked={checked} onChange={() => (onSelect(), haptic.tick())} className="peer sr-only" />
-      <span aria-hidden className={cx('mt-[3px] flex size-3.5 shrink-0 items-center justify-center border bg-ff-panel peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ff-accent', checked ? 'border-ff-accent' : 'border-ff-muted/70')}>
+      <span aria-hidden className={cx('mt-[3px] flex size-3.5 shrink-0 items-center justify-center border bg-ff-panel peer-focus-visible:outline-solid peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ff-accent', checked ? 'border-ff-accent' : 'border-ff-muted/70')}>
         {checked && <span className="size-1.5 bg-ff-accent" />}
       </span>
       <span className="min-w-0 flex-1">
@@ -116,7 +116,7 @@ const KeyForm = () => {
     setRemoved(null)
     setStatus({ kind: 'idle', text: 'Key put back.' })
   }
-  const field = 'h-ctl-lg w-full border border-ff-line2 bg-ff-panel px-2.5 text-13 text-ff-text placeholder:text-ff-muted focus:border-ff-accent/70 focus:outline-none focus:shadow-[0_0_0_3px_rgb(var(--ff-accent)/0.12)]'
+  const field = 'h-ctl-lg w-full border border-ff-line2 bg-ff-panel px-2.5 text-13 text-ff-text placeholder:text-ff-muted focus:border-ff-accent/70 focus:outline-hidden focus:shadow-[0_0_0_3px_rgb(var(--ff-accent)/0.12)]'
   return (
     <div className="space-y-2.5">
       <div>
@@ -182,19 +182,19 @@ const KeyForm = () => {
             Save and test
           </button>
         ) : (
-          <button type="button" onClick={test} className="asgm-press h-ctl-md border border-transparent bg-ff-text/[0.07] px-3 text-12.5 font-medium text-ff-text hover:bg-ff-text/[0.12]">
+          <button type="button" onClick={test} className="asgm-press h-ctl-md border border-transparent bg-ff-text/[0.07] px-3 text-12.5 font-medium text-ff-text hover:bg-ff-text/12">
             Test key
           </button>
         )}
         {saved && (
-          <button type="button" onClick={remove} className="asgm-press h-ctl-md px-2.5 text-12.5 text-ff-text2 hover:bg-ff-neg/[0.08] hover:text-ff-neg">
+          <button type="button" onClick={remove} className="asgm-press h-ctl-md px-2.5 text-12.5 text-ff-text2 hover:bg-ff-neg/8 hover:text-ff-neg">
             Remove key
             <HapticSwitch />
           </button>
         )}
         {/* Removing acts at once; Undo puts the key back, since nothing else in the app keeps a copy. */}
         {!saved && removed && (
-          <button type="button" onClick={undo} className="asgm-press h-ctl-md border border-transparent bg-ff-text/[0.07] px-3 text-12.5 font-medium text-ff-text hover:bg-ff-text/[0.12]">
+          <button type="button" onClick={undo} className="asgm-press h-ctl-md border border-transparent bg-ff-text/[0.07] px-3 text-12.5 font-medium text-ff-text hover:bg-ff-text/12">
             Undo
             <HapticSwitch />
           </button>
@@ -250,8 +250,8 @@ const AsgmSettings = ({ onDone, inline }: { onDone?: () => void; inline?: boolea
           )}
         </div>
       )}
-      {s.mock && <p className="bg-ff-warn/[0.08] px-3 py-2 text-12 text-ff-text2 shadow-[inset_2px_0_0_rgb(var(--ff-warn))]">Mock mode (?asgm=mock): answers are made up, whatever is set here.</p>}
-      <fieldset className="space-y-[3px]">
+      {s.mock && <p className="bg-ff-warn/8 px-3 py-2 text-12 text-ff-text2 shadow-[inset_2px_0_0_rgb(var(--ff-warn))]">Mock mode (?asgm=mock): answers are made up, whatever is set here.</p>}
+      <fieldset className="space-y-[3px] pt-0.75">
         <legend className="sr-only">Who answers</legend>
         <Radio
           id={houseId}

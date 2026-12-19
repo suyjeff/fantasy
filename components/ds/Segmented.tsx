@@ -59,7 +59,7 @@ export const RichSegmented = <K extends string>({ options, value, onChange, labe
           onKeyDown={segKeys(options, value, onChange, manual, i)}
           className={cx(
             // The ring draws each option's hairline into the 1px gap, so neighbours share one and a short last row leaves no stub.
-            'grid min-h-10 min-w-0 grid-cols-[minmax(0,1fr)_auto] content-center items-baseline gap-x-2 gap-y-0.5 px-2.5 py-1.5 text-start shadow-[0_0_0_1px_rgb(var(--ff-line))] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ff-accent max-md:min-h-11',
+            'grid min-h-10 min-w-0 grid-cols-[minmax(0,1fr)_auto] content-center items-baseline gap-x-2 gap-y-0.5 px-2.5 py-1.5 text-start shadow-[0_0_0_1px_rgb(var(--ff-line))] transition-colors focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ff-accent max-md:min-h-11',
             active ? (o.activeClassName ?? 'bg-ff-text text-ff-panel') : 'bg-ff-panel text-ff-text2 hover:bg-ff-raised hover:text-ff-text',
           )}
         >

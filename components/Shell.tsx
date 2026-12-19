@@ -190,7 +190,7 @@ const SidebarBody = ({
         {/* A reload in flight shows here; at rest the header stays clear (the last sync is in Settings › Data). Seen
             only: the shell's one status region says it to screen readers. */}
         {loading && (
-          <span aria-hidden title={progress} className="flex items-center gap-1.5 px-1 font-mono text-10 uppercase tracking-[0.1em] text-ff-muted">
+          <span aria-hidden title={progress} className="flex items-center gap-1.5 px-1 font-mono text-10 uppercase tracking-widest text-ff-muted">
             <span aria-hidden className="ff-pulse size-1.5 bg-ff-warn" />
             Syncing
           </span>
@@ -212,7 +212,7 @@ const SidebarBody = ({
         value={leagueId ?? ''}
         onChange={onLeague}
         options={leagues.map((l) => ({ value: l.id, label: l.name }))}
-        menuClassName="!left-2 !right-2 !min-w-0"
+        menuClassName="left-2! right-2! min-w-0!"
         buttonClassName="block hover:bg-ff-raised"
         renderButton={(cur, open) => (
           <span className="flex items-center justify-between gap-2 px-3 py-2.5">
@@ -307,7 +307,7 @@ const SidebarBody = ({
             scrollPage(0)
           }}
           title="Open your team’s page"
-          className="group/me flex min-w-0 flex-1 items-center gap-2.5 ps-3 pe-2 text-start transition-colors hover:bg-ff-raised focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ff-accent"
+          className="group/me flex min-w-0 flex-1 items-center gap-2.5 ps-3 pe-2 text-start transition-colors hover:bg-ff-raised focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ff-accent"
         >
           <FootWho me={me} />
         </button>
@@ -324,7 +324,7 @@ const SidebarBody = ({
           disabled={loading}
           aria-label={loading ? 'Syncing' : `Reload from ${source ?? 'Sleeper'}`}
           title={loading ? progress : `Reload from ${source ?? 'Sleeper'}`}
-          className="flex w-14 shrink-0 items-center justify-center border-s border-ff-line text-ff-text2 transition-colors hover:bg-ff-raised hover:text-ff-text focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ff-accent disabled:text-ff-muted"
+          className="flex w-14 shrink-0 items-center justify-center border-s border-ff-line text-ff-text2 transition-colors hover:bg-ff-raised hover:text-ff-text focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ff-accent disabled:text-ff-muted"
         >
           <ReloadIcon size={16} className={cx(loading && 'motion-safe:animate-spin')} />
         </button>
@@ -338,7 +338,7 @@ const SidebarBody = ({
         aria-label="Settings"
         aria-keyshortcuts=","
         title="Settings (,)"
-        className="flex w-14 shrink-0 items-center justify-center text-ff-text2 transition-colors hover:bg-ff-raised hover:text-ff-text focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ff-accent md:w-12"
+        className="flex w-14 shrink-0 items-center justify-center text-ff-text2 transition-colors hover:bg-ff-raised hover:text-ff-text focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ff-accent md:w-12"
       >
         <GearIcon size={16} />
       </button>
@@ -642,7 +642,7 @@ const Shell = (props: ShellProps) => {
 
   return (
     // Page headers read data-sidebar to leave room for the show-sidebar button when the sidebar is folded.
-    <div ref={shell} className="ff group/shell min-h-dvh bg-ff-bg text-ff-text" data-sidebar={sidebarOpen ? 'open' : 'closed'}>
+    <div ref={shell} className="ff min-h-dvh bg-ff-bg text-ff-text" data-sidebar={sidebarOpen ? 'open' : 'closed'}>
       {/* Desktop sidebar. Folded, it slides off to the left and leaves the tab order. */}
       <aside
         inert={!sidebarOpen}
@@ -655,7 +655,7 @@ const Shell = (props: ShellProps) => {
       </aside>
       {/* The toggle is fixed over the sidebar's header row and the page's, so it stays put as the sidebar goes. */}
       {onSidebar && !props.tour && (
-        <div className="fixed start-0 top-0 z-40 hidden h-11 items-center pl-[calc(8px+env(safe-area-inset-left))] md:flex">
+        <div className="fixed inset-s-0 top-0 z-40 hidden h-11 items-center pl-[calc(8px+env(safe-area-inset-left))] md:flex">
           <SidebarToggle open={sidebarOpen} onClick={() => onSidebar(!sidebarOpen)} />
         </div>
       )}
@@ -672,7 +672,7 @@ const Shell = (props: ShellProps) => {
       <div aria-hidden className="ff-sbtint md:hidden" />
       {/* Pan-y: a sideways drag on it is the drawer's (pullDrawer), never the page's. Its words are the bar's, not text
           to copy: a press held before a drag never starts a selection. */}
-      <header ref={topBar} data-ff-pin="" className="fixed inset-x-0 top-0 z-30 flex touch-pan-y touch-pinch-zoom select-none h-[var(--ff-top)] items-center border-b border-ff-line bg-ff-panel/95 pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] pt-[env(safe-area-inset-top)] backdrop-blur md:hidden">
+      <header ref={topBar} data-ff-pin="" className="fixed inset-x-0 top-0 z-30 flex touch-pan-y touch-pinch-zoom select-none h-(--ff-top) items-center border-b border-ff-line bg-ff-panel/95 pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] pt-[env(safe-area-inset-top)] backdrop-blur-sm md:hidden">
         <button
           onClick={() => {
             setHeld(false)
@@ -723,7 +723,7 @@ const Shell = (props: ShellProps) => {
         </div>
       )}
 
-      <main className={cx('max-w-full overflow-x-clip pt-[var(--ff-top)] md:pt-0', sidebarOpen && 'md:pl-[calc(220px+env(safe-area-inset-left))]')}>
+      <main className={cx('max-w-full overflow-x-clip pt-(--ff-top) md:pt-0', sidebarOpen && 'md:pl-[calc(220px+env(safe-area-inset-left))]')}>
         <PhoneBarContext.Provider value={setBar}>
           <PhoneBarActionsContext.Provider value={phone ? barActions : null}>
             {/* flow-root: a first block's top margin stays inside, so this box sits in one place whatever page (or

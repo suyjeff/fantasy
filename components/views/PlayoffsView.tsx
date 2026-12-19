@@ -148,7 +148,7 @@ const PlayoffsView = ({
       pad={false}
       actions={pending || tweaked ? <span className={cx(pending && 'ff-pulse')}>{pending ? 'Updating' : 'with your picks'}</span> : undefined}
     >
-      <p className="border-b border-ff-line px-3 py-2 text-12.5 leading-[1.5] text-ff-text2">
+      <p className="border-b border-ff-line px-3 py-2 text-12.5 leading-normal text-ff-text2">
         {fav != null && (
           <>
             <TeamName id={fav} avatar={false} plain className="font-medium" /> {(scenario[fav]?.title ?? 0) >= 0.25 ? 'is the clear title favorite' : 'leads an open title race'} at{' '}
@@ -165,7 +165,7 @@ const PlayoffsView = ({
         <table className="w-full border-separate border-spacing-0 text-12">
           <thead>
             <tr className="ff-label">
-              <th className="ff-stick sticky start-0 z-10 h-7 border-b border-ff-line bg-ff-panel ps-3 pe-2 text-start font-normal">
+              <th className="ff-stick sticky inset-s-0 z-10 h-7 border-b border-ff-line bg-ff-panel ps-3 pe-2 text-start font-normal">
                 <span className="ff-stick-name">team</span>
               </th>
               <th data-col="seeds" className="hidden h-7 border-b border-ff-line px-2 text-start font-normal sm:table-cell" title="Chance of each finishing seed, 1 on the left">
@@ -182,7 +182,7 @@ const PlayoffsView = ({
               const b = baseline[id]
               return (
                 <tr key={id} className={cx(i === nPlayoff - 1 && i < rows.length - 1 && 'ff-cut-row')}>
-                  <td className="ff-stick sticky start-0 z-[1] h-8 border-b border-ff-line/60 bg-ff-panel ps-3 pe-2">
+                  <td className="ff-stick sticky inset-s-0 z-1 h-8 border-b border-ff-line/60 bg-ff-panel ps-3 pe-2">
                     <span className="ff-stick-name">
                       <span className="flex max-w-[180px]">
                         <TeamName id={id} size={16} />
@@ -204,7 +204,7 @@ const PlayoffsView = ({
                   <td className="num h-8 border-b border-ff-line/60 px-2 text-end text-ff-text2">{fmt(s?.wins)}</td>
                   <td className="h-8 whitespace-nowrap border-b border-ff-line/60 px-2 text-end">
                     <span className="inline-flex items-center justify-end gap-1.5">
-                      <Meter value={s?.playoffs ?? 0} max={1} width={48} thin className="hidden md:inline-block" />
+                      <Meter value={s?.playoffs ?? 0} max={1} width={48} thin className="max-md:hidden" />
                       <span className="num w-10 text-end text-ff-text">{tweaked ? odds(s?.playoffs, s?.clinch) : <PlayoffOddsLink rosterId={id}>{odds(s?.playoffs, s?.clinch)}</PlayoffOddsLink>}</span>
                       {tweaked && <Delta v={(s?.playoffs ?? 0) - (b?.playoffs ?? 0)} />}
                     </span>
@@ -228,7 +228,7 @@ const PlayoffsView = ({
 
   // ---- What if: fix results in the weeks left. ----
   const whatIf = (
-    <div id="whatif" tabIndex={-1} role="region" aria-label="What if" className="scroll-mt-4 outline-none">
+    <div id="whatif" tabIndex={-1} role="region" aria-label="What if" className="scroll-mt-4 outline-hidden">
       <WhatIf f={f} input={input} me={me} picks={picks} setPicks={setPicks} scenario={live} levers={current.levers} baseLevers={untouchedLevers.levers} refining={current.refining} />
     </div>
   )
@@ -335,12 +335,12 @@ const PlayoffsView = ({
             </StatGrid>
           )}
           {tweaked && (
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border border-ff-accent/40 bg-ff-accent/[0.06] px-3 py-2 text-12.5 text-ff-text2">
-              <span className="ff-label !text-ff-accent">Scenario</span>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border border-ff-accent/40 bg-ff-accent/6 px-3 py-2 text-12.5 text-ff-text2">
+              <span className="ff-label text-ff-accent!">Scenario</span>
               <span className="min-w-0 flex-1">
                 {[nLocks ? `${nLocks} result${nLocks === 1 ? '' : 's'} picked` : '', chaosLabel].filter(Boolean).join(', ')}. Odds below assume these.
               </span>
-              <Button size="sm" variant="ghost" onClick={reset} className="!text-ff-text2 hover:!text-ff-text">
+              <Button size="sm" variant="ghost" onClick={reset} className="text-ff-text2! hover:text-ff-text!">
                 Reset
               </Button>
             </div>
@@ -506,7 +506,7 @@ const BracketTabs = ({ ids, value, onChange, tabs }: { ids: string; value: Side;
             }}
             className={cx(
               'ff-label relative flex h-ctl-lg min-w-0 items-center justify-center px-3 transition-colors focus-visible:-outline-offset-2',
-              on ? '!text-ff-text' : 'hover:bg-ff-raised/60 hover:!text-ff-text2',
+              on ? 'text-ff-text!' : 'hover:bg-ff-raised/60 hover:text-ff-text2!',
             )}
           >
             <span className="truncate">{t.label}</span>

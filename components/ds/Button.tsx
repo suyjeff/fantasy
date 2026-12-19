@@ -51,10 +51,10 @@ export const Button = ({
         : onClick
     }
     className={cx(
-      'transition-colors inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ff-accent/40',
+      'transition-colors inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap disabled:opacity-50 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ff-accent/40',
       // The shared height scale: dense on a wide screen, the touch target on a phone. Aqua's capsule sets its own height
       // in CSS, so it takes the step with weight.
-      variant === 'aqua' || variant === 'aqua-soft' ? { sm: '!h-ctl-sm', md: '!h-ctl-md', lg: '!h-ctl-lg' }[size] : CTL_H[size],
+      variant === 'aqua' || variant === 'aqua-soft' ? { sm: 'h-ctl-sm!', md: 'h-ctl-md!', lg: 'h-ctl-lg!' }[size] : CTL_H[size],
       // A caller that sets its own type size (a form's one big button) owns it; two sizes would race on order.
       !/(^|\s)text-\d/.test(className ?? '') && (size === 'sm' ? 'text-11.5' : size === 'md' ? 'text-12.5' : 'text-13'),
       size === 'sm' ? 'px-2' : size === 'md' ? 'px-3' : 'px-3.5',
@@ -63,7 +63,7 @@ export const Button = ({
       variant === 'aqua-soft' && 'ff-aqua-soft',
       // The label is the accent taken a fifth of the way to the text colour: at least 5:1 on its tint, hover included,
       // in every theme (an editor theme's bright accent alone sits near the 4.5:1 floor there).
-      variant === 'soft' && 'border border-ff-accent/40 bg-ff-accent/[0.09] font-medium text-[color-mix(in_srgb,rgb(var(--ff-accent))_80%,rgb(var(--ff-text)))] hover:border-ff-accent/60 hover:bg-ff-accent/[0.15]',
+      variant === 'soft' && 'border border-ff-accent/40 bg-ff-accent/9 font-medium text-[color-mix(in_srgb,rgb(var(--ff-accent))_80%,rgb(var(--ff-text)))] hover:border-ff-accent/60 hover:bg-ff-accent/15',
       variant === 'outline' && 'border border-ff-line bg-ff-panel text-ff-text hover:border-ff-line2 hover:bg-ff-raised',
       variant === 'ghost' && 'text-ff-muted hover:bg-ff-raised hover:text-ff-text',
       className,

@@ -46,7 +46,7 @@ const MAX_H = 24
 /** Grid row unit in px; it matches auto-rows-[34px] below. The gap is the page gutter, read off the grid when a drag starts. */
 const ROW = 34
 /** Two columns at md (half or full width), the widget's own span from xl. */
-const spanClass = (w: number) => cx(w <= 6 ? 'md:col-span-6' : 'md:col-span-12', 'xl:[grid-column:span_var(--cols)_/_span_var(--cols)]')
+const spanClass = (w: number) => cx(w <= 6 ? 'md:col-span-6' : 'md:col-span-12', 'xl:col-[span_var(--cols)/span_var(--cols)]')
 
 const DEFAULT_LAYOUT: Widget[] = [
   // Each run of widgets adds up to the 12 columns, so the board starts with no gaps.
@@ -145,7 +145,7 @@ const Menu = ({ widget, tier, onChange, onRemove, onMove, canMove, close }: { wi
   // The small control step: one height through the menu, and a thumb's 40px on a phone, where a row's cells share its width.
   const cell = (active: boolean) => cx('inline-flex h-ctl-sm min-w-[26px] items-center justify-center gap-1 border border-ff-line px-1 font-mono text-10.5', active ? 'bg-ff-text text-ff-panel' : 'text-ff-text2 hover:bg-ff-raised')
   return (
-    <div ref={ref} role="menu" className="absolute end-0 top-full z-40 w-[232px] border border-ff-line2 bg-ff-panel p-2 shadow-[0_8px_24px_rgba(0,0,0,0.25)]">
+    <div ref={ref} role="menu" className="absolute inset-e-0 top-full z-40 w-[232px] border border-ff-line2 bg-ff-panel p-2 shadow-[0_8px_24px_rgba(0,0,0,0.25)]">
       {show.width === 'cols' && (
         <>
           <div className="ff-label mb-1">width / 12</div>
@@ -208,7 +208,7 @@ const Menu = ({ widget, tier, onChange, onRemove, onMove, canMove, close }: { wi
           <HapticSwitch when={canMove(1)} />
         </button>
         <button
-          className="ms-auto inline-flex h-ctl-sm items-center justify-center border border-ff-neg/40 px-1.5 font-mono text-10.5 text-ff-neg transition-colors hover:border-ff-neg/70 hover:bg-ff-neg/[0.08] active:bg-ff-neg/[0.16]"
+          className="ms-auto inline-flex h-ctl-sm items-center justify-center border border-ff-neg/40 px-1.5 font-mono text-10.5 text-ff-neg transition-colors hover:border-ff-neg/70 hover:bg-ff-neg/8 active:bg-ff-neg/16"
           onClick={onRemove}
         >
           remove
@@ -259,7 +259,7 @@ const LayoutMenu = ({ phone, editing, isDefault, onAdd, onEdit, onReset }: { pho
       window.removeEventListener('keydown', onKey)
     }
   }, [open]) // eslint-disable-line react-hooks/exhaustive-deps
-  const item = 'flex w-full items-center px-3 text-left text-12.5 text-ff-text hover:bg-ff-raised focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ff-accent disabled:text-ff-muted disabled:hover:bg-transparent max-md:h-11 md:h-8'
+  const item = 'flex w-full items-center px-3 text-left text-12.5 text-ff-text hover:bg-ff-raised focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ff-accent disabled:text-ff-muted disabled:hover:bg-transparent max-md:h-11 md:h-8'
   return (
     <div
       ref={root}
@@ -282,7 +282,7 @@ const LayoutMenu = ({ phone, editing, isDefault, onAdd, onEdit, onReset }: { pho
           phone
             ? cx('flex h-full items-center border-s border-ff-line px-3 text-ff-text2', open && 'bg-ff-raised text-ff-text')
             : cx(
-                'transition-colors inline-flex h-ctl-sm items-center gap-1.5 border px-2 text-11.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ff-accent/40',
+                'transition-colors inline-flex h-ctl-sm items-center gap-1.5 border px-2 text-11.5 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ff-accent/40',
                 open ? 'border-ff-line2 bg-ff-raised text-ff-text' : 'border-ff-line bg-ff-panel text-ff-text hover:border-ff-line2 hover:bg-ff-raised',
               )
         }
@@ -297,7 +297,7 @@ const LayoutMenu = ({ phone, editing, isDefault, onAdd, onEdit, onReset }: { pho
         )}
       </button>
       {open === 'menu' && (
-        <div ref={pop} role="menu" aria-label="Dashboard layout" className={cx('z-40 w-[200px] border border-ff-line2 bg-ff-panel py-1 shadow-[0_8px_24px_rgba(0,0,0,0.25)]', phone ? 'fixed end-[var(--ff-gr)] top-[calc(var(--ff-top)+4px)]' : 'absolute end-0 top-full mt-1')}>
+        <div ref={pop} role="menu" aria-label="Dashboard layout" className={cx('z-40 w-[200px] border border-ff-line2 bg-ff-panel py-1 shadow-[0_8px_24px_rgba(0,0,0,0.25)]', phone ? 'fixed inset-e-(--ff-gr) top-[calc(var(--ff-top)+4px)]' : 'absolute inset-e-0 top-full mt-1')}>
           <button type="button" role="menuitem" className={item} onClick={() => setOpen('catalog')}>
             Add widget
           </button>
@@ -338,7 +338,7 @@ const LayoutMenu = ({ phone, editing, isDefault, onAdd, onEdit, onReset }: { pho
           aria-label="Add widget"
           className={cx(
             'z-40 border border-ff-line2 bg-ff-panel shadow-[0_8px_24px_rgba(0,0,0,0.25)]',
-            phone ? 'fixed start-[var(--ff-gl)] end-[var(--ff-gr)] top-[calc(var(--ff-top)+4px)]' : 'absolute end-0 top-full mt-1 w-[300px]',
+            phone ? 'fixed inset-s-(--ff-gl) inset-e-(--ff-gr) top-[calc(var(--ff-top)+4px)]' : 'absolute inset-e-0 top-full mt-1 w-[300px]',
           )}
         >
           <div className="flex h-8 items-center justify-between border-b border-ff-line ps-3 max-md:h-11">
@@ -357,7 +357,7 @@ const LayoutMenu = ({ phone, editing, isDefault, onAdd, onEdit, onReset }: { pho
                   close(false)
                   onAdd(k)
                 }}
-                className="block w-full border-b border-ff-line/60 px-3 py-2 text-start last:border-0 hover:bg-ff-raised focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ff-accent"
+                className="block w-full border-b border-ff-line/60 px-3 py-2 text-start last:border-0 hover:bg-ff-raised focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ff-accent"
               >
                 <span className="flex items-baseline justify-between">
                   <span className="text-12.5 text-ff-text">{WIDGETS[k].title}</span>
@@ -381,7 +381,7 @@ const PlayoffTop = () => {
   const p = usePlayoffs()
   if (p.phase === 'regular') return null
   return (
-    <div className="mb-[var(--ff-gl)]">
+    <div className="mb-(--ff-gl)">
       <DashboardPlayoffs p={p} />
     </div>
   )
@@ -513,7 +513,8 @@ const DashboardView = () => {
     e.stopPropagation()
     const el = e.currentTarget
     el.setPointerCapture(e.pointerId)
-    // xl, as the grid's classes read it: 1280px of page, so a wider window while Assistant GM is docked (tailwind.config.js).
+    // xl, as the grid's classes read it: 1280px of page, so a wider window while Assistant GM is docked
+    // (styles/globals.css, the xl variant).
     const wide = window.matchMedia(document.documentElement.hasAttribute('data-asgm-dock') ? '(min-width: 1680px)' : '(min-width: 1280px)').matches
     const GAP = parseFloat(getComputedStyle(grid.current).columnGap) || 8
     const colW = (grid.current.clientWidth - GAP * 11) / 12
@@ -636,7 +637,7 @@ const DashboardView = () => {
       <div role="status" aria-live="polite" className="sr-only">
         {said}
       </div>
-      <div className="ff-canvas ff-bleed ff-gutter mt-0 min-h-[calc(100dvh-120px)] py-[var(--ff-gl)]">
+      <div className="ff-canvas ff-bleed ff-gutter mt-0 min-h-[calc(100dvh-120px)] py-(--ff-gl)">
         <PlayoffTop />
         {/* Phones stack widgets at their natural height; the row grid starts at md. */}
         <div ref={grid} className={cx('ff-grid-gap grid grid-cols-1 md:grid-flow-row-dense md:auto-rows-[34px] md:grid-cols-12', editing && 'ff-grid-guides')}>
@@ -664,7 +665,7 @@ const DashboardView = () => {
                   setDrag(null)
                 }}
                 className={cx(
-                  'relative flex max-h-[72dvh] min-w-0 flex-col border border-ff-line bg-ff-panel md:max-h-none md:[grid-row:span_var(--rows)_/_span_var(--rows)]',
+                  'relative flex max-h-[72dvh] min-w-0 flex-col border border-ff-line bg-ff-panel md:max-h-none md:row-[span_var(--rows)/span_var(--rows)]',
                   drag?.id === w.id && 'ff-dragging',
                   drag && drag.over === w.id && drag.id !== w.id && 'ff-drop-before',
                   spanClass(w.w),
@@ -754,7 +755,7 @@ const DashboardView = () => {
                     aria-label={`Resize ${meta.title} ${what}: ${w.w} columns by ${w.h} rows`}
                     title={`Drag to change ${what}`}
                     onPointerDown={(e) => startResize(e, w, axes)}
-                    className={cx('ff-handle', cls, axes === 'x' && 'max-xl:!hidden')}
+                    className={cx('ff-handle', cls, axes === 'x' && 'max-xl:hidden!')}
                   />
                 ))}
                 <span aria-hidden className="ff-size num">

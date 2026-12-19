@@ -23,7 +23,7 @@ const SheetRoster = ({ rosterId, marked }: { rosterId: number; /** Players an in
       {
         key: 'slot',
         label: 'Slot',
-        className: '!pl-4',
+        className: 'pl-4!',
         sort: (r) => -r.n,
         render: (r) => <span className={cx('font-mono text-11', r.starter ? 'text-ff-text2' : 'text-ff-muted')}>{r.slot}</span>,
       },
@@ -74,7 +74,7 @@ const SheetRoster = ({ rosterId, marked }: { rosterId: number; /** Players an in
         label: 'Pts/wk',
         title: 'Projected points per week, counting injury risk',
         align: 'right',
-        className: '!pr-4',
+        className: 'pr-4!',
         sort: (r) => perWeek[r.id] ?? 0,
         render: (r) => <span className="text-ff-text">{fmt(perWeek[r.id])}</span>,
       },

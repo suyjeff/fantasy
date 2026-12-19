@@ -52,7 +52,7 @@ export const Sparkline = ({
         {hover !== null && <circle cx={x(hover)} cy={y(points[hover])} r={4} fill="currentColor" className="stroke-ff-panel" strokeWidth={2} />}
       </svg>
       {hover !== null && (
-        <span className="pointer-events-none absolute -top-6 left-1/2 z-30 -translate-x-1/2 whitespace-nowrap rounded-sm bg-ff-text px-1.5 py-0.5 font-mono text-10.5 text-ff-panel">
+        <span className="pointer-events-none absolute -top-6 left-1/2 z-30 -translate-x-1/2 whitespace-nowrap rounded-xs bg-ff-text px-1.5 py-0.5 font-mono text-10.5 text-ff-panel">
           {labels?.[hover] ?? `Wk ${hover + 1}`} · {points[hover].toFixed(1)}
           {ph != null && <span className="opacity-70"> / proj {ph.toFixed(1)}</span>}
         </span>
@@ -122,7 +122,7 @@ export const WeekBars = ({
       </svg>
       {hover !== null && (
         <span
-          className="pointer-events-none absolute -top-6 z-30 whitespace-nowrap rounded-sm bg-ff-text px-1.5 py-0.5 font-mono text-10.5 text-ff-panel"
+          className="pointer-events-none absolute -top-6 z-30 whitespace-nowrap rounded-xs bg-ff-text px-1.5 py-0.5 font-mono text-10.5 text-ff-panel"
           style={{ left: Math.min(hover * step, width - 70) }}
         >
           Wk {weeks[hover].week} · {fmtSigned(weeks[hover].value, 1)}

@@ -1,5 +1,6 @@
 /// <reference types="vitest/config" />
 import { execSync } from 'node:child_process'
+import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig, type Plugin } from 'vite'
 import { configDefaults } from 'vitest/config'
@@ -68,7 +69,7 @@ const page = (): Plugin => ({
 })
 
 export default defineConfig({
-  plugins: [react(), page()],
+  plugins: [react(), tailwindcss(), page()],
   build: {
     outDir: 'out',
     emptyOutDir: true,

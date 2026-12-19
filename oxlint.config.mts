@@ -1,5 +1,6 @@
 // Design-system lint: outtrue's strict preset on Oxlint (`npm run lint`). The primitives live in components/ds and are
-// listed in components/ds/INDEX.md; the tokens are in tailwind.config.js and styles/fantasy.css.
+// listed in components/ds/INDEX.md; the tokens are named for Tailwind in styles/globals.css (@theme) and valued in
+// styles/fantasy.css.
 //
 // lint/outtrue-baseline.json holds the findings this codebase had when the lint went in, per file and rule: a file may
 // not gain one, and a file that loses one fails until the baseline is rewritten, so it only shrinks. Rewrite it after
@@ -26,7 +27,7 @@ export default defineConfig(
           // Imports are relative; there is no src/ folder behind an @/ alias.
           alias: { '@/': '' },
           functions: ['cx'],
-          // Tailwind 3's default scale: 4px a step.
+          // Tailwind 4's spacing scale (--spacing: 0.25rem): 4px a step, and every multiple is a class (18px is h-4.5).
           spacing: 4,
           theme: ['styles/globals.css', 'styles/fantasy.css'],
         },
@@ -36,9 +37,8 @@ export default defineConfig(
         // colour at a call site (themes are token swaps, lib/themes.ts).
         'outtrue/semantic-tokens-only': 'error',
         'outtrue/no-theme-overrides': 'error',
-        // Tailwind 3 has no step between its named spacing keys, but the rule's fix writes Tailwind 4's (18px as h-4.5,
-        // a class Tailwind 3 never generates). With no step size it reports a raw length without offering that fix.
-        'outtrue/no-raw-values': ['error', { spacing: 0 }],
+        // A raw length on the spacing scale is reported with its step (18px is h-4.5), which `oxlint --fix` writes.
+        'outtrue/no-raw-values': 'error',
         // Handled once in styles/fantasy.css: every .ff p is text-wrap: pretty and every h1-h4 balance.
         'outtrue/text-wrap': 'off',
         'outtrue/layout-only-classname': [

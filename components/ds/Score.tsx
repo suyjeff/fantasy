@@ -52,7 +52,7 @@ export const ScoreState = ({ kind, clock, className }: { kind: PtsKind; clock?: 
     <span
       className={cx(
         'inline-flex shrink-0 items-center whitespace-nowrap px-[3px] font-mono text-9 font-semibold uppercase leading-13 tracking-[0.04em]',
-        kind === 'live' ? 'bg-ff-pos/12 text-ff-pos' : 'bg-ff-text/[0.07] text-ff-text2',
+        kind === 'live' ? 'text-ff-pos' : 'bg-ff-text/[0.07] text-ff-text2',
         className,
       )}
     >

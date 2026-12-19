@@ -76,7 +76,7 @@ const PlayerCard = ({ r, slot, pick, close, fresh, onRemove, onSwap }: { r: Play
   const risk = r.outlook.play < 1 && r.scored == null
   return (
     <article className={cx('relative flex min-w-0 flex-col border bg-ff-panel', fresh && 'ff-fade-in', pick ? 'border-ff-accent/60 shadow-[inset_0_2px_0_rgb(var(--ff-accent))]' : 'border-ff-line')}>
-      <div className="absolute end-1 top-1">
+      <div className="absolute inset-e-1 top-1">
         <IconButton label={`Remove ${r.player.name}`} size="sm" intent="danger" onClick={onRemove}>
           <Glyph d={CLOSE} size={12} />
         </IconButton>
@@ -84,7 +84,7 @@ const PlayerCard = ({ r, slot, pick, close, fresh, onRemove, onSwap }: { r: Play
       <div className="flex min-w-0 flex-col gap-2 p-2.5 pe-9 sm:flex-row sm:items-start sm:gap-3 sm:p-3 sm:pe-10">
         <span className="relative w-fit shrink-0">
           <PlayerAvatar id={r.id} player={r.player} size={phone ? 44 : 52} />
-          <Dot slot={slot} className="absolute -bottom-0.5 -end-0.5 ring-2 ring-ff-panel" />
+          <Dot slot={slot} className="absolute -bottom-0.5 -inset-e-0.5 ring-2 ring-ff-panel" />
         </span>
         <div className="min-w-0 flex-1">
           <div className="flex min-w-0 items-baseline gap-1.5">
@@ -237,7 +237,7 @@ const Verdict = ({ read, name, avatars, mode }: { read: Read; name: (k: string) 
   const one = mode === 'players' && pick?.ids.length === 1 ? pick.ids[0] : null
   const eyebrow = v.strength === 'toss-up' ? 'Toss-up' : v.close ? 'Close call' : 'The call'
   return (
-    <section aria-label="The call" className={cx('border', v.close ? 'border-ff-warn/30 bg-ff-warn/[0.06]' : 'border-ff-pos/30 bg-ff-pos/[0.06]')}>
+    <section aria-label="The call" className={cx('border', v.close ? 'border-ff-warn/30 bg-ff-warn/6' : 'border-ff-pos/30 bg-ff-pos/6')}>
       <Swap k={`${v.pick}|${v.next}|${v.strength}`}>
         <div className="grid gap-4 p-3 sm:p-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,16rem)] lg:gap-6">
           <div className="min-w-0">
@@ -246,12 +246,12 @@ const Verdict = ({ read, name, avatars, mode }: { read: Read; name: (k: string) 
               <span className="flex shrink-0 -space-x-2">{v.strength === 'toss-up' ? [avatars(v.pick), avatars(v.next)] : avatars(v.pick)}</span>
               <span className="min-w-0 text-20 font-medium leading-tight tracking-[-0.015em] text-ff-text sm:text-24">
                 {v.strength === 'toss-up' ? (
-                  <span className="[overflow-wrap:anywhere]">
+                  <span className="wrap-anywhere">
                     {name(v.pick)} or {name(v.next)}
                   </span>
                 ) : (
                   <>
-                    {v.close ? 'Lean' : 'Start'} <span className="[overflow-wrap:anywhere]">{name(v.pick)}</span>
+                    {v.close ? 'Lean' : 'Start'} <span className="wrap-anywhere">{name(v.pick)}</span>
                   </>
                 )}
               </span>
@@ -294,7 +294,7 @@ const Verdict = ({ read, name, avatars, mode }: { read: Read; name: (k: string) 
                   [v.next, 100 - Math.round(v.pBeat * 100)],
                 ].map(([k, n]) => (
                   <React.Fragment key={k}>
-                    <dt className="min-w-0 text-12 leading-tight text-ff-text2 [overflow-wrap:anywhere]">{name(String(k))}</dt>
+                    <dt className="min-w-0 text-12 leading-tight text-ff-text2 wrap-anywhere">{name(String(k))}</dt>
                     <dd className="num text-15 font-medium leading-tight text-ff-text">{n}%</dd>
                   </React.Fragment>
                 ))}
@@ -312,7 +312,7 @@ const Verdict = ({ read, name, avatars, mode }: { read: Read; name: (k: string) 
         </div>
         {v.close ? (
           <div className="border-t border-ff-line/70 px-3 py-3 sm:px-4">
-            {read.why && <p className="max-w-[72ch] text-13 leading-[1.5] text-ff-text">{read.why}</p>}
+            {read.why && <p className="max-w-[72ch] text-13 leading-normal text-ff-text">{read.why}</p>}
             {(forPick.length > 0 || forNext.length > 0) && (
               <div className="mt-3 grid gap-3 sm:grid-cols-2">
                 {[
@@ -345,7 +345,7 @@ const Verdict = ({ read, name, avatars, mode }: { read: Read; name: (k: string) 
             </div>
           )
         )}
-        {read.tip && <p className="border-t border-ff-line/70 px-3 py-2 font-mono text-10.5 leading-[1.5] text-ff-text2 sm:px-4">{read.tip}</p>}
+        {read.tip && <p className="border-t border-ff-line/70 px-3 py-2 font-mono text-10.5 leading-normal text-ff-text2 sm:px-4">{read.tip}</p>}
       </Swap>
     </section>
   )
@@ -459,7 +459,7 @@ const H2H = ({ read, mode, label, colour }: { read: Read; mode: Mode; label: (o:
   return (
     <Panel title="Head to head" pad={false}>
       <div role="table" aria-label="Head to head" className="min-w-0">
-        <div role="row" className="grid border-b border-ff-line [grid-template-columns:var(--h2h)] md:[grid-template-columns:var(--h2h-wide)]" style={vars}>
+        <div role="row" className="grid border-b border-ff-line grid-cols-(--h2h) md:grid-cols-(--h2h-wide)" style={vars}>
           <span role="columnheader" className="hidden md:block" />
           {opts.map((o) => (
             <span role="columnheader" key={o.key} className="flex min-w-0 items-center gap-1.5 px-2 py-2 md:px-3">
@@ -478,7 +478,7 @@ const H2H = ({ read, mode, label, colour }: { read: Read; mode: Mode; label: (o:
             {sec.rows.filter((row) => opts.some((o) => row.values(o).text !== '–')).map((row) => {
               const best = bestOf(row)
               return (
-                <div role="row" key={row.label} className="grid border-b border-ff-line/60 last:border-b-0 [grid-template-columns:var(--h2h)] md:[grid-template-columns:var(--h2h-wide)]" style={vars}>
+                <div role="row" key={row.label} className="grid border-b border-ff-line/60 last:border-b-0 grid-cols-(--h2h) md:grid-cols-(--h2h-wide)" style={vars}>
                   <span role="rowheader" title={row.title} className="col-span-full truncate px-2 pt-1.5 font-mono text-10 text-ff-muted md:col-span-1 md:flex md:items-center md:px-3 md:py-1.5 md:text-10.5">
                     {row.label}
                   </span>
