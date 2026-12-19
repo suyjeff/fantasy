@@ -177,7 +177,7 @@ const WorkLog = ({ m, live, fresh }: { m: Gm; live: boolean; fresh: boolean }) =
           <span className="text-ff-accent">{writing ? 'Writing…' : 'Working…'}</span>
         ) : (
           <>
-            <ChevronIcon dir="right" size={9} open={open} className="-ms-0.5 text-ff-muted group-hover:group-enabled:text-ff-text2" />
+            <ChevronIcon dir="right" size={9} open={open} className="-ms-0.5 text-ff-muted group-hover:text-ff-text2" />
             <span>
               {m.error && m.error.code !== 'aborted' ? 'Stopped after ' : ''}
               {done} step{done === 1 ? '' : 's'}
@@ -453,7 +453,7 @@ const GmMessageView = ({ m, last, index, onGoto }: { m: Gm; last: boolean; index
       {!live && <Actions actions={m.actions} skipDeals={deals} onGoto={onGoto} />}
       {m.error && <ErrorNote m={m} onRetry={retry} />}
       {!live && (m.text || m.error) && (
-        <footer className={cx('-ms-2 -mt-1 flex items-center gap-0.5 text-ff-muted', fresh && 'asgm-enter')}>
+        <footer className={cx('-ms-2 flex items-center gap-0.5 text-ff-muted', fresh && 'asgm-enter')}>
           {m.text && (
             <IconBtn d={copied ? CHECK : COPY} label={copied ? 'Copied' : 'Copy the answer'} onClick={copy} className={cx('h-ctl-sm! w-ctl-sm!', copied && 'text-ff-pos!')} />
           )}

@@ -69,7 +69,10 @@ const page = (): Plugin => ({
 })
 
 export default defineConfig({
-  plugins: [react(), tailwindcss(), page()],
+  // Tailwind's own optimizer targets newer browsers than build.target (Firefox 128, where :has() works), so it may merge or
+  // reorder a :has() rule with others, and Firefox before 121 drops the whole rule. Vite's CSS minifier does that pass
+  // instead, for build.target (build.cssTarget follows it), prefixes included.
+  plugins: [react(), tailwindcss({ optimize: false }), page()],
   build: {
     outDir: 'out',
     emptyOutDir: true,
