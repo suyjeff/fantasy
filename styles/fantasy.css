@@ -71,11 +71,14 @@
   --ff-ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
   /* The phone top bar's height, notch included, for everything that sits under it. */
   --ff-top: calc(48px + env(safe-area-inset-top, 0px));
+  /* The shell's one inset: the sidebar's and drawer's rows (px-3) and the page gutters share it, so the page's left
+     edge sits as far from the sidebar line as the sidebar's own content does (12px; 14px Comfortable, set below). */
+  --ff-pad: 12px;
   /* Page gutters, widened past a notch or rounded corner in landscape. Every page sits this far in, the dashboard's
-     widget grid included, and on phones the widgets stack the same 10px apart. Edge-to-edge strips (sticky headers, the dashboard canvas) pull out by exactly these and
-     pad back in by them. */
-  --ff-gl: max(10px, env(safe-area-inset-left, 0px));
-  --ff-gr: max(10px, env(safe-area-inset-right, 0px));
+     widget grid included, and its widgets stack the same distance apart. Edge-to-edge strips (sticky headers, the
+     dashboard canvas) pull out by exactly these and pad back in by them. */
+  --ff-gl: max(var(--ff-pad), env(safe-area-inset-left, 0px));
+  --ff-gr: max(var(--ff-pad), env(safe-area-inset-right, 0px));
   font-family: theme('fontFamily.plex');
   /* Touch: no grey flash over tapped controls (each draws its own press), and no wait for a double-tap zoom. */
   -webkit-tap-highlight-color: transparent;
@@ -116,13 +119,13 @@ html[data-ff-density='comfortable'] {
 }
 
 @media (min-width: 768px) {
+  /* Beside the sidebar the page needs no notch allowance on its left: the sidebar takes it. */
   .ff {
-    --ff-gl: 8px;
-    --ff-gr: max(8px, env(safe-area-inset-right, 0px));
+    --ff-gl: var(--ff-pad);
   }
   /* With the sidebar folded the page itself meets the left edge. */
   .ff[data-sidebar='closed'] {
-    --ff-gl: max(8px, env(safe-area-inset-left, 0px));
+    --ff-gl: max(var(--ff-pad), env(safe-area-inset-left, 0px));
   }
 }
 .ff .ff-gutter {
@@ -160,6 +163,15 @@ html[data-ff-density='comfortable'] {
   background-color: rgb(var(--ff-bg));
 }
 /* .is-lifted: the title row above pinned tabs, which moves onto the panel with them but leaves the edge to them. */
+/* A page's tab strip: its base line runs the full width of the page, from the sidebar's edge to the window's, while
+   the tabs (and the active tab's bar) keep to the gutter. The row draws the line, so the tab list inside drops its
+   own; once stuck, .is-stuck below draws the same line with its lift. */
+.ff .ff-pagetabs {
+  box-shadow: inset 0 -1px 0 rgb(var(--ff-line));
+}
+.ff .ff-pagetabs [role='tablist'] {
+  box-shadow: none;
+}
 .ff .ff-stickhead:is(.is-stuck, .is-lifted) {
   background-color: rgb(var(--ff-panel));
 }
@@ -1366,17 +1378,8 @@ html[data-ff-density="comfortable"] .ff .space-y-3 > :not([hidden]) ~ :not([hidd
 /* The page rhythm (ff-stack, ff-grid-gap, ff-page-body) is the gutter, so comfortable opens the gutter and the gaps
    between cards together, as space-y-3 did before the pages moved onto it. */
 html[data-ff-density="comfortable"] .ff {
-  --ff-gl: max(14px, env(safe-area-inset-left, 0px));
-  --ff-gr: max(14px, env(safe-area-inset-right, 0px));
-}
-@media (min-width: 768px) {
-  html[data-ff-density="comfortable"] .ff {
-    --ff-gl: 12px;
-    --ff-gr: max(12px, env(safe-area-inset-right, 0px));
-  }
-  html[data-ff-density="comfortable"] .ff[data-sidebar='closed'] {
-    --ff-gl: max(12px, env(safe-area-inset-left, 0px));
-  }
+  /* Matches the Comfortable px-3 (14px) the sidebar rows take. */
+  --ff-pad: 14px;
 }
 html[data-ff-density="comfortable"] .ff .gap-3:not([class*=":gap-"]) { gap: 16px; }
 
