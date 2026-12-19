@@ -14,6 +14,8 @@ describe('the API cache', () => {
     calls = []
     body = { season: '2026', week: 14 }
     vi.stubGlobal('fetch', async (url: string) => {
+      // The site publishes no snapshots here (lib/snapshots): every read is Sleeper's.
+      if (url.startsWith('/data/')) return { ok: false, status: 404, json: async () => null, text: async () => '' }
       calls.push(url)
       return { ok: true, text: async () => JSON.stringify(body) }
     })

@@ -15,6 +15,7 @@
 // set the scale only; every player-level difference between the market and
 // Sleeper survives.
 
+import { lineKept, type RawLine } from './sleeperTrim'
 import { scoreProjectionLine } from './scoring'
 import type { PlayerMap, StatLine, WeekStats } from './types'
 
@@ -90,24 +91,14 @@ export const PROP_LABEL: Record<string, string> = {
   kicking_points: 'Kicking pts',
 }
 
-type RawLine = {
-  sport?: string
-  subject_type?: string
-  subject_id?: string
-  game_id?: string
-  wager_type?: string
-  game_status?: string
-  options?: { outcome?: string; outcome_value?: number; payout_multiplier?: string | number }[]
-}
-
 export const devig = (over: number, under: number) => 1 / over / (1 / over + 1 / under)
 
 /** The board reduced to two-sided NFL player props, before caching. */
 export const reduceLines = (raw: unknown): LineRow[] => {
   const out: LineRow[] = []
   for (const x of (Array.isArray(raw) ? raw : []) as RawLine[]) {
-    if (x.sport !== 'nfl' || x.subject_type !== 'player' || !x.subject_id || !x.wager_type) continue
-    if (x.game_status && x.game_status !== 'pre_game') continue
+    // The same test the shared cut keeps the board with (lib/sleeperTrim), so a cut board reads the same.
+    if (!lineKept(x)) continue
     // Pair each over with the under at the same number; with alternate lines on offer, the main line is the most balanced pair.
     let best: LineRow | null = null
     for (const over of x.options ?? []) {

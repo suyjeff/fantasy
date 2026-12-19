@@ -4,7 +4,7 @@ A tiny Cloudflare Worker with two jobs for the fantasy app: it lets everyone's "
 grades inform the trade odds for every user, and it holds the link previews for shared Power Ranks
 and shared trades (`POST /trade`, then `/t/<id>`: a page with the trade card and an "Open in Fantasy"
 button, and `/t/<id>.png`; only what the card shows is stored). It also relays the Assistant GM's
-model calls on free tiers (see "Assistant GM" below). The
+model calls on free tiers (see "Assistant GM" below), and keeps the app's client error reports ("Error reports"). The
 site stays static; without this worker (or without `FF_GRADES_URL`) the app behaves exactly as before,
 with grades kept in the browser and shared rankings falling back to a plain link.
 
@@ -107,6 +107,26 @@ remembers the link it made for an unchanged ranking, so a repeat share costs not
 CORS allows only https://ff.sujeff.com and http://localhost (any port). The per-IP rate limit lives in
 the isolate's memory, so it is a speed bump and not a hard cap. To get a hard cap, add a Cloudflare
 rate limiting rule on the worker's route in the dashboard.
+
+### Error reports
+
+- `POST /report` takes one client error from the app's reporter (`lib/report.ts`, sent with `sendBeacon` as a
+  `text/plain` body): `{ v: 1, msg, stack, hash, build, ua, t }`, all strings but `v` and `t` (a timestamp), at most
+  8 KB, and each field length-capped (`msg` 2,000 characters, `stack` 6,000, `hash` 500, `build` 100, `ua` 500). Other
+  fields are dropped. CORS as below. Answers 204, or 400 or 413 with the reason.
+- Limits: 12 a minute per IP in memory, then, in the log, 60 a day per network and 2,000 a day overall. A network is
+  kept as an HMAC of the UTC day and the IP under `REPORT_KEY` (never the IP, and not reversible without the key); it
+  changes daily. Reports are kept only once `REPORT_KEY` is set; until then `POST /report` answers 503.
+- The log is a SQLite-backed Durable Object (`ReportLog`, `src/report.ts`; binding `REPORT_LOG`): a ring buffer of the
+  latest 500, none older than 30 days. It writes nothing to KV.
+- `GET /report?limit=<1-500, default 100>` with `authorization: Bearer <REPORT_KEY>` lists them newest first, each with
+  `id`, `at` (when it arrived) and `net` (the day's keyed hash of the network). The key is never read from the address. Without the right key, or with no
+  `REPORT_KEY` set, it is a 404. Set the key once:
+  ```
+  cd workers/grades
+  npx wrangler secret put REPORT_KEY
+  ```
+  and read them with `curl -H "authorization: Bearer <key>" "https://<worker>/report?limit=50"`.
 
 ## Free-tier limits
 
