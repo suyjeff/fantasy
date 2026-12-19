@@ -24,7 +24,7 @@ const W = Number(process.env.W || 390)
 const MODE = process.env.MODE || 'offline,deploy,data'
 const versionIn = (dir) => fs.readFileSync(path.join(dir, 'index.html'), 'utf8').match(/<meta name="ff-version" content="([^"]+)"/)[1]
 const pageVersion = (p) => p.evaluate(() => document.querySelector('meta[name="ff-version"]')?.content)
-const swap = (dir, extra, held) => {
+const swap = (dir, extra) => {
   const { SITE } = process.env
   for (const f of fs.readdirSync(SITE)) fs.rmSync(path.join(SITE, f), { recursive: true, force: true })
   fs.cpSync(dir, SITE, { recursive: true })
@@ -32,7 +32,6 @@ const swap = (dir, extra, held) => {
     fs.mkdirSync(path.dirname(path.join(SITE, f)), { recursive: true })
     fs.writeFileSync(path.join(SITE, f), text)
   }
-  if (held) holdImports(SITE)
 }
 
 /** A build's chunks, as URLs: Vite's (/assets) and, for a build from before the move to Vite, Next's. */
@@ -41,20 +40,9 @@ const chunks = (dir) => {
   return new Set([...ls('assets'), ...ls('_next/static/chunks')])
 }
 
-// Holding a chunk back until the deploy (deploy, below): Next loaded chunks with script tags, which the init script
-// redirects; Vite loads them with import(), which no page script can catch, so the served copy of A's code asks
-// window.__ffImport for each import's address. Only the copy the test serves is changed, and only in that.
+// Holding a chunk back until the deploy (openOnA, below): Next loaded chunks with script tags, which the init script
+// redirects; a Vite build imports each through globalThis.__ffImport (lib/chunkRetry), which the init script wraps.
 const HELD = '/assets/held-by-audit.js'
-const holdImports = (site) => {
-  const dir = path.join(site, 'assets')
-  if (!fs.existsSync(dir)) return
-  for (const f of fs.readdirSync(dir).filter((f) => f.endsWith('.js'))) {
-    const file = path.join(dir, f)
-    const js = fs.readFileSync(file, 'utf8')
-    const held = js.replace(/import\(`(\.\/[^`]+\.js)`\)/g, (_, u) => `import(globalThis.__ffImport?.(\`${u}\`,import.meta.url)??\`${u}\`)`)
-    if (held !== js) fs.writeFileSync(file, held)
-  }
-}
 
 const VIEWS = ['dash', 'slate', 'trades', 'me', 'waivers', 'startsit', 'teams', 'playoffs', 'players', 'model']
 
@@ -101,7 +89,7 @@ const openOnA = async (b, name, tabs = 1) => {
   const html = fs.readFileSync(path.join(A, 'index.html'), 'utf8')
   const entry = new Set([...html.matchAll(/<(?:script|link)\b[^>]*?(?:src|href)="([^"]+)"/g)].map(([, u]) => u))
   const gone = [...chunks(A)].filter((u) => !inB.has(u) && !entry.has(u))
-  swap(A, null, true)
+  swap(A)
   const ctx = await context(b, { width: W })
   // Until the deploy those chunks' scripts, preloads and imports fail.
   await ctx.addInitScript(({ gone, held }) => {
@@ -114,7 +102,12 @@ const openOnA = async (b, name, tabs = 1) => {
       return map[path] ?? path
     }
     const isGone = (u) => window.__ffHold && gone.includes(real(u))
-    window.__ffImport = (u, base) => (isGone(new URL(u, base).href) ? held : u)
+    let chunkImport = null
+    Object.defineProperty(window, '__ffImport', {
+      configurable: true,
+      get: () => chunkImport && ((u, base) => (isGone(new URL(u, base).href) ? chunkImport(held, location.href) : chunkImport(u, base))),
+      set: (f) => (chunkImport = f),
+    })
     const append = Node.prototype.appendChild
     Node.prototype.appendChild = function (n) {
       if (n && n.tagName === 'SCRIPT' && isGone(n.src)) n.src = held

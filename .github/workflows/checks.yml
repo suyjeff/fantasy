@@ -1,8 +1,10 @@
 name: Checks
 
 # Every pull request, and every push to a branch other than main (main deploys through deploy.yml): types, lint, tests,
-# the static build, and the layout audits replaying the anonymized league fixture (scripts/audits/fixture, made by
-# scripts/audits/anonymize-har.cjs) against the built out/ served locally. Mark the "checks" job required on main.
+# the static build, the service worker's offline and data-only checks, and the layout audits replaying the anonymized
+# league fixture (scripts/audits/fixture, made by scripts/audits/anonymize-har.cjs) against the built out/ served
+# locally. Mark the "checks" job required on main.
+
 on:
   pull_request:
   push:
@@ -76,6 +78,16 @@ jobs:
             echo "::error title=Fixed element on the phone's bottom edge::See the hits above."
             exit 1
           fi
+
+      # Offline (the page opens from the worker's cache) and a data-only redeploy (no new version): a copy of out/ as
+      # build A, served from a directory the audit swaps builds into.
+      - name: Audit the service worker (offline, data)
+        run: |
+          cp -r out "$RUNNER_TEMP/sw-a"
+          mkdir -p "$RUNNER_TEMP/sw-site"
+          nohup python3 -m http.server 3050 --bind 127.0.0.1 --directory "$RUNNER_TEMP/sw-site" > /tmp/serve-sw.log 2>&1 &
+          for i in $(seq 1 30); do curl -s -o /dev/null "http://localhost:3050/" && break; sleep 1; done
+          SITE="$RUNNER_TEMP/sw-site" A="$RUNNER_TEMP/sw-a" PORT=3050 MODE=offline,data node scripts/audits/sw.cjs
 
       - name: Keep the audit output
         if: failure()

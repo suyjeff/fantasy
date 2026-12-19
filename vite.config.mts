@@ -31,6 +31,8 @@ const commitBuildId = (): string => {
 const FIRST_FACES = [/^ibm-plex-sans-latin-400-normal-/, /^chivo-mono-latin-400-normal-/, /^chivo-mono-latin-500-normal-/]
 
 const CHARSET = '<meta charset="utf-8" />'
+/** A dynamic import of a chunk as the build writes it: import(`./X.js`). */
+const DYNAMIC_IMPORT = /\bimport\((`|")(\.\/[^`"]+\.js)\1\)/g
 
 /** index.html's build-time lines, after its charset: the build id, and the first faces' preloads (built files only). */
 const page = (): Plugin => ({
@@ -50,11 +52,17 @@ const page = (): Plugin => ({
       return html.replace(CHARSET, () => [CHARSET, ...lines].join('\n    '))
     },
   },
-  // The chunks' import map is written into the page (build.chunkImportMap); its file is not served.
   generateBundle: {
     order: 'post',
     handler(_options, bundle) {
+      // The chunks' import map is written into the page (build.chunkImportMap); its file is not served.
       delete bundle['importmap.json']
+      // Every chunk's dynamic imports go through lib/chunkRetry, which imports a chunk that failed once from a new
+      // address. Before that module has run, a plain import() of the same chunk.
+      for (const chunk of Object.values(bundle)) {
+        if (chunk.type !== 'chunk') continue
+        chunk.code = chunk.code.replace(DYNAMIC_IMPORT, (_, q: string, spec: string) => `(globalThis.__ffImport??(s=>import(s)))(${q}${spec}${q},import.meta.url)`)
+      }
     },
   },
 })
@@ -83,7 +91,8 @@ export default defineConfig({
   // The model's Web Worker (lib/engine.worker.ts): a module worker, its code split like the page's.
   worker: { format: 'es' },
   server: { port: 3040, strictPort: true },
-  preview: { port: 3040, strictPort: true },
+  // Not the dev server's port: a production build's service worker registered here must never serve the dev server.
+  preview: { port: 3041, strictPort: true },
   test: {
     environment: 'jsdom',
     // The grades worker has its own install and runs on Cloudflare; its pure logic is tested from lib/__tests__.

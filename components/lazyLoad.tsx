@@ -10,7 +10,8 @@ import { cx } from './ds'
  *  once, with no frame of its fallback. */
 export type Loader<T> = (() => Promise<T>) & { loaded?: T }
 
-/** A chunk's loader that tries once more, a moment later, before it gives up. */
+/** A chunk's loader that tries once more, a moment later, before it gives up. In the build the second try fetches the
+ *  chunk anew, not the failure the browser remembers for its address (lib/chunkRetry). */
 export const retryOnce = <T,>(load: () => Promise<T>): Loader<T> => {
   const fn: Loader<T> = () =>
     load()

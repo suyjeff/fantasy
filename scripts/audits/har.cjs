@@ -8,8 +8,8 @@
 // Without .audit/league.har (CI), the audits replay the anonymized fixture in scripts/audits/fixture, made from it by
 // anonymize-har.cjs.
 // Record a HAR by loading the app in Chromium with DevTools' "Save all as HAR", or Playwright's recordHar.
-// Env: PORT (default 3040) or FF_URL for the app, OUT for artifacts (default .audit/out/<audit>), PLAYWRIGHT for a
-// Playwright install outside node_modules.
+// Env: PORT (default 3040, npm run dev; 3041 for npm run preview) or FF_URL for the app, OUT for artifacts (default
+// .audit/out/<audit>), PLAYWRIGHT for a Playwright install outside node_modules.
 const fs = require('fs')
 const path = require('path')
 

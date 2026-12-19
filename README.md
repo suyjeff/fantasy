@@ -14,7 +14,7 @@ npm install
 npm run dev      # http://localhost:3040
 npm test
 npm run build    # out/
-npm run preview  # out/ on http://localhost:3040
+npm run preview  # out/ on http://localhost:3041
 ```
 
 Pushes to `main` deploy to GitHub Pages (`.github/workflows/deploy.yml`); the worker deploys on its own when

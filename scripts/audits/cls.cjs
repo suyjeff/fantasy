@@ -2,7 +2,7 @@
 // Slow 4G on the app's own files and a 700ms delay on each recorded league response (HAR replay). Records each
 // layout-shift entry with what moved, CLS (largest session window, no recent input) on load, then a flow phase: every
 // tab in the page's tab strip, a player sheet, a team sheet, the first expandable row, the first "show more".
-// Env: PORT (3040: npm run dev, or npm run preview for a production build) LABEL W=390,1280 ONLY=dash,players FLOWS=0 SHOTS=1
+// Env: PORT (3040: npm run dev; 3041: npm run preview, a production build) LABEL W=390,1280 ONLY=dash,players FLOWS=0 SHOTS=1
 const { chromium, devices, HAR, identity, out, base } = require('./har.cjs')
 const fs = require('fs')
 const LABEL = process.env.LABEL || 'before'

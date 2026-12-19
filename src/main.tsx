@@ -1,4 +1,6 @@
-// The app's entry (index.html loads it): the styles and faces, error reporting, then the page into #root.
+// The app's entry (index.html loads it): chunk loading first (every split-off chunk loads through it), the styles
+// and faces, error reporting, then the page into #root.
+import '../lib/chunkRetry'
 import '../styles/globals.css'
 import '@fontsource/ibm-plex-sans/400.css'
 import '@fontsource/ibm-plex-sans/500.css'

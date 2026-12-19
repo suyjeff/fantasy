@@ -27,7 +27,6 @@ export const Img = ({ src, alt, size = 24, fill, bare, edge = true, className, f
       style={fill ? undefined : { width: size, height: size }}
     >
       {src && !failed ? (
-        // eslint-disable-next-line @next/next/no-img-element
         <img src={src} alt={alt} loading="lazy" decoding="async" onError={() => setFailedSrc(src)} className={cx('size-full', bare ? 'object-contain' : 'object-cover object-top', photo && 'ff-img-edge')} />
       ) : fallback ? (
         <span className="font-mono font-medium" style={{ fontSize: fill ? 'max(9px, 36cqi)' : Math.max(9, size * 0.36) }}>

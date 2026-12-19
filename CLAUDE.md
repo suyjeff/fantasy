@@ -34,11 +34,11 @@ Check UI changes in a browser at 320, 390, 768 and 1280px, in a light and a dark
 - scripts/audits/har.cjs: HAR replay helper for league data
 - scripts/audits/sw.cjs: the service worker on production builds (offline, deploy, data; takeover when asked for)
 
-They replay a recorded league from `.audit/league.har` with its identity in `.audit/league.json` (both gitignored; see the header of har.cjs), or the anonymized fixture when `.audit/` is absent, against the app on `PORT` (default 3040): `npm run dev`, or `npm run preview` (out/, on the same port) for a production build.
+They replay a recorded league from `.audit/league.har` with its identity in `.audit/league.json` (both gitignored; see the header of har.cjs), or the anonymized fixture when `.audit/` is absent, against the app on `PORT` (default 3040, `npm run dev`); for a production build, `npm run preview` serves out/ on 3041 (`PORT=3041`). Preview has its own port so the production build's service worker never answers for the dev server (which also unregisters any it finds).
 
 ### Checks, once per round before merge
 - npx tsc --noEmit -p . and npx vitest run
 - npm run lint: outtrue's design-system rules (oxlint.config.mts; primitives in components/ds, listed in its INDEX.md)
 - npm run build (out/ must be byte-identical when built twice from one commit)
 - The four audits above, plus no horizontal overflow at 320
-- CI runs the same on every PR (.github/workflows/checks.yml, job "checks"): tsc, lint, tests, build, then heights.cjs (390, 1280) and fixedbottom.cjs on out/ against the anonymized fixture (scripts/audits/fixture, from anonymize-har.cjs; never commit .audit/)
+- CI runs the same on every PR (.github/workflows/checks.yml, job "checks"): tsc, lint, tests, build, then heights.cjs (390, 1280), fixedbottom.cjs and sw.cjs (offline, data) on out/ against the anonymized fixture (scripts/audits/fixture, from anonymize-har.cjs; never commit .audit/)
