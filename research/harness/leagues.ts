@@ -3,10 +3,10 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { gunzipSync } from 'node:zlib'
-import { trimPlayer } from '../../lib/sleeper'
-import { scoreProjectionLine } from '../../lib/scoring'
-import { BASE_AVAILABILITY, playProbability, SKILL_POSITIONS } from '../../lib/context'
-import type { PlayerMap, SleeperLeague, SleeperMatchup, SleeperRoster } from '../../lib/types'
+import { trimPlayer } from '../../src/data/sleeper'
+import { scoreProjectionLine } from '../../src/data/scoring'
+import { BASE_AVAILABILITY, playProbability, SKILL_POSITIONS } from '../../src/engine/context'
+import type { PlayerMap, SleeperLeague, SleeperMatchup, SleeperRoster } from '../../src/data/types'
 
 export const DATA = join(__dirname, '..', 'data')
 const RAW = join(DATA, 'raw')

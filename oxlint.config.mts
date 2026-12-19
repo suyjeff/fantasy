@@ -1,5 +1,5 @@
-// Design-system lint: outtrue's strict preset on Oxlint (`npm run lint`). The primitives live in components/ds and are
-// listed in components/ds/INDEX.md; the tokens are named for Tailwind in styles/globals.css (@theme) and valued in
+// Design-system lint: outtrue's strict preset on Oxlint (`npm run lint`). The primitives live in src/shared/ds and are
+// listed in src/shared/ds/INDEX.md; the tokens are named for Tailwind in styles/globals.css (@theme) and valued in
 // styles/fantasy.css.
 //
 // lint/outtrue-baseline.json holds the findings this codebase had when the lint went in, per file and rule: a file may
@@ -23,9 +23,9 @@ export default defineConfig(
       ignorePatterns: ['out/**', 'workers/**', 'research/**', 'plans/**', 'scripts/**', '.audit/**', 'public/**', 'tests/**', '**/__tests__/**'],
       settings: {
         outtrue: {
-          primitives: 'components/ds',
-          // Imports are relative; there is no src/ folder behind an @/ alias.
-          alias: { '@/': '' },
+          primitives: 'src/shared/ds',
+          // `@/` is src/ (tsconfig.json paths, vite.config.mts resolve.alias).
+          alias: { '@/': 'src/' },
           functions: ['cx'],
           // Tailwind 4's spacing scale (--spacing: 0.25rem): 4px a step, and every multiple is a class (18px is h-4.5).
           spacing: 4,
@@ -34,7 +34,7 @@ export default defineConfig(
       },
       rules: {
         // Two from the full set that already pass: no raw palette colours outside the ff- tokens, and no per-theme
-        // colour at a call site (themes are token swaps, lib/themes.ts).
+        // colour at a call site (themes are token swaps, src/shared/lib/themes.ts).
         'outtrue/semantic-tokens-only': 'error',
         'outtrue/no-theme-overrides': 'error',
         // A raw length on the spacing scale is reported with its step (18px is h-4.5), which `oxlint --fix` writes.

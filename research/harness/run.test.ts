@@ -16,10 +16,10 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { it } from 'vitest'
-import { buildForecast, divisionsOf, managedPoints, persistMean, playoffRoundWeeks, simulateSeason, SIM, type ForecastInput } from '../../lib/forecast'
-import { optimalLineup, startingSlots, type LineupPlayer } from '../../lib/lineup'
-import { buildTeamSeasons, buildTeamWeeks, hasMedianGame } from '../../lib/power'
-import { makeLineupEval, projectedReplacement } from '../../lib/trades'
+import { buildForecast, divisionsOf, managedPoints, persistMean, playoffRoundWeeks, simulateSeason, SIM, type ForecastInput } from '../../src/engine/forecast'
+import { optimalLineup, startingSlots, type LineupPlayer } from '../../src/engine/lineup'
+import { buildTeamSeasons, buildTeamWeeks, hasMedianGame } from '../../src/engine/power'
+import { makeLineupEval, projectedReplacement } from '../../src/engine/trades'
 import { allPlayers, asOfHorizon, DATA, leagueIds, leagueSeason, scoredProjections, type LeagueSeason } from './leagues'
 
 const SHARD = Number(process.env.SHARD ?? 0)

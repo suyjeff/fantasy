@@ -5,9 +5,9 @@
 // ASGM_ALL=1 dumps every question, not only the ones marked for it.
 import { writeFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { firstPayload } from '../lib/assistant/loop'
-import { fixtureLeague } from '../lib/__tests__/assistantFixture'
-import { runTool } from '../lib/assistant/tools'
+import { firstPayload } from '../src/features/assistant/lib/loop'
+import { fixtureLeague } from '../src/__tests__/assistantFixture'
+import { runTool } from '../src/features/assistant/lib/tools'
 import { QUESTIONS } from './asgm-questions'
 
 /** Follow-up calls a model would plausibly make where the pack leaves a gap, run here so the dump shows their output too. */

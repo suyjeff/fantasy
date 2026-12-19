@@ -1,7 +1,7 @@
 // The Assistant GM's question battery: realistic and niche questions against the fixture league
-// (lib/__tests__/fixtures/asgm-league.json.gz, week 11 of 2026, asking as Waiver Wolves). Used by
+// (src/__tests__/fixtures/asgm-league.json.gz, week 11 of 2026, asking as Waiver Wolves). Used by
 // scripts/asgm-eval.mjs (a live model, with a key) and scripts/asgm-payloads.test.ts (what the model would be sent).
-import type { AsgmContext } from '../lib/assistant/types'
+import type { AsgmContext } from '../src/features/assistant/lib/types'
 
 export type EvalQuestion = {
   id: string

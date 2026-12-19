@@ -1,4 +1,4 @@
-// Service-worker audit (public/sw.js, lib/sw.ts), on production builds served statically. The app opens with ?sw=1 so
+// Service-worker audit (public/sw.js, src/shared/lib/sw.ts), on production builds served statically. The app opens with ?sw=1 so
 // the worker registers under ?asgm=mock (every other audit runs without it).
 //
 //   offline  a first visit, then the network gone: the page must open from cache and draw the league from IndexedDB,
@@ -41,7 +41,7 @@ const chunks = (dir) => {
 }
 
 // Holding a chunk back until the deploy (openOnA, below): Next loaded chunks with script tags, which the init script
-// redirects; a Vite build imports each through globalThis.__ffImport (lib/chunkRetry), which the init script wraps.
+// redirects; a Vite build imports each through globalThis.__ffImport (src/shared/lib/chunkRetry), which the init script wraps.
 const HELD = '/assets/held-by-audit.js'
 
 const VIEWS = ['dash', 'slate', 'trades', 'me', 'waivers', 'startsit', 'teams', 'playoffs', 'players', 'model']
@@ -152,7 +152,7 @@ const reloadOntoB = async (p) => {
   let landed = false
   if (note) {
     await p.getByRole('button', { name: 'Reload' }).click()
-    // The page reloads once B's worker takes over, or after lib/sw.ts's TAKEOVER_MS if it has not by then (which can
+    // The page reloads once B's worker takes over, or after src/shared/lib/sw.ts's TAKEOVER_MS if it has not by then (which can
     // cut a slow first reload short with a second): wait out either until the page drawn is B's.
     const b = versionIn(process.env.B)
     for (const end = Date.now() + 30000; !landed && Date.now() < end; await p.waitForTimeout(250)) {

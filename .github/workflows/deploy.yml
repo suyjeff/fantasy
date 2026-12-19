@@ -3,7 +3,7 @@ name: Deploy to GitHub Pages
 # On every push to main, and on a schedule that only refreshes the data: scripts/snapshot/build.mts fetches Sleeper's
 # heavy, settled payloads (the player directory, finished weeks' stats, past seasons' games, the season's projections),
 # cuts them, and writes public/data, which the build copies to out/data. The app reads them same-origin when they are
-# fresh and Sleeper otherwise (lib/snapshots.ts). The data is never committed: each run makes it again, carrying final
+# fresh and Sleeper otherwise (src/data/snapshots.ts). The data is never committed: each run makes it again, carrying final
 # files over from the deployed site. A scheduled run builds the same commit with the same build id (vite.config.mts),
 # so the app it ships is identical and only /data changes.
 on:

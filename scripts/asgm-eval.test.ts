@@ -3,11 +3,11 @@
 // ASGM_EVAL=1, ASGM_PROVIDER, ASGM_KEY, ASGM_MODEL, ASGM_OUT, ASGM_ONLY, ASGM_DELAY_MS, ASGM_HOUSE_URL.
 import { writeFileSync } from 'node:fs'
 import { describe, it } from 'vitest'
-import { runTurn } from '../lib/assistant'
-import type { AsgmEvent, AsgmProvider, StoredKey } from '../lib/assistant/types'
-import { fixtureLeague } from '../lib/__tests__/assistantFixture'
+import { runTurn } from '../src/features/assistant/lib'
+import type { AsgmEvent, AsgmProvider, StoredKey } from '../src/features/assistant/lib/types'
+import { fixtureLeague } from '../src/__tests__/assistantFixture'
 import { QUESTIONS } from './asgm-questions'
-import { ungrounded } from '../lib/assistant/validate'
+import { ungrounded } from '../src/features/assistant/lib/validate'
 
 const env = process.env
 const provider = (env.ASGM_PROVIDER ?? 'groq') as AsgmProvider

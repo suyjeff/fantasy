@@ -1,6 +1,6 @@
-// Snapshots of Sleeper's heavy, settled payloads for the site to publish under /data/ (read by lib/snapshots.ts): the
+// Snapshots of Sleeper's heavy, settled payloads for the site to publish under /data/ (read by src/data/snapshots.ts): the
 // player directory, each finished week's stats, past seasons' games played, and the season's projections, each cut
-// with the app's own cut (lib/sleeperTrim) and listed in /data/manifest.json with when it was fetched from Sleeper.
+// with the app's own cut (src/data/sleeperTrim) and listed in /data/manifest.json with when it was fetched from Sleeper.
 // The deploy workflow runs it before the build, every few hours (.github/workflows/deploy.yml); nothing it writes is
 // committed.
 //
@@ -16,7 +16,7 @@ import { createHash } from 'node:crypto'
 import { mkdir, rm, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { TRIM_VERSION, TRIMS, type TrimName } from '../../lib/sleeperTrim.ts'
+import { TRIM_VERSION, TRIMS, type TrimName } from '../../src/data/sleeperTrim.ts'
 
 export type Entry = { file: string; fetchedAt: number; final: boolean; trim: string; trimVersion: number; bytes: number; hash: string }
 export type Manifest = { v: 1; builtAt: number; files: Record<string, Entry> }

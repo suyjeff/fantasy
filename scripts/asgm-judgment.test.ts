@@ -1,14 +1,14 @@
 // The Assistant GM's judgment battery, offline: for each judgment question in scripts/asgm-questions.ts (the ones with
 // `judge`), the first payload holds the app's Call and the reasons tagged + / − behind it; each canned wrong answer is
-// caught by the answer check (lib/assistant/validate.ts) with the issues named; the right one passes untouched; and a
+// caught by the answer check (src/features/assistant/lib/validate.ts) with the issues named; the right one passes untouched; and a
 // whole turn against a mocked model repairs the wrong answer before the manager sees it.
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
-import { runTurn } from '../lib/assistant'
-import { firstPayload } from '../lib/assistant/loop'
-import { resetHouseVersion } from '../lib/assistant/providers'
-import type { AsgmEvent } from '../lib/assistant/types'
-import { checkAnswer } from '../lib/assistant/validate'
-import { fixtureLeague } from '../lib/__tests__/assistantFixture'
+import { runTurn } from '../src/features/assistant/lib'
+import { firstPayload } from '../src/features/assistant/lib/loop'
+import { resetHouseVersion } from '../src/features/assistant/lib/providers'
+import type { AsgmEvent } from '../src/features/assistant/lib/types'
+import { checkAnswer } from '../src/features/assistant/lib/validate'
+import { fixtureLeague } from '../src/__tests__/assistantFixture'
 import { QUESTIONS } from './asgm-questions'
 
 const lg = fixtureLeague()

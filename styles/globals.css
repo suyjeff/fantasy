@@ -1,6 +1,6 @@
 /*
  * Tailwind 4 (@tailwindcss/vite) and the app's design tokens. The token values (the ff- colours as RGB triplets, the
- * control heights, the motion lengths and curves, the page gutter) live in styles/fantasy.css and lib/themes.ts; this
+ * control heights, the motion lengths and curves, the page gutter) live in styles/fantasy.css and src/shared/lib/themes.ts; this
  * file names them for Tailwind, so bg-ff-accent/10, h-ctl-md, text-12.5 and duration-ff-quick exist and nothing
  * off-system does.
  */
@@ -150,7 +150,7 @@
 
 /*
  * The two wide breakpoints follow the page's own width, not the window's. Assistant GM can dock a 400-440px panel at
- * the right (from 1440px; html[data-asgm-dock], components/assistant/AsgmHost.tsx) and the page moves over for it, so
+ * the right (from 1440px; html[data-asgm-dock], src/features/assistant/AsgmHost.tsx) and the page moves over for it, so
  * a page in a 1440px window then has the width a 1040px window gives it. Every layout keyed to xl or 2xl switches as
  * it would at that width: xl needs 1280px of page beside the dock (a 1680px window), 2xl 1536px (1976px). sm, md and
  * lg are untouched: a docked page always has the width they ask for. The dock's width: styles/fantasy.css.
