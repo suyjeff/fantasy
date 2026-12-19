@@ -15,8 +15,8 @@ import { handlePost as handleShare, serve as serveShare, type ShareKV } from './
 import { handleTradePost, serveTrade } from './trade'
 import { ACCEPT_VERSION, cleanGrade, clientKey, clientOf, contribute, LIMITS, priorFor, type Contribution, type StoredGrade, type Sum } from './aggregate'
 import { handleChat, handleStatus, type AiBinding, type AsgmEnv } from './assistant'
-import { netKey, type MeterNamespace } from './meter'
-import { REPORT, reportLogOf, sameSecret, validReport, type ReportNamespace } from './report'
+import type { MeterNamespace } from './meter'
+import { REPORT, reportLogOf, reportNet, sameSecret, validReport, type ReportNamespace } from './report'
 
 // The Assistant GM's meter and the error-report log, SQLite-backed Durable Objects (wrangler.toml): exported from the
 // main module, as wrangler wants.
@@ -43,8 +43,10 @@ async function report(req: Request, env: Env, origin: string, ip: string): Promi
   if (Number(req.headers.get('content-length') ?? 0) > REPORT.maxBytes) return send({ error: 'too large' }, 413, origin)
   const r = validReport(await req.text())
   if (typeof r === 'string') return send({ error: r }, r === 'too large' ? 413 : 400, origin)
-  if (!env.REPORT_LOG) return send({ error: 'reports are off' }, 503, origin)
-  const added = await reportLogOf(env.REPORT_LOG).add({ net: await netKey(ip), now: Date.now(), report: r })
+  // Kept only once REPORT_KEY is set: it salts each network's key, and without it nobody can read the log anyway.
+  if (!env.REPORT_LOG || !env.REPORT_KEY) return send({ error: 'reports are off' }, 503, origin)
+  const now = Date.now()
+  const added = await reportLogOf(env.REPORT_LOG).add({ net: await reportNet(ip, env.REPORT_KEY, now), now, report: r })
   return added.ok ? send(null, 204, origin) : send({ error: 'slow down' }, 429, origin)
 }
 

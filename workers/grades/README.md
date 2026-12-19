@@ -114,12 +114,13 @@ rate limiting rule on the worker's route in the dashboard.
   `text/plain` body): `{ v: 1, msg, stack, hash, build, ua, t }`, all strings but `v` and `t` (a timestamp), at most
   8 KB, and each field length-capped (`msg` 2,000 characters, `stack` 6,000, `hash` 500, `build` 100, `ua` 500). Other
   fields are dropped. CORS as below. Answers 204, or 400 or 413 with the reason.
-- Limits: 12 a minute per IP in memory, then, in the log, 60 a day per network (a hash of the IP, never the IP) and
-  2,000 a day overall.
+- Limits: 12 a minute per IP in memory, then, in the log, 60 a day per network and 2,000 a day overall. A network is
+  kept as an HMAC of the UTC day and the IP under `REPORT_KEY` (never the IP, and not reversible without the key); it
+  changes daily. Reports are kept only once `REPORT_KEY` is set; until then `POST /report` answers 503.
 - The log is a SQLite-backed Durable Object (`ReportLog`, `src/report.ts`; binding `REPORT_LOG`): a ring buffer of the
   latest 500, none older than 30 days. It writes nothing to KV.
 - `GET /report?limit=<1-500, default 100>` with `authorization: Bearer <REPORT_KEY>` lists them newest first, each with
-  `id`, `at` (when it arrived) and `net`. The key is never read from the address. Without the right key, or with no
+  `id`, `at` (when it arrived) and `net` (the day's keyed hash of the network). The key is never read from the address. Without the right key, or with no
   `REPORT_KEY` set, it is a 404. Set the key once:
   ```
   cd workers/grades

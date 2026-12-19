@@ -8,11 +8,14 @@
 // final (a payload that no longer changes: a finished week, a past season), its cut version and a hash. It is read
 // once per load. A snapshot is used only when it is fresh for the address:
 //
-//   final (a finished week's stats or projections, a past season)   always
+//   final (a finished week's stats or projections, a past season)   within FINAL_TRUST (the producer re-checks
+//                                                                    finals well inside it, so a bad capture heals)
 //   the player directory, a season still being played                within 24 hours, and the app's own time
 //   anything else (last week's stats, projections ahead)             within the app's own time for it
 //
-// Anything else (no manifest, no entry, too old, a cut ahead of this app, any error) reads Sleeper directly.
+// Anything else (no manifest, no entry, too old, a cut ahead of this app, a body that does not match the manifest's
+// hash, any error) reads Sleeper directly. After "Clear cache and reload" (lib/sleeper clearFantasyCache), the next
+// load reads Sleeper for everything but finals.
 
 import { TRIM_VERSION } from './sleeperTrim'
 
@@ -39,17 +42,48 @@ const MANIFEST = '/data/manifest.json'
 const DAY = 24 * 60 * 60_000
 /** The most a non-final snapshot of each kind may age, on top of the app's own time for it. */
 const KIND_MAX: Record<SnapKind, number> = { players: DAY, gp: DAY, stats: Infinity, proj: Infinity }
+/** The most a final snapshot may age: the producer re-checks finals after 7 days, so one this old is stuck. */
+export const FINAL_TRUST = 14 * DAY
+const BYPASS_KEY = 'ff:snap-bypass'
 
 let manifest: Promise<SnapManifest | null> | null = null
+/** This load reads Sleeper for everything but finals (set by "Clear cache and reload"). */
+let bypass = false
 
 /** For tests: forget the manifest read this load. */
 export const resetSnapshots = () => {
   manifest = null
+  bypass = false
+}
+
+/** The next load (and the rest of this one) reads Sleeper rather than any snapshot that is not final. */
+export const bypassSnapshotsOnce = () => {
+  manifest = null
+  bypass = true
+  try {
+    window.sessionStorage.setItem(BYPASS_KEY, '1')
+  } catch {
+    // Storage blocked: this load still bypasses.
+  }
+}
+
+const sha1 = async (text: string) => {
+  const d = new Uint8Array(await crypto.subtle.digest('SHA-1', new TextEncoder().encode(text)))
+  return Array.from(d, (b) => b.toString(16).padStart(2, '0')).join('')
 }
 
 const loadManifest = (): Promise<SnapManifest | null> =>
   (manifest ??= (async () => {
     if (typeof window === 'undefined') return null
+    try {
+      // Read once: the load after a clear bypasses, and the one after that does not.
+      if (window.sessionStorage.getItem(BYPASS_KEY)) {
+        window.sessionStorage.removeItem(BYPASS_KEY)
+        bypass = true
+      }
+    } catch {
+      // Storage blocked: no flag to read.
+    }
     try {
       // Revalidated each load (a 304 is a few hundred bytes); the files it names carry their hash in the address.
       const res = await fetch(MANIFEST, { cache: 'no-cache' })
@@ -72,11 +106,19 @@ export const snapshotFor = async (url: string, kind: SnapKind, ttlMs: number): P
   const e = m?.files[url.slice(SLEEPER.length)]
   if (!e || typeof e.file !== 'string' || !e.file.startsWith('/data/') || !(e.trimVersion <= TRIM_VERSION)) return null
   const age = Date.now() - e.fetchedAt
-  if (!e.final && !(age >= 0 && age < Math.min(ttlMs, KIND_MAX[kind]))) return null
+  const fresh = e.final ? age < FINAL_TRUST : !bypass && age >= 0 && age < Math.min(ttlMs, KIND_MAX[kind])
+  if (!fresh) return null
   try {
     const res = await fetch(`${e.file}?h=${e.hash}`)
     if (!res.ok) return null
-    return { raw: (await res.json()) as unknown, hash: e.hash, at: e.final ? Date.now() : e.fetchedAt }
+    const text = await res.text()
+    // A later deploy can have replaced the file this load's manifest describes (Pages ignores the query): the body
+    // must be the one the manifest names, or the manifest is read again next time and this read goes to Sleeper.
+    if ((await sha1(text)) !== e.hash) {
+      manifest = null
+      return null
+    }
+    return { raw: JSON.parse(text) as unknown, hash: e.hash, at: e.final ? Date.now() : e.fetchedAt }
   } catch {
     return null
   }

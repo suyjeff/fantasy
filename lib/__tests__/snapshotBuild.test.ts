@@ -3,7 +3,7 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { build, PLAYERS_EVERY, plan, type Manifest } from '../../scripts/snapshot/build.mts'
+import { build, PLAYERS_EVERY, plan, REVERIFY_AFTER, REVERIFY_PER_RUN, type Manifest } from '../../scripts/snapshot/build.mts'
 import { TRIM_VERSION, trimPlayers, trimProjectionLines, trimSeasonGames, trimWeekStats } from '../sleeperTrim'
 
 // scripts/snapshot/build.mts against a mocked Sleeper and a mocked deployed site: what it snapshots, how it checks it,
@@ -122,15 +122,15 @@ describe('the snapshot producer', () => {
 
   it('carries final payloads over from the deployed site without asking Sleeper, and pulls the directory at most twice a day', async () => {
     deploy({
-      '/v1/stats/nfl/regular/2026/1': { file: '/data/2026/stats/1.json', body: trimWeekStats(week), fetchedAt: NOW - 50 * 24 * HOUR, final: true, trim: 'stats' },
-      '/v1/stats/nfl/regular/2025': { file: '/data/2025/gp.json', body: trimSeasonGames(season), fetchedAt: NOW - 90 * 24 * HOUR, final: true, trim: 'gp' },
+      '/v1/stats/nfl/regular/2026/1': { file: '/data/2026/stats/1.json', body: trimWeekStats(week), fetchedAt: NOW - 5 * 24 * HOUR, final: true, trim: 'stats' },
+      '/v1/stats/nfl/regular/2025': { file: '/data/2025/gp.json', body: trimSeasonGames(season), fetchedAt: NOW - 6 * 24 * HOUR, final: true, trim: 'gp' },
       '/v1/players/nfl': { file: '/data/players.json', body: trimPlayers(players), fetchedAt: NOW - PLAYERS_EVERY + HOUR, final: false, trim: 'players' },
     })
     const m = await run()
     expect(sleeperCalls()).not.toContain('/v1/stats/nfl/regular/2026/1')
     expect(sleeperCalls()).not.toContain('/v1/stats/nfl/regular/2025')
     expect(sleeperCalls()).not.toContain('/v1/players/nfl')
-    expect(m.files['/v1/stats/nfl/regular/2026/1']?.fetchedAt).toBe(NOW - 50 * 24 * HOUR)
+    expect(m.files['/v1/stats/nfl/regular/2026/1']?.fetchedAt).toBe(NOW - 5 * 24 * HOUR)
     // A deployed copy that does not match its hash is not carried over.
     deployed.set('/data/2025/gp.json', '{"tampered":1}')
     calls = []
@@ -155,6 +155,44 @@ describe('the snapshot producer', () => {
     expect(most).toBe(1)
     expect(sleeperCalls().filter((p) => p === '/v1/players/nfl')).toHaveLength(1)
     expect(new Set(seen)).toEqual(new Set(['ff-snapshot (+https://ff.sujeff.com)']))
+  })
+
+  it('marks nothing final in the off-season or for a state it does not know (finding 3)', () => {
+    for (const season_type of ['off', 'weird', undefined]) {
+      const jobs = plan({ season: '2027', week: 0, season_type })
+      expect(jobs.filter((j) => j.final), String(season_type)).toEqual([])
+      expect(jobs.map((j) => j.path)).toEqual(['/v1/players/nfl', '/v1/stats/nfl/regular/2026', '/v1/stats/nfl/regular/2025'])
+    }
+  })
+
+  it('drops a carried-over final when this plan no longer calls the payload final', async () => {
+    // A week 3 captured as final by an earlier (wrong) plan; this state says week 3 is last week, not yet final.
+    deploy({ '/v1/stats/nfl/regular/2026/3': { file: '/data/2026/stats/3.json', body: trimWeekStats(week), fetchedAt: NOW - HOUR, final: true, trim: 'stats' } })
+    const m = await run()
+    expect(sleeperCalls()).toContain('/v1/stats/nfl/regular/2026/3')
+    expect(m.files['/v1/stats/nfl/regular/2026/3']).toMatchObject({ final: false, fetchedAt: NOW })
+    // And with Sleeper down it keeps the copy, no longer final.
+    sleeper = (path) => (path === '/v1/stats/nfl/regular/2026/3' ? json('down', 503) : sleeperBody(path))
+    const down = await run()
+    expect(down.files['/v1/stats/nfl/regular/2026/3']).toMatchObject({ final: false, fetchedAt: NOW - HOUR })
+  })
+
+  it('fetches the oldest few finals again after a week, replacing them only when the new copy passes (finding 4)', async () => {
+    const old = (i: number) => NOW - REVERIFY_AFTER - (i + 1) * HOUR
+    deploy(
+      Object.fromEntries(
+        Array.from({ length: 6 }, (_, i) => [`/v1/projections/nfl/regular/2026/${i + 1}`, { file: `/data/2026/proj/${i + 1}.json`, body: trimProjectionLines(proj), fetchedAt: old(i), final: true, trim: 'proj' }]),
+      ),
+    )
+    // Week 10: weeks 1-9 are final. The 2nd-oldest's fresh copy fails its shape: it keeps the old one.
+    sleeper = (path) => (path === '/v1/state/nfl' ? json({ season: '2026', week: 10, season_type: 'regular' }) : path === '/v1/projections/nfl/regular/2026/5' ? json({}) : sleeperBody(path))
+    const m = await run()
+    const asked = sleeperCalls().filter((p) => /projections\/nfl\/regular\/2026\/[1-6]$/.test(p))
+    expect(asked).toHaveLength(REVERIFY_PER_RUN)
+    expect(asked).toEqual(['/v1/projections/nfl/regular/2026/3', '/v1/projections/nfl/regular/2026/4', '/v1/projections/nfl/regular/2026/5', '/v1/projections/nfl/regular/2026/6'])
+    expect(m.files['/v1/projections/nfl/regular/2026/6']?.fetchedAt).toBe(NOW)
+    expect(m.files['/v1/projections/nfl/regular/2026/5']?.fetchedAt).toBe(old(4))
+    expect(m.files['/v1/projections/nfl/regular/2026/1']?.fetchedAt).toBe(old(0))
   })
 
   it('without the NFL state, carries the deployed snapshots over as they are', async () => {

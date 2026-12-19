@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { TRIM_VERSION, trimPlayers, trimWeekStats } from '../sleeperTrim'
 import type { CacheScope } from '../sleeper'
@@ -21,7 +22,12 @@ let calls: string[]
 let manifestStatus = 200
 let fileFails = false
 
-const entry = (file: string, fetchedAt: number, final: boolean, trim: string, over: Partial<Entry> = {}): Entry => ({ file, fetchedAt, final, trim, trimVersion: TRIM_VERSION, bytes: 1, hash: `h${file.length}`, ...over })
+const sha1 = (s: string) => createHash('sha1').update(s).digest('hex')
+/** An entry whose hash is that of the body served for it (set once the bodies are). */
+const entry = (file: string, fetchedAt: number, final: boolean, trim: string, over: Partial<Entry> = {}): Entry => ({ file, fetchedAt, final, trim, trimVersion: TRIM_VERSION, bytes: 1, hash: '', ...over })
+const hashed = () => {
+  for (const e of Object.values(files)) if (!e.hash) e.hash = sha1(JSON.stringify(bodies[e.file]))
+}
 
 let mod: typeof import('../sleeper')
 beforeEach(async () => {
@@ -32,15 +38,19 @@ beforeEach(async () => {
   fileFails = false
   files = {
     '/v1/players/nfl': entry('/data/players.json', NOW - 2 * HOUR, false, 'players'),
-    '/v1/stats/nfl/regular/2026/3': entry('/data/2026/stats/3.json', NOW - 40 * 24 * HOUR, true, 'stats'),
+    '/v1/stats/nfl/regular/2026/3': entry('/data/2026/stats/3.json', NOW - 10 * 24 * HOUR, true, 'stats'),
     '/v1/stats/nfl/regular/2026/14': entry('/data/2026/stats/14.json', NOW - HOUR, false, 'stats'),
     '/v1/projections/nfl/regular/2026/15': entry('/data/2026/proj/15.json', NOW - HOUR, false, 'proj'),
   }
   bodies = { '/data/players.json': trimPlayers(players), '/data/2026/stats/3.json': trimWeekStats(week), '/data/2026/stats/14.json': {}, '/data/2026/proj/15.json': proj }
+  hashed()
   vi.stubGlobal('fetch', async (input: string) => {
     calls.push(input)
     const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { 'content-type': 'application/json' } })
-    if (input === '/data/manifest.json') return manifestStatus === 200 ? json({ v: 1, builtAt: NOW, files }) : json(null, manifestStatus)
+    if (input === '/data/manifest.json') {
+      hashed()
+      return manifestStatus === 200 ? json({ v: 1, builtAt: NOW, files }) : json(null, manifestStatus)
+    }
     if (input.startsWith('/data/')) {
       if (fileFails) throw new TypeError('Failed to fetch')
       return json(bodies[input.split('?')[0] ?? ''])
@@ -125,6 +135,47 @@ describe('reading snapshots', () => {
     set()
     await mod.getPlayers()
     expect(sleeperCalls()).toEqual(['https://api.sleeper.app/v1/players/nfl'])
+  })
+
+  it('keeps scored projections and stat lines no fresher than the snapshot lines they come from (finding 2)', async () => {
+    await mod.getScoredProjections('L', '2026', 15, { pts_ppr: 1 }, true)
+    await mod.getWeekStatLines('2026', 15)
+    expect(sleeperCalls()).toEqual([])
+    // The lines were fetched an hour before: at 2.5 hours they are 3.5 hours old, past the 3-hour time.
+    vi.setSystemTime(NOW + 2.5 * HOUR)
+    await mod.getScoredProjections('L', '2026', 15, { pts_ppr: 1 }, true)
+    await mod.getWeekStatLines('2026', 15)
+    expect(sleeperCalls()).toEqual(['https://api.sleeper.app/v1/projections/nfl/regular/2026/15'])
+  })
+
+  it('trusts a final snapshot for 14 days, then reads Sleeper (finding 4)', async () => {
+    files['/v1/stats/nfl/regular/2026/3'] = entry('/data/2026/stats/3.json', NOW - 15 * 24 * HOUR, true, 'stats')
+    await mod.getWeekStats('2026', 3, true)
+    expect(sleeperCalls()).toEqual(['https://api.sleeper.app/v1/stats/nfl/regular/2026/3'])
+  })
+
+  it('reads Sleeper when a file does not match its manifest, and reads the manifest again (finding 5)', async () => {
+    bodies['/data/players.json'] = { replaced: { player_id: 'x' } }
+    await mod.getPlayers()
+    expect(sleeperCalls()).toEqual(['https://api.sleeper.app/v1/players/nfl'])
+    await mod.getWeekStats('2026', 3, true)
+    expect(calls.filter((u) => u === '/data/manifest.json')).toHaveLength(2)
+  })
+
+  it('after "Clear cache and reload", the next load reads Sleeper for all but finals, and the one after uses snapshots (finding 6)', async () => {
+    mod.clearFantasyCache()
+    vi.resetModules()
+    const next = await import('../sleeper')
+    await next.getPlayers()
+    await next.getWeekStats('2026', 3, true)
+    expect(sleeperCalls()).toEqual(['https://api.sleeper.app/v1/players/nfl'])
+    vi.resetModules()
+    const after = await import('../sleeper')
+    calls = []
+    vi.setSystemTime(NOW + 1_000)
+    // A fresh module is a fresh load (no IndexedDB here): the flag was read once, so snapshots serve again.
+    await after.getWeekProjections('2026', 15)
+    expect(sleeperCalls()).toEqual([])
   })
 
   it('reads the manifest once a load', async () => {

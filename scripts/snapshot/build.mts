@@ -8,7 +8,7 @@
 //
 // Polite to Sleeper: one request at a time with a pause between, a user agent, the player directory pulled at most
 // every PLAYERS_EVERY, and a final payload (a finished week, a past season) carried over from the deployed site
-// rather than fetched again. A fetch that fails, or a payload that fails its shape (too few players or lines, or far
+// rather than fetched again, except the oldest few past REVERIFY_AFTER each run. A fetch that fails, or a payload that fails its shape (too few players or lines, or far
 // smaller than the copy it would replace), keeps the deployed copy, so a Sleeper blip never publishes junk; with no
 // deployed copy, the address is left out and the app reads Sleeper for it.
 
@@ -28,6 +28,9 @@ export type Job = { path: string; file: string; trim: TrimName; final: boolean; 
 const HOUR = 60 * 60_000
 /** The player directory is pulled at most this often (Sleeper asks for about daily); between pulls the last is kept. */
 export const PLAYERS_EVERY = 12 * HOUR
+/** Final payloads older than this are fetched again (a few a run), and replace the old only if they pass. */
+export const REVERIFY_AFTER = 7 * 24 * HOUR
+export const REVERIFY_PER_RUN = 4
 /** A payload under this share of the copy it would replace has collapsed, not shrunk. */
 export const SHRINK = 0.25
 const UA = 'ff-snapshot (+https://ff.sujeff.com)'
@@ -35,15 +38,27 @@ const UA = 'ff-snapshot (+https://ff.sujeff.com)'
 const sha1 = (s: string) => createHash('sha1').update(s).digest('hex')
 const size = (v: unknown) => (Array.isArray(v) ? v.length : v && typeof v === 'object' ? Object.keys(v).length : -1)
 
-/** What to snapshot for the NFL's state: settled weeks final, the weeks ahead's projections not. */
+/**
+ * What to snapshot for the NFL's state: settled weeks final, the weeks ahead's projections not. Only a state that says
+ * which weeks are settled (the regular season, the playoffs, the preseason) marks anything final; in the off-season
+ * (or an unknown type) `season` may name either year, so only the directory and past seasons' games are snapshotted,
+ * none of it final.
+ */
 export const plan = (state: NflState): Job[] => {
   const season = Number(state.season)
   const week = Number(state.week)
   if (!Number.isFinite(season) || season < 2000) return []
-  const type = state.season_type ?? 'regular'
-  // Weeks of this season played to the end: all of them after the regular season, none before it.
-  const played = type === 'regular' ? Math.max(0, Math.min(18, week - 1)) : type === 'pre' ? 0 : 18
+  const type = state.season_type ?? ''
   const jobs: Job[] = [{ path: '/v1/players/nfl', file: '/data/players.json', trim: 'players', final: false, min: 1000, reuseFor: PLAYERS_EVERY }]
+  const gp = (final: boolean) => {
+    for (const s of [season - 1, season - 2]) jobs.push({ path: `/v1/stats/nfl/regular/${s}`, file: `/data/${s}/gp.json`, trim: 'gp', final, min: 100 })
+  }
+  if (type !== 'regular' && type !== 'post' && type !== 'pre') {
+    gp(false)
+    return jobs
+  }
+  // Weeks of this season played to the end: all of them in the playoffs, none before the season.
+  const played = type === 'regular' ? Math.max(0, Math.min(18, week - 1)) : type === 'pre' ? 0 : 18
   // Last week's stats can still move with stat corrections; earlier weeks are final.
   for (let w = 1; w <= played; w++) jobs.push({ path: `/v1/stats/nfl/regular/${season}/${w}`, file: `/data/${season}/stats/${w}.json`, trim: 'stats', final: w < played || type !== 'regular', min: 50 })
   // Projections: a played week's are frozen; the weeks ahead move with every report. Far weeks may be thin.
@@ -51,7 +66,7 @@ export const plan = (state: NflState): Job[] => {
     if (w > played && type !== 'regular' && type !== 'pre') break
     jobs.push({ path: `/v1/projections/nfl/regular/${season}/${w}`, file: `/data/${season}/proj/${w}.json`, trim: 'proj', final: w <= played, min: w <= Math.max(played, week) + 2 ? 50 : 0 })
   }
-  for (const s of [season - 1, season - 2]) jobs.push({ path: `/v1/stats/nfl/regular/${s}`, file: `/data/${s}/gp.json`, trim: 'gp', final: true, min: 100 })
+  gp(true)
   // Before the season the app reads last season's weeks as a proxy for player value.
   if (played === 0) for (let w = 1; w <= 18; w++) jobs.push({ path: `/v1/stats/nfl/regular/${season - 1}/${w}`, file: `/data/${season - 1}/stats/${w}.json`, trim: 'stats', final: true, min: 50 })
   return jobs
@@ -133,13 +148,22 @@ export const build = async (o: BuildOpts): Promise<Manifest> => {
     files[job.path] = { file: job.file, trim: job.trim, trimVersion: entry.trimVersion ?? TRIM_VERSION, fetchedAt: entry.fetchedAt, final: entry.final, bytes: body.length, hash: sha1(body) }
   }
 
+  // Finals are carried over, but the oldest few are fetched again each run, so a bad capture does not last.
+  const recheck = new Set(
+    jobs
+      .filter((j) => j.final && prev?.files[j.path]?.final && now() - (prev.files[j.path]?.fetchedAt ?? 0) > REVERIFY_AFTER)
+      .sort((a, b) => (prev?.files[a.path]?.fetchedAt ?? 0) - (prev?.files[b.path]?.fetchedAt ?? 0))
+      .slice(0, REVERIFY_PER_RUN)
+      .map((j) => j.path),
+  )
   for (const job of jobs) {
     const before = prev?.files[job.path]
-    const young = before && before.trimVersion === TRIM_VERSION && (before.final || (job.reuseFor !== undefined && now() - before.fetchedAt < job.reuseFor))
+    // A final copy is carried over only while this plan still calls the payload final; the directory while it is young.
+    const young = before && before.trimVersion === TRIM_VERSION && ((before.final && job.final && !recheck.has(job.path)) || (job.reuseFor !== undefined && now() - before.fetchedAt < job.reuseFor))
     if (young) {
       const kept = await deployed(job.path)
       if (kept) {
-        await write(job, kept.body, { fetchedAt: kept.entry.fetchedAt, final: kept.entry.final || job.final, trimVersion: kept.entry.trimVersion })
+        await write(job, kept.body, { fetchedAt: kept.entry.fetchedAt, final: kept.entry.final && job.final, trimVersion: kept.entry.trimVersion })
         continue
       }
     }
@@ -159,7 +183,7 @@ export const build = async (o: BuildOpts): Promise<Manifest> => {
     }
     // Sleeper failed or sent junk: the deployed copy, as old as it is (the app ignores it once too old).
     const kept = await deployed(job.path)
-    if (kept) await write(job, kept.body, { fetchedAt: kept.entry.fetchedAt, final: kept.entry.final, trimVersion: kept.entry.trimVersion })
+    if (kept) await write(job, kept.body, { fetchedAt: kept.entry.fetchedAt, final: kept.entry.final && job.final, trimVersion: kept.entry.trimVersion })
     log(`${job.path}: ${why}; ${kept ? 'kept the deployed copy' : 'left out'}`)
   }
 

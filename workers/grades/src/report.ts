@@ -47,6 +47,16 @@ export const validReport = (text: string): Report | string => {
   return { v: 1, msg: b.msg as string, stack: b.stack as string, hash: b.hash as string, build: b.build as string, ua: b.ua as string, t: b.t }
 }
 
+/**
+ * A network's key in the log: an HMAC of the UTC day and the IP under REPORT_KEY. Without the key it cannot be worked
+ * back to an IP (an unsalted hash of the 4 billion IPv4 addresses could be), and it changes every day, as the caps do.
+ */
+export const reportNet = async (ip: string, key: string, now: number) => {
+  const k = await crypto.subtle.importKey('raw', new TextEncoder().encode(key), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])
+  const mac = new Uint8Array(await crypto.subtle.sign('HMAC', k, new TextEncoder().encode(`${dayOf(now)}:${ip}`)))
+  return Array.from(mac.slice(0, 10), (b) => b.toString(16).padStart(2, '0')).join('')
+}
+
 /** Equal strings in time that does not depend on where they first differ. */
 export const sameSecret = (a: string, b: string) => {
   const x = new TextEncoder().encode(a)

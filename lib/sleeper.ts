@@ -17,7 +17,7 @@ import type {
 } from './types'
 import { idbClear, idbDrop, idbGet, idbMeta, idbPrune, idbSet, idbTouch, type Meta } from './idbCache'
 import { STALE_LOCAL, removeStored } from './storage'
-import { snapshotFor, type SnapKind } from './snapshots'
+import { bypassSnapshotsOnce, snapshotFor, type SnapKind } from './snapshots'
 import { KEEP_POSITIONS, keptPositions, playerKept, trimProjectionLines, trimSeasonGames, trimWeekStats } from './sleeperTrim'
 
 const BASE = 'https://api.sleeper.app/v1'
@@ -80,6 +80,8 @@ const writeCache = (key: string, data: unknown, f: string | undefined, persist: 
 }
 
 export const clearFantasyCache = () => {
+  // The next load reads Sleeper rather than a snapshot that may be what the user is clearing (finished weeks aside).
+  bypassSnapshotsOnce()
   memory.clear()
   clearedAt = Date.now()
   void idbClear()
@@ -355,15 +357,22 @@ const projTtl = (final: boolean, near: boolean) => (final ? 7 * DAY : near ? 3 *
  * many leagues score it). A week already played is kept under its own key for a week and persisted, so it is never
  * downloaded again for another league; a week ahead lives in memory, since each league keeps its own small scored copy.
  */
+const projLinesKey = (season: string, week: number, final: boolean) => `proj-all:${season}:${week}${final ? ':final' : ''}`
 const getProjectionLines = (season: string, week: number, ttl: number, final: boolean) =>
   cachedGet<WeekStats, WeekStats>(`/projections/nfl/regular/${season}/${week}`, ttl, {
-    key: `proj-all:${season}:${week}${final ? ':final' : ''}`,
+    key: projLinesKey(season, week, final),
     persist: final,
     transform: trimProjectionLines,
     snap: 'proj',
   })
 
 export const getWeekProjections = (season: string, week: number) => getProjectionLines(season, week, 3 * HOUR, false)
+
+/**
+ * When the lines a derived copy was made from were fetched from Sleeper (a snapshot's can be hours old): the derived
+ * copy is kept with that time, so it is never fresher than its source.
+ */
+const linesTime = (season: string, week: number, final: boolean) => memory.get(projLinesKey(season, week, final))?.t
 
 /**
  * A week of projections reduced to one league-scored number per player.
@@ -403,7 +412,7 @@ export const getScoredProjections = (
         const pts = scoreProjectionLine(lines[id], scoring)
         if (pts) out[id] = pts
       }
-      return out
+      return new Fetched(out, undefined, linesTime(season, week, final))
     },
     true,
     scope,
@@ -499,7 +508,7 @@ export const getWeekStatLines = (season: string, week: number, scope?: Scope) =>
       const raw = await getProjectionLines(season, week, 3 * HOUR, false)
       const out: WeekStats = {}
       for (const id of Object.keys(raw)) if ((raw[id]?.pts_ppr ?? 0) >= 2 || (raw[id]?.fgm ?? 0) > 0) out[id] = raw[id]
-      return out
+      return new Fetched(out, undefined, linesTime(season, week, false))
     },
     true,
     scope,

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import worker from '../../workers/grades/src/index'
 import type { SqlLike } from '../../workers/grades/src/meter'
-import { REPORT, ReportCore, validReport } from '../../workers/grades/src/report'
+import { REPORT, ReportCore, reportNet, validReport } from '../../workers/grades/src/report'
 
 // The worker's error-report endpoint (workers/grades/src/report.ts): validation, limits, the ring buffer on a real
 // SQLite, and the listing behind the REPORT_KEY bearer token.
@@ -58,7 +58,7 @@ describe('client error reports', () => {
 
   it('stores a sendBeacon report (text/plain), refuses a foreign site, and limits each IP per minute', async () => {
     const core = new ReportCore(sqlite())
-    const env = { GRADES: kv, REPORT_LOG: logNs(core) }
+    const env = { GRADES: kv, REPORT_LOG: logNs(core), REPORT_KEY: 'k3y-for-salt' }
     expect((await post(env, JSON.stringify(good))).status).toBe(204)
     expect((await post(env, JSON.stringify(good), '7.7.7.8', 'https://evil.example')).status).toBe(403)
     expect((await post(env, '{"v":1}')).status).toBe(400)
@@ -67,8 +67,20 @@ describe('client error reports', () => {
     const statuses: number[] = []
     for (let i = 0; i < REPORT.ipPerMinute + 2; i++) statuses.push((await post(env, JSON.stringify(good), '6.6.6.6')).status)
     expect(statuses.filter((s) => s === 429).length).toBeGreaterThan(0)
-    // Without the log, refused rather than lost silently.
+    // Without the log, or without REPORT_KEY (which salts each network's key), refused rather than lost silently.
     expect((await post({ GRADES: kv }, JSON.stringify(good), '5.5.5.1')).status).toBe(503)
+    expect((await post({ GRADES: kv, REPORT_LOG: logNs(core) }, JSON.stringify(good), '5.5.5.2')).status).toBe(503)
+  })
+
+  it('keys each network by an HMAC under REPORT_KEY and the day, never a bare hash of the IP (finding 7)', async () => {
+    const day = Date.parse('2026-12-10T12:00:00Z')
+    const a = await reportNet('203.0.113.9', 'key-one', day)
+    expect(a).toMatch(/^[0-9a-f]{20}$/)
+    expect(await reportNet('203.0.113.9', 'key-one', day + 3_600_000)).toBe(a)
+    expect(await reportNet('203.0.113.9', 'key-two', day)).not.toBe(a)
+    expect(await reportNet('203.0.113.9', 'key-one', day + 86_400_000)).not.toBe(a)
+    const { createHash } = await import('node:crypto')
+    expect(createHash('sha256').update('203.0.113.9').digest('hex').startsWith(a)).toBe(false)
   })
 
   it('keeps a ring of the latest, capped per network and per day', () => {

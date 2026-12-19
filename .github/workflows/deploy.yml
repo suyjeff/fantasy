@@ -41,9 +41,8 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      # The commit was tested when it was pushed; a scheduled run only refreshes the data.
+      # Every run, scheduled ones included: a scheduled run deploys main's head, which must pass whatever its push run did.
       - name: Test
-        if: github.event_name != 'schedule'
         run: npm test
 
       # Never fails the deploy: without snapshots the app reads Sleeper for everything.
