@@ -2,6 +2,12 @@
 
 Vite + React 19 + Tailwind 4 (`@tailwindcss/vite`, its optimizer off so Vite minifies CSS for `build.target`; no `tailwind.config.js` or PostCSS config): one hash-routed page (`index.html`, `src/main.tsx`, `src/App.tsx`), built as a static site. `npm run dev` (http://localhost:3040), `npm test`, `npx tsc --noEmit`. `npm run build` writes `out/` (hashed code, styles and faces under `/assets/`; `public/` copied as is), then `scripts/sw-manifest.mjs` writes the service worker's file list and the page's version. Build-time settings are `VITE_*` variables (`import.meta.env`). Pushes to `main` deploy to ff.sujeff.com.
 
+## Layout
+
+`src/features/<name>/` holds a page and what only it uses (views, sheets, hooks, and its own `lib/`); `src/shared/` (`ds/` primitives, `shell/`, `store/`, `ui/`, `hooks/`, `lib/`), `src/engine/` (the model, forecast, simulations, trade and lineup logic) and `src/data/` (Sleeper, ESPN, snapshots, caches) hold what two or more features use. `src/App.tsx`, `src/main.tsx` and `src/app/` wire the features together. A feature imports shared, engine and data, and another feature only through the few files `src/__tests__/boundaries.test.ts` lists (with why); shared, engine and data import no feature. Imports across those parts use the `@/` alias (src/, in tsconfig.json and vite.config.mts); within one, relative paths. Tests live in a `__tests__` folder beside the code they test; fixtures shared between tests in `src/__tests__/`.
+
+Shared state lives in one store (`src/shared/store/appStore.ts`, on `src/shared/store/store.ts`: `useSyncExternalStore` with selectors), read by slice: `useFantasy('data', 'analysis')` re-renders when those change, not on a nudge or a sheet. Server data stays in `src/data/sleeper.ts`'s caches and the live week's store (`src/shared/hooks/useLiveWeek.ts`).
+
 ## UI work
 
 Any change to what the app looks like or how it moves goes through the design skills in `.claude/skills/`:
@@ -11,7 +17,7 @@ Any change to what the app looks like or how it moves goes through the design sk
 - `emil-design-eng`: component and motion decisions. `animate`, `choreograph`, `review-animations`, `remove-animations` and `animation-performance` for motion specifically.
 - `break-ui` for worst-case data, `mobile-native` for phone feel, `gestures` for sheets and drags.
 
-The house style wins where a skill disagrees with it: dense, technical, square corners (except phone quick-look sheets, which fit the device via `SwipeSheet fit="device"` and `components/ds/deviceFit.tsx`; full-screen phone panels such as Settings, Assistant GM, the trade builder and the power reveal stay `fit="square"`), 1px hairlines, IBM Plex Sans with mono labels, `ff-` colour tokens (`styles/fantasy.css`, `lib/themes.ts`; named for Tailwind in `styles/globals.css`), one accent, little motion and all of it under `motion-safe`. Tailwind's theme lives in CSS: `styles/globals.css` holds the `@theme` (the `ff-*` colours, `h-ctl-sm/md/lg`, the type scale, radii, fonts, motion), the `hover:`/`xl:`/`2xl:` variants and the Tailwind 3 base-style compat, and imports `styles/divide.css` (Tailwind 3's `divide-*` rules, one line per class in use, checked by `lib/__tests__/divideCss.test.ts`) and `styles/fantasy.css` into the utilities layer after Tailwind's utilities, so a `.ff` rule and a utility still meet on specificity then order. Opacity modifiers take any whole percent now (`bg-ff-pos/12`), and conflicting classes on one element resolve by Tailwind 4's order (`hidden` loses to `inline-flex`; `h-10` beats `h-8`): put the state in a variant (`max-sm:hidden`) rather than relying on order. Icons live in `components/ds/icons.tsx`; chevrons are always `ChevronIcon`, never text glyphs. Breadcrumb separators inside text labels (command palette: `Settings › Appearance`) stay as the "›" character.
+The house style wins where a skill disagrees with it: dense, technical, square corners (except phone quick-look sheets, which fit the device via `SwipeSheet fit="device"` and `src/shared/ds/deviceFit.tsx`; full-screen phone panels such as Settings, Assistant GM, the trade builder and the power reveal stay `fit="square"`), 1px hairlines, IBM Plex Sans with mono labels, `ff-` colour tokens (`styles/fantasy.css`, `src/shared/lib/themes.ts`; named for Tailwind in `styles/globals.css`), one accent, little motion and all of it under `motion-safe`. Tailwind's theme lives in CSS: `styles/globals.css` holds the `@theme` (the `ff-*` colours, `h-ctl-sm/md/lg`, the type scale, radii, fonts, motion), the `hover:`/`xl:`/`2xl:` variants and the Tailwind 3 base-style compat, and imports `styles/divide.css` (Tailwind 3's `divide-*` rules, one line per class in use, checked by `src/__tests__/divideCss.test.ts`) and `styles/fantasy.css` into the utilities layer after Tailwind's utilities, so a `.ff` rule and a utility still meet on specificity then order. Opacity modifiers take any whole percent now (`bg-ff-pos/12`), and conflicting classes on one element resolve by Tailwind 4's order (`hidden` loses to `inline-flex`; `h-10` beats `h-8`): put the state in a variant (`max-sm:hidden`) rather than relying on order. Icons live in `src/shared/ds/icons.tsx`; chevrons are always `ChevronIcon`, never text glyphs. Breadcrumb separators inside text labels (command palette: `Settings › Appearance`) stay as the "›" character.
 
 Check UI changes in a browser at 320, 390, 768 and 1280px, in a light and a dark theme, before calling them done.
 
@@ -19,7 +25,7 @@ Check UI changes in a browser at 320, 390, 768 and 1280px, in a light and a dark
 
 ### Every brief must carry these constraints
 - House style: dense, technical, square; Plex Sans, with Chivo Mono for data labels; dot grids; terse copy. Cut over-explanatory labels rather than adding them.
-- Players are he/his (team defenses neutral via lib/pronoun.ts); managers are never gendered.
+- Players are he/his (team defenses neutral via src/shared/lib/pronoun.ts); managers are never gendered.
 - Never put a position:fixed element touching the phone's bottom edge, and never set overflow on html: Safari 26 paints a solid band under its toolbar.
 - Control heights come from the shared tokens only (h-ctl-sm/md/lg, --ff-ctl-*).
 - Phone quick-look sheets are SwipeSheet fit="device"; Settings, Assistant GM, the trade builder and the power reveal are fit="square".
@@ -38,7 +44,7 @@ They replay a recorded league from `.audit/league.har` with its identity in `.au
 
 ### Checks, once per round before merge
 - npx tsc --noEmit -p . and npx vitest run
-- npm run lint: outtrue's design-system rules (oxlint.config.mts; primitives in components/ds, listed in its INDEX.md)
+- npm run lint: outtrue's design-system rules (oxlint.config.mts; primitives in src/shared/ds, listed in its INDEX.md)
 - npm run build (out/ must be byte-identical when built twice from one commit)
 - The four audits above, plus no horizontal overflow at 320
 - CI runs the same on every PR (.github/workflows/checks.yml, job "checks"): tsc, lint, tests, build, then heights.cjs (390, 1280), fixedbottom.cjs and sw.cjs (offline, data) on out/ against the anonymized fixture (scripts/audits/fixture, from anonymize-har.cjs; never commit .audit/)

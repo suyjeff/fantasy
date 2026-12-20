@@ -1,5 +1,5 @@
 // The app's service worker: the app opens at once, and offline, from what it cached, and a tab left open across a
-// deploy can still load the code it was built with. Registered in production only (lib/sw.ts).
+// deploy can still load the code it was built with. Registered in production only (src/shared/lib/sw.ts).
 //
 //   Pages         network first; past NAV_TIMEOUT_MS (or offline, or a server error) the shell this version cached.
 //   /assets/      cache first: the chunks, styles and fonts there are named by their contents, so a copy never goes
@@ -11,7 +11,7 @@
 //                 rule can go once those caches are gone (KEEP_DAYS after the first Vite version took over).
 //   Anything on another origin (Sleeper, the grades worker, the assistant's providers), and the data snapshots
 //   published with the site under /data/, is never touched here: the league's data has its own cache in IndexedDB
-//   (lib/idbCache).
+//   (src/data/idbCache).
 //
 // BUILD below is written by scripts/sw-manifest.mjs after `vite build`: this version's id (a digest of the page and
 // every file of the app's code, which the page also carries, in its ff-version meta), the build it belongs to (the
@@ -171,7 +171,7 @@ const warm = async () => {
 
 self.addEventListener('message', (event) => {
   const msg = event.data || {}
-  // The page's Reload: this waiting version takes over, and the page reloads onto it (lib/sw.ts).
+  // The page's Reload: this waiting version takes over, and the page reloads onto it (src/shared/lib/sw.ts).
   if (msg.type === 'skip') self.skipWaiting()
   // Which version this worker serves, so a page already on it is not told to reload.
   else if (msg.type === 'version') event.ports[0]?.postMessage({ build: BUILD.build, version: BUILD.version })

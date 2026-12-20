@@ -8,7 +8,7 @@
     <meta name="viewport" content="initial-scale=1.0, width=device-width, viewport-fit=cover, interactive-widget=resizes-content" />
     <title>Fantasy</title>
     <meta name="robots" content="noindex" />
-    <!-- The default theme's top bar, until the chosen theme is known (lib/useTheme then sets its own tag, first). -->
+    <!-- The default theme's top bar, until the chosen theme is known (src/shared/hooks/useTheme then sets its own tag, first). -->
     <meta name="theme-color" content="#111114" media="(prefers-color-scheme: dark)" />
     <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
     <!-- The league's first request (fetch, no credentials: the anonymous pool) and its pictures (plain images, which use
@@ -38,7 +38,7 @@
   </head>
   <!-- Grayscale smoothing everywhere, portaled sheets included. -->
   <body class="antialiased">
-    <!-- The app's root (components/ds/scrollLock holds it still under a sheet). Until the code runs it holds the blank
+    <!-- The app's root (src/shared/ds/scrollLock holds it still under a sheet). Until the code runs it holds the blank
          canvas in the default theme's ground, as the static export's page did. -->
     <div id="root"><div class="ff min-h-dvh bg-ff-bg"></div></div>
   </body>

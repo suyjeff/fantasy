@@ -8,7 +8,7 @@
  */
 .ff {
   color-scheme: light;
-  /* Zinc, the default theme (lib/themes.ts); a chosen theme overrides these inline. */
+  /* Zinc, the default theme (src/shared/lib/themes.ts); a chosen theme overrides these inline. */
   --ff-bg: 246 246 247;
   --ff-panel: 255 255 255;
   --ff-raised: 250 250 250;
@@ -25,7 +25,7 @@
   --ff-pos: 10 122 58;
   --ff-neg: 200 46 46;
   --ff-warn: 150 96 0;
-  /* The odds scale's middle ("Possible"): lib/themes.ts midInk for the default theme. */
+  /* The odds scale's middle ("Possible"): src/shared/lib/themes.ts midInk for the default theme. */
   --ff-mid: 77 80 0;
   --ff-s1: 42 120 214;
   --ff-s2: 235 104 52;
@@ -390,7 +390,7 @@ html.ff-page[data-ff-frozen] body {
 }
 
 /* A photo's edge: pure black or white at 10%, inside the picture, so a theme's tinted hairline never fringes it.
-   light-dark() follows the color-scheme each theme sets (lib/useTheme). */
+   light-dark() follows the color-scheme each theme sets (src/shared/hooks/useTheme). */
 .ff .ff-img-edge {
   outline: 1px solid rgb(0 0 0 / 0.1);
   outline: 1px solid light-dark(rgb(0 0 0 / 0.1), rgb(255 255 255 / 0.1));
@@ -439,7 +439,7 @@ html.ff-page[data-ff-frozen] body {
   outline-offset: -2px;
 }
 
-/* A table that scrolls sideways under a sticky first column (components/StickyScroll.tsx, lib/stickyScroll.ts). As it
+/* A table that scrolls sideways under a sticky first column (src/shared/shell/StickyScroll.tsx, src/shared/lib/stickyScroll.ts). As it
    scrolls, the first column gives up --ff-cut of its width, one pixel per pixel scrolled up to --ff-cut-max: it keeps
    its laid-out width (--ff-stick-w, measured at rest) and is clipped, so the table never reflows under the finger, and
    its names are cut to an ellipsis at the new edge. Where the browser has scroll-driven animations the scroll drives
@@ -1185,7 +1185,7 @@ html[data-ff-density] .ff .ff-aqua.ff-aqua-ask.ff-aqua-ask-fill {
   }
 }
 
-/* Panels. Each is a transition from the hidden state its first paint commits to [data-open] (components/ds/Sheet.tsx,
+/* Panels. Each is a transition from the hidden state its first paint commits to [data-open] (src/shared/ds/Sheet.tsx,
    useLeave), so closing one while it is still arriving turns it around from wherever it is, and one asked to stay
    while leaving comes back the same way. The scrim fades on its panel's own duration and curve, so the two land
    together. Leaving is one step quicker than arriving, and the panel stops taking clicks as it goes. Opened or closed
@@ -1616,7 +1616,7 @@ html[data-ff-density="comfortable"] .ff .gap-3:not([class*=":gap-"]) { gap: 16px
 }
 
 /* Controls set inside text or a tight strip reach out toward 44px on phones, as far as their neighbours allow
-   (useHitSpread in components/ds/hooks.ts measures the room and sets --hit-*). */
+   (useHitSpread in src/shared/ds/hooks.ts measures the room and sets --hit-*). */
 @media (max-width: 767px) {
   .ff .ff-hit-spread {
     position: relative;
@@ -1631,7 +1631,7 @@ html[data-ff-density="comfortable"] .ff .gap-3:not([class*=":gap-"]) { gap: 16px
   }
 }
 
-/* Haptic switch (components/ds/HapticSwitch): the see-through switch an iPhone needs under the finger to play a control's
+/* Haptic switch (src/shared/ds/HapticSwitch): the see-through switch an iPhone needs under the finger to play a control's
    haptic. It covers its control and takes no room; a control left unpositioned is positioned for it (at no specificity,
    so a control's own position wins), and one that reaches past its edges on a phone (ff-hit, ff-hit-spread) takes the
    switch out as far, so a tap anywhere the control answers lands on it. */
@@ -1665,10 +1665,10 @@ html[data-ff-density="comfortable"] .ff .gap-3:not([class*=":gap-"]) { gap: 16px
 }
 
 /* ---------- Power-rank reveal (weekly) ----------
- * The Tuesday reveal (components/PowerReveal.tsx) and its banners (RevealBanner.tsx). The reveal is an
+ * The Tuesday reveal (src/features/power/PowerReveal.tsx) and its banners (RevealBanner.tsx). The reveal is an
  * event, so it is allowed more colour than the rest of the app: the theme's accent running into the crown's gold for the
  * banners' edge, and gold for the No. 1 crown. Gold is an RGB triplet like every token, set per mode here
- * for before a theme loads; a chosen theme sets its own (lib/themes.ts). Every motion here is a transform, an
+ * for before a theme loads; a chosen theme sets its own (src/shared/lib/themes.ts). Every motion here is a transform, an
  * opacity or a clip, and each one is switched off under reduced motion. */
 .ff {
   --ff-gold: 182 128 4;
@@ -2013,7 +2013,7 @@ html[data-ff-density="comfortable"] .ff .gap-3:not([class*=":gap-"]) { gap: 16px
   }
 }
 
-/* ---- Reveal acts (components/RevealActs.tsx) ----
+/* ---- Reveal acts (src/features/power/RevealActs.tsx) ----
  * An act arrives with a short rise and leaves the same way, a little quicker, under the next one: opacity and
  * transform only, since these layers fill the stage and blurring them costs every frame on a weak phone. The
  * presenter's small block, swapped at each step of the ranking, can afford the blur that bridges the swap. */
@@ -2047,7 +2047,7 @@ html[data-ff-density="comfortable"] .ff .gap-3:not([class*=":gap-"]) { gap: 16px
 }
 
 /* Line art: ink, accent, construction and gold strokes; square nodes. The tone classes are built from a name
-   (components/RevealArt, `ff-rv-${tone}`), so no search for the literal class finds them: keep these. */
+   (src/shared/ui/RevealArt, `ff-rv-${tone}`), so no search for the literal class finds them: keep these. */
 .ff .ff-rv-art :is(.ff-rv-ink, .ff-rv-hot, .ff-rv-cons, .ff-rv-gold) {
   fill: none;
   stroke-width: 1.25;
@@ -2155,7 +2155,7 @@ html[data-ff-density="comfortable"] .ff .gap-3:not([class*=":gap-"]) { gap: 16px
   }
 }
 
-/* ---------- Trade builder (components/TradeBuilder.tsx, components/TradeDock.tsx) ----------
+/* ---------- Trade builder (src/features/trades/TradeBuilder.tsx, src/features/trades/TradeDock.tsx) ----------
  * On the house tokens. Switching rosters by tap or swipe slides the list 16px the way the tabs went (movement only:
  * the new roster is painted whole from its first frame, so nothing waits on it; from the keyboard it swaps at once).
  * What joins the deal fades in (ff-fade-in), the pick count pops from 0.9, a minimized trade rises into the dock. The wide-screen dialog is a transition like
@@ -2295,7 +2295,7 @@ html[data-ff-frozen] .ff-frozen-out {
   }
 }
 
-/* ---------- Assistant GM (components/assistant) ----------
+/* ---------- Assistant GM (src/features/assistant) ----------
  * Motion only where the reader is waiting on work, or once as something arrives: the running step's square ticks and a
  * scan crosses it, the clock runs, the answer streams behind a caret; a card rises in once, under its answer.
  * Nothing idle loops. Every state is also said in words or glyphs (a check, a cross, "Working…"), never by motion
@@ -2900,7 +2900,7 @@ html[data-asgm-dock] {
 }
 
 /* ---------- Playoff mode ----------
- * The playoffs' own surfaces (components/playoffs): the preview card, the Dashboard's playoff head, the round recap
+ * The playoffs' own surfaces (src/features/playoffs): the preview card, the Dashboard's playoff head, the round recap
  * and the champion. Drawn in the reveal's language, as an event: the engineering-sheet dot grid, corner registration
  * ticks and a gold rule along the top, gold being the reveal's colour for a title. Nothing here moves at rest; a live
  * game says so with its score's live dot. */
@@ -3012,7 +3012,7 @@ html[data-asgm-dock] {
     transition-duration: var(--ff-dur-press);
   }
 }
-/* A team out of the title race in a table (components/playoffs/Status outRow): its name and figures greyed, its avatar
+/* A team out of the title race in a table (src/shared/ui/playoffs/Status outRow): its name and figures greyed, its avatar
  * faded, so the teams still playing for it stand out. Yours keeps its accent. */
 .ff tr.ff-po-out > td,
 .ff tr.ff-po-out > td *:not(.text-ff-accent, .ff-po-nav) {
@@ -3025,7 +3025,7 @@ html[data-asgm-dock] {
 .ff .ff-po-nav {
   color: rgb(var(--ff-gold-ink));
 }
-/* ---- Sidebar card stack (components/playoffs/SideCards.tsx) ----
+/* ---- Sidebar card stack (src/features/playoffs/SideCards.tsx) ----
  * Each card behind (depth --d) steps up --ff-stack-peek, narrower and dimmer, and lifts --ff-stack-lift more on hover or
  * focus; a swipe drags the front card by --dx and draws the next forward by --p. Reduced motion moves only opacity. */
 .ff .ff-stack {
@@ -3161,7 +3161,7 @@ html[data-asgm-dock] {
   }
 }
 
-/* ---------- Rounded drawer (components/ds/deviceFit.tsx, components/ds/SwipeSheet.tsx) ----------
+/* ---------- Rounded drawer (src/shared/ds/deviceFit.tsx, src/shared/ds/SwipeSheet.tsx) ----------
  * A phone's glance sheets (a player, a team, a game; SwipeSheet fit="device") fit the phone, after rounded-drawer
  * (MIT): each floats an inset clear of the screen's sides and foot, its outline (a clip-path set from script) takes
  * the native sheet's corner at the top and, where its foot meets the screen's (a home-screen app in portrait, or a

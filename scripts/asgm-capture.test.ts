@@ -1,4 +1,4 @@
-// Captures a real league, as the app loads it, into the Assistant GM test fixture (lib/__tests__/fixtures/asgm-league.json.gz).
+// Captures a real league, as the app loads it, into the Assistant GM test fixture (src/__tests__/fixtures/asgm-league.json.gz).
 // Skipped unless ASGM_CAPTURE is set; it reads Sleeper's public API:
 //   ASGM_CAPTURE=1 ASGM_USER=<sleeper username> ASGM_LEAGUE=<league id> npx vitest run scripts/asgm-capture.test.ts
 // Players are trimmed to the ones the league touches, and nothing identifying is kept (see anonymise): team, manager
@@ -8,7 +8,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { gunzipSync, gzipSync } from 'node:zlib'
 import { describe, expect, it } from 'vitest'
-import { loadLeagueData, type LeagueData } from '../lib/useLeagueData'
+import { loadLeagueData, type LeagueData } from '../src/data/useLeagueData'
 
 const NAMES = ['Gridiron Gang', 'Waiver Wolves', 'Bye Week Bandits', 'Flex Capacitors', 'Red Zone Rebels', 'Fourth & Long', 'Hail Marys', 'Blitz Brigade', 'Pocket Passers', 'Two-Point Tries', 'Goal Line Stand', 'Sack Masters', 'Punt Returners', 'Screen Team']
 
@@ -92,7 +92,7 @@ export const anonymise = (d: LeagueData): LeagueData => {
   return remapIds(out, new Map()) as LeagueData
 }
 
-const FIXTURE = join(__dirname, '..', 'lib', '__tests__', 'fixtures', 'asgm-league.json.gz')
+const FIXTURE = join(__dirname, '..', 'src', '__tests__', 'fixtures', 'asgm-league.json.gz')
 
 describe.skipIf(!process.env.ASGM_ANON)('anonymise the fixture on disk', () => {
   it('rewrites it', () => {

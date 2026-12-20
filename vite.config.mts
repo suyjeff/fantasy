@@ -1,5 +1,6 @@
 /// <reference types="vitest/config" />
 import { execSync } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig, type Plugin } from 'vite'
@@ -58,7 +59,7 @@ const page = (): Plugin => ({
     handler(_options, bundle) {
       // The chunks' import map is written into the page (build.chunkImportMap); its file is not served.
       delete bundle['importmap.json']
-      // Every chunk's dynamic imports go through lib/chunkRetry, which imports a chunk that failed once from a new
+      // Every chunk's dynamic imports go through src/shared/lib/chunkRetry, which imports a chunk that failed once from a new
       // address. Before that module has run, a plain import() of the same chunk.
       for (const chunk of Object.values(bundle)) {
         if (chunk.type !== 'chunk') continue
@@ -73,6 +74,8 @@ export default defineConfig({
   // reorder a :has() rule with others, and Firefox before 121 drops the whole rule. Vite's CSS minifier does that pass
   // instead, for build.target (build.cssTarget follows it), prefixes included.
   plugins: [react(), tailwindcss({ optimize: false }), page()],
+  // `@/` is src/ (tsconfig.json paths), for imports from one part of the app into another.
+  resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
   build: {
     outDir: 'out',
     emptyOutDir: true,
@@ -92,14 +95,14 @@ export default defineConfig({
       },
     },
   },
-  // The model's Web Worker (lib/engine.worker.ts): a module worker, its code split like the page's.
+  // The model's Web Worker (src/engine/engine.worker.ts): a module worker, its code split like the page's.
   worker: { format: 'es' },
   server: { port: 3040, strictPort: true },
   // Not the dev server's port: a production build's service worker registered here must never serve the dev server.
   preview: { port: 3041, strictPort: true },
   test: {
     environment: 'jsdom',
-    // The grades worker has its own install and runs on Cloudflare; its pure logic is tested from lib/__tests__.
+    // The grades worker has its own install and runs on Cloudflare; its pure logic is tested from src/**/__tests__.
     // The live accuracy suite reads Sleeper's API on its own schedule: npm run test:accuracy.
     exclude: [...configDefaults.exclude, 'workers/**', 'tests/accuracy/**', 'research/**'],
   },

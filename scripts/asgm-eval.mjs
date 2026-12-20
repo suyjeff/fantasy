@@ -8,7 +8,7 @@
 //   ASGM_PROVIDER=anthropic ASGM_KEY=sk-ant-... ASGM_MODEL=<model id> node scripts/asgm-eval.mjs
 //   ASGM_PROVIDER=house ASGM_HOUSE_URL=https://ff-grades.<you>.workers.dev node scripts/asgm-eval.mjs
 //
-// Optional: ASGM_MODEL (default: the provider's default in lib/assistant/providers.ts; Anthropic: the newest on the
+// Optional: ASGM_MODEL (default: the provider's default in src/features/assistant/lib/providers.ts; Anthropic: the newest on the
 // account), ASGM_ONLY=start,faab-34 (question ids), ASGM_OUT=report.md (default asgm-eval.md), ASGM_DELAY_MS between
 // questions (default 3000; use 20000 on Groq's free tier, which allows 8,000 tokens a minute). The house provider
 // counts against the worker's daily allowance like any browser.

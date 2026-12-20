@@ -1,60 +1,55 @@
-import React, { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
-import { FantasyProvider } from '../components/FantasyContext'
-import { sheetKey, type SheetRef } from '../components/sheetRef'
-import { TradeDockProvider, preloadTradeBuilder } from '../components/TradeDock'
-import Shell, { SECTION_KEYS, preloadTour, routeAlias, sectionLabel, type SectionKey } from '../components/Shell'
-import { byKeyboard, cx, motionMs, motionToken, reducedMotion, PageTrailContext } from '../components/ds'
-import DashboardView from '../components/views/DashboardView'
-import type { OnboardResult } from '../components/Onboarding'
-import { READOUT } from '../components/views/modelTabs'
-import { DEFAULT_TRADE_VIEW, readTradeView, type TradeView } from '../lib/tradeView'
-import { readBracketView, type BracketLayout } from '../lib/bracketView'
-import { isPlayoffMode } from '../lib/playoffMode'
-import { managerTerms, type AcceptRead } from '../lib/behavior'
-import { applyLessons, ideaKey, learn, loadGrades, saveGrades, type GradeRecord, type Grades } from '../lib/grades'
-import { useSharedPrior, type SharedPrior } from '../lib/sharedGrades'
-import type { TradeIdea } from '../lib/trades'
-import { applyAdjustments, liveAdjustments, loadAdjustments, saveAdjustments, type Adjustment, type Adjustments } from '../lib/adjust'
-import { withWeights } from '../lib/analysis'
-import { preloadEngine } from '../lib/engineClient'
-import { useEngine } from '../components/useEngine'
-import { DEFAULT_POWER_WEIGHTS, type PowerWeights } from '../lib/power'
-import { purgeStaleCache } from '../lib/sleeper'
-import { whenIdle } from '../lib/idle'
-import { LoadFailed, dynamic, fallback, retryOnce } from '../components/lazyLoad'
-import { sharePlayoffs } from '../components/usePlayoffs'
-import { writeStored } from '../lib/storage'
-import { OUTCOME_MS, haptic } from '../lib/haptics'
-import { feedback } from '../lib/feedback'
-import { sound } from '../lib/sound'
-import { subscribeColumnEnter } from '../components/StickyScroll'
-import {
-  DEFAULT_HORIZON_MODE,
-  DEFAULT_PLAYOFF_WEIGHT,
-  LOAD_PREFS,
-  patchLoads,
-  providerName,
-  useLeagueData,
-  type HorizonMode,
-  type LoadOptions,
-  type Provider,
-} from '../lib/useLeagueData'
-import { useRoute } from '../lib/useRoute'
-import { setReportScrub } from '../lib/report'
-import { DEFAULT_MODEL, type ModelConfig } from '../lib/war'
-import { DEFAULT_THEME, themeById, type Scheme } from '../lib/themes'
-import { type Density } from '../components/ThemePicker'
-import { isSettingsTab, type SettingsTab } from '../components/settingsTabs'
-import { useTheme } from '../lib/useTheme'
-import { PlayoffNavFlair, SidebarCards } from '../components/playoffs/SideCards'
-import { useReveal } from '../components/useReveal'
-import { useDeepLink } from '../components/useDeepLink'
-import DeepLinkNote from '../components/DeepLinkNote'
-import UpdateNote, { useUpdate } from '../components/UpdateNote'
-import { preloadTradeShare } from '../components/TradeShareButton'
-import { AsgmProvider } from '../components/assistant/AsgmProvider'
-import { AsgmHost, AsgmRoute, preloadAsgmChat } from '../components/assistant/AsgmHost'
-import { AsgmHeaderButton, AsgmTopBarButton } from '../components/assistant/AsgmButtons'
+import React, { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import type { FantasyCtx } from '@/shared/store/fantasy'
+import { appStore, backSheet, closeSettings, closeSheet, leaveSettings, openSettings, router, setPalette, setPrefs, setSettingsTab, sheetApi, useApp, type LoadState } from '@/shared/store/appStore'
+import { PREFS_KEY, loadPrefs, type Prefs } from '@/shared/store/prefs'
+import { TradeDockProvider, preloadTradeBuilder } from '@/features/trades/TradeDock'
+import Shell, { preloadTour, sectionLabel, type SectionKey } from '@/shared/shell/Shell'
+import { byKeyboard, cx, motionMs, motionToken, reducedMotion, PageTrailContext } from '@/shared/ds'
+import DashboardView from '@/features/dashboard/DashboardView'
+import type { OnboardResult } from '@/features/onboarding/Onboarding'
+import { READOUT } from '@/features/model/modelTabs'
+import type { TradeView } from '@/engine/tradeView'
+import type { BracketLayout } from '@/engine/bracketView'
+import { isPlayoffMode } from '@/engine/playoffMode'
+import { managerTerms, type AcceptRead } from '@/engine/behavior'
+import { applyLessons, ideaKey, learn, loadGrades, saveGrades, type GradeRecord, type Grades } from '@/engine/grades'
+import { useSharedPrior, type SharedPrior } from '@/data/sharedGrades'
+import type { TradeIdea } from '@/engine/trades'
+import { applyAdjustments, liveAdjustments, loadAdjustments, saveAdjustments, type Adjustment, type Adjustments } from '@/engine/adjust'
+import { withWeights } from '@/engine/analysis'
+import { preloadEngine } from '@/engine/engineClient'
+import { useEngine } from '@/engine/useEngine'
+import type { PowerWeights } from '@/engine/power'
+import { purgeStaleCache } from '@/data/sleeper'
+import { shallow } from '@/shared/store/store'
+import { whenIdle } from '@/shared/lib/idle'
+import { LoadFailed, dynamic, fallback, retryOnce } from '@/shared/shell/lazyLoad'
+import { sharePlayoffs } from '@/shared/hooks/usePlayoffs'
+import { writeStored } from '@/shared/lib/storage'
+import { OUTCOME_MS, haptic } from '@/shared/lib/haptics'
+import { feedback } from '@/shared/lib/feedback'
+import { sound } from '@/shared/lib/sound'
+import { subscribeColumnEnter } from '@/shared/shell/StickyScroll'
+import { patchLoads, providerName, useLeagueData, type LoadOptions } from '@/data/useLeagueData'
+import { setReportScrub } from '@/shared/lib/report'
+import type { ModelConfig } from '@/engine/war'
+import type { Scheme } from '@/shared/lib/themes'
+import { type Density } from '@/shared/ui/ThemePicker'
+import { isSettingsTab } from '@/shared/shell/settingsTabs'
+import { useTheme } from '@/shared/hooks/useTheme'
+import { PlayoffNavFlair, SidebarCards } from '@/features/playoffs/SideCards'
+import { useReveal } from '@/shared/hooks/useReveal'
+import { useDeepLink } from '@/shared/hooks/useDeepLink'
+import DeepLinkNote from '@/app/DeepLinkNote'
+import UpdateNote, { useUpdate } from '@/shared/shell/UpdateNote'
+import { preloadTradeShare } from '@/features/share/TradeShareButton'
+import { AsgmProvider } from '@/features/assistant/AsgmProvider'
+import { AsgmHost, AsgmRoute, preloadAsgmChat } from '@/features/assistant/AsgmHost'
+import { AsgmHeaderButton, AsgmTopBarButton } from '@/features/assistant/AsgmButtons'
+
+// The page's state lives in a store (src/shared/store/appStore) that components read by slice. This file wires it: the
+// league's load and build (LeagueSync, which draws nothing), the shell, the section showing, and what opens over it
+// (the sheet, Settings, the palette), each a small reader of its own slice so opening one re-renders only it.
 
 // Every page but the dashboard is its own chunk, fetched in idle time once the league is up (preloadViews).
 type Outline = { tabs?: boolean; row?: boolean }
@@ -123,36 +118,36 @@ const lazy = <P extends object>(raw: () => Promise<{ default: React.ComponentTyp
   // sheet, the palette, Settings), so the props handed to it below are kept steady.
   return React.memo(dynamic(load, { loading: fallback(outline ? () => <ViewLoading {...(typeof outline === 'function' ? outline() : outline)} /> : undefined, { inline: !!outline }) }))
 }
-const MeView = lazy(() => import('../components/views/MeView'))
-const PlayoffsView = lazy(() => import('../components/views/PlayoffsView'), () => outlineOf('playoffs'))
-const SlateView = lazy(() => import('../components/views/SlateView'), OUTLINE.slate)
-const PlayersView = lazy(() => import('../components/views/PlayersView'), OUTLINE.players)
-const PowerView = lazy(() => import('../components/views/PowerView'))
-const TeamsView = lazy(() => import('../components/views/TeamsView'))
-const WaiversView = lazy(() => import('../components/views/WaiversView'))
-const StartSitView = lazy(() => import('../components/views/StartSitView'))
-const TradesView = lazy(() => import('../components/views/TradesView'))
-const AsgmPage = lazy(() => import('../components/assistant/AsgmPage'), OUTLINE.gm)
-const loadPalette = retryOnce(() => import('../components/CommandPalette'))
+const MeView = lazy(() => import('@/features/me/MeView'))
+const PlayoffsView = lazy(() => import('@/features/playoffs/PlayoffsView'), () => outlineOf('playoffs'))
+const SlateView = lazy(() => import('@/features/matchups/SlateView'), OUTLINE.slate)
+const PlayersView = lazy(() => import('@/features/players/PlayersView'), OUTLINE.players)
+const PowerView = lazy(() => import('@/features/power/PowerView'))
+const TeamsView = lazy(() => import('@/features/teams/TeamsView'))
+const WaiversView = lazy(() => import('@/features/waivers/WaiversView'))
+const StartSitView = lazy(() => import('@/features/startsit/StartSitView'))
+const TradesView = lazy(() => import('@/features/trades/TradesView'))
+const AsgmPage = lazy(() => import('@/features/assistant/AsgmPage'), OUTLINE.gm)
+const loadPalette = retryOnce(() => import('@/features/palette/CommandPalette'))
 const CommandPalette = lazy(loadPalette, null)
-const ModelView = lazy(() => import('../components/views/ModelView'))
+const ModelView = lazy(() => import('@/features/model/ModelView'))
 const Dashboard = React.memo(DashboardView)
 
 // What only shows on an interaction (a sheet, the trade builder, a share, the weekly reveal, Settings) or for a first
 // visit (onboarding) is its own chunk, kept out of the page's first load. Each comes in during idle time once the
 // league is drawn (preloadViews, first in line) and at once on the first touch, pointer or key (preloadOnIntent), so
 // opening one never waits on the network. Each draws nothing while it loads: they all open over the page. A chunk
-// that will not load (tried twice: retryOnce) says so, with a way to reload (components/lazyLoad).
-const loadSheets = retryOnce(() => import('../components/SheetHost'))
+// that will not load (tried twice: retryOnce) says so, with a way to reload (src/shared/shell/lazyLoad).
+const loadSheets = retryOnce(() => import('@/app/SheetHost'))
 const SheetHost = dynamic(loadSheets, { loading: fallback() })
-const loadSettings = retryOnce(() => import('../components/Settings'))
+const loadSettings = retryOnce(() => import('@/features/settings/Settings'))
 const Settings = dynamic(loadSettings, { loading: fallback() })
-const loadReveal = retryOnce(() => import('../components/PowerReveal'))
+const loadReveal = retryOnce(() => import('@/features/power/PowerReveal'))
 const PowerReveal = dynamic(loadReveal, { loading: fallback() })
-const SharedTradeOpener = dynamic(retryOnce(() => import('../components/SharedTradeOpener')), { loading: fallback() })
+const SharedTradeOpener = dynamic(retryOnce(() => import('@/features/trades/SharedTradeOpener')), { loading: fallback() })
 // Until the form's code is in, the same blank page as before prefs are read. Preloaded too: Settings' "Switch user"
 // brings it back.
-const loadOnboarding = retryOnce(() => import('../components/Onboarding'))
+const loadOnboarding = retryOnce(() => import('@/features/onboarding/Onboarding'))
 const Onboarding = dynamic(loadOnboarding, { loading: ({ error }) => <div className="ff min-h-dvh bg-ff-bg pt-[30dvh]">{error && <LoadFailed inline />}</div> })
 /** The interaction chunks, most used first. */
 const INTERACTIONS: (() => Promise<unknown>)[] = [loadSheets, preloadTradeBuilder, loadPalette, preloadAsgmChat, preloadTradeShare, loadSettings, loadReveal, preloadTour, loadOnboarding]
@@ -189,43 +184,7 @@ const useSame = <T,>(x: T): T => {
   return kept.current.x
 }
 
-const PREFS_KEY = 'ff:prefs'
-
-export type Prefs = {
-  /** True once a league has been confirmed (a Sleeper username, or an ESPN league and team); until then the page shows onboarding. */
-  onboarded: boolean
-  /** Where the league lives. Missing in prefs saved before ESPN support, which were all Sleeper. */
-  provider: Provider
-  username: string
-  /** The Sleeper league picked in the switcher. */
-  leagueId: string | null
-  /** ESPN's league id and your team in it. */
-  espnLeagueId: string | null
-  espnTeamId: number | null
-  season: string | null
-  horizon: HorizonMode
-  playoffWeight: number
-  model: ModelConfig
-  weights: PowerWeights
-  /** Colour theme id (lib/themes.ts) and, for themes with both, light, dark or the system's. */
-  theme: string
-  scheme: Scheme
-  /** Compact (the default) or comfortable: type size and row height across the app. */
-  density: Density
-  /** How much each suggested trade shows on the Trades page: one row, the players, or everything. */
-  tradeView: TradeView
-  /** The desktop sidebar: shown, or folded away behind a show-sidebar button. */
-  sidebar: boolean
-  /** The Playoffs page's bracket: a list of rounds or the mapped bracket; null, whichever fits the width. */
-  bracketView: BracketLayout | null
-  /** Light taps under the finger on a touch screen (lib/haptics). */
-  haptics: boolean
-  /** A few interface sounds for the moments that matter (lib/sound). */
-  sound: boolean
-}
-
-// The settings a load reads (opts, below) are named in lib/useLeagueData; each must be one of these.
-void (LOAD_PREFS satisfies readonly (keyof Prefs)[])
+export type { Prefs } from '@/shared/store/prefs'
 
 const TOUR_KEY = 'ff:tour:v1'
 /** Per league and season, the latest power-rank week whose sidebar card was put away. */
@@ -248,113 +207,31 @@ const OPENS_MODAL = /^(?:tour|reveal|build|player:.+|trade:.+)$/
 /** `#settings` or `#settings/appearance`: a link that opens the settings dialog. */
 const SETTINGS_HASH = /^#\/?settings(?:\/([a-z]+))?$/
 
-const loadPrefs = (): Prefs => {
-  const base: Prefs = {
-    onboarded: false,
-    provider: 'sleeper',
-    username: '',
-    leagueId: null,
-    espnLeagueId: null,
-    espnTeamId: null,
-    season: null,
-    horizon: DEFAULT_HORIZON_MODE,
-    playoffWeight: DEFAULT_PLAYOFF_WEIGHT,
-    model: DEFAULT_MODEL,
-    weights: DEFAULT_POWER_WEIGHTS,
-    theme: DEFAULT_THEME,
-    scheme: 'system',
-    density: 'compact',
-    tradeView: DEFAULT_TRADE_VIEW,
-    sidebar: true,
-    bracketView: null,
-    haptics: true,
-    sound: true,
-  }
-  try {
-    const raw = window.localStorage.getItem(PREFS_KEY)
-    if (!raw) return base
-    // `tabs` was the phone tab bar's pages, since retired (every page is in the drawer): dropped, so the next save forgets it.
-    const { tabs: _tabs, ...p } = JSON.parse(raw) as Partial<Prefs> & { tabs?: unknown }
-    // Prefs saved before onboarding existed carry a username but no flag: they get the (pre-filled) form once.
-    const known = p.provider === 'espn' ? !!p.espnLeagueId : !!p.username
-    // A saved theme that has since been retired (gray, neutral, stone) falls back to the default.
-    return { ...base, ...p, theme: themeById(p.theme).id, tradeView: readTradeView(p.tradeView), bracketView: readBracketView(p.bracketView), haptics: p.haptics !== false, sound: p.sound !== false, onboarded: p.onboarded === true && known, model: { ...DEFAULT_MODEL, ...(p.model ?? {}) }, weights: { ...DEFAULT_POWER_WEIGHTS, ...(p.weights ?? {}) } }
-  } catch {
-    return base
-  }
+// A load that fails after it was asked for (Reload, or a setting that loads again: another league, season or
+// horizon) knocks, and one that works says so softly; the first load and the background ones, which nothing asked
+// for, stay silent. src/shared/lib/feedback further keeps it to a load an input asked for.
+let askedAt = -Infinity
+let reloadLeague = () => {}
+const reload = () => {
+  askedAt = performance.now()
+  reloadLeague()
 }
+/** Your settings. Only a change that loads the league again is a load asked for (askedAt); a theme or a view is not. */
+const update = (patch: Partial<Prefs>) => {
+  if (patchLoads(patch)) askedAt = performance.now()
+  setPrefs(patch)
+}
+const go = (s: SectionKey, sub?: string | null) => router.go(s, sub ?? undefined)
+const closePalette = () => setPalette(false)
+const onTeamPage = (id: number | null) => router.go('teams', id == null ? null : String(id), { page: appStore.get().route.page })
 
-const FantasyPage = () => {
-  const [prefs, setPrefs] = useState<Prefs | null>(null)
-  const route = useRoute(SECTION_KEYS, 'dash', routeAlias)
-  useTheme(prefs?.theme, prefs?.scheme ?? 'system', prefs != null)
-  // Density is one attribute on the root; styles/fantasy.css scales type and rows from it.
-  useEffect(() => {
-    if (!prefs) return
-    document.documentElement.dataset.ffDensity = prefs.density
-    return () => {
-      delete document.documentElement.dataset.ffDensity
-    }
-  }, [prefs?.density]) // eslint-disable-line react-hooks/exhaustive-deps
-  // Haptics follow the setting; a side-scrolled table's columns tick as a swipe brings them in (lib/haptics decides
-  // whether a finger is on that table, or its momentum still carries it).
-  useEffect(() => {
-    if (prefs) haptic.setEnabled(prefs.haptics !== false)
-  }, [prefs?.haptics]) // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => {
-    if (prefs) sound.setEnabled(prefs.sound !== false)
-  }, [prefs?.sound]) // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => subscribeColumnEnter((e) => void haptic.column(e.scroller)), [])
-  // The page scrolls vertically only: styles/fantasy.css locks the sideways axis on html/body while this class is set.
-  useEffect(() => {
-    document.documentElement.classList.add('ff-page')
-    return () => document.documentElement.classList.remove('ff-page')
-  }, [])
-  // The Model page split into M.O.N.K.E. (read-only) and Tuning; its read-only tabs moved over. (Other pages that
-  // moved are routed by routeAlias, in Shell.)
-  useEffect(() => {
-    if (route.section === 'model' && route.sub && READOUT.includes(route.sub as (typeof READOUT)[number])) route.go('monke', route.sub, { replace: true })
-  }, [route.section, route.sub]) // eslint-disable-line react-hooks/exhaustive-deps
-
-  // Settings is a dialog over the page, not a page. `#settings` (an old bookmark, or a link) opens it over whatever
-  // was showing and puts that page's address back, so Back never lands on a settings route.
-  const [settingsTab, setSettingsTab] = useState<SettingsTab | null>(null)
-  const lastRoute = useRef(route)
-  if (!SETTINGS_HASH.test(typeof window !== 'undefined' ? window.location.hash : '')) lastRoute.current = route
-  useEffect(() => {
-    const read = () => {
-      const m = SETTINGS_HASH.exec(window.location.hash)
-      if (!m) return
-      setSettingsTab(isSettingsTab(m[1]) ? m[1] : 'account')
-      setSettingsAsk((n) => n + 1)
-      const r = lastRoute.current
-      route.go(r.section, r.sub, { replace: true, page: r.page })
-    }
-    read()
-    window.addEventListener('hashchange', read)
-    return () => window.removeEventListener('hashchange', read)
-  }, []) // eslint-disable-line react-hooks/exhaustive-deps
-  // Reopened, it comes back to the category it was left on.
-  const lastTab = useRef<SettingsTab>('account')
-  if (settingsTab) lastTab.current = settingsTab
-  const [settingsAsk, setSettingsAsk] = useState(0)
-  const openSettings = useCallback((tab?: SettingsTab) => {
-    setSettingsTab(tab ?? lastTab.current)
-    setSettingsAsk((n) => n + 1)
-  }, [])
-  const closeSettings = useCallback(() => setSettingsTab(null), [])
-  // Asks an open Settings to go the way it always does (its leave), for something that needs the page behind it.
-  const [settingsLeave, setSettingsLeave] = useState(0)
-  const leaveSettings = useCallback(() => setSettingsLeave((n) => n + 1), [])
-
-  useEffect(() => {
-    setPrefs(loadPrefs())
-  }, [])
-  useEffect(() => {
-    if (!prefs) return
-    writeStored(PREFS_KEY, JSON.stringify(prefs))
-  }, [prefs])
-
+/**
+ * The league for the page: its load, your nudges laid on it, the model build off the main thread (useEngine), the
+ * power weights, the playoffs and your trade grades, written to the store for every view to read by slice. It draws
+ * nothing, so a nudge or a load's progress re-renders this and whatever reads what changed, not the page.
+ */
+const LeagueSync = () => {
+  const prefs = useApp((s) => s.prefs)
   // Nothing loads until a username is confirmed. Once one has been this
   // session, reopening the form (switch) keeps the current data live, so
   // backing out of it costs nothing.
@@ -369,28 +246,23 @@ const FantasyPage = () => {
       ? { ...common, provider: 'espn', leagueId: prefs.espnLeagueId, teamId: prefs.espnTeamId }
       : { ...common, provider: 'sleeper', username: prefs.username, leagueId: prefs.leagueId }
   }, [ready, prefs?.provider, prefs?.username, prefs?.leagueId, prefs?.espnLeagueId, prefs?.espnTeamId, prefs?.season, prefs?.horizon, prefs?.playoffWeight]) // eslint-disable-line react-hooks/exhaustive-deps
-  const { data: loaded, error, loading, progress, reload: reloadLeague } = useLeagueData(opts)
-  // Error reports (lib/report) leave this league's names out.
+  const { data: loaded, error, loading, progress, reload: reloadData } = useLeagueData(opts)
+  useLayoutEffect(() => {
+    reloadLeague = reloadData
+  }, [reloadData])
+  // Error reports (src/shared/lib/report) leave this league's names out.
   useEffect(() => {
     if (loaded) setReportScrub([loaded.league.name, ...loaded.leagues.map((l) => l.name), ...[loaded.me, ...loaded.users].flatMap((u) => [u.username, u.display_name, u.metadata?.team_name])])
   }, [loaded])
-  // A load that fails after it was asked for (Reload, or a setting that loads again: another league, season or
-  // horizon) knocks, and one that works says so softly; the first load and the background ones, which nothing asked
-  // for, stay silent. lib/feedback further keeps it to a load an input asked for.
-  const askedAt = useRef(-Infinity)
-  const reload = useCallback(() => {
-    askedAt.current = performance.now()
-    reloadLeague()
-  }, [reloadLeague])
   useEffect(() => {
-    if (error && performance.now() - askedAt.current < OUTCOME_MS) feedback.error({ late: true })
+    if (error && performance.now() - askedAt < OUTCOME_MS) feedback.error({ late: true })
   }, [error])
   const wasLoading = useRef(false)
   useEffect(() => {
     const done = wasLoading.current && !loading
     wasLoading.current = loading
-    if (done && !error && performance.now() - askedAt.current < OUTCOME_MS) {
-      askedAt.current = -Infinity
+    if (done && !error && performance.now() - askedAt < OUTCOME_MS) {
+      askedAt = -Infinity
       feedback.done({ late: true })
     }
   }, [loading]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -431,7 +303,7 @@ const FantasyPage = () => {
   // are built once from the league as loaded and kept when a read changes.
   // The Model › Tuning sliders apply on release, and what they set is deferred: the page answers at once with the
   // forecast it has. The build itself (a fresh analysis, the history and the season simulation) runs off the main
-  // thread (lib/engine), and until it lands the page keeps drawing the last one with the league it was built for, so
+  // thread (src/engine/engine), and until it lands the page keeps drawing the last one with the league it was built for, so
   // the league drawn (`data`) and its models always go together.
   const model = useDeferredValue(prefs?.model)
   const weights = useDeferredValue(prefs?.weights)
@@ -443,17 +315,12 @@ const FantasyPage = () => {
   // Keyed on the core, not the weighted analysis: the playoffs read no power ranking, so a weight slider never
   // reworks the bracket's odds.
   const playoffs = useMemo(() => (data && core && models ? sharePlayoffs(data, core, models) : null), [data, core, models])
-  // The Playoffs outline follows the league's phase from here on, and the next visit starts from it.
-  if (data) playoffsLive = isPlayoffMode(data)
-  useEffect(() => {
-    if (data) writeStored(PO_LIVE_KEY, isPlayoffMode(data) ? '1' : '0')
-  }, [data])
   // Your grades, learned once the league's behaviour is known (a grade from an older read is re-taken against it).
   const grades = useMemo(() => {
     const players = loaded?.players ?? {}
     const posOf = (id: string) => players[id]?.pos
     const name = (id: string) => players[id]?.name ?? id
-    // Who each manager is now, for grades from an older read (lib/grades gradedX).
+    // Who each manager is now, for grades from an older read (src/engine/grades gradedX).
     const behavior = models?.behavior
     const lessons = learn(gradeMap, posOf, sharedPrior, behavior ? (id) => managerTerms(behavior.teams[id]) : undefined)
     return {
@@ -470,40 +337,140 @@ const FantasyPage = () => {
       apply: (read: AcceptRead, idea: TradeIdea) => applyLessons(read, idea, lessons, name, posOf),
     }
   }, [gradeMap, leagueKey, loaded?.players, sharedPrior, models?.behavior])
+  // What every league view reads. A new object for any change in it, but each reader names the parts it reads
+  // (src/shared/store/fantasy), so a nudge re-renders what shows nudges, not the ~160 components that read the league.
+  const fantasy = useMemo<FantasyCtx | null>(
+    () => (data && analysis && core && models && playoffs ? { data, analysis, core, models, playoffs, adjust, grades, go, ...sheetApi } : null),
+    [data, analysis, core, models, playoffs, adjust, grades],
+  )
+  // When the league last arrived, for Settings › Data.
+  // Taken in the render the league arrives in, rather than in an effect after it, which re-rendered the whole page.
+  const loadedAt = useMemo(() => (loaded ? new Date() : null), [loaded])
+  const drawnPrefs = useMemo(() => (weights && model ? { weights, model } : null), [weights, model])
+  const hasLoaded = !!nudged
+  const load = useMemo<LoadState>(() => ({ loading, progress, error, loaded: hasLoaded, loadedAt, drawn: drawnPrefs }), [loading, progress, error, hasLoaded, loadedAt, drawnPrefs])
+  // Into the store before the browser paints: a reader (the page included) re-renders in the same frame.
+  useLayoutEffect(() => appStore.set({ fantasy, load }), [fantasy, load])
+  useEffect(() => closeSheet(), [leagueKey])
+  return null
+}
+
+/** The detail sheet over whatever page you are on, re-rendering as its trail changes (and nothing else with it). */
+const SheetLayer = () => {
+  const stack = useApp((s) => s.sheets)
+  return stack.length > 0 ? <SheetHost stack={stack} onBack={backSheet} onClose={closeSheet} /> : null
+}
+
+type SettingsProps = React.ComponentProps<typeof Settings>
+/** Settings, over any page, re-rendering as it opens, closes and changes category. */
+const SettingsLayer = (props: Omit<SettingsProps, 'tab' | 'onTab' | 'onClose' | 'reopen' | 'leave'>) => {
+  const s = useApp((st) => st.settings)
+  return s.tab ? <Settings tab={s.tab} onTab={setSettingsTab} onClose={closeSettings} reopen={s.ask} leave={s.leave} {...props} /> : null
+}
+
+type PaletteProps = React.ComponentProps<typeof CommandPalette>
+/** The command palette, mounted from the first time it opens; ⌘K re-renders it alone. */
+const PaletteLayer = (props: Omit<PaletteProps, 'open' | 'onClose'>) => {
+  const p = useApp((s) => s.palette)
+  return p.used ? <CommandPalette open={p.open} onClose={closePalette} {...props} /> : null
+}
+
+/** A section's tab and the page under it, read here so a change of tab re-renders the page showing, not the shell. */
+const Routed = ({ children }: { children: (r: { sub: string | null; page: string | null }) => ReactNode }) => children(useApp((s) => s.route))
+const RoutedAsgm = () => {
+  const r = useApp((s) => s.route)
+  return <AsgmRoute section={r.section} sub={r.sub} />
+}
+
+const FantasyPage = () => {
+  const prefs = useApp((s) => s.prefs)
+  const section = useApp((s) => s.route.section)
+  // The league the page draws, without your nudges and grades (each reader of those takes them from the store).
+  const league = useApp((s) => (s.fantasy ? { data: s.fantasy.data, analysis: s.fantasy.analysis, models: s.fantasy.models } : null), shallow)
+  const { loading, progress, error, loaded, loadedAt, drawn } = useApp((s) => s.load)
+  const data = league?.data ?? null
+  const analysis = league?.analysis ?? null
+  const models = league?.models ?? null
+  useTheme(prefs?.theme, prefs?.scheme ?? 'system', prefs != null)
+  // Density is one attribute on the root; styles/fantasy.css scales type and rows from it.
+  useEffect(() => {
+    if (!prefs) return
+    document.documentElement.dataset.ffDensity = prefs.density
+    return () => {
+      delete document.documentElement.dataset.ffDensity
+    }
+  }, [prefs?.density]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Haptics follow the setting; a side-scrolled table's columns tick as a swipe brings them in (src/shared/lib/haptics decides
+  // whether a finger is on that table, or its momentum still carries it).
+  useEffect(() => {
+    if (prefs) haptic.setEnabled(prefs.haptics !== false)
+  }, [prefs?.haptics]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (prefs) sound.setEnabled(prefs.sound !== false)
+  }, [prefs?.sound]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => subscribeColumnEnter((e) => void haptic.column(e.scroller)), [])
+  // The page scrolls vertically only: styles/fantasy.css locks the sideways axis on html/body while this class is set.
+  useEffect(() => {
+    document.documentElement.classList.add('ff-page')
+    return () => document.documentElement.classList.remove('ff-page')
+  }, [])
+
+  // Settings is a dialog over the page, not a page. `#settings` (an old bookmark, or a link) opens it over whatever
+  // was showing and puts that page's address back, so Back never lands on a settings route. The route follows the
+  // address from here (src/shared/store/router.ts), after the last route that was not Settings' is kept track of.
+  const lastRoute = useRef(appStore.get().route)
+  useEffect(() => {
+    const keep = () => {
+      if (!SETTINGS_HASH.test(window.location.hash)) lastRoute.current = appStore.get().route
+    }
+    const unsubscribe = appStore.subscribe(keep)
+    const unlisten = router.listen()
+    keep()
+    return () => {
+      unlisten()
+      unsubscribe()
+    }
+  }, [])
+  useEffect(() => {
+    const read = () => {
+      const m = SETTINGS_HASH.exec(window.location.hash)
+      if (!m) return
+      openSettings(isSettingsTab(m[1]) ? m[1] : 'account')
+      const r = lastRoute.current
+      router.go(r.section, r.sub, { replace: true, page: r.page })
+    }
+    read()
+    window.addEventListener('hashchange', read)
+    return () => window.removeEventListener('hashchange', read)
+  }, [])
+  // The Model page split into M.O.N.K.E. (read-only) and Tuning; its read-only tabs moved over. (Other pages that
+  // moved are routed by routeAlias, in Shell.)
+  const toMonke = useApp((s) => (s.route.section === 'model' && s.route.sub && READOUT.includes(s.route.sub as (typeof READOUT)[number]) ? s.route.sub : null))
+  useEffect(() => {
+    if (toMonke) router.go('monke', toMonke, { replace: true })
+  }, [toMonke])
+
+  useEffect(() => {
+    appStore.set({ prefs: loadPrefs() })
+  }, [])
+  useEffect(() => {
+    if (!prefs) return
+    writeStored(PREFS_KEY, JSON.stringify(prefs))
+  }, [prefs])
+
+  // The Playoffs outline follows the league's phase from here on, and the next visit starts from it.
+  if (data) playoffsLive = isPlayoffMode(data)
+  useEffect(() => {
+    if (data) writeStored(PO_LIVE_KEY, isPlayoffMode(data) ? '1' : '0')
+  }, [data])
   // What Assistant GM reads, and its button for every page header (kept steady, so headers don't re-render for it).
   const asgmLeague = useMemo(() => (data && analysis && models ? { data, analysis, models } : null), [data, analysis, models])
-  const goGm = useCallback(() => route.go('gm'), [route.go]) // eslint-disable-line react-hooks/exhaustive-deps
+  const goGm = useCallback(() => router.go('gm'), [])
   const asgmTrail = useMemo(() => <AsgmHeaderButton />, [])
 
-  // The one detail sheet, over whatever page you are on. Opening another from inside it swaps the content in place
-  // and keeps a short trail back; the same thing twice in a row is one entry.
-  const [sheets, setSheets] = useState<SheetRef[]>([])
-  const openSheet = useCallback(
-    (r: SheetRef) => setSheets((xs) => (xs.length && sheetKey(xs[xs.length - 1]) === sheetKey(r) ? xs : [...xs.slice(-7), r])),
-    [],
-  )
-  const closeSheet = useCallback(() => setSheets([]), [])
-  const backSheet = useCallback(() => setSheets((xs) => xs.slice(0, -1)), [])
-  const sheetApi = useMemo(
-    () => ({
-      openPlayer: (id: string) => openSheet({ kind: 'player', id }),
-      openTeam: (id: number) => openSheet({ kind: 'team', id }),
-      openGame: (key: string) => openSheet({ kind: 'game', key }),
-      openMatchup: (week: number, a: number, b: number) => openSheet({ kind: 'matchup', week, a, b }),
-      openPaths: () => openSheet({ kind: 'paths' }),
-      openBracket: (side: 'winners' | 'losers', id: number) => openSheet({ kind: 'bracket', side, id }),
-      openRecap: (round: number) => openSheet({ kind: 'recap', round }),
-    }),
-    [openSheet],
-  )
   // Cmd/Ctrl+K opens the command palette from anywhere, fields included; again closes it.
-  const [palette, setPalette] = useState(false)
-  const closePalette = useCallback(() => setPalette(false), [])
-  // Mounted from the first time it opens (its code comes in idle time before): until then it costs the page nothing.
-  const [paletteUsed, setPaletteUsed] = useState(false)
-  if (palette && !paletteUsed) setPaletteUsed(true)
   // Only once the app is up: on the loader or onboarding there is nothing to jump to, and a press there must not open it later.
-  const appUp = !!(data && analysis && models && prefs)
+  const appUp = !!(league && prefs)
   const canPalette = useRef(appUp)
   canPalette.current = appUp
   useEffect(() => {
@@ -550,15 +517,14 @@ const FantasyPage = () => {
   } catch {
     // Storage blocked: the tour never starts by itself either.
   }
-  const revealPrefs = useMemo(() => (weights && model ? { weights, model } : null), [weights, model])
   // A shared Power Rank link: its league is selected once the visitor is through onboarding, then the week opens.
-  const selectLeague = useCallback((id: string | null, season?: string | null) => setPrefs((p) => (p ? { ...p, leagueId: id, ...(season !== undefined ? { season } : {}) } : p)), [])
+  const selectLeague = useCallback((id: string | null, season?: string | null) => setPrefs(season !== undefined ? { leagueId: id, season } : { leagueId: id }), [])
   const deepLink = useDeepLink({ onboarded: !!prefs?.onboarded, data, loading, selectLeague, leagueId: prefs?.leagueId ?? null, season: prefs?.season ?? null })
   const deep = useMemo(() => (deepLink.ready ? { week: deepLink.ready.week, finish: deepLink.finish } : null), [deepLink.ready?.week, deepLink.finish]) // eslint-disable-line react-hooks/exhaustive-deps
   // A shared trade opens in the builder (or says why it can't), and the reveal does not open over it this visit.
   const tradeLink = deepLink.sharedTrade
   // While a link is still finding its league, the reveal that opens by itself waits.
-  const reveal = useReveal({ data, analysis, models, prefs: revealPrefs, blocked: !appUp || tour || tourDue || tradeLink || (!!deepLink.link && !deepLink.ready), quiet: toured, deep })
+  const reveal = useReveal({ data, analysis, models, prefs: drawn, blocked: !appUp || tour || tourDue || tradeLink || (!!deepLink.link && !deepLink.ready), quiet: toured, deep })
   // The sidebar's power-rank card can be put away until the next week drops. The reveal stays a tap away on the
   // Teams › Power Rank and in the command palette.
   const cardLeague = data ? `${data.league.league_id}:${data.league.season}` : null
@@ -586,7 +552,6 @@ const FantasyPage = () => {
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [])
-  useEffect(() => setSheets([]), [leagueKey])
 
   // A new section fades its content in (the header stays put), so switching by pointer never flashes. From the
   // keyboard (the number keys, the palette) it swaps at once, and tabs within a page always do: both are used far
@@ -597,31 +562,22 @@ const FantasyPage = () => {
     if (!root || reducedMotion() || byKeyboard()) return
     const fade = { duration: motionMs('quick'), easing: motionToken('ease-out') }
     for (const el of root.children) if (!el.classList.contains('ff-pagehead')) el.animate?.([{ opacity: 0 }, { opacity: 1 }], fade)
-  }, [route.section])
-
-  // When the league last arrived, for Settings › Data.
-  // Taken in the render the league arrives in, rather than in an effect after it, which re-rendered the whole page.
-  const loadedAt = useMemo(() => (loaded ? new Date() : null), [loaded])
+  }, [section])
 
   const seasonOptions = useMemo(() => {
     const current = Number(data?.state.league_season ?? data?.state.season ?? new Date().getFullYear())
     return [current, current - 1, current - 2].map(String)
   }, [data])
 
-  // Functional form, so two updates in one handler (Model's "Reset all") both land.
-  // Steady, as are the handlers built on it below, so the memoized pages and the palette are not re-rendered for them.
-  const update = useCallback((patch: Partial<Prefs>) => {
-    // Only a change that loads the league again is a load asked for (askedAt, above); a theme or a view is not.
-    if (patchLoads(patch)) askedAt.current = performance.now()
-    setPrefs((p) => (p ? { ...p, ...patch } : p))
-  }, [])
+  // Steady, as are the handlers built on the store's actions, so the memoized pages and the palette are not
+  // re-rendered for them.
   const on = useMemo(
     () => ({
-      navigate: (s: SectionKey) => route.go(s),
+      navigate: (s: SectionKey) => router.go(s),
       league: (id: string | null) => update({ leagueId: id }),
       sidebar: (open: boolean) => update({ sidebar: open }),
       search: () => setPalette(true),
-      me: () => route.go('me'),
+      me: () => router.go('me'),
       theme: (t: string) => update({ theme: t }),
       scheme: (m: Scheme) => update({ scheme: m }),
       density: (d: Density) => update({ density: d }),
@@ -642,26 +598,16 @@ const FantasyPage = () => {
       bracketView: (v: BracketLayout | null) => update({ bracketView: v }),
       model: (m: ModelConfig) => update({ model: m }),
       weights: (w: PowerWeights) => update({ weights: w }),
-      team: (id: number) => route.go('teams', String(id)),
+      team: (id: number) => router.go('teams', String(id)),
     }),
-    [route.go, update, closeSettings, leaveSettings], // eslint-disable-line react-hooks/exhaustive-deps
+    [],
   )
-  const onTeamPage = useCallback((id: number | null) => route.go('teams', id == null ? null : String(id), { page: route.page }), [route.go, route.page]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const myTeam = analysis && analysis.myRosterId != null ? analysis.teamById[analysis.myRosterId] : null
   const mySeason = myTeam ? analysis!.seasonById[myTeam.rosterId] : null
   const horizonWeeks = data?.horizon.map((h) => h.week) ?? []
   const leagueList = useMemo(() => (data?.leagues ?? []).map((l) => ({ id: l.league_id, name: l.name })), [data?.leagues])
 
-  const section = route.section as SectionKey
-  // What every league view reads; the sidebar's cards and flair read it too, though the shell sits outside the page.
-  // Kept as one object while none of it changes (go and the sheet openers are steady), so the ~160 components reading
-  // it re-render for a new league read, not for a sheet, the palette, Settings or the tour.
-  const go = useCallback((s: SectionKey, sub?: string | null) => route.go(s, sub ?? undefined), [route.go]) // eslint-disable-line react-hooks/exhaustive-deps
-  const fctx = useMemo(
-    () => (data && analysis && core && models && playoffs ? { data, analysis, core, models, playoffs, adjust, grades, go, ...sheetApi } : null),
-    [data, analysis, core, models, playoffs, adjust, grades, go, sheetApi],
-  )
   const me = useMemo(
     () =>
       myTeam
@@ -670,49 +616,53 @@ const FantasyPage = () => {
     [myTeam, mySeason, on.me],
   )
   const power = useMemo(() => (showCard ? { recap: reveal.source?.recap ?? null, pending: reveal.pending, onOpen: reveal.show, onDismiss: hideCard, onPrime: reveal.prime } : null), [showCard, reveal.source, reveal.pending, reveal.show, reveal.prime, hideCard])
-  const navFooter = useMemo(
-    () =>
-      fctx
-        ? (closeDrawer?: () => void) => (
-            <FantasyProvider value={fctx}>
-              <SidebarCards key={cardLeague} close={closeDrawer} power={power} />
-            </FantasyProvider>
-          )
-        : undefined,
-    [fctx, cardLeague, power],
-  )
-  const flair = useMemo(() => (fctx ? { playoffs: <FantasyProvider value={fctx}><PlayoffNavFlair /></FantasyProvider> } : undefined), [fctx])
+  // The sidebar's cards and flair read the league from the store too, though the shell sits outside the page.
+  const hasLeague = !!league
+  const navFooter = useMemo(() => (hasLeague ? (closeDrawer?: () => void) => <SidebarCards key={cardLeague} close={closeDrawer} power={power} /> : undefined), [hasLeague, cardLeague, power])
+  const flair = useMemo(() => (hasLeague ? { playoffs: <PlayoffNavFlair /> } : undefined), [hasLeague])
   // A team's own page lives under Teams by its id (#teams/3/results); any other sub is one of the Teams tabs.
-  const isTeam = (sub: string | null) => !!sub && /^\d+$/.test(sub) && !!analysis?.teamById[Number(sub)]
+  const teamSub = useApp((s) => (s.route.section === 'teams' && s.route.sub && /^\d+$/.test(s.route.sub) ? Number(s.route.sub) : null))
+  const isTeam = teamSub != null && !!analysis?.teamById[teamSub]
   const title = data ? `${sectionLabel(section) ?? 'Fantasy'} · ${data.league.name}` : 'Fantasy'
   // A new deploy waiting in the service worker: offered, never forced.
   const appUpdate = useUpdate()
 
   // Until prefs are read (first client render), draw nothing rather than flash the wrong screen.
-  if (!prefs) return <div className="ff min-h-dvh bg-ff-bg" />
+  if (!prefs)
+    return (
+      <>
+        <LeagueSync />
+        <div className="ff min-h-dvh bg-ff-bg" />
+      </>
+    )
   if (!prefs.onboarded) {
     return (
-      <Onboarding
-        initial={{ provider: prefs.provider, username: prefs.username, espnLeagueId: prefs.espnLeagueId, espnTeamId: prefs.espnTeamId }}
-        onDone={(r: OnboardResult) => {
-          if (r.provider === 'espn') {
-            const same = prefs.provider === 'espn' && r.leagueId === prefs.espnLeagueId
-            update({ onboarded: true, provider: 'espn', espnLeagueId: r.leagueId, espnTeamId: r.teamId, season: same ? prefs.season : null })
-            return
-          }
-          const same = prefs.provider !== 'espn' && r.username.toLowerCase() === prefs.username.trim().toLowerCase()
-          update({ onboarded: true, provider: 'sleeper', username: r.username, leagueId: same ? prefs.leagueId : null, season: same ? prefs.season : null })
-        }}
-        onCancel={(prefs.provider === 'espn' ? prefs.espnLeagueId : prefs.username) ? () => update({ onboarded: true }) : undefined}
-        cancelLabel={prefs.provider === 'espn' ? `keep ESPN league ${prefs.espnLeagueId}` : `keep @${prefs.username}`}
-        hint={deepLink.link ? (deepLink.link.trade ? 'Someone shared a trade with you. Sign in and it opens in the trade builder.' : deepLink.link.week != null ? 'Someone shared a Power Rank with you. Sign in and it opens right up.' : 'Someone shared a league with you. Sign in and it opens right up.') : undefined}
-      />
+      <>
+        <LeagueSync />
+        <Onboarding
+          initial={{ provider: prefs.provider, username: prefs.username, espnLeagueId: prefs.espnLeagueId, espnTeamId: prefs.espnTeamId }}
+          onDone={(r: OnboardResult) => {
+            if (r.provider === 'espn') {
+              const same = prefs.provider === 'espn' && r.leagueId === prefs.espnLeagueId
+              update({ onboarded: true, provider: 'espn', espnLeagueId: r.leagueId, espnTeamId: r.teamId, season: same ? prefs.season : null })
+              return
+            }
+            const same = prefs.provider !== 'espn' && r.username.toLowerCase() === prefs.username.trim().toLowerCase()
+            update({ onboarded: true, provider: 'sleeper', username: r.username, leagueId: same ? prefs.leagueId : null, season: same ? prefs.season : null })
+          }}
+          onCancel={(prefs.provider === 'espn' ? prefs.espnLeagueId : prefs.username) ? () => update({ onboarded: true }) : undefined}
+          cancelLabel={prefs.provider === 'espn' ? `keep ESPN league ${prefs.espnLeagueId}` : `keep @${prefs.username}`}
+          hint={deepLink.link ? (deepLink.link.trade ? 'Someone shared a trade with you. Sign in and it opens in the trade builder.' : deepLink.link.week != null ? 'Someone shared a Power Rank with you. Sign in and it opens right up.' : 'Someone shared a league with you. Sign in and it opens right up.') : undefined}
+        />
+      </>
     )
   }
 
   return (
-    // Assistant GM sits above the shell, so the shell's own buttons (the phone's top bar) and every page header can open it.
-    <AsgmProvider league={data && analysis && models ? asgmLeague : null} leagueId={data?.league.league_id ?? null} onPage={section === 'gm'} goPage={goGm}>
+    <>
+    <LeagueSync />
+    {/* Assistant GM sits above the shell, so the shell's own buttons (the phone's top bar) and every page header can open it. */}
+    <AsgmProvider league={asgmLeague} leagueId={data?.league.league_id ?? null} onPage={section === 'gm'} goPage={goGm}>
     <PageTrailContext.Provider value={asgmTrail}>
     <Shell
       assistant={<AsgmTopBarButton />}
@@ -729,7 +679,7 @@ const FantasyPage = () => {
       onSettings={openSettings}
       loading={loading}
       progress={progress}
-      boot={fctx || error ? undefined : loading ? progress : 'starting'}
+      boot={league || error ? undefined : loading ? progress : 'starting'}
       onRefresh={reload}
       source={providerName(data?.provider ?? prefs.provider)}
       onSearch={data ? on.search : undefined}
@@ -756,72 +706,65 @@ const FantasyPage = () => {
 
       {/* Settings open over any page, whether or not a league has loaded (or failed to), so a wrong season or user can
           always be put right. Rendered here once, so a league change or data arriving never remounts them. */}
-      {settingsTab && (
-        <Settings
-          tab={settingsTab}
-          onTab={setSettingsTab}
-          onClose={closeSettings}
-          reopen={settingsAsk}
-          leave={settingsLeave}
-          prefs={prefs}
-          update={update}
-          leagues={leagueList}
-          leagueId={data?.league.league_id ?? null}
-          seasons={seasonOptions}
-          horizonWeeks={horizonWeeks}
-          playoffWeeks={data?.playoffWeeks ?? []}
-          onTour={on.settingsTour}
-          sync={{ loading, progress, loadedAt, source: providerName(data?.provider ?? prefs.provider), onReload: reload }}
-        />
-      )}
-      {fctx && data && analysis ? (
-        <FantasyProvider value={fctx}>
+      <SettingsLayer
+        prefs={prefs}
+        update={update}
+        leagues={leagueList}
+        leagueId={data?.league.league_id ?? null}
+        seasons={seasonOptions}
+        horizonWeeks={horizonWeeks}
+        playoffWeeks={data?.playoffWeeks ?? []}
+        onTour={on.settingsTour}
+        sync={{ loading, progress, loadedAt, source: providerName(data?.provider ?? prefs.provider), onReload: reload }}
+      />
+      {league && data && analysis ? (
+        <>
         {/* The trade builder's one deal, kept here so it outlives the page that opened it. */}
         <TradeDockProvider>
         <div key={data.league.league_id} ref={view} className={cx('transition-opacity', loading && 'opacity-60')}>
           {section === 'dash' && <Dashboard />}
-          {section === 'trades' && <TradesView data={data} analysis={analysis} sub={route.sub} onSub={route.setSub} view={prefs.tradeView} onView={on.tradeView} />}
-          {section === 'waivers' && <WaiversView data={data} analysis={analysis} sub={route.sub} onSub={route.setSub} />}
-          {section === 'startsit' && <StartSitView sub={route.sub} onSub={route.setSub} />}
-          {section === 'me' && <MeView data={data} analysis={analysis} sub={route.sub} onSub={route.setSub} onTeam={on.team} />}
+          {section === 'trades' && <Routed>{(r) => <TradesView data={data} analysis={analysis} sub={r.sub} onSub={router.setSub} view={prefs.tradeView} onView={on.tradeView} />}</Routed>}
+          {section === 'waivers' && <Routed>{(r) => <WaiversView data={data} analysis={analysis} sub={r.sub} onSub={router.setSub} />}</Routed>}
+          {section === 'startsit' && <Routed>{(r) => <StartSitView sub={r.sub} onSub={router.setSub} />}</Routed>}
+          {section === 'me' && <Routed>{(r) => <MeView data={data} analysis={analysis} sub={r.sub} onSub={router.setSub} onTeam={on.team} />}</Routed>}
           {section === 'teams' &&
-            (isTeam(route.sub) ? (
+            (isTeam ? (
               // One team's page. Moving to another team keeps the page, so rosters can be compared.
-              <TeamsView data={data} analysis={analysis} sub={route.sub} page={route.page} onPage={route.setPage} onTeam={onTeamPage} />
+              <Routed>{(r) => <TeamsView data={data} analysis={analysis} sub={r.sub} page={r.page} onPage={router.setPage} onTeam={onTeamPage} />}</Routed>
             ) : (
               // Every team: the Power Rank, the standings and the schedule left, each row opening that team's sheet.
-              <PowerView data={data} analysis={analysis} sub={route.sub} onSub={route.setSub} onTeam={sheetApi.openTeam} weights={prefs.weights} recap={reveal.source?.recap ?? null} pending={reveal.pending} onReveal={reveal.show} onPrime={reveal.prime} />
+              <Routed>{(r) => <PowerView data={data} analysis={analysis} sub={r.sub} onSub={router.setSub} onTeam={sheetApi.openTeam} weights={prefs.weights} recap={reveal.source?.recap ?? null} pending={reveal.pending} onReveal={reveal.show} onPrime={reveal.prime} />}</Routed>
             ))}
-          {section === 'players' && <PlayersView data={data} analysis={analysis} sub={route.sub} onSub={route.setSub} />}
-          {section === 'slate' && <SlateView data={data} analysis={analysis} sub={route.sub} onSub={route.setSub} />}
+          {section === 'players' && <Routed>{(r) => <PlayersView data={data} analysis={analysis} sub={r.sub} onSub={router.setSub} />}</Routed>}
+          {section === 'slate' && <Routed>{(r) => <SlateView data={data} analysis={analysis} sub={r.sub} onSub={router.setSub} />}</Routed>}
           {section === 'gm' && <AsgmPage />}
-          {section === 'playoffs' && <PlayoffsView sub={route.sub} onSub={route.setSub} bracketView={prefs.bracketView} onBracketView={on.bracketView} />}
+          {section === 'playoffs' && <Routed>{(r) => <PlayoffsView sub={r.sub} onSub={router.setSub} bracketView={prefs.bracketView} onBracketView={on.bracketView} />}</Routed>}
           {(section === 'model' || section === 'monke') && (
-            <ModelView
-              key={section}
-              mode={section === 'monke' ? 'readout' : 'tuning'}
-              data={data}
-              analysis={analysis}
-              sub={route.sub}
-              onSub={route.setSub}
-              model={prefs.model}
-              setModel={on.model}
-              weights={prefs.weights}
-              setWeights={on.weights}
-              reload={reload}
-            />
+            <Routed key={section}>
+              {(r) => (
+                <ModelView
+                  mode={section === 'monke' ? 'readout' : 'tuning'}
+                  data={data}
+                  analysis={analysis}
+                  sub={r.sub}
+                  onSub={router.setSub}
+                  model={prefs.model}
+                  setModel={on.model}
+                  weights={prefs.weights}
+                  setWeights={on.weights}
+                  reload={reload}
+                />
+              )}
+            </Routed>
           )}
         </div>
-        <AsgmRoute section={section} sub={route.sub} />
+        <RoutedAsgm />
         <AsgmHost />
-        {sheets.length > 0 && <SheetHost stack={sheets} onBack={backSheet} onClose={closeSheet} />}
+        <SheetLayer />
         {reveal.open && reveal.view && <PowerReveal source={reveal.view} run={reveal.open.run} asked={reveal.open.asked} onClose={reveal.close} />}
         {deepLink.trade && <SharedTradeOpener trade={deepLink.trade} finish={deepLink.finish} />}
         {deepLink.note && <DeepLinkNote text={deepLink.note.text} onDismiss={deepLink.dismiss} />}
-        {paletteUsed && (
-        <CommandPalette
-          open={palette}
-          onClose={closePalette}
+        <PaletteLayer
           theme={prefs.theme}
           scheme={prefs.scheme}
           onTheme={on.theme}
@@ -837,20 +780,20 @@ const FantasyPage = () => {
           onRun={on.run}
           reveal={paletteReveal}
         />
-        )}
         </TradeDockProvider>
-        </FantasyProvider>
+        </>
       ) : (
         !error && (
           // The page's own outline from the first frame, with the load's progress in its header, so nothing moves when
           // the page's code and then the league arrive.
-          <ViewLoading {...outlineOf(section)} note={loading ? progress : nudged ? 'Simulating the season' : 'starting'} />
+          <ViewLoading {...outlineOf(section)} note={loading ? progress : loaded ? 'Simulating the season' : 'starting'} />
         )
       )}
       {appUpdate.reload && <UpdateNote onReload={appUpdate.reload} onDismiss={appUpdate.dismiss} />}
     </Shell>
     </PageTrailContext.Provider>
     </AsgmProvider>
+    </>
   )
 }
 
