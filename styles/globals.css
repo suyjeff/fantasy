@@ -16,10 +16,15 @@
 @import './divide.css' layer(utilities);
 @import './fantasy.css' layer(utilities);
 
-/* Only the app's own markup is scanned: not lib/, scripts/, research/, the docs or the skills' notes. */
+/* Only the app's own markup is scanned: not the model (src/engine), the data (src/data), the lib/ folders (src/shared/lib,
+   a feature's lib/), tests, scripts/, research/, the docs or the skills' notes. */
 @source '../index.html';
 @source '../src/**/*.{js,ts,jsx,tsx}';
-@source '../components/**/*.{js,ts,jsx,tsx}';
+@source not '../src/engine';
+@source not '../src/data';
+@source not '../src/shared/lib';
+@source not '../src/features/*/lib';
+@source not '../src/**/__tests__';
 
 @theme {
   /* xl and 2xl are the custom variants below. */

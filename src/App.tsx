@@ -417,7 +417,7 @@ const FantasyPage = () => {
 
   // Settings is a dialog over the page, not a page. `#settings` (an old bookmark, or a link) opens it over whatever
   // was showing and puts that page's address back, so Back never lands on a settings route. The route follows the
-  // address from here (src/shared/hooks/useRoute), after the last route that was not Settings' is kept track of.
+  // address from here (src/shared/store/router.ts), after the last route that was not Settings' is kept track of.
   const lastRoute = useRef(appStore.get().route)
   useEffect(() => {
     const keep = () => {

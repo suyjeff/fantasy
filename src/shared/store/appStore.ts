@@ -1,5 +1,5 @@
 import { createStore, useStore } from './store'
-import { createRouter, type Route } from '@/shared/hooks/useRoute'
+import { createRouter, type Route } from './router'
 import type { ModelConfig } from '@/engine/war'
 import type { PowerWeights } from '@/engine/power'
 import type { FantasyCtx } from './fantasy'
@@ -57,7 +57,7 @@ export const appStore = createStore<AppState>({
 /** A slice of the page's state; see src/shared/store/store useStore. */
 export const useApp = <T>(select: (s: AppState) => T, equal?: (a: T, b: T) => boolean) => useStore(appStore, select, equal)
 
-// Where you are: the section, its tab and a page under that, in the address (src/shared/hooks/useRoute).
+// Where you are: the section, its tab and a page under that, in the address (src/shared/store/router.ts).
 export const router = createRouter<SectionKey>(
   () => appStore.get().route,
   (route) => appStore.set({ route }),

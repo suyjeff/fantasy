@@ -44,7 +44,7 @@ const files = (dir: string): string[] =>
   })
 
 /** The code, without its comments (which name imports in prose). */
-const code = (file: string) => readFileSync(file, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '')
+const code = (file: string) => readFileSync(file, 'utf8').replace(/(^|\s)\/\*[\s\S]*?\*\//g, '$1').replace(/^\s*\/\/.*$/gm, '')
 const IMPORT = /(?:import|export)\s[^'"]*?from\s*['"]([^'"]+)['"]|import\(\s*['"]([^'"]+)['"]\s*\)|import\s+['"]([^'"]+)['"]/g
 const EXTS = ['', '.ts', '.tsx', '.mts', '/index.ts', '/index.tsx']
 /** The file an import names, relative to src/ (null for a package or a file outside src/). */
