@@ -71,9 +71,10 @@ jobs:
 
       # After GitHub Pages, so a Cloudflare failure never holds back the site. Skips quietly without the token.
       - name: Deploy to Cloudflare Pages
+        timeout-minutes: 10
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
-          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then echo "::notice::CLOUDFLARE_API_TOKEN is not set; Cloudflare Pages skipped."; exit 0; fi
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then echo "::notice::Cloudflare secrets are not set; Cloudflare Pages skipped."; exit 0; fi
           scripts/cf-pages.sh production

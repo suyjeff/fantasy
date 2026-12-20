@@ -4,7 +4,8 @@
 #   scripts/cf-pages.sh production   deploy.yml: create the project if it is missing, deploy main, attach ff.sujeff.com
 #                                    (retrying its validation until the DNS points here), then check the served page is
 #                                    this build and /assets is cached for good
-#   scripts/cf-pages.sh preview pr-N checks.yml: deploy a pull request to pr-N.<project>.pages.dev, once the project exists
+#   scripts/cf-pages.sh preview pr-N checks.yml (its preview job): deploy a pull request to pr-N.<project>.pages.dev, once
+#                                    the project exists
 #
 # Needs CLOUDFLARE_API_TOKEN (Pages edit) and CLOUDFLARE_ACCOUNT_ID.
 set -euo pipefail
@@ -18,7 +19,7 @@ MODE=${1:?usage: cf-pages.sh production | preview <branch>}
 BODY=$(mktemp)
 # api METHOD PATH [JSON]: the response body lands in $BODY, the HTTP status is printed.
 api() {
-  local args=(-sS -X "$1" -o "$BODY" -w '%{http_code}' -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN")
+  local args=(-sS --connect-timeout 10 --max-time 60 -X "$1" -o "$BODY" -w '%{http_code}' -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN")
   [ $# -ge 3 ] && args+=(-H 'Content-Type: application/json' --data "$3")
   curl "${args[@]}" "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects$2"
 }
@@ -66,12 +67,12 @@ summary "Cloudflare Pages: https://$SUB · $DOMAIN ${status:-unknown}"
 # The deploy is live when the served page carries this build's version, and /assets says immutable.
 want=$(grep -o '<meta name="ff-version" content="[^"]*"' out/index.html)
 for i in $(seq 1 30); do # a new project's pages.dev name can take a few minutes to resolve
-  page=$(curl -sf "https://$SUB/?cf=${GITHUB_RUN_ID:-local}-$i" || true)
+  page=$(curl -sf --connect-timeout 10 --max-time 30 "https://$SUB/?cf=${GITHUB_RUN_ID:-local}-$i" || true)
   grep -qF "$want" <<<"$page" && break
   [ "$i" = 30 ] && fail "https://$SUB/ is not serving this build ($want)"
   sleep 10
 done
 asset=$(grep -o 'src="/assets/[^"]*\.js"' out/index.html | head -1 | cut -d'"' -f2)
-head=$(curl -sfI "https://$SUB$asset" || true)
+head=$(curl -sfI --connect-timeout 10 --max-time 30 "https://$SUB$asset" || true)
 grep -qi '^cache-control:.*immutable' <<<"$head" || fail "$asset is not served immutable"
 echo "https://$SUB serves this build; $asset is immutable"
