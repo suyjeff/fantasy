@@ -89,6 +89,16 @@ jobs:
           for i in $(seq 1 30); do curl -s -o /dev/null "http://localhost:3050/" && break; sleep 1; done
           SITE="$RUNNER_TEMP/sw-site" A="$RUNNER_TEMP/sw-a" PORT=3050 MODE=offline,data node scripts/audits/sw.cjs
 
+      # For the preview job: the site as built and checked here.
+      - name: Keep the built site
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        uses: actions/upload-artifact@v4
+        with:
+          name: site
+          path: out
+          retention-days: 3
+          include-hidden-files: true
+
       - name: Keep the audit output
         if: failure()
         uses: actions/upload-artifact@v4
@@ -97,3 +107,39 @@ jobs:
           path: audit-out
           retention-days: 7
           if-no-files-found: ignore
+
+  # A pull request from this repository (not a fork, which gets no secrets) is published to pr-N.ff-sujeff.pages.dev
+  # once the checks pass. Its own job, and not required, so a Cloudflare problem never blocks a merge. It installs
+  # nothing from the pull request and runs main's publish script, so the token never shares a job with the branch's
+  # dependencies. No /data snapshots there: the preview reads Sleeper for everything.
+  preview:
+    name: preview
+    needs: checks
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    continue-on-error: true
+    permissions:
+      contents: read
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - name: Checkout main's publish script
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          sparse-checkout: scripts/cf-pages.sh
+          sparse-checkout-cone-mode: false
+
+      - name: Get the built site
+        uses: actions/download-artifact@v4
+        with:
+          name: site
+          path: out
+
+      - name: Preview on Cloudflare Pages
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then echo "::notice::Cloudflare secrets are not set; no preview."; exit 0; fi
+          if [ ! -f scripts/cf-pages.sh ]; then echo "::notice::main has no scripts/cf-pages.sh yet; no preview."; exit 0; fi
+          bash scripts/cf-pages.sh preview "pr-${{ github.event.pull_request.number }}"

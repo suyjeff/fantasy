@@ -24,5 +24,6 @@ npm run build    # out/
 npm run preview  # out/ on http://localhost:3041
 ```
 
-Pushes to `main` deploy to GitHub Pages (`.github/workflows/deploy.yml`); the worker deploys on its own when
-`workers/grades/` changes.
+Pushes to `main` deploy to GitHub Pages and Cloudflare Pages (`.github/workflows/deploy.yml`, `scripts/cf-pages.sh`);
+ff.sujeff.com's CNAME picks which one serves the site. A pull request from this repo gets a preview at
+`pr-N.ff-sujeff.pages.dev`. The worker deploys on its own when `workers/grades/` changes.

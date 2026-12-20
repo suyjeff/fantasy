@@ -1,5 +1,8 @@
 name: Deploy to GitHub Pages
 
+# The same out/ goes to GitHub Pages and to Cloudflare Pages (scripts/cf-pages.sh); ff.sujeff.com's DNS decides which
+# one visitors get, so moving back is a DNS change.
+
 # On every push to main, and on a schedule that only refreshes the data: scripts/snapshot/build.mts fetches Sleeper's
 # heavy, settled payloads (the player directory, finished weeks' stats, past seasons' games, the season's projections),
 # cuts them, and writes public/data, which the build copies to out/data. The app reads them same-origin when they are
@@ -65,3 +68,13 @@ jobs:
           cname: ff.sujeff.com
           # One commit on gh-pages, not one per data refresh: the branch would otherwise grow by megabytes a day.
           force_orphan: true
+
+      # After GitHub Pages, so a Cloudflare failure never holds back the site. Skips quietly without the token.
+      - name: Deploy to Cloudflare Pages
+        timeout-minutes: 10
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then echo "::notice::Cloudflare secrets are not set; Cloudflare Pages skipped."; exit 0; fi
+          scripts/cf-pages.sh production
