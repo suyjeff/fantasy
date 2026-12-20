@@ -1,0 +1,4 @@
+# Cloudflare Pages response headers (GitHub Pages ignores this file). Everything under /assets/ is named by its content
+# hash, so a browser may keep it for good; the page, sw.js and /data keep Pages' default (revalidate every time).
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
