@@ -92,7 +92,7 @@ export const anonymise = (d: LeagueData): LeagueData => {
   return remapIds(out, new Map()) as LeagueData
 }
 
-const FIXTURE = join(__dirname, '..', 'lib', '__tests__', 'fixtures', 'asgm-league.json.gz')
+const FIXTURE = join(__dirname, '..', 'src', '__tests__', 'fixtures', 'asgm-league.json.gz')
 
 describe.skipIf(!process.env.ASGM_ANON)('anonymise the fixture on disk', () => {
   it('rewrites it', () => {
