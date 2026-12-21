@@ -1,7 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-  <rect width="32" height="32" fill="#3b2414"/>
   <g transform="rotate(-45 16 16)">
-    <path fill="#f2c14e" fill-rule="evenodd" d="M2.59 16A16.02 16.02 0 0 1 29.41 16A16.02 16.02 0 0 1 2.59 16ZM4.43 16A14.52 14.52 0 0 1 27.57 16A14.52 14.52 0 0 1 4.43 16Z"/>
-    <path fill="none" stroke="#f2c14e" stroke-width="1.5" d="M11.5 16H20.5M13 14V18M16 14V18M19 14V18"/>
+    <path fill="#f2c14e" stroke="#f2c14e" stroke-width="4" stroke-linejoin="round" d="M.8 16A17.07 17.07 0 0 1 31.2 16A17.07 17.07 0 0 1 .8 16Z"/>
+    <path fill="none" stroke="#3b2414" stroke-width="1.9" stroke-linecap="round" d="M10.5 16H21.5M12.5 13.4V18.6M16 13.4V18.6M19.5 13.4V18.6"/>
   </g>
 </svg>
