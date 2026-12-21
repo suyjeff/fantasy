@@ -2,7 +2,7 @@
 
 A tiny Cloudflare Worker with two jobs for the fantasy app: it lets everyone's "Would they?" trade
 grades inform the trade odds for every user, and it holds the link previews for shared Power Ranks
-and shared trades (`POST /trade`, then `/t/<id>`: a page with the trade card and an "Open in Fantasy"
+and shared trades (`POST /trade`, then `/t/<id>`: a page with the trade card and an "Open in CeeEmCee"
 button, and `/t/<id>.png`; only what the card shows is stored). It also relays the Assistant GM's
 model calls on free tiers (see "Assistant GM" below), and keeps the app's client error reports ("Error reports"). The
 site stays static; without this worker (or without `FF_GRADES_URL`) the app behaves exactly as before,

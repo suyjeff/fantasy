@@ -210,7 +210,7 @@ export const tradePage = (meta: TradeMeta, id: string, origin: string) => {
   const alt = `${meta.title}: ${meta.description}`.slice(0, 300)
   const tags = [
     ['og:type', 'website'],
-    ['og:site_name', 'sujeff.com / Fantasy'],
+    ['og:site_name', 'CeeEmCee'],
     ['og:title', meta.title],
     ['og:description', meta.description],
     ['og:url', page],
@@ -307,7 +307,7 @@ li:first-child{border-top:0}
 ${meta.from && meta.kind === 'pitch' ? '' : meta.from ? `<p class="by">Shared by ${esc(meta.from)}</p>` : ''}
 <img class="card" src="${esc(image)}" width="${CARD.w}" height="${CARD.h}" alt="${esc(alt)}">
 <div class="go">
-<a class="cta" href="${esc(to)}">Open in Fantasy →</a>
+<a class="cta" href="${esc(to)}">Open in CeeEmCee →</a>
 <p>Opens this trade in the trade builder, with the numbers for your own team, if you’re in ${esc(meta.league)}. The first time, it asks for your fantasy username.</p>
 </div>
 ${meta.note ? `<p class="note">“${esc(meta.note)}”</p>` : ''}
@@ -341,7 +341,7 @@ export async function serveTrade(req: Request, env: ShareEnv): Promise<Response>
     return text(
       bot
         ? 'Not found'
-        : `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Trade link expired</title><body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#09090b;color:#fafafa;font:15px/1.5 system-ui,sans-serif"><main style="text-align:center;padding:24px"><p>This trade link has expired or never existed. Ask whoever sent it for a new one.</p><a href="${SITE}/#trades" style="color:#5298f0">Open Fantasy</a></main></body>`,
+        : `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Trade link expired</title><body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#09090b;color:#fafafa;font:15px/1.5 system-ui,sans-serif"><main style="text-align:center;padding:24px"><p>This trade link has expired or never existed. Ask whoever sent it for a new one.</p><a href="${SITE}/#trades" style="color:#5298f0">Open CeeEmCee</a></main></body>`,
       404,
     )
   }

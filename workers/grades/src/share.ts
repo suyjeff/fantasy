@@ -214,7 +214,7 @@ export const previewPage = (meta: ShareMeta, id: string, origin: string) => {
   const alt = `${meta.title}: ${meta.description}`.slice(0, 300)
   const tags = [
     ['og:type', 'website'],
-    ['og:site_name', 'sujeff.com / Fantasy'],
+    ['og:site_name', 'CeeEmCee'],
     ['og:title', meta.title],
     ['og:description', meta.description],
     ['og:url', page],

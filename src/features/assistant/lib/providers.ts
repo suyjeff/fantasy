@@ -4,6 +4,7 @@
 // returns the same { text, toolCalls }; text streams through onText where the provider streams.
 import { ASGM_TOOL_NAMES_V1 } from '../../../../workers/grades/src/asgmShared'
 import { sharedUrl } from '@/data/sharedGrades'
+import { SITE } from '@/shared/shell/brand'
 import { clientId } from './keys'
 import type { Schema } from './tools'
 import type { AsgmErrorCode, AsgmKeyProvider, AsgmProvider, StoredKey } from './types'
@@ -201,7 +202,7 @@ const openAiCompat = async (p: 'groq' | 'openai' | 'openrouter', key: StoredKey,
   else body.max_completion_tokens = req.maxTokens
   if (p === 'groq' && /gpt-oss/.test(model)) body.reasoning_effort = req.effort ?? 'low'
   const headers: Record<string, string> = { 'content-type': 'application/json', authorization: `Bearer ${key.key}` }
-  if (p === 'openrouter') headers['x-title'] = 'Fantasy Assistant GM'
+  if (p === 'openrouter') headers['x-title'] = `${SITE} Assistant GM`
   const res = await call(p, `${cfg.base}/chat/completions`, { method: 'POST', headers, body: JSON.stringify(body) }, req.signal)
   let text = ''
   const calls: Record<number, { id: string; name: string; args: string }> = {}

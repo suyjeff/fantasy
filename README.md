@@ -1,4 +1,4 @@
-# Fantasy
+# CeeEmCee
 
 A fantasy football terminal for Sleeper and ESPN leagues: power rankings, playoff odds, trades, waivers and the live
 slate, served at https://ff.sujeff.com. Moved out of [jeffsite](https://github.com/suyjeff/jeffsite) with its history.

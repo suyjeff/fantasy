@@ -23,15 +23,19 @@ import { useFantasy } from '@/shared/store/fantasy'
 import { tradeWindow } from '@/engine/playoffMode'
 import { haptic } from '@/shared/lib/haptics'
 import { feedback } from '@/shared/lib/feedback'
+import { pack, type Ask } from './lib/pack'
 
 // A modular board in the manner of a trading terminal: widgets on a 12-column
 // grid, each with a width and height, reorderable by dragging the title bar,
-// and linked by colour channel. Widgets on the same channel share a selection:
+// and linked by colour channel. The board always tiles: ./lib/pack places the
+// widgets and gives or takes a column or a few rows so no gap is left. Widgets on the same channel share a selection:
 // pick a team in Playoff odds and the Team widget on that channel follows.
 
 type Widget = { id: string; kind: WidgetKind; w: number; h: number; ch: number }
 
 const STORAGE = 'ff:dash:v1'
+/** The widget last sized by hand at two columns, so a reload fits the board around it the same way. */
+const HELD = 'ff:dash:held'
 const WIDTHS = [3, 4, 5, 6, 7, 8, 12]
 const HEIGHTS: [string, number][] = [
   ['S', 7],
@@ -45,30 +49,37 @@ const MIN_H = 4
 const MAX_H = 24
 /** Grid row unit in px; it matches auto-rows-[34px] below. The gap is the page gutter, read off the grid when a drag starts. */
 const ROW = 34
-/** Two columns at md (half or full width), the widget's own span from xl. */
-const spanClass = (w: number) => cx(w <= 6 ? 'md:col-span-6' : 'md:col-span-12', 'xl:col-[span_var(--cols)/span_var(--cols)]')
+/** The widget's slot: from md in two columns (--h*), from xl in twelve (--g*). Both are set, so the styles pick one. */
+const SLOT = 'md:col-[var(--hx)/span_var(--hw)] md:row-[var(--hy)/span_var(--hh)] xl:col-[var(--gx)/span_var(--gw)] xl:row-[var(--gy)/span_var(--gh)]'
 
-const DEFAULT_LAYOUT: Widget[] = [
-  // Each run of widgets adds up to the 12 columns, so the board starts with no gaps.
+/** At `halves`, a span of 6 or less is half the board and more is all of it. */
+const HALF = 6
+
+export const DEFAULT_LAYOUT: Widget[] = [
+  // Sizes are what each widget asks for; ./lib/pack fits them together. In this order they come within a row or a column
+  // of it at both widths, trades open or closed (pack.test.ts).
   { id: 'w1', kind: 'matchup', w: 4, h: 15, ch: 2 },
   { id: 'w2', kind: 'odds', w: 5, h: 12, ch: 1 },
   { id: 'w3', kind: 'player', w: 3, h: 12, ch: 2 },
-  { id: 'w4', kind: 'trades', w: 7, h: 9, ch: 0 },
   { id: 'w5', kind: 'team', w: 5, h: 9, ch: 1 },
   { id: 'w13', kind: 'moves', w: 4, h: 9, ch: 2 },
   { id: 'w6', kind: 'consensus', w: 4, h: 9, ch: 2 },
+  { id: 'w4', kind: 'trades', w: 7, h: 9, ch: 0 },
   { id: 'w7', kind: 'injuries', w: 4, h: 9, ch: 2 },
   { id: 'w8', kind: 'activity', w: 4, h: 9, ch: 2 },
   { id: 'w11', kind: 'props', w: 4, h: 9, ch: 2 },
-  { id: 'w12', kind: 'gameday', w: 4, h: 9, ch: 0 },
   { id: 'w9', kind: 'scoreboard', w: 6, h: 7, ch: 1 },
+  { id: 'w12', kind: 'gameday', w: 4, h: 9, ch: 0 },
   { id: 'w10', kind: 'standings', w: 6, h: 7, ch: 1 },
 ]
+/** The default's order before it was fitted. Every board is saved, so one still in it was never arranged by hand. */
+const OLD_ORDER = ['w1', 'w2', 'w3', 'w4', 'w5', 'w13', 'w6', 'w7', 'w8', 'w11', 'w12', 'w9', 'w10']
+const OLD_DEFAULT = JSON.stringify(OLD_ORDER.map((id) => DEFAULT_LAYOUT.find((w) => w.id === id)))
 
 const load = (): Widget[] => {
   try {
     const raw = window.localStorage.getItem(STORAGE)
-    if (!raw) return DEFAULT_LAYOUT
+    if (!raw || raw === OLD_DEFAULT) return DEFAULT_LAYOUT
     const xs = JSON.parse(raw) as Widget[]
     const ok = Array.isArray(xs) && xs.every((x) => x && typeof x.id === 'string' && x.kind in WIDGETS && Number.isInteger(x.w) && Number.isInteger(x.h))
     // The matchup widget's old default height (12) predates the lineup head-to-head, which needs XL; a board still
@@ -116,8 +127,6 @@ export const menuControls = (tier: Tier) => ({
   channel: true,
   order: tier === 'stack' ? ('vertical' as const) : ('horizontal' as const),
 })
-/** At `halves`, a span of 6 or less is half the board and more is all of it (spanClass). */
-const HALF = 6
 
 const Menu = ({ widget, tier, onChange, onRemove, onMove, canMove, close }: { widget: Widget; tier: Tier; onChange: (p: Partial<Widget>) => void; onRemove: () => void; onMove: (d: -1 | 1) => void; /** A step it can take (one past either end of the board is silent). */ canMove: (d: -1 | 1) => boolean; close: () => void }) => {
   const ref = useRef<HTMLDivElement>(null)
@@ -258,7 +267,7 @@ const LayoutMenu = ({ phone, editing, isDefault, onAdd, onEdit, onReset }: { pho
       window.removeEventListener('pointerdown', onDown)
       window.removeEventListener('keydown', onKey)
     }
-  }, [open]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [open]) // eslint-disable-line react-hooks/exhaustive-deps -- close only sets state and focuses a ref, the same on every render
   const item = 'flex w-full items-center px-3 text-left text-12.5 text-ff-text hover:bg-ff-raised focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ff-accent disabled:text-ff-muted disabled:hover:bg-transparent max-md:h-11 md:h-8'
   return (
     <div
@@ -396,13 +405,30 @@ const DashboardView = () => {
   // it was given, so the widgets after it close up (the saved size comes back with trades, and while editing).
   const { data } = useFantasy('data')
   const tradesClosed = useMemo(() => tradeWindow(data).closed, [data])
-  const rowsOf = (w: Widget) => (w.kind === 'trades' && tradesClosed && !editing ? 2 : w.h)
   // Whether the board has been saved since mount (the first save is skipped when storage already holds it).
   const loaded = useRef(false)
   const [menu, setMenu] = useState<string | null>(null)
   const [drag, setDrag] = useState<{ id: string; over: string | null } | null>(null)
   const [resizing, setResizing] = useState<string | null>(null)
   const [editing, setEditing] = useState(false)
+  const notice = (w: Widget) => w.kind === 'trades' && tradesClosed && !editing
+  // The widget sized by hand, which keeps its size while the others make room: for as long as the board is the one it was
+  // sized on (`of`), so a reset, an undo or a reorder lets it go.
+  const [hold, setHold] = useState<{ id: string; of: Widget[] } | null>(() => {
+    try {
+      const id = window.localStorage.getItem(HELD)
+      return id ? { id, of: layout } : null
+    } catch {
+      return null
+    }
+  })
+  const held = hold?.of === layout ? hold.id : null
+  const asksOf = (xs: Widget[], hold: string | null): Ask[] => xs.map((w) => ({ id: w.id, w: w.w, h: notice(w) ? 2 : w.h, rigid: notice(w), held: w.id === hold }))
+  const slots = useMemo(() => {
+    const asks = asksOf(layout, held)
+    // The wide grid saves the sizes it draws (settle), so there the hold lasts only as long as the drag.
+    return { grid: pack(resizing ? asks : asksOf(layout, null), 12), halves: pack(asks.map((a) => ({ ...a, w: a.w <= HALF ? 1 : 2 })), 2) }
+  }, [layout, held, resizing, tradesClosed, editing]) // eslint-disable-line react-hooks/exhaustive-deps -- asksOf reads only tradesClosed and editing, both listed
   // The way back from Reset or a removed widget: the board before it, kept until the board changes again.
   // `label` names the Undo button ("Undo removing My matchup"); `back` is where focus returns once undone: the
   // restored widget's ×, or Reset.
@@ -432,10 +458,12 @@ const DashboardView = () => {
         if (window.localStorage.getItem(STORAGE) === next) return
       }
       window.localStorage.setItem(STORAGE, next)
+      if (held) window.localStorage.setItem(HELD, held)
+      else window.localStorage.removeItem(HELD)
     } catch {
       // Layout simply does not persist in a private window.
     }
-  }, [layout])
+  }, [layout, held])
 
   useEffect(() => {
     if (undo && layout !== undo.after) setUndo(null)
@@ -486,7 +514,36 @@ const DashboardView = () => {
   }
 
   const keyFor = (w: Widget) => (w.ch ? `ch${w.ch}` : w.id)
-  const patch = (id: string, p: Partial<Widget>) => setLayout((xs) => xs.map((x) => (x.id === id ? { ...x, ...p } : x)))
+  /** A channel is no size: the board stays as it is drawn, hold and all. */
+  const channel = (id: string, p: Partial<Widget>) => {
+    const next = layout.map((x) => (x.id === id ? { ...x, ...p } : x))
+    setLayout(next)
+    if (held) setHold({ id: held, of: next })
+  }
+  /** A widget at the size it is drawn at this width. */
+  const drawn = (w: Widget): Widget => {
+    const s = slots[tier === 'grid' ? 'grid' : 'halves'].get(w.id)
+    return s ? { ...w, w: tier === 'grid' ? s.w : s.w * HALF, h: s.h } : w
+  }
+  /**
+   * The board with every widget asking for the size it is drawn at, so sizing one by hand starts from what is on
+   * screen and the board stays put when it is let go. Only on the 12-column grid: a half-width board's heights would
+   * not suit it. The closed trades notice keeps the size it had.
+   */
+  const settle = (xs: Widget[], hold: string | null) => {
+    if (tier !== 'grid') return xs
+    const at = pack(asksOf(xs, hold), 12)
+    return xs.map((x) => ({ ...x, w: at.get(x.id)!.w, h: notice(x) ? x.h : at.get(x.id)!.h }))
+  }
+  /** A size picked in the widget's menu. */
+  const size = (w: Widget, { w: cols, ...p }: Partial<Widget>) => {
+    // At two columns, a half or full the widget already asks for keeps its span on the wide grid.
+    const same = cols === undefined || (tier === 'halves' && cols <= HALF === w.w <= HALF)
+    const sized = settle(layout, null).map((x) => (x.id === w.id ? { ...x, ...p, ...(same ? {} : { w: cols }) } : x))
+    const next = settle(sized, w.id)
+    setLayout(next)
+    setHold(tier === 'grid' ? null : { id: w.id, of: next })
+  }
   const canMove = (id: string, d: -1 | 1) => {
     const to = layout.findIndex((x) => x.id === id) + d
     return to >= 0 && to < layout.length
@@ -520,30 +577,32 @@ const DashboardView = () => {
     const colW = (grid.current.clientWidth - GAP * 11) / 12
     const x0 = e.clientX
     const y0 = e.clientY
-    const { w: w0, h: h0 } = w
+    const { w: w0, h: h0 } = drawn(w)
+    const start = settle(layout, null)
+    let now = layout
     setResizing(w.id)
     // Each whole column or row it snaps to ticks (a touch screen's resize; src/shared/lib/haptics ignores the mouse).
     let at = `${w0}x${h0}`
     const onMove = (ev: PointerEvent) => {
       // Width is the desktop column span; below xl the grid is two halves, so only height changes there.
       const nextW = wide && axes !== 'y' ? Math.max(MIN_W, Math.min(12, w0 + Math.round((ev.clientX - x0) / (colW + GAP)))) : w0
-      const nextH = axes !== 'x' ? Math.max(MIN_H, Math.min(MAX_H, h0 + Math.round((ev.clientY - y0) / (ROW + GAP)))) : h0
-      if (`${nextW}x${nextH}` !== at) {
-        at = `${nextW}x${nextH}`
-        haptic.tick()
-      }
-      setLayout((xs) => {
-        const cur = xs.find((x) => x.id === w.id)
-        // Most moves stay inside one cell: keep the same array so nothing re-renders or re-saves.
-        if (!cur || (cur.w === nextW && cur.h === nextH)) return xs
-        return xs.map((x) => (x.id === w.id ? { ...x, w: nextW, h: nextH } : x))
-      })
+      const nextH = axes !== 'x' && !notice(w) ? Math.max(MIN_H, Math.min(MAX_H, h0 + Math.round((ev.clientY - y0) / (ROW + GAP)))) : h0
+      // Most moves stay inside one cell: nothing re-renders or re-saves.
+      if (`${nextW}x${nextH}` === at) return
+      at = `${nextW}x${nextH}`
+      haptic.tick()
+      now = start.map((x) => (x.id === w.id ? { ...x, ...(wide && { w: nextW }), ...(!notice(w) && { h: nextH }) } : x))
+      setHold({ id: w.id, of: now })
+      setLayout(now)
     }
     const onUp = () => {
       el.removeEventListener('pointermove', onMove)
       el.removeEventListener('pointerup', onUp)
       el.removeEventListener('pointercancel', onUp)
       setResizing(null)
+      if (now === layout || !wide) return
+      setLayout(settle(now, w.id))
+      setHold(null)
     }
     el.addEventListener('pointermove', onMove)
     el.addEventListener('pointerup', onUp)
@@ -640,12 +699,15 @@ const DashboardView = () => {
       <div className="ff-canvas ff-bleed ff-gutter mt-0 min-h-[calc(100dvh-120px)] py-(--ff-gl)">
         <PlayoffTop />
         {/* Phones stack widgets at their natural height; the row grid starts at md. */}
-        <div ref={grid} className={cx('ff-grid-gap grid grid-cols-1 md:grid-flow-row-dense md:auto-rows-[34px] md:grid-cols-12', editing && 'ff-grid-guides')}>
+        <div ref={grid} className={cx('ff-grid-gap grid grid-cols-1 md:auto-rows-[34px] md:grid-cols-12', editing && 'ff-grid-guides')}>
           {layout.map((w) => {
             const meta = WIDGETS[w.kind]
             const key = keyFor(w)
             const sel = selection[key] ?? {}
             const Body = meta.Body
+            const at = drawn(w)
+            const h = slots.halves.get(w.id)!
+            const g = slots.grid.get(w.id)!
             return (
               <section
                 key={w.id}
@@ -665,15 +727,26 @@ const DashboardView = () => {
                   setDrag(null)
                 }}
                 className={cx(
-                  'relative flex max-h-[72dvh] min-w-0 flex-col border border-ff-line bg-ff-panel md:max-h-none md:row-[span_var(--rows)/span_var(--rows)]',
+                  'relative flex max-h-[72dvh] min-w-0 flex-col border border-ff-line bg-ff-panel md:max-h-none',
                   drag?.id === w.id && 'ff-dragging',
                   drag && drag.over === w.id && drag.id !== w.id && 'ff-drop-before',
-                  spanClass(w.w),
+                  SLOT,
                   'ff-widget',
                   resizing === w.id && 'ff-resizing',
                   editing && 'ff-editing',
                 )}
-                style={{ ['--rows' as string]: rowsOf(w), ['--cols' as string]: w.w }}
+                style={
+                  {
+                    '--hx': h.x * HALF + 1,
+                    '--hy': h.y + 1,
+                    '--hw': h.w * HALF,
+                    '--hh': h.h,
+                    '--gx': g.x + 1,
+                    '--gy': g.y + 1,
+                    '--gw': g.w,
+                    '--gh': g.h,
+                  } as React.CSSProperties
+                }
               >
                 <header
                   draggable
@@ -692,7 +765,7 @@ const DashboardView = () => {
                 >
                   {/* The channel: a control while editing; outside it, a linked widget keeps its square, read-only, so a pick
                       in one widget changing another is never a surprise. Unlinked widgets show nothing. */}
-                  {editing ? <ChannelChip ch={w.ch} onClick={() => (haptic.tick(), patch(w.id, { ch: (w.ch + 1) % (CHANNELS + 1) }))} /> : w.ch > 0 && <ChannelMark ch={w.ch} />}
+                  {editing ? <ChannelChip ch={w.ch} onClick={() => (haptic.tick(), channel(w.id, { ch: (w.ch + 1) % (CHANNELS + 1) }))} /> : w.ch > 0 && <ChannelMark ch={w.ch} />}
                   <span className={cx('flex min-w-0 flex-1 items-center gap-2 pe-2.5', !editing && w.ch > 0 ? 'ps-0' : 'ps-2.5')}>
                     <span className="ff-label truncate text-ff-text2">{(poSet && meta.poTitle) || meta.title}</span>
                     {editing && meta.reads && w.ch > 0 && <span className="hidden font-mono text-9.5 text-ff-muted lg:inline">follows channel {w.ch}</span>}
@@ -711,9 +784,9 @@ const DashboardView = () => {
                     </button>
                     {menu === w.id && (
                       <Menu
-                        widget={w}
+                        widget={at}
                         tier={tier}
-                        onChange={(p) => patch(w.id, p)}
+                        onChange={(p) => (p.ch === undefined ? size(w, p) : channel(w.id, p))}
                         onRemove={() => remove(w)}
                         onMove={(d) => {
                           // A step it can take ticks; one past either end of the board is silent.
@@ -752,14 +825,14 @@ const DashboardView = () => {
                   <span
                     key={axes}
                     role="separator"
-                    aria-label={`Resize ${meta.title} ${what}: ${w.w} columns by ${w.h} rows`}
+                    aria-label={`Resize ${meta.title} ${what}: ${at.w} columns by ${at.h} rows`}
                     title={`Drag to change ${what}`}
                     onPointerDown={(e) => startResize(e, w, axes)}
                     className={cx('ff-handle', cls, axes === 'x' && 'max-xl:hidden!')}
                   />
                 ))}
                 <span aria-hidden className="ff-size num">
-                  {w.w} × {w.h}
+                  {at.w} × {at.h}
                 </span>
               </section>
             )

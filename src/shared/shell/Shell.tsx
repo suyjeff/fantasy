@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { MONKE } from './brand'
+import { MONKE, SITE } from './brand'
 import { TOUR } from './tourSteps'
 import { dynamic, fallback, retryOnce } from './lazyLoad'
 import {
@@ -135,7 +135,7 @@ export type ShellProps = {
 }
 
 /** The wordmark. Shared by the shell and onboarding. */
-export const Brand = () => <span className="text-14 font-semibold tracking-[-0.01em] text-ff-text">Fantasy</span>
+export const Brand = () => <span className="text-14 font-semibold tracking-[-0.01em] text-ff-text">{SITE}</span>
 
 /** One button that never moves: the sidebar slides under it, and the icon only shades or clears its sidebar side. */
 const SidebarToggle = ({ open, onClick, className }: { open: boolean; onClick: () => void; className?: string }) => (
