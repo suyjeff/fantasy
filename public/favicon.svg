@@ -1,6 +1,13 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-  <g transform="rotate(-45 16 16)">
-    <path fill="#f2c14e" stroke="#f2c14e" stroke-width="4" stroke-linejoin="round" d="M.8 16A17.07 17.07 0 0 1 31.2 16A17.07 17.07 0 0 1 .8 16Z"/>
-    <path fill="none" stroke="#3b2414" stroke-width="1.9" stroke-linecap="round" d="M10.5 16H21.5M12.5 13.4V18.6M16 13.4V18.6M19.5 13.4V18.6"/>
-  </g>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none" stroke-width="2">
+  <!-- A field goal post in the playoff mark's frame. Brighter where the device is in dark mode. -->
+  <style>
+    .frame { stroke: #e0b95f }
+    .post { stroke: #a6720c }
+    @media (prefers-color-scheme: dark) {
+      .frame { stroke: #a87f33 }
+      .post { stroke: #ffd773 }
+    }
+  </style>
+  <path class="frame" d="M1 1H31V31H1Z"/>
+  <path class="post" d="M1 8V1H8M31 24V31H24M10 6V15H22V6M16 15V20M14 21H18V25H14Z"/>
 </svg>
