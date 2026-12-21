@@ -34,6 +34,8 @@ import { pack, type Ask } from './lib/pack'
 type Widget = { id: string; kind: WidgetKind; w: number; h: number; ch: number }
 
 const STORAGE = 'ff:dash:v1'
+/** The widget last sized by hand at two columns, so a reload fits the board around it the same way. */
+const HELD = 'ff:dash:held'
 const WIDTHS = [3, 4, 5, 6, 7, 8, 12]
 const HEIGHTS: [string, number][] = [
   ['S', 7],
@@ -410,13 +412,23 @@ const DashboardView = () => {
   const [resizing, setResizing] = useState<string | null>(null)
   const [editing, setEditing] = useState(false)
   const notice = (w: Widget) => w.kind === 'trades' && tradesClosed && !editing
-  // The widget being sized by hand, which keeps its size while the others make room.
-  const [held, setHeld] = useState<string | null>(null)
+  // The widget sized by hand, which keeps its size while the others make room: for as long as the board is the one it was
+  // sized on (`of`), so a reset, an undo or a reorder lets it go.
+  const [hold, setHold] = useState<{ id: string; of: Widget[] } | null>(() => {
+    try {
+      const id = window.localStorage.getItem(HELD)
+      return id ? { id, of: layout } : null
+    } catch {
+      return null
+    }
+  })
+  const held = hold?.of === layout ? hold.id : null
   const asksOf = (xs: Widget[], hold: string | null): Ask[] => xs.map((w) => ({ id: w.id, w: w.w, h: notice(w) ? 2 : w.h, rigid: notice(w), held: w.id === hold }))
   const slots = useMemo(() => {
     const asks = asksOf(layout, held)
-    return { grid: pack(asks, 12), halves: pack(asks.map((a) => ({ ...a, w: a.w <= HALF ? 1 : 2 })), 2) }
-  }, [layout, held, tradesClosed, editing]) // eslint-disable-line react-hooks/exhaustive-deps -- asksOf reads only tradesClosed and editing, both listed
+    // The wide grid saves the sizes it draws (settle), so there the hold lasts only as long as the drag.
+    return { grid: pack(resizing ? asks : asksOf(layout, null), 12), halves: pack(asks.map((a) => ({ ...a, w: a.w <= HALF ? 1 : 2 })), 2) }
+  }, [layout, held, resizing, tradesClosed, editing]) // eslint-disable-line react-hooks/exhaustive-deps -- asksOf reads only tradesClosed and editing, both listed
   // The way back from Reset or a removed widget: the board before it, kept until the board changes again.
   // `label` names the Undo button ("Undo removing My matchup"); `back` is where focus returns once undone: the
   // restored widget's ×, or Reset.
@@ -446,10 +458,12 @@ const DashboardView = () => {
         if (window.localStorage.getItem(STORAGE) === next) return
       }
       window.localStorage.setItem(STORAGE, next)
+      if (held) window.localStorage.setItem(HELD, held)
+      else window.localStorage.removeItem(HELD)
     } catch {
       // Layout simply does not persist in a private window.
     }
-  }, [layout])
+  }, [layout, held])
 
   useEffect(() => {
     if (undo && layout !== undo.after) setUndo(null)
@@ -500,7 +514,12 @@ const DashboardView = () => {
   }
 
   const keyFor = (w: Widget) => (w.ch ? `ch${w.ch}` : w.id)
-  const patch = (id: string, p: Partial<Widget>) => setLayout((xs) => xs.map((x) => (x.id === id ? { ...x, ...p } : x)))
+  /** A channel is no size: the board stays as it is drawn, hold and all. */
+  const channel = (id: string, p: Partial<Widget>) => {
+    const next = layout.map((x) => (x.id === id ? { ...x, ...p } : x))
+    setLayout(next)
+    if (held) setHold({ id: held, of: next })
+  }
   /** A widget at the size it is drawn at this width. */
   const drawn = (w: Widget): Widget => {
     const s = slots[tier === 'grid' ? 'grid' : 'halves'].get(w.id)
@@ -520,9 +539,10 @@ const DashboardView = () => {
   const size = (w: Widget, { w: cols, ...p }: Partial<Widget>) => {
     // At two columns, a half or full the widget already asks for keeps its span on the wide grid.
     const same = cols === undefined || (tier === 'halves' && cols <= HALF === w.w <= HALF)
-    const next = settle(layout, held).map((x) => (x.id === w.id ? { ...x, ...p, ...(same ? {} : { w: cols }) } : x))
-    setLayout(settle(next, w.id))
-    setHeld(tier === 'grid' ? null : w.id)
+    const sized = settle(layout, null).map((x) => (x.id === w.id ? { ...x, ...p, ...(same ? {} : { w: cols }) } : x))
+    const next = settle(sized, w.id)
+    setLayout(next)
+    setHold(tier === 'grid' ? null : { id: w.id, of: next })
   }
   const canMove = (id: string, d: -1 | 1) => {
     const to = layout.findIndex((x) => x.id === id) + d
@@ -558,7 +578,7 @@ const DashboardView = () => {
     const x0 = e.clientX
     const y0 = e.clientY
     const { w: w0, h: h0 } = drawn(w)
-    const start = settle(layout, held)
+    const start = settle(layout, null)
     let now = layout
     setResizing(w.id)
     // Each whole column or row it snaps to ticks (a touch screen's resize; src/shared/lib/haptics ignores the mouse).
@@ -566,13 +586,13 @@ const DashboardView = () => {
     const onMove = (ev: PointerEvent) => {
       // Width is the desktop column span; below xl the grid is two halves, so only height changes there.
       const nextW = wide && axes !== 'y' ? Math.max(MIN_W, Math.min(12, w0 + Math.round((ev.clientX - x0) / (colW + GAP)))) : w0
-      const nextH = axes !== 'x' ? Math.max(MIN_H, Math.min(MAX_H, h0 + Math.round((ev.clientY - y0) / (ROW + GAP)))) : h0
+      const nextH = axes !== 'x' && !notice(w) ? Math.max(MIN_H, Math.min(MAX_H, h0 + Math.round((ev.clientY - y0) / (ROW + GAP)))) : h0
       // Most moves stay inside one cell: nothing re-renders or re-saves.
       if (`${nextW}x${nextH}` === at) return
       at = `${nextW}x${nextH}`
       haptic.tick()
-      now = start.map((x) => (x.id === w.id ? { ...x, ...(wide && { w: nextW }), h: nextH } : x))
-      setHeld(w.id)
+      now = start.map((x) => (x.id === w.id ? { ...x, ...(wide && { w: nextW }), ...(!notice(w) && { h: nextH }) } : x))
+      setHold({ id: w.id, of: now })
       setLayout(now)
     }
     const onUp = () => {
@@ -582,7 +602,7 @@ const DashboardView = () => {
       setResizing(null)
       if (now === layout || !wide) return
       setLayout(settle(now, w.id))
-      setHeld(null)
+      setHold(null)
     }
     el.addEventListener('pointermove', onMove)
     el.addEventListener('pointerup', onUp)
@@ -745,7 +765,7 @@ const DashboardView = () => {
                 >
                   {/* The channel: a control while editing; outside it, a linked widget keeps its square, read-only, so a pick
                       in one widget changing another is never a surprise. Unlinked widgets show nothing. */}
-                  {editing ? <ChannelChip ch={w.ch} onClick={() => (haptic.tick(), patch(w.id, { ch: (w.ch + 1) % (CHANNELS + 1) }))} /> : w.ch > 0 && <ChannelMark ch={w.ch} />}
+                  {editing ? <ChannelChip ch={w.ch} onClick={() => (haptic.tick(), channel(w.id, { ch: (w.ch + 1) % (CHANNELS + 1) }))} /> : w.ch > 0 && <ChannelMark ch={w.ch} />}
                   <span className={cx('flex min-w-0 flex-1 items-center gap-2 pe-2.5', !editing && w.ch > 0 ? 'ps-0' : 'ps-2.5')}>
                     <span className="ff-label truncate text-ff-text2">{(poSet && meta.poTitle) || meta.title}</span>
                     {editing && meta.reads && w.ch > 0 && <span className="hidden font-mono text-9.5 text-ff-muted lg:inline">follows channel {w.ch}</span>}
@@ -766,7 +786,7 @@ const DashboardView = () => {
                       <Menu
                         widget={at}
                         tier={tier}
-                        onChange={(p) => (p.ch === undefined ? size(w, p) : patch(w.id, p))}
+                        onChange={(p) => (p.ch === undefined ? size(w, p) : channel(w.id, p))}
                         onRemove={() => remove(w)}
                         onMove={(d) => {
                           // A step it can take ticks; one past either end of the board is silent.
