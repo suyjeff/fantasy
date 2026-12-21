@@ -300,7 +300,7 @@ describe('GET /t/:id', () => {
       expect(html).toContain('Christian McCaffrey')
       expect(html).toContain('“Open to more”')
       expect(html).toContain(`href="${tradeAppUrl({ leagueId: '1234567890', season: '2026', trade: '1.2.4034,2.1.6794,2.1.$15' }).replace(/&/g, '&amp;')}"`)
-      expect(html).toContain('Open in Fantasy')
+      expect(html).toContain('Open in CeeEmCee')
       expect(html).not.toContain('location.replace')
     }
     expect(tradeAppUrl({ leagueId: 'espn:9', season: '2025', trade: '1.2.a,2.1.$5' })).toBe('https://ff.sujeff.com/?league=espn%3A9&season=2025&trade=1.2.a%2C2.1.%245#trades')

@@ -4,6 +4,7 @@ import { appStore, backSheet, closeSettings, closeSheet, leaveSettings, openSett
 import { PREFS_KEY, loadPrefs, type Prefs } from '@/shared/store/prefs'
 import { TradeDockProvider, preloadTradeBuilder } from '@/features/trades/TradeDock'
 import Shell, { preloadTour, sectionLabel, type SectionKey } from '@/shared/shell/Shell'
+import { SITE } from '@/shared/shell/brand'
 import { byKeyboard, cx, motionMs, motionToken, reducedMotion, PageTrailContext } from '@/shared/ds'
 import DashboardView from '@/features/dashboard/DashboardView'
 import type { OnboardResult } from '@/features/onboarding/Onboarding'
@@ -623,7 +624,7 @@ const FantasyPage = () => {
   // A team's own page lives under Teams by its id (#teams/3/results); any other sub is one of the Teams tabs.
   const teamSub = useApp((s) => (s.route.section === 'teams' && s.route.sub && /^\d+$/.test(s.route.sub) ? Number(s.route.sub) : null))
   const isTeam = teamSub != null && !!analysis?.teamById[teamSub]
-  const title = data ? `${sectionLabel(section) ?? 'Fantasy'} · ${data.league.name}` : 'Fantasy'
+  const title = data ? `${sectionLabel(section) ?? SITE} · ${data.league.name}` : SITE
   // A new deploy waiting in the service worker: offered, never forced.
   const appUpdate = useUpdate()
 

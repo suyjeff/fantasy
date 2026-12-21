@@ -2,6 +2,7 @@ import { CROWN_BAND, CROWN_NODES, CROWN_NODE_R, CROWN_PATH } from '@/shared/ui/R
 import { POOP_BODY, POOP_FACE } from '@/shared/ui/RevealArt'
 import { sharedUrl } from '@/data/sharedGrades'
 import { fmt } from '@/shared/ds'
+import { SITE } from '@/shared/shell/brand'
 
 // The pictures the Power Rank reveal shares, drawn straight onto a canvas so they are the same on every device and
 // need no library: the full-ranking card (a download) and the 1200×630 link-preview card (RevealShare.tsx).
@@ -589,7 +590,7 @@ export const renderOgCard = async ({ league, week, teams, mine }: OgInput, palet
 /** The plain card for links with no ranking of their own: what the Power Rank is and when it lands. */
 export const renderGenericOgCard = async (palette: Palette = DARK): Promise<HTMLCanvasElement> => {
   const p = palette
-  await ogFonts('Weekly Power Rank every Tuesday 6 AM ET Your league modelled')
+  await ogFonts('CeeEmCee Weekly Power Rank every Tuesday 6 AM ET Your league modelled')
   const { canvas, ctx } = ogGround(p)
   const PAD = 72
   ctx.save()
@@ -600,7 +601,7 @@ export const renderGenericOgCard = async (palette: Palette = DARK): Promise<HTML
   ctx.fillStyle = rgb(p.muted)
   ctx.font = `500 26px ${MONO}`
   ;(ctx as CanvasRenderingContext2D & { letterSpacing?: string }).letterSpacing = '4px'
-  ctx.fillText('SUJEFF.COM / FANTASY', PAD, 80)
+  ctx.fillText(SITE, PAD, 80)
   ;(ctx as CanvasRenderingContext2D & { letterSpacing?: string }).letterSpacing = '0px'
   ctx.fillStyle = rgb(p.text)
   ctx.font = `600 104px ${SANS}`

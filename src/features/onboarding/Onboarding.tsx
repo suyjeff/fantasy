@@ -3,6 +3,7 @@ import { EspnError, ESPN_PRIVATE_HELP, espnTeamChoices, findEspnLeague, nflSeaso
 import { getUser, SleeperError } from '@/data/sleeper'
 import type { Provider } from '@/data/useLeagueData'
 import { Brand, useTitle } from '@/shared/shell/Shell'
+import { SITE } from '@/shared/shell/brand'
 import { DIAGRAMS } from '@/shared/shell/TourDiagrams'
 import { sharingOn } from '@/data/sharedGrades'
 import { Avatar, Button, Segmented, cx, HapticSwitch, ChevronIcon } from '@/shared/ds'
@@ -33,7 +34,7 @@ const Onboarding = ({ initial, onDone, onCancel, cancelLabel, hint }: { initial:
   const [name, setName] = useState(initial.username)
   const [leagueText, setLeagueText] = useState(initial.espnLeagueId ?? '')
   const [state, setState] = useState<Status>({ kind: 'idle' })
-  useTitle('Fantasy · connect your league')
+  useTitle(`${SITE} · connect your league`)
   // A check that comes back wrong (no such user, no answer) knocks, as a form that will not go through; src/shared/lib/haptics
   // keeps it to one a touch asked for.
   useEffect(() => {
