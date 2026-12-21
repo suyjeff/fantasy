@@ -9,5 +9,5 @@
     }
   </style>
   <path class="frame" d="M1 1H31V31H1Z"/>
-  <path class="post" d="M1 8V1H8M31 24V31H24M9 5V15H23V5M16 15V21M14 22H18V26H14Z"/>
+  <path class="post" d="M1 8V1H8M31 24V31H24M9.5 6V15H22.5V6M16 15V21M14 22H18V26H14Z"/>
 </svg>
