@@ -746,18 +746,6 @@ html.ff-page[data-ff-frozen] body {
   }
 }
 
-/* A picker in a 32px panel header: 22px tall, so it keeps 4px of air above and below. Phones keep the picker's
-   own 40px options (the header grows to hold them). */
-@media (min-width: 768px) {
-  .ff .ff-panel-actions [role='radiogroup'] > button {
-    height: 22px;
-  }
-}
-.ff .ff-panel-actions [role='radiogroup'] > button {
-  padding: 0 7px;
-  font-size: 10.5px;
-}
-
 /* Dashboard resizing, drawn like a design tool's selection: a 1px accent frame, square handles
    with a larger hit area, and the size in grid units under the frame while dragging. Outside edit
    mode only the corner handle shows, on hover; in edit mode every handle shows, and the frame on hover. */

@@ -134,8 +134,11 @@ function measure(scopeSel) {
     const ur = u.getBoundingClientRect(), ucs = getComputedStyle(u)
     const top = ur.top + parseFloat(ucs.borderTopWidth), bottom = ur.bottom - parseFloat(ucs.borderBottomWidth)
     const kids = u.matches(SEL) ? [] : [...u.querySelectorAll(SEL)].filter((k) => !hidden(k))
+    // A Segmented's option that stops short of the frame leaves the picked fill floating in it.
+    const fills = u.matches('[role=radiogroup].ff-scroll-x')
     for (const k of kids) {
       const kr = k.getBoundingClientRect()
+      if (fills && bottom - top - kr.height > 1) { clips.push(`${label(k)}=${Math.round(kr.height * 10) / 10} short of ${label(u)} content ${Math.round((bottom - top) * 10) / 10}`); break }
       if (kr.bottom > bottom + 0.5 || kr.top < top - 0.5) { clips.push(`${label(k)}=${Math.round(kr.height * 10) / 10} in ${label(u)} content ${Math.round((bottom - top) * 10) / 10}`); break }
     }
     for (const k of [u, ...kids]) {
