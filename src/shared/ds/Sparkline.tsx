@@ -1,5 +1,7 @@
 import { useState } from 'react'
+import { cx } from './cx'
 import { fmtSigned } from './format'
+import { useWidth } from './hooks'
 
 /**
  * Weekly sparkline with a hover readout, an optional baseline, and an optional
@@ -10,7 +12,8 @@ export const Sparkline = ({
   points,
   projected,
   baseline,
-  width = 96,
+  width: fixed = 96,
+  fluid,
   height = 24,
   labels,
 }: {
@@ -18,10 +21,14 @@ export const Sparkline = ({
   projected?: (number | null | undefined)[]
   baseline?: number
   width?: number
+  /** Fill the container's width instead of `width`. */
+  fluid?: boolean
   height?: number
   labels?: string[]
 }) => {
   const [hover, setHover] = useState<number | null>(null)
+  const [ref, measured] = useWidth<HTMLSpanElement>(fixed)
+  const width = fluid ? measured : fixed
   if (!points.length) return <span className="text-ff-muted">–</span>
   const proj = projected?.some((v) => v != null) ? projected : undefined
   const all = [...points, ...(baseline !== undefined ? [baseline] : []), ...(proj ?? []).filter((v): v is number => v != null)]
@@ -33,7 +40,7 @@ export const Sparkline = ({
   const pd = proj ? linePath(proj, x, y) : ''
   const ph = hover !== null ? proj?.[hover] : null
   return (
-    <span className="relative inline-block align-middle" onMouseLeave={() => setHover(null)}>
+    <span ref={fluid ? ref : undefined} className={cx('relative align-middle', fluid ? 'block' : 'inline-block')} onMouseLeave={() => setHover(null)}>
       <svg
         width={width}
         height={height}
@@ -53,13 +60,27 @@ export const Sparkline = ({
       </svg>
       {hover !== null && (
         <span className="pointer-events-none absolute -top-6 left-1/2 z-30 -translate-x-1/2 whitespace-nowrap rounded-xs bg-ff-text px-1.5 py-0.5 font-mono text-10.5 text-ff-panel">
-          {labels?.[hover] ?? `Wk ${hover + 1}`} · {points[hover].toFixed(1)}
-          {ph != null && <span className="opacity-70"> / proj {ph.toFixed(1)}</span>}
+          {/* No axis to read the week off, so it leads. */}
+          <span className="me-1.5 opacity-70">{labels?.[hover] ?? `Wk ${hover + 1}`}</span>
+          <ScoredVs scored={points[hover]} projected={ph} />
         </span>
       )}
     </span>
   )
 }
+
+/** A week's readout: what was scored against what was projected, once, "9.6 vs 20.4 proj"; the projection alone before the game. */
+export const ScoredVs = ({ scored, projected }: { scored?: number | null; projected?: number | null }) => (
+  <>
+    {scored != null && <span className="font-medium">{scored.toFixed(1)}</span>}
+    {projected != null && (
+      <span className="opacity-70">
+        {scored != null && ' vs '}
+        {projected.toFixed(1)} proj
+      </span>
+    )}
+  </>
+)
 
 /** SVG path through the non-null points, breaking the line at each gap. */
 export const linePath = (vals: (number | null | undefined)[], x: (i: number) => number, y: (v: number) => number) => {

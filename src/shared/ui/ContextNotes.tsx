@@ -7,7 +7,8 @@ import { cx, pct, type Reason } from '@/shared/ds'
 
 const last = (name: string | undefined, id: string) => (name ? lastName(name) : id)
 
-const weekRange = (weeks: number[]) => {
+/** Weeks in words: "wk 15", "wks 15–17", "wks 14, 16". */
+export const weekRange = (weeks: number[]) => {
   if (!weeks.length) return ''
   const sorted = [...weeks].sort((a, b) => a - b)
   const contiguous = sorted.every((w, i) => i === 0 || w === sorted[i - 1] + 1)

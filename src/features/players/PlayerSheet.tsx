@@ -2,6 +2,7 @@ import React, { useMemo } from 'react'
 import { ProjectionChart } from '@/shared/ui/charts'
 import AdjustControl from '@/shared/ui/AdjustControl'
 import { ContextNotes } from '@/shared/ui/ContextNotes'
+import ScheduleStrip from '@/shared/ui/ScheduleStrip'
 import { useFantasy } from '@/shared/store/fantasy'
 import LinesBlock from '@/shared/ui/LinesBlock'
 import PlayerNews from '@/shared/ui/PlayerNews'
@@ -149,11 +150,6 @@ const PlayerSheet = ({ id }: { id: string }) => {
       actual: weeks.map((w) => (past.includes(w) ? (data.weekPoints[w]?.[id] ?? null) : w === slate.week && thisWeek?.kind === 'final' ? thisWeek.value : null)),
       // Sleeper's projection in league scoring, past and ahead alike: the same number "projected" means everywhere.
       projected: weeks.map((w) => (past.includes(w) ? (data.pastProjections[w]?.[id] ?? null) : (data.projectionsByWeek[w]?.[id] ?? null))),
-      // His current team's opponent each week, for the readout; a traded player's old games read against his new team's.
-      labels: weeks.map((w) => {
-        const opp = data.schedule?.opp[data.players[id]?.team ?? '']?.[w]
-        return opp ? `vs ${opp}` : null
-      }),
     }
   }, [data, id, slate.week, thisWeek?.kind, thisWeek?.value])
 
@@ -245,7 +241,7 @@ const PlayerSheet = ({ id }: { id: string }) => {
 
             {chart.weeks.length > 0 && (
               <SheetSection title="By week" aside="scored vs projected">
-                <ProjectionChart weeks={chart.weeks} actual={chart.actual} projected={chart.projected} labels={chart.labels} highlight={data.playoffWeeks} height={190} />
+                <ProjectionChart weeks={chart.weeks} actual={chart.actual} projected={chart.projected} highlight={data.playoffWeeks} height={190} />
               </SheetSection>
             )}
 
@@ -286,22 +282,7 @@ const PlayerSheet = ({ id }: { id: string }) => {
 
             {ctx?.schedule && ctx.schedule.length > 0 && (
               <SheetSection title="Schedule ahead" aside={data.playoffWeeks.length ? 'playoff weeks highlighted' : undefined}>
-                {/* Up to seven weeks a row; fewer left, as many columns as weeks, so no empty cell shows the hairline fill. */}
-                <div className="grid gap-px border border-ff-line bg-ff-line" style={{ gridTemplateColumns: `repeat(${Math.max(1, Math.min(7, ctx.schedule.slice(0, 14).length))}, minmax(0, 1fr))` }}>
-                  {ctx.schedule.slice(0, 14).map((s) => (
-                    <span
-                      key={s.week}
-                      className={cx('bg-ff-panel py-1 text-center font-mono text-10 leading-tight', s.playoff ? 'text-ff-accent' : s.opp ? 'text-ff-text2' : 'text-ff-muted')}
-                      title={s.playoff ? `Week ${s.week}, fantasy playoffs` : `Week ${s.week}`}
-                    >
-                      <span className="block text-8.5 text-ff-muted">{s.week}</span>
-                      {s.opp ?? 'BYE'}
-                    </span>
-                  ))}
-                  {Array.from({ length: ctx.schedule.length > 7 ? (7 - (Math.min(14, ctx.schedule.length) % 7)) % 7 : 0 }, (_, i) => (
-                    <span key={`pad-${i}`} aria-hidden className="bg-ff-panel" />
-                  ))}
-                </div>
+                <ScheduleStrip schedule={ctx.schedule} />
               </SheetSection>
             )}
 

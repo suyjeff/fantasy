@@ -35,7 +35,7 @@ Every primitive the app builds its screens from. Import from the folder, `src/sh
 - Odds: a chance as its band's word (OddsWord) and a short bar (OddsMeter). `src/shared/ds/Odds`
 - Chip: Chip (a short tagged fact), Badge and PosTag. `src/shared/ds/Chip`
 - Meter: Meter, WinBar and CenterMeter. `src/shared/ds/Meter`
-- Sparkline: Sparkline and WeekBars, the inline charts. `src/shared/ds/Sparkline`
+- Sparkline: Sparkline and WeekBars, the inline charts, and ScoredVs, a week's readout ("9.6 vs 20.4 proj"). `src/shared/ds/Sparkline`
 - Reasons: the case for something, one toned line per reason. `src/shared/ds/Reasons`
 - Callout: a note in the page's flow (an insight or an instruction), boxed or bare. `src/shared/ds/Callout`
 - Footnote: the small print under a screen, table or chart, cut to a few lines with a chevron that opens the rest. `src/shared/ds/Footnote`
