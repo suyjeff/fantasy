@@ -326,7 +326,8 @@ export const ProjectionChart = ({
           <rect key={i} x={x(i) - step / 2} y={pad.t} width={step} height={ih} fill="transparent" onMouseEnter={() => setHover(i)} onClick={() => setHover(i)} />
         ))}
       </svg>
-      {h !== null && (
+      {/* A bye has neither number, so nothing to read out. */}
+      {h !== null && (actual[h] != null || projected[h] != null) && (
         <ColumnTip x={x(h)} width={w} top={pad.t}>
           <span className="whitespace-nowrap">
             <ScoredVs scored={actual[h]} projected={projected[h]} />

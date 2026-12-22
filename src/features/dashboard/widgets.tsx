@@ -824,7 +824,7 @@ const PlayerCard = ({ sel }: WidgetProps) => {
       )}
       {story && (
         <CardSection title="news">
-          <NewsBlurb item={story} lines={0} />
+          <NewsBlurb key={story.id} item={story} lines={0} />
         </CardSection>
       )}
       {data.market?.byId[id] && (
