@@ -10,8 +10,11 @@ import { waiverTargets } from '@/engine/search'
 import { useTradeSearch } from '@/features/trades/useTradeSearch'
 import AdjustControl from '@/shared/ui/AdjustControl'
 import LinesBlock from '@/shared/ui/LinesBlock'
-import { describeNote } from '@/shared/ui/ContextNotes'
+import { ContextNotes, describeNote, weekRange } from '@/shared/ui/ContextNotes'
+import { NewsBlurb } from '@/shared/ui/PlayerNews'
+import ScheduleStrip from '@/shared/ui/ScheduleStrip'
 import { useFantasy, useTradeRead } from '@/shared/store/fantasy'
+import { useNews } from '@/shared/hooks/useNews'
 import { useOneGame } from '@/shared/hooks/useOneGame'
 import { usePlayoffs, type Playoffs } from '@/shared/hooks/usePlayoffs'
 import { bowlName, onPath } from '@/engine/bracket'
@@ -54,9 +57,9 @@ import {
   TextButton,
 } from '@/shared/ds'
 import { useAvailability } from '@/shared/hooks/useAvailability'
-import { FREE_AGENT, YOU, newsAgo } from '@/shared/lib/labels'
+import { FREE_AGENT, YOU } from '@/shared/lib/labels'
 import { lastName } from '@/shared/lib/names'
-import { InjuryChip } from '@/shared/ui/AvailabilityChip'
+import { InjuryTag } from '@/shared/ui/AvailabilityChip'
 
 /** A widget reads and writes the selection on its channel: a team, a player, or both. */
 export type Selection = { team?: number; player?: string }
@@ -738,6 +741,18 @@ const Waivers = ({ sel, select }: WidgetProps) => {
   )
 }
 
+/** A ruled block of the player widget: a mono label, a figure or note at its right, and what it measures. */
+const CardSection = ({ title, aside, children }: { title: string; aside?: React.ReactNode; children: React.ReactNode }) => (
+  <section className={CARD_BLOCK}>
+    <div className="mb-1.5 flex items-baseline justify-between gap-2">
+      <span className="ff-label">{title}</span>
+      {aside && <span className="num text-10.5 text-ff-muted">{aside}</span>}
+    </div>
+    {children}
+  </section>
+)
+const CARD_BLOCK = 'border-b border-ff-line px-3 py-2.5 last:border-0'
+
 const PlayerCard = ({ sel }: WidgetProps) => {
   const { data, analysis, openPlayer } = useFantasy('data', 'analysis', 'openPlayer')
   const { status } = useAvailability(data, analysis)
@@ -746,6 +761,8 @@ const PlayerCard = ({ sel }: WidgetProps) => {
     return me ? [...me.players].sort((a, b) => (analysis.market[b] ?? -99) - (analysis.market[a] ?? -99))[0] : Object.keys(analysis.market)[0]
   }, [analysis])
   const id = sel.player ?? fallback
+  const ids = useMemo(() => (id ? [id] : []), [id])
+  const story = useNews(ids, data.players)[id ?? '']?.[0]
   const p = id ? data.players[id] : undefined
   const marketRank = useMemo(() => {
     if (!p) return null
@@ -756,81 +773,65 @@ const PlayerCard = ({ sel }: WidgetProps) => {
   const c = data.context[id]
   const v = analysis.values[id]
   const ecr = data.consensus?.byId[id]
+  const playoffs = c?.schedule.filter((s) => s.playoff).map((s) => s.week) ?? []
+  const stats: [string, string, string][] = [
+    ['proj/wk', fmt(analysis.horizon.perWeek[id]), 'Projected points a week, rest of season'],
+    ['plays', pct(c?.play), 'Share of the games ahead we expect him to play'],
+    ['value', fmtSigned(analysis.market[id]), 'Points a week over a waiver pickup'],
+    ['our rank', marketRank ? `${p.pos}${marketRank}` : '–', 'His rank at the position by value'],
+    ['experts', ecr?.posRank ? `${p.pos}${Math.round(ecr.posRank)}` : '–', 'Experts’ rank at his position, rest of season'],
+    ['this wk', ecr?.weekRank ? `${p.pos}${Math.round(ecr.weekRank)}` : '–', 'Experts’ rank at his position, this week'],
+  ]
   return (
-    <div className="flex h-full flex-col">
-      <div className="flex gap-3 border-b border-ff-line p-3">
-        <PlayerAvatar id={id} player={p} size={64} />
+    <div>
+      <div className="relative flex items-center gap-2.5 border-b border-ff-line px-3 py-2.5 hover:bg-ff-raised">
+        <RowCover label={`Open ${p.name}`} onClick={() => openPlayer(id)} />
+        <PlayerAvatar id={id} player={p} size={40} />
         <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-2">
+          <div className="truncate text-15 font-medium leading-tight text-ff-text">{p.name}</div>
+          <div className="mt-1 flex items-center gap-2">
             <PosTag pos={p.pos} />
             <span className="font-mono text-11 text-ff-muted">{p.team ?? 'FA'}</span>
-            {p.injury && <InjuryChip status={p.injury} />}
-          </div>
-          <button onClick={() => openPlayer(id)} className="mt-1 block max-w-full truncate text-start text-17 font-medium leading-tight text-ff-text hover:underline">
-            {p.name}
-          </button>
-          <div className="mt-0.5 flex items-baseline justify-between gap-2 text-11.5 text-ff-muted">
-            <span className={cx('truncate', analysis.rosteredBy[id] === analysis.myRosterId && 'text-ff-accent')}>{ownerLabel(status(id), analysis.teamById)}</span>
-            <TextButton onClick={() => openPlayer(id)} className="inline-flex shrink-0 items-center gap-1 font-mono text-10.5">
-              Details
-              <ChevronIcon dir="right" size={9} />
-            </TextButton>
+            {p.injury && <InjuryTag status={p.injury} />}
+            <span className={cx('min-w-0 truncate text-11.5', analysis.rosteredBy[id] === analysis.myRosterId ? 'text-ff-accent' : 'text-ff-muted')}>{ownerLabel(status(id), analysis.teamById)}</span>
           </div>
         </div>
+        <ChevronIcon dir="right" size={10} className="shrink-0 text-ff-muted" />
       </div>
       <div className="grid grid-cols-3 gap-px border-b border-ff-line bg-ff-line">
-        {[
-          ['proj/wk', fmt(analysis.horizon.perWeek[id])],
-          ['plays', pct(c?.play)],
-          ['value', fmtSigned(analysis.market[id])],
-          ['our rank', marketRank ? `${p.pos}${marketRank}` : '–'],
-          ['experts', ecr?.posRank ? `${p.pos}${Math.round(ecr.posRank)}` : '–'],
-          ['experts wk', ecr?.weekRank ? `${p.pos}${Math.round(ecr.weekRank)}` : '–'],
-        ].map(([k, val]) => (
-          <div key={k} className="bg-ff-panel px-3 py-1.5">
-            <div className="ff-label">{k}</div>
+        {stats.map(([label, val, title]) => (
+          <div key={label} title={title} className="bg-ff-panel px-3 py-1.5">
+            <div className="ff-label whitespace-nowrap">{label}</div>
             <div className="num text-14 text-ff-text">{val}</div>
           </div>
         ))}
       </div>
-      <div className="flex-1 space-y-2 overflow-auto p-3">
-        <AdjustControl id={id} />
-        {p.newsAt ? <div className="font-mono text-10.5 text-ff-muted">{newsAgo(ago(p.newsAt))}</div> : null}
-        {v && v.weekly.length > 0 && (
-          <div>
-            <div className="mb-1 flex items-baseline justify-between gap-2">
-              <span className="ff-label">by week</span>
-              <span className="font-mono text-10 text-ff-muted">{fmt(v.ppg)} a game</span>
-            </div>
-            <Sparkline points={v.weekly.map((w) => w.pts)} projected={pastProjection(data, id, v.weekly.map((w) => w.week))} labels={v.weekly.map((w) => `Wk ${w.week}`)} width={220} height={36} />
-          </div>
-        )}
-        {c?.schedule && c.schedule.length > 0 && (
-          <div>
-            <div className="ff-label mb-1">ahead</div>
-            <div className="grid grid-cols-7 gap-px border border-ff-line bg-ff-line">
-              {c.schedule.slice(0, 14).map((s) => (
-                <span key={s.week} className={cx('bg-ff-panel py-0.5 text-center font-mono text-10', s.playoff ? 'text-ff-accent' : s.opp ? 'text-ff-text2' : 'text-ff-muted')} title={s.playoff ? `Week ${s.week}, fantasy playoffs` : `Week ${s.week}`}>
-                  {s.opp ?? 'BYE'}
-                </span>
-              ))}
-            </div>
-          </div>
-        )}
-        {data.market?.byId[id] && <LinesBlock id={id} />}
-        {c?.notes.length ? (
-          <div className="space-y-0.5">
-            {c.notes.map((n, i) => {
-              const d = describeNote(n, data.players)
-              return (
-                <div key={i} className="font-mono text-10.5 text-ff-text2" title={d.title}>
-                  › {d.label}
-                </div>
-              )
-            })}
-          </div>
-        ) : null}
-      </div>
+      {c?.notes.length ? (
+        <div className={CARD_BLOCK}>
+          <ContextNotes context={c} players={data.players} max={8} />
+        </div>
+      ) : null}
+      <AdjustControl id={id} className={CARD_BLOCK} />
+      {v && v.weekly.length > 0 && (
+        <CardSection title="by week" aside={<>avg <span className="text-ff-text">{fmt(v.ppg)}</span></>}>
+          <Sparkline fluid points={v.weekly.map((w) => w.pts)} projected={pastProjection(data, id, v.weekly.map((w) => w.week))} labels={v.weekly.map((w) => `Wk ${w.week}`)} width={220} height={36} />
+        </CardSection>
+      )}
+      {c?.schedule && c.schedule.length > 0 && (
+        <CardSection title="ahead" aside={playoffs.length ? <span className="text-ff-accent">playoffs {weekRange(playoffs)}</span> : undefined}>
+          <ScheduleStrip schedule={c.schedule} />
+        </CardSection>
+      )}
+      {story && (
+        <CardSection title="news">
+          <NewsBlurb key={story.id} item={story} lines={0} />
+        </CardSection>
+      )}
+      {data.market?.byId[id] && (
+        <div className={CARD_BLOCK}>
+          <LinesBlock id={id} />
+        </div>
+      )}
     </div>
   )
 }

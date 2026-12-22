@@ -1,5 +1,5 @@
-import React, { useEffect, useRef, useState } from 'react'
-import { cx, fmt, fmtSigned, linePath } from '@/shared/ds'
+import React, { useState } from 'react'
+import { cx, fmt, fmtSigned, linePath, ScoredVs, useWidth } from '@/shared/ds'
 
 // Small SVG charts for the fantasy app. One axis each, hairline grid, thin
 // marks with rounded-xs data ends, a 2px surface gap between touching marks, and
@@ -8,21 +8,6 @@ import { cx, fmt, fmtSigned, linePath } from '@/shared/ds'
 /** Categorical slots in fixed order (validated palette, stepped per mode in fantasy.css). */
 export const SERIES = ['s1', 's2', 's3', 's4', 's5'] as const
 const fill = (slot: string) => `rgb(var(--ff-${slot}))`
-
-/** Width of the chart's container, kept current as it resizes. */
-const useWidth = (initial: number) => {
-  const ref = useRef<HTMLDivElement | null>(null)
-  const [w, setW] = useState(initial)
-  useEffect(() => {
-    const el = ref.current
-    if (!el) return
-    const ro = new ResizeObserver(() => el.clientWidth && setW(el.clientWidth))
-    ro.observe(el)
-    if (el.clientWidth) setW(el.clientWidth)
-    return () => ro.disconnect()
-  }, [])
-  return [ref, w] as const
-}
 
 const Tip = ({ x, y, children, width }: { x: number; y: number; children: React.ReactNode; width: number }) => (
   <span
@@ -226,7 +211,7 @@ const niceTop = (v: number) => {
 
 /** Hover readout: pinned beside the column and flipped to the other side near the right edge. */
 const ColumnTip = ({ x, width, top, children }: { x: number; width: number; top: number; children: React.ReactNode }) => {
-  const flip = x > width * 0.55
+  const flip = x > width * 0.5
   return (
     <span
       className="pointer-events-none absolute z-30 bg-ff-text px-2 py-1 font-mono text-10.5 leading-relaxed text-ff-panel"
@@ -287,7 +272,6 @@ export const ProjectionChart = ({
   const y = (v: number) => pad.t + ih - (v / hi) * ih
   const ticks = [0, hi / 2, hi]
   const h = hover
-  const diff = h !== null && actual[h] != null && projected[h] != null ? actual[h]! - projected[h]! : null
   // Label the best and latest weeks; skip the latest when it would sit on top of the best.
   const labelled = [best, latest].filter((i, k, a) => i >= 0 && a.indexOf(i) === k && (k === 0 || Math.abs(i - best) * step >= 26))
   return (
@@ -345,15 +329,16 @@ export const ProjectionChart = ({
           <rect key={i} x={x(i) - step / 2} y={pad.t} width={step} height={ih} fill="transparent" onMouseEnter={() => setHover(i)} onClick={() => setHover(i)} />
         ))}
       </svg>
-      {h !== null && (
+      {/* A bye has neither number, so nothing to read out. */}
+      {h !== null && (actual[h] != null || projected[h] != null) && (
         <ColumnTip x={x(h)} width={w} top={pad.t}>
-          <span className="block opacity-70">
-            week {weeks[h]}
-            {labels[h] ? ` · ${labels[h]}` : ''}
+          <span className="block whitespace-nowrap opacity-70">
+            Wk {weeks[h]}
+            {labels[h] ? ` ${labels[h]}` : ''}
           </span>
-          {actual[h] != null ? <span className="block">scored {fmt(actual[h])}</span> : <span className="block opacity-80">not played yet</span>}
-          {projected[h] != null && <span className="block opacity-80">projected {fmt(projected[h])}</span>}
-          {diff != null && <span className="block">{fmtSigned(diff)} vs proj</span>}
+          <span className="block whitespace-nowrap">
+            <ScoredVs scored={actual[h]} projected={projected[h]} />
+          </span>
         </ColumnTip>
       )}
       <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 px-1 text-11 text-ff-text2">
@@ -480,13 +465,12 @@ export const ResultsChart = ({
       {h !== null && (
         <ColumnTip x={x(h)} width={w} top={pad.t}>
           <span className="block opacity-70">
-            week {rows[h].week} · {rows[h].result ?? 'no result'}
+            Wk {rows[h].week}
             {rows[h].opponent ? ` vs ${rows[h].opponent}` : ''}
           </span>
-          <span className="block">
+          <span className="block whitespace-nowrap font-medium">
             {fmt(rows[h].points)} to {fmt(rows[h].opponentPoints)}
           </span>
-          {rows[h].opponentPoints != null && <span className="block opacity-80">{fmtSigned(rows[h].points - rows[h].opponentPoints!)} margin</span>}
         </ColumnTip>
       )}
       <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 px-1 text-11 text-ff-text2">

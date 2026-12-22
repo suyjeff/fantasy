@@ -1,4 +1,4 @@
-import React, { useEffect, useLayoutEffect, useState } from 'react'
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
 
 /** The command palette's shortcut as this platform writes it. */
 export const shortcutLabel = () => (typeof navigator !== 'undefined' && /Mac|iP(hone|ad|od)/.test(navigator.platform || navigator.userAgent) ? '⌘K' : 'Ctrl K')
@@ -183,3 +183,18 @@ export const useHitSpread = (root: React.RefObject<HTMLElement | null>) => {
 
 // Server render has no layout; the effect only matters in the browser.
 export const useIsoLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect
+
+/** Width of a chart's container, measured before it first paints and kept current as it resizes. */
+export const useWidth = <T extends HTMLElement = HTMLDivElement>(initial: number) => {
+  const ref = useRef<T | null>(null)
+  const [w, setW] = useState(initial)
+  useIsoLayoutEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const ro = new ResizeObserver(() => el.clientWidth && setW(el.clientWidth))
+    ro.observe(el)
+    if (el.clientWidth) setW(el.clientWidth)
+    return () => ro.disconnect()
+  }, [])
+  return [ref, w] as const
+}

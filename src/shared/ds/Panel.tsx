@@ -22,7 +22,8 @@ export const Panel = ({
 }) => (
   <section id={id} className={cx('min-w-0 border border-ff-line bg-ff-panel', className)}>
     {(title || actions) && (
-      <header className="flex h-8 items-center justify-between gap-3 border-b border-ff-line px-3 max-md:h-auto max-md:min-h-8 max-md:flex-wrap max-md:gap-y-1 max-md:py-1">
+      // 32px for a title alone; one that holds a control grows to keep 6px of air above and below it.
+      <header className="flex min-h-8 items-center justify-between gap-3 border-b border-ff-line px-3 has-[.h-ctl-sm]:py-1.5 max-md:flex-wrap max-md:gap-y-1 max-md:py-1 max-md:has-[.h-ctl-sm]:py-1.5">
         <span className="flex min-w-0 items-baseline gap-2">{title ? <Label className="truncate text-ff-text2">{title}</Label> : null}</span>
         {actions && <div className="ff-panel-actions flex min-w-0 shrink-0 items-center gap-2 font-mono text-10.5 text-ff-muted">{actions}</div>}
       </header>

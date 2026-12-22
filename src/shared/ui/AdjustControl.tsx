@@ -52,7 +52,7 @@ const AdjustControl = ({ id, className }: { id: string; className?: string }) =>
         label="Adjust projection"
         value={String(pct)}
         onChange={(v) => adjust.set(id, Number(v) ? { pct: Number(v), scope, week } : null)}
-        options={STEPS.map((s) => ({ key: String(s), label: s ? signedPct(s) : '0', title: s ? `${signedPct(s)} on his projection` : 'No adjustment', activeClassName: TONE[String(s)] }))}
+        options={STEPS.map((s) => ({ key: String(s), label: <span className="num">{s ? signedPct(s) : '0'}</span>, title: s ? `${signedPct(s)} on his projection` : 'No adjustment', activeClassName: TONE[String(s)] }))}
       />
       {pct !== 0 && (
         <Segmented<'week' | 'season'>

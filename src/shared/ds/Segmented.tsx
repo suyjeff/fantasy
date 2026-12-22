@@ -129,9 +129,10 @@ export const Segmented = <K extends string>({
             // The options fill the frame, so the whole control is one step tall, frame included.
             'h-full min-w-6 whitespace-nowrap border-e border-ff-line transition-colors last:border-e-0',
             // Fill the row in equal shares, or keep each option's own width.
-            block ? 'flex-1' : 'shrink-0',
+            // Equal shares need no padding of their own; with it, a tight row pushes its labels off centre and into the next.
+            block ? 'flex-1 px-0' : cx('shrink-0', size === 'sm' ? 'px-2' : size === 'md' ? 'px-2.5' : 'px-3'),
             disabled && 'cursor-default',
-            size === 'sm' ? 'px-2 text-11' : size === 'md' ? 'px-2.5 text-12' : 'px-3 text-12.5',
+            size === 'sm' ? 'text-11' : size === 'md' ? 'text-12' : 'text-12.5',
             active ? (o.activeClassName ?? 'bg-ff-text text-ff-panel') : 'text-ff-text2 hover:bg-ff-raised hover:text-ff-text',
           )}
         >
