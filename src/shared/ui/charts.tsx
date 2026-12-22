@@ -211,7 +211,7 @@ const niceTop = (v: number) => {
 
 /** Hover readout: pinned beside the column and flipped to the other side near the right edge. */
 const ColumnTip = ({ x, width, top, children }: { x: number; width: number; top: number; children: React.ReactNode }) => {
-  const flip = x > width * 0.55
+  const flip = x > width * 0.5
   return (
     <span
       className="pointer-events-none absolute z-30 bg-ff-text px-2 py-1 font-mono text-10.5 leading-relaxed text-ff-panel"
@@ -240,6 +240,7 @@ export const ProjectionChart = ({
   height = 180,
   highlight = [],
   unit = 'pts',
+  labels = [],
 }: {
   weeks: number[]
   actual: (number | null)[]
@@ -248,6 +249,8 @@ export const ProjectionChart = ({
   /** Weeks to shade, e.g. the fantasy playoffs. */
   highlight?: number[]
   unit?: string
+  /** Optional per-week context for the readout, e.g. the opponent ("vs DAL"). */
+  labels?: (string | null | undefined)[]
 }) => {
   const [hover, setHover] = useState<number | null>(null)
   const [ref, w] = useWidth(480)
@@ -329,7 +332,11 @@ export const ProjectionChart = ({
       {/* A bye has neither number, so nothing to read out. */}
       {h !== null && (actual[h] != null || projected[h] != null) && (
         <ColumnTip x={x(h)} width={w} top={pad.t}>
-          <span className="whitespace-nowrap">
+          <span className="block whitespace-nowrap opacity-70">
+            Wk {weeks[h]}
+            {labels[h] ? ` ${labels[h]}` : ''}
+          </span>
+          <span className="block whitespace-nowrap">
             <ScoredVs scored={actual[h]} projected={projected[h]} />
           </span>
         </ColumnTip>
@@ -457,7 +464,10 @@ export const ResultsChart = ({
       </svg>
       {h !== null && (
         <ColumnTip x={x(h)} width={w} top={pad.t}>
-          {rows[h].opponent && <span className="block opacity-70">vs {rows[h].opponent}</span>}
+          <span className="block opacity-70">
+            Wk {rows[h].week}
+            {rows[h].opponent ? ` vs ${rows[h].opponent}` : ''}
+          </span>
           <span className="block whitespace-nowrap font-medium">
             {fmt(rows[h].points)} to {fmt(rows[h].opponentPoints)}
           </span>

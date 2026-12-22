@@ -150,6 +150,11 @@ const PlayerSheet = ({ id }: { id: string }) => {
       actual: weeks.map((w) => (past.includes(w) ? (data.weekPoints[w]?.[id] ?? null) : w === slate.week && thisWeek?.kind === 'final' ? thisWeek.value : null)),
       // Sleeper's projection in league scoring, past and ahead alike: the same number "projected" means everywhere.
       projected: weeks.map((w) => (past.includes(w) ? (data.pastProjections[w]?.[id] ?? null) : (data.projectionsByWeek[w]?.[id] ?? null))),
+      // His current team's opponent each week, for the readout; a traded player's old games read against his new team's.
+      labels: weeks.map((w) => {
+        const opp = data.schedule?.opp[data.players[id]?.team ?? '']?.[w]
+        return opp ? `vs ${opp}` : null
+      }),
     }
   }, [data, id, slate.week, thisWeek?.kind, thisWeek?.value])
 
@@ -241,7 +246,7 @@ const PlayerSheet = ({ id }: { id: string }) => {
 
             {chart.weeks.length > 0 && (
               <SheetSection title="By week" aside="scored vs projected">
-                <ProjectionChart weeks={chart.weeks} actual={chart.actual} projected={chart.projected} highlight={data.playoffWeeks} height={190} />
+                <ProjectionChart weeks={chart.weeks} actual={chart.actual} projected={chart.projected} labels={chart.labels} highlight={data.playoffWeeks} height={190} />
               </SheetSection>
             )}
 
