@@ -10,12 +10,11 @@ Shared state lives in one store (`src/shared/store/appStore.ts`, on `src/shared/
 
 ## UI work
 
-Any change to what the app looks like or how it moves goes through the design skills in `.claude/skills/`:
+Any change to what the app looks like or how it moves goes through the design skills. They come from the `interfaces` and `emil` plugins on my claude.ai account, not this repo (on my Mac the same skills have no prefix), so if they aren't available, say so instead of adding copies here. Prefix each name with its plugin, as in `interfaces:better-interface`.
 
-- `better-interface` (with `better-layout`, `better-ui`, `better-writing`, `better-typography`, `better-colors`, `better-accessibility`, `better-motion`): the default pass for building or reviewing UI. `interface-review` for a diff, `viewport-audit` for every width, `break` for worst-case data.
-- `make-interfaces-feel-better`: an extra polish pass.
-- `emil-design-eng`: component and motion decisions. `animate`, `choreograph`, `review-animations`, `remove-animations` and `animation-performance` for motion specifically.
-- `break-ui` for worst-case data, `mobile-native` for phone feel, `gestures` for sheets and drags.
+- From `interfaces`: `better-interface` (with `better-layout`, `better-ui`, `better-writing`, `better-typography`, `better-colors`, `better-accessibility`, `better-motion`): the default pass for building or reviewing UI. `interface-review` for a diff, `viewport-audit` for every width, `break` for worst-case data.
+- From `emil`: `emil-design-eng` for component and motion decisions. `animate`, `choreograph`, `review-animations`, `remove-animations` and `animation-performance` for motion specifically.
+- Also from `emil`: `break-ui` for worst-case data, `mobile-native` for phone feel, `gestures` for sheets and drags.
 
 The house style wins where a skill disagrees with it: dense, technical, square corners (except phone quick-look sheets, which fit the device via `SwipeSheet fit="device"` and `src/shared/ds/deviceFit.tsx`; full-screen phone panels such as Settings, Assistant GM, the trade builder and the power reveal stay `fit="square"`), 1px hairlines, IBM Plex Sans with mono labels, `ff-` colour tokens (`styles/fantasy.css`, `src/shared/lib/themes.ts`; named for Tailwind in `styles/globals.css`), one accent, little motion and all of it under `motion-safe`. Tailwind's theme lives in CSS: `styles/globals.css` holds the `@theme` (the `ff-*` colours, `h-ctl-sm/md/lg`, the type scale, radii, fonts, motion), the `hover:`/`xl:`/`2xl:` variants and the Tailwind 3 base-style compat, and imports `styles/divide.css` (Tailwind 3's `divide-*` rules, one line per class in use, checked by `src/__tests__/divideCss.test.ts`) and `styles/fantasy.css` into the utilities layer after Tailwind's utilities, so a `.ff` rule and a utility still meet on specificity then order. Opacity modifiers take any whole percent now (`bg-ff-pos/12`), and conflicting classes on one element resolve by Tailwind 4's order (`hidden` loses to `inline-flex`; `h-10` beats `h-8`): put the state in a variant (`max-sm:hidden`) rather than relying on order. Icons live in `src/shared/ds/icons.tsx`; chevrons are always `ChevronIcon`, never text glyphs. Breadcrumb separators inside text labels (command palette: `Settings › Appearance`) stay as the "›" character.
 
