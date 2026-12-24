@@ -4,7 +4,8 @@ A tiny Cloudflare Worker with two jobs for the fantasy app: it lets everyone's "
 grades inform the trade odds for every user, and it holds the link previews for shared Power Ranks
 and shared trades (`POST /trade`, then `/t/<id>`: a page with the trade card and an "Open in CeeEmCee"
 button, and `/t/<id>.png`; only what the card shows is stored). It also relays the Assistant GM's
-model calls on free tiers (see "Assistant GM" below), and keeps the app's client error reports ("Error reports"). The
+model calls on free tiers (see "Assistant GM" below), and keeps the app's client error reports ("Error reports"), and emails on
+the feedback sent from Settings ("Feedback"). The
 site stays static; without this worker (or without `FF_GRADES_URL`) the app behaves exactly as before,
 with grades kept in the browser and shared rankings falling back to a plain link.
 
@@ -127,6 +128,21 @@ rate limiting rule on the worker's route in the dashboard.
   npx wrangler secret put REPORT_KEY
   ```
   and read them with `curl -H "authorization: Bearer <key>" "https://<worker>/report?limit=50"`.
+
+### Feedback
+
+- `POST /feedback` with `{ name, message }` (JSON in a `text/plain` body; `name` may be empty, 80 characters; `message`
+  2,000) emails it through [Resend](https://resend.com) and stores nothing. Answers 204, 400 or 413 with the reason, 429
+  past 3 a minute or 20 an hour per IP, 502 when Resend refuses it, and 503 until both secrets below are set.
+
+Setup, once:
+
+1. Make a free Resend account with the address that should receive feedback. Mail goes out from Resend's shared
+   `onboarding@resend.dev`, which needs no domain but delivers only to the account's own address.
+2. Create an API key there with "Sending access".
+3. In the GitHub repo, Settings > Secrets and variables > Actions > Secrets, add `RESEND_API_KEY` (the key) and
+   `FEEDBACK_TO` (that address). The deploy workflow sets both on the worker; run it by hand (Actions > Deploy
+   shared-link worker > Run workflow) if the worker is already deployed.
 
 ## Free-tier limits
 
