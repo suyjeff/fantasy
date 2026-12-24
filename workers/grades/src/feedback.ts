@@ -1,4 +1,4 @@
-// Feedback from Settings: `{ name, message }` to POST /feedback, emailed on through Resend and stored nowhere here. The
+// Feedback from Settings: `{ name, message }` to POST /feedback, emailed on through Cloudflare (the EMAIL binding in wrangler.toml) and stored nowhere here. The
 // address it goes to is a secret (FEEDBACK_TO), so it is in neither the page nor this public repo.
 
 import { limited, send } from './common'
@@ -8,19 +8,20 @@ export const FEEDBACK = {
   maxBytes: 12 * 1024,
   name: 80,
   message: 2_000,
-  /** Per IP, in memory (common.ts limited). Resend's own daily allowance is the hard cap. */
+  /** Per IP, in memory (common.ts limited). */
   ipPerMinute: 3,
   ipPerHour: 20,
 } as const
 
 export type FeedbackEnv = {
-  /** Secret: a Resend API key that may send. */
-  RESEND_API_KEY?: string
-  /** Secret: where feedback goes. With Resend's shared sender it has to be the Resend account's own address. */
+  /** Cloudflare's send_email binding. */
+  EMAIL?: { send: (mail: { from: { email: string; name: string }; to: string; subject: string; text: string }) => Promise<unknown> }
+  /** Secret: where feedback goes, a verified destination address in the Cloudflare account. */
   FEEDBACK_TO?: string
 }
 
-const FROM = 'CeeEmCee feedback <onboarding@resend.dev>'
+// Cloudflare sends only from a domain set up for email in the account. Nothing has to receive at this address.
+const FROM = { email: 'feedback@sujeff.com', name: 'CeeEmCee feedback' }
 
 /** The feedback as sent, trimmed, or the reason it is refused. A name is optional and always one line. */
 export const validFeedback = (text: string): { name: string; message: string } | string => {
@@ -44,16 +45,14 @@ export async function handleFeedback(req: Request, env: FeedbackEnv, origin: str
   if (Number(req.headers.get('content-length') ?? 0) > FEEDBACK.maxBytes) return send({ error: 'too large' }, 413, origin)
   const f = validFeedback(await req.text())
   if (typeof f === 'string') return send({ error: f }, f === 'too large' ? 413 : 400, origin)
-  if (!env.RESEND_API_KEY || !env.FEEDBACK_TO) return send({ error: 'feedback is off' }, 503, origin)
+  if (!env.EMAIL || !env.FEEDBACK_TO) return send({ error: 'feedback is off' }, 503, origin)
   const from = f.name || 'Anonymous'
-  const res = await fetch('https://api.resend.com/emails', {
-    method: 'POST',
-    headers: { authorization: `Bearer ${env.RESEND_API_KEY}`, 'content-type': 'application/json' },
-    body: JSON.stringify({ from: FROM, to: [env.FEEDBACK_TO], subject: `Feedback from ${from}`, text: `${f.message}\n\n${from}` }),
-  })
-  if (!res.ok) {
-    // Resend's reason (a wrong key, an address it won't send to), for the worker's log; never the feedback itself.
-    console.error(`feedback: Resend answered ${res.status}`)
+  try {
+    await env.EMAIL.send({ from: FROM, to: env.FEEDBACK_TO, subject: `Feedback from ${from}`, text: `${f.message}\n\n${from}` })
+  } catch (e) {
+    // Cloudflare's reason by its code (an unverified address, a domain not set up), never its message, which could hold
+    // the address.
+    console.error(`feedback: not sent (${(e as { code?: string } | null)?.code ?? 'no code'})`)
     return send({ error: 'not sent' }, 502, origin)
   }
   return send(null, 204, origin)

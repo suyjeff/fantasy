@@ -1,24 +1,14 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import worker from '../../workers/grades/src/index'
 import { FEEDBACK, validFeedback } from '../../workers/grades/src/feedback'
 import { MESSAGE_MAX, NAME_MAX } from '@/features/settings/lib/feedback'
 
-// The worker's feedback endpoint (workers/grades/src/feedback.ts): what it takes, and the email it asks Resend to send.
+// The worker's feedback endpoint (workers/grades/src/feedback.ts): what it takes, and the email it asks Cloudflare to send.
 
-const ENV = { RESEND_API_KEY: 're_test', FEEDBACK_TO: 'owner@example.com' }
-const post = (body: string, ip: string, env: object = ENV, origin = 'https://ff.sujeff.com') =>
+const mailer = (send = vi.fn(async (_mail: object): Promise<unknown> => ({}))) => ({ EMAIL: { send }, FEEDBACK_TO: 'owner@example.com' })
+const post = (body: string, ip: string, env: object, origin = 'https://ff.sujeff.com') =>
   worker.fetch(new Request('https://ff-grades.example.workers.dev/feedback', { method: 'POST', headers: { origin, 'cf-connecting-ip': ip }, body }), env as never)
-const resend = (status = 200) => {
-  const f = vi.fn(async (_url: string, _init: RequestInit) => new Response('{}', { status }))
-  vi.stubGlobal('fetch', f)
-  return f
-}
 const good = JSON.stringify({ name: 'Sam', message: 'The slate is great' })
-
-afterEach(() => {
-  vi.unstubAllGlobals()
-  vi.restoreAllMocks()
-})
 
 describe('feedback', () => {
   it('trims, keeps a name to one line and lets it be empty', () => {
@@ -43,29 +33,29 @@ describe('feedback', () => {
   })
 
   it('emails it to the secret address, as plain text', async () => {
-    const f = resend()
-    expect((await post(good, '1.0.0.1')).status).toBe(204)
-    const [url, init] = f.mock.calls[0]!
-    expect(url).toBe('https://api.resend.com/emails')
-    expect((init.headers as Record<string, string>).authorization).toBe('Bearer re_test')
-    expect(JSON.parse(String(init.body))).toMatchObject({ to: ['owner@example.com'], subject: 'Feedback from Sam', text: 'The slate is great\n\nSam' })
+    const env = mailer()
+    expect((await post(good, '1.0.0.1', env)).status).toBe(204)
+    expect(env.EMAIL.send).toHaveBeenCalledExactlyOnceWith({ from: { email: 'feedback@sujeff.com', name: 'CeeEmCee feedback' }, to: 'owner@example.com', subject: 'Feedback from Sam', text: 'The slate is great\n\nSam' })
   })
 
-  it('says so when it cannot send, and never claims it did', async () => {
-    const f = resend(403)
-    vi.spyOn(console, 'error').mockImplementation(() => {})
-    expect((await post(good, '1.0.0.2')).status).toBe(502)
-    f.mockClear()
-    expect((await post(good, '1.0.0.3', { ...ENV, FEEDBACK_TO: undefined })).status).toBe(503)
-    expect((await post(good, '1.0.0.4', ENV, 'https://evil.example')).status).toBe(403)
-    expect(f).not.toHaveBeenCalled()
+  it('says so when it cannot send, and logs the code without the address', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const refused = mailer(vi.fn(async () => Promise.reject(Object.assign(new Error('owner@example.com is not verified'), { code: 'E_RECIPIENT_NOT_ALLOWED' }))))
+    expect((await post(good, '1.0.0.2', refused)).status).toBe(502)
+    expect(log.mock.calls).toEqual([['feedback: not sent (E_RECIPIENT_NOT_ALLOWED)']])
+    log.mockRestore()
+    const env = mailer()
+    expect((await post(good, '1.0.0.3', { ...env, FEEDBACK_TO: undefined })).status).toBe(503)
+    expect((await post(good, '1.0.0.3', { ...env, EMAIL: undefined })).status).toBe(503)
+    expect((await post(good, '1.0.0.4', env, 'https://evil.example')).status).toBe(403)
+    expect(env.EMAIL.send).not.toHaveBeenCalled()
   })
 
   it('limits each IP', async () => {
-    const f = resend()
+    const env = mailer()
     const statuses: number[] = []
-    for (let i = 0; i < FEEDBACK.ipPerMinute + 1; i++) statuses.push((await post(good, '1.0.0.5')).status)
+    for (let i = 0; i < FEEDBACK.ipPerMinute + 1; i++) statuses.push((await post(good, '1.0.0.5', env)).status)
     expect(statuses.at(-1)).toBe(429)
-    expect(f).toHaveBeenCalledTimes(FEEDBACK.ipPerMinute)
+    expect(env.EMAIL.send).toHaveBeenCalledTimes(FEEDBACK.ipPerMinute)
   })
 })

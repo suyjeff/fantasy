@@ -132,17 +132,18 @@ rate limiting rule on the worker's route in the dashboard.
 ### Feedback
 
 - `POST /feedback` with `{ name, message }` (JSON in a `text/plain` body; `name` may be empty, 80 characters; `message`
-  2,000) emails it through [Resend](https://resend.com) and stores nothing. Answers 204, 400 or 413 with the reason, 429
-  past 3 a minute or 20 an hour per IP, 502 when Resend refuses it, and 503 until both secrets below are set.
+  2,000) emails it through Cloudflare (the `EMAIL` binding) and stores nothing. Answers 204, 400 or 413 with the reason, 429
+  past 3 a minute or 20 an hour per IP, 502 when Cloudflare refuses it
+  (the worker's log has the code), and 503 until `FEEDBACK_TO` is set.
 
 Setup, once:
 
-1. Make a free Resend account with the address that should receive feedback. Mail goes out from Resend's shared
-   `onboarding@resend.dev`, which needs no domain but delivers only to the account's own address.
-2. Create an API key there with "Sending access".
-3. In the GitHub repo, Settings > Secrets and variables > Actions > Secrets, add `RESEND_API_KEY` (the key) and
-   `FEEDBACK_TO` (that address). The deploy workflow sets both on the worker; run it by hand (Actions > Deploy
-   shared-link worker > Run workflow) if the worker is already deployed.
+1. In the Cloudflare dashboard, enable Email Routing for `sujeff.com` (Compute > Email Service > Email Routing). The
+   domain has to use Cloudflare's DNS. This replaces the domain's MX records, so mail already received at that domain
+   elsewhere would stop.
+2. Under Destination Addresses there, add the address that should receive feedback and open the link Cloudflare emails it.
+3. In the GitHub repo, Settings > Secrets and variables > Actions > Secrets, add `FEEDBACK_TO` with that address.
+4. Run the deploy workflow (Actions > Deploy shared-link worker > Run workflow), or push a change to the worker.
 
 ## Free-tier limits
 
