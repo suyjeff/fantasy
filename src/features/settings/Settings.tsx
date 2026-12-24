@@ -12,7 +12,6 @@ import { sound } from '@/shared/lib/sound'
 import { feedback } from '@/shared/lib/feedback'
 import { SETTINGS_TABS, isSettingsTab, type SettingsTab } from '@/shared/shell/settingsTabs'
 import FeedbackForm from './FeedbackForm'
-import { feedbackOn } from './lib/feedback'
 
 // Settings, as a dialog over whatever page is open: a list of categories down the left (a strip of tabs along the
 // top on phones) and the picked one's settings on the right, one row each, name and a line on what it does at the
@@ -204,12 +203,6 @@ const AccountPane = ({ prefs, update, leagues, leagueId, seasons, onTour, onClos
           </Button>
         </Row>
       </Section>
-      {/* A wide screen keeps it at the foot of the categories instead. */}
-      {phone && feedbackOn() && (
-        <Section title="Feedback">
-          <FeedbackForm className="pt-3" />
-        </Section>
-      )}
     </>
   )
 }
@@ -366,11 +359,15 @@ const DataPane = ({ sync }: SettingsProps) => (
   </Section>
 )
 
-const PANES: Record<SettingsTab, (p: SettingsProps) => ReactNode> = { account: AccountPane, appearance: AppearancePane, forecast: ForecastPane, data: DataPane }
+const PANES: Record<SettingsTab, (p: SettingsProps) => ReactNode> = { account: AccountPane, appearance: AppearancePane, forecast: ForecastPane, data: DataPane, feedback: FeedbackForm }
 
 /** The categories: a column on wide screens, a strip along the top on phones. Arrows move between them and pick. */
 const TabList = ({ tab, onTab, vertical, idBase }: { tab: SettingsTab; onTab: (t: SettingsTab) => void; vertical: boolean; idBase: string }) => {
   const list = useRef<HTMLDivElement>(null)
+  // Five tabs are wider than the narrowest phones: the picked one is brought into the strip's view.
+  useEffect(() => {
+    list.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }, [tab])
   const onKey = (e: React.KeyboardEvent) => {
     const keys = vertical ? ['ArrowUp', 'ArrowDown'] : ['ArrowLeft', 'ArrowRight']
     const i = SETTINGS_TABS.findIndex((t) => t.key === tab)
@@ -550,16 +547,8 @@ const Settings = (props: SettingsProps) => {
           {closeButton}
         </header>
         <div className="flex min-h-0 flex-1">
-          <div className="ff-scroll flex w-[180px] shrink-0 flex-col justify-between gap-6 overflow-y-auto border-e border-ff-line p-2">
+          <div className="w-[180px] shrink-0 border-e border-ff-line p-2">
             <TabList tab={tab} onTab={onTab} vertical idBase={idBase} />
-            {feedbackOn() && (
-              <section aria-labelledby={`${idBase}-feedback`} className="px-2">
-                <h3 id={`${idBase}-feedback`} className="ff-label pb-2 text-ff-text2">
-                  Feedback
-                </h3>
-                <FeedbackForm />
-              </section>
-            )}
           </div>
           {content}
         </div>

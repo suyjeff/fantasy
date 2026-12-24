@@ -220,7 +220,7 @@ const CommandPalette = ({
     if (pm?.opponent != null && analysis.myRosterId != null)
       items.push({ id: 'po:matchup', group: 'Go to', label: 'Playoffs › Your matchup', keywords: `playoff game opponent ${analysis.teamById[pm.opponent]?.name ?? ''}`, weight: 3, run: () => openMatchup(pm.week, analysis.myRosterId!, pm.opponent!) })
     items.push({ id: 'go:settings', group: 'Go to', label: 'Settings', keywords: 'preferences options theme appearance mode dark light density season horizon account sync data', icon: <GearIcon size={14} />, hint: <span className="num max-sm:hidden">,</span>, weight: 3, run: () => onSettings() })
-    const SETTINGS_WORDS: Record<SettingsTab, string> = { account: 'user league season switch tour feedback bug', appearance: 'theme colour color mode dark light density', forecast: 'horizon playoff weight pricing', data: 'sync reload synced start over reset clear' }
+    const SETTINGS_WORDS: Record<SettingsTab, string> = { account: 'user league season switch tour', appearance: 'theme colour color mode dark light density', forecast: 'horizon playoff weight pricing', data: 'sync reload synced start over reset clear', feedback: 'bug idea report contact message' }
     for (const t of SETTINGS_TABS)
       items.push({ id: `settings:${t.key}`, group: 'Go to', label: `Settings › ${t.label}`, keywords: SETTINGS_WORDS[t.key], weight: 2, run: () => onSettings(t.key) })
     for (const t of analysis.teams)

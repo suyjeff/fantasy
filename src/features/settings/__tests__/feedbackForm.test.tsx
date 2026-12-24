@@ -4,7 +4,7 @@ import React from 'react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import FeedbackForm from '../FeedbackForm'
 
-const box = () => screen.getByLabelText<HTMLTextAreaElement>('Feedback')
+const box = () => screen.getByLabelText<HTMLTextAreaElement>('Message')
 const reply = (status: number) => {
   const f = vi.fn(async (_url: string, _init: RequestInit) => new Response(null, { status }))
   vi.stubGlobal('fetch', f)
@@ -22,7 +22,7 @@ it('keeps a draft over a close, keeps it when a send fails, and clears it once s
   const f = reply(502)
   const first = render(<FeedbackForm />)
   expect(screen.getByRole<HTMLButtonElement>('button').disabled).toBe(true)
-  fireEvent.change(screen.getByLabelText('Your name'), { target: { value: 'Sam' } })
+  fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Sam' } })
   fireEvent.change(box(), { target: { value: 'More slate' } })
   first.unmount()
 

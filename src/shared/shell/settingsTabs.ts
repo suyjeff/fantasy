@@ -6,6 +6,7 @@ export const SETTINGS_TABS = [
   { key: 'appearance', label: 'Appearance' },
   { key: 'forecast', label: 'Forecast' },
   { key: 'data', label: 'Data' },
+  { key: 'feedback', label: 'Feedback' },
 ] as const
 export type SettingsTab = (typeof SETTINGS_TABS)[number]['key']
 export const isSettingsTab = (s: string | null | undefined): s is SettingsTab => SETTINGS_TABS.some((t) => t.key === s)
