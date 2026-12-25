@@ -15,7 +15,7 @@ beforeEach(() => {
   resetSound()
   resetHaptics()
   heard = []
-  watchSounds((cue, o) => heard.push([cue, o.emphasis, o.direction, o.theme].filter(Boolean).join(' ')))
+  watchSounds((cue, o) => heard.push([cue, o.emphasis, o.direction, o.theme, o.duration].filter(Boolean).join(' ')))
   clock = 10_000
   vi.spyOn(performance, 'now').mockImplementation(() => clock)
   window.matchMedia = ((q: string) => ({ matches: false, media: q, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia
@@ -57,7 +57,7 @@ describe('the mapping', () => {
   it('passes a count its duration', () => {
     press()
     feedback.count({ duration: 900 })
-    expect(heard).toEqual(['count subtle'])
+    expect(heard).toEqual(['count subtle 900'])
   })
 })
 

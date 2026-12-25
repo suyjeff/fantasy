@@ -1,5 +1,5 @@
 // The address of a shared Power Rank, written in one place for both sides: the worker redirects to it, and the app
-// builds the same address for a link with no preview and reads it back (components/useDeepLink.ts).
+// builds the same address for a link with no preview and reads it back (src/shared/hooks/useDeepLink.ts).
 // Free of imports so the app's bundle and the worker's can both take it.
 
 export const SITE = 'https://ff.sujeff.com'
@@ -15,7 +15,7 @@ export const appUrl = (m: { leagueId: string; week: number; season?: string | nu
   `${site}/?league=${encodeURIComponent(m.leagueId)}${m.season ? `&season=${encodeURIComponent(m.season)}` : ''}&reveal=${m.week === 1 ? '01' : m.week}#power`
 
 /**
- * Where a shared trade opens in the app: the league, its season, and the deal itself (lib/tradeShare `encodeDeal`),
+ * Where a shared trade opens in the app: the league, its season, and the deal itself (src/engine/tradeShare `encodeDeal`),
  * which the app puts in the trade builder for a member of the league.
  */
 export const tradeAppUrl = (m: { leagueId: string; season?: string | null; trade: string }, site = SITE) =>

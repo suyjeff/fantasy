@@ -1,16 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import { teamDisplayName } from '../analysis'
-import { bowlName, buildBracket, currentRound, projectBracket, seedsFrom } from '../bracket'
+import { bowlName, buildBracket, currentRound, projectBracket } from '../bracket'
 import { bracketsBefore, finishOf, pairAsBracket, pairWeek, pointsBefore, roundPairs, teamPlayoffs, tradeWindow, withBracketPairs, type PlayoffView } from '../playoffMode'
 import type { SleeperBracketGame, SleeperMatchup, SleeperUser } from '@/data/types'
 import type { LeagueData } from '@/data/useLeagueData'
 import { fixtureData } from '@/__tests__/assistantFixture'
+import { bracketOrder as order, bracketPoints as points } from '@/__tests__/builders'
 import fx from '@/__tests__/fixtures/bracket2025.json'
 
 // The 2025 season of a real 12-team league (as in bracket.test): six make it, 9 and 5 on byes, a toilet bowl below.
-const points = Object.fromEntries(Object.entries(fx.points).map(([w, m]) => [Number(w), Object.fromEntries(Object.entries(m).map(([t, x]) => [Number(t), x as number]))]))
-const div = Object.fromEntries(Object.entries(fx.div).map(([t, d]) => [Number(t), d as number]))
-const order = seedsFrom(fx.rows, div)
 const rounds = [[15], [16], [17]]
 const brackets = { winners: fx.winners as SleeperBracketGame[], losers: fx.losers as SleeperBracketGame[] }
 

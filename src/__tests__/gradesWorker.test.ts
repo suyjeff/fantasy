@@ -1,8 +1,9 @@
-import { describe, expect, it } from 'vitest'
-import { ACCEPT_VERSION, CEILING, cleanGrade, clientKey, clientOf, contribute, gradedX, priorFor, RECENTER_V1, TARGET, type Contribution, type StoredGrade } from '../../workers/grades/src/aggregate'
+import { describe, expect, it, vi } from 'vitest'
+import { ACCEPT_VERSION, CEILING, cleanGrade, clientKey, clientOf, contribute, gradedX, LIMITS, priorFor, RECENTER_V1, TARGET, type Contribution, type StoredGrade } from '../../workers/grades/src/aggregate'
 import { ACCEPT, ACCEPT_VERSION as APP_VERSION, managerTerms, type TeamBehavior } from '@/engine/behavior'
 import { gradedX as appGradedX, learn, RECENTER_V1 as APP_RECENTER, TARGET as APP_TARGET, type Grades } from '@/engine/grades'
 import type { SharedPrior } from '@/data/sharedGrades'
+import { fakeKV, get, postTo, type FakeEnv } from './workerFakes'
 
 const g = (over: Partial<StoredGrade> = {}): StoredGrade => ({ key: 'abcd1234', partnerId: 3, grade: 'no', x: 0.5, m: ACCEPT_VERSION, ask: null, at: 1, ...over })
 const logit = (p: number) => Math.log(p / (1 - p))
@@ -128,5 +129,106 @@ describe('grades worker aggregation', () => {
     expect(priorFor(clients, sums, undefined, '9', 2).global.n).toBe(mine.all.n + theirs.all.n + 5)
     // A premium on another price scale is not offered.
     expect(priorFor(clients, sums, 'me', '9', 1).partners[3].askCap).toBeNull()
+  })
+})
+
+describe('POST /grades', () => {
+  const post = postTo('/grades')
+  const KEY = 'c:9:browser-1'
+  const many = (n: number) => Array.from({ length: n }, (_, i) => g({ key: `deal${i}`, at: i }))
+  const holding = (grades: StoredGrade[]) => {
+    const env: FakeEnv = { GRADES: fakeKV() }
+    env.GRADES.store.set(KEY, { value: JSON.stringify(Object.fromEntries(grades.map((x) => [x.key, x]))) })
+    return env
+  }
+  const kept = (env: FakeEnv) => JSON.parse(env.GRADES.store.get(KEY)!.value as string) as Record<string, StoredGrade>
+  const send = async (env: FakeEnv, body: Record<string, unknown>) => {
+    const r = await post(env, { league: '9', client: 'browser-1', ...body })
+    return { status: r.status, body: await r.json() }
+  }
+
+  it('adds to what the browser stored, replaces a regrade, and keeps the total beside it', async () => {
+    const env: FakeEnv = { GRADES: fakeKV() }
+    expect(await send(env, { grades: [g({ key: 'aaaa1' }), g({ key: 'bbbb2' })] })).toEqual({ status: 200, body: { ok: true, stored: 2 } })
+    expect(await send(env, { grades: [g({ key: 'bbbb2', grade: 'yes', x: 0, at: 2 }), g({ key: 'cccc3', x: 99 })] })).toEqual({ status: 200, body: { ok: true, stored: 2 } })
+    expect(kept(env)).toEqual({ aaaa1: g({ key: 'aaaa1' }), bbbb2: g({ key: 'bbbb2', grade: 'yes', x: 0, at: 2 }) })
+    expect(env.GRADES.store.get(KEY)!.metadata).toEqual({ s: Math.round((logit(TARGET.no) - 0.5 + logit(TARGET.yes)) * 1e4) / 1e4, n: 2, m: ACCEPT_VERSION })
+  })
+  it('removes a grade, and the key with the last one', async () => {
+    const env = holding(many(2))
+    expect((await send(env, { remove: ['deal0'] })).body).toEqual({ ok: true, stored: 1 })
+    expect(Object.keys(kept(env))).toEqual(['deal1'])
+    expect((await send(env, { remove: ['deal1'] })).body).toEqual({ ok: true, stored: 0 })
+    expect(env.GRADES.store.size).toBe(0)
+  })
+  it('keeps the newest past the cap', async () => {
+    const env = holding(many(LIMITS.perClient))
+    expect((await send(env, { grades: [g({ key: 'newest', at: 9999 })] })).body).toEqual({ ok: true, stored: LIMITS.perClient })
+    expect(kept(env)).toHaveProperty('newest')
+    expect(kept(env)).not.toHaveProperty('deal0')
+  })
+  it('refuses a bad league, browser or body, storing nothing', async () => {
+    const env: FakeEnv = { GRADES: fakeKV() }
+    expect(await send(env, { league: 'a b', grades: [g()] })).toEqual({ status: 400, body: { error: 'bad league' } })
+    expect(await send(env, { client: 'short', grades: [g()] })).toEqual({ status: 400, body: { error: 'bad client' } })
+    expect(await send(env, { grades: [g({ x: 99 })] })).toEqual({ status: 400, body: { error: 'no valid grades' } })
+    expect((await post(env, 'nope')).status).toBe(400)
+    expect((await post(env, 'x'.repeat(40_001))).status).toBe(413)
+    expect(env.GRADES.store.size).toBe(0)
+  })
+  it('leaves the stored grades alone when they cannot be read, and answers an error so the app sends again', async () => {
+    const env = holding(many(50))
+    const read = env.GRADES.get
+    env.GRADES.get = async () => {
+      throw new Error('KV')
+    }
+    expect((await send(env, { grades: [g({ key: 'aaaa1' })] })).status).toBe(500)
+    expect((await send(env, { remove: ['deal0'] })).status).toBe(500)
+    expect(Object.keys(kept(env))).toHaveLength(50)
+    env.GRADES.get = read
+    expect((await send(env, { grades: [g({ key: 'aaaa1' })] })).body).toEqual({ ok: true, stored: 51 })
+  })
+})
+
+describe('GET /prior', () => {
+  const ask = (env: FakeEnv, q: string) => get(env, `/prior?${q}`, undefined, { origin: 'https://ff.sujeff.com' })
+  const graded = async () => {
+    const env: FakeEnv = { GRADES: fakeKV() }
+    const post = postTo('/grades')
+    await post(env, { league: '9', client: 'browser-1', grades: [g({ key: 'aaaa1' })] })
+    await post(env, { league: '9', client: 'browser-2', grades: [g({ key: 'bbbb2', why: 'lopsided', ask: 2, v: 2 })] })
+    await post(env, { league: '8', client: 'browser-3', grades: [g({ key: 'cccc3' })] })
+    return env
+  }
+
+  it("sums the league's other browsers and every league's residuals, the asker's own left out", async () => {
+    const r = await ask(await graded(), 'league=9&client=browser-1&v=2')
+    expect(r.status).toBe(200)
+    const p = await r.json()
+    const residual = logit(TARGET.no) - 0.5
+    expect(p).toMatchObject({ clients: 1, global: { n: 2 }, partners: { 3: { n: 1, old: [], dormant: 0, untouchable: [], askCap: 2 } } })
+    expect(p.partners[3].sum).toBeCloseTo(residual, 9)
+    expect(p.global.sum).toBeCloseTo(2 * residual, 3)
+  })
+  it('refuses a bad league or browser', async () => {
+    const env = await graded()
+    expect((await ask(env, 'league=')).status).toBe(400)
+    expect((await ask(env, 'league=9&client=short')).status).toBe(400)
+  })
+  it('gives the last snapshot rather than count a browser it cannot read as empty', async () => {
+    const env = await graded()
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      const first = await (await ask(env, 'league=9')).json()
+      vi.advanceTimersByTime(11 * 60_000)
+      const read = env.GRADES.get
+      env.GRADES.get = async (key, type) => {
+        if (key === 'c:9:browser-2') throw new Error('KV')
+        return read(key, type)
+      }
+      expect(await (await ask(env, 'league=9')).json()).toEqual(first)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

@@ -61,7 +61,6 @@ const heard = (cue: string, opts: PlayOptions) => {
 }
 
 const load = (): Promise<Cuelume | null> | null => {
-  if (typeof window === 'undefined') return null
   mod ??= import('cuelume')
     .then((m) => {
       m.setTheme(THEME)
@@ -140,7 +139,6 @@ export const sound = {
   },
   /** Plays a cue if sound is on and someone just caused it. True if it played (or will, once the library is in). */
   play(spec: SoundSpec, opts?: { late?: boolean }) {
-    if (typeof window === 'undefined') return false
     const say = (what: string) => trace?.(`sound ${spec.cue}${spec.emphasis ? ` ${spec.emphasis}` : ''}: ${what}`)
     if (!setting) return say('off'), false
     const t = now()

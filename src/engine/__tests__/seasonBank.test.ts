@@ -1,13 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { lockKey, simulateSeason, type SimInput } from '../forecast'
 import { bankOdds, bankSteps, drawSteps, leverSteps, newBank, reachSteps } from '../seasonBank'
-
-const drain = <T>(g: Generator<unknown, T>): T => {
-  for (;;) {
-    const r = g.next()
-    if (r.done) return r.value
-  }
-}
+import { drain } from '../trades'
 
 // Six teams, three weeks left, four make the playoffs; team 1 the best, team 6 the worst.
 const teams = [1, 2, 3, 4, 5, 6]

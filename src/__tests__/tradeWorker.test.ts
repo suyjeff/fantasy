@@ -3,43 +3,12 @@ import { describe, expect, it } from 'vitest'
 import worker from '../../workers/grades/src/index'
 import { tradeAppUrl } from '../../workers/grades/src/links'
 import { TTL_SECONDS } from '../../workers/grades/src/share'
-import { MAX_TRADE_META, parseTradeMeta } from '../../workers/grades/src/trade'
-import { MAX_DEAL_PARTS, MAX_DEAL_TEAMS, MAX_TRADE_CHARS } from '../../workers/grades/src/tradeLink'
+import { parseTradeMeta } from '../../workers/grades/src/trade'
+import { MAX_DEAL_PARTS, MAX_DEAL_TEAMS, MAX_TRADE_CHARS, MAX_TRADE_META } from '../../workers/grades/src/tradeLink'
+import { b64, fakeKV, get, png, postTo } from './workerFakes'
 import { cardText, decodeDeal, linkMeta, linkProblem, type TradeCard } from '@/engine/tradeShare'
 
 // The worker's shared trades (workers/grades/src/trade.ts), run against a fake of its KV namespace.
-const fakeKV = () => {
-  const store = new Map<string, { value: string | ArrayBuffer; ttl?: number }>()
-  return {
-    store,
-    async get(key: string, type?: string) {
-      const hit = store.get(key)
-      if (!hit) return null
-      if (type === 'json') return JSON.parse(hit.value as string)
-      return hit.value
-    },
-    async put(key: string, value: string | ArrayBuffer, opts?: { expirationTtl?: number }) {
-      store.set(key, { value, ttl: opts?.expirationTtl })
-    },
-    async list() {
-      return { keys: [], list_complete: true }
-    },
-    async delete() {},
-  }
-}
-
-const png = (w = 1200, h = 630) => {
-  const out = new Uint8Array(8 + 25 + 12)
-  out.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a], 0)
-  const dv = new DataView(out.buffer)
-  dv.setUint32(8, 13)
-  out.set([0x49, 0x48, 0x44, 0x52], 12)
-  dv.setUint32(16, w)
-  dv.setUint32(20, h)
-  out.set([0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82], out.length - 12)
-  return out
-}
-const b64 = (b: Uint8Array) => Buffer.from(b).toString('base64')
 
 const meta = (over: Record<string, unknown> = {}) => ({
   kind: 'pitch',
@@ -66,19 +35,7 @@ const meta = (over: Record<string, unknown> = {}) => ({
   ...over,
 })
 
-let n = 0
-const post = (env: { GRADES: ReturnType<typeof fakeKV> }, body: unknown, init: { origin?: string; ip?: string } = {}) => {
-  const text = typeof body === 'string' ? body : JSON.stringify(body)
-  return worker.fetch(
-    new Request('https://ff-grades.example.workers.dev/trade', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', 'content-length': String(new TextEncoder().encode(text).length), origin: init.origin ?? 'https://ff.sujeff.com', 'cf-connecting-ip': init.ip ?? `10.1.0.${++n}` },
-      body: text,
-    }),
-    env as never,
-  )
-}
-const get = (env: { GRADES: ReturnType<typeof fakeKV> }, path: string, ua = 'Mozilla/5.0 (iPhone) Safari') => worker.fetch(new Request(`https://ff-grades.example.workers.dev${path}`, { headers: { 'user-agent': ua } }), env as never)
+const post = postTo('/trade')
 const stored = async (over: Record<string, unknown> = {}) => {
   const env = { GRADES: fakeKV() }
   const r = await post(env, { meta: meta(over), png: b64(png()) })

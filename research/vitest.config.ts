@@ -1,7 +1,7 @@
 import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vitest/config'
 
-// The research harness (research/harness): reads the raw pulls in research/data, never runs with the default suite.
+// The live test (research/harness/live.test.ts, run by .github/workflows/live-log.yml): never part of the default suite.
 export default defineConfig({
   // `@/` is src/, as in vite.config.mts (Vitest reads no tsconfig paths).
   resolve: { alias: { '@': fileURLToPath(new URL('../src', import.meta.url)) } },

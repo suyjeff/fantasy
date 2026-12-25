@@ -54,6 +54,13 @@ describe('styles/divide.css', () => {
     expect(used()).toContain('divide-y')
   })
 
+  it('has no rule for a class the app does not use', () => {
+    const inUse = used()
+    const ruled = [...CSS.matchAll(/\.((?:[\w-]+\\:)*divide-(?:[\w-]|\\\/)+)/g)].map((m) => m[1].replace(/\\/g, ''))
+    expect(ruled).toContain('divide-ff-line/60')
+    expect(ruled.filter((c) => !inUse.includes(c))).toEqual([])
+  })
+
   it.each(used())('covers %s', (cls) => {
     const variant = cls.includes(':') ? cls.slice(0, cls.lastIndexOf(':')) : null
     const sel = `.${escape(cls)}`

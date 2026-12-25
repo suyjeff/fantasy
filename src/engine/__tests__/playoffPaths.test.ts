@@ -2,13 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { lockKey, simulateSeason, type Forecast, type SimInput } from '../forecast'
 import { combos, likeliestWins, pathsSteps, recordsToShow } from '../playoffPaths'
 import { drawSteps, newBank } from '../seasonBank'
-
-const drain = <T,>(g: Generator<unknown, T>): T => {
-  for (;;) {
-    const r = g.next()
-    if (r.done) return r.value
-  }
-}
+import { drain } from '../trades'
 
 // Eight teams, three weeks left, four make it. Team 4 sits on the bubble; team 1 has clinched.
 const teams = [1, 2, 3, 4, 5, 6, 7, 8]

@@ -1,22 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import type { AcceptRead } from '../behavior'
 import { PRICING_VERSION } from '../currency'
 import { applyLessons, ideaKey, learn, ruledOutBy, type Grades } from '../grades'
-import type { TradeIdea } from '../trades'
+import { idea, read } from '@/__tests__/builders'
 
-const idea = (partnerId: number, give: string[], get: string[]) => ({ partnerId, give, get }) as unknown as TradeIdea
-const read = (logit: number, perceivedAsk: number | null = 0): AcceptRead => ({
-  index: Math.round(100 / (1 + Math.exp(-logit))),
-  band: 'possible',
-  tier: 'fair',
-  cap: null,
-  capped: false,
-  perceivedAsk,
-  faab: null,
-  reasons: [],
-  signals: [],
-  logit,
-})
 const pos: Record<string, string> = { a: 'RB', b: 'WR', c: 'RB', d: 'QB', e: 'WR' }
 const posOf = (id: string) => pos[id]
 const name = (id: string) => id.toUpperCase()

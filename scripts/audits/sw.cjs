@@ -14,7 +14,6 @@
 // Env: PORT or FF_URL for the server; MODE=offline,deploy,data (default; add takeover for it). For deploy and data: SITE, the directory
 // that server serves (its contents are replaced), and A and B, two builds' out/ directories: a build, a one-line
 // change to a view, another build (the same commit will do: the version is a digest of the code, not the build id).
-// A may be a build from before the move to Vite (its code under /_next/static), to test a deploy that replaces one.
 // W (default 390).
 const fs = require('fs')
 const path = require('path')
@@ -34,14 +33,11 @@ const swap = (dir, extra) => {
   }
 }
 
-/** A build's chunks, as URLs: Vite's (/assets) and, for a build from before the move to Vite, Next's. */
-const chunks = (dir) => {
-  const ls = (sub) => (fs.existsSync(path.join(dir, sub)) ? fs.readdirSync(path.join(dir, sub)).filter((f) => f.endsWith('.js')).map((f) => `/${sub}/${f}`) : [])
-  return new Set([...ls('assets'), ...ls('_next/static/chunks')])
-}
+/** A build's chunks, as URLs. */
+const chunks = (dir) => new Set(fs.readdirSync(path.join(dir, 'assets')).filter((f) => f.endsWith('.js')).map((f) => `/assets/${f}`))
 
-// Holding a chunk back until the deploy (openOnA, below): Next loaded chunks with script tags, which the init script
-// redirects; a Vite build imports each through globalThis.__ffImport (src/shared/lib/chunkRetry), which the init script wraps.
+// What a chunk held back until the deploy (openOnA, below) loads as. Each chunk is imported through
+// globalThis.__ffImport (src/shared/lib/chunkRetry), which the init script wraps.
 const HELD = '/assets/held-by-audit.js'
 
 const VIEWS = ['dash', 'slate', 'trades', 'me', 'waivers', 'startsit', 'teams', 'playoffs', 'players', 'model']
@@ -91,10 +87,10 @@ const openOnA = async (b, name, tabs = 1) => {
   const gone = [...chunks(A)].filter((u) => !inB.has(u) && !entry.has(u))
   swap(A)
   const ctx = await context(b, { width: W })
-  // Until the deploy those chunks' scripts, preloads and imports fail.
+  // Until the deploy those chunks' preloads and imports fail.
   await ctx.addInitScript(({ gone, held }) => {
     window.__ffHold = true
-    // A Vite build's chunks name each other by keys its page's import map turns into the files' names.
+    // Chunks name each other by keys its page's import map turns into the files' names.
     let map = null
     const real = (u) => {
       const path = new URL(u, location.href).pathname
@@ -110,7 +106,6 @@ const openOnA = async (b, name, tabs = 1) => {
     })
     const append = Node.prototype.appendChild
     Node.prototype.appendChild = function (n) {
-      if (n && n.tagName === 'SCRIPT' && isGone(n.src)) n.src = held
       if (n && n.tagName === 'LINK' && n.rel === 'modulepreload' && isGone(n.href)) n.href = held
       return append.call(this, n)
     }
