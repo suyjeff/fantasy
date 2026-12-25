@@ -152,12 +152,10 @@ describe('assistant tools: answers', () => {
 
   it('compare_players: who has the softer playoff schedule, week by week', async () => {
     const r = await run('compare_players', { players: ['Zay Flowers', 'Jameson Williams'], span: 'playoffs' })
-    expect(r.text).toMatch(/^Call: Zay Flowers is the better bet for the playoffs, weeks 15–17 \(\+10\.1 expected pts over 3 weeks\); schedules about even/)
-    expect(r.text).toMatch(/Schedules: about even \(Zay Flowers −\d+%, Jameson Williams −\d+% pts allowed vs average\)\./)
+    expect(r.text).toMatch(/^Call: Zay Flowers is the better bet for the playoffs, weeks 15–17 \(\+10\.1 expected pts over 3 weeks\); schedules about even \(Zay Flowers −\d+%, Jameson Williams −\d+% pts allowed vs average\)\./)
     expect(r.text).toMatch(/^- Zay Flowers: \+ 10\.1 more expected pts than Jameson Williams over the span .*; − unfavorable schedule: his opponents allow −\d+% WR pts vs average$/m)
     expect(r.text).toMatch(/w15\* @PIT (favorable|neutral|unfavorable) [+−]\d+% [\d.]+/)
     expect(r.facts?.spans.map((s) => s.span)).toEqual(['playoffs', 'playoffs'])
-    expect(r.text).toMatch(/Higher expectation over the span: Zay Flowers \(\+10\.1 pts over 3 weeks\)/)
     const ros = await run('compare_players', { players: ['Zay Flowers', 'Christian McCaffrey'] })
     expect(ros.text).toMatch(/^Span: ros, weeks 11–17/m)
     expect((r.text.match(/w1[5-7]\*/g) ?? []).length).toBe(6)
@@ -222,7 +220,7 @@ describe('assistant tools: answers', () => {
     expect(b.ok).toBe(true)
     expect(b.text).toMatch(/you have \$34 of \$200/)
     expect(b.text).toMatch(/^Call for Waiver Wolves \(you\): bid \$\d+ on Jaylen Waddle/)
-    const bid = Number(/Bid: \$(\d+)/.exec(b.text)![1])
+    const bid = Number(/: bid \$(\d+) on Jaylen Waddle/.exec(b.text)![1])
     expect(bid).toBeGreaterThanOrEqual(1)
     expect(bid).toBeLessThanOrEqual(34)
     const def = await run('waivers', { position: 'DEF' })

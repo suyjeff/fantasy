@@ -665,12 +665,6 @@ const compareTool: ToolDef = {
     const [top, second] = rows
     const gap = top.total - second.total
     const bySoft = [...rows].filter((r) => r.soft != null).sort((x, y) => y.soft! - x.soft!)
-    const softLine =
-      bySoft.length >= 2
-        ? bySoft[0].soft! - bySoft[1].soft! < 0.03
-          ? `Schedules: about even (${bySoft.map((r) => `${nameOf(lg, r.id)} ${signed((r.soft! - 1) * 100, 0)}%`).join(', ')} pts allowed vs average).`
-          : `Softer schedule: ${nameOf(lg, bySoft[0].id)} (opponents allow ${signed((bySoft[0].soft! - 1) * 100, 0)}% vs ${signed((bySoft[1].soft! - 1) * 100, 0)}% pts vs average).`
-        : null
     // Both answers in one line, so a question about either ("who is better", "whose schedule is softer") finds its own.
     const pctOf = (r: (typeof rows)[number]) => `${signed((r.soft! - 1) * 100, 0)}%`
     const softest = bySoft.length >= 2 && bySoft[0].soft! - bySoft[1].soft! >= 0.03 ? bySoft[0] : null
@@ -719,8 +713,6 @@ const compareTool: ToolDef = {
       out.push(`- ${bits.join(' · ')}`)
       out.push(`  ${scheduleLine(lg, r.id, weeks)}`)
     }
-    if (softLine) out.push(softLine)
-    out.push(`Higher expectation over the span: ${nameOf(lg, top.id)} (${signed(gap)} pts over ${weeks.length} week${weeks.length === 1 ? '' : 's'}).`)
     return { text: out.join('\n'), cards: [{ kind: 'compare', title: `${rows.map((r) => nameOf(lg, r.id)).join(' vs ')} · ${span}`, ids: rows.map((r) => r.id) }], facts }
   },
 }
@@ -1137,10 +1129,7 @@ const faabTool: ToolDef = {
     if (mr) rs.push({ ...mr, text: `this week: ${mr.text}` })
     out.splice(1, 0, `Reasons (+ helps you, − hurts you, · neither): ${tagged(rs)}.`)
     out.push(`${nameOf(lg, id)} (${tagOf(lg, id)}): adds ${signed(gain)} pts/wk to your lineup; value ${signed(lg.analysis.market[id] ?? 0)} pts/wk over replacement; ${r1(lg.analysis.horizon.perWeek[id] ?? 0)} exp/wk ROS.`)
-    out.push(`Bid: $${b.bid} (${b.tier}). League price for this value: $${b.low}–${b.high}.`)
     out.push(`Reasons: ${b.reasons.map((r) => r.text).join('; ')}.`)
-    const mine = budget ?? f.remaining[me] ?? 0
-    if (mine > 0) out.push(`That is ${pct(b.bid / mine)} of what you have left.`)
     const v = lg.analysis.market[id] ?? 0
     const pos = posOf(lg, id)
     const comps = f.bids
