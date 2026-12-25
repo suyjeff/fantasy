@@ -1,7 +1,8 @@
 import type { Analysis } from './analysis'
-import { optimalLineup, slotName, type LineupPlayer, type Slot } from './lineup'
+import { optimalLineup, slotName, type LineupPlayer } from './lineup'
 import { waiverTargets } from './search'
 import { pairSwaps } from './swaps'
+import { dropFor } from './waivers'
 import type { PlayerMap } from '@/data/types'
 import type { LeagueData } from '@/data/useLeagueData'
 
@@ -43,7 +44,6 @@ export type Move = {
 
 const lp = (data: LeagueData, ids: string[], pts: Record<string, number>): LineupPlayer[] =>
   ids.filter((id) => data.players[id]).map((id) => ({ id, fpos: data.players[id].fpos, pts: pts[id] ?? 0 }))
-
 
 // Free agents by position, best first, for one week's points and one set of rosters. One sort per week's numbers
 // and rosters, shared by every slot (and every component) that asks.
@@ -90,6 +90,9 @@ export const dropCandidates = (analysis: Analysis, rosterId: number, perceived?:
   }
   return [...team.players].filter((id) => !lineup.has(id)).sort((a, b) => keep(a) - keep(b))
 }
+
+/** The least an add must bring, pts/wk, to be one of your next moves: a higher bar than the waiver plan's (waivers.ts STARTS_FOR_YOU). */
+const WORTH_ADDING = 0.5
 
 export const findMoves = (data: LeagueData, analysis: Analysis, rosterId: number, opts: { perceived?: Record<string, number> | null; limit?: number } = {}): Move[] => {
   const team = analysis.teamById[rosterId]
@@ -192,17 +195,12 @@ export const findMoves = (data: LeagueData, analysis: Analysis, rosterId: number
     const drops = dropCandidates(analysis, rosterId, opts.perceived)
     const byPos = new Set<string>()
     for (const t of waiverTargets(data, analysis, { pool: 120, limit: 12 })) {
-      if (t.add < 0.5 || used.has(t.id)) continue
+      if (t.add < WORTH_ADDING || used.has(t.id)) continue
       const pos = data.players[t.id]?.pos ?? ''
       if (byPos.has(pos)) continue
       byPos.add(pos)
       used.add(t.id)
-      // A kicker or defense replaces yours; anyone else costs the weakest bench player.
-      const same =
-        pos === 'K' || pos === 'DEF'
-          ? roster.filter((id) => data.players[id]?.pos === pos).sort((a, b) => (analysis.horizon.perWeek[a] ?? 0) - (analysis.horizon.perWeek[b] ?? 0))[0]
-          : undefined
-      const drop = same ?? drops.find((id) => !used.has(id)) ?? null
+      const drop = dropFor(pos, used, { players: data.players, myPlayers: roster, perWeek: analysis.horizon.perWeek, drops })
       if (drop) used.add(drop)
       moves.push({ kind: 'add', key: `add:${t.id}`, week: null, gain: t.add, urgency: 0, inId: t.id, outId: drop, slot: t.slot ?? undefined })
       if (byPos.size >= 2) break

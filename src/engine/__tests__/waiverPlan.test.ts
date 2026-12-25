@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { PlayerMap } from '@/data/types'
-import { planWaivers } from '../waivers'
+import { dropFor, planWaivers } from '../waivers'
 
 const p = (id: string, pos: string, team: string, extra: Partial<PlayerMap[string]> = {}) => ({ id, name: id, pos, fpos: [pos], team, status: null, injury: null, age: null, exp: null, ...extra })
 const players: PlayerMap = {
@@ -121,5 +121,15 @@ describe('planWaivers', () => {
     expect(one.handcuffs[0]).toEqual({ id: 'cuffT7', starter: 'rbT7', risk: true })
     // The backup left out is free for the other lists again.
     expect(one.stashes.map((s) => s.id)).toEqual(['cuffT6'])
+  })
+})
+
+describe('who an add costs', () => {
+  const from = { players, myPlayers: mine, perWeek: { bench2: 3 }, drops: ['myK', 'bench1', 'bench2'] }
+  it('is your own kicker or defense at the spot, else the next on the drop list, never one already cut', () => {
+    expect(dropFor('DEF', new Set(), from)).toBe('myDef')
+    expect(dropFor('RB', new Set(['myK']), from)).toBe('bench1')
+    expect(dropFor('K', new Set(['myK']), from)).toBe('bench1')
+    expect(dropFor('RB', new Set(from.drops), from)).toBeNull()
   })
 })

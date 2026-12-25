@@ -366,6 +366,16 @@ export type PlanStash = { id: string; pos: string; value: number; trend: number 
 export type PlanHandcuff = { id: string; starter: string; risk?: boolean }
 export type WaiverPlan = { upgrades: PlanUpgrade[]; streams: PlanStream[]; stashes: PlanStash[]; handcuffs: PlanHandcuff[] }
 
+/**
+ * Who makes room for an add, past those already `taken`: a kicker or defense replaces yours, anyone else costs the next
+ * bench player on the drop list.
+ */
+export const dropFor = (pos: string, taken: Set<string>, { players, myPlayers, perWeek, drops }: { players: PlayerMap; myPlayers: string[]; perWeek: Record<string, number>; drops: string[] }): string | null => {
+  const free = (id: string) => !taken.has(id)
+  const same = pos === 'K' || pos === 'DEF' ? myPlayers.filter((id) => players[id]?.pos === pos && free(id)).sort((a, b) => (perWeek[a] ?? 0) - (perWeek[b] ?? 0))[0] : undefined
+  return same ?? drops.find(free) ?? null
+}
+
 export const planWaivers = (input: {
   /** Free agents with their lineup gain over the horizon, best first (search.waiverTargets). */
   targets: PlanTarget[]
@@ -399,14 +409,6 @@ export const planWaivers = (input: {
   const used = new Set<string>()
   const cut = new Set<string>()
   const posOf = (id: string) => players[id]?.pos ?? ''
-  // A kicker or defense replaces yours at the spot; anyone else costs the next bench player on the list.
-  const dropFor = (pos: string) => {
-    if (pos === 'K' || pos === 'DEF') {
-      const same = myPlayers.filter((id) => posOf(id) === pos && !cut.has(id)).sort((a, b) => (perWeek[a] ?? 0) - (perWeek[b] ?? 0))[0]
-      if (same) return same
-    }
-    return input.drops.find((id) => !cut.has(id)) ?? null
-  }
 
   // Lineup upgrades: up to two a position, kickers and defenses left to the weekly streams.
   const upgrades: PlanUpgrade[] = []
@@ -417,7 +419,7 @@ export const planWaivers = (input: {
     if (!pos || pos === 'K' || pos === 'DEF' || (perPos[pos] ?? 0) >= lim.perPos) continue
     perPos[pos] = (perPos[pos] ?? 0) + 1
     used.add(t.id)
-    const drop = dropFor(pos)
+    const drop = dropFor(pos, cut, input)
     if (drop) cut.add(drop)
     upgrades.push({ id: t.id, pos, gain: t.add, slot: t.slot, drop, alts: [] })
     if (upgrades.length >= lim.upgrades) break
@@ -445,7 +447,7 @@ export const planWaivers = (input: {
     if (gain < 0.5) continue
     used.add(top)
     // Streaming a kicker or defense swaps yours out; a quarterback or tight end stream costs a bench spot.
-    const drop = dropFor(pos)
+    const drop = dropFor(pos, cut, input)
     if (drop) cut.add(drop)
     const later = playoff ? playoff.weeks.slice(1).map((w) => ({ week: w, proj: playoff.weekPtsBy[w]?.[top] ?? 0 })) : undefined
     streams.push({ id: top, pos, proj: weekPts[top], gain, vs, drop, alts: free.slice(1, 3).map((id) => ({ id, proj: weekPts[id] })), ...(playoff ? { week: streamWeek, later } : {}) })
