@@ -16,10 +16,9 @@ import { createHash } from 'node:crypto'
 import { mkdir, rm, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
+import type { SnapEntry, SnapManifest } from '../../src/data/snapshots.ts'
 import { TRIM_VERSION, TRIMS, type TrimName } from '../../src/data/sleeperTrim.ts'
 
-export type Entry = { file: string; fetchedAt: number; final: boolean; trim: string; trimVersion: number; bytes: number; hash: string }
-export type Manifest = { v: 1; builtAt: number; files: Record<string, Entry> }
 export type NflState = { season?: string; week?: number | string; season_type?: string }
 
 /** One snapshot to make: Sleeper's path, the file on the site, its cut, whether it is final, and its least size. */
@@ -73,7 +72,7 @@ export const plan = (state: NflState): Job[] => {
 }
 
 /** A cut payload worth publishing: its shape, and no collapse against the deployed copy. */
-export const keeps = (job: Job, cut: unknown, body: string, prev?: Entry) => {
+export const keeps = (job: Job, cut: unknown, body: string, prev?: SnapEntry) => {
   const n = size(cut)
   if (n < job.min || n < 0) return false
   if (prev && prev.trim === job.trim && body.length < SHRINK * prev.bytes) return false
@@ -92,7 +91,7 @@ export type BuildOpts = {
   log?: (line: string) => void
 }
 
-export const build = async (o: BuildOpts): Promise<Manifest> => {
+export const build = async (o: BuildOpts): Promise<SnapManifest> => {
   const origin = o.origin ?? 'https://api.sleeper.app'
   const now = o.now ?? Date.now
   const log = o.log ?? (() => {})
@@ -109,17 +108,17 @@ export const build = async (o: BuildOpts): Promise<Manifest> => {
   }
 
   // The deployed snapshots: what a failure falls back to, and what a final payload is carried over from.
-  let prev: Manifest | null = null
+  let prev: SnapManifest | null = null
   if (o.previous) {
     try {
-      const m = JSON.parse(await getText(`${o.previous}/data/manifest.json`)) as Manifest
+      const m = JSON.parse(await getText(`${o.previous}/data/manifest.json`)) as SnapManifest
       if (m?.v === 1 && m.files) prev = m
     } catch (e) {
       log(`no previous manifest: ${(e as Error).message}`)
     }
   }
   /** The deployed copy of `path`, if it is there and reads as it says (its hash). */
-  const deployed = async (path: string): Promise<{ entry: Entry; body: string } | null> => {
+  const deployed = async (path: string): Promise<{ entry: SnapEntry; body: string } | null> => {
     const entry = prev?.files[path]
     if (!entry || !o.previous || entry.trimVersion > TRIM_VERSION) return null
     try {
@@ -140,8 +139,8 @@ export const build = async (o: BuildOpts): Promise<Manifest> => {
   const jobs: Job[] = state ? plan(state) : Object.entries(prev?.files ?? {}).map(([path, e]) => ({ path, file: e.file, trim: e.trim as TrimName, final: e.final, min: 0, reuseFor: Infinity }))
 
   await rm(o.outDir, { recursive: true, force: true })
-  const files: Record<string, Entry> = {}
-  const write = async (job: Job, body: string, entry: Omit<Entry, 'file' | 'bytes' | 'hash' | 'trim' | 'trimVersion'> & { trimVersion?: number }) => {
+  const files: Record<string, SnapEntry> = {}
+  const write = async (job: Job, body: string, entry: Omit<SnapEntry, 'file' | 'bytes' | 'hash' | 'trim' | 'trimVersion'> & { trimVersion?: number }) => {
     const out = join(o.outDir, job.file.replace(/^\/data\//, ''))
     await mkdir(dirname(out), { recursive: true })
     await writeFile(out, body)
@@ -187,7 +186,7 @@ export const build = async (o: BuildOpts): Promise<Manifest> => {
     log(`${job.path}: ${why}; ${kept ? 'kept the deployed copy' : 'left out'}`)
   }
 
-  const manifest: Manifest = { v: 1, builtAt: now(), files }
+  const manifest: SnapManifest = { v: 1, builtAt: now(), files }
   // Written last: a run that dies halfway publishes no manifest, and the app reads Sleeper for everything.
   await mkdir(o.outDir, { recursive: true })
   await writeFile(join(o.outDir, 'manifest.json'), JSON.stringify(manifest))

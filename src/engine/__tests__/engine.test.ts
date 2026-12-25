@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { applyAdjustments, type Adjustments } from '../adjust'
-import { build, createBuilder, pack, unpack, type Built } from '../engine'
+import { createBuilder, pack, unpack, type Built } from '../engine'
 import { leagueDigest } from '../engineCache'
 import { runEngine } from '../engineClient'
-import { simulateSeason } from '../forecast'
+import { simulateSeason } from '../seasonBank'
 import type { LeagueData } from '@/data/useLeagueData'
 import { DEFAULT_MODEL, type ModelConfig } from '../war'
 import { fixtureData } from '@/__tests__/assistantFixture'
@@ -52,7 +52,7 @@ describe('model build in the worker', () => {
       const data = applyAdjustments(mine, live)
       const got = unpack(structuredClone(packed[i]), data)
       const ref = fixtureData()
-      const { core, history, models } = build(ref, live, model)
+      const { core, history, models } = createBuilder()(ref, live, model)
       const want = { core, history, models }
       const weeks = weeksOf(ref)
       const a = plain(got, weeks)
@@ -104,7 +104,7 @@ describe('without a worker', () => {
     const loaded = fixtureData()
     const job = runEngine(loaded, loaded, {}, DEFAULT_MODEL)
     const got = (await job.done)!
-    const { core, history, models } = build(fixtureData(), {}, DEFAULT_MODEL)
+    const { core, history, models } = createBuilder()(fixtureData(), {}, DEFAULT_MODEL)
     const weeks = weeksOf(loaded)
     expect(plain(got, weeks).out).toEqual(plain({ core, history, models }, weeks).out)
     // Cancelled before it runs: nothing.

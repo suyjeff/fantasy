@@ -246,7 +246,3 @@ export const deadStarters = (
   })
   return out
 }
-
-/** What a dead slot would have scored with a replacement-level body in it. */
-export const deadSlotFill = (dead: { slot: Slot }[], floor: Record<string, number>) =>
-  dead.reduce((a, d) => a + Math.max(0, ...d.slot.eligible.map((pos) => floor[pos] ?? 0)), 0)

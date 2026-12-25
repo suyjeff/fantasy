@@ -7,8 +7,8 @@ import type { Usage } from '@/engine/context'
 import { lastName } from '@/shared/lib/names'
 import { pronouns } from '@/shared/lib/pronoun'
 import { optimalLineup } from '@/engine/lineup'
-import { playerCV, sideOf } from '@/engine/oneGame'
-import { positionCV } from '@/engine/slate'
+import { playerCV, sideOf, spreadScale } from '@/engine/oneGame'
+import { not, positionCV } from '@/engine/slate'
 import {
   MAX_PICKS,
   SET_SIZE,
@@ -172,7 +172,7 @@ const useEnv = () => {
       roster.map((id) => ({ id, fpos: players[id].fpos, pts: proj[id] ?? 0 })),
     )
     const raw = lineup0.assignments.filter((a): a is NonNullable<typeof a> => !!a && a.pts > 0).map((a) => cvOf(a.id) * Math.max(1, a.pts))
-    const k = raw.length ? Math.min(2.5, Math.max(0.8, sigma / Math.sqrt(raw.reduce((s, x) => s + x * x, 0) || 1))) : 1
+    const k = spreadScale(raw, sigma)
     const outlooks = new Map<string, Outlook>()
     const outlookOf = (id: string): Outlook => {
       const hit = outlooks.get(id)
@@ -201,7 +201,7 @@ const useEnv = () => {
     const oppId = match ? (match.a.rosterId === me ? match.b.rosterId : match.a.rosterId) : me != null && !onSlate ? opponentIn(lg, me, week) : null
     const ahead = oppId != null && !match ? sideOf(analysis.slots, analysis.teamById[oppId]?.players ?? [], players, expWeek ?? proj, cvOf, sigma) : null
     const oppSide: Side | null = match ? (match.a.rosterId === me ? match.b : match.a) : ahead
-    const pShown = match ? (match.a.rosterId === me ? match.pA : 1 - match.pA) : null
+    const pShown = match ? (match.a.rosterId === me ? match.pA : not(match.pA)) : null
     const lineupInput = { slots: analysis.slots, roster, players, moments }
     const now = roster.length ? seatsFor(lineupInput, [], [[]])[0] : null
     const opp = oppSide && now ? calibrate(now.total, now.variance, { mu: oppSide.mu, sd: oppSide.sd }, pShown) : null

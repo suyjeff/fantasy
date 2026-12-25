@@ -3,6 +3,7 @@ import { useFantasy } from '@/shared/store/fantasy'
 import { providerName } from '@/data/useLeagueData'
 import { decidedBy, useMatchups, winText, type MatchupRead } from '@/shared/ui/matchup'
 import TeamName from '@/shared/ui/TeamName'
+import { not } from '@/engine/slate'
 import { Badge, Empty, Panel, Pts, RowCover, Segmented, WinBar, cx, Footnote } from '@/shared/ds'
 import { CLOSE } from '@/shared/lib/labels'
 import { lastName } from '@/shared/lib/names'
@@ -22,7 +23,7 @@ const Row = ({ m, mine, surname, open }: { m: MatchupRead; mine: boolean; surnam
   const label = `Open ${analysis.teamById[m.a.rosterId]?.name} vs ${analysis.teamById[m.b.rosterId]?.name}`
   const side = (k: 'a' | 'b') => {
     const s = k === 'a' ? m.a : m.b
-    const p = k === 'a' ? m.p : 1 - m.p
+    const p = k === 'a' ? m.p : not(m.p)
     return (
       <span className="flex items-center gap-2">
         <span className="relative flex min-w-0 flex-1">
@@ -62,7 +63,7 @@ const Row = ({ m, mine, surname, open }: { m: MatchupRead; mine: boolean; surnam
         <span className="flex items-center gap-1.5">
           <span className="num w-8 text-end text-10.5 text-ff-muted">{winText(m, m.p)}</span>
           <WinBar p={m.p} />
-          <span className="num w-8 text-10.5 text-ff-muted">{winText(m, 1 - m.p)}</span>
+          <span className="num w-8 text-10.5 text-ff-muted">{winText(m, not(m.p))}</span>
         </span>
         <span className="text-13.5 font-medium">
           <Score m={m} side="b" />
@@ -85,14 +86,14 @@ const Card = ({ m, mine, surname, open }: { m: MatchupRead; mine: boolean; surna
   const by = decidedBy(m, surname)
   const line = (side: 'a' | 'b') => {
     const s = side === 'a' ? m.a : m.b
-    const p = side === 'a' ? m.p : 1 - m.p
+    const p = side === 'a' ? m.p : not(m.p)
     return (
       <div className="flex items-center gap-2">
         <span className="relative flex min-w-0 flex-1">
           <TeamName id={s.rosterId} size={22} className="text-13" />
         </span>
         <span className="num w-9 text-end text-10.5 text-ff-muted">{winText(m, p)}</span>
-        <span className={cx('w-14 text-end text-16 font-medium', p >= 0.5 ? 'text-ff-text' : 'text-ff-text2')}>
+        <span className={cx('w-14 text-end text-16 font-medium', p == null || p >= 0.5 ? 'text-ff-text' : 'text-ff-text2')}>
           <Score m={m} side={side} />
         </span>
       </div>
@@ -136,13 +137,13 @@ const MatchupsView = () => {
     .map((x) => {
       // Your side first on yours; otherwise the favorite first.
       const mineHere = x.a.rosterId === me || x.b.rosterId === me
-      const first = mineHere ? me! : x.pA >= 0.5 ? x.a.rosterId : x.b.rosterId
+      const first = mineHere ? me! : (x.pA ?? 0.5) >= 0.5 ? x.a.rosterId : x.b.rosterId
       return read(first, first === x.a.rosterId ? x.b.rosterId : x.a.rosterId)
     })
     .filter((x): x is MatchupRead => !!x)
   const mine = all.find((m) => m.a.rosterId === me) ?? null
   // Closest first among the rest, so the games still in doubt lead.
-  const rest = all.filter((m) => m !== mine).sort((x, y) => Math.abs(x.p - 0.5) - Math.abs(y.p - 0.5))
+  const rest = all.filter((m) => m !== mine).sort((x, y) => Math.abs((x.p ?? 0.5) - 0.5) - Math.abs((y.p ?? 0.5) - 0.5))
   const listed = mine ? [mine, ...rest] : rest
   const open = (m: MatchupRead) => openMatchup(week, m.a.rosterId, m.b.rosterId)
   const close = all.filter((m) => m.close).length

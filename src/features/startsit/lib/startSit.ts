@@ -13,7 +13,7 @@
 // from the draws themselves: how often the pick outscores the next best. Under 60% is close, and a close call says why
 // and what would move it, rather than pretending to be sure.
 
-import { phi, phiInv } from '@/engine/forecast'
+import { beatOdds, phiInv, rng } from '@/engine/forecast'
 import { optimalLineup, type Slot } from '@/engine/lineup'
 import { pronouns, type Pronouns } from '@/shared/lib/pronoun'
 import type { PlayerMap } from '@/data/types'
@@ -80,18 +80,6 @@ export const pairCorrelation = (a: Pick<Outlook, 'pos' | 'team' | 'opp'>, b: Pic
 }
 
 // ---------- The simulation ----------
-
-/** A small fast seeded generator (mulberry32): the same comparison draws the same weeks, so its numbers hold still. */
-export const rng = (seed: number) => {
-  let a = seed >>> 0
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0
-    let t = a
-    t = Math.imul(t ^ (t >>> 15), t | 1)
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
-  }
-}
 
 /** A seed from the players in a comparison, so the same set always draws the same weeks. */
 export const seedOf = (ids: string[]) => {
@@ -287,10 +275,7 @@ export const linesFor = (starter: number | undefined, pos: string): Lines => {
 export type Side = { mu: number; sd: number }
 
 /** P(your score beats theirs), both read as normals. */
-export const winOdds = (mu: number, variance: number, opp: Side) => {
-  const t = variance + opp.sd ** 2
-  return t > 1e-9 ? phi((mu - opp.mu) / Math.sqrt(t)) : mu > opp.mu ? 1 : mu < opp.mu ? 0 : 0.5
-}
+export const winOdds = (mu: number, variance: number, opp: Side) => beatOdds(mu - opp.mu, variance + opp.sd ** 2)
 
 /**
  * The opponent's mean set so that `mu` ± √`variance` against him reads exactly `p`: the odds the app shows for this

@@ -1,38 +1,20 @@
-// Ratings, win probabilities and season simulation.
+// Ratings, win probabilities and season simulation, after the public outline of ELWAY and FiveThirtyEight's NFL Elo:
 //
-// The shape follows the public outline of Nate Silver's ELWAY ("Elo with
-// Lineup Weights and Adjusted Yardage") and FiveThirtyEight's NFL Elo before
-// it, translated to a game where nobody plays defense:
+//   Rating     A team's projected best lineup each week, after injury odds and byes, plus its lineup gap: how far this
+//              manager's starters usually fall short of it.
+//   Sim        Seasons played week by week from the ratings (src/engine/seasonBank), then the bracket.
+//   Elo        Results and lineups only: the benchmark the ratings have to beat.
 //
-//   Elo        A results-only rating: margin-aware updates (538's MOV
-//              multiplier), a prior carried over from last season and
-//              regressed a third of the way to the mean. Kept as the
-//              benchmark the richer model has to beat.
-//   Lineup     ELWAY's lineup weights (QBERT adjusts for the quarterback who
-//              actually starts). In fantasy the whole lineup is known in
-//              advance, so the forward rating is the projected optimal lineup
-//              each week, after injury odds and byes, times how much of the
-//              optimum this manager actually starts, shrunk to the league.
-//   Form       What results add on top: the share of a team's scoring beyond
-//              its own projections, heavily shrunk, since most of it is noise.
-//   Sim        Seasons played out week by week with a team-level draw that
-//              persists all season (the projections can be wrong about a team
-//              for the whole year, not just one week) plus weekly noise
-//              measured from this league's own misses. Then the bracket.
-//
-// The backtest scores every model on games it had not seen, so which one to
-// trust is a measured answer, not a choice of taste.
+// How each was fitted and graded: research/RESULTS.md.
 
 import { makeLineupEval, makeHorizonEval, type Horizon, type TradeTeam, type WaiverFloor } from './trades'
-import { deadSlotFill, deadStarters, type Slot } from './lineup'
+import type { Slot } from './lineup'
 import type { TeamWeek } from './power'
 import type { PlayerMap } from '@/data/types'
-import { phi } from '@/shared/lib/num'
+import { mean, phi, round, round2, sampleSd } from '@/shared/lib/num'
+import { simSteps, simulateSeason } from './seasonBank'
 
-export { phi }
-
-const round2 = (x: number) => Math.round(x * 100) / 100
-const round3 = (x: number) => Math.round(x * 1000) / 1000
+const round3 = (x: number) => round(x, 3)
 /** A stored pre-game probability is never exactly 0 or 1: rounding must not turn a heavy favourite into a certainty. */
 export const clampOdds = (p: number) => Math.min(0.999, Math.max(0.001, p))
 
@@ -164,46 +146,23 @@ export const preseasonElo = (lastSeason: Record<number, number>) => {
 // ---------- Lineup ratings ----------
 
 /**
- * Prior strength, in games, for a manager's efficiency (points per projected point), now shown rather than rated on
- * (see LINEUP_PRIOR_GAMES). Refitted on 48,556 walk-forward games (688 Sleeper league-seasons, 2022–24): 24 is still
- * the best of 0–96 (log loss 0.6037; 16 and 48 within 0.0006).
- */
-export const EFFICIENCY_PRIOR_GAMES = 24
-/**
- * Prior strength, in games, for a manager's lineup habit: projected points a week the starters they actually use fall
- * short of the best lineup their roster projected (an empty slot or a starter on bye counts zero), shrunk toward the
- * league's. This is what the rating carries forward, added to the projected optimum. Fitted by walk-forward log loss
- * on 48,556 games (688 Sleeper league-seasons, 2022–24; best of 0–16 and no shrinkage at all) and confirmed on 2025's
- * 25,225, which no fit saw (research/RESULTS.md): 0.5915 against the multiplicative efficiency's 0.6120, a gain of
- * 0.020 (95% interval 0.016–0.025, resampling leagues). The habit is that persistent (a team's gap correlates 0.76 with
- * its own past average) because it is mostly managers who leave slots empty or starters on bye week after week, which
- * a share of points cannot see. One game of evidence weighs as much as the league.
+ * Games of the league's average lineup gap (TeamRating.lineupGap) mixed into each manager's own: one game of evidence
+ * weighs as much as the league (see research/RESULTS.md).
  */
 export const LINEUP_PRIOR_GAMES = 1
-export const FORM_PRIOR_GAMES = 8
-/**
- * How much form counts in the rating. Zero, on the evidence: on 48,556 walk-forward games every weight above zero
- * graded worse, monotonically (log loss 0.6037 at 0, 0.6041 at ¼, 0.6052 at ½, 0.6092 at 1). Points beyond projection
- * are mostly noise the projections already absorb. It is still computed and shown, and the backtest keeps grading it.
- */
-export const FORM_WEIGHT = 0
+// Form (points beyond projection) is left out: on 48,556 games it predicted worse at every weight, so don't add it back.
 
 export type TeamRating = {
   rosterId: number
   /** Projected optimal lineup, points per week over the horizon (adjusted for injury odds and byes). */
   projected: number
-  /** Share of the optimum this manager scores, shrunk toward the league. Shown; the rating uses lineupGap. */
-  efficiency: number
   /**
    * Projected points a week this manager's starters fall short of the projected best lineup (≤ 0 for nearly
    * everyone), shrunk toward the league's: empty slots and starters left on bye count. Added to the projection.
    */
   lineupGap: number
-  /** Shrunk points per week beyond projections, from results. */
-  form: number
-  /** What the model expects per week: projected + lineupGap (+ form × FORM_WEIGHT). */
+  /** What the model expects per week: projected + lineupGap. */
   rating: number
-  elo: number
   /** Expected weekly points, keyed by week, for the weeks ahead. */
   byWeek: Record<number, number>
 }
@@ -216,7 +175,7 @@ export type ForecastInput = {
   teams: TradeTeam[]
   teamWeeks: Record<number, TeamWeek[]>
   playedWeeks: number[]
-  /** Sleeper's projection for completed weeks, for form and for measuring weekly noise. */
+  /** Sleeper's projection for completed weeks, for the lineup gap and for measuring weekly noise. */
   pastProjections: Record<number, Record<string, number>>
   /** Remaining regular-season pairings. */
   schedule: { week: number; a: number; b: number }[]
@@ -225,7 +184,6 @@ export type ForecastInput = {
   /** The weeks each playoff round is scored over (see playoffRoundWeeks); one week a round when absent. */
   playoffRounds?: number[][]
   playoffTeams: number
-  elo: Record<number, number>
   /** Fallback weekly noise when there is nothing to measure it from. */
   sigmaFallback: number
   /** Regular-season weeks left on the calendar (the schedule above can be missing one that failed to load). */
@@ -245,26 +203,6 @@ export const pastByWeek = (input: Pick<ForecastInput, 'slots' | 'players' | 'flo
     const ev = makeLineupEval(input.slots, input.players, pts, input.floor)
     out[w] = {}
     for (const t of input.teamWeeks[w] ?? []) out[w][t.rosterId] = ev.total(t.players)
-  }
-  return out
-}
-
-/**
- * Points scored, plus a replacement-level body for every slot left dead (empty,
- * or a starter on bye or ruled out). Efficiency should measure how a manager
- * picks between real options, not punish a week they forgot to swap out a bye:
- * that is rare, and it says little about the weeks ahead, where the model
- * already assumes the best lineup available.
- */
-export const managedPoints = (tw: TeamWeek, slots: Slot[], proj: Record<string, number> | undefined, floor: WaiverFloor) =>
-  proj ? tw.points + deadSlotFill(deadStarters(slots, tw.slotted, proj, tw.playersPoints), floor) : tw.points
-
-/** managedPoints for every team-week that has projections, keyed week → rosterId, so it is solved once. */
-export const managedByWeek = (input: Pick<ForecastInput, 'slots' | 'floor' | 'pastProjections' | 'teamWeeks'>, past: Record<number, Record<number, number>>) => {
-  const out: Record<number, Record<number, number>> = {}
-  for (const w of Object.keys(past).map(Number)) {
-    out[w] = {}
-    for (const t of input.teamWeeks[w] ?? []) out[w][t.rosterId] = managedPoints(t, input.slots, input.pastProjections[w], input.floor)
   }
   return out
 }
@@ -315,81 +253,32 @@ export const measureNoise = (input: ForecastInput, gap: Record<number, number>, 
       if (proj > 0) resid.push(t.points - proj - (gap[t.rosterId] ?? 0))
     }
   }
-  if (resid.length < 8) return { sigma: input.sigmaFallback, n: resid.length, bias: 0 }
-  const m = resid.reduce((a, b) => a + b, 0) / resid.length
-  const sd = Math.sqrt(resid.reduce((a, x) => a + (x - m) ** 2, 0) / (resid.length - 1))
-  return { sigma: sd, n: resid.length, bias: m }
+  if (resid.length < 8) return { sigma: input.sigmaFallback, n: resid.length }
+  return { sigma: sampleSd(resid), n: resid.length }
 }
 
 export const teamRatings = (input: ForecastInput, past = pastByWeek(input)) => {
   const { teams, teamWeeks } = input
   const evalH = input.horizon.length ? makeHorizonEval(input.slots, input.players, input.horizon, input.floor) : null
-  // Efficiency is measured against the same thing it scales: points scored per
-  // point of *projected* optimal lineup. (Against the hindsight optimum it would
-  // count the projection's own shortfall twice.) League first, then each
-  // manager, shrunk toward it.
-  const managed = managedByWeek(input, past)
-  let actualAll = 0
-  let projAll = 0
-  const games: Record<number, { actual: number; proj: number; n: number }> = {}
-  for (const w of Object.keys(past).map(Number)) {
-    for (const t of teamWeeks[w] ?? []) {
-      const proj = past[w][t.rosterId]
-      if (!(proj > 0)) continue
-      const g = (games[t.rosterId] ??= { actual: 0, proj: 0, n: 0 })
-      const pts = managed[w][t.rosterId]
-      g.actual += pts
-      g.proj += proj
-      g.n++
-      actualAll += pts
-      projAll += proj
-    }
-  }
-  const leagueEff = projAll ? actualAll / projAll : 1
-  const efficiency: Record<number, number> = {}
-  for (const t of teams) {
-    const g = games[t.rosterId]
-    const own = g && g.proj ? g.actual / g.proj : leagueEff
-    const n = g?.n ?? 0
-    efficiency[t.rosterId] = (n * own + EFFICIENCY_PRIOR_GAMES * leagueEff) / (n + EFFICIENCY_PRIOR_GAMES)
-  }
   const ids = teams.map((t) => t.rosterId)
   const lineup = lineupGaps(ids, teamWeeks, past, startedByWeek(input, past))
   const noise = measureNoise(input, lineup.gap, past)
-
-  // Form: points beyond the team's own expectation, per game, shrunk hard.
-  const form: Record<number, number> = {}
-  for (const t of teams) {
-    let sum = 0
-    let n = 0
-    for (const w of Object.keys(past).map(Number)) {
-      const tw = (teamWeeks[w] ?? []).find((x) => x.rosterId === t.rosterId)
-      const proj = past[w][t.rosterId]
-      if (!tw || !(proj > 0)) continue
-      sum += tw.points - proj - lineup.gap[t.rosterId] - noise.bias
-      n++
-    }
-    form[t.rosterId] = n ? sum / (n + FORM_PRIOR_GAMES) : 0
-  }
 
   const ratings: TeamRating[] = teams.map((t) => {
     const perWeek = evalH ? evalH.perWeek(t.players) : []
     const byWeek: Record<number, number> = {}
     const gap = lineup.gap[t.rosterId]
-    input.horizon.forEach((h, i) => (byWeek[h.week] = perWeek[i] + gap + FORM_WEIGHT * form[t.rosterId]))
-    const projected = perWeek.length ? perWeek.reduce((a, b) => a + b, 0) / perWeek.length : 0
+    input.horizon.forEach((h, i) => (byWeek[h.week] = perWeek[i] + gap))
+    const projected = mean(perWeek)
     return {
       rosterId: t.rosterId,
       projected: round2(projected),
-      efficiency: round3(efficiency[t.rosterId]),
-      lineupGap: round2(gap),
-      form: round2(form[t.rosterId]),
-      rating: round2(projected + gap + FORM_WEIGHT * form[t.rosterId]),
-      elo: Math.round(input.elo[t.rosterId] ?? ELO.base),
+      lineupGap: gap,
+      rating: round2(projected + gap),
       byWeek,
     }
   })
-  return { ratings, noise, leagueEff, leagueGap: lineup.league }
+  return { ratings, noise, leagueGap: lineup.league }
 }
 
 // ---------- Simulation ----------
@@ -542,7 +431,7 @@ export type SimInput = {
   sims: number
   /** The random stream (see simNormal). Runs that share it share their draws, season by season. */
   seed?: number
-  /** The first season to play: a run of `sims` plays seasons from..from+sims−1 of the stream, so slices add up. */
+  /** The first season to play: a run of `sims` plays seasons from..from+sims−1 of the stream. */
   from?: number
   /** Results fixed in advance, by lockKey: the winner's roster id. Their scores are drawn given that result. */
   locks?: Record<string, number>
@@ -556,26 +445,13 @@ export type SimInput = {
 export const lockKey = (g: { week: number; a: number; b: number }) => `${g.week}:${Math.min(g.a, g.b)}:${Math.max(g.a, g.b)}`
 
 /**
- * Season-simulation settings, fitted on how 688 real Sleeper league-seasons (2022–24, 7,700 teams) finished, simulated
- * from the end of weeks 3, 5, 7, 9 and 11 on the lineup-gap ratings, over a grid of 6 × 6, and confirmed on 352 from
- * 2025 that no fit saw (research/RESULTS.md).
+ * Season-simulation settings, fitted on how real league-seasons finished (see research/RESULTS.md).
  *
- *   tauShare     Spread of each team's season-long level around its rating,
- *                as a share of weekly σ: how wrong a rating can be.
- *   persistence  How much of a team's gap to the league average carries
- *                through the rest of the season. Rosters drift (injuries,
- *                trades, waiver pickups), and that pulls teams toward the middle.
- *
- * (0.3, 0.7) beat the earlier (0.4, 0.85) on 2025 playoff odds by 0.0015 log loss (95% interval 0.0004–0.0025). On
- * 2025, teams given 20–80% made it 51.6% of the time against 51.6% predicted, and of the 2,412 put at 99% or more,
- * 12 missed: a very high number for a team far ahead is earned, but it is never 100% until the arithmetic says so.
- *
- *   sims, seed   Every playoff number in the app is read off the same 4,000
- *                seasons of the same stream: the forecast itself, and every
- *                scenario run from it (a result locked, a trade made, a week
- *                taken back), so a scenario differs from the forecast only where
- *                its inputs do. 4,000 puts the standard error of a 50% chance at
- *                0.8 points.
+ *   sims, seed   Every playoff number is read off the same seasons of the same stream, so a scenario (a result locked,
+ *                a trade made, a week taken back) differs from the forecast only where its inputs do.
+ *   tauShare     Spread of each team's season-long level around its rating, as a share of weekly σ.
+ *   persistence  How much of a team's gap to the league average carries through the rest of the season: injuries,
+ *                trades and pickups pull teams toward the middle.
  */
 export const SIM = { sims: 4000, seed: 20240917, tauShare: 0.3, persistence: 0.7 }
 
@@ -672,14 +548,14 @@ export const lockedScores = (aWins: boolean, sa: number, sb: number, mu: number,
   const sum = sa + sb
   const p0 = phi(-mu / sd) // P(b wins)
   const u = phi((d - mu) / sd)
-  const level = aWins ? p0 + (p0 > 0 ? Math.min(1, u / p0) : 0.5) * (1 - p0) : (p0 < 1 ? Math.max(0, (u - p0) / (1 - p0)) : 0.5) * p0
+  const level = aWins ? p0 + (p0 > 0 ? u / p0 : 0.5) * (1 - p0) : (p0 < 1 ? (u - p0) / (1 - p0) : 0.5) * p0
   let m = mu + sd * phiInv(Math.min(1 - 1e-12, Math.max(1e-12, level)))
   // The quantile maps into the winner's range; a hair of rounding at the edge must still leave the right winner.
   if (aWins ? !(m > 0) : !(m < 0)) m = aWins ? 1e-6 : -1e-6
   return [(sum + m) / 2, (sum - m) / 2]
 }
 
-/** Raw tallies from a run of simulated seasons: sums, so slices of one stream add up to the whole run exactly. */
+/** Raw tallies from a run of simulated seasons. */
 export type SimCounts = {
   sims: number
   clinch: Record<number, SimTeam['clinch']>
@@ -730,137 +606,7 @@ export const compile = (input: SimInput) => {
   return { n, nPlayoff, size, order: size ? bracketOrder(size) : [], byes: size - nPlayoff, rounds, roundMean, games, clinch, weekEnds }
 }
 
-type Compiled = ReturnType<typeof compile>
-
-/** What one season's playoffs did, by team index. */
-type Played = { standings: number[]; finalists: number[]; champion: number | null }
-
-/**
- * Season `s` of the stream, played into the arrays given (wins, points for, each game's scores and each playoff game,
- * when asked for): the one place a season is simulated, for the odds and for the single season the simulator shows.
- */
-const playSeason = (
-  input: SimInput,
-  c: Compiled,
-  s: number,
-  wins: Float64Array,
-  pf: Float64Array,
-  level: Float64Array,
-  trace?: { regular: { sa: number; sb: number }[]; playoff: { round: number; x: number; y: number; sx: number; sy: number }[] },
-): Played => {
-  const { teams, record, sigma, tau } = input
-  const seed = input.seed ?? SIM.seed
-  const sd = Math.SQRT2 * sigma
-  for (let i = 0; i < c.n; i++) {
-    const r = record[teams[i]] ?? { wins: 0, losses: 0, ties: 0, pf: 0 }
-    wins[i] = r.wins + r.ties * 0.5
-    pf[i] = r.pf
-    level[i] = tau * simNormal(seed, s, LEVEL_SLOT, teams[i])
-  }
-  let start = 0
-  const week: { i: number; x: number }[] = []
-  for (let gi = 0; gi < c.games.length; gi++) {
-    const g = c.games[gi]
-    let sa = g.ma + level[g.ia] + sigma * simNormal(seed, s, g.week, g.a)
-    let sb = g.mb + level[g.ib] + sigma * simNormal(seed, s, g.week, g.b)
-    if (g.lock !== undefined) [sa, sb] = lockedScores(g.lock === g.a, sa, sb, g.ma + level[g.ia] - g.mb - level[g.ib], sd)
-    pf[g.ia] += sa
-    pf[g.ib] += sb
-    if (sa > sb) wins[g.ia]++
-    else wins[g.ib]++
-    trace?.regular.push({ sa, sb })
-    if (input.median) {
-      week.push({ i: g.ia, x: sa }, { i: g.ib, x: sb })
-      if (gi + 1 === c.weekEnds[start]) {
-        // The week's median game: the top half of its scores win it (see src/engine/power medianResults).
-        week.sort((p, q) => q.x - p.x)
-        for (let k = 0; k < Math.floor(week.length / 2); k++) wins[week[k].i]++
-        week.length = 0
-        start++
-      }
-    }
-  }
-  const standings = seedOrder(
-    teams.map((_, i) => i),
-    (i) => wins[i],
-    (i) => pf[i],
-    input.divisions ? (i) => input.divisions![teams[i]] : undefined,
-  )
-  if (!c.size) return { standings, finalists: [], champion: null }
-  // Fixed bracket; empty slots are byes.
-  let alive: (number | null)[] = c.order.map((seedNo) => (seedNo <= c.nPlayoff ? standings[seedNo - 1] : null))
-  let finalists: number[] = []
-  let round = 0
-  while (alive.length > 1) {
-    // The last two standing are the finalists, whatever the bracket size.
-    if (alive.length === 2) finalists = alive.filter((x): x is number => x !== null)
-    const ws = c.rounds[round]
-    const score = (i: number) => {
-      let x = c.roundMean[round][i]
-      for (const w of ws) x += level[i] + sigma * simNormal(seed, s, w, teams[i])
-      return x
-    }
-    const next: (number | null)[] = []
-    for (let m = 0; m < alive.length; m += 2) {
-      const x = alive[m]
-      const y = alive[m + 1]
-      if (x === null || y === null) {
-        next.push(x ?? y)
-        continue
-      }
-      const sx = score(x)
-      const sy = score(y)
-      next.push(sx >= sy ? x : y)
-      trace?.playoff.push({ round, x, y, sx, sy })
-    }
-    alive = next
-    round++
-  }
-  return { standings, finalists, champion: alive[0] ?? null }
-}
-
-/** Tally seasons from..from+sims−1 of the stream. */
-export const simulateCounts = (input: SimInput): SimCounts => {
-  const { teams } = input
-  const c = compile(input)
-  const tally: SimCounts['teams'] = {}
-  for (const t of teams) tally[t] = { wins: 0, playoffs: 0, bye: 0, final: 0, title: 0, seeds: Array(teams.length + 1).fill(0) }
-  const wins = new Float64Array(c.n)
-  const pf = new Float64Array(c.n)
-  const level = new Float64Array(c.n)
-  const from = input.from ?? 0
-  for (let s = from; s < from + input.sims; s++) {
-    const { standings, finalists, champion } = playSeason(input, c, s, wins, pf, level)
-    standings.forEach((i, rank) => {
-      const o = tally[teams[i]]
-      o.seeds[rank + 1]++
-      o.wins += wins[i]
-      if (rank < c.nPlayoff && c.size) o.playoffs++
-      if (rank < c.byes) o.bye++
-    })
-    for (const f of finalists) tally[teams[f]].final++
-    if (champion !== null) tally[teams[champion]].title++
-  }
-  return { sims: input.sims, clinch: c.clinch, teams: tally }
-}
-
-/** Slices of one stream added into one run. */
-export const addCounts = (parts: SimCounts[]): SimCounts => {
-  const out: SimCounts = { sims: 0, clinch: parts[0]?.clinch ?? {}, teams: {} }
-  for (const p of parts) {
-    out.sims += p.sims
-    for (const [id, t] of Object.entries(p.teams)) {
-      const o = (out.teams[Number(id)] ??= { wins: 0, playoffs: 0, bye: 0, final: 0, title: 0, seeds: t.seeds.map(() => 0) })
-      o.wins += t.wins
-      o.playoffs += t.playoffs
-      o.bye += t.bye
-      o.final += t.final
-      o.title += t.title
-      t.seeds.forEach((x, i) => (o.seeds[i] += x))
-    }
-  }
-  return out
-}
+export type Compiled = ReturnType<typeof compile>
 
 /** Tallies as probabilities. */
 export const finishSim = (c: SimCounts): Record<number, SimTeam> => {
@@ -882,18 +628,8 @@ export const finishSim = (c: SimCounts): Record<number, SimTeam> => {
   return out
 }
 
-export const simulateSeason = (input: SimInput): Record<number, SimTeam> => finishSim(simulateCounts(input))
-
-/** One season of a run kept whole, by index in its stream: what the playoff simulator shows. */
-export const playOne = (input: SimInput, s: number) => {
-  const c = compile(input)
-  const wins = new Float64Array(c.n)
-  const pf = new Float64Array(c.n)
-  const level = new Float64Array(c.n)
-  const trace = { regular: [] as { sa: number; sb: number }[], playoff: [] as { round: number; x: number; y: number; sx: number; sy: number }[] }
-  const played = playSeason(input, c, s, wins, pf, level, trace)
-  return { c, played, trace, rounds: c.rounds }
-}
+/** P(a normal margin is above zero), from its mean and variance; an even game settled level is a coin toss. */
+export const beatOdds = (d: number, v: number) => (v > 1e-9 ? phi(d / Math.sqrt(v)) : d > 0 ? 1 : d < 0 ? 0 : 0.5)
 
 /** Probability A outscores B in one week. */
 export const winProb = (muA: number, muB: number, sigma: number) => phi((muA - muB) / (Math.SQRT2 * Math.max(1, sigma)))
@@ -913,7 +649,6 @@ export type Forecast = {
   /** Team-week residuals the noise was measured on (0 means the fallback was used). */
   noiseN: number
   tau: number
-  leagueEff: number
   /** The league's lineup habit: projected points a week its managers' starters fall short of the best lineup. */
   leagueGap: number
   sims: number
@@ -927,7 +662,7 @@ export type Forecast = {
 export const forecastMean = (byId: Record<number, TeamRating>) => (t: number, w: number) => byId[t]?.byWeek[w] ?? byId[t]?.rating ?? 0
 
 export const buildForecast = (input: ForecastInput, sims = SIM.sims, past = pastByWeek(input)): Forecast => {
-  const { ratings, noise, leagueEff, leagueGap } = teamRatings(input, past)
+  const { ratings, noise, leagueGap } = teamRatings(input, past)
   const byId = Object.fromEntries(ratings.map((r) => [r.rosterId, r])) as Record<number, TeamRating>
   const mean = forecastMean(byId)
   const tau = SIM.tauShare * noise.sigma
@@ -949,7 +684,7 @@ export const buildForecast = (input: ForecastInput, sims = SIM.sims, past = past
     seed: SIM.seed,
   }
   const sim = simulateSeason(simInput)
-  // Next week's odds read the rating as is: the per-game backtest grades exactly this, and the
+  // Next week's odds read the rating as is, as research/ graded it: the
   // persistence pull is about drift over many weeks, which one week ahead has barely begun.
   const firstWeek = input.schedule.length ? Math.min(...input.schedule.map((g) => g.week)) : null
   const nextWeek = input.schedule
@@ -959,27 +694,19 @@ export const buildForecast = (input: ForecastInput, sims = SIM.sims, past = past
       const muB = mean(g.b, g.week)
       return { week: g.week, a: g.a, b: g.b, muA: round2(muA), muB: round2(muB), pA: clampOdds(round3(winProb(muA, muB, noise.sigma))) }
     })
-  return { ratings, byId, sim, simInput, sigma: round2(noise.sigma), noiseN: noise.n, tau: round2(tau), leagueEff: round3(leagueEff), leagueGap: round2(leagueGap), sims, nextWeek, mean }
+  return { ratings, byId, sim, simInput, sigma: round2(noise.sigma), noiseN: noise.n, tau: round2(tau), leagueGap: round2(leagueGap), sims, nextWeek, mean }
 }
 
 /** What a team's odds are in one outcome of its game; `clinch` is that outcome's settled status, if any. */
-export type Stake = { playoffs: number; bye?: number; title: number; clinch?: SimTeam['clinch'] }
+export type Stake = { playoffs: number; bye?: number; clinch?: SimTeam['clinch'] }
 export type Stakes = { win: Stake; loss: Stake }
 
 /**
- * What this week's result is worth: each team's odds if it wins this week's game and if it loses. Both are the
- * forecast's own seasons with that one result locked (same model, inputs, seasons and draws), so they differ from the
- * forecast only in the seasons where the game went the other way, and in every one of those a win can only help: the
- * playoff and bye odds with a loss, as they are, and with a win always come in that order. The week's other games
- * stay simulated. A week in play counts no result until it is settled, so the stakes are the week's from kickoff.
+ * The two runs behind each of this week's games' stakes: the forecast's own seasons with that one result locked each
+ * way (same inputs and draws), so the playoff and bye odds with a loss, as they are, and with a win always come in
+ * that order. The week's other games stay simulated. A week in play counts no result until it is settled, so the
+ * stakes are the week's from kickoff.
  */
-export const weekStakes = (_input: ForecastInput, base: Forecast): Record<number, Stakes> => {
-  const out: Record<number, Stakes> = {}
-  for (const r of stakesRuns(base)) Object.assign(out, stakesOf(r.game, simulateSeason(r.aWins), simulateSeason(r.bWins)))
-  return out
-}
-
-/** The two runs behind each of this week's games' stakes, for a caller that runs them itself (src/engine/simRunner). */
 export const stakesRuns = (base: Forecast) =>
   base.nextWeek.map((game) => {
     const k = lockKey(game)
@@ -988,25 +715,24 @@ export const stakesRuns = (base: Forecast) =>
 
 /** A game's stakes from its two runs. */
 export const stakesOf = (g: { a: number; b: number }, aWon: Record<number, SimTeam>, bWon: Record<number, SimTeam>): Record<number, Stakes> => {
-  const pick = (t: SimTeam | undefined): Stake => ({ playoffs: t?.playoffs ?? 0, bye: t?.bye ?? 0, title: t?.title ?? 0, clinch: t?.clinch ?? null })
+  const pick = (t: SimTeam | undefined): Stake => ({ playoffs: t?.playoffs ?? 0, bye: t?.bye ?? 0, clinch: t?.clinch ?? null })
   return { [g.a]: { win: pick(aWon[g.a]), loss: pick(bWon[g.a]) }, [g.b]: { win: pick(bWon[g.b]), loss: pick(aWon[g.b]) } }
 }
 
-/**
- * What a trade does to both teams' seasons: the forecast's own seasons played again with the two rosters swapped,
- * on the same draws, so the difference from the current odds is the trade and not the dice.
- */
+/** The lineup evaluator is the same for every trade: built once per forecast. */
 const evalCache = new WeakMap<Forecast, ReturnType<typeof makeHorizonEval>>()
 
 export type TradeSides = { me: number; partner: number; myRoster: string[]; theirRoster: string[] }
 export type Leverage = { me: { playoffs: number; title: number; wins: number }; partner: { playoffs: number; title: number; wins: number }; after: { me: SimTeam; partner: SimTeam } }
 
-/** The run behind tradeLeverage: the forecast's simulation with both teams rated on their rosters after the trade. */
+/**
+ * A trade's run: the forecast's own seasons with both teams rated on their rosters after it, on the same draws, so
+ * the difference from the current odds is the trade and not the dice.
+ */
 export const leverageRun = (input: ForecastInput, base: Forecast, trade: TradeSides): SimInput | null => {
   if (!input.horizon.length) return null
   const after: Record<number, Record<number, number>> = {}
   const afterRating: Record<number, number> = {}
-  // The lineup evaluator is the same for every trade; build it once per forecast.
   let evalH = evalCache.get(base)
   if (!evalH) evalCache.set(base, (evalH = makeHorizonEval(input.slots, input.players, input.horizon, input.floor)))
   for (const [rid, roster] of [
@@ -1016,9 +742,8 @@ export const leverageRun = (input: ForecastInput, base: Forecast, trade: TradeSi
     const r = base.byId[rid]
     const perWeek = evalH.perWeek(roster)
     after[rid] = {}
-    input.horizon.forEach((h, i) => (after[rid][h.week] = perWeek[i] + r.lineupGap + FORM_WEIGHT * r.form))
-    const xs = Object.values(after[rid])
-    afterRating[rid] = xs.reduce((a, b) => a + b, 0) / Math.max(1, xs.length)
+    input.horizon.forEach((h, i) => (after[rid][h.week] = perWeek[i] + r.lineupGap))
+    afterRating[rid] = mean(Object.values(after[rid]))
   }
   // Weeks the horizon does not cover (the playoffs, in the shorter modes) use the post-trade rating too.
   return { ...base.simInput, mean: persistMean((t, w) => (after[t] ? (after[t][w] ?? afterRating[t]) : base.mean(t, w)), base.simInput.teams) }
@@ -1035,189 +760,8 @@ export const leverageOf = (base: Forecast, trade: TradeSides, post: Record<numbe
   return { me: delta(trade.me), partner: delta(trade.partner), after: { me: post[trade.me], partner: post[trade.partner] } }
 }
 
-export const tradeLeverage = (input: ForecastInput, base: Forecast, trade: TradeSides): Leverage | null => {
-  const run = leverageRun(input, base, trade)
-  return run ? leverageOf(base, trade, simulateSeason(run)) : null
-}
-
-/** Seasons per step of leverageSteps. */
-const LEVERAGE_STEP = 250
-
-/** tradeLeverage a few seasons at a time, for a thread that has other callers. */
+/** A trade's effect, a few seasons at a time, for a thread that has other callers; null with no weeks ahead to rate. */
 export function* leverageSteps(input: ForecastInput, base: Forecast, trade: TradeSides): Generator<void, Leverage | null> {
   const run = leverageRun(input, base, trade)
-  if (!run) return null
-  const parts: SimCounts[] = []
-  for (let at = 0; at < run.sims; at += LEVERAGE_STEP) {
-    parts.push(simulateCounts({ ...run, from: at, sims: Math.min(LEVERAGE_STEP, run.sims - at) }))
-    yield
-  }
-  return leverageOf(base, trade, finishSim(addCounts(parts)))
-}
-
-// ---------- Backtest ----------
-
-export type BacktestModel = 'coin' | 'ppg' | 'allplay' | 'elo' | 'power' | 'projection' | 'forecast' | 'form'
-
-export type BacktestScore = {
-  model: BacktestModel
-  n: number
-  brier: number
-  logLoss: number
-  accuracy: number
-  /** 1 − Brier / Brier(coin). Positive beats a coin flip. */
-  skill: number
-  /** Standard error of the Brier score, for reading small samples honestly. */
-  se: number
-  /** Reliability: predicted vs observed in five bins. */
-  bins: { p: number; observed: number; n: number }[]
-}
-
-export type BacktestPrediction = { season: string; week: number; a: number; b: number; actual: number; p: Partial<Record<BacktestModel, number>> }
-
-const score = (model: BacktestModel, preds: BacktestPrediction[]): BacktestScore | null => {
-  const rows = preds.filter((r) => r.p[model] !== undefined && r.actual !== 0.5)
-  if (!rows.length) return null
-  const eps = 1e-6
-  const sq = rows.map((r) => (r.p[model]! - r.actual) ** 2)
-  const brier = sq.reduce((a, b) => a + b, 0) / rows.length
-  const sd = Math.sqrt(sq.reduce((a, x) => a + (x - brier) ** 2, 0) / Math.max(1, rows.length - 1))
-  const logLoss = -rows.reduce((a, r) => a + (r.actual ? Math.log(Math.max(eps, r.p[model]!)) : Math.log(Math.max(eps, 1 - r.p[model]!))), 0) / rows.length
-  const accuracy = rows.filter((r) => r.p[model] === 0.5 ? false : (r.p[model]! > 0.5) === (r.actual === 1)).length / rows.length
-  const bins = [0, 1, 2, 3, 4].map((i) => {
-    const inBin = rows.filter((r) => Math.min(4, Math.floor(r.p[model]! * 5)) === i)
-    return {
-      p: inBin.length ? round3(inBin.reduce((a, r) => a + r.p[model]!, 0) / inBin.length) : (i + 0.5) / 5,
-      observed: inBin.length ? round3(inBin.reduce((a, r) => a + r.actual, 0) / inBin.length) : NaN,
-      n: inBin.length,
-    }
-  })
-  return { model, n: rows.length, brier: round3(brier), logLoss: round3(logLoss), accuracy: round3(accuracy), skill: round3(1 - brier / 0.25), se: round3(sd / Math.sqrt(rows.length)), bins }
-}
-
-export type BacktestSeason = {
-  season: string
-  teamWeeks: Record<number, TeamWeek[]>
-  weeks: number[]
-  /** Map roster ids onto the current season's (identity for the current season). */
-  map?: Record<number, number>
-  pastProjections?: Record<number, Record<string, number>>
-  /** Elo going in to the season. */
-  eloStart?: Record<number, number>
-}
-
-/**
- * Walk each season forward a week at a time. Every prediction for week w uses
- * only weeks before w, so no model sees the game it is graded on.
- *
- * The composite power ranking is graded on its margin (points per week over
- * an average team), turned into a probability with the same weekly σ as the
- * other point-based models.
- */
-export const backtest = (
-  seasons: BacktestSeason[],
-  ctx: { slots: Slot[]; players: PlayerMap; floor: WaiverFloor; sigma: number; powerMargin: (teamWeeks: Record<number, TeamWeek[]>, weeks: number[]) => Record<number, number> },
-) => {
-  const preds: BacktestPrediction[] = []
-  for (const s of seasons) {
-    const teamIds = [...new Set(s.weeks.flatMap((w) => (s.teamWeeks[w] ?? []).map((t) => t.rosterId)))]
-    const games = gamesFrom(s.teamWeeks, s.weeks)
-    const marginSd = ctx.sigma * Math.SQRT2
-    // Each team-week's lineup numbers, worked out once: every later week reads them again (O(weeks × teams), not
-    // O(weeks² × teams)). `proj` is its best projected lineup (also the lineup-aware Elo's), `managed` what the lineup
-    // it set scored with dead slots filled, `started` the projection of the starters it used.
-    const lineupByWeek: Record<number, Record<number, number>> = {}
-    const done: Record<number, { rosterId: number; proj: number; managed: number; started: number; points: number }[]> = {}
-    for (const w of s.weeks) {
-      const pw = s.pastProjections?.[w]
-      if (!pw) continue
-      const ev = makeLineupEval(ctx.slots, ctx.players, pw, ctx.floor)
-      const tws = s.teamWeeks[w] ?? []
-      const rows = tws.map((t) => ({ t, proj: ev.total(t.players) }))
-      lineupByWeek[w] = Object.fromEntries(rows.map((r) => [r.t.rosterId, r.proj]))
-      done[w] = rows
-        .filter((r) => r.proj > 0)
-        .map(({ t, proj }) => ({ rosterId: t.rosterId, proj, managed: managedPoints(t, ctx.slots, pw, ctx.floor), started: t.starters.reduce((a, id) => a + (pw[id] ?? 0), 0), points: t.points }))
-    }
-    const elo = runElo(games, teamIds, s.eloStart ?? {}, marginSd, lineupByWeek)
-    for (let wi = 1; wi < s.weeks.length; wi++) {
-      const week = s.weeks[wi]
-      const prior = s.weeks.slice(0, wi)
-      const pts: Record<number, number[]> = {}
-      const ap: Record<number, { w: number; g: number }> = {}
-      for (const w of prior) {
-        const tws = s.teamWeeks[w] ?? []
-        for (const t of tws) {
-          ;(pts[t.rosterId] ??= []).push(t.points)
-          const a = (ap[t.rosterId] ??= { w: 0, g: 0 })
-          for (const o of tws) if (o.rosterId !== t.rosterId) {
-            a.w += t.points > o.points ? 1 : t.points === o.points ? 0.5 : 0
-            a.g++
-          }
-        }
-      }
-      const mean = (xs: number[] | undefined) => (xs?.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null)
-      const power = ctx.powerMargin(s.teamWeeks, prior)
-      const proj = s.pastProjections?.[week]
-      // Lineup habit and form going into the week, both against each roster's own projection in earlier weeks.
-      const formSum: Record<number, { sum: number; n: number; actual: number; proj: number; gap: number; raw: number }> = {}
-      for (const w of prior) {
-        for (const d of done[w] ?? []) {
-          const f = (formSum[d.rosterId] ??= { sum: 0, n: 0, actual: 0, proj: 0, gap: 0, raw: 0 })
-          f.sum += d.managed - d.proj
-          f.n++
-          f.actual += d.managed
-          f.proj += d.proj
-          f.gap += d.started - d.proj
-          f.raw += d.points - d.proj
-        }
-      }
-      const formAll = Object.values(formSum)
-      const nAll = Math.max(1, formAll.reduce((a, f) => a + f.n, 0))
-      const leagueGap = formAll.reduce((a, f) => a + f.gap, 0) / nAll
-      const gapOf = (rid: number) => ((formSum[rid]?.gap ?? 0) + LINEUP_PRIOR_GAMES * leagueGap) / ((formSum[rid]?.n ?? 0) + LINEUP_PRIOR_GAMES)
-      const formBias = Object.entries(formSum).reduce((a, [rid, f]) => a + f.raw - f.n * gapOf(Number(rid)), 0) / nAll
-      const form = (rid: number) => {
-        const f = formSum[rid]
-        return f ? (f.raw - f.n * gapOf(rid) - f.n * formBias) / (f.n + FORM_PRIOR_GAMES) : 0
-      }
-      for (const g of games.filter((x) => x.week === week)) {
-        const p: Partial<Record<BacktestModel, number>> = { coin: 0.5 }
-        const ma = mean(pts[g.a])
-        const mb = mean(pts[g.b])
-        if (ma != null && mb != null) p.ppg = winProb(ma, mb, ctx.sigma)
-        const aa = ap[g.a]
-        const ab = ap[g.b]
-        if (aa && ab) {
-          // log5 on all-play rates shrunk with two virtual .500 games.
-          const x = (aa.w + 1) / (aa.g + 2)
-          const y = (ab.w + 1) / (ab.g + 2)
-          p.allplay = (x * (1 - y)) / (x * (1 - y) + y * (1 - x))
-        }
-        const ea = elo.before[week]?.[g.a]
-        const eb = elo.before[week]?.[g.b]
-        if (ea != null && eb != null) p.elo = eloWinProb(ea - eb + lineupEdge(lineupByWeek[week]?.[g.a], lineupByWeek[week]?.[g.b], ctx.sigma))
-        if (power[g.a] != null && power[g.b] != null) p.power = winProb(power[g.a], power[g.b], ctx.sigma)
-        if (proj) {
-          // The same lineup totals the Elo read, worked out once above.
-          const pa = lineupByWeek[week]?.[g.a]
-          const pb = lineupByWeek[week]?.[g.b]
-          if (pa != null && pb != null) {
-            if (pa > 0 && pb > 0) {
-              p.projection = winProb(pa, pb, ctx.sigma)
-              p.forecast = winProb(pa + gapOf(g.a), pb + gapOf(g.b), ctx.sigma)
-              p.form = winProb(pa + gapOf(g.a) + form(g.a), pb + gapOf(g.b) + form(g.b), ctx.sigma)
-            }
-          }
-        }
-        preds.push({ season: s.season, week, a: g.a, b: g.b, actual: g.pa > g.pb ? 1 : g.pa < g.pb ? 0 : 0.5, p })
-      }
-    }
-  }
-  const models: BacktestModel[] = ['coin', 'ppg', 'allplay', 'elo', 'power', 'projection', 'forecast', 'form']
-  const scores = models.map((m) => score(m, preds)).filter((x): x is BacktestScore => !!x)
-  // A fair comparison on the games every model could predict.
-  const common = preds.filter((r) => models.every((m) => m === 'coin' || r.p[m] !== undefined || !scores.some((s) => s.model === m)))
-  const commonScores = models.map((m) => score(m, common)).filter((x): x is BacktestScore => !!x)
-  return { preds, scores, commonScores, commonN: common.filter((r) => r.actual !== 0.5).length }
+  return run && leverageOf(base, trade, yield* simSteps(run))
 }

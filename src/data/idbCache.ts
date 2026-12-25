@@ -184,24 +184,6 @@ export const idbClear = async () => {
   }
 }
 
-/** Removes every entry whose key `drop` picks (an older version's keys), found by their metadata alone. */
-export const idbDrop = async (drop: (key: string) => boolean) => {
-  const keys = [...(await allMeta()).keys()].filter(drop)
-  if (!keys.length) return
-  const db = await open()
-  if (!db) return
-  try {
-    const tx = db.transaction([DATA, META], 'readwrite')
-    for (const k of keys) {
-      tx.objectStore(META).delete(k)
-      tx.objectStore(DATA).delete(k)
-      void metas?.then((m) => m.delete(k))
-    }
-  } catch {
-    // ignore
-  }
-}
-
 /** Removes entries written before `before` (ms), found by their metadata alone. */
 export const idbPrune = async (before: number) => {
   const db = await open()

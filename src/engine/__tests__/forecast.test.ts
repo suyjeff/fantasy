@@ -4,7 +4,9 @@ import { matchConsensus, parseCsv, perceivedValues, reduceConsensusCsv } from '.
 import { normName } from '@/shared/lib/names'
 import { deadStarters, startingSlots } from '../lineup'
 import type { TeamWeek } from '../power'
-import { backtest, bracketOrder, clinchStatus, eloWinProb, gamesFrom, managedPoints, persistMean, phi, preseasonElo, runElo, simulateSeason, ELO } from '../forecast'
+import { phi } from '@/shared/lib/num'
+import { bracketOrder, clinchStatus, eloWinProb, gamesFrom, persistMean, preseasonElo, runElo, ELO } from '../forecast'
+import { simulateSeason } from '../seasonBank'
 import { applyAdjustments, liveAdjustments } from '../adjust'
 import type { Analysis } from '../analysis'
 import type { Models } from '../models'
@@ -89,7 +91,7 @@ describe('simulateSeason', () => {
   })
 })
 
-describe('backtest', () => {
+describe('gamesFrom', () => {
   const tw = (week: number, rosterId: number, points: number, opp: number, oppPts: number): TeamWeek => ({
     week,
     rosterId,
@@ -102,24 +104,8 @@ describe('backtest', () => {
     players: [],
     playersPoints: {},
   })
-  const teamWeeks: Record<number, TeamWeek[]> = {}
-  // Team 1 always scores 130, team 2 always 90.
-  for (const w of [1, 2, 3, 4]) teamWeeks[w] = [tw(w, 1, 130, 2, 90), tw(w, 2, 90, 1, 130)]
-  const ctx = { slots: startingSlots(['QB']), players: {}, floor: {}, sigma: 20, powerMargin: () => ({}) }
-  it('never grades a model on a week it has seen', () => {
-    const a = backtest([{ season: '2026', teamWeeks, weeks: [1, 2, 3, 4] }], ctx)
-    const flipped = { ...teamWeeks, 4: [tw(4, 1, 50, 2, 160), tw(4, 2, 160, 1, 50)] }
-    const b = backtest([{ season: '2026', teamWeeks: flipped, weeks: [1, 2, 3, 4] }], ctx)
-    const w4 = (r: typeof a) => r.preds.find((p) => p.week === 4)!.p
-    expect(w4(a)).toEqual(w4(b))
-  })
-  it('scores a consistent favourite better than a coin', () => {
-    const r = backtest([{ season: '2026', teamWeeks, weeks: [1, 2, 3, 4] }], ctx)
-    const ppg = r.scores.find((s) => s.model === 'ppg')!
-    const coin = r.scores.find((s) => s.model === 'coin')!
-    expect(ppg.brier).toBeLessThan(coin.brier)
-    expect(coin.brier).toBeCloseTo(0.25)
-    expect(gamesFrom(teamWeeks, [1])).toHaveLength(1)
+  it('lists each pairing once', () => {
+    expect(gamesFrom({ 1: [tw(1, 1, 130, 2, 90), tw(1, 2, 90, 1, 130)] }, [1])).toEqual([{ week: 1, a: 1, b: 2, pa: 130, pb: 90 }])
   })
 })
 
@@ -192,13 +178,6 @@ describe('unset lineups', () => {
     ])
     // A starter projected for nothing who scored anyway was not dead.
     expect(deadStarters(slots, ['q', 'b', 'r'], { q: 20, b: 10 }, { r: 6 })).toEqual([])
-  })
-  it('gives a forgotten bye a replacement body when measuring efficiency', () => {
-    const tw = { week: 1, rosterId: 1, points: 30, slotted: ['q', '0', 'r'], playersPoints: { q: 30 } } as unknown as TeamWeek
-    // RB floor 8; FLEX takes the best of RB/WR/TE floors (9).
-    expect(managedPoints(tw, slots, { q: 20 }, { RB: 8, WR: 9, TE: 5 })).toBe(30 + 8 + 9)
-    // No projections for the week: nothing to judge by, points stand.
-    expect(managedPoints(tw, slots, undefined, { RB: 8 })).toBe(30)
   })
 })
 

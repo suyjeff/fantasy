@@ -589,7 +589,7 @@ const SlateView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysis:
                   <Stat
                     label="Win odds"
                     value={odds(mine.win)}
-                    meter={mine.win}
+                    meter={mine.win ?? undefined}
                     sub={`vs ${name(opp)}`}
                   />
                 )}
@@ -690,7 +690,7 @@ const SlateView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysis:
                     <div key={m.rosterId} className={cx('min-w-0 space-y-2 bg-ff-panel px-3 py-2.5', m.rosterId === me && 'shadow-[inset_2px_0_0_rgb(var(--ff-accent))]')}>
                       <div className="flex min-w-0 items-center justify-between gap-2 text-13">
                         <ManagerTag id={m.rosterId} opp={opp} avatar />
-                        <span className={cx('num shrink-0 text-15 font-medium', m.win >= 0.6 ? 'text-ff-pos' : m.win <= 0.4 ? 'text-ff-neg' : 'text-ff-text')}>
+                        <span className={cx('num shrink-0 text-15 font-medium', m.win == null ? 'text-ff-text' : m.win >= 0.6 ? 'text-ff-pos' : m.win <= 0.4 ? 'text-ff-neg' : 'text-ff-text')}>
                           {odds(m.win)}
                         </span>
                       </div>

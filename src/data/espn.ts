@@ -43,11 +43,9 @@ export type EspnErrorKind = 'not-found' | 'private' | 'blocked' | 'http'
 
 export class EspnError extends Error {
   kind: EspnErrorKind
-  status: number
-  constructor(kind: EspnErrorKind, status: number, message: string) {
+  constructor(kind: EspnErrorKind, message: string) {
     super(message)
     this.kind = kind
-    this.status = status
   }
 }
 
@@ -63,21 +61,20 @@ const espnFetch = async (url: string, leagueId: string, season: string): Promise
     // A CORS refusal, a network filter and a dropped connection all look the same from here.
     throw new EspnError(
       'blocked',
-      0,
       `Couldn't read league ${leagueId} from ESPN. Most often that means it's private (only public leagues work); otherwise ESPN or your network blocked the request.`,
     )
   }
-  if (res.status === 401 || res.status === 403) throw new EspnError('private', res.status, `ESPN league ${leagueId} is private. ${ESPN_PRIVATE_HELP}`)
+  if (res.status === 401 || res.status === 403) throw new EspnError('private', `ESPN league ${leagueId} is private. ${ESPN_PRIVATE_HELP}`)
   if (res.status === 404)
-    throw new EspnError('not-found', 404, `No ESPN league ${leagueId} for ${season}. Check the number after leagueId= in the address bar on fantasy.espn.com.`)
-  if (!res.ok) throw new EspnError('http', res.status, `ESPN isn't answering right now (${res.status}). Try again in a minute.`)
+    throw new EspnError('not-found', `No ESPN league ${leagueId} for ${season}. Check the number after leagueId= in the address bar on fantasy.espn.com.`)
+  if (!res.ok) throw new EspnError('http', `ESPN isn't answering right now (${res.status}). Try again in a minute.`)
   // A private league can also answer 200 with ESPN's login page.
   if (!/json/i.test(res.headers.get('content-type') ?? 'application/json'))
-    throw new EspnError('private', res.status, `ESPN league ${leagueId} is private. ${ESPN_PRIVATE_HELP}`)
+    throw new EspnError('private', `ESPN league ${leagueId} is private. ${ESPN_PRIVATE_HELP}`)
   try {
     return await res.json()
   } catch {
-    throw new EspnError('private', res.status, `ESPN sent a page instead of league data; league ${leagueId} is probably private. ${ESPN_PRIVATE_HELP}`)
+    throw new EspnError('private', `ESPN sent a page instead of league data; league ${leagueId} is probably private. ${ESPN_PRIVATE_HELP}`)
   }
 }
 
@@ -96,7 +93,7 @@ type RawPlayer = {
 type RawEntry = {
   playerId: number
   lineupSlotId: number
-  playerPoolEntry?: { id?: number; appliedStatTotal?: number; player?: RawPlayer } | null
+  playerPoolEntry?: { appliedStatTotal?: number; player?: RawPlayer } | null
 }
 type RawSide = {
   teamId: number
@@ -120,7 +117,7 @@ type RawTeam = {
   transactionCounter?: { acquisitionBudgetSpent?: number } | null
 }
 type RawMember = { id: string; displayName?: string; firstName?: string; lastName?: string }
-export type EspnScoringItem = { statId: number; points: number; pointsOverrides?: Record<string, number> | null; isReverseItem?: boolean }
+export type EspnScoringItem = { statId: number; points: number; pointsOverrides?: Record<string, number> | null }
 type RawTx = {
   id?: string
   type?: string
@@ -174,7 +171,6 @@ type EspnTx = { id: string; type: string; status: string; week: number; at: numb
 export type EspnTeam = {
   id: number
   name: string
-  abbrev: string
   logo: string | null
   owner: string
   ownerId: string | null
@@ -280,7 +276,6 @@ export const trimEspnLeague = (raw: EspnRawLeague): EspnLeague => {
       return {
         id: t.id,
         name: teamName(t),
-        abbrev: t.abbrev ?? '',
         logo: t.logo || null,
         owner: memberName(ownerId ? members.get(ownerId) : undefined),
         ownerId,
@@ -343,7 +338,8 @@ export const getEspnLeague = (leagueId: string, season: string, scope?: CacheSco
 /** One week's lineups with each player's points, plus that week's moves. A finished week never changes. */
 export const getEspnWeek = (leagueId: string, season: string, week: number, isPast: boolean, scope?: CacheScope | null) =>
   cached(
-    `espn:week:${leagueId}:${season}:${week}`,
+    // A finished week has its own key: a copy fetched mid-game never stands in for the result.
+    `espn:week:${leagueId}:${season}:${week}${isPast ? ':final' : ''}`,
     isPast ? 24 * HOUR : 5 * MINUTE,
     async () =>
       trimEspnWeek(
@@ -602,7 +598,7 @@ const PER_YARDS: Record<number, [string, number]> = {
  * sets a flag at each threshold passed, so a 400-yard game carries both. The
  * higher Sleeper key therefore scores the difference.
  */
-const BONUS: [number, number | null, string, string | null][] = [
+const BONUS: [number, number, string, string][] = [
   [17, 18, 'bonus_pass_yd_300', 'bonus_pass_yd_400'],
   [37, 38, 'bonus_rush_yd_100', 'bonus_rush_yd_200'],
   [56, 57, 'bonus_rec_yd_100', 'bonus_rec_yd_200'],
@@ -660,13 +656,13 @@ export const espnScoring = (items: EspnScoringItem[]): { scoring: Record<string,
   }
   for (const [lo, hi, kLo, kHi] of BONUS) {
     const a = byId.get(lo)
-    const b = hi != null ? byId.get(hi) : undefined
+    const b = byId.get(hi)
     if (a) {
       used.add(lo)
       scoring[kLo] = a.points
     }
-    if (b && kHi) {
-      used.add(hi!)
+    if (b) {
+      used.add(hi)
       scoring[kHi] = round(b.points - (a?.points ?? 0), 4)
     }
   }

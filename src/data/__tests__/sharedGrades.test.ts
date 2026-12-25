@@ -8,7 +8,7 @@ import { idea, read } from '@/__tests__/builders'
 
 const posOf = (id: string) => ({ a: 'RB', b: 'WR', c: 'RB', d: 'QB' })[id]
 const name = (id: string) => id.toUpperCase()
-const prior = (partners: SharedPrior['partners'], global = { sum: 0, n: 0 }): SharedPrior => ({ global, partners, clients: 3 })
+const prior = (partners: SharedPrior['partners'], global = { sum: 0, n: 0 }): SharedPrior => ({ global, partners })
 const grade = (i: TradeIdea, extra: Partial<Grades[string]> = {}): Grades => ({
   [ideaKey(i)]: { partnerId: i.partnerId, give: i.give, get: i.get, grade: 'no', x: 0.5, ask: 0, at: 1, ...extra },
 })

@@ -1,9 +1,10 @@
 // Reading the model's words back into the league: players and teams by name, and the shared week-level numbers every
 // tool reads (projections, ranges, matchups, byes). Everything here is a pure read of the league already loaded.
-import { phi } from '@/engine/forecast'
+import { phi } from '@/shared/lib/num'
 import { normName, lastName } from '@/shared/lib/names'
 import { positionCV } from '@/engine/slate'
 import { myPlayoffs, type MyPlayoffs } from '@/engine/playoffMode'
+import { opponentRow } from '@/engine/power'
 import type { TrimmedPlayer } from '@/data/types'
 import { impliedTotals, mostWords, pointsAllowed, type Allowed, type StreamPos, type TeamTotal } from '@/engine/waivers'
 import type { AsgmLeague } from './league'
@@ -224,9 +225,7 @@ export const opponentIn = (lg: AsgmLeague, rosterId: number, week: number): numb
   const po = playoffsOf(lg, rosterId)
   if (po.on && po.week === week && po.alive === true) return po.bye ? null : po.opponent
   const ms = lg.data.matchupsByWeek[week] ?? []
-  const m = ms.find((x) => x.roster_id === rosterId)
-  if (!m || m.matchup_id == null) return null
-  return ms.find((x) => x.matchup_id === m.matchup_id && x.roster_id !== rosterId)?.roster_id ?? null
+  return opponentRow(ms, ms.find((x) => x.roster_id === rosterId))?.roster_id ?? null
 }
 
 /** A team's place in the playoffs this week (src/engine/playoffMode), memoised per league. */

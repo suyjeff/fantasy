@@ -58,15 +58,14 @@ const build = (msg: Inputs) => {
   return held
 }
 
-const onRun = async (msg: Extract<EngineIn, { type: 'run' }>, t1: number) => {
+const onRun = async (msg: Extract<EngineIn, { type: 'run' }>) => {
   try {
     if (!league || league.key !== msg.key) throw new Error('engine: no league')
     alive()
     const key = await keyOf(msg).catch(() => null)
-    const t2 = now()
     const kept = key ? await cachedBuild(key) : null
     if (kept) {
-      scope.postMessage({ type: 'done', id: msg.id, packed: kept, kept: key, ms: { build: 0, pack: 0, key: t2 - t1, cache: now() - t2 } })
+      scope.postMessage({ type: 'done', id: msg.id, packed: kept, kept: key })
       // Posting copied it: this copy is made whole for what is asked of it next.
       if (league?.key === msg.key) {
         const data = applyAdjustments(league.data, msg.live)
@@ -78,17 +77,12 @@ const onRun = async (msg: Extract<EngineIn, { type: 'run' }>, t1: number) => {
       }
       return
     }
-    const t3 = now()
     const { data, built } = build(msg)
-    const t4 = now()
     const packed = pack(built, data)
-    const t5 = now()
-    scope.postMessage({ type: 'done', id: msg.id, packed, kept: key, ms: { build: t4 - t3, pack: t5 - t4, key: t2 - t1, cache: t3 - t2 } })
-    // Posting copies the build here; what that cost, for the page's measures.
-    scope.postMessage({ type: 'stat', what: 'build out', ms: now() - t5 })
+    scope.postMessage({ type: 'done', id: msg.id, packed, kept: key })
     if (key) void keepBuild(key, packed)
-  } catch (err) {
-    scope.postMessage({ type: 'error', id: msg.id, message: err instanceof Error ? err.message : String(err) })
+  } catch {
+    scope.postMessage({ type: 'error', id: msg.id })
   }
 }
 
@@ -189,20 +183,15 @@ const onReady = async (msg: Extract<EngineIn, { type: 'ready' }>) => {
 }
 
 scope.onmessage = (e) => {
-  const t0 = now()
-  // The message's copy is read here, on first touch.
   const msg = e.data
-  const t1 = now()
   if (msg.type === 'league') {
     league = { key: msg.key, data: msg.data, digest: KEEP ? leagueDigest(msg.data) : null }
     held = null
     latest = null
-    scope.postMessage({ type: 'stat', what: 'league in', ms: t1 - t0 })
   } else if (msg.type === 'run') {
     latest = `${msg.key}|${inputsOf(msg.live, msg.model)}`
-    void onRun(msg, t1)
-  }
-  else if (msg.type === 'ask') {
+    void onRun(msg)
+  } else if (msg.type === 'ask') {
     wanted.add(msg.id)
     waiting.push(msg)
     void answerAll()

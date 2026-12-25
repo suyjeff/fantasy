@@ -6,8 +6,9 @@ import { nameOf, teamName, type AsgmLeague } from './league'
 import { FIRST_PERSON, subjectOf } from './cards'
 import { findTeams, findPlayers } from './find'
 import { playoffView, tradeWindow, roundNameOf } from '@/engine/playoffMode'
+import { opponentRow } from '@/engine/power'
 import { currentWeek, depthLabels, memo, expOf, gameOf, nflMatchup, opponentIn, playoffsOf, projOf, r1 } from './resolve'
-import { priceDeal, recordOf, runTool, toolLabel, tradesClosed, type Args, type ToolOut } from './tools'
+import { priceDeal, recordOf, runTool, toolLabel, tradesClosed, weekOdds, type Args, type ToolOut } from './tools'
 import type { AsgmContext } from './types'
 import { odds, simOdds } from '@/shared/ds/format'
 
@@ -298,7 +299,7 @@ export const leagueBrief = (lg: AsgmLeague, context?: AsgmContext) => {
     const sim = models.forecast?.sim[rid]
     const opp = opponentIn(lg, rid, week)
     const nw = models.forecast?.nextWeek.find((g) => g.a === rid || g.b === rid)
-    const pWin = nw ? (nw.a === rid ? nw.pA : 1 - nw.pA) : null
+    const pWin = (opp != null ? weekOdds(lg, rid, opp, week) : null) ?? (nw ? (nw.a === rid ? nw.pA : 1 - nw.pA) : null)
     out.push(
       `You: ${t.name} · ${se ? recordOf(lg, rid) : ''} · power #${analysis.powerById[rid]?.rank ?? '–'} of ${analysis.teams.length}${sim ? ` · playoffs ${simOdds(sim, 'playoffs')}, title ${simOdds(sim, 'title')}` : ''}${models.faab ? ` · FAAB $${models.faab.remaining[rid] ?? 0} left` : ''}${opp != null ? ` · week ${week} vs ${teamName(lg, opp)}${pWin != null ? ` (${odds(pWin)} to win)` : ''}` : ''}.`,
     )
@@ -331,8 +332,7 @@ export const playoffBrief = (lg: AsgmLeague, rid: number, week: number) => {
   if (po.alive === false) {
     // Out of the title race but still paired this week: a placement game, or the toilet bowl.
     const ms = lg.data.matchupsByWeek[week] ?? []
-    const mine = ms.find((m) => m.roster_id === rid)
-    const opp = mine?.matchup_id != null ? ms.find((m) => m.matchup_id === mine.matchup_id && m.roster_id !== rid)?.roster_id : undefined
+    const opp = opponentRow(ms, ms.find((m) => m.roster_id === rid))?.roster_id
     if (opp == null) return `${head} You are out of the title race: lineup and waiver moves no longer change your season.`
     // In the losers' bracket: a toilet bowl plays down (the loser goes on toward last), a consolation plays up.
     const bowl = (lg.data.brackets?.losers ?? []).some((g) => g.t1 === rid || g.t2 === rid)

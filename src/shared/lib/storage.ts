@@ -28,7 +28,7 @@ export const readJson = <T>(key: string, fallback: T): T => {
 }
 
 /** Responses older versions cached here; the live week's memo (useLiveWeek, under the same prefix) stays. */
-export const STALE_LOCAL = /^ff:v\d+:(?!week-memo:)/
+export const STALE_LOCAL = /^ff:(lines:)?v\d+:(?!week-memo:)/
 
 /** Removes every key that matches (a whole cache version, say). */
 export const removeStored = (match: (key: string) => boolean) => {
@@ -64,5 +64,24 @@ export const writeStored = (key: string, value: string) => {
     } catch {
       return false
     }
+  }
+}
+
+/** Everything the app has kept in this browser goes: settings, grades, reads, the board, and the databases of cached data. */
+export const forgetAll = async () => {
+  removeStored((k) => k.startsWith('ff:'))
+  try {
+    const kept = (await indexedDB.databases()).flatMap(({ name }) => (name?.startsWith('ff-') ? [name] : []))
+    await Promise.all(
+      kept.map(
+        (name) =>
+          new Promise<void>((done) => {
+            const req = indexedDB.deleteDatabase(name)
+            req.onsuccess = req.onerror = req.onblocked = () => done()
+          }),
+      ),
+    )
+  } catch {
+    // No IndexedDB, or it is blocked: nothing was cached.
   }
 }

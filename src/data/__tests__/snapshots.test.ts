@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { TRIM_VERSION, trimPlayers, trimWeekStats } from '../sleeperTrim'
 import type { CacheScope } from '../sleeper'
+import type { SnapEntry } from '../snapshots'
 
 // src/data/sleeper reading the site's snapshots (src/data/snapshots, /data/manifest.json): a fresh one same-origin, anything
 // else from Sleeper, and each kept with the time it was fetched from Sleeper.
@@ -16,8 +17,7 @@ const players = {
 const week = { '4034': { gp: 1, rush_yd: 101, pts_ppr: 24.1, pos_rank_ppr: 2 }, '17': { gp: 0 } }
 const proj = { '4034': { rush_yd: 88, pts_ppr: 19 } }
 
-type Entry = { file: string; fetchedAt: number; final: boolean; trim: string; trimVersion: number; bytes: number; hash: string }
-let files: Record<string, Entry>
+let files: Record<string, SnapEntry>
 let bodies: Record<string, unknown>
 let calls: string[]
 let manifestStatus = 200
@@ -25,7 +25,7 @@ let fileFails = false
 
 const sha1 = (s: string) => createHash('sha1').update(s).digest('hex')
 /** An entry whose hash is that of the body served for it (set once the bodies are). */
-const entry = (file: string, fetchedAt: number, final: boolean, trim: string, over: Partial<Entry> = {}): Entry => ({ file, fetchedAt, final, trim, trimVersion: TRIM_VERSION, bytes: 1, hash: '', ...over })
+const entry = (file: string, fetchedAt: number, final: boolean, trim: string, over: Partial<SnapEntry> = {}): SnapEntry => ({ file, fetchedAt, final, trim, trimVersion: TRIM_VERSION, bytes: 1, hash: '', ...over })
 const hashed = () => {
   for (const e of Object.values(files)) if (!e.hash) e.hash = sha1(JSON.stringify(bodies[e.file]))
 }
@@ -99,29 +99,29 @@ describe('reading snapshots', () => {
     files['/v1/players/nfl'] = entry('/data/players.json', NOW - 25 * HOUR, false, 'players')
     files['/v1/projections/nfl/regular/2026/15'] = entry('/data/2026/proj/15.json', NOW - 4 * HOUR, false, 'proj')
     await mod.getPlayers()
-    await mod.getWeekProjections('2026', 15)
+    await mod.getWeekStatLines('2026', 15)
     expect(sleeperCalls()).toEqual(['https://api.sleeper.app/v1/players/nfl', 'https://api.sleeper.app/v1/projections/nfl/regular/2026/15'])
   })
 
   it('uses a projection snapshot within the app’s own time for it', async () => {
-    await mod.getWeekProjections('2026', 15)
+    await mod.getWeekStatLines('2026', 15)
     expect(sleeperCalls()).toEqual([])
   })
 
   it('reads a finished week from its snapshot however old, and keeps it as current', async () => {
     const scope: CacheScope = { usedStale: false, changed: false, staleAt: new Map() }
-    expect(await mod.getWeekStats('2026', 3, true, scope)).toEqual(trimWeekStats(week))
+    expect(await mod.getWeekStats('2026', 3, scope)).toEqual(trimWeekStats(week))
     expect(sleeperCalls()).toEqual([])
     expect(scope.usedStale).toBe(false)
     // Final: kept as of now, so the next load reads it from the app's own cache.
     vi.setSystemTime(NOW + 23 * HOUR)
     calls = []
-    await mod.getWeekStats('2026', 3, true)
+    await mod.getWeekStats('2026', 3)
     expect(calls).toEqual([])
   })
 
   it('never reads the week being played from a snapshot, even one the manifest lists', async () => {
-    await mod.getWeekStats('2026', 14, false)
+    await mod.getWeekActuals('1', '2026', 14, {}, false)
     expect(sleeperCalls()).toEqual(['https://api.sleeper.app/v1/stats/nfl/regular/2026/14'])
     expect(calls.some((u) => u.startsWith('/data/2026/stats/14'))).toBe(false)
   })
@@ -151,7 +151,7 @@ describe('reading snapshots', () => {
 
   it('trusts a final snapshot for 14 days, then reads Sleeper (finding 4)', async () => {
     files['/v1/stats/nfl/regular/2026/3'] = entry('/data/2026/stats/3.json', NOW - 15 * 24 * HOUR, true, 'stats')
-    await mod.getWeekStats('2026', 3, true)
+    await mod.getWeekStats('2026', 3)
     expect(sleeperCalls()).toEqual(['https://api.sleeper.app/v1/stats/nfl/regular/2026/3'])
   })
 
@@ -159,7 +159,7 @@ describe('reading snapshots', () => {
     bodies['/data/players.json'] = { replaced: { player_id: 'x' } }
     await mod.getPlayers()
     expect(sleeperCalls()).toEqual(['https://api.sleeper.app/v1/players/nfl'])
-    await mod.getWeekStats('2026', 3, true)
+    await mod.getWeekStats('2026', 3)
     expect(calls.filter((u) => u === '/data/manifest.json')).toHaveLength(2)
   })
 
@@ -168,21 +168,21 @@ describe('reading snapshots', () => {
     vi.resetModules()
     const next = await import('../sleeper')
     await next.getPlayers()
-    await next.getWeekStats('2026', 3, true)
+    await next.getWeekStats('2026', 3)
     expect(sleeperCalls()).toEqual(['https://api.sleeper.app/v1/players/nfl'])
     vi.resetModules()
     const after = await import('../sleeper')
     calls = []
     vi.setSystemTime(NOW + 1_000)
     // A fresh module is a fresh load (no IndexedDB here): the flag was read once, so snapshots serve again.
-    await after.getWeekProjections('2026', 15)
+    await after.getWeekStatLines('2026', 15)
     expect(sleeperCalls()).toEqual([])
   })
 
   it('reads the manifest once a load', async () => {
     await mod.getPlayers()
-    await mod.getWeekStats('2026', 3, true)
-    await mod.getWeekProjections('2026', 15)
+    await mod.getWeekStats('2026', 3)
+    await mod.getWeekStatLines('2026', 15)
     expect(calls.filter((u) => u === '/data/manifest.json')).toHaveLength(1)
   })
 })

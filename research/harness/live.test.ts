@@ -16,7 +16,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { join } from 'node:path'
 import { it } from 'vitest'
 import { analyze } from '../../src/engine/analysis'
-import { phi } from '../../src/engine/forecast'
+import { phi } from '../../src/shared/lib/num'
 import { buildModels } from '../../src/engine/models'
 import { DEFAULT_POWER_WEIGHTS } from '../../src/engine/power'
 import { getMatchups, getSchedule } from '../../src/data/sleeper'

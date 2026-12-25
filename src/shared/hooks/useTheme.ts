@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
+import { useMedia } from '@/shared/ds/hooks'
 import { resolveMode, themeById, themeVars, tokensFor, type Mode, type Scheme } from '@/shared/lib/themes'
 
 /**
@@ -8,14 +9,7 @@ import { resolveMode, themeById, themeVars, tokensFor, type Mode, type Scheme } 
  * never flashes the default light one first.
  */
 export const useTheme = (id: string | null | undefined, scheme: Scheme, ready = true): Mode => {
-  const [systemDark, setSystemDark] = useState(() => typeof window !== 'undefined' && window.matchMedia('(prefers-color-scheme: dark)').matches)
-  useEffect(() => {
-    const mq = window.matchMedia('(prefers-color-scheme: dark)')
-    const on = () => setSystemDark(mq.matches)
-    on()
-    mq.addEventListener('change', on)
-    return () => mq.removeEventListener('change', on)
-  }, [])
+  const systemDark = useMedia('(prefers-color-scheme: dark)')
   const theme = themeById(id)
   const mode = resolveMode(theme, scheme, systemDark)
   useEffect(() => {

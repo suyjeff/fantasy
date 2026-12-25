@@ -36,7 +36,7 @@ import {
   Footnote,
 } from '@/shared/ds'
 import { sharingOn } from '@/data/sharedGrades'
-import { BacktestTab, BehaviorTab, ForecastTab, OverviewTab, SystemTab } from './ModelSystem'
+import { BehaviorTab, ForecastTab, OverviewTab, SystemTab } from './ModelSystem'
 import { COMPONENTS } from '@/features/power/PowerView'
 import { YOU } from '@/shared/lib/labels'
 
@@ -46,7 +46,6 @@ const LABEL: Record<Sub, string> = {
   overview: 'Overview',
   system: 'Wiring',
   forecast: 'Forecast',
-  backtest: 'Backtest',
   behavior: 'Behaviour',
   data: 'Data',
   value: 'Player value',
@@ -58,7 +57,6 @@ const LABEL: Record<Sub, string> = {
 const INTRO: Partial<Record<Sub, { what: string; you: string | null; how?: string }>> = {
   system: { what: 'Every input and model, and what feeds what.', how: 'Hover a box to trace it; click to open it.', you: null },
   forecast: { what: 'The team ratings and simulated seasons behind playoff odds and Power Rank.', you: null },
-  backtest: { what: 'Each model graded on games it had not seen. Lower Brier is better; a coin flip scores 0.250.', you: null },
   behavior: { what: 'How each manager trades, read from the league’s transactions. Feeds the yes-odds on trade cards.', you: null },
   data: { what: 'What was loaded, from where, and when.', you: null },
   value: { what: 'What a player is worth: points per week over the starter you could replace him with.', you: 'replacement depth (moves values, trades and the forecast) and recency half-life (moves “Now” and roster strength).' },
@@ -318,7 +316,6 @@ const ModelView = ({ mode, data, analysis, sub, onSub, model, setModel, weights,
               {k === 'overview' && <OverviewTab open={open} />}
               {k === 'system' && <SystemTab onSub={open} />}
               {k === 'forecast' && <ForecastTab />}
-              {k === 'backtest' && <BacktestTab />}
               {k === 'behavior' && <BehaviorTab />}
               {k === 'value' && <ValueTab data={data} analysis={analysis} baseline={baseline} model={model} setModel={setModel} />}
               {k === 'power' && <PowerTab analysis={analysis} baseline={baseline} weights={weights} setWeights={setWeights} />}

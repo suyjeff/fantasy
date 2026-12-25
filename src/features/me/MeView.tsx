@@ -9,7 +9,6 @@ import PlayerName from '@/shared/ui/PlayerName'
 import FreeAgentPick from '@/shared/ui/FreeAgentPick'
 import { InsightMark } from '@/shared/ui/InsightMark'
 import { pairSwaps } from '@/engine/swaps'
-import { shownCalls } from '@/engine/oneGame'
 import ScoutReport, { scoutPlayers, useScout } from '@/shared/ui/ScoutReport'
 import MovesPanel from '@/shared/ui/Moves'
 import { NewsBlurb } from '@/shared/ui/PlayerNews'
@@ -50,7 +49,6 @@ import {
   odds,
 } from '@/shared/ds'
 import { AskGm } from '@/features/assistant/AsgmButtons'
-import { OneGameNote, RangeText } from '@/features/matchups/OneGameNote'
 import { lastName, possessive } from '@/shared/lib/names'
 import RosterTable, { type Basis } from '@/shared/ui/RosterTable'
 import PlayoffOddsLink from '@/shared/ui/PlayoffOddsLink'
@@ -70,6 +68,13 @@ type Sub = 'overview' | 'news' | 'lineup' | 'roster'
 const WIDE_SUBS: Sub[] = ['overview', 'lineup', 'roster']
 const PHONE_SUBS: Sub[] = ['overview', 'news', 'lineup', 'roster']
 const NO_IDS: string[] = []
+/** "4–19": a player's bad week to his good week. */
+const RangeText = ({ r }: { r: { low: number; high: number } }) => (
+  <span className="num ms-1 text-11 text-ff-muted" title="A bad week to a good week">
+    {fmt(r.low, 0)}–{fmt(r.high, 0)}
+  </span>
+)
+
 /** Old page keys, kept so links to them still land: slot strength now lives in the lineup. */
 const MOVED: Record<string, Sub> = { slots: 'lineup' }
 
@@ -238,10 +243,9 @@ const MeView = ({
       const swap = swapAt.get(i) ?? null
       const shift = shiftAt.get(i) ?? null
       const sit = sitAt.has(i)
-      const odds = id ? (one?.calls.find((c) => c.sit === id) ?? null) : null
-      return { i, slot: slotName(slot.name), eligible: slot.eligible, id, swap, shift, sit, odds, flag: !!(swap || shift || sit || odds), strength: slotStrength[i] }
+      return { i, slot: slotName(slot.name), eligible: slot.eligible, id, swap, shift, sit, flag: !!(swap || shift || sit), strength: slotStrength[i] }
     })
-  }, [me, slots, lineupCheck, slotStrength, one])
+  }, [me, slots, lineupCheck, slotStrength])
 
   if (!me) {
     return (
@@ -271,14 +275,12 @@ const MeView = ({
   const surname = (id: string) => (players[id] ? lastName(players[id].name) : id)
   const closeCall = (() => {
     if (!proj || weekOn) return null
-    const moved = new Set(one?.calls.flatMap((c) => [c.start, c.sit]))
     const set = new Set(lineupRows.map((r) => r.id).filter(Boolean))
     const bench = me.players.filter((id) => !set.has(id) && players[id] && (proj[id] ?? 0) > 0)
     let best: { start: string; bench: string; gap: number } | null = null
     for (const r of lineupRows) {
-      if (!r.id || r.swap || r.shift || moved.has(r.id)) continue
+      if (!r.id || r.swap || r.shift) continue
       for (const b of bench) {
-        if (moved.has(b)) continue
         if (!players[b].fpos.some((f) => r.eligible.includes(f))) continue
         const gap = (proj[r.id] ?? 0) - (proj[b] ?? 0)
         if (gap >= 0 && gap < 1 && (!best || gap < best.gap)) best = { start: r.id, bench: b, gap }
@@ -381,13 +383,17 @@ const MeView = ({
               </ul>
             </Callout>
           </div>
-        ) : one?.lean || (one && shownCalls(one.calls).length) ? null : (
+        ) : (
           <div className="flex items-center gap-2 border-b border-ff-line px-3 py-2 text-12.5 text-ff-pos">
             <span className="size-1.5 shrink-0 bg-ff-pos" />
             Your lineup is already the best one.
           </div>
         ))}
-      {one?.lean && <OneGameNote one={one} name={(id) => players[id]?.name ?? id} context={lineupCtx} />}
+      {one?.lean && (
+        <p className="border-b border-ff-line px-3 py-2 text-12.5 text-ff-text2">
+          <span className="num font-medium text-ff-text">{odds(one.p)}</span> to win vs <span className="text-ff-text">{analysis.teamById[one.opponent]?.name}</span>: lean on <span className="font-medium text-ff-text">{one.lean}</span>.
+        </p>
+      )}
       {closeCall && (
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-ff-line px-3 py-2 text-12.5 text-ff-text2">
           <span className="ff-label text-ff-warn!">Close call</span>
@@ -398,7 +404,7 @@ const MeView = ({
           </span>
           <AskGm
             className="ms-auto"
-            prompt={`${players[closeCall.start]?.name} or ${players[closeCall.bench]?.name} this week? The projections have them ${fmt(proj?.[closeCall.start])} to ${fmt(proj?.[closeCall.bench])}.${one ? ` It's a playoff game and I'm ${odds(one.shown)} to win.` : ''}`}
+            prompt={`${players[closeCall.start]?.name} or ${players[closeCall.bench]?.name} this week? The projections have them ${fmt(proj?.[closeCall.start])} to ${fmt(proj?.[closeCall.bench])}.${one ? ` It's a playoff game and I'm ${odds(one.p)} to win.` : ''}`}
             context={lineupCtx}
           />
         </div>

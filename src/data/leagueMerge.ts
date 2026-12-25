@@ -1,14 +1,9 @@
 // A league read again in the background, laid over the one on screen so that only what moved gets a new identity.
 //
-// Everything costly downstream (the analysis, Elo and the backtest, the season simulation, the slate, the trade search,
-// the reveal's odds) is built from the league data and memoized on it. A background check that finds new copies of the
-// feeds used to swap in a whole new LeagueData, so all of it ran again even when what moved was only a feed nothing
-// models: the trending adds, or the points of a week being played (the live poll reads those on its own). Here such a
-// change becomes a patch: a new top-level object (so whatever reads the patched fields draws them) that names the league
-// it was patched from as its model basis (modelKey). The model builders (analyze, buildHistory, buildModels,
-// applyAdjustments) and the hooks that memoize on the league (useSlate, useReveal) key on that basis, so a patch costs
-// them nothing. A change to anything a model reads is a rebuild: a new basis, with every unchanged part keeping its
-// identity, so memos keyed on a part (the players, the schedule) still hold.
+// A change only to feeds no model reads (the trending adds, the points of a week being played) becomes a patch: a new
+// top-level object that names the league it was patched from as its model basis (modelKey). The model builds and the
+// hooks that memoize on the league (useSlate, useReveal) key on that basis, so a patch costs them nothing. Any other
+// change is a rebuild: a new basis, with every unchanged part keeping its identity.
 
 import type { SleeperMatchup } from './types'
 import type { LeagueData } from './useLeagueData'
@@ -50,7 +45,6 @@ export const same = (a: unknown, b: unknown): boolean => {
     return true
   }
   if (Array.isArray(b)) return false
-  if (a instanceof Date || b instanceof Date) return a instanceof Date && b instanceof Date && a.getTime() === b.getTime()
   const ka = Object.keys(a)
   const kb = Object.keys(b)
   if (ka.length !== kb.length) return false

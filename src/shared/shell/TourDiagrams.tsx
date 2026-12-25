@@ -263,7 +263,7 @@ const Monke = () => (
     ))}
     <Wire path="M335 104V136H151V104" at={900} />
     <Label x={243} y={150} anchor="middle" at={1000}>
-      BACKTEST · CHECKS IT AGAINST REAL WEEKS
+      TESTED ON 25,225 REAL GAMES
     </Label>
   </Frame>
 )

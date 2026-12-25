@@ -10,6 +10,7 @@ import { providerLine } from '@/features/assistant/AsgmSettings'
 import { haptic } from '@/shared/lib/haptics'
 import { sound } from '@/shared/lib/sound'
 import { feedback } from '@/shared/lib/feedback'
+import { forgetAll } from '@/shared/lib/storage'
 import { SETTINGS_TABS, isSettingsTab, type SettingsTab } from '@/shared/shell/settingsTabs'
 import FeedbackForm from './FeedbackForm'
 
@@ -99,17 +100,14 @@ const Row = ({ label, hint, children, stack, top, labelId }: { label: ReactNode;
 const span = (weeks: number[]) =>
   weeks.length ? <span className="whitespace-nowrap">{weeks.length === 1 ? `week ${weeks[0]}` : `weeks ${weeks[0]}–${weeks[weeks.length - 1]}`}</span> : null
 
-const clock = (d: Date | null) => (d ? d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }) : '--:--:--')
-
-/** Everything this page has kept in this browser goes: settings, grades, reads, the board, cached data. */
-const startOver = () => {
-  try {
-    for (const k of Object.keys(window.localStorage)) if (k.startsWith('ff:')) window.localStorage.removeItem(k)
-  } catch {
-    // Storage blocked: nothing was kept to begin with.
-  }
-  window.location.reload()
+/** A time today, with its day when it is not. */
+const clock = (d: Date | null) => {
+  if (!d) return '--:--:--'
+  const time = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false })
+  return d.toDateString() === new Date().toDateString() ? time : `${d.toLocaleDateString([], { month: 'short', day: 'numeric' })} ${time}`
 }
+
+const startOver = () => void forgetAll().then(() => window.location.reload())
 
 /** Start over, asking once more in place before it clears; the safe choice takes focus. */
 const StartOver = () => {

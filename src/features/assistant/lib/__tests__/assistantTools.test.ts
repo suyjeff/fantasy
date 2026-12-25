@@ -6,6 +6,8 @@ import { runTool, TOOLS } from '../tools'
 import type { AsgmCard } from '../types'
 import { buildAsgmLeague } from '../league'
 import { leagueBrief } from '../pack'
+import { leagueSlate } from '@/engine/slate'
+import { odds } from '@/shared/lib/format'
 import { fixtureData, fixtureLeague } from '@/__tests__/assistantFixture'
 
 // The Assistant GM's tools, run on a real league (week 11 of 2026, asking as Waiver Wolves, roster 2).
@@ -237,6 +239,13 @@ describe('assistant tools: answers', () => {
     const lose = await run('playoff_odds', { what_if: [{ week: 11, loser: 'me' }] })
     expect(lose.text).toMatch(/w11 Pocket Passers beats Waiver Wolves/)
     expect((await run('playoff_odds', { what_if: [{ week: 16, winner: 'me' }] })).text).toMatch(/no regular-season game left in week 16/)
+  })
+
+  it('quotes the odds Matchups shows for this week', async () => {
+    const win = odds(leagueSlate(lg.data, lg.analysis, lg.models).managers[2].win)
+    expect((await run('matchup')).text).toContain(`Waiver Wolves wins ${win} (lineups as set)`)
+    expect((await run('playoff_odds')).text).toContain(`vs Pocket Passers: ${win} to win`)
+    expect(leagueBrief(lg, undefined)).toContain(`vs Pocket Passers (${win} to win)`)
   })
 
   it('matchup, standings, team, trade_values and rankings', async () => {

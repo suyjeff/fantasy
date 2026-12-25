@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { odds, pct, simOdds } from '@/shared/ds'
-import { clinchStatus, divisionsOf, seedOrder, simulateSeason } from '@/engine/forecast'
+import { clinchStatus, divisionsOf, seedOrder } from '@/engine/forecast'
+import { simulateSeason } from '@/engine/seasonBank'
 
 describe('percent display', () => {
   it('is always a whole number', () => {

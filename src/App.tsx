@@ -245,7 +245,7 @@ const LeagueSync = () => {
       ? { ...common, provider: 'espn', leagueId: prefs.espnLeagueId, teamId: prefs.espnTeamId }
       : { ...common, provider: 'sleeper', username: prefs.username, leagueId: prefs.leagueId }
   }, [ready, prefs?.provider, prefs?.username, prefs?.leagueId, prefs?.espnLeagueId, prefs?.espnTeamId, prefs?.season, prefs?.horizon, prefs?.playoffWeight]) // eslint-disable-line react-hooks/exhaustive-deps
-  const { data: loaded, error, loading, progress, reload: reloadData } = useLeagueData(opts)
+  const { data: loaded, loadedAt, error, loading, progress, reload: reloadData } = useLeagueData(opts)
   useLayoutEffect(() => {
     reloadLeague = reloadData
   }, [reloadData])
@@ -297,8 +297,8 @@ const LeagueSync = () => {
   const sharedPrior: SharedPrior | null = useSame(useSharedPrior(leagueKey))
   // Everything but the composite ranking depends on the data and the value model;
   // weights only re-rank. Models and the trade search key on the core, so moving
-  // a weight slider never reruns the season simulation or the backtest.
-  // Your reads change the weeks ahead only: the history-based models (Elo, the backtest, league behaviour)
+  // a weight slider never reruns the season simulation.
+  // Your reads change the weeks ahead only: the history-based models (Elo, league behaviour)
   // are built once from the league as loaded and kept when a read changes.
   // The Model › Tuning sliders apply on release, and what they set is deferred: the page answers at once with the
   // forecast it has. The build itself (a fresh analysis, the history and the season simulation) runs off the main
@@ -342,9 +342,6 @@ const LeagueSync = () => {
     () => (data && analysis && core && models && playoffs ? { data, analysis, core, models, playoffs, adjust, grades, go, ...sheetApi } : null),
     [data, analysis, core, models, playoffs, adjust, grades],
   )
-  // When the league last arrived, for Settings › Data.
-  // Taken in the render the league arrives in, rather than in an effect after it, which re-rendered the whole page.
-  const loadedAt = useMemo(() => (loaded ? new Date() : null), [loaded])
   const drawnPrefs = useMemo(() => (weights && model ? { weights, model } : null), [weights, model])
   const hasLoaded = !!nudged
   const load = useMemo<LoadState>(() => ({ loading, progress, error, loaded: hasLoaded, loadedAt, drawn: drawnPrefs }), [loading, progress, error, hasLoaded, loadedAt, drawnPrefs])

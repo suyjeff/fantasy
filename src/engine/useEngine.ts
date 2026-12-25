@@ -44,7 +44,7 @@ export const useEngine = (loaded: LeagueData | null, data: LeagueData | null, li
     return job.cancel
   }, [key, live, sig, current]) // eslint-disable-line react-hooks/exhaustive-deps -- a new copy of the same league (a patch) needs no new build: its model key is what is built
 
-  // A build that threw on the main thread fails the page as it did when the page built in render.
+  // A build that threw on the main thread fails the page: thrown here, the error boundary shows it.
   if (failed) throw failed.error
   const same = !!(loaded && done && leagueIdentity(done.data) === leagueIdentity(loaded))
   return useMemo(() => (loaded && data && done && same ? { ...done.built, data: current ? data : done.data } : null), [loaded, data, done, current, same])

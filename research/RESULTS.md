@@ -113,8 +113,8 @@ Also measured:
 | --- | --- | --- | --- | --- |
 | Rating form (`lib/forecast teamRatings`) | best lineup × efficiency | best lineup + lineup habit | −0.020 (−0.025 to −0.016) next week; −0.017 playoff odds | Next-week win probabilities (Slate, matchup sheets), every playoff/title/bye number, week stakes, trade leverage (a trade is no longer scaled by the manager's efficiency, so a careless manager's gains are not discounted), recap "expected" scores and upsets, Scout's "Lineup calls" fact |
 | `LINEUP_PRIOR_GAMES` | – | 1 | best of 0, 1, 2, 4, 8, 16, none (0.5881) | How fast a manager's habit counts: about half after one game |
-| `EFFICIENCY_PRIOR_GAMES` | 24 | 24 | best of 0–96 (0.6037) | Display only now (Eff columns) |
-| `FORM_WEIGHT` | 0 | 0 | 0 / ¼ / ½ / 1 → 0.6037 / 0.6041 / 0.6052 / 0.6092 | Nothing (form is shown, not rated) |
+| `EFFICIENCY_PRIOR_GAMES` | 24 | 24 | best of 0–96 (0.6037) | Nothing: efficiency left the app |
+| `FORM_WEIGHT` | 0 | 0 | 0 / ¼ / ½ / 1 → 0.6037 / 0.6041 / 0.6052 / 0.6092 | Nothing: form left the app |
 | `SIM.tauShare` | 0.4 | 0.3 | 6 × 6 grid, train best (0.3, 0.7); holdout −0.0015 (−0.0025 to −0.0004) | Spread of every simulated season: slightly more confident early, less later |
 | `SIM.persistence` | 0.85 | 0.7 | as above | More pull toward the middle over the season: a team far ahead in week 4 reads a little less certain |
 | `SIM.sims` | 4,000 | 4,000 | worst-case simulation error √(0.25/4000) = 0.79 points | Pinned by test under 1 point |

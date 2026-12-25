@@ -50,12 +50,6 @@ let manifest: Promise<SnapManifest | null> | null = null
 /** This load reads Sleeper for everything but finals (set by "Clear cache and reload"). */
 let bypass = false
 
-/** For tests: forget the manifest read this load. */
-export const resetSnapshots = () => {
-  manifest = null
-  bypass = false
-}
-
 /** The next load (and the rest of this one) reads Sleeper rather than any snapshot that is not final. */
 export const bypassSnapshotsOnce = () => {
   manifest = null

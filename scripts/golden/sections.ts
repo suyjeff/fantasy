@@ -1,17 +1,17 @@
 // Everything the app computes from a league, by section, called the way the pages call it.
 import { acceptRead, bandOf } from '@/engine/behavior'
 import { projectBracket } from '@/engine/bracket'
-import { build, pack, unpack } from '@/engine/engine'
+import { createBuilder, pack, unpack } from '@/engine/engine'
 import { suggestBid } from '@/engine/faab'
-import { tradeLeverage, weekStakes } from '@/engine/forecast'
+import { tradeLeverage, weekStakes } from '@/__tests__/odds'
 import { dropCandidates, findMoves } from '@/engine/moves'
-import { oneGame, playerCV } from '@/engine/oneGame'
+import { gameRanges, leanOf, playerCV } from '@/engine/oneGame'
 import { pathsSteps } from '@/engine/playoffPaths'
 import { myPlayoffs, playoffView } from '@/engine/playoffMode'
 import { drawSteps, newBank, reachSteps } from '@/engine/seasonBank'
 import { scoutTeam } from '@/engine/scout'
 import { searchTrades, tradeBase, waiverTargets } from '@/engine/search'
-import { buildSlate, positionCV } from '@/engine/slate'
+import { leagueSlate, positionCV } from '@/engine/slate'
 import { applyTrade, drain, scoreTrades, type TradeIdea } from '@/engine/trades'
 import { impliedTotals, pointsAllowed, positionSpread, streamReasons, streamRows, waiverPlan, WEEKLY_STREAM } from '@/engine/waivers'
 import { DEFAULT_POWER_WEIGHTS } from '@/engine/power'
@@ -23,7 +23,7 @@ import { canon } from './canon'
 
 export const sections = (loaded: LeagueData, live: Adjustments, now: number): Record<string, unknown> => {
   const out: Record<string, unknown> = {}
-  const { data, core: analysis, history, models } = build(loaded, live, DEFAULT_MODEL)
+  const { data, core: analysis, history, models } = createBuilder()(loaded, live, DEFAULT_MODEL)
   const me = analysis.myRosterId!
   const f = models.forecast
   const { players } = data
@@ -39,13 +39,12 @@ export const sections = (loaded: LeagueData, live: Adjustments, now: number): Re
   out.standings = { seasons, teamWeeks }
   out.power = power
   out.analysis = rest
-  const { backtest, behavior, ...hist } = history
+  const { behavior, ...hist } = history
   out.elo = { ...hist, eloRated: models.eloRated }
-  out.backtest = backtest
   out.behavior = behavior
   out.models = { perceived: models.perceived, expectedPast: models.expectedPast, faab: models.faab, momentum: models.momentum }
   out.forecast = f && { ...f, simInput: { ...f.simInput, means: ids.map((t) => [...data.futureWeeks, ...data.playoffWeeks, 100].map((w) => f.simInput.mean(t, w))) } }
-  const stakes = f ? weekStakes(models.forecastInput, f) : null
+  const stakes = f ? weekStakes(f) : null
   out.stakes = stakes
 
   // The build crosses to a worker and back unchanged.
@@ -121,13 +120,12 @@ export const sections = (loaded: LeagueData, live: Adjustments, now: number): Re
   const proj = data.projections ?? data.horizon.find((h) => h.week === week)?.pts ?? {}
   const cv = positionCV(data.weekPoints, data.valueWeeks, players)
   const sigma = f?.sigma ?? models.forecastInput.sigmaFallback
-  const lineups = Object.fromEntries(ids.map((r) => [r, (analysis.needs[r]?.slots.map((s) => s.starter).filter(Boolean) as string[]) ?? []]))
-  const slate = buildSlate({ week, games: data.schedule?.games ?? [], players, matchups: data.matchupsByWeek[week] ?? [], lineups, proj, cv, sigma, totals, stakes, now })
+  const slate = leagueSlate(data, analysis, models, { totals, stakes, now })
   out.slate = slate
   const cvOf = playerCV(analysis.values, players, cv)
-  out.oneGame = slate.matchups.flatMap((m) => [[m.a, m.b, m.pA] as const, [m.b, m.a, 1 - m.pA] as const]).map(([a, b, p]) => {
-    const g = oneGame({ slots: analysis.slots, roster: analysis.teamById[a.rosterId].players, players, proj, cv: cvOf, opp: { mu: b.mu, sd: b.sd }, sigma, p })
-    return g && { me: a.rosterId, ...g, ranges: analysis.teamById[a.rosterId].players.map((id) => [id, g.range(id)]) }
+  out.oneGame = slate.matchups.flatMap((m) => [slate.managers[m.a.rosterId], slate.managers[m.b.rosterId]]).map((m) => {
+    const range = gameRanges(analysis.slots, analysis.teamById[m.rosterId].players, players, proj, cvOf, sigma)
+    return { me: m.rosterId, lean: m.win == null ? null : leanOf(m.win), ranges: analysis.teamById[m.rosterId].players.map((id) => [id, range(id)]) }
   })
 
   // ---- The playoffs ----

@@ -86,7 +86,6 @@ export const anonymise = (d: LeagueData): LeagueData => {
     users,
     me: { ...users.find((u) => u.user_id === d.me.user_id)! },
     rosters: d.rosters.map((r) => ({ ...r, metadata: null })),
-    history: d.history ? { ...d.history, league: clean(d.history.league) } : null,
     warnings: d.warnings.map((w) => w.replace(/"[^"]*"/g, '"…"')),
   }
   return remapIds(out, new Map()) as LeagueData

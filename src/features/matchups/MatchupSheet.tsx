@@ -1,4 +1,5 @@
 import React from 'react'
+import { not } from '@/engine/slate'
 import { lastName } from '@/shared/lib/names'
 import { useFantasy } from '@/shared/store/fantasy'
 import { Benches, Deciders, LineupDuel, decidedBy, useMatchups } from '@/shared/ui/matchup'
@@ -6,7 +7,6 @@ import { PairLead, SheetBody, SheetContent, SheetHeader, SheetSection, useSheet,
 import { CLOSE_GAME } from '@/shared/lib/labels'
 import { AskGm } from '@/features/assistant/AsgmButtons'
 import { MatchupPreview, playoffRoundOf } from './MatchupPreview'
-import { OneGameNote } from './OneGameNote'
 import { useOneGame } from '@/shared/hooks/useOneGame'
 import { usePlayoffs } from '@/shared/hooks/usePlayoffs'
 import { gameStakes } from '@/shared/ui/playoffs/Status'
@@ -83,8 +83,8 @@ const MatchupSheet = ({ week, a, b }: { week: number; a: number; b: number }) =>
           const me = analysis.myRosterId
           const mine = me === a || me === b
           const done = m.kindA === 'final' && m.kindB === 'final'
-          const p = me === a ? m.p : 1 - m.p
-          if (!mine || done || p > 0.85 || p < 0.1) return null
+          const p = me === a ? m.p : not(m.p)
+          if (!mine || done || p == null || p > 0.85 || p < 0.1) return null
           const opp = me === a ? B : A
           const label = `${A?.name ?? '?'} vs ${B?.name ?? '?'}, wk ${week}`
           return (
@@ -104,9 +104,6 @@ const MatchupSheet = ({ week, a, b }: { week: number; a: number; b: number }) =>
             </div>
           )
         })()}
-        {round && one?.lean && (one.opponent === a || one.opponent === b) && one.week === week && (
-          <OneGameNote one={one} name={(id) => data.players[id]?.name ?? id} compact />
-        )}
         {round && <MatchupPreview m={m} me={analysis.myRosterId} />}
         {po.set && (sA || sB) && (
           // What the game is for on each side: the title odds a win carries, a place, or the toilet bowl's last place.
