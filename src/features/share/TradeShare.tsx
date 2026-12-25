@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { tradeValue } from '@/engine/currency'
 import { type Deal } from '@/engine/deal'
 import { formText } from '@/engine/momentum'
 import { sharedUrl } from '@/data/sharedGrades'
@@ -23,12 +22,12 @@ import {
   type ShareOptions,
   type TradeCard,
 } from '@/engine/tradeShare'
-import { useFantasy } from '@/shared/store/fantasy'
+import { useFantasy, useTradeRead } from '@/shared/store/fantasy'
 import { useModal, CHECK, CLOSE, Glyph, Avatar, Button, Segmented, cx, usePhone, HapticSwitch, IconButton } from '@/shared/ds'
 import { DARK, LIGHT, postCard, toBlob, type Palette } from './shareCards'
 import { OG_MAX, copyText, save, usePalette, useStatus } from './shareKit'
 import SwipeSheet, { type SwipeSheetHandle } from '@/shared/ds/SwipeSheet'
-import { useDealRead } from '@/shared/hooks/dealRead'
+import { acceptOf, useDealRead } from '@/shared/hooks/dealRead'
 import { useLeverages, useTradeSides } from '@/features/trades/TradeCard'
 import { cardSources, drawTradeCard, FORMATS, loadCardFonts, loadPictures, renderTradeCard, type CardFormat } from './tradeShareCard'
 import { haptic } from '@/shared/lib/haptics'
@@ -41,9 +40,10 @@ import { feedback } from '@/shared/lib/feedback'
 // (workers/grades/src/trade.ts) whose preview is the wide card and which opens the deal in the app.
 
 /** Everything known about the deal for one recipient: the read, their odds, the slot it fills, value and timing. */
-const useShareFacts = (deal: Deal, audience: Audience): ShareFacts | null => {
-  const { data, analysis, models } = useFantasy('data', 'analysis', 'models')
+export const useShareFacts = (deal: Deal, audience: Audience): ShareFacts | null => {
+  const { data, analysis } = useFantasy('data', 'analysis')
   const read = useDealRead(deal)
+  const tradeRead = useTradeRead()
   const me = analysis.myRosterId
   // Playoff odds come from the trade cards' cache (and are simulated in idle time if not there yet): two teams, you in it.
   const sidesOf = useTradeSides()
@@ -74,11 +74,12 @@ const useShareFacts = (deal: Deal, audience: Audience): ShareFacts | null => {
     const fill = side
       ? cardFill({ slots: analysis.slots, players: data.players, horizon: data.horizon, floor: analysis.horizonReplacement, capacity: analysis.capacity, pts: analysis.horizon.perWeek }, roster, side.sends, side.receives)
       : null
-    const perceived = models.perceived
-    const consensus = side && perceived ? Math.round((tradeValue(side.receives, perceived, analysis.currency, false) - tradeValue(side.sends, perceived, analysis.currency, true)) * 100) / 100 : null
+    // The trade card's "They get, to experts", so the two never give two figures for one deal.
+    const ask = rid != null ? acceptOf(read, me ?? -1, tradeRead).accept[rid]?.perceivedAsk : null
+    const consensus = ask == null ? null : -ask
     const leverage = rid != null && rid === partner ? (lev === undefined ? undefined : lev ? { playoffs: lev.partner.playoffs, title: lev.partner.title, after: lev.after.partner.playoffs } : null) : null
     return { deal, read, leverage, mine: me != null && deal.teams.includes(me), fill, consensus, form }
-  }, [read, audience, analysis, data, models.perceived, lev, partner, deal, form, me])
+  }, [read, audience, analysis, data, tradeRead, lev, partner, deal, form, me])
 }
 
 // ---- Small controls ----
