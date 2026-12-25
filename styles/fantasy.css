@@ -2622,23 +2622,6 @@ html[data-asgm-dock] {
 .ff .asgm-step .asgm-detail:not(:empty) {
   animation: ff-fade-in var(--ff-dur-quick) var(--ff-ease-out);
 }
-/* The steps open and fold on a reveal: the rows' height eases to and from nothing (grid rows, so no height is
-   measured). Folded, they are hidden too, from the keyboard and screen readers, once the fold has closed. */
-.ff .asgm-fold {
-  display: grid;
-  grid-template-rows: 1fr;
-  transition: grid-template-rows var(--ff-dur-reveal) var(--ff-ease-out), visibility 0s;
-}
-.ff .asgm-fold[data-open='false'] {
-  grid-template-rows: 0fr;
-  visibility: hidden;
-  transition: grid-template-rows var(--ff-dur-reveal) var(--ff-ease-out), visibility 0s var(--ff-dur-reveal);
-}
-.ff .asgm-fold > * {
-  min-height: 0;
-  overflow: hidden;
-}
-
 /* A card: a small table inside a hairline (AsgmCards), compact until its "All …" opens it. It lays out by its own
    width: wide, a row's note sits between the name and the figure; narrow (a phone, a 320px window), the note goes
    under the name and an odds row drops its bar, so a name is never cut to make room for decoration. */
@@ -2706,9 +2689,7 @@ html[data-asgm-dock] {
   .ff :is(.asgm-press, .asgm-suggest .asgm-chev) {
     transition-property: background-color, color, box-shadow;
   }
-  .ff .asgm-suggest .asgm-chev,
-  .ff .asgm-fold,
-  .ff .asgm-fold[data-open='false'] {
+  .ff .asgm-suggest .asgm-chev {
     transition: none;
   }
   .ff .asgm-press:not(:disabled):not([aria-disabled='true']):active {

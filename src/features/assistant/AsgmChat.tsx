@@ -193,7 +193,7 @@ const WorkLog = ({ m, live, fresh }: { m: Gm; live: boolean; fresh: boolean }) =
         {/* The clock, only while it works. Muted on the live wash, where it keeps 4.5:1. */}
         {live && <span className="num ms-auto shrink-0 text-ff-muted">{clock(elapsed)}</span>}
       </button>
-      <div className="asgm-fold" data-open={open}>
+      <div className={cx('ff-reveal-y', open && 'is-open')}>
         <div>
           <ol id={id} className="pb-1.5" aria-label="Steps">
             {steps.map((s) => (
