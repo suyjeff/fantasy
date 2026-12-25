@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 // Whether sheets run under Safari's toolbar decides how the page is held; the rest of deviceFit is not needed here.

@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 // The haptics vocabulary over a stand-in for the library: what plays, when, and what stays silent.
