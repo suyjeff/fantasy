@@ -343,7 +343,8 @@ export const getEspnLeague = (leagueId: string, season: string, scope?: CacheSco
 /** One week's lineups with each player's points, plus that week's moves. A finished week never changes. */
 export const getEspnWeek = (leagueId: string, season: string, week: number, isPast: boolean, scope?: CacheScope | null) =>
   cached(
-    `espn:week:${leagueId}:${season}:${week}`,
+    // A finished week has its own key: a copy fetched mid-game never stands in for the result.
+    `espn:week:${leagueId}:${season}:${week}${isPast ? ':final' : ''}`,
     isPast ? 24 * HOUR : 5 * MINUTE,
     async () =>
       trimEspnWeek(

@@ -324,9 +324,14 @@ export const getRosters = (leagueId: string, scope?: Scope) =>
 export const getLeagueUsers = (leagueId: string, scope?: Scope) =>
   cachedGet<SleeperUser[]>(`/league/${leagueId}/users`, 30 * MINUTE, { scope })
 
+/** A finished week keeps for a day, under its own key: a copy fetched mid-game never stands in for the result. */
+const finalKey = (key: string, final: boolean) => (final ? `${key}:final` : key)
+
 /** Past weeks are immutable so they cache for a day; the live week refreshes often. */
-export const getMatchups = (leagueId: string, week: number, isPast: boolean, scope?: Scope) =>
-  cachedGet<SleeperMatchup[]>(`/league/${leagueId}/matchups/${week}`, isPast ? 24 * HOUR : 5 * MINUTE, { scope })
+export const getMatchups = (leagueId: string, week: number, isPast: boolean, scope?: Scope) => {
+  const path = `/league/${leagueId}/matchups/${week}`
+  return cachedGet<SleeperMatchup[]>(path, isPast ? 24 * HOUR : 5 * MINUTE, { key: finalKey(BASE + path, isPast), scope })
+}
 
 /**
  * The week's matchups read again while its games are on: points move each play, so memory only, and kept for less
@@ -339,8 +344,10 @@ export const getLiveMatchups = (leagueId: string, week: number) =>
  * The league's playoff brackets. Sleeper fills them in as the playoffs go (and lays out the field from the standings
  * before), so they are read fresh while the league plays and kept a day once it is over.
  */
-export const getBracket = (leagueId: string, side: 'winners' | 'losers', done: boolean, scope?: Scope) =>
-  cachedGet<SleeperBracketGame[]>(`/league/${leagueId}/${side}_bracket`, done ? 24 * HOUR : 5 * MINUTE, { scope })
+export const getBracket = (leagueId: string, side: 'winners' | 'losers', done: boolean, scope?: Scope) => {
+  const path = `/league/${leagueId}/${side}_bracket`
+  return cachedGet<SleeperBracketGame[]>(path, done ? 24 * HOUR : 5 * MINUTE, { key: finalKey(BASE + path, done), scope })
+}
 
 export const getTrendingAdds = (lookbackHours = 24, limit = 50, scope?: Scope) =>
   cachedGet<TrendingEntry[]>(`/players/nfl/trending/add?lookback_hours=${lookbackHours}&limit=${limit}`, HOUR, { scope })
@@ -548,7 +555,7 @@ export const getTransactions = (leagueId: string, week: number, isPast: boolean,
   cachedGet<RawTransaction[], SleeperTransaction[]>(`/league/${leagueId}/transactions/${week}`, isPast ? 24 * HOUR : 10 * MINUTE, {
     scope,
     // v2: keeps FAAB bids and FAAB moved in trades. v3: keeps when each went through.
-    key: `tx3:${leagueId}:${week}`,
+    key: finalKey(`tx3:${leagueId}:${week}`, isPast),
     transform: (raw) =>
       (Array.isArray(raw) ? raw : []).map((t) => ({
         type: t.type,

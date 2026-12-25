@@ -39,6 +39,32 @@ describe('the API cache', () => {
     expect(calls).toHaveLength(2)
   })
 
+  it.each([
+    ['matchups', (past: boolean) => mod.getMatchups('L', 14, past)],
+    ['transactions', (past: boolean) => mod.getTransactions('L', 14, past)],
+    ['a bracket', (past: boolean) => mod.getBracket('L', 'winners', past)],
+    ['an ESPN week', async (past: boolean) => (await import('../espn')).getEspnWeek('1', '2026', 14, past)],
+  ])('reads %s again once the week is final, however new the mid-game copy', async (_, get) => {
+    vi.stubGlobal('fetch', async (url: string) => {
+      calls.push(url)
+      return { ok: true, headers: new Headers({ 'content-type': 'application/json' }), text: async () => JSON.stringify(body), json: async () => body }
+    })
+    body = [{ roster_id: 1, matchup_id: 1, points: 61.2 }]
+    await get(false)
+    await get(true)
+    await get(true)
+    expect(calls).toHaveLength(2)
+  })
+
+  it('serves the final score, not the points of a copy fetched mid-game', async () => {
+    vi.setSystemTime(new Date('2026-12-15T02:30:00Z'))
+    body = [{ roster_id: 1, matchup_id: 1, points: 61.2 }]
+    expect((await mod.getMatchups('L', 14, false))[0].points).toBe(61.2)
+    body = [{ roster_id: 1, matchup_id: 1, points: 118.4 }]
+    vi.setSystemTime(new Date('2026-12-15T14:00:00Z'))
+    expect((await mod.getMatchups('L', 14, true))[0].points).toBe(118.4)
+  })
+
   it("flags a change on the reading scope only when a response's fingerprint moves", async () => {
     const first = scope()
     await mod.getState(first)
