@@ -95,6 +95,20 @@ export type Analysis = {
 export const teamDisplayName = (user: SleeperUser | undefined, rosterId: number) =>
   user?.metadata?.team_name?.trim() || user?.display_name || `Team ${rosterId}`
 
+/**
+ * Our expectation per game put back on Sleeper's scale, for comparing with what Sleeper said before a past game: without
+ * it, our correction for his age or rank would read as his outlook having changed.
+ */
+const onSleepersScale = (perActive: Record<string, number>, { sleeperByWeek, projectionsByWeek }: LeagueData) => {
+  const total = (byWeek: Record<number, Record<string, number>>, id: string) => Object.values(byWeek).reduce((a, pts) => a + (pts[id] ?? 0), 0)
+  return Object.fromEntries(
+    Object.entries(perActive).map(([id, x]) => {
+      const ours = total(projectionsByWeek, id)
+      return [id, ours > 0 ? (x * total(sleeperByWeek, id)) / ours : x]
+    }),
+  )
+}
+
 export const analyze = (data: LeagueData, model: ModelConfig, weights: PowerWeights): Analysis => {
   const { league, rosters, users, players, weekPoints, valueWeeks, regularWeeks, futureWeeks, matchupsByWeek } = data
   const slots = startingSlots(league.roster_positions ?? [])
@@ -170,7 +184,7 @@ export const analyze = (data: LeagueData, model: ModelConfig, weights: PowerWeig
     weeks: regularWeeks,
     weekPoints,
     projections: data.pastProjections,
-    forward: horizon.perActive,
+    forward: onSleepersScale(horizon.perActive, data),
     context: data.context,
     usage: data.usage,
     // Only this season's own games say anything about how a player is being priced this week.

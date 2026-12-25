@@ -119,10 +119,10 @@ const weeksText = (ws: number[]) => (ws.length ? (ws.length > 2 && ws[ws.length 
 const MY = (lg: AsgmLeague) => (lg.myRosterId != null ? lg.myRosterId : fail('this league has no team of yours loaded; name a team'))
 const noHorizon = (lg: AsgmLeague) => (!lg.data.horizon.length ? fail('the app has no projections for the weeks ahead right now (season over or the feed is down)') : null)
 
-/** Projection used for lineup calls in a week: Sleeper's, else the model's expectation when Sleeper has none. */
+/** Projection used for lineup calls in a week, else the model's expectation when there is none. */
 export const weekPts = (lg: AsgmLeague, week: number) => {
-  const hasSleeper = (lg.data.projectionWeek === week && !!lg.data.projections) || !!lg.data.projectionsByWeek[week]
-  return (id: string) => (hasSleeper ? projOf(lg, id, week) : (expOf(lg, id, week) ?? 0))
+  const projected = (lg.data.projectionWeek === week && !!lg.data.projections) || !!lg.data.projectionsByWeek[week]
+  return (id: string) => (projected ? projOf(lg, id, week) : (expOf(lg, id, week) ?? 0))
 }
 
 /**
@@ -1174,7 +1174,7 @@ const matchupTool: ToolDef = {
     const { opp, A, B, pWin, from } = m
     const pts = weekPts(lg, week)
     const out: string[] = []
-    out.push(`Week ${week}: ${teamName(lg, rid)} ${r1(A.total)} vs ${teamName(lg, opp)} ${r1(B.total)} (best lineups, Sleeper projections). ${teamName(lg, rid)} wins ${odds(pWin)}${from ? ` (${from})` : ''}.`)
+    out.push(`Week ${week}: ${teamName(lg, rid)} ${r1(A.total)} vs ${teamName(lg, opp)} ${r1(B.total)} (best lineups, projected). ${teamName(lg, rid)} wins ${odds(pWin)}${from ? ` (${from})` : ''}.`)
     for (const s of [A, B]) {
       out.push(`${teamName(lg, s.r)} starters:`)
       for (const id of s.ids) out.push(`- ${playerWeekLine(lg, id, week)}`)

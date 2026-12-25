@@ -40,7 +40,7 @@ it('count in Start/Sit, on the player and the call, against the same opponent', 
   expect(base.reads).toEqual([])
   expect(yours.reads).toEqual([{ id: a, pct: -0.5 }])
   expect(yours.players[a].exp).toBeCloseTo(base.players[a].exp / 2, 10)
-  expect(yours.players[a].proj).toBe(base.players[a].proj)
+  expect(yours.players[a].sleeper).toBe(base.players[a].sleeper)
   expect(yours.players[a].model).toBe(base.players[a].exp)
   expect(yours.players[b].exp).toBe(base.players[b].exp)
   expect(yours.pNow!).toBeLessThan(base.pNow!)

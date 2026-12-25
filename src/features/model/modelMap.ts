@@ -18,6 +18,7 @@ export const NODES = [
   { id: 'ecr', col: 0, label: 'FantasyPros ECR', tab: 'data', note: 'Expert consensus via the DynastyProcess mirror.' },
   { id: 'last', col: 0, label: 'Last season', note: 'The same league a year ago: its results, trades and winning bids.' },
   { id: 'tx', col: 0, label: 'Transactions', tab: 'behavior', note: 'Waivers, pickups, drops and trades this season.' },
+  { id: 'projected', col: 1, label: 'Corrected projection', note: 'Sleeper’s number moved toward what his team is expected to score and where experts rank him; in later weeks, by age and rest-of-season rank.' },
   { id: 'avail', col: 1, label: 'Availability + roles', tab: 'availability', note: 'P(play) per week, off his record and the injury report; absent players’ work moves to teammates.' },
   { id: 'war', col: 2, label: 'WAR (to date)', tab: 'value', note: 'Points above replacement converted to wins.' },
   { id: 'horizon', col: 2, label: 'Horizon', tab: 'value', note: 'Expected points per player per week ahead.' },
@@ -51,7 +52,8 @@ type Edge = readonly [from: NodeId, to: NodeId]
 
 /** What each part reads. */
 const READS: Partial<Record<NodeId, readonly NodeId[]>> = {
-  avail: ['proj', 'lines', 'schedule', 'history', 'results'],
+  projected: ['proj', 'schedule', 'ecr'],
+  avail: ['projected', 'lines', 'schedule', 'history', 'results'],
   horizon: ['avail'],
   market: ['horizon'],
   lineup: ['horizon', 'market'],
@@ -68,7 +70,7 @@ const READS: Partial<Record<NodeId, readonly NodeId[]>> = {
   trades: ['lineup', 'prices', 'perceived', 'momentum'],
   yes: ['trades', 'perceived', 'behavior', 'momentum', 'faab', 'grades'],
   cards: ['trades', 'yes', 'sim', 'nudges'],
-  gameday: ['proj', 'live', 'schedule', 'sim'],
+  gameday: ['projected', 'live', 'schedule', 'sim'],
   startsit: ['horizon', 'gameday', 'nudges'],
   power: ['rating', 'elo', 'composite'],
   waivers: ['lineup', 'market', 'faab', 'schedule', 'lines', 'results'],

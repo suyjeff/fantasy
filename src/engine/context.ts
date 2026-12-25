@@ -318,6 +318,12 @@ export const playRisk = (c: Pick<PlayerContext, 'play' | 'usual'> | undefined): 
 
 type AdjustInput = {
   horizon: Horizon
+  /**
+   * The same weeks as Sleeper has them, for anything that compares one of his weeks with another: whether a tag is already
+   * in the number, a spot covered for a few weeks, how the playoff opponents look. Our correction differs by week, so it
+   * would read as news. Left out, `horizon` itself.
+   */
+  sleeper?: Horizon
   players: PlayerMap
   availability: Record<string, Availability>
   schedule: Schedule | null
@@ -340,7 +346,7 @@ type Group = { team: string; pos: string; ids: string[] }
  * already moved that work to whoever inherits it.
  */
 export const adjustHorizon = (input: AdjustInput): { horizon: Horizon; context: Record<string, PlayerContext> } => {
-  const { horizon, players, availability, schedule, usage } = input
+  const { horizon, players, availability, schedule, usage, sleeper = horizon } = input
   const started = new Set(input.clock?.started)
   const reported = new Set(input.clock?.reported)
   if (!horizon.length) return { horizon: [], context: {} }
@@ -349,7 +355,7 @@ export const adjustHorizon = (input: AdjustInput): { horizon: Horizon; context: 
   // Normal level: a player's typical projection in weeks he is projected to play.
   const normal: Record<string, number> = {}
   const nonzero: Record<string, number[]> = {}
-  for (const w of horizon) for (const id of Object.keys(w.pts)) if (w.pts[id] > 0) (nonzero[id] ??= []).push(w.pts[id])
+  for (const w of sleeper) for (const id of Object.keys(w.pts)) if (w.pts[id] > 0) (nonzero[id] ??= []).push(w.pts[id])
   for (const id of Object.keys(nonzero)) normal[id] = median(nonzero[id])!
 
   // Skill-position groups per NFL team, including backups with no projection —
@@ -408,7 +414,7 @@ export const adjustHorizon = (input: AdjustInput): { horizon: Horizon; context: 
       const listed = wi === 0 ? statusPlay(status, p.pos, reported.has(p.team ?? '')) : undefined
       // Once his game has started a tag says he was hurt in it, not that he sat out.
       if (on) play = 1
-      else if (listed !== undefined && (listed === 0 || raw >= 0.8 * (normal[id] ?? raw))) {
+      else if (listed !== undefined && (listed === 0 || (sleeper[0].pts[id] ?? 0) >= 0.8 * (normal[id] ?? 0))) {
         play = listed
         statusNote[id] = { kind: 'status', status, week: w.week, play }
       } else {
@@ -495,7 +501,7 @@ export const adjustHorizon = (input: AdjustInput): { horizon: Horizon; context: 
 
     // Absences Sleeper already modelled: when he is due back, and who is
     // covering for him until then.
-    const playWeeks = horizon.filter((w) => !schedule || schedule.opp[p.team ?? '']?.[w.week])
+    const playWeeks = sleeper.filter((w) => !schedule || schedule.opp[p.team ?? '']?.[w.week])
     const firstOn = playWeeks.find((w) => (w.pts[id] ?? 0) > 0)
     if (normal[id] && playWeeks.length && (playWeeks[0].pts[id] ?? 0) <= 0) {
       notes.push({ kind: 'returns', week: firstOn ? firstOn.week : null })
@@ -521,7 +527,7 @@ export const adjustHorizon = (input: AdjustInput): { horizon: Horizon; context: 
       notes.push({ kind: 'usage', prior: u.priorOpps, last: u.lastOpps, lastSnaps: u.lastSnaps, carryover: ROLE_CARRYOVER[p.pos] ?? 0.3, injury: p.injury })
     }
     if (input.playoffStart != null && normal[id]) {
-      const po = horizon.filter((w) => w.week >= input.playoffStart! && (w.pts[id] ?? 0) > 0)
+      const po = sleeper.filter((w) => w.week >= input.playoffStart! && (w.pts[id] ?? 0) > 0)
       if (po.length) {
         const vs = po.reduce((a, w) => a + w.pts[id] / normal[id], 0) / po.length - 1
         if (Math.abs(vs) >= 0.06) notes.push({ kind: 'playoffs', weeks: po.map((w) => w.week), vsNormal: round2(vs) })

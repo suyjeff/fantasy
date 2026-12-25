@@ -67,8 +67,8 @@ type GameState = 'pre' | 'live' | 'final'
 export type PlayerRead = {
   id: string
   player: TrimmedPlayer
-  /** Sleeper's projection for the week, the model's expectation, and that with your own read counted: the call's figure. */
-  proj: number
+  /** Sleeper's own projection for the week, the model's expectation, and that with your own read counted: the call's figure. */
+  sleeper: number
   model: number
   exp: number
   /** Your own read on him this week (0.75 for −25%); 1 with none. */
@@ -278,7 +278,7 @@ const playerRead = (env: Env, id: string): PlayerRead | null => {
   return {
     id,
     player: p,
-    proj: env.proj[id] ?? 0,
+    sleeper: data.sleeperByWeek[week]?.[id] ?? 0,
     model: env.modelOf(id).mean,
     exp: outlook.mean,
     read: state === 'final' || !outlook.mean ? 1 : env.readOf(id),

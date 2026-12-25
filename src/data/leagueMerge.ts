@@ -108,7 +108,7 @@ export const mergeLeague = (drawn: LeagueData, fresh: LeagueData): Merged => {
       // take from it, whose game has started, is the league's `clock`.
       out[k] = isModel ? bs : { ...as, games: bs.games }
       mark(k, isModel)
-    } else if (a && b && typeof a === 'object' && typeof b === 'object' && !Array.isArray(a) && ['weekPoints', 'projectionsByWeek', 'pastProjections', 'availability', 'usage', 'context'].includes(k)) {
+    } else if (a && b && typeof a === 'object' && typeof b === 'object' && !Array.isArray(a) && ['weekPoints', 'projectionsByWeek', 'sleeperByWeek', 'pastProjections', 'availability', 'usage', 'context'].includes(k)) {
       // Tables by week or by player: each unchanged entry keeps its identity.
       const ao = a as Record<string, unknown>
       const bo = b as Record<string, unknown>

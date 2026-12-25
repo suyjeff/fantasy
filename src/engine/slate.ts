@@ -317,7 +317,7 @@ export const buildSlate = (input: SlateInput): Slate => {
   return { week: input.week, games: outGames, matchups, managers, byId, teamState }
 }
 
-/** A week's projections: Sleeper's, in league scoring (the model's horizon only if Sleeper has none for the week). */
+/** A week's projections in league scoring (the model's horizon only if there are none for the week). */
 export const projectionsFor = (data: LeagueData, week: number): Record<string, number> =>
   data.projectionsByWeek[week] ?? data.horizon.find((h) => h.week === week)?.pts ?? {}
 
