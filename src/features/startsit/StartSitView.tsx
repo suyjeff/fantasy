@@ -146,15 +146,17 @@ const AddSlot = ({ onAdd, label, hint, compact, wide, quiet }: { onAdd: () => vo
 )
 
 /** A combo's set: its two players, its total, and a slot for whoever is missing. */
-const SetCard = ({ name, ids, read, option, slot, pick, lead, onAdd, onRemove }: { name: string; ids: string[]; read: Read; option: OptionRead | undefined; slot: string; pick: boolean; /** Its first empty slot is the page's next one to fill. */ lead: boolean; onAdd: (index: number) => void; onRemove: (id: string) => void }) => {
+const SetCard = ({ name, ids, read, option, slot, lead, onAdd, onRemove }: { name: string; ids: string[]; read: Read; option: OptionRead | undefined; slot: string; /** Its first empty slot is the page's next one to fill. */ lead: boolean; onAdd: (index: number) => void; onRemove: (id: string) => void }) => {
   const { openPlayer } = useFantasy('openPlayer')
+  const v = read.verdict
+  const pick = !read.problem && v?.pick === option?.key && v?.strength !== 'toss-up'
   return (
     <article className={cx('flex min-w-0 flex-col border bg-ff-panel', pick ? 'border-ff-accent/60 shadow-[inset_0_2px_0_rgb(var(--ff-accent))]' : 'border-ff-line')}>
       <header className="flex h-8 items-center justify-between gap-2 border-b border-ff-line px-3">
         <span className="flex items-center gap-2">
           <Dot slot={slot} />
           <span className="ff-label text-ff-text2">{name}</span>
-          {pick && <span className="bg-ff-accent px-1.5 font-mono text-10 font-semibold uppercase leading-18 text-ff-panel">Start</span>}
+          {pick && <span className="bg-ff-accent px-1.5 font-mono text-10 font-semibold uppercase leading-18 text-ff-panel">{v?.close ? 'Lean' : 'Start'}</span>}
         </span>
         {option && ids.length === SET_SIZE && (
           <span className="num text-13 font-medium text-ff-text">
@@ -754,14 +756,14 @@ const StartSitView = ({ sub, onSub }: { sub: string | null; onSub: PageChange })
 
         <TabSection id="combos" active={mode === 'combos'}>
           <section aria-label="Sets" className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] sm:items-center sm:gap-3">
-            <SetCard name="Set A" lead={(sets[0]?.length ?? 0) < SET_SIZE} ids={sets[0] ?? []} read={read} option={read.options[0]} slot="s1" pick={!read.problem && read.verdict?.pick === read.options[0]?.key && read.verdict?.strength !== 'toss-up'} onAdd={(i) => setTarget({ mode: 'combos', set: 0, index: i })} onRemove={(id) => remove(id, 0)} />
+            <SetCard name="Set A" lead={(sets[0]?.length ?? 0) < SET_SIZE} ids={sets[0] ?? []} read={read} option={read.options[0]} slot="s1" onAdd={(i) => setTarget({ mode: 'combos', set: 0, index: i })} onRemove={(id) => remove(id, 0)} />
             <div className="flex items-center justify-center gap-2 sm:flex-col">
               <span className="font-mono text-10.5 text-ff-muted">vs</span>
               <IconButton size="sm" label="Swap the two sets" onClick={flipSets}>
                 <TradeIcon size={14} />
               </IconButton>
             </div>
-            <SetCard name="Set B" lead={(sets[0]?.length ?? 0) >= SET_SIZE} ids={sets[1] ?? []} read={read} option={read.options[1]} slot="s2" pick={!read.problem && read.verdict?.pick === read.options[1]?.key && read.verdict?.strength !== 'toss-up'} onAdd={(i) => setTarget({ mode: 'combos', set: 1, index: i })} onRemove={(id) => remove(id, 1)} />
+            <SetCard name="Set B" lead={(sets[0]?.length ?? 0) >= SET_SIZE} ids={sets[1] ?? []} read={read} option={read.options[1]} slot="s2" onAdd={(i) => setTarget({ mode: 'combos', set: 1, index: i })} onRemove={(id) => remove(id, 1)} />
           </section>
           {read.problem && !empty && <p className="font-mono text-11 text-ff-muted">{read.problem}.</p>}
         </TabSection>

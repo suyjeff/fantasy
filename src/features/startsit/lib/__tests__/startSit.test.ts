@@ -259,11 +259,11 @@ describe('the call', () => {
   const draws = simulate([O('a', 15), O('b', 14.4), O('c', 9)], 6000)
   const opt = (key: string, m: number, win: number | null = null) => ({ key, draws: draws[key], mean: m, win })
 
-  it('grades how sure a call is from the head-to-head share', () => {
-    expect(strengthOf(0.52)).toBe('toss-up')
-    expect(strengthOf(0.58)).toBe('lean')
-    expect(strengthOf(CLOSE_P)).toBe('start')
-    expect(strengthOf(0.8)).toBe('easy')
+  it('grades how sure a call is from the head-to-head share and whether it is close', () => {
+    expect(strengthOf(0.52, true)).toBe('toss-up')
+    expect(strengthOf(0.58, true)).toBe('lean')
+    expect(strengthOf(CLOSE_P, false)).toBe('start')
+    expect(strengthOf(0.8, false)).toBe('easy')
   })
   it('calls it close under 60%, or under 65% when the odds barely move', () => {
     expect(isClose(0.57, null)).toBe(true)
@@ -285,6 +285,13 @@ describe('the call', () => {
     expect(v.next).toBe('b')
     expect(v.close).toBe(true)
     expect(v.dMean).toBeCloseTo(0.6)
+  })
+  it('leans, never more, when neither choice changes your week', () => {
+    const ahead = Float64Array.from({ length: 100 }, (_, i) => (i < 63 ? 12 : 8))
+    const flat = new Float64Array(100).fill(10)
+    const v = decide([{ key: 'a', draws: ahead, mean: 10.5, win: 0.5 }, { key: 'b', draws: flat, mean: 10, win: 0.496 }])!
+    expect(v.close).toBe(true)
+    expect(v.strength).toBe('lean')
   })
   it('lets your win odds overrule the points when they disagree by enough', () => {
     const v = decide([opt('a', 15, 0.4), opt('b', 14.4, 0.42)])!

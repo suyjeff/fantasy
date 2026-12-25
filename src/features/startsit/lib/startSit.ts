@@ -382,8 +382,8 @@ export const eligibleSlots = (slots: Slot[], fpos: string[]) => [...new Set(slot
 
 export type Strength = 'toss-up' | 'lean' | 'start' | 'easy'
 
-/** How sure a call is, from how often the pick outscores the next best: a coin flip, a lean, a start, an easy one. */
-export const strengthOf = (pBeat: number): Strength => (pBeat < 0.55 ? 'toss-up' : pBeat < CLOSE_P ? 'lean' : pBeat < EASY_P ? 'start' : 'easy')
+/** How sure a call is, from how often the pick outscores the next best; a close one is a lean at most. */
+export const strengthOf = (pBeat: number, close: boolean): Strength => (pBeat < 0.55 ? 'toss-up' : close ? 'lean' : pBeat < EASY_P ? 'start' : 'easy')
 
 /** Under this share of weeks won head to head, the call is close; from this one up, an easy one. About a point and a
  *  half, two and a half, and five and a half between two receivers. */
@@ -452,6 +452,7 @@ export const decide = (options: Option[], pNow: number | null = null): Verdict |
   const next = [...rest].sort((a, b) => (basis === 'odds' ? (b.win ?? 0) - (a.win ?? 0) : 0) || b.mean - a.mean || byKey(a, b))[0]
   const pBeat = beats(pick.draws, next.draws)
   const dWin = withOdds ? (pick.win ?? 0) - (next.win ?? 0) : null
+  const close = isClose(pBeat, dWin)
   const lean: Verdict['lean'] = basis === 'odds' ? ((pNow ?? pick.win ?? 0.5) < 0.5 ? 'ceiling' : 'floor') : null
   return {
     pick: pick.key,
@@ -459,8 +460,8 @@ export const decide = (options: Option[], pNow: number | null = null): Verdict |
     pBeat,
     dMean: pick.mean - next.mean,
     dWin,
-    strength: strengthOf(pBeat),
-    close: isClose(pBeat, dWin),
+    strength: strengthOf(pBeat, close),
+    close,
     basis,
     lean,
   }
