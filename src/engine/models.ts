@@ -11,7 +11,6 @@ import { faabState, type Faab } from './faab'
 import { teamMoods, type Momentum } from './momentum'
 import { buildTeamWeeks, hasMedianGame } from './power'
 import type { LeagueData } from '@/data/useLeagueData'
-import { isPatch, modelKey } from '@/data/leagueMerge'
 import { mean } from '@/shared/lib/num'
 
 export type Models = {
@@ -92,26 +91,7 @@ const forecastInputFor = (data: LeagueData, analysis: Analysis, elo: Record<numb
  * weeks ahead, so the page builds them from the league as loaded and keeps
  * them when you nudge a player's projection.
  */
-// By model key (src/data/leagueMerge) and the analysis built on it: a patch of a league reads what was built for the league it
-// patches.
-const histories = new WeakMap<LeagueData, WeakMap<Analysis, HistoryModels>>()
-const modelsBuilt = new WeakMap<LeagueData, WeakMap<Analysis, WeakMap<HistoryModels, Models>>>()
-const memo = <K extends object, V>(m: WeakMap<K, V>, k: K, make: () => V) => {
-  let v = m.get(k)
-  if (v === undefined) m.set(k, (v = make()))
-  return v
-}
-
 export const buildHistory = (data: LeagueData, analysis: Analysis): HistoryModels => {
-  const byAnalysis = memo(histories, modelKey(data), () => new WeakMap<Analysis, HistoryModels>())
-  const hit = isPatch(data) ? byAnalysis.get(analysis) : undefined
-  if (hit) return hit
-  const out = buildHistoryNow(data, analysis)
-  byAnalysis.set(analysis, out)
-  return out
-}
-
-const buildHistoryNow = (data: LeagueData, analysis: Analysis): HistoryModels => {
   const ids = analysis.teams.map((t) => t.rosterId)
   const marginSd = analysis.sigma * Math.SQRT2
 
@@ -143,15 +123,6 @@ const buildHistoryNow = (data: LeagueData, analysis: Analysis): HistoryModels =>
 
 /** The forward-looking parts: ratings, the season simulation, past expectations and consensus prices. */
 export const buildModels = (data: LeagueData, analysis: Analysis, history: HistoryModels = buildHistory(data, analysis)): Models => {
-  const byHistory = memo(memo(modelsBuilt, modelKey(data), () => new WeakMap<Analysis, WeakMap<HistoryModels, Models>>()), analysis, () => new WeakMap<HistoryModels, Models>())
-  const hit = isPatch(data) ? byHistory.get(history) : undefined
-  if (hit) return hit
-  const out = buildModelsNow(data, analysis, history)
-  byHistory.set(history, out)
-  return out
-}
-
-const buildModelsNow = (data: LeagueData, analysis: Analysis, history: HistoryModels): Models => {
   const { past } = history
   // Elo read today: each lineup ahead credited against the league's average one. It moves with your projection
   // nudges, so it is built here, not with the history.

@@ -1,7 +1,7 @@
 // Everything the app computes from a league, by section, called the way the pages call it.
 import { acceptRead } from '@/engine/behavior'
 import { projectBracket } from '@/engine/bracket'
-import { build, pack, unpack } from '@/engine/engine'
+import { createBuilder, pack, unpack } from '@/engine/engine'
 import { suggestBid } from '@/engine/faab'
 import { tradeLeverage, weekStakes } from '@/engine/forecast'
 import { dropCandidates, findMoves } from '@/engine/moves'
@@ -23,7 +23,7 @@ import { canon } from './canon'
 
 export const sections = (loaded: LeagueData, live: Adjustments, now: number): Record<string, unknown> => {
   const out: Record<string, unknown> = {}
-  const { data, core: analysis, history, models } = build(loaded, live, DEFAULT_MODEL)
+  const { data, core: analysis, history, models } = createBuilder()(loaded, live, DEFAULT_MODEL)
   const me = analysis.myRosterId!
   const f = models.forecast
   const { players } = data

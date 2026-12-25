@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { analyze } from '../analysis'
-import { build, pack } from '../engine'
+import { createBuilder, pack } from '../engine'
 import { digest, inputsOf, leagueDigest } from '../engineCache'
 import type { EngineIn, EngineOut } from '../engineClient'
 import { leverageSteps, tradeLeverage, weekStakes } from '../forecast'
@@ -24,7 +24,7 @@ const drain = <T>(g: Generator<unknown, T>): T => {
   }
 }
 const data = fixtureData()
-const built = build(data, {}, DEFAULT_MODEL)
+const built = createBuilder()(data, {}, DEFAULT_MODEL)
 const f = built.models.forecast!
 const config = { ...DEFAULT_TRADE_CONFIG, ...SUGGESTED_TRADE_CONFIG }
 const [me, them] = built.core.teams

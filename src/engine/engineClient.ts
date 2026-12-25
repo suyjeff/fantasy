@@ -11,7 +11,7 @@
 // worker, or a build made here, it answers null and the page works it out itself.
 
 import type { Adjustments } from './adjust'
-import { build, unpack, type Built, type Packed } from './engine'
+import { createBuilder, unpack, type Built, type Packed } from './engine'
 import { cachedBuild, cachedPart, inputsOf } from './engineCache'
 import type { Leverage, TradeSides } from './forecast'
 import type { SeasonRead } from './seasonBank'
@@ -45,13 +45,10 @@ export type EngineOut =
       packed: Packed
       /** What the build is kept under between visits (src/engine/engineCache), when it is. */
       kept: string | null
-      /** The worker's time on it, ms: keying it, looking for it in the cache, building it (0 for a kept one), packing it. */
-      ms: { key: number; cache: number; build: number; pack: number }
     }
-  | { type: 'error'; id: number; message: string }
+  | { type: 'error'; id: number }
   /** An ask's answer and the time it took, ms; no value when it could not be worked out there. */
   | { type: 'answer'; id: number; value: unknown; ms: number }
-  | { type: 'stat'; what: string; ms: number }
   /** Still building: sent as a build starts and between its parts. */
   | { type: 'alive' }
 
@@ -80,14 +77,6 @@ const SILENCE_MS = 15000
 const MAX_STALLS = 2
 
 const now = () => performance.now()
-/** A timing for DevTools' performance panel (and the audits, which read them back). */
-const note = (what: string, ms: number) => {
-  try {
-    performance.measure(`engine ${what}`, { start: now() - ms, duration: ms })
-  } catch {
-    // No user timing: nothing to note.
-  }
-}
 
 let worker: Worker | null = null
 /** The worker could not be made or has failed: every build runs on the main thread from here on. */
@@ -116,12 +105,13 @@ let watch: ReturnType<typeof setInterval> | null = null
 let silent = 0
 let lastTick = 0
 
+const buildHere = createBuilder()
 /** On the main thread, in a task of its own so whatever asked for it has painted first. */
 const runHere = (job: Job) => {
   setTimeout(() => {
     if (job.cancelled) return job.resolve(null)
     try {
-      const { core, history, models } = build(job.loaded, job.live, job.model)
+      const { core, history, models } = buildHere(job.loaded, job.live, job.model)
       job.resolve({ core, history, models })
     } catch (e) {
       job.reject(e)
@@ -181,12 +171,9 @@ const land = (job: Job, packed: Packed, kept: string | null) => {
 }
 
 const onMessage = (e: MessageEvent<EngineOut>) => {
-  const t0 = now()
   const msg = e.data
-  const read = now() - t0
   heard()
   if (msg.type === 'alive') return
-  if (msg.type === 'stat') return note(msg.what, msg.ms)
   if (msg.type === 'answer') {
     const answer = asks.get(msg.id)
     asks.delete(msg.id)
@@ -200,12 +187,8 @@ const onMessage = (e: MessageEvent<EngineOut>) => {
   if (msg.type === 'error') runHere(job)
   else if (job.cancelled) job.resolve(null)
   else {
-    for (const k of ['key', 'cache', 'build', 'pack'] as const) if (msg.ms[k]) note(k, msg.ms[k])
-    note('build in', read)
-    const t1 = now()
     try {
       land(job, msg.packed, msg.kept)
-      note('unpack', now() - t1)
     } catch {
       runHere(job)
     }
@@ -238,10 +221,8 @@ const sendLeague = (w: Worker, loaded: LeagueData) => {
   let key = keys.get(basis)
   if (key === undefined) keys.set(basis, (key = nextKey++))
   if (key !== sentKey) {
-    const t0 = now()
     w.postMessage({ type: 'league', key, data: loaded } satisfies EngineIn)
     sentAs.set(basis, loaded)
-    note('league out', now() - t0)
     sentKey = key
   }
   return key
