@@ -1,5 +1,6 @@
 import { lastName } from '@/shared/lib/names'
 import { myPlayoffs, roundNameOf } from '@/engine/playoffMode'
+import { projectionsFor } from '@/engine/slate'
 import type { LeagueData } from '@/data/useLeagueData'
 import { useFantasy } from '@/shared/store/fantasy'
 import type { MatchupRead } from '@/shared/ui/matchup'
@@ -73,7 +74,7 @@ export const MatchupPreview = ({ m, me }: { m: MatchupRead; me: number | null })
   const { data, analysis } = useFantasy('data', 'analysis')
   // Every team's starters at a position this week, by projection: what a starter is measured against.
   const peersAt = (pos: string) => {
-    const pts = data.projectionsByWeek[m.week] ?? data.horizon.find((h) => h.week === m.week)?.pts ?? {}
+    const pts = projectionsFor(data, m.week)
     const out: Record<string, number> = {}
     for (const t of analysis.teams)
       for (const x of analysis.needs[t.rosterId]?.slots ?? []) if (x.starter && data.players[x.starter]?.pos === pos && (pts[x.starter] ?? 0) > 0) out[x.starter] = pts[x.starter]

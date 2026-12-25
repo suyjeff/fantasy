@@ -366,11 +366,15 @@ export const buildSlate = (input: SlateInput): Slate => {
   return { week: input.week, games: outGames, matchups, managers, byId, teamState }
 }
 
-/** This week's projections: Sleeper's, in league scoring (the model's horizon only if Sleeper has none for the week). */
+/** A week's projections: Sleeper's, in league scoring (the model's horizon only if Sleeper has none for the week). */
+export const projectionsFor = (data: LeagueData, week: number): Record<string, number> =>
+  data.projectionsByWeek[week] ?? data.horizon.find((h) => h.week === week)?.pts ?? {}
+
+/** This week's, from the newest read. */
 export const weekProj = (data: LeagueData): Record<string, number> => {
   const week = data.state.week
   if (data.projections && data.projectionWeek === week) return data.projections
-  return data.projectionsByWeek[week] ?? data.horizon.find((h) => h.week === week)?.pts ?? {}
+  return projectionsFor(data, week)
 }
 
 /** The league's current week as its data has it; `live` is what is known since. */

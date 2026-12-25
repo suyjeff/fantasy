@@ -5,7 +5,7 @@
 // the same game move together. The call is the one with more expected points, unless your matchup's odds say otherwise.
 
 import { beatOdds, normals, phiInv, rng } from '@/engine/forecast'
-import { optimalLineup, type Slot } from '@/engine/lineup'
+import { bestLineup, type Slot } from '@/engine/lineup'
 import { pronouns, type Pronouns } from '@/shared/lib/pronoun'
 import type { PlayerMap } from '@/data/types'
 import { quantile } from '@/shared/lib/num'
@@ -272,11 +272,7 @@ export type LineupInput = {
 
 /** Your best lineup by expected points from `pool`. */
 const best = (input: LineupInput, pool: string[]) => {
-  const ids = [...new Set(pool)].filter((id) => input.players[id])
-  const lineup = optimalLineup(
-    input.slots,
-    ids.map((id) => ({ id, fpos: input.players[id].fpos, pts: input.moments(id).mean })),
-  )
+  const lineup = bestLineup(input.slots, [...new Set(pool)], input.players, (id) => input.moments(id).mean)
   const starters = lineup.assignments.map((a) => a?.id ?? null)
   let total = 0
   let variance = 0
@@ -432,10 +428,7 @@ export const comboProblem = (sets: string[][], slots: Slot[], players: PlayerMap
   if (setKey(sets[0]) === setKey(sets[1])) return 'The two sets are the same players'
   for (const s of sets) {
     if (new Set(s).size !== s.length) return 'A set has the same player twice'
-    const fits = optimalLineup(
-      slots,
-      s.filter((id) => players[id]).map((id) => ({ id, fpos: players[id].fpos, pts: 1 })),
-    )
+    const fits = bestLineup(slots, s, players, () => 1)
     if (fits.assignments.filter(Boolean).length < s.length) return `${s.map((id) => players[id]?.name ?? id).join(' and ')} can’t both start`
   }
   return null

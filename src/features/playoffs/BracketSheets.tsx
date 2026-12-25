@@ -3,7 +3,8 @@
 
 import { useMemo, useState } from 'react'
 import { bowlName, isUpset, resultOf, type BGame, type Bracket } from '@/engine/bracket'
-import { optimalLineup, slotName } from '@/engine/lineup'
+import { bestLineup, slotName } from '@/engine/lineup'
+import { projectionsFor } from '@/engine/slate'
 import { useFantasy } from '@/shared/store/fantasy'
 import PlayerName from '@/shared/ui/PlayerName'
 import {
@@ -44,14 +45,10 @@ const useLineup = (team: number | null, week: number | undefined, played: boolea
       const m = data.matchupsByWeek[week]?.find((x) => x.roster_id === team)
       if (m?.starters?.length) return m.starters.map((id, i) => ({ id: id && id !== '0' ? id : null, pts: m.starters_points?.[i] ?? m.players_points?.[id] ?? 0 }))
     }
-    const proj = data.projectionsByWeek[week] ?? data.horizon.find((h) => h.week === week)?.pts ?? {}
+    const proj = projectionsFor(data, week)
     const t = analysis.teamById[team]
     if (!t) return null
-    const lu = optimalLineup(
-      analysis.slots,
-      t.players.map((id) => ({ id, fpos: data.players[id]?.fpos ?? [], pts: proj[id] ?? 0 })),
-    )
-    return lu.assignments.map((a) => ({ id: a?.id ?? null, pts: a?.pts ?? 0 }))
+    return bestLineup(analysis.slots, t.players, data.players, (id) => proj[id] ?? 0).assignments.map((a) => ({ id: a?.id ?? null, pts: a?.pts ?? 0 }))
   }, [team, week, played, data, analysis])
 }
 

@@ -6,9 +6,9 @@ import type { Availability } from '@/engine/availability'
 import type { Usage } from '@/engine/context'
 import { lastName } from '@/shared/lib/names'
 import { pronouns } from '@/shared/lib/pronoun'
-import { optimalLineup } from '@/engine/lineup'
+import { bestLineup } from '@/engine/lineup'
 import { playerCV, sideOf, spreadScale } from '@/engine/oneGame'
-import { not, positionCV } from '@/engine/slate'
+import { not, positionCV, projectionsFor } from '@/engine/slate'
 import {
   MAX_PICKS,
   SET_SIZE,
@@ -144,10 +144,7 @@ const useEnv = () => {
   const settled = slate.games.length > 0 && slate.games.every((g) => g.final)
   const week = settled ? (data.horizon.find((h) => h.week > slate.week)?.week ?? slate.week) : slate.week
   const onSlate = week === slate.week
-  const proj = useMemo(
-    () => (onSlate ? slateProj : (data.projectionsByWeek[week] ?? data.horizon.find((h) => h.week === week)?.pts ?? {})),
-    [onSlate, slateProj, data.projectionsByWeek, data.horizon, week],
-  )
+  const proj = useMemo(() => (onSlate ? slateProj : projectionsFor(data, week)), [onSlate, slateProj, data, week])
   const totals = useMemo(() => (onSlate ? slateTotals : totalsFor(lg, week)), [onSlate, slateTotals, lg, week])
   const me = analysis.myRosterId
   const roster = useMemo(() => (me != null ? (analysis.teamById[me]?.players ?? []).filter((id) => data.players[id]) : []), [me, analysis.teamById, data.players])
@@ -158,10 +155,7 @@ const useEnv = () => {
     const cvOf = playerCV(analysis.values, players, positionCV(data.weekPoints, data.valueWeeks, players))
     const sigma = models.forecast?.sigma ?? models.forecastInput.sigmaFallback
     // One scale for the week, as src/engine/oneGame sets it: your projected lineup carries the league's weekly spread.
-    const lineup0 = optimalLineup(
-      analysis.slots,
-      roster.map((id) => ({ id, fpos: players[id].fpos, pts: proj[id] ?? 0 })),
-    )
+    const lineup0 = bestLineup(analysis.slots, roster, players, (id) => proj[id] ?? 0)
     const raw = lineup0.assignments.filter((a): a is NonNullable<typeof a> => !!a && a.pts > 0).map((a) => cvOf(a.id) * Math.max(1, a.pts))
     const k = spreadScale(raw, sigma)
     const outlooks = new Map<string, Outlook>()
@@ -428,10 +422,7 @@ type Closest = { slots: { name: string; eligible: string[] }[]; roster: string[]
 
 /** Each starter someone on the bench could replace, with the best reserve for that slot: the smallest gap first. */
 const closeCalls = ({ slots, roster, players, pts }: Closest) => {
-  const lineup = optimalLineup(
-    slots,
-    roster.filter((id) => players[id]).map((id) => ({ id, fpos: players[id].fpos, pts: pts(id) })),
-  )
+  const lineup = bestLineup(slots, roster, players, pts)
   const starters = new Set(lineup.assignments.map((a) => a?.id))
   const bench = roster.filter((id) => players[id] && !starters.has(id) && pts(id) > 0).sort((a, b) => pts(b) - pts(a))
   return lineup.assignments

@@ -7,7 +7,7 @@
 // while his sample is short, times his projection. Spreads are scaled together so a full lineup carries the league's
 // measured weekly noise, as the slate and the season simulation do (src/engine/slate).
 
-import { optimalLineup, type Slot } from './lineup'
+import { bestLineup, type Slot } from './lineup'
 import type { PlayerMap } from '@/data/types'
 import type { PlayerValue } from './war'
 
@@ -46,11 +46,7 @@ export const leanOf = (p: number): Lean | null => (p < 0.45 ? 'ceiling' : p > 0.
  * opponent's side when no slate reads the week.
  */
 export const sideOf = (slots: Slot[], roster: string[], players: PlayerMap, proj: Record<string, number>, cv: (id: string) => number, sigma: number) => {
-  const ids = roster.filter((id) => players[id])
-  const best = optimalLineup(
-    slots,
-    ids.map((id) => ({ id, fpos: players[id].fpos, pts: proj[id] ?? 0 })),
-  )
+  const best = bestLineup(slots, roster, players, (id) => proj[id] ?? 0)
   const on = best.assignments.filter((p): p is NonNullable<typeof p> => !!p && p.pts > 0)
   const raw = on.map((p) => cv(p.id) * Math.max(1, p.pts))
   return { mu: best.total, sd: Math.sqrt(raw.reduce((a, x) => a + x * x, 0)) * spreadScale(raw, sigma) }
@@ -62,10 +58,7 @@ export const sideOf = (slots: Slot[], roster: string[], players: PlayerMap, proj
  */
 export const gameRanges = (slots: Slot[], roster: string[], players: PlayerMap, proj: Record<string, number>, cv: (id: string) => number, sigma: number) => {
   const raw = (id: string) => cv(id) * Math.max(1, proj[id] ?? 0)
-  const { assignments } = optimalLineup(
-    slots,
-    roster.filter((id) => players[id]).map((id) => ({ id, fpos: players[id].fpos, pts: proj[id] ?? 0 })),
-  )
+  const { assignments } = bestLineup(slots, roster, players, (id) => proj[id] ?? 0)
   const k = spreadScale(assignments.flatMap((p) => (p && p.pts > 0 ? [raw(p.id)] : [])), sigma)
   return (id: string) => {
     const m = proj[id] ?? 0

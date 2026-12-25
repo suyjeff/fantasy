@@ -2,7 +2,8 @@
 
 import { useCallback } from 'react'
 import { bowlName, isUpset, onPath, type BGame, type Bracket } from '@/engine/bracket'
-import { optimalLineup } from '@/engine/lineup'
+import { bestLineup } from '@/engine/lineup'
+import { projectionsFor } from '@/engine/slate'
 import { lastName } from '@/shared/lib/names'
 import { finishOf, shortRound } from '@/engine/playoffMode'
 import { useFantasy } from '@/shared/store/fantasy'
@@ -39,14 +40,11 @@ export const useKeyOf = (): KeyOf => {
           .slice(0, n)
           .map((p) => ({ id: p.id, pos: p.pos, pts: p.actual ?? p.live ?? p.expect, kind: p.actual != null ? ('final' as const) : p.live != null ? ('live' as const) : ('proj' as const) }))
       }
-      const proj = data.projectionsByWeek[week] ?? data.horizon.find((h) => h.week === week)?.pts ?? {}
+      const proj = projectionsFor(data, week)
       const t = analysis.teamById[team]
       if (!t) return []
-      const lu = optimalLineup(
-        analysis.slots,
-        t.players.map((id) => ({ id, fpos: data.players[id]?.fpos ?? [], pts: proj[id] ?? 0 })),
-      )
-      return lu.assignments
+      return bestLineup(analysis.slots, t.players, data.players, (id) => proj[id] ?? 0)
+        .assignments
         .filter((a): a is NonNullable<typeof a> => !!a)
         .sort((a, b) => b.pts - a.pts)
         .slice(0, n)
