@@ -3,6 +3,7 @@ import { dealActive, dealSummary } from '@/engine/deal'
 import * as dock from './lib/dock'
 import { MAX_TRADES, type DockStep, type DockTrade } from './lib/dock'
 import { feedback } from '@/shared/lib/feedback'
+import { teamName } from '@/shared/lib/names'
 import { HapticSwitch, useModal, CLOSE, Glyph, byKeyboard, cx, motionMs, useMedia, useEnter } from '@/shared/ds'
 import { useFantasy } from '@/shared/store/fantasy'
 import { belowViewport } from '@/shared/ds/deviceFit'
@@ -24,7 +25,7 @@ type OpenProps = HostProps & { trade: DockTrade }
 const Body = ({ state, set, api, trade, layout, titleId, onMinimize, onClose }: OpenProps & { layout: 'steps' | 'split'; titleId: string; onMinimize: () => void; onClose: () => void }) => {
   const { analysis } = useFantasy('analysis')
   const me = analysis.myRosterId!
-  const name = (t: number) => analysis.teamById[t]?.name ?? `#${t}`
+  const name = teamName(analysis)
   const id = trade.id
   const update: DealUpdate = useCallback((fn) => set((s) => dock.editTrade(s, id, fn)), [set, id])
   const setStep = useCallback((step: DockStep) => set((s) => dock.setTradeStep(s, id, step)), [set, id])

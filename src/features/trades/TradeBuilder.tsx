@@ -1,5 +1,5 @@
 import React, { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { oddsCaveat, oddsLabel, oddsLabelOf, oddsPhrase, type AcceptRead } from '@/engine/behavior'
+import { oddsCaveat, oddsLabel, oddsLabelOf, oddsPhrase, type AcceptRead, type OddsTone } from '@/engine/behavior'
 import {
   addDealTeam,
   dealActive,
@@ -23,6 +23,7 @@ import {
   Dropdown,
   OddsWord,
   PlayerAvatar,
+  TONE_TEXT,
   WeekBars,
   cx,
   fmt,
@@ -39,6 +40,7 @@ import {
   MINIMIZE,
   IconButton,
   recordText,
+  toneOf,
 } from '@/shared/ds'
 import type { PlayerMap } from '@/data/types'
 import PlayerName from '@/shared/ui/PlayerName'
@@ -46,6 +48,7 @@ import TeamName from '@/shared/ui/TeamName'
 import { MAX_DEAL_TEAMS } from '../../../workers/grades/src/tradeLink'
 import { AskGm } from '@/features/assistant/AsgmButtons'
 import { injuryShort } from '@/shared/lib/labels'
+import { teamName } from '@/shared/lib/names'
 import { haptic } from '@/shared/lib/haptics'
 import { feedback } from '@/shared/lib/feedback'
 
@@ -58,16 +61,12 @@ import type { DockStep } from './lib/dock'
 
 // ---- Small pieces ----
 
-// Warn is for the odds alone: a long shot reads amber here as it does on the trade cards (src/engine/behavior oddsLabel).
-type Tone = 'pos' | 'neg' | 'warn' | 'mid' | 'neutral'
-const toneOf = (v: number, edge = 0.25): Tone => (v > edge ? 'pos' : v < -edge ? 'neg' : 'neutral')
 /** The odds of a yes, named as the trade cards name them: one partner's "Would they?", or every partner's. */
 const oddsHead = (many: boolean) => (many ? 'All say yes' : 'Would they?')
 /** A chance from 0 to 1 as its index. */
 const idx = (p: number) => Math.round(p * 100)
-const TEXT: Record<Tone, string> = { pos: 'text-ff-pos', neg: 'text-ff-neg', warn: 'text-ff-warn', mid: 'text-ff-mid', neutral: 'text-ff-text' }
-/** Low-key washes for a status: a gain, a loss, or neither, at low alpha so the text on them stays plain. */
-const WASH: Record<Tone, string> = { pos: 'border-ff-pos/30 bg-ff-pos/[0.07]', neg: 'border-ff-neg/30 bg-ff-neg/[0.07]', warn: 'border-ff-warn/30 bg-ff-warn/8', mid: 'border-ff-mid/30 bg-ff-mid/[0.07]', neutral: 'border-ff-line2 bg-ff-sunken' }
+/** Low-key washes for a change or a chance of a yes, at low alpha so the text on them stays plain. */
+const WASH: Record<OddsTone | 'neutral', string> = { pos: 'border-ff-pos/30 bg-ff-pos/[0.07]', neg: 'border-ff-neg/30 bg-ff-neg/[0.07]', warn: 'border-ff-warn/30 bg-ff-warn/8', mid: 'border-ff-mid/30 bg-ff-mid/[0.07]', neutral: 'border-ff-line2 bg-ff-sunken' }
 
 /** Where a key moves along `n` tabs from `at` (the arrows wrap), or -1 for a key that does not. */
 const stepIndex = (key: string, at: number, n: number) => (key === 'ArrowRight' ? (at + 1) % n : key === 'ArrowLeft' ? (at - 1 + n) % n : key === 'Home' ? 0 : key === 'End' ? n - 1 : -1)
@@ -547,12 +546,12 @@ const Hero = ({ side, odds, stale, many, deal, onAsk }: { side: DealSide; odds: 
   return (
     <section aria-label="What it does for you" aria-busy={stale || undefined} className={cx('border px-3.5 pb-3 pt-3 transition-opacity md:px-4', WASH[tone], stale && 'opacity-60')}>
       <div className="flex items-baseline justify-between gap-2">
-        <span className={cx('ff-label text-current!', TEXT[tone])}>{word}</span>
+        <span className={cx('ff-label text-current!', TONE_TEXT[tone])}>{word}</span>
         <span className="font-mono text-10.5 text-ff-muted">{side.faab ? 'lineup + FAAB' : 'your lineup'}</span>
       </div>
       <div className="mt-2 flex items-end justify-between gap-3">
         <div className="leading-none">
-          <span className={cx('num text-40 font-medium tracking-[-0.03em]', TEXT[tone])}>{fmtSigned(v, 1)}</span>
+          <span className={cx('num text-40 font-medium tracking-[-0.03em]', TONE_TEXT[tone])}>{fmtSigned(v, 1)}</span>
           <span className="ms-1 font-mono text-11 text-ff-muted">pts/wk</span>
           {side.faab !== 0 && Math.abs(side.net.high - side.net.low) >= 0.1 && (
             <span className="num mt-1.5 block text-11 text-ff-muted">
@@ -577,7 +576,7 @@ const Hero = ({ side, odds, stale, many, deal, onAsk }: { side: DealSide; odds: 
         </div>
         <div className="px-2.5 py-2" title="Trade value you get minus what you send, as managers see it">
           <dt className="ff-label">Value</dt>
-          <dd className={cx('num mt-1 text-16', TEXT[toneOf(side.value, 0.2)])}>{fmtSigned(side.value, 1)}</dd>
+          <dd className={cx('num mt-1 text-16', TONE_TEXT[toneOf(side.value, 0.2)])}>{fmtSigned(side.value, 1)}</dd>
         </div>
         <div className="px-2.5 py-2" title={many ? 'Chance every other team says yes' : 'Chance they say yes'}>
           <dt className="ff-label">{oddsHead(many)}</dt>
@@ -593,8 +592,7 @@ const Hero = ({ side, odds, stale, many, deal, onAsk }: { side: DealSide; odds: 
         const thin = Math.abs(v) < 1
         const split = Math.abs(side.value) > 0.5 && Math.sign(side.value) !== Math.sign(v) && Math.abs(v) >= 0.25
         if (!coin && !thin && !split) return null
-        const name = (t: number) => analysis.teamById[t]?.name ?? `#${t}`
-        const line = dealSummary(deal, side.rosterId, name)
+        const line = dealSummary(deal, side.rosterId, teamName(analysis))
         const phrase = odds != null ? oddsPhrase(idx(odds)) : ''
         const why = caveat ? caveat : thin ? `${fmtSigned(v, 1)} pts/wk barely moves your lineup.` : `It ${v > 0 ? 'helps your lineup but costs trade value' : 'gains trade value but costs your lineup'}.`
         const prompt = coin
@@ -725,7 +723,7 @@ const SideCard = ({
   const left = faab?.remaining[side.rosterId] ?? 0
   const tone = toneOf(side.net.mid)
   const nameOf = (t: number) => (t === me ? 'You' : (analysis.teamById[t]?.name ?? ''))
-  const band: Tone = accept ? oddsLabel(accept.index).tone : 'neutral'
+  const band = accept ? oddsLabel(accept.index).tone : 'neutral'
   const take = (id: string) => update((d) => ({ ...d, moves: d.moves.filter((m) => m.player !== id) }))
   const faabTo = out?.to ?? others[0]
   // What comes in, FAAB by who pays it (in a bigger deal it can come from more than one team).
@@ -741,7 +739,7 @@ const SideCard = ({
         </span>
         {!mine && (
           <span className="shrink-0 text-end leading-tight">
-            <span className={cx('num block text-14 font-medium', TEXT[tone])}>
+            <span className={cx('num block text-14 font-medium', TONE_TEXT[tone])}>
               {fmtSigned(side.net.mid, 1)}
               <span className="ms-0.5 font-mono text-9.5 font-normal text-ff-muted">/wk</span>
             </span>
@@ -999,7 +997,7 @@ const Tray = ({ deal, pricing, onReview }: { deal: Deal; pricing: DealPricing; o
           </span>
           <span className="min-w-0 flex-1 leading-tight">
             <span className="block text-13.5 font-medium text-ff-text">{n} moving</span>
-            <span className={cx('num block truncate text-11 transition-opacity', v == null ? 'text-ff-muted' : TEXT[toneOf(v)], pricing.stale && 'opacity-50')}>
+            <span className={cx('num block truncate text-11 transition-opacity', v == null ? 'text-ff-muted' : TONE_TEXT[toneOf(v)], pricing.stale && 'opacity-50')}>
               {v == null ? (
                 pricing.unpriced ? 'no weeks left' : 'calculating…'
               ) : (
@@ -1045,21 +1043,20 @@ export const BuilderHeader = ({
   onMinimize: () => void
   onClose: () => void
   /** Start another trade beside this one (this one minimizes). */
-  onNew?: () => void
+  onNew: () => void
   /** Every open trade, by number, when there is more than one. */
-  tabs?: TradeTab[] | null
-  onSwitch?: (id: string) => void
-  actions?: ReactNode
+  tabs: TradeTab[] | null
+  onSwitch: (id: string) => void
+  actions: ReactNode
   titleId: string
 }) => {
-  const many = !!tabs && tabs.length > 1
   const cur = tabs?.find((t) => t.current)
   const list = useRef<HTMLDivElement>(null)
   // Switching remounts the builder for the other trade, header and all, so the pressed tab's focus is put back on
   // the new header's tab.
   const go = (id: string) => {
     switched = true
-    onSwitch?.(id)
+    onSwitch(id)
   }
   useEffect(() => {
     if (!switched) return
@@ -1078,16 +1075,16 @@ export const BuilderHeader = ({
     <header className="flex h-14 shrink-0 items-center gap-2 border-b border-ff-line ps-3 pe-1.5 md:gap-2.5 md:ps-4 md:pe-2">
       <div className="min-w-0 flex-1 leading-tight">
         <h2 id={titleId} className="truncate text-15 font-medium text-ff-text">
-          {many && cur ? `Trade ${cur.label}` : 'Trade builder'}
+          {cur ? `Trade ${cur.label}` : 'Trade builder'}
         </h2>
         <p className="truncate font-mono text-10.5 text-ff-muted">{summary}</p>
       </div>
       {actions}
-      {many && (
+      {tabs && (
         // The header's controls are all the medium step, this strip's frame included (a phone's 40px keeps the title room
         // beside five of them); its tabs fill it.
         <div ref={list} role="tablist" aria-label="Open trades" onKeyDown={onKey} className="flex h-ctl-md shrink-0 border border-ff-line">
-          {tabs!.map((t) => (
+          {tabs.map((t) => (
             <button
               key={t.id}
               type="button"
@@ -1109,18 +1106,16 @@ export const BuilderHeader = ({
           ))}
         </div>
       )}
-      {onNew && (
-        <button
-          type="button"
-          onClick={onNew}
-          aria-label="New trade"
-          title="Start another trade; this one stays minimized"
-          className={cx('transition-colors flex h-ctl-md shrink-0 items-center justify-center gap-1.5 text-12.5 text-ff-text2 hover:bg-ff-raised hover:text-ff-text', many ? 'w-ctl-md md:w-auto md:px-2.5' : 'px-2.5')}
-        >
-          <AddIcon size={12} />
-          <span className={cx(many && 'max-md:sr-only')}>New</span>
-        </button>
-      )}
+      <button
+        type="button"
+        onClick={onNew}
+        aria-label="New trade"
+        title="Start another trade; this one stays minimized"
+        className={cx('transition-colors flex h-ctl-md shrink-0 items-center justify-center gap-1.5 text-12.5 text-ff-text2 hover:bg-ff-raised hover:text-ff-text', tabs ? 'w-ctl-md md:w-auto md:px-2.5' : 'px-2.5')}
+      >
+        <AddIcon size={12} />
+        <span className={cx(tabs && 'max-md:sr-only')}>New</span>
+      </button>
       <IconButton tone="ink" onClick={onMinimize} label="Minimize the builder" title="Minimize (Esc)">
         <Glyph d={MINIMIZE} />
       </IconButton>
@@ -1161,7 +1156,7 @@ const TradeBuilder = ({
   header: ReactNode
   onClear: () => void
   /** An action for the review step's footer (the compare toggle, on a phone, where the header has no room for it). */
-  reviewAction?: ReactNode
+  reviewAction: ReactNode
   /** Assistant GM is being asked about this deal: the builder steps aside (minimizes) so the GM is in front. */
   onAsk?: () => void
 }) => {

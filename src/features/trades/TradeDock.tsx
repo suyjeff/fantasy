@@ -8,6 +8,7 @@ import { AddIcon, CLOSE, Glyph, TradeIcon, cx, fmtSigned, usePhone, HapticSwitch
 import { headline, useDealRead } from '@/shared/hooks/dealRead'
 import { CompareProvider } from './useCompare'
 import { feedback } from '@/shared/lib/feedback'
+import { teamName } from '@/shared/lib/names'
 import { dynamic, fallback, retryOnce } from '@/shared/shell/lazyLoad'
 
 // The trade builder's home: up to three trades for the whole app, kept above the pages so they survive being
@@ -117,7 +118,7 @@ const DockHost = ({ state, set, api }: HostProps) => {
   const { analysis } = useFantasy('analysis')
   const phone = usePhone()
   const me = analysis.myRosterId!
-  const name = (t: number) => analysis.teamById[t]?.name ?? `#${t}`
+  const name = teamName(analysis)
   const open = dock.openTrade(state)
   const u = state.undo
   // In number order, so "Trade 2" is always the second bar, whatever order the trades were started in.
@@ -234,7 +235,7 @@ const INK_TONE = (v: number | null) => (v == null ? 'text-(--ink-muted)' : v > 0
 const Minimized = ({ trade, label, phone, onOpen, onClose, autoFocus }: { trade: DockTrade; label: string; phone: boolean; onOpen: () => void; onClose: () => void; autoFocus: boolean }) => {
   const { analysis } = useFantasy('analysis')
   const me = analysis.myRosterId!
-  const name = (t: number) => analysis.teamById[t]?.name ?? `#${t}`
+  const name = teamName(analysis)
   // Priced once per deal and kept (useDealRead), so minimizing never prices a deal again.
   const read = useDealRead(trade.deal)
   const lineup = headline(read?.sides.find((s) => s.rosterId === me))

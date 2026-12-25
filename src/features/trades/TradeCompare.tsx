@@ -26,11 +26,16 @@ import {
   fmtSigned,
   isOut,
   usePhone,
+  useWidth,
+  CLOSE,
+  TONE_TEXT,
+  toneOf,
+  type Tone,
 } from '@/shared/ds'
 import { SlotKey, useCompare } from './useCompare'
 import { ShareTradeButton } from '@/features/share/TradeShareButton'
 import { injuryLabel, injuryShort } from '@/shared/lib/labels'
-import { lastName } from '@/shared/lib/names'
+import { lastName, teamName } from '@/shared/lib/names'
 
 // The Compare tab: up to four trades side by side, to answer "which of these should I make?". A sentence first (the
 // verdict), then one column per trade, each row a measure with the best of it marked, then the trades' lineup gain
@@ -50,6 +55,7 @@ type Col = {
   out: boolean
   read: DealRead | null
   mine: DealSide | null
+  starters: StarterChange[]
   accept: Record<number, AcceptRead>
   odds: number | null
   /** Playoff odds before and after: undefined while simulating, null when there is none (not two teams, no forecast). */
@@ -57,15 +63,6 @@ type Col = {
   two: boolean
 }
 
-// Warn is a caution (a questionable player); the odds take their band's own colour (OddsWord), as on the trade cards.
-type Tone = 'pos' | 'neg' | 'warn' | 'neutral'
-const toneOf = (v: number, edge = 0.25): Tone => (v > edge ? 'pos' : v < -edge ? 'neg' : 'neutral')
-const TEXT: Record<Tone, string> = {
-  pos: 'text-ff-pos',
-  neg: 'text-ff-neg',
-  warn: 'text-ff-warn',
-  neutral: 'text-ff-text',
-}
 // The chart-series set each theme carries (--ff-k1..4, validated per theme in src/shared/lib/themes), one per comparison slot: a
 // trade keeps its colour. Each slot has a dash of its own as well, so two lines are told apart without colour too.
 const ink = (slot: number) => `rgb(var(--ff-k${slot + 1}))`
@@ -89,11 +86,6 @@ type StarterChange = {
   slot: string
   /** Leaves his slot to a waiver pickup. */ wire?: boolean
 }
-/**
- * Kept against the points per week the lineups are set on, which are rebuilt with the rosters and slots behind them
- * (new league data) but kept across power-weight changes (withWeights), which move no starter.
- */
-const startersCache = new WeakMap<object, WeakMap<Deal, StarterChange[]>>()
 
 /** Which of your starters change, on the average week: who comes into the lineup and who leaves it. */
 const useStarterChanges = () => {
@@ -101,12 +93,7 @@ const useStarterChanges = () => {
   const { slots, horizon, horizonReplacement, teamById } = analysis
   return useMemo(() => {
     const ev = makeLineupEval(slots, data.players, horizon.perWeek, horizonReplacement)
-    let byDeal = startersCache.get(horizon.perWeek)
-    if (!byDeal) startersCache.set(horizon.perWeek, (byDeal = new WeakMap()))
-    const cache = byDeal
-    return (deal: Deal, side: DealSide): StarterChange[] => {
-      const hit = cache.get(deal)
-      if (hit) return hit
+    return (side: DealSide): StarterChange[] => {
       const roster = teamById[side.rosterId]?.players ?? []
       const after = roster.filter((id) => !side.sends.includes(id) && !side.cuts.includes(id)).concat(side.receives.filter((id) => !roster.includes(id)))
       const lineup = (ids: string[]) =>
@@ -133,7 +120,6 @@ const useStarterChanges = () => {
           else out.push({ kind: 'hole', slot: s })
         }
       for (const id of side.receives) if (!has(next, id)) out.push({ kind: 'bench', id, slot: data.players[id]?.pos ?? '' })
-      cache.set(deal, out)
       return out
     }
   }, [slots, horizon, horizonReplacement, teamById, data.players])
@@ -142,23 +128,17 @@ const useStarterChanges = () => {
 // ---- Small pieces ----
 
 /** The mark on a row's best value: a word as well as the wash, so it never rests on colour alone. */
-const Best = ({ word = 'best' }: { word?: string }) => (
+const Best = ({ word }: { word: string }) => (
   <span className="ms-1.5 inline-flex items-center gap-0.5 border border-ff-pos/35 px-1 align-[2px] font-mono text-9.5 uppercase leading-15 tracking-[0.04em] text-ff-pos">
     <span aria-hidden>▲</span>
     {word}
   </span>
 )
 
-/** Shown where a figure is still coming: the same size as the figure, so nothing moves when it lands. */
-const Wait = ({ sub }: { sub: string }) => (
+/** In a figure's place where there is none, or not yet: its size, so nothing moves when one lands. */
+const Dash = ({ sub, glyph = '–' }: { sub: string; glyph?: string }) => (
   <>
-    <span className="num block text-18 leading-6 text-ff-muted">···</span>
-    <span className="block font-mono text-10.5 text-ff-muted">{sub}</span>
-  </>
-)
-const Dash = ({ sub }: { sub: string }) => (
-  <>
-    <span className="num block text-18 leading-6 text-ff-muted">–</span>
+    <span className="num block text-18 leading-6 text-ff-muted">{glyph}</span>
     <span className="block font-mono text-10.5 text-ff-muted">{sub}</span>
   </>
 )
@@ -166,7 +146,7 @@ const Dash = ({ sub }: { sub: string }) => (
 const Figure = ({ value, unit, tone = 'neutral', sub, best }: { value: string; unit?: string; tone?: Tone; sub?: ReactNode; best?: string | null }) => (
   <>
     <span className="block whitespace-nowrap leading-6">
-      <span className={cx('num text-18 font-medium', TEXT[tone])}>{value}</span>
+      <span className={cx('num text-18 font-medium', TONE_TEXT[tone])}>{value}</span>
       {unit && <span className={cx('font-mono text-10.5 text-ff-muted', unit.startsWith('/') ? 'ms-0.5' : 'ms-1')}>{unit}</span>}
       {best && <Best word={best} />}
     </span>
@@ -195,7 +175,7 @@ const IconBtn = ({ label, onClick, children, disabled, danger }: { label: string
 const niceStep = (range: number) => {
   const raw = range / 4
   const pow = 10 ** Math.floor(Math.log10(Math.max(raw, 0.01)))
-  return ([1, 2, 2.5, 5, 10].map((m) => m * pow).find((s) => s >= raw) ?? 10 * pow) as number
+  return [1, 2, 2.5, 5, 10].map((m) => m * pow).find((s) => s >= raw)!
 }
 
 type Series = {
@@ -212,16 +192,7 @@ type Series = {
  * figure for that week; letters at the line ends name the trades where they do not collide, the legend always does.
  */
 const LineupChart = ({ series, playoffWeeks }: { series: Series[]; playoffWeeks: number[] }) => {
-  const box = useRef<HTMLDivElement>(null)
-  const [w, setW] = useState(640)
-  useEffect(() => {
-    const el = box.current
-    if (!el) return
-    const ro = new ResizeObserver(() => el.clientWidth && setW(el.clientWidth))
-    ro.observe(el)
-    if (el.clientWidth) setW(el.clientWidth)
-    return () => ro.disconnect()
-  }, [])
+  const [box, w] = useWidth(640)
   const [hover, setHover] = useState<number | null>(null)
   const weeks = useMemo(() => [...new Set(series.flatMap((s) => s.values.map((v) => v.week)))].sort((a, b) => a - b), [series])
   if (!weeks.length) return null
@@ -234,7 +205,7 @@ const LineupChart = ({ series, playoffWeeks }: { series: Series[]; playoffWeeks:
   const iw = Math.max(40, w - pad.l - pad.r)
   const ih = H - pad.t - pad.b
   const x = (i: number) => pad.l + (weeks.length === 1 ? iw / 2 : (i / (weeks.length - 1)) * iw)
-  const y = (v: number) => pad.t + ih - ((v - lo) / (hi - lo || 1)) * ih
+  const y = (v: number) => pad.t + ih - ((v - lo) / (hi - lo)) * ih
   const ticks: number[] = []
   for (let t = lo; t <= hi + 1e-9; t += step) ticks.push(Math.round(t * 100) / 100)
   const at = (s: Series, wk: number) => s.values.find((v) => v.week === wk)?.delta
@@ -354,7 +325,7 @@ const LineupChart = ({ series, playoffWeeks }: { series: Series[]; playoffWeeks:
             return (
               <div key={s.key} className="flex items-center gap-2 py-px">
                 <LineKey slot={s.slot} />
-                <span className={cx('num w-12 text-12.5 font-medium', v == null ? 'text-ff-muted' : TEXT[toneOf(v)])}>{v == null ? '–' : fmtSigned(v, 1)}</span>
+                <span className={cx('num w-12 text-12.5 font-medium', v == null ? 'text-ff-muted' : TONE_TEXT[toneOf(v)])}>{v == null ? '–' : fmtSigned(v, 1)}</span>
                 <span className="font-mono text-10.5 text-ff-text2">Trade {s.letter}</span>
               </div>
             )
@@ -372,7 +343,7 @@ const CompareView = ({ onSuggested }: { onSuggested: () => void }) => {
   const c = useCompare()
   const dock = useTradeDock()
   const phone = usePhone()
-  const me = analysis.myRosterId ?? -1
+  const me = analysis.myRosterId!
   const items = c?.items ?? EMPTY
   const teams = analysis.teams
   const rosters = useMemo(() => rostersOf({ teams }), [teams])
@@ -380,7 +351,6 @@ const CompareView = ({ onSuggested }: { onSuggested: () => void }) => {
   const remaining = data.tradeFaab ? models.faab?.remaining : null
   const reader = useDealReader()
   const tradeRead = useTradeRead()
-  const starters = useStarterChanges()
   const sidesOf = useTradeSides()
   const base = useMemo(
     () =>
@@ -398,6 +368,7 @@ const CompareView = ({ onSuggested }: { onSuggested: () => void }) => {
     [items, rosters, remaining, me, sidesOf],
   )
   const levs = useLeverages(base.map((b) => b.sides))
+  const startersOf = useStarterChanges()
   const cols: Col[] = useMemo(
     () =>
       base.map((b, i) => {
@@ -413,13 +384,14 @@ const CompareView = ({ onSuggested }: { onSuggested: () => void }) => {
           out: b.out,
           read: priced,
           mine,
+          starters: mine ? startersOf(mine) : [],
           accept,
           odds,
           lev: b.sides ? levs[i] : null,
           two: b.two,
         }
       }),
-    [base, reader, me, tradeRead, levs],
+    [base, reader, me, tradeRead, levs, startersOf],
   )
 
   // Each row's figures, for the marks: a trade out of date (or not yet priced) takes no part.
@@ -449,7 +421,7 @@ const CompareView = ({ onSuggested }: { onSuggested: () => void }) => {
     })),
   )
   const anyMany = cols.some((col) => !col.two)
-  const nameOf = (t: number) => (t === me ? 'You' : (analysis.teamById[t]?.name ?? `#${t}`))
+  const nameOf = (t: number) => (t === me ? 'You' : teamName(analysis)(t))
   const openIn = (deal: Deal) => dock?.open(deal)
   const chartId = useId()
 
@@ -574,11 +546,7 @@ const CompareView = ({ onSuggested }: { onSuggested: () => void }) => {
   const flags = (col: Col) => {
     const mine = col.mine
     if (!mine) return null
-    const out: {
-      text: string
-      tone: 'pos' | 'neg' | 'warn' | 'neutral'
-      title?: string
-    }[] = []
+    const out: { text: string; tone: Tone; title?: string }[] = []
     for (const id of mine.receives) {
       const inj = data.players[id]?.injury
       if (inj)
@@ -659,7 +627,7 @@ const CompareView = ({ onSuggested }: { onSuggested: () => void }) => {
       best: best.playoffs,
       cell: (col, i) => {
         if (!col.two) return <Dash sub="two-team trades only" />
-        if (col.lev === undefined) return <Wait sub="calculating…" />
+        if (col.lev === undefined) return <Dash glyph="···" sub="calculating…" />
         if (!col.lev) return <Dash sub="no projections" />
         const v = col.lev.me.playoffs * 100
         return (
@@ -723,12 +691,11 @@ const CompareView = ({ onSuggested }: { onSuggested: () => void }) => {
       hint: 'Who joins and leaves your best lineup in an avg week',
       cell: (col) => {
         if (!col.mine) return <span className="text-12 text-ff-muted">–</span>
-        const ch = starters(col.item.deal, col.mine)
-        if (!ch.length) return <span className="text-12 text-ff-muted">No change</span>
+        if (!col.starters.length) return <span className="text-12 text-ff-muted">No change</span>
         const nm = (id?: string) => (id ? (data.players[id]?.name ?? id) : '')
         return (
           <ul className="space-y-0.5 text-12 leading-snug">
-            {ch.map((x, k) => (
+            {col.starters.map((x, k) => (
               <li key={k} className="flex min-w-0 items-baseline gap-1.5">
                 <span aria-hidden className={cx('w-2.5 shrink-0 text-center font-mono', x.kind === 'in' || x.kind === 'filled' ? 'text-ff-pos' : x.kind === 'bench' ? 'text-ff-muted' : 'text-ff-neg')}>
                   {x.kind === 'in' || x.kind === 'filled' ? '+' : x.kind === 'bench' ? '·' : '−'}
@@ -805,7 +772,7 @@ const CompareView = ({ onSuggested }: { onSuggested: () => void }) => {
         <ShareTradeButton deal={col.item.deal} variant="cell" label={`Share trade ${col.letter}`} />
         <IconBtn label={`Remove trade ${col.letter} from compare`} onClick={() => c.remove(col.item.id)} danger>
           <svg aria-hidden width="12" height="12" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="square">
-            <path d="M3.5 3.5l7 7M10.5 3.5l-7 7" />
+            <path d={CLOSE} />
           </svg>
         </IconBtn>
       </div>
@@ -1028,7 +995,7 @@ const CompareView = ({ onSuggested }: { onSuggested: () => void }) => {
                       {series.map((s) => {
                         const d = s.values.find((x) => x.week === v.week)?.delta
                         return (
-                          <td key={s.key} className={cx('num px-2 py-1 text-end', d == null ? 'text-ff-muted' : TEXT[toneOf(d)])}>
+                          <td key={s.key} className={cx('num px-2 py-1 text-end', d == null ? 'text-ff-muted' : TONE_TEXT[toneOf(d)])}>
                             {d == null ? '–' : fmtSigned(d, 1)}
                           </td>
                         )
