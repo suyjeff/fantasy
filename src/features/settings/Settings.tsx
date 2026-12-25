@@ -10,6 +10,7 @@ import { providerLine } from '@/features/assistant/AsgmSettings'
 import { haptic } from '@/shared/lib/haptics'
 import { sound } from '@/shared/lib/sound'
 import { feedback } from '@/shared/lib/feedback'
+import { forgetAll } from '@/shared/lib/storage'
 import { SETTINGS_TABS, isSettingsTab, type SettingsTab } from '@/shared/shell/settingsTabs'
 import FeedbackForm from './FeedbackForm'
 
@@ -106,15 +107,7 @@ const clock = (d: Date | null) => {
   return d.toDateString() === new Date().toDateString() ? time : `${d.toLocaleDateString([], { month: 'short', day: 'numeric' })} ${time}`
 }
 
-/** Everything this page has kept in this browser goes: settings, grades, reads, the board, cached data. */
-const startOver = () => {
-  try {
-    for (const k of Object.keys(window.localStorage)) if (k.startsWith('ff:')) window.localStorage.removeItem(k)
-  } catch {
-    // Storage blocked: nothing was kept to begin with.
-  }
-  window.location.reload()
-}
+const startOver = () => void forgetAll().then(() => window.location.reload())
 
 /** Start over, asking once more in place before it clears; the safe choice takes focus. */
 const StartOver = () => {

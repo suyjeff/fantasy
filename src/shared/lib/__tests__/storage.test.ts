@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { readJson, readStored } from '../storage'
+import { forgetAll, readJson, readStored } from '../storage'
 
 // A localStorage with a quota, in characters (keys included), like a browser's.
 const fakeStorage = (quota: number) => {
@@ -62,5 +62,30 @@ describe('reading', () => {
     expect(readStored('ff:x')).toBeNull()
     expect(readJson('ff:x', [])).toEqual([])
     blocked.mockRestore()
+  })
+})
+
+describe('starting over', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('drops the cached data as well as the settings, and nothing that is not the app\'s', async () => {
+    localStorage.clear()
+    localStorage.setItem('ff:prefs', '1')
+    localStorage.setItem('other', '1')
+    const dbs = new Set(['ff-cache', 'ff-engine', 'ff-league', 'someone-else'])
+    vi.stubGlobal('indexedDB', {
+      databases: async () => [...dbs].map((name) => ({ name })),
+      deleteDatabase: (name: string) => {
+        const req: { onsuccess?: () => void } = {}
+        setTimeout(() => {
+          dbs.delete(name)
+          req.onsuccess?.()
+        })
+        return req
+      },
+    })
+    await forgetAll()
+    expect([...dbs]).toEqual(['someone-else'])
+    expect(Object.keys(localStorage)).toEqual(['other'])
   })
 })
