@@ -148,37 +148,29 @@ export const matchConsensus = (rows: ConsensusRow[], players: PlayerMap): Consen
   return { date, byId, matched }
 }
 
-/** Market values best first: the curve a rank is read against. */
-export const valueCurve = (market: Record<string, number>): number[] =>
-  Object.values(market)
+/**
+ * Overall ranks (1 is best) priced on the market's own curve: the player ranked Nth is worth the Nth best value.
+ * A fractional rank (5.5) sits between its neighbours.
+ */
+export const valuesAtRanks = (ranks: Record<string, number>, market: Record<string, number>): Record<string, number> => {
+  const curve = Object.values(market)
     .filter((v) => Number.isFinite(v))
     .sort((a, b) => b - a)
-
-/** The value of the player ranked `rank` (1 is best) on a curve; fractional ranks (5.5) interpolate between neighbours. */
-export const valueAtRank = (curve: number[], rank: number): number => {
-  const lo = Math.max(0, Math.min(curve.length - 1, Math.floor(rank) - 1))
-  const hi = Math.min(curve.length - 1, lo + 1)
-  const t = rank - Math.floor(rank)
-  return Math.max(0, curve[lo] * (1 - t) + curve[hi] * t)
-}
-
-/**
- * Consensus rank expressed in the model's own units. Take the model's market
- * values in descending order; the player the experts rank Nth is "perceived"
- * at the Nth best value. It answers: if the consensus order were right, what
- * would this player be worth per week?
- */
-export const perceivedValues = (consensus: Consensus, market: Record<string, number>): Record<string, number> => {
-  const curve = valueCurve(market)
   if (!curve.length) return {}
+  const last = curve.length - 1
   const out: Record<string, number> = {}
-  for (const id of Object.keys(consensus.byId)) {
-    const rank = consensus.byId[id].rank
-    if (rank == null) continue
-    out[id] = valueAtRank(curve, rank)
+  for (const [id, rank] of Object.entries(ranks)) {
+    const whole = Math.floor(rank)
+    const lo = Math.max(0, Math.min(last, whole - 1))
+    const t = rank - whole
+    out[id] = Math.max(0, curve[lo] * (1 - t) + curve[Math.min(last, lo + 1)] * t)
   }
   return out
 }
+
+/** What each player would be worth if the experts' order were right. */
+export const perceivedValues = (consensus: Consensus, market: Record<string, number>): Record<string, number> =>
+  valuesAtRanks(Object.fromEntries(Object.entries(consensus.byId).flatMap(([id, e]) => (e.rank == null ? [] : [[id, e.rank]]))), market)
 
 /**
  * What the room reads every player at: the consensus priced on the value curve, and the model's own value

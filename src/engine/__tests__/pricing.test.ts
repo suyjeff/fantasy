@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Consensus } from '../consensus'
-import { draftShare, draftValues, REPUTATION, starValue, tradeMarket, tradeValue } from '../currency'
+import { valuesAtRanks } from '../consensus'
+import { draftShare, REPUTATION, starValue, tradeMarket, tradeValue } from '../currency'
 import { startingSlots } from '../lineup'
 import { draftBoard } from '@/data/sleeper'
 import { findTrades, horizonValues, valueImbalance, DEFAULT_TRADE_CONFIG, type Horizon } from '../trades'
@@ -75,7 +76,7 @@ describe('tradeMarket', () => {
     expect(draftShare(100)).toBeCloseTo(REPUTATION.draft * 0.25)
   })
   it('reads a draft slot against the market curve', () => {
-    const v = draftValues({ type: 'snake', rank: { a: 1, b: 3 }, picks: 2 }, market)
+    const v = valuesAtRanks({ a: 1, b: 3 }, market)
     expect(v.a).toBeCloseTo(10)
     expect(v.b).toBeCloseTo(8)
   })

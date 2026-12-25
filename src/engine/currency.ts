@@ -34,12 +34,12 @@
 //   because the second roster spot is not worth the first. Value is convex in
 //   points (`starValue`), so a package of parts adds up to less than the whole.
 
-import { valueAtRank, valueCurve, perceivedValues, type Consensus } from './consensus'
+import { perceivedValues, valuesAtRanks, type Consensus } from './consensus'
 import { starterDemand } from './lineup'
 import { rankByPos } from './war'
 import { lastName } from '@/shared/lib/names'
 import type { DraftBoard, PlayerMap, SleeperTransaction } from '@/data/types'
-import { round2 } from '@/shared/lib/num'
+import { round2, sum } from '@/shared/lib/num'
 
 /** Positions nobody trades for: left out of the trade search. */
 export const UNTRADED_POSITIONS = new Set(['K', 'DEF'])
@@ -67,15 +67,6 @@ export const starValue = (v: number) => (v <= 0 ? 0 : STAR.scale * (v / STAR.sca
 /** The draft's share of a price after `weeksPlayed` weeks: full at the start, a quarter of that by midseason. */
 export const draftShare = (weeksPlayed: number) => Math.max(REPUTATION.draft * 0.25, REPUTATION.draft - 0.015 * Math.max(0, weeksPlayed))
 
-/** Where each drafted player's slot in the order sits on the market curve: what that pick would be worth if the draft had been right. */
-export const draftValues = (draft: DraftBoard, market: Record<string, number>): Record<string, number> => {
-  const curve = valueCurve(market)
-  if (!curve.length) return {}
-  const out: Record<string, number> = {}
-  for (const [id, rank] of Object.entries(draft.rank)) out[id] = valueAtRank(curve, rank)
-  return out
-}
-
 /**
  * What each player is worth in a trade conversation, in points a week above replacement: the model's value
  * blended with the consensus reading and the draft slot, whichever of them exist for him. A player a source
@@ -84,26 +75,15 @@ export const draftValues = (draft: DraftBoard, market: Record<string, number>): 
  */
 export const tradeMarket = (input: { market: Record<string, number>; consensus?: Consensus | null; draft?: DraftBoard | null; weeksPlayed?: number }): Record<string, number> => {
   const { market } = input
-  const cons = input.consensus ? perceivedValues(input.consensus, market) : {}
-  const drafted = input.draft ? draftValues(input.draft, market) : {}
-  const draftWeight = draftShare(input.weeksPlayed ?? 0)
+  const sources: [number, Record<string, number>][] = [
+    [REPUTATION.model, market],
+    [REPUTATION.consensus, input.consensus ? perceivedValues(input.consensus, market) : {}],
+    [draftShare(input.weeksPlayed ?? 0), input.draft ? valuesAtRanks(input.draft.rank, market) : {}],
+  ]
   const out: Record<string, number> = {}
-  for (const id of new Set([...Object.keys(market), ...Object.keys(cons), ...Object.keys(drafted)])) {
-    let num = 0
-    let den = 0
-    if (market[id] != null) {
-      num += REPUTATION.model * Math.max(0, market[id])
-      den += REPUTATION.model
-    }
-    if (cons[id] != null) {
-      num += REPUTATION.consensus * cons[id]
-      den += REPUTATION.consensus
-    }
-    if (drafted[id] != null) {
-      num += draftWeight * drafted[id]
-      den += draftWeight
-    }
-    out[id] = round2(num / den)
+  for (const id of new Set(sources.flatMap(([, values]) => Object.keys(values)))) {
+    const read = sources.filter(([, values]) => values[id] != null)
+    out[id] = round2(sum(read.map(([w, values]) => w * Math.max(0, values[id]))) / sum(read.map(([w]) => w)))
   }
   return out
 }
