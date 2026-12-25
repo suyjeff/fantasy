@@ -306,9 +306,7 @@ const Answer = ({ text, live, index }: { text: string; live: boolean; index: Nam
   )
 }
 
-/** By error code; 'rate' (a 429, a provider's rate limit) is kept here as a string so it reads before and after the
- * brain's types carry it. */
-const ERROR_TITLE: Record<NonNullable<Gm['error']>['code'] | 'rate', string> = {
+const ERROR_TITLE: Record<NonNullable<Gm['error']>['code'], string> = {
   // A 429 from a provider or the relay: too many in a minute, or one question that took too many steps.
   rate: 'Too many requests',
   quota: 'Out of free questions today',
@@ -336,7 +334,6 @@ const ErrorNote = ({ m, onRetry }: { m: Gm; onRetry?: () => void }) => {
     )
   // The house's allowance resets at midnight UTC: said in this browser's own time.
   const reset = resetTime(s.house?.resetsAt || nextUtcMidnight())
-  const code = e.code as string
   // The provider's own words where they say what happened (a rate limit, a question that took too many steps); the
   // allowance in this browser's time where it is the house's.
   const body =
@@ -344,7 +341,7 @@ const ErrorNote = ({ m, onRetry }: { m: Gm; onRetry?: () => void }) => {
       ? `Free questions come back at ${reset}. Add your own key to keep going.`
       : e.code === 'budget'
         ? `Everyone's free questions are used up for today; they come back at ${reset}. Add your own key to keep going now.`
-        : e.message || (code === 'rate' ? 'Wait a moment, then ask again.' : 'Ask again in a minute.')
+        : e.message || (e.code === 'rate' ? 'Wait a moment, then ask again.' : 'Ask again in a minute.')
   const needKey = e.code === 'quota' || e.code === 'budget' || e.code === 'key'
   return (
     // Not an alert: the conversation's one status region (Announcer) says it once, and an answer restored from an earlier

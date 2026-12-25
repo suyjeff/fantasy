@@ -27,7 +27,7 @@ const COMMON = new Set(
 /** Words a name follows or precedes ("who has ___", "___ or ___"): where a misspelt name is read as one. */
 const SLOT = new Set('has have owns own owned got about is on start sit bench drop add get trade for with and or vs versus over than of rostered owner keep cut sell buy bid'.split(' '))
 
-/** Nicknames that no rule derives: the short form → the player's full name (normalised). */
+/** Short forms that always mean one player, whoever else has the name: the form → his full name (normalised). */
 const NICKS: Record<string, string> = {
   cmc: 'christian mccaffrey',
   jj: 'justin jefferson',
