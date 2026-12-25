@@ -40,6 +40,7 @@ const trim = (d: LeagueData): LeagueData => {
     weekPoints: Object.fromEntries(Object.entries(d.weekPoints).map(([w, x]) => [w, pick(x)!])),
     projections: pick(d.projections) ?? null,
     projectionsByWeek: Object.fromEntries(Object.entries(d.projectionsByWeek).map(([w, x]) => [w, pick(x)!])),
+    sleeperByWeek: Object.fromEntries(Object.entries(d.sleeperByWeek).map(([w, x]) => [w, pick(x)!])),
     horizon: d.horizon.map((h) => ({ ...h, pts: pick(h.pts)! })),
     rawHorizon: d.rawHorizon.map((h) => ({ ...h, pts: pick(h.pts)! })),
     context: pick(d.context)!,
@@ -86,7 +87,6 @@ export const anonymise = (d: LeagueData): LeagueData => {
     users,
     me: { ...users.find((u) => u.user_id === d.me.user_id)! },
     rosters: d.rosters.map((r) => ({ ...r, metadata: null })),
-    history: d.history ? { ...d.history, league: clean(d.history.league) } : null,
     warnings: d.warnings.map((w) => w.replace(/"[^"]*"/g, '"…"')),
   }
   return remapIds(out, new Map()) as LeagueData

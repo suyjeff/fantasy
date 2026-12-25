@@ -1,4 +1,4 @@
-// Client error reports: the app's reporter (lib/report.ts) sends `{ v: 1, msg, stack, hash, build, ua, t }` (a
+// Client error reports: the app's reporter (src/shared/lib/report.ts) sends `{ v: 1, msg, stack, hash, build, ua, t }` (a
 // text/plain body, by sendBeacon) to POST /report, and GET /report (guarded by the REPORT_KEY secret, as a bearer
 // token) lists the latest. They live in one SQLite-backed Durable Object (ReportLog), the meter's pattern (src/meter.ts):
 // it sees every report in order, so its daily caps hold across isolates, and it keeps a ring buffer of the last `keep`,
@@ -121,7 +121,7 @@ export class ReportCore {
 /** The Durable Object (SQLite-backed: wrangler.toml `new_sqlite_classes`). */
 export class ReportLog {
   private core: ReportCore
-  constructor(state: { storage: { sql: SqlLike } }, _env?: unknown) {
+  constructor(state: { storage: { sql: SqlLike } }) {
     this.core = new ReportCore(state.storage.sql)
   }
   async fetch(req: Request): Promise<Response> {

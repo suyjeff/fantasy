@@ -4,15 +4,13 @@ import { appUrl, LEAGUE_ID } from '../../../workers/grades/src/links'
 import { MAX_TRADE_CHARS } from '../../../workers/grades/src/tradeLink'
 
 /**
- * A shared Power Rank link: `?league=<id>&season=<year>&reveal=<week>`. It is read once on arrival and kept in memory
- * while the visitor gets through onboarding (and the tour), so it survives the name prompt; the address keeps its
- * parameters until the link has been used, so a reload in the middle of that still finds it. Then the league is selected
- * if the visitor is in it, and the week's reveal opens (useReveal). Used up, the parameters come off the address.
+ * A shared Power Rank link: `?league=<id>&season=<year>&reveal=<week>`. Read once on arrival and kept through onboarding;
+ * the address keeps its parameters until the link has been used, so a reload in the middle still finds it.
  *
  * `reveal=` alone, or `reveal=1`, means the latest week. A week number means that week; week 1 is written `01`.
  * The address itself is written in one place, workers/grades/src/links.ts, which the worker redirects to.
  */
-export type DeepLink = {
+type DeepLink = {
   league: string | null
   season: string | null
   week: number | 'latest' | null
@@ -67,7 +65,7 @@ const clearParams = () => {
 }
 
 /** What the visitor is told when the link cannot be followed all the way. */
-export type DeepNote = { text: string }
+type DeepNote = { text: string }
 
 const NOT_IN_TRADE = 'That trade is from a league this account is not in, so it can’t open here. Use “Switch user” (or “Switch league or team” for ESPN) in Settings to open it as a member.'
 const NOT_IN_LEAGUE = 'That link is for a league this account is not in, so this is your own league instead.'
@@ -77,11 +75,7 @@ const SWITCH_MS = 20000
 
 /**
  * `ready` is the link once its league is the one on screen (or it names none): hand it to useReveal, which opens the week
- * and calls `finish`. `note` is a friendly line for a link that could not be followed.
- *
- * The league is found in the visitor's own list of leagues. A link from another season asks the app to look at that
- * season; if the visitor has no such league there, it goes back to where they were and opens the same week in their own
- * league, with a note, rather than saying they are not in a league they may well be in.
+ * and calls `finish`. A link to a league the visitor is not in opens the same week in their own, and `note` says so.
  */
 export const useDeepLink = ({
   onboarded,

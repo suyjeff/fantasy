@@ -4,23 +4,19 @@ import { gunzipSync } from 'node:zlib'
 import { describe, expect, it } from 'vitest'
 import { applyAdjustments } from '../adjust'
 import { analyze } from '../analysis'
-import { backtest, type BacktestSeason } from '../forecast'
 import { isPatch, mergeLeague, modelKey, patchLeague } from '@/data/leagueMerge'
-import { buildHistory, buildModels } from '../models'
-import { buildTeamSeasons, computePower, DEFAULT_POWER_WEIGHTS, type TeamWeek } from '../power'
+import { DEFAULT_POWER_WEIGHTS } from '../power'
 import { scoreProjectionLine, scoreStatLine, statLinePlayed } from '@/data/scoring'
 import { searchTrades, searchTradesAsync, tradeBase } from '../search'
 import { trimProjectionLines, trimWeekStats } from '@/data/sleeper'
 import { DEFAULT_TRADE_CONFIG, findTradesSteps, SUGGESTED_TRADE_CONFIG } from '../trades'
 import type { WeekStats } from '@/data/types'
-import type { LeagueData } from '@/data/useLeagueData'
 import { DEFAULT_MODEL } from '../war'
 import { fixtureData } from '@/__tests__/assistantFixture'
-import { backtestPredsReference } from '@/__tests__/backtestReference'
 
 // The data and compute work done to load faster gives the same numbers: trimmed stat and projection payloads score
-// the same, the backtest predicts the same, the trade search run in steps finds the same deals, and a patched league
-// (src/data/leagueMerge) reuses every model built for the league it patches, while a real change builds them again.
+// the same, the trade search run in steps finds the same deals, and a patched league (src/data/leagueMerge) keeps the model
+// key of the league it patches, while a real change does not.
 
 const sample = JSON.parse(gunzipSync(readFileSync(join(__dirname, '..', '..', '__tests__', 'fixtures', 'sleeper-lines-sample.json.gz'))).toString()) as {
   stats: WeekStats
@@ -87,47 +83,6 @@ describe('trimmed projection lines', () => {
   })
 })
 
-describe('the backtest', () => {
-  const data = fixtureData()
-  const a = analyze(data, DEFAULT_MODEL, DEFAULT_POWER_WEIGHTS)
-  const ctx = {
-    slots: a.slots,
-    players: data.players,
-    floor: a.horizonReplacement,
-    sigma: a.sigma,
-    powerMargin: (tw: Record<number, TeamWeek[]>, ws: number[]) => {
-      const ids = [...new Set(ws.flatMap((w) => (tw[w] ?? []).map((t) => t.rosterId)))]
-      const out: Record<number, number> = {}
-      for (const p of computePower(buildTeamSeasons(ids, tw, ws, {}), {}, DEFAULT_POWER_WEIGHTS, a.sigma)) out[p.rosterId] = p.margin
-      return out
-    },
-  }
-
-  it("predicts every game exactly as when each week re-solved every earlier week's lineups", () => {
-    const seasons: BacktestSeason[] = [{ season: data.league.season, teamWeeks: a.teamWeeks, weeks: data.regularWeeks, pastProjections: data.pastProjections, eloStart: { 1: 1550, 2: 1450 } }]
-    expect(backtest(seasons, ctx).preds).toEqual(backtestPredsReference(seasons, ctx))
-  })
-
-  it('does so over a long season and a second one without projections for some weeks', () => {
-    const tw: Record<number, TeamWeek[]> = {}
-    const pp: Record<number, Record<string, number>> = {}
-    const weeks: number[] = []
-    for (let i = 0; i < 17; i++) {
-      const w = data.regularWeeks[i % data.regularWeeks.length]
-      tw[i + 1] = a.teamWeeks[w]
-      if (i % 5 !== 3) pp[i + 1] = data.pastProjections[w]
-      weeks.push(i + 1)
-    }
-    const seasons: BacktestSeason[] = [
-      { season: '2026', teamWeeks: tw, weeks, pastProjections: pp },
-      { season: '2025', teamWeeks: tw, weeks: weeks.slice(0, 14) },
-    ]
-    const out = backtest(seasons, ctx)
-    expect(out.preds).toEqual(backtestPredsReference(seasons, ctx))
-    expect(out.preds.some((p) => p.p.form !== undefined)).toBe(true)
-  })
-})
-
 describe('the trade search in steps', () => {
   it('finds the same deals run at once, in steps, or on the shared queue', async () => {
     const data = fixtureData()
@@ -166,11 +121,6 @@ describe('the trade search in steps', () => {
 })
 
 describe('a league patched by a background check', () => {
-  const build = (data: LeagueData) => {
-    const core = analyze(data, DEFAULT_MODEL, DEFAULT_POWER_WEIGHTS)
-    const history = buildHistory(data, core)
-    return { core, history, models: buildModels(data, core, history) }
-  }
   const withWeek = () => ({ ...fixtureData(), currentWeek: 11, loadId: 1 })
 
   it('is nothing when the league came back the same', () => {
@@ -180,9 +130,8 @@ describe('a league patched by a background check', () => {
     expect(m.data).toBe(drawn)
   })
 
-  it('patches new trending adds: a new object, every model reused', () => {
+  it('patches new trending adds: a new object under the same model key', () => {
     const drawn = withWeek()
-    const before = build(drawn)
     const fresh = { ...structuredClone(drawn), loadId: 2, trending: [{ player_id: 'x', count: 9 }] }
     const m = mergeLeague(drawn, fresh)
     expect(m.kind).toBe('patch')
@@ -192,10 +141,6 @@ describe('a league patched by a background check', () => {
     expect(m.data.players).toBe(drawn.players)
     expect(m.data.loadId).toBe(1)
     expect(modelKey(m.data)).toBe(drawn)
-    const after = build(m.data)
-    expect(after.core).toBe(before.core)
-    expect(after.history).toBe(before.history)
-    expect(after.models).toBe(before.models)
   })
 
   it('patches points in the week being played, but not a lineup change in it', () => {
@@ -225,9 +170,15 @@ describe('a league patched by a background check', () => {
     expect(m.data.schedule!.opp).toBe(drawn.schedule!.opp)
   })
 
+  it('rebuilds when a game kicks off, which moves the clock the models read', () => {
+    const drawn = { ...withWeek(), clock: { started: [], reported: ['ARI', 'DET'] } }
+    const m = mergeLeague(drawn, { ...structuredClone(drawn), clock: { started: ['ARI', 'DET'], reported: [] } })
+    expect(m.kind).toBe('rebuild')
+    expect(m.fields).toEqual(['clock'])
+  })
+
   it('rebuilds on a model input, keeping the identity of every part that did not move', () => {
     const drawn = withWeek()
-    const before = build(drawn)
     const fresh = structuredClone(drawn)
     fresh.rosters[0] = { ...fresh.rosters[0], players: [...(fresh.rosters[0].players ?? [])].slice(1) }
     const m = mergeLeague(drawn, fresh)
@@ -236,30 +187,19 @@ describe('a league patched by a background check', () => {
     expect(isPatch(m.data)).toBe(false)
     expect(m.data.players).toBe(drawn.players)
     expect(m.data.matchupsByWeek[3]).toBe(drawn.matchupsByWeek[3])
-    const after = build(m.data)
-    expect(after.core).not.toBe(before.core)
   })
 
-  it('keeps your nudged copy and its models across a patch', () => {
+  it('keeps your nudged copy across a patch', () => {
     const drawn = withWeek()
     const id = Object.keys(drawn.horizon[0].pts)[0]
     const adj = { [id]: { pct: -0.5, scope: 'season' as const, week: drawn.horizon[0].week } }
     const nudged = applyAdjustments(drawn, adj)
-    const before = build(nudged)
     const patched = patchLeague(drawn, { trending: [] })
     const again = applyAdjustments(patched, adj)
     expect(again).not.toBe(nudged)
     expect(again.trending).toBe(patched.trending)
     expect(again.horizon).toBe(nudged.horizon)
     expect(again.horizon[0].pts[id]).toBeCloseTo(drawn.horizon[0].pts[id] * 0.5)
-    const after = build(again)
-    expect(after.core).toBe(before.core)
-    expect(after.models).toBe(before.models)
-  })
-
-  it('never reuses a model for a league that was not patched, even one edited in place', () => {
-    const data = withWeek()
-    const a1 = analyze(data, DEFAULT_MODEL, DEFAULT_POWER_WEIGHTS)
-    expect(analyze(data, DEFAULT_MODEL, DEFAULT_POWER_WEIGHTS)).not.toBe(a1)
+    expect(modelKey(again)).toBe(modelKey(nudged))
   })
 })

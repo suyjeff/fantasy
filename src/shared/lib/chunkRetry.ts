@@ -40,7 +40,7 @@ const importMap = (): ImportMap => {
 const tries = new Map<string, number>()
 
 /** Imports the chunk `spec` names (relative to `base`, the importing chunk's URL), anew after a failure. */
-export const chunkImport = (spec: string, base: string): Promise<unknown> => {
+const chunkImport = (spec: string, base: string): Promise<unknown> => {
   const url = new URL(spec, base).href
   const n = tries.get(url) ?? 0
   return import(/* @vite-ignore */ retryUrl(url, n, importMap())).catch((e: unknown) => {

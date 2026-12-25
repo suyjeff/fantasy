@@ -38,7 +38,7 @@ export const Img = ({ src, alt, size = 24, fill, bare, edge = true, className, f
 }
 
 export const Avatar = ({ src, name, size = 24, fill }: { src: string | null; name: string; size?: number; fill?: boolean }) => (
-  <Img src={src} alt="" size={size} fill={fill} className="rounded-2" fallback={initials(name).slice(0, 1)} />
+  <Img src={src} alt="" size={size} fill={fill} className="ff-av rounded-2" fallback={initials(name).slice(0, 1)} />
 )
 
 export const playerImage = (id: string, player?: TrimmedPlayer) =>

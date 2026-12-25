@@ -1,18 +1,19 @@
 import React, { useMemo } from 'react'
-import type { Slate, SlateGame, SlateMatchup, SlatePlayer, SlateSide } from '@/engine/slate'
+import { slotName } from '@/engine/lineup'
+import { not, type Slate, type SlateGame, type SlateMatchup, type SlatePlayer, type SlateSide } from '@/engine/slate'
 import { benchIds } from '@/engine/roster'
 import { useFantasy } from '@/shared/store/fantasy'
 import PlayerName from './PlayerName'
 import TeamName from './TeamName'
 import { dayOf } from './slateBits'
-import { BOX_LINE, Pts, ScoreState, WeekScore, WinBar, cx, fmt, fmtSigned, odds, pct, usePhone, type PtsKind } from '@/shared/ds'
+import { BOX_LINE, Pts, ScoreState, WeekScore, WinBar, cx, fmt, odds, pct, usePhone, type PtsKind, recordText } from '@/shared/ds'
 import { useSlate } from '@/shared/hooks/useSlate'
 import { boxScore, useWeekNow, type WeekNow } from '@/shared/hooks/useWeekNow'
 
 // The pieces every matchup view shares: the Matchups page, its sheet, and your matchup on Gameday.
 
 /** One player's score as it stands: final, live, or projected; a starter with no game this week scores nothing. */
-export const scoreOf = (p: SlatePlayer | undefined, proj: number): { value: number; kind: PtsKind; expect: number; proj: number } =>
+const scoreOf = (p: SlatePlayer | undefined, proj: number): { value: number; kind: PtsKind; expect: number; proj: number } =>
   !p
     ? { value: 0, kind: 'final', expect: 0, proj: 0 }
     : p.actual != null
@@ -22,23 +23,19 @@ export const scoreOf = (p: SlatePlayer | undefined, proj: number): { value: numb
         : { value: p.proj, kind: 'proj', expect: p.proj, proj: p.proj }
 
 /** A side's starters by where their games stand: over, under way, still to come. Starters on a bye or ruled out count in none. */
-export type SideCount = { final: number; live: number; left: number }
+type SideCount = { final: number; live: number; left: number }
 
 /**
  * A side's score: final once every starter's game is; live while one of them is playing; between games, what it
  * has banked; projected before the week starts.
  */
-export const sideKind = (c: SideCount, started: boolean): PtsKind =>
+const sideKind = (c: SideCount, started: boolean): PtsKind =>
   !started ? 'proj' : c.live === 0 && c.left === 0 ? 'final' : c.live > 0 ? 'live' : 'banked'
 
-/** "3 final · 1 live · 5 to play": a side's week in its starters, the parts that are not zero. */
-export const countLine = (c: SideCount) =>
-  [c.final && `${c.final} final`, c.live && `${c.live} live`, `${c.left} to play`].filter(Boolean).join(' · ')
-
-export type SlotRow = { slot: string; a: string | null; b: string | null; sa: ReturnType<typeof scoreOf> | null; sb: ReturnType<typeof scoreOf> | null; edge: number }
+type SlotRow = { slot: string; a: string | null; b: string | null; sa: ReturnType<typeof scoreOf> | null; sb: ReturnType<typeof scoreOf> | null; edge: number }
 
 /** A side's win chance. Once the games have begun it can be settled for real, so it is a plain share; before, it is a forecast and never reads as a certainty. */
-export const winText = (m: { started: boolean }, p: number) => (m.started ? pct(p) : odds(p))
+export const winText = (m: { started: boolean }, p: number | null) => (m.started ? pct(p) : odds(p))
 
 /** A matchup read for display: both sides, their score kinds, slot by slot, and the players still to decide it. */
 export type MatchupRead = {
@@ -47,8 +44,8 @@ export type MatchupRead = {
   /** Ordered as asked: `a` is the side asked for first (you, on your matchup). */
   a: SlateSide
   b: SlateSide
-  /** P(a wins). */
-  p: number
+  /** P(a wins); null when the slate can't say. */
+  p: number | null
   started: boolean
   kindA: PtsKind
   kindB: PtsKind
@@ -105,13 +102,13 @@ export const useMatchups = () => {
         const ib = lb[i] && lb[i] !== '0' ? lb[i] : null
         const sa = ia ? scoreOf(slate.byId[ia], proj[ia] ?? 0) : null
         const sb = ib ? scoreOf(slate.byId[ib], proj[ib] ?? 0) : null
-        return { slot: slot.name.replace('SUPER_FLEX', 'SF'), a: ia, b: ib, sa, sb, edge: (sa?.expect ?? 0) - (sb?.expect ?? 0) }
+        return { slot: slotName(slot.name), a: ia, b: ib, sa, sb, edge: (sa?.expect ?? 0) - (sb?.expect ?? 0) }
       })
       const deciders = [...a.starters, ...b.starters]
         .map((id) => slate.byId[id])
         .filter((x): x is SlatePlayer => !!x && x.actual == null)
         .sort((x, y) => y.swing - x.swing)
-      const p = flip ? 1 - match.pA : match.pA
+      const p = flip ? not(match.pA) : match.pA
       const countA = count(a.rosterId)
       const countB = count(b.rosterId)
       return {
@@ -136,9 +133,6 @@ export const useMatchups = () => {
   return { slate: slate as Slate, live, week, read, started, proj, totals, now }
 }
 
-/** The win-odds bar between two sides (ui WinBar). */
-export const OddsBar = WinBar
-
 /** What a matchup's headline reads: a full MatchupRead has it, and so can a forecast for a week not yet on the slate. */
 export type MatchupHead = Pick<MatchupRead, 'a' | 'b' | 'p' | 'started' | 'kindA' | 'kindB' | 'countA' | 'countB' | 'close'>
 
@@ -147,7 +141,7 @@ export const MatchupScore = ({ m, size = 'lg' }: { m: MatchupHead; size?: 'lg' |
   const { analysis } = useFantasy('analysis')
   const record = (id: number) => {
     const s = analysis.seasonById[id]
-    return s ? `${s.wins}-${s.losses}${s.ties ? `-${s.ties}` : ''}` : ''
+    return s ? recordText(s) : ''
   }
   const big = size === 'lg' ? 'text-34 sm:text-42' : 'text-28'
   const side = (s: SlateSide, kind: PtsKind, align: 'left' | 'right', c: SideCount) => (
@@ -200,8 +194,8 @@ export const MatchupScore = ({ m, size = 'lg' }: { m: MatchupHead; size?: 'lg' |
       </div>
       <div className="mt-4 flex items-center gap-2">
         <WinShare text={winText(m, m.p)} />
-        <OddsBar p={m.p} height="h-2" />
-        <WinShare text={winText(m, 1 - m.p)} right />
+        <WinBar p={m.p} height="h-2" />
+        <WinShare text={winText(m, not(m.p))} right />
       </div>
       <div className="mt-1 text-balance text-center text-11.5 text-ff-text2">
         <Outlook m={m} />
@@ -221,7 +215,7 @@ const WinShare = ({ text, right }: { text: string; right?: boolean }) => (
  * One line under the odds: who the numbers favour and by how much, or who won once every game is over. Close
  * games say so first. Your side is "you"; anyone else's by team name.
  */
-export const Outlook = ({ m }: { m: MatchupHead }) => {
+const Outlook = ({ m }: { m: MatchupHead }) => {
   const { analysis } = useFantasy('analysis')
   const margin = m.a.mu - m.b.mu
   const lead = margin >= 0 ? m.a.rosterId : m.b.rosterId
@@ -229,6 +223,7 @@ export const Outlook = ({ m }: { m: MatchupHead }) => {
   const name = analysis.teamById[lead]?.name ?? 'They'
   const by = fmt(Math.abs(margin))
   if (m.started && m.kindA === 'final' && m.kindB === 'final') return <>{Math.abs(margin) < 0.05 ? 'Tied' : `${mine ? 'You' : name} won by ${by}`}</>
+  if (m.p == null) return <>No projections</>
   if (Math.abs(margin) < 0.05) return <span className="text-ff-warn">Dead even</span>
   return (
     <>
@@ -239,16 +234,14 @@ export const Outlook = ({ m }: { m: MatchupHead }) => {
 }
 
 /** How a lineup is drawn: `full` on the Matchups page, `sheet` in the matchup sheet, `dense` in the dashboard widget. Phones always take the narrow form. */
-export type DuelVariant = 'full' | 'sheet' | 'dense'
+type DuelVariant = 'full' | 'sheet' | 'dense'
 
 /** What the slot rows need; `now` and `gameOf` are missing for a week that is not on the slate yet, which is all projections. */
 export type SlotSource = Pick<MatchupRead, 'rows'> & Partial<Pick<MatchupRead, 'now' | 'gameOf'>>
 
 /**
- * Every slot against its opposite, QB against QB: each starter with his game (opponent and day, then the score as
- * it stands or his projection), the two scores meeting at the centre over a bar that grows toward the side ahead in
- * that slot. A starter in a live game is lit; box lines show wide, and fold away on a phone, where a name wraps to
- * a second line rather than cut short. A tap on his name opens him; a tap elsewhere in his cell does too, or hands him
+ * Every slot against its opposite: each starter with his game and score (or projection), over a bar that grows toward the
+ * side ahead. Box lines show wide only. A tap on his name opens him; a tap elsewhere in his cell does too, or hands him
  * to `onPlayer` (a dashboard channel) when given.
  */
 export const SlotTable = ({ m, variant = 'full', empty, onPlayer }: { m: SlotSource; variant?: DuelVariant; empty?: (i: number, side: 'a' | 'b') => React.ReactNode; onPlayer?: (id: string) => void }) => {
@@ -387,7 +380,7 @@ export const Benches = ({ m, a, b, inset }: { m: Pick<MatchupRead, 'now'>; a: nu
         <div key={s.id} className="min-w-0">
           <div className="mb-1 truncate font-mono text-10.5 text-ff-muted">{s.name}</div>
           {s.ids.length ? (
-            <ul className="divide-y divide-ff-line/60">
+            <ul className="rule-y rule-ff-line/60">
               {s.ids.map((id) => {
                 const w = m.now.of(id)
                 return (

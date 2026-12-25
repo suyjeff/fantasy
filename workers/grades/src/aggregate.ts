@@ -48,7 +48,6 @@ export type PartnerContribution = {
 export type Contribution = {
   all: Sum
   partners: Record<string, PartnerContribution>
-  at: number
 }
 
 /** What a read gets back: everyone else's grades, summed. */
@@ -61,25 +60,25 @@ export type Prior = {
   clients: number
 }
 
-// Same targets as the app (lib/grades.ts): a grade is a point on the odds scale.
+// Same targets as the app (src/engine/grades.ts): a grade is a point on the odds scale.
 export const TARGET: Record<Grade, number> = { yes: 0.65, maybe: 0.4, no: 0.07 }
 const logit = (p: number) => Math.log(p / (1 - p))
 
 // ---- Grades from an older read ----
-// The app's trade read is versioned (lib/behavior.ts ACCEPT_VERSION). A grade's residual is its target less the read
+// The app's trade read is versioned (src/engine/behavior.ts ACCEPT_VERSION). A grade's residual is its target less the read
 // it was given, so a grade from version 1 is moved onto the current read first. The app imports these, so the
 // worker and the app take the same residual from the same grade by construction.
 
-/** The app's trade read version (lib/behavior.ts ACCEPT_VERSION). */
+/** The app's trade read version (src/engine/behavior.ts ACCEPT_VERSION). */
 export const ACCEPT_VERSION = 2
 /**
  * The deal part of a version-1 read (its log-odds less v1's manager terms) onto the current read's: the least-squares
  * line through the 682 suggested trades read both ways on the fixture and a live league, residual sd 0.16.
  */
 export const RECENTER_V1 = { a: -0.013, b: 0.602 }
-/** The most the current read lets a deal read before your grades (lib/behavior.ts ACCEPT.ceiling, 90%), as log-odds. */
+/** The most the current read lets a deal read before your grades (src/engine/behavior.ts ACCEPT.ceiling, 90%), as log-odds. */
 export const CEILING = logit(0.9)
-/** Who a manager is, as the read counts it now, on each version (lib/behavior.ts managerTerms). */
+/** Who a manager is, as the read counts it now, on each version (src/engine/behavior.ts managerTerms). */
 export type ManagerTerms = { v1: number; v2: number }
 
 /**
@@ -124,8 +123,8 @@ export const cleanGrade = (raw: unknown): StoredGrade | null => {
 }
 
 /** What one browser's grades add up to. Mirrors learn() in the app. */
-export const contribute = (grades: StoredGrade[], at = 0): Contribution => {
-  const out: Contribution = { all: { sum: 0, n: 0 }, partners: {}, at }
+export const contribute = (grades: StoredGrade[]): Contribution => {
+  const out: Contribution = { all: { sum: 0, n: 0 }, partners: {} }
   for (const r of grades) {
     const p = (out.partners[r.partnerId] ??= { sum: 0, n: 0, old: [], dormant: false, untouchable: [], ask: {} })
     // A reason that is a rule of its own does not also drag the manager's whole curve.

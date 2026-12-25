@@ -6,9 +6,9 @@ import type { Availability } from '@/engine/availability'
 import type { Usage } from '@/engine/context'
 import { lastName } from '@/shared/lib/names'
 import { pronouns } from '@/shared/lib/pronoun'
-import { optimalLineup } from '@/engine/lineup'
-import { playerCV, sideOf } from '@/engine/oneGame'
-import { positionCV } from '@/engine/slate'
+import { bestLineup } from '@/engine/lineup'
+import { gameSd, sideOf, spreadScale } from '@/engine/oneGame'
+import { not, projectionsFor } from '@/engine/slate'
 import {
   MAX_PICKS,
   SET_SIZE,
@@ -16,7 +16,6 @@ import {
   comboDiff,
   comboProblem,
   decide,
-  eligibleSlots,
   ifPlays,
   lateTip,
   linesFor,
@@ -32,7 +31,6 @@ import {
   whyClose,
   winOdds,
   THEY,
-  beats,
   lineupDraws,
   lineupDecides,
   type Facts,
@@ -50,10 +48,10 @@ import { useAsgmMaybe } from '@/features/assistant/AsgmProvider'
 import { useAvailability } from '@/shared/hooks/useAvailability'
 import { useFantasy } from '@/shared/store/fantasy'
 import { useSlate } from '@/shared/hooks/useSlate'
+import { pct } from '@/shared/lib/format'
+import { readJson, writeStored } from '@/shared/lib/storage'
 
-// The page's reading of a comparison: every number it shows, worked out from the league already loaded. The math
-// lives in src/features/startsit/lib/startSit; this gathers each player's week (the model's points, his chance to play, his spread, his
-// game) and your lineup and matchup around them.
+// The page's reading of a comparison: each player's week, your lineup and your matchup, gathered for lib/startSit.
 
 export type Mode = 'players' | 'combos'
 
@@ -63,13 +61,13 @@ const ROOFED = new Set(['ARI', 'ATL', 'DAL', 'DET', 'HOU', 'IND', 'LV', 'LAR', '
 const WINTER_WEEK = 13
 const DAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 
-export type GameState = 'pre' | 'live' | 'final'
+type GameState = 'pre' | 'live' | 'final'
 
 export type PlayerRead = {
   id: string
   player: TrimmedPlayer
-  /** Sleeper's projection for the week, and the model's expectation. */
-  proj: number
+  /** Sleeper's own projection for the week, and the model's expectation. */
+  sleeper: number
   exp: number
   outlook: Outlook
   facts: Facts
@@ -86,8 +84,6 @@ export type PlayerRead = {
   teamTotal: number | null
   usage: Usage | null
   recent: { week: number; pts: number | null; proj: number | null }[]
-  /** Starting slots he can fill in this league. */
-  slots: string[]
 }
 
 export type OptionRead = {
@@ -109,14 +105,12 @@ export type Read = {
   totalNow: number | null
   players: Record<string, PlayerRead>
   options: OptionRead[]
-  /** Head to head: how often the row's option outscores the column's. */
-  h2h: number[][]
   verdict: Verdict | null
-  /** Why it is close, when it is. */
+  /** What the other side has back, in a close call. */
   why: string | null
   /** What would push it each way, by option key. */
   scenarios: Scenario[]
-  /** The case for the pick, when the call is clear. */
+  /** What backs a clear call or counts against it, beyond the figures. */
   reasons: Reason[]
   tip: string | null
   /** A combo that cannot be compared yet, and why. */
@@ -136,9 +130,7 @@ export type Read = {
   outside: boolean
 }
 
-const round1 = (x: number) => Math.round(x * 10) / 10
-
-/** The league's numbers the reading needs, built once per load. */
+/** The league's numbers the reading needs. */
 const useEnv = () => {
   const { data, analysis, core, models } = useFantasy('data', 'analysis', 'core', 'models')
   const asgm = useAsgmMaybe()
@@ -151,10 +143,7 @@ const useEnv = () => {
   const settled = slate.games.length > 0 && slate.games.every((g) => g.final)
   const week = settled ? (data.horizon.find((h) => h.week > slate.week)?.week ?? slate.week) : slate.week
   const onSlate = week === slate.week
-  const proj = useMemo(
-    () => (onSlate ? slateProj : (data.projectionsByWeek[week] ?? data.horizon.find((h) => h.week === week)?.pts ?? {})),
-    [onSlate, slateProj, data.projectionsByWeek, data.horizon, week],
-  )
+  const proj = useMemo(() => (onSlate ? slateProj : projectionsFor(data, week)), [onSlate, slateProj, data, week])
   const totals = useMemo(() => (onSlate ? slateTotals : totalsFor(lg, week)), [onSlate, slateTotals, lg, week])
   const me = analysis.myRosterId
   const roster = useMemo(() => (me != null ? (analysis.teamById[me]?.players ?? []).filter((id) => data.players[id]) : []), [me, analysis.teamById, data.players])
@@ -162,15 +151,11 @@ const useEnv = () => {
   return useMemo(() => {
     const players = data.players
     const expWeek = data.horizon.find((h) => h.week === week)?.pts ?? null
-    const cvOf = playerCV(analysis.values, players, positionCV(data.weekPoints, data.valueWeeks, players))
     const sigma = models.forecast?.sigma ?? models.forecastInput.sigmaFallback
-    // One scale for the week, as src/engine/oneGame sets it: your projected lineup carries the league's weekly spread.
-    const lineup0 = optimalLineup(
-      analysis.slots,
-      roster.map((id) => ({ id, fpos: players[id].fpos, pts: proj[id] ?? 0 })),
-    )
-    const raw = lineup0.assignments.filter((a): a is NonNullable<typeof a> => !!a && a.pts > 0).map((a) => cvOf(a.id) * Math.max(1, a.pts))
-    const k = raw.length ? Math.min(2.5, Math.max(0.8, sigma / Math.sqrt(raw.reduce((s, x) => s + x * x, 0) || 1))) : 1
+    // For the matchup's odds only: your projected lineup carries the league's weekly spread (src/engine/oneGame spreadScale).
+    const lineup0 = bestLineup(analysis.slots, roster, players, (id) => proj[id] ?? 0)
+    const raw = lineup0.assignments.filter((a): a is NonNullable<typeof a> => !!a && a.pts > 0).map((a) => gameSd(players[a.id]?.pos, a.pts))
+    const k = spreadScale(raw, sigma)
     const outlooks = new Map<string, Outlook>()
     const outlookOf = (id: string): Outlook => {
       const hit = outlooks.get(id)
@@ -186,20 +171,23 @@ const useEnv = () => {
         const exp = expWeek?.[id]
         const mean = play > 0 ? (exp != null ? exp : (proj[id] ?? 0) * play) : 0
         const m = ifPlays({ mean, play })
-        o = { id, pos: p.pos, team: p.team, opp: g.opp, mean, play, sd: cvOf(id) * Math.max(1, m) * k }
+        o = { id, pos: p.pos, team: p.team, opp: g.opp, mean, play, sd: gameSd(p.pos, m) }
       }
       outlooks.set(id, o)
       return o
     }
-    const moments = (id: string) => momentsOf(outlookOf(id))
+    const moments = (id: string) => {
+      const o = outlookOf(id)
+      return momentsOf({ ...o, sd: o.sd * k })
+    }
 
     // Your game this week. On the slate's week, set to read the scoreboard's odds with the lineup you would set today;
     // a week further on, the opponent's best lineup by the same numbers.
     const match = me != null && onSlate ? slate.matchups.find((m) => m.a.rosterId === me || m.b.rosterId === me) : undefined
     const oppId = match ? (match.a.rosterId === me ? match.b.rosterId : match.a.rosterId) : me != null && !onSlate ? opponentIn(lg, me, week) : null
-    const ahead = oppId != null && !match ? sideOf(analysis.slots, analysis.teamById[oppId]?.players ?? [], players, expWeek ?? proj, cvOf, sigma) : null
+    const ahead = oppId != null && !match ? sideOf(analysis.slots, analysis.teamById[oppId]?.players ?? [], players, expWeek ?? proj, sigma) : null
     const oppSide: Side | null = match ? (match.a.rosterId === me ? match.b : match.a) : ahead
-    const pShown = match ? (match.a.rosterId === me ? match.pA : 1 - match.pA) : null
+    const pShown = match ? (match.a.rosterId === me ? match.pA : not(match.pA)) : null
     const lineupInput = { slots: analysis.slots, roster, players, moments }
     const now = roster.length ? seatsFor(lineupInput, [], [[]])[0] : null
     const opp = oppSide && now ? calibrate(now.total, now.variance, { mu: oppSide.mu, sd: oppSide.sd }, pShown) : null
@@ -215,7 +203,6 @@ const useEnv = () => {
       totals,
       slate,
       status,
-      expWeek,
       outlookOf,
       lineupInput,
       now,
@@ -273,7 +260,7 @@ const playerRead = (env: Env, id: string): PlayerRead | null => {
   return {
     id,
     player: p,
-    proj: env.proj[id] ?? 0,
+    sleeper: data.sleeperByWeek[week]?.[id] ?? 0,
     exp: outlook.mean,
     outlook,
     facts,
@@ -288,30 +275,16 @@ const playerRead = (env: Env, id: string): PlayerRead | null => {
     teamTotal,
     usage,
     recent: recentGames(lg, id, 3),
-    slots: eligibleSlots(analysis.slots, p.fpos),
   }
 }
 
-/** The case for the pick in a clear call: a few lines, each with its sign. */
-const caseFor = (v: Verdict, opt: (k: string) => OptionRead | undefined, name: (k: string) => string, facts: (k: string) => Facts[], lineup: boolean): Reason[] => {
-  const a = opt(v.pick)
-  const b = opt(v.next)
-  if (!a || !b) return []
-  const out: Reason[] = []
-  out.push({ tone: 'pos', text: `${round1(v.dMean) >= 0 ? `${round1(v.dMean).toFixed(1)} more` : `${round1(-v.dMean).toFixed(1)} fewer`} ${lineup ? 'lineup points' : 'points'} expected than with ${name(v.next)}` })
-  out.push({ tone: 'pos', text: lineup ? `Your lineup scores more in ${Math.round(v.pBeat * 100)}% of simulated weeks` : `Outscores ${name(v.next)} in ${Math.round(v.pBeat * 100)}% of simulated weeks` })
-  if (a.sum.p10 - b.sum.p10 >= 1) out.push({ tone: 'pos', text: `Safer floor: ${Math.round(a.sum.p10)} vs ${Math.round(b.sum.p10)} in a bad week` })
-  else if (b.sum.p10 - a.sum.p10 >= 1) out.push({ tone: 'neg', text: `Lower floor: ${Math.round(a.sum.p10)} vs ${Math.round(b.sum.p10)} in a bad week` })
-  if (a.sum.p90 - b.sum.p90 >= 1) out.push({ tone: 'pos', text: `Higher ceiling: ${Math.round(a.sum.p90)} vs ${Math.round(b.sum.p90)}` })
-  for (const f of facts(v.pick)) {
-    if (f.matchup === 'favorable') out.push({ tone: 'pos', text: `${f.name} draws a soft matchup for a ${f.pos}` })
-    if (f.matchup === 'unfavorable') out.push({ tone: 'neg', text: `${f.name} draws a tough matchup for a ${f.pos}` })
-    if (f.status && f.play < 1) out.push({ tone: 'warn', text: `${f.name} is ${f.status.toLowerCase()}: ${Math.round(f.play * 100)}% to play` })
-  }
-  if (v.dWin != null && a.win != null && b.win != null && Math.abs(v.dWin) >= 0.005)
-    out.push({ tone: 'pos', text: `Your win odds ${Math.round(b.win * 100)}% → ${Math.round(a.win * 100)}%` })
-  return out.slice(0, 5)
-}
+/** The case for the pick in a clear call: what the figures do not say. */
+const caseFor = (facts: Facts[]): Reason[] =>
+  facts.flatMap((f) => [
+    ...(f.matchup === 'favorable' ? [{ tone: 'pos' as const, text: `${f.name} draws a soft matchup for a ${f.pos}` }] : []),
+    ...(f.matchup === 'unfavorable' ? [{ tone: 'neg' as const, text: `${f.name} draws a tough matchup for a ${f.pos}` }] : []),
+    ...(f.status && f.play < 1 ? [{ tone: 'warn' as const, text: `${f.name} is ${f.status.toLowerCase()}: ${pct(f.play)} to play` }] : []),
+  ])
 
 /** The comparison read: `options` are player ids (head to head) or two sets of two (combos). */
 export const useStartSitRead = (mode: Mode, ids: string[], sets: string[][]): Read => {
@@ -353,31 +326,23 @@ export const useStartSitRead = (mode: Mode, ids: string[], sets: string[][]): Re
         top: shares[i] ?? 0,
       }
     })
-    // With a roster of yours, the call is on your lineup's week: what each option adds where it would play. Without
-    // one, the players head to head.
-    // When none of them would start for you (free agents, other teams' players, a reserve behind your starters), every
-    // option leaves the same lineup: the lineup has nothing to say, so they go head to head on their own weeks.
+    // The call is on your lineup's week where the lineup has a say; else the players head to head.
     const onLineup = !!seats && lineupDecides(options.map((o) => o.seat), opts)
     const outside = !!seats && options.length >= 2 && !onLineup
     const callDraws = optDraws.map((d, i) => (onLineup && options[i].seat ? lineupDraws(d, options[i].seat!, opts[i], (id) => env.outlookOf(id).mean, (id) => draws[id]) : d))
     const callMean = (i: number) => (onLineup ? (options[i].seat?.total ?? options[i].sum.mean) : options[i].sum.mean)
-    const h2h = callDraws.map((a, i) => callDraws.map((b, j) => (i === j ? 0.5 : beats(a, b))))
     const verdict = ready ? decide(options.map((o, i) => ({ key: o.key, draws: callDraws[i], mean: callMean(i), win: onLineup ? o.win : null })), env.pNow) : null
-    // In a head to head, players your lineup has no slot for this week: they cannot be the call.
-    // Options that score more on their own than the call, but add less where your lineup would play them: who
-    // they would push out, so the page can say why.
+    const byKey = (k: string) => options.find((o) => o.key === k)
     const outranked: Read['outranked'] = []
     if (verdict && onLineup) {
-      const p = byKeyOf(options, verdict.pick)
+      const p = byKey(verdict.pick)
       for (const o of options)
         if (p && o.key !== verdict.pick && o.sum.mean > p.sum.mean + 0.5 && o.seat?.slot) {
           const out = o.seat.displaces.filter((id) => !all.includes(id)).sort((x, y) => env.outlookOf(y).mean - env.outlookOf(x).mean)[0]
           if (out) outranked.push({ key: o.key, pushes: out, pts: env.outlookOf(out).mean })
         }
     }
-    // Players the lineup would not start with their option: no slot for him, or better players at his spots.
     const benched = onLineup ? options.flatMap((o) => (o.seat ? o.ids.filter((id) => !o.seat!.starters.includes(id)) : [])) : []
-    const byKey = (k: string) => options.find((o) => o.key === k)
     const name = (k: string) => {
       const o = byKey(k)
       return o ? o.ids.map((id) => players[id]?.facts.name ?? id).join(' + ') : k
@@ -388,7 +353,7 @@ export const useStartSitRead = (mode: Mode, ids: string[], sets: string[][]): Re
       if (!o) return []
       if (mode === 'players') return o.ids.map((id) => players[id]?.facts).filter((f): f is Facts => !!f)
       const other = options.find((x) => x.key !== k)
-      const only = other ? comboDiff(o.ids, other.ids).onlyA : o.ids
+      const only = other ? comboDiff(o.ids, other.ids) : o.ids
       return only.map((id) => players[id]?.facts).filter((f): f is Facts => !!f)
     }
     let why: string | null = null
@@ -410,7 +375,7 @@ export const useStartSitRead = (mode: Mode, ids: string[], sets: string[][]): Re
           { key: verdict.pick, players: deciding(verdict.pick) },
           { key: verdict.next, players: deciding(verdict.next) },
         ])
-      } else reasons = caseFor(verdict, byKey, name, deciding, onLineup)
+      } else reasons = caseFor(deciding(verdict.pick))
       const [fa] = deciding(verdict.pick)
       const [fb] = deciding(verdict.next)
       const flexOk = (f: Facts) => analysis.slots.some((s) => s.eligible.length > 1 && players[f.id] && s.eligible.some((e) => players[f.id].player.fpos.includes(e)))
@@ -423,7 +388,6 @@ export const useStartSitRead = (mode: Mode, ids: string[], sets: string[][]): Re
       totalNow: env.now?.total ?? null,
       players,
       options,
-      h2h,
       verdict,
       why,
       scenarios: scen,
@@ -440,87 +404,55 @@ export const useStartSitRead = (mode: Mode, ids: string[], sets: string[][]): Re
   }, [env, mode, ids, sets])
 }
 
-const byKeyOf = (options: OptionRead[], k: string) => options.find((o) => o.key === k)
-
 // ---------- Who to compare ----------
 
+type Closest = { slots: { name: string; eligible: string[] }[]; roster: string[]; players: Record<string, TrimmedPlayer>; pts: (id: string) => number }
+
+/** Each starter someone on the bench could replace, with the best reserve for that slot: the smallest gap first. */
+const closeCalls = ({ slots, roster, players, pts }: Closest) => {
+  const lineup = bestLineup(slots, roster, players, pts)
+  const starters = new Set(lineup.assignments.map((a) => a?.id))
+  const bench = roster.filter((id) => players[id] && !starters.has(id) && pts(id) > 0).sort((a, b) => pts(b) - pts(a))
+  return lineup.assignments
+    .flatMap((a, i) => {
+      const fits = a ? bench.filter((b) => players[b].fpos.some((f) => slots[i].eligible.includes(f))) : []
+      return a && fits.length ? [{ id: a.id, fits, gap: pts(a.id) - pts(fits[0]) }] : []
+    })
+    .sort((a, b) => a.gap - b.gap)
+}
+
 /** The roster's closest call this week: the weakest starter in a slot a bench player could take, and that player. */
-export const closestCall = (env: { slots: { name: string; eligible: string[] }[]; roster: string[]; players: Record<string, TrimmedPlayer>; pts: (id: string) => number }) => {
-  const { slots, roster, players, pts } = env
-  const lineup = optimalLineup(
-    slots,
-    roster.filter((id) => players[id]).map((id) => ({ id, fpos: players[id].fpos, pts: pts(id) })),
-  )
-  const starters = lineup.assignments.map((a) => a?.id ?? null)
-  const bench = roster.filter((id) => players[id] && !starters.includes(id) && pts(id) > 0).sort((a, b) => pts(b) - pts(a))
-  let best: { gap: number; pair: [string, string] } | null = null
-  starters.forEach((s, i) => {
-    if (!s) return
-    for (const b of bench) {
-      if (!players[b].fpos.some((f) => slots[i].eligible.includes(f))) continue
-      const gap = pts(s) - pts(b)
-      if (!best || gap < best.gap) best = { gap, pair: [s, b] }
-      break
-    }
-  })
-  return (best as { gap: number; pair: [string, string] } | null)?.pair ?? null
+export const closestCall = (env: Closest): [string, string] | null => {
+  const first = closeCalls(env)[0]
+  return first ? [first.id, first.fits[0]] : null
 }
 
 /**
  * Two sets to start a combo from: your two weakest starters that someone on your bench could replace, against those
- * replacements (each the best reserve for that starter's slot), so both sets fill the same two slots.
+ * replacements, so both sets fill the same two slots. When both slots want the same reserve, the second takes the
+ * next best that fits it.
  */
-export const closestCombo = (env: Parameters<typeof closestCall>[0]): [string[], string[]] | null => {
-  const { slots, roster, players, pts } = env
-  const lineup = optimalLineup(
-    slots,
-    roster.filter((id) => players[id]).map((id) => ({ id, fpos: players[id].fpos, pts: pts(id) })),
-  )
-  const starters = new Set(lineup.assignments.map((a) => a?.id).filter((x): x is string => !!x))
-  const bench = roster.filter((id) => players[id] && !starters.has(id) && pts(id) > 0).sort((a, b) => pts(b) - pts(a))
-  const options = lineup.assignments
-    .map((a, i) => (a ? { id: a.id, i } : null))
-    .filter((x): x is { id: string; i: number } => !!x)
-    .map((x) => ({ ...x, sub: bench.find((b) => players[b].fpos.some((f) => slots[x.i].eligible.includes(f))) }))
-    .filter((x): x is { id: string; i: number; sub: string } => !!x.sub)
-    .sort((a, b) => pts(a.id) - pts(a.sub) - (pts(b.id) - pts(b.sub)))
-  const first = options[0]
+export const closestCombo = (env: Closest): [string[], string[]] | null => {
+  const [first, ...rest] = closeCalls(env)
   if (!first) return null
-  const second = options.find((x) => x.id !== first.id && x.sub !== first.sub) ?? (() => {
-    // Both slots want the same reserve: the next best reserve that fits the second slot.
-    const x = options.find((o) => o.id !== first.id)
-    const alt = x && bench.find((b) => b !== first.sub && players[b].fpos.some((f) => slots[x.i].eligible.includes(f)))
-    return x && alt ? { ...x, sub: alt } : undefined
-  })()
-  if (!second) return null
-  return [
-    [first.id, second.id],
-    [first.sub, second.sub],
-  ]
+  const sub = first.fits[0]
+  const second = rest.find((x) => x.fits[0] !== sub) ?? rest[0]
+  const other = second?.fits.find((b) => b !== sub)
+  return other ? [[first.id, second.id], [sub, other]] : null
 }
 
 type Saved = { players: string[]; sets: string[][] }
 
 const KEY = (league: string) => `ff:startsit:${league}`
 const load = (league: string): Saved | null => {
-  try {
-    const raw = JSON.parse(window.localStorage.getItem(KEY(league)) ?? 'null') as Partial<Saved> | null
-    if (!raw || !Array.isArray(raw.players) || !Array.isArray(raw.sets)) return null
-    return {
-      players: raw.players.filter((x): x is string => typeof x === 'string').slice(0, MAX_PICKS),
-      sets: [0, 1].map((i) => (Array.isArray(raw.sets?.[i]) ? (raw.sets![i] as unknown[]).filter((x): x is string => typeof x === 'string').slice(0, SET_SIZE) : [])),
-    }
-  } catch {
-    return null
+  const raw = readJson<Partial<Saved> | null>(KEY(league), null)
+  if (!raw || !Array.isArray(raw.players) || !Array.isArray(raw.sets)) return null
+  return {
+    players: raw.players.filter((x): x is string => typeof x === 'string').slice(0, MAX_PICKS),
+    sets: [0, 1].map((i) => (Array.isArray(raw.sets?.[i]) ? (raw.sets![i] as unknown[]).filter((x): x is string => typeof x === 'string').slice(0, SET_SIZE) : [])),
   }
 }
-const save = (league: string, s: Saved) => {
-  try {
-    window.localStorage.setItem(KEY(league), JSON.stringify(s))
-  } catch {
-    // Storage blocked: the comparison lasts this visit.
-  }
-}
+const save = (league: string, s: Saved) => void writeStored(KEY(league), JSON.stringify(s))
 
 /**
  * Who is being compared, kept per league in this browser so a comparison is there when you come back. A first visit

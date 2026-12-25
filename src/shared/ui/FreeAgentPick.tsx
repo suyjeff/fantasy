@@ -1,4 +1,3 @@
-import React from 'react'
 import { FREE_AGENT, PICKUP } from '@/shared/lib/labels'
 import { bestFreeAgent as bestFreeAgentIn } from '@/engine/moves'
 import type { LeagueData } from '@/data/useLeagueData'
@@ -6,12 +5,12 @@ import { useFantasy } from '@/shared/store/fantasy'
 import PlayerName from './PlayerName'
 
 /** The best free agent eligible for a slot in a week: who a "waiver fill" actually is. */
-export const bestFreeAgent = (data: LeagueData, rosteredBy: Record<string, number>, eligible: string[], week?: number | null) => {
+const bestFreeAgent = (data: LeagueData, rosteredBy: Record<string, number>, eligible: string[], week?: number | null) => {
   const h = (week != null ? data.horizon.find((x) => x.week === week) : null) ?? data.horizon[0]
   return h ? bestFreeAgentIn(data.players, rosteredBy, eligible, h.pts) : null
 }
 
-export const useFreeAgent = (eligible: string[], week?: number | null) => {
+const useFreeAgent = (eligible: string[], week?: number | null) => {
   const { data, analysis } = useFantasy('data', 'analysis')
   return bestFreeAgent(data, analysis.rosteredBy, eligible, week)
 }

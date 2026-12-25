@@ -1,16 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import { teamDisplayName } from '../analysis'
-import { bowlName, buildBracket, currentRound, projectBracket, seedsFrom } from '../bracket'
+import { bowlName, buildBracket, currentRound, projectBracket } from '../bracket'
 import { bracketsBefore, finishOf, pairAsBracket, pairWeek, pointsBefore, roundPairs, teamPlayoffs, tradeWindow, withBracketPairs, type PlayoffView } from '../playoffMode'
 import type { SleeperBracketGame, SleeperMatchup, SleeperUser } from '@/data/types'
 import type { LeagueData } from '@/data/useLeagueData'
 import { fixtureData } from '@/__tests__/assistantFixture'
+import { bracketOrder as seeded, bracketPoints as points } from '@/__tests__/builders'
 import fx from '@/__tests__/fixtures/bracket2025.json'
 
 // The 2025 season of a real 12-team league (as in bracket.test): six make it, 9 and 5 on byes, a toilet bowl below.
-const points = Object.fromEntries(Object.entries(fx.points).map(([w, m]) => [Number(w), Object.fromEntries(Object.entries(m).map(([t, x]) => [Number(t), x as number]))]))
-const div = Object.fromEntries(Object.entries(fx.div).map(([t, d]) => [Number(t), d as number]))
-const order = seedsFrom(fx.rows, div)
 const rounds = [[15], [16], [17]]
 const brackets = { winners: fx.winners as SleeperBracketGame[], losers: fx.losers as SleeperBracketGame[] }
 
@@ -81,7 +79,7 @@ describe('the playoffs as they stood', () => {
   })
 })
 
-const view = (clockWeek: number): PlayoffView => {
+const view = (clockWeek: number, order = seeded): PlayoffView => {
   const clock = { week: clockWeek, started: false }
   const common = { order, nPlayoff: 6, rounds, points: Object.fromEntries(Object.entries(points).filter(([w]) => Number(w) < clockWeek)), clock }
   const winners = buildBracket({ ...common, kind: 'winners', sleeper: bracketsBefore(brackets, clockWeek - 14).winners })!
@@ -101,6 +99,15 @@ describe('every team’s place in the playoffs', () => {
     expect(teamPlayoffs(v, o, b, 12)!.win).toBeGreaterThan(0)
     expect(teamPlayoffs(v, o, b, 9)).toMatchObject({ kind: 'bye', label: 'Bye', game: null })
     expect(teamPlayoffs(v, o, b, 1)).toMatchObject({ kind: 'bowl', label: 'Toilet bowl', title: 0 })
+  })
+
+  it('takes the field from Sleeper’s games when its last seed is not the app’s', () => {
+    // A tiebreak the app reads the other way: its sixth seed is in none of the title bracket's games.
+    const swapped = [...seeded.slice(0, 5), seeded[6], seeded[5], ...seeded.slice(7)]
+    const v = view(17, swapped)
+    const { o, b } = odds(v)
+    expect(Object.keys(v.winners!.seeds).map(Number).sort()).toEqual([...seeded.slice(0, 6)].sort())
+    expect(teamPlayoffs(v, o, b, seeded[6])).toMatchObject({ kind: 'bowl', title: 0 })
   })
 
   it('in round two: out, with the place game it still plays', () => {
@@ -166,7 +173,7 @@ describe('one rule for a week, loaded or live', () => {
 describe('a consolation bracket is not a toilet bowl', () => {
   it('names each kind of bowl for what it is', () => {
     const clock = { week: 15, started: false }
-    const common = { order, nPlayoff: 6, rounds, points: {}, clock }
+    const common = { order: seeded, nPlayoff: 6, rounds, points: {}, clock }
     const consolation = buildBracket({ ...common, kind: 'losers', sleeper: null, toilet: false })!
     const toilet = buildBracket({ ...common, kind: 'losers', sleeper: null, toilet: true })!
     expect(consolation.toilet).toBe(false)
@@ -176,8 +183,8 @@ describe('a consolation bracket is not a toilet bowl', () => {
     // Its last round decides the bowl's winner, not last place.
     expect(consolation.rounds[consolation.rounds.length - 1].name).toBe('Consolation final')
     const winners = buildBracket({ ...common, kind: 'winners', sleeper: null })!
-    const v: PlayoffView = { phase: 'playoffs', start: 15, clock, weeksLeft: 0, nPlayoff: 6, order, winners, losers: consolation, round: 0, points: {}, rounds }
-    expect(teamPlayoffs(v, null, null, order[11])).toMatchObject({ kind: 'bowl', label: 'Consolation' })
-    expect(teamPlayoffs({ ...v, losers: toilet }, null, null, order[11])).toMatchObject({ kind: 'bowl', label: 'Toilet bowl' })
+    const v: PlayoffView = { phase: 'playoffs', start: 15, clock, weeksLeft: 0, nPlayoff: 6, order: seeded, winners, losers: consolation, round: 0, points: {}, rounds }
+    expect(teamPlayoffs(v, null, null, seeded[11])).toMatchObject({ kind: 'bowl', label: 'Consolation' })
+    expect(teamPlayoffs({ ...v, losers: toilet }, null, null, seeded[11])).toMatchObject({ kind: 'bowl', label: 'Toilet bowl' })
   })
 })

@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- The page (vite.config.ts builds it to out/index.html). The build adds the build id and the first faces' preloads
+<!-- The page (vite.config.mts builds it to out/index.html). The build adds the build id and the first faces' preloads
      after the charset, and scripts/sw-manifest.mjs the version (meta ff-version). The language is declared so screen
      readers pronounce it right (WCAG 3.1.1). -->
 <html lang="en">
@@ -39,7 +39,7 @@
   <!-- Grayscale smoothing everywhere, portaled sheets included. -->
   <body class="antialiased">
     <!-- The app's root (src/shared/ds/scrollLock holds it still under a sheet). Until the code runs it holds the blank
-         canvas in the default theme's ground, as the static export's page did. -->
+         canvas in the default theme's ground. -->
     <div id="root"><div class="ff min-h-dvh bg-ff-bg"></div></div>
   </body>
 </html>

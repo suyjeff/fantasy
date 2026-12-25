@@ -1,22 +1,21 @@
 // Reading the model's words back into the league: players and teams by name, and the shared week-level numbers every
 // tool reads (projections, ranges, matchups, byes). Everything here is a pure read of the league already loaded.
-import { phi } from '@/engine/forecast'
+import { phi } from '@/shared/lib/num'
 import { normName, lastName } from '@/shared/lib/names'
-import { positionCV } from '@/engine/slate'
+import { gameSd } from '@/engine/oneGame'
 import { myPlayoffs, type MyPlayoffs } from '@/engine/playoffMode'
-import { roundName } from '@/engine/playoffSim'
+import { opponentRow } from '@/engine/power'
 import type { TrimmedPlayer } from '@/data/types'
 import { impliedTotals, mostWords, pointsAllowed, type Allowed, type StreamPos, type TeamTotal } from '@/engine/waivers'
 import type { AsgmLeague } from './league'
+import { pct } from '@/shared/lib/format'
 
 export const r1 = (x: number | null | undefined) => (x == null || !Number.isFinite(x) ? 0 : Math.round(x * 10) / 10)
-export const pct = (p: number | null | undefined) => (p == null || !Number.isFinite(p) ? '–' : p >= 0.995 ? '>99%' : p > 0 && p < 0.005 ? '<1%' : `${Math.round(p * 100)}%`)
 /** +1.2 / −0.4; anything that rounds to zero reads +0.0, never −0.0. */
 export const signed = (x: number, d = 1) => {
   const v = Number((x ?? 0).toFixed(d))
   return `${v >= 0 || Object.is(v, -0) ? '+' : '−'}${Math.abs(v).toFixed(d)}`
 }
-export const money = (x: number) => `$${Math.round(x)}`
 
 /** A memo on the league for anything that costs more than a lookup. */
 export const memo = <T>(lg: AsgmLeague, key: string, build: () => T): T => {
@@ -29,12 +28,12 @@ export const memo = <T>(lg: AsgmLeague, key: string, build: () => T): T => {
 const SKILL = new Set(['QB', 'RB', 'WR', 'TE', 'K', 'DEF'])
 const POS_WORD: Record<string, string> = { qb: 'QB', rb: 'RB', wr: 'WR', te: 'TE', k: 'K', pk: 'K', kicker: 'K', def: 'DEF', dst: 'DEF', 'd/st': 'DEF', defense: 'DEF' }
 
-export type Resolved<T> = { ok: true; value: T } | { ok: false; error: string }
+type Resolved<T> = { ok: true; value: T } | { ok: false; error: string }
 
 /** The current week the app plans for: the first week of the horizon, else the NFL week. */
 export const currentWeek = (lg: AsgmLeague) => lg.data.horizon[0]?.week ?? lg.data.projectionWeek ?? lg.data.futureWeeks[0] ?? lg.data.state.week
 
-/** Sleeper's projection for a week in league scoring: what "projected" means in the app. */
+/** His projection for a week if he plays, in league scoring: what "projected" means in the app. */
 export const projOf = (lg: AsgmLeague, id: string, week: number) => {
   const { data } = lg
   if (data.projectionWeek === week && data.projections) return data.projections[id] ?? 0
@@ -44,15 +43,8 @@ export const projOf = (lg: AsgmLeague, id: string, week: number) => {
 /** The model's expectation for a week: the projection with injury odds, roles and (this week) prop lines folded in. */
 export const expOf = (lg: AsgmLeague, id: string, week: number) => lg.data.horizon.find((h) => h.week === week)?.pts[id] ?? null
 
-/** Week-to-week spread by position, measured on this league's season. */
-export const cvOf = (lg: AsgmLeague) => memo(lg, 'cv', () => positionCV(lg.data.weekPoints, lg.data.valueWeeks, lg.data.players))
-
-/** 20th to 80th percentile game around a projection. */
-export const rangeOf = (lg: AsgmLeague, id: string, proj: number) => {
-  const pos = lg.data.players[id]?.pos ?? 'WR'
-  const sd = (cvOf(lg)[pos] ?? 0.65) * Math.max(1, proj)
-  return { sd, low: Math.max(0, proj - 0.8416 * sd), high: proj + 0.8416 * sd }
-}
+/** The spread of a week around a projection, at his position. */
+export const spreadOf = (lg: AsgmLeague, id: string, proj: number) => gameSd(lg.data.players[id]?.pos, proj)
 
 /** P(a outscores b) for two projections with their spreads. */
 export const beats = (pa: number, sda: number, pb: number, sdb: number) => phi((pa - pb) / Math.max(1, Math.sqrt(sda * sda + sdb * sdb)))
@@ -68,7 +60,7 @@ export const allowedFor = (lg: AsgmLeague, pos: string): Record<string, Allowed>
 export const totalsFor = (lg: AsgmLeague, week: number): Record<string, TeamTotal> =>
   memo(lg, `totals:${week}`, () => impliedTotals({ week, schedule: lg.data.schedule, statLines: null, market: lg.data.market, players: lg.data.players }))
 
-export type Game = { opp: string | null; home: boolean | null; bye: boolean }
+type Game = { opp: string | null; home: boolean | null; bye: boolean }
 export const gameOf = (lg: AsgmLeague, team: string | null | undefined, week: number): Game => {
   const s = lg.data.schedule
   if (!team || !s) return { opp: null, home: null, bye: false }
@@ -87,10 +79,7 @@ export type MatchDir = 'favorable' | 'neutral' | 'unfavorable'
 export type NflMatchup = { opp: string; home: boolean | null; pos: string; rank: number; n: number; pct: number; dir: MatchDir }
 
 /** Top quarter of points allowed is favorable, bottom quarter unfavorable: the one rule every tool and check uses. */
-export const dirOfRank = (rank: number, n: number): MatchDir => (rank <= n / 4 ? 'favorable' : rank > (n * 3) / 4 ? 'unfavorable' : 'neutral')
-
-/** "the most", "the 3rd-most", "the 8th-fewest", "the fewest": a rank that says which way is good. */
-export const rankWords = mostWords
+const dirOfRank = (rank: number, n: number): MatchDir => (rank <= n / 4 ? 'favorable' : rank > (n * 3) / 4 ? 'unfavorable' : 'neutral')
 
 /** +28% / −12%: points allowed against the average defense. */
 export const pctText = (pct: number) => `${signed(pct, 0)}%`
@@ -108,7 +97,7 @@ export const nflMatchup = (lg: AsgmLeague, id: string, week: number): NflMatchup
 }
 
 /** "TEN allows the most WR pts (+28% vs avg)". */
-export const allowsText = (m: Pick<NflMatchup, 'opp' | 'pos' | 'rank' | 'n' | 'pct'>) => `${m.opp} allows ${rankWords(m.rank, m.n)} ${m.pos} pts (${pctText(m.pct)} vs avg)`
+export const allowsText = (m: Pick<NflMatchup, 'opp' | 'pos' | 'rank' | 'n' | 'pct'>) => `${m.opp} allows ${mostWords(m.rank, m.n)} ${m.pos} pts (${pctText(m.pct)} vs avg)`
 
 /** "vs SF", "@ TEN", "BYE" or nothing: the game alone. */
 export const gameText = (lg: AsgmLeague, id: string, week: number) => {
@@ -127,7 +116,7 @@ export const matchupText = (lg: AsgmLeague, id: string, week: number) => {
   const game = gameText(lg, id, week)
   const m = nflMatchup(lg, id, week)
   if (!m) return game
-  return `${game}, ${m.dir} matchup (${m.opp} allows ${rankWords(m.rank, m.n)} ${m.pos} pts, ${pctText(m.pct)} vs avg)`
+  return `${game}, ${m.dir} matchup (${m.opp} allows ${mostWords(m.rank, m.n)} ${m.pos} pts, ${pctText(m.pct)} vs avg)`
 }
 
 /** Injury designation and the model's chance he plays this week, when either says anything. */
@@ -233,22 +222,11 @@ export const opponentIn = (lg: AsgmLeague, rosterId: number, week: number): numb
   const po = playoffsOf(lg, rosterId)
   if (po.on && po.week === week && po.alive === true) return po.bye ? null : po.opponent
   const ms = lg.data.matchupsByWeek[week] ?? []
-  const m = ms.find((x) => x.roster_id === rosterId)
-  if (!m || m.matchup_id == null) return null
-  return ms.find((x) => x.matchup_id === m.matchup_id && x.roster_id !== rosterId)?.roster_id ?? null
+  return opponentRow(ms, ms.find((x) => x.roster_id === rosterId))?.roster_id ?? null
 }
 
 /** A team's place in the playoffs this week (src/engine/playoffMode), memoised per league. */
 export const playoffsOf = (lg: AsgmLeague, rosterId: number): MyPlayoffs => memo(lg, `po:${rosterId}`, () => myPlayoffs(lg.data, rosterId))
-
-/** The playoff round a week belongs to, by name ("Semifinals"); null outside the playoff weeks. */
-export const roundOf = (lg: AsgmLeague, week: number): string | null => {
-  const rounds = lg.data.playoffRounds.filter((r) => r.length)
-  const i = rounds.findIndex((r) => r.includes(week))
-  if (i < 0) return null
-  const teams = Number(lg.data.league.settings?.playoff_teams ?? 0)
-  return roundName(2 ** Math.ceil(Math.log2(Math.max(2, teams))) / 2 ** i)
-}
 
 /** Last few games: points scored against Sleeper's pre-game projection. */
 export const recentGames = (lg: AsgmLeague, id: string, n = 3) => {
@@ -258,5 +236,3 @@ export const recentGames = (lg: AsgmLeague, id: string, n = 3) => {
     .slice(-n)
     .map((w) => ({ week: w, pts: data.weekPoints[w]?.[id] ?? null, proj: data.pastProjections[w]?.[id] ?? null }))
 }
-
-export const weeksAhead = (lg: AsgmLeague) => lg.data.horizon.map((h) => h.week)

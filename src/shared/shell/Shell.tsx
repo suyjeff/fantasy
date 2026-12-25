@@ -1,5 +1,7 @@
-import React, { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { MONKE, SITE } from './brand'
+import { pullDrawer, pullHandoff, type Pull } from './pullDrawer'
+import { GROUPS, SECTIONS, sectionCode, sectionLabel, type SectionKey } from './sections'
 import { TOUR } from './tourSteps'
 import { dynamic, fallback, retryOnce } from './lazyLoad'
 import {
@@ -23,6 +25,7 @@ import {
   type PhoneBarSlot,
   IconButton,
 } from '@/shared/ds'
+import { typing } from '@/shared/lib/typing'
 import SwipeSheet, { type SwipeSheetHandle } from '@/shared/ds/SwipeSheet'
 import { lockScroll, scrollPage } from '@/shared/ds/scrollLock'
 
@@ -32,67 +35,7 @@ const loadTour = retryOnce(() => import('./Tour'))
 export const preloadTour = () => loadTour().catch(() => {})
 const Tour = dynamic(loadTour, { loading: fallback() })
 
-export const SECTION_KEYS = ['dash', 'slate', 'trades', 'me', 'waivers', 'teams', 'playoffs', 'players', 'monke', 'model', 'startsit', 'gm'] as const
-export type SectionKey = (typeof SECTION_KEYS)[number]
-
-type Group = 'Overview' | 'Your team' | 'League' | 'Engine'
-type Section = { key: SectionKey; label: string; short: string; group: Group }
-
-/** Order is the register: an entry's place is also its keyboard shortcut (1–9, then 0 for the tenth). */
-export const SECTIONS: Section[] = [
-  { key: 'dash', label: 'Dashboard', short: 'Dash', group: 'Overview' },
-  { key: 'slate', label: 'Gameday', short: 'Gameday', group: 'Overview' },
-  { key: 'trades', label: 'Trades', short: 'Trades', group: 'Your team' },
-  { key: 'me', label: 'My team', short: 'Team', group: 'Your team' },
-  { key: 'waivers', label: 'Waivers', short: 'Waivers', group: 'Your team' },
-  { key: 'teams', label: 'Teams', short: 'Teams', group: 'League' },
-  { key: 'playoffs', label: 'Playoffs', short: 'Playoffs', group: 'League' },
-  { key: 'players', label: 'Players', short: 'Players', group: 'League' },
-  { key: 'monke', label: 'M.O.N.K.E.', short: 'MONKE', group: 'Engine' },
-  { key: 'model', label: 'Tuning', short: 'Tuning', group: 'Engine' },
-  // Past the tenth, so it takes no number and every page before it keeps its own. It is listed with your team.
-  { key: 'startsit', label: 'Start or sit', short: 'Start/sit', group: 'Your team' },
-  // Last in the register, so it takes no number; its key is G. It is listed with your team.
-  { key: 'gm', label: 'Assistant GM', short: 'GM', group: 'Your team' },
-]
-const GROUPS: Group[] = ['Overview', 'Your team', 'League', 'Engine']
-
-/**
- * Old addresses of pages that moved, to where they went: Matchups became a Gameday tab, and Power Rank and the
- * teams list became the Teams page (its first tab is the Power Rank). `?reveal=N#power` share links land through
- * this too. Returns the new path, or null for one that has not moved.
- */
-export const routeAlias = ([head, sub, ...rest]: string[]): string | null => {
-  if (head === 'matchup') return 'slate/week'
-  if (head === 'matchups') return 'slate/matchups'
-  if (head === 'power') return sub === 'odds' ? 'playoffs' : sub ? ['teams', sub, ...rest].join('/') : 'teams'
-  // Waivers moved out of My team into their own section.
-  if (head === 'me' && sub === 'waivers') return 'waivers/available'
-  return null
-}
-
-/**
- * Where a link given as a path ("teams/standings", from an Assistant GM answer) opens: its section and tab, through
- * routeAlias for a page that has moved since the link was made. Null for a path to no page.
- */
-export const gotoTarget = (view: string): { section: SectionKey; sub: string | null } | null => {
-  const [section, sub] = (routeAlias(view.split('/')) ?? view).split('/')
-  return (SECTION_KEYS as readonly string[]).includes(section) ? { section: section as SectionKey, sub: sub || null } : null
-}
-
-/** A section's name. */
-export const sectionLabel = (key: SectionKey) => SECTIONS.find((s) => s.key === key)?.label
-
-export { MONKE }
-
-/** A section's keyboard shortcut: 1–9 for the first nine, 0 for the tenth, G for Assistant GM; null past the tenth. */
-export const sectionCode = (key: SectionKey): string | null => {
-  if (key === 'gm') return 'G'
-  const i = SECTIONS.findIndex((s) => s.key === key) + 1
-  return i <= 9 ? String(i) : i === 10 ? '0' : null
-}
-
-export type ShellProps = {
+type ShellProps = {
   section: SectionKey
   onNavigate: (s: SectionKey) => void
   children: ReactNode
@@ -138,7 +81,7 @@ export type ShellProps = {
 export const Brand = () => <span className="text-14 font-semibold tracking-[-0.01em] text-ff-text">{SITE}</span>
 
 /** One button that never moves: the sidebar slides under it, and the icon only shades or clears its sidebar side. */
-const SidebarToggle = ({ open, onClick, className }: { open: boolean; onClick: () => void; className?: string }) => (
+const SidebarToggle = ({ open, onClick }: { open: boolean; onClick: () => void }) => (
   <IconButton
     size="sm"
     tone="faint"
@@ -146,16 +89,12 @@ const SidebarToggle = ({ open, onClick, className }: { open: boolean; onClick: (
     label={open ? 'Hide sidebar' : 'Show sidebar'}
     aria-keyshortcuts="["
     title={`${open ? 'Hide' : 'Show'} sidebar ([)`}
-    className={className}
   >
     <PanelIcon open={open} />
   </IconButton>
 )
 
-/**
- * The tab's title for every fantasy screen. The rest of the document's head (viewport, icons, link previews, the
- * default theme colours) is static, in index.html.
- */
+/** The tab's title for every fantasy screen. The rest of the document's head is static, in index.html. */
 export const useTitle = (title: string) => {
   useEffect(() => {
     document.title = title
@@ -196,7 +135,6 @@ const SidebarBody = ({
           </span>
         )}
         {onClose && (
-          // A cross, not "ESC": the drawer opens on phones, which have no Escape key. The key is in the tooltip.
           <IconButton size="lg" onClick={onClose} label="Close menu" title="Close (Esc)" className="-me-1 md:me-0">
             <CloseIcon size={14} />
           </IconButton>
@@ -357,119 +295,6 @@ const FootWho = ({ me }: { me: NonNullable<ShellProps['me']> }) => (
   </>
 )
 
-/** A drag on the phone's top bar, from first touch: undecided, then the drawer's (`dx` shown so far), then let go. */
-type Pull = { x0: number; y0: number; state: 'wait' | 'drag' | 'let-go'; dx: number; v: number; trail: { x: number; t: number }[]; opened: boolean }
-
-/** Safari's back swipe starts at the screen's left edge: a touch that starts this close to it is never the drawer's. */
-export const PULL_EDGE = 28
-/** How far a finger moves before the drag is read as sideways or not. */
-const PULL_SLOP = 10
-/** Under reduced motion the drawer does not follow: a drag this far right opens it. */
-const PULL_OPEN = 40
-
-/**
- * The phone drawer's swipe to open: a rightward drag that starts on the top bar (not within PULL_EDGE of the screen's
- * left edge) and runs more across than down. The drawer mounts held just off screen and follows the finger (`track`,
- * the px dragged), then springs open or away on release at the finger's speed (`release`, px/s), as its own swipe
- * does. A drag read as down or left, or a second finger, is left to the browser; a tap is left to the buttons. Under
- * reduced motion it just opens, once the drag passes PULL_OPEN. Returns the cleanup.
- */
-export const pullDrawer = (
-  el: HTMLElement,
-  pull: React.MutableRefObject<Pull | null>,
-  to: { open: (follow: boolean) => void; track: (px: number) => void; release: (v: number) => void },
-  flung: React.MutableRefObject<number | null> = { current: null },
-) => {
-  // Let go of a drag in hand: the speed over its last 100ms carries the drawer open or away. The speed is kept apart
-  // (`flung`) for a drawer still mounting, as the next touch takes `pull` over (pullHandoff).
-  const letGo = (p: Pull, now: number) => {
-    const recent = p.trail.filter((s) => now - s.t <= 100)
-    const a = recent[0]
-    const b = recent[recent.length - 1]
-    p.v = a && b && b.t > a.t ? ((b.x - a.x) / (b.t - a.t)) * 1000 : 0
-    p.state = 'let-go'
-    if (p.opened) flung.current = p.v
-    if (p.opened && !reducedMotion()) to.release(p.v)
-  }
-  const start = (e: TouchEvent) => {
-    // A second finger ends a drag in hand.
-    if (pull.current?.state === 'drag') letGo(pull.current, e.timeStamp)
-    const t = e.touches[0]
-    pull.current = e.touches.length === 1 && t.clientX >= PULL_EDGE ? { x0: t.clientX, y0: t.clientY, state: 'wait', dx: 0, v: 0, trail: [], opened: false } : null
-  }
-  const move = (e: TouchEvent) => {
-    const p = pull.current
-    if (!p || p.state === 'let-go') return
-    if (e.touches.length !== 1) {
-      if (p.state === 'drag') letGo(p, e.timeStamp)
-      else pull.current = null
-      return
-    }
-    const t = e.touches[0]
-    if (p.state === 'wait') {
-      const dx = t.clientX - p.x0
-      const dy = t.clientY - p.y0
-      if (Math.hypot(dx, dy) < PULL_SLOP) return
-      if (dx <= 0 || Math.abs(dy) >= Math.abs(dx)) {
-        pull.current = null
-        return
-      }
-      // From here on: the drawer meets the finger where the drag was recognised, so it never jumps.
-      p.state = 'drag'
-      p.x0 = t.clientX
-    }
-    if (e.cancelable) e.preventDefault()
-    p.dx = Math.max(0, t.clientX - p.x0)
-    p.trail.push({ x: t.clientX, t: e.timeStamp })
-    if (p.trail.length > 6) p.trail.shift()
-    if (reducedMotion()) {
-      if (!p.opened && t.clientX - p.x0 + PULL_SLOP >= PULL_OPEN) {
-        p.opened = true
-        to.open(false)
-      }
-      return
-    }
-    if (!p.opened) {
-      p.opened = true
-      flung.current = null
-      to.open(true)
-    } else to.track(p.dx)
-  }
-  const end = (e: TouchEvent) => {
-    const p = pull.current
-    if (!p || p.state !== 'drag') {
-      pull.current = null
-      return
-    }
-    // No click on the button the drag began on.
-    if (e.cancelable) e.preventDefault()
-    letGo(p, e.timeStamp)
-  }
-  el.addEventListener('touchstart', start, { passive: true })
-  el.addEventListener('touchmove', move, { passive: false })
-  el.addEventListener('touchend', end, { passive: false })
-  el.addEventListener('touchcancel', end, { passive: false })
-  return () => {
-    el.removeEventListener('touchstart', start)
-    el.removeEventListener('touchmove', move)
-    el.removeEventListener('touchend', end)
-    el.removeEventListener('touchcancel', end)
-  }
-}
-
-/**
- * What the drawer, mounting a frame into the drag that opened it, takes up: the finger where it has got to, or the
- * speed it was let go at (`flung`, kept by pullDrawer), even if another touch has since replaced the pull.
- */
-export const pullHandoff = (p: Pull | null, flung: number | null): { track: number } | { release: number } =>
-  p?.state === 'drag' ? { track: p.dx } : { release: flung ?? 0 }
-
-const typing = (e: KeyboardEvent) => {
-  const t = e.target as HTMLElement | null
-  // An open dropdown takes letters and digits for type-ahead.
-  return !!t && (t.tagName === 'INPUT' || t.tagName === 'SELECT' || t.tagName === 'TEXTAREA' || t.isContentEditable || t.getAttribute('aria-expanded') === 'true')
-}
-
 const Shell = (props: ShellProps) => {
   const { section, onNavigate, children, title, loading, onRefresh, leagues, leagueId, onSidebar } = props
   useTitle(title)
@@ -523,8 +348,7 @@ const Shell = (props: ShellProps) => {
       release: (v) => drawerSheet.current?.release(v),
     }, flung)
   }, [phone])
-  // The drawer mounts a frame into the drag: it takes up wherever the finger has got to by then (or is let go at once,
-  // after a quick flick).
+  // The drawer mounts a frame into the drag, so it takes up wherever the finger has got to by then.
   useLayoutEffect(() => {
     if (!drawer || !held) return
     const h = pullHandoff(pull.current, flung.current)
@@ -565,7 +389,6 @@ const Shell = (props: ShellProps) => {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey || typing(e)) return
-      // A sheet over the page owns the keyboard.
       if (document.querySelector('[role="dialog"][aria-modal="true"]')) return
       // 1–9 open the first nine sections and 0 the tenth, like the number row reads.
       const n = e.key === '0' ? 10 : Number(e.key)
@@ -584,8 +407,8 @@ const Shell = (props: ShellProps) => {
     return () => window.removeEventListener('keydown', onKey)
   }, [onNavigate, onRefresh, onSidebar, sidebarOpen, phone, drawer, props.onSettings]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  // The tour: which step it is on. A sidebar click while it runs moves the tour there instead of the page.
-  // Back to the start as it ends, so a replay opens on step one rather than flashing the step it ended on.
+  // A sidebar click while the tour runs moves the tour instead of the page. It goes back to the start as it ends, so a
+  // replay never flashes the step it ended on.
   const [tourStep, setTourStep] = useState(0)
   const endTour = () => {
     setTourStep(0)
@@ -602,10 +425,8 @@ const Shell = (props: ShellProps) => {
     onNavigate(s)
     scrollPage(0)
   }
-  // Folding the sidebar moves the page at once (padding, so it lays out once, not every frame), then slides the
-  // page from where it was to where it now is, on the sidebar's own curve and timing (a panel on the drawer curve),
-  // so the two travel together. A fold asked for mid-way turns the page around from where it is drawn, as the
-  // sidebar's own transition does. From the keyboard ([) all of it happens at once.
+  // Folding the sidebar moves the page at once (padding, so it lays out once, not every frame), then slides it from
+  // where it was on the sidebar's own curve and timing. From the keyboard ([) all of it happens at once.
   const shell = useRef<HTMLDivElement>(null)
   const page = useRef<HTMLDivElement>(null)
   const wasOpen = useRef(sidebarOpen)
@@ -643,7 +464,6 @@ const Shell = (props: ShellProps) => {
   return (
     // Page headers read data-sidebar to leave room for the show-sidebar button when the sidebar is folded.
     <div ref={shell} className="ff min-h-dvh bg-ff-bg text-ff-text" data-sidebar={sidebarOpen ? 'open' : 'closed'}>
-      {/* Desktop sidebar. Folded, it slides off to the left and leaves the tab order. */}
       <aside
         inert={!sidebarOpen}
         className={cx(
@@ -667,7 +487,6 @@ const Shell = (props: ShellProps) => {
         {loading ? 'Syncing' : ''}
       </div>
 
-      {/* Phone top bar */}
       {/* Shown only while a sheet holds the page under Safari's toolbar (scrollLock): Safari tints the status bar from it. */}
       <div aria-hidden className="ff-sbtint md:hidden" />
       {/* Pan-y: a sideways drag on it is the drawer's (pullDrawer), never the page's. Its words are the bar's, not text

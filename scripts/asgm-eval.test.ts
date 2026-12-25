@@ -7,10 +7,27 @@ import { runTurn } from '../src/features/assistant/lib'
 import type { AsgmEvent, AsgmProvider, StoredKey } from '../src/features/assistant/lib/types'
 import { fixtureLeague } from '../src/__tests__/assistantFixture'
 import { QUESTIONS } from './asgm-questions'
-import { ungrounded } from '../src/features/assistant/lib/validate'
 
 const env = process.env
 const provider = (env.ASGM_PROVIDER ?? 'groq') as AsgmProvider
+
+const normNum = (s: string) => s.replace(/[−–]/g, '-').replace(/,(?=\d{3})/g, '')
+
+/** Numbers in the answer that appear nowhere in what the model was sent: the hallucination check of the eval. */
+const ungrounded = (answer: string, sent: string) => {
+  const hay = normNum(sent)
+  const nums = normNum(answer).match(/\d+(?:\.\d+)?/g) ?? []
+  // The same value written another way ("8.0" for "8") is the same number.
+  const values = new Set((hay.match(/\d+(?:\.\d+)?/g) ?? []).map(Number))
+  return [...new Set(nums)].filter((n) => {
+    if (/^(19|20)\d\d$/.test(n)) return false
+    const v = Number(n)
+    if (values.has(v)) return false
+    // Small counts ("2 of", "week 3") are everywhere; check the rest.
+    if (Number.isInteger(v) && v <= 4) return false
+    return !new RegExp(`(^|[^\\d.])${n.replace('.', '\\.')}(?![\\d])`).test(hay) && !hay.includes(n)
+  })
+}
 
 describe.skipIf(!env.ASGM_EVAL)('assistant battery, live', () => {
   it('answers every question', async () => {

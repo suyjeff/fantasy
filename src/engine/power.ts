@@ -1,8 +1,9 @@
 // Standings, all-play records, luck, and a composite power ranking.
 
-import { phi } from './forecast'
+import { phi } from '@/shared/lib/num'
 import { optimalLineup, type LineupPlayer, type Slot } from './lineup'
 import type { PlayerMap, SleeperMatchup } from '@/data/types'
+import { mean, populationSd, round2, sum } from '@/shared/lib/num'
 
 export type TeamWeek = {
   week: number
@@ -33,23 +34,17 @@ export type TeamSeason = {
   pf: number
   pa: number
   ppg: number
-  papg: number
   allPlayWins: number
   allPlayLosses: number
   allPlayPct: number
   expectedWins: number
   luck: number
   recentPpg: number
-  sd: number
-  high: number
-  low: number
   efficiency: number
   streak: string
   weeks: TeamWeek[]
   remainingOpponents: number[]
 }
-
-const round2 = (x: number) => Math.round(x * 100) / 100
 
 /**
  * The current run of results, latest last: +3 for three straight wins, −2 for two straight losses. A tie ends a run
@@ -90,6 +85,13 @@ export const medianResults = (scores: { rosterId: number; points: number }[]): R
   return out
 }
 
+/** The other side of a week's matchup; none on a bye, or before the week is paired. */
+export const opponentRow = <M extends Pick<SleeperMatchup, 'roster_id' | 'matchup_id'>>(ms: M[], m: M | undefined): M | undefined =>
+  m?.matchup_id == null ? undefined : ms.find((o) => o.matchup_id === m.matchup_id && o.roster_id !== m.roster_id)
+
+/** Whether anyone scored that week. */
+export const hasScores = (ms: SleeperMatchup[] | null | undefined) => !!ms && ms.some((m) => (m.points ?? 0) > 0)
+
 /**
  * Turn raw weekly matchup payloads into per-team week records. A week counts
  * as played when any team posted points. With `median` (a league that plays the
@@ -105,10 +107,8 @@ export const buildTeamWeeks = (
   const out: Record<number, TeamWeek[]> = {}
   for (const week of playedWeeks) {
     const ms = matchupsByWeek[week] ?? []
-    const byMatchup: Record<number, SleeperMatchup[]> = {}
-    for (const m of ms) if (m.matchup_id != null) (byMatchup[m.matchup_id] ??= []).push(m)
     for (const m of ms) {
-      const opp = m.matchup_id != null ? byMatchup[m.matchup_id]?.find((o) => o.roster_id !== m.roster_id) : undefined
+      const opp = opponentRow(ms, m)
       const playersPoints = m.players_points ?? {}
       const lineupPlayers = (m.players ?? [])
         .filter((id) => players[id])
@@ -145,26 +145,8 @@ export const opponentsByWeek = (matchupsByWeek: Record<number, SleeperMatchup[]>
   for (const week of weeks) {
     const ms = matchupsByWeek[week] ?? []
     for (const m of ms) {
-      if (m.matchup_id == null) continue
-      const opp = ms.find((o) => o.matchup_id === m.matchup_id && o.roster_id !== m.roster_id)
+      const opp = opponentRow(ms, m)
       if (opp) (out[m.roster_id] ??= {})[week] = opp.roster_id
-    }
-  }
-  return out
-}
-
-export const futureOpponents = (
-  matchupsByWeek: Record<number, SleeperMatchup[]>,
-  futureWeeks: number[],
-): Record<number, number[]> => {
-  const out: Record<number, number[]> = {}
-  for (const week of futureWeeks) {
-    const ms = matchupsByWeek[week] ?? []
-    const byMatchup: Record<number, SleeperMatchup[]> = {}
-    for (const m of ms) if (m.matchup_id != null) (byMatchup[m.matchup_id] ??= []).push(m)
-    for (const m of ms) {
-      const opp = m.matchup_id != null ? byMatchup[m.matchup_id]?.find((o) => o.roster_id !== m.roster_id) : undefined
-      if (opp) (out[m.roster_id] ??= []).push(opp.roster_id)
     }
   }
   return out
@@ -174,8 +156,7 @@ export const buildTeamSeasons = (
   rosterIds: number[],
   teamWeeks: Record<number, TeamWeek[]>,
   playedWeeks: number[],
-  remaining: Record<number, number[]>,
-  recentWindow = 3,
+  ahead: Record<number, Record<number, number>>,
 ): TeamSeason[] => {
   return rosterIds.map((rosterId) => {
     const weeks = playedWeeks
@@ -205,16 +186,14 @@ export const buildTeamSeasons = (
       }
     }
     const scores = weeks.map((w) => w.points)
-    const pf = scores.reduce((a, b) => a + b, 0)
+    const pf = sum(scores)
     const pa = weeks.reduce((a, w) => a + (w.opponentPoints ?? 0), 0)
     const games = weeks.length
     const decided = wins + losses + ties
     const allPlayGames = allPlayWins + allPlayLosses
     const allPlayPct = allPlayGames ? allPlayWins / allPlayGames : 0
     const expectedWins = allPlayPct * decided
-    const m = games ? pf / games : 0
-    const sd = games > 1 ? Math.sqrt(scores.reduce((a, x) => a + (x - m) ** 2, 0) / (games - 1)) : 0
-    const recent = scores.slice(-recentWindow)
+    const recent = scores.slice(-3)
     const streak = streakText(streakOf(weeks.map((w) => w.result)))
     return {
       rosterId,
@@ -225,20 +204,16 @@ export const buildTeamSeasons = (
       pf: round2(pf),
       pa: round2(pa),
       ppg: games ? round2(pf / games) : 0,
-      papg: games ? round2(pa / games) : 0,
       allPlayWins,
       allPlayLosses,
       allPlayPct,
       expectedWins,
       luck: wins + ties * 0.5 - expectedWins,
-      recentPpg: recent.length ? round2(recent.reduce((a, b) => a + b, 0) / recent.length) : 0,
-      sd: round2(sd),
-      high: scores.length ? Math.max(...scores) : 0,
-      low: scores.length ? Math.min(...scores) : 0,
+      recentPpg: round2(mean(recent)),
       efficiency: optimalSum ? pf / optimalSum : 0,
       streak,
       weeks,
-      remainingOpponents: remaining[rosterId] ?? [],
+      remainingOpponents: Object.values(ahead[rosterId] ?? {}),
     }
   })
 }
@@ -274,47 +249,17 @@ export type PowerRow = {
   sos: number | null
 }
 
-/**
- * Games of results that carry as much weight as the league mean. Fitted on the composite's next-week log loss over
- * 48,556 walk-forward games (688 Sleeper league-seasons, 2022–24): best of 2–20 at 3.6, and on 2025's 25,225 games it
- * beat the earlier 10 by 0.009 (95% interval 0.007–0.011). Method of moments on the same seasons agrees: a team's
- * week-to-week spread (σ ≈ 40) is about 1.7 times the spread in true strength between teams (≈ 24), which puts the
- * break-even near three games. So four weeks in, a team's results already count for about half; by week 14 nearly
- * 80%. Roster strength is a current read, not a sample, and is never regressed.
- */
+/** Games of results that carry as much weight as the league mean (see research/RESULTS.md). Roster strength is a current read and is never regressed. */
 export const RESULTS_PRIOR_GAMES = 3.6
 /** Persistent team-level spread as a share of weekly score σ, the same prior the season simulation uses. */
 export const TALENT_SHARE = 0.3
 
 const zscores = (xs: number[]) => {
-  const n = xs.length
-  if (!n) return []
-  const m = xs.reduce((a, b) => a + b, 0) / n
-  const sd = Math.sqrt(xs.reduce((a, x) => a + (x - m) ** 2, 0) / n)
+  const m = mean(xs)
+  const sd = populationSd(xs)
   return xs.map((x) => (sd ? (x - m) / sd : 0))
 }
 
-const stdev = (xs: number[]) => {
-  if (xs.length < 2) return 0
-  const m = xs.reduce((a, b) => a + b, 0) / xs.length
-  return Math.sqrt(xs.reduce((a, x) => a + (x - m) ** 2, 0) / xs.length)
-}
-
-/**
- * Composite ranking in three steps.
- *
- *   1. z-score each component across the league, and regress the results-based
- *      ones toward zero by sample size (see RESULTS_PRIOR_GAMES).
- *   2. Weight and sum. Components with no data (preseason) drop out and the
- *      rest renormalize, so the ranking still works in week 0.
- *   3. Put it in points: one composite unit is one league standard deviation
- *      of points per game, so `margin` is points per week over an average
- *      team; then `score` is the chance that margin wins a week, given the
- *      league's weekly σ.
- *
- * The old version min-maxed the composite to 0–100, which pinned the best
- * team at 100 and the worst at 0 whatever the actual gaps were.
- */
 /**
  * The parts the composite actually weighs: those with a weight, less roster strength when no team has any (no player
  * values yet) and the results-based parts before any game is played. The rest renormalize over these.
@@ -329,6 +274,18 @@ export const activeParts = (teams: TeamSeason[], rosterStrength: Record<number, 
   })
 }
 
+/**
+ * Composite ranking in three steps.
+ *
+ *   1. z-score each component across the league, and regress the results-based
+ *      ones toward zero by sample size (see RESULTS_PRIOR_GAMES).
+ *   2. Weight and sum. Components with no data (preseason) drop out and the
+ *      rest renormalize, so the ranking still works in week 0.
+ *   3. Put it in points: one composite unit is one league standard deviation
+ *      of points per game, so `margin` is points per week over an average
+ *      team; then `score` is the chance that margin wins a week, given the
+ *      league's weekly σ.
+ */
 export const computePower = (
   teams: TeamSeason[],
   rosterStrength: Record<number, number>,
@@ -336,7 +293,6 @@ export const computePower = (
   sigma = 25,
 ): PowerRow[] => {
   const hasGames = teams.some((t) => t.games > 0)
-  const hasRoster = Object.values(rosterStrength).some((v) => v !== 0)
   const raw: Record<keyof PowerWeights, number[]> = {
     allPlay: teams.map((t) => t.allPlayPct),
     points: teams.map((t) => t.ppg),
@@ -356,7 +312,7 @@ export const computePower = (
   for (const k of Object.keys(raw) as (keyof PowerWeights)[]) z[k] = zscores(raw[k]).map((v, i) => v * shrink(k, i))
   const composite = teams.map((_, i) => active.reduce((a, k) => a + (weights[k] / weightSum) * z[k][i], 0))
   // Observed spread of points per game; before any games, the simulation's talent prior.
-  const spread = (hasGames && stdev(raw.points)) || TALENT_SHARE * sigma
+  const spread = (hasGames && populationSd(raw.points)) || TALENT_SHARE * sigma
   const rows = teams.map((t, i) => {
     const margin = composite[i] * spread
     return {

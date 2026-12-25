@@ -8,50 +8,27 @@ import { AddIcon, CLOSE, Glyph, TradeIcon, cx, fmtSigned, usePhone, HapticSwitch
 import { headline, useDealRead } from '@/shared/hooks/dealRead'
 import { CompareProvider } from './useCompare'
 import { feedback } from '@/shared/lib/feedback'
+import { teamName } from '@/shared/lib/names'
 import { dynamic, fallback, retryOnce } from '@/shared/shell/lazyLoad'
 
-// The trade builder's home: up to three trades for the whole app, kept above the pages so they survive being
-// minimized and moving between sections. One is open at a time: a sheet from the bottom on a phone, a large dialog
-// on a wide screen. The rest are minimized: bars stacked in a card floating clear of the phone's foot, or cards side
-// by side in the bottom-right corner. Anything that builds a deal ("Open in builder" on a trade card, the Build a trade buttons, an
-// old #trades/builder link) opens it here, as a trade of its own. The list itself, and what each action does to it,
-// is src/features/trades/lib/dock.
-//
-// Two hooks read it. useTradeDock: the actions and the dock's mode, steady while a trade is edited (so a page that
-// only opens trades does not re-render on every tap in one). useOpenTrades: the trades themselves, for anything
-// that shows or compares them.
+// The trade builder's home: up to three trades for the whole app, kept above the pages so they survive being minimized
+// and moving between sections. The list, and what each action does to it, is lib/dock. Two hooks read it: useTradeDock
+// (the actions, steady while a trade is edited, so a page that only opens trades does not re-render on every tap in
+// one) and useOpenTrades (the trades themselves).
 
-export type { Deal } from '@/engine/deal'
-export { MAX_TRADES }
-
-/** A trade open in the dock, as the rest of the app sees it. */
-export type OpenTrade = {
-  id: string
-  deal: Deal
-  step: DockStep
-  /** Its number ("Trade 2"), kept for its life, as the minimized bars and the header's switcher show it. */
-  label: number
-  /** The one expanded; the rest are minimized. */
-  open: boolean
-  /** When it was last opened or edited, as a running count: the lowest is the one a new trade replaces at the limit. */
-  touched: number
-}
-
-export type TradeDockApi = {
+type TradeDockApi = {
   /** 'open': a trade is showing; 'min': trades are open, all minimized; 'closed': none. */
   mode: 'open' | 'min' | 'closed'
-  /** How many trades are open (at most `limit`). */
+  /** How many trades are open (at most MAX_TRADES). */
   count: number
-  limit: number
   /**
-   * Start a trade: with this deal (at the review when it has something in it), or a blank one. The same deal
-   * already open is brought up instead; past the limit, the trade least recently touched gives way, with an undo.
-   * `view` is the roster tab it starts on (the partner's, by default).
+   * Start a trade with this deal, or a blank one (dock.startTrade). `view` is the roster tab it starts on (the
+   * partner's, by default).
    */
   open: (deal?: Deal, step?: DockStep, view?: number) => void
   /** Open a suggested trade in the builder, priced, at the review. */
   openIdea: (idea: TradeIdea) => void
-  /** Bring up a trade already open (by `OpenTrade.id`); the one showing minimizes. */
+  /** Bring up a trade already open (by its id); the one showing minimizes. */
   openTrade: (id: string) => void
   minimize: () => void
   /** Close a trade (the one showing, by default). One with anything in it can be brought back from the notice. */
@@ -61,13 +38,13 @@ export type TradeDockApi = {
 }
 
 const DockCtx = createContext<TradeDockApi | null>(null)
-const TradesCtx = createContext<readonly OpenTrade[]>([])
+const TradesCtx = createContext<readonly DockTrade[]>([])
 /** The builder's dock, or null where there is none (no roster of yours in this league). */
 export const useTradeDock = () => useContext(DockCtx)
 /** The trades open in the dock, in the order they were started. Changes with every edit to any of them. */
 export const useOpenTrades = () => useContext(TradesCtx)
 
-export type Set = (fn: (d: DockState) => DockState) => void
+type Set = (fn: (d: DockState) => DockState) => void
 
 export const TradeDockProvider = ({ children }: { children: ReactNode }) => {
   const { data, analysis } = useFantasy('data', 'analysis')
@@ -90,7 +67,6 @@ export const TradeDockProvider = ({ children }: { children: ReactNode }) => {
         : {
             mode,
             count,
-            limit: MAX_TRADES,
             toast,
             open: (deal, step, view) => set((s) => dock.startTrade(s, me, deal, step, view)),
             openIdea: (idea) => set((s) => dock.startTrade(s, me, dealFromIdea(me, idea.partnerId, idea.give, idea.get), 'review')),
@@ -104,13 +80,12 @@ export const TradeDockProvider = ({ children }: { children: ReactNode }) => {
           },
     [mode, count, toast, me, set],
   )
-  const trades = useMemo<readonly OpenTrade[]>(() => d.trades.map((t) => ({ id: t.id, deal: t.deal, step: t.step, label: t.label, open: t.id === d.open, touched: t.touched })), [d.trades, d.open])
 
   // The provider and the page under it keep their place whether or not you have a roster here, so a roster coming
   // or going never remounts the page.
   return (
     <DockCtx.Provider value={api}>
-      <TradesCtx.Provider value={me == null ? NONE : trades}>
+      <TradesCtx.Provider value={me == null ? NONE : d.trades}>
         <CompareProvider>
           {children}
           {api && <DockHost state={d} set={set} api={api} />}
@@ -120,11 +95,11 @@ export const TradeDockProvider = ({ children }: { children: ReactNode }) => {
   )
 }
 
-const NONE: readonly OpenTrade[] = []
+const NONE: readonly DockTrade[] = []
 
 /**
- * The trade showing, in the builder (src/features/trades/TradeDockOpen): its own chunk with the builder's, fetched in idle time
- * once the league is up (preloadTradeBuilder) so a trade opens at once, and only the minimized bars load with the page.
+ * The trade showing: its own chunk with the builder's, fetched in idle time, so only the minimized bars load with the
+ * page.
  */
 const loadOpen = retryOnce(() => import('./TradeDockOpen'))
 export const preloadTradeBuilder = () => loadOpen().catch(() => {})
@@ -136,7 +111,7 @@ const DockHost = ({ state, set, api }: HostProps) => {
   const { analysis } = useFantasy('analysis')
   const phone = usePhone()
   const me = analysis.myRosterId!
-  const name = (t: number) => analysis.teamById[t]?.name ?? `#${t}`
+  const name = teamName(analysis)
   const open = dock.openTrade(state)
   const u = state.undo
   // In number order, so "Trade 2" is always the second bar, whatever order the trades were started in.
@@ -232,10 +207,7 @@ const NEW_GAP = 8
 /** How far the phone's card floats above the screen's foot (bottom-[…+10px]). */
 const FLOAT = 10
 
-/**
- * One place in the minimized stack: a single-line bar in the phone's floating card (three of them take 132px), or a
- * card in the corner, on the dock's ink.
- */
+/** One place in the minimized stack: a line of the phone's floating card, or a card in the corner. */
 const slot = (phone: boolean) =>
   cx(
     'tb-mini tb-ink relative flex items-stretch',
@@ -246,15 +218,12 @@ const slot = (phone: boolean) =>
 
 const INK_TONE = (v: number | null) => (v == null ? 'text-(--ink-muted)' : v > 0.25 ? 'text-(--ink-pos)' : v < -0.25 ? 'text-(--ink-neg)' : 'text-(--ink-text)')
 
-/**
- * A minimized trade. Shows the deal in a line and your lineup change, reopens on a tap; × discards it (undoable).
- * On a phone it is one line: its number, the deal, the figure.
- */
+/** A minimized trade: the deal in a line and your lineup change. A tap reopens it; × discards it (undoable). */
 const Minimized = ({ trade, label, phone, onOpen, onClose, autoFocus }: { trade: DockTrade; label: string; phone: boolean; onOpen: () => void; onClose: () => void; autoFocus: boolean }) => {
   const { analysis } = useFantasy('analysis')
   const me = analysis.myRosterId!
-  const name = (t: number) => analysis.teamById[t]?.name ?? `#${t}`
-  // Priced once per deal and kept (TradeBuilder's useDealRead), so minimizing never prices a deal again.
+  const name = teamName(analysis)
+  // Priced once per deal and kept (useDealRead), so minimizing never prices a deal again.
   const read = useDealRead(trade.deal)
   const lineup = headline(read?.sides.find((s) => s.rosterId === me))
   const line = dealSummary(trade.deal, me, name)
@@ -314,8 +283,8 @@ const Minimized = ({ trade, label, phone, onOpen, onClose, autoFocus }: { trade:
 }
 
 /**
- * After a discard: a notice where the trade sat in the stack, with the way back. It stays 8 seconds, held while a
- * mouse is over it or someone has moved focus into it, and the trade stays restorable from an empty one after it goes.
+ * After a discard: a notice where the trade sat in the stack, with the way back. It stays 8 seconds, held while a mouse
+ * or focus is on it.
  */
 const Discarded = ({ text, line, phone, onUndo, onDismiss }: { text: string; line: string; phone: boolean; onUndo: () => void; onDismiss: () => void }) => {
   const undoRef = useRef<HTMLButtonElement>(null)

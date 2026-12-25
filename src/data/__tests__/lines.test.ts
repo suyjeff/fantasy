@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { blendWeek, devig, gradeSnapshots, impliedMean, invPhi, marketWeek, poissonRate, reduceLines, MEDIAN_TO_MEAN } from '../lines'
+import { blendWeek, devig, impliedMean, invPhi, marketWeek, poissonRate, reduceLines, MEDIAN_TO_MEAN } from '../lines'
 import type { PlayerMap } from '../types'
 
 const P = (id: string, pos: string): PlayerMap[string] => ({ id, name: id, pos, fpos: [pos], team: 'DAL', status: null, injury: null, age: null, exp: null })
@@ -65,16 +65,6 @@ describe('marketWeek', () => {
     const out = blendWeek({ wr: 10, other: 7 }, { ...m, byId: { wr: { ...m.byId.wr, pts: 20 }, other: { ...m.byId.wr, pts: 9 } } })
     expect(out.wr).toBeCloseTo(15)
     expect(blendWeek({ wr: 0 }, m).wr).toBe(0)
-  })
-})
-
-describe('gradeSnapshots', () => {
-  it('scores each source by mean absolute error over players who played', () => {
-    const g = gradeSnapshots({ 5: { a: [10, 14], b: [8, 6], c: [5, 5] } }, { 5: { a: 15, b: 6 } })!
-    expect(g.n).toBe(2)
-    expect(g.maeSleeper).toBeCloseTo((5 + 2) / 2)
-    expect(g.maeMarket).toBeCloseTo((1 + 0) / 2)
-    expect(g.weeks).toEqual([5])
   })
 })
 

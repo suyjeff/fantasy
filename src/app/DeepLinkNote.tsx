@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react'
+import { useEffect } from 'react'
 import { Crown } from '@/shared/ui/RevealBanner'
 
 /** A short, friendly line for a shared link that could not be followed all the way; it goes by itself after a while. */

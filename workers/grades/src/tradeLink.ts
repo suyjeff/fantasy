@@ -1,8 +1,8 @@
 // A shared trade, as both sides read it: the deal a link carries, how big it may be, and the words its preview says.
-// The app writes them (lib/tradeShare) and the worker checks and prints them (trade.ts), so the two can never disagree
+// The app writes them (src/engine/tradeShare) and the worker checks and prints them (trade.ts), so the two can never disagree
 // about what fits in a link or what its title is. Free of imports so the app's bundle and the worker's can both take it.
 
-/** The most teams a deal has: the trade builder's limit (components/TradeBuilder `MAX_TEAMS`). */
+/** The most teams a deal has: the trade builder's limit. */
 export const MAX_DEAL_TEAMS = 4
 /** The most players and FAAB payments one link carries, all told. */
 export const MAX_DEAL_PARTS = 30
@@ -12,7 +12,7 @@ export const MAX_TRADE_CHARS = MAX_DEAL_PARTS * (4 + 1 + 4 + 1 + 24) + (MAX_DEAL
 /**
  * The facts a link stores, as JSON, at most. The largest legal set (four sides, every player of a full deal, eight
  * figures, a strip of twenty weeks, every name at its cap and every character one JSON doubles) comes to about 17,500
- * characters; lib/__tests__/tradeWorker.test.ts builds it and holds this bound to it.
+ * characters; src/__tests__/tradeWorker.test.ts builds it and holds this bound to it.
  */
 export const MAX_TRADE_META = 18_000
 

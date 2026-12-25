@@ -1,4 +1,3 @@
-import React from 'react'
 import { PROP_LABEL } from '@/data/lines'
 import { useFantasy } from '@/shared/store/fantasy'
 import { fmt, pct } from '@/shared/ds'
@@ -13,8 +12,8 @@ const LinesBlock = ({ id }: { id: string }) => {
         <span>
           betting lines<span className="ff-wide-only">, wk {data.market!.week}</span>
         </span>
-        <span className="num whitespace-nowrap normal-case tracking-normal" title={`Fantasy points the lines imply for wk ${data.market!.week}, against Sleeper’s projection`}>
-          <span className="text-ff-text">{fmt(m.pts)}</span> vs {fmt(m.sleeper)} proj
+        <span className="num whitespace-nowrap normal-case tracking-normal" title={`Fantasy points the lines imply for wk ${data.market!.week}, against his projection`}>
+          <span className="text-ff-text">{fmt(m.pts)}</span> vs {fmt(data.projectionsByWeek[data.market!.week]?.[id] ?? m.sleeper)} proj
         </span>
       </div>
       <div className="border-t border-ff-line/60">

@@ -1,4 +1,5 @@
 import React, { useId, useMemo, useState, type ReactNode } from 'react'
+import { slotName } from '@/engine/lineup'
 import type { AsgmCard } from './lib'
 import { COMPACT_ROWS, oddsWindow } from './lib/cards'
 import type { Deal } from '@/engine/deal'
@@ -77,7 +78,7 @@ const Toned = ({ value, tone }: { value: ReactNode; tone?: 'good' | 'bad' | 'neu
 )
 
 /** A row of a card's table: hairlines between rows, none around them. */
-const ROWS = 'divide-y divide-ff-line/60'
+const ROWS = 'rule-y rule-ff-line/60'
 /** The note beside a row's name, under it where the card is narrow (styles/fantasy.css, .asgm-row). */
 const ROW = 'asgm-row grid items-center gap-x-3 px-2.5 py-1'
 
@@ -127,7 +128,7 @@ const LineupCard = ({ card, n, fresh }: { card: Extract<AsgmCard, { kind: 'lineu
       <ol id={o.controls} className={ROWS}>
         {changes.map((c) => (
           <li key={`${c.out}-${c.in}`} className="grid grid-cols-[30px_minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 px-2.5 py-1.5">
-            <span className="row-span-2 self-start pt-[3px] font-mono text-10 font-semibold text-ff-text2">{c.slot.replace('SUPER_FLEX', 'SF')}</span>
+            <span className="row-span-2 self-start pt-[3px] font-mono text-10 font-semibold text-ff-text2">{slotName(c.slot)}</span>
             <span className="flex min-w-0 items-center gap-2">
               <Badge tone="pos" className="w-9 shrink-0 justify-center">
                 START
@@ -159,7 +160,7 @@ const TradeCardView = ({ card, n, fresh, onOpen }: { card: Extract<AsgmCard, { k
   return (
     <CardFrame card={card} n={n} fresh={fresh}>
       {/* The sides' columns keep a hairline between them: that is the deal's structure. */}
-      <div className={cx('grid', teams.length > 2 ? 'divide-ff-line/60 max-sm:divide-y sm:grid-cols-3 sm:divide-x' : 'grid-cols-2 divide-x divide-ff-line/60')}>
+      <div className={cx('grid', teams.length > 2 ? 'rule-ff-line/60 max-sm:rule-y sm:grid-cols-3 sm:rule-x' : 'grid-cols-2 rule-x rule-ff-line/60')}>
         {teams.map((t) => {
           const gets = card.deal.moves.filter((m) => m.to === t).map((m) => m.player)
           const faab = card.deal.faab.filter((f) => f.to === t).reduce((a, f) => a + f.dollars, 0) - card.deal.faab.filter((f) => f.from === t).reduce((a, f) => a + f.dollars, 0)
@@ -203,7 +204,7 @@ const TradeCardView = ({ card, n, fresh, onOpen }: { card: Extract<AsgmCard, { k
             </p>
           )}
           {onOpen && (
-            <button type="button" onClick={() => onOpen(card.deal)} {...aquaSound} className="ff-aqua ff-aqua-soft h-ctl-sm! shrink-0">
+            <button type="button" onClick={() => onOpen(card.deal)} {...aquaSound} className="ff-aqua ff-aqua-soft h-ctl-sm shrink-0">
               <BuildIcon size={12} />
               Open in builder
             </button>

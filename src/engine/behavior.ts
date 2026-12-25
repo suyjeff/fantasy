@@ -1,16 +1,6 @@
-// How this league actually trades, and what that says about a new offer.
-//
-// Kept deliberately light. Nothing here knows anyone's personality; it reads
-// three things the transaction log does show:
-//
-//   engagement  waiver claims and free-agent pickups. A manager who never
-//               touches their roster rarely answers a trade offer either.
-//   history     trades made, this season and last (matched by owner), with
-//               whom, in what shapes, and how lopsided accepted deals were at
-//               today's values.
-//   perception  owners judge offers by the public rankings, not by this
-//               model. A deal the model likes that the consensus calls fair
-//               is the one that gets accepted.
+// How this league actually trades, and what that says about a new offer. Nobody's personality is guessed at; three things
+// are read: how often a manager works their roster (one who never touches it rarely answers an offer either), the trades
+// they have made, and the public rankings owners judge an offer by.
 
 import { dealTier, LOPSIDED, tradeValue, type Currency, type DealTier } from './currency'
 import { faabSweetener, faabTradeValue, type Faab } from './faab'
@@ -18,6 +8,7 @@ import { formText, type Momentum } from './momentum'
 import type { LeagueHistory } from '@/data/useLeagueData'
 import type { TradeIdea } from './trades'
 import type { PlayerMap, SleeperTransaction } from '@/data/types'
+import { logistic, logit, median, round2 } from '@/shared/lib/num'
 
 export type TeamBehavior = {
   rosterId: number
@@ -27,9 +18,8 @@ export type TeamBehavior = {
   tradesLast: number
   /** Trades with each other roster, both seasons. */
   partners: Record<number, number>
-  /** Positions received and sent in trades. */
+  /** Positions received in trades. */
   bought: Record<string, number>
-  sold: Record<string, number>
   /** Rank of `moves` in the league, 0 (least active) to 1 (most). */
   engagement: number
   /** The last week they did anything this season (an add, a drop, a trade, a change to their starters), or null for nothing. */
@@ -48,9 +38,9 @@ export type TeamBehavior = {
  * Idle: under `idleShare` of the median adds, and nothing at all for `weeks`, or `spacing` times the league's usual gap
  * between one manager's adds when that is longer.
  */
-export const DORMANT = { share: 0.15, moves: 2, weeks: 5, idleShare: 0.5, spacing: 3 }
+const DORMANT = { share: 0.15, moves: 2, weeks: 5, idleShare: 0.5, spacing: 3 }
 
-export type TradeRecord = {
+type TradeRecord = {
   season: string
   week: number
   sides: { rosterId: number; got: string[] }[]
@@ -63,18 +53,6 @@ export type TradeRecord = {
 export type LeagueBehavior = {
   teams: Record<number, TeamBehavior>
   trades: TradeRecord[]
-  /** Trades by shape, e.g. "2-for-1": 3. */
-  shapes: Record<string, number>
-  /** Median value gap of accepted trades this season, pts/wk at today's prices. */
-  medianGap: number | null
-  movesTotal: number
-}
-
-const median = (xs: number[]) => {
-  if (!xs.length) return null
-  const s = [...xs].sort((a, b) => a - b)
-  const m = Math.floor(s.length / 2)
-  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2
 }
 
 const tradesFrom = (txs: SleeperTransaction[], season: string, map?: Record<number, number>): TradeRecord[] =>
@@ -106,9 +84,8 @@ export const leagueBehavior = (input: {
 }): LeagueBehavior => {
   const { rosterIds, players, market } = input
   const teams: Record<number, TeamBehavior> = {}
-  for (const r of rosterIds) teams[r] = { rosterId: r, moves: 0, trades: 0, tradesLast: 0, partners: {}, bought: {}, sold: {}, engagement: 0.5, lastWeek: null, dormant: false }
+  for (const r of rosterIds) teams[r] = { rosterId: r, moves: 0, trades: 0, tradesLast: 0, partners: {}, bought: {}, engagement: 0.5, lastWeek: null, dormant: false }
 
-  let movesTotal = 0
   let leagueLast = 0
   const touch = (rid: number, week: number) => {
     const t = teams[rid]
@@ -125,7 +102,6 @@ export const leagueBehavior = (input: {
     for (const rid of Object.values(t.adds ?? {})) {
       if (teams[rid]) {
         teams[rid].moves++
-        movesTotal++
         touch(rid, t.leg)
       }
     }
@@ -141,7 +117,7 @@ export const leagueBehavior = (input: {
   const value = (ids: string[]) => ids.reduce((a, id) => a + Math.max(0, market[id] ?? 0), 0)
   const current = tradesFrom(input.transactions, input.season).map((t) => {
     // Only player-for-player deals have a gap we can price; picks have no value in this model.
-    if (t.sides.length === 2 && t.sides.every((x) => x.got.length) && !t.picks) t.gap = Math.round(Math.abs(value(t.sides[0].got) - value(t.sides[1].got)) * 100) / 100
+    if (t.sides.length === 2 && t.sides.every((x) => x.got.length) && !t.picks) t.gap = round2(Math.abs(value(t.sides[0].got) - value(t.sides[1].got)))
     return t
   })
   const last = input.history ? tradesFrom(input.history.transactions, input.history.season, input.history.rosterMap) : []
@@ -156,13 +132,6 @@ export const leagueBehavior = (input: {
       for (const pid of side.got) {
         const pos = players[pid]?.pos
         if (pos) team.bought[pos] = (team.bought[pos] ?? 0) + 1
-      }
-      for (const other of t.sides) {
-        if (other.rosterId === side.rosterId) continue
-        for (const pid of other.got) {
-          const pos = players[pid]?.pos
-          if (pos) team.sold[pos] = (team.sold[pos] ?? 0) + 1
-        }
       }
     }
   }
@@ -188,14 +157,9 @@ export const leagueBehavior = (input: {
     const idle = leagueLast >= window + 1 && leagueLast - (t.lastWeek ?? 0) >= window && t.moves < DORMANT.idleShare * typical && t.trades === 0
     t.dormant = few || idle
   }
-  const shapes: Record<string, number> = {}
-  for (const t of [...current, ...last]) shapes[t.shape] = (shapes[t.shape] ?? 0) + 1
   return {
     teams,
     trades: [...current, ...last].sort((a, b) => (a.season === b.season ? b.week - a.week : b.season.localeCompare(a.season))),
-    shapes,
-    medianGap: median(current.map((t) => t.gap).filter((g): g is number => g != null)),
-    movesTotal,
   }
 }
 
@@ -208,9 +172,9 @@ export const leagueBehavior = (input: {
 // steep ask a long shot or unrealistic, and a deal its tier rules out (lopsided, nonsense) no chance.
 
 export type Band = 'no chance' | 'unrealistic' | 'long shot' | 'possible' | 'likely' | 'very likely'
-/** A band's colour: the app's tone tokens, and `mid` (--ff-mid, src/shared/lib/themes midInk) for the coin flips between amber and green. */
+/** A band's colour: the app's tone tokens, and `mid` (--ff-mid, src/shared/lib/themes) for the coin flips between amber and green. */
 export type OddsTone = 'pos' | 'mid' | 'warn' | 'neg'
-export type OddsLabel = { band: Band; label: string; tone: OddsTone; strong: boolean }
+type OddsLabel = { band: Band; label: string; tone: OddsTone; strong: boolean }
 
 /** The bands, lowest first: each from `min` (index, 0–100) up to the next one's. `strong` sets the ends in a heavier weight. */
 export const ODDS_SCALE: readonly (OddsLabel & { min: number })[] = [
@@ -256,21 +220,14 @@ export const oddsCaveat = (index: number, many = false): string | null => {
 /** For a tooltip: the word and the index behind it, "Likely · 64 in 100". */
 export const oddsTitle = (index: number) => `${oddsLabel(index).label} · ${index} in 100`
 
-/**
- * The most each tier of lopsidedness may read, as a chance (currency.ts dealTier). A clear overpay reads a long shot
- * at best; a lopsided deal, or one that would never happen, no chance, whatever else is true.
- */
+/** The most each tier of lopsidedness may read, as a chance, whatever else is true (currency.ts dealTier). */
 export const TIER_CAP: Record<Exclude<DealTier, 'fair'>, number> = { overpay: 0.2, lopsided: 0.02, nonsense: 0.01 }
 
 /**
- * The read's weights, on the log-odds scale. Judgment, not fit (one league has too few trades), each small enough
- * that no single one decides, and set so the words mean what they say on the offers the app makes
- * (src/engine/__tests__/acceptCalibration.test.ts): an even deal with an ordinary manager reads about a coin flip, one that
- * fills a need for an active manager likely, a steep ask a long shot.
- *
- * Version 2 (ACCEPT_VERSION). Version 1 counted their lineup change in full both ways (+0.9 per pt/wk) on top of the
- * consensus overpay (−0.45 per pt/wk), so asking for a starter was charged twice, once as the points he scores and
- * again as what he is worth, and nearly every "Trade for him" package read under 5%.
+ * The read's weights, on the log-odds scale. Judgment, not fit (one league has too few trades), each small enough that no
+ * single one decides, and set so the words mean what they say on the offers the app makes (acceptCalibration.test.ts):
+ * an even deal with an ordinary manager reads about a coin flip, one that fills a need for an active manager likely, a
+ * steep ask a long shot.
  */
 export const ACCEPT = {
   /** Where an even deal that does nothing for them starts, before who they are. */
@@ -307,7 +264,7 @@ export const ACCEPT = {
 export const ACCEPT_VERSION = 2
 
 /** Version 1's terms for who the manager is (engagement ±0.4, +0.25 per trade to 3), to take them back out of a v1 grade. */
-export const ACCEPT_V1_MANAGER = { engagement: 0.8, per: 0.25, max: 3 }
+const ACCEPT_V1_MANAGER = { engagement: 0.8, per: 0.25, max: 3 }
 
 /**
  * What the read adds for who a manager is (activity, trade history, checked out), as of now, on this version and on
@@ -325,10 +282,12 @@ export const managerTerms = (team: TeamBehavior | null | undefined): { v1: numbe
   return { v1, v2 }
 }
 
+/** What the read needs of a deal: a suggestion, or one side of a deal in the builder. */
+export type Offer = Pick<TradeIdea, 'partnerId' | 'give' | 'get' | 'theirGain' | 'valueAsk' | 'faab'>
+
 export type AcceptRead = {
   /** 0–100: how likely they are to say yes, shown as its band's word (oddsLabel) and used to sort. Judgment, set to read sensibly, not fitted. */
   index: number
-  band: Band
   /** How lopsided the deal reads to them, from fair to nonsense (currency.ts dealTier). */
   tier: DealTier
   /** The highest logit the tier allows, kept when your grades move the read; null for a fair deal. */
@@ -352,49 +311,31 @@ export type AcceptRead = {
   ruledOut?: boolean
 }
 
-const logistic = (x: number) => 1 / (1 + Math.exp(-x))
-const logit = (p: number) => Math.log(p / (1 - p))
-
 /**
- * How an offer is likely to land: ACCEPT's terms added on the log-odds scale, then the deal's tier as a ceiling.
- *
- *   their lineup       +0.45 per pt/wk they gain (to +1.125); −0.25 per pt/wk they lose (to −1)
- *   perceived value    −0.25 per pt/wk they appear to give away, by consensus; +0.15 per pt/wk they appear to win (to +0.45)
- *   engagement         ±0.3 from the least to the most active manager; −1.5 more for one the log says has checked out
- *   trade history      +0.15 per trade, to +0.45; −0.15 with none; +0.3 if they have traded with you
- *   extra bodies       −0.15 per player past a 1-for-1
- *   urgency            +0.4 at most for a long losing run on the playoff bubble, down to −0.24 for a long winning run
- *                      with a safe spot (momentum.ts); an urgent team also discounts an overpay by up to 30% when the
- *                      deal makes it better right away
+ * How an offer is likely to land: ACCEPT's terms added on the log-odds scale, then the deal's tier as a ceiling
+ * (currency.ts dealTier, TIER_CAP).
  *
  * Each term only ever moves one way as its input does, so a bigger ask never reads likelier and a bigger gain for them
- * never reads less likely. Recent form moves the price itself rather than adding a term: a player off a dud reads
- * cheaper to the room, one off a spike dearer, by at most 15% of his value (momentum.ts FORM).
- *
- * Over all of that sits the deal's tier (currency.ts dealTier). A clear overpay costs 0.3 more, and 0.15 per pt/wk past
- * the line, and reads 20% at most (a long shot); a lopsided deal 2% at most; something for nothing, a star for spare
- * parts or a starter for a bench scrap 1% at most, and its reason leads the signals. No deal reads past 90% before your
- * grades. FAAB in the deal (`idea.faab`) counts toward what they get at its capped trade value (faab.ts), so it can even
- * a small gap but never buys a star.
+ * never reads less likely. Recent form moves the price rather than adding a term (momentum.ts FORM). FAAB in the deal
+ * counts toward what they get at its capped trade value (faab.ts): it can even a small gap but never buys a star.
  */
 export const acceptRead = (
-  idea: TradeIdea,
+  idea: Offer,
   me: number,
   behavior: LeagueBehavior | null,
   perceived: Record<string, number> | null,
-  currency?: Currency,
-  faab?: Faab | null,
-  momentum?: Momentum | null,
+  currency: Currency,
+  faab: Faab | null,
+  momentum: Momentum,
 ): AcceptRead => {
   const signals: AcceptRead['signals'] = []
   const say = (text: string, tone: 'pos' | 'neg' | 'neutral') => signals.push({ text, tone })
   // Recent form, as the room prices it this week: a player off a dud cheaper, one off a spike dearer. Applied to
   // whichever price the read uses (consensus, or the trade market the deal was valued on), as a shift in the ask.
-  const form = momentum?.form ?? {}
-  const base = perceived ?? momentum?.market ?? null
+  const { form } = momentum
+  const base = perceived ?? momentum.market
   const moved = (ids: string[]) => ids.filter((id) => form[id])
   const shiftOf = (ids: string[], owned: boolean) => {
-    if (!base || !ids.length) return 0
     const now: Record<string, number> = {}
     for (const id of ids) now[id] = Math.max(0, base[id] ?? 0) * form[id].factor
     return tradeValue(ids, now, currency, owned) - tradeValue(ids, base, currency, owned)
@@ -408,7 +349,7 @@ export const acceptRead = (
   const ask = perceivedAsk ?? idea.valueAsk + shift - faabIn
   // How lopsided it reads, on the same prices (form included), with each player's standing as a floor.
   const ids = [...idea.get, ...idea.give]
-  const prices = base ? Object.fromEntries(ids.map((id) => [id, Math.max(0, base[id] ?? 0) * (form[id]?.factor ?? 1)])) : null
+  const prices = Object.fromEntries(ids.map((id) => [id, Math.max(0, base[id] ?? 0) * (form[id]?.factor ?? 1)]))
   const tierOf = (extra: number) =>
     dealTier({ gives: idea.get, gets: idea.give, prices, currency, faab: faab && dollars + extra ? { dollars: dollars + extra, value: faabIn + (extra ? faabTradeValue(faab, extra) : 0) } : null })
   const tier = tierOf(0)
@@ -424,17 +365,15 @@ export const acceptRead = (
   const judged = sweetener && !bad ? evened : tier
   const level = judged.tier
   const askNet = sweetener && !bad ? ask - faabTradeValue(faab!, sweetener) : ask
-  // A team on a losing run wants a move, and pays a little more for one that helps it now.
-  const mood = momentum?.teams[idea.partnerId]
+  // A team on a losing run wants a move.
+  const mood = momentum.teams[idea.partnerId]
   const urgency = mood?.urgency ?? 0
-  const helpsNow = (idea.perWeek?.[0]?.theirs ?? idea.theirGain) > 0.25
   const W = ACCEPT
-  const discount = 1 - 0.3 * Math.max(0, urgency) * (helpsNow ? 1 : 0)
   const gain = idea.theirGain
   let x =
     W.base +
     (gain >= 0 ? W.gain.per * Math.min(gain, W.gain.max) : -W.loss.per * Math.min(-gain, W.loss.max)) -
-    W.give * discount * Math.max(0, askNet) +
+    W.give * Math.max(0, askNet) +
     W.win.per * Math.min(W.win.max, Math.max(0, -askNet)) +
     W.urgency * urgency
   if (mood?.text) say(mood.text, urgency > 0 ? 'pos' : 'neg')
@@ -492,12 +431,11 @@ export const acceptRead = (
   const index = Math.round(logistic(x) * 100)
   return {
     index,
-    band: bandOf(index),
     tier: level,
     dormant: !!team?.dormant,
     cap,
     capped,
-    perceivedAsk: perceivedAsk == null ? null : Math.round(perceivedAsk * 100) / 100,
+    perceivedAsk: perceivedAsk == null ? null : round2(perceivedAsk),
     faab: sweetener,
     reasons: signals.map((s) => s.text),
     signals,

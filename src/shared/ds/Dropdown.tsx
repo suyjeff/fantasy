@@ -6,7 +6,7 @@ import { CTL_H, type ControlSize } from './control'
 import { cx } from './cx'
 import { useIsoLayoutEffect } from './hooks'
 
-export type DropdownOption = { value: string; label: ReactNode; sub?: ReactNode; disabled?: boolean; /** A heading shown above the first option of each group. */ group?: string; /** Plain text for type-ahead when the label is not a string. */ text?: string; /** A shorter face for the closed button. */ face?: ReactNode }
+type DropdownOption = { value: string; label: ReactNode; sub?: ReactNode; disabled?: boolean; /** A heading shown above the first option of each group. */ group?: string; /** Plain text for type-ahead when the label is not a string. */ text?: string; /** A shorter face for the closed button. */ face?: ReactNode }
 
 /**
  * A listbox in the app's own skin: square, hairline, mono caret, a check on
@@ -232,14 +232,12 @@ export const Select = ({
   children,
   className,
   label,
-  size,
 }: {
   value: string | number
   onChange: (v: string) => void
   children: ReactNode
   className?: string
   label: string
-  size?: ControlSize
 }) => {
   const options: DropdownOption[] = Children.toArray(children)
     .filter(isValidElement)
@@ -247,5 +245,5 @@ export const Select = ({
       const p = el.props as { value?: string | number; children?: ReactNode; disabled?: boolean }
       return { value: String(p.value ?? ''), label: p.children, disabled: p.disabled }
     })
-  return <Dropdown value={String(value)} options={options} onChange={onChange} label={label} size={size} className={cx('inline-block', className)} />
+  return <Dropdown value={String(value)} options={options} onChange={onChange} label={label} className={cx('inline-block', className)} />
 }

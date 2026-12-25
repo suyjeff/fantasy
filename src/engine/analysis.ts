@@ -6,17 +6,14 @@ import {
   buildTeamWeeks,
   computePower,
   hasMedianGame,
-  futureOpponents,
+  opponentsByWeek,
   type PowerRow,
   type PowerWeights,
   type TeamSeason,
   type TeamWeek,
 } from './power'
 import {
-  averageStarter,
   horizonValues,
-  marketValues,
-  projectedReplacement,
   rosterCapacity,
   teamNeeds,
   type HorizonValues,
@@ -24,10 +21,12 @@ import {
 } from './trades'
 import type { SleeperRoster, SleeperUser } from '@/data/types'
 import type { LeagueData } from '@/data/useLeagueData'
-import { isPatch, modelKey } from '@/data/leagueMerge'
 import {
+  averageStarter,
+  marketValues,
   playerValues,
-  positionRanks,
+  rankByPos,
+  replacementLevel,
   replacementLevels,
   rosterStrength,
   teamScoreSigma,
@@ -55,6 +54,7 @@ export type Analysis = {
   levels: ReplacementLevels
   sigma: number
   values: Record<string, PlayerValue>
+  /** Each player's rank at his position by WAR, season to date. */
   posRanks: Record<string, number>
   teamWeeks: Record<number, TeamWeek[]>
   seasons: TeamSeason[]
@@ -71,6 +71,8 @@ export type Analysis = {
   horizonStarter: Record<string, number>
   /** Points per week above replacement: what a player is worth to the league at large. */
   market: Record<string, number>
+  /** Each player's rank at his position by `market`. */
+  marketRanks: Record<string, number>
   /**
    * What a player fetches in a trade: `market` blended with the consensus rank and the draft slot (see
    * currency.ts), so a star in a slump is not priced like the bench body his projection says he is.
@@ -83,7 +85,7 @@ export type Analysis = {
   /** How people price players in a trade: stars dear, streamers cheap, drafted players dearer (see currency.ts). */
   currency: Currency
   /**
-   * Players whose last game or two sits well off what was expected of them while their outlook holds: buy-lows
+   * Players whose last game sits well off what was expected of them while their outlook holds: buy-lows
    * and sell-highs, with the price move the room makes on them (see momentum.ts).
    */
   form: Record<string, PlayerForm>
@@ -93,23 +95,21 @@ export type Analysis = {
 export const teamDisplayName = (user: SleeperUser | undefined, rosterId: number) =>
   user?.metadata?.team_name?.trim() || user?.display_name || `Team ${rosterId}`
 
-// Analyses by model key (src/data/leagueMerge) and settings: a patch of a league (a background check that found new trending
-// adds, or points in the week being played) reads the analysis already built for the league it patches.
-const analyses = new WeakMap<LeagueData, Map<string, Analysis>>()
-
-export const analyze = (data: LeagueData, model: ModelConfig, weights: PowerWeights): Analysis => {
-  const key = modelKey(data)
-  const k = JSON.stringify([model, weights])
-  const hit = isPatch(data) ? analyses.get(key)?.get(k) : undefined
-  if (hit) return hit
-  const out = analyzeLeague(data, model, weights)
-  const byKey = analyses.get(key) ?? new Map<string, Analysis>()
-  analyses.set(key, byKey)
-  byKey.set(k, out)
-  return out
+/**
+ * Our expectation per game put back on Sleeper's scale, for comparing with what Sleeper said before a past game: without
+ * it, our correction for his age or rank would read as his outlook having changed.
+ */
+const onSleepersScale = (perActive: Record<string, number>, { sleeperByWeek, projectionsByWeek }: LeagueData) => {
+  const total = (byWeek: Record<number, Record<string, number>>, id: string) => Object.values(byWeek).reduce((a, pts) => a + (pts[id] ?? 0), 0)
+  return Object.fromEntries(
+    Object.entries(perActive).map(([id, x]) => {
+      const ours = total(projectionsByWeek, id)
+      return [id, ours > 0 ? (x * total(sleeperByWeek, id)) / ours : x]
+    }),
+  )
 }
 
-const analyzeLeague = (data: LeagueData, model: ModelConfig, weights: PowerWeights): Analysis => {
+export const analyze = (data: LeagueData, model: ModelConfig, weights: PowerWeights): Analysis => {
   const { league, rosters, users, players, weekPoints, valueWeeks, regularWeeks, futureWeeks, matchupsByWeek } = data
   const slots = startingSlots(league.roster_positions ?? [])
   const numTeams = league.total_rosters || rosters.length
@@ -147,10 +147,9 @@ const analyzeLeague = (data: LeagueData, model: ModelConfig, weights: PowerWeigh
   const levels = replacementLevels(weekPoints, valueWeeks, players, league.roster_positions ?? [], numTeams, model.benchFactor)
   const sigma = teamScoreSigma(teamScores, weekPoints, valueWeeks, players, league.roster_positions ?? [], numTeams)
   const values = playerValues(weekPoints, valueWeeks, players, levels, sigma, model)
-  const posRanks = positionRanks(values, players, (v) => v.war)
+  const posRanks = rankByPos(Object.keys(values), (id) => values[id].war, players)
 
-  const remaining = futureOpponents(matchupsByWeek, futureWeeks)
-  const seasons = buildTeamSeasons(teams.map((t) => t.rosterId), teamWeeks, regularWeeks, remaining)
+  const seasons = buildTeamSeasons(teams.map((t) => t.rosterId), teamWeeks, regularWeeks, opponentsByWeek(matchupsByWeek, futureWeeks))
   const seasonById: Record<number, TeamSeason> = {}
   seasons.forEach((s) => (seasonById[s.rosterId] = s))
   const strength: Record<number, number> = {}
@@ -163,9 +162,10 @@ const analyzeLeague = (data: LeagueData, model: ModelConfig, weights: PowerWeigh
   const horizon = horizonValues(data.horizon)
   // Replacement level and market price read per active week: a bye inside an
   // arbitrary six-week window is not a reason to mark a player down.
-  const horizonReplacement = projectedReplacement(horizon.perActive, players, rosterPositions, numTeams, model.benchFactor)
+  const horizonReplacement = replacementLevel(horizon.perActive, players, rosterPositions, numTeams, model.benchFactor)
   const horizonStarter = averageStarter(horizon.perActive, players, rosterPositions, numTeams)
   const market = marketValues(horizon.perActive, players, horizonReplacement)
+  const marketRanks = rankByPos(Object.keys(market), (id) => market[id], players)
   const capacity = Math.max(rosterCapacity(rosterPositions), ...teams.map((t) => t.players.length))
   const needs = teamNeeds(teams, slots, players, data.horizon, horizonStarter, rosterPositions, numTeams, horizonReplacement)
   const priced = tradeMarket({ market, consensus: data.consensus, draft: data.draft, weeksPlayed: regularWeeks.length })
@@ -184,7 +184,7 @@ const analyzeLeague = (data: LeagueData, model: ModelConfig, weights: PowerWeigh
     weeks: regularWeeks,
     weekPoints,
     projections: data.pastProjections,
-    forward: horizon.perActive,
+    forward: onSleepersScale(horizon.perActive, data),
     context: data.context,
     usage: data.usage,
     // Only this season's own games say anything about how a player is being priced this week.
@@ -211,6 +211,7 @@ const analyzeLeague = (data: LeagueData, model: ModelConfig, weights: PowerWeigh
     horizonReplacement,
     horizonStarter,
     market,
+    marketRanks,
     tradeMarket: priced,
     needs,
     capacity,

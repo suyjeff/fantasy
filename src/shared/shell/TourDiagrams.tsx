@@ -1,10 +1,10 @@
 import React, { type CSSProperties, type ReactNode } from 'react'
+import { cx, delay as d } from '@/shared/ds'
 import { MONKE } from './brand'
 
 // Diagrams for the tour, one per section, in the house style: hairline wires, square nodes, mono labels and
 // registration ticks, drawn in once. Drawn on a 480 × 168 grid; styles and motion live in fantasy.css (.ff-dg).
 
-const d = (ms: number) => ({ '--d': `${ms}ms` }) as CSSProperties
 
 const Box = ({ x, y, w, h, label, hot, at = 0, sub }: { x: number; y: number; w: number; h: number; label?: string; hot?: boolean; at?: number; sub?: string }) => (
   <g className="in" style={d(at)}>
@@ -39,8 +39,6 @@ const Label = ({ x, y, children, tone, at = 0, anchor }: { x: number; y: number;
     {children}
   </text>
 )
-
-const cx = (...xs: (string | false | undefined)[]) => xs.filter(Boolean).join(' ')
 
 /** A horizontal bar that grows from its left edge. */
 const Bar = ({ x, y, w, h = 6, tone, at = 0, hatch }: { x: number; y: number; w: number; h?: number; tone?: 'dim' | 'neg'; at?: number; hatch?: boolean }) => (
@@ -265,7 +263,7 @@ const Monke = () => (
     ))}
     <Wire path="M335 104V136H151V104" at={900} />
     <Label x={243} y={150} anchor="middle" at={1000}>
-      BACKTEST · CHECKS IT AGAINST REAL WEEKS
+      TESTED ON 25,225 REAL GAMES
     </Label>
   </Frame>
 )

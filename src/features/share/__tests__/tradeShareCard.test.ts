@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cardFloor, drawTradeCard, type CardFormat, type TextBox } from '../tradeShareCard'
-import { cardIssues } from '../tradeShareCard'
+import { drawTradeCard, SPECS, type CardFormat, type TextBox } from '../tradeShareCard'
 import { DARK } from '../shareCards'
 import { graphemes, nameVariants, playerNameVariants, subVariants, type CardStat, type TradeCard } from '@/engine/tradeShare'
 
@@ -154,7 +153,32 @@ const moreCount = (t: string) => {
   if (m) return Number(m[2]) + (m[1] ? m[1].split(', ').length : 0)
   return t.split(', ').length
 }
-const isStrip = (t: string) => t.startsWith('strip') || t.includes('+strip')
+/**
+ * What is wrong with a drawn card, from its audit: a word wider than its room or outside it, outside the safe area,
+ * under the size's floor, or over another word. Empty when the card is clean.
+ */
+const cardIssues = (audit: TextBox[], format: CardFormat) => {
+  const S = SPECS[format]
+  const out: string[] = []
+  const eps = 0.75
+  for (const t of audit) {
+    if (t.what === 'deco') continue
+    if (t.px < S.min - 0.01) out.push(`small ${t.px}px: ${t.text}`)
+    if (t.x < t.box.x - eps || t.x + t.w > t.box.x + t.box.w + eps) out.push(`overflow ${Math.round(t.x + t.w - t.box.x - t.box.w)}px: ${t.text}`)
+    if (t.y < t.box.y - eps - t.px * 0.15 || t.y + t.h > t.box.y + t.box.h + eps + t.px * 0.15) out.push(`out of its row: ${t.text}`)
+    if (t.x < S.pad - eps || t.x + t.w > S.W - S.pad + eps || t.y < S.pad - t.px * 0.2 - eps || t.y + t.h > S.H - S.pad + t.px * 0.2 + eps) out.push(`outside the safe area: ${t.text}`)
+  }
+  const words = audit.filter((t) => t.what !== 'deco')
+  for (let i = 0; i < words.length; i++)
+    for (let j = i + 1; j < words.length; j++) {
+      const a = words[i]
+      const b = words[j]
+      if (a.x < b.x + b.w - eps && b.x < a.x + a.w - eps && a.y < b.y + b.h - eps && b.y < a.y + a.h - eps) out.push(`overlap: ${a.text} / ${b.text}`)
+    }
+  return out
+}
+
+const isStrip = (t: string) => t.includes('+strip')
 
 /** What the card should say and does not: a side's head, a player (unless counted in a "+N"), a figure, the note. */
 const missing = (card: TradeCard, texts: string[], hidden: string[]) => {
@@ -211,10 +235,9 @@ describe('the layout it chooses', () => {
     }
   })
 
-  it('sets two sides one above the other on the square, and as panels or columns, never a ledger, on the wide card', () => {
+  it('sets two sides one above the other, never a ledger', () => {
     const card = makeCard('one', 'short', 'one', false)
-    expect(draw(card, 'og').trace.find((t) => t.startsWith('sides'))).toMatch(/^sides (cols|stack)/)
-    expect(draw(card, 'square').trace.find((t) => t.startsWith('sides'))).toMatch(/^sides stack/)
+    for (const f of ['square', 'og'] as const) expect(draw(card, f).trace.find((t) => t.startsWith('sides'))).toMatch(/^sides stack/)
   })
   it('never sets three or four teams in narrow columns: rows per team instead', () => {
     for (const shape of ['three', 'four'])
@@ -224,13 +247,7 @@ describe('the layout it chooses', () => {
     const { audit, trace } = draw(makeCard('one', 'short', 'none', false), 'square')
     expect(trace.find((t) => t.startsWith('sides'))).toMatch(/zoom1\.\d/)
     const name = audit.find((t) => t.text.includes('McCaffrey'))!
-    expect(name.px).toBeGreaterThan(cardFloor('square').px * 1.2)
-  })
-  it('keeps every word at the floor or above on every size, the floor being 9px at thumbnail size', () => {
-    for (const f of ['square', 'og', 'story'] as const) {
-      const { px, thumb } = cardFloor(f)
-      expect((px * thumb) / (f === 'og' ? 1200 : 1080)).toBeGreaterThanOrEqual(8.9)
-    }
+    expect(name.px).toBeGreaterThan(32 * 1.2)
   })
   it('says how many more there are rather than shrinking a big trade past reading', () => {
     const { hidden } = draw(makeCard('max', 'short', 'all', true), 'square')

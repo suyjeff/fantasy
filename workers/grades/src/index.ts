@@ -14,9 +14,8 @@ import { LEAGUE_ID } from './links'
 import { handlePost as handleShare, serve as serveShare, type ShareKV } from './share'
 import { handleTradePost, serveTrade } from './trade'
 import { ACCEPT_VERSION, cleanGrade, clientKey, clientOf, contribute, LIMITS, priorFor, type Contribution, type StoredGrade, type Sum } from './aggregate'
-import { handleChat, handleStatus, type AiBinding, type AsgmEnv } from './assistant'
+import { handleChat, handleStatus, type AsgmEnv } from './assistant'
 import { handleFeedback, type FeedbackEnv } from './feedback'
-import type { MeterNamespace } from './meter'
 import { REPORT, reportLogOf, reportNet, sameSecret, validReport, type ReportNamespace } from './report'
 
 // The Assistant GM's meter and the error-report log, SQLite-backed Durable Objects (wrangler.toml): exported from the
@@ -24,14 +23,9 @@ import { REPORT, reportLogOf, reportNet, sameSecret, validReport, type ReportNam
 export { AsgmMeter } from './meter'
 export { ReportLog } from './report'
 
-export interface Env extends FeedbackEnv {
+/** The bindings and secrets of wrangler.toml and the README; the assistant's and feedback's are with their code. */
+export interface Env extends AsgmEnv, FeedbackEnv {
   GRADES: ShareKV
-  /** The assistant's allowances, one SQLite-backed Durable Object (src/meter.ts). */
-  ASGM_METER?: MeterNamespace
-  /** Workers AI ([ai] binding in wrangler.toml): the assistant's fallback model, metered by ASGM_METER. */
-  AI?: AiBinding
-  /** Optional secret: the assistant's first-choice model on Groq's free tier (`wrangler secret put GROQ_API_KEY`). */
-  GROQ_API_KEY?: string
   /** The client error reports (src/report.ts), a SQLite-backed Durable Object. Without it reports are refused. */
   REPORT_LOG?: ReportNamespace
   /** Optional secret: unlocks GET /report (`wrangler secret put REPORT_KEY`). Unset, the listing is off. */
@@ -62,7 +56,6 @@ async function listReports(req: Request, url: URL, env: Env, ip: string): Promis
   return json(await reportLogOf(env.REPORT_LOG).list({ limit, now: Date.now() }), 200)
 }
 
-const LEAGUE = LEAGUE_ID
 const CLIENT = /^[A-Za-z0-9-]{8,64}$/
 const MAX_BODY = 40_000
 const MAX_PER_POST = 60
@@ -73,18 +66,12 @@ const GLOBAL_PAGES = 5
 
 type Snapshot<T> = { at: number; data: T }
 
-const getJson = async <T>(env: Env, key: string, fallback: T): Promise<T> => {
-  try {
-    const v = await env.GRADES.get(key, 'json')
-    return (v as T | null) ?? fallback
-  } catch {
-    return fallback
-  }
-}
+/** One browser's stored grades. A failed read throws: taken as "none", a post would write over them all. */
+const readGrades = async (env: Env, key: string) => ((await env.GRADES.get(key, 'json')) as Record<string, StoredGrade> | null) ?? {}
 
 /** A snapshot from KV when it is fresh, otherwise rebuilt and written over whole. Stale data beats an error. */
 const snapshot = async <T>(env: Env, key: string, ttl: number, build: () => Promise<T>): Promise<T> => {
-  const hit = await getJson<Snapshot<T> | null>(env, key, null)
+  const hit = (await env.GRADES.get(key, 'json').catch(() => null)) as Snapshot<T> | null
   if (hit && Date.now() - hit.at < ttl) return hit.data
   try {
     const data = await build()
@@ -114,8 +101,8 @@ const buildLeague = async (env: Env, league: string): Promise<Record<string, Con
   const out: Record<string, Contribution> = {}
   await Promise.all(
     keys.slice(0, LIMITS.clientsPerLeague).map(async (k) => {
-      const mine = await getJson<Record<string, StoredGrade>>(env, k.name, {})
-      out[clientOf(k.name, league)!] = contribute(Object.values(mine), 0)
+      const mine = await readGrades(env, k.name)
+      out[clientOf(k.name, league)!] = contribute(Object.values(mine))
     }),
   )
   return out
@@ -142,7 +129,7 @@ async function post(req: Request, env: Env, origin: string): Promise<Response> {
     return send({ error: 'bad json' }, 400, origin)
   }
   const { league, client } = body ?? {}
-  if (typeof league !== 'string' || !LEAGUE.test(league)) return send({ error: 'bad league' }, 400, origin)
+  if (typeof league !== 'string' || !LEAGUE_ID.test(league)) return send({ error: 'bad league' }, 400, origin)
   if (typeof client !== 'string' || !CLIENT.test(client)) return send({ error: 'bad client' }, 400, origin)
   const incoming: unknown[] = Array.isArray(body.grades) ? body.grades.slice(0, MAX_PER_POST) : []
   const remove: unknown[] = Array.isArray(body.remove) ? body.remove.slice(0, MAX_PER_POST) : []
@@ -150,7 +137,7 @@ async function post(req: Request, env: Env, origin: string): Promise<Response> {
   if (incoming.length && !fresh.length && !remove.length) return send({ error: 'no valid grades' }, 400, origin)
 
   const ckey = clientKey(league, client)
-  const mine = await getJson<Record<string, StoredGrade>>(env, ckey, {})
+  const mine = await readGrades(env, ckey)
   // Dedupe: one grade per deal per browser. A regrade replaces; a removal deletes.
   for (const g of fresh) mine[g.key] = g
   for (const k of remove) if (typeof k === 'string') delete mine[k]
@@ -170,7 +157,7 @@ async function post(req: Request, env: Env, origin: string): Promise<Response> {
 
 async function prior(url: URL, env: Env, origin: string): Promise<Response> {
   const league = url.searchParams.get('league') ?? ''
-  if (!LEAGUE.test(league)) return send({ error: 'bad league' }, 400, origin)
+  if (!LEAGUE_ID.test(league)) return send({ error: 'bad league' }, 400, origin)
   const client = url.searchParams.get('client') ?? undefined
   if (client !== undefined && !CLIENT.test(client)) return send({ error: 'bad client' }, 400, origin)
   const vRaw = url.searchParams.get('v')
@@ -213,10 +200,10 @@ export default {
     if (!origin) return send({ error: 'origin not allowed' }, 403, null)
     const ip = req.headers.get('cf-connecting-ip') ?? 'unknown'
     try {
-      if (url.pathname === '/assistant/chat' && req.method === 'POST') return await handleChat(req, env as unknown as AsgmEnv, origin, ip)
+      if (url.pathname === '/assistant/chat' && req.method === 'POST') return await handleChat(req, env, origin, ip)
       if (url.pathname === '/assistant/status' && req.method === 'GET') {
         if (limited(`as:${ip}`, 60)) return send({ error: 'slow down' }, 429, origin, { 'retry-after': '60' })
-        return await handleStatus(url, env as unknown as AsgmEnv, origin, ip)
+        return await handleStatus(url, env, origin, ip)
       }
       if (url.pathname === '/report' && req.method === 'POST') return await report(req, env, origin, ip)
       if (url.pathname === '/feedback' && req.method === 'POST') return await handleFeedback(req, env, origin, ip)

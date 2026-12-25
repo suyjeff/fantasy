@@ -1,3 +1,5 @@
+import type { Analysis } from '@/engine/analysis'
+
 const SUFFIX = new Set(['jr', 'sr', 'ii', 'iii', 'iv', 'v'])
 
 /**
@@ -34,3 +36,9 @@ export const possessive = (name: string) => {
   if (/['’]s$/i.test(n)) return n
   return `${n}${/s$/i.test(n) ? "'" : "'s"}`
 }
+
+/** A team's name by its roster, or "#4" for one that is not in the league. */
+export const teamName = ({ teamById }: Pick<Analysis, 'teamById'>) => (id: number) => teamById[id]?.name ?? `#${id}`
+
+/** A name as literal text in a RegExp. */
+export const escapeRe = (name: string) => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')

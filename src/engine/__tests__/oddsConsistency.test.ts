@@ -2,34 +2,32 @@
 // it (a result locked for the stakes and the simulator's what-ifs, a trade, the reveal's week taken back) replays the
 // forecast's own seasons on the same draws, so with nothing changed it reproduces the forecast number for number, and
 // with something changed it moves only where that change does. These are the invariants that keep the app consistent.
+import { phi } from '@/shared/lib/num'
 import { describe, expect, it } from 'vitest'
 import {
   buildForecast,
   clinchStatus,
+  leverageRun,
   lockedScores,
   lockKey,
-  phi,
   phiInv,
   playoffRoundWeeks,
   rng,
   simNormal,
-  simulateCounts,
-  simulateSeason,
-  tradeLeverage,
-  weekStakes,
-  addCounts,
-  finishSim,
   type Forecast,
   type ForecastInput,
   type SimInput,
   type SimTeam,
 } from '../forecast'
+import { simulateSeason } from '../seasonBank'
 import { simInputFor, simulateOnce } from '../playoffSim'
 import { runSim } from '../simRunner'
-import { recapOdds, recapOddsRuns, mergeSims, type Recap } from '../recap'
+import { recapOdds, tradeLeverage, weekStakes } from '@/__tests__/odds'
+import type { Recap } from '../recap'
 import { buildTeamSeasons, buildTeamWeeks } from '../power'
 import { startingSlots } from '../lineup'
 import type { PlayerMap, SleeperMatchup } from '@/data/types'
+import { fixtureLeague } from '@/__tests__/assistantFixture'
 
 const P = (id: string, pos: string): PlayerMap[string] => ({ id, name: id, pos, fpos: [pos], team: null, status: null, injury: null, age: null, exp: null })
 
@@ -96,7 +94,6 @@ const league = (opts: { teams: number; played: number; divisions?: boolean; play
     playoffWeeks,
     playoffRounds: playoffRoundWeeks(15, playoffTeams, opts.roundType ?? 0),
     playoffTeams,
-    elo: {},
     sigmaFallback: 22,
     weeksLeft: futureWeeks.length,
     divisions: opts.divisions ? Object.fromEntries(ids.map((t) => [t, (t % 2) + 1])) : undefined,
@@ -155,13 +152,8 @@ describe.each(Object.entries(LEAGUES))('odds are one simulation: %s', (name, L) 
     expect(simulateSeason(f.simInput)).toEqual(f.sim)
   })
 
-  it('adds simulated slices up to the whole run exactly', () => {
-    const half = f.sims / 2
-    expect(finishSim(addCounts([simulateCounts({ ...f.simInput, sims: half }), simulateCounts({ ...f.simInput, sims: half, from: half })]))).toEqual(f.sim)
-  })
-
   it('stakes bracket the odds: a loss, the odds now and a win, in that order, for every team this week', () => {
-    const stakes = weekStakes(input, f)
+    const stakes = weekStakes(f)
     for (const g of f.nextWeek)
       for (const t of [g.a, g.b]) {
         const st = stakes[t]
@@ -176,7 +168,7 @@ describe.each(Object.entries(LEAGUES))('odds are one simulation: %s', (name, L) 
   })
 
   it('stakes are the simulator with that result picked', () => {
-    const stakes = weekStakes(input, f)
+    const stakes = weekStakes(f)
     const g = f.nextWeek[0]
     const aWins = simulateSeason(simInputFor(f, { locks: { [lockKey(g)]: g.a } }))
     expect(stakes[g.a].win.playoffs).toBe(aWins[g.a].playoffs)
@@ -189,10 +181,6 @@ describe.each(Object.entries(LEAGUES))('odds are one simulation: %s', (name, L) 
     const opts = { recap, priorWeeks: L.playedWeeks.slice(0, -1), matchupsByWeek: L.matchupsByWeek, slots: L.slots, players: L.players, rosterIds: ids, forecast: f, schedule: input.schedule, weeksLeft: input.weeksLeft! }
     const odds = recapOdds(opts)
     for (const t of ids) expect(odds[t].after).toEqual(f.sim[t])
-    // In slices, as the reveal runs it in idle time.
-    const runs = recapOddsRuns(opts)
-    const k = f.sims / 4
-    expect(mergeSims([0, 1, 2, 3].map((i) => runs.after(i, k)))).toEqual(f.sim)
     // Before the week is the same seasons with the week still to play: its odds add up the same way.
     near(sum(ids.map((t) => odds[t].before.playoffs)), nPlayoff, n)
   })
@@ -221,6 +209,34 @@ describe.each(Object.entries(LEAGUES))('odds are one simulation: %s', (name, L) 
     const one = simulateSeason({ ...f.simInput, sims: 1, from: 17 })
     t.standings.forEach((r, i) => expect(one[r.rosterId].seeds[i + 1]).toBe(1))
     if (t.champion != null) expect(one[t.champion].title).toBe(1)
+  })
+})
+
+describe('a trade that changes nothing, in a real league', () => {
+  it('leaves every expectation behind the odds where it was', () => {
+    const { analysis, models } = fixtureLeague()
+    const f = models.forecast!
+    const [me, partner] = analysis.teams
+    const run = leverageRun(models.forecastInput, f, { me: me.rosterId, partner: partner.rosterId, myRoster: me.players, theirRoster: partner.players })!
+    for (const t of f.simInput.teams) for (const h of models.forecastInput.horizon) expect(run.mean(t, h.week)).toBe(f.simInput.mean(t, h.week))
+  })
+
+  it('counts this week once games have started, for the slots still open', () => {
+    const { data, analysis, models } = fixtureLeague()
+    const [me, partner] = analysis.teams
+    const week = models.forecastInput.horizon[0].week
+    const starters = Object.fromEntries((data.matchupsByWeek[week] ?? []).map((m) => [m.roster_id, m.starters ?? []]))
+    const mine = starters[me.rosterId].filter((id) => data.players[id]?.team)
+    const on = data.players[mine[0]].team!
+    const input = { ...models.forecastInput, lineups: { started: [on], starters } }
+    const f = buildForecast(input, 200)
+    const meanAfter = (myRoster: string[]) => leverageRun(input, f, { me: me.rosterId, partner: partner.rosterId, myRoster, theirRoster: partner.players })!.mean(me.rosterId, week)
+    const before = f.simInput.mean(me.rosterId, week)
+    expect(meanAfter(me.players)).toBe(before)
+    // The starter whose game has begun has scored for him already; one yet to play leaves with his points.
+    expect(meanAfter(me.players.filter((id) => id !== mine[0]))).toBe(before)
+    const later = mine.filter((id) => data.players[id].team !== on)
+    expect(meanAfter(me.players.filter((id) => !later.includes(id)))).toBeLessThan(before)
   })
 })
 
@@ -342,7 +358,7 @@ describe('playoff rounds', () => {
     expect(Object.values(s).reduce((a, t) => a + t.title, 0)).toBeCloseTo(1, 2)
     expect(s[6].title).toBeLessThan(0.9)
     const trace = simulateOnce({ teams: [1, 2, 3, 4, 5, 6], record: {}, schedule: [], playoffWeeks: [16, 17, 18], playoffRounds: [[16, 17], [18], []], playoffTeams: 6, mean: (t) => 100 + t, sigma: 20, tau: 5, sims: 1 }, 3)
-    expect(trace.rounds.map((r) => r.week)).toEqual([17, 18, null])
+    expect(trace.rounds.map((r) => r.weeks)).toEqual([[16, 17], [18], []])
   })
 
   it('a two-week round favours the stronger team more than a one-week one', () => {
@@ -368,7 +384,7 @@ describe('calibration of a single game', () => {
 })
 
 describe('sliced runs', () => {
-  const { input, f } = LEAGUES['twelve teams, two divisions']
+  const { f } = LEAGUES['twelve teams, two divisions']
   it('give exactly the unsliced result, scenario or not', async () => {
     expect(await runSim(f.simInput)).toEqual(f.sim)
     const g = f.nextWeek[0]

@@ -3,12 +3,13 @@
 // (src/features/assistant/__tests__/asgmUi.test.ts).
 
 import { unlabel } from './lib/scaffold'
+import { escapeRe } from '@/shared/lib/names'
 
 /** A run of an answer: plain words, a bold run, or a name to link. */
-export type Span = { t: 'text'; s: string } | { t: 'bold'; s: string } | { t: 'player'; id: string; s: string } | { t: 'team'; id: number; s: string }
+type Span = { t: 'text'; s: string } | { t: 'bold'; s: string } | { t: 'player'; id: string; s: string } | { t: 'team'; id: number; s: string }
 
 /** A block of an answer: a paragraph, a bulleted list, or a lead-in line ("Risk: …") whose label is set apart. */
-export type Block = { t: 'p'; text: string; label?: string } | { t: 'ul'; items: string[] }
+type Block = { t: 'p'; text: string; label?: string } | { t: 'ul'; items: string[] }
 
 /** Words that open a line as a label in the GM's voice. Set in mono caps, like the app's labels. */
 const LABEL = /^(Risk|Why|Watch|Note|Caveat|Bottom line|Next|Floor|Ceiling|Odds|Verdict)\s*:\s+/i
@@ -63,7 +64,6 @@ export const blocks = (answer: string): Block[] => {
 
 export type NameIndex = { re: RegExp | null; lookup: Map<string, { t: 'player'; id: string } | { t: 'team'; id: number }> }
 
-const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 const norm = (s: string) => s.toLowerCase().replace(/[’']/g, "'")
 
 /**
@@ -97,7 +97,7 @@ export const nameIndex = (
   for (const t of teams) if (t.name.length >= 3 && !lookup.has(norm(t.name))) lookup.set(norm(t.name), { t: 'team', id: t.rosterId })
   const keys = [...lookup.keys()].sort((a, b) => b.length - a.length)
   // Whole words only: a name inside a longer word ("Moore" in "Moored") is not a mention.
-  const re = keys.length ? new RegExp(`(?<![\\p{L}\\p{N}'’])(${keys.map((k) => escape(k).replace(/'/g, "['’]")).join('|')})(?![\\p{L}\\p{N}])`, 'giu') : null
+  const re = keys.length ? new RegExp(`(?<![\\p{L}\\p{N}'’])(${keys.map((k) => escapeRe(k).replace(/'/g, "['’]")).join('|')})(?![\\p{L}\\p{N}])`, 'giu') : null
   return { re, lookup }
 }
 

@@ -1,6 +1,5 @@
-import React, { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { tradeValue } from '@/engine/currency'
 import { type Deal } from '@/engine/deal'
 import { formText } from '@/engine/momentum'
 import { sharedUrl } from '@/data/sharedGrades'
@@ -9,12 +8,12 @@ import {
   blockOn,
   buildCard,
   cardFileName,
-  cardText,
+  tradeText,
   linkMeta,
   linkProblem,
   ppwDefault,
   shareBlocks,
-  slotFill,
+  cardFill,
   type Audience,
   type BlockState,
   type ShareBlockKey,
@@ -23,29 +22,26 @@ import {
   type ShareOptions,
   type TradeCard,
 } from '@/engine/tradeShare'
-import { useFantasy } from '@/shared/store/fantasy'
-import { copyText, save } from './RevealShare'
-import { useModal, CLOSE, Glyph, Avatar, Button, Segmented, cx, usePhone, HapticSwitch, IconButton } from '@/shared/ds'
-import { postCard, toBlob } from './shareCards'
+import { useFantasy, useTradeRead } from '@/shared/store/fantasy'
+import { useModal, CHECK, CLOSE, Glyph, Avatar, Button, Segmented, cx, usePhone, HapticSwitch, IconButton } from '@/shared/ds'
+import { DARK, LIGHT, postCard, toBlob, type Palette } from './shareCards'
+import { OG_MAX, copyText, save, usePalette, useStatus } from './shareKit'
 import SwipeSheet, { type SwipeSheetHandle } from '@/shared/ds/SwipeSheet'
-import { useDealRead } from '@/shared/hooks/dealRead'
+import { acceptOf, useDealRead } from '@/shared/hooks/dealRead'
 import { useLeverages, useTradeSides } from '@/features/trades/TradeCard'
-import { cardSources, drawTradeCard, FORMATS, loadCardFonts, loadPictures, paletteOf, picturesReady, renderTradeCard, type CardFormat, type CardTheme } from './tradeShareCard'
+import { cardSources, drawTradeCard, FORMATS, loadCardFonts, loadPictures, renderTradeCard, type CardFormat } from './tradeShareCard'
 import { haptic } from '@/shared/lib/haptics'
 import { feedback } from '@/shared/lib/feedback'
 
-// Sharing a trade: a Share button on every place a trade shows (a suggested card, the builder, a Compare column) opens
-// this sheet. It shows the card as it will be sent and the few choices that shape it: who it is for, which figures go
-// on it, the details, the colours and the size. Pitched to a partner, only what helps them can be switched on; the
-// rest is listed, greyed, with why. Then out: a PNG, the image on the clipboard, the device's share sheet, or a link
-// (workers/grades/src/trade.ts) whose preview is the wide card and which opens the deal in the app.
-
-const TICK = 'M3.5 7.2l2.4 2.4 4.6-5'
+// Sharing a trade: the card as it will be sent, the choices that shape it, and the ways out (a PNG, the clipboard, the
+// device's share sheet, or a link from workers/grades/src/trade.ts). Pitched to a partner, only what helps them can be
+// switched on; the rest is listed with why.
 
 /** Everything known about the deal for one recipient: the read, their odds, the slot it fills, value and timing. */
-const useShareFacts = (deal: Deal, audience: Audience): ShareFacts | null => {
-  const { data, analysis, models } = useFantasy('data', 'analysis', 'models')
+export const useShareFacts = (deal: Deal, audience: Audience): ShareFacts | null => {
+  const { data, analysis } = useFantasy('data', 'analysis')
   const read = useDealRead(deal)
+  const tradeRead = useTradeRead()
   const me = analysis.myRosterId
   // Playoff odds come from the trade cards' cache (and are simulated in idle time if not there yet): two teams, you in it.
   const sidesOf = useTradeSides()
@@ -73,24 +69,22 @@ const useShareFacts = (deal: Deal, audience: Audience): ShareFacts | null => {
     const rid = audience.kind === 'pitch' ? audience.to : null
     const side = rid != null ? read.sides.find((s) => s.rosterId === rid) : null
     const roster = rid != null ? (analysis.teamById[rid]?.players ?? []) : []
-    const fill =
-      side && data.horizon.length
-        ? slotFill({ slots: analysis.slots, players: data.players, horizon: data.horizon, floor: analysis.horizonReplacement, capacity: analysis.capacity, pts: analysis.horizon.perWeek, roster, sends: side.sends, receives: side.receives })
-        : null
-    const perceived = models.perceived
-    const consensus = side && perceived ? Math.round((tradeValue(side.receives, perceived, analysis.currency, false) - tradeValue(side.sends, perceived, analysis.currency, true)) * 100) / 100 : null
+    const fill = side
+      ? cardFill({ slots: analysis.slots, players: data.players, horizon: data.horizon, floor: analysis.horizonReplacement, capacity: analysis.capacity, pts: analysis.horizon.perWeek }, roster, side.sends, side.receives)
+      : null
+    // The trade card's "They get, to experts", so the two never give two figures for one deal.
+    const ask = rid != null ? acceptOf(read, me ?? -1, tradeRead).accept[rid]?.perceivedAsk : null
+    const consensus = ask == null ? null : -ask
     const leverage = rid != null && rid === partner ? (lev === undefined ? undefined : lev ? { playoffs: lev.partner.playoffs, title: lev.partner.title, after: lev.after.partner.playoffs } : null) : null
     return { deal, read, leverage, mine: me != null && deal.teams.includes(me), fill, consensus, form }
-  }, [read, audience, analysis, data, models.perceived, lev, partner, deal, form, me])
+  }, [read, audience, analysis, data, tradeRead, lev, partner, deal, form, me])
 }
 
 // ---- Small controls ----
 
 /**
- * A labelled on/off switch: a native checkbox with the switch role, so keys and screen readers get it for free. Its
- * name is the label and the figure it would put on the card ("Lineup gain +0.4/wk"); the line under it is its
- * description. One that cannot be switched on keeps its words at full strength, since they say why: only the track
- * is drawn faint and dashed.
+ * A labelled on/off switch: a native checkbox, so keys and screen readers get it for free, named by its label and the
+ * figure it would put on the card. One that cannot be switched on keeps its words at full strength, since they say why.
  */
 const Switch = ({ label, detail, checked, disabled, onChange, value }: { label: string; detail?: ReactNode; checked: boolean; disabled?: boolean; onChange: (v: boolean) => void; value?: ReactNode }) => {
   const id = useId()
@@ -168,8 +162,6 @@ const remember = <T,>(m: Map<string, Promise<T>>, key: string, make: () => Promi
   return hit
 }
 
-/** The worker takes a card of at most this many bytes (workers/grades/src/share.ts `MAX_PNG`). */
-const OG_MAX = 400 * 1024
 const TOO_LARGE = 'This trade’s card is too large to link. Copy or download the image instead.'
 const LINK_FAILED = 'The link couldn’t be made. Retry, or copy the image instead.'
 
@@ -192,8 +184,8 @@ const posterize = (canvas: HTMLCanvasElement, levels: number) => {
 }
 
 /** The wide picture within the worker's limit: as drawn, else with fewer shades; null when neither fits. */
-const ogFor = async (card: TradeCard, theme: CardTheme): Promise<Blob | null> => {
-  const canvas = await renderTradeCard(card, 'og', paletteOf(theme))
+const ogFor = async (card: TradeCard, pal: Palette): Promise<Blob | null> => {
+  const canvas = await renderTradeCard(card, 'og', pal)
   const og = await toBlob(canvas)
   if (og.size <= OG_MAX) return og
   posterize(canvas, 16)
@@ -202,10 +194,10 @@ const ogFor = async (card: TradeCard, theme: CardTheme): Promise<Blob | null> =>
 }
 
 /** The worker's link for a card: the wide picture and the card's facts, uploaded once per card. */
-const uploadLink = async (card: TradeCard, theme: CardTheme): Promise<string> => {
+const uploadLink = async (card: TradeCard, pal: Palette): Promise<string> => {
   const problem = linkProblem(card)
   if (problem) throw new NoLink(problem)
-  const og = await ogFor(card, theme)
+  const og = await ogFor(card, pal)
   if (!og) throw new NoLink(TOO_LARGE)
   try {
     const { base, id } = await postCard('/trade', linkMeta(card), og)
@@ -215,9 +207,8 @@ const uploadLink = async (card: TradeCard, theme: CardTheme): Promise<string> =>
   }
 }
 
-/** `fallback`: the way asked for failed but another went through (downloaded instead, a link to copy by hand): shown as
- *  a problem, felt as nothing, since what follows (the download) answers for itself. */
-type Status = null | { tone: 'ok' | 'bad' | 'fallback'; text: string }
+/** The card's colours: the app's own, or one of its default theme's two. */
+type CardTheme = 'app' | 'dark' | 'light'
 
 // ---- The sheet ----
 
@@ -234,20 +225,9 @@ const SharePanel = ({ deal, onClose, titleId, phone }: { deal: Deal; onClose: ()
   const [note, setNote] = useState('')
   const [theme, setTheme] = useState<CardTheme>('app')
   const [format, setFormat] = useState<CardFormat>('square')
-  const [status, setStatus] = useState<Status>(null)
+  const [status, say] = useStatus(feedback)
   // `blocked`: this card cannot have a link at all (too big), so the button stays off and says why, rather than retry.
   const [link, setLink] = useState<{ key: string; url: string | null; state: 'working' | 'ready' | 'failed' | 'blocked'; reason?: string } | null>(null)
-  const timer = useRef(0)
-  useEffect(() => () => window.clearTimeout(timer.current), [])
-  // What came of a press: done is a light double, a failure three knocks, a fallback nothing. Late: making a link can
-  // wait on the network.
-  const say = useCallback((s: Status) => {
-    if (s?.tone === 'ok') feedback.success({ late: true })
-    else if (s?.tone === 'bad') feedback.error({ late: true })
-    setStatus(s)
-    window.clearTimeout(timer.current)
-    if (s) timer.current = window.setTimeout(() => setStatus(null), s.tone === 'ok' ? 3000 : 6000)
-  }, [])
 
   const facts = useShareFacts(deal, audience)
   const blocks: BlockState[] = useMemo(() => (facts ? shareBlocks(audience, facts, name) : []), [facts, audience, name])
@@ -268,8 +248,9 @@ const SharePanel = ({ deal, onClose, titleId, phone }: { deal: Deal; onClose: ()
   )
   const opts: ShareOptions = useMemo(() => ({ audience, include, ppw: ppwOn, faab: data.tradeFaab ? faab : true, sender, note }), [audience, include, ppwOn, faab, sender, note, data.tradeFaab])
   const card = useMemo(() => (facts ? buildCard(ctx, facts, blocks, opts) : null), [ctx, facts, blocks, opts])
-  const key = useMemo(() => (card ? JSON.stringify([card, theme]) : ''), [card, theme])
-  const pal = useMemo(() => paletteOf(theme), [theme]) // eslint-disable-line react-hooks/exhaustive-deps
+  const page = usePalette()
+  const pal = theme === 'dark' ? DARK : theme === 'light' ? LIGHT : page
+  const key = useMemo(() => (card ? JSON.stringify([card, pal]) : ''), [card, pal])
 
   // The preview: drawn straight onto the canvas on screen at every change (a few milliseconds), then again once
   // fonts and pictures have landed, if they had not.
@@ -291,8 +272,10 @@ const SharePanel = ({ deal, onClose, titleId, phone }: { deal: Deal; onClose: ()
   }, [])
   // Drawn at the size it is shown, in the screen's own pixels (zooming in or a sharper screen redraws it), so the
   // preview is as crisp as the image it stands for rather than a large picture scaled down.
-  const shownW = box ? Math.floor(FORMATS[format].w * Math.min(box.w / FORMATS[format].w, box.h / FORMATS[format].h)) : 0
-  const [dpr, setDpr] = useState(() => (typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1))
+  const size = FORMATS[format]
+  const fitScale = box ? Math.min(box.w / size.w, box.h / size.h) : 0
+  const shownW = Math.floor(size.w * fitScale)
+  const [dpr, setDpr] = useState(() => window.devicePixelRatio || 1)
   useEffect(() => {
     const mq = window.matchMedia(`(resolution: ${dpr}dppx)`)
     const on = () => setDpr(window.devicePixelRatio || 1)
@@ -303,7 +286,7 @@ const SharePanel = ({ deal, onClose, titleId, phone }: { deal: Deal; onClose: ()
     const el = canvas.current
     if (!el || !card || !shownW) return
     let live = true
-    const scale = Math.min(2, (shownW * dpr) / FORMATS[format].w)
+    const scale = Math.min(2, (shownW * dpr) / size.w)
     const draw = () => {
       if (!live) return
       const said = { noteCut: false, weeksLeft: false }
@@ -313,9 +296,7 @@ const SharePanel = ({ deal, onClose, titleId, phone }: { deal: Deal; onClose: ()
       setDrawn(true)
     }
     const raf = requestAnimationFrame(draw)
-    const srcs = cardSources(card)
-    if (!picturesReady(srcs)) Promise.all([loadCardFonts(), loadPictures(srcs)]).then(() => requestAnimationFrame(draw))
-    else loadCardFonts().then(() => requestAnimationFrame(draw))
+    Promise.all([loadCardFonts(), loadPictures(cardSources(card))]).then(() => requestAnimationFrame(draw))
     return () => {
       live = false
       cancelAnimationFrame(raf)
@@ -349,7 +330,7 @@ const SharePanel = ({ deal, onClose, titleId, phone }: { deal: Deal; onClose: ()
       return false
     }
   }, [])
-  const canCopyImage = typeof window !== 'undefined' && typeof window.ClipboardItem === 'function' && !!navigator.clipboard?.write
+  const canCopyImage = typeof window.ClipboardItem === 'function' && !!navigator.clipboard?.write
   const worker = sharedUrl()
 
   const download = () => {
@@ -377,7 +358,7 @@ const SharePanel = ({ deal, onClose, titleId, phone }: { deal: Deal; onClose: ()
     if (!f || !card) return
     // The title doubles as the caption, for chat apps that drop a shared file's title. It names the teams only: never
     // a figure of the sender's.
-    const { title } = cardText(card)
+    const { title } = tradeText(card)
     navigator.share({ files: [f], title, text: title }).then(
       () => say(null),
       (e) => ((e as DOMException)?.name === 'AbortError' ? say(null) : say({ tone: 'bad', text: 'Could not open the share sheet. Download the image instead.' })),
@@ -389,7 +370,7 @@ const SharePanel = ({ deal, onClose, titleId, phone }: { deal: Deal; onClose: ()
     if (!card || !worker) return
     if (curLink?.state === 'working' || curLink?.state === 'blocked') return
     setLink({ key: linkKey, url: null, state: 'working' })
-    remember(linkCache, linkKey, () => uploadLink(card, theme)).then(
+    remember(linkCache, linkKey, () => uploadLink(card, pal)).then(
       (url) => {
         setLink((l) => (l?.key === linkKey ? { key: linkKey, url, state: 'ready' } : l))
         copyText(url).then((ok) => say(ok ? { tone: 'ok', text: 'Link copied' } : { tone: 'fallback', text: 'Link made: copy it from the field.' }))
@@ -414,8 +395,6 @@ const SharePanel = ({ deal, onClose, titleId, phone }: { deal: Deal; onClose: ()
   const hasFaab = deal.faab.some((x) => x.dollars > 0)
   const hidden = blocks.filter((b) => !b.available)
   const shown = blocks.filter((b) => b.available)
-  const fmtLabel = FORMATS[format]
-  const fitScale = box ? Math.min(box.w / fmtLabel.w, box.h / fmtLabel.h) : 0
 
   const sizePicker = (
     <div className="flex items-center justify-between gap-3">
@@ -427,12 +406,11 @@ const SharePanel = ({ deal, onClose, titleId, phone }: { deal: Deal; onClose: ()
         onChange={setFormat}
         options={(Object.keys(FORMATS) as CardFormat[]).map((f) => ({ key: f, label: FORMATS[f].label, title: FORMATS[f].hint }))}
       />
-      <span className="min-w-0 truncate font-mono text-10.5 text-ff-muted">{fmtLabel.hint}</span>
+      <span className="min-w-0 truncate font-mono text-10.5 text-ff-muted">{size.hint}</span>
     </div>
   )
-  // On a phone the preview stays pinned above the choices as they scroll, so every change shows where it lands; on a
-  // screen too short for that (a small phone on its side, or zoomed in) it scrolls away with them, so the choices
-  // keep the room.
+  // On a phone the preview stays pinned above the choices, so every change shows; on a screen too short for that it
+  // scrolls away with them.
   const preview = (
     <div className={cx('flex flex-col gap-2', phone ? 'top-0 z-2 border-b border-ff-line bg-ff-panel px-4 pb-3 pt-1 [@media(min-height:700px)]:sticky' : 'min-h-0 flex-1 p-5')}>
       <div
@@ -447,9 +425,9 @@ const SharePanel = ({ deal, onClose, titleId, phone }: { deal: Deal; onClose: ()
         <canvas
           ref={canvas}
           role="img"
-          aria-label={card ? `Preview: ${cardText(card).title}. ${cardText(card).description}` : 'Preview'}
+          aria-label={card ? `Preview: ${tradeText(card).title}. ${tradeText(card).description}` : 'Preview'}
           className={cx('relative block border border-ff-line2 bg-ff-panel shadow-[0_10px_30px_-14px_rgb(0_0_0/0.5)]', (!drawn || !box) && 'invisible')}
-          style={{ width: Math.floor(fmtLabel.w * fitScale), height: Math.floor(fmtLabel.h * fitScale) }}
+          style={{ width: shownW, height: Math.floor(size.h * fitScale) }}
         />
         {!card && <span className="absolute inset-0 flex items-center justify-center text-12.5 text-ff-muted">Add players to see the card</span>}
       </div>
@@ -493,7 +471,7 @@ const SharePanel = ({ deal, onClose, titleId, phone }: { deal: Deal; onClose: ()
                   </span>
                 </span>
                 <span aria-hidden className={cx('flex size-4 shrink-0 items-center justify-center', on ? 'text-ff-accent' : 'invisible')}>
-                  <Glyph d={TICK} />
+                  <Glyph d={CHECK} />
                 </span>
                 <HapticSwitch when={!on} />
               </label>
@@ -530,7 +508,7 @@ const SharePanel = ({ deal, onClose, titleId, phone }: { deal: Deal; onClose: ()
                       : b.key === 'need'
                         ? v?.label
                         : b.key === 'weeks' && weeksLeft && blockOn(b, include)
-                          ? `Doesn’t fit the ${fmtLabel.label} card with everything else.${format !== 'story' ? ' Try Tall.' : ''}`
+                          ? `Doesn’t fit the ${size.label} card with everything else.${format !== 'story' ? ' Try Tall.' : ''}`
                           : undefined
                   : `Hidden: ${b.reason}`
               }
@@ -576,7 +554,7 @@ const SharePanel = ({ deal, onClose, titleId, phone }: { deal: Deal; onClose: ()
           />
           {noteCut && note && (
             <p id={`${titleId}-note-cut`} className="mt-1 font-mono text-10.5 leading-snug text-ff-muted">
-              Too long for the {fmtLabel.label} card, so it’s cut short there.{worker ? ' It’s whole on the link.' : ''}
+              Too long for the {size.label} card, so it’s cut short there.{worker ? ' It’s whole on the link.' : ''}
             </p>
           )}
         </div>
@@ -631,10 +609,9 @@ const SharePanel = ({ deal, onClose, titleId, phone }: { deal: Deal; onClose: ()
       <p role="status" aria-live="polite" className={cx('mb-2 font-mono text-11 leading-snug empty:mb-0', status && status.tone !== 'ok' ? 'text-ff-neg' : 'text-ff-muted')}>
         {status?.text ?? (worker ? (curLink?.state === 'ready' ? 'The link shows the wide card in a message and opens the trade in the app.' : curLink?.state === 'blocked' ? curLink.reason : curLink?.state === 'failed' ? LINK_FAILED : '') : '')}
       </p>
-      {/* One button per way out, and no two doing the same: where the image cannot be copied, downloading it is the
-          first choice rather than a second button that says the same thing. On a phone with a share sheet, Share leads:
-          it is how a picture gets into a chat there. Two to a row at every width (the panel is narrow on a desktop too),
-          so each label has its padding; with an odd number the first, the main one, takes a row of its own. */}
+      {/* Where the image cannot be copied, downloading it leads, rather than a second button that does the same. On a
+          phone with a share sheet, Share does: it is how a picture gets into a chat there. With an odd number the first
+          takes a row of its own. */}
       <div className="grid grid-cols-2 gap-2">
         {ways.map((w, i) => (
           <Button key={w.key} size="lg" variant={i === 0 ? 'primary' : 'outline'} onClick={w.run} disabled={w.disabled} className={cx('w-full min-w-0 px-3', ways.length % 2 === 1 && i === 0 && 'col-span-2')}>
@@ -682,15 +659,13 @@ const SharePanel = ({ deal, onClose, titleId, phone }: { deal: Deal; onClose: ()
 }
 
 /** The sheet: a bottom sheet on a phone, a dialog on a wide screen, over everything (the builder included). */
-export const TradeShareSheet = ({ deal, onClose }: { deal: Deal; onClose: () => void }) => {
+const TradeShareSheet = ({ deal, onClose }: { deal: Deal; onClose: () => void }) => {
   const phone = usePhone()
   const panel = useRef<HTMLDivElement>(null)
   const swipe = useRef<SwipeSheetHandle>(null)
   const titleId = useId()
   const close = () => (phone && swipe.current ? swipe.current.dismiss() : onClose())
   useModal(panel, close)
-  const host = typeof document !== 'undefined' ? (document.querySelector('.ff') ?? document.body) : null
-  if (!host) return null
   const body = <SharePanel deal={deal} onClose={close} titleId={titleId} phone={phone} />
   return createPortal(
     phone ? (
@@ -725,7 +700,7 @@ export const TradeShareSheet = ({ deal, onClose }: { deal: Deal; onClose: () => 
         </div>
       </div>
     ),
-    host,
+    document.querySelector('.ff') ?? document.body,
   )
 }
 

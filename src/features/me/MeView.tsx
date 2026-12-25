@@ -1,6 +1,6 @@
-import React, { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import type { Analysis } from '@/engine/analysis'
-import { optimalLineup, type LineupPlayer } from '@/engine/lineup'
+import { optimalLineup, slotName, type LineupPlayer } from '@/engine/lineup'
 import { availabilityDrag } from '@/engine/scout'
 import { providerName, type LeagueData } from '@/data/useLeagueData'
 import { ContextNotes, contextReasons } from '@/shared/ui/ContextNotes'
@@ -9,7 +9,6 @@ import PlayerName from '@/shared/ui/PlayerName'
 import FreeAgentPick from '@/shared/ui/FreeAgentPick'
 import { InsightMark } from '@/shared/ui/InsightMark'
 import { pairSwaps } from '@/engine/swaps'
-import { shownCalls } from '@/engine/oneGame'
 import ScoutReport, { scoutPlayers, useScout } from '@/shared/ui/ScoutReport'
 import MovesPanel from '@/shared/ui/Moves'
 import { NewsBlurb } from '@/shared/ui/PlayerNews'
@@ -22,7 +21,6 @@ import {
   PageHeader,
   Panel,
   REASON_MARK,
-  Segmented,
   Stat,
   StatGrid,
   Swap,
@@ -40,18 +38,17 @@ import {
   simOdds,
   usePhone,
   type PageChange,
-  type Reason,
   Footnote,
   Callout,
   ArrowIcon,
   BOX_LINE,
   WeekScore,
   TextButton,
+  odds,
 } from '@/shared/ds'
 import { AskGm } from '@/features/assistant/AsgmButtons'
-import { OneGameNote, RangeText } from '@/features/matchups/OneGameNote'
 import { lastName, possessive } from '@/shared/lib/names'
-import RosterTable, { type Basis } from '@/shared/ui/RosterTable'
+import RosterTable, { BasisSwitch, type Basis } from '@/shared/ui/RosterTable'
 import PlayoffOddsLink from '@/shared/ui/PlayoffOddsLink'
 import { PlayoffStat } from '@/shared/ui/playoffs/Status'
 import { usePlayoffs } from '@/shared/hooks/usePlayoffs'
@@ -59,21 +56,23 @@ import { useSlate } from '@/shared/hooks/useSlate'
 import { boxScore, useWeekNow } from '@/shared/hooks/useWeekNow'
 import { useOneGame } from '@/shared/hooks/useOneGame'
 import { newsAgo } from '@/shared/lib/labels'
+import { mean } from '@/shared/lib/num'
 
-// Three questions, a page each. Overview: what to do now and why the team is where it is. Lineup: who starts this
-// week, slot by slot, and how strong each slot is against the league. Roster: every player, bench and IR included,
-// and what each is worth. Lineup and slots were once two pages over the same nine rows; they are one now.
+// Overview: what to do now, and why. Lineup: who starts this week, and how strong each slot is. Roster: what each is worth.
 type Sub = 'overview' | 'news' | 'lineup' | 'roster'
 // Wide screens keep the news under Overview; on phones it is a page of its own.
 const WIDE_SUBS: Sub[] = ['overview', 'lineup', 'roster']
 const PHONE_SUBS: Sub[] = ['overview', 'news', 'lineup', 'roster']
 const NO_IDS: string[] = []
-/** Old page keys, kept so links to them still land: slot strength now lives in the lineup. */
-const MOVED: Record<string, Sub> = { slots: 'lineup' }
+/** "4–19": a player's bad week to his good week. */
+const RangeText = ({ r }: { r: { low: number; high: number } }) => (
+  <span className="num ms-1 text-11 text-ff-muted" title="A bad week to a good week">
+    {fmt(r.low, 0)}–{fmt(r.high, 0)}
+  </span>
+)
 
 /**
- * One player's news as a card on two columns: the portrait and each reason's square share the narrow one, and the
- * name, his line and every reason's words start on the same edge of the wide one.
+ * One player's news: the portrait and each reason's square share a narrow column, every word starts on the wide one's edge.
  */
 const NewsCard = ({ id, data, item }: { id: string; data: LeagueData; item?: NewsItem }) => {
   const players = data.players
@@ -142,13 +141,7 @@ const MeView = ({
   // Playoff mode: one game, win or go home. The lineup likeliest to win it, leaning on ceiling or floor.
   const one = useOneGame()
 
-  // A link to a page that moved lands on its new home, in place rather than as a step to go Back to.
-  const moved = sub != null ? MOVED[sub] : undefined
-  useEffect(() => {
-    if (moved) onSub(moved, { replace: true })
-  }, [moved, onSub])
-
-  // ---- This week's lineup against Sleeper's projections ----
+  // ---- This week's lineup against the projections ----
   const lineupCheck = useMemo(() => {
     if (!me || !data.projections) return null
     const proj = data.projections
@@ -189,7 +182,7 @@ const MeView = ({
     if (!me || !data.horizon.length) return null
     const lineups = analysis.teams.map((t) => needs[t.rosterId]?.lineup ?? 0).sort((a, b) => b - a)
     const mine = needs[me.rosterId]?.lineup ?? 0
-    const avg = lineups.reduce((a, b) => a + b, 0) / (lineups.length || 1)
+    const avg = mean(lineups)
     const hole = needs[me.rosterId]?.worstPos
     return { mine, rank: lineups.indexOf(mine) + 1, avg, drag: -availabilityDrag(data, analysis, me.players), hole, holePts: hole ? needs[me.rosterId].byPos[hole] : 0 }
   }, [me, data, analysis, needs])
@@ -216,7 +209,7 @@ const MeView = ({
     const mineRow = perTeam.find((t) => t.rosterId === me.rosterId)!
     return slots.map((_, i) => {
       const all = perTeam.map((t) => t.avg[i]).sort((a, b) => b - a)
-      return { mine: mineRow.avg[i], league: all.reduce((a, b) => a + b, 0) / all.length, rank: all.findIndex((v) => v <= mineRow.avg[i]) + 1 }
+      return { mine: mineRow.avg[i], league: mean(all), rank: all.findIndex((v) => v <= mineRow.avg[i]) + 1 }
     })
   }, [me, slotBasis, needs, analysis.teams, data.valueWeeks, data.weekPoints, slots, players])
 
@@ -236,10 +229,9 @@ const MeView = ({
       const swap = swapAt.get(i) ?? null
       const shift = shiftAt.get(i) ?? null
       const sit = sitAt.has(i)
-      const odds = id ? (one?.calls.find((c) => c.sit === id) ?? null) : null
-      return { i, slot: slot.name.replace('SUPER_FLEX', 'SF'), eligible: slot.eligible, id, swap, shift, sit, odds, flag: !!(swap || shift || sit || odds), strength: slotStrength[i] }
+      return { i, slot: slotName(slot.name), eligible: slot.eligible, id, swap, shift, sit, flag: !!(swap || shift || sit), strength: slotStrength[i] }
     })
-  }, [me, slots, lineupCheck, slotStrength, one])
+  }, [me, slots, lineupCheck, slotStrength])
 
   if (!me) {
     return (
@@ -253,8 +245,7 @@ const MeView = ({
   }
   const season = analysis.seasonById[me.rosterId]
   const pages = (stacked ? PHONE_SUBS : WIDE_SUBS).filter((k) => (k === 'news' ? !!fresh.length : true))
-  const want = moved ?? sub
-  const tab: Sub = pages.includes(want as Sub) ? (want as Sub) : 'overview'
+  const tab: Sub = pages.includes(sub as Sub) ? (sub as Sub) : 'overview'
   const proj = data.projections
   const week = data.projectionWeek ?? data.horizon[0]?.week
   // This week's lineup once its games have started: scores and box scores beside the projections.
@@ -269,14 +260,12 @@ const MeView = ({
   const surname = (id: string) => (players[id] ? lastName(players[id].name) : id)
   const closeCall = (() => {
     if (!proj || weekOn) return null
-    const moved = new Set(one?.calls.flatMap((c) => [c.start, c.sit]))
     const set = new Set(lineupRows.map((r) => r.id).filter(Boolean))
     const bench = me.players.filter((id) => !set.has(id) && players[id] && (proj[id] ?? 0) > 0)
     let best: { start: string; bench: string; gap: number } | null = null
     for (const r of lineupRows) {
-      if (!r.id || r.swap || r.shift || moved.has(r.id)) continue
+      if (!r.id || r.swap || r.shift) continue
       for (const b of bench) {
-        if (moved.has(b)) continue
         if (!players[b].fpos.some((f) => r.eligible.includes(f))) continue
         const gap = (proj[r.id] ?? 0) - (proj[b] ?? 0)
         if (gap >= 0 && gap < 1 && (!best || gap < best.gap)) best = { start: r.id, bench: b, gap }
@@ -329,17 +318,7 @@ const MeView = ({
     <Panel
       title={`Week ${week ?? ''} lineup`}
       pad={false}
-      actions={
-        <Segmented
-          size="sm"
-          value={slotBasis}
-          onChange={setSlotBasis}
-          options={[
-            { key: 'ahead', label: 'Ahead', title: 'Rest of season' },
-            { key: 'todate', label: 'To date', title: 'Season so far' },
-          ]}
-        />
-      }
+      actions={<BasisSwitch value={slotBasis} onChange={setSlotBasis} />}
     >
       {lineupCheck &&
         (changes ? (
@@ -379,13 +358,17 @@ const MeView = ({
               </ul>
             </Callout>
           </div>
-        ) : one?.lean || (one && shownCalls(one.calls).length) ? null : (
+        ) : (
           <div className="flex items-center gap-2 border-b border-ff-line px-3 py-2 text-12.5 text-ff-pos">
             <span className="size-1.5 shrink-0 bg-ff-pos" />
             Your lineup is already the best one.
           </div>
         ))}
-      {one?.lean && <OneGameNote one={one} name={(id) => players[id]?.name ?? id} context={lineupCtx} />}
+      {one?.lean && (
+        <p className="border-b border-ff-line px-3 py-2 text-12.5 text-ff-text2">
+          <span className="num font-medium text-ff-text">{odds(one.p)}</span> to win vs <span className="text-ff-text">{analysis.teamById[one.opponent]?.name}</span>: lean on <span className="font-medium text-ff-text">{one.lean}</span>.
+        </p>
+      )}
       {closeCall && (
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-ff-line px-3 py-2 text-12.5 text-ff-text2">
           <span className="ff-label text-ff-warn!">Close call</span>
@@ -396,7 +379,7 @@ const MeView = ({
           </span>
           <AskGm
             className="ms-auto"
-            prompt={`${players[closeCall.start]?.name} or ${players[closeCall.bench]?.name} this week? The projections have them ${fmt(proj?.[closeCall.start])} to ${fmt(proj?.[closeCall.bench])}.${one ? ` It's a playoff game and I'm ${pct(one.shown)} to win.` : ''}`}
+            prompt={`${players[closeCall.start]?.name} or ${players[closeCall.bench]?.name} this week? The projections have them ${fmt(proj?.[closeCall.start])} to ${fmt(proj?.[closeCall.bench])}.${one ? ` It's a playoff game and I'm ${odds(one.p)} to win.` : ''}`}
             context={lineupCtx}
           />
         </div>
@@ -481,7 +464,7 @@ const MeView = ({
                   label: 'Range',
                   align: 'right' as const,
                   hideBelow: 'lg' as const,
-                  title: 'A bad week to a good week (20th to 80th percentile)',
+                  title: 'A bad week to a good week (10th to 90th percentile)',
                   render: (r: (typeof lineupRows)[number]) => (r.id ? <span className="num text-ff-text2">{fmt(one.range(r.id).low, 0)}–{fmt(one.range(r.id).high, 0)}</span> : null),
                 },
               ]
@@ -517,17 +500,7 @@ const MeView = ({
     <Panel
       title="Roster"
       pad={false}
-      actions={
-        <Segmented
-          size="sm"
-          value={basis}
-          onChange={setBasis}
-          options={[
-            { key: 'ahead', label: 'Ahead', title: 'Rest of season' },
-            { key: 'todate', label: 'To date', title: 'Season to date' },
-          ]}
-        />
-      }
+      actions={<BasisSwitch value={basis} onChange={setBasis} />}
     >
       {/* The scouting line, so the players it is built on can be marked where they stand in the roster. */}
       {scout.summary && (
@@ -552,7 +525,7 @@ const MeView = ({
         actions={stacked ? undefined : teamLink}
         tabs={
           <Tabs<Sub>
-            requested={want}
+            requested={sub}
             value={tab}
             onChange={onSub}
             stacked={stacked}
@@ -607,7 +580,7 @@ const MeView = ({
             </StatGrid>
           )}
           <MovesPanel rosterId={me.rosterId} />
-          <ScoutReport rosterId={me.rosterId} scout={scout} mine />
+          <ScoutReport scout={scout} mine />
           {!stacked && newsPanel}
           {stacked && teamLinkWide}
         </TabSection>

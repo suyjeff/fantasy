@@ -2,12 +2,12 @@
 // pulled for the model audit, about one in eleven. Every team gets a second result each week, so records, the simulation and the
 // clinch arithmetic all have to count it, or a team two games clear reads as clinched when it is not.
 import { describe, expect, it } from 'vitest'
-import { clinchStatus, rng, seedOrder, simulateSeason } from '../forecast'
+import { clinchStatus, rng, seedOrder } from '../forecast'
+import { simulateSeason } from '../seasonBank'
 import { simulateOnce } from '../playoffSim'
 import { buildTeamSeasons, buildTeamWeeks, hasMedianGame, medianResults } from '../power'
 import type { SleeperMatchup } from '@/data/types'
-
-const permutations = (xs: number[]): number[][] => (xs.length <= 1 ? [xs] : xs.flatMap((x, i) => permutations([...xs.slice(0, i), ...xs.slice(i + 1)]).map((p) => [x, ...p])))
+import { permutations } from '@/__tests__/builders'
 
 describe('the median game', () => {
   it('goes to the top half of the week', () => {

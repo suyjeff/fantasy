@@ -1,5 +1,8 @@
 // Lineup slots, eligibility, and an exact optimal-lineup solver.
 
+import type { PlayerMap } from '@/data/types'
+import { round2 } from '@/shared/lib/num'
+
 const FLEX_SLOTS: Record<string, string[]> = {
   FLEX: ['RB', 'WR', 'TE'],
   WRRB_FLEX: ['WR', 'RB'],
@@ -11,11 +14,14 @@ const FLEX_SLOTS: Record<string, string[]> = {
 const NON_STARTING = new Set(['BN', 'IR', 'TAXI'])
 
 /** Positions a roster slot accepts, or null for bench/IR/taxi. */
-export const slotEligibility = (slot: string): string[] | null => {
+const slotEligibility = (slot: string): string[] | null => {
   if (NON_STARTING.has(slot)) return null
   if (FLEX_SLOTS[slot]) return FLEX_SLOTS[slot]
   return [slot]
 }
+
+/** A slot as the app writes it: SF for a superflex. */
+export const slotName = (slot: string) => slot.replace('SUPER_FLEX', 'SF')
 
 export type Slot = { name: string; eligible: string[] }
 
@@ -23,9 +29,6 @@ export const startingSlots = (rosterPositions: string[]): Slot[] =>
   rosterPositions
     .map((name) => ({ name, eligible: slotEligibility(name) }))
     .filter((s): s is Slot => s.eligible !== null)
-
-export const benchSize = (rosterPositions: string[]) =>
-  rosterPositions.filter((p) => p === 'BN').length
 
 /**
  * How the flex slots typically get used, by position. Used only to translate
@@ -110,7 +113,7 @@ const hungarian = (cost: number[][]): number[] => {
   return ans
 }
 
-export type Lineup = { total: number; assignments: (LineupPlayer | null)[] }
+type Lineup = { total: number; assignments: (LineupPlayer | null)[] }
 
 /**
  * Exact maximum-points lineup by assignment (Kuhn-Munkres). Correct for any
@@ -137,7 +140,7 @@ export const optimalLineupExact = (slots: Slot[], players: LineupPlayer[]): Line
     total += pl.pts
     return pl
   })
-  return { total: Math.round(total * 100) / 100, assignments }
+  return { total: round2(total), assignments }
 }
 
 type GreedyPlan = { dedicated: Record<string, number[]>; flex: number[] }
@@ -220,8 +223,15 @@ export const optimalLineup = (slots: Slot[], players: LineupPlayer[]): Lineup =>
     next[bestPos] = k + 1
     total += best
   }
-  return { total: Math.round(total * 100) / 100, assignments }
+  return { total: round2(total), assignments }
 }
+
+/** The best lineup from `ids`, players the league does not know left out. */
+export const bestLineup = (slots: Slot[], ids: string[], players: PlayerMap, pts: (id: string) => number) =>
+  optimalLineup(
+    slots,
+    ids.filter((id) => players[id]).map((id) => ({ id, fpos: players[id].fpos, pts: pts(id) })),
+  )
 
 /**
  * Starters who cannot score: an empty slot, or a player with no projection
@@ -244,7 +254,3 @@ export const deadStarters = (
   })
   return out
 }
-
-/** What a dead slot would have scored with a replacement-level body in it. */
-export const deadSlotFill = (dead: { slot: Slot }[], floor: Record<string, number>) =>
-  dead.reduce((a, d) => a + Math.max(0, ...d.slot.eligible.map((pos) => floor[pos] ?? 0)), 0)

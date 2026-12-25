@@ -28,6 +28,7 @@ import {
 } from '@/shared/ds'
 import { useTradeDock } from '@/features/trades/TradeDock'
 import { dealFromIdea } from '@/engine/deal'
+import { playRisk } from '@/engine/context'
 import { pronouns, tradeForLabel } from '@/shared/lib/pronoun'
 import { AskGm } from '@/features/assistant/AsgmButtons'
 import { useSlate } from '@/shared/hooks/useSlate'
@@ -37,10 +38,7 @@ import { AvailabilityChip, InjuryChip } from '@/shared/ui/AvailabilityChip'
 import { injuryLabel } from '@/shared/lib/labels'
 import { aquaSound } from '@/shared/lib/sound'
 
-/**
- * His game this week once it has kicked off, apart from what was expected of him: the score in solid ink with its
- * state, how far it is from his projection, the game's score from his side, and his box score.
- */
+/** His game this week once it has kicked off: the score, how far it is from his projection, and his box score. */
 const ThisWeek = ({ week, w, pos, loaded }: { week: number; w: PlayerWeek; pos: string; loaded: boolean }) => {
   const d = w.value - w.proj
   const g = w.game
@@ -110,10 +108,7 @@ const ThisWeek = ({ week, w, pos, loaded }: { week: number; w: PlayerWeek; pos: 
   )
 }
 
-/**
- * Everything about one player, over the page: a sheet from the right on wide
- * screens, from the bottom on phones. Opens from any player name.
- */
+/** Everything about one player: a sheet from the right on wide screens, from the bottom on phones. */
 const PlayerSheet = ({ id }: { id: string }) => {
   const { data, analysis, core } = useFantasy('data', 'analysis', 'core')
   const { close, dismiss } = useSheet()
@@ -126,17 +121,11 @@ const PlayerSheet = ({ id }: { id: string }) => {
   const usage = data.usage[id]
   const perWeek = analysis.horizon.perWeek[id]
   const market = analysis.market[id]
+  const posRank = analysis.marketRanks[id] ?? null
   // This week as played, once his game has kicked off.
   const { slate, proj } = useSlate(data, core)
   const now = useWeekNow(slate, proj)
   const thisWeek = now.of(id)
-  const posRank = useMemo(() => {
-    if (!p || market == null) return null
-    const same = Object.keys(analysis.market)
-      .filter((x) => data.players[x]?.pos === p.pos)
-      .sort((a, b) => analysis.market[b] - analysis.market[a])
-    return same.indexOf(id) + 1 || null
-  }, [p, id, market, analysis.market, data.players])
 
   // Scored against projected, week by week, with the weeks ahead dashed.
   const chart = useMemo(() => {
@@ -148,7 +137,7 @@ const PlayerSheet = ({ id }: { id: string }) => {
       weeks,
       // This week's column fills in once his game is final, before the week itself closes.
       actual: weeks.map((w) => (past.includes(w) ? (data.weekPoints[w]?.[id] ?? null) : w === slate.week && thisWeek?.kind === 'final' ? thisWeek.value : null)),
-      // Sleeper's projection in league scoring, past and ahead alike: the same number "projected" means everywhere.
+      // Ahead, the number "projected" means everywhere; for weeks played, what Sleeper said before the game.
       projected: weeks.map((w) => (past.includes(w) ? (data.pastProjections[w]?.[id] ?? null) : (data.projectionsByWeek[w]?.[id] ?? null))),
       // His current team's opponent each week, for the readout; a traded player's old games read against his new team's.
       labels: weeks.map((w) => {
@@ -160,9 +149,8 @@ const PlayerSheet = ({ id }: { id: string }) => {
 
   // Another manager's player can be traded for, in the trade builder; yours and free agents cannot.
   const tradable = !!dock && owner != null && analysis.myRosterId != null && owner !== analysis.myRosterId && !!p
-  // The builder takes the sheet's place: him coming to you from his team, your roster open to pick what to send. The
-  // sheet goes at once (no exit under the builder's entrance), so focus is back on what opened it before the builder
-  // takes it, and goes back there when the builder closes.
+  // The builder takes the sheet's place. The sheet goes at once, so focus is back on what opened it before the builder
+  // takes it, and returns there when the builder closes.
   const tradeFor = () => {
     const me = analysis.myRosterId
     if (!tradable || me == null) return
@@ -175,7 +163,6 @@ const PlayerSheet = ({ id }: { id: string }) => {
 
   return (
     <SheetContent>
-        <>
           <SheetHeader
             lead={<PlayerAvatar id={id} player={p} fill />}
             eyebrow={
@@ -215,7 +202,7 @@ const PlayerSheet = ({ id }: { id: string }) => {
                 value={ctx?.play != null ? pct(ctx.play) : '–'}
                 meter={ctx?.play ?? undefined}
                 hint={`The share of the games ahead ${pronouns(p.pos).he} is expected to play.`}
-                tone={ctx?.play != null && ctx.play < 0.75 ? 'neg' : ctx?.play != null && ctx.play < 0.9 ? 'warn' : undefined}
+                tone={{ low: 'neg' as const, some: 'warn' as const, none: undefined }[playRisk(ctx) ?? 'none']}
               />
             </div>
 
@@ -299,13 +286,12 @@ const PlayerSheet = ({ id }: { id: string }) => {
           </SheetBody>
           {tradable && (
             <SheetFooter className="flex items-center justify-end gap-3">
-              <button type="button" onClick={tradeFor} {...aquaSound} className="ff-aqua ff-aqua-fab h-ctl-lg! max-md:w-full md:text-13!">
+              <button type="button" onClick={tradeFor} {...aquaSound} className="ff-aqua ff-aqua-fab h-ctl-lg max-md:w-full md:text-13!">
                 <TradeIcon size={14} />
                 {tradeForLabel(p.pos)}
               </button>
             </SheetFooter>
           )}
-        </>
     </SheetContent>
   )
 }

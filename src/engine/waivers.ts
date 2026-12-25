@@ -1,28 +1,17 @@
-// Waiver wire: who to add for the long haul, and who to stream for a week.
-//
-// Streaming (quarterbacks, kickers, defenses) is mostly matchup, so each
-// candidate is read four ways, every one from data already on the page:
-//
-//   projection   Sleeper's league-scored projection for the week (blended with
-//                prop lines for the coming week, like everywhere else).
-//   environment  The implied team total: points the market expects the team
-//                to score. From the kicker's extra-point and field-goal props
-//                when the board has them (the market itself), otherwise from
-//                Sleeper's projected points allowed by the opponent's defense,
-//                which is built on the Vegas line.
-//   matchup      Fantasy points the opponent has given up to the position per
-//                game this season, as a share of the league average.
-//   upside       Chance of a starter-level week: the projection read against
-//                the position's measured week-to-week spread.
+// Waiver wire: who to add for the long haul, and who to stream for a week. Streaming is mostly matchup, so a candidate is
+// read four ways: his projection, his team's implied total, what the opponent gives up to the position, and his chance
+// of a starter-level week.
 
-import { phi } from './forecast'
+import type { Analysis } from './analysis'
 import type { Horizon } from './trades'
 import type { Schedule } from './context'
 import type { MarketWeek } from '@/data/lines'
 import type { PlayerMap, TrendingEntry, WeekStats } from '@/data/types'
+import type { LeagueData } from '@/data/useLeagueData'
+import { ordinal } from '@/shared/lib/format'
+import { mean, phi } from '@/shared/lib/num'
 
 export type StreamPos = 'QB' | 'RB' | 'WR' | 'TE' | 'K' | 'DEF'
-export const STREAM_POSITIONS: StreamPos[] = ['QB', 'RB', 'WR', 'TE', 'K', 'DEF']
 /** Positions a whole team shares: what a defense allows to them is the sum over the room, not its best player. */
 const SHARED: StreamPos[] = ['RB', 'WR', 'TE']
 
@@ -50,29 +39,21 @@ export type Allowed = {
 }
 
 /**
- * Games of league-average defense mixed into every team's number. A few weeks
- * of points allowed are mostly the quarterbacks a defense happened to draw, so
- * four games in, a team's own record carries a bit over half the weight.
+ * Games of league-average defense mixed into every team's number: a few weeks of points allowed are mostly the
+ * quarterbacks a defense happened to draw.
  */
 export const ALLOWED_PRIOR_GAMES = 3
 
 /**
- * Fantasy points each NFL team has given up to a position per game, season to
- * date. For quarterbacks and kickers that is what the opposing player scored;
- * for defenses it is read the other way round, as what an offense hands the
- * defense across from it (sacks, turnovers, points), so a high number is a
- * soft offense to stream against.
+ * Fantasy points each NFL team has given up to a position per game, season to date. For defenses it is read the other way
+ * round, as what an offense hands the defense across from it, so a high number is a soft offense to stream against.
  *
- * Quarterbacks and kickers count the top scorer at the position on the team
- * that week, so a garbage-time backup does not halve the number. Running backs,
- * receivers and tight ends count the whole room, since that is what a defense
- * gives up to the position.
+ * Quarterbacks and kickers count the week's top scorer on the team, so a garbage-time backup does not halve the number;
+ * backs, receivers and tight ends count the whole room, since that is what a defense gives up.
  *
- * Sleeper's weekly stat lines do not say which team a player played for, so a
- * player is read on his current team. A week where that team had no game (he
- * moved since) is skipped rather than charged to the wrong defense; a move
- * between two teams that both played that week cannot be caught, which is rare
- * at quarterback and kicker and impossible for a defense.
+ * Sleeper's weekly stat lines do not say which team a player played for, so he is read on his current one. A week where
+ * that team had no game is skipped rather than charged to the wrong defense; a move between two teams that both played
+ * cannot be caught.
  */
 export const pointsAllowed = (
   weekPoints: Record<number, Record<string, number>>,
@@ -171,7 +152,7 @@ export const positionSpread = (weekPoints: Record<number, Record<string, number>
   let df = 0
   for (const xs of Object.values(by)) {
     if (xs.length < 3) continue
-    const m = xs.reduce((a, b) => a + b, 0) / xs.length
+    const m = mean(xs)
     if (m < starter * 0.5) continue
     ss += xs.reduce((a, x) => a + (x - m) ** 2, 0)
     df += xs.length - 1
@@ -189,7 +170,6 @@ export const boomOdds = (proj: number, sd: number, threshold: number) => (proj >
 
 export type StreamRow = {
   id: string
-  week: number
   proj: number
   opp: string | null
   home: boolean | null
@@ -215,6 +195,9 @@ export type StreamRow = {
   stats: Record<string, number>
 }
 
+/** The most free agents a stream list holds. */
+const STREAM_ROWS = 25
+
 export const streamRows = (input: {
   pos: StreamPos
   week: number
@@ -232,7 +215,6 @@ export const streamRows = (input: {
   trending: TrendingEntry[]
   /** Lineup slots for the position alone (no flex); defaults to one. */
   starts?: number
-  limit?: number
 }): { rows: StreamRow[]; mine: { id: string; proj: number } | null } => {
   const { pos, week, players, rosteredBy, horizon, schedule, totals, allowed, statLines, starter, sd } = input
   const h = horizon.find((x) => x.week === week)
@@ -252,11 +234,10 @@ export const streamRows = (input: {
     const opp = schedule?.opp[pl.team]?.[week] ?? null
     const line = statLines?.[id] ?? {}
     const stats: Record<string, number> = {}
-    for (const k of ['pass_yd', 'pass_td', 'rush_yd', 'rush_att', 'rec_tgt', 'rec', 'pass_int', 'fga', 'xpa', 'sack', 'int', 'fum_rec', 'pts_allow'])
+    for (const k of ['rush_yd', 'rush_att', 'rec_tgt', 'fga', 'sack', 'int', 'fum_rec'])
       if (typeof line[k] === 'number') stats[k] = line[k]
     rows.push({
       id,
-      week,
       proj,
       opp,
       home: schedule?.home?.[pl.team]?.[week] ?? null,
@@ -279,12 +260,11 @@ export const streamRows = (input: {
     })
   }
   rows.sort((a, b) => b.proj - a.proj)
-  return { rows: rows.slice(0, input.limit ?? 25), mine }
+  return { rows: rows.slice(0, STREAM_ROWS), mine }
 }
 
-export type StreamReason = { text: string; tone: 'pos' | 'neg' | 'warn' | 'neutral' }
+type StreamReason = { text: string; tone: 'pos' | 'neg' | 'warn' | 'neutral' }
 
-const ordinalOf = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th'}`
 /**
  * The Waivers matchup cell's tooltip. For defenses the number is what the offense across gives up to defenses (good
  * for the defense facing it); for everyone else, what the defense allows to the position (good for the player).
@@ -296,9 +276,9 @@ export const matchupTitle = (m: Allowed, pos: StreamPos, n: number) =>
 
 /** A points-allowed rank in words that say which way is good: "the most", "the 3rd-most", "the 5th-fewest". */
 export const mostWords = (rank: number, n: number) => {
-  if (rank <= Math.ceil(n / 2)) return rank === 1 ? 'the most' : `the ${ordinalOf(rank)}-most`
+  if (rank <= Math.ceil(n / 2)) return rank === 1 ? 'the most' : `the ${ordinal(rank)}-most`
   const k = n - rank + 1
-  return k === 1 ? 'the fewest' : `the ${ordinalOf(k)}-fewest`
+  return k === 1 ? 'the fewest' : `the ${ordinal(k)}-fewest`
 }
 
 /**
@@ -333,9 +313,8 @@ export const streamReasons = (r: StreamRow, pos: StreamPos, teamCount = 32): Str
 
 // ---- The waiver plan: every move worth making, grouped by what it is for ----
 //
-// One ranked list mixes up decisions that are made differently. A lineup upgrade is a rest-of-season call worth
-// real FAAB; a stream is one week's matchup at a position you churn anyway; a stash is a bench bet on later weeks;
-// a handcuff insures a starter you already have. Each group is ranked on its own number.
+// Grouped, since the decisions are made differently: an upgrade is a rest-of-season call worth real FAAB, a stream one
+// week's matchup, a stash a bench bet on later weeks, a handcuff insurance on a starter. Each ranks on its own number.
 
 /** Positions streamed week to week: the matchup moves them more than the player does. */
 export const WEEKLY_STREAM: StreamPos[] = ['QB', 'TE', 'K', 'DEF']
@@ -344,10 +323,10 @@ const OUT = /^(IR|Out|PUP|Sus)/i
 
 export type PlanTarget = { id: string; add: number; slot: string | null }
 /** The least a free agent must add to your lineup, pts/wk, to count as one who would start for you. */
-export const STARTS_FOR_YOU = 0.3
+const STARTS_FOR_YOU = 0.3
 
-export type PlanUpgrade = { id: string; pos: string; gain: number; slot: string | null; drop: string | null; alts: PlanTarget[] }
-export type PlanStream = {
+type PlanUpgrade = { id: string; pos: string; gain: number; slot: string | null; drop: string | null; alts: PlanTarget[] }
+type PlanStream = {
   id: string
   pos: string
   proj: number
@@ -360,10 +339,20 @@ export type PlanStream = {
   /** Playoffs: his projection in each of your later playoff weeks, to hold him through them. */
   later?: { week: number; proj: number }[]
 }
-export type PlanStash = { id: string; pos: string; value: number; trend: number }
+type PlanStash = { id: string; pos: string; value: number; trend: number }
 /** `risk`: the starter he backs up may miss this week (questionable or worse). */
-export type PlanHandcuff = { id: string; starter: string; value: number; risk?: boolean }
-export type WaiverPlan = { upgrades: PlanUpgrade[]; streams: PlanStream[]; stashes: PlanStash[]; handcuffs: PlanHandcuff[] }
+type PlanHandcuff = { id: string; starter: string; risk?: boolean }
+type WaiverPlan = { upgrades: PlanUpgrade[]; streams: PlanStream[]; stashes: PlanStash[]; handcuffs: PlanHandcuff[] }
+
+/**
+ * Who makes room for an add, past those already `taken`: a kicker or defense replaces yours, anyone else costs the next
+ * bench player on the drop list.
+ */
+export const dropFor = (pos: string, taken: Set<string>, { players, myPlayers, perWeek, drops }: { players: PlayerMap; myPlayers: string[]; perWeek: Record<string, number>; drops: string[] }): string | null => {
+  const free = (id: string) => !taken.has(id)
+  const same = pos === 'K' || pos === 'DEF' ? myPlayers.filter((id) => players[id]?.pos === pos && free(id)).sort((a, b) => (perWeek[a] ?? 0) - (perWeek[b] ?? 0))[0] : undefined
+  return same ?? drops.find(free) ?? null
+}
 
 export const planWaivers = (input: {
   /** Free agents with their lineup gain over the horizon, best first (search.waiverTargets). */
@@ -384,7 +373,6 @@ export const planWaivers = (input: {
   /** Positions this league starts, and how many of each in their own slots. */
   startable: string[]
   starts: Record<string, number>
-  limits?: { upgrades?: number; perPos?: number; stashes?: number; handcuffs?: number }
   /**
    * Playoff mode: the weeks you still play, each week's projections, and each player's chance to play this week.
    * Streams target your next game and show the later ones; every back you start gets his handcuff, the ones whose
@@ -395,18 +383,10 @@ export const planWaivers = (input: {
   const { targets, players, rosteredBy, myPlayers, perWeek, value, trending, playoff } = input
   const streamWeek = playoff?.weeks[0]
   const weekPts = playoff && streamWeek != null ? (playoff.weekPtsBy[streamWeek] ?? input.weekPts) : input.weekPts
-  const lim = { upgrades: 6, perPos: 2, stashes: playoff && playoff.weeks.length < 2 ? 0 : 6, handcuffs: playoff ? 6 : 4, ...input.limits }
+  const lim = { upgrades: 6, perPos: 2, stashes: playoff && playoff.weeks.length < 2 ? 0 : 6, handcuffs: playoff ? 6 : 4 }
   const used = new Set<string>()
   const cut = new Set<string>()
   const posOf = (id: string) => players[id]?.pos ?? ''
-  // A kicker or defense replaces yours at the spot; anyone else costs the next bench player on the list.
-  const dropFor = (pos: string) => {
-    if (pos === 'K' || pos === 'DEF') {
-      const same = myPlayers.filter((id) => posOf(id) === pos && !cut.has(id)).sort((a, b) => (perWeek[a] ?? 0) - (perWeek[b] ?? 0))[0]
-      if (same) return same
-    }
-    return input.drops.find((id) => !cut.has(id)) ?? null
-  }
 
   // Lineup upgrades: up to two a position, kickers and defenses left to the weekly streams.
   const upgrades: PlanUpgrade[] = []
@@ -417,7 +397,7 @@ export const planWaivers = (input: {
     if (!pos || pos === 'K' || pos === 'DEF' || (perPos[pos] ?? 0) >= lim.perPos) continue
     perPos[pos] = (perPos[pos] ?? 0) + 1
     used.add(t.id)
-    const drop = dropFor(pos)
+    const drop = dropFor(pos, cut, input)
     if (drop) cut.add(drop)
     upgrades.push({ id: t.id, pos, gain: t.add, slot: t.slot, drop, alts: [] })
     if (upgrades.length >= lim.upgrades) break
@@ -433,7 +413,7 @@ export const planWaivers = (input: {
   for (const pos of WEEKLY_STREAM) {
     if (!input.startable.includes(pos)) continue
     const mine = myPlayers.filter((id) => posOf(id) === pos).sort((a, b) => (weekPts[b] ?? 0) - (weekPts[a] ?? 0))
-    const vs = mine[Math.min(Math.max(1, input.starts[pos] ?? 1), mine.length) - 1] ?? null
+    const vs = mine[Math.min(input.starts[pos] ?? 1, mine.length) - 1] ?? null
     const base = vs ? (weekPts[vs] ?? 0) : 0
     const free = Object.keys(weekPts)
       .filter((id) => posOf(id) === pos && rosteredBy[id] == null && !used.has(id) && (weekPts[id] ?? 0) > 0)
@@ -445,7 +425,7 @@ export const planWaivers = (input: {
     if (gain < 0.5) continue
     used.add(top)
     // Streaming a kicker or defense swaps yours out; a quarterback or tight end stream costs a bench spot.
-    const drop = dropFor(pos)
+    const drop = dropFor(pos, cut, input)
     if (drop) cut.add(drop)
     const later = playoff ? playoff.weeks.slice(1).map((w) => ({ week: w, proj: playoff.weekPtsBy[w]?.[top] ?? 0 })) : undefined
     streams.push({ id: top, pos, proj: weekPts[top], gain, vs, drop, alts: free.slice(1, 3).map((id) => ({ id, proj: weekPts[id] })), ...(playoff ? { week: streamWeek, later } : {}) })
@@ -463,7 +443,7 @@ export const planWaivers = (input: {
       .sort((a, b) => (a.depth ?? 99) - (b.depth ?? 99) || (perWeek[b.id] ?? 0) - (perWeek[a.id] ?? 0))[0]
     if (!backup) continue
     used.add(backup.id)
-    handcuffs.push({ id: backup.id, starter: s, value: value[backup.id] ?? 0, ...(playoff ? { risk: (playoff.play[s] ?? 1) < 0.85 } : {}) })
+    handcuffs.push({ id: backup.id, starter: s, ...(playoff ? { risk: (playoff.play[s] ?? 1) < 0.85 } : {}) })
   }
   // In the playoffs a starter who may sit is the one to insure first; the limit cuts after that.
   if (playoff) handcuffs.sort((a, b) => Number(!!b.risk) - Number(!!a.risk))
@@ -485,4 +465,35 @@ export const planWaivers = (input: {
     .map((id) => ({ id, pos: posOf(id), value: value[id] ?? 0, trend: trending[id] ?? 0 }))
 
   return { upgrades, streams, stashes, handcuffs }
+}
+
+/**
+ * A team's waiver plan. `targets` from search.waiverTargets, `drops` from moves.dropCandidates; `playoffWeeks`, the weeks
+ * the team still plays, puts the plan in playoff mode.
+ */
+export const waiverPlan = (data: LeagueData, analysis: Analysis, rosterId: number, { targets, drops, playoffWeeks }: { targets: PlanTarget[]; drops: string[]; playoffWeeks?: number[] | null }): WaiverPlan => {
+  const starts: Record<string, number> = {}
+  for (const s of analysis.slots) if (s.eligible.length === 1) starts[s.eligible[0]] = (starts[s.eligible[0]] ?? 0) + 1
+  return planWaivers({
+    targets,
+    players: data.players,
+    rosteredBy: analysis.rosteredBy,
+    myPlayers: analysis.teamById[rosterId]?.players ?? [],
+    myStarters: (analysis.needs[rosterId]?.slots ?? []).flatMap((s) => s.starter ?? []),
+    drops,
+    weekPts: data.horizon[0]?.pts ?? {},
+    perWeek: analysis.horizon.perWeek,
+    value: analysis.market,
+    trending: Object.fromEntries(data.trending.map((t) => [t.player_id, t.count])),
+    startable: [...new Set(analysis.slots.flatMap((s) => s.eligible))],
+    starts,
+    playoff: playoffWeeks?.length
+      ? {
+          weeks: playoffWeeks,
+          weekPtsBy: Object.fromEntries(data.horizon.map((h) => [h.week, h.pts])),
+          // This week's chance to play, from the injury report.
+          play: Object.fromEntries(Object.entries(data.context).flatMap(([id, c]) => c.notes.flatMap((n) => (n.kind === 'status' ? [[id, n.play]] : [])))),
+        }
+      : undefined,
+  })
 }

@@ -27,7 +27,7 @@ describe('which cards an answer shows', () => {
   it("one team's playoff path: one compact odds card pointed at that team, not its roster", () => {
     const got = pick('Fourth & Long playoff path', [
       { card: odds, tool: 'playoff_odds', from: 'question' },
-      { card: core(other), tool: 'team', args: { team: 'Fourth & Long' }, from: 'screen' },
+      { card: core(other), tool: 'team', from: 'screen' },
     ], teamFocus(other))
     expect(got).toHaveLength(1)
     expect(got[0]).toMatchObject({ kind: 'odds', focus: [other] })

@@ -6,14 +6,16 @@
 // taking the byes and the top two meeting only in the final (src/engine/forecast bracketOrder). Pure, so every state of the
 // playoffs can be tested.
 
-import { bracketOrder, isPlaceholderWeek, phi, rng, normals, seedOrder } from './forecast'
+import { phi } from '@/shared/lib/num'
+import { bracketOrder, isPlaceholderWeek, PLACEHOLDER_WEEK, rng, normals, seedOrder } from './forecast'
 import { roundName } from './playoffSim'
 import type { SleeperBracketGame, SleeperMatchup } from '@/data/types'
+import { sum } from '@/shared/lib/num'
 
 /** One side of a game: a team once known, its seed, and where it comes from (the winner or loser of an earlier game). */
 export type Side = { team: number | null; seed: number | null; from: { game: number; take: 'w' | 'l' } | null }
 
-export type GameState =
+type GameState =
   /** A side is still to be decided. */
   | 'pending'
   /** Both sides known, not yet started. */
@@ -40,7 +42,7 @@ export type BGame = {
   state: GameState
 }
 
-export type BRound = { index: number; name: string; weeks: number[]; games: BGame[] }
+type BRound = { index: number; name: string; weeks: number[]; games: BGame[] }
 
 export type Bracket = {
   kind: 'winners' | 'losers'
@@ -56,11 +58,8 @@ export type Bracket = {
   /** The title game's winner; in the bowl, the team its last game leaves last. */
   champion: number | null
   runnerUp: number | null
-  /** Sleeper's own layout, or one drawn from the seeds. */
-  source: 'sleeper' | 'seeds'
 }
 
-const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0)
 
 /** Final standings order with the league's division rule (src/engine/forecast seedOrder): roster ids, seed 1 first. */
 export const seedsFrom = (rows: { rosterId: number; wins: number; ties?: number; pf: number }[], divisions?: Record<number, number>) =>
@@ -72,7 +71,7 @@ export const seedsFrom = (rows: { rosterId: number; wins: number; ties?: number;
   ).map((r) => r.rosterId)
 
 /** A round's name in a bracket of `size` slots; the bowl's rounds are named by their number, its last for what it decides. */
-export const nameRound = (kind: Bracket['kind'], toilet: boolean, size: number, r: number, rounds: number) =>
+const nameRound = (kind: Bracket['kind'], toilet: boolean, size: number, r: number, rounds: number) =>
   kind === 'winners' ? roundName(size / 2 ** r) : r === rounds - 1 ? (toilet ? 'Last place' : 'Consolation final') : `Round ${r + 1}`
 
 /**
@@ -289,10 +288,10 @@ export const buildBracket = (input: BracketInput): Bracket | null => {
     reseed,
     rounds,
     byes,
-    seeds: Object.fromEntries([...new Set(games.flatMap((g) => [g.a.team, g.b.team]).filter((t): t is number => t != null).concat(field))].map((t) => [t, seeds[t]])),
+    // Sleeper's games say who is in its bracket, whatever order the standings are read in here.
+    seeds: Object.fromEntries([...new Set(games.flatMap((g) => [g.a.team, g.b.team]).filter((t): t is number => t != null).concat(fromSleeper ? [] : field))].map((t) => [t, seeds[t]])),
     champion: title?.winner ?? null,
     runnerUp: title?.loser ?? null,
-    source: fromSleeper ? 'sleeper' : 'seeds',
   }
 }
 
@@ -301,7 +300,7 @@ export const buildBracket = (input: BracketInput): Bracket | null => {
  * Games already set by the league keep their sides; the rest take the reseeded pairs in order.
  */
 const reseedRound = (here: BGame[], byId: Map<number, BGame>, seeds: Record<number, number>) => {
-  const main = here.filter((g) => g.place == null || g.place === 1)
+  const main = here.filter(onPath)
   if (main.every((g) => g.a.team != null && g.b.team != null)) return
   const teams: number[] = []
   for (const g of main)
@@ -327,7 +326,7 @@ const reseedRound = (here: BGame[], byId: Map<number, BGame>, seeds: Record<numb
 /** A side under way: its points so far and what it is expected to add, with the spread of that (src/engine/slate SlateSide). */
 export type LiveSide = { mu: number; sd: number }
 
-export type ProjectInput = {
+type ProjectInput = {
   /** A team's expected points in a week (src/engine/forecast Forecast.mean). */
   mean: (rosterId: number, week: number) => number
   /** Weekly noise in a team's score (Forecast.sigma). */
@@ -344,7 +343,7 @@ export type ProjectInput = {
   seed?: number
 }
 
-export type GameOdds = {
+type GameOdds = {
   /** P(side a goes on), when both sides are known. */
   pA: number | null
   /** Expected points over the game's weeks, when the sides are known. */
@@ -355,14 +354,11 @@ export type GameOdds = {
 }
 
 export type BracketOdds = {
-  sims: number
   /** Each team's chance to play in each round (index = round), and to win the bracket. */
   reach: Record<number, number[]>
   /** Chance to win the round it plays (goes on), by team and round. */
   win: Record<number, number[]>
   title: Record<number, number>
-  /** Chance of finishing in each placement game's place (by place), when the bracket has them. */
-  place: Record<number, Record<number, number>>
   games: Record<number, GameOdds>
 }
 
@@ -380,7 +376,6 @@ export const projectBracket = (b: Bracket, p: ProjectInput): BracketOdds => {
   const reach: Record<number, number[]> = {}
   const win: Record<number, number[]> = {}
   const title: Record<number, number> = {}
-  const place: Record<number, Record<number, number>> = {}
   for (const t of teams) {
     reach[t] = Array(nR).fill(0)
     win[t] = Array(nR).fill(0)
@@ -399,7 +394,9 @@ export const projectBracket = (b: Bracket, p: ProjectInput): BracketOdds => {
   const expect = (t: number, g: BGame) => {
     let mu = 0
     let v = 0
-    for (const w of g.weeks) {
+    // A round past the calendar's last week is played as one week at the team's rating (src/engine/forecast compile).
+    const weeks = g.weeks.length ? g.weeks : [PLACEHOLDER_WEEK]
+    for (const w of weeks) {
       const got = p.points?.[w]?.[t]
       if (w < before && got != null) mu += got
       else if (w === before && p.live?.[t]) {
@@ -410,7 +407,7 @@ export const projectBracket = (b: Bracket, p: ProjectInput): BracketOdds => {
         v += p.sigma ** 2
       }
     }
-    return { mu, sd: Math.sqrt(v), ahead: g.weeks.filter((w) => w > before || (w === before && !p.live?.[t])).length }
+    return { mu, sd: Math.sqrt(v), ahead: weeks.filter((w) => w > before || (w === before && !p.live?.[t])).length }
   }
   const memo = new Map<string, { mu: number; sd: number; ahead: number }>()
   const exp = (t: number, g: BGame) => {
@@ -430,7 +427,7 @@ export const projectBracket = (b: Bracket, p: ProjectInput): BracketOdds => {
     for (const rd of b.rounds) {
       // Sides as this run has them: reseeded rounds pair whoever is in by seed.
       const sides = new Map<number, [number | null, number | null]>()
-      const main = rd.games.filter((g) => g.place == null || g.place === 1)
+      const main = rd.games.filter(onPath)
       const resolve = (sd: Side) => (sd.team != null ? sd.team : sd.from ? ((sd.from.take === 'w' ? winner : loser).get(sd.from.game) ?? null) : null)
       if (b.reseed && rd.index > 0 && main.some((g) => g.a.team == null || g.b.team == null)) {
         const inn = main.flatMap((g) => [resolve(g.a), resolve(g.b)]).filter((t): t is number => t != null).sort((x, y) => (b.seeds[x] ?? 99) - (b.seeds[y] ?? 99))
@@ -442,7 +439,7 @@ export const projectBracket = (b: Bracket, p: ProjectInput): BracketOdds => {
           const t = ta ?? tb
           if (t != null) {
             winner.set(g.id, t)
-            if (g.place == null || g.place === 1) {
+            if (onPath(g)) {
               reach[t][rd.index]++
               win[t][rd.index]++
             }
@@ -450,7 +447,7 @@ export const projectBracket = (b: Bracket, p: ProjectInput): BracketOdds => {
           continue
         }
         pair[g.id].set(`${ta}:${tb}`, (pair[g.id].get(`${ta}:${tb}`) ?? 0) + 1)
-        const path = g.place == null || g.place === 1
+        const path = onPath(g)
         if (path) {
           reach[ta][rd.index]++
           reach[tb][rd.index]++
@@ -469,10 +466,6 @@ export const projectBracket = (b: Bracket, p: ProjectInput): BracketOdds => {
         winner.set(g.id, w)
         loser.set(g.id, l)
         if (path) win[w][rd.index]++
-        else if (g.place != null) {
-          ;(place[g.place] ??= {})[w] = ((place[g.place] ??= {})[w] ?? 0) + 1
-          ;(place[g.place + 1] ??= {})[l] = ((place[g.place + 1] ??= {})[l] ?? 0) + 1
-        }
         if (g.place === 1 || (g.place == null && rd.index === nR - 1)) title[w]++
         if (ta === g.a.team && tb === g.b.team) {
           aWins[g.id].n++
@@ -509,8 +502,7 @@ export const projectBracket = (b: Bracket, p: ProjectInput): BracketOdds => {
     win[t] = win[t].map(norm)
     title[t] = norm(title[t])
   }
-  for (const k of Object.keys(place)) for (const t of Object.keys(place[+k])) place[+k][+t] = norm(place[+k][+t])
-  return { sims, reach, win, title, place, games }
+  return { reach, win, title, games }
 }
 
 const closedForm = (d: number, sd: number, down: boolean) => {
@@ -559,17 +551,23 @@ export const currentRound = (b: Bracket) => {
 export const lastDoneRound = (b: Bracket) => {
   let out = -1
   for (const r of b.rounds) {
-    const main = r.games.filter((g) => g.place == null || g.place === 1)
+    const main = r.games.filter(onPath)
     if (main.length && main.every((g) => g.state === 'final')) out = r.index
     else break
   }
   return out
 }
 
+/** A finished game's two sides, winner first. */
+export const resultOf = (g: BGame) => {
+  const a = { team: g.a.team, seed: g.a.seed, pts: g.pa }
+  const b = { team: g.b.team, seed: g.b.seed, pts: g.pb }
+  return g.winner === g.a.team ? { won: a, lost: b } : { won: b, lost: a }
+}
+
 /** A game won by the lower seed by two or more, as the bracket reads it: an upset. */
 export const isUpset = (g: BGame) => {
   if (g.state !== 'final' || g.winner == null) return false
-  const sw = g.winner === g.a.team ? g.a.seed : g.b.seed
-  const sl = g.winner === g.a.team ? g.b.seed : g.a.seed
-  return sw != null && sl != null && sw - sl >= 2
+  const { won, lost } = resultOf(g)
+  return won.seed != null && lost.seed != null && won.seed - lost.seed >= 2
 }

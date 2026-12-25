@@ -1,4 +1,3 @@
-import React from 'react'
 import type { SlatePlayer } from '@/engine/slate'
 import TeamName from './TeamName'
 import { cx } from '@/shared/ds'
@@ -7,11 +6,10 @@ import { cx } from '@/shared/ds'
 
 /** Win-odds points, signed: "+12". */
 export const pts = (x: number, signed = false) => `${signed && x > 0 ? '+' : x < 0 ? '−' : ''}${Math.abs(x * 100).toFixed(0)}`
-export const DAY = new Intl.DateTimeFormat('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' })
+const DAY = new Intl.DateTimeFormat('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' })
 export const dayOf = (date: string | null) => (date ? DAY.format(new Date(`${date}T12:00:00Z`)) : 'TBD')
-export { odds } from '@/shared/ds'
 
-/** A player's game as a band: 20th to 80th percentile, his projection as a tick, and what he scored once it is final. */
+/** A player's game as a band: 10th to 90th percentile, his projection as a tick, and what he scored once it is final. */
 export const RangeBar = ({ p, max }: { p: SlatePlayer; max: number }) => {
   const x = (v: number) => `${Math.max(0, Math.min(100, (v / max) * 100))}%`
   const tone = p.actual == null ? '' : p.actual >= p.proj ? 'bg-ff-pos' : 'bg-ff-neg'
@@ -26,7 +24,7 @@ export const RangeBar = ({ p, max }: { p: SlatePlayer; max: number }) => {
 }
 
 /** A manager as a compact tag: the app's one team name. Your opponent reads in the negative tone. */
-export const ManagerTag = ({ id, opp, avatar }: { id: number; me?: number | null; opp?: number | null; avatar?: boolean }) =>
+export const ManagerTag = ({ id, opp, avatar }: { id: number; opp?: number | null; avatar?: boolean }) =>
   id === opp ? (
     <span className="inline-flex min-w-0 max-w-full items-center [&_.truncate]:text-ff-neg">
       <TeamName id={id} avatar={!!avatar} size={16} />

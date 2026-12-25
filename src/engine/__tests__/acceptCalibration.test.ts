@@ -1,15 +1,15 @@
 // @vitest-environment jsdom
 // The trade read's calibration: what its words mean on the offers the app actually makes, and the shape of each term.
-// The fixture league (assistantFixture) is a real 10-team league; its suggestions and "Trade for him" packages are the
+// The fixture league (assistantFixture) is a real 10-team league; its suggestions, and the packages built around a target, are the
 // deals people see, so the bands are checked there, tier by tier, alongside small synthetic reads for each term.
 import { describe, expect, it } from 'vitest'
-import { ACCEPT, acceptRead, bandOf, leagueBehavior, oddsCaveat, ODDS_MIN, ODDS_SCALE, oddsLabel, oddsPhrase, TIER_CAP, type AcceptRead, type Band, type LeagueBehavior, type TeamBehavior } from '../behavior'
+import { ACCEPT, acceptRead, bandOf, leagueBehavior, oddsCaveat, ODDS_MIN, ODDS_SCALE, oddsLabel, oddsPhrase, TIER_CAP, type AcceptRead, type Band, type LeagueBehavior, type Offer, type TeamBehavior } from '../behavior'
 import { applyLessons, learn } from '../grades'
 import { tradeBase } from '../search'
-import { targetPackages } from '../tradeFor'
-import { DEFAULT_TRADE_CONFIG, findTrades, SUGGESTED_TRADE_CONFIG, type TradeIdea } from '../trades'
-import { THEMES, contrast, midInk, midProblems, mix, oddsSurfaces, themeById, themeVars, type Tokens } from '@/shared/lib/themes'
+import { DEFAULT_TRADE_CONFIG, findTrades, packageGives, scoreTrades, SUGGESTED_TRADE_CONFIG, type TradeIdea } from '../trades'
+import { THEMES, contrast, mix, type Tokens } from '@/shared/lib/themes'
 import { fixtureLeague } from '@/__tests__/assistantFixture'
+import { CALM, PLAIN } from '@/__tests__/builders'
 
 const median = (xs: number[]) => {
   const s = [...xs].sort((a, b) => a - b)
@@ -18,7 +18,7 @@ const median = (xs: number[]) => {
 
 // ---- Synthetic reads: one partner (1), you (2), a player each way priced by `perceived` ----
 
-const idea = (o: Partial<TradeIdea> = {}): TradeIdea => ({ partnerId: 1, give: ['g'], get: ['t'], theirGain: 0, valueAsk: 0, perWeek: [], ...o }) as unknown as TradeIdea
+const idea = (o: Partial<Offer> = {}): Offer => ({ partnerId: 1, give: ['g'], get: ['t'], theirGain: 0, valueAsk: 0, ...o })
 const team = (o: Partial<TeamBehavior> = {}): TeamBehavior => ({
   rosterId: 1,
   moves: 12,
@@ -26,15 +26,14 @@ const team = (o: Partial<TeamBehavior> = {}): TeamBehavior => ({
   tradesLast: 0,
   partners: {},
   bought: {},
-  sold: {},
   engagement: 0.5,
   lastWeek: 10,
   dormant: false,
   ...o,
 })
-const league = (t: Partial<TeamBehavior> = {}): LeagueBehavior => ({ teams: { 1: team(t) }, trades: [], shapes: {}, medianGap: null, movesTotal: 0 })
+const league = (t: Partial<TeamBehavior> = {}): LeagueBehavior => ({ teams: { 1: team(t) }, trades: [] })
 /** A read where they give a player worth `t` and get one worth `g` (pts/wk), at even standing. */
-const at = (t: number, g: number, o: Partial<TradeIdea> = {}, b: LeagueBehavior | null = league()) => acceptRead(idea(o), 2, b, { t, g }, undefined, null, null)
+const at = (t: number, g: number, o: Partial<Offer> = {}, b: LeagueBehavior | null = league()) => acceptRead(idea(o), 2, b, { t, g }, PLAIN, null, CALM)
 
 describe('the scale the read is said in', () => {
   it('spans 0 to 100 with one word per index, lowest first, and keeps the anchors: 4 is unrealistic, 10 a long shot', () => {
@@ -66,12 +65,13 @@ describe('the scale the read is said in', () => {
   })
 
   it('reads every word, and its meter, at body-text contrast in every theme, on the panel, the page and its own wash', () => {
-    const inkOf = (t: Tokens, tone: string) => (tone === 'mid' ? midInk(t) : tone === 'pos' ? t.pos : tone === 'warn' ? t.warn : t.neg)
+    // The surfaces the odds words sit on: the panel, the page, raised and sunken, and the panels washed with the ink itself.
+    const surfaces = (t: Tokens, ink: string) => [t.panel, t.raised, t.sunken, t.bg, mix(t.panel, ink, 0.08), mix(t.sunken, ink, 0.08)]
     for (const theme of THEMES)
       for (const t of [theme.light, theme.dark].filter((x): x is Tokens => !!x))
         for (const b of ODDS_SCALE) {
-          const ink = inkOf(t, b.tone)
-          for (const surface of [...oddsSurfaces(t, ink), mix(t.sunken, ink, 0.08)]) expect(contrast(ink, surface), `${theme.id} ${b.band}`).toBeGreaterThanOrEqual(4.5)
+          const ink = t[b.tone]
+          for (const surface of surfaces(t, ink)) expect(contrast(ink, surface), `${theme.id} ${b.band}`).toBeGreaterThanOrEqual(4.5)
         }
   })
 
@@ -91,27 +91,9 @@ describe('the scale the read is said in', () => {
     }
   })
 
-  it("gives \"Possible\" a colour of its own between amber and green wherever one fits, and body text where none does", () => {
-    const fallback: string[] = []
-    for (const theme of THEMES)
-      for (const [mode, t] of [['light', theme.light], ['dark', theme.dark]] as const) {
-        if (!t) continue
-        const mid = midInk(t)
-        if (mid === t.text) fallback.push(`${theme.id}/${mode}`)
-        else expect(midProblems(t, mid), `${theme.id}/${mode} ${mid}`).toEqual([])
-        expect(themeVars(theme, mode)['--ff-mid']).toMatch(/^\d+ \d+ \d+$/)
-      }
-    // The default themes always get one; the editor themes whose amber and green leave no room between them (or
-    // whose green is already olive) fall back, and the list only changes on purpose.
-    expect(fallback).toEqual(['catppuccin/light', 'gruvbox/light', 'solarized-light/light'])
-    expect(midInk(themeById('zinc').light!)).toBe('#4d5000')
-    expect(midInk(themeById('zinc').dark!)).toBe('#aaba2f')
-    // The checks catch what they are for: body text, the amber itself, a grey and a blue are all refused.
-    const z = themeById('zinc').light!
-    expect(midProblems(z, z.text)).toContain('too grey')
-    expect(midProblems(z, z.warn)).toContain('too close to warn')
-    expect(midProblems(z, '#6b6b6b')).toContain('too grey')
-    expect(midProblems(z, z.accent)).toContain('hue not between warn and pos')
+  it('gives "Possible" a colour of its own, and body text only in the themes with no room between amber and green', () => {
+    const plain = THEMES.flatMap((theme) => (['light', 'dark'] as const).filter((m) => theme[m]?.mid === theme[m]?.text && theme[m]).map((m) => `${theme.id}/${m}`))
+    expect(plain).toEqual(['catppuccin/light', 'gruvbox/light', 'solarized-light/light'])
   })
 })
 
@@ -124,7 +106,7 @@ describe('the read, term by term', () => {
     const need = at(6, 6, { theirGain: 1.5 }, league({ engagement: 0.8, trades: 2 }))
     expect(need.index).toBeGreaterThanOrEqual(55)
     expect(need.index).toBeLessThanOrEqual(75)
-    expect(['likely', 'very likely']).toContain(need.band)
+    expect(['likely', 'very likely']).toContain(bandOf(need.index))
   })
 
   it('never reads a bigger ask likelier: down through fair, a clear overpay and its cap, and up as they win more', () => {
@@ -231,11 +213,11 @@ describe('on the fixture league', () => {
   const base = tradeBase(data, analysis)!
   const teams = analysis.teams.map((t) => t.rosterId)
   // Every team's suggestions, as the Trades page would make them with that team as yours, and each one read.
-  const asTeam = (me: number) => ({ ...base, me: { rosterId: me, players: analysis.teamById[me].players } })
   const readFor = (me: number) => (i: TradeIdea) => acceptRead(i, me, models.behavior, models.perceived, analysis.currency, faab, models.momentum)
-  const suggestedBy = new Map(teams.map((me) => [me, findTrades({ ...asTeam(me), others: analysis.teams.filter((t) => t.rosterId !== me), config: { ...DEFAULT_TRADE_CONFIG, ...SUGGESTED_TRADE_CONFIG } })]))
-  const suggested = teams.flatMap((me) => suggestedBy.get(me)!.map((idea) => ({ idea, me })))
-  // "Trade for him" from your roster for the 20 most valuable players on other rosters.
+  const suggested = teams.flatMap((me) =>
+    findTrades({ ...base, me: { rosterId: me, players: analysis.teamById[me].players }, others: analysis.teams.filter((t) => t.rosterId !== me), config: { ...DEFAULT_TRADE_CONFIG, ...SUGGESTED_TRADE_CONFIG } }).map((idea) => ({ idea, me })),
+  )
+  // One- and two-player packages from your roster for the 20 most valuable players on other rosters.
   const me = analysis.myRosterId!
   const targets = analysis.teams
     .filter((t) => t.rosterId !== me)
@@ -245,7 +227,8 @@ describe('on the fixture league', () => {
     .slice(0, 20)
   const packages = targets.flatMap((t) => {
     const partner = analysis.teamById[t.owner]
-    return targetPackages({ ...asTeam(me), partner: { rosterId: partner.rosterId, players: partner.players }, target: t.id, searched: suggestedBy.get(me) }).filter((i) => i.myGain > -0.5)
+    const deals = packageGives(base.me.players, t.id, (id) => analysis.tradeMarket[id] ?? 0, data.players).map((give) => ({ give, get: [t.id] }))
+    return scoreTrades({ ...base, partner: { rosterId: partner.rosterId, players: partner.players }, deals }).filter((i) => i.myGain > -0.5)
   })
   const sugg = suggested.map((x) => readFor(x.me)(x.idea))
   const pkgs = packages.map(readFor(me))

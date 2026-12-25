@@ -1,7 +1,6 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import worker from '../../workers/grades/src/index'
-import { ASGM, checkBody, neuronsFor, parseToolCall, plainMessages, replyCalls, replyText, resetWaiShape, worstNeurons, type ChatBody } from '../../workers/grades/src/assistant'
+import { ASGM, checkBody, neuronsFor, parseToolCall, plainMessages, replyCalls, replyText, worstNeurons, type ChatBody } from '../../workers/grades/src/assistant'
 import { ASGM_LIMITS, ASGM_SYSTEM } from '../../workers/grades/src/asgmShared'
 import { AsgmMeter, dayOf, netKey, type SqlLike } from '../../workers/grades/src/meter'
 
@@ -94,7 +93,12 @@ const stubGroq = (...rs: (Response | Error)[]) => {
   return f
 }
 
-beforeEach(() => resetWaiShape())
+// A fresh isolate for each test: what the worker remembers between requests starts empty.
+let worker: (typeof import('../../workers/grades/src/index'))['default']
+beforeEach(async () => {
+  vi.resetModules()
+  worker = (await import('../../workers/grades/src/index')).default
+})
 afterEach(() => vi.unstubAllGlobals())
 
 describe('assistant relay: routing and CORS', () => {
@@ -155,7 +159,10 @@ describe('assistant relay: models', () => {
     const m = fakeMeter()
     const ai = fakeAI({ output: [{ type: 'message', content: [{ type: 'output_text', text: 'TOOL_CALL {"name": "lineup", "arguments": {"week": 12}}' }] }], usage: { input_tokens: 4000, output_tokens: 500 } })
     stubGroq(new Response('{"error":"rate"}', { status: 429 }))
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
     const j = await (await chat({ ASGM_METER: m.ns, AI: ai, GROQ_API_KEY: 'gsk' })).json()
+    expect(log.mock.calls).toEqual([['[asgm] groq failed: 429']])
+    log.mockRestore()
     expect(j.provider).toBe('workers-ai')
     expect(j.message.tool_calls[0]).toMatchObject({ name: 'lineup', arguments: '{"week":12}' })
     expect(ai.runs[0].model).toBe('@cf/openai/gpt-oss-120b')

@@ -4,12 +4,11 @@
 // tab in the page's tab strip, a player sheet, a team sheet, the first expandable row, the first "show more".
 // Env: PORT (3040: npm run dev; 3041: npm run preview, a production build) LABEL W=390,1280 ONLY=dash,players FLOWS=0 SHOTS=1
 // JOBS=2 (pages at once: half the cores by default, since each phone page runs its CPU throttled)
-const { chromium, devices, HAR, identity, out, base } = require('./har.cjs')
+const { launch, context, out, base } = require('./har.cjs')
 const { install, settle: still, pool } = require('./settle.cjs')
 const fs = require('fs')
 const LABEL = process.env.LABEL || 'before'
 const OUT = out(`cls/${LABEL}`)
-fs.mkdirSync(OUT, { recursive: true })
 const WIDTHS = (process.env.W || '390,1280').split(',').map(Number)
 const ROUTES = ['dash', 'slate', 'trades', 'me', 'waivers', 'startsit', 'teams', 'teams/1', 'playoffs', 'players', 'monke', 'model', 'gm']
 const ONLY = process.env.ONLY ? process.env.ONLY.split(',') : null
@@ -67,26 +66,16 @@ const cls = (shifts) => {
   return best
 }
 
-const context = async (browser, width) => {
-  const phone = width < 768
-  const opts = phone
-    ? { ...devices['iPhone 13'], viewport: { width, height: 844 }, screen: { width, height: 844 }, deviceScaleFactor: 3 }
-    : { viewport: { width, height: 900 } }
-  const ctx = await browser.newContext({ ...opts, colorScheme: 'light' })
-  await ctx.route(/^https?:\/\/(?!localhost|127\.0\.0\.1)/, (r) => r.abort())
-  await ctx.routeFromHAR(HAR, { url: /^https:\/\/(?!localhost)/, notFound: 'fallback' })
+/** The audits' own context (har.cjs), with every league response DATA_DELAY late and each layout shift recorded. */
+const watched = async (browser, width) => {
+  const ctx = await context(browser, { width, height: width < 768 ? 844 : 900 })
   await ctx.route(/^https:\/\/(?!localhost)/, async (r) => {
     await new Promise((res) => setTimeout(res, DATA_DELAY))
     await r.fallback()
   })
-  await ctx.addInitScript((id) => {
-    localStorage.setItem('ff:prefs', JSON.stringify({ onboarded: true, provider: 'sleeper', username: id.username, leagueId: id.leagueId, scheme: 'light' }))
-    localStorage.setItem('ff:tour:v1', '1')
-    for (const ss of ['2025', '2026']) for (let w = 1; w <= 18; w++) localStorage.setItem(`ff:reveal:${id.leagueId}:${ss}:${w}`, '1')
-  }, identity())
   await ctx.addInitScript(observer)
   await install(ctx)
-  return { ctx, phone }
+  return ctx
 }
 
 const throttle = async (page, phone) => {
@@ -163,15 +152,15 @@ const flows = async (p, route) => {
 }
 
 ;(async () => {
-  const b = await chromium.launch()
+  const b = await launch()
   const results = []
   const pages = WIDTHS.flatMap((width) => ROUTES.filter((r) => !ONLY || ONLY.includes(r)).map((route) => ({ width, route })))
   await pool(pages, () => async (page, log) => {
     if (!page) return
     const { width, route } = page
-    const { ctx, phone } = await context(b, width)
+    const ctx = await watched(b, width)
     const p = await ctx.newPage()
-    await throttle(p, phone)
+    await throttle(p, width < 768)
     const t0 = Date.now()
     let err = null
     try {

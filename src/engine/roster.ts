@@ -1,3 +1,4 @@
+import { slotName, startingSlots } from './lineup'
 import type { TeamInfo } from './analysis'
 
 export type RosterRow = {
@@ -11,8 +12,6 @@ export type RosterRow = {
   empty?: boolean
 }
 
-const NON_START = new Set(['BN', 'IR', 'TAXI'])
-
 /** Sleeper marks an empty starting slot '0'. */
 const isPlayer = (id: string | null | undefined): id is string => !!id && id !== '0'
 
@@ -21,9 +20,9 @@ export const rosterRows = (team: TeamInfo, rosterPositions: string[] | undefined
   // Index slots on the unfiltered list: an empty slot ('0') still holds its place.
   const slotted = team.roster.starters ?? []
   const starterSet = new Set(slotted.filter(isPlayer))
-  const slotNames = (rosterPositions ?? []).filter((p) => !NON_START.has(p))
+  const slots = startingSlots(rosterPositions ?? [])
   const out: Omit<RosterRow, 'n'>[] = slotted.map((id, i) => {
-    const slot = (slotNames[i] ?? 'ST').replace('SUPER_FLEX', 'SF')
+    const slot = slotName(slots[i]?.name ?? 'ST')
     return isPlayer(id) ? { id, slot, starter: true } : { id: `empty-${i}`, slot, starter: true, empty: true }
   })
   const reserve = new Set(team.roster.reserve ?? [])

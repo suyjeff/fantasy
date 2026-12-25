@@ -2,42 +2,9 @@
 import { describe, expect, it, vi } from 'vitest'
 import { limited } from '../../workers/grades/src/common'
 import worker from '../../workers/grades/src/index'
-import { appUrl, checkPng, MAX_PNG, newId, parseMeta, TTL_SECONDS } from '../../workers/grades/src/share'
-
-// A fake of the one KV namespace, keeping what was put and how long it was told to live.
-const fakeKV = () => {
-  const store = new Map<string, { value: string | ArrayBuffer; ttl?: number }>()
-  return {
-    store,
-    async get(key: string, type?: string) {
-      const hit = store.get(key)
-      if (!hit) return null
-      if (type === 'json') return JSON.parse(hit.value as string)
-      return hit.value
-    },
-    async put(key: string, value: string | ArrayBuffer, opts?: { expirationTtl?: number }) {
-      store.set(key, { value, ttl: opts?.expirationTtl })
-    },
-    async list() {
-      return { keys: [], list_complete: true }
-    },
-    async delete() {},
-  }
-}
-
-/** The bytes of a PNG with the preview card's header and trailer; the pixels are not needed to be checked. */
-const png = (w = 1200, h = 630, pad = 0) => {
-  const out = new Uint8Array(8 + 25 + pad + 12)
-  out.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a], 0)
-  const dv = new DataView(out.buffer)
-  dv.setUint32(8, 13)
-  out.set([0x49, 0x48, 0x44, 0x52], 12)
-  dv.setUint32(16, w)
-  dv.setUint32(20, h)
-  out.set([0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82], out.length - 12)
-  return out
-}
-const b64 = (b: Uint8Array) => Buffer.from(b).toString('base64')
+import { appUrl } from '../../workers/grades/src/links'
+import { checkPng, MAX_PNG, newId, parseMeta, TTL_SECONDS } from '../../workers/grades/src/share'
+import { b64, fakeKV, get, png, postTo } from './workerFakes'
 
 const meta = (over: Record<string, unknown> = {}) => ({
   league: 'NYC Fantasy Football',
@@ -54,24 +21,11 @@ const meta = (over: Record<string, unknown> = {}) => ({
   ...over,
 })
 
-let n = 0
-const post = (env: { GRADES: ReturnType<typeof fakeKV> }, body: unknown, init: { origin?: string | null; ip?: string; headers?: Record<string, string> } = {}) => {
-  const text = typeof body === 'string' ? body : JSON.stringify(body)
-  return worker.fetch(
-    new Request('https://ff-grades.example.workers.dev/share', {
-      method: 'POST',
-      // A length is required up front, as the worker reads nothing without one.
-      headers: { 'content-type': 'application/json', 'content-length': String(new TextEncoder().encode(text).length), origin: init.origin === undefined ? 'https://ff.sujeff.com' : (init.origin ?? ''), 'cf-connecting-ip': init.ip ?? `10.0.0.${++n}`, ...(init.headers ?? {}) },
-      body: text,
-    }),
-    env as never,
-  )
-}
-const get = (env: { GRADES: ReturnType<typeof fakeKV> }, path: string, ua = 'Mozilla/5.0 (iPhone) Safari') => worker.fetch(new Request(`https://ff-grades.example.workers.dev${path}`, { headers: { 'user-agent': ua } }), env as never)
+const post = postTo('/share')
 
 describe('checkPng', () => {
   it('takes a PNG of the card size and nothing else', () => {
-    expect(checkPng(png())).toEqual({ w: 1200, h: 630 })
+    expect(checkPng(png())).toBeNull()
     expect(checkPng(png(1200, 600))).toBe('wrong size')
     expect(checkPng(png(630, 1200))).toBe('wrong size')
     const jpg = png()

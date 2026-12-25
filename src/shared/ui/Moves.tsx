@@ -1,4 +1,5 @@
-import React, { useMemo, useRef } from 'react'
+import { useMemo, useRef } from 'react'
+import { slotName } from '@/engine/lineup'
 import { findMoves, type Move } from '@/engine/moves'
 import { useFantasy } from '@/shared/store/fantasy'
 import { providerName } from '@/data/useLeagueData'
@@ -131,7 +132,7 @@ const Sentence = ({ m }: { m: Move }) => {
               , drop <Who id={m.outId} />
             </>
           )}
-          {m.slot && <span className="text-ff-muted">: starts at {m.slot.replace('SUPER_FLEX', 'SF')}</span>}
+          {m.slot && <span className="text-ff-muted">: starts at {slotName(m.slot)}</span>}
         </>
       )
     case 'role':
@@ -191,7 +192,7 @@ export const MoveList = ({ moves, compact }: { moves: Move[]; compact?: boolean 
   const list = useRef<HTMLOListElement>(null)
   useHitSpread(list)
   return (
-  <ol ref={list} className="divide-y divide-ff-line/70">
+  <ol ref={list} className="rule-y rule-ff-line/70">
     {moves.map((m) => (
       <li key={m.key} className={cx('grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 px-3 [[data-sheet]_&]:px-4', compact ? 'py-2 text-12' : 'py-2.5 text-13')}>
         <p className="min-w-0 leading-[1.45] text-ff-text2">

@@ -1,4 +1,3 @@
-import React from 'react'
 import { appliesTo } from '@/engine/adjust'
 import { useFantasy } from '@/shared/store/fantasy'
 import { Segmented, cx, fmt, signedPct } from '@/shared/ds'
@@ -34,7 +33,7 @@ const AdjustControl = ({ id, className }: { id: string; className?: string }) =>
   const cur = adjust.all[id]
   const pct = cur?.pct ?? 0
   const scope = cur?.scope ?? 'week'
-  // Sleeper's projection for the week, which carries the nudge already: undo it to show what it started from.
+  // The projection for the week, which carries the nudge already: undo it to show what it started from.
   const now = data.projectionsByWeek[week]?.[id] ?? data.horizon.find((h) => h.week === week)?.pts[id] ?? 0
   const before = cur && appliesTo(cur, week) && 1 + cur.pct > 0 ? now / (1 + cur.pct) : now
   return (

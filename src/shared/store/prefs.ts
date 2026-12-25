@@ -5,6 +5,7 @@ import { DEFAULT_HORIZON_MODE, DEFAULT_PLAYOFF_WEIGHT, LOAD_PREFS, type HorizonM
 import { DEFAULT_MODEL, type ModelConfig } from '@/engine/war'
 import { DEFAULT_THEME, themeById, type Scheme } from '@/shared/lib/themes'
 import type { Density } from '@/shared/ui/ThemePicker'
+import { readJson } from '@/shared/lib/storage'
 
 export const PREFS_KEY = 'ff:prefs'
 
@@ -66,16 +67,10 @@ export const loadPrefs = (): Prefs => {
     haptics: true,
     sound: true,
   }
-  try {
-    const raw = window.localStorage.getItem(PREFS_KEY)
-    if (!raw) return base
-    // `tabs` was the phone tab bar's pages, since retired (every page is in the drawer): dropped, so the next save forgets it.
-    const { tabs: _tabs, ...p } = JSON.parse(raw) as Partial<Prefs> & { tabs?: unknown }
-    // Prefs saved before onboarding existed carry a username but no flag: they get the (pre-filled) form once.
-    const known = p.provider === 'espn' ? !!p.espnLeagueId : !!p.username
-    // A saved theme that has since been retired (gray, neutral, stone) falls back to the default.
-    return { ...base, ...p, theme: themeById(p.theme).id, tradeView: readTradeView(p.tradeView), bracketView: readBracketView(p.bracketView), haptics: p.haptics !== false, sound: p.sound !== false, onboarded: p.onboarded === true && known, model: { ...DEFAULT_MODEL, ...(p.model ?? {}) }, weights: { ...DEFAULT_POWER_WEIGHTS, ...(p.weights ?? {}) } }
-  } catch {
-    return base
-  }
+  const p = readJson<Partial<Prefs> | null>(PREFS_KEY, null)
+  if (!p) return base
+  // Prefs saved before onboarding existed carry a username but no flag: they get the (pre-filled) form once.
+  const known = p.provider === 'espn' ? !!p.espnLeagueId : !!p.username
+  // A saved theme that has since been retired (gray, neutral, stone) falls back to the default.
+  return { ...base, ...p, theme: themeById(p.theme).id, tradeView: readTradeView(p.tradeView), bracketView: readBracketView(p.bracketView), haptics: p.haptics !== false, sound: p.sound !== false, onboarded: p.onboarded === true && known, model: { ...DEFAULT_MODEL, ...(p.model ?? {}) }, weights: { ...DEFAULT_POWER_WEIGHTS, ...(p.weights ?? {}) } }
 }

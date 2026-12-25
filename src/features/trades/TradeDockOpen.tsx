@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, type ReactNode } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, type ReactNode } from 'react'
 import { dealActive, dealSummary } from '@/engine/deal'
 import * as dock from './lib/dock'
 import { MAX_TRADES, type DockStep, type DockTrade } from './lib/dock'
 import { feedback } from '@/shared/lib/feedback'
-import { HapticSwitch, useModal, CLOSE, Glyph, byKeyboard, cx, motionMs, useMedia } from '@/shared/ds'
+import { teamName } from '@/shared/lib/names'
+import { HapticSwitch, useModal, CLOSE, Glyph, byKeyboard, cx, motionMs, useMedia, useEnter } from '@/shared/ds'
 import { useFantasy } from '@/shared/store/fantasy'
 import { belowViewport } from '@/shared/ds/deviceFit'
 import SwipeSheet, { type SwipeSheetHandle } from '@/shared/ds/SwipeSheet'
@@ -14,9 +15,8 @@ import { ShareTradeButton } from '@/features/share/TradeShareButton'
 import { useAsgmContext } from '@/features/assistant/AsgmProvider'
 import type { HostProps } from './TradeDock'
 
-// The trade open in the dock (src/features/trades/TradeDock): the builder in a sheet from the bottom on a phone, a large dialog
-// on a wide screen. Apart from the dock, so the builder loads when a trade is opened (or in idle time before), not
-// with the page.
+// The trade open in the dock: the builder in a sheet on a phone, a large dialog on a wide screen. Apart from TradeDock,
+// so the builder does not load with the page.
 
 type OpenProps = HostProps & { trade: DockTrade }
 
@@ -24,7 +24,7 @@ type OpenProps = HostProps & { trade: DockTrade }
 const Body = ({ state, set, api, trade, layout, titleId, onMinimize, onClose }: OpenProps & { layout: 'steps' | 'split'; titleId: string; onMinimize: () => void; onClose: () => void }) => {
   const { analysis } = useFantasy('analysis')
   const me = analysis.myRosterId!
-  const name = (t: number) => analysis.teamById[t]?.name ?? `#${t}`
+  const name = teamName(analysis)
   const id = trade.id
   const update: DealUpdate = useCallback((fn) => set((s) => dock.editTrade(s, id, fn)), [set, id])
   const setStep = useCallback((step: DockStep) => set((s) => dock.setTradeStep(s, id, step)), [set, id])
@@ -91,8 +91,8 @@ const Body = ({ state, set, api, trade, layout, titleId, onMinimize, onClose }: 
 }
 
 /**
- * Where the undo strip sits: it opens by its height and folds away the same way (ff-reveal-y, 160ms), so the builder
- * under it moves instead of jumping 44px. While it folds it keeps showing the notice it had, and leaves the tab order.
+ * Where the undo strip sits, opening and folding by its height (ff-reveal-y) so the builder under it moves instead of
+ * jumping. While it folds it keeps showing the notice it had, out of the tab order.
  */
 const NoticeSlot = ({ children }: { children: ReactNode }) => {
   const last = useRef<ReactNode>(null)
@@ -174,32 +174,21 @@ const DesktopDialog = (props: OpenProps) => {
   const root = useRef<HTMLDivElement>(null)
   const panel = useRef<HTMLDivElement>(null)
   const timer = useRef<number | undefined>(undefined)
-  // In like the other panels: a transition from the hidden state the first paint commits, at once from the keyboard.
-  useLayoutEffect(() => {
-    const el = root.current
-    if (!el) return
-    const instant = byKeyboard()
-    if (instant) el.setAttribute('data-instant', '')
-    void el.offsetWidth
-    el.setAttribute('data-open', '')
-    if (!instant) return
-    void el.offsetWidth
-    el.removeAttribute('data-instant')
-  }, [])
+  useEnter(root)
   const leave = (why: 'min' | 'close') => {
     const el = root.current
     if (!el || byKeyboard()) return why === 'min' ? api.minimize() : api.close()
-    if (el.dataset.leaving) return
+    if (el.dataset.closing) return
     el.removeAttribute('data-open')
-    el.dataset.leaving = why
+    el.dataset.closing = why
     timer.current = window.setTimeout(() => (why === 'min' ? api.minimize() : api.close()), motionMs('reveal'))
   }
   useEffect(() => () => window.clearTimeout(timer.current), [])
   useModal(panel, () => leave('min'))
   const titleId = useId()
   return (
-    <div ref={root} className="tb-dialog-root fixed inset-0 z-45 flex items-center justify-center p-4 lg:p-6" role="presentation">
-      <div className="tb-scrim absolute inset-0 bg-black/45" onClick={() => leave('min')} />
+    <div ref={root} className="ff-dialog-root fixed inset-0 z-45 flex items-center justify-center p-4 lg:p-6" role="presentation">
+      <div className="ff-scrim absolute inset-0 bg-black/45" onClick={() => leave('min')} />
       <div
         ref={panel}
         role="dialog"
@@ -207,7 +196,7 @@ const DesktopDialog = (props: OpenProps) => {
         aria-labelledby={titleId}
         tabIndex={-1}
         className={cx(
-          'tb-dialog relative flex max-h-[900px] size-full flex-col border border-ff-line2 bg-ff-panel shadow-[0_24px_80px_-12px_rgba(0,0,0,0.5)] outline-hidden',
+          'ff-dialog relative flex max-h-[900px] size-full flex-col border border-ff-line2 bg-ff-panel shadow-[0_24px_80px_-12px_rgba(0,0,0,0.5)] outline-hidden',
           wide ? 'max-w-[1240px]' : 'max-w-[680px]',
         )}
       >

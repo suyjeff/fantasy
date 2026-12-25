@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { bestFreeAgent, freeAgentsByPos } from '../moves'
+import type { Analysis } from '../analysis'
+import { startingSlots } from '../lineup'
+import { bestFreeAgent, findMoves, freeAgentsByPos } from '../moves'
+import type { LeagueData } from '@/data/useLeagueData'
 import type { PlayerMap } from '@/data/types'
 
 const players = {
@@ -24,5 +27,28 @@ describe('free agents for a slot', () => {
     const taken = { c: 2 }
     expect(freeAgentsByPos(players, free, pts).RB).toEqual(['c'])
     expect(freeAgentsByPos(players, taken, pts).RB).toBeUndefined()
+  })
+})
+
+describe('this week’s lineup moves', () => {
+  // Starters in slot order, each player's position and projection, and the starts they call for.
+  const starts = (positions: string[], starters: string[], roster: Record<string, [string, number]>) => {
+    const pool = Object.fromEntries(Object.entries(roster).map(([id, [pos]]) => [id, { name: id, pos, fpos: [pos] }]))
+    const pts = Object.fromEntries(Object.entries(roster).map(([id, [, p]]) => [id, p]))
+    const team = { rosterId: 1, players: Object.keys(roster), roster: { starters } }
+    const data = { players: pool, horizon: [{ week: 5, pts }], context: {} } as unknown as LeagueData
+    const analysis = { slots: startingSlots(positions), teamById: { 1: team }, rosteredBy: Object.fromEntries(team.players.map((id) => [id, 1])) } as unknown as Analysis
+    return findMoves(data, analysis, 1).map((m) => [m.inId, m.outId, m.slot, m.gain])
+  }
+
+  it('gives every starter coming in someone to replace, and counts the lineup’s real gain', () => {
+    expect(starts(['WR', 'FLEX'], ['wr2', 'rb2'], { wr1: ['WR', 20], rb1: ['RB', 15], wr2: ['WR', 5], rb2: ['RB', 2] })).toEqual([
+      ['wr1', 'wr2', 'WR', 15],
+      ['rb1', 'rb2', 'FLEX', 13],
+    ])
+  })
+
+  it('names who sits when a kept starter has to change slots', () => {
+    expect(starts(['RB', 'FLEX'], ['rb2', 'rb1'], { rb1: ['RB', 15], rb2: ['RB', 2], wr1: ['WR', 12] })).toEqual([['wr1', 'rb2', 'FLEX', 10]])
   })
 })

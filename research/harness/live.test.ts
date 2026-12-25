@@ -16,7 +16,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { join } from 'node:path'
 import { it } from 'vitest'
 import { analyze } from '../../src/engine/analysis'
-import { phi } from '../../src/engine/forecast'
+import { phi } from '../../src/shared/lib/num'
 import { buildModels } from '../../src/engine/models'
 import { DEFAULT_POWER_WEIGHTS } from '../../src/engine/power'
 import { getMatchups, getSchedule } from '../../src/data/sleeper'
@@ -55,7 +55,7 @@ const logWeek = async () => {
     const nflGames = (await getSchedule(data.league.season)).filter((g) => g.week === week)
     const started = new Set(nflGames.filter((g) => g.status && g.status !== 'pre_game').flatMap((g) => [g.home, g.away]))
     const ms = data.matchupsByWeek[week] ?? []
-    const raw = data.rawHorizon.find((h) => h.week === week)?.pts ?? {}
+    const raw = data.sleeperByWeek[week] ?? {}
     const starters = (rid: number) => (ms.find((m) => m.roster_id === rid)?.starters ?? []).filter((s) => s && s !== '0')
     const proj = (rid: number) => starters(rid).reduce((a, id) => a + (raw[id] ?? 0), 0)
     const kicked = (rid: number) => starters(rid).filter((id) => started.has(data.players[id]?.team ?? (data.players[id]?.pos === 'DEF' ? id : ''))).length

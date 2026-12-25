@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { forgetAll, readJson, readStored } from '../storage'
 
 // A localStorage with a quota, in characters (keys included), like a browser's.
 const fakeStorage = (quota: number) => {
@@ -43,5 +44,48 @@ describe('storage within its quota', () => {
     expect(mod.writeStored('ff:reveal:L:2026:7', '1')).toBe(true)
     expect(store.getItem('ff:reveal:L:2026:7')).toBe('1')
     for (let i = 0; i < store.length; i++) expect(store.key(i)).not.toMatch(/^ff:v\d+:/)
+  })
+})
+
+describe('reading', () => {
+  it('answers nothing kept, a value that does not parse and blocked storage with the fallback', () => {
+    localStorage.clear()
+    expect(readStored('ff:x')).toBeNull()
+    expect(readJson('ff:x', { a: 1 })).toEqual({ a: 1 })
+    localStorage.setItem('ff:x', '{oops')
+    expect(readJson('ff:x', [])).toEqual([])
+    localStorage.setItem('ff:x', '[2]')
+    expect(readJson('ff:x', [])).toEqual([2])
+    const blocked = vi.spyOn(window, 'localStorage', 'get').mockImplementation(() => {
+      throw new Error('blocked')
+    })
+    expect(readStored('ff:x')).toBeNull()
+    expect(readJson('ff:x', [])).toEqual([])
+    blocked.mockRestore()
+  })
+})
+
+describe('starting over', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('drops the cached data as well as the settings, and nothing that is not the app\'s', async () => {
+    localStorage.clear()
+    localStorage.setItem('ff:prefs', '1')
+    localStorage.setItem('other', '1')
+    const dbs = new Set(['ff-cache', 'ff-engine', 'ff-league', 'someone-else'])
+    vi.stubGlobal('indexedDB', {
+      databases: async () => [...dbs].map((name) => ({ name })),
+      deleteDatabase: (name: string) => {
+        const req: { onsuccess?: () => void } = {}
+        setTimeout(() => {
+          dbs.delete(name)
+          req.onsuccess?.()
+        })
+        return req
+      },
+    })
+    await forgetAll()
+    expect([...dbs]).toEqual(['someone-else'])
+    expect(Object.keys(localStorage)).toEqual(['other'])
   })
 })

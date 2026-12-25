@@ -1,9 +1,10 @@
 // The bracket's sheets: one game (both sides' projection, odds and likely lineups, or how it ended), and a round's
 // recap in the reveal's look, to share.
 
-import React, { useMemo, useState } from 'react'
-import { bowlName, isUpset, type BGame, type Bracket } from '@/engine/bracket'
-import { optimalLineup } from '@/engine/lineup'
+import { useMemo, useState } from 'react'
+import { bowlName, isUpset, resultOf, type BGame, type Bracket } from '@/engine/bracket'
+import { bestLineup, slotName } from '@/engine/lineup'
+import { projectionsFor } from '@/engine/slate'
 import { useFantasy } from '@/shared/store/fantasy'
 import PlayerName from '@/shared/ui/PlayerName'
 import {
@@ -35,7 +36,7 @@ const findGame = (p: Playoffs, side: 'winners' | 'losers', id: number) => {
   return { b, g, o: side === 'winners' ? p.odds : p.bowl }
 }
 
-/** A team's lineup for a week: the starters it played once the week is in, else its best by Sleeper's projection. */
+/** A team's lineup for a week: the starters it played once the week is in, else its best by projection. */
 const useLineup = (team: number | null, week: number | undefined, played: boolean) => {
   const { data, analysis } = useFantasy('data', 'analysis')
   return useMemo(() => {
@@ -44,14 +45,10 @@ const useLineup = (team: number | null, week: number | undefined, played: boolea
       const m = data.matchupsByWeek[week]?.find((x) => x.roster_id === team)
       if (m?.starters?.length) return m.starters.map((id, i) => ({ id: id && id !== '0' ? id : null, pts: m.starters_points?.[i] ?? m.players_points?.[id] ?? 0 }))
     }
-    const proj = data.projectionsByWeek[week] ?? data.horizon.find((h) => h.week === week)?.pts ?? {}
+    const proj = projectionsFor(data, week)
     const t = analysis.teamById[team]
     if (!t) return null
-    const lu = optimalLineup(
-      analysis.slots,
-      t.players.map((id) => ({ id, fpos: data.players[id]?.fpos ?? [], pts: proj[id] ?? 0 })),
-    )
-    return lu.assignments.map((a) => ({ id: a?.id ?? null, pts: a?.pts ?? 0 }))
+    return bestLineup(analysis.slots, t.players, data.players, (id) => proj[id] ?? 0).assignments.map((a) => ({ id: a?.id ?? null, pts: a?.pts ?? 0 }))
   }, [team, week, played, data, analysis])
 }
 
@@ -97,7 +94,7 @@ const Lineups = ({ g, week }: { g: BGame; week: number }) => {
           return (
             <tr key={i}>
               <td className="overflow-hidden border-b border-ff-line/60 py-1.5 pe-2">{cell(a, false, b?.pts)}</td>
-              <td className="border-b border-ff-line/60 px-1 text-center font-mono text-9.5 uppercase text-ff-muted">{slot.name.replace('SUPER_FLEX', 'SF').replace('REC_FLEX', 'RF')}</td>
+              <td className="border-b border-ff-line/60 px-1 text-center font-mono text-9.5 uppercase text-ff-muted">{slotName(slot.name).replace('REC_FLEX', 'RF')}</td>
               <td className="overflow-hidden border-b border-ff-line/60 py-1.5 ps-2">{cell(b, true, a?.pts)}</td>
             </tr>
           )
@@ -225,7 +222,8 @@ export const BracketGameSheet = ({ side, id }: { side: 'winners' | 'losers'; id:
 export const RoundRecapSheet = ({ round }: { round: number }) => {
   const p = usePlayoffs()
   const { analysis, data } = useFantasy('analysis', 'data')
-  const [busy, setBusy] = useState<string | null>(null)
+  const [working, setWorking] = useState(false)
+  const [said, setSaid] = useState<string | null>(null)
   const b = p.winners
   const rd = b?.rounds[round]
   if (!b || !rd)
@@ -242,10 +240,12 @@ export const RoundRecapSheet = ({ round }: { round: number }) => {
     .sort((x, y) => (p.title(y) ?? 0) - (p.title(x) ?? 0))
   const name = (t: number | null) => (t != null ? (analysis.teamById[t]?.name ?? '?') : '?')
   const share = async () => {
-    setBusy('Making the picture')
-    const r = await shareRecap({ league: data.league.name, season: data.league.season, round: rd.name, weeks: rd.weeks, games: main, me, team: (t) => analysis.teamById[t], left: left.map((t) => ({ t, p: p.title(t) ?? 0 })), champion: b.champion, bracket: b })
-    setBusy(r === 'shared' || r === 'cancelled' ? null : r === 'downloaded' ? 'Saved' : 'Opened')
-    if (r !== 'shared' && r !== 'cancelled') window.setTimeout(() => setBusy(null), 2500)
+    setWorking(true)
+    const r = await shareRecap({ league: data.league.name, season: data.league.season, round: rd.name, weeks: rd.weeks, games: main, me, team: (t) => analysis.teamById[t], left: left.map((t) => ({ t, p: p.title(t) ?? 0 })), champion: b.champion })
+    setWorking(false)
+    if (r === 'shared' || r === 'cancelled') return
+    setSaid(r === 'downloaded' ? 'Saved' : r === 'opened' ? 'Opened' : 'Couldn’t save')
+    window.setTimeout(() => setSaid(null), 2500)
   }
   return (
     <SheetContent>
@@ -272,7 +272,7 @@ export const RoundRecapSheet = ({ round }: { round: number }) => {
         </div>
         {b.champion == null && left.length > 0 && (
           <SheetSection title="Teams left" aside="title">
-            <ul className="-my-1 divide-y divide-ff-line/60">
+            <ul className="-my-1 rule-y rule-ff-line/60">
               {left.map((t) => (
                 <li key={t} className="flex items-center gap-2 py-1.5 text-12.5">
                   <span className="num w-5 text-end text-10 text-ff-muted">{b.seeds[t]}</span>
@@ -286,8 +286,8 @@ export const RoundRecapSheet = ({ round }: { round: number }) => {
         )}
       </SheetBody>
       <SheetFooter className="flex items-center gap-2">
-        <Button variant="soft" onClick={share} disabled={!!busy && busy !== 'Saved' && busy !== 'Opened'}>
-          {busy ?? 'Share'}
+        <Button variant="soft" onClick={share} disabled={working}>
+          {working ? 'Making the picture' : (said ?? 'Share')}
         </Button>
       </SheetFooter>
     </SheetContent>
@@ -296,31 +296,25 @@ export const RoundRecapSheet = ({ round }: { round: number }) => {
 
 const RecapGame = ({ g, b, me, delay }: { g: BGame; b: Bracket; me: number | null; delay: number }) => {
   const { analysis } = useFantasy('analysis')
-  const w = g.winner!
-  const l = g.loser!
-  const pw = w === g.a.team ? g.pa : g.pb
-  const pl = w === g.a.team ? g.pb : g.pa
-  const sw = w === g.a.team ? g.a.seed : g.b.seed
-  const sl = w === g.a.team ? g.b.seed : g.a.seed
-  const upset = isUpset(g)
-  const row = (t: number, seed: number | null, pts: number | null, won: boolean) => (
+  const { won, lost } = resultOf(g)
+  const row = ({ team, seed, pts }: typeof lost, won: boolean) => (
     <div className={cx('flex h-8 items-center gap-2 px-2.5 text-13', !won && 'text-ff-muted')}>
       <span className="num w-5 shrink-0 text-end text-10 text-ff-muted">{seed ?? ''}</span>
       <span className={cx(!won && 'opacity-55 grayscale-[0.6]')}>
-        <Avatar src={analysis.teamById[t]?.avatar ?? null} name={analysis.teamById[t]?.name ?? '?'} size={20} />
+        <Avatar src={analysis.teamById[team!]?.avatar ?? null} name={analysis.teamById[team!]?.name ?? '?'} size={20} />
       </span>
-      <span className={cx('min-w-0 flex-1 truncate', won && 'font-medium text-ff-text', t === me && 'text-ff-accent')}>{analysis.teamById[t]?.name}</span>
+      <span className={cx('min-w-0 flex-1 truncate', won && 'font-medium text-ff-text', team === me && 'text-ff-accent')}>{analysis.teamById[team!]?.name}</span>
       <span className={cx('num shrink-0', won ? 'font-medium text-ff-text' : '')}>{fmt(pts)}</span>
     </div>
   )
   return (
     <li className={cx('ff-po-card ff-rise border bg-ff-panel/80', g.a.team === me || g.b.team === me ? 'border-ff-accent/50' : 'border-ff-line')} style={{ animationDelay: `${80 + delay * 60}ms` }}>
-      {row(w, sw, pw, true)}
+      {row(won, true)}
       <div className="mx-2.5 h-px bg-ff-line/60" />
-      {row(l, sl, pl, false)}
+      {row(lost, false)}
       <div className="flex h-5 items-center justify-between border-t border-ff-line/60 px-2.5 font-mono text-9.5 uppercase tracking-wider text-ff-muted">
-        <span>{g.place != null && g.place !== 1 ? placeName(b, g.place) : `by ${fmt(Math.abs((pw ?? 0) - (pl ?? 0)))}`}</span>
-        {upset && <span className="text-ff-warn">Upset</span>}
+        <span>{g.place != null && g.place !== 1 ? placeName(b, g.place) : `by ${fmt(Math.abs((won.pts ?? 0) - (lost.pts ?? 0)))}`}</span>
+        {isUpset(g) && <span className="text-ff-warn">Upset</span>}
       </div>
     </li>
   )

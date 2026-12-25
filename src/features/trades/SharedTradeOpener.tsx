@@ -1,20 +1,19 @@
 import { useEffect } from 'react'
 import { dealActive, type Deal } from '@/engine/deal'
-import { decodeDeal } from '@/engine/tradeShare'
+import { parseTrade } from '@/engine/tradeShare'
 import { useFantasy } from '@/shared/store/fantasy'
 import { useTradeDock } from './TradeDock'
 
 /**
- * A shared trade link, once its league is on screen (useDeepLink): the deal goes into the builder, at its review, for
- * whoever opened it. Players who have moved since are left out, with a note; a visitor with no team here, or a link
- * that is not a deal, gets a plain note instead.
+ * A shared trade link, once its league is on screen (useDeepLink): the deal opens in the builder without the players
+ * who have moved since. A note says who was left out, or why it could not open.
  */
 const SharedTradeOpener = ({ trade, finish }: { trade: string | null; finish: (note?: string) => void }) => {
   const { analysis } = useFantasy('analysis')
   const dock = useTradeDock()
   useEffect(() => {
     if (!trade) return
-    const deal = decodeDeal(trade)
+    const deal = parseTrade(trade)
     if (!deal) return finish('That trade link is incomplete, so it can’t open. Ask whoever sent it for a new one.')
     if (!dock) return finish('This account has no team in that league, so the trade can’t open in the builder. Use “Switch user” (or “Switch league or team” for ESPN) in Settings to open it as a member.')
     if (deal.teams.some((t) => !analysis.teamById[t])) return finish('A team in that trade has left the league, so it can’t open. Ask whoever sent it for a new one.')

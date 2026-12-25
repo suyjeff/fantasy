@@ -82,8 +82,8 @@ export const TOUR: TourStep[] = [
   {
     key: 'monke',
     title: MONKE.name,
-    what: 'The model behind every number: how the numbers are made, and how well they have held up.',
-    can: ['See how the pieces connect', 'Check its forecasts against real results'],
+    what: 'The model behind every number: what it reads, and what feeds what.',
+    can: ['See how the pieces connect', 'See how each manager trades'],
   },
   {
     key: 'model',

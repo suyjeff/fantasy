@@ -1,6 +1,6 @@
 // The page's model build (the analysis, the history-based models and the season simulation) as one pure step, and the
-// two halves of sending it between threads. src/engine/engine.worker.ts runs `build` off the main thread; src/engine/engineClient
-// sends the league in and takes the result back; a page without workers runs `build` itself.
+// two halves of sending it between threads. src/engine/engine.worker.ts runs it off the main thread; src/engine/engineClient
+// sends the league in and takes the result back; a page without workers runs it itself.
 //
 // What crosses the boundary is plain data. Two things in a build are not:
 //   - References into the league. The build points back into the data it was given (each team's roster, the players
@@ -14,28 +14,22 @@ import { analyze, type Analysis } from './analysis'
 import { forecastMean, persistMean } from './forecast'
 import { buildHistory, buildModels, type HistoryModels, type Models } from './models'
 import { DEFAULT_POWER_WEIGHTS } from './power'
+import { keepStrength, type StrengthRead } from './strength'
 import type { LeagueData } from '@/data/useLeagueData'
 import type { ModelConfig } from './war'
 
 /** What the page reads from a build: the analysis (before power weights), the history-based models and the rest. */
-export type Built = { core: Analysis; history: HistoryModels; models: Models }
-
-/**
- * The build exactly as the page has always made it: your nudges laid on the league, the analysis of the league as
- * loaded (for the history, which reads results alone) and of the nudged one, then the models.
- */
-export const build = (loaded: LeagueData, live: Adjustments, model: ModelConfig): Built & { data: LeagueData; coreLoaded: Analysis } => {
-  const data = applyAdjustments(loaded, live)
-  const coreLoaded = analyze(loaded, model, DEFAULT_POWER_WEIGHTS)
-  const core = data === loaded ? coreLoaded : analyze(data, model, DEFAULT_POWER_WEIGHTS)
-  const history = buildHistory(loaded, coreLoaded)
-  const models = buildModels(data, core, history)
-  return { data, coreLoaded, core, history, models }
+export type Built = {
+  core: Analysis
+  history: HistoryModels
+  models: Models
+  /** Roster strength going into the last settled week, when the worker made the build (src/engine/strength). */
+  strength?: StrengthRead | null
 }
 
 /**
- * A build kept between runs, for a worker: the league stays put, and a run that changes only your nudges reuses the
- * analysis and history of the league as loaded (as the page's memos do).
+ * The build: your nudges laid on the league, the analysis of the league as loaded (for the history, which reads results
+ * alone) and of the nudged one, then the models. A run that changes only your nudges reuses the first and the history.
  */
 export const createBuilder = () => {
   let held: { loaded: LeagueData; model: string; coreLoaded: Analysis; history: HistoryModels } | null = null
@@ -152,5 +146,6 @@ export const unpack = (packed: Packed, data: LeagueData): Built => {
     f.mean = forecastMean(f.byId)
     f.simInput.mean = persistMean(f.mean, f.simInput.teams)
   }
+  if (built.strength) keepStrength(built.core.teams, built.strength)
   return built
 }

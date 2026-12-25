@@ -70,17 +70,10 @@ export const useModal = (panel: React.RefObject<HTMLElement | null>, onEscape: (
 }
 
 /**
- * How a panel arrives and leaves, shared by the sheets and the settings dialog. Wide screens: the entrance is a
- * transition from the hidden state the first paint commits to `data-open` on `root`, so closing before it has
- * arrived turns it around from where it is. `close` swaps `data-open` for `data-closing`, waits out the exit (the
- * `exit` duration token, which the CSS uses too), then reports back; the panel stops taking clicks as it goes.
- * Phones: the swipe sheet slides away, then reports back. `stay` cancels a close in progress (something opened while
- * it was leaving: stay, turn around, and show that). Opened or closed from the keyboard, it appears and goes at once.
+ * How a panel arrives on a wide screen: a transition from the hidden state the first paint commits to `data-open` on
+ * `root`, so closing before it has arrived turns it around from where it is. From the keyboard it appears at once.
  */
-export const useLeave = (root: React.RefObject<HTMLElement | null>, onClose: () => void, exit: 'reveal' | 'panel', phone: boolean, swipe: React.RefObject<SwipeSheetHandle | null>) => {
-  const leaving = useRef<number | null>(null)
-  const done = useRef(onClose)
-  done.current = onClose
+export const useEnter = (root: React.RefObject<HTMLElement | null>, phone = false) =>
   useLayoutEffect(() => {
     const el = root.current
     if (phone || !el) return
@@ -93,6 +86,19 @@ export const useLeave = (root: React.RefObject<HTMLElement | null>, onClose: () 
     void el.offsetWidth
     el.removeAttribute('data-instant')
   }, [phone]) // eslint-disable-line react-hooks/exhaustive-deps
+
+/**
+ * How a panel arrives (useEnter) and leaves, shared by the sheets and the settings dialog. Wide screens: `close`
+ * swaps `data-open` for `data-closing`, waits out the exit (the `exit` duration token, which the CSS uses too), then
+ * reports back; the panel stops taking clicks as it goes.
+ * Phones: the swipe sheet slides away, then reports back. `stay` cancels a close in progress (something opened while
+ * it was leaving: stay, turn around, and show that). Closed from the keyboard, it goes at once.
+ */
+export const useLeave = (root: React.RefObject<HTMLElement | null>, onClose: () => void, exit: 'reveal' | 'panel', phone: boolean, swipe: React.RefObject<SwipeSheetHandle | null>) => {
+  const leaving = useRef<number | null>(null)
+  const done = useRef(onClose)
+  done.current = onClose
+  useEnter(root, phone)
   useEffect(() => () => window.clearTimeout(leaving.current ?? undefined), [])
   const close = () => {
     if (phone) return swipe.current ? swipe.current.dismiss() : onClose()
@@ -233,7 +239,7 @@ export const SheetSection = ({ title, children, aside, flush }: { title: string;
  */
 /** `dismiss` takes the sheet away at once, with no exit: for an action that puts another panel in its place (the trade
  *  builder), so the two never overlap and focus goes back to the sheet's opener before the new panel takes it. */
-export type SheetNav = { close: () => void; dismiss?: () => void; back?: () => void; backLabel?: string; phone: boolean; step?: 'open' | 'push' | 'back' }
+type SheetNav = { close: () => void; dismiss?: () => void; back?: () => void; backLabel?: string; phone: boolean; step?: 'open' | 'push' | 'back' }
 export const SheetNavContext = createContext<SheetNav>({ close: () => {}, phone: false })
 export const useSheet = () => useContext(SheetNavContext)
 

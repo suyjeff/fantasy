@@ -40,7 +40,6 @@ const faab: Faab = {
   rate: 10,
   rateN: 0,
   weeksLeft: 8,
-  regularWeeks: 14,
 }
 
 describe('readDeal', () => {

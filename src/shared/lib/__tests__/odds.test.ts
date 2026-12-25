@@ -1,15 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import { odds, pct, simOdds } from '@/shared/ds'
-import { chance, share } from '../format'
-import { clinchStatus, divisionsOf, seedOrder, simulateSeason } from '@/engine/forecast'
+import { clinchStatus, divisionsOf, seedOrder } from '@/engine/forecast'
+import { simulateSeason } from '@/engine/seasonBank'
 
 describe('percent display', () => {
   it('is always a whole number', () => {
     expect(pct(0.4567)).toBe('46%')
     expect(pct(0.0784)).toBe('8%')
     expect(odds(0.0784)).toBe('8%')
-    expect(chance(0.0784)).toBe('8%')
-    expect(share(0.4567)).toBe('46%')
   })
   it('never rounds a share to a certainty', () => {
     expect(pct(0.996)).toBe('>99%')
@@ -22,9 +20,6 @@ describe('percent display', () => {
     expect(odds(1)).toBe('>99%')
     expect(odds(0.999)).toBe('>99%')
     expect(odds(0)).toBe('<1%')
-    expect(chance(1)).toBe('>99%')
-    expect(chance(0)).toBe('<1%')
-    expect(chance(0.5, 'in')).toBe('100%')
     expect(odds(0.999, 'in')).toBe('100%')
     expect(odds(0.001, 'out')).toBe('0%')
     expect(simOdds({ playoffs: 1, bye: 0.8, final: 0.5, title: 0.3, clinch: null }, 'playoffs')).toBe('>99%')

@@ -2,16 +2,14 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import * as cmp from './lib/compare'
 import { MAX_COMPARE, type CompareItem, type CompareSet } from './lib/compare'
 import { dealActive, type Deal } from '@/engine/deal'
-import { writeStored } from '@/shared/lib/storage'
+import { writeStored, readStored } from '@/shared/lib/storage'
 import { useFantasy } from '@/shared/store/fantasy'
-import { AddIcon, CTL_H, CTL_SQ, cx, type ControlSize, HapticSwitch } from '@/shared/ds'
+import { AddIcon, CHECK, CTL_H, CTL_SQ, cx, type ControlSize, HapticSwitch } from '@/shared/ds'
 import { feedback } from '@/shared/lib/feedback'
 
-// The comparison set (src/features/trades/lib/compare), for the whole app: the Trades page's Compare tab shows it; the builder, the
-// trade cards and the minimized trades add to it. Kept per league in localStorage, as deals, so it survives a
-// reload and prices afresh on new data.
+// The comparison set (lib/compare) for the whole app, kept per league in localStorage as deals.
 
-export type CompareApi = {
+type CompareApi = {
   items: CompareSet
   full: boolean
   /** Add a deal; the item it went in as (or already was), or null when it could not go in. */
@@ -21,8 +19,8 @@ export type CompareApi = {
   replace: (id: string, deal: Deal) => void
   find: (deal: Deal) => CompareItem | null
   /**
-   * The comparison item a builder trade came from or went to (by the dock's trade id), so a trade changed after it
-   * was added can update its column rather than only add another.
+   * The item a builder trade came from or went to (by the dock's trade id), so a trade changed since can update its
+   * column rather than only add another.
    */
   link: (tradeId: string, itemId: string) => void
   linkOf: (tradeId: string) => CompareItem | null
@@ -32,19 +30,12 @@ const Ctx = createContext<CompareApi | null>(null)
 /** The comparison, or null outside a league view. */
 export const useCompare = () => useContext(Ctx)
 
-const read = (key: string): CompareSet => {
-  try {
-    return cmp.parseCompare(window.localStorage.getItem(key))
-  } catch {
-    return []
-  }
-}
+const read = (key: string): CompareSet => cmp.parseCompare(readStored(key))
 
 export const CompareProvider = ({ children }: { children: ReactNode }) => {
   const { data } = useFantasy('data')
   const key = cmp.compareKey(data.league.league_id)
-  // Read after mounting (the page is prerendered without storage), then kept in step with it.
-  const [state, setState] = useState<{ key: string; items: CompareSet } | null>(null)
+  const [state, setState] = useState(() => ({ key, items: read(key) }))
   // The latest set, ahead of the render that shows it: a change builds on the one before it in the same tick (or on
   // another tab's, not yet rendered), and says what it did rather than what the last render expected.
   const latest = useRef(state)
@@ -56,7 +47,7 @@ export const CompareProvider = ({ children }: { children: ReactNode }) => {
   useEffect(() => {
     // The dock's trade ids start again in another league; its links mean nothing there.
     links.current.clear()
-    commit({ key, items: read(key) })
+    if (latest.current.key !== key) commit({ key, items: read(key) })
   }, [key, commit])
   // Another tab changed it: take its version.
   useEffect(() => {
@@ -64,23 +55,19 @@ export const CompareProvider = ({ children }: { children: ReactNode }) => {
     window.addEventListener('storage', on)
     return () => window.removeEventListener('storage', on)
   }, [key, commit])
-  const items = state && state.key === key ? state.items : NONE
+  const items = state.key === key ? state.items : NONE
   const [said, setSaid] = useState('')
 
-  /**
-   * Change this league's set, and say what it was before and after. Never from the empty stand-in shown before this
-   * league's set is read (on mounting, or just after a league switch), which would overwrite the one saved: it is read
-   * first.
-   */
+  /** Change this league's set, saved as it changes, and say what it was before and after. */
   const change = useCallback(
     (fn: (s: CompareSet) => CompareSet) => {
-      const cur = latest.current
-      const before = cur && cur.key === key ? cur.items : read(key)
+      // The set for another league is not this one's to build on: this one's saved set would be overwritten.
+      const before = latest.current.key === key ? latest.current.items : read(key)
       const after = fn(before)
       if (after !== before) {
         writeStored(key, cmp.serializeCompare(after))
         commit({ key, items: after })
-      } else if (cur?.key !== key) commit({ key, items: before })
+      }
       return { before, after }
     },
     [key, commit],
@@ -94,7 +81,7 @@ export const CompareProvider = ({ children }: { children: ReactNode }) => {
       full: items.length >= MAX_COMPARE,
       find,
       add: (deal) => {
-        const { before, after } = change((s) => cmp.addCompare(s, deal).set)
+        const { before, after } = change((s) => cmp.addCompare(s, deal))
         const item = cmp.findDeal(after, deal)
         if (item && after !== before) setSaid(`Added to compare as trade ${letter(item)}.`)
         else if (!item && dealActive(deal) && before.length >= MAX_COMPARE) setSaid(`Compare holds ${MAX_COMPARE} trades at most. Remove one to add this.`)
@@ -134,7 +121,6 @@ export const CompareProvider = ({ children }: { children: ReactNode }) => {
 
 const NONE: CompareSet = []
 
-const CHECK = 'M3.5 7.2l2.4 2.4 4.6-5'
 const CROSS_IN = 'M5 5l4 4M9 5l-4 4'
 /** The add mark's box (`AddIcon`, 12px), holding a tick or a cross; filled, it marks the deal as in the comparison. */
 const Boxed = ({ d, fill, className }: { d: string; fill?: string; className?: string }) => (
@@ -150,8 +136,8 @@ export const SlotKey = ({ slot, className }: { slot: number; className?: string 
 )
 
 /**
- * Add a deal to the comparison, or see that it is in (and take it out). Where the deal came from the comparison and
- * has changed since (`tradeId` links it), it offers to update that column, or add the change as a column of its own.
+ * Add a deal to the comparison, or take it out. One that came from the comparison and has changed since (`tradeId`
+ * links it) can update its column, or go in as another.
  */
 export const CompareToggle = ({ deal, tradeId, className, size = 'md' }: { deal: Deal; tradeId?: string; className?: string; /** Its step on the control-height scale, to match the row it sits in. */ size?: ControlSize }) => {
   const c = useCompare()
@@ -174,9 +160,8 @@ export const CompareToggle = ({ deal, tradeId, className, size = 'md' }: { deal:
         title={`In compare as trade ${cmp.slotLetter(item.slot)}. Press to take it out.`}
         className={cx(base, 'group border-ff-pos/40 bg-ff-pos/8 text-ff-text hover:border-ff-neg/40 hover:bg-ff-neg/6')}
       >
-        {/* The same word as the button that put it in, and its box in the same place: filled in the colour of its
-            column and ticked, so toggling moves nothing. Under the pointer it is an empty box with a cross, to take
-            it out. */}
+        {/* The same word and box as the button that put it in, so toggling moves nothing: ticked in the colour of its
+            column, and a cross under the pointer. */}
         <Boxed d={CHECK} fill={`rgb(var(--ff-k${item.slot + 1}))`} className="group-hover:hidden" />
         <Boxed d={CROSS_IN} className="hidden text-ff-neg group-hover:block" />
         Compare

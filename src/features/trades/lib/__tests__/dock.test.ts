@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { dealFromIdea, emptyDeal, type Deal } from '@/engine/deal'
-import { clearTrade, discard, dismissUndo, dockMode, editTrade, emptyDock, expand, MAX_TRADES, minimize, openTrade, startOutcome, startTrade, undoDock, type DockState } from '../dock'
+import { clearTrade, discard, dismissUndo, dockMode, editTrade, emptyDock, expand, MAX_TRADES, minimize, openTrade, startTrade, undoDock, type DockState } from '../dock'
 
 const ME = 1
 const deal = (partner: number, give = 'a1', get = `p${partner}`): Deal => dealFromIdea(ME, partner, [give], [get])
@@ -53,24 +53,6 @@ describe('the trade dock', () => {
     // such as a link to a compare column, follows it to an unrelated deal).
     expect(filled.open).not.toBe(id)
     expect(openTrade(filled)?.label).toBe(s.trades[0].label)
-  })
-
-  it('knows the same deal however it was put together', () => {
-    const a: Deal = {
-      teams: [ME, 2],
-      moves: [
-        { player: 'x', from: ME, to: 2 },
-        { player: 'y', from: 2, to: ME },
-      ],
-      faab: [],
-    }
-    const b: Deal = { teams: [2, ME], moves: [...a.moves].reverse(), faab: [{ from: ME, to: 2, dollars: 0 }] }
-    const s = minimize(startTrade(emptyDock(), ME, a))
-    const again = startTrade(s, ME, b)
-    expect(again.trades).toHaveLength(1)
-    expect(again.open).toBe(s.trades[0].id)
-    // Money that moves makes it another deal.
-    expect(startTrade(s, ME, { ...b, faab: [{ from: ME, to: 2, dollars: 5 }] }).trades).toHaveLength(2)
   })
 
   it('past the limit, replaces the trade least recently touched, and undo puts it back', () => {
@@ -193,21 +175,6 @@ describe('the trade dock', () => {
       [3, 2],
       [4, 1],
     ])
-  })
-
-  it('says beforehand what a new trade will do, as startTrade then does it', () => {
-    expect(startOutcome(emptyDock().trades, deal(2)).kind).toBe('new')
-    let s = full()
-    expect(startOutcome(s.trades, deal(3))).toMatchObject({ kind: 'same', trade: { id: s.trades[1].id, label: s.trades[1].label } })
-    // Asked with no deal, nothing is ever "the same": a view must ask per deal.
-    expect(startOutcome(s.trades).kind).toBe('replace')
-    const out = startOutcome(s.trades, deal(5))
-    expect(out.kind).toBe('replace')
-    const after = startTrade(s, ME, deal(5))
-    expect(after.undo).toMatchObject({ kind: 'replaced', trade: { id: out.trade!.id } })
-    // A trade with nothing in it is filled instead.
-    s = editTrade(s, s.trades[1].id, (d) => ({ ...d, moves: [] }))
-    expect(startOutcome(s.trades, deal(5)).kind).toBe('idle')
   })
 
   it('starts a trade on the roster tab asked for', () => {

@@ -2,20 +2,19 @@ import { describe, expect, it } from 'vitest'
 import { startingSlots } from '../lineup'
 import {
   applyTrade,
-  averageStarter,
   findTargets,
   findTrades,
   horizonValues,
   isWaiverFill,
   makeHorizonEval,
   makeLineupEval,
-  marketValues,
-  projectedReplacement,
+  packageGives,
   rosterCapacity,
   scoreTrade,
   teamNeeds,
   type Horizon,
 } from '../trades'
+import { averageStarter, marketValues, replacementLevel } from '../war'
 import type { PlayerMap } from '@/data/types'
 
 const P = (id: string, pos: string, fpos = [pos]): PlayerMap[string] => ({
@@ -45,7 +44,6 @@ describe('horizonValues', () => {
     // a: 30 points over 4 weeks, but only 2 of them projected above zero.
     expect(v.perWeek.a).toBeCloseTo(7.5)
     expect(v.perActive.a).toBeCloseTo(15)
-    expect(v.activeWeeks.a).toBe(2)
     // b never misses, so the two readings agree.
     expect(v.perWeek.b).toBeCloseTo(10)
     expect(v.perActive.b).toBeCloseTo(10)
@@ -55,7 +53,7 @@ describe('horizonValues', () => {
     expect(horizonValues(horizon).perWeek.a).toBeCloseTo(30 / 4)
   })
   it('survives an empty horizon', () => {
-    expect(horizonValues([])).toEqual({ perWeek: {}, perActive: {}, activeWeeks: {}, weeks: 0 })
+    expect(horizonValues([])).toEqual({ perWeek: {}, perActive: {} })
   })
 })
 
@@ -171,12 +169,12 @@ describe('replacement level and market value', () => {
   }
   it('sets the line past the last starter by the bench factor', () => {
     // 4 teams x (2 RB + 0.45 FLEX) = 9.8 starters; x1.6 -> rank 16.
-    const repl = projectedReplacement(pts, players, ROSTER_POSITIONS, 4, 0.6)
+    const repl = replacementLevel(pts, players, ROSTER_POSITIONS, 4, 0.6)
     expect(repl.RB).toBeCloseTo(15) // mean of ranks 15, 16, 17 -> 16, 15, 14
   })
   it('raises the line as the bench factor grows', () => {
-    const shallow = projectedReplacement(pts, players, ROSTER_POSITIONS, 4, 0)
-    const deep = projectedReplacement(pts, players, ROSTER_POSITIONS, 4, 1)
+    const shallow = replacementLevel(pts, players, ROSTER_POSITIONS, 4, 0)
+    const deep = replacementLevel(pts, players, ROSTER_POSITIONS, 4, 1)
     expect(shallow.RB).toBeGreaterThan(deep.RB)
   })
   it('averages the top starters for the average-starter line', () => {
@@ -236,7 +234,7 @@ const buildLeague = () => {
   A.players.forEach((id) => (rosteredBy[id] = 1))
   B.players.forEach((id) => (rosteredBy[id] = 2))
   const values = horizonValues(horizon)
-  const replacement = projectedReplacement(values.perActive, players, ROSTER_POSITIONS, 2)
+  const replacement = replacementLevel(values.perActive, players, ROSTER_POSITIONS, 2, 0.6)
   return {
     players,
     pts,
@@ -272,6 +270,13 @@ describe('teamNeeds', () => {
   it('adds the slot averages back up to the lineup total', () => {
     const sum = needs[1].slots.reduce((a, s) => a + s.pts, 0)
     expect(sum).toBeCloseTo(needs[1].lineup, 1)
+  })
+  it('counts a heavier week for more in the holes, as in the lineup', () => {
+    // One quarterback: 10 points the first week, none the second; an average starter brings 18.
+    const one = (weight: number) =>
+      teamNeeds([{ rosterId: 1, players: ['q'] }], startingSlots(['QB']), { q: P('q', 'QB') }, [{ week: 1, pts: { q: 10 } }, { week: 2, pts: {}, weight }], { QB: 18 }, ['QB'], 1)[1]
+    expect([one(1).lineup, one(1).byPos.QB]).toEqual([5, 13])
+    expect([one(3).lineup, one(3).byPos.QB]).toEqual([2.5, 15.5])
   })
   it('returns nothing rather than guessing when there is no horizon', () => {
     expect(teamNeeds([A, B], SLOTS, players, [], starters, ROSTER_POSITIONS, 2)).toEqual({})
@@ -445,13 +450,13 @@ describe('findTrades', () => {
   it('reports an empty list rather than throwing when there is nothing to project', () => {
     expect(findTrades({ ...base, horizon: [] })).toEqual([])
   })
+})
 
-  it('reports how many candidates each filter removed', () => {
-    let seen: { combinations: number; scored: number } | null = null
-    findTrades({ ...base, onFunnel: (f) => (seen = f) })
-    expect(seen).not.toBeNull()
-    expect(seen!.combinations).toBeGreaterThan(0)
-    expect(seen!.scored).toBeGreaterThan(0)
+describe('packageGives', () => {
+  it('sends your most valuable tradeable players, alone and in pairs', () => {
+    const players = Object.fromEntries(['a', 'b', 'c', 'k', 'T'].map((id) => [id, P(id, id === 'k' ? 'K' : 'WR')]))
+    const price = (id: string) => ({ a: 3, b: 9, c: 5, k: 20, T: 30 })[id] ?? 0
+    expect(packageGives(['a', 'b', 'c', 'k', 'T'], 'T', price, players)).toEqual([['b'], ['c'], ['a'], ['b', 'c'], ['b', 'a'], ['c', 'a']])
   })
 })
 

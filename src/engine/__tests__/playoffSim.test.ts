@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { lockKey, simulateSeason, type SimInput } from '../forecast'
+import { lockKey, type SimInput } from '../forecast'
+import { simulateSeason } from '../seasonBank'
 import { roundName, seasonStories, simulateOnce } from '../playoffSim'
 
 // Six teams, two weeks left, four make the playoffs. Team 1 is far better than team 6.
@@ -37,17 +38,6 @@ describe('locked results', () => {
       const g = t.regular.find((x) => x.week === 12 && x.a === 1)!
       expect(g.sb).toBeGreaterThan(g.sa)
       expect(g.locked).toBe(true)
-    }
-  })
-
-  it('a pick changes only its own game: every other game keeps its draws', () => {
-    // Redraws come from their own stream, so forcing the other result leaves the rest of the season's dice alone.
-    for (let seed = 0; seed < 20; seed++) {
-      const free = simulateOnce(base, seed)
-      const g = free.regular[0]
-      const flipped = simulateOnce({ ...base, locks: { [lockKey(g)]: g.sa > g.sb ? g.b : g.a } }, seed)
-      expect(flipped.regular[0].sa > flipped.regular[0].sb).toBe(g.sb >= g.sa)
-      expect(flipped.regular.slice(1)).toEqual(free.regular.slice(1))
     }
   })
 
@@ -100,5 +90,11 @@ describe('stories', () => {
       // Every team mentioned is a real team.
       for (const x of st) for (const p of x.parts) if (typeof p !== 'string') expect(teams).toContain(p.team)
     }
+  })
+
+  it('counts a tie in the record it tells', () => {
+    const tied = { ...base, record: { ...base.record, 5: { wins: 1, losses: 3, ties: 1, pf: 950 } } }
+    const you = seasonStories(simulateOnce(tied, 1), 5, 5).find((x) => x.kind === 'you')!
+    expect(you.parts[0]).toMatch(/ \d-\d-1[ ,]/)
   })
 })

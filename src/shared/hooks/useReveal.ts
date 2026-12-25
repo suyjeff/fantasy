@@ -8,7 +8,8 @@ import type { SleeperMatchup } from '@/data/types'
 import type { LeagueData } from '@/data/useLeagueData'
 import { revealOdds } from './revealOdds'
 import { writeStored } from '@/shared/lib/storage'
-import { playerValues, replacementLevels, rosterStrength, type ModelConfig } from '@/engine/war'
+import { strengthBefore } from '@/engine/strength'
+import type { ModelConfig } from '@/engine/war'
 
 /** What the reveal reads: the recap, and the weeks it was built from (the playoff odds rerun on them). */
 export type RevealSource = {
@@ -19,7 +20,7 @@ export type RevealSource = {
 
 /** A reveal on screen. `run` is bumped to play it again from the start; `asked` when a press opened it (a banner, the
  *  palette, Replay), not the reveal opening by itself or for a shared link. */
-export type RevealOpen = { run: number; asked?: boolean }
+type RevealOpen = { run: number; asked?: boolean }
 
 /**
  * What the reveal says aloud as its act changes: a count as the ranks start rolling, one ready as the week lands
@@ -32,43 +33,8 @@ export const revealCue = (act: string, was: string | null, asked: boolean): 'cou
 const playoffStartOf = (data: LeagueData) => Number(data.league.settings?.playoff_week_start ?? 15)
 
 /** Each player's pre-game projection for a week: the one kept for a settled week, else the live one. */
-export const weekProjections = (data: LeagueData, week: number) =>
+const weekProjections = (data: LeagueData, week: number) =>
   data.pastProjections[week] ?? (data.projectionWeek === week ? data.projections : null) ?? data.horizon.find((h) => h.week === week)?.pts ?? null
-
-/**
- * Roster strength going into a week: each roster as it was set for that week, its players valued on the weeks
- * before it, the same way the analysis values them today. Null when the player model reads another season.
- */
-const strengthGoingInto = (data: LeagueData, analysis: Analysis, model: ModelConfig, week: number) => {
-  if (data.valueSeason !== data.league.season) return null
-  const weeks = data.valueWeeks.filter((w) => w < week)
-  if (!weeks.length) return null
-  const positions = data.league.roster_positions ?? []
-  const levels = replacementLevels(data.weekPoints, weeks, data.players, positions, data.league.total_rosters || analysis.teams.length, model.benchFactor)
-  const values = playerValues(data.weekPoints, weeks, data.players, levels, analysis.sigma, model)
-  const out: Record<number, number> = {}
-  for (const t of analysis.teams) {
-    const set = data.matchupsByWeek[week]?.find((m) => m.roster_id === t.rosterId)?.players
-    out[t.rosterId] = rosterStrength(analysis.slots, set?.length ? set : t.players, data.players, values)
-  }
-  return out
-}
-
-// Strength going into a week reads only the league, the rosters and the player model, never the power weights, and
-// it is the costly part (every player valued again). Kept per league load, so a weight slider's every tick re-ranks
-// without revaluing anyone.
-const strengthCache = new WeakMap<LeagueData, Map<string, { teams: Analysis['teams']; value: Record<number, number> | null }>>()
-const strengthBefore = (data: LeagueData, analysis: Analysis, model: ModelConfig, week: number) => {
-  // By model key: a patch of the league (src/data/leagueMerge) changes nothing this reads.
-  const byKey = strengthCache.get(modelKey(data)) ?? new Map()
-  strengthCache.set(modelKey(data), byKey)
-  const key = `${week}:${model.benchFactor}:${model.halfLife}:${model.riskAversion}`
-  const hit = byKey.get(key)
-  if (hit && hit.teams === analysis.teams) return hit.value
-  const value = strengthGoingInto(data, analysis, model, week)
-  byKey.set(key, { teams: analysis.teams, value })
-  return value
-}
 
 /** The recap for a week, from the league's matchups. */
 export const recapSource = (data: LeagueData, analysis: Analysis, models: Models, prefs: { weights: PowerWeights; model: ModelConfig }, week: number): RevealSource => {
@@ -337,5 +303,3 @@ const nextGate = (games: Parameters<typeof revealGate>[0], now: number) => {
   }
   return next
 }
-
-export type RevealApi = ReturnType<typeof useReveal>

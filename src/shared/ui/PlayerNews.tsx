@@ -1,4 +1,4 @@
-import React, { useId, useMemo, useRef } from 'react'
+import { useId, useMemo, useRef } from 'react'
 import type { NewsItem } from '@/data/news'
 import { useFantasy } from '@/shared/store/fantasy'
 import { useClamp, ChevronIcon, SheetSection, ago, cx } from '@/shared/ds'
@@ -50,7 +50,7 @@ const PlayerNews = ({ id, max = 3, className, section }: { id: string; max?: num
   const items = useNews(ids, data.players)[id]?.slice(0, max)
   if (!items?.length) return null
   const list = (
-    <div className={cx('divide-y divide-ff-line/60', className)}>
+    <div className={cx('rule-y rule-ff-line/60', className)}>
       {items.map((it, i) => (
         <NewsBlurb key={it.id} item={it} lines={i === 0 ? 2 : 0} className={cx(i > 0 && 'pt-2.5', i < items.length - 1 && 'pb-2.5')} />
       ))}

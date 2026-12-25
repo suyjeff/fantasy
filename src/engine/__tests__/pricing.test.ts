@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import type { Consensus } from '../consensus'
-import { draftShare, draftValues, REPUTATION, starValue, tradeMarket, tradeValue } from '../currency'
+import { valuesAtRanks } from '../consensus'
+import { draftShare, REPUTATION, starValue, tradeMarket, tradeValue } from '../currency'
 import { startingSlots } from '../lineup'
 import { draftBoard } from '@/data/sleeper'
-import { findTrades, horizonValues, marketValues, projectedReplacement, valueImbalance, DEFAULT_TRADE_CONFIG, type Horizon } from '../trades'
+import { findTrades, horizonValues, valueImbalance, DEFAULT_TRADE_CONFIG, type Horizon } from '../trades'
+import { marketValues, replacementLevel } from '../war'
 import type { DraftBoard, PlayerMap } from '@/data/types'
 
 const P = (id: string, pos: string): PlayerMap[string] => ({ id, name: id, pos, fpos: [pos], team: null, status: null, injury: null, age: null, exp: null })
@@ -14,7 +16,6 @@ const consensusOf = (ranks: Record<string, number>): Consensus => ({
   date: null,
   byId: Object.fromEntries(Object.entries(ranks).map(([id, rank]) => [id, { rank, posRank: null, sd: null, best: null, worst: null, weekRank: null }])),
   matched: Object.keys(ranks).length,
-  unmatched: 0,
 })
 
 describe('starValue', () => {
@@ -75,7 +76,7 @@ describe('tradeMarket', () => {
     expect(draftShare(100)).toBeCloseTo(REPUTATION.draft * 0.25)
   })
   it('reads a draft slot against the market curve', () => {
-    const v = draftValues({ type: 'snake', rank: { a: 1, b: 3 }, picks: 2 }, market)
+    const v = valuesAtRanks({ a: 1, b: 3 }, market)
     expect(v.a).toBeCloseTo(10)
     expect(v.b).toBeCloseTo(8)
   })
@@ -165,7 +166,7 @@ const buildStarLeague = () => {
   const A = { rosterId: 1, players: ['a_qb', 'a_rb1', 'a_rb2', 'a_rb3', 'a_wr1', 'a_wr2', 'a_te', 'a_spare'] }
   const B = { rosterId: 2, players: ['b_qb', 'b_wr1', 'b_wr2', 'b_wr3', 'b_rb1', 'b_rb2', 'b_te', 'star', 'b_scrub'] }
   const values = horizonValues(horizon)
-  const replacement = projectedReplacement(values.perActive, players, ROSTER_POSITIONS, 2)
+  const replacement = replacementLevel(values.perActive, players, ROSTER_POSITIONS, 2, 0.6)
   const market = marketValues(values.perActive, players, replacement)
   return { players, pts, horizon, A, B, replacement, market }
 }
@@ -183,7 +184,7 @@ describe('a star the model has written down', () => {
 
   it('is the model alone, with only a cap on asking too much, that sells him for a spare body', () => {
     // The baseline, as the search used to run: the bug this guards against. If this stops holding, the tests below prove nothing.
-    const old = { ...config, minReturn: 0, maxValueGive: 99, minWeeksBetter: 0 }
+    const old = { ...config, minReturn: 0, maxValueGive: 99 }
     const cheap = forStar(findTrades({ ...base, tradeMarket: market, config: old })).filter((i) => !i.give.some((id) => ['a_rb1', 'a_rb2', 'a_rb3'].includes(id)))
     expect(cheap.length).toBeGreaterThan(0)
   })
@@ -216,11 +217,5 @@ describe('a star the model has written down', () => {
       const get = tradeValue(idea.get, mirrored, undefined, true)
       expect(give - get).toBeLessThanOrEqual(DEFAULT_TRADE_CONFIG.maxValueGive + 1e-9)
     }
-  })
-
-  it('drops one-week patches once there are weeks enough to judge by', () => {
-    const all = findTrades({ ...base, tradeMarket: priced, config })
-    expect(all.length).toBeGreaterThan(0)
-    expect(findTrades({ ...base, tradeMarket: priced, config: { ...config, minWeeksBetter: 99 } })).toEqual([])
   })
 })

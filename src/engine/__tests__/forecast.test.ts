@@ -4,15 +4,17 @@ import { matchConsensus, parseCsv, perceivedValues, reduceConsensusCsv } from '.
 import { normName } from '@/shared/lib/names'
 import { deadStarters, startingSlots } from '../lineup'
 import type { TeamWeek } from '../power'
-import { backtest, bracketOrder, clinchStatus, eloWinProb, gamesFrom, managedPoints, persistMean, phi, preseasonElo, runElo, simulateSeason, ELO } from '../forecast'
+import { phi } from '@/shared/lib/num'
+import { bracketOrder, clinchStatus, eloWinProb, gamesFrom, persistMean, preseasonElo, runElo, ELO } from '../forecast'
+import { simulateSeason } from '../seasonBank'
 import { applyAdjustments, liveAdjustments } from '../adjust'
 import type { Analysis } from '../analysis'
 import type { Models } from '../models'
-import { scoutTeam, surname } from '../scout'
+import { scoutTeam } from '../scout'
 import { ATTACHMENT, starValue, tradeCurrency, tradeValue } from '../currency'
-import type { TradeIdea } from '../trades'
 import type { LeagueData } from '@/data/useLeagueData'
 import type { PlayerMap, SleeperTransaction } from '@/data/types'
+import { CALM, PLAIN } from '@/__tests__/builders'
 
 const P = (id: string, name: string, pos: string, team: string | null = null): PlayerMap[string] => ({ id, name, pos, fpos: [pos], team, status: null, injury: null, age: null, exp: null })
 
@@ -89,7 +91,7 @@ describe('simulateSeason', () => {
   })
 })
 
-describe('backtest', () => {
+describe('gamesFrom', () => {
   const tw = (week: number, rosterId: number, points: number, opp: number, oppPts: number): TeamWeek => ({
     week,
     rosterId,
@@ -102,24 +104,8 @@ describe('backtest', () => {
     players: [],
     playersPoints: {},
   })
-  const teamWeeks: Record<number, TeamWeek[]> = {}
-  // Team 1 always scores 130, team 2 always 90.
-  for (const w of [1, 2, 3, 4]) teamWeeks[w] = [tw(w, 1, 130, 2, 90), tw(w, 2, 90, 1, 130)]
-  const ctx = { slots: startingSlots(['QB']), players: {}, floor: {}, sigma: 20, powerMargin: () => ({}) }
-  it('never grades a model on a week it has seen', () => {
-    const a = backtest([{ season: '2026', teamWeeks, weeks: [1, 2, 3, 4] }], ctx)
-    const flipped = { ...teamWeeks, 4: [tw(4, 1, 50, 2, 160), tw(4, 2, 160, 1, 50)] }
-    const b = backtest([{ season: '2026', teamWeeks: flipped, weeks: [1, 2, 3, 4] }], ctx)
-    const w4 = (r: typeof a) => r.preds.find((p) => p.week === 4)!.p
-    expect(w4(a)).toEqual(w4(b))
-  })
-  it('scores a consistent favourite better than a coin', () => {
-    const r = backtest([{ season: '2026', teamWeeks, weeks: [1, 2, 3, 4] }], ctx)
-    const ppg = r.scores.find((s) => s.model === 'ppg')!
-    const coin = r.scores.find((s) => s.model === 'coin')!
-    expect(ppg.brier).toBeLessThan(coin.brier)
-    expect(coin.brier).toBeCloseTo(0.25)
-    expect(gamesFrom(teamWeeks, [1])).toHaveLength(1)
+  it('lists each pairing once', () => {
+    expect(gamesFrom({ 1: [tw(1, 1, 130, 2, 90), tw(1, 2, 90, 1, 130)] }, [1])).toEqual([{ week: 1, a: 1, b: 2, pa: 130, pb: 90 }])
   })
 })
 
@@ -141,7 +127,7 @@ describe('consensus', () => {
     const c = matchConsensus(reduceConsensusCsv(csv), players)
     expect(c.byId['1']).toMatchObject({ rank: 5.5, posRank: 4, weekRank: 3.6, sd: 2.1 })
     expect(c.byId.BAL.rank).toBe(120)
-    expect(c.unmatched).toBe(1)
+    expect(c.matched).toBe(4)
   })
   it('prices consensus rank on the model’s own value curve', () => {
     const c = matchConsensus(reduceConsensusCsv(csv), players)
@@ -167,17 +153,16 @@ describe('behavior', () => {
     expect(b.teams[3].engagement).toBe(0)
     expect(b.teams[1].engagement).toBe(1)
     expect(b.teams[1].partners[2]).toBe(1)
-    expect(b.shapes['2-for-1']).toBe(1)
-    expect(b.medianGap).toBe(3)
+    expect(b.trades.map((t) => [t.shape, t.gap])).toEqual([['2-for-1', 3]])
     expect(b.teams[2].bought.WR).toBe(2)
   })
   it('reads an offer as likelier when it helps them and comes from an active trader', () => {
-    const idea = { partnerId: 1, give: ['g'], get: ['t'], theirGain: 1, valueAsk: 0 } as unknown as TradeIdea
-    const active = acceptRead(idea, 2, b, null)
-    const quiet = acceptRead({ ...idea, partnerId: 3 }, 2, b, null)
+    const idea = { partnerId: 1, give: ['g'], get: ['t'], theirGain: 1, valueAsk: 0 }
+    const active = acceptRead(idea, 2, b, null, PLAIN, null, CALM)
+    const quiet = acceptRead({ ...idea, partnerId: 3 }, 2, b, null, PLAIN, null, CALM)
     expect(active.index).toBeGreaterThan(quiet.index)
     expect(active.reasons).toContain('has traded with you before')
-    const overpay = acceptRead(idea, 2, b, { t: 8, g: 1 })
+    const overpay = acceptRead(idea, 2, b, { t: 8, g: 1 }, PLAIN, null, CALM)
     expect(overpay.index).toBeLessThan(active.index)
     expect(overpay.perceivedAsk).toBeCloseTo(starValue(8) - starValue(1), 2)
   })
@@ -193,13 +178,6 @@ describe('unset lineups', () => {
     ])
     // A starter projected for nothing who scored anyway was not dead.
     expect(deadStarters(slots, ['q', 'b', 'r'], { q: 20, b: 10 }, { r: 6 })).toEqual([])
-  })
-  it('gives a forgotten bye a replacement body when measuring efficiency', () => {
-    const tw = { week: 1, rosterId: 1, points: 30, slotted: ['q', '0', 'r'], playersPoints: { q: 30 } } as unknown as TeamWeek
-    // RB floor 8; FLEX takes the best of RB/WR/TE floors (9).
-    expect(managedPoints(tw, slots, { q: 20 }, { RB: 8, WR: 9, TE: 5 })).toBe(30 + 8 + 9)
-    // No projections for the week: nothing to judge by, points stand.
-    expect(managedPoints(tw, slots, undefined, { RB: 8 })).toBe(30)
   })
 })
 
@@ -324,10 +302,3 @@ describe('scouting report', () => {
   })
 })
 
-describe('surname', () => {
-  it('skips generational suffixes', () => {
-    expect(surname('Marvin Harrison Jr.')).toBe('Harrison')
-    expect(surname('Kenneth Walker III')).toBe('Walker')
-    expect(surname('Puka Nacua')).toBe('Nacua')
-  })
-})

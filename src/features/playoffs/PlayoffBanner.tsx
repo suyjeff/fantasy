@@ -2,7 +2,7 @@
 // the reveal's language (fantasy.css .ff-po).
 
 import React, { useMemo } from 'react'
-import { bowlName, lastDoneRound, isUpset, onPath, type BGame, type Bracket } from '@/engine/bracket'
+import { bowlName, lastDoneRound, isUpset, onPath, resultOf, type BGame, type Bracket } from '@/engine/bracket'
 import { countdown } from '@/engine/gameTime'
 import { firstKickoff } from './lib/kickoff'
 import { useFantasy } from '@/shared/store/fantasy'
@@ -187,7 +187,7 @@ const YourGame = ({ p, g, bowl }: { p: Playoffs; g: BGame; /** A toilet bowl gam
 }
 
 /** One line for where you are when there is no game of yours to show. */
-const whereText = (p: Playoffs & { mineId: number | null }, name: (t: number | null) => string): string | null => {
+const whereText = (p: Playoffs, mineId: number | null, name: (t: number | null) => string): string | null => {
   const m = p.mine
   if (m.kind === 'in') {
     const s = m.standing
@@ -197,9 +197,9 @@ const whereText = (p: Playoffs & { mineId: number | null }, name: (t: number | n
     // filled in yet): the next round's week, and whom you likely meet there.
     if (s.kind === 'alive' && s.bye) {
       const next = p.winners!.rounds[p.round + 1]
-      const g = next?.games.find((x) => onPath(x) && (x.a.team === p.mineId || x.b.team === p.mineId))
+      const g = next?.games.find((x) => onPath(x) && (x.a.team === mineId || x.b.team === mineId))
       const likely = g ? p.odds?.games[g.id]?.likely : null
-      const opp = likely ? (likely.a === p.mineId ? likely.b : likely.b === p.mineId ? likely.a : null) : null
+      const opp = likely ? (likely.a === mineId ? likely.b : likely.b === mineId ? likely.a : null) : null
       return next ? `Next: ${next.name.toLowerCase()}, wk ${next.weeks.join('–')}${opp != null ? `, likely against ${name(opp)}` : ''}.` : 'A bye this round.'
     }
   }
@@ -246,7 +246,7 @@ export const PlayoffHome = ({ p, onBracket }: { p: Playoffs; onBracket?: () => v
   const mineKeys = keyOf(me, week ?? null, bye ? 6 : 3)
   const theirKeys = keyOf(game && game.state !== 'pending' ? opp : null, week ?? null, 3)
   if (!w) return null
-  const where = whereText({ ...p, mineId: me }, name)
+  const where = whereText(p, me, name)
   const title = me != null && alive ? p.title(me) : null
   const last = inBowl && me != null && p.losers?.toilet ? (p.bowl?.title[me] ?? null) : null
   const heading = inBowl || (m.kind === 'missed' && p.losers)
@@ -390,16 +390,15 @@ export const ChampionBanner = ({ p, onBracket }: { p: Playoffs; onBracket?: () =
   if (!w || w.champion == null) return null
   const champ = analysis.teamById[w.champion]
   const final = w.rounds[w.rounds.length - 1].games.find((g) => g.place === 1)
-  const won = final?.winner === final?.a.team ? final?.pa : final?.pb
-  const lost = final?.winner === final?.a.team ? final?.pb : final?.pa
+  const score = final ? resultOf(final) : null
   const mine = analysis.myRosterId === w.champion
   // Each game the champion won on the way, the final last (the banner's line under the name says the final in full).
   const road = w.rounds
     .map((r) => {
       const g = r.games.find((x) => onPath(x) && x.winner === w.champion)
       if (!g) return null
-      const a = g.winner === g.a.team
-      return { round: r.index, name: r.name, opp: a ? g.b.team : g.a.team, score: `${fmt(a ? g.pa : g.pb)}–${fmt(a ? g.pb : g.pa)}` }
+      const { won, lost } = resultOf(g)
+      return { round: r.index, name: r.name, opp: lost.team, score: `${fmt(won.pts)}–${fmt(lost.pts)}` }
     })
     .filter((x): x is NonNullable<typeof x> => !!x)
     .slice(0, -1)
@@ -415,9 +414,9 @@ export const ChampionBanner = ({ p, onBracket }: { p: Playoffs; onBracket?: () =
           {/* The one name this banner is for: it wraps rather than being cut. */}
           <span className="min-w-0 text-balance wrap-anywhere">{mine ? 'You won the title' : champ?.name}</span>
         </h2>
-        {final && won != null && lost != null && (
+        {score?.won.pts != null && score.lost.pts != null && (
           <p className="mt-1 text-12.5 text-ff-text2">
-            <span className="num text-ff-text">{fmt(won)}</span>–<span className="num">{fmt(lost)}</span> over {final.loser === analysis.myRosterId ? 'you' : (analysis.teamById[final.loser ?? -1]?.name ?? '?')}
+            <span className="num text-ff-text">{fmt(score.won.pts)}</span>–<span className="num">{fmt(score.lost.pts)}</span> over {score.lost.team === analysis.myRosterId ? 'you' : (analysis.teamById[score.lost.team ?? -1]?.name ?? '?')}
             {!mine && finish ? <span className="text-ff-muted"> · you finished {finish}</span> : null}
           </p>
         )}

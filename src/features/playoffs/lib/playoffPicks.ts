@@ -5,6 +5,7 @@ import { useCallback, useMemo, useSyncExternalStore } from 'react'
 import { lockKey } from '@/engine/forecast'
 
 export type Chaos = 'calm' | 'normal' | 'chaos'
+export const CHAOS_LABEL: Record<Chaos, string> = { calm: 'calm luck', normal: '', chaos: 'chaos luck' }
 export type Picks = {
   locks: Record<string, number>
   chaos: Chaos

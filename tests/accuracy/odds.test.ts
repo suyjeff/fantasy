@@ -10,12 +10,14 @@
 //   inputs       the forecast's records are the matchups' (ties and points for included), the weeks it counts are
 //                the settled ones (Sleeper's last_scored_leg), and its schedule is exactly the weeks still to settle
 import { beforeAll, describe, expect, it } from 'vitest'
+import { recapOdds, weekStakes } from '../../src/__tests__/odds'
 import { analyze } from '../../src/engine/analysis'
-import { clinchStatus, simulateSeason, weekStakes } from '../../src/engine/forecast'
+import { clinchStatus } from '../../src/engine/forecast'
+import { simulateSeason } from '../../src/engine/seasonBank'
 import { buildModels, type Models } from '../../src/engine/models'
 import { simInputFor } from '../../src/engine/playoffSim'
 import { DEFAULT_POWER_WEIGHTS, buildTeamSeasons, buildTeamWeeks } from '../../src/engine/power'
-import { recapOdds, type Recap } from '../../src/engine/recap'
+import type { Recap } from '../../src/engine/recap'
 import { loadLeagueData, type LeagueData } from '../../src/data/useLeagueData'
 import { DEFAULT_MODEL } from '../../src/engine/war'
 import type { Analysis } from '../../src/engine/analysis'
@@ -117,7 +119,7 @@ describe.each(config.leagues)('$name', ({ id }) => {
     if (offseason(loaded[id].data)) return ctx.skip(OFF)
     const f = models.forecast
     if (!f) return
-    const stakes = weekStakes(models.forecastInput, f)
+    const stakes = weekStakes(f)
     for (const g of f.nextWeek)
       for (const t of [g.a, g.b]) {
         expect(stakes[t].loss.playoffs).toBeLessThanOrEqual(f.sim[t].playoffs)

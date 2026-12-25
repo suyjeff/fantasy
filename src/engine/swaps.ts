@@ -1,6 +1,6 @@
 import type { LineupPlayer, Slot } from './lineup'
 
-export type Swap = {
+type Swap = {
   /** Index into the starting slots. */
   slot: number
   /** The starter being sat, or null when the slot is empty. */
@@ -9,7 +9,7 @@ export type Swap = {
   in: string
 }
 
-export type SwapPlan = {
+type SwapPlan = {
   swaps: Swap[]
   /**
    * Players the best lineup starts that no open slot could take as it stands: it also moves a kept starter between

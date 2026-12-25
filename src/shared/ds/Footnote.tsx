@@ -37,10 +37,13 @@ export const useClamp = (ref: RefObject<HTMLElement | null>, lines: number) => {
 /** The last visible line fades out at its end, so a cut note reads as cut, whatever it holds (text, a list, a legend). */
 const CUT_MASK = 'linear-gradient(#000,#000) top / 100% calc(100% - 1lh) no-repeat, linear-gradient(to left, transparent, #000 6rem) bottom / 100% 1lh no-repeat'
 
+/** The lines a closed note shows. */
+const LINES = 2
+
 /**
- * The small print under a screen, a table or a chart, cut to `lines` lines with a chevron that opens the rest. `label`
+ * The small print under a screen, a table or a chart, cut to LINES lines with a chevron that opens the rest. `label`
  * names the chevron (and heads the note, `lead`); `inset` sits it at the foot of a Panel. A `lead` note is its heading
- * row plus `lines - 1` whole lines of body from md up; on a phone it folds to the heading row alone, so the cut never
+ * row plus the whole lines of body left from md up; on a phone it folds to the heading row alone, so the cut never
  * lands mid-line under a paragraph gap.
  */
 export const Footnote = ({
@@ -48,18 +51,16 @@ export const Footnote = ({
   children,
   lead,
   inset,
-  lines = 2,
   className,
 }: {
   label: string
   children: ReactNode
   lead?: boolean
   inset?: boolean
-  lines?: number
   className?: string
 }) => {
   const body = useRef<HTMLDivElement>(null)
-  const bodyLines = lead ? Math.max(1, lines - 1) : lines
+  const bodyLines = lead ? LINES - 1 : LINES
   const { long, open, setOpen } = useClamp(body, bodyLines)
   const id = useId()
   const cut = long && !open
@@ -107,7 +108,7 @@ export const Footnote = ({
         id={id}
         onClick={tapOpen}
         className={cx('min-w-0 flex-1', cut && 'cursor-pointer overflow-hidden', className)}
-        style={cut ? { maxHeight: `${lines}lh`, mask: CUT_MASK, WebkitMask: CUT_MASK } : undefined}
+        style={cut ? { maxHeight: `${LINES}lh`, mask: CUT_MASK, WebkitMask: CUT_MASK } : undefined}
       >
         {children}
       </div>

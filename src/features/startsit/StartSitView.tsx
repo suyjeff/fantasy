@@ -3,6 +3,7 @@ import { feedback } from '@/shared/lib/feedback'
 import { lastName } from '@/shared/lib/names'
 import { MAX_PICKS, SET_SIZE, type Strength } from './lib/startSit'
 import type { PosFilter } from '@/engine/availability'
+import type { Usage } from '@/engine/context'
 import { pronouns } from '@/shared/lib/pronoun'
 import { useFantasy } from '@/shared/store/fantasy'
 import { AvailabilityChip, InjuryTag } from '@/shared/ui/AvailabilityChip'
@@ -33,11 +34,10 @@ import {
   pct,
   usePhone,
   type PageChange,
+  odds,
 } from '@/shared/ds'
 
-// Start or sit: two to four players head to head, or two pairs of players against each other, for this week. The
-// numbers come from the model's week and a simulation of it (src/features/startsit/lib/startSit, src/features/startsit/useStartSit); the page
-// opens on your roster's closest call, so it shows a comparison from the first visit.
+// Start or sit: two to four players head to head, or two pairs of players against each other, for this week.
 
 type Target = { mode: Mode; set?: number; index: number; swap?: string } | null
 
@@ -145,15 +145,17 @@ const AddSlot = ({ onAdd, label, hint, compact, wide, quiet }: { onAdd: () => vo
 )
 
 /** A combo's set: its two players, its total, and a slot for whoever is missing. */
-const SetCard = ({ name, ids, read, option, slot, pick, lead, onAdd, onRemove }: { name: string; ids: string[]; read: Read; option: OptionRead | undefined; slot: string; pick: boolean; /** Its first empty slot is the page's next one to fill. */ lead: boolean; onAdd: (index: number) => void; onRemove: (id: string) => void }) => {
+const SetCard = ({ name, ids, read, option, slot, lead, onAdd, onRemove }: { name: string; ids: string[]; read: Read; option: OptionRead | undefined; slot: string; /** Its first empty slot is the page's next one to fill. */ lead: boolean; onAdd: (index: number) => void; onRemove: (id: string) => void }) => {
   const { openPlayer } = useFantasy('openPlayer')
+  const v = read.verdict
+  const pick = !read.problem && v?.pick === option?.key && v?.strength !== 'toss-up'
   return (
     <article className={cx('flex min-w-0 flex-col border bg-ff-panel', pick ? 'border-ff-accent/60 shadow-[inset_0_2px_0_rgb(var(--ff-accent))]' : 'border-ff-line')}>
       <header className="flex h-8 items-center justify-between gap-2 border-b border-ff-line px-3">
         <span className="flex items-center gap-2">
           <Dot slot={slot} />
           <span className="ff-label text-ff-text2">{name}</span>
-          {pick && <span className="bg-ff-accent px-1.5 font-mono text-10 font-semibold uppercase leading-18 text-ff-panel">Start</span>}
+          {pick && <span className="bg-ff-accent px-1.5 font-mono text-10 font-semibold uppercase leading-18 text-ff-panel">{v?.close ? 'Lean' : 'Start'}</span>}
         </span>
         {option && ids.length === SET_SIZE && (
           <span className="num text-13 font-medium text-ff-text">
@@ -162,7 +164,7 @@ const SetCard = ({ name, ids, read, option, slot, pick, lead, onAdd, onRemove }:
           </span>
         )}
       </header>
-      <ul className="divide-y divide-ff-line">
+      <ul className="rule-y rule-ff-line">
         {Array.from({ length: SET_SIZE }, (_, i) => {
           const id = ids[i]
           const r = id ? read.players[id] : undefined
@@ -234,7 +236,6 @@ const Verdict = ({ read, name, avatars, mode }: { read: Read; name: (k: string) 
   const next = read.options.find((o) => o.key === v.next)
   const forPick = read.scenarios.filter((s) => s.toward === v.pick)
   const forNext = read.scenarios.filter((s) => s.toward === v.next)
-  const one = mode === 'players' && pick?.ids.length === 1 ? pick.ids[0] : null
   const eyebrow = v.strength === 'toss-up' ? 'Toss-up' : v.close ? 'Close call' : 'The call'
   return (
     <section aria-label="The call" className={cx('border', v.close ? 'border-ff-warn/30 bg-ff-warn/6' : 'border-ff-pos/30 bg-ff-pos/6')}>
@@ -305,16 +306,16 @@ const Verdict = ({ read, name, avatars, mode }: { read: Read; name: (k: string) 
           )}
           <Figure label={read.basis === 'lineup' ? 'Lineup pts' : 'Points'} value={fmtSigned(v.dMean)} sub="expected" tone={v.dMean >= 0.05 ? 'pos' : v.dMean <= -0.05 ? 'neg' : undefined} />
           {pick?.win != null && next?.win != null ? (
-            <Figure label="Win odds" value={pct(pick.win)} sub={`${fmtSigned((pick.win - next.win) * 100, 1)}% vs ${name(v.next)}`} />
+            <Figure label="Win odds" value={odds(pick.win)} sub={`${fmtSigned((pick.win - next.win) * 100, 1)}% vs ${name(v.next)}`} />
           ) : (
             <Figure label="Win odds" value="–" sub="no game this week" />
           )}
         </div>
-        {v.close ? (
-          <div className="border-t border-ff-line/70 px-3 py-3 sm:px-4">
+        {read.why || read.scenarios.length > 0 ? (
+          <div className="grid gap-3 border-t border-ff-line/70 px-3 py-3 sm:px-4">
             {read.why && <p className="max-w-[72ch] text-13 leading-normal text-ff-text">{read.why}</p>}
-            {(forPick.length > 0 || forNext.length > 0) && (
-              <div className="mt-3 grid gap-3 sm:grid-cols-2">
+            {read.scenarios.length > 0 && (
+              <div className="grid gap-3 sm:grid-cols-2">
                 {[
                   { key: v.pick, items: forPick },
                   { key: v.next, items: forNext },
@@ -356,7 +357,6 @@ const Verdict = ({ read, name, avatars, mode }: { read: Read; name: (k: string) 
 type Row = { label: string; title?: string; values: (o: OptionRead) => { text: ReactNode; n?: number | null }; best?: 'high' | 'low' }
 
 const H2H = ({ read, mode, label, colour }: { read: Read; mode: Mode; label: (o: OptionRead) => ReactNode; colour: (o: OptionRead) => string }) => {
-  const { data } = useFantasy('data')
   const opts = read.options
   const n = opts.length
   const one = (o: OptionRead) => (o.ids.length === 1 ? read.players[o.ids[0]] : undefined)
@@ -364,12 +364,31 @@ const H2H = ({ read, mode, label, colour }: { read: Read; mode: Mode; label: (o:
     const xs = o.ids.map((id) => read.players[id]).map((r) => (r ? f(r) : null))
     return xs.some((x) => x == null) ? null : xs.reduce<number>((s, x) => s + (x ?? 0), 0)
   }
+  const usageRow = (label: string, title: string, format: (v: number) => string, get: (u: Usage) => [season: number, recent: number]): Row => ({
+    label,
+    title,
+    values: (o) => {
+      const u = one(o)?.usage
+      if (!u || u.games < 2) return { text: '–', n: null }
+      const [season, recent] = get(u)
+      return {
+        text: (
+          <>
+            <span className="max-sm:hidden">{format(season)} / </span>
+            {format(recent)}
+          </>
+        ),
+        n: recent,
+      }
+    },
+    best: 'high',
+  })
   const sections: { title: string; rows: Row[] }[] = [
     {
       title: 'This week',
       rows: [
         { label: 'Model', title: 'Expected points: the projection with prop lines, injury odds and role changes folded in', values: (o) => ({ text: fmt(o.sum.mean), n: o.sum.mean }), best: 'high' },
-        { label: 'Sleeper', title: 'Sleeper’s projection in your league’s scoring', values: (o) => ({ text: fmt(sumOf(o, (r) => r.proj)), n: sumOf(o, (r) => r.proj) }), best: 'high' },
+        { label: 'Sleeper', title: 'Sleeper’s projection in your league’s scoring', values: (o) => ({ text: fmt(sumOf(o, (r) => r.sleeper)), n: sumOf(o, (r) => r.sleeper) }), best: 'high' },
         { label: 'Floor', title: 'The 10th-percentile week in the simulation', values: (o) => ({ text: fmt(o.sum.p10), n: o.sum.p10 }), best: 'high' },
         { label: 'Ceiling', title: 'The 90th-percentile week', values: (o) => ({ text: fmt(o.sum.p90), n: o.sum.p90 }), best: 'high' },
         {
@@ -379,7 +398,6 @@ const H2H = ({ read, mode, label, colour }: { read: Read; mode: Mode; label: (o:
           best: 'high',
         },
         { label: 'Bust', title: 'Chance of a week under half what an avg starter at the position scores', values: (o) => ({ text: pct(o.sum.bust), n: o.sum.bust }), best: 'low' },
-        { label: 'Top scorer', title: 'Share of simulated weeks with the top score of the group', values: (o) => ({ text: pct(o.top), n: o.top }), best: 'high' },
       ],
     },
   ]
@@ -398,44 +416,8 @@ const H2H = ({ read, mode, label, colour }: { read: Read; mode: Mode; label: (o:
           best: 'high',
         },
         { label: 'Team total', title: 'Points the team is expected to score (betting lines where there are some)', values: (o) => ({ text: fmt(one(o)?.teamTotal ?? null), n: one(o)?.teamTotal ?? null }), best: 'high' },
-        {
-          label: 'Snaps',
-          title: 'Offensive snap share: season, then the last two games (the last two alone on a phone)',
-          values: (o) => {
-            const u = one(o)?.usage
-            return {
-              text: u && u.games >= 2 ? (
-                <>
-                  <span className="max-sm:hidden">{pct(u.snaps)} / </span>
-                  {pct(u.recentSnaps)}
-                </>
-              ) : (
-                '–'
-              ),
-              n: u && u.games >= 2 ? u.recentSnaps : null,
-            }
-          },
-          best: 'high',
-        },
-        {
-          label: 'Touches',
-          title: 'Carries plus targets a game: season, then the last two',
-          values: (o) => {
-            const u = one(o)?.usage
-            return {
-              text: u && u.games >= 2 ? (
-                <>
-                  <span className="max-sm:hidden">{fmt(u.opps)} / </span>
-                  {fmt(u.recentOpps)}
-                </>
-              ) : (
-                '–'
-              ),
-              n: u && u.games >= 2 ? u.recentOpps : null,
-            }
-          },
-          best: 'high',
-        },
+        usageRow('Snaps', 'Offensive snap share: season, then the last two games (the last two alone on a phone)', pct, (u) => [u.snaps, u.recentSnaps]),
+        usageRow('Touches', 'Carries plus targets a game: season, then the last two', fmt, (u) => [u.opps, u.recentOpps]),
         {
           label: 'Last 3',
           title: 'Points in the last three games, oldest first',
@@ -517,11 +499,11 @@ const LineupPanel = ({ read, mode, name, colour }: { read: Read; mode: Mode; nam
       actions={
         <span className="num">
           now {fmt(read.totalNow)} pts
-          {read.pNow != null && ` · ${pct(read.pNow)}`}
+          {read.pNow != null && ` · ${odds(read.pNow)}`}
         </span>
       }
     >
-      <ul className="divide-y divide-ff-line/60">
+      <ul className="rule-y rule-ff-line/60">
         {read.options.map((o) => {
           const s = o.seat
           const top = (o.win ?? s?.total ?? 0) >= best
@@ -541,7 +523,7 @@ const LineupPanel = ({ read, mode, name, colour }: { read: Read; mode: Mode; nam
                 </span>
               </span>
               <span className="text-end">
-                <span className={cx('num block text-13', top ? 'font-semibold text-ff-text' : 'text-ff-text2')}>{o.win != null ? pct(o.win) : fmt(s?.total ?? null)}</span>
+                <span className={cx('num block text-13', top ? 'font-semibold text-ff-text' : 'text-ff-text2')}>{o.win != null ? odds(o.win) : fmt(s?.total ?? null)}</span>
                 {o.win != null && (
                   <span className="num block font-mono text-10.5 text-ff-muted">
                     {fmt(s?.total ?? null)}
@@ -586,8 +568,7 @@ const StartSitView = ({ sub, onSub }: { sub: string | null; onSub: PageChange })
   }
   const optionColour = (o: OptionRead) => (mode === 'players' ? colourOf(o.ids[0]) : SLOTS[read.options.indexOf(o)] ?? 's1')
 
-  // The call lands: felt and heard when a change someone made moves it, never on the page's first draw.
-  // Only a change someone made: not the first draw, not numbers settling as the league fills in, not a tab switch.
+  // The call lands, felt and heard. Only a change someone made: not the first draw, not numbers settling as the league fills in, not a tab switch.
   const callKey = read.verdict ? `${mode}|${read.verdict.pick}|${read.verdict.strength}` : `${mode}|`
   const lastCall = useRef<string | null>(null)
   const acted = useRef(false)
@@ -684,7 +665,7 @@ const StartSitView = ({ sub, onSub }: { sub: string | null; onSub: PageChange })
     <>
       <PageHeader
         title="Start or sit"
-        meta={`Wk ${read.week}${oppName ? ` · vs ${oppName}${read.pNow != null ? ` · ${pct(read.pNow)} to win` : ''}` : ''}`}
+        meta={`Wk ${read.week}${oppName ? ` · vs ${oppName}${read.pNow != null ? ` · ${odds(read.pNow)} to win` : ''}` : ''}`}
         tabs={
           <Tabs<Mode>
             items={[
@@ -753,18 +734,17 @@ const StartSitView = ({ sub, onSub }: { sub: string | null; onSub: PageChange })
 
         <TabSection id="combos" active={mode === 'combos'}>
           <section aria-label="Sets" className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] sm:items-center sm:gap-3">
-            <SetCard name="Set A" lead={(sets[0]?.length ?? 0) < SET_SIZE} ids={sets[0] ?? []} read={read} option={read.options[0]} slot="s1" pick={!read.problem && read.verdict?.pick === read.options[0]?.key && read.verdict?.strength !== 'toss-up'} onAdd={(i) => setTarget({ mode: 'combos', set: 0, index: i })} onRemove={(id) => remove(id, 0)} />
+            <SetCard name="Set A" lead={(sets[0]?.length ?? 0) < SET_SIZE} ids={sets[0] ?? []} read={read} option={read.options[0]} slot="s1" onAdd={(i) => setTarget({ mode: 'combos', set: 0, index: i })} onRemove={(id) => remove(id, 0)} />
             <div className="flex items-center justify-center gap-2 sm:flex-col">
               <span className="font-mono text-10.5 text-ff-muted">vs</span>
               <IconButton size="sm" label="Swap the two sets" onClick={flipSets}>
                 <TradeIcon size={14} />
               </IconButton>
             </div>
-            <SetCard name="Set B" lead={(sets[0]?.length ?? 0) >= SET_SIZE} ids={sets[1] ?? []} read={read} option={read.options[1]} slot="s2" pick={!read.problem && read.verdict?.pick === read.options[1]?.key && read.verdict?.strength !== 'toss-up'} onAdd={(i) => setTarget({ mode: 'combos', set: 1, index: i })} onRemove={(id) => remove(id, 1)} />
+            <SetCard name="Set B" lead={(sets[0]?.length ?? 0) >= SET_SIZE} ids={sets[1] ?? []} read={read} option={read.options[1]} slot="s2" onAdd={(i) => setTarget({ mode: 'combos', set: 1, index: i })} onRemove={(id) => remove(id, 1)} />
           </section>
           {read.problem && !empty && <p className="font-mono text-11 text-ff-muted">{read.problem}.</p>}
         </TabSection>
-
 
         {read.verdict && (
           <div className="grid items-start gap-3 xl:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]">

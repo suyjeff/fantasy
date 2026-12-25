@@ -1,16 +1,16 @@
 import React, { useMemo, useState } from 'react'
 import { objectOf } from '@/shared/lib/pronoun'
+import { slotName } from '@/engine/lineup'
 import type { Analysis } from '@/engine/analysis'
 import { suggestBid, type BidAdvice } from '@/engine/faab'
 import { lastName } from '@/shared/lib/names'
 import type { LeagueData } from '@/data/useLeagueData'
-import { planWaivers, type PlanTarget } from '@/engine/waivers'
+import { waiverPlan, type PlanTarget } from '@/engine/waivers'
 import { contextReasons } from '@/shared/ui/ContextNotes'
 import { useFantasy } from '@/shared/store/fantasy'
 import PlayerName from '@/shared/ui/PlayerName'
 import {
   Badge,
-  Button,
   Empty,
   N,
   Panel,
@@ -41,9 +41,8 @@ const laterText = (later?: { week: number; proj: number }[]) => (later?.length ?
 const SHOWN_IN_BID = /^(League pays|Kickers and defenses|A hot add)/
 
 /**
- * One move, in four parts read top to bottom: who comes and goes, what it buys you and what to bid, why, and who
- * else would do. The swap and the outcome share a row on wide screens; on a phone the outcome is a full-width strip
- * under the swap, so the two figures sit side by side at any width.
+ * One move: who comes and goes, what it buys and what to bid, why, and who else would do. On a phone the outcome is a
+ * strip under the swap, so its two figures sit side by side at any width.
  */
 const MoveCard = ({
   rank,
@@ -180,7 +179,6 @@ const WaiverMoves = ({
   trending,
   drops,
   playoffWeeks,
-  onBrowse,
   onStream,
 }: {
   data: LeagueData
@@ -190,7 +188,6 @@ const WaiverMoves = ({
   drops: string[]
   /** Playoff mode: the weeks you still play. Gains count only these, streams aim at them, and FAAB is spent on them. */
   playoffWeeks?: number[] | null
-  onBrowse: () => void
   onStream: () => void
 }) => {
   const { models } = useFantasy('models')
@@ -202,46 +199,7 @@ const WaiverMoves = ({
   const week = po ? po[0] : (data.horizon[0]?.week ?? null)
   const span = po ? (po.length === 1 ? `wk ${po[0]}` : `wks ${po[0]}–${po[po.length - 1]}`) : null
 
-  // Model rank at the position, by rest-of-season value, to set beside FantasyPros'.
-  const modelRank = useMemo(() => {
-    const out: Record<string, number> = {}
-    const byPos: Record<string, string[]> = {}
-    for (const id of Object.keys(analysis.market)) {
-      const pos = players[id]?.pos
-      if (pos) (byPos[pos] ??= []).push(id)
-    }
-    for (const ids of Object.values(byPos)) ids.sort((a, b) => analysis.market[b] - analysis.market[a]).forEach((id, i) => (out[id] = i + 1))
-    return out
-  }, [analysis.market, players])
-
-  const plan = useMemo(() => {
-    if (me == null) return null
-    const startable = [...new Set(analysis.slots.flatMap((s) => s.eligible))]
-    const starts: Record<string, number> = {}
-    for (const s of analysis.slots) if (s.eligible.length === 1) starts[s.eligible[0]] = (starts[s.eligible[0]] ?? 0) + 1
-    return planWaivers({
-      targets: adds,
-      players,
-      rosteredBy: analysis.rosteredBy,
-      myPlayers: analysis.teamById[me]?.players ?? [],
-      myStarters: (analysis.needs[me]?.slots.map((s) => s.starter).filter(Boolean) as string[]) ?? [],
-      drops,
-      weekPts: data.horizon[0]?.pts ?? {},
-      perWeek: analysis.horizon.perWeek,
-      value: analysis.market,
-      trending,
-      startable,
-      starts,
-      playoff: po
-        ? {
-            weeks: po,
-            weekPtsBy: Object.fromEntries(data.horizon.map((h) => [h.week, h.pts])),
-            // This week's chance to play, from the injury report.
-            play: Object.fromEntries(Object.entries(data.context).flatMap(([id, c]) => c.notes.flatMap((n) => (n.kind === 'status' ? [[id, n.play]] : [])))),
-          }
-        : undefined,
-    })
-  }, [me, adds, players, analysis, drops, data.horizon, data.context, trending, po])
+  const plan = useMemo(() => (me == null ? null : waiverPlan(data, analysis, me, { targets: adds, drops, playoffWeeks: po })), [me, adds, analysis, drops, data, po])
 
   const others = useMemo(() => (me == null ? [] : analysis.teams.map((t) => t.rosterId).filter((r) => r !== me)), [analysis.teams, me])
 
@@ -250,7 +208,7 @@ const WaiverMoves = ({
     const why: Reason[] = []
     const ecr = data.consensus?.byId[id]
     if (ecr?.posRank != null) {
-      const m = modelRank[id]
+      const m = analysis.marketRanks[id]
       const ahead = m != null && ecr.posRank < m - 3
       const behind = m != null && ecr.posRank > m + 3
       const theirs = (
@@ -354,10 +312,10 @@ const WaiverMoves = ({
 
       {plan.upgrades.length > 0 && (
         <Panel title="Lineup upgrades" actions={<span>{span ?? 'rest of season'}</span>} pad={false}>
-          <ol className="divide-y divide-ff-line">
+          <ol className="rule-y rule-ff-line">
             {plan.upgrades.map((u, i) => {
               const bid = bidFor(u.id, u.gain, u.pos)
-              const slot = u.slot?.replace('SUPER_FLEX', 'SF')
+              const slot = u.slot && slotName(u.slot)
               return (
                 <MoveCard
                   key={u.id}
@@ -401,7 +359,7 @@ const WaiverMoves = ({
             </button>
           }
         >
-          <ol className="divide-y divide-ff-line">
+          <ol className="rule-y rule-ff-line">
             {plan.streams.map((s, i) => {
               const team = players[s.id]?.team ?? ''
               const opp = week != null ? (data.schedule?.opp[team]?.[week] ?? null) : null
@@ -452,14 +410,12 @@ const WaiverMoves = ({
               title={po ? 'Stash for later rounds' : 'Stash for later'}
               actions={
                 // Ranked on value with a nudge for Sleeper buzz, so the figure on each row is not the whole order.
-                <span>
-                  {faab ? 'bid the minimum' : 'bench bets'}
-                </span>
+                <span>{faab ? 'bid the minimum' : 'bench bets'}</span>
               }
               pad={false}
             >
               <PickHead figure="value/wk" />
-              <ol className="divide-y divide-ff-line">
+              <ol className="rule-y rule-ff-line">
                 {plan.stashes.map((s) => {
                   const ctx = contextReasons(data.context[s.id], players)[0]
                   const why =
@@ -476,7 +432,7 @@ const WaiverMoves = ({
           {plan.handcuffs.length > 0 && (
             <Panel title="Handcuffs" actions={<span>for the backs you start</span>} pad={false}>
               <PickHead figure="proj/wk" />
-              <ol className="divide-y divide-ff-line">
+              <ol className="rule-y rule-ff-line">
                 {plan.handcuffs.map((h) => (
                   <PickRow
                     key={h.id}
@@ -501,13 +457,6 @@ const WaiverMoves = ({
           )}
         </div>
       )}
-
-      <div className="flex flex-col items-stretch sm:flex-row">
-        <Button size="lg" onClick={onBrowse} className="shrink-0">
-          Browse free agents
-          <ChevronIcon dir="right" className="ms-1" />
-        </Button>
-      </div>
 
       {lowValue && (
         <Callout kind="insight">

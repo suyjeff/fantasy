@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useId, type ReactNode } from 'react'
 import { haptic } from '@/shared/lib/haptics'
 import { HapticSwitch } from './HapticSwitch'
 import { cx } from './cx'
@@ -24,11 +24,12 @@ export const Slider = ({
   hint?: ReactNode
   defaultValue?: number
 }) => {
+  const id = useId()
   const changed = defaultValue !== undefined && Math.abs(value - defaultValue) > step / 2
   return (
     <div>
       <div className="flex items-baseline justify-between gap-3">
-        <label className="text-13 text-ff-text">{label}</label>
+        <label htmlFor={id} className="text-13 text-ff-text">{label}</label>
         <span className="flex items-baseline gap-2">
           {changed && (
             <button
@@ -47,11 +48,13 @@ export const Slider = ({
         </span>
       </div>
       <input
+        id={id}
         type="range"
         min={min}
         max={max}
         step={step}
         value={value}
+        aria-valuetext={format?.(value)}
         onChange={(e) => {
           onChange(Number(e.target.value))
           // One tick a step, as a stepped iOS slider does.

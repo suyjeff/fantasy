@@ -1,38 +1,19 @@
-// What a raw weekly projection leaves out, and the adjustments that put it back.
+// What a raw weekly projection leaves out. Sleeper's already price the opponent, byes and, for injuries their analysts
+// have modelled, a return date and the backup's bigger role until then; re-pricing any of that would count it twice.
+// Three things are missing:
 //
-// Sleeper's weekly projections (Rotowire) already price a lot: the opponent
-// each week, byes, and — for injuries their analysts have modelled — a return
-// date and the backup's bigger role until then. Measured on 2026 data, a
-// starter zeroed in some weeks and back in others hands his backup the work in
-// exactly those weeks. Re-pricing any of that here would count it twice.
+//   1. Injury risk in weeks a player is projected healthy: a projection is "if he plays". A healthy starter plays 96% of
+//      the time next week and 79% of the time twelve games on.
+//   2. A designation that disagrees with the projection. Ja'Marr Chase was listed Out going into week 5 of 2026 and still
+//      projected for 17.4.
+//   3. Where an absent player's production goes: to the next man up, which is what makes a handcuff worth a spot.
 //
-// What they leave out is the subject of this file:
-//
-//   1. Injury risk in weeks a player is projected healthy. A projection is
-//      "if he plays" (every row carries gp: 1). Skill players actually suit up
-//      for about 86% of their team's games, and the ones who missed games
-//      before keep missing them: one season's availability correlates 0.42
-//      with the next across 146 fantasy-relevant players in 2024–25.
-//   2. A designation that disagrees with the projection. Ja'Marr Chase was
-//      listed Out on Sleeper going into week 5 of 2026 and still projected for
-//      17.4. One of the two is wrong, and the projection alone cannot say which.
-//   3. Where an absent player's production goes. When a starter misses time
-//      his touches do not vanish; they go to the next man up. That is what makes
-//      a handcuff worth rostering and a backup a buy-low before the news breaks.
-//
-// The adjusted horizon is still points per player per week, so everything
-// downstream — lineups, replacement level, trade search — runs unchanged on it.
+// The adjusted horizon is still points per player per week, so everything downstream runs unchanged on it.
 
 import type { Horizon } from './trades'
 import type { PlayerMap, StatLine } from '@/data/types'
-
-const round2 = (x: number) => Math.round(x * 100) / 100
-const median = (xs: number[]) => {
-  if (!xs.length) return 0
-  const s = [...xs].sort((a, b) => a - b)
-  const m = Math.floor(s.length / 2)
-  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2
-}
+import { mean, median, round2 } from '@/shared/lib/num'
+import { gameIsFinal, gameIsLive, zonedInstant } from './gameTime'
 
 export const SKILL_POSITIONS = ['QB', 'RB', 'WR', 'TE'] as const
 
@@ -70,15 +51,42 @@ export const buildSchedule = (games: ScheduleGame[]): Schedule => {
   return { opp, byes, home, weeks, games: games.filter((g) => g?.home && g?.away && typeof g.week === 'number') }
 }
 
+/**
+ * What the time of day says about the coming week, by NFL team: whose game has started, and whose final injury report is
+ * in with the game still to come. Kept in the league (LeagueData `clock`), so everything built from it is a function of
+ * the league alone and a cached or saved copy can be told from a current one.
+ */
+export type WeekClock = { started: string[]; reported: string[] }
+
+/** Eastern hour by which the final injury reports are out, the day before a game. Sunday's come out on Friday. */
+const REPORT_HOUR = 16
+
+const reportIn = (date: string | null | undefined, now: number) => {
+  if (!date) return false
+  const [y, m, d] = date.split('-').map(Number)
+  return now >= zonedInstant(y, m, d - 1, REPORT_HOUR).getTime()
+}
+
+export const weekClock = (schedule: Schedule | null, week: number | undefined, now = Date.now()): WeekClock => {
+  const games = (schedule?.games ?? []).filter((g) => g.week === week)
+  const on = (g: ScheduleGame) => gameIsLive(g, null, now) || gameIsFinal(g, null, now)
+  const teams = (gs: ScheduleGame[]) => gs.flatMap((g) => [g.home, g.away]).sort()
+  return { started: teams(games.filter(on)), reported: teams(games.filter((g) => !on(g) && reportIn(g.date, now))) }
+}
+
 // ---------- Availability from injury history ----------
 
-/** Share of team games a fantasy-relevant skill player suits up for, 2024–25. */
-export const BASE_AVAILABILITY = 0.86
-/**
- * Prior strength in games. A season's availability predicts the next with
- * r = 0.42, so 17 games of history earn 42% weight: 17 x (1 - 0.42) / 0.42 = 23.
- */
-export const AVAILABILITY_PRIOR_GAMES = 23
+// The next four are one fit: how often a starter who was not ruled out played each of the next twelve games, 2019–23
+// (96,930 player-games). On 2025–26 it scored 0.401 log loss, against 0.415 for the constants before it
+// (research/RESULTS.md).
+/** Long-run chance that a starter who is healthy today plays a given game. */
+export const BASE_AVAILABILITY = 0.785
+/** Games of his own record that weigh as much as that. */
+export const AVAILABILITY_PRIOR_GAMES = 110
+/** His chance to play the next game with nothing on the report. */
+const HEALTHY_NEXT = 0.955
+/** How much of the gap between that and the long run is left after each further game. */
+const HEALTHY_DECAY = 0.71
 
 export type SeasonGames = {
   season: number
@@ -89,7 +97,7 @@ export type SeasonGames = {
 }
 
 /** The window a games-played count covers, for saying it in words. */
-export type RecentSpan = 'season' | 'since-last' | 'last-season'
+type RecentSpan = 'season' | 'since-last' | 'last-season'
 
 export type Availability = {
   /** Long-run probability of suiting up for a given team game. */
@@ -176,40 +184,33 @@ export const availabilityRates = (
  * now. Most missed games follow an injury already on the report, so the next
  * game is close to certain and the risk climbs toward the long-run rate.
  */
-export const HEALTHY_DECAY = 0.75
-export const playProbability = (rate: number, weeksAhead: number, decay = HEALTHY_DECAY) =>
-  rate + (1 - rate) * Math.pow(decay, Math.max(1, weeksAhead))
+export const playProbability = (rate: number, weeksAhead: number) => rate + Math.max(0, HEALTHY_NEXT - rate) * Math.pow(HEALTHY_DECAY, weeksAhead - 1)
 
 /**
- * Chance of playing the next game when Sleeper's designation and the
- * projection disagree — the projection has him playing, the report does not.
- * Questionable players suit up about three times in four. An Out or IR tag
- * that the projection ignores is genuinely ambiguous: on a weekday the tag
- * usually describes the last game, while the projection describes the next.
+ * Chance of playing the next game when Sleeper's designation and the projection disagree: the projection has him
+ * playing, the report does not. Questionable (by position) and Doubtful are how often players so listed on the final
+ * injury report played, 2019–26 (1,503 and 172 cases). An Out or IR tag that the projection ignores is ambiguous on a
+ * weekday, when it usually describes the last game; once the week's final report is in, Out is out (1 of 1,031 played).
  */
-export const STATUS_PLAY: Record<string, number> = {
-  Questionable: 0.75,
-  Doubtful: 0.25,
-  Out: 0.5,
-  IR: 0.3,
-  PUP: 0.3,
-  Sus: 0.3,
-}
+const QUESTIONABLE: Record<string, number> = { QB: 0.52, RB: 0.68, WR: 0.76, TE: 0.79 }
+const STATUS_PLAY: Record<string, number> = { Doubtful: 0.02, Out: 0.5, IR: 0.3, PUP: 0.3, Sus: 0.3 }
+export const statusPlay = (status: string, pos: string, finalReport = false): number | undefined =>
+  status === 'Questionable' ? QUESTIONABLE[pos] : status === 'Out' && finalReport ? 0 : STATUS_PLAY[status]
 
 /** Designations that rule a player out of inheriting anyone else's work this week. */
 const UNAVAILABLE = new Set(['Out', 'IR', 'PUP', 'Sus', 'Doubtful', 'NA', 'DNR'])
 
 /**
- * Share of an absent player's projected points that his teammates at the
- * position absorb. Measured on 2026 weekly projections wherever Sleeper zeroes
- * a player for some weeks and has him back for others: QB 0.84 (4 cases, all
- * to the backup), RB 0.89 (5, spread across the committee), WR 0.64 (4),
- * TE 0.16 (2). Tight end is the thinnest sample, and its targets largely go to
- * receivers instead, so it is set low rather than to zero.
+ * Share of an absent starter's projected points that his teammates at the position take over. Measured on 2023–25
+ * weekly data: QB 0.89 (154 absences), RB 0.82 (116), WR 0.55 (178), TE 0.53 (50, 95% range 0.45–0.62).
  */
-export const TRANSFER: Record<string, number> = { QB: 0.85, RB: 0.85, WR: 0.6, TE: 0.3 }
-/** Of what moves, the share the next man up takes; the rest spreads by role. */
-export const NEXT_MAN_SHARE = 0.6
+export const TRANSFER: Record<string, number> = { QB: 0.85, RB: 0.85, WR: 0.6, TE: 0.53 }
+/**
+ * How it splits among the running backs, receivers or tight ends who are left: by projection to this power. Close to
+ * even: over 604 absences the next man up took 40% of a back's work and 7% of a receiver's, where 1 (by role) gives
+ * him 74% and 51%.
+ */
+const ROLE_POWER = 0.25
 
 // ---------- Usage ----------
 
@@ -237,7 +238,7 @@ export type Usage = {
  * projection moves by about the same (0.35 and 0.24), so this explains a role
  * change rather than adjusting for it.
  */
-export const ROLE_CARRYOVER = { RB: 0.34, WR: 0.29, TE: 0.29 } as Record<string, number>
+const ROLE_CARRYOVER = { RB: 0.34, WR: 0.29, TE: 0.29 } as Record<string, number>
 /** A swing worth a note: at least this many carries plus targets, and a third of his usual. */
 export const ROLE_SWING = 6
 
@@ -259,17 +260,16 @@ export const usageFromStats = (weeks: { week: number; stats: Record<string, Stat
     }
   }
   const out: Record<string, Usage> = {}
-  const avg = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0)
   for (const id of Object.keys(perPlayer)) {
     const g = perPlayer[id]
     const recent = g.slice(-2)
     out[id] = {
-      snaps: round2(avg(g.map((x) => x.snap))),
-      recentSnaps: round2(avg(recent.map((x) => x.snap))),
-      opps: round2(avg(g.map((x) => x.opps))),
-      recentOpps: round2(avg(recent.map((x) => x.opps))),
+      snaps: round2(mean(g.map((x) => x.snap))),
+      recentSnaps: round2(mean(recent.map((x) => x.snap))),
+      opps: round2(mean(g.map((x) => x.opps))),
+      recentOpps: round2(mean(recent.map((x) => x.opps))),
       lastOpps: g[g.length - 1].opps,
-      priorOpps: round2(avg(g.slice(0, -1).map((x) => x.opps))),
+      priorOpps: round2(mean(g.slice(0, -1).map((x) => x.opps))),
       lastSnaps: round2(g[g.length - 1].snap),
       lastWeek: g[g.length - 1].week,
       games: g.length,
@@ -292,6 +292,8 @@ export type ContextNote =
 export type PlayerContext = {
   /** Mean probability of playing across the horizon's game weeks. */
   play: number
+  /** The same for an average healthy player over his weeks: what "low" is judged against (playRisk). */
+  usual: number
   availability: Availability | null
   /** Weighted mean points per week before and after adjustment. */
   raw: number
@@ -306,15 +308,30 @@ export type PlayerContext = {
   notes: ContextNote[]
 }
 
-export type AdjustInput = {
+/**
+ * Whether he is less likely to play than an average healthy player over the same weeks: 'low' by 4 points or more (about
+ * four in ten of his games missed over two seasons, or a designation this week), 'some' by 2. A fixed cutoff would not
+ * do: everyone's chance falls the further ahead the weeks run.
+ */
+export const playRisk = (c: Pick<PlayerContext, 'play' | 'usual'> | undefined): 'low' | 'some' | null =>
+  !c || !(c.usual - c.play >= 0.015) ? null : c.usual - c.play < 0.035 ? 'some' : 'low'
+
+type AdjustInput = {
   horizon: Horizon
+  /**
+   * The same weeks as Sleeper has them, for anything that compares one of his weeks with another: whether a tag is already
+   * in the number, a spot covered for a few weeks, how the playoff opponents look. Our correction differs by week, so it
+   * would read as news. Left out, `horizon` itself.
+   */
+  sleeper?: Horizon
   players: PlayerMap
   availability: Record<string, Availability>
   schedule: Schedule | null
   usage?: Record<string, Usage>
   /** First week of the fantasy playoffs, for the playoff schedule note. */
   playoffStart?: number
-  decay?: number
+  /** Whose game has started and whose final injury report is in, in the first week. */
+  clock?: WeekClock
 }
 
 type Group = { team: string; pos: string; ids: string[] }
@@ -324,21 +341,22 @@ type Group = { team: string; pos: string; ids: string[] }
  *
  * Per week: each player keeps his projection times his chance of playing; the
  * rest leaves him, and his teammates at the position pick up their measured
- * share of it — most of it to the next man up, the remainder spread by role.
+ * share of it: a quarterback's to his backup, anyone else's spread among them.
  * Weeks the projection already zeroes him are left alone, because Sleeper has
  * already moved that work to whoever inherits it.
  */
 export const adjustHorizon = (input: AdjustInput): { horizon: Horizon; context: Record<string, PlayerContext> } => {
-  const { horizon, players, availability, schedule, usage } = input
-  const decay = input.decay ?? HEALTHY_DECAY
+  const { horizon, players, availability, schedule, usage, sleeper = horizon } = input
+  const started = new Set(input.clock?.started)
+  const reported = new Set(input.clock?.reported)
   if (!horizon.length) return { horizon: [], context: {} }
   const latestUsageWeek = Math.max(0, ...Object.values(usage ?? {}).map((u) => u.lastWeek))
 
   // Normal level: a player's typical projection in weeks he is projected to play.
   const normal: Record<string, number> = {}
   const nonzero: Record<string, number[]> = {}
-  for (const w of horizon) for (const id of Object.keys(w.pts)) if (w.pts[id] > 0) (nonzero[id] ??= []).push(w.pts[id])
-  for (const id of Object.keys(nonzero)) normal[id] = median(nonzero[id])
+  for (const w of sleeper) for (const id of Object.keys(w.pts)) if (w.pts[id] > 0) (nonzero[id] ??= []).push(w.pts[id])
+  for (const id of Object.keys(nonzero)) normal[id] = median(nonzero[id])!
 
   // Skill-position groups per NFL team, including backups with no projection —
   // they are exactly the players an injury promotes.
@@ -372,6 +390,7 @@ export const adjustHorizon = (input: AdjustInput): { horizon: Horizon; context: 
   const gainedBy: Record<string, number> = {}
   const bumpSources: Record<string, Record<string, number>> = {}
   const playSum: Record<string, number> = {}
+  const usualSum: Record<string, number> = {}
   const playWeight: Record<string, number> = {}
   const statusNote: Record<string, ContextNote> = {}
 
@@ -391,15 +410,20 @@ export const adjustHorizon = (input: AdjustInput): { horizon: Horizon; context: 
       }
       let play: number
       const status = p.injury ?? ''
-      if (wi === 0 && STATUS_PLAY[status] !== undefined && raw >= 0.8 * (normal[id] ?? raw)) {
-        play = STATUS_PLAY[status]
+      const on = wi === 0 && started.has(p.team ?? '')
+      const listed = wi === 0 ? statusPlay(status, p.pos, reported.has(p.team ?? '')) : undefined
+      // Once his game has started a tag says he was hurt in it, not that he sat out.
+      if (on) play = 1
+      else if (listed !== undefined && (listed === 0 || (sleeper[0].pts[id] ?? 0) >= 0.8 * (normal[id] ?? 0))) {
+        play = listed
         statusNote[id] = { kind: 'status', status, week: w.week, play }
       } else {
-        play = playProbability(availability[id]?.rate ?? BASE_AVAILABILITY, weeksAhead, decay)
+        play = playProbability(availability[id]?.rate ?? BASE_AVAILABILITY, weeksAhead)
       }
       playThisWeek[id] = play
       out[id] = raw * play
       playSum[id] = (playSum[id] ?? 0) + play * weight
+      usualSum[id] = (usualSum[id] ?? 0) + (on ? 1 : playProbability(BASE_AVAILABILITY, weeksAhead)) * weight
       playWeight[id] = (playWeight[id] ?? 0) + weight
       lostBy[id] = (lostBy[id] ?? 0) + raw * (1 - play) * weight
     }
@@ -418,25 +442,20 @@ export const adjustHorizon = (input: AdjustInput): { horizon: Horizon; context: 
         // his own odds of playing scale what he takes. An injured teammate
         // counts again from the week he is projected back.
         const candidates = g.ids.filter(
-          (id) => id !== absent && !(UNAVAILABLE.has(players[id].injury ?? '') && (w.pts[id] ?? 0) <= 0),
+          (id) => id !== absent && (playThisWeek[id] ?? 1) >= 0.1 && !(UNAVAILABLE.has(players[id].injury ?? '') && (w.pts[id] ?? 0) <= 0),
         )
         if (!candidates.length) continue
-        const rank = g.ids.indexOf(absent)
-        const next = candidates.find((id) => g.ids.indexOf(id) > rank) ?? candidates[0]
         const shares: Record<string, number> = {}
-        if (g.pos === 'QB') {
-          shares[next] = 1
+        const roles = g.pos === 'QB' ? [] : candidates.filter((id) => (w.pts[id] ?? 0) > 0)
+        if (roles.length) {
+          const total = roles.reduce((a, id) => a + w.pts[id] ** ROLE_POWER, 0)
+          for (const id of roles) shares[id] = w.pts[id] ** ROLE_POWER / total
         } else {
-          shares[next] = NEXT_MAN_SHARE
-          const basis = candidates.map((id) => Math.max(w.pts[id] ?? 0, 0))
-          const total = basis.reduce((a, b) => a + b, 0)
-          candidates.forEach((id, i) => {
-            const part = total > 0 ? basis[i] / total : id === next ? 1 : 0
-            shares[id] = (shares[id] ?? 0) + (1 - NEXT_MAN_SHARE) * part
-          })
+          const rank = g.ids.indexOf(absent)
+          shares[candidates.find((id) => g.ids.indexOf(id) > rank) ?? candidates[0]] = 1
         }
         for (const id of Object.keys(shares)) {
-          const own = playThisWeek[id] ?? playProbability(availability[id]?.rate ?? BASE_AVAILABILITY, weeksAhead, decay)
+          const own = playThisWeek[id] ?? playProbability(availability[id]?.rate ?? BASE_AVAILABILITY, weeksAhead)
           const add = missing * shares[id] * own
           if (add <= 0) continue
           out[id] = (out[id] ?? 0) + add
@@ -482,7 +501,7 @@ export const adjustHorizon = (input: AdjustInput): { horizon: Horizon; context: 
 
     // Absences Sleeper already modelled: when he is due back, and who is
     // covering for him until then.
-    const playWeeks = horizon.filter((w) => !schedule || schedule.opp[p.team ?? '']?.[w.week])
+    const playWeeks = sleeper.filter((w) => !schedule || schedule.opp[p.team ?? '']?.[w.week])
     const firstOn = playWeeks.find((w) => (w.pts[id] ?? 0) > 0)
     if (normal[id] && playWeeks.length && (playWeeks[0].pts[id] ?? 0) <= 0) {
       notes.push({ kind: 'returns', week: firstOn ? firstOn.week : null })
@@ -508,7 +527,7 @@ export const adjustHorizon = (input: AdjustInput): { horizon: Horizon; context: 
       notes.push({ kind: 'usage', prior: u.priorOpps, last: u.lastOpps, lastSnaps: u.lastSnaps, carryover: ROLE_CARRYOVER[p.pos] ?? 0.3, injury: p.injury })
     }
     if (input.playoffStart != null && normal[id]) {
-      const po = horizon.filter((w) => w.week >= input.playoffStart! && (w.pts[id] ?? 0) > 0)
+      const po = sleeper.filter((w) => w.week >= input.playoffStart! && (w.pts[id] ?? 0) > 0)
       if (po.length) {
         const vs = po.reduce((a, w) => a + w.pts[id] / normal[id], 0) / po.length - 1
         if (Math.abs(vs) >= 0.06) notes.push({ kind: 'playoffs', weeks: po.map((w) => w.week), vsNormal: round2(vs) })
@@ -516,6 +535,7 @@ export const adjustHorizon = (input: AdjustInput): { horizon: Horizon; context: 
     }
     context[id] = {
       play: round2(playWeight[id] ? playSum[id] / playWeight[id] : 1),
+      usual: round2(playWeight[id] ? usualSum[id] / playWeight[id] : 1),
       availability: av,
       raw: round2(raw),
       adjusted: round2(adj),

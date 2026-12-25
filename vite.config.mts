@@ -106,6 +106,6 @@ export default defineConfig({
     environment: 'node',
     // The grades worker has its own install and runs on Cloudflare; its pure logic is tested from src/**/__tests__.
     // The live accuracy suite reads Sleeper's API on its own schedule: npm run test:accuracy.
-    exclude: [...configDefaults.exclude, 'workers/**', 'tests/accuracy/**', 'research/**'],
+    exclude: [...configDefaults.exclude, 'workers/**', 'tests/accuracy/**', 'research/**', 'scripts/golden/**'],
   },
 })

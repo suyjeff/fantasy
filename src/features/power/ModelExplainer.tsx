@@ -11,8 +11,8 @@ const TEXT: Record<RankingModel, { title: string; body: React.ReactNode }> = {
     body: (
       <>
         <p>
-          Rating = each week&apos;s best projected lineup, plus the manager&apos;s lineup habit: how many projected points a week the starters they actually use fall
-          short of it, empty slots and players left on bye included. The habit is shrunk toward the league&apos;s as if every manager had <N>{LINEUP_PRIOR_GAMES}</N>{' '}
+          Rating = each week&apos;s best projected lineup, plus the manager&apos;s lineup gap: how many projected points a week the starters they actually use fall
+          short of it, empty slots and players left on bye included. The gap is shrunk toward the league&apos;s as if every manager had <N>{LINEUP_PRIOR_GAMES}</N>{' '}
           avg game behind them, since it repeats week after week.
         </p>
         <p>

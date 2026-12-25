@@ -1,16 +1,16 @@
 // The forecast's seasons, drawn once and replayed for any locks and luck. Drawing (a hash and an inverse normal per
-// draw, src/engine/forecast simNormal) is most of a simulation's cost; adding the kept draws up is cheap. A banked run is the
-// arithmetic of src/engine/forecast playSeason on the same numbers, so it equals simulateSeason exactly.
+// draw, src/engine/forecast simNormal) is most of a simulation's cost; adding the kept draws up is cheap. Every season the
+// app plays is played here, whether its draws are kept for replays or used once.
 
-import { compile, finishSim, lockedScores, lockKey, LEVEL_SLOT, seedOrder, simNormal, SIM, type SimCounts, type SimInput, type SimTeam } from './forecast'
-
-type Compiled = ReturnType<typeof compile>
+import { compile, finishSim, lockedScores, lockKey, LEVEL_SLOT, seedOrder, simNormal, SIM, stakesOf, stakesRuns, type Compiled, type Forecast, type SimCounts, type SimInput, type SimTeam, type Stakes } from './forecast'
 
 export type Bank = {
   /** The run the draws are for, without locks; luck and locks are applied when it is played. */
   input: SimInput
   c: Compiled
   sims: number
+  /** Seasons held at once: all of them, or a few for a run played once. */
+  held: number
   n: number
   /** Regular-season games, in compile() order. */
   G: number
@@ -19,11 +19,12 @@ export type Bank = {
   roundAt: number[]
   level: Float64Array
   game: Float64Array
+  /** Drawn as a bracket first needs them (NaN until then): half the league never plays a playoff week. */
   playoff: Float64Array
   drawn: number
 }
 
-export const newBank = (input: SimInput): Bank => {
+export const newBank = (input: SimInput, held = input.sims): Bank => {
   const c = compile({ ...input, locks: undefined })
   const roundAt: number[] = []
   let W = 0
@@ -31,28 +32,24 @@ export const newBank = (input: SimInput): Bank => {
     roundAt.push(W)
     W += ws.length
   }
-  const sims = input.sims
-  return { input, c, sims, n: c.n, G: c.games.length, W, roundAt, level: new Float64Array(sims * c.n), game: new Float64Array(sims * c.games.length * 2), playoff: new Float64Array(sims * W * c.n), drawn: 0 }
+  return { input, c, sims: input.sims, held, n: c.n, G: c.games.length, W, roundAt, level: new Float64Array(held * c.n), game: new Float64Array(held * c.games.length * 2), playoff: new Float64Array(held * W * c.n), drawn: 0 }
 }
 
 const drawBank = (b: Bank, upTo: number) => {
-  const { input, c, n, G, W, roundAt } = b
+  const { input, c, n, G, W, held } = b
   const seed = input.seed ?? SIM.seed
   const from = input.from ?? 0
   const end = Math.min(upTo, b.sims)
   for (let k = b.drawn; k < end; k++) {
     const s = from + k
-    for (let i = 0; i < n; i++) b.level[k * n + i] = simNormal(seed, s, LEVEL_SLOT, input.teams[i])
+    const h = k % held
+    b.playoff.fill(NaN, h * W * n, (h + 1) * W * n)
+    for (let i = 0; i < n; i++) b.level[h * n + i] = simNormal(seed, s, LEVEL_SLOT, input.teams[i])
     for (let gi = 0; gi < G; gi++) {
       const g = c.games[gi]
-      b.game[(k * G + gi) * 2] = simNormal(seed, s, g.week, g.a)
-      b.game[(k * G + gi) * 2 + 1] = simNormal(seed, s, g.week, g.b)
+      b.game[(h * G + gi) * 2] = simNormal(seed, s, g.week, g.a)
+      b.game[(h * G + gi) * 2 + 1] = simNormal(seed, s, g.week, g.b)
     }
-    c.rounds.forEach((ws, r) =>
-      ws.forEach((w, j) => {
-        for (let i = 0; i < n; i++) b.playoff[(k * W + roundAt[r] + j) * n + i] = simNormal(seed, s, w, input.teams[i])
-      }),
-    )
   }
   b.drawn = Math.max(b.drawn, end)
 }
@@ -82,24 +79,25 @@ const prepare = (b: Bank, input: SimInput, me: number | null): Play => {
   return { c, input, sigma: input.sigma, tau: input.tau, sd: Math.SQRT2 * input.sigma, mi, myGames }
 }
 
-/** Season k's regular season, as playSeason plays it; `flipGi` locks one more game, to `flipTo`, for this season. */
+/** Season k's regular season; `flipGi` locks one more game, to `flipTo`, for this season. */
 const playRegular = (b: Bank, p: Play, k: number, s: Season, flipGi = -1, flipTo = 0) => {
   const { c, input, sigma, tau, sd } = p
   const { n, G } = b
   const { teams, record } = input
   const { wins, pf, level, sc, won } = s
+  const h = k % b.held
   for (let i = 0; i < n; i++) {
     const r = record[teams[i]] ?? { wins: 0, losses: 0, ties: 0, pf: 0 }
     wins[i] = r.wins + r.ties * 0.5
     pf[i] = r.pf
-    level[i] = tau * b.level[k * n + i]
+    level[i] = tau * b.level[h * n + i]
   }
   let start = 0
   const week: { i: number; x: number }[] = []
   for (let gi = 0; gi < G; gi++) {
     const g = c.games[gi]
-    let sa = g.ma + level[g.ia] + sigma * b.game[(k * G + gi) * 2]
-    let sb = g.mb + level[g.ib] + sigma * b.game[(k * G + gi) * 2 + 1]
+    let sa = g.ma + level[g.ia] + sigma * b.game[(h * G + gi) * 2]
+    let sb = g.mb + level[g.ib] + sigma * b.game[(h * G + gi) * 2 + 1]
     const lock = gi === flipGi ? flipTo : g.lock
     if (lock !== undefined) [sa, sb] = lockedScores(lock === g.a, sa, sb, g.ma + level[g.ia] - g.mb - level[g.ib], sd)
     sc[gi * 2] = sa
@@ -167,58 +165,45 @@ const rankOf = (p: Play, s: Season, mi: number) => {
   return r
 }
 
-/** Season k's bracket, as playSeason plays it. */
-const playBracket = (b: Bank, p: Play, k: number, standings: number[], level: Float64Array, mine: MineStats | null) => {
-  const { c, sigma, mi } = p
-  const { n, W } = b
+/** One playoff game: the round, its sides (y null: a bye), who won, their scores. */
+type OnGame = (round: number, x: number, y: number | null, w: number, sx: number, sy: number) => void
+
+/** Season k's bracket (fixed; empty slots are byes), each game told to `onGame`. */
+const playBracket = (b: Bank, p: Play, k: number, standings: number[], level: Float64Array, onGame?: OnGame) => {
+  const { c, sigma } = p
+  const { n, W, input } = b
   if (!c.size) return { finalists: [] as number[], champion: null as number | null }
   let alive: (number | null)[] = c.order.map((seedNo) => (seedNo <= c.nPlayoff ? standings[seedNo - 1] : null))
   let finalists: number[] = []
   let round = 0
-  const mySeed = mi >= 0 ? standings.indexOf(mi) + 1 : 0
   while (alive.length > 1) {
+    // The last two standing are the finalists, whatever the bracket size.
     if (alive.length === 2) finalists = alive.filter((x): x is number => x !== null)
     const ws = c.rounds[round]
-    const at = b.roundAt[round]
     const score = (i: number) => {
       let x = c.roundMean[round][i]
-      for (let j = 0; j < ws.length; j++) x += level[i] + sigma * b.playoff[(k * W + at + j) * n + i]
+      for (let j = 0; j < ws.length; j++) {
+        const at = ((k % b.held) * W + b.roundAt[round] + j) * n + i
+        if (b.playoff[at] !== b.playoff[at]) b.playoff[at] = simNormal(input.seed ?? SIM.seed, (input.from ?? 0) + k, ws[j], input.teams[i])
+        x += level[i] + sigma * b.playoff[at]
+      }
       return x
     }
     const next: (number | null)[] = []
     for (let m = 0; m < alive.length; m += 2) {
       const x = alive[m]
       const y = alive[m + 1]
-      const mineHere = mine && (x === mi || y === mi)
       if (x === null || y === null) {
-        next.push(x ?? y)
-        if (mineHere) {
-          const rd = mine.rounds[round]
-          rd.reach++
-          rd.win++
-          rd.opp[-1] = (rd.opp[-1] ?? 0) + 1
-          if (round === 0) {
-            const f = (mine.firstBySeed[mySeed] ??= {})
-            f[-1] = (f[-1] ?? 0) + 1
-          }
-        }
+        const t = x ?? y
+        next.push(t)
+        if (t !== null) onGame?.(round, t, null, t, 0, 0)
         continue
       }
       const sx = score(x)
       const sy = score(y)
       const w = sx >= sy ? x : y
       next.push(w)
-      if (mineHere) {
-        const other = p.input.teams[x === mi ? y : x]
-        const rd = mine.rounds[round]
-        rd.reach++
-        if (w === mi) rd.win++
-        rd.opp[other] = (rd.opp[other] ?? 0) + 1
-        if (round === 0) {
-          const f = (mine.firstBySeed[mySeed] ??= {})
-          f[other] = (f[other] ?? 0) + 1
-        }
-      }
+      onGame?.(round, x, y, w, sx, sy)
     }
     alive = next
     round++
@@ -246,13 +231,28 @@ const bankRunner = (b: Bank, input: SimInput, me: number | null) => {
       : null
   const s = season(b)
   const { wins, won } = s
+  let mySeed = 0
+  const follow: OnGame | undefined = mine
+    ? (round, x, y, w) => {
+        if (x !== p.mi && y !== p.mi) return
+        const other = y === null ? -1 : teams[x === p.mi ? y : x]
+        const rd = mine.rounds[round]
+        rd.reach++
+        if (w === p.mi) rd.win++
+        rd.opp[other] = (rd.opp[other] ?? 0) + 1
+        if (round > 0) return
+        const f = (mine.firstBySeed[mySeed] ??= {})
+        f[other] = (f[other] ?? 0) + 1
+      }
+    : undefined
   let k = 0
   const step = (count: number) => {
     const end = Math.min(b.sims, k + count)
     for (; k < end; k++) {
       playRegular(b, p, k, s)
       const standings = standingsOf(p, s)
-      const { finalists, champion } = playBracket(b, p, k, standings, s.level, mine)
+      if (mine) mySeed = standings.indexOf(p.mi) + 1
+      const { finalists, champion } = playBracket(b, p, k, standings, s.level, follow)
       standings.forEach((i, rank) => {
         const o = tally[teams[i]]
         o.seeds[rank + 1]++
@@ -267,8 +267,7 @@ const bankRunner = (b: Bank, input: SimInput, me: number | null) => {
         for (const gi of p.myGames) if ((won[gi] === 1) === (c.games[gi].a === me)) w++
         const rec = mine.byRecord[w]
         rec.n++
-        const rank = standings.indexOf(p.mi)
-        if (rank < c.nPlayoff && c.size) rec.in++
+        if (mySeed <= c.nPlayoff && c.size) rec.in++
         mine.sims++
       }
     }
@@ -361,61 +360,30 @@ export const byLeverage = (levers: Lever[]) => [...levers].sort((x, y) => y.swin
  * Every team's chance to play in each playoff round and to win it, over the bank's seasons with `input`'s locks: the
  * bracket odds for everyone, the same seasons as the odds. Index r of `reach` is round r; `title` is the last win.
  */
-export type ReachRun = { sims: number; reach: Record<number, number[]>; win: Record<number, number[]> }
+export type ReachRun = { reach: Record<number, number[]>; win: Record<number, number[]> }
 
 export function* reachSteps(b: Bank, input: SimInput, slice = 200): Generator<void, ReachRun> {
   const p = prepare(b, input, null)
-  const { c } = p
-  const { n, W } = b
   const teams = input.teams
-  const nR = c.rounds.length
-  const reach = teams.map(() => new Float64Array(nR))
-  const win = teams.map(() => new Float64Array(nR))
+  const reach = teams.map(() => new Float64Array(p.c.rounds.length))
+  const win = teams.map(() => new Float64Array(p.c.rounds.length))
   const s = season(b)
+  // A bye reaches and wins its round.
+  const count: OnGame = (round, x, y, w) => {
+    reach[x][round]++
+    if (y !== null) reach[y][round]++
+    win[w][round]++
+  }
   let k = 0
   while (k < b.sims) {
     const end = Math.min(b.sims, k + slice)
     for (; k < end; k++) {
       playRegular(b, p, k, s)
-      if (!c.size) continue
-      const standings = standingsOf(p, s)
-      let alive: (number | null)[] = c.order.map((seedNo) => (seedNo <= c.nPlayoff ? standings[seedNo - 1] : null))
-      let round = 0
-      while (alive.length > 1) {
-        const ws = c.rounds[round]
-        const at = b.roundAt[round]
-        const score = (i: number) => {
-          let x = c.roundMean[round][i]
-          for (let j = 0; j < ws.length; j++) x += s.level[i] + p.sigma * b.playoff[(k * W + at + j) * n + i]
-          return x
-        }
-        const next: (number | null)[] = []
-        for (let m = 0; m < alive.length; m += 2) {
-          const x = alive[m]
-          const y = alive[m + 1]
-          if (x === null || y === null) {
-            // A bye reaches and wins its round, as playBracket counts it.
-            const t = x ?? y
-            if (t !== null) {
-              reach[t][round]++
-              win[t][round]++
-            }
-            next.push(t)
-            continue
-          }
-          reach[x][round]++
-          reach[y][round]++
-          const w = score(x) >= score(y) ? x : y
-          win[w][round]++
-          next.push(w)
-        }
-        alive = next
-        round++
-      }
+      playBracket(b, p, k, standingsOf(p, s), s.level, count)
     }
     if (k < b.sims) yield
   }
-  const out: ReachRun = { sims: k, reach: {}, win: {} }
+  const out: ReachRun = { reach: {}, win: {} }
   teams.forEach((t, i) => {
     out.reach[t] = Array.from(reach[i], (x) => x / Math.max(1, k))
     out.win[t] = Array.from(win[i], (x) => x / Math.max(1, k))
@@ -444,4 +412,55 @@ export function* leverSteps(b: Bank, input: SimInput, me: number, sims = b.sims)
   const per = Math.max(1, Math.floor(120 / r.weight))
   while (!r.step(per)) yield
   return r.result()
+}
+
+/** What the page asks of a forecast's seasons as it opens: what each of this week's games is worth, and the round odds. */
+export type SeasonRead = { stakes: Record<number, Stakes>; reach: ReachRun }
+
+/** Both from one drawing of the forecast's seasons: the numbers weekStakes and a run of reachSteps give. */
+export function* seasonSteps(f: Forecast): Generator<void, SeasonRead> {
+  const b = newBank(f.simInput)
+  yield* drawSteps(b)
+  const stakes: Record<number, Stakes> = {}
+  for (const r of stakesRuns(f)) {
+    const a = yield* bankSteps(b, r.aWins)
+    const c = yield* bankSteps(b, r.bWins)
+    Object.assign(stakes, stakesOf(r.game, bankOdds(a), bankOdds(c)))
+  }
+  return { stakes, reach: yield* reachSteps(b, f.simInput) }
+}
+
+/** Seasons a run played once holds at a time: few enough to stay in the processor's cache. */
+const STRETCH = 64
+
+/** A run played once, some seasons a step. */
+export function* simSteps(input: SimInput): Generator<void, Record<number, SimTeam>> {
+  const b = newBank(input, Math.min(STRETCH, input.sims))
+  const r = bankRunner(b, input, null)
+  for (;;) {
+    drawBank(b, b.drawn + STRETCH)
+    if (r.step(STRETCH)) return bankOdds(r.result())
+    yield
+  }
+}
+
+export const simulateSeason = (input: SimInput): Record<number, SimTeam> => {
+  const g = simSteps(input)
+  for (;;) {
+    const r = g.next()
+    if (r.done) return r.value
+  }
+}
+
+/** One season of a run kept whole, by index in its stream: what the playoff simulator shows. */
+export const playOne = (input: SimInput, from: number) => {
+  const b = newBank({ ...input, from, sims: 1 })
+  drawBank(b, 1)
+  const p = prepare(b, input, null)
+  const s = season(b)
+  playRegular(b, p, 0, s)
+  const standings = standingsOf(p, s)
+  const playoff: Parameters<OnGame>[] = []
+  playBracket(b, p, 0, standings, s.level, (...g) => playoff.push(g))
+  return { c: p.c, standings, sc: s.sc, playoff }
 }

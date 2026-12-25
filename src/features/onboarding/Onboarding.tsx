@@ -12,7 +12,7 @@ import { feedback } from '@/shared/lib/feedback'
 
 export type OnboardResult = { provider: 'sleeper'; username: string } | { provider: 'espn'; leagueId: string; teamId: number }
 
-export type OnboardInitial = { provider: Provider; username: string; espnLeagueId: string | null; espnTeamId: number | null }
+type OnboardInitial = { provider: Provider; username: string; espnLeagueId: string | null; espnTeamId: number | null }
 
 type Status = { kind: 'idle' } | { kind: 'checking' } | { kind: 'error'; msg: string }
 
@@ -22,21 +22,13 @@ const parseLeagueId = (s: string) => {
   return t.match(/leagueId=(\d+)/i)?.[1] ?? (/^\d+$/.test(t) ? t : null)
 }
 
-/**
- * First visit only: ask where the league lives and who you are in it, check it
- * exists, then hand it back. Sleeper needs a username; ESPN a league id and
- * then a pick from its teams. Remembering it is simply what happens next (no
- * box to tick, no notice about it); switching or starting over lives in the
- * profile menu.
- */
+/** Asks where the league lives and who you are in it, checks it exists, then hands it back. Settings' Switch user reopens it. */
 const Onboarding = ({ initial, onDone, onCancel, cancelLabel, hint }: { initial: OnboardInitial; onDone: (r: OnboardResult) => void; onCancel?: () => void; cancelLabel?: string; /** Why they are here, when a shared link sent them (it opens once they are in). */ hint?: string }) => {
   const [provider, setProvider] = useState<Provider>(initial.provider)
   const [name, setName] = useState(initial.username)
   const [leagueText, setLeagueText] = useState(initial.espnLeagueId ?? '')
   const [state, setState] = useState<Status>({ kind: 'idle' })
   useTitle(`${SITE} · connect your league`)
-  // A check that comes back wrong (no such user, no answer) knocks, as a form that will not go through; src/shared/lib/haptics
-  // keeps it to one a touch asked for.
   useEffect(() => {
     if (state.kind === 'error') feedback.error({ late: true })
   }, [state])
@@ -105,6 +97,32 @@ const Onboarding = ({ initial, onDone, onCancel, cancelLabel, hint }: { initial:
   const espn = provider === 'espn'
   const teams = found ? espnTeamChoices(found.league) : []
   const ready = espn ? (found ? teamId != null : !!parseLeagueId(leagueText)) : !!name.trim()
+  const field = (f: { label: string; mark: string; value: string; onChange: (v: string) => void; placeholder: string; autoComplete?: string; note?: string }) => (
+    <label className="block">
+      <span className="ff-label mb-1.5 block">{f.label}</span>
+      <span className={cx('flex h-11 items-center border bg-ff-sunken focus-within:ring-2 focus-within:ring-ff-accent/40', state.kind === 'error' ? 'border-ff-neg/60' : 'border-ff-line')}>
+        <span className="ps-3 font-mono text-14 text-ff-muted">{f.mark}</span>
+        <input
+          ref={input}
+          value={f.value}
+          onChange={(e) => {
+            f.onChange(e.target.value)
+            if (state.kind === 'error') setState({ kind: 'idle' })
+          }}
+          autoCapitalize="none"
+          autoCorrect="off"
+          autoComplete={f.autoComplete ?? 'off'}
+          spellCheck={false}
+          enterKeyHint="go"
+          aria-invalid={state.kind === 'error'}
+          aria-describedby={cx('onboard-msg', f.note)}
+          disabled={checking}
+          placeholder={f.placeholder}
+          className="h-full min-w-0 flex-1 bg-transparent px-1.5 font-mono text-16 text-ff-text outline-hidden placeholder:text-ff-muted/60"
+        />
+      </span>
+    </label>
+  )
   return (
     <div className="ff ff-canvas flex min-h-svh flex-col bg-ff-bg text-ff-text">
       <header className="flex h-11 items-center justify-between border-b border-ff-line bg-ff-panel px-3">
@@ -143,30 +161,7 @@ const Onboarding = ({ initial, onDone, onCancel, cancelLabel, hint }: { initial:
                     The @handle on your Sleeper profile (tap your avatar in the app), not your display name. Capitals don&apos;t matter. No password, no sign-up.
                   </p>
                 </div>
-                <label className="block">
-                  <span className="ff-label mb-1.5 block">username</span>
-                  <span className={cx('flex h-11 items-center border bg-ff-sunken focus-within:ring-2 focus-within:ring-ff-accent/40', state.kind === 'error' ? 'border-ff-neg/60' : 'border-ff-line')}>
-                    <span className="ps-3 font-mono text-14 text-ff-muted">@</span>
-                    <input
-                      ref={input}
-                      value={name}
-                      onChange={(e) => {
-                        setName(e.target.value)
-                        if (state.kind === 'error') setState({ kind: 'idle' })
-                      }}
-                      autoCapitalize="none"
-                      autoCorrect="off"
-                      autoComplete="username"
-                      spellCheck={false}
-                      enterKeyHint="go"
-                      aria-invalid={state.kind === 'error'}
-                      aria-describedby="onboard-msg"
-                      disabled={checking}
-                      placeholder="username"
-                      className="h-full min-w-0 flex-1 bg-transparent px-1.5 font-mono text-16 text-ff-text outline-hidden placeholder:text-ff-muted/60"
-                    />
-                  </span>
-                </label>
+                {field({ label: 'username', mark: '@', value: name, onChange: setName, autoComplete: 'username', placeholder: 'username' })}
               </>
             )}
 
@@ -178,31 +173,7 @@ const Onboarding = ({ initial, onDone, onCancel, cancelLabel, hint }: { initial:
                     Open your league on fantasy.espn.com and copy the number after <span className="font-mono text-ff-text">leagueId=</span> in the address bar. Pasting the whole address works too.
                   </p>
                 </div>
-                <label className="block">
-                  <span className="ff-label mb-1.5 block">league id</span>
-                  <span className={cx('flex h-11 items-center border bg-ff-sunken focus-within:ring-2 focus-within:ring-ff-accent/40', state.kind === 'error' ? 'border-ff-neg/60' : 'border-ff-line')}>
-                    <span className="ps-3 font-mono text-14 text-ff-muted">#</span>
-                    <input
-                      ref={input}
-                      value={leagueText}
-                      onChange={(e) => {
-                        setLeagueText(e.target.value)
-                        if (state.kind === 'error') setState({ kind: 'idle' })
-                      }}
-                      inputMode="text"
-                      autoCapitalize="none"
-                      autoCorrect="off"
-                      autoComplete="off"
-                      spellCheck={false}
-                      enterKeyHint="go"
-                      aria-invalid={state.kind === 'error'}
-                      aria-describedby="onboard-msg onboard-note"
-                      disabled={checking}
-                      placeholder="e.g. 1234567"
-                      className="h-full min-w-0 flex-1 bg-transparent px-1.5 font-mono text-16 text-ff-text outline-hidden placeholder:text-ff-muted/60"
-                    />
-                  </span>
-                </label>
+                {field({ label: 'league id', mark: '#', value: leagueText, onChange: setLeagueText, placeholder: 'e.g. 1234567', note: 'onboard-note' })}
                 <p id="onboard-note" className="border-s-2 border-ff-warn/60 ps-2.5 text-12 leading-normal text-ff-text2">
                   Only leagues viewable to the public work. {ESPN_PRIVATE_HELP}
                 </p>

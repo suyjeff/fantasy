@@ -20,9 +20,11 @@ export type Ask = {
   held?: boolean
 }
 /** Where a widget goes, in columns and rows from 0. */
-export type Slot = { x: number; y: number; w: number; h: number }
+type Slot = { x: number; y: number; w: number; h: number }
 
 type State = { cost: number; /** Each column's depth so far, and the last widget in it. */ depth: number[]; last: number[]; slots: Slot[] }
+/** A board one placement on from another, laid out only if it is among the cheapest (most are not). */
+type Next = { cost: number; from: State; slot: Slot }
 
 /** How many part-built boards are carried from one widget to the next. */
 const BEAM = 64
@@ -82,31 +84,38 @@ const close = (s: State, asks: Ask[], cols: number): State[] => {
   return out
 }
 
-const place = (s: State, asks: Ask[], i: number, cols: number): State[] => {
+const place = (s: State, asks: Ask[], i: number, cols: number): Next[] => {
   const { x, y, end } = lowest(s.depth)
   const room = end - x
   const a = asks[i]
   const least = cols === 12 ? Math.min(a.w, NARROW) : 1
-  const out: State[] = []
+  const out: Next[] = []
   for (let w = least; w <= room; w++) {
     // A single column left over fits nothing, and past a few extra columns only the whole stretch is worth trying.
     if (w !== room && ((room - w === 1 && cols === 12) || w > a.w + WIDER)) continue
     for (let h = a.h; h <= a.h + (a.rigid ? 0 : TALLER); h++) {
-      const depth = s.depth.slice()
-      const last = s.last.slice()
-      depth.fill(y + h, x, x + w)
-      last.fill(i, x, x + w)
-      out.push({ cost: s.cost + costOf(a, w, h, cols), depth, last, slots: [...s.slots, { x, y, w, h }] })
+      out.push({ cost: s.cost + costOf(a, w, h, cols), from: s, slot: { x, y, w, h } })
     }
   }
   return out
 }
 
-const best = (states: State[]) => {
+const laid = (n: Next | State): State => {
+  if (!('from' in n)) return n
+  const { x, y, w, h } = n.slot
+  const depth = n.from.depth.slice()
+  const last = n.from.last.slice()
+  depth.fill(y + h, x, x + w)
+  last.fill(n.from.slots.length, x, x + w)
+  return { cost: n.cost, depth, last, slots: [...n.from.slots, n.slot] }
+}
+
+const best = (states: (Next | State)[]) => {
   const seen = new Set<string>()
   const out: State[] = []
   // Cheapest first. Boards that differ only above their foot go on the same way, so the first of them stands for all.
-  for (const s of states.sort((a, b) => a.cost - b.cost)) {
+  for (const n of states.sort((a, b) => a.cost - b.cost)) {
+    const s = laid(n)
     const key = s.depth.map((d, c) => `${d}.${s.last[c]}.${s.slots[s.last[c]]?.x}.${s.slots[s.last[c]]?.y}`).join()
     if (seen.has(key)) continue
     seen.add(key)
@@ -120,7 +129,7 @@ export const pack = (asks: Ask[], cols: number): Map<string, Slot> => {
   const fits = asks.map((a) => ({ ...a, w: Math.max(1, Math.min(cols, a.w)), h: Math.max(1, a.h) }))
   let states: State[] = [{ cost: 0, depth: Array(cols).fill(0), last: Array(cols).fill(-1), slots: [] }]
   fits.forEach((_, i) => {
-    const next: State[] = []
+    const next: Next[] = []
     // Each board takes the widget in its lowest stretch, or closes that one first and tries the next up.
     for (let open = states; open.length; ) {
       next.push(...open.flatMap((s) => place(s, fits, i, cols)))

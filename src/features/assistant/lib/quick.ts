@@ -1,15 +1,18 @@
 // Plain lookups answered straight from the league, with no model: who has a player, a team's record, who a team plays,
 // a player's projection, another team's lineup or roster. Instant, free, and nothing to hallucinate. Anything with a
 // judgment in it ("should", "better", "worth", a trade, a bid) is left to the model: a template never makes a call.
-import { optimalLineup } from '@/engine/lineup'
+import { optimalLineup, slotName } from '@/engine/lineup'
 import { nameOf, teamName, type AsgmLeague } from './league'
 import { namesShared } from './find'
 import { readQuestion } from './pack'
-import { currentWeek, depthLabels, gameText, matchupText, pct, r1, rangeOf, statusText } from './resolve'
-import { matchupOf, ordinal, standingOf, standingRows, recordOf, weekPts } from './tools'
+import { currentWeek, depthLabels, gameText, matchupText, r1, statusText } from './resolve'
+import { lp, matchupOf, standingOf, standingRows, rangeText, recordOf, weekPts } from './tools'
 import type { AsgmAction, AsgmCard, AsgmContext } from './types'
+import { ordinal } from '@/shared/lib/format'
+import { odds, simOdds } from '@/shared/ds/format'
+import { escapeRe, possessive } from '@/shared/lib/names'
 
-export type Quick = { kind: string; label: string; text: string; cards: AsgmCard[]; actions: AsgmAction[] }
+type Quick = { kind: string; label: string; text: string; cards: AsgmCard[]; actions: AsgmAction[] }
 
 /** Words that make a question a judgment call, or more than one lookup: those go to the model. */
 const JUDGE =
@@ -27,8 +30,6 @@ const POS_WORD: [RegExp, string][] = [
 const posIn = (text: string) => POS_WORD.find(([re]) => re.test(text))?.[1] ?? null
 
 const you = (lg: AsgmLeague, rid: number) => rid === lg.myRosterId
-/** "Pocket Passers'" and "Gridiron Gang's". */
-const poss = (name: string) => (/s$/i.test(name) ? `${name}'` : `${name}'s`)
 const theirs = (lg: AsgmLeague, rid: number) => (you(lg, rid) ? 'your' : 'their')
 const nfl = (lg: AsgmLeague, id: string) => `${lg.data.players[id]?.pos ?? '?'}, ${lg.data.players[id]?.team ?? 'no NFL team'}`
 const hasWeekData = (lg: AsgmLeague, week: number) => lg.data.horizon.length > 0 && Object.values(lg.analysis.teamById).some((t) => t.players.some((id) => weekPts(lg, week)(id) > 0))
@@ -79,14 +80,14 @@ const record = (lg: AsgmLeague, rid: number): Quick => {
   const n = lg.analysis.teams.length
   const who = you(lg, rid) ? "You're" : `${teamName(lg, rid)} is`
   const lines = [`${who} ${recordOf(lg, rid)}, ${ordinal(standingOf(lg, rid))} of ${n}${s ? ` (PF ${r1(s.pf)}, PA ${r1(s.pa)})` : ''}.`]
-  const more = [p ? `Power #${p.rank}` : '', sim ? `playoffs ${pct(sim.playoffs)}, title ${pct(sim.title)}` : '', s?.streak ? `streak ${s.streak}` : ''].filter(Boolean)
+  const more = [p ? `Power #${p.rank}` : '', sim ? `playoffs ${simOdds(sim, 'playoffs')}, title ${simOdds(sim, 'title')}` : '', s?.streak ? `streak ${s.streak}` : ''].filter(Boolean)
   if (more.length) lines.push(`${more.join('; ')}.`)
-  return { kind: 'record', label: `Reading ${you(lg, rid) ? 'your' : poss(teamName(lg, rid))} record`, text: lines.join(' '), cards: [], actions: [{ kind: 'openTeam', rosterId: rid, label: `Open ${teamName(lg, rid)}` }] }
+  return { kind: 'record', label: `Reading ${you(lg, rid) ? 'your' : possessive(teamName(lg, rid))} record`, text: lines.join(' '), cards: [], actions: [{ kind: 'openTeam', rosterId: rid, label: `Open ${teamName(lg, rid)}` }] }
 }
 
 const standings = (lg: AsgmLeague): Quick => {
   const sim = lg.models.forecast?.sim
-  const rows = standingRows(lg).map((s, i) => `${i + 1}. ${teamName(lg, s.rosterId)}${you(lg, s.rosterId) ? ' (you)' : ''} ${recordOf(lg, s.rosterId)} · PF ${r1(s.pf)}${sim ? ` · playoffs ${pct(sim[s.rosterId]?.playoffs)}` : ''}`)
+  const rows = standingRows(lg).map((s, i) => `${i + 1}. ${teamName(lg, s.rosterId)}${you(lg, s.rosterId) ? ' (you)' : ''} ${recordOf(lg, s.rosterId)} · PF ${r1(s.pf)}${sim ? ` · playoffs ${simOdds(sim[s.rosterId], 'playoffs')}` : ''}`)
   return { kind: 'standings', label: 'Reading the standings', text: `Standings after week ${Math.max(0, ...lg.data.regularWeeks)}:\n${rows.join('\n')}`, cards: [], actions: [{ kind: 'goto', view: 'teams/standings', label: 'Open the standings' }] }
 }
 
@@ -100,8 +101,8 @@ const opponent = (lg: AsgmLeague, rid: number, week: number): Quick | null => {
   const a = teamName(lg, rid)
   const b = teamName(lg, m.opp)
   const lead = you(lg, rid) ? `You play ${b} in week ${week}.` : `${a} plays ${b}${you(lg, m.opp) ? ' (you)' : ''} in week ${week}.`
-  const nums = `Best lineups project ${r1(m.A.total)} to ${r1(m.B.total)}; ${you(lg, rid) ? 'you win' : `${a} wins`} ${pct(m.pWin)}.`
-  return { kind: 'opponent', label: `Previewing ${you(lg, rid) ? 'your' : poss(a)} week ${week} matchup`, text: `${lead} ${nums}`, cards: [], actions: [{ kind: 'openTeam', rosterId: m.opp, label: `Open ${b}` }] }
+  const nums = `Best lineups project ${r1(m.A.total)} to ${r1(m.B.total)}; ${you(lg, rid) ? 'you win' : `${a} wins`} ${odds(m.pWin)}.`
+  return { kind: 'opponent', label: `Previewing ${you(lg, rid) ? 'your' : possessive(a)} week ${week} matchup`, text: `${lead} ${nums}`, cards: [], actions: [{ kind: 'openTeam', rosterId: m.opp, label: `Open ${b}` }] }
 }
 
 const projection = (lg: AsgmLeague, id: string, week: number): Quick | null => {
@@ -109,18 +110,16 @@ const projection = (lg: AsgmLeague, id: string, week: number): Quick | null => {
   const name = nameOf(lg, id)
   const p = weekPts(lg, week)(id)
   const m = matchupText(lg, id, week)
-  const { low, high } = rangeOf(lg, id, p)
   const st = statusText(lg, id, week)
   const ros = lg.analysis.horizon.perWeek[id]
   const lead = m === 'BYE' ? `${name} is on bye in week ${week}: 0 projected.` : `${name} projects ${r1(p)} in week ${week}${m ? `, ${m}` : ''}.`
   const lines = [lead]
-  if (m !== 'BYE' && p > 0) lines.push(`Range ${r1(low)}–${r1(high)} (a 20th to 80th percentile game).`)
+  if (m !== 'BYE' && p > 0) lines.push(`Range ${rangeText(lg, id, week)} (a 10th to 90th percentile game).`)
   if (ros != null) lines.push(`Rest of season: ${r1(ros)} pts/wk.`)
   if (st) lines.push(`Status: ${st}.`)
-  return { kind: 'projection', label: `Reading ${poss(name)} week ${week} projection`, text: lines.join(' '), cards: [{ kind: 'players', title: `Week ${week}`, rows: [{ id, value: `${r1(p)} proj`, note: m || undefined }] }], actions: [{ kind: 'openPlayer', id, label: `Open ${name}` }] }
+  return { kind: 'projection', label: `Reading ${possessive(name)} week ${week} projection`, text: lines.join(' '), cards: [{ kind: 'players', title: `Week ${week}`, rows: [{ id, value: `${r1(p)} proj`, note: m || undefined }] }], actions: [{ kind: 'openPlayer', id, label: `Open ${name}` }] }
 }
 
-const slotLabel = (s: string) => s.replace('SUPER_FLEX', 'SF')
 
 const lineup = (lg: AsgmLeague, rid: number, week: number, pos: string | null): Quick | null => {
   if (!hasWeekData(lg, week)) return null
@@ -133,11 +132,11 @@ const lineup = (lg: AsgmLeague, rid: number, week: number, pos: string | null): 
     const m = gameText(lg, id, week)
     return m ? ` (${m})` : ''
   })()}`
-  const best = optimalLineup(slots, team.players.filter((id) => lg.data.players[id]).map((id) => ({ id, fpos: lg.data.players[id].fpos?.length ? lg.data.players[id].fpos : [lg.data.players[id].pos], pts: pts(id) })))
+  const best = optimalLineup(slots, lp(lg, team.players, pts))
   const bestIds = new Set(best.assignments.filter(Boolean).map((p) => p!.id))
   const setTotal = set.reduce((a, id) => a + (id ? pts(id) : 0), 0)
   if (pos) {
-    const idx = slots.map((s, i) => i).filter((i) => (pos === 'FLEX' ? /FLEX/.test(slots[i].name) : slots[i].name === pos || (set[i] && lg.data.players[set[i]!]?.pos === pos && !/FLEX/.test(slots[i].name))))
+    const idx = slots.map((_, i) => i).filter((i) => (pos === 'FLEX' ? /FLEX/.test(slots[i].name) : slots[i].name === pos || (set[i] && lg.data.players[set[i]!]?.pos === pos && !/FLEX/.test(slots[i].name))))
     const ids = idx.map((i) => set[i]).filter((x): x is string => !!x)
     const flexers = pos !== 'FLEX' ? slots.map((s, i) => (/FLEX/.test(s.name) && set[i] && lg.data.players[set[i]!]?.pos === pos ? set[i]! : null)).filter((x): x is string => !!x) : []
     if (!idx.length) return null
@@ -145,12 +144,12 @@ const lineup = (lg: AsgmLeague, rid: number, week: number, pos: string | null): 
     // Who the app would start there instead, when that differs: a fact about their lineup, not advice to them.
     const better = team.players.filter((id) => bestIds.has(id) && !set.includes(id) && lg.data.players[id]?.pos === pos)
     const extra = better.length ? ` Their best lineup would start ${better.map(line).join(', ')} instead.` : ''
-    return { kind: 'lineup', label: `Reading ${poss(name)} week ${week} lineup`, text: `${lead}${extra}`, cards: [{ kind: 'players', title: `${name} ${pos}`, rows: ids.map((id) => ({ id, value: `${r1(pts(id))} proj` })) }], actions: [{ kind: 'openTeam', rosterId: rid, label: `Open ${name}` }] }
+    return { kind: 'lineup', label: `Reading ${possessive(name)} week ${week} lineup`, text: `${lead}${extra}`, cards: [{ kind: 'players', title: `${name} ${pos}`, rows: ids.map((id) => ({ id, value: `${r1(pts(id))} proj` })) }], actions: [{ kind: 'openTeam', rosterId: rid, label: `Open ${name}` }] }
   }
-  const rows = set.map((id, i) => `${slotLabel(slots[i]?.name ?? '?')} ${id ? line(id) : 'EMPTY'}`)
+  const rows = set.map((id, i) => `${slotName(slots[i]?.name ?? '?')} ${id ? line(id) : 'EMPTY'}`)
   const gap = best.total - setTotal
-  const text = `${poss(name)} week ${week} lineup as set, ${r1(setTotal)} projected:\n${rows.join('\n')}${gap >= 0.5 ? `\nTheir best lineup would project ${r1(best.total)} (+${r1(gap)}).` : ''}`
-  return { kind: 'lineup', label: `Reading ${poss(name)} week ${week} lineup`, text, cards: [{ kind: 'players', title: `${name} week ${week}`, rows: set.filter((x): x is string => !!x).slice(0, 10).map((id) => ({ id, value: `${r1(pts(id))} proj` })) }], actions: [{ kind: 'openTeam', rosterId: rid, label: `Open ${name}` }] }
+  const text = `${possessive(name)} week ${week} lineup as set, ${r1(setTotal)} projected:\n${rows.join('\n')}${gap >= 0.5 ? `\nTheir best lineup would project ${r1(best.total)} (+${r1(gap)}).` : ''}`
+  return { kind: 'lineup', label: `Reading ${possessive(name)} week ${week} lineup`, text, cards: [{ kind: 'players', title: `${name} week ${week}`, rows: set.filter((x): x is string => !!x).slice(0, 10).map((id) => ({ id, value: `${r1(pts(id))} proj` })) }], actions: [{ kind: 'openTeam', rosterId: rid, label: `Open ${name}` }] }
 }
 
 const roster = (lg: AsgmLeague, rid: number, pos: string | null): Quick => {
@@ -165,17 +164,16 @@ const roster = (lg: AsgmLeague, rid: number, pos: string | null): Quick => {
     if (p && (!pos || pos === 'FLEX' || p.pos === pos)) (by[p.pos] ??= []).push(id)
   }
   const lines = order.filter((p) => by[p]?.length).map((p) => `${p}: ${by[p].sort((a, b) => ros(b) - ros(a)).map((id) => `${starters.has(id) ? '*' : ''}${nameOf(lg, id)} ${r1(ros(id))}${lg.data.players[id].injury ? ` (${lg.data.players[id].injury})` : ''}`).join(', ')}`)
-  const head = `${you(lg, rid) ? 'Your' : poss(name)} roster${pos && pos !== 'FLEX' ? ` at ${pos}` : ''} (pts/wk rest of season; * = in ${theirs(lg, rid)} set lineup):`
-  return { kind: 'roster', label: `Reading ${you(lg, rid) ? 'your' : poss(name)} roster`, text: `${head}\n${lines.join('\n') || 'Nobody there.'}`, cards: [], actions: [{ kind: 'openTeam', rosterId: rid, label: `Open ${name}` }] }
+  const head = `${you(lg, rid) ? 'Your' : possessive(name)} roster${pos && pos !== 'FLEX' ? ` at ${pos}` : ''} (pts/wk rest of season; * = in ${theirs(lg, rid)} set lineup):`
+  return { kind: 'roster', label: `Reading ${you(lg, rid) ? 'your' : possessive(name)} roster`, text: `${head}\n${lines.join('\n') || 'Nobody there.'}`, cards: [], actions: [{ kind: 'openTeam', rosterId: rid, label: `Open ${name}` }] }
 }
 
-const esc = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 /** The question with every team and manager name taken out, as whole words only: a manager "sho" never eats "should". */
 export const withoutTeams = (lg: AsgmLeague, text: string) => {
   let out = text
   for (const t of lg.analysis.teams)
     for (const n of [t.name, t.owner].filter((x) => x && x.trim().length >= 3)) {
-      const body = esc(n.trim()).replace(/\s*&\s*/g, '\\s*(?:&|and)\\s*')
+      const body = escapeRe(n.trim()).replace(/\s*&\s*/g, '\\s*(?:&|and)\\s*')
       out = out.replace(new RegExp(`(?<![A-Za-z0-9])${body}(?![A-Za-z0-9])`, 'gi'), ' TEAM ')
     }
   return out
