@@ -1,5 +1,5 @@
 import { isPlayoffMode } from '@/engine/playoffMode'
-import React, { useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { pastProjection, type Analysis } from '@/engine/analysis'
 import { applyTrade, makeHorizonEval } from '@/engine/trades'
 import type { LeagueData } from '@/data/useLeagueData'

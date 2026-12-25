@@ -338,7 +338,6 @@ const PlayoffNoGame = ({ po }: { po: Playoffs }) => {
 
 /** In the playoffs: everyone still in it, by title odds from the bracket as it stands; then the teams that are out. */
 const BracketOdds = ({ po, sel, select }: WidgetProps & { po: Playoffs }) => {
-  const { analysis } = useFantasy('analysis')
   const w = po.winners
   if (!w) return <NoForecast />
   const next = Math.min(po.round + 1, w.rounds.length - 1)
@@ -814,7 +813,7 @@ const PlayerCard = ({ sel }: WidgetProps) => {
 }
 
 const TeamCard = ({ sel, select }: WidgetProps) => {
-  const { data, analysis, models } = useFantasy('data', 'analysis', 'models')
+  const { analysis, models } = useFantasy('analysis', 'models')
   const id = sel.team ?? analysis.myRosterId ?? analysis.teams[0].rosterId
   const team = analysis.teamById[id]
   const r = models.forecast?.byId[id]

@@ -179,8 +179,6 @@ const useSame = <T,>(x: T): T => {
   return kept.current.x
 }
 
-export type { Prefs } from '@/shared/store/prefs'
-
 const TOUR_KEY = 'ff:tour:v1'
 /** Whether the tour has never been seen. With storage blocked it counts as seen, rather than run on every visit. */
 const tourUnseen = () => {

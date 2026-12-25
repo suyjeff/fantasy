@@ -11,17 +11,15 @@ import { haptic } from '@/shared/lib/haptics'
 import { sound } from '@/shared/lib/sound'
 import { feedback } from '@/shared/lib/feedback'
 import { forgetAll } from '@/shared/lib/storage'
-import { SETTINGS_TABS, isSettingsTab, type SettingsTab } from '@/shared/shell/settingsTabs'
+import { SETTINGS_TABS, type SettingsTab } from '@/shared/shell/settingsTabs'
 import FeedbackForm from './FeedbackForm'
 
 // Settings, as a dialog over whatever page is open: a list of categories down the left (a strip of tabs along the
 // top on phones) and the picked one's settings on the right, one row each, name and a line on what it does at the
 // left, the control at the right. Everything applies and saves as it is changed.
 
-export { SETTINGS_TABS, isSettingsTab, type SettingsTab }
-
 /** The league's sync, for the Data pane. */
-export type SyncInfo = {
+type SyncInfo = {
   loading: boolean
   /** What the load is doing right now, while it runs. */
   progress: string
@@ -31,7 +29,7 @@ export type SyncInfo = {
   onReload: () => void
 }
 
-export type SettingsProps = {
+type SettingsProps = {
   tab: SettingsTab
   onTab: (t: SettingsTab) => void
   /** Called once the dialog has finished leaving. */

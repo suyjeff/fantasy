@@ -38,7 +38,6 @@ import {
   simOdds,
   usePhone,
   type PageChange,
-  type Reason,
   Footnote,
   Callout,
   ArrowIcon,
