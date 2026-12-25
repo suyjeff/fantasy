@@ -2,7 +2,7 @@ import type { TradeIdea } from '@/engine/trades'
 
 /**
  * The tag a few suggestions carry, one each: the most points for you and the most even deal of the whole search, and
- * the likeliest yes of those `shown`.
+ * the likeliest yes of those `shown` (on screen, as they first read).
  */
 export const tradeTags = (ideas: TradeIdea[], shown: TradeIdea[], chance: (i: TradeIdea) => number) => {
   const out = new Map<TradeIdea, string>()

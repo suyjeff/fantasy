@@ -155,7 +155,7 @@ const TradesView = ({
   }, [ideas, makeup, partner, sort, reads, showRuledOut, grades.all])
   useEffect(() => setVisible(step), [makeup, partner, sort, minTheirGain, maxValueAsk, step])
 
-  const tags = useMemo(() => tradeTags(ideas, shown.flat(), (i) => reads.get(i)!.index), [ideas, shown, reads])
+  const tags = useMemo(() => tradeTags(ideas, shown.slice(0, visible).map((v) => v[0]), (i) => reads.get(i)!.index), [ideas, shown, visible, reads])
   // The deals on screen, each with its key and tag, for either view.
   const page = shown.slice(0, visible).map((versions, i) => ({
     key: `${versions[0].partnerId}:${versions[0].get.join('+')}`,
