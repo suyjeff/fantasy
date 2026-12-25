@@ -225,7 +225,8 @@ export const BracketGameSheet = ({ side, id }: { side: 'winners' | 'losers'; id:
 export const RoundRecapSheet = ({ round }: { round: number }) => {
   const p = usePlayoffs()
   const { analysis, data } = useFantasy('analysis', 'data')
-  const [busy, setBusy] = useState<string | null>(null)
+  const [working, setWorking] = useState(false)
+  const [said, setSaid] = useState<string | null>(null)
   const b = p.winners
   const rd = b?.rounds[round]
   if (!b || !rd)
@@ -242,10 +243,12 @@ export const RoundRecapSheet = ({ round }: { round: number }) => {
     .sort((x, y) => (p.title(y) ?? 0) - (p.title(x) ?? 0))
   const name = (t: number | null) => (t != null ? (analysis.teamById[t]?.name ?? '?') : '?')
   const share = async () => {
-    setBusy('Making the picture')
+    setWorking(true)
     const r = await shareRecap({ league: data.league.name, season: data.league.season, round: rd.name, weeks: rd.weeks, games: main, me, team: (t) => analysis.teamById[t], left: left.map((t) => ({ t, p: p.title(t) ?? 0 })), champion: b.champion, bracket: b })
-    setBusy(r === 'shared' || r === 'cancelled' ? null : r === 'downloaded' ? 'Saved' : 'Opened')
-    if (r !== 'shared' && r !== 'cancelled') window.setTimeout(() => setBusy(null), 2500)
+    setWorking(false)
+    if (r === 'shared' || r === 'cancelled') return
+    setSaid(r === 'downloaded' ? 'Saved' : r === 'opened' ? 'Opened' : 'Couldn’t save')
+    window.setTimeout(() => setSaid(null), 2500)
   }
   return (
     <SheetContent>
@@ -286,8 +289,8 @@ export const RoundRecapSheet = ({ round }: { round: number }) => {
         )}
       </SheetBody>
       <SheetFooter className="flex items-center gap-2">
-        <Button variant="soft" onClick={share} disabled={!!busy && busy !== 'Saved' && busy !== 'Opened'}>
-          {busy ?? 'Share'}
+        <Button variant="soft" onClick={share} disabled={working}>
+          {working ? 'Making the picture' : (said ?? 'Share')}
         </Button>
       </SheetFooter>
     </SheetContent>
