@@ -80,14 +80,14 @@ export const acceptOf = (read: DealRead | null, me: number, tradeRead: (idea: Tr
       // a suggestion's sweetener, so a deal reads the same here as on its card.
       theirGain: s.lineup,
       myCost: 0,
-      valueAsk: -s.value,
+      valueAsk: s.ask,
       weeksBetter: s.weeksBetter,
       weeks: s.perWeek.length,
       fills: null,
       myCuts: [],
       theirCuts: s.cuts,
       mutual: Math.min(mine?.lineup ?? 0, s.lineup),
-      perWeek: [],
+      perWeek: s.perWeek.map((w) => ({ week: w.week, mine: 0, theirs: w.delta })),
       faab: s.faab,
     }
     accept[s.rosterId] = tradeRead(idea, true)

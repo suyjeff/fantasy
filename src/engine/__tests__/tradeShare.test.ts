@@ -32,6 +32,7 @@ const side = (over: Partial<DealSide> & { rosterId: number }): DealSide => ({
   perWeek: [],
   weeksBetter: 0,
   value: 0,
+  ask: 0,
   faabValue: { low: 0, mid: 0, high: 0 },
   net: { low: 0, mid: 0, high: 0 },
   cuts: [],

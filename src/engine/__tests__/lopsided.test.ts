@@ -246,6 +246,7 @@ describe('FAAB in a lopsided offer', () => {
       perWeek: [],
       weeksBetter: 3,
       value: 0,
+      ask: 0,
       faabValue: { low: mid, mid, high: mid },
       net: { low: lineup + mid, mid: lineup + mid, high: lineup + mid },
       cuts: [],

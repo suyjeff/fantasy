@@ -35,6 +35,8 @@ export type DealSide = {
   weeksBetter: number
   /** Trade value in minus out, as managers price players (their own drafted players dear, streamers cheap). */
   value: number
+  /** What the others ask of this team in trade value: out minus in, as its own manager prices players. */
+  ask: number
   /** What the FAAB is worth to this team, pts/wk: low, middle and high. */
   faabValue: { low: number; mid: number; high: number }
   /** Lineup plus FAAB at its middle value: the number to read first. */
@@ -106,6 +108,7 @@ export const readDeal = (deal: Deal, input: DealInput): DealRead => {
       perWeek,
       weeksBetter: perWeek.filter((w) => w.delta > 0.05).length,
       value: Math.round((tradeValue(receives, market, currency, true) - tradeValue(sends, market, currency, false)) * 100) / 100,
+      ask: round2(tradeValue(sends, market, currency, true) - tradeValue(receives, market, currency, false)),
       faabValue,
       net: { low: lineup + faabValue.low, mid: lineup + faabValue.mid, high: lineup + faabValue.high },
       cuts,
