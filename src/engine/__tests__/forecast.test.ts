@@ -167,8 +167,7 @@ describe('behavior', () => {
     expect(b.teams[3].engagement).toBe(0)
     expect(b.teams[1].engagement).toBe(1)
     expect(b.teams[1].partners[2]).toBe(1)
-    expect(b.shapes['2-for-1']).toBe(1)
-    expect(b.medianGap).toBe(3)
+    expect(b.trades.map((t) => [t.shape, t.gap])).toEqual([['2-for-1', 3]])
     expect(b.teams[2].bought.WR).toBe(2)
   })
   it('reads an offer as likelier when it helps them and comes from an active trader', () => {

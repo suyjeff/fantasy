@@ -64,11 +64,6 @@ export type TradeRecord = {
 export type LeagueBehavior = {
   teams: Record<number, TeamBehavior>
   trades: TradeRecord[]
-  /** Trades by shape, e.g. "2-for-1": 3. */
-  shapes: Record<string, number>
-  /** Median value gap of accepted trades this season, pts/wk at today's prices. */
-  medianGap: number | null
-  movesTotal: number
 }
 
 const tradesFrom = (txs: SleeperTransaction[], season: string, map?: Record<number, number>): TradeRecord[] =>
@@ -102,7 +97,6 @@ export const leagueBehavior = (input: {
   const teams: Record<number, TeamBehavior> = {}
   for (const r of rosterIds) teams[r] = { rosterId: r, moves: 0, trades: 0, tradesLast: 0, partners: {}, bought: {}, sold: {}, engagement: 0.5, lastWeek: null, dormant: false }
 
-  let movesTotal = 0
   let leagueLast = 0
   const touch = (rid: number, week: number) => {
     const t = teams[rid]
@@ -119,7 +113,6 @@ export const leagueBehavior = (input: {
     for (const rid of Object.values(t.adds ?? {})) {
       if (teams[rid]) {
         teams[rid].moves++
-        movesTotal++
         touch(rid, t.leg)
       }
     }
@@ -182,14 +175,9 @@ export const leagueBehavior = (input: {
     const idle = leagueLast >= window + 1 && leagueLast - (t.lastWeek ?? 0) >= window && t.moves < DORMANT.idleShare * typical && t.trades === 0
     t.dormant = few || idle
   }
-  const shapes: Record<string, number> = {}
-  for (const t of [...current, ...last]) shapes[t.shape] = (shapes[t.shape] ?? 0) + 1
   return {
     teams,
     trades: [...current, ...last].sort((a, b) => (a.season === b.season ? b.week - a.week : b.season.localeCompare(a.season))),
-    shapes,
-    medianGap: median(current.map((t) => t.gap).filter((g): g is number => g != null)),
-    movesTotal,
   }
 }
 

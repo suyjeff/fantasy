@@ -31,7 +31,7 @@ const team = (o: Partial<TeamBehavior> = {}): TeamBehavior => ({
   dormant: false,
   ...o,
 })
-const league = (t: Partial<TeamBehavior> = {}): LeagueBehavior => ({ teams: { 1: team(t) }, trades: [], shapes: {}, medianGap: null, movesTotal: 0 })
+const league = (t: Partial<TeamBehavior> = {}): LeagueBehavior => ({ teams: { 1: team(t) }, trades: [] })
 /** A read where they give a player worth `t` and get one worth `g` (pts/wk), at even standing. */
 const at = (t: number, g: number, o: Partial<TradeIdea> = {}, b: LeagueBehavior | null = league()) => acceptRead(idea(o), 2, b, { t, g }, undefined, null, null)
 
