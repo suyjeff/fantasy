@@ -215,39 +215,6 @@ export const positionRanks = (
   return ranks
 }
 
-const toLineupPlayers = (ids: string[], players: PlayerMap, pts: Record<string, number>) =>
-  ids
-    .filter((id) => players[id])
-    .map<LineupPlayer>((id) => ({ id, fpos: players[id].fpos, pts: pts[id] ?? 0 }))
-
-export type LineupDelta = { perWeek: { week: number; before: number; after: number }[]; avg: number; total: number }
-
-/**
- * How many points per week a roster change would have added to the optimal
- * lineup over the given weeks. This is the "value to me" number: a WR3 is
- * worth a lot less to a team with three good WRs than the same WR's WAR says.
- */
-export const lineupDelta = (
-  slots: Slot[],
-  weekPoints: WeekPoints,
-  weeks: number[],
-  players: PlayerMap,
-  base: string[],
-  remove: string[],
-  add: string[],
-): LineupDelta => {
-  const removeSet = new Set(remove)
-  const after = [...base.filter((id) => !removeSet.has(id)), ...add.filter((id) => !base.includes(id))]
-  const perWeek = weeks.map((week) => {
-    const pts = weekPoints[week] ?? {}
-    const before = optimalLineup(slots, toLineupPlayers(base, players, pts)).total
-    const afterPts = optimalLineup(slots, toLineupPlayers(after, players, pts)).total
-    return { week, before, after: afterPts }
-  })
-  const total = perWeek.reduce((a, w) => a + (w.after - w.before), 0)
-  return { perWeek, avg: perWeek.length ? total / perWeek.length : 0, total }
-}
-
 /**
  * Forward-looking roster strength: optimal lineup by recent WAR/game plus a
  * discounted bench. Used as the roster component of power rankings.

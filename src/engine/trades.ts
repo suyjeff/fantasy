@@ -169,8 +169,6 @@ export const makeLineupEval = (
   return { total, assign, pts }
 }
 
-export type LineupEval = ReturnType<typeof makeLineupEval>
-
 /**
  * Optimal lineup averaged over the horizon, solved one week at a time.
  *
@@ -202,8 +200,6 @@ export const makeHorizonEval = (
   const total = (ids: string[]) => wmean(perWeek(ids), weights)
   return { total, perWeek, weekly, weeks: horizon.map((w) => w.week), weights }
 }
-
-export type HorizonEval = ReturnType<typeof makeHorizonEval>
 
 /**
  * Apply a trade to one side. A team taking back more players than it sends has

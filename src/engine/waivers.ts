@@ -24,7 +24,6 @@ import { ordinal } from '@/shared/lib/format'
 import { mean } from '@/shared/lib/num'
 
 export type StreamPos = 'QB' | 'RB' | 'WR' | 'TE' | 'K' | 'DEF'
-export const STREAM_POSITIONS: StreamPos[] = ['QB', 'RB', 'WR', 'TE', 'K', 'DEF']
 /** Positions a whole team shares: what a defense allows to them is the sum over the room, not its best player. */
 const SHARED: StreamPos[] = ['RB', 'WR', 'TE']
 

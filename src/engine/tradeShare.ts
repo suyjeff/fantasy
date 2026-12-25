@@ -19,6 +19,8 @@ import type { PlayerMap } from '@/data/types'
 import { MAX_DEAL_PARTS, MAX_TRADE_META, parseTrade, tradeText } from '../../workers/grades/src/tradeLink'
 import { fmtSigned, odds } from '@/shared/lib/format'
 
+export { parseTrade, tradeText }
+
 export type ShareBlockKey = 'lineup' | 'weeks' | 'odds' | 'need' | 'value' | 'faab' | 'momentum'
 export const BLOCK_KEYS: ShareBlockKey[] = ['lineup', 'weeks', 'odds', 'need', 'value', 'faab', 'momentum']
 
@@ -333,9 +335,6 @@ export const buildCard = (ctx: ShareContext, facts: ShareFacts, blocks: BlockSta
   }
 }
 
-/** The words a link preview carries besides the picture: the worker writes the same from what it stores. */
-export const cardText = (card: TradeCard) => tradeText(card)
-
 /** The image's file name: the recipient, or the league, never the sender. */
 export const cardFileName = (card: TradeCard, format: 'square' | 'og' | 'story') => {
   const who = (card.to ?? card.league).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 32) || 'trade'
@@ -385,9 +384,6 @@ export const slotFill = (input: {
 /** A deal as a link carries it: `from.to.player` for each move and `from.to.$dollars` for each payment, comma-joined. */
 export const encodeDeal = (d: { moves: [string, number, number][]; faab: [number, number, number][] }) =>
   [...d.moves.map(([p, f, t]) => `${f}.${t}.${p}`), ...d.faab.map(([f, t, dollars]) => `${f}.${t}.$${dollars}`)].join(',')
-
-/** The deal back from a link, or null when it is not one (bad shape, too big, or moving nothing). */
-export const decodeDeal = (s: string | null | undefined): Deal | null => parseTrade(s)
 
 /**
  * What a link stores: the card's words and numbers as printed, and the deal for the app. Pictures stay behind; roster
@@ -458,12 +454,6 @@ const variants = new Map<string, string[]>()
 export const nameVariants = (raw: string): string[] => {
   const hit = variants.get(raw)
   if (hit) return hit
-  const out = nameVariants0(raw)
-  if (variants.size > 500) variants.clear()
-  variants.set(raw, out)
-  return out
-}
-const nameVariants0 = (raw: string): string[] => {
   const s = raw.trim().replace(/\s+/g, ' ')
   const out: string[] = []
   const add = (v: string) => {
@@ -480,6 +470,8 @@ const nameVariants0 = (raw: string): string[] => {
     if (graphemes(initials).length >= 2) add(initials)
   }
   if (words.length >= 2) add(`${words[0].replace(TRAILING, '')}…`)
+  if (variants.size > 500) variants.clear()
+  variants.set(raw, out)
   return out
 }
 

@@ -3,7 +3,7 @@
 // Trades page asking for the same thing should pay for it once. It runs in the engine's worker, which holds the same
 // analysis (src/engine/engineClient askEngine); where there is none, in steps on the page's shared work queue
 // (src/engine/simRunner), a few milliseconds a turn, so the page keeps drawing while it goes (searchTradesAsync). A caller
-// that cannot wait (a sheet's deals, the assistant) runs what is left of it at once (searchTrades).
+// that cannot wait (the assistant) runs what is left of it at once (searchTrades).
 
 import type { Analysis } from './analysis'
 import { DEFAULT_TRADE_CONFIG, findTargets, SUGGESTED_TRADE_CONFIG, type TradeConfig, type TradeIdea, type TradeTarget } from './trades'

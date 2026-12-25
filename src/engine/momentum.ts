@@ -73,9 +73,6 @@ export const FORM = {
 export const DEFAULT_RESIDUAL_SD: Record<string, number> = { QB: 7.5, RB: 7, WR: 7, TE: 5.5 }
 const PRIOR_SAMPLES = 40
 
-/** Injury designations that make a down week a health story rather than a price. Any tag at all counts. */
-export const injuredTag = (injury: string | null | undefined) => !!injury && injury.trim() !== ''
-
 /**
  * Each position's weekly miss around the pre-game projection, measured on this league's completed weeks
  * among players projected for something (5+), shrunk toward the default by a 40-game prior so a thin
@@ -133,7 +130,8 @@ export const classifyForm = (input: FormInput): PlayerForm | null => {
   const { recent, sd } = input
   const last = recent[0]
   if (!last || sd <= 0 || last.expected < FORM.minExpected) return null
-  if (injuredTag(input.injury) || (input.play != null && input.play < 0.8)) return null
+  // Any injury tag at all makes a down week a health story rather than a price.
+  if (input.injury?.trim() || (input.play != null && input.play < 0.8)) return null
   const z1 = (last.actual - last.expected) / sd
   let kind: FormKind
   if (z1 <= -FORM.zBuy && last.actual <= FORM.ratioBuy * last.expected) kind = 'buy-low'
@@ -184,9 +182,6 @@ export const formText = (f: PlayerForm) => {
     ? `${f.games} ${what} weeks: ${f.actual.toFixed(1)}/g vs ${f.expected.toFixed(1)} projected`
     : `${what} week: ${f.actual.toFixed(1)} vs ${f.expected.toFixed(1)} projected`
 }
-
-/** "Burden" for Luther Burden III, "Cooper" for Omar Cooper Jr. (lives in names.ts, where the trade read also uses it). */
-export { lastName }
 
 /**
  * Every player's form read from the league's completed weeks. Nothing when the points are a proxy (last

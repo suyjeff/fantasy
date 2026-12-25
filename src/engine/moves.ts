@@ -77,9 +77,6 @@ export const bestFreeAgent = (players: PlayerMap, rosteredBy: Record<string, num
   return best
 }
 
-const bestFree = (data: LeagueData, analysis: Analysis, eligible: string[], pts: Record<string, number>, skip: Set<string>) =>
-  bestFreeAgent(data.players, analysis.rosteredBy, eligible, pts, skip)
-
 /**
  * Bench players to cut for an add, first to go first: lowest value, with the consensus price as a floor so an injured star the
  * experts still rank is never the one to go.
@@ -94,8 +91,6 @@ export const dropCandidates = (analysis: Analysis, rosterId: number, perceived?:
   }
   return [...team.players].filter((id) => !lineup.has(id)).sort((a, b) => keep(a) - keep(b))
 }
-
-export const dropCandidate = (analysis: Analysis, rosterId: number, perceived?: Record<string, number> | null) => dropCandidates(analysis, rosterId, perceived)[0] ?? null
 
 export const findMoves = (data: LeagueData, analysis: Analysis, rosterId: number, opts: { perceived?: Record<string, number> | null; limit?: number } = {}): Move[] => {
   const team = analysis.teamById[rosterId]
@@ -129,7 +124,7 @@ export const findMoves = (data: LeagueData, analysis: Analysis, rosterId: number
   const added: string[] = []
   best.assignments.forEach((p, i) => {
     if (p && p.pts > 0) return
-    const fa = bestFree(data, analysis, slots[i].eligible, weekPts, used)
+    const fa = bestFreeAgent(data.players, analysis.rosteredBy, slots[i].eligible, weekPts, used)
     if (!fa) return
     used.add(fa)
     added.push(fa)
@@ -150,7 +145,7 @@ export const findMoves = (data: LeagueData, analysis: Analysis, rosterId: number
     // Bench and free agent compared on the same numbers, the week's expected points.
     const benchPts = bench ? (weekPts[bench] ?? 0) : 0
     // A bench player close to the free-agent best is cover enough; otherwise the cover is a pickup.
-    const fa = bestFree(data, analysis, slots[i].eligible, weekPts, used)
+    const fa = bestFreeAgent(data.players, analysis.rosteredBy, slots[i].eligible, weekPts, used)
     const faPts = fa ? (weekPts[fa] ?? 0) : 0
     const pickup = fa && faPts > benchPts + 1.5 ? fa : null
     if (!pickup && !bench) return
@@ -185,7 +180,7 @@ export const findMoves = (data: LeagueData, analysis: Analysis, rosterId: number
       if (p && p.pts > 0) return
       // Who is missing: the player the lineup is left with there, else this week's starter in the slot.
       const regular = p?.id ?? best.assignments[i]?.id ?? null
-      const fa = bestFree(data, analysis, slots[i].eligible, h1.pts, used)
+      const fa = bestFreeAgent(data.players, analysis.rosteredBy, slots[i].eligible, h1.pts, used)
       if (!fa) return
       used.add(fa)
       moves.push({ kind: 'bye', key: `bye:${i}`, week: week + 1, gain: h1.pts[fa] ?? 0, urgency: 1, inId: fa, outId: regular, slot: slotLabel(slots[i]), inPts: h1.pts[fa] ?? 0 })

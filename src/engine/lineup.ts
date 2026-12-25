@@ -26,9 +26,6 @@ export const startingSlots = (rosterPositions: string[]): Slot[] =>
     .map((name) => ({ name, eligible: slotEligibility(name) }))
     .filter((s): s is Slot => s.eligible !== null)
 
-export const benchSize = (rosterPositions: string[]) =>
-  rosterPositions.filter((p) => p === 'BN').length
-
 /**
  * How the flex slots typically get used, by position. Used only to translate
  * roster settings into "how many players at each position start league-wide".

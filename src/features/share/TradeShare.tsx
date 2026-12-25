@@ -9,7 +9,7 @@ import {
   blockOn,
   buildCard,
   cardFileName,
-  cardText,
+  tradeText,
   linkMeta,
   linkProblem,
   ppwDefault,
@@ -377,7 +377,7 @@ const SharePanel = ({ deal, onClose, titleId, phone }: { deal: Deal; onClose: ()
     if (!f || !card) return
     // The title doubles as the caption, for chat apps that drop a shared file's title. It names the teams only: never
     // a figure of the sender's.
-    const { title } = cardText(card)
+    const { title } = tradeText(card)
     navigator.share({ files: [f], title, text: title }).then(
       () => say(null),
       (e) => ((e as DOMException)?.name === 'AbortError' ? say(null) : say({ tone: 'bad', text: 'Could not open the share sheet. Download the image instead.' })),
@@ -447,7 +447,7 @@ const SharePanel = ({ deal, onClose, titleId, phone }: { deal: Deal; onClose: ()
         <canvas
           ref={canvas}
           role="img"
-          aria-label={card ? `Preview: ${cardText(card).title}. ${cardText(card).description}` : 'Preview'}
+          aria-label={card ? `Preview: ${tradeText(card).title}. ${tradeText(card).description}` : 'Preview'}
           className={cx('relative block border border-ff-line2 bg-ff-panel shadow-[0_10px_30px_-14px_rgb(0_0_0/0.5)]', (!drawn || !box) && 'invisible')}
           style={{ width: Math.floor(fmtLabel.w * fitScale), height: Math.floor(fmtLabel.h * fitScale) }}
         />

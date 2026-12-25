@@ -3,10 +3,11 @@ import { acceptRead } from '../behavior'
 import { starValue } from '../currency'
 import type { Usage } from '../context'
 import { startingSlots } from '../lineup'
-import { classifyForm, DEFAULT_RESIDUAL_SD, FORM, lastName, playerForms, residualSd, teamMood, teamMoods, type FormInput, type Momentum, type PlayerForm } from '../momentum'
+import { classifyForm, DEFAULT_RESIDUAL_SD, FORM, playerForms, residualSd, teamMood, teamMoods, type FormInput, type Momentum, type PlayerForm } from '../momentum'
 import { streakOf, streakText } from '../power'
 import type { TeamSeason } from '../power'
 import { findTrades, type Horizon, type TradeIdea } from '../trades'
+import { lastName } from '@/shared/lib/names'
 import type { PlayerMap } from '@/data/types'
 
 const P = (id: string, pos: string, injury: string | null = null): PlayerMap[string] => ({ id, name: `First ${id}`, pos, fpos: [pos], team: 'KC', status: null, injury, age: null, exp: null })
