@@ -1,0 +1,26 @@
+# The iPhone app
+
+`plans/ios/PLAN.md` is the plan. Section 17 lists the tasks in order, each with its files, what it needs and the test that finishes it. One task is one pull request, whose title starts with its number ("1.1 Split the loader from its hook").
+
+## Seeing the app from a cloud thread
+
+A cloud thread has no Mac, so `.github/workflows/ios.yml` builds and tests on GitHub's, on every push to a pull request that touches `ios/`. Subscribe to the pull request and carry on: it wakes you. Then read what happened:
+
+    git fetch origin ios-results/pr-<N>
+    git show FETCH_HEAD:result.txt          # passed or not, and for which commit
+    git show FETCH_HEAD:build.txt           # errors, warnings and tests first, then the end of the log
+    git show FETCH_HEAD:week-dark.png > /tmp/week-dark.png
+
+Check that `result.txt` names the commit you pushed. Look at every picture your change could affect before calling it done.
+
+- A UI test publishes a picture by keeping an attachment (`keep` in `UITests/LaunchTests.swift`). Keep one for every screen and state you change, light and dark.
+- Compile and test plain Swift packages here first, with Swift for Linux. Only code that imports SwiftUI, JavaScriptCore or another Apple framework has to wait for the Mac.
+- `App/` and `UITests/` are synchronized folders: a new file joins the build without touching `project.pbxproj`.
+- The simulator's speed says nothing about a phone's. Timings, hitches and haptics wait for Jeff's iPhone.
+
+## Rules
+
+- The repo and its Actions logs are public. Only the anonymized league (`scripts/audits/fixture`) goes in fixtures, tests and pictures. No keys, no paid fonts.
+- No third-party packages.
+- iOS 27 is the minimum. Look up any API from the last two years in Apple's reference before using it, and check the iOS version it says.
+- The model lives in TypeScript. If a number looks wrong on the phone, fix it in `src/engine`, never in Swift.

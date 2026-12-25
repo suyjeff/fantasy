@@ -105,7 +105,7 @@ Nothing else is open except this plan.
 | Live Activity | **Out**, with a condition for returning | It needs a server that watches games, an Apple push key and a new kind of failure. Reconsider if half the league opens the app on three Sundays in a row |
 | Swift or C for the kernel | **Swift**, with the C version as its test and its fallback | One language in the app, and there's a proven answer to compare with |
 | Trade search in Swift? | **No** | 0.6 to 1.5 seconds, runs in steps, and the page shows ideas as they arrive. Task 2.4 decides if that's wrong |
-| Where the code lives | **This repo, in `ios/`** | A change to the engine and to what the phone reads is one pull request |
+| Where the code lives | **This repo, in `ios/`** | A change to the engine and to what the phone reads is one pull request, and GitHub's Macs are free because the repo is public |
 | Trade grades | **Kept, inside the trade tray** | They change your own odds, and the web app already sends them |
 
 ## 3. Evidence
@@ -350,24 +350,24 @@ ios/
 - **Concurrency.** Swift 6 mode. The engine actor is the only shared mutable thing.
 - **Dependencies.** None from third parties.
 - **Width.** iPhone apps are [fully resizable](https://developer.apple.com/videos/play/wwdc2026/278/) in iOS 27: in iPhone Mirroring on a Mac, on an iPad and on the folding iPhone Duo. Layout reads the width it's given, never the device or orientation.
-- **CI.** One macOS job beside the current checks, run only when `ios/`, `src/engine`, `src/data`, `src/yours` or `src/native` change.
+- **CI.** `ios.yml` runs on GitHub's Mac when `ios/` changes. Task 3.6 adds the engine's folders.
 - **Mock data.** `-fixture <league>` launches on any golden league, and `-replay` plays a recorded game day. These are the counterparts of `?asgm=mock` and `har.cjs`.
 
-### Building it with Claude
+### Building it from the cloud
 
-Claude Code Desktop has an [iOS Simulator pane](https://code.claude.com/docs/en/desktop-ios-simulator), in public beta. Claude builds and launches the app, taps through it and reads the screen while you watch. It needs macOS 15 or later, Xcode with the iOS platform installed, and a **local** session. So Swift work happens on your Mac, and the web repo's tasks (stage 1) can still run in the cloud.
+The work runs in Claude Code cloud threads, so your laptop can be shut. Those threads are Linux machines, and Apple's simulator only runs on a Mac, so each does its half:
 
-Claude's screenshots of the simulator go to Anthropic, and the docs say not to sign in to real accounts on a device it uses. Every simulator run uses `-fixture`, and your Assistant key only ever goes on your phone.
+| Where | What it does |
+| --- | --- |
+| **The cloud thread** | Writes all the code. Runs the web repo's checks. Compiles and tests plain Swift (the kernel, slice types, the network client) with [Swift for Linux](https://www.swift.org/install/linux/ubuntu/24_04/) |
+| **GitHub's Mac** | [`ios.yml`](../../.github/workflows/ios.yml) builds the app with Xcode 27 on every push to a pull request, runs the UI tests in the simulator, and puts the pictures and the build log on the branch `ios-results/pr-N`, where the thread reads them |
+| **Your iPhone** | Speed, smoothness and haptics. Needs your Mac and a cable once per check, or TestFlight after task 5.6 |
 
-| Question | Simulator pane | Real iPhone |
-| --- | --- | --- |
-| Does it look right, in every size, theme and text size? | Yes | Final check |
-| Does the flow work, and what does VoiceOver get? | Yes, plus the UI tests | Final check |
-| How fast is the engine? | **No.** It runs on the Mac's processor | Yes |
-| Does it hitch? | No | Yes |
-| How do the haptics feel? | No | Yes |
-
-Claude can't control a physical phone. For those rows the app writes its timings to a file and you run it from Xcode.
+- **Free, because the repo is public.** [Standard runners cost nothing](https://docs.github.com/en/billing/concepts/product-billing/github-actions) there. In a private repo a Mac is about 6 cents a minute after the monthly allowance.
+- **Public also means visible.** Pictures and logs are open to anyone, so only the anonymized league runs there. Never a real league, a key or a paid font.
+- **A round trip takes minutes.** Each push should carry a finished step. UI tests keep a picture of every screen a change touches, light and dark, since that's all the thread can see.
+- **The Xcode project rarely changes.** `App/` and `UITests/` are synchronized folders, so a new Swift file needs no edit to the project file.
+- **On your Mac, when it's open.** Claude Code Desktop's [simulator pane](https://code.claude.com/docs/en/desktop-ios-simulator) lets you tap through the app beside the chat. It needs a local session. Its screenshots go to Anthropic, and the docs say not to sign in to real accounts there, so run it with `-fixture`.
 
 ## 8. Visual design
 
@@ -714,7 +714,7 @@ iOS 27's [`LanguageModel` protocol](https://developer.apple.com/documentation/fo
 
 ## 17. The work, in order
 
-Each task is one pull request with a test that passes or fails without anyone's opinion. A task can start when everything in "Needs" is merged. Stage 1 changes only the web repo, ships to the web app as it lands, and can run in the cloud today. Everything after it happens on your Mac.
+Each task is one pull request with a test that passes or fails without anyone's opinion. A task can start when everything in "Needs" is merged. Stage 1 changes only the web repo, and ships to the web app as it lands. Everything runs in the cloud except the checks that name your phone ([how](#building-it-from-the-cloud)).
 
 "Golden" is `npx vitest run --config scripts/golden/vitest.config.mts`: record on the untouched tree, change, run. Any difference fails.
 
@@ -735,14 +735,14 @@ Each task is one pull request with a test that passes or fails without anyone's 
 
 | Task | Files | Needs | Proven by |
 | --- | --- | --- | --- |
-| **2.1 An empty app, locally** | `ios/CeeEmCee.xcodeproj`, signed with your free Apple Account | none | It launches in the simulator, and on your iPhone from Xcode over a cable |
+| **2.1 An empty app** | `ios/CeeEmCee.xcodeproj`, `ios/App/`, `ios/UITests/`, `.github/workflows/ios.yml` | none | Done in this pull request for the simulator: a test opens every tab, light and dark. Still to do, with your Mac: run it on your iPhone from Xcode, signed with your free Apple Account |
 | **2.2 The JavaScript host** | `ios/Packages/Engine/` | 1.6, 2.1 | In the simulator, then on your phone, each golden league's slices match `ios/Fixtures/` to 12 digits. The reveal's unlock time matches for all 18 weeks, either side of the November clock change |
-| **2.3 The Swift kernel** | `ios/Packages/Engine/Sources/Kernel/`, tests fed by `run.mjs kernel` | 1.3 | All 76 runs give the TypeScript's exact counts, on the Mac and on a phone |
+| **2.3 The Swift kernel** | `ios/Packages/Engine/Sources/Kernel/`, tests fed by `run.mjs kernel` | 1.3 | All 76 runs give the TypeScript's exact counts, under Linux, in the simulator and on a phone |
 | **2.4 Timings on your phone** | A hidden screen that runs each job 20 times and exports a file | 2.2, 2.3 | At the 95th percentile, on the week 1 and superflex leagues: build plus games' worth under 500 ms, first trade ideas under 1 s and the whole search under 3 s, one live update under 50 ms, peak memory under 300 MB |
 
 **2.4 is the gate.** Nothing in stage 4 starts until it passes or [section 18](#18-what-would-change-the-plan) says what to do instead. It's the one job the simulator can't do, since that runs on the Mac's processor.
 
-Everything through stage 4 is built and tested locally. Until 5.6, "the slowest phone" in a test means yours. A [free account](https://developer.apple.com/support/compare-memberships/) covers your own phone, with a reinstall every 7 days. Apple's page doesn't say whether it allows an App Group or associated domains, so if Xcode refuses either, 3.3 keeps its files in the app's own folder and the phone tests in 5.4 and 5.5 wait for 5.6. Task 5.7 runs those tests again on the league's slowest.
+Everything through stage 4 is built and tested without a paid account. Until 5.6, "the slowest phone" in a test means yours. A [free account](https://developer.apple.com/support/compare-memberships/) covers your own phone, with a reinstall every 7 days. Apple's page doesn't say whether it allows an App Group or associated domains, so if Xcode refuses either, 3.3 keeps its files in the app's own folder and the phone tests in 5.4 and 5.5 wait for 5.6. Task 5.7 runs those tests again on the league's slowest.
 
 ### Stage 3: foundations
 
@@ -753,7 +753,7 @@ Everything through stage 4 is built and tested locally. Until 5.6, "the slowest 
 | **3.3 Launch from what's saved** | `ios/Packages/Data/`, and `pack`/`unpack` in `src/engine/engine.ts` for the `Set` that JSON drops | 3.1, 3.2 | A restored build gives the same slices as a fresh one, for all seven leagues. Change one roster, setting, kickoff or engine version and it rebuilds. With no network, Week appears in under 1 s on the slowest phone |
 | **3.4 Live week** | `ios/Packages/Data/Sources/LiveWeek/` | 1.4, 3.1 | A recorded game day played through the app ends with every team and player score equal to a separate sum of the raw stats, corrections included. No requests go out in the background |
 | **3.5 Tokens, fonts, primitives** | `ios/Packages/Design/`, `ios/scripts/fonts.sh` | 2.1 | A gallery screen of every primitive in [section 9](#9-design-system) passes [`performAccessibilityAudit`](https://developer.apple.com/documentation/xcuiautomation/xcuiapplication/performaccessibilityaudit(for:_:)) (iOS 17) in light, dark and increased contrast, at default and largest type |
-| **3.6 The macOS check** | `.github/workflows/checks.yml` | 2.3, 3.1 | A pull request that breaks one slice or one count goes red |
+| **3.6 The macOS check** | `.github/workflows/ios.yml`: also run when `src/engine`, `src/data`, `src/yours` or `src/native` change | 2.3, 3.1 | A pull request that breaks one slice or one count goes red |
 
 ### Stage 4: one path, finished
 
@@ -810,7 +810,7 @@ For 5.5, the app matches only those paths. It asks the worker for a share link w
 | When | What |
 | --- | --- |
 | Now to 10 January | The recorder catches weeks 16 to 18. Stage 1 can start. |
-| January to June | Stages 2 to 7, on golden leagues and replays. Fixed order, no dates, because I have no measure of how fast this goes on your Mac |
+| January to June | Stages 2 to 7, on golden leagues and replays. Fixed order, no dates, because I have no measure of how fast this goes |
 | June, when Apple shows iOS 28 | Run every test on the beta each month. Keep building with Xcode 27 until the season is over |
 | July | First external build, so review has time to say no |
 | August preseason | First real live games. Task 3.4's test again, live |
