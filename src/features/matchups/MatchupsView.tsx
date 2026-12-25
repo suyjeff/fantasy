@@ -1,4 +1,3 @@
-import { useEffect, useState } from 'react'
 import { useFantasy } from '@/shared/store/fantasy'
 import { providerName } from '@/data/useLeagueData'
 import { decidedBy, useMatchups, winText, type MatchupRead } from '@/shared/ui/matchup'
@@ -7,14 +6,20 @@ import { not } from '@/engine/slate'
 import { Badge, Empty, Panel, Pts, RowCover, Segmented, WinBar, cx, Footnote } from '@/shared/ds'
 import { CLOSE } from '@/shared/lib/labels'
 import { lastName } from '@/shared/lib/names'
-import { readStored, writeStored } from '@/shared/lib/storage'
-
-type View = 'list' | 'grid'
+import { useStoredView, type View } from './useStoredView'
 
 const Score = ({ m, side }: { m: MatchupRead; side: 'a' | 'b' }) => {
   const s = side === 'a' ? m.a : m.b
   return <Pts value={m.started ? s.banked : s.mu} kind={m.started ? (side === 'a' ? m.kindA : m.kindB) : 'proj'} />
 }
+
+/** Whether it is close, and who it hinges on. */
+const Hinge = ({ m, by }: { m: MatchupRead; by: string | null }) => (
+  <>
+    {m.close && <Badge tone="warn">{CLOSE}</Badge>}
+    <span className="truncate">{by ? (m.deciders.length ? `Hinges on ${by}` : by) : ''}</span>
+  </>
+)
 
 /** One matchup as a list row: both managers, the scores, the odds between them, and who decides it. Phones stack the two sides. */
 const Row = ({ m, mine, surname, open }: { m: MatchupRead; mine: boolean; surname: (id: string) => string; open: () => void }) => {
@@ -48,8 +53,7 @@ const Row = ({ m, mine, surname, open }: { m: MatchupRead; mine: boolean; surnam
         {side('b')}
         {(m.close || by) && (
           <div className="flex items-center gap-1.5 text-11 text-ff-muted">
-            {m.close && <Badge tone="warn">{CLOSE}</Badge>}
-            <span className="truncate">{by ? (m.deciders.length ? `Hinges on ${by}` : by) : ''}</span>
+            <Hinge m={m} by={by} />
           </div>
         )}
       </div>
@@ -72,8 +76,7 @@ const Row = ({ m, mine, surname, open }: { m: MatchupRead; mine: boolean; surnam
           <TeamName id={m.b.rosterId} size={20} reverse className="text-13" />
         </span>
         <span className="hidden min-w-0 items-center gap-1.5 truncate ps-2 text-11.5 text-ff-muted lg:flex">
-          {m.close && <Badge tone="warn">{CLOSE}</Badge>}
-          <span className="truncate">{by ? (m.deciders.length ? `Hinges on ${by}` : by) : ''}</span>
+          <Hinge m={m} by={by} />
         </span>
       </div>
     </li>
@@ -106,8 +109,7 @@ const Card = ({ m, mine, surname, open }: { m: MatchupRead; mine: boolean; surna
       <WinBar p={m.p} height="h-1" />
       {line('b')}
       <div className="flex min-h-[18px] items-center gap-1.5 text-11 text-ff-muted">
-        {m.close && <Badge tone="warn">{CLOSE}</Badge>}
-        <span className="truncate">{by ? (m.deciders.length ? `Hinges on ${by}` : by) : ''}</span>
+        <Hinge m={m} by={by} />
       </div>
     </li>
   )
@@ -120,14 +122,7 @@ const Card = ({ m, mine, surname, open }: { m: MatchupRead; mine: boolean; surna
 const MatchupsView = () => {
   const { analysis, data, openMatchup } = useFantasy('analysis', 'data', 'openMatchup')
   const { slate, live, week, read } = useMatchups()
-  const [view, setView] = useState<View>('list')
-  useEffect(() => {
-    if (readStored('ff:matchups:view') === 'grid') setView('grid')
-  }, [])
-  const pickView = (v: View) => {
-    setView(v)
-    writeStored('ff:matchups:view', v)
-  }
+  const [view, pickView] = useStoredView('ff:matchups:view')
   const me = analysis.myRosterId
   const surname = (id: string) => (data.players[id] ? lastName(data.players[id].name) : id)
 

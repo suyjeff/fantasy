@@ -8,7 +8,7 @@ import { AskGm } from '@/features/assistant/AsgmButtons'
 import { MatchupPreview, playoffRoundOf } from './MatchupPreview'
 import { useOneGame } from '@/shared/hooks/useOneGame'
 import { usePlayoffs } from '@/shared/hooks/usePlayoffs'
-import { gameStakes } from '@/shared/ui/playoffs/Status'
+import { StakeText, gameStakes } from '@/shared/ui/playoffs/Status'
 
 /**
  * One fantasy matchup over the page: the score as it stands and where it is heading, what it is worth to each side,
@@ -116,17 +116,7 @@ const MatchupSheet = ({ week, a, b }: { week: number; a: number; b: number }) =>
                   <div key={t?.rosterId} className="flex min-w-0 items-baseline justify-between gap-3 border-t border-ff-line/60 pt-1.5 first:border-t-0 first:pt-0">
                     <dt className="min-w-0 truncate text-ff-text">{t?.name}</dt>
                     <dd className="shrink-0 text-ff-text2">
-                      {x.label === 'Title with a win' ? (
-                        <>
-                          <span className="num font-medium text-ff-text">{x.value}</span> title with a win
-                        </>
-                      ) : x.label === 'Last place' ? (
-                        <>
-                          <span className="num font-medium text-ff-text">{x.value}</span> to finish last
-                        </>
-                      ) : (
-                        <>{x.value}</>
-                      )}
+                      <StakeText s={x} num="font-medium text-ff-text" place={x.value} />
                     </dd>
                   </div>
                 ) : null,

@@ -28,7 +28,7 @@ import { useBroadcasts } from '@/shared/hooks/useBroadcasts'
 import { teamColor, teamLogo } from '@/data/nfl'
 
 /** One league starter in the game: who has him, what he projects or scored, his range and what rides on him. */
-const Row = ({ p, max, me, opp, now, head }: { p: SlatePlayer; max: number; me: number | null; opp: number | null; now: WeekNow; /** The state the sheet's header shows for the game. */ head: 'live' | 'final' | null }) => {
+const Row = ({ p, max, opp, now, head }: { p: SlatePlayer; max: number; opp: number | null; now: WeekNow; /** The state the sheet's header shows for the game. */ head: 'live' | 'final' | null }) => {
   const { data } = useFantasy('data')
   const w = now.of(p.id) ?? { kind: 'proj' as const, value: p.proj, proj: p.proj, line: null, game: null }
   const box = w.kind === 'proj' ? '' : boxScore(w.line, p.pos).join(' · ')
@@ -149,7 +149,7 @@ const GameSheet = ({ gameKey }: { gameKey: string }) => {
                   <SheetSection key={team} title={team} aside={`${side(team).length} ${side(team).length === 1 ? 'starter' : 'starters'}`}>
                     <ul className="rule-y rule-ff-line/60 border-s-2 ps-2.5" style={{ borderLeftColor: teamColor(team) }}>
                       {side(team).map((p) => (
-                        <Row key={p.id} p={p} max={max} me={me} opp={opp} now={now} head={g.final ? 'final' : g.live ? 'live' : null} />
+                        <Row key={p.id} p={p} max={max} opp={opp} now={now} head={g.final ? 'final' : g.live ? 'live' : null} />
                       ))}
                     </ul>
                   </SheetSection>
