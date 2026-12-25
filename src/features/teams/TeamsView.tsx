@@ -214,7 +214,7 @@ const TeamPage = ({ data, analysis, rosterId, page, onPage, onTeam }: Omit<Teams
                 <ProjectionChart weeks={chartWeeks} actual={chartWeeks.map((w) => scored[w] ?? null)} projected={chartWeeks.map((w) => expected[w] ?? ahead[w] ?? null)} />
                 <div className="mt-1.5 px-1">
                   <Footnote label="How projected is figured">
-                    Projected is the best lineup on pre-game projections, times how well this manager sets lineups. A bye or empty slot left in shows as a miss. Dashed weeks are ahead.
+                    Projected is the best lineup on pre-game projections, less what this manager usually leaves on the bench. A bye or empty slot left in shows as a miss. Dashed weeks are ahead.
                   </Footnote>
                 </div>
               </div>

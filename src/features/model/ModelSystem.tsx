@@ -2,7 +2,7 @@ import React, { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import PlayoffOddsLink from '@/shared/ui/PlayoffOddsLink'
 import { usePlayoffs } from '@/shared/hooks/usePlayoffs'
 import { PlayoffStat } from '@/shared/ui/playoffs/Status'
-import { ELO, EFFICIENCY_PRIOR_GAMES, FORM_PRIOR_GAMES, FORM_WEIGHT, LINEUP_PRIOR_GAMES, SIM } from '@/engine/forecast'
+import { ELO, LINEUP_PRIOR_GAMES, SIM } from '@/engine/forecast'
 import { MARKET_WEIGHT, MEDIAN_TO_MEAN } from '@/data/lines'
 import { useFantasy } from '@/shared/store/fantasy'
 import { MONKE } from '@/shared/shell/brand'
@@ -242,7 +242,7 @@ export const SystemTab = ({ onSub }: { onSub: (s: string) => void }) => {
     { id: 'market', col: 2, label: 'Market value', stat: `${Object.keys(analysis.market).length} priced`, tab: 'value', note: 'Points per week above positional replacement.' },
     { id: 'war', col: 2, label: 'WAR (to date)', stat: `σ ${fmt(analysis.sigma)}`, tab: 'value', note: 'Points above replacement converted to wins.' },
     { id: 'trades', col: 3, label: 'Trade search', stat: `${analysis.teams.length - 1} partners`, tab: 'engine', note: 'Beam search over packages, scored week by week.' },
-    { id: 'rating', col: 3, label: 'Forecast rating', stat: f ? `gap ${fmt(f.leagueGap)} · form ×${FORM_WEIGHT}` : 'off', tab: 'forecast', note: 'Projected best lineup + the manager’s lineup habit: points a week their starters fall short of it (ELWAY’s lineup weights).' },
+    { id: 'rating', col: 3, label: 'Forecast rating', stat: f ? `gap ${fmt(f.leagueGap)}` : 'off', tab: 'forecast', note: 'Projected best lineup + the manager’s lineup habit: points a week their starters fall short of it (ELWAY’s lineup weights).' },
     { id: 'elo', col: 3, label: 'Elo', stat: `K ${ELO.k} · prior ${models.lastSeasonGames ? 'carried' : 'flat'}`, tab: 'forecast', note: 'Results judged against both lineups, margin-aware, regressed between seasons.' },
     { id: 'composite', col: 3, label: 'Composite', stat: 'win % vs avg', tab: 'power', note: 'All-play, scoring, form, roster, efficiency; results regressed by games played.' },
     { id: 'sim', col: 3, label: 'Season sim', stat: f ? `${f.sims.toLocaleString()} × σ ${fmt(f.sigma)}` : 'off', tab: 'forecast', note: 'Week-by-week seasons with a persistent team level, then the bracket.' },
@@ -396,16 +396,15 @@ export const SystemTab = ({ onSub }: { onSub: (s: string) => void }) => {
               Elo <N>K={ELO.k}</N>, <N>⅓</N> regressed each summer (538)
             </li>
             <li>
-              Priors: <N>{LINEUP_PRIOR_GAMES}</N> game on lineup habit, <N>{EFFICIENCY_PRIOR_GAMES}</N> on efficiency (shown), <N>{FORM_PRIOR_GAMES}</N> on form
+              Lineup gap: the league counts as <N>{LINEUP_PRIOR_GAMES}</N> game of the team&apos;s own
             </li>
           </Sentences>
         </Panel>
         <Panel title="Settled by evidence" pad={false}>
           <Sentences>
             <li>
-              Form weighted <N>×{FORM_WEIGHT}</N>: it made next-week predictions worse
+              Form is left out: it made next-week predictions worse
             </li>
-            <li>Efficiency shrunk hard, for the same reason</li>
             <li>
               On 25,225 games from 2025 the forecast picked <N>67%</N> of winners, Elo <N>64%</N>
             </li>
@@ -428,22 +427,20 @@ export const ForecastTab = () => {
       <StatGrid>
         <Stat label="Weekly σ" value={fmt(f.sigma)} sub={f.noiseN ? `measured, ${f.noiseN} team-weeks` : 'fallback'} />
         <Stat label="Season τ" value={fmt(f.tau)} sub={`${SIM.tauShare} × σ`} />
-        <Stat label="League eff" value={pct(f.leagueEff)} hint="Points scored over the projected best lineup's points." />
+        <Stat label="League lineup gap" value={fmtSigned(f.leagueGap)} unit="pts/wk" hint="How far the starters managers set fall short of their projected best lineup." />
         <Stat label="Simulations" value={f.sims.toLocaleString()} hint="Seasons played out, playoffs included." />
         <Stat label="Elo K" value={ELO.k} sub={`regress ${Math.round(ELO.regress * 100)}% / summer`} />
-        <Stat label="Form weight" value={`×${FORM_WEIGHT}`} hint="Set by backtest." />
       </StatGrid>
-      <Panel title="Rating = projected lineup × efficiency (+ form × weight)" pad={false}>
+      <Panel title="Rating = best lineup + lineup gap, pts/wk" pad={false}>
         <Table
           rows={rows}
           rowKey={(r) => r.rosterId}
           rowClass={(r) => (r.rosterId === analysis.myRosterId ? 'ff-mine' : '')}
           columns={[
             { key: 't', label: 'Team', sticky: true, render: (r) => <span className={r.rosterId === analysis.myRosterId ? 'font-medium text-ff-accent' : 'text-ff-text'}>{analysis.teamById[r.rosterId].name}</span> },
-            { key: 'p', label: 'Lineup', align: 'right', title: 'Projected optimal lineup, pts/wk, horizon mean', sort: (r) => r.projected, render: (r) => fmt(r.projected) },
-            { key: 'x', label: '×', align: 'center', render: () => <span className="text-ff-muted">×</span> },
-            { key: 'e', label: 'Eff', align: 'right', sort: (r) => r.efficiency, render: (r) => pct(r.efficiency) },
-            { key: 'f', label: 'Form', align: 'right', title: `Shown, weighted ×${FORM_WEIGHT}`, sort: (r) => r.form, render: (r) => <span className="text-ff-muted">{fmtSigned(r.form)}</span> },
+            { key: 'p', label: 'Best lineup', align: 'right', title: 'Projected optimal lineup, pts/wk, horizon mean', sort: (r) => r.projected, render: (r) => fmt(r.projected) },
+            { key: 'x', label: '+', align: 'center', render: () => <span className="text-ff-muted">+</span> },
+            { key: 'e', label: 'Lineup gap', align: 'right', title: 'How far this manager’s starters usually fall short of the best lineup, pts/wk', sort: (r) => r.lineupGap, render: (r) => fmtSigned(r.lineupGap) },
             { key: 'eq', label: '=', align: 'center', render: () => <span className="text-ff-muted">=</span> },
             { key: 'r', label: 'Rating', align: 'right', sort: (r) => r.rating, render: (r) => <span className="text-ff-text">{fmt(r.rating)}</span> },
             { key: 'elo', label: 'Elo', align: 'right', sort: (r) => r.elo, render: (r) => r.elo },
@@ -457,9 +454,9 @@ export const ForecastTab = () => {
         {/* The rules run the full width; the text keeps its 90ch measure. */}
         <Sentences measure>
           <li>
-            <N>rating = projected best lineup × efficiency</N>, week by week, with injury odds and byes priced in.
+            <N>rating = projected best lineup + lineup gap</N>, week by week, with injury odds and byes priced in.
           </li>
-          <li>Efficiency is points scored per point projected, shrunk toward the league. It folds in lineup calls and any roster the projections misread.</li>
+          <li>The gap is how far this manager&apos;s starters usually fall short of that lineup, by projection. Empty slots and starters on bye count.</li>
           <li>
             Each simulated season draws one level per team (<N>τ</N>) on top of weekly noise (<N>σ</N>), so a misjudged team stays misjudged all year.
           </li>

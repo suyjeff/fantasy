@@ -589,7 +589,7 @@ const Power = ({ sel, select }: WidgetProps) => {
           options={[
             ...(models.forecast ? [{ key: 'forecast' as const, label: 'Forecast', title: 'Projected points per week' }] : []),
             { key: 'composite', label: 'Composite', title: 'The Power Rank score: record, points and roster' },
-            { key: 'elo', label: 'Elo', title: 'A rating from wins and losses alone' },
+            { key: 'elo', label: 'Elo', title: 'Results plus the projected lineup' },
           ]}
         />
         <span className="font-mono text-10 text-ff-muted">{m === 'forecast' ? 'pts/wk' : m === 'elo' ? 'elo' : 'win % vs avg'}</span>

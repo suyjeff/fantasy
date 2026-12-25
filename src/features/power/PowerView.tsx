@@ -158,7 +158,7 @@ const PowerView = ({
       key: 'rating',
       label: 'Rating',
       align: 'right',
-      title: 'Projected points a week from here: best lineup, injuries and byes counted, times efficiency',
+      title: 'Projected points a week from here: best lineup, injuries and byes counted, plus the lineup gap',
       sort: (r) => forecast!.byId[r.rosterId].rating,
       render: (r) => (
         <span className="inline-flex items-center justify-end gap-2">
@@ -170,16 +170,7 @@ const PowerView = ({
       ),
     },
     { key: 'proj', label: 'Lineup', align: 'right', title: 'Best lineup, projected points a week', sort: (r) => forecast!.byId[r.rosterId].projected, render: (r) => fmt(forecast!.byId[r.rosterId].projected) },
-    { key: 'eff', label: 'Eff', align: 'right', title: 'Points scored for every point the best lineup was projected. Covers lineup calls and how a roster beats or misses its projections.', sort: (r) => forecast!.byId[r.rosterId].efficiency, render: (r) => pct(forecast!.byId[r.rosterId].efficiency) },
-    {
-      key: 'form',
-      label: 'Form',
-      align: 'right',
-      hideBelow: 'md',
-      title: 'Points a week over its own projections lately. Shown but not counted; it adds noise.',
-      sort: (r) => forecast!.byId[r.rosterId].form,
-      render: (r) => <span className="text-ff-muted">{fmtSigned(forecast!.byId[r.rosterId].form)}</span>,
-    },
+    { key: 'gap', label: 'Gap, pts', align: 'right', title: 'Lineup gap: points a week this manager’s starters usually fall short of the best lineup, by projection. Lineup + gap = rating', sort: (r) => forecast!.byId[r.rosterId].lineupGap, render: (r) => fmtSigned(forecast!.byId[r.rosterId].lineupGap) },
     {
       key: 'record',
       label: 'W-L',
@@ -416,9 +407,9 @@ const PowerView = ({
                     value={rankModel}
                     onChange={setRankModel}
                     options={[
-                      ...(forecast ? [{ key: 'forecast' as const, label: 'Forecast', title: 'Projected points a week times lineup efficiency. The most accurate of the three.' }] : []),
+                      ...(forecast ? [{ key: 'forecast' as const, label: 'Forecast', title: 'Best lineup plus the lineup gap, projected points a week. The most accurate of the three.' }] : []),
                       { key: 'composite', label: 'Composite', title: 'All-play, scoring, form, roster and efficiency, weighted' },
-                      { key: 'elo', label: 'Elo', title: 'Results only, carried over from last season' },
+                      { key: 'elo', label: 'Elo', title: 'Results plus the projected lineup, carried over from last season' },
                     ]}
                   />
                 </>

@@ -4,17 +4,15 @@
 // Lineup Weights and Adjusted Yardage") and FiveThirtyEight's NFL Elo before
 // it, translated to a game where nobody plays defense:
 //
-//   Elo        A results-only rating: margin-aware updates (538's MOV
-//              multiplier), a prior carried over from last season and
-//              regressed a third of the way to the mean. Kept as the
-//              benchmark the richer model has to beat.
+//   Elo        Results plus the projected lineup: margin-aware updates (538's
+//              MOV multiplier) judged against the two lineups, and a prior
+//              carried over from last season, a third of the way back to the
+//              mean. The benchmark the richer model has to beat.
 //   Lineup     ELWAY's lineup weights (QBERT adjusts for the quarterback who
 //              actually starts). In fantasy the whole lineup is known in
 //              advance, so the forward rating is the projected optimal lineup
-//              each week, after injury odds and byes, times how much of the
-//              optimum this manager actually starts, shrunk to the league.
-//   Form       What results add on top: the share of a team's scoring beyond
-//              its own projections, heavily shrunk, since most of it is noise.
+//              each week, after injury odds and byes, plus the lineup gap: how
+//              far this manager's starters usually fall short of it.
 //   Sim        Seasons played out week by week with a team-level draw that
 //              persists all season (the projections can be wrong about a team
 //              for the whole year, not just one week) plus weekly noise
@@ -23,7 +21,7 @@
 // Graded on 25,225 games no fit saw (research/RESULTS.md), log loss: a coin 0.693, Elo 0.633, this 0.592.
 
 import { makeLineupEval, makeHorizonEval, type Horizon, type TradeTeam, type WaiverFloor } from './trades'
-import { deadSlotFill, deadStarters, type Slot } from './lineup'
+import type { Slot } from './lineup'
 import type { TeamWeek } from './power'
 import type { PlayerMap } from '@/data/types'
 
@@ -167,12 +165,6 @@ export const preseasonElo = (lastSeason: Record<number, number>) => {
 // ---------- Lineup ratings ----------
 
 /**
- * Prior strength, in games, for a manager's efficiency (points per projected point), now shown rather than rated on
- * (see LINEUP_PRIOR_GAMES). Refitted on 48,556 walk-forward games (688 Sleeper league-seasons, 2022–24): 24 is still
- * the best of 0–96 (log loss 0.6037; 16 and 48 within 0.0006).
- */
-export const EFFICIENCY_PRIOR_GAMES = 24
-/**
  * Prior strength, in games, for a manager's lineup habit: projected points a week the starters they actually use fall
  * short of the best lineup their roster projected (an empty slot or a starter on bye counts zero), shrunk toward the
  * league's. This is what the rating carries forward, added to the projected optimum. Fitted by walk-forward log loss
@@ -183,28 +175,18 @@ export const EFFICIENCY_PRIOR_GAMES = 24
  * a share of points cannot see. One game of evidence weighs as much as the league.
  */
 export const LINEUP_PRIOR_GAMES = 1
-export const FORM_PRIOR_GAMES = 8
-/**
- * How much form counts in the rating. Zero, on the evidence: on 48,556 walk-forward games every weight above zero
- * graded worse, monotonically (log loss 0.6037 at 0, 0.6041 at ¼, 0.6052 at ½, 0.6092 at 1). Points beyond projection
- * are mostly noise the projections already absorb. It is still computed and shown, and the backtest keeps grading it.
- */
-export const FORM_WEIGHT = 0
+// Form (points beyond projection) is left out: on 48,556 games it predicted worse at every weight, so don't add it back.
 
 export type TeamRating = {
   rosterId: number
   /** Projected optimal lineup, points per week over the horizon (adjusted for injury odds and byes). */
   projected: number
-  /** Share of the optimum this manager scores, shrunk toward the league. Shown; the rating uses lineupGap. */
-  efficiency: number
   /**
    * Projected points a week this manager's starters fall short of the projected best lineup (≤ 0 for nearly
    * everyone), shrunk toward the league's: empty slots and starters left on bye count. Added to the projection.
    */
   lineupGap: number
-  /** Shrunk points per week beyond projections, from results. */
-  form: number
-  /** What the model expects per week: projected + lineupGap (+ form × FORM_WEIGHT). */
+  /** What the model expects per week: projected + lineupGap. */
   rating: number
   elo: number
   /** Expected weekly points, keyed by week, for the weeks ahead. */
@@ -219,7 +201,7 @@ export type ForecastInput = {
   teams: TradeTeam[]
   teamWeeks: Record<number, TeamWeek[]>
   playedWeeks: number[]
-  /** Sleeper's projection for completed weeks, for form and for measuring weekly noise. */
+  /** Sleeper's projection for completed weeks, for the lineup gap and for measuring weekly noise. */
   pastProjections: Record<number, Record<string, number>>
   /** Remaining regular-season pairings. */
   schedule: { week: number; a: number; b: number }[]
@@ -248,26 +230,6 @@ export const pastByWeek = (input: Pick<ForecastInput, 'slots' | 'players' | 'flo
     const ev = makeLineupEval(input.slots, input.players, pts, input.floor)
     out[w] = {}
     for (const t of input.teamWeeks[w] ?? []) out[w][t.rosterId] = ev.total(t.players)
-  }
-  return out
-}
-
-/**
- * Points scored, plus a replacement-level body for every slot left dead (empty,
- * or a starter on bye or ruled out). Efficiency should measure how a manager
- * picks between real options, not punish a week they forgot to swap out a bye:
- * that is rare, and it says little about the weeks ahead, where the model
- * already assumes the best lineup available.
- */
-export const managedPoints = (tw: TeamWeek, slots: Slot[], proj: Record<string, number> | undefined, floor: WaiverFloor) =>
-  proj ? tw.points + deadSlotFill(deadStarters(slots, tw.slotted, proj, tw.playersPoints), floor) : tw.points
-
-/** managedPoints for every team-week that has projections, keyed week → rosterId, so it is solved once. */
-export const managedByWeek = (input: Pick<ForecastInput, 'slots' | 'floor' | 'pastProjections' | 'teamWeeks'>, past: Record<number, Record<number, number>>) => {
-  const out: Record<number, Record<number, number>> = {}
-  for (const w of Object.keys(past).map(Number)) {
-    out[w] = {}
-    for (const t of input.teamWeeks[w] ?? []) out[w][t.rosterId] = managedPoints(t, input.slots, input.pastProjections[w], input.floor)
   }
   return out
 }
@@ -327,72 +289,26 @@ export const measureNoise = (input: ForecastInput, gap: Record<number, number>, 
 export const teamRatings = (input: ForecastInput, past = pastByWeek(input)) => {
   const { teams, teamWeeks } = input
   const evalH = input.horizon.length ? makeHorizonEval(input.slots, input.players, input.horizon, input.floor) : null
-  // Efficiency is measured against the same thing it scales: points scored per
-  // point of *projected* optimal lineup. (Against the hindsight optimum it would
-  // count the projection's own shortfall twice.) League first, then each
-  // manager, shrunk toward it.
-  const managed = managedByWeek(input, past)
-  let actualAll = 0
-  let projAll = 0
-  const games: Record<number, { actual: number; proj: number; n: number }> = {}
-  for (const w of Object.keys(past).map(Number)) {
-    for (const t of teamWeeks[w] ?? []) {
-      const proj = past[w][t.rosterId]
-      if (!(proj > 0)) continue
-      const g = (games[t.rosterId] ??= { actual: 0, proj: 0, n: 0 })
-      const pts = managed[w][t.rosterId]
-      g.actual += pts
-      g.proj += proj
-      g.n++
-      actualAll += pts
-      projAll += proj
-    }
-  }
-  const leagueEff = projAll ? actualAll / projAll : 1
-  const efficiency: Record<number, number> = {}
-  for (const t of teams) {
-    const g = games[t.rosterId]
-    const own = g && g.proj ? g.actual / g.proj : leagueEff
-    const n = g?.n ?? 0
-    efficiency[t.rosterId] = (n * own + EFFICIENCY_PRIOR_GAMES * leagueEff) / (n + EFFICIENCY_PRIOR_GAMES)
-  }
   const ids = teams.map((t) => t.rosterId)
   const lineup = lineupGaps(ids, teamWeeks, past, startedByWeek(input, past))
   const noise = measureNoise(input, lineup.gap, past)
-
-  // Form: points beyond the team's own expectation, per game, shrunk hard.
-  const form: Record<number, number> = {}
-  for (const t of teams) {
-    let sum = 0
-    let n = 0
-    for (const w of Object.keys(past).map(Number)) {
-      const tw = (teamWeeks[w] ?? []).find((x) => x.rosterId === t.rosterId)
-      const proj = past[w][t.rosterId]
-      if (!tw || !(proj > 0)) continue
-      sum += tw.points - proj - lineup.gap[t.rosterId] - noise.bias
-      n++
-    }
-    form[t.rosterId] = n ? sum / (n + FORM_PRIOR_GAMES) : 0
-  }
 
   const ratings: TeamRating[] = teams.map((t) => {
     const perWeek = evalH ? evalH.perWeek(t.players) : []
     const byWeek: Record<number, number> = {}
     const gap = lineup.gap[t.rosterId]
-    input.horizon.forEach((h, i) => (byWeek[h.week] = perWeek[i] + gap + FORM_WEIGHT * form[t.rosterId]))
+    input.horizon.forEach((h, i) => (byWeek[h.week] = perWeek[i] + gap))
     const projected = perWeek.length ? perWeek.reduce((a, b) => a + b, 0) / perWeek.length : 0
     return {
       rosterId: t.rosterId,
       projected: round2(projected),
-      efficiency: round3(efficiency[t.rosterId]),
       lineupGap: gap,
-      form: round2(form[t.rosterId]),
-      rating: round2(projected + gap + FORM_WEIGHT * form[t.rosterId]),
+      rating: round2(projected + gap),
       elo: Math.round(input.elo[t.rosterId] ?? ELO.base),
       byWeek,
     }
   })
-  return { ratings, noise, leagueEff, leagueGap: lineup.league }
+  return { ratings, noise, leagueGap: lineup.league }
 }
 
 // ---------- Simulation ----------
@@ -916,7 +832,6 @@ export type Forecast = {
   /** Team-week residuals the noise was measured on (0 means the fallback was used). */
   noiseN: number
   tau: number
-  leagueEff: number
   /** The league's lineup habit: projected points a week its managers' starters fall short of the best lineup. */
   leagueGap: number
   sims: number
@@ -930,7 +845,7 @@ export type Forecast = {
 export const forecastMean = (byId: Record<number, TeamRating>) => (t: number, w: number) => byId[t]?.byWeek[w] ?? byId[t]?.rating ?? 0
 
 export const buildForecast = (input: ForecastInput, sims = SIM.sims, past = pastByWeek(input)): Forecast => {
-  const { ratings, noise, leagueEff, leagueGap } = teamRatings(input, past)
+  const { ratings, noise, leagueGap } = teamRatings(input, past)
   const byId = Object.fromEntries(ratings.map((r) => [r.rosterId, r])) as Record<number, TeamRating>
   const mean = forecastMean(byId)
   const tau = SIM.tauShare * noise.sigma
@@ -962,7 +877,7 @@ export const buildForecast = (input: ForecastInput, sims = SIM.sims, past = past
       const muB = mean(g.b, g.week)
       return { week: g.week, a: g.a, b: g.b, muA: round2(muA), muB: round2(muB), pA: clampOdds(round3(winProb(muA, muB, noise.sigma))) }
     })
-  return { ratings, byId, sim, simInput, sigma: round2(noise.sigma), noiseN: noise.n, tau: round2(tau), leagueEff: round3(leagueEff), leagueGap: round2(leagueGap), sims, nextWeek, mean }
+  return { ratings, byId, sim, simInput, sigma: round2(noise.sigma), noiseN: noise.n, tau: round2(tau), leagueGap: round2(leagueGap), sims, nextWeek, mean }
 }
 
 /** What a team's odds are in one outcome of its game; `clinch` is that outcome's settled status, if any. */
@@ -1019,7 +934,7 @@ export const leverageRun = (input: ForecastInput, base: Forecast, trade: TradeSi
     const r = base.byId[rid]
     const perWeek = evalH.perWeek(roster)
     after[rid] = {}
-    input.horizon.forEach((h, i) => (after[rid][h.week] = perWeek[i] + r.lineupGap + FORM_WEIGHT * r.form))
+    input.horizon.forEach((h, i) => (after[rid][h.week] = perWeek[i] + r.lineupGap))
     const xs = Object.values(after[rid])
     afterRating[rid] = xs.reduce((a, b) => a + b, 0) / Math.max(1, xs.length)
   }

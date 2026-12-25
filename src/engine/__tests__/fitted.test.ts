@@ -2,16 +2,13 @@
 // change here without a new holdout result is a change nobody measured.
 import { describe, expect, it } from 'vitest'
 import fitted from '../../../research/results/fitted.json'
-import { clampOdds, EFFICIENCY_PRIOR_GAMES, ELO, FORM_PRIOR_GAMES, FORM_WEIGHT, LINEUP_PRIOR_GAMES, SIM, lineupGaps, teamRatings, type ForecastInput } from '../forecast'
+import { clampOdds, ELO, LINEUP_PRIOR_GAMES, SIM, lineupGaps, teamRatings, type ForecastInput } from '../forecast'
 import { DEFAULT_POWER_WEIGHTS, RESULTS_PRIOR_GAMES, TALENT_SHARE } from '../power'
 import type { TeamWeek } from '../power'
 
 describe('fitted constants', () => {
   it('match research/results/fitted.json', () => {
     expect(LINEUP_PRIOR_GAMES).toBe(fitted.LINEUP_PRIOR_GAMES.value)
-    expect(EFFICIENCY_PRIOR_GAMES).toBe(fitted.EFFICIENCY_PRIOR_GAMES.value)
-    expect(FORM_WEIGHT).toBe(fitted.FORM_WEIGHT.value)
-    expect(FORM_PRIOR_GAMES).toBe(fitted.FORM_PRIOR_GAMES.value)
     expect(SIM.tauShare).toBe(fitted['SIM.tauShare'].value)
     expect(SIM.persistence).toBe(fitted['SIM.persistence'].value)
     expect(SIM.sims).toBe(fitted['SIM.sims'].value)

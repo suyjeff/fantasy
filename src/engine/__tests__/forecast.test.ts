@@ -4,7 +4,7 @@ import { matchConsensus, parseCsv, perceivedValues, reduceConsensusCsv } from '.
 import { normName } from '@/shared/lib/names'
 import { deadStarters, startingSlots } from '../lineup'
 import type { TeamWeek } from '../power'
-import { bracketOrder, clinchStatus, eloWinProb, gamesFrom, managedPoints, persistMean, phi, preseasonElo, runElo, simulateSeason, ELO } from '../forecast'
+import { bracketOrder, clinchStatus, eloWinProb, gamesFrom, persistMean, phi, preseasonElo, runElo, simulateSeason, ELO } from '../forecast'
 import { applyAdjustments, liveAdjustments } from '../adjust'
 import type { Analysis } from '../analysis'
 import type { Models } from '../models'
@@ -177,13 +177,6 @@ describe('unset lineups', () => {
     ])
     // A starter projected for nothing who scored anyway was not dead.
     expect(deadStarters(slots, ['q', 'b', 'r'], { q: 20, b: 10 }, { r: 6 })).toEqual([])
-  })
-  it('gives a forgotten bye a replacement body when measuring efficiency', () => {
-    const tw = { week: 1, rosterId: 1, points: 30, slotted: ['q', '0', 'r'], playersPoints: { q: 30 } } as unknown as TeamWeek
-    // RB floor 8; FLEX takes the best of RB/WR/TE floors (9).
-    expect(managedPoints(tw, slots, { q: 20 }, { RB: 8, WR: 9, TE: 5 })).toBe(30 + 8 + 9)
-    // No projections for the week: nothing to judge by, points stand.
-    expect(managedPoints(tw, slots, undefined, { RB: 8 })).toBe(30)
   })
 })
 
