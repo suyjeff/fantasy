@@ -39,7 +39,7 @@ describe('a silent worker', () => {
   it('is replaced after a long silence, and only two hangs keep builds on the main thread', async () => {
     const { runEngine } = await load()
     const league = fixtureData()
-    const first = runEngine(league, league, {}, DEFAULT_MODEL)
+    const first = runEngine(league, DEFAULT_MODEL)
     expect(Silent.made).toBe(1)
     await vi.advanceTimersByTimeAsync(14000)
     let landed = false
@@ -50,13 +50,13 @@ describe('a silent worker', () => {
     expect(await first.done).not.toBeNull()
 
     // Not given up for good: the next build gets a new worker.
-    const second = runEngine(league, league, {}, DEFAULT_MODEL)
+    const second = runEngine(league, DEFAULT_MODEL)
     expect(Silent.made).toBe(2)
     await vi.advanceTimersByTimeAsync(16000)
     expect(await second.done).not.toBeNull()
 
     // Two hangs: the main thread from here on.
-    const third = runEngine(league, league, {}, DEFAULT_MODEL)
+    const third = runEngine(league, DEFAULT_MODEL)
     expect(Silent.made).toBe(2)
     await vi.advanceTimersByTimeAsync(1)
     expect(await third.done).not.toBeNull()
@@ -65,7 +65,7 @@ describe('a silent worker', () => {
   it('is not given up on while it says it is working', async () => {
     const { runEngine } = await load()
     const league = fixtureData()
-    const job = runEngine(league, league, {}, DEFAULT_MODEL)
+    const job = runEngine(league, DEFAULT_MODEL)
     let landed = false
     void job.done.then(() => (landed = true))
     // Twenty seconds of progress pings, one a second.

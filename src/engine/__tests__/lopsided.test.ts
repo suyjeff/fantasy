@@ -5,7 +5,7 @@ import { dealTier, rosterStanding, tradeCurrency, type Currency } from '../curre
 import { faabTradeValue, type Faab } from '../faab'
 import { acceptOf } from '@/shared/hooks/dealRead'
 import type { DealRead, DealSide } from '../deal'
-import { applyLessons, ideaKey, learn, type Lessons } from '../grades'
+import { applyLessons, ideaKey, learn, type Lessons } from '@/yours/grades'
 import { startingSlots } from '../lineup'
 import type { Momentum } from '../momentum'
 import { findTrades, type Horizon, type TradeIdea } from '../trades'
@@ -291,10 +291,6 @@ describe('keeping the tiers', () => {
       untouchable: {},
       askCap: {},
       noUse: {},
-      sharedDormant: {},
-      sharedUntouchable: {},
-      sharedAskCap: {},
-      shared: false,
       grades: {},
     }
     const names = (id: string) => id

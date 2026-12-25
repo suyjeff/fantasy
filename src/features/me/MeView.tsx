@@ -125,7 +125,7 @@ const MeView = ({
   // Phones get a page per section. A phone-only key opened on a wide screen (or a link to a section with
   // nothing in it, like news on a quiet day) lands on Overview, which holds it there.
   const stacked = usePhone()
-  const { openPlayer, models, core } = useFantasy('openPlayer', 'models', 'core')
+  const { openPlayer, models } = useFantasy('openPlayer', 'models')
   const myOdds = analysis.myRosterId != null ? models.forecast?.sim[analysis.myRosterId] : undefined
   const po = usePlayoffs()
   const [basis, setBasis] = useState<Basis>('ahead')
@@ -136,7 +136,7 @@ const MeView = ({
   const scout = useScout(myRosterId ?? -1)
   const scouted = useMemo(() => scoutPlayers(scout), [scout])
   // The week as played, for the lineup: each starter's game state, score and box score once he has kicked off.
-  const { slate, proj: slateProj } = useSlate(data, core)
+  const { slate, proj: slateProj } = useSlate(data, analysis)
   const weekNow = useWeekNow(slate, slateProj)
   // Playoff mode: one game, win or go home. The lineup likeliest to win it, leaning on ceiling or floor.
   const one = useOneGame()

@@ -10,7 +10,7 @@ import { opponentRow } from '@/engine/power'
 import { currentWeek, depthLabels, memo, expOf, gameOf, nflMatchup, opponentIn, playoffsOf, projOf, r1 } from './resolve'
 import { priceDeal, recordOf, runTool, toolLabel, tradesClosed, weekOdds, type Args, type ToolOut } from './tools'
 import type { AsgmContext } from './types'
-import { odds, simOdds } from '@/shared/ds/format'
+import { odds, signedPct, simOdds } from '@/shared/ds/format'
 
 export type Intent =
   | 'faab'
@@ -316,6 +316,11 @@ export const leagueBrief = (lg: AsgmLeague, context?: AsgmContext) => {
       out.push(`${starters.has(id) ? '*' : ' '}${labels[id] ?? p.pos} ${p.name} (${p.team ?? 'FA'}) ${r1(projOf(lg, id, week))} · ${r1(analysis.horizon.perWeek[id] ?? expOf(lg, id, week) ?? 0)}/wk${notes ? ` · ${notes}` : ''}`)
     }
   } else out.push('The asking manager has no team in this league (browsing). Ask which team when it matters.')
+  const reads = Object.entries(lg.reads ?? {}).filter(([id]) => data.players[id])
+  if (reads.length)
+    out.push(
+      `The asking manager's own reads on projections (their opinion; only start_sit counts them, so say so when one would change another call): ${reads.map(([id, a]) => `${nameOf(lg, id)} ${signedPct(a.pct)} ${a.scope === 'week' ? `in week ${a.week}` : 'every week ahead'}`).join('; ')}.`,
+    )
   if (context) out.push(`On screen: ${context.label} (${context.view})${context.focus ? `; focused on ${context.focus.label}` : ''}.`)
   return out.join('\n')
 }

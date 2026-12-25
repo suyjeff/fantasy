@@ -18,6 +18,7 @@ import { typing } from '@/shared/lib/typing'
 import type { Analysis } from '@/engine/analysis'
 import type { Models } from '@/engine/models'
 import type { LeagueData } from '@/data/useLeagueData'
+import { useFantasyMaybe } from '@/shared/store/fantasy'
 import { bookKey, loadBook, loadUse, mergeConvos, removeConvos, restoreConvos, saveBook, saveUse, stopped, titleOf, uid, type AsgmConvo, type AsgmRemoved, type AsgmUse } from './store'
 
 // Assistant GM's conversations, whichever way they are shown: the floating window, the panel docked at the right, its
@@ -179,7 +180,10 @@ export const AsgmProvider = ({
   goPage: () => void
   children: ReactNode
 }) => {
-  const league = useMemo(() => (input ? buildAsgmLeague({ data: input.data, analysis: input.analysis, models: input.models }, input.analysis.myRosterId ?? null) : null), [input?.data, input?.analysis, input?.models]) // eslint-disable-line react-hooks/exhaustive-deps
+  const built = useMemo(() => (input ? buildAsgmLeague({ data: input.data, analysis: input.analysis, models: input.models }, input.analysis.myRosterId ?? null) : null), [input?.data, input?.analysis, input?.models]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Your reads beside it, not in it: a new one keeps what the tools have worked out.
+  const reads = useFantasyMaybe((c) => c.adjust.all)
+  const league = useMemo<AsgmLeague | null>(() => (built && reads ? { ...built, reads } : built), [built, reads])
   const ready = !!league
 
   const [open, setOpen] = useState(false)

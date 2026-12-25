@@ -12,7 +12,8 @@ export const Meter = ({
 }: {
   value: number
   max: number
-  width?: number
+  /** In px, or the whole line. */
+  width?: number | '100%'
   tone?: 'accent' | 'neg' | 'pos'
   /** 4px instead of 6px, for a bar inside a table cell. */
   thin?: boolean

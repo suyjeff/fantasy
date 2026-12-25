@@ -94,8 +94,7 @@ const forecastInputFor = (data: LeagueData, analysis: Analysis): ForecastInput =
 }
 
 /**
- * Elo and league behaviour. Neither reads the weeks ahead, so they are built from the league as loaded and kept when
- * you nudge a player's projection.
+ * Elo and league behaviour. Neither reads the weeks ahead, so they are built apart from the parts that do.
  */
 export const buildHistory = (data: LeagueData, analysis: Analysis): HistoryModels => {
   const ids = analysis.teams.map((t) => t.rosterId)
@@ -129,8 +128,8 @@ export const buildHistory = (data: LeagueData, analysis: Analysis): HistoryModel
 /** The forward-looking parts: ratings, the season simulation, past expectations and consensus prices. */
 export const buildModels = (data: LeagueData, analysis: Analysis, history: HistoryModels = buildHistory(data, analysis)): Models => {
   const { past } = history
-  // Elo read today: each lineup ahead credited against the league's average one. It moves with your projection
-  // nudges, so it is built here, not with the history.
+  // Elo read today: each lineup ahead credited against the league's average one. It moves with the
+  // projections, so it is built here, not with the history.
   const ids = analysis.teams.map((t) => t.rosterId)
   const lineups = ids.map((r) => analysis.needs[r]?.lineup ?? 0).filter((x) => x > 0)
   const avgLineup = mean(lineups)

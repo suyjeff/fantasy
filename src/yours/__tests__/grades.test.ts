@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { PRICING_VERSION } from '../currency'
+import { PRICING_VERSION } from '@/engine/currency'
 import { applyLessons, ideaKey, learn, ruledOutBy, type Grades } from '../grades'
 import { idea, read } from '@/__tests__/builders'
 

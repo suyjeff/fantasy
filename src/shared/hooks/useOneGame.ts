@@ -10,8 +10,8 @@ import { useSlate } from './useSlate'
  * Only in playoff mode, while you are alive and not on a bye, for the week on the slate; null otherwise.
  */
 export const useOneGame = () => {
-  const { data, analysis, core } = useFantasy('data', 'analysis', 'core')
-  const { slate, proj } = useSlate(data, core)
+  const { data, analysis } = useFantasy('data', 'analysis')
+  const { slate, proj } = useSlate(data, analysis)
   const me = analysis.myRosterId
   return useMemo(() => {
     if (me == null) return null

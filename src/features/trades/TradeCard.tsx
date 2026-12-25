@@ -43,7 +43,8 @@ import { PRICING_VERSION } from '@/engine/currency'
 import { formText } from '@/engine/momentum'
 import { lastName } from '@/shared/lib/names'
 import { streakText } from '@/engine/power'
-import { GRADE_LABEL, WHY_LABEL, ideaKey, type Grade, type GradeWhy } from '@/engine/grades'
+import YourGain from './YourGain'
+import { GRADE_LABEL, WHY_LABEL, ideaKey, type Grade, type GradeWhy } from '@/yours/grades'
 import { playRisk } from '@/engine/context'
 import { haptic } from '@/shared/lib/haptics'
 import { feedback } from '@/shared/lib/feedback'
@@ -497,6 +498,8 @@ const TradeCard = ({
           <OddsMeter index={read.index} className="mt-2 w-full max-w-[72px]" />
         </div>
       </div>
+
+      <YourGain deal={asDeal} className="border-b border-ff-line px-3 py-1.5" />
 
       {shown.length > 0 && (
         <div className="flex flex-wrap items-center gap-1 px-3 py-2">

@@ -24,7 +24,7 @@ import { LineupDuel, useMatchups, type MatchupHead, type SlotSource } from '@/sh
 import FreeAgentPick, { FreeAgentName } from '@/shared/ui/FreeAgentPick'
 import TeamName from '@/shared/ui/TeamName'
 import { MoveList, useMoves } from '@/shared/ui/Moves'
-import { ruledOutBy } from '@/engine/grades'
+import { ruledOutBy } from '@/yours/grades'
 import { oddsTitle } from '@/engine/behavior'
 import { playRisk } from '@/engine/context'
 import PlayerName from '@/shared/ui/PlayerName'

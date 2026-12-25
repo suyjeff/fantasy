@@ -1,6 +1,6 @@
 // Assistant GM: the one entry point the UI imports. The model explains; the app's engines decide. Tools run here in
 // the browser on the league already loaded; the house worker only relays model calls (workers/grades/src/assistant.ts).
-import { sharedUrl } from '@/data/sharedGrades'
+import { sharedUrl } from '@/data/worker'
 import { isMock } from '@/shared/lib/mock'
 import { clientId, keys } from './keys'
 import { buildAsgmLeague, type AsgmLeague } from './league'

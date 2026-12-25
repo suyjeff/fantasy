@@ -5,6 +5,8 @@ import { useAvailability } from '@/shared/hooks/useAvailability'
 import { useFantasy } from '@/shared/store/fantasy'
 import { PlayerAvatar, RowCover, isOut, usePhone, Segmented, Sheet, SheetBody, SheetClose, SheetNavContext, cx, fmt } from '@/shared/ds'
 import { InjuryTag } from '@/shared/ui/AvailabilityChip'
+import { readFactor } from '@/yours/reads'
+import { ReadMark } from './ReadMark'
 
 // Who to add: your roster first, by this week's points; then anyone else, free agents and other teams' players,
 // by name. One sheet on every screen (a phone's quick-look sheet, a wide screen's side sheet), the field first.
@@ -30,7 +32,7 @@ export const Picker = ({
   onPick: (id: string) => void
   onClose: () => void
 }) => {
-  const { data, analysis } = useFantasy('data', 'analysis')
+  const { data, analysis, adjust } = useFantasy('data', 'analysis', 'adjust')
   const { status } = useAvailability(data, analysis)
   const me = analysis.myRosterId
   const [q, setQ] = useState('')
@@ -48,9 +50,10 @@ export const Picker = ({
     return () => cancelAnimationFrame(t)
   }, [phone])
   const pts = useMemo(() => {
-    const h = data.horizon.find((x) => x.week === week)?.pts ?? data.horizon[0]?.pts ?? {}
-    return (id: string) => h[id] ?? 0
-  }, [data.horizon, week])
+    // With your own reads on, as the comparison they are picked for counts them.
+    const h = data.horizon.find((x) => x.week === week) ?? data.horizon[0]
+    return (id: string) => (h?.pts[id] ?? 0) * (h ? readFactor(adjust.all, id, h.week) : 1)
+  }, [data.horizon, week, adjust.all])
   // Your lineup's slots this week, so your players read as the lineup does: QB, RB, FLEX, bench.
   const slotOf = useMemo(() => {
     const best = bestLineup(analysis.slots, me != null ? (analysis.teamById[me]?.players ?? []) : [], data.players, pts)
@@ -143,7 +146,10 @@ export const Picker = ({
                         </span>
                       </span>
                       <span className="flex shrink-0 flex-col items-end gap-0.5">
-                        <span className="num text-13 text-ff-text">{pts(p.id) > 0 ? fmt(pts(p.id)) : '–'}</span>
+                        <span className="flex items-baseline gap-1.5">
+                          {pts(p.id) > 0 && <ReadMark read={readFactor(adjust.all, p.id, week)} />}
+                          <span className="num text-13 text-ff-text">{pts(p.id) > 0 ? fmt(pts(p.id)) : '–'}</span>
+                        </span>
                         <span className={cx('font-mono text-10 leading-none', slot && slot !== 'BN' ? 'text-ff-accent' : 'text-ff-muted')}>{off ? 'added' : (slot ?? 'pts')}</span>
                       </span>
                   </li>

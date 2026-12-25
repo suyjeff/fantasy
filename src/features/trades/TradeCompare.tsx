@@ -7,7 +7,7 @@ import { isWaiverFill, makeLineupEval } from '@/engine/trades'
 import { formText } from '@/engine/momentum'
 import { useFantasy, useTradeRead } from '@/shared/store/fantasy'
 import { useTradeDock } from './TradeDock'
-import { acceptOf, headline, useDealReader } from '@/shared/hooks/dealRead'
+import { acceptOf, headline, useDealReader, useYourReader } from '@/shared/hooks/dealRead'
 import { useLeverages, useTradeSides } from './TradeCard'
 import PlayerName from '@/shared/ui/PlayerName'
 import {
@@ -54,6 +54,8 @@ type Col = {
   out: boolean
   read: DealRead | null
   mine: DealSide | null
+  /** Your gain with your own reads counted, where they move it. */
+  yours: number | null
   starters: StarterChange[]
   accept: Record<number, AcceptRead>
   odds: number | null
@@ -348,6 +350,7 @@ const CompareView = ({ onSuggested }: { onSuggested: () => void }) => {
   // What each team has left to pay with, where trades carry FAAB.
   const remaining = data.tradeFaab ? models.faab?.remaining : null
   const reader = useDealReader()
+  const yourGain = useYourReader()
   const tradeRead = useTradeRead()
   const sidesOf = useTradeSides()
   const base = useMemo(
@@ -382,6 +385,7 @@ const CompareView = ({ onSuggested }: { onSuggested: () => void }) => {
           out: b.out,
           read: priced,
           mine,
+          yours: mine ? yourGain(b.item.deal) : null,
           starters: mine ? startersOf(mine) : [],
           accept,
           odds,
@@ -389,7 +393,7 @@ const CompareView = ({ onSuggested }: { onSuggested: () => void }) => {
           two: b.two,
         }
       }),
-    [base, reader, me, tradeRead, levs, startersOf],
+    [base, reader, yourGain, me, tradeRead, levs, startersOf],
   )
 
   // Each row's figures, for the marks: a trade out of date (or not yet priced) takes no part.
@@ -399,8 +403,12 @@ const CompareView = ({ onSuggested }: { onSuggested: () => void }) => {
     const xs = Object.values(col.accept).map((a) => a.perceivedAsk)
     return usable(col) && xs.length && xs.every((x) => x != null) ? xs.reduce((a, x) => a + (x as number), 0) : null
   }
+  // The same with your own reads: a row of its own, and a word in the verdict where they change which is best.
+  const anyYours = cols.some((col) => usable(col) && col.yours != null)
+  const yoursOf = (col: Col) => (usable(col) ? (col.yours ?? lineupOf(col)) : null)
   const best = {
     lineup: bestOf(cols.map(lineupOf), 0.1),
+    yours: bestOf(cols.map(yoursOf), 0.1),
     weeks: bestOf(cols.map((col) => (usable(col) ? col.mine!.weeksBetter : null)), 0),
     playoffs: bestOf(cols.map((col) => (usable(col) && col.lev ? col.lev.me.playoffs : null)), 0.0025),
     ask: bestOf(cols.map((col) => (usable(col) ? col.mine!.value : null)), 0.1),
@@ -415,6 +423,7 @@ const CompareView = ({ onSuggested }: { onSuggested: () => void }) => {
       playoffs: usable(col) && col.lev ? col.lev.me.playoffs : null,
       out: col.out,
       // Priced at once when it can be: a trade with no figure has none to come.
+      yours: anyYours ? yoursOf(col) : null,
       unpriced: col.out || col.mine ? undefined : !data.horizon.length ? 'season' : 'yours',
     })),
   )
@@ -610,6 +619,23 @@ const CompareView = ({ onSuggested }: { onSuggested: () => void }) => {
         )
       },
     },
+    ...(anyYours
+      ? [
+          {
+            key: 'yours',
+            label: 'With your reads',
+            unit: 'pts/wk',
+            hint: 'For your lineup, with your own reads counted. No other row counts them',
+            best: best.yours,
+            cell: (col: Col, i: number) => {
+              const wait = cellWait(col)
+              if (wait) return wait
+              const v = yoursOf(col)!
+              return <Figure value={fmtSigned(v, 1)} tone={toneOf(v)} best={best.yours.includes(i) ? 'most' : null} sub={col.yours == null ? 'no change' : null} />
+            },
+          },
+        ]
+      : []),
     {
       key: 'weeks',
       label: 'Weeks better',

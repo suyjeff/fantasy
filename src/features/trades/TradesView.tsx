@@ -3,7 +3,7 @@ import { tradeWindow, type TradeWindow } from '@/engine/playoffMode'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { FREE_AGENT, YOU } from '@/shared/lib/labels'
 import type { Analysis } from '@/engine/analysis'
-import { ideaKey } from '@/engine/grades'
+import { ideaKey } from '@/yours/grades'
 import { tradeBase } from '@/engine/search'
 import { DEFAULT_TRADE_CONFIG, findTargets, type TradeIdea, type TradeShape } from '@/engine/trades'
 import type { TradeView } from '@/engine/tradeView'
@@ -51,7 +51,7 @@ import {
   TextButton,
 } from '@/shared/ds'
 import { MineTag } from '@/shared/ui/AvailabilityChip'
-import { sharingOn } from '@/data/sharedGrades'
+import { sharingOn } from '@/data/worker'
 import { useFantasy, useTradeRead } from '@/shared/store/fantasy'
 import { StickyScroll } from '@/shared/shell/StickyScroll'
 
@@ -120,7 +120,7 @@ const TradesView = ({
   const tw = useMemo(() => tradeWindow(data), [data])
   const [browse, setBrowse] = useState(false)
   // Run in steps on the page's work queue (urgent: someone is looking), so the page draws while it goes. The last
-  // answer stays on screen, dimmed, while a new one (other limits, a nudge) is worked out.
+  // answer stays on screen, dimmed, while a new one (other limits) is worked out.
   const found = useTradeSearch({ minTheirGain, maxValueAsk }, { urgent: true })
   const ideas = found.ideas ?? NO_IDEAS
   const searching = found.ideas === null && !found.failed
@@ -169,8 +169,6 @@ const TradesView = ({
   const movedOdds = useMemo(() => {
     const out = new Map<number, 'up' | 'down'>()
     for (const [id, p] of Object.entries(grades.lessons.partner)) {
-      // Only teams you graded: a nudge that comes from other people's grades is not "your grade".
-      if (!p.n && !p.dormant) continue
       if (p.offset >= 0.2 && !p.dormant) out.set(Number(id), 'up')
       else if (p.offset <= -0.2 || p.dormant) out.set(Number(id), 'down')
     }
@@ -409,7 +407,7 @@ const TradesView = ({
     grades.lessons.n === 0 ? (
       <Callout kind="instruction">
         Your <span className="text-ff-text">Would they?</span> answers adjust the odds for that team.
-        {sharingOn() && ' Answers from every manager in this league count, anonymously.'}
+        {sharingOn() && ' Only yours move them. They’re also sent to us, anonymously, to check the odds.'}
       </Callout>
     ) : (
       <Callout

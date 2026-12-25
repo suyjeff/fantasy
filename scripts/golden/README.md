@@ -1,6 +1,6 @@
 # Golden check for the model
 
-Proves that a cleanup changes nothing. It loads eight leagues offline through the app's own loader, runs the real build
+Proves that a cleanup changes nothing. It loads seven leagues offline through the app's own loader, runs the real build
 (`src/engine/engine.ts`), then everything the pages compute from it, and compares the lot with a recorded copy. Any
 changed number, name or order fails.
 
@@ -23,7 +23,6 @@ Record again only in the commit that means to change a number, and paste the out
 | preseason | the same before week 1, values from last season's matchups |
 | superflex9 | the same turned into full PPR superflex with median games and two-week rounds; no FAAB, ranks, draft or history |
 | results13 | the same with the projections feed down |
-| nudged13 | wk13 with a user's player nudges on every roster |
 
 ## Outputs compared
 
@@ -37,8 +36,8 @@ paths, reach, bracket odds, the weekly recap and scouting reports.
 
 - ESPN leagues, best ball, IDP, real keeper or dynasty leagues, three-team deals
 - games in progress, the live store, and anything drawn on screen
-- trade grades and their shared lessons, share links, saved settings
+- your reads on players and grades of trades (src/yours, laid over the model on the page), share links, saved settings
 - a real winners or losers bracket from Sleeper (the bracket here is seeded by the app)
 - preseason values taken from last year's stats, and weather or start/sit extras that need their own requests
 
-A pass means "no number moved in these eight leagues", not "no bug". `npm test` still has to pass.
+A pass means "no number moved in these seven leagues", not "no bug". `npm test` still has to pass.

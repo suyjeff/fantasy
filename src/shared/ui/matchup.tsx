@@ -64,8 +64,8 @@ export type MatchupRead = {
 
 /** Every matchup this week, read for display, from the shared slate. */
 export const useMatchups = () => {
-  const { data, analysis, core } = useFantasy('data', 'analysis', 'core')
-  const { slate, live, week, proj, totals } = useSlate(data, core)
+  const { data, analysis } = useFantasy('data', 'analysis')
+  const { slate, live, week, proj, totals } = useSlate(data, analysis)
   const raw = data.matchupsByWeek[week] ?? []
   const lineupOf = useMemo(
     () => (rid: number) => {

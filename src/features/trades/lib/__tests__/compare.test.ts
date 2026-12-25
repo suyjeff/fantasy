@@ -162,6 +162,12 @@ describe('the verdict', () => {
     expect(verdictText([col('A', 3.05, 0.3), col('B', 3.1, 0.3), col('C', 1, 0.2)])).toBe('Trades A and B add the most this season (+3.1/wk) and are likeliest to be accepted (possible).')
   })
 
+  it('says when your own reads put another trade first, and only then', () => {
+    const cols = (a: number, b: number) => [{ ...col('A', 3, 0.6), yours: a }, { ...col('B', 2, 0.2), yours: b }]
+    expect(verdictText(cols(-1, 2))).toBe('Trade A adds the most this season (+3.0/wk) and is likeliest to be accepted (likely). With your reads, Trade B does more for your lineup (+2.0/wk).')
+    expect(verdictText(cols(2.5, 2))).not.toMatch(/reads/)
+  })
+
   it('says when none helps', () => {
     expect(verdictText([col('A', -0.4, 0.5), col('B', -1.2, 0.3)])).toBe('None of these makes your lineup better; Trade A costs it least (−0.4/wk) and is likeliest to be accepted (likely).')
   })

@@ -8,6 +8,9 @@ import { describe, expect, it } from 'vitest'
 //   src/shared, src/engine, src/data
 //                        used by two or more features: the design system, the shell, the store, hooks and utilities;
 //                        the model; the league's data. They import no feature and nothing of the app.
+//   src/yours            what a user says of players and trades. Laid over the model where the page shows it, so
+//                        src/shared and the features read it and src/engine and src/data never do: the model is ours
+//                        alone to set.
 //   src/App.tsx, src/main.tsx, src/app
 //                        the app: wires the features together, and may import anything.
 // Tests (__tests__) may import anything.
@@ -31,7 +34,7 @@ const SHARED_FROM: Record<string, { by: string[]; why: string }> = {
   'features/share/RevealShare.tsx': { by: ['power'], why: "the Power Rank's share button" },
   'features/share/shareKit.ts': { by: ['playoffs'], why: 'the round recap card saves through it' },
   'features/share/shareCards.ts': { by: ['playoffs'], why: "the round recap card draws with the share cards' canvas helpers" },
-  'features/power/PowerView.tsx': { by: ['model'], why: 'the power components (COMPONENTS) Model › Tuning weighs' },
+  'features/power/PowerView.tsx': { by: ['model'], why: 'the power components (COMPONENTS) Method shows the weights of' },
   'features/playoffs/PlayoffBanner.tsx': { by: ['dashboard'], why: "the Dashboard's playoff head" },
 }
 
@@ -57,12 +60,12 @@ const target = (from: string, spec: string): string | null => {
   return rel.startsWith('..') ? null : rel
 }
 
-/** feature:<name>, shared, engine, data or app. */
+/** feature:<name>, shared, engine, data, yours or app. */
 const part = (rel: string) => {
   const m = /^features\/([^/]+)\//.exec(rel)
   if (m) return `feature:${m[1]}`
   const top = rel.split('/')[0]
-  return ['shared', 'engine', 'data'].includes(top) ? top : 'app'
+  return ['shared', 'engine', 'data', 'yours'].includes(top) ? top : 'app'
 }
 
 const violations = () => {
@@ -76,7 +79,8 @@ const violations = () => {
       if (!to) continue
       const q = part(to)
       if (q === p) continue
-      if (q === 'app') out.push(`${from} imports the app (${to})`)
+      if (q === 'yours' && (p === 'engine' || p === 'data')) out.push(`${from} reads the user's own ratings (${to})`)
+      else if (q === 'app') out.push(`${from} imports the app (${to})`)
       else if (q.startsWith('feature:')) {
         const feature = p.startsWith('feature:') ? p.slice('feature:'.length) : null
         if (!feature || !SHARED_FROM[to]?.by.includes(feature)) out.push(`${from} imports ${to}`)
@@ -89,6 +93,12 @@ const violations = () => {
 describe('feature boundaries', () => {
   it('keeps each feature to its own files, shared, engine and data, but for the listed exceptions', () => {
     expect(violations()).toEqual([])
+  })
+
+  it("keeps users' ratings out of the model and the league's data", () => {
+    const readers = files(SRC).filter((f) => [...code(f).matchAll(IMPORT)].some((m) => target(f, m[1] ?? m[2] ?? m[3])?.startsWith('yours/')))
+    expect(readers.length).toBeGreaterThan(0)
+    expect(readers.map((f) => part(relative(SRC, f))).filter((p) => p === 'engine' || p === 'data')).toEqual([])
   })
 
   it('lists only exceptions that are still used', () => {

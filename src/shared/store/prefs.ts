@@ -1,8 +1,6 @@
 import { DEFAULT_TRADE_VIEW, readTradeView, type TradeView } from '@/engine/tradeView'
 import { readBracketView, type BracketLayout } from '@/engine/bracketView'
-import { DEFAULT_POWER_WEIGHTS, type PowerWeights } from '@/engine/power'
 import { DEFAULT_HORIZON_MODE, DEFAULT_PLAYOFF_WEIGHT, LOAD_PREFS, type HorizonMode, type Provider } from '@/data/useLeagueData'
-import { DEFAULT_MODEL, type ModelConfig } from '@/engine/war'
 import { DEFAULT_THEME, themeById, type Scheme } from '@/shared/lib/themes'
 import type { Density } from '@/shared/ui/ThemePicker'
 import { readJson } from '@/shared/lib/storage'
@@ -23,8 +21,6 @@ export type Prefs = {
   season: string | null
   horizon: HorizonMode
   playoffWeight: number
-  model: ModelConfig
-  weights: PowerWeights
   /** Colour theme id (src/shared/lib/themes.ts) and, for themes with both, light, dark or the system's. */
   theme: string
   scheme: Scheme
@@ -56,8 +52,6 @@ export const loadPrefs = (): Prefs => {
     season: null,
     horizon: DEFAULT_HORIZON_MODE,
     playoffWeight: DEFAULT_PLAYOFF_WEIGHT,
-    model: DEFAULT_MODEL,
-    weights: DEFAULT_POWER_WEIGHTS,
     theme: DEFAULT_THEME,
     scheme: 'system',
     density: 'compact',
@@ -67,10 +61,12 @@ export const loadPrefs = (): Prefs => {
     haptics: true,
     sound: true,
   }
-  const p = readJson<Partial<Prefs> | null>(PREFS_KEY, null)
-  if (!p) return base
+  const saved = readJson<(Partial<Prefs> & { model?: unknown; weights?: unknown }) | null>(PREFS_KEY, null)
+  if (!saved) return base
+  // The model's own settings were once the user's to change (Tuning). They are the app's now, so a saved change is dropped.
+  const { model: _model, weights: _weights, ...p } = saved
   // Prefs saved before onboarding existed carry a username but no flag: they get the (pre-filled) form once.
   const known = p.provider === 'espn' ? !!p.espnLeagueId : !!p.username
   // A saved theme that has since been retired (gray, neutral, stone) falls back to the default.
-  return { ...base, ...p, theme: themeById(p.theme).id, tradeView: readTradeView(p.tradeView), bracketView: readBracketView(p.bracketView), haptics: p.haptics !== false, sound: p.sound !== false, onboarded: p.onboarded === true && known, model: { ...DEFAULT_MODEL, ...(p.model ?? {}) }, weights: { ...DEFAULT_POWER_WEIGHTS, ...(p.weights ?? {}) } }
+  return { ...base, ...p, theme: themeById(p.theme).id, tradeView: readTradeView(p.tradeView), bracketView: readBracketView(p.bracketView), haptics: p.haptics !== false, sound: p.sound !== false, onboarded: p.onboarded === true && known }
 }

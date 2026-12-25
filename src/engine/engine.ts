@@ -9,7 +9,6 @@
 //     the page sees the same identities a build on the main thread gives it.
 //   - Functions. The forecast's `mean` is a closure over its ratings; `unpack` rebuilds it from them (forecastMean).
 
-import { applyAdjustments, type Adjustments } from './adjust'
 import { analyze, type Analysis } from './analysis'
 import { forecastMean, persistMean } from './forecast'
 import { buildHistory, buildModels, type HistoryModels, type Models } from './models'
@@ -28,25 +27,16 @@ export type Built = {
 }
 
 /**
- * The build: your nudges laid on the league, the analysis of the league as loaded (for the history, which reads results
- * alone) and of the nudged one, then the models. A run that changes only your nudges reuses the first and the history.
+ * The build: the analysis of the league, the history, then the models. A function of the league and the model settings
+ * alone: what a user says of a player or a trade (src/yours) is laid over the result on the page and never comes in here.
+ * `step`: called between the build's parts, so a worker can say it is still working (src/engine/engineClient's watch).
  */
-export const createBuilder = () => {
-  let held: { loaded: LeagueData; model: string; coreLoaded: Analysis; history: HistoryModels } | null = null
-  /** `step`: called between the build's parts, so a worker can say it is still working (src/engine/engineClient's watch). */
-  return (loaded: LeagueData, live: Adjustments, model: ModelConfig, step: () => void = () => {}) => {
-    const m = JSON.stringify(model)
-    if (!held || held.loaded !== loaded || held.model !== m) {
-      const coreLoaded = analyze(loaded, model, DEFAULT_POWER_WEIGHTS)
-      step()
-      held = { loaded, model: m, coreLoaded, history: buildHistory(loaded, coreLoaded) }
-      step()
-    }
-    const data = applyAdjustments(loaded, live)
-    const core = data === loaded ? held.coreLoaded : analyze(data, model, DEFAULT_POWER_WEIGHTS)
-    step()
-    return { data, core, history: held.history, models: buildModels(data, core, held.history) }
-  }
+export const buildEngine = (data: LeagueData, model: ModelConfig, step: () => void = () => {}): Built => {
+  const core = analyze(data, model, DEFAULT_POWER_WEIGHTS)
+  step()
+  const history = buildHistory(data, core)
+  step()
+  return { core, history, models: buildModels(data, core, history) }
 }
 
 type Key = string | number
@@ -131,7 +121,7 @@ const read = (root: unknown, path: Path) => {
 
 /**
  * A packed build made whole on the page: each object taken out is the page's own (from `data`, the league the build
- * was asked for, nudges applied), and the forecast's functions are made again. Throws on anything it cannot place,
+ * was asked for, as loaded), and the forecast's functions are made again. Throws on anything it cannot place,
  * so the caller can build on the main thread instead.
  */
 export const unpack = (packed: Packed, data: LeagueData): Built => {

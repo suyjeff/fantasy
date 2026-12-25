@@ -1,5 +1,5 @@
 // The model build off the main thread (src/engine/engine): the page sends its league once, then asks for builds of it under
-// its nudges and model settings, and gets each back packed (src/engine/engine pack). One build runs at a time; the page
+// its model settings, and gets each back packed (src/engine/engine pack). One build runs at a time; the page
 // (src/engine/engineClient) keeps only the latest one waiting, so a superseded build is never started. A build made before,
 // for exactly these inputs and this code, comes from IndexedDB instead (src/engine/engineCache).
 //
@@ -7,8 +7,7 @@
 // odds, a trade search). Those run in slices, so a build asked for meanwhile does not wait for them to end, and the
 // usual ones are kept with the build.
 
-import { applyAdjustments } from './adjust'
-import { createBuilder, pack, unpack, type Built } from './engine'
+import { buildEngine, pack, unpack, type Built } from './engine'
 import type { EngineIn, EngineOut, Want } from './engineClient'
 import { cachedBuild, cachedPart, digest, inputsOf, keepBuild, keepPart, leagueDigest } from './engineCache'
 import { leverageSteps } from './forecast'
@@ -27,20 +26,19 @@ const KEEP = import.meta.env.PROD
 const SLICE_MS = 40
 
 let league: { key: number; data: LeagueData; digest: Promise<string | null> | null } | null = null
-const run = createBuilder()
 /** The last build, by the league and the inputs it was made from. */
-let held: { key: number; inputs: string; data: LeagueData; built: Built } | null = null
+let held: { key: number; inputs: string; built: Built } | null = null
 /** The build last asked for, by its league and inputs (none yet for a league just sent). */
 let latest: string | null = null
 /** Asks under way that someone still waits for. */
 const wanted = new Set<number>()
 
-type Inputs = Pick<Extract<EngineIn, { type: 'run' }>, 'key' | 'live' | 'model'>
+type Inputs = Pick<Extract<EngineIn, { type: 'run' }>, 'key' | 'model'>
 
-/** A build's key: the league, the nudges, the settings, and this script (its name changes with any model code). */
-const buildKey = async (league: Promise<string | null>, { live, model }: Pick<Inputs, 'live' | 'model'>) => {
+/** A build's key: the league, the settings, and this script (its name changes with any model code). */
+const buildKey = async (league: Promise<string | null>, { model }: Pick<Inputs, 'model'>) => {
   const d = await league
-  return d ? digest(`${d}|${inputsOf(live, model)}|${scope.location.href}`) : null
+  return d ? digest(`${d}|${inputsOf(model)}|${scope.location.href}`) : null
 }
 const keyOf = async (msg: Inputs) => (league?.key === msg.key && league.digest ? buildKey(league.digest, msg) : null)
 
@@ -50,12 +48,12 @@ const alive = () => scope.postMessage({ type: 'alive' })
 /** The build for these inputs: the one held, or made (and held) now. */
 const build = (msg: Inputs) => {
   if (!league || league.key !== msg.key) throw new Error('engine: no league')
-  const inputs = inputsOf(msg.live, msg.model)
+  const inputs = inputsOf(msg.model)
   if (held?.key !== msg.key || held.inputs !== inputs) {
-    const { data, ...built } = run(league.data, msg.live, msg.model, alive)
-    held = { key: msg.key, inputs, data, built: { ...built, strength: latestStrength(data, built.core, msg.model) } }
+    const built = buildEngine(league.data, msg.model, alive)
+    held = { key: msg.key, inputs, built: { ...built, strength: latestStrength(league.data, built.core, msg.model) } }
   }
-  return held
+  return { data: league.data, built: held.built }
 }
 
 const onRun = async (msg: Extract<EngineIn, { type: 'run' }>) => {
@@ -68,9 +66,8 @@ const onRun = async (msg: Extract<EngineIn, { type: 'run' }>) => {
       scope.postMessage({ type: 'done', id: msg.id, packed: kept, kept: key })
       // Posting copied it: this copy is made whole for what is asked of it next.
       if (league?.key === msg.key) {
-        const data = applyAdjustments(league.data, msg.live)
         try {
-          held = { key: msg.key, inputs: inputsOf(msg.live, msg.model), data, built: unpack(kept, data) }
+          held = { key: msg.key, inputs: inputsOf(msg.model), built: unpack(kept, league.data) }
         } catch {
           held = null
         }
@@ -124,7 +121,7 @@ const onAsk = async ({ id, want, ...msg }: Ask) => {
     const key = usual(want) ? await keyOf(msg).catch(() => null) : null
     value = (key && (await cachedPart(key, want))) || undefined
     // One about a build since replaced is not worth making that build again for: the page works it out, if it still cares.
-    const mine = `${msg.key}|${inputsOf(msg.live, msg.model)}`
+    const mine = `${msg.key}|${inputsOf(msg.model)}`
     const gone = latest !== null && latest !== mine && `${held?.key}|${held?.inputs}` !== mine
     if (value === undefined && wanted.has(id) && !gone) {
       const { data, built } = build(msg)
@@ -159,7 +156,8 @@ const onReady = async (msg: Extract<EngineIn, { type: 'ready' }>) => {
     const key = await buildKey(leagueDigest(msg.data), msg)
     if (!key) return
     if (!(await cachedBuild(key))) {
-      const { data, ...built } = createBuilder()(msg.data, msg.live, msg.model)
+      const { data } = msg
+      const built = buildEngine(data, msg.model)
       const whole = { ...built, strength: latestStrength(data, built.core, msg.model) }
       await keepBuild(key, pack(whole, data))
       for (const want of USUAL) {
@@ -176,7 +174,7 @@ const onReady = async (msg: Extract<EngineIn, { type: 'ready' }>) => {
         }
       }
     }
-    await saveLeague(msg.league, { v: msg.v, at: Date.now(), uses: msg.uses, build: { inputs: inputsOf(msg.live, msg.model), key }, body: newBody() }, msg.data, null)
+    await saveLeague(msg.league, { v: msg.v, at: Date.now(), uses: msg.uses, build: { inputs: inputsOf(msg.model), key }, body: newBody() }, msg.data, null)
   } catch {
     // The next visit puts its league together.
   }
@@ -189,7 +187,7 @@ scope.onmessage = (e) => {
     held = null
     latest = null
   } else if (msg.type === 'run') {
-    latest = `${msg.key}|${inputsOf(msg.live, msg.model)}`
+    latest = `${msg.key}|${inputsOf(msg.model)}`
     void onRun(msg)
   } else if (msg.type === 'ask') {
     wanted.add(msg.id)

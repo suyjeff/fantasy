@@ -58,9 +58,9 @@ const Row = ({ p, max, opp, now, head }: { p: SlatePlayer; max: number; opp: num
  * by team, with what each game moves. It summarises; Gameday holds the full breakdown.
  */
 const GameSheet = ({ gameKey }: { gameKey: string }) => {
-  const { data, analysis, core, go } = useFantasy('data', 'analysis', 'core', 'go')
+  const { data, analysis, go } = useFantasy('data', 'analysis', 'go')
   const { close, phone } = useSheet()
-  const { slate, week, proj } = useSlate(data, core)
+  const { slate, week, proj } = useSlate(data, analysis)
   const now = useWeekNow(slate, proj)
   const casts = useBroadcasts(data.league.season, week)
   const g: SlateGame | undefined = slate.games.find((x) => x.key === gameKey)
