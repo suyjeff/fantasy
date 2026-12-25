@@ -7,7 +7,7 @@ import { suggestBid } from '@/engine/faab'
 import { phi } from '@/shared/lib/num'
 import { leverageSteps, lockKey, phiInv, type SimTeam } from '@/engine/forecast'
 import { optimalLineup, slotName, type LineupPlayer } from '@/engine/lineup'
-import { leanOf, playerCV, spreadScale } from '@/engine/oneGame'
+import { gameFrom, leanOf } from '@/engine/oneGame'
 import { myPlayoffs, tradeWindow } from '@/engine/playoffMode'
 import { opponentRow } from '@/engine/power'
 import { formText } from '@/engine/momentum'
@@ -22,7 +22,7 @@ import { pairSwaps } from '@/engine/swaps'
 import { applyTrade, findTrades, ideaKey, packageGives, scoreTrade, scoreTrades, DEFAULT_TRADE_CONFIG, SUGGESTED_TRADE_CONFIG, type TradeIdea } from '@/engine/trades'
 import { mostWords, waiverPlan } from '@/engine/waivers'
 import { searchTrades, tradeBase, waiverTargets } from '@/engine/search'
-import { gameFrom, ifPlays } from '@/features/startsit/lib/startSit'
+import { ifPlays } from '@/features/startsit/lib/startSit'
 import { slateOdds } from '@/engine/slate'
 import { slateNow } from '@/shared/hooks/useSlate'
 import { nameOf, teamName, type AsgmLeague } from './league'
@@ -30,7 +30,6 @@ import {
   allowedFor,
   beats,
   currentWeek,
-  cvOf,
   playoffsOf,
   depthLabels,
   expOf,
@@ -125,16 +124,6 @@ export const weekPts = (lg: AsgmLeague, week: number) => {
   return (id: string) => (hasSleeper ? projOf(lg, id, week) : (expOf(lg, id, week) ?? 0))
 }
 
-/** The week's scale on every player's spread: your best lineup carries the league's measured weekly noise. */
-const weekScale = (lg: AsgmLeague, week: number) =>
-  memo(lg, `scale:${week}`, () => {
-    const cv = playerCV(lg.analysis.values, lg.data.players, cvOf(lg))
-    const mine = lg.myRosterId != null ? (lg.analysis.teamById[lg.myRosterId]?.players ?? []) : []
-    const on = optimalLineup(lg.analysis.slots, lp(lg, mine, weekPts(lg, week))).assignments.filter((p): p is LineupPlayer => !!p && p.pts > 0)
-    const sigma = lg.models.forecast?.sigma ?? lg.models.forecastInput.sigmaFallback
-    return { cv, scale: spreadScale(on.map((p) => cv(p.id) * Math.max(1, p.pts)), sigma) }
-  })
-
 /**
  * A player's bad week to his good week: the 10th to 90th percentile of the week Start/Sit simulates for him
  * (src/features/startsit/useStartSit), read off its distribution instead of drawn.
@@ -142,9 +131,8 @@ const weekScale = (lg: AsgmLeague, week: number) =>
 export const rangeOf = (lg: AsgmLeague, id: string, week: number) => {
   const play = playChance(lg, id, week)
   if (!play) return { low: 0, high: 0 }
-  const { cv, scale } = weekScale(lg, week)
   const m = ifPlays({ mean: expOf(lg, id, week) ?? weekPts(lg, week)(id) * play, play })
-  const at = (p: number) => (p <= 1 - play ? 0 : gameFrom(m, cv(id) * Math.max(1, m) * scale, phiInv((p - 1 + play) / play)))
+  const at = (p: number) => (p <= 1 - play ? 0 : gameFrom(m, spreadOf(lg, id, m), phiInv((p - 1 + play) / play)))
   return { low: at(0.1), high: at(0.9) }
 }
 export const rangeText = (lg: AsgmLeague, id: string, week: number) => {

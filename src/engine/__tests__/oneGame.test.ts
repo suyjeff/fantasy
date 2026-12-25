@@ -1,38 +1,30 @@
 import { describe, expect, it } from 'vitest'
-import { startingSlots } from '../lineup'
-import { gameRanges, leanOf, playerCV } from '../oneGame'
-import type { PlayerMap } from '@/data/types'
-import type { PlayerValue } from '../war'
-
-const slots = startingSlots(['QB', 'RB', 'WR', 'WR', 'FLEX', 'BN', 'BN'])
-const pl = (id: string, pos: string) => ({ id, name: id, pos, fpos: [pos], team: 'KC', status: null, injury: null, age: null, exp: null })
-const players: PlayerMap = Object.fromEntries(
-  [pl('q', 'QB'), pl('r1', 'RB'), pl('w1', 'WR'), pl('w2', 'WR'), pl('f', 'RB'), pl('boom', 'WR'), pl('steady', 'WR')].map((p) => [p.id, p]),
-)
-const roster = Object.keys(players)
-// The two bench WRs project 12; boom swings wide, steady barely moves.
-const proj: Record<string, number> = { q: 20, r1: 15, w1: 14, w2: 12.1, f: 13, boom: 12, steady: 12 }
-const cvs: Record<string, number> = { q: 0.4, r1: 0.6, w1: 0.6, w2: 0.6, f: 0.6, boom: 1.2, steady: 0.25 }
-const cv = (id: string) => cvs[id]
+import { gameFrom, gameRange, gameSd, leanOf } from '../oneGame'
 
 describe('one game', () => {
-  it("runs each player's game as wide as his own spread, and nothing below zero", () => {
-    const range = gameRanges(slots, roster, players, proj, cv, 25)
-    expect(range('boom').high).toBeGreaterThan(range('steady').high)
-    expect(range('boom').low).toBe(0)
-    expect(range('steady').low).toBeGreaterThan(range('boom').low)
+  it('runs wider for a bigger projection, though less than in proportion', () => {
+    expect(gameSd('WR', 16)).toBeGreaterThan(gameSd('WR', 8))
+    expect(gameSd('WR', 16) / 16).toBeLessThan(gameSd('WR', 8) / 8)
+    expect(gameSd('QB', 0)).toBe(0)
+  })
+
+  it('reaches further up than down, and never below zero', () => {
+    const { low, high } = gameRange('RB', 12)
+    expect(low).toBeGreaterThan(0)
+    expect(high - 12).toBeGreaterThan(12 - low)
+    expect(gameRange('WR', 0)).toEqual({ low: 0, high: 0 })
+  })
+
+  it('draws a gamma: a floor of zero, a flat game with no spread', () => {
+    expect(gameFrom(10, 6, -5)).toBe(0)
+    expect(gameFrom(10, 0, 2)).toBe(10)
+    expect(gameFrom(0, 6, 2)).toBe(0)
+    expect(gameFrom(10, 6, 1)).toBeGreaterThan(gameFrom(10, 6, 0))
   })
 
   it('reads the lean from the odds', () => {
     expect(leanOf(0.3)).toBe('ceiling')
     expect(leanOf(0.5)).toBeNull()
     expect(leanOf(0.7)).toBe('floor')
-  })
-
-  it("shrinks a player's own spread toward his position's", () => {
-    const v = (games: number, ppg: number, sd: number) => ({ games, ppg, sd }) as PlayerValue
-    const of = playerCV({ boom: v(12, 10, 10), rookie: v(2, 10, 10) }, { ...players, rookie: pl('rookie', 'WR') }, { WR: 0.6 })
-    expect(of('boom')).toBeGreaterThan(0.75)
-    expect(of('rookie')).toBe(0.6)
   })
 })

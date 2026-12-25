@@ -59,11 +59,13 @@ import {
   availabilityRates,
   buildSchedule,
   usageFromStats,
+  weekClock,
   type Availability,
   type PlayerContext,
   type Schedule,
   type SeasonGames,
   type Usage,
+  type WeekClock,
 } from '@/engine/context'
 import { matchConsensus, reduceConsensusCsv, type Consensus } from '@/engine/consensus'
 import { blendWeek, marketWeek, reduceLines, type LineRow, type MarketWeek } from './lines'
@@ -72,7 +74,7 @@ import { playoffRoundWeeks } from '@/engine/forecast'
 import type { WeekPoints } from '@/engine/war'
 import { listAnd } from '@/shared/lib/format'
 import { idle } from '@/shared/lib/idle'
-import { mergeLeague, patchLeague, pointsOnly } from './leagueMerge'
+import { mergeLeague, patchLeague, pointsOnly, same } from './leagueMerge'
 import { keepLeague, openLeague, readyLeague } from '@/engine/engineClient'
 import { withBracketPairs } from '@/engine/playoffMode'
 import { hasScores } from '@/engine/power'
@@ -147,6 +149,8 @@ export type LeagueData = {
   availability: Record<string, Availability>
   usage: Record<string, Usage>
   schedule: Schedule | null
+  /** What the time of day says about the coming week's games. A model input: when it moves, the models are built again. */
+  clock?: WeekClock
   horizonMode: HorizonMode
   playoffWeight: number
   /** Fantasy playoff weeks for this league. */
@@ -620,6 +624,7 @@ export const loadLeagueData = async (
   let availability: Record<string, Availability> = {}
   let usage: Record<string, Usage> = {}
   let schedule: Schedule | null = null
+  let clock: WeekClock | undefined
   let market: MarketWeek | null = null
 
   const playoffWeight = Math.max(0, opts.playoffWeight ?? DEFAULT_PLAYOFF_WEIGHT)
@@ -654,6 +659,7 @@ export const loadLeagueData = async (
     const season = Number(league.season)
     const [sched, gpPrev, gpPrev2, lineRows] = await Promise.all([req.schedule, req.gp![0], req.gp![1], req.lines])
     schedule = Array.isArray(sched) && sched.length ? buildSchedule(sched as ScheduleGame[]) : null
+    clock = weekClock(schedule, rawHorizon[0].week)
 
     // Betting-market props for the coming week. They come as medians and
     // prices; marketWeek turns them into expected stats scored with this
@@ -687,6 +693,7 @@ export const loadLeagueData = async (
       players,
       availability,
       schedule,
+      clock,
       usage,
       playoffStart: playoffWeeks.length ? playoffWeeks[0] : undefined,
     })
@@ -777,6 +784,7 @@ export const loadLeagueData = async (
     availability,
     usage,
     schedule,
+    clock,
     horizonMode: mode,
     playoffWeight,
     playoffWeeks,
@@ -952,7 +960,8 @@ const openSaved = async (key: string, scope: CacheScope): Promise<LeagueData | n
   const saved = v ? await savedLeague(key, v) : null
   const holds = saved && (await usesHold(saved.about.uses))
   const body = holds && saved.body()
-  if (!body) return null
+  // The clock moves with no response changing: a game kicks off, a final injury report falls due.
+  if (!body || (body.clock && !same(body.clock, weekClock(body.schedule, body.horizon[0]?.week)))) return null
   for (const [k, f, ttl] of saved.about.uses) scope.uses?.set(k, { f, ttl })
   scope.usedStale = holds.stale
   scope.staleAt = holds.staleAt

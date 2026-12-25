@@ -2,6 +2,7 @@
 // the reasons behind it, tagged by direction (+ helps, − hurts, · neither), so the model explains a decision it did
 // not make and cannot turn a reason around. The facts behind each call travel with the tool's text, for the check on
 // the answer (validate.ts).
+import { statusPlay } from '@/engine/context'
 import { nameOf, teamName, type AsgmLeague } from './league'
 import { allowsText, availability, gameOf, nflMatchup, r1, type MatchDir } from './resolve'
 import { pct, listAnd } from '@/shared/lib/format'
@@ -68,7 +69,7 @@ export const playChance = (lg: AsgmLeague, id: string, week: number) => {
   const a = availability(lg, id, week)
   if (OUT.test(a.injury ?? '')) return a.play != null ? Math.min(a.play, 0.1) : 0
   if (a.play != null) return a.play
-  if (/^doubtful/i.test(a.injury ?? '')) return 0.25
+  if (/^doubtful/i.test(a.injury ?? '')) return statusPlay('Doubtful', p.pos)!
   return 1
 }
 

@@ -28,6 +28,7 @@ import {
 } from '@/shared/ds'
 import { useTradeDock } from '@/features/trades/TradeDock'
 import { dealFromIdea } from '@/engine/deal'
+import { playRisk } from '@/engine/context'
 import { pronouns, tradeForLabel } from '@/shared/lib/pronoun'
 import { AskGm } from '@/features/assistant/AsgmButtons'
 import { useSlate } from '@/shared/hooks/useSlate'
@@ -201,7 +202,7 @@ const PlayerSheet = ({ id }: { id: string }) => {
                 value={ctx?.play != null ? pct(ctx.play) : '–'}
                 meter={ctx?.play ?? undefined}
                 hint={`The share of the games ahead ${pronouns(p.pos).he} is expected to play.`}
-                tone={ctx?.play != null && ctx.play < 0.75 ? 'neg' : ctx?.play != null && ctx.play < 0.9 ? 'warn' : undefined}
+                tone={{ low: 'neg' as const, some: 'warn' as const, none: undefined }[playRisk(ctx) ?? 'none']}
               />
             </div>
 

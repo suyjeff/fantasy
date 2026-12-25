@@ -1,11 +1,12 @@
 // Start or sit: who to play this week, from the model's week and a simulation of it.
 //
-// Each player is the model's expected points, a chance he plays and a spread (src/engine/oneGame playerCV, scaled so a
-// lineup carries the league's measured weekly noise). A game he plays is a gamma, one he misses a zero, and players in
-// the same game move together. The call is the one with more expected points, unless your matchup's odds say otherwise.
+// Each player is the model's expected points, a chance he plays and a spread (src/engine/oneGame gameSd). A game he plays is
+// a gamma, one he misses a zero, and players in the same game move together. The call is the one with more expected
+// points, unless your matchup's odds say otherwise.
 
 import { beatOdds, normals, phiInv, rng } from '@/engine/forecast'
 import { bestLineup, type Slot } from '@/engine/lineup'
+import { gameFrom } from '@/engine/oneGame'
 import { pronouns, type Pronouns } from '@/shared/lib/pronoun'
 import type { PlayerMap } from '@/data/types'
 import { quantile } from '@/shared/lib/num'
@@ -89,15 +90,6 @@ const cholesky = (m: number[][]): number[][] | null => {
       } else L[i][j] = s / L[j][j]
     }
   return L
-}
-
-/** A game of mean `m` and spread `sd` from a standard normal `z`: a gamma, by the Wilson–Hilferty cube. */
-export const gameFrom = (m: number, sd: number, z: number) => {
-  if (!(m > 0)) return 0
-  if (!(sd > 0)) return m
-  const k = (m / sd) ** 2
-  const c = 1 - 1 / (9 * k) + z / (3 * Math.sqrt(k))
-  return c > 0 ? m * c * c * c : 0
 }
 
 type Draws = Record<string, Float64Array>

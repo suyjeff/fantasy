@@ -57,6 +57,16 @@ export type HistoryModels = Pick<Models, 'elo' | 'eloPrior' | 'lastSeasonGames' 
   past: Record<number, Record<number, number>>
 }
 
+/** This week's lineups as set, with the NFL teams whose game has started. */
+const lineupsFor = (data: LeagueData): ForecastInput['lineups'] => {
+  const started = data.clock?.started
+  if (!started?.length) return undefined
+  const { week } = data.horizon[0]
+  const on = new Set(started)
+  const over = Object.entries(data.schedule?.opp ?? {}).every(([team, opp]) => !opp[week] || on.has(team))
+  return { started, over, starters: Object.fromEntries((data.matchupsByWeek[week] ?? []).map((m) => [m.roster_id, m.starters ?? []])) }
+}
+
 /** Everything the rating model reads, for a given horizon. */
 const forecastInputFor = (data: LeagueData, analysis: Analysis): ForecastInput => {
   const record: ForecastInput['record'] = {}
@@ -71,6 +81,7 @@ const forecastInputFor = (data: LeagueData, analysis: Analysis): ForecastInput =
     playedWeeks: data.regularWeeks,
     pastProjections: data.pastProjections,
     schedule: remainingSchedule(data),
+    lineups: lineupsFor(data),
     record,
     playoffWeeks: data.playoffWeeks,
     playoffRounds: data.playoffRounds,

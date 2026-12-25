@@ -6,8 +6,9 @@ import {
   RECENT_MIN_GAMES,
   missesGames,
   spanText,
-  NEXT_MAN_SHARE,
-  STATUS_PLAY,
+  playRisk,
+  statusPlay,
+  weekClock,
   TRANSFER,
   adjustHorizon,
   availabilityRates,
@@ -84,7 +85,7 @@ describe('availabilityRates', () => {
   })
   it('gives a rookie the league rate rather than a missing season', () => {
     expect(rates.rookie.games).toBe(0)
-    expect(rates.rookie.rate).toBeCloseTo(BASE_AVAILABILITY, 2)
+    expect(rates.rookie.rate).toBe(Math.round(BASE_AVAILABILITY * 100) / 100)
   })
   it('adds this season against the games his team has actually played', () => {
     const withCurrent = availabilityRates(players, seasons, 2026, { gp: { fragile: 1 }, teamGames: { KC: 4 } })
@@ -175,9 +176,38 @@ describe('adjustHorizon', () => {
     }
     const horizon: Horizon = [5, 6, 7].map((week) => ({ week, pts: { rb1: 15, rb2: 5 } }))
     const { horizon: adj, context } = adjustHorizon({ horizon, players, availability: healthy(players), schedule })
-    expect(adj[0].pts.rb1).toBeCloseTo(15 * STATUS_PLAY.Questionable)
+    expect(adj[0].pts.rb1).toBeCloseTo(15 * statusPlay('Questionable', 'RB')!)
     expect(adj[1].pts.rb1).toBeCloseTo(15)
     expect(context.rb1.notes.some((n) => n.kind === 'status')).toBe(true)
+  })
+
+  it('counts an Out player out once the final report is in, and only then', () => {
+    const dated = buildSchedule([{ week: 5, home: 'KC', away: 'BAL', date: '2026-10-11' }])
+    const players: PlayerMap = { rb1: P('rb1', 'RB', 'KC', { injury: 'Out' }), rb2: P('rb2', 'RB', 'KC') }
+    const horizon: Horizon = [{ week: 5, pts: { rb1: 15, rb2: 5 } }]
+    const at = (now: string) => adjustHorizon({ horizon, players, availability: healthy(players), schedule: dated, clock: weekClock(dated, 5, Date.parse(now)) }).horizon[0].pts
+    // The morning before the game the tag can still be last week's; by late afternoon the report is out.
+    expect(at('2026-10-10T16:00:00Z').rb1).toBeCloseTo(7.5)
+    expect(at('2026-10-10T20:30:00Z').rb1).toBe(0)
+    expect(at('2026-10-10T20:30:00Z').rb2).toBeGreaterThan(at('2026-10-10T16:00:00Z').rb2)
+    // After it, Out means hurt in it: he played, and nobody took his work.
+    expect(at('2026-10-12T16:00:00Z')).toEqual({ rb1: 15, rb2: 5 })
+  })
+
+  it('passes no work to a teammate who is ruled out himself', () => {
+    const players: PlayerMap = { rb1: P('rb1', 'RB', 'KC', { injury: 'Out' }), rb2: P('rb2', 'RB', 'KC', { injury: 'Out' }), rb3: P('rb3', 'RB', 'KC') }
+    const horizon: Horizon = [{ week: 5, pts: { rb1: 16, rb2: 6, rb3: 2 } }]
+    const { pts } = adjustHorizon({ horizon, players, availability: healthy(players), schedule: buildSchedule([{ week: 5, home: 'KC', away: 'BAL' }]), clock: { started: [], reported: ['KC'] } }).horizon[0]
+    expect(pts.rb3).toBeCloseTo(2 + 22 * TRANSFER.RB, 1)
+  })
+
+  it("judges a player's chance to play against an average healthy one over the same weeks", () => {
+    const players: PlayerMap = { avg: P('avg', 'WR', 'KC'), hurt: P('hurt', 'WR', 'KC') }
+    const horizon: Horizon = Array.from({ length: 8 }, (_, i) => ({ week: 5 + i, pts: { avg: 12, hurt: 12 } }))
+    const availability = { avg: { rate: BASE_AVAILABILITY, games: 0, played: 0 }, hurt: { rate: 0.7, games: 44, played: 22 } }
+    const { context } = adjustHorizon({ horizon, players, availability, schedule: null })
+    expect(playRisk(context.avg)).toBeNull()
+    expect(playRisk(context.hurt)).toBe('low')
   })
 
   it('leaves a designation alone when the projection already priced it in', () => {
@@ -191,7 +221,7 @@ describe('adjustHorizon', () => {
     expect(adj[0].pts.wr).toBeCloseTo(6)
   })
 
-  it('hands the missing work to the next man up at the measured rate', () => {
+  it('spreads the missing work among the backs left, the next man a little ahead', () => {
     const players: PlayerMap = {
       rb1: P('rb1', 'RB', 'KC', { injury: 'Out' }),
       rb2: P('rb2', 'RB', 'KC'),
@@ -199,14 +229,14 @@ describe('adjustHorizon', () => {
     }
     const horizon: Horizon = [5, 6, 7].map((week) => ({ week, pts: { rb1: 16, rb2: 6, rb3: 2 } }))
     const { horizon: adj } = adjustHorizon({ horizon, players, availability: healthy(players), schedule })
-    const moved = 16 * (1 - STATUS_PLAY.Out) * TRANSFER.RB
-    // Everything that moves lands on the two backups, most of it on the next one.
+    const moved = 16 * (1 - statusPlay('Out', 'RB')!) * TRANSFER.RB
+    // Everything that moves lands on the two backups, nearer even than their roles are.
     expect(adj[0].pts.rb2 - 6 + adj[0].pts.rb3 - 2).toBeCloseTo(moved, 1)
-    expect(adj[0].pts.rb2 - 6).toBeGreaterThan(moved * NEXT_MAN_SHARE)
+    expect(adj[0].pts.rb2 - 6).toBeLessThan(moved * 0.6)
     expect(adj[0].pts.rb2 - 6).toBeGreaterThan(adj[0].pts.rb3 - 2)
   })
 
-  it('promotes the third back when the second is the one hurt', () => {
+  it('gives both backs left a share when the second is the one hurt', () => {
     const players: PlayerMap = {
       rb1: P('rb1', 'RB', 'KC'),
       rb2: P('rb2', 'RB', 'KC', { injury: 'Doubtful' }),
@@ -216,7 +246,7 @@ describe('adjustHorizon', () => {
     const { horizon: adj, context } = adjustHorizon({ horizon, players, availability: healthy(players), schedule })
     const gainRb3 = adj[0].pts.rb3 - 2
     const gainRb1 = adj[0].pts.rb1 - 16
-    expect(gainRb3).toBeGreaterThan(gainRb1)
+    expect(gainRb3).toBeGreaterThan(0.3 * (gainRb1 + gainRb3))
     expect(context.rb3.gained).toBeGreaterThan(0)
   })
 
@@ -228,7 +258,7 @@ describe('adjustHorizon', () => {
     }
     const horizon: Horizon = [5, 6, 7].map((week) => ({ week, pts: { qb1: 20 } }))
     const { horizon: adj } = adjustHorizon({ horizon, players, availability: healthy(players), schedule })
-    expect(adj[0].pts.qb2).toBeCloseTo(20 * (1 - STATUS_PLAY.Questionable) * TRANSFER.QB, 1)
+    expect(adj[0].pts.qb2).toBeCloseTo(20 * (1 - statusPlay('Questionable', 'QB')!) * TRANSFER.QB, 1)
     expect(adj[0].pts.qb3 ?? 0).toBe(0)
   })
 

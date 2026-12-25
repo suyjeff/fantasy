@@ -92,7 +92,7 @@ describe('buy low, sell high', () => {
   it('leaves out injured players, a model that has marked him down, and a role that shrank', () => {
     expect(classifyForm({ ...base, injury: 'Questionable' })).toBeNull()
     expect(classifyForm({ ...base, injury: 'Out' })).toBeNull()
-    expect(classifyForm({ ...base, play: 0.6 })).toBeNull()
+    expect(classifyForm({ ...base, atRisk: true })).toBeNull()
     // The projection ahead fell with the dud: the model has seen something.
     expect(classifyForm({ ...base, forward: 9 })).toBeNull()
     const usage = (lastOpps: number, priorOpps: number): Usage => ({ snaps: 0.8, recentSnaps: 0.7, opps: priorOpps, recentOpps: lastOpps, lastOpps, priorOpps, lastSnaps: 0.7, lastWeek: 8, games: 7 })

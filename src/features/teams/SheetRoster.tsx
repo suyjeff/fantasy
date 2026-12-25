@@ -2,6 +2,7 @@ import { useMemo } from 'react'
 import { useFantasy } from '@/shared/store/fantasy'
 import PlayerName from '@/shared/ui/PlayerName'
 import { blankEmpty, rosterRows, type RosterRow as Row } from '@/engine/roster'
+import { playRisk } from '@/engine/context'
 import { InsightMark } from '@/shared/ui/InsightMark'
 import { Table, cx, fmt, pct, type Column } from '@/shared/ds'
 
@@ -66,7 +67,7 @@ const SheetRoster = ({ rosterId, marked }: { rosterId: number; /** Players an in
         sort: (r) => data.context[r.id]?.play ?? 1,
         render: (r) => {
           const play = data.context[r.id]?.play
-          return <span className={play != null && play < 0.8 ? 'text-ff-neg' : 'text-ff-muted'}>{pct(play)}</span>
+          return <span className={playRisk(data.context[r.id]) === 'low' ? 'text-ff-neg' : 'text-ff-muted'}>{pct(play)}</span>
         },
       },
       {

@@ -7,6 +7,7 @@ import { ideaKey } from '@/engine/grades'
 import { tradeBase } from '@/engine/search'
 import { DEFAULT_TRADE_CONFIG, findTargets, type TradeIdea, type TradeShape } from '@/engine/trades'
 import type { TradeView } from '@/engine/tradeView'
+import { playRisk } from '@/engine/context'
 import type { LeagueData } from '@/data/useLeagueData'
 import { ContextNotes, PlayoffSchedule, contextExpand } from '@/shared/ui/ContextNotes'
 import PlayerName from '@/shared/ui/PlayerName'
@@ -600,7 +601,7 @@ const TradesView = ({
                   sort: (t) => t.surplus,
                   render: (t) => (t.ownerId == null ? <span className="text-ff-muted">–</span> : <Num value={t.surplus} digits={2} signed />),
                 },
-                { key: 'play', label: 'Plays', align: 'right', hideBelow: 'md', sort: (t) => data.context[t.id]?.play ?? 1, render: (t) => <span className={(data.context[t.id]?.play ?? 1) < 0.8 ? 'text-ff-neg' : ''}>{pct(data.context[t.id]?.play)}</span> },
+                { key: 'play', label: 'Plays', align: 'right', hideBelow: 'md', sort: (t) => data.context[t.id]?.play ?? 1, render: (t) => <span className={playRisk(data.context[t.id]) === 'low' ? 'text-ff-neg' : ''}>{pct(data.context[t.id]?.play)}</span> },
                 { key: 'mkt', label: 'Value', align: 'right', hideBelow: 'md', title: 'Points a week over a waiver pickup', sort: (t) => t.market, render: (t) => fmt(t.market, 1) },
                 ...(data.playoffWeeks.length
                   ? [{ key: 'po', label: 'Playoffs', hideBelow: 'lg' as const, render: (t: (typeof targets)[number]) => <PlayoffSchedule context={data.context[t.id]} weeks={data.playoffWeeks} /> }]

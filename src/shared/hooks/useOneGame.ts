@@ -1,7 +1,6 @@
 import { useMemo } from 'react'
-import { gameRanges, leanOf, playerCV } from '@/engine/oneGame'
+import { gameRange, leanOf } from '@/engine/oneGame'
 import { myPlayoffs } from '@/engine/playoffMode'
-import { positionCV } from '@/engine/slate'
 import { useFantasy } from '@/shared/store/fantasy'
 import { useSlate } from './useSlate'
 
@@ -11,7 +10,7 @@ import { useSlate } from './useSlate'
  * Only in playoff mode, while you are alive and not on a bye, for the week on the slate; null otherwise.
  */
 export const useOneGame = () => {
-  const { data, analysis, core, models } = useFantasy('data', 'analysis', 'core', 'models')
+  const { data, analysis, core } = useFantasy('data', 'analysis', 'core')
   const { slate, proj } = useSlate(data, core)
   const me = analysis.myRosterId
   return useMemo(() => {
@@ -21,11 +20,8 @@ export const useOneGame = () => {
     const match = slate.matchups.find((m) => m.a.rosterId === me || m.b.rosterId === me)
     if (match?.pA == null) return null
     const opp = match.a.rosterId === me ? match.b : match.a
-    const team = analysis.teamById[me]
-    if (!team) return null
-    const cv = playerCV(analysis.values, data.players, positionCV(data.weekPoints, data.valueWeeks, data.players))
     const p = match.a.rosterId === me ? match.pA : 1 - match.pA
-    const range = gameRanges(analysis.slots, team.players, data.players, proj, cv, models.forecast?.sigma ?? models.forecastInput.sigmaFallback)
+    const range = (id: string) => gameRange(data.players[id]?.pos, proj[id] ?? 0)
     return { p, lean: leanOf(p), range, opponent: opp.rosterId, week: slate.week }
-  }, [me, data, analysis, models, slate, proj])
+  }, [me, data, slate, proj])
 }

@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react'
 import { pastProjection, type Analysis } from '@/engine/analysis'
 import { applyTrade, makeHorizonEval } from '@/engine/trades'
 import type { LeagueData } from '@/data/useLeagueData'
-import type { PlayerContext } from '@/engine/context'
+import { playRisk, type PlayerContext } from '@/engine/context'
 import { ContextNotes, PlayoffSchedule, contextReasons } from '@/shared/ui/ContextNotes'
 import { useFantasy } from '@/shared/store/fantasy'
 import PlayerName from '@/shared/ui/PlayerName'
@@ -219,7 +219,7 @@ const PlayersView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysi
       align: 'right',
       hideBelow: 'sm',
       sort: (id) => data.context[id]?.play ?? 1,
-      render: (id) => <span className={(data.context[id]?.play ?? 1) < 0.8 ? 'text-ff-neg' : ''}>{pct(data.context[id]?.play)}</span>,
+      render: (id) => <span className={playRisk(data.context[id]) === 'low' ? 'text-ff-neg' : ''}>{pct(data.context[id]?.play)}</span>,
     },
     { key: 'val', label: 'Value', align: 'right', title: 'Points a week over a waiver pickup at his position', sort: (id) => market[id] ?? -99, render: (id) => <Num value={market[id]} /> },
     ...(data.consensus

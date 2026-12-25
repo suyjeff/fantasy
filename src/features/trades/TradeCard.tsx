@@ -44,6 +44,7 @@ import { formText } from '@/engine/momentum'
 import { lastName } from '@/shared/lib/names'
 import { streakText } from '@/engine/power'
 import { GRADE_LABEL, WHY_LABEL, ideaKey, type Grade, type GradeWhy } from '@/engine/grades'
+import { playRisk } from '@/engine/context'
 import { haptic } from '@/shared/lib/haptics'
 import { feedback } from '@/shared/lib/feedback'
 
@@ -68,7 +69,7 @@ const PlayerLine = ({ id, data, analysis, notes, side }: { id: string; data: Lea
   const p = data.players[id]
   const ctx = data.context[id]
   const perWeek = analysis.horizon.perWeek[id]
-  const play = ctx?.play
+  const risk = playRisk(ctx)
   const ecr = data.consensus?.byId[id]
   // Recent form, marked only where it favours you: a player you get off a dud, one you send off a spike.
   const form = analysis.form[id]
@@ -98,9 +99,9 @@ const PlayerLine = ({ id, data, analysis, notes, side }: { id: string; data: Lea
               {Math.round(ecr.posRank)}
             </span>
           )}
-          {play != null && play < 0.85 && (
-            <span className={cx('px-1', play < 0.75 ? 'bg-ff-neg/10 text-ff-neg' : 'bg-ff-warn/10 text-ff-warn')} title="Chance he plays in a given week">
-              plays {pct(play)}
+          {risk && (
+            <span className={cx('px-1', risk === 'low' ? 'bg-ff-neg/10 text-ff-neg' : 'bg-ff-warn/10 text-ff-warn')} title="Chance he plays in a given week">
+              plays {pct(ctx.play)}
             </span>
           )}
         </div>

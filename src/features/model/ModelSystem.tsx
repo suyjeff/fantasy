@@ -429,6 +429,7 @@ export const ForecastTab = () => {
             <N>rating = projected best lineup + lineup gap</N>, week by week, with injury odds and byes priced in.
           </li>
           <li>The gap is how far this manager&apos;s starters usually fall short of that lineup, by projection. Empty slots and starters on bye count.</li>
+          <li>This week, starters whose game has kicked off count as set.</li>
           <li>
             Each simulated season draws one level per team (<N>τ</N>) on top of weekly noise (<N>σ</N>), so a misjudged team stays misjudged all year.
           </li>

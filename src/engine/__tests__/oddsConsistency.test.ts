@@ -220,6 +220,24 @@ describe('a trade that changes nothing, in a real league', () => {
     const run = leverageRun(models.forecastInput, f, { me: me.rosterId, partner: partner.rosterId, myRoster: me.players, theirRoster: partner.players })!
     for (const t of f.simInput.teams) for (const h of models.forecastInput.horizon) expect(run.mean(t, h.week)).toBe(f.simInput.mean(t, h.week))
   })
+
+  it('counts this week once games have started, for the slots still open', () => {
+    const { data, analysis, models } = fixtureLeague()
+    const [me, partner] = analysis.teams
+    const week = models.forecastInput.horizon[0].week
+    const starters = Object.fromEntries((data.matchupsByWeek[week] ?? []).map((m) => [m.roster_id, m.starters ?? []]))
+    const mine = starters[me.rosterId].filter((id) => data.players[id]?.team)
+    const on = data.players[mine[0]].team!
+    const input = { ...models.forecastInput, lineups: { started: [on], starters } }
+    const f = buildForecast(input, 200)
+    const meanAfter = (myRoster: string[]) => leverageRun(input, f, { me: me.rosterId, partner: partner.rosterId, myRoster, theirRoster: partner.players })!.mean(me.rosterId, week)
+    const before = f.simInput.mean(me.rosterId, week)
+    expect(meanAfter(me.players)).toBe(before)
+    // The starter whose game has begun has scored for him already; one yet to play leaves with his points.
+    expect(meanAfter(me.players.filter((id) => id !== mine[0]))).toBe(before)
+    const later = mine.filter((id) => data.players[id].team !== on)
+    expect(meanAfter(me.players.filter((id) => !later.includes(id)))).toBeLessThan(before)
+  })
 })
 
 describe('locked results', () => {

@@ -36,7 +36,7 @@ export const deriveLeague = (derived: LeagueData, basis: LeagueData) => {
 }
 
 /** Structural equality of JSON-shaped data (what the loader builds: objects, arrays, numbers, strings, null). */
-const same = (a: unknown, b: unknown): boolean => {
+export const same = (a: unknown, b: unknown): boolean => {
   if (a === b) return true
   if (typeof a !== 'object' || typeof b !== 'object' || a === null || b === null) return typeof a === 'number' && typeof b === 'number' && Number.isNaN(a) && Number.isNaN(b)
   if (Array.isArray(a)) {
@@ -116,7 +116,8 @@ export const mergeLeague = (drawn: LeagueData, fresh: LeagueData): Merged => {
       const as = a as NonNullable<LeagueData['schedule']>
       const bs = b as NonNullable<LeagueData['schedule']>
       const isModel = !(same(as.opp, bs.opp) && same(as.byes, bs.byes) && same(as.home, bs.home) && same(as.weeks, bs.weeks))
-      // A status or kickoff moving is the live poll's: the parts the models read keep their identity.
+      // A status or kickoff moving is the live poll's: the parts the models read keep their identity. What the models
+      // take from it, whose game has started, is the league's `clock`.
       out[k] = isModel ? bs : { ...as, games: bs.games }
       mark(k, isModel)
     } else if (a && b && typeof a === 'object' && typeof b === 'object' && !Array.isArray(a) && ['weekPoints', 'projectionsByWeek', 'pastProjections', 'availability', 'usage', 'context'].includes(k)) {
