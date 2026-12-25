@@ -1,18 +1,10 @@
-/*
- * Tailwind 4 (@tailwindcss/vite) and the app's design tokens. The token values (the ff- colours as RGB triplets, the
- * control heights, the motion lengths and curves, the page gutter) live in styles/fantasy.css and src/shared/lib/themes.ts; this
- * file names them for Tailwind, so bg-ff-accent/10, h-ctl-md, text-12.5 and duration-ff-quick exist and nothing
- * off-system does.
- */
+/* Tailwind 4 and the app's design tokens: the values live in styles/fantasy.css and src/shared/lib/themes.ts, and this
+   file names them for Tailwind (bg-ff-accent/10, h-ctl-md, text-12.5, duration-ff-quick). */
 
 @import 'tailwindcss' source(none);
 
-/*
- * The app's own CSS goes into the utilities layer, after Tailwind's utilities, so a .ff rule and a utility meet in one
- * layer and the more specific wins, the later on a tie: the order Tailwind 3 gave them as unlayered CSS. Left
- * unlayered it would beat every utility whatever its specificity (a zero-specificity :where() default included), and
- * a utility's !important would beat its !important ones.
- */
+/* In the utilities layer, after Tailwind's own, so a .ff rule and a utility meet on specificity, then order. Unlayered it
+   would beat every utility, a zero-specificity :where() default included. */
 @import './fantasy.css' layer(utilities);
 
 /* Only the app's own markup is scanned: not the model (src/engine), the data (src/data), the lib/ folders (src/shared/lib,
@@ -97,14 +89,10 @@
   --animate-*: initial;
 }
 
-/*
- * Tokens whose values are the app's own custom properties, which are set on .ff (and swapped there by a theme), not
- * on :root. Inline, so a utility writes rgb(var(--ff-accent)) itself and reads it where it is used, as Tailwind 3's
- * config did; a --color-ff-accent on :root would resolve before .ff has set --ff-accent.
- */
+/* Tokens set on .ff and swapped there by a theme. Inline, so a utility reads them where it is used: a --color-ff-accent on
+   :root would resolve before .ff has set --ff-accent. */
 @theme inline {
-  /* App tokens. Values live in styles/fantasy.css as RGB triplets, so a theme can swap them; an alpha modifier
-     (bg-ff-accent/10) mixes the colour with transparent. */
+  /* RGB triplets; an alpha modifier (bg-ff-accent/10) mixes the colour with transparent. */
   --color-ff-bg: rgb(var(--ff-bg));
   --color-ff-panel: rgb(var(--ff-panel));
   --color-ff-raised: rgb(var(--ff-raised));
@@ -178,17 +166,13 @@
 }
 
 /*
- * The two wide breakpoints follow the page's own width, not the window's. Assistant GM can dock a 400-440px panel at
- * the right (from 1440px; html[data-asgm-dock], src/features/assistant/AsgmHost.tsx) and the page moves over for it, so
- * a page in a 1440px window then has the width a 1040px window gives it. Every layout keyed to xl or 2xl switches as
- * it would at that width: xl needs 1280px of page beside the dock (a 1680px window), 2xl 1536px (1976px). sm, md and
- * lg are untouched: a docked page always has the width they ask for. The dock's width: styles/fantasy.css.
+ * The two wide breakpoints follow the page's own width, not the window's: Assistant GM can dock a 400-440px panel at the
+ * right (from 1440px; html[data-asgm-dock], src/features/assistant/AsgmHost.tsx) and the page moves over for it. xl needs
+ * 1280px of page beside the dock (a 1680px window), 2xl 1536px (1976px).
  *
- * Each form carries html in its selector, one element (and for the min-width forms an attribute) more than a plain
- * utility, so an xl or max-xl class wins over an sm, md or lg one whatever the order. The hazard that buys: xl: and
- * 2xl: rules also beat state variants on the same property, hover:, focus:, aria-* and the like. Don't pair an
- * xl:/2xl: utility with a state variant that sets the same property on the same element; put the state on a wrapper,
- * or give the state its own xl: form (xl:hover:bg-...), which carries the same extra specificity.
+ * Each form carries html in its selector, so an xl or max-xl class wins over an sm, md or lg one whatever the order. It
+ * also beats state variants (hover:, focus:, aria-*) on the same property: put the state on a wrapper, or give it its own
+ * xl: form (xl:hover:bg-...).
  */
 @custom-variant xl {
   @media (min-width: 1280px) {
