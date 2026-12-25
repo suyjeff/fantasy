@@ -11,8 +11,8 @@ import { bestLineup, type Slot } from './lineup'
 import type { PlayerMap } from '@/data/types'
 import type { PlayerValue } from './war'
 
-/** z for the 20th and 80th percentile games. */
-const Z80 = 0.8416
+/** z for the 10th and 90th percentile games: a player's floor and ceiling, on every page. */
+export const Z90 = 1.2816
 /** Games of a player's own record that weigh as much as his position's spread. */
 const CV_PRIOR = 6
 
@@ -53,7 +53,7 @@ export const sideOf = (slots: Slot[], roster: string[], players: PlayerMap, proj
 }
 
 /**
- * Each player's 20th to 80th percentile game. One scale for the week: the lineup that projects the most carries the
+ * Each player's 10th to 90th percentile game. One scale for the week: the lineup that projects the most carries the
  * league's weekly spread.
  */
 export const gameRanges = (slots: Slot[], roster: string[], players: PlayerMap, proj: Record<string, number>, cv: (id: string) => number, sigma: number) => {
@@ -63,6 +63,6 @@ export const gameRanges = (slots: Slot[], roster: string[], players: PlayerMap, 
   return (id: string) => {
     const m = proj[id] ?? 0
     const s = m > 0 ? raw(id) * k : 0
-    return { low: Math.max(0, m - Z80 * s), high: m + Z80 * s }
+    return { low: Math.max(0, m - Z90 * s), high: m + Z90 * s }
   }
 }

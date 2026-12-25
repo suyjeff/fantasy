@@ -10,7 +10,7 @@
 //
 //   win odds     P(your lineup outscores theirs), normal on the difference.
 //   swing        how far his game moves his manager's win odds: the gap
-//                between a 20th- and an 80th-percentile game for him, with
+//                between a 10th- and a 90th-percentile game for him, with
 //                everyone else still uncertain.
 //   stakes       what a win is worth in playoff odds (the season simulated
 //                with this week won, then lost, on the same draws).
@@ -23,7 +23,7 @@
 import type { Analysis } from './analysis'
 import type { ScheduleGame } from './context'
 import { beatOdds, type Stakes } from './forecast'
-import { spreadScale } from './oneGame'
+import { spreadScale, Z90 } from './oneGame'
 import { gameIsFinal, gameIsLive, type FeedReading, type FeedState } from './gameTime'
 import { weekGames } from './liveWeek'
 import type { Models } from './models'
@@ -35,8 +35,6 @@ import type { WeekPoints } from './war'
 /** Week-to-week coefficient of variation for a fantasy starter, long-run, by position. */
 export const DEFAULT_CV: Record<string, number> = { QB: 0.42, RB: 0.6, WR: 0.65, TE: 0.7, K: 0.5, DEF: 0.75 }
 const CV_PRIOR = 12
-/** z for the 20th and 80th percentiles. */
-const Z80 = 0.8416
 
 /** The last answer for a season's points: every slate, lineup and one-game read asks again with the same inputs. */
 const cvs = new WeakMap<WeekPoints, { weeks: number[]; players: PlayerMap; cv: Record<string, number> }>()
@@ -88,7 +86,7 @@ export type SlatePlayer = {
   owner: number
   proj: number
   sd: number
-  /** 20th and 80th percentile games. */
+  /** 10th and 90th percentile games. */
   low: number
   high: number
   /** Points, once his game is final. */
@@ -279,7 +277,7 @@ export const buildSlate = (input: SlateInput): Slate => {
         const g = gameOf[pl.team ?? '']
         if (!g) continue
         const rest = Math.max(1, V - p.sd ** 2)
-        const swing = p.final || !known ? 0 : beatOdds(d + Z80 * p.sd, rest) - beatOdds(d - Z80 * p.sd, rest)
+        const swing = p.final || !known ? 0 : beatOdds(d + Z90 * p.sd, rest) - beatOdds(d - Z90 * p.sd, rest)
         // A final game: odds now, against the same week with him back at his projection and his spread restored.
         const realized = p.final && known ? beatOdds(d, V) - beatOdds(d - p.actual! + p.proj, V + p.sd0 ** 2) : null
         byId[p.id] = {
@@ -289,8 +287,8 @@ export const buildSlate = (input: SlateInput): Slate => {
           owner: me.side.rosterId,
           proj: p.proj,
           sd: p.sd,
-          low: Math.max(p.live ?? 0, p.mu - Z80 * p.sd),
-          high: p.mu + Z80 * p.sd,
+          low: Math.max(p.live ?? 0, p.mu - Z90 * p.sd),
+          high: p.mu + Z90 * p.sd,
           live: p.live,
           expect: p.mu,
           actual: p.actual,
@@ -320,7 +318,7 @@ export const buildSlate = (input: SlateInput): Slate => {
     for (const e of Object.values(per)) {
       const sg = Math.sqrt(e.v)
       const rest = Math.max(1, V - e.v)
-      gameSwing[e.key] = e.v > 0 && known ? beatOdds(dA + Z80 * sg, rest) - beatOdds(dA - Z80 * sg, rest) : 0
+      gameSwing[e.key] = e.v > 0 && known ? beatOdds(dA + Z90 * sg, rest) - beatOdds(dA - Z90 * sg, rest) : 0
       swingByGame[e.key] = (swingByGame[e.key] ?? 0) + gameSwing[e.key]
     }
     for (const [me, them, mineK, theirsK] of [

@@ -453,7 +453,7 @@ const SlateView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysis:
       })
     else {
       items.push({ text: `Projected ${fmt(p.proj)}. A bad game is about ${fmt(p.low)}, a good one ${fmt(p.high)}`, tone: 'neutral' })
-      items.push({ text: `That range moves ${owner}'s win odds ${pts(p.swing)}%`, tone: p.swing >= 0.15 ? 'warn' : 'neutral' })
+      items.push({ text: `That range moves ${owner}'s win odds ${pts(p.swing)}%`, tone: p.swing >= 0.22 ? 'warn' : 'neutral' })
     }
     if (st && p.standing != null)
       items.push({
