@@ -19,7 +19,7 @@ export type ErrorReport = {
   stack: string
   /** location.hash, scrubbed: the route (#players, #teams/3). */
   hash: string
-  /** The build id (the commit, from index.html's ff-build meta: vite.config.ts), or '' when unknown. */
+  /** The build id (the commit, from index.html's ff-build meta: vite.config.mts), or '' when unknown. */
   build: string
   ua: string
   /** Epoch milliseconds. */

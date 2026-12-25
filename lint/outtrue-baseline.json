@@ -9,7 +9,6 @@
     "src/features/assistant/AsgmPage.tsx": 1,
     "src/features/assistant/AsgmProvider.tsx": 2,
     "src/features/assistant/AsgmSettings.tsx": 1,
-    "src/features/dashboard/DashboardView.tsx": 0,
     "src/features/model/ModelView.tsx": 1,
     "src/features/palette/CommandPalette.tsx": 1,
     "src/features/players/PlayersView.tsx": 1,
