@@ -15,10 +15,12 @@
 //   upside       Chance of a starter-level week: the projection read against
 //                the position's measured week-to-week spread.
 
+import type { Analysis } from './analysis'
 import type { Horizon } from './trades'
 import type { Schedule } from './context'
 import type { MarketWeek } from '@/data/lines'
 import type { PlayerMap, TrendingEntry, WeekStats } from '@/data/types'
+import type { LeagueData } from '@/data/useLeagueData'
 import { ordinal } from '@/shared/lib/format'
 import { mean, phi } from '@/shared/lib/num'
 
@@ -483,4 +485,35 @@ export const planWaivers = (input: {
     .map((id) => ({ id, pos: posOf(id), value: value[id] ?? 0, trend: trending[id] ?? 0 }))
 
   return { upgrades, streams, stashes, handcuffs }
+}
+
+/**
+ * A team's waiver plan. `targets` from search.waiverTargets, `drops` from moves.dropCandidates; `playoffWeeks`, the weeks
+ * the team still plays, puts the plan in playoff mode.
+ */
+export const waiverPlan = (data: LeagueData, analysis: Analysis, rosterId: number, { targets, drops, playoffWeeks }: { targets: PlanTarget[]; drops: string[]; playoffWeeks?: number[] | null }): WaiverPlan => {
+  const starts: Record<string, number> = {}
+  for (const s of analysis.slots) if (s.eligible.length === 1) starts[s.eligible[0]] = (starts[s.eligible[0]] ?? 0) + 1
+  return planWaivers({
+    targets,
+    players: data.players,
+    rosteredBy: analysis.rosteredBy,
+    myPlayers: analysis.teamById[rosterId]?.players ?? [],
+    myStarters: (analysis.needs[rosterId]?.slots ?? []).flatMap((s) => s.starter ?? []),
+    drops,
+    weekPts: data.horizon[0]?.pts ?? {},
+    perWeek: analysis.horizon.perWeek,
+    value: analysis.market,
+    trending: Object.fromEntries(data.trending.map((t) => [t.player_id, t.count])),
+    startable: [...new Set(analysis.slots.flatMap((s) => s.eligible))],
+    starts,
+    playoff: playoffWeeks?.length
+      ? {
+          weeks: playoffWeeks,
+          weekPtsBy: Object.fromEntries(data.horizon.map((h) => [h.week, h.pts])),
+          // This week's chance to play, from the injury report.
+          play: Object.fromEntries(Object.entries(data.context).flatMap(([id, c]) => c.notes.flatMap((n) => (n.kind === 'status' ? [[id, n.play]] : [])))),
+        }
+      : undefined,
+  })
 }

@@ -18,7 +18,7 @@ import { describeStanding } from '@/engine/currency'
 import { spanText } from '@/engine/context'
 import { pairSwaps } from '@/engine/swaps'
 import { applyTrade, findTrades, ideaKey, packageGives, scoreTrade, scoreTrades, DEFAULT_TRADE_CONFIG, SUGGESTED_TRADE_CONFIG, type TradeIdea } from '@/engine/trades'
-import { mostWords, planWaivers } from '@/engine/waivers'
+import { mostWords, waiverPlan } from '@/engine/waivers'
 import { searchTrades, tradeBase, waiverTargets } from '@/engine/search'
 import { gameFrom, ifPlays } from '@/features/startsit/lib/startSit'
 import { nameOf, teamName, type AsgmLeague } from './league'
@@ -992,31 +992,7 @@ const waiversTool: ToolDef = {
     const poWeeks = po.on && po.alive === true && po.weeks.length ? po.weeks : null
     const targets = waiverTargets(data, analysis, { weeks: poWeeks ?? undefined, rosterId: me })
     const drops = dropCandidates(analysis, me, models.perceived)
-    const startable = [...new Set(analysis.slots.flatMap((s) => s.eligible))]
-    const starts: Record<string, number> = {}
-    for (const s of analysis.slots) if (s.eligible.length === 1) starts[s.eligible[0]] = (starts[s.eligible[0]] ?? 0) + 1
-    const trending = Object.fromEntries(data.trending.map((t) => [t.player_id, t.count]))
-    const plan = planWaivers({
-      targets,
-      players: data.players,
-      rosteredBy: analysis.rosteredBy,
-      myPlayers: analysis.teamById[me].players,
-      myStarters: (analysis.needs[me]?.slots.map((s) => s.starter).filter(Boolean) as string[]) ?? [],
-      drops,
-      weekPts: data.horizon[0]?.pts ?? {},
-      perWeek: analysis.horizon.perWeek,
-      value: analysis.market,
-      trending,
-      startable,
-      starts,
-      playoff: poWeeks
-        ? {
-            weeks: poWeeks,
-            weekPtsBy: Object.fromEntries(data.horizon.map((h) => [h.week, h.pts])),
-            play: Object.fromEntries(Object.entries(data.context).flatMap(([id, c]) => c.notes.flatMap((n) => (n.kind === 'status' ? [[id, n.play]] : [])))),
-          }
-        : undefined,
-    })
+    const plan = waiverPlan(data, analysis, me, { targets, drops, playoffWeeks: poWeeks })
     const week = poWeeks ? poWeeks[0] : currentWeek(lg)
     const keep = (id: string) => !pos || posOf(lg, id) === pos
     const out: string[] = []

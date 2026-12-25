@@ -4,7 +4,7 @@ import type { Analysis } from '@/engine/analysis'
 import { suggestBid, type BidAdvice } from '@/engine/faab'
 import { lastName } from '@/shared/lib/names'
 import type { LeagueData } from '@/data/useLeagueData'
-import { planWaivers, type PlanTarget } from '@/engine/waivers'
+import { waiverPlan, type PlanTarget } from '@/engine/waivers'
 import { contextReasons } from '@/shared/ui/ContextNotes'
 import { useFantasy } from '@/shared/store/fantasy'
 import PlayerName from '@/shared/ui/PlayerName'
@@ -202,34 +202,7 @@ const WaiverMoves = ({
   const week = po ? po[0] : (data.horizon[0]?.week ?? null)
   const span = po ? (po.length === 1 ? `wk ${po[0]}` : `wks ${po[0]}–${po[po.length - 1]}`) : null
 
-  const plan = useMemo(() => {
-    if (me == null) return null
-    const startable = [...new Set(analysis.slots.flatMap((s) => s.eligible))]
-    const starts: Record<string, number> = {}
-    for (const s of analysis.slots) if (s.eligible.length === 1) starts[s.eligible[0]] = (starts[s.eligible[0]] ?? 0) + 1
-    return planWaivers({
-      targets: adds,
-      players,
-      rosteredBy: analysis.rosteredBy,
-      myPlayers: analysis.teamById[me]?.players ?? [],
-      myStarters: (analysis.needs[me]?.slots.map((s) => s.starter).filter(Boolean) as string[]) ?? [],
-      drops,
-      weekPts: data.horizon[0]?.pts ?? {},
-      perWeek: analysis.horizon.perWeek,
-      value: analysis.market,
-      trending,
-      startable,
-      starts,
-      playoff: po
-        ? {
-            weeks: po,
-            weekPtsBy: Object.fromEntries(data.horizon.map((h) => [h.week, h.pts])),
-            // This week's chance to play, from the injury report.
-            play: Object.fromEntries(Object.entries(data.context).flatMap(([id, c]) => c.notes.flatMap((n) => (n.kind === 'status' ? [[id, n.play]] : [])))),
-          }
-        : undefined,
-    })
-  }, [me, adds, players, analysis, drops, data.horizon, data.context, trending, po])
+  const plan = useMemo(() => (me == null ? null : waiverPlan(data, analysis, me, { targets: adds, drops, playoffWeeks: po })), [me, adds, analysis, drops, data, po])
 
   const others = useMemo(() => (me == null ? [] : analysis.teams.map((t) => t.rosterId).filter((r) => r !== me)), [analysis.teams, me])
 
