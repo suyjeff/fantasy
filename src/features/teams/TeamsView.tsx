@@ -128,20 +128,18 @@ const TeamPage = ({ data, analysis, rosterId, page, onPage, onTeam }: Omit<Teams
         }
         actions={stacked ? undefined : switcher}
         tabs={
-          <>
-            <Tabs<Inner>
-              requested={page}
-              value={tab}
-              onChange={onPage}
-              stacked={stacked}
-              items={[
-                ...(stacked ? [{ key: 'overview' as Inner, label: 'Overview' }] : []),
-                { key: 'roster', label: 'Roster', count: team.players.length },
-                { key: 'results', label: 'Results', count: season.weeks.length },
-                { key: 'slots', label: 'Lineup slots' },
-              ]}
-            />
-          </>
+          <Tabs<Inner>
+            requested={page}
+            value={tab}
+            onChange={onPage}
+            stacked={stacked}
+            items={[
+              ...(stacked ? [{ key: 'overview' as Inner, label: 'Overview' }] : []),
+              { key: 'roster', label: 'Roster', count: team.players.length },
+              { key: 'results', label: 'Results', count: season.weeks.length },
+              { key: 'slots', label: 'Lineup slots' },
+            ]}
+          />
         }
       />
       <div className="ff-page-body ff-stack">

@@ -452,9 +452,7 @@ const WaiverMoves = ({
               title={po ? 'Stash for later rounds' : 'Stash for later'}
               actions={
                 // Ranked on value with a nudge for Sleeper buzz, so the figure on each row is not the whole order.
-                <span>
-                  {faab ? 'bid the minimum' : 'bench bets'}
-                </span>
+                <span>{faab ? 'bid the minimum' : 'bench bets'}</span>
               }
               pad={false}
             >
@@ -502,12 +500,10 @@ const WaiverMoves = ({
         </div>
       )}
 
-      <div className="flex flex-col items-stretch sm:flex-row">
-        <Button size="lg" onClick={onBrowse} className="shrink-0">
-          Browse free agents
-          <ChevronIcon dir="right" className="ms-1" />
-        </Button>
-      </div>
+      <Button size="lg" onClick={onBrowse} className="sm:self-start">
+        Browse free agents
+        <ChevronIcon dir="right" className="ms-1" />
+      </Button>
 
       {lowValue && (
         <Callout kind="insight">

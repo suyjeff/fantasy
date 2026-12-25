@@ -175,137 +175,135 @@ const PlayerSheet = ({ id }: { id: string }) => {
 
   return (
     <SheetContent>
-        <>
-          <SheetHeader
-            lead={<PlayerAvatar id={id} player={p} fill />}
-            eyebrow={
-              <>
-                <PosTag pos={p.pos} />
-                <span>{p.team ?? 'FA'}</span>
-                {p.injury && <InjuryChip status={p.injury} />}
-                {ctx?.byes.length ? <span>bye wk {ctx.byes.join(', ')}</span> : null}
-              </>
-            }
-            title={p.name}
-            sub={<AvailabilityChip a={standing} />}
+      <SheetHeader
+        lead={<PlayerAvatar id={id} player={p} fill />}
+        eyebrow={
+          <>
+            <PosTag pos={p.pos} />
+            <span>{p.team ?? 'FA'}</span>
+            {p.injury && <InjuryChip status={p.injury} />}
+            {ctx?.byes.length ? <span>bye wk {ctx.byes.join(', ')}</span> : null}
+          </>
+        }
+        title={p.name}
+        sub={<AvailabilityChip a={standing} />}
+      />
+
+      <SheetBody>
+        {thisWeek && thisWeek.kind !== 'proj' && <ThisWeek week={slate.week} w={thisWeek} pos={p.pos} loaded={now.hasLines} />}
+        <div className="grid auto-rows-fr grid-cols-2 gap-px border-y border-ff-line bg-ff-line">
+          <Stat inset="sheet" label="Projected" value={fmt(perWeek)} unit="pts/wk" hint="Points a week, rest of season." />
+          <Stat
+            inset="sheet"
+            label="Value"
+            value={market != null ? fmtSigned(market, 1) : '–'}
+            sub={posRank ? `${p.pos}${posRank} by value` : undefined}
+            hint="Points a week over a waiver pickup."
+            tone={market != null && market > 0 ? 'pos' : undefined}
           />
+          <Stat
+            inset="sheet"
+            label="Experts"
+            value={ecr?.posRank != null ? `${p.pos}${Math.round(ecr.posRank)}` : '–'}
+            sub={ecr?.weekRank != null ? `${p.pos}${Math.round(ecr.weekRank)} this week` : undefined}
+            hint="FantasyPros expert consensus rank, rest of season."
+          />
+          <Stat
+            inset="sheet"
+            label="Plays"
+            value={ctx?.play != null ? pct(ctx.play) : '–'}
+            meter={ctx?.play ?? undefined}
+            hint={`The share of the games ahead ${pronouns(p.pos).he} is expected to play.`}
+            tone={ctx?.play != null && ctx.play < 0.75 ? 'neg' : ctx?.play != null && ctx.play < 0.9 ? 'warn' : undefined}
+          />
+        </div>
 
-          <SheetBody>
-            {thisWeek && thisWeek.kind !== 'proj' && <ThisWeek week={slate.week} w={thisWeek} pos={p.pos} loaded={now.hasLines} />}
-            <div className="grid auto-rows-fr grid-cols-2 gap-px border-y border-ff-line bg-ff-line">
-              <Stat inset="sheet" label="Projected" value={fmt(perWeek)} unit="pts/wk" hint="Points a week, rest of season." />
-              <Stat
-                inset="sheet"
-                label="Value"
-                value={market != null ? fmtSigned(market, 1) : '–'}
-                sub={posRank ? `${p.pos}${posRank} by value` : undefined}
-                hint="Points a week over a waiver pickup."
-                tone={market != null && market > 0 ? 'pos' : undefined}
-              />
-              <Stat
-                inset="sheet"
-                label="Experts"
-                value={ecr?.posRank != null ? `${p.pos}${Math.round(ecr.posRank)}` : '–'}
-                sub={ecr?.weekRank != null ? `${p.pos}${Math.round(ecr.weekRank)} this week` : undefined}
-                hint="FantasyPros expert consensus rank, rest of season."
-              />
-              <Stat
-                inset="sheet"
-                label="Plays"
-                value={ctx?.play != null ? pct(ctx.play) : '–'}
-                meter={ctx?.play ?? undefined}
-                hint={`The share of the games ahead ${pronouns(p.pos).he} is expected to play.`}
-                tone={ctx?.play != null && ctx.play < 0.75 ? 'neg' : ctx?.play != null && ctx.play < 0.9 ? 'warn' : undefined}
-              />
+        {(() => {
+          // Assistant GM for the calls a sheet raises: one of yours on the edge of the roster (little value over
+          // a free agent, or hurt without much), or a free agent worth a claim. Not for a stud or another team's
+          // player.
+          const fringe = standing.kind === 'mine' && ((market ?? 0) < 2.5 || (out && (market ?? 0) < 5))
+          const claim = (standing.kind === 'fa' || standing.kind === 'waivers') && (market ?? 0) > 0.5
+          if (!fringe && !claim) return null
+          const why = fringe ? (out ? `${injuryLabel(p.injury ?? '')}: hold him or move on?` : `${fmtSigned(market ?? 0, 1)} value, on the edge of your roster`) : `${fmtSigned(market, 1)} value, ${standing.kind === 'waivers' ? 'on waivers' : 'free to add'}`
+          const prompt = fringe
+            ? `Keep, trade or drop ${p.name}? He's ${fmt(perWeek)} pts/wk ahead, ${market != null ? `${fmtSigned(market, 1)} value` : 'no value read'}${p.injury ? `, ${p.injury}` : ''}.`
+            : `Is ${p.name} worth a claim, and who would I drop for him? He's ${fmt(perWeek)} pts/wk ahead, ${fmtSigned(market, 1)} value.`
+          return (
+            <div className="flex items-center justify-between gap-3 border-b border-ff-line px-4 py-2">
+              <span className="min-w-0 truncate text-12 text-ff-text2">{why}</span>
+              <AskGm prompt={prompt} leave={close} context={{ view: 'sheet/player', label: p.name, focus: { kind: 'player', id, label: p.name } }} />
             </div>
+          )
+        })()}
+        <section className="px-4 py-3">
+          <AdjustControl id={id} />
+        </section>
 
-            {(() => {
-              // Assistant GM for the calls a sheet raises: one of yours on the edge of the roster (little value over
-              // a free agent, or hurt without much), or a free agent worth a claim. Not for a stud or another team's
-              // player.
-              const fringe = standing.kind === 'mine' && ((market ?? 0) < 2.5 || (out && (market ?? 0) < 5))
-              const claim = (standing.kind === 'fa' || standing.kind === 'waivers') && (market ?? 0) > 0.5
-              if (!fringe && !claim) return null
-              const why = fringe ? (out ? `${injuryLabel(p.injury ?? '')}: hold him or move on?` : `${fmtSigned(market ?? 0, 1)} value, on the edge of your roster`) : `${fmtSigned(market, 1)} value, ${standing.kind === 'waivers' ? 'on waivers' : 'free to add'}`
-              const prompt = fringe
-                ? `Keep, trade or drop ${p.name}? He's ${fmt(perWeek)} pts/wk ahead, ${market != null ? `${fmtSigned(market, 1)} value` : 'no value read'}${p.injury ? `, ${p.injury}` : ''}.`
-                : `Is ${p.name} worth a claim, and who would I drop for him? He's ${fmt(perWeek)} pts/wk ahead, ${fmtSigned(market, 1)} value.`
-              return (
-                <div className="flex items-center justify-between gap-3 border-b border-ff-line px-4 py-2">
-                  <span className="min-w-0 truncate text-12 text-ff-text2">{why}</span>
-                  <AskGm prompt={prompt} leave={close} context={{ view: 'sheet/player', label: p.name, focus: { kind: 'player', id, label: p.name } }} />
+        {/* What has been reported on him, when ESPN has anything: nothing shows otherwise. */}
+        <PlayerNews id={id} max={3} section />
+
+        {chart.weeks.length > 0 && (
+          <SheetSection title="By week" aside="scored vs projected">
+            <ProjectionChart weeks={chart.weeks} actual={chart.actual} projected={chart.projected} labels={chart.labels} highlight={data.playoffWeeks} height={190} />
+          </SheetSection>
+        )}
+
+        {ctx?.notes.length ? (
+          <SheetSection title="Context">
+            <ContextNotes context={ctx} players={data.players} max={8} />
+          </SheetSection>
+        ) : null}
+
+        {usage && usage.games > 0 && (
+          <SheetSection title="Usage" aside={`${usage.games} games`}>
+            <div className="grid grid-cols-3 gap-3">
+              <div>
+                <div className="ff-label">Snaps</div>
+                <div className="num mt-0.5 text-15 text-ff-text">{pct(usage.snaps)}</div>
+                <div className="text-10.5 text-ff-muted">last {pct(usage.lastSnaps)}</div>
+              </div>
+              <div>
+                <div className="ff-label" title="Carries and targets">Touches</div>
+                <div className="num mt-0.5 text-15 text-ff-text">{fmt(usage.opps)}</div>
+                <div className="text-10.5 text-ff-muted">a game</div>
+              </div>
+              <div>
+                <div className="ff-label">Last game</div>
+                <div
+                  className={cx(
+                    'num mt-0.5 text-15',
+                    usage.lastOpps > usage.priorOpps + 3 ? 'text-ff-pos' : usage.lastOpps < usage.priorOpps - 3 ? 'text-ff-neg' : 'text-ff-text',
+                  )}
+                >
+                  {usage.lastOpps}
                 </div>
-              )
-            })()}
-            <section className="px-4 py-3">
-              <AdjustControl id={id} />
-            </section>
+                <div className="text-10.5 text-ff-muted">{fmt(usage.priorOpps)} before</div>
+              </div>
+            </div>
+          </SheetSection>
+        )}
 
-            {/* What has been reported on him, when ESPN has anything: nothing shows otherwise. */}
-            <PlayerNews id={id} max={3} section />
+        {ctx?.schedule && ctx.schedule.length > 0 && (
+          <SheetSection title="Schedule ahead" aside={data.playoffWeeks.length ? 'playoff weeks highlighted' : undefined}>
+            <ScheduleStrip schedule={ctx.schedule} />
+          </SheetSection>
+        )}
 
-            {chart.weeks.length > 0 && (
-              <SheetSection title="By week" aside="scored vs projected">
-                <ProjectionChart weeks={chart.weeks} actual={chart.actual} projected={chart.projected} labels={chart.labels} highlight={data.playoffWeeks} height={190} />
-              </SheetSection>
-            )}
-
-            {ctx?.notes.length ? (
-              <SheetSection title="Context">
-                <ContextNotes context={ctx} players={data.players} max={8} />
-              </SheetSection>
-            ) : null}
-
-            {usage && usage.games > 0 && (
-              <SheetSection title="Usage" aside={`${usage.games} games`}>
-                <div className="grid grid-cols-3 gap-3">
-                  <div>
-                    <div className="ff-label">Snaps</div>
-                    <div className="num mt-0.5 text-15 text-ff-text">{pct(usage.snaps)}</div>
-                    <div className="text-10.5 text-ff-muted">last {pct(usage.lastSnaps)}</div>
-                  </div>
-                  <div>
-                    <div className="ff-label" title="Carries and targets">Touches</div>
-                    <div className="num mt-0.5 text-15 text-ff-text">{fmt(usage.opps)}</div>
-                    <div className="text-10.5 text-ff-muted">a game</div>
-                  </div>
-                  <div>
-                    <div className="ff-label">Last game</div>
-                    <div
-                      className={cx(
-                        'num mt-0.5 text-15',
-                        usage.lastOpps > usage.priorOpps + 3 ? 'text-ff-pos' : usage.lastOpps < usage.priorOpps - 3 ? 'text-ff-neg' : 'text-ff-text',
-                      )}
-                    >
-                      {usage.lastOpps}
-                    </div>
-                    <div className="text-10.5 text-ff-muted">{fmt(usage.priorOpps)} before</div>
-                  </div>
-                </div>
-              </SheetSection>
-            )}
-
-            {ctx?.schedule && ctx.schedule.length > 0 && (
-              <SheetSection title="Schedule ahead" aside={data.playoffWeeks.length ? 'playoff weeks highlighted' : undefined}>
-                <ScheduleStrip schedule={ctx.schedule} />
-              </SheetSection>
-            )}
-
-            {data.market?.byId[id] && (
-              <section className="border-t border-ff-line px-4 py-3">
-                <LinesBlock id={id} />
-              </section>
-            )}
-          </SheetBody>
-          {tradable && (
-            <SheetFooter className="flex items-center justify-end gap-3">
-              <button type="button" onClick={tradeFor} {...aquaSound} className="ff-aqua ff-aqua-fab h-ctl-lg max-md:w-full md:text-13!">
-                <TradeIcon size={14} />
-                {tradeForLabel(p.pos)}
-              </button>
-            </SheetFooter>
-          )}
-        </>
+        {data.market?.byId[id] && (
+          <section className="border-t border-ff-line px-4 py-3">
+            <LinesBlock id={id} />
+          </section>
+        )}
+      </SheetBody>
+      {tradable && (
+        <SheetFooter className="flex items-center justify-end gap-3">
+          <button type="button" onClick={tradeFor} {...aquaSound} className="ff-aqua ff-aqua-fab h-ctl-lg max-md:w-full md:text-13!">
+            <TradeIcon size={14} />
+            {tradeForLabel(p.pos)}
+          </button>
+        </SheetFooter>
+      )}
     </SheetContent>
   )
 }

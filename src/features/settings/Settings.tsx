@@ -538,11 +538,9 @@ const Settings = (props: SettingsProps) => {
         className="ff-dialog relative flex h-[min(620px,100%)] w-full max-w-[880px] flex-col border border-ff-line2 bg-ff-panel shadow-[0_24px_64px_-12px_rgba(0,0,0,0.4)] outline-hidden"
       >
         <header className="flex h-11 shrink-0 items-center justify-between gap-3 border-b border-ff-line ps-4 pe-3">
-          <span className="flex min-w-0 items-baseline gap-2.5">
-            <h2 id={titleId} className="text-15 font-medium tracking-[-0.01em] text-ff-text">
-              Settings
-            </h2>
-          </span>
+          <h2 id={titleId} className="text-15 font-medium tracking-[-0.01em] text-ff-text">
+            Settings
+          </h2>
           {closeButton}
         </header>
         <div className="flex min-h-0 flex-1">
