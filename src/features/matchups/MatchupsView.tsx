@@ -6,6 +6,7 @@ import TeamName from '@/shared/ui/TeamName'
 import { Badge, Empty, Panel, Pts, RowCover, Segmented, WinBar, cx, Footnote } from '@/shared/ds'
 import { CLOSE } from '@/shared/lib/labels'
 import { lastName } from '@/shared/lib/names'
+import { readStored, writeStored } from '@/shared/lib/storage'
 
 type View = 'list' | 'grid'
 
@@ -120,19 +121,11 @@ const MatchupsView = () => {
   const { slate, live, week, read } = useMatchups()
   const [view, setView] = useState<View>('list')
   useEffect(() => {
-    try {
-      if (window.localStorage.getItem('ff:matchups:view') === 'grid') setView('grid')
-    } catch {
-      // Storage blocked: the list it is.
-    }
+    if (readStored('ff:matchups:view') === 'grid') setView('grid')
   }, [])
   const pickView = (v: View) => {
     setView(v)
-    try {
-      window.localStorage.setItem('ff:matchups:view', v)
-    } catch {
-      // Storage blocked: the choice lasts this visit.
-    }
+    writeStored('ff:matchups:view', v)
   }
   const me = analysis.myRosterId
   const surname = (id: string) => (data.players[id] ? lastName(data.players[id].name) : id)

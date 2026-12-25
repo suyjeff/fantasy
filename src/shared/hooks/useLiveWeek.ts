@@ -2,6 +2,7 @@ import { useEffect, useReducer, useRef } from 'react'
 import type { ScheduleGame } from '@/engine/context'
 import { getLiveMatchups, getLiveSchedule, getWeekActuals, type WeekActuals } from '@/data/sleeper'
 import type { SleeperMatchup } from '@/data/types'
+import { readJson, writeStored } from '@/shared/lib/storage'
 
 // The page loads Sleeper's matchups and schedule once. While the week's games are on, this reads them again (with
 // the week's stats) on the live poll, so points and statuses move with the games and nothing settles on what was
@@ -83,24 +84,14 @@ const MEMO_PREFIX = 'ff:v3:week-memo:'
 const memoOf = (key: string): WeekMemo => {
   let m = memos.get(key)
   if (!m) {
-    m = { ends: {}, settled: false }
-    try {
-      const raw = window.localStorage.getItem(MEMO_PREFIX + key)
-      if (raw) m = { ...m, ...(JSON.parse(raw) as WeekMemo) }
-    } catch {
-      // Storage blocked: this visit only.
-    }
+    m = { ends: {}, settled: false, ...readJson<Partial<WeekMemo>>(MEMO_PREFIX + key, {}) }
     memos.set(key, m)
   }
   return m
 }
 const saveMemo = (key: string, m: WeekMemo) => {
   memos.set(key, m)
-  try {
-    window.localStorage.setItem(MEMO_PREFIX + key, JSON.stringify(m))
-  } catch {
-    // Storage blocked or full: memory is enough for this visit.
-  }
+  writeStored(MEMO_PREFIX + key, JSON.stringify(m))
 }
 
 /** Each game's recorded end, with any newly seen ones added (the earliest sighting kept). */

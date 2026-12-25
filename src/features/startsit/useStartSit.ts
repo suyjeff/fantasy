@@ -52,6 +52,7 @@ import { useFantasy } from '@/shared/store/fantasy'
 import { useSlate } from '@/shared/hooks/useSlate'
 import { round } from '@/shared/lib/num'
 import { odds, pct } from '@/shared/lib/format'
+import { readJson, writeStored } from '@/shared/lib/storage'
 
 // The page's reading of a comparison: every number it shows, worked out from the league already loaded. The math
 // lives in src/features/startsit/lib/startSit; this gathers each player's week (the model's points, his chance to play, his spread, his
@@ -504,24 +505,14 @@ type Saved = { players: string[]; sets: string[][] }
 
 const KEY = (league: string) => `ff:startsit:${league}`
 const load = (league: string): Saved | null => {
-  try {
-    const raw = JSON.parse(window.localStorage.getItem(KEY(league)) ?? 'null') as Partial<Saved> | null
-    if (!raw || !Array.isArray(raw.players) || !Array.isArray(raw.sets)) return null
-    return {
-      players: raw.players.filter((x): x is string => typeof x === 'string').slice(0, MAX_PICKS),
-      sets: [0, 1].map((i) => (Array.isArray(raw.sets?.[i]) ? (raw.sets![i] as unknown[]).filter((x): x is string => typeof x === 'string').slice(0, SET_SIZE) : [])),
-    }
-  } catch {
-    return null
+  const raw = readJson<Partial<Saved> | null>(KEY(league), null)
+  if (!raw || !Array.isArray(raw.players) || !Array.isArray(raw.sets)) return null
+  return {
+    players: raw.players.filter((x): x is string => typeof x === 'string').slice(0, MAX_PICKS),
+    sets: [0, 1].map((i) => (Array.isArray(raw.sets?.[i]) ? (raw.sets![i] as unknown[]).filter((x): x is string => typeof x === 'string').slice(0, SET_SIZE) : [])),
   }
 }
-const save = (league: string, s: Saved) => {
-  try {
-    window.localStorage.setItem(KEY(league), JSON.stringify(s))
-  } catch {
-    // Storage blocked: the comparison lasts this visit.
-  }
-}
+const save = (league: string, s: Saved) => void writeStored(KEY(league), JSON.stringify(s))
 
 /**
  * Who is being compared, kept per league in this browser so a comparison is there when you come back. A first visit

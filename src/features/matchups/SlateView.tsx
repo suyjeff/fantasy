@@ -47,6 +47,7 @@ import { usePlayoffs } from '@/shared/hooks/usePlayoffs'
 import { gameStakes } from '@/shared/ui/playoffs/Status'
 import { boxScore, type WeekNow } from '@/shared/hooks/useWeekNow'
 import { ManagerTag, RangeBar, dayOf, pts } from '@/shared/ui/slateBits'
+import { readStored, writeStored } from '@/shared/lib/storage'
 
 // Lineups is a page of its own on phones only; on wide screens its table sits under Your week.
 type Sub = 'week' | 'lineups' | 'matchups' | 'games' | 'managers'
@@ -201,21 +202,13 @@ const SlateView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysis:
   // Games as full cards or as a grid of tiles that open a sheet; remembered in this browser.
   const [view, setView] = useState<'list' | 'grid'>('list')
   useEffect(() => {
-    try {
-      const saved = window.localStorage.getItem('ff:slate:view')
-      // Fifteen full cards is a long scroll on a phone: tiles unless he chose otherwise.
-      if (saved === 'grid' || (saved !== 'list' && window.matchMedia('(max-width: 767px)').matches)) setView('grid')
-    } catch {
-      // Storage blocked: the list it is.
-    }
+    const saved = readStored('ff:slate:view')
+    // Fifteen full cards is a long scroll on a phone: tiles unless the list was chosen.
+    if (saved === 'grid' || (saved !== 'list' && window.matchMedia('(max-width: 767px)').matches)) setView('grid')
   }, [])
   const pickView = (v: 'list' | 'grid') => {
     setView(v)
-    try {
-      window.localStorage.setItem('ff:slate:view', v)
-    } catch {
-      // Storage blocked: the choice lasts this visit.
-    }
+    writeStored('ff:slate:view', v)
   }
   const gameByKey = useMemo(() => Object.fromEntries(slate.games.map((g) => [g.key, g])), [slate.games])
   const mine = me != null ? slate.managers[me] : null

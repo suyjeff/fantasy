@@ -26,7 +26,7 @@ import { shallow } from '@/shared/store/store'
 import { whenIdle } from '@/shared/lib/idle'
 import { LoadFailed, dynamic, fallback, retryOnce } from '@/shared/shell/lazyLoad'
 import { sharePlayoffs } from '@/shared/hooks/usePlayoffs'
-import { writeStored } from '@/shared/lib/storage'
+import { writeStored, readStored } from '@/shared/lib/storage'
 import { OUTCOME_MS, haptic } from '@/shared/lib/haptics'
 import { feedback } from '@/shared/lib/feedback'
 import { sound } from '@/shared/lib/sound'
@@ -87,13 +87,7 @@ const ViewLoading = ({ tabs = true, row = false, note }: Outline & { note?: stri
  * once the league is in; before that, as it was last time (kept across visits), so the first frame has the right shape.
  */
 const PO_LIVE_KEY = 'ff:outline:playoffs-live'
-let playoffsLive = (() => {
-  try {
-    return typeof window !== 'undefined' && window.localStorage.getItem(PO_LIVE_KEY) === '1'
-  } catch {
-    return false
-  }
-})()
+let playoffsLive = readStored(PO_LIVE_KEY) === '1'
 /** Each page's header, for its outline: tabs unless it has none, and a phone row under them where it has one. */
 const OUTLINE: Record<SectionKey, Outline> = {
   dash: { tabs: false },
@@ -188,17 +182,20 @@ const useSame = <T,>(x: T): T => {
 export type { Prefs } from '@/shared/store/prefs'
 
 const TOUR_KEY = 'ff:tour:v1'
+/** Whether the tour has never been seen. With storage blocked it counts as seen, rather than run on every visit. */
+const tourUnseen = () => {
+  try {
+    return !window.localStorage.getItem(TOUR_KEY)
+  } catch {
+    return false
+  }
+}
 /** Per league and season, the latest power-rank week whose sidebar card was put away. */
 const CARD_KEY = (league: string) => `ff:revealcard:${league}`
 const readCardWeek = (league: string | null) => {
   // -1: never put away, so even a card for the season's first week (no reveal yet, one on its way) shows.
-  if (!league) return -1
-  try {
-    const v = window.localStorage.getItem(CARD_KEY(league))
-    return v == null ? -1 : Number(v) || 0
-  } catch {
-    return -1
-  }
+  const v = league ? readStored(CARD_KEY(league)) : null
+  return v == null ? -1 : Number(v) || 0
 }
 /** Palette commands that leave an open Settings dialog where it is: appearance, reload, and Settings itself. */
 const KEEPS_SETTINGS = /^(?:(?:theme|scheme|density|settings):.+|reload|go:settings)$/
@@ -498,12 +495,7 @@ const FantasyPage = () => {
   // The tour runs on a first visit, once a league is up to point at; after that only when asked for.
   const [tour, setTour] = useState(false)
   useEffect(() => {
-    if (!appUp) return
-    try {
-      if (!window.localStorage.getItem(TOUR_KEY)) setTour(true)
-    } catch {
-      // Storage blocked: skip it rather than show it on every visit.
-    }
+    if (appUp && tourUnseen()) setTour(true)
   }, [appUp])
   // The weekly power-rank reveal. It waits while the tour has the screen, and a first visit (which gets the tour)
   // does not also get last week's reveal on top of it.
@@ -512,12 +504,7 @@ const FantasyPage = () => {
     if (tour) setToured(true)
   }, [tour])
   // The tour is about to start on this render's commit when it has never been seen: hold the reveal for it too.
-  let tourDue = false
-  try {
-    tourDue = appUp && !window.localStorage.getItem(TOUR_KEY)
-  } catch {
-    // Storage blocked: the tour never starts by itself either.
-  }
+  const tourDue = appUp && tourUnseen()
   // A shared Power Rank link: its league is selected once the visitor is through onboarding, then the week opens.
   const selectLeague = useCallback((id: string | null, season?: string | null) => setPrefs(season !== undefined ? { leagueId: id, season } : { leagueId: id }), [])
   const deepLink = useDeepLink({ onboarded: !!prefs?.onboarded, data, loading, selectLeague, leagueId: prefs?.leagueId ?? null, season: prefs?.season ?? null })

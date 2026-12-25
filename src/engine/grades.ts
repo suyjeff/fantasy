@@ -25,7 +25,7 @@ import { GRADES, gradedX, RECENTER_V1, residualOf, TARGET, type ManagerTerms } f
 import { PRICING_VERSION } from './currency'
 import { blendGlobal, blendOffset, shareGrades, SHARED_DORMANT_MIN, type SharedPrior } from '@/data/sharedGrades'
 import { ideaKey, type TradeIdea } from './trades'
-import { writeStored } from '@/shared/lib/storage'
+import { writeStored, readJson, removeStored } from '@/shared/lib/storage'
 import { logistic, logit } from '@/shared/lib/num'
 
 export type Grade = 'yes' | 'maybe' | 'no'
@@ -93,22 +93,13 @@ export { ideaKey }
 const KEY = (leagueId: string) => `ff:grades:v1:${leagueId}`
 
 export const loadGrades = (leagueId: string): Grades => {
-  try {
-    if (typeof window === 'undefined') return {}
-    const raw = JSON.parse(window.localStorage.getItem(KEY(leagueId)) ?? '{}') as Grades
-    return raw && typeof raw === 'object' ? raw : {}
-  } catch {
-    return {}
-  }
+  const raw = readJson<Grades>(KEY(leagueId), {})
+  return typeof raw === 'object' ? raw : {}
 }
 
 export const saveGrades = (leagueId: string, g: Grades) => {
-  try {
-    if (Object.keys(g).length) writeStored(KEY(leagueId), JSON.stringify(g))
-    else window.localStorage.removeItem(KEY(leagueId))
-  } catch {
-    // Private mode or full storage: the grades last for this visit.
-  }
+  if (Object.keys(g).length) writeStored(KEY(leagueId), JSON.stringify(g))
+  else removeStored((k) => k === KEY(leagueId))
   // After the local save; a no-op unless a shared-grades worker is configured.
   shareGrades(leagueId, g)
 }

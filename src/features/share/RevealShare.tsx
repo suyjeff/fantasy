@@ -6,6 +6,7 @@ import { ogText, postCard, readPalette, renderOgCard, renderRankCard, toBlob, ty
 import { deepLinkUrl } from '@/shared/hooks/useDeepLink'
 import { byKeyboard, cx } from '@/shared/ds'
 import { haptic } from '@/shared/lib/haptics'
+import { readJson, writeStored } from '@/shared/lib/storage'
 
 // Sharing the Power Rank. The Share button opens a small sheet: a preview of the card a message will unfurl to, a link
 // that opens the week in the app (asking for a fantasy name first, as any visit does), and the full ranking as a PNG.
@@ -68,27 +69,16 @@ const hash = (s: string) => {
 
 const STORED = 'ff:share:'
 const REUSE_MS = 100 * 24 * 60 * 60 * 1000
-const readStored = (key: string, base: string): string | null => {
-  try {
-    const v = JSON.parse(window.localStorage.getItem(STORED + key) ?? 'null') as { id?: string; base?: string; at?: number } | null
-    return v?.id && v.base === base && typeof v.at === 'number' && Date.now() - v.at < REUSE_MS ? v.id : null
-  } catch {
-    return null
-  }
-}
-const writeStored = (key: string, id: string, base: string) => {
-  try {
-    window.localStorage.setItem(STORED + key, JSON.stringify({ id, base, at: Date.now() }))
-  } catch {
-    // ignore
-  }
+const knownLink = (key: string, base: string): string | null => {
+  const v = readJson<{ id?: string; base?: string; at?: number } | null>(STORED + key, null)
+  return v?.id && v.base === base && typeof v.at === 'number' && Date.now() - v.at < REUSE_MS ? v.id : null
 }
 
 /** The worker's short link for a ranking: the one made before when it is still good, else the card is uploaded. */
 const uploadPreview = async (input: ShareInput, blob: Blob, key: string): Promise<string> => {
   const base = sharedUrl()
   if (!base) throw new Error('no worker')
-  const known = readStored(key, base)
+  const known = knownLink(key, base)
   if (known) return `${base}/s/${known}`
   const { title, description } = ogText(input.card)
   const meta = {
@@ -102,7 +92,7 @@ const uploadPreview = async (input: ShareInput, blob: Blob, key: string): Promis
     top: input.card.teams.slice(0, 5).map((t) => ({ rank: t.rank, name: t.name.slice(0, 60), score: t.score, move: t.move })),
   }
   const { id } = await postCard('/share', meta, blob)
-  writeStored(key, id, base)
+  writeStored(STORED + key, JSON.stringify({ id, base, at: Date.now() }))
   return `${base}/s/${id}`
 }
 

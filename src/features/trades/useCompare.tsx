@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import * as cmp from './lib/compare'
 import { MAX_COMPARE, type CompareItem, type CompareSet } from './lib/compare'
 import { dealActive, type Deal } from '@/engine/deal'
-import { writeStored } from '@/shared/lib/storage'
+import { writeStored, readStored } from '@/shared/lib/storage'
 import { useFantasy } from '@/shared/store/fantasy'
 import { AddIcon, CTL_H, CTL_SQ, cx, type ControlSize, HapticSwitch } from '@/shared/ds'
 import { feedback } from '@/shared/lib/feedback'
@@ -32,13 +32,7 @@ const Ctx = createContext<CompareApi | null>(null)
 /** The comparison, or null outside a league view. */
 export const useCompare = () => useContext(Ctx)
 
-const read = (key: string): CompareSet => {
-  try {
-    return cmp.parseCompare(window.localStorage.getItem(key))
-  } catch {
-    return []
-  }
-}
+const read = (key: string): CompareSet => cmp.parseCompare(readStored(key))
 
 export const CompareProvider = ({ children }: { children: ReactNode }) => {
   const { data } = useFantasy('data')

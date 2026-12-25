@@ -10,6 +10,7 @@
 
 import { sharedUrl } from '@/data/sharedGrades'
 import { escapeRe } from '@/shared/lib/names'
+import { readJson } from '@/shared/lib/storage'
 
 /** The report the worker stores. workers/grades mirrors this type; bump `v` on any change to it. */
 export type ErrorReport = {
@@ -53,16 +54,11 @@ export const setReportScrub = (names: (string | null | undefined)[]) => {
 /** The username and league ids the app was opened with (ff:prefs), and the loaded league's names. */
 const knownNames = (): string[] => {
   const out = [...leagueNames]
-  try {
-    const p: unknown = JSON.parse(localStorage.getItem('ff:prefs') ?? 'null')
-    if (p && typeof p === 'object') {
-      const prefs = p as Record<string, unknown>
-      for (const k of ['username', 'leagueId', 'espnLeagueId']) {
-        const v = prefs[k]
-        if ((typeof v === 'string' && v) || typeof v === 'number') out.push(String(v))
-      }
-    }
-  } catch {}
+  const prefs = readJson<Record<string, unknown>>('ff:prefs', {})
+  for (const k of ['username', 'leagueId', 'espnLeagueId']) {
+    const v = prefs[k]
+    if ((typeof v === 'string' && v) || typeof v === 'number') out.push(String(v))
+  }
   return out
 }
 
