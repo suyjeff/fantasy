@@ -142,15 +142,13 @@ const NoForecast = () => <Empty title="No forecast">Needs Sleeper projections fo
 // ---------- Widgets ----------
 
 /**
- * Teams whose lineup in Sleeper has a starter who cannot score this week (bye,
- * out, or an empty slot), with what that lineup projects as set. The forecast
- * already assumes the best lineup, so this only explains a gap with Sleeper.
+ * Teams starting someone who cannot score this week (bye, out, an empty slot), with what that lineup projects as set.
+ * The forecast assumes the best lineup, so this explains a gap with Sleeper.
  */
 const useUnsetLineups = (week: number | null) => {
   const { data, analysis } = useFantasy('data', 'analysis')
   return useMemo(() => {
     const out: Record<number, { names: string[]; asSet: number }> = {}
-    // Sleeper's projection for the week, as the lineup is set: who scores nothing, and the total as it stands.
     const pts = week != null ? (data.projectionsByWeek[week] ?? data.horizon.find((x) => x.week === week)?.pts) : null
     if (!pts) return out
     for (const m of data.matchupsByWeek[week!] ?? []) {
@@ -209,8 +207,7 @@ const Scoreboard = ({ sel, select }: WidgetProps) => {
   const weekGames = (data.schedule?.games ?? []).filter((x) => x.week === week && x.status !== 'canceled')
   const done = slateGames ? slateGames.length > 0 && slateGames.every((x) => x.final) : weekGames.length > 0 && weekGames.every((x) => gameIsFinal(x, undefined))
   const kind = !started ? 'proj' : done ? 'final' : 'live'
-  // Each side as the slate reads it (shared with every other view; each pairing read once): before kickoff, the lineup
-  // as set at Sleeper's projections, the same total as the matchup itself; once the week is on, points banked and
+  // Each side as the slate reads it: before kickoff, the lineup as set at Sleeper's projections; then points banked and
   // starters still to play. The model's own expectation stands in only when there is no slate for the week.
   const reads = new Map(next.map((g) => [g, slateWeek === week ? read(g.a, g.b) : null]))
   const sideOf = (g: G, k: 'a' | 'b') => {
@@ -393,10 +390,7 @@ const useWeekLineup = (rosterId: number | null, week: number | null) => {
   }, [rosterId, week, data, analysis])
 }
 
-/**
- * Your matchup: the same head-to-head as the Matchups page, denser. Once the week is on, Sleeper's lineups as set with
- * banked points and live odds; before, next week's best lineups from the adjusted projections.
- */
+/** Your matchup: the same head-to-head as the Matchups page, denser. */
 const Matchup = ({ select }: WidgetProps) => {
   const { models, analysis, data, openMatchup } = useFantasy('models', 'analysis', 'data', 'openMatchup')
   const f = models.forecast
@@ -440,8 +434,7 @@ const Matchup = ({ select }: WidgetProps) => {
       return { slot: s.slot, a: s.id, b: them?.id ?? null, sa: s.id ? proj(s.pts) : null, sb: them?.id ? proj(them.pts) : null, edge: s.pts - (them?.pts ?? 0) }
     }),
   }
-  // The slate whenever it covers the week: lineups as set at Sleeper's projections, and odds on those, the same
-  // numbers as Gameday and the Matchups page. The forecast (the model's expectation) only when it does not.
+  // The slate whenever it covers the week: the same numbers as Gameday and the Matchups page.
   const m = now ?? forecast
   // A slot nobody holds shows the best pickup for it, before the week is set.
   const empty = (i: number, k: 'a' | 'b') => {

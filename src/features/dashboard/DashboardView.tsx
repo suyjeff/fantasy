@@ -105,11 +105,7 @@ const ChannelMark = ({ ch }: { ch: number }) => (
   </span>
 )
 
-/**
- * How the board lays widgets out at this width, and so which of a widget's settings do anything: `stack` (phones) is
- * one column at each widget's natural height, so only the order counts; `halves` (md to xl) is two columns, a widget
- * half or full width by its span, on the row grid; `grid` (xl) is the 12-column grid, span for span.
- */
+/** The board's layout at this width: one column at natural heights (phones), two columns (md), or the 12-column grid (xl). */
 type Tier = 'stack' | 'halves' | 'grid'
 /** The settings a widget's menu offers at a tier: only those that change the board there. */
 const menuControls = (tier: Tier) => ({
@@ -218,10 +214,7 @@ const Menu = ({ widget, tier, onChange, onRemove, onMove, canMove, close }: { wi
   )
 }
 
-/**
- * The board's controls in one menu (Add widget, Edit layout on a wide screen, Reset layout): a top-bar cell on a phone,
- * a small button in the title row on a wide screen. Escape or a press outside closes it and focus goes back.
- */
+/** The board's controls in one menu: a top-bar cell on a phone, a small button in the title row on a wide screen. */
 const LayoutMenu = ({ phone, editing, isDefault, onAdd, onEdit, onReset }: { phone: boolean; editing: boolean; isDefault: boolean; onAdd: (k: WidgetKind) => void; onEdit: () => void; onReset: () => void }) => {
   const [open, setOpen] = useState<'menu' | 'catalog' | null>(null)
   const root = useRef<HTMLDivElement>(null)
@@ -390,9 +383,8 @@ const PlayoffTop = () => {
 let whole = false
 
 /**
- * How many widgets the first draw of a visit fills in: those that reach the foot of the screen. The rest get their
- * frames, and are filled in just after it is painted (all of them are, on any later draw, and when the browser may be
- * about to scroll back down the page).
+ * Which widgets the first draw of a visit fills in: those on the first screen. The rest get their frames and are filled
+ * just after it paints, unless the browser may be about to scroll back down the page.
  */
 const useFilled = (grid: React.RefObject<HTMLElement | null>, layout: Widget[], tops: (w: Widget) => number) => {
   const [first, setFirst] = useState(() => {
@@ -414,12 +406,10 @@ const useFilled = (grid: React.RefObject<HTMLElement | null>, layout: Widget[], 
 }
 
 const DashboardView = () => {
-  // The saved board from the first render (the page only draws once prefs are read, on the client), so the default
-  // board is never mounted first and then swapped out.
   const [layout, setLayout] = useState<Widget[]>(loadLayout)
   const poSet = usePlayoffs().set
-  // Past the trade deadline the trade-ideas widget is a one-line notice: it takes two rows of the board, whatever size
-  // it was given, so the widgets after it close up (the saved size comes back with trades, and while editing).
+  // Past the trade deadline the trade-ideas widget is a one-line notice, two rows high; its saved size comes back with
+  // trades, and while editing.
   const { data } = useFantasy('data')
   const tradesClosed = useMemo(() => tradeWindow(data).closed, [data])
   // Whether the board has been saved since mount (the first save is skipped when storage already holds it).
@@ -429,8 +419,7 @@ const DashboardView = () => {
   const [resizing, setResizing] = useState<string | null>(null)
   const [editing, setEditing] = useState(false)
   const notice = (w: Widget) => w.kind === 'trades' && tradesClosed && !editing
-  // The widget sized by hand, which keeps its size while the others make room: for as long as the board is the one it was
-  // sized on (`of`), so a reset, an undo or a reorder lets it go.
+  // The widget sized by hand keeps its size while the others make room, until the board it was sized on (`of`) changes.
   const [hold, setHold] = useState<{ id: string; of: Widget[] } | null>(() => {
     const id = readStored(HELD)
     return id ? { id, of: layout } : null
@@ -448,12 +437,10 @@ const DashboardView = () => {
   }, [phone, layout, held, resizing, tradesClosed, editing]) // eslint-disable-line react-hooks/exhaustive-deps -- asksOf reads only tradesClosed and editing, both listed
   // Where each widget starts, in rows: on a phone, below what the ones before it asked for.
   const filled = useFilled(grid, layout, (w) => (slots ? Math.min(slots.grid.get(w.id)!.y, slots.halves.get(w.id)!.y) : layout.slice(0, layout.indexOf(w)).reduce((y, x) => y + (notice(x) ? 2 : x.h), 0)))
-  // The way back from Reset or a removed widget: the board before it, kept until the board changes again.
-  // `label` names the Undo button ("Undo removing My matchup"); `back` is where focus returns once undone: the
-  // restored widget's ×, or Reset.
+  // The way back from Reset or a removed widget, kept until the board changes again. `back` is where focus returns.
   const [undo, setUndo] = useState<{ note: string; label: string; prev: Widget[]; after: Widget[]; back: string } | null>(null)
   const undoButton = useRef<HTMLButtonElement>(null)
-  // What the live region says. It is always in the page and only its text changes, so screen readers announce it.
+  // The live region is always in the page and only its text changes, so screen readers announce it.
   const [said, setSaid] = useState('')
   const say = (text: string) => setSaid((was) => (was === text ? `${text}\u00a0` : text))
   // Focus that waits for the board to commit: set with the layout it belongs to, applied after that render.
@@ -621,9 +608,8 @@ const DashboardView = () => {
     el.addEventListener('pointerup', onUp)
     el.addEventListener('pointercancel', onUp)
   }
-  // A drop re-flows the grid; each widget that moved slides from where it was drawn to its new slot (on-screen
-  // movement: the travel timing on the in-out curve), so the eye can follow what went where. Drawn positions are read
-  // before the change, so a drop made while the last one is still sliding picks up from mid-slide.
+  // On a drop, each widget that moved slides to its new slot. Drawn positions are read before the change, so a drop made
+  // while the last one is still sliding picks up from mid-slide.
   const flip = useRef<Map<string, DOMRect> | null>(null)
   const slides = useRef<Animation[]>([])
   const widgets = () => Array.from(grid.current?.querySelectorAll<HTMLElement>(':scope > [data-widget]') ?? [])
