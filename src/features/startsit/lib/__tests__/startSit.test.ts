@@ -398,7 +398,7 @@ describe('a defense in the prose', () => {
     const sims = simulate([O('def', 9, { pos: 'DEF' }), O('wr', 8)], 4000)
     const v = { pick: 'def', next: 'wr', pBeat: 0.47, dMean: 1, dWin: null, strength: 'toss-up' as const, close: true, basis: 'points' as const, lean: null }
     const s = summarize(sims.def, { boom: 15, bust: 4 })
-    expect(whyClose(v, { def: s, wr: s }, (k) => k.toUpperCase(), () => null, (k) => pronouns(k === 'def' ? 'DEF' : 'WR'))).toBe('DEF projects 1.0 more, but WR outscores it in 53% of simulated weeks: DEF’s average leans on its big games.')
+    expect(whyClose(v, { def: s, wr: s }, (k) => k.toUpperCase(), () => null, (k) => pronouns(k === 'def' ? 'DEF' : 'WR'))).toBe('DEF projects more, but WR wins more weeks: DEF’s average leans on its big games.')
   })
   it('names wind and snow against a passer outdoors, for the side indoors', () => {
     const s = scenarios([
