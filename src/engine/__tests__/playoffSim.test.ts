@@ -91,4 +91,10 @@ describe('stories', () => {
       for (const x of st) for (const p of x.parts) if (typeof p !== 'string') expect(teams).toContain(p.team)
     }
   })
+
+  it('counts a tie in the record it tells', () => {
+    const tied = { ...base, record: { ...base.record, 5: { wins: 1, losses: 3, ties: 1, pf: 950 } } }
+    const you = seasonStories(simulateOnce(tied, 1), 5, 5).find((x) => x.kind === 'you')!
+    expect(you.parts[0]).toMatch(/ \d-\d-1[ ,]/)
+  })
 })

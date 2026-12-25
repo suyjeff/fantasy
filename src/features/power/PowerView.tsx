@@ -176,7 +176,7 @@ const PowerView = ({
       label: 'W-L',
       align: 'right',
       sort: (r) => seasonById[r.rosterId].wins + seasonById[r.rosterId].ties / 2,
-      render: (r) => `${seasonById[r.rosterId].wins}-${seasonById[r.rosterId].losses}`,
+      render: (r) => recordText(seasonById[r.rosterId]),
     },
     ...(set
       ? ([
@@ -213,7 +213,7 @@ const PowerView = ({
       sort: (r) => (models.eloRated[r.rosterId] ?? 1500) - (models.elo.final[r.rosterId] ?? 1500),
       render: (r) => <Num value={(models.eloRated[r.rosterId] ?? 1500) - (models.elo.final[r.rosterId] ?? 1500)} signed digits={0} />,
     },
-    { key: 'record', label: 'W-L', align: 'right', render: (r) => `${seasonById[r.rosterId].wins}-${seasonById[r.rosterId].losses}` },
+    { key: 'record', label: 'W-L', align: 'right', render: (r) => recordText(seasonById[r.rosterId]) },
     { key: 'pf', label: 'PF/G', align: 'right', render: (r) => fmt(seasonById[r.rosterId].ppg) },
   ]
   const order = rankModel === 'forecast' ? forecastOrder : rankModel === 'elo' ? eloOrder : analysis.power.map((p) => p.rosterId)
@@ -251,10 +251,7 @@ const PowerView = ({
       label: 'W-L',
       align: 'right',
       sort: (r) => seasonById[r.rosterId].wins + seasonById[r.rosterId].ties / 2,
-      render: (r) => {
-        const s = seasonById[r.rosterId]
-        return s.games ? recordText(s) : '–'
-      },
+      render: (r) => (seasonById[r.rosterId].games ? recordText(seasonById[r.rosterId]) : '–'),
     },
     { key: 'allplay', label: 'All-play', align: 'right', title: 'Win rate if you played every team every week', sort: (r) => seasonById[r.rosterId].allPlayPct, render: (r) => (seasonById[r.rosterId].games ? pct(seasonById[r.rosterId].allPlayPct) : '–') },
     {
@@ -492,10 +489,7 @@ const PowerView = ({
                   key: 'wl',
                   label: 'W-L',
                   align: 'right',
-                  render: (r) => {
-                    const s = seasonById[r.rosterId]
-                    return recordText(s)
-                  },
+                  render: (r) => recordText(seasonById[r.rosterId]),
                 },
                 { key: 'pf', label: 'PF', align: 'right', render: (r) => fmt(seasonById[r.rosterId].pf, 1) },
                 ...(set

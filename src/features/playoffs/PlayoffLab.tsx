@@ -4,7 +4,7 @@ import React from 'react'
 import type { BracketGame, Story, Trace } from '@/engine/playoffSim'
 import { useFantasy } from '@/shared/store/fantasy'
 import TeamName from '@/shared/ui/TeamName'
-import { Avatar, cx, fmt } from '@/shared/ds'
+import { Avatar, cx, fmt, recordText } from '@/shared/ds'
 
 
 import type { Chaos } from './lib/playoffPicks'
@@ -193,7 +193,7 @@ export const Headline = ({ t, run, tally }: { t: Trace; run: number; tally: { n:
         <span className="leading-tight">
           <span className="ff-label block">You</span>
           <span className="num text-13 text-ff-text">
-            {mine.wins}-{mine.losses} · seed {mine.seed}
+            {recordText(mine)} · seed {mine.seed}
             <span className={cx('ms-1.5 font-sans text-12', mine.seed <= t.nPlayoff ? 'text-ff-pos' : 'text-ff-neg')}>{mine.seed <= t.nPlayoff ? 'in' : 'out'}</span>
           </span>
         </span>
@@ -228,8 +228,8 @@ export const Standings = ({ t }: { t: Trace }) => {
             <span className={cx('flex min-w-0 flex-1', r.rosterId === analysis.myRosterId && 'font-medium', r.seed > t.nPlayoff && '[&_.truncate]:text-ff-muted')}>
               <TeamName id={r.rosterId} size={16} />
             </span>
-            <span className="num w-10 text-end text-ff-text">
-              {r.wins}-{r.losses}
+            <span className="num min-w-10 text-end text-ff-text">
+              {recordText(r)}
             </span>
             <span className="num hidden w-10 whitespace-nowrap text-end text-10.5 text-ff-muted sm:inline" title={`Went ${gained}-${played - gained} in the simulated weeks`}>
               {played ? `${gained}-${played - gained}` : ''}
