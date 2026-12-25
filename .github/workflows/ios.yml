@@ -1,0 +1,136 @@
+name: iPhone app
+
+# Builds the app in ios/ on a Mac with Xcode 27, runs its tests in the simulator, and publishes what they saw: every
+# picture the tests keep, and the build's log, on the branch ios-results/<pull request>. A cloud session has no Mac and
+# can't download artifacts, but it can fetch a branch. The repo is public, so only the anonymized league goes through here.
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, closed]
+    paths: ['ios/**', '.github/workflows/ios.yml']
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  simulator:
+    if: github.event.action != 'closed'
+    runs-on: xcode-27
+    timeout-minutes: 35
+    # The runner's default is 27.1, where the tests crashed once, hung once and passed once, slowly. On 27.2 they take two minutes.
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v4
+
+      # The newest plain iPhone the machine already has, on the newest iOS this Xcode was made for. The folding iPhone has an
+      # iOS of its own, with no other iPhone in it, and there the test runner crashed as it started.
+      - name: Choose an iPhone
+        run: |
+          xcodebuild -version > versions.txt
+          SDK=$(xcrun --sdk iphonesimulator --show-sdk-version) python3 - <<'PY'
+          import json, os, re, subprocess
+          have = json.loads(subprocess.run(["xcrun", "simctl", "list", "--json"], check=True, capture_output=True, text=True).stdout)
+          num = lambda v: tuple(map(int, v.split(".")))[:2]
+          sdk = num(os.environ["SDK"])
+          phones = [(num(r["version"]) <= sdk, num(r["version"]), int(d["name"].split()[1]), d["udid"])
+                    for r in have["runtimes"] if r["isAvailable"] and r["name"].startswith("iOS")
+                    for d in have["devices"].get(r["identifier"], []) if d["isAvailable"] and re.fullmatch(r"iPhone \d+", d["name"])]
+          _, ios, model, udid = max(phones)
+          with open("versions.txt", "a") as f:
+              print(f"iPhone {model}, iOS {ios[0]}.{ios[1]}", file=f)
+          with open(os.environ["GITHUB_ENV"], "a") as f:
+              print(f"SIMULATOR={udid}", file=f)
+          PY
+
+      - name: Wait for it to start
+        timeout-minutes: 6
+        run: xcrun simctl bootstatus "$SIMULATOR" -b
+
+      - name: Build
+        timeout-minutes: 12
+        run: |
+          set -o pipefail
+          xcodebuild build-for-testing -project ios/CeeEmCee.xcodeproj -scheme CeeEmCee -destination "id=$SIMULATOR" \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO 2>&1 | tee build.log | tail -20
+
+      # Without diagnostics: gathering them can hang for ten minutes.
+      - name: Test
+        timeout-minutes: 10
+        run: |
+          set -o pipefail
+          xcodebuild test-without-building -project ios/CeeEmCee.xcodeproj -scheme CeeEmCee -destination "id=$SIMULATOR" \
+            -derivedDataPath build -resultBundlePath result.xcresult -collect-test-diagnostics never 2>&1 | tee test.log | tail -60
+
+      - name: Collect what the tests saw
+        if: always()
+        timeout-minutes: 3
+        run: |
+          mkdir -p results
+          cat versions.txt
+          cp versions.txt results/
+          # What matters first, then the ends of both logs.
+          touch build.log test.log
+          { grep -hE 'error:|warning:|Test Case|\*\* |encountered' build.log test.log; echo; tail -100 build.log; echo; tail -200 test.log; } > results/build.txt || true
+          # A test runner that crashed leaves its reason here.
+          for f in ~/Library/Logs/DiagnosticReports/*UITests*.ips; do [ -f "$f" ] && head -c 20000 "$f" > results/crash.txt; done
+          [ -d result.xcresult ] || exit 0
+          xcrun xcresulttool export attachments --path result.xcresult --output-path attachments
+          python3 - <<'PY'
+          import json, re, shutil
+          for test in json.load(open("attachments/manifest.json")):
+              for a in test["attachments"]:
+                  # "week-light_0_<uuid>.png" is the name the test gave, then Xcode's own.
+                  name = re.sub(r"_\d+_[0-9A-F-]{36}(?=\.)", "", a["suggestedHumanReadableName"])
+                  if name.endswith(".png"): shutil.copy("attachments/" + a["exportedFileName"], "results/" + name)
+          PY
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ios-results
+          path: results
+          retention-days: 7
+
+  publish:
+    needs: simulator
+    if: always() && needs.simulator.result != 'skipped' && needs.simulator.result != 'cancelled' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: ios-results
+          path: results
+      - name: Put them on the results branch, over the last run's
+        env:
+          TOKEN: ${{ github.token }}
+          BRANCH: ios-results/pr-${{ github.event.pull_request.number }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+          RESULT: ${{ needs.simulator.result }}
+        run: |
+          cd results
+          echo "$RESULT at $HEAD" > result.txt
+          git init -q -b results
+          git add -A
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -qm "$RESULT at $HEAD"
+          git push -qf "https://x-access-token:$TOKEN@github.com/$GITHUB_REPOSITORY" "results:refs/heads/$BRANCH"
+
+  clean:
+    if: github.event.action == 'closed'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Delete the results branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ios-results/pr-${{ github.event.pull_request.number }}
+        run: gh api -X DELETE "repos/$GITHUB_REPOSITORY/git/refs/heads/$BRANCH" || true
