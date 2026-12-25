@@ -178,7 +178,7 @@ const cardIssues = (audit: TextBox[], format: CardFormat) => {
   return out
 }
 
-const isStrip = (t: string) => t.startsWith('strip') || t.includes('+strip')
+const isStrip = (t: string) => t.includes('+strip')
 
 /** What the card should say and does not: a side's head, a player (unless counted in a "+N"), a figure, the note. */
 const missing = (card: TradeCard, texts: string[], hidden: string[]) => {
@@ -235,10 +235,9 @@ describe('the layout it chooses', () => {
     }
   })
 
-  it('sets two sides one above the other on the square, and as panels or columns, never a ledger, on the wide card', () => {
+  it('sets two sides one above the other, never a ledger', () => {
     const card = makeCard('one', 'short', 'one', false)
-    expect(draw(card, 'og').trace.find((t) => t.startsWith('sides'))).toMatch(/^sides (cols|stack)/)
-    expect(draw(card, 'square').trace.find((t) => t.startsWith('sides'))).toMatch(/^sides stack/)
+    for (const f of ['square', 'og'] as const) expect(draw(card, f).trace.find((t) => t.startsWith('sides'))).toMatch(/^sides stack/)
   })
   it('never sets three or four teams in narrow columns: rows per team instead', () => {
     for (const shape of ['three', 'four'])

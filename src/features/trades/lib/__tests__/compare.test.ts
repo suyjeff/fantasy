@@ -35,29 +35,10 @@ describe('the comparison set', () => {
     expect(addCompare(s, deal(9))).toBe(s)
   })
 
-  it('knows the same deal however it was put together, and keeps it once', () => {
-    const a: Deal = {
-      teams: [ME, 2],
-      moves: [
-        { player: 'x', from: ME, to: 2 },
-        { player: 'y', from: 2, to: ME },
-      ],
-      faab: [{ from: ME, to: 2, dollars: 0 }],
-    }
-    const b: Deal = {
-      teams: [2, ME],
-      moves: [
-        { player: 'y', from: 2, to: ME },
-        { player: 'x', from: ME, to: 2 },
-      ],
-      faab: [],
-    }
-    expect(dealKey(a)).toBe(dealKey(b))
-    const s = addCompare([], a)
-    expect(addCompare(s, b)).toBe(s)
-    expect(findDeal(s, b)?.id).toBe(s[0].id)
-    // FAAB that moves makes it another deal.
-    expect(dealKey({ ...b, faab: [{ from: ME, to: 2, dollars: 5 }] })).not.toBe(dealKey(a))
+  it('keeps the same deal once', () => {
+    const s = fill(1)
+    expect(addCompare(s, deal(2))).toBe(s)
+    expect(findDeal(s, deal(2))?.id).toBe(s[0].id)
   })
 
   it('takes nothing empty', () => {

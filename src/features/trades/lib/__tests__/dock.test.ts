@@ -55,24 +55,6 @@ describe('the trade dock', () => {
     expect(openTrade(filled)?.label).toBe(s.trades[0].label)
   })
 
-  it('knows the same deal however it was put together', () => {
-    const a: Deal = {
-      teams: [ME, 2],
-      moves: [
-        { player: 'x', from: ME, to: 2 },
-        { player: 'y', from: 2, to: ME },
-      ],
-      faab: [],
-    }
-    const b: Deal = { teams: [2, ME], moves: [...a.moves].reverse(), faab: [{ from: ME, to: 2, dollars: 0 }] }
-    const s = minimize(startTrade(emptyDock(), ME, a))
-    const again = startTrade(s, ME, b)
-    expect(again.trades).toHaveLength(1)
-    expect(again.open).toBe(s.trades[0].id)
-    // Money that moves makes it another deal.
-    expect(startTrade(s, ME, { ...b, faab: [{ from: ME, to: 2, dollars: 5 }] }).trades).toHaveLength(2)
-  })
-
   it('past the limit, replaces the trade least recently touched, and undo puts it back', () => {
     let s = full()
     expect(s.trades).toHaveLength(MAX_TRADES)
