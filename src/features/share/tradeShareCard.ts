@@ -1,6 +1,6 @@
 import { graphemes, nameVariants, playerNameVariants, subVariants, type CardSide, type CardStat, type TradeCard } from '@/engine/tradeShare'
 import type { TrimmedPlayer } from '@/data/types'
-import { loadImage, rgb, type Palette } from './shareCards'
+import { cardFonts, loadImage, rgb, type Palette } from './shareCards'
 import { playerImage } from '@/shared/ds'
 import { contrast, mix, triplet } from '@/shared/lib/themes'
 
@@ -66,17 +66,11 @@ export const loadPictures = (srcs: string[]) =>
 /** Whether every picture is already here, so a draw now is the finished card. */
 export const picturesReady = (srcs: string[]) => srcs.every((s) => pictures.has(s))
 
-let fontsReady: Promise<void> | null = null
-/** The card's faces and cuts, asked for once (they load on first use), then whatever the page has. */
+let fontsReady: Promise<unknown> | null = null
+/** The card's faces and cuts, asked for once. */
 export const loadCardFonts = () => {
-  if (!fontsReady) {
-    const sample = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 +−–·→↔$/.,:’“”…'
-    fontsReady = Promise.all([...['400', '500'].map((w) => document.fonts.load(`${w} 40px "IBM Plex Sans"`, sample)), ...['400', '500'].map((w) => document.fonts.load(`${w} 40px "Chivo Mono"`, sample))])
-      .then(() => document.fonts.ready)
-      .then(() => undefined)
-      .catch(() => undefined)
-  }
-  return fontsReady
+  const sample = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 +−–·→↔$/.,:’“”…'
+  return (fontsReady ??= cardFonts(['400', '500'], sample, ['400', '500'], sample))
 }
 
 // ---- The scale ----
