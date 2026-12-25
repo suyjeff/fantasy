@@ -1,11 +1,10 @@
-import React, { type CSSProperties } from 'react'
-import { cx } from '@/shared/ds'
+import React from 'react'
+import { cx, delay as d } from '@/shared/ds'
 
 // Line art for the power-rank reveal, drawn like the tour's diagrams: hairline strokes on a construction grid, square
 // nodes at the points that matter, small mono labels. Each stroke traces itself in (stroke-dashoffset over a
 // pathLength of 1) after its own --d. Styles live in fantasy.css (.ff-rv-art and the tour's .ff-dg).
 
-const d = (ms: number) => ({ '--d': `${ms}ms` }) as CSSProperties
 
 /** One stroke that draws itself in. */
 const Ln = ({ p, at, tone = 'ink', w }: { p: string; at: number; tone?: 'ink' | 'hot' | 'cons' | 'gold' | 'mute'; w?: number }) => (

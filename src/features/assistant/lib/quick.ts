@@ -10,6 +10,7 @@ import { matchupOf, standingOf, standingRows, recordOf, weekPts } from './tools'
 import type { AsgmAction, AsgmCard, AsgmContext } from './types'
 import { ordinal } from '@/shared/lib/format'
 import { odds, simOdds } from '@/shared/ds/format'
+import { escapeRe, possessive } from '@/shared/lib/names'
 
 export type Quick = { kind: string; label: string; text: string; cards: AsgmCard[]; actions: AsgmAction[] }
 
@@ -29,8 +30,6 @@ const POS_WORD: [RegExp, string][] = [
 const posIn = (text: string) => POS_WORD.find(([re]) => re.test(text))?.[1] ?? null
 
 const you = (lg: AsgmLeague, rid: number) => rid === lg.myRosterId
-/** "Pocket Passers'" and "Gridiron Gang's". */
-const poss = (name: string) => (/s$/i.test(name) ? `${name}'` : `${name}'s`)
 const theirs = (lg: AsgmLeague, rid: number) => (you(lg, rid) ? 'your' : 'their')
 const nfl = (lg: AsgmLeague, id: string) => `${lg.data.players[id]?.pos ?? '?'}, ${lg.data.players[id]?.team ?? 'no NFL team'}`
 const hasWeekData = (lg: AsgmLeague, week: number) => lg.data.horizon.length > 0 && Object.values(lg.analysis.teamById).some((t) => t.players.some((id) => weekPts(lg, week)(id) > 0))
@@ -83,7 +82,7 @@ const record = (lg: AsgmLeague, rid: number): Quick => {
   const lines = [`${who} ${recordOf(lg, rid)}, ${ordinal(standingOf(lg, rid))} of ${n}${s ? ` (PF ${r1(s.pf)}, PA ${r1(s.pa)})` : ''}.`]
   const more = [p ? `Power #${p.rank}` : '', sim ? `playoffs ${simOdds(sim, 'playoffs')}, title ${simOdds(sim, 'title')}` : '', s?.streak ? `streak ${s.streak}` : ''].filter(Boolean)
   if (more.length) lines.push(`${more.join('; ')}.`)
-  return { kind: 'record', label: `Reading ${you(lg, rid) ? 'your' : poss(teamName(lg, rid))} record`, text: lines.join(' '), cards: [], actions: [{ kind: 'openTeam', rosterId: rid, label: `Open ${teamName(lg, rid)}` }] }
+  return { kind: 'record', label: `Reading ${you(lg, rid) ? 'your' : possessive(teamName(lg, rid))} record`, text: lines.join(' '), cards: [], actions: [{ kind: 'openTeam', rosterId: rid, label: `Open ${teamName(lg, rid)}` }] }
 }
 
 const standings = (lg: AsgmLeague): Quick => {
@@ -103,7 +102,7 @@ const opponent = (lg: AsgmLeague, rid: number, week: number): Quick | null => {
   const b = teamName(lg, m.opp)
   const lead = you(lg, rid) ? `You play ${b} in week ${week}.` : `${a} plays ${b}${you(lg, m.opp) ? ' (you)' : ''} in week ${week}.`
   const nums = `Best lineups project ${r1(m.A.total)} to ${r1(m.B.total)}; ${you(lg, rid) ? 'you win' : `${a} wins`} ${odds(m.pWin)}.`
-  return { kind: 'opponent', label: `Previewing ${you(lg, rid) ? 'your' : poss(a)} week ${week} matchup`, text: `${lead} ${nums}`, cards: [], actions: [{ kind: 'openTeam', rosterId: m.opp, label: `Open ${b}` }] }
+  return { kind: 'opponent', label: `Previewing ${you(lg, rid) ? 'your' : possessive(a)} week ${week} matchup`, text: `${lead} ${nums}`, cards: [], actions: [{ kind: 'openTeam', rosterId: m.opp, label: `Open ${b}` }] }
 }
 
 const projection = (lg: AsgmLeague, id: string, week: number): Quick | null => {
@@ -119,7 +118,7 @@ const projection = (lg: AsgmLeague, id: string, week: number): Quick | null => {
   if (m !== 'BYE' && p > 0) lines.push(`Range ${r1(low)}–${r1(high)} (a 20th to 80th percentile game).`)
   if (ros != null) lines.push(`Rest of season: ${r1(ros)} pts/wk.`)
   if (st) lines.push(`Status: ${st}.`)
-  return { kind: 'projection', label: `Reading ${poss(name)} week ${week} projection`, text: lines.join(' '), cards: [{ kind: 'players', title: `Week ${week}`, rows: [{ id, value: `${r1(p)} proj`, note: m || undefined }] }], actions: [{ kind: 'openPlayer', id, label: `Open ${name}` }] }
+  return { kind: 'projection', label: `Reading ${possessive(name)} week ${week} projection`, text: lines.join(' '), cards: [{ kind: 'players', title: `Week ${week}`, rows: [{ id, value: `${r1(p)} proj`, note: m || undefined }] }], actions: [{ kind: 'openPlayer', id, label: `Open ${name}` }] }
 }
 
 const slotLabel = (s: string) => s.replace('SUPER_FLEX', 'SF')
@@ -147,12 +146,12 @@ const lineup = (lg: AsgmLeague, rid: number, week: number, pos: string | null): 
     // Who the app would start there instead, when that differs: a fact about their lineup, not advice to them.
     const better = team.players.filter((id) => bestIds.has(id) && !set.includes(id) && lg.data.players[id]?.pos === pos)
     const extra = better.length ? ` Their best lineup would start ${better.map(line).join(', ')} instead.` : ''
-    return { kind: 'lineup', label: `Reading ${poss(name)} week ${week} lineup`, text: `${lead}${extra}`, cards: [{ kind: 'players', title: `${name} ${pos}`, rows: ids.map((id) => ({ id, value: `${r1(pts(id))} proj` })) }], actions: [{ kind: 'openTeam', rosterId: rid, label: `Open ${name}` }] }
+    return { kind: 'lineup', label: `Reading ${possessive(name)} week ${week} lineup`, text: `${lead}${extra}`, cards: [{ kind: 'players', title: `${name} ${pos}`, rows: ids.map((id) => ({ id, value: `${r1(pts(id))} proj` })) }], actions: [{ kind: 'openTeam', rosterId: rid, label: `Open ${name}` }] }
   }
   const rows = set.map((id, i) => `${slotLabel(slots[i]?.name ?? '?')} ${id ? line(id) : 'EMPTY'}`)
   const gap = best.total - setTotal
-  const text = `${poss(name)} week ${week} lineup as set, ${r1(setTotal)} projected:\n${rows.join('\n')}${gap >= 0.5 ? `\nTheir best lineup would project ${r1(best.total)} (+${r1(gap)}).` : ''}`
-  return { kind: 'lineup', label: `Reading ${poss(name)} week ${week} lineup`, text, cards: [{ kind: 'players', title: `${name} week ${week}`, rows: set.filter((x): x is string => !!x).slice(0, 10).map((id) => ({ id, value: `${r1(pts(id))} proj` })) }], actions: [{ kind: 'openTeam', rosterId: rid, label: `Open ${name}` }] }
+  const text = `${possessive(name)} week ${week} lineup as set, ${r1(setTotal)} projected:\n${rows.join('\n')}${gap >= 0.5 ? `\nTheir best lineup would project ${r1(best.total)} (+${r1(gap)}).` : ''}`
+  return { kind: 'lineup', label: `Reading ${possessive(name)} week ${week} lineup`, text, cards: [{ kind: 'players', title: `${name} week ${week}`, rows: set.filter((x): x is string => !!x).slice(0, 10).map((id) => ({ id, value: `${r1(pts(id))} proj` })) }], actions: [{ kind: 'openTeam', rosterId: rid, label: `Open ${name}` }] }
 }
 
 const roster = (lg: AsgmLeague, rid: number, pos: string | null): Quick => {
@@ -167,17 +166,16 @@ const roster = (lg: AsgmLeague, rid: number, pos: string | null): Quick => {
     if (p && (!pos || pos === 'FLEX' || p.pos === pos)) (by[p.pos] ??= []).push(id)
   }
   const lines = order.filter((p) => by[p]?.length).map((p) => `${p}: ${by[p].sort((a, b) => ros(b) - ros(a)).map((id) => `${starters.has(id) ? '*' : ''}${nameOf(lg, id)} ${r1(ros(id))}${lg.data.players[id].injury ? ` (${lg.data.players[id].injury})` : ''}`).join(', ')}`)
-  const head = `${you(lg, rid) ? 'Your' : poss(name)} roster${pos && pos !== 'FLEX' ? ` at ${pos}` : ''} (pts/wk rest of season; * = in ${theirs(lg, rid)} set lineup):`
-  return { kind: 'roster', label: `Reading ${you(lg, rid) ? 'your' : poss(name)} roster`, text: `${head}\n${lines.join('\n') || 'Nobody there.'}`, cards: [], actions: [{ kind: 'openTeam', rosterId: rid, label: `Open ${name}` }] }
+  const head = `${you(lg, rid) ? 'Your' : possessive(name)} roster${pos && pos !== 'FLEX' ? ` at ${pos}` : ''} (pts/wk rest of season; * = in ${theirs(lg, rid)} set lineup):`
+  return { kind: 'roster', label: `Reading ${you(lg, rid) ? 'your' : possessive(name)} roster`, text: `${head}\n${lines.join('\n') || 'Nobody there.'}`, cards: [], actions: [{ kind: 'openTeam', rosterId: rid, label: `Open ${name}` }] }
 }
 
-const esc = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 /** The question with every team and manager name taken out, as whole words only: a manager "sho" never eats "should". */
 export const withoutTeams = (lg: AsgmLeague, text: string) => {
   let out = text
   for (const t of lg.analysis.teams)
     for (const n of [t.name, t.owner].filter((x) => x && x.trim().length >= 3)) {
-      const body = esc(n.trim()).replace(/\s*&\s*/g, '\\s*(?:&|and)\\s*')
+      const body = escapeRe(n.trim()).replace(/\s*&\s*/g, '\\s*(?:&|and)\\s*')
       out = out.replace(new RegExp(`(?<![A-Za-z0-9])${body}(?![A-Za-z0-9])`, 'gi'), ' TEAM ')
     }
   return out

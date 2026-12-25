@@ -18,6 +18,7 @@ import type { Models } from './models'
 import { makeHorizonEval } from './trades'
 import type { LeagueData } from '@/data/useLeagueData'
 import { fmtSigned, recordText } from '@/shared/lib/format'
+import { lastName } from '@/shared/lib/names'
 
 export type ScoutFact = {
   key: string
@@ -40,13 +41,6 @@ export type Scouting = { strengths: ScoutFact[]; weaknesses: ScoutFact[]; summar
 const MIN = { slot: 0.75, efficiency: 1, injury: 1.5, luck: 0.6 }
 /** A win is worth roughly this many points a week over a season, for ranking luck beside points. */
 const PTS_PER_WIN = 4
-
-/** The surname, skipping a generational suffix: Marvin Harrison Jr. → Harrison. */
-export const surname = (full: string) => {
-  const parts = full.split(' ').filter(Boolean)
-  while (parts.length > 1 && /^(jr|sr|ii|iii|iv|v)\.?$/i.test(parts[parts.length - 1])) parts.pop()
-  return parts[parts.length - 1] ?? full
-}
 
 /**
  * Points a week a lineup gains or loses from what the adjusted horizon prices
@@ -74,7 +68,7 @@ const GROUP: Record<string, string> = { SUPER_FLEX: 'Superflex', FLEX: 'Flex', R
 export const scoutTeam = (data: LeagueData, analysis: Analysis, models: Models, rosterId: number): Scouting => {
   const facts: ScoutFact[] = []
   const players = data.players
-  const name = (id: string | null) => (id ? (players[id] ? surname(players[id].name) : id) : 'waiver fill')
+  const name = (id: string | null) => (id ? (players[id] ? lastName(players[id].name) : id) : 'waiver fill')
 
   // Position groups, from the lineup ahead.
   const need = analysis.needs[rosterId]

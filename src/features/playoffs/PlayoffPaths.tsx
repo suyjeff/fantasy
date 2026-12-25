@@ -6,9 +6,7 @@ import { AskGm } from '@/features/assistant/AsgmButtons'
 import { useFantasy } from '@/shared/store/fantasy'
 import { SheetBody, SheetContent, SheetFooter, SheetHeader, SheetSection, useSheet, Avatar, Badge, Button, Stat, cx, odds, pct, simOdds } from '@/shared/ds'
 import { usePaths, usePlayoffPicks } from './usePlayoffOdds'
-
-/** "A", "A and B", "A, B and C". */
-const list = (xs: string[]) => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`)
+import { listAnd } from '@/shared/lib/format'
 
 const rowName = (r: PathRow) => (r.losses === 0 ? 'Win out' : r.wins === 0 ? 'Lose out' : `Win ${r.wins} of ${r.wins + r.losses}`)
 
@@ -119,7 +117,7 @@ const Path = ({ r, p, onPick }: { r: PathRow; p: Paths; onPick: (r: PathRow) => 
   const name = (id: number) => analysis.teamById[id]?.name ?? '?'
   const clinched = p.odds.clinch === 'in'
   const how =
-    r.losses === 0 ? `Beat ${list(r.beat.map(name))}` : r.wins === 0 ? `Lose to ${list(r.lostTo.map(name))}` : `Beat ${list(r.beat.map(name))}, lose to ${list(r.lostTo.map(name))}`
+    r.losses === 0 ? `Beat ${listAnd(r.beat.map(name))}` : r.wins === 0 ? `Lose to ${listAnd(r.lostTo.map(name))}` : `Beat ${listAnd(r.beat.map(name))}, lose to ${listAnd(r.lostTo.map(name))}`
   const value = clinched ? (p.byes > 0 ? odds(r.odds.bye) : r.seed ? `#${r.seed.seed}` : '–') : odds(r.odds.playoffs, r.odds.clinch)
   return (
     <li className="py-2.5">
@@ -132,7 +130,7 @@ const Path = ({ r, p, onPick }: { r: PathRow; p: Paths; onPick: (r: PathRow) => 
           <p className="mt-0.5 text-12 leading-[1.45] text-ff-text2">{how}</p>
           {r.alt && (
             <p className="mt-0.5 text-11.5 leading-[1.45] text-ff-muted">
-              {r.alt.lostTo.length ? `Lose to ${list(r.alt.lostTo.map(name))} instead` : `Beat ${list(r.alt.beat.map(name))} instead`}: <span className="num text-ff-text2">{odds(r.alt.odds)}</span>
+              {r.alt.lostTo.length ? `Lose to ${listAnd(r.alt.lostTo.map(name))} instead` : `Beat ${listAnd(r.alt.beat.map(name))} instead`}: <span className="num text-ff-text2">{odds(r.alt.odds)}</span>
             </p>
           )}
           {r.need && (

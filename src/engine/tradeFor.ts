@@ -9,7 +9,7 @@
 import { ODDS_MIN, oddsPhrase, type AcceptRead } from './behavior'
 import { UNTRADED_POSITIONS } from './currency'
 import { dealFromIdea, type Deal } from './deal'
-import { scoreTrades, type TradeIdea, type TradeTeam } from './trades'
+import { ideaKey, scoreTrades, type TradeIdea, type TradeTeam } from './trades'
 import type { PlayerMap } from '@/data/types'
 import { fmtSigned } from '@/shared/lib/format'
 
@@ -27,8 +27,6 @@ export const packageGives = (mine: string[], target: string, price: (id: string)
     .slice(0, pool)
   return [...top.map((x) => [x]), ...top.flatMap((x, i) => top.slice(i + 1).map((y) => [x, y]))]
 }
-
-const ideaKey = (i: Pick<TradeIdea, 'partnerId' | 'give' | 'get'>) => `${i.partnerId}|${[...i.give].sort().join(',')}>${[...i.get].sort().join(',')}`
 
 /**
  * Every deal on the table for `target`: the search's deals with his team that get him (`searched`, as found), then the

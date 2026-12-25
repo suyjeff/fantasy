@@ -6,9 +6,9 @@ import { ELO, EFFICIENCY_PRIOR_GAMES, FORM_PRIOR_GAMES, FORM_WEIGHT, LINEUP_PRIO
 import { gradeSnapshots, loadSnapshots, MARKET_WEIGHT, MEDIAN_TO_MEAN } from '@/data/lines'
 import { useFantasy } from '@/shared/store/fantasy'
 import { MONKE } from '@/shared/shell/Shell'
-import { surname } from '@/engine/scout'
 import { Badge, N, Num, OddsWord, Panel, Sentences, Stat, StatGrid, Table, cx, fmt, fmtSigned, simOdds, odds, pct, ChevronIcon } from '@/shared/ds'
 import { ACCEPT, ODDS_SCALE, TIER_CAP } from '@/engine/behavior'
+import { lastName } from '@/shared/lib/names'
 
 /** A weight as the table writes it: two places, no sign. */
 const f2 = (v: number) => Math.abs(v).toFixed(2)
@@ -46,7 +46,7 @@ export const OverviewTab = ({ open }: { open: (s: string) => void }) => {
       n: '02',
       verb: 'Prices',
       line: 'Value is points over the replacement starter.',
-      fig: top ? `top: ${surname(top.name)} ${fmtSigned(top.v, 1)}/wk` : '–',
+      fig: top ? `top: ${lastName(top.name)} ${fmtSigned(top.v, 1)}/wk` : '–',
       from: 'your lineup slots and league size',
       tab: 'value',
     },

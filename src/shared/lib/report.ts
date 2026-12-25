@@ -9,6 +9,7 @@
 // ?asgm=mock and when the worker's address (VITE_FF_GRADES_URL) is unset.
 
 import { sharedUrl } from '@/data/sharedGrades'
+import { escapeRe } from '@/shared/lib/names'
 
 /** The report the worker stores. workers/grades mirrors this type; bump `v` on any change to it. */
 export type ErrorReport = {
@@ -30,8 +31,6 @@ export const STACK_MAX = 4096
 export const MAX_PER_SESSION = 5
 const SEEN_KEY = 'ff:reported'
 
-const escape = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-
 /** Strips what could name a person or league: URL queries and fragments, /user/<name> segments, runs of 6+ digits
  *  (Sleeper ids run 15-19, ESPN's 6-9; a stack frame's `.js:line:col` stays), and each of `known` (3+ characters),
  *  longest first. */
@@ -40,7 +39,7 @@ export const scrub = (s: string, known: string[] = []): string => {
     .replace(/(https?:\/\/[^\s?#)'"]+)[?#][^\s)'"]*/g, '$1')
     .replace(/\/user\/[^/\s)'"?#]+/gi, '/user/_')
     .replace(/(\.(?:m?js|tsx?)(?::\d+)?:)?\d{6,}/g, (m, frame?: string) => (frame ? m : '#'))
-  for (const k of [...new Set(known)].sort((a, b) => b.length - a.length)) if (k.length >= 3) out = out.replace(new RegExp(escape(k), 'gi'), '_')
+  for (const k of [...new Set(known)].sort((a, b) => b.length - a.length)) if (k.length >= 3) out = out.replace(new RegExp(escapeRe(k), 'gi'), '_')
   return out
 }
 

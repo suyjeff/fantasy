@@ -562,6 +562,9 @@ export type TradeIdea = {
   faab?: number
 }
 
+/** One key per deal: who, and the players each way. */
+export const ideaKey = (i: Pick<TradeIdea, 'partnerId' | 'give' | 'get'>) => `${i.partnerId}|${[...i.give].sort().join(',')}>${[...i.get].sort().join(',')}`
+
 export type TradeSearchInput = {
   slots: Slot[]
   players: PlayerMap

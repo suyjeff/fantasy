@@ -39,6 +39,7 @@ import { History } from './History'
 import { StickyScroll } from '@/shared/shell/StickyScroll'
 import { bowlName, onPath, type BGame, type Bracket as BracketT } from '@/engine/bracket'
 import { whoIsIn, type BracketLayout } from '@/engine/bracketView'
+import { shortRound } from '@/engine/playoffMode'
 
 // What if is a page of its own on phones only; on wide screens it sits beside the race. Once the playoffs start the
 // page is the bracket: the race and its tools are over.
@@ -376,7 +377,6 @@ const useOddsCols = (po: Playoffs): OddsCol[] => {
   const f = models.forecast
   const b = po.winners
   if (!b) return []
-  const short = (name: string) => name.replace('Quarterfinals', 'Quarters').replace('Semifinals', 'Semis')
   const set = po.phase === 'playoffs' || po.phase === 'done'
   const outBy = (t: number) => {
     for (const rd of b.rounds) if (rd.games.some((g) => onPath(g) && g.loser === t)) return rd.index
@@ -400,7 +400,7 @@ const useOddsCols = (po: Playoffs): OddsCol[] => {
         .filter((r) => r.index > po.round)
         .map<OddsCol>((r) => ({
           key: `r${r.index}`,
-          label: short(r.name),
+          label: shortRound(r.name),
           get: (t) => {
             const o = outBy(t)
             if (o != null && o < r.index) return { p: 0, settled: 'out' }
@@ -416,7 +416,7 @@ const useOddsCols = (po: Playoffs): OddsCol[] => {
     ...(b.byes.length ? [{ key: 'bye', label: 'bye', get: (t: number) => ({ p: f?.sim[t]?.bye ?? null, settled: f?.sim[t]?.clinch === 'out' ? ('out' as const) : null }) }] : []),
     ...b.rounds
       .filter((r) => r.index > 0)
-      .map<OddsCol>((r) => ({ key: `r${r.index}`, label: short(r.name), get: (t) => ({ p: reach ? (reach[t]?.[r.index] ?? 0) : null, settled: f?.sim[t]?.clinch === 'out' ? 'out' : null }) })),
+      .map<OddsCol>((r) => ({ key: `r${r.index}`, label: shortRound(r.name), get: (t) => ({ p: reach ? (reach[t]?.[r.index] ?? 0) : null, settled: f?.sim[t]?.clinch === 'out' ? 'out' : null }) })),
     title,
   ]
 }

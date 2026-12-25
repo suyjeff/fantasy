@@ -463,7 +463,8 @@ export const pullDrawer = (
 export const pullHandoff = (p: Pull | null, flung: number | null): { track: number } | { release: number } =>
   p?.state === 'drag' ? { track: p.dx } : { release: flung ?? 0 }
 
-const typing = (e: KeyboardEvent) => {
+/** Whether a key press belongs to a field, so no shortcut answers it. */
+export const typing = (e: KeyboardEvent) => {
   const t = e.target as HTMLElement | null
   // An open dropdown takes letters and digits for type-ahead.
   return !!t && (t.tagName === 'INPUT' || t.tagName === 'SELECT' || t.tagName === 'TEXTAREA' || t.isContentEditable || t.getAttribute('aria-expanded') === 'true')

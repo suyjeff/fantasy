@@ -3,14 +3,13 @@ import { type Odds, type Part, type Reason, type Recap, type RecapGame, type Rec
 import { useFantasy } from '@/shared/store/fantasy'
 import { Crown } from '@/shared/ui/RevealBanner'
 import { ShareButton } from '@/features/share/RevealShare'
-import { Avatar, PlayerAvatar, PosTag, Segmented, cx, fmt, motionToken, odds as chance, pct, reducedMotion, ChevronIcon, recordText } from '@/shared/ds'
+import { Avatar, PlayerAvatar, PosTag, Segmented, cx, fmt, motionToken, odds as chance, pct, reducedMotion, ChevronIcon, recordText, delay as d } from '@/shared/ds'
 
 // What the reveal settles into: the new ranking with each team's move, and the week that made it. On wide screens
 // the ranking holds the left column and the week reads down the right; on phones they are three pages under tabs.
 // Every figure comes from the recap (src/engine/recap), which reads the league's own matchups.
 
-const d = (ms: number) => ({ '--d': `${ms}ms` }) as CSSProperties
-const pad2 = (n: number) => String(n).padStart(2, '0')
+export const pad2 = (n: number) => String(n).padStart(2, '0')
 
 /** A team's name, avatar optional, your team in the accent. Plain text: inside the reveal nothing opens a sheet. */
 export const TeamLabel = ({ id, avatar = 0, className }: { id: number; avatar?: number; className?: string }) => {

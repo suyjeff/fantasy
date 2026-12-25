@@ -112,8 +112,6 @@ const staleUsage = (lg: AsgmLeague, lastWeek: number) => {
   const latest = lg.data.regularWeeks[lg.data.regularWeeks.length - 1] ?? lastWeek
   return lastWeek && latest - lastWeek >= 2 ? ` (his last game was week ${lastWeek})` : ''
 }
-/** "Waiver Wolves'" and "Gridiron Gang's". */
-const poss = (name: string) => (/s$/i.test(name) ? `${name}'` : `${name}'s`)
 const posOf = (lg: AsgmLeague, id: string) => lg.data.players[id]?.pos ?? '?'
 const lname = (lg: AsgmLeague, id: string) => nameOf(lg, id)
 const lp = (lg: AsgmLeague, ids: string[], pts: (id: string) => number): LineupPlayer[] =>

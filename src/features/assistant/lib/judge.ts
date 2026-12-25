@@ -4,7 +4,7 @@
 // the answer (validate.ts).
 import { nameOf, teamName, type AsgmLeague } from './league'
 import { allowsText, availability, gameOf, nflMatchup, r1, type MatchDir } from './resolve'
-import { pct } from '@/shared/lib/format'
+import { pct, listAnd } from '@/shared/lib/format'
 
 export type Sign = '+' | '−' | '·'
 export type Reason = { sign: Sign; text: string }
@@ -88,8 +88,5 @@ export const statusReason = (lg: AsgmLeague, id: string, week: number, proj: num
 /** Who a call is for, in the words the pack looks for: "Call for Waiver Wolves (you)". */
 export const callFor = (lg: AsgmLeague, rid: number | null | undefined) => (rid == null ? 'Call' : `Call for ${teamName(lg, rid)}${rid === lg.myRosterId ? ' (you)' : ''}`)
 
-/** Names joined for a call: "A", "A and B", "A, B and C". */
-export const names = (lg: AsgmLeague, ids: string[]) => {
-  const ns = ids.map((id) => nameOf(lg, id))
-  return ns.length <= 1 ? (ns[0] ?? '') : `${ns.slice(0, -1).join(', ')} and ${ns[ns.length - 1]}`
-}
+/** Names joined for a call. */
+export const names = (lg: AsgmLeague, ids: string[]) => listAnd(ids.map((id) => nameOf(lg, id)))

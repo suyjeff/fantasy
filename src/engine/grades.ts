@@ -24,7 +24,7 @@ import { ACCEPT_VERSION, bandOf, type AcceptRead } from './behavior'
 import { GRADES, gradedX, RECENTER_V1, residualOf, TARGET, type ManagerTerms } from '../../workers/grades/src/aggregate'
 import { PRICING_VERSION } from './currency'
 import { blendGlobal, blendOffset, shareGrades, SHARED_DORMANT_MIN, type SharedPrior } from '@/data/sharedGrades'
-import type { TradeIdea } from './trades'
+import { ideaKey, type TradeIdea } from './trades'
 import { writeStored } from '@/shared/lib/storage'
 import { logistic, logit } from '@/shared/lib/num'
 
@@ -88,8 +88,7 @@ export const WHY_LABEL: Record<GradeWhy, string> = {
   fit: "doesn't need it",
 }
 
-/** One key per deal: who, and the players each way. */
-export const ideaKey = (i: Pick<TradeIdea, 'partnerId' | 'give' | 'get'>) => `${i.partnerId}|${[...i.give].sort().join(',')}>${[...i.get].sort().join(',')}`
+export { ideaKey }
 
 const KEY = (leagueId: string) => `ff:grades:v1:${leagueId}`
 

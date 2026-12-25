@@ -3,10 +3,10 @@ import type { PowerWeights } from '@/engine/power'
 import { sortPasses, type Recap } from '@/engine/recap'
 import { MONKE } from '@/shared/shell/brand'
 import { useFantasy } from '@/shared/store/fantasy'
-import { Phrase, RowBody, TeamLabel } from './PowerRecap'
+import { Phrase, RowBody, TeamLabel, pad2 } from './PowerRecap'
 import { GorillaFace, Poop } from '@/shared/ui/RevealArt'
 import { Crown } from '@/shared/ui/RevealBanner'
-import { cx, fmt, reducedMotion, recordText } from '@/shared/ds'
+import { cx, fmt, reducedMotion, recordText, delay as d } from '@/shared/ds'
 
 // The two acts of the power-rank reveal (PowerReveal.tsx runs them in order):
 //   Model      the model introduces itself: a gorilla drawn as a technical study, its name, and the composite
@@ -14,8 +14,6 @@ import { cx, fmt, reducedMotion, recordText } from '@/shared/ds'
 //   Rank       the presentation: last place, the middle sorted in a pass or two, then No. 3, No. 2 and No. 1.
 // Every motion is a transform, an opacity or a stroke being drawn; the CSS lives in fantasy.css (.ff-rv-*).
 
-export const d = (ms: number) => ({ '--d': `${ms}ms` }) as CSSProperties
-export const pad2 = (n: number) => String(n).padStart(2, '0')
 export type Box = { w: number; h: number }
 
 /** Ticks from 0 up to `count`, one every `ms`, starting after `delay`. Cleaned up with the act. */
