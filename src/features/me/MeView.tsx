@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import type { Analysis } from '@/engine/analysis'
 import { optimalLineup, slotName, type LineupPlayer } from '@/engine/lineup'
 import { availabilityDrag } from '@/engine/scout'
@@ -61,8 +61,7 @@ import { newsAgo } from '@/shared/lib/labels'
 import { mean } from '@/shared/lib/num'
 
 // Three questions, a page each. Overview: what to do now and why the team is where it is. Lineup: who starts this
-// week, slot by slot, and how strong each slot is against the league. Roster: every player, bench and IR included,
-// and what each is worth. Lineup and slots were once two pages over the same nine rows; they are one now.
+// week, slot by slot, and how strong each slot is against the league. Roster: every player and what each is worth.
 type Sub = 'overview' | 'news' | 'lineup' | 'roster'
 // Wide screens keep the news under Overview; on phones it is a page of its own.
 const WIDE_SUBS: Sub[] = ['overview', 'lineup', 'roster']
@@ -74,9 +73,6 @@ const RangeText = ({ r }: { r: { low: number; high: number } }) => (
     {fmt(r.low, 0)}–{fmt(r.high, 0)}
   </span>
 )
-
-/** Old page keys, kept so links to them still land: slot strength now lives in the lineup. */
-const MOVED: Record<string, Sub> = { slots: 'lineup' }
 
 /**
  * One player's news as a card on two columns: the portrait and each reason's square share the narrow one, and the
@@ -148,12 +144,6 @@ const MeView = ({
   const weekNow = useWeekNow(slate, slateProj)
   // Playoff mode: one game, win or go home. The lineup likeliest to win it, leaning on ceiling or floor.
   const one = useOneGame()
-
-  // A link to a page that moved lands on its new home, in place rather than as a step to go Back to.
-  const moved = sub != null ? MOVED[sub] : undefined
-  useEffect(() => {
-    if (moved) onSub(moved, { replace: true })
-  }, [moved, onSub])
 
   // ---- This week's lineup against Sleeper's projections ----
   const lineupCheck = useMemo(() => {
@@ -259,8 +249,7 @@ const MeView = ({
   }
   const season = analysis.seasonById[me.rosterId]
   const pages = (stacked ? PHONE_SUBS : WIDE_SUBS).filter((k) => (k === 'news' ? !!fresh.length : true))
-  const want = moved ?? sub
-  const tab: Sub = pages.includes(want as Sub) ? (want as Sub) : 'overview'
+  const tab: Sub = pages.includes(sub as Sub) ? (sub as Sub) : 'overview'
   const proj = data.projections
   const week = data.projectionWeek ?? data.horizon[0]?.week
   // This week's lineup once its games have started: scores and box scores beside the projections.
@@ -560,7 +549,7 @@ const MeView = ({
         actions={stacked ? undefined : teamLink}
         tabs={
           <Tabs<Sub>
-            requested={want}
+            requested={sub}
             value={tab}
             onChange={onSub}
             stacked={stacked}

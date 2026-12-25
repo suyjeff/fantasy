@@ -36,6 +36,11 @@ export const routeAlias = ([head, sub, ...rest]: string[]): string | null => {
   if (head === 'power') return sub === 'odds' ? 'playoffs' : sub ? ['teams', sub, ...rest].join('/') : 'teams'
   // Waivers moved out of My team into their own section.
   if (head === 'me' && sub === 'waivers') return 'waivers/available'
+  // Waivers' All adds became Free agents, and My team's slot strength became part of its lineup.
+  if (head === 'waivers' && sub === 'adds') return 'waivers/available'
+  if (head === 'me' && sub === 'slots') return 'me/lineup'
+  // The Model page split into M.O.N.K.E. (what it reads) and Tuning (what you set).
+  if (head === 'model' && ['overview', 'system', 'forecast', 'behavior', 'data'].includes(sub)) return `monke/${sub}`
   return null
 }
 

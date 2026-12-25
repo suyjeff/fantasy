@@ -14,9 +14,12 @@ describe('old addresses land on the page that took them over', () => {
     expect(routeAlias(['power', 'rankings'])).toBe('teams/rankings')
     expect(routeAlias(['power', 'odds'])).toBe('playoffs')
     expect(routeAlias(['me', 'waivers'])).toBe('waivers/available')
+    expect(routeAlias(['waivers', 'adds'])).toBe('waivers/available')
+    expect(routeAlias(['me', 'slots'])).toBe('me/lineup')
+    expect(routeAlias(['model', 'system'])).toBe('monke/system')
   })
   it('leaves current addresses alone', () => {
-    for (const p of [['teams', '3', 'results'], ['slate', 'games'], ['me', 'lineup'], ['dash']]) expect(routeAlias(p)).toBeNull()
+    for (const p of [['teams', '3', 'results'], ['slate', 'games'], ['me', 'lineup'], ['model', 'value'], ['dash']]) expect(routeAlias(p)).toBeNull()
   })
   it('gives the first ten pages a number key, and Assistant GM its G', () => {
     // Start or sit came in past the tenth, so every page's number stayed where it was.

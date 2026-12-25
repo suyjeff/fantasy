@@ -9,7 +9,6 @@ import { SITE } from '@/shared/shell/brand'
 import { byKeyboard, cx, motionMs, motionToken, reducedMotion, PageTrailContext, recordText } from '@/shared/ds'
 import DashboardView from '@/features/dashboard/DashboardView'
 import type { OnboardResult } from '@/features/onboarding/Onboarding'
-import { READOUT } from '@/features/model/modelTabs'
 import type { TradeView } from '@/engine/tradeView'
 import type { BracketLayout } from '@/engine/bracketView'
 import { isPlayoffMode } from '@/engine/playoffMode'
@@ -439,13 +438,6 @@ const FantasyPage = () => {
     window.addEventListener('hashchange', read)
     return () => window.removeEventListener('hashchange', read)
   }, [])
-  // The Model page split into M.O.N.K.E. (read-only) and Tuning; its read-only tabs moved over. (Other pages that
-  // moved are routed by routeAlias, in Shell.)
-  const toMonke = useApp((s) => (s.route.section === 'model' && s.route.sub && READOUT.includes(s.route.sub as (typeof READOUT)[number]) ? s.route.sub : null))
-  useEffect(() => {
-    if (toMonke) router.go('monke', toMonke, { replace: true })
-  }, [toMonke])
-
   useEffect(() => {
     appStore.set({ prefs: loadPrefs() })
   }, [])

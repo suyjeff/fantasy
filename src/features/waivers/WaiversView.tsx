@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import type { Analysis } from '@/engine/analysis'
 import { waiverTargets } from '@/engine/search'
 import { dropCandidates } from '@/engine/moves'
@@ -53,14 +53,11 @@ import { useStatLines } from '@/shared/hooks/useStatLines'
 import PlayerName from '@/shared/ui/PlayerName'
 
 // Moves: what to do, grouped. Free agents: everyone you can add, to browse. Streamers: this week's matchups at the
-// positions you churn. The old "All adds" page (#waivers/adds) is the free-agent browser now.
+// positions you churn.
 type Sub = 'moves' | 'available' | 'stream'
 const SUBS: Sub[] = ['moves', 'available', 'stream']
-const MOVED: Record<string, Sub> = { adds: 'available' }
 const AHEAD = 3
 const POS_LABEL: Record<StreamPos, string> = { QB: 'quarterback', RB: 'running back', WR: 'receiver', TE: 'tight end', K: 'kicker', DEF: 'defense' }
-
-/** Stat lines (pts_allow, sacks, FGA, rush yards) for the weeks on screen. Cached a few hours, a few dozen KB a week. */
 
 /** A matchup as a short tier word with its tone: easy, neutral, tough. */
 const tier = (m: Allowed | null | undefined) => (!m ? null : m.index >= 1.12 ? 'easy' : m.index <= 0.88 ? 'tough' : 'avg')
@@ -93,12 +90,7 @@ const TotalCell = ({ t, low }: { t: TeamTotal | null; low?: boolean }) =>
   )
 
 const WaiversView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysis: Analysis; sub: string | null; onSub: PageChange }) => {
-  const moved = sub ? MOVED[sub] : undefined
-  const tab: Sub = moved ?? (SUBS.includes(sub as Sub) ? (sub as Sub) : 'moves')
-  // An old link to a page that moved lands on its new name, without leaving the old one in history.
-  useEffect(() => {
-    if (moved) onSub(moved, { replace: true })
-  }, [moved]) // eslint-disable-line react-hooks/exhaustive-deps
+  const tab: Sub = SUBS.includes(sub as Sub) ? (sub as Sub) : 'moves'
   // On a phone each tab is its own page, so pages are kept short and the small print folds away.
   const phone = usePhone()
   const { models } = useFantasy('models')
