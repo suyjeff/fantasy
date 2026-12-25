@@ -2,7 +2,8 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Recap } from '@/engine/recap'
 import { sharedUrl } from '@/data/sharedGrades'
 import { useFantasy } from '@/shared/store/fantasy'
-import { ogText, postCard, readPalette, renderOgCard, renderRankCard, toBlob, type CardInput, type OgInput } from './shareCards'
+import { ogText, postCard, renderOgCard, renderRankCard, toBlob, type CardInput, type OgInput, type Palette } from './shareCards'
+import { usePalette } from './shareKit'
 import { deepLinkUrl } from '@/shared/hooks/useDeepLink'
 import { byKeyboard, cx } from '@/shared/ds'
 import { haptic } from '@/shared/lib/haptics'
@@ -104,11 +105,11 @@ const made = new Map<string, Made>()
 const KEEP = 4
 const OG_MAX = 400 * 1024
 
-const contentKey = (input: ShareInput) =>
-  JSON.stringify([readPalette(), input.leagueId, input.season, input.card.league, input.card.week, input.card.teams.map((t) => [t.name, t.avatar, t.rank, t.move, t.score]), input.og.mine])
+const contentKey = (input: ShareInput, palette: Palette) =>
+  JSON.stringify([palette, input.leagueId, input.season, input.card.league, input.card.week, input.card.teams.map((t) => [t.name, t.avatar, t.rank, t.move, t.score]), input.og.mine])
 
 /** The two pictures for a ranking, started if they are not already. */
-const picturesFor = (key: string, input: ShareInput): Made => {
+const picturesFor = (key: string, input: ShareInput, palette: Palette): Made => {
   const hit = made.get(key)
   if (hit) {
     // Most recently used last.
@@ -116,7 +117,7 @@ const picturesFor = (key: string, input: ShareInput): Made => {
     made.set(key, hit)
     return hit
   }
-  const file = renderRankCard(input.card)
+  const file = renderRankCard(input.card, palette)
     .then(toBlob)
     .then((b) => new File([b], `power-rank-week-${input.card.week}.png`, { type: 'image/png' }))
   const og = file.then(() => renderOgCard(input.og)).then(toBlob)
@@ -160,9 +161,10 @@ const useShareKit = (input: ShareInput, wantLink: boolean): Kit => {
   const [preview, setPreview] = useState<string | null>(null)
   const [tries, setTries] = useState(0)
   const [linkTries, setLinkTries] = useState(0)
-  const key = useMemo(() => contentKey(input), [input])
-  const inputRef = useRef(input)
-  inputRef.current = input
+  const palette = usePalette()
+  const key = useMemo(() => contentKey(input, palette), [input, palette])
+  const latest = useRef({ input, palette })
+  latest.current = { input, palette }
   const link = stored.key === key ? stored : { key, url: null, status: 'idle' as LinkStatus }
   const linkRef = useRef(link)
   linkRef.current = link
@@ -174,7 +176,7 @@ const useShareKit = (input: ShareInput, wantLink: boolean): Kit => {
     setState({ file: null, fileFailed: false, ogBlob: null })
     const start = () => {
       if (tries > 0) made.delete(key)
-      const pics = picturesFor(key, inputRef.current)
+      const pics = picturesFor(key, latest.current.input, latest.current.palette)
       pics.file.then((file) => live && setState((s) => ({ ...s, file })), () => live && setState((s) => ({ ...s, fileFailed: true })))
       pics.og.then((ogBlob) => live && setState((s) => ({ ...s, ogBlob })), () => {})
     }
@@ -200,7 +202,7 @@ const useShareKit = (input: ShareInput, wantLink: boolean): Kit => {
     if (linkRef.current.status === 'ready' || linkRef.current.status === 'working') return
     setLink({ key, url: null, status: 'working' })
     // Whatever the sheet does meanwhile, the answer lands for the ranking it was asked for, if it is still the one on show.
-    linkFor(picturesFor(key, inputRef.current), inputRef.current).then(
+    linkFor(picturesFor(key, latest.current.input, latest.current.palette), latest.current.input).then(
       (url) => keyRef.current === key && setLink({ key, url, status: 'ready' }),
       () => keyRef.current === key && setLink({ key, url: null, status: 'failed' }),
     )

@@ -1,6 +1,6 @@
 import { graphemes, nameVariants, playerNameVariants, subVariants, type CardSide, type CardStat, type TradeCard } from '@/engine/tradeShare'
 import type { TrimmedPlayer } from '@/data/types'
-import { DARK, LIGHT, loadImage, readPalette, rgb, type Palette } from './shareCards'
+import { loadImage, rgb, type Palette } from './shareCards'
 import { playerImage } from '@/shared/ds'
 import { contrast, mix, triplet } from '@/shared/lib/themes'
 
@@ -27,8 +27,6 @@ export const FORMATS: Record<CardFormat, { w: number; h: number; label: string; 
   og: { w: 1200, h: 630, label: 'Wide', hint: '1200×630 · link preview' },
   story: { w: 1080, h: 1350, label: 'Tall', hint: '1080×1350 · stories' },
 }
-export type CardTheme = 'app' | 'dark' | 'light'
-export const paletteOf = (theme: CardTheme): Palette => (theme === 'dark' ? DARK : theme === 'light' ? LIGHT : readPalette())
 
 const EMOJI = '"Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji"'
 const SANS = `"IBM Plex Sans", system-ui, -apple-system, "Segoe UI", "Hiragino Sans", "Noto Sans CJK JP", sans-serif, ${EMOJI}`

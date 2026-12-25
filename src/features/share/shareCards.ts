@@ -2,7 +2,7 @@ import { CROWN_BAND, CROWN_NODES, CROWN_NODE_R, CROWN_PATH } from '@/shared/ui/R
 import { POOP_BODY, POOP_FACE } from '@/shared/ui/RevealArt'
 import { sharedUrl } from '@/data/sharedGrades'
 import { fmt } from '@/shared/ds'
-import { DEFAULT_THEME, themeById, themeVars, type Mode } from '@/shared/lib/themes'
+import { DEFAULT_THEME, themeById, themeVars, type Mode, type Theme } from '@/shared/lib/themes'
 
 // The pictures the Power Rank reveal shares, drawn straight onto a canvas so they are the same on every device and
 // need no library: the full-ranking card (a download) and the 1200×630 link-preview card (RevealShare.tsx).
@@ -32,15 +32,15 @@ const VARS = {
 }
 export type Palette = Record<keyof typeof VARS, string>
 const paletteFrom = (read: (name: string) => string) => Object.fromEntries(Object.entries(VARS).map(([k, name]) => [k, read(name)])) as Palette
-const themed = (mode: Mode) => {
-  const vars = themeVars(themeById(DEFAULT_THEME), mode)
+export const themePalette = (theme: Theme, mode: Mode) => {
+  const vars = themeVars(theme, mode)
   return paletteFrom((name) => vars[name])
 }
 /** The default theme's own, for a card whose colours are not the page's. */
-export const LIGHT = themed('light')
-export const DARK = themed('dark')
+export const LIGHT = themePalette(themeById(DEFAULT_THEME), 'light')
+export const DARK = themePalette(themeById(DEFAULT_THEME), 'dark')
 
-/** The page's colours. */
+/** The page's colours, as its variables hold them. */
 export const readPalette = (): Palette => {
   const cs = getComputedStyle(document.querySelector('.ff') ?? document.documentElement)
   return paletteFrom((name) => cs.getPropertyValue(name).trim())
@@ -107,8 +107,7 @@ const spacer = (ctx: CanvasRenderingContext2D) => (px: number) => {
 }
 
 /** Draws the card and returns its canvas. Waits for the fonts and the pictures first. */
-export const renderRankCard = async ({ league, week, teams }: CardInput): Promise<HTMLCanvasElement> => {
-  const p = readPalette()
+export const renderRankCard = async ({ league, week, teams }: CardInput, p: Palette): Promise<HTMLCanvasElement> => {
   const n = teams.length
   const rowH = Math.max(40, Math.min(96, Math.floor((1350 - HEAD - FOOT) / Math.max(1, n))))
   const H = Math.max(1080, HEAD + n * rowH + FOOT)

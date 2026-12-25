@@ -26,11 +26,12 @@ import {
 import { useFantasy } from '@/shared/store/fantasy'
 import { copyText, save } from './RevealShare'
 import { useModal, CLOSE, Glyph, Avatar, Button, Segmented, cx, usePhone, HapticSwitch, IconButton } from '@/shared/ds'
-import { postCard, toBlob } from './shareCards'
+import { DARK, LIGHT, postCard, toBlob, type Palette } from './shareCards'
+import { usePalette } from './shareKit'
 import SwipeSheet, { type SwipeSheetHandle } from '@/shared/ds/SwipeSheet'
 import { useDealRead } from '@/shared/hooks/dealRead'
 import { useLeverages, useTradeSides } from '@/features/trades/TradeCard'
-import { cardSources, drawTradeCard, FORMATS, loadCardFonts, loadPictures, paletteOf, picturesReady, renderTradeCard, type CardFormat, type CardTheme } from './tradeShareCard'
+import { cardSources, drawTradeCard, FORMATS, loadCardFonts, loadPictures, picturesReady, renderTradeCard, type CardFormat } from './tradeShareCard'
 import { haptic } from '@/shared/lib/haptics'
 import { feedback } from '@/shared/lib/feedback'
 
@@ -191,8 +192,8 @@ const posterize = (canvas: HTMLCanvasElement, levels: number) => {
 }
 
 /** The wide picture within the worker's limit: as drawn, else with fewer shades; null when neither fits. */
-const ogFor = async (card: TradeCard, theme: CardTheme): Promise<Blob | null> => {
-  const canvas = await renderTradeCard(card, 'og', paletteOf(theme))
+const ogFor = async (card: TradeCard, pal: Palette): Promise<Blob | null> => {
+  const canvas = await renderTradeCard(card, 'og', pal)
   const og = await toBlob(canvas)
   if (og.size <= OG_MAX) return og
   posterize(canvas, 16)
@@ -201,10 +202,10 @@ const ogFor = async (card: TradeCard, theme: CardTheme): Promise<Blob | null> =>
 }
 
 /** The worker's link for a card: the wide picture and the card's facts, uploaded once per card. */
-const uploadLink = async (card: TradeCard, theme: CardTheme): Promise<string> => {
+const uploadLink = async (card: TradeCard, pal: Palette): Promise<string> => {
   const problem = linkProblem(card)
   if (problem) throw new NoLink(problem)
-  const og = await ogFor(card, theme)
+  const og = await ogFor(card, pal)
   if (!og) throw new NoLink(TOO_LARGE)
   try {
     const { base, id } = await postCard('/trade', linkMeta(card), og)
@@ -213,6 +214,9 @@ const uploadLink = async (card: TradeCard, theme: CardTheme): Promise<string> =>
     throw (e as Error)?.message === 'share 413' ? new NoLink(TOO_LARGE) : e
   }
 }
+
+/** The card's colours: the app's own, or one of its default theme's two. */
+type CardTheme = 'app' | 'dark' | 'light'
 
 /** `fallback`: the way asked for failed but another went through (downloaded instead, a link to copy by hand): shown as
  *  a problem, felt as nothing, since what follows (the download) answers for itself. */
@@ -267,8 +271,9 @@ const SharePanel = ({ deal, onClose, titleId, phone }: { deal: Deal; onClose: ()
   )
   const opts: ShareOptions = useMemo(() => ({ audience, include, ppw: ppwOn, faab: data.tradeFaab ? faab : true, sender, note }), [audience, include, ppwOn, faab, sender, note, data.tradeFaab])
   const card = useMemo(() => (facts ? buildCard(ctx, facts, blocks, opts) : null), [ctx, facts, blocks, opts])
-  const key = useMemo(() => (card ? JSON.stringify([card, theme]) : ''), [card, theme])
-  const pal = useMemo(() => paletteOf(theme), [theme]) // eslint-disable-line react-hooks/exhaustive-deps
+  const page = usePalette()
+  const pal = theme === 'dark' ? DARK : theme === 'light' ? LIGHT : page
+  const key = useMemo(() => (card ? JSON.stringify([card, pal]) : ''), [card, pal])
 
   // The preview: drawn straight onto the canvas on screen at every change (a few milliseconds), then again once
   // fonts and pictures have landed, if they had not.
@@ -388,7 +393,7 @@ const SharePanel = ({ deal, onClose, titleId, phone }: { deal: Deal; onClose: ()
     if (!card || !worker) return
     if (curLink?.state === 'working' || curLink?.state === 'blocked') return
     setLink({ key: linkKey, url: null, state: 'working' })
-    remember(linkCache, linkKey, () => uploadLink(card, theme)).then(
+    remember(linkCache, linkKey, () => uploadLink(card, pal)).then(
       (url) => {
         setLink((l) => (l?.key === linkKey ? { key: linkKey, url, state: 'ready' } : l))
         copyText(url).then((ok) => say(ok ? { tone: 'ok', text: 'Link copied' } : { tone: 'fallback', text: 'Link made: copy it from the field.' }))
