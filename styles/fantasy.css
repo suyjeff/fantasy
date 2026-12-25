@@ -99,6 +99,8 @@
   --ff-ctl-lg: 36px;
 }
 html[data-ff-density='comfortable'] {
+  /* A pixel on every type size up to 22px (styles/globals.css). */
+  --ff-up: 1px;
   --ff-ctl-sm: 32px;
   --ff-ctl-md: 36px;
   --ff-ctl-lg: 40px;
@@ -952,7 +954,7 @@ html.ff-page[data-ff-frozen] body {
      and on a phone. Button's aqua variant takes its own size's step over this. */
   height: var(--ff-ctl-md);
   padding: 0 1.1em;
-  font-size: 12px;
+  font-size: calc(12px + var(--ff-up, 0px));
   font-weight: 500;
   /* Light text on the theme's accent, with a hairline shadow so it holds on the gloss. */
   color: rgb(var(--ff-on-accent));
@@ -1309,34 +1311,8 @@ html[data-ff-density] .ff .ff-aqua.ff-aqua-ask.ff-aqua-ask-fill {
 }
 
 /* ---------- Density: comfortable ----------
- * The app is set compact. Comfortable is one switch on the root that scales every type size the components
- * use by about a tenth and opens up rows, controls and panel padding, so it reaches every screen without each
- * component knowing about it. */
-html[data-ff-density="comfortable"] .ff .text-8 { font-size: 9px; }
-html[data-ff-density="comfortable"] .ff .text-8\.5 { font-size: 9.5px; }
-html[data-ff-density="comfortable"] .ff .text-9 { font-size: 10px; }
-html[data-ff-density="comfortable"] .ff .text-9\.5 { font-size: 10.5px; }
-html[data-ff-density="comfortable"] .ff .text-10 { font-size: 11px; }
-html[data-ff-density="comfortable"] .ff .text-10\.5 { font-size: 11.5px; }
-html[data-ff-density="comfortable"] .ff .text-11 { font-size: 12px; }
-html[data-ff-density="comfortable"] .ff .text-11\.5 { font-size: 12.5px; }
-html[data-ff-density="comfortable"] .ff .text-12 { font-size: 13px; }
-html[data-ff-density="comfortable"] .ff .text-12\.5 { font-size: 13.5px; }
-html[data-ff-density="comfortable"] .ff .text-13 { font-size: 14px; }
-html[data-ff-density="comfortable"] .ff .text-13\.5 { font-size: 14.5px; }
-html[data-ff-density="comfortable"] .ff .text-14 { font-size: 15px; }
-html[data-ff-density="comfortable"] .ff .text-15 { font-size: 16px; }
-html[data-ff-density="comfortable"] .ff .text-16 { font-size: 17px; }
-html[data-ff-density="comfortable"] .ff .text-17 { font-size: 18px; }
-html[data-ff-density="comfortable"] .ff .text-18 { font-size: 19px; }
-html[data-ff-density="comfortable"] .ff .text-19 { font-size: 20px; }
-html[data-ff-density="comfortable"] .ff .text-20 { font-size: 21px; }
-html[data-ff-density="comfortable"] .ff .text-21 { font-size: 22px; }
-html[data-ff-density="comfortable"] .ff .text-22 { font-size: 23px; }
-html[data-ff-density="comfortable"] .ff .text-26 { font-size: 27px; }
-@media (min-width: 640px) { html[data-ff-density="comfortable"] .ff .sm\:text-11 { font-size: 12px; } html[data-ff-density="comfortable"] .ff .sm\:text-21 { font-size: 22px; } }
-html[data-ff-density="comfortable"] .ff .text-xs { font-size: 13px; }
-html[data-ff-density="comfortable"] .ff .text-sm { font-size: 15px; }
+ * The app is set compact. Comfortable is one switch on the root: a pixel on the type sizes (--ff-up) and more room in
+ * rows, controls and panel padding. */
 /* Rows and controls. */
 html[data-ff-density="comfortable"] .ff td.h-\[38px\] { height: 46px; }
 html[data-ff-density="comfortable"] .ff td.h-8 { height: 38px; }

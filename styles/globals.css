@@ -38,31 +38,32 @@
   --font-plex: 'IBM Plex Sans', system-ui, sans-serif;
 
   /* The type scale, named by pixel size: text-10.5 is 10.5px. Dense on purpose, in half steps through the UI sizes. A
-     size not listed here fails `npm run lint` (outtrue/no-raw-values): add it here and to the Comfortable density step
-     in styles/fantasy.css, never as text-[Npx]. Size only: a text- class leaves the line height to its context. */
-  --text-8: 8px;
-  --text-8\.5: 8.5px;
-  --text-9: 9px;
-  --text-9\.5: 9.5px;
-  --text-10: 10px;
-  --text-10\.5: 10.5px;
-  --text-11: 11px;
-  --text-11\.5: 11.5px;
-  --text-12: 12px;
-  --text-12\.5: 12.5px;
-  --text-13: 13px;
-  --text-13\.5: 13.5px;
-  --text-14: 14px;
-  --text-15: 15px;
-  --text-16: 16px;
-  --text-17: 17px;
-  --text-18: 18px;
-  --text-19: 19px;
-  --text-20: 20px;
-  --text-21: 21px;
-  --text-22: 22px;
+     size not listed here fails `npm run lint` (outtrue/no-raw-values): add it here, never as text-[Npx]. Up to 22px (and
+     26) a size steps up by --ff-up, the pixel Comfortable density adds (styles/fantasy.css). Size only: a text- class
+     leaves the line height to its context. */
+  --text-8: calc(8px + var(--ff-up, 0px));
+  --text-8\.5: calc(8.5px + var(--ff-up, 0px));
+  --text-9: calc(9px + var(--ff-up, 0px));
+  --text-9\.5: calc(9.5px + var(--ff-up, 0px));
+  --text-10: calc(10px + var(--ff-up, 0px));
+  --text-10\.5: calc(10.5px + var(--ff-up, 0px));
+  --text-11: calc(11px + var(--ff-up, 0px));
+  --text-11\.5: calc(11.5px + var(--ff-up, 0px));
+  --text-12: calc(12px + var(--ff-up, 0px));
+  --text-12\.5: calc(12.5px + var(--ff-up, 0px));
+  --text-13: calc(13px + var(--ff-up, 0px));
+  --text-13\.5: calc(13.5px + var(--ff-up, 0px));
+  --text-14: calc(14px + var(--ff-up, 0px));
+  --text-15: calc(15px + var(--ff-up, 0px));
+  --text-16: calc(16px + var(--ff-up, 0px));
+  --text-17: calc(17px + var(--ff-up, 0px));
+  --text-18: calc(18px + var(--ff-up, 0px));
+  --text-19: calc(19px + var(--ff-up, 0px));
+  --text-20: calc(20px + var(--ff-up, 0px));
+  --text-21: calc(21px + var(--ff-up, 0px));
+  --text-22: calc(22px + var(--ff-up, 0px));
   --text-24: 24px;
-  --text-26: 26px;
+  --text-26: calc(26px + var(--ff-up, 0px));
   --text-28: 28px;
   --text-30: 30px;
   --text-32: 32px;
@@ -73,7 +74,9 @@
   --text-96: 96px;
   /* Tailwind's own text-xs and text-sm keep Tailwind 3's line heights in rem, which a child at another size inherits
      as a length (Tailwind 4 writes a ratio). */
+  --text-xs: calc(0.75rem + var(--ff-up, 0px));
   --text-xs--line-height: 1rem;
+  --text-sm: calc(0.875rem + var(--ff-up, 0px));
   --text-sm--line-height: 1.25rem;
 
   /* Fixed line heights in px, for a line that has to match a control or a chip: leading-18 is 18px. */
