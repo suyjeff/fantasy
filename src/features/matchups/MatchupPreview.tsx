@@ -1,7 +1,6 @@
 import React from 'react'
 import { lastName } from '@/shared/lib/names'
-import { roundName } from '@/engine/playoffSim'
-import { myPlayoffs } from '@/engine/playoffMode'
+import { myPlayoffs, roundNameOf } from '@/engine/playoffMode'
 import type { LeagueData } from '@/data/useLeagueData'
 import { useFantasy } from '@/shared/store/fantasy'
 import type { MatchupRead } from '@/shared/ui/matchup'
@@ -15,12 +14,7 @@ import { cx, fmt, ordinal } from '@/shared/ds'
 export const playoffRoundOf = (data: LeagueData, a: number, b: number, week: number): string | null => {
   const pm = myPlayoffs(data, a)
   if (!pm.on || pm.week !== week || pm.alive !== true || pm.opponent !== b) return null
-  const rounds = data.playoffRounds.filter((r) => r.length)
-  const i = rounds.findIndex((r) => r.includes(week))
-  if (i < 0) return null
-  const teams = Number(data.league.settings?.playoff_teams ?? 0)
-  const size = 2 ** Math.ceil(Math.log2(Math.max(2, teams)))
-  return roundName(size / 2 ** i)
+  return roundNameOf(data, week)
 }
 
 type Weak = { slot: string; id: string; text: string }

@@ -251,5 +251,3 @@ export const startSitTake = (lg: AsgmLeague, week: number, options: string[][]) 
     .filter(Boolean)
     .join(' ')
 }
-
-export const MOCK_ERRORS = ERRORS

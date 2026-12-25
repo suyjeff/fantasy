@@ -11,7 +11,7 @@
 # Snapshots of Sleeper's data (scripts/snapshot/build.mts), made by the deploy and never committed
 /public/data/
 
-# Research data (pulled by the scripts at tag research-2026, large)
+# Research data (pulled by the scripts at commit 2024eae, large)
 /research/data/
 /research/*.log
 __pycache__/

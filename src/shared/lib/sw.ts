@@ -7,16 +7,14 @@
 // under ?asgm=mock for a test of the worker itself.
 
 import { whenIdle } from './idle'
+import { isMock } from './mock'
 
 /** Checks for a new version at most this often while the page is open and in view. */
 const CHECK_MS = 30 * 60 * 1000
 /** A Reload whose worker never takes over reloads anyway after this long. */
 const TAKEOVER_MS = 3000
 
-const testing = () => {
-  const q = new URLSearchParams(window.location.search)
-  return q.get('asgm') === 'mock' && q.get('sw') !== '1'
-}
+const testing = () => isMock() && new URLSearchParams(window.location.search).get('sw') !== '1'
 
 /**
  * The version a worker serves (public/sw.js answers 'version'), or null if it does not say in time. The version is a

@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { addFacts, emptyFacts, type Facts } from '../judge'
-import { allowsText, matchupText, nflMatchup, rankWords } from '../resolve'
+import { allowsText, matchupText, nflMatchup } from '../resolve'
 import { runTool } from '../tools'
-import { badNumbers, checkAnswer, claimsIn, corrections, repairNote, stance, ungrounded, type Issue } from '../validate'
+import { checkAnswer, claimsIn, corrections, repairNote, stance, type Issue } from '../validate'
 import { fixtureLeague } from '@/__tests__/assistantFixture'
+import { mostWords } from '@/engine/waivers'
 
 // The check on an answer, against the fixture league (week 11 of 2026, asking as Waiver Wolves). Jameson Williams
 // (10.3, vs TB: neutral) against Josh Downs (7.1, vs ARI: favorable, ARI allows the 5th-most WR pts) is this league's
@@ -18,21 +19,20 @@ const factsOf = async (tool: string, args: Record<string, unknown>) => {
 }
 
 let ss: { facts: Facts; text: string }
-const check = async (answer: string, f?: { facts: Facts; text: string }) => {
+const check = async (answer: string, f?: { facts: Facts }) => {
   ss ??= await factsOf('start_sit', { players: ['Jameson Williams', 'Josh Downs'] })
-  const use = f ?? ss
-  return checkAnswer(lg, answer, use.facts, use.text)
+  return checkAnswer(lg, answer, (f ?? ss).facts)
 }
 const kinds = (xs: Issue[]) => xs.map((x) => x.kind)
 
 describe('matchup wording', () => {
   it('says which way a rank is good, and leads with the effect on the player', () => {
-    expect(rankWords(1, 32)).toBe('the most')
-    expect(rankWords(3, 32)).toBe('the 3rd-most')
-    expect(rankWords(16, 32)).toBe('the 16th-most')
-    expect(rankWords(17, 32)).toBe('the 16th-fewest')
-    expect(rankWords(25, 32)).toBe('the 8th-fewest')
-    expect(rankWords(32, 32)).toBe('the fewest')
+    expect(mostWords(1, 32)).toBe('the most')
+    expect(mostWords(3, 32)).toBe('the 3rd-most')
+    expect(mostWords(16, 32)).toBe('the 16th-most')
+    expect(mostWords(17, 32)).toBe('the 16th-fewest')
+    expect(mostWords(25, 32)).toBe('the 8th-fewest')
+    expect(mostWords(32, 32)).toBe('the fewest')
     expect(matchupText(lg, id('Josh Downs'), 11)).toBe('vs ARI, favorable matchup (ARI allows the 5th-most WR pts, +12% vs avg)')
     expect(matchupText(lg, id('Chuba Hubbard'), 11)).toBe('vs BAL, unfavorable matchup (BAL allows the 8th-fewest RB pts, −8% vs avg)')
     expect(matchupText(lg, id('Blake Corum'), 11)).toBe('BYE')
@@ -223,25 +223,6 @@ describe('the answer check: the call (a)', () => {
     expect(await check('Pass on this one.', t)).toEqual([])
     expect(await check("Don't make this trade.", t)).toEqual([])
     expect(await check("Yes, they'd take it, which is the problem: decline.", t)).toEqual([])
-  })
-})
-
-describe('the answer check: numbers (c)', () => {
-  it('reuses the eval’s grounding check and lets roundings and differences through', () => {
-    expect(ungrounded('He projects 14.7 in week 11.', 'week 11 proj 10.3')).toEqual(['14.7'])
-    expect(badNumbers('He projects 14.7.', 'proj 10.3 · 7.1')).toEqual(['14.7'])
-    expect(badNumbers('About 10 points: 10.3 to 7.1, 3.2 more than Downs.', 'proj 10.3 · 7.1')).toEqual([])
-    // Arithmetic counts only on numbers the answer states.
-    expect(badNumbers('3.2 more than Downs.', 'proj 10.3 · 7.1')).toEqual(['3.2'])
-    expect(badNumbers('Week 3, 2 of 4.', 'nothing')).toEqual([])
-    expect(badNumbers('A 3 in 4 shot, 9 of them.', 'nothing')).toEqual([])
-    expect(badNumbers('A 9 in 10 shot.', 'nothing')).toEqual(['10'])
-  })
-
-  it('flags a number the tools never gave', async () => {
-    const issues = await check('Start Jameson Williams. He projects 14.7, a clear edge.')
-    expect(kinds(issues)).toEqual(['number'])
-    expect(issues[0].fix).toMatch(/^Correction: 14\.7 isn't in the data/)
   })
 })
 

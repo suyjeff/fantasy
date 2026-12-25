@@ -5,7 +5,6 @@
 // question that asks for the whole table ("everyone's odds", "show me the full table") gets it whole, and up to three.
 import type { AsgmLeague } from './league'
 import type { Intent, Reading } from './pack'
-import { resolveTeam } from './resolve'
 import type { AsgmCard, AsgmContext } from './types'
 
 /** A card a tool produced this turn, and how the tool came to run. */
@@ -13,7 +12,6 @@ export type CardCandidate = {
   card: AsgmCard
   /** The tool that made it; 'lookup' for an instant answer. */
   tool: string
-  args?: Record<string, unknown>
   /** question: planned from the question; screen: from what is on screen; model: the model asked for it; lookup: an instant answer. */
   from: 'question' | 'screen' | 'model' | 'lookup'
 }
@@ -68,17 +66,14 @@ const PLAYERS_INTENTS: Record<string, Intent[]> = {
 }
 
 /** The teams and players a card is about, where it is about particular ones. */
-const aboutOf = (lg: AsgmLeague, c: CardCandidate): { teams: number[]; players: string[] } => {
-  const card = c.card
+const aboutOf = (card: AsgmCard): { teams: number[]; players: string[] } => {
   switch (card.kind) {
     case 'lineup':
       return { teams: [card.rosterId], players: card.changes.flatMap((x) => [x.in, x.out]) }
     case 'trade':
       return { teams: card.deal.teams, players: card.deal.moves.map((m) => m.player) }
-    case 'players': {
-      const team = card.team ?? (c.tool === 'team' ? teamArg(lg, c.args) : undefined)
-      return { teams: team != null ? [team] : [], players: card.rows.map((r) => r.id) }
-    }
+    case 'players':
+      return { teams: card.team != null ? [card.team] : [], players: card.rows.map((r) => r.id) }
     case 'waivers':
       return { teams: [], players: card.rows.flatMap((r) => [r.add, ...(r.drop ? [r.drop] : [])]) }
     case 'compare':
@@ -87,11 +82,6 @@ const aboutOf = (lg: AsgmLeague, c: CardCandidate): { teams: number[]; players: 
       // A table of the league: about whichever teams it is asked about.
       return { teams: [], players: [] }
   }
-}
-
-const teamArg = (lg: AsgmLeague, args?: Record<string, unknown>) => {
-  const r = resolveTeam(lg, args?.team)
-  return r.ok ? r.value : undefined
 }
 
 /** Whether a card answers what the question asks: its kind matches the question's intent. */
@@ -107,9 +97,8 @@ export const answers = (c: CardCandidate, reading: Reading, text: string) => {
 }
 
 /** Whether a card is about the question's subject, when the question has one. */
-export const onSubject = (lg: AsgmLeague, c: CardCandidate, subject: ReturnType<typeof subjectOf>) => {
-  const about = aboutOf(lg, c)
-  const card = c.card
+export const onSubject = ({ card }: CardCandidate, subject: ReturnType<typeof subjectOf>) => {
+  const about = aboutOf(card)
   // A team's card (its lineup, its core) shows only for a team the question is about.
   if ((card.kind === 'lineup' || card.kind === 'players') && about.teams.length) return about.teams.some((t) => subject.teams.includes(t))
   // A deal shows when it involves a team the question names, or a player it names.
@@ -141,15 +130,11 @@ export const pickCards = (lg: AsgmLeague, text: string, reading: Reading, contex
   const full = wantsFull(text)
   const subject = subjectOf(lg, text, reading, context)
   const rank = { lookup: 0, question: 1, model: 2, screen: 3 } as const
-  const seen = new Set<string>()
   const picked: AsgmCard[] = []
   const order = candidates.map((c, i) => ({ c, i })).sort((a, b) => rank[a.c.from] - rank[b.c.from] || a.i - b.i)
   for (const { c } of order) {
     if (picked.length >= (full ? CARD_CAP_FULL : CARD_CAP)) break
-    if (!answers(c, reading, text) || !onSubject(lg, c, subject)) continue
-    const key = JSON.stringify(c.card)
-    if (seen.has(key)) continue
-    seen.add(key)
+    if (!answers(c, reading, text) || !onSubject(c, subject)) continue
     // One card of a kind: a second odds table or lineup says the same again.
     if (picked.some((p) => p.kind === c.card.kind)) continue
     picked.push(shape(c.card, subject, full))

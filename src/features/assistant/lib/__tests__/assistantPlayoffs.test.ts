@@ -95,6 +95,16 @@ describe('playoff mode for the decision tools', () => {
     expect((await runTool('lineup', {}, buildAsgmLeague(fixtureData(), 2))).text).not.toContain('Playoff game')
   })
 
+  it('prints one range per player in a start/sit read', async () => {
+    const lg = buildAsgmLeague(playoffData(bracket()), 2)
+    const text = (await runTool('start_sit', { players: ['Chuba Hubbard', 'Kyle Monangai'] }, lg)).text
+    expect(text).toContain('Playoff game, win or go home')
+    for (const name of ['Chuba Hubbard', 'Kyle Monangai']) {
+      const ranges = text.split('\n').filter((l) => l.startsWith(`- ${name}`)).flatMap((l) => l.match(/range [\d.]+–[\d.]+/g) ?? [])
+      expect(ranges, name).toHaveLength(1)
+    }
+  })
+
   it('ranks pickups on the weeks you still play and spends FAAB', async () => {
     const lg = buildAsgmLeague(playoffData(bracket()), 2)
     const out = await runTool('waivers', {}, lg)

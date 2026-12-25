@@ -11,6 +11,7 @@
 import { sharedUrl } from '@/data/sharedGrades'
 import { escapeRe } from '@/shared/lib/names'
 import { readJson } from '@/shared/lib/storage'
+import { isMock } from './mock'
 
 /** The report the worker stores. workers/grades mirrors this type; bump `v` on any change to it. */
 export type ErrorReport = {
@@ -90,7 +91,7 @@ export const reportUrl = (): string | null => {
   if (!import.meta.env.PROD || typeof window === 'undefined') return null
   const host = window.location.hostname
   if (host === 'localhost' || host === '127.0.0.1' || host === '[::1]' || host === '::1') return null
-  if (new URLSearchParams(window.location.search).get('asgm') === 'mock') return null
+  if (isMock()) return null
   const base = sharedUrl()
   return base ? `${base}/report` : null
 }

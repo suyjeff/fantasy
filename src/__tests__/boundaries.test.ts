@@ -24,6 +24,7 @@ const SHARED_FROM: Record<string, { by: string[]; why: string }> = {
   'features/assistant/lib/league.ts': { by: ['startsit'], why: "Start/Sit's GM take reads the league as the assistant does" },
   'features/assistant/lib/judge.ts': { by: ['startsit'], why: "Start/Sit's GM take is the assistant's own judgement of the call" },
   'features/assistant/lib/resolve.ts': { by: ['startsit'], why: "Start/Sit's GM take names players as the assistant does" },
+  'features/startsit/lib/startSit.ts': { by: ['assistant'], why: "the range Assistant GM quotes for a player is Start/Sit's" },
   'features/trades/TradeDock.tsx': { by: ['assistant', 'palette', 'players'], why: "the trade builder's dock (useTradeDock): anything can start a trade" },
   'features/trades/TradeCard.tsx': { by: ['share'], why: "a shared trade draws the card's sides and leverage (useTradeSides, useLeverages)" },
   'features/trades/useTradeSearch.ts': { by: ['dashboard'], why: "the Dashboard's trade widget runs the Trades page's search" },

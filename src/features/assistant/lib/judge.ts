@@ -21,8 +21,10 @@ export type CallFact =
 /** A schedule over several weeks, read the same way as a week's matchup. */
 export type SpanFact = { id: string; span: string; dir: MatchDir; pct: number }
 
-/** What a tool's text stands on, for the answer check: its calls, the week matchups it showed, the schedules. */
-/** `seen.loose`: shown only in a fantasy matchup's lineups, where an answer's "tough matchup" may be the fantasy one. */
+/**
+ * What a tool's text stands on, for the answer check: its calls, the week matchups it showed, the schedules.
+ * `seen.loose`: shown only in a fantasy matchup's lineups, where an answer's "tough matchup" may be the fantasy one.
+ */
 export type Facts = { calls: CallFact[]; seen: { id: string; week: number; loose?: boolean }[]; spans: SpanFact[] }
 
 export const emptyFacts = (): Facts => ({ calls: [], seen: [], spans: [] })

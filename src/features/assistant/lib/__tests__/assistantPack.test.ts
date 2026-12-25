@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { firstPayload, trimHistory } from '../loop'
-import { leagueBrief, PACK_LIMIT, packText, planPreRuns, playersIn, readQuestion } from '../pack'
+import { prepare, trimHistory } from '../loop'
+import { leagueBrief, PACK_LIMIT, packText, planPreRuns, readQuestion } from '../pack'
 import { suggestions } from '../suggest'
 import { findPlayers, findTeams, namesShared } from '../find'
 import { quickAnswer, withoutTeams } from '../quick'
@@ -27,15 +27,22 @@ describe('the fixture', () => {
 
 describe('reading the question', () => {
   it('finds the players it names: full names, surnames written as names, and "my RB2"', () => {
-    expect(names(playersIn(lg, 'Hubbard or Skattebo at flex this week?'))).toEqual(['Chuba Hubbard', 'Cam Skattebo'])
-    expect(names(playersIn(lg, "What would it take to get Ja'Marr Chase?"))).toEqual(["Ja'Marr Chase"])
-    expect(names(playersIn(lg, 'Should I bench my RB2 against the Ravens?'))).toEqual(['Chuba Hubbard'])
+    expect(names(findPlayers(lg, 'Hubbard or Skattebo at flex this week?'))).toEqual(['Chuba Hubbard', 'Cam Skattebo'])
+    expect(names(findPlayers(lg, "What would it take to get Ja'Marr Chase?"))).toEqual(["Ja'Marr Chase"])
+    expect(names(findPlayers(lg, 'Should I bench my RB2 against the Ravens?'))).toEqual(['Chuba Hubbard'])
     // Everyday words are not players.
-    expect(playersIn(lg, 'should i chase a trade or love my team')).toEqual([])
+    expect(findPlayers(lg, 'should i chase a trade or love my team')).toEqual([])
+    const both = { ...lg, memo: new Map() } as AsgmLeague
+    const rostered = Object.fromEntries(Object.values(lg.data.players).filter((p) => /^(Terry McLaurin|Jalen Hurts)$/.test(p.name)).map((p) => [p.id, lg.myRosterId!]))
+    expect(Object.keys(rostered)).toHaveLength(2)
+    both.analysis = { ...lg.analysis, rosteredBy: { ...lg.analysis.rosteredBy, ...rostered } }
+    expect(findPlayers(both, 'who should I start, my matchup is scary')).toEqual([])
+    expect(findPlayers(both, 'what hurts my playoff odds most')).toEqual([])
+    expect(names(findPlayers(both, 'should I start Hurts'))).toEqual(['Jalen Hurts'])
   })
 
   it('finds players however they are typed: first names, nicknames, initials, initial + surname, typos, lower case', () => {
-    const one = (q: string) => names(playersIn(lg, q))
+    const one = (q: string) => names(findPlayers(lg, q))
     expect(one('what team has Puka')).toEqual(['Puka Nacua'])
     expect(one('who has puka')).toEqual(['Puka Nacua'])
     expect(one("Puka's owner?")).toEqual(['Puka Nacua'])
@@ -134,18 +141,19 @@ describe('the context pack', () => {
 
   it('keeps every battery question to one compact message', async () => {
     for (const q of QUESTIONS) {
-      const p = await firstPayload({ history: [], text: q.q, context: q.context, league: lg, provider: 'house' })
+      const quick = quickAnswer(lg, q.q, q.context)
       // Plain lookups are answered by the app itself, with every fact they need; nothing else is.
       if (q.route === 'quick') {
-        expect(p.quick, `${q.id} is a plain lookup`).toBeTruthy()
-        for (const re of q.needs ?? []) expect(p.quick!.text, `${q.id} says ${re}`).toMatch(re)
+        expect(quick, `${q.id} is a plain lookup`).toBeTruthy()
+        for (const re of q.needs ?? []) expect(quick!.text, `${q.id} says ${re}`).toMatch(re)
         continue
       }
-      expect(p.quick, `${q.id} needs the model`).toBeNull()
+      expect(quick, `${q.id} needs the model`).toBeNull()
+      const p = await prepare({ history: [], text: q.q, context: q.context, league: lg, provider: 'house' }, new AbortController().signal)
       const ran = p.plan.map((x) => x.tool)
       for (const t of q.pre ?? []) expect(ran, `${q.id} pre-runs ${t}`).toContain(t)
       if (q.pre && !q.pre.length) expect(ran).toEqual([])
-      const user = p.messages[p.messages.length - 1].content as string
+      const user = p.question
       expect(user.length).toBeLessThanOrEqual(PACK_LIMIT + 1300)
       expect(user).toMatch(/^CONTEXT \(computed by the app/)
       expect(user.endsWith(`QUESTION: ${q.q}`)).toBe(true)

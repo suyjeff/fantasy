@@ -11,7 +11,7 @@ const COMMON = new Set(
   (
     'a about above after again against all also am an and any are as at away back bad be because been before being below best better between big both bring but buy by ' +
     'call can cash catch check close could cut day did do does doing done down drop each easy end even every face fair fall far fast few fill find first five flex for ' +
-    'four free from full game get give go going good got great had half hand has have he help her here high him his hold home how if in into is it its just keep kind ' +
+    'four free from full game get give go going good got great had half hand has have he help her here high him his hold home how hurts if in into is it its just keep kind ' +
     'king know last late lead least left less let like line little long look lose lot love low made make man many march mark may me might mine miss more most move much ' +
     'must my need never new next nice no not now of off old on once one only open or other our out over own pass pay pick play point power price pull put rather read ' +
     'real rest rich right round run safe same say season see sell send set shall she short should show side sit six so some start stay still stop such sure swap take ' +
@@ -27,13 +27,12 @@ const COMMON = new Set(
 /** Words a name follows or precedes ("who has ___", "___ or ___"): where a misspelt name is read as one. */
 const SLOT = new Set('has have owns own owned got about is on start sit bench drop add get trade for with and or vs versus over than of rostered owner keep cut sell buy bid'.split(' '))
 
-/** Nicknames that no rule derives: the short form → the player's full name (normalised). */
+/** Short forms that always mean one player, whoever else has the name: the form → his full name (normalised). */
 const NICKS: Record<string, string> = {
   cmc: 'christian mccaffrey',
   jj: 'justin jefferson',
   jt: 'jonathan taylor',
   tmac: 'terry mclaurin',
-  scary: 'terry mclaurin',
   jamo: 'jameson williams',
   kw3: 'kenneth walker',
   ajb: 'aj brown',
@@ -53,10 +52,8 @@ const NICKS: Record<string, string> = {
   kittle: 'george kittle',
   mahomes: 'patrick mahomes',
   lamar: 'lamar jackson',
-  hurts: 'jalen hurts',
   burrow: 'joe burrow',
   gibbs: 'jahmyr gibbs',
-  sauce: 'ahmad gardner',
 }
 
 type Tok = { raw: string; norm: string; cap: boolean; poss: boolean }

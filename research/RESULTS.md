@@ -4,7 +4,7 @@ The forecast was refitted and re-tested on 1,365 Sleeper league-seasons (2022–
 through the app's own `lib/` code. Every tuned constant was chosen on 2022–24, and a change was adopted only if it beat
 the shipped model on 2025 (which no fit saw) by more than its 95% interval. Intervals come from a bootstrap that
 resamples whole league-seasons, because games inside a league share managers and scoring. The study's scripts, its raw
-numbers and the commands to re-run it are at git tag `research-2026`.
+numbers and the commands to re-run it are at commit `2024eae`.
 
 ## Data
 

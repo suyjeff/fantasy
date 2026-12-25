@@ -25,6 +25,7 @@ import {
   type PhoneBarSlot,
   IconButton,
 } from '@/shared/ds'
+import { typing } from '@/shared/lib/typing'
 import SwipeSheet, { type SwipeSheetHandle } from '@/shared/ds/SwipeSheet'
 import { lockScroll, scrollPage } from '@/shared/ds/scrollLock'
 
@@ -293,13 +294,6 @@ const FootWho = ({ me }: { me: NonNullable<ShellProps['me']> }) => (
     </span>
   </>
 )
-
-/** Whether a key press belongs to a field, so no shortcut answers it. */
-export const typing = (e: KeyboardEvent) => {
-  const t = e.target as HTMLElement | null
-  // An open dropdown takes letters and digits for type-ahead.
-  return !!t && (t.tagName === 'INPUT' || t.tagName === 'SELECT' || t.tagName === 'TEXTAREA' || t.isContentEditable || t.getAttribute('aria-expanded') === 'true')
-}
 
 const Shell = (props: ShellProps) => {
   const { section, onNavigate, children, title, loading, onRefresh, leagues, leagueId, onSidebar } = props

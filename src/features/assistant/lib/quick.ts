@@ -5,8 +5,8 @@ import { optimalLineup } from '@/engine/lineup'
 import { nameOf, teamName, type AsgmLeague } from './league'
 import { namesShared } from './find'
 import { readQuestion } from './pack'
-import { currentWeek, depthLabels, gameText, matchupText, r1, rangeOf, statusText } from './resolve'
-import { matchupOf, standingOf, standingRows, recordOf, weekPts } from './tools'
+import { currentWeek, depthLabels, gameText, matchupText, r1, statusText } from './resolve'
+import { lp, matchupOf, standingOf, standingRows, rangeText, recordOf, weekPts } from './tools'
 import type { AsgmAction, AsgmCard, AsgmContext } from './types'
 import { ordinal } from '@/shared/lib/format'
 import { odds, simOdds } from '@/shared/ds/format'
@@ -110,12 +110,11 @@ const projection = (lg: AsgmLeague, id: string, week: number): Quick | null => {
   const name = nameOf(lg, id)
   const p = weekPts(lg, week)(id)
   const m = matchupText(lg, id, week)
-  const { low, high } = rangeOf(lg, id, p)
   const st = statusText(lg, id, week)
   const ros = lg.analysis.horizon.perWeek[id]
   const lead = m === 'BYE' ? `${name} is on bye in week ${week}: 0 projected.` : `${name} projects ${r1(p)} in week ${week}${m ? `, ${m}` : ''}.`
   const lines = [lead]
-  if (m !== 'BYE' && p > 0) lines.push(`Range ${r1(low)}–${r1(high)} (a 20th to 80th percentile game).`)
+  if (m !== 'BYE' && p > 0) lines.push(`Range ${rangeText(lg, id, week)} (a 10th to 90th percentile game).`)
   if (ros != null) lines.push(`Rest of season: ${r1(ros)} pts/wk.`)
   if (st) lines.push(`Status: ${st}.`)
   return { kind: 'projection', label: `Reading ${possessive(name)} week ${week} projection`, text: lines.join(' '), cards: [{ kind: 'players', title: `Week ${week}`, rows: [{ id, value: `${r1(p)} proj`, note: m || undefined }] }], actions: [{ kind: 'openPlayer', id, label: `Open ${name}` }] }
@@ -134,11 +133,11 @@ const lineup = (lg: AsgmLeague, rid: number, week: number, pos: string | null): 
     const m = gameText(lg, id, week)
     return m ? ` (${m})` : ''
   })()}`
-  const best = optimalLineup(slots, team.players.filter((id) => lg.data.players[id]).map((id) => ({ id, fpos: lg.data.players[id].fpos?.length ? lg.data.players[id].fpos : [lg.data.players[id].pos], pts: pts(id) })))
+  const best = optimalLineup(slots, lp(lg, team.players, pts))
   const bestIds = new Set(best.assignments.filter(Boolean).map((p) => p!.id))
   const setTotal = set.reduce((a, id) => a + (id ? pts(id) : 0), 0)
   if (pos) {
-    const idx = slots.map((s, i) => i).filter((i) => (pos === 'FLEX' ? /FLEX/.test(slots[i].name) : slots[i].name === pos || (set[i] && lg.data.players[set[i]!]?.pos === pos && !/FLEX/.test(slots[i].name))))
+    const idx = slots.map((_, i) => i).filter((i) => (pos === 'FLEX' ? /FLEX/.test(slots[i].name) : slots[i].name === pos || (set[i] && lg.data.players[set[i]!]?.pos === pos && !/FLEX/.test(slots[i].name))))
     const ids = idx.map((i) => set[i]).filter((x): x is string => !!x)
     const flexers = pos !== 'FLEX' ? slots.map((s, i) => (/FLEX/.test(s.name) && set[i] && lg.data.players[set[i]!]?.pos === pos ? set[i]! : null)).filter((x): x is string => !!x) : []
     if (!idx.length) return null

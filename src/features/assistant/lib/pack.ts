@@ -5,11 +5,10 @@ import type { Deal } from '@/engine/deal'
 import { nameOf, teamName, type AsgmLeague } from './league'
 import { FIRST_PERSON, subjectOf } from './cards'
 import { findTeams, findPlayers } from './find'
-import { playoffView } from '@/engine/playoffMode'
-import { currentWeek, depthLabels, memo, expOf, gameOf, nflMatchup, opponentIn, playoffsOf, projOf, r1, roundOf } from './resolve'
-import { priceDeal, runTool, toolLabel, type Args, type ToolOut } from './tools'
+import { playoffView, tradeWindow, roundNameOf } from '@/engine/playoffMode'
+import { currentWeek, depthLabels, memo, expOf, gameOf, nflMatchup, opponentIn, playoffsOf, projOf, r1 } from './resolve'
+import { priceDeal, recordOf, runTool, toolLabel, tradesClosed, type Args, type ToolOut } from './tools'
 import type { AsgmContext } from './types'
-import { recordText } from '@/shared/lib/format'
 import { odds, simOdds } from '@/shared/ds/format'
 
 export type Intent =
@@ -61,9 +60,6 @@ const POS_OF: [RegExp, string][] = [
   [/^(def|dst|d\/st|defen)/i, 'DEF'],
   [/^flex/i, 'FLEX'],
 ]
-/** Players a question names, in the order it names them: full names, surnames, first names, nicknames, initials,
- * typos, and "my RB2" / "<team>'s WR1" labels (src/features/assistant/lib/find.ts). */
-export const playersIn = (lg: AsgmLeague, text: string): string[] => findPlayers(lg, text)
 
 /**
  * A question about whether a trade gets accepted, said with odds or chance words: "what are the odds they accept",
@@ -284,13 +280,13 @@ export const leagueBrief = (lg: AsgmLeague, context?: AsgmContext) => {
   const s = L.settings ?? {}
   const week = currentWeek(lg)
   const out: string[] = []
-  const deadline = Number(s.trade_deadline ?? 0)
-  const closed = deadline && week > deadline
+  const { deadline } = tradeWindow(data)
+  const closed = tradesClosed(lg)
   out.push(
     `League: ${L.name} · ${analysis.teams.length} teams · ${scoringName(L.scoring_settings ?? {})} · lineup: ${slotsText(lg)} · ${s.waiver_type === 2 ? `FAAB $${s.waiver_budget ?? '?'}${data.tradeFaab ? ' (tradeable)' : ''}` : 'waiver priority, no FAAB'} · ${data.provider === 'espn' ? 'ESPN' : 'Sleeper'}.`,
   )
   out.push(
-    `Calendar: NFL week ${week}${data.state.season_type !== 'regular' ? ` (${data.state.season_type})` : ''}; ${data.futureWeeks.length} regular-season weeks left; playoffs weeks ${data.playoffWeeks.join(', ') || '?'} (${s.playoff_teams ?? '?'} teams)${deadline ? `; trade deadline week ${deadline}${closed ? ' (passed: no trades)' : deadline === week ? ' (this week: last chance to trade)' : ''}` : ''}${(s.league_average_match ?? 0) ? '; plays the league median each week' : ''}.`,
+    `Calendar: NFL week ${week}${data.state.season_type !== 'regular' ? ` (${data.state.season_type})` : ''}; ${data.futureWeeks.length} regular-season weeks left; playoffs weeks ${data.playoffWeeks.join(', ') || '?'} (${s.playoff_teams ?? '?'} teams)${closed ? `; no trades: ${closed}` : deadline ? `; trade deadline week ${deadline}${deadline === week ? ' (this week: last chance to trade)' : ''}` : ''}${(s.league_average_match ?? 0) ? '; plays the league median each week' : ''}.`,
   )
   if (data.horizonSource !== 'projections') out.push('Note: no projections for the weeks ahead are loaded; values come from results so far.')
   const rid = lg.myRosterId
@@ -304,7 +300,7 @@ export const leagueBrief = (lg: AsgmLeague, context?: AsgmContext) => {
     const nw = models.forecast?.nextWeek.find((g) => g.a === rid || g.b === rid)
     const pWin = nw ? (nw.a === rid ? nw.pA : 1 - nw.pA) : null
     out.push(
-      `You: ${t.name} · ${se ? recordText(se) : ''} · power #${analysis.powerById[rid]?.rank ?? '–'} of ${analysis.teams.length}${sim ? ` · playoffs ${simOdds(sim, 'playoffs')}, title ${simOdds(sim, 'title')}` : ''}${models.faab ? ` · FAAB $${models.faab.remaining[rid] ?? 0} left` : ''}${opp != null ? ` · week ${week} vs ${teamName(lg, opp)}${pWin != null ? ` (${odds(pWin)} to win)` : ''}` : ''}.`,
+      `You: ${t.name} · ${se ? recordOf(lg, rid) : ''} · power #${analysis.powerById[rid]?.rank ?? '–'} of ${analysis.teams.length}${sim ? ` · playoffs ${simOdds(sim, 'playoffs')}, title ${simOdds(sim, 'title')}` : ''}${models.faab ? ` · FAAB $${models.faab.remaining[rid] ?? 0} left` : ''}${opp != null ? ` · week ${week} vs ${teamName(lg, opp)}${pWin != null ? ` (${odds(pWin)} to win)` : ''}` : ''}.`,
     )
     const labels = depthLabels(lg, rid, week)
     const starters = new Set((t.roster.starters ?? []).filter((x) => x && x !== '0'))
@@ -330,7 +326,7 @@ export const leagueBrief = (lg: AsgmLeague, context?: AsgmContext) => {
 export const playoffBrief = (lg: AsgmLeague, rid: number, week: number) => {
   const po = playoffsOf(lg, rid)
   if (po.over) return `Playoffs: the season is over${po.finalWeek ? ` (the final was week ${po.finalWeek})` : ''}.${po.champion ? ' You won the title.' : ''} Lineup and waiver moves no longer count.`
-  const round = roundOf(lg, week)
+  const round = roundNameOf(lg.data, week)
   const head = `Playoffs: week ${week}${round ? ` is the ${round.toLowerCase()}` : ''}${po.finalWeek ? `; the final is week ${po.finalWeek}` : ''}.`
   if (po.alive === false) {
     // Out of the title race but still paired this week: a placement game, or the toilet bowl.
