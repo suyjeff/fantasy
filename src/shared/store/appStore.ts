@@ -3,7 +3,7 @@ import { createRouter, type Route } from './router'
 import type { ModelConfig } from '@/engine/war'
 import type { PowerWeights } from '@/engine/power'
 import type { FantasyCtx } from './fantasy'
-import type { Prefs } from './prefs'
+import { loadPrefs, type Prefs } from './prefs'
 import { sheetKey, type SheetRef } from '@/shared/shell/sheetRef'
 import type { SettingsTab } from '@/shared/shell/settingsTabs'
 import { SECTION_KEYS, routeAlias, type SectionKey } from '@/shared/shell/sections'
@@ -28,8 +28,7 @@ export type LoadState = {
 }
 
 export type AppState = {
-  /** Null until read from storage, on the first client render. */
-  prefs: Prefs | null
+  prefs: Prefs
   route: Route<SectionKey>
   /** The league, its models and your reads of it: what every league view reads (src/shared/store/fantasy). */
   fantasy: FantasyCtx | null
@@ -45,7 +44,7 @@ export type AppState = {
 const NO_SHEETS: SheetRef[] = []
 
 export const appStore = createStore<AppState>({
-  prefs: null,
+  prefs: loadPrefs(),
   route: { section: 'dash', sub: null, page: null },
   fantasy: null,
   load: { loading: false, progress: '', error: null, loaded: false, loadedAt: null, drawn: null },
@@ -67,7 +66,7 @@ export const router = createRouter<SectionKey>(
 )
 
 /** Your settings: merged in, the functional way, so two in one handler both land. */
-export const setPrefs = (patch: Partial<Prefs>) => appStore.set((s) => ({ prefs: s.prefs ? { ...s.prefs, ...patch } : s.prefs }))
+export const setPrefs = (patch: Partial<Prefs>) => appStore.set((s) => ({ prefs: { ...s.prefs, ...patch } }))
 
 // The detail sheet. The same thing twice in a row is one entry; the trail keeps the last eight.
 export const openSheet = (r: SheetRef) =>

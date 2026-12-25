@@ -1,19 +1,17 @@
-import { useEffect } from 'react'
+import { useEffect, useLayoutEffect } from 'react'
 import { useMedia } from '@/shared/ds/hooks'
 import { resolveMode, themeById, themeVars, tokensFor, type Mode, type Scheme } from '@/shared/lib/themes'
 
 /**
  * Applies a theme to every `.ff` root: one injected stylesheet, `html .ff { … }`, which outranks the defaults in
  * fantasy.css and their dark-mode media query. The root element takes the theme's page colour, so the canvas is never
- * the browser's white. Nothing is injected until `ready` (saved preferences read), so a dark system or a saved theme
- * never flashes the default light one first.
+ * the browser's white. Applied before the first paint, so a saved theme never flashes the default one first.
  */
-export const useTheme = (id: string | null | undefined, scheme: Scheme, ready = true): Mode => {
+export const useTheme = (id: string | null | undefined, scheme: Scheme): Mode => {
   const systemDark = useMedia('(prefers-color-scheme: dark)')
   const theme = themeById(id)
   const mode = resolveMode(theme, scheme, systemDark)
-  useEffect(() => {
-    if (!ready) return
+  useLayoutEffect(() => {
     const { colorScheme, ...vars } = themeVars(theme, mode)
     // The build writes light-dark() for older browsers as two switches it sets only beside the stylesheet's own
     // color-scheme (`initial` on, empty off), so they are set with this one too.
@@ -52,7 +50,7 @@ export const useTheme = (id: string | null | undefined, scheme: Scheme, ready = 
     // The canvas, which shows wherever nothing is painted (behind Safari's toolbar, past a rubber-band): the page's
     // ground, not the browser's white (fantasy.css has the default theme's for before this).
     document.documentElement.style.backgroundColor = `rgb(${vars['--ff-bg']})`
-  }, [theme, mode, ready])
+  }, [theme, mode])
   useEffect(
     () => () => {
       document.getElementById('ff-theme')?.remove()

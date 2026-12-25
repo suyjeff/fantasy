@@ -1,7 +1,7 @@
 import React, { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { FantasyCtx } from '@/shared/store/fantasy'
 import { appStore, backSheet, closeSettings, closeSheet, leaveSettings, openSettings, router, setPalette, setPrefs, setSettingsTab, sheetApi, useApp, type LoadState } from '@/shared/store/appStore'
-import { PREFS_KEY, loadPrefs, type Prefs } from '@/shared/store/prefs'
+import { PREFS_KEY, type Prefs } from '@/shared/store/prefs'
 import { TradeDockProvider, preloadTradeBuilder } from '@/features/trades/TradeDock'
 import Shell, { preloadTour } from '@/shared/shell/Shell'
 import { sectionLabel, type SectionKey } from '@/shared/shell/sections'
@@ -140,7 +140,7 @@ const Settings = dynamic(loadSettings, { loading: fallback() })
 const loadReveal = retryOnce(() => import('@/features/power/PowerReveal'))
 const PowerReveal = dynamic(loadReveal, { loading: fallback() })
 const SharedTradeOpener = dynamic(retryOnce(() => import('@/features/trades/SharedTradeOpener')), { loading: fallback() })
-// Until the form's code is in, the same blank page as before prefs are read. Preloaded too: Settings' "Switch user"
+// Until the form's code is in, a blank page. Preloaded too: Settings' "Switch user"
 // brings it back.
 const loadOnboarding = retryOnce(() => import('@/features/onboarding/Onboarding'))
 const Onboarding = dynamic(loadOnboarding, { loading: ({ error }) => <div className="ff min-h-dvh bg-ff-bg pt-[30dvh]">{error && <LoadFailed inline />}</div> })
@@ -149,7 +149,7 @@ const INTERACTIONS: (() => Promise<unknown>)[] = [loadSheets, preloadTradeBuilde
 let intentArmed = false
 /** The first touch, pointer or key on the page fetches the sheet's chunk (and the builder's) at once, not in idle time. */
 const preloadOnIntent = () => {
-  if (intentArmed || typeof window === 'undefined') return
+  if (intentArmed) return
   intentArmed = true
   const go = () => {
     for (const t of ['pointerdown', 'pointerover', 'keydown', 'focusin'] as const) window.removeEventListener(t, go, true)
@@ -231,17 +231,15 @@ const LeagueSync = () => {
   // Nothing loads until a username is confirmed. Once one has been this
   // session, reopening the form (switch) keeps the current data live, so
   // backing out of it costs nothing.
-  const [ready, setReady] = useState(false)
-  useEffect(() => {
-    if (prefs?.onboarded) setReady(true)
-  }, [prefs?.onboarded])
+  const [ready, setReady] = useState(prefs.onboarded)
+  if (prefs.onboarded && !ready) setReady(true)
   const opts = useMemo<LoadOptions | null>(() => {
-    if (!prefs || !ready) return null
+    if (!ready) return null
     const common = { season: prefs.season, horizon: prefs.horizon, playoffWeight: prefs.playoffWeight }
     return prefs.provider === 'espn' && prefs.espnLeagueId
       ? { ...common, provider: 'espn', leagueId: prefs.espnLeagueId, teamId: prefs.espnTeamId }
       : { ...common, provider: 'sleeper', username: prefs.username, leagueId: prefs.leagueId }
-  }, [ready, prefs?.provider, prefs?.username, prefs?.leagueId, prefs?.espnLeagueId, prefs?.espnTeamId, prefs?.season, prefs?.horizon, prefs?.playoffWeight]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [ready, prefs.provider, prefs.username, prefs.leagueId, prefs.espnLeagueId, prefs.espnTeamId, prefs.season, prefs.horizon, prefs.playoffWeight]) // eslint-disable-line react-hooks/exhaustive-deps
   const { data: loaded, loadedAt, error, loading, progress, reload: reloadData } = useLeagueData(opts)
   useLayoutEffect(() => {
     reloadLeague = reloadData
@@ -301,13 +299,13 @@ const LeagueSync = () => {
   // forecast it has. The build itself (a fresh analysis, the history and the season simulation) runs off the main
   // thread (src/engine/engine), and until it lands the page keeps drawing the last one with the league it was built for, so
   // the league drawn (`data`) and its models always go together.
-  const model = useDeferredValue(prefs?.model)
-  const weights = useDeferredValue(prefs?.weights)
+  const model = useDeferredValue(prefs.model)
+  const weights = useDeferredValue(prefs.weights)
   const drawn = useEngine(loaded, nudged, live, model)
   const data = drawn?.data ?? null
   const core = drawn?.core ?? null
   const models = drawn?.models ?? null
-  const analysis = useMemo(() => (core && weights ? withWeights(core, weights) : null), [core, weights])
+  const analysis = useMemo(() => (core ? withWeights(core, weights) : null), [core, weights])
   // Keyed on the core, not the weighted analysis: the playoffs read no power ranking, so a weight slider never
   // reworks the bracket's odds.
   const playoffs = useMemo(() => (data && core && models ? sharePlayoffs(data, core, models) : null), [data, core, models])
@@ -339,7 +337,7 @@ const LeagueSync = () => {
     () => (data && analysis && core && models && playoffs ? { data, analysis, core, models, playoffs, adjust, grades, go, ...sheetApi } : null),
     [data, analysis, core, models, playoffs, adjust, grades],
   )
-  const drawnPrefs = useMemo(() => (weights && model ? { weights, model } : null), [weights, model])
+  const drawnPrefs = useMemo(() => ({ weights, model }), [weights, model])
   const hasLoaded = !!nudged
   const load = useMemo<LoadState>(() => ({ loading, progress, error, loaded: hasLoaded, loadedAt, drawn: drawnPrefs }), [loading, progress, error, hasLoaded, loadedAt, drawnPrefs])
   // Into the store before the browser paints: a reader (the page included) re-renders in the same frame.
@@ -384,23 +382,18 @@ const FantasyPage = () => {
   const data = league?.data ?? null
   const analysis = league?.analysis ?? null
   const models = league?.models ?? null
-  useTheme(prefs?.theme, prefs?.scheme ?? 'system', prefs != null)
+  useTheme(prefs.theme, prefs.scheme)
   // Density is one attribute on the root; styles/fantasy.css scales type and rows from it.
-  useEffect(() => {
-    if (!prefs) return
+  useLayoutEffect(() => {
     document.documentElement.dataset.ffDensity = prefs.density
     return () => {
       delete document.documentElement.dataset.ffDensity
     }
-  }, [prefs?.density]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [prefs.density])
   // Haptics follow the setting; a side-scrolled table's columns tick as a swipe brings them in (src/shared/lib/haptics decides
   // whether a finger is on that table, or its momentum still carries it).
-  useEffect(() => {
-    if (prefs) haptic.setEnabled(prefs.haptics !== false)
-  }, [prefs?.haptics]) // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => {
-    if (prefs) sound.setEnabled(prefs.sound !== false)
-  }, [prefs?.sound]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => haptic.setEnabled(prefs.haptics), [prefs.haptics])
+  useEffect(() => sound.setEnabled(prefs.sound), [prefs.sound])
   useEffect(() => subscribeColumnEnter((e) => void haptic.column(e.scroller)), [])
   // The page scrolls vertically only: styles/fantasy.css locks the sideways axis on html/body while this class is set.
   useEffect(() => {
@@ -412,7 +405,7 @@ const FantasyPage = () => {
   // was showing and puts that page's address back, so Back never lands on a settings route. The route follows the
   // address from here (src/shared/store/router.ts), after the last route that was not Settings' is kept track of.
   const lastRoute = useRef(appStore.get().route)
-  useEffect(() => {
+  useLayoutEffect(() => {
     const keep = () => {
       if (!SETTINGS_HASH.test(window.location.hash)) lastRoute.current = appStore.get().route
     }
@@ -436,13 +429,7 @@ const FantasyPage = () => {
     window.addEventListener('hashchange', read)
     return () => window.removeEventListener('hashchange', read)
   }, [])
-  useEffect(() => {
-    appStore.set({ prefs: loadPrefs() })
-  }, [])
-  useEffect(() => {
-    if (!prefs) return
-    writeStored(PREFS_KEY, JSON.stringify(prefs))
-  }, [prefs])
+  useEffect(() => void writeStored(PREFS_KEY, JSON.stringify(prefs)), [prefs])
 
   // The Playoffs outline follows the league's phase from here on, and the next visit starts from it.
   if (data) playoffsLive = isPlayoffMode(data)
@@ -456,9 +443,7 @@ const FantasyPage = () => {
 
   // Cmd/Ctrl+K opens the command palette from anywhere, fields included; again closes it.
   // Only once the app is up: on the loader or onboarding there is nothing to jump to, and a press there must not open it later.
-  const appUp = !!(league && prefs)
-  const canPalette = useRef(appUp)
-  canPalette.current = appUp
+  const appUp = !!league
   useEffect(() => {
     if (!appUp) setPalette(false)
   }, [appUp])
@@ -467,11 +452,11 @@ const FantasyPage = () => {
   // the page spends waiting on the network anyway), so a tap on the first frame of the board opens one at once. The
   // model build's worker starts then too, so the league's first build does not wait on its script.
   useEffect(() => {
-    if (!prefs?.onboarded) return
+    if (!prefs.onboarded) return
     preloadEngine()
     void loadSheets().catch(() => {})
     void preloadTradeBuilder()
-  }, [prefs?.onboarded])
+  }, [prefs.onboarded])
   // Once the league is drawn: the other pages' code, and old cache entries cleared, while nothing else is going on.
   useEffect(() => {
     if (!appUp) return
@@ -481,26 +466,19 @@ const FantasyPage = () => {
   }, [appUp])
 
   // The tour runs on a first visit, once a league is up to point at; after that only when asked for.
-  const [tour, setTour] = useState(false)
-  useEffect(() => {
-    if (appUp && tourUnseen()) setTour(true)
-  }, [appUp])
+  const [tour, setTour] = useState(tourUnseen)
   // The weekly power-rank reveal. It waits while the tour has the screen, and a first visit (which gets the tour)
   // does not also get last week's reveal on top of it.
-  const [toured, setToured] = useState(false)
-  useEffect(() => {
-    if (tour) setToured(true)
-  }, [tour])
-  // The tour is about to start on this render's commit when it has never been seen: hold the reveal for it too.
-  const tourDue = appUp && tourUnseen()
+  const [toured, setToured] = useState(tour)
+  if (tour && !toured) setToured(true)
   // A shared Power Rank link: its league is selected once the visitor is through onboarding, then the week opens.
   const selectLeague = useCallback((id: string | null, season?: string | null) => setPrefs(season !== undefined ? { leagueId: id, season } : { leagueId: id }), [])
-  const deepLink = useDeepLink({ onboarded: !!prefs?.onboarded, data, loading, selectLeague, leagueId: prefs?.leagueId ?? null, season: prefs?.season ?? null })
+  const deepLink = useDeepLink({ onboarded: prefs.onboarded, data, loading, selectLeague, leagueId: prefs.leagueId, season: prefs.season })
   const deep = useMemo(() => (deepLink.ready ? { week: deepLink.ready.week, finish: deepLink.finish } : null), [deepLink.ready?.week, deepLink.finish]) // eslint-disable-line react-hooks/exhaustive-deps
   // A shared trade opens in the builder (or says why it can't), and the reveal does not open over it this visit.
   const tradeLink = deepLink.sharedTrade
   // While a link is still finding its league, the reveal that opens by itself waits.
-  const reveal = useReveal({ data, analysis, models, prefs: drawn, blocked: !appUp || tour || tourDue || tradeLink || (!!deepLink.link && !deepLink.ready), quiet: toured, deep })
+  const reveal = useReveal({ data, analysis, models, prefs: drawn, blocked: !appUp || tour || tradeLink || (!!deepLink.link && !deepLink.ready), quiet: toured, deep })
   // The sidebar's power-rank card can be put away until the next week drops. The reveal stays a tap away on the
   // Teams › Power Rank and in the command palette.
   const cardLeague = data ? `${data.league.league_id}:${data.league.season}` : null
@@ -520,7 +498,8 @@ const FantasyPage = () => {
   }, [])
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (canPalette.current && (e.metaKey || e.ctrlKey) && !e.altKey && e.key.toLowerCase() === 'k') {
+      const s = appStore.get()
+      if (s.fantasy && s.prefs.onboarded && (e.metaKey || e.ctrlKey) && !e.altKey && e.key.toLowerCase() === 'k') {
         e.preventDefault()
         setPalette((x) => !x)
       }
@@ -603,14 +582,6 @@ const FantasyPage = () => {
   // A new deploy waiting in the service worker: offered, never forced.
   const appUpdate = useUpdate()
 
-  // Until prefs are read (first client render), draw nothing rather than flash the wrong screen.
-  if (!prefs)
-    return (
-      <>
-        <LeagueSync />
-        <div className="ff min-h-dvh bg-ff-bg" />
-      </>
-    )
   if (!prefs.onboarded) {
     return (
       <>
