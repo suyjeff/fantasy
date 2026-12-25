@@ -95,7 +95,7 @@ const changed = () => listeners.forEach((fn) => fn())
 
 const coarse = () => {
   if (coarseQuery === undefined) {
-    coarseQuery = typeof window !== 'undefined' && typeof window.matchMedia === 'function' ? window.matchMedia('(pointer: coarse)') : null
+    coarseQuery = typeof window.matchMedia === 'function' ? window.matchMedia('(pointer: coarse)') : null
     coarseQuery?.addEventListener?.('change', changed)
   }
   return !!coarseQuery?.matches
