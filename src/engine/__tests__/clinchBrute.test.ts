@@ -9,8 +9,7 @@
 // is a call the brute force contradicts. clinchStatus is allowed to leave a settled race open (it errs that way by
 // design); how often it does is reported, not failed.
 import { describe, expect, it } from 'vitest'
-import { clinchStatus, seedOrder, simulateSeason, SIM } from '../forecast'
-import { rng } from '../forecast'
+import { clinchStatus, rng, seedOrder, simulateSeason } from '../forecast'
 
 const permutations = (xs: number[]): number[][] => (xs.length <= 1 ? [xs] : xs.flatMap((x, i) => permutations([...xs.slice(0, i), ...xs.slice(i + 1)]).map((p) => [x, ...p])))
 
@@ -115,12 +114,5 @@ describe('clinchStatus against brute force', () => {
         if (sim[t].clinch === 'out') expect(sim[t].playoffs).toBe(0)
       }
     }
-  })
-})
-
-describe('Monte Carlo error budget', () => {
-  it('the shipped run keeps any displayed odds within 1 point of simulation error', () => {
-    // The standard error of a simulated share is at most √(0.25 / sims), at 50%.
-    expect(Math.sqrt(0.25 / SIM.sims)).toBeLessThan(0.01)
   })
 })

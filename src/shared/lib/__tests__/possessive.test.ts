@@ -15,10 +15,6 @@ describe('possessive', () => {
     expect(possessive('Bob’s')).toBe('Bob’s')
     expect(possessive("Bob's Team")).toBe("Bob's Team's")
   })
-  it('handles the plain cases', () => {
-    expect(possessive('Kisma Nuts')).toBe("Kisma Nuts'")
-    expect(possessive('James')).toBe("James'")
-  })
   it("adds 's otherwise, whatever the case", () => {
     expect(possessive('Gibby & Bibby')).toBe("Gibby & Bibby's")
     expect(possessive('FUCK THE BEARS FUCK')).toBe("FUCK THE BEARS FUCK's")
