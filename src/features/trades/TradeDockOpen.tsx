@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, type ReactNode } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, type ReactNode } from 'react'
 import { dealActive, dealSummary } from '@/engine/deal'
 import * as dock from './lib/dock'
 import { MAX_TRADES, type DockStep, type DockTrade } from './lib/dock'
 import { feedback } from '@/shared/lib/feedback'
-import { HapticSwitch, useModal, CLOSE, Glyph, byKeyboard, cx, motionMs, useMedia } from '@/shared/ds'
+import { HapticSwitch, useModal, CLOSE, Glyph, byKeyboard, cx, motionMs, useMedia, useEnter } from '@/shared/ds'
 import { useFantasy } from '@/shared/store/fantasy'
 import { belowViewport } from '@/shared/ds/deviceFit'
 import SwipeSheet, { type SwipeSheetHandle } from '@/shared/ds/SwipeSheet'
@@ -174,18 +174,7 @@ const DesktopDialog = (props: OpenProps) => {
   const root = useRef<HTMLDivElement>(null)
   const panel = useRef<HTMLDivElement>(null)
   const timer = useRef<number | undefined>(undefined)
-  // In like the other panels: a transition from the hidden state the first paint commits, at once from the keyboard.
-  useLayoutEffect(() => {
-    const el = root.current
-    if (!el) return
-    const instant = byKeyboard()
-    if (instant) el.setAttribute('data-instant', '')
-    void el.offsetWidth
-    el.setAttribute('data-open', '')
-    if (!instant) return
-    void el.offsetWidth
-    el.removeAttribute('data-instant')
-  }, [])
+  useEnter(root)
   const leave = (why: 'min' | 'close') => {
     const el = root.current
     if (!el || byKeyboard()) return why === 'min' ? api.minimize() : api.close()
