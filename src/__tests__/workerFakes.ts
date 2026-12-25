@@ -54,4 +54,4 @@ export const postTo =
       env as never,
     )
   }
-export const get = (env: FakeEnv, path: string, ua = 'Mozilla/5.0 (iPhone) Safari') => worker.fetch(new Request(HOST + path, { headers: { 'user-agent': ua } }), env as never)
+export const get = (env: FakeEnv, path: string, ua = 'Mozilla/5.0 (iPhone) Safari', headers: Record<string, string> = {}) => worker.fetch(new Request(HOST + path, { headers: { 'user-agent': ua, ...headers } }), env as never)

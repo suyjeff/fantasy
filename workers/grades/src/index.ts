@@ -73,18 +73,12 @@ const GLOBAL_PAGES = 5
 
 type Snapshot<T> = { at: number; data: T }
 
-const getJson = async <T>(env: Env, key: string, fallback: T): Promise<T> => {
-  try {
-    const v = await env.GRADES.get(key, 'json')
-    return (v as T | null) ?? fallback
-  } catch {
-    return fallback
-  }
-}
+/** One browser's stored grades. A failed read throws: taken as "none", a post would write over them all. */
+const readGrades = async (env: Env, key: string) => ((await env.GRADES.get(key, 'json')) as Record<string, StoredGrade> | null) ?? {}
 
 /** A snapshot from KV when it is fresh, otherwise rebuilt and written over whole. Stale data beats an error. */
 const snapshot = async <T>(env: Env, key: string, ttl: number, build: () => Promise<T>): Promise<T> => {
-  const hit = await getJson<Snapshot<T> | null>(env, key, null)
+  const hit = (await env.GRADES.get(key, 'json').catch(() => null)) as Snapshot<T> | null
   if (hit && Date.now() - hit.at < ttl) return hit.data
   try {
     const data = await build()
@@ -114,7 +108,7 @@ const buildLeague = async (env: Env, league: string): Promise<Record<string, Con
   const out: Record<string, Contribution> = {}
   await Promise.all(
     keys.slice(0, LIMITS.clientsPerLeague).map(async (k) => {
-      const mine = await getJson<Record<string, StoredGrade>>(env, k.name, {})
+      const mine = await readGrades(env, k.name)
       out[clientOf(k.name, league)!] = contribute(Object.values(mine), 0)
     }),
   )
@@ -150,7 +144,7 @@ async function post(req: Request, env: Env, origin: string): Promise<Response> {
   if (incoming.length && !fresh.length && !remove.length) return send({ error: 'no valid grades' }, 400, origin)
 
   const ckey = clientKey(league, client)
-  const mine = await getJson<Record<string, StoredGrade>>(env, ckey, {})
+  const mine = await readGrades(env, ckey)
   // Dedupe: one grade per deal per browser. A regrade replaces; a removal deletes.
   for (const g of fresh) mine[g.key] = g
   for (const k of remove) if (typeof k === 'string') delete mine[k]
