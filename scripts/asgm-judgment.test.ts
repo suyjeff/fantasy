@@ -5,7 +5,6 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { runTurn } from '../src/features/assistant/lib'
 import { firstPayload } from '../src/features/assistant/lib/loop'
-import { resetHouseVersion } from '../src/features/assistant/lib/providers'
 import type { AsgmEvent } from '../src/features/assistant/lib/types'
 import { checkAnswer } from '../src/features/assistant/lib/validate'
 import { fixtureLeague } from '../src/__tests__/assistantFixture'
@@ -22,7 +21,6 @@ beforeAll(() => {
 })
 afterAll(() => {
   delete process.env.VITE_FF_GRADES_URL
-  resetHouseVersion()
   vi.unstubAllGlobals()
 })
 

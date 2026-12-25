@@ -24,12 +24,6 @@ export const ASGM_TOOL_NAMES = [
   'transactions',
 ] as const
 
-/**
- * The tools the first deployed relay knew. A relay that refuses one of the newer names ("tool not allowed") is still
- * on that version, and the app offers it only these.
- */
-export const ASGM_TOOL_NAMES_V1: readonly string[] = ASGM_TOOL_NAMES.slice(0, 15)
-
 /** Model round trips in one question, the first included; the last one gets no tools and must answer. */
 export const ASGM_MAX_STEPS = 4
 

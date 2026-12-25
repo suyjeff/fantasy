@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { runTurn, houseStatus, keys, testKey, listModels } from '..'
-import { AsgmError, complete, resetHouseVersion, toAnthropicMessages, toGeminiContents, toOpenAiMessages, type CompleteReq, type Msg } from '../providers'
+import { AsgmError, complete, toAnthropicMessages, toGeminiContents, toOpenAiMessages, type CompleteReq, type Msg } from '../providers'
 import type { AsgmEvent, StoredKey } from '../types'
 import { fixtureLeague } from '@/__tests__/assistantFixture'
 import { checkBody } from '../../../../../workers/grades/src/assistant'
-import { ASGM_LIMITS, ASGM_TOOL_NAMES_V1 } from '../../../../../workers/grades/src/asgmShared'
+import { ASGM_LIMITS } from '../../../../../workers/grades/src/asgmShared'
 import type { AsgmMessage } from '../types'
 
 // Every provider behind one call shape, against a mocked fetch: streaming text, tool calls, errors that say what to do.
@@ -220,7 +220,6 @@ describe('a whole turn', () => {
   })
   afterEach(() => {
     delete process.env.VITE_FF_GRADES_URL
-    resetHouseVersion()
   })
 
   it('answers a plain lookup from the league itself: no model, no request, any team', async () => {
@@ -259,20 +258,6 @@ describe('a whole turn', () => {
     await runTurn({ history: [], text: 'which team needs a WR most', league: lg, provider: 'house' }, (e) => again.push(e), new AbortController().signal)
     expect(calls).toHaveLength(2)
     expect(again[again.length - 1]).toMatchObject({ type: 'error', code: 'provider' })
-  }, 30_000)
-
-  it('offers a relay that predates the newer tools only the ones it knows, from then on', async () => {
-    const lg = fixtureLeague()
-    mockFetch(json({ error: 'tool not allowed: league_needs' }, 400), () => json({ message: { content: 'Two-Point Tries.', tool_calls: [] }, provider: 'workers-ai', model: 'm' }))
-    await runTurn({ history: [], text: 'which team needs a WR most', league: lg, provider: 'house' }, () => {}, new AbortController().signal)
-    expect(calls).toHaveLength(2)
-    expect(body(0).tools.map((t: { name: string }) => t.name)).toContain('league_needs')
-    expect(body(1).tools.every((t: { name: string }) => ASGM_TOOL_NAMES_V1.includes(t.name))).toBe(true)
-    // The next question goes straight to the old set: no refused request first.
-    mockFetch(() => json({ message: { content: 'Two-Point Tries.', tool_calls: [] }, provider: 'workers-ai', model: 'm' }))
-    await runTurn({ history: [], text: 'which team needs a WR most', league: lg, provider: 'house' }, () => {}, new AbortController().signal)
-    expect(calls).toHaveLength(1)
-    expect(body(0).tools.some((t: { name: string }) => t.name === 'league_needs')).toBe(false)
   }, 30_000)
 
   it('pre-runs, relays to the house worker, runs the tool it asks for, then answers', async () => {
