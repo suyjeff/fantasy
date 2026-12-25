@@ -211,6 +211,9 @@ export const positionRanks = (
   return ranks
 }
 
+/** The bench players a roster's strength counts, and what each counts for beside a starter. */
+const BENCH = { depth: 3, weight: 0.25 }
+
 /**
  * Forward-looking roster strength: optimal lineup by recent WAR/game plus a
  * discounted bench. Used as the roster component of power rankings.
@@ -220,8 +223,6 @@ export const rosterStrength = (
   ids: string[],
   players: PlayerMap,
   values: Record<string, PlayerValue>,
-  benchWeight = 0.25,
-  benchDepth = 3,
 ): number => {
   const lineupPlayers = ids
     .filter((id) => players[id])
@@ -231,6 +232,6 @@ export const rosterStrength = (
   const bench = lineupPlayers
     .filter((p) => !started.has(p.id) && p.pts > 0)
     .sort((a, b) => b.pts - a.pts)
-    .slice(0, benchDepth)
-  return lineup.total + benchWeight * bench.reduce((a, p) => a + p.pts, 0)
+    .slice(0, BENCH.depth)
+  return lineup.total + BENCH.weight * bench.reduce((a, p) => a + p.pts, 0)
 }

@@ -215,6 +215,9 @@ export type StreamRow = {
   stats: Record<string, number>
 }
 
+/** The most free agents a stream list holds. */
+const STREAM_ROWS = 25
+
 export const streamRows = (input: {
   pos: StreamPos
   week: number
@@ -232,7 +235,6 @@ export const streamRows = (input: {
   trending: TrendingEntry[]
   /** Lineup slots for the position alone (no flex); defaults to one. */
   starts?: number
-  limit?: number
 }): { rows: StreamRow[]; mine: { id: string; proj: number } | null } => {
   const { pos, week, players, rosteredBy, horizon, schedule, totals, allowed, statLines, starter, sd } = input
   const h = horizon.find((x) => x.week === week)
@@ -278,7 +280,7 @@ export const streamRows = (input: {
     })
   }
   rows.sort((a, b) => b.proj - a.proj)
-  return { rows: rows.slice(0, input.limit ?? 25), mine }
+  return { rows: rows.slice(0, STREAM_ROWS), mine }
 }
 
 export type StreamReason = { text: string; tone: 'pos' | 'neg' | 'warn' | 'neutral' }
@@ -382,7 +384,6 @@ export const planWaivers = (input: {
   /** Positions this league starts, and how many of each in their own slots. */
   startable: string[]
   starts: Record<string, number>
-  limits?: { upgrades?: number; perPos?: number; stashes?: number; handcuffs?: number }
   /**
    * Playoff mode: the weeks you still play, each week's projections, and each player's chance to play this week.
    * Streams target your next game and show the later ones; every back you start gets his handcuff, the ones whose
@@ -393,7 +394,7 @@ export const planWaivers = (input: {
   const { targets, players, rosteredBy, myPlayers, perWeek, value, trending, playoff } = input
   const streamWeek = playoff?.weeks[0]
   const weekPts = playoff && streamWeek != null ? (playoff.weekPtsBy[streamWeek] ?? input.weekPts) : input.weekPts
-  const lim = { upgrades: 6, perPos: 2, stashes: playoff && playoff.weeks.length < 2 ? 0 : 6, handcuffs: playoff ? 6 : 4, ...input.limits }
+  const lim = { upgrades: 6, perPos: 2, stashes: playoff && playoff.weeks.length < 2 ? 0 : 6, handcuffs: playoff ? 6 : 4 }
   const used = new Set<string>()
   const cut = new Set<string>()
   const posOf = (id: string) => players[id]?.pos ?? ''

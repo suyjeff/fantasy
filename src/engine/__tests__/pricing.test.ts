@@ -164,7 +164,7 @@ const buildStarLeague = () => {
   const A = { rosterId: 1, players: ['a_qb', 'a_rb1', 'a_rb2', 'a_rb3', 'a_wr1', 'a_wr2', 'a_te', 'a_spare'] }
   const B = { rosterId: 2, players: ['b_qb', 'b_wr1', 'b_wr2', 'b_wr3', 'b_rb1', 'b_rb2', 'b_te', 'star', 'b_scrub'] }
   const values = horizonValues(horizon)
-  const replacement = projectedReplacement(values.perActive, players, ROSTER_POSITIONS, 2)
+  const replacement = projectedReplacement(values.perActive, players, ROSTER_POSITIONS, 2, 0.6)
   const market = marketValues(values.perActive, players, replacement)
   return { players, pts, horizon, A, B, replacement, market }
 }

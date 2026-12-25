@@ -4,7 +4,7 @@ import { AVAILABILITY_PRIOR_GAMES, BASE_AVAILABILITY, HEALTHY_DECAY, NEXT_MAN_SH
 import { starterDemand } from '@/engine/lineup'
 import { DEFAULT_POWER_WEIGHTS, RESULTS_PRIOR_GAMES, type PowerWeights } from '@/engine/power'
 import { clearFantasyCache } from '@/data/sleeper'
-import { DEFAULT_TRADE_CONFIG, DEFAULT_WAIVER_DEPTH, SUGGESTED_TRADE_CONFIG, type TradeConfig } from '@/engine/trades'
+import { DEFAULT_TRADE_CONFIG, SUGGESTED_TRADE_CONFIG, WAIVER_DEPTH, type TradeConfig } from '@/engine/trades'
 import type { LeagueData } from '@/data/useLeagueData'
 import { DEFAULT_MODEL, type ModelConfig } from '@/engine/war'
 import { HBars, Histogram, Legend, MiniLines } from '@/shared/ui/charts'
@@ -909,7 +909,7 @@ const EngineTab = ({ data, analysis, baseline }: { data: LeagueData; analysis: A
           sub={data.playoffWeeks.length ? `wks ${data.playoffWeeks.join(', ')}` : 'no playoff weeks'}
         />
         <Stat label="Roster capacity" value={analysis.capacity} hint="Players a roster holds; extra bodies force a cut." />
-        <Stat label="Waiver depth" value={DEFAULT_WAIVER_DEPTH} hint="Replacement players counted per position." />
+        <Stat label="Waiver depth" value={WAIVER_DEPTH} hint="Replacement players counted per position." />
       </StatGrid>
 
       <Panel title="Horizon weeks and weights" actions={<span className="font-mono text-10.5">source: {data.horizonSource}</span>}>

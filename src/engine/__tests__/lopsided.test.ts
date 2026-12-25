@@ -402,13 +402,11 @@ describe('the search never suggests a hopeless deal', () => {
     config: { maxGive: 1, maxGet: 1 },
   }
 
-  it('drops what the room would read as past fair, and counts it', () => {
+  it('drops what the room would read as past fair', () => {
     const before = findTrades(input)
     expect(before.some((i) => i.get.includes('star'))).toBe(true)
-    let rejected = 0
-    const after = findTrades({ ...input, perceived, onFunnel: (f) => (rejected = f.rejectedLopsided) })
+    const after = findTrades({ ...input, perceived })
     expect(after.some((i) => i.get.includes('star'))).toBe(false)
-    expect(rejected).toBeGreaterThan(0)
     for (const i of after) expect(dealTier({ gives: i.get, gets: i.give, prices: perceived, currency: cur }).tier).toBe('fair')
   })
 

@@ -236,7 +236,7 @@ const buildLeague = () => {
   A.players.forEach((id) => (rosteredBy[id] = 1))
   B.players.forEach((id) => (rosteredBy[id] = 2))
   const values = horizonValues(horizon)
-  const replacement = projectedReplacement(values.perActive, players, ROSTER_POSITIONS, 2)
+  const replacement = projectedReplacement(values.perActive, players, ROSTER_POSITIONS, 2, 0.6)
   return {
     players,
     pts,
@@ -451,14 +451,6 @@ describe('findTrades', () => {
 
   it('reports an empty list rather than throwing when there is nothing to project', () => {
     expect(findTrades({ ...base, horizon: [] })).toEqual([])
-  })
-
-  it('reports how many candidates each filter removed', () => {
-    let seen: { combinations: number; scored: number } | null = null
-    findTrades({ ...base, onFunnel: (f) => (seen = f) })
-    expect(seen).not.toBeNull()
-    expect(seen!.combinations).toBeGreaterThan(0)
-    expect(seen!.scored).toBeGreaterThan(0)
   })
 })
 
