@@ -385,7 +385,7 @@ const TabList = ({ tab, onTab, vertical, idBase }: { tab: SettingsTab; onTab: (t
       aria-orientation={vertical ? 'vertical' : 'horizontal'}
       aria-label="Settings"
       onKeyDown={onKey}
-      className={vertical ? 'flex flex-col gap-px' : 'no-scrollbar flex overflow-x-auto px-1 shadow-[inset_0_-1px_0_rgb(var(--ff-line))]'}
+      className={vertical ? 'flex h-full flex-col gap-px' : 'no-scrollbar flex overflow-x-auto px-1 shadow-[inset_0_-1px_0_rgb(var(--ff-line))]'}
     >
       {SETTINGS_TABS.map((t) => {
         const on = t.key === tab
@@ -405,6 +405,8 @@ const TabList = ({ tab, onTab, vertical, idBase }: { tab: SettingsTab; onTab: (t
             }}
             className={cx(
               'relative shrink-0 text-start outline-hidden transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ff-accent/40',
+              // Feedback is not a setting: it sits apart, at the foot of the column.
+              vertical && t.key === 'feedback' && 'mt-auto',
               vertical ? 'flex h-ctl-md items-center px-2 text-13' : 'h-ctl-lg px-3 text-13',
               on ? (vertical ? 'bg-ff-raised font-medium text-ff-text' : 'text-ff-text') : 'text-ff-text2 hover:bg-ff-raised/60 hover:text-ff-text',
             )}
