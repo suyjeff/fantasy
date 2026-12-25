@@ -9,6 +9,7 @@
  * version or an older one; it reads Sleeper itself for a snapshot cut ahead of it. */
 export const TRIM_VERSION = 1
 
+/** Raw weekly stat line keyed by Sleeper stat name (pass_yd, rec, pts_ppr, gp, ...). */
 export type StatLine = Record<string, number>
 export type WeekStats = Record<string, StatLine>
 
@@ -29,7 +30,9 @@ export type RawPlayer = {
   years_exp?: number | null
   depth_chart_order?: number | null
   injury_body_part?: string | null
+  /** When Sleeper last attached news to the player, ms since epoch. */
   news_updated?: number | null
+  /** The same player's id on ESPN, when Sleeper knows it. ESPN leagues map their rosters through it. */
   espn_id?: number | string | null
   active?: boolean
 }
