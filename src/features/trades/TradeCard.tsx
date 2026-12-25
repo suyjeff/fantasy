@@ -518,7 +518,7 @@ const TradeCard = ({
 
       {open && (
           <div className="space-y-2.5 border-t border-ff-line px-3 py-2.5 text-11.5 text-ff-muted">
-            <div className="ff-tcard-figs grid grid-cols-2 gap-3">
+            <div className="ff-tcard-figs grid grid-cols-[auto_auto] gap-3">
               <Figure label="They gain" value={fmtSigned(idea.theirGain, 2)} unit="/wk" title="Points a week added to their best lineup" />
               <Figure
                 label="Your ask"
