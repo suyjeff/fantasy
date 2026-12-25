@@ -1,43 +1,23 @@
 // One trade search per analysis and config, shared by every view that wants it.
 // The search takes a few hundred milliseconds (several times that on a slow phone); the dashboard widget and the
-// Trades page asking for the same thing should pay for it once. It runs in steps on the page's shared work queue
-// (src/engine/simRunner), a few milliseconds a turn, so the page keeps drawing while it goes (searchTradesAsync); a caller
+// Trades page asking for the same thing should pay for it once. It runs in the engine's worker, which holds the same
+// analysis (src/engine/engineClient askEngine); where there is none, in steps on the page's shared work queue
+// (src/engine/simRunner), a few milliseconds a turn, so the page keeps drawing while it goes (searchTradesAsync). A caller
 // that cannot wait (a sheet's deals, the assistant) runs what is left of it at once (searchTrades).
 
 import type { Analysis } from './analysis'
-import { DEFAULT_TRADE_CONFIG, findTargets, findTradesSteps, SUGGESTED_TRADE_CONFIG, type TradeConfig, type TradeIdea, type TradeTarget } from './trades'
+import { DEFAULT_TRADE_CONFIG, findTargets, SUGGESTED_TRADE_CONFIG, type TradeConfig, type TradeIdea, type TradeTarget } from './trades'
+import { askEngine } from './engineClient'
+import { tradeBase, tradeSteps } from './tradeBase'
 import { hurry, runSteps, type Task } from './simRunner'
 import { targetPackages } from './tradeFor'
-import { formFactors } from './momentum'
-import { roomPrices } from './consensus'
 import type { LeagueData } from '@/data/useLeagueData'
 
 // Keyed on the market-value table, which keeps its identity across composite
 // weight changes (see withWeights) but is rebuilt whenever prices can move.
 const cache = new WeakMap<Record<string, number>, Map<string, Searched>>()
 
-export const tradeBase = (data: LeagueData, analysis: Analysis, rosterId: number | null = analysis.myRosterId) => {
-  const me = rosterId != null ? analysis.teamById[rosterId] : null
-  if (!me) return null
-  return {
-    slots: analysis.slots,
-    players: data.players,
-    horizon: data.horizon,
-    pts: analysis.horizon.perWeek,
-    me: { rosterId: me.rosterId, players: me.players },
-    capacity: analysis.capacity,
-    /** The model's own value: what waiver and target lists show. */
-    market: analysis.market,
-    /** What players fetch in a trade: the market blended with reputation (see currency.ts). Deals are priced on this. */
-    tradeMarket: analysis.tradeMarket,
-    currency: analysis.currency,
-    floor: analysis.horizonReplacement,
-    /** Recent form's move in a player's price: buy-lows and sell-highs climb the suggestions (see momentum.ts). */
-    form: formFactors(analysis.form),
-    /** The room's prices, as the trade read has them: no suggestion reads as hopeless on them (see trades.ts). */
-    perceived: data.consensus ? roomPrices(data.consensus, analysis.market) : null,
-  }
-}
+export { tradeBase }
 
 export type Searched = { ideas: TradeIdea[]; ms: number }
 
@@ -56,10 +36,12 @@ const clock = () => (typeof performance !== 'undefined' ? performance.now() : Da
  */
 type Running = {
   gen: Generator<void, TradeIdea[]>
+  full: TradeConfig
   ms: number
   out: Searched | null
   error: unknown
-  run: { done: Promise<Searched | null>; task: Task; stop: AbortController; waiting: number } | null
+  /** `task`: its place on the page's queue, when it runs there. */
+  run: { done: Promise<Searched | null>; task: Task | null; urgent: boolean; stop: AbortController; waiting: number } | null
 }
 const running = new WeakMap<Record<string, number>, Map<string, Running>>()
 
@@ -74,10 +56,7 @@ const entryFor = (data: LeagueData, analysis: Analysis, config: Partial<TradeCon
   if (!live) running.set(analysis.market, (live = new Map()))
   let e = live.get(key)
   if (!e) {
-    const base = tradeBase(data, analysis)
-    const others = analysis.teams.filter((t) => t.rosterId !== analysis.myRosterId).map((t) => ({ rosterId: t.rosterId, players: t.players }))
-    const gen = base ? findTradesSteps({ ...base, others, config: full }) : (function* () { return [] as TradeIdea[] })()
-    e = { gen, ms: 0, out: null, error: null, run: null }
+    e = { gen: tradeSteps(data, analysis, full), full, ms: 0, out: null, error: null, run: null }
     live.set(key, e)
   }
   return { entry: e, key, byConfig, live }
@@ -132,8 +111,8 @@ const settle = (e: Running, key: string, byConfig: Map<string, Searched>, live: 
 }
 
 /**
- * The trade search run in steps on the shared work queue (src/engine/simRunner), joined by every caller that asks for the
- * same analysis and config. `urgent` when someone is looking at the answer: steps then run between frames, not only
+ * The trade search run off the main thread (or in steps on the shared work queue, src/engine/simRunner), joined by every
+ * caller that asks for the same analysis and config. `urgent` when someone is looking at the answer: steps then run between frames, not only
  * in idle moments. Resolves to the answer, or null if `signal` was aborted first; a search no caller waits for any
  * more stops at its next step (and starts again where it was if asked for again). Rejects with what the search threw.
  */
@@ -155,13 +134,29 @@ export const searchTradesAsync = (
       while (!advance(e, false, () => settle(e, r.key, r.byConfig, r.live!))) yield
       return e.out
     }
-    const { done, task } = runSteps(steps(), { urgent: !!opts.urgent, signal: stop.signal })
-    e.run = { done, task, stop, waiting: 0 }
-    // Dropped (no one waiting) or over: the next ask queues it again from where it stopped.
-    void done.then(() => {
-      if (e.run?.task === task) e.run = null
+    const local = () => {
+      const { done, task } = runSteps(steps(), { urgent: run.urgent, signal: stop.signal })
+      run.task = task
+      return done
+    }
+    const run: NonNullable<Running['run']> = { done: Promise.resolve(null), task: null, urgent: !!opts.urgent, stop, waiting: 0 }
+    run.done = askEngine(analysis.market, { what: 'trades', config: e.full }, stop.signal).then((got) => {
+      if (stop.signal.aborted) return null
+      // A caller that could not wait may have finished it here meanwhile.
+      if (!got || e.out || e.error) return e.out ?? local()
+      e.out = { ideas: got.value, ms: got.ms }
+      settle(e, r.key, r.byConfig, r.live!)
+      return e.out
     })
-  } else if (opts.urgent) hurry(e.run.task)
+    e.run = run
+    // Dropped (no one waiting) or over: the next ask queues it again from where it stopped.
+    void run.done.then(() => {
+      if (e.run === run) e.run = null
+    })
+  } else if (opts.urgent) {
+    e.run.urgent = true
+    if (e.run.task) hurry(e.run.task)
+  }
   const run = e.run
   run.waiting++
   return new Promise<Searched | null>((resolve, reject) => {

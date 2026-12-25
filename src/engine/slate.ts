@@ -33,16 +33,37 @@ const CV_PRIOR = 12
 /** z for the 20th and 80th percentiles. */
 const Z80 = 0.8416
 
+/** The last answer for a season's points: every slate, lineup and one-game read asks again with the same inputs. */
+const cvs = new WeakMap<WeekPoints, { weeks: number[]; players: PlayerMap; cv: Record<string, number> }>()
+
 export const positionCV = (weekPoints: WeekPoints, weeks: number[], players: PlayerMap): Record<string, number> => {
-  const series: Record<string, number[]> = {}
-  for (const w of weeks) for (const [id, pts] of Object.entries(weekPoints[w] ?? {})) (series[id] ??= []).push(pts)
+  const hit = cvs.get(weekPoints)
+  if (hit && hit.weeks === weeks && hit.players === players) return hit.cv
+  const cv = measureCV(weekPoints, weeks, players)
+  cvs.set(weekPoints, { weeks, players, cv })
+  return cv
+}
+
+const measureCV = (weekPoints: WeekPoints, weeks: number[], players: PlayerMap): Record<string, number> => {
+  const series = new Map<string, number[]>()
+  for (const w of weeks) {
+    const pts = weekPoints[w] ?? {}
+    for (const id of Object.keys(pts)) {
+      const xs = series.get(id)
+      if (xs) xs.push(pts[id])
+      else series.set(id, [pts[id]])
+    }
+  }
   const byPos: Record<string, number[]> = {}
-  for (const [id, xs] of Object.entries(series)) {
-    const pos = players[id]?.pos
-    if (!pos || !(pos in DEFAULT_CV) || xs.length < 3) continue
-    const mean = xs.reduce((a, b) => a + b, 0) / xs.length
+  for (const [id, xs] of series) {
+    if (xs.length < 3) continue
+    let sum = 0
+    for (const x of xs) sum += x
+    const mean = sum / xs.length
     // Starters only: a player averaging under six is mostly noise around zero.
     if (mean < 6) continue
+    const pos = players[id]?.pos
+    if (!pos || !(pos in DEFAULT_CV)) continue
     const sd = Math.sqrt(xs.reduce((a, b) => a + (b - mean) ** 2, 0) / (xs.length - 1))
     ;(byPos[pos] ??= []).push(sd / mean)
   }

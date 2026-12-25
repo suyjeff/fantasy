@@ -195,7 +195,12 @@ html[data-ff-density='comfortable'] {
     margin-bottom: -1px;
   }
 }
-/* Focus and anchors land clear of the pinned header (--ff-stick, its bottom edge, set by PageHeader). */
+/* Focus and anchors land clear of the pinned header (--ff-stick, its bottom edge, set by PageHeader). Only the root
+   reads it, so it is not inherited: inherited, each write restyled the whole page. */
+@property --ff-stick {
+  syntax: '*';
+  inherits: false;
+}
 html.ff-page {
   scroll-padding-top: calc(var(--ff-stick, 0px) + 8px);
 }

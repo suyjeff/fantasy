@@ -1044,6 +1044,21 @@ export const tradeLeverage = (input: ForecastInput, base: Forecast, trade: Trade
   return run ? leverageOf(base, trade, simulateSeason(run)) : null
 }
 
+/** Seasons per step of leverageSteps. */
+const LEVERAGE_STEP = 250
+
+/** tradeLeverage a few seasons at a time, for a thread that has other callers. */
+export function* leverageSteps(input: ForecastInput, base: Forecast, trade: TradeSides): Generator<void, Leverage | null> {
+  const run = leverageRun(input, base, trade)
+  if (!run) return null
+  const parts: SimCounts[] = []
+  for (let at = 0; at < run.sims; at += LEVERAGE_STEP) {
+    parts.push(simulateCounts({ ...run, from: at, sims: Math.min(LEVERAGE_STEP, run.sims - at) }))
+    yield
+  }
+  return leverageOf(base, trade, finishSim(addCounts(parts)))
+}
+
 // ---------- Backtest ----------
 
 export type BacktestModel = 'coin' | 'ppg' | 'allplay' | 'elo' | 'power' | 'projection' | 'forecast' | 'form'
