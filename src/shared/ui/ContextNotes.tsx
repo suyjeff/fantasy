@@ -2,7 +2,7 @@ import { lastName } from '@/shared/lib/names'
 import { pronouns } from '@/shared/lib/pronoun'
 import { BASE_AVAILABILITY, spanText, type ContextNote, type PlayerContext } from '@/engine/context'
 import type { PlayerMap } from '@/data/types'
-import { cx, pct, type Reason } from '@/shared/ds'
+import { Reasons, cx, pct, type Reason } from '@/shared/ds'
 
 const last = (name: string | undefined, id: string) => (name ? lastName(name) : id)
 
@@ -157,6 +157,12 @@ export const contextReasons = (context: PlayerContext | undefined, players: Play
           } satisfies Reason
         })
     : []
+
+/** A player table's expandable rows: his notes in full, for each who has any. */
+export const contextExpand = (context: Record<string, PlayerContext>, players: PlayerMap) => ({
+  canExpand: (r: { id: string }) => !!context[r.id]?.notes.length,
+  expand: (r: { id: string }) => <Reasons items={contextReasons(context[r.id], players)} />,
+})
 
 /** Opponents in the fantasy playoff weeks, the schedule people actually trade for. */
 export const PlayoffSchedule = ({ context, weeks }: { context?: PlayerContext; weeks: number[] }) => {

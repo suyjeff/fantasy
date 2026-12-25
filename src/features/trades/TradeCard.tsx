@@ -6,6 +6,7 @@ import { leverageSteps, type Forecast, type ForecastInput, type Leverage, type T
 import { askEngine } from '@/engine/engineClient'
 import { runSteps } from '@/engine/simRunner'
 import { applyTrade, type TradeIdea } from '@/engine/trades'
+import type { TradeView } from '@/engine/tradeView'
 import type { LeagueData } from '@/data/useLeagueData'
 import { ContextNotes } from '@/shared/ui/ContextNotes'
 import { dealFromIdea } from '@/engine/deal'
@@ -33,6 +34,7 @@ import {
   cx,
   fmtSigned,
   pct,
+  recordText,
 } from '@/shared/ds'
 import { InjuryTag } from '@/shared/ui/AvailabilityChip'
 import { InsightMark } from '@/shared/ui/InsightMark'
@@ -343,6 +345,10 @@ const OptionTabs = ({ versions, v, setV, getName, nm }: { versions: TradeIdea[];
   )
 }
 
+const GradeMoved = ({ way, className }: { way: 'up' | 'down'; className: string }) => (
+  <InsightMark label={`odds ${way}`} title={`Your grades ${way === 'up' ? 'raised' : 'lowered'} this team's odds`} className={className} />
+)
+
 const TradeCard = ({
   versions,
   data,
@@ -350,7 +356,7 @@ const TradeCard = ({
   tag,
   gradeMoved,
   onBuild,
-  view = 'players',
+  view,
 }: {
   /** Ways to land the same players from the same team, best first. */
   versions: TradeIdea[]
@@ -360,9 +366,9 @@ const TradeCard = ({
   tag?: string
   /** Your grades moved this team's odds: the grades note on the Trades page names it. */
   gradeMoved?: 'up' | 'down'
-  onBuild?: (idea: TradeIdea) => void
+  onBuild: (idea: TradeIdea) => void
   /** Players: who moves and the verdict. Breakdown adds every reason, their side and the week-by-week gain. */
-  view?: Exclude<TradeView, 'summary'>
+  view: Exclude<TradeView, 'summary'>
 }) => {
   const { models, grades } = useFantasy('models', 'grades')
   const [v, setV] = useState(0)
@@ -378,7 +384,8 @@ const TradeCard = ({
   const read = useMemo(() => grades.apply(base, idea), [grades, base, idea])
   const lev = useLeverage(idea)
   // The deal as the builder and the comparison hold it.
-  const asDeal = useMemo(() => (analysis.myRosterId != null ? dealFromIdea(analysis.myRosterId, idea.partnerId, idea.give, idea.get) : null), [analysis.myRosterId, idea])
+  const me = analysis.myRosterId!
+  const asDeal = useMemo(() => dealFromIdea(me, idea.partnerId, idea.give, idea.get), [me, idea])
   const mood = models.momentum.teams[idea.partnerId]
   const need = analysis.needs[idea.partnerId]?.worstPos
 
@@ -402,7 +409,7 @@ const TradeCard = ({
           <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
             <div className="flex min-w-0 flex-[1_1_8rem] items-center gap-2 text-13.5 font-medium text-ff-text">
               <span className="truncate">{team?.name}</span>
-              {gradeMoved && <InsightMark label={gradeMoved === 'up' ? 'odds up' : 'odds down'} title={`Your grades ${gradeMoved === 'up' ? 'raised' : 'lowered'} this team's odds`} className="max-sm:[&>span]:sr-only" />}
+              {gradeMoved && <GradeMoved way={gradeMoved} className="max-sm:[&>span]:sr-only" />}
             </div>
             <div className="flex shrink-0 items-center gap-1.5">
               {tag && <Badge tone="accent">{tag}</Badge>}
@@ -412,12 +419,7 @@ const TradeCard = ({
             </div>
           </div>
           <div className="mt-0.5 truncate font-mono text-10.5 text-ff-muted">
-            {season && (
-              <span className="text-ff-text2">
-                {season.wins}-{season.losses}
-                {season.ties ? `-${season.ties}` : ''}
-              </span>
-            )}
+            {season && <span className="text-ff-text2">{recordText(season)}</span>}
             {mood && mood.urgency !== 0 && (
               <span className={mood.streak > 0 ? 'text-ff-pos' : 'text-ff-neg'} title={mood.text ?? undefined}>
                 {', '}
@@ -446,7 +448,7 @@ const TradeCard = ({
               </span>
               <div className="min-w-0 flex-1 leading-tight">
                 <div className="num text-13.5 font-medium text-ff-text">${read.faab} FAAB</div>
-                <div className="truncate font-mono text-10.5 text-ff-muted">evens it; you have ${models.faab.remaining[analysis.myRosterId ?? -1] ?? 0}</div>
+                <div className="truncate font-mono text-10.5 text-ff-muted">evens it; you have ${models.faab.remaining[me] ?? 0}</div>
               </div>
             </div>
           )}
@@ -552,23 +554,19 @@ const TradeCard = ({
       <GradeBar idea={idea} base={base} nm={nm} posOf={(id) => players[id]?.pos} />
 
       {/* On a narrow card the actions fill the row, and Open in builder wraps to its own (ff-tcard-foot). */}
-      {onBuild && (
-        <footer className="ff-tcard-foot mt-auto flex flex-wrap items-center justify-end gap-2 border-t border-ff-line px-3 py-2">
-          {asDeal && <ShareTradeButton deal={asDeal} label={`Share this trade with ${team?.name ?? 'them'}`} />}
-          {asDeal && <CompareToggle deal={asDeal} className="ff-tcard-fill" />}
-          <Button variant="soft" className="ff-tcard-fill" onClick={() => onBuild(idea)} title="Change this deal in the builder">
-            <BuildIcon size={13} />
-            Open in builder
-          </Button>
-        </footer>
-      )}
+      <footer className="ff-tcard-foot mt-auto flex flex-wrap items-center justify-end gap-2 border-t border-ff-line px-3 py-2">
+        <ShareTradeButton deal={asDeal} label={`Share this trade with ${team?.name ?? 'them'}`} />
+        <CompareToggle deal={asDeal} className="ff-tcard-fill" />
+        <Button variant="soft" className="ff-tcard-fill" onClick={() => onBuild(idea)} title="Change this deal in the builder">
+          <BuildIcon size={13} />
+          Open in builder
+        </Button>
+      </footer>
     </article>
   )
 }
 
 /** How much each suggested trade shows on the Trades page, saved with your other display settings. */
-import type { TradeView } from '@/engine/tradeView'
-export type { TradeView }
 export const TRADE_VIEWS: { key: TradeView; label: string; sub: string; Icon: typeof RowsIcon }[] = [
   { key: 'summary', label: 'Summary', sub: 'One line per deal: team, players, net, odds', Icon: RowsIcon },
   { key: 'players', label: 'Players', sub: 'Players each way, the verdict, your grade', Icon: CardIcon },
@@ -619,7 +617,7 @@ export const TradeRow = ({ versions, data, analysis, tag, gradeMoved, onBuild }:
             {tag}
           </Badge>
         )}
-        {gradeMoved && <InsightMark label={gradeMoved === 'up' ? 'odds up' : 'odds down'} title={`Your grades ${gradeMoved === 'up' ? 'raised' : 'lowered'} this team's odds`} className="[&>span]:sr-only" />}
+        {gradeMoved && <GradeMoved way={gradeMoved} className="[&>span]:sr-only" />}
       </span>
       <span className="min-w-0 truncate text-12 text-ff-text2">
         {send}
