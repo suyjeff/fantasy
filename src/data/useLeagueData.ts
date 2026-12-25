@@ -850,10 +850,24 @@ const light = (key: string, drawn: LeagueData, drawnAt: Map<string, number> | un
   return null
 }
 
-/** `fresh`, unless a week of games or moves the drawn league has could not be read this time: then the drawn one stands. */
-const whole = (drawn: LeagueData, fresh: LeagueData) => {
-  const lost = Object.keys(drawn.matchupsByWeek).some((w) => !fresh.matchupsByWeek[Number(w)]) || fresh.transactions.length < drawn.transactions.length
-  if (lost && fresh.league.league_id === drawn.league.league_id) throw new Error('A week could not be read')
+/** The key of one week's games, moves or (ESPN) both, and its week. */
+const WEEK_READ = /(?:\/(matchups|transactions)\/|^espn:week:\d+:\d+:)(\d+)(?::final)?$/
+
+/**
+ * The league loaded again, unless a week of games or moves the drawn one has could not be read this time (`s.failed`): then
+ * the drawn one stands. Fewer weeks or moves in what was read is the league's own news (a new season, a move undone).
+ */
+const reload = async (opts: LoadOptions, drawn: LeagueData, s: CacheScope) => {
+  s.failed ??= new Set()
+  const fresh = await loadLeagueData(opts, () => {}, s)
+  if (fresh.league.season !== drawn.league.season) return fresh
+  const id = drawn.league.league_id.replace('espn:', '')
+  const lost = [...s.failed].some((k) => {
+    const m = k.includes(id) ? WEEK_READ.exec(k) : null
+    const w = Number(m?.[2])
+    return !!m && ((m[1] !== 'transactions' && drawn.matchupsByWeek[w]?.some((x) => x.starters?.length)) || (m[1] !== 'matchups' && drawn.transactions.some((t) => t.leg === w)))
+  })
+  if (lost) throw new Error('A week could not be read')
   return fresh
 }
 
@@ -872,7 +886,7 @@ const refreshLeague = async (opts: LoadOptions, drawn: LeagueData, s: CacheScope
   const none: Refreshed = { data: null }
   s.changedKeys ??= new Set()
   if (opts.provider === 'espn') {
-    const fresh = whole(drawn, await loadLeagueData(opts, () => {}, s))
+    const fresh = await reload(opts, drawn, s)
     if (!s.changed) return none
     const m = mergeLeague(drawn, fresh)
     return { data: m.kind === 'none' ? null : m.data }
@@ -917,7 +931,7 @@ const refreshLeague = async (opts: LoadOptions, drawn: LeagueData, s: CacheScope
       return { data: patchLeague(drawn, patch), behind }
     }
   }
-  const m = mergeLeague(drawn, whole(drawn, await loadLeagueData(opts, () => {}, { usedStale: false, changed: false, uses: s.uses })))
+  const m = mergeLeague(drawn, await reload(opts, drawn, { usedStale: false, changed: false, uses: s.uses }))
   return { data: m.kind === 'none' ? null : m.data }
 }
 

@@ -13,6 +13,7 @@ const opts = { provider: 'sleeper' as const, username: 'x', leagueId: L }
 
 let fail: RegExp | null
 let rostered = d.rosters
+let moves = d.transactions
 const answer = (url: string): unknown => {
   if (url === '/state/nfl') return d.state
   if (url.startsWith('/user/')) return url.includes('/leagues/') ? [d.league] : d.me
@@ -22,7 +23,7 @@ const answer = (url: string): unknown => {
   if (url === '/players/nfl') return players
   const [, , id, what, week] = url.split('/')
   if (id === L && what === 'matchups') return d.matchupsByWeek[Number(week)] ?? []
-  if (id === L && what === 'transactions') return d.transactions.filter((t) => t.leg === Number(week)).map((t) => ({ ...t, status_updated: t.processed }))
+  if (id === L && what === 'transactions') return moves.filter((t) => t.leg === Number(week)).map((t) => ({ ...t, status_updated: t.processed }))
 }
 
 describe('a load Sleeper only half answers', () => {
@@ -33,6 +34,7 @@ describe('a load Sleeper only half answers', () => {
     vi.setSystemTime(new Date('2026-11-24T15:00:00Z'))
     fail = null
     rostered = d.rosters
+    moves = d.transactions
     vi.stubGlobal('fetch', async (u: string) => {
       const url = u.replace('https://api.sleeper.app', '').replace('/v1', '')
       const body = fail?.test(url) ? undefined : answer(url)
@@ -93,5 +95,13 @@ describe('a load Sleeper only half answers', () => {
     const { result } = renderHook(() => mod.useLeagueData(opts))
     await waitFor(() => expect(result.current.data?.warnings.some((w) => w.startsWith("Couldn't refresh"))).toBe(true))
     expect(result.current.data!.regularWeeks).toContain(2)
+  })
+  it('takes a check that read everything, though Sleeper lists fewer moves than before', async () => {
+    await open()
+    moves = d.transactions.slice(1)
+    const { result } = renderHook(() => mod.useLeagueData(opts))
+    await waitFor(() => expect(result.current.loadedAt?.getTime()).toBe(Date.now()))
+    expect(result.current.data!.transactions).toHaveLength(d.transactions.length - 1)
+    expect(result.current.data!.warnings.some((w) => w.startsWith("Couldn't"))).toBe(false)
   })
 })
