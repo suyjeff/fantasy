@@ -1,6 +1,6 @@
 # CeeEmCee for iPhone: the port plan
 
-Written 25 December 2026, week 16. For a TestFlight build shared with the league, minimum iOS 26.
+Written 25 December 2026, week 16. For a TestFlight build shared with the league, built with Xcode 27 for iOS 27 and later.
 
 1. [The plan in one page](#1-the-plan-in-one-page)
 2. [Evidence](#2-evidence): measured, read, assumed
@@ -29,11 +29,13 @@ Written 25 December 2026, week 16. For a TestFlight build shared with the league
 
 **Shape.** Four tabs plus search: Week, Team, Trades, League. The Dashboard goes away; its job is split between the Week tab and Home Screen widgets. The Assistant is a button on every screen. Settings sits behind your avatar.
 
-**Look.** Glass for the bar, tabs, sheets and buttons, which iOS draws. Dense, opaque, hairline-ruled content underneath. Chivo Mono stays for figures. San Francisco replaces Plex Sans, nothing is set below 11pt, uppercase mono labels become title case, and the eleven editor themes go.
+**Look.** iOS 27's Liquid Glass for the bar, tabs, sheets and buttons, left to the system so each person's glass setting applies. Dense, opaque, hairline-ruled content underneath. Allo for words and a friendlier monospace for figures, MonoLisa if its licence checks out. Nothing is set below 11pt, uppercase labels become title case, and the eleven editor themes go.
 
 **Movement.** Family's trays become how players, teams, matchups and games open: one sheet that changes height and keeps what the two views share. The weekly reveal gets the biggest animation. Tabs and live scores get none, which your own removal log already argued for.
 
 **Order.** Engine on a real phone first, then one complete path (your matchup, a player, back) at final quality, then the rest by how often people need it. Trades and the Assistant come late.
+
+**Where it gets built.** Claude Code Desktop on your Mac, which runs and taps through the app in its own simulator pane. Speed, haptics and smoothness still need a real phone ([section 6](#building-it-with-claude)).
 
 **One dated item.** Live NFL data stops on 4 January for fantasy and 10 January altogether, and doesn't return until August. The recorded league the repo tests against is a finished week. Record a live Sunday now (phase 0), or every live screen gets built blind until next season.
 
@@ -66,6 +68,7 @@ Scripts are in [`spike/`](spike/) and run on the anonymized fixture league (12 t
 ### Read
 
 - Apple's Human Interface Guidelines and API reference, linked in [section 18](#18-sources). Minimum iOS versions below come from the reference pages.
+- WWDC 2026 transcripts, mainly [What's new in SwiftUI](https://developer.apple.com/videos/play/wwdc2026/269/), [Modernize your UIKit app](https://developer.apple.com/videos/play/wwdc2026/278/) and [Design intuitive search experiences](https://developer.apple.com/videos/play/wwdc2026/292/).
 - [Family Values](https://benji.org/family-values) in full, with its recordings, and the [Family UI archive](https://familyui.com/).
 - The repo: source, tests, 50 commits, `plans/REMOVED.md`, `plans/OPPORTUNITIES.md`, `plans/MOBILE.md`, `research/RESULTS.md`.
 
@@ -78,9 +81,10 @@ These would change the plan if wrong, and each has a phase that tests it.
 | A phone your league actually uses runs the no-JIT build fast enough | Phase 0 |
 | An in-app JavaScriptCore has no JIT. Apple documents that frameworks [may fall back to an interpreter](https://developer.apple.com/documentation/bundleresources/entitlements/com.apple.security.cs.allow-jit) without the entitlement, and iOS apps can't have it. I haven't seen it stated outright for iOS | Phase 0 |
 | `Intl` time zones, used by the reveal gate, behave the same in the phone's JavaScriptCore | Phase 0 |
-| Everyone in the league can run iOS 26 | Phase 0, by asking |
+| Everyone updates to iOS 27. You've said they all have phones that run iOS 26, and [iOS 27 kept the same list](https://appleinsider.com/articles/26/06/08/ios-27-keeps-iphone-11-and-newer-compatibility), iPhone 11 and newer | Phase 0, by asking |
 | Animating a sheet between custom heights is smooth enough to feel like Family's trays | Phase 2 |
-| You have a Mac with Xcode. Nothing here has compiled a line of Swift | Before phase 0 |
+| MonoLisa's licence covers a private TestFlight app at a price you accept | Phase 0, by emailing them |
+| No Swift has been compiled yet. You have the Mac and Xcode for it | Phase 0 |
 
 ## 3. What the app becomes
 
@@ -96,11 +100,12 @@ The web app has thirteen sections in four groups behind a swipe-in drawer. Apple
 | **League** | Where does everyone stand? | Power Rank, Standings, Playoffs |
 | **Search** | Where's that player? | Player rankings, then any player, team or screen |
 
-- Search uses the [search tab role](https://developer.apple.com/documentation/swiftui/tabrole/search) (iOS 18), which iOS places apart at the trailing end. It replaces the Players page and the command palette.
+- **Search is a standard tab.** Apple now names [two styles](https://developer.apple.com/design/human-interface-guidelines/search-fields): a standard tab that opens a landing page, and a separate button that raises the keyboard at once. Rankings are for browsing, so this is the first. If the [search role](https://developer.apple.com/documentation/swiftui/tabrole/search) insists on the button, use an ordinary tab with a search field. It replaces the Players page and the command palette.
 - Each tab holds at most three segments, so nothing clips. Everything else is pushed or opens in a tray.
-- Trailing on every navigation bar: the Assistant. Leading on each tab's root: your avatar, for league switching and Settings.
+- The Assistant is pinned to the trailing edge of every navigation bar with [`topBarPinnedTrailing`](https://developer.apple.com/documentation/swiftui/toolbaritemplacement/topbarpinnedtrailing) (iOS 27), so it never slides into a menu. Rare actions go in a [`ToolbarOverflowMenu`](https://developer.apple.com/documentation/swiftui/toolbaroverflowmenu) (iOS 27). Your avatar leads on each tab's root, for league switching and Settings.
+- iOS 27 also has a [prominent tab role](https://developer.apple.com/documentation/swiftui/tabrole/prominent) that keeps one tab visible while the bar is minimized. The Assistant looks like a fit and isn't one: tabs are for navigation, and it should open over the screen you're asking about.
 - The [bottom accessory](https://developer.apple.com/documentation/swiftui/view/tabviewbottomaccessory(content:)) (iOS 26) carries one thing at a time. A minimized trade draft takes priority, then your live score during games. With neither, it's absent. This is where the trade dock and the live strip go.
-- The tab bar [minimizes on scroll down](https://developer.apple.com/documentation/swiftui/view/tabbarminimizebehavior(_:)) (iOS 26), with the accessory moving inline beside it.
+- The tab bar [minimizes on scroll down](https://developer.apple.com/documentation/swiftui/view/tabbarminimizebehavior(_:)) (iOS 26), with the accessory moving inline beside it. On the long lists in Search and Power Rank, the [navigation bar minimizes](https://developer.apple.com/documentation/swiftui/view/toolbarminimizationbehavior(_:for:)) too (iOS 27).
 
 ### Feature verdicts
 
@@ -124,7 +129,7 @@ The web app has thirteen sections in four groups behind a swipe-in drawer. Apple
 | Weekly reveal | **Keep, and grow** | Rare, shared and anticipated: the one place for staged motion |
 | Playoffs: the race | **Keep** | League tab's third segment |
 | Playoffs: what if | **Morph** | A mode on the race, so the odds you're changing stay on screen |
-| Playoffs: bracket | **Keep** | Pushed, list form first, drawn form in landscape |
+| Playoffs: bracket | **Keep** | Pushed, list form first, drawn form when there's width |
 | Playoffs: simulate | **Keep, later** | A pushed toy |
 | Playoffs: every seed | **Morph** | Inside the team tray |
 | Players | **Morph** | Search tab's landing list |
@@ -254,8 +259,25 @@ It lives in this repo, so an engine change and the slices it affects are one com
 - **Routing.** One `Route` enum covers trays, pushes and links. A tap, a widget, a notification and a shared URL all resolve to the same value.
 - **Concurrency.** Swift 6 mode. The engine actor is the only shared mutable thing.
 - **Dependencies.** None from third parties. Swift Charts, SwiftUI and JavaScriptCore cover it.
-- **CI.** Add a macOS job beside the current checks: package tests, slice decoding, kernel parity, UI tests on the fixture league. It also gives an agent a Swift compiler, which this container lacks.
+- **Width.** iPhone apps are [fully resizable](https://developer.apple.com/videos/play/wwdc2026/278/) in iOS 27: in iPhone Mirroring on a Mac, on an iPad and on the folding iPhone. Layout reads the width it's given, never the device or orientation.
+- **CI.** Add a macOS job with Xcode 27 beside the current checks: package tests, slice decoding, kernel parity, UI tests on the fixture league.
 - **Mock data.** `-fixture` launches on the recorded league and `-replay` plays a recorded Sunday, the counterparts of `?asgm=mock` and `har.cjs`.
+
+### Building it with Claude
+
+Claude Code Desktop has an [iOS Simulator pane](https://code.claude.com/docs/en/desktop-ios-simulator), in public beta. Claude builds and launches the app, taps through it and reads the screen while you watch, and you can tap in the pane too. It needs Claude Desktop 1.24012.0 or later, macOS 15 or later, and Xcode with the iOS platform installed. It only works in a **local** session, so Swift work moves out of cloud sessions like the one that wrote this. The web repo changes in section 4 can still happen in the cloud.
+
+You still need Xcode, since the pane drives Apple's simulator. Use Xcode 27, or 27.1 to try the folding iPhone.
+
+| Question | Simulator pane | Real iPhone |
+| --- | --- | --- |
+| Does it look right, in every size, theme and text size? | Yes | Final check |
+| Does the flow work, and what does VoiceOver get? | Yes, plus the UI tests | Final check |
+| How fast is the engine? | **No.** It runs on the Mac's processor, and may get a JIT the phone won't | Yes |
+| Does it hitch? | No | Yes |
+| How do the haptics feel? | No | Yes |
+
+Claude [can't control a physical phone](https://code.claude.com/docs/en/desktop-ios-simulator). For those rows the app writes its timings to a file and you run it from Xcode, whose [Device Hub](https://developer.apple.com/documentation/xcode/device-hub) manages phones and simulators together.
 
 ## 7. Visual design
 
@@ -267,39 +289,80 @@ It lives in this repo, so an engine change and the slices it affects are one com
 | **Controls** | Liquid Glass | Mostly free from standard bars, tabs, sheets and toolbars. Custom glass is limited to the reveal's controls and the builder's verdict bar |
 | **Moment** | Full screen, black | The weekly reveal and the champion |
 
-The contrast between the first two is the new identity: a sharp instrument under a soft control surface.
+The contrast between the first two is the new identity: exact figures, a friendly voice, and controls that float above both.
+
+### Liquid Glass in iOS 27
+
+The material changed this year, and a build against the iOS 27 SDK [takes the new look without code changes](https://developer.apple.com/videos/play/wwdc2026/269/). What that asks of this app:
+
+| What's new | What we do |
+| --- | --- |
+| People set the strength of glass with a [system slider](https://developer.apple.com/videos/play/wwdc2026/269/), [from ultra clear to fully tinted](https://www.macrumors.com/2026/06/10/how-liquid-glass-is-changing-in-ios-27/) | Nothing may depend on seeing through glass, or on not. Every screen is checked at both ends. I found no API that reads the setting |
+| Glass spreads busy content behind it more, with [a darker edge and brighter highlights](https://www.macrumors.com/2026/06/10/how-liquid-glass-is-changing-in-ios-27/) | Dense rows can scroll under bars. No borders, shadows or tints of our own on glass |
+| The automatic scroll edge has [its own look](https://developer.apple.com/videos/play/wwdc2026/278/), no longer soft or hard. Apple says to revisit any override | Never set the style. Column headers that stick go in a [`safeAreaBar`](https://developer.apple.com/documentation/swiftui/view/safeareabar(edge:alignment:spacing:content:)), so they join the system's effect |
+| Opting out [is ignored](https://developer.apple.com/documentation/bundleresources/information-property-list/uidesignrequirescompatibility) for iOS 27 builds | Nothing to decide |
+| Bars collapse extra items into an overflow menu by themselves | Set what stays with [`visibilityPriority`](https://developer.apple.com/documentation/swiftui/toolbarcontent/visibilitypriority(_:)) |
+| Menus [use icons sparingly](https://developer.apple.com/design/human-interface-guidelines/menus) and can offer Ask Siri | Column and filter menus are text only |
+| Views can read [their container's concentric radii](https://developer.apple.com/documentation/swiftui/geometryproxy/concentriccornerradii) | Trade cards and the reveal card match whatever holds them |
+| Sheets can [cross-fade in](https://developer.apple.com/documentation/swiftui/navigationtransition/crossfade) | The Reduce Motion version of trays |
+
+Custom glass is two pieces on two screens, both `.interactive()`, each in its own `GlassEffectContainer`. If the next iOS changes the material again, those two are all we'd have to revisit.
 
 ### What changes
 
 | Today | On iPhone | Why |
 | --- | --- | --- |
-| Square everything | Square content marks (bars, meters, position tags), concentric containers | Sheets and bars curve with the device, and a square panel inside one looks like a mistake. [`ConcentricRectangle`](https://developer.apple.com/documentation/swiftui/concentricrectangle) (iOS 26) derives the inner radius |
+| Square everything | Bars and meters with small rounded ends, concentric containers | Sheets and bars curve with the device, and a square panel inside one looks like a mistake. Square ends would also argue with Allo's rounded strokes. [`ConcentricRectangle`](https://developer.apple.com/documentation/swiftui/concentricrectangle) (iOS 26) derives the inner radius |
 | A bordered box round every panel | Full-width sections split by hairlines | At 390px the frames, padding and gutters use about 26px a side for no information |
-| Plex Sans for words | San Francisco | iOS sets its bars, menus and alerts in SF. Plex next to it reads as nearly the same face |
-| Chivo Mono for figures and labels | Chivo Mono for figures only | It's the app's voice. It aligns columns and shows a digit changing without shifting its neighbours |
-| UPPERCASE MONO LABELS | Title-case section headers in SF | Apple's [iOS 26 guidance](https://developer.apple.com/documentation/technologyoverviews/adopting-liquid-glass) moved headers to title case. Position tags stay uppercase |
+| Plex Sans for words | [Allo](https://github.com/joshpuckett/allo), roundness 50 | Friendlier, and drawn for interfaces. It grew out of Inter, so it sits easily beside the SF that iOS keeps for tabs, menus and alerts |
+| Chivo Mono for figures and labels | A friendlier mono, for figures in rows, tables and charts | Columns line up, and a digit can change without shifting its neighbours |
+| UPPERCASE MONO LABELS | Title-case section headers in Allo | Apple's [iOS 26 guidance](https://developer.apple.com/documentation/technologyoverviews/adopting-liquid-glass) moved headers to title case. Position tags stay uppercase |
 | 8–13px text | 11pt floor, 17pt rows | See the type table |
 | Aqua gloss button | `.glassProminent` in the accent | The Aqua button was already the app's one glossy control, and iOS now has one. One per screen |
 | Eleven editor themes, two densities | Light, dark, increased contrast, four accents | Glass picks up the colours beneath it, so each theme multiplies what must be checked. Dynamic Type replaces density |
 | Dot grids everywhere | Dot grid in the reveal, empty states and the icon | On scrolling content it fights the scroll edge blur |
-| Custom 1px icons | SF Symbols, light weight, plus three custom symbols | Tabs and toolbars expect symbols and animate them. Custom: Monke, the crown, the trade swap |
-
-This drops some things you spent real time on. Plex is the closest call, so the token file supports both faces and phase 2 puts them side by side on your phone.
+| Custom 1px icons | SF Symbols, regular weight, plus three custom symbols | Tabs and toolbars expect symbols and animate them. Custom: Monke, the crown, the trade swap |
 
 ### Type
 
-| Role | Text style | Size |
-| --- | --- | --- |
-| Hero score | Chivo Mono, relative to `largeTitle` | 44 |
-| Screen title | `largeTitle`, collapsing | 34 → 17 |
-| Tray title | `title3` semibold | 20 |
-| Row name | `body` | 17 |
-| Row figure | Chivo Mono, relative to `body` | 17 |
-| Row detail | `footnote` | 13 |
-| Section header | `headline` | 17 |
-| Chart axis, tag | `caption2` | 11 |
+![The Week screen in Allo with Maple Mono, JetBrains Mono and Allo's own figures, and Allo at three roundnesses](type.png)
 
-Custom faces use [`custom(_:size:relativeTo:)`](https://developer.apple.com/documentation/swiftui/font/custom(_:size:relativeto:)) (iOS 14), so they scale with Dynamic Type.
+MonoLisa and Dank Mono are commercial, so I couldn't render them here. The two monos shown are free stand-ins.
+
+| Role | Face | Text style | Size |
+| --- | --- | --- | --- |
+| Hero score | Allo Display, tabular digits | `largeTitle` | 44 |
+| Screen title | Allo Display | `largeTitle`, collapsing | 34 → 17 |
+| Tray title | Allo semibold | `title3` | 20 |
+| Row name | Allo | `body` | 17 |
+| Row figure | Mono | `body` | 17 |
+| Row detail | Allo, figures in mono | `footnote` | 13 |
+| Section header | Allo semibold | `headline` | 17 |
+| Chart axis, tag | Mono, Allo | `caption2` | 11 |
+| Tabs, menus, alerts, keyboard | SF, as iOS draws them | system | system |
+
+**The hero score is in Allo.** At 44pt a monospaced decimal point takes a full digit's width and splits the score: compare `104.2` across the three columns. Allo has tabular digits, so [`monospacedDigit()`](https://developer.apple.com/documentation/swiftui/font/monospaceddigit()) (iOS 13) still keeps a changing score steady.
+
+**Which mono**
+
+| | MonoLisa | Dank Mono | Maple Mono |
+| --- | --- | --- | --- |
+| Allowed inside an iOS app | [Its licence](https://www.monolisa.dev/license) describes embedding in mobile apps. [Personal use](https://www.monolisa.dev/faq) seems not to cover a product, so expect the commercial plan | I found no app terms. [Secondhand reports](https://github.com/SveltePress/sveltepress/issues/482) say it can't be redistributed | Yes, Open Font License |
+| Weights | Chosen by weight | [Regular, Italic, Bold](https://philpl.gumroad.com/l/dank-mono) | Eight |
+| Price seen | [$149, or from $49 a weight](https://www.monolisa.dev/buy). The page doesn't make clear which applies | £25 | Free |
+| In a public repo | No | No | Yes |
+
+**Choose MonoLisa, and start on Maple Mono.** Dank Mono loses on terms and on having no weight between regular and bold. Maple Mono is rounded like Allo, close in spirit to Dank Mono, and free. All five monos I measured are 0.6 em wide, so `124.8` takes 51pt at row size in any of them and swapping shouldn't move the layout. I couldn't measure MonoLisa.
+
+This repo is public, so a commercial font can't be committed to it. MonoLisa's files stay in a gitignored folder on your Mac and in a CI secret, and a build without them falls back to Maple Mono. Everything I know about both commercial licences comes from search excerpts, because neither site is reachable from here. Email MonoLisa before paying.
+
+**Making it behave like a system font**
+
+- Allo varies in weight, optical size and roundness. SwiftUI has no simple way to set the last two and keep Dynamic Type, so the build cuts fixed fonts: Text and Display, each in regular, medium, semibold and bold. I cut three as a test, 165 KB each. The Open Font License allows this, and Allo's licence reserves no name.
+- [`custom(_:size:relativeTo:)`](https://developer.apple.com/documentation/swiftui/font/custom(_:size:relativeto:)) (iOS 14) scales each with Dynamic Type.
+- iOS won't thicken a custom font when someone turns on Bold Text, and Apple [asks apps to do it](https://developer.apple.com/design/human-interface-guidelines/typography). The type tokens read [`legibilityWeight`](https://developer.apple.com/documentation/swiftui/environmentvalues/legibilityweight) (iOS 13) and step up one weight, which is why the mono needs a middle weight.
+- Navigation titles take Allo through the bar's title attributes only. Setting a bar background would remove the glass.
+- Roundness is one number in the build. 0 to 100 is a subtle range at 17pt, so settle it on your phone.
 
 ### Keeping it dense
 
@@ -308,7 +371,7 @@ Bigger text costs rows, and the density has to come back some other way:
 - **Fewer columns, better chosen.** A phone table shows a name and at most two figures. A menu in the header swaps the second one (rating, lineup, efficiency, record). Sideways scrolling goes away.
 - **Two-line rows.** Name and figure, then detail and comparison. One row holds what took three columns.
 - **Marks beside numbers.** A 40pt sparkline or range bar carries what "last 8, high, low" used three figures for.
-- **Landscape.** Power Rank and the bracket show every column when turned.
+- **Width.** Power Rank and the bracket show every column when there's room: turned sideways, mirrored on a Mac, or on a folding iPhone.
 
 A test for this: the first screen of Week must show your score, your opponent's, win odds, players left and your next decision, at default type size, on the smallest phone in the league.
 
@@ -336,11 +399,11 @@ Every primitive in `src/shared/ds/INDEX.md`:
 | Panel, GridFill | **Morph** | `Section` with a hairline and no frame |
 | Empty | **Replace** | `ContentUnavailableView`, with the dot grid |
 | PageHeader | **Replace** | Navigation bar |
-| FadeStrip | **Replace** | `scrollEdgeEffectStyle` |
+| FadeStrip | **Replace** | The system's automatic scroll edge |
 | Swap | **Drop** | Tens of times a day, so the content just changes |
 | Disclosure | **Replace** | `DisclosureGroup`, or a tray when the body is long |
 | ShowMore | **Morph** | A row that pushes the full list |
-| Table | **Morph** | `FigureTable`: two figures, a column menu, all columns in landscape. The main custom build |
+| Table | **Morph** | `FigureTable`: two figures, a column menu, every column when there's width. The main custom build |
 | Sheet, SwipeSheet | **Morph** | `Tray`, on system sheets |
 | Muted, Num, Label, N, Sentences, KV | **Morph** | Text styles, `Figure` and `LabeledContent` |
 | Pts (projected, live, final, banked) | **Keep** | The distinction is the product. Same four marks, larger |
@@ -348,13 +411,13 @@ Every primitive in `src/shared/ds/INDEX.md`:
 | DeltaChip, StatBadge | **Keep** | Signed, coloured, never colour alone |
 | OddsWord, OddsMeter | **Keep** | |
 | Chip, Badge, PosTag | **Keep** PosTag, **merge** the others | One `Tag` |
-| Meter, WinBar, CenterMeter | **Keep** | Drawn in SwiftUI with square ends |
+| Meter, WinBar, CenterMeter | **Keep** | Drawn in SwiftUI with small rounded ends |
 | Sparkline, WeekBars | **Morph** | Swift Charts (iOS 16), with scrubbing |
 | ScoredVs | **Keep** | |
 | Reasons | **Keep** | |
 | Callout | **Morph** | A tinted row |
 | Footnote | **Morph** | Section footer, two lines, tap for the rest |
-| Img, Avatar, PlayerAvatar | **Keep** | Cached loader, initials when there's no picture |
+| Img, Avatar, PlayerAvatar | **Keep** | `AsyncImage`, which can [cache through our own session](https://developer.apple.com/documentation/swiftui/view/asyncimageurlsession(_:)) in iOS 27. Initials when there's no picture |
 | icons | **Replace** | SF Symbols and three custom |
 | cx, control, deviceFit, scrollLock | **Drop** | Web only |
 | hooks | **Drop** | Web only |
@@ -363,7 +426,7 @@ Every primitive in `src/shared/ds/INDEX.md`:
 | sheetFeel | **Drop** | iOS owns the drag |
 | `feedback`, `haptics`, `sound` | **Morph** | [Section 11](#11-haptics-and-sound) |
 
-New: `Tray`, `MorphLabel`, `FigureTable`, `Scrubber`, `LiveAccessory`.
+New: `Tray`, `MorphLabel`, `FigureTable`, `Scrubber`, `LiveAccessory`. Player rows everywhere take swipe actions, "Trade for him" and "Compare", which iOS 27 allows [outside a `List`](https://developer.apple.com/documentation/swiftui/view/swipeactionscontainer()).
 
 ## 9. Trays
 
@@ -425,7 +488,7 @@ Haptic names are from [section 11](#11-haptics-and-sound). In the Reduce Motion 
 | 1 | Switch tab | Nothing moves | none | – | none | same |
 | 2 | Switch segment | Nothing moves | none | – | tick | same |
 | 3 | Scroll | Tab bar shrinks, accessory joins it | system | system | none | system |
-| 4 | Row → player tray | Sheet rises from the bottom | system | drag at any point | none | system |
+| 4 | Row → player tray | Sheet rises from the bottom | system | drag at any point | none | cross-fade |
 | 5 | Tray → next tray | Shared avatar and name travel, height changes, the rest crossfades | system height, `move` | reverses from where it is | none | fade |
 | 6 | Tray back | 5, reversed | same | same | none | fade |
 | 7 | Close ↔ back icon | Symbol replaces symbol | symbol effect | restarts | none | cut |
@@ -491,13 +554,15 @@ The page's order depends on the week, computed from the schedule and settled sco
 | Games on | Live score, odds, players left | Your players in game order, other matchups |
 | All settled | Final and what decided it | Playoff effect, next opponent |
 
-The matchup header holds both scores in 44pt mono, a win bar, and "4 left · 3 left" for players still to play. Below it, slots face each other in pairs, as on the web.
+The matchup header holds both scores at 44pt, a win bar, and "4 left · 3 left" for players still to play. Below it, slots face each other in pairs, as on the web.
 
 ### Team
 
 **Lineup** lists slots with projections. A slot with a better option on the bench shows the gain as a tappable figure, which opens start/sit for that slot. **Waivers** is ranked moves with the suggested bid. **Roster** is everyone with trend, bye and news.
 
 ### Trades
+
+The builder's two sides stack on a phone and sit side by side when there's width. On a folding iPhone, [`ArrangementView`](https://developer.apple.com/documentation/swiftui/arrangementview) (iOS 27.1) can split them at the hinge, worth adding only if someone in the league buys one.
 
 **Ideas** are cards: who goes, who comes, your gain, and "Would they?" in a word. **Targets** is players by what they'd add for you.
 
@@ -547,14 +612,15 @@ The loop, its 18 tools, the validator and the prompts stay in JavaScript, becaus
 - Answers arrive as the same rows and figures the app uses, so a player in an answer opens his tray.
 - "Ask GM" buttons go. The toolbar button has the context already.
 
-iOS 27's Foundation Models adds a [`LanguageModel` protocol](https://developer.apple.com/documentation/foundationmodels/languagemodel) that lets one session type drive different models with tools. Replacing a working, tested loop with it buys nothing yet. The [on-device model](https://developer.apple.com/documentation/foundationmodels/systemlanguagemodel) (iOS 26) may be worth trying for one-line summaries on Week, judged with the existing validator.
+iOS 27's Foundation Models adds a [`LanguageModel` protocol](https://developer.apple.com/documentation/foundationmodels/languagemodel) that lets one session type drive different models with tools. Every phone we support has it, and replacing a working, tested loop still buys nothing yet. The [on-device model](https://developer.apple.com/documentation/foundationmodels/systemlanguagemodel) (iOS 26) may be worth trying for one-line summaries on Week, judged with the existing validator. It needs Apple Intelligence, so [iPhone 15 Pro or later](https://www.macrumors.com/2026/09/09/which-iphones-support-every-iOS-27-feature/), and nothing can depend on it.
 
 ## 15. Accessibility
 
 - Every screen works at the largest accessibility type size. Paired slots stack, tables become one figure per row.
 - A row is one VoiceOver element that reads as a sentence: "Jahmyr Gibbs, running back, 25 projected, plays at Atlanta."
 - Charts carry an [`accessibilityChartDescriptor`](https://developer.apple.com/documentation/swiftui/view/accessibilitychartdescriptor(_:)) (iOS 15).
-- Reduce Motion follows the last column of the map. Reduce Transparency and Increase Contrast come from the system for standard bars, and custom glass gets an opaque version.
+- Reduce Motion follows the last column of the map. Reduce Transparency, Increase Contrast and the glass slider come from the system for standard bars, and custom glass gets an opaque version.
+- Bold Text steps both faces up a weight.
 - Up and down always have a sign, and wins and losses a letter.
 - Targets are 44pt.
 
@@ -566,7 +632,9 @@ Each phase ends with a test neither of us judges by eye. The order is by risk, t
 
 - **Record live football before 4 January.** Save every Sleeper and ESPN reply through a full Sunday and Monday, for your league, into `.audit/` (never committed). Then anonymize a copy with `scripts/audits/anonymize-har.cjs`.
 - Build a one-screen app: load your league, run the engine, print the timings, run the C kernel in place of the Swift one.
-- Ask the league who's on what phone and iOS.
+- Do this in a local Claude Code Desktop session. Use the simulator pane to get it running, then a phone for every number.
+- Ask the league who's on what phone, and to update to iOS 27.
+- Email MonoLisa about a private TestFlight app.
 
 **Exit.** On the slowest phone in the league, 20 runs each, 95th percentile: full build under 400 ms with the kernel, trade search under 1.5 s, peak memory under 250 MB. The build hash at 12 digits equals the web app's.
 
@@ -578,11 +646,12 @@ The four web repo changes, the Swift kernel, the slices, the host, the macOS CI 
 
 ### Phase 2: one path, finished
 
-Week, matchup, player tray and the live accessory, with tokens, trays, haptics and motion at final quality. Both typefaces on one test page.
+Week, matchup, player tray and the live accessory, with tokens, trays, haptics and motion at final quality. One test page holds every type choice: three roundnesses, MonoLisa's trial and Maple Mono, the hero score in Allo and in mono. You pick once, on your phone.
 
 **Exit.**
 - Scrolling, opening and tray changes stay at or under 10 ms of hitch per second, Apple's line for good, using [`XCTHitchMetric`](https://developer.apple.com/documentation/xctest/xcthitchmetric) (iOS 26) on the slowest phone.
-- [`performAccessibilityAudit`](https://developer.apple.com/documentation/xcuiautomation/xcuiapplication/performaccessibilityaudit(for:_:)) (iOS 17) finds nothing, in light and dark, at default and largest type.
+- [`performAccessibilityAudit`](https://developer.apple.com/documentation/xcuiautomation/xcuiapplication/performaccessibilityaudit(for:_:)) (iOS 17) finds nothing, in light and dark, at default and largest type, with glass at its clearest and most tinted.
+- Dragged from the narrowest iPhone to the widest window in Device Hub's resize mode, nothing clips or overlaps.
 - A replayed Sunday ends with every displayed score equal to Sleeper's.
 - Three people from the league, without help, find their score, their opponent's players left, and one player's projection. All nine attempts succeed.
 
@@ -631,7 +700,8 @@ Ideas, Targets, builder, compare, share, App Intents.
 | The build on a league phone takes over 400 ms with the kernel | Profile, and port the next largest step the same way. Over a second, host the engine in a hidden web view |
 | Swift tallies can't be made equal | Use the C kernel, already proven, through the package |
 | Detent changes hitch | Custom presentation for Look trays only |
-| Several people are below iOS 26 | Lower the minimum to 18 with standard materials, and lose the bottom accessory. Don't imitate glass |
+| Someone won't update to iOS 27 | They keep the web app. Supporting 26 means testing two versions of glass |
+| MonoLisa's terms or price don't work | Ship Maple Mono |
 | Most of the league is on Android | Stop, and put the effort into the web app |
 | People still open the web app on Sundays after phase 3 | Find out what's missing before building Trades |
 | You'd want it public | Settle data rights and logos first. TestFlight's review isn't a preview of App Review |
@@ -649,13 +719,18 @@ Ideas, Targets, builder, compare, share, App Intents.
 | --- | --- |
 | 7 | [`JSContext`](https://developer.apple.com/documentation/javascriptcore/jscontext), [`JSVirtualMachine`](https://developer.apple.com/documentation/javascriptcore/jsvirtualmachine) |
 | 10–14 | `UNCalendarNotificationTrigger` (10), [`BGAppRefreshTask`](https://developer.apple.com/documentation/backgroundtasks/bgapprefreshtask) (13), [WidgetKit](https://developer.apple.com/documentation/widgetkit), `matchedGeometryEffect`, `fullScreenCover`, `Font.custom(_:size:relativeTo:)` (14) |
-| 15–16 | `accessibilityChartDescriptor` (15), `presentationDetents`, [Swift Charts](https://developer.apple.com/documentation/charts), [App Intents](https://developer.apple.com/documentation/appintents) (16), [ActivityKit](https://developer.apple.com/documentation/activitykit) (16.1) |
-| 17 | [Observation](https://developer.apple.com/documentation/observation), [`Spring`](https://developer.apple.com/documentation/swiftui/spring), [`KeyframeAnimator`](https://developer.apple.com/documentation/swiftui/keyframeanimator), `TextRenderer`, `sensoryFeedback`, `numericText(value:)`, `performAccessibilityAudit` |
+| 15–16 | `accessibilityChartDescriptor` (15), `presentationDetents`, [Swift Charts](https://developer.apple.com/documentation/charts), [App Intents](https://developer.apple.com/documentation/appintents), [`ImageRenderer`](https://developer.apple.com/documentation/swiftui/imagerenderer) (16), [ActivityKit](https://developer.apple.com/documentation/activitykit) (16.1) |
+| 17 | [Observation](https://developer.apple.com/documentation/observation), [`Spring`](https://developer.apple.com/documentation/swiftui/spring), [`KeyframeAnimator`](https://developer.apple.com/documentation/swiftui/keyframeanimator), `TextRenderer`, `sensoryFeedback`, `numericText(value:)`, [`ContentUnavailableView`](https://developer.apple.com/documentation/swiftui/contentunavailableview), [symbol effects](https://developer.apple.com/documentation/swiftui/contenttransition/symboleffect), `performAccessibilityAudit` |
 | 18 | [Zoom transition](https://developer.apple.com/documentation/swiftui/navigationtransition/zoom(sourceid:in:)), [`matchedTransitionSource`](https://developer.apple.com/documentation/swiftui/view/matchedtransitionsource(id:in:)), the search tab role |
-| 26 | [`glassEffect`](https://developer.apple.com/documentation/swiftui/view/glasseffect(_:in:)), [`GlassEffectContainer`](https://developer.apple.com/documentation/swiftui/glasseffectcontainer), [`glassProminent`](https://developer.apple.com/documentation/swiftui/primitivebuttonstyle/glassprominent), `tabViewBottomAccessory`, `tabBarMinimizeBehavior`, [`scrollEdgeEffectStyle`](https://developer.apple.com/documentation/swiftui/view/scrolledgeeffectstyle(_:for:)), `ConcentricRectangle`, `SystemLanguageModel`, `XCTHitchMetric` |
-| 27, optional | [`reorderable()`](https://developer.apple.com/documentation/swiftui/dynamicviewcontent/reorderable()) for lineup drags, [`swipeActionsContainer()`](https://developer.apple.com/documentation/swiftui/view/swipeactionscontainer()), `LanguageModel` |
+| 26 | [`glassEffect`](https://developer.apple.com/documentation/swiftui/view/glasseffect(_:in:)), [`GlassEffectContainer`](https://developer.apple.com/documentation/swiftui/glasseffectcontainer), [`glassProminent`](https://developer.apple.com/documentation/swiftui/primitivebuttonstyle/glassprominent), `tabViewBottomAccessory`, `tabBarMinimizeBehavior`, `safeAreaBar`, `ConcentricRectangle`, `SystemLanguageModel`, `XCTHitchMetric` |
+| 27 | `topBarPinnedTrailing`, `ToolbarOverflowMenu`, `visibilityPriority`, `toolbarMinimizationBehavior`, `concentricCornerRadii`, `crossFade`, `swipeActionsContainer()`, `asyncImageURLSession` |
+| 27.1, optional | `ArrangementView` |
 
-`ImageRenderer`, `ContentUnavailableView`, symbol effects and the individual `sensoryFeedback` values are named from memory. I didn't open their pages. The TestFlight limits and Sleeper's terms come from search excerpts, since neither set of pages could be fetched here.
+The individual `sensoryFeedback` values are named from memory. The TestFlight limits, Sleeper's terms, both font licences and the MacRumors and AppleInsider reports come from search excerpts, since I couldn't open those pages here.
+
+**Type.** [Allo](https://github.com/joshpuckett/allo), measured from its npm package `allo-font` 1.2.5. [MonoLisa](https://www.monolisa.dev/), [Dank Mono](https://philpl.gumroad.com/l/dank-mono). Maple Mono, JetBrains Mono, Commit Mono, Geist Mono and Chivo Mono, measured from Fontsource.
+
+**Claude Code.** [iOS Simulator pane](https://code.claude.com/docs/en/desktop-ios-simulator).
 
 ## 19. The prompt this answers
 
