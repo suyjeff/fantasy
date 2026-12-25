@@ -9,14 +9,23 @@
 
 const ET = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' })
 
+const HOUR = 3600_000
+/** Dates already read, by hour: Eastern time is whole hours from UTC, so every instant of an hour has one date. */
+const days = new Map<number, string>()
+
 /** The US Eastern calendar date of an instant, YYYY-MM-DD. Read from the parts, not a locale's date format. */
 export const etDay = (ms: number) => {
+  const hour = Math.floor(ms / HOUR)
+  const hit = days.get(hour)
+  if (hit !== undefined) return hit
   const parts = ET.formatToParts(new Date(ms))
   const get = (t: string) => parts.find((p) => p.type === t)?.value ?? ''
-  return `${get('year')}-${get('month').padStart(2, '0')}-${get('day').padStart(2, '0')}`
+  const day = `${get('year')}-${get('month').padStart(2, '0')}-${get('day').padStart(2, '0')}`
+  if (days.size >= 200) days.clear()
+  days.set(hour, day)
+  return day
 }
 
-const HOUR = 3600_000
 /** Hours after midnight Eastern that a game dated the day before can still be running (overtime in a night game). */
 const GRACE_HOURS = 4
 
@@ -71,9 +80,13 @@ export const gameIsLive = (g: Game | undefined, feed: FeedState | FeedReading | 
 
 const EASTERN = 'America/New_York'
 
+/** A formatter per zone: making one costs far more than using it. */
+const clocks = new Map<string, Intl.DateTimeFormat>()
 /** The UTC offset of a time zone at an instant, in ms (Eastern daylight time is −4h). */
 const zoneOffset = (at: number, timeZone: string) => {
-  const parts = new Intl.DateTimeFormat('en-US', { timeZone, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric' }).formatToParts(new Date(at))
+  let clock = clocks.get(timeZone)
+  if (!clock) clocks.set(timeZone, (clock = new Intl.DateTimeFormat('en-US', { timeZone, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric' })))
+  const parts = clock.formatToParts(new Date(at))
   const get = (t: string) => Number(parts.find((p) => p.type === t)?.value ?? 0)
   return Date.UTC(get('year'), get('month') - 1, get('day'), get('hour'), get('minute'), get('second')) - Math.floor(at / 1000) * 1000
 }

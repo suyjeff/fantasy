@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { Analysis } from '@/engine/analysis'
 import { stakesOf, stakesRuns, type Forecast, type Stakes } from '@/engine/forecast'
+import { seasonRead } from '@/engine/seasonRead'
 import { runSim } from '@/engine/simRunner'
 import { buildSlate, positionCV, type Slate } from '@/engine/slate'
 import type { LeagueData } from '@/data/useLeagueData'
@@ -21,14 +22,20 @@ const built = new WeakMap<LeagueData, Built>()
 const sameDeps = (a: unknown[], b: unknown[]) => a.length === b.length && a.every((x, i) => Object.is(x, b[i]))
 
 // The stakes simulation runs once per forecast, whichever view asks first: both sides of every game this week, each
-// the forecast's own seasons with that result locked, so a win and a loss bracket the odds shown everywhere. They run
-// sliced on the shared simulation queue (src/engine/simRunner), a few milliseconds at a time.
+// the forecast's own seasons with that result locked, so a win and a loss bracket the odds shown everywhere. The engine's
+// worker runs them (src/engine/seasonRead); without it they run sliced on the shared simulation queue
+// (src/engine/simRunner), a few milliseconds at a time.
 const stakesCache = new WeakMap<Forecast, Record<number, Stakes>>()
 const stakesRunning = new WeakMap<Forecast, Promise<Record<number, Stakes>>>()
 const stakesFor = (f: Forecast) => {
   let run = stakesRunning.get(f)
   if (!run) {
     run = (async () => {
+      const read = await seasonRead(f)
+      if (read) {
+        stakesCache.set(f, read.stakes)
+        return read.stakes
+      }
       const out: Record<number, Stakes> = {}
       await Promise.all(
         stakesRuns(f).map(async (r) => {

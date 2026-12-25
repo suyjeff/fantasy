@@ -3,6 +3,7 @@ import { pronouns } from '@/shared/lib/pronoun'
 import type { Analysis } from '@/engine/analysis'
 import { ACCEPT_VERSION, oddsLabel, oddsTitle, type AcceptRead } from '@/engine/behavior'
 import { leverageOf, leverageRun, type Forecast, type ForecastInput, type Leverage, type TradeSides } from '@/engine/forecast'
+import { askEngine } from '@/engine/engineClient'
 import { runSim } from '@/engine/simRunner'
 import { applyTrade, type TradeIdea } from '@/engine/trades'
 import type { LeagueData } from '@/data/useLeagueData'
@@ -136,12 +137,15 @@ const leverageFor = (input: ForecastInput, f: Forecast, trade: TradeSides, key =
   const c = cacheOf(f)
   let hit = c.pending.get(key)
   if (!hit) {
-    // Rating the two rosters is work too: done in idle time, one trade at a time, ahead of its simulation.
-    hit = (ratingQueue = ratingQueue.catch(() => {}).then(idle))
-      .then(() => {
+    // In the engine's worker where it can be; else here, and rating the two rosters is work too: done in idle time, one
+    // trade at a time, ahead of its simulation.
+    const here = () =>
+      (ratingQueue = ratingQueue.catch(() => {}).then(idle)).then(() => {
         const run = leverageRun(input, f, trade)
         return run ? runSim(run, { urgent: false }).then((post) => (post ? leverageOf(f, trade, post) : null)) : null
       })
+    hit = askEngine(f, { what: 'leverage', trade })
+      .then((a) => (a ? a.value : here()))
       .then((v) => {
         c.done.set(key, v)
         return v

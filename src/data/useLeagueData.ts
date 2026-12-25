@@ -19,8 +19,12 @@ import {
   getUserLeagues,
   getWeekStatLines,
   getWeekStats,
+  listUses,
+  usesHold,
   type CacheScope,
+  type Uses,
 } from './sleeper'
+import { pageVersion, savedLeague } from './savedLeague'
 import {
   buildEspnIndex,
   convertEspnLeague,
@@ -68,6 +72,7 @@ import { playoffRoundWeeks } from '@/engine/forecast'
 import type { WeekPoints } from '@/engine/war'
 import { idle } from '@/shared/lib/idle'
 import { mergeLeague, patchLeague, pointsOnly } from './leagueMerge'
+import { keepLeague, openLeague, readyLeague } from '@/engine/engineClient'
 import { withBracketPairs } from '@/engine/playoffMode'
 
 export type PointsSource = 'stats' | 'matchups' | 'proxy-stats' | 'proxy-matchups' | 'none'
@@ -830,8 +835,13 @@ export const prefetchLeague = async (leagueId: string, mode: HorizonMode = DEFAU
 /** How old a drawn copy of the prop board may be and still stand for the visit when a newer one comes in, ms. */
 const LINES_STAND = 3 * 60 * 60_000
 
-/** What a background check found: nothing to redraw, a patch of fields no model reads, or the league rebuilt. */
-export type Refreshed = { data: LeagueData | null; kind: 'none' | 'patch' | 'rebuild'; changed: string[] }
+/**
+ * What a background check found: nothing to redraw, a patch of fields no model reads, or the league rebuilt. `behind`: the
+ * league on screen stands though the prop board has moved on, so the next load will not draw the same one.
+ */
+export type Refreshed = { data: LeagueData | null; kind: 'none' | 'patch' | 'rebuild'; changed: string[]; behind?: boolean }
+/** What the check's own reads of the cache are for: the calendar, the leagues and the list of drafts say what else to ask. */
+const CHECK_READS = /\/state\/nfl$|\/league\/\d+$|^drafts:/
 
 /**
  * Which of the responses that came back different a background check can take without loading the league again: the
@@ -870,6 +880,8 @@ export const refreshLeague = async (opts: LoadOptions, drawn: LeagueData, s: Cac
     const m = mergeLeague(drawn, fresh)
     return { data: m.kind === 'none' ? null : m.data, kind: m.kind, changed: [...s.changedKeys] }
   }
+  // Only what has aged is wanted here: the rest is left in the database.
+  s.skip ??= (key) => !CHECK_READS.test(key)
   const core = leagueCore(drawn.league.league_id, s)
   const [state, league] = await Promise.all([
     getState(s),
@@ -904,11 +916,12 @@ export const refreshLeague = async (opts: LoadOptions, drawn: LeagueData, s: Cac
       patch.matchupsByWeek = mbw
     }
     if (points) {
-      if (!patch.trending && !patch.matchupsByWeek) return { data: null, kind: 'none', changed }
-      return { data: patchLeague(drawn, patch), kind: 'patch', changed }
+      const behind = kinds.includes('lines')
+      if (!patch.trending && !patch.matchupsByWeek) return { data: null, kind: 'none', changed, behind }
+      return { data: patchLeague(drawn, patch), kind: 'patch', changed, behind }
     }
   }
-  const m = mergeLeague(drawn, await loadLeagueData(opts))
+  const m = mergeLeague(drawn, await loadLeagueData(opts, () => {}, { usedStale: false, changed: false, uses: s.uses }))
   return { data: m.kind === 'none' ? null : m.data, kind: m.kind, changed }
 }
 
@@ -919,6 +932,38 @@ export const patchLoads = (patch: object) => LOAD_PREFS.some((k) => k in patch)
 
 /** What a load is keyed by: a change in any of these is a different page of data. */
 const loadKey = (o: LoadOptions) => JSON.stringify([o.provider ?? 'sleeper', 'username' in o ? o.username : null, o.leagueId ?? null, o.provider === 'espn' ? (o.teamId ?? null) : null, o.season ?? null, o.horizon ?? null, o.playoffWeight ?? null])
+
+/**
+ * The league saved for this load, when it still stands, read as a load of it would be: `scope` says what it used and
+ * whether any of it is due a check. Null when there is none to draw.
+ */
+const openSaved = async (key: string, scope: CacheScope): Promise<LeagueData | null> => {
+  const v = pageVersion()
+  const saved = v ? await savedLeague(key, v) : null
+  const holds = saved && (await usesHold(saved.about.uses))
+  const body = holds && saved.body()
+  if (!body) return null
+  for (const [k, f, ttl] of saved.about.uses) scope.uses?.set(k, { f, ttl })
+  scope.usedStale = holds.stale
+  scope.staleAt = holds.staleAt
+  const data = { ...body, loadId: ++loads }
+  openLeague(data, key, saved.about)
+  return data
+}
+
+/** How long the page is left alone after a check before the next visit's league is made, ms. */
+const NEXT_DELAY = 4000
+
+/** The league as the cache now has it, put together, built and saved for the next visit. `drawn` stays on screen. */
+const makeNext = async (opts: LoadOptions, key: string, drawn: LeagueData, on: () => boolean) => {
+  if (!pageVersion()) return
+  await new Promise((r) => setTimeout(r, NEXT_DELAY))
+  await idle(3000)
+  if (!on()) return
+  const uses: Uses = new Map()
+  const next = await loadLeagueData(opts, () => {}, { stale: true, usedStale: false, changed: false, uses })
+  if (on()) readyLeague(next, key, listUses(uses), drawn)
+}
 
 export const useLeagueData = (opts: LoadOptions | null) => {
   const [data, setData] = useState<LeagueData | null>(null)
@@ -953,18 +998,29 @@ export const useLeagueData = (opts: LoadOptions | null) => {
     const onProgress = (msg: string) => {
       if (active.current === id) setProgress(msg)
     }
-    loadLeagueData(opts, onProgress, scope)
+    const key = loadKey(opts)
+    const uses: Uses = new Map()
+    scope.uses = uses
+    // The league as last put together, when the cache still holds just what it was made from (src/data/savedLeague).
+    const load = async () => (asked ? null : await openSaved(key, scope)) ?? loadLeagueData(opts, onProgress, scope)
+    load()
       .then((d) => {
         if (active.current !== id) return
         setData(d)
         setLoading(false)
+        keepLeague(d, key, listUses(uses))
         if (!scope.usedStale) return
         // Drawn from older copies: read again in the background. Only a change to what a model reads builds the league
         // again; a feed nothing models (trending, points in the week being played) is patched in (refreshLeague).
-        const check: CacheScope = { usedStale: false, changed: false, changedKeys: new Set() }
+        const check: CacheScope = { usedStale: false, changed: false, changedKeys: new Set(), uses }
         return refreshLeague(opts, d, check, scope.staleAt).then(
           (r) => {
-            if (r.data && active.current === id) setData(r.data)
+            if (active.current !== id) return
+            if (r.data) setData(r.data)
+            if (!check.changed) return
+            if (!r.behind) return keepLeague(r.data ?? d, key, listUses(uses))
+            // What the next visit will draw, put together while this one is quiet.
+            return makeNext(opts, key, r.data ?? d, () => active.current === id)
           },
           () => {},
         )

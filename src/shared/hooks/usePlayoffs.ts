@@ -75,9 +75,16 @@ export const sharePlayoffs = (data: LeagueData, analysis: Analysis, models: Mode
     const liveSides: Record<number, LiveSide> = {}
     for (const [t, x] of Object.entries(live)) liveSides[Number(t)] = { mu: x.mu, sd: x.sd }
     const p = { mean, sigma, tau, live: liveSides, liveWeek: view.clock.week, points: view.points, sims }
+    // Each side is played out when something first reads it: most pages show the title side alone, or neither.
+    let odds: BracketOdds | null | undefined
+    let bowl: BracketOdds | null | undefined
     return {
-      odds: view.winners && view.phase !== 'regular' ? projectBracket(view.winners, p) : null,
-      bowl: view.losers && view.phase !== 'regular' ? projectBracket(view.losers, p) : null,
+      get odds() {
+        return (odds ??= view.winners && view.phase !== 'regular' ? projectBracket(view.winners, p) : null)
+      },
+      get bowl() {
+        return (bowl ??= view.losers && view.phase !== 'regular' ? projectBracket(view.losers, p) : null)
+      },
     }
   }
   let base: PlayoffView | null = null
@@ -144,5 +151,22 @@ export const usePlayoffs = (): Playoffs => {
   const set = view.phase === 'playoffs' || view.phase === 'done'
   const title = (t: number) => (set ? (project.odds?.title[t] ?? 0) : (f?.sim[t]?.title ?? null))
   const status = (t: number) => (set ? teamPlayoffs(view, project.odds, project.bowl, t) : null)
-  return { ...view, mine: myPlace(view, analysis.myRosterId), ...project, reach: set ? null : reach, title, live, mean: playoffs.mean, set, status, trail: playoffs.trail }
+  return {
+    ...view,
+    mine: myPlace(view, analysis.myRosterId),
+    // Read through, not copied: a spread would play both brackets out.
+    get odds() {
+      return project.odds
+    },
+    get bowl() {
+      return project.bowl
+    },
+    reach: set ? null : reach,
+    title,
+    live,
+    mean: playoffs.mean,
+    set,
+    status,
+    trail: playoffs.trail,
+  }
 }

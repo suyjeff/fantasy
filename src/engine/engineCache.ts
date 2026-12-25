@@ -4,11 +4,16 @@
 // keyed on, so a hit is the build itself, not an older guess at it. Every failure (no IndexedDB, a private window, a
 // full disk) is a miss.
 
+import type { Adjustments } from './adjust'
 import type { Packed } from './engine'
+import type { Want } from './engineClient'
+import type { ModelConfig } from './war'
 
 const DB = 'ff-engine'
 const BUILDS = 'builds'
 const WHEN = 'when'
+/** What is kept with a build under a key of its own starts with the build's key and this. */
+const PART = '|'
 /** Builds kept: the league as loaded and a few nudged or tuned versions of it. */
 const KEEP = 4
 
@@ -41,6 +46,9 @@ const open = () =>
 
 /** Fields no model reads (src/data/leagueMerge VOLATILE, and the load's own id): a change in them alone is the same build. */
 const UNREAD = new Set(['loadId', 'trending', 'warnings'])
+
+/** A build's inputs besides the league, spelled out. */
+export const inputsOf = (live: Adjustments, model: ModelConfig) => `${JSON.stringify(live)}|${JSON.stringify(model)}`
 
 const hex = (buf: ArrayBuffer) => Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, '0')).join('')
 
@@ -105,10 +113,43 @@ export const keepBuild = async (key: string, packed: Packed) => {
       const all = (keys.result ?? []).map((k, i) => [k, times.result[i] as number] as const).sort((a, b) => b[1] - a[1])
       for (const [k] of all.slice(KEEP)) {
         tx.objectStore(BUILDS).delete(k)
+        tx.objectStore(BUILDS).delete(IDBKeyRange.bound(`${k}${PART}`, `${k}${PART}\uffff`))
         when.delete(k)
       }
     }
   } catch {
     // Over quota or closed: the next visit builds again.
+  }
+}
+
+const partKey = (build: string, { what, ...of }: Want) => `${build}${PART}${what}${Object.keys(of).length ? `:${JSON.stringify(of)}` : ''}`
+
+/** What was worked out from the build kept under `build`, if it was. Never rejects. */
+export const cachedPart = async <T>(build: string, want: Want): Promise<T | null> => {
+  const db = await open()
+  if (!db) return null
+  return new Promise((resolve) => {
+    try {
+      const q = db.transaction(BUILDS, 'readonly').objectStore(BUILDS).get(partKey(build, want))
+      q.onsuccess = () => resolve((q.result as T | undefined) ?? null)
+      q.onerror = () => resolve(null)
+    } catch {
+      resolve(null)
+    }
+  })
+}
+
+/** Keeps something worked out from a build with it, for as long as the build is kept. Never rejects. */
+export const keepPart = async (build: string, want: Want, value: unknown) => {
+  const db = await open()
+  if (!db) return
+  try {
+    const tx = db.transaction([BUILDS, WHEN], 'readwrite')
+    const has = tx.objectStore(WHEN).getKey(build)
+    has.onsuccess = () => {
+      if (has.result !== undefined) tx.objectStore(BUILDS).put(value, partKey(build, want))
+    }
+  } catch {
+    // Over quota or closed: worked out again next visit.
   }
 }
