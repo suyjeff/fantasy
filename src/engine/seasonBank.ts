@@ -2,7 +2,7 @@
 // draw, src/engine/forecast simNormal) is most of a simulation's cost; adding the kept draws up is cheap. A banked run is the
 // arithmetic of src/engine/forecast playSeason on the same numbers, so it equals simulateSeason exactly.
 
-import { compile, finishSim, lockedScores, lockKey, LEVEL_SLOT, seedOrder, simNormal, SIM, type SimCounts, type SimInput, type SimTeam } from './forecast'
+import { compile, finishSim, lockedScores, lockKey, LEVEL_SLOT, seedOrder, simNormal, SIM, stakesOf, stakesRuns, type Forecast, type SimCounts, type SimInput, type SimTeam, type Stakes } from './forecast'
 
 type Compiled = ReturnType<typeof compile>
 
@@ -444,4 +444,20 @@ export function* leverSteps(b: Bank, input: SimInput, me: number, sims = b.sims)
   const per = Math.max(1, Math.floor(120 / r.weight))
   while (!r.step(per)) yield
   return r.result()
+}
+
+/** What the page asks of a forecast's seasons as it opens: what each of this week's games is worth, and the round odds. */
+export type SeasonRead = { stakes: Record<number, Stakes>; reach: ReachRun }
+
+/** Both from one drawing of the forecast's seasons: the numbers weekStakes and a run of reachSteps give. */
+export function* seasonSteps(f: Forecast): Generator<void, SeasonRead> {
+  const b = newBank(f.simInput)
+  yield* drawSteps(b)
+  const stakes: Record<number, Stakes> = {}
+  for (const r of stakesRuns(f)) {
+    const a = yield* bankSteps(b, r.aWins)
+    const c = yield* bankSteps(b, r.bWins)
+    Object.assign(stakes, stakesOf(r.game, bankOdds(a), bankOdds(c)))
+  }
+  return { stakes, reach: yield* reachSteps(b, f.simInput) }
 }

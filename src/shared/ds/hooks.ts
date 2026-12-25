@@ -90,6 +90,7 @@ if (typeof window !== 'undefined') {
 /** Whether the action being handled came from the keyboard (the last input was a key, pressed just now). */
 export const byKeyboard = () => lastInput === 'key' && performance.now() - lastKeyAt < KEY_RECENT_MS
 
+const HIT_SIDES = ['--hit-t', '--hit-b', '--hit-l', '--hit-r']
 const PRESSABLE = 'button, a[href], [role="button"], input, select, textarea, summary'
 /**
  * Phone hit areas for small controls set inside text (a player's name in a sentence, "+Player" in a line of moves):
@@ -113,17 +114,19 @@ export const useHitSpread = (root: React.RefObject<HTMLElement | null>) => {
     const box = root.current
     if (!phone || !box || box.parentElement?.closest('[data-hit-root]')) return
     let raf = 0
+    /** Each target's reach as last set, by HIT_SIDES. */
+    const written = new WeakMap<HTMLElement, number[]>()
     const measure = () => {
       cancelAnimationFrame(raf)
       raf = requestAnimationFrame(() => {
-        const targets = [...box.querySelectorAll<HTMLElement>('.ff-hit-spread')]
+        // Read first, all of it, then write: a read after a write would lay the page out again for each target.
+        const writes: { el: HTMLElement; reach: number[] }[] = []
         const near = box.getBoundingClientRect()
         // Every pressable thing in the box near its targets, the targets included.
-        const others = [...box.querySelectorAll<HTMLElement>(PRESSABLE)]
-          .map((el) => ({ el, r: el.getBoundingClientRect(), spread: el.classList.contains('ff-hit-spread') }))
-          .filter(({ r }) => r.width && r.bottom > near.top - 60 && r.top < near.bottom + 60)
-        for (const el of targets) {
-          const r = el.getBoundingClientRect()
+        const all = [...box.querySelectorAll<HTMLElement>(PRESSABLE)].map((el) => ({ el, r: el.getBoundingClientRect(), spread: el.classList.contains('ff-hit-spread') }))
+        const targets = all.filter((o) => o.spread)
+        const others = all.filter(({ r }) => r.width && r.bottom > near.top - 60 && r.top < near.bottom + 60)
+        for (const { el, r } of targets) {
           // First the room on each side (up to the whole shortfall), then the shortfall shared out: half each way
           // where both sides have room, the rest from the side that has it where one does not.
           const tall = Math.max(0, 44 - r.height)
@@ -133,7 +136,6 @@ export const useHitSpread = (root: React.RefObject<HTMLElement | null>) => {
           let left = wide
           let right = wide
           for (const o of others) {
-            if (o.el === el || el.contains(o.el) || o.el.contains(el)) continue
             const q = o.r
             const share = o.spread ? 0.5 : 1
             // Only what the reach would actually meet: a box overlapping the reached-out rectangle (another spreading
@@ -141,6 +143,8 @@ export const useHitSpread = (root: React.RefObject<HTMLElement | null>) => {
             const qy = o.spread ? Math.max(0, 44 - q.height) : 0
             const qx = o.spread ? Math.max(0, 44 - q.width) : 0
             if (q.right + qx <= r.left - left || q.left - qx >= r.right + right || q.bottom + qy <= r.top - up || q.top - qy >= r.bottom + down) continue
+            // Itself, or a control inside or around it. Asked last: nearly every other control is out of reach above.
+            if (o.el === el || el.contains(o.el) || o.el.contains(el)) continue
             const sameColumn = q.right > r.left && q.left < r.right
             const sameLine = q.bottom > r.top && q.top < r.bottom
             const above = q.top + q.bottom < r.top + r.bottom
@@ -158,14 +162,17 @@ export const useHitSpread = (root: React.RefObject<HTMLElement | null>) => {
           }
           ;[up, down] = share(tall, up, down)
           ;[left, right] = share(wide, left, right)
-          el.style.setProperty('--hit-t', `${Math.floor(up)}px`)
-          el.style.setProperty('--hit-b', `${Math.floor(down)}px`)
-          el.style.setProperty('--hit-l', `${Math.floor(left)}px`)
-          el.style.setProperty('--hit-r', `${Math.floor(right)}px`)
+          // Written only when it moved: a write restyles the control even when it says the same thing.
+          const reach = [up, down, left, right].map(Math.floor)
+          const was = written.get(el)
+          if (was && was.every((x, i) => x === reach[i])) continue
+          written.set(el, reach)
+          writes.push({ el, reach })
         }
+        for (const { el, reach } of writes) HIT_SIDES.forEach((side, i) => el.style.setProperty(side, `${reach[i]}px`))
       })
     }
-    measure()
+    // Its first call, as it starts watching, comes with the first paint: the targets are measured in the frame after.
     const ro = new ResizeObserver(measure)
     ro.observe(box)
     // Rows that re-render, and a widget body that scrolls without the box resizing, move the neighbours too.

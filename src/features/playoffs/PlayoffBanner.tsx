@@ -187,7 +187,7 @@ const YourGame = ({ p, g, bowl }: { p: Playoffs; g: BGame; /** A toilet bowl gam
 }
 
 /** One line for where you are when there is no game of yours to show. */
-const whereText = (p: Playoffs & { mineId: number | null }, name: (t: number | null) => string): string | null => {
+const whereText = (p: Playoffs, mineId: number | null, name: (t: number | null) => string): string | null => {
   const m = p.mine
   if (m.kind === 'in') {
     const s = m.standing
@@ -197,9 +197,9 @@ const whereText = (p: Playoffs & { mineId: number | null }, name: (t: number | n
     // filled in yet): the next round's week, and whom you likely meet there.
     if (s.kind === 'alive' && s.bye) {
       const next = p.winners!.rounds[p.round + 1]
-      const g = next?.games.find((x) => onPath(x) && (x.a.team === p.mineId || x.b.team === p.mineId))
+      const g = next?.games.find((x) => onPath(x) && (x.a.team === mineId || x.b.team === mineId))
       const likely = g ? p.odds?.games[g.id]?.likely : null
-      const opp = likely ? (likely.a === p.mineId ? likely.b : likely.b === p.mineId ? likely.a : null) : null
+      const opp = likely ? (likely.a === mineId ? likely.b : likely.b === mineId ? likely.a : null) : null
       return next ? `Next: ${next.name.toLowerCase()}, wk ${next.weeks.join('–')}${opp != null ? `, likely against ${name(opp)}` : ''}.` : 'A bye this round.'
     }
   }
@@ -246,7 +246,7 @@ export const PlayoffHome = ({ p, onBracket }: { p: Playoffs; onBracket?: () => v
   const mineKeys = keyOf(me, week ?? null, bye ? 6 : 3)
   const theirKeys = keyOf(game && game.state !== 'pending' ? opp : null, week ?? null, 3)
   if (!w) return null
-  const where = whereText({ ...p, mineId: me }, name)
+  const where = whereText(p, me, name)
   const title = me != null && alive ? p.title(me) : null
   const last = inBowl && me != null && p.losers?.toilet ? (p.bowl?.title[me] ?? null) : null
   const heading = inBowl || (m.kind === 'missed' && p.losers)

@@ -16,6 +16,7 @@ import type {
   WeekStats,
 } from './types'
 import { idbClear, idbDrop, idbGet, idbMeta, idbPrune, idbSet, idbTouch, type Meta } from './idbCache'
+import { forgetLeagues, type Use } from './savedLeague'
 import { STALE_LOCAL, removeStored } from '@/shared/lib/storage'
 import { bypassSnapshotsOnce, snapshotFor, type SnapKind } from './snapshots'
 import { KEEP_POSITIONS, keptPositions, playerKept, trimProjectionLines, trimSeasonGames, trimWeekStats } from './sleeperTrim'
@@ -38,10 +39,36 @@ let clearedAt = 0
  * How one load reads the cache, passed to each request. `stale` serves any copy however old (`usedStale` says one
  * was); `changed` says a response came back different from the copy it replaced (or had none to replace).
  * `changedKeys`, when given, collects the cache key of each such response, and `staleAt` the time each copy served
- * stale was fetched, so a background check can say what moved and how old the drawn copy was.
+ * stale was fetched, so a background check can say what moved and how old the drawn copy was. `uses`, when given,
+ * collects every response read, for a league saved whole (src/data/savedLeague). `skip` picks the keys whose payload the
+ * reader does not want: a fresh copy of one is left in the database, and answered with undefined.
  */
-export type CacheScope = { stale?: boolean; usedStale: boolean; changed: boolean; changedKeys?: Set<string>; staleAt?: Map<string, number> }
+export type CacheScope = {
+  stale?: boolean
+  usedStale: boolean
+  changed: boolean
+  changedKeys?: Set<string>
+  staleAt?: Map<string, number>
+  uses?: Uses
+  skip?: (key: string) => boolean
+}
+/** Responses read, by cache key: the fingerprint (null when the request failed, undefined when it has none) and the time to live. */
+export type Uses = Map<string, { f: string | null | undefined; ttl: number }>
 type Scope = CacheScope | null | undefined
+
+/**
+ * Notes a response read in this scope. One that is not what the scope's `uses` already had (another reader has read it
+ * again since) is a change too, though this scope never saw it land.
+ */
+const used = (s: Scope, key: string, f: string | undefined, ttl: number) => {
+  if (!s?.uses) return
+  const was = s.uses.get(key)
+  if (was && was.f !== f) {
+    s.changed = true
+    s.changedKeys?.add(key)
+  }
+  s.uses.set(key, { f, ttl })
+}
 
 /** What the cache holds for `key`: memory first, then the database's metadata (no payload read). */
 const known = async (key: string): Promise<Meta | undefined> => {
@@ -79,12 +106,44 @@ const writeCache = (key: string, data: unknown, f: string | undefined, persist: 
   return !same
 }
 
+/**
+ * Whether the cache holds exactly the responses `uses` names (one that failed must still be missing); null when it does
+ * not. `stale` when any is past its time or failed, so the league made from them is due a check, and `staleAt` when each of
+ * the old ones was fetched.
+ */
+export const usesHold = async (uses: Use[]): Promise<{ stale: boolean; staleAt: Map<string, number> } | null> => {
+  const metas = await Promise.all(uses.map(([key]) => known(key)))
+  const now = Date.now()
+  const staleAt = new Map<string, number>()
+  let stale = false
+  for (let i = 0; i < uses.length; i++) {
+    const [key, f, ttl] = uses[i]
+    const m = metas[i]
+    if ((m?.f ?? null) !== f || (f === null && m)) return null
+    if (m && now - m.t < ttl) continue
+    stale = true
+    if (m) staleAt.set(key, m.t)
+  }
+  return { stale, staleAt }
+}
+
+/** Uses in the form they are saved in; null when one has no fingerprint, so a league made from it cannot be checked. */
+export const listUses = (uses: Uses): Use[] | null => {
+  const out: Use[] = []
+  for (const [key, { f, ttl }] of uses) {
+    if (f === undefined) return null
+    out.push([key, f, ttl])
+  }
+  return out
+}
+
 export const clearFantasyCache = () => {
   // The next load reads Sleeper rather than a snapshot that may be what the user is clearing (finished weeks aside).
   bypassSnapshotsOnce()
   memory.clear()
   clearedAt = Date.now()
   void idbClear()
+  void forgetLeagues()
   removeStored((k) => k.startsWith(CACHE_PREFIX))
 }
 
@@ -171,6 +230,10 @@ const pending = new Map<string, Promise<{ data: unknown; changed: boolean }>>()
 export const cached = async <R>(key: string, ttl: number, load: () => Promise<R | Fetched<R>>, persist = true, s?: Scope): Promise<R> => {
   const meta = await known(key)
   const fresh = !!meta && Date.now() - meta.t < ttl
+  if (fresh && s?.skip?.(key)) {
+    used(s, key, meta.f, ttl)
+    return undefined as R
+  }
   if (meta && (fresh || s?.stale)) {
     const data = await readData<R>(key)
     if (data !== undefined) {
@@ -179,6 +242,7 @@ export const cached = async <R>(key: string, ttl: number, load: () => Promise<R 
         s!.usedStale = true
         s!.staleAt?.set(key, meta.t)
       }
+      used(s, key, meta.f, ttl)
       return data
     }
   }
@@ -198,7 +262,15 @@ export const cached = async <R>(key: string, ttl: number, load: () => Promise<R 
       .finally(() => pending.delete(key))
     pending.set(key, p)
   }
-  const r = await p
+  let r: Awaited<typeof p>
+  try {
+    r = await p
+  } catch (e) {
+    // A check that could not read it leaves what was drawn as it was.
+    if (s?.uses && !s.uses.has(key)) s.uses.set(key, { f: null, ttl })
+    throw e
+  }
+  used(s, key, (memory.get(key) ?? meta)?.f, ttl)
   if (r.changed && s) {
     s.changed = true
     s.changedKeys?.add(key)

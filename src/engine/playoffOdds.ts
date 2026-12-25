@@ -3,6 +3,7 @@
 // aborts the older one's work, so stale jobs neither run ahead of current picks nor hold the old arrays.
 
 import type { Forecast, SimInput } from './forecast'
+import { seasonRead } from './seasonRead'
 import { pathsSteps, type Paths } from './playoffPaths'
 import { bankSteps, drawSteps, leverSteps, newBank, reachSteps, type Bank, type BankRun, type Lever, type ReachRun } from './seasonBank'
 import { hurry, runSteps, type Task } from './simRunner'
@@ -23,7 +24,6 @@ type Entry = {
   leversLive: Map<string, Shared<Lever[]>>
   paths: Map<number, Paths>
   pathsLive: Map<number, Shared<Paths>>
-  reach: ReachRun | null
   reachLive: Map<number, Shared<ReachRun>>
 }
 
@@ -78,7 +78,7 @@ export const bankFor = (f: Forecast, urgent = false): Entry => {
     const bank = newBank(f.simInput)
     const ctl = new AbortController()
     const { done, task } = runSteps(drawSteps(bank), { urgent, priority: P.bank, signal: ctl.signal })
-    e = { bank, ctl, ready: done, task, runs: new Map(), levers: new Map(), leversLive: new Map(), paths: new Map(), pathsLive: new Map(), reach: null, reachLive: new Map() }
+    e = { bank, ctl, ready: done, task, runs: new Map(), levers: new Map(), leversLive: new Map(), paths: new Map(), pathsLive: new Map(), reachLive: new Map() }
     entries.set(f.simInput, e)
     latest = e
   } else if (urgent && !bankReady(e)) hurry(e.task, P.bank)
@@ -140,10 +140,17 @@ export const playPaths = (f: Forecast, me: number, signal?: AbortSignal): Promis
   )
 }
 
+const reaches = new WeakMap<SimInput, ReachRun>()
+
 /** Every team's odds to play in and win each playoff round, from the forecast's seasons; worked out once per forecast. */
-export const playReach = (f: Forecast, signal?: AbortSignal): Promise<ReachRun | null> => {
+export const playReach = async (f: Forecast, signal?: AbortSignal): Promise<ReachRun | null> => {
+  const known = cachedReach(f) ?? (await seasonRead(f))?.reach
+  if (known) {
+    reaches.set(f.simInput, known)
+    return known
+  }
+  if (signal?.aborted) return null
   const e = bankFor(f, true)
-  if (e.reach) return Promise.resolve(e.reach)
   return share(
     e.reachLive,
     0,
@@ -152,10 +159,10 @@ export const playReach = (f: Forecast, signal?: AbortSignal): Promise<ReachRun |
       const b = await e.ready
       if (!b || sig.aborted) return null
       const r = await runSteps(reachSteps(b, f.simInput), { signal: sig, priority: P.paths }).done
-      if (r) e.reach = r
+      if (r) reaches.set(f.simInput, r)
       return r
     },
     signal,
   )
 }
-export const cachedReach = (f: Forecast) => entries.get(f.simInput)?.reach ?? null
+export const cachedReach = (f: Forecast) => reaches.get(f.simInput) ?? null

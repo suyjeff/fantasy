@@ -1,4 +1,4 @@
-import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import React, { startTransition, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { WIDGETS, type Selection, type WidgetKind } from './widgets'
 import {
   Button,
@@ -23,6 +23,7 @@ import { useFantasy } from '@/shared/store/fantasy'
 import { tradeWindow } from '@/engine/playoffMode'
 import { haptic } from '@/shared/lib/haptics'
 import { feedback } from '@/shared/lib/feedback'
+import { afterPaint, mayScrollBack } from '@/shared/lib/firstPaint'
 import { pack, type Ask } from './lib/pack'
 
 // A modular board in the manner of a trading terminal: widgets on a 12-column
@@ -396,6 +397,33 @@ const PlayoffTop = () => {
   )
 }
 
+/** The dashboard has been drawn whole this visit. */
+let whole = false
+
+/**
+ * How many widgets the first draw of a visit fills in: those that reach the foot of the screen. The rest get their
+ * frames, and are filled in just after it is painted (all of them are, on any later draw, and when the browser may be
+ * about to scroll back down the page).
+ */
+const useFilled = (grid: React.RefObject<HTMLElement | null>, layout: Widget[], tops: (w: Widget) => number) => {
+  const [first, setFirst] = useState(() => {
+    if (whole || mayScrollBack()) return null
+    const foot = window.innerHeight / ROW
+    return new Set(layout.filter((w) => tops(w) < foot).map((w) => w.id))
+  })
+  // One that came out shorter than it asked can bring an empty widget into view: then none waits.
+  useLayoutEffect(() => {
+    if (!first) return
+    const next = [...(grid.current?.children ?? [])].find((el) => !first.has((el as HTMLElement).dataset.widget ?? ''))
+    if (next && next.getBoundingClientRect().top < window.innerHeight) setFirst(null)
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps -- only the first draw is measured
+  useEffect(() => {
+    whole = true
+    return afterPaint(() => startTransition(() => setFirst(null)))
+  }, [])
+  return (w: Widget) => !first || first.has(w.id)
+}
+
 const DashboardView = () => {
   // The saved board from the first render (the page only draws once prefs are read, on the client), so the default
   // board is never mounted first and then swapped out.
@@ -424,11 +452,17 @@ const DashboardView = () => {
   })
   const held = hold?.of === layout ? hold.id : null
   const asksOf = (xs: Widget[], hold: string | null): Ask[] => xs.map((w) => ({ id: w.id, w: w.w, h: notice(w) ? 2 : w.h, rigid: notice(w), held: w.id === hold }))
+  const phone = usePhone()
+  const grid = useRef<HTMLDivElement>(null)
+  // Phones stack the widgets as they come: there is no board to fit.
   const slots = useMemo(() => {
+    if (phone) return null
     const asks = asksOf(layout, held)
     // The wide grid saves the sizes it draws (settle), so there the hold lasts only as long as the drag.
     return { grid: pack(resizing ? asks : asksOf(layout, null), 12), halves: pack(asks.map((a) => ({ ...a, w: a.w <= HALF ? 1 : 2 })), 2) }
-  }, [layout, held, resizing, tradesClosed, editing]) // eslint-disable-line react-hooks/exhaustive-deps -- asksOf reads only tradesClosed and editing, both listed
+  }, [phone, layout, held, resizing, tradesClosed, editing]) // eslint-disable-line react-hooks/exhaustive-deps -- asksOf reads only tradesClosed and editing, both listed
+  // Where each widget starts, in rows: on a phone, below what the ones before it asked for.
+  const filled = useFilled(grid, layout, (w) => (slots ? Math.min(slots.grid.get(w.id)!.y, slots.halves.get(w.id)!.y) : layout.slice(0, layout.indexOf(w)).reduce((y, x) => y + (notice(x) ? 2 : x.h), 0)))
   // The way back from Reset or a removed widget: the board before it, kept until the board changes again.
   // `label` names the Undo button ("Undo removing My matchup"); `back` is where focus returns once undone: the
   // restored widget's ×, or Reset.
@@ -439,8 +473,6 @@ const DashboardView = () => {
   const say = (text: string) => setSaid((was) => (was === text ? `${text}\u00a0` : text))
   // Focus that waits for the board to commit: set with the layout it belongs to, applied after that render.
   const [focusBack, setFocusBack] = useState<string | null>(null)
-  const grid = useRef<HTMLDivElement>(null)
-  const phone = usePhone()
   // What a widget's settings can change at this width; the menu follows a resize or Assistant GM docking.
   const xl = useXl()
   const tier: Tier = phone ? 'stack' : xl ? 'grid' : 'halves'
@@ -522,7 +554,7 @@ const DashboardView = () => {
   }
   /** A widget at the size it is drawn at this width. */
   const drawn = (w: Widget): Widget => {
-    const s = slots[tier === 'grid' ? 'grid' : 'halves'].get(w.id)
+    const s = slots?.[tier === 'grid' ? 'grid' : 'halves'].get(w.id)
     return s ? { ...w, w: tier === 'grid' ? s.w : s.w * HALF, h: s.h } : w
   }
   /**
@@ -706,8 +738,8 @@ const DashboardView = () => {
             const sel = selection[key] ?? {}
             const Body = meta.Body
             const at = drawn(w)
-            const h = slots.halves.get(w.id)!
-            const g = slots.grid.get(w.id)!
+            const h = slots?.halves.get(w.id)
+            const g = slots?.grid.get(w.id)
             return (
               <section
                 key={w.id}
@@ -736,7 +768,9 @@ const DashboardView = () => {
                   editing && 'ff-editing',
                 )}
                 style={
-                  {
+                  h &&
+                  g &&
+                  ({
                     '--hx': h.x * HALF + 1,
                     '--hy': h.y + 1,
                     '--hw': h.w * HALF,
@@ -745,7 +779,7 @@ const DashboardView = () => {
                     '--gy': g.y + 1,
                     '--gw': g.w,
                     '--gh': g.h,
-                  } as React.CSSProperties
+                  } as React.CSSProperties)
                 }
               >
                 <header
@@ -810,7 +844,12 @@ const DashboardView = () => {
                   </span>
                 </header>
                 <div className="ff-widget-body ff-scroll min-h-0 flex-1 overflow-auto">
-                  <Body sel={sel} select={(s) => setSelection((all) => ({ ...all, [key]: { ...(all[key] ?? {}), ...s } }))} w={w.w} h={w.h} />
+                  {filled(w) ? (
+                    <Body sel={sel} select={(s) => setSelection((all) => ({ ...all, [key]: { ...(all[key] ?? {}), ...s } }))} w={w.w} h={w.h} />
+                  ) : (
+                    // About the length it will be, so the page is too.
+                    <div aria-hidden style={phone ? { height: w.h * ROW } : undefined} />
+                  )}
                 </div>
                 {/* Selection frame, in the manner of a design tool: an accent outline, square handles on the
                     right edge (width), bottom edge (height) and corner (both), and the size under the frame. */}

@@ -1,7 +1,7 @@
 // When a page is done, instead of a fixed wait: `install` counts, from before the app's first script, everything the app
 // has started and not finished, and `settle` waits for that count to reach zero and the page to stay still.
 //
-// Unfinished: model builds in the engine's worker (src/engine/engine.worker.ts), requests, a view's code on its way,
+// Unfinished: model builds and asks in the engine's worker (src/engine/engine.worker.ts), requests, a view's code on its way,
 // IndexedDB reads and writes, a page's loading outline (src/App.tsx, ViewLoading), an answer still being written
 // (aria-busy), fonts; and idle callbacks and timers of up to TIMER_MS (an interval's first tick too).
 // Still: no DOM change, and no message-port turn (the simulations' and React's own scheduling), for `quiet` ms.
@@ -26,13 +26,15 @@ const install = (ctx) =>
         this.runs = new Set()
         const clear = () => { s.work -= this.runs.size; this.runs.clear(); touch() }
         this.addEventListener('message', (e) => {
-          if (/^(done|error)$/.test(e.data?.type) && this.runs.delete(e.data.id)) { s.work--; touch() }
+          if (/^(done|error|answer)$/.test(e.data?.type) && this.runs.delete(e.data.id)) { s.work--; touch() }
         })
         this.addEventListener('error', clear)
         this.clearRuns = clear
       }
       postMessage(m, ...rest) {
-        if (m?.type === 'run' && !this.runs.has(m.id)) { this.runs.add(m.id); s.work++ }
+        if (/^(run|ask)$/.test(m?.type) && !this.runs.has(m.id)) { this.runs.add(m.id); s.work++ }
+        // An ask nobody waits for any more is never answered.
+        if (m?.type === 'drop' && this.runs.delete(m.id)) { s.work--; touch() }
         return super.postMessage(m, ...rest)
       }
       terminate() { this.clearRuns(); return super.terminate() }
