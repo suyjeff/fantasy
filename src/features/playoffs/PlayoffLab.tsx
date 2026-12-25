@@ -74,7 +74,7 @@ const StoryText = ({ s }: { s: Story }) => {
 
 /** The season's stories as a short feed, each line revealed in turn. */
 export const Feed = ({ stories, run }: { stories: Story[]; run: number }) => (
-  <ol className="divide-y divide-ff-line/60">
+  <ol className="rule-y rule-ff-line/60">
     {stories.map((s, i) => (
       <li
         key={`${run}:${s.key}`}
@@ -127,7 +127,7 @@ const Match = ({ g }: { g: BracketGame }) => {
       </div>
     )
   return (
-    <div className="divide-y divide-ff-line/60 border border-ff-line bg-ff-panel">
+    <div className="rule-y rule-ff-line/60 border border-ff-line bg-ff-panel">
       {side(g.a, g.seedA, g.sa)}
       {side(g.b, g.seedB, g.sb)}
     </div>

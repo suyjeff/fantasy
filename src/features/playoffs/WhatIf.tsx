@@ -332,7 +332,7 @@ const WhatIf = ({
             {refining && baseLevers ? <span className="ff-pulse font-mono text-10.5 text-ff-muted">Updating swings</span> : top.length > 0 && <span className="ff-label">Swing, pts</span>}
           </h3>
           {top.length ? (
-            <ul className="divide-y divide-ff-line/60">
+            <ul className="rule-y rule-ff-line/60">
               {top.map((g) => {
                 const l = leverOf.get(lockKey(g))
                 return (
@@ -403,7 +403,7 @@ const WhatIf = ({
                       </Button>
                     )}
                   </div>
-                  <ul className="divide-y divide-ff-line/60">
+                  <ul className="rule-y rule-ff-line/60">
                     {games.map((g) => (
                       <GameRow key={lockKey(g)} g={g} pA={pA(g)} lever={leverOf.get(lockKey(g))} me={me} locked={locks[lockKey(g)]} onPick={toggle} />
                     ))}

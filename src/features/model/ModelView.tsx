@@ -196,7 +196,7 @@ const Param = ({
 
 /** A read-only parameter sheet: key, value, what it does. */
 const Spec = ({ rows, stacked }: { rows: { k: string; v: ReactNode; note?: ReactNode }[]; stacked?: boolean }) => (
-  <div className="divide-y divide-ff-line">
+  <div className="rule-y rule-ff-line">
     {rows.map((r) => (
       <div key={r.k} className={cx('grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 px-3 py-1.5', !stacked && 'sm:grid-cols-[150px_56px_minmax(0,1fr)]')}>
         <code className="truncate font-mono text-11.5 text-ff-text2">{r.k}</code>
@@ -879,7 +879,7 @@ const EngineTab = ({ data, analysis, baseline }: { data: LeagueData; analysis: A
   )
   const pipeline = (
     <Panel title="Pipeline" pad={false}>
-      <ol className="divide-y divide-ff-line">
+      <ol className="rule-y rule-ff-line">
         {[
           ['price', 'Each player’s trade value: the model blended with consensus rank and draft slot, convex in points, streamers cheap. Deals outside the fair band, either way, are dropped.'],
           ['seed', `Every 1-for-1: their top ${DEFAULT_TRADE_CONFIG.getPerTeam} by what they add to you × all of yours.`],

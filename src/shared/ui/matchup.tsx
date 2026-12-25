@@ -378,7 +378,7 @@ export const Benches = ({ m, a, b, inset }: { m: Pick<MatchupRead, 'now'>; a: nu
         <div key={s.id} className="min-w-0">
           <div className="mb-1 truncate font-mono text-10.5 text-ff-muted">{s.name}</div>
           {s.ids.length ? (
-            <ul className="divide-y divide-ff-line/60">
+            <ul className="rule-y rule-ff-line/60">
               {s.ids.map((id) => {
                 const w = m.now.of(id)
                 return (

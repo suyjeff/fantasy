@@ -258,7 +258,7 @@ const PlayoffPaths = () => {
 
         {status === 'out' && myLeft.length > 0 && (
           <SheetSection title="Your games left">
-            <ul className="-my-1 divide-y divide-ff-line/60">
+            <ul className="-my-1 rule-y rule-ff-line/60">
               {myLeft.map((g) => {
                 const opp = g.a === me ? g.b : g.a
                 return (
@@ -293,7 +293,7 @@ const PlayoffPaths = () => {
           <>
             {status !== 'out' && paths.rows.length > 0 && (
               <SheetSection title="Your paths" aside={`${paths.open.length} ${paths.open.length === 1 ? 'game' : 'games'} left`}>
-                <ul className="-my-2.5 divide-y divide-ff-line/60">
+                <ul className="-my-2.5 rule-y rule-ff-line/60">
                   {paths.rows.map((r) => (
                     <Path key={`${r.wins}-${r.losses}`} r={r} p={paths} onPick={pick} />
                   ))}
@@ -308,7 +308,7 @@ const PlayoffPaths = () => {
 
             {status !== 'out' && paths.keyGames.length > 0 && (
               <SheetSection title="Games that move your odds" aside="swing, pts">
-                <ul className="-my-1 divide-y divide-ff-line/60">
+                <ul className="-my-1 rule-y rule-ff-line/60">
                   {paths.keyGames.map((g) => {
                     const yours = g.a === me || g.b === me
                     const good = g.ifA >= g.ifB ? g.a : g.b

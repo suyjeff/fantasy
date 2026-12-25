@@ -11,9 +11,8 @@
  * The app's own CSS goes into the utilities layer, after Tailwind's utilities, so a .ff rule and a utility meet in one
  * layer and the more specific wins, the later on a tie: the order Tailwind 3 gave them as unlayered CSS. Left
  * unlayered it would beat every utility whatever its specificity (a zero-specificity :where() default included), and
- * a utility's !important would beat its !important ones. divide.css keeps Tailwind 3's dividers (see there).
+ * a utility's !important would beat its !important ones.
  */
-@import './divide.css' layer(utilities);
 @import './fantasy.css' layer(utilities);
 
 /* Only the app's own markup is scanned: not the model (src/engine), the data (src/data), the lib/ folders (src/shared/lib,
@@ -144,6 +143,28 @@
   --ease-ff-out: var(--ff-ease-out);
   --ease-ff-in-out: var(--ff-ease-in-out);
   --ease-ff-drawer: var(--ff-ease-drawer);
+}
+
+/* Dividers between a list's children: rule-y or rule-x with rule-ff-line (or /60). Tailwind's own divide- rules the
+   bottom of every child but the last; these rule the top (or left) of every child but the first, over the child's own
+   border, so in rows of fixed height the content keeps its place. */
+@utility rule-y {
+  & > :not([hidden]) ~ :not([hidden]) {
+    border-top-width: 1px;
+    border-bottom-width: 0;
+  }
+}
+@utility rule-x {
+  & > :not([hidden]) ~ :not([hidden]) {
+    border-left-width: 1px;
+    border-right-width: 0;
+  }
+}
+@utility rule-* {
+  & > :not([hidden]) ~ :not([hidden]) {
+    border-color: --value(--color-*);
+    border-color: --alpha(--value(--color-*) / calc(--modifier(integer) * 1%));
+  }
 }
 
 /* Hover styles only where a pointer can hover, so taps never leave a stuck hover: the same gate as the hover rules in

@@ -74,7 +74,7 @@ const Section = ({ title, children }: { title?: string; children: ReactNode }) =
           {title}
         </h3>
       )}
-      <div className={cx('divide-y divide-ff-line', title && 'border-t border-ff-line')}>{children}</div>
+      <div className={cx('rule-y rule-ff-line', title && 'border-t border-ff-line')}>{children}</div>
     </section>
   )
 }

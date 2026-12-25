@@ -524,7 +524,7 @@ const Rosters = ({ deal, update, view, onView }: { deal: Deal; update: DealUpdat
           // Sideways overscroll stays in the strip, so a swipe past the first roster is never the browser's back.
           <div ref={strip} className="flex snap-x snap-mandatory items-start overflow-x-auto overflow-y-hidden overscroll-x-contain scrollbar-none [&::-webkit-scrollbar]:hidden">
             {deal.teams.map((t) => (
-              <ul key={t} inert={t !== shown} aria-hidden={t !== shown || undefined} className="w-full shrink-0 snap-start snap-always divide-y divide-ff-line">
+              <ul key={t} inert={t !== shown} aria-hidden={t !== shown || undefined} className="w-full shrink-0 snap-start snap-always rule-y rule-ff-line">
                 {(rosters[t] ?? [])
                   .filter((id) => data.players[id])
                   .sort((a, b) => (perWeek[b] ?? 0) - (perWeek[a] ?? 0))
@@ -536,7 +536,7 @@ const Rosters = ({ deal, update, view, onView }: { deal: Deal; update: DealUpdat
             ))}
           </div>
         ) : (
-          <ul key={shown} className={cx('divide-y divide-ff-line', dir > 0 ? 'tb-slide-next' : dir < 0 && 'tb-slide-prev')}>
+          <ul key={shown} className={cx('rule-y rule-ff-line', dir > 0 ? 'tb-slide-next' : dir < 0 && 'tb-slide-prev')}>
             {sorted.map((id) => {
               const to = moving.get(id)
               return <RosterRow key={id} id={id} movingTo={to == null ? null : name(to)} onToggle={toggle} />
@@ -580,7 +580,7 @@ const Hero = ({ side, odds, stale, many, deal, onAsk }: { side: DealSide; odds: 
           </span>
         </span>
       </div>
-      <dl className="mt-3 grid grid-cols-3 divide-x divide-ff-line/70 border-t border-ff-line/70">
+      <dl className="mt-3 grid grid-cols-3 rule-x rule-ff-line/70 border-t border-ff-line/70">
         <div className="py-2 pe-2.5">
           <dt className="ff-label">Weeks better</dt>
           <dd className="num mt-1 text-16 text-ff-text">
@@ -650,7 +650,7 @@ const InlinePicker = ({ team, deal, update, onDone }: { team: number; deal: Deal
           Done
         </button>
       </div>
-      <ul className="ff-scroll max-h-[264px] divide-y divide-ff-line overflow-y-auto overscroll-contain">
+      <ul className="ff-scroll max-h-[264px] rule-y rule-ff-line overflow-y-auto overscroll-contain">
         {left.map((id) => (
           <li key={id}>
             <button type="button" onClick={() => (update((d) => togglePlayer(d, id, rosters, me)), feedback.toggle())} className="flex h-11 w-full min-w-0 items-center gap-2.5 px-3 text-start hover:bg-ff-raised">
@@ -711,7 +711,7 @@ const Flow = ({ title, tally, children, tint }: { title: string; tally: string; 
       <h4 className="ff-label">{title}</h4>
       {tally && <span className="font-mono text-10.5 text-ff-muted">{tally}</span>}
     </div>
-    <ul className="mt-1 divide-y divide-ff-line/70">{children}</ul>
+    <ul className="mt-1 rule-y rule-ff-line/70">{children}</ul>
   </div>
 )
 

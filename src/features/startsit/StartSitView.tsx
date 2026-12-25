@@ -163,7 +163,7 @@ const SetCard = ({ name, ids, read, option, slot, pick, lead, onAdd, onRemove }:
           </span>
         )}
       </header>
-      <ul className="divide-y divide-ff-line">
+      <ul className="rule-y rule-ff-line">
         {Array.from({ length: SET_SIZE }, (_, i) => {
           const id = ids[i]
           const r = id ? read.players[id] : undefined
@@ -522,7 +522,7 @@ const LineupPanel = ({ read, mode, name, colour }: { read: Read; mode: Mode; nam
         </span>
       }
     >
-      <ul className="divide-y divide-ff-line/60">
+      <ul className="rule-y rule-ff-line/60">
         {read.options.map((o) => {
           const s = o.seat
           const top = (o.win ?? s?.total ?? 0) >= best

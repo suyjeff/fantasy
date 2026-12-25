@@ -147,7 +147,7 @@ const GameSheet = ({ gameKey }: { gameKey: string }) => {
               [g.away, g.home].map((team) =>
                 side(team).length ? (
                   <SheetSection key={team} title={team} aside={`${side(team).length} ${side(team).length === 1 ? 'starter' : 'starters'}`}>
-                    <ul className="divide-y divide-ff-line/60 border-s-2 ps-2.5" style={{ borderLeftColor: teamColor(team) }}>
+                    <ul className="rule-y rule-ff-line/60 border-s-2 ps-2.5" style={{ borderLeftColor: teamColor(team) }}>
                       {side(team).map((p) => (
                         <Row key={p.id} p={p} max={max} me={me} opp={opp} now={now} head={g.final ? 'final' : g.live ? 'live' : null} />
                       ))}

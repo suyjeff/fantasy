@@ -71,7 +71,7 @@ const ScoutReport = ({ scout: s, mine }: { scout: Scouting; mine?: boolean }) =>
           </Callout>
         </div>
       )}
-      <div className="grid grid-cols-1 sm:grid-cols-2 sm:divide-x sm:divide-ff-line">
+      <div className="grid grid-cols-1 sm:grid-cols-2 sm:rule-x sm:rule-ff-line">
         <div>
           <GroupHead tone="pos">Helping</GroupHead>
           {s.strengths.length ? (

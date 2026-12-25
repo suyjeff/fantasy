@@ -272,7 +272,7 @@ export const RoundRecapSheet = ({ round }: { round: number }) => {
         </div>
         {b.champion == null && left.length > 0 && (
           <SheetSection title="Teams left" aside="title">
-            <ul className="-my-1 divide-y divide-ff-line/60">
+            <ul className="-my-1 rule-y rule-ff-line/60">
               {left.map((t) => (
                 <li key={t} className="flex items-center gap-2 py-1.5 text-12.5">
                   <span className="num w-5 text-end text-10 text-ff-muted">{b.seeds[t]}</span>

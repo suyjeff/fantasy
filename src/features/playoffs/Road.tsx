@@ -168,7 +168,7 @@ export const TitleOdds = ({ p, limit }: { p: Playoffs; limit?: number }) => {
     .slice(0, limit)
   const max = Math.max(0.01, ...rows.map((r) => r.now))
   return (
-    <ul className="divide-y divide-ff-line/60">
+    <ul className="rule-y rule-ff-line/60">
       {rows.map(({ t, now, was }) => {
         const out = now === 0
         const d = was != null ? now - was : null
@@ -410,7 +410,7 @@ export const BowlStakes = ({ p, onOpen }: { p: Playoffs; onOpen?: (g: BGame) => 
     .sort((x, y) => y.p - x.p || (b.seeds[y.t] ?? 0) - (b.seeds[x.t] ?? 0))
   return (
     <Panel title={bowlName(b)} pad={false} actions={<span>{b.toilet ? 'odds of last place' : 'odds to win it'}</span>}>
-      <ul className="divide-y divide-ff-line/60">
+      <ul className="rule-y rule-ff-line/60">
         {rows.map(({ t, p: v }) => (
           <li key={t}>
             <button type="button" onClick={() => openTeam(t)} className="grid h-8 w-full grid-cols-[1.25rem_minmax(0,1fr)_3rem] items-center gap-2 px-3 text-start text-12.5 hover:bg-ff-raised/60">
@@ -450,7 +450,7 @@ export const FinalStandings = ({ p }: { p: Playoffs }) => {
     .sort((a, b) => place(a.f) - place(b.f) || p.order.indexOf(a.t) - p.order.indexOf(b.t))
   return (
     <Panel title="Final standings" pad={false} actions={<span>seed</span>}>
-      <ol className="divide-y divide-ff-line/60">
+      <ol className="rule-y rule-ff-line/60">
         {rows.map(({ t, f }) => (
           <li key={t}>
             <button type="button" onClick={() => openTeam(t)} className="grid h-8 w-full grid-cols-[2.25rem_minmax(0,1fr)_2rem] items-center gap-2 px-3 text-start text-12.5 hover:bg-ff-raised/60">

@@ -354,7 +354,7 @@ const WaiverMoves = ({
 
       {plan.upgrades.length > 0 && (
         <Panel title="Lineup upgrades" actions={<span>{span ?? 'rest of season'}</span>} pad={false}>
-          <ol className="divide-y divide-ff-line">
+          <ol className="rule-y rule-ff-line">
             {plan.upgrades.map((u, i) => {
               const bid = bidFor(u.id, u.gain, u.pos)
               const slot = u.slot?.replace('SUPER_FLEX', 'SF')
@@ -401,7 +401,7 @@ const WaiverMoves = ({
             </button>
           }
         >
-          <ol className="divide-y divide-ff-line">
+          <ol className="rule-y rule-ff-line">
             {plan.streams.map((s, i) => {
               const team = players[s.id]?.team ?? ''
               const opp = week != null ? (data.schedule?.opp[team]?.[week] ?? null) : null
@@ -459,7 +459,7 @@ const WaiverMoves = ({
               pad={false}
             >
               <PickHead figure="value/wk" />
-              <ol className="divide-y divide-ff-line">
+              <ol className="rule-y rule-ff-line">
                 {plan.stashes.map((s) => {
                   const ctx = contextReasons(data.context[s.id], players)[0]
                   const why =
@@ -476,7 +476,7 @@ const WaiverMoves = ({
           {plan.handcuffs.length > 0 && (
             <Panel title="Handcuffs" actions={<span>for the backs you start</span>} pad={false}>
               <PickHead figure="proj/wk" />
-              <ol className="divide-y divide-ff-line">
+              <ol className="rule-y rule-ff-line">
                 {plan.handcuffs.map((h) => (
                   <PickRow
                     key={h.id}
