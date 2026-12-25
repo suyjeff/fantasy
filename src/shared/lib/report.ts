@@ -19,7 +19,7 @@ export type ErrorReport = {
   stack: string
   /** location.hash, scrubbed: the route (#players, #teams/3). */
   hash: string
-  /** The build id (the commit, from index.html's ff-build meta: vite.config.ts), or '' when unknown. */
+  /** The build id (the commit, from index.html's ff-build meta: vite.config.mts), or '' when unknown. */
   build: string
   ua: string
   /** Epoch milliseconds. */
@@ -154,14 +154,4 @@ export const installReporting = () => {
   window.addEventListener('unhandledrejection', (ev) => {
     report(ev.reason)
   })
-}
-
-/** Test hook: forget what was sent and whether the listeners are on. */
-export const resetReporting = () => {
-  installed = false
-  leagueNames = []
-  memory = []
-  try {
-    sessionStorage.removeItem(SEEN_KEY)
-  } catch {}
 }

@@ -4,22 +4,29 @@
  */
 import { cleanup, render } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { ErrorBoundary } from '@/shared/shell/ErrorBoundary'
-import { MAX_PER_SESSION, STACK_MAX, buildReport, report, reportUrl, resetReporting, scrub, setReportScrub, type ErrorReport } from '../report'
+import type { ErrorReport } from '../report'
 
 // What an error report carries and when one goes: src/shared/lib/report and the top-level ErrorBoundary.
+
+// Loaded afresh for each test, so nothing sent or installed carries over.
+type Report = typeof import('../report')
+let MAX_PER_SESSION: number, STACK_MAX: number
+let buildReport: Report['buildReport'], report: Report['report'], reportUrl: Report['reportUrl'], scrub: Report['scrub'], setReportScrub: Report['setReportScrub']
+let ErrorBoundary: typeof import('@/shared/shell/ErrorBoundary').ErrorBoundary
 
 let beacon: ReturnType<typeof vi.fn>
 const sent = (): ErrorReport[] => beacon.mock.calls.map((c) => JSON.parse(String(c[1])))
 
-beforeEach(() => {
+beforeEach(async () => {
   vi.stubEnv('PROD', true)
   vi.stubEnv('VITE_FF_GRADES_URL', 'https://worker.test/')
   beacon = vi.fn(() => true)
   Object.defineProperty(navigator, 'sendBeacon', { value: beacon, configurable: true })
   localStorage.clear()
   sessionStorage.clear()
-  resetReporting()
+  vi.resetModules()
+  ;({ MAX_PER_SESSION, STACK_MAX, buildReport, report, reportUrl, scrub, setReportScrub } = await import('../report'))
+  ;({ ErrorBoundary } = await import('@/shared/shell/ErrorBoundary'))
 })
 afterEach(() => {
   cleanup()
