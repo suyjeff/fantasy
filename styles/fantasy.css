@@ -392,7 +392,6 @@ html.ff-page[data-ff-frozen] body {
 /* A photo's edge: pure black or white at 10%, inside the picture, so a theme's tinted hairline never fringes it.
    light-dark() follows the color-scheme each theme sets (src/shared/hooks/useTheme). */
 .ff .ff-img-edge {
-  outline: 1px solid rgb(0 0 0 / 0.1);
   outline: 1px solid light-dark(rgb(0 0 0 / 0.1), rgb(255 255 255 / 0.1));
   outline-offset: -1px;
 }
@@ -521,7 +520,6 @@ html.ff-page[data-ff-frozen] body {
 
 /* Range inputs: a hairline track filled to the value and a square thumb. */
 .ff input[type='range'].ff-range {
-  -webkit-appearance: none;
   appearance: none;
   height: 18px;
   background: transparent;
@@ -545,7 +543,7 @@ html.ff-page[data-ff-frozen] body {
   background: rgb(var(--ff-accent));
 }
 .ff input[type='range'].ff-range::-webkit-slider-thumb {
-  -webkit-appearance: none;
+  appearance: none;
   margin-top: -6px;
   width: 8px;
   height: 14px;
