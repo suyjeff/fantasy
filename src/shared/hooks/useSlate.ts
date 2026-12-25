@@ -122,5 +122,5 @@ export const useSlate = (data: LeagueData, analysis: Pick<Analysis, 'teams' | 'n
     return out
   }, [teams, needs, models, stakes, statLines, proj, week, players, clock.sig, cal, points.at, snap?.games?.at, actuals?.at, hour, weekMatchups, games, data.schedule, data.market, data.weekPoints, data.valueWeeks, data.horizon]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  return { slate, live, week, proj, totals, settled }
+  return { slate, live, week, proj, totals }
 }
