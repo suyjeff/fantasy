@@ -67,9 +67,13 @@ export const checkBody = (raw: unknown): { ok: true; body: ChatBody } | { ok: fa
 
 export type Reply = { content: string; tool_calls: { id: string; name: string; arguments: string }[] }
 
-/** Groq, OpenAI-compatible, native tool calls. Null on any failure: the caller falls back. */
+/** Groq, OpenAI-compatible, native tool calls. Null on any failure, with the reason in the worker's log: the caller falls back. */
 export const callGroq = async (env: AsgmEnv, body: ChatBody, fetcher: typeof fetch = fetch): Promise<Reply | null> => {
   if (!env.GROQ_API_KEY) return null
+  const failed = (why: string | number) => {
+    console.error(`[asgm] groq failed: ${why}`)
+    return null
+  }
   const payload: Record<string, unknown> = {
     model: ASGM.groq.model,
     messages: [{ role: 'system', content: ASGM_SYSTEM }, ...body.messages],
@@ -88,17 +92,17 @@ export const callGroq = async (env: AsgmEnv, body: ChatBody, fetcher: typeof fet
       body: JSON.stringify(payload),
       signal: AbortSignal.timeout(ASGM.groq.timeoutMs),
     })
-    if (!res.ok) return null
+    if (!res.ok) return failed(res.status)
     const j = (await res.json()) as { choices?: { message?: { content?: string | null; tool_calls?: { id?: string; function?: { name?: string; arguments?: string } }[] } }[] }
     const m = j.choices?.[0]?.message
-    if (!m) return null
+    if (!m) return failed('no message')
     const calls = (m.tool_calls ?? [])
       .filter((c) => c.function?.name && TOOLS.has(c.function.name))
       .map((c, i) => ({ id: c.id ?? `groq_${i}`, name: c.function!.name!, arguments: c.function!.arguments ?? '{}' }))
-    if (!m.content && !calls.length) return null
+    if (!m.content && !calls.length) return failed('empty reply')
     return { content: m.content ?? '', tool_calls: calls }
-  } catch {
-    return null
+  } catch (e) {
+    return failed((e as Error)?.name ?? 'unknown error')
   }
 }
 
