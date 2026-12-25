@@ -1,6 +1,6 @@
 import { useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { analyze, withWeights, type Analysis } from '@/engine/analysis'
-import { BASE_AVAILABILITY, SKILL_POSITIONS } from '@/engine/context'
+import { BASE_AVAILABILITY, playRisk, SKILL_POSITIONS } from '@/engine/context'
 import { starterDemand } from '@/engine/lineup'
 import { DEFAULT_POWER_WEIGHTS, RESULTS_PRIOR_GAMES, type PowerWeights } from '@/engine/power'
 import { clearFantasyCache } from '@/data/sleeper'
@@ -657,7 +657,7 @@ const AvailabilityTab = ({ data, analysis }: { data: LeagueData; analysis: Analy
               render: (r) => (r.c.gained > 0.05 ? <span className="text-ff-pos">+{fmt(r.c.gained, 2)}</span> : <span className="text-ff-muted">·</span>),
             },
             { key: 'net', label: 'Net', align: 'right', sort: (r) => Math.abs(r.c.adjusted - r.c.raw), render: (r) => <Num value={r.c.adjusted - r.c.raw} signed digits={2} /> },
-            { key: 'play', label: 'Plays', align: 'right', sort: (r) => r.c.play, render: (r) => <span className={r.c.play < 0.8 ? 'text-ff-neg' : ''}>{pct(r.c.play)}</span> },
+            { key: 'play', label: 'Plays', align: 'right', sort: (r) => r.c.play, render: (r) => <span className={playRisk(r.c) === 'low' ? 'text-ff-neg' : ''}>{pct(r.c.play)}</span> },
             {
               key: 'hist',
               label: 'History',

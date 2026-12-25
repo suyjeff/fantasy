@@ -6,7 +6,6 @@ import { leagueBehavior, type LeagueBehavior } from './behavior'
 import { roomPrices } from './consensus'
 import { buildForecast, divisionsOf, ELO, gamesFrom, lineupEdge, pastByWeek, preseasonElo, runElo, SIM, teamRatings, type EloRun, type Forecast, type ForecastInput } from './forecast'
 import { faabState, type Faab } from './faab'
-import { gameIsFinal, gameIsLive } from './gameTime'
 import { teamMoods, type Momentum } from './momentum'
 import { buildTeamWeeks, hasMedianGame, opponentRow } from './power'
 import type { LeagueData } from '@/data/useLeagueData'
@@ -60,10 +59,12 @@ export type HistoryModels = Pick<Models, 'elo' | 'eloPrior' | 'lastSeasonGames' 
 
 /** This week's lineups as set, with the NFL teams whose game has started. */
 const lineupsFor = (data: LeagueData): ForecastInput['lineups'] => {
-  const week = data.horizon[0]?.week
-  const now = Date.now()
-  const started = (data.schedule?.games ?? []).filter((g) => g.week === week && (gameIsLive(g, null, now) || gameIsFinal(g, null, now))).flatMap((g) => [g.home, g.away])
-  return started.length ? { started, starters: Object.fromEntries((data.matchupsByWeek[week] ?? []).map((m) => [m.roster_id, m.starters ?? []])) } : undefined
+  const started = data.clock?.started
+  if (!started?.length) return undefined
+  const { week } = data.horizon[0]
+  const on = new Set(started)
+  const over = Object.entries(data.schedule?.opp ?? {}).every(([team, opp]) => !opp[week] || on.has(team))
+  return { started, over, starters: Object.fromEntries((data.matchupsByWeek[week] ?? []).map((m) => [m.roster_id, m.starters ?? []])) }
 }
 
 /** Everything the rating model reads, for a given horizon. */

@@ -135,8 +135,8 @@ not to play, so late scratches were put back first.
 | --- | --- | --- | --- | --- |
 | Playing next game and after (`context playProbability`) | 0.86 long run, 23 prior games, sliding from certain at 0.75 a week | 0.785 long run, 110 prior games, sliding from 0.955 next week at 0.71 a game | log loss 0.415 → 0.401 | Every week past the first: rest-of-season values, trade gains, playoff odds |
 | Questionable (`statusPlay`) | 0.75 | by position: QB .52, RB .68, WR .76, TE .79 | log loss 0.616 → 0.586 (321 cases) | This week's projection where Sleeper has not priced the tag |
-| Out | 0.5 | 0.5 midweek, 0 once the final report is in | 1 of 1,031 played | The same |
-| Who takes an absent starter's work (`ROLE_POWER`) | next man 0.6 of it, the rest by projection | split by projection^0.25; a quarterback's all to the backup | next man took 40% (RB) and 7% (WR) of it over 604 absences, the same ones it was fitted to | Handcuff and backup projections |
+| Out | 0.5 | 0.5 midweek, 0 from 4 PM Eastern the day before his game; ignored once it starts (he was hurt in it) | 1 of 1,031 played | The same |
+| Who takes an absent starter's work (`ROLE_POWER`) | next man 0.6 of it, the rest by projection | split by projection^0.25; a quarterback's all to the backup | next man took 40% (RB) and 7% (WR) of it over 604 absences, the same ones it was fitted to. No minimum projection: reserves under a point gained 1.8–2.5 points each, and every cutoff fitted worse | Handcuff and backup projections |
 | A player's spread (`oneGame VARIANCE`) | his own swings, in proportion to his projection, scaled to the league | base + slope × projection by position, gamma, unscaled | CRPS 3.863 → 3.733; 10–90 range holds 77%, was 89%, on a narrower band (15.7 against 19.8 points) | Ranges on player and lineup pages; start/sit draws |
 | This week in the season simulation (`forecast lockedWeek`) | best lineup + gap | starters locked in count as set | playoff odds log loss −0.0020 (−0.0026 to −0.0015), 16,904 snapshots, 2021–25; title odds no change | Playoff odds from Thursday to Tuesday |
 

@@ -4,7 +4,7 @@
 // which suggestions surface (trades.ts), never a reason on their own.
 
 import type { PlayerContext, Usage } from './context'
-import { ROLE_SWING } from './context'
+import { playRisk, ROLE_SWING } from './context'
 import { lastName } from '@/shared/lib/names'
 import { streakOf, type TeamSeason } from './power'
 import type { PlayerMap } from '@/data/types'
@@ -91,7 +91,8 @@ export type FormInput = {
   forward: number | null | undefined
   injury?: string | null
   /** Chance he plays in a given week ahead (src/engine/context). */
-  play?: number | null
+  /** Whether he is clearly less likely to play than most (src/engine/context playRisk). */
+  atRisk?: boolean
   usage?: Usage | null
   /** The position's weekly miss around a projection. */
   sd: number
@@ -106,7 +107,7 @@ export const classifyForm = (input: FormInput): PlayerForm | null => {
   const { last, sd } = input
   if (sd <= 0 || last.expected < FORM.minExpected) return null
   // Any injury tag at all makes a down week a health story rather than a price.
-  if (input.injury?.trim() || (input.play != null && input.play < 0.8)) return null
+  if (input.injury?.trim() || input.atRisk) return null
   const z = (last.actual - last.expected) / sd
   let kind: FormKind
   if (z <= -FORM.zBuy) kind = 'buy-low'
@@ -174,7 +175,7 @@ export const playerForms = (input: {
       last,
       forward: input.forward[id],
       injury: p.injury,
-      play: input.context?.[id]?.play,
+      atRisk: playRisk(input.context?.[id]) === 'low',
       usage: input.usage?.[id],
       sd: sd[p.pos],
     })

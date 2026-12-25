@@ -134,7 +134,7 @@ describe('the context pack', () => {
     const b = leagueBrief(lg, { view: 'me', label: 'My team' })
     expect(b).toMatch(/^League: Fixture League · 10 teams · half PPR/)
     expect(b).toMatch(/trade deadline week 11 \(this week: last chance to trade\)/)
-    expect(b).toMatch(/You: Waiver Wolves · 5-5 · power #4 of 10 · playoffs 66%, title 8% · FAAB \$164 left · week 11 vs Pocket Passers \(\d+% to win\)/)
+    expect(b).toMatch(/You: Waiver Wolves · 5-5 · power #4 of 10 · playoffs 64%, title 8% · FAAB \$164 left · week 11 vs Pocket Passers \(\d+% to win\)/)
     expect(b).toMatch(/\*RB2 Chuba Hubbard \(CAR\) 14\.4 · [\d.]+\/wk · vs BAL/)
     expect(b).toMatch(/On screen: My team \(me\)\./)
   })

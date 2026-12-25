@@ -26,6 +26,7 @@ import TeamName from '@/shared/ui/TeamName'
 import { MoveList, useMoves } from '@/shared/ui/Moves'
 import { ruledOutBy } from '@/engine/grades'
 import { oddsTitle } from '@/engine/behavior'
+import { playRisk } from '@/engine/context'
 import PlayerName from '@/shared/ui/PlayerName'
 import {
   ChevronIcon,
@@ -661,7 +662,7 @@ const Injuries = ({ sel, select }: WidgetProps) => {
       Object.keys(analysis.rosteredBy)
         .filter((id) => (scope === 'mine' ? analysis.rosteredBy[id] === analysis.myRosterId : analysis.rosteredBy[id] !== analysis.myRosterId))
         .map((id) => ({ id, c: data.context[id] }))
-        .filter((r) => r.c && (r.c.play < 0.9 || r.c.notes.some((n) => n.kind === 'status' || n.kind === 'bump' || n.kind === 'temporary')))
+        .filter((r) => r.c && (playRisk(r.c) || r.c.notes.some((n) => n.kind === 'status' || n.kind === 'bump' || n.kind === 'temporary')))
         .sort((a, b) => b.c.raw - a.c.raw)
         .slice(0, 30),
     [scope, data.context, analysis],
@@ -691,7 +692,7 @@ const Injuries = ({ sel, select }: WidgetProps) => {
               ) : undefined
             }
           >
-            <span className={cx('num w-10 text-end', c.play < 0.8 ? 'text-ff-neg' : 'text-ff-text2')}>{pct(c.play)}</span>
+            <span className={cx('num w-10 text-end', playRisk(c) === 'low' ? 'text-ff-neg' : 'text-ff-text2')}>{pct(c.play)}</span>
           </PlayerRow>
         )
       })}

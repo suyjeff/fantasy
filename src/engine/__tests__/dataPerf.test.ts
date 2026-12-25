@@ -170,6 +170,13 @@ describe('a league patched by a background check', () => {
     expect(m.data.schedule!.opp).toBe(drawn.schedule!.opp)
   })
 
+  it('rebuilds when a game kicks off, which moves the clock the models read', () => {
+    const drawn = { ...withWeek(), clock: { started: [], reported: ['ARI', 'DET'] } }
+    const m = mergeLeague(drawn, { ...structuredClone(drawn), clock: { started: ['ARI', 'DET'], reported: [] } })
+    expect(m.kind).toBe('rebuild')
+    expect(m.fields).toEqual(['clock'])
+  })
+
   it('rebuilds on a model input, keeping the identity of every part that did not move', () => {
     const drawn = withWeek()
     const fresh = structuredClone(drawn)

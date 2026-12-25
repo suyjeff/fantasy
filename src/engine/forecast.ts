@@ -181,8 +181,11 @@ export type ForecastInput = {
   /** Remaining regular-season pairings. */
   schedule: { week: number; a: number; b: number }[]
   record: Record<number, { wins: number; losses: number; ties: number; pf: number }>
-  /** The first horizon week's lineups as set, by roster and in slot order, and the NFL teams whose game has started. */
-  lineups?: { starters: Record<number, string[]>; started: string[] }
+  /**
+   * The first horizon week's lineups as set, by roster and in slot order, and the NFL teams whose game has started.
+   * `over`: every game has, so a slot still open scores nothing.
+   */
+  lineups?: { starters: Record<number, string[]>; started: string[]; over?: boolean }
   playoffWeeks: number[]
   /** The weeks each playoff round is scored over (see playoffRoundWeeks); one week a round when absent. */
   playoffRounds?: number[][]
@@ -265,16 +268,18 @@ const measureNoise = (input: ForecastInput, gap: Record<number, number>, past = 
  * are gone, and the slots still open get the best lineup left, short of it by their share of the manager's usual gap.
  * Set lineups beat best lineups by 0.0022 log loss on playoff odds (research/RESULTS.md).
  */
-const lockedWeek = (input: ForecastInput, team: TradeTeam, gap: number): number | null => {
+const lockedWeek = (input: ForecastInput, team: Pick<TradeTeam, 'rosterId' | 'players'>, gap: number): number | null => {
   const set = input.lineups?.starters[team.rosterId]
   if (!input.lineups?.started.length || set?.length !== input.slots.length) return null
   const { slots, players, floor } = input
   const { pts } = input.horizon[0]
   const started = new Set(input.lineups.started)
   const locked = (id: string) => started.has(players[id]?.team ?? '')
+  const scored = set.reduce((a, id) => a + (locked(id) ? (pts[id] ?? 0) : 0), 0)
+  if (input.lineups.over) return scored
   const open = slots.filter((_, i) => !locked(set[i]))
   const rest = makeLineupEval(open, players, pts, floor).total(team.players.filter((id) => !locked(id)))
-  return set.reduce((a, id) => a + (locked(id) ? (pts[id] ?? 0) : 0), 0) + rest + gap * (open.length / slots.length)
+  return scored + rest + gap * (open.length / slots.length)
 }
 
 export const teamRatings = (input: ForecastInput, past = pastByWeek(input)) => {
@@ -764,8 +769,9 @@ export const leverageRun = (input: ForecastInput, base: Forecast, trade: TradeSi
     const perWeek = evalH.perWeek(roster)
     after[rid] = {}
     input.horizon.forEach((h, i) => (after[rid][h.week] = perWeek[i] + r.lineupGap))
-    // A week already under way is not the trade's to change.
-    if (input.lineups?.started.length) after[rid][input.horizon[0].week] = r.byWeek[input.horizon[0].week]
+    // Starters whose game has started stay as set: a trade changes only the slots still open.
+    const now = lockedWeek(input, { rosterId: rid, players: roster }, r.lineupGap)
+    if (now != null) after[rid][input.horizon[0].week] = now
     afterRating[rid] = mean(Object.values(after[rid]))
   }
   // Weeks the horizon does not cover (the playoffs, in the shorter modes) use the post-trade rating too.

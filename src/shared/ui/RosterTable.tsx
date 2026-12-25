@@ -2,6 +2,7 @@ import { useMemo } from 'react'
 import { pastProjection, type Analysis } from '@/engine/analysis'
 import { blankEmpty, rosterRows, type RosterRow } from '@/engine/roster'
 import { makeHorizonEval } from '@/engine/trades'
+import { playRisk } from '@/engine/context'
 import type { LeagueData } from '@/data/useLeagueData'
 import { ContextNotes, PlayoffSchedule, contextExpand } from './ContextNotes'
 import { InsightMark } from './InsightMark'
@@ -73,7 +74,7 @@ const RosterTable = ({ data, analysis, rosterId, basis, marked }: { data: League
     playerCol,
     { key: 'exp', label: 'Proj/wk', align: 'right', title: 'Projected points a week, rest of season, after injury odds and teammates’ absences', sort: (r) => analysis.horizon.perWeek[r.id] ?? 0, render: (r) => <span className="text-ff-text">{fmt(analysis.horizon.perWeek[r.id])}</span> },
     { key: 'raw', label: 'Base', align: 'right', hideBelow: 'sm', title: 'Projected points a week before injuries and role changes', sort: (r) => data.context[r.id]?.raw ?? 0, render: (r) => fmt(data.context[r.id]?.raw) },
-    { key: 'play', label: 'Plays', align: 'right', hideBelow: 'sm', sort: (r) => data.context[r.id]?.play ?? 1, render: (r) => <span className={(data.context[r.id]?.play ?? 1) < 0.8 ? 'text-ff-neg' : ''}>{pct(data.context[r.id]?.play)}</span> },
+    { key: 'play', label: 'Plays', align: 'right', hideBelow: 'sm', sort: (r) => data.context[r.id]?.play ?? 1, render: (r) => <span className={playRisk(data.context[r.id]) === 'low' ? 'text-ff-neg' : ''}>{pct(data.context[r.id]?.play)}</span> },
     { key: 'loss', label: 'If gone', align: 'right', title: 'Points a week your best lineup loses without him', sort: (r) => loss[r.id] ?? 0, render: (r) => <Num value={loss[r.id] != null ? -loss[r.id] : null} signed digits={2} /> },
     { key: 'mkt', label: 'Value', align: 'right', hideBelow: 'md', title: 'Points a week over a waiver pickup at his position', sort: (r) => analysis.market[r.id] ?? -99, render: (r) => fmt(analysis.market[r.id]) },
     ...(data.playoffWeeks.length

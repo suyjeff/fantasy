@@ -13,7 +13,7 @@
 import type { Horizon } from './trades'
 import type { PlayerMap, StatLine } from '@/data/types'
 import { mean, median, round2 } from '@/shared/lib/num'
-import { etDay } from './gameTime'
+import { gameIsFinal, gameIsLive, zonedInstant } from './gameTime'
 
 export const SKILL_POSITIONS = ['QB', 'RB', 'WR', 'TE'] as const
 
@@ -49,6 +49,29 @@ export const buildSchedule = (games: ScheduleGame[]): Schedule => {
   const byes: Record<string, number[]> = {}
   for (const team of Object.keys(opp)) byes[team] = weeks.filter((w) => !opp[team][w])
   return { opp, byes, home, weeks, games: games.filter((g) => g?.home && g?.away && typeof g.week === 'number') }
+}
+
+/**
+ * What the time of day says about the coming week, by NFL team: whose game has started, and whose final injury report is
+ * in with the game still to come. Kept in the league (LeagueData `clock`), so everything built from it is a function of
+ * the league alone and a cached or saved copy can be told from a current one.
+ */
+export type WeekClock = { started: string[]; reported: string[] }
+
+/** Eastern hour by which the final injury reports are out, the day before a game. Sunday's come out on Friday. */
+const REPORT_HOUR = 16
+
+const reportIn = (date: string | null | undefined, now: number) => {
+  if (!date) return false
+  const [y, m, d] = date.split('-').map(Number)
+  return now >= zonedInstant(y, m, d - 1, REPORT_HOUR).getTime()
+}
+
+export const weekClock = (schedule: Schedule | null, week: number | undefined, now = Date.now()): WeekClock => {
+  const games = (schedule?.games ?? []).filter((g) => g.week === week)
+  const on = (g: ScheduleGame) => gameIsLive(g, null, now) || gameIsFinal(g, null, now)
+  const teams = (gs: ScheduleGame[]) => gs.flatMap((g) => [g.home, g.away]).sort()
+  return { started: teams(games.filter(on)), reported: teams(games.filter((g) => !on(g) && reportIn(g.date, now))) }
 }
 
 // ---------- Availability from injury history ----------
@@ -174,9 +197,6 @@ const STATUS_PLAY: Record<string, number> = { Doubtful: 0.02, Out: 0.5, IR: 0.3,
 export const statusPlay = (status: string, pos: string, finalReport = false): number | undefined =>
   status === 'Questionable' ? QUESTIONABLE[pos] : status === 'Out' && finalReport ? 0 : STATUS_PLAY[status]
 
-/** Every team's final injury report for the week is in by the day before its game. */
-const finalReportIn = (date: string | null | undefined, now: number) => !!date && Date.parse(date) - Date.parse(etDay(now)) <= 24 * 3600_000
-
 /** Designations that rule a player out of inheriting anyone else's work this week. */
 const UNAVAILABLE = new Set(['Out', 'IR', 'PUP', 'Sus', 'Doubtful', 'NA', 'DNR'])
 
@@ -272,6 +292,8 @@ export type ContextNote =
 export type PlayerContext = {
   /** Mean probability of playing across the horizon's game weeks. */
   play: number
+  /** The same for an average healthy player over his weeks: what "low" is judged against (playRisk). */
+  usual: number
   availability: Availability | null
   /** Weighted mean points per week before and after adjustment. */
   raw: number
@@ -286,6 +308,14 @@ export type PlayerContext = {
   notes: ContextNote[]
 }
 
+/**
+ * Whether he is less likely to play than an average healthy player over the same weeks: 'low' by 4 points or more (about
+ * four in ten of his games missed over two seasons, or a designation this week), 'some' by 2. A fixed cutoff would not
+ * do: everyone's chance falls the further ahead the weeks run.
+ */
+export const playRisk = (c: Pick<PlayerContext, 'play' | 'usual'> | undefined): 'low' | 'some' | null =>
+  !c || !(c.usual - c.play >= 0.015) ? null : c.usual - c.play < 0.035 ? 'some' : 'low'
+
 type AdjustInput = {
   horizon: Horizon
   players: PlayerMap
@@ -294,8 +324,8 @@ type AdjustInput = {
   usage?: Record<string, Usage>
   /** First week of the fantasy playoffs, for the playoff schedule note. */
   playoffStart?: number
-  /** The instant to judge injury reports at, for tests; defaults to now. */
-  now?: number
+  /** Whose game has started and whose final injury report is in, in the first week. */
+  clock?: WeekClock
 }
 
 type Group = { team: string; pos: string; ids: string[] }
@@ -311,7 +341,8 @@ type Group = { team: string; pos: string; ids: string[] }
  */
 export const adjustHorizon = (input: AdjustInput): { horizon: Horizon; context: Record<string, PlayerContext> } => {
   const { horizon, players, availability, schedule, usage } = input
-  const now = input.now ?? Date.now()
+  const started = new Set(input.clock?.started)
+  const reported = new Set(input.clock?.reported)
   if (!horizon.length) return { horizon: [], context: {} }
   const latestUsageWeek = Math.max(0, ...Object.values(usage ?? {}).map((u) => u.lastWeek))
 
@@ -353,10 +384,9 @@ export const adjustHorizon = (input: AdjustInput): { horizon: Horizon; context: 
   const gainedBy: Record<string, number> = {}
   const bumpSources: Record<string, Record<string, number>> = {}
   const playSum: Record<string, number> = {}
+  const usualSum: Record<string, number> = {}
   const playWeight: Record<string, number> = {}
   const statusNote: Record<string, ContextNote> = {}
-  const gameDate: Record<string, string | null | undefined> = {}
-  for (const g of schedule?.games ?? []) if (g.week === firstWeek) gameDate[g.home] = gameDate[g.away] = g.date
 
   horizon.forEach((w, wi) => {
     const out = adjusted[wi].pts
@@ -374,8 +404,11 @@ export const adjustHorizon = (input: AdjustInput): { horizon: Horizon; context: 
       }
       let play: number
       const status = p.injury ?? ''
-      const listed = wi === 0 ? statusPlay(status, p.pos, finalReportIn(gameDate[p.team ?? ''], now)) : undefined
-      if (listed !== undefined && (listed === 0 || raw >= 0.8 * (normal[id] ?? raw))) {
+      const on = wi === 0 && started.has(p.team ?? '')
+      const listed = wi === 0 ? statusPlay(status, p.pos, reported.has(p.team ?? '')) : undefined
+      // Once his game has started a tag says he was hurt in it, not that he sat out.
+      if (on) play = 1
+      else if (listed !== undefined && (listed === 0 || raw >= 0.8 * (normal[id] ?? raw))) {
         play = listed
         statusNote[id] = { kind: 'status', status, week: w.week, play }
       } else {
@@ -384,6 +417,7 @@ export const adjustHorizon = (input: AdjustInput): { horizon: Horizon; context: 
       playThisWeek[id] = play
       out[id] = raw * play
       playSum[id] = (playSum[id] ?? 0) + play * weight
+      usualSum[id] = (usualSum[id] ?? 0) + (on ? 1 : playProbability(BASE_AVAILABILITY, weeksAhead)) * weight
       playWeight[id] = (playWeight[id] ?? 0) + weight
       lostBy[id] = (lostBy[id] ?? 0) + raw * (1 - play) * weight
     }
@@ -402,7 +436,7 @@ export const adjustHorizon = (input: AdjustInput): { horizon: Horizon; context: 
         // his own odds of playing scale what he takes. An injured teammate
         // counts again from the week he is projected back.
         const candidates = g.ids.filter(
-          (id) => id !== absent && !(UNAVAILABLE.has(players[id].injury ?? '') && (w.pts[id] ?? 0) <= 0),
+          (id) => id !== absent && (playThisWeek[id] ?? 1) >= 0.1 && !(UNAVAILABLE.has(players[id].injury ?? '') && (w.pts[id] ?? 0) <= 0),
         )
         if (!candidates.length) continue
         const shares: Record<string, number> = {}
@@ -495,6 +529,7 @@ export const adjustHorizon = (input: AdjustInput): { horizon: Horizon; context: 
     }
     context[id] = {
       play: round2(playWeight[id] ? playSum[id] / playWeight[id] : 1),
+      usual: round2(playWeight[id] ? usualSum[id] / playWeight[id] : 1),
       availability: av,
       raw: round2(raw),
       adjusted: round2(adj),

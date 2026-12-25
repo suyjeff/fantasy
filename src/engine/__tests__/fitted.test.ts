@@ -101,5 +101,8 @@ describe('lineup habit', () => {
     } as unknown as ForecastInput
     // a is locked in at 8, b sat and is gone, and d takes the open slot from c.
     expect(teamRatings(input).ratings[0].byWeek[3]).toBeCloseTo(19)
+    // With every game under way, an empty slot is empty: no pickup, no better player.
+    const over = { ...input, floor: { RB: 6 }, lineups: { started: ['X', 'Y'], over: true, starters: { 1: ['a', '0'] } } } as ForecastInput
+    expect(teamRatings(over).ratings[0].byWeek[3]).toBe(8)
   })
 })

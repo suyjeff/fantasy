@@ -231,11 +231,11 @@ describe('assistant tools: answers', () => {
 
   it('playoff_odds: the table, this week’s stakes, and a what-if', async () => {
     const r = await run('playoff_odds')
-    expect(r.text).toMatch(/Waiver Wolves \(you\) \| 5-5 \| [\d.]+ \| 66% /)
+    expect(r.text).toMatch(/Waiver Wolves \(you\) \| 5-5 \| [\d.]+ \| 64% /)
     expect(r.text).toMatch(/This week \(11\) vs Pocket Passers: \d+% to win\. Win → playoffs \d+%.*loss → playoffs \d+%/)
     const out = await run('playoff_odds', { win_out: true })
     expect(out.text).toMatch(/Assuming: Waiver Wolves wins out/)
-    expect(out.text).toMatch(/Waiver Wolves \(you\) \| 5-5 \| 9 \| >99% \(was 66%\)/)
+    expect(out.text).toMatch(/Waiver Wolves \(you\) \| 5-5 \| 9 \| >99% \(was 64%\)/)
     const lose = await run('playoff_odds', { what_if: [{ week: 11, loser: 'me' }] })
     expect(lose.text).toMatch(/w11 Pocket Passers beats Waiver Wolves/)
     expect((await run('playoff_odds', { what_if: [{ week: 16, winner: 'me' }] })).text).toMatch(/no regular-season game left in week 16/)
