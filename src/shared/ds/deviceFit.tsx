@@ -499,64 +499,13 @@ const publish = (fit: ScreenFit) => {
   }
 }
 
-// `rd=debug` in the address prints what this browser reports and what was decided, to calibrate a phone the
-// measured tables miss. Plain DOM, outside React, so it shows whatever the app is doing.
-let debugFlag: boolean | undefined
-let debugTimer = 0
-const debugging = () => (debugFlag ??= new URLSearchParams(location.search).get('rd') === 'debug')
-const round = (n: number | undefined) => (n === undefined || !Number.isFinite(n) ? String(n) : Math.round(n * 10) / 10)
-const describe = (e: Element | null) =>
-  e ? e.tagName.toLowerCase() + (e.id ? `#${e.id}` : '') + (typeof e.className === 'string' && e.className.trim() ? '.' + e.className.trim().split(/\s+/).slice(0, 2).join('.') : '') : 'null'
-/** The open sheet's layer (the topmost): where it ends, the document's scroll, its containing block, and whatever above it would clip it. */
-const layerReadout = () => {
-  const layers = document.querySelectorAll<HTMLElement>('.ff-swipe')
-  const el = layers[layers.length - 1]
-  const se = document.scrollingElement
-  if (!el) return `sheet none  scrollTop ${round(se?.scrollTop)}`
-  let clip = 'none'
-  for (let a = el.parentElement; a && a !== document.documentElement; a = a.parentElement) {
-    const cs = getComputedStyle(a)
-    if (cs.position === 'fixed' || cs.transform !== 'none' || cs.filter !== 'none' || (cs.contain && cs.contain !== 'none') || cs.willChange.includes('transform')) {
-      clip = describe(a)
-      break
-    }
-  }
-  const ov = (e: Element) => { const c = getComputedStyle(e); return `${c.overflowX}/${c.overflowY}` }
-  return `sheet bottom ${round(el.getBoundingClientRect().bottom)} ${el.dataset.aligned ? 'under' : 'viewport'}  scrollTop ${round(se?.scrollTop)}  cb ${describe(el.offsetParent)}  fixed/transformed above ${clip}  overflow html ${ov(document.documentElement)} body ${ov(document.body)}`
-}
-const showDebug = (m: ScreenMetrics, fit: ScreenFit) => {
-  // Kept current while a sheet comes and goes, which is no resize.
-  window.clearInterval(debugTimer)
-  debugTimer = window.setInterval(() => showDebug(m, current ?? fit), 500)
-  let el = document.getElementById('ff-rd-debug')
-  if (!el) {
-    el = document.createElement('pre')
-    el.id = 'ff-rd-debug'
-    el.style.cssText =
-      'position:fixed;top:calc(env(safe-area-inset-top) + 8px);left:8px;right:8px;z-index:2147483647;margin:0;padding:8px;font:11px/1.35 ui-monospace,monospace;white-space:pre-wrap;word-break:break-all;background:rgb(0 0 0/.82);color:#fff;pointer-events:none'
-    document.body.append(el)
-  }
-  const r = round
-  el.textContent = [
-    `aligned ${fit.aligned}  mode ${fit.mode}  key ${fit.key}`,
-    `safari ${isSafari(m.userAgent)} v${safariVersion(m.userAgent)}  portrait ${m.portrait}  standalone ${m.standalone}`,
-    `screen ${m.width}x${m.height} @${m.dpr}  inner ${innerWidth}x${innerHeight}  scale ${r(m.scale)}`,
-    `svh ${r(m.smallViewportHeight)}  lvh ${r(m.largeViewportHeight)}  vv ${r(m.visualViewportHeight)} +${r(m.visualViewportOffsetTop)}`,
-    `topInset ${fit.topInset} (${fit.source ?? 'none'})  screenBottom ${fit.screenBottom}  visibleBottom ${r(fit.visibleBottom ?? undefined)}  scrollY ${r(scrollY)}`,
-    layerReadout(),
-    m.userAgent,
-  ].join('\n')
-}
-
 const refresh = () => {
   if (simulated === undefined) {
     // The test override, only with `rd=` in the address (simulatedMetrics).
     const spec = new URLSearchParams(location.search).get('rd')
     simulated = spec ? simulatedMetrics(spec) : null
   }
-  const metrics = simulated ?? measureScreen()
-  const next = screenFit(metrics)
-  if (debugging()) showDebug(metrics, next)
+  const next = screenFit(simulated ?? measureScreen())
   if (current && sameFit(current, next)) {
     // Only the visual viewport's foot moved: the variable, and the kept reading in place, with no one told.
     if (current.visibleBottom !== next.visibleBottom) {
@@ -609,9 +558,3 @@ const subscribe = (l: () => void) => {
 
 /** The current reading, re-rendering as it changes (null on the server and in the first hydrating render). */
 export const useScreenFit = () => useSyncExternalStore(subscribe, screenFitNow, () => null)
-
-// With `rd=debug`, read the screen from page load rather than from the first sheet, so the readout shows at once.
-if (typeof window !== 'undefined' && new URLSearchParams(location.search).get('rd') === 'debug') {
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => screenFitNow())
-  else setTimeout(() => screenFitNow())
-}
