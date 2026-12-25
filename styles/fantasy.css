@@ -2022,9 +2022,7 @@ html[data-ff-density="comfortable"] .ff .gap-3:not([class*=":gap-"]) { gap: 16px
 /* ---------- Trade builder (src/features/trades/TradeBuilder.tsx, src/features/trades/TradeDock.tsx) ----------
  * On the house tokens. Switching rosters by tap or swipe slides the list 16px the way the tabs went (movement only:
  * the new roster is painted whole from its first frame, so nothing waits on it; from the keyboard it swaps at once).
- * What joins the deal fades in (ff-fade-in), the pick count pops from 0.9, a minimized trade rises into the dock. The wide-screen dialog is a transition like
- * the other panels (data-open, set by DesktopDialog): it settles in at the centre and, minimized, shrinks toward the
- * corner card it becomes. Reduced motion keeps only the fades. */
+ * What joins the deal fades in (ff-fade-in), the pick count pops from 0.9, a minimized trade rises into the dock. Reduced motion keeps only the fades. */
 @keyframes tb-slide-next {
   from {
     transform: translateX(16px);
@@ -2062,34 +2060,10 @@ html[data-ff-density="comfortable"] .ff .gap-3:not([class*=":gap-"]) { gap: 16px
 .ff .tb-mini {
   animation: ff-up-in var(--ff-dur-reveal) var(--ff-ease-out);
 }
-.ff .tb-dialog-root :is(.tb-scrim, .tb-dialog) {
-  opacity: 0;
-  transition:
-    opacity var(--ff-dur-panel) var(--ff-ease-out),
-    transform var(--ff-dur-panel) var(--ff-ease-out);
-}
-.ff .tb-dialog-root .tb-dialog {
-  transform: scale(0.97);
-}
-.ff .tb-dialog-root[data-open] :is(.tb-scrim, .tb-dialog) {
-  opacity: 1;
-  transform: none;
-}
-.ff .tb-dialog-root[data-leaving] {
-  pointer-events: none;
-}
-.ff .tb-dialog-root[data-leaving] :is(.tb-scrim, .tb-dialog) {
-  transition-duration: var(--ff-dur-reveal);
-}
-.ff .tb-dialog-root[data-leaving='min'] .tb-dialog {
+/* Minimized, the dialog shrinks toward the corner card it becomes. */
+.ff .ff-dialog-root[data-closing='min'] .ff-dialog {
   transform-origin: 100% 100%;
   transform: translate(18%, 22%) scale(0.45);
-}
-.ff .tb-dialog-root[data-leaving='close'] .tb-dialog {
-  transform: scale(0.98);
-}
-.ff .tb-dialog-root[data-instant] :is(.tb-scrim, .tb-dialog) {
-  transition: none;
 }
 /* The minimized trades: an ink strip, darker than anything on the page in either mode, so they read as the dock's
    and not the page's. Light themes take the theme's own text colour, deepened, as the surface (an inverse); dark
@@ -2147,8 +2121,7 @@ html[data-ff-frozen] .ff-frozen-out {
   .ff :is(.tb-pop, .tb-mini) {
     animation-name: ff-fade-in;
   }
-  .ff .tb-dialog-root .tb-dialog,
-  .ff .tb-dialog-root[data-leaving] .tb-dialog {
+  .ff .ff-dialog-root[data-closing='min'] .ff-dialog {
     transform: none;
   }
 }
