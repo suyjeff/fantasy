@@ -318,9 +318,8 @@ const Rosters = ({ deal, update, view, onView }: { deal: Deal; update: DealUpdat
   const coarse = useMedia('(pointer: coarse)')
   const swipe = usePhone() || coarse
   const strip = useRef<HTMLDivElement>(null)
-  // The strip lands on a roster: that team becomes the tab. Taken from where the browser says the swipe will snap
-  // (scrollsnapchange), so the roster coming in takes taps the moment the finger lifts; else at scrollend, else once
-  // the scroll has been still for a beat. The tab never changes mid-swipe, so nothing re-renders while the finger moves.
+  // The strip lands on a roster: that team becomes the tab, at scrollend, else once the scroll has been still for a
+  // beat. The tab never changes mid-swipe, so nothing re-renders while the finger moves.
   const fromStrip = useRef(false)
   const latest = useRef({ shown, teams: deal.teams, onView })
   latest.current = { shown, teams: deal.teams, onView }
@@ -328,16 +327,13 @@ const Rosters = ({ deal, update, view, onView }: { deal: Deal; update: DealUpdat
     const el = strip.current
     if (!el) return
     let timer = 0
-    // A finger resting on the strip mid-swipe is not a landing, however long it rests. The snap the browser announces
-    // is only taken after a finger: it also fires for the strip's own scrolls (placing it, following a tab), where it
-    // can name the roster being left.
+    // A finger resting on the strip mid-swipe is not a landing, however long it rests.
     let held = false
-    let touched = false
-    const settleTo = (i: number) => {
+    const settle = () => {
       window.clearTimeout(timer)
       if (held) return
       const { shown, teams, onView } = latest.current
-      const t = teams[i]
+      const t = teams[Math.round(el.scrollLeft / Math.max(1, el.clientWidth))]
       if (t != null && t !== shown) {
         // A swipe that lands on another roster ticks, as a tap on its tab does.
         haptic.tick()
@@ -346,23 +342,12 @@ const Rosters = ({ deal, update, view, onView }: { deal: Deal; update: DealUpdat
         onView(t)
       }
     }
-    const settle = () => {
-      settleTo(Math.round(el.scrollLeft / Math.max(1, el.clientWidth)))
-      if (!held) touched = false
-    }
-    const onSnap = (e: Event) => {
-      if (!touched) return
-      const target = (e as Event & { snapTargetInline?: Element | null }).snapTargetInline
-      const i = target ? Array.prototype.indexOf.call(el.children, target) : -1
-      if (i >= 0) settleTo(i)
-    }
     const onScroll = () => {
       window.clearTimeout(timer)
       timer = window.setTimeout(settle, 120)
     }
     const down = () => {
       held = true
-      touched = true
     }
     const up = () => {
       held = false
@@ -370,7 +355,6 @@ const Rosters = ({ deal, update, view, onView }: { deal: Deal; update: DealUpdat
     }
     el.addEventListener('scroll', onScroll, { passive: true })
     el.addEventListener('scrollend', settle)
-    el.addEventListener('scrollsnapchange', onSnap)
     el.addEventListener('touchstart', down, { passive: true })
     el.addEventListener('touchend', up, { passive: true })
     el.addEventListener('touchcancel', up, { passive: true })
@@ -378,7 +362,6 @@ const Rosters = ({ deal, update, view, onView }: { deal: Deal; update: DealUpdat
       window.clearTimeout(timer)
       el.removeEventListener('scroll', onScroll)
       el.removeEventListener('scrollend', settle)
-      el.removeEventListener('scrollsnapchange', onSnap)
       el.removeEventListener('touchstart', down)
       el.removeEventListener('touchend', up)
       el.removeEventListener('touchcancel', up)
