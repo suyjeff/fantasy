@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { firstPayload, trimHistory } from '../loop'
+import { prepare, trimHistory } from '../loop'
 import { leagueBrief, PACK_LIMIT, packText, planPreRuns, readQuestion } from '../pack'
 import { suggestions } from '../suggest'
 import { findPlayers, findTeams, namesShared } from '../find'
@@ -141,18 +141,19 @@ describe('the context pack', () => {
 
   it('keeps every battery question to one compact message', async () => {
     for (const q of QUESTIONS) {
-      const p = await firstPayload({ history: [], text: q.q, context: q.context, league: lg, provider: 'house' })
+      const quick = quickAnswer(lg, q.q, q.context)
       // Plain lookups are answered by the app itself, with every fact they need; nothing else is.
       if (q.route === 'quick') {
-        expect(p.quick, `${q.id} is a plain lookup`).toBeTruthy()
-        for (const re of q.needs ?? []) expect(p.quick!.text, `${q.id} says ${re}`).toMatch(re)
+        expect(quick, `${q.id} is a plain lookup`).toBeTruthy()
+        for (const re of q.needs ?? []) expect(quick!.text, `${q.id} says ${re}`).toMatch(re)
         continue
       }
-      expect(p.quick, `${q.id} needs the model`).toBeNull()
+      expect(quick, `${q.id} needs the model`).toBeNull()
+      const p = await prepare({ history: [], text: q.q, context: q.context, league: lg, provider: 'house' }, new AbortController().signal)
       const ran = p.plan.map((x) => x.tool)
       for (const t of q.pre ?? []) expect(ran, `${q.id} pre-runs ${t}`).toContain(t)
       if (q.pre && !q.pre.length) expect(ran).toEqual([])
-      const user = p.messages[p.messages.length - 1].content as string
+      const user = p.question
       expect(user.length).toBeLessThanOrEqual(PACK_LIMIT + 1300)
       expect(user).toMatch(/^CONTEXT \(computed by the app/)
       expect(user.endsWith(`QUESTION: ${q.q}`)).toBe(true)

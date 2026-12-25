@@ -6,7 +6,7 @@ import { ASGM_LIMITS, ASGM_MAX_STEPS, ASGM_SYSTEM } from '../../../../workers/gr
 import { pickCards, type CardCandidate } from './cards'
 import { keys } from './keys'
 import type { AsgmLeague } from './league'
-import { leagueBrief, packText, planPreRuns, preLabel, readQuestion, runPre, type Reading } from './pack'
+import { leagueBrief, packText, planPreRuns, preLabel, readQuestion, runPre, type PreRun, type Reading } from './pack'
 import { quickAnswer } from './quick'
 import { AsgmError, complete, newId, toOpenAiMessages, type Msg, type ToolCall, type ToolSpec } from './providers'
 import { runTool, toolLabel, TOOL_BY_NAME, TOOLS } from './tools'
@@ -76,21 +76,26 @@ const RESULT_LIMIT = 4_500
 /** Characters of a step's text held back before streaming: longer than any preamble, short enough not to be felt. */
 const HOLD_CHARS = 160
 
-/** Everything the first model call is sent, without calling it: for the eval script and the payload dump. */
-export const firstPayload = async (args: TurnInput, signal: AbortSignal = new AbortController().signal) => {
+/**
+ * Everything a question's first model call is sent: the question read, the tools it plainly needs run (each through
+ * `run`), and the league, the roster and those results packed into one message. Stops once the signal is aborted.
+ */
+export const prepare = async (args: TurnInput, signal: AbortSignal, run: (p: PreRun, label: string) => ReturnType<typeof runPre> = (p) => runPre(args.league, p, signal)) => {
   const { league: lg, text } = args
   const reading = readQuestion(lg, text, args.context)
   const plan = planPreRuns(lg, text, args.context, reading)
   const pre: { label: string; tool: string; text: string; ok: boolean }[] = []
+  // What the tools decided this turn (calls, matchups shown, schedules), for the check on the answer.
   const facts: Facts = emptyFacts()
   for (const p of plan) {
-    const out = await runPre(lg, p, signal)
-    pre.push({ label: preLabel(lg, p), tool: p.tool, text: out.text, ok: out.ok })
+    const label = preLabel(lg, p)
+    const out = await run(p, label)
+    if (signal.aborted) break
     if (out.ok) addFacts(facts, out.facts)
+    pre.push({ label, tool: p.tool, text: out.text, ok: out.ok })
   }
-  const pack = packText(leagueBrief(lg, args.context), pre)
-  const messages: Msg[] = [...trimHistory(args.history), { role: 'user', content: `${pack}\n\nQUESTION: ${text.trim().slice(0, 1200)}` }]
-  return { reading, plan, pre, facts, system: ASGM_SYSTEM, messages, tools: toolSpecs(reading), quick: quickAnswer(lg, text, args.context), judgment: isJudgment(reading, plan) }
+  const question = `${packText(leagueBrief(lg, args.context), pre)}\n\nQUESTION: ${text.trim().slice(0, 1200)}`
+  return { reading, plan, pre, facts, history: trimHistory(args.history), question, tools: toolSpecs(reading), judgment: isJudgment(reading, plan) }
 }
 
 /** The model's tool calls that can be run and relayed: known tools, arguments within the relay's limit, the first few. */
@@ -159,33 +164,21 @@ export const runModelTurn = async (args: TurnInput, onEvent: (e: AsgmEvent) => v
   }
 
   // ---- The pack: the league, the roster, and the tools this question plainly needs ----
-  const reading = readQuestion(lg, text, args.context)
-  const plan = planPreRuns(lg, text, args.context, reading)
-  const pre: { label: string; tool: string; text: string }[] = []
-  // What the tools decided this turn (calls, matchups shown, schedules), for the check on the answer.
-  const facts: Facts = emptyFacts()
   // Calls that already succeeded this turn, and where their result is, so a repeat is pointed at it. Failed calls are
   // not kept: the model may retry them.
   const ran = new Map<string, string>()
-  for (const p of plan) {
+  const { reading, facts, history, question, tools, judgment } = await prepare(args, signal, async (p, label) => {
     const id = newId('s')
-    const label = preLabel(lg, p)
     onEvent({ type: 'step', id, tool: p.tool, label, status: 'running' })
     const out = await runPre(lg, p, signal)
-    if (signal.aborted) return abortErr()
+    if (signal.aborted) return out
     onEvent({ type: 'step', id, tool: p.tool, label, status: out.ok ? 'done' : 'error', detail: out.ok ? out.detail : out.text.replace(/^Error:\s*/, '').slice(0, 140) })
-    if (out.ok) {
-      emit(out, p.screen ? 'screen' : 'question', p.tool)
-      addFacts(facts, out.facts)
-    }
-    pre.push({ label, tool: p.tool, text: out.text })
+    if (out.ok) emit(out, p.screen ? 'screen' : 'question', p.tool)
     if (!p.deal && out.ok) ran.set(`${p.tool}:${JSON.stringify(p.args)}`, `the [${p.tool}] result in CONTEXT above`)
-  }
-  const pack = packText(leagueBrief(lg, args.context), pre)
-  const history = trimHistory(args.history)
-  const turnMsgs: Msg[] = [{ role: 'user', content: `${pack}\n\nQUESTION: ${text.trim().slice(0, 1200)}` }]
-  const tools = toolSpecs(reading)
-  const judgment = isJudgment(reading, plan)
+    return out
+  })
+  if (signal.aborted) return abortErr()
+  const turnMsgs: Msg[] = [{ role: 'user', content: question }]
   // House: low effort always (the free budget; see workers/grades/README.md). Your own key: the provider's normal
   // reasoning for a judgment, low for anything else.
   const effort = provider !== 'house' && judgment ? ('medium' as const) : ('low' as const)
