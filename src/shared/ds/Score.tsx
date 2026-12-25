@@ -15,20 +15,18 @@ const PTS_TITLE: Record<PtsKind, string> = { proj: 'Projected', live: 'Live: gam
 export const Pts = ({
   value,
   kind,
-  digits = 1,
   quiet,
   className,
 }: {
   value: number | null | undefined
   kind: PtsKind
-  digits?: number
   /** A ScoreState beside it already says final or live: leave the word to it, so it is heard once. */
   quiet?: boolean
   className?: string
 }) => (
   <span className={cx('num whitespace-nowrap', kind === 'proj' ? 'ff-proj' : 'text-ff-text', className)} title={PTS_TITLE[kind]}>
     {kind === 'live' && <span aria-hidden className="ff-live-dot" />}
-    {fmt(value, digits)}
+    {fmt(value)}
     {!(quiet && (kind === 'live' || kind === 'final')) && (
       <span className="sr-only">{kind === 'proj' ? ' projected' : kind === 'live' || kind === 'banked' ? ' so far' : ' final'}</span>
     )}
@@ -63,8 +61,8 @@ export const ScoreState = ({ kind, clock, className }: { kind: PtsKind; clock?: 
   )
 
 /** How far a final score landed from its projection: green over, red under, muted when level. One tone everywhere. */
-export const ScoreDelta = ({ d, title, className }: { d: number; title?: string; className?: string }) => (
-  <span className={cx('num', Math.abs(d) < 0.05 ? 'text-ff-muted' : d > 0 ? 'text-ff-pos' : 'text-ff-neg', className)} title={title}>
+export const ScoreDelta = ({ d, title }: { d: number; title?: string }) => (
+  <span className={cx('num', Math.abs(d) < 0.05 ? 'text-ff-muted' : d > 0 ? 'text-ff-pos' : 'text-ff-neg')} title={title}>
     {fmtSigned(d)}
   </span>
 )

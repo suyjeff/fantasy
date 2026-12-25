@@ -1,31 +1,23 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect } from 'react'
+import { useMedia } from '@/shared/ds/hooks'
 import { resolveMode, themeById, themeVars, tokensFor, type Mode, type Scheme } from '@/shared/lib/themes'
 
 /**
- * Applies a theme to every `.ff` root: one injected stylesheet, `html .ff { … }`, which outranks
- * the defaults in fantasy.css (`.ff`) and their dark-mode media query, so the onboarding screen,
- * the loader and the app all follow without passing anything down. Follows the system's light or
- * dark setting live when the theme has both and the scheme is "system". The root element takes the
- * theme's page colour as its background, so the canvas is never the browser's white. Until `ready` (saved
- * preferences read), nothing is injected and the stylesheet defaults hold, so a dark system or a
- * saved theme never flashes the default light theme first.
+ * Applies a theme to every `.ff` root: one injected stylesheet, `html .ff { … }`, which outranks the defaults in
+ * fantasy.css and their dark-mode media query. The root element takes the theme's page colour, so the canvas is never
+ * the browser's white. Applied before the first paint, so a saved theme never flashes the default one first.
  */
-export const useTheme = (id: string | null | undefined, scheme: Scheme, ready = true): Mode => {
-  const [systemDark, setSystemDark] = useState(() => typeof window !== 'undefined' && window.matchMedia('(prefers-color-scheme: dark)').matches)
-  useEffect(() => {
-    const mq = window.matchMedia('(prefers-color-scheme: dark)')
-    const on = () => setSystemDark(mq.matches)
-    on()
-    mq.addEventListener('change', on)
-    return () => mq.removeEventListener('change', on)
-  }, [])
+export const useTheme = (id: string | null | undefined, scheme: Scheme): Mode => {
+  const systemDark = useMedia('(prefers-color-scheme: dark)')
   const theme = themeById(id)
   const mode = resolveMode(theme, scheme, systemDark)
-  useEffect(() => {
-    if (!ready) return
-    const vars = themeVars(theme, mode)
-    const css = `html .ff{${Object.entries(vars)
-      .map(([k, v]) => (k === 'colorScheme' ? `color-scheme:${v}` : `${k}:${v}`))
+  useLayoutEffect(() => {
+    const { colorScheme, ...vars } = themeVars(theme, mode)
+    // The build writes light-dark() for older browsers as two switches it sets only beside the stylesheet's own
+    // color-scheme (`initial` on, empty off), so they are set with this one too.
+    const switches = { '--lightningcss-light': mode === 'light' ? 'initial' : ' ', '--lightningcss-dark': mode === 'dark' ? 'initial' : ' ' }
+    const css = `html .ff{${Object.entries({ 'color-scheme': colorScheme, ...switches, ...vars })
+      .map(([k, v]) => `${k}:${v}`)
       .join(';')}}`
     let el = document.getElementById('ff-theme') as HTMLStyleElement | null
     const swap = !!el && el.textContent !== css
@@ -58,7 +50,7 @@ export const useTheme = (id: string | null | undefined, scheme: Scheme, ready = 
     // The canvas, which shows wherever nothing is painted (behind Safari's toolbar, past a rubber-band): the page's
     // ground, not the browser's white (fantasy.css has the default theme's for before this).
     document.documentElement.style.backgroundColor = `rgb(${vars['--ff-bg']})`
-  }, [theme, mode, ready])
+  }, [theme, mode])
   useEffect(
     () => () => {
       document.getElementById('ff-theme')?.remove()

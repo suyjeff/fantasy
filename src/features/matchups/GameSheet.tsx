@@ -28,14 +28,14 @@ import { useBroadcasts } from '@/shared/hooks/useBroadcasts'
 import { teamColor, teamLogo } from '@/data/nfl'
 
 /** One league starter in the game: who has him, what he projects or scored, his range and what rides on him. */
-const Row = ({ p, max, me, opp, now, head }: { p: SlatePlayer; max: number; me: number | null; opp: number | null; now: WeekNow; /** The state the sheet's header shows for the game. */ head: 'live' | 'final' | null }) => {
+const Row = ({ p, max, opp, now, head }: { p: SlatePlayer; max: number; opp: number | null; now: WeekNow; /** The state the sheet's header shows for the game. */ head: 'live' | 'final' | null }) => {
   const { data } = useFantasy('data')
   const w = now.of(p.id) ?? { kind: 'proj' as const, value: p.proj, proj: p.proj, line: null, game: null }
   const box = w.kind === 'proj' ? '' : boxScore(w.line, p.pos).join(' · ')
   return (
     <li className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-3 py-1.5">
       <span className="min-w-0">
-        <PlayerName player={data.players[p.id]} id={p.id} size={22} sub={<ManagerTag id={p.owner} me={me} opp={opp} />} />
+        <PlayerName player={data.players[p.id]} id={p.id} size={22} sub={<ManagerTag id={p.owner} opp={opp} />} />
         {/* What he has done, once his game is on: the box score, on the name's edge. */}
         {box && <span className={cx('mt-0.5 block truncate ps-[30px]', BOX_LINE)} title={box}>{box}</span>}
       </span>
@@ -147,9 +147,9 @@ const GameSheet = ({ gameKey }: { gameKey: string }) => {
               [g.away, g.home].map((team) =>
                 side(team).length ? (
                   <SheetSection key={team} title={team} aside={`${side(team).length} ${side(team).length === 1 ? 'starter' : 'starters'}`}>
-                    <ul className="divide-y divide-ff-line/60 border-s-2 ps-2.5" style={{ borderLeftColor: teamColor(team) }}>
+                    <ul className="rule-y rule-ff-line/60 border-s-2 ps-2.5" style={{ borderLeftColor: teamColor(team) }}>
                       {side(team).map((p) => (
-                        <Row key={p.id} p={p} max={max} me={me} opp={opp} now={now} head={g.final ? 'final' : g.live ? 'live' : null} />
+                        <Row key={p.id} p={p} max={max} opp={opp} now={now} head={g.final ? 'final' : g.live ? 'live' : null} />
                       ))}
                     </ul>
                   </SheetSection>

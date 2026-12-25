@@ -13,7 +13,7 @@ const HOUR = 60 * MIN
 /** How long after kickoff a game can still be running, as a bound when no reading saw it end. */
 export const GAME_SPAN = 5 * HOUR
 
-export const keyOf = (g: { away: string; home: string }) => `${g.away}@${g.home}`
+const keyOf = (g: { away: string; home: string }) => `${g.away}@${g.home}`
 
 /** The week's games, canceled ones aside. */
 export const weekGames = (games: ScheduleGame[] | null | undefined, week: number) => (games ?? []).filter((g) => g.week === week && g.status !== 'canceled')

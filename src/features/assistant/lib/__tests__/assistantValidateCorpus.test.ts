@@ -14,14 +14,12 @@ const lg = fixtureLeague()
 
 const load = async (calls: [string, Record<string, unknown>][]) => {
   const facts: Facts = emptyFacts()
-  const texts: string[] = []
   for (const [tool, args] of calls) {
     const r = await runTool(tool, args, lg)
     expect(r.ok, tool).toBe(true)
     addFacts(facts, r.facts)
-    texts.push(r.text)
   }
-  return { facts, sent: texts.join('\n') }
+  return facts
 }
 
 const START_SIT: string[] = [
@@ -86,19 +84,19 @@ const TRADE: string[] = [
 describe('the answer check flags no correct answer', () => {
   it(`start/sit: ${START_SIT.length} phrasings`, async () => {
     expect(START_SIT.length).toBeGreaterThanOrEqual(40)
-    const { facts, sent } = await load([
+    const facts = await load([
       ['start_sit', { players: ['Jameson Williams', 'Josh Downs'] }],
       ['lineup', {}],
       ['matchup', {}],
       ['compare_players', { players: ['Jameson Williams', 'Josh Downs'], span: 'playoffs' }],
     ])
-    const flagged = START_SIT.map((a) => ({ a, issues: checkAnswer(lg, a, facts, sent) })).filter((x) => x.issues.length)
+    const flagged = START_SIT.map((a) => ({ a, issues: checkAnswer(lg, a, facts) })).filter((x) => x.issues.length)
     expect(flagged.map((x) => `${x.a} → ${x.issues.map((i) => i.note).join(' | ')}`)).toEqual([])
   }, 60_000)
 
   it(`trades: ${TRADE.length} phrasings`, async () => {
-    const { facts, sent } = await load([['evaluate_trade', { give: ['Chuba Hubbard'], get: ['Puka Nacua'] }]])
-    const flagged = TRADE.map((a) => ({ a, issues: checkAnswer(lg, a, facts, sent) })).filter((x) => x.issues.length)
+    const facts = await load([['evaluate_trade', { give: ['Chuba Hubbard'], get: ['Puka Nacua'] }]])
+    const flagged = TRADE.map((a) => ({ a, issues: checkAnswer(lg, a, facts) })).filter((x) => x.issues.length)
     expect(flagged.map((x) => `${x.a} → ${x.issues.map((i) => i.note).join(' | ')}`)).toEqual([])
   }, 60_000)
 })

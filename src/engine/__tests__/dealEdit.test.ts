@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addDealTeam, dealActive, dealFromIdea, dealSummary, emptyDeal, readDeal, redirectPlayer, removeDealTeam, setDealFaab, togglePlayer, type Deal } from '../deal'
+import { addDealTeam, dealActive, dealFromIdea, dealKey, dealSummary, emptyDeal, readDeal, redirectPlayer, removeDealTeam, setDealFaab, togglePlayer, type Deal } from '../deal'
 import type { Faab } from '../faab'
 import { startingSlots } from '../lineup'
 
@@ -81,6 +81,15 @@ describe('editing a deal', () => {
   })
 })
 
+describe('dealKey', () => {
+  it('is one key for a deal however it was put together, and another once FAAB moves', () => {
+    const a = dealFromIdea(1, 2, ['x'], ['y'])
+    const b: Deal = { teams: [2, 1], moves: [...a.moves].reverse(), faab: [{ from: 1, to: 2, dollars: 0 }] }
+    expect(dealKey(b)).toBe(dealKey(a))
+    expect(dealKey({ ...b, faab: [{ from: 1, to: 2, dollars: 5 }] })).not.toBe(dealKey(a))
+  })
+})
+
 describe('dealSummary', () => {
   it('reads a two-team deal as what you send for what you get', () => {
     const d = dealFromIdea(1, 2, ['a1', 'a2'], ['b1'])
@@ -124,7 +133,6 @@ describe('a $0 payment', () => {
     rate: 10,
     rateN: 0,
     weeksLeft: 8,
-    regularWeeks: 14,
   }
 
   it('moves nothing: no FAAB either way, no budget problem, nothing to price, nothing in the summary', () => {

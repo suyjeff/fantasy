@@ -13,14 +13,13 @@
 import { useEffect, useState } from 'react'
 import { PRICING_VERSION } from '@/engine/currency'
 import type { Grades } from '@/engine/grades'
-import { writeStored } from '@/shared/lib/storage'
+import { writeStored, readJson } from '@/shared/lib/storage'
 
 /** What the worker returns: other browsers' grades, summed (workers/grades/src/aggregate.ts `Prior`). */
 export type SharedPrior = {
   global: { sum: number; n: number }
   /** `old`: others' grades from version 1 of the read, [grade index, x], re-taken in learn() (absent from an older worker). */
   partners: Record<string, { sum: number; n: number; old?: [number, number][]; dormant: number; untouchable: string[]; askCap: number | null }>
-  clients: number
 }
 
 /** The worker's address, read when needed so the unset case stays a no-op. */
@@ -66,7 +65,7 @@ export const blendGlobal = (sum: number, n: number, shared?: { sum: number; n: n
 const CLIENT_KEY = 'ff:grades:client:v1'
 
 /** A random id for this browser, kept so a regrade replaces rather than adds. */
-export const clientId = (): string => {
+const clientId = (): string => {
   try {
     let id = window.localStorage.getItem(CLIENT_KEY)
     if (id && /^[A-Za-z0-9-]{8,64}$/.test(id)) return id
@@ -94,13 +93,6 @@ export const hashKey = (key: string): string => {
 // ---- Sending ----
 
 const SENT_KEY = (league: string) => `ff:grades:sent:v1:${league}`
-const read = <T>(key: string, fallback: T): T => {
-  try {
-    return (JSON.parse(window.localStorage.getItem(key) ?? 'null') as T | null) ?? fallback
-  } catch {
-    return fallback
-  }
-}
 // Storage blocked: the grades are simply sent again next time.
 const write = (key: string, v: unknown) => writeStored(key, JSON.stringify(v))
 
@@ -137,7 +129,7 @@ const flush = async (league: string, grades: Grades) => {
   const base = sharedUrl()
   const client = clientId()
   if (!base || !client) return
-  const sent = read<Record<string, number>>(SENT_KEY(league), {})
+  const sent = readJson<Record<string, number>>(SENT_KEY(league), {})
   const { send, remove } = pending(grades, sent)
   while (send.length || remove.length) {
     const batch = send.splice(0, BATCH)
@@ -184,10 +176,10 @@ const valid = (p: unknown): p is SharedPrior => {
 }
 
 /** The cached prior for a league, fresh or not. */
-export const cachedPrior = (league: string): { at: number; prior: SharedPrior } | null => {
+const cachedPrior = (league: string): { at: number; prior: SharedPrior } | null => {
   const m = memory.get(league)
   if (m) return m
-  const s = read<{ at: number; prior: SharedPrior } | null>(PRIOR_KEY(league), null)
+  const s = readJson<{ at: number; prior: SharedPrior } | null>(PRIOR_KEY(league), null)
   if (s && typeof s.at === 'number' && valid(s.prior)) {
     memory.set(league, s)
     return s
@@ -196,11 +188,11 @@ export const cachedPrior = (league: string): { at: number; prior: SharedPrior } 
 }
 
 /** What other browsers have learned, from the cache when it is under an hour old. Null when sharing is off or the worker is unreachable. */
-export const fetchPrior = async (league: string, force = false): Promise<SharedPrior | null> => {
+const fetchPrior = async (league: string): Promise<SharedPrior | null> => {
   const base = sharedUrl()
   if (!base || typeof window === 'undefined' || !league) return null
   const hit = cachedPrior(league)
-  if (hit && !force && Date.now() - hit.at < PRIOR_TTL) return hit.prior
+  if (hit && Date.now() - hit.at < PRIOR_TTL) return hit.prior
   try {
     const ctl = new AbortController()
     const t = setTimeout(() => ctl.abort(), 6000)

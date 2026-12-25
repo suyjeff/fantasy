@@ -24,13 +24,11 @@ import { tradeWindow } from '@/engine/playoffMode'
 import { haptic } from '@/shared/lib/haptics'
 import { feedback } from '@/shared/lib/feedback'
 import { afterPaint, mayScrollBack } from '@/shared/lib/firstPaint'
+import { readJson, readStored, removeStored, writeStored } from '@/shared/lib/storage'
 import { pack, type Ask } from './lib/pack'
 
-// A modular board in the manner of a trading terminal: widgets on a 12-column
-// grid, each with a width and height, reorderable by dragging the title bar,
-// and linked by colour channel. The board always tiles: ./lib/pack places the
-// widgets and gives or takes a column or a few rows so no gap is left. Widgets on the same channel share a selection:
-// pick a team in Playoff odds and the Team widget on that channel follows.
+// A board of widgets on a 12-column grid. It always tiles: ./lib/pack gives or takes a column or a few rows so no gap is
+// left. Widgets on the same channel share a selection: pick a team in Playoff odds and the Team widget on it follows.
 
 type Widget = { id: string; kind: WidgetKind; w: number; h: number; ch: number }
 
@@ -77,18 +75,10 @@ export const DEFAULT_LAYOUT: Widget[] = [
 const OLD_ORDER = ['w1', 'w2', 'w3', 'w4', 'w5', 'w13', 'w6', 'w7', 'w8', 'w11', 'w12', 'w9', 'w10']
 const OLD_DEFAULT = JSON.stringify(OLD_ORDER.map((id) => DEFAULT_LAYOUT.find((w) => w.id === id)))
 
-const load = (): Widget[] => {
-  try {
-    const raw = window.localStorage.getItem(STORAGE)
-    if (!raw || raw === OLD_DEFAULT) return DEFAULT_LAYOUT
-    const xs = JSON.parse(raw) as Widget[]
-    const ok = Array.isArray(xs) && xs.every((x) => x && typeof x.id === 'string' && x.kind in WIDGETS && Number.isInteger(x.w) && Number.isInteger(x.h))
-    // The matchup widget's old default height (12) predates the lineup head-to-head, which needs XL; a board still
-    // at that default grows to fit, and a height someone picked themselves stays.
-    return ok ? xs.map((x) => (x.kind === 'matchup' && x.h === 12 ? { ...x, h: 15 } : x)) : DEFAULT_LAYOUT
-  } catch {
-    return DEFAULT_LAYOUT
-  }
+export const loadLayout = (): Widget[] => {
+  if (readStored(STORAGE) === OLD_DEFAULT) return DEFAULT_LAYOUT
+  const xs = readJson<Widget[] | null>(STORAGE, null)
+  return Array.isArray(xs) && xs.every((x) => x && typeof x.id === 'string' && x.kind in WIDGETS && Number.isInteger(x.w) && Number.isInteger(x.h)) ? xs : DEFAULT_LAYOUT
 }
 
 const ChannelChip = ({ ch, onClick }: { ch: number; onClick: () => void }) => (
@@ -96,7 +86,7 @@ const ChannelChip = ({ ch, onClick }: { ch: number; onClick: () => void }) => (
     onClick={onClick}
     title={ch ? `Linked on channel ${ch}. Click to change.` : 'Not linked. Click to link to a channel.'}
     aria-label={ch ? `Channel ${ch}` : 'Unlinked'}
-    className="ff-hit-spread ff-hit-wide flex h-full w-8 shrink-0 items-center justify-center border-e border-ff-line hover:bg-ff-raised"
+    className="ff-hit-spread flex h-full w-8 shrink-0 max-md:min-w-11 items-center justify-center border-e border-ff-line hover:bg-ff-raised"
   >
     <span className={cx('flex size-3 items-center justify-center font-mono text-8 leading-none', !ch && 'border border-ff-line2 text-ff-muted')} style={ch ? { background: `rgb(var(--ff-c${ch}))`, color: 'rgb(var(--ff-panel))' } : undefined}>
       {ch || ''}
@@ -115,17 +105,12 @@ const ChannelMark = ({ ch }: { ch: number }) => (
   </span>
 )
 
-/**
- * How the board lays widgets out at this width, and so which of a widget's settings do anything: `stack` (phones) is
- * one column at each widget's natural height, so only the order counts; `halves` (md to xl) is two columns, a widget
- * half or full width by its span, on the row grid; `grid` (xl) is the 12-column grid, span for span.
- */
-export type Tier = 'stack' | 'halves' | 'grid'
+/** The board's layout at this width: one column at natural heights (phones), two columns (md), or the 12-column grid (xl). */
+type Tier = 'stack' | 'halves' | 'grid'
 /** The settings a widget's menu offers at a tier: only those that change the board there. */
-export const menuControls = (tier: Tier) => ({
+const menuControls = (tier: Tier) => ({
   width: tier === 'stack' ? null : tier === 'halves' ? ('halves' as const) : ('cols' as const),
   height: tier !== 'stack',
-  channel: true,
   order: tier === 'stack' ? ('vertical' as const) : ('horizontal' as const),
 })
 
@@ -229,10 +214,7 @@ const Menu = ({ widget, tier, onChange, onRemove, onMove, canMove, close }: { wi
   )
 }
 
-/**
- * The board's controls in one menu (Add widget, Edit layout on a wide screen, Reset layout): a top-bar cell on a phone,
- * a small button in the title row on a wide screen. Escape or a press outside closes it and focus goes back.
- */
+/** The board's controls in one menu: a top-bar cell on a phone, a small button in the title row on a wide screen. */
 const LayoutMenu = ({ phone, editing, isDefault, onAdd, onEdit, onReset }: { phone: boolean; editing: boolean; isDefault: boolean; onAdd: (k: WidgetKind) => void; onEdit: () => void; onReset: () => void }) => {
   const [open, setOpen] = useState<'menu' | 'catalog' | null>(null)
   const root = useRef<HTMLDivElement>(null)
@@ -401,9 +383,8 @@ const PlayoffTop = () => {
 let whole = false
 
 /**
- * How many widgets the first draw of a visit fills in: those that reach the foot of the screen. The rest get their
- * frames, and are filled in just after it is painted (all of them are, on any later draw, and when the browser may be
- * about to scroll back down the page).
+ * Which widgets the first draw of a visit fills in: those on the first screen. The rest get their frames and are filled
+ * just after it paints, unless the browser may be about to scroll back down the page.
  */
 const useFilled = (grid: React.RefObject<HTMLElement | null>, layout: Widget[], tops: (w: Widget) => number) => {
   const [first, setFirst] = useState(() => {
@@ -425,12 +406,10 @@ const useFilled = (grid: React.RefObject<HTMLElement | null>, layout: Widget[], 
 }
 
 const DashboardView = () => {
-  // The saved board from the first render (the page only draws once prefs are read, on the client), so the default
-  // board is never mounted first and then swapped out.
-  const [layout, setLayout] = useState<Widget[]>(load)
+  const [layout, setLayout] = useState<Widget[]>(loadLayout)
   const poSet = usePlayoffs().set
-  // Past the trade deadline the trade-ideas widget is a one-line notice: it takes two rows of the board, whatever size
-  // it was given, so the widgets after it close up (the saved size comes back with trades, and while editing).
+  // Past the trade deadline the trade-ideas widget is a one-line notice, two rows high; its saved size comes back with
+  // trades, and while editing.
   const { data } = useFantasy('data')
   const tradesClosed = useMemo(() => tradeWindow(data).closed, [data])
   // Whether the board has been saved since mount (the first save is skipped when storage already holds it).
@@ -440,15 +419,10 @@ const DashboardView = () => {
   const [resizing, setResizing] = useState<string | null>(null)
   const [editing, setEditing] = useState(false)
   const notice = (w: Widget) => w.kind === 'trades' && tradesClosed && !editing
-  // The widget sized by hand, which keeps its size while the others make room: for as long as the board is the one it was
-  // sized on (`of`), so a reset, an undo or a reorder lets it go.
+  // The widget sized by hand keeps its size while the others make room, until the board it was sized on (`of`) changes.
   const [hold, setHold] = useState<{ id: string; of: Widget[] } | null>(() => {
-    try {
-      const id = window.localStorage.getItem(HELD)
-      return id ? { id, of: layout } : null
-    } catch {
-      return null
-    }
+    const id = readStored(HELD)
+    return id ? { id, of: layout } : null
   })
   const held = hold?.of === layout ? hold.id : null
   const asksOf = (xs: Widget[], hold: string | null): Ask[] => xs.map((w) => ({ id: w.id, w: w.w, h: notice(w) ? 2 : w.h, rigid: notice(w), held: w.id === hold }))
@@ -463,12 +437,10 @@ const DashboardView = () => {
   }, [phone, layout, held, resizing, tradesClosed, editing]) // eslint-disable-line react-hooks/exhaustive-deps -- asksOf reads only tradesClosed and editing, both listed
   // Where each widget starts, in rows: on a phone, below what the ones before it asked for.
   const filled = useFilled(grid, layout, (w) => (slots ? Math.min(slots.grid.get(w.id)!.y, slots.halves.get(w.id)!.y) : layout.slice(0, layout.indexOf(w)).reduce((y, x) => y + (notice(x) ? 2 : x.h), 0)))
-  // The way back from Reset or a removed widget: the board before it, kept until the board changes again.
-  // `label` names the Undo button ("Undo removing My matchup"); `back` is where focus returns once undone: the
-  // restored widget's ×, or Reset.
+  // The way back from Reset or a removed widget, kept until the board changes again. `back` is where focus returns.
   const [undo, setUndo] = useState<{ note: string; label: string; prev: Widget[]; after: Widget[]; back: string } | null>(null)
   const undoButton = useRef<HTMLButtonElement>(null)
-  // What the live region says. It is always in the page and only its text changes, so screen readers announce it.
+  // The live region is always in the page and only its text changes, so screen readers announce it.
   const [said, setSaid] = useState('')
   const say = (text: string) => setSaid((was) => (was === text ? `${text}\u00a0` : text))
   // Focus that waits for the board to commit: set with the layout it belongs to, applied after that render.
@@ -482,19 +454,15 @@ const DashboardView = () => {
   const [selection, setSelection] = useState<Record<string, Selection>>({})
 
   useEffect(() => {
-    try {
-      const next = JSON.stringify(layout)
-      // On mount, only a board that load() corrected (an old default height, a corrupt one replaced) is written back.
-      if (!loaded.current) {
-        loaded.current = true
-        if (window.localStorage.getItem(STORAGE) === next) return
-      }
-      window.localStorage.setItem(STORAGE, next)
-      if (held) window.localStorage.setItem(HELD, held)
-      else window.localStorage.removeItem(HELD)
-    } catch {
-      // Layout simply does not persist in a private window.
+    const next = JSON.stringify(layout)
+    // On mount, only a board loadLayout corrected (an old default, a corrupt one replaced) is written back.
+    if (!loaded.current) {
+      loaded.current = true
+      if (readStored(STORAGE) === next) return
     }
+    writeStored(STORAGE, next)
+    if (held) writeStored(HELD, held)
+    else removeStored((k) => k === HELD)
   }, [layout, held])
 
   useEffect(() => {
@@ -640,9 +608,8 @@ const DashboardView = () => {
     el.addEventListener('pointerup', onUp)
     el.addEventListener('pointercancel', onUp)
   }
-  // A drop re-flows the grid; each widget that moved slides from where it was drawn to its new slot (on-screen
-  // movement: the travel timing on the in-out curve), so the eye can follow what went where. Drawn positions are read
-  // before the change, so a drop made while the last one is still sliding picks up from mid-slide.
+  // On a drop, each widget that moved slides to its new slot. Drawn positions are read before the change, so a drop made
+  // while the last one is still sliding picks up from mid-slide.
   const flip = useRef<Map<string, DOMRect> | null>(null)
   const slides = useRef<Animation[]>([])
   const widgets = () => Array.from(grid.current?.querySelectorAll<HTMLElement>(':scope > [data-widget]') ?? [])
@@ -810,7 +777,7 @@ const DashboardView = () => {
                       onClick={() => setMenu(menu === w.id ? null : w.id)}
                       aria-haspopup="menu"
                       aria-expanded={menu === w.id}
-                      className="ff-hit-spread ff-hit-wide flex h-full items-center px-2 text-ff-muted hover:bg-ff-raised hover:text-ff-text"
+                      className="ff-hit-spread flex h-full items-center px-2 max-md:min-w-11 max-md:justify-center text-ff-muted hover:bg-ff-raised hover:text-ff-text"
                       aria-label={`${meta.title}: size, channel and order`}
                       title="Size, channel and order"
                     >
@@ -834,7 +801,7 @@ const DashboardView = () => {
                     <button
                       onClick={() => remove(w)}
                       data-dash-remove={w.id}
-                      className="ff-hit-spread ff-hit-wide flex h-full items-center px-2 text-ff-muted hover:bg-ff-raised hover:text-ff-neg"
+                      className="ff-hit-spread flex h-full items-center px-2 max-md:min-w-11 max-md:justify-center text-ff-muted hover:bg-ff-raised hover:text-ff-neg"
                       aria-label={`Remove ${meta.title}`}
                       title="Remove"
                     >
@@ -845,7 +812,7 @@ const DashboardView = () => {
                 </header>
                 <div className="ff-widget-body ff-scroll min-h-0 flex-1 overflow-auto">
                   {filled(w) ? (
-                    <Body sel={sel} select={(s) => setSelection((all) => ({ ...all, [key]: { ...(all[key] ?? {}), ...s } }))} w={w.w} h={w.h} />
+                    <Body sel={sel} select={(s) => setSelection((all) => ({ ...all, [key]: { ...(all[key] ?? {}), ...s } }))} />
                   ) : (
                     // About the length it will be, so the page is too.
                     <div aria-hidden style={phone ? { height: w.h * ROW } : undefined} />

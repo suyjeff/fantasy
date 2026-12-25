@@ -2,7 +2,6 @@
 // /assistant/chat), which picks the model; the rest are the user's own key, called straight from the browser, so the
 // key never touches our worker. Tool calling is normalised: each adapter takes the same messages and tool specs and
 // returns the same { text, toolCalls }; text streams through onText where the provider streams.
-import { ASGM_TOOL_NAMES_V1 } from '../../../../workers/grades/src/asgmShared'
 import { sharedUrl } from '@/data/sharedGrades'
 import { SITE } from '@/shared/shell/brand'
 import { clientId } from './keys'
@@ -28,7 +27,7 @@ export type CompleteReq = {
   turn?: string
   step?: number
 }
-export type CompleteRes = { text: string; toolCalls: ToolCall[]; provider: string; model: string; remaining?: number }
+type CompleteRes = { text: string; toolCalls: ToolCall[]; provider: string; model: string; remaining?: number }
 
 export class AsgmError extends Error {
   code: AsgmErrorCode
@@ -79,7 +78,7 @@ const httpError = async (p: AsgmProvider, res: Response): Promise<AsgmError> => 
     const t = await res.text()
     try {
       const j = JSON.parse(t)
-      detail = String(j?.error?.message ?? (typeof j?.error === 'string' ? j.error : '') ?? j?.message ?? '').slice(0, 200)
+      detail = String(j?.error?.message ?? (typeof j?.error === 'string' ? j.error : null) ?? j?.message ?? '').slice(0, 200)
     } catch {
       detail = t.slice(0, 200)
     }
@@ -121,15 +120,8 @@ const dataOf = (block: string) =>
     .join('\n')
 
 /** Server-sent events from a fetch body, one data payload at a time. */
-export async function* sse(res: Response, signal: AbortSignal): AsyncGenerator<string> {
-  if (!res.body) {
-    for (const block of (await res.text()).split(/\r?\n\r?\n/)) {
-      const d = dataOf(block)
-      if (d) yield d
-    }
-    return
-  }
-  const reader = res.body.getReader()
+async function* sse(res: Response, signal: AbortSignal): AsyncGenerator<string> {
+  const reader = res.body!.getReader()
   const dec = new TextDecoder()
   let buf = ''
   try {
@@ -152,11 +144,7 @@ export async function* sse(res: Response, signal: AbortSignal): AsyncGenerator<s
     if (signal.aborted) throw new AsgmError('aborted', 'Stopped.')
     throw new AsgmError('offline', 'The connection dropped mid-answer. Ask again.')
   } finally {
-    try {
-      reader.releaseLock()
-    } catch {
-      // already released
-    }
+    reader.releaseLock()
   }
 }
 
@@ -187,7 +175,7 @@ export const toOpenAiMessages = (system: string | null, messages: Msg[]) => [
   ),
 ]
 
-export const toOpenAiTools = (tools: ToolSpec[]) => tools.map((t) => ({ type: 'function', function: { name: t.name, description: t.description, parameters: t.params } }))
+const toOpenAiTools = (tools: ToolSpec[]) => tools.map((t) => ({ type: 'function', function: { name: t.name, description: t.description, parameters: t.params } }))
 
 const openAiCompat = async (p: 'groq' | 'openai' | 'openrouter', key: StoredKey, req: CompleteReq): Promise<CompleteRes> => {
   const cfg = PROVIDERS[p]
@@ -371,56 +359,34 @@ const gemini = async (key: StoredKey, req: CompleteReq): Promise<CompleteRes> =>
 // House: our worker relays to a free-tier model. Not streamed (the worker answers in one piece), so the text is
 // handed on in small pieces at once.
 
-export const houseUrl = () => sharedUrl()
-
-/**
- * Set once the relay has refused a tool it does not know: it is the first deployed version, so it is offered only the
- * tools that version allows, for the rest of this page's life. A refusal is free (the relay checks before it meters).
- */
-let houseV1 = false
-export const resetHouseVersion = () => {
-  houseV1 = false
-}
+const houseUrl = () => sharedUrl()
 
 const house = async (req: CompleteReq): Promise<CompleteRes> => {
   const base = houseUrl()
   if (!base) throw new AsgmError('offline', "The free model isn't set up on this site. Add your own key in settings.")
-  const send = async (v1: boolean) => {
-    const tools = v1 ? req.tools.filter((t) => ASGM_TOOL_NAMES_V1.includes(t.name)) : req.tools
-    const body = {
-      client: clientId(),
-      turn: req.turn ?? newId('t'),
-      step: req.step ?? 0,
-      messages: toOpenAiMessages(null, req.messages),
-      tools: tools.map((t) => ({ name: t.name, description: t.description, parameters: t.params })),
-    }
-    try {
-      return await fetch(`${base}/assistant/chat`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal: req.signal })
-    } catch (e) {
-      if (req.signal.aborted || (e as Error)?.name === 'AbortError') throw new AsgmError('aborted', 'Stopped.')
-      throw new AsgmError('offline', "Can't reach the free model. Check your connection and try again.")
-    }
+  const body = {
+    client: clientId(),
+    turn: req.turn ?? newId('t'),
+    step: req.step ?? 0,
+    messages: toOpenAiMessages(null, req.messages),
+    tools: req.tools.map((t) => ({ name: t.name, description: t.description, parameters: t.params })),
   }
-  let res = await send(houseV1)
+  let res: Response
+  try {
+    res = await fetch(`${base}/assistant/chat`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal: req.signal })
+  } catch (e) {
+    if (req.signal.aborted || (e as Error)?.name === 'AbortError') throw new AsgmError('aborted', 'Stopped.')
+    throw new AsgmError('offline', "Can't reach the free model. Check your connection and try again.")
+  }
   let j: any = null
   try {
     j = await res.json()
   } catch {
     // not JSON
   }
-  if (res.status === 400 && !houseV1 && /^tool not allowed/.test(String(j?.error ?? ''))) {
-    houseV1 = true
-    res = await send(true)
-    j = null
-    try {
-      j = await res.json()
-    } catch {
-      // not JSON
-    }
-  }
   if (!res.ok) {
     // The relay says why a model call came back empty (what Workers AI returned): for whoever reads the console.
-    if (j?.why && typeof console !== 'undefined') console.warn(`[asgm] free model: ${String(j.why).slice(0, 200)}`)
+    if (j?.why) console.warn(`[asgm] free model: ${String(j.why).slice(0, 200)}`)
     const code = j?.code
     const msg = typeof j?.error === 'string' ? j.error : null
     if (code === 'quota') throw new AsgmError('quota', msg ?? "That's today's free questions for this browser. They reset at midnight UTC; add your own key in settings to keep going.")
@@ -445,7 +411,6 @@ const house = async (req: CompleteReq): Promise<CompleteRes> => {
 /** One model round trip on the chosen provider. */
 export const complete = (provider: AsgmProvider, key: StoredKey | null, req: CompleteReq): Promise<CompleteRes> => {
   if (provider === 'house') return house(req)
-  if (provider === 'mock') return Promise.reject(new AsgmError('provider', 'The mock provider has no model.'))
   if (!key || key.provider !== provider || !key.key) return Promise.reject(new AsgmError('key', `Add your ${what(provider)} key in settings first.`))
   if (provider === 'anthropic') return anthropic(key, req)
   if (provider === 'gemini') return gemini(key, req)
@@ -456,7 +421,7 @@ const modelsCache = new Map<string, string[]>()
 const firstModel = async (key: StoredKey) => (await listModels(key))[0] ?? null
 
 /** The provider's models that can take tools, newest or best first where the provider says. Throws AsgmError. */
-export const fetchModels = async (k: StoredKey, signal: AbortSignal = new AbortController().signal): Promise<string[]> => {
+const fetchModels = async (k: StoredKey, signal: AbortSignal = new AbortController().signal): Promise<string[]> => {
   const p = k.provider
   if (p === 'anthropic') {
     const res = await call(p, `${PROVIDERS.anthropic.base}/models?limit=100`, { headers: ANTHROPIC_HEADERS(k.key) }, signal)

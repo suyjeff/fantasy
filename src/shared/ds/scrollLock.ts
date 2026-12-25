@@ -35,7 +35,7 @@ let held: Held | null = null
 const jump = (left: number, top: number) => window.scrollTo({ left, top, behavior: 'instant' as ScrollBehavior })
 
 /** The app's own root, which is what a freeze holds still: never body, which the sheets are rendered into. */
-export const appRoot = (): HTMLElement | null => (typeof document === 'undefined' ? null : document.getElementById('root'))
+const appRoot = (): HTMLElement | null => (typeof document === 'undefined' ? null : document.getElementById('root'))
 
 /** Whether a freeze is possible here (an app root to hold). */
 export const canFreeze = () => appRoot() !== null

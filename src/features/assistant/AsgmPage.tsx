@@ -1,4 +1,4 @@
-import React, { useEffect, useId } from 'react'
+import { useEffect, useId } from 'react'
 import { Button, PageHeader, Panel, usePhone, AddIcon } from '@/shared/ds'
 import { AsgmName } from './AsgmButtons'
 import { AsgmChat } from './AsgmChat'

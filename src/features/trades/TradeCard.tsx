@@ -1,11 +1,12 @@
-import React, { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useId, useMemo, useState } from 'react'
 import { pronouns } from '@/shared/lib/pronoun'
 import type { Analysis } from '@/engine/analysis'
 import { ACCEPT_VERSION, oddsLabel, oddsTitle, type AcceptRead } from '@/engine/behavior'
-import { leverageOf, leverageRun, type Forecast, type ForecastInput, type Leverage, type TradeSides } from '@/engine/forecast'
+import { leverageSteps, type Forecast, type ForecastInput, type Leverage, type TradeSides } from '@/engine/forecast'
 import { askEngine } from '@/engine/engineClient'
-import { runSim } from '@/engine/simRunner'
+import { runSteps } from '@/engine/simRunner'
 import { applyTrade, type TradeIdea } from '@/engine/trades'
+import type { TradeView } from '@/engine/tradeView'
 import type { LeagueData } from '@/data/useLeagueData'
 import { ContextNotes } from '@/shared/ui/ContextNotes'
 import { dealFromIdea } from '@/engine/deal'
@@ -33,6 +34,7 @@ import {
   cx,
   fmtSigned,
   pct,
+  recordText,
 } from '@/shared/ds'
 import { InjuryTag } from '@/shared/ui/AvailabilityChip'
 import { InsightMark } from '@/shared/ui/InsightMark'
@@ -45,7 +47,7 @@ import { GRADE_LABEL, WHY_LABEL, ideaKey, type Grade, type GradeWhy } from '@/en
 import { haptic } from '@/shared/lib/haptics'
 import { feedback } from '@/shared/lib/feedback'
 
-export const SHAPE_LABEL: Record<TradeIdea['shape'], string> = {
+const SHAPE_LABEL: Record<TradeIdea['shape'], string> = {
   'one-for-one': 'Straight swap',
   consolidate: 'Consolidation',
   depth: 'Depth',
@@ -122,9 +124,8 @@ const SideHead = ({ children }: { children: React.ReactNode }) => (
   </div>
 )
 
-// Each trade's leverage, once per forecast and trade: run sliced in idle time on the shared simulation queue
-// (src/engine/simRunner), one trade at a time, and kept for every card that shows the same trade. What has settled is kept
-// beside the promise too, so a card that shows it again (a re-sort, a remount, the comparison) has it at once.
+// Each trade's leverage, once per forecast and trade, run in idle time one trade at a time. What has settled is kept
+// beside the promise, so a card that shows it again (a re-sort, a remount, the comparison) has it at once.
 type LevCache = { pending: Map<string, Promise<Leverage | null>>; done: Map<string, Leverage | null> }
 const leverageCache = new WeakMap<Forecast, LevCache>()
 const cacheOf = (f: Forecast) => {
@@ -140,10 +141,7 @@ const leverageFor = (input: ForecastInput, f: Forecast, trade: TradeSides, key =
     // In the engine's worker where it can be; else here, and rating the two rosters is work too: done in idle time, one
     // trade at a time, ahead of its simulation.
     const here = () =>
-      (ratingQueue = ratingQueue.catch(() => {}).then(idle)).then(() => {
-        const run = leverageRun(input, f, trade)
-        return run ? runSim(run, { urgent: false }).then((post) => (post ? leverageOf(f, trade, post) : null)) : null
-      })
+      (ratingQueue = ratingQueue.catch(() => {}).then(idle)).then(() => runSteps(leverageSteps(input, f, trade), { urgent: false }).done)
     hit = askEngine(f, { what: 'leverage', trade })
       .then((a) => (a ? a.value : here()))
       .then((v) => {
@@ -183,9 +181,8 @@ export const useTradeSides = () => {
 }
 
 /**
- * Playoff and title odds before and after, for each trade (null where there is none to run), on the same simulated
- * seasons, in idle time so what shows them paints first. A trade already run shows at once: undefined only while
- * one is still simulating, null where there is no forecast to run it on.
+ * Playoff and title odds before and after each trade: undefined while one is still simulating, null where there is none
+ * to run.
  */
 export const useLeverages = (trades: (TradeSides | null)[]): (Leverage | null | undefined)[] => {
   const { models } = useFantasy('models')
@@ -224,8 +221,8 @@ const pt = (v: number | undefined) => (v === undefined ? '···' : fmtSigned(v 
 type Signal = AcceptRead['signals'][number]
 
 /**
- * Your call on whether they would take it. A grade pulls this manager's odds toward it from now on;
- * a reason ("won't move him", "asks too much") becomes a rule the trade read applies to every deal.
+ * Your call on whether they would take it. A grade pulls this manager's odds toward it; a reason ("won't move him")
+ * becomes a rule for every deal.
  */
 const GradeBar = ({ idea, base, nm, posOf }: { idea: TradeIdea; base: AcceptRead; nm: (id: string) => string; posOf: (id: string) => string | undefined }) => {
   const { grades } = useFantasy('grades')
@@ -243,7 +240,7 @@ const GradeBar = ({ idea, base, nm, posOf }: { idea: TradeIdea; base: AcceptRead
     rec && grades.set(idea, { grade: rec.grade, x: rec.x, m: rec.m, capped: rec.capped, ask: rec.ask, v: rec.v, ...(rec.why === why && rec.player === player ? {} : { why, player }) })
   const givePos = [...new Set(idea.give.map(posOf).filter(Boolean))].join('/')
   const reasons: { why: GradeWhy; player?: string; label: string }[] = [
-    ...idea.get.map((id) => ({ why: 'untouchable' as const, player: id, label: `won't move ${nm(id).split(' ').slice(-1)[0]}` })),
+    ...idea.get.map((id) => ({ why: 'untouchable' as const, player: id, label: `won't move ${lastName(nm(id))}` })),
     { why: 'lopsided', label: WHY_LABEL.lopsided },
     { why: 'fit', label: `doesn't need ${givePos || 'it'}` },
     { why: 'dormant', label: WHY_LABEL.dormant },
@@ -346,6 +343,10 @@ const OptionTabs = ({ versions, v, setV, getName, nm }: { versions: TradeIdea[];
   )
 }
 
+const GradeMoved = ({ way, className }: { way: 'up' | 'down'; className: string }) => (
+  <InsightMark label={`odds ${way}`} title={`Your grades ${way === 'up' ? 'raised' : 'lowered'} this team's odds`} className={className} />
+)
+
 const TradeCard = ({
   versions,
   data,
@@ -353,7 +354,7 @@ const TradeCard = ({
   tag,
   gradeMoved,
   onBuild,
-  view = 'players',
+  view,
 }: {
   /** Ways to land the same players from the same team, best first. */
   versions: TradeIdea[]
@@ -363,9 +364,9 @@ const TradeCard = ({
   tag?: string
   /** Your grades moved this team's odds: the grades note on the Trades page names it. */
   gradeMoved?: 'up' | 'down'
-  onBuild?: (idea: TradeIdea) => void
+  onBuild: (idea: TradeIdea) => void
   /** Players: who moves and the verdict. Breakdown adds every reason, their side and the week-by-week gain. */
-  view?: Exclude<TradeView, 'summary'>
+  view: Exclude<TradeView, 'summary'>
 }) => {
   const { models, grades } = useFantasy('models', 'grades')
   const [v, setV] = useState(0)
@@ -381,7 +382,8 @@ const TradeCard = ({
   const read = useMemo(() => grades.apply(base, idea), [grades, base, idea])
   const lev = useLeverage(idea)
   // The deal as the builder and the comparison hold it.
-  const asDeal = useMemo(() => (analysis.myRosterId != null ? dealFromIdea(analysis.myRosterId, idea.partnerId, idea.give, idea.get) : null), [analysis.myRosterId, idea])
+  const me = analysis.myRosterId!
+  const asDeal = useMemo(() => dealFromIdea(me, idea.partnerId, idea.give, idea.get), [me, idea])
   const mood = models.momentum.teams[idea.partnerId]
   const need = analysis.needs[idea.partnerId]?.worstPos
 
@@ -392,26 +394,6 @@ const TradeCard = ({
   else if (idea.theirGain <= -0.25) signals.push({ text: `they lose ${Math.abs(idea.theirGain).toFixed(1)}/wk`, tone: 'neg' })
   signals.push(...read.signals)
   const shown = open ? signals : signals.slice(0, 3)
-  // Their playoff odds land seconds later (a season simulation per trade), so that reason keeps the row's last place:
-  // a blank chip of its own length while it is worked out, then the reason. If there turns out to be none, the slot
-  // stays as blank space when nothing else on its line is as tall, so the row (and the buttons under it) never shrink;
-  // anywhere else it simply goes, as nothing follows it and its line keeps its height.
-  const playoff: Signal | null = lev && Math.abs(lev.partner.playoffs) >= 0.005 ? { text: `their playoff odds ${pt(lev.partner.playoffs)}%`, tone: lev.partner.playoffs > 0 ? 'pos' : 'neg' } : null
-  const slot = useRef<HTMLSpanElement>(null)
-  const holdSlot = useRef(false)
-  useLayoutEffect(() => {
-    if (lev !== undefined || !slot.current) return
-    // Held when nothing on its line is as tall as it (alone, or beside only the "+N more" text): taking it away would
-    // shorten the row.
-    const own = slot.current.getBoundingClientRect()
-    let tallest = 0
-    for (let e = slot.current.previousElementSibling; e; e = e.previousElementSibling) {
-      const r = e.getBoundingClientRect()
-      if (r.height && r.bottom > own.top + 1 && r.top < own.bottom - 1) tallest = Math.max(tallest, r.height)
-    }
-    holdSlot.current = tallest < own.height - 0.5
-  })
-  const slotKind = lev === undefined ? 'pending' : playoff ? 'reason' : holdSlot.current ? 'held' : null
   // The chance in words, the cell washed in its band's colour.
   const wash = oddsLabel(read.index).tone
   const playoffTone = lev && lev.me.playoffs > 0.002 ? 'pos' : lev && lev.me.playoffs < -0.002 ? 'neg' : undefined
@@ -425,7 +407,7 @@ const TradeCard = ({
           <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
             <div className="flex min-w-0 flex-[1_1_8rem] items-center gap-2 text-13.5 font-medium text-ff-text">
               <span className="truncate">{team?.name}</span>
-              {gradeMoved && <InsightMark label={gradeMoved === 'up' ? 'odds up' : 'odds down'} title={`Your grades ${gradeMoved === 'up' ? 'raised' : 'lowered'} this team's odds`} className="max-sm:[&>span]:sr-only" />}
+              {gradeMoved && <GradeMoved way={gradeMoved} className="max-sm:[&>span]:sr-only" />}
             </div>
             <div className="flex shrink-0 items-center gap-1.5">
               {tag && <Badge tone="accent">{tag}</Badge>}
@@ -435,12 +417,7 @@ const TradeCard = ({
             </div>
           </div>
           <div className="mt-0.5 truncate font-mono text-10.5 text-ff-muted">
-            {season && (
-              <span className="text-ff-text2">
-                {season.wins}-{season.losses}
-                {season.ties ? `-${season.ties}` : ''}
-              </span>
-            )}
+            {season && <span className="text-ff-text2">{recordText(season)}</span>}
             {mood && mood.urgency !== 0 && (
               <span className={mood.streak > 0 ? 'text-ff-pos' : 'text-ff-neg'} title={mood.text ?? undefined}>
                 {', '}
@@ -469,7 +446,7 @@ const TradeCard = ({
               </span>
               <div className="min-w-0 flex-1 leading-tight">
                 <div className="num text-13.5 font-medium text-ff-text">${read.faab} FAAB</div>
-                <div className="truncate font-mono text-10.5 text-ff-muted">evens it; you have ${models.faab.remaining[analysis.myRosterId ?? -1] ?? 0}</div>
+                <div className="truncate font-mono text-10.5 text-ff-muted">evens it; you have ${models.faab.remaining[me] ?? 0}</div>
               </div>
             </div>
           )}
@@ -520,7 +497,7 @@ const TradeCard = ({
         </div>
       </div>
 
-      {(shown.length > 0 || slotKind) && (
+      {shown.length > 0 && (
         <div className="flex flex-wrap items-center gap-1 px-3 py-2">
           {shown.map((r, i) => (
             // A reason wraps rather than cut off: the long ones ("would never happen: …") are the ones that matter.
@@ -536,24 +513,12 @@ const TradeCard = ({
               {signals.length > 3 && <span className="max-sm:hidden">+{signals.length - 3} more</span>}
             </span>
           )}
-          {slotKind === 'reason' && playoff ? (
-            <span ref={slot} className="inline-flex">
-              <Chip tone={playoff.tone}>
-                {playoff.tone === 'pos' ? '+ ' : '− '}
-                {playoff.text}
-              </Chip>
-            </span>
-          ) : slotKind ? (
-            <span ref={slot} aria-hidden className={cx('inline-flex', slotKind === 'held' && 'invisible')}>
-              <Chip className="ff-breathe border-transparent! text-transparent!">+ their playoff odds +0.0%</Chip>
-            </span>
-          ) : null}
         </div>
       )}
 
       {open && (
           <div className="space-y-2.5 border-t border-ff-line px-3 py-2.5 text-11.5 text-ff-muted">
-            <div className="ff-tcard-figs grid grid-cols-2 gap-3">
+            <div className="ff-tcard-figs grid grid-cols-[auto_auto] gap-3">
               <Figure label="They gain" value={fmtSigned(idea.theirGain, 2)} unit="/wk" title="Points a week added to their best lineup" />
               <Figure
                 label="Your ask"
@@ -562,7 +527,7 @@ const TradeCard = ({
                 title="Trade value you get minus what you send, as managers see it. Positive means you’re asking for more."
               />
               {read.perceivedAsk != null && (
-                <Figure label="To experts" value={fmtSigned(-read.perceivedAsk, 1)} unit="/wk" title="What they come out with by expert rankings. Negative looks like they overpay." />
+                <Figure label="They get, to experts" value={fmtSigned(-read.perceivedAsk, 1)} unit="/wk" title="What they come out with by expert rankings. Negative looks like they overpay." />
               )}
               {lev && <Figure label="Their playoffs" value={`${pt(lev.partner.playoffs)}%`} title="Change in their playoff odds" />}
             </div>
@@ -587,23 +552,19 @@ const TradeCard = ({
       <GradeBar idea={idea} base={base} nm={nm} posOf={(id) => players[id]?.pos} />
 
       {/* On a narrow card the actions fill the row, and Open in builder wraps to its own (ff-tcard-foot). */}
-      {onBuild && (
-        <footer className="ff-tcard-foot mt-auto flex flex-wrap items-center justify-end gap-2 border-t border-ff-line px-3 py-2">
-          {asDeal && <ShareTradeButton deal={asDeal} label={`Share this trade with ${team?.name ?? 'them'}`} />}
-          {asDeal && <CompareToggle deal={asDeal} className="ff-tcard-fill" />}
-          <Button variant="soft" className="ff-tcard-fill" onClick={() => onBuild(idea)} title="Change this deal in the builder">
-            <BuildIcon size={13} />
-            Open in builder
-          </Button>
-        </footer>
-      )}
+      <footer className="ff-tcard-foot mt-auto flex flex-wrap items-center justify-end gap-2 border-t border-ff-line px-3 py-2">
+        <ShareTradeButton deal={asDeal} label={`Share this trade with ${team?.name ?? 'them'}`} />
+        <CompareToggle deal={asDeal} className="ff-tcard-fill" />
+        <Button variant="soft" className="ff-tcard-fill" onClick={() => onBuild(idea)} title="Change this deal in the builder">
+          <BuildIcon size={13} />
+          Open in builder
+        </Button>
+      </footer>
     </article>
   )
 }
 
 /** How much each suggested trade shows on the Trades page, saved with your other display settings. */
-import type { TradeView } from '@/engine/tradeView'
-export type { TradeView }
 export const TRADE_VIEWS: { key: TradeView; label: string; sub: string; Icon: typeof RowsIcon }[] = [
   { key: 'summary', label: 'Summary', sub: 'One line per deal: team, players, net, odds', Icon: RowsIcon },
   { key: 'players', label: 'Players', sub: 'Players each way, the verdict, your grade', Icon: CardIcon },
@@ -654,7 +615,7 @@ export const TradeRow = ({ versions, data, analysis, tag, gradeMoved, onBuild }:
             {tag}
           </Badge>
         )}
-        {gradeMoved && <InsightMark label={gradeMoved === 'up' ? 'odds up' : 'odds down'} title={`Your grades ${gradeMoved === 'up' ? 'raised' : 'lowered'} this team's odds`} className="[&>span]:sr-only" />}
+        {gradeMoved && <GradeMoved way={gradeMoved} className="[&>span]:sr-only" />}
       </span>
       <span className="min-w-0 truncate text-12 text-ff-text2">
         {send}

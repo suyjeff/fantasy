@@ -1,9 +1,9 @@
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { sharingOn } from '@/data/sharedGrades'
-import { MONKE } from './brand'
 import { DIAGRAMS } from './TourDiagrams'
 import { TOUR, type TourStep } from './tourSteps'
 import { cx, shortcutLabel } from '@/shared/ds'
+import { lockScroll } from '@/shared/ds/scrollLock'
 
 export { TOUR, type TourStep }
 
@@ -28,11 +28,9 @@ const Tour = ({ step, setStep, onClose, phone, playoffs }: { step: number; setSt
   useEffect(() => {
     back.current = document.activeElement
     next.current?.focus({ preventScroll: true })
-    const html = document.documentElement
-    const overflow = html.style.overflow
-    html.style.overflow = 'hidden'
+    const unlock = lockScroll()
     return () => {
-      html.style.overflow = overflow
+      unlock()
       ;(back.current as HTMLElement | null)?.focus?.({ preventScroll: true })
     }
   }, [])

@@ -1,13 +1,13 @@
 // A playoff round's recap as a picture to share, drawn on a canvas in the reveal's look (src/features/share/shareCards): the
 // dot grid, corner ticks, the gold rule, then each result and who is left with their title odds.
 
-import { isUpset, type BGame, type Bracket } from '@/engine/bracket'
+import { isUpset, resultOf, type BGame } from '@/engine/bracket'
 import type { TeamInfo } from '@/engine/analysis'
-import { save } from '@/features/share/RevealShare'
+import { save } from '@/features/share/shareKit'
 import { MONO, SANS, crown, fit, loadImage, readPalette, rgb, toBlob } from '@/features/share/shareCards'
 import { fmt, odds } from '@/shared/ds'
 
-export type RecapInput = {
+type RecapInput = {
   league: string
   season: string
   round: string
@@ -17,13 +17,12 @@ export type RecapInput = {
   team: (t: number) => TeamInfo | undefined
   left: { t: number; p: number }[]
   champion: number | null
-  bracket: Bracket
 }
 
 const W = 1080
 const PAD = 64
 
-export const renderRecap = async (r: RecapInput): Promise<HTMLCanvasElement> => {
+const renderRecap = async (r: RecapInput): Promise<HTMLCanvasElement> => {
   const p = readPalette()
   const rows = r.games.length
   const leftRows = r.champion == null ? Math.min(6, r.left.length) : 0
@@ -86,24 +85,20 @@ export const renderRecap = async (r: RecapInput): Promise<HTMLCanvasElement> => 
   ctx.restore()
 
   const card = (g: BGame, y: number) => {
-    const w = g.winner!
-    const pw = w === g.a.team ? g.pa : g.pb
-    const pl = w === g.a.team ? g.pb : g.pa
-    const sw = w === g.a.team ? g.a.seed : g.b.seed
-    const sl = w === g.a.team ? g.b.seed : g.a.seed
+    const { won, lost } = resultOf(g)
     const mine = g.a.team === r.me || g.b.team === r.me
     ctx.fillStyle = rgb(p.panel)
     ctx.fillRect(PAD, y, W - PAD * 2, 168)
     ctx.strokeStyle = mine ? rgb(p.accent) : rgb(p.line2)
     ctx.lineWidth = 2
     ctx.strokeRect(PAD + 1, y + 1, W - PAD * 2 - 2, 166)
-    const line = (team: number, seed: number | null, pts: number | null, won: boolean, yy: number) => {
+    const line = ({ team, seed, pts }: typeof lost, won: boolean, yy: number) => {
       ctx.globalAlpha = won ? 1 : 0.55
       ctx.textAlign = 'right'
       ctx.fillStyle = rgb(p.muted)
       ctx.font = `400 24px ${MONO}`
       ctx.fillText(seed != null ? String(seed) : '', PAD + 56, yy)
-      const img = imgs.get(team)
+      const img = imgs.get(team!)
       if (img) {
         ctx.save()
         ctx.beginPath()
@@ -120,17 +115,17 @@ export const renderRecap = async (r: RecapInput): Promise<HTMLCanvasElement> => 
       ctx.textAlign = 'left'
       ctx.fillStyle = team === r.me ? rgb(p.accent) : rgb(won ? p.text : p.text2)
       ctx.font = `${won ? 600 : 500} 36px ${SANS}`
-      ctx.fillText(fit(ctx, r.team(team)?.name ?? '?', W - PAD * 2 - 330), PAD + 136, yy)
+      ctx.fillText(fit(ctx, r.team(team!)?.name ?? '?', W - PAD * 2 - 330), PAD + 136, yy)
       ctx.textAlign = 'right'
       ctx.fillStyle = rgb(won ? p.text : p.muted)
       ctx.font = `${won ? 500 : 400} 38px ${MONO}`
       ctx.fillText(fmt(pts), W - PAD - 28, yy)
       ctx.globalAlpha = 1
     }
-    line(w, sw, pw, true, y + 44)
+    line(won, true, y + 44)
     ctx.fillStyle = rgb(p.line)
     ctx.fillRect(PAD + 24, y + 84, W - PAD * 2 - 48, 2)
-    line(g.loser!, sl, pl, false, y + 122)
+    line(lost, false, y + 122)
     if (isUpset(g)) {
       ctx.textAlign = 'right'
       ctx.fillStyle = rgb(p.gold)

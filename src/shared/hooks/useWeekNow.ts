@@ -24,21 +24,6 @@ export type PlayerWeek = WeekState & {
 /** A scoreboard reading that is still current (src/engine/gameTime): a feed gone quiet shows no clock or score. */
 const fresh = (c: Broadcast | undefined, now: number) => (c?.state && c.at != null && readFeed({ state: c.state, at: c.at }, now) ? c : undefined)
 
-// The week's stats when the live reads have none (a week outside the poll, another season's league): the cached load,
-// one request per league and week whichever views ask at once.
-const runs = new Map<string, Promise<WeekActuals | null>>()
-const load = (leagueId: string, season: string, week: number, scoring: Record<string, number>, settled: boolean) => {
-  const key = `${leagueId}:${season}:${week}:${settled}`
-  let run = runs.get(key)
-  if (!run) {
-    run = getWeekActuals(leagueId, season, week, scoring, settled)
-      .catch(() => null)
-      .finally(() => runs.delete(key))
-    runs.set(key, run)
-  }
-  return run
-}
-
 const n = (x?: number) => Math.round(x ?? 0)
 
 /**
@@ -99,7 +84,7 @@ export const useWeekNow = (slate: Slate, proj: Record<string, number>) => {
   useEffect(() => {
     if (week == null || fromLive) return
     let current = true
-    load(league.league_id, league.season, week, league.scoring_settings ?? {}, settled).then((x) => current && x && setLoaded(x))
+    getWeekActuals(league.league_id, league.season, week, league.scoring_settings ?? {}, settled).then((x) => current && setLoaded(x), () => {})
     return () => {
       current = false
     }

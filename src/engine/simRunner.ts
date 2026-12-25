@@ -1,20 +1,17 @@
 // Season simulations off the critical path: a full run is 4,000 seasons (about 30 ms on a laptop, four times that on a
-// slow phone) and a page can want dozens, so they run in slices with the page given a turn between them. A slice is a
-// range of the run's own seasons (SimInput.from) and slices add up exactly (addCounts).
+// slow phone) and a page can want dozens, so they run some seasons a step with the page given a turn between them.
 //
 // One queue serves the page and at most one pump is ever pending: an idle callback while only background work waits,
 // a message-port turn (no 4 ms timer clamp) once urgent work arrives, the idle callback cancelled. Urgent work goes
 // ahead of idle work, higher priority first; an aborted job is dropped at its next slice.
 
-import { addCounts, finishSim, simulateCounts, type SimCounts, type SimInput, type SimTeam } from './forecast'
+import type { SimInput } from './forecast'
+import { simSteps } from './seasonBank'
 
-/** Seasons per slice, sized from the measured cost so a slice takes about SLICE_MS. */
-const SLICE = { max: 500, min: 50 }
+/** Work per step of the queue, so an urgent task waits about this long at most. */
 const SLICE_MS = 6
 /** Work per turn before the page gets the thread back. */
 const BUDGET_MS = 12
-/** Measured cost of a season, ms (a slow phone's is several times a laptop's). */
-let perSeason = 0.1
 
 /** A unit of sliced work: `step` does about `ms` of it and says whether it is finished. */
 export type Task = {
@@ -34,7 +31,6 @@ export type Task = {
 const jobs: Task[] = []
 type Win = typeof globalThis & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number; cancelIdleCallback?: (h: number) => void }
 let pending: { kind: 'idle'; handle: number } | { kind: 'turn' } | null = null
-const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now())
 
 let port: MessagePort | null = null
 const turn = () => {
@@ -70,7 +66,7 @@ const next = () => {
 
 const pump = () => {
   pending = null
-  const t0 = now()
+  const t0 = performance.now()
   while (jobs.length) {
     const i = next()
     const job = jobs[i]
@@ -80,14 +76,14 @@ const pump = () => {
       continue
     }
     const budget = job.budget ?? BUDGET_MS
-    const t1 = now()
+    const t1 = performance.now()
     const finished = job.step(Math.max(2, Math.min(job.budget ?? SLICE_MS, budget - (t1 - t0))))
-    job.spent += now() - t1
+    job.spent += performance.now() - t1
     if (finished) {
       jobs.splice(i, 1)
       job.finish()
     }
-    if (now() - t0 + 2 >= budget) break
+    if (performance.now() - t0 + 2 >= budget) break
   }
   schedule()
 }
@@ -105,30 +101,6 @@ export const hurry = (task: Task, priority?: number) => {
   task.urgent = true
   schedule()
 }
-
-/** Simulate `input` in slices on the queue: exactly simulateSeason(input), or null if `signal` was aborted first. */
-export const runSim = (input: SimInput, opts: { urgent?: boolean; signal?: AbortSignal } = {}): Promise<Record<number, SimTeam> | null> =>
-  new Promise((resolve) => {
-    const from = input.from ?? 0
-    const end = from + input.sims
-    let at = from
-    const parts: SimCounts[] = []
-    runTask({
-      urgent: opts.urgent ?? true,
-      signal: opts.signal,
-      spent: 0,
-      drop: () => resolve(null),
-      finish: () => resolve(finishSim(addCounts(parts))),
-      step: (ms) => {
-        const n = Math.min(Math.max(SLICE.min, Math.min(SLICE.max, Math.floor(ms / perSeason))), end - at)
-        const t1 = now()
-        if (n > 0) parts.push(simulateCounts({ ...input, from: at, sims: n }))
-        if (n >= SLICE.min) perSeason = 0.7 * perSeason + (0.3 * (now() - t1)) / n
-        at += n
-        return at >= end
-      },
-    })
-  })
 
 /**
  * Run a generator of work on the queue, a turn taking steps until its time is up. Resolves to its return value, or
@@ -150,17 +122,20 @@ export const runSteps = <T>(
     drop: () => resolve(null),
     finish: () => resolve(value),
     step: (ms) => {
-      const t0 = now()
+      const t0 = performance.now()
       do {
         const r = gen.next()
         if (r.done) {
           value = r.value
           return true
         }
-      } while (now() - t0 < ms)
+      } while (performance.now() - t0 < ms)
       return false
     },
   }
   runTask(task)
   return { done, task }
 }
+
+/** Simulate `input` on the queue: exactly simulateSeason(input), or null if `signal` was aborted first. */
+export const runSim = (input: SimInput, opts: { urgent?: boolean; signal?: AbortSignal } = {}) => runSteps(simSteps(input), opts).done

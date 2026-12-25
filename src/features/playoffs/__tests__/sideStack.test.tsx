@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render } from '@testing-library/react'
-import React from 'react'
 import { afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { SideStack, useSlot, type StackCard } from '../SideCards'
 
@@ -43,7 +42,7 @@ describe('SideStack', () => {
   it('leaves the order alone once a card has been picked here', () => {
     const { container, getByLabelText, rerender } = render(<SideStack cards={deck('power', 'po')} first="power" />)
     // Arrowing to the next card is a pick.
-    fireEvent.keyDown(container.querySelector('.ff-stack')!, { key: 'ArrowRight' })
+    fireEvent.keyDown(container.querySelector('.ff-cards')!, { key: 'ArrowRight' })
     expect(depth(container, 'po')).toBe('0')
     fireEvent.click(getByLabelText('Show the power card'))
     expect(depth(container, 'power')).toBe('0')

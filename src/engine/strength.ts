@@ -37,7 +37,7 @@ const readsOf = (teams: Analysis['teams']) => {
   if (!m) reads.set(teams, (m = new Map()))
   return m
 }
-const keyOf = (model: ModelConfig, week: number) => `${week}:${model.benchFactor}:${model.halfLife}:${model.riskAversion}`
+const keyOf = (model: ModelConfig, week: number) => `${week}:${model.benchFactor}:${model.halfLife}`
 
 /** Strength going into `week`, worked out once per build. */
 export const strengthBefore = (data: LeagueData, analysis: Analysis, model: ModelConfig, week: number): Strength => {

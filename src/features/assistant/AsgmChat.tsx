@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { AsgmAction, AsgmMessage } from './lib'
 import { useFantasy } from '@/shared/store/fantasy'
-import { gotoTarget } from '@/shared/shell/Shell'
+import { gotoTarget } from '@/shared/shell/sections'
 import { CLOSE, Glyph, AddIcon, BuildIcon, ChevronIcon, GearIcon, HistoryIcon, OpenIcon, SendIcon, StopIcon, cx, reducedMotion, HapticSwitch } from '@/shared/ds'
 import { useTradeDock } from '@/features/trades/TradeDock'
 import { feedback } from '@/shared/lib/feedback'
@@ -101,7 +101,7 @@ const Header = ({ variant, titleId, onClose, onDock, onExpand }: { variant: Chat
             <AddIcon size={12} />
           </IconBtn>
         )}
-        <IconBtn label="Settings" title={s.settings ? 'Settings (showing): press to go back to the conversation' : 'Settings: model and key'} pressed={s.settings} onClick={() => s.setSettings(!s.settings)} data-asgm-pane="settings">
+        <IconBtn label="Settings" title={s.pane === 'settings' ? 'Settings (showing): press to go back to the conversation' : 'Settings: model and key'} pressed={s.pane === 'settings'} onClick={() => s.setPane(s.pane === 'settings' ? 'chat' : 'settings')} data-asgm-pane="settings">
           <GearIcon size={14} />
         </IconBtn>
         {onDock && <IconBtn d={variant === 'dock' ? FLOAT : DOCK} label={variant === 'dock' ? 'Float the window' : 'Dock to the right'} onClick={onDock} />}
@@ -193,7 +193,7 @@ const WorkLog = ({ m, live, fresh }: { m: Gm; live: boolean; fresh: boolean }) =
         {/* The clock, only while it works. Muted on the live wash, where it keeps 4.5:1. */}
         {live && <span className="num ms-auto shrink-0 text-ff-muted">{clock(elapsed)}</span>}
       </button>
-      <div className="asgm-fold" data-open={open}>
+      <div className={cx('ff-reveal-y', open && 'is-open')}>
         <div>
           <ol id={id} className="pb-1.5" aria-label="Steps">
             {steps.map((s) => (
@@ -306,9 +306,7 @@ const Answer = ({ text, live, index }: { text: string; live: boolean; index: Nam
   )
 }
 
-/** By error code; 'rate' (a 429, a provider's rate limit) is kept here as a string so it reads before and after the
- * brain's types carry it. */
-const ERROR_TITLE: Record<NonNullable<Gm['error']>['code'] | 'rate', string> = {
+const ERROR_TITLE: Record<NonNullable<Gm['error']>['code'], string> = {
   // A 429 from a provider or the relay: too many in a minute, or one question that took too many steps.
   rate: 'Too many requests',
   quota: 'Out of free questions today',
@@ -336,7 +334,6 @@ const ErrorNote = ({ m, onRetry }: { m: Gm; onRetry?: () => void }) => {
     )
   // The house's allowance resets at midnight UTC: said in this browser's own time.
   const reset = resetTime(s.house?.resetsAt || nextUtcMidnight())
-  const code = e.code as string
   // The provider's own words where they say what happened (a rate limit, a question that took too many steps); the
   // allowance in this browser's time where it is the house's.
   const body =
@@ -344,7 +341,7 @@ const ErrorNote = ({ m, onRetry }: { m: Gm; onRetry?: () => void }) => {
       ? `Free questions come back at ${reset}. Add your own key to keep going.`
       : e.code === 'budget'
         ? `Everyone's free questions are used up for today; they come back at ${reset}. Add your own key to keep going now.`
-        : e.message || (code === 'rate' ? 'Wait a moment, then ask again.' : 'Ask again in a minute.')
+        : e.message || (e.code === 'rate' ? 'Wait a moment, then ask again.' : 'Ask again in a minute.')
   const needKey = e.code === 'quota' || e.code === 'budget' || e.code === 'key'
   return (
     // Not an alert: the conversation's one status region (Announcer) says it once, and an answer restored from an earlier
@@ -360,7 +357,7 @@ const ErrorNote = ({ m, onRetry }: { m: Gm; onRetry?: () => void }) => {
       {(needKey || (onRetry && e.code !== 'quota' && e.code !== 'budget')) && (
         <div className="mt-2.5 flex flex-wrap gap-2">
           {needKey && (
-            <button type="button" onClick={() => s.setSettings(true)} className="asgm-press h-ctl-md border border-transparent bg-ff-text px-3 text-12.5 font-medium text-ff-panel hover:bg-ff-text/85">
+            <button type="button" onClick={() => s.setPane('settings')} className="asgm-press h-ctl-md border border-transparent bg-ff-text px-3 text-12.5 font-medium text-ff-panel hover:bg-ff-text/85">
               {e.code === 'key' ? 'Check your key' : 'Add your own key'}
             </button>
           )}
@@ -398,7 +395,7 @@ const Actions = ({ actions, skipDeals, onGoto }: { actions: AsgmAction[]; skipDe
     <div className="flex flex-wrap gap-1.5">
       {shown.map((a, i) =>
         a.kind === 'openTrade' && dock ? (
-          <button key={i} type="button" onClick={() => run(a)} {...aquaSound} className="ff-aqua ff-aqua-soft h-ctl-sm!">
+          <button key={i} type="button" onClick={() => run(a)} {...aquaSound} className="ff-aqua ff-aqua-soft h-ctl-sm">
             <BuildIcon size={12} />
             {a.label}
           </button>

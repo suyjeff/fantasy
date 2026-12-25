@@ -16,7 +16,7 @@ export type AsgmLeague = {
   memo: Map<string, unknown>
 }
 
-export type AsgmLeagueInput = LeagueData | { data: LeagueData; analysis?: Analysis | null; models?: Models | null }
+type AsgmLeagueInput = LeagueData | { data: LeagueData; analysis?: Analysis | null; models?: Models | null }
 
 const isData = (x: AsgmLeagueInput): x is LeagueData => 'league' in x && 'rosters' in x && !('data' in x)
 

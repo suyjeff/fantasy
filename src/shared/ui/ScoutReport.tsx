@@ -58,15 +58,9 @@ const GroupHead = ({ tone, children }: { tone: 'pos' | 'neg'; children: React.Re
 
 /**
  * Why a team is good or bad: the few facts that explain most of it, each
- * sized in points per week against an average team where it can be. A page that already scouted the team passes
- * the result in; one that did not leaves it to the report.
+ * sized in points per week against an average team where it can be.
  */
-const ScoutReport = ({ rosterId, mine, scout }: { rosterId: number; mine?: boolean; scout?: Scouting }) =>
-  scout ? <Report s={scout} mine={mine} /> : <ScoutOwn rosterId={rosterId} mine={mine} />
-
-const ScoutOwn = ({ rosterId, mine }: { rosterId: number; mine?: boolean }) => <Report s={useScout(rosterId)} mine={mine} />
-
-const Report = ({ s, mine }: { s: Scouting; mine?: boolean }) => {
+const ScoutReport = ({ scout: s, mine }: { scout: Scouting; mine?: boolean }) => {
   if (!s.strengths.length && !s.weaknesses.length) return null
   return (
     <Panel title={mine ? 'Strengths and weaknesses' : 'Scouting report'} pad={false}>
@@ -77,7 +71,7 @@ const Report = ({ s, mine }: { s: Scouting; mine?: boolean }) => {
           </Callout>
         </div>
       )}
-      <div className="grid grid-cols-1 sm:grid-cols-2 sm:divide-x sm:divide-ff-line">
+      <div className="grid grid-cols-1 sm:grid-cols-2 sm:rule-x sm:rule-ff-line">
         <div>
           <GroupHead tone="pos">Helping</GroupHead>
           {s.strengths.length ? (

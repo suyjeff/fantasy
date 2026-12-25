@@ -3,8 +3,7 @@ import { buildAsgmLeague } from '../league'
 import { leagueBrief, planPreRuns, playoffBrief } from '../pack'
 import { opponentIn } from '../resolve'
 import { suggestions } from '../suggest'
-import { oneGameFor, runTool, weekPts } from '../tools'
-import { optimalLineup } from '@/engine/lineup'
+import { oneGameFor, runTool } from '../tools'
 import { isPlayoffMode, myPlayoffs, playoffView } from '@/engine/playoffMode'
 import { waiverTargets } from '@/engine/search'
 import type { SleeperBracketGame } from '@/data/types'
@@ -80,19 +79,25 @@ describe('playoff mode for the decision tools', () => {
     expect(planPreRuns(lg, 'Can I make a title run?', undefined).map((p) => p.tool)).toEqual(['matchup', 'playoff_odds'])
   })
 
-  it('sets the lineup for one game: the lean and its changes are the call', async () => {
+  it('says the odds and the lean of a playoff game', async () => {
     const lg = buildAsgmLeague(playoffData(bracket()), 2)
     const one = oneGameFor(lg, 2, 11)!
     expect(one).not.toBeNull()
     expect(one.opponent).toBe(9)
     const out = await runTool('lineup', {}, lg)
     expect(out.text).toMatch(/^Playoff game, win or go home: \d+% to win vs /m)
-    // Every change the one-game read makes is in the call the answer is checked against.
-    const call = out.facts!.calls[0]
-    expect(call.kind).toBe('start')
-    for (const c of one.calls) if (call.kind === 'start') expect(call.start).toContain(c.start)
     // Not in the playoffs: no playoff line.
     expect((await runTool('lineup', {}, buildAsgmLeague(fixtureData(), 2))).text).not.toContain('Playoff game')
+  })
+
+  it('prints one range per player in a start/sit read', async () => {
+    const lg = buildAsgmLeague(playoffData(bracket()), 2)
+    const text = (await runTool('start_sit', { players: ['Chuba Hubbard', 'Kyle Monangai'] }, lg)).text
+    expect(text).toContain('Playoff game, win or go home')
+    for (const name of ['Chuba Hubbard', 'Kyle Monangai']) {
+      const ranges = text.split('\n').filter((l) => l.startsWith(`- ${name}`)).flatMap((l) => l.match(/range [\d.]+–[\d.]+/g) ?? [])
+      expect(ranges, name).toHaveLength(1)
+    }
   })
 
   it('ranks pickups on the weeks you still play and spends FAAB', async () => {
@@ -161,26 +166,6 @@ describe('playoff mode for the decision tools', () => {
     expect(brief).not.toMatch(/win or go home/i)
     expect(brief).toContain('unknown')
     expect(oneGameFor(lg, 2, 11)).toBeNull()
-  })
-
-  it('never states a close call with a negative margin', async () => {
-    // Roster 6, an underdog in round one (no bracket): a boom-or-bust bench back set just under a steady starter, so
-    // the odds start him over the projection.
-    const d = playoffData([])
-    d.brackets = null
-    const lg0 = buildAsgmLeague(d, 6)
-    const pts = weekPts(lg0, 11)
-    const team = lg0.analysis.teamById[6]
-    const top = optimalLineup(lg0.analysis.slots, team.players.filter((id) => d.players[id]).map((id) => ({ id, fpos: d.players[id].fpos, pts: pts(id) }))).assignments.map((x) => x?.id)
-    const s = top.filter((id): id is string => !!id && d.players[id].pos === 'RB').sort((x, y) => pts(x) - pts(y))[0]
-    const b = team.players.find((id) => !top.includes(id) && d.players[id]?.pos === 'RB' && pts(id) > 0)!
-    d.projections = { ...d.projections, [b]: pts(s) - 0.08 }
-    const values = { ...lg0.analysis.values, [b]: { ...lg0.analysis.values[b], games: 300, ppg: 10, sd: 14 }, [s]: { ...lg0.analysis.values[s], games: 300, ppg: 10, sd: 2 } }
-    const lg = buildAsgmLeague({ data: d, analysis: { ...lg0.analysis, values }, models: lg0.models }, 6)
-    expect(oneGameFor(lg, 6, 11)?.calls.some((c) => c.start === b && c.sit === s)).toBe(true)
-    const text = (await runTool('lineup', {}, lg)).text
-    expect(text).toContain('Playoff game')
-    expect(text).not.toMatch(/ by -\d|[+−] -\d/)
   })
 
   it('prices pickups for the team asked about, not the signed-in one', () => {

@@ -1,4 +1,5 @@
-import React, { useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
+import { slotName } from '@/engine/lineup'
 import type { Analysis } from '@/engine/analysis'
 import type { LeagueData } from '@/data/useLeagueData'
 import { ProjectionChart } from '@/shared/ui/charts'
@@ -14,7 +15,6 @@ import {
   Num,
   PageHeader,
   Panel,
-  Segmented,
   Stat,
   StatGrid,
   Swap,
@@ -29,9 +29,11 @@ import {
   pct,
   Footnote,
   ChevronIcon,
+  recordText,
 } from '@/shared/ds'
-import RosterTable, { type Basis } from '@/shared/ui/RosterTable'
+import RosterTable, { BasisSwitch, type Basis } from '@/shared/ui/RosterTable'
 import { MineTag } from '@/shared/ui/AvailabilityChip'
+import { mean } from '@/shared/lib/num'
 
 // Phones get a page per section, so the team's summary (figures, scout) is a page of its own there.
 // Wide screens show it above the tabs, and a link to the phone-only page lands on the roster.
@@ -71,7 +73,6 @@ const TeamPage = ({ data, analysis, rosterId, page, onPage, onTeam }: Omit<Teams
   // The league's averages, so each figure reads as above or below.
   const league = useMemo(() => {
     const all = analysis.teams.map((t) => seasonById[t.rosterId]).filter((x) => x && x.games > 0)
-    const mean = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0)
     return { ppg: mean(all.map((x) => x.ppg)), eff: mean(all.map((x) => x.efficiency)), lineup: mean(analysis.teams.map((t) => needs[t.rosterId]?.lineup ?? 0).filter((x) => x > 0)) }
   }, [analysis.teams, seasonById, needs])
 
@@ -97,7 +98,7 @@ const TeamPage = ({ data, analysis, rosterId, page, onPage, onTeam }: Omit<Teams
           buttonClassName="block"
           value={String(rosterId)}
           onChange={(v) => onTeam(Number(v))}
-          options={order.map((t) => ({ value: String(t.rosterId), label: t.name, text: t.name, sub: `#${powerById[t.rosterId]?.rank ?? '–'} · ${seasonById[t.rosterId]?.wins ?? 0}-${seasonById[t.rosterId]?.losses ?? 0}` }))}
+          options={order.map((t) => ({ value: String(t.rosterId), label: t.name, text: t.name, sub: `#${powerById[t.rosterId]?.rank ?? '–'} · ${recordText(seasonById[t.rosterId])}` }))}
           menuClassName="inset-e-0! inset-s-auto! w-60"
           renderButton={(cur, open) => (
             <span className="flex h-[calc(var(--ff-ctl-sm)-2px)] w-full items-center gap-1.5 px-2 text-start text-12 text-ff-text hover:bg-ff-raised md:w-[190px]">
@@ -127,7 +128,6 @@ const TeamPage = ({ data, analysis, rosterId, page, onPage, onTeam }: Omit<Teams
         }
         actions={stacked ? undefined : switcher}
         tabs={
-          <>
             <Tabs<Inner>
               requested={page}
               value={tab}
@@ -140,7 +140,6 @@ const TeamPage = ({ data, analysis, rosterId, page, onPage, onTeam }: Omit<Teams
                 { key: 'slots', label: 'Lineup slots' },
               ]}
             />
-          </>
         }
       />
       <div className="ff-page-body ff-stack">
@@ -155,7 +154,7 @@ const TeamPage = ({ data, analysis, rosterId, page, onPage, onTeam }: Omit<Teams
             flag={{ text: `power ${fmt(power.score, 0)}`, tone: power.score >= 55 ? 'pos' : power.score <= 45 ? 'neg' : 'muted' }}
             hint="Power: the chance to beat an avg team in a week; 50 is avg."
           />
-          <Stat label="Record" value={`${season.wins}-${season.losses}${season.ties ? `-${season.ties}` : ''}`} sub={`all-play ${fmt(season.allPlayWins, 0)}-${fmt(season.allPlayLosses, 0)}`} hint="All-play: the record against every team, every week." />
+          <Stat label="Record" value={recordText(season)} sub={`all-play ${fmt(season.allPlayWins, 0)}-${fmt(season.allPlayLosses, 0)}`} hint="All-play: the record against every team, every week." />
           <Stat
             label="Points per game"
             value={fmt(season.ppg)}
@@ -180,7 +179,7 @@ const TeamPage = ({ data, analysis, rosterId, page, onPage, onTeam }: Omit<Teams
         </StatGrid>
 
         {/* Your own moves to make are on My team; this page is your team as the league sees it. */}
-        <ScoutReport rosterId={rosterId} scout={scout} mine={rosterId === myRosterId} />
+        <ScoutReport scout={scout} mine={rosterId === myRosterId} />
           </>
         )}
 
@@ -188,17 +187,7 @@ const TeamPage = ({ data, analysis, rosterId, page, onPage, onTeam }: Omit<Teams
           <Panel
             title="Roster"
             pad={false}
-            actions={
-              <Segmented
-                size="sm"
-                value={basis}
-                onChange={setBasis}
-                options={[
-                  { key: 'ahead', label: 'Ahead', title: 'Rest of season' },
-                  { key: 'todate', label: 'To date', title: 'Season to date' },
-                ]}
-              />
-            }
+            actions={<BasisSwitch value={basis} onChange={setBasis} />}
           >
             <Swap k={basis}>
               <RosterTable data={data} analysis={analysis} rosterId={rosterId} basis={basis} marked={scouted} />
@@ -213,7 +202,7 @@ const TeamPage = ({ data, analysis, rosterId, page, onPage, onTeam }: Omit<Teams
                 <ProjectionChart weeks={chartWeeks} actual={chartWeeks.map((w) => scored[w] ?? null)} projected={chartWeeks.map((w) => expected[w] ?? ahead[w] ?? null)} />
                 <div className="mt-1.5 px-1">
                   <Footnote label="How projected is figured">
-                    Projected is the best lineup on pre-game projections, times how well this manager sets lineups. A bye or empty slot left in shows as a miss. Dashed weeks are ahead.
+                    Projected is the best lineup on pre-game projections, less what this manager usually leaves on the bench. A bye or empty slot left in shows as a miss. Dashed weeks are ahead.
                   </Footnote>
                 </div>
               </div>
@@ -267,7 +256,7 @@ const TeamPage = ({ data, analysis, rosterId, page, onPage, onTeam }: Omit<Teams
               rows={needs[rosterId]?.slots ?? []}
               rowKey={(s) => s.index}
               columns={[
-                { key: 'slot', label: 'Slot', render: (s) => <span className="font-mono text-11 text-ff-text2">{s.slot.replace('SUPER_FLEX', 'SF')}</span> },
+                { key: 'slot', label: 'Slot', render: (s) => <span className="font-mono text-11 text-ff-text2">{slotName(s.slot)}</span> },
                 { key: 'who', label: 'Starter', sticky: true, render: (s) => (s.starter ? <PlayerName player={players[s.starter]} id={s.starter} size={22} /> : <FreeAgentPick eligible={s.eligible} week={data.horizon[0]?.week} />) },
                 { key: 'pts', label: 'Pts/wk', align: 'right', render: (s) => <span className="text-ff-text">{fmt(s.pts)}</span> },
                 { key: 'lg', label: 'League', align: 'right', render: (s) => fmt(s.leagueAvg) },

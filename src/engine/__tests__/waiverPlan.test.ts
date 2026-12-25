@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { PlayerMap } from '@/data/types'
-import { planWaivers } from '../waivers'
+import { dropFor, planWaivers } from '../waivers'
 
 const p = (id: string, pos: string, team: string, extra: Partial<PlayerMap[string]> = {}) => ({ id, name: id, pos, fpos: [pos], team, status: null, injury: null, age: null, exp: null, ...extra })
 const players: PlayerMap = {
@@ -72,8 +72,8 @@ describe('planWaivers', () => {
   })
   it('handcuffs the backup behind each back you start, never one who is out', () => {
     expect(plan.handcuffs).toEqual([
-      { id: 'cuff', starter: 'myRb', value: 0 },
-      { id: 'cuff3', starter: 'myRb2', value: 0 },
+      { id: 'cuff', starter: 'myRb' },
+      { id: 'cuff3', starter: 'myRb2' },
     ])
   })
   it('stashes value left on the wire that no other group took, nudged by trend', () => {
@@ -83,11 +83,18 @@ describe('planWaivers', () => {
     for (const id of ['rbC', 'rbD', 'wrA', 'faK']) expect(ids).not.toContain(id)
   })
   it('never stashes a player who would start for you, though the upgrade limits left him out', () => {
-    // Room for one upgrade only: the receiver who would start misses the cut, and is no bench bet either.
-    const tight = planWaivers({ ...base, limits: { upgrades: 1 } })
-    expect(tight.upgrades.map((u) => u.id)).toEqual(['rbA'])
+    // A position gets two upgrades with two alternatives each: a seventh back who would start is left out, but is no
+    // bench bet either.
+    const more = ['rbE', 'rbF', 'rbG'].map((id) => p(id, 'RB', 'QQQ'))
+    const tight = planWaivers({
+      ...base,
+      players: { ...players, ...Object.fromEntries(more.map((x) => [x.id, x])) },
+      targets: [...base.targets, ...more.map(({ id }) => ({ id, add: 0.5, slot: 'FLEX' }))],
+      value: { ...base.value, rbG: 2 },
+    })
+    expect(tight.upgrades.flatMap((u) => [u.id, ...u.alts.map((a) => a.id)])).toEqual(['rbA', 'rbC', 'rbD', 'rbB', 'rbE', 'rbF', 'wrA'])
     const ids = tight.stashes.map((s) => s.id)
-    expect(ids).not.toContain('wrA')
+    expect(ids).not.toContain('rbG')
     // One who would not start (under the bar) still can be.
     expect(ids).toContain('faQb')
   })
@@ -96,11 +103,33 @@ describe('planWaivers', () => {
     expect(new Set(drops).size).toBe(drops.length)
   })
   it('in the playoffs, insures a starter who may sit first, before the limit cuts', () => {
-    const playoff = { weeks: [15, 16], weekPtsBy: {}, play: { myRb2: 0.5 } }
-    // Room for one handcuff: the one behind the back who may sit, though the other back is listed first.
-    const one = planWaivers({ ...base, playoff, limits: { handcuffs: 1 } })
-    expect(one.handcuffs).toEqual([{ id: 'cuff3', starter: 'myRb2', value: 0, risk: true }])
+    // Seven backs with a free backup each, one more than there is room for: the one who may sit is listed last.
+    const teams = ['T1', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7']
+    const backs = Object.fromEntries(teams.flatMap((t) => [p(`rb${t}`, 'RB', t, { depth: 1 }), p(`cuff${t}`, 'RB', t, { depth: 2 })]).map((x) => [x.id, x]))
+    const mine = teams.map((t) => `rb${t}`)
+    const one = planWaivers({
+      ...base,
+      players: backs,
+      rosteredBy: Object.fromEntries(mine.map((id) => [id, 1])),
+      myPlayers: mine,
+      myStarters: mine,
+      perWeek: Object.fromEntries(teams.flatMap((t, i) => [[`rb${t}`, 20 - i], [`cuff${t}`, 3]])),
+      value: { cuffT6: 1 },
+      playoff: { weeks: [15, 16], weekPtsBy: {}, play: { rbT7: 0.5 } },
+    })
+    expect(one.handcuffs.map((h) => h.id)).toEqual(['cuffT7', 'cuffT1', 'cuffT2', 'cuffT3', 'cuffT4', 'cuffT5'])
+    expect(one.handcuffs[0]).toEqual({ id: 'cuffT7', starter: 'rbT7', risk: true })
     // The backup left out is free for the other lists again.
-    expect(planWaivers({ ...base, playoff }).handcuffs.map((h) => h.id)).toEqual(['cuff3', 'cuff'])
+    expect(one.stashes.map((s) => s.id)).toEqual(['cuffT6'])
+  })
+})
+
+describe('who an add costs', () => {
+  const from = { players, myPlayers: mine, perWeek: { bench2: 3 }, drops: ['myK', 'bench1', 'bench2'] }
+  it('is your own kicker or defense at the spot, else the next on the drop list, never one already cut', () => {
+    expect(dropFor('DEF', new Set(), from)).toBe('myDef')
+    expect(dropFor('RB', new Set(['myK']), from)).toBe('bench1')
+    expect(dropFor('K', new Set(['myK']), from)).toBe('bench1')
+    expect(dropFor('RB', new Set(from.drops), from)).toBeNull()
   })
 })

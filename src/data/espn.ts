@@ -25,28 +25,27 @@ import type {
   SleeperUser,
   TrimmedPlayer,
 } from './types'
+import { round } from '@/shared/lib/num'
 
-export const ESPN_API = 'https://lm-api-reads.fantasy.espn.com/apis/v3/games/ffl'
+const ESPN_API = 'https://lm-api-reads.fantasy.espn.com/apis/v3/games/ffl'
 
 const MINUTE = 60_000
 const HOUR = 60 * MINUTE
 
 /** ESPN league ids are short numbers and Sleeper's are 18 digits; the prefix keeps per-league storage apart anyway. */
-export const espnLeagueKey = (id: string | number) => `espn:${id}`
+const espnLeagueKey = (id: string | number) => `espn:${id}`
 /** One synthetic user per ESPN team: the app finds "your" team by user id. */
 export const espnUserId = (teamId: number) => `espn-team:${teamId}`
 
 // ---------- Errors ----------
 
-export type EspnErrorKind = 'not-found' | 'private' | 'blocked' | 'http'
+type EspnErrorKind = 'not-found' | 'private' | 'blocked' | 'http'
 
 export class EspnError extends Error {
   kind: EspnErrorKind
-  status: number
-  constructor(kind: EspnErrorKind, status: number, message: string) {
+  constructor(kind: EspnErrorKind, message: string) {
     super(message)
     this.kind = kind
-    this.status = status
   }
 }
 
@@ -62,21 +61,20 @@ const espnFetch = async (url: string, leagueId: string, season: string): Promise
     // A CORS refusal, a network filter and a dropped connection all look the same from here.
     throw new EspnError(
       'blocked',
-      0,
       `Couldn't read league ${leagueId} from ESPN. Most often that means it's private (only public leagues work); otherwise ESPN or your network blocked the request.`,
     )
   }
-  if (res.status === 401 || res.status === 403) throw new EspnError('private', res.status, `ESPN league ${leagueId} is private. ${ESPN_PRIVATE_HELP}`)
+  if (res.status === 401 || res.status === 403) throw new EspnError('private', `ESPN league ${leagueId} is private. ${ESPN_PRIVATE_HELP}`)
   if (res.status === 404)
-    throw new EspnError('not-found', 404, `No ESPN league ${leagueId} for ${season}. Check the number after leagueId= in the address bar on fantasy.espn.com.`)
-  if (!res.ok) throw new EspnError('http', res.status, `ESPN isn't answering right now (${res.status}). Try again in a minute.`)
+    throw new EspnError('not-found', `No ESPN league ${leagueId} for ${season}. Check the number after leagueId= in the address bar on fantasy.espn.com.`)
+  if (!res.ok) throw new EspnError('http', `ESPN isn't answering right now (${res.status}). Try again in a minute.`)
   // A private league can also answer 200 with ESPN's login page.
   if (!/json/i.test(res.headers.get('content-type') ?? 'application/json'))
-    throw new EspnError('private', res.status, `ESPN league ${leagueId} is private. ${ESPN_PRIVATE_HELP}`)
+    throw new EspnError('private', `ESPN league ${leagueId} is private. ${ESPN_PRIVATE_HELP}`)
   try {
     return await res.json()
   } catch {
-    throw new EspnError('private', res.status, `ESPN sent a page instead of league data; league ${leagueId} is probably private. ${ESPN_PRIVATE_HELP}`)
+    throw new EspnError('private', `ESPN sent a page instead of league data; league ${leagueId} is probably private. ${ESPN_PRIVATE_HELP}`)
   }
 }
 
@@ -95,7 +93,7 @@ type RawPlayer = {
 type RawEntry = {
   playerId: number
   lineupSlotId: number
-  playerPoolEntry?: { id?: number; appliedStatTotal?: number; player?: RawPlayer } | null
+  playerPoolEntry?: { appliedStatTotal?: number; player?: RawPlayer } | null
 }
 type RawSide = {
   teamId: number
@@ -119,7 +117,7 @@ type RawTeam = {
   transactionCounter?: { acquisitionBudgetSpent?: number } | null
 }
 type RawMember = { id: string; displayName?: string; firstName?: string; lastName?: string }
-export type EspnScoringItem = { statId: number; points: number; pointsOverrides?: Record<string, number> | null; isReverseItem?: boolean }
+type EspnScoringItem = { statId: number; points: number; pointsOverrides?: Record<string, number> | null }
 type RawTx = {
   id?: string
   type?: string
@@ -166,14 +164,13 @@ export type EspnRawLeague = {
 // ---------- Trimmed shapes (what is cached) ----------
 
 /** One rostered player as ESPN has him: enough to find him in Sleeper's list, and his points that week when known. */
-export type EspnEntry = { pid: number; slot: number; name: string; pos: number; team: number; pts: number | null }
+type EspnEntry = { pid: number; slot: number; name: string; pos: number; team: number; pts: number | null }
 type EspnSide = { teamId: number; total: number; byWeek: Record<string, number>; entries: EspnEntry[] | null }
 type EspnGame = { period: number; home: EspnSide | null; away: EspnSide | null }
 type EspnTx = { id: string; type: string; status: string; week: number; at: number; bid: number | null; items: { pid: number; type: string; from: number; to: number }[] }
-export type EspnTeam = {
+type EspnTeam = {
   id: number
   name: string
-  abbrev: string
   logo: string | null
   owner: string
   ownerId: string | null
@@ -279,7 +276,6 @@ export const trimEspnLeague = (raw: EspnRawLeague): EspnLeague => {
       return {
         id: t.id,
         name: teamName(t),
-        abbrev: t.abbrev ?? '',
         logo: t.logo || null,
         owner: memberName(ownerId ? members.get(ownerId) : undefined),
         ownerId,
@@ -342,7 +338,8 @@ export const getEspnLeague = (leagueId: string, season: string, scope?: CacheSco
 /** One week's lineups with each player's points, plus that week's moves. A finished week never changes. */
 export const getEspnWeek = (leagueId: string, season: string, week: number, isPast: boolean, scope?: CacheScope | null) =>
   cached(
-    `espn:week:${leagueId}:${season}:${week}`,
+    // A finished week has its own key: a copy fetched mid-game never stands in for the result.
+    `espn:week:${leagueId}:${season}:${week}${isPast ? ':final' : ''}`,
     isPast ? 24 * HOUR : 5 * MINUTE,
     async () =>
       trimEspnWeek(
@@ -357,7 +354,7 @@ export const getEspnWeek = (leagueId: string, season: string, week: number, isPa
     scope,
   )
 
-export type NflSeasons = { current: string; previous: string | null }
+type NflSeasons = { current: string; previous: string | null }
 
 /** The season an ESPN league is looked up in: Sleeper's NFL calendar, or this year if that is down. */
 export const nflSeasons = async (state?: SleeperState | null): Promise<NflSeasons> => {
@@ -391,7 +388,7 @@ export const findEspnLeague = async (
 }
 
 /** ESPN player id → name, position and pro team, for players a payload names by id alone. */
-export type EspnNames = Record<number, { name: string; pos: number; team: number }>
+type EspnNames = Record<number, { name: string; pos: number; team: number }>
 
 /**
  * ESPN's list of every player, reduced to names. Only fetched when a move or
@@ -601,7 +598,7 @@ const PER_YARDS: Record<number, [string, number]> = {
  * sets a flag at each threshold passed, so a 400-yard game carries both. The
  * higher Sleeper key therefore scores the difference.
  */
-const BONUS: [number, number | null, string, string | null][] = [
+const BONUS: [number, number, string, string][] = [
   [17, 18, 'bonus_pass_yd_300', 'bonus_pass_yd_400'],
   [37, 38, 'bonus_rush_yd_100', 'bonus_rush_yd_200'],
   [56, 57, 'bonus_rec_yd_100', 'bonus_rec_yd_200'],
@@ -627,8 +624,6 @@ const STAT_LABEL: Record<number, string> = {
   74: '50+ yard FG',
 }
 const statLabel = (id: number) => STAT_LABEL[id] ?? `stat ${id}`
-
-const round4 = (x: number) => Math.round(x * 10000) / 10000
 
 export const espnScoring = (items: EspnScoringItem[]): { scoring: Record<string, number>; unmapped: number[]; notes: string[] } => {
   const byId = new Map<number, EspnScoringItem>()
@@ -657,18 +652,18 @@ export const espnScoring = (items: EspnScoringItem[]): { scoring: Record<string,
     if (!it) continue
     used.add(id)
     const [k, per] = PER_YARDS[id]
-    scoring[k] = round4((scoring[k] ?? 0) + it.points / per)
+    scoring[k] = round((scoring[k] ?? 0) + it.points / per, 4)
   }
   for (const [lo, hi, kLo, kHi] of BONUS) {
     const a = byId.get(lo)
-    const b = hi != null ? byId.get(hi) : undefined
+    const b = byId.get(hi)
     if (a) {
       used.add(lo)
       scoring[kLo] = a.points
     }
-    if (b && kHi) {
-      used.add(hi!)
-      scoring[kHi] = round4(b.points - (a?.points ?? 0))
+    if (b) {
+      used.add(hi)
+      scoring[kHi] = round(b.points - (a?.points ?? 0), 4)
     }
   }
   // Position overrides: only the reception bonus has a Sleeper key; anything else is reported.
@@ -676,7 +671,7 @@ export const espnScoring = (items: EspnScoringItem[]): { scoring: Record<string,
     const over = it.pointsOverrides ?? {}
     for (const slot of Object.keys(over)) {
       if (over[slot] === it.points) continue
-      if (it.statId === 53 && REC_BONUS[slot]) scoring[REC_BONUS[slot]] = round4(over[slot] - it.points)
+      if (it.statId === 53 && REC_BONUS[slot]) scoring[REC_BONUS[slot]] = round(over[slot] - it.points, 4)
       else notes.push(`ESPN stat ${it.statId} scores ${over[slot]} for slot ${slot} rather than ${it.points}; it is scored ${it.points} for everyone here.`)
     }
   }
@@ -687,7 +682,7 @@ export const espnScoring = (items: EspnScoringItem[]): { scoring: Record<string,
 // ---------- Player ids ----------
 
 /** ESPN pro team id → the abbreviation Sleeper uses (Sleeper's team-defense ids are these too). */
-export const ESPN_PRO_TEAM: Record<number, string> = {
+const ESPN_PRO_TEAM: Record<number, string> = {
   1: 'ATL',
   2: 'BUF',
   3: 'CHI',
@@ -738,7 +733,7 @@ const ESPN_POS: Record<number, string[]> = {
 }
 const DST = 16
 
-export type EspnIndex = { byEspn: Map<string, string>; byName: Map<string, TrimmedPlayer[]>; players: PlayerMap }
+type EspnIndex = { byEspn: Map<string, string>; byName: Map<string, TrimmedPlayer[]>; players: PlayerMap }
 
 export const buildEspnIndex = (players: PlayerMap): EspnIndex => {
   const byEspn = new Map<string, string>()
@@ -783,7 +778,7 @@ export const matchEspnPlayer = (ix: EspnIndex, e: Pick<EspnEntry, 'pid' | 'name'
 
 // ---------- The league in Sleeper's shapes ----------
 
-export type EspnConverted = {
+type EspnConverted = {
   league: SleeperLeague
   users: SleeperUser[]
   rosters: SleeperRoster[]

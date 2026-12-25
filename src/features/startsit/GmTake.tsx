@@ -1,17 +1,14 @@
-import React, { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { AsgmContext } from '@/features/assistant/lib/types'
 import { feedback } from '@/shared/lib/feedback'
 import { Button, HeadsetIcon, TextButton, cx } from '@/shared/ds'
 import { AsgmBadge, AsgmName } from '@/features/assistant/AsgmButtons'
 import { loadEngine, useAsgmControl, useAsgmMaybe } from '@/features/assistant/AsgmProvider'
 
-// Assistant GM's short read on the comparison, in place. It is asked for, not run on every change: each answer
-// spends one of the day's free questions, and a comparison changes with every pick. The engine loads on demand
-// (loadEngine); `?asgm=mock` answers from the mock, as everywhere else. Answers are kept for the visit by question,
-// so coming back to a comparison shows its read again without asking twice.
+// Assistant GM's short read on the comparison. It is asked for, not run on every change: each answer spends one of the
+// day's free questions. Answers are kept for the visit by question.
 
-type Take = { text: string; at: number }
-const taken = new Map<string, Take>()
+const taken = new Map<string, string>()
 
 /** At most three sentences, as plain prose: the model is asked for two or three, and lists or bold read as noise here. */
 export const terse = (raw: string, max = 3) => {
@@ -32,14 +29,14 @@ export const terse = (raw: string, max = 3) => {
 /** `kept`: an answer from earlier in the visit, shown whole (it fades in); one just streamed is already on screen. */
 type State = { status: 'idle' } | { status: 'running'; step: string | null; text: string } | { status: 'done'; text: string; kept?: boolean } | { status: 'error'; message: string }
 
-export const GmTake = ({ question, context, cacheKey, disabled }: { question: string; context: AsgmContext; cacheKey: string; disabled?: boolean }) => {
+export const GmTake = ({ question, context, cacheKey }: { question: string; context: AsgmContext; cacheKey: string }) => {
   const asgm = useAsgmMaybe()
   const control = useAsgmControl()
   const provider = asgm?.provider ?? 'house'
   const key = `${provider}|${cacheKey}`
   const [state, setState] = useState<State>(() => {
     const hit = taken.get(key)
-    return hit ? { status: 'done', text: hit.text } : { status: 'idle' }
+    return hit != null ? { status: 'done', text: hit } : { status: 'idle' }
   })
   const first = useRef(true)
   const run = useRef<AbortController | null>(null)
@@ -50,7 +47,7 @@ export const GmTake = ({ question, context, cacheKey, disabled }: { question: st
     run.current = null
     const hit = taken.get(key)
     // Not on the first draw: the page arrives with it, nothing to fade.
-    setState(hit ? { status: 'done', text: hit.text, kept: !first.current } : { status: 'idle' })
+    setState(hit != null ? { status: 'done', text: hit, kept: !first.current } : { status: 'idle' })
     first.current = false
   }, [key])
   useEffect(() => () => run.current?.abort(), [])
@@ -80,7 +77,7 @@ export const GmTake = ({ question, context, cacheKey, disabled }: { question: st
               }
             } else if (e.type === 'done') {
               const short = terse(text)
-              taken.set(key, { text: short, at: Date.now() })
+              taken.set(key, short)
               setState({ status: 'done', text: short })
               feedback.ready({ late: true })
             }
@@ -110,7 +107,7 @@ export const GmTake = ({ question, context, cacheKey, disabled }: { question: st
         {state.status === 'idle' && (
           <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
             <p className="min-w-0 flex-1 text-12.5 leading-[1.45] text-ff-text2">A short read on this call, from the same numbers.</p>
-            <Button variant="aqua-soft" size="sm" onClick={ask} disabled={disabled}>
+            <Button variant="aqua-soft" size="sm" onClick={ask}>
               <HeadsetIcon size={12} />
               Ask GM
             </Button>
@@ -130,7 +127,7 @@ export const GmTake = ({ question, context, cacheKey, disabled }: { question: st
         )}
         {state.status === 'done' && (
           <div className={cx(state.kept && 'ff-fade-in')}>
-            <p className={cx('text-13 leading-normal text-ff-text')}>{state.text || 'No read came back. Ask again.'}</p>
+            <p className="text-13 leading-normal text-ff-text">{state.text || 'No read came back. Ask again.'}</p>
             <TextButton onClick={more} className="mt-2 font-mono text-10.5">
               Follow up in Assistant GM
             </TextButton>

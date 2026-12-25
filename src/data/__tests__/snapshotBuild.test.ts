@@ -3,7 +3,8 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { build, PLAYERS_EVERY, plan, REVERIFY_AFTER, REVERIFY_PER_RUN, type Manifest } from '../../../scripts/snapshot/build.mts'
+import type { SnapManifest } from '../snapshots'
+import { build, PLAYERS_EVERY, plan, REVERIFY_AFTER, REVERIFY_PER_RUN } from '../../../scripts/snapshot/build.mts'
 import { TRIM_VERSION, trimPlayers, trimProjectionLines, trimSeasonGames, trimWeekStats } from '../sleeperTrim'
 
 // scripts/snapshot/build.mts against a mocked Sleeper and a mocked deployed site: what it snapshots, how it checks it,
@@ -37,7 +38,7 @@ const sleeperBody = (path: string): Response => {
 }
 /** A deployed site holding `entries` (Sleeper path → body, fetchedAt, final). */
 const deploy = (entries: Record<string, { file: string; body: unknown; fetchedAt: number; final: boolean; trim: string }>) => {
-  const files: Manifest['files'] = {}
+  const files: SnapManifest['files'] = {}
   for (const [path, e] of Object.entries(entries)) {
     const body = JSON.stringify(e.body)
     deployed.set(e.file, body)

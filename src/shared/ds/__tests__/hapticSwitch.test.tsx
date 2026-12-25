@@ -1,28 +1,24 @@
 // @vitest-environment jsdom
 import { act, cleanup, render } from '@testing-library/react'
 import React, { useState } from 'react'
-import { WebHaptics } from 'web-haptics'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { HapticSwitch, Segmented } from '..'
-import { haptic, resetHaptics } from '@/shared/lib/haptics'
+import { haptic } from '@/shared/lib/haptics'
 
 // The switch an iPhone needs under the finger: when a control carries one, and how a tap on it becomes one tap on the
 // control. jsdom has no Vibration API, so this is the iPhone's path unless a test gives it one.
 
 let coarse = true
-const setVibrate = (on: boolean) => ((WebHaptics as unknown as { isSupported: boolean }).isSupported = on)
+const setVibrate = (on: boolean) => Object.defineProperty(navigator, 'vibrate', { configurable: true, value: on ? () => true : undefined })
+window.matchMedia = ((q: string) => ({ get matches() { return q === '(pointer: coarse)' && coarse }, media: q, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia
 
 beforeEach(() => {
   vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} })
   coarse = true
-  window.matchMedia = ((q: string) => ({ matches: q === '(pointer: coarse)' && coarse, media: q, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia
-  resetHaptics()
+  haptic.setEnabled(true)
   setVibrate(false)
 })
-afterEach(() => {
-  cleanup()
-  setVibrate(false)
-})
+afterEach(cleanup)
 
 const sw = (root: ParentNode = document) => root.querySelector<HTMLInputElement>('input.ff-haptic-switch')
 
@@ -44,12 +40,10 @@ describe('when a control carries a switch', () => {
 
   it('not on a fine pointer, nor where the Vibration API is (Android)', () => {
     coarse = false
-    resetHaptics()
     const a = render(<button type="button">Go<HapticSwitch /></button>)
     expect(sw(a.container)).toBeNull()
     a.unmount()
     coarse = true
-    resetHaptics()
     setVibrate(true)
     const b = render(<button type="button">Go<HapticSwitch /></button>)
     expect(sw(b.container)).toBeNull()

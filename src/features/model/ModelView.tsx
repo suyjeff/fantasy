@@ -1,16 +1,15 @@
-import React, { useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { analyze, withWeights, type Analysis } from '@/engine/analysis'
-import { AVAILABILITY_PRIOR_GAMES, BASE_AVAILABILITY, HEALTHY_DECAY, NEXT_MAN_SHARE, SKILL_POSITIONS, STATUS_PLAY, TRANSFER, playProbability } from '@/engine/context'
+import { BASE_AVAILABILITY, SKILL_POSITIONS } from '@/engine/context'
 import { starterDemand } from '@/engine/lineup'
 import { DEFAULT_POWER_WEIGHTS, RESULTS_PRIOR_GAMES, type PowerWeights } from '@/engine/power'
 import { clearFantasyCache } from '@/data/sleeper'
-import { DEFAULT_TRADE_CONFIG, DEFAULT_WAIVER_DEPTH, SUGGESTED_TRADE_CONFIG, type TradeConfig } from '@/engine/trades'
 import type { LeagueData } from '@/data/useLeagueData'
 import { DEFAULT_MODEL, type ModelConfig } from '@/engine/war'
-import { HBars, Histogram, Legend, MiniLines } from '@/shared/ui/charts'
+import { Histogram, Legend } from '@/shared/ui/charts'
 import PlayerName from '@/shared/ui/PlayerName'
 import { useFantasy } from '@/shared/store/fantasy'
-import { MONKE } from '@/shared/shell/Shell'
+import { MONKE } from '@/shared/shell/brand'
 import {
   Avatar,
   Badge,
@@ -19,7 +18,6 @@ import {
   Num,
   PageHeader,
   Panel,
-  Sentences,
   Stat,
   StatGrid,
   Table,
@@ -36,7 +34,7 @@ import {
   Footnote,
 } from '@/shared/ds'
 import { sharingOn } from '@/data/sharedGrades'
-import { BacktestTab, BehaviorTab, ForecastTab, OverviewTab, SystemTab } from './ModelSystem'
+import { BehaviorTab, ForecastTab, OverviewTab, SystemTab } from './ModelSystem'
 import { COMPONENTS } from '@/features/power/PowerView'
 import { YOU } from '@/shared/lib/labels'
 
@@ -46,25 +44,21 @@ const LABEL: Record<Sub, string> = {
   overview: 'Overview',
   system: 'Wiring',
   forecast: 'Forecast',
-  backtest: 'Backtest',
   behavior: 'Behaviour',
   data: 'Data',
   value: 'Player value',
   power: 'Composite',
   availability: 'Availability',
-  engine: 'Trade engine',
 }
 /** Each tab in one line: what it is for, and what, if anything, you can change there (`you`) or do (`how`). */
 const INTRO: Partial<Record<Sub, { what: string; you: string | null; how?: string }>> = {
-  system: { what: 'Every input and model, and what feeds what.', how: 'Hover a box to trace it; click to open it.', you: null },
+  system: { what: 'The inputs, the models, and what feeds what.', how: 'Hover a box to trace it; click to open it.', you: null },
   forecast: { what: 'The team ratings and simulated seasons behind playoff odds and Power Rank.', you: null },
-  backtest: { what: 'Each model graded on games it had not seen. Lower Brier is better; a coin flip scores 0.250.', you: null },
   behavior: { what: 'How each manager trades, read from the league’s transactions. Feeds the yes-odds on trade cards.', you: null },
-  data: { what: 'What was loaded, from where, and when.', you: null },
-  value: { what: 'What a player is worth: points per week over the starter you could replace him with.', you: 'the three sliders. They move values, trades and rankings everywhere.' },
+  data: { what: 'What was loaded, and from where.', you: null },
+  value: { what: 'What a player is worth: points per week over the starter you could replace him with.', you: 'replacement depth (moves values, trades and the forecast) and recency half-life (moves “Now” and roster strength).' },
   power: { what: 'How the Composite ranking weighs each signal.', you: 'the weights. They only change the Composite view on Power Rank.' },
   availability: { what: 'How injuries and absences are priced, and where the lost points go.', you: null },
-  engine: { what: 'How trades are searched and scored.', you: null },
 }
 
 const fill = (slot: string) => `rgb(var(--ff-${slot}))`
@@ -72,10 +66,7 @@ const near = (a: number, b: number, eps: number) => Math.abs(a - b) <= eps
 
 // ---------- Console pieces ----------
 
-/**
- * One tunable. The track carries a tick at the default so you can see how far
- * you have pushed it; the readout turns accent when it is off default.
- */
+/** One tunable, with a tick at its default. */
 const Param = ({
   label,
   value,
@@ -89,12 +80,7 @@ const Param = ({
   className,
   onRelease = false,
 }: {
-  /** The setting's key in the model config; it names the control for its caller only. */
-  name: string
-  /**
-   * Apply on release rather than on every step: a drag shows its value as it goes and sets it once let go (each arrow
-   * key still sets it at once). For settings that redo the whole forecast, the season simulation included.
-   */
+  /** Set on release, not on every step (arrow keys still set at once): for settings that redo the season simulation. */
   onRelease?: boolean
   label: string
   value: number
@@ -107,9 +93,8 @@ const Param = ({
   hint?: ReactNode
   className?: string
 }) => {
-  // The value under the thumb while a drag is held, set when it is let go. Let go is the input's change event, or
-  // the pointer lifting, cancelled or focus leaving (a drag that ends where it began fires no change): each settles
-  // the draft, and sets the value only if it moved. A new value from outside (reset, Reset all) drops any draft.
+  // The value under the thumb while a drag is held. It settles on the input's change event, or on the pointer lifting,
+  // cancelled or focus leaving, since a drag that ends where it began fires no change. A new value from outside drops it.
   const [draft, setDraft] = useState<number | null>(null)
   const [was, setWas] = useState(value)
   if (was !== value) {
@@ -194,19 +179,6 @@ const Param = ({
   )
 }
 
-/** A read-only parameter sheet: key, value, what it does. */
-const Spec = ({ rows, stacked }: { rows: { k: string; v: ReactNode; note?: ReactNode }[]; stacked?: boolean }) => (
-  <div className="divide-y divide-ff-line">
-    {rows.map((r) => (
-      <div key={r.k} className={cx('grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 px-3 py-1.5', !stacked && 'sm:grid-cols-[150px_56px_minmax(0,1fr)]')}>
-        <code className="truncate font-mono text-11.5 text-ff-text2">{r.k}</code>
-        <span className="num text-end text-12.5 text-ff-text">{r.v}</span>
-        {r.note && <span className={cx('col-span-2 text-11.5 leading-snug text-ff-muted', !stacked && 'sm:col-span-1')}>{r.note}</span>}
-      </div>
-    ))}
-  </div>
-)
-
 const Code = ({ children }: { children: string }) => (
   <pre className="ff-scroll ff-scroll-x rounded-xs border border-ff-line bg-ff-sunken px-3 py-2.5 font-mono text-11.5 leading-relaxed text-ff-text2">{children}</pre>
 )
@@ -260,10 +232,8 @@ const ModelView = ({ mode, data, analysis, sub, onSub, model, setModel, weights,
   // A link to any tab, on whichever page holds it.
   const open = (s: string) => (subs.includes(s as Sub) ? onSub(s) : go(TUNING.includes(s as Sub) ? 'model' : 'monke', s))
 
-  // The same league run at the defaults, so every readout can show what your settings moved.
-  // Weights alone only re-rank, so that case skips the full re-analysis.
-  // From the model as the page has settled on it (src/App defers it), so the defaults' analysis runs in the same
-  // deferred render as the page's own, never in the slider's release.
+  // The same league at the defaults, so every readout can show what your settings moved. Read off the settled model, so
+  // it runs in the page's deferred render, never in the slider's release.
   const settled = useDeferredValue(model)
   const modelChanged = diffList(settled, weights).some((k) => !k.startsWith('w.'))
   // The defaults' analysis depends on the league alone: worked out once, not again for every step of a slider.
@@ -318,12 +288,10 @@ const ModelView = ({ mode, data, analysis, sub, onSub, model, setModel, weights,
               {k === 'overview' && <OverviewTab open={open} />}
               {k === 'system' && <SystemTab onSub={open} />}
               {k === 'forecast' && <ForecastTab />}
-              {k === 'backtest' && <BacktestTab />}
               {k === 'behavior' && <BehaviorTab />}
               {k === 'value' && <ValueTab data={data} analysis={analysis} baseline={baseline} model={model} setModel={setModel} />}
               {k === 'power' && <PowerTab analysis={analysis} baseline={baseline} weights={weights} setWeights={setWeights} />}
               {k === 'availability' && <AvailabilityTab data={data} analysis={analysis} />}
-              {k === 'engine' && <EngineTab data={data} analysis={analysis} baseline={baseline} />}
               {k === 'data' && <DataTab data={data} analysis={analysis} reload={reload} />}
             </TabSection>
           )
@@ -354,6 +322,7 @@ const ValueTab = ({ data, analysis, baseline, model, setModel }: { data: LeagueD
     toDateBase: avgLevel(baseline, pos),
     ahead: analysis.horizonReplacement[pos] ?? 0,
     aheadBase: baseline.horizonReplacement[pos] ?? 0,
+    starter: analysis.horizonStarter[pos] ?? 0,
   }))
 
   const withGames = Object.values(analysis.values).filter((v) => v.games > 0)
@@ -386,7 +355,6 @@ const ValueTab = ({ data, analysis, baseline, model, setModel }: { data: LeagueD
   const params = (
     <Panel title="Parameters" pad={false}>
       <Param
-        name="benchFactor"
         onRelease
         label="Replacement depth"
         value={model.benchFactor}
@@ -403,7 +371,6 @@ const ValueTab = ({ data, analysis, baseline, model, setModel }: { data: LeagueD
         }
       />
       <Param
-        name="halfLife"
         onRelease
         label="Recency half-life"
         value={model.halfLife}
@@ -414,23 +381,6 @@ const ValueTab = ({ data, analysis, baseline, model, setModel }: { data: LeagueD
         format={(v) => (v === 0 ? 'off' : `${v} wk`)}
         onChange={(v) => setModel({ ...model, halfLife: v })}
         hint="How fast old weeks fade in “Now” WAR and roster strength. A week this old counts half."
-      />
-      <Param
-        name="riskAversion"
-        onRelease
-        label="Risk aversion"
-        value={model.riskAversion}
-        def={DEFAULT_MODEL.riskAversion}
-        min={0}
-        max={1}
-        step={0.05}
-        format={(v) => v.toFixed(2)}
-        onChange={(v) => setModel({ ...model, riskAversion: v })}
-        hint={
-          <>
-            <N>PPG − λ·σ</N>. Raise it to favour floors over ceilings.
-          </>
-        }
       />
     </Panel>
   )
@@ -474,6 +424,7 @@ Value  = perActive − repl_horizon(pos)`}</Code>
           ...(!isDefault ? [{ key: 'tdd', label: 'Δ', align: 'right' as const, render: (r: (typeof levelRows)[number]) => <Num value={r.toDate - r.toDateBase} signed /> }] : []),
           { key: 'ah', label: 'Ahead', align: 'right', title: 'Replacement points per active week over the pricing horizon', render: (r) => <span className="text-ff-text">{fmt(r.ahead)}</span> },
           ...(!isDefault ? [{ key: 'ahd', label: 'Δ', align: 'right' as const, render: (r: (typeof levelRows)[number]) => <Num value={r.ahead - r.aheadBase} signed /> }] : []),
+          { key: 'st', label: 'Avg starter', align: 'right', title: 'Average starter’s points per active week over the pricing horizon', render: (r) => fmt(r.starter) },
         ]}
       />
     </Panel>
@@ -558,7 +509,6 @@ const POWER_HINT: Record<keyof PowerWeights, string> = {
 }
 
 const PowerTab = ({ analysis, baseline, weights, setWeights }: { analysis: Analysis; baseline: Analysis; weights: PowerWeights; setWeights: (w: PowerWeights) => void }) => {
-  const phone = usePhone()
   const sum = COMPONENTS.reduce((a, c) => a + Math.max(0, weights[c.key]), 0) || 1
   const shares = COMPONENTS.map((c) => ({ ...c, share: Math.max(0, weights[c.key]) / sum }))
   const changed = analysis !== baseline
@@ -629,7 +579,6 @@ power  = 100 · Φ(margin / (σ√2))`}</Code>
           {COMPONENTS.map((c) => (
             <Param
               key={c.key}
-              name={`w.${c.key}`}
               label={c.label}
               value={weights[c.key]}
               def={DEFAULT_POWER_WEIGHTS[c.key]}
@@ -657,17 +606,9 @@ power  = 100 · Φ(margin / (σ√2))`}</Code>
 // ---------- Availability ----------
 
 const AvailabilityTab = ({ data, analysis }: { data: LeagueData; analysis: Analysis }) => {
-  const phone = usePhone()
   const players = data.players
   const rostered = Object.keys(analysis.rosteredBy).filter((id) => SKILL_POSITIONS.includes(players[id]?.pos as (typeof SKILL_POSITIONS)[number]))
   const rates = rostered.map((id) => data.availability[id]?.rate).filter((r): r is number => r != null)
-  const weeksAhead = Array.from({ length: 10 }, (_, i) => i + 1)
-  const curves = [
-    { label: 'Iron man 0.95', rate: 0.95, slot: 's1' },
-    { label: `Prior ${BASE_AVAILABILITY}`, rate: BASE_AVAILABILITY, slot: 's2' },
-    { label: 'Dinged 0.75', rate: 0.75, slot: 's3' },
-    { label: 'Fragile 0.60', rate: 0.6, slot: 's4' },
-  ]
   const adjusted = useMemo(
     () =>
       rostered
@@ -680,96 +621,6 @@ const AvailabilityTab = ({ data, analysis }: { data: LeagueData; analysis: Analy
   const totalGained = adjusted.reduce((a, r) => a + r.c.gained, 0)
   const owner = (id: string) => (analysis.rosteredBy[id] === analysis.myRosterId ? <span className="text-ff-accent">{YOU}</span> : analysis.teamById[analysis.rosteredBy[id]]?.name)
 
-  const pricing = (
-    <>
-      <div className="ff-grid-gap grid grid-cols-1 lg:grid-cols-2">
-        <Panel title="P(play) for a healthy player, by weeks ahead">
-          <MiniLines
-            xs={weeksAhead}
-            series={curves.map((c) => ({ label: c.label, slot: c.slot, values: weeksAhead.map((w) => playProbability(c.rate, w)) }))}
-            yMin={0.5}
-            yMax={1}
-            yFormat={(v) => pct(v)}
-            xLabel={(x) => `+${x}`}
-          />
-          <div className="mt-2">
-            <Code>{`P(play, t) = r + (1 − r) · ${HEALTHY_DECAY}^t`}</Code>
-          </div>
-        </Panel>
-        <Panel title="Long-run availability, rostered" actions={<span className="num">n={rates.length}</span>}>
-          <Histogram values={rates} bins={20} marker={BASE_AVAILABILITY} markerLabel="prior" format={(v) => pct(v)} />
-          <div className="mt-2">
-            <Code>{`r = (played + ${AVAILABILITY_PRIOR_GAMES}·${BASE_AVAILABILITY}) / (games + ${AVAILABILITY_PRIOR_GAMES})`}</Code>
-          </div>
-        </Panel>
-      </div>
-
-      <div className="ff-grid-gap grid grid-cols-1 lg:grid-cols-3">
-        <Panel title="Constants" pad={false}>
-          <Spec
-            stacked
-            rows={[
-              { k: 'BASE_AVAILABILITY', v: BASE_AVAILABILITY, note: 'Games suited up, skill players 2024–25.' },
-              { k: 'AVAILABILITY_PRIOR', v: `${AVAILABILITY_PRIOR_GAMES} g`, note: 'Year-to-year r = 0.42 → 17·(1−r)/r.' },
-              { k: 'HEALTHY_DECAY', v: HEALTHY_DECAY, note: 'Next game near-certain; risk climbs after.' },
-              { k: 'NEXT_MAN_SHARE', v: NEXT_MAN_SHARE, note: 'Of moved points, share to the direct backup.' },
-            ]}
-          />
-        </Panel>
-        <Panel title="Designation vs projection → P(play)">
-          <HBars rows={Object.entries(STATUS_PLAY).map(([k, v]) => ({ key: k, label: k, value: v }))} format={(v) => pct(v)} max={1} />
-          <p className="mt-2 text-11.5 text-ff-muted">Only applies when Sleeper projects a player its own report rules out.</p>
-        </Panel>
-        <Panel title="Points that move to teammates">
-          <HBars rows={Object.entries(TRANSFER).map(([k, v]) => ({ key: k, label: k, value: v }))} format={(v) => pct(v)} max={1} slot="s2" />
-          <p className="mt-2 text-11.5 text-ff-muted">Measured on 2026 weeks where Sleeper zeroed a starter, then brought him back.</p>
-        </Panel>
-      </div>
-    </>
-  )
-  const adjustments = (
-    <Panel title="Largest adjustments on rosters" pad={false} actions={<span className="num">{adjusted.length} players</span>}>
-      <Table
-        rows={adjusted}
-        rowKey={(r) => r.id}
-        maxHeight={420}
-        defaultSort="net"
-        columns={[
-          { key: 'p', label: 'Player', sticky: true, sort: (r) => players[r.id]?.name ?? '', render: (r) => <PlayerName player={players[r.id]} id={r.id} size={22} sub={owner(r.id)} /> },
-          { key: 'raw', label: 'Base', align: 'right', title: 'Before injury and role adjustments', sort: (r) => r.c.raw, render: (r) => fmt(r.c.raw) },
-          { key: 'adj', label: 'Exp', align: 'right', sort: (r) => r.c.adjusted, render: (r) => <span className="text-ff-text">{fmt(r.c.adjusted)}</span> },
-          {
-            key: 'lost',
-            label: 'Risk',
-            align: 'right',
-            hideBelow: 'sm',
-            sort: (r) => r.c.lost,
-            render: (r) => (r.c.lost > 0.05 ? <span className="text-ff-neg">−{fmt(r.c.lost, 2)}</span> : <span className="text-ff-muted">·</span>),
-          },
-          {
-            key: 'gain',
-            label: 'Inherits',
-            align: 'right',
-            hideBelow: 'sm',
-            sort: (r) => r.c.gained,
-            render: (r) => (r.c.gained > 0.05 ? <span className="text-ff-pos">+{fmt(r.c.gained, 2)}</span> : <span className="text-ff-muted">·</span>),
-          },
-          { key: 'net', label: 'Net', align: 'right', sort: (r) => Math.abs(r.c.adjusted - r.c.raw), render: (r) => <Num value={r.c.adjusted - r.c.raw} signed digits={2} /> },
-          { key: 'play', label: 'Plays', align: 'right', sort: (r) => r.c.play, render: (r) => <span className={r.c.play < 0.8 ? 'text-ff-neg' : ''}>{pct(r.c.play)}</span> },
-          {
-            key: 'hist',
-            label: 'History',
-            align: 'right',
-            hideBelow: 'md',
-            title: 'Games played of team games in the seasons counted, and the shrunk rate',
-            sort: (r) => r.c.availability?.rate ?? 1,
-            render: (r) => (r.c.availability ? `${r.c.availability.played}/${r.c.availability.games} · ${pct(r.c.availability.rate)}` : '–'),
-          },
-        ]}
-      />
-    </Panel>
-  )
-
   return (
     <div className="ff-stack">
       <StatGrid>
@@ -779,187 +630,46 @@ const AvailabilityTab = ({ data, analysis }: { data: LeagueData; analysis: Analy
         <Stat label="Pts/wk reassigned" value={fmt(totalGained)} hint="Points a week handed to the next men up." />
       </StatGrid>
 
-      {phone ? (
-        <>
-          {adjustments}
-          <Disclosure summary="How availability is priced" className="ff-stack">
-            {pricing}
-          </Disclosure>
-        </>
-      ) : (
-        <>
-          {pricing}
-          {adjustments}
-        </>
-      )}
-    </div>
-  )
-}
-
-// ---------- Trade engine ----------
-
-const CONFIG_NOTES: Record<keyof TradeConfig, string> = {
-  maxGive: 'Most players you send in one deal.',
-  maxGet: 'Most players you take back.',
-  maxPlayers: 'Both sides together.',
-  getPerTeam: 'Their players seeding the search, by what each adds to you.',
-  beamWidth: 'Partial deals kept per partner at each growth step.',
-  minMyGain: 'Pts/wk the deal must add to your optimal lineup.',
-  minTheirGain: 'Pts/wk it must add to theirs. Default; the Limits sliders on Trades override it.',
-  maxValueAsk: 'Trade value you may ask for beyond what you send. Default; the Limits sliders on Trades override it.',
-  maxValueGive: 'Trade value you may send beyond what you get back, before a deal is dropped as a giveaway.',
-  minReturn: 'Share of the bigger side’s trade value the smaller side must come back with: no star for nothing.',
-  minWeeksBetter: 'Weeks a deal must help your lineup, once three or more are priced: a one-week gain is a bye patch.',
-  scoredPerTeam: 'Shortlist per partner that gets exact week-by-week scoring.',
-  perPartner: 'Most suggestions from one roster.',
-  limit: 'Suggestions returned.',
-}
-
-const EngineTab = ({ data, analysis, baseline }: { data: LeagueData; analysis: Analysis; baseline: Analysis }) => {
-  const phone = usePhone()
-  const positions = Object.keys(analysis.horizonStarter).filter((p) => analysis.horizonReplacement[p] != null)
-  const rows = positions.map((pos) => ({ pos, repl: analysis.horizonReplacement[pos] ?? 0, starter: analysis.horizonStarter[pos] ?? 0, base: baseline.horizonReplacement[pos] ?? 0 }))
-  const maxStarter = Math.max(1, ...rows.map((r) => r.starter))
-  const playoff = new Set(data.playoffWeeks)
-  const totalWeight = data.horizon.reduce((a, w) => a + (w.weight ?? 1), 0) || 1
-  // Past the regular season every mode plans the playoff weeks left (src/data/useLeagueData planWeeks).
-  const modeLabel = data.horizon[0] && data.playoffWeeks.includes(data.horizon[0].week) && data.horizonSource === 'projections' ? 'Playoff weeks left' : data.horizonMode === 'next6' ? 'Next 6 weeks' : data.horizonMode === 'regular' ? 'Rest of regular season' : 'Rest of season + playoffs'
-
-  const posPricing = (
-    <Panel title="Position pricing over the horizon" pad={false}>
-      <Table
-        rows={rows}
-        rowKey={(r) => r.pos}
-        dense
-        columns={[
-          { key: 'pos', label: 'Pos', render: (r) => <span className="font-mono text-11.5 text-ff-text">{r.pos}</span> },
-          { key: 'repl', label: 'Waiver floor', align: 'right', title: 'Replacement level per active week: what an empty slot is filled with', render: (r) => fmt(r.repl) },
-          ...(analysis !== baseline ? [{ key: 'd', label: 'Δ', align: 'right' as const, render: (r: (typeof rows)[number]) => <Num value={r.repl - r.base} signed /> }] : []),
-          { key: 'st', label: 'Avg starter', align: 'right', render: (r) => <span className="text-ff-text">{fmt(r.starter)}</span> },
-          {
-            key: 'gap',
-            label: 'Starter premium',
-            align: 'right',
-            title: 'Avg starter minus waiver floor: what a hole at this position costs per week',
-            render: (r) => (
-              <span className="flex items-center justify-end gap-2">
-                <span className="hidden h-2 w-20 overflow-hidden rounded-2 bg-ff-sunken sm:block">
-                  <span className="block h-full rounded-r-3 bg-ff-s1" style={{ width: `${Math.max(0, (r.starter - r.repl) / maxStarter) * 100}%` }} />
-                </span>
-                <span className="text-ff-text">{fmt(r.starter - r.repl)}</span>
-              </span>
-            ),
-          },
-        ]}
-      />
-    </Panel>
-  )
-  const config = (
-    <Panel title="Search config, as the Trades page runs it" pad={false}>
-      <Spec
-        rows={(Object.keys(DEFAULT_TRADE_CONFIG) as (keyof TradeConfig)[]).map((k) => {
-          const live = SUGGESTED_TRADE_CONFIG[k] ?? DEFAULT_TRADE_CONFIG[k]
-          return { k, v: live, note: live !== DEFAULT_TRADE_CONFIG[k] ? `${CONFIG_NOTES[k]} Library default ${DEFAULT_TRADE_CONFIG[k]}.` : CONFIG_NOTES[k] }
-        })}
-      />
-    </Panel>
-  )
-  const objective = (
-    <Panel title="Search objective">
-      <Code>{`objective = myGain
-          + 0.30 · min(theirGain, myGain)
-          − 2.50 · max(0, minTheirGain − theirGain)
-          − 0.60 · valueImbalance(get, give)
-          − 0.15 · max(0, players − 2)`}</Code>
-      <p className="mt-2 text-12 leading-relaxed text-ff-muted">
-        Ranks partial deals during the search. Finalists are scored exactly: both teams&apos; best lineups, week by week, before and after, with the side taking extra bodies cutting its
-        weakest player.
-      </p>
-    </Panel>
-  )
-  const pipeline = (
-    <Panel title="Pipeline" pad={false}>
-      <ol className="divide-y divide-ff-line">
-        {[
-          ['price', 'Each player’s trade value: the model blended with consensus rank and draft slot, convex in points, streamers cheap. Deals outside the fair band, either way, are dropped.'],
-          ['seed', `Every 1-for-1: their top ${DEFAULT_TRADE_CONFIG.getPerTeam} by what they add to you × all of yours.`],
-          ['grow', `Add one player to either side, keep the best ${DEFAULT_TRADE_CONFIG.beamWidth} per partner, only when the objective improves by > 0.05.`],
-          ['diversify', 'Keep each makeup’s best (1-for-1, consolidate, depth, swap) so one shape can’t crowd out the rest.'],
-          ['score', `Exact week-by-week scoring on ${DEFAULT_TRADE_CONFIG.scoredPerTeam} per partner.`],
-          ['trim', 'Drop any player whose removal leaves both sides at least as well off.'],
-          ['dedupe', 'Near-copies (≥ 60% overlap) fold into versions, at most 3, each better for them.'],
-        ].map(([k, v], i) => (
-          <li key={k} className="grid grid-cols-[22px_74px_minmax(0,1fr)] items-baseline gap-2 px-3 py-1.5 text-12">
-            <span className="num text-ff-muted">{i + 1}</span>
-            <code className="font-mono text-11.5 text-ff-text">{k}</code>
-            <span className="text-ff-text2">{v}</span>
-          </li>
-        ))}
-      </ol>
-    </Panel>
-  )
-
-  return (
-    <div className="ff-stack">
-      <StatGrid>
-        <Stat label="Pricing horizon" value={`${data.horizon.length} wk`} sub={modeLabel} />
-        <Stat
-          label="Playoff weight"
-          value={data.horizonMode === 'playoffs' && data.playoffWeeks.length ? `×${data.playoffWeight}` : '–'}
-          sub={data.playoffWeeks.length ? `wks ${data.playoffWeeks.join(', ')}` : 'no playoff weeks'}
+      <Panel title="Largest adjustments on rosters" pad={false} actions={<span className="num">{adjusted.length} players</span>}>
+        <Table
+          rows={adjusted}
+          rowKey={(r) => r.id}
+          maxHeight={420}
+          defaultSort="net"
+          columns={[
+            { key: 'p', label: 'Player', sticky: true, sort: (r) => players[r.id]?.name ?? '', render: (r) => <PlayerName player={players[r.id]} id={r.id} size={22} sub={owner(r.id)} /> },
+            { key: 'raw', label: 'Base', align: 'right', title: 'Before injury and role adjustments', sort: (r) => r.c.raw, render: (r) => fmt(r.c.raw) },
+            { key: 'adj', label: 'Exp', align: 'right', sort: (r) => r.c.adjusted, render: (r) => <span className="text-ff-text">{fmt(r.c.adjusted)}</span> },
+            {
+              key: 'lost',
+              label: 'Risk',
+              align: 'right',
+              hideBelow: 'sm',
+              sort: (r) => r.c.lost,
+              render: (r) => (r.c.lost > 0.05 ? <span className="text-ff-neg">−{fmt(r.c.lost, 2)}</span> : <span className="text-ff-muted">·</span>),
+            },
+            {
+              key: 'gain',
+              label: 'Inherits',
+              align: 'right',
+              hideBelow: 'sm',
+              sort: (r) => r.c.gained,
+              render: (r) => (r.c.gained > 0.05 ? <span className="text-ff-pos">+{fmt(r.c.gained, 2)}</span> : <span className="text-ff-muted">·</span>),
+            },
+            { key: 'net', label: 'Net', align: 'right', sort: (r) => Math.abs(r.c.adjusted - r.c.raw), render: (r) => <Num value={r.c.adjusted - r.c.raw} signed digits={2} /> },
+            { key: 'play', label: 'Plays', align: 'right', sort: (r) => r.c.play, render: (r) => <span className={r.c.play < 0.8 ? 'text-ff-neg' : ''}>{pct(r.c.play)}</span> },
+            {
+              key: 'hist',
+              label: 'History',
+              align: 'right',
+              hideBelow: 'md',
+              title: 'Games played of team games in the seasons counted, and the shrunk rate',
+              sort: (r) => r.c.availability?.rate ?? 1,
+              render: (r) => (r.c.availability ? `${r.c.availability.played}/${r.c.availability.games} · ${pct(r.c.availability.rate)}` : '–'),
+            },
+          ]}
         />
-        <Stat label="Roster capacity" value={analysis.capacity} hint="Players a roster holds; extra bodies force a cut." />
-        <Stat label="Waiver depth" value={DEFAULT_WAIVER_DEPTH} hint="Replacement players counted per position." />
-      </StatGrid>
-
-      <Panel title="Horizon weeks and weights" actions={<span className="font-mono text-10.5">source: {data.horizonSource}</span>}>
-        {data.horizon.length ? (
-          <div className="ff-scroll ff-scroll-x flex gap-0.5 pb-1">
-            {data.horizon.map((w) => {
-              const share = (w.weight ?? 1) / totalWeight
-              return (
-                <div key={w.week} className="flex min-w-[22px] flex-1 flex-col items-center gap-1" title={`Week ${w.week}: weight ${fmt(w.weight ?? 1, 2)} (${pct(share)} of the price)`}>
-                  <div className="flex h-16 w-full items-end rounded-3 bg-ff-sunken">
-                    <span
-                      className={cx('w-full rounded-t-4', playoff.has(w.week) ? 'bg-ff-s3' : 'bg-ff-s1')}
-                      style={{ height: `${Math.max(4, (share / Math.max(...data.horizon.map((x) => (x.weight ?? 1) / totalWeight))) * 100)}%` }}
-                    />
-                  </div>
-                  <span className="num text-10.5 text-ff-text2">{w.week}</span>
-                  <span className="num text-10 text-ff-muted">{pct(share)}</span>
-                </div>
-              )
-            })}
-          </div>
-        ) : (
-          <p className="text-12.5 text-ff-muted">No weeks left to price.</p>
-        )}
-        <div className="mt-2">
-          <Legend items={[{ label: 'Regular season', slot: 's1' }, ...(data.playoffWeeks.some((w) => data.horizon.some((h) => h.week === w)) ? [{ label: 'Fantasy playoffs', slot: 's3' }] : [])]} />
-        </div>
       </Panel>
-
-      {phone ? (
-        <>
-          {posPricing}
-          <Disclosure summary="How the search works" className="ff-stack">
-            {config}
-            {objective}
-            {pipeline}
-          </Disclosure>
-        </>
-      ) : (
-        <>
-          <div className="ff-grid-gap grid grid-cols-1 lg:grid-cols-2">
-            {posPricing}
-            {config}
-          </div>
-          <div className="ff-grid-gap grid grid-cols-1 lg:grid-cols-2">
-            {objective}
-            {pipeline}
-          </div>
-        </>
-      )}
     </div>
   )
 }
@@ -970,27 +680,27 @@ const DataTab = ({ data, analysis, reload }: { data: LeagueData; analysis: Analy
   const matchupWeeks = Object.keys(data.matchupsByWeek).length
   const espn = data.provider === 'espn'
   const scheduleGames = data.schedule ? Object.values(data.schedule.opp).reduce((a, o) => a + Object.keys(o).length, 0) / 2 : 0
-  const rows: { src: string; what: string; n: ReactNode; ttl: string }[] = [
-    { src: '/players/nfl', what: 'Player database', n: Object.keys(data.players).length, ttl: '24h' },
+  const rows: { src: string; what: string; n: ReactNode }[] = [
+    { src: '/players/nfl', what: 'Player database', n: Object.keys(data.players).length },
     // An ESPN league comes from ESPN's league API; everything else is Sleeper's either way.
     ...(espn
       ? [
-          { src: 'espn:/leagues/{id}?view=mSettings…', what: `${data.league.name} · rosters · schedule`, n: `${data.league.total_rosters} teams`, ttl: '10m' },
-          { src: 'espn:/leagues/{id}?scoringPeriodId={w}', what: 'Weekly lineups and moves', n: `${matchupWeeks} wks`, ttl: 'past 24h · live 5m' },
+          { src: 'espn:/leagues/{id}?view=mSettings…', what: `${data.league.name} · rosters · schedule`, n: `${data.league.total_rosters} teams` },
+          { src: 'espn:/leagues/{id}?scoringPeriodId={w}', what: 'Weekly lineups and moves', n: `${matchupWeeks} wks` },
         ]
       : [
-          { src: '/league/{id}', what: data.league.name, n: `${data.league.total_rosters} teams`, ttl: '30m' },
-          { src: '/league/{id}/rosters', what: 'Rosters', n: data.rosters.length, ttl: '10m' },
-          { src: '/league/{id}/matchups/{w}', what: 'Weekly matchups', n: `${matchupWeeks} wks`, ttl: 'past 24h · live 5m' },
+          { src: '/league/{id}', what: data.league.name, n: `${data.league.total_rosters} teams` },
+          { src: '/league/{id}/rosters', what: 'Rosters', n: data.rosters.length },
+          { src: '/league/{id}/matchups/{w}', what: 'Weekly matchups', n: `${matchupWeeks} wks` },
         ]),
-    { src: '/stats/nfl/regular/{s}/{w}', what: `Weekly stats (${data.valueSeason})`, n: `${data.valueWeeks.length} wks`, ttl: 'past 24h · live 10m' },
-    { src: '/projections/nfl/regular/{s}/{w}', what: 'Weekly projections', n: `${data.rawHorizon.length} wks`, ttl: '3h near · 12h far' },
-    { src: '/stats/nfl/regular/{s}', what: 'Season games played (history)', n: `${Object.keys(data.availability).length} players`, ttl: '7d' },
-    { src: '/schedule/nfl/regular/{s}', what: 'NFL schedule', n: `${Math.round(scheduleGames)} games`, ttl: '12h' },
-    { src: '/players/nfl/trending/add', what: 'Trending adds', n: data.trending.length, ttl: '1h' },
-    { src: espn ? 'espn:view=mTransactions2' : '/league/{id}/transactions/{w}', what: `Transactions${data.history ? ` (+${data.history.season})` : ''}`, n: data.transactions.length + (data.history?.transactions.length ?? 0), ttl: 'past 24h · live 10m' },
-    { src: '/lines/available?sports[]=nfl', what: `Prop lines${data.market ? ` (wk ${data.market.week})` : ''}`, n: data.market ? `${data.market.props} props · ${data.market.players} players` : 'none open', ttl: '20m' },
-    { src: 'github:dynastyprocess/…/db_fpecr_latest.csv', what: `FantasyPros ECR ${data.consensus?.date ?? ''}`, n: data.consensus ? `${data.consensus.matched} matched` : 'unavailable', ttl: '12h' },
+    { src: '/stats/nfl/regular/{s}/{w}', what: `Weekly stats (${data.valueSeason})`, n: `${data.valueWeeks.length} wks` },
+    { src: '/projections/nfl/regular/{s}/{w}', what: 'Weekly projections', n: `${data.rawHorizon.length} wks` },
+    { src: '/stats/nfl/regular/{s}', what: 'Season games played (history)', n: `${Object.keys(data.availability).length} players` },
+    { src: '/schedule/nfl/regular/{s}', what: 'NFL schedule', n: `${Math.round(scheduleGames)} games` },
+    { src: '/players/nfl/trending/add', what: 'Trending adds', n: data.trending.length },
+    { src: espn ? 'espn:view=mTransactions2' : '/league/{id}/transactions/{w}', what: `Transactions${data.history ? ` (+${data.history.season})` : ''}`, n: data.transactions.length + (data.history?.transactions.length ?? 0) },
+    { src: '/lines/available?sports[]=nfl', what: `Prop lines${data.market ? ` (wk ${data.market.week})` : ''}`, n: data.market ? `${data.market.props} props · ${data.market.players} players` : 'none open' },
+    { src: 'github:dynastyprocess/…/db_fpecr_latest.csv', what: `FantasyPros ECR ${data.consensus?.date ?? ''}`, n: data.consensus ? `${data.consensus.matched} matched` : 'unavailable' },
   ]
   return (
     <div className="ff-stack">
@@ -1009,21 +719,9 @@ const DataTab = ({ data, analysis, reload }: { data: LeagueData; analysis: Analy
             { key: 'src', label: 'Endpoint', render: (r) => <code className="font-mono text-11.5 text-ff-text2">{r.src}</code> },
             { key: 'what', label: 'Feeds', hideBelow: 'sm', render: (r) => <span className="text-ff-text">{r.what}</span> },
             { key: 'n', label: 'Rows', align: 'right', render: (r) => r.n },
-            { key: 'ttl', label: 'Cache', align: 'right', hideBelow: 'md', render: (r) => <span className="text-ff-muted">{r.ttl}</span> },
           ]}
         />
       </Panel>
-      {data.warnings.length > 0 && (
-        <Panel title="Warnings" pad={false}>
-          <Sentences>
-            {data.warnings.map((w) => (
-              <li key={w} className="text-ff-warn">
-                {w}
-              </li>
-            ))}
-          </Sentences>
-        </Panel>
-      )}
       <Panel title="Cache">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="max-w-xl text-12.5 text-ff-muted">

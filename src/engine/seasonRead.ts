@@ -1,15 +1,25 @@
 // What the page reads off a forecast's seasons as it opens (each game's stakes this week, everyone's round odds), played
-// once per forecast in the engine's worker and shared by every reader.
+// once per forecast and shared by every reader: in the engine's worker, or here on the shared queue where there is none.
 
 import { askEngine } from './engineClient'
 import type { Forecast } from './forecast'
-import type { SeasonRead } from './seasonBank'
+import { seasonSteps, type SeasonRead } from './seasonBank'
+import { runSteps } from './simRunner'
 
-const reads = new WeakMap<Forecast, Promise<SeasonRead | null>>()
+const reads = new WeakMap<Forecast, Promise<SeasonRead>>()
+const done = new WeakMap<Forecast, SeasonRead>()
 
-/** The read for `f`, or null when the page has to play the seasons itself (askEngine). */
-export const seasonRead = (f: Forecast): Promise<SeasonRead | null> => {
+export const cachedSeason = (f: Forecast | null) => (f && done.get(f)) ?? null
+
+export const seasonRead = (f: Forecast): Promise<SeasonRead> => {
   let read = reads.get(f)
-  if (!read) reads.set(f, (read = askEngine(f, { what: 'season' }).then((a) => a?.value ?? null)))
+  if (!read) {
+    read = askEngine(f, { what: 'season' }).then(async (a) => {
+      const r = a?.value ?? (await runSteps(seasonSteps(f)).done)!
+      done.set(f, r)
+      return r
+    })
+    reads.set(f, read)
+  }
   return read
 }

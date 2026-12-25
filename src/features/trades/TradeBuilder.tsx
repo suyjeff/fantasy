@@ -1,5 +1,5 @@
 import React, { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { oddsCaveat, oddsLabel, oddsLabelOf, oddsPhrase, type AcceptRead } from '@/engine/behavior'
+import { oddsCaveat, oddsLabel, oddsLabelOf, oddsPhrase, type AcceptRead, type OddsTone } from '@/engine/behavior'
 import {
   addDealTeam,
   dealActive,
@@ -23,59 +23,55 @@ import {
   Dropdown,
   OddsWord,
   PlayerAvatar,
+  TONE_TEXT,
   WeekBars,
   cx,
   fmt,
   fmtSigned,
-  pct,
   playerImage,
   reducedMotion,
   byKeyboard,
   useMedia,
   usePhone,
   HapticSwitch,
+  CHECK,
   CLOSE,
   Glyph,
   MINIMIZE,
   IconButton,
+  recordText,
+  toneOf,
 } from '@/shared/ds'
+import type { PlayerMap } from '@/data/types'
 import PlayerName from '@/shared/ui/PlayerName'
 import TeamName from '@/shared/ui/TeamName'
 import { MAX_DEAL_TEAMS } from '../../../workers/grades/src/tradeLink'
 import { AskGm } from '@/features/assistant/AsgmButtons'
 import { injuryShort } from '@/shared/lib/labels'
+import { teamName } from '@/shared/lib/names'
 import { haptic } from '@/shared/lib/haptics'
 import { feedback } from '@/shared/lib/feedback'
 
-// Pricing and the small glyphs live apart (dealRead, icons), so the dock's minimized cards, the share button and
-// Assistant GM's cards can use them without this file, which loads when a trade is opened.
-import { acceptOf, headline, useDealPricing, useDealRead, useDealReader, type DealPricing, type DealUpdate } from '@/shared/hooks/dealRead'
-export { acceptOf, headline, useDealPricing, useDealRead, useDealReader, CLOSE, Glyph, MINIMIZE }
-export type { DealPricing, DealUpdate }
+import { headline, type DealPricing, type DealUpdate } from '@/shared/hooks/dealRead'
+import type { DockStep } from './lib/dock'
 
-// The trade builder's body: pick the teams and the players, then review the deal priced for every side. On a phone
-// the two are steps of one sheet; on a wide screen they sit side by side. It holds no deal of its own: the dock
-// (TradeDock) keeps it, so it survives being minimized and moving between pages.
-
-/** The most teams in one deal: the same limit a shared trade's link holds to. */
-export const MAX_TEAMS = MAX_DEAL_TEAMS
-export type BuilderStep = 'pick' | 'review'
-export type BuilderLayout = 'steps' | 'split'
+// The trade builder's body: pick the teams and the players, then review the deal priced for every side. The dock
+// (TradeDock) holds the deal, so it survives being minimized and moving between pages.
 
 // ---- Small pieces ----
 
-// Warn is for the odds alone: a long shot reads amber here as it does on the trade cards (src/engine/behavior oddsLabel).
-type Tone = 'pos' | 'neg' | 'warn' | 'mid' | 'neutral'
-const toneOf = (v: number, edge = 0.25): Tone => (v > edge ? 'pos' : v < -edge ? 'neg' : 'neutral')
 /** The odds of a yes, named as the trade cards name them: one partner's "Would they?", or every partner's. */
 const oddsHead = (many: boolean) => (many ? 'All say yes' : 'Would they?')
 /** A chance from 0 to 1 as its index. */
 const idx = (p: number) => Math.round(p * 100)
-const TEXT: Record<Tone, string> = { pos: 'text-ff-pos', neg: 'text-ff-neg', warn: 'text-ff-warn', mid: 'text-ff-mid', neutral: 'text-ff-text' }
-/** Low-key washes for a status: a gain, a loss, or neither, at low alpha so the text on them stays plain. */
-const WASH: Record<Tone, string> = { pos: 'border-ff-pos/30 bg-ff-pos/[0.07]', neg: 'border-ff-neg/30 bg-ff-neg/[0.07]', warn: 'border-ff-warn/30 bg-ff-warn/8', mid: 'border-ff-mid/30 bg-ff-mid/[0.07]', neutral: 'border-ff-line2 bg-ff-sunken' }
+/** Low-key washes for a change or a chance of a yes, at low alpha so the text on them stays plain. */
+const WASH: Record<OddsTone | 'neutral', string> = { pos: 'border-ff-pos/30 bg-ff-pos/[0.07]', neg: 'border-ff-neg/30 bg-ff-neg/[0.07]', warn: 'border-ff-warn/30 bg-ff-warn/8', mid: 'border-ff-mid/30 bg-ff-mid/[0.07]', neutral: 'border-ff-line2 bg-ff-sunken' }
 
-const CHECK = 'M3.5 7.2l2.4 2.4 4.6-5'
+/** Where a key moves along `n` tabs from `at` (the arrows wrap), or -1 for a key that does not. */
+const stepIndex = (key: string, at: number, n: number) => (key === 'ArrowRight' ? (at + 1) % n : key === 'ArrowLeft' ? (at - 1 + n) % n : key === 'Home' ? 0 : key === 'End' ? n - 1 : -1)
+
+/** A team's players, the most points a week first. */
+const byPoints = (ids: string[] = [], players: PlayerMap, perWeek: Record<string, number>) => ids.filter((id) => players[id]).sort((a, b) => (perWeek[b] ?? 0) - (perWeek[a] ?? 0))
 
 /** A small square × for taking something out: the small control step, as the pickers on its row (40px on a phone). */
 const RemoveButton = ({ label, onClick }: { label: string; onClick: () => void }) => (
@@ -124,12 +120,12 @@ const TeamsSection = ({ deal, update, onView, onClear }: { deal: Deal; update: D
   const partners = deal.teams.filter((t) => t !== me)
   const [choosing, setChoosing] = useState(false)
   const others = analysis.teams.filter((t) => !deal.teams.includes(t.rosterId))
-  const canAdd = deal.teams.length < MAX_TEAMS && others.length > 0
+  const canAdd = deal.teams.length < MAX_DEAL_TEAMS && others.length > 0
   // With no partner yet, choosing one is the whole job, so the league is laid out from the start.
   const open = canAdd && (choosing || partners.length === 0)
   const record = (id: number) => {
     const s = analysis.seasonById[id]
-    return s ? `${s.wins}-${s.losses}${s.ties ? `-${s.ties}` : ''}` : ''
+    return s ? recordText(s) : ''
   }
   const facts = (id: number) => [record(id), analysis.needs[id]?.worstPos && `needs ${analysis.needs[id]?.worstPos}`].filter(Boolean).join(' · ')
   const add = (id: number) => {
@@ -146,7 +142,7 @@ const TeamsSection = ({ deal, update, onView, onClear }: { deal: Deal; update: D
           Teams
         </h3>
         <span className="flex items-center gap-2 font-mono text-10.5 text-ff-muted">
-          {partners.length ? `${deal.teams.length} of ${MAX_TEAMS}` : `up to ${MAX_TEAMS}`}
+          {partners.length ? `${deal.teams.length} of ${MAX_DEAL_TEAMS}` : `up to ${MAX_DEAL_TEAMS}`}
           {dealActive(deal) && (
             <button
               type="button"
@@ -302,11 +298,9 @@ const RosterRow = React.memo(function RosterRow({
 })
 
 /**
- * The rosters, one team at a time, behind large tabs fused into the top of the list. Changing team slides the list
- * the way the tabs went. On a touch screen the rosters sit side by side in a strip that scrolls sideways and snaps a roster
- * at a time, so a swipe is the browser's own scroll: the list follows the finger, a flick carries on with its speed,
- * and one caught mid-slide stops where it is held. A tab tap scrolls the strip there (at once from the keyboard). The list is one column at every width: two
- * columns under two tabs read as one roster per tab, so the column under "You" looked like the partner's players.
+ * The rosters, one team at a time, under tabs. On a touch screen they sit side by side in a strip that snaps a roster
+ * at a time, so a swipe is the browser's own scroll. One column at every width: two under two tabs read as one roster
+ * per tab, so the column under "You" looked like the partner's players.
  */
 const Rosters = ({ deal, update, view, onView }: { deal: Deal; update: DealUpdate; view: number; onView: (t: number) => void }) => {
   const { data, analysis } = useFantasy('data', 'analysis')
@@ -326,9 +320,8 @@ const Rosters = ({ deal, update, view, onView }: { deal: Deal; update: DealUpdat
   const coarse = useMedia('(pointer: coarse)')
   const swipe = usePhone() || coarse
   const strip = useRef<HTMLDivElement>(null)
-  // The strip lands on a roster: that team becomes the tab. Taken from where the browser says the swipe will snap
-  // (scrollsnapchange), so the roster coming in takes taps the moment the finger lifts; else at scrollend, else once
-  // the scroll has been still for a beat. The tab never changes mid-swipe, so nothing re-renders while the finger moves.
+  // The strip lands on a roster: that team becomes the tab, at scrollend, else once the scroll has been still for a
+  // beat. The tab never changes mid-swipe, so nothing re-renders while the finger moves.
   const fromStrip = useRef(false)
   const latest = useRef({ shown, teams: deal.teams, onView })
   latest.current = { shown, teams: deal.teams, onView }
@@ -336,16 +329,13 @@ const Rosters = ({ deal, update, view, onView }: { deal: Deal; update: DealUpdat
     const el = strip.current
     if (!el) return
     let timer = 0
-    // A finger resting on the strip mid-swipe is not a landing, however long it rests. The snap the browser announces
-    // is only taken after a finger: it also fires for the strip's own scrolls (placing it, following a tab), where it
-    // can name the roster being left.
+    // A finger resting on the strip mid-swipe is not a landing, however long it rests.
     let held = false
-    let touched = false
-    const settleTo = (i: number) => {
+    const settle = () => {
       window.clearTimeout(timer)
       if (held) return
       const { shown, teams, onView } = latest.current
-      const t = teams[i]
+      const t = teams[Math.round(el.scrollLeft / Math.max(1, el.clientWidth))]
       if (t != null && t !== shown) {
         // A swipe that lands on another roster ticks, as a tap on its tab does.
         haptic.tick()
@@ -354,23 +344,12 @@ const Rosters = ({ deal, update, view, onView }: { deal: Deal; update: DealUpdat
         onView(t)
       }
     }
-    const settle = () => {
-      settleTo(Math.round(el.scrollLeft / Math.max(1, el.clientWidth)))
-      if (!held) touched = false
-    }
-    const onSnap = (e: Event) => {
-      if (!touched) return
-      const target = (e as Event & { snapTargetInline?: Element | null }).snapTargetInline
-      const i = target ? Array.prototype.indexOf.call(el.children, target) : -1
-      if (i >= 0) settleTo(i)
-    }
     const onScroll = () => {
       window.clearTimeout(timer)
       timer = window.setTimeout(settle, 120)
     }
     const down = () => {
       held = true
-      touched = true
     }
     const up = () => {
       held = false
@@ -378,7 +357,6 @@ const Rosters = ({ deal, update, view, onView }: { deal: Deal; update: DealUpdat
     }
     el.addEventListener('scroll', onScroll, { passive: true })
     el.addEventListener('scrollend', settle)
-    el.addEventListener('scrollsnapchange', onSnap)
     el.addEventListener('touchstart', down, { passive: true })
     el.addEventListener('touchend', up, { passive: true })
     el.addEventListener('touchcancel', up, { passive: true })
@@ -386,7 +364,6 @@ const Rosters = ({ deal, update, view, onView }: { deal: Deal; update: DealUpdat
       window.clearTimeout(timer)
       el.removeEventListener('scroll', onScroll)
       el.removeEventListener('scrollend', settle)
-      el.removeEventListener('scrollsnapchange', onSnap)
       el.removeEventListener('touchstart', down)
       el.removeEventListener('touchend', up)
       el.removeEventListener('touchcancel', up)
@@ -425,9 +402,7 @@ const Rosters = ({ deal, update, view, onView }: { deal: Deal; update: DealUpdat
   // The tabs' keys (arrows wrap, Home and End jump). Handled keys never fall through to scrolling, which on a phone
   // would carry the sheet with them.
   const onTabKey = (e: React.KeyboardEvent) => {
-    const n = deal.teams.length
-    const at = deal.teams.indexOf(shown)
-    const i = e.key === 'ArrowRight' ? (at + 1) % n : e.key === 'ArrowLeft' ? (at - 1 + n) % n : e.key === 'Home' ? 0 : e.key === 'End' ? n - 1 : -1
+    const i = stepIndex(e.key, deal.teams.indexOf(shown), deal.teams.length)
     if (i < 0) return
     e.preventDefault()
     const t = deal.teams[i]
@@ -448,9 +423,12 @@ const Rosters = ({ deal, update, view, onView }: { deal: Deal; update: DealUpdat
   }, [teamsKey, rosters]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const name = (t: number) => (t === me ? 'you' : (analysis.teamById[t]?.name ?? ''))
-  const sorted = (rosters[shown] ?? []).filter((id) => data.players[id]).sort((a, b) => (perWeek[b] ?? 0) - (perWeek[a] ?? 0))
   const moving = new Map(deal.moves.map((m) => [m.player, m.to]))
-  const single = deal.teams.length < 2
+  const rows = (team: number) =>
+    byPoints(rosters[team], data.players, perWeek).map((id) => {
+      const to = moving.get(id)
+      return <RosterRow key={id} id={id} movingTo={to == null ? null : name(to)} onToggle={toggle} />
+    })
   // Three or four tabs leave a phone too little room to name them all, so there the chosen tab takes the room and
   // names its team in full; the others shrink to a face and a count.
   const crowd = deal.teams.length > 2
@@ -502,7 +480,6 @@ const Rosters = ({ deal, update, view, onView }: { deal: Deal; update: DealUpdat
             </button>
           )
         })}
-        {single && <span className="flex-1 border-b border-ff-line" />}
       </div>
       <div
         id="tb-roster"
@@ -510,36 +487,23 @@ const Rosters = ({ deal, update, view, onView }: { deal: Deal; update: DealUpdat
         aria-label={shown === me ? 'Your roster' : `${name(shown)}'s roster`}
         className="min-h-0 overflow-hidden border-x border-b border-ff-line bg-ff-panel"
       >
-        {!single && (
-          // The rows' columns: the figure's unit over the figures, clear of the tick at the end.
-          <div aria-hidden className="flex items-center justify-between gap-2.5 border-b border-ff-line py-1.5 pe-10.5 ps-3">
-            <span className="ff-label">Player</span>
-            <span className="ff-label">pts/wk</span>
-          </div>
-        )}
-        {single ? (
-          <p className="px-3 py-6 text-center text-12.5 text-ff-muted">Pick a partner above and their roster opens here beside yours.</p>
-        ) : swipe ? (
+        {/* The rows' columns: the figure's unit over the figures, clear of the tick at the end. */}
+        <div aria-hidden className="flex items-center justify-between gap-2.5 border-b border-ff-line py-1.5 pe-10.5 ps-3">
+          <span className="ff-label">Player</span>
+          <span className="ff-label">pts/wk</span>
+        </div>
+        {swipe ? (
           // Sideways overscroll stays in the strip, so a swipe past the first roster is never the browser's back.
           <div ref={strip} className="flex snap-x snap-mandatory items-start overflow-x-auto overflow-y-hidden overscroll-x-contain scrollbar-none [&::-webkit-scrollbar]:hidden">
             {deal.teams.map((t) => (
-              <ul key={t} inert={t !== shown} aria-hidden={t !== shown || undefined} className="w-full shrink-0 snap-start snap-always divide-y divide-ff-line">
-                {(rosters[t] ?? [])
-                  .filter((id) => data.players[id])
-                  .sort((a, b) => (perWeek[b] ?? 0) - (perWeek[a] ?? 0))
-                  .map((id) => {
-                    const to = moving.get(id)
-                    return <RosterRow key={id} id={id} movingTo={to == null ? null : name(to)} onToggle={toggle} />
-                  })}
+              <ul key={t} inert={t !== shown} aria-hidden={t !== shown || undefined} className="w-full shrink-0 snap-start snap-always rule-y rule-ff-line">
+                {rows(t)}
               </ul>
             ))}
           </div>
         ) : (
-          <ul key={shown} className={cx('divide-y divide-ff-line', dir > 0 ? 'tb-slide-next' : dir < 0 && 'tb-slide-prev')}>
-            {sorted.map((id) => {
-              const to = moving.get(id)
-              return <RosterRow key={id} id={id} movingTo={to == null ? null : name(to)} onToggle={toggle} />
-            })}
+          <ul key={shown} className={cx('rule-y rule-ff-line', dir > 0 ? 'tb-slide-next' : dir < 0 && 'tb-slide-prev')}>
+            {rows(shown)}
           </ul>
         )}
       </div>
@@ -549,22 +513,42 @@ const Rosters = ({ deal, update, view, onView }: { deal: Deal; update: DealUpdat
 
 // ---- Review ----
 
+/** Who a side drops to make room, and what is wrong with its half of the deal; nothing when neither. */
+const Drops = ({ side, says, className }: { side: DealSide; says: string; className: string }) => {
+  const { data } = useFantasy('data')
+  if (!side.cuts.length && !side.problems.length) return null
+  return (
+    <div className={cx('space-y-0.5 text-11.5', className)}>
+      {side.cuts.length > 0 && (
+        <p>
+          {says} {side.cuts.map((id) => data.players[id]?.name ?? id).join(', ')} to make room.
+        </p>
+      )}
+      {side.problems.map((p) => (
+        <p key={p} className="text-ff-neg">
+          {p}
+        </p>
+      ))}
+    </div>
+  )
+}
+
 /** The verdict for you, first and largest: what your lineup gains a week, how often, at what value, and the odds. */
 const Hero = ({ side, odds, stale, many, deal, onAsk }: { side: DealSide; odds: number | null; stale: boolean; /** Two or more other teams, so "yes" is all of them. */ many: boolean; deal: Deal; onAsk?: () => void }) => {
   const { data, analysis } = useFantasy('data', 'analysis')
-  const v = side.faab ? side.net.mid : side.lineup
+  const v = side.net.mid
   const tone = toneOf(v)
   const word = tone === 'pos' ? 'Better for you' : tone === 'neg' ? 'Worse for you' : 'About even for you'
   const weeks = side.perWeek.length
   return (
     <section aria-label="What it does for you" aria-busy={stale || undefined} className={cx('border px-3.5 pb-3 pt-3 transition-opacity md:px-4', WASH[tone], stale && 'opacity-60')}>
       <div className="flex items-baseline justify-between gap-2">
-        <span className={cx('ff-label text-current!', TEXT[tone])}>{word}</span>
+        <span className={cx('ff-label text-current!', TONE_TEXT[tone])}>{word}</span>
         <span className="font-mono text-10.5 text-ff-muted">{side.faab ? 'lineup + FAAB' : 'your lineup'}</span>
       </div>
       <div className="mt-2 flex items-end justify-between gap-3">
         <div className="leading-none">
-          <span className={cx('num text-40 font-medium tracking-[-0.03em]', TEXT[tone])}>{fmtSigned(v, 1)}</span>
+          <span className={cx('num text-40 font-medium tracking-[-0.03em]', TONE_TEXT[tone])}>{fmtSigned(v, 1)}</span>
           <span className="ms-1 font-mono text-11 text-ff-muted">pts/wk</span>
           {side.faab !== 0 && Math.abs(side.net.high - side.net.low) >= 0.1 && (
             <span className="num mt-1.5 block text-11 text-ff-muted">
@@ -579,7 +563,7 @@ const Hero = ({ side, odds, stale, many, deal, onAsk }: { side: DealSide; odds: 
           </span>
         </span>
       </div>
-      <dl className="mt-3 grid grid-cols-3 divide-x divide-ff-line/70 border-t border-ff-line/70">
+      <dl className="mt-3 grid grid-cols-3 rule-x rule-ff-line/70 border-t border-ff-line/70">
         <div className="py-2 pe-2.5">
           <dt className="ff-label">Weeks better</dt>
           <dd className="num mt-1 text-16 text-ff-text">
@@ -589,7 +573,7 @@ const Hero = ({ side, odds, stale, many, deal, onAsk }: { side: DealSide; odds: 
         </div>
         <div className="px-2.5 py-2" title="Trade value you get minus what you send, as managers see it">
           <dt className="ff-label">Value</dt>
-          <dd className={cx('num mt-1 text-16', TEXT[toneOf(side.value, 0.2)])}>{fmtSigned(side.value, 1)}</dd>
+          <dd className={cx('num mt-1 text-16', TONE_TEXT[toneOf(side.value, 0.2)])}>{fmtSigned(side.value, 1)}</dd>
         </div>
         <div className="px-2.5 py-2" title={many ? 'Chance every other team says yes' : 'Chance they say yes'}>
           <dt className="ff-label">{oddsHead(many)}</dt>
@@ -605,8 +589,7 @@ const Hero = ({ side, odds, stale, many, deal, onAsk }: { side: DealSide; odds: 
         const thin = Math.abs(v) < 1
         const split = Math.abs(side.value) > 0.5 && Math.sign(side.value) !== Math.sign(v) && Math.abs(v) >= 0.25
         if (!coin && !thin && !split) return null
-        const name = (t: number) => analysis.teamById[t]?.name ?? `#${t}`
-        const line = dealSummary(deal, side.rosterId, name)
+        const line = dealSummary(deal, side.rosterId, teamName(analysis))
         const phrase = odds != null ? oddsPhrase(idx(odds)) : ''
         const why = caveat ? caveat : thin ? `${fmtSigned(v, 1)} pts/wk barely moves your lineup.` : `It ${v > 0 ? 'helps your lineup but costs trade value' : 'gains trade value but costs your lineup'}.`
         const prompt = coin
@@ -619,16 +602,7 @@ const Hero = ({ side, odds, stale, many, deal, onAsk }: { side: DealSide; odds: 
           </div>
         )
       })()}
-      {(side.cuts.length > 0 || side.problems.length > 0) && (
-        <div className="mt-2 space-y-0.5 text-11.5">
-          {side.cuts.length > 0 && <p className="text-ff-text2">You’d drop {side.cuts.map((id) => data.players[id]?.name ?? id).join(', ')} to make room.</p>}
-          {side.problems.map((p) => (
-            <p key={p} className="text-ff-neg">
-              {p}
-            </p>
-          ))}
-        </div>
-      )}
+      <Drops side={side} says="You’d drop" className="mt-2 text-ff-text2" />
     </section>
   )
 }
@@ -640,7 +614,7 @@ const InlinePicker = ({ team, deal, update, onDone }: { team: number; deal: Deal
   const rosters = useMemo(() => rostersOf(analysis), [analysis])
   const perWeek = analysis.horizon.perWeek
   const moving = new Set(deal.moves.map((m) => m.player))
-  const left = (rosters[team] ?? []).filter((id) => data.players[id] && !moving.has(id)).sort((a, b) => (perWeek[b] ?? 0) - (perWeek[a] ?? 0))
+  const left = byPoints(rosters[team], data.players, perWeek).filter((id) => !moving.has(id))
   return (
     <div className="ff-fade-in mt-1.5 border border-ff-line2 bg-ff-bg">
       <div className="flex h-10 items-center justify-between gap-2 border-b border-ff-line ps-3 md:h-9">
@@ -649,7 +623,7 @@ const InlinePicker = ({ team, deal, update, onDone }: { team: number; deal: Deal
           Done
         </button>
       </div>
-      <ul className="ff-scroll max-h-[264px] divide-y divide-ff-line overflow-y-auto overscroll-contain">
+      <ul className="ff-scroll max-h-[264px] rule-y rule-ff-line overflow-y-auto overscroll-contain">
         {left.map((id) => (
           <li key={id}>
             <button type="button" onClick={() => (update((d) => togglePlayer(d, id, rosters, me)), feedback.toggle())} className="flex h-11 w-full min-w-0 items-center gap-2.5 px-3 text-start hover:bg-ff-raised">
@@ -672,8 +646,8 @@ const InlinePicker = ({ team, deal, update, onDone }: { team: number; deal: Deal
 }
 
 /**
- * One line of a side, sent or received, and every line has the same parts: a 28px face (or a $ tile), what it is,
- * then where it goes or comes from, then ×. Sends and gets read alike, so a side reads as two lists, not a form.
+ * One line of a side, sent or received alike: a 28px face (or a $ tile), what it is, where it goes or comes from, then
+ * ×.
  */
 const SideRow = ({ lead, children, where, onRemove, removeLabel, wide }: { lead: ReactNode; children: ReactNode; where?: ReactNode; onRemove?: () => void; removeLabel?: string; /** Needs more room before what trails it fits beside it. */ wide?: boolean }) => (
   // Where it goes wraps under the name when both cannot fit, rather than cut the name short.
@@ -710,7 +684,7 @@ const Flow = ({ title, tally, children, tint }: { title: string; tally: string; 
       <h4 className="ff-label">{title}</h4>
       {tally && <span className="font-mono text-10.5 text-ff-muted">{tally}</span>}
     </div>
-    <ul className="mt-1 divide-y divide-ff-line/70">{children}</ul>
+    <ul className="mt-1 rule-y rule-ff-line/70">{children}</ul>
   </div>
 )
 
@@ -746,7 +720,7 @@ const SideCard = ({
   const left = faab?.remaining[side.rosterId] ?? 0
   const tone = toneOf(side.net.mid)
   const nameOf = (t: number) => (t === me ? 'You' : (analysis.teamById[t]?.name ?? ''))
-  const band: Tone = accept ? oddsLabel(accept.index).tone : 'neutral'
+  const band = accept ? oddsLabel(accept.index).tone : 'neutral'
   const take = (id: string) => update((d) => ({ ...d, moves: d.moves.filter((m) => m.player !== id) }))
   const faabTo = out?.to ?? others[0]
   // What comes in, FAAB by who pays it (in a bigger deal it can come from more than one team).
@@ -762,7 +736,7 @@ const SideCard = ({
         </span>
         {!mine && (
           <span className="shrink-0 text-end leading-tight">
-            <span className={cx('num block text-14 font-medium', TEXT[tone])}>
+            <span className={cx('num block text-14 font-medium', TONE_TEXT[tone])}>
               {fmtSigned(side.net.mid, 1)}
               <span className="ms-0.5 font-mono text-9.5 font-normal text-ff-muted">/wk</span>
             </span>
@@ -897,16 +871,7 @@ const SideCard = ({
         </Flow>
       </div>
 
-      {!mine && (side.cuts.length > 0 || side.problems.length > 0) && (
-        <div className="space-y-0.5 border-t border-ff-line px-3 py-2 text-11.5">
-          {side.cuts.length > 0 && <p className="text-ff-muted">Drops {side.cuts.map((id) => players[id]?.name ?? id).join(', ')} to make room.</p>}
-          {side.problems.map((p) => (
-            <p key={p} className="text-ff-neg">
-              {p}
-            </p>
-          ))}
-        </div>
-      )}
+      {!mine && <Drops side={side} says="Drops" className="border-t border-ff-line px-3 py-2 text-ff-muted" />}
     </section>
   )
 }
@@ -965,15 +930,11 @@ const Review = ({ deal, update, pricing, onPick, split, onAsk }: { deal: Deal; u
 
 const STEPS = ['pick', 'review'] as const
 
-/**
- * The step switch under a phone header: Pick, then Review, with what is moving counted in words on the Review tab
- * ("Review · 3 moving"). One tab stop; the arrows, Home and End move between the two.
- */
-const StepTabs = ({ step, setStep, count, ids }: { step: BuilderStep; setStep: (s: BuilderStep) => void; count: number; ids: string }) => {
+/** The step switch under a phone header: Pick, then Review with how many are moving. One tab stop. */
+const StepTabs = ({ step, setStep, count, ids }: { step: DockStep; setStep: (s: DockStep) => void; count: number; ids: string }) => {
   const list = useRef<HTMLDivElement>(null)
   const onKey = (e: React.KeyboardEvent) => {
-    const at = STEPS.indexOf(step)
-    const i = e.key === 'ArrowRight' || e.key === 'ArrowLeft' ? 1 - at : e.key === 'Home' ? 0 : e.key === 'End' ? 1 : -1
+    const i = stepIndex(e.key, STEPS.indexOf(step), STEPS.length)
     if (i < 0) return
     e.preventDefault()
     setStep(STEPS[i])
@@ -1015,7 +976,7 @@ const Tray = ({ deal, pricing, onReview }: { deal: Deal; pricing: DealPricing; o
   const me = analysis.myRosterId!
   const n = deal.moves.length
   const mine = pricing.read?.sides.find((s) => s.rosterId === me)
-  const v = mine ? (mine.faab ? mine.net.mid : mine.lineup) : null
+  const v = headline(mine)
   const ready = dealActive(deal)
   return (
     <div className="flex h-[60px] shrink-0 items-center gap-2.5 border-t border-ff-line bg-ff-panel px-3">
@@ -1030,7 +991,7 @@ const Tray = ({ deal, pricing, onReview }: { deal: Deal; pricing: DealPricing; o
           </span>
           <span className="min-w-0 flex-1 leading-tight">
             <span className="block text-13.5 font-medium text-ff-text">{n} moving</span>
-            <span className={cx('num block truncate text-11 transition-opacity', v == null ? 'text-ff-muted' : TEXT[toneOf(v)], pricing.stale && 'opacity-50')}>
+            <span className={cx('num block truncate text-11 transition-opacity', v == null ? 'text-ff-muted' : TONE_TEXT[toneOf(v)], pricing.stale && 'opacity-50')}>
               {v == null ? (
                 pricing.unpriced ? 'no weeks left' : 'calculating…'
               ) : (
@@ -1056,12 +1017,9 @@ const Tray = ({ deal, pricing, onReview }: { deal: Deal; pricing: DealPricing; o
 let switched = false
 
 /** One open trade, as the header's switcher shows it. */
-export type TradeTab = { id: string; label: number; line: string; current: boolean }
+type TradeTab = { id: string; label: number; line: string; current: boolean }
 
-/**
- * Header: what this is (and which of the open trades), the deal in a line, then the switcher between open trades,
- * new, minimize and close. `actions` sits before them (the compare toggle, where there is room for it).
- */
+/** The builder's header. `actions` sits before the switcher between open trades, new, minimize and close. */
 export const BuilderHeader = ({
   summary,
   onMinimize,
@@ -1076,21 +1034,20 @@ export const BuilderHeader = ({
   onMinimize: () => void
   onClose: () => void
   /** Start another trade beside this one (this one minimizes). */
-  onNew?: () => void
+  onNew: () => void
   /** Every open trade, by number, when there is more than one. */
-  tabs?: TradeTab[] | null
-  onSwitch?: (id: string) => void
-  actions?: ReactNode
+  tabs: TradeTab[] | null
+  onSwitch: (id: string) => void
+  actions: ReactNode
   titleId: string
 }) => {
-  const many = !!tabs && tabs.length > 1
   const cur = tabs?.find((t) => t.current)
   const list = useRef<HTMLDivElement>(null)
   // Switching remounts the builder for the other trade, header and all, so the pressed tab's focus is put back on
   // the new header's tab.
   const go = (id: string) => {
     switched = true
-    onSwitch?.(id)
+    onSwitch(id)
   }
   useEffect(() => {
     if (!switched) return
@@ -1100,27 +1057,25 @@ export const BuilderHeader = ({
   // The switcher is one tab stop: arrows move along it (and switch), as the step and roster tabs do.
   const onKey = (e: React.KeyboardEvent) => {
     if (!tabs) return
-    const at = tabs.findIndex((t) => t.current)
-    const n = tabs.length
-    const i = e.key === 'ArrowRight' ? (at + 1) % n : e.key === 'ArrowLeft' ? (at - 1 + n) % n : e.key === 'Home' ? 0 : e.key === 'End' ? n - 1 : -1
+    const i = stepIndex(e.key, tabs.findIndex((t) => t.current), tabs.length)
     if (i < 0) return
     e.preventDefault()
-    if (i !== at) go(tabs[i].id)
+    if (!tabs[i].current) go(tabs[i].id)
   }
   return (
     <header className="flex h-14 shrink-0 items-center gap-2 border-b border-ff-line ps-3 pe-1.5 md:gap-2.5 md:ps-4 md:pe-2">
       <div className="min-w-0 flex-1 leading-tight">
         <h2 id={titleId} className="truncate text-15 font-medium text-ff-text">
-          {many && cur ? `Trade ${cur.label}` : 'Trade builder'}
+          {cur ? `Trade ${cur.label}` : 'Trade builder'}
         </h2>
         <p className="truncate font-mono text-10.5 text-ff-muted">{summary}</p>
       </div>
       {actions}
-      {many && (
+      {tabs && (
         // The header's controls are all the medium step, this strip's frame included (a phone's 40px keeps the title room
         // beside five of them); its tabs fill it.
         <div ref={list} role="tablist" aria-label="Open trades" onKeyDown={onKey} className="flex h-ctl-md shrink-0 border border-ff-line">
-          {tabs!.map((t) => (
+          {tabs.map((t) => (
             <button
               key={t.id}
               type="button"
@@ -1142,18 +1097,16 @@ export const BuilderHeader = ({
           ))}
         </div>
       )}
-      {onNew && (
-        <button
-          type="button"
-          onClick={onNew}
-          aria-label="New trade"
-          title="Start another trade; this one stays minimized"
-          className={cx('transition-colors flex h-ctl-md shrink-0 items-center justify-center gap-1.5 text-12.5 text-ff-text2 hover:bg-ff-raised hover:text-ff-text', many ? 'w-ctl-md md:w-auto md:px-2.5' : 'px-2.5')}
-        >
-          <AddIcon size={12} />
-          <span className={cx(many && 'max-md:sr-only')}>New</span>
-        </button>
-      )}
+      <button
+        type="button"
+        onClick={onNew}
+        aria-label="New trade"
+        title="Start another trade; this one stays minimized"
+        className={cx('transition-colors flex h-ctl-md shrink-0 items-center justify-center gap-1.5 text-12.5 text-ff-text2 hover:bg-ff-raised hover:text-ff-text', tabs ? 'w-ctl-md md:w-auto md:px-2.5' : 'px-2.5')}
+      >
+        <AddIcon size={12} />
+        <span className={cx(tabs && 'max-md:sr-only')}>New</span>
+      </button>
       <IconButton tone="ink" onClick={onMinimize} label="Minimize the builder" title="Minimize (Esc)">
         <Glyph d={MINIMIZE} />
       </IconButton>
@@ -1165,10 +1118,7 @@ export const BuilderHeader = ({
   )
 }
 
-/**
- * The builder. `steps`: Pick and Review as two steps of one panel, with a tray carrying the deal while picking
- * (phones, narrow windows). `split`: both at once, Pick on the left and Review on the right (wide screens).
- */
+/** The builder. `steps`: Pick and Review as two steps of one panel (phones, narrow windows). `split`: side by side. */
 const TradeBuilder = ({
   deal,
   update,
@@ -1186,15 +1136,15 @@ const TradeBuilder = ({
   deal: Deal
   update: DealUpdate
   pricing: DealPricing
-  step: BuilderStep
-  setStep: (s: BuilderStep) => void
+  step: DockStep
+  setStep: (s: DockStep) => void
   view: number
   setView: (t: number) => void
-  layout: BuilderLayout
+  layout: 'steps' | 'split'
   header: ReactNode
   onClear: () => void
   /** An action for the review step's footer (the compare toggle, on a phone, where the header has no room for it). */
-  reviewAction?: ReactNode
+  reviewAction: ReactNode
   /** Assistant GM is being asked about this deal: the builder steps aside (minimizes) so the GM is in front. */
   onAsk?: () => void
 }) => {
@@ -1207,7 +1157,7 @@ const TradeBuilder = ({
   const said = useRef('')
   if (!pricing.stale) {
     const mine = pricing.read?.sides.find((x) => x.rosterId === me)
-    const v = mine ? (mine.faab ? mine.net.mid : mine.lineup) : null
+    const v = headline(mine)
     said.current =
       v == null
         ? ''
@@ -1227,7 +1177,7 @@ const TradeBuilder = ({
     const top = rosterTop.current
     if (box && top && box.scrollTop < top.offsetTop) box.scrollTo({ top: top.offsetTop, behavior: reducedMotion() ? 'auto' : 'smooth' })
   }
-  const goStep = (s: BuilderStep) => {
+  const goStep = (s: DockStep) => {
     if (s !== step) haptic.tick()
     setStep(s)
     scroller.current?.scrollTo({ top: 0 })
@@ -1284,20 +1234,12 @@ const TradeBuilder = ({
       {step === 'pick' ? (
         <Tray deal={deal} pricing={pricing} onReview={() => goStep('review')} />
       ) : (
-        <div className="flex h-[60px] shrink-0 items-center gap-2 border-t border-ff-line bg-ff-panel px-3">
+        <div className="flex h-[60px] shrink-0 items-center justify-between gap-2 border-t border-ff-line bg-ff-panel px-3">
           {/* Back to the first step, named as its tab is (the tray's "Review →" is the way forward). */}
           <button type="button" onClick={() => goStep('pick')} className="transition-colors flex h-ctl-lg items-center gap-1.5 border border-ff-line2 px-3.5 text-13 text-ff-text hover:bg-ff-raised">
             <ChevronIcon dir="left" size={11} /> Pick players
             <HapticSwitch />
           </button>
-          <span className={cx('min-w-0 flex-1 truncate text-end font-mono text-11 text-ff-muted', !!reviewAction && 'max-[359px]:hidden')}>
-            {pricing.odds != null && (
-              <>
-                <span className={cx(!!reviewAction && 'max-md:hidden')}>{oddsHead(many).toLowerCase()} </span>
-                <OddsWord index={idx(pricing.odds)} className="text-12.5 font-sans" />
-              </>
-            )}
-          </span>
           {reviewAction}
         </div>
       )}

@@ -1,13 +1,13 @@
-// Pieces of the playoff simulator (views/PlayoffsView): the season played out as a story feed, a bracket and
+// Pieces of the playoff simulator (PlayoffsView): the season played out as a story feed, a bracket and
 // final standings, and the small marks the race table uses.
 import React from 'react'
 import type { BracketGame, Story, Trace } from '@/engine/playoffSim'
 import { useFantasy } from '@/shared/store/fantasy'
 import TeamName from '@/shared/ui/TeamName'
-import { Avatar, cx, fmt } from '@/shared/ds'
-
+import { Avatar, cx, fmt, recordText } from '@/shared/ds'
 
 import type { Chaos } from './lib/playoffPicks'
+
 export const CHAOS: Record<Chaos, number> = { calm: 0.7, normal: 1, chaos: 1.5 }
 /** The picks and luck a season was played under, compared by content so undoing a pick is no change. */
 export const setupKey = (locks: Record<string, number>, chaos: Chaos) =>
@@ -74,7 +74,7 @@ const StoryText = ({ s }: { s: Story }) => {
 
 /** The season's stories as a short feed, each line revealed in turn. */
 export const Feed = ({ stories, run }: { stories: Story[]; run: number }) => (
-  <ol className="divide-y divide-ff-line/60">
+  <ol className="rule-y rule-ff-line/60">
     {stories.map((s, i) => (
       <li
         key={`${run}:${s.key}`}
@@ -127,7 +127,7 @@ const Match = ({ g }: { g: BracketGame }) => {
       </div>
     )
   return (
-    <div className="divide-y divide-ff-line/60 border border-ff-line bg-ff-panel">
+    <div className="rule-y rule-ff-line/60 border border-ff-line bg-ff-panel">
       {side(g.a, g.seedA, g.sa)}
       {side(g.b, g.seedB, g.sb)}
     </div>
@@ -193,7 +193,7 @@ export const Headline = ({ t, run, tally }: { t: Trace; run: number; tally: { n:
         <span className="leading-tight">
           <span className="ff-label block">You</span>
           <span className="num text-13 text-ff-text">
-            {mine.wins}-{mine.losses} · seed {mine.seed}
+            {recordText(mine)} · seed {mine.seed}
             <span className={cx('ms-1.5 font-sans text-12', mine.seed <= t.nPlayoff ? 'text-ff-pos' : 'text-ff-neg')}>{mine.seed <= t.nPlayoff ? 'in' : 'out'}</span>
           </span>
         </span>
@@ -216,7 +216,6 @@ export const Standings = ({ t }: { t: Trace }) => {
   return (
     <ol className="text-12">
       {t.standings.map((r) => {
-        const team = analysis.teamById[r.rosterId]
         const gained = r.wins - r.was.wins
         const played = gained + r.losses - r.was.losses
         return (
@@ -228,8 +227,8 @@ export const Standings = ({ t }: { t: Trace }) => {
             <span className={cx('flex min-w-0 flex-1', r.rosterId === analysis.myRosterId && 'font-medium', r.seed > t.nPlayoff && '[&_.truncate]:text-ff-muted')}>
               <TeamName id={r.rosterId} size={16} />
             </span>
-            <span className="num w-10 text-end text-ff-text">
-              {r.wins}-{r.losses}
+            <span className="num min-w-10 text-end text-ff-text">
+              {recordText(r)}
             </span>
             <span className="num hidden w-10 whitespace-nowrap text-end text-10.5 text-ff-muted sm:inline" title={`Went ${gained}-${played - gained} in the simulated weeks`}>
               {played ? `${gained}-${played - gained}` : ''}

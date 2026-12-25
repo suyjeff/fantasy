@@ -7,7 +7,7 @@ import type { LeagueData } from '@/data/useLeagueData'
 import type { ModelConfig } from './war'
 
 /** A finished build and the league it was built for (nudges applied): what the page draws, always as a pair. */
-export type Drawn = Built & { data: LeagueData }
+type Drawn = Built & { data: LeagueData }
 
 type Done = { key: LeagueData; live: Adjustments; model: string; data: LeagueData; built: Built }
 
@@ -16,7 +16,7 @@ type Done = { key: LeagueData; live: Adjustments; model: string; data: LeagueDat
  * writes your nudges and grades under the league it has loaded, so a board still showing the last league would file a
  * nudge made on it under this one.
  */
-export const leagueIdentity = (d: LeagueData) => `${d.provider}:${d.me?.user_id ?? ''}:${d.league.league_id}:${d.league.season}`
+const leagueIdentity = (d: LeagueData) => `${d.provider}:${d.me?.user_id ?? ''}:${d.league.league_id}:${d.league.season}`
 
 /**
  * The page's models for `loaded` under your nudges (`live`, laid on it as `data`) and the model settings, built off the
@@ -44,7 +44,7 @@ export const useEngine = (loaded: LeagueData | null, data: LeagueData | null, li
     return job.cancel
   }, [key, live, sig, current]) // eslint-disable-line react-hooks/exhaustive-deps -- a new copy of the same league (a patch) needs no new build: its model key is what is built
 
-  // A build that threw on the main thread fails the page as it did when the page built in render.
+  // A build that threw on the main thread fails the page: thrown here, the error boundary shows it.
   if (failed) throw failed.error
   const same = !!(loaded && done && leagueIdentity(done.data) === leagueIdentity(loaded))
   return useMemo(() => (loaded && data && done && same ? { ...done.built, data: current ? data : done.data } : null), [loaded, data, done, current, same])

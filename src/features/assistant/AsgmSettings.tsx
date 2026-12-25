@@ -15,7 +15,7 @@ import { nextUtcMidnight, resetTime } from './store'
 type KeyProvider = StoredKey['provider']
 /** What a key looks like, as the field's placeholder. */
 const HINT: Record<KeyProvider, string> = { groq: 'gsk_…', openai: 'sk-…', anthropic: 'sk-ant-…', gemini: 'AIza…', openrouter: 'sk-or-…' }
-export const KEY_CHOICES = KEY_PROVIDERS.map((id) => ({ id, label: PROVIDER_LABEL[id], hint: HINT[id], where: PROVIDERS[id].keyUrl }))
+const KEY_CHOICES = KEY_PROVIDERS.map((id) => ({ id, label: PROVIDER_LABEL[id], hint: HINT[id], where: PROVIDERS[id].keyUrl }))
 const providerLabel = (p: string) => (PROVIDER_LABEL as Record<string, string>)[p] ?? p
 
 /** One line on who is answering and what is left, for the GM's header. */
@@ -75,7 +75,14 @@ const KeyForm = () => {
     }
   }, [saved?.provider, saved?.key]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const save = async () => {
+  const check = async (k: StoredKey) => {
+    setStatus({ kind: 'busy', text: `Checking with ${providerLabel(k.provider)}…` })
+    const r = await testKey(k)
+    setStatus({ kind: r.ok ? 'ok' : 'bad', text: r.message })
+    // The key checked out, or did not: the answer to "Save and test" and "Test key", late, as it waits on the provider.
+    feedback[r.ok ? 'success' : 'error']({ late: true })
+  }
+  const save = () => {
     const k: StoredKey = { provider, key: key.trim(), ...(saved?.provider === provider && saved.model ? { model: saved.model } : {}) }
     // Checked on press, not by a dead button: say what is missing and put the cursor there.
     if (!k.key) {
@@ -86,18 +93,7 @@ const KeyForm = () => {
     setMissing(false)
     setRemoved(null)
     s.setStoredKey(k)
-    setStatus({ kind: 'busy', text: `Checking with ${meta.label}…` })
-    const r = await testKey(k).catch(() => ({ ok: false, message: `Couldn't reach ${meta.label}.` }))
-    setStatus({ kind: r.ok ? 'ok' : 'bad', text: r.message || (r.ok ? 'Key works.' : 'That key did not work.') })
-    // The key checked out, or did not: the answer to "Save and test" and "Test key", late, as it waits on the provider.
-    feedback[r.ok ? 'success' : 'error']({ late: true })
-  }
-  const test = async () => {
-    if (!saved) return
-    setStatus({ kind: 'busy', text: `Checking with ${providerLabel(saved.provider)}…` })
-    const r = await testKey(saved).catch(() => ({ ok: false, message: `Couldn't reach ${providerLabel(saved.provider)}.` }))
-    setStatus({ kind: r.ok ? 'ok' : 'bad', text: r.message || (r.ok ? 'Key works.' : 'That key did not work.') })
-    feedback[r.ok ? 'success' : 'error']({ late: true })
+    void check(k)
   }
   const remove = () => {
     feedback.warn()
@@ -182,7 +178,7 @@ const KeyForm = () => {
             Save and test
           </button>
         ) : (
-          <button type="button" onClick={test} className="asgm-press h-ctl-md border border-transparent bg-ff-text/[0.07] px-3 text-12.5 font-medium text-ff-text hover:bg-ff-text/12">
+          <button type="button" onClick={() => void check(saved)} className="asgm-press h-ctl-md border border-transparent bg-ff-text/[0.07] px-3 text-12.5 font-medium text-ff-text hover:bg-ff-text/12">
             Test key
           </button>
         )}

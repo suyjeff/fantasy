@@ -10,17 +10,14 @@ import { providerLine } from '@/features/assistant/AsgmSettings'
 import { haptic } from '@/shared/lib/haptics'
 import { sound } from '@/shared/lib/sound'
 import { feedback } from '@/shared/lib/feedback'
-import { SETTINGS_TABS, isSettingsTab, type SettingsTab } from '@/shared/shell/settingsTabs'
+import { forgetAll } from '@/shared/lib/storage'
+import { SETTINGS_TABS, type SettingsTab } from '@/shared/shell/settingsTabs'
 import FeedbackForm from './FeedbackForm'
 
-// Settings, as a dialog over whatever page is open: a list of categories down the left (a strip of tabs along the
-// top on phones) and the picked one's settings on the right, one row each, name and a line on what it does at the
-// left, the control at the right. Everything applies and saves as it is changed.
-
-export { SETTINGS_TABS, isSettingsTab, type SettingsTab }
+// Settings, as a dialog over whatever page is open. Everything applies and saves as it is changed.
 
 /** The league's sync, for the Data pane. */
-export type SyncInfo = {
+type SyncInfo = {
   loading: boolean
   /** What the load is doing right now, while it runs. */
   progress: string
@@ -30,7 +27,7 @@ export type SyncInfo = {
   onReload: () => void
 }
 
-export type SettingsProps = {
+type SettingsProps = {
   tab: SettingsTab
   onTab: (t: SettingsTab) => void
   /** Called once the dialog has finished leaving. */
@@ -61,10 +58,7 @@ const HORIZON_LONG: Record<HorizonMode, string> = {
 /** The width every dropdown and slider takes on wide screens, so their edges make one column down the pane. */
 const CONTROL = 'md:w-[220px]'
 
-/**
- * A run of rows. A pane with more than one run titles each; a pane that is one run leaves it untitled, since the tab
- * already names it.
- */
+/** A run of rows, titled only in a pane with more than one: the tab names a pane that is one run. */
 const Section = ({ title, children }: { title?: string; children: ReactNode }) => {
   const id = useId()
   return (
@@ -74,15 +68,12 @@ const Section = ({ title, children }: { title?: string; children: ReactNode }) =
           {title}
         </h3>
       )}
-      <div className={cx('divide-y divide-ff-line', title && 'border-t border-ff-line')}>{children}</div>
+      <div className={cx('rule-y rule-ff-line', title && 'border-t border-ff-line')}>{children}</div>
     </section>
   )
 }
 
-/**
- * One setting: its name and a line on what it does on the left, its control on the right. `stack` puts the control
- * under the name on phones, for one that wants the full width (a long dropdown, a slider).
- */
+/** One setting. `stack` puts the control under the name on phones, for one that wants the full width. */
 const Row = ({ label, hint, children, stack, top, labelId }: { label: ReactNode; hint?: ReactNode; children: ReactNode; stack?: boolean; /** Name and control from the top, for a tall control. */ top?: boolean; labelId?: string }) => (
   <div className={cx('flex min-h-[52px] gap-x-6 py-2.5', stack ? cx('flex-col gap-y-2 md:flex-row', top ? 'md:items-start' : 'md:items-center') : 'items-center')}>
     <div className="min-w-0 flex-1">
@@ -99,17 +90,14 @@ const Row = ({ label, hint, children, stack, top, labelId }: { label: ReactNode;
 const span = (weeks: number[]) =>
   weeks.length ? <span className="whitespace-nowrap">{weeks.length === 1 ? `week ${weeks[0]}` : `weeks ${weeks[0]}–${weeks[weeks.length - 1]}`}</span> : null
 
-const clock = (d: Date | null) => (d ? d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }) : '--:--:--')
-
-/** Everything this page has kept in this browser goes: settings, grades, reads, the board, cached data. */
-const startOver = () => {
-  try {
-    for (const k of Object.keys(window.localStorage)) if (k.startsWith('ff:')) window.localStorage.removeItem(k)
-  } catch {
-    // Storage blocked: nothing was kept to begin with.
-  }
-  window.location.reload()
+/** A time today, with its day when it is not. */
+const clock = (d: Date | null) => {
+  if (!d) return '--:--:--'
+  const time = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false })
+  return d.toDateString() === new Date().toDateString() ? time : `${d.toLocaleDateString([], { month: 'short', day: 'numeric' })} ${time}`
 }
+
+const startOver = () => void forgetAll().then(() => window.location.reload())
 
 /** Start over, asking once more in place before it clears; the safe choice takes focus. */
 const StartOver = () => {
@@ -150,7 +138,7 @@ const AssistantSection = ({ onClose }: { onClose: () => void }) => {
             // Gone in the same commit, as for the tour, so the GM opens over the page rather than under this dialog.
             onClose()
             if (!s.onPage) control.open()
-            s.setSettings(true)
+            s.setPane('settings')
           }}
         >
           Open
@@ -419,9 +407,8 @@ const TabList = ({ tab, onTab, vertical, idBase }: { tab: SettingsTab; onTab: (t
 }
 
 /**
- * The settings dialog. Wide screens: a centred panel that fades and settles in, the page dimmed behind. Phones: a
- * sheet the height of the screen that swipes down to close. Focus moves in and stays in, Escape and the backdrop
- * close it, the page behind holds still, and focus goes back to what opened it.
+ * The settings dialog: a centred panel on wide screens; on phones a sheet the height of the screen that swipes down to
+ * close.
  */
 const Settings = (props: SettingsProps) => {
   const { tab, onTab, onClose, reopen } = props
@@ -538,11 +525,9 @@ const Settings = (props: SettingsProps) => {
         className="ff-dialog relative flex h-[min(620px,100%)] w-full max-w-[880px] flex-col border border-ff-line2 bg-ff-panel shadow-[0_24px_64px_-12px_rgba(0,0,0,0.4)] outline-hidden"
       >
         <header className="flex h-11 shrink-0 items-center justify-between gap-3 border-b border-ff-line ps-4 pe-3">
-          <span className="flex min-w-0 items-baseline gap-2.5">
-            <h2 id={titleId} className="text-15 font-medium tracking-[-0.01em] text-ff-text">
-              Settings
-            </h2>
-          </span>
+          <h2 id={titleId} className="text-15 font-medium tracking-[-0.01em] text-ff-text">
+            Settings
+          </h2>
           {closeButton}
         </header>
         <div className="flex min-h-0 flex-1">

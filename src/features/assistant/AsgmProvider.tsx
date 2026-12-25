@@ -13,6 +13,8 @@ import type {
 import { buildAsgmLeague, type AsgmLeague } from './lib/league'
 import { keys } from './lib/keys'
 import { suggestions as suggest } from './lib/suggest'
+import { isMock } from '@/shared/lib/mock'
+import { typing } from '@/shared/lib/typing'
 import type { Analysis } from '@/engine/analysis'
 import type { Models } from '@/engine/models'
 import type { LeagueData } from '@/data/useLeagueData'
@@ -27,7 +29,7 @@ import { bookKey, loadBook, loadUse, mergeConvos, removeConvos, restoreConvos, s
 type GmMessage = Extract<AsgmMessage, { role: 'gm' }>
 
 /** The steady half: opening, closing and publishing context. Never changes, so a button or a view using it never re-renders for the chat. */
-export type AsgmControl = {
+type AsgmControl = {
   /** Open the GM, optionally with a question (asked at once with `send`) and the context it is about. */
   open: (o?: AsgmOpen) => void
   close: () => void
@@ -85,8 +87,6 @@ export type AsgmState = {
   /** What shows in place of the conversation: the settings, or the list of past conversations. */
   pane: AsgmPane
   setPane: (p: AsgmPane) => void
-  settings: boolean
-  setSettings: (on: boolean) => void
   // Where questions go.
   provider: Provider
   mock: boolean
@@ -100,7 +100,7 @@ export type AsgmState = {
   opener: React.MutableRefObject<HTMLElement | null>
 }
 
-export type AsgmPane = 'chat' | 'settings' | 'past'
+type AsgmPane = 'chat' | 'settings' | 'past'
 
 const ControlCtx = createContext<AsgmControl | null>(null)
 const StateCtx = createContext<AsgmState | null>(null)
@@ -114,7 +114,7 @@ export const useAsgm = () => {
 export const useAsgmMaybe = () => useContext(StateCtx)
 
 /** A context's identity, for telling one from another (two renders of the same view are the same context). */
-export const contextKey = (c: AsgmContext | undefined) => (c ? JSON.stringify([c.view, c.focus ?? null]) : '')
+const contextKey = (c: AsgmContext | undefined) => (c ? JSON.stringify([c.view, c.focus ?? null]) : '')
 
 /**
  * Tell the GM where the reader is: call it in a view with what the view shows (null for nothing). The latest view
@@ -146,12 +146,15 @@ export const useAsgmContext = (ctx: AsgmContext | null | undefined) => {
   }, [key])
 }
 
-const typing = (e: KeyboardEvent) => {
-  const t = e.target as HTMLElement | null
-  return !!t && (t.tagName === 'INPUT' || t.tagName === 'SELECT' || t.tagName === 'TEXTAREA' || t.isContentEditable || t.getAttribute('aria-expanded') === 'true')
-}
-
 const DOCK_KEY = 'ff:asgm:dock'
+const readDock = () => {
+  try {
+    return window.localStorage.getItem(DOCK_KEY) === '1'
+  } catch {
+    // Storage blocked: floating it is.
+    return false
+  }
+}
 const NO_SUGGESTIONS: string[] = []
 
 /** The engine's chunk: asked for once and kept. A failed fetch is forgotten, so the next question tries again. */
@@ -159,15 +162,6 @@ let engine: Promise<typeof import('./lib')> | null = null
 export const loadEngine = () => {
   if (!engine) engine = import('./lib').catch((e) => ((engine = null), Promise.reject(e)))
   return engine
-}
-
-/** True when the page was opened with `?asgm=mock` (the engine's own check, without loading the engine for it). */
-const mockForced = () => {
-  try {
-    return typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('asgm') === 'mock'
-  } catch {
-    return false
-  }
 }
 
 export const AsgmProvider = ({
@@ -189,10 +183,8 @@ export const AsgmProvider = ({
   const ready = !!league
 
   const [open, setOpen] = useState(false)
-  const [docked, setDockedState] = useState(false)
+  const [docked, setDockedState] = useState(readDock)
   const [pane, setPane] = useState<AsgmPane>('chat')
-  const settings = pane === 'settings'
-  const setSettings = useCallback((on: boolean) => setPane(on ? 'settings' : 'chat'), [])
   const [focusTick, setFocusTick] = useState(0)
   const [unread, setUnread] = useState(false)
   const [draft, setDraft] = useState('')
@@ -201,20 +193,10 @@ export const AsgmProvider = ({
   openRef.current = open || onPage
 
   // ---- Where questions go ----
-  const [mock, setMock] = useState(false)
-  const [use, setUseState] = useState<AsgmUse>('house')
-  const [storedKey, setKeyState] = useState<StoredKey | null>(null)
+  const [mock] = useState(isMock)
+  const [use, setUseState] = useState(loadUse)
+  const [storedKey, setKeyState] = useState(keys.load)
   const [house, setHouse] = useState<AsgmHouseStatus | null | undefined>(undefined)
-  useEffect(() => {
-    setMock(mockForced())
-    setUseState(loadUse())
-    setKeyState(keys.load())
-    try {
-      setDockedState(window.localStorage.getItem(DOCK_KEY) === '1')
-    } catch {
-      // Storage blocked: floating it is.
-    }
-  }, [])
   const provider: Provider = mock ? 'mock' : use === 'key' && storedKey ? storedKey.provider : 'house'
   const setUse = useCallback((u: AsgmUse) => {
     setUseState(u)
@@ -624,8 +606,6 @@ export const AsgmProvider = ({
     unread,
     pane,
     setPane,
-    settings,
-    setSettings,
     provider,
     mock,
     use,

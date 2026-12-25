@@ -1,4 +1,3 @@
-import React from 'react'
 import type { AsgmContext } from './lib'
 import { HeadsetIcon, Sparkle, cx } from '@/shared/ds'
 import { useAsgmControl, useAsgmMaybe } from './AsgmProvider'

@@ -3,13 +3,16 @@
 // after are the same composite the Power page shows: before on the weeks through last week, with each roster as it
 // went into the week and its players valued on those weeks; after on the weeks through this one, as it stands now.
 
-import { addCounts, finishSim, simulateCounts, winProb, type Forecast, type SimCounts, type SimTeam } from './forecast'
-import { optimalLineup, type LineupPlayer, type Slot } from './lineup'
-import { activeParts, buildTeamSeasons, buildTeamWeeks, computePower, type PowerWeights, type TeamSeason, type TeamWeek } from './power'
+import { winProb, type Forecast, type SimTeam } from './forecast'
+import { simSteps } from './seasonBank'
+import type { Slot } from './lineup'
+import { activeParts, buildTeamSeasons, buildTeamWeeks, computePower, hasScores, type PowerWeights, type TeamSeason, type TeamWeek } from './power'
 import type { ScheduleGame } from './context'
-import { countdown, longPastByCalendar, zonedInstant } from './gameTime'
-import { chance } from '@/shared/lib/format'
+import { countdown, EASTERN, longPastByCalendar, zonedInstant } from './gameTime'
+import { weekGames } from './liveWeek'
+import { odds, ordinal } from '@/shared/lib/format'
 import type { PlayerMap, SleeperMatchup } from '@/data/types'
+import { round2 } from '@/shared/lib/num'
 
 /** A phrase about teams: plain text and team references, so the view can render names its own way. */
 export type Part = string | { team: number }
@@ -61,7 +64,7 @@ export type RecapGame = {
   pWinner: number | null
 }
 
-export type Call = {
+type Call = {
   rosterId: number
   /** The player who started. */
   started: string
@@ -75,7 +78,7 @@ export type Call = {
   decisive?: boolean
 }
 
-export type Star = { pos: string; id: string; pts: number; owner: number; started: boolean }
+type Star = { pos: string; id: string; pts: number; owner: number; started: boolean }
 
 export type Odds = { before: SimTeam; after: SimTeam }
 
@@ -100,7 +103,7 @@ export type Recap = {
     /** Most points left on the bench. */
     bench: { rosterId: number; pts: number } | null
     /** Starter furthest past his projection. */
-    boom: { id: string; owner: number; pts: number; proj: number } | null
+    boom: { id: string; pts: number; proj: number } | null
     riser: RecapTeam | null
     faller: RecapTeam | null
   }
@@ -110,10 +113,8 @@ export type Recap = {
   calls: { good: Call | null; bad: Call | null }
 }
 
-const round2 = (x: number) => Math.round(x * 100) / 100
-const ordinal = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? 'th' : (['th', 'st', 'nd', 'rd'][n % 10] ?? 'th')}`
 
-export type RecapInput = {
+type RecapInput = {
   week: number
   /** Regular-season weeks played before it. */
   priorWeeks: number[]
@@ -164,7 +165,7 @@ export const lineupCalls = (tw: TeamWeek, slots: Slot[], players: PlayerMap, pro
 }
 
 /** The composite's weights as it applied them: the parts it weighed, summing to one; the rest at zero. */
-export const normalWeights = (w: PowerWeights, active: (keyof PowerWeights)[]): Record<keyof PowerWeights, number> => {
+const normalWeights = (w: PowerWeights, active: (keyof PowerWeights)[]): Record<keyof PowerWeights, number> => {
   const keys = Object.keys(w) as (keyof PowerWeights)[]
   const sum = active.reduce((a, k) => a + w[k], 0) || 1
   return Object.fromEntries(keys.map((k) => [k, active.includes(k) ? w[k] / sum : 0])) as Record<keyof PowerWeights, number>
@@ -266,10 +267,10 @@ export const buildRecap = (input: RecapInput): Recap => {
     const margin = t.oppPoints != null ? Math.abs(t.points - t.oppPoints) : 0
     const upset = g && g.pWinner != null && g.pWinner < 0.4
     if (t.result === 'W' && opp != null) {
-      if (upset) out.push({ w: 9, r: { tone: 'pos', parts: [`Upset `, { team: opp }, ` as a ${chance(g!.pWinner!)} underdog`] } })
+      if (upset) out.push({ w: 9, r: { tone: 'pos', parts: [`Upset `, { team: opp }, ` as a ${odds(g!.pWinner!)} underdog`] } })
       else out.push({ w: margin >= 30 ? 6 : 3, r: { tone: 'pos', parts: [`Beat `, { team: opp }, ` by ${margin.toFixed(1)}`] } })
     } else if (t.result === 'L' && opp != null) {
-      if (upset) out.push({ w: 9, r: { tone: 'neg', parts: [`Upset by `, { team: opp }, ` as a ${chance(1 - g!.pWinner!)} favourite`] } })
+      if (upset) out.push({ w: 9, r: { tone: 'neg', parts: [`Upset by `, { team: opp }, ` as a ${odds(1 - g!.pWinner!)} favourite`] } })
       else out.push({ w: margin >= 30 ? 6 : 3, r: { tone: 'neg', parts: [`Lost to `, { team: opp }, ` by ${margin.toFixed(1)}`] } })
     } else if (t.result === 'T' && opp != null) out.push({ w: 5, r: { tone: 'neutral', parts: [`Tied `, { team: opp }] } })
     if (n > 2 && t.weekRank === 1) out.push({ w: 8, r: { tone: 'pos', parts: [`Week-high ${t.points.toFixed(1)}`] } })
@@ -304,7 +305,7 @@ export const buildRecap = (input: RecapInput): Recap => {
         const p = input.proj[id]
         if (p == null || p <= 0) continue
         const pts = t.playersPoints[id] ?? 0
-        if (!boom || pts - p > boom.pts - boom.proj) boom = { id, owner: t.rosterId, pts: round2(pts), proj: round2(p) }
+        if (!boom || pts - p > boom.pts - boom.proj) boom = { id, pts: round2(pts), proj: round2(p) }
       }
   const moved = teams.filter((t) => t.move !== 0)
   const riser = moved.filter((t) => t.move > 0).reduce<RecapTeam | null>((m, t) => (!m || t.move > m.move || (t.move === m.move && t.rankAfter < m.rankAfter) ? t : m), null)
@@ -371,15 +372,10 @@ export type RecapOddsInput = {
   schedule: { week: number; a: number; b: number }[]
   /** Regular-season weeks left after the recap week. */
   weeksLeft: number
-  sims?: number
 }
 
-/**
- * The two simulations behind recapOdds, before and after the week, each runnable in slices: `slice(k, sims)` plays
- * seasons k·sims to (k+1)·sims − 1 of the forecast's stream, the same seasons on both sides. Slices added together
- * (mergeSims) are the whole run exactly, so a caller can spread the work over idle moments.
- */
-export const recapOddsRuns = (opts: RecapOddsInput) => {
+/** Those odds, some seasons a step; `now` stands in for the seasons after the week when they are already played. */
+export function* recapOddsSteps(opts: RecapOddsInput, now: Record<number, SimTeam> | null): Generator<void, Record<number, Odds>> {
   const { recap, rosterIds, forecast } = opts
   const weeks = [...opts.priorWeeks, recap.week]
   const teamWeeks = buildTeamWeeks(opts.matchupsByWeek, weeks, opts.slots, opts.players, { median: forecast.simInput.median })
@@ -390,29 +386,11 @@ export const recapOddsRuns = (opts: RecapOddsInput) => {
   }
   const ahead = opts.schedule.filter((g) => g.week > recap.week)
   const thisWeek = recap.games.map((g) => ({ week: recap.week, a: g.a, b: g.b }))
-  const recordBefore = rec(opts.priorWeeks)
-  const recordAfter = rec(weeks)
   const base = { ...forecast.simInput, teams: rosterIds, locks: undefined }
-  return {
-    before: (k: number, sims: number) => simulateCounts({ ...base, sims, from: k * sims, record: recordBefore, schedule: [...thisWeek, ...ahead], weeksLeft: opts.weeksLeft + 1 }),
-    after: (k: number, sims: number) => simulateCounts({ ...base, sims, from: k * sims, record: recordAfter, schedule: ahead, weeksLeft: opts.weeksLeft }),
-  }
+  const before = yield* simSteps({ ...base, record: rec(opts.priorWeeks), schedule: [...thisWeek, ...ahead], weeksLeft: opts.weeksLeft + 1 })
+  const after = now ?? (yield* simSteps({ ...base, record: rec(weeks), schedule: ahead, weeksLeft: opts.weeksLeft }))
+  return Object.fromEntries(rosterIds.map((id) => [id, { before: before[id], after: after[id] }]))
 }
-
-/** Slices of one run added into the whole. */
-export const mergeSims = (parts: SimCounts[]): Record<number, SimTeam> => finishSim(addCounts(parts))
-
-export const joinOdds = (rosterIds: number[], before: Record<number, SimTeam>, after: Record<number, SimTeam>): Record<number, Odds> =>
-  Object.fromEntries(rosterIds.map((id) => [id, { before: before[id], after: after[id] }]))
-
-export const recapOdds = (opts: RecapOddsInput): Record<number, Odds> => {
-  const runs = recapOddsRuns(opts)
-  const sims = opts.sims ?? opts.forecast.sims
-  return joinOdds(opts.rosterIds, mergeSims([runs.before(0, sims)]), mergeSims([runs.after(0, sims)]))
-}
-
-/** Seasons per slice when the simulation is spread over idle time. */
-export const RECAP_SLICE = 125
 
 /**
  * The passes of an odd-even transposition sort from one order to another: each pass swaps neighbours that are out
@@ -439,7 +417,6 @@ export const sortPasses = (from: number[], to: number[]): { order: number[]; swa
 }
 
 /** Weeks with points on the board. */
-const hasScores = (ms: SleeperMatchup[] | undefined) => !!ms && ms.some((m) => (m.points ?? 0) > 0)
 
 /**
  * Whether every NFL game of a week is final (canceled games aside), strictly, since the reveal must never open with a
@@ -447,8 +424,8 @@ const hasScores = (ms: SleeperMatchup[] | undefined) => !!ms && ms.some((m) => (
  * (src/engine/gameTime: a stuck status, not a game). A game still 'pre_game' is never taken as played, whatever its
  * date: that is how a postponed game sits under its old one.
  */
-export const weekFinal = (games: ScheduleGame[] | undefined, week: number, now = Date.now()) => {
-  const gs = (games ?? []).filter((g) => g.week === week && g.status !== 'canceled')
+const weekFinal = (games: ScheduleGame[] | undefined, week: number, now = Date.now()) => {
+  const gs = weekGames(games, week)
   return gs.length > 0 && gs.every((g) => g.status === 'complete' || ((g.status === 'in_game' || g.status === 'in_progress') && longPastByCalendar(g.date, now)))
 }
 
@@ -481,9 +458,6 @@ export const weeksBefore = (matchupsByWeek: Record<number, SleeperMatchup[]>, we
     .filter((w) => w < week && w < playoffStart && hasScores(matchupsByWeek[w]))
     .sort((a, b) => a - b)
 
-/** The reveal's clock: every gate is read in US Eastern time, wherever the viewer is. */
-export const REVEAL_TZ = 'America/New_York'
-
 /**
  * When a week's reveal unlocks: 6:00 AM Eastern on the Tuesday after the week's last game (the Monday night game), the
  * same instant for everyone. A week whose games ran past Monday unlocks at 6 AM Eastern the day after its last one.
@@ -501,7 +475,7 @@ export const revealGate = (games: ScheduleGame[] | undefined, week: number): Dat
 
 /** When a gate falls, as people in the league read it: "Tue 6 AM ET". */
 export const dropsLabel = (gate: Date) => {
-  const parts = new Intl.DateTimeFormat('en-US', { timeZone: REVEAL_TZ, weekday: 'short', hour: 'numeric', minute: '2-digit' }).formatToParts(gate)
+  const parts = new Intl.DateTimeFormat('en-US', { timeZone: EASTERN, weekday: 'short', hour: 'numeric', minute: '2-digit' }).formatToParts(gate)
   const get = (t: string) => parts.find((p) => p.type === t)?.value ?? ''
   const min = get('minute')
   return `${get('weekday')} ${get('hour')}${min && min !== '00' ? `:${min}` : ''} ${get('dayPeriod')} ET`

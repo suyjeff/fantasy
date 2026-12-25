@@ -11,10 +11,14 @@
 # Snapshots of Sleeper's data (scripts/snapshot/build.mts), made by the deploy and never committed
 /public/data/
 
-# Research data (pulled by research/scripts, large)
+# Research data (pulled by the scripts at commit 2024eae, large)
 /research/data/
 /research/*.log
 __pycache__/
 
 # Local audit inputs and output (scripts/audits/har.cjs): league data, never committed
 /.audit
+
+# The golden check's recorded outputs (scripts/golden): recorded on the tree a change starts from
+/scripts/golden/base/
+/scripts/golden/out/

@@ -1,5 +1,5 @@
 import { useCallback, useRef, useSyncExternalStore } from 'react'
-import { haptic, subscribeHaptics, switchTapped, switchToggled } from '@/shared/lib/haptics'
+import { haptic, subscribeHaptics, switchTapped } from '@/shared/lib/haptics'
 
 // An iPhone plays a haptic only when a real finger lands on an <input type="checkbox" switch>: a switch clicked from
 // code is silent (src/shared/lib/haptics). So a control that plays a haptic on a tap carries a switch over itself, see-through
@@ -15,7 +15,7 @@ import { haptic, subscribeHaptics, switchTapped, switchToggled } from '@/shared/
 // the host is positioned for it when it is not already (styles/fantasy.css, "Haptic switch").
 
 /** Whether controls carry a switch now: an iPhone with Haptics on (`always`: whatever the setting). */
-export const useHapticSwitch = (always = false) =>
+const useHapticSwitch = (always = false) =>
   useSyncExternalStore(
     subscribeHaptics,
     () => haptic.switchPath() && (always || haptic.enabled),
@@ -61,7 +61,6 @@ const handOff = (e: Event) => {
   const input = e.currentTarget as HTMLInputElement
   const host = input.parentElement
   if (forwarding || !host) return
-  switchToggled()
   forwarding = true
   held = input
   try {

@@ -95,7 +95,6 @@ export type PathRound = {
 
 export type Paths = {
   me: number
-  nPlayoff: number
   byes: number
   odds: SimTeam
   seed: { seed: number; share: number } | null
@@ -225,7 +224,6 @@ export function* pathsSteps(bank: Bank, f: Forecast, me: number): Generator<void
   const oppSeed = seed ? size + 1 - seed.seed : null
   return {
     me,
-    nPlayoff,
     byes: c.byes,
     odds,
     seed,

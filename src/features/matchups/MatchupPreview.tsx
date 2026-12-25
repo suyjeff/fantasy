@@ -1,12 +1,11 @@
-import React from 'react'
 import { lastName } from '@/shared/lib/names'
-import { roundName } from '@/engine/playoffSim'
-import { myPlayoffs } from '@/engine/playoffMode'
+import { myPlayoffs, roundNameOf } from '@/engine/playoffMode'
+import { projectionsFor } from '@/engine/slate'
 import type { LeagueData } from '@/data/useLeagueData'
 import { useFantasy } from '@/shared/store/fantasy'
 import type { MatchupRead } from '@/shared/ui/matchup'
 import { dayOf } from '@/shared/ui/slateBits'
-import { cx, fmt } from '@/shared/ds'
+import { cx, fmt, ordinal } from '@/shared/ds'
 
 // A playoff matchup's preview, for its sheet: what round it is, where each side is thin this week, and when each
 // side's starters play. The lineups and the odds are the sheet's own (src/features/matchups/MatchupSheet).
@@ -15,12 +14,7 @@ import { cx, fmt } from '@/shared/ds'
 export const playoffRoundOf = (data: LeagueData, a: number, b: number, week: number): string | null => {
   const pm = myPlayoffs(data, a)
   if (!pm.on || pm.week !== week || pm.alive !== true || pm.opponent !== b) return null
-  const rounds = data.playoffRounds.filter((r) => r.length)
-  const i = rounds.findIndex((r) => r.includes(week))
-  if (i < 0) return null
-  const teams = Number(data.league.settings?.playoff_teams ?? 0)
-  const size = 2 ** Math.ceil(Math.log2(Math.max(2, teams)))
-  return roundName(size / 2 ** i)
+  return roundNameOf(data, week)
 }
 
 type Weak = { slot: string; id: string; text: string }
@@ -59,8 +53,6 @@ const weakSpots = (m: MatchupRead, side: 'a' | 'b', data: LeagueData, peersAt: (
   return out.sort((x, y) => x.k - y.k).slice(0, 3)
 }
 
-const ordinal = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th'}`
-
 /** When each side's starters play: by kickoff day, then the ones with no game. */
 const schedule = (m: MatchupRead, data: LeagueData) => {
   const days = new Map<string, { date: string | null; a: string[]; b: string[] }>()
@@ -82,7 +74,7 @@ export const MatchupPreview = ({ m, me }: { m: MatchupRead; me: number | null })
   const { data, analysis } = useFantasy('data', 'analysis')
   // Every team's starters at a position this week, by projection: what a starter is measured against.
   const peersAt = (pos: string) => {
-    const pts = data.projectionsByWeek[m.week] ?? data.horizon.find((h) => h.week === m.week)?.pts ?? {}
+    const pts = projectionsFor(data, m.week)
     const out: Record<string, number> = {}
     for (const t of analysis.teams)
       for (const x of analysis.needs[t.rosterId]?.slots ?? []) if (x.starter && data.players[x.starter]?.pos === pos && (pts[x.starter] ?? 0) > 0) out[x.starter] = pts[x.starter]

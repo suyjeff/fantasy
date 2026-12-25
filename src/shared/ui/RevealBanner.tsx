@@ -1,4 +1,4 @@
-import React, { useRef, useState, type CSSProperties } from 'react'
+import React, { useState, type CSSProperties } from 'react'
 import type { Analysis } from '@/engine/analysis'
 import { dropsIn, dropsLabel, type Recap } from '@/engine/recap'
 import { byKeyboard, cx, motionMs, ChevronIcon, CloseIcon } from '@/shared/ds'
@@ -30,7 +30,6 @@ export const Crown = ({
   drawing,
   outline,
   delay = 0,
-  className,
   title,
 }: {
   size?: number
@@ -38,14 +37,13 @@ export const Crown = ({
   /** Dashed and unfilled: a crown not yet awarded (the week's reveal is on its way). */
   outline?: boolean
   delay?: number
-  className?: string
   title?: string
 }) => (
   <svg
     width={size}
     height={(size * 24) / 32}
     viewBox="0 0 32 24"
-    className={cx('ff-rv-crown shrink-0 overflow-visible', drawing && 'is-drawing', outline && 'is-outline', className)}
+    className={cx('ff-rv-crown shrink-0 overflow-visible', drawing && 'is-drawing', outline && 'is-outline')}
     style={{ '--d': `${delay}ms` } as CSSProperties}
     role={title ? 'img' : undefined}
     aria-label={title}
@@ -210,8 +208,8 @@ export const PowerBanner = ({ recap, pending, analysis, onOpen }: { recap: Recap
 }
 
 /**
- * The sidebar's card, above your team: the latest reveal to replay, or when the next one drops. It can be put away
- * (`onDismiss`): it folds shut, and focus moves on to the row below so a keyboard user is not dropped on the page.
+ * The sidebar stack's card (playoffs/SideCards frames it): the latest reveal to replay, or when the next one drops.
+ * It can be put away (`onDismiss`): it folds shut.
  */
 export const NavBanner = ({
   recap,
@@ -220,32 +218,26 @@ export const NavBanner = ({
   onOpen,
   onDismiss,
   onLeave,
-  bare,
 }: {
   recap: Recap | null
   pending: RevealPending | null
   analysis: Analysis
   onOpen: () => void
-  onDismiss?: () => void
-  /** Told as it starts to go, in place of moving focus to your team: the card stack moves the next card up and focus to it. */
+  onDismiss: () => void
+  /** Told as it starts to go: the card stack moves the next card up and focus to it. */
   onLeave?: () => void
-  /** Just the card, for the sidebar's card stack (playoffs/SideCards), which frames it. */
-  bare?: boolean
 }) => {
   // Only a pending card keeps time, for its countdown.
   const now = useNow(30000, !!pending)
   const [folded, setFolded] = useState(false)
-  const box = useRef<HTMLDivElement>(null)
   const dismiss = () => {
-    // The next control down (your team) takes focus before this one goes, unless the stack has another card for it.
-    if (onLeave) onLeave()
-    else box.current?.closest('[data-sidebar-body]')?.querySelector<HTMLElement>('[data-sidebar-foot] button')?.focus({ preventScroll: true })
+    onLeave?.()
     setFolded(true)
     // It fades and drops away (ff-leave), then goes; from the keyboard it goes at once.
-    if (byKeyboard()) onDismiss?.()
-    else window.setTimeout(() => onDismiss?.(), motionMs('quick'))
+    if (byKeyboard()) onDismiss()
+    else window.setTimeout(onDismiss, motionMs('quick'))
   }
-  const close = onDismiss && (
+  const close = (
     <button
       type="button"
       onClick={dismiss}
@@ -329,7 +321,7 @@ export const NavBanner = ({
   }
   if (!card) return null
   return (
-    <div ref={box} className={cx('ff-leave', bare ? 'relative' : 'shrink-0 border-t border-ff-line p-2', folded && 'is-gone')}>
+    <div className={cx('ff-leave relative', folded && 'is-gone')}>
       <div className="relative">
         {card}
         {close}

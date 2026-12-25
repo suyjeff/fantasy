@@ -4,7 +4,7 @@ import { useMemo, useRef, useSyncExternalStore } from 'react'
 // it. A component re-renders only when its slice changes (by `Object.is`, or the equality it passes, such as
 // `shallow` for a picked object), not whenever anything in the store does, which a React context cannot do.
 
-export type Store<S> = {
+type Store<S> = {
   get: () => S
   /** Merge a patch (or what a function of the state returns) in; nothing is announced unless a field changes. */
   set: (patch: Partial<S> | ((s: S) => Partial<S>)) => void

@@ -32,17 +32,17 @@ const stamp = (key: string, parsed: Record<string, Broadcast>, at: number) => {
  * comes back into view, and at `wakeAt` (the next kickoff window opening), so a reader re-checks whether to poll
  * exactly when it should start. Live readers put it in their effects' deps to read again.
  */
-export const useLiveTick = (active: boolean, wakeAt: number | null = null, every = 60_000) => {
+export const useLiveTick = (active: boolean, wakeAt: number | null = null) => {
   const [tick, setTick] = useState(0)
   useEffect(() => {
     const bump = () => document.visibilityState === 'visible' && setTick((t) => t + 1)
     document.addEventListener('visibilitychange', bump)
-    const id = active ? window.setInterval(bump, every) : undefined
+    const id = active ? window.setInterval(bump, 60_000) : undefined
     return () => {
       window.clearInterval(id)
       document.removeEventListener('visibilitychange', bump)
     }
-  }, [active, every])
+  }, [active])
   useEffect(() => {
     if (wakeAt == null) return
     // Timers cap at about 24.8 days; a window further off is re-checked by the hour tick long before then.

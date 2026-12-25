@@ -19,14 +19,14 @@ export type NewsItem = {
 }
 
 /** A parsed ESPN entry before it is tied to a Sleeper player. */
-export type RawNews = NewsItem & { espnIds: string[] }
+type RawNews = NewsItem & { espnIds: string[] }
 
 const SOURCE = 'ESPN'
 const BASE = 'https://site.api.espn.com/apis'
 const MINUTE = 60_000
-export const NEWS_TTL = 20 * MINUTE
+const NEWS_TTL = 20 * MINUTE
 /** ESPN keeps old stories on a player's feed; a week old is history, not news. */
-export const NEWS_MAX_AGE = 7 * 24 * 3600_000
+const NEWS_MAX_AGE = 7 * 24 * 3600_000
 
 const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', rsquo: '’', lsquo: '‘', rdquo: '”', ldquo: '“', ndash: '–', mdash: '—', hellip: '…' }
 
@@ -82,25 +82,18 @@ const entry = (e: Record<string, unknown>): RawNews | null => {
   return { id, headline, body, at, url: webUrl(e.links), source: SOURCE, espnIds: athletes(e.categories) }
 }
 
+const parse = (json: unknown, key: 'feed' | 'articles'): RawNews[] => {
+  const items = (json as Record<string, unknown> | null)?.[key]
+  if (!Array.isArray(items)) return []
+  return items.flatMap((e) => {
+    const r = e && typeof e === 'object' ? entry(e as Record<string, unknown>) : null
+    return r ? [r] : []
+  })
+}
 /** The fantasy player-news feed: `{ feed: [...] }`. */
-export const parsePlayerNews = (json: unknown): RawNews[] => {
-  const feed = (json as { feed?: unknown } | null)?.feed
-  if (!Array.isArray(feed)) return []
-  return feed.flatMap((e) => {
-    const r = e && typeof e === 'object' ? entry(e as Record<string, unknown>) : null
-    return r ? [r] : []
-  })
-}
-
+export const parsePlayerNews = (json: unknown) => parse(json, 'feed')
 /** The general NFL news feed: `{ articles: [...] }`. */
-export const parseSiteNews = (json: unknown): RawNews[] => {
-  const articles = (json as { articles?: unknown } | null)?.articles
-  if (!Array.isArray(articles)) return []
-  return articles.flatMap((e) => {
-    const r = e && typeof e === 'object' ? entry(e as Record<string, unknown>) : null
-    return r ? [r] : []
-  })
-}
+export const parseSiteNews = (json: unknown) => parse(json, 'articles')
 
 /**
  * Raw ESPN items tied to Sleeper players through `espnId`, newest first and without repeats. `espnIds` limits
@@ -140,7 +133,7 @@ const getJson = async (url: string): Promise<unknown> => {
   return res.json()
 }
 
-/** What is kept per feed: recent, newest first, a few items, and no essays. These are written to localStorage. */
+/** What is kept per feed: recent, newest first, a few items, and no essays. */
 const KEEP = 5
 const BODY_MAX = 600
 export const trimFeed = (items: RawNews[], now = Date.now(), keep = KEEP): RawNews[] =>
@@ -150,29 +143,18 @@ export const trimFeed = (items: RawNews[], now = Date.now(), keep = KEEP): RawNe
     .slice(0, keep)
     .map((r) => (r.body.length > BODY_MAX ? { ...r, body: r.body.slice(0, BODY_MAX).replace(/\s+\S*$/, '') + '…' } : r))
 
-// Three views can ask for the same feed at once (Overview, Moves, a player's sheet), so they share one request.
-// It is not abortable for the same reason: one view leaving must not cancel another's.
-const inflight = new Map<string, Promise<RawNews[]>>()
-const once = (key: string, load: () => Promise<RawNews[]>) => {
-  let p = inflight.get(key)
-  if (!p) {
-    p = cached<RawNews[]>(key, NEWS_TTL, load).finally(() => inflight.delete(key))
-    inflight.set(key, p)
-  }
-  return p
-}
-
 /** One player's feed from the fantasy API. Throws on failure, so a failure is never cached as "no news". */
 const loadPlayerFeed = (espnId: string) =>
-  once(
+  cached<RawNews[]>(
     `news:p:${espnId}`,
+    NEWS_TTL,
     async () => trimFeed(parsePlayerNews(await getJson(`${BASE}/fantasy/v2/games/ffl/news/players?limit=10&playerId=${encodeURIComponent(espnId)}`))),
   )
 
 /** The league-wide feed, which also catches players the per-player feed lags on. */
 const loadSiteFeed = () =>
   // Only articles that name a player can reach one, so the rest are not kept.
-  once(`news:site`, async () => trimFeed(parseSiteNews(await getJson(`${BASE}/site/v2/sports/football/nfl/news?limit=50`)).filter((r) => r.espnIds.length), Date.now(), 25))
+  cached<RawNews[]>('news:site', NEWS_TTL, async () => trimFeed(parseSiteNews(await getJson(`${BASE}/site/v2/sports/football/nfl/news?limit=50`)).filter((r) => r.espnIds.length), Date.now(), 25))
 
 /** Run `fn` over `xs`, at most `limit` at a time. Each result is its own (a failure becomes null). */
 const pool = async <T, R>(xs: T[], limit: number, fn: (x: T) => Promise<R>): Promise<(R | null)[]> => {

@@ -9,6 +9,7 @@
  * version or an older one; it reads Sleeper itself for a snapshot cut ahead of it. */
 export const TRIM_VERSION = 1
 
+/** Raw weekly stat line keyed by Sleeper stat name (pass_yd, rec, pts_ppr, gp, ...). */
 export type StatLine = Record<string, number>
 export type WeekStats = Record<string, StatLine>
 
@@ -29,7 +30,9 @@ export type RawPlayer = {
   years_exp?: number | null
   depth_chart_order?: number | null
   injury_body_part?: string | null
+  /** When Sleeper last attached news to the player, ms since epoch. */
   news_updated?: number | null
+  /** The same player's id on ESPN, when Sleeper knows it. ESPN leagues map their rosters through it. */
   espn_id?: number | string | null
   active?: boolean
 }
@@ -183,7 +186,7 @@ export const lineKept = (x: RawLine | null | undefined): x is RawLine & { subjec
   !!x && x.sport === 'nfl' && x.subject_type === 'player' && !!x.subject_id && !!x.wager_type && (!x.game_status || x.game_status === 'pre_game')
 
 /** The ~3MB prop board cut to the props the app prices and the fields it reads from them. */
-export const trimLines = (raw: unknown): RawLine[] => {
+const trimLines = (raw: unknown): RawLine[] => {
   const out: RawLine[] = []
   for (const x of (Array.isArray(raw) ? raw : []) as (RawLine | null)[]) {
     if (!lineKept(x)) continue

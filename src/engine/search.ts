@@ -1,16 +1,12 @@
-// One trade search per analysis and config, shared by every view that wants it.
-// The search takes a few hundred milliseconds (several times that on a slow phone); the dashboard widget and the
-// Trades page asking for the same thing should pay for it once. It runs in the engine's worker, which holds the same
-// analysis (src/engine/engineClient askEngine); where there is none, in steps on the page's shared work queue
-// (src/engine/simRunner), a few milliseconds a turn, so the page keeps drawing while it goes (searchTradesAsync). A caller
-// that cannot wait (a sheet's deals, the assistant) runs what is left of it at once (searchTrades).
+// One trade search per analysis and config, shared by every view that wants it, since it takes a few hundred milliseconds
+// (several times that on a slow phone). It runs in the engine's worker (engineClient askEngine), else in steps on the
+// page's work queue (searchTradesAsync); a caller that cannot wait runs what is left of it at once (searchTrades).
 
 import type { Analysis } from './analysis'
 import { DEFAULT_TRADE_CONFIG, findTargets, SUGGESTED_TRADE_CONFIG, type TradeConfig, type TradeIdea, type TradeTarget } from './trades'
 import { askEngine } from './engineClient'
 import { tradeBase, tradeSteps } from './tradeBase'
 import { hurry, runSteps, type Task } from './simRunner'
-import { targetPackages } from './tradeFor'
 import type { LeagueData } from '@/data/useLeagueData'
 
 // Keyed on the market-value table, which keeps its identity across composite
@@ -176,33 +172,6 @@ export const searchTradesAsync = (
       else resolve(e.out)
     })
   })
-}
-
-// Deals for one player, per analysis: the sheet that offers them can be opened, closed and opened again for free.
-const forCache = new WeakMap<Record<string, number>, Map<string, TradeIdea[]>>()
-
-/**
- * Every deal priced for one player on another roster (src/engine/tradeFor targetPackages): the trade search's deals that land
- * him, and the one- and two-player packages from your roster built around him. `cachedOnly` answers only from what
- * has been worked out already (undefined when it has not), so a view can tell whether it must wait.
- */
-export function tradeForIdeas(data: LeagueData, analysis: Analysis, target: string, opts: { cachedOnly: true }): TradeIdea[] | undefined
-export function tradeForIdeas(data: LeagueData, analysis: Analysis, target: string, opts?: { cachedOnly?: false }): TradeIdea[]
-export function tradeForIdeas(data: LeagueData, analysis: Analysis, target: string, opts: { cachedOnly?: boolean } = {}): TradeIdea[] | undefined {
-  const owner = analysis.rosteredBy[target]
-  const key = `${target}:${owner ?? ''}`
-  let byTarget = forCache.get(analysis.market)
-  if (!byTarget) forCache.set(analysis.market, (byTarget = new Map()))
-  const hit = byTarget.get(key)
-  if (hit || opts.cachedOnly) return hit
-  const base = tradeBase(data, analysis)
-  const partner = owner != null ? analysis.teamById[owner] : null
-  const ideas =
-    !base || !partner || owner === analysis.myRosterId
-      ? []
-      : targetPackages({ ...base, partner: { rosterId: partner.rosterId, players: partner.players }, target, searched: searchTrades(data, analysis).ideas })
-  byTarget.set(key, ideas)
-  return ideas
 }
 
 /**

@@ -5,8 +5,8 @@ import type { Adjustment, Adjustments } from '@/engine/adjust'
 import type { Analysis } from '@/engine/analysis'
 import type { Models } from '@/engine/models'
 import type { LeagueData } from '@/data/useLeagueData'
-import type { SectionKey } from '@/shared/shell/Shell'
-import { acceptRead, type AcceptRead } from '@/engine/behavior'
+import type { SectionKey } from '@/shared/shell/sections'
+import { acceptRead, type AcceptRead, type Offer } from '@/engine/behavior'
 import type { GradeRecord, Grades, Lessons } from '@/engine/grades'
 import type { TradeIdea } from '@/engine/trades'
 import type { PlayoffsShared } from '@/shared/hooks/usePlayoffs'
@@ -47,7 +47,7 @@ export type FantasyCtx = {
     lessons: Lessons
     set: (idea: TradeIdea, rec: Omit<GradeRecord, 'partnerId' | 'give' | 'get' | 'at'> | null) => void
     /** A read with your grades applied. */
-    apply: (read: AcceptRead, idea: TradeIdea) => AcceptRead
+    apply: (read: AcceptRead, idea: Offer) => AcceptRead
   }
 }
 
@@ -70,10 +70,9 @@ export const useFantasy = <K extends keyof FantasyCtx>(...keys: K[]): Pick<Fanta
 
 /**
  * What `select` reads of the league when there is one (null when there is none): for pieces like player names that
- * also render outside a league view. Re-renders when the selection changes (by `equal`, Object.is by default).
+ * also render outside a league view. Re-renders when the selection changes (by Object.is).
  */
-export const useFantasyMaybe = <T,>(select: (c: FantasyCtx) => T, equal?: (a: T | null, b: T | null) => boolean): T | null =>
-  useApp((s) => (s.fantasy ? select(s.fantasy) : null), equal)
+export const useFantasyMaybe = <T,>(select: (c: FantasyCtx) => T): T | null => useApp((s) => (s.fantasy ? select(s.fantasy) : null))
 
 /**
  * How a trade is likely to land for you: the trade read, with your grades applied unless `graded` is false
@@ -84,7 +83,7 @@ export const useTradeRead = () => {
   // Where trades cannot carry FAAB (ESPN), there is no sweetener to suggest.
   const faab = data.tradeFaab ? models.faab : null
   return useCallback(
-    (idea: TradeIdea, graded = true) => {
+    (idea: Offer, graded = true) => {
       const base = acceptRead(idea, analysis.myRosterId ?? -1, models.behavior, models.perceived, analysis.currency, faab, models.momentum)
       return graded ? grades.apply(base, idea) : base
     },

@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { runTurn, houseStatus, keys, testKey, listModels } from '..'
-import { AsgmError, complete, resetHouseVersion, toAnthropicMessages, toGeminiContents, toOpenAiMessages, type CompleteReq, type Msg } from '../providers'
+import { runTurn, houseStatus, keys, testKey, listModels, type RunTurnArgs } from '..'
+import { AsgmError, complete, toAnthropicMessages, toGeminiContents, toOpenAiMessages, type CompleteReq, type Msg } from '../providers'
 import type { AsgmEvent, StoredKey } from '../types'
 import { fixtureLeague } from '@/__tests__/assistantFixture'
 import { checkBody } from '../../../../../workers/grades/src/assistant'
-import { ASGM_LIMITS, ASGM_TOOL_NAMES_V1 } from '../../../../../workers/grades/src/asgmShared'
+import { ASGM_LIMITS } from '../../../../../workers/grades/src/asgmShared'
 import type { AsgmMessage } from '../types'
 
 // Every provider behind one call shape, against a mocked fetch: streaming text, tool calls, errors that say what to do.
@@ -192,6 +192,7 @@ describe('errors say what to do next', () => {
     expect(await code(json({ error: { message: 'Rate limit reached' } }, 429))).toMatchObject({ code: 'rate', message: 'Too many questions in a minute for your OpenAI key. Wait a moment and try again.' })
     expect((await code(json({ error: { message: 'You exceeded your current quota', code: 'insufficient_quota' } }, 429)))!.code).toBe('key')
     expect((await code(json({}, 500)))!.code).toBe('provider')
+    expect((await code(json({ message: 'bad thing' }, 400)))!.message).toBe('OpenAI refused the request: bad thing. Try another model, or ask again.')
     expect((await code(new TypeError('Failed to fetch')))!.code).toBe('offline')
     const ac = new AbortController()
     ac.abort()
@@ -214,19 +215,24 @@ describe('errors say what to do next', () => {
 })
 
 describe('a whole turn', () => {
+  /** Asks the fixture league's GM, on the free model unless told otherwise: every event, in order. */
+  const askGm = async (text: string, over: Partial<RunTurnArgs> = {}, signal = new AbortController().signal) => {
+    const events: AsgmEvent[] = []
+    await runTurn({ history: [], text, league: fixtureLeague(), provider: 'house', ...over }, (e) => events.push(e), signal)
+    return events
+  }
+  const shown = (events: AsgmEvent[]) => events.reduce((acc, e) => (e.type === 'text' ? (e.reset ? '' : acc) + e.delta : acc), '')
+
   beforeEach(() => {
     process.env.VITE_FF_GRADES_URL = 'https://worker.test'
   })
   afterEach(() => {
     delete process.env.VITE_FF_GRADES_URL
-    resetHouseVersion()
   })
 
   it('answers a plain lookup from the league itself: no model, no request, any team', async () => {
-    const lg = fixtureLeague()
     mockFetch(new Error('no network'))
-    const events: AsgmEvent[] = []
-    await runTurn({ history: [], text: 'what team has Puka', league: lg, provider: 'house' }, (e) => events.push(e), new AbortController().signal)
+    const events = await askGm('what team has Puka')
     expect(calls).toHaveLength(0)
     // The answer first, then its card under it.
     expect(events.map((e) => e.type)).toEqual(['step', 'step', 'action', 'text', 'card', 'done'])
@@ -236,16 +242,14 @@ describe('a whole turn', () => {
     expect(events[5]).toEqual({ type: 'done', provider: 'app', model: 'instant lookup' })
     // A judgment about the same player is the model's.
     mockFetch(json({ message: { content: 'Pass.', tool_calls: [] }, provider: 'workers-ai', model: 'm' }))
-    await runTurn({ history: [], text: 'should I trade for Puka?', league: lg, provider: 'house' }, () => {}, new AbortController().signal)
+    await askGm('should I trade for Puka?')
     expect(calls).toHaveLength(1)
   }, 30_000)
 
   it('answers from the pack when the free model fails on a step that offers tools', async () => {
     // The live relay on Workers AI returned 502 whenever the model reached for a tool: answer without tools instead.
-    const lg = fixtureLeague()
     mockFetch(json({ error: 'The model had an error. Try again in a minute.', code: 'provider', remaining: 15 }, 502), json({ message: { content: 'Two-Point Tries: +4.4 pts/wk from a league-average WR.', tool_calls: [] }, provider: 'workers-ai', model: 'm', remaining: 14 }))
-    const events: AsgmEvent[] = []
-    await runTurn({ history: [], text: 'which team needs a WR most', league: lg, provider: 'house' }, (e) => events.push(e), new AbortController().signal)
+    const events = await askGm('which team needs a WR most')
     expect(calls).toHaveLength(2)
     expect(body(0).tools.length).toBeGreaterThan(0)
     expect(body(1).tools).toEqual([])
@@ -254,34 +258,17 @@ describe('a whole turn', () => {
     expect(events[events.length - 1]).toMatchObject({ type: 'done', remaining: 14 })
     // Only once: a second failure is the manager's error to see.
     mockFetch(json({ error: 'x', code: 'provider' }, 502))
-    const again: AsgmEvent[] = []
-    await runTurn({ history: [], text: 'which team needs a WR most', league: lg, provider: 'house' }, (e) => again.push(e), new AbortController().signal)
+    const again = await askGm('which team needs a WR most')
     expect(calls).toHaveLength(2)
     expect(again[again.length - 1]).toMatchObject({ type: 'error', code: 'provider' })
   }, 30_000)
 
-  it('offers a relay that predates the newer tools only the ones it knows, from then on', async () => {
-    const lg = fixtureLeague()
-    mockFetch(json({ error: 'tool not allowed: league_needs' }, 400), () => json({ message: { content: 'Two-Point Tries.', tool_calls: [] }, provider: 'workers-ai', model: 'm' }))
-    await runTurn({ history: [], text: 'which team needs a WR most', league: lg, provider: 'house' }, () => {}, new AbortController().signal)
-    expect(calls).toHaveLength(2)
-    expect(body(0).tools.map((t: { name: string }) => t.name)).toContain('league_needs')
-    expect(body(1).tools.every((t: { name: string }) => ASGM_TOOL_NAMES_V1.includes(t.name))).toBe(true)
-    // The next question goes straight to the old set: no refused request first.
-    mockFetch(() => json({ message: { content: 'Two-Point Tries.', tool_calls: [] }, provider: 'workers-ai', model: 'm' }))
-    await runTurn({ history: [], text: 'which team needs a WR most', league: lg, provider: 'house' }, () => {}, new AbortController().signal)
-    expect(calls).toHaveLength(1)
-    expect(body(0).tools.some((t: { name: string }) => t.name === 'league_needs')).toBe(false)
-  }, 30_000)
-
   it('pre-runs, relays to the house worker, runs the tool it asks for, then answers', async () => {
-    const lg = fixtureLeague()
     mockFetch(
       json({ message: { content: '', tool_calls: [{ id: 'c1', name: 'playoff_odds', arguments: '{}' }] }, provider: 'groq', model: 'm', remaining: 14 }),
       json({ message: { content: 'Start Chuba Hubbard.\n- 14.4 projected.', tool_calls: [] }, provider: 'groq', model: 'm', remaining: 14 }),
     )
-    const events: AsgmEvent[] = []
-    await runTurn({ history: [], text: 'Should I bench my RB2 against the Ravens?', league: lg, provider: 'house' }, (e) => events.push(e), new AbortController().signal)
+    const events = await askGm('Should I bench my RB2 against the Ravens?')
     const steps = events.filter((e): e is Extract<AsgmEvent, { type: 'step' }> => e.type === 'step')
     // His own call first (start_sit on the one player named), then the lineup around him.
     expect(steps.map((s) => `${s.tool}:${s.status}`)).toEqual(['start_sit:running', 'start_sit:done', 'lineup:running', 'lineup:done', 'playoff_odds:running', 'playoff_odds:done'])
@@ -303,15 +290,13 @@ describe('a whole turn', () => {
   }, 30_000)
 
   it("shows one compact card for one team's playoff path, whatever is on screen or looked up", async () => {
-    const lg = fixtureLeague()
     // The model also scouts the team's roster to research the answer: that is not shown.
     mockFetch(
       json({ message: { content: '', tool_calls: [{ id: 'c1', name: 'team', arguments: '{"team":"Fourth & Long"}' }] }, provider: 'groq', model: 'm' }),
       json({ message: { content: 'Fourth & Long are in good shape.', tool_calls: [] }, provider: 'groq', model: 'm' }),
     )
-    const events: AsgmEvent[] = []
     const context = { view: 'sheet/team', label: 'Fourth & Long', focus: { kind: 'team' as const, rosterId: 4, label: 'Fourth & Long' } }
-    await runTurn({ history: [], text: 'Fourth & Long playoff path', context, league: lg, provider: 'house' }, (e) => events.push(e), new AbortController().signal)
+    const events = await askGm('Fourth & Long playoff path', { context })
     const steps = events.filter((e): e is Extract<AsgmEvent, { type: 'step' }> => e.type === 'step' && e.status === 'done').map((s) => s.tool)
     expect(steps).toEqual(['playoff_odds', 'team', 'team'])
     // The race read for the team asked about.
@@ -322,10 +307,8 @@ describe('a whole turn', () => {
   }, 30_000)
 
   it('makes at most four model calls, the last without tools', async () => {
-    const lg = fixtureLeague()
     mockFetch(() => json({ message: { content: '', tool_calls: [{ id: `x${calls.length}`, name: 'standings', arguments: '{}' }] }, provider: 'groq', model: 'm' }))
-    const events: AsgmEvent[] = []
-    await runTurn({ history: [], text: 'hello', league: lg, provider: 'house' }, (e) => events.push(e), new AbortController().signal)
+    const events = await askGm('hello')
     expect(calls).toHaveLength(4)
     expect(body(3).tools).toEqual([])
     expect(body(2).tools.length).toBeGreaterThan(0)
@@ -333,7 +316,6 @@ describe('a whole turn', () => {
   }, 30_000)
 
   it('keeps every request inside the relay’s limits: tool calls, messages and size', async () => {
-    const lg = fixtureLeague()
     const many = Array.from({ length: 7 }, (_, i) => ({ id: `m${i}`, name: i === 0 ? 'run_shell' : i === 1 ? 'player' : 'standings', arguments: i === 1 ? JSON.stringify({ player: 'x'.repeat(3000) }) : `{"n":${i}}` }))
     const big = (i: number) => ({ id: `b${i}`, name: 'matchup', arguments: `{"week":${11 + i}}` })
     mockFetch(
@@ -346,8 +328,7 @@ describe('a whole turn', () => {
     const history: AsgmMessage[] = Array.from({ length: 24 }, (_, i) =>
       i % 2 ? { role: 'gm', id: `g${i}`, text: 'y'.repeat(900), steps: [], cards: [], actions: [], at: 0 } : { role: 'user', id: `u${i}`, text: 'x'.repeat(600), at: 0 },
     )
-    const events: AsgmEvent[] = []
-    await runTurn({ history, text: 'Who should I start this week?', league: lg, provider: 'house' }, (e) => events.push(e), new AbortController().signal)
+    const events = await askGm('Who should I start this week?', { history })
     expect(events[events.length - 1]).toMatchObject({ type: 'done' })
     expect(calls).toHaveLength(4)
     for (let i = 0; i < calls.length; i++) {
@@ -361,11 +342,9 @@ describe('a whole turn', () => {
   }, 60_000)
 
   it('lets the model retry a failed call, and points a repeat of a good one at its result', async () => {
-    const lg = fixtureLeague()
     const ask = (id: string, player: string) => json({ message: { content: '', tool_calls: [{ id, name: 'player', arguments: JSON.stringify({ player }) }] }, provider: 'groq', model: 'm' })
     mockFetch(ask('a', 'Zzyzx Nobody'), ask('b', 'Zzyzx Nobody'), ask('c', 'Zay Flowers'), json({ message: { content: 'Done.', tool_calls: [] }, provider: 'groq', model: 'm' }))
-    const events: AsgmEvent[] = []
-    await runTurn({ history: [], text: 'hello', league: lg, provider: 'house' }, (e) => events.push(e), new AbortController().signal)
+    const events = await askGm('hello')
     const toolMsgs = body(3).messages.filter((m: { role: string }) => m.role === 'tool').map((m: { content: string }) => m.content)
     // Both failures really ran (each says why), and the good call ran too.
     expect(toolMsgs[0]).toMatch(/^Error: no player matches/)
@@ -374,12 +353,11 @@ describe('a whole turn', () => {
     expect(events.filter((e) => e.type === 'step' && e.status === 'error')).toHaveLength(2)
     // A repeat of a pre-run that succeeded points at CONTEXT.
     mockFetch(json({ message: { content: '', tool_calls: [{ id: 'z', name: 'lineup', arguments: '{}' }] }, provider: 'groq', model: 'm' }), json({ message: { content: 'Done.', tool_calls: [] }, provider: 'groq', model: 'm' }))
-    await runTurn({ history: [], text: 'Who should I start this week?', league: lg, provider: 'house' }, () => {}, new AbortController().signal)
+    await askGm('Who should I start this week?')
     expect(body(1).messages[body(1).messages.length - 1].content).toBe('Same call as before: its result is the [lineup] result in CONTEXT above; nothing has changed since.')
   }, 60_000)
 
   it('shows only the answering step’s text: a preamble before tool calls never reaches the answer', async () => {
-    const lg = fixtureLeague()
     const step = (text: string, tool: boolean) =>
       sse(
         [
@@ -390,12 +368,9 @@ describe('a whole turn', () => {
         true,
       )
     const final = 'Start Chuba Hubbard. He projects 14.4 against a tough Baltimore defense, and nobody on your bench is within six points of him this week, so he stays in the lineup.'
-    const shown = (events: AsgmEvent[]) =>
-      events.reduce((acc, e) => (e.type === 'text' ? (e.reset ? '' : acc) + e.delta : acc), '')
     // A short preamble is held back and dropped: no reset needed.
     mockFetch(step('Checking the standings.', true), step(final, false))
-    const a: AsgmEvent[] = []
-    await runTurn({ history: [], text: 'hello', league: lg, provider: 'openai', key: key('openai', 'gpt-x') }, (e) => a.push(e), new AbortController().signal)
+    const a = await askGm('hello', { provider: 'openai', key: key('openai', 'gpt-x') })
     expect(a.filter((e) => e.type === 'text').map((e) => (e as { delta: string }).delta).join('')).toBe(final)
     expect(a.some((e) => e.type === 'text' && e.reset)).toBe(false)
     // The final answer still streams, in pieces.
@@ -403,8 +378,7 @@ describe('a whole turn', () => {
     // A long preamble that already streamed is taken back with a reset.
     const long = 'Let me look at this carefully. '.repeat(8)
     mockFetch(step(long, true), step(final, false))
-    const b: AsgmEvent[] = []
-    await runTurn({ history: [], text: 'hello', league: lg, provider: 'openai', key: key('openai', 'gpt-x') }, (e) => b.push(e), new AbortController().signal)
+    const b = await askGm('hello', { provider: 'openai', key: key('openai', 'gpt-x') })
     expect(b.some((e) => e.type === 'text' && e.reset)).toBe(true)
     expect(shown(b)).toBe(final)
     expect(b[b.length - 1]).toMatchObject({ type: 'done' })
@@ -416,14 +390,11 @@ describe('a whole turn', () => {
     const WRONG = "Start Jameson Williams.\n- Josh Downs' matchup is tough (ARI WR defense #5) and he trails Williams by 3.2 projected."
     const RIGHT = "Start Jameson Williams.\n- He projects 10.3 to Josh Downs' 7.1.\n- Downs has the softer matchup (ARI allows the 5th-most WR points), but the projection already counts it."
     const FIX = "Correction: ARI allows the 5th-most WR points (+12% vs average); that's a favorable matchup for Josh Downs."
-    const shown = (events: AsgmEvent[]) => events.reduce((acc, e) => (e.type === 'text' ? (e.reset ? '' : acc) + e.delta : acc), '')
     const checkStep = (events: AsgmEvent[]) => events.filter((e): e is Extract<AsgmEvent, { type: 'step' }> => e.type === 'step' && e.tool === 'check')
 
     it('lets a right answer through untouched, in one call', async () => {
-      const lg = fixtureLeague()
       mockFetch(reply(RIGHT))
-      const events: AsgmEvent[] = []
-      await runTurn({ history: [], text: Q, league: lg, provider: 'house' }, (e) => events.push(e), new AbortController().signal)
+      const events = await askGm(Q)
       expect(calls).toHaveLength(1)
       expect(events.some((e) => e.type === 'text' && e.reset)).toBe(false)
       expect(checkStep(events)).toEqual([])
@@ -435,11 +406,9 @@ describe('a whole turn', () => {
     }, 30_000)
 
     it('never spends a round trip or a correction on a number alone', async () => {
-      const lg = fixtureLeague()
       const odd = 'Start Jameson Williams over Josh Downs.\n- He projects 19.6 this week.'
       mockFetch(reply(odd), reply(RIGHT))
-      const events: AsgmEvent[] = []
-      await runTurn({ history: [], text: Q, league: lg, provider: 'house' }, (e) => events.push(e), new AbortController().signal)
+      const events = await askGm(Q)
       expect(calls).toHaveLength(1)
       expect(events.some((e) => e.type === 'text' && e.reset)).toBe(false)
       expect(checkStep(events)).toEqual([])
@@ -447,10 +416,8 @@ describe('a whole turn', () => {
     }, 30_000)
 
     it('repairs a matchup read backwards in one more round trip, and replaces the streamed text', async () => {
-      const lg = fixtureLeague()
       mockFetch(reply(WRONG), reply(RIGHT))
-      const events: AsgmEvent[] = []
-      await runTurn({ history: [], text: Q, league: lg, provider: 'house' }, (e) => events.push(e), new AbortController().signal)
+      const events = await askGm(Q)
       expect(calls).toHaveLength(2)
       expect(body(1).step).toBe(1)
       expect(body(1).turn).toBe(body(0).turn)
@@ -465,30 +432,24 @@ describe('a whole turn', () => {
     }, 30_000)
 
     it('appends the app\'s correction when the repair is still wrong', async () => {
-      const lg = fixtureLeague()
       mockFetch(reply(WRONG), reply('Start Jameson Williams. Downs has a brutal matchup with ARI.'))
-      const events: AsgmEvent[] = []
-      await runTurn({ history: [], text: Q, league: lg, provider: 'house' }, (e) => events.push(e), new AbortController().signal)
+      const events = await askGm(Q)
       expect(calls).toHaveLength(2)
       expect(shown(events)).toBe(`Start Jameson Williams. Downs has a brutal matchup with ARI.\n\n${FIX}`)
       expect(checkStep(events)[1].detail).toBe('1 correction below')
     }, 30_000)
 
     it('appends the correction when the repair call fails', async () => {
-      const lg = fixtureLeague()
       mockFetch(reply(WRONG), json({ error: 'x', code: 'provider' }, 502))
-      const events: AsgmEvent[] = []
-      await runTurn({ history: [], text: Q, league: lg, provider: 'house' }, (e) => events.push(e), new AbortController().signal)
+      const events = await askGm(Q)
       expect(shown(events)).toBe(`${WRONG}\n\n${FIX}`)
       expect(events[events.length - 1]).toMatchObject({ type: 'done' })
     }, 30_000)
 
     it('corrects without a model call when the question has no round trip left', async () => {
-      const lg = fixtureLeague()
       const ask = (i: number) => json({ message: { content: '', tool_calls: [{ id: `s${i}`, name: 'standings', arguments: `{"n":${i}}` }] }, provider: 'groq', model: 'm' })
       mockFetch(ask(0), ask(1), ask(2), reply(WRONG))
-      const events: AsgmEvent[] = []
-      await runTurn({ history: [], text: Q, league: lg, provider: 'house' }, (e) => events.push(e), new AbortController().signal)
+      const events = await askGm(Q)
       expect(calls).toHaveLength(4)
       expect(body(3).step).toBe(3)
       expect(shown(events)).toBe(`${WRONG}\n\n${FIX}`)
@@ -496,40 +457,34 @@ describe('a whole turn', () => {
     }, 30_000)
 
     it('catches a call turned around, and a trade taken that the app declines', async () => {
-      const lg = fixtureLeague()
       mockFetch(reply('Start Josh Downs.\n- ARI allows the 5th-most WR points.'), reply(RIGHT))
-      const a: AsgmEvent[] = []
-      await runTurn({ history: [], text: Q, league: lg, provider: 'house' }, (e) => a.push(e), new AbortController().signal)
+      const a = await askGm(Q)
       expect(body(1).messages[body(1).messages.length - 1].content).toMatch(/Your first line contradicts the app's call\. The call is: start Jameson Williams over Josh Downs \(in the best week 11 lineup at WR; \+3\.2 projected\)\. Josh Downs sits\./)
       expect(shown(a)).toBe(RIGHT)
       mockFetch(reply('Make the offer. Puka Nacua is a WR1 when healthy.'), reply("Decline.\n- It costs you 4.2 pts/wk."))
-      const b: AsgmEvent[] = []
-      await runTurn({ history: [], text: 'Would Fourth & Long take Chuba Hubbard for Puka Nacua?', league: lg, provider: 'house' }, (e) => b.push(e), new AbortController().signal)
+      const b = await askGm('Would Fourth & Long take Chuba Hubbard for Puka Nacua?')
       expect(calls).toHaveLength(2)
       expect(shown(b)).toBe('Decline.\n- It costs you 4.2 pts/wk.')
     }, 60_000)
 
     it('gives a judgment on your own key the provider\'s normal reasoning and room for it; a lookup stays low', async () => {
-      const lg = fixtureLeague()
       const done = () => sse([{ choices: [{ delta: { content: RIGHT } }] }, '[DONE]'].map((x) => (typeof x === 'string' ? x : JSON.stringify(x))), true)
       mockFetch(done)
-      await runTurn({ history: [], text: Q, league: lg, provider: 'groq', key: key('groq') }, () => {}, new AbortController().signal)
+      await askGm(Q, { provider: 'groq', key: key('groq') })
       expect(body(0)).toMatchObject({ reasoning_effort: 'medium', max_completion_tokens: 3000 })
       mockFetch(() => sse([JSON.stringify({ choices: [{ delta: { content: 'Hello.' } }] }), '[DONE]'], true))
-      await runTurn({ history: [], text: 'hello', league: lg, provider: 'groq', key: key('groq') }, () => {}, new AbortController().signal)
+      await askGm('hello', { provider: 'groq', key: key('groq') })
       expect(body(0)).toMatchObject({ reasoning_effort: 'low', max_completion_tokens: 1500 })
     }, 30_000)
   })
 
   it('reports a stop as aborted', async () => {
-    const lg = fixtureLeague()
     const ac = new AbortController()
     mockFetch(() => {
       ac.abort()
       throw new DOMException('Aborted', 'AbortError')
     })
-    const events: AsgmEvent[] = []
-    await runTurn({ history: [], text: 'Who should I start?', league: lg, provider: 'house' }, (e) => events.push(e), ac.signal)
+    const events = await askGm('Who should I start?', {}, ac.signal)
     expect(events[events.length - 1]).toMatchObject({ type: 'error', code: 'aborted' })
   }, 30_000)
 
@@ -556,8 +511,12 @@ describe('BYOK keys', () => {
 
 describe('the browser id for the free allowance', () => {
   it('stays the same for the page’s lifetime, even when storage is blocked', async () => {
-    const { clientId, resetClientId } = await import('../keys')
-    resetClientId()
+    // Each load of the module is a new page.
+    const load = async () => {
+      vi.resetModules()
+      return (await import('../keys')).clientId
+    }
+    let clientId = await load()
     const get = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
       throw new Error('SecurityError')
     })
@@ -571,11 +530,10 @@ describe('the browser id for the free allowance', () => {
     get.mockRestore()
     set.mockRestore()
     // With storage working, the stored id is the page's from the first read on.
-    resetClientId()
+    clientId = await load()
     localStorage.setItem('ff:asgm:client', 'abcdefghij0123456789')
     expect(clientId()).toBe('abcdefghij0123456789')
     localStorage.removeItem('ff:asgm:client')
     expect(clientId()).toBe('abcdefghij0123456789')
-    resetClientId()
   })
 })

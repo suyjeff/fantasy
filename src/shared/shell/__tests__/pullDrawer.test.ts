@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { PULL_EDGE, pullDrawer, pullHandoff } from '../Shell'
+import { PULL_EDGE, pullDrawer, pullHandoff } from '../pullDrawer'
 
 // The phone drawer's swipe to open, from the top bar: what it takes, what it leaves to the browser and the buttons.
 

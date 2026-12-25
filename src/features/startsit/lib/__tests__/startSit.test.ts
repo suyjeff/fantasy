@@ -6,7 +6,6 @@ import {
   comboDiff,
   comboProblem,
   decide,
-  eligibleSlots,
   gameFrom,
   histogram,
   ifPlays,
@@ -217,10 +216,6 @@ describe('the lineup around them', () => {
     const [wr3] = seatsFor(input, ['wr3'], [['wr3']])
     expect(wr3.slot).toBeNull()
   })
-  it('lists the slots a player can fill', () => {
-    expect(eligibleSlots(input.slots, ['WR'])).toEqual(['WR', 'FLEX'])
-    expect(eligibleSlots(input.slots, ['QB'])).toEqual(['QB'])
-  })
   it('checks that each set of a combo can start together', () => {
     expect(comboProblem([['wr1', 'wr2'], ['wr1', 'fa']], input.slots, players)).toBeNull()
     expect(comboProblem([['wr1'], ['wr2', 'fa']], input.slots, players)).toBe('Fill both sets')
@@ -231,7 +226,7 @@ describe('the lineup around them', () => {
   })
   it('names a set the same whichever way it was picked, and what two sets differ by', () => {
     expect(setKey(['b', 'a'])).toBe(setKey(['a', 'b']))
-    expect(comboDiff(['a', 'b'], ['a', 'c'])).toEqual({ onlyA: ['b'], onlyB: ['c'], shared: ['a'] })
+    expect(comboDiff(['a', 'b'], ['a', 'c'])).toEqual(['b'])
   })
 })
 
@@ -259,11 +254,11 @@ describe('the call', () => {
   const draws = simulate([O('a', 15), O('b', 14.4), O('c', 9)], 6000)
   const opt = (key: string, m: number, win: number | null = null) => ({ key, draws: draws[key], mean: m, win })
 
-  it('grades how sure a call is from the head-to-head share', () => {
-    expect(strengthOf(0.52)).toBe('toss-up')
-    expect(strengthOf(0.58)).toBe('lean')
-    expect(strengthOf(CLOSE_P)).toBe('start')
-    expect(strengthOf(0.8)).toBe('easy')
+  it('grades how sure a call is from the head-to-head share and whether it is close', () => {
+    expect(strengthOf(0.52, true)).toBe('toss-up')
+    expect(strengthOf(0.58, true)).toBe('lean')
+    expect(strengthOf(CLOSE_P, false)).toBe('start')
+    expect(strengthOf(0.8, false)).toBe('easy')
   })
   it('calls it close under 60%, or under 65% when the odds barely move', () => {
     expect(isClose(0.57, null)).toBe(true)
@@ -285,6 +280,13 @@ describe('the call', () => {
     expect(v.next).toBe('b')
     expect(v.close).toBe(true)
     expect(v.dMean).toBeCloseTo(0.6)
+  })
+  it('leans, never more, when neither choice changes your week', () => {
+    const ahead = Float64Array.from({ length: 100 }, (_, i) => (i < 63 ? 12 : 8))
+    const flat = new Float64Array(100).fill(10)
+    const v = decide([{ key: 'a', draws: ahead, mean: 10.5, win: 0.5 }, { key: 'b', draws: flat, mean: 10, win: 0.496 }])!
+    expect(v.close).toBe(true)
+    expect(v.strength).toBe('lean')
   })
   it('lets your win odds overrule the points when they disagree by enough', () => {
     const v = decide([opt('a', 15, 0.4), opt('b', 14.4, 0.42)])!
@@ -315,13 +317,15 @@ describe('the call', () => {
   it('says so when the points and the weeks won disagree', () => {
     const v = { pick: 'a', next: 'b', pBeat: 0.47, dMean: 1.8, dWin: null, strength: 'toss-up' as const, close: true, basis: 'points' as const, lean: null }
     const s = summarize(draws.a, { boom: 20, bust: 5 })
-    expect(whyClose(v, { a: s, b: s }, (k) => k.toUpperCase(), () => null)).toBe('A projects 1.8 more, but B outscores him in 53% of simulated weeks: A’s average leans on his big games.')
+    expect(whyClose(v, { a: s, b: s }, (k) => k.toUpperCase(), () => null)).toBe('A projects more, but B wins more weeks: A’s average leans on his big games.')
   })
-  it('explains a close call with the edge each side has', () => {
+  it('explains a close call with what the other side has back', () => {
     const v = decide([opt('a', 15), opt('b', 14.4)])!
     const sum = { a: summarize(draws.a, { boom: 20, bust: 5 }), b: { ...summarize(draws.b, { boom: 20, bust: 5 }), p90: 40 } }
     const text = whyClose(v, sum, (k) => k.toUpperCase(), () => null)
-    expect(text).toMatch(/^A projects 0\.6 more, but B has the higher ceiling \(40 vs \d+\)\. A wins \d+% of simulated weeks\.$/)
+    expect(text).toBe('A projects more, but B has the higher ceiling.')
+    // Nothing back: the figures say it.
+    expect(whyClose(v, { a: sum.a, b: sum.a }, (k) => k.toUpperCase(), () => null)).toBeNull()
   })
 })
 
@@ -394,7 +398,7 @@ describe('a defense in the prose', () => {
     const sims = simulate([O('def', 9, { pos: 'DEF' }), O('wr', 8)], 4000)
     const v = { pick: 'def', next: 'wr', pBeat: 0.47, dMean: 1, dWin: null, strength: 'toss-up' as const, close: true, basis: 'points' as const, lean: null }
     const s = summarize(sims.def, { boom: 15, bust: 4 })
-    expect(whyClose(v, { def: s, wr: s }, (k) => k.toUpperCase(), () => null, (k) => pronouns(k === 'def' ? 'DEF' : 'WR'))).toBe('DEF projects 1.0 more, but WR outscores it in 53% of simulated weeks: DEF’s average leans on its big games.')
+    expect(whyClose(v, { def: s, wr: s }, (k) => k.toUpperCase(), () => null, (k) => pronouns(k === 'def' ? 'DEF' : 'WR'))).toBe('DEF projects more, but WR wins more weeks: DEF’s average leans on its big games.')
   })
   it('names wind and snow against a passer outdoors, for the side indoors', () => {
     const s = scenarios([
@@ -434,7 +438,7 @@ describe('review fixes', () => {
     expect(two.pick).toBe(one.pick)
     expect(two.next).toBe(one.next)
   })
-  it('words an odds call by which way the points go', () => {
+  it('weighs an odds call against the next best by the odds', () => {
     // Three options: c wins on the odds, and the next best by odds (b) projects less than c.
     const v = decide(
       [
@@ -447,12 +451,8 @@ describe('review fixes', () => {
     expect(v.pick).toBe('c')
     expect(v.next).toBe('b')
     expect(v.dMean).toBeGreaterThan(0)
-    const sum = { a: summarize(sims.a, { boom: 20, bust: 5 }), b: summarize(sims.b, { boom: 20, bust: 5 }), c: summarize(sims.c, { boom: 20, bust: 5 }) }
-    const text = whyClose({ ...v, close: true }, sum, (k) => k.toUpperCase(), () => null)
-    expect(text).not.toMatch(/B projects/)
-    expect(text).toMatch(/^C has the safer floor/)
-    // Where the next best does project more, it says so.
-    expect(whyClose({ ...v, dMean: -1.2, close: true }, sum, (k) => k.toUpperCase(), () => null)).toMatch(/^B projects 1\.2 more, but C has/)
+    // The call's own line says what the odds want.
+    expect(whyClose({ ...v, close: true }, {}, (k) => k, () => null)).toBeNull()
   })
   it('counts a final game with no points posted as a zero, not his projection', () => {
     expect(finalGame(undefined)).toEqual({ mean: 0, play: 1, sd: 0 })

@@ -20,7 +20,7 @@ export type RevealSource = {
 
 /** A reveal on screen. `run` is bumped to play it again from the start; `asked` when a press opened it (a banner, the
  *  palette, Replay), not the reveal opening by itself or for a shared link. */
-export type RevealOpen = { run: number; asked?: boolean }
+type RevealOpen = { run: number; asked?: boolean }
 
 /**
  * What the reveal says aloud as its act changes: a count as the ranks start rolling, one ready as the week lands
@@ -33,7 +33,7 @@ export const revealCue = (act: string, was: string | null, asked: boolean): 'cou
 const playoffStartOf = (data: LeagueData) => Number(data.league.settings?.playoff_week_start ?? 15)
 
 /** Each player's pre-game projection for a week: the one kept for a settled week, else the live one. */
-export const weekProjections = (data: LeagueData, week: number) =>
+const weekProjections = (data: LeagueData, week: number) =>
   data.pastProjections[week] ?? (data.projectionWeek === week ? data.projections : null) ?? data.horizon.find((h) => h.week === week)?.pts ?? null
 
 /** The recap for a week, from the league's matchups. */
@@ -303,5 +303,3 @@ const nextGate = (games: Parameters<typeof revealGate>[0], now: number) => {
   }
   return next
 }
-
-export type RevealApi = ReturnType<typeof useReveal>

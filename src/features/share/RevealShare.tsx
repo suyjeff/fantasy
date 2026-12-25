@@ -1,48 +1,17 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { Recap } from '@/engine/recap'
 import { sharedUrl } from '@/data/sharedGrades'
 import { useFantasy } from '@/shared/store/fantasy'
-import { ogText, postCard, readPalette, renderOgCard, renderRankCard, toBlob, type CardInput, type OgInput } from './shareCards'
+import { ogText, postCard, renderOgCard, renderRankCard, toBlob, type CardInput, type OgInput, type Palette } from './shareCards'
+import { OG_MAX, copyText, save, usePalette, useStatus } from './shareKit'
 import { deepLinkUrl } from '@/shared/hooks/useDeepLink'
-import { byKeyboard, cx } from '@/shared/ds'
+import { SHARE, byKeyboard, cx } from '@/shared/ds'
 import { haptic } from '@/shared/lib/haptics'
+import { readJson, writeStored } from '@/shared/lib/storage'
 
-// Sharing the Power Rank. The Share button opens a small sheet: a preview of the card a message will unfurl to, a link
-// that opens the week in the app (asking for a fantasy name first, as any visit does), and the full ranking as a PNG.
-//
-// The link is the shared worker's (workers/grades/src/share.ts), which holds the preview card and its tags for link
-// previews, and sends people on to the app. Everything is made ahead, in idle time after the recap has settled, so a
-// tap on Share link or Copy link only has to hand over what is ready: a browser opens its share sheet only from a tap.
-// With no worker (or if it is down) the link is the plain address in the app, which still opens the right week.
-
-/** Whether a clicked `download` link is honoured: not in an iOS home-screen app or an in-app browser, which ignore it. */
-const canDownload = () => {
-  const ua = navigator.userAgent
-  const ios = /iPad|iPhone|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)
-  const standalone = (navigator as Navigator & { standalone?: boolean }).standalone === true || window.matchMedia('(display-mode: standalone)').matches
-  const inApp = /FBAN|FBAV|Instagram|Line\/|MicroMessenger|Snapchat|; wv\)/.test(ua)
-  return !inApp && !(ios && standalone)
-}
-
-/** Saves the file by a link the page clicks itself, or opens it in a tab to be pressed and held where that cannot be. */
-export const save = (file: File): 'downloaded' | 'opened' => {
-  const url = URL.createObjectURL(file)
-  const a = document.createElement('a')
-  a.href = url
-  const down = canDownload()
-  if (down) a.download = file.name
-  else {
-    a.target = '_blank'
-    a.rel = 'noopener'
-  }
-  document.body.appendChild(a)
-  a.click()
-  a.remove()
-  // A tab that was opened still needs the file after the click, so give it a minute.
-  window.setTimeout(() => URL.revokeObjectURL(url), 60000)
-  return down ? 'downloaded' : 'opened'
-}
-
+// Sharing the Power Rank: the card a message will unfurl to, a link that opens the week in the app (the shared
+// worker's, workers/grades/src/share.ts, or the plain address without it), and the full ranking as a PNG. Everything is
+// made ahead of the tap, as a browser opens its share sheet only straight from one.
 
 /** What a share is made from: the rows, the facts the link preview carries, and who is looking. */
 const useShareInput = (recap: Recap) => {
@@ -68,27 +37,16 @@ const hash = (s: string) => {
 
 const STORED = 'ff:share:'
 const REUSE_MS = 100 * 24 * 60 * 60 * 1000
-const readStored = (key: string, base: string): string | null => {
-  try {
-    const v = JSON.parse(window.localStorage.getItem(STORED + key) ?? 'null') as { id?: string; base?: string; at?: number } | null
-    return v?.id && v.base === base && typeof v.at === 'number' && Date.now() - v.at < REUSE_MS ? v.id : null
-  } catch {
-    return null
-  }
-}
-const writeStored = (key: string, id: string, base: string) => {
-  try {
-    window.localStorage.setItem(STORED + key, JSON.stringify({ id, base, at: Date.now() }))
-  } catch {
-    // ignore
-  }
+const knownLink = (key: string, base: string): string | null => {
+  const v = readJson<{ id?: string; base?: string; at?: number } | null>(STORED + key, null)
+  return v?.id && v.base === base && typeof v.at === 'number' && Date.now() - v.at < REUSE_MS ? v.id : null
 }
 
 /** The worker's short link for a ranking: the one made before when it is still good, else the card is uploaded. */
 const uploadPreview = async (input: ShareInput, blob: Blob, key: string): Promise<string> => {
   const base = sharedUrl()
   if (!base) throw new Error('no worker')
-  const known = readStored(key, base)
+  const known = knownLink(key, base)
   if (known) return `${base}/s/${known}`
   const { title, description } = ogText(input.card)
   const meta = {
@@ -102,23 +60,21 @@ const uploadPreview = async (input: ShareInput, blob: Blob, key: string): Promis
     top: input.card.teams.slice(0, 5).map((t) => ({ rank: t.rank, name: t.name.slice(0, 60), score: t.score, move: t.move })),
   }
   const { id } = await postCard('/share', meta, blob)
-  writeStored(key, id, base)
+  writeStored(STORED + key, JSON.stringify({ id, base, at: Date.now() }))
   return `${base}/s/${id}`
 }
 
 // What was made, kept by what it was made from and not by the recap object (a weight slider builds a new recap of the
-// same ranking). The two pictures are drawn ahead in idle time. The link is made only once someone opens the sheet, so
-// a reveal that is only watched uploads nothing; a failed upload is forgotten, so the next try is a real one.
+// same ranking). The link is made only once the sheet is opened, so a reveal that is only watched uploads nothing.
 type Made = { file: Promise<File>; og: Promise<Blob>; link?: Promise<string> }
 const made = new Map<string, Made>()
 const KEEP = 4
-const OG_MAX = 400 * 1024
 
-const contentKey = (input: ShareInput) =>
-  JSON.stringify([readPalette(), input.leagueId, input.season, input.card.league, input.card.week, input.card.teams.map((t) => [t.name, t.avatar, t.rank, t.move, t.score]), input.og.mine])
+const contentKey = (input: ShareInput, palette: Palette) =>
+  JSON.stringify([palette, input.leagueId, input.season, input.card.league, input.card.week, input.card.teams.map((t) => [t.name, t.avatar, t.rank, t.move, t.score]), input.og.mine])
 
 /** The two pictures for a ranking, started if they are not already. */
-const picturesFor = (key: string, input: ShareInput): Made => {
+const picturesFor = (key: string, input: ShareInput, palette: Palette): Made => {
   const hit = made.get(key)
   if (hit) {
     // Most recently used last.
@@ -126,7 +82,7 @@ const picturesFor = (key: string, input: ShareInput): Made => {
     made.set(key, hit)
     return hit
   }
-  const file = renderRankCard(input.card)
+  const file = renderRankCard(input.card, palette)
     .then(toBlob)
     .then((b) => new File([b], `power-rank-week-${input.card.week}.png`, { type: 'image/png' }))
   const og = file.then(() => renderOgCard(input.og)).then(toBlob)
@@ -152,16 +108,13 @@ const linkFor = (m: Made, input: ShareInput): Promise<string> => {
   return p
 }
 
-/**
- * Where the link stands: not asked for yet, being made, made by the worker, failed (a plain link stands in, and it can be
- * tried again), or plain from the start because there is no worker.
- */
+/** `failed`: a plain link stands in, and it can be tried again. `plain`: there is no worker. */
 type LinkStatus = 'idle' | 'working' | 'ready' | 'failed' | 'plain'
 type Kit = { file: File | null; fileFailed: boolean; preview: string | null; link: string | null; linkStatus: LinkStatus; plainLink: string; retryFile: () => void; retryLink: () => void }
 
 /**
- * Draws the pictures ahead of the tap, once the recap has had its entrance (about a second) and the page is idle, and makes
- * the link as soon as `wantLink` (the sheet is open), so a tap on Share link only has to hand over what is ready.
+ * Draws the pictures once the recap has had its entrance and the page is idle, and makes the link once `wantLink` (the
+ * sheet is open).
  */
 const useShareKit = (input: ShareInput, wantLink: boolean): Kit => {
   const [state, setState] = useState<{ file: File | null; fileFailed: boolean; ogBlob: Blob | null }>({ file: null, fileFailed: false, ogBlob: null })
@@ -170,9 +123,10 @@ const useShareKit = (input: ShareInput, wantLink: boolean): Kit => {
   const [preview, setPreview] = useState<string | null>(null)
   const [tries, setTries] = useState(0)
   const [linkTries, setLinkTries] = useState(0)
-  const key = useMemo(() => contentKey(input), [input])
-  const inputRef = useRef(input)
-  inputRef.current = input
+  const palette = usePalette()
+  const key = useMemo(() => contentKey(input, palette), [input, palette])
+  const latest = useRef({ input, palette })
+  latest.current = { input, palette }
   const link = stored.key === key ? stored : { key, url: null, status: 'idle' as LinkStatus }
   const linkRef = useRef(link)
   linkRef.current = link
@@ -184,7 +138,7 @@ const useShareKit = (input: ShareInput, wantLink: boolean): Kit => {
     setState({ file: null, fileFailed: false, ogBlob: null })
     const start = () => {
       if (tries > 0) made.delete(key)
-      const pics = picturesFor(key, inputRef.current)
+      const pics = picturesFor(key, latest.current.input, latest.current.palette)
       pics.file.then((file) => live && setState((s) => ({ ...s, file })), () => live && setState((s) => ({ ...s, fileFailed: true })))
       pics.og.then((ogBlob) => live && setState((s) => ({ ...s, ogBlob })), () => {})
     }
@@ -210,7 +164,7 @@ const useShareKit = (input: ShareInput, wantLink: boolean): Kit => {
     if (linkRef.current.status === 'ready' || linkRef.current.status === 'working') return
     setLink({ key, url: null, status: 'working' })
     // Whatever the sheet does meanwhile, the answer lands for the ranking it was asked for, if it is still the one on show.
-    linkFor(picturesFor(key, inputRef.current), inputRef.current).then(
+    linkFor(picturesFor(key, latest.current.input, latest.current.palette), latest.current.input).then(
       (url) => keyRef.current === key && setLink({ key, url, status: 'ready' }),
       () => keyRef.current === key && setLink({ key, url: null, status: 'failed' }),
     )
@@ -236,32 +190,7 @@ const useShareKit = (input: ShareInput, wantLink: boolean): Kit => {
   }
 }
 
-type Status = null | { tone: 'ok' | 'bad'; text: string }
-
-export const copyText = async (text: string) => {
-  try {
-    await navigator.clipboard.writeText(text)
-    return true
-  } catch {
-    // Older browsers and non-secure pages: select the text in a field and copy it.
-    const el = document.createElement('textarea')
-    el.value = text
-    el.setAttribute('readonly', '')
-    el.style.cssText = 'position:fixed;top:0;left:0;opacity:0'
-    document.body.appendChild(el)
-    el.select()
-    let ok = false
-    try {
-      ok = document.execCommand('copy')
-    } catch {
-      ok = false
-    }
-    el.remove()
-    return ok
-  }
-}
-
-const Btn = ({ children, onClick, disabled, primary, className }: { children: React.ReactNode; onClick: () => void; disabled?: boolean; primary?: boolean; className?: string }) => (
+const Btn = ({ children, onClick, disabled, primary, className }: { children: ReactNode; onClick: () => void; disabled?: boolean; primary?: boolean; className?: string }) => (
   <button
     type="button"
     onClick={onClick}
@@ -278,18 +207,10 @@ const Btn = ({ children, onClick, disabled, primary, className }: { children: Re
 
 /** The sheet itself: the preview card, the link, and what can be done with them. */
 const SharePanel = ({ recap, input, kit, onClose, stack }: { recap: Recap; input: ShareInput; kit: Kit; onClose: () => void; stack: boolean }) => {
-  const [status, setStatus] = useState<Status>(null)
-  const timer = useRef(0)
+  const [status, say] = useStatus(haptic)
   const root = useRef<HTMLDivElement>(null)
-  useEffect(() => () => window.clearTimeout(timer.current), [])
-  const say = useCallback((s: Status) => {
-    if (s) haptic[s.tone === 'ok' ? 'success' : 'error']({ late: true })
-    setStatus(s)
-    window.clearTimeout(timer.current)
-    if (s) timer.current = window.setTimeout(() => setStatus(null), s.tone === 'bad' ? 6000 : 3000)
-  }, [])
   const { title, description } = useMemo(() => ogText(input.card), [input.card])
-  const canShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function'
+  const canShare = typeof navigator.share === 'function'
 
   const [instant] = useState(byKeyboard)
   useEffect(() => {
@@ -390,11 +311,7 @@ const SharePanel = ({ recap, input, kit, onClose, stack }: { recap: Recap; input
   )
 }
 
-/**
- * The Share control: an icon on its own for the reveal's header on a single-column layout, a labelled button above the
- * ranking on a wide screen. It opens the share sheet, and the things the sheet hands over are being made from the moment
- * the recap is up, so by the time it is open they are ready.
- */
+/** The Share button and its sheet. `icon`: on its own, for the reveal's header on a single-column layout. */
 export const ShareButton = ({ recap, icon, className }: { recap: Recap; icon?: boolean; className?: string }) => {
   const input = useShareInput(recap)
   const [open, setOpen] = useState(false)
@@ -443,7 +360,7 @@ export const ShareButton = ({ recap, icon, className }: { recap: Recap; icon?: b
         )}
       >
         <svg aria-hidden width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.25">
-          <path d="M7 9V1.5M4 4.25 7 1.25l3 3M2.5 7v5.5h9V7" />
+          <path d={SHARE} />
         </svg>
         {!icon && 'Share'}
       </button>

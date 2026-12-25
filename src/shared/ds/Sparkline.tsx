@@ -4,14 +4,13 @@ import { fmtSigned } from './format'
 import { useWidth } from './hooks'
 
 /**
- * Weekly sparkline with a hover readout, an optional baseline, and an optional
+ * Weekly sparkline with a hover readout and an optional
  * faded projection line underneath (same weeks, null where there was none), so
  * a week read against what was expected is one glance.
  */
 export const Sparkline = ({
   points,
   projected,
-  baseline,
   width: fixed = 96,
   fluid,
   height = 24,
@@ -19,7 +18,6 @@ export const Sparkline = ({
 }: {
   points: number[]
   projected?: (number | null | undefined)[]
-  baseline?: number
   width?: number
   /** Fill the container's width instead of `width`. */
   fluid?: boolean
@@ -31,12 +29,11 @@ export const Sparkline = ({
   const width = fluid ? measured : fixed
   if (!points.length) return <span className="text-ff-muted">–</span>
   const proj = projected?.some((v) => v != null) ? projected : undefined
-  const all = [...points, ...(baseline !== undefined ? [baseline] : []), ...(proj ?? []).filter((v): v is number => v != null)]
+  const all = [...points, ...(proj ?? []).filter((v): v is number => v != null)]
   const min = Math.min(...all, 0)
   const max = Math.max(...all, 1)
   const x = (i: number) => (points.length === 1 ? width / 2 : (i / (points.length - 1)) * (width - 6) + 3)
   const y = (v: number) => height - 3 - ((v - min) / (max - min || 1)) * (height - 6)
-  const d = points.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ')
   const pd = proj ? linePath(proj, x, y) : ''
   const ph = hover !== null ? proj?.[hover] : null
   return (
@@ -48,9 +45,8 @@ export const Sparkline = ({
         role="img"
         aria-label={`Weekly points: ${points.map((p, i) => p.toFixed(1) + (proj?.[i] != null ? ` (proj ${proj[i]!.toFixed(1)})` : '')).join(', ')}`}
       >
-        {baseline !== undefined && <line x1={0} x2={width} y1={y(baseline)} y2={y(baseline)} className="stroke-ff-line2" strokeWidth={1} />}
         {pd && <path d={pd} fill="none" className="stroke-ff-muted" strokeOpacity={0.55} strokeWidth={1.5} strokeLinejoin="round" strokeLinecap="round" />}
-        <path d={d} fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinejoin="round" strokeLinecap="round" />
+        <path d={linePath(points, x, y)} fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinejoin="round" strokeLinecap="round" />
         <circle cx={x(points.length - 1)} cy={y(points[points.length - 1])} r={2.5} fill="currentColor" />
         {points.map((_, i) => (
           <rect key={i} x={x(i) - width / points.length / 2} y={0} width={width / points.length} height={height} fill="transparent" onMouseEnter={() => setHover(i)} />
@@ -83,7 +79,7 @@ export const ScoredVs = ({ scored, projected }: { scored?: number | null; projec
 )
 
 /** SVG path through the non-null points, breaking the line at each gap. */
-export const linePath = (vals: (number | null | undefined)[], x: (i: number) => number, y: (v: number) => number) => {
+const linePath = (vals: (number | null | undefined)[], x: (i: number) => number, y: (v: number) => number) => {
   let d = ''
   let pen = false
   vals.forEach((v, i) => {

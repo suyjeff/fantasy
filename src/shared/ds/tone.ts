@@ -1,4 +1,6 @@
 export type Tone = 'neutral' | 'pos' | 'neg' | 'warn' | 'accent'
+/** A change's tone: a gain, a loss, or neither within `edge`. */
+export const toneOf = (v: number, edge = 0.25) => (v > edge ? 'pos' : v < -edge ? 'neg' : 'neutral')
 /** Text colour per tone, for figures; a chip adds a hairline and a wash of the same colour. */
 export const TONE_TEXT: Record<Tone | 'muted', string> = {
   neutral: 'text-ff-text',

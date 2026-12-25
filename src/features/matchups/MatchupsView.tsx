@@ -1,17 +1,25 @@
-import React, { useEffect, useState } from 'react'
 import { useFantasy } from '@/shared/store/fantasy'
 import { providerName } from '@/data/useLeagueData'
-import { OddsBar, decidedBy, useMatchups, winText, type MatchupRead } from '@/shared/ui/matchup'
+import { decidedBy, useMatchups, winText, type MatchupRead } from '@/shared/ui/matchup'
 import TeamName from '@/shared/ui/TeamName'
-import { Badge, Empty, Panel, Pts, RowCover, Segmented, cx, Footnote } from '@/shared/ds'
+import { not } from '@/engine/slate'
+import { Badge, Empty, Panel, Pts, RowCover, Segmented, WinBar, cx, Footnote } from '@/shared/ds'
 import { CLOSE } from '@/shared/lib/labels'
-
-type View = 'list' | 'grid'
+import { lastName } from '@/shared/lib/names'
+import { useStoredView, type View } from './useStoredView'
 
 const Score = ({ m, side }: { m: MatchupRead; side: 'a' | 'b' }) => {
   const s = side === 'a' ? m.a : m.b
   return <Pts value={m.started ? s.banked : s.mu} kind={m.started ? (side === 'a' ? m.kindA : m.kindB) : 'proj'} />
 }
+
+/** Whether it is close, and who it hinges on. */
+const Hinge = ({ m, by }: { m: MatchupRead; by: string | null }) => (
+  <>
+    {m.close && <Badge tone="warn">{CLOSE}</Badge>}
+    <span className="truncate">{by ? (m.deciders.length ? `Hinges on ${by}` : by) : ''}</span>
+  </>
+)
 
 /** One matchup as a list row: both managers, the scores, the odds between them, and who decides it. Phones stack the two sides. */
 const Row = ({ m, mine, surname, open }: { m: MatchupRead; mine: boolean; surname: (id: string) => string; open: () => void }) => {
@@ -20,7 +28,7 @@ const Row = ({ m, mine, surname, open }: { m: MatchupRead; mine: boolean; surnam
   const label = `Open ${analysis.teamById[m.a.rosterId]?.name} vs ${analysis.teamById[m.b.rosterId]?.name}`
   const side = (k: 'a' | 'b') => {
     const s = k === 'a' ? m.a : m.b
-    const p = k === 'a' ? m.p : 1 - m.p
+    const p = k === 'a' ? m.p : not(m.p)
     return (
       <span className="flex items-center gap-2">
         <span className="relative flex min-w-0 flex-1">
@@ -41,12 +49,11 @@ const Row = ({ m, mine, surname, open }: { m: MatchupRead; mine: boolean; surnam
       {/* Phones: the two sides stacked, the odds between them. */}
       <div className="space-y-1.5 sm:hidden">
         {side('a')}
-        <OddsBar p={m.p} height="h-1" />
+        <WinBar p={m.p} height="h-1" />
         {side('b')}
         {(m.close || by) && (
           <div className="flex items-center gap-1.5 text-11 text-ff-muted">
-            {m.close && <Badge tone="warn">{CLOSE}</Badge>}
-            <span className="truncate">{by ? (m.deciders.length ? `Hinges on ${by}` : by) : ''}</span>
+            <Hinge m={m} by={by} />
           </div>
         )}
       </div>
@@ -59,8 +66,8 @@ const Row = ({ m, mine, surname, open }: { m: MatchupRead; mine: boolean; surnam
         </span>
         <span className="flex items-center gap-1.5">
           <span className="num w-8 text-end text-10.5 text-ff-muted">{winText(m, m.p)}</span>
-          <OddsBar p={m.p} />
-          <span className="num w-8 text-10.5 text-ff-muted">{winText(m, 1 - m.p)}</span>
+          <WinBar p={m.p} />
+          <span className="num w-8 text-10.5 text-ff-muted">{winText(m, not(m.p))}</span>
         </span>
         <span className="text-13.5 font-medium">
           <Score m={m} side="b" />
@@ -69,8 +76,7 @@ const Row = ({ m, mine, surname, open }: { m: MatchupRead; mine: boolean; surnam
           <TeamName id={m.b.rosterId} size={20} reverse className="text-13" />
         </span>
         <span className="hidden min-w-0 items-center gap-1.5 truncate ps-2 text-11.5 text-ff-muted lg:flex">
-          {m.close && <Badge tone="warn">{CLOSE}</Badge>}
-          <span className="truncate">{by ? (m.deciders.length ? `Hinges on ${by}` : by) : ''}</span>
+          <Hinge m={m} by={by} />
         </span>
       </div>
     </li>
@@ -83,14 +89,14 @@ const Card = ({ m, mine, surname, open }: { m: MatchupRead; mine: boolean; surna
   const by = decidedBy(m, surname)
   const line = (side: 'a' | 'b') => {
     const s = side === 'a' ? m.a : m.b
-    const p = side === 'a' ? m.p : 1 - m.p
+    const p = side === 'a' ? m.p : not(m.p)
     return (
       <div className="flex items-center gap-2">
         <span className="relative flex min-w-0 flex-1">
           <TeamName id={s.rosterId} size={22} className="text-13" />
         </span>
         <span className="num w-9 text-end text-10.5 text-ff-muted">{winText(m, p)}</span>
-        <span className={cx('w-14 text-end text-16 font-medium', p >= 0.5 ? 'text-ff-text' : 'text-ff-text2')}>
+        <span className={cx('w-14 text-end text-16 font-medium', p == null || p >= 0.5 ? 'text-ff-text' : 'text-ff-text2')}>
           <Score m={m} side={side} />
         </span>
       </div>
@@ -100,11 +106,10 @@ const Card = ({ m, mine, surname, open }: { m: MatchupRead; mine: boolean; surna
     <li className={cx('relative flex flex-col gap-2 border bg-ff-panel px-3 py-2.5 transition-colors hover:border-ff-line2', mine ? 'border-ff-accent/50' : 'border-ff-line')}>
       <RowCover label={`Open ${analysis.teamById[m.a.rosterId]?.name} vs ${analysis.teamById[m.b.rosterId]?.name}`} onClick={open} />
       {line('a')}
-      <OddsBar p={m.p} height="h-1" />
+      <WinBar p={m.p} height="h-1" />
       {line('b')}
       <div className="flex min-h-[18px] items-center gap-1.5 text-11 text-ff-muted">
-        {m.close && <Badge tone="warn">{CLOSE}</Badge>}
-        <span className="truncate">{by ? (m.deciders.length ? `Hinges on ${by}` : by) : ''}</span>
+        <Hinge m={m} by={by} />
       </div>
     </li>
   )
@@ -117,24 +122,9 @@ const Card = ({ m, mine, surname, open }: { m: MatchupRead; mine: boolean; surna
 const MatchupsView = () => {
   const { analysis, data, openMatchup } = useFantasy('analysis', 'data', 'openMatchup')
   const { slate, live, week, read } = useMatchups()
-  const [view, setView] = useState<View>('list')
-  useEffect(() => {
-    try {
-      if (window.localStorage.getItem('ff:matchups:view') === 'grid') setView('grid')
-    } catch {
-      // Storage blocked: the list it is.
-    }
-  }, [])
-  const pickView = (v: View) => {
-    setView(v)
-    try {
-      window.localStorage.setItem('ff:matchups:view', v)
-    } catch {
-      // Storage blocked: the choice lasts this visit.
-    }
-  }
+  const [view, pickView] = useStoredView('ff:matchups:view')
   const me = analysis.myRosterId
-  const surname = (id: string) => data.players[id]?.name.split(' ').slice(-1)[0] ?? id
+  const surname = (id: string) => (data.players[id] ? lastName(data.players[id].name) : id)
 
   if (!live || !slate.matchups.length) return <Empty title="No matchups this week">They appear once {providerName(data.provider)} sets the week&apos;s pairings.</Empty>
 
@@ -142,13 +132,13 @@ const MatchupsView = () => {
     .map((x) => {
       // Your side first on yours; otherwise the favorite first.
       const mineHere = x.a.rosterId === me || x.b.rosterId === me
-      const first = mineHere ? me! : x.pA >= 0.5 ? x.a.rosterId : x.b.rosterId
+      const first = mineHere ? me! : (x.pA ?? 0.5) >= 0.5 ? x.a.rosterId : x.b.rosterId
       return read(first, first === x.a.rosterId ? x.b.rosterId : x.a.rosterId)
     })
     .filter((x): x is MatchupRead => !!x)
   const mine = all.find((m) => m.a.rosterId === me) ?? null
   // Closest first among the rest, so the games still in doubt lead.
-  const rest = all.filter((m) => m !== mine).sort((x, y) => Math.abs(x.p - 0.5) - Math.abs(y.p - 0.5))
+  const rest = all.filter((m) => m !== mine).sort((x, y) => Math.abs((x.p ?? 0.5) - 0.5) - Math.abs((y.p ?? 0.5) - 0.5))
   const listed = mine ? [mine, ...rest] : rest
   const open = (m: MatchupRead) => openMatchup(week, m.a.rosterId, m.b.rosterId)
   const close = all.filter((m) => m.close).length
@@ -174,7 +164,7 @@ const MatchupsView = () => {
       }
     >
       {view === 'list' ? (
-        <ul className="divide-y divide-ff-line/60">
+        <ul className="rule-y rule-ff-line/60">
           {listed.map((m) => (
             <Row key={`${m.a.rosterId}-${m.b.rosterId}`} m={m} mine={m === mine} surname={surname} open={() => open(m)} />
           ))}

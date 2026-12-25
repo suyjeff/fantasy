@@ -3,8 +3,8 @@ import PlayoffOddsLink from '@/shared/ui/PlayoffOddsLink'
 import React, { useMemo, useState } from 'react'
 import { seedOrder } from '@/engine/forecast'
 import { pastProjection } from '@/engine/analysis'
-import { deadStarters } from '@/engine/lineup'
-import type { SlateSide } from '@/engine/slate'
+import { deadStarters, slotName } from '@/engine/lineup'
+import { not, type SlateSide } from '@/engine/slate'
 import { isWaiverFill, makeLineupEval, type TradeIdea } from '@/engine/trades'
 import { waiverTargets } from '@/engine/search'
 import { useTradeSearch } from '@/features/trades/useTradeSearch'
@@ -15,7 +15,6 @@ import { NewsBlurb } from '@/shared/ui/PlayerNews'
 import ScheduleStrip from '@/shared/ui/ScheduleStrip'
 import { useFantasy, useTradeRead } from '@/shared/store/fantasy'
 import { useNews } from '@/shared/hooks/useNews'
-import { useOneGame } from '@/shared/hooks/useOneGame'
 import { usePlayoffs, type Playoffs } from '@/shared/hooks/usePlayoffs'
 import { bowlName, onPath } from '@/engine/bracket'
 import { isPlayoffMode, tradeWindow } from '@/engine/playoffMode'
@@ -53,6 +52,7 @@ import {
   ownerLabel,
   simOdds,
   pct,
+  recordText,
   usePhone,
   TextButton,
 } from '@/shared/ds'
@@ -63,7 +63,7 @@ import { InjuryTag } from '@/shared/ui/AvailabilityChip'
 
 /** A widget reads and writes the selection on its channel: a team, a player, or both. */
 export type Selection = { team?: number; player?: string }
-export type WidgetProps = { sel: Selection; select: (s: Selection) => void; w: number; h: number }
+type WidgetProps = { sel: Selection; select: (s: Selection) => void }
 
 export type WidgetKind =
   | 'matchup'
@@ -110,20 +110,45 @@ const Bar = ({ value, max = 1, slot = 'accent', width = 48 }: { value: number; m
 /** A manager in a widget row: the app's one team name, small. `plain` inside another control. */
 const TeamTag = ({ id, plain }: { id: number; plain?: boolean }) => <TeamName id={id} size={16} plain={plain} />
 
+/** A player's row: a click follows him on the widget's channel. */
+const PlayerRow = ({ id, sel, select, sub, children }: WidgetProps & { id: string; sub?: React.ReactNode; children: React.ReactNode }) => {
+  const { data } = useFantasy('data')
+  return (
+    <Row onClick={() => select({ player: id })} active={sel.player === id} label={`Follow ${data.players[id]?.name ?? 'player'}`}>
+      <span className="min-w-0 flex-1">
+        <PlayerName player={data.players[id]} id={id} size={18} avatar={false} sub={sub} />
+      </span>
+      {children}
+    </Row>
+  )
+}
+
+/** A team's row, the same; `lead` comes before its name, `dim` fades the name. */
+const TeamRow = ({ id, sel, select, lead, dim, className, children }: WidgetProps & { id: number; lead?: React.ReactNode; dim?: boolean; className?: string; children: React.ReactNode }) => {
+  const { analysis } = useFantasy('analysis')
+  return (
+    <Row onClick={() => select({ team: id })} active={sel.team === id} label={`Follow ${analysis.teamById[id]?.name ?? 'team'}`} className={className}>
+      {lead}
+      <span className={cx('min-w-0 flex-1', dim && 'opacity-60')}>
+        <TeamTag id={id} />
+      </span>
+      {children}
+    </Row>
+  )
+}
+
 const NoForecast = () => <Empty title="No forecast">Needs Sleeper projections for the weeks ahead.</Empty>
 
 // ---------- Widgets ----------
 
 /**
- * Teams whose lineup in Sleeper has a starter who cannot score this week (bye,
- * out, or an empty slot), with what that lineup projects as set. The forecast
- * already assumes the best lineup, so this only explains a gap with Sleeper.
+ * Teams starting someone who cannot score this week (bye, out, an empty slot), with what that lineup projects as set.
+ * The forecast assumes the best lineup, so this explains a gap with Sleeper.
  */
 const useUnsetLineups = (week: number | null) => {
   const { data, analysis } = useFantasy('data', 'analysis')
   return useMemo(() => {
     const out: Record<number, { names: string[]; asSet: number }> = {}
-    // Sleeper's projection for the week, as the lineup is set: who scores nothing, and the total as it stands.
     const pts = week != null ? (data.projectionsByWeek[week] ?? data.horizon.find((x) => x.week === week)?.pts) : null
     if (!pts) return out
     for (const m of data.matchupsByWeek[week!] ?? []) {
@@ -149,7 +174,7 @@ const Scoreboard = ({ sel, select }: WidgetProps) => {
   // In the playoffs the week's games are the bracket's (the slate pairs them so), grouped by what each is for: the
   // title round, the placement games, the toilet bowl.
   const po = usePlayoffs()
-  type G = { week: number; a: number; b: number; pA: number; muA: number; muB: number; group?: string }
+  type G = { week: number; a: number; b: number; pA: number | null; muA: number; muB: number; group?: string }
   const groupOf = (t: number) => {
     const st = po.status(t)
     const g = st?.game
@@ -162,7 +187,7 @@ const Scoreboard = ({ sel, select }: WidgetProps) => {
     ? slate.matchups
         .map((m) => {
           const r = read(m.a.rosterId, m.b.rosterId)
-          return { week: slateWeek, a: m.a.rosterId, b: m.b.rosterId, pA: r?.p ?? 0.5, muA: r?.a.mu ?? 0, muB: r?.b.mu ?? 0, group: groupOf(m.a.rosterId) }
+          return { week: slateWeek, a: m.a.rosterId, b: m.b.rosterId, pA: r?.p ?? null, muA: r?.a.mu ?? 0, muB: r?.b.mu ?? 0, group: groupOf(m.a.rosterId) }
         })
         .sort((x, y) => order(x.group) - order(y.group) || x.group.localeCompare(y.group))
     : (f?.nextWeek ?? [])
@@ -182,8 +207,7 @@ const Scoreboard = ({ sel, select }: WidgetProps) => {
   const weekGames = (data.schedule?.games ?? []).filter((x) => x.week === week && x.status !== 'canceled')
   const done = slateGames ? slateGames.length > 0 && slateGames.every((x) => x.final) : weekGames.length > 0 && weekGames.every((x) => gameIsFinal(x, undefined))
   const kind = !started ? 'proj' : done ? 'final' : 'live'
-  // Each side as the slate reads it (shared with every other view; each pairing read once): before kickoff, the lineup
-  // as set at Sleeper's projections, the same total as the matchup itself; once the week is on, points banked and
+  // Each side as the slate reads it: before kickoff, the lineup as set at Sleeper's projections; then points banked and
   // starters still to play. The model's own expectation stands in only when there is no slate for the week.
   const reads = new Map(next.map((g) => [g, slateWeek === week ? read(g.a, g.b) : null]))
   const sideOf = (g: G, k: 'a' | 'b') => {
@@ -193,7 +217,7 @@ const Scoreboard = ({ sel, select }: WidgetProps) => {
     if (!started) return { value: k === 'a' ? r.a.mu : r.b.mu, kind: 'proj' as const, toGo: null }
     return { value: k === 'a' ? r.a.banked : r.b.banked, kind: k === 'a' ? r.kindA : r.kindB, toGo: c.left + c.live }
   }
-  const oddsOf = (g: G) => reads.get(g)?.p ?? g.pA
+  const oddsOf = (g: G) => (reads.get(g) ?? { p: g.pA }).p
   const fromSlate = next.some((g) => reads.get(g))
   const score = (g: G, k: 'a' | 'b') => {
     const sd = sideOf(g, k)
@@ -276,13 +300,8 @@ const Odds = ({ sel, select }: WidgetProps) => {
         const s = f.sim[r.rosterId]
         const season = analysis.seasonById[r.rosterId]
         return (
-          <Row key={r.rosterId} onClick={() => select({ team: r.rosterId })} active={sel.team === r.rosterId} label={`Follow ${analysis.teamById[r.rosterId]?.name ?? 'team'}`}>
-            <span className="min-w-0 flex-1">
-              <TeamTag id={r.rosterId} />
-            </span>
-            <span className="num hidden w-9 text-end text-ff-text2 sm:inline">
-              {season.wins}-{season.losses}
-            </span>
+          <TeamRow key={r.rosterId} id={r.rosterId} sel={sel} select={select}>
+            <span className="num hidden w-9 whitespace-nowrap text-end text-ff-text2 sm:inline">{recordText(season)}</span>
             <span className="ff-xs-hide num w-12 text-end text-ff-text">{fmt(r.rating)}</span>
             <span className="num hidden w-9 text-end text-ff-text2 sm:inline">{fmt(s.wins)}</span>
             <span className={cx('num w-14 text-end', s.playoffs >= 0.5 ? 'text-ff-text' : 'text-ff-muted')}><PlayoffOddsLink rosterId={r.rosterId}>{simOdds(s, 'playoffs')}</PlayoffOddsLink></span>
@@ -293,7 +312,7 @@ const Odds = ({ sel, select }: WidgetProps) => {
               </span>
               <span className="num w-9 text-end text-ff-text">{simOdds(s, 'title')}</span>
             </span>
-          </Row>
+          </TeamRow>
         )
       })}
     </div>
@@ -318,8 +337,7 @@ const PlayoffNoGame = ({ po }: { po: Playoffs }) => {
 }
 
 /** In the playoffs: everyone still in it, by title odds from the bracket as it stands; then the teams that are out. */
-const BracketOdds = ({ po, sel, select }: { po: Playoffs } & Pick<WidgetProps, 'sel' | 'select'>) => {
-  const { analysis } = useFantasy('analysis')
+const BracketOdds = ({ po, sel, select }: WidgetProps & { po: Playoffs }) => {
   const w = po.winners
   if (!w) return <NoForecast />
   const next = Math.min(po.round + 1, w.rounds.length - 1)
@@ -339,11 +357,7 @@ const BracketOdds = ({ po, sel, select }: { po: Playoffs } & Pick<WidgetProps, '
         const p = po.title(t) ?? 0
         const out = w.rounds.some((r) => r.games.some((g) => onPath(g) && g.loser === t))
         return (
-          <Row key={t} onClick={() => select({ team: t })} active={sel.team === t} label={`Follow ${analysis.teamById[t]?.name ?? 'team'}`}>
-            <span className="num w-5 text-end text-10.5 text-ff-muted">{w.seeds[t]}</span>
-            <span className={cx('min-w-0 flex-1', out && 'opacity-60')}>
-              <TeamTag id={t} />
-            </span>
+          <TeamRow key={t} id={t} sel={sel} select={select} lead={<span className="num w-5 text-end text-10.5 text-ff-muted">{w.seeds[t]}</span>} dim={out}>
             {next > po.round && <span className={cx('num w-16 text-end', out ? 'text-ff-muted' : 'text-ff-text2')}>{out ? '–' : odds(po.odds?.reach[t]?.[next] ?? 0)}</span>}
             <span className="ff-odds-title flex w-[78px] items-center justify-end gap-1.5">
               <span className="ff-xs-hide inline-flex">
@@ -351,7 +365,7 @@ const BracketOdds = ({ po, sel, select }: { po: Playoffs } & Pick<WidgetProps, '
               </span>
               <span className={cx('num w-9 text-end', out ? 'text-ff-muted' : 'text-ff-text')}>{w.champion != null ? (w.champion === t ? '100%' : '0%') : out ? '0%' : odds(p)}</span>
             </span>
-          </Row>
+          </TeamRow>
         )
       })}
     </div>
@@ -370,15 +384,12 @@ const useWeekLineup = (rosterId: number | null, week: number | null) => {
     const res = ev.assign(analysis.teamById[rosterId].players)
     return analysis.slots.map((slot, i) => {
       const p = res.assignments[i]
-      return { slot: slot.name.replace('SUPER_FLEX', 'SF'), eligible: slot.eligible, id: p && !isWaiverFill(p.id) ? p.id : null, pts: p ? p.pts : 0 }
+      return { slot: slotName(slot.name), eligible: slot.eligible, id: p && !isWaiverFill(p.id) ? p.id : null, pts: p ? p.pts : 0 }
     })
   }, [rosterId, week, data, analysis])
 }
 
-/**
- * Your matchup: the same head-to-head as the Matchups page, denser. Once the week is on, Sleeper's lineups as set with
- * banked points and live odds; before, next week's best lineups from the adjusted projections.
- */
+/** Your matchup: the same head-to-head as the Matchups page, denser. */
 const Matchup = ({ select }: WidgetProps) => {
   const { models, analysis, data, openMatchup } = useFantasy('models', 'analysis', 'data', 'openMatchup')
   const f = models.forecast
@@ -403,7 +414,7 @@ const Matchup = ({ select }: WidgetProps) => {
   if (!game || mine == null || opp == null) return playoffs || data.playoffWeeks.includes(slateWeek) ? <PlayoffNoGame po={po} /> : <NoForecast />
   const now = slateWeek === game.week ? read(mine, opp) : null
   // Without a slate for the week, the forecast stands in: the model's expectation, its best lineups at Sleeper's projections.
-  const p = flip ? 1 - game.pA : game.pA
+  const p = flip ? not(game.pA) : game.pA
   const side = (rosterId: number, mu: number): SlateSide => ({ rosterId, mu, sd: sigma, banked: 0, left: 0, starters: [] })
   const forecast: MatchupHead & SlotSource = {
     a: side(mine, flip ? game.muB : game.muA),
@@ -422,8 +433,7 @@ const Matchup = ({ select }: WidgetProps) => {
       return { slot: s.slot, a: s.id, b: them?.id ?? null, sa: s.id ? proj(s.pts) : null, sb: them?.id ? proj(them.pts) : null, edge: s.pts - (them?.pts ?? 0) }
     }),
   }
-  // The slate whenever it covers the week: lineups as set at Sleeper's projections, and odds on those, the same
-  // numbers as Gameday and the Matchups page. The forecast (the model's expectation) only when it does not.
+  // The slate whenever it covers the week: the same numbers as Gameday and the Matchups page.
   const m = now ?? forecast
   // A slot nobody holds shows the best pickup for it, before the week is set.
   const empty = (i: number, k: 'a' | 'b') => {
@@ -536,20 +546,7 @@ const TradeIdeas = () => {
 const Lineup = ({ sel, select }: WidgetProps) => {
   const { models, analysis, data } = useFantasy('models', 'analysis', 'data')
   const week = models.forecast?.nextWeek[0]?.week ?? data.horizon[0]?.week ?? null
-  const best = useWeekLineup(analysis.myRosterId, week)
-  // Playoff mode: the lineup likeliest to win this one game, where it differs from the one that projects the most.
-  const one = useOneGame()
-  // Its lineup is read from the slate's projections, so it is taken whole, slot by slot: no one shows twice.
-  const ptsAt = week != null ? (data.projectionsByWeek[week] ?? data.horizon.find((x) => x.week === week)?.pts) : undefined
-  const rows =
-    best && one && one.week === week && one.calls.length
-      ? best.map((r, i) => {
-          const id = one.lineup[i] ?? null
-          if (id === r.id) return r
-          const c = one.calls.find((x) => x.slot === i && x.start === id)
-          return { ...r, id, pts: id ? (best.find((x) => x.id === id)?.pts ?? ptsAt?.[id] ?? 0) : 0, lean: c?.kind }
-        })
-      : best
+  const rows = useWeekLineup(analysis.myRosterId, week)
   if (!rows) return <NoForecast />
   return (
     <div>
@@ -562,7 +559,7 @@ const Lineup = ({ sel, select }: WidgetProps) => {
       {rows.map((r, i) => (
         <Row key={i} onClick={r.id ? () => select({ player: r.id! }) : undefined} active={!!r.id && sel.player === r.id} label={r.id ? `Follow ${data.players[r.id]?.name ?? 'player'}` : undefined}>
           <span className="w-9 font-mono text-10.5 text-ff-muted">{r.slot}</span>
-          <span className="min-w-0 flex-1">{r.id ? <PlayerName player={data.players[r.id]} id={r.id} size={18} avatar={false} sub={'lean' in r && r.lean ? `for the ${r.lean}` : undefined} /> : <FreeAgentPick eligible={r.eligible} week={week} size={18} avatar={false} />}</span>
+          <span className="min-w-0 flex-1">{r.id ? <PlayerName player={data.players[r.id]} id={r.id} size={18} avatar={false} /> : <FreeAgentPick eligible={r.eligible} week={week} size={18} avatar={false} />}</span>
           {/* A waiver-filled slot's number is the model's replacement estimate, not anyone's Sleeper projection. */}
           <span className="w-12 text-end">
             {r.id ? (
@@ -603,20 +600,16 @@ const Power = ({ sel, select }: WidgetProps) => {
           options={[
             ...(models.forecast ? [{ key: 'forecast' as const, label: 'Forecast', title: 'Projected points per week' }] : []),
             { key: 'composite', label: 'Composite', title: 'The Power Rank score: record, points and roster' },
-            { key: 'elo', label: 'Elo', title: 'A rating from wins and losses alone' },
+            { key: 'elo', label: 'Elo', title: 'Results plus the projected lineup' },
           ]}
         />
         <span className="font-mono text-10 text-ff-muted">{m === 'forecast' ? 'pts/wk' : m === 'elo' ? 'elo' : 'win % vs avg'}</span>
       </div>
       {rows.map((r, i) => (
-        <Row key={r.id} onClick={() => select({ team: r.id })} active={sel.team === r.id} label={`Follow ${analysis.teamById[r.id]?.name ?? 'team'}`}>
-          <span className="num w-5 text-ff-muted">{i + 1}</span>
-          <span className="min-w-0 flex-1">
-            <TeamTag id={r.id} />
-          </span>
+        <TeamRow key={r.id} id={r.id} sel={sel} select={select} lead={<span className="num w-5 text-ff-muted">{i + 1}</span>}>
           <CenterMeter value={(r.v - mid) / reach} width={56} />
           <span className="num w-12 text-end text-ff-text">{m === 'elo' ? Math.round(r.v) : fmt(r.v, m === 'forecast' ? 1 : 0)}</span>
-        </Row>
+        </TeamRow>
       ))}
     </div>
   )
@@ -641,14 +634,8 @@ const Standings = ({ sel, select }: WidgetProps) => {
         {po.set ? <span className="w-[76px] text-end">playoffs</span> : <span className="ff-xs-hide w-12 text-end">streak</span>}
       </Th>
       {rows.map((s, i) => (
-        <Row key={s.rosterId} onClick={() => select({ team: s.rosterId })} active={sel.team === s.rosterId} label={`Follow ${analysis.teamById[s.rosterId]?.name ?? 'team'}`} className={cx(i === cut - 1 && 'border-b border-dashed border-b-ff-line2')}>
-          <span className="num w-5 text-ff-muted">{i + 1}</span>
-          <span className="min-w-0 flex-1">
-            <TeamTag id={s.rosterId} />
-          </span>
-          <span className="num w-10 text-end text-ff-text">
-            {s.wins}-{s.losses}
-          </span>
+        <TeamRow key={s.rosterId} id={s.rosterId} sel={sel} select={select} lead={<span className="num w-5 text-ff-muted">{i + 1}</span>} className={cx(i === cut - 1 && 'border-b border-dashed border-b-ff-line2')}>
+          <span className="num w-10 whitespace-nowrap text-end text-ff-text">{recordText(s)}</span>
           <span className="num w-14 text-end text-ff-text2">{fmt(s.pf, 0)}</span>
           <span className="num hidden w-14 text-end text-ff-muted sm:inline">{fmt(s.pa, 0)}</span>
           {po.set ? (
@@ -658,7 +645,7 @@ const Standings = ({ sel, select }: WidgetProps) => {
           ) : (
             <span className={cx('ff-xs-hide num w-12 text-end text-11', s.streak.startsWith('W') ? 'text-ff-pos' : s.streak.startsWith('L') ? 'text-ff-neg' : 'text-ff-muted')}>{s.streak}</span>
           )}
-        </Row>
+        </TeamRow>
       ))}
     </div>
   )
@@ -690,25 +677,22 @@ const Injuries = ({ sel, select }: WidgetProps) => {
         const note = c.notes.find((n) => n.kind === 'status' || n.kind === 'temporary' || n.kind === 'bump') ?? c.notes[0]
         const d = note ? describeNote(note, data.players) : null
         return (
-          <Row key={id} onClick={() => select({ player: id })} active={sel.player === id} label={`Follow ${data.players[id]?.name ?? 'player'}`}>
-            {/* The status note rides on the team line, so a narrow widget keeps it instead of dropping a column. */}
-            <span className="min-w-0 flex-1">
-              <PlayerName
-                player={data.players[id]}
-                id={id}
-                size={18}
-                avatar={false}
-                sub={
-                  d ? (
-                    <span className={cx('font-mono', NOTE_TONE[d.tone ?? ''])} title={d.title}>
-                      {d.label}
-                    </span>
-                  ) : undefined
-                }
-              />
-            </span>
+          <PlayerRow
+            key={id}
+            id={id}
+            sel={sel}
+            select={select}
+            sub={
+              // The status note rides on the team line, so a narrow widget keeps it instead of dropping a column.
+              d ? (
+                <span className={cx('font-mono', NOTE_TONE[d.tone ?? ''])} title={d.title}>
+                  {d.label}
+                </span>
+              ) : undefined
+            }
+          >
             <span className={cx('num w-10 text-end', c.play < 0.8 ? 'text-ff-neg' : 'text-ff-text2')}>{pct(c.play)}</span>
-          </Row>
+          </PlayerRow>
         )
       })}
     </div>
@@ -729,13 +713,10 @@ const Waivers = ({ sel, select }: WidgetProps) => {
         <span className="w-14 text-end" title="Adds across Sleeper in the last day">trending</span>
       </Th>
       {rows.map((t) => (
-        <Row key={t.id} onClick={() => select({ player: t.id })} active={sel.player === t.id} label={`Follow ${data.players[t.id]?.name ?? 'player'}`}>
-          <span className="min-w-0 flex-1">
-            <PlayerName player={data.players[t.id]} id={t.id} size={18} avatar={false} sub={t.slot ? `fills ${t.slot}` : undefined} />
-          </span>
+        <PlayerRow key={t.id} id={t.id} sel={sel} select={select} sub={t.slot ? `fills ${t.slot}` : undefined}>
           <Num value={t.add} signed digits={2} className="w-12 text-end" />
           <span className="num w-14 text-end text-11 text-ff-muted">{trending[t.id] ? `↑${compact(trending[t.id])}` : ''}</span>
-        </Row>
+        </PlayerRow>
       ))}
     </div>
   )
@@ -764,11 +745,6 @@ const PlayerCard = ({ sel }: WidgetProps) => {
   const ids = useMemo(() => (id ? [id] : []), [id])
   const story = useNews(ids, data.players)[id ?? '']?.[0]
   const p = id ? data.players[id] : undefined
-  const marketRank = useMemo(() => {
-    if (!p) return null
-    const same = Object.keys(analysis.market).filter((x) => data.players[x]?.pos === p.pos).sort((a, b) => analysis.market[b] - analysis.market[a])
-    return same.indexOf(id!) + 1 || null
-  }, [p, id, analysis.market, data.players])
   if (!id || !p) return <Empty title="Pick a player">Select one in any widget on the same channel.</Empty>
   const c = data.context[id]
   const v = analysis.values[id]
@@ -778,7 +754,7 @@ const PlayerCard = ({ sel }: WidgetProps) => {
     ['proj/wk', fmt(analysis.horizon.perWeek[id]), 'Projected points a week, rest of season'],
     ['plays', pct(c?.play), 'Share of the games ahead we expect him to play'],
     ['value', fmtSigned(analysis.market[id]), 'Points a week over a waiver pickup'],
-    ['our rank', marketRank ? `${p.pos}${marketRank}` : '–', 'His rank at the position by value'],
+    ['our rank', analysis.marketRanks[id] ? `${p.pos}${analysis.marketRanks[id]}` : '–', 'His rank at the position by value'],
     ['experts', ecr?.posRank ? `${p.pos}${Math.round(ecr.posRank)}` : '–', 'Experts’ rank at his position, rest of season'],
     ['this wk', ecr?.weekRank ? `${p.pos}${Math.round(ecr.weekRank)}` : '–', 'Experts’ rank at his position, this week'],
   ]
@@ -837,7 +813,7 @@ const PlayerCard = ({ sel }: WidgetProps) => {
 }
 
 const TeamCard = ({ sel, select }: WidgetProps) => {
-  const { data, analysis, models } = useFantasy('data', 'analysis', 'models')
+  const { analysis, models } = useFantasy('analysis', 'models')
   const id = sel.team ?? analysis.myRosterId ?? analysis.teams[0].rosterId
   const team = analysis.teamById[id]
   const r = models.forecast?.byId[id]
@@ -852,7 +828,7 @@ const TeamCard = ({ sel, select }: WidgetProps) => {
         <div className="min-w-0 flex-1">
           <div className={cx('truncate text-14 font-medium', id === analysis.myRosterId ? 'text-ff-accent' : 'text-ff-text')}>{team.name}</div>
           <div className="truncate font-mono text-10.5 text-ff-muted">
-            {analysis.seasonById[id].wins}-{analysis.seasonById[id].losses} · {team.owner}
+            {recordText(analysis.seasonById[id])} · {team.owner}
           </div>
         </div>
         {r && s && (
@@ -879,13 +855,10 @@ const TeamCard = ({ sel, select }: WidgetProps) => {
       </Th>
       <div className="flex-1">
         {roster.map((pid) => (
-          <Row key={pid} onClick={() => select({ player: pid })} active={sel.player === pid} label={`Follow ${data.players[pid]?.name ?? 'player'}`}>
-            <span className="min-w-0 flex-1">
-              <PlayerName player={data.players[pid]} id={pid} size={18} avatar={false} />
-            </span>
+          <PlayerRow key={pid} id={pid} sel={sel} select={select}>
             <span className="num w-12 text-end text-ff-text">{fmt(analysis.horizon.perWeek[pid])}</span>
             <Num value={analysis.market[pid]} digits={1} className="w-12 text-end text-ff-text2" />
-          </Row>
+          </PlayerRow>
         ))}
       </div>
     </div>
@@ -942,16 +915,13 @@ const Consensus = ({ sel, select }: WidgetProps) => {
         </span>
       </Th>
       {rows.map((r) => (
-        <Row key={r.id} onClick={() => select({ player: r.id })} active={sel.player === r.id} label={`Follow ${data.players[r.id]?.name ?? 'player'}`}>
-          <span className="min-w-0 flex-1">
-            <PlayerName player={data.players[r.id]} id={r.id} size={18} avatar={false} />
-          </span>
+        <PlayerRow key={r.id} id={r.id} sel={sel} select={select}>
           <span className="num w-10 text-end text-ff-text">{r.model}</span>
           <span className="num w-12 text-end text-ff-text2">{Math.round(r.ecr)}</span>
           <span className={cx('w-16 text-end font-mono text-10.5', r.gap > 0 ? 'text-ff-pos' : 'text-ff-neg')} title={r.gap > 0 ? 'We rank him above the experts: likely cheaper to get than he is worth.' : 'The experts rank him above us: likely worth more in a trade than in your lineup.'}>
             {r.gap > 0 ? `buy +${Math.round(r.gap)}` : `sell ${Math.round(r.gap)}`}
           </span>
-        </Row>
+        </PlayerRow>
       ))}
     </div>
   )
@@ -1063,15 +1033,12 @@ const Props = ({ sel, select }: WidgetProps) => {
       </Th>
       {rows.length === 0 && <div className="px-3 py-6 text-center text-12 text-ff-muted">No lines for these players yet.</div>}
       {rows.map((r) => (
-        <Row key={r.id} onClick={() => select({ player: r.id })} active={sel.player === r.id} label={`Follow ${data.players[r.id]?.name ?? 'player'}`}>
-          <span className="min-w-0 flex-1">
-            <PlayerName player={data.players[r.id]} id={r.id} size={18} avatar={false} />
-          </span>
+        <PlayerRow key={r.id} id={r.id} sel={sel} select={select}>
           <span className="num w-11 text-end text-ff-text">{fmt(r.pts)}</span>
           <span className="num w-11 text-end text-ff-muted">{fmt(r.sleeper)}</span>
           <Num value={r.gap} signed className="w-11 text-end" />
           <span className="num hidden w-11 text-end text-ff-text2 sm:inline">{r.anytimeTd != null ? pct(r.anytimeTd) : ''}</span>
-        </Row>
+        </PlayerRow>
       ))}
     </div>
   )
@@ -1091,13 +1058,13 @@ const Gameday = () => {
   const games = Object.fromEntries(slate.games.map((g) => [g.key, g]))
   const top = mine.games.slice(0, 5)
   const maxSwing = Math.max(0.05, top[0]?.swing ?? 0)
-  const last = (id: string) => data.players[id]?.name.split(' ').slice(-1)[0] ?? id
+  const last = (id: string) => (data.players[id] ? lastName(data.players[id].name) : id)
   const gap = mine.stakes ? mine.stakes.win.playoffs - mine.stakes.loss.playoffs : null
   return (
     <div>
       {/* The app's stat tiles, two across in the widget's hairline grid. */}
       <div className="grid auto-rows-fr grid-cols-2 gap-px border-b border-ff-line bg-ff-line *:border-0">
-        <Stat label="Win odds" value={pct(mine.win)} tone={mine.win >= 0.6 ? 'pos' : mine.win <= 0.4 ? 'neg' : undefined} sub={`vs ${analysis.teamById[mine.opponent ?? -1]?.name ?? '–'}`} />
+        <Stat label="Win odds" value={m?.started ? pct(mine.win) : odds(mine.win)} tone={mine.win == null ? undefined : mine.win >= 0.6 ? 'pos' : mine.win <= 0.4 ? 'neg' : undefined} sub={`vs ${analysis.teamById[mine.opponent ?? -1]?.name ?? '–'}`} />
         {po.set ? (
           stake ? <Stat label={stake.label} value={stake.value} sub={stake.sub} /> : <Stat label="Title odds" value={odds(me != null ? po.title(me) : null)} />
         ) : (

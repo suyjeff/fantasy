@@ -1,12 +1,11 @@
-import React, { useRef } from 'react'
+import { useRef } from 'react'
 import { Button } from './Button'
 import { cx } from './cx'
 
 /**
- * "Show N more" under a list that grows in batches. It unmounts when the last batch arrives, which would drop
- * focus to the page, so focus moves to the first row it revealed (`rows` picks the list's rows, inside the
- * element just before this button's row). A sorted list adds rows anywhere, not just at the end, so the new row
- * is the first one that was not on the page before the click, not the one at the old length.
+ * "Show N more" under a list that grows in batches. It unmounts with the last batch, which would drop focus to the page,
+ * so focus moves to the first new row (`rows` picks the rows, inside the element just before this button's row). A
+ * sorted list adds rows anywhere, so that is the first one not on the page before the click.
  */
 export const ShowMore = ({ step, left, onMore, rows, className }: { step: number; left: number; onMore: () => void; rows: string; className?: string }) => {
   const wrap = useRef<HTMLDivElement>(null)

@@ -4,8 +4,8 @@
 // whole turn against a mocked model repairs the wrong answer before the manager sees it.
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { runTurn } from '../src/features/assistant/lib'
-import { firstPayload } from '../src/features/assistant/lib/loop'
-import { resetHouseVersion } from '../src/features/assistant/lib/providers'
+import { prepare } from '../src/features/assistant/lib/loop'
+import { quickAnswer } from '../src/features/assistant/lib/quick'
 import type { AsgmEvent } from '../src/features/assistant/lib/types'
 import { checkAnswer } from '../src/features/assistant/lib/validate'
 import { fixtureLeague } from '../src/__tests__/assistantFixture'
@@ -22,7 +22,6 @@ beforeAll(() => {
 })
 afterAll(() => {
   delete process.env.VITE_FF_GRADES_URL
-  resetHouseVersion()
   vi.unstubAllGlobals()
 })
 
@@ -34,11 +33,11 @@ describe('judgment battery', () => {
   for (const q of JUDGED) {
     describe(q.id, () => {
       it('pre-runs a payload with an unambiguous Call and direction-tagged reasons', async () => {
-        const p = await firstPayload({ history: [], text: q.q, context: q.context, league: lg, provider: 'house' })
-        expect(p.quick, 'a judgment is never a lookup').toBeNull()
+        const p = await prepare({ history: [], text: q.q, context: q.context, league: lg, provider: 'house' }, new AbortController().signal)
+        expect(quickAnswer(lg, q.q, q.context), 'a judgment is never a lookup').toBeNull()
         expect(p.judgment).toBe(true)
         for (const t of q.pre ?? []) expect(p.plan.map((x) => x.tool)).toContain(t)
-        const user = p.messages[p.messages.length - 1].content
+        const user = p.question
         expect(user).toMatch(q.judge!.call)
         for (const re of q.judge!.reasons) expect(user, `${q.id} reasons ${re}`).toMatch(re)
         // No bare defense rank anywhere the model reads.
@@ -47,14 +46,13 @@ describe('judgment battery', () => {
       }, 60_000)
 
       it('catches each wrong answer, names the issue, and lets the right one through', async () => {
-        const p = await firstPayload({ history: [], text: q.q, context: q.context, league: lg, provider: 'house' })
-        const sent = p.messages.map((m) => m.content).join('\n')
+        const p = await prepare({ history: [], text: q.q, context: q.context, league: lg, provider: 'house' }, new AbortController().signal)
         for (const w of q.judge!.wrong) {
-          const issues = checkAnswer(lg, w.answer, p.facts, sent)
+          const issues = checkAnswer(lg, w.answer, p.facts)
           expect(issues.map((i) => i.kind), `${q.id}: ${w.answer}`).toEqual(w.catches)
           for (const i of issues) expect(i.fix).toMatch(/^Correction: /)
         }
-        expect(checkAnswer(lg, q.judge!.right, p.facts, sent), `${q.id} right answer`).toEqual([])
+        expect(checkAnswer(lg, q.judge!.right, p.facts), `${q.id} right answer`).toEqual([])
       }, 60_000)
 
       it('repairs the first wrong answer in a whole turn against a mocked model', async () => {

@@ -3,9 +3,10 @@
 // not make and cannot turn a reason around. The facts behind each call travel with the tool's text, for the check on
 // the answer (validate.ts).
 import { nameOf, teamName, type AsgmLeague } from './league'
-import { allowsText, availability, gameOf, nflMatchup, pct, r1, type MatchDir } from './resolve'
+import { allowsText, availability, gameOf, nflMatchup, r1, type MatchDir } from './resolve'
+import { pct, listAnd } from '@/shared/lib/format'
 
-export type Sign = '+' | '−' | '·'
+type Sign = '+' | '−' | '·'
 export type Reason = { sign: Sign; text: string }
 
 /**
@@ -20,8 +21,10 @@ export type CallFact =
 /** A schedule over several weeks, read the same way as a week's matchup. */
 export type SpanFact = { id: string; span: string; dir: MatchDir; pct: number }
 
-/** What a tool's text stands on, for the answer check: its calls, the week matchups it showed, the schedules. */
-/** `seen.loose`: shown only in a fantasy matchup's lineups, where an answer's "tough matchup" may be the fantasy one. */
+/**
+ * What a tool's text stands on, for the answer check: its calls, the week matchups it showed, the schedules.
+ * `seen.loose`: shown only in a fantasy matchup's lineups, where an answer's "tough matchup" may be the fantasy one.
+ */
 export type Facts = { calls: CallFact[]; seen: { id: string; week: number; loose?: boolean }[]; spans: SpanFact[] }
 
 export const emptyFacts = (): Facts => ({ calls: [], seen: [], spans: [] })
@@ -87,8 +90,5 @@ export const statusReason = (lg: AsgmLeague, id: string, week: number, proj: num
 /** Who a call is for, in the words the pack looks for: "Call for Waiver Wolves (you)". */
 export const callFor = (lg: AsgmLeague, rid: number | null | undefined) => (rid == null ? 'Call' : `Call for ${teamName(lg, rid)}${rid === lg.myRosterId ? ' (you)' : ''}`)
 
-/** Names joined for a call: "A", "A and B", "A, B and C". */
-export const names = (lg: AsgmLeague, ids: string[]) => {
-  const ns = ids.map((id) => nameOf(lg, id))
-  return ns.length <= 1 ? (ns[0] ?? '') : `${ns.slice(0, -1).join(', ')} and ${ns[ns.length - 1]}`
-}
+/** Names joined for a call. */
+export const names = (lg: AsgmLeague, ids: string[]) => listAnd(ids.map((id) => nameOf(lg, id)))

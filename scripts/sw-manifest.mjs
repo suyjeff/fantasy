@@ -6,7 +6,7 @@
 //            the page links, and the Latin faces of every font (the page itself is cached by the worker, checked
 //            against `version`)
 //   warm     the rest of the app's code (views, sheets, the engine's worker), cached once the page is idle
-//   build    the build id (the commit: the page's ff-build meta, from vite.config.ts)
+//   build    the build id (the commit: the page's ff-build meta, from vite.config.mts)
 //   version  a digest of the page and every file of the app's code: what the worker's caches are named by, and what
 //            a page compares to tell whether a waiting worker is newer (the same commit built with other settings
 //            has the same build id but new code)

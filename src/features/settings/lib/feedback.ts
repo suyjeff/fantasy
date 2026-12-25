@@ -1,9 +1,8 @@
 import { sharedUrl } from '@/data/sharedGrades'
+import { isMock } from '@/shared/lib/mock'
 
 // Feedback goes to the worker (workers/grades, POST /feedback), which emails it on. Under ?asgm=mock nothing is sent
 // and every send succeeds.
-
-const mock = () => new URLSearchParams(window.location.search).get('asgm') === 'mock'
 
 /** The worker's own caps (workers/grades/src/feedback.ts). */
 export const NAME_MAX = 80
@@ -12,7 +11,7 @@ export const MESSAGE_MAX = 2000
 export type SendResult = 'sent' | 'slow' | 'failed'
 
 export const sendFeedback = async (f: { name: string; message: string }): Promise<SendResult> => {
-  if (mock()) return 'sent'
+  if (isMock()) return 'sent'
   const base = sharedUrl()
   if (!base) return 'failed'
   try {

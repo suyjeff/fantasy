@@ -6,6 +6,8 @@ import { runTool, TOOLS } from '../tools'
 import type { AsgmCard } from '../types'
 import { buildAsgmLeague } from '../league'
 import { leagueBrief } from '../pack'
+import { leagueSlate } from '@/engine/slate'
+import { odds } from '@/shared/lib/format'
 import { fixtureData, fixtureLeague } from '@/__tests__/assistantFixture'
 
 // The Assistant GM's tools, run on a real league (week 11 of 2026, asking as Waiver Wolves, roster 2).
@@ -152,12 +154,10 @@ describe('assistant tools: answers', () => {
 
   it('compare_players: who has the softer playoff schedule, week by week', async () => {
     const r = await run('compare_players', { players: ['Zay Flowers', 'Jameson Williams'], span: 'playoffs' })
-    expect(r.text).toMatch(/^Call: Zay Flowers is the better bet for the playoffs, weeks 15–17 \(\+10\.1 expected pts over 3 weeks\); schedules about even/)
-    expect(r.text).toMatch(/Schedules: about even \(Zay Flowers −\d+%, Jameson Williams −\d+% pts allowed vs average\)\./)
+    expect(r.text).toMatch(/^Call: Zay Flowers is the better bet for the playoffs, weeks 15–17 \(\+10\.1 expected pts over 3 weeks\); schedules about even \(Zay Flowers −\d+%, Jameson Williams −\d+% pts allowed vs average\)\./)
     expect(r.text).toMatch(/^- Zay Flowers: \+ 10\.1 more expected pts than Jameson Williams over the span .*; − unfavorable schedule: his opponents allow −\d+% WR pts vs average$/m)
     expect(r.text).toMatch(/w15\* @PIT (favorable|neutral|unfavorable) [+−]\d+% [\d.]+/)
     expect(r.facts?.spans.map((s) => s.span)).toEqual(['playoffs', 'playoffs'])
-    expect(r.text).toMatch(/Higher expectation over the span: Zay Flowers \(\+10\.1 pts over 3 weeks\)/)
     const ros = await run('compare_players', { players: ['Zay Flowers', 'Christian McCaffrey'] })
     expect(ros.text).toMatch(/^Span: ros, weeks 11–17/m)
     expect((r.text.match(/w1[5-7]\*/g) ?? []).length).toBe(6)
@@ -176,6 +176,31 @@ describe('assistant tools: answers', () => {
     const odds = r.cards![1] as Extract<AsgmCard, { kind: 'odds' }>
     expect(odds.rows[0].after).toBeLessThan(odds.rows[0].before!)
     expect(r.actions![0]).toMatchObject({ kind: 'openTrade' })
+  })
+
+  it('after the deadline, no trade tool says to make a deal; week 99 is no deadline', async () => {
+    const at = (settings: Record<string, number>) => {
+      const data = { ...lg.data, league: { ...lg.data.league, settings: { ...lg.data.league.settings, ...settings } } }
+      return { ...lg, data, memo: new Map() }
+    }
+    const good = { give: ['Kyle Monangai'], get: ['Puka Nacua'] }
+    const price = async (l: typeof lg) => [await runTool('find_trades', {}, l), await runTool('evaluate_trade', good, l), await runTool('trade_values', {}, l)]
+    for (const [settings, why] of [
+      [{ trade_deadline: 9 }, 'the trade deadline (week 9) has passed'],
+      [{ disable_trades: 1 }, 'this league has trades turned off'],
+    ] as const) {
+      const l = at(settings)
+      for (const r of await price(l)) {
+        expect(r.text).toMatch(/^Call.*: no deal, /m)
+        expect(r.text).toContain(why)
+        expect(r.text).not.toMatch(/send offer|do it|worth offering/)
+      }
+      expect((await runTool('evaluate_trade', good, l)).facts?.calls[0]).toMatchObject({ kind: 'trade', verdict: 'decline' })
+      expect(leagueBrief(l)).toContain(`no trades: ${why}`)
+    }
+    const none = at({ trade_deadline: 99 })
+    expect(leagueBrief(none)).not.toMatch(/deadline/)
+    for (const r of await price(none)) expect(r.text).not.toContain('no deal')
   })
 
   it('find_trades: offers for a named target, the ones they would take first', async () => {
@@ -197,7 +222,7 @@ describe('assistant tools: answers', () => {
     expect(b.ok).toBe(true)
     expect(b.text).toMatch(/you have \$34 of \$200/)
     expect(b.text).toMatch(/^Call for Waiver Wolves \(you\): bid \$\d+ on Jaylen Waddle/)
-    const bid = Number(/Bid: \$(\d+)/.exec(b.text)![1])
+    const bid = Number(/: bid \$(\d+) on Jaylen Waddle/.exec(b.text)![1])
     expect(bid).toBeGreaterThanOrEqual(1)
     expect(bid).toBeLessThanOrEqual(34)
     const def = await run('waivers', { position: 'DEF' })
@@ -214,6 +239,13 @@ describe('assistant tools: answers', () => {
     const lose = await run('playoff_odds', { what_if: [{ week: 11, loser: 'me' }] })
     expect(lose.text).toMatch(/w11 Pocket Passers beats Waiver Wolves/)
     expect((await run('playoff_odds', { what_if: [{ week: 16, winner: 'me' }] })).text).toMatch(/no regular-season game left in week 16/)
+  })
+
+  it('quotes the odds Matchups shows for this week', async () => {
+    const win = odds(leagueSlate(lg.data, lg.analysis, lg.models).managers[2].win)
+    expect((await run('matchup')).text).toContain(`Waiver Wolves wins ${win} (lineups as set)`)
+    expect((await run('playoff_odds')).text).toContain(`vs Pocket Passers: ${win} to win`)
+    expect(leagueBrief(lg, undefined)).toContain(`vs Pocket Passers (${win} to win)`)
   })
 
   it('matchup, standings, team, trade_values and rankings', async () => {

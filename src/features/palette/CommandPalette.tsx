@@ -4,17 +4,16 @@ import { myPlayoffs, playoffView } from '@/engine/playoffMode'
 import { THEMES, themeById, type Scheme } from '@/shared/lib/themes'
 import { useFantasy } from '@/shared/store/fantasy'
 import { useAvailability } from '@/shared/hooks/useAvailability'
-import { SECTIONS, sectionCode, type SectionKey } from '@/shared/shell/Shell'
+import { SECTIONS, sectionCode, type SectionKey } from '@/shared/shell/sections'
 import { Swatch, type Density } from '@/shared/ui/ThemePicker'
 import { useOpenTrades, useTradeDock } from '@/features/trades/TradeDock'
 import { HeadsetIcon, GearIcon, HistoryIcon, TradeIcon, Avatar, PlayerAvatar, cx, fmt, ownerLabel } from '@/shared/ds'
 import { useAsgmControl } from '@/features/assistant/AsgmProvider'
 import { SETTINGS_TABS, type SettingsTab } from '@/shared/shell/settingsTabs'
+import { readJson, writeStored } from '@/shared/lib/storage'
 
-// Cmd/Ctrl+K: one box that reaches every section and tab, every player in the
-// league's pool, every team, and the settings worth changing in a hurry.
-// Results rank by how well the query matches (whole word, word start, inside,
-// then letters in order), players then by how much they matter here.
+// Cmd/Ctrl+K: every section, tab, player and team, and the settings worth changing in a hurry. Ranked by how well the
+// query matches, then by how much a player matters here.
 
 type Item = {
   id: string
@@ -78,7 +77,6 @@ const TABS: Partial<Record<SectionKey, [string, string][]>> = {
     ['overview', 'Overview'],
     ['system', 'Wiring'],
     ['forecast', 'Forecast'],
-    ['backtest', 'Backtest'],
     ['behavior', 'Behaviour'],
     ['data', 'Data'],
   ],
@@ -86,7 +84,6 @@ const TABS: Partial<Record<SectionKey, [string, string][]>> = {
     ['value', 'Player value'],
     ['power', 'Composite weights'],
     ['availability', 'Availability'],
-    ['engine', 'Trade engine'],
   ],
 }
 
@@ -102,7 +99,7 @@ const SECTION_WORDS: Partial<Record<SectionKey, string>> = {
   slate: 'nfl this week',
   teams: 'league table',
   playoffs: 'playoff odds race seeds bracket title toilet bowl champion',
-  monke: 'monke model engine forecast backtest',
+  monke: 'monke model engine forecast',
   model: 'tuning settings weights',
   startsit: 'start sit bench who to start lineup decision compare players flex',
 }
@@ -112,7 +109,7 @@ const TAB_WORDS: Record<string, string> = { 'playoffs/race': 'playoff odds', 'te
 const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
 
 /** How well `q` matches `text`: 0 for no match, higher is better. */
-export const matchScore = (q: string, text: string) => {
+const matchScore = (q: string, text: string) => {
   if (!q) return 1
   const t = norm(text)
   const words = t.split(/[^a-z0-9]+/).filter(Boolean)
@@ -129,13 +126,7 @@ export const matchScore = (q: string, text: string) => {
 }
 
 const RECENT_KEY = 'ff:palette:recent'
-const loadRecent = (): string[] => {
-  try {
-    return JSON.parse(window.localStorage.getItem(RECENT_KEY) ?? '[]') as string[]
-  } catch {
-    return []
-  }
-}
+const loadRecent = () => readJson<string[]>(RECENT_KEY, [])
 
 const CommandPalette = ({
   open,
@@ -255,7 +246,7 @@ const CommandPalette = ({
         ? { id: 'density:comfortable', group: 'Actions', label: 'Comfortable density', keywords: 'larger text type size bigger rows spacing', run: () => onDensity('comfortable') }
         : { id: 'density:compact', group: 'Actions', label: 'Compact density', keywords: 'smaller text type size dense rows spacing', run: () => onDensity('compact') },
     )
-    // The builder is a panel over any page now, not a Trades tab, so it opens straight from here.
+    // The builder is a panel over any page, so it opens straight from here.
     if (dock)
       items.push({ id: 'build', group: 'Actions', label: 'Build a trade', keywords: 'trade builder deal offer new', icon: <TradeIcon size={14} />, weight: 2, run: () => dock.open() })
     // Each trade already open in the dock, to go straight back to, by the number its bar and the switcher show.
@@ -355,12 +346,7 @@ const CommandPalette = ({
   const run = (item: Item | undefined) => {
     if (!item) return
     const id = item.id
-    if (id !== 'asgm:ask') try {
-      const next = [id, ...loadRecent().filter((x) => x !== id)].slice(0, 8)
-      window.localStorage.setItem(RECENT_KEY, JSON.stringify(next))
-    } catch {
-      // Recents simply do not persist in a private window.
-    }
+    if (id !== 'asgm:ask') writeStored(RECENT_KEY, JSON.stringify([id, ...loadRecent().filter((x) => x !== id)].slice(0, 8)))
     onClose()
     onRun?.(id)
     item.run()

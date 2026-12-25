@@ -1,21 +1,11 @@
-// FAAB: what a waiver dollar buys in this league, and what to bid.
-//
-// Everything is read from the league itself. The going rate is the spread of
-// winning bids (this season, or last season's while this one has too few to
-// say anything). The exchange rate is dollars paid per point a week of
-// rest-of-season value, from the players this season's bids actually bought,
-// taking the median so one panic bid does not set the price.
-//
-// FAAB is a tiebreaker, not a currency to build around: a budget buys free
-// agents, and the best free agent is rarely a starter for long. So in trades it
-// counts for little and is capped (no amount of it is worth a lineup regular),
-// and a bid never exceeds what winning requires: one dollar over the richest
-// other team.
+// FAAB: what a waiver dollar buys in this league, and what to bid, read from the league's own winning bids. A budget buys
+// free agents, and the best free agent is rarely a starter for long, so in trades it counts for little and is capped.
 
 import type { Analysis } from './analysis'
 import type { LeagueData } from '@/data/useLeagueData'
+import { quantile } from '@/shared/lib/num'
 
-export type FaabBid = { player: string; bid: number; rosterId: number; week: number; season: string }
+type FaabBid = { player: string; bid: number; rosterId: number; week: number; season: string }
 
 export type Faab = {
   budget: number
@@ -29,9 +19,8 @@ export type Faab = {
   /** Dollars paid per pt/wk of rest-of-season value; `rateN` is 0 when it is the fallback. */
   rate: number
   rateN: number
-  /** Regular-season weeks left, and in all. */
+  /** Regular-season weeks left. */
   weeksLeft: number
-  regularWeeks: number
 }
 
 /** Fewest winning bids this season before they speak for the league. */
@@ -39,15 +28,7 @@ const MIN_BIDS = 6
 /** The most a trade's FAAB can be worth, in pts/wk to the side receiving it. */
 export const FAAB_TRADE_CAP = 1.5
 /** A FAAB dollar in a trade is optionality, not a player: it counts at this share of what it buys on waivers. */
-const FAAB_TRADE_SHARE = 0.6
-
-const quantile = (xs: number[], q: number) => {
-  if (!xs.length) return 0
-  const s = [...xs].sort((a, b) => a - b)
-  const i = (s.length - 1) * q
-  const lo = Math.floor(i)
-  return s[lo] + (s[Math.min(s.length - 1, lo + 1)] - s[lo]) * (i - lo)
-}
+export const FAAB_TRADE_SHARE = 0.6
 
 /** The league's FAAB picture, or null when the league does not use FAAB. */
 export const faabState = (data: LeagueData, analysis: Analysis): Faab | null => {
@@ -64,7 +45,7 @@ export const faabState = (data: LeagueData, analysis: Analysis): Faab | null => 
   const now = won(data.transactions, data.league.season)
   const last = data.history ? won(data.history.transactions, data.history.season, data.history.rosterMap) : []
   const sample = now.length >= MIN_BIDS ? now : last.length >= MIN_BIDS ? last : now
-  const amounts = sample.map((b) => b.bid).filter((b) => b > 0)
+  const amounts = sample.map((b) => b.bid).filter((b) => b > 0).sort((a, b) => a - b)
   const going = {
     p50: Math.round(quantile(amounts, 0.5)),
     p75: Math.round(quantile(amounts, 0.75)),
@@ -79,14 +60,12 @@ export const faabState = (data: LeagueData, analysis: Analysis): Faab | null => 
     .map((b) => ({ b: b.bid, v: analysis.market[b.player] }))
     .filter((x) => x.b > 0 && x.v != null && x.v > 0.25)
     .map((x) => x.b / x.v!)
+    .sort((a, b) => a - b)
   const fallback = budget / 10
   const rate = ratios.length >= 4 ? Math.min(budget / 4, Math.max(budget / 40, quantile(ratios, 0.5))) : fallback
 
-  const start = s.start_week ?? 1
-  const playoffs = s.playoff_week_start ?? 15
-  const regularWeeks = Math.max(1, playoffs - start)
-  const weeksLeft = Math.max(0, playoffs - (data.state.week ?? start))
-  return { budget, minBid: s.waiver_bid_min ?? 0, remaining, bids: [...now, ...last], going, rate, rateN: ratios.length >= 4 ? ratios.length : 0, weeksLeft, regularWeeks }
+  const weeksLeft = Math.max(0, (s.playoff_week_start ?? 15) - (data.state.week ?? s.start_week ?? 1))
+  return { budget, minBid: s.waiver_bid_min ?? 0, remaining, bids: [...now, ...last], going, rate, rateN: ratios.length >= 4 ? ratios.length : 0, weeksLeft }
 }
 
 /** What dollars of FAAB are worth in a trade, in pts/wk to the side receiving them: discounted and capped. */
@@ -104,7 +83,7 @@ export const faabSweetener = (f: Faab, me: number, gap: number) => {
   return dollars <= ceiling ? dollars : null
 }
 
-export type BidTier = 'priority' | 'solid' | 'depth' | 'stream'
+type BidTier = 'priority' | 'solid' | 'depth' | 'stream'
 export type BidAdvice = {
   bid: number
   /** What the league tends to pay for this much value. */

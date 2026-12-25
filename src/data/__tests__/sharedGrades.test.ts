@@ -1,27 +1,14 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { AcceptRead } from '@/engine/behavior'
 import { PRICING_VERSION } from '@/engine/currency'
 import { applyLessons, ideaKey, learn, type Grades } from '@/engine/grades'
 import { blendGlobal, blendOffset, hashKey, pending, shareGrades, sharingOn, type SharedPrior } from '../sharedGrades'
 import type { TradeIdea } from '@/engine/trades'
+import { idea, read } from '@/__tests__/builders'
 
-const idea = (partnerId: number, give: string[], get: string[]) => ({ partnerId, give, get }) as unknown as TradeIdea
-const read = (logit: number, perceivedAsk: number | null = 0): AcceptRead => ({
-  index: Math.round(100 / (1 + Math.exp(-logit))),
-  band: 'possible',
-  tier: 'fair',
-  cap: null,
-  capped: false,
-  perceivedAsk,
-  faab: null,
-  reasons: [],
-  signals: [],
-  logit,
-})
 const posOf = (id: string) => ({ a: 'RB', b: 'WR', c: 'RB', d: 'QB' })[id]
 const name = (id: string) => id.toUpperCase()
-const prior = (partners: SharedPrior['partners'], global = { sum: 0, n: 0 }): SharedPrior => ({ global, partners, clients: 3 })
+const prior = (partners: SharedPrior['partners'], global = { sum: 0, n: 0 }): SharedPrior => ({ global, partners })
 const grade = (i: TradeIdea, extra: Partial<Grades[string]> = {}): Grades => ({
   [ideaKey(i)]: { partnerId: i.partnerId, give: i.give, get: i.get, grade: 'no', x: 0.5, ask: 0, at: 1, ...extra },
 })

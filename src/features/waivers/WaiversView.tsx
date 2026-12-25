@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import type { Analysis } from '@/engine/analysis'
 import { waiverTargets } from '@/engine/search'
 import { dropCandidates } from '@/engine/moves'
@@ -25,10 +25,8 @@ import { useFantasy } from '@/shared/store/fantasy'
 import WaiverMoves from './WaiverMoves'
 import FreeAgentBrowser from './FreeAgentBrowser'
 import {
-  Footnote,
   CenterMeter,
   Empty,
-  N,
   Num,
   PageHeader,
   Panel,
@@ -52,15 +50,11 @@ import {
 import { useStatLines } from '@/shared/hooks/useStatLines'
 import PlayerName from '@/shared/ui/PlayerName'
 
-// Moves: what to do, grouped. Free agents: everyone you can add, to browse. Streamers: this week's matchups at the
-// positions you churn. The old "All adds" page (#waivers/adds) is the free-agent browser now.
+// Moves: what to do. Free agents: everyone, to browse. Streamers: this week's matchups at the positions you churn.
 type Sub = 'moves' | 'available' | 'stream'
 const SUBS: Sub[] = ['moves', 'available', 'stream']
-const MOVED: Record<string, Sub> = { adds: 'available' }
 const AHEAD = 3
 const POS_LABEL: Record<StreamPos, string> = { QB: 'quarterback', RB: 'running back', WR: 'receiver', TE: 'tight end', K: 'kicker', DEF: 'defense' }
-
-/** Stat lines (pts_allow, sacks, FGA, rush yards) for the weeks on screen. Cached a few hours, a few dozen KB a week. */
 
 /** A matchup as a short tier word with its tone: easy, neutral, tough. */
 const tier = (m: Allowed | null | undefined) => (!m ? null : m.index >= 1.12 ? 'easy' : m.index <= 0.88 ? 'tough' : 'avg')
@@ -93,12 +87,7 @@ const TotalCell = ({ t, low }: { t: TeamTotal | null; low?: boolean }) =>
   )
 
 const WaiversView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysis: Analysis; sub: string | null; onSub: PageChange }) => {
-  const moved = sub ? MOVED[sub] : undefined
-  const tab: Sub = moved ?? (SUBS.includes(sub as Sub) ? (sub as Sub) : 'moves')
-  // An old link to a page that moved lands on its new name, without leaving the old one in history.
-  useEffect(() => {
-    if (moved) onSub(moved, { replace: true })
-  }, [moved]) // eslint-disable-line react-hooks/exhaustive-deps
+  const tab: Sub = SUBS.includes(sub as Sub) ? (sub as Sub) : 'moves'
   // On a phone each tab is its own page, so pages are kept short and the small print folds away.
   const phone = usePhone()
   const { models } = useFantasy('models')
@@ -201,9 +190,8 @@ const WaiversView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysi
     }
   }, [stream.rows])
 
-  // Everyone off the wire who would start for you, with the cut it forces already priced in. Every free agent with a
-  // projection, not just the top of the pool: the browser's "For you" column reads a blank as "would not start", so
-  // it must be one. The cheap screen drops nearly all of them first, so the whole pool costs a few milliseconds.
+  // Everyone off the wire who would start for you, the cut it forces priced in. The whole pool, since the browser's "For
+  // you" column reads a blank as "would not start"; the cheap screen keeps it to a few milliseconds.
   const adds = useMemo(
     () => ((tab === 'available' || tab === 'moves') && me ? waiverTargets(data, analysis, { pool: Infinity, limit: Infinity, weeks: bracketWeeks ?? undefined }) : []),
     [tab, me, data, analysis, bracketWeeks],
@@ -346,7 +334,7 @@ const WaiversView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysi
 
         {me && (
           <TabSection id="moves" active={tab === 'moves'}>
-            <WaiverMoves data={data} analysis={analysis} adds={adds} trending={trending} drops={drops} playoffWeeks={bracketWeeks} onBrowse={() => onSub('available')} onStream={() => onSub('stream')} />
+            <WaiverMoves data={data} analysis={analysis} adds={adds} trending={trending} drops={drops} playoffWeeks={bracketWeeks} onStream={() => onSub('stream')} />
           </TabSection>
         )}
 
@@ -397,7 +385,6 @@ const WaiversView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysi
                     unit={myProj ? 'pts' : undefined}
                     flag={myOnBye ? { text: 'bye or out', tone: 'warn' } : undefined}
                     sub={myProj ? (players[myProj.id]?.name ?? myProj.id) : 'none rostered'}
-                    hint={myOnBye && myProj ? `${players[myProj.id]?.name ?? myProj.id} is on a bye or out: you need one this week.` : undefined}
                   />
                   <Stat
                     label="Best this week"
@@ -414,7 +401,6 @@ const WaiversView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysi
                         'no free agents projected'
                       )
                     }
-                    hint={picks ? `${players[picks.week.id]?.name ?? ''}${picks.week.vsMine != null ? `, ${fmtSigned(picks.week.vsMine, 1)} pts against ${mineLabel}` : ''}.` : undefined}
                   />
                   {!phone && <Stat label="Most upside" value={picks ? pct(picks.upside.boom) : '–'} unit={picks ? 'to boom' : undefined} sub={picks ? players[picks.upside.id]?.name : undefined} />}
                   {!phone && (
@@ -443,12 +429,6 @@ const WaiversView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysi
                     <div className="p-4 text-13 text-ff-muted">No free agent here has a week {week} projection.</div>
                   )}
                 </Panel>
-                <Footnote label="What the columns mean">
-                  <span className="text-ff-text2">Proj</span> mixes betting props into next week. <span className="text-ff-text2">{pos === 'DEF' ? 'Opp total' : 'Team total'}</span>{' '}
-                  {pos === 'DEF' ? 'is what the offense he faces should score' : 'is what his offense should score'} (<N>m</N> = from props, else the Vegas line).{' '}
-                  <span className="text-ff-text2">Matchup</span> is what this opponent {pos === 'DEF' ? 'gives up to defenses' : `allows ${pos}s`} vs avg
-                  {!ownSeason ? ' (needs this season’s results)' : ''}. <span className="text-ff-text2">Boom</span> is the chance of <N>{fmt(starter)}+</N>, what an avg starter scores. Green weeks ahead are easy, red tough.
-                </Footnote>
               </>
             )}
           </div>

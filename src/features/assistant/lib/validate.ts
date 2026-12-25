@@ -1,23 +1,22 @@
 // The check on an answer, before it is final: a cheap read of what the model wrote against what the app decided.
-// It looks for three things and nothing subtle, so it does not cry wolf:
+// It looks for two things and nothing subtle, so it does not cry wolf:
 //   (a) a first line that contradicts the app's call (starts the player the app sits, takes the trade it declines);
 //   (b) a matchup or defense word about a player that points the wrong way ("tough" for a defense that allows the most
-//       points to his position, "soft" for one that allows the fewest), against the app's matchup for that player;
-//   (c) numbers that appear nowhere in what the model was sent.
+//       points to his position, "soft" for one that allows the fewest), against the app's matchup for that player.
 // Each finding carries a terse note for one repair round and a correction line the app can append itself.
+import { mostWords } from '@/engine/waivers'
 import { lastName, normName } from '@/shared/lib/names'
 import type { CallFact, Facts, SpanFact } from './judge'
 import { nameOf, type AsgmLeague } from './league'
-import { allowsText, nflMatchup, pctText, rankWords, type MatchDir, type NflMatchup } from './resolve'
+import { allowsText, nflMatchup, pctText, type MatchDir, type NflMatchup } from './resolve'
 import { unlabel } from './scaffold'
 
 export type Issue =
   | { kind: 'call'; call: CallFact; said: string; note: string; fix: string }
   | { kind: 'matchup'; id: string; said: Claim; note: string; fix: string }
-  | { kind: 'number'; value: string; note: string; fix: string }
 
 /** What a sentence says about a matchup: tough or soft, or not tough / not soft. */
-export type Claim = 'tough' | 'soft' | 'not tough' | 'not soft'
+type Claim = 'tough' | 'soft' | 'not tough' | 'not soft'
 
 // ---------------------------------------------------------------------------------------------------------------
 // Words
@@ -52,8 +51,8 @@ const COMPARATIVE = new Set(['tougher', 'harder', 'softer', 'easier', 'better', 
  */
 const MATCH_NOUN = new Set(['matchup', 'matchups', 'match-up', 'draw', 'slate', 'schedule'])
 const DEF_NOUN = new Set(['defense', 'defence', 'defenses', 'd', 'secondary', 'coverage', 'unit', 'front', 'dst'])
-const COPULA = new Set(['is', 'looks', 'remains', 'seems', 'are', 'was', 'becomes', 'stays', 'appears', 'isn’t', "isn't", 'aren’t', "aren't"])
-const NEG = new Set(['not', 'no', 'never', 'hardly', "isn't", 'isn’t', "aren't", 'aren’t', "wasn't", 'wasn’t', "doesn't", 'doesn’t'])
+const COPULA = new Set(['is', 'looks', 'remains', 'seems', 'are', 'was', 'becomes', 'stays', 'appears', "isn't", "aren't"])
+const NEG = new Set(['not', 'no', 'never', 'hardly'])
 /** Words that may stand between a copula and its adjective. */
 const INTENSE = new Set(['very', 'really', 'pretty', 'quite', 'so', 'too', 'even', 'super', 'extremely', 'genuinely', 'truly'])
 /** A softer qualifier after a negation ("not as tough", "not that soft") says too little to check. */
@@ -113,7 +112,7 @@ const teamWords = (lg: AsgmLeague, abbr: string) => {
 // (b) Matchup words
 
 /** The matchup claims in one clause, as [claim, token index of the adjective]. */
-export type ClaimAt = { claim: Claim; at: number; noun: number; comparative: boolean }
+type ClaimAt = { claim: Claim; at: number; noun: number; comparative: boolean }
 export const claimsIn = (text: string, one = false): ClaimAt[] => {
   const toks = tokens(text)
   const low = toks.map((t) => t.low.replace(/[’']/g, "'"))
@@ -127,7 +126,7 @@ export const claimsIn = (text: string, one = false): ClaimAt[] => {
     for (let k = i - 1; k >= Math.max(0, i - 5); k--) {
       if (MATCH_NOUN.has(low[k]) || DEF_NOUN.has(low[k])) {
         const between = low.slice(k + 1, i)
-        if (between.some((w) => COPULA.has(w) || w.endsWith("'s") || w === "it's")) return [MATCH_NOUN.has(low[k]) ? 'match' : 'def', k]
+        if (between.some((w) => COPULA.has(w) || w.endsWith("'s"))) return [MATCH_NOUN.has(low[k]) ? 'match' : 'def', k]
       }
     }
     return null
@@ -184,7 +183,7 @@ const matchupIssue = (lg: AsgmLeague, id: string, claim: Claim, m: NflMatchup): 
     id,
     said: claim,
     note: `You called ${name}'s matchup ${claim}. Wrong: ${allowsText(m)}, a ${m.dir} matchup for ${name} (${goodFor(m.dir)}).`,
-    fix: `Correction: ${m.opp} allows ${rankWords(m.rank, m.n)} ${m.pos} points (${pctText(m.pct)} vs average); that's ${m.dir === 'unfavorable' ? 'an' : 'a'} ${m.dir} matchup for ${name}.`,
+    fix: `Correction: ${m.opp} allows ${mostWords(m.rank, m.n)} ${m.pos} points (${pctText(m.pct)} vs average); that's ${m.dir === 'unfavorable' ? 'an' : 'a'} ${m.dir} matchup for ${name}.`,
   }
 }
 
@@ -330,7 +329,7 @@ const NEG_V = new Set(["don't", 'don’t', 'not', 'never', 'dont'])
 /** Words between two names that turn the second against the first: "A over B", "A, not B", "A rather than B". */
 const SWITCH = new Set(['over', 'not', 'instead', 'rather', 'ahead'])
 
-export type Stance = { said: Map<string, 'start' | 'sit'>; /** A named player whose part the line leaves unclear. */ unclear: boolean }
+type Stance = { said: Map<string, 'start' | 'sit'>; /** A named player whose part the line leaves unclear. */ unclear: boolean }
 
 /**
  * Who the first line starts and sits: "Start A over B", "Start A, not B", "Start A rather than B", "Bench B for A",
@@ -453,65 +452,11 @@ const callIssues = (lg: AsgmLeague, answer: string, facts: Facts): Issue[] => {
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// (c) Numbers
-
-const normNum = (s: string) => s.replace(/[−–]/g, '-').replace(/,(?=\d{3})/g, '')
-
-/** Numbers in the answer that appear nowhere in what the model was sent: the hallucination check of the eval. */
-export const ungrounded = (answer: string, sent: string) => {
-  const hay = normNum(sent)
-  const nums = normNum(answer).match(/\d+(?:\.\d+)?/g) ?? []
-  // The same value written another way ("8.0" for "8") is the same number.
-  const values = new Set((hay.match(/\d+(?:\.\d+)?/g) ?? []).map(Number))
-  return [...new Set(nums)].filter((n) => {
-    if (/^(19|20)\d\d$/.test(n)) return false
-    const v = Number(n)
-    if (values.has(v)) return false
-    // Small counts ("2 of", "week 3") are everywhere; check the rest.
-    if (Number.isInteger(v) && v <= 4) return false
-    return !new RegExp(`(^|[^\\d.])${n.replace('.', '\\.')}(?![\\d])`).test(hay) && !hay.includes(n)
-  })
-}
-
-/**
- * The numbers worth a repair: ungrounded, and not a plain rounding, difference or sum of two numbers that were sent
- * (a model may say "about 13" for 12.8, or "3.2 more" from 10.3 and 7.1). Small whole numbers never count.
- */
-export const badNumbers = (answer: string, sent: string) => {
-  const loose = ungrounded(answer, sent)
-  if (!loose.length) return []
-  const pool = [...new Set((normNum(sent).match(/\d+(?:\.\d+)?/g) ?? []).map(Number))].filter((x) => Number.isFinite(x))
-  // Arithmetic only on numbers the answer itself states ("10.3 vs 7.1, a 3.2 edge"): over every number sent, some pair
-  // would match almost anything.
-  const said = [...new Set((normNum(answer).match(/\d+(?:\.\d+)?/g) ?? []).map(Number))].filter((x) => pool.includes(x))
-  const near = (v: number, x: number, tol: number) => Math.abs(v - x) <= tol
-  return loose.filter((n) => {
-    const v = Number(n)
-    const dec = n.includes('.')
-    if (!dec && v < 10) return false
-    // A whole number that rounds one that was sent.
-    if (!dec && pool.some((x) => Math.round(x) === v)) return false
-    const tol = dec ? 0.051 : 0.5
-    for (let i = 0; i < said.length; i++)
-      for (let j = i + 1; j < said.length; j++) {
-        const a = said[i]
-        const b = said[j]
-        if (near(v, Math.abs(a - b), tol) || near(v, a + b, tol)) return false
-      }
-    return true
-  })
-}
-
-// ---------------------------------------------------------------------------------------------------------------
 // The check
 
-/** Everything wrong with an answer that the app can say for sure, in order: the call, matchups, numbers. */
-export const checkAnswer = (lg: AsgmLeague, answer: string, facts: Facts, sent: string): Issue[] => {
-  if (!answer.trim()) return []
-  const issues = [...callIssues(lg, answer, facts), ...matchupIssues(lg, answer, facts)]
-  for (const n of badNumbers(answer, sent).slice(0, 3)) issues.push({ kind: 'number', value: n, note: `${n} is not in the app's data; use only numbers from CONTEXT and the tool results.`, fix: `Correction: ${n} isn't in the data; go by the cards below.` })
-  return issues
-}
+/** Everything wrong with an answer that the app can say for sure, in order: the call, then matchups. */
+export const checkAnswer = (lg: AsgmLeague, answer: string, facts: Facts): Issue[] =>
+  answer.trim() ? [...callIssues(lg, answer, facts), ...matchupIssues(lg, answer, facts)] : []
 
 /** The note for the one repair round: the exact errors and the right facts, nothing else. */
 export const repairNote = (issues: Issue[]) =>

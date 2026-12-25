@@ -6,6 +6,7 @@ import { Bracket, CHAOS, Delta, Feed, Headline, Standings, setupKey } from './Pl
 import PlayoffOddsLink from '@/shared/ui/PlayoffOddsLink'
 import TeamName from '@/shared/ui/TeamName'
 import WhatIf from './WhatIf'
+import { CHAOS_LABEL } from './lib/playoffPicks'
 import { useLevers, usePlayoffPicks, useScenario } from './usePlayoffOdds'
 import {
   Avatar,
@@ -30,30 +31,26 @@ import {
   ChevronIcon,
 } from '@/shared/ds'
 import { haptic } from '@/shared/lib/haptics'
-import { OddsGrid } from '@/features/power/PowerView'
 import { usePlayoffs, type Playoffs } from '@/shared/hooks/usePlayoffs'
 import { BracketBoard, OddsTable, type OddsCol } from '@/shared/ui/playoffs/BracketBoard'
 import { ChampionBanner, PlayoffHome, PreviewCard, RecapLine } from './PlayoffBanner'
 import { BowlStakes, FinalStandings, RoundGames, TitleOdds, TitleTrail } from './Road'
 import { History } from './History'
+import { OddsGrid } from './OddsGrid'
 import { StickyScroll } from '@/shared/shell/StickyScroll'
 import { bowlName, onPath, type BGame, type Bracket as BracketT } from '@/engine/bracket'
 import { whoIsIn, type BracketLayout } from '@/engine/bracketView'
+import { shortRound } from '@/engine/playoffMode'
 
-// What if is a page of its own on phones only; on wide screens it sits beside the race. Once the playoffs start the
-// page is the bracket: the race and its tools are over.
-type Sub = 'race' | 'whatif' | 'season' | 'seeds' | 'bracket' | 'odds' | 'history'
-const SUBS: Sub[] = ['race', 'whatif', 'season', 'seeds', 'bracket', 'odds', 'history']
+// What if is a page of its own on phones only; on wide screens it sits beside the race.
+type Sub = 'race' | 'whatif' | 'season' | 'seeds' | 'bracket' | 'history'
+const SUBS: Sub[] = ['race', 'whatif', 'season', 'seeds', 'bracket', 'history']
 const LIVE_SUBS: Sub[] = ['bracket', 'history']
 const NONE: Record<string, number> = {}
 /** The picks the paths sheet last sent here, once brought into view (so a later visit does not jump). */
 let shownFor: unknown = null
 
-/**
- * The playoff race, simulated. The race is everyone's odds from thousands of seasons played out; "What if" fixes
- * results in the weeks left and reruns the race as if they had happened; "Simulate" plays one season whole,
- * bracket and stories, under the same picks.
- */
+/** The Playoffs page before they start: the race, What if and one season played out share the same picks. */
 const PlayoffsView = ({
   sub,
   onSub,
@@ -66,11 +63,14 @@ const PlayoffsView = ({
   bracketView?: BracketLayout | null
   onBracketView?: (v: BracketLayout) => void
 }) => {
-  const { models, analysis } = useFantasy('models', 'analysis')
+  const { data, models, analysis } = useFantasy('data', 'models', 'analysis')
   const stacked = usePhone()
   const po = usePlayoffs()
-  const set = po.phase === 'playoffs' || po.phase === 'done'
-  const picked: Sub = set ? (LIVE_SUBS.includes(sub as Sub) ? (sub as Sub) : 'bracket') : SUBS.includes(sub as Sub) && sub !== 'odds' ? (sub as Sub) : 'race'
+  const { set } = po
+  // ESPN has no past seasons to read.
+  const past = data.provider !== 'espn'
+  const subs = (set ? LIVE_SUBS : SUBS).filter((s) => s !== 'history' || past)
+  const picked = subs.find((s) => s === sub) ?? (set ? 'bracket' : 'race')
   const tab: Sub = picked === 'whatif' && !stacked ? 'race' : picked
   const f = models.forecast ?? undefined
   const input = models.forecastInput
@@ -122,7 +122,7 @@ const PlayoffsView = ({
   )
 
   const view = { layout: bracketView, onLayout: onBracketView }
-  if (set) return <PlayoffsLive po={po} sub={sub} tab={tab} onSub={onSub} stacked={stacked} view={view} />
+  if (set) return <PlayoffsLive po={po} sub={sub} tab={tab} past={past} onSub={onSub} stacked={stacked} view={view} />
 
   if (!f)
     return (
@@ -139,7 +139,7 @@ const PlayoffsView = ({
   const likelySeed = mine ? mine.seeds.indexOf(Math.max(...mine.seeds.slice(1))) : null
   const fav = [...rows].sort((a, b) => (scenario[b]?.title ?? 0) - (scenario[a]?.title ?? 0))[0]
   const bubble = rows.filter((id) => !scenario[id]?.clinch).sort((a, b) => Math.abs((scenario[a]?.playoffs ?? 0) - 0.5) - Math.abs((scenario[b]?.playoffs ?? 0) - 0.5))[0]
-  const chaosLabel = { calm: 'calm luck', normal: '', chaos: 'chaos luck' }[chaos]
+  const luck = CHAOS_LABEL[chaos]
 
   // ---- The race: everyone's odds, the scenario's change against the model beside each. ----
   const race = (
@@ -229,7 +229,7 @@ const PlayoffsView = ({
   // ---- What if: fix results in the weeks left. ----
   const whatIf = (
     <div id="whatif" tabIndex={-1} role="region" aria-label="What if" className="scroll-mt-4 outline-hidden">
-      <WhatIf f={f} input={input} me={me} picks={picks} setPicks={setPicks} scenario={live} levers={current.levers} baseLevers={untouchedLevers.levers} refining={current.refining} />
+      <WhatIf f={f} input={input} me={me} picks={picks} setPicks={setPicks} onReset={reset} scenario={live} levers={current.levers} baseLevers={untouchedLevers.levers} refining={current.refining} />
     </div>
   )
 
@@ -243,7 +243,7 @@ const PlayoffsView = ({
         <span className="min-w-0 flex-1 text-12 text-ff-muted">
           {stale
             ? 'Your picks changed since this season. Simulate again to use them.'
-            : `Plays every game left once, then the bracket${nLocks || chaosLabel ? `, with ${[nLocks ? `your ${nLocks} pick${nLocks === 1 ? '' : 's'}` : '', chaosLabel].filter(Boolean).join(' and ')}` : ''}. The odds average thousands of these.`}
+            : `Plays every game left once, then the bracket${nLocks || luck ? `, with ${[nLocks ? `your ${nLocks} pick${nLocks === 1 ? '' : 's'}` : '', luck].filter(Boolean).join(' and ')}` : ''}. The odds average thousands of these.`}
         </span>
       </div>
       {trace && <Headline t={trace.t} run={run} tally={tally} />}
@@ -296,7 +296,7 @@ const PlayoffsView = ({
               { key: 'bracket', label: 'Bracket' },
               { key: 'season', label: 'Simulate' },
               { key: 'seeds', label: 'Every seed' },
-              { key: 'history', label: 'Champions' },
+              ...(past ? [{ key: 'history' as const, label: 'Champions' }] : []),
             ]}
           />
         }
@@ -316,19 +316,22 @@ const PlayoffsView = ({
               }
             >
               <div className="ff-po-ground px-3 py-3">
-                <BracketBoard b={po.winners} o={po.odds} sketch compact note={whoIsIn(po.winners, true)} />
+                <BracketBoard b={po.winners} o={po.odds} compact note={whoIsIn(po.winners, true)} />
               </div>
             </Panel>
           )}
           {mine && me != null && (
             <StatGrid>
-              <Stat
-                label="Your playoff odds"
-                value={tweaked ? odds(mine.playoffs, mine.clinch) : <PlayoffOddsLink>{odds(mine.playoffs, mine.clinch)}</PlayoffOddsLink>}
-                meter={mine.playoffs}
-                vs={tweaked && base ? { d: Math.round((mine.playoffs - base.playoffs) * 100), digits: 0, suffix: '%', ref: 'with your picks', title: `${odds(base.playoffs, base.clinch)} without them` } : undefined}
-                sub={`on pace for ${fmt(mine.wins)} wins`}
-              />
+              {/* The preview card above says them. */}
+              {po.phase !== 'preview' && (
+                <Stat
+                  label="Your playoff odds"
+                  value={tweaked ? odds(mine.playoffs, mine.clinch) : <PlayoffOddsLink>{odds(mine.playoffs, mine.clinch)}</PlayoffOddsLink>}
+                  meter={mine.playoffs}
+                  vs={tweaked && base ? { d: Math.round((mine.playoffs - base.playoffs) * 100), digits: 0, suffix: '%', ref: 'with your picks', title: `${odds(base.playoffs, base.clinch)} without them` } : undefined}
+                  sub={`on pace for ${fmt(mine.wins)} wins`}
+                />
+              )}
               <Stat label="Bye" value={odds(mine.bye)} hint="The chance to skip round one." />
               <Stat label="Title" value={odds(mine.title)} sub={`final ${odds(mine.final)}`} />
               <Stat label="Most likely seed" value={likelySeed ? `#${likelySeed}` : '–'} sub={likelySeed ? `${odds(mine.seeds[likelySeed])} of seasons` : undefined} />
@@ -338,7 +341,7 @@ const PlayoffsView = ({
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border border-ff-accent/40 bg-ff-accent/6 px-3 py-2 text-12.5 text-ff-text2">
               <span className="ff-label text-ff-accent!">Scenario</span>
               <span className="min-w-0 flex-1">
-                {[nLocks ? `${nLocks} result${nLocks === 1 ? '' : 's'} picked` : '', chaosLabel].filter(Boolean).join(', ')}. Odds below assume these.
+                {[nLocks ? `${nLocks} result${nLocks === 1 ? '' : 's'} picked` : '', luck].filter(Boolean).join(', ')}. Odds below assume these.
               </span>
               <Button size="sm" variant="ghost" onClick={reset} className="text-ff-text2! hover:text-ff-text!">
                 Reset
@@ -357,7 +360,7 @@ const PlayoffsView = ({
           {season}
         </TabSection>
         <TabSection id="seeds" active={tab === 'seeds'}>
-          <OddsGrid onTeam={() => {}} />
+          <OddsGrid />
         </TabSection>
         <TabSection id="bracket" active={tab === 'bracket'}>
           {po.winners ? <BracketPanels po={po} {...view} /> : <Empty title="No bracket">This league has no playoffs set.</Empty>}
@@ -376,8 +379,7 @@ const useOddsCols = (po: Playoffs): OddsCol[] => {
   const f = models.forecast
   const b = po.winners
   if (!b) return []
-  const short = (name: string) => name.replace('Quarterfinals', 'Quarters').replace('Semifinals', 'Semis')
-  const set = po.phase === 'playoffs' || po.phase === 'done'
+  const { set } = po
   const outBy = (t: number) => {
     for (const rd of b.rounds) if (rd.games.some((g) => onPath(g) && g.loser === t)) return rd.index
     return null
@@ -400,7 +402,7 @@ const useOddsCols = (po: Playoffs): OddsCol[] => {
         .filter((r) => r.index > po.round)
         .map<OddsCol>((r) => ({
           key: `r${r.index}`,
-          label: short(r.name),
+          label: shortRound(r.name),
           get: (t) => {
             const o = outBy(t)
             if (o != null && o < r.index) return { p: 0, settled: 'out' }
@@ -416,29 +418,26 @@ const useOddsCols = (po: Playoffs): OddsCol[] => {
     ...(b.byes.length ? [{ key: 'bye', label: 'bye', get: (t: number) => ({ p: f?.sim[t]?.bye ?? null, settled: f?.sim[t]?.clinch === 'out' ? ('out' as const) : null }) }] : []),
     ...b.rounds
       .filter((r) => r.index > 0)
-      .map<OddsCol>((r) => ({ key: `r${r.index}`, label: short(r.name), get: (t) => ({ p: reach ? (reach[t]?.[r.index] ?? 0) : null, settled: f?.sim[t]?.clinch === 'out' ? 'out' : null }) })),
+      .map<OddsCol>((r) => ({ key: `r${r.index}`, label: shortRound(r.name), get: (t) => ({ p: reach ? (reach[t]?.[r.index] ?? 0) : null, settled: f?.sim[t]?.clinch === 'out' ? 'out' : null }) })),
     title,
   ]
 }
 
-/**
- * The bracket and everyone's odds through it: before the playoffs, as the standings would seed it; during them, as
- * played. Where the league has a bowl, the tabs across the top are the panel's heading and the switch between them.
- */
+/** The bracket (as the standings would seed it before the playoffs) and everyone's odds through it. */
 const BracketPanels = ({ po, show = 'both', layout, onLayout }: { po: Playoffs; show?: 'both' | 'bracket' | 'odds'; layout?: BracketLayout | null; onLayout?: (l: BracketLayout) => void }) => {
   const { openTeam, openBracket } = useFantasy('openTeam', 'openBracket')
   // In the toilet bowl yourself, its bracket is the one shown first.
   const [side, setSide] = useState<'winners' | 'losers'>(() => (po.phase === 'playoffs' && po.mine.kind === 'missed' && po.losers ? 'losers' : 'winners'))
   const cols = useOddsCols(po)
   const ids = useId()
-  const set = po.phase === 'playoffs' || po.phase === 'done'
+  const { set } = po
   const b: BracketT | null = side === 'losers' && po.losers ? po.losers : po.winners
   if (!b || !po.winners) return null
   const o = side === 'losers' ? po.bowl : po.odds
   const open = (g: BGame) => openBracket?.(side, g.id)
   const rows = set ? po.order.filter((t) => po.winners!.seeds[t] != null) : [...po.order].sort((x, y) => (po.title(y) ?? 0) - (po.title(x) ?? 0) || po.order.indexOf(x) - po.order.indexOf(y))
   const bowlTab = bowlName(po.losers)
-  const board = <BracketBoard b={b} o={o} live={po.live} sketch={!set} onOpen={open} current={set && side === 'winners' ? po.round : undefined} layout={layout} onLayout={onLayout} note={whoIsIn(b, !set)} />
+  const board = <BracketBoard b={b} o={o} live={po.live} onOpen={open} current={set && side === 'winners' ? po.round : undefined} layout={layout} onLayout={onLayout} note={whoIsIn(b, !set)} />
   return (
     <>
       {show !== 'odds' &&
@@ -472,10 +471,7 @@ const BracketPanels = ({ po, show = 'both', layout, onLayout }: { po: Playoffs; 
 }
 
 type Side = 'winners' | 'losers'
-/**
- * Tabs the width of the panel, in place of its header: each half names a bracket in the header's mono label, the one
- * shown in ink over a 2px rule. One tab stop; the arrows, Home and End move between them.
- */
+/** Tabs the width of the panel, in place of its header. One tab stop; the arrows, Home and End move between them. */
 const BracketTabs = ({ ids, value, onChange, tabs }: { ids: string; value: Side; onChange: (s: Side) => void; tabs: { key: Side; label: string }[] }) => {
   const list = useRef<HTMLDivElement>(null)
   const onKey = (e: React.KeyboardEvent) => {
@@ -519,11 +515,8 @@ const BracketTabs = ({ ids, value, onChange, tabs }: { ids: string; value: Side;
   )
 }
 
-/**
- * The page once the playoffs are on: your road, this round's games, the title odds and how they moved, the bracket,
- * everyone's odds from here and the toilet bowl; once it is over, the champion, the final standings and the bracket.
- */
-const PlayoffsLive = ({ po, sub, tab, onSub, stacked, view }: { po: Playoffs; sub: string | null; tab: Sub; onSub: PageChange; stacked: boolean; view: { layout: BracketLayout | null; onLayout?: (l: BracketLayout) => void } }) => {
+/** The page once the playoffs are on, and once they are over. */
+const PlayoffsLive = ({ po, sub, tab, past, onSub, stacked, view }: { po: Playoffs; sub: string | null; tab: Sub; past: boolean; onSub: PageChange; stacked: boolean; view: { layout: BracketLayout | null; onLayout?: (l: BracketLayout) => void } }) => {
   const { analysis, openRecap, openBracket } = useFantasy('analysis', 'openRecap', 'openBracket')
   const w = po.winners!
   const done = po.phase === 'done'
@@ -555,7 +548,7 @@ const PlayoffsLive = ({ po, sub, tab, onSub, stacked, view }: { po: Playoffs; su
             stacked={stacked}
             items={[
               { key: 'bracket', label: 'Bracket' },
-              { key: 'history', label: 'Champions' },
+              ...(past ? [{ key: 'history' as const, label: 'Champions' }] : []),
             ]}
           />
         }

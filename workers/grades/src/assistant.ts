@@ -67,9 +67,13 @@ export const checkBody = (raw: unknown): { ok: true; body: ChatBody } | { ok: fa
 
 export type Reply = { content: string; tool_calls: { id: string; name: string; arguments: string }[] }
 
-/** Groq, OpenAI-compatible, native tool calls. Null on any failure: the caller falls back. */
+/** Groq, OpenAI-compatible, native tool calls. Null on any failure, with the reason in the worker's log: the caller falls back. */
 export const callGroq = async (env: AsgmEnv, body: ChatBody, fetcher: typeof fetch = fetch): Promise<Reply | null> => {
   if (!env.GROQ_API_KEY) return null
+  const failed = (why: string | number) => {
+    console.error(`[asgm] groq failed: ${why}`)
+    return null
+  }
   const payload: Record<string, unknown> = {
     model: ASGM.groq.model,
     messages: [{ role: 'system', content: ASGM_SYSTEM }, ...body.messages],
@@ -88,17 +92,17 @@ export const callGroq = async (env: AsgmEnv, body: ChatBody, fetcher: typeof fet
       body: JSON.stringify(payload),
       signal: AbortSignal.timeout(ASGM.groq.timeoutMs),
     })
-    if (!res.ok) return null
+    if (!res.ok) return failed(res.status)
     const j = (await res.json()) as { choices?: { message?: { content?: string | null; tool_calls?: { id?: string; function?: { name?: string; arguments?: string } }[] } }[] }
     const m = j.choices?.[0]?.message
-    if (!m) return null
+    if (!m) return failed('no message')
     const calls = (m.tool_calls ?? [])
       .filter((c) => c.function?.name && TOOLS.has(c.function.name))
       .map((c, i) => ({ id: c.id ?? `groq_${i}`, name: c.function!.name!, arguments: c.function!.arguments ?? '{}' }))
-    if (!m.content && !calls.length) return null
+    if (!m.content && !calls.length) return failed('empty reply')
     return { content: m.content ?? '', tool_calls: calls }
-  } catch {
-    return null
+  } catch (e) {
+    return failed((e as Error)?.name ?? 'unknown error')
   }
 }
 
@@ -258,9 +262,6 @@ type Shape = 'responses' | 'chat'
  * sent (and charged for) a doomed first request every time.
  */
 let waiShape: Shape = 'responses'
-export const resetWaiShape = () => {
-  waiShape = 'responses'
-}
 
 /**
  * Workers AI, with the tools written into the prompt (the JSON protocol above), which works whether or not the model
@@ -321,9 +322,6 @@ export const callWorkersAi = async (env: AsgmEnv, body: ChatBody, meter: Meter, 
 // ---------------------------------------------------------------------------------------------------------------
 // Routes
 
-/** Round trips per question, in this isolate: a question cannot be stretched into a free-for-all. */
-const turnSteps = new Map<string, number>()
-
 export const handleChat = async (req: Request, env: AsgmEnv, origin: string, ip: string, now = Date.now(), fetcher: typeof fetch = fetch): Promise<Response> => {
   if (limited(`aq:${ip}`, ASGM.ipPerMinute)) return send({ error: 'Too many requests. Wait a minute.', code: 'rate' }, 429, origin, { 'retry-after': '60' })
   const text = await req.text()
@@ -337,13 +335,6 @@ export const handleChat = async (req: Request, env: AsgmEnv, origin: string, ip:
   const checked = checkBody(raw)
   if (checked.ok !== true) return send({ error: (checked as { error: string }).error }, 400, origin)
   const body = (checked as { body: ChatBody }).body
-
-  // The same cap in this isolate's memory too, before the meter is asked.
-  const tk = `${body.client}:${body.turn}`
-  const seen = (turnSteps.get(tk) ?? 0) + 1
-  if (seen > ASGM.stepsPerTurn) return send({ error: 'This question has used all its steps. Ask it again as a new question.', code: 'steps' }, 429, origin)
-  turnSteps.set(tk, seen)
-  if (turnSteps.size > 5_000) turnSteps.clear()
 
   // No meter, no model: the relay never runs unmetered.
   if (!env.ASGM_METER) return send({ error: 'The free model is unavailable right now. Try again later, or add your own key in settings.', code: 'unavailable' }, 503, origin)

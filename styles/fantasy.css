@@ -1,11 +1,11 @@
 /*
- * Fantasy terminal. A dense instrument panel: square geometry, hairline rules,
- * IBM Plex for words and Plex Mono for every number and label, colour spent
- * only on data and state. Every ink was checked for WCAG contrast against the
- * panel and page surfaces it sits on (text >= 4.5:1, muted labels and the
- * gain/loss colours included). Series colours are the validated categorical
- * palette, stepped separately per mode.
+ * The app's own look: square geometry, hairlines, IBM Plex Sans for words and Chivo Mono for every number and label,
+ * colour only on data and state. Every ink holds 4.5:1 on the panel and the page; series colours are stepped per mode.
  */
+:root {
+  /* The phone top bar's height, notch included, for everything that sits under it. */
+  --ff-top: calc(48px + env(safe-area-inset-top, 0px));
+}
 .ff {
   color-scheme: light;
   /* Zinc, the default theme (src/shared/lib/themes.ts); a chosen theme overrides these inline. */
@@ -21,7 +21,6 @@
   --ff-accent: 28 104 204;
   --ff-accent-deep: 22 85 171;
   --ff-on-accent: 255 255 255;
-  --ff-accent2: 214 228 246;
   --ff-pos: 10 122 58;
   --ff-neg: 200 46 46;
   --ff-warn: 150 96 0;
@@ -41,26 +40,19 @@
   --ff-k3: 9 169 116;
   --ff-k4: 171 107 232;
   /* ---------- Motion ----------
-   * Every transition and animation in the app takes one of these, by role (Tailwind: duration-ff-*, ease-ff-*,
-   * and a bare `transition-colors` gets quick + ease). A dense instrument should be crisp, so everything that is
-   * UI finishes inside 240ms; exits take one step less than their enter.
+   * Every transition and animation takes one of these by role (Tailwind: duration-ff-*, ease-ff-*). An exit takes one
+   * step less than its enter.
    *   press   100ms  a control taking a press (Aqua's give).
-   *   quick   120ms  colour and hover changes (with plain `ease`); content fading in where it was swapped; small
-   *                  things leaving (a card folding away, a toast fading out).
-   *   reveal  160ms  small reveals: chevrons turning, dropdowns and popovers, disclosures and detail rows opening;
-   *                  a dialog leaving.
-   *   panel   200ms  a dialog arriving (from the centre); a sheet or drawer leaving.
-   *   travel  240ms  a sheet or drawer arriving from its edge; things moving between places on screen.
-   * Curves:
-   *   out     enter, exit, press and reveal: starts at once, settles softly.
-   *   drawer  panels travelling in from an edge (side sheet, sidebar): the iOS sheet curve.
+   *   quick   120ms  colour and hover changes (with plain `ease`); content swapped in place; small things leaving.
+   *   reveal  160ms  chevrons, dropdowns, popovers, disclosures; a dialog leaving.
+   *   panel   200ms  a dialog arriving; a sheet or drawer leaving.
+   *   travel  240ms  a sheet or drawer arriving; things moving between places on screen.
+   *   out     enter, exit, press and reveal.
+   *   drawer  panels travelling in from an edge: the iOS sheet curve.
    *   in-out  on-screen movement only (a row sliding to its new rank).
-   *   ease    colour and hover changes; linear only for constant motion (a signal flowing along a wire).
-   * Never ease-in. Keyboard shortcuts and the command palette do not animate at all; panels opened or closed from
-   * the keyboard appear and go at once ([data-instant]). Under reduced motion, movement goes and fades stay.
-   * Two kinds keep their own lengths, as keyframes: ambient loops (see ff-pulse; hard steps for a blink, plain
-   * ease-in-out for a breathe) and the one-off staged sequences (the weekly reveal's acts, the tour's diagrams),
-   * which run on these curves. */
+   * Never ease-in. What the keyboard opens or closes does not animate ([data-instant]). Under reduced motion, movement
+   * goes and fades stay. Ambient loops (ff-pulse) and staged sequences (the weekly reveal, the tour) keep their own
+   * lengths. */
   --ff-dur-press: 100ms;
   --ff-dur-quick: 120ms;
   --ff-dur-reveal: 160ms;
@@ -69,14 +61,11 @@
   --ff-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ff-ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
   --ff-ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
-  /* The phone top bar's height, notch included, for everything that sits under it. */
-  --ff-top: calc(48px + env(safe-area-inset-top, 0px));
   /* The shell's one inset: the sidebar's and drawer's rows (px-3) and the page gutters share it, so the page's left
      edge sits as far from the sidebar line as the sidebar's own content does (12px; 14px Comfortable, set below). */
   --ff-pad: 12px;
-  /* Page gutters, widened past a notch or rounded corner in landscape. Every page sits this far in, the dashboard's
-     widget grid included, and its widgets stack the same distance apart. Edge-to-edge strips (sticky headers, the
-     dashboard canvas) pull out by exactly these and pad back in by them. */
+  /* Page gutters, widened past a notch or rounded corner in landscape. Edge-to-edge strips (.ff-bleed) pull out by
+     exactly these and pad back in by them. */
   --ff-gl: max(var(--ff-pad), env(safe-area-inset-left, 0px));
   --ff-gr: max(var(--ff-pad), env(safe-area-inset-right, 0px));
   font-family: --theme(--font-plex inline);
@@ -85,20 +74,20 @@
   touch-action: manipulation;
 }
 /* ---------- Control heights ----------
- * Every control's outer height, frame included, is one of three steps (Tailwind: h-ctl-sm, h-ctl-md, h-ctl-lg, and
- * the same names for w- and size-), so controls that sit side by side line up whatever kind they are: Button,
- * Segmented, Dropdown, a field, Aqua, an icon button. Pick a row's step once and give it to every control in the row.
+ * Every control's outer height, frame included, is one of three steps (h-ctl-sm, h-ctl-md, h-ctl-lg; w- and size-
+ * too). Give one step to every control in a row.
  *            desktop  comfortable  phone (< 768px, either density)
  *   sm       28px     32px         40px   dense rows: panel headers, filters, a card's actions
  *   md       32px     36px         40px   the default: toolbars, page actions, form rows
- *   lg       36px     40px         44px   tab strips, sheet footers, the builder's steps, the top bar
- * Phones take the touch target for every step (40px, 44px for lg); desktop keeps the dense instrument sizes. */
+ *   lg       36px     40px         44px   tab strips, sheet footers, the builder's steps, the top bar */
 :root {
   --ff-ctl-sm: 28px;
   --ff-ctl-md: 32px;
   --ff-ctl-lg: 36px;
 }
 html[data-ff-density='comfortable'] {
+  /* A pixel on every type size up to 22px (styles/globals.css). */
+  --ff-up: 1px;
   --ff-ctl-sm: 32px;
   --ff-ctl-md: 36px;
   --ff-ctl-lg: 40px;
@@ -136,12 +125,9 @@ html[data-ff-density='comfortable'] {
   margin-left: calc(-1 * var(--ff-gl));
   margin-right: calc(-1 * var(--ff-gr));
 }
-/* The page's rhythm: cards, panels and sections are spaced by exactly the left gutter, at every breakpoint, so the
-   space between two cards reads the same as the space between a card and the screen edge. ff-stack goes on a column
-   of page-level blocks, ff-grid-gap (or gap-[var(--ff-gl)]) on a grid of them, and ff-page-body on the wrapper right
-   under the page header, which also sets the gap above the first block. Flex gap, not sibling margins, so a hidden or
-   collapsed child never leaves a double gap. Spacing inside a card stays the card's own. These sit after Tailwind's
-   utilities, so keep a responsive display utility (hidden, md:hidden) off an element that is also an ff-stack. */
+/* Cards, panels and sections are spaced by the left gutter at every breakpoint: ff-stack on a column of page-level
+   blocks, ff-grid-gap on a grid of them, ff-page-body on the wrapper under the page header. These sit after Tailwind's
+   utilities, so keep a display utility (hidden, md:hidden) off an element that is also an ff-stack. */
 .ff .ff-stack {
   display: flex;
   flex-direction: column;
@@ -154,18 +140,14 @@ html[data-ff-density='comfortable'] {
   margin-top: var(--ff-gl);
 }
 
-/* The page header's pinned strip (PageHeader: the tabs, else the title row, or a phone's action row). Solid, so nothing
-   scrolling under it shows through. Once the page runs beneath it (.is-stuck) it lifts onto the panel with a hairline
-   and a soft drop. The hairline is inset, so it lands on the rule the title row and the tab strip already draw instead
-   of doubling it; the phone top bar above keeps its own edge. */
+/* The page header's pinned strip (PageHeader). Once the page runs beneath it (.is-stuck) it lifts onto the panel with a
+   hairline and a soft drop; the hairline is inset, so it lands on the rule the title row and tabs already draw.
+   .is-lifted is the title row above pinned tabs: it takes the panel and leaves the edge to them. */
 .ff .ff-stickhead {
   --ff-stick-drop: light-dark(rgb(0 0 0 / 0.1), rgb(0 0 0 / 0.5));
   background-color: rgb(var(--ff-bg));
 }
-/* .is-lifted: the title row above pinned tabs, which moves onto the panel with them but leaves the edge to them. */
-/* A page's tab strip: its base line runs the full width of the page, from the sidebar's edge to the window's, while
-   the tabs (and the active tab's bar) keep to the gutter. The row draws the line, so the tab list inside drops its
-   own; once stuck, .is-stuck below draws the same line with its lift. */
+/* A page's tab strip: the row draws the base line across the full width, so the tab list inside drops its own. */
 .ff .ff-pagetabs {
   box-shadow: inset 0 -1px 0 rgb(var(--ff-line));
 }
@@ -195,19 +177,19 @@ html[data-ff-density='comfortable'] {
     margin-bottom: -1px;
   }
 }
-/* Focus and anchors land clear of the pinned header (--ff-stick, its bottom edge, set by PageHeader). Only the root
-   reads it, so it is not inherited: inherited, each write restyled the whole page. */
+/* Focus and anchors land clear of the pinned header: --ff-stick, its bottom edge, set by PageHeader, or a phone's top bar
+   where no strip pins under it. Only the root reads it, so it is not inherited: inherited, each write restyled the whole
+   page. */
 @property --ff-stick {
   syntax: '*';
   inherits: false;
 }
 html.ff-page {
-  scroll-padding-top: calc(var(--ff-stick, 0px) + 8px);
+  scroll-padding-top: calc(var(--ff-stick, var(--ff-top)) + 8px);
 }
 
-/* The canvas: wherever no box is painted (behind Safari's translucent toolbar, past a rubber-band, under a sheet's
-   scrim) shows the page's own ground, never the browser's default white. useTheme puts the chosen theme's on the root
-   element; these are the default theme's, for until it is known. */
+/* The canvas, wherever no box is painted (behind Safari's toolbar, past a rubber-band): the page's own ground. useTheme
+   sets the chosen theme's; these are for until it is known. */
 html:has(> body .ff) {
   background-color: rgb(246 246 247);
 }
@@ -223,25 +205,18 @@ html:has(body .ff) body {
   overscroll-behavior-y: none;
 }
 
-/* The page only scrolls up and down. Anything wider than the screen (a strip, a table) scrolls inside its own
-   ff-scroll-x box; nothing may widen or pan the page itself. iOS Safari lets the whole page rubber-band sideways when
-   any box pokes past the edge, so the lock is on html and body (the class is set by src/App.tsx), not left to main.
-   html is the one that matters: a hidden/clip overflow there propagates to the viewport. body gets clip only (never
-   hidden, which would make it a scroll container and break the sticky page headers). */
+/* The page only scrolls up and down; anything wider scrolls in its own ff-scroll-x box. iOS Safari lets the whole page
+   rubber-band sideways when any box pokes past the edge, so the lock is on html (whose overflow goes to the viewport)
+   and body. Clip only: hidden would make body a scroll container and break the sticky page headers. */
 html.ff-page {
-  overflow-x: hidden;
   overflow-x: clip;
   overscroll-behavior-x: none;
   max-width: 100%;
 }
 html.ff-page body {
+  overflow-x: clip;
   overscroll-behavior-x: none;
   max-width: 100%;
-}
-@supports (overflow: clip) {
-  html.ff-page body {
-    overflow-x: clip;
-  }
 }
 /* While a sheet freezes the page under Safari's toolbar, the frozen app root clips itself, so the page-level clip is
    dropped: an html/body overflow clip on a page that isn't scrolling makes Safari paint a solid band under its toolbar
@@ -255,19 +230,16 @@ html.ff-page[data-ff-frozen] body {
   overflow-x: clip;
 }
 
-/* Press feedback. Every square control answers the moment it is pressed, not when the finger lifts: a faint ink wash
-   layered over whatever background it already has, so selected and coloured states keep their colour. It is on and
-   off with the press, no transition: a dense hairline control does not scale (its 1px rules would blur and the row
-   would shimmer), and a press needs no easing to read. Only the Aqua capsule gives (see .ff-aqua). */
+/* Press feedback: a faint ink wash over whatever background a control has, on and off with the press. A hairline control
+   does not scale (its 1px rules would blur); only the Aqua capsule gives (see .ff-aqua). */
 .ff :is(button, a[href], summary, [role='option'], [role='menuitem']):not(:disabled):not([aria-disabled='true']):not(.ff-aqua):active {
   background-image: linear-gradient(rgb(var(--ff-text) / 0.07), rgb(var(--ff-text) / 0.07));
   /* In the control's own ink, so a light label on a dark fill (primary, a picked segment) lightens it instead. */
   background-image: linear-gradient(color-mix(in srgb, currentColor 10%, transparent), color-mix(in srgb, currentColor 10%, transparent));
 }
 
-/* Focus, the same everywhere a control has not drawn its own: a 2px accent ring just inside the control's edge, so
-   it never collides with a neighbour's hairline or is clipped by a scroller. Zero specificity: a control's own
-   focus-visible style (a ring, an outline) always wins. */
+/* Focus, where a control has not drawn its own: a 2px accent ring just inside its edge, so no scroller clips it. Zero
+   specificity, so a control's own focus-visible style wins. */
 :where(.ff) :where(button, a[href], summary, [role='tab'], [role='option'], [tabindex]:not([tabindex='-1'])):focus-visible {
   outline: 2px solid rgb(var(--ff-accent));
   outline-offset: -2px;
@@ -301,7 +273,6 @@ html.ff-page[data-ff-frozen] body {
     --ff-accent: 82 152 240;
     --ff-accent-deep: 42 100 196;
     --ff-on-accent: 255 255 255;
-    --ff-accent2: 29 41 60;
     --ff-pos: 46 196 112;
     --ff-neg: 244 102 102;
     --ff-warn: 232 172 60;
@@ -322,12 +293,6 @@ html.ff-page[data-ff-frozen] body {
   }
 }
 
-/*
- * The app's monospace is Chivo Mono: a grotesque mono with a plain zero.
- * Plex Mono (the rest of the site) marks its zero with a dot, which turns a
- * screen of figures into a field of speckles. Scoped to the app so the other
- * pages keep their type.
- */
 /* FF Percent: Plex Mono's "%" alone (U+25), at 80%, in place of Chivo's smudged one. */
 @font-face {
   font-family: 'FF Percent';
@@ -347,10 +312,9 @@ html.ff-page[data-ff-frozen] body {
   unicode-range: U+25;
   src: url('../node_modules/@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-500-normal.woff2') format('woff2');
 }
-.ff .font-mono,
 .ff .num,
 .ff .ff-label {
-  font-family: 'FF Percent', 'Chivo Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
+  font-family: var(--font-mono);
 }
 
 /* No ligatures ("@thejeffanator", not "thejeﬀanator"); preflight's font-feature-settings: inherit carries it into form controls. */
@@ -397,7 +361,6 @@ html.ff-page[data-ff-frozen] body {
 /* A photo's edge: pure black or white at 10%, inside the picture, so a theme's tinted hairline never fringes it.
    light-dark() follows the color-scheme each theme sets (src/shared/hooks/useTheme). */
 .ff .ff-img-edge {
-  outline: 1px solid rgb(0 0 0 / 0.1);
   outline: 1px solid light-dark(rgb(0 0 0 / 0.1), rgb(255 255 255 / 0.1));
   outline-offset: -1px;
 }
@@ -427,12 +390,9 @@ html.ff-page[data-ff-frozen] body {
   opacity: 0.8;
 }
 
-/* A sideways strip scrolls along one axis. Tailwind's overflow-x-auto leaves overflow-y visible, which the browser
-   computes to auto: any child that pokes out of the strip by a pixel (a tab's underline, a focus ring, a badge) then
-   gives the strip a vertical scroll range, and a finger on it wobbles the strip instead of scrolling the page. So a
-   strip opts in to this: it clips the other axis and keeps its own overscroll (the browser's back-swipe) to itself.
-   Vertical overscroll is left alone, so a swipe that starts on a strip still chains to the page. Zero specificity
-   (:where), so a responsive utility beside it (`md:overflow-visible`) still wins. */
+/* A sideways strip scrolls along one axis. Tailwind's overflow-x-auto leaves overflow-y visible, which computes to auto:
+   a child that pokes out by a pixel gives the strip a vertical scroll range, and a finger on it wobbles the strip
+   instead of scrolling the page. Zero specificity, so a responsive utility beside it (`md:overflow-visible`) wins. */
 :where(.ff .ff-scroll-x) {
   overflow-x: auto;
   overflow-y: hidden;
@@ -444,11 +404,10 @@ html.ff-page[data-ff-frozen] body {
   outline-offset: -2px;
 }
 
-/* A table that scrolls sideways under a sticky first column (src/shared/shell/StickyScroll.tsx, src/shared/lib/stickyScroll.ts). As it
-   scrolls, the first column gives up --ff-cut of its width, one pixel per pixel scrolled up to --ff-cut-max: it keeps
-   its laid-out width (--ff-stick-w, measured at rest) and is clipped, so the table never reflows under the finger, and
-   its names are cut to an ellipsis at the new edge. Where the browser has scroll-driven animations the scroll drives
-   --ff-cut here; elsewhere the component writes it from a passive scroll listener. */
+/* A table that scrolls sideways under a sticky first column (src/shared/shell/StickyScroll.tsx). The column gives up
+   --ff-cut of its width, a pixel per pixel scrolled up to --ff-cut-max: it keeps its laid-out width (--ff-stick-w) and
+   is clipped, so the table never reflows under the finger. A scroll-driven animation drives --ff-cut where there is
+   one; elsewhere the component writes it. */
 @property --ff-cut {
   syntax: '<length>';
   inherits: true;
@@ -498,9 +457,8 @@ html.ff-page[data-ff-frozen] body {
   }
 }
 
-/* The playoff cut in a table of teams: the app's cut rule (a dashed line2 hairline, as on the race and the dashboard's
-   standings) under the last team in, with a small mono "cut" tick at its start, on the rule. The tick's cell is
-   positioned only where it is not already (a sticky cell keeps its sticky). */
+/* The playoff cut in a table of teams: a dashed hairline under the last team in, with a small "cut" tick on it. The
+   tick's cell is positioned only where it is not already (a sticky cell keeps its sticky). */
 .ff tr.ff-cut-row > td {
   border-bottom: 1px dashed rgb(var(--ff-line2));
 }
@@ -515,7 +473,7 @@ html.ff-page[data-ff-frozen] body {
   z-index: 2;
   padding: 0 3px;
   background: rgb(var(--ff-panel));
-  font-family: 'Chivo Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
+  font-family: var(--font-mono);
   font-size: 8.5px;
   line-height: 9px;
   letter-spacing: 0.06em;
@@ -526,7 +484,6 @@ html.ff-page[data-ff-frozen] body {
 
 /* Range inputs: a hairline track filled to the value and a square thumb. */
 .ff input[type='range'].ff-range {
-  -webkit-appearance: none;
   appearance: none;
   height: 18px;
   background: transparent;
@@ -550,7 +507,7 @@ html.ff-page[data-ff-frozen] body {
   background: rgb(var(--ff-accent));
 }
 .ff input[type='range'].ff-range::-webkit-slider-thumb {
-  -webkit-appearance: none;
+  appearance: none;
   margin-top: -6px;
   width: 8px;
   height: 14px;
@@ -572,11 +529,10 @@ html.ff-page[data-ff-frozen] body {
   box-shadow: 0 0 0 3px rgb(var(--ff-accent) / 0.45);
 }
 
-/* Ambient loops, the only motion that never ends, so each is as plain as it can be and all of them stop under reduced
-   motion (the static state reads on its own). Three kinds, used the same way everywhere:
-     ff-pulse    a status that is working (syncing, simulating): a hard on/off step, like a terminal's busy light.
-     ff-blink    a text cursor: on, off, once a second.
-     ff-breathe  something waiting to fill (a loading block, a live score's dot): a slow dim and back. */
+/* Ambient loops, all stopped under reduced motion:
+     ff-pulse    a status that is working (syncing, simulating): a hard on/off step.
+     ff-blink    a text cursor.
+     ff-breathe  something waiting to fill (a loading block, a live score's dot). */
 @keyframes ff-pulse {
   50% {
     opacity: 0.3;
@@ -623,11 +579,8 @@ html.ff-page[data-ff-frozen] body {
 .ff .ff-drop-before { box-shadow: inset 3px 0 0 rgb(var(--ff-accent)); }
 .ff .ff-dragging { opacity: 0.45; }
 
-/* Popovers grow out of their trigger: a fade with a 4px drop and a 0.97 scale from the edge they hang from (the top
-   of a menu below its button, the bottom of one above; ff-pop-end for one aligned to its trigger's right edge).
-   Transitions from @starting-style, so the browser treats it as a state change, not a timeline; a browser without
-   @starting-style shows the menu at once. Closing is instant: the menu goes with the click that picked from it.
-   Opened from the keyboard ([data-instant]) it appears at once. Reduced motion keeps just the fade. */
+/* Popovers grow out of the edge they hang from (ff-pop-end for one aligned to its trigger's right edge). Transitions
+   from @starting-style; without it the menu shows at once. Closing is instant. */
 .ff .ff-pop {
   transform-origin: top left;
   transition:
@@ -681,11 +634,9 @@ html.ff-page[data-ff-frozen] body {
   }
 }
 
-/* Size reveals: a box that opens its width (ff-reveal-x) or height (ff-reveal-y) as it appears, so what is beside
-   or below it moves over instead of jumping. These animate layout, which only transform cannot do without the
-   neighbours snapping; each is one small box, and the content inside is only clipped, never re-laid out per frame.
-   Same reveal timing as a chevron turning, so a toggle and what it opens move together; it closes as fast as it
-   opened, and the content fades a beat behind the box on the way in. Reduced motion: the size snaps, the fade stays. */
+/* Size reveals: a box that opens its width (ff-reveal-x) or height (ff-reveal-y), so what is beside or below it moves
+   over instead of jumping. They animate layout, so keep them to small boxes. Reduced motion: the size snaps, the fade
+   stays. */
 .ff :is(.ff-reveal-x, .ff-reveal-y) {
   display: grid;
   opacity: 0;
@@ -908,36 +859,16 @@ html.ff-page[data-ff-frozen] body {
   }
 }
 /* Edit mode draws the twelve columns behind the widgets. */
-/* At xl, as the grid's classes read it: a wider window while Assistant GM is docked (the xl variant, styles/globals.css). */
-@media (min-width: 1280px) {
-  html:not([data-asgm-dock]) .ff .ff-grid-guides {
+.ff .ff-grid-guides {
+  @variant xl {
     background-image: linear-gradient(to right, rgb(var(--ff-accent) / 0.06) calc(100% - var(--ff-gl)), transparent 0);
     background-size: calc((100% + var(--ff-gl)) / 12) 100%;
-  }
-}
-@media (min-width: 1680px) {
-  html[data-asgm-dock] .ff .ff-grid-guides {
-    background-image: linear-gradient(to right, rgb(var(--ff-accent) / 0.06) calc(100% - var(--ff-gl)), transparent 0);
-    background-size: calc((100% + var(--ff-gl)) / 12) 100%;
-  }
-}
-
-/* iOS zooms into any text field under 16px on focus. On touch devices, of any
-   width, fields get 16px; the layout is built to take it. */
-@media (pointer: coarse) {
-  .ff input:not([type='range']):not([type='checkbox']),
-  .ff select,
-  .ff textarea {
-    font-size: 16px;
   }
 }
 
 /*
- * The Aqua button: Mac OS X's default push button, kept for the one action a
- * view exists for. A gel capsule: a white gloss over the top half, a caustic
- * glow pooling at the bottom and a dark rim. It holds still: an idle button has
- * nothing to signal. Square everywhere else in the app is deliberate; this one
- * is allowed to be fun.
+ * The Aqua button: Mac OS X's default push button, kept for the one action a view exists for, and the one round thing
+ * in a square app. It holds still when idle.
  */
 .ff .ff-aqua {
   position: relative;
@@ -948,11 +879,8 @@ html.ff-page[data-ff-frozen] body {
   gap: 0.35em;
   border-radius: 999px;
   border: 1px solid rgb(var(--ff-accent-deep));
-  /* The medium control step (Control heights), so it lines up with the square controls in its row in every density
-     and on a phone. Button's aqua variant takes its own size's step over this. */
-  height: var(--ff-ctl-md);
   padding: 0 1.1em;
-  font-size: 12px;
+  font-size: calc(12px + var(--ff-up, 0px));
   font-weight: 500;
   /* Light text on the theme's accent, with a hairline shadow so it holds on the gloss. */
   color: rgb(var(--ff-on-accent));
@@ -977,16 +905,12 @@ html.ff-page[data-ff-frozen] body {
     filter var(--ff-dur-quick) ease,
     scale var(--ff-dur-reveal) var(--ff-ease-out);
 }
-/* The glow: a wash of light from below the label. Aqua holds still; an idle button has nothing to announce. */
-.ff .ff-aqua::after {
-  content: '';
-  position: absolute;
-  z-index: -1;
-  inset: 0;
-  border-radius: 999px;
-  background: radial-gradient(ellipse at 50% 100%, rgb(255 255 255 / 0.28), rgb(255 255 255 / 0) 70%);
-  opacity: 0;
-  pointer-events: none;
+/* Its height, at no specificity, so an h-ctl- class sets another step. */
+:where(.ff .ff-aqua) {
+  height: var(--ff-ctl-md);
+}
+:where(.ff .ff-aqua-fab) {
+  height: 44px;
 }
 /* The gloss: a capsule of light over the top half, inset from the rim. */
 .ff .ff-aqua::before {
@@ -1017,16 +941,12 @@ html.ff-page[data-ff-frozen] body {
     transition-duration: var(--ff-dur-press);
   }
 }
-.ff .ff-aqua:active::after {
-  animation: none;
-}
 .ff .ff-aqua:focus-visible {
   outline: 2px solid rgb(var(--ff-accent) / 0.6);
   outline-offset: 2px;
 }
 /* The floating version: thumb-sized, lifted off the page. */
 .ff .ff-aqua.ff-aqua-fab {
-  height: 44px;
   padding: 0 1.25em 0 1.05em;
   gap: 0.55em;
   font-size: 13.5px;
@@ -1040,10 +960,8 @@ html.ff-page[data-ff-frozen] body {
   right: 12px;
   top: 2px;
 }
-/* The secondary Aqua (Open in builder): the same glass, lighter. The top and bottom carry more white, so it reads
-   as the quieter button beside the floating one. The deep band starts above the label's cap height and runs below
-   its baseline, and the gloss is halved, so light text holds over its whole height (about 4.5:1 or better in the
-   default theme, light or dark). */
+/* The secondary Aqua: the same glass, lighter. The deep band runs from above the label's cap height to below its
+   baseline and the gloss is halved, so light text holds about 4.5:1. */
 .ff .ff-aqua.ff-aqua-soft {
   background: linear-gradient(
     180deg,
@@ -1081,15 +999,6 @@ html.ff-page[data-ff-frozen] body {
   right: 7px;
   top: 1px;
 }
-/* Ask GM beside a full-size button (a footer's or a card's actions): as tall as its row, with padding to suit. */
-html .ff .ff-aqua.ff-aqua-ask.ff-aqua-ask-fill,
-html[data-ff-density] .ff .ff-aqua.ff-aqua-ask.ff-aqua-ask-fill {
-  height: auto;
-  align-self: stretch;
-  padding: 0 14px;
-  gap: 6px;
-  font-size: 12.5px;
-}
 /* A disabled Aqua (Ask GM while the GM can't answer) loses its colour and its press. */
 .ff .ff-aqua:disabled {
   filter: grayscale(1) opacity(0.55);
@@ -1126,10 +1035,8 @@ html[data-ff-density] .ff .ff-aqua.ff-aqua-ask.ff-aqua-ask-fill {
   background: linear-gradient(180deg, rgb(255 255 255 / 0.6), rgb(255 255 255 / 0.04) 80%, rgb(255 255 255 / 0));
 }
 
-/* A suggested-trade card (TradeCard) lays out by its own width, not the viewport's: the sidebar and the two-column
-   grid make a card narrow on a wide screen too. Narrow, Compare and Open in builder share the footer's spare width,
-   so the row reads as one bar of actions, and the three close up a little to stay on one row (to a card about 325px
-   wide, or narrower where Share is an icon); narrower still, Open in builder wraps to a full-width row of its own. */
+/* A suggested-trade card (TradeCard) lays out by its own width, not the viewport's. Narrow, Compare and Open in builder
+   share the footer's spare width and the three close up; narrower still, Open in builder wraps to a row of its own. */
 .ff .ff-tcard {
   container-type: inline-size;
 }
@@ -1170,7 +1077,7 @@ html[data-ff-density] .ff .ff-aqua.ff-aqua-ask.ff-aqua-ask-fill {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .ff .ff-tcard-figs {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(4, auto);
   }
   .ff .ff-tcard-sides > :first-child {
     border-bottom-width: 0;
@@ -1179,12 +1086,9 @@ html[data-ff-density] .ff .ff-aqua.ff-aqua-ask.ff-aqua-ask-fill {
 }
 
 /* Panels. Each is a transition from the hidden state its first paint commits to [data-open] (src/shared/ds/Sheet.tsx,
-   useLeave), so closing one while it is still arriving turns it around from wherever it is, and one asked to stay
-   while leaving comes back the same way. The scrim fades on its panel's own duration and curve, so the two land
-   together. Leaving is one step quicker than arriving, and the panel stops taking clicks as it goes. Opened or closed
-   from the keyboard ([data-instant]) a panel appears and goes at once. Reduced motion: fades only.
-   The side sheet (wide screens; phones use SwipeSheet, which moves by native scrolling) travels in from the right on
-   the drawer curve. The centred dialog (Settings) settles from 0.97 at the centre. */
+   useLeave), so closing one while it is still arriving turns it around from wherever it is. The scrim shares its
+   panel's duration and curve, so the two land together. The side sheet (wide screens; phones use SwipeSheet) travels in
+   from the right; the centred dialog (Settings, the trade builder) settles from 0.97. */
 .ff .ff-sheet-root .ff-scrim,
 .ff .ff-sheet-root .ff-sheet {
   transition-duration: var(--ff-dur-travel);
@@ -1245,10 +1149,8 @@ html[data-ff-density] .ff .ff-aqua.ff-aqua-ask.ff-aqua-ask-fill {
   }
 }
 
-/* The desktop sidebar folding (Shell): the sidebar slides on the drawer curve, the page slides after it (WAAPI, same
-   tokens), and the page header's left padding opens room for the fixed toggle on the same timing. That padding is the
-   one layout property animated here: one row, and the alternative (moving the title by transform) would leave its
-   sticky header's hit area behind. From the keyboard the fold is instant. */
+/* The desktop sidebar folding (Shell): the page header's left padding opens room for the fixed toggle. Animating padding
+   is deliberate: moving the title by transform would leave its sticky header's hit area behind. */
 .ff[data-instant] .ff-fold-x {
   transition: none;
 }
@@ -1271,14 +1173,30 @@ html[data-ff-density] .ff .ff-aqua.ff-aqua-ask.ff-aqua-ask-fill {
   }
 }
 
-/* Content swapped in place fades up over a quick beat (no travel), so a change never flashes: a sheet's first
-   content, a recap panel, a toast. A page's tabs swap at once: they are picked too often for any fade to read as
-   anything but delay. What a sheet shows on a step moves the way the step went: in from
-   the right going deeper (a player from a team), from the left coming back, like a navigation stack. Keyframes, as
-   each runs once on a node that is new; nothing reverses them. Reduced motion keeps the fade and drops the travel. */
+/* Content swapped in place fades up (a sheet's first content, a recap panel, a toast); a page's tabs swap at once. What a
+   sheet shows on a step comes from the right going deeper and from the left coming back. */
 @keyframes ff-fade-in {
   from {
     opacity: 0;
+  }
+}
+@keyframes ff-up-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+@keyframes ff-blur-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+    filter: blur(4px);
+  }
+}
+/* A stroke tracing itself in, on a path of pathLength 1 dashed and offset by 1. */
+@keyframes ff-draw {
+  to {
+    stroke-dashoffset: 0;
   }
 }
 @keyframes ff-push {
@@ -1309,34 +1227,8 @@ html[data-ff-density] .ff .ff-aqua.ff-aqua-ask.ff-aqua-ask-fill {
 }
 
 /* ---------- Density: comfortable ----------
- * The app is set compact. Comfortable is one switch on the root that scales every type size the components
- * use by about a tenth and opens up rows, controls and panel padding, so it reaches every screen without each
- * component knowing about it. */
-html[data-ff-density="comfortable"] .ff .text-8 { font-size: 9px; }
-html[data-ff-density="comfortable"] .ff .text-8\.5 { font-size: 9.5px; }
-html[data-ff-density="comfortable"] .ff .text-9 { font-size: 10px; }
-html[data-ff-density="comfortable"] .ff .text-9\.5 { font-size: 10.5px; }
-html[data-ff-density="comfortable"] .ff .text-10 { font-size: 11px; }
-html[data-ff-density="comfortable"] .ff .text-10\.5 { font-size: 11.5px; }
-html[data-ff-density="comfortable"] .ff .text-11 { font-size: 12px; }
-html[data-ff-density="comfortable"] .ff .text-11\.5 { font-size: 12.5px; }
-html[data-ff-density="comfortable"] .ff .text-12 { font-size: 13px; }
-html[data-ff-density="comfortable"] .ff .text-12\.5 { font-size: 13.5px; }
-html[data-ff-density="comfortable"] .ff .text-13 { font-size: 14px; }
-html[data-ff-density="comfortable"] .ff .text-13\.5 { font-size: 14.5px; }
-html[data-ff-density="comfortable"] .ff .text-14 { font-size: 15px; }
-html[data-ff-density="comfortable"] .ff .text-15 { font-size: 16px; }
-html[data-ff-density="comfortable"] .ff .text-16 { font-size: 17px; }
-html[data-ff-density="comfortable"] .ff .text-17 { font-size: 18px; }
-html[data-ff-density="comfortable"] .ff .text-18 { font-size: 19px; }
-html[data-ff-density="comfortable"] .ff .text-19 { font-size: 20px; }
-html[data-ff-density="comfortable"] .ff .text-20 { font-size: 21px; }
-html[data-ff-density="comfortable"] .ff .text-21 { font-size: 22px; }
-html[data-ff-density="comfortable"] .ff .text-22 { font-size: 23px; }
-html[data-ff-density="comfortable"] .ff .text-26 { font-size: 27px; }
-@media (min-width: 640px) { html[data-ff-density="comfortable"] .ff .sm\:text-11 { font-size: 12px; } html[data-ff-density="comfortable"] .ff .sm\:text-21 { font-size: 22px; } }
-html[data-ff-density="comfortable"] .ff .text-xs { font-size: 13px; }
-html[data-ff-density="comfortable"] .ff .text-sm { font-size: 15px; }
+ * The app is set compact. Comfortable is one switch on the root: a pixel on the type sizes (--ff-up) and more room in
+ * rows, controls and panel padding. */
 /* Rows and controls. */
 html[data-ff-density="comfortable"] .ff td.h-\[38px\] { height: 46px; }
 html[data-ff-density="comfortable"] .ff td.h-8 { height: 38px; }
@@ -1356,11 +1248,6 @@ html[data-ff-density="comfortable"] .ff .ff-aqua.ff-aqua-ask { height: 26px; }
     height: 28px;
     padding: 0 12px;
   }
-  html .ff .ff-aqua.ff-aqua-ask.ff-aqua-ask-fill,
-  html[data-ff-density] .ff .ff-aqua.ff-aqua-ask.ff-aqua-ask-fill {
-    height: auto;
-    padding: 0 16px;
-  }
 }
 /* Panel and cell padding. */
 html[data-ff-density="comfortable"] .ff .px-3:not([class*=":px-"]) { padding-left: 14px; padding-right: 14px; }
@@ -1369,8 +1256,6 @@ html[data-ff-density="comfortable"] .ff .py-2\.5:not([class*=":py-"]) { padding-
 html[data-ff-density="comfortable"] .ff .py-1\.5:not([class*=":py-"]) { padding-top: 7px; padding-bottom: 7px; }
 /* Tailwind 4's space-y-3 spaces a column by the bottom margin of every child but the last. */
 html[data-ff-density="comfortable"] .ff .space-y-3 > :not(:last-child) { margin-block-end: 16px; }
-/* The page rhythm (ff-stack, ff-grid-gap, ff-page-body) is the gutter, so comfortable opens the gutter and the gaps
-   between cards together, as space-y-3 did before the pages moved onto it. */
 html[data-ff-density="comfortable"] .ff {
   /* Matches the Comfortable px-3 (14px) the sidebar rows take. */
   --ff-pad: 14px;
@@ -1392,20 +1277,13 @@ html[data-ff-density="comfortable"] .ff .gap-3:not([class*=":gap-"]) { gap: 16px
   transition: box-shadow var(--ff-dur-quick) ease;
 }
 @media (hover: hover) and (pointer: fine) {
-  .ff .ff-pn:has(.ff-pn-hit:hover) .ff-pn-name {
+  /* .ff-pn-host is a cell that is a whole player (the slot table's): anywhere on it counts. */
+  .ff :is(.ff-pn:has(.ff-pn-hit:hover), .ff-pn-host:hover) .ff-pn-name {
     color: rgb(var(--ff-accent));
     text-decoration-line: underline;
   }
   /* The portrait's own hairline takes the accent, so the ring hugs the picture whatever box the button has. */
-  .ff .ff-pn:has(.ff-pn-hit:hover) .ff-pn-av > * {
-    --tw-ring-color: rgb(var(--ff-accent) / 0.75);
-  }
-  /* A cell that is a whole player (the slot table's): hovering anywhere on it lights him the same way. */
-  .ff .ff-pn-host:hover .ff-pn-name {
-    color: rgb(var(--ff-accent));
-    text-decoration-line: underline;
-  }
-  .ff .ff-pn-host:hover .ff-pn-av > * {
+  .ff :is(.ff-pn:has(.ff-pn-hit:hover), .ff-pn-host:hover) .ff-pn-av > * {
     --tw-ring-color: rgb(var(--ff-accent) / 0.75);
   }
 }
@@ -1422,11 +1300,9 @@ html[data-ff-density="comfortable"] .ff .gap-3:not([class*=":gap-"]) { gap: 16px
 }
 
 /* ---------- Tour diagrams ----------
- * Line drawings in the technical style: hairline strokes, square nodes, mono labels. Every element rests in its
- * final, drawn state; the motion (strokes drawing in, nodes arriving, signal flowing along wires) only runs when
- * the reader has not asked for reduced motion. */
+ * Every element rests in its final, drawn state; the motion only runs without a reduced-motion preference. */
 .ff .ff-dg {
-  font-family: var(--font-mono, ui-monospace, monospace);
+  font-family: var(--font-mono);
 }
 .ff .ff-dg .box {
   fill: rgb(var(--ff-panel));
@@ -1489,7 +1365,7 @@ html[data-ff-density="comfortable"] .ff .gap-3:not([class*=":gap-"]) { gap: 16px
   .ff .ff-dg .draw {
     stroke-dasharray: 1;
     stroke-dashoffset: 1;
-    animation: ff-dg-draw 700ms var(--ff-ease-out) var(--d, 0ms) forwards;
+    animation: ff-draw 700ms var(--ff-ease-out) var(--d, 0ms) forwards;
   }
   .ff .ff-dg .in {
     opacity: 0;
@@ -1516,11 +1392,6 @@ html[data-ff-density="comfortable"] .ff .gap-3:not([class*=":gap-"]) { gap: 16px
     animation: ff-dg-slide 1.2s var(--ff-ease-in-out) var(--d, 600ms) forwards;
   }
 }
-@keyframes ff-dg-draw {
-  to {
-    stroke-dashoffset: 0;
-  }
-}
 @keyframes ff-dg-in {
   to {
     opacity: 1;
@@ -1543,8 +1414,8 @@ html[data-ff-density="comfortable"] .ff .gap-3:not([class*=":gap-"]) { gap: 16px
 }
 
 /* ---------- Score kinds (Pts) ----------
- * A projection reads lighter with a dotted underline, the typographic mark for "an estimate"; a live score keeps
- * full ink behind a small square that breathes while the game is under way (the legend's holds still); a final score is plain ink. Bars follow suit: hatched for projected. */
+ * A projection reads lighter with a dotted underline; a live score has a small square that breathes; a final score is
+ * plain ink. */
 .ff .ff-proj {
   color: rgb(var(--ff-text2));
   text-decoration-line: underline;
@@ -1569,8 +1440,8 @@ html[data-ff-density="comfortable"] .ff .gap-3:not([class*=":gap-"]) { gap: 16px
   }
 }
 
-/* Staggered reveal for the playoff simulator's bracket and story feed, once per run; each item sets its own delay,
-   30ms apart and done by 300ms however long the feed runs, so a re-run never holds results back. Opacity and an 8px rise only: a blur on every cell of a bracket costs frames on a phone. */
+/* Staggered reveal for the playoff simulator's bracket and story feed: each item sets its own delay, done by 300ms however
+   long the feed. Opacity and an 8px rise only: a blur on every cell of a bracket costs frames on a phone. */
 @keyframes ff-rise {
   from {
     opacity: 0;
@@ -1586,37 +1457,21 @@ html[data-ff-density="comfortable"] .ff .gap-3:not([class*=":gap-"]) { gap: 16px
   }
 }
 
-/* A phone-only taller hit area for small inline controls (text buttons, links): a transparent ::before reaches 12px
-   above and below the control without changing its layout. Wide screens keep the control's own size. */
+/* Phone-only taller hit areas for small inline controls, a transparent ::before that leaves the layout alone. .ff-hit
+   reaches 12px above and below; .ff-hit-spread, for controls inside text or a tight strip, reaches out toward 44px as
+   far as their neighbours allow (useHitSpread in src/shared/ds/hooks.ts measures the room and sets --hit-*). */
 @media (max-width: 767px) {
-  .ff .ff-hit {
+  .ff :is(.ff-hit, .ff-hit-spread) {
     position: relative;
+  }
+  .ff :is(.ff-hit, .ff-hit-spread)::before {
+    content: '';
+    position: absolute;
   }
   .ff .ff-hit::before {
-    content: '';
-    position: absolute;
     inset: -12px 0;
   }
-}
-
-/* Small controls in a 32px header strip (a dashboard widget's channel, size and remove) are drawn 44px wide on phones,
-   the label centred, and reach up and down with useHitSpread (below) as far as their neighbours allow. */
-@media (max-width: 767px) {
-  .ff .ff-hit-wide {
-    min-width: 44px;
-    justify-content: center;
-  }
-}
-
-/* Controls set inside text or a tight strip reach out toward 44px on phones, as far as their neighbours allow
-   (useHitSpread in src/shared/ds/hooks.ts measures the room and sets --hit-*). */
-@media (max-width: 767px) {
-  .ff .ff-hit-spread {
-    position: relative;
-  }
   .ff .ff-hit-spread::before {
-    content: '';
-    position: absolute;
     top: calc(-1 * var(--hit-t, 0px));
     bottom: calc(-1 * var(--hit-b, 0px));
     left: calc(-1 * var(--hit-l, 0px));
@@ -1648,21 +1503,15 @@ html[data-ff-density="comfortable"] .ff .gap-3:not([class*=":gap-"]) { gap: 16px
     width: auto;
     height: auto;
   }
-}
-
-/* The phone drawer is a touch surface: the menus its controls open get 44px rows. */
-@media (max-width: 767px) {
+  /* The phone drawer is a touch surface: the menus its controls open get 44px rows. */
   .ff .ff-drawer [role='option'] {
     min-height: 2.75rem;
   }
 }
 
 /* ---------- Power-rank reveal (weekly) ----------
- * The Tuesday reveal (src/features/power/PowerReveal.tsx) and its banners (RevealBanner.tsx). The reveal is an
- * event, so it is allowed more colour than the rest of the app: the theme's accent running into the crown's gold for the
- * banners' edge, and gold for the No. 1 crown. Gold is an RGB triplet like every token, set per mode here
- * for before a theme loads; a chosen theme sets its own (src/shared/lib/themes.ts). Every motion here is a transform, an
- * opacity or a clip, and each one is switched off under reduced motion. */
+ * src/features/power/PowerReveal.tsx and its banners (RevealBanner.tsx). Gold is the No. 1 crown's; the values here are
+ * for before a theme loads (src/shared/lib/themes.ts sets its own). */
 .ff {
   --ff-gold: 182 128 4;
   /* Gold as text: deeper in light mode so it reads at 4.5:1 on the panel. */
@@ -1711,11 +1560,6 @@ html[data-ff-density="comfortable"] .ff .gap-3:not([class*=":gap-"]) { gap: 16px
 .ff .ff-rv-root[data-instant] :is(.ff-rv-shade, .ff-rv-frame) {
   transition: none;
 }
-@keyframes ff-rv-fade {
-  from {
-    opacity: 0;
-  }
-}
 @keyframes ff-rv-fade-out {
   to {
     opacity: 0;
@@ -1724,7 +1568,7 @@ html[data-ff-density="comfortable"] .ff .gap-3:not([class*=":gap-"]) { gap: 16px
 
 /* Choreography. Each piece waits for its own --d. */
 .ff .ff-rv-in {
-  animation: ff-rv-fade 280ms var(--ff-ease-out) var(--d, 0ms) both;
+  animation: ff-fade-in 280ms var(--ff-ease-out) var(--d, 0ms) both;
 }
 .ff .ff-rv-rise {
   animation: ff-rv-rise 340ms var(--ff-ease-out) var(--d, 0ms) both;
@@ -1753,15 +1597,6 @@ html[data-ff-density="comfortable"] .ff .gap-3:not([class*=":gap-"]) { gap: 16px
   transition:
     transform var(--ff-dur-travel) var(--ff-ease-in-out),
     opacity var(--ff-dur-travel) var(--ff-ease-out);
-}
-/* A row that just swapped flashes the way it went. */
-.ff .ff-rv-slot[data-dir='up'] .ff-rv-row {
-  box-shadow: inset 2px 0 0 rgb(var(--ff-pos));
-  background-color: rgb(var(--ff-pos) / 0.07);
-}
-.ff .ff-rv-slot[data-dir='down'] .ff-rv-row {
-  box-shadow: inset 2px 0 0 rgb(var(--ff-neg) / 0.8);
-  background-color: rgb(var(--ff-neg) / 0.05);
 }
 .ff .ff-rv-row {
   transition:
@@ -1806,7 +1641,7 @@ html[data-ff-density="comfortable"] .ff .gap-3:not([class*=":gap-"]) { gap: 16px
 .ff .ff-rv-crown.is-drawing .ff-rv-crown-line {
   stroke-dasharray: 1;
   stroke-dashoffset: 1;
-  animation: ff-rv-draw 560ms var(--ff-ease-out) var(--d, 0ms) forwards;
+  animation: ff-draw 560ms var(--ff-ease-out) var(--d, 0ms) forwards;
 }
 .ff .ff-rv-crown.is-drawing :is(.ff-rv-crown-body, .ff-rv-crown-band) {
   animation: ff-rv-fill 320ms var(--ff-ease-out) calc(var(--d, 0ms) + 400ms) both;
@@ -1815,11 +1650,6 @@ html[data-ff-density="comfortable"] .ff .gap-3:not([class*=":gap-"]) { gap: 16px
   transform-box: fill-box;
   transform-origin: center;
   animation: ff-rv-node 300ms var(--ff-ease-out) calc(var(--d, 0ms) + 460ms) both;
-}
-@keyframes ff-rv-draw {
-  to {
-    stroke-dashoffset: 0;
-  }
 }
 @keyframes ff-rv-fill {
   from {
@@ -1893,11 +1723,8 @@ html[data-ff-density="comfortable"] .ff .gap-3:not([class*=":gap-"]) { gap: 16px
 }
 
 /* ---- Banners ----
- * The Power page's banner and the sidebar's cards (power rank and playoffs): a quiet raised surface with a hairline
- * all round, a faint dot grid and hairline drafting shapes in the theme's own ink. Colour is left to the marks (the
- * crown, the bracket, the rank arrow, a live dot); the edge stays the hairline in every state. On a pointer that
- * hovers, its edge darkens; nothing on it moves, as it sits in the sidebar the pointer crosses all day. A press gives a
- * little on any device. */
+ * The Power page's banner and the sidebar's cards. Colour is left to the marks, and nothing moves on hover: they sit in
+ * the sidebar the pointer crosses all day. */
 .ff .ff-rv-banner {
   position: relative;
   isolation: isolate;
@@ -1975,7 +1802,7 @@ html[data-ff-density="comfortable"] .ff .gap-3:not([class*=":gap-"]) { gap: 16px
       .ff-rv-corner,
       .ff-rv-undim
     ) {
-    animation: ff-rv-fade var(--ff-dur-panel) var(--ff-ease-out) both;
+    animation: ff-fade-in var(--ff-dur-panel) var(--ff-ease-out) both;
   }
   .ff .ff-rv-root .ff-rv-frame,
   .ff .ff-rv-root[data-closing] .ff-rv-frame {
@@ -2007,23 +1834,16 @@ html[data-ff-density="comfortable"] .ff .gap-3:not([class*=":gap-"]) { gap: 16px
 }
 
 /* ---- Reveal acts (src/features/power/RevealActs.tsx) ----
- * An act arrives with a short rise and leaves the same way, a little quicker, under the next one: opacity and
- * transform only, since these layers fill the stage and blurring them costs every frame on a weak phone. The
- * presenter's small block, swapped at each step of the ranking, can afford the blur that bridges the swap. */
+ * Opacity and transform only: these layers fill the stage, and blurring them costs every frame on a weak phone. The
+ * presenter's small block can afford the blur. */
 .ff .ff-rv-act-in {
-  animation: ff-rv-act-in var(--ff-dur-travel) var(--ff-ease-out) both;
+  animation: ff-up-in var(--ff-dur-travel) var(--ff-ease-out) both;
 }
 .ff .ff-rv-act-out {
   animation: ff-rv-act-out var(--ff-dur-reveal) var(--ff-ease-out) both;
 }
 .ff .ff-rv-swap-in {
-  animation: ff-rv-swap-in var(--ff-dur-travel) var(--ff-ease-out) both;
-}
-@keyframes ff-rv-act-in {
-  from {
-    opacity: 0;
-    transform: translateY(12px);
-  }
+  animation: ff-blur-in var(--ff-dur-travel) var(--ff-ease-out) both;
 }
 @keyframes ff-rv-act-out {
   to {
@@ -2031,17 +1851,10 @@ html[data-ff-density="comfortable"] .ff .gap-3:not([class*=":gap-"]) { gap: 16px
     transform: translateY(-12px);
   }
 }
-@keyframes ff-rv-swap-in {
-  from {
-    opacity: 0;
-    transform: translateY(12px);
-    filter: blur(4px);
-  }
-}
 
 /* Line art: ink, accent, construction and gold strokes; square nodes. The tone classes are built from a name
    (src/shared/ui/RevealArt, `ff-rv-${tone}`), so no search for the literal class finds them: keep these. */
-.ff .ff-rv-art :is(.ff-rv-ink, .ff-rv-hot, .ff-rv-cons, .ff-rv-gold) {
+.ff .ff-rv-art :is(.ff-rv-ink, .ff-rv-hot, .ff-rv-cons) {
   fill: none;
   stroke-width: 1.25;
   stroke-linecap: round;
@@ -2056,9 +1869,6 @@ html[data-ff-density="comfortable"] .ff .gap-3:not([class*=":gap-"]) { gap: 16px
 .ff .ff-rv-art .ff-rv-cons {
   stroke: rgb(var(--ff-line2));
   stroke-width: 1;
-}
-.ff .ff-rv-art .ff-rv-gold {
-  stroke: rgb(var(--ff-gold));
 }
 .ff .ff-rv-art .ff-rv-mute {
   fill: none;
@@ -2135,7 +1945,7 @@ html[data-ff-density="comfortable"] .ff .gap-3:not([class*=":gap-"]) { gap: 16px
 
 @media (prefers-reduced-motion: reduce) {
   .ff :is(.ff-rv-act-in, .ff-rv-swap-in, .ff-rv-sink, .ff-rv-present) {
-    animation: ff-rv-fade var(--ff-dur-panel) var(--ff-ease-out) both;
+    animation: ff-fade-in var(--ff-dur-panel) var(--ff-ease-out) both;
   }
   .ff .ff-rv-act-out {
     animation: ff-rv-fade-out var(--ff-dur-reveal) var(--ff-ease-out) both;
@@ -2148,12 +1958,9 @@ html[data-ff-density="comfortable"] .ff .gap-3:not([class*=":gap-"]) { gap: 16px
   }
 }
 
-/* ---------- Trade builder (src/features/trades/TradeBuilder.tsx, src/features/trades/TradeDock.tsx) ----------
- * On the house tokens. Switching rosters by tap or swipe slides the list 16px the way the tabs went (movement only:
- * the new roster is painted whole from its first frame, so nothing waits on it; from the keyboard it swaps at once).
- * What joins the deal fades in (ff-fade-in), the pick count pops from 0.9, a minimized trade rises into the dock. The wide-screen dialog is a transition like
- * the other panels (data-open, set by DesktopDialog): it settles in at the centre and, minimized, shrinks toward the
- * corner card it becomes. Reduced motion keeps only the fades. */
+/* ---------- Trade builder (src/features/trades/TradeBuilder.tsx, TradeDock.tsx) ----------
+ * Switching rosters slides the list 16px the way the tabs went, movement only: the new roster is painted whole from its
+ * first frame, so nothing waits on it. */
 @keyframes tb-slide-next {
   from {
     transform: translateX(16px);
@@ -2176,12 +1983,6 @@ html[data-ff-density="comfortable"] .ff .gap-3:not([class*=":gap-"]) { gap: 16px
     transform: scale(0.9);
   }
 }
-@keyframes tb-mini-in {
-  from {
-    opacity: 0;
-    transform: translateY(12px);
-  }
-}
 .ff .tb-pop {
   animation: tb-pop var(--ff-dur-reveal) var(--ff-ease-out);
 }
@@ -2195,41 +1996,15 @@ html[data-ff-density="comfortable"] .ff .gap-3:not([class*=":gap-"]) { gap: 16px
   animation: tb-bump var(--ff-dur-reveal) var(--ff-ease-out);
 }
 .ff .tb-mini {
-  animation: tb-mini-in var(--ff-dur-reveal) var(--ff-ease-out);
+  animation: ff-up-in var(--ff-dur-reveal) var(--ff-ease-out);
 }
-.ff .tb-dialog-root :is(.tb-scrim, .tb-dialog) {
-  opacity: 0;
-  transition:
-    opacity var(--ff-dur-panel) var(--ff-ease-out),
-    transform var(--ff-dur-panel) var(--ff-ease-out);
-}
-.ff .tb-dialog-root .tb-dialog {
-  transform: scale(0.97);
-}
-.ff .tb-dialog-root[data-open] :is(.tb-scrim, .tb-dialog) {
-  opacity: 1;
-  transform: none;
-}
-.ff .tb-dialog-root[data-leaving] {
-  pointer-events: none;
-}
-.ff .tb-dialog-root[data-leaving] :is(.tb-scrim, .tb-dialog) {
-  transition-duration: var(--ff-dur-reveal);
-}
-.ff .tb-dialog-root[data-leaving='min'] .tb-dialog {
+/* Minimized, the dialog shrinks toward the corner card it becomes. */
+.ff .ff-dialog-root[data-closing='min'] .ff-dialog {
   transform-origin: 100% 100%;
   transform: translate(18%, 22%) scale(0.45);
 }
-.ff .tb-dialog-root[data-leaving='close'] .tb-dialog {
-  transform: scale(0.98);
-}
-.ff .tb-dialog-root[data-instant] :is(.tb-scrim, .tb-dialog) {
-  transition: none;
-}
-/* The minimized trades: an ink strip, darker than anything on the page in either mode, so they read as the dock's
-   and not the page's. Light themes take the theme's own text colour, deepened, as the surface (an inverse); dark
-   themes go below their page colour toward black, with a brighter rim and a heavier shadow. Inks on it are mixed
-   per mode to hold 4.5:1 in every theme (accent 3:1, as an icon). */
+/* The minimized trades: an ink strip, darker than anything on the page in either mode, so they read as the dock's. Inks
+   on it are mixed per mode to hold 4.5:1 in every theme (accent 3:1, as an icon). */
 .ff .tb-ink {
   --ink-bg: light-dark(color-mix(in oklab, rgb(var(--ff-text)) 72%, black), color-mix(in oklab, rgb(var(--ff-bg)) 55%, black));
   --ink-hover: light-dark(color-mix(in oklab, rgb(var(--ff-text)) 90%, rgb(var(--ff-panel))), color-mix(in oklab, rgb(var(--ff-bg)) 82%, rgb(var(--ff-text))));
@@ -2282,29 +2057,16 @@ html[data-ff-frozen] .ff-frozen-out {
   .ff :is(.tb-pop, .tb-mini) {
     animation-name: ff-fade-in;
   }
-  .ff .tb-dialog-root .tb-dialog,
-  .ff .tb-dialog-root[data-leaving] .tb-dialog {
+  .ff .ff-dialog-root[data-closing='min'] .ff-dialog {
     transform: none;
   }
 }
 
 /* ---------- Assistant GM (src/features/assistant) ----------
- * Motion only where the reader is waiting on work, or once as something arrives: the running step's square ticks and a
- * scan crosses it, the clock runs, the answer streams behind a caret; a card rises in once, under its answer.
- * Nothing idle loops. Every state is also said in words or glyphs (a check, a cross, "Working…"), never by motion
- * alone, and under reduced motion every one of these is a plain fade or nothing.
- * Timing is the app's (see "Motion" at the top): the window arrives as a dialog does (panel), the dock as a drawer
- * (travel, drawer curve), steps and cards as small reveals; opened from the keyboard (G) either appears at once
- * ([data-instant]). The working loops (tick, scan) keep their own lengths on the app's curves, as the motion notes
- * allow.
- *
- * Surfaces. The conversation groups by space and tone, not by boxes: the work log, a suggestion and a
- * setting sit on a wash of the theme's ink (--asgm-wash, a step off the panel in light and dark alike), the question
- * on a wash of the accent, an error on a wash of the warning with its rule down the left. Hairlines stay where they
- * are structure: a card (a small table), its rows, the columns of a trade, a field's edge. The window and the dock
- * float on layered shadows with a one-pixel ring (white in dark mode, where a shadow alone vanishes) over a
- * transparent border, which is what forced-colours mode draws. The header and the composer draw their edge only while the thread runs under
- * them (.is-stuck, .is-over). */
+ * Surfaces: the work log, a suggestion and a setting sit on a wash of the ink (--asgm-wash), the question on a wash of
+ * the accent, an error on a wash of the warning with a rule down the left. Hairlines are for structure: a card, its
+ * rows, a trade's columns, a field's edge. The window and the dock float on a one-pixel ring (a shadow alone vanishes in
+ * dark mode) over a transparent border, which forced-colours mode draws. */
 
 /* Docked at the right from 1440px: the page makes room rather than being covered. The trade dock's minimized cards
    and the page's sticky header move over with it. */
@@ -2433,9 +2195,7 @@ html[data-asgm-dock] {
 }
 
 /* Send: an Aqua gem in the field's corner, 28px (34px on touch) with 5px around it, so its centre sits on the last
-   line's. Ready, it is the accent's gel; with nothing to send it is clear glass with the glyph in the muted ink and no
-   glow; while the answer is written it turns graphite, as Aqua's own grey appearance did, with a stop square. It
-   never breathes: being ready to send is not a pending state. */
+   line's. Accent gel when ready, clear glass with nothing to send, graphite with a stop square while answering. */
 .ff .asgm-send {
   flex: none;
   margin: 5px;
@@ -2523,10 +2283,8 @@ html[data-asgm-dock] {
   scale: none;
 }
 
-/* The window rises out of its corner. The dock is a transition, like the side sheet: off the right edge until its
-   first paint commits, then [data-open] (AsgmHost Dock) brings it in on the travel timing and drawer curve; closed by
-   pointer ([data-leaving]) it goes back out the same edge a step quicker and stops taking clicks. A close mid-arrival
-   turns it around from where it is. */
+/* The window rises out of its corner. The dock is a transition like the side sheet's, so a close mid-arrival turns it
+   around from where it is. */
 @keyframes asgm-float-in {
   from {
     opacity: 0;
@@ -2556,28 +2314,18 @@ html[data-asgm-dock] {
   transition: none;
 }
 
-/* Something arriving in the conversation once (the welcome's parts, a question as it is sent, a reply's footer): it
-   fades up out of a soft blur, its parts --d apart. Reduced motion: the fade alone. The hidden state lives only in the
-   keyframe, so anything whose animation never runs is simply there. */
+/* Something arriving in the conversation once, its parts --d apart. The hidden state lives only in the keyframe, so
+   anything whose animation never runs is simply there. */
 .ff .asgm-enter {
   animation: ff-fade-in var(--ff-dur-travel) var(--ff-ease-out) var(--d, 0ms) both;
 }
 @media (prefers-reduced-motion: no-preference) {
   .ff .asgm-enter {
-    animation-name: asgm-enter;
-  }
-}
-@keyframes asgm-enter {
-  from {
-    opacity: 0;
-    transform: translateY(12px);
-    filter: blur(4px);
+    animation-name: ff-blur-in;
   }
 }
 
-/* A pane swapped in for the conversation (the settings, past conversations): it settles up a few pixels as it fades in,
-   on the reveal timing, so the swap reads as a change of place without slowing a reader who goes back and forth.
-   Reduced motion: none, it is simply there. */
+/* A pane swapped in for the conversation (the settings, past conversations). Reduced motion: it is simply there. */
 @media (prefers-reduced-motion: no-preference) {
   .ff .asgm-pane {
     animation: asgm-pane var(--ff-dur-reveal) var(--ff-ease-out) both;
@@ -2706,10 +2454,8 @@ html[data-asgm-dock] {
   animation: ff-blink 1s steps(1) infinite;
 }
 
-/* The work log: a slim strip on the wash. Live, it takes the accent's wash and its rule down the left, and a scan
-   crosses the running step; settled, it folds to one line. Its pips count the steps: a square each, the running one
-   in the accent, done ones in the positive ink, a stopped one hollow. The pips hold still: the open step list under
-   them already ticks and scans for the running step. */
+/* The work log: live, it takes the accent's wash and a rule down the left; settled, it folds to one line. Its pips count
+   the steps, the running one in the accent, done ones in the positive ink, a stopped one hollow. */
 .ff .asgm-log {
   position: relative;
   background-color: var(--asgm-wash);
@@ -2791,26 +2537,8 @@ html[data-asgm-dock] {
 .ff .asgm-step .asgm-detail:not(:empty) {
   animation: ff-fade-in var(--ff-dur-quick) var(--ff-ease-out);
 }
-/* The steps open and fold on a reveal: the rows' height eases to and from nothing (grid rows, so no height is
-   measured). Folded, they are hidden too, from the keyboard and screen readers, once the fold has closed. */
-.ff .asgm-fold {
-  display: grid;
-  grid-template-rows: 1fr;
-  transition: grid-template-rows var(--ff-dur-reveal) var(--ff-ease-out), visibility 0s;
-}
-.ff .asgm-fold[data-open='false'] {
-  grid-template-rows: 0fr;
-  visibility: hidden;
-  transition: grid-template-rows var(--ff-dur-reveal) var(--ff-ease-out), visibility 0s var(--ff-dur-reveal);
-}
-.ff .asgm-fold > * {
-  min-height: 0;
-  overflow: hidden;
-}
-
-/* A card: a small table inside a hairline (AsgmCards), compact until its "All …" opens it. It lays out by its own
-   width: wide, a row's note sits between the name and the figure; narrow (a phone, a 320px window), the note goes
-   under the name and an odds row drops its bar, so a name is never cut to make room for decoration. */
+/* A card: a small table inside a hairline (AsgmCards), laid out by its own width. Narrow, a row's note goes under the
+   name and an odds row drops its bar, so a name is never cut. */
 .ff .asgm-card {
   container-type: inline-size;
 }
@@ -2848,14 +2576,7 @@ html[data-asgm-dock] {
 
 /* A card landing, once, under the answer it belongs to: it rises in out of a soft blur. */
 .ff .asgm-card.is-fresh {
-  animation: asgm-card-in var(--ff-dur-travel) var(--ff-ease-out) var(--d, 0ms) both;
-}
-@keyframes asgm-card-in {
-  from {
-    opacity: 0;
-    transform: translateY(12px);
-    filter: blur(4px);
-  }
+  animation: ff-blur-in var(--ff-dur-travel) var(--ff-ease-out) var(--d, 0ms) both;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -2882,9 +2603,7 @@ html[data-asgm-dock] {
   .ff :is(.asgm-press, .asgm-suggest .asgm-chev) {
     transition-property: background-color, color, box-shadow;
   }
-  .ff .asgm-suggest .asgm-chev,
-  .ff .asgm-fold,
-  .ff .asgm-fold[data-open='false'] {
+  .ff .asgm-suggest .asgm-chev {
     transition: none;
   }
   .ff .asgm-press:not(:disabled):not([aria-disabled='true']):active {
@@ -2893,10 +2612,8 @@ html[data-asgm-dock] {
 }
 
 /* ---------- Playoff mode ----------
- * The playoffs' own surfaces (src/features/playoffs): the preview card, the Dashboard's playoff head, the round recap
- * and the champion. Drawn in the reveal's language, as an event: the engineering-sheet dot grid, corner registration
- * ticks and a gold rule along the top, gold being the reveal's colour for a title. Nothing here moves at rest; a live
- * game says so with its score's live dot. */
+ * The playoffs' surfaces (src/features/playoffs): the preview card, the Dashboard's playoff head, the round recap and
+ * the champion, on the reveal's dot grid with a gold rule along the top. */
 .ff .ff-po {
   isolation: isolate;
   overflow: hidden;
@@ -3011,7 +2728,7 @@ html[data-asgm-dock] {
 .ff tr.ff-po-out > td *:not(.text-ff-accent, .ff-po-nav) {
   color: rgb(var(--ff-muted));
 }
-.ff tr.ff-po-out > td :is(img, .ff-av) {
+.ff tr.ff-po-out > td .ff-av {
   opacity: 0.5;
 }
 /* The sidebar's Playoffs entry in playoff mode: the bracket mark in gold. */
@@ -3021,7 +2738,7 @@ html[data-asgm-dock] {
 /* ---- Sidebar card stack (src/features/playoffs/SideCards.tsx) ----
  * Each card behind (depth --d) steps up --ff-stack-peek, narrower and dimmer, and lifts --ff-stack-lift more on hover or
  * focus; a swipe drags the front card by --dx and draws the next forward by --p. Reduced motion moves only opacity. */
-.ff .ff-stack {
+.ff .ff-cards {
   --ff-stack-peek: 10px;
   --ff-stack-lift: 4px;
   /* Past the 240ms travel token on purpose: a lift this small at travel speed reads as a twitch. */
@@ -3043,9 +2760,8 @@ html[data-asgm-dock] {
   transform-origin: 50% 0;
   transform: translate3d(var(--x, 0px), calc(var(--e) * var(--ff-stack-peek) * -1), 0) scale(calc(1 - var(--e) * 0.05));
 }
-/* Every card, in front or behind, keeps the banner's own hairline. A card behind is dimmed by a wash of the sidebar's
-   ground inside that hairline (what an opacity would blend toward), so its edge stays at the token's full strength
-   while its face recedes: at rest that edge is all there is of it to see and to tap. */
+/* A card behind is dimmed by a wash of the sidebar's ground inside its hairline, not by opacity, so its edge keeps its
+   full strength: at rest that edge is all there is of it to see and to tap. */
 .ff .ff-stack-card::after {
   content: '';
   position: absolute;
@@ -3063,29 +2779,29 @@ html[data-asgm-dock] {
   z-index: 20;
   pointer-events: none;
 }
-.ff .ff-stack[data-drag] .ff-stack-card,
-.ff .ff-stack[data-drag] .ff-stack-card::after {
+.ff .ff-cards[data-drag] .ff-stack-card,
+.ff .ff-cards[data-drag] .ff-stack-card::after {
   transition: none;
 }
-.ff .ff-stack[data-drag] .ff-stack-card[data-d='0'] {
+.ff .ff-cards[data-drag] .ff-stack-card[data-d='0'] {
   --x: var(--dx);
 }
-.ff .ff-stack[data-drag] .ff-stack-card:not([data-d='0']) {
+.ff .ff-cards[data-drag] .ff-stack-card:not([data-d='0']) {
   --e: max(var(--d) - var(--p), 0);
 }
 /* A mouse held down to drag keeps the card :active; the press wash is for a press, so the face keeps its own ground. */
-.ff .ff-stack[data-drag] [data-face] button.ff-rv-banner:active {
+.ff .ff-cards[data-drag] [data-face] button.ff-rv-banner:active {
   background-image: radial-gradient(rgb(var(--ff-text) / 0.07) 1px, transparent 1.3px);
 }
 /* Pointed at or tabbed into, the cards behind lift a step: a few px more edge, never their face. */
 .ff .ff-stack-card {
   translate: 0 0;
 }
-.ff .ff-stack:not([data-drag]):has(:focus-visible) .ff-stack-card:not([data-d='0']) {
+.ff .ff-cards:not([data-drag]):has(:focus-visible) .ff-stack-card:not([data-d='0']) {
   translate: 0 calc(var(--d) * var(--ff-stack-lift) * -1);
 }
 @media (hover: hover) and (pointer: fine) {
-  .ff .ff-stack:not([data-drag]):hover .ff-stack-card:not([data-d='0']) {
+  .ff .ff-cards:not([data-drag]):hover .ff-stack-card:not([data-d='0']) {
     translate: 0 calc(var(--d) * var(--ff-stack-lift) * -1);
   }
   /* A card behind under the pointer darkens its edge as the front card does under it. */
@@ -3109,7 +2825,7 @@ html[data-asgm-dock] {
 }
 /* Touch: the edge behind shows a little more, and its target reaches up through the stack's top margin (24px all). */
 @media (pointer: coarse) {
-  .ff .ff-stack {
+  .ff .ff-cards {
     --ff-stack-peek: 12px;
   }
   .ff .ff-stack-pick::before {
@@ -3119,7 +2835,7 @@ html[data-asgm-dock] {
   }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .ff .ff-stack {
+  .ff .ff-cards {
     transition: padding-top var(--ff-dur-travel) var(--ff-ease-drawer);
   }
   .ff .ff-stack-card {
@@ -3135,11 +2851,11 @@ html[data-asgm-dock] {
 /* Reduced motion: the cards change place at once and the stack fades in as one picture (SideStack), so no card
    shows through another. A swipe fades the front card instead of moving it, the cards behind out of sight meanwhile. */
 @media (prefers-reduced-motion: reduce) {
-  .ff .ff-stack[data-drag] .ff-stack-card[data-d='0'] {
+  .ff .ff-cards[data-drag] .ff-stack-card[data-d='0'] {
     --x: 0px;
     opacity: calc(1 - var(--p) * 0.6);
   }
-  .ff .ff-stack[data-drag] .ff-stack-card:not([data-d='0']) {
+  .ff .ff-cards[data-drag] .ff-stack-card:not([data-d='0']) {
     --e: var(--d);
     opacity: 0;
   }
@@ -3155,14 +2871,10 @@ html[data-asgm-dock] {
 }
 
 /* ---------- Rounded drawer (src/shared/ds/deviceFit.tsx, src/shared/ds/SwipeSheet.tsx) ----------
- * A phone's glance sheets (a player, a team, a game; SwipeSheet fit="device") fit the phone, after rounded-drawer
- * (MIT): each floats an inset clear of the screen's sides and foot, its outline (a clip-path set from script) takes
- * the native sheet's corner at the top and, where its foot meets the screen's (a home-screen app in portrait, or a
- * Safari tab where sheets run under the toolbar), the display's own corner curve offset by the inset below. The
- * rounding fits the device rather than restyling the app, so wide screens keep their square side sheets and dialogs,
- * and the workspaces that take the whole screen on a phone (fit="square") keep the house's square, edge-to-edge
- * panel. The hairline that a border would draw is a stroke along the same outline, since a border would be clipped
- * away at the corners; it is twice the width, half of it outside the clip.
+ * A phone's glance sheets (SwipeSheet fit="device") fit the phone, after rounded-drawer (MIT): each floats an inset clear
+ * of the screen's sides and foot, its outline (a clip-path set from script) taking the native sheet's corner at the top
+ * and, where its foot meets the screen's, the display's own corner curve. The hairline is a stroke along that outline,
+ * since a border would be clipped away at the corners; it is twice the width, half of it outside the clip.
  *
  * Under Safari's toolbar (deviceFit's ScreenFit.aligned), the root carries the screen's foot and the toolbar's top
  * edge in document px; elsewhere both are the viewport's foot. A sheet sets --ff-rd-under, how far the toolbar
@@ -3211,14 +2923,9 @@ html[data-ff-rd-aligned] .ff .ff-above-toolbar {
 }
 /* Under reduced motion a swipe sheet (or the phone's drawer) has no travel: it fades in, and fades out a step quicker
    (SwipeSheet waits the same reveal token before it reports the sheet gone). */
-@keyframes ff-rd-fade {
-  from {
-    opacity: 0;
-  }
-}
 @media (prefers-reduced-motion: reduce) {
   .ff .ff-swipe {
-    animation: ff-rd-fade var(--ff-dur-panel) var(--ff-ease-out);
+    animation: ff-fade-in var(--ff-dur-panel) var(--ff-ease-out);
   }
   .ff .ff-swipe[data-leaving] {
     opacity: 0;

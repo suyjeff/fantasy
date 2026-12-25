@@ -1,5 +1,5 @@
 import { isPlayoffMode } from '@/engine/playoffMode'
-import React, { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { pastProjection, type Analysis } from '@/engine/analysis'
 import { applyTrade, makeHorizonEval } from '@/engine/trades'
 import type { LeagueData } from '@/data/useLeagueData'
@@ -8,7 +8,6 @@ import { ContextNotes, PlayoffSchedule, contextReasons } from '@/shared/ui/Conte
 import { useFantasy } from '@/shared/store/fantasy'
 import PlayerName from '@/shared/ui/PlayerName'
 import {
-  ShowMore,
   Badge,
   FadeStrip,
   Num,
@@ -26,23 +25,22 @@ import {
   signedPct,
   PlayerAvatar,
   usePhone,
+  useRowCap,
   useXl,
   type Column,
 } from '@/shared/ds'
 import { AvailabilityChip } from '@/shared/ui/AvailabilityChip'
 import { availabilityText } from '@/shared/lib/labels'
 import { useAvailability } from '@/shared/hooks/useAvailability'
-import { filterPlayers, POS_FILTERS, type Availability, type OwnFilter, type PosFilter } from '@/engine/availability'
+import { PlayerSearch, PositionFilter, useStartable } from '@/shared/ui/PlayerFilter'
+import { filterPlayers, type Availability, type OwnFilter, type PosFilter } from '@/engine/availability'
 
 type Basis = 'ahead' | 'todate'
 const PAGE = 60
 /** The standing's tone, under the name on a phone; another team's name stays plain. */
 const OWNER_TONE: Record<Availability['kind'], string | undefined> = { mine: 'text-ff-accent', team: undefined, waivers: 'text-ff-warn', fa: 'text-ff-pos' }
 
-/**
- * A note worth reading without a click: he is back from injury, covering for an injured starter, likely out,
- * gaining a real share of an absent teammate's work, or his role just swung.
- */
+/** A note worth reading without a click: back from injury, covering, likely out, or his role just swung. */
 const prominent = (notes: PlayerContext['notes'] | undefined) =>
   !!notes?.some(
     (n) =>
@@ -53,10 +51,7 @@ const prominent = (notes: PlayerContext['notes'] | undefined) =>
       (n.kind === 'usage' && Math.abs(n.last - n.prior) >= 8),
   )
 
-/**
- * Your reads on players (src/shared/ui/AdjustControl), each a way to the player and to clear it. It reads your nudges
- * itself, so a nudge re-renders this list and not the table beside it.
- */
+/** Your nudges. It reads them itself, so one re-renders this list and not the table beside it. */
 const YourReads = ({ players }: { players: LeagueData['players'] }) => {
   const { adjust, openPlayer } = useFantasy('adjust', 'openPlayer')
   const adjusted = Object.entries(adjust.all)
@@ -104,18 +99,16 @@ const PlayersView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysi
   const [pos, setPos] = useState<PosFilter>('ALL')
   const [own, setOwn] = useState<OwnFilter>('all')
   const [query, setQuery] = useState('')
-  const [limit, setLimit] = useState(PAGE)
-  const { values, rosteredBy, myRosterId, teamById, posRanks, market } = analysis
+  const cap = useRowCap(PAGE, `${pos}|${own}|${query}|${basis}`)
+  const { values, rosteredBy, myRosterId, teamById, posRanks, market, marketRanks } = analysis
   const players = data.players
   const perWeek = analysis.horizon.perWeek
   const trending = useMemo(() => Object.fromEntries(data.trending.map((t) => [t.player_id, t.count])), [data.trending])
-  useEffect(() => setLimit(PAGE), [pos, own, query, basis])
   const { openPlayer } = useFantasy('openPlayer')
   const phone = usePhone()
   const xl = useXl()
   const { status } = useAvailability(data, analysis)
-  const positions = useMemo(() => [...new Set(analysis.slots.flatMap((s) => s.eligible))], [analysis.slots])
-  const flex = useMemo(() => analysis.slots.find((s) => s.name === 'FLEX')?.eligible ?? ['RB', 'WR', 'TE'], [analysis.slots])
+  const { positions, flex } = useStartable(analysis.slots)
 
   // Everyone at a position this league starts: every rostered player (injured ones included), every free agent with a
   // projection or a following, and anyone else a search names. Season to date lists those who have played.
@@ -129,59 +122,53 @@ const PlayersView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysi
     )
   }, [basis, perWeek, values, players, pos, own, query, flex, positions, status, trending, market])
 
-  // Positional rank on the forward-looking number.
-  const aheadRank = useMemo(() => {
-    const byPos: Record<string, string[]> = {}
-    for (const id of Object.keys(perWeek)) {
-      const p = players[id]?.pos
-      if (p) (byPos[p] ??= []).push(id)
-    }
-    const out: Record<string, number> = {}
-    for (const p of Object.keys(byPos)) byPos[p].sort((a, b) => (market[b] ?? 0) - (market[a] ?? 0)).forEach((id, i) => (out[id] = i + 1))
-    return out
-  }, [perWeek, players, market])
-
-  const visible = ids.slice(0, limit)
+  // Worked out for the rows showing, and for every player when the table is sorted on it.
   const toYou = useMemo(() => {
-    if (basis !== 'ahead' || myRosterId == null || !data.horizon.length) return {}
+    if (basis !== 'ahead' || myRosterId == null || !data.horizon.length) return () => undefined
     const mine = teamById[myRosterId].players
     const ev = makeHorizonEval(analysis.slots, players, data.horizon, analysis.horizonReplacement)
     const base = ev.total(mine)
-    const out: Record<string, number> = {}
-    for (const id of visible) if (rosteredBy[id] !== myRosterId) out[id] = base === 0 ? 0 : ev.total(applyTrade(mine, [], [id], analysis.capacity, perWeek)) - base
-    return out
-  }, [basis, myRosterId, data.horizon, teamById, analysis, players, visible.join(','), rosteredBy, perWeek]) // eslint-disable-line react-hooks/exhaustive-deps
+    const known = new Map<string, number>()
+    return (id: string) => {
+      if (rosteredBy[id] === myRosterId) return undefined
+      if (!known.has(id)) known.set(id, base === 0 ? 0 : ev.total(applyTrade(mine, [], [id], analysis.capacity, perWeek)) - base)
+      return known.get(id)
+    }
+  }, [basis, myRosterId, data.horizon, teamById, analysis, players, rosteredBy, perWeek])
 
   const teamName = (r: number) => teamById[r]?.name
   // On a phone the standing rides under the name, in words; wider screens give it a column of its own.
   const ownerText = (a: Availability) => <span className={OWNER_TONE[a.kind]}>{availabilityText(a, teamName)}</span>
   const owner = (id: string) => (phone ? ownerText(status(id)) : undefined)
-  const availCol: Column<string> = {
-    key: 'own',
-    label: 'Availability',
-    hideBelow: 'md',
-    title: 'Free agent, on waivers, your team, or the team that has him',
-    sort: (id) => {
-      const a = status(id)
-      return a.kind === 'fa' ? 3 : a.kind === 'waivers' ? 2 : a.kind === 'mine' ? 1 : 0
-    },
-    render: (id) => <AvailabilityChip a={status(id)} teamName={teamName} />,
-  }
-
-  const ahead: Column<string>[] = [
+  /** The columns both views start with; `rank` is the view's own place at his position. */
+  const lead = (rank: Record<string, number>): Column<string>[] => [
     {
       key: 'rk',
       label: 'Rk',
-      sort: (id) => -(aheadRank[id] ?? 999),
+      sort: (id) => -(rank[id] ?? 999),
       render: (id) => (
         <span className="font-mono text-11 text-ff-muted">
           {players[id].pos}
-          {aheadRank[id]}
+          {rank[id]}
         </span>
       ),
     },
     { key: 'p', label: 'Player', sticky: true, sort: (id) => players[id].name, render: (id) => <PlayerName player={players[id]} id={id} sub={owner(id)} /> },
-    availCol,
+    {
+      key: 'own',
+      label: 'Availability',
+      hideBelow: 'md',
+      title: 'Free agent, on waivers, your team, or the team that has him',
+      sort: (id) => {
+        const a = status(id)
+        return a.kind === 'fa' ? 3 : a.kind === 'waivers' ? 2 : a.kind === 'mine' ? 1 : 0
+      },
+      render: (id) => <AvailabilityChip a={status(id)} teamName={teamName} />,
+    },
+  ]
+
+  const ahead: Column<string>[] = [
+    ...lead(marketRanks),
     {
       key: 'hot',
       label: '',
@@ -262,10 +249,10 @@ const PlayersView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysi
             // From xl, beside ECR itself; below it, in the row's fold-out, so the row fits without a sideways scroll.
             hideBelow: 'xl' as const,
             title: 'Experts’ rank minus ours. Positive means we like him more than the experts do.',
-            sort: (id: string) => (data.consensus!.byId[id]?.posRank != null && aheadRank[id] ? data.consensus!.byId[id].posRank! - aheadRank[id] : -999),
+            sort: (id: string) => (data.consensus!.byId[id]?.posRank != null && marketRanks[id] ? data.consensus!.byId[id].posRank! - marketRanks[id] : -999),
             render: (id: string) => {
               const e = data.consensus!.byId[id]?.posRank
-              return e != null && aheadRank[id] ? <Num value={e - aheadRank[id]} signed digits={0} /> : <span className="text-ff-muted">–</span>
+              return e != null && marketRanks[id] ? <Num value={e - marketRanks[id]} signed digits={0} /> : <span className="text-ff-muted">–</span>
             },
           },
         ]
@@ -277,8 +264,8 @@ const PlayersView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysi
             label: 'To you',
             align: 'right' as const,
             title: 'Points a week he adds to your best lineup, after dropping your least useful player',
-            sort: (id: string) => toYou[id] ?? -99,
-            render: (id: string) => (rosteredBy[id] === myRosterId ? <span className="text-ff-muted">yours</span> : <Num value={toYou[id]} signed digits={2} />),
+            sort: (id: string) => toYou(id) ?? -99,
+            render: (id: string) => (rosteredBy[id] === myRosterId ? <span className="text-ff-muted">yours</span> : <Num value={toYou(id)} signed digits={2} />),
           },
         ]
       : []),
@@ -292,30 +279,9 @@ const PlayersView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysi
   ]
 
   const todate: Column<string>[] = [
-    {
-      key: 'rk',
-      label: 'Rk',
-      sort: (id) => -(posRanks[id] ?? 999),
-      render: (id) => (
-        <span className="font-mono text-11 text-ff-muted">
-          {players[id].pos}
-          {posRanks[id]}
-        </span>
-      ),
-    },
-    { key: 'p', label: 'Player', sticky: true, sort: (id) => players[id].name, render: (id) => <PlayerName player={players[id]} id={id} sub={owner(id)} /> },
-    availCol,
+    ...lead(posRanks),
     { key: 'g', label: 'G', align: 'right', sort: (id) => values[id].games, render: (id) => values[id].games },
     { key: 'ppg', label: 'PPG', align: 'right', sort: (id) => values[id].ppg, render: (id) => <span className="text-ff-text">{fmt(values[id].ppg)}</span> },
-    {
-      key: 'risk',
-      label: 'Risk-adj',
-      align: 'right',
-      hideBelow: 'md',
-      title: 'PPG minus a penalty for week-to-week variance (Model)',
-      sort: (id) => values[id].riskAdjPpg,
-      render: (id) => fmt(values[id].riskAdjPpg),
-    },
     { key: 'range', label: 'Range', align: 'right', hideBelow: 'lg', title: 'Floor to ceiling: a bad week to a good week', render: (id) => `${fmt(values[id].floor)}–${fmt(values[id].ceiling)}` },
     { key: 'par', label: '+Pts/g', align: 'right', hideBelow: 'sm', title: 'Points a game over a waiver pickup', sort: (id) => values[id].parPerGame, render: (id) => fmtSigned(values[id].parPerGame) },
     { key: 'war', label: '+Wins', align: 'right', title: 'Wins added over a waiver pickup, season so far', sort: (id) => values[id].war, render: (id) => <Num value={values[id].war} signed digits={2} className="font-medium" /> },
@@ -333,10 +299,7 @@ const PlayersView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysi
 
   return (
     <>
-      <PageHeader
-        title="Players"
-        tabs={<div />}
-      />
+      <PageHeader title="Players" />
       <div className="ff-page-body ff-stack">
         <div className="flex flex-col gap-(--ff-gl) md:flex-row md:flex-wrap md:items-center">
           <FadeStrip className="no-scrollbar ff-bleed ff-gutter flex gap-(--ff-gl) overflow-x-auto md:mx-0! md:flex-wrap md:overflow-visible md:px-0!">
@@ -349,12 +312,7 @@ const PlayersView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysi
                 { key: 'todate', label: 'Season to date' },
               ]}
             />
-            <Segmented<PosFilter>
-              label="Position"
-              value={pos}
-              onChange={setPos}
-              options={POS_FILTERS.filter((p) => p === 'ALL' || (p === 'FLEX' ? flex.length > 1 : positions.includes(p))).map((p) => ({ key: p, label: p === 'ALL' ? 'All' : p }))}
-            />
+            <PositionFilter value={pos} onChange={setPos} positions={positions} flex={flex} />
             <Segmented<OwnFilter>
               label="Availability"
               value={own}
@@ -367,23 +325,13 @@ const PlayersView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysi
               ]}
             />
           </FadeStrip>
-          <input
-            type="search"
-            enterKeyHint="search"
-            autoCapitalize="none"
-            autoCorrect="off"
-            spellCheck={false}
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search name or team"
-            aria-label="Search players"
-            className="h-ctl-md min-w-40 md:max-w-[260px] md:flex-1 border border-ff-line bg-ff-panel px-2.5 text-13 text-ff-text outline-hidden placeholder:text-ff-muted focus-visible:border-ff-accent focus-visible:ring-1 focus-visible:ring-ff-accent"
-          />
+          <PlayerSearch value={query} onChange={setQuery} label="Search players" placeholder="Search name or team" className="min-w-40 md:max-w-[260px] md:flex-1" />
         </div>
         <YourReads players={players} />
         <Panel pad={false}>
           <Table
-            rows={visible}
+            rows={ids}
+            cap={cap}
             rowKey={(id) => id}
             columns={basis === 'ahead' ? ahead : todate}
             defaultSort={basis === 'ahead' ? 'val' : 'war'}
@@ -407,7 +355,7 @@ const PlayersView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysi
                     {data.consensus && (
                       <div className="flex items-baseline gap-1.5" title="Experts’ rank minus ours. Positive means we like him more than the experts do.">
                         <dt>vs experts</dt>
-                        <dd>{ecr != null && aheadRank[id] ? <Num value={ecr - aheadRank[id]} signed digits={0} /> : <span>–</span>}</dd>
+                        <dd>{ecr != null && marketRanks[id] ? <Num value={ecr - marketRanks[id]} signed digits={0} /> : <span>–</span>}</dd>
                       </div>
                     )}
                   </dl>
@@ -423,9 +371,6 @@ const PlayersView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysi
             empty="No players match."
           />
         </Panel>
-        {ids.length > limit && (
-          <ShowMore step={PAGE} left={ids.length - limit} onMore={() => setLimit((l) => l + PAGE)} rows="tbody > tr:not([id])" />
-        )}
       </div>
     </>
   )

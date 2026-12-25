@@ -1,10 +1,9 @@
-// The playoffs' detail pieces, shared by the Dashboard head and the Playoffs page: each side's key players, your road
-// to the title round by round, the title odds and how they moved, this round's games, the toilet bowl's stakes and the
-// final standings.
+// The playoffs' detail pieces, shared by the Dashboard head and the Playoffs page.
 
-import React, { useCallback } from 'react'
-import { bowlName, onPath, type BGame, type Bracket } from '@/engine/bracket'
-import { optimalLineup } from '@/engine/lineup'
+import { useCallback } from 'react'
+import { bowlName, isUpset, onPath, type BGame, type Bracket } from '@/engine/bracket'
+import { bestLineup } from '@/engine/lineup'
+import { projectionsFor } from '@/engine/slate'
 import { lastName } from '@/shared/lib/names'
 import { finishOf, shortRound } from '@/engine/playoffMode'
 import { useFantasy } from '@/shared/store/fantasy'
@@ -18,9 +17,9 @@ const nameOf = (analysis: ReturnType<typeof useFantasy>['analysis'], t: number |
 
 // ---------- Key players ----------
 
-export type KeyPlayer = { id: string; pos: string; pts: number; kind: 'proj' | 'live' | 'final' }
+type KeyPlayer = { id: string; pos: string; pts: number; kind: 'proj' | 'live' | 'final' }
 
-export type KeyOf = (team: number | null, week: number | null, n: number) => KeyPlayer[]
+type KeyOf = (team: number | null, week: number | null, n: number) => KeyPlayer[]
 
 /**
  * A team's players who decide its week, most first: on this week's slate, the starters whose games swing the result
@@ -41,14 +40,11 @@ export const useKeyOf = (): KeyOf => {
           .slice(0, n)
           .map((p) => ({ id: p.id, pos: p.pos, pts: p.actual ?? p.live ?? p.expect, kind: p.actual != null ? ('final' as const) : p.live != null ? ('live' as const) : ('proj' as const) }))
       }
-      const proj = data.projectionsByWeek[week] ?? data.horizon.find((h) => h.week === week)?.pts ?? {}
+      const proj = projectionsFor(data, week)
       const t = analysis.teamById[team]
       if (!t) return []
-      const lu = optimalLineup(
-        analysis.slots,
-        t.players.map((id) => ({ id, fpos: data.players[id]?.fpos ?? [], pts: proj[id] ?? 0 })),
-      )
-      return lu.assignments
+      return bestLineup(analysis.slots, t.players, data.players, (id) => proj[id] ?? 0)
+        .assignments
         .filter((a): a is NonNullable<typeof a> => !!a)
         .sort((a, b) => b.pts - a.pts)
         .slice(0, n)
@@ -79,10 +75,10 @@ export const KeyPlayers = ({ players, right, className }: { players: KeyPlayer[]
 
 // ---------- Your road ----------
 
-export type Leg = { round: number; name: string; weeks: number[]; reach: number; opp: number | null; share: number | null; mine: boolean }
+type Leg = { round: number; name: string; weeks: number[]; reach: number; opp: number | null; share: number | null; mine: boolean }
 
 /** The rounds still ahead of you: the odds you get there, and whom you would likely meet. */
-export const roadOf = (p: Playoffs, me: number): Leg[] => {
+const roadOf = (p: Playoffs, me: number): Leg[] => {
   const w = p.winners
   const o = p.odds
   if (!w || !o) return []
@@ -120,12 +116,12 @@ export const roadOf = (p: Playoffs, me: number): Leg[] => {
 }
 
 /** Your road as a short ladder: each round ahead with your odds to reach it and your likeliest opponent there. */
-export const Road = ({ p, me, className }: { p: Playoffs; me: number; className?: string }) => {
+export const Road = ({ p, me }: { p: Playoffs; me: number }) => {
   const { analysis } = useFantasy('analysis')
   const legs = roadOf(p, me)
   if (!legs.length) return null
   return (
-    <ol aria-label="Your road to the title" className={cx('grid min-w-0 content-start gap-1.5', className)}>
+    <ol aria-label="Your road to the title" className="grid min-w-0 content-start gap-1.5">
       {legs.map((l) => (
         <li key={l.round} className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 text-12">
           <span className="min-w-0 truncate">
@@ -140,21 +136,14 @@ export const Road = ({ p, me, className }: { p: Playoffs; me: number; className?
           <span className="num text-ff-text">{odds(l.reach, l.mine ? 'in' : null)}</span>
         </li>
       ))}
-      <li className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 border-t border-ff-line/70 pt-1.5 text-12">
-        <span className="font-mono text-10 uppercase tracking-[0.06em] text-ff-text2">Title</span>
-        <span className="num font-medium text-ff-text">{odds(p.title(me))}</span>
-      </li>
     </ol>
   )
 }
 
 // ---------- Title odds ----------
 
-/**
- * Every team still alive by its title odds, each with how far its odds moved since the round before (once one has
- * been played); then the teams that are out, greyed.
- */
-export const TitleOdds = ({ p, limit }: { p: Playoffs; limit?: number }) => {
+/** Every team by its title odds, each with how far they moved since the round before. */
+export const TitleOdds = ({ p }: { p: Playoffs }) => {
   const { analysis, openTeam } = useFantasy('analysis', 'openTeam')
   const w = p.winners
   const trail = p.trail()
@@ -165,10 +154,9 @@ export const TitleOdds = ({ p, limit }: { p: Playoffs; limit?: number }) => {
     .map(Number)
     .map((t) => ({ t, now: w.champion != null ? (w.champion === t ? 1 : 0) : (p.title(t) ?? 0), was: prev?.title[t] ?? null }))
     .sort((a, b) => b.now - a.now || w.seeds[a.t] - w.seeds[b.t])
-    .slice(0, limit)
   const max = Math.max(0.01, ...rows.map((r) => r.now))
   return (
-    <ul className="divide-y divide-ff-line/60">
+    <ul className="rule-y rule-ff-line/60">
       {rows.map(({ t, now, was }) => {
         const out = now === 0
         const d = was != null ? now - was : null
@@ -195,10 +183,7 @@ export const TitleOdds = ({ p, limit }: { p: Playoffs; limit?: number }) => {
   )
 }
 
-/**
- * Title odds round by round, a line a team: a step at the start of each round, ending at the champion. Yours in the
- * accent, the leader in ink, the rest in hairline grey; each line's end labelled with its odds now.
- */
+/** Title odds at the start of each round, a line a team: yours in the accent, the leader in ink. */
 export const TitleTrail = ({ p }: { p: Playoffs }) => {
   const { analysis } = useFantasy('analysis')
   const w = p.winners
@@ -298,7 +283,7 @@ export const GameCard = ({ g, b, p, onOpen, keyOf, keys = 2 }: { g: BGame; b: Br
   const under = g.a.seed != null && g.b.seed != null ? (g.a.seed > g.b.seed ? 'a' : 'b') : null
   const pUnder = pA == null || !under ? null : under === 'a' ? pA : 1 - pA
   const watch = b.kind === 'winners' && onPath(g) && pUnder != null && pUnder >= 0.4 && Math.abs((g.a.seed ?? 0) - (g.b.seed ?? 0)) >= 2
-  const upset = g.state === 'final' && g.winner != null && b.kind === 'winners' && onPath(g) && (g.winner === g.a.team ? (g.a.seed ?? 0) > (g.b.seed ?? 0) + 1 : (g.b.seed ?? 0) > (g.a.seed ?? 0) + 1)
+  const upset = b.kind === 'winners' && onPath(g) && isUpset(g)
   // What the game leads to: the place it decides, the bowl's round, or whom its winner meets next.
   const next = b.rounds[g.round + 1]?.games.find((x) => onPath(x) && [x.a, x.b].some((s) => s.from?.game === g.id && s.from.take === 'w'))
   const meets = next ? [next.a, next.b].find((s) => !(s.from?.game === g.id))?.team : null
@@ -344,13 +329,13 @@ export const GameCard = ({ g, b, p, onOpen, keyOf, keys = 2 }: { g: BGame; b: Br
 
 /** The round being played: its title games first, then the placement games, a card each. */
 export const RoundGames = ({ p, onOpen }: { p: Playoffs; onOpen?: (side: 'winners' | 'losers', g: BGame) => void }) => {
+  const keyOf = useKeyOf()
   const w = p.winners
   if (!w) return null
   const rd = w.rounds[p.round]
   if (!rd) return null
   const games = [...rd.games].sort((a, b) => (a.place ?? 0) - (b.place ?? 0)).filter((g) => g.a.team != null || g.b.team != null)
   const byes = p.round === 0 ? w.byes : []
-  const keyOf = useKeyOf()
   return (
     <div className="grid gap-(--ff-gl)">
       <div className="ff-grid-gap grid grid-cols-1 md:grid-cols-2">
@@ -392,10 +377,7 @@ const ByeLine = ({ p, teams }: { p: Playoffs; teams: number[] }) => {
 
 // ---------- The toilet bowl ----------
 
-/**
- * The bowl's stakes: everyone in it by their odds of finishing last (a toilet bowl) or of winning it (a consolation),
- * and this round's bowl games.
- */
+/** Everyone in the bowl by their odds of finishing last (a toilet bowl) or of winning it (a consolation), and its games. */
 export const BowlStakes = ({ p, onOpen }: { p: Playoffs; onOpen?: (g: BGame) => void }) => {
   const { analysis, openTeam } = useFantasy('analysis', 'openTeam')
   const b = p.losers
@@ -410,7 +392,7 @@ export const BowlStakes = ({ p, onOpen }: { p: Playoffs; onOpen?: (g: BGame) => 
     .sort((x, y) => y.p - x.p || (b.seeds[y.t] ?? 0) - (b.seeds[x.t] ?? 0))
   return (
     <Panel title={bowlName(b)} pad={false} actions={<span>{b.toilet ? 'odds of last place' : 'odds to win it'}</span>}>
-      <ul className="divide-y divide-ff-line/60">
+      <ul className="rule-y rule-ff-line/60">
         {rows.map(({ t, p: v }) => (
           <li key={t}>
             <button type="button" onClick={() => openTeam(t)} className="grid h-8 w-full grid-cols-[1.25rem_minmax(0,1fr)_3rem] items-center gap-2 px-3 text-start text-12.5 hover:bg-ff-raised/60">
@@ -450,7 +432,7 @@ export const FinalStandings = ({ p }: { p: Playoffs }) => {
     .sort((a, b) => place(a.f) - place(b.f) || p.order.indexOf(a.t) - p.order.indexOf(b.t))
   return (
     <Panel title="Final standings" pad={false} actions={<span>seed</span>}>
-      <ol className="divide-y divide-ff-line/60">
+      <ol className="rule-y rule-ff-line/60">
         {rows.map(({ t, f }) => (
           <li key={t}>
             <button type="button" onClick={() => openTeam(t)} className="grid h-8 w-full grid-cols-[2.25rem_minmax(0,1fr)_2rem] items-center gap-2 px-3 text-start text-12.5 hover:bg-ff-raised/60">

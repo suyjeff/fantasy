@@ -1,16 +1,10 @@
-// Expert consensus rankings, matched to Sleeper players.
-//
-// The point of a second opinion here is not to replace the model. It is that
-// the other owners in your league read these rankings. A deal your model likes
-// and the consensus calls fair is one they can say yes to; a deal the
-// consensus calls a fleecing gets declined on sight however good the numbers
-// are. So consensus feeds two things: a disagreement view (where the model and
-// the experts part ways) and the "perceived" side of how a trade looks.
+// Expert consensus rankings, matched to Sleeper players. The other owners read these rankings, so they say how a trade
+// looks to them, and where the model and the experts part ways.
 
 import type { PlayerMap } from '@/data/types'
 import { normName } from '@/shared/lib/names'
 
-export type ConsensusEntry = {
+type ConsensusEntry = {
   /** Overall rest-of-season rank among all positions. */
   rank: number | null
   /** Rank at his position, rest of season. */
@@ -27,13 +21,12 @@ export type Consensus = {
   /** Date FantasyPros was scraped. */
   date: string | null
   byId: Record<string, ConsensusEntry>
-  /** Rows the matcher placed, and rows it could not. */
+  /** Rows the matcher placed. */
   matched: number
-  unmatched: number
 }
 
 /** Rows kept from the CSV: what we use and nothing else, so the cache stays small. */
-export type ConsensusRow = { page: string; name: string; pos: string; team: string; ecr: number; sd: number | null; best: number | null; worst: number | null; date: string }
+type ConsensusRow = { page: string; name: string; pos: string; team: string; ecr: number; sd: number | null; best: number | null; worst: number | null; date: string }
 
 const KEEP = /^(redraft|weekly)-(overall|qb|rb|wr|te|k|dst)$/
 
@@ -131,15 +124,11 @@ export const matchConsensus = (rows: ConsensusRow[], players: PlayerMap): Consen
   const byId: Record<string, ConsensusEntry> = {}
   const entry = (id: string) => (byId[id] ??= { rank: null, posRank: null, sd: null, best: null, worst: null, weekRank: null })
   let matched = 0
-  let unmatched = 0
   let date: string | null = null
   for (const r of rows) {
     date ??= r.date || null
     const id = find(r)
-    if (!id) {
-      unmatched++
-      continue
-    }
+    if (!id) continue
     matched++
     const e = entry(id)
     if (r.page === 'redraft-overall') {
@@ -150,40 +139,32 @@ export const matchConsensus = (rows: ConsensusRow[], players: PlayerMap): Consen
     } else if (r.page.startsWith('redraft-')) e.posRank = r.ecr
     else if (r.page.startsWith('weekly-')) e.weekRank = r.ecr
   }
-  return { date, byId, matched, unmatched }
-}
-
-/** Market values best first: the curve a rank is read against. */
-export const valueCurve = (market: Record<string, number>): number[] =>
-  Object.values(market)
-    .filter((v) => Number.isFinite(v))
-    .sort((a, b) => b - a)
-
-/** The value of the player ranked `rank` (1 is best) on a curve; fractional ranks (5.5) interpolate between neighbours. */
-export const valueAtRank = (curve: number[], rank: number): number => {
-  const lo = Math.max(0, Math.min(curve.length - 1, Math.floor(rank) - 1))
-  const hi = Math.min(curve.length - 1, lo + 1)
-  const t = rank - Math.floor(rank)
-  return Math.max(0, curve[lo] * (1 - t) + curve[hi] * t)
+  return { date, byId, matched }
 }
 
 /**
- * Consensus rank expressed in the model's own units. Take the model's market
- * values in descending order; the player the experts rank Nth is "perceived"
- * at the Nth best value. It answers: if the consensus order were right, what
- * would this player be worth per week?
+ * Overall ranks (1 is best) priced on the market's own curve: the player ranked Nth is worth the Nth best value.
+ * A fractional rank (5.5) sits between its neighbours.
  */
-export const perceivedValues = (consensus: Consensus, market: Record<string, number>): Record<string, number> => {
-  const curve = valueCurve(market)
+export const valuesAtRanks = (ranks: Record<string, number>, market: Record<string, number>): Record<string, number> => {
+  const curve = Object.values(market)
+    .filter((v) => Number.isFinite(v))
+    .sort((a, b) => b - a)
   if (!curve.length) return {}
+  const last = curve.length - 1
   const out: Record<string, number> = {}
-  for (const id of Object.keys(consensus.byId)) {
-    const rank = consensus.byId[id].rank
-    if (rank == null) continue
-    out[id] = valueAtRank(curve, rank)
+  for (const [id, rank] of Object.entries(ranks)) {
+    const whole = Math.floor(rank)
+    const lo = Math.max(0, Math.min(last, whole - 1))
+    const t = rank - whole
+    out[id] = Math.max(0, curve[lo] * (1 - t) + curve[Math.min(last, lo + 1)] * t)
   }
   return out
 }
+
+/** What each player would be worth if the experts' order were right. */
+export const perceivedValues = (consensus: Consensus, market: Record<string, number>): Record<string, number> =>
+  valuesAtRanks(Object.fromEntries(Object.entries(consensus.byId).flatMap(([id, e]) => (e.rank == null ? [] : [[id, e.rank]]))), market)
 
 /**
  * What the room reads every player at: the consensus priced on the value curve, and the model's own value

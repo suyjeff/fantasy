@@ -111,7 +111,6 @@ let cancelFlush: (() => void) | null = null
 const TURN_MS = 8
 /** A payload this long (its response's length, from the fingerprint) is copied in a turn of its own. */
 const BIG = 150_000
-const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now())
 /** A write's payload size, as far as its fingerprint (`length:hash`, src/data/sleeper) says; unknown counts as small. */
 const sizeOf = (w: Write) => (w.hasData ? parseInt(w.meta.f ?? '', 10) || 0 : 0)
 
@@ -126,7 +125,7 @@ const flushWrites = async () => {
   if (!writes.size) return
   const db = await open()
   if (!db) return writes.clear()
-  const t0 = now()
+  const t0 = performance.now()
   try {
     const tx = db.transaction([DATA, META], 'readwrite')
     const data = tx.objectStore(DATA)
@@ -145,7 +144,7 @@ const flushWrites = async () => {
           if (has.result === undefined) data.put(w.keep, k)
         }
       }
-      if (big || now() - t0 >= TURN_MS) break
+      if (big || performance.now() - t0 >= TURN_MS) break
     }
   } catch {
     // Over quota or closed: the memory copy still serves this visit.
@@ -180,24 +179,6 @@ export const idbClear = async () => {
     const tx = db.transaction([DATA, META], 'readwrite')
     tx.objectStore(DATA).clear()
     tx.objectStore(META).clear()
-  } catch {
-    // ignore
-  }
-}
-
-/** Removes every entry whose key `drop` picks (an older version's keys), found by their metadata alone. */
-export const idbDrop = async (drop: (key: string) => boolean) => {
-  const keys = [...(await allMeta()).keys()].filter(drop)
-  if (!keys.length) return
-  const db = await open()
-  if (!db) return
-  try {
-    const tx = db.transaction([DATA, META], 'readwrite')
-    for (const k of keys) {
-      tx.objectStore(META).delete(k)
-      tx.objectStore(DATA).delete(k)
-      void metas?.then((m) => m.delete(k))
-    }
   } catch {
     // ignore
   }
