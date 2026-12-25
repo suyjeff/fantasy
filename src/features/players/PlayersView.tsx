@@ -32,7 +32,8 @@ import {
 import { AvailabilityChip } from '@/shared/ui/AvailabilityChip'
 import { availabilityText } from '@/shared/lib/labels'
 import { useAvailability } from '@/shared/hooks/useAvailability'
-import { filterPlayers, POS_FILTERS, type Availability, type OwnFilter, type PosFilter } from '@/engine/availability'
+import { PlayerSearch, PositionFilter, useStartable } from '@/shared/ui/PlayerFilter'
+import { filterPlayers, type Availability, type OwnFilter, type PosFilter } from '@/engine/availability'
 
 type Basis = 'ahead' | 'todate'
 const PAGE = 60
@@ -113,8 +114,7 @@ const PlayersView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysi
   const phone = usePhone()
   const xl = useXl()
   const { status } = useAvailability(data, analysis)
-  const positions = useMemo(() => [...new Set(analysis.slots.flatMap((s) => s.eligible))], [analysis.slots])
-  const flex = useMemo(() => analysis.slots.find((s) => s.name === 'FLEX')?.eligible ?? ['RB', 'WR', 'TE'], [analysis.slots])
+  const { positions, flex } = useStartable(analysis.slots)
 
   // Everyone at a position this league starts: every rostered player (injured ones included), every free agent with a
   // projection or a following, and anyone else a search names. Season to date lists those who have played.
@@ -146,32 +146,35 @@ const PlayersView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysi
   // On a phone the standing rides under the name, in words; wider screens give it a column of its own.
   const ownerText = (a: Availability) => <span className={OWNER_TONE[a.kind]}>{availabilityText(a, teamName)}</span>
   const owner = (id: string) => (phone ? ownerText(status(id)) : undefined)
-  const availCol: Column<string> = {
-    key: 'own',
-    label: 'Availability',
-    hideBelow: 'md',
-    title: 'Free agent, on waivers, your team, or the team that has him',
-    sort: (id) => {
-      const a = status(id)
-      return a.kind === 'fa' ? 3 : a.kind === 'waivers' ? 2 : a.kind === 'mine' ? 1 : 0
-    },
-    render: (id) => <AvailabilityChip a={status(id)} teamName={teamName} />,
-  }
-
-  const ahead: Column<string>[] = [
+  /** The columns both views start with; `rank` is the view's own place at his position. */
+  const lead = (rank: Record<string, number>): Column<string>[] => [
     {
       key: 'rk',
       label: 'Rk',
-      sort: (id) => -(marketRanks[id] ?? 999),
+      sort: (id) => -(rank[id] ?? 999),
       render: (id) => (
         <span className="font-mono text-11 text-ff-muted">
           {players[id].pos}
-          {marketRanks[id]}
+          {rank[id]}
         </span>
       ),
     },
     { key: 'p', label: 'Player', sticky: true, sort: (id) => players[id].name, render: (id) => <PlayerName player={players[id]} id={id} sub={owner(id)} /> },
-    availCol,
+    {
+      key: 'own',
+      label: 'Availability',
+      hideBelow: 'md',
+      title: 'Free agent, on waivers, your team, or the team that has him',
+      sort: (id) => {
+        const a = status(id)
+        return a.kind === 'fa' ? 3 : a.kind === 'waivers' ? 2 : a.kind === 'mine' ? 1 : 0
+      },
+      render: (id) => <AvailabilityChip a={status(id)} teamName={teamName} />,
+    },
+  ]
+
+  const ahead: Column<string>[] = [
+    ...lead(marketRanks),
     {
       key: 'hot',
       label: '',
@@ -282,19 +285,7 @@ const PlayersView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysi
   ]
 
   const todate: Column<string>[] = [
-    {
-      key: 'rk',
-      label: 'Rk',
-      sort: (id) => -(posRanks[id] ?? 999),
-      render: (id) => (
-        <span className="font-mono text-11 text-ff-muted">
-          {players[id].pos}
-          {posRanks[id]}
-        </span>
-      ),
-    },
-    { key: 'p', label: 'Player', sticky: true, sort: (id) => players[id].name, render: (id) => <PlayerName player={players[id]} id={id} sub={owner(id)} /> },
-    availCol,
+    ...lead(posRanks),
     { key: 'g', label: 'G', align: 'right', sort: (id) => values[id].games, render: (id) => values[id].games },
     { key: 'ppg', label: 'PPG', align: 'right', sort: (id) => values[id].ppg, render: (id) => <span className="text-ff-text">{fmt(values[id].ppg)}</span> },
     { key: 'range', label: 'Range', align: 'right', hideBelow: 'lg', title: 'Floor to ceiling: a bad week to a good week', render: (id) => `${fmt(values[id].floor)}–${fmt(values[id].ceiling)}` },
@@ -331,12 +322,7 @@ const PlayersView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysi
                 { key: 'todate', label: 'Season to date' },
               ]}
             />
-            <Segmented<PosFilter>
-              label="Position"
-              value={pos}
-              onChange={setPos}
-              options={POS_FILTERS.filter((p) => p === 'ALL' || (p === 'FLEX' ? flex.length > 1 : positions.includes(p))).map((p) => ({ key: p, label: p === 'ALL' ? 'All' : p }))}
-            />
+            <PositionFilter value={pos} onChange={setPos} positions={positions} flex={flex} />
             <Segmented<OwnFilter>
               label="Availability"
               value={own}
@@ -349,18 +335,7 @@ const PlayersView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysi
               ]}
             />
           </FadeStrip>
-          <input
-            type="search"
-            enterKeyHint="search"
-            autoCapitalize="none"
-            autoCorrect="off"
-            spellCheck={false}
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search name or team"
-            aria-label="Search players"
-            className="h-ctl-md min-w-40 md:max-w-[260px] md:flex-1 border border-ff-line bg-ff-panel px-2.5 text-13 text-ff-text outline-hidden placeholder:text-ff-muted focus-visible:border-ff-accent focus-visible:ring-1 focus-visible:ring-ff-accent"
-          />
+          <PlayerSearch value={query} onChange={setQuery} label="Search players" placeholder="Search name or team" className="min-w-40 md:max-w-[260px] md:flex-1" />
         </div>
         <YourReads players={players} />
         <Panel pad={false}>

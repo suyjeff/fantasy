@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react'
 import type { Analysis } from '@/engine/analysis'
-import { filterPlayers, POS_FILTERS, sortPlayers, type FaSort, type PosFilter } from '@/engine/availability'
+import { filterPlayers, sortPlayers, type FaSort, type PosFilter } from '@/engine/availability'
 import { suggestBid } from '@/engine/faab'
 import type { LeagueData } from '@/data/useLeagueData'
 import { AvailabilityChip } from '@/shared/ui/AvailabilityChip'
@@ -8,7 +8,8 @@ import { ContextNotes, contextReasons } from '@/shared/ui/ContextNotes'
 import { useFantasy } from '@/shared/store/fantasy'
 import PlayerName from '@/shared/ui/PlayerName'
 import { useAvailability } from '@/shared/hooks/useAvailability'
-import { Dropdown, FadeStrip, Num, Panel, Reasons, Segmented, Table, compact, fmt, pct, type Column, type Reason, type RowCap, type TableSort } from '@/shared/ds'
+import { PlayerSearch, PositionFilter, useStartable } from '@/shared/ui/PlayerFilter'
+import { Dropdown, FadeStrip, Num, Panel, Reasons, Table, compact, fmt, pct, useRowCap, type Column, type Reason, type TableSort } from '@/shared/ds'
 
 const PAGE = 50
 /** The sorts with a best-first order of their own (src/engine/availability sortPlayers); the rest are the table's. */
@@ -40,22 +41,15 @@ const FreeAgentBrowser = ({
   // One sort for the Sort menu and the table's headers: either sets it, and both show it.
   const [sort, setSort] = useState<TableSort>({ key: 'value', desc: true })
   const [query, setQuery] = useState('')
-  const [limit, setLimit] = useState(PAGE)
-  // A new filter starts the list over at the first page (set during render, so the old length never paints).
-  const filterKey = `${pos}|${sort.key}|${sort.desc}|${query}`
-  const [lastKey, setLastKey] = useState(filterKey)
-  if (lastKey !== filterKey) {
-    setLastKey(filterKey)
-    setLimit(PAGE)
-  }
+  // A new filter or sort starts the list over at the first page.
+  const cap = useRowCap(PAGE, `${pos}|${sort.key}|${sort.desc}|${query}`)
 
-  const flex = useMemo(() => analysis.slots.find((s) => s.name === 'FLEX')?.eligible ?? ['RB', 'WR', 'TE'], [analysis.slots])
+  const { positions, flex } = useStartable(analysis.slots)
   const week = data.horizon[0]?.week ?? null
   const metrics = useMemo(
     () => ({ week: data.horizon[0]?.pts ?? {}, value: analysis.market, trend: trending, gain: gains }),
     [data.horizon, analysis.market, trending, gains],
   )
-  const positions = useMemo(() => [...new Set(analysis.slots.flatMap((s) => s.eligible))], [analysis.slots])
   // Everyone you could add at a position this league starts, once; the filters below run on this smaller list.
   const available = useMemo(() => filterPlayers({ players, pos: 'ALL', own: 'available', query: '', positions, status }), [players, positions, status])
   // Players with no projection and no buzz are hundreds of practice-squad names: kept out of the list, found by search.
@@ -67,7 +61,6 @@ const FreeAgentBrowser = ({
     // that order among equals.
     return sortPlayers(ids, FA_SORTS.includes(sort.key as FaSort) ? (sort.key as FaSort) : 'value', metrics, players)
   }, [available, players, pos, query, flex, relevant, status, sort.key, metrics])
-  const cap: RowCap = { limit, step: PAGE, more: () => setLimit((l) => l + PAGE) }
 
   const me = analysis.myRosterId
   const faab = models.faab
@@ -172,7 +165,7 @@ const FreeAgentBrowser = ({
       {/* Position first (the filter people reach for), then the sort and the search, which share a row at every width. */}
       <div className="flex flex-col gap-2 lg:flex-row lg:items-center">
         <FadeStrip className="no-scrollbar ff-bleed ff-gutter flex overflow-x-auto md:mx-0! md:px-0!">
-          <Segmented<PosFilter> label="Position" value={pos} onChange={setPos} options={POS_FILTERS.filter((p) => p === 'ALL' || (p === 'FLEX' ? flex.length > 1 : positions.includes(p))).map((p) => ({ key: p, label: p === 'ALL' ? 'All' : p }))} />
+          <PositionFilter value={pos} onChange={setPos} positions={positions} flex={flex} />
         </FadeStrip>
         <div className="grid grid-cols-[minmax(0,auto)_minmax(0,1fr)] gap-2 lg:flex lg:flex-1 lg:items-center">
         <Dropdown
@@ -198,25 +191,14 @@ const FreeAgentBrowser = ({
           }))}
           className="lg:w-[200px]"
         />
-        <input
-          type="search"
-          enterKeyHint="search"
-          autoCapitalize="none"
-          autoCorrect="off"
-          spellCheck={false}
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Name or team"
-          aria-label="Search available players by name or team"
-          className="h-ctl-md min-w-0 border border-ff-line bg-ff-panel px-2.5 text-13 text-ff-text outline-hidden placeholder:text-ff-muted focus-visible:border-ff-accent focus-visible:ring-1 focus-visible:ring-ff-accent lg:w-[260px]"
-        />
+        <PlayerSearch value={query} onChange={setQuery} label="Search available players by name or team" placeholder="Name or team" className="min-w-0 lg:w-[260px]" />
         </div>
       </div>
       <Panel
         title={pos === 'ALL' ? 'Available players' : pos === 'FLEX' ? `Available ${flex.join('/')}` : `Available ${pos}s`}
         actions={
           <span aria-live="polite">
-            {rows.length > limit ? `${limit} of ${rows.length}` : `${rows.length} ${rows.length === 1 ? 'player' : 'players'}`}
+            {rows.length > cap.limit ? `${cap.limit} of ${rows.length}` : `${rows.length} ${rows.length === 1 ? 'player' : 'players'}`}
           </span>
         }
         pad={false}
