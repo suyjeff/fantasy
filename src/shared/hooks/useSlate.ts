@@ -3,7 +3,8 @@ import type { Analysis } from '@/engine/analysis'
 import { stakesOf, stakesRuns, type Forecast, type Stakes } from '@/engine/forecast'
 import { seasonRead } from '@/engine/seasonRead'
 import { runSim } from '@/engine/simRunner'
-import { buildSlate, positionCV, type Slate } from '@/engine/slate'
+import { leagueSlate, weekProj, type Slate } from '@/engine/slate'
+import type { Models } from '@/engine/models'
 import type { LeagueData } from '@/data/useLeagueData'
 import { modelKey } from '@/data/leagueMerge'
 import { impliedTotals, type TeamTotal } from '@/engine/waivers'
@@ -51,6 +52,9 @@ const stakesFor = (f: Forecast) => {
   return run
 }
 
+/** The slate as the page last read it, live scores included; the week as loaded where no page has. */
+export const slateNow = (data: LeagueData, analysis: Analysis, models: Models) => built.get(modelKey(data))?.slate ?? leagueSlate(data, analysis, models)
+
 /**
  * This week's slate for the league (src/engine/slate), with what a win is worth simulated in the background. Of the analysis
  * it reads only the teams and each team's lineup (`needs`), which the power weights do not touch: the core analysis or
@@ -62,11 +66,7 @@ export const useSlate = (data: LeagueData, analysis: Pick<Analysis, 'teams' | 'n
   const live = data.state.season_type === 'regular' && data.league.season === data.state.season
   const week = data.state.week
 
-  // This week's projections: Sleeper's, in league scoring (the model's horizon only if Sleeper has none for the week).
-  const proj = useMemo(() => {
-    if (data.projections && data.projectionWeek === week) return data.projections
-    return data.projectionsByWeek[week] ?? data.horizon.find((h) => h.week === week)?.pts ?? {}
-  }, [data.projections, data.projectionWeek, data.projectionsByWeek, data.horizon, week])
+  const proj = useMemo(() => weekProj(data), [data.projections, data.projectionWeek, data.projectionsByWeek, data.horizon, week])
   const lines = useStatLines(data.league.season, live ? [week] : [])
   const statLines = lines[week] ?? null
   // The week as it is being played. The page's copy of the matchups and schedule is read again on the live poll, with
@@ -136,19 +136,10 @@ export const useSlate = (data: LeagueData, analysis: Pick<Analysis, 'teams' | 'n
     const deps = [teams, needs, models, stakes, statLines, proj, clock.sig, cal, points.at, snap?.games?.at, actuals?.at, hour, week, weekMatchups, games, data.schedule, data.market, data.weekPoints, data.valueWeeks, data.horizon]
     const hit = built.get(modelKey(data))
     if (hit && sameDeps(hit.deps, deps)) return hit
-    const lineups: Record<number, string[]> = {}
-    if (data.horizon[0]?.week === week)
-      for (const t of teams) lineups[t.rosterId] = (needs[t.rosterId]?.slots.map((s) => s.starter).filter(Boolean) as string[]) ?? []
     const totals = impliedTotals({ week, schedule: data.schedule, statLines, market: data.market, players })
-    const slate = buildSlate({
-      week,
+    const slate = leagueSlate(data, analysis, models, {
       games,
-      players,
       matchups: points.matchups,
-      lineups,
-      proj,
-      cv: positionCV(data.weekPoints, data.valueWeeks, players),
-      sigma: models.forecast?.sigma ?? models.forecastInput.sigmaFallback,
       totals,
       stakes,
       elapsed: clock.elapsed,

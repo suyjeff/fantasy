@@ -11,7 +11,7 @@ import { myPlayoffs, playoffView } from '@/engine/playoffMode'
 import { drawSteps, newBank, reachSteps } from '@/engine/seasonBank'
 import { scoutTeam } from '@/engine/scout'
 import { searchTrades, tradeBase, waiverTargets } from '@/engine/search'
-import { buildSlate, positionCV } from '@/engine/slate'
+import { leagueSlate, positionCV } from '@/engine/slate'
 import { applyTrade, drain, scoreTrades, type TradeIdea } from '@/engine/trades'
 import { impliedTotals, planWaivers, pointsAllowed, positionSpread, streamReasons, streamRows, WEEKLY_STREAM } from '@/engine/waivers'
 import { DEFAULT_POWER_WEIGHTS } from '@/engine/power'
@@ -127,8 +127,7 @@ export const sections = (loaded: LeagueData, live: Adjustments, now: number): Re
   const proj = data.projections ?? data.horizon.find((h) => h.week === week)?.pts ?? {}
   const cv = positionCV(data.weekPoints, data.valueWeeks, players)
   const sigma = f?.sigma ?? models.forecastInput.sigmaFallback
-  const lineups = Object.fromEntries(ids.map((r) => [r, (analysis.needs[r]?.slots.map((s) => s.starter).filter(Boolean) as string[]) ?? []]))
-  const slate = buildSlate({ week, games: data.schedule?.games ?? [], players, matchups: data.matchupsByWeek[week] ?? [], lineups, proj, cv, sigma, totals, stakes, now })
+  const slate = leagueSlate(data, analysis, models, { totals, stakes, now })
   out.slate = slate
   const cvOf = playerCV(analysis.values, players, cv)
   out.oneGame = slate.matchups.flatMap((m) => [slate.managers[m.a.rosterId], slate.managers[m.b.rosterId]]).map((m) => {

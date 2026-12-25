@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react'
 import PlayoffOddsLink from '@/shared/ui/PlayoffOddsLink'
 import { PlayoffStat } from '@/shared/ui/playoffs/Status'
+import { useMatchups, winText } from '@/shared/ui/matchup'
 import { usePlayoffs } from '@/shared/hooks/usePlayoffs'
 import { useFantasy } from '@/shared/store/fantasy'
 import { MoveList, useMoves } from '@/shared/ui/Moves'
@@ -8,7 +9,7 @@ import TeamName, { TopMark } from '@/shared/ui/TeamName'
 import FreeAgentPick from '@/shared/ui/FreeAgentPick'
 import SheetRoster from './SheetRoster'
 import { ResultsChart } from '@/shared/ui/charts'
-import { Callout, SheetBody, SheetContent, SheetFooter, SheetHeader, SheetSection, useSheet, ArrowIcon, Avatar, Button, Stat, fmt, odds, simOdds, recordText } from '@/shared/ds'
+import { Callout, SheetBody, SheetContent, SheetFooter, SheetHeader, SheetSection, useSheet, ArrowIcon, Avatar, Button, Stat, fmt, simOdds, recordText } from '@/shared/ds'
 import { scoutPlayers, useScout } from '@/shared/ui/ScoutReport'
 import { possessive } from '@/shared/lib/names'
 import { MineTag } from '@/shared/ui/AvailabilityChip'
@@ -27,6 +28,7 @@ const TeamSheet = ({ rosterId }: { rosterId: number }) => {
   const need = analysis.needs[rosterId]
   const sim = models.forecast?.sim[rosterId]
   const po = usePlayoffs()
+  const { read, week } = useMatchups()
   const mine = rosterId === analysis.myRosterId
   const scout = useScout(rosterId)
   const aboutPlayers = useMemo(() => scoutPlayers(scout), [scout])
@@ -37,7 +39,9 @@ const TeamSheet = ({ rosterId }: { rosterId: number }) => {
   const game = models.forecast?.nextWeek.find((g) => g.a === rosterId || g.b === rosterId)
   if (!team || !season) return null
   const opp = game ? (game.a === rosterId ? game.b : game.a) : null
-  const p = game ? (game.a === rosterId ? game.pA : 1 - game.pA) : null
+  // Matchups' own odds when it covers this week.
+  const now = game && opp != null && week === game.week ? read(rosterId, opp) : null
+  const p = now ? now.p : game ? (game.a === rosterId ? game.pA : 1 - game.pA) : null
   const recent = season.weeks.slice(-8)
   const open = () => {
     onClose()
@@ -94,14 +98,14 @@ const TeamSheet = ({ rosterId }: { rosterId: number }) => {
               </Callout>
             )}
 
-            {game && opp != null && p != null && (
-              <SheetSection title={`Week ${game.week}`} aside="projected">
+            {game && opp != null && (
+              <SheetSection title={`Week ${game.week}`} aside={now?.started ? undefined : 'projected'}>
                 <div className="flex items-center gap-2 text-13">
                   <span className="text-ff-muted">vs</span>
                   <span className="flex min-w-0 flex-1">
                     <TeamName id={opp} size={18} />
                   </span>
-                  <span className="num text-ff-text">{odds(p)}</span>
+                  <span className="num text-ff-text">{winText({ started: !!now?.started }, p)}</span>
                   <span className="text-11.5 text-ff-muted">to win</span>
                 </div>
               </SheetSection>

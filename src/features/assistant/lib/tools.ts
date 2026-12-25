@@ -22,6 +22,8 @@ import { packageGives } from '@/engine/tradeFor'
 import { mostWords, planWaivers } from '@/engine/waivers'
 import { searchTrades, tradeBase, waiverTargets } from '@/engine/search'
 import { gameFrom, ifPlays } from '@/features/startsit/lib/startSit'
+import { slateOdds } from '@/engine/slate'
+import { slateNow } from '@/shared/hooks/useSlate'
 import { nameOf, teamName, type AsgmLeague } from './league'
 import {
   allowedFor,
@@ -1166,7 +1168,7 @@ const oddsTool: ToolDef = {
     }
     if (stakes && next) {
       const opp = next.a === rid ? next.b : next.a
-      const pWin = next.a === rid ? next.pA : 1 - next.pA
+      const pWin = weekOdds(lg, rid, opp, next.week) ?? (next.a === rid ? next.pA : 1 - next.pA)
       out.push(`This week (${next.week}) vs ${teamName(lg, opp)}: ${odds(pWin)} to win. Win → playoffs ${simOdds(stakes.win, 'playoffs')}, title ${simOdds(stakes.win, 'title')}; loss → playoffs ${simOdds(stakes.loss, 'playoffs')}, title ${simOdds(stakes.loss, 'title')}.`)
     }
     const rows = scen
@@ -1180,6 +1182,9 @@ const oddsTool: ToolDef = {
     }
   },
 }
+
+/** Win odds as the Matchups page shows them, this week only (its lineups as set, points banked). */
+export const weekOdds = (lg: AsgmLeague, rid: number, opp: number, week: number) => (week === lg.data.state.week ? slateOdds(slateNow(lg.data, lg.analysis, lg.models), rid, opp) : null)
 
 /** A team's fantasy game in a week: the opponent, both best lineups, and the win chance the app shows. Throws a ToolError when there is none. */
 export const matchupOf = (lg: AsgmLeague, rid: number, week: number) => {
@@ -1197,8 +1202,9 @@ export const matchupOf = (lg: AsgmLeague, rid: number, week: number) => {
   if (!(A.total > 0) && !(B.total > 0)) fail(`no projections for week ${week} yet`)
   const f = lg.models.forecast
   const nw = f?.nextWeek.find((g) => g.week === week && (g.a === rid || g.b === rid))
-  const pWin = nw ? (nw.a === rid ? nw.pA : 1 - nw.pA) : f ? phi((f.mean(rid, week) - f.mean(opp, week)) / (f.sigma * Math.SQRT2)) : phi((A.total - B.total) / Math.max(1, Math.sqrt(A.sd ** 2 + B.sd ** 2)))
-  return { opp, A, B, pWin, model: !!(nw || f) }
+  const set = weekOdds(lg, rid, opp, week)
+  const pWin = set ?? (nw ? (nw.a === rid ? nw.pA : 1 - nw.pA) : f ? phi((f.mean(rid, week) - f.mean(opp, week)) / (f.sigma * Math.SQRT2)) : phi((A.total - B.total) / Math.max(1, Math.sqrt(A.sd ** 2 + B.sd ** 2))))
+  return { opp, A, B, pWin, from: set != null ? 'lineups as set' : nw || f ? 'season model' : null }
 }
 
 const matchupTool: ToolDef = {
@@ -1210,10 +1216,10 @@ const matchupTool: ToolDef = {
     const rid = must(resolveTeam(lg, a.team))
     const week = weekArg(lg, a.week)
     const m = matchupOf(lg, rid, week)
-    const { opp, A, B, pWin, model } = m
+    const { opp, A, B, pWin, from } = m
     const pts = weekPts(lg, week)
     const out: string[] = []
-    out.push(`Week ${week}: ${teamName(lg, rid)} ${r1(A.total)} vs ${teamName(lg, opp)} ${r1(B.total)} (best lineups, Sleeper projections). ${teamName(lg, rid)} wins ${odds(pWin)}${model ? ' (season model, incl. lineup habits)' : ''}.`)
+    out.push(`Week ${week}: ${teamName(lg, rid)} ${r1(A.total)} vs ${teamName(lg, opp)} ${r1(B.total)} (best lineups, Sleeper projections). ${teamName(lg, rid)} wins ${odds(pWin)}${from ? ` (${from})` : ''}.`)
     for (const s of [A, B]) {
       out.push(`${teamName(lg, s.r)} starters:`)
       for (const id of s.ids) out.push(`- ${playerWeekLine(lg, id, week)}`)

@@ -20,10 +20,13 @@
 // did shows as the change it made to his manager's win odds against his
 // projection.
 
+import type { Analysis } from './analysis'
 import type { ScheduleGame } from './context'
 import { phi, type Stakes } from './forecast'
 import { gameIsFinal, gameIsLive, type FeedReading, type FeedState } from './gameTime'
+import type { Models } from './models'
 import type { PlayerMap, SleeperMatchup } from '@/data/types'
+import type { LeagueData } from '@/data/useLeagueData'
 import type { TeamTotal } from './waivers'
 import type { WeekPoints } from './war'
 
@@ -364,4 +367,38 @@ export const buildSlate = (input: SlateInput): Slate => {
   const teamState: Slate['teamState'] = {}
   for (const g of outGames) teamState[g.home] = teamState[g.away] = g.final ? 'final' : g.live ? 'live' : 'pre'
   return { week: input.week, games: outGames, matchups, managers, byId, teamState }
+}
+
+/** This week's projections: Sleeper's, in league scoring (the model's horizon only if Sleeper has none for the week). */
+export const weekProj = (data: LeagueData): Record<string, number> => {
+  const week = data.state.week
+  if (data.projections && data.projectionWeek === week) return data.projections
+  return data.projectionsByWeek[week] ?? data.horizon.find((h) => h.week === week)?.pts ?? {}
+}
+
+/** The league's current week as its data has it; `live` is what is known since. */
+export const leagueSlate = (data: LeagueData, { teams, needs }: Pick<Analysis, 'teams' | 'needs'>, models: Models, live: Partial<SlateInput> = {}): Slate => {
+  const week = data.state.week
+  const lineups: Record<number, string[]> = {}
+  if (data.horizon[0]?.week === week)
+    for (const t of teams) lineups[t.rosterId] = (needs[t.rosterId]?.slots.map((s) => s.starter).filter(Boolean) as string[]) ?? []
+  return buildSlate({
+    week,
+    games: data.schedule?.games ?? [],
+    players: data.players,
+    matchups: data.matchupsByWeek[week] ?? [],
+    lineups,
+    proj: weekProj(data),
+    cv: positionCV(data.weekPoints, data.valueWeeks, data.players),
+    sigma: models.forecast?.sigma ?? models.forecastInput.sigmaFallback,
+    totals: {},
+    stakes: null,
+    ...live,
+  })
+}
+
+/** A team's odds against an opponent on the slate; null when it has no such game or can't say. */
+export const slateOdds = (slate: Slate, me: number, opp: number) => {
+  const m = slate.managers[me]
+  return m?.opponent === opp ? m.win : null
 }
