@@ -7,7 +7,7 @@ import { cx, delay as d } from '@/shared/ds'
 
 
 /** One stroke that draws itself in. */
-const Ln = ({ p, at, tone = 'ink', w }: { p: string; at: number; tone?: 'ink' | 'hot' | 'cons' | 'gold' | 'mute'; w?: number }) => (
+const Ln = ({ p, at, tone = 'ink', w }: { p: string; at: number; tone?: 'ink' | 'hot' | 'cons' | 'mute'; w?: number }) => (
   <path d={p} pathLength={1} className={cx('draw', `ff-rv-${tone}`)} style={{ ...d(at), strokeWidth: w }} />
 )
 

@@ -21,7 +21,6 @@
   --ff-accent: 28 104 204;
   --ff-accent-deep: 22 85 171;
   --ff-on-accent: 255 255 255;
-  --ff-accent2: 214 228 246;
   --ff-pos: 10 122 58;
   --ff-neg: 200 46 46;
   --ff-warn: 150 96 0;
@@ -231,19 +230,14 @@ html:has(body .ff) body {
    html is the one that matters: a hidden/clip overflow there propagates to the viewport. body gets clip only (never
    hidden, which would make it a scroll container and break the sticky page headers). */
 html.ff-page {
-  overflow-x: hidden;
   overflow-x: clip;
   overscroll-behavior-x: none;
   max-width: 100%;
 }
 html.ff-page body {
+  overflow-x: clip;
   overscroll-behavior-x: none;
   max-width: 100%;
-}
-@supports (overflow: clip) {
-  html.ff-page body {
-    overflow-x: clip;
-  }
 }
 /* While a sheet freezes the page under Safari's toolbar, the frozen app root clips itself, so the page-level clip is
    dropped: an html/body overflow clip on a page that isn't scrolling makes Safari paint a solid band under its toolbar
@@ -303,7 +297,6 @@ html.ff-page[data-ff-frozen] body {
     --ff-accent: 82 152 240;
     --ff-accent-deep: 42 100 196;
     --ff-on-accent: 255 255 255;
-    --ff-accent2: 29 41 60;
     --ff-pos: 46 196 112;
     --ff-neg: 244 102 102;
     --ff-warn: 232 172 60;
@@ -924,16 +917,6 @@ html.ff-page[data-ff-frozen] body {
   }
 }
 
-/* iOS zooms into any text field under 16px on focus. On touch devices, of any
-   width, fields get 16px; the layout is built to take it. */
-@media (pointer: coarse) {
-  .ff input:not([type='range']):not([type='checkbox']),
-  .ff select,
-  .ff textarea {
-    font-size: 16px;
-  }
-}
-
 /*
  * The Aqua button: Mac OS X's default push button, kept for the one action a
  * view exists for. A gel capsule: a white gloss over the top half, a caustic
@@ -979,17 +962,6 @@ html.ff-page[data-ff-frozen] body {
     filter var(--ff-dur-quick) ease,
     scale var(--ff-dur-reveal) var(--ff-ease-out);
 }
-/* The glow: a wash of light from below the label. Aqua holds still; an idle button has nothing to announce. */
-.ff .ff-aqua::after {
-  content: '';
-  position: absolute;
-  z-index: -1;
-  inset: 0;
-  border-radius: 999px;
-  background: radial-gradient(ellipse at 50% 100%, rgb(255 255 255 / 0.28), rgb(255 255 255 / 0) 70%);
-  opacity: 0;
-  pointer-events: none;
-}
 /* The gloss: a capsule of light over the top half, inset from the rim. */
 .ff .ff-aqua::before {
   content: '';
@@ -1018,9 +990,6 @@ html.ff-page[data-ff-frozen] body {
     scale: 0.97;
     transition-duration: var(--ff-dur-press);
   }
-}
-.ff .ff-aqua:active::after {
-  animation: none;
 }
 .ff .ff-aqua:focus-visible {
   outline: 2px solid rgb(var(--ff-accent) / 0.6);
@@ -1082,15 +1051,6 @@ html.ff-page[data-ff-frozen] body {
   left: 7px;
   right: 7px;
   top: 1px;
-}
-/* Ask GM beside a full-size button (a footer's or a card's actions): as tall as its row, with padding to suit. */
-html .ff .ff-aqua.ff-aqua-ask.ff-aqua-ask-fill,
-html[data-ff-density] .ff .ff-aqua.ff-aqua-ask.ff-aqua-ask-fill {
-  height: auto;
-  align-self: stretch;
-  padding: 0 14px;
-  gap: 6px;
-  font-size: 12.5px;
 }
 /* A disabled Aqua (Ask GM while the GM can't answer) loses its colour and its press. */
 .ff .ff-aqua:disabled {
@@ -1331,11 +1291,6 @@ html[data-ff-density="comfortable"] .ff .ff-aqua.ff-aqua-ask { height: 26px; }
   html[data-ff-density] .ff .ff-aqua.ff-aqua-ask {
     height: 28px;
     padding: 0 12px;
-  }
-  html .ff .ff-aqua.ff-aqua-ask.ff-aqua-ask-fill,
-  html[data-ff-density] .ff .ff-aqua.ff-aqua-ask.ff-aqua-ask-fill {
-    height: auto;
-    padding: 0 16px;
   }
 }
 /* Panel and cell padding. */
@@ -1730,15 +1685,6 @@ html[data-ff-density="comfortable"] .ff .gap-3:not([class*=":gap-"]) { gap: 16px
     transform var(--ff-dur-travel) var(--ff-ease-in-out),
     opacity var(--ff-dur-travel) var(--ff-ease-out);
 }
-/* A row that just swapped flashes the way it went. */
-.ff .ff-rv-slot[data-dir='up'] .ff-rv-row {
-  box-shadow: inset 2px 0 0 rgb(var(--ff-pos));
-  background-color: rgb(var(--ff-pos) / 0.07);
-}
-.ff .ff-rv-slot[data-dir='down'] .ff-rv-row {
-  box-shadow: inset 2px 0 0 rgb(var(--ff-neg) / 0.8);
-  background-color: rgb(var(--ff-neg) / 0.05);
-}
 .ff .ff-rv-row {
   transition:
     background-color var(--ff-dur-quick) ease,
@@ -2017,7 +1963,7 @@ html[data-ff-density="comfortable"] .ff .gap-3:not([class*=":gap-"]) { gap: 16px
 
 /* Line art: ink, accent, construction and gold strokes; square nodes. The tone classes are built from a name
    (src/shared/ui/RevealArt, `ff-rv-${tone}`), so no search for the literal class finds them: keep these. */
-.ff .ff-rv-art :is(.ff-rv-ink, .ff-rv-hot, .ff-rv-cons, .ff-rv-gold) {
+.ff .ff-rv-art :is(.ff-rv-ink, .ff-rv-hot, .ff-rv-cons) {
   fill: none;
   stroke-width: 1.25;
   stroke-linecap: round;
@@ -2032,9 +1978,6 @@ html[data-ff-density="comfortable"] .ff .gap-3:not([class*=":gap-"]) { gap: 16px
 .ff .ff-rv-art .ff-rv-cons {
   stroke: rgb(var(--ff-line2));
   stroke-width: 1;
-}
-.ff .ff-rv-art .ff-rv-gold {
-  stroke: rgb(var(--ff-gold));
 }
 .ff .ff-rv-art .ff-rv-mute {
   fill: none;
