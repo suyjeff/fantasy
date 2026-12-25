@@ -20,9 +20,12 @@ export const useTheme = (id: string | null | undefined, scheme: Scheme, ready = 
   const mode = resolveMode(theme, scheme, systemDark)
   useEffect(() => {
     if (!ready) return
-    const vars = themeVars(theme, mode)
-    const css = `html .ff{${Object.entries(vars)
-      .map(([k, v]) => (k === 'colorScheme' ? `color-scheme:${v}` : `${k}:${v}`))
+    const { colorScheme, ...vars } = themeVars(theme, mode)
+    // The build writes light-dark() for older browsers as two switches it sets only beside the stylesheet's own
+    // color-scheme (`initial` on, empty off), so they are set with this one too.
+    const switches = { '--lightningcss-light': mode === 'light' ? 'initial' : ' ', '--lightningcss-dark': mode === 'dark' ? 'initial' : ' ' }
+    const css = `html .ff{${Object.entries({ 'color-scheme': colorScheme, ...switches, ...vars })
+      .map(([k, v]) => `${k}:${v}`)
       .join(';')}}`
     let el = document.getElementById('ff-theme') as HTMLStyleElement | null
     const swap = !!el && el.textContent !== css
