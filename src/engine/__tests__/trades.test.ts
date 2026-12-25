@@ -10,6 +10,7 @@ import {
   makeHorizonEval,
   makeLineupEval,
   marketValues,
+  packageGives,
   projectedReplacement,
   rosterCapacity,
   scoreTrade,
@@ -459,6 +460,14 @@ describe('findTrades', () => {
     expect(seen).not.toBeNull()
     expect(seen!.combinations).toBeGreaterThan(0)
     expect(seen!.scored).toBeGreaterThan(0)
+  })
+})
+
+describe('packageGives', () => {
+  it('sends your most valuable tradeable players, alone and in pairs', () => {
+    const players = Object.fromEntries(['a', 'b', 'c', 'k', 'T'].map((id) => [id, P(id, id === 'k' ? 'K' : 'WR')]))
+    const price = (id: string) => ({ a: 3, b: 9, c: 5, k: 20, T: 30 })[id] ?? 0
+    expect(packageGives(['a', 'b', 'c', 'k', 'T'], 'T', price, players)).toEqual([['b'], ['c'], ['a'], ['b', 'c'], ['b', 'a'], ['c', 'a']])
   })
 })
 

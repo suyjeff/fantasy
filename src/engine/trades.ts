@@ -1008,6 +1008,18 @@ export const scoreTrades = (input: Omit<Parameters<typeof scoreTrade>[0], 'give'
   return out
 }
 
+/** How many of your players, most valuable first, packages for a target are built from. */
+const PACKAGE_POOL = 10
+
+/** What you could send for one player: each of your most valuable tradeable players alone, then every pair of them. */
+export const packageGives = (mine: string[], target: string, price: (id: string) => number, players: PlayerMap): string[][] => {
+  const top = mine
+    .filter((id) => id !== target && !UNTRADED_POSITIONS.has(players[id]?.pos ?? ''))
+    .sort((a, b) => price(b) - price(a))
+    .slice(0, PACKAGE_POOL)
+  return [...top.map((x) => [x]), ...top.flatMap((x, i) => top.slice(i + 1).map((y) => [x, y]))]
+}
+
 // ---------- Who is worth chasing ----------
 
 export type TradeTarget = {

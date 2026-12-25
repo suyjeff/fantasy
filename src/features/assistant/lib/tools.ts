@@ -17,8 +17,7 @@ import { runSim } from '@/engine/simRunner'
 import { describeStanding } from '@/engine/currency'
 import { spanText } from '@/engine/context'
 import { pairSwaps } from '@/engine/swaps'
-import { applyTrade, findTrades, scoreTrade, scoreTrades, DEFAULT_TRADE_CONFIG, SUGGESTED_TRADE_CONFIG, type TradeIdea } from '@/engine/trades'
-import { packageGives } from '@/engine/tradeFor'
+import { applyTrade, findTrades, ideaKey, packageGives, scoreTrade, scoreTrades, DEFAULT_TRADE_CONFIG, SUGGESTED_TRADE_CONFIG, type TradeIdea } from '@/engine/trades'
 import { mostWords, planWaivers } from '@/engine/waivers'
 import { searchTrades, tradeBase, waiverTargets } from '@/engine/search'
 import { gameFrom, ifPlays } from '@/features/startsit/lib/startSit'
@@ -914,7 +913,6 @@ const findTradesTool: ToolDef = {
       const price = (id: string) => lg.analysis.tradeMarket[id] ?? 0
       const cands: TradeIdea[] = []
       if (target) {
-        // The same packages the player sheet's "Trade for him" offers (src/engine/tradeFor), priced on one scorer.
         const p = lg.analysis.rosteredBy[target]!
         const deals = packageGives(mine, target, price, lg.data.players).map((give) => ({ give, get: [target] }))
         cands.push(...scoreTrades({ ...tradeInput(lg, me), partner: { rosterId: p, players: lg.analysis.teamById[p]?.players ?? [] }, deals }))
@@ -928,8 +926,8 @@ const findTradesTool: ToolDef = {
           }
         }
       }
-      const known = new Set(ideas.map((i) => `${i.partnerId}|${[...i.give].sort()}|${[...i.get].sort()}`))
-      const extra = cands.filter((i) => i.myGain > -0.5 && !known.has(`${i.partnerId}|${[...i.give].sort()}|${[...i.get].sort()}`))
+      const known = new Set(ideas.map(ideaKey))
+      const extra = cands.filter((i) => i.myGain > -0.5 && !known.has(ideaKey(i)))
       built = extra.length > 0
       ideas = [...ideas, ...extra]
     }

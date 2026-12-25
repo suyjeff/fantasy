@@ -26,4 +26,19 @@ describe('the builder’s odds and the card’s', () => {
     expect(differing(models.perceived)).toEqual([])
     expect(differing(null)).toEqual([])
   })
+
+  it('agree once the FAAB a card assumed is in the deal, with no more asked for', () => {
+    const faab = models.faab
+    let paid = 0
+    for (const { me, idea } of suggested) {
+      const read = (i: Parameters<typeof acceptRead>[0]) => acceptRead(i, me, models.behavior, models.perceived, currency, faab, models.momentum)
+      const card = read(idea)
+      if (!card.faab) continue
+      paid++
+      const deal = { ...dealFromIdea(me, idea.partnerId, idea.give, idea.get), faab: [{ from: me, to: idea.partnerId, dollars: card.faab }] }
+      const built = acceptOf(readDeal(deal, { ...input, faab }), me, read).accept[idea.partnerId]
+      expect([built.index, built.faab]).toEqual([card.index, null])
+    }
+    expect(paid).toBeGreaterThan(0)
+  })
 })
