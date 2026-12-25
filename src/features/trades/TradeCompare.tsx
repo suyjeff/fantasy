@@ -57,7 +57,7 @@ type Col = {
   two: boolean
 }
 
-// Warn is a caution (a questionable player, a one-week fix); the odds take their band's own colour (OddsWord), as on the trade cards.
+// Warn is a caution (a questionable player); the odds take their band's own colour (OddsWord), as on the trade cards.
 type Tone = 'pos' | 'neg' | 'warn' | 'neutral'
 const toneOf = (v: number, edge = 0.25): Tone => (v > edge ? 'pos' : v < -edge ? 'neg' : 'neutral')
 const TEXT: Record<Tone, string> = {
@@ -600,12 +600,6 @@ const CompareView = ({ onSuggested }: { onSuggested: () => void }) => {
         title: formText(f),
       })
     }
-    if (mine.weeksBetter <= 1 && mine.perWeek.length > 2)
-      out.push({
-        text: `helps ${mine.weeksBetter} week${mine.weeksBetter === 1 ? '' : 's'}`,
-        tone: 'warn',
-        title: 'Better in one week at most: a bye fill, not an upgrade',
-      })
     if (mine.cuts.length)
       out.push({
         text: `you drop ${mine.cuts.map(surname).join(', ')}`,
@@ -762,7 +756,7 @@ const CompareView = ({ onSuggested }: { onSuggested: () => void }) => {
     },
   ]
 
-  const head = (col: Col, i: number) => {
+  const head = (col: Col) => {
     const many = col.partners.length > 1
     const moves = col.item.deal.moves
     const out = moves.filter((m) => m.from === me).length
@@ -785,7 +779,6 @@ const CompareView = ({ onSuggested }: { onSuggested: () => void }) => {
         <div className="flex min-w-0 flex-wrap items-center gap-1.5 font-mono text-10.5 text-ff-muted">
           <span>{many ? `${col.item.deal.teams.length}-team, ${moves.length} players` : `${out}-for-${back}`}</span>
           {col.out && <span className="border border-ff-warn/40 bg-ff-warn/10 px-1 leading-16 text-ff-warn">out of date</span>}
-          {best.lineup.includes(i) && best.odds.includes(i) && <span className="text-ff-pos">top pick</span>}
         </div>
       </div>
     )
@@ -928,10 +921,10 @@ const CompareView = ({ onSuggested }: { onSuggested: () => void }) => {
               <div ref={headCell} role="columnheader" className="sticky inset-s-0 z-2 flex items-end bg-ff-sunken px-2.5 py-2.5 md:px-3">
                 <span className="font-mono text-10 text-ff-muted">{n} of 4</span>
               </div>
-              {cols.map((col, i) => (
+              {cols.map((col) => (
                 <div key={`h-${col.item.id}`} role="columnheader" className="relative min-w-0 snap-start bg-ff-panel px-2 py-2.5 md:px-3">
                   <span aria-hidden className="absolute inset-x-0 top-0 h-0.5" style={{ background: ink(col.item.slot) }} />
-                  {head(col, i)}
+                  {head(col)}
                 </div>
               ))}
               {addCol && (

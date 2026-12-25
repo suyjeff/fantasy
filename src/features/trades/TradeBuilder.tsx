@@ -1253,20 +1253,12 @@ const TradeBuilder = ({
       {step === 'pick' ? (
         <Tray deal={deal} pricing={pricing} onReview={() => goStep('review')} />
       ) : (
-        <div className="flex h-[60px] shrink-0 items-center gap-2 border-t border-ff-line bg-ff-panel px-3">
+        <div className="flex h-[60px] shrink-0 items-center justify-between gap-2 border-t border-ff-line bg-ff-panel px-3">
           {/* Back to the first step, named as its tab is (the tray's "Review →" is the way forward). */}
           <button type="button" onClick={() => goStep('pick')} className="transition-colors flex h-ctl-lg items-center gap-1.5 border border-ff-line2 px-3.5 text-13 text-ff-text hover:bg-ff-raised">
             <ChevronIcon dir="left" size={11} /> Pick players
             <HapticSwitch />
           </button>
-          <span className={cx('min-w-0 flex-1 truncate text-end font-mono text-11 text-ff-muted', !!reviewAction && 'max-[359px]:hidden')}>
-            {pricing.odds != null && (
-              <>
-                <span className={cx(!!reviewAction && 'max-md:hidden')}>{oddsHead(many).toLowerCase()} </span>
-                <OddsWord index={idx(pricing.odds)} className="text-12.5 font-sans" />
-              </>
-            )}
-          </span>
           {reviewAction}
         </div>
       )}
