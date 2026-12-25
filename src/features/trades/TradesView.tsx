@@ -553,7 +553,7 @@ const TradesView = ({
                 {view === 'summary' ? (
                   <div aria-busy={found.pending || undefined} className={cx('border border-ff-line bg-ff-panel motion-safe:transition-opacity', found.pending && 'opacity-60')}>
                     <TradeRowHead />
-                    <ul className="divide-y divide-ff-line">
+                    <ul className="rule-y rule-ff-line">
                       {page.map(({ key, versions, tag }) => (
                         <TradeRow key={key} versions={versions} tag={tag} data={data} analysis={analysis} gradeMoved={movedOdds.get(versions[0].partnerId)} onBuild={openInBuilder} />
                       ))}

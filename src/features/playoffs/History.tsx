@@ -123,7 +123,7 @@ export const History = () => {
       {titles.length === 0 && s?.done ? (
         <p className="px-3 py-4 text-12.5 text-ff-muted">No champion yet. The first one is crowned after this season&apos;s final.</p>
       ) : (
-        <ol className="divide-y divide-ff-line/60">
+        <ol className="rule-y rule-ff-line/60">
           {titles.map((t) => {
             const team = t.champion.now != null ? analysis.teamById[t.champion.now] : null
             const n = counts.get(t.champion.owner) ?? 1

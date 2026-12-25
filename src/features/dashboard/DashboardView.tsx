@@ -96,7 +96,7 @@ const ChannelChip = ({ ch, onClick }: { ch: number; onClick: () => void }) => (
     onClick={onClick}
     title={ch ? `Linked on channel ${ch}. Click to change.` : 'Not linked. Click to link to a channel.'}
     aria-label={ch ? `Channel ${ch}` : 'Unlinked'}
-    className="ff-hit-spread ff-hit-wide flex h-full w-8 shrink-0 items-center justify-center border-e border-ff-line hover:bg-ff-raised"
+    className="ff-hit-spread flex h-full w-8 shrink-0 max-md:min-w-11 items-center justify-center border-e border-ff-line hover:bg-ff-raised"
   >
     <span className={cx('flex size-3 items-center justify-center font-mono text-8 leading-none', !ch && 'border border-ff-line2 text-ff-muted')} style={ch ? { background: `rgb(var(--ff-c${ch}))`, color: 'rgb(var(--ff-panel))' } : undefined}>
       {ch || ''}
@@ -810,7 +810,7 @@ const DashboardView = () => {
                       onClick={() => setMenu(menu === w.id ? null : w.id)}
                       aria-haspopup="menu"
                       aria-expanded={menu === w.id}
-                      className="ff-hit-spread ff-hit-wide flex h-full items-center px-2 text-ff-muted hover:bg-ff-raised hover:text-ff-text"
+                      className="ff-hit-spread flex h-full items-center px-2 max-md:min-w-11 max-md:justify-center text-ff-muted hover:bg-ff-raised hover:text-ff-text"
                       aria-label={`${meta.title}: size, channel and order`}
                       title="Size, channel and order"
                     >
@@ -834,7 +834,7 @@ const DashboardView = () => {
                     <button
                       onClick={() => remove(w)}
                       data-dash-remove={w.id}
-                      className="ff-hit-spread ff-hit-wide flex h-full items-center px-2 text-ff-muted hover:bg-ff-raised hover:text-ff-neg"
+                      className="ff-hit-spread flex h-full items-center px-2 max-md:min-w-11 max-md:justify-center text-ff-muted hover:bg-ff-raised hover:text-ff-neg"
                       aria-label={`Remove ${meta.title}`}
                       title="Remove"
                     >

@@ -109,7 +109,7 @@ export const OverviewTab = ({ open }: { open: (s: string) => void }) => {
       )}
 
       <Panel title="How far to trust it" pad={false}>
-        <ul className="divide-y divide-ff-line text-12.5 leading-snug text-ff-text2">
+        <ul className="rule-y rule-ff-line text-12.5 leading-snug text-ff-text2">
           {best && (
             <li className="flex items-baseline justify-between gap-3 px-3 py-2">
               <span>

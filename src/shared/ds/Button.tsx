@@ -52,9 +52,7 @@ export const Button = ({
     }
     className={cx(
       'transition-colors inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap disabled:opacity-50 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ff-accent/40',
-      // The shared height scale: dense on a wide screen, the touch target on a phone. Aqua's capsule sets its own height
-      // in CSS, so it takes the step with weight.
-      variant === 'aqua' || variant === 'aqua-soft' ? { sm: 'h-ctl-sm!', md: 'h-ctl-md!', lg: 'h-ctl-lg!' }[size] : CTL_H[size],
+      CTL_H[size],
       // A caller that sets its own type size (a form's one big button) owns it; two sizes would race on order.
       !/(^|\s)text-\d/.test(className ?? '') && (size === 'sm' ? 'text-11.5' : size === 'md' ? 'text-12.5' : 'text-13'),
       size === 'sm' ? 'px-2' : size === 'md' ? 'px-3' : 'px-3.5',

@@ -129,7 +129,6 @@ const TeamPage = ({ data, analysis, rosterId, page, onPage, onTeam }: Omit<Teams
         }
         actions={stacked ? undefined : switcher}
         tabs={
-          <>
             <Tabs<Inner>
               requested={page}
               value={tab}
@@ -142,7 +141,6 @@ const TeamPage = ({ data, analysis, rosterId, page, onPage, onTeam }: Omit<Teams
                 { key: 'slots', label: 'Lineup slots' },
               ]}
             />
-          </>
         }
       />
       <div className="ff-page-body ff-stack">

@@ -316,7 +316,7 @@ const WaiverMoves = ({
 
       {plan.upgrades.length > 0 && (
         <Panel title="Lineup upgrades" actions={<span>{span ?? 'rest of season'}</span>} pad={false}>
-          <ol className="divide-y divide-ff-line">
+          <ol className="rule-y rule-ff-line">
             {plan.upgrades.map((u, i) => {
               const bid = bidFor(u.id, u.gain, u.pos)
               const slot = u.slot && slotName(u.slot)
@@ -363,7 +363,7 @@ const WaiverMoves = ({
             </button>
           }
         >
-          <ol className="divide-y divide-ff-line">
+          <ol className="rule-y rule-ff-line">
             {plan.streams.map((s, i) => {
               const team = players[s.id]?.team ?? ''
               const opp = week != null ? (data.schedule?.opp[team]?.[week] ?? null) : null
@@ -414,14 +414,12 @@ const WaiverMoves = ({
               title={po ? 'Stash for later rounds' : 'Stash for later'}
               actions={
                 // Ranked on value with a nudge for Sleeper buzz, so the figure on each row is not the whole order.
-                <span>
-                  {faab ? 'bid the minimum' : 'bench bets'}
-                </span>
+                <span>{faab ? 'bid the minimum' : 'bench bets'}</span>
               }
               pad={false}
             >
               <PickHead figure="value/wk" />
-              <ol className="divide-y divide-ff-line">
+              <ol className="rule-y rule-ff-line">
                 {plan.stashes.map((s) => {
                   const ctx = contextReasons(data.context[s.id], players)[0]
                   const why =
@@ -438,7 +436,7 @@ const WaiverMoves = ({
           {plan.handcuffs.length > 0 && (
             <Panel title="Handcuffs" actions={<span>for the backs you start</span>} pad={false}>
               <PickHead figure="proj/wk" />
-              <ol className="divide-y divide-ff-line">
+              <ol className="rule-y rule-ff-line">
                 {plan.handcuffs.map((h) => (
                   <PickRow
                     key={h.id}
@@ -464,12 +462,10 @@ const WaiverMoves = ({
         </div>
       )}
 
-      <div className="flex flex-col items-stretch sm:flex-row">
-        <Button size="lg" onClick={onBrowse} className="shrink-0">
+      <Button size="lg" onClick={onBrowse} className="sm:self-start">
           Browse free agents
           <ChevronIcon dir="right" className="ms-1" />
         </Button>
-      </div>
 
       {lowValue && (
         <Callout kind="insight">

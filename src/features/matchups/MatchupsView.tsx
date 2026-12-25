@@ -168,7 +168,7 @@ const MatchupsView = () => {
       }
     >
       {view === 'list' ? (
-        <ul className="divide-y divide-ff-line/60">
+        <ul className="rule-y rule-ff-line/60">
           {listed.map((m) => (
             <Row key={`${m.a.rosterId}-${m.b.rosterId}`} m={m} mine={m === mine} surname={surname} open={() => open(m)} />
           ))}

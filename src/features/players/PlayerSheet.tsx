@@ -169,7 +169,6 @@ const PlayerSheet = ({ id }: { id: string }) => {
 
   return (
     <SheetContent>
-        <>
           <SheetHeader
             lead={<PlayerAvatar id={id} player={p} fill />}
             eyebrow={
@@ -293,13 +292,12 @@ const PlayerSheet = ({ id }: { id: string }) => {
           </SheetBody>
           {tradable && (
             <SheetFooter className="flex items-center justify-end gap-3">
-              <button type="button" onClick={tradeFor} {...aquaSound} className="ff-aqua ff-aqua-fab h-ctl-lg! max-md:w-full md:text-13!">
+          <button type="button" onClick={tradeFor} {...aquaSound} className="ff-aqua ff-aqua-fab h-ctl-lg max-md:w-full md:text-13!">
                 <TradeIcon size={14} />
                 {tradeForLabel(p.pos)}
               </button>
             </SheetFooter>
           )}
-        </>
     </SheetContent>
   )
 }

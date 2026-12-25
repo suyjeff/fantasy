@@ -514,7 +514,6 @@ export const themeVars = (theme: Theme, mode: Mode): Record<string, string> => {
     '--ff-accent': rgb(t.accent),
     '--ff-accent-deep': rgb(t.accentDeep),
     '--ff-on-accent': rgb(t.onAccent),
-    '--ff-accent2': rgb(mix(t.panel, t.accent, 0.18)),
     '--ff-pos': rgb(t.pos),
     '--ff-neg': rgb(t.neg),
     '--ff-warn': rgb(t.warn),

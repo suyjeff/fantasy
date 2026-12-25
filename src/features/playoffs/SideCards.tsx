@@ -211,7 +211,7 @@ export const SideStack = ({ cards, first }: { cards: StackCard[]; /** The card t
         ref={stack}
         role={can ? 'group' : undefined}
         aria-label={can ? 'Sidebar cards' : undefined}
-        className="ff-stack"
+        className="ff-cards"
         data-drag={drag != null || undefined}
         style={{ '--back': Math.min(n - 1, BEHIND), '--dx': `${drag ?? 0}px`, '--p': p } as CSSProperties}
         onKeyDown={onKeyDown}

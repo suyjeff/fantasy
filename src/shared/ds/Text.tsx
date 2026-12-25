@@ -38,5 +38,5 @@ export const N = ({ children, tone }: { children: ReactNode; tone?: 'pos' | 'neg
  * rule reaches both edges.
  */
 export const Sentences = ({ children, measure }: { children: ReactNode; /** Keep the text to a 90ch measure while the rules still run the full width. */ measure?: boolean }) => (
-  <ul className={cx('divide-y divide-ff-line text-12.5 leading-[1.45] text-ff-text2 [&>li]:px-3 [&>li]:py-2', measure && '[&>li]:pe-[max(0.75rem,calc(100%-90ch))]')}>{children}</ul>
+  <ul className={cx('rule-y rule-ff-line text-12.5 leading-[1.45] text-ff-text2 [&>li]:px-3 [&>li]:py-2', measure && '[&>li]:pe-[max(0.75rem,calc(100%-90ch))]')}>{children}</ul>
 )

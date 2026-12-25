@@ -117,7 +117,7 @@ export const Picker = ({
             )}
           </div>
           <SheetBody>
-            <ul id={listId} aria-label="Players" className="divide-y divide-ff-line">
+            <ul id={listId} aria-label="Players" className="rule-y rule-ff-line">
               {rows.map((p) => {
                 const own = status(p.id)
                 const off = taken.includes(p.id)

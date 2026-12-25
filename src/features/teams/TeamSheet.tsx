@@ -47,7 +47,6 @@ const TeamSheet = ({ rosterId }: { rosterId: number }) => {
 
   return (
     <SheetContent>
-        <>
           <SheetHeader
             lead={<Avatar src={team.avatar} name={team.name} fill />}
             eyebrow={
@@ -127,7 +126,7 @@ const TeamSheet = ({ rosterId }: { rosterId: number }) => {
             {/* The roster below shows every player; a slot the best lineup cannot fill gets the free agent to pick up. */}
             {need && need.slots.some((s) => !s.starter) && (
               <SheetSection title={`Empty slots, week ${data.horizon[0]?.week ?? ''}`} aside="best pickup">
-                <ul className="divide-y divide-ff-line/60">
+            <ul className="rule-y rule-ff-line/60">
                   {need.slots
                     .filter((s) => !s.starter)
                     .map((s) => (
@@ -159,7 +158,6 @@ const TeamSheet = ({ rosterId }: { rosterId: number }) => {
               <ArrowIcon size={14} />
             </Button>
           </SheetFooter>
-        </>
     </SheetContent>
   )
 }

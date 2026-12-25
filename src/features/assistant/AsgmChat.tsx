@@ -193,7 +193,7 @@ const WorkLog = ({ m, live, fresh }: { m: Gm; live: boolean; fresh: boolean }) =
         {/* The clock, only while it works. Muted on the live wash, where it keeps 4.5:1. */}
         {live && <span className="num ms-auto shrink-0 text-ff-muted">{clock(elapsed)}</span>}
       </button>
-      <div className="asgm-fold" data-open={open}>
+      <div className={cx('ff-reveal-y', open && 'is-open')}>
         <div>
           <ol id={id} className="pb-1.5" aria-label="Steps">
             {steps.map((s) => (
@@ -395,7 +395,7 @@ const Actions = ({ actions, skipDeals, onGoto }: { actions: AsgmAction[]; skipDe
     <div className="flex flex-wrap gap-1.5">
       {shown.map((a, i) =>
         a.kind === 'openTrade' && dock ? (
-          <button key={i} type="button" onClick={() => run(a)} {...aquaSound} className="ff-aqua ff-aqua-soft h-ctl-sm!">
+          <button key={i} type="button" onClick={() => run(a)} {...aquaSound} className="ff-aqua ff-aqua-soft h-ctl-sm">
             <BuildIcon size={12} />
             {a.label}
           </button>

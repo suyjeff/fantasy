@@ -178,17 +178,17 @@ const DesktopDialog = (props: OpenProps) => {
   const leave = (why: 'min' | 'close') => {
     const el = root.current
     if (!el || byKeyboard()) return why === 'min' ? api.minimize() : api.close()
-    if (el.dataset.leaving) return
+    if (el.dataset.closing) return
     el.removeAttribute('data-open')
-    el.dataset.leaving = why
+    el.dataset.closing = why
     timer.current = window.setTimeout(() => (why === 'min' ? api.minimize() : api.close()), motionMs('reveal'))
   }
   useEffect(() => () => window.clearTimeout(timer.current), [])
   useModal(panel, () => leave('min'))
   const titleId = useId()
   return (
-    <div ref={root} className="tb-dialog-root fixed inset-0 z-45 flex items-center justify-center p-4 lg:p-6" role="presentation">
-      <div className="tb-scrim absolute inset-0 bg-black/45" onClick={() => leave('min')} />
+    <div ref={root} className="ff-dialog-root fixed inset-0 z-45 flex items-center justify-center p-4 lg:p-6" role="presentation">
+      <div className="ff-scrim absolute inset-0 bg-black/45" onClick={() => leave('min')} />
       <div
         ref={panel}
         role="dialog"
@@ -196,7 +196,7 @@ const DesktopDialog = (props: OpenProps) => {
         aria-labelledby={titleId}
         tabIndex={-1}
         className={cx(
-          'tb-dialog relative flex max-h-[900px] size-full flex-col border border-ff-line2 bg-ff-panel shadow-[0_24px_80px_-12px_rgba(0,0,0,0.5)] outline-hidden',
+          'ff-dialog relative flex max-h-[900px] size-full flex-col border border-ff-line2 bg-ff-panel shadow-[0_24px_80px_-12px_rgba(0,0,0,0.5)] outline-hidden',
           wide ? 'max-w-[1240px]' : 'max-w-[680px]',
         )}
       >

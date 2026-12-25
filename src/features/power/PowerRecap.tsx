@@ -336,7 +336,7 @@ const WeekPanels = ({ recap, at }: { recap: Recap; at: (i: number) => CSSPropert
       </Section>
 
       <Section title="Results" aside={`avg ${fmt(recap.leagueAvg)}`} style={at(1)} className="ff-rv-rise">
-        <ul className="divide-y divide-ff-line/70">
+        <ul className="rule-y rule-ff-line/70">
           {recap.games.map((g) => (
             <GameRow key={`${g.a}-${g.b}`} g={g} recap={recap} />
           ))}
