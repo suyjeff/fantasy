@@ -7,6 +7,8 @@
 //   node plans/ios/spike/run.mjs compare v8 nojit    where two of those differ
 //   node plans/ios/spike/run.mjs bare                load, build and answer with only fetch, setTimeout and performance
 //   node plans/ios/spike/run.mjs kernel              what the simulation is given and says, then kernel.c against it
+//   node plans/ios/spike/run.mjs fixtures            the same runs as src/engine/kernelHost.ts flattens them, with the
+//                                                    TypeScript's counts, for the Swift kernel's tests (KernelTests/Fixtures)
 //   node plans/ios/spike/run.mjs replay <folder>     a recorded game day through the live week. The folder holds
 //                                                    record-live.mjs's own: <run>/log.jsonl and <run>/bodies
 import { execFileSync } from 'node:child_process'
@@ -36,7 +38,7 @@ const clock = (fn) => {
 const at = (xs, p) => +[...xs].sort((a, b) => a - b)[Math.min(xs.length - 1, Math.floor(xs.length * p))].toFixed(1)
 const times = (n, fn) => Array.from({ length: n }, () => clock(fn))
 
-const commands = { build, times: timeAll, text, compare, bare, kernel, replay }
+const commands = { build, times: timeAll, text, compare, bare, kernel, fixtures, replay }
 if (!commands[mode]) throw new Error(`one of: ${Object.keys(commands).join(', ')}`)
 await commands[mode]()
 process.exit()
@@ -182,11 +184,7 @@ function flat(g, x) {
 }
 
 /** Every run a season asks for: as it stands, each game won and lost, a trade's changed ratings, and picked winners. */
-async function kernel() {
-  const g = await engine()
-  const { bank } = g
-  const bin = file('kernel')
-  execFileSync('clang', ['-O2', '-Wall', path.join(here, 'kernel.c'), '-o', bin, '-lm'], { stdio: 'inherit' })
+async function* seasons(g) {
   for (const name of Object.keys(g.LEAGUES)) {
     const data = await g.LEAGUES[name].load()
     const { core, models } = g.buildEngine(data, g.DEFAULT_MODEL)
@@ -199,6 +197,16 @@ async function kernel() {
     const trade = idea && g.leverageRun(models.forecastInput, f, { me, partner: idea.partnerId, myRoster: swap(me, idea.give, idea.get), theirRoster: swap(idea.partnerId, idea.get, idea.give) })
     const locks = Object.fromEntries(base.schedule.flatMap((q, i) => (i % 5 === 1 ? [[g.lockKey(q), i % 2 ? q.a : q.b]] : [])))
     const sets = { free: [base, ...g.stakesRuns(f).flatMap((r) => [r.aWins, r.bWins]), ...(trade ? [trade] : [])], picks: [{ ...base, locks }] }
+    yield { name, me, base, sets }
+  }
+}
+
+async function kernel() {
+  const g = await engine()
+  const { bank } = g
+  const bin = file('kernel')
+  execFileSync('clang', ['-O2', '-Wall', path.join(here, 'kernel.c'), '-o', bin, '-lm'], { stdio: 'inherit' })
+  for await (const { name, me, base, sets } of seasons(g)) {
     for (const [set, runs] of Object.entries(sets)) {
       const drawn = drain(bank.drawSteps(bank.newBank(base)))
       const want = []
@@ -228,6 +236,51 @@ async function kernel() {
       console.log(`${name} ${set}: ${runs.length} runs, ${want.length} lines, ${wrong} wrong`)
       if (wrong) process.exitCode = 1
     }
+  }
+}
+
+/**
+ * One file a league, little-endian. How many sets, then each: my index, how many runs, and for each run its ints (Int32),
+ * nums (Float64), and the counts of `play` for me and of `reach` (Int32); then how many times its first run's levers were
+ * asked, each with its cap on seasons and the counts. Every list has its length first, as an Int32.
+ */
+async function fixtures() {
+  const g = await engine()
+  const { bank } = g
+  const folder = path.join(root, 'ios/Packages/Engine/Tests/KernelTests/Fixtures')
+  fs.mkdirSync(folder, { recursive: true })
+  const same = (a, b) => {
+    if (g.canon(a) !== g.canon(b)) throw new Error('the counts lose something the engine had')
+  }
+  for await (const { name, me, base, sets } of seasons(g)) {
+    const parts = []
+    const int = (x) => parts.push(Buffer.from(Int32Array.of(x).buffer))
+    const list = (xs) => (int(xs.length), parts.push(Buffer.from(xs.buffer, xs.byteOffset, xs.byteLength)))
+    const mi = base.teams.indexOf(me)
+    int(Object.keys(sets).length)
+    for (const runs of Object.values(sets)) {
+      const host = g.testKernel()
+      const drawn = drain(bank.drawSteps(bank.newBank(base)))
+      const handle = host.draw(...g.flatten(base, g.compile(base)))
+      int(mi)
+      int(runs.length)
+      for (const x of runs) {
+        const c = g.compile(x)
+        const flat = g.flatten(x, c)
+        const played = host.play(handle, ...flat, mi)
+        same(g.readPlay(played, base.sims, x, c, mi), drain(bank.bankSteps(drawn, x, me)))
+        for (const xs of [...flat, played, host.reach(handle, ...flat)]) list(xs)
+      }
+      const caps = [base.sims, 1500]
+      int(caps.length)
+      for (const cap of caps) {
+        int(cap)
+        list(host.levers(handle, ...g.flatten(runs[0], g.compile(runs[0])), mi, cap))
+      }
+    }
+    const body = Buffer.concat(parts)
+    fs.writeFileSync(path.join(folder, `${name}.runs`), body)
+    console.log(`${name}: ${Object.values(sets).flat().length} runs, ${Math.round(body.length / 1024)} KB`)
   }
 }
 

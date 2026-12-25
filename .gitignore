@@ -16,6 +16,10 @@
 /research/*.log
 __pycache__/
 
+# Swift packages built here
+/ios/Packages/*/.build/
+/ios/Packages/*/.swiftpm/
+
 # Local audit inputs and output (scripts/audits/har.cjs): league data, never committed
 /.audit
 

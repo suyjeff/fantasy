@@ -1,3 +1,5 @@
+import { readdirSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { testKernel } from '@/__tests__/testKernel'
 import { lockKey, type Forecast, type SimInput } from '../forecast'
@@ -97,5 +99,39 @@ describe('seasons played by a host', () => {
     await bankFor(forecast({ ...base }), true).ready
     await bankFor(forecast({ ...base, sigma: 20 }), true).ready
     expect(host.held.size).toBe(1)
+  })
+})
+
+// The Swift kernel is proven on these counts (ios/Packages/Engine/Tests/KernelTests/Fixtures; the layout is with `fixtures`
+// in plans/ios/spike/run.mjs, which writes them). If the engine now plays a season differently, the kernel has to follow.
+describe("the Swift kernel's fixtures", () => {
+  const folder = join(import.meta.dirname, '../../../ios/Packages/Engine/Tests/KernelTests/Fixtures')
+  it.each(readdirSync(folder))('still hold what the engine counts: %s', (name) => {
+    const body = readFileSync(join(folder, name))
+    let at = 0
+    const int = () => body.readInt32LE((at += 4) - 4)
+    const list = <T>(size: number, make: (b: ArrayBuffer) => T): T => {
+      const bytes = int() * size
+      return make(new Uint8Array(body.subarray(at, (at += bytes))).buffer)
+    }
+    const ints = () => list(4, (b) => new Int32Array(b))
+    const nums = () => list(8, (b) => new Float64Array(b))
+    for (let sets = int(); sets > 0; sets--) {
+      const host = testKernel()
+      const me = int()
+      const runs = Array.from({ length: int() }, () => [ints(), nums(), ints(), ints()] as const)
+      const bank = host.draw(runs[0][0], runs[0][1])
+      for (const [i, x, play, reach] of runs) {
+        expect(host.play(bank, i, x, me)).toEqual(play)
+        if (i === runs[0][0]) expect(host.reach(bank, i, x)).toEqual(reach)
+      }
+      // The quick pass's cap only: every season takes the TypeScript seconds.
+      for (let asks = int(); asks > 0; asks--) {
+        const sims = int()
+        const want = ints()
+        if (sims <= 1500) expect(host.levers(bank, runs[0][0], runs[0][1], me, sims)).toEqual(want)
+      }
+    }
+    expect(at).toBe(body.length)
   })
 })

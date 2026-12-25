@@ -21,6 +21,16 @@ A run takes about ten minutes, sometimes with a wait for a machine first, and a 
 - The workflow names its Xcode version, because the runner's default was unreliable in the simulator. If runs start hanging after GitHub updates its machines, try the other versions side by side before touching the tests.
 - The simulator's speed says nothing about a phone's. Timings, hitches and haptics wait for Jeff's iPhone.
 
+## The season kernel
+
+`Packages/Engine/Sources/Kernel` plays the seasons `src/engine/seasonBank.ts` would, over the flat numbers `src/engine/kernelHost.ts` describes, and must return the same counts. Swift for Linux is at `/opt/swift` in the cloud environment, when it's installed.
+
+    cd ios/Packages/Engine && swift test                             # every count against the TypeScript's
+    KERNEL_TIMES=1 swift test -c release --filter Times              # milliseconds, for PLAN.md's compiled table
+    node plans/ios/spike/run.mjs build && node plans/ios/spike/run.mjs fixtures      # write its fixtures again
+
+The fixtures are the golden leagues' 76 runs, and written twice they are the same bytes. `kernelHost.test.ts` fails when the engine plays a season differently from them: change the Swift too, then write them again.
+
 ## Rules
 
 - The repo and its Actions logs are public. Only the anonymized league (`scripts/audits/fixture`) goes in fixtures, tests and pictures. No keys, no paid fonts.
