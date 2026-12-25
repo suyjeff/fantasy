@@ -388,7 +388,7 @@ const H2H = ({ read, mode, label, colour }: { read: Read; mode: Mode; label: (o:
       title: 'This week',
       rows: [
         { label: 'Model', title: 'Expected points: the projection with prop lines, injury odds and role changes folded in', values: (o) => ({ text: fmt(o.sum.mean), n: o.sum.mean }), best: 'high' },
-        { label: 'Sleeper', title: 'Sleeper’s projection in your league’s scoring', values: (o) => ({ text: fmt(sumOf(o, (r) => r.proj)), n: sumOf(o, (r) => r.proj) }), best: 'high' },
+        { label: 'Sleeper', title: 'Sleeper’s projection in your league’s scoring', values: (o) => ({ text: fmt(sumOf(o, (r) => r.sleeper)), n: sumOf(o, (r) => r.sleeper) }), best: 'high' },
         { label: 'Floor', title: 'The 10th-percentile week in the simulation', values: (o) => ({ text: fmt(o.sum.p10), n: o.sum.p10 }), best: 'high' },
         { label: 'Ceiling', title: 'The 90th-percentile week', values: (o) => ({ text: fmt(o.sum.p90), n: o.sum.p90 }), best: 'high' },
         {

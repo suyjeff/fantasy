@@ -33,7 +33,7 @@ type Resolved<T> = { ok: true; value: T } | { ok: false; error: string }
 /** The current week the app plans for: the first week of the horizon, else the NFL week. */
 export const currentWeek = (lg: AsgmLeague) => lg.data.horizon[0]?.week ?? lg.data.projectionWeek ?? lg.data.futureWeeks[0] ?? lg.data.state.week
 
-/** Sleeper's projection for a week in league scoring: what "projected" means in the app. */
+/** His projection for a week if he plays, in league scoring: what "projected" means in the app. */
 export const projOf = (lg: AsgmLeague, id: string, week: number) => {
   const { data } = lg
   if (data.projectionWeek === week && data.projections) return data.projections[id] ?? 0
