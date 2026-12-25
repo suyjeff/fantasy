@@ -9,12 +9,8 @@ changed number, name or order fails.
     GOLDEN_ONLY=wk13,wk5 npx vitest run --config scripts/golden/vitest.config.mts     # some leagues only
     GOLDEN_RECORD=1 npx vitest run --config scripts/golden/vitest.config.mts          # accept an intended change
 
-Install: copy this folder to `scripts/golden/` in the repo (it needs the `@/` alias and the two fixtures already
-committed). `npm test` would also collect `golden.test.ts` unless `scripts/golden/**` is excluded in `vite.config.mts`.
-The baseline in `base/` was recorded at commit f55d2f3. `out/` is scratch: do not commit it.
-
-Working order for a cleanup: run it on the untouched tree first, make one change, run it again. Record a new baseline
-only in the commit that means to change a number, and paste the output of `compare.mjs` into it.
+`base/` and `out/` are gitignored: record a base on the untouched tree (GOLDEN_RECORD=1), make one change, run the check.
+Record again only in the commit that means to change a number, and paste the output of `compare.mjs` into its message.
 
 ## Leagues
 
