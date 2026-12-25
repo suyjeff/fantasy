@@ -15,15 +15,13 @@ import type {
   TrimmedPlayer,
   WeekStats,
 } from './types'
-import { idbClear, idbDrop, idbGet, idbMeta, idbPrune, idbSet, idbTouch, type Meta } from './idbCache'
+import { idbClear, idbGet, idbMeta, idbPrune, idbSet, idbTouch, type Meta } from './idbCache'
 import { forgetLeagues, type Use } from './savedLeague'
 import { STALE_LOCAL, removeStored } from '@/shared/lib/storage'
 import { bypassSnapshotsOnce, snapshotFor, type SnapKind } from './snapshots'
 import { KEEP_POSITIONS, keptPositions, playerKept, trimProjectionLines, trimSeasonGames, trimWeekStats } from './sleeperTrim'
 
 const BASE = 'https://api.sleeper.app/v1'
-// v3: trimmed players carry the news timestamp. The cache lives in IndexedDB; copies under this prefix in localStorage are its old home.
-const CACHE_PREFIX = 'ff:v3:'
 
 const MINUTE = 60_000
 const HOUR = 60 * MINUTE
@@ -152,7 +150,6 @@ export const clearFantasyCache = () => {
   clearedAt = Date.now()
   void idbClear()
   void forgetLeagues()
-  removeStored((k) => k.startsWith(CACHE_PREFIX))
 }
 
 /** Frees what older versions of this page left behind: cached responses in localStorage, and entries over a week old. */
@@ -162,11 +159,7 @@ export const purgeStaleCache = () => {
   purged = true
   removeStored((k) => STALE_LOCAL.test(k))
   void idbPrune(Date.now() - 8 * DAY)
-  // What older versions kept under keys nothing reads now: raw weeks of stats (~600KB each, now trimmed under
-  // stats2:), and projections scored or cut before they were read from the shared lines.
-  void idbDrop((k) => OLD_KEYS.test(k))
 }
-const OLD_KEYS = /^https:\/\/api\.sleeper\.app\/v1\/stats\/nfl\/regular\/\d+\/\d+$|^scored-proj2:|^proj-lines:/
 
 export class SleeperError extends Error {
   status: number
@@ -671,16 +664,6 @@ export const getLines = <R>(transform: (raw: unknown) => R, scope?: Scope) =>
 export const CONSENSUS_URL = 'https://raw.githubusercontent.com/dynastyprocess/data/master/files/db_fpecr_latest.csv'
 export const getConsensusCsv = <R>(transform: (csv: string) => R, scope?: Scope) =>
   cachedGet<string, R>('', 12 * HOUR, { base: CONSENSUS_URL, key: 'consensus:fpecr', text: true, transform, scope })
-
-// ---------- Image helpers ----------
-
-export const avatarUrl = (avatar: string | null | undefined) =>
-  avatar ? `https://sleepercdn.com/avatars/thumbs/${avatar}` : null
-
-export const playerImageUrl = (player: TrimmedPlayer) =>
-  player.pos === 'DEF'
-    ? `https://sleepercdn.com/images/team_logos/nfl/${player.id.toLowerCase()}.png`
-    : `https://sleepercdn.com/content/nfl/players/thumb/${player.id}.jpg`
 
 type RawDraft = { draft_id: string; type?: string; status?: string; start_time?: number | null }
 type RawPick = { player_id?: string | null; pick_no?: number; metadata?: { amount?: string | number } | null }

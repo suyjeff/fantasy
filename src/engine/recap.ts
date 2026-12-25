@@ -4,7 +4,7 @@
 // went into the week and its players valued on those weeks; after on the weeks through this one, as it stands now.
 
 import { addCounts, finishSim, simulateCounts, winProb, type Forecast, type SimCounts, type SimTeam } from './forecast'
-import { optimalLineup, type LineupPlayer, type Slot } from './lineup'
+import type { Slot } from './lineup'
 import { activeParts, buildTeamSeasons, buildTeamWeeks, computePower, type PowerWeights, type TeamSeason, type TeamWeek } from './power'
 import type { ScheduleGame } from './context'
 import { countdown, longPastByCalendar, zonedInstant } from './gameTime'
