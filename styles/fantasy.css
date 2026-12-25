@@ -917,9 +917,6 @@ html.ff-page[data-ff-frozen] body {
   gap: 0.35em;
   border-radius: 999px;
   border: 1px solid rgb(var(--ff-accent-deep));
-  /* The medium control step (Control heights), so it lines up with the square controls in its row in every density
-     and on a phone. Button's aqua variant takes its own size's step over this. */
-  height: var(--ff-ctl-md);
   padding: 0 1.1em;
   font-size: calc(12px + var(--ff-up, 0px));
   font-weight: 500;
@@ -945,6 +942,13 @@ html.ff-page[data-ff-frozen] body {
   transition:
     filter var(--ff-dur-quick) ease,
     scale var(--ff-dur-reveal) var(--ff-ease-out);
+}
+/* Its height, at no specificity, so an h-ctl- class sets another step. */
+:where(.ff .ff-aqua) {
+  height: var(--ff-ctl-md);
+}
+:where(.ff .ff-aqua-fab) {
+  height: 44px;
 }
 /* The gloss: a capsule of light over the top half, inset from the rim. */
 .ff .ff-aqua::before {
@@ -981,7 +985,6 @@ html.ff-page[data-ff-frozen] body {
 }
 /* The floating version: thumb-sized, lifted off the page. */
 .ff .ff-aqua.ff-aqua-fab {
-  height: 44px;
   padding: 0 1.25em 0 1.05em;
   gap: 0.55em;
   font-size: 13.5px;
