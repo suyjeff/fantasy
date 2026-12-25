@@ -23,16 +23,15 @@ const HIDE: Record<string, string> = { sm: 'hidden sm:table-cell', md: 'hidden m
 /** Which column a table is sorted on, and which way. */
 export type TableSort = { key?: string; desc: boolean }
 
-/** How many rows of a long table show, and how to ask for more. Made by `usePhoneCap`; `Table` reads it. */
+/** How many rows of a long table show, and how to ask for more. Made by `useRowCap`; `Table` reads it. */
 export type RowCap = { limit: number; step: number; more: () => void }
 
 /**
- * A phone gets the top of a long table and asks for more; wider screens get every row. `resetKey` is whatever
- * decides which list this is (a filter, a position): when it changes the list starts over at the first batch.
- * Pass the cap to `Table`, which sorts all the rows before it cuts, so a header sort still finds the true top.
+ * The top of a long table, and more on request. `resetKey` is whatever decides which list this is (a filter, a
+ * position): when it changes the list starts over at the first batch. Pass the cap to `Table`, which sorts all the
+ * rows before it cuts, so a header sort still finds the true top.
  */
-export const usePhoneCap = (step: number, resetKey?: string): RowCap => {
-  const phone = usePhone()
+export const useRowCap = (step: number, resetKey?: string): RowCap => {
   const [extra, setExtra] = useState(0)
   const [key, setKey] = useState(resetKey)
   // Adjusting state during render (not in an effect) so the new list never paints at the old length.
@@ -40,7 +39,13 @@ export const usePhoneCap = (step: number, resetKey?: string): RowCap => {
     setKey(resetKey)
     setExtra(0)
   }
-  return { limit: phone ? step + extra : Infinity, step, more: () => setExtra((e) => e + step) }
+  return { limit: step + extra, step, more: () => setExtra((e) => e + step) }
+}
+
+/** The same on a phone; wider screens get every row. */
+export const usePhoneCap = (step: number, resetKey?: string): RowCap => {
+  const cap = useRowCap(step, resetKey)
+  return usePhone() ? cap : { ...cap, limit: Infinity }
 }
 
 export function Table<T>({

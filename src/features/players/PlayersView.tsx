@@ -1,5 +1,5 @@
 import { isPlayoffMode } from '@/engine/playoffMode'
-import React, { useEffect, useMemo, useState } from 'react'
+import React, { useMemo, useState } from 'react'
 import { pastProjection, type Analysis } from '@/engine/analysis'
 import { applyTrade, makeHorizonEval } from '@/engine/trades'
 import type { LeagueData } from '@/data/useLeagueData'
@@ -8,7 +8,6 @@ import { ContextNotes, PlayoffSchedule, contextReasons } from '@/shared/ui/Conte
 import { useFantasy } from '@/shared/store/fantasy'
 import PlayerName from '@/shared/ui/PlayerName'
 import {
-  ShowMore,
   Badge,
   FadeStrip,
   Num,
@@ -26,6 +25,7 @@ import {
   signedPct,
   PlayerAvatar,
   usePhone,
+  useRowCap,
   useXl,
   type Column,
 } from '@/shared/ds'
@@ -104,12 +104,11 @@ const PlayersView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysi
   const [pos, setPos] = useState<PosFilter>('ALL')
   const [own, setOwn] = useState<OwnFilter>('all')
   const [query, setQuery] = useState('')
-  const [limit, setLimit] = useState(PAGE)
+  const cap = useRowCap(PAGE, `${pos}|${own}|${query}|${basis}`)
   const { values, rosteredBy, myRosterId, teamById, posRanks, market, marketRanks } = analysis
   const players = data.players
   const perWeek = analysis.horizon.perWeek
   const trending = useMemo(() => Object.fromEntries(data.trending.map((t) => [t.player_id, t.count])), [data.trending])
-  useEffect(() => setLimit(PAGE), [pos, own, query, basis])
   const { openPlayer } = useFantasy('openPlayer')
   const phone = usePhone()
   const xl = useXl()
@@ -129,16 +128,19 @@ const PlayersView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysi
     )
   }, [basis, perWeek, values, players, pos, own, query, flex, positions, status, trending, market])
 
-  const visible = ids.slice(0, limit)
+  // Worked out for the rows showing, and for every player when the table is sorted on it.
   const toYou = useMemo(() => {
-    if (basis !== 'ahead' || myRosterId == null || !data.horizon.length) return {}
+    if (basis !== 'ahead' || myRosterId == null || !data.horizon.length) return () => undefined
     const mine = teamById[myRosterId].players
     const ev = makeHorizonEval(analysis.slots, players, data.horizon, analysis.horizonReplacement)
     const base = ev.total(mine)
-    const out: Record<string, number> = {}
-    for (const id of visible) if (rosteredBy[id] !== myRosterId) out[id] = base === 0 ? 0 : ev.total(applyTrade(mine, [], [id], analysis.capacity, perWeek)) - base
-    return out
-  }, [basis, myRosterId, data.horizon, teamById, analysis, players, visible.join(','), rosteredBy, perWeek]) // eslint-disable-line react-hooks/exhaustive-deps
+    const known = new Map<string, number>()
+    return (id: string) => {
+      if (rosteredBy[id] === myRosterId) return undefined
+      if (!known.has(id)) known.set(id, base === 0 ? 0 : ev.total(applyTrade(mine, [], [id], analysis.capacity, perWeek)) - base)
+      return known.get(id)
+    }
+  }, [basis, myRosterId, data.horizon, teamById, analysis, players, rosteredBy, perWeek])
 
   const teamName = (r: number) => teamById[r]?.name
   // On a phone the standing rides under the name, in words; wider screens give it a column of its own.
@@ -265,8 +267,8 @@ const PlayersView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysi
             label: 'To you',
             align: 'right' as const,
             title: 'Points a week he adds to your best lineup, after dropping your least useful player',
-            sort: (id: string) => toYou[id] ?? -99,
-            render: (id: string) => (rosteredBy[id] === myRosterId ? <span className="text-ff-muted">yours</span> : <Num value={toYou[id]} signed digits={2} />),
+            sort: (id: string) => toYou(id) ?? -99,
+            render: (id: string) => (rosteredBy[id] === myRosterId ? <span className="text-ff-muted">yours</span> : <Num value={toYou(id)} signed digits={2} />),
           },
         ]
       : []),
@@ -363,7 +365,8 @@ const PlayersView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysi
         <YourReads players={players} />
         <Panel pad={false}>
           <Table
-            rows={visible}
+            rows={ids}
+            cap={cap}
             rowKey={(id) => id}
             columns={basis === 'ahead' ? ahead : todate}
             defaultSort={basis === 'ahead' ? 'val' : 'war'}
@@ -403,9 +406,6 @@ const PlayersView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysi
             empty="No players match."
           />
         </Panel>
-        {ids.length > limit && (
-          <ShowMore step={PAGE} left={ids.length - limit} onMore={() => setLimit((l) => l + PAGE)} rows="tbody > tr:not([id])" />
-        )}
       </div>
     </>
   )
