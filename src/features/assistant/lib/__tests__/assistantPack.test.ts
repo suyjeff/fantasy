@@ -32,6 +32,13 @@ describe('reading the question', () => {
     expect(names(playersIn(lg, 'Should I bench my RB2 against the Ravens?'))).toEqual(['Chuba Hubbard'])
     // Everyday words are not players.
     expect(playersIn(lg, 'should i chase a trade or love my team')).toEqual([])
+    const both = { ...lg, memo: new Map() } as AsgmLeague
+    const rostered = Object.fromEntries(Object.values(lg.data.players).filter((p) => /^(Terry McLaurin|Jalen Hurts)$/.test(p.name)).map((p) => [p.id, lg.myRosterId!]))
+    expect(Object.keys(rostered)).toHaveLength(2)
+    both.analysis = { ...lg.analysis, rosteredBy: { ...lg.analysis.rosteredBy, ...rostered } }
+    expect(playersIn(both, 'who should I start, my matchup is scary')).toEqual([])
+    expect(playersIn(both, 'what hurts my playoff odds most')).toEqual([])
+    expect(names(playersIn(both, 'should I start Hurts'))).toEqual(['Jalen Hurts'])
   })
 
   it('finds players however they are typed: first names, nicknames, initials, initial + surname, typos, lower case', () => {
