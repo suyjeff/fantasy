@@ -48,6 +48,7 @@ const forbidden = (entry: string) => [...reached(entry)].filter(([to]) => FORBID
 
 // What the phone's screens call: the loader, the engine, and each screen's own reads.
 const ENTRIES = [
+  'native/index.ts',
   'data/loadLeague.ts',
   ...[
     'engine', 'availability', 'bracketBoard', 'compareRead', 'contextNotes', 'dealRead', 'elimination', 'finder', 'gameday', 'kickoff', 'leagueRead', 'liveSlate', 'matchupPreview', 'matchupRead', 'moves',

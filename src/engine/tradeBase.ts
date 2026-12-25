@@ -30,10 +30,10 @@ export const tradeBase = (data: LeagueData, analysis: Analysis, rosterId: number
   }
 }
 
-/** The trade search for an analysis and a full config, in steps; no team of yours, no ideas. */
-export function* tradeSteps(data: LeagueData, analysis: Analysis, config: TradeConfig): Generator<void, TradeIdea[]> {
+/** The trade search for an analysis and a full config, in steps; no team of yours, no ideas. `found` hears of the list as it grows. */
+export function* tradeSteps(data: LeagueData, analysis: Analysis, config: TradeConfig, found?: (sofar: TradeIdea[]) => void): Generator<void, TradeIdea[]> {
   const base = tradeBase(data, analysis)
   if (!base) return []
   const others = analysis.teams.filter((t) => t.rosterId !== analysis.myRosterId).map((t) => ({ rosterId: t.rosterId, players: t.players }))
-  return yield* findTradesSteps({ ...base, others, config })
+  return yield* findTradesSteps({ ...base, others, config, found })
 }

@@ -467,6 +467,8 @@ export type TradeSearchInput = {
    */
   perceived?: Record<string, number> | null
   config?: Partial<TradeConfig>
+  /** Told, after each partner, the list as it would stand if the search ended there: for a screen that shows deals as they come. */
+  found?: (sofar: TradeIdea[]) => void
 }
 
 /**
@@ -590,6 +592,53 @@ export function* findTradesSteps(input: TradeSearchInput): Generator<void, Trade
 
   const ideas: TradeIdea[] = []
 
+  // ---- Final list ----
+  const listed = (): TradeIdea[] => {
+    // Drop padding: if a smaller deal inside this one does at least as well for
+    // both sides, the extra piece is not earning its place.
+    const byKey = new Map(ideas.map((i) => [packageKey(i.give, i.get), i]))
+    const padded = (i: TradeIdea) => {
+      for (const side of ['give', 'get'] as const) {
+        if (i[side].length < 2) continue
+        for (const id of i[side]) {
+          const give = side === 'give' ? i.give.filter((x) => x !== id) : i.give
+          const get = side === 'get' ? i.get.filter((x) => x !== id) : i.get
+          const smaller = byKey.get(packageKey(give, get))
+          if (smaller && smaller.myGain >= i.myGain - 0.05 && smaller.theirGain >= i.theirGain - 0.05) return true
+        }
+      }
+      return false
+    }
+    // Variety: no more than a handful per partner, and no near-copies — a deal
+    // sharing most of its players with one already chosen has to be clearly better.
+    // Each idea's rank worked out once, not on every comparison.
+    const ranked = ideas
+      .filter((i) => !padded(i))
+      .map((idea) => ({ idea, rank: idea.myGain + 0.25 * edgeOf(idea.give, idea.get) }))
+      .sort((a, b) => b.rank - a.rank || b.idea.mutual - a.idea.mutual)
+      .map((x) => x.idea)
+    const chosen: TradeIdea[] = []
+    const perPartner = new Map<number, number>()
+    const overlap = (a: TradeIdea, b: TradeIdea) => {
+      const sa = new Set([...a.give, ...a.get])
+      const sb = [...b.give, ...b.get]
+      const shared = sb.filter((id) => sa.has(id)).length
+      return shared / Math.max(sa.size, sb.length)
+    }
+    for (const idea of ranked) {
+      if (chosen.length >= cfg.limit) break
+      if ((perPartner.get(idea.partnerId) ?? 0) >= cfg.perPartner) continue
+      // A near-copy earns a place only as a genuinely different way to pay —
+      // clearly better for them than every version already chosen — and no
+      // deal gets more than three versions.
+      const twins = chosen.filter((c) => c.partnerId === idea.partnerId && overlap(c, idea) >= 0.6)
+      if (twins.length >= 3 || twins.some((t) => idea.theirGain <= t.theirGain + 0.5)) continue
+      chosen.push(idea)
+      perPartner.set(idea.partnerId, (perPartner.get(idea.partnerId) ?? 0) + 1)
+    }
+    return chosen
+  }
+
   for (const them of others) {
     const theirRoster = them.players.filter(tradeable)
     const theirScreenBase = screen.total(them.players)
@@ -658,51 +707,10 @@ export function* findTradesSteps(input: TradeSearchInput): Generator<void, Trade
       if (idea.myGain >= cfg.minMyGain && idea.theirGain >= cfg.minTheirGain) ideas.push(idea)
       yield
     }
+    input.found?.(listed())
   }
 
-  // ---- Final list ----
-  // Drop padding: if a smaller deal inside this one does at least as well for
-  // both sides, the extra piece is not earning its place.
-  const byKey = new Map(ideas.map((i) => [packageKey(i.give, i.get), i]))
-  const padded = (i: TradeIdea) => {
-    for (const side of ['give', 'get'] as const) {
-      if (i[side].length < 2) continue
-      for (const id of i[side]) {
-        const give = side === 'give' ? i.give.filter((x) => x !== id) : i.give
-        const get = side === 'get' ? i.get.filter((x) => x !== id) : i.get
-        const smaller = byKey.get(packageKey(give, get))
-        if (smaller && smaller.myGain >= i.myGain - 0.05 && smaller.theirGain >= i.theirGain - 0.05) return true
-      }
-    }
-    return false
-  }
-  // Variety: no more than a handful per partner, and no near-copies — a deal
-  // sharing most of its players with one already chosen has to be clearly better.
-  // Each idea's rank worked out once, not on every comparison.
-  const ranked = ideas
-    .filter((i) => !padded(i))
-    .map((idea) => ({ idea, rank: idea.myGain + 0.25 * edgeOf(idea.give, idea.get) }))
-    .sort((a, b) => b.rank - a.rank || b.idea.mutual - a.idea.mutual)
-    .map((x) => x.idea)
-  const chosen: TradeIdea[] = []
-  const perPartner = new Map<number, number>()
-  const overlap = (a: TradeIdea, b: TradeIdea) => {
-    const sa = new Set([...a.give, ...a.get])
-    const sb = [...b.give, ...b.get]
-    const shared = sb.filter((id) => sa.has(id)).length
-    return shared / Math.max(sa.size, sb.length)
-  }
-  for (const idea of ranked) {
-    if (chosen.length >= cfg.limit) break
-    if ((perPartner.get(idea.partnerId) ?? 0) >= cfg.perPartner) continue
-    // A near-copy earns a place only as a genuinely different way to pay —
-    // clearly better for them than every version already chosen — and no
-    // deal gets more than three versions.
-    const twins = chosen.filter((c) => c.partnerId === idea.partnerId && overlap(c, idea) >= 0.6)
-    if (twins.length >= 3 || twins.some((t) => idea.theirGain <= t.theirGain + 0.5)) continue
-    chosen.push(idea)
-    perPartner.set(idea.partnerId, (perPartner.get(idea.partnerId) ?? 0) + 1)
-  }
+  const chosen = listed()
 
   // Label the hole each surviving deal plugs. Left until last because the
   // unpruned solve is the expensive one and only deals on screen need it.

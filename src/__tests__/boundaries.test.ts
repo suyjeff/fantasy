@@ -11,6 +11,8 @@ import { describe, expect, it } from 'vitest'
 //   src/yours            what a user says of players and trades. Laid over the model where the page shows it, so
 //                        src/shared and the features read it and src/engine and src/data never do: the model is ours
 //                        alone to set.
+//   src/native           the iPhone app's bundle: one function a screen, over the engine, the data, what a user says and
+//                        src/shared/lib alone. Nothing on the web imports it, the app included.
 //   src/App.tsx, src/main.tsx, src/app
 //                        the app: wires the features together, and may import anything.
 // Tests (__tests__) may import anything.
@@ -55,12 +57,12 @@ const target = (from: string, spec: string): string | null => {
   return rel.startsWith('..') ? null : rel
 }
 
-/** feature:<name>, shared, engine, data, yours or app. */
+/** feature:<name>, shared, engine, data, yours, native or app. */
 const part = (rel: string) => {
   const m = /^features\/([^/]+)\//.exec(rel)
   if (m) return `feature:${m[1]}`
   const top = rel.split('/')[0]
-  return ['shared', 'engine', 'data', 'yours'].includes(top) ? top : 'app'
+  return ['shared', 'engine', 'data', 'yours', 'native'].includes(top) ? top : 'app'
 }
 
 const violations = () => {
@@ -68,12 +70,14 @@ const violations = () => {
   for (const file of files(SRC)) {
     const from = relative(SRC, file)
     const p = part(from)
-    if (p === 'app') continue
     for (const m of code(file).matchAll(IMPORT)) {
       const to = target(file, m[1] ?? m[2] ?? m[3])
       if (!to) continue
       const q = part(to)
       if (q === p) continue
+      if (q === 'native') out.push(`${from} imports the iPhone's bundle (${to})`)
+      if (p === 'app') continue
+      if (p === 'native' && q === 'shared' && !to.startsWith('shared/lib/')) out.push(`${from} imports the page (${to})`)
       if (q === 'yours' && (p === 'engine' || p === 'data')) out.push(`${from} reads the user's own ratings (${to})`)
       else if (q === 'app') out.push(`${from} imports the app (${to})`)
       else if (q.startsWith('feature:')) {
