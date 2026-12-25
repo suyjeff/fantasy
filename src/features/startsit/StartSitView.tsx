@@ -311,11 +311,11 @@ const Verdict = ({ read, name, avatars, mode }: { read: Read; name: (k: string) 
             <Figure label="Win odds" value="–" sub="no game this week" />
           )}
         </div>
-        {v.close ? (
-          <div className="border-t border-ff-line/70 px-3 py-3 sm:px-4">
+        {read.why || read.scenarios.length > 0 ? (
+          <div className="grid gap-3 border-t border-ff-line/70 px-3 py-3 sm:px-4">
             {read.why && <p className="max-w-[72ch] text-13 leading-normal text-ff-text">{read.why}</p>}
-            {(forPick.length > 0 || forNext.length > 0) && (
-              <div className="mt-3 grid gap-3 sm:grid-cols-2">
+            {read.scenarios.length > 0 && (
+              <div className="grid gap-3 sm:grid-cols-2">
                 {[
                   { key: v.pick, items: forPick },
                   { key: v.next, items: forNext },
@@ -398,7 +398,6 @@ const H2H = ({ read, mode, label, colour }: { read: Read; mode: Mode; label: (o:
           best: 'high',
         },
         { label: 'Bust', title: 'Chance of a week under half what an avg starter at the position scores', values: (o) => ({ text: pct(o.sum.bust), n: o.sum.bust }), best: 'low' },
-        { label: 'Top scorer', title: 'Share of simulated weeks with the top score of the group', values: (o) => ({ text: pct(o.top), n: o.top }), best: 'high' },
       ],
     },
   ]

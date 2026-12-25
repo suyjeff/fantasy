@@ -48,8 +48,7 @@ import { useAsgmMaybe } from '@/features/assistant/AsgmProvider'
 import { useAvailability } from '@/shared/hooks/useAvailability'
 import { useFantasy } from '@/shared/store/fantasy'
 import { useSlate } from '@/shared/hooks/useSlate'
-import { round } from '@/shared/lib/num'
-import { odds, pct } from '@/shared/lib/format'
+import { pct } from '@/shared/lib/format'
 import { readJson, writeStored } from '@/shared/lib/storage'
 
 // The page's reading of a comparison: each player's week, your lineup and your matchup, gathered for lib/startSit.
@@ -107,11 +106,11 @@ export type Read = {
   players: Record<string, PlayerRead>
   options: OptionRead[]
   verdict: Verdict | null
-  /** Why it is close, when it is. */
+  /** What the other side has back, in a close call. */
   why: string | null
   /** What would push it each way, by option key. */
   scenarios: Scenario[]
-  /** The case for the pick, when the call is clear. */
+  /** What backs a clear call or counts against it, beyond the figures. */
   reasons: Reason[]
   tip: string | null
   /** A combo that cannot be compared yet, and why. */
@@ -277,26 +276,13 @@ const playerRead = (env: Env, id: string): PlayerRead | null => {
   }
 }
 
-/** The case for the pick in a clear call: a few lines, each with its sign. */
-const caseFor = (v: Verdict, opt: (k: string) => OptionRead | undefined, name: (k: string) => string, facts: (k: string) => Facts[], lineup: boolean): Reason[] => {
-  const a = opt(v.pick)
-  const b = opt(v.next)
-  if (!a || !b) return []
-  const out: Reason[] = []
-  out.push({ tone: 'pos', text: `${round(v.dMean, 1) >= 0 ? `${round(v.dMean, 1).toFixed(1)} more` : `${round(-v.dMean, 1).toFixed(1)} fewer`} ${lineup ? 'lineup points' : 'points'} expected than with ${name(v.next)}` })
-  out.push({ tone: 'pos', text: lineup ? `Your lineup scores more in ${pct(v.pBeat)} of simulated weeks` : `Outscores ${name(v.next)} in ${pct(v.pBeat)} of simulated weeks` })
-  if (a.sum.p10 - b.sum.p10 >= 1) out.push({ tone: 'pos', text: `Safer floor: ${Math.round(a.sum.p10)} vs ${Math.round(b.sum.p10)} in a bad week` })
-  else if (b.sum.p10 - a.sum.p10 >= 1) out.push({ tone: 'neg', text: `Lower floor: ${Math.round(a.sum.p10)} vs ${Math.round(b.sum.p10)} in a bad week` })
-  if (a.sum.p90 - b.sum.p90 >= 1) out.push({ tone: 'pos', text: `Higher ceiling: ${Math.round(a.sum.p90)} vs ${Math.round(b.sum.p90)}` })
-  for (const f of facts(v.pick)) {
-    if (f.matchup === 'favorable') out.push({ tone: 'pos', text: `${f.name} draws a soft matchup for a ${f.pos}` })
-    if (f.matchup === 'unfavorable') out.push({ tone: 'neg', text: `${f.name} draws a tough matchup for a ${f.pos}` })
-    if (f.status && f.play < 1) out.push({ tone: 'warn', text: `${f.name} is ${f.status.toLowerCase()}: ${pct(f.play)} to play` })
-  }
-  if (v.dWin != null && a.win != null && b.win != null && Math.abs(v.dWin) >= 0.005)
-    out.push({ tone: 'pos', text: `Your win odds ${odds(b.win)} → ${odds(a.win)}` })
-  return out.slice(0, 5)
-}
+/** The case for the pick in a clear call: what the figures do not say. */
+const caseFor = (facts: Facts[]): Reason[] =>
+  facts.flatMap((f) => [
+    ...(f.matchup === 'favorable' ? [{ tone: 'pos' as const, text: `${f.name} draws a soft matchup for a ${f.pos}` }] : []),
+    ...(f.matchup === 'unfavorable' ? [{ tone: 'neg' as const, text: `${f.name} draws a tough matchup for a ${f.pos}` }] : []),
+    ...(f.status && f.play < 1 ? [{ tone: 'warn' as const, text: `${f.name} is ${f.status.toLowerCase()}: ${pct(f.play)} to play` }] : []),
+  ])
 
 /** The comparison read: `options` are player ids (head to head) or two sets of two (combos). */
 export const useStartSitRead = (mode: Mode, ids: string[], sets: string[][]): Read => {
@@ -387,7 +373,7 @@ export const useStartSitRead = (mode: Mode, ids: string[], sets: string[][]): Re
           { key: verdict.pick, players: deciding(verdict.pick) },
           { key: verdict.next, players: deciding(verdict.next) },
         ])
-      } else reasons = caseFor(verdict, byKey, name, deciding, onLineup)
+      } else reasons = caseFor(deciding(verdict.pick))
       const [fa] = deciding(verdict.pick)
       const [fb] = deciding(verdict.next)
       const flexOk = (f: Facts) => analysis.slots.some((s) => s.eligible.length > 1 && players[f.id] && s.eligible.some((e) => players[f.id].player.fpos.includes(e)))

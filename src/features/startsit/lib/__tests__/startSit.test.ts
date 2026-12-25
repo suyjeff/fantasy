@@ -317,13 +317,15 @@ describe('the call', () => {
   it('says so when the points and the weeks won disagree', () => {
     const v = { pick: 'a', next: 'b', pBeat: 0.47, dMean: 1.8, dWin: null, strength: 'toss-up' as const, close: true, basis: 'points' as const, lean: null }
     const s = summarize(draws.a, { boom: 20, bust: 5 })
-    expect(whyClose(v, { a: s, b: s }, (k) => k.toUpperCase(), () => null)).toBe('A projects 1.8 more, but B outscores him in 53% of simulated weeks: A’s average leans on his big games.')
+    expect(whyClose(v, { a: s, b: s }, (k) => k.toUpperCase(), () => null)).toBe('A projects more, but B wins more weeks: A’s average leans on his big games.')
   })
-  it('explains a close call with the edge each side has', () => {
+  it('explains a close call with what the other side has back', () => {
     const v = decide([opt('a', 15), opt('b', 14.4)])!
     const sum = { a: summarize(draws.a, { boom: 20, bust: 5 }), b: { ...summarize(draws.b, { boom: 20, bust: 5 }), p90: 40 } }
     const text = whyClose(v, sum, (k) => k.toUpperCase(), () => null)
-    expect(text).toMatch(/^A projects 0\.6 more, but B has the higher ceiling \(40 vs \d+\)\. A wins \d+% of simulated weeks\.$/)
+    expect(text).toBe('A projects more, but B has the higher ceiling.')
+    // Nothing back: the figures say it.
+    expect(whyClose(v, { a: sum.a, b: sum.a }, (k) => k.toUpperCase(), () => null)).toBeNull()
   })
 })
 
@@ -436,7 +438,7 @@ describe('review fixes', () => {
     expect(two.pick).toBe(one.pick)
     expect(two.next).toBe(one.next)
   })
-  it('words an odds call by which way the points go', () => {
+  it('weighs an odds call against the next best by the odds', () => {
     // Three options: c wins on the odds, and the next best by odds (b) projects less than c.
     const v = decide(
       [
@@ -449,12 +451,8 @@ describe('review fixes', () => {
     expect(v.pick).toBe('c')
     expect(v.next).toBe('b')
     expect(v.dMean).toBeGreaterThan(0)
-    const sum = { a: summarize(sims.a, { boom: 20, bust: 5 }), b: summarize(sims.b, { boom: 20, bust: 5 }), c: summarize(sims.c, { boom: 20, bust: 5 }) }
-    const text = whyClose({ ...v, close: true }, sum, (k) => k.toUpperCase(), () => null)
-    expect(text).not.toMatch(/B projects/)
-    expect(text).toMatch(/^C has the safer floor/)
-    // Where the next best does project more, it says so.
-    expect(whyClose({ ...v, dMean: -1.2, close: true }, sum, (k) => k.toUpperCase(), () => null)).toMatch(/^B projects 1\.2 more, but C has/)
+    // The call's own line says what the odds want.
+    expect(whyClose({ ...v, close: true }, {}, (k) => k, () => null)).toBeNull()
   })
   it('counts a final game with no points posted as a zero, not his projection', () => {
     expect(finalGame(undefined)).toEqual({ mean: 0, play: 1, sd: 0 })

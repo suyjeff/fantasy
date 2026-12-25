@@ -524,34 +524,28 @@ export const lateTip = (a: Facts, b: Facts, flexOk: (f: Facts) => boolean): stri
 /** What a set is called in a sentence: they, them, their. */
 export const THEY: Pronouns = { he: 'they', him: 'them', his: 'their', He: 'They', His: 'Their' }
 
-/** Why a call is close: the edge the pick has, and the one the other side has back. `name` reads an option's key as words. */
-export const whyClose = (v: Verdict, sum: Record<string, Summary>, name: (key: string) => string, matchup: (key: string) => Facts['matchup'], pron: (key: string) => Pronouns = () => pronouns(null)): string => {
+/**
+ * What the other side has back in a close call made on points, or null: the figures beside it say how close.
+ * `name` reads an option's key as words.
+ */
+export const whyClose = (v: Verdict, sum: Record<string, Summary>, name: (key: string) => string, matchup: (key: string) => Facts['matchup'], pron: (key: string) => Pronouns = () => pronouns(null)): string | null => {
   const a = sum[v.pick]
   const b = sum[v.next]
-  if (!a || !b) return ''
+  if (!a || !b || v.basis === 'odds') return null
   const A = name(v.pick)
   const B = name(v.next)
-  const wins = `${A} wins ${pct(v.pBeat)} of simulated weeks.`
-  if (v.basis === 'odds') {
-    const what = v.lean === 'ceiling' ? `the higher ceiling (${Math.round(a.p90)} vs ${Math.round(b.p90)})` : `the safer floor (${Math.round(a.p10)} vs ${Math.round(b.p10)})`
-    // With three or more options the next best by odds may project less than the pick: the wording follows the sign.
-    return v.dMean < -0.05
-      ? `${B} projects ${Math.abs(v.dMean).toFixed(1)} more, but ${A} has ${what}, which is what your matchup needs. ${wins}`
-      : `${A} has ${what}, which is what your matchup needs. ${wins}`
-  }
-  const edge = Math.abs(v.dMean) < 0.05 ? `${A} and ${B} project the same` : `${A} projects ${v.dMean.toFixed(1)} more`
+  const edge = Math.abs(v.dMean) < 0.05 ? `${A} and ${B} project the same` : `${A} projects more`
   // More points on average yet fewer weeks won: his average leans on a few big games.
-  const pa = pron(v.pick)
-  if (v.pBeat < 0.5 && v.dMean >= 0.05) return `${edge}, but ${B} outscores ${pa.him} in ${pct(1 - v.pBeat)} of simulated weeks: ${A}’s average leans on ${pa.his} big games.`
+  if (v.pBeat < 0.5 && v.dMean >= 0.05) return `${edge}, but ${B} wins more weeks: ${A}’s average leans on ${pron(v.pick).his} big games.`
   const back =
     b.p90 - a.p90 >= 1
-      ? `${B} has the higher ceiling (${Math.round(b.p90)} vs ${Math.round(a.p90)})`
+      ? `${B} has the higher ceiling`
       : b.p10 - a.p10 >= 1
-        ? `${B} has the safer floor (${Math.round(b.p10)} vs ${Math.round(a.p10)})`
+        ? `${B} has the safer floor`
         : matchup(v.next) === 'favorable' && matchup(v.pick) !== 'favorable'
           ? `${B} has the softer matchup`
           : a.zero - b.zero >= 0.05
             ? `${A} is likelier to miss the game`
             : null
-  return `${edge}${back ? `, but ${back}` : ''}. ${wins}`
+  return back && `${edge}, but ${back}.`
 }
