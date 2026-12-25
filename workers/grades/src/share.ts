@@ -22,7 +22,6 @@ export interface ShareKV {
 }
 export type ShareEnv = { GRADES: ShareKV }
 
-export { appUrl, SITE }
 export const TTL_SECONDS = 120 * 24 * 60 * 60
 export const MAX_PNG = 400 * 1024
 export const CARD = { w: 1200, h: 630 }

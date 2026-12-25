@@ -160,7 +160,7 @@ type Ops = 'reserve' | 'settle' | 'reserveWai' | 'settleWai' | 'status'
 /** The Durable Object (SQLite-backed: wrangler.toml `new_sqlite_classes`). */
 export class AsgmMeter {
   private core: MeterCore
-  constructor(state: MeterState, _env?: unknown) {
+  constructor(state: MeterState) {
     this.core = new MeterCore(state.storage.sql)
   }
   async fetch(req: Request): Promise<Response> {

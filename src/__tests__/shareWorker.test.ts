@@ -1,9 +1,10 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from 'vitest'
-import { b64, fakeKV, get, png, postTo } from './workerFakes'
 import { limited } from '../../workers/grades/src/common'
 import worker from '../../workers/grades/src/index'
-import { appUrl, checkPng, MAX_PNG, newId, parseMeta, TTL_SECONDS } from '../../workers/grades/src/share'
+import { appUrl } from '../../workers/grades/src/links'
+import { checkPng, MAX_PNG, newId, parseMeta, TTL_SECONDS } from '../../workers/grades/src/share'
+import { b64, fakeKV, get, png, postTo } from './workerFakes'
 
 const meta = (over: Record<string, unknown> = {}) => ({
   league: 'NYC Fantasy Football',

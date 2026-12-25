@@ -1,4 +1,4 @@
-// Shared trades. The app posts the 1200×630 card of a trade and the facts printed on it (lib/tradeShare `TradeCard`:
+// Shared trades. The app posts the 1200×630 card of a trade and the facts printed on it (src/engine/tradeShare `TradeCard`:
 // the teams, the players, the blocks the sender chose to show, a note), and gets back a short link. Unlike a shared
 // Power Rank, the link is a page of its own for everyone: link-preview bots read its Open Graph tags, and a person
 // sees the trade, with a button that opens it in the app's trade builder for a member of the league.
@@ -16,7 +16,6 @@ import { LEAGUE_ID, SITE, tradeAppUrl } from './links'
 import { BOTS, CARD, cardAlt, clean, esc, ID, int, pageHead, readBody, servePng, storeCard, text, type ShareEnv } from './share'
 import { MAX_DEAL_PARTS, MAX_DEAL_TEAMS, MAX_TRADE_META, parseTrade, tradeText, type LinkDeal } from './tradeLink'
 
-export { MAX_TRADE_META }
 const PLAYER_ID = /^[A-Za-z0-9_-]{1,24}$/
 const TAGS = ['buy low', 'sell high'] as const
 const TONES = ['pos', 'neg', 'neutral'] as const
@@ -36,9 +35,9 @@ export type TradeMeta = {
   sides: { rosterId: number; head: string; focus: boolean; faab: number; players: { id: string; name: string; pos: string; team: string | null; ppw: number | null; tag: (typeof TAGS)[number] | null; from: string | null }[] }[]
   stats: { label: string; value: string; unit: string | null; sub: string | null; tone: (typeof TONES)[number] }[]
   strip: { week: number; delta: number }[] | null
-  /** With the strip, the lineup change a week its dashed line marks (lib/tradeShare `TradeCard.net`). */
+  /** With the strip, the lineup change a week its dashed line marks (src/engine/tradeShare `TradeCard.net`). */
   net: number | null
-  /** The deal as the app's link carries it (lib/tradeShare `encodeDeal`): always the one the sides picture. */
+  /** The deal as the app's link carries it (src/engine/tradeShare `encodeDeal`): always the one the sides picture. */
   trade: string
 }
 
