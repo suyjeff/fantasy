@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import type { Analysis } from '@/engine/analysis'
 import { filterPlayers, sortPlayers, type FaSort, type PosFilter } from '@/engine/availability'
 import { suggestBid } from '@/engine/faab'

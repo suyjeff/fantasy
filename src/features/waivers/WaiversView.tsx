@@ -25,10 +25,8 @@ import { useFantasy } from '@/shared/store/fantasy'
 import WaiverMoves from './WaiverMoves'
 import FreeAgentBrowser from './FreeAgentBrowser'
 import {
-  Footnote,
   CenterMeter,
   Empty,
-  N,
   Num,
   PageHeader,
   Panel,
@@ -338,7 +336,7 @@ const WaiversView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysi
 
         {me && (
           <TabSection id="moves" active={tab === 'moves'}>
-            <WaiverMoves data={data} analysis={analysis} adds={adds} trending={trending} drops={drops} playoffWeeks={bracketWeeks} onBrowse={() => onSub('available')} onStream={() => onSub('stream')} />
+            <WaiverMoves data={data} analysis={analysis} adds={adds} trending={trending} drops={drops} playoffWeeks={bracketWeeks} onStream={() => onSub('stream')} />
           </TabSection>
         )}
 
@@ -389,7 +387,6 @@ const WaiversView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysi
                     unit={myProj ? 'pts' : undefined}
                     flag={myOnBye ? { text: 'bye or out', tone: 'warn' } : undefined}
                     sub={myProj ? (players[myProj.id]?.name ?? myProj.id) : 'none rostered'}
-                    hint={myOnBye && myProj ? `${players[myProj.id]?.name ?? myProj.id} is on a bye or out: you need one this week.` : undefined}
                   />
                   <Stat
                     label="Best this week"
@@ -406,7 +403,6 @@ const WaiversView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysi
                         'no free agents projected'
                       )
                     }
-                    hint={picks ? `${players[picks.week.id]?.name ?? ''}${picks.week.vsMine != null ? `, ${fmtSigned(picks.week.vsMine, 1)} pts against ${mineLabel}` : ''}.` : undefined}
                   />
                   {!phone && <Stat label="Most upside" value={picks ? pct(picks.upside.boom) : '–'} unit={picks ? 'to boom' : undefined} sub={picks ? players[picks.upside.id]?.name : undefined} />}
                   {!phone && (
@@ -435,12 +431,6 @@ const WaiversView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysi
                     <div className="p-4 text-13 text-ff-muted">No free agent here has a week {week} projection.</div>
                   )}
                 </Panel>
-                <Footnote label="What the columns mean">
-                  <span className="text-ff-text2">Proj</span> mixes betting props into next week. <span className="text-ff-text2">{pos === 'DEF' ? 'Opp total' : 'Team total'}</span>{' '}
-                  {pos === 'DEF' ? 'is what the offense he faces should score' : 'is what his offense should score'} (<N>m</N> = from props, else the Vegas line).{' '}
-                  <span className="text-ff-text2">Matchup</span> is what this opponent {pos === 'DEF' ? 'gives up to defenses' : `allows ${pos}s`} vs avg
-                  {!ownSeason ? ' (needs this season’s results)' : ''}. <span className="text-ff-text2">Boom</span> is the chance of <N>{fmt(starter)}+</N>, what an avg starter scores. Green weeks ahead are easy, red tough.
-                </Footnote>
               </>
             )}
           </div>

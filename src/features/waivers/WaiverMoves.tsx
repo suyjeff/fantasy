@@ -11,7 +11,6 @@ import { useFantasy } from '@/shared/store/fantasy'
 import PlayerName from '@/shared/ui/PlayerName'
 import {
   Badge,
-  Button,
   Empty,
   N,
   Panel,
@@ -181,7 +180,6 @@ const WaiverMoves = ({
   trending,
   drops,
   playoffWeeks,
-  onBrowse,
   onStream,
 }: {
   data: LeagueData
@@ -191,7 +189,6 @@ const WaiverMoves = ({
   drops: string[]
   /** Playoff mode: the weeks you still play. Gains count only these, streams aim at them, and FAAB is spent on them. */
   playoffWeeks?: number[] | null
-  onBrowse: () => void
   onStream: () => void
 }) => {
   const { models } = useFantasy('models')
@@ -461,11 +458,6 @@ const WaiverMoves = ({
           )}
         </div>
       )}
-
-      <Button size="lg" onClick={onBrowse} className="sm:self-start">
-          Browse free agents
-          <ChevronIcon dir="right" className="ms-1" />
-        </Button>
 
       {lowValue && (
         <Callout kind="insight">
