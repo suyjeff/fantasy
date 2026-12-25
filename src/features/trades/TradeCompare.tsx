@@ -638,7 +638,7 @@ const CompareView = ({ onSuggested }: { onSuggested: () => void }) => {
         const wait = cellWait(col)
         if (wait) return wait
         const m = col.mine!
-        const v = headline(m)!
+        const v = m.net.mid
         const ds = m.perWeek.map((w) => w.delta)
         return (
           <Figure

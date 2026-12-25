@@ -235,7 +235,7 @@ const Minimized = ({ trade, label, phone, onOpen, onClose, autoFocus }: { trade:
   const { analysis } = useFantasy('analysis')
   const me = analysis.myRosterId!
   const name = (t: number) => analysis.teamById[t]?.name ?? `#${t}`
-  // Priced once per deal and kept (TradeBuilder's useDealRead), so minimizing never prices a deal again.
+  // Priced once per deal and kept (useDealRead), so minimizing never prices a deal again.
   const read = useDealRead(trade.deal)
   const lineup = headline(read?.sides.find((s) => s.rosterId === me))
   const line = dealSummary(trade.deal, me, name)

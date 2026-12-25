@@ -24,8 +24,8 @@ export type DealPricing = {
  * one showing its figure, never prices the same deal twice. */
 const priced = new WeakMap<Deal, { on: object; faab: object | null; read: DealRead | null }>()
 
-/** Your side's figure, read first everywhere: lineup plus FAAB when FAAB moves, else the lineup alone. */
-export const headline = (side: DealSide | undefined) => (side ? (side.faab ? side.net.mid : side.lineup) : null)
+/** A side's figure, read first everywhere: its lineup, plus its FAAB where some moves. */
+export const headline = (side: DealSide | undefined) => side?.net.mid ?? null
 
 /**
  * A pricer for deals, steady for the league data it prices on: each deal priced once and kept (the `priced` cache),

@@ -47,20 +47,12 @@ import { injuryShort } from '@/shared/lib/labels'
 import { haptic } from '@/shared/lib/haptics'
 import { feedback } from '@/shared/lib/feedback'
 
-// Pricing and the small glyphs live apart (dealRead, icons), so the dock's minimized cards, the share button and
-// Assistant GM's cards can use them without this file, which loads when a trade is opened.
-import { acceptOf, headline, useDealPricing, useDealRead, useDealReader, type DealPricing, type DealUpdate } from '@/shared/hooks/dealRead'
-export { acceptOf, headline, useDealPricing, useDealRead, useDealReader, CLOSE, Glyph, MINIMIZE }
-export type { DealPricing, DealUpdate }
+import { headline, type DealPricing, type DealUpdate } from '@/shared/hooks/dealRead'
+import type { DockStep } from './lib/dock'
 
 // The trade builder's body: pick the teams and the players, then review the deal priced for every side. On a phone
 // the two are steps of one sheet; on a wide screen they sit side by side. It holds no deal of its own: the dock
 // (TradeDock) keeps it, so it survives being minimized and moving between pages.
-
-/** The most teams in one deal: the same limit a shared trade's link holds to. */
-export const MAX_TEAMS = MAX_DEAL_TEAMS
-export type BuilderStep = 'pick' | 'review'
-export type BuilderLayout = 'steps' | 'split'
 
 // ---- Small pieces ----
 
@@ -124,7 +116,7 @@ const TeamsSection = ({ deal, update, onView, onClear }: { deal: Deal; update: D
   const partners = deal.teams.filter((t) => t !== me)
   const [choosing, setChoosing] = useState(false)
   const others = analysis.teams.filter((t) => !deal.teams.includes(t.rosterId))
-  const canAdd = deal.teams.length < MAX_TEAMS && others.length > 0
+  const canAdd = deal.teams.length < MAX_DEAL_TEAMS && others.length > 0
   // With no partner yet, choosing one is the whole job, so the league is laid out from the start.
   const open = canAdd && (choosing || partners.length === 0)
   const record = (id: number) => {
@@ -146,7 +138,7 @@ const TeamsSection = ({ deal, update, onView, onClear }: { deal: Deal; update: D
           Teams
         </h3>
         <span className="flex items-center gap-2 font-mono text-10.5 text-ff-muted">
-          {partners.length ? `${deal.teams.length} of ${MAX_TEAMS}` : `up to ${MAX_TEAMS}`}
+          {partners.length ? `${deal.teams.length} of ${MAX_DEAL_TEAMS}` : `up to ${MAX_DEAL_TEAMS}`}
           {dealActive(deal) && (
             <button
               type="button"
@@ -546,7 +538,7 @@ const Rosters = ({ deal, update, view, onView }: { deal: Deal; update: DealUpdat
 /** The verdict for you, first and largest: what your lineup gains a week, how often, at what value, and the odds. */
 const Hero = ({ side, odds, stale, many, deal, onAsk }: { side: DealSide; odds: number | null; stale: boolean; /** Two or more other teams, so "yes" is all of them. */ many: boolean; deal: Deal; onAsk?: () => void }) => {
   const { data, analysis } = useFantasy('data', 'analysis')
-  const v = side.faab ? side.net.mid : side.lineup
+  const v = side.net.mid
   const tone = toneOf(v)
   const word = tone === 'pos' ? 'Better for you' : tone === 'neg' ? 'Worse for you' : 'About even for you'
   const weeks = side.perWeek.length
@@ -963,7 +955,7 @@ const STEPS = ['pick', 'review'] as const
  * The step switch under a phone header: Pick, then Review, with what is moving counted in words on the Review tab
  * ("Review · 3 moving"). One tab stop; the arrows, Home and End move between the two.
  */
-const StepTabs = ({ step, setStep, count, ids }: { step: BuilderStep; setStep: (s: BuilderStep) => void; count: number; ids: string }) => {
+const StepTabs = ({ step, setStep, count, ids }: { step: DockStep; setStep: (s: DockStep) => void; count: number; ids: string }) => {
   const list = useRef<HTMLDivElement>(null)
   const onKey = (e: React.KeyboardEvent) => {
     const at = STEPS.indexOf(step)
@@ -1009,7 +1001,7 @@ const Tray = ({ deal, pricing, onReview }: { deal: Deal; pricing: DealPricing; o
   const me = analysis.myRosterId!
   const n = deal.moves.length
   const mine = pricing.read?.sides.find((s) => s.rosterId === me)
-  const v = mine ? (mine.faab ? mine.net.mid : mine.lineup) : null
+  const v = headline(mine)
   const ready = dealActive(deal)
   return (
     <div className="flex h-[60px] shrink-0 items-center gap-2.5 border-t border-ff-line bg-ff-panel px-3">
@@ -1180,11 +1172,11 @@ const TradeBuilder = ({
   deal: Deal
   update: DealUpdate
   pricing: DealPricing
-  step: BuilderStep
-  setStep: (s: BuilderStep) => void
+  step: DockStep
+  setStep: (s: DockStep) => void
   view: number
   setView: (t: number) => void
-  layout: BuilderLayout
+  layout: 'steps' | 'split'
   header: ReactNode
   onClear: () => void
   /** An action for the review step's footer (the compare toggle, on a phone, where the header has no room for it). */
@@ -1201,7 +1193,7 @@ const TradeBuilder = ({
   const said = useRef('')
   if (!pricing.stale) {
     const mine = pricing.read?.sides.find((x) => x.rosterId === me)
-    const v = mine ? (mine.faab ? mine.net.mid : mine.lineup) : null
+    const v = headline(mine)
     said.current =
       v == null
         ? ''
@@ -1221,7 +1213,7 @@ const TradeBuilder = ({
     const top = rosterTop.current
     if (box && top && box.scrollTop < top.offsetTop) box.scrollTo({ top: top.offsetTop, behavior: reducedMotion() ? 'auto' : 'smooth' })
   }
-  const goStep = (s: BuilderStep) => {
+  const goStep = (s: DockStep) => {
     if (s !== step) haptic.tick()
     setStep(s)
     scroller.current?.scrollTo({ top: 0 })
