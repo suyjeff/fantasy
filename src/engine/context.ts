@@ -1,27 +1,15 @@
-// What a raw weekly projection leaves out, and the adjustments that put it back.
+// What a raw weekly projection leaves out. Sleeper's already price the opponent, byes and, for injuries their analysts
+// have modelled, a return date and the backup's bigger role until then; re-pricing any of that would count it twice.
+// Three things are missing:
 //
-// Sleeper's weekly projections (Rotowire) already price a lot: the opponent
-// each week, byes, and — for injuries their analysts have modelled — a return
-// date and the backup's bigger role until then. Measured on 2026 data, a
-// starter zeroed in some weeks and back in others hands his backup the work in
-// exactly those weeks. Re-pricing any of that here would count it twice.
+//   1. Injury risk in weeks a player is projected healthy: a projection is "if he plays". Skill players suit up for about
+//      86% of their team's games, and the ones who missed games keep missing them (one season's availability
+//      correlates 0.42 with the next, 146 players, 2024–25).
+//   2. A designation that disagrees with the projection. Ja'Marr Chase was listed Out going into week 5 of 2026 and still
+//      projected for 17.4.
+//   3. Where an absent player's production goes: to the next man up, which is what makes a handcuff worth a spot.
 //
-// What they leave out is the subject of this file:
-//
-//   1. Injury risk in weeks a player is projected healthy. A projection is
-//      "if he plays" (every row carries gp: 1). Skill players actually suit up
-//      for about 86% of their team's games, and the ones who missed games
-//      before keep missing them: one season's availability correlates 0.42
-//      with the next across 146 fantasy-relevant players in 2024–25.
-//   2. A designation that disagrees with the projection. Ja'Marr Chase was
-//      listed Out on Sleeper going into week 5 of 2026 and still projected for
-//      17.4. One of the two is wrong, and the projection alone cannot say which.
-//   3. Where an absent player's production goes. When a starter misses time
-//      his touches do not vanish; they go to the next man up. That is what makes
-//      a handcuff worth rostering and a backup a buy-low before the news breaks.
-//
-// The adjusted horizon is still points per player per week, so everything
-// downstream — lineups, replacement level, trade search — runs unchanged on it.
+// The adjusted horizon is still points per player per week, so everything downstream runs unchanged on it.
 
 import type { Horizon } from './trades'
 import type { PlayerMap, StatLine } from '@/data/types'

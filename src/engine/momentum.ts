@@ -1,17 +1,7 @@
-// What the last week or two does to a trade conversation, which a season-long model deliberately ignores.
-//
-// Two habits, both about how people react to recent results rather than what the results mean:
-//
-//   Form. A good player with a bad game is priced off that game for a week or so: his manager is
-//   frustrated with him and the room reads the box score. A spike does the reverse. When the player's
-//   outlook has not moved (healthy, same role, the model still expects what it expected), that gap is a
-//   price to buy at or sell into.
-//
-//   Urgency. A team on a losing streak, especially one sliding toward the playoff line, is the one
-//   looking to shake things up; a team that keeps winning has little reason to touch its roster.
-//
-// Both are small, bounded nudges to the trade read (src/engine/behavior) and to which suggestions surface
-// (src/engine/trades), never a reason on their own.
+// What the last week or two does to a trade conversation, which a season-long model deliberately ignores: a player is
+// priced off his last game for a week or so, a buy or a sell when his outlook has not moved, and a team on a losing
+// streak is the one looking to shake things up. Both are small, bounded nudges to the trade read (behavior.ts) and to
+// which suggestions surface (trades.ts), never a reason on their own.
 
 import type { PlayerContext, Usage } from './context'
 import { ROLE_SWING } from './context'

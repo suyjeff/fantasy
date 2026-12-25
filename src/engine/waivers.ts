@@ -1,19 +1,6 @@
-// Waiver wire: who to add for the long haul, and who to stream for a week.
-//
-// Streaming (quarterbacks, kickers, defenses) is mostly matchup, so each
-// candidate is read four ways, every one from data already on the page:
-//
-//   projection   Sleeper's league-scored projection for the week (blended with
-//                prop lines for the coming week, like everywhere else).
-//   environment  The implied team total: points the market expects the team
-//                to score. From the kicker's extra-point and field-goal props
-//                when the board has them (the market itself), otherwise from
-//                Sleeper's projected points allowed by the opponent's defense,
-//                which is built on the Vegas line.
-//   matchup      Fantasy points the opponent has given up to the position per
-//                game this season, as a share of the league average.
-//   upside       Chance of a starter-level week: the projection read against
-//                the position's measured week-to-week spread.
+// Waiver wire: who to add for the long haul, and who to stream for a week. Streaming is mostly matchup, so a candidate is
+// read four ways: his projection, his team's implied total, what the opponent gives up to the position, and his chance
+// of a starter-level week.
 
 import type { Analysis } from './analysis'
 import type { Horizon } from './trades'
@@ -52,29 +39,21 @@ export type Allowed = {
 }
 
 /**
- * Games of league-average defense mixed into every team's number. A few weeks
- * of points allowed are mostly the quarterbacks a defense happened to draw, so
- * four games in, a team's own record carries a bit over half the weight.
+ * Games of league-average defense mixed into every team's number: a few weeks of points allowed are mostly the
+ * quarterbacks a defense happened to draw.
  */
 export const ALLOWED_PRIOR_GAMES = 3
 
 /**
- * Fantasy points each NFL team has given up to a position per game, season to
- * date. For quarterbacks and kickers that is what the opposing player scored;
- * for defenses it is read the other way round, as what an offense hands the
- * defense across from it (sacks, turnovers, points), so a high number is a
- * soft offense to stream against.
+ * Fantasy points each NFL team has given up to a position per game, season to date. For defenses it is read the other way
+ * round, as what an offense hands the defense across from it, so a high number is a soft offense to stream against.
  *
- * Quarterbacks and kickers count the top scorer at the position on the team
- * that week, so a garbage-time backup does not halve the number. Running backs,
- * receivers and tight ends count the whole room, since that is what a defense
- * gives up to the position.
+ * Quarterbacks and kickers count the week's top scorer on the team, so a garbage-time backup does not halve the number;
+ * backs, receivers and tight ends count the whole room, since that is what a defense gives up.
  *
- * Sleeper's weekly stat lines do not say which team a player played for, so a
- * player is read on his current team. A week where that team had no game (he
- * moved since) is skipped rather than charged to the wrong defense; a move
- * between two teams that both played that week cannot be caught, which is rare
- * at quarterback and kicker and impossible for a defense.
+ * Sleeper's weekly stat lines do not say which team a player played for, so he is read on his current one. A week where
+ * that team had no game is skipped rather than charged to the wrong defense; a move between two teams that both played
+ * cannot be caught.
  */
 export const pointsAllowed = (
   weekPoints: Record<number, Record<string, number>>,
@@ -334,9 +313,8 @@ export const streamReasons = (r: StreamRow, pos: StreamPos, teamCount = 32): Str
 
 // ---- The waiver plan: every move worth making, grouped by what it is for ----
 //
-// One ranked list mixes up decisions that are made differently. A lineup upgrade is a rest-of-season call worth
-// real FAAB; a stream is one week's matchup at a position you churn anyway; a stash is a bench bet on later weeks;
-// a handcuff insures a starter you already have. Each group is ranked on its own number.
+// Grouped, since the decisions are made differently: an upgrade is a rest-of-season call worth real FAAB, a stream one
+// week's matchup, a stash a bench bet on later weeks, a handcuff insurance on a starter. Each ranks on its own number.
 
 /** Positions streamed week to week: the matchup moves them more than the player does. */
 export const WEEKLY_STREAM: StreamPos[] = ['QB', 'TE', 'K', 'DEF']

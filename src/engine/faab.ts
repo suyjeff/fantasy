@@ -1,16 +1,5 @@
-// FAAB: what a waiver dollar buys in this league, and what to bid.
-//
-// Everything is read from the league itself. The going rate is the spread of
-// winning bids (this season, or last season's while this one has too few to
-// say anything). The exchange rate is dollars paid per point a week of
-// rest-of-season value, from the players this season's bids actually bought,
-// taking the median so one panic bid does not set the price.
-//
-// FAAB is a tiebreaker, not a currency to build around: a budget buys free
-// agents, and the best free agent is rarely a starter for long. So in trades it
-// counts for little and is capped (no amount of it is worth a lineup regular),
-// and a bid never exceeds what winning requires: one dollar over the richest
-// other team.
+// FAAB: what a waiver dollar buys in this league, and what to bid, read from the league's own winning bids. A budget buys
+// free agents, and the best free agent is rarely a starter for long, so in trades it counts for little and is capped.
 
 import type { Analysis } from './analysis'
 import type { LeagueData } from '@/data/useLeagueData'

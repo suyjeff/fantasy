@@ -1,38 +1,5 @@
-// What players are worth in a trade conversation, as people actually price
-// them, rather than the points they add.
-//
-// The lineup model is right that a better defense adds a point or two a week.
-// But nobody in a league hands over a receiver they drafted for a defense and
-// a streaming quarterback, and an offer built that way reads as a joke. Two
-// human habits are priced here:
-//
-//   Streamable positions. Kickers and defenses are picked up and dropped
-//   weekly, so they carry almost no trade value; they are also left out of
-//   the trade search entirely. Quarterbacks past the league's starting demand
-//   (QB13 and down in a 12-team, one-QB league) are streamers too, easing to
-//   about a third of their points by QB18. The rank is the consensus one, since
-//   reputation is what people trade on: an injured franchise quarterback
-//   whose rest-of-season points have dipped is still nobody's streamer.
-//
-//   Attachment. Managers hold the players they drafted above what they would
-//   pay for them (the endowment effect), and hold this season's waiver pickups
-//   loosely. Prying away a drafted player costs a modest premium. The size is
-//   a judgement, not a measurement: a fifth over the points, small enough
-//   that a clearly better offer still clears it.
-//
-// And two more habits shape what a player is worth in the room, before any of
-// the above:
-//
-//   Reputation. Nobody prices a second-round pick by his last three games. The
-//   room reads the consensus rankings and remembers where a player went in the
-//   draft, so a star in a slump, or hurt, still fetches far more than his
-//   projection says. The price is the model's value blended with both (see
-//   `tradeMarket`); without that blend the search happily "buys" such a player
-//   for a bench body, since by points alone he is one.
-//
-//   Stars are scarce. Two 4-point players are not worth one 8-point player,
-//   because the second roster spot is not worth the first. Value is convex in
-//   points (`starValue`), so a package of parts adds up to less than the whole.
+// What players are worth in a trade conversation, as people price them, rather than the points they add. The lineup model
+// is right that a better defense adds a point or two a week, but an offer of a defense for a receiver reads as a joke.
 
 import { perceivedValues, valuesAtRanks, type Consensus } from './consensus'
 import { starterDemand } from './lineup'
@@ -43,14 +10,20 @@ import { round2, sum } from '@/shared/lib/num'
 
 /** Positions nobody trades for: left out of the trade search. */
 export const UNTRADED_POSITIONS = new Set(['K', 'DEF'])
-/** Trade value per point for a streaming-tier player at each position. */
+/**
+ * Trade value per point for a streaming-tier player at each position: kickers and defenses are picked up and dropped
+ * weekly, and so are quarterbacks past the league's starting demand (`tradeCurrency`).
+ */
 export const STREAM_FACTOR: Record<string, number> = { K: 0.1, DEF: 0.1, QB: 0.35 }
-/** What a manager's own drafted (or kept) player costs, over his points. */
+/**
+ * What a manager's own drafted (or kept) player costs, over his points: people hold what they own above what they would
+ * pay for it. Judgement, not a measurement, and small enough that a clearly better offer clears it.
+ */
 export const ATTACHMENT = 1.2
 /**
- * How much each opinion counts toward a player's price. Judgement, not a fit: the model has the points, the
- * consensus has what the room believes, and the draft has what each manager paid and still remembers. The
- * draft's share fades as the season gives them something else to look at (`draftShare`).
+ * How much each opinion counts toward a player's price. Judgement, not a fit: the model has the points, the consensus what
+ * the room believes, and the draft what each manager paid and still remembers. On the model alone, the search buys a
+ * star in a slump for a bench body, since by points he is one.
  */
 export const REPUTATION = { model: 0.5, consensus: 0.35, draft: 0.2 }
 /**
@@ -61,17 +34,16 @@ export const PRICING_VERSION = 2
 /** Shape of the star premium: value = scale · (points / scale)^exp. Five points a week is worth five; ten, about twelve. */
 export const STAR = { scale: 5, exp: 1.25 }
 
-/** Convex trade value of a player worth `v` points a week above replacement: a star counts for more than his points. */
+/** Convex in points: two 4-point players are not worth one 8-point player, because the second roster spot is worth less. */
 export const starValue = (v: number) => (v <= 0 ? 0 : STAR.scale * (v / STAR.scale) ** STAR.exp)
 
 /** The draft's share of a price after `weeksPlayed` weeks: full at the start, a quarter of that by midseason. */
 export const draftShare = (weeksPlayed: number) => Math.max(REPUTATION.draft * 0.25, REPUTATION.draft - 0.015 * Math.max(0, weeksPlayed))
 
 /**
- * What each player is worth in a trade conversation, in points a week above replacement: the model's value
- * blended with the consensus reading and the draft slot, whichever of them exist for him. A player a source
- * does not cover is read at the other sources alone, never at zero, so a miss is not a bargain. (A model value of
- * zero or less is a reading, not a miss: it counts, as zero.)
+ * What each player is worth in a trade conversation, in points a week above replacement: the model's value blended with
+ * the consensus reading and the draft slot. A player a source does not cover is read at the others alone, so a miss is
+ * not a bargain; a model value of zero or less is a reading, and counts as zero.
  */
 export const tradeMarket = (input: { market: Record<string, number>; consensus?: Consensus | null; draft?: DraftBoard | null; weeksPlayed?: number }): Record<string, number> => {
   const { market } = input
@@ -179,11 +151,7 @@ export const rosterStanding = (input: {
   return out
 }
 
-/**
- * Per-player trade value factors for the league. Streaming tier is set by the
- * league's own starter demand: in a superflex league far more quarterbacks
- * are starters, and none of them stream.
- */
+/** Per-player trade value factors. The league's own starter demand sets who streams: in a superflex league far fewer quarterbacks do. */
 export const tradeCurrency = (input: {
   players: PlayerMap
   market: Record<string, number>
@@ -198,8 +166,8 @@ export const tradeCurrency = (input: {
   const { players, market } = input
   const demand = starterDemand(input.rosterPositions, input.numTeams)
   const factor: Record<string, number> = {}
-  // Quarterbacks past starting demand are streamers: by consensus rank where
-  // there is one, else by this model's rest-of-season value.
+  // Ranked by the consensus where it has him, since reputation is what people trade on: an injured franchise quarterback
+  // whose points ahead have dipped is still nobody's streamer.
   const qbStarters = Math.round(demand.QB ?? input.numTeams)
   const qbs = rankByPos(Object.keys(market).filter((id) => players[id]?.pos === 'QB'), (id) => market[id], players)
   // A ramp, not a cliff: full value through the starter line, easing to the
@@ -246,23 +214,20 @@ export const tradeValue = (ids: string[], market: Record<string, number>, curren
   ids.reduce((a, id) => a + playerValue(id, market, currency, owned), 0)
 
 // ---- How lopsided a deal reads ----
-//
-// The overpay term in the trade read (src/engine/behavior) is linear: every point a manager gives away costs the same.
-// People do not read offers that way. A small overpay is a negotiation; a big one is an insult; and some offers are
-// not offers at all: a star for nothing, a starter for a deep bench body. Those get declined on sight however
-// active or desperate the manager is, so the read sorts each deal into a tier first, judged from the side giving:
-//
-//   fair      within reach of even, or a slight overpay: the read's own terms decide
-//   overpay   asks clearly more than it gives back, by share and by size
-//   lopsided  gives back well under half, and a lot in absolute terms: no manager takes it
-//   nonsense  something for nothing (no players and no FAAB worth counting), a star for spare parts, or a
-//             starter for a bench scrap: it would never happen
-//
-// Values are what managers price (`tradeValue`), with each player's standing as a floor: a starter counts as at
-// least a starter, however low the consensus ranks his position overall (a top-10 tight end ranks around 100th
-// on the overall board, where his price is read). A cut candidate for nothing is only an overpay: managers do
-// occasionally free a dead roster spot.
 
+/**
+ * How a deal looks to the side giving. The overpay term in the trade read (behavior.ts) is linear, and people do not read
+ * offers that way: a small overpay is a negotiation, a big one an insult, however active or desperate the manager.
+ *
+ *   fair      within reach of even, or a slight overpay: the read's own terms decide
+ *   overpay   asks clearly more than it gives back, by share and by size
+ *   lopsided  gives back well under half, and a lot in absolute terms: no manager takes it
+ *   nonsense  something for nothing, a star for spare parts, or a starter for a bench scrap: it would never happen
+ *
+ * Values are what managers price (`tradeValue`), with standing as a floor: a top-10 tight end ranks around 100th on the
+ * overall board, where his price is read, and still counts as a starter. A cut candidate for nothing is only an
+ * overpay: managers do occasionally free a dead roster spot.
+ */
 export type DealTier = 'fair' | 'overpay' | 'lopsided' | 'nonsense'
 
 export const LOPSIDED = {

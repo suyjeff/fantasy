@@ -1,11 +1,5 @@
-// Expert consensus rankings, matched to Sleeper players.
-//
-// The point of a second opinion here is not to replace the model. It is that
-// the other owners in your league read these rankings. A deal your model likes
-// and the consensus calls fair is one they can say yes to; a deal the
-// consensus calls a fleecing gets declined on sight however good the numbers
-// are. So consensus feeds two things: a disagreement view (where the model and
-// the experts part ways) and the "perceived" side of how a trade looks.
+// Expert consensus rankings, matched to Sleeper players. The other owners read these rankings, so they say how a trade
+// looks to them, and where the model and the experts part ways.
 
 import type { PlayerMap } from '@/data/types'
 import { normName } from '@/shared/lib/names'

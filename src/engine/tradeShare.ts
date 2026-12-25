@@ -1,16 +1,10 @@
-// Sharing a trade as a picture and a link. The card is written for whoever is meant to read it: pitched to one
-// partner, it carries only what the deal does for them, so an offer can be sent without showing your own hand; for
-// the league, it is the trade itself and what it does for every team.
+// Sharing a trade as a picture and a link, written for whoever reads it: pitched to one partner, it carries only what
+// the deal does for them, so an offer can be sent without showing your own hand; for the league, what it does for every
+// team. Your ask, the odds they say yes, and the model's tiers and signals never reach the card in any mode.
 //
-// Everything here is pure: what each block on the card would say, whether it may be shown and why not, and the card
-// itself, built from only the blocks that are both allowed and switched on. The card is also exactly what the link
-// stores (workers/grades/src/trade.ts), so nothing hidden on the picture travels with it, apart from the deal itself:
-// the link opens the whole trade in the app (FAAB left off the picture included), where its teams are all named.
-//
-// In a pitch, a block is allowed only when it is good for the recipient: their lineup gain (and the week strip) when
-// it is a gain, their playoff odds when they rise, a starting slot of theirs that gets better, consensus value that
-// goes their way, FAAB they take in, and a buy-low player they get or a sell-high one they send. Your own gain, your
-// ask, the odds they say yes, the model's tiers and signals never reach the card in any mode.
+// The card holds only the blocks that are both allowed (in a pitch, only when good for the recipient) and switched on, and
+// it is exactly what the link stores (workers/grades/src/trade.ts), so nothing hidden on the picture travels with it but
+// the deal itself: the link opens the whole trade in the app.
 
 import type { Deal, DealRead } from './deal'
 import { makeLineupEval, slotFill, type TradeSearchInput } from './trades'

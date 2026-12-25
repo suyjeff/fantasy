@@ -1,16 +1,6 @@
-// How this league actually trades, and what that says about a new offer.
-//
-// Kept deliberately light. Nothing here knows anyone's personality; it reads
-// three things the transaction log does show:
-//
-//   engagement  waiver claims and free-agent pickups. A manager who never
-//               touches their roster rarely answers a trade offer either.
-//   history     trades made, this season and last (matched by owner), with
-//               whom, in what shapes, and how lopsided accepted deals were at
-//               today's values.
-//   perception  owners judge offers by the public rankings, not by this
-//               model. A deal the model likes that the consensus calls fair
-//               is the one that gets accepted.
+// How this league actually trades, and what that says about a new offer. Nobody's personality is guessed at; three things
+// are read: how often a manager works their roster (one who never touches it rarely answers an offer either), the trades
+// they have made, and the public rankings owners judge an offer by.
 
 import { dealTier, LOPSIDED, tradeValue, type Currency, type DealTier } from './currency'
 import { faabSweetener, faabTradeValue, type Faab } from './faab'
@@ -230,21 +220,14 @@ export const oddsCaveat = (index: number, many = false): string | null => {
 /** For a tooltip: the word and the index behind it, "Likely · 64 in 100". */
 export const oddsTitle = (index: number) => `${oddsLabel(index).label} · ${index} in 100`
 
-/**
- * The most each tier of lopsidedness may read, as a chance (currency.ts dealTier). A clear overpay reads a long shot
- * at best; a lopsided deal, or one that would never happen, no chance, whatever else is true.
- */
+/** The most each tier of lopsidedness may read, as a chance, whatever else is true (currency.ts dealTier). */
 export const TIER_CAP: Record<Exclude<DealTier, 'fair'>, number> = { overpay: 0.2, lopsided: 0.02, nonsense: 0.01 }
 
 /**
- * The read's weights, on the log-odds scale. Judgment, not fit (one league has too few trades), each small enough
- * that no single one decides, and set so the words mean what they say on the offers the app makes
- * (src/engine/__tests__/acceptCalibration.test.ts): an even deal with an ordinary manager reads about a coin flip, one that
- * fills a need for an active manager likely, a steep ask a long shot.
- *
- * Version 2 (ACCEPT_VERSION). Version 1 counted their lineup change in full both ways (+0.9 per pt/wk) on top of the
- * consensus overpay (−0.45 per pt/wk), so asking for a starter was charged twice, once as the points he scores and
- * again as what he is worth, and nearly every "Trade for him" package read under 5%.
+ * The read's weights, on the log-odds scale. Judgment, not fit (one league has too few trades), each small enough that no
+ * single one decides, and set so the words mean what they say on the offers the app makes (acceptCalibration.test.ts):
+ * an even deal with an ordinary manager reads about a coin flip, one that fills a need for an active manager likely, a
+ * steep ask a long shot.
  */
 export const ACCEPT = {
   /** Where an even deal that does nothing for them starts, before who they are. */
@@ -329,25 +312,12 @@ export type AcceptRead = {
 }
 
 /**
- * How an offer is likely to land: ACCEPT's terms added on the log-odds scale, then the deal's tier as a ceiling.
- *
- *   their lineup       +0.45 per pt/wk they gain (to +1.125); −0.25 per pt/wk they lose (to −1)
- *   perceived value    −0.25 per pt/wk they appear to give away, by consensus; +0.15 per pt/wk they appear to win (to +0.45)
- *   engagement         ±0.3 from the least to the most active manager; −1.5 more for one the log says has checked out
- *   trade history      +0.15 per trade, to +0.45; −0.15 with none; +0.3 if they have traded with you
- *   extra bodies       −0.15 per player past a 1-for-1
- *   urgency            +0.4 at most for a long losing run on the playoff bubble, down to −0.24 for a long winning run
- *                      with a safe spot (momentum.ts)
+ * How an offer is likely to land: ACCEPT's terms added on the log-odds scale, then the deal's tier as a ceiling
+ * (currency.ts dealTier, TIER_CAP).
  *
  * Each term only ever moves one way as its input does, so a bigger ask never reads likelier and a bigger gain for them
- * never reads less likely. Recent form moves the price itself rather than adding a term: a player off a dud reads
- * cheaper to the room, one off a spike dearer, by 8% (momentum.ts FORM).
- *
- * Over all of that sits the deal's tier (currency.ts dealTier). A clear overpay costs 0.3 more, and 0.15 per pt/wk past
- * the line, and reads 20% at most (a long shot); a lopsided deal 2% at most; something for nothing, a star for spare
- * parts or a starter for a bench scrap 1% at most, and its reason leads the signals. No deal reads past 90% before your
- * grades. FAAB in the deal (`idea.faab`) counts toward what they get at its capped trade value (faab.ts), so it can even
- * a small gap but never buys a star.
+ * never reads less likely. Recent form moves the price rather than adding a term (momentum.ts FORM). FAAB in the deal
+ * counts toward what they get at its capped trade value (faab.ts): it can even a small gap but never buys a star.
  */
 export const acceptRead = (
   idea: Offer,

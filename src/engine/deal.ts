@@ -1,12 +1,10 @@
-// A trade of any shape: two teams or several, players moving in every direction, FAAB moving with them. Each team
-// is priced the way the two-team scorer prices one (src/engine/trades): its best lineup week by week before and
-// after, with the extra bodies cut; trade value as managers price players (src/engine/currency); and FAAB at a
-// discounted, uncertain value.
+// A trade of any shape: two teams or several, players moving in every direction, FAAB moving with them. Each team is
+// priced the way the search prices one (trades.ts sideRead), in trade value as managers price players (currency.ts), and
+// with FAAB at a discount.
 //
-// FAAB in a trade. Managers rarely price waiver money like players: it buys optionality, not points. So a dollar
-// counts at a fraction of what it buys on the wire (src/engine/faab), lower still for a team flush with budget and
-// higher for one nearly out, which might actually need it. The fraction itself is a guess, so FAAB carries a
-// range, from half to one and a half times the middle estimate, and the totals carry it through.
+// FAAB buys optionality, not points, so a dollar counts at a fraction of what it buys on the wire (faab.ts), lower for a
+// team flush with budget and higher for one nearly out. The fraction is a guess, so FAAB carries a range, from half to
+// one and a half times the middle estimate, and the totals carry it through.
 
 import type { Analysis } from './analysis'
 import { faabTradeValue, FAAB_TRADE_CAP, FAAB_TRADE_SHARE, type Faab } from './faab'
