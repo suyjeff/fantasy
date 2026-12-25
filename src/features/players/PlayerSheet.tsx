@@ -126,17 +126,11 @@ const PlayerSheet = ({ id }: { id: string }) => {
   const usage = data.usage[id]
   const perWeek = analysis.horizon.perWeek[id]
   const market = analysis.market[id]
+  const posRank = analysis.marketRanks[id] ?? null
   // This week as played, once his game has kicked off.
   const { slate, proj } = useSlate(data, core)
   const now = useWeekNow(slate, proj)
   const thisWeek = now.of(id)
-  const posRank = useMemo(() => {
-    if (!p || market == null) return null
-    const same = Object.keys(analysis.market)
-      .filter((x) => data.players[x]?.pos === p.pos)
-      .sort((a, b) => analysis.market[b] - analysis.market[a])
-    return same.indexOf(id) + 1 || null
-  }, [p, id, market, analysis.market, data.players])
 
   // Scored against projected, week by week, with the weeks ahead dashed.
   const chart = useMemo(() => {

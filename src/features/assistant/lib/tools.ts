@@ -533,19 +533,6 @@ const startSitCards = (lg: AsgmLeague, rows: { id: string; p: number }[], week: 
   ...(rows.length > 1 ? [{ kind: 'compare' as const, title: rows.map((r) => nameOf(lg, r.id)).join(' vs '), ids: rows.slice(0, 4).map((r) => r.id) }] : []),
 ]
 
-/** Rank at his position by the model's rest-of-season value. */
-const modelPosRank = (lg: AsgmLeague, id: string) =>
-  memo(lg, 'posrank', () => {
-    const out: Record<string, number> = {}
-    const byPos: Record<string, string[]> = {}
-    for (const pid of Object.keys(lg.analysis.market)) {
-      const pos = lg.data.players[pid]?.pos
-      if (pos) (byPos[pos] ??= []).push(pid)
-    }
-    for (const ids of Object.values(byPos)) ids.sort((a, b) => lg.analysis.market[b] - lg.analysis.market[a]).forEach((pid, i) => (out[pid] = i + 1))
-    return out
-  })[id]
-
 /**
  * One entry per horizon week: opponent, what that defense means for him (favorable / neutral / unfavorable, with its
  * points allowed to his position against average), his expectation. "w15* @PIT favorable +12% 10.1".
@@ -594,7 +581,7 @@ const playerTool: ToolDef = {
     const ctx = data.context[id]
     if (perWeek != null) out.push(`Rest of season (weeks ${weeksText(data.horizon.map((h) => h.week))}): ${r1(perWeek)} pts/wk expected (${r1(active)} in weeks he plays)${ctx ? `, chance he plays a given week ${pct(ctx.play)}` : ''}.`)
     const v = analysis.market[id]
-    const mr = modelPosRank(lg, id)
+    const mr = lg.analysis.marketRanks[id]
     const ecr = data.consensus?.byId[id]
     const val: string[] = []
     if (v != null) val.push(`value ${signed(v)} pts/wk over replacement (model ${pl.pos}${mr ?? '?'})`)
@@ -1366,7 +1353,7 @@ const tradeValuesTool: ToolDef = {
     const line = (r: (typeof rows)[number]) => {
       const pv = analysis.values[r.id]
       const ecr = data.consensus?.byId[r.id]
-      return `- ${nameOf(lg, r.id)} (${posOf(lg, r.id)}${rid == null ? `, ${teamName(lg, analysis.rosteredBy[r.id])}` : ''}): model ${signed(r.model)}, room ${signed(r.price)}, gap ${signed(r.gap)}${ecr?.posRank != null ? ` · ECR ${posOf(lg, r.id)}${Math.round(ecr.posRank)} vs model ${posOf(lg, r.id)}${modelPosRank(lg, r.id) ?? '?'}` : ''}${pv?.games ? ` · season ${r1(pv.ppg)} ppg vs ${r1(analysis.horizon.perActive[r.id] ?? 0)} exp ahead` : ''}${r.f ? ` · ${r.f.kind}: ${formText(r.f)}` : ''}${statusText(lg, r.id) ? ` · ${statusText(lg, r.id)}` : ''}`
+      return `- ${nameOf(lg, r.id)} (${posOf(lg, r.id)}${rid == null ? `, ${teamName(lg, analysis.rosteredBy[r.id])}` : ''}): model ${signed(r.model)}, room ${signed(r.price)}, gap ${signed(r.gap)}${ecr?.posRank != null ? ` · ECR ${posOf(lg, r.id)}${Math.round(ecr.posRank)} vs model ${posOf(lg, r.id)}${analysis.marketRanks[r.id] ?? '?'}` : ''}${pv?.games ? ` · season ${r1(pv.ppg)} ppg vs ${r1(analysis.horizon.perActive[r.id] ?? 0)} exp ahead` : ''}${r.f ? ` · ${r.f.kind}: ${formText(r.f)}` : ''}${statusText(lg, r.id) ? ` · ${statusText(lg, r.id)}` : ''}`
     }
     const out_ = (id: string) => /^(IR|Out|PUP|Sus|Doubtful)/i.test(lg.data.players[id]?.injury ?? '')
     const sellScore = (r: (typeof rows)[number]) => r.gap + (r.f?.kind === 'sell-high' ? 1 : 0)

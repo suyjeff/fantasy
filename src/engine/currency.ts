@@ -36,6 +36,7 @@
 
 import { valueAtRank, valueCurve, perceivedValues, type Consensus } from './consensus'
 import { starterDemand } from './lineup'
+import { rankByPos } from './war'
 import { lastName } from '@/shared/lib/names'
 import type { DraftBoard, PlayerMap, SleeperTransaction } from '@/data/types'
 import { round2 } from '@/shared/lib/num'
@@ -156,14 +157,7 @@ export const rosterStanding = (input: {
   const { players, market, rosters } = input
   const demand = starterDemand(input.rosterPositions, input.numTeams)
   const posOf = (id: string) => players[id]?.pos
-  // Rank by trade value at each position, for players the consensus does not rank.
-  const byValue: Record<string, string[]> = {}
-  for (const id of Object.keys(market)) {
-    const pos = posOf(id)
-    if (pos) (byValue[pos] ??= []).push(id)
-  }
-  const valueRank: Record<string, number> = {}
-  for (const ids of Object.values(byValue)) ids.sort((a, b) => (market[b] ?? 0) - (market[a] ?? 0)).forEach((id, i) => (valueRank[id] = i + 1))
+  const valueRank = rankByPos(Object.keys(market), (id) => market[id], players)
   const rankOf = (id: string) => input.consensus?.byId[id]?.posRank ?? valueRank[id] ?? Infinity
   // How deep the league rosters: at each position, and skill players in all.
   const rostered: Record<string, number> = {}
@@ -227,17 +221,14 @@ export const tradeCurrency = (input: {
   // Quarterbacks past starting demand are streamers: by consensus rank where
   // there is one, else by this model's rest-of-season value.
   const qbStarters = Math.round(demand.QB ?? input.numTeams)
-  const byMarket = Object.keys(market)
-    .filter((id) => players[id]?.pos === 'QB')
-    .sort((a, b) => (market[b] ?? 0) - (market[a] ?? 0))
+  const qbs = rankByPos(Object.keys(market).filter((id) => players[id]?.pos === 'QB'), (id) => market[id], players)
   // A ramp, not a cliff: full value through the starter line, easing to the
   // streamer price by half again past it (QB12 → QB18 in a 12-team league).
-  byMarket.forEach((id, i) => {
-    const ecr = input.consensus?.byId[id]?.posRank
-    const rank = ecr != null ? ecr : i + 1
+  for (const id of Object.keys(qbs)) {
+    const rank = input.consensus?.byId[id]?.posRank ?? qbs[id]
     const t = Math.min(1, Math.max(0, (rank - qbStarters) / (qbStarters / 2)))
     if (t > 0) factor[id] = 1 - t * (1 - STREAM_FACTOR.QB)
-  })
+  }
   // Only players a trade can price: anyone with a market value, and anyone on a roster.
   const priced = new Set([...Object.keys(market), ...input.rosters.flatMap((r) => r.players)])
   for (const id of priced) {

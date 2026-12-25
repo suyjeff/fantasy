@@ -202,18 +202,6 @@ const WaiverMoves = ({
   const week = po ? po[0] : (data.horizon[0]?.week ?? null)
   const span = po ? (po.length === 1 ? `wk ${po[0]}` : `wks ${po[0]}–${po[po.length - 1]}`) : null
 
-  // Model rank at the position, by rest-of-season value, to set beside FantasyPros'.
-  const modelRank = useMemo(() => {
-    const out: Record<string, number> = {}
-    const byPos: Record<string, string[]> = {}
-    for (const id of Object.keys(analysis.market)) {
-      const pos = players[id]?.pos
-      if (pos) (byPos[pos] ??= []).push(id)
-    }
-    for (const ids of Object.values(byPos)) ids.sort((a, b) => analysis.market[b] - analysis.market[a]).forEach((id, i) => (out[id] = i + 1))
-    return out
-  }, [analysis.market, players])
-
   const plan = useMemo(() => {
     if (me == null) return null
     const startable = [...new Set(analysis.slots.flatMap((s) => s.eligible))]
@@ -250,7 +238,7 @@ const WaiverMoves = ({
     const why: Reason[] = []
     const ecr = data.consensus?.byId[id]
     if (ecr?.posRank != null) {
-      const m = modelRank[id]
+      const m = analysis.marketRanks[id]
       const ahead = m != null && ecr.posRank < m - 3
       const behind = m != null && ecr.posRank > m + 3
       const theirs = (

@@ -2,21 +2,19 @@ import { describe, expect, it } from 'vitest'
 import { startingSlots } from '../lineup'
 import {
   applyTrade,
-  averageStarter,
   findTargets,
   findTrades,
   horizonValues,
   isWaiverFill,
   makeHorizonEval,
   makeLineupEval,
-  marketValues,
   packageGives,
-  projectedReplacement,
   rosterCapacity,
   scoreTrade,
   teamNeeds,
   type Horizon,
 } from '../trades'
+import { averageStarter, marketValues, replacementLevel } from '../war'
 import type { PlayerMap } from '@/data/types'
 
 const P = (id: string, pos: string, fpos = [pos]): PlayerMap[string] => ({
@@ -171,12 +169,12 @@ describe('replacement level and market value', () => {
   }
   it('sets the line past the last starter by the bench factor', () => {
     // 4 teams x (2 RB + 0.45 FLEX) = 9.8 starters; x1.6 -> rank 16.
-    const repl = projectedReplacement(pts, players, ROSTER_POSITIONS, 4, 0.6)
+    const repl = replacementLevel(pts, players, ROSTER_POSITIONS, 4, 0.6)
     expect(repl.RB).toBeCloseTo(15) // mean of ranks 15, 16, 17 -> 16, 15, 14
   })
   it('raises the line as the bench factor grows', () => {
-    const shallow = projectedReplacement(pts, players, ROSTER_POSITIONS, 4, 0)
-    const deep = projectedReplacement(pts, players, ROSTER_POSITIONS, 4, 1)
+    const shallow = replacementLevel(pts, players, ROSTER_POSITIONS, 4, 0)
+    const deep = replacementLevel(pts, players, ROSTER_POSITIONS, 4, 1)
     expect(shallow.RB).toBeGreaterThan(deep.RB)
   })
   it('averages the top starters for the average-starter line', () => {
@@ -236,7 +234,7 @@ const buildLeague = () => {
   A.players.forEach((id) => (rosteredBy[id] = 1))
   B.players.forEach((id) => (rosteredBy[id] = 2))
   const values = horizonValues(horizon)
-  const replacement = projectedReplacement(values.perActive, players, ROSTER_POSITIONS, 2, 0.6)
+  const replacement = replacementLevel(values.perActive, players, ROSTER_POSITIONS, 2, 0.6)
   return {
     players,
     pts,

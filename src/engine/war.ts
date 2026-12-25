@@ -30,6 +30,45 @@ export const DEFAULT_MODEL: ModelConfig = { benchFactor: 0.6, halfLife: 4, riskA
 
 export type ReplacementLevels = Record<number, Record<string, number>> // week -> pos -> pts
 
+/** The mean points of the players ranked `from` up to `to` at each position the league starts, best first. */
+const meanAtRanks = (
+  pts: Record<string, number>,
+  players: PlayerMap,
+  rosterPositions: string[],
+  numTeams: number,
+  range: (starters: number, players: number) => [from: number, to: number],
+): Record<string, number> => {
+  const byPos: Record<string, number[]> = {}
+  for (const id of Object.keys(pts)) {
+    const pos = players[id]?.pos
+    if (pos) (byPos[pos] ??= []).push(pts[id])
+  }
+  const out: Record<string, number> = {}
+  for (const [pos, starters] of Object.entries(starterDemand(rosterPositions, numTeams))) {
+    const sorted = (byPos[pos] ?? []).sort((a, b) => b - a)
+    out[pos] = round2(mean(sorted.slice(...range(starters, sorted.length))))
+  }
+  return out
+}
+
+/**
+ * Replacement level at each position: the points of the player ranked just past everyone the league starts there.
+ * `benchFactor` pushes the line past the last starter and into the bench, roughly where a waiver pickup sits.
+ */
+export const replacementLevel = (
+  pts: Record<string, number>,
+  players: PlayerMap,
+  rosterPositions: string[],
+  numTeams: number,
+  benchFactor: number,
+): Record<string, number> =>
+  meanAtRanks(pts, players, rosterPositions, numTeams, (starters, n) => {
+    const at = Math.min(Math.max(1, Math.round(starters * (1 + benchFactor))), n) - 1
+    // A three-player band, so one odd score does not move the line.
+    return [Math.max(0, at - 1), at + 2]
+  })
+
+/** Replacement level in each of the weeks played. */
 export const replacementLevels = (
   weekPoints: WeekPoints,
   weeks: number[],
@@ -37,32 +76,36 @@ export const replacementLevels = (
   rosterPositions: string[],
   numTeams: number,
   benchFactor: number,
-): ReplacementLevels => {
-  const demand = starterDemand(rosterPositions, numTeams)
-  const out: ReplacementLevels = {}
-  for (const week of weeks) {
-    const byPos: Record<string, number[]> = {}
-    const pts = weekPoints[week] ?? {}
-    for (const id of Object.keys(pts)) {
-      const pos = players[id]?.pos
-      if (!pos || demand[pos] === undefined) continue
-      ;(byPos[pos] ??= []).push(pts[id])
-    }
-    out[week] = {}
-    for (const pos of Object.keys(demand)) {
-      const sorted = (byPos[pos] ?? []).sort((a, b) => b - a)
-      if (!sorted.length) {
-        out[week][pos] = 0
-        continue
-      }
-      const rank = Math.max(1, Math.round(demand[pos] * (1 + benchFactor)))
-      // Average a 3-player band around the rank so one odd score does not move the baseline.
-      const idx = Math.min(rank - 1, sorted.length - 1)
-      const band = sorted.slice(Math.max(0, idx - 1), Math.min(sorted.length, idx + 2))
-      out[week][pos] = round2(mean(band))
-    }
+): ReplacementLevels => Object.fromEntries(weeks.map((w) => [w, replacementLevel(weekPoints[w] ?? {}, players, rosterPositions, numTeams, benchFactor)]))
+
+/** Mean points of the players who would actually start at a position league-wide. */
+export const averageStarter = (pts: Record<string, number>, players: PlayerMap, rosterPositions: string[], numTeams: number): Record<string, number> =>
+  meanAtRanks(pts, players, rosterPositions, numTeams, (starters) => [0, Math.max(1, Math.round(starters))])
+
+/**
+ * Roster-blind value: points per week above the position's replacement level. This is what a player is worth to
+ * *someone*. Feed it points per week he plays (horizonValues `perActive`): a bye inside an arbitrary window is not a
+ * reason to mark him down.
+ */
+export const marketValues = (pts: Record<string, number>, players: PlayerMap, replacement: Record<string, number>): Record<string, number> => {
+  const out: Record<string, number> = {}
+  for (const id of Object.keys(pts)) {
+    const pos = players[id]?.pos
+    if (pos) out[id] = round2(pts[id] - (replacement[pos] ?? 0))
   }
   return out
+}
+
+/** Each player's rank at his position by a value, 1 the highest. */
+export const rankByPos = (ids: string[], valueOf: (id: string) => number, players: PlayerMap): Record<string, number> => {
+  const byPos: Record<string, string[]> = {}
+  for (const id of ids) {
+    const pos = players[id]?.pos
+    if (pos) (byPos[pos] ??= []).push(id)
+  }
+  const ranks: Record<string, number> = {}
+  for (const at of Object.values(byPos)) at.sort((a, b) => valueOf(b) - valueOf(a)).forEach((id, i) => (ranks[id] = i + 1))
+  return ranks
 }
 
 /**
@@ -173,29 +216,6 @@ export const playerValues = (
     }
   }
   return out
-}
-
-/** Sort key helper: rank within position by a metric. */
-export const positionRanks = (
-  values: Record<string, PlayerValue>,
-  players: PlayerMap,
-  metric: (v: PlayerValue) => number,
-): Record<string, number> => {
-  const byPos: Record<string, PlayerValue[]> = {}
-  for (const v of Object.values(values)) {
-    const pos = players[v.id]?.pos
-    if (!pos) continue
-    ;(byPos[pos] ??= []).push(v)
-  }
-  const ranks: Record<string, number> = {}
-  for (const pos of Object.keys(byPos)) {
-    byPos[pos]
-      .sort((a, b) => metric(b) - metric(a))
-      .forEach((v, i) => {
-        ranks[v.id] = i + 1
-      })
-  }
-  return ranks
 }
 
 /** The bench players a roster's strength counts, and what each counts for beside a starter. */
