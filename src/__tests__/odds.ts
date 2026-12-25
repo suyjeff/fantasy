@@ -1,5 +1,6 @@
 // Odds worked out in one call, for tests: the app runs the same pieces a slice at a time.
-import { leverageOf, leverageRun, simulateSeason, stakesOf, stakesRuns, type Forecast, type ForecastInput, type Leverage, type Stakes, type TradeSides } from '@/engine/forecast'
+import { leverageOf, leverageRun, stakesOf, stakesRuns, type Forecast, type ForecastInput, type Leverage, type Stakes, type TradeSides } from '@/engine/forecast'
+import { simulateSeason } from '@/engine/seasonBank'
 import { joinOdds, mergeSims, recapOddsRuns, type Odds, type RecapOddsInput } from '@/engine/recap'
 
 export const weekStakes = (base: Forecast): Record<number, Stakes> => {

@@ -3,7 +3,8 @@
 // after are the same composite the Power page shows: before on the weeks through last week, with each roster as it
 // went into the week and its players valued on those weeks; after on the weeks through this one, as it stands now.
 
-import { addCounts, finishSim, simulateCounts, winProb, type Forecast, type SimCounts, type SimTeam } from './forecast'
+import { addCounts, finishSim, winProb, type Forecast, type SimCounts, type SimTeam } from './forecast'
+import { simulateCounts } from './seasonBank'
 import type { Slot } from './lineup'
 import { activeParts, buildTeamSeasons, buildTeamWeeks, computePower, type PowerWeights, type TeamSeason, type TeamWeek } from './power'
 import type { ScheduleGame } from './context'

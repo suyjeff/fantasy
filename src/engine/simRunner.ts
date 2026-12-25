@@ -6,7 +6,8 @@
 // a message-port turn (no 4 ms timer clamp) once urgent work arrives, the idle callback cancelled. Urgent work goes
 // ahead of idle work, higher priority first; an aborted job is dropped at its next slice.
 
-import { addCounts, finishSim, simulateCounts, type SimCounts, type SimInput, type SimTeam } from './forecast'
+import { addCounts, finishSim, type SimCounts, type SimInput, type SimTeam } from './forecast'
+import { simulateCounts } from './seasonBank'
 
 /** Seasons per slice, sized from the measured cost so a slice takes about SLICE_MS. */
 const SLICE = { max: 500, min: 50 }

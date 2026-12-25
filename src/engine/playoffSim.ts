@@ -5,7 +5,8 @@
 // The odds are the average over thousands of these. A trace is one of them: any single season is unlikely, which is
 // the point. Locked results hold in both.
 
-import { isPlaceholderWeek, playOne, type Forecast, type SimInput } from './forecast'
+import { isPlaceholderWeek, type Forecast, type SimInput } from './forecast'
+import { playOne } from './seasonBank'
 
 /**
  * The simulation's input for the simulator: the forecast's own (src/engine/forecast Forecast.simInput: same model,
@@ -50,14 +51,15 @@ export const roundName = (teamsLeft: number) => (teamsLeft === 2 ? 'Final' : tea
 /** Season `seed` of the input's stream, kept whole: the very season simulateSeason counts at that index. */
 export const simulateOnce = (input: SimInput, seed: number): Trace => {
   const { teams, record } = input
-  const { c, played, trace } = playOne(input, seed)
+  const { c, standings: order, sc, playoff } = playOne(input, seed)
   const rows: Record<number, TraceRow> = {}
   for (const t of teams) {
     const r = record[t] ?? { wins: 0, losses: 0, ties: 0, pf: 0 }
     rows[t] = { rosterId: t, seed: 0, wins: r.wins, losses: r.losses, ties: r.ties, pf: r.pf, was: { wins: r.wins, losses: r.losses } }
   }
   const regular: TraceGame[] = c.games.map((g, i) => {
-    const { sa, sb } = trace.regular[i]
+    const sa = sc[i * 2]
+    const sb = sc[i * 2 + 1]
     rows[g.a].pf += sa
     rows[g.b].pf += sb
     if (sa > sb) {
@@ -69,7 +71,7 @@ export const simulateOnce = (input: SimInput, seed: number): Trace => {
     }
     return { week: g.week, a: g.a, b: g.b, sa, sb, locked: g.lock !== undefined }
   })
-  // The week's median game, as the simulation played it (src/engine/forecast playSeason): top half of the week's scores win.
+  // The week's median game, as the simulation played it (src/engine/seasonBank playRegular): top half of the week's scores win.
   if (input.median) {
     const byWeek = new Map<number, { t: number; x: number }[]>()
     for (const g of regular) byWeek.set(g.week, [...(byWeek.get(g.week) ?? []), { t: g.a, x: g.sa }, { t: g.b, x: g.sb }])
@@ -78,46 +80,21 @@ export const simulateOnce = (input: SimInput, seed: number): Trace => {
       week.forEach((s, k) => (k < Math.floor(week.length / 2) ? rows[s.t].wins++ : rows[s.t].losses++))
     }
   }
-  const standings = played.standings.map((i) => rows[teams[i]])
+  const standings = order.map((i) => rows[teams[i]])
   standings.forEach((r, i) => (r.seed = i + 1))
 
-  const rounds: BracketRound[] = []
-  let champion: number | null = null
-  let runnerUp: number | null = null
-  if (c.size) {
-    const seedOf = (t: number | null) => (t == null ? null : rows[t].seed)
-    let alive: (number | null)[] = c.order.map((s) => (s <= c.nPlayoff ? standings[s - 1].rosterId : null))
-    let i = 0
-    let p = 0
-    while (alive.length > 1) {
-      const games: BracketGame[] = []
-      const next: (number | null)[] = []
-      for (let m = 0; m < alive.length; m += 2) {
-        const a = alive[m]
-        const b = alive[m + 1]
-        if (a == null || b == null) {
-          games.push({ a, b, seedA: seedOf(a), seedB: seedOf(b), sa: null, sb: null, winner: a ?? b })
-          next.push(a ?? b)
-          continue
-        }
-        const g = trace.playoff[p++]
-        const sa = g.sx
-        const sb = g.sy
-        const winner = sa >= sb ? a : b
-        games.push({ a, b, seedA: seedOf(a), seedB: seedOf(b), sa, sb, winner })
-        next.push(winner)
-      }
-      rounds.push({ weeks: (c.rounds[i] ?? []).filter((w) => !isPlaceholderWeek(w)), name: roundName(alive.length), games })
-      if (alive.length === 2) {
-        const g = games[0]
-        champion = g.winner
-        runnerUp = g.winner === g.a ? g.b : g.a
-      }
-      alive = next
-      i++
-    }
-    if (champion == null) champion = alive[0] ?? null
-  }
+  const rounds: BracketRound[] = c.rounds.map((all, r) => {
+    const games = playoff
+      .filter((g) => g[0] === r)
+      .map(([, x, y, w, sx, sy]): BracketGame => {
+        const b = y === null ? null : teams[y]
+        return { a: teams[x], b, seedA: rows[teams[x]].seed, seedB: b === null ? null : rows[b].seed, sa: b === null ? null : sx, sb: b === null ? null : sy, winner: teams[w] }
+      })
+    return { weeks: all.filter((w) => !isPlaceholderWeek(w)), name: roundName(c.size / 2 ** r), games }
+  })
+  const final = rounds[rounds.length - 1]?.games[0]
+  const champion = final?.winner ?? null
+  const runnerUp = final ? (champion === final.a ? final.b : final.a) : null
   return { seed, regular, standings, nPlayoff: c.nPlayoff, rounds, champion, runnerUp }
 }
 

@@ -24,6 +24,7 @@ import { makeLineupEval, makeHorizonEval, type Horizon, type TradeTeam, type Wai
 import type { Slot } from './lineup'
 import type { TeamWeek } from './power'
 import type { PlayerMap } from '@/data/types'
+import { simulateCounts, simulateSeason } from './seasonBank'
 
 const round2 = (x: number) => Math.round(x * 100) / 100
 const round3 = (x: number) => Math.round(x * 1000) / 1000
@@ -646,119 +647,7 @@ export const compile = (input: SimInput) => {
   return { n, nPlayoff, size, order: size ? bracketOrder(size) : [], byes: size - nPlayoff, rounds, roundMean, games, clinch, weekEnds }
 }
 
-type Compiled = ReturnType<typeof compile>
-
-/** What one season's playoffs did, by team index. */
-type Played = { standings: number[]; finalists: number[]; champion: number | null }
-
-/**
- * Season `s` of the stream, played into the arrays given (wins, points for, each game's scores and each playoff game,
- * when asked for): the one place a season is simulated, for the odds and for the single season the simulator shows.
- */
-const playSeason = (
-  input: SimInput,
-  c: Compiled,
-  s: number,
-  wins: Float64Array,
-  pf: Float64Array,
-  level: Float64Array,
-  trace?: { regular: { sa: number; sb: number }[]; playoff: { round: number; x: number; y: number; sx: number; sy: number }[] },
-): Played => {
-  const { teams, record, sigma, tau } = input
-  const seed = input.seed ?? SIM.seed
-  const sd = Math.SQRT2 * sigma
-  for (let i = 0; i < c.n; i++) {
-    const r = record[teams[i]] ?? { wins: 0, losses: 0, ties: 0, pf: 0 }
-    wins[i] = r.wins + r.ties * 0.5
-    pf[i] = r.pf
-    level[i] = tau * simNormal(seed, s, LEVEL_SLOT, teams[i])
-  }
-  let start = 0
-  const week: { i: number; x: number }[] = []
-  for (let gi = 0; gi < c.games.length; gi++) {
-    const g = c.games[gi]
-    let sa = g.ma + level[g.ia] + sigma * simNormal(seed, s, g.week, g.a)
-    let sb = g.mb + level[g.ib] + sigma * simNormal(seed, s, g.week, g.b)
-    if (g.lock !== undefined) [sa, sb] = lockedScores(g.lock === g.a, sa, sb, g.ma + level[g.ia] - g.mb - level[g.ib], sd)
-    pf[g.ia] += sa
-    pf[g.ib] += sb
-    if (sa > sb) wins[g.ia]++
-    else wins[g.ib]++
-    trace?.regular.push({ sa, sb })
-    if (input.median) {
-      week.push({ i: g.ia, x: sa }, { i: g.ib, x: sb })
-      if (gi + 1 === c.weekEnds[start]) {
-        // The week's median game: the top half of its scores win it (see src/engine/power medianResults).
-        week.sort((p, q) => q.x - p.x)
-        for (let k = 0; k < Math.floor(week.length / 2); k++) wins[week[k].i]++
-        week.length = 0
-        start++
-      }
-    }
-  }
-  const standings = seedOrder(
-    teams.map((_, i) => i),
-    (i) => wins[i],
-    (i) => pf[i],
-    input.divisions ? (i) => input.divisions![teams[i]] : undefined,
-  )
-  if (!c.size) return { standings, finalists: [], champion: null }
-  // Fixed bracket; empty slots are byes.
-  let alive: (number | null)[] = c.order.map((seedNo) => (seedNo <= c.nPlayoff ? standings[seedNo - 1] : null))
-  let finalists: number[] = []
-  let round = 0
-  while (alive.length > 1) {
-    // The last two standing are the finalists, whatever the bracket size.
-    if (alive.length === 2) finalists = alive.filter((x): x is number => x !== null)
-    const ws = c.rounds[round]
-    const score = (i: number) => {
-      let x = c.roundMean[round][i]
-      for (const w of ws) x += level[i] + sigma * simNormal(seed, s, w, teams[i])
-      return x
-    }
-    const next: (number | null)[] = []
-    for (let m = 0; m < alive.length; m += 2) {
-      const x = alive[m]
-      const y = alive[m + 1]
-      if (x === null || y === null) {
-        next.push(x ?? y)
-        continue
-      }
-      const sx = score(x)
-      const sy = score(y)
-      next.push(sx >= sy ? x : y)
-      trace?.playoff.push({ round, x, y, sx, sy })
-    }
-    alive = next
-    round++
-  }
-  return { standings, finalists, champion: alive[0] ?? null }
-}
-
-/** Tally seasons from..from+sims−1 of the stream. */
-export const simulateCounts = (input: SimInput): SimCounts => {
-  const { teams } = input
-  const c = compile(input)
-  const tally: SimCounts['teams'] = {}
-  for (const t of teams) tally[t] = { wins: 0, playoffs: 0, bye: 0, final: 0, title: 0, seeds: Array(teams.length + 1).fill(0) }
-  const wins = new Float64Array(c.n)
-  const pf = new Float64Array(c.n)
-  const level = new Float64Array(c.n)
-  const from = input.from ?? 0
-  for (let s = from; s < from + input.sims; s++) {
-    const { standings, finalists, champion } = playSeason(input, c, s, wins, pf, level)
-    standings.forEach((i, rank) => {
-      const o = tally[teams[i]]
-      o.seeds[rank + 1]++
-      o.wins += wins[i]
-      if (rank < c.nPlayoff && c.size) o.playoffs++
-      if (rank < c.byes) o.bye++
-    })
-    for (const f of finalists) tally[teams[f]].final++
-    if (champion !== null) tally[teams[champion]].title++
-  }
-  return { sims: input.sims, clinch: c.clinch, teams: tally }
-}
+export type Compiled = ReturnType<typeof compile>
 
 /** Slices of one stream added into one run. */
 export const addCounts = (parts: SimCounts[]): SimCounts => {
@@ -796,19 +685,6 @@ export const finishSim = (c: SimCounts): Record<number, SimTeam> => {
     }
   }
   return out
-}
-
-export const simulateSeason = (input: SimInput): Record<number, SimTeam> => finishSim(simulateCounts(input))
-
-/** One season of a run kept whole, by index in its stream: what the playoff simulator shows. */
-export const playOne = (input: SimInput, s: number) => {
-  const c = compile(input)
-  const wins = new Float64Array(c.n)
-  const pf = new Float64Array(c.n)
-  const level = new Float64Array(c.n)
-  const trace = { regular: [] as { sa: number; sb: number }[], playoff: [] as { round: number; x: number; y: number; sx: number; sy: number }[] }
-  const played = playSeason(input, c, s, wins, pf, level, trace)
-  return { c, played, trace, rounds: c.rounds }
 }
 
 /** Probability A outscores B in one week. */

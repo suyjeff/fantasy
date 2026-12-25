@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { lockKey, simulateSeason, type SimInput } from '../forecast'
-import { bankOdds, bankSteps, drawSteps, leverSteps, newBank, reachSteps } from '../seasonBank'
+import { lockKey, type SimInput } from '../forecast'
+import { bankOdds, bankSteps, drawSteps, leverSteps, newBank, reachSteps, simulateSeason } from '../seasonBank'
 import { drain } from '../trades'
 
 // Six teams, three weeks left, four make the playoffs; team 1 the best, team 6 the worst.

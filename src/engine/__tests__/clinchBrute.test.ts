@@ -9,7 +9,8 @@
 // is a call the brute force contradicts. clinchStatus is allowed to leave a settled race open (it errs that way by
 // design); how often it does is reported, not failed.
 import { describe, expect, it } from 'vitest'
-import { clinchStatus, rng, seedOrder, simulateSeason } from '../forecast'
+import { clinchStatus, rng, seedOrder } from '../forecast'
+import { simulateSeason } from '../seasonBank'
 import { permutations } from '@/__tests__/builders'
 
 type Case = {

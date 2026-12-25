@@ -14,8 +14,6 @@ import {
   playoffRoundWeeks,
   rng,
   simNormal,
-  simulateCounts,
-  simulateSeason,
   addCounts,
   finishSim,
   type Forecast,
@@ -23,6 +21,7 @@ import {
   type SimInput,
   type SimTeam,
 } from '../forecast'
+import { simulateCounts, simulateSeason } from '../seasonBank'
 import { simInputFor, simulateOnce } from '../playoffSim'
 import { runSim } from '../simRunner'
 import { recapOdds, tradeLeverage, weekStakes } from '@/__tests__/odds'

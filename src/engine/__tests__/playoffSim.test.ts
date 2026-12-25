@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { lockKey, simulateSeason, type SimInput } from '../forecast'
+import { lockKey, type SimInput } from '../forecast'
+import { simulateSeason } from '../seasonBank'
 import { roundName, seasonStories, simulateOnce } from '../playoffSim'
 
 // Six teams, two weeks left, four make the playoffs. Team 1 is far better than team 6.
