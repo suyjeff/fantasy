@@ -4,9 +4,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { lockKey, type Forecast, type ForecastInput, type SimTeam } from '@/engine/forecast'
 import { gameWinProb, likeliestSeed } from '@/engine/playoffPaths'
-import { CHAOS_LABEL, type Chaos, type Picks } from './lib/playoffPicks'
-import { setupKey } from './PlayoffLab'
-import { byLeverage, type Lever } from '@/engine/seasonBank'
+import { CHAOS_LABEL, clearWeek, pickFavorites, pickOut, setupKey, togglePick, topGames, type Chaos, type Picks } from '@/engine/playoffPicks'
+import type { Lever } from '@/engine/seasonBank'
 import { AskGm } from '@/features/assistant/AsgmButtons'
 import { useFantasy } from '@/shared/store/fantasy'
 import { ChevronIcon, CloseIcon, Avatar, Button, Panel, Segmented, cx, odds, HapticSwitch, IconButton } from '@/shared/ds'
@@ -16,7 +15,6 @@ import type { Scenario } from './usePlayoffOdds'
 type Game = { week: number; a: number; b: number }
 type SetPicks = (next: Picks | ((p: Picks) => Picks)) => void
 
-const TOP = 6
 /** How long the odds take to settle as a run lands (their fade back in): what the count runs over. */
 const COUNT_MS = 400
 
@@ -107,14 +105,7 @@ const WhatIf = ({
   const myGames = me == null ? [] : input.schedule.filter((g) => g.a === me || g.b === me)
   const nPlayoff = Math.min(input.playoffTeams, analysis.teams.length)
 
-  const top = useMemo(() => {
-    if (!baseLevers) return []
-    return byLeverage(baseLevers)
-      .filter((l) => l.swing >= 0.01)
-      .slice(0, TOP)
-      .map((l) => input.schedule.find((g) => lockKey(g) === l.key))
-      .filter((g): g is Game => !!g)
-  }, [baseLevers, input.schedule])
+  const top = useMemo(() => topGames(baseLevers, input.schedule), [baseLevers, input.schedule])
   const [openWeeks, setOpenWeeks] = useState<Record<number, boolean>>({})
 
   // The odds someone asked for, landing: one count as the new numbers come in. Picks that change after the first
@@ -141,31 +132,11 @@ const WhatIf = ({
   // reset) tap once for the lot.
   const toggle = (g: Game, w: number) => {
     feedback.toggle()
-    set((L) => {
-      const next = { ...L }
-      if (next[lockKey(g)] === w) delete next[lockKey(g)]
-      else next[lockKey(g)] = w
-      return next
-    })
+    set((L) => togglePick(L, g, w))
   }
-  const winOut = (win: boolean) =>
-    set((L) => {
-      const next = { ...L }
-      for (const g of myGames) next[lockKey(g)] = win ? me! : g.a === me ? g.b : g.a
-      return next
-    })
-  const favorites = (week: number) =>
-    set((L) => {
-      const next = { ...L }
-      for (const g of input.schedule.filter((x) => x.week === week)) if (next[lockKey(g)] === undefined) next[lockKey(g)] = pA(g) >= 0.5 ? g.a : g.b
-      return next
-    })
-  const clearWeek = (week: number) =>
-    set((L) => {
-      const next = { ...L }
-      for (const g of input.schedule.filter((x) => x.week === week)) delete next[lockKey(g)]
-      return next
-    })
+  const winOut = (win: boolean) => set((L) => pickOut(L, input.schedule, me!, win))
+  const favorites = (week: number) => set((L) => pickFavorites(L, input.schedule, week, f))
+  const clearPicks = (week: number) => set((L) => clearWeek(L, input.schedule, week))
   const setChaos = (c: Chaos) => setPicks((p) => ({ ...p, chaos: c, from: null }))
 
   const before: SimTeam | undefined = me != null ? f.sim[me] : undefined
@@ -398,7 +369,7 @@ const WhatIf = ({
                       </Button>
                     )}
                     {picked > 0 && (
-                      <Button size="sm" variant="ghost" haptic="tap" onClick={() => clearWeek(w)}>
+                      <Button size="sm" variant="ghost" haptic="tap" onClick={() => clearPicks(w)}>
                         Clear week {w}
                       </Button>
                     )}

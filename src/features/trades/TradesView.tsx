@@ -3,9 +3,7 @@ import { tradeWindow, type TradeWindow } from '@/engine/playoffMode'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { FREE_AGENT, YOU } from '@/shared/lib/labels'
 import type { Analysis } from '@/engine/analysis'
-import { ideaKey } from '@/yours/grades'
-import { tradeBase } from '@/engine/search'
-import { DEFAULT_TRADE_CONFIG, findTargets, type TradeIdea, type TradeShape } from '@/engine/trades'
+import { DEFAULT_TRADE_CONFIG, type TradeIdea } from '@/engine/trades'
 import type { TradeView } from '@/engine/tradeView'
 import { playRisk } from '@/engine/context'
 import type { LeagueData } from '@/data/loadLeague'
@@ -15,7 +13,7 @@ import TeamName from '@/shared/ui/TeamName'
 import TradeCard, { TRADE_VIEWS, TradeRow, TradeRowHead } from './TradeCard'
 import { useTradeDock } from './TradeDock'
 import { useTradeSearch } from './useTradeSearch'
-import { tradeTags } from './lib/tags'
+import { tradeTags, tradePage, tradeShapes, tradeTargets, needPositions, topNeed, leagueNeeds, situationsOf, type TradeSort, type TradeMakeup } from '@/engine/tradeLists'
 import CompareView from './TradeCompare'
 import { useCompare } from './useCompare'
 import {
@@ -54,17 +52,10 @@ import { MineTag } from '@/shared/ui/AvailabilityChip'
 import { sharingOn } from '@/data/worker'
 import { useFantasy, useTradeRead } from '@/shared/store/fantasy'
 import { StickyScroll } from '@/shared/shell/StickyScroll'
+import { tradeCards, gradesMoved, gradesSummary } from '@/yours/tradeRead'
 
 type Sub = 'suggested' | 'compare' | 'targets' | 'needs' | 'injuries'
 const SUBS: Sub[] = ['suggested', 'compare', 'targets', 'needs', 'injuries']
-type Sort = 'mine' | 'likely' | 'balanced'
-type Makeup = 'any' | TradeShape
-
-const POS_ORDER = ['QB', 'RB', 'WR', 'TE', 'K', 'DEF', 'DL', 'LB', 'DB']
-/** The tag a sort says by putting its deal first. The tag's measure is not the sort's, so it is left off only the card
- *  shown first, and only when that card carries it; anywhere else it still says something the order does not. */
-const SORT_TAG: Record<Sort, string> = { mine: 'Best for you', likely: 'Easiest sell', balanced: 'Most even' }
-
 /** No suggestions yet: the search has not answered (or failed). */
 const NO_IDEAS: TradeIdea[] = []
 
@@ -100,8 +91,8 @@ const TradesView = ({
   const me = myRosterId != null ? teamById[myRosterId] : null
 
   // ---- Search controls ----
-  const [sort, setSort] = useState<Sort>('mine')
-  const [makeup, setMakeup] = useState<Makeup>('any')
+  const [sort, setSort] = useState<TradeSort>('mine')
+  const [makeup, setMakeup] = useState<TradeMakeup>('any')
   const [partner, setPartner] = useState<number | 'all'>('all')
   const [minTheirGain, setMinTheirGain] = useState(DEFAULT_TRADE_CONFIG.minTheirGain)
   const [maxValueAsk, setMaxValueAsk] = useState(DEFAULT_TRADE_CONFIG.maxValueAsk)
@@ -113,7 +104,6 @@ const TradesView = ({
   const [moreOpen, setMoreOpen] = useState(false)
 
   const others = useMemo(() => analysis.teams.filter((t) => t.rosterId !== myRosterId), [analysis.teams, myRosterId])
-  const base = useMemo(() => tradeBase(data, analysis), [data, analysis])
 
   const { grades } = useFantasy('grades')
   // Past the deadline (or the season), ideas are for looking only: folded away behind the notice until asked for.
@@ -131,148 +121,37 @@ const TradesView = ({
   const openedAt = useRef(Date.now())
   const ruledOut = useMemo(() => ideas.filter((i) => reads.get(i)?.ruledOut).length, [ideas, reads])
 
-  const shown = useMemo(() => {
-    let xs = ideas
-    // A deal you grade stays where it is until you leave, so it never vanishes under the pointer.
-    if (!showRuledOut) xs = xs.filter((i) => !reads.get(i)?.ruledOut || (grades.all[ideaKey(i)]?.at ?? 0) >= openedAt.current)
-    if (makeup !== 'any') xs = xs.filter((i) => i.shape === makeup)
-    if (partner !== 'all') xs = xs.filter((i) => i.partnerId === partner)
-    const key: Record<Sort, (i: TradeIdea) => number> = {
-      mine: (i) => i.myGain + 0.01 * i.theirGain,
-      // How likely they are to say yes, among deals that still help you.
-      likely: (i) => (reads.get(i)?.index ?? 0) + 4 * Math.min(1, i.myGain),
-      balanced: (i) => i.mutual + 0.05 * (i.myGain + i.theirGain),
-    }
-    const sorted = [...xs].sort((a, b) => key[sort](b) - key[sort](a))
-    // One card per player-set from one team; other ways to pay for it become versions.
-    const groups = new Map<string, TradeIdea[]>()
-    for (const i of sorted) {
-      const k = `${i.partnerId}|${[...i.get].sort().join(',')}`
-      const g = groups.get(k)
-      if (g) g.push(i)
-      else groups.set(k, [i])
-    }
-    return [...groups.values()]
-  }, [ideas, makeup, partner, sort, reads, showRuledOut, grades.all])
+  const shown = useMemo(
+    () => tradeCards(ideas, { sort, makeup, partner, reads, grades: grades.all, ruledOut: showRuledOut, since: openedAt.current }),
+    [ideas, makeup, partner, sort, reads, showRuledOut, grades.all],
+  )
   useEffect(() => setVisible(step), [makeup, partner, sort, minTheirGain, maxValueAsk, step])
 
   const tags = useMemo(() => tradeTags(ideas, shown.slice(0, visible).map((v) => v[0]), (i) => reads.get(i)!.index), [ideas, shown, visible, reads])
   // The deals on screen, each with its key and tag, for either view.
-  const page = shown.slice(0, visible).map((versions, i) => ({
-    key: `${versions[0].partnerId}:${versions[0].get.join('+')}`,
-    versions,
-    tag: versions.map((x) => tags.get(x)).find((t) => t && !(i === 0 && t === SORT_TAG[sort])),
-  }))
+  const page = tradePage(shown.slice(0, visible), tags, sort)
 
-  // What the grades changed, in a sentence: whose odds moved, and what is off the table.
-  // The teams that sentence names, so their cards can carry the mark.
-  const movedOdds = useMemo(() => {
-    const out = new Map<number, 'up' | 'down'>()
-    for (const [id, p] of Object.entries(grades.lessons.partner)) {
-      if (p.offset >= 0.2 && !p.dormant) out.set(Number(id), 'up')
-      else if (p.offset <= -0.2 || p.dormant) out.set(Number(id), 'down')
-    }
-    return out
-  }, [grades.lessons])
-  const gradeSummary = useMemo(() => {
-    const L = grades.lessons
-    const name = (id: number) => teamById[id]?.name ?? 'a team'
-    const up = [...movedOdds].filter(([, d]) => d === 'up').map(([id]) => name(id))
-    const down = [...movedOdds].filter(([, d]) => d === 'down').map(([id]) => name(id))
-    const kept = Object.values(L.untouchable).reduce((a, xs) => a + xs.length, 0)
-    // The subject is "Your grade" or "Your N grades".
-    const one = L.n === 1
-    const s = one ? 's' : ''
-    const parts = [
-      up.length ? `raise${s} the odds for ${up.join(', ')}` : '',
-      down.length ? `lower${s} them for ${down.join(', ')}` : '',
-      kept ? `take${s} ${kept} player${kept === 1 ? '' : 's'} off the table` : '',
-      Math.abs(L.global) >= 0.15 ? `nudge${s} everyone else's odds ${L.global > 0 ? 'up' : 'down'}` : '',
-    ].filter(Boolean)
-    return parts.length ? `${parts.join('; ')}.` : one ? 'is saved. A few more and grades start to move the odds.' : 'are saved. A few more and they start to move the odds.'
-  }, [grades.lessons, movedOdds, teamById])
+  // What the grades changed, in a sentence, and the teams it names, so their cards can carry the mark.
+  const movedOdds = useMemo(() => gradesMoved(grades.lessons), [grades.lessons])
+  const gradeSummary = useMemo(() => gradesSummary(grades.lessons, (id) => teamById[id]?.name ?? 'a team'), [grades.lessons, teamById])
 
-  const shapeCounts = useMemo(() => {
-    const c: Record<string, number> = { any: ideas.length }
-    for (const i of ideas) c[i.shape] = (c[i.shape] ?? 0) + 1
-    return c
-  }, [ideas])
+  const shapeCounts = useMemo(() => tradeShapes(ideas), [ideas])
 
   // ---- Targets ----
   const [targetScope, setTargetScope] = useState<'all' | 'rostered' | 'fa'>('all')
-  const freeAgents = useMemo(() => {
-    const perWeek = analysis.horizon.perWeek
-    return Object.keys(perWeek)
-      .filter((id) => players[id] && analysis.rosteredBy[id] === undefined)
-      .sort((a, b) => perWeek[b] - perWeek[a])
-      .slice(0, 120)
-  }, [analysis.horizon.perWeek, analysis.rosteredBy, players])
-  const targets = useMemo(() => {
-    if (!base) return []
-    return findTargets({ ...base, others, rosteredBy: analysis.rosteredBy, freeAgents, limit: 80 })
-  }, [base, others, analysis.rosteredBy, freeAgents])
+  const targets = useMemo(() => tradeTargets(data, analysis), [data, analysis])
   const shownTargets = targets.filter((t) => (targetScope === 'all' ? true : targetScope === 'fa' ? t.ownerId == null : t.ownerId != null))
   // A phone gets the top of each long list, and asks for more; a new scope starts the list over.
   const targetCap = usePhoneCap(20, targetScope)
 
   // ---- Needs ----
   const [needsView, setNeedsView] = useState<'position' | 'slot'>('position')
-  const positions = useMemo(() => POS_ORDER.filter((p) => (analysis.horizonStarter[p] ?? 0) > 0), [analysis.horizonStarter])
-  const maxNeed = Math.max(0.5, ...Object.values(needs).flatMap((n) => Object.values(n.byPos)))
-  // Per team: its holes, its strongest slot, and whether your bench holds what it lacks.
-  const needCards = useMemo(() => {
-    const perWeek = analysis.horizon.perWeek
-    const myStarters = new Set(myRosterId != null ? (needs[myRosterId]?.slots.map((x) => x.starter).filter(Boolean) as string[]) : [])
-    const myBench: Record<string, { id: string; pts: number }> = {}
-    for (const id of me?.players ?? []) {
-      const pos = players[id]?.pos
-      if (!pos || myStarters.has(id) || pos === 'K' || pos === 'DEF') continue
-      const pts = perWeek[id] ?? 0
-      if (pts >= (analysis.horizonStarter[pos] ?? Infinity) * 0.85 && pts > (myBench[pos]?.pts ?? 0)) myBench[pos] = { id, pts }
-    }
-    const ideasBy: Record<number, number> = {}
-    for (const i of ideas) ideasBy[i.partnerId] = (ideasBy[i.partnerId] ?? 0) + 1
-    return analysis.teams
-      .map((team) => {
-        const n = needs[team.rosterId]
-        const holes = Object.entries(n?.byPos ?? {})
-          .filter(([, v]) => v >= 0.5)
-          .sort((a, b) => b[1] - a[1])
-          .slice(0, 3)
-          .map(([pos, pts]) => ({ pos, pts, big: pts >= maxNeed * 0.66 }))
-        const strong = [...(n?.slots ?? [])].sort((a, b) => b.gap - a.gap)[0]
-        const mine = team.rosterId === myRosterId
-        const supplyPos = mine ? undefined : holes.find((h) => myBench[h.pos])?.pos
-        return {
-          team,
-          mine,
-          lineup: n?.lineup ?? 0,
-          holes,
-          strong: strong && strong.gap >= 0.5 ? strong : null,
-          supply: supplyPos ? { pos: supplyPos, ...myBench[supplyPos] } : null,
-          ideas: ideasBy[team.rosterId] ?? 0,
-          need: holes[0]?.pts ?? 0,
-        }
-      })
-      .sort((a, b) => Number(b.mine) - Number(a.mine) || Number(!!b.supply) - Number(!!a.supply) || b.need - a.need)
-  }, [analysis.teams, analysis.horizon.perWeek, analysis.horizonStarter, needs, myRosterId, me, players, ideas, maxNeed])
+  const positions = useMemo(() => needPositions(analysis), [analysis.horizonStarter]) // eslint-disable-line react-hooks/exhaustive-deps -- of the analysis it reads this alone
+  const maxNeed = topNeed(needs)
+  const needCards = useMemo(() => leagueNeeds(analysis, players, ideas), [analysis, players, ideas])
 
   // ---- Injuries and roles ----
-  const situations = useMemo(() => {
-    const ctx = data.context
-    const rows = Object.keys(ctx)
-      .filter((id) => players[id])
-      .filter((id) => {
-        const kinds = ctx[id].notes.map((n) => n.kind)
-        const rostered = analysis.rosteredBy[id] !== undefined
-        const bump = ctx[id].notes.find((n) => n.kind === 'bump')
-        if (kinds.includes('returns') || kinds.includes('status') || kinds.includes('temporary')) return rostered || ctx[id].raw >= 4
-        return !!bump && bump.kind === 'bump' && bump.pts >= (rostered ? 1 : 1.5)
-      })
-      .map((id) => ({ id, owner: analysis.rosteredBy[id] ?? null }))
-    const rank = (r: { owner: number | null }) => (r.owner === myRosterId ? 0 : r.owner != null ? 1 : 2)
-    return rows.sort((a, b) => rank(a) - rank(b) || ctx[b.id].raw - ctx[a.id].raw).slice(0, 40)
-  }, [data.context, players, analysis.rosteredBy, myRosterId])
+  const situations = useMemo(() => situationsOf(data, analysis), [data, analysis])
   const [situationScope, setSituationScope] = useState<'all' | 'mine' | 'league' | 'fa'>('all')
   const shownSituations = situations.filter((r) =>
     situationScope === 'all' ? true : situationScope === 'mine' ? r.owner === myRosterId : situationScope === 'fa' ? r.owner == null : r.owner != null && r.owner !== myRosterId,
@@ -338,7 +217,7 @@ const TradesView = ({
   const activeFilters = Number(makeup !== 'any') + Number(partner !== 'all') + Number(limitsChanged)
 
   const makeupSeg = (
-    <Segmented<Makeup>
+    <Segmented<TradeMakeup>
       label="Makeup"
       value={makeup}
       onChange={setMakeup}
@@ -458,7 +337,7 @@ const TradesView = ({
             {(!tw.closed || browse) && (
             <>
             <div className="flex flex-wrap items-center gap-2">
-              <Segmented<Sort>
+              <Segmented<TradeSort>
                 label="Sort"
                 value={sort}
                 onChange={setSort}

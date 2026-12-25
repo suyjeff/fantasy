@@ -2,10 +2,10 @@
 // the reasons behind it, tagged by direction (+ helps, − hurts, · neither), so the model explains a decision it did
 // not make and cannot turn a reason around. The facts behind each call travel with the tool's text, for the check on
 // the answer (validate.ts).
-import { statusPlay } from '@/engine/context'
 import { nameOf, teamName, type AsgmLeague } from './league'
-import { allowsText, availability, gameOf, nflMatchup, r1, type MatchDir } from './resolve'
+import { allowsText, r1 } from './resolve'
 import { pct, listAnd } from '@/shared/lib/format'
+import { playChance, type MatchDir, nflMatchup, gameOf, availability, RULED_OUT } from '@/engine/leagueRead'
 
 type Sign = '+' | '−' | '·'
 export type Reason = { sign: Sign; text: string }
@@ -59,27 +59,13 @@ export const matchupReason = (lg: AsgmLeague, id: string, week: number): Reason 
   return m ? { sign: signOf(m.dir), text: `${m.dir} matchup: ${allowsText(m)}` } : null
 }
 
-const OUT = /^(IR|Out|PUP|Sus|NA|DNR)/i
-
-/** His chance to play the week: 0 on a bye or out, the model's odds when he has a designation, else 1. */
-export const playChance = (lg: AsgmLeague, id: string, week: number) => {
-  const p = lg.data.players[id]
-  if (!p) return 0
-  if (gameOf(lg, p.team, week).bye) return 0
-  const a = availability(lg, id, week)
-  if (OUT.test(a.injury ?? '')) return a.play != null ? Math.min(a.play, 0.1) : 0
-  if (a.play != null) return a.play
-  if (/^doubtful/i.test(a.injury ?? '')) return statusPlay('Doubtful', p.pos)!
-  return 1
-}
-
 /** A bye, an injury or a designation as a reason, with what it does to his points. */
 export const statusReason = (lg: AsgmLeague, id: string, week: number, proj: number): Reason | null => {
   const p = lg.data.players[id]
   if (!p) return null
   if (gameOf(lg, p.team, week).bye) return { sign: '−', text: `on bye in week ${week}: scores 0` }
   const a = availability(lg, id, week)
-  if (OUT.test(a.injury ?? '')) return { sign: '−', text: `${a.injury}${p.injuryBody ? ` (${p.injuryBody})` : ''}: not expected to play` }
+  if (RULED_OUT.test(a.injury ?? '')) return { sign: '−', text: `${a.injury}${p.injuryBody ? ` (${p.injuryBody})` : ''}: not expected to play` }
   const chance = playChance(lg, id, week)
   if (chance < 1) {
     const what = a.injury ? a.injury.toLowerCase() : 'injury risk'

@@ -2,8 +2,8 @@
 // so one opened next week is priced on next week's data; a deal whose players have since moved is out of date, and says
 // so.
 
-import { oddsLabelOf } from '@/engine/behavior'
-import { dealActive, dealKey, type Deal, type DealFaab, type DealMove } from '@/engine/deal'
+import { oddsLabelOf } from './behavior'
+import { dealActive, dealKey, type Deal, type DealFaab, type DealMove } from './deal'
 import { fmtSigned } from '@/shared/lib/format'
 
 export const MAX_COMPARE = 4

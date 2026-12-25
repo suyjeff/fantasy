@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { dealFromIdea, emptyDeal, type Deal } from '@/engine/deal'
-import { clearTrade, discard, dismissUndo, dockMode, editTrade, emptyDock, expand, MAX_TRADES, minimize, openTrade, startTrade, undoDock, type DockState } from '../dock'
+import { clearTrade, discard, dismissUndo, dockMode, editTrade, emptyDock, expand, MAX_TRADES, minimize, openTrade, startTrade, undoDock, type DockState } from '../tradeDock'
 
 const ME = 1
 const deal = (partner: number, give = 'a1', get = `p${partner}`): Deal => dealFromIdea(ME, partner, [give], [get])

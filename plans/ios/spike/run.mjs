@@ -311,24 +311,24 @@ async function replay() {
   const sum = (line, by) => Object.keys(by).reduce((x, k) => x + (line[k] ?? 0) * by[k], 0)
   const n = { ticks: 0, scores: 0, wrong: 0, players: 0, notSleepers: 0, still: 0, wentDown: 0, badOdds: 0 }
   const [parsing, slate] = [[], []]
+  let memo = g.newMemo()
   let prev = null
   let from = null
   let jump = 0
   for (const r of of('/v1/stats/nfl')) {
-    let stats, casts, games, s
-    const pts = {}
+    let stats, board, schedule, s
     parsing.push(clock(() => {
       stats = body(r)
-      casts = g.parseScoreboard(body(before(boards, r.t)))
-      games = g.weekGames(body(before(schedules, r.t)), week)
+      board = body(before(boards, r.t))
+      schedule = body(before(schedules, r.t))
     }))
-    if (!Object.values(casts).length) continue
-    for (const c of Object.values(casts)) c.at = r.t
+    // The app's own step: three raw replies and a clock in, the slate out.
     slate.push(clock(() => {
-      for (const id in stats) if (!id.startsWith('TEAM_')) pts[id] = g.scoreStatLine(stats[id], rules)
-      const live = g.feedFrom(casts, r.t)
-      s = g.leagueSlate(data, core, models, { games, feed: live.feed, elapsed: live.elapsed, pointsAt: 0, actuals: { pts, at: r.t }, now: r.t })
+      memo = g.takeReplies(data, memo, { board, schedule, stats }, r.t)
+      s = g.weekFrom(data, core, models, memo, { now: r.t }).slate
     }))
+    if (!Object.keys(memo.casts).length) continue
+    const { pts } = memo.live.actuals.data
     n.ticks++
     // Each team's score added up again from the raw stat lines, without the engine's scoring.
     for (const side of s.matchups.flatMap((m) => [m.a, m.b])) {

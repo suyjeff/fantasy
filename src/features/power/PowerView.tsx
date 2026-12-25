@@ -1,8 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import PlayoffOddsLink from '@/shared/ui/PlayoffOddsLink'
 import type { Analysis } from '@/engine/analysis'
-import { seedOrder } from '@/engine/forecast'
-import { DEFAULT_POWER_WEIGHTS as weights, opponentsByWeek, RESULTS_PRIOR_GAMES, type PowerWeights } from '@/engine/power'
+import { DEFAULT_POWER_WEIGHTS as weights, opponentsByWeek, RESULTS_PRIOR_GAMES } from '@/engine/power'
 import type { LeagueData } from '@/data/loadLeague'
 import { DivergingStacks, Legend } from '@/shared/ui/charts'
 import ModelExplainer, { type RankingModel } from './ModelExplainer'
@@ -38,6 +37,8 @@ import { useFantasy } from '@/shared/store/fantasy'
 import TeamName from '@/shared/ui/TeamName'
 import { Crown, PowerBanner, type RevealPending } from '@/shared/ui/RevealBanner'
 import { dropsLabel, type Recap } from '@/engine/recap'
+import { spoilsReveal } from '@/engine/reveal'
+import { standingsOrder, COMPONENTS, forecastRank, eloRank, ratingScale, scheduleOrder } from '@/engine/powerTable'
 import { StickyScroll } from '@/shared/shell/StickyScroll'
 import { usePlayoffs } from '@/shared/hooks/usePlayoffs'
 import { PlayoffStatus, outRow } from '@/shared/ui/playoffs/Status'
@@ -46,14 +47,6 @@ import { mean } from '@/shared/lib/num'
 type Sub = 'rankings' | 'standings' | 'schedule'
 const SUBS: Sub[] = ['rankings', 'standings', 'schedule']
 type RankModel = RankingModel
-
-export const COMPONENTS: { key: keyof PowerWeights; label: string; slot: string }[] = [
-  { key: 'allPlay', label: 'All-play', slot: 's1' },
-  { key: 'points', label: 'Scoring', slot: 's2' },
-  { key: 'recent', label: 'Recent form', slot: 's3' },
-  { key: 'roster', label: 'Roster', slot: 's4' },
-  { key: 'efficiency', label: 'Efficiency', slot: 's5' },
-]
 
 /** A team in a table: the app's one team name, with its manager underneath. */
 const TeamCell = ({ analysis, rosterId, sub }: { analysis: Analysis; rosterId: number; sub?: React.ReactNode }) => {
@@ -96,7 +89,7 @@ const PowerView = ({
   const [view, setView] = useState<'table' | 'breakdown'>('table')
   // The rankings already count a week whose reveal has not dropped, so they would give it away: hold them back
   // behind a notice until it drops, unless the viewer chooses to look.
-  const spoiled = !!pending && data.regularWeeks.includes(pending.week)
+  const spoiled = spoilsReveal(data, pending)
   // The banner is showing this week's reveal, a tap from opening: its odds are worked out now, in idle moments.
   const bannerShown = !!(recap || pending) && !!onReveal && here('rankings')
   useEffect(() => {
@@ -124,27 +117,14 @@ const PowerView = ({
     return mean(teams.map((t) => seasonById[t.rosterId]?.ppg ?? 0).filter((x) => x > 0))
   }, [teams, seasonById])
 
-  // The playoff order: by record, except that a league with divisions seeds each division's winner first.
-  const divisions = models.forecastInput.divisions
-  const standings = useMemo(
-    () =>
-      seedOrder(
-        teams,
-        (t) => seasonById[t.rosterId].wins + seasonById[t.rosterId].ties / 2,
-        (t) => seasonById[t.rosterId].pf,
-        divisions ? (t) => divisions[t.rosterId] : undefined,
-      ),
-    [teams, seasonById, divisions],
-  )
+  const standings = useMemo(() => standingsOrder(analysis, models), [analysis, models])
 
   const weightSum = COMPONENTS.reduce((a, c) => a + Math.max(0, weights[c.key]), 0) || 1
   const me = myRosterId != null ? { season: seasonById[myRosterId], power: powerById[myRosterId] } : null
-  const forecastOrder = useMemo(() => (forecast ? [...forecast.ratings].sort((a, b) => b.rating - a.rating).map((r) => r.rosterId) : []), [forecast])
-  const eloOrder = useMemo(() => [...teams].sort((a, b) => (models.eloRated[b.rosterId] ?? 0) - (models.eloRated[a.rosterId] ?? 0)).map((t) => t.rosterId), [teams, models.eloRated])
+  const forecastOrder = useMemo(() => forecastRank(forecast), [forecast])
+  const eloOrder = useMemo(() => eloRank(analysis, models), [analysis, models])
   const rankIn = (order: number[], id: number) => order.indexOf(id) + 1
-  // Rating bars grow from the league average, so a gap shows at its real size rather than stretched end to end.
-  const ratingAvg = forecast ? forecast.ratings.reduce((a, r) => a + r.rating, 0) / (forecast.ratings.length || 1) : 0
-  const ratingReach = forecast ? Math.max(15, ...forecast.ratings.map((r) => Math.abs(r.rating - ratingAvg))) : 1
+  const { avg: ratingAvg, reach: ratingReach } = ratingScale(forecast)
 
   const forecastColumns: Column<{ rosterId: number }>[] = [
     { key: 'rank', label: '#', sort: (r) => -rankIn(forecastOrder, r.rosterId), render: (r) => <span className="num text-ff-muted">{rankIn(forecastOrder, r.rosterId)}</span> },
@@ -471,7 +451,7 @@ const PowerView = ({
         </TabSection>
 
         <TabSection id="standings" active={tab === 'standings'}>
-          <Panel title="Standings" pad={false} actions={divisions && playoffTeams ? <span>division winners seed first</span> : null}>
+          <Panel title="Standings" pad={false} actions={models.forecastInput.divisions && playoffTeams ? <span>division winners seed first</span> : null}>
             <Table
               rows={standings.map((t, i) => ({ rosterId: t.rosterId, seed: i + 1 }))}
               rowKey={(r) => r.rosterId}
@@ -539,10 +519,10 @@ const PowerView = ({
 
 /** Remaining regular-season opponents, shaded by how strong each one is. */
 const ScheduleGrid = ({ data, analysis, onTeam }: { data: LeagueData; analysis: Analysis; onTeam: (id: number) => void }) => {
-  const { teams, powerById, myRosterId, teamById } = analysis
+  const { powerById, myRosterId, teamById } = analysis
   const weeks = data.futureWeeks
   const short = (name: string) => (name.length > 9 ? `${name.slice(0, 8)}…` : name)
-  const rows = [...teams].sort((a, b) => (powerById[b.rosterId].sos ?? 0) - (powerById[a.rosterId].sos ?? 0))
+  const rows = scheduleOrder(analysis)
   const byWeek = useMemo(() => opponentsByWeek(data.matchupsByWeek, weeks), [data.matchupsByWeek, weeks])
   if (!weeks.length) return <Panel title="Schedule left">The regular season is over.</Panel>
   return (

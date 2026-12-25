@@ -2,11 +2,12 @@ import React, { useMemo, useState } from 'react'
 import { objectOf } from '@/shared/lib/pronoun'
 import { slotName } from '@/engine/lineup'
 import type { Analysis } from '@/engine/analysis'
-import { suggestBid, type BidAdvice } from '@/engine/faab'
+import type { BidAdvice } from '@/engine/faab'
 import { lastName } from '@/shared/lib/names'
 import type { LeagueData } from '@/data/loadLeague'
 import { waiverPlan, type PlanTarget } from '@/engine/waivers'
-import { contextReasons } from '@/shared/ui/ContextNotes'
+import { contextReasons } from '@/engine/contextNotes'
+import { weekSpan, addFacts, bidReasons, bidOn, bidNote, faabStanding, holdFaab, closeBid, laterText, stashWhy } from '@/engine/waiverRead'
 import { useFantasy } from '@/shared/store/fantasy'
 import PlayerName from '@/shared/ui/PlayerName'
 import {
@@ -17,7 +18,6 @@ import {
   Reasons,
   Stat,
   StatGrid,
-  compact,
   cx,
   fmt,
   fmtSigned,
@@ -29,16 +29,6 @@ import {
 } from '@/shared/ds'
 import { InsightMark } from '@/shared/ui/InsightMark'
 import { AskGm } from '@/features/assistant/AsgmButtons'
-
-/** The bid's basis in words, so a range of "$1-1" never has to explain itself. */
-const bidNote = (b: BidAdvice, min: number) =>
-  b.tier === 'stream' ? 'the minimum: streamers turn over weekly' : b.low === b.high ? (b.bid <= min ? 'the league minimum' : `league pays about $${b.low}`) : `league pays $${b.low}–${b.high}`
-
-/** " · wk 17 9.4": a playoff stream's projection in your later playoff weeks, to hold him through them. */
-const laterText = (later?: { week: number; proj: number }[]) => (later?.length ? later.map((l) => ` · wk ${l.week} ${l.proj > 0 ? fmt(l.proj) : 'bye'}`).join('') : '')
-
-// Bid reasons the outcome block already says in its own words; the rest stay with the case for the move.
-const SHOWN_IN_BID = /^(League pays|Kickers and defenses|A hot add)/
 
 /**
  * One move: who comes and goes, what it buys and what to bid, why, and who else would do. On a phone the outcome is a
@@ -197,24 +187,20 @@ const WaiverMoves = ({
   const players = data.players
   const po = playoffWeeks?.length ? playoffWeeks : null
   const week = po ? po[0] : (data.horizon[0]?.week ?? null)
-  const span = po ? (po.length === 1 ? `wk ${po[0]}` : `wks ${po[0]}–${po[po.length - 1]}`) : null
+  const span = po ? weekSpan(po) : null
 
   const plan = useMemo(() => (me == null ? null : waiverPlan(data, analysis, me, { targets: adds, drops, playoffWeeks: po })), [me, adds, analysis, drops, data, po])
-
-  const others = useMemo(() => (me == null ? [] : analysis.teams.map((t) => t.rosterId).filter((r) => r !== me)), [analysis.teams, me])
 
   // The case for an upgrade: what the experts and the rest of Sleeper think, who else wants him, his role, the bid's own reasons.
   const caseFor = (id: string, pos: string, bid: BidAdvice | null): Reason[] => {
     const why: Reason[] = []
-    const ecr = data.consensus?.byId[id]
-    if (ecr?.posRank != null) {
-      const m = analysis.marketRanks[id]
-      const ahead = m != null && ecr.posRank < m - 3
-      const behind = m != null && ecr.posRank > m + 3
+    const { experts, hot, rivals } = addFacts(data, analysis, id, pos, trending[id] ?? 0)
+    if (experts) {
+      const { ours: m, ahead, behind } = experts
       const theirs = (
         <N>
           {pos}
-          {Math.round(ecr.posRank)}
+          {experts.theirs}
         </N>
       )
       const ours = (
@@ -234,20 +220,19 @@ const WaiverMoves = ({
         tone: ahead ? 'pos' : 'neutral',
       })
     }
-    if ((trending[id] ?? 0) >= 200)
+    if (hot)
       why.push({
-        text: trending[id] >= 5000 ? 'A hot add across Sleeper' : 'Picking up adds across Sleeper',
-        tone: trending[id] >= 5000 ? 'warn' : 'neutral',
+        text: hot === 'hot' ? 'A hot add across Sleeper' : 'Picking up adds across Sleeper',
+        tone: hot === 'hot' ? 'warn' : 'neutral',
       })
-    const rivals = others.filter((r) => analysis.needs[r]?.worstPos === pos).length
     if (rivals) why.push({ text: `${rivals} ${rivals === 1 ? 'rival needs' : 'rivals need'} a ${pos} most and may bid`, tone: 'warn' })
     why.push(...contextReasons(data.context[id], players))
-    if (bid) why.push(...bid.reasons.filter((r) => !SHOWN_IN_BID.test(r.text)).map((r) => ({ text: r.text, tone: r.tone })))
+    if (bid) why.push(...bidReasons(bid))
     return why
   }
 
   if (me == null || !plan) return null
-  const bidFor = (id: string, gain: number, pos: string) => (faab ? suggestBid(faab, me, { gain, value: analysis.market[id] ?? 0, trending: trending[id] ?? 0, pos, playoffWeeks: po?.length }) : null)
+  const bidFor = (id: string, gain: number, pos: string) => bidOn(models, analysis, { id, gain, pos, trending: trending[id] ?? 0, playoffWeeks: po })
   const bidBlock = (b: BidAdvice | null) =>
     b && faab
       ? {
@@ -256,16 +241,9 @@ const WaiverMoves = ({
           title: `This league has paid $${b.low}–${b.high} for similar players. The bid is his worth to you or that price, whichever is lower, and never more than $1 over the richest rival.`,
         }
       : null
-  const mine = faab ? (faab.remaining[me] ?? 0) : 0
-  const richer = faab ? Object.entries(faab.remaining).filter(([r, v]) => Number(r) !== me && v > mine).length : 0
-  const rich = faab
-    ? Object.entries(faab.remaining)
-        .filter(([r]) => Number(r) !== me)
-        .sort((a, b) => b[1] - a[1])[0]
-    : null
-  const best = plan.upgrades[0]?.gain ?? 0
+  const { mine, richer, rich } = faabStanding(faab, me)
   // The note below is about the best add and what to bid on him, so that move carries the mark.
-  const lowValue = !!faab && best < 0.75 && plan.upgrades.length > 0
+  const lowValue = !!faab && holdFaab(plan)
   const minBid = faab?.minBid ?? 0
   const total = plan.upgrades.length + plan.streams.length + plan.stashes.length + plan.handcuffs.length
   const valueText = (v: number) => `${fmtSigned(v, 1)}/wk value`
@@ -334,7 +312,7 @@ const WaiverMoves = ({
                   ask={
                     // A bid is a judgement call when the league's going rate is a range and it is real money, or rivals
                     // want him too: the top three such adds get a second opinion.
-                    bid && faab && i < 3 && bid.bid > faab.minBid && (bid.high > bid.low || others.some((r) => analysis.needs[r]?.worstPos === u.pos)) ? (
+                    bid && faab && i < 3 && closeBid(analysis, bid, faab.minBid, u.pos) ? (
                       <AskGm
                         prompt={`How much should I bid on ${players[u.id]?.name}${u.drop ? `, dropping ${players[u.drop]?.name}` : ''}? The app says $${bid.bid}; the league pays $${bid.low}–${bid.high} for this and I have $${mine} left.`}
                         context={{ view: 'waivers/moves', label: `Waivers: ${players[u.id]?.name}`, focus: { kind: 'waivers', rosterId: me!, label: 'Your waiver moves' } }}
@@ -417,14 +395,7 @@ const WaiverMoves = ({
               <PickHead figure="value/wk" />
               <ol className="rule-y rule-ff-line">
                 {plan.stashes.map((s) => {
-                  const ctx = contextReasons(data.context[s.id], players)[0]
-                  const why =
-                    ctx
-                      ? `${ctx.label}: ${typeof ctx.text === 'string' ? ctx.text.charAt(0).toLowerCase() + ctx.text.slice(1) : ctx.text}`
-                      : s.trend >= 1000
-                        ? `A hot add (${compact(s.trend)} today): grab ${objectOf(s.pos)} first`
-                        : `One of the best ${s.pos}s left; not a starter for you yet`
-                  return <PickRow key={s.id} id={s.id} why={why} figure={fmtSigned(s.value, 1)} unit="value a week" />
+                  return <PickRow key={s.id} id={s.id} why={stashWhy(data, s)} figure={fmtSigned(s.value, 1)} unit="value a week" />
                 })}
               </ol>
             </Panel>

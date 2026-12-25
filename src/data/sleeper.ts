@@ -587,6 +587,22 @@ const ZERO_KEYS = new Set(['pts_allow'])
 /** One week as played: each player's points in this league's scoring, and his box score. */
 export type WeekActuals = { pts: Record<string, number>; lines: WeekStats }
 
+/** A week of Sleeper's raw stats, scored with the league's settings and cut to the box-score keys. */
+export const weekActuals = (raw: WeekStats | null, scoring: Record<string, number>): WeekActuals => {
+  const out: WeekActuals = { pts: {}, lines: {} }
+  for (const id of Object.keys(raw ?? {})) {
+    const s = raw![id]
+    if (!s || id.startsWith('TEAM_')) continue
+    const line: Record<string, number> = {}
+    for (const k of BOX_KEYS) if (s[k] || (s[k] === 0 && ZERO_KEYS.has(k))) line[k] = s[k]
+    const def = /^[A-Z]{2,3}$/.test(id)
+    if (!def && !line.gp && Object.keys(line).length === 0) continue
+    out.lines[id] = line
+    out.pts[id] = scoreStatLine(s, scoring)
+  }
+  return out
+}
+
 /**
  * What each player actually did in a week, from the same stats feed the value model reads, which Sleeper fills in
  * as games are played. Scored here with the league's settings (so bench players and free agents have a number too),
@@ -602,20 +618,7 @@ export const getWeekActuals = (leagueId: string, season: string, week: number, s
     // Every player with a line has points, zero included, so a zero is a reading and not a gap.
     key: `actuals2:${leagueId}:${season}:${week}${isPast ? ':final' : ':live'}`,
     persist: isPast,
-    transform: (raw) => {
-      const out: WeekActuals = { pts: {}, lines: {} }
-      for (const id of Object.keys(raw ?? {})) {
-        const s = raw[id]
-        if (!s || id.startsWith('TEAM_')) continue
-        const line: Record<string, number> = {}
-        for (const k of BOX_KEYS) if (s[k] || (s[k] === 0 && ZERO_KEYS.has(k))) line[k] = s[k]
-        const def = /^[A-Z]{2,3}$/.test(id)
-        if (!def && !line.gp && Object.keys(line).length === 0) continue
-        out.lines[id] = line
-        out.pts[id] = scoreStatLine(s, scoring)
-      }
-      return out
-    },
+    transform: (raw) => weekActuals(raw, scoring),
   })
 
 // ---------- Market lines ----------

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { revealOdds } from '../revealOdds'
-import { recapSource } from '../useReveal'
+import { recapSource } from '@/engine/reveal'
 import { analyze } from '@/engine/analysis'
 import { buildModels } from '@/engine/models'
 import { DEFAULT_POWER_WEIGHTS } from '@/engine/power'

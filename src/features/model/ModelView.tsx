@@ -36,7 +36,7 @@ import {
   Footnote,
 } from '@/shared/ds'
 import { BehaviorTab, ForecastTab, OverviewTab, SystemTab } from './ModelSystem'
-import { COMPONENTS } from '@/features/power/PowerView'
+import { COMPONENTS } from '@/engine/powerTable'
 import { YOU } from '@/shared/lib/labels'
 
 import { READOUT, METHOD, type Sub } from './modelTabs'

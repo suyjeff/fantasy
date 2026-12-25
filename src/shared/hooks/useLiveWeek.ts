@@ -1,20 +1,12 @@
 import { useEffect, useReducer, useRef } from 'react'
-import type { ScheduleGame } from '@/engine/context'
-import { getLiveMatchups, getLiveSchedule, getWeekActuals, type WeekActuals } from '@/data/sleeper'
-import type { SleeperMatchup } from '@/data/types'
+import { mergeEnds, mergeLive, NO_LIVE_WEEK, READ_GAP, type LiveWeek } from '@/engine/liveWeek'
+import { getLiveMatchups, getLiveSchedule, getWeekActuals } from '@/data/sleeper'
 import { readJson, writeStored } from '@/shared/lib/storage'
 
 // The page loads Sleeper's matchups and schedule once. While the week's games are on, this reads them again (with
 // the week's stats) on the live poll, so points and statuses move with the games and nothing settles on what was
 // posted before kickoff. One shared store per league and week: every view reads the same copy, and one request at a
 // time goes out however many ask.
-
-/** The live reads of a week, each with when it was fetched. */
-type LiveWeek = {
-  matchups: { matchups: SleeperMatchup[]; at: number } | null
-  games: { games: ScheduleGame[]; at: number } | null
-  actuals: { data: WeekActuals; at: number } | null
-}
 
 type LiveWeekArgs = {
   leagueId: string
@@ -33,8 +25,6 @@ const running = new Set<string>()
 // A forced read asked for while one is out: run once more when it lands, with the latest arguments.
 const queued = new Map<string, LiveWeekArgs>()
 const lastRun = new Map<string, number>()
-/** At most one read per this gap, whichever view asks; the live caches keep less than it, so each read is new. */
-const GAP = 30_000
 
 export const liveKey = (leagueId: string, season: string, week: number) => `${leagueId}:${season}:${week}`
 
@@ -48,7 +38,7 @@ export const refreshLiveWeek = (a: LiveWeekArgs, force: boolean) => {
     if (force) queued.set(key, a)
     return
   }
-  if (!force && Date.now() - (lastRun.get(key) ?? 0) < GAP) return
+  if (!force && Date.now() - (lastRun.get(key) ?? 0) < READ_GAP) return
   running.add(key)
   lastRun.set(key, Date.now())
   Promise.allSettled([
@@ -57,13 +47,8 @@ export const refreshLiveWeek = (a: LiveWeekArgs, force: boolean) => {
     getWeekActuals(a.leagueId, a.season, a.week, a.scoring, a.settled),
   ])
     .then(([m, s, x]) => {
-      const at = Date.now()
-      const prev = store.get(key) ?? { matchups: null, games: null, actuals: null }
-      store.set(key, {
-        matchups: m.status === 'fulfilled' && Array.isArray(m.value) && m.value.length ? { matchups: m.value, at } : prev.matchups,
-        games: s.status === 'fulfilled' && Array.isArray(s.value) ? { games: s.value.filter((g) => g.week === a.week), at } : prev.games,
-        actuals: x.status === 'fulfilled' && x.value ? { data: x.value, at } : prev.actuals,
-      })
+      const got = { matchups: m.status === 'fulfilled' ? m.value : null, games: s.status === 'fulfilled' ? s.value : null, actuals: x.status === 'fulfilled' ? x.value : null }
+      store.set(key, mergeLive(store.get(key) ?? NO_LIVE_WEEK, got, a.week, Date.now()))
       subs.get(key)?.forEach((f) => f())
     })
     .finally(() => {
@@ -98,15 +83,9 @@ const saveMemo = (key: string, m: WeekMemo) => {
 export const recordEnds = (key: string | null, seen: Record<string, number>) => {
   if (!key) return seen
   const m = memoOf(key)
-  let changed = false
-  const ends = { ...m.ends }
-  for (const [k, t] of Object.entries(seen))
-    if (ends[k] == null || t < ends[k]) {
-      ends[k] = t
-      changed = true
-    }
-  if (changed) saveMemo(key, { ...m, ends })
-  return changed ? ends : m.ends
+  const ends = mergeEnds(m.ends, seen)
+  if (ends !== m.ends) saveMemo(key, { ...m, ends })
+  return ends
 }
 
 /** Whether the week has settled: once `now` says so, for good. */

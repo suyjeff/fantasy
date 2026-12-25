@@ -1,31 +1,12 @@
 import { useEffect, useState } from 'react'
-import { GAME_SPAN } from '@/engine/liveWeek'
+import { BOARD_TTL, POLL_MS, stampCasts } from '@/engine/liveWeek'
 import { parseScoreboard, type Broadcast } from '@/data/nfl'
 
-// Short, so a score or clock shown mid-game is never far behind (the live poll below asks every minute); networks do
-// not change, but they come in the same payload.
-const TTL = 45_000
 const memory = new Map<string, { at: number; data: Record<string, Broadcast> }>()
 // Several views ask for the same week at once (the scorecards read its clock): one request between them.
 const inflight = new Map<string, Promise<Record<string, Broadcast> | null>>()
 // When a reading first saw each game over, by week and game: the slate settles a game only on points read after.
 const firstPost = new Map<string, number>()
-
-/** Each game's reading stamped with when it was fetched, and the latest it can have ended. */
-const stamp = (key: string, parsed: Record<string, Broadcast>, at: number) => {
-  const out: Record<string, Broadcast> = {}
-  for (const [k, b] of Object.entries(parsed)) {
-    let ended: number | undefined
-    let seen: number | undefined
-    if (b.state === 'post') {
-      seen = firstPost.get(`${key}:${k}`) ?? at
-      firstPost.set(`${key}:${k}`, seen)
-      ended = b.start != null ? Math.min(seen, b.start + GAME_SPAN) : seen
-    }
-    out[k] = { ...b, at, ...(ended != null ? { ended, seen } : {}) }
-  }
-  return out
-}
 
 /**
  * A count that goes up once a minute while `active` (a game is under way) and the page is in view, whenever the page
@@ -37,7 +18,7 @@ export const useLiveTick = (active: boolean, wakeAt: number | null = null) => {
   useEffect(() => {
     const bump = () => document.visibilityState === 'visible' && setTick((t) => t + 1)
     document.addEventListener('visibilitychange', bump)
-    const id = active ? window.setInterval(bump, 60_000) : undefined
+    const id = active ? window.setInterval(bump, POLL_MS) : undefined
     return () => {
       window.clearInterval(id)
       document.removeEventListener('visibilitychange', bump)
@@ -73,7 +54,7 @@ export const useHourTick = () => {
  * Cached for `ttl` (45 seconds by default) in memory and this tab’s session storage, and read again each time a sheet
  * opens or `tick` (useLiveTick) moves.
  */
-export const useBroadcasts = (season: string, week: number | null, tick = 0, ttl = TTL) => {
+export const useBroadcasts = (season: string, week: number | null, tick = 0, ttl = BOARD_TTL) => {
   const key = `ff:espn:${season}:${week}`
   const [data, setData] = useState<Record<string, Broadcast>>(() => memory.get(key)?.data ?? {})
   useEffect(() => {
@@ -100,7 +81,7 @@ export const useBroadcasts = (season: string, week: number | null, tick = 0, ttl
         .then((json) => {
           if (!json) return null
           const at = Date.now()
-          const parsed = stamp(key, parseScoreboard(json), at)
+          const parsed = stampCasts(key, parseScoreboard(json), at, firstPost)
           const entry = { at, data: parsed }
           memory.set(key, entry)
           try {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { TradeIdea } from '@/engine/trades'
-import { tradeTags } from '../tags'
+import { tradeTags } from '../tradeLists'
 
 const idea = (myGain: number, theirGain: number, mutual: number) => ({ myGain, theirGain, mutual }) as TradeIdea
 

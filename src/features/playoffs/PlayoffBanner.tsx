@@ -2,18 +2,18 @@
 // the reveal's language (fantasy.css .ff-po).
 
 import React, { useMemo } from 'react'
-import { bowlName, lastDoneRound, isUpset, onPath, resultOf, type BGame, type Bracket } from '@/engine/bracket'
+import { lastDoneRound, isUpset, onPath, resultOf, type BGame, type Bracket } from '@/engine/bracket'
 import { countdown } from '@/engine/gameTime'
-import { firstKickoff } from './lib/kickoff'
+import { firstKickoff } from '@/engine/kickoff'
 import { useFantasy } from '@/shared/store/fantasy'
 import { BracketIcon, ChevronIcon, Avatar, Button, Pts, WinBar, cx, fmt, odds, simOdds } from '@/shared/ds'
 import { Crown } from '@/shared/ui/RevealBanner'
 import { useBroadcasts } from '@/shared/hooks/useBroadcasts'
 import { useNow } from '@/shared/hooks/useReveal'
-import type { Playoffs } from '@/shared/hooks/usePlayoffs'
+import type { Playoffs } from '@/engine/playoffsNow'
 import { usePaths } from './usePlayoffOdds'
 import { finishOf, shortRound } from '@/engine/playoffMode'
-import { placeName } from '@/shared/ui/playoffs/BracketBoard'
+import { myGame, playoffHome } from '@/engine/playoffRoad'
 import { GameCard, KeyPlayers, Road, useKeyOf } from './Road'
 
 /** The four corner ticks of a drafting sheet. */
@@ -37,7 +37,7 @@ const PREVIEW_TTL = 3 * 3600_000
 
 const KICK = new Intl.DateTimeFormat(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' })
 
-/** Before the playoffs: the countdown to the first playoff week's first kickoff (src/features/playoffs/lib/kickoff), your odds and your paths. */
+/** Before the playoffs: the countdown to the first playoff week's first kickoff (src/engine/kickoff), your odds and your paths. */
 export const PreviewCard = ({ p }: { p: Playoffs }) => {
   const { analysis, models, data, openPaths } = useFantasy('analysis', 'models', 'data', 'openPaths')
   const me = analysis.myRosterId
@@ -121,22 +121,7 @@ const Side = ({ t, seed, pts, kind, win, right }: { t: number | null; seed: numb
 const YourGame = ({ p, g, bowl }: { p: Playoffs; g: BGame; /** A toilet bowl game (its odds are the bowl's). */ bowl?: boolean }) => {
   const { analysis } = useFantasy('analysis')
   const me = analysis.myRosterId!
-  const flip = g.b.team === me
-  const [mine, theirs] = flip ? [g.b, g.a] : [g.a, g.b]
-  // Game ids are per bracket: a bowl game reads the bowl's odds. There the side that goes on is the loser, so the bar
-  // shows each side's odds to win the game.
-  const odd = bowl ? p.bowl?.games[g.id] : p.odds?.games[g.id]
-  const pOn = odd?.pA == null ? null : flip ? 1 - odd.pA : odd.pA
-  const pMe = pOn != null && bowl && p.losers?.toilet ? 1 - pOn : pOn
-  const kind = g.state === 'final' ? 'final' : g.state === 'live' ? 'live' : 'proj'
-  const ptsMe = g.state === 'upcoming' ? (flip ? odd?.muB : odd?.muA) : flip ? g.pb : g.pa
-  const ptsThem = g.state === 'upcoming' ? (flip ? odd?.muA : odd?.muB) : flip ? g.pa : g.pb
-  const live = p.live[me]
-  const opp = theirs.team != null ? p.live[theirs.team] : undefined
-  // What you need: their expected finish against your points now, and what your starters still to play project.
-  const need = g.state === 'live' && live && opp ? Math.max(0, opp.mu - live.now) : null
-  const left = live ? Math.max(0, live.mu - live.now) : null
-  const says = (need != null && live) || g.state === 'final'
+  const { mine, theirs, pMe, kind, ptsMe, ptsThem, live, need, left, says } = myGame(p, g, me, !!bowl)
   return (
     <div className="grid w-full min-w-0 grid-cols-[minmax(0,1fr)] gap-2">
       <div className="flex min-w-0 items-center gap-2 sm:gap-3">
@@ -186,39 +171,6 @@ const YourGame = ({ p, g, bowl }: { p: Playoffs; g: BGame; /** A toilet bowl gam
   )
 }
 
-/** One line for where you are when there is no game of yours to show. */
-const whereText = (p: Playoffs, mineId: number | null, name: (t: number | null) => string): string | null => {
-  const m = p.mine
-  if (m.kind === 'in') {
-    const s = m.standing
-    if (s.kind === 'won') return 'You won the title.'
-    if (s.kind === 'out') return `Out in the ${p.winners!.rounds[s.round].name.toLowerCase()}${s.by != null ? `, to ${name(s.by)}` : ''}.`
-    // A bye whose next game is not linked to a game this round (a drawn or reseeded bracket, or one Sleeper has not
-    // filled in yet): the next round's week, and whom you likely meet there.
-    if (s.kind === 'alive' && s.bye) {
-      const next = p.winners!.rounds[p.round + 1]
-      const g = next?.games.find((x) => onPath(x) && (x.a.team === mineId || x.b.team === mineId))
-      const likely = g ? p.odds?.games[g.id]?.likely : null
-      const opp = likely ? (likely.a === mineId ? likely.b : likely.b === mineId ? likely.a : null) : null
-      return next ? `Next: ${next.name.toLowerCase()}, wk ${next.weeks.join('–')}${opp != null ? `, likely against ${name(opp)}` : ''}.` : 'A bye this round.'
-    }
-  }
-  if (m.kind === 'missed') {
-    if (!p.losers) return 'You missed the playoffs.'
-    const bowl = bowlName(p.losers).toLowerCase()
-    return m.standing?.kind === 'alive' ? `A bye in the ${bowl} this week.` : `Your ${bowl} is over.`
-  }
-  return null
-}
-
-/** The game whose winner you meet next, while you rest on a bye. */
-const feederOf = (p: Playoffs, me: number): BGame | null => {
-  const w = p.winners
-  const next = w?.rounds[p.round + 1]?.games.find((g) => onPath(g) && (g.a.team === me || g.b.team === me))
-  const from = next ? (next.a.team === me ? next.b.from : next.a.from) : null
-  return from ? (w!.rounds.flatMap((r) => r.games).find((g) => g.id === from.game) ?? null) : null
-}
-
 /**
  * Playoff mode's head, on the Dashboard and atop the Playoffs page: the round and week, your game (or where you are),
  * the players who decide it, your road to the title and the way to the matchup. Gold-ruled and gridded, so the mode
@@ -229,48 +181,13 @@ export const PlayoffHome = ({ p, onBracket }: { p: Playoffs; onBracket?: () => v
   const me = analysis.myRosterId
   const name = (t: number | null) => (t != null ? (analysis.teamById[t]?.name ?? '?') : '?')
   const w = p.winners
-  const round = w?.rounds[p.round]
-  const m = p.mine
-  const st = me != null ? p.status(me) : null
-  const standing = m.kind === 'in' || m.kind === 'missed' ? m.standing : null
-  const game = standing && (standing.kind === 'alive' || standing.kind === 'out') ? standing.game : null
-  const inBowl = m.kind === 'missed' && !!game
-  const bye = st?.kind === 'bye'
-  const alive = st?.kind === 'alive' || bye
-  const feeder = bye && me != null ? feederOf(p, me) : null
-  // Your game's matchup sheet, while its week is the one on; the next week's key players while you rest.
-  const opp = game && me != null ? (game.a.team === me ? game.b.team : game.a.team) : null
-  const week = game?.weeks.find((x) => x >= p.clock.week) ?? game?.weeks[game.weeks.length - 1] ?? (bye ? (w?.rounds[p.round + 1]?.weeks[0] ?? null) : null)
-  const onNow = game && me != null && opp != null && game.weeks.includes(p.clock.week)
+  const home = playoffHome(p, me, name)
   const keyOf = useKeyOf()
+  if (!w || !home) return null
+  const { round, game, inBowl, bye, alive, feeder, opp, week, onNow, where, title, last, heading, sub, live, final, favs, lastList } = home
   const mineKeys = keyOf(me, week ?? null, bye ? 6 : 3)
   const theirKeys = keyOf(game && game.state !== 'pending' ? opp : null, week ?? null, 3)
-  if (!w) return null
-  const where = whereText(p, me, name)
-  const title = me != null && alive ? p.title(me) : null
-  const last = inBowl && me != null && p.losers?.toilet ? (p.bowl?.title[me] ?? null) : null
-  const heading = inBowl || (m.kind === 'missed' && p.losers)
-    ? bowlName(p.losers)
-    : game && game.place != null && game.place !== 1
-      ? placeName(w, game.place)
-      : bye
-        ? 'Bye week'
-        : (round?.name ?? 'Playoffs')
-  const sub = inBowl ? (p.losers?.rounds[game!.round]?.name ?? '') : bye ? `${round?.name ?? ''}` : 'Playoffs'
-  const live = game?.state === 'live'
-  const final = round?.index === w.rounds.length - 1 && !inBowl && (!game || game.place == null || game.place === 1)
-  // Who is favoured once you are out of the title race (and not in a game of note): the top three by title odds.
-  const favs = !alive && !inBowl ? Object.keys(w.seeds).map(Number).filter((t) => (p.title(t) ?? 0) > 0).sort((a, b) => (p.title(b) ?? 0) - (p.title(a) ?? 0)).slice(0, 3) : []
   const side = me != null && alive && !final ? <Road p={p} me={me} /> : null
-  // The bowl's race beside your game: for last place in a toilet bowl, for the win in a consolation.
-  const lastList =
-    inBowl && p.losers && p.bowl
-      ? Object.keys(p.losers.seeds)
-          .map(Number)
-          .filter((t) => (p.bowl!.title[t] ?? 0) > 0)
-          .sort((a, b) => (p.bowl!.title[b] ?? 0) - (p.bowl!.title[a] ?? 0))
-          .slice(0, 4)
-      : []
   const right =
     side ??
     (lastList.length ? (

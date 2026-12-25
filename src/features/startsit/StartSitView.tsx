@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { feedback } from '@/shared/lib/feedback'
 import { lastName } from '@/shared/lib/names'
-import { MAX_PICKS, SET_SIZE, type Strength } from './lib/startSit'
+import { MAX_PICKS, SET_SIZE, type Strength } from '@/engine/startSit'
 import type { PosFilter } from '@/engine/availability'
 import type { Usage } from '@/engine/context'
 import { pronouns } from '@/shared/lib/pronoun'
@@ -12,7 +12,7 @@ import { GmTake } from './GmTake'
 import { Outcomes, type OutcomeRow } from './Outcomes'
 import { Picker } from './Picker'
 import { ReadMark } from './ReadMark'
-import { useStartSitPicks, useStartSitRead, type Mode, type OptionRead, type PlayerRead, type Read } from './useStartSit'
+import { useStartSitPicks, useStartSitRead } from './useStartSit'
 import {
   AddIcon,
   TradeIcon,
@@ -38,6 +38,7 @@ import {
   type PageChange,
   odds,
 } from '@/shared/ds'
+import type { Mode, PlayerRead, Read, OptionRead } from '@/yours/startSitRead'
 
 // Start or sit: two to four players head to head, or two pairs of players against each other, for this week.
 

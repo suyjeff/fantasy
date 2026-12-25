@@ -53,8 +53,9 @@ import { teamName } from '@/shared/lib/names'
 import { haptic } from '@/shared/lib/haptics'
 import { feedback } from '@/shared/lib/feedback'
 
-import { headline, type DealPricing, type DealUpdate } from '@/shared/hooks/dealRead'
-import type { DockStep } from './lib/dock'
+import { type DealUpdate } from '@/shared/hooks/dealRead'
+import type { DockStep } from '@/engine/tradeDock'
+import { type DealPricing, headline } from '@/engine/dealRead'
 
 // The trade builder's body: pick the teams and the players, then review the deal priced for every side. The dock
 // (TradeDock) holds the deal, so it survives being minimized and moving between pages.

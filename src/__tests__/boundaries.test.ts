@@ -23,10 +23,6 @@ const SHARED_FROM: Record<string, { by: string[]; why: string }> = {
   'features/assistant/AsgmProvider.tsx': { by: ['palette', 'settings', 'startsit', 'trades'], why: 'what a page tells Assistant GM it shows, and opening it (useAsgm, useAsgmContext)' },
   'features/assistant/AsgmSettings.tsx': { by: ['settings'], why: "Settings' Assistant GM category is the assistant's own panel" },
   'features/assistant/lib/types.ts': { by: ['startsit'], why: 'the context type a take hands Assistant GM (AsgmContext)' },
-  'features/assistant/lib/league.ts': { by: ['startsit'], why: "Start/Sit's GM take reads the league as the assistant does" },
-  'features/assistant/lib/judge.ts': { by: ['startsit'], why: "Start/Sit's GM take is the assistant's own judgement of the call" },
-  'features/assistant/lib/resolve.ts': { by: ['startsit'], why: "Start/Sit's GM take names players as the assistant does" },
-  'features/startsit/lib/startSit.ts': { by: ['assistant'], why: "the range Assistant GM quotes for a player is Start/Sit's" },
   'features/trades/TradeDock.tsx': { by: ['assistant', 'palette', 'players'], why: "the trade builder's dock (useTradeDock): anything can start a trade" },
   'features/trades/TradeCard.tsx': { by: ['share'], why: "a shared trade draws the card's sides and leverage (useTradeSides, useLeverages)" },
   'features/trades/useTradeSearch.ts': { by: ['dashboard'], why: "the Dashboard's trade widget runs the Trades page's search" },
@@ -34,7 +30,6 @@ const SHARED_FROM: Record<string, { by: string[]; why: string }> = {
   'features/share/RevealShare.tsx': { by: ['power'], why: "the Power Rank's share button" },
   'features/share/shareKit.ts': { by: ['playoffs'], why: 'the round recap card saves through it' },
   'features/share/shareCards.ts': { by: ['playoffs'], why: "the round recap card draws with the share cards' canvas helpers" },
-  'features/power/PowerView.tsx': { by: ['model'], why: 'the power components (COMPONENTS) Method shows the weights of' },
   'features/playoffs/PlayoffBanner.tsx': { by: ['dashboard'], why: "the Dashboard's playoff head" },
 }
 

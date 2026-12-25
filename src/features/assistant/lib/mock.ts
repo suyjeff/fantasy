@@ -6,10 +6,11 @@
 // whole. Any other question gets the cards the real picker would give it (./cards.ts): "Madagascar Cookies playoff
 // path" one compact odds card, "show me everyone's playoff odds" the whole table.
 import type { Deal } from '@/engine/deal'
+import { nflMatchup } from '@/engine/leagueRead'
 import { pickCards, subjectOf, type CardCandidate } from './cards'
 import { nameOf, teamName, type AsgmLeague } from './league'
 import { readQuestion, type Intent } from './pack'
-import { nflMatchup, r1 } from './resolve'
+import { r1 } from './resolve'
 import { pronouns } from '@/shared/lib/pronoun'
 import type { AsgmCard, AsgmContext, AsgmErrorCode, AsgmEvent } from './types'
 import { ordinal, odds } from '@/shared/lib/format'

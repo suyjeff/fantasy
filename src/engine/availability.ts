@@ -1,7 +1,9 @@
 // Who can be had: every player's standing in this league (yours, another team's, on waivers, free), and the
 // filters and sorts the free-agent browser and the Players page share.
 
+import type { LeagueData } from '@/data/loadLeague'
 import type { PlayerMap, SleeperTransaction, TrimmedPlayer } from '@/data/types'
+import type { Analysis } from './analysis'
 
 const DAY = 24 * 3600_000
 
@@ -77,7 +79,7 @@ export const matchesQuery = (p: Pick<TrimmedPlayer, 'name' | 'team' | 'pos'>, q:
 export type FaSort = 'week' | 'value' | 'trend' | 'gain'
 
 /** The numbers a sort reads. Missing numbers sort last, whichever way. */
-type FaMetrics = {
+export type FaMetrics = {
   week: Record<string, number>
   value: Record<string, number>
   trend: Record<string, number>
@@ -142,4 +144,10 @@ export const filterPlayers = (input: {
 export const clearsLabel = (clears: number, now = Date.now()) => {
   if (new Date(clears).toDateString() === new Date(now).toDateString()) return 'clears today'
   return `clears ${new Date(clears).toLocaleDateString(undefined, { weekday: 'short' })}`
+}
+
+/** Every player's standing in the league, waivers included, as of `now`. */
+export const availabilityReader = (data: Pick<LeagueData, 'transactions' | 'league'>, analysis: Pick<Analysis, 'rosteredBy' | 'myRosterId'>, now: number) => {
+  const waivers = waiverClears(data.transactions, analysis.rosteredBy, clearDaysOf(data.league.settings), now)
+  return (id: string) => availabilityOf(id, analysis.rosteredBy, analysis.myRosterId, waivers)
 }

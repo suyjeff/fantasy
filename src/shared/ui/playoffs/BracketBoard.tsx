@@ -6,41 +6,12 @@ import React, { useLayoutEffect, useMemo, useState } from 'react'
 import { onPath, type BGame, type Bracket, type BracketOdds, type Side } from '@/engine/bracket'
 import { useFantasy } from '@/shared/store/fantasy'
 import { Crown } from '../RevealBanner'
-import { Avatar, Pts, ScoreState, Segmented, cx, fmt, odds, useMedia, ordinal } from '@/shared/ds'
+import { Avatar, Pts, ScoreState, Segmented, cx, fmt, odds, useMedia} from '@/shared/ds'
+import { boardOrder, firstColumn, placeName, sideRead, sourceText } from '@/engine/bracketBoard'
 import type { BracketLayout } from '@/engine/bracketView'
-import type { LiveNow } from '@/shared/hooks/usePlayoffs'
+import type { LiveNow } from '@/engine/playoffsNow'
+import type { OddsCol } from '@/engine/playoffRoad'
 import { StickyScroll } from '@/shared/shell/StickyScroll'
-
-/** Main games in the order they meet: depth-first from the title game, so each round lines up with the next. */
-export const boardOrder = (b: Bracket) => {
-  const byId = new Map(b.rounds.flatMap((r) => r.games).map((g) => [g.id, g]))
-  const seen: number[] = []
-  const walk = (g: BGame | undefined) => {
-    if (!g || seen.includes(g.id)) return
-    for (const s of [g.a, g.b]) if (s.from?.take === 'w') walk(byId.get(s.from.game))
-    seen.push(g.id)
-  }
-  const last = b.rounds[b.rounds.length - 1]
-  walk(last?.games.find((g) => g.place === 1) ?? last?.games.find((g) => g.place == null))
-  // Anything the walk missed (an odd layout) keeps the league's order after it.
-  const rank = (g: BGame) => {
-    const i = seen.indexOf(g.id)
-    return i < 0 ? 1000 + g.id : i
-  }
-  const main = (r: number) => b.rounds[r].games.filter((g) => g.place == null || g.place === 1).sort((x, y) => rank(x) - rank(y))
-  return { main, extra: b.rounds.flatMap((r) => r.games.filter((g) => g.place != null && g.place !== 1)) }
-}
-
-/**
- * What a placement game is for, the better of its two places: third and fifth in the title bracket; in a consolation
- * bowl, counted on from the last playoff seed; in a toilet bowl, counted up from last.
- */
-export const placeName = (b: Bracket, place: number) => {
-  const seeds = Object.values(b.seeds)
-  if (b.kind === 'winners') return `${ordinal(place)} place`
-  if (!b.toilet) return `${ordinal(Math.min(...seeds) - 1 + place)} place`
-  return place === 1 ? 'Last place' : `${ordinal(Math.max(...seeds) - place)} place`
-}
 
 type Ctx = {
   b: Bracket
@@ -51,14 +22,6 @@ type Ctx = {
   compact?: boolean
 }
 
-const sourceText = (b: Bracket, s: Side) => {
-  if (!s.from) return 'To be decided'
-  const g = b.rounds.flatMap((r) => r.games).find((x) => x.id === s.from!.game)
-  const seeds = g ? [g.a.seed, g.b.seed].filter((x) => x != null) : []
-  const who = seeds.length === 2 ? `#${seeds[0]}–#${seeds[1]}` : 'game ' + s.from.game
-  return `${who} ${s.from.take === 'w' ? (b.toilet ? 'loser' : 'winner') : b.toilet ? 'winner' : 'loser'}`
-}
-
 /** One side of a game: seed, avatar, name, its chance, its points. */
 const SideRow = ({ g, s, which, c }: { g: BGame; s: Side; which: 'a' | 'b'; c: Ctx }) => {
   const { analysis } = useFantasy('analysis')
@@ -67,11 +30,7 @@ const SideRow = ({ g, s, which, c }: { g: BGame; s: Side; which: 'a' | 'b'; c: C
   const gone = g.winner != null && g.winner !== s.team
   const mine = s.team != null && s.team === c.me
   const odd = c.o?.games[g.id]
-  const p = odd?.pA == null ? null : which === 'a' ? odd.pA : 1 - odd.pA
-  const pts = which === 'a' ? (g.state === 'final' || g.state === 'live' ? g.pa : odd?.muA) : g.state === 'final' || g.state === 'live' ? g.pb : odd?.muB
-  const live = s.team != null ? c.live[s.team] : undefined
-  const kind = g.state === 'final' ? 'final' : g.state === 'live' ? (live && live.left === 0 && !live.sd ? 'banked' : 'live') : 'proj'
-  const likely = !t && odd?.likely ? (which === 'a' ? odd.likely.a : odd.likely.b) : null
+  const { p, pts, kind, likely } = sideRead(g, which, c.o, c.live)
   const L = likely != null ? analysis.teamById[likely] : null
   return (
     <div
@@ -187,29 +146,6 @@ const ByeCard = ({ s, into, c }: { s: Side; into: string; c: Ctx }) => {
       </div>
     </div>
   )
-}
-
-/** A column of the mapped bracket's first round: its games, and where a later game has a side that skipped it, that
- *  side's bye, in the order the next round meets them, so each feeds the game beside it. */
-type Col0 = { kind: 'game'; g: BGame } | { kind: 'bye'; s: Side; into: string }
-export const firstColumn = (b: Bracket, main: (r: number) => BGame[]): Col0[] => {
-  const first = main(0)
-  if (b.rounds.length < 2) return first.map((g) => ({ kind: 'game', g }))
-  const used = new Set<number>()
-  const out: Col0[] = []
-  for (const g of main(1))
-    for (const which of ['a', 'b'] as const) {
-      const s = g[which]
-      if (s.from?.take === 'w') {
-        const src = first.find((x) => x.id === s.from!.game)
-        if (src && !used.has(src.id)) {
-          used.add(src.id)
-          out.push({ kind: 'game', g: src })
-        }
-      } else if (!s.from && (s.team != null || s.seed != null)) out.push({ kind: 'bye', s, into: `${g.id}${which}` })
-    }
-  for (const g of first) if (!used.has(g.id)) out.push({ kind: 'game', g })
-  return out
 }
 
 /** Who wins it: the champion once crowned, the favourites before. */
@@ -494,8 +430,6 @@ export const BracketBoard = ({
     </div>
   )
 }
-
-export type OddsCol = { key: string; label: string; title?: string; get: (t: number) => { p: number | null; settled?: 'in' | 'out' | null; text?: string } }
 
 /** Everyone's odds to get through each round and win it all, a row a team, tinted by the odds like the seed tables. */
 export const OddsTable = ({ rows, cols, seeds, onTeam }: { rows: number[]; cols: OddsCol[]; seeds: Record<number, number>; onTeam?: (t: number) => void }) => {

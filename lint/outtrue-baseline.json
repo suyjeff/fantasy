@@ -34,7 +34,6 @@
     "src/shared/hooks/useLiveWeek.ts": 1,
     "src/shared/hooks/useNews.ts": 1,
     "src/shared/hooks/useReveal.ts": 4,
-    "src/shared/hooks/useSlate.ts": 1,
     "src/shared/hooks/useStatLines.ts": 1,
     "src/shared/hooks/useWeekNow.ts": 1,
     "src/shared/shell/lazyLoad.tsx": 1,

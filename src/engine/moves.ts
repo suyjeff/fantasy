@@ -1,6 +1,6 @@
 import type { Analysis } from './analysis'
 import { optimalLineup, slotName, type LineupPlayer } from './lineup'
-import { waiverTargets } from './search'
+import { waiverTargets } from './waiverTargets'
 import { pairSwaps } from './swaps'
 import { dropFor } from './waivers'
 import type { PlayerMap } from '@/data/types'
@@ -233,4 +233,10 @@ export const findMoves = (data: LeagueData, analysis: Analysis, rosterId: number
   }
 
   return moves.sort((a, b) => b.urgency - a.urgency || b.gain - a.gain).slice(0, opts.limit ?? 8)
+}
+
+/** The best free agent eligible for a slot in a week: who a "waiver fill" actually is. */
+export const freeAgentFor = (data: LeagueData, rosteredBy: Record<string, number>, eligible: string[], week?: number | null) => {
+  const h = (week != null ? data.horizon.find((x) => x.week === week) : null) ?? data.horizon[0]
+  return h ? bestFreeAgent(data.players, rosteredBy, eligible, h.pts) : null
 }

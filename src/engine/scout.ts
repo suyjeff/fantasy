@@ -185,3 +185,13 @@ export const scoutTeam = (data: LeagueData, analysis: Analysis, models: Models, 
   const summary = s && w ? `Built on ${s}; held back by ${w}.` : s ? `Built on ${s}, with no real hole.` : w ? `Held back by ${w}.` : null
   return { strengths, weaknesses, summary }
 }
+
+/** The facts the summary line is built on: the biggest help and the biggest hurt. */
+const leads = (s: Scouting) => [s.strengths[0], s.weaknesses[0]].filter(Boolean)
+
+/**
+ * The players the summary line is about, to mark where a roster is shown: the starters of a room it names, or the
+ * players behind its injury cost. Luck, schedule and lineup calls are about the team, not a player. The facts carry
+ * their players.
+ */
+export const scoutPlayers = (s: Scouting) => new Set(leads(s).flatMap((f) => f.players ?? []))

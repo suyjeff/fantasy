@@ -1,7 +1,7 @@
 // The trade dock's trades, kept pure: up to three deals open at once, one of them expanded. Throwaway actions act at
 // once and offer the way back, rather than asking first.
 
-import { dealActive, dealKey, emptyDeal, type Deal } from '@/engine/deal'
+import { dealActive, dealKey, emptyDeal, type Deal } from './deal'
 
 export const MAX_TRADES = 3
 

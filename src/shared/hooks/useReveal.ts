@@ -1,22 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Analysis } from '@/engine/analysis'
 import type { Models } from '@/engine/models'
-import { DEFAULT_POWER_WEIGHTS, hasMedianGame } from '@/engine/power'
-import { buildRecap, dropsLabel, revealGate, revealSeenKey, revealStale, revealState, weeksBefore, type Recap } from '@/engine/recap'
+import { revealSeenKey, type Recap } from '@/engine/recap'
+import { nextGate, opensItself, recapSource, RECHECK_MS, revealAsked, revealDue, revealRead, sameReveal } from '@/engine/reveal'
 import { modelKey } from '@/data/leagueMerge'
-import type { SleeperMatchup } from '@/data/types'
 import type { LeagueData } from '@/data/loadLeague'
 import { revealOdds } from './revealOdds'
 import { writeStored } from '@/shared/lib/storage'
-import { strengthBefore } from '@/engine/strength'
-import { DEFAULT_MODEL } from '@/engine/war'
-
-/** What the reveal reads: the recap, and the weeks it was built from (the playoff odds rerun on them). */
-export type RevealSource = {
-  recap: Recap
-  priorWeeks: number[]
-  matchupsByWeek: Record<number, SleeperMatchup[]>
-}
 
 /** A reveal on screen. `run` is bumped to play it again from the start; `asked` when a press opened it (a banner, the
  *  palette, Replay), not the reveal opening by itself or for a shared link. */
@@ -29,39 +19,6 @@ type RevealOpen = { run: number; asked?: boolean }
  */
 export const revealCue = (act: string, was: string | null, asked: boolean): 'count' | 'ready' | null =>
   !asked || act === was ? null : act === 'rank' ? 'count' : act === 'done' && was !== 'done' ? 'ready' : null
-
-const playoffStartOf = (data: LeagueData) => Number(data.league.settings?.playoff_week_start ?? 15)
-
-/** Each player's pre-game projection for a week: the one kept for a settled week, else the live one. */
-const weekProjections = (data: LeagueData, week: number) =>
-  data.pastProjections[week] ?? (data.projectionWeek === week ? data.projections : null) ?? data.horizon.find((h) => h.week === week)?.pts ?? null
-
-/** The recap for a week, from the league's matchups. */
-export const recapSource = (data: LeagueData, analysis: Analysis, models: Models, week: number): RevealSource => {
-  const matchupsByWeek = data.matchupsByWeek
-  const priorWeeks = weeksBefore(matchupsByWeek, week, playoffStartOf(data))
-  const expected: Record<number, number> = {}
-  for (const t of analysis.teams) {
-    const e = models.expectedPast[t.rosterId]?.[week]
-    if (e != null) expected[t.rosterId] = e
-  }
-  const recap = buildRecap({
-    week,
-    priorWeeks,
-    matchupsByWeek,
-    slots: analysis.slots,
-    players: data.players,
-    rosterIds: analysis.teams.map((t) => t.rosterId),
-    strength: analysis.strength,
-    strengthBefore: strengthBefore(data, analysis, DEFAULT_MODEL, week),
-    weights: DEFAULT_POWER_WEIGHTS,
-    sigma: analysis.sigma,
-    proj: weekProjections(data, week),
-    expected,
-    median: hasMedianGame(data.league),
-  })
-  return { recap, priorWeeks, matchupsByWeek }
-}
 
 const readSeen = (key: string) => {
   try {
@@ -132,21 +89,7 @@ export const useReveal = ({
   // then (one timer, for the next gate or a half-hourly re-check) and when the tab comes back into view, and it moves (re-rendering the page) only
   // when what it reads changes. A tab return with nothing new draws nothing.
   const [clock, setClock] = useState(() => Date.now())
-  const read = useCallback(
-    (now: number) =>
-      data
-        ? revealState({
-            regularWeeks: data.regularWeeks,
-            matchupsByWeek: data.matchupsByWeek,
-            games: data.schedule?.games,
-            week: data.state.week,
-            playoffStart: playoffStartOf(data),
-            current: data.league.season === data.state.season && data.state.season_type === 'regular',
-            now,
-          })
-        : { revealed: null, pending: null },
-    [data],
-  )
+  const read = useCallback((now: number) => revealRead(data, now), [data])
   const state = useMemo(() => read(clock), [read, clock])
   const latest = useRef(state)
   latest.current = state
@@ -204,7 +147,7 @@ export const useReveal = ({
   // week's are worked out when it opens, or when something showing it asks (prime).
   // Read once per recap: opening it marks it seen, and that must not stop the odds it is about to show.
   const due = useMemo(
-    () => !!(source && leagueId && season && week != null && data && data.league.season === data.state.season && (!readSeen(revealSeenKey(leagueId, season, week)) || !staleNow(data, week))),
+    () => !!(source && leagueId && season && week != null && data && revealDue(data, week, readSeen(revealSeenKey(leagueId, season, week)), Date.now())),
     [source], // eslint-disable-line react-hooks/exhaustive-deps
   )
 
@@ -242,18 +185,14 @@ export const useReveal = ({
   // say so when it has not. The league was already chosen (useDeepLink) and the tour and onboarding have had the screen.
   useEffect(() => {
     if (!deep || blocked || !data || !analysis || !models) return
-    const target = deep.week === 'latest' ? week : deep.week
-    if (target == null) return deep.finish(pending ? `Week ${pending.week}'s Power Rank drops ${dropsLabel(pending.gate)}.` : 'No Power Rank has dropped in this league yet.')
-    const unlocked = week != null && weeksBefore(data.matchupsByWeek, week + 1, playoffStartOf(data)).includes(target)
-    if (unlocked && source) {
-      // The latest week opened by a link is seen; an older one leaves the latest to open on its own after.
-      if (target === week && leagueId && season) writeSeen(revealSeenKey(leagueId, season, week))
-      setReplayWeek(target === week ? null : target)
-      setOpen((o) => ({ run: (o?.run ?? 0) + 1 }))
-      return deep.finish()
-    }
-    if (pending && pending.week === target) return deep.finish(`Week ${target}'s Power Rank drops ${dropsLabel(pending.gate)}. Come back then.`)
-    deep.finish(`Week ${target}'s Power Rank is not available in this league.`)
+    const asked = revealAsked(data, { revealed: week, pending }, deep.week)
+    if (asked.note != null) return deep.finish(asked.note)
+    if (!source) return deep.finish(`Week ${asked.week}'s Power Rank is not available in this league.`)
+    // The latest week opened by a link is seen; an older one leaves the latest to open on its own after.
+    if (asked.week === week && leagueId && season) writeSeen(revealSeenKey(leagueId, season, week))
+    setReplayWeek(asked.week === week ? null : asked.week)
+    setOpen((o) => ({ run: (o?.run ?? 0) + 1 }))
+    deep.finish()
   }, [deep, blocked, data, analysis, models, week, pending, source, leagueId, season])
 
   // On its own: the first load after the gate, once per league and week. Marked seen as it opens, so a reload
@@ -263,12 +202,9 @@ export const useReveal = ({
   const opened = useRef(new Set<string>())
   useEffect(() => {
     if (!source || blocked || !leagueId || !season || week == null || !data || deep || open) return
-    if (data.league.season !== data.state.season) return
     const key = revealSeenKey(leagueId, season, week)
     if (opened.current.has(key) || readSeen(key)) return
-    // A week whose successor has already kicked off is old news: no surprise for it, only the replay.
-    const stale = revealStale(data.schedule?.games, week)
-    if (stale && Date.now() >= stale.getTime()) return
+    if (!opensItself(data, week, Date.now())) return
     opened.current.add(key)
     writeSeen(key)
     if (!quiet) setOpen((o) => o ?? { run: 1 })
@@ -277,26 +213,4 @@ export const useReveal = ({
   // What the open reveal shows: the replayed week when a link asked for one, else the latest.
   const view = replaySource ?? source
   return { week, source, view, pending, open, show, close, prime }
-}
-
-const staleNow = (data: LeagueData, week: number) => {
-  const stale = revealStale(data.schedule?.games, week)
-  return !!stale && Date.now() >= stale.getTime()
-}
-
-/** How often the reveal's state is read again between gates, ms. */
-const RECHECK_MS = 30 * 60_000
-
-/** Two reads of the reveal's state say the same thing. */
-const sameReveal = (a: ReturnType<typeof revealState>, b: ReturnType<typeof revealState>) =>
-  a.revealed === b.revealed && a.pending?.week === b.pending?.week && a.pending?.gate.getTime() === b.pending?.gate.getTime()
-
-/** The next instant after `now` that a week's reveal unlocks: the only time revealState's answer can move by itself. */
-const nextGate = (games: Parameters<typeof revealGate>[0], now: number) => {
-  let next: number | null = null
-  for (const w of new Set((games ?? []).map((g) => g.week))) {
-    const g = revealGate(games, w)?.getTime()
-    if (g != null && g > now && (next == null || g < next)) next = g
-  }
-  return next
 }

@@ -7,15 +7,15 @@ import type { Forecast, SimTeam } from '@/engine/forecast'
 import { simInputFor } from '@/engine/playoffSim'
 import { bankFor, bankReady, cachedLevers, cachedRun, playLevers, playPaths, playScenario } from '@/engine/playoffOdds'
 import type { Paths } from '@/engine/playoffPaths'
-import { usePicks, type Chaos } from './lib/playoffPicks'
+import { CHAOS, setupKey, type Chaos } from '@/engine/playoffPicks'
+import { usePicks } from './usePicks'
 import { useFantasy } from '@/shared/store/fantasy'
-import { CHAOS, setupKey } from './PlayoffLab'
 
 /** A run whose own compute takes longer than this, ms, puts picks in batches. */
 const SLOW_MS = 160
 const BATCH_MS = 900
 
-/** Your What if picks for this league and forecast, games still open only (src/features/playoffs/lib/playoffPicks). */
+/** Your What if picks for this league and forecast, games still open only (src/engine/playoffPicks). */
 export const usePlayoffPicks = () => {
   const { data, models } = useFantasy('data', 'models')
   return usePicks(data.league.league_id, models.forecast ?? undefined, models.forecastInput.schedule)

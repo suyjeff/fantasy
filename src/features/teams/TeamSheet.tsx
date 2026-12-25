@@ -1,20 +1,22 @@
 import { useMemo } from 'react'
 import PlayoffOddsLink from '@/shared/ui/PlayoffOddsLink'
 import { PlayoffStat } from '@/shared/ui/playoffs/Status'
-import { useMatchups, winText } from '@/shared/ui/matchup'
+import { useMatchups } from '@/shared/ui/matchup'
 import { usePlayoffs } from '@/shared/hooks/usePlayoffs'
 import { useFantasy } from '@/shared/store/fantasy'
 import { MoveList, useMoves } from '@/shared/ui/Moves'
 import TeamName, { TopMark } from '@/shared/ui/TeamName'
 import FreeAgentPick from '@/shared/ui/FreeAgentPick'
 import { slotName } from '@/engine/lineup'
+import { winText } from '@/engine/matchupRead'
 import SheetRoster from './SheetRoster'
 import { ResultsChart } from '@/shared/ui/charts'
 import { Callout, SheetBody, SheetContent, SheetFooter, SheetHeader, SheetSection, useSheet, ArrowIcon, Avatar, Button, Stat, fmt, simOdds, recordText } from '@/shared/ds'
-import { scoutPlayers, useScout } from '@/shared/ui/ScoutReport'
+import { useScout } from '@/shared/ui/ScoutReport'
+import { scoutPlayers } from '@/engine/scout'
+import { leagueLineup, nextGameOf } from '@/engine/sheets'
 import { possessive } from '@/shared/lib/names'
 import { MineTag } from '@/shared/ui/AvailabilityChip'
-import { mean } from '@/shared/lib/num'
 
 /**
  * One team at a glance, over the page: where it stands, what it projects, how it got here and what it starts this
@@ -34,15 +36,13 @@ const TeamSheet = ({ rosterId }: { rosterId: number }) => {
   const scout = useScout(rosterId)
   const aboutPlayers = useMemo(() => scoutPlayers(scout), [scout])
   const moves = useMoves(mine ? rosterId : null, 3)
-  const league = useMemo(() => {
-    return mean(analysis.teams.map((t) => analysis.needs[t.rosterId]?.lineup ?? 0).filter((x) => x > 0))
-  }, [analysis])
-  const game = models.forecast?.nextWeek.find((g) => g.a === rosterId || g.b === rosterId)
+  const league = useMemo(() => leagueLineup(analysis), [analysis])
+  const game = nextGameOf(models, rosterId)
   if (!team || !season) return null
-  const opp = game ? (game.a === rosterId ? game.b : game.a) : null
+  const opp = game?.opp ?? null
   // Matchups' own odds when it covers this week.
   const now = game && opp != null && week === game.week ? read(rosterId, opp) : null
-  const p = now ? now.p : game ? (game.a === rosterId ? game.pA : 1 - game.pA) : null
+  const p = now ? now.p : (game?.p ?? null)
   const recent = season.weeks.slice(-8)
   const open = () => {
     onClose()

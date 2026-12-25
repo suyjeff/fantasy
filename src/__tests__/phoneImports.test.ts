@@ -46,8 +46,18 @@ const reached = (entry: string) => {
 }
 const forbidden = (entry: string) => [...reached(entry)].filter(([to]) => FORBIDDEN.test(to)).map(([, chain]) => chain)
 
+// What the phone's screens call: the loader, the engine, and each screen's own reads.
+const ENTRIES = [
+  'data/loadLeague.ts',
+  ...[
+    'engine', 'availability', 'bracketBoard', 'compareRead', 'contextNotes', 'dealRead', 'elimination', 'finder', 'gameday', 'kickoff', 'leagueRead', 'liveSlate', 'matchupPreview', 'matchupRead', 'moves',
+    'myTeam', 'playerList', 'playoffPicks', 'playoffRoad', 'playoffsNow', 'powerTable', 'reveal', 'sheets', 'startSit', 'tradeCompare', 'tradeDock', 'tradeLists', 'waiverRead', 'waiverTargets', 'weekNow',
+  ].map((x) => `engine/${x}.ts`),
+  ...['grades', 'reads', 'startSitRead', 'tradeRead'].map((x) => `yours/${x}.ts`),
+]
+
 describe('what the loader and the engine import', () => {
-  it.each(['data/loadLeague.ts', 'engine/engine.ts'])('%s reaches no React, worker client or saved league', (entry) => {
+  it.each(ENTRIES)('%s reaches no React, worker client or saved league', (entry) => {
     expect(forbidden(entry)).toEqual([])
   })
 

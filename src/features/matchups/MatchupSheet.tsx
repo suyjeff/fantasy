@@ -1,14 +1,17 @@
 import { not } from '@/engine/slate'
 import { lastName } from '@/shared/lib/names'
 import { useFantasy } from '@/shared/store/fantasy'
-import { Benches, Deciders, LineupDuel, decidedBy, useMatchups } from '@/shared/ui/matchup'
+import { Benches, Deciders, LineupDuel, useMatchups } from '@/shared/ui/matchup'
 import { PairLead, SheetBody, SheetContent, SheetHeader, SheetSection, useSheet, Avatar, Chip, ScoreState, odds, ChevronIcon } from '@/shared/ds'
 import { CLOSE_GAME } from '@/shared/lib/labels'
 import { AskGm } from '@/features/assistant/AsgmButtons'
-import { MatchupPreview, playoffRoundOf } from './MatchupPreview'
+import { MatchupPreview } from './MatchupPreview'
 import { useOneGame } from '@/shared/hooks/useOneGame'
 import { usePlayoffs } from '@/shared/hooks/usePlayoffs'
-import { StakeText, gameStakes } from '@/shared/ui/playoffs/Status'
+import { gameStakes } from '@/engine/bracketBoard'
+import { decidedBy } from '@/engine/matchupRead'
+import { playoffRoundOf } from '@/engine/matchupPreview'
+import { StakeText } from '@/shared/ui/playoffs/Status'
 
 /**
  * One fantasy matchup over the page: the score as it stands and where it is heading, what it is worth to each side,

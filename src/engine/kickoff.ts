@@ -1,8 +1,8 @@
 // When a week's first NFL game kicks off: ESPN's kickoff when its scoreboard has one, else the schedule's earliest date.
 
-import type { ScheduleGame } from '@/engine/context'
-import { zonedInstant } from '@/engine/gameTime'
-import { weekGames } from '@/engine/liveWeek'
+import type { ScheduleGame } from './context'
+import { zonedInstant } from './gameTime'
+import { weekGames } from './liveWeek'
 
 /** The Eastern time a week is taken to open on its earliest listed date, without ESPN: a night game, 8:15 PM. */
 const DEFAULT_KICK = [20, 15] as const

@@ -1,7 +1,8 @@
 // Starter questions for wherever the assistant is opened: three or four, with this league's own names in them.
 import { nameOf, teamName, type AsgmLeague } from './league'
-import { currentWeek, depthLabels, gameOf, opponentIn, playoffsOf } from './resolve'
+import { depthLabels } from './resolve'
 import { roundNameOf } from '@/engine/playoffMode'
+import { currentWeek, gameOf, opponentIn, playoffsOf } from '@/engine/leagueRead'
 import type { AsgmContext } from './types'
 
 export const suggestions = (context: AsgmContext | undefined, lg: AsgmLeague): string[] => {

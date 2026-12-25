@@ -1,4 +1,4 @@
-import { useCallback } from 'react'
+import { useMemo } from 'react'
 import { shallow } from './store'
 import { useApp } from './appStore'
 import type { Adjustment, Adjustments } from '@/yours/reads'
@@ -6,10 +6,10 @@ import type { Analysis } from '@/engine/analysis'
 import type { Models } from '@/engine/models'
 import type { LeagueData } from '@/data/loadLeague'
 import type { SectionKey } from '@/shared/shell/sections'
-import { acceptRead, type AcceptRead, type Offer } from '@/engine/behavior'
-import type { GradeRecord, Grades, Lessons } from '@/yours/grades'
+import type { AcceptRead, Offer } from '@/engine/behavior'
+import { type GradeRecord, type Grades, type Lessons, tradeReader } from '@/yours/grades'
 import type { TradeIdea } from '@/engine/trades'
-import type { PlayoffsShared } from '@/shared/hooks/usePlayoffs'
+import type { PlayoffsShared } from '@/engine/playoffsNow'
 
 /** What every view reads: the raw league, its analysis, and the models built on it, with your reads of it. */
 export type FantasyCtx = {
@@ -74,13 +74,5 @@ export const useFantasyMaybe = <T,>(select: (c: FantasyCtx) => T): T | null => u
  */
 export const useTradeRead = () => {
   const { data, analysis, models, grades } = useFantasy('data', 'analysis', 'models', 'grades')
-  // Where trades cannot carry FAAB (ESPN), there is no sweetener to suggest.
-  const faab = data.tradeFaab ? models.faab : null
-  return useCallback(
-    (idea: Offer, graded = true) => {
-      const base = acceptRead(idea, analysis.myRosterId ?? -1, models.behavior, models.perceived, analysis.currency, faab, models.momentum)
-      return graded ? grades.apply(base, idea) : base
-    },
-    [analysis, models, grades, faab],
-  )
+  return useMemo(() => tradeReader(data, analysis, models, grades.apply), [data.tradeFaab, analysis, models, grades]) // eslint-disable-line react-hooks/exhaustive-deps -- of the league it reads FAAB trades alone
 }

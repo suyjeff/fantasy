@@ -6,15 +6,6 @@ import { useFantasy } from '@/shared/store/fantasy'
 import TeamName from '@/shared/ui/TeamName'
 import { Avatar, cx, fmt, recordText } from '@/shared/ds'
 
-import type { Chaos } from './lib/playoffPicks'
-
-export const CHAOS: Record<Chaos, number> = { calm: 0.7, normal: 1, chaos: 1.5 }
-/** The picks and luck a season was played under, compared by content so undoing a pick is no change. */
-export const setupKey = (locks: Record<string, number>, chaos: Chaos) =>
-  `${chaos}|${Object.entries(locks)
-    .sort(([a], [b]) => a.localeCompare(b))
-    .map(([k, v]) => `${k}=${v}`)
-    .join(',')}`
 
 /** A change in a probability, in points: "+12", "−3", nothing when it rounds to zero. */
 export const Delta = ({ v, className }: { v: number; className?: string }) => {

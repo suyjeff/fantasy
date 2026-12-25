@@ -1,9 +1,8 @@
 import { useEffect, useState } from 'react'
-import { searchTrades, searchTradesAsync, type Searched } from '@/engine/search'
-import type { TradeConfig, TradeIdea } from '@/engine/trades'
+import { searchTrades, searchTradesAsync } from '@/engine/search'
+import type { TradeConfig } from '@/engine/trades'
+import { type LateSearch, searchShown } from '@/engine/tradeLists'
 import { useFantasy } from '@/shared/store/fantasy'
-
-type Late = { market: object; key: string; searched: Searched | null; failed: boolean }
 
 /**
  * The trade search for `config`, in steps on the page's work queue so the page keeps drawing. A search for another
@@ -15,7 +14,7 @@ export const useTradeSearch = (config?: Partial<TradeConfig>, opts: { urgent?: b
   const { data, analysis } = useFantasy('data', 'analysis')
   const key = JSON.stringify(config ?? {})
   const known = searchTrades(data, analysis, config, { cachedOnly: true })
-  const [late, setLate] = useState<Late | null>(null)
+  const [late, setLate] = useState<LateSearch | null>(null)
   const urgent = !!opts.urgent
   useEffect(() => {
     if (known) {
@@ -37,15 +36,5 @@ export const useTradeSearch = (config?: Partial<TradeConfig>, opts: { urgent?: b
     )
     return () => stop.abort()
   }, [known, data, analysis, key, urgent]) // eslint-disable-line react-hooks/exhaustive-deps
-  const mine = late && late.market === analysis.market && late.key === key ? late : null
-  // The answer before this one: only from this analysis (the market table is rebuilt whenever prices can move).
-  const before = late && late.market === analysis.market && late.searched ? late.searched : null
-  const shown: Searched | null = known ?? mine?.searched ?? before
-  const failed = !known && !!mine?.failed
-  return {
-    ideas: (shown?.ideas ?? null) as TradeIdea[] | null,
-    failed,
-    /** A newer answer is on its way; `ideas` is the one before it (or null before the first). */
-    pending: !known && !mine,
-  }
+  return searchShown(known, late, analysis.market, key)
 }

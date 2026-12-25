@@ -2,11 +2,11 @@ import React, { useEffect, useId, useMemo, useRef, useState } from 'react'
 import type { SimTeam } from '@/engine/forecast'
 import { seasonStories, simInputFor, simulateOnce, type Story, type Trace } from '@/engine/playoffSim'
 import { useFantasy } from '@/shared/store/fantasy'
-import { Bracket, CHAOS, Delta, Feed, Headline, Standings, setupKey } from './PlayoffLab'
+import { Bracket, Delta, Feed, Headline, Standings } from './PlayoffLab'
 import PlayoffOddsLink from '@/shared/ui/PlayoffOddsLink'
 import TeamName from '@/shared/ui/TeamName'
 import WhatIf from './WhatIf'
-import { CHAOS_LABEL } from './lib/playoffPicks'
+import { CHAOS, CHAOS_LABEL, raceLeads, raceOrder, setupKey, topSeed } from '@/engine/playoffPicks'
 import { useLevers, usePlayoffPicks, useScenario } from './usePlayoffOdds'
 import {
   Avatar,
@@ -31,16 +31,17 @@ import {
   ChevronIcon,
 } from '@/shared/ds'
 import { haptic } from '@/shared/lib/haptics'
-import { usePlayoffs, type Playoffs } from '@/shared/hooks/usePlayoffs'
-import { BracketBoard, OddsTable, type OddsCol } from '@/shared/ui/playoffs/BracketBoard'
+import type { Playoffs } from '@/engine/playoffsNow'
+import { usePlayoffs } from '@/shared/hooks/usePlayoffs'
+import { BracketBoard, OddsTable } from '@/shared/ui/playoffs/BracketBoard'
 import { ChampionBanner, PlayoffHome, PreviewCard, RecapLine } from './PlayoffBanner'
 import { BowlStakes, FinalStandings, RoundGames, TitleOdds, TitleTrail } from './Road'
 import { History } from './History'
 import { OddsGrid } from './OddsGrid'
 import { StickyScroll } from '@/shared/shell/StickyScroll'
-import { bowlName, onPath, type BGame, type Bracket as BracketT } from '@/engine/bracket'
+import { bowlName, type BGame, type Bracket as BracketT } from '@/engine/bracket'
 import { whoIsIn, type BracketLayout } from '@/engine/bracketView'
-import { shortRound } from '@/engine/playoffMode'
+import { oddsCols, oddsRows } from '@/engine/playoffRoad'
 
 // What if is a page of its own on phones only; on wide screens it sits beside the race.
 type Sub = 'race' | 'whatif' | 'season' | 'seeds' | 'bracket' | 'history'
@@ -115,11 +116,7 @@ const PlayoffsView = ({
   }
   const stale = trace && trace.setup !== setupKey(locks, chaos)
 
-  const rows = useMemo(
-    () =>
-      [...analysis.teams].map((t) => t.rosterId).sort((a, b) => (scenario[b]?.playoffs ?? 0) - (scenario[a]?.playoffs ?? 0) || (scenario[b]?.wins ?? 0) - (scenario[a]?.wins ?? 0)),
-    [analysis.teams, scenario],
-  )
+  const rows = useMemo(() => raceOrder(analysis.teams.map((t) => t.rosterId), scenario), [analysis.teams, scenario])
 
   const view = { layout: bracketView, onLayout: onBracketView }
   if (set) return <PlayoffsLive po={po} sub={sub} tab={tab} past={past} onSub={onSub} stacked={stacked} view={view} />
@@ -136,9 +133,8 @@ const PlayoffsView = ({
 
   const mine: SimTeam | undefined = me != null ? scenario[me] : undefined
   const base: SimTeam | undefined = me != null ? baseline[me] : undefined
-  const likelySeed = mine ? mine.seeds.indexOf(Math.max(...mine.seeds.slice(1))) : null
-  const fav = [...rows].sort((a, b) => (scenario[b]?.title ?? 0) - (scenario[a]?.title ?? 0))[0]
-  const bubble = rows.filter((id) => !scenario[id]?.clinch).sort((a, b) => Math.abs((scenario[a]?.playoffs ?? 0) - 0.5) - Math.abs((scenario[b]?.playoffs ?? 0) - 0.5))[0]
+  const likelySeed = mine ? topSeed(mine) : null
+  const { fav, bubble } = raceLeads(rows, scenario)
   const luck = CHAOS_LABEL[chaos]
 
   // ---- The race: everyone's odds, the scenario's change against the model beside each. ----
@@ -190,7 +186,7 @@ const PlayoffsView = ({
                     </span>
                   </td>
                   <td className="hidden h-8 border-b border-ff-line/60 px-2 sm:table-cell">
-                    <span className="flex gap-px" aria-label={`Most likely seed ${s ? s.seeds.indexOf(Math.max(...s.seeds.slice(1))) : '–'}`}>
+                    <span className="flex gap-px" aria-label={`Most likely seed ${s ? topSeed(s) : '–'}`}>
                       {(s?.seeds.slice(1) ?? []).map((p, k) => (
                         <span
                           key={k}
@@ -373,69 +369,20 @@ const PlayoffsView = ({
   )
 }
 
-/** Everyone's odds through the bracket: once it is set, played out from here; before, from the season's simulations. */
-const useOddsCols = (po: Playoffs): OddsCol[] => {
-  const { models } = useFantasy('models')
-  const f = models.forecast
-  const b = po.winners
-  if (!b) return []
-  const { set } = po
-  const outBy = (t: number) => {
-    for (const rd of b.rounds) if (rd.games.some((g) => onPath(g) && g.loser === t)) return rd.index
-    return null
-  }
-  const title: OddsCol = {
-    key: 'title',
-    label: 'title',
-    get: (t) => ({
-      p: po.title(t),
-      settled: b.champion != null ? (b.champion === t ? 'in' : 'out') : set ? (outBy(t) != null ? 'out' : null) : f?.sim[t]?.clinch === 'out' ? 'out' : null,
-    }),
-  }
-  if (set) {
-    const reach = po.odds?.reach ?? {}
-    // A round is settled for a team once it is placed in it, or once it is out before it.
-    const placed = (t: number, r: number) => b.rounds[r].games.some((g) => onPath(g) && (g.a.team === t || g.b.team === t)) || (r === 0 && b.byes.includes(t))
-    return [
-      ...b.rounds
-        // Only rounds still ahead: the one being played is settled for everyone.
-        .filter((r) => r.index > po.round)
-        .map<OddsCol>((r) => ({
-          key: `r${r.index}`,
-          label: shortRound(r.name),
-          get: (t) => {
-            const o = outBy(t)
-            if (o != null && o < r.index) return { p: 0, settled: 'out' }
-            return { p: reach[t]?.[r.index] ?? 0, settled: placed(t, r.index) ? 'in' : null }
-          },
-        })),
-      title,
-    ]
-  }
-  const reach = po.reach?.reach
-  return [
-    { key: 'in', label: 'playoffs', get: (t) => ({ p: f?.sim[t]?.playoffs ?? null, settled: f?.sim[t]?.clinch ?? null }) },
-    ...(b.byes.length ? [{ key: 'bye', label: 'bye', get: (t: number) => ({ p: f?.sim[t]?.bye ?? null, settled: f?.sim[t]?.clinch === 'out' ? ('out' as const) : null }) }] : []),
-    ...b.rounds
-      .filter((r) => r.index > 0)
-      .map<OddsCol>((r) => ({ key: `r${r.index}`, label: shortRound(r.name), get: (t) => ({ p: reach ? (reach[t]?.[r.index] ?? 0) : null, settled: f?.sim[t]?.clinch === 'out' ? 'out' : null }) })),
-    title,
-  ]
-}
-
 /** The bracket (as the standings would seed it before the playoffs) and everyone's odds through it. */
 const BracketPanels = ({ po, show = 'both', layout, onLayout }: { po: Playoffs; show?: 'both' | 'bracket' | 'odds'; layout?: BracketLayout | null; onLayout?: (l: BracketLayout) => void }) => {
   const { openTeam, openBracket } = useFantasy('openTeam', 'openBracket')
   // In the toilet bowl yourself, its bracket is the one shown first.
   const [side, setSide] = useState<'winners' | 'losers'>(() => (po.phase === 'playoffs' && po.mine.kind === 'missed' && po.losers ? 'losers' : 'winners'))
-  const cols = useOddsCols(po)
+  const { models } = useFantasy('models')
+  const cols = oddsCols(po, models.forecast)
   const ids = useId()
   const { set } = po
   const b: BracketT | null = side === 'losers' && po.losers ? po.losers : po.winners
   if (!b || !po.winners) return null
   const o = side === 'losers' ? po.bowl : po.odds
   const open = (g: BGame) => openBracket?.(side, g.id)
-  const rows = set ? po.order.filter((t) => po.winners!.seeds[t] != null) : [...po.order].sort((x, y) => (po.title(y) ?? 0) - (po.title(x) ?? 0) || po.order.indexOf(x) - po.order.indexOf(y))
+  const rows = oddsRows(po)
   const bowlTab = bowlName(po.losers)
   const board = <BracketBoard b={b} o={o} live={po.live} onOpen={open} current={set && side === 'winners' ? po.round : undefined} layout={layout} onLayout={onLayout} note={whoIsIn(b, !set)} />
   return (

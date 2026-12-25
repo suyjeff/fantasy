@@ -1,6 +1,5 @@
 import React, { useState } from 'react'
-import { DRAWS, histogram } from './lib/startSit'
-import type { Summary } from './lib/startSit'
+import { DRAWS, histogram, type Summary } from '@/engine/startSit'
 import { cx, fmt, pct } from '@/shared/ds'
 
 // Every option's simulated week on one axis: the shape of its weeks (a histogram, as a wash in its colour), the middle

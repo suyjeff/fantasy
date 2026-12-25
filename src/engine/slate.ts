@@ -89,7 +89,7 @@ export type SlateMatchup = {
   pA: number | null
 }
 
-type SlateManager = {
+export type SlateManager = {
   rosterId: number
   opponent: number | null
   win: number | null

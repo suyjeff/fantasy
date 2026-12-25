@@ -4,11 +4,11 @@
 // a gamma, one he misses a zero, and players in the same game move together. The call is the one with more expected
 // points, unless your matchup's odds say otherwise.
 
-import { beatOdds, normals, phiInv, rng } from '@/engine/forecast'
-import { bestLineup, type Slot } from '@/engine/lineup'
-import { gameFrom } from '@/engine/oneGame'
+import { beatOdds, normals, phiInv, rng } from './forecast'
+import { bestLineup, type Slot } from './lineup'
+import { gameFrom } from './oneGame'
 import { pronouns, type Pronouns } from '@/shared/lib/pronoun'
-import type { PlayerMap } from '@/data/types'
+import type { PlayerMap, TrimmedPlayer } from '@/data/types'
 import { quantile } from '@/shared/lib/num'
 import { pct } from '@/shared/lib/format'
 
@@ -540,4 +540,41 @@ export const whyClose = (v: Verdict, sum: Record<string, Summary>, name: (key: s
             ? `${A} is likelier to miss the game`
             : null
   return back && `${edge}, but ${back}.`
+}
+
+// ---------- Who to compare ----------
+
+type Closest = { slots: { name: string; eligible: string[] }[]; roster: string[]; players: Record<string, TrimmedPlayer>; pts: (id: string) => number }
+
+/** Each starter someone on the bench could replace, with the best reserve for that slot: the smallest gap first. */
+const closeCalls = ({ slots, roster, players, pts }: Closest) => {
+  const lineup = bestLineup(slots, roster, players, pts)
+  const starters = new Set(lineup.assignments.map((a) => a?.id))
+  const bench = roster.filter((id) => players[id] && !starters.has(id) && pts(id) > 0).sort((a, b) => pts(b) - pts(a))
+  return lineup.assignments
+    .flatMap((a, i) => {
+      const fits = a ? bench.filter((b) => players[b].fpos.some((f) => slots[i].eligible.includes(f))) : []
+      return a && fits.length ? [{ id: a.id, fits, gap: pts(a.id) - pts(fits[0]) }] : []
+    })
+    .sort((a, b) => a.gap - b.gap)
+}
+
+/** The roster's closest call this week: the weakest starter in a slot a bench player could take, and that player. */
+export const closestCall = (env: Closest): [string, string] | null => {
+  const first = closeCalls(env)[0]
+  return first ? [first.id, first.fits[0]] : null
+}
+
+/**
+ * Two sets to start a combo from: your two weakest starters that someone on your bench could replace, against those
+ * replacements, so both sets fill the same two slots. When both slots want the same reserve, the second takes the
+ * next best that fits it.
+ */
+export const closestCombo = (env: Closest): [string[], string[]] | null => {
+  const [first, ...rest] = closeCalls(env)
+  if (!first) return null
+  const sub = first.fits[0]
+  const second = rest.find((x) => x.fits[0] !== sub) ?? rest[0]
+  const other = second?.fits.find((b) => b !== sub)
+  return other ? [[first.id, second.id], [sub, other]] : null
 }

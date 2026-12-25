@@ -6,12 +6,13 @@ import { analyze } from '../analysis'
 import { mergeLeague, modelKey } from '@/data/leagueMerge'
 import { DEFAULT_POWER_WEIGHTS } from '../power'
 import { scoreProjectionLine, scoreStatLine, statLinePlayed } from '@/data/scoring'
-import { searchTrades, searchTradesAsync, tradeBase } from '../search'
+import { searchTrades, searchTradesAsync } from '../search'
 import { trimProjectionLines, trimWeekStats } from '@/data/sleeper'
 import { DEFAULT_TRADE_CONFIG, findTradesSteps, SUGGESTED_TRADE_CONFIG } from '../trades'
 import type { WeekStats } from '@/data/types'
 import { DEFAULT_MODEL } from '../war'
 import { fixtureData } from '@/__tests__/assistantFixture'
+import { tradeBase } from '../tradeBase'
 
 // The data and compute work done to load faster gives the same numbers: trimmed stat and projection payloads score
 // the same, the trade search run in steps finds the same deals, and a patched league (src/data/leagueMerge) keeps the model

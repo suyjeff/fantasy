@@ -16,7 +16,7 @@ import {
   verdictText,
   bestOdds,
   type CompareSet,
-} from '../compare'
+} from '../tradeCompare'
 import { dealFromIdea, dealKey, emptyDeal, type Deal } from '@/engine/deal'
 
 const ME = 1

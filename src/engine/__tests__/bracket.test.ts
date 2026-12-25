@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { buildBracket, currentRound, isUpset, lastDoneRound, projectBracket, standingOf, type BracketInput } from '../bracket'
 import { readBracketView, whoIsIn } from '../bracketView'
-import { boardOrder, firstColumn } from '@/shared/ui/playoffs/BracketBoard'
+import { boardOrder, firstColumn } from '../bracketBoard'
 import { bracketOrder as order, bracketPoints as points } from '@/__tests__/builders'
 import fx from '@/__tests__/fixtures/bracket2025.json'
 
