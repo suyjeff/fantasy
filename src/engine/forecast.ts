@@ -386,7 +386,7 @@ export const teamRatings = (input: ForecastInput, past = pastByWeek(input)) => {
       rosterId: t.rosterId,
       projected: round2(projected),
       efficiency: round3(efficiency[t.rosterId]),
-      lineupGap: round2(gap),
+      lineupGap: gap,
       form: round2(form[t.rosterId]),
       rating: round2(projected + gap + FORM_WEIGHT * form[t.rosterId]),
       elo: Math.round(input.elo[t.rosterId] ?? ELO.base),

@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest'
 import {
   buildForecast,
   clinchStatus,
+  leverageRun,
   lockedScores,
   lockKey,
   phi,
@@ -30,6 +31,7 @@ import { recapOdds, recapOddsRuns, mergeSims, type Recap } from '../recap'
 import { buildTeamSeasons, buildTeamWeeks } from '../power'
 import { startingSlots } from '../lineup'
 import type { PlayerMap, SleeperMatchup } from '@/data/types'
+import { fixtureLeague } from '@/__tests__/assistantFixture'
 
 const P = (id: string, pos: string): PlayerMap[string] => ({ id, name: id, pos, fpos: [pos], team: null, status: null, injury: null, age: null, exp: null })
 
@@ -221,6 +223,16 @@ describe.each(Object.entries(LEAGUES))('odds are one simulation: %s', (name, L) 
     const one = simulateSeason({ ...f.simInput, sims: 1, from: 17 })
     t.standings.forEach((r, i) => expect(one[r.rosterId].seeds[i + 1]).toBe(1))
     if (t.champion != null) expect(one[t.champion].title).toBe(1)
+  })
+})
+
+describe('a trade that changes nothing, in a real league', () => {
+  it('leaves every expectation behind the odds where it was', () => {
+    const { analysis, models } = fixtureLeague()
+    const f = models.forecast!
+    const [me, partner] = analysis.teams
+    const run = leverageRun(models.forecastInput, f, { me: me.rosterId, partner: partner.rosterId, myRoster: me.players, theirRoster: partner.players })!
+    for (const t of f.simInput.teams) for (const h of models.forecastInput.horizon) expect(run.mean(t, h.week)).toBe(f.simInput.mean(t, h.week))
   })
 })
 
