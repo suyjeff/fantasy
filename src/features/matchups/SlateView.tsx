@@ -7,7 +7,6 @@ import type { SlateGame, SlatePlayer } from '@/engine/slate'
 import { providerName, type LeagueData } from '@/data/useLeagueData'
 import {
   Footnote,
-  Avatar,
   Chip,
   Empty,
   GridFill,
@@ -29,7 +28,6 @@ import {
   cx,
   fmt,
   fmtSigned,
-  pct,
   usePhone,
   type Column,
   type Reason,

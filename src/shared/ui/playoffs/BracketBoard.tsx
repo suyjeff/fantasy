@@ -9,7 +9,7 @@ import { Crown } from '../RevealBanner'
 import { Avatar, Pts, ScoreState, Segmented, cx, fmt, odds, useMedia, ordinal } from '@/shared/ds'
 import type { BracketLayout } from '@/engine/bracketView'
 import type { LiveNow } from '@/shared/hooks/usePlayoffs'
-import { StickyScroll, type ColumnEnter } from '@/shared/shell/StickyScroll'
+import { StickyScroll } from '@/shared/shell/StickyScroll'
 
 /** Main games in the order they meet: depth-first from the title game, so each round lines up with the next. */
 export const boardOrder = (b: Bracket) => {

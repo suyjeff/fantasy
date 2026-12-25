@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { slotName } from '@/engine/lineup'
 import type { Analysis } from '@/engine/analysis'
 import type { LeagueData } from '@/data/useLeagueData'

@@ -8,7 +8,6 @@ import { DivergingStacks, Legend } from '@/shared/ui/charts'
 import ModelExplainer, { type RankingModel } from './ModelExplainer'
 import {
   Footnote,
-  Avatar,
   Badge,
   CenterMeter,
   Meter,

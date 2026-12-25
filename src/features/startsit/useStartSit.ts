@@ -52,9 +52,7 @@ import { round } from '@/shared/lib/num'
 import { odds, pct } from '@/shared/lib/format'
 import { readJson, writeStored } from '@/shared/lib/storage'
 
-// The page's reading of a comparison: every number it shows, worked out from the league already loaded. The math
-// lives in src/features/startsit/lib/startSit; this gathers each player's week (the model's points, his chance to play, his spread, his
-// game) and your lineup and matchup around them.
+// The page's reading of a comparison: each player's week, your lineup and your matchup, gathered for lib/startSit.
 
 export type Mode = 'players' | 'combos'
 
@@ -133,8 +131,7 @@ export type Read = {
   outside: boolean
 }
 
-
-/** The league's numbers the reading needs, built once per load. */
+/** The league's numbers the reading needs. */
 const useEnv = () => {
   const { data, analysis, core, models } = useFantasy('data', 'analysis', 'core', 'models')
   const asgm = useAsgmMaybe()
@@ -347,30 +344,23 @@ export const useStartSitRead = (mode: Mode, ids: string[], sets: string[][]): Re
         top: shares[i] ?? 0,
       }
     })
-    // With a roster of yours, the call is on your lineup's week: what each option adds where it would play. Without
-    // one, the players head to head.
-    // When none of them would start for you (free agents, other teams' players, a reserve behind your starters), every
-    // option leaves the same lineup: the lineup has nothing to say, so they go head to head on their own weeks.
+    // The call is on your lineup's week where the lineup has a say; else the players head to head.
     const onLineup = !!seats && lineupDecides(options.map((o) => o.seat), opts)
     const outside = !!seats && options.length >= 2 && !onLineup
     const callDraws = optDraws.map((d, i) => (onLineup && options[i].seat ? lineupDraws(d, options[i].seat!, opts[i], (id) => env.outlookOf(id).mean, (id) => draws[id]) : d))
     const callMean = (i: number) => (onLineup ? (options[i].seat?.total ?? options[i].sum.mean) : options[i].sum.mean)
     const verdict = ready ? decide(options.map((o, i) => ({ key: o.key, draws: callDraws[i], mean: callMean(i), win: onLineup ? o.win : null })), env.pNow) : null
-    // In a head to head, players your lineup has no slot for this week: they cannot be the call.
-    // Options that score more on their own than the call, but add less where your lineup would play them: who
-    // they would push out, so the page can say why.
+    const byKey = (k: string) => options.find((o) => o.key === k)
     const outranked: Read['outranked'] = []
     if (verdict && onLineup) {
-      const p = byKeyOf(options, verdict.pick)
+      const p = byKey(verdict.pick)
       for (const o of options)
         if (p && o.key !== verdict.pick && o.sum.mean > p.sum.mean + 0.5 && o.seat?.slot) {
           const out = o.seat.displaces.filter((id) => !all.includes(id)).sort((x, y) => env.outlookOf(y).mean - env.outlookOf(x).mean)[0]
           if (out) outranked.push({ key: o.key, pushes: out, pts: env.outlookOf(out).mean })
         }
     }
-    // Players the lineup would not start with their option: no slot for him, or better players at his spots.
     const benched = onLineup ? options.flatMap((o) => (o.seat ? o.ids.filter((id) => !o.seat!.starters.includes(id)) : [])) : []
-    const byKey = (k: string) => options.find((o) => o.key === k)
     const name = (k: string) => {
       const o = byKey(k)
       return o ? o.ids.map((id) => players[id]?.facts.name ?? id).join(' + ') : k
@@ -431,8 +421,6 @@ export const useStartSitRead = (mode: Mode, ids: string[], sets: string[][]): Re
     }
   }, [env, mode, ids, sets])
 }
-
-const byKeyOf = (options: OptionRead[], k: string) => options.find((o) => o.key === k)
 
 // ---------- Who to compare ----------
 

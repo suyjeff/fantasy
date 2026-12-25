@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render } from '@testing-library/react'
-import { afterEach, expect, it, vi } from 'vitest'
+import { afterEach, it, vi } from 'vitest'
 import { showFixture } from '@/__tests__/fixturePage'
 import { RoundRecapSheet } from '../BracketSheets'
 

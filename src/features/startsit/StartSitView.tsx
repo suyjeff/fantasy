@@ -3,6 +3,7 @@ import { feedback } from '@/shared/lib/feedback'
 import { lastName } from '@/shared/lib/names'
 import { MAX_PICKS, SET_SIZE, type Strength } from './lib/startSit'
 import type { PosFilter } from '@/engine/availability'
+import type { Usage } from '@/engine/context'
 import { pronouns } from '@/shared/lib/pronoun'
 import { useFantasy } from '@/shared/store/fantasy'
 import { AvailabilityChip, InjuryTag } from '@/shared/ui/AvailabilityChip'
@@ -36,9 +37,7 @@ import {
   odds,
 } from '@/shared/ds'
 
-// Start or sit: two to four players head to head, or two pairs of players against each other, for this week. The
-// numbers come from the model's week and a simulation of it (src/features/startsit/lib/startSit, src/features/startsit/useStartSit); the page
-// opens on your roster's closest call, so it shows a comparison from the first visit.
+// Start or sit: two to four players head to head, or two pairs of players against each other, for this week.
 
 type Target = { mode: Mode; set?: number; index: number; swap?: string } | null
 
@@ -237,7 +236,6 @@ const Verdict = ({ read, name, avatars, mode }: { read: Read; name: (k: string) 
   const next = read.options.find((o) => o.key === v.next)
   const forPick = read.scenarios.filter((s) => s.toward === v.pick)
   const forNext = read.scenarios.filter((s) => s.toward === v.next)
-  const one = mode === 'players' && pick?.ids.length === 1 ? pick.ids[0] : null
   const eyebrow = v.strength === 'toss-up' ? 'Toss-up' : v.close ? 'Close call' : 'The call'
   return (
     <section aria-label="The call" className={cx('border', v.close ? 'border-ff-warn/30 bg-ff-warn/6' : 'border-ff-pos/30 bg-ff-pos/6')}>
@@ -359,7 +357,6 @@ const Verdict = ({ read, name, avatars, mode }: { read: Read; name: (k: string) 
 type Row = { label: string; title?: string; values: (o: OptionRead) => { text: ReactNode; n?: number | null }; best?: 'high' | 'low' }
 
 const H2H = ({ read, mode, label, colour }: { read: Read; mode: Mode; label: (o: OptionRead) => ReactNode; colour: (o: OptionRead) => string }) => {
-  const { data } = useFantasy('data')
   const opts = read.options
   const n = opts.length
   const one = (o: OptionRead) => (o.ids.length === 1 ? read.players[o.ids[0]] : undefined)
@@ -367,6 +364,25 @@ const H2H = ({ read, mode, label, colour }: { read: Read; mode: Mode; label: (o:
     const xs = o.ids.map((id) => read.players[id]).map((r) => (r ? f(r) : null))
     return xs.some((x) => x == null) ? null : xs.reduce<number>((s, x) => s + (x ?? 0), 0)
   }
+  const usageRow = (label: string, title: string, format: (v: number) => string, get: (u: Usage) => [season: number, recent: number]): Row => ({
+    label,
+    title,
+    values: (o) => {
+      const u = one(o)?.usage
+      if (!u || u.games < 2) return { text: '–', n: null }
+      const [season, recent] = get(u)
+      return {
+        text: (
+          <>
+            <span className="max-sm:hidden">{format(season)} / </span>
+            {format(recent)}
+          </>
+        ),
+        n: recent,
+      }
+    },
+    best: 'high',
+  })
   const sections: { title: string; rows: Row[] }[] = [
     {
       title: 'This week',
@@ -401,44 +417,8 @@ const H2H = ({ read, mode, label, colour }: { read: Read; mode: Mode; label: (o:
           best: 'high',
         },
         { label: 'Team total', title: 'Points the team is expected to score (betting lines where there are some)', values: (o) => ({ text: fmt(one(o)?.teamTotal ?? null), n: one(o)?.teamTotal ?? null }), best: 'high' },
-        {
-          label: 'Snaps',
-          title: 'Offensive snap share: season, then the last two games (the last two alone on a phone)',
-          values: (o) => {
-            const u = one(o)?.usage
-            return {
-              text: u && u.games >= 2 ? (
-                <>
-                  <span className="max-sm:hidden">{pct(u.snaps)} / </span>
-                  {pct(u.recentSnaps)}
-                </>
-              ) : (
-                '–'
-              ),
-              n: u && u.games >= 2 ? u.recentSnaps : null,
-            }
-          },
-          best: 'high',
-        },
-        {
-          label: 'Touches',
-          title: 'Carries plus targets a game: season, then the last two',
-          values: (o) => {
-            const u = one(o)?.usage
-            return {
-              text: u && u.games >= 2 ? (
-                <>
-                  <span className="max-sm:hidden">{fmt(u.opps)} / </span>
-                  {fmt(u.recentOpps)}
-                </>
-              ) : (
-                '–'
-              ),
-              n: u && u.games >= 2 ? u.recentOpps : null,
-            }
-          },
-          best: 'high',
-        },
+        usageRow('Snaps', 'Offensive snap share: season, then the last two games (the last two alone on a phone)', pct, (u) => [u.snaps, u.recentSnaps]),
+        usageRow('Touches', 'Carries plus targets a game: season, then the last two', fmt, (u) => [u.opps, u.recentOpps]),
         {
           label: 'Last 3',
           title: 'Points in the last three games, oldest first',
@@ -589,8 +569,7 @@ const StartSitView = ({ sub, onSub }: { sub: string | null; onSub: PageChange })
   }
   const optionColour = (o: OptionRead) => (mode === 'players' ? colourOf(o.ids[0]) : SLOTS[read.options.indexOf(o)] ?? 's1')
 
-  // The call lands: felt and heard when a change someone made moves it, never on the page's first draw.
-  // Only a change someone made: not the first draw, not numbers settling as the league fills in, not a tab switch.
+  // The call lands, felt and heard. Only a change someone made: not the first draw, not numbers settling as the league fills in, not a tab switch.
   const callKey = read.verdict ? `${mode}|${read.verdict.pick}|${read.verdict.strength}` : `${mode}|`
   const lastCall = useRef<string | null>(null)
   const acted = useRef(false)
@@ -767,7 +746,6 @@ const StartSitView = ({ sub, onSub }: { sub: string | null; onSub: PageChange })
           </section>
           {read.problem && !empty && <p className="font-mono text-11 text-ff-muted">{read.problem}.</p>}
         </TabSection>
-
 
         {read.verdict && (
           <div className="grid items-start gap-3 xl:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]">

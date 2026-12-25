@@ -2,7 +2,7 @@
 // to the title round by round, the title odds and how they moved, this round's games, the toilet bowl's stakes and the
 // final standings.
 
-import React, { useCallback } from 'react'
+import { useCallback } from 'react'
 import { bowlName, onPath, type BGame, type Bracket } from '@/engine/bracket'
 import { optimalLineup } from '@/engine/lineup'
 import { lastName } from '@/shared/lib/names'

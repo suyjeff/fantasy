@@ -1,4 +1,3 @@
-import React from 'react'
 import { not } from '@/engine/slate'
 import { lastName } from '@/shared/lib/names'
 import { useFantasy } from '@/shared/store/fantasy'

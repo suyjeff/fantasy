@@ -1,6 +1,5 @@
 // Your playoff paths sheet, opened from wherever your playoff odds show (PlayoffOddsLink); numbers from src/engine/playoffPaths.
 
-import React from 'react'
 import type { Paths, PathRow, PathRound } from '@/engine/playoffPaths'
 import { AskGm } from '@/features/assistant/AsgmButtons'
 import { useFantasy } from '@/shared/store/fantasy'

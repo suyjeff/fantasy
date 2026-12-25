@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react'
+import { useMemo } from 'react'
 import PlayoffOddsLink from '@/shared/ui/PlayoffOddsLink'
 import { PlayoffStat } from '@/shared/ui/playoffs/Status'
 import { useMatchups, winText } from '@/shared/ui/matchup'

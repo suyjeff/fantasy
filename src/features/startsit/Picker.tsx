@@ -1,4 +1,4 @@
-import React, { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { POS_FILTERS, matchesPos, matchesQuery, type PosFilter } from '@/engine/availability'
 import { optimalLineup } from '@/engine/lineup'
 import { useAvailability } from '@/shared/hooks/useAvailability'

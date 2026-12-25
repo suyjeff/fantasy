@@ -1,7 +1,7 @@
 // The bracket's sheets: one game (both sides' projection, odds and likely lineups, or how it ended), and a round's
 // recap in the reveal's look, to share.
 
-import React, { useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { bowlName, isUpset, type BGame, type Bracket } from '@/engine/bracket'
 import { optimalLineup, slotName } from '@/engine/lineup'
 import { useFantasy } from '@/shared/store/fantasy'

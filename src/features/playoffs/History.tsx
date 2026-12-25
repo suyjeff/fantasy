@@ -1,7 +1,7 @@
 // The league's champions, season by season: Sleeper links each season to the one before (previous_league_id), and each
 // season's bracket names its title game. Read when the list is first shown, and cached like every league read.
 
-import React, { useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { SleeperLeague, SleeperRoster, SleeperUser } from '@/data/types'
 import { getBracket, getLeague, getLeagueUsers, getMatchups, getRosters } from '@/data/sleeper'
 import { fantasyPlayoffRounds } from '@/data/useLeagueData'

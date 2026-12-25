@@ -1,4 +1,3 @@
-import React from 'react'
 import { lastName } from '@/shared/lib/names'
 import { myPlayoffs, roundNameOf } from '@/engine/playoffMode'
 import type { LeagueData } from '@/data/useLeagueData'

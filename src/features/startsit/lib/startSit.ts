@@ -1,17 +1,8 @@
 // Start or sit: who to play this week, from the model's week and a simulation of it.
 //
-// Each player is his week as the model sees it (data.horizon: Sleeper's projection with prop lines, injury odds and
-// roles folded in), a chance he suits up, and a spread: his own week-to-week variation shrunk toward his position's
-// (src/engine/oneGame playerCV), scaled so a lineup carries the league's measured weekly noise. A week is drawn from that
-// thousands of times. A game he plays is right-skewed and never below zero (a gamma, drawn through the normal by the
-// Wilson–Hilferty cube); a game he misses is a zero. Teammates move together where they share a game: a quarterback
-// with his pass catchers, a defense against the offense it faces. That matters most for combos, where a stack raises
-// the ceiling and lowers the floor at once.
-//
-// The call is the one with more expected points, unless your matchup's odds say otherwise: an underdog wins more
-// often with the higher ceiling, a favourite with the higher floor (the same rule as src/engine/oneGame). How sure it is comes
-// from the draws themselves: how often the pick outscores the next best. Under 60% is close, and a close call says why
-// and what would move it, rather than pretending to be sure.
+// Each player is the model's expected points, a chance he plays and a spread (src/engine/oneGame playerCV, scaled so a
+// lineup carries the league's measured weekly noise). A game he plays is a gamma, one he misses a zero, and players in
+// the same game move together. The call is the one with more expected points, unless your matchup's odds say otherwise.
 
 import { beatOdds, normals, phiInv, rng } from '@/engine/forecast'
 import { optimalLineup, type Slot } from '@/engine/lineup'
@@ -42,10 +33,7 @@ export type Outlook = {
   sd: number
 }
 
-/**
- * A game already over: what he scored, with nothing left to chance. A final game with no points posted is a game he
- * did not play (the stats feed lists only players who played), so it counts as a zero, not as his projection.
- */
+/** A game already over. No points posted means he did not play (the stats feed lists only players who did): a zero. */
 export const finalGame = (scored: number | null | undefined) => ({ mean: scored ?? 0, play: 1, sd: 0 })
 
 /** Points in a game he plays: the expectation with the chance of a zero taken back out. */
@@ -61,9 +49,8 @@ export const momentsOf = (o: Pick<Outlook, 'mean' | 'play' | 'sd'>) => {
 const PASS = new Set(['WR', 'TE'])
 
 /**
- * How two players' games move together. A quarterback and his receivers rise and fall on the same throws (about
- * 0.35 measured across the league's weekly scoring, less for a back); a defense scores off the offense it faces.
- * Everyone else is taken as independent: two receivers on one team split targets as often as they share a big day.
+ * How two players' games move together. A quarterback with his receivers is measured (0.36, research/RESULTS.md); the
+ * back, kicker and defense values are judgement. Everyone else is taken as independent.
  */
 export const pairCorrelation = (a: Pick<Outlook, 'pos' | 'team' | 'opp'>, b: Pick<Outlook, 'pos' | 'team' | 'opp'>) => {
   if (!a.team || !b.team) return 0
@@ -104,10 +91,7 @@ const cholesky = (m: number[][]): number[][] | null => {
   return L
 }
 
-/**
- * A game of mean `m` and spread `sd` from a standard normal `z`: a gamma (right-skewed, never negative) through the
- * Wilson–Hilferty cube, which keeps the mean and spread to within a percent or two over the spreads players have.
- */
+/** A game of mean `m` and spread `sd` from a standard normal `z`: a gamma, by the Wilson–Hilferty cube. */
 export const gameFrom = (m: number, sd: number, z: number) => {
   if (!(m > 0)) return 0
   if (!(sd > 0)) return m
@@ -242,11 +226,7 @@ export const histogram = (draws: Float64Array, max: number, bins = 24): number[]
   return out.map((c) => c / n)
 }
 
-/**
- * The boom and bust lines at a position: a week half again what an average starter there scores, and one under
- * half of it. Read off this league's own starters (analysis.horizonStarter), with a floor so a thin position still
- * has lines a week can clear.
- */
+/** The boom and bust lines at a position: half again what an average starter of this league scores there, and half. */
 export const linesFor = (starter: number | undefined, pos: string): Lines => {
   const fallback: Record<string, number> = { QB: 18, RB: 12, WR: 12, TE: 9, K: 8, DEF: 7 }
   const s = starter && starter > 1 ? starter : (fallback[pos] ?? 10)
@@ -309,11 +289,7 @@ const best = (input: LineupInput, pool: string[]) => {
   return { starters, total, variance }
 }
 
-/**
- * An option's week as your lineup feels it: his draws when the lineup starts him, plus the rest of that lineup's
- * expected points. Two options for one slot differ only by the players (the rest is the same lineup); a player the
- * lineup would not start adds nothing, and one who pushes a better player out of another slot adds only the gap.
- */
+/** An option's week as your lineup feels it: his draws when the lineup starts him, plus its other starters' expected points. */
 export const lineupDraws = (draws: Float64Array, seat: Pick<Seat, 'total' | 'starters'>, ids: string[], mean: (id: string) => number, own: (id: string) => Float64Array | undefined): Float64Array => {
   const on = ids.filter((id) => seat.starters.includes(id))
   const offset = seat.total - on.reduce((s, id) => s + mean(id), 0)
@@ -323,11 +299,7 @@ export const lineupDraws = (draws: Float64Array, seat: Pick<Seat, 'total' | 'sta
   return out
 }
 
-/**
- * Whether your lineup decides between these options: at least one would start for you, and they do not all leave the
- * same lineup. When none would (free agents, other teams' players, a reserve behind your starters), every option is
- * the same lineup and the call goes to the players head to head.
- */
+/** Whether your lineup decides between these options: at least one would start for you, and they do not all leave the same lineup. */
 export const lineupDecides = (seats: (Pick<Seat, 'total' | 'starters'> | null)[], options: string[][]) => {
   if (seats.length < 2 || seats.some((s) => !s)) return false
   const first = seats[0]!
@@ -336,9 +308,8 @@ export const lineupDecides = (seats: (Pick<Seat, 'total' | 'starters'> | null)[]
 }
 
 /**
- * Each option in your lineup: your roster without any of the players being compared, plus that option, set as well
- * as it can be. `options` are single ids or sets of ids. What it displaces is read against your best lineup today
- * (the whole roster, the compared players you own included).
+ * Each option in your best lineup from the roster without the compared players. What it displaces is read against
+ * your best lineup today, the compared players you own included.
  */
 export const seatsFor = (input: LineupInput, compared: string[], options: string[][]): Seat[] => {
   const rest = input.roster.filter((id) => !compared.includes(id))
@@ -405,7 +376,7 @@ export type Verdict = {
   lean: 'ceiling' | 'floor' | null
 }
 
-/** Win odds a change must add before it overrides the points: half a point, as src/engine/oneGame's lineup changes do. */
+/** Win odds a change must add before it overrides the points: half a percentage point. */
 const ODDS_EDGE = 0.005
 
 /**
@@ -508,9 +479,8 @@ const PASSING = new Set(['QB', 'WR', 'TE', 'K'])
 const designation = (s: string) => s.toLowerCase()
 
 /**
- * What would push a close call one way or the other, for each side: `sides` are the options (a player, or a set)
- * with the players that set it apart. Grounded in what the page knows this week: designations, teammates, the
- * betting lines' game script, snap trends, and outdoor games in winter. At most three a side, the likeliest first.
+ * What would push a close call toward each side, at most three a side, the likeliest first. `sides` are the options
+ * with the players that set them apart.
  */
 export const scenarios = (sides: { key: string; players: Facts[] }[]): Scenario[] => {
   const out: Scenario[] = []
@@ -550,10 +520,7 @@ export const scenarios = (sides: { key: string; players: Facts[] }[]): Scenario[
   return kept
 }
 
-/**
- * A late-swap tip, when the two decide on different days: the later one keeps the choice open longer. Only for a
- * player who can sit in a flex slot, which is where a late swap lives.
- */
+/** A late-swap tip, when the two play on different days and the later one can sit in a flex slot. */
 export const lateTip = (a: Facts, b: Facts, flexOk: (f: Facts) => boolean): string | null => {
   if (a.dayOrder == null || b.dayOrder == null || a.dayOrder === b.dayOrder) return null
   const [early, late] = a.dayOrder < b.dayOrder ? [a, b] : [b, a]
@@ -561,15 +528,10 @@ export const lateTip = (a: Facts, b: Facts, flexOk: (f: Facts) => boolean): stri
   return `${late.name} plays ${late.day}, after ${early.name}: put ${pronouns(late.pos).him} in your flex to keep a late swap open.`
 }
 
-const r0 = (x: number) => Math.round(x)
-
-/**
- * Why a call is close, in a sentence: the edge the pick has, and the one the other side has back.
- * `name` reads an option's key as words.
- */
 /** What a set is called in a sentence: they, them, their. */
 export const THEY: Pronouns = { he: 'they', him: 'them', his: 'their', He: 'They', His: 'Their' }
 
+/** Why a call is close: the edge the pick has, and the one the other side has back. `name` reads an option's key as words. */
 export const whyClose = (v: Verdict, sum: Record<string, Summary>, name: (key: string) => string, matchup: (key: string) => Facts['matchup'], pron: (key: string) => Pronouns = () => pronouns(null)): string => {
   const a = sum[v.pick]
   const b = sum[v.next]
@@ -578,7 +540,7 @@ export const whyClose = (v: Verdict, sum: Record<string, Summary>, name: (key: s
   const B = name(v.next)
   const wins = `${A} wins ${pct(v.pBeat)} of simulated weeks.`
   if (v.basis === 'odds') {
-    const what = v.lean === 'ceiling' ? `the higher ceiling (${r0(a.p90)} vs ${r0(b.p90)})` : `the safer floor (${r0(a.p10)} vs ${r0(b.p10)})`
+    const what = v.lean === 'ceiling' ? `the higher ceiling (${Math.round(a.p90)} vs ${Math.round(b.p90)})` : `the safer floor (${Math.round(a.p10)} vs ${Math.round(b.p10)})`
     // With three or more options the next best by odds may project less than the pick: the wording follows the sign.
     return v.dMean < -0.05
       ? `${B} projects ${Math.abs(v.dMean).toFixed(1)} more, but ${A} has ${what}, which is what your matchup needs. ${wins}`
@@ -590,9 +552,9 @@ export const whyClose = (v: Verdict, sum: Record<string, Summary>, name: (key: s
   if (v.pBeat < 0.5 && v.dMean >= 0.05) return `${edge}, but ${B} outscores ${pa.him} in ${pct(1 - v.pBeat)} of simulated weeks: ${A}’s average leans on ${pa.his} big games.`
   const back =
     b.p90 - a.p90 >= 1
-      ? `${B} has the higher ceiling (${r0(b.p90)} vs ${r0(a.p90)})`
+      ? `${B} has the higher ceiling (${Math.round(b.p90)} vs ${Math.round(a.p90)})`
       : b.p10 - a.p10 >= 1
-        ? `${B} has the safer floor (${r0(b.p10)} vs ${r0(a.p10)})`
+        ? `${B} has the safer floor (${Math.round(b.p10)} vs ${Math.round(a.p10)})`
         : matchup(v.next) === 'favorable' && matchup(v.pick) !== 'favorable'
           ? `${B} has the softer matchup`
           : a.zero - b.zero >= 0.05

@@ -216,7 +216,6 @@ export const Standings = ({ t }: { t: Trace }) => {
   return (
     <ol className="text-12">
       {t.standings.map((r) => {
-        const team = analysis.teamById[r.rosterId]
         const gained = r.wins - r.was.wins
         const played = gained + r.losses - r.was.losses
         return (
