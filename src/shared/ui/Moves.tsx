@@ -2,7 +2,7 @@ import { useMemo, useRef } from 'react'
 import { slotName } from '@/engine/lineup'
 import { findMoves, type Move } from '@/engine/moves'
 import { useFantasy } from '@/shared/store/fantasy'
-import { providerName } from '@/data/useLeagueData'
+import { providerName } from '@/data/loadLeague'
 import { useNews } from '@/shared/hooks/useNews'
 import { ChevronIcon, Empty, Panel, PlayerAvatar, ago, cx, fmt, fmtSigned, pct, useHitSpread } from '@/shared/ds'
 

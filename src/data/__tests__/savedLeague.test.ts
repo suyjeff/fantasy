@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { CacheScope, Uses } from '../sleeper'
 import type { About } from '../savedLeague'
-import type { LeagueData } from '../useLeagueData'
+import type { LeagueData } from '../loadLeague'
 import { fakeIdb } from '@/__tests__/fakeIdb'
 
 // The league kept whole between visits (src/data/savedLeague), and the check that it may be drawn: only while the cache holds

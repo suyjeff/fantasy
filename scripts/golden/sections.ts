@@ -15,7 +15,7 @@ import { leagueSlate } from '@/engine/slate'
 import { applyTrade, drain, scoreTrades, type TradeIdea } from '@/engine/trades'
 import { impliedTotals, pointsAllowed, positionSpread, streamReasons, streamRows, waiverPlan, WEEKLY_STREAM } from '@/engine/waivers'
 import { DEFAULT_MODEL } from '@/engine/war'
-import type { LeagueData } from '@/data/useLeagueData'
+import type { LeagueData } from '@/data/loadLeague'
 import { recapSource } from '@/shared/hooks/useReveal'
 import { canon } from './canon'
 

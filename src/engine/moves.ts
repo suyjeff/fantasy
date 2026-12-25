@@ -4,7 +4,7 @@ import { waiverTargets } from './search'
 import { pairSwaps } from './swaps'
 import { dropFor } from './waivers'
 import type { PlayerMap } from '@/data/types'
-import type { LeagueData } from '@/data/useLeagueData'
+import type { LeagueData } from '@/data/loadLeague'
 
 /**
  * The short list of things to do with a roster right now, ranked: lineup fixes for this week first (they cost nothing

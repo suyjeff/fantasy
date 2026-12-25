@@ -1,5 +1,5 @@
 // The phone's side of the engine: load a league, build it, and answer the first question the app asks of it.
-import { loadLeagueData } from '@/data/useLeagueData'
+import { loadLeagueData } from '@/data/loadLeague'
 import { buildEngine } from '@/engine/engine'
 import { seasonSteps } from '@/engine/seasonBank'
 import { DEFAULT_MODEL } from '@/engine/war'

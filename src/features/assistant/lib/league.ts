@@ -3,7 +3,7 @@
 import { analyze, type Analysis } from '@/engine/analysis'
 import { buildModels, type Models } from '@/engine/models'
 import { DEFAULT_POWER_WEIGHTS } from '@/engine/power'
-import type { LeagueData } from '@/data/useLeagueData'
+import type { LeagueData } from '@/data/loadLeague'
 import { DEFAULT_MODEL } from '@/engine/war'
 import type { Adjustments } from '@/yours/reads'
 

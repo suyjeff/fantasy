@@ -14,7 +14,7 @@ import { forecastMean, persistMean } from './forecast'
 import { buildHistory, buildModels, type HistoryModels, type Models } from './models'
 import { DEFAULT_POWER_WEIGHTS } from './power'
 import { keepStrength, type StrengthRead } from './strength'
-import type { LeagueData } from '@/data/useLeagueData'
+import type { LeagueData } from '@/data/loadLeague'
 import type { ModelConfig } from './war'
 
 /** What the page reads from a build: the analysis (before power weights), the history-based models and the rest. */

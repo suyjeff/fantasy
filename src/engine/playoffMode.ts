@@ -9,7 +9,7 @@ import type { Models } from './models'
 import { roundName } from './playoffSim'
 import { hasMedianGame, hasScores, medianResults, opponentRow } from './power'
 import type { SleeperBracketGame, SleeperMatchup } from '@/data/types'
-import type { LeagueData } from '@/data/useLeagueData'
+import type { LeagueData } from '@/data/loadLeague'
 import { ordinal } from '@/shared/lib/format'
 
 type ModeData = Pick<LeagueData, 'league' | 'state' | 'playoffWeeks' | 'playoffRounds' | 'matchupsByWeek' | 'projectionWeek'> & Partial<Pick<LeagueData, 'brackets' | 'rosters' | 'provider'>>

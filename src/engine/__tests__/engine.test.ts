@@ -3,7 +3,7 @@ import { buildEngine, pack, unpack, type Built } from '../engine'
 import { leagueDigest } from '../engineCache'
 import { runEngine } from '../engineClient'
 import { simulateSeason } from '../seasonBank'
-import type { LeagueData } from '@/data/useLeagueData'
+import type { LeagueData } from '@/data/loadLeague'
 import { DEFAULT_MODEL, type ModelConfig } from '../war'
 import { fixtureData } from '@/__tests__/assistantFixture'
 

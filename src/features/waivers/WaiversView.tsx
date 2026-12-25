@@ -6,7 +6,7 @@ import { myPlayoffs } from '@/engine/playoffMode'
 import { usePlayoffs } from '@/shared/hooks/usePlayoffs'
 import { placeName } from '@/shared/ui/playoffs/BracketBoard'
 import { bowlName } from '@/engine/bracket'
-import type { LeagueData } from '@/data/useLeagueData'
+import type { LeagueData } from '@/data/loadLeague'
 import {
   impliedTotals,
   pointsAllowed,

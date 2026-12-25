@@ -10,7 +10,7 @@ import { bracketsBefore, myPlace, playoffView, pointsBefore, teamPlayoffs, type 
 import type { ReachRun } from '@/engine/seasonBank'
 import { cachedSeason, seasonRead } from '@/engine/seasonRead'
 import type { Slate } from '@/engine/slate'
-import type { LeagueData } from '@/data/useLeagueData'
+import type { LeagueData } from '@/data/loadLeague'
 import { useFantasy } from '@/shared/store/fantasy'
 import { useSlate } from './useSlate'
 

@@ -1,5 +1,5 @@
 import { useFantasy } from '@/shared/store/fantasy'
-import { providerName } from '@/data/useLeagueData'
+import { providerName } from '@/data/loadLeague'
 import { decidedBy, useMatchups, winText, type MatchupRead } from '@/shared/ui/matchup'
 import TeamName from '@/shared/ui/TeamName'
 import { not } from '@/engine/slate'

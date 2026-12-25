@@ -3,7 +3,7 @@ import type { Analysis } from '@/engine/analysis'
 import type { Models } from '@/engine/models'
 import { recapOddsSteps, type Odds, type Recap } from '@/engine/recap'
 import { hurry, runSteps, type Task } from '@/engine/simRunner'
-import type { LeagueData } from '@/data/useLeagueData'
+import type { LeagueData } from '@/data/loadLeague'
 import type { RevealSource } from './useReveal'
 
 // The reveal's playoff odds, before and after the week: thousands of simulated seasons, run a slice at a time on the

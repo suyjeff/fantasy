@@ -1,6 +1,6 @@
 // The fixture league in the page's store, for tests that render a page or a sheet.
 import { vi } from 'vitest'
-import type { LeagueData } from '@/data/useLeagueData'
+import type { LeagueData } from '@/data/loadLeague'
 import type { Analysis } from '@/engine/analysis'
 import { sharePlayoffs } from '@/shared/hooks/usePlayoffs'
 import { appStore } from '@/shared/store/appStore'

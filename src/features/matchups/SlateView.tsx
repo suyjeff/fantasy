@@ -4,7 +4,7 @@ import { lastName } from '@/shared/lib/names'
 import PlayoffOddsLink from '@/shared/ui/PlayoffOddsLink'
 import type { Analysis } from '@/engine/analysis'
 import type { SlateGame, SlatePlayer } from '@/engine/slate'
-import { providerName, type LeagueData } from '@/data/useLeagueData'
+import { providerName, type LeagueData } from '@/data/loadLeague'
 import {
   Footnote,
   Chip,

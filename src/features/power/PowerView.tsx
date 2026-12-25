@@ -3,7 +3,7 @@ import PlayoffOddsLink from '@/shared/ui/PlayoffOddsLink'
 import type { Analysis } from '@/engine/analysis'
 import { seedOrder } from '@/engine/forecast'
 import { DEFAULT_POWER_WEIGHTS as weights, opponentsByWeek, RESULTS_PRIOR_GAMES, type PowerWeights } from '@/engine/power'
-import type { LeagueData } from '@/data/useLeagueData'
+import type { LeagueData } from '@/data/loadLeague'
 import { DivergingStacks, Legend } from '@/shared/ui/charts'
 import ModelExplainer, { type RankingModel } from './ModelExplainer'
 import {

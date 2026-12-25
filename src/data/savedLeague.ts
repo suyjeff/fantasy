@@ -7,7 +7,7 @@
 // Written by the engine's worker, which holds the league already, and read by the page (src/data/useLeagueData). Every
 // failure is a miss.
 
-import type { LeagueData } from './useLeagueData'
+import type { LeagueData } from './loadLeague'
 
 const DB = 'ff-league'
 const ABOUT = 'about'

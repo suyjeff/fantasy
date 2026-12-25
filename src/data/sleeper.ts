@@ -16,7 +16,7 @@ import type {
   WeekStats,
 } from './types'
 import { idbClear, idbGet, idbMeta, idbPrune, idbSet, idbTouch, type Meta } from './idbCache'
-import { forgetLeagues, type Use } from './savedLeague'
+import type { Use } from './savedLeague'
 import { STALE_LOCAL, removeStored } from '@/shared/lib/storage'
 import { bypassSnapshotsOnce, snapshotFor, type SnapKind } from './snapshots'
 import { KEEP_POSITIONS, keptPositions, playerKept, trimProjectionLines, trimSeasonGames, trimWeekStats } from './sleeperTrim'
@@ -141,12 +141,12 @@ export const listUses = (uses: Uses): Use[] | null => {
   return out
 }
 
+/** Forgets every response. The leagues saved whole are made from them: a page clears those too (src/data/savedLeague forgetLeagues). */
 export const clearFantasyCache = () => {
   // The next load reads Sleeper rather than a snapshot that may be what the user is clearing (finished weeks aside).
   bypassSnapshotsOnce()
   memory.clear()
   void idbClear()
-  void forgetLeagues()
 }
 
 /** Frees responses kept in localStorage, and entries over a week old. */

@@ -5,7 +5,7 @@ import type { Analysis } from './analysis'
 import { roomPrices } from './consensus'
 import { formFactors } from './momentum'
 import { findTradesSteps, type TradeConfig, type TradeIdea } from './trades'
-import type { LeagueData } from '@/data/useLeagueData'
+import type { LeagueData } from '@/data/loadLeague'
 
 export const tradeBase = (data: LeagueData, analysis: Analysis, rosterId: number | null = analysis.myRosterId) => {
   const me = rosterId != null ? analysis.teamById[rosterId] : null

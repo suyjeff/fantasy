@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Analysis } from '../analysis'
 import { FAAB_TRADE_CAP, faabState, faabSweetener, faabTradeValue, suggestBid } from '../faab'
-import type { LeagueData } from '@/data/useLeagueData'
+import type { LeagueData } from '@/data/loadLeague'
 
 const bid = (player: string, amount: number, rid: number, leg = 2) => ({
   type: 'waiver',

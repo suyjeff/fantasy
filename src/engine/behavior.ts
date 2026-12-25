@@ -5,7 +5,7 @@
 import { dealTier, LOPSIDED, tradeValue, type Currency, type DealTier } from './currency'
 import { faabSweetener, faabTradeValue, type Faab } from './faab'
 import { formText, type Momentum } from './momentum'
-import type { LeagueHistory } from '@/data/useLeagueData'
+import type { LeagueHistory } from '@/data/loadLeague'
 import type { TradeIdea } from './trades'
 import type { PlayerMap, SleeperTransaction } from '@/data/types'
 import { logistic, logit, median, round2 } from '@/shared/lib/num'

@@ -4,7 +4,7 @@
 import { useEffect, useState } from 'react'
 import type { SleeperLeague, SleeperRoster, SleeperUser } from '@/data/types'
 import { getBracket, getLeague, getLeagueUsers, getMatchups, getRosters } from '@/data/sleeper'
-import { fantasyPlayoffRounds } from '@/data/useLeagueData'
+import { fantasyPlayoffRounds } from '@/data/loadLeague'
 import { seedsFrom } from '@/engine/bracket'
 import { divisionsOf } from '@/engine/forecast'
 import { useFantasy } from '@/shared/store/fantasy'

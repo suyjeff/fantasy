@@ -16,7 +16,7 @@
 import type { Analysis } from './analysis'
 import type { Models } from './models'
 import { makeHorizonEval } from './trades'
-import type { LeagueData } from '@/data/useLeagueData'
+import type { LeagueData } from '@/data/loadLeague'
 import { fmtSigned, recordText } from '@/shared/lib/format'
 import { lastName } from '@/shared/lib/names'
 

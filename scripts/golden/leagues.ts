@@ -6,7 +6,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { gunzipSync } from 'node:zlib'
 import { vi } from 'vitest'
-import { loadLeagueData, type LeagueData, type LoadOptions } from '@/data/useLeagueData'
+import { loadLeagueData, type LeagueData, type LoadOptions } from '@/data/loadLeague'
 import { clearFantasyCache } from '@/data/sleeper'
 
 const repo = join(dirname(fileURLToPath(import.meta.url)), '..', '..')

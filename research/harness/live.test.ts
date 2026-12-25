@@ -20,7 +20,7 @@ import { phi } from '../../src/shared/lib/num'
 import { buildModels } from '../../src/engine/models'
 import { DEFAULT_POWER_WEIGHTS } from '../../src/engine/power'
 import { getMatchups, getSchedule } from '../../src/data/sleeper'
-import { loadLeagueData } from '../../src/data/useLeagueData'
+import { loadLeagueData } from '../../src/data/loadLeague'
 import { DEFAULT_MODEL } from '../../src/engine/war'
 import config from '../../tests/accuracy/leagues.json'
 

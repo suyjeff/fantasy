@@ -2,7 +2,7 @@
 import { act, renderHook } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { revealCue, useReveal } from '../useReveal'
-import type { LeagueData } from '@/data/useLeagueData'
+import type { LeagueData } from '@/data/loadLeague'
 
 // The reveal is heard only when someone opened it: one that opens by itself after a load stays silent, however recently
 // the page was touched (a Reload, onboarding, a scroll while the league loaded).

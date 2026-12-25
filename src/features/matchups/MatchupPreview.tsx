@@ -1,7 +1,7 @@
 import { lastName } from '@/shared/lib/names'
 import { myPlayoffs, roundNameOf } from '@/engine/playoffMode'
 import { projectionsFor } from '@/engine/slate'
-import type { LeagueData } from '@/data/useLeagueData'
+import type { LeagueData } from '@/data/loadLeague'
 import { useFantasy } from '@/shared/store/fantasy'
 import type { MatchupRead } from '@/shared/ui/matchup'
 import { dayOf } from '@/shared/ui/slateBits'

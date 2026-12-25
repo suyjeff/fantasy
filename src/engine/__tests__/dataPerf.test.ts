@@ -26,7 +26,7 @@ const sample = JSON.parse(gunzipSync(readFileSync(join(__dirname, '..', '..', '_
 describe('trimmed week stats', () => {
   const raw = sample.stats
   const trimmed = trimWeekStats(raw)
-  /** What the loader reads from a week (useLeagueData pointsFromStats, currentSeasonGames; context usageFromStats). */
+  /** What the loader reads from a week (loadLeague pointsFromStats, currentSeasonGames; context usageFromStats). */
   const read = (stats: WeekStats, scoring: Record<string, number>) => {
     const pts: Record<string, number> = {}
     const gp: Record<string, number> = {}

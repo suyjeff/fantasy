@@ -7,7 +7,7 @@ import { DEFAULT_TRADE_CONFIG, findTargets, SUGGESTED_TRADE_CONFIG, type TradeCo
 import { askEngine } from './engineClient'
 import { tradeBase, tradeSteps } from './tradeBase'
 import { hurry, runSteps, type Task } from './simRunner'
-import type { LeagueData } from '@/data/useLeagueData'
+import type { LeagueData } from '@/data/loadLeague'
 
 // Keyed on the market-value table, which is rebuilt whenever prices can move.
 const cache = new WeakMap<Record<string, number>, Map<string, Searched>>()

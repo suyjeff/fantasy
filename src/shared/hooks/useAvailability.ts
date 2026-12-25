@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react'
 import type { Analysis } from '@/engine/analysis'
 import { availabilityOf, clearDaysOf, waiverClears } from '@/engine/availability'
-import type { LeagueData } from '@/data/useLeagueData'
+import type { LeagueData } from '@/data/loadLeague'
 
 /** Each player's standing in this league, waivers included, read once per load of the league's transactions. */
 export const useAvailability = (data: LeagueData, analysis: Analysis) => {

@@ -11,7 +11,7 @@ import type { Analysis } from '../analysis'
 import type { Models } from '../models'
 import { scoutTeam } from '../scout'
 import { ATTACHMENT, starValue, tradeCurrency, tradeValue } from '../currency'
-import type { LeagueData } from '@/data/useLeagueData'
+import type { LeagueData } from '@/data/loadLeague'
 import type { PlayerMap, SleeperTransaction } from '@/data/types'
 import { CALM, PLAIN } from '@/__tests__/builders'
 

@@ -1,7 +1,7 @@
 import React, { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import type { Prefs } from '@/shared/store/prefs'
 import { themeById } from '@/shared/lib/themes'
-import type { HorizonMode } from '@/data/useLeagueData'
+import type { HorizonMode } from '@/data/loadLeague'
 import { CloseIcon, useLeave, useModal, Button, Dropdown, Segmented, cx, useMedia, usePhone, HapticSwitch, IconButton } from '@/shared/ds'
 import SwipeSheet, { type SwipeSheetHandle } from '@/shared/ds/SwipeSheet'
 import { ModeControl, ThemeSelect, onlyMode, type Density } from '@/shared/ui/ThemePicker'

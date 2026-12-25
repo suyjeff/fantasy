@@ -1,6 +1,6 @@
 import { DEFAULT_TRADE_VIEW, readTradeView, type TradeView } from '@/engine/tradeView'
 import { readBracketView, type BracketLayout } from '@/engine/bracketView'
-import { DEFAULT_HORIZON_MODE, DEFAULT_PLAYOFF_WEIGHT, LOAD_PREFS, type HorizonMode, type Provider } from '@/data/useLeagueData'
+import { DEFAULT_HORIZON_MODE, DEFAULT_PLAYOFF_WEIGHT, LOAD_PREFS, type HorizonMode, type Provider } from '@/data/loadLeague'
 import { DEFAULT_THEME, themeById, type Scheme } from '@/shared/lib/themes'
 import type { Density } from '@/shared/ui/ThemePicker'
 import { readJson } from '@/shared/lib/storage'
@@ -38,7 +38,7 @@ export type Prefs = {
   sound: boolean
 }
 
-// The settings a load reads (opts, in src/App) are named in src/data/useLeagueData; each must be one of these.
+// The settings a load reads (opts, in src/App) are named in src/data/loadLeague; each must be one of these.
 void (LOAD_PREFS satisfies readonly (keyof Prefs)[])
 
 export const loadPrefs = (): Prefs => {

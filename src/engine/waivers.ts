@@ -7,7 +7,7 @@ import type { Horizon } from './trades'
 import type { Schedule } from './context'
 import type { MarketWeek } from '@/data/lines'
 import type { PlayerMap, TrendingEntry, WeekStats } from '@/data/types'
-import type { LeagueData } from '@/data/useLeagueData'
+import type { LeagueData } from '@/data/loadLeague'
 import { ordinal } from '@/shared/lib/format'
 import { mean, phi } from '@/shared/lib/num'
 

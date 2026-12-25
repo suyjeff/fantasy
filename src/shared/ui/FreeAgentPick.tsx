@@ -1,6 +1,6 @@
 import { FREE_AGENT, PICKUP } from '@/shared/lib/labels'
 import { bestFreeAgent as bestFreeAgentIn } from '@/engine/moves'
-import type { LeagueData } from '@/data/useLeagueData'
+import type { LeagueData } from '@/data/loadLeague'
 import { useFantasy } from '@/shared/store/fantasy'
 import PlayerName from './PlayerName'
 
