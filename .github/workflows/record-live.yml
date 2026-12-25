@@ -1,0 +1,91 @@
+name: Record live games
+
+# Records the NFL feeds while games are on (scripts/record-live.mjs), so the live screens can be built and tested when
+# there are none. Each hour's recording is added to a draft release named for the week, live-<season>-w<week>, which
+# only people who can write to this repo can see. Delete this file once enough is recorded.
+#
+# GitHub starts scheduled runs late, sometimes by hours, so it tries every half hour. A run with no game in the next
+# four hours ends at once. One that finds a game waits for it and stays through the day, and the rest leave it to it.
+on:
+  schedule:
+    - cron: '13,43 * * 1,12 *'
+  workflow_dispatch:
+  # Tries it for two minutes, game or not, whenever a branch changes it.
+  push:
+    branches-ignore: [main]
+    paths:
+      - 'scripts/record-live.mjs'
+      - '.github/workflows/record-live.yml'
+
+jobs:
+  record:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    # A job may last six hours and a Sunday lasts thirteen: one part after another.
+    timeout-minutes: 355
+    strategy:
+      max-parallel: 1
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TRY: ${{ github.event_name == 'push' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Record
+        run: |
+          if [ "$TRY" = true ]; then
+            [ ${{ matrix.part }} = 1 ] || exit 0
+            length=120 options="--anyway"
+          else
+            length=19500 options=
+            earlier=$(gh api "repos/$GH_REPO/actions/workflows/record-live.yml/runs?status=in_progress&per_page=100" \
+              --jq "[.workflow_runs[] | select(.id < $GITHUB_RUN_ID and .event != \"push\")] | length")
+            if [ "$earlier" != 0 ]; then echo "An earlier run is recording."; exit 0; fi
+          fi
+
+          upload() {
+            local week tag
+            week=$(grep -m1 -oE '/stats/nfl/regular/[0-9]+/[0-9]+' "rec/$1/log.jsonl" | awk -F/ '{print $5 "-w" $6}')
+            tag="live-$week"
+            [ "$TRY" = true ] && tag="live-try"
+            tar -cf "$1.tar" -C rec "$1"
+            gh release view "$tag" >/dev/null 2>&1 ||
+              gh release create "$tag" --draft --title "$tag" --notes "Recorded by .github/workflows/record-live.yml. Unpack each file and see scripts/record-live.mjs."
+            gh release upload "$tag" "$1.tar" --clobber
+          }
+
+          # The player list and the like once a day, by the first run after 8 AM UTC.
+          day=$(date -u -d '8 hours ago' +%F)
+          daily=$(gh api "repos/$GH_REPO/releases?per_page=30" \
+            --jq "[.[] | select(.draft and .tag_name != \"live-try\") | .assets[].name | select(startswith(\"$day-daily\"))] | length")
+
+          failed=0
+          uploads=
+          while left=$(((length - SECONDS) / 60)) && [ "$left" -ge 1 ]; do
+            # A wait has to leave an hour to record in: a longer one is the next part's.
+            wait=$((left > 60 ? left - 60 : 0)) minutes=$((left > 60 ? 60 : left))
+            name="$day-more-$(date -u +%m%dT%H%M%S)" extra=--no-daily
+            if [ "$daily" = 0 ]; then name="$day-daily-$(date -u +%m%dT%H%M%S)" extra=; fi
+            node scripts/record-live.mjs "rec/$name" --minutes $minutes --wait $wait $options $extra && ended=0 || ended=1
+            if [ ! -f "rec/$name/log.jsonl" ]; then
+              [ $ended = 1 ] || break
+              # Sleeper did not answer: try again.
+              sleep 30
+              continue
+            fi
+            daily=1
+            # Behind the next hour's recording, so nothing is missed while it uploads.
+            upload "$name" &
+            uploads="$uploads $!"
+          done
+          for u in $uploads; do wait "$u" || failed=1; done
+          [ ! -d rec ] || node scripts/record-live.mjs --check rec
+          exit $failed

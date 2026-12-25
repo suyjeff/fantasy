@@ -630,7 +630,7 @@ Each phase ends with a test neither of us judges by eye. The order is by risk, t
 
 ### Phase 0: prove it on a phone
 
-- **Record live football before 4 January.** `node scripts/record-live.mjs <username>` saves every Sleeper and ESPN reply through the week's games, for your league, into `.audit/live/` (never committed). `--check` says what it caught. Then anonymize a copy with `scripts/audits/anonymize-har.cjs`.
+- **Record live football before 4 January.** [`record-live.yml`](../../.github/workflows/record-live.yml) does it on GitHub: every NFL reply from Sleeper and ESPN while games are on, saved to a draft release only you can see. Nothing in it names a league. Sleeper keeps each week's lineups, and live points are the recorded stats in your scoring, which reproduced all 2,238 player scores in the fixture league.
 - Build a one-screen app: load your league, run the engine, print the timings, run the C kernel in place of the Swift one.
 - Do this in a local Claude Code Desktop session. Use the simulator pane to get it running, then a phone for every number.
 - Ask the league who's on what phone, and to update to iOS 27.

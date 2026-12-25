@@ -3,23 +3,25 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { check, findLeague, gamesNear, liveUrls, otherUrls, record, weekToRecord } from './record-live.mjs'
+import { check, gamesNear, record, untilNear, weekToRecord } from './record-live.mjs'
 
-const game = (week, date, status, id = `${week}-${date}`) => ({ week, date, status, game_id: id, home: 'CHI', away: 'GB' })
+const game = (week, date, status) => ({ week, date, status, game_id: `${week}-${date}`, home: 'CHI', away: 'GB' })
 const board = (state, date) => ({ events: [{ date, status: { type: { state } } }] })
 const at = (s) => Date.parse(s)
 
 describe('gamesNear', () => {
   const kickoff = '2026-12-27T18:00Z'
   const pre = [game(16, '2026-12-27', 'pre_game')]
-  it('follows either feed once a game is on', () => {
+  it('follows either feed once a game is on, but not a status stuck for days', () => {
     expect(gamesNear([game(16, '2026-12-27', 'in_game')], null, at('2026-12-27T19:00Z'))).toBe(true)
-    expect(gamesNear(pre, board('in', kickoff), at('2026-12-27T19:00Z'))).toBe(true)
+    expect(gamesNear(pre, board('in', kickoff), at('2026-12-28T01:00Z'))).toBe(true)
+    expect(gamesNear([game(16, '2026-12-24', 'in_game')], board('post', '2026-12-25T01:15Z'), at('2026-12-27T19:00Z'))).toBe(false)
   })
-  it('starts shortly before a kickoff and keeps on through a delay', () => {
-    expect(gamesNear(pre, board('pre', kickoff), at('2026-12-27T17:30Z'))).toBe(false)
-    expect(gamesNear(pre, board('pre', kickoff), at('2026-12-27T17:45Z'))).toBe(true)
-    expect(gamesNear(pre, board('pre', kickoff), at('2026-12-27T20:00Z'))).toBe(true)
+  it('covers the hour before a kickoff to a while after the game', () => {
+    expect(gamesNear(pre, board('pre', kickoff), at('2026-12-27T16:55Z'))).toBe(false)
+    expect(gamesNear(pre, board('pre', kickoff), at('2026-12-27T17:05Z'))).toBe(true)
+    expect(gamesNear(pre, board('post', kickoff), at('2026-12-27T21:45Z'))).toBe(true)
+    expect(gamesNear(pre, board('post', kickoff), at('2026-12-27T23:00Z'))).toBe(false)
   })
   it('goes by the Eastern date without ESPN', () => {
     expect(gamesNear(pre, null, at('2026-12-28T04:00Z'))).toBe(true)
@@ -27,14 +29,25 @@ describe('gamesNear', () => {
   })
 })
 
+it('untilNear is the wait for the next kickoff still ahead', () => {
+  const events = [...board('post', '2026-12-25T01:15Z').events, ...board('pre', '2026-12-25T18:00Z').events, ...board('pre', '2026-12-25T21:30Z').events]
+  expect(untilNear({ events }, at('2026-12-25T12:00Z'))).toBe(5 * 3600_000)
+  expect(untilNear({ events }, at('2026-12-26T12:00Z'))).toBe(null)
+  expect(untilNear(null, at('2026-12-25T12:00Z'))).toBe(null)
+})
+
 describe('weekToRecord', () => {
   const next = game(17, '2027-01-03', 'pre_game')
+  const monday = (status) => [game(16, '2026-12-28', status), next]
   it('stays on a week whose Monday game is unfinished after Sleeper turns the week', () => {
-    expect(weekToRecord([game(16, '2026-12-28', 'in_game'), next], 17, at('2026-12-29T04:00Z'))).toBe(16)
+    expect(weekToRecord(monday('in_game'), 17, at('2026-12-29T04:00Z'))).toBe(16)
   })
-  it('moves on once the week is over, and past a game stuck from days ago', () => {
-    expect(weekToRecord([game(16, '2026-12-28', 'complete'), next], 16, at('2026-12-29T12:00Z'))).toBe(17)
-    expect(weekToRecord([game(16, '2026-12-25', 'in_game'), next], 17, at('2026-12-29T12:00Z'))).toBe(17)
+  it('stays while that game settles, then moves on', () => {
+    expect(weekToRecord(monday('complete'), 16, at('2026-12-29T05:30Z'))).toBe(16)
+    expect(weekToRecord(monday('complete'), 16, at('2026-12-30T12:00Z'))).toBe(17)
+  })
+  it('is none once the season is played', () => {
+    expect(weekToRecord([game(18, '2027-01-10', 'complete')], 18, at('2027-01-13T12:00Z'))).toBe(null)
   })
 })
 
@@ -46,24 +59,17 @@ describe('record', () => {
     root = fs.mkdtempSync(path.join(os.tmpdir(), 'record-live-'))
     points = 0
     status = 'pre_game'
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(Date.now())
     vi.stubGlobal('fetch', async (url) => {
       const u = String(url)
       if (u.includes('espn')) throw new TypeError('blocked')
       const body = u.includes('/schedule/')
-        ? [game(16, '2026-12-27', status)]
+        ? [game(16, today, status), game(17, '2099-01-03', 'pre_game')]
         : u.includes('/state/nfl')
           ? { season_type: 'regular', season: '2026', week: 16 }
-          : u.endsWith('/leagues/nfl/2026')
-            ? [{ league_id: '9', name: 'L', previous_league_id: '8', draft_id: '5' }]
-            : u.endsWith('/league/8')
-              ? { previous_league_id: '0' }
-              : u.endsWith('/drafts')
-                ? [{ draft_id: '5' }]
-                : u.includes('/user/')
-                  ? { user_id: '1' }
-                  : u.includes('/stats/nfl/regular/2026/16')
-                    ? { 1: { pts_ppr: points } }
-                    : {}
+          : u.includes('/stats/')
+            ? { 1: { pts_ppr: points } }
+            : {}
       return new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json' } })
     })
   })
@@ -71,40 +77,36 @@ describe('record', () => {
     vi.unstubAllGlobals()
     fs.rmSync(root, { recursive: true, force: true })
   })
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms))
 
-  it('saves each version of a live game, carries on after a stop, and says what it holds', async () => {
-    const league = await findLeague('someone')
-    expect(league).toMatchObject({ leagueId: '9', week: 16, past: ['8'], draftIds: ['5'] })
+  it('saves each version of a live game across two runs, and stops when it is over', async () => {
+    const first = record(path.join(root, 'a'), { minutes: 0.005, every: 20 })
+    await wait(100)
+    status = 'in_game'
+    await wait(100)
+    points = 6
+    expect(await first).toBe(16)
+    const second = record(path.join(root, 'b'), { minutes: 5, every: 20, daily: false })
+    await wait(100)
+    points = 9
+    await wait(100)
+    status = 'complete'
+    expect(await second).toBe(16)
 
-    const run = async (steps) => {
-      const stop = new AbortController()
-      const going = record(league, { root, signal: stop.signal, say: () => {}, fast: 20 })
-      for (const step of steps) {
-        step()
-        await new Promise((r) => setTimeout(r, 150))
-      }
-      stop.abort()
-      return going
-    }
-    const dir = await run([() => {}, () => (status = 'in_game'), () => (points = 6)])
-    const once = `https://api.sleeper.app/v1/league/9/matchups/3`
-    const lines = () => fs.readFileSync(path.join(dir, 'log.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l))
-    expect(lines().filter((l) => l.url === once)).toHaveLength(1)
-
-    // A line cut short by a crash does not spoil the rest.
-    fs.appendFileSync(path.join(dir, 'log.jsonl'), '{"t":1,"url')
-    await run([() => (points = 9), () => (status = 'complete')])
-    expect(fs.readFileSync(path.join(dir, 'log.jsonl'), 'utf8')).toMatch(/^\{"t":1,"url\n/m)
-    const held = check(dir)
-    expect(held).toMatchObject({ versions: 3, bad: 0, games: [{ game: 'GB at CHI', state: 'whole' }] })
+    const held = check(root)
+    expect(held).toMatchObject({ versions: 3, bad: 0, games: [{ game: 'GB at CHI', state: 'start to finish' }] })
     expect(held.failed).toBeGreaterThan(0)
-    expect(fs.readFileSync(path.join(dir, 'log.jsonl'), 'utf8').split('\n').filter((l) => l.includes(once))).toHaveLength(1)
-    expect(JSON.parse(fs.readFileSync(path.join(root, 'league.json'), 'utf8'))).toEqual({ username: 'someone', leagueId: '9' })
-  })
-})
+    const urls = (d) => fs.readFileSync(path.join(root, d, 'log.jsonl'), 'utf8')
+    expect(urls('a')).toMatch('/v1/players/nfl"')
+    expect(urls('b')).not.toMatch('/v1/players/nfl"')
 
-it('reads nothing twice: what the live loop has is not in the rest', () => {
-  const league = { username: 'a', userId: '1', leagueId: '9', season: '2026', week: 16, draftIds: ['5'], past: ['8', '7'] }
-  const rest = otherUrls(league)
-  for (const u of liveUrls(league)) expect(rest.has(u)).toBe(false)
+    fs.writeFileSync(path.join(root, 'a', 'bodies', fs.readdirSync(path.join(root, 'a', 'bodies'))[0]), 'cut')
+    expect(check(root).bad).toBe(1)
+  })
+
+  it('writes nothing when no game is near', async () => {
+    status = 'complete'
+    expect(await record(path.join(root, 'a'), { every: 20 })).toBe(null)
+    expect(fs.readdirSync(root)).toEqual([])
+  })
 })
