@@ -194,14 +194,10 @@ export const STATUS_PLAY: Record<string, number> = {
 const UNAVAILABLE = new Set(['Out', 'IR', 'PUP', 'Sus', 'Doubtful', 'NA', 'DNR'])
 
 /**
- * Share of an absent player's projected points that his teammates at the
- * position absorb. Measured on 2026 weekly projections wherever Sleeper zeroes
- * a player for some weeks and has him back for others: QB 0.84 (4 cases, all
- * to the backup), RB 0.89 (5, spread across the committee), WR 0.64 (4),
- * TE 0.16 (2). Tight end is the thinnest sample, and its targets largely go to
- * receivers instead, so it is set low rather than to zero.
+ * Share of an absent starter's projected points that his teammates at the position take over. Measured on 2023–25
+ * weekly data: QB 0.89 (154 absences), RB 0.82 (116), WR 0.55 (178), TE 0.53 (50, 95% range 0.45–0.62).
  */
-export const TRANSFER: Record<string, number> = { QB: 0.85, RB: 0.85, WR: 0.6, TE: 0.3 }
+export const TRANSFER: Record<string, number> = { QB: 0.85, RB: 0.85, WR: 0.6, TE: 0.53 }
 /** Of what moves, the share the next man up takes; the rest spreads by role. */
 export const NEXT_MAN_SHARE = 0.6
 

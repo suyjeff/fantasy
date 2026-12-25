@@ -722,7 +722,7 @@ const AvailabilityTab = ({ data, analysis }: { data: LeagueData; analysis: Analy
         </Panel>
         <Panel title="Points that move to teammates">
           <HBars rows={Object.entries(TRANSFER).map(([k, v]) => ({ key: k, label: k, value: v }))} format={(v) => pct(v)} max={1} slot="s2" />
-          <p className="mt-2 text-11.5 text-ff-muted">Measured on 2026 weeks where Sleeper zeroed a starter, then brought him back.</p>
+          <p className="mt-2 text-11.5 text-ff-muted">Measured on starters’ missed games, 2023–25.</p>
         </Panel>
       </div>
     </>
