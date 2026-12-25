@@ -903,15 +903,8 @@ html.ff-page[data-ff-frozen] body {
   }
 }
 /* Edit mode draws the twelve columns behind the widgets. */
-/* At xl, as the grid's classes read it: a wider window while Assistant GM is docked (the xl variant, styles/globals.css). */
-@media (min-width: 1280px) {
-  html:not([data-asgm-dock]) .ff .ff-grid-guides {
-    background-image: linear-gradient(to right, rgb(var(--ff-accent) / 0.06) calc(100% - var(--ff-gl)), transparent 0);
-    background-size: calc((100% + var(--ff-gl)) / 12) 100%;
-  }
-}
-@media (min-width: 1680px) {
-  html[data-asgm-dock] .ff .ff-grid-guides {
+.ff .ff-grid-guides {
+  @variant xl {
     background-image: linear-gradient(to right, rgb(var(--ff-accent) / 0.06) calc(100% - var(--ff-gl)), transparent 0);
     background-size: calc((100% + var(--ff-gl)) / 12) 100%;
   }
@@ -1243,6 +1236,25 @@ html.ff-page[data-ff-frozen] body {
     opacity: 0;
   }
 }
+@keyframes ff-up-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+@keyframes ff-blur-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+    filter: blur(4px);
+  }
+}
+/* A stroke tracing itself in, on a path of pathLength 1 dashed and offset by 1. */
+@keyframes ff-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
 @keyframes ff-push {
   from {
     opacity: 0;
@@ -1323,20 +1335,13 @@ html[data-ff-density="comfortable"] .ff .gap-3:not([class*=":gap-"]) { gap: 16px
   transition: box-shadow var(--ff-dur-quick) ease;
 }
 @media (hover: hover) and (pointer: fine) {
-  .ff .ff-pn:has(.ff-pn-hit:hover) .ff-pn-name {
+  /* .ff-pn-host is a cell that is a whole player (the slot table's): anywhere on it counts. */
+  .ff :is(.ff-pn:has(.ff-pn-hit:hover), .ff-pn-host:hover) .ff-pn-name {
     color: rgb(var(--ff-accent));
     text-decoration-line: underline;
   }
   /* The portrait's own hairline takes the accent, so the ring hugs the picture whatever box the button has. */
-  .ff .ff-pn:has(.ff-pn-hit:hover) .ff-pn-av > * {
-    --tw-ring-color: rgb(var(--ff-accent) / 0.75);
-  }
-  /* A cell that is a whole player (the slot table's): hovering anywhere on it lights him the same way. */
-  .ff .ff-pn-host:hover .ff-pn-name {
-    color: rgb(var(--ff-accent));
-    text-decoration-line: underline;
-  }
-  .ff .ff-pn-host:hover .ff-pn-av > * {
+  .ff :is(.ff-pn:has(.ff-pn-hit:hover), .ff-pn-host:hover) .ff-pn-av > * {
     --tw-ring-color: rgb(var(--ff-accent) / 0.75);
   }
 }
@@ -1420,7 +1425,7 @@ html[data-ff-density="comfortable"] .ff .gap-3:not([class*=":gap-"]) { gap: 16px
   .ff .ff-dg .draw {
     stroke-dasharray: 1;
     stroke-dashoffset: 1;
-    animation: ff-dg-draw 700ms var(--ff-ease-out) var(--d, 0ms) forwards;
+    animation: ff-draw 700ms var(--ff-ease-out) var(--d, 0ms) forwards;
   }
   .ff .ff-dg .in {
     opacity: 0;
@@ -1445,11 +1450,6 @@ html[data-ff-density="comfortable"] .ff .gap-3:not([class*=":gap-"]) { gap: 16px
   }
   .ff .ff-dg .slide {
     animation: ff-dg-slide 1.2s var(--ff-ease-in-out) var(--d, 600ms) forwards;
-  }
-}
-@keyframes ff-dg-draw {
-  to {
-    stroke-dashoffset: 0;
   }
 }
 @keyframes ff-dg-in {
@@ -1517,37 +1517,21 @@ html[data-ff-density="comfortable"] .ff .gap-3:not([class*=":gap-"]) { gap: 16px
   }
 }
 
-/* A phone-only taller hit area for small inline controls (text buttons, links): a transparent ::before reaches 12px
-   above and below the control without changing its layout. Wide screens keep the control's own size. */
+/* Phone-only taller hit areas for small inline controls, a transparent ::before that leaves the layout alone. .ff-hit
+   reaches 12px above and below; .ff-hit-spread, for controls inside text or a tight strip, reaches out toward 44px as
+   far as their neighbours allow (useHitSpread in src/shared/ds/hooks.ts measures the room and sets --hit-*). */
 @media (max-width: 767px) {
-  .ff .ff-hit {
+  .ff :is(.ff-hit, .ff-hit-spread) {
     position: relative;
+  }
+  .ff :is(.ff-hit, .ff-hit-spread)::before {
+    content: '';
+    position: absolute;
   }
   .ff .ff-hit::before {
-    content: '';
-    position: absolute;
     inset: -12px 0;
   }
-}
-
-/* Small controls in a 32px header strip (a dashboard widget's channel, size and remove) are drawn 44px wide on phones,
-   the label centred, and reach up and down with useHitSpread (below) as far as their neighbours allow. */
-@media (max-width: 767px) {
-  .ff .ff-hit-wide {
-    min-width: 44px;
-    justify-content: center;
-  }
-}
-
-/* Controls set inside text or a tight strip reach out toward 44px on phones, as far as their neighbours allow
-   (useHitSpread in src/shared/ds/hooks.ts measures the room and sets --hit-*). */
-@media (max-width: 767px) {
-  .ff .ff-hit-spread {
-    position: relative;
-  }
   .ff .ff-hit-spread::before {
-    content: '';
-    position: absolute;
     top: calc(-1 * var(--hit-t, 0px));
     bottom: calc(-1 * var(--hit-b, 0px));
     left: calc(-1 * var(--hit-l, 0px));
@@ -1579,10 +1563,7 @@ html[data-ff-density="comfortable"] .ff .gap-3:not([class*=":gap-"]) { gap: 16px
     width: auto;
     height: auto;
   }
-}
-
-/* The phone drawer is a touch surface: the menus its controls open get 44px rows. */
-@media (max-width: 767px) {
+  /* The phone drawer is a touch surface: the menus its controls open get 44px rows. */
   .ff .ff-drawer [role='option'] {
     min-height: 2.75rem;
   }
@@ -1642,11 +1623,6 @@ html[data-ff-density="comfortable"] .ff .gap-3:not([class*=":gap-"]) { gap: 16px
 .ff .ff-rv-root[data-instant] :is(.ff-rv-shade, .ff-rv-frame) {
   transition: none;
 }
-@keyframes ff-rv-fade {
-  from {
-    opacity: 0;
-  }
-}
 @keyframes ff-rv-fade-out {
   to {
     opacity: 0;
@@ -1655,7 +1631,7 @@ html[data-ff-density="comfortable"] .ff .gap-3:not([class*=":gap-"]) { gap: 16px
 
 /* Choreography. Each piece waits for its own --d. */
 .ff .ff-rv-in {
-  animation: ff-rv-fade 280ms var(--ff-ease-out) var(--d, 0ms) both;
+  animation: ff-fade-in 280ms var(--ff-ease-out) var(--d, 0ms) both;
 }
 .ff .ff-rv-rise {
   animation: ff-rv-rise 340ms var(--ff-ease-out) var(--d, 0ms) both;
@@ -1728,7 +1704,7 @@ html[data-ff-density="comfortable"] .ff .gap-3:not([class*=":gap-"]) { gap: 16px
 .ff .ff-rv-crown.is-drawing .ff-rv-crown-line {
   stroke-dasharray: 1;
   stroke-dashoffset: 1;
-  animation: ff-rv-draw 560ms var(--ff-ease-out) var(--d, 0ms) forwards;
+  animation: ff-draw 560ms var(--ff-ease-out) var(--d, 0ms) forwards;
 }
 .ff .ff-rv-crown.is-drawing :is(.ff-rv-crown-body, .ff-rv-crown-band) {
   animation: ff-rv-fill 320ms var(--ff-ease-out) calc(var(--d, 0ms) + 400ms) both;
@@ -1737,11 +1713,6 @@ html[data-ff-density="comfortable"] .ff .gap-3:not([class*=":gap-"]) { gap: 16px
   transform-box: fill-box;
   transform-origin: center;
   animation: ff-rv-node 300ms var(--ff-ease-out) calc(var(--d, 0ms) + 460ms) both;
-}
-@keyframes ff-rv-draw {
-  to {
-    stroke-dashoffset: 0;
-  }
 }
 @keyframes ff-rv-fill {
   from {
@@ -1897,7 +1868,7 @@ html[data-ff-density="comfortable"] .ff .gap-3:not([class*=":gap-"]) { gap: 16px
       .ff-rv-corner,
       .ff-rv-undim
     ) {
-    animation: ff-rv-fade var(--ff-dur-panel) var(--ff-ease-out) both;
+    animation: ff-fade-in var(--ff-dur-panel) var(--ff-ease-out) both;
   }
   .ff .ff-rv-root .ff-rv-frame,
   .ff .ff-rv-root[data-closing] .ff-rv-frame {
@@ -1933,31 +1904,18 @@ html[data-ff-density="comfortable"] .ff .gap-3:not([class*=":gap-"]) { gap: 16px
  * transform only, since these layers fill the stage and blurring them costs every frame on a weak phone. The
  * presenter's small block, swapped at each step of the ranking, can afford the blur that bridges the swap. */
 .ff .ff-rv-act-in {
-  animation: ff-rv-act-in var(--ff-dur-travel) var(--ff-ease-out) both;
+  animation: ff-up-in var(--ff-dur-travel) var(--ff-ease-out) both;
 }
 .ff .ff-rv-act-out {
   animation: ff-rv-act-out var(--ff-dur-reveal) var(--ff-ease-out) both;
 }
 .ff .ff-rv-swap-in {
-  animation: ff-rv-swap-in var(--ff-dur-travel) var(--ff-ease-out) both;
-}
-@keyframes ff-rv-act-in {
-  from {
-    opacity: 0;
-    transform: translateY(12px);
-  }
+  animation: ff-blur-in var(--ff-dur-travel) var(--ff-ease-out) both;
 }
 @keyframes ff-rv-act-out {
   to {
     opacity: 0;
     transform: translateY(-12px);
-  }
-}
-@keyframes ff-rv-swap-in {
-  from {
-    opacity: 0;
-    transform: translateY(12px);
-    filter: blur(4px);
   }
 }
 
@@ -2054,7 +2012,7 @@ html[data-ff-density="comfortable"] .ff .gap-3:not([class*=":gap-"]) { gap: 16px
 
 @media (prefers-reduced-motion: reduce) {
   .ff :is(.ff-rv-act-in, .ff-rv-swap-in, .ff-rv-sink, .ff-rv-present) {
-    animation: ff-rv-fade var(--ff-dur-panel) var(--ff-ease-out) both;
+    animation: ff-fade-in var(--ff-dur-panel) var(--ff-ease-out) both;
   }
   .ff .ff-rv-act-out {
     animation: ff-rv-fade-out var(--ff-dur-reveal) var(--ff-ease-out) both;
@@ -2095,12 +2053,6 @@ html[data-ff-density="comfortable"] .ff .gap-3:not([class*=":gap-"]) { gap: 16px
     transform: scale(0.9);
   }
 }
-@keyframes tb-mini-in {
-  from {
-    opacity: 0;
-    transform: translateY(12px);
-  }
-}
 .ff .tb-pop {
   animation: tb-pop var(--ff-dur-reveal) var(--ff-ease-out);
 }
@@ -2114,7 +2066,7 @@ html[data-ff-density="comfortable"] .ff .gap-3:not([class*=":gap-"]) { gap: 16px
   animation: tb-bump var(--ff-dur-reveal) var(--ff-ease-out);
 }
 .ff .tb-mini {
-  animation: tb-mini-in var(--ff-dur-reveal) var(--ff-ease-out);
+  animation: ff-up-in var(--ff-dur-reveal) var(--ff-ease-out);
 }
 .ff .tb-dialog-root :is(.tb-scrim, .tb-dialog) {
   opacity: 0;
@@ -2483,14 +2435,7 @@ html[data-asgm-dock] {
 }
 @media (prefers-reduced-motion: no-preference) {
   .ff .asgm-enter {
-    animation-name: asgm-enter;
-  }
-}
-@keyframes asgm-enter {
-  from {
-    opacity: 0;
-    transform: translateY(12px);
-    filter: blur(4px);
+    animation-name: ff-blur-in;
   }
 }
 
@@ -2767,14 +2712,7 @@ html[data-asgm-dock] {
 
 /* A card landing, once, under the answer it belongs to: it rises in out of a soft blur. */
 .ff .asgm-card.is-fresh {
-  animation: asgm-card-in var(--ff-dur-travel) var(--ff-ease-out) var(--d, 0ms) both;
-}
-@keyframes asgm-card-in {
-  from {
-    opacity: 0;
-    transform: translateY(12px);
-    filter: blur(4px);
-  }
+  animation: ff-blur-in var(--ff-dur-travel) var(--ff-ease-out) var(--d, 0ms) both;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -3130,14 +3068,9 @@ html[data-ff-rd-aligned] .ff .ff-above-toolbar {
 }
 /* Under reduced motion a swipe sheet (or the phone's drawer) has no travel: it fades in, and fades out a step quicker
    (SwipeSheet waits the same reveal token before it reports the sheet gone). */
-@keyframes ff-rd-fade {
-  from {
-    opacity: 0;
-  }
-}
 @media (prefers-reduced-motion: reduce) {
   .ff .ff-swipe {
-    animation: ff-rd-fade var(--ff-dur-panel) var(--ff-ease-out);
+    animation: ff-fade-in var(--ff-dur-panel) var(--ff-ease-out);
   }
   .ff .ff-swipe[data-leaving] {
     opacity: 0;
