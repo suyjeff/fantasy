@@ -1,8 +1,17 @@
-// What the worker's endpoints share: which sites may call it, the JSON reply with its CORS headers, and the per-IP limit.
+// What the worker's endpoints share: who may call it, the JSON reply with its CORS headers, and the per-IP limit.
 
 const ORIGINS = [/^https:\/\/ff\.sujeff\.com$/, /^http:\/\/localhost(:\d+)?$/]
 
-export const allowed = (origin: string | null) => (origin && ORIGINS.some((r) => r.test(origin)) ? origin : null)
+const allowed = (origin: string | null) => (origin && ORIGINS.some((r) => r.test(origin)) ? origin : null)
+
+/** What the iPhone app sends with every request: it has no origin of its own. Names the caller; proves nothing. */
+export const APP_HEADER = 'x-ceeemcee-app'
+
+/**
+ * Who a request is from: the allowed origin, '' for the app (its replies need no CORS), or null to refuse. The header
+ * counts only where there is no origin, so a page on another site cannot get in by sending it.
+ */
+export const caller = (h: Headers): string | null => h.get('origin') ? allowed(h.get('origin')) : h.get(APP_HEADER) === 'ios' ? '' : null
 
 export const send = (body: unknown, status: number, origin: string | null, extra: Record<string, string> = {}) =>
   new Response(body === null ? null : JSON.stringify(body), {

@@ -43,11 +43,9 @@ const bundle = async () => {
       {
         name: 'bare',
         enforce: 'pre',
-        resolveId: (id) => (id === entry ? id : id === 'react' ? '\0react' : null),
+        resolveId: (id) => (id === entry ? id : null),
         load: (id) => {
-          if (id === entry) return `export { loadLeagueData as load } from '@/data/useLeagueData'\nexport { setHost } from '@/data/host'`
-          // The loader's file also holds its hook, which nothing here calls.
-          if (id === '\0react') return ['useCallback', 'useEffect', 'useMemo', 'useRef', 'useState', 'useSyncExternalStore'].map((h) => `export const ${h} = null`).join('\n')
+          if (id === entry) return `export { loadLeagueData as load } from '@/data/loadLeague'\nexport { setHost } from '@/data/host'`
           return null
         },
       },

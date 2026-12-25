@@ -9,7 +9,7 @@
 // There is no running aggregate to keep in step: a post touches only its own key, and the two
 // snapshots are always overwritten whole, so concurrent posts cannot lose each other's grades.
 
-import { allowed, limited, send } from './common'
+import { caller, limited, send } from './common'
 import { LEAGUE_ID } from './links'
 import { handlePost as handleShare, serve as serveShare, type ShareKV } from './share'
 import { handleTradePost, serveTrade } from './trade'
@@ -195,9 +195,9 @@ export default {
         return new Response('Server error', { status: 500 })
       }
     }
-    const origin = allowed(req.headers.get('origin'))
+    const origin = caller(req.headers)
     if (req.method === 'OPTIONS') return send(null, origin ? 204 : 403, origin)
-    if (!origin) return send({ error: 'origin not allowed' }, 403, null)
+    if (origin === null) return send({ error: 'origin not allowed' }, 403, null)
     const ip = req.headers.get('cf-connecting-ip') ?? 'unknown'
     try {
       if (url.pathname === '/assistant/chat' && req.method === 'POST') return await handleChat(req, env, origin, ip)
