@@ -1,9 +1,9 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { Recap } from '@/engine/recap'
 import { sharedUrl } from '@/data/sharedGrades'
 import { useFantasy } from '@/shared/store/fantasy'
 import { ogText, postCard, renderOgCard, renderRankCard, toBlob, type CardInput, type OgInput, type Palette } from './shareCards'
-import { usePalette } from './shareKit'
+import { OG_MAX, copyText, save, usePalette, useStatus } from './shareKit'
 import { deepLinkUrl } from '@/shared/hooks/useDeepLink'
 import { SHARE, byKeyboard, cx } from '@/shared/ds'
 import { haptic } from '@/shared/lib/haptics'
@@ -16,35 +16,6 @@ import { readJson, writeStored } from '@/shared/lib/storage'
 // previews, and sends people on to the app. Everything is made ahead, in idle time after the recap has settled, so a
 // tap on Share link or Copy link only has to hand over what is ready: a browser opens its share sheet only from a tap.
 // With no worker (or if it is down) the link is the plain address in the app, which still opens the right week.
-
-/** Whether a clicked `download` link is honoured: not in an iOS home-screen app or an in-app browser, which ignore it. */
-const canDownload = () => {
-  const ua = navigator.userAgent
-  const ios = /iPad|iPhone|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)
-  const standalone = (navigator as Navigator & { standalone?: boolean }).standalone === true || window.matchMedia('(display-mode: standalone)').matches
-  const inApp = /FBAN|FBAV|Instagram|Line\/|MicroMessenger|Snapchat|; wv\)/.test(ua)
-  return !inApp && !(ios && standalone)
-}
-
-/** Saves the file by a link the page clicks itself, or opens it in a tab to be pressed and held where that cannot be. */
-export const save = (file: File): 'downloaded' | 'opened' => {
-  const url = URL.createObjectURL(file)
-  const a = document.createElement('a')
-  a.href = url
-  const down = canDownload()
-  if (down) a.download = file.name
-  else {
-    a.target = '_blank'
-    a.rel = 'noopener'
-  }
-  document.body.appendChild(a)
-  a.click()
-  a.remove()
-  // A tab that was opened still needs the file after the click, so give it a minute.
-  window.setTimeout(() => URL.revokeObjectURL(url), 60000)
-  return down ? 'downloaded' : 'opened'
-}
-
 
 /** What a share is made from: the rows, the facts the link preview carries, and who is looking. */
 const useShareInput = (recap: Recap) => {
@@ -103,7 +74,6 @@ const uploadPreview = async (input: ShareInput, blob: Blob, key: string): Promis
 type Made = { file: Promise<File>; og: Promise<Blob>; link?: Promise<string> }
 const made = new Map<string, Made>()
 const KEEP = 4
-const OG_MAX = 400 * 1024
 
 const contentKey = (input: ShareInput, palette: Palette) =>
   JSON.stringify([palette, input.leagueId, input.season, input.card.league, input.card.week, input.card.teams.map((t) => [t.name, t.avatar, t.rank, t.move, t.score]), input.og.mine])
@@ -228,32 +198,7 @@ const useShareKit = (input: ShareInput, wantLink: boolean): Kit => {
   }
 }
 
-type Status = null | { tone: 'ok' | 'bad'; text: string }
-
-export const copyText = async (text: string) => {
-  try {
-    await navigator.clipboard.writeText(text)
-    return true
-  } catch {
-    // Older browsers and non-secure pages: select the text in a field and copy it.
-    const el = document.createElement('textarea')
-    el.value = text
-    el.setAttribute('readonly', '')
-    el.style.cssText = 'position:fixed;top:0;left:0;opacity:0'
-    document.body.appendChild(el)
-    el.select()
-    let ok = false
-    try {
-      ok = document.execCommand('copy')
-    } catch {
-      ok = false
-    }
-    el.remove()
-    return ok
-  }
-}
-
-const Btn = ({ children, onClick, disabled, primary, className }: { children: React.ReactNode; onClick: () => void; disabled?: boolean; primary?: boolean; className?: string }) => (
+const Btn = ({ children, onClick, disabled, primary, className }: { children: ReactNode; onClick: () => void; disabled?: boolean; primary?: boolean; className?: string }) => (
   <button
     type="button"
     onClick={onClick}
@@ -270,16 +215,8 @@ const Btn = ({ children, onClick, disabled, primary, className }: { children: Re
 
 /** The sheet itself: the preview card, the link, and what can be done with them. */
 const SharePanel = ({ recap, input, kit, onClose, stack }: { recap: Recap; input: ShareInput; kit: Kit; onClose: () => void; stack: boolean }) => {
-  const [status, setStatus] = useState<Status>(null)
-  const timer = useRef(0)
+  const [status, say] = useStatus(haptic)
   const root = useRef<HTMLDivElement>(null)
-  useEffect(() => () => window.clearTimeout(timer.current), [])
-  const say = useCallback((s: Status) => {
-    if (s) haptic[s.tone === 'ok' ? 'success' : 'error']({ late: true })
-    setStatus(s)
-    window.clearTimeout(timer.current)
-    if (s) timer.current = window.setTimeout(() => setStatus(null), s.tone === 'bad' ? 6000 : 3000)
-  }, [])
   const { title, description } = useMemo(() => ogText(input.card), [input.card])
   const canShare = typeof navigator.share === 'function'
 

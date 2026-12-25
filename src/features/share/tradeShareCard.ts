@@ -63,9 +63,6 @@ export const loadPictures = (srcs: string[]) =>
     }),
   ).then(() => undefined)
 
-/** Whether every picture is already here, so a draw now is the finished card. */
-export const picturesReady = (srcs: string[]) => srcs.every((s) => pictures.has(s))
-
 let fontsReady: Promise<unknown> | null = null
 /** The card's faces and cuts, asked for once. */
 export const loadCardFonts = () => {

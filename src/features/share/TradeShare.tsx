@@ -24,14 +24,13 @@ import {
   type TradeCard,
 } from '@/engine/tradeShare'
 import { useFantasy } from '@/shared/store/fantasy'
-import { copyText, save } from './RevealShare'
 import { useModal, CHECK, CLOSE, Glyph, Avatar, Button, Segmented, cx, usePhone, HapticSwitch, IconButton } from '@/shared/ds'
 import { DARK, LIGHT, postCard, toBlob, type Palette } from './shareCards'
-import { usePalette } from './shareKit'
+import { OG_MAX, copyText, save, usePalette, useStatus } from './shareKit'
 import SwipeSheet, { type SwipeSheetHandle } from '@/shared/ds/SwipeSheet'
 import { useDealRead } from '@/shared/hooks/dealRead'
 import { useLeverages, useTradeSides } from '@/features/trades/TradeCard'
-import { cardSources, drawTradeCard, FORMATS, loadCardFonts, loadPictures, picturesReady, renderTradeCard, type CardFormat } from './tradeShareCard'
+import { cardSources, drawTradeCard, FORMATS, loadCardFonts, loadPictures, renderTradeCard, type CardFormat } from './tradeShareCard'
 import { haptic } from '@/shared/lib/haptics'
 import { feedback } from '@/shared/lib/feedback'
 
@@ -166,8 +165,6 @@ const remember = <T,>(m: Map<string, Promise<T>>, key: string, make: () => Promi
   return hit
 }
 
-/** The worker takes a card of at most this many bytes (workers/grades/src/share.ts `MAX_PNG`). */
-const OG_MAX = 400 * 1024
 const TOO_LARGE = 'This trade’s card is too large to link. Copy or download the image instead.'
 const LINK_FAILED = 'The link couldn’t be made. Retry, or copy the image instead.'
 
@@ -216,10 +213,6 @@ const uploadLink = async (card: TradeCard, pal: Palette): Promise<string> => {
 /** The card's colours: the app's own, or one of its default theme's two. */
 type CardTheme = 'app' | 'dark' | 'light'
 
-/** `fallback`: the way asked for failed but another went through (downloaded instead, a link to copy by hand): shown as
- *  a problem, felt as nothing, since what follows (the download) answers for itself. */
-type Status = null | { tone: 'ok' | 'bad' | 'fallback'; text: string }
-
 // ---- The sheet ----
 
 const SharePanel = ({ deal, onClose, titleId, phone }: { deal: Deal; onClose: () => void; titleId: string; phone: boolean }) => {
@@ -235,20 +228,9 @@ const SharePanel = ({ deal, onClose, titleId, phone }: { deal: Deal; onClose: ()
   const [note, setNote] = useState('')
   const [theme, setTheme] = useState<CardTheme>('app')
   const [format, setFormat] = useState<CardFormat>('square')
-  const [status, setStatus] = useState<Status>(null)
+  const [status, say] = useStatus(feedback)
   // `blocked`: this card cannot have a link at all (too big), so the button stays off and says why, rather than retry.
   const [link, setLink] = useState<{ key: string; url: string | null; state: 'working' | 'ready' | 'failed' | 'blocked'; reason?: string } | null>(null)
-  const timer = useRef(0)
-  useEffect(() => () => window.clearTimeout(timer.current), [])
-  // What came of a press: done is a light double, a failure three knocks, a fallback nothing. Late: making a link can
-  // wait on the network.
-  const say = useCallback((s: Status) => {
-    if (s?.tone === 'ok') feedback.success({ late: true })
-    else if (s?.tone === 'bad') feedback.error({ late: true })
-    setStatus(s)
-    window.clearTimeout(timer.current)
-    if (s) timer.current = window.setTimeout(() => setStatus(null), s.tone === 'ok' ? 3000 : 6000)
-  }, [])
 
   const facts = useShareFacts(deal, audience)
   const blocks: BlockState[] = useMemo(() => (facts ? shareBlocks(audience, facts, name) : []), [facts, audience, name])
@@ -293,7 +275,9 @@ const SharePanel = ({ deal, onClose, titleId, phone }: { deal: Deal; onClose: ()
   }, [])
   // Drawn at the size it is shown, in the screen's own pixels (zooming in or a sharper screen redraws it), so the
   // preview is as crisp as the image it stands for rather than a large picture scaled down.
-  const shownW = box ? Math.floor(FORMATS[format].w * Math.min(box.w / FORMATS[format].w, box.h / FORMATS[format].h)) : 0
+  const size = FORMATS[format]
+  const fitScale = box ? Math.min(box.w / size.w, box.h / size.h) : 0
+  const shownW = Math.floor(size.w * fitScale)
   const [dpr, setDpr] = useState(() => window.devicePixelRatio || 1)
   useEffect(() => {
     const mq = window.matchMedia(`(resolution: ${dpr}dppx)`)
@@ -305,7 +289,7 @@ const SharePanel = ({ deal, onClose, titleId, phone }: { deal: Deal; onClose: ()
     const el = canvas.current
     if (!el || !card || !shownW) return
     let live = true
-    const scale = Math.min(2, (shownW * dpr) / FORMATS[format].w)
+    const scale = Math.min(2, (shownW * dpr) / size.w)
     const draw = () => {
       if (!live) return
       const said = { noteCut: false, weeksLeft: false }
@@ -315,9 +299,7 @@ const SharePanel = ({ deal, onClose, titleId, phone }: { deal: Deal; onClose: ()
       setDrawn(true)
     }
     const raf = requestAnimationFrame(draw)
-    const srcs = cardSources(card)
-    if (!picturesReady(srcs)) Promise.all([loadCardFonts(), loadPictures(srcs)]).then(() => requestAnimationFrame(draw))
-    else loadCardFonts().then(() => requestAnimationFrame(draw))
+    Promise.all([loadCardFonts(), loadPictures(cardSources(card))]).then(() => requestAnimationFrame(draw))
     return () => {
       live = false
       cancelAnimationFrame(raf)
@@ -416,8 +398,6 @@ const SharePanel = ({ deal, onClose, titleId, phone }: { deal: Deal; onClose: ()
   const hasFaab = deal.faab.some((x) => x.dollars > 0)
   const hidden = blocks.filter((b) => !b.available)
   const shown = blocks.filter((b) => b.available)
-  const fmtLabel = FORMATS[format]
-  const fitScale = box ? Math.min(box.w / fmtLabel.w, box.h / fmtLabel.h) : 0
 
   const sizePicker = (
     <div className="flex items-center justify-between gap-3">
@@ -429,7 +409,7 @@ const SharePanel = ({ deal, onClose, titleId, phone }: { deal: Deal; onClose: ()
         onChange={setFormat}
         options={(Object.keys(FORMATS) as CardFormat[]).map((f) => ({ key: f, label: FORMATS[f].label, title: FORMATS[f].hint }))}
       />
-      <span className="min-w-0 truncate font-mono text-10.5 text-ff-muted">{fmtLabel.hint}</span>
+      <span className="min-w-0 truncate font-mono text-10.5 text-ff-muted">{size.hint}</span>
     </div>
   )
   // On a phone the preview stays pinned above the choices as they scroll, so every change shows where it lands; on a
@@ -451,7 +431,7 @@ const SharePanel = ({ deal, onClose, titleId, phone }: { deal: Deal; onClose: ()
           role="img"
           aria-label={card ? `Preview: ${tradeText(card).title}. ${tradeText(card).description}` : 'Preview'}
           className={cx('relative block border border-ff-line2 bg-ff-panel shadow-[0_10px_30px_-14px_rgb(0_0_0/0.5)]', (!drawn || !box) && 'invisible')}
-          style={{ width: Math.floor(fmtLabel.w * fitScale), height: Math.floor(fmtLabel.h * fitScale) }}
+          style={{ width: shownW, height: Math.floor(size.h * fitScale) }}
         />
         {!card && <span className="absolute inset-0 flex items-center justify-center text-12.5 text-ff-muted">Add players to see the card</span>}
       </div>
@@ -532,7 +512,7 @@ const SharePanel = ({ deal, onClose, titleId, phone }: { deal: Deal; onClose: ()
                       : b.key === 'need'
                         ? v?.label
                         : b.key === 'weeks' && weeksLeft && blockOn(b, include)
-                          ? `Doesn’t fit the ${fmtLabel.label} card with everything else.${format !== 'story' ? ' Try Tall.' : ''}`
+                          ? `Doesn’t fit the ${size.label} card with everything else.${format !== 'story' ? ' Try Tall.' : ''}`
                           : undefined
                   : `Hidden: ${b.reason}`
               }
@@ -578,7 +558,7 @@ const SharePanel = ({ deal, onClose, titleId, phone }: { deal: Deal; onClose: ()
           />
           {noteCut && note && (
             <p id={`${titleId}-note-cut`} className="mt-1 font-mono text-10.5 leading-snug text-ff-muted">
-              Too long for the {fmtLabel.label} card, so it’s cut short there.{worker ? ' It’s whole on the link.' : ''}
+              Too long for the {size.label} card, so it’s cut short there.{worker ? ' It’s whole on the link.' : ''}
             </p>
           )}
         </div>
