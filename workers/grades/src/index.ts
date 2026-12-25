@@ -15,6 +15,7 @@ import { handlePost as handleShare, serve as serveShare, type ShareKV } from './
 import { handleTradePost, serveTrade } from './trade'
 import { ACCEPT_VERSION, cleanGrade, clientKey, clientOf, contribute, LIMITS, priorFor, type Contribution, type StoredGrade, type Sum } from './aggregate'
 import { handleChat, handleStatus, type AiBinding, type AsgmEnv } from './assistant'
+import { handleFeedback, type FeedbackEnv } from './feedback'
 import type { MeterNamespace } from './meter'
 import { REPORT, reportLogOf, reportNet, sameSecret, validReport, type ReportNamespace } from './report'
 
@@ -23,7 +24,7 @@ import { REPORT, reportLogOf, reportNet, sameSecret, validReport, type ReportNam
 export { AsgmMeter } from './meter'
 export { ReportLog } from './report'
 
-export interface Env {
+export interface Env extends FeedbackEnv {
   GRADES: ShareKV
   /** The assistant's allowances, one SQLite-backed Durable Object (src/meter.ts). */
   ASGM_METER?: MeterNamespace
@@ -218,6 +219,7 @@ export default {
         return await handleStatus(url, env as unknown as AsgmEnv, origin, ip)
       }
       if (url.pathname === '/report' && req.method === 'POST') return await report(req, env, origin, ip)
+      if (url.pathname === '/feedback' && req.method === 'POST') return await handleFeedback(req, env, origin, ip)
       if (url.pathname === '/share' && req.method === 'POST') return await handleShare(req, env, origin, ip)
       if (url.pathname === '/trade' && req.method === 'POST') return await handleTradePost(req, env, origin, ip)
       if (url.pathname === '/grades' && req.method === 'POST') {

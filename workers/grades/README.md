@@ -4,7 +4,8 @@ A tiny Cloudflare Worker with two jobs for the fantasy app: it lets everyone's "
 grades inform the trade odds for every user, and it holds the link previews for shared Power Ranks
 and shared trades (`POST /trade`, then `/t/<id>`: a page with the trade card and an "Open in CeeEmCee"
 button, and `/t/<id>.png`; only what the card shows is stored). It also relays the Assistant GM's
-model calls on free tiers (see "Assistant GM" below), and keeps the app's client error reports ("Error reports"). The
+model calls on free tiers (see "Assistant GM" below), and keeps the app's client error reports ("Error reports"), and emails on
+the feedback sent from Settings ("Feedback"). The
 site stays static; without this worker (or without `FF_GRADES_URL`) the app behaves exactly as before,
 with grades kept in the browser and shared rankings falling back to a plain link.
 
@@ -127,6 +128,22 @@ rate limiting rule on the worker's route in the dashboard.
   npx wrangler secret put REPORT_KEY
   ```
   and read them with `curl -H "authorization: Bearer <key>" "https://<worker>/report?limit=50"`.
+
+### Feedback
+
+- `POST /feedback` with `{ name, message }` (JSON in a `text/plain` body; `name` may be empty, 80 characters; `message`
+  2,000) emails it through Cloudflare (the `EMAIL` binding) and stores nothing. Answers 204, 400 or 413 with the reason, 429
+  past 3 a minute or 20 an hour per IP, 502 when Cloudflare refuses it
+  (the worker's log has the code), and 503 until `FEEDBACK_TO` is set.
+
+Setup, once:
+
+1. In the Cloudflare dashboard, enable Email Routing for `sujeff.com` (Compute > Email Service > Email Routing). The
+   domain has to use Cloudflare's DNS. This replaces the domain's MX records, so mail already received at that domain
+   elsewhere would stop.
+2. Under Destination Addresses there, add the address that should receive feedback and open the link Cloudflare emails it.
+3. In the GitHub repo, Settings > Secrets and variables > Actions > Secrets, add `FEEDBACK_TO` with that address.
+4. Run the deploy workflow (Actions > Deploy shared-link worker > Run workflow), or push a change to the worker.
 
 ## Free-tier limits
 

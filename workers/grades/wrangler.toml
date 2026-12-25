@@ -29,3 +29,8 @@ class_name = "ReportLog"
 [[migrations]]
 tag = "report-v1"
 new_sqlite_classes = ["ReportLog"]
+
+# Settings' feedback, emailed to the FEEDBACK_TO secret (src/feedback.ts). Unrestricted here, so the address stays out of
+# this public file; Cloudflare delivers only to addresses verified in the account.
+[[send_email]]
+name = "EMAIL"

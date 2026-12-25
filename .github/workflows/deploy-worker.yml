@@ -21,6 +21,8 @@ jobs:
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       # Optional: the Assistant GM's Groq key. Without it the assistant runs on Workers AI alone.
       GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+      # The address Settings' feedback is emailed to. Without it the form can't send.
+      FEEDBACK_TO: ${{ secrets.FEEDBACK_TO }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -58,3 +60,7 @@ jobs:
       - name: Set the Groq key
         if: steps.token.outputs.present == 'true' && env.GROQ_API_KEY != ''
         run: printf '%s' "$GROQ_API_KEY" | npx wrangler secret put GROQ_API_KEY
+
+      - name: Set the feedback address
+        if: steps.token.outputs.present == 'true' && env.FEEDBACK_TO != ''
+        run: printf '%s' "$FEEDBACK_TO" | npx wrangler secret put FEEDBACK_TO
