@@ -5,6 +5,7 @@ import { OddsBar, decidedBy, useMatchups, winText, type MatchupRead } from '@/sh
 import TeamName from '@/shared/ui/TeamName'
 import { Badge, Empty, Panel, Pts, RowCover, Segmented, cx, Footnote } from '@/shared/ds'
 import { CLOSE } from '@/shared/lib/labels'
+import { lastName } from '@/shared/lib/names'
 
 type View = 'list' | 'grid'
 
@@ -134,7 +135,7 @@ const MatchupsView = () => {
     }
   }
   const me = analysis.myRosterId
-  const surname = (id: string) => data.players[id]?.name.split(' ').slice(-1)[0] ?? id
+  const surname = (id: string) => (data.players[id] ? lastName(data.players[id].name) : id)
 
   if (!live || !slate.matchups.length) return <Empty title="No matchups this week">They appear once {providerName(data.provider)} sets the week&apos;s pairings.</Empty>
 

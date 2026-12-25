@@ -1091,7 +1091,7 @@ const Gameday = () => {
   const games = Object.fromEntries(slate.games.map((g) => [g.key, g]))
   const top = mine.games.slice(0, 5)
   const maxSwing = Math.max(0.05, top[0]?.swing ?? 0)
-  const last = (id: string) => data.players[id]?.name.split(' ').slice(-1)[0] ?? id
+  const last = (id: string) => (data.players[id] ? lastName(data.players[id].name) : id)
   const gap = mine.stakes ? mine.stakes.win.playoffs - mine.stakes.loss.playoffs : null
   return (
     <div>

@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import { objectOf, pronouns } from '@/shared/lib/pronoun'
+import { lastName } from '@/shared/lib/names'
 import PlayoffOddsLink from '@/shared/ui/PlayoffOddsLink'
 import type { Analysis } from '@/engine/analysis'
 import type { SlateGame, SlatePlayer } from '@/engine/slate'
@@ -193,6 +194,7 @@ const SlateView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysis:
   const picked: Sub = SUBS.includes(sub as Sub) ? (sub as Sub) : 'week'
   const tab: Sub = picked === 'lineups' && !stacked ? 'week' : picked
   const players = data.players
+  const surname = (id: string) => (players[id] ? lastName(players[id].name) : id)
   const me = analysis.myRosterId
   const { slate, live, week, proj, totals, read, now } = useMatchups()
   // Games as full cards or as a grid of tiles that open a sheet; remembered in this browser.
@@ -376,7 +378,7 @@ const SlateView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysis:
             {doubtful
               .map((id) => {
                 const f = fallback(id)
-                const last = players[id]?.name.split(' ').slice(-1)[0]
+                const last = surname(id)
                 return f ? `If ${last} sits, ${players[f]?.name} (${fmt(proj[f])}) is next up` : `${last} has no backup on your bench`
               })
               .join('; ')}
@@ -527,12 +529,12 @@ const SlateView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysis:
               <span className="col-span-2 flex flex-wrap gap-x-3 gap-y-0.5 text-11.5">
                 {g.mine.length > 0 && (
                   <span className="text-ff-text2">
-                    <span className="text-ff-accent">yours</span> {g.mine.map((id) => players[id]?.name.split(' ').slice(-1)[0]).join(', ')}
+                    <span className="text-ff-accent">yours</span> {g.mine.map(surname).join(', ')}
                   </span>
                 )}
                 {g.theirs.length > 0 && (
                   <span className="text-ff-text2">
-                    <span className="text-ff-neg">theirs</span> {g.theirs.map((id) => players[id]?.name.split(' ').slice(-1)[0]).join(', ')}
+                    <span className="text-ff-neg">theirs</span> {g.theirs.map(surname).join(', ')}
                   </span>
                 )}
               </span>

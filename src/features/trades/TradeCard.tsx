@@ -239,7 +239,7 @@ const GradeBar = ({ idea, base, nm, posOf }: { idea: TradeIdea; base: AcceptRead
     rec && grades.set(idea, { grade: rec.grade, x: rec.x, m: rec.m, capped: rec.capped, ask: rec.ask, v: rec.v, ...(rec.why === why && rec.player === player ? {} : { why, player }) })
   const givePos = [...new Set(idea.give.map(posOf).filter(Boolean))].join('/')
   const reasons: { why: GradeWhy; player?: string; label: string }[] = [
-    ...idea.get.map((id) => ({ why: 'untouchable' as const, player: id, label: `won't move ${nm(id).split(' ').slice(-1)[0]}` })),
+    ...idea.get.map((id) => ({ why: 'untouchable' as const, player: id, label: `won't move ${lastName(nm(id))}` })),
     { why: 'lopsided', label: WHY_LABEL.lopsided },
     { why: 'fit', label: `doesn't need ${givePos || 'it'}` },
     { why: 'dormant', label: WHY_LABEL.dormant },
