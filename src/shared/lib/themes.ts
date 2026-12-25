@@ -1,13 +1,7 @@
-// Colour themes. Each sets the app's tokens (styles/fantasy.css) as "r g b"
-// triplets on the root element, so every `bg-ff-*` and `rgb(var(--ff-*))` follows.
+// Colour themes. Each sets the app's tokens (styles/fantasy.css) as "r g b" triplets on the root element.
 //
-// Two families. The Tailwind neutrals (zinc, slate) come in a light and a dark
-// mode and follow the system unless you pick one; their steps are mapped the
-// same way in each, so only the cast of the grey changes. The editor and
-// terminal themes are the popular ones, most in a fixed mode (Catppuccin and
-// Gruvbox carry both of theirs), with text and muted inks nudged where the
-// original falls under WCAG contrast for body text (Rosé Pine's "muted" is
-// decorative in the editor, a label here).
+// The Tailwind neutrals (zinc, slate) come in a light and a dark mode; the editor and terminal themes are mostly fixed
+// (Catppuccin and Gruvbox carry both), with text and muted inks nudged where the original falls under WCAG contrast.
 
 export type Mode = 'light' | 'dark'
 export type Scheme = 'system' | Mode

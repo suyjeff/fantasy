@@ -1,11 +1,6 @@
 import { BulbIcon, cx } from '@/shared/ds'
 
-/**
- * What an insight points at. An insight note says what is worth doing; this goes beside the name or value it is
- * about (a player, a deal, a team) so nobody has to hunt for it. It is the note's own bulb in the same hue, small and
- * inline like the No. 1 mark on a team name, and never louder than the name it sits by. A short `label` can say why
- * when the item alone does not. Mark only what the note names; a note about nothing on screen gets no mark.
- */
+/** The insight note's bulb, small, beside the name or value the note is about. Mark only what a note names. */
 export const InsightMark = ({ label, title, className }: { label?: string; title?: string; className?: string }) => (
   <span
     title={title ?? 'The insight on this page is about this'}

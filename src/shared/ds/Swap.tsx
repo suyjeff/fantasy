@@ -2,10 +2,8 @@ import { type ReactNode, useRef } from 'react'
 import { byKeyboard, motionMs, motionToken, reducedMotion, useIsoLayoutEffect } from './hooks'
 
 /**
- * Content that changes with a picker: the new content fades in over a quick beat, so a switch never flashes. The box
- * takes its new height at once: a picker is flipped back and forth far too often for the page to ease around after
- * it, and easing a height lays the page out on every frame. From the keyboard (arrows along the picker) and under
- * reduced motion it swaps with no fade at all.
+ * Content that changes with a picker fades in over a quick beat. The box takes its new height at once: easing a height
+ * lays the page out on every frame. From the keyboard and under reduced motion there is no fade.
  */
 export const Swap = ({ k, children }: { k: string; children: ReactNode }) => {
   const inner = useRef<HTMLDivElement>(null)

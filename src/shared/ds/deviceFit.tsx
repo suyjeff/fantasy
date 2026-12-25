@@ -1,12 +1,11 @@
 import React, { useLayoutEffect, useState, useSyncExternalStore } from 'react'
 
 /*
- * The outline of a sheet that fits the phone it is on: inset from the screen's sides and foot, its top corners the
- * curve of a native iOS sheet, and its bottom corners, where the sheet's foot sits just above the screen's own, the
- * display's corner curve offset inward by that inset, so the gap between the two stays even all the way round.
+ * The outline of a sheet that fits the phone it is on: inset from the screen's sides and foot, with top corners like a
+ * native iOS sheet's and bottom corners that are the display's own curve offset inward by the inset, so the gap stays
+ * even all the way round.
  *
- * The geometry (the fitted sheet corner, the inward offset of a display corner, the per-model corner profiles and the
- * model lookup) is from rounded-drawer 0.1.0 (drawer-geometry.ts) and iphone-geometry 0.1.0 (iphone-corners.ts,
+ * The geometry is from rounded-drawer 0.1.0 (drawer-geometry.ts) and iphone-geometry 0.1.0 (iphone-corners.ts,
  * screen-corner-profiles.ts), by SkyWT, https://github.com/Skywt2003/rounded-drawer, used under the MIT License:
  *
  *   MIT License
@@ -31,15 +30,12 @@ import React, { useLayoutEffect, useState, useSyncExternalStore } from 'react'
  *   OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
  *   SOFTWARE.
  *
- * Where the screen is in a Safari tab (further down: the measured document origin per model, the toolbar's layout
- * inferred from the viewport bounds, and when a sheet may run under the toolbar) is ported from the same packages:
- * iphone-geometry 0.1.0 (detection.ts, safari-layout.ts) and rounded-drawer 0.1.0 (provider.tsx,
- * screen-alignment.ts, and the footer rule in style.css), under the same MIT License, Copyright (c) 2026 SkyWT. The
- * iPhone Duo's layouts are left out.
+ * Where the screen is in a Safari tab (further down) is ported from the same packages: iphone-geometry 0.1.0
+ * (detection.ts, safari-layout.ts) and rounded-drawer 0.1.0 (provider.tsx, screen-alignment.ts, and the footer rule in
+ * style.css), under the same MIT License, Copyright (c) 2026 SkyWT. The iPhone Duo's layouts are left out.
  *
- * Kept here rather than taken as the package: the package is a Base UI drawer animated by Motion (about 66 KB
- * gzipped), which would replace the app's own sheet (a native-scroll swipe, focus, Escape, scroll lock, stacking).
- * Only its shape and its reading of the screen are needed, which is these few functions.
+ * Kept here rather than taken as the package, which is a whole drawer with its own animation library (about 66 KB
+ * gzipped).
  */
 
 type Pt = readonly [number, number]
@@ -137,11 +133,9 @@ export const fitPath = (w: number, h: number, foot: Shape) => {
 }
 
 /**
- * The lower corners' shape for a surface whose foot sits `inset` above the bottom of its layer. Only when that is the
- * bottom of the screen does the display's own corner apply: an iPhone in portrait run from the home screen, where the
- * page has the whole display, or a Safari tab whose sheets run under the toolbar to the screen's foot (`fit.aligned`,
- * below). Anywhere else the toolbar or the screen's edge is elsewhere, and the foot takes the sheet's fitted corner
- * instead, as rounded-drawer does.
+ * The lower corners' shape for a surface whose foot sits `inset` above the bottom of its layer. The display's own corner
+ * applies only when that bottom is the screen's: an iPhone in portrait run from the home screen, or a Safari tab whose
+ * sheets run under the toolbar (`fit.aligned`, below). Anywhere else the foot takes the sheet's fitted corner.
  */
 export const footShape = (inset: number, atScreenFoot: boolean, fit: ScreenFit | null = null): Shape => {
   if (!atScreenFoot || typeof window === 'undefined') return SHEET
@@ -201,14 +195,10 @@ export const FitEdge = ({ d }: { d: string }) =>
 /*
  * ---------- Where the screen is, in a Safari tab ----------
  * iOS 26 Safari draws the page under a translucent toolbar, down to the screen's foot, but no viewport unit reaches
- * there: even 100lvh stops above it. What does reach it is the document itself. With the document unscrolled, its
- * origin sits a measured distance below the top of the physical screen (per model and toolbar layout), so a layer
- * at the document's origin, as tall as the screen less that distance, ends at the screen's foot. A sheet there can
- * sit its inset above the foot with the display's own corners, as a native sheet does, while its controls stay
- * above the toolbar's top edge (the visual viewport's foot). Sheets only use it where every number is known: an
- * iPhone in portrait, Safari 26 or later, at 1x zoom and not from the home screen, in one of the three toolbar
- * layouts. Everywhere else they keep to the viewport. Ported from iphone-geometry and rounded-drawer (see the notice at
- * the top of this file).
+ * there: even 100lvh stops above it. The document does. Unscrolled, its origin sits a measured distance below the top
+ * of the physical screen (per model and toolbar layout), so a layer at that origin, as tall as the screen less that
+ * distance, ends at the screen's foot. A sheet there keeps its controls above the toolbar's top edge (the visual
+ * viewport's foot). Used only where every number is known; everywhere else sheets keep to the viewport.
  *
  * The origin and the layout come from the viewport bounds, by geometry that holds on every iPhone measured (the
  * simulators on iOS 26.5: iphone-geometry's safari-screen-offsets.csv, kept in the tests): in Compact and Bottom the

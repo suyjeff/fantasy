@@ -238,10 +238,8 @@ export type DuelVariant = 'full' | 'sheet' | 'dense'
 export type SlotSource = Pick<MatchupRead, 'rows'> & Partial<Pick<MatchupRead, 'now' | 'gameOf'>>
 
 /**
- * Every slot against its opposite, QB against QB: each starter with his game (opponent and day, then the score as
- * it stands or his projection), the two scores meeting at the centre over a bar that grows toward the side ahead in
- * that slot. A starter in a live game is lit; box lines show wide, and fold away on a phone, where a name wraps to
- * a second line rather than cut short. A tap on his name opens him; a tap elsewhere in his cell does too, or hands him
+ * Every slot against its opposite: each starter with his game and score (or projection), over a bar that grows toward the
+ * side ahead. Box lines show wide only. A tap on his name opens him; a tap elsewhere in his cell does too, or hands him
  * to `onPlayer` (a dashboard channel) when given.
  */
 export const SlotTable = ({ m, variant = 'full', empty, onPlayer }: { m: SlotSource; variant?: DuelVariant; empty?: (i: number, side: 'a' | 'b') => React.ReactNode; onPlayer?: (id: string) => void }) => {

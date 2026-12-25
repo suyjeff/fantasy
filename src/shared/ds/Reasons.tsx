@@ -20,11 +20,8 @@ export const REASON_MARK: Record<NonNullable<Reason['tone']>, { glyph: string; s
 }
 
 /**
- * The case for something, one line per reason, each led by a square in its tone: green helps,
- * red hurts, amber is a caution. Sits in a table's expanded row or anywhere a justification goes.
- * It has no fill of its own: it takes its surface from where it sits, and hairlines between the lines
- * start at the mark, so they never reach past the text they divide. Inside a table, `--ff-reason-pl`
- * (set by the open band) lines the mark up under the name's portrait and the words under his name.
+ * The case for something, one line per reason: green helps, red hurts, amber is a caution. Inside a table,
+ * `--ff-reason-pl` (set by the open band) lines the marks up under the name's portrait.
  */
 export const Reasons = ({ items, columns = 2 }: { items: Reason[]; columns?: 1 | 2 }) => {
   // Two columns only when there are enough lines to need them; a short list reads down one edge.

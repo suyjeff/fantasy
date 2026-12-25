@@ -75,21 +75,12 @@ const nodeText = (n: ReactNode): string => {
 }
 
 /**
- * Page title row plus the page's tabs. Sticks under the mobile top bar.
+ * Page title row plus the page's tabs. Sticks under the mobile top bar. On desktop the row is the height of the
+ * sidebar's wordmark row, so the two read as one header line.
  *
- * On desktop the title row is the same 44px as the sidebar's wordmark row and
- * shares its bottom rule, so the two read as one header line across the
- * screen.
- *
- * On phones the tab strip is always the first thing under the top bar. The top
- * bar already names the section, so nothing else sits above the tabs:
- * - `mobileTitle` puts the page's own name (and `meta`) in the top bar instead;
- * - otherwise `meta` and `actions` sit in one slim row just below the tabs,
- *   which scrolls away with the page. With no tabs that row is the pinned one.
- * A page whose only action is a link elsewhere should put it in its content.
- *
- * Whichever strip pins lowest (the tabs, else the title row, or on phones the action row) is solid, and lifts onto
- * the panel with a hairline and a soft drop once the page scrolls under it (`useStuck`, `.ff-stickhead.is-stuck`).
+ * On phones the tab strip is the first thing under the top bar, which already names the section. `mobileTitle` puts the
+ * page's own name (and `meta`) in the bar instead; otherwise `meta` and `actions` sit in a slim row below the tabs.
+ * Whichever strip pins lowest lifts with a hairline once the page scrolls under it (`useStuck`).
  */
 export const PageHeader = ({
   title,

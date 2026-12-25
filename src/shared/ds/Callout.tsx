@@ -3,11 +3,8 @@ import { BulbIcon, InfoIcon } from './icons'
 import { cx } from './cx'
 
 /**
- * Two kinds of note, set apart from the data around them: an insight says what is worth doing, an instruction says
- * how to work the screen. The hue (the fourth series colour for insights, the theme's accent for instructions) goes
- * only on the frame, the tint and the icon; the words stay in the normal inks so they keep full contrast on the tint.
- * An insight is the quieter of the two: a hairline frame and a barely-there tint, so it sits calmly beside the
- * instructions rather than shouting over them.
+ * Two kinds of note: an insight says what is worth doing, an instruction how to work the screen. The hue goes only on the
+ * frame, the tint and the icon; the words stay in the normal inks so they keep full contrast on the tint.
  */
 const KIND = {
   insight: {

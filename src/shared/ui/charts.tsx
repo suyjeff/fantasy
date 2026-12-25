@@ -246,12 +246,8 @@ const Key = ({ mark, children }: { mark: string; children: React.ReactNode }) =>
 const valueLabel = 'fill-ff-text font-mono text-10 [paint-order:stroke] stroke-ff-panel [stroke-width:3px]'
 
 /**
- * Results against expectations, week by week. Each played week is a column of
- * what was scored from the zero line, with a tick across it at what was
- * projected: a tick above the column is a miss, below it a beat. Weeks still to
- * come have no result, only a dashed outline up to the projection. A dashed
- * line marks the average of the weeks played, and the best and latest weeks
- * carry their number. One axis, points per week.
+ * Results against expectations, week by week: a column for what was scored, with a tick across it at what was projected.
+ * Weeks still to come are a dashed outline up to the projection, and a dashed line marks the average of those played.
  */
 export const ProjectionChart = ({
   weeks,
@@ -358,10 +354,8 @@ export const ProjectionChart = ({
 }
 
 /**
- * A team's recent scoring against its opponents. Two thin columns a week, the
- * team's own and the opponent's, from the zero line; a lettered cell under each
- * week says who won, so the result never rests on colour. A dashed line marks
- * the team's season average.
+ * A team's recent scoring against its opponents, two columns a week over a lettered cell for who won, so the result never
+ * rests on colour. A dashed line marks the team's season average.
  */
 export const ResultsChart = ({
   rows,

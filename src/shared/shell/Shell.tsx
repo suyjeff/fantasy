@@ -93,10 +93,7 @@ const SidebarToggle = ({ open, onClick }: { open: boolean; onClick: () => void }
   </IconButton>
 )
 
-/**
- * The tab's title for every fantasy screen. The rest of the document's head (viewport, icons, link previews, the
- * default theme colours) is static, in index.html.
- */
+/** The tab's title for every fantasy screen. The rest of the document's head is static, in index.html. */
 export const useTitle = (title: string) => {
   useEffect(() => {
     document.title = title
@@ -137,7 +134,6 @@ const SidebarBody = ({
           </span>
         )}
         {onClose && (
-          // A cross, not "ESC": the drawer opens on phones, which have no Escape key. The key is in the tooltip.
           <IconButton size="lg" onClick={onClose} label="Close menu" title="Close (Esc)" className="-me-1 md:me-0">
             <CloseIcon size={14} />
           </IconButton>
@@ -358,8 +354,7 @@ const Shell = (props: ShellProps) => {
       release: (v) => drawerSheet.current?.release(v),
     }, flung)
   }, [phone])
-  // The drawer mounts a frame into the drag: it takes up wherever the finger has got to by then (or is let go at once,
-  // after a quick flick).
+  // The drawer mounts a frame into the drag, so it takes up wherever the finger has got to by then.
   useLayoutEffect(() => {
     if (!drawer || !held) return
     const h = pullHandoff(pull.current, flung.current)
@@ -400,7 +395,6 @@ const Shell = (props: ShellProps) => {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey || typing(e)) return
-      // A sheet over the page owns the keyboard.
       if (document.querySelector('[role="dialog"][aria-modal="true"]')) return
       // 1–9 open the first nine sections and 0 the tenth, like the number row reads.
       const n = e.key === '0' ? 10 : Number(e.key)
@@ -419,8 +413,8 @@ const Shell = (props: ShellProps) => {
     return () => window.removeEventListener('keydown', onKey)
   }, [onNavigate, onRefresh, onSidebar, sidebarOpen, phone, drawer, props.onSettings]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  // The tour: which step it is on. A sidebar click while it runs moves the tour there instead of the page.
-  // Back to the start as it ends, so a replay opens on step one rather than flashing the step it ended on.
+  // A sidebar click while the tour runs moves the tour instead of the page. It goes back to the start as it ends, so a
+  // replay never flashes the step it ended on.
   const [tourStep, setTourStep] = useState(0)
   const endTour = () => {
     setTourStep(0)
@@ -437,10 +431,8 @@ const Shell = (props: ShellProps) => {
     onNavigate(s)
     scrollPage(0)
   }
-  // Folding the sidebar moves the page at once (padding, so it lays out once, not every frame), then slides the
-  // page from where it was to where it now is, on the sidebar's own curve and timing (a panel on the drawer curve),
-  // so the two travel together. A fold asked for mid-way turns the page around from where it is drawn, as the
-  // sidebar's own transition does. From the keyboard ([) all of it happens at once.
+  // Folding the sidebar moves the page at once (padding, so it lays out once, not every frame), then slides it from
+  // where it was on the sidebar's own curve and timing. From the keyboard ([) all of it happens at once.
   const shell = useRef<HTMLDivElement>(null)
   const page = useRef<HTMLDivElement>(null)
   const wasOpen = useRef(sidebarOpen)
@@ -478,7 +470,6 @@ const Shell = (props: ShellProps) => {
   return (
     // Page headers read data-sidebar to leave room for the show-sidebar button when the sidebar is folded.
     <div ref={shell} className="ff min-h-dvh bg-ff-bg text-ff-text" data-sidebar={sidebarOpen ? 'open' : 'closed'}>
-      {/* Desktop sidebar. Folded, it slides off to the left and leaves the tab order. */}
       <aside
         inert={!sidebarOpen}
         className={cx(
@@ -502,7 +493,6 @@ const Shell = (props: ShellProps) => {
         {loading ? 'Syncing' : ''}
       </div>
 
-      {/* Phone top bar */}
       {/* Shown only while a sheet holds the page under Safari's toolbar (scrollLock): Safari tints the status bar from it. */}
       <div aria-hidden className="ff-sbtint md:hidden" />
       {/* Pan-y: a sideways drag on it is the drawer's (pullDrawer), never the page's. Its words are the bar's, not text

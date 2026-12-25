@@ -11,11 +11,10 @@ const PULL_SLOP = 10
 const PULL_OPEN = 40
 
 /**
- * The phone drawer's swipe to open: a rightward drag that starts on the top bar (not within PULL_EDGE of the screen's
- * left edge) and runs more across than down. The drawer mounts held just off screen and follows the finger (`track`,
- * the px dragged), then springs open or away on release at the finger's speed (`release`, px/s), as its own swipe
- * does. A drag read as down or left, or a second finger, is left to the browser; a tap is left to the buttons. Under
- * reduced motion it just opens, once the drag passes PULL_OPEN. Returns the cleanup.
+ * The phone drawer's swipe to open: a rightward drag that starts on the top bar, past PULL_EDGE, and runs more across
+ * than down. The drawer follows the finger (`track`, px dragged), then springs open or away at its speed (`release`,
+ * px/s). Any other drag, or a second finger, is left to the browser. Under reduced motion it just opens, once the drag
+ * passes PULL_OPEN. Returns the cleanup.
  */
 export const pullDrawer = (
   el: HTMLElement,

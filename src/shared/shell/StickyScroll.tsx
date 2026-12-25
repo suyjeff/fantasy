@@ -35,12 +35,9 @@ const scrollDriven = () => typeof CSS !== 'undefined' && !!CSS.supports?.('anima
 
 /**
  * The box for a table that scrolls sideways under a sticky first column. Mark the first column's head and cells
- * `ff-stick` (with their sticky classes) and wrap what each holds in `ff-stick-name`; mark each data column's head
- * `data-col="<key>"`. As the table scrolls, the first column gives up width one pixel per pixel scrolled (down to
- * STICK_MIN of contents, the names cut to an ellipsis), so more of the data shows, and takes it back at the start.
- * The column is clipped, never resized, so the table's layout and scroll range hold still. Where the browser can,
- * the scroll drives it in CSS; elsewhere one passive listener writes a CSS variable once a frame. No re-render either
- * way. The full names stay a tap away: every such row opens its team.
+ * `ff-stick`, wrap what each holds in `ff-stick-name`, and mark each data column's head `data-col="<key>"`. As the table
+ * scrolls, the first column narrows a pixel per pixel, down to STICK_MIN of contents. It is clipped, never resized, so
+ * the layout and scroll range hold still. The scroll drives it in CSS where the browser can, else through one listener.
  */
 export const StickyScroll = ({
   children,
