@@ -25,7 +25,6 @@ const team = (o: Partial<TeamBehavior> = {}): TeamBehavior => ({
   tradesLast: 0,
   partners: {},
   bought: {},
-  sold: {},
   engagement: 0.5,
   lastWeek: 10,
   dormant: false,
@@ -106,7 +105,7 @@ describe('the read, term by term', () => {
     const need = at(6, 6, { theirGain: 1.5 }, league({ engagement: 0.8, trades: 2 }))
     expect(need.index).toBeGreaterThanOrEqual(55)
     expect(need.index).toBeLessThanOrEqual(75)
-    expect(['likely', 'very likely']).toContain(need.band)
+    expect(['likely', 'very likely']).toContain(bandOf(need.index))
   })
 
   it('never reads a bigger ask likelier: down through fair, a clear overpay and its cap, and up as they win more', () => {

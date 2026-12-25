@@ -190,7 +190,6 @@ export const boomOdds = (proj: number, sd: number, threshold: number) => (proj >
 
 export type StreamRow = {
   id: string
-  week: number
   proj: number
   opp: string | null
   home: boolean | null
@@ -253,11 +252,10 @@ export const streamRows = (input: {
     const opp = schedule?.opp[pl.team]?.[week] ?? null
     const line = statLines?.[id] ?? {}
     const stats: Record<string, number> = {}
-    for (const k of ['pass_yd', 'pass_td', 'rush_yd', 'rush_att', 'rec_tgt', 'rec', 'pass_int', 'fga', 'xpa', 'sack', 'int', 'fum_rec', 'pts_allow'])
+    for (const k of ['rush_yd', 'rush_att', 'rec_tgt', 'fga', 'sack', 'int', 'fum_rec'])
       if (typeof line[k] === 'number') stats[k] = line[k]
     rows.push({
       id,
-      week,
       proj,
       opp,
       home: schedule?.home?.[pl.team]?.[week] ?? null,
@@ -362,7 +360,7 @@ export type PlanStream = {
 }
 export type PlanStash = { id: string; pos: string; value: number; trend: number }
 /** `risk`: the starter he backs up may miss this week (questionable or worse). */
-export type PlanHandcuff = { id: string; starter: string; value: number; risk?: boolean }
+export type PlanHandcuff = { id: string; starter: string; risk?: boolean }
 export type WaiverPlan = { upgrades: PlanUpgrade[]; streams: PlanStream[]; stashes: PlanStash[]; handcuffs: PlanHandcuff[] }
 
 export const planWaivers = (input: {
@@ -463,7 +461,7 @@ export const planWaivers = (input: {
       .sort((a, b) => (a.depth ?? 99) - (b.depth ?? 99) || (perWeek[b.id] ?? 0) - (perWeek[a.id] ?? 0))[0]
     if (!backup) continue
     used.add(backup.id)
-    handcuffs.push({ id: backup.id, starter: s, value: value[backup.id] ?? 0, ...(playoff ? { risk: (playoff.play[s] ?? 1) < 0.85 } : {}) })
+    handcuffs.push({ id: backup.id, starter: s, ...(playoff ? { risk: (playoff.play[s] ?? 1) < 0.85 } : {}) })
   }
   // In the playoffs a starter who may sit is the one to insure first; the limit cuts after that.
   if (playoff) handcuffs.sort((a, b) => Number(!!b.risk) - Number(!!a.risk))

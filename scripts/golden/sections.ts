@@ -1,5 +1,5 @@
 // Everything the app computes from a league, by section, called the way the pages call it.
-import { acceptRead } from '@/engine/behavior'
+import { acceptRead, bandOf } from '@/engine/behavior'
 import { projectBracket } from '@/engine/bracket'
 import { build, pack, unpack } from '@/engine/engine'
 import { suggestBid } from '@/engine/faab'
@@ -87,8 +87,8 @@ export const sections = (loaded: LeagueData, live: Adjustments, now: number): Re
     const ideas = data.horizon.length ? scoreTrades({ ...base, partner, deals }) : []
     return ideas.map((idea, i) => {
       const x = i % 5 === 4 && faab ? { ...idea, faab: 5 + (i % 40) } : idea
-      const { index, band, tier, logit, faab: sweet, signals, capped, perceivedAsk } = read(x, me)
-      return { deal: `${r}:${x.give}>${x.get}${x.faab ? `$${x.faab}` : ''}`, my: x.myGain, their: x.theirGain, ask: x.valueAsk, index, band, tier, logit, sweet, signals, capped, perceivedAsk }
+      const { index, tier, logit, faab: sweet, signals, capped, perceivedAsk } = read(x, me)
+      return { deal: `${r}:${x.give}>${x.get}${x.faab ? `$${x.faab}` : ''}`, my: x.myGain, their: x.theirGain, ask: x.valueAsk, index, band: bandOf(index), tier, logit, sweet, signals, capped, perceivedAsk }
     })
   })
 

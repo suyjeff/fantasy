@@ -35,29 +35,28 @@ describe('streaks', () => {
   })
 
   it('makes a losing team hungrier, most of all on the bubble, and a winning one complacent', () => {
-    const l1 = teamMood(1, -1, 0.5, 5)
-    const l2 = teamMood(1, -2, 0.5, 5)
-    const l3 = teamMood(1, -3, 0.5, 5)
-    const l6 = teamMood(1, -6, 0.5, 5)
+    const l1 = teamMood(-1, 0.5, 5)
+    const l2 = teamMood(-2, 0.5, 5)
+    const l3 = teamMood(-3, 0.5, 5)
+    const l6 = teamMood(-6, 0.5, 5)
     expect(l1.urgency).toBe(0)
     expect(l1.text).toBeNull()
     expect(l2.urgency).toBeGreaterThan(0)
     expect(l3.urgency).toBeGreaterThan(l2.urgency)
     expect(l6.urgency).toBe(1)
-    expect(l3.bubble).toBe(true)
     expect(l3.text).toBe('lost 3 straight on the bubble, looking to shake things up')
     // Same run, safely in or already out: less to play for.
-    expect(teamMood(1, -3, 0.95, 5).urgency).toBeLessThan(l3.urgency)
-    expect(teamMood(1, -3, 0.01, 5).urgency).toBeLessThan(teamMood(1, -3, 0.95, 5).urgency)
-    expect(teamMood(1, -3, 0.5, 5, 'out').bubble).toBe(false)
+    expect(teamMood(-3, 0.95, 5).urgency).toBeLessThan(l3.urgency)
+    expect(teamMood(-3, 0.01, 5).urgency).toBeLessThan(teamMood(-3, 0.95, 5).urgency)
+    expect(teamMood(-3, 0.5, 5, 'out').text).not.toContain('bubble')
     // Winning runs: two is nothing, three starts it, safe teams most.
-    expect(teamMood(1, 2, 0.9, 5).urgency).toBe(0)
-    const w4safe = teamMood(1, 4, 0.95, 5)
-    expect(w4safe.urgency).toBeLessThan(teamMood(1, 4, 0.5, 5).urgency + 1e-9)
+    expect(teamMood(2, 0.9, 5).urgency).toBe(0)
+    const w4safe = teamMood(4, 0.95, 5)
+    expect(w4safe.urgency).toBeLessThan(teamMood(4, 0.5, 5).urgency + 1e-9)
     expect(w4safe.urgency).toBeGreaterThanOrEqual(-0.6)
     expect(w4safe.text).toBe('won 4 straight, little reason to change')
     // No regular season left, nothing to save.
-    expect(teamMood(1, -5, 0.5, 0).urgency).toBe(0)
+    expect(teamMood(-5, 0.5, 0).urgency).toBe(0)
   })
 
   it('builds every team from its season and the forecast', () => {
@@ -70,7 +69,7 @@ describe('streaks', () => {
 })
 
 describe('buy low, sell high', () => {
-  const base: FormInput = { name: 'Kupp', pos: 'WR', recent: [{ week: 8, actual: 4.2, expected: 14 }], forward: 13.5, sd: 7 }
+  const base: FormInput = { name: 'Kupp', recent: [{ week: 8, actual: 4.2, expected: 14 }], forward: 13.5, sd: 7 }
 
   it('flags a good player well under his projection whose outlook holds', () => {
     const f = classifyForm(base)!
@@ -86,7 +85,7 @@ describe('buy low, sell high', () => {
     // The same miss reads as noise at a noisier position.
     expect(classifyForm({ ...base, sd: 12 })).toBeNull()
     // A 9-point miss on a 25-point quarterback is still 64% of the projection: not a dud.
-    expect(classifyForm({ ...base, pos: 'QB', recent: [{ week: 8, actual: 16, expected: 25 }], forward: 24, sd: 7 })).toBeNull()
+    expect(classifyForm({ ...base, recent: [{ week: 8, actual: 16, expected: 25 }], forward: 24, sd: 7 })).toBeNull()
     // A bench body's quiet week is just a week.
     expect(classifyForm({ ...base, recent: [{ week: 8, actual: 0.5, expected: 5 }], forward: 5 })).toBeNull()
   })

@@ -72,8 +72,8 @@ describe('planWaivers', () => {
   })
   it('handcuffs the backup behind each back you start, never one who is out', () => {
     expect(plan.handcuffs).toEqual([
-      { id: 'cuff', starter: 'myRb', value: 0 },
-      { id: 'cuff3', starter: 'myRb2', value: 0 },
+      { id: 'cuff', starter: 'myRb' },
+      { id: 'cuff3', starter: 'myRb2' },
     ])
   })
   it('stashes value left on the wire that no other group took, nudged by trend', () => {
@@ -99,7 +99,7 @@ describe('planWaivers', () => {
     const playoff = { weeks: [15, 16], weekPtsBy: {}, play: { myRb2: 0.5 } }
     // Room for one handcuff: the one behind the back who may sit, though the other back is listed first.
     const one = planWaivers({ ...base, playoff, limits: { handcuffs: 1 } })
-    expect(one.handcuffs).toEqual([{ id: 'cuff3', starter: 'myRb2', value: 0, risk: true }])
+    expect(one.handcuffs).toEqual([{ id: 'cuff3', starter: 'myRb2', risk: true }])
     // The backup left out is free for the other lists again.
     expect(planWaivers({ ...base, playoff }).handcuffs.map((h) => h.id)).toEqual(['cuff3', 'cuff'])
   })

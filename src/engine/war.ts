@@ -125,10 +125,8 @@ export type PlayerValue = {
   floor: number
   ceiling: number
   riskAdjPpg: number
-  par: number
   parPerGame: number
   war: number
-  warPerGame: number
   /** Recency-weighted WAR per game: what the player is worth right now. */
   recentWarPerGame: number
   weekly: { week: number; pts: number; par: number; war: number }[]
@@ -181,10 +179,8 @@ export const playerValues = (
       floor: quantile(sorted, 0.25),
       ceiling: quantile(sorted, 0.75),
       riskAdjPpg: ppg - config.riskAversion * sd,
-      par,
       parPerGame: par / weekly.length,
       war,
-      warPerGame: war / weekly.length,
       recentWarPerGame: wSum ? wWar / wSum : 0,
       weekly,
     }

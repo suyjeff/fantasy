@@ -20,7 +20,7 @@
 // they are also sent, anonymously, and the league's other grades arrive as a prior: your own grades
 // dominate, and the shared ones count for less as they thin out.
 
-import { ACCEPT_VERSION, bandOf, type AcceptRead } from './behavior'
+import { ACCEPT_VERSION, type AcceptRead } from './behavior'
 import { GRADES, gradedX, RECENTER_V1, residualOf, TARGET, type ManagerTerms } from '../../workers/grades/src/aggregate'
 import { PRICING_VERSION } from './currency'
 import { blendGlobal, blendOffset, shareGrades, SHARED_DORMANT_MIN, type SharedPrior } from '@/data/sharedGrades'
@@ -252,7 +252,6 @@ export const applyLessons = (
     ...read,
     logit: x,
     index,
-    band: bandOf(index),
     reasons: signals.map((s) => s.text),
     signals,
     graded: own ? own.grade : null,

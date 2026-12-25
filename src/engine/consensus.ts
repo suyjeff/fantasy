@@ -27,9 +27,8 @@ export type Consensus = {
   /** Date FantasyPros was scraped. */
   date: string | null
   byId: Record<string, ConsensusEntry>
-  /** Rows the matcher placed, and rows it could not. */
+  /** Rows the matcher placed. */
   matched: number
-  unmatched: number
 }
 
 /** Rows kept from the CSV: what we use and nothing else, so the cache stays small. */
@@ -131,15 +130,11 @@ export const matchConsensus = (rows: ConsensusRow[], players: PlayerMap): Consen
   const byId: Record<string, ConsensusEntry> = {}
   const entry = (id: string) => (byId[id] ??= { rank: null, posRank: null, sd: null, best: null, worst: null, weekRank: null })
   let matched = 0
-  let unmatched = 0
   let date: string | null = null
   for (const r of rows) {
     date ??= r.date || null
     const id = find(r)
-    if (!id) {
-      unmatched++
-      continue
-    }
+    if (!id) continue
     matched++
     const e = entry(id)
     if (r.page === 'redraft-overall') {
@@ -150,7 +145,7 @@ export const matchConsensus = (rows: ConsensusRow[], players: PlayerMap): Consen
     } else if (r.page.startsWith('redraft-')) e.posRank = r.ecr
     else if (r.page.startsWith('weekly-')) e.weekRank = r.ecr
   }
-  return { date, byId, matched, unmatched }
+  return { date, byId, matched }
 }
 
 /** Market values best first: the curve a rank is read against. */

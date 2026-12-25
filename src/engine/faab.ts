@@ -30,9 +30,8 @@ export type Faab = {
   /** Dollars paid per pt/wk of rest-of-season value; `rateN` is 0 when it is the fallback. */
   rate: number
   rateN: number
-  /** Regular-season weeks left, and in all. */
+  /** Regular-season weeks left. */
   weeksLeft: number
-  regularWeeks: number
 }
 
 /** Fewest winning bids this season before they speak for the league. */
@@ -76,11 +75,8 @@ export const faabState = (data: LeagueData, analysis: Analysis): Faab | null => 
   const fallback = budget / 10
   const rate = ratios.length >= 4 ? Math.min(budget / 4, Math.max(budget / 40, quantile(ratios, 0.5))) : fallback
 
-  const start = s.start_week ?? 1
-  const playoffs = s.playoff_week_start ?? 15
-  const regularWeeks = Math.max(1, playoffs - start)
-  const weeksLeft = Math.max(0, playoffs - (data.state.week ?? start))
-  return { budget, minBid: s.waiver_bid_min ?? 0, remaining, bids: [...now, ...last], going, rate, rateN: ratios.length >= 4 ? ratios.length : 0, weeksLeft, regularWeeks }
+  const weeksLeft = Math.max(0, (s.playoff_week_start ?? 15) - (data.state.week ?? s.start_week ?? 1))
+  return { budget, minBid: s.waiver_bid_min ?? 0, remaining, bids: [...now, ...last], going, rate, rateN: ratios.length >= 4 ? ratios.length : 0, weeksLeft }
 }
 
 /** What dollars of FAAB are worth in a trade, in pts/wk to the side receiving them: discounted and capped. */

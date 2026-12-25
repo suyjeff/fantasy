@@ -28,9 +28,8 @@ export type TeamBehavior = {
   tradesLast: number
   /** Trades with each other roster, both seasons. */
   partners: Record<number, number>
-  /** Positions received and sent in trades. */
+  /** Positions received in trades. */
   bought: Record<string, number>
-  sold: Record<string, number>
   /** Rank of `moves` in the league, 0 (least active) to 1 (most). */
   engagement: number
   /** The last week they did anything this season (an add, a drop, a trade, a change to their starters), or null for nothing. */
@@ -95,7 +94,7 @@ export const leagueBehavior = (input: {
 }): LeagueBehavior => {
   const { rosterIds, players, market } = input
   const teams: Record<number, TeamBehavior> = {}
-  for (const r of rosterIds) teams[r] = { rosterId: r, moves: 0, trades: 0, tradesLast: 0, partners: {}, bought: {}, sold: {}, engagement: 0.5, lastWeek: null, dormant: false }
+  for (const r of rosterIds) teams[r] = { rosterId: r, moves: 0, trades: 0, tradesLast: 0, partners: {}, bought: {}, engagement: 0.5, lastWeek: null, dormant: false }
 
   let leagueLast = 0
   const touch = (rid: number, week: number) => {
@@ -143,13 +142,6 @@ export const leagueBehavior = (input: {
       for (const pid of side.got) {
         const pos = players[pid]?.pos
         if (pos) team.bought[pos] = (team.bought[pos] ?? 0) + 1
-      }
-      for (const other of t.sides) {
-        if (other.rosterId === side.rosterId) continue
-        for (const pid of other.got) {
-          const pos = players[pid]?.pos
-          if (pos) team.sold[pos] = (team.sold[pos] ?? 0) + 1
-        }
       }
     }
   }
@@ -310,7 +302,6 @@ export const managerTerms = (team: TeamBehavior | null | undefined): { v1: numbe
 export type AcceptRead = {
   /** 0–100: how likely they are to say yes, shown as its band's word (oddsLabel) and used to sort. Judgment, set to read sensibly, not fitted. */
   index: number
-  band: Band
   /** How lopsided the deal reads to them, from fair to nonsense (currency.ts dealTier). */
   tier: DealTier
   /** The highest logit the tier allows, kept when your grades move the read; null for a fair deal. */
@@ -471,7 +462,6 @@ export const acceptRead = (
   const index = Math.round(logistic(x) * 100)
   return {
     index,
-    band: bandOf(index),
     tier: level,
     dormant: !!team?.dormant,
     cap,

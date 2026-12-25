@@ -313,10 +313,6 @@ export type TierRead = {
   /** What they give and what they get back, priced as they price it with standing as a floor, pts/wk. */
   gives: number
   gets: number
-  /** No players back and no FAAB worth counting. */
-  nothingBack: boolean
-  /** The headline player they would give, when there is one. */
-  headline: string | null
   /** The reason, in a short line, when the tier is not fair. */
   text: string | null
 }
@@ -357,6 +353,7 @@ export const dealTier = (input: {
   const faabOut = Math.max(0, -(input.faab?.value ?? 0))
   const giveV = giveW.reduce((a, w) => a + w, 0) + faabOut
   const getV = getW.reduce((a, w) => a + w, 0) + faabIn
+  // No players back and no FAAB worth counting.
   const nothingBack = gives.length > 0 && !gets.length && (faabIn <= 0 || faabIn < LOPSIDED.faab * giveV)
   // The headline: the best standing they give, the dearest among equals, the first among those.
   let head: string | null = null
@@ -367,7 +364,7 @@ export const dealTier = (input: {
     rank = r
     best = giveW[i]
   }
-  const out = (tier: DealTier, text: string | null): TierRead => ({ tier, gives: round2(giveV), gets: round2(getV), nothingBack, headline: head, text })
+  const out = (tier: DealTier, text: string | null): TierRead => ({ tier, gives: round2(giveV), gets: round2(getV), text })
   if (!head) return out('fair', null)
   const role = roleOf(head)
   const st = standing[head]

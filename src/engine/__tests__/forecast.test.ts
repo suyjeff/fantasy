@@ -141,7 +141,7 @@ describe('consensus', () => {
     const c = matchConsensus(reduceConsensusCsv(csv), players)
     expect(c.byId['1']).toMatchObject({ rank: 5.5, posRank: 4, weekRank: 3.6, sd: 2.1 })
     expect(c.byId.BAL.rank).toBe(120)
-    expect(c.unmatched).toBe(1)
+    expect(c.matched).toBe(4)
   })
   it('prices consensus rank on the model’s own value curve', () => {
     const c = matchConsensus(reduceConsensusCsv(csv), players)

@@ -40,7 +40,7 @@ const MINE: [string, string, string, number, number, number][] = [
 
 const build = () => {
   const players: PlayerMap = {}
-  const consensus: Consensus = { date: null, byId: {}, matched: 0, unmatched: 0 }
+  const consensus: Consensus = { date: null, byId: {}, matched: 0 }
   const prices: Record<string, number> = {}
   const add = ([id, name, pos, rank, posRank, price]: (typeof THEIRS)[number]) => {
     players[id] = P(id, name, pos)
@@ -80,7 +80,6 @@ const FAAB: Faab = {
   rate: 10,
   rateN: 10,
   weeksLeft: 6,
-  regularWeeks: 14,
 }
 
 /** You send `give` and get `get` from roster 1; their lineup moves by `theirGain`. */
@@ -142,7 +141,7 @@ describe('lopsided offers', () => {
       const r = read(idea([], [id], gain))
       expect(r.tier, id).toBe('nonsense')
       expect(r.index, id).toBeLessThanOrEqual(1)
-      expect(r.band, id).toBe('no chance')
+      expect(bandOf(r.index), id).toBe('no chance')
       expect(r.signals[0], id).toEqual({ text, tone: 'neg' })
       expect(r.reasons.join(' '), id).not.toContain('overpay for them')
     }
@@ -153,7 +152,7 @@ describe('lopsided offers', () => {
     expect(r.tier).toBe('overpay')
     expect(r.index).toBeGreaterThanOrEqual(10)
     expect(r.index).toBeLessThanOrEqual(20)
-    expect(r.band).toBe('long shot')
+    expect(bandOf(r.index)).toBe('long shot')
     expect(r.reasons).toContain('nothing back for Vaki, a cut candidate')
   })
 
@@ -165,7 +164,7 @@ describe('lopsided offers', () => {
     expect(lesser.tier).toBe('lopsided')
     expect(lesser.signals[0].text).toBe('no manager takes this: Gibbs is the RB1 for little back')
     expect(lesser.index).toBeLessThanOrEqual(3)
-    expect(lesser.band).toBe('no chance')
+    expect(bandOf(lesser.index)).toBe('no chance')
   })
 
   it('reads a starter for a cut candidate as nonsense', () => {
@@ -190,7 +189,7 @@ describe('lopsided offers', () => {
     const twoForOne = read(idea(['hubbard', 'skattebo'], ['london'], 0.5))
     expect(twoForOne.tier).toBe('fair')
     expect(twoForOne.cap).toBeNull()
-    expect(twoForOne.band === 'possible' || twoForOne.band === 'likely').toBe(true)
+    expect(bandOf(twoForOne.index) === 'possible' || bandOf(twoForOne.index) === 'likely').toBe(true)
     const slight = read(idea(['downs'], ['waddle'], 0.2))
     expect(slight.tier).toBe('fair')
     expect(slight.index).toBeGreaterThanOrEqual(20)
@@ -383,7 +382,7 @@ describe('the search never suggests a hopeless deal', () => {
   // The model has their star written down to a body; the room still has him as the WR2.
   const market = { q1: 4, r1: 7, r2: 6, r3: 5, w0: 0.5, q2: 4, star: 5, w2: 4.5, rb: 0.5 }
   const perceived = { ...market, star: 14 }
-  const consensus: Consensus = { date: null, byId: { star: { rank: 3, posRank: 2, sd: null, best: null, worst: null, weekRank: null } }, matched: 1, unmatched: 0 }
+  const consensus: Consensus = { date: null, byId: { star: { rank: 3, posRank: 2, sd: null, best: null, worst: null, weekRank: null } }, matched: 1 }
   const rosters = [
     { rosterId: 1, players: ['q1', 'r1', 'r2', 'r3', 'w0'] },
     { rosterId: 2, players: ['q2', 'star', 'w2', 'rb'] },

@@ -45,9 +45,6 @@ export type HorizonValues = {
   perWeek: Record<string, number>
   /** Mean points per week the player is actually projected to play. */
   perActive: Record<string, number>
-  /** How many of the horizon's weeks carry a nonzero projection. */
-  activeWeeks: Record<string, number>
-  weeks: number
 }
 
 /**
@@ -60,7 +57,6 @@ export type HorizonValues = {
  */
 export const horizonValues = (horizon: Horizon): HorizonValues => {
   const sums: Record<string, number> = {}
-  const active: Record<string, number> = {}
   const activeWeight: Record<string, number> = {}
   let totalWeight = 0
   for (const week of horizon) {
@@ -69,10 +65,7 @@ export const horizonValues = (horizon: Horizon): HorizonValues => {
     for (const id of Object.keys(week.pts)) {
       const v = week.pts[id]
       sums[id] = (sums[id] ?? 0) + v * wt
-      if (v > 0) {
-        active[id] = (active[id] ?? 0) + 1
-        activeWeight[id] = (activeWeight[id] ?? 0) + wt
-      }
+      if (v > 0) activeWeight[id] = (activeWeight[id] ?? 0) + wt
     }
   }
   const perWeek: Record<string, number> = {}
@@ -82,7 +75,7 @@ export const horizonValues = (horizon: Horizon): HorizonValues => {
     perWeek[id] = round2(sums[id] / n)
     perActive[id] = round2(sums[id] / (activeWeight[id] || n))
   }
-  return { perWeek, perActive, activeWeeks: active, weeks: horizon.length }
+  return { perWeek, perActive }
 }
 
 /** How many players a roster may hold. IR and taxi spots do not count. */
@@ -326,7 +319,6 @@ export type TeamNeeds = {
   byPos: Record<string, number>
   /** The position where an upgrade would help this team most. */
   worstPos: string | null
-  worstSlot: SlotNeed | null
 }
 
 const SYNTHETIC = '__avg_starter__'
@@ -411,7 +403,6 @@ export const teamNeeds = (
       slots: slotNeeds,
       byPos,
       worstPos: ranked[0] ?? null,
-      worstSlot: [...slotNeeds].sort((a, b) => a.gap - b.gap)[0] ?? null,
     }
   }
   return out
@@ -782,7 +773,7 @@ export function* findTradesSteps(input: TradeSearchInput): Generator<void, Trade
   const passes = cfg.maxValueAsk > DEFAULT_TRADE_CONFIG.maxValueAsk ? ['fair', 'overpay'] : ['fair']
   const hopeless = (give: string[], get: string[]) => !passes.includes(dealTier({ gives: get, gets: give, prices: judged, currency: input.currency }).tier)
 
-  type State = { give: string[]; get: string[]; my: number; their: number; ask: number; imbalance: number; objective: number }
+  type State = { give: string[]; get: string[]; objective: number }
   /**
    * What the search climbs. Your gain, plus credit for how much the other side
    * gains (a deal both like is likelier to happen), minus a steep charge for
@@ -826,11 +817,10 @@ export function* findTradesSteps(input: TradeSearchInput): Generator<void, Trade
       funnel.combinations++
       const my = screen.total(applyTrade(me.players, give, get, capacity, pts)) - myScreenBase
       const their = screen.total(applyTrade(them.players, get, give, capacity, pts)) - theirScreenBase
-      const ask = valueOf(get, true) - valueOf(give, false)
       const lopsided = hopeless(give, get)
       // A hopeless deal is steered away from like a big value gap, so the search grows toward offers they could take.
       const imbalance = valueImbalance(valueOf(get, true), valueOf(give, false), cfg) + (lopsided ? 2 : 0)
-      const state = { give, get, my, their, ask, imbalance, objective: objective(my, their, imbalance, give.length + get.length, edgeOf(give, get)) }
+      const state = { give, get, objective: objective(my, their, imbalance, give.length + get.length, edgeOf(give, get)) }
       seen.set(key, state)
       // Anything within a point of the gain bars goes to the exact pass: the
       // screen misses in both directions by up to a point or so. The value

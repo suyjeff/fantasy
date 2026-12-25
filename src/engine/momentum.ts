@@ -108,7 +108,6 @@ export const residualSd = (
 
 export type FormInput = {
   name: string
-  pos: string
   /** His most recent games, latest first: points scored and the pre-game projection. Byes and games he missed left out. */
   recent: { week: number; actual: number; expected: number }[]
   /** The model's expectation per game he plays, over the weeks ahead (horizon perActive). */
@@ -223,7 +222,6 @@ export const playerForms = (input: {
     if (!recent.length || recent[0].week < window[Math.min(1, window.length - 1)]) continue
     const f = classifyForm({
       name: lastName(p.name),
-      pos: p.pos,
       recent,
       forward: input.forward[id],
       injury: p.injury,
@@ -239,16 +237,12 @@ export const playerForms = (input: {
 // ---------- Team urgency ----------
 
 export type TeamMood = {
-  rosterId: number
   streak: number
   /**
    * How much the manager wants to make a move: up to 1 for a long losing run on the playoff line, down to
    * about −0.6 for a long winning run with the playoffs in hand. Zero is business as usual.
    */
   urgency: number
-  /** Playoff odds the read was taken against, when there is a forecast. */
-  playoffs: number | null
-  bubble: boolean
   text: string | null
 }
 
@@ -262,7 +256,7 @@ export const BUBBLE = { low: 0.15, high: 0.85 }
  * starts complacency, which is stronger for a team whose spot is safe. Only while there are regular-season
  * games left to save.
  */
-export const teamMood = (rosterId: number, streak: number, playoffs: number | null, weeksLeft: number, clinch?: 'in' | 'out' | null): TeamMood => {
+export const teamMood = (streak: number, playoffs: number | null, weeksLeft: number, clinch?: 'in' | 'out' | null): TeamMood => {
   const bubble = playoffs != null && clinch == null && playoffs >= BUBBLE.low && playoffs <= BUBBLE.high
   let urgency = 0
   if (weeksLeft > 0 && streak <= -2) {
@@ -280,7 +274,7 @@ export const teamMood = (rosterId: number, streak: number, playoffs: number | nu
     const lost = `lost ${-streak} straight`
     text = urgency >= 0.5 ? `${lost}${bubble ? ' on the bubble' : ''}, looking to shake things up` : `${lost}${bubble ? ' on the bubble' : ''}, may be open to a move`
   } else if (urgency < 0) text = `won ${streak} straight, little reason to change`
-  return { rosterId, streak, urgency, playoffs, bubble, text }
+  return { streak, urgency, text }
 }
 
 /** Every team's mood, from the season so far and the forecast's playoff odds when there is one. */
@@ -292,7 +286,7 @@ export const teamMoods = (
   const out: Record<number, TeamMood> = {}
   for (const s of seasons) {
     const o = odds?.[s.rosterId]
-    out[s.rosterId] = teamMood(s.rosterId, streakOf(s.weeks.map((w) => w.result)), o ? o.playoffs : null, weeksLeft, o?.clinch ?? null)
+    out[s.rosterId] = teamMood(streakOf(s.weeks.map((w) => w.result)), o ? o.playoffs : null, weeksLeft, o?.clinch ?? null)
   }
   return out
 }

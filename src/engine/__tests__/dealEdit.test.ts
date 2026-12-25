@@ -124,7 +124,6 @@ describe('a $0 payment', () => {
     rate: 10,
     rateN: 0,
     weeksLeft: 8,
-    regularWeeks: 14,
   }
 
   it('moves nothing: no FAAB either way, no budget problem, nothing to price, nothing in the summary', () => {

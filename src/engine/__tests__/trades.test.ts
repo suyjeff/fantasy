@@ -46,7 +46,6 @@ describe('horizonValues', () => {
     // a: 30 points over 4 weeks, but only 2 of them projected above zero.
     expect(v.perWeek.a).toBeCloseTo(7.5)
     expect(v.perActive.a).toBeCloseTo(15)
-    expect(v.activeWeeks.a).toBe(2)
     // b never misses, so the two readings agree.
     expect(v.perWeek.b).toBeCloseTo(10)
     expect(v.perActive.b).toBeCloseTo(10)
@@ -56,7 +55,7 @@ describe('horizonValues', () => {
     expect(horizonValues(horizon).perWeek.a).toBeCloseTo(30 / 4)
   })
   it('survives an empty horizon', () => {
-    expect(horizonValues([])).toEqual({ perWeek: {}, perActive: {}, activeWeeks: {}, weeks: 0 })
+    expect(horizonValues([])).toEqual({ perWeek: {}, perActive: {} })
   })
 })
 

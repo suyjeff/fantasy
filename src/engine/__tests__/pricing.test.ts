@@ -14,7 +14,6 @@ const consensusOf = (ranks: Record<string, number>): Consensus => ({
   date: null,
   byId: Object.fromEntries(Object.entries(ranks).map(([id, rank]) => [id, { rank, posRank: null, sd: null, best: null, worst: null, weekRank: null }])),
   matched: Object.keys(ranks).length,
-  unmatched: 0,
 })
 
 describe('starValue', () => {
