@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import { useState } from 'react'
 import { dealActive, type Deal } from '@/engine/deal'
 import { Glyph, cx } from '@/shared/ds'
 import { dynamic, fallback, retryOnce } from '@/shared/shell/lazyLoad'

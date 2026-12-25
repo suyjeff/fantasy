@@ -21,28 +21,11 @@ import { dynamic, fallback, retryOnce } from '@/shared/shell/lazyLoad'
 // only opens trades does not re-render on every tap in one). useOpenTrades: the trades themselves, for anything
 // that shows or compares them.
 
-export type { Deal } from '@/engine/deal'
-export { MAX_TRADES }
-
-/** A trade open in the dock, as the rest of the app sees it. */
-export type OpenTrade = {
-  id: string
-  deal: Deal
-  step: DockStep
-  /** Its number ("Trade 2"), kept for its life, as the minimized bars and the header's switcher show it. */
-  label: number
-  /** The one expanded; the rest are minimized. */
-  open: boolean
-  /** When it was last opened or edited, as a running count: the lowest is the one a new trade replaces at the limit. */
-  touched: number
-}
-
 export type TradeDockApi = {
   /** 'open': a trade is showing; 'min': trades are open, all minimized; 'closed': none. */
   mode: 'open' | 'min' | 'closed'
-  /** How many trades are open (at most `limit`). */
+  /** How many trades are open (at most MAX_TRADES). */
   count: number
-  limit: number
   /**
    * Start a trade: with this deal (at the review when it has something in it), or a blank one. The same deal
    * already open is brought up instead; past the limit, the trade least recently touched gives way, with an undo.
@@ -51,7 +34,7 @@ export type TradeDockApi = {
   open: (deal?: Deal, step?: DockStep, view?: number) => void
   /** Open a suggested trade in the builder, priced, at the review. */
   openIdea: (idea: TradeIdea) => void
-  /** Bring up a trade already open (by `OpenTrade.id`); the one showing minimizes. */
+  /** Bring up a trade already open (by its id); the one showing minimizes. */
   openTrade: (id: string) => void
   minimize: () => void
   /** Close a trade (the one showing, by default). One with anything in it can be brought back from the notice. */
@@ -61,7 +44,7 @@ export type TradeDockApi = {
 }
 
 const DockCtx = createContext<TradeDockApi | null>(null)
-const TradesCtx = createContext<readonly OpenTrade[]>([])
+const TradesCtx = createContext<readonly DockTrade[]>([])
 /** The builder's dock, or null where there is none (no roster of yours in this league). */
 export const useTradeDock = () => useContext(DockCtx)
 /** The trades open in the dock, in the order they were started. Changes with every edit to any of them. */
@@ -90,7 +73,6 @@ export const TradeDockProvider = ({ children }: { children: ReactNode }) => {
         : {
             mode,
             count,
-            limit: MAX_TRADES,
             toast,
             open: (deal, step, view) => set((s) => dock.startTrade(s, me, deal, step, view)),
             openIdea: (idea) => set((s) => dock.startTrade(s, me, dealFromIdea(me, idea.partnerId, idea.give, idea.get), 'review')),
@@ -104,13 +86,12 @@ export const TradeDockProvider = ({ children }: { children: ReactNode }) => {
           },
     [mode, count, toast, me, set],
   )
-  const trades = useMemo<readonly OpenTrade[]>(() => d.trades.map((t) => ({ id: t.id, deal: t.deal, step: t.step, label: t.label, open: t.id === d.open, touched: t.touched })), [d.trades, d.open])
 
   // The provider and the page under it keep their place whether or not you have a roster here, so a roster coming
   // or going never remounts the page.
   return (
     <DockCtx.Provider value={api}>
-      <TradesCtx.Provider value={me == null ? NONE : trades}>
+      <TradesCtx.Provider value={me == null ? NONE : d.trades}>
         <CompareProvider>
           {children}
           {api && <DockHost state={d} set={set} api={api} />}
@@ -120,7 +101,7 @@ export const TradeDockProvider = ({ children }: { children: ReactNode }) => {
   )
 }
 
-const NONE: readonly OpenTrade[] = []
+const NONE: readonly DockTrade[] = []
 
 /**
  * The trade showing, in the builder (src/features/trades/TradeDockOpen): its own chunk with the builder's, fetched in idle time

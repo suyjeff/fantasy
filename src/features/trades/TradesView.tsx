@@ -1,6 +1,6 @@
 import { slotName } from '@/engine/lineup'
 import { tradeWindow, type TradeWindow } from '@/engine/playoffMode'
-import React, { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { FREE_AGENT, YOU } from '@/shared/lib/labels'
 import type { Analysis } from '@/engine/analysis'
 import { ideaKey } from '@/engine/grades'

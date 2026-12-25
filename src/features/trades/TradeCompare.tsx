@@ -25,7 +25,6 @@ import {
   fmt,
   fmtSigned,
   isOut,
-  pct,
   usePhone,
 } from '@/shared/ds'
 import { SlotKey, useCompare } from './useCompare'

@@ -50,7 +50,5 @@ export const useTradeSearch = (config?: Partial<TradeConfig>, opts: { urgent?: b
     failed,
     /** A newer answer is on its way; `ideas` is the one before it (or null before the first). */
     pending: !known && !mine,
-    /** How long the shown answer took to work out, ms (its own steps, not the wait between them). */
-    ms: shown?.ms ?? null,
   }
 }

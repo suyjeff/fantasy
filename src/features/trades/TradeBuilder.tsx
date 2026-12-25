@@ -27,7 +27,6 @@ import {
   cx,
   fmt,
   fmtSigned,
-  pct,
   playerImage,
   reducedMotion,
   byKeyboard,
