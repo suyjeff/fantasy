@@ -18,7 +18,7 @@ A run takes about ten minutes, sometimes with a wait for a machine first, and a 
 - A UI test publishes a picture by keeping an attachment (`keep` in `UITests/LaunchTests.swift`). Keep one for every screen and state you change, light and dark.
 - Compile and test plain Swift packages here first, with Swift for Linux. Only code that imports SwiftUI, JavaScriptCore or another Apple framework has to wait for the Mac.
 - `App/` and `UITests/` are synchronized folders: a new file joins the build without touching `project.pbxproj`.
-- The workflow names its Xcode version, because the runner's default hung in the simulator. If runs start hanging after GitHub updates its machines, try the other versions side by side before touching the tests.
+- The workflow names its Xcode version, because the runner's default was unreliable in the simulator. If runs start hanging after GitHub updates its machines, try the other versions side by side before touching the tests.
 - The simulator's speed says nothing about a phone's. Timings, hitches and haptics wait for Jeff's iPhone.
 
 ## Rules

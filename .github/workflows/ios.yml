@@ -21,7 +21,7 @@ jobs:
     if: github.event.action != 'closed'
     runs-on: xcode-27
     timeout-minutes: 35
-    # The runner's default is 27.1, where the tests crashed or hung on every try. The same ones pass on 27.2.
+    # The runner's default is 27.1, where the tests crashed once, hung once and passed once, slowly. On 27.2 they take two minutes.
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
     steps:
