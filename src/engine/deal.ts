@@ -85,13 +85,7 @@ export const readDeal = (deal: Deal, input: DealInput): DealRead => {
     const base = ev.perWeek(roster)
     const next = ev.perWeek(after)
     const perWeek = weeks.map((week, i) => ({ week, delta: round2(next[i] - base[i]) }))
-    const lineup =
-      Math.round(
-        wmean(
-          perWeek.map((w) => w.delta),
-          ev.weights,
-        ) * 100,
-      ) / 100
+    const lineup = round2(wmean(perWeek.map((w) => w.delta), ev.weights))
     const dollars = deal.faab.reduce((a, x) => a + (x.to === rid ? x.dollars : 0) - (x.from === rid ? x.dollars : 0), 0)
     // Each transfer moves on its own, so what a team sends must be in its budget, whatever it also receives.
     const sent = deal.faab.reduce((a, x) => a + (x.from === rid ? x.dollars : 0), 0)
@@ -107,7 +101,7 @@ export const readDeal = (deal: Deal, input: DealInput): DealRead => {
       lineup,
       perWeek,
       weeksBetter: perWeek.filter((w) => w.delta > 0.05).length,
-      value: Math.round((tradeValue(receives, market, currency, true) - tradeValue(sends, market, currency, false)) * 100) / 100,
+      value: round2(tradeValue(receives, market, currency, true) - tradeValue(sends, market, currency, false)),
       ask: round2(tradeValue(sends, market, currency, true) - tradeValue(receives, market, currency, false)),
       faabValue,
       net: { low: lineup + faabValue.low, mid: lineup + faabValue.mid, high: lineup + faabValue.high },

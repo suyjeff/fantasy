@@ -18,6 +18,7 @@ import { applyTrade, isWaiverFill, makeLineupEval, type Horizon, type WaiverFloo
 import type { PlayerMap } from '@/data/types'
 import { MAX_DEAL_PARTS, MAX_TRADE_META, parseTrade, tradeText } from '../../workers/grades/src/tradeLink'
 import { fmtSigned, odds } from '@/shared/lib/format'
+import { round, round2 } from '@/shared/lib/num'
 
 export { parseTrade, tradeText }
 
@@ -296,7 +297,7 @@ export const buildCard = (ctx: ShareContext, facts: ShareFacts, blocks: BlockSta
             name: p?.name ?? id,
             pos: p?.pos ?? '',
             team: p?.team ?? null,
-            ppw: opts.ppw && ctx.ppw[id] != null ? Math.round(ctx.ppw[id] * 10) / 10 : null,
+            ppw: opts.ppw && ctx.ppw[id] != null ? round(ctx.ppw[id], 1) : null,
             tag: timing.get(id) ?? null,
             from: many && from != null ? (anon(from) ? 'proposer' : name(from)) : null,
           }
@@ -324,8 +325,8 @@ export const buildCard = (ctx: ShareContext, facts: ShareFacts, blocks: BlockSta
     from: opts.sender ? name(ctx.me) : null,
     sides,
     stats,
-    strip: mine && on.get('weeks') ? mine.perWeek.map((w) => ({ week: w.week, delta: Math.round(w.delta * 10) / 10 })) : null,
-    net: mine && on.get('weeks') ? Math.round(mine.lineup * 100) / 100 : null,
+    strip: mine && on.get('weeks') ? mine.perWeek.map((w) => ({ week: w.week, delta: round(w.delta, 1) })) : null,
+    net: mine && on.get('weeks') ? round2(mine.lineup) : null,
     note: note || null,
     // Always the whole deal, whatever the card shows: the link must open the trade that was offered.
     deal: {
@@ -373,7 +374,7 @@ export const slotFill = (input: {
       edge = d
       const same = slots.filter((s) => s.name === slots[i].name).length
       const nth = slots.slice(0, i + 1).filter((s) => s.name === slots[i].name).length
-      best = { slot: same > 1 ? `${slots[i].name}${nth}` : slots[i].name, before: Math.round((before[i] ?? 0) * 10) / 10, after: Math.round(after[i] * 10) / 10 }
+      best = { slot: same > 1 ? `${slots[i].name}${nth}` : slots[i].name, before: round(before[i] ?? 0, 1), after: round(after[i], 1) }
     }
   }
   return best

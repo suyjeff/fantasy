@@ -15,13 +15,12 @@
 //   upside       Chance of a starter-level week: the projection read against
 //                the position's measured week-to-week spread.
 
-import { phi } from './forecast'
 import type { Horizon } from './trades'
 import type { Schedule } from './context'
 import type { MarketWeek } from '@/data/lines'
 import type { PlayerMap, TrendingEntry, WeekStats } from '@/data/types'
 import { ordinal } from '@/shared/lib/format'
-import { mean } from '@/shared/lib/num'
+import { mean, phi } from '@/shared/lib/num'
 
 export type StreamPos = 'QB' | 'RB' | 'WR' | 'TE' | 'K' | 'DEF'
 /** Positions a whole team shares: what a defense allows to them is the sum over the room, not its best player. */

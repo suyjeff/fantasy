@@ -101,7 +101,7 @@ export const residualSd = (
   for (const pos of Object.keys(DEFAULT_RESIDUAL_SD)) {
     const d = DEFAULT_RESIDUAL_SD[pos]
     const s = sums[pos] ?? { n: 0, ss: 0 }
-    out[pos] = Math.round(Math.sqrt((s.ss + PRIOR_SAMPLES * d * d) / (s.n + PRIOR_SAMPLES)) * 100) / 100
+    out[pos] = round2(Math.sqrt((s.ss + PRIOR_SAMPLES * d * d) / (s.n + PRIOR_SAMPLES)))
   }
   return out
 }

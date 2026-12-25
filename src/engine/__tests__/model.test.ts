@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { scoreStatLine, statLinePlayed } from '@/data/scoring'
 import { optimalLineup, optimalLineupExact, starterDemand, startingSlots } from '../lineup'
-import { normalCdf, playerValues, replacementLevels } from '../war'
+import { playerValues, replacementLevels } from '../war'
 import { buildTeamSeasons, buildTeamWeeks, computePower, DEFAULT_POWER_WEIGHTS, opponentsByWeek } from '../power'
 import type { PlayerMap, SleeperMatchup } from '@/data/types'
 
@@ -70,11 +70,6 @@ describe('lineup', () => {
 })
 
 describe('war', () => {
-  it('normal cdf is sane', () => {
-    expect(normalCdf(0)).toBeCloseTo(0.5, 6)
-    expect(normalCdf(1.96)).toBeCloseTo(0.975, 3)
-    expect(normalCdf(-1.96)).toBeCloseTo(0.025, 3)
-  })
   it('computes replacement level and PAR-based WAR', () => {
     const players: PlayerMap = {}
     const weekPoints = { 1: {} as Record<string, number>, 2: {} as Record<string, number> }

@@ -13,7 +13,7 @@
 
 import { optimalLineup, startingSlots, starterDemand, type LineupPlayer, type Slot } from './lineup'
 import type { PlayerMap } from '@/data/types'
-import { mean, quantile, round2, sampleSd } from '@/shared/lib/num'
+import { mean, phi, quantile, round2, sampleSd } from '@/shared/lib/num'
 
 export type WeekPoints = Record<number, Record<string, number>>
 
@@ -29,19 +29,6 @@ export type ModelConfig = {
 export const DEFAULT_MODEL: ModelConfig = { benchFactor: 0.6, halfLife: 4, riskAversion: 0.25 }
 
 export type ReplacementLevels = Record<number, Record<string, number>> // week -> pos -> pts
-
-/** Standard normal CDF (Abramowitz & Stegun 7.1.26, |err| < 1.5e-7). */
-export const normalCdf = (x: number) => {
-  const sign = x < 0 ? -1 : 1
-  const z = Math.abs(x) / Math.SQRT2
-  const t = 1 / (1 + 0.3275911 * z)
-  const y =
-    1 -
-    ((((1.061405429 * t - 1.453152027) * t + 1.421413741) * t - 0.284496736) * t + 0.254829592) *
-      t *
-      Math.exp(-z * z)
-  return 0.5 * (1 + sign * y)
-}
 
 export const replacementLevels = (
   weekPoints: WeekPoints,
@@ -151,7 +138,7 @@ export const playerValues = (
       const repl = levels[week]?.[pos]
       if (repl === undefined) continue
       const par = pts[id] - repl
-      const war = normalCdf(par / sigmaMargin) - 0.5
+      const war = phi(par / sigmaMargin) - 0.5
       ;(perPlayer[id] ??= []).push({ week, pts: pts[id], par, war })
     }
   }

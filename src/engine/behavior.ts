@@ -127,7 +127,7 @@ export const leagueBehavior = (input: {
   const value = (ids: string[]) => ids.reduce((a, id) => a + Math.max(0, market[id] ?? 0), 0)
   const current = tradesFrom(input.transactions, input.season).map((t) => {
     // Only player-for-player deals have a gap we can price; picks have no value in this model.
-    if (t.sides.length === 2 && t.sides.every((x) => x.got.length) && !t.picks) t.gap = Math.round(Math.abs(value(t.sides[0].got) - value(t.sides[1].got)) * 100) / 100
+    if (t.sides.length === 2 && t.sides.every((x) => x.got.length) && !t.picks) t.gap = round2(Math.abs(value(t.sides[0].got) - value(t.sides[1].got)))
     return t
   })
   const last = input.history ? tradesFrom(input.history.transactions, input.history.season, input.history.rosterMap) : []
