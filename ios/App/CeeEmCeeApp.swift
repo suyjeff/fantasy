@@ -1,0 +1,34 @@
+import SwiftUI
+
+@main
+struct CeeEmCeeApp: App {
+    var body: some Scene {
+        WindowGroup {
+            Tabs()
+        }
+    }
+}
+
+/// The app's five places (plans/ios/PLAN.md, "Navigation"), empty until their tasks fill them.
+private struct Tabs: View {
+    var body: some View {
+        TabView {
+            Tab("Week", systemImage: "football") { Empty(title: "Week") }
+            Tab("Team", systemImage: "person.3") { Empty(title: "Team") }
+            Tab("Trades", systemImage: "arrow.left.arrow.right") { Empty(title: "Trades") }
+            Tab("League", systemImage: "trophy") { Empty(title: "League") }
+            Tab(role: .search) { Empty(title: "Search") }
+        }
+    }
+}
+
+private struct Empty: View {
+    let title: String
+
+    var body: some View {
+        NavigationStack {
+            ContentUnavailableView("Nothing here yet", systemImage: "square.dashed")
+                .navigationTitle(title)
+        }
+    }
+}

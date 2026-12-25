@@ -1,0 +1,109 @@
+name: iPhone app
+
+# Builds the app in ios/ on a Mac with Xcode 27, runs its tests in the simulator, and publishes what they saw: every
+# picture the tests keep, and the build's log, on the branch ios-results/<pull request>. A cloud session has no Mac and
+# can't download artifacts, but it can fetch a branch. The repo is public, so only the anonymized league goes through here.
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, closed]
+    paths: ['ios/**', '.github/workflows/ios.yml']
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  simulator:
+    if: github.event.action != 'closed'
+    runs-on: xcode-27
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Choose the newest iPhone the runner has
+        run: |
+          xcodebuild -version | tee versions.txt
+          xcrun simctl list devices available --json | python3 -c '
+          import json, re, sys
+          runs = json.load(sys.stdin)["devices"]
+          version = lambda r: tuple(map(int, re.findall(r"\d+", r.split("SimRuntime.")[-1])))
+          runtime = max((r for r in runs if ".iOS-" in r and any("iPhone" in d["name"] for d in runs[r])), key=version)
+          phones = [d for d in runs[runtime] if d["name"].startswith("iPhone")]
+          pick = next((d for d in phones if re.fullmatch(r"iPhone \d+", d["name"])), phones[0])
+          print("SIMULATOR=" + pick["udid"])
+          print(pick["name"], ".".join(map(str, version(runtime))), "of", ", ".join(d["name"] for d in phones), file=sys.stderr)
+          ' >> "$GITHUB_ENV" 2>> versions.txt
+          cat versions.txt
+
+      - name: Build and test
+        run: |
+          set -o pipefail
+          xcodebuild test -project ios/CeeEmCee.xcodeproj -scheme CeeEmCee -destination "id=$SIMULATOR" \
+            -derivedDataPath build -resultBundlePath result.xcresult CODE_SIGNING_ALLOWED=NO 2>&1 | tee build.log | tail -40
+
+      - name: Collect what the tests saw
+        if: always()
+        run: |
+          mkdir -p results
+          cp versions.txt results/ || true
+          { grep -E 'error:|warning:|Test Case|\*\* ' build.log; echo; tail -200 build.log; } > results/build.txt || true
+          [ -d result.xcresult ] || exit 0
+          xcrun xcresulttool export attachments --path result.xcresult --output-path attachments
+          python3 - <<'PY'
+          import json, re, shutil
+          for test in json.load(open("attachments/manifest.json")):
+              for a in test["attachments"]:
+                  # "week-light_0_<uuid>.png" is the name the test gave, then Xcode's own.
+                  name = re.sub(r"_\d+_[0-9A-F-]{36}(?=\.)", "", a["suggestedHumanReadableName"])
+                  if name.endswith(".png"): shutil.copy("attachments/" + a["exportedFileName"], "results/" + name)
+          PY
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ios-results
+          path: results
+          retention-days: 7
+
+  publish:
+    needs: simulator
+    if: always() && needs.simulator.result != 'skipped' && needs.simulator.result != 'cancelled' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: ios-results
+          path: results
+      - name: Put them on the results branch, over the last run's
+        env:
+          TOKEN: ${{ github.token }}
+          BRANCH: ios-results/pr-${{ github.event.pull_request.number }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+          RESULT: ${{ needs.simulator.result }}
+        run: |
+          cd results
+          echo "$RESULT at $HEAD" > result.txt
+          git init -q -b results
+          git add -A
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -qm "$RESULT at $HEAD"
+          git push -qf "https://x-access-token:$TOKEN@github.com/$GITHUB_REPOSITORY" "results:refs/heads/$BRANCH"
+
+  clean:
+    if: github.event.action == 'closed'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Delete the results branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ios-results/pr-${{ github.event.pull_request.number }}
+        run: gh api -X DELETE "repos/$GITHUB_REPOSITORY/git/refs/heads/$BRANCH" || true
