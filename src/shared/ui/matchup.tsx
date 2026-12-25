@@ -136,9 +136,6 @@ export const useMatchups = () => {
   return { slate: slate as Slate, live, week, read, started, proj, totals, now }
 }
 
-/** The win-odds bar between two sides (ui WinBar). */
-export const OddsBar = WinBar
-
 /** What a matchup's headline reads: a full MatchupRead has it, and so can a forecast for a week not yet on the slate. */
 export type MatchupHead = Pick<MatchupRead, 'a' | 'b' | 'p' | 'started' | 'kindA' | 'kindB' | 'countA' | 'countB' | 'close'>
 
@@ -200,7 +197,7 @@ export const MatchupScore = ({ m, size = 'lg' }: { m: MatchupHead; size?: 'lg' |
       </div>
       <div className="mt-4 flex items-center gap-2">
         <WinShare text={winText(m, m.p)} />
-        <OddsBar p={m.p} height="h-2" />
+        <WinBar p={m.p} height="h-2" />
         <WinShare text={winText(m, 1 - m.p)} right />
       </div>
       <div className="mt-1 text-balance text-center text-11.5 text-ff-text2">

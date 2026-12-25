@@ -3,7 +3,7 @@ import { type Odds, type Part, type Reason, type Recap, type RecapGame, type Rec
 import { useFantasy } from '@/shared/store/fantasy'
 import { Crown } from '@/shared/ui/RevealBanner'
 import { ShareButton } from '@/features/share/RevealShare'
-import { Avatar, PlayerAvatar, PosTag, Segmented, cx, fmt, motionToken, odds as chance, pct, ChevronIcon, recordText } from '@/shared/ds'
+import { Avatar, PlayerAvatar, PosTag, Segmented, cx, fmt, motionToken, odds as chance, pct, reducedMotion, ChevronIcon, recordText } from '@/shared/ds'
 
 // What the reveal settles into: the new ranking with each team's move, and the week that made it. On wide screens
 // the ranking holds the left column and the week reads down the right; on phones they are three pages under tabs.
@@ -524,7 +524,7 @@ const PowerRecap = ({
 
   useLayoutEffect(() => {
     const el = list.current
-    if (!el || !from || !entering || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    if (!el || !from || !entering || reducedMotion()) return
     const to = el.getBoundingClientRect()
     const dx = from.left - to.left
     const dy = from.top - to.top

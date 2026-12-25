@@ -35,6 +35,7 @@ import {
   type Reason,
   BOX_LINE,
   TextButton,
+  odds,
 } from '@/shared/ds'
 import { BIGGEST_GAME } from '@/shared/lib/labels'
 import { contextReasons } from '@/shared/ui/ContextNotes'
@@ -45,7 +46,7 @@ import MatchupsView from './MatchupsView'
 import { usePlayoffs } from '@/shared/hooks/usePlayoffs'
 import { gameStakes } from '@/shared/ui/playoffs/Status'
 import { boxScore, type WeekNow } from '@/shared/hooks/useWeekNow'
-import { ManagerTag, RangeBar, dayOf, odds, pts } from '@/shared/ui/slateBits'
+import { ManagerTag, RangeBar, dayOf, pts } from '@/shared/ui/slateBits'
 
 // Lineups is a page of its own on phones only; on wide screens its table sits under Your week.
 type Sub = 'week' | 'lineups' | 'matchups' | 'games' | 'managers'
