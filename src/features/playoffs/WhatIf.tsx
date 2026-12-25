@@ -329,7 +329,7 @@ const WhatIf = ({
         <section aria-labelledby="wi-top">
           <h3 id="wi-top" className="flex items-baseline justify-between gap-2 px-3 pb-1 pt-2.5">
             <span className="ff-label">Games that move your odds</span>
-            {refining && baseLevers && <span className="ff-pulse font-mono text-10.5 text-ff-muted">Updating swings</span>}
+            {refining && baseLevers ? <span className="ff-pulse font-mono text-10.5 text-ff-muted">Updating swings</span> : top.length > 0 && <span className="ff-label">Swing, pts</span>}
           </h3>
           {top.length ? (
             <ul className="divide-y divide-ff-line/60">
@@ -347,7 +347,13 @@ const WhatIf = ({
                     label={
                       <>
                         <span>wk {g.week}</span>
-                        {l && Math.round(l.swing * 100) >= 1 && <span className="num">swing {Math.round(l.swing * 100)} pts</span>}
+                        {l && Math.round(l.swing * 100) >= 1 && (
+                          <span className="num">
+                            <span className="sr-only">swing </span>
+                            {Math.round(l.swing * 100)}
+                            <span className="sr-only"> pts</span>
+                          </span>
+                        )}
                       </>
                     }
                   />

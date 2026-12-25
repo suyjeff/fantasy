@@ -284,7 +284,7 @@ const RosterRow = React.memo(function RosterRow({
         </span>
         <span className="num shrink-0 text-end text-13 text-ff-text2">
           {fmt(analysis.horizon.perWeek[id])}
-          <span className="ms-0.5 font-mono text-9.5 text-ff-muted">/wk</span>
+          <span className="sr-only"> pts a week</span>
         </span>
         <span
           aria-hidden
@@ -510,6 +510,13 @@ const Rosters = ({ deal, update, view, onView }: { deal: Deal; update: DealUpdat
         aria-label={shown === me ? 'Your roster' : `${name(shown)}'s roster`}
         className="min-h-0 overflow-hidden border-x border-b border-ff-line bg-ff-panel"
       >
+        {!single && (
+          // The rows' columns: the figure's unit over the figures, clear of the tick at the end.
+          <div aria-hidden className="flex items-center justify-between gap-2.5 border-b border-ff-line py-1.5 pe-10.5 ps-3">
+            <span className="ff-label">Player</span>
+            <span className="ff-label">pts/wk</span>
+          </div>
+        )}
         {single ? (
           <p className="px-3 py-6 text-center text-12.5 text-ff-muted">Pick a partner above and their roster opens here beside yours.</p>
         ) : swipe ? (

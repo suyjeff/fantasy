@@ -108,10 +108,18 @@ const PlayerLine = ({ id, data, analysis, notes, side }: { id: string; data: Lea
           </div>
         ) : null}
       </div>
-      <Figure value={perWeek != null ? perWeek.toFixed(1) : '–'} unit="/wk" className="shrink-0" title="Projected points a week, rest of season" />
+      <Figure value={perWeek != null ? perWeek.toFixed(1) : '–'} className="shrink-0" title="Projected points a week, rest of season" />
     </div>
   )
 }
+
+/** The head over a side's players: which way they go, and the unit of the figures under it. */
+const SideHead = ({ children }: { children: React.ReactNode }) => (
+  <div className="flex items-baseline justify-between gap-2">
+    <span className="ff-label">{children}</span>
+    <span className="ff-label">pts/wk</span>
+  </div>
+)
 
 // Each trade's leverage, once per forecast and trade: run sliced in idle time on the shared simulation queue
 // (src/engine/simRunner), one trade at a time, and kept for every card that shows the same trade. What has settled is kept
@@ -304,8 +312,9 @@ const OptionTabs = ({ versions, v, setV, getName, nm }: { versions: TradeIdea[];
   const id = useId()
   return (
     <div className="border-b border-ff-line px-3 pb-2.5 pt-2">
-      <div id={id} aria-hidden className="ff-label mb-1 truncate">
-        Ways to get {getName}
+      <div id={id} aria-hidden className="mb-1 flex items-baseline justify-between gap-2">
+        <span className="ff-label min-w-0 truncate">Ways to get {getName}</span>
+        <span className="ff-label shrink-0">+pts/wk</span>
       </div>
       <RichSegmented<string>
         label={`Ways to get ${getName}`}
@@ -323,7 +332,7 @@ const OptionTabs = ({ versions, v, setV, getName, nm }: { versions: TradeIdea[];
                 <span className="sr-only"> of {versions.length},</span>
               </>
             ),
-            aside: `${fmtSigned(x.myGain, 1)}/wk`,
+            aside: fmtSigned(x.myGain, 1),
             detail,
             detailTitle: `You send ${x.give.map(nm).join(', ')}`,
           }
@@ -445,7 +454,7 @@ const TradeCard = ({
       <div className="ff-tcard-sides grid flex-1 grid-cols-1">
         {/* Switching options fades what you send in afresh, so the change is seen where it happens. */}
         <div key={v} className={cx('min-w-0 border-b border-ff-line px-3 pb-1.5 pt-2', versions.length > 1 && 'ff-fade-in')}>
-          <div className="ff-label">You send{versions.length > 1 && <span className="normal-case tracking-normal text-ff-accent">{`, option ${v + 1}`}</span>}</div>
+          <SideHead>You send{versions.length > 1 && <span className="normal-case tracking-normal text-ff-accent">{`, option ${v + 1}`}</span>}</SideHead>
           {idea.give.map((id) => (
             <PlayerLine key={id} id={id} data={data} analysis={analysis} side="give" />
           ))}
@@ -462,7 +471,7 @@ const TradeCard = ({
           )}
         </div>
         <div className="min-w-0 px-3 pb-1.5 pt-2">
-          <div className="ff-label">You get</div>
+          <SideHead>You get</SideHead>
           {idea.get.map((id) => (
             <PlayerLine key={id} id={id} data={data} analysis={analysis} notes side="get" />
           ))}
@@ -600,14 +609,14 @@ export const TRADE_VIEWS: { key: TradeView; label: string; sub: string; Icon: ty
 /** The Summary view's columns, shared by its header and rows (from md; a phone folds each row into two lines). */
 const TRADE_ROW_COLS = 'md:grid-cols-[minmax(0,13rem)_minmax(0,1fr)_5rem_7.5rem_1rem]'
 
-/** The Summary view's column heads, from md. */
+/** The Summary view's column heads; a phone, which folds the columns, keeps the team and the figure beside it. */
 export const TradeRowHead = () => (
-  <div aria-hidden className={cx('hidden items-center gap-x-4 border-b border-ff-line px-3 py-1.5 md:grid', TRADE_ROW_COLS)}>
+  <div aria-hidden className={cx('grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 border-b border-ff-line px-3 py-1.5', TRADE_ROW_COLS)}>
     <span className="ff-label">Team</span>
-    <span className="ff-label">You send, you get</span>
-    <span className="ff-label text-end">For you</span>
-    <span className="ff-label">Odds</span>
-    <span />
+    <span className="ff-label max-md:hidden">You send, you get</span>
+    <span className="ff-label text-end">+pts/wk</span>
+    <span className="ff-label max-md:hidden">Odds</span>
+    <span className="max-md:hidden" />
   </div>
 )
 
@@ -653,7 +662,6 @@ export const TradeRow = ({ versions, data, analysis, tag, gradeMoved, onBuild }:
       </span>
       <span className={cx('num text-end font-mono text-13 font-semibold max-md:col-start-2 max-md:row-start-1', idea.myGain > 0 ? 'text-ff-pos' : 'text-ff-neg')}>
         {fmtSigned(idea.myGain, 1)}
-        <span className="ms-0.5 text-10.5 font-normal text-ff-muted">/wk</span>
       </span>
       <span className="flex items-center justify-end gap-2 md:justify-start">
         <OddsWord index={read.index} label={read.graded ? GRADE_LABEL[read.graded] : undefined} title={null} className="whitespace-nowrap text-12" />

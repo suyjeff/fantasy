@@ -722,14 +722,14 @@ const TradesView = ({
             )}
           </Panel>
 
-          <Panel title="Needs by team" pad={false} className="max-md:order-first">
+          <Panel title="Needs by team" actions={<span>pts/wk</span>} pad={false} className="max-md:order-first">
             <div className="grid grid-cols-1 gap-px bg-ff-line/60 sm:grid-cols-2 xl:grid-cols-3">
               {needCards.map((c) => (
                 <div key={c.team.rosterId} className={cx('flex min-w-0 flex-col gap-2 bg-ff-panel px-3 py-2.5', c.mine && 'shadow-[inset_2px_0_0_rgb(var(--ff-accent))]')}>
                   <div className="flex min-w-0 items-center gap-2">
                     <Avatar src={c.team.avatar} name={c.team.name} size={20} />
                     <span className={cx('min-w-0 flex-1 truncate text-13 text-ff-text', c.mine && 'font-medium')}>{c.team.name}</span>
-                    {c.mine ? <MineTag short /> : <span className="num text-11 text-ff-muted">{fmt(c.lineup)}/wk</span>}
+                    {c.mine ? <MineTag short /> : <span className="num text-11 text-ff-muted">{fmt(c.lineup)}</span>}
                   </div>
                   <div className="flex flex-wrap items-center gap-1.5">
                     {c.holes.length ? (
@@ -753,7 +753,7 @@ const TradesView = ({
                       <span className="me-1 font-mono text-ff-pos" aria-hidden>
                         +
                       </span>
-                      From your bench: {players[c.supply.id]?.name} <span className="num text-ff-muted">{c.supply.pos} {fmt(c.supply.pts)}/wk</span>
+                      From your bench: {players[c.supply.id]?.name} <span className="num text-ff-muted">{c.supply.pos} {fmt(c.supply.pts)}</span>
                     </p>
                   )}
                   {!c.mine && c.ideas > 0 && (

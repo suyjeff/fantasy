@@ -516,7 +516,7 @@ const LineupPanel = ({ read, mode, name, colour }: { read: Read; mode: Mode; nam
       pad={false}
       actions={
         <span className="num">
-          now {fmt(read.totalNow)}
+          now {fmt(read.totalNow)} pts
           {read.pNow != null && ` · ${pct(read.pNow)}`}
         </span>
       }
@@ -542,7 +542,12 @@ const LineupPanel = ({ read, mode, name, colour }: { read: Read; mode: Mode; nam
               </span>
               <span className="text-end">
                 <span className={cx('num block text-13', top ? 'font-semibold text-ff-text' : 'text-ff-text2')}>{o.win != null ? pct(o.win) : fmt(s?.total ?? null)}</span>
-                <span className="num block font-mono text-10.5 text-ff-muted">{o.win != null ? `${fmt(s?.total ?? null)} pts` : 'pts'}</span>
+                {o.win != null && (
+                  <span className="num block font-mono text-10.5 text-ff-muted">
+                    {fmt(s?.total ?? null)}
+                    <span className="sr-only"> pts</span>
+                  </span>
+                )}
               </span>
             </li>
           )
