@@ -32,6 +32,7 @@ import {
   type Column,
   type PageChange,
   Disclosure,
+  Footnote,
 } from '@/shared/ds'
 import { BehaviorTab, ForecastTab, OverviewTab, SystemTab } from './ModelSystem'
 import { COMPONENTS } from '@/features/power/PowerView'
@@ -51,20 +52,24 @@ const LABEL: Record<Sub, string> = {
 
 // ---------- Console pieces ----------
 
-/** One of the model's settings. A weight has a bar beside its figure. */
-const Setting = ({ label, value, share, hint }: { label: string; value: string; share?: number; hint: ReactNode }) => (
-  <div className="border-b border-ff-line px-3 py-2.5 last:border-b-0">
-    <div className="flex items-center gap-3">
-      <span className="min-w-0 flex-1 truncate text-13 text-ff-text">{label}</span>
-      {share != null && <Meter value={share} max={1} width={120} />}
-      <span className="num min-w-8 shrink-0 text-end text-13 text-ff-text">{value}</span>
+/** One of the model's settings. A weight has a bar under its figure. */
+const Setting = ({ label, value, share, hint, className }: { label: string; value: string; share?: number; hint: ReactNode; className?: string }) => (
+  <div className={cx('border-b border-ff-line px-3 py-2.5 last:border-b-0', className)}>
+    <div className="flex items-baseline justify-between gap-3">
+      <span className="min-w-0 truncate text-13 text-ff-text">{label}</span>
+      <span className="num shrink-0 text-13 text-ff-text">{value}</span>
     </div>
+    {share != null && (
+      <div className="my-2 flex">
+        <Meter value={share} max={1} width="100%" />
+      </div>
+    )}
     <p className="mt-1 text-11.5 leading-snug text-ff-muted">{hint}</p>
   </div>
 )
 
 const Code = ({ children }: { children: string }) => (
-  <pre className="ff-scroll ff-scroll-x font-mono text-11.5 leading-relaxed text-ff-text2">{children}</pre>
+  <pre className="ff-scroll ff-scroll-x border border-ff-line bg-ff-sunken px-3 py-2.5 font-mono text-11.5 leading-relaxed text-ff-text2">{children}</pre>
 )
 
 /** A z-score and its bar either side of a centre line, clipped at ±2.5. */
@@ -301,29 +306,34 @@ const PowerTab = ({ analysis }: { analysis: Analysis }) => {
   const formula = (
     <Panel title="Formula">
       <Code>{`z_k    = (x_k − μ_k) / σ_k
-r      = n / (n + ${RESULTS_PRIOR_GAMES})         roster r = 1
+r      = n / (n + ${RESULTS_PRIOR_GAMES})   roster r = 1
 c      = Σ (w_k / Σw) · r · z_k
-margin = c · sd(PPG)           pts/wk vs avg
+margin = c · sd(PPG)     pts/wk vs avg
 power  = 100 · Φ(margin / (σ√2))`}</Code>
-      <p className="mt-2 text-12.5 leading-relaxed text-ff-text2">
-        Components are z-scored across the <N>{analysis.teams.length}</N> teams, so only weight shares matter; one with no data yet drops out. Results shrink toward avg by games
-        played; roster strength doesn&apos;t. <N>50</N> = an avg team. Bars show regressed z, clipped at <N>±2.5</N>.
-      </p>
+      <div className="mt-2">
+        <Footnote label="How the weights become a score">
+          Components are z-scored across the <N>{analysis.teams.length}</N> teams, so only weight shares matter; one with no data yet drops out. Results shrink toward avg by
+          games played; roster strength doesn&apos;t. <N>50</N> = an avg team. Bars show regressed z, clipped at <N>±2.5</N>.
+        </Footnote>
+      </div>
     </Panel>
   )
 
-  // The weights and the formula sit side by side over the ranking; stacked, the formula goes last.
   return (
-    <div className="ff-grid-gap grid grid-cols-1 lg:grid-cols-2">
+    <div className="ff-stack">
       <Panel title="Weights" pad={false}>
-        {shares.map((c) => (
-          <Setting key={c.key} label={c.label} value={pct(c.share)} share={c.share} hint={POWER_HINT[c.key]} />
-        ))}
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5">
+          {shares.map((c) => (
+            <Setting key={c.key} label={c.label} value={pct(c.share)} share={c.share} hint={POWER_HINT[c.key]} className="sm:odd:border-e xl:border-b-0 xl:border-e last:xl:border-e-0" />
+          ))}
+        </div>
       </Panel>
-      <Panel title="Composite ranking" pad={false} className="min-w-0 lg:order-last lg:col-span-2">
-        <Table rows={analysis.power} rowKey={(p) => p.rosterId} columns={columns} defaultSort="rk" defaultDesc rowClass={(p) => cx(p.rosterId === analysis.myRosterId && 'ff-mine')} />
-      </Panel>
-      {formula}
+      <div className="ff-grid-gap grid grid-cols-1 2xl:grid-cols-[minmax(0,1fr)_340px]">
+        <Panel title="Composite ranking" pad={false}>
+          <Table rows={analysis.power} rowKey={(p) => p.rosterId} columns={columns} defaultSort="rk" defaultDesc rowClass={(p) => cx(p.rosterId === analysis.myRosterId && 'ff-mine')} />
+        </Panel>
+        {formula}
+      </div>
     </div>
   )
 }
