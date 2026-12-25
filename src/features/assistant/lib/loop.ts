@@ -240,7 +240,7 @@ export const runModelTurn = async (args: TurnInput, onEvent: (e: AsgmEvent) => v
         continue
       }
       // An error of our own (not the provider's words): its detail is for the console, not the reader.
-      if (!(e instanceof AsgmError) && typeof console !== 'undefined') console.warn('[asgm] model call failed', e)
+      if (!(e instanceof AsgmError)) console.warn('[asgm] model call failed', e)
       const err = e instanceof AsgmError ? e : new AsgmError('provider', "Couldn't get an answer. Ask again.")
       // What the app already worked out still shows, under the error.
       showCards(reading)

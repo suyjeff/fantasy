@@ -36,7 +36,7 @@ export const runTurn = async (args: RunTurnArgs, onEvent: (e: AsgmEvent) => void
     if (signal.aborted) onEvent({ type: 'error', code: 'aborted', message: 'Stopped.' })
     else {
       // A bug of ours: the detail is for the console, the reader gets what to do.
-      if (typeof console !== 'undefined') console.error('[asgm]', e)
+      console.error('[asgm]', e)
       onEvent({ type: 'error', code: 'provider', message: "Couldn't get an answer. Ask again." })
     }
   }

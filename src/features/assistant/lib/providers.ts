@@ -122,14 +122,7 @@ const dataOf = (block: string) =>
 
 /** Server-sent events from a fetch body, one data payload at a time. */
 export async function* sse(res: Response, signal: AbortSignal): AsyncGenerator<string> {
-  if (!res.body) {
-    for (const block of (await res.text()).split(/\r?\n\r?\n/)) {
-      const d = dataOf(block)
-      if (d) yield d
-    }
-    return
-  }
-  const reader = res.body.getReader()
+  const reader = res.body!.getReader()
   const dec = new TextDecoder()
   let buf = ''
   try {
@@ -152,11 +145,7 @@ export async function* sse(res: Response, signal: AbortSignal): AsyncGenerator<s
     if (signal.aborted) throw new AsgmError('aborted', 'Stopped.')
     throw new AsgmError('offline', 'The connection dropped mid-answer. Ask again.')
   } finally {
-    try {
-      reader.releaseLock()
-    } catch {
-      // already released
-    }
+    reader.releaseLock()
   }
 }
 
@@ -420,7 +409,7 @@ const house = async (req: CompleteReq): Promise<CompleteRes> => {
   }
   if (!res.ok) {
     // The relay says why a model call came back empty (what Workers AI returned): for whoever reads the console.
-    if (j?.why && typeof console !== 'undefined') console.warn(`[asgm] free model: ${String(j.why).slice(0, 200)}`)
+    if (j?.why) console.warn(`[asgm] free model: ${String(j.why).slice(0, 200)}`)
     const code = j?.code
     const msg = typeof j?.error === 'string' ? j.error : null
     if (code === 'quota') throw new AsgmError('quota', msg ?? "That's today's free questions for this browser. They reset at midnight UTC; add your own key in settings to keep going.")
@@ -445,7 +434,6 @@ const house = async (req: CompleteReq): Promise<CompleteRes> => {
 /** One model round trip on the chosen provider. */
 export const complete = (provider: AsgmProvider, key: StoredKey | null, req: CompleteReq): Promise<CompleteRes> => {
   if (provider === 'house') return house(req)
-  if (provider === 'mock') return Promise.reject(new AsgmError('provider', 'The mock provider has no model.'))
   if (!key || key.provider !== provider || !key.key) return Promise.reject(new AsgmError('key', `Add your ${what(provider)} key in settings first.`))
   if (provider === 'anthropic') return anthropic(key, req)
   if (provider === 'gemini') return gemini(key, req)

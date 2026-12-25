@@ -9,7 +9,7 @@ export const KEY_PROVIDERS: AsgmKeyProvider[] = ['groq', 'openai', 'anthropic', 
 
 const store = (): Storage | null => {
   try {
-    return typeof window !== 'undefined' ? window.localStorage : null
+    return window.localStorage
   } catch {
     return null
   }
@@ -53,10 +53,7 @@ export const clientId = (): string => {
   } catch {
     // fall through
   }
-  const bytes = new Uint8Array(12)
-  if (typeof crypto !== 'undefined' && crypto.getRandomValues) crypto.getRandomValues(bytes)
-  else for (let i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256)
-  pageClient = Array.from(bytes, (b) => b.toString(36).padStart(2, '0')).join('').slice(0, 24).padEnd(16, '0')
+  pageClient = Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(36).padStart(2, '0')).join('').slice(0, 24).padEnd(16, '0')
   try {
     s?.setItem(CLIENT, pageClient)
   } catch {

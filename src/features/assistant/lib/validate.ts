@@ -51,8 +51,8 @@ const COMPARATIVE = new Set(['tougher', 'harder', 'softer', 'easier', 'better', 
  */
 const MATCH_NOUN = new Set(['matchup', 'matchups', 'match-up', 'draw', 'slate', 'schedule'])
 const DEF_NOUN = new Set(['defense', 'defence', 'defenses', 'd', 'secondary', 'coverage', 'unit', 'front', 'dst'])
-const COPULA = new Set(['is', 'looks', 'remains', 'seems', 'are', 'was', 'becomes', 'stays', 'appears', 'isn’t', "isn't", 'aren’t', "aren't"])
-const NEG = new Set(['not', 'no', 'never', 'hardly', "isn't", 'isn’t', "aren't", 'aren’t', "wasn't", 'wasn’t', "doesn't", 'doesn’t'])
+const COPULA = new Set(['is', 'looks', 'remains', 'seems', 'are', 'was', 'becomes', 'stays', 'appears', "isn't", "aren't"])
+const NEG = new Set(['not', 'no', 'never', 'hardly'])
 /** Words that may stand between a copula and its adjective. */
 const INTENSE = new Set(['very', 'really', 'pretty', 'quite', 'so', 'too', 'even', 'super', 'extremely', 'genuinely', 'truly'])
 /** A softer qualifier after a negation ("not as tough", "not that soft") says too little to check. */
@@ -126,7 +126,7 @@ export const claimsIn = (text: string, one = false): ClaimAt[] => {
     for (let k = i - 1; k >= Math.max(0, i - 5); k--) {
       if (MATCH_NOUN.has(low[k]) || DEF_NOUN.has(low[k])) {
         const between = low.slice(k + 1, i)
-        if (between.some((w) => COPULA.has(w) || w.endsWith("'s") || w === "it's")) return [MATCH_NOUN.has(low[k]) ? 'match' : 'def', k]
+        if (between.some((w) => COPULA.has(w) || w.endsWith("'s"))) return [MATCH_NOUN.has(low[k]) ? 'match' : 'def', k]
       }
     }
     return null

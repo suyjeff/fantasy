@@ -344,8 +344,7 @@ const lineupTool: ToolDef = {
       const prob = beats(pb, spreadOf(lg, alt, pb), ps, spreadOf(lg, p.id, ps))
       if (ps - pb < 3.5 || prob > 0.35) calls.push({ s: p.id, b: alt, margin: ps - pb, p: prob })
     })
-    const seen = new Set<string>()
-    const close = calls.sort((x, y) => x.margin - y.margin).filter((c) => (seen.has(c.s + c.b) ? false : (seen.add(c.s + c.b), true))).slice(0, 3)
+    const close = calls.sort((x, y) => x.margin - y.margin).slice(0, 3)
     if (close.length) {
       out.push(`Close calls: ${close.map((c) => `${nameOf(lg, c.s)} over ${nameOf(lg, c.b)} by ${r1(c.margin)} (${nameOf(lg, c.b)} outscores him ${pct(c.p)} of the time)`).join('; ')}.`)
       // The closest one's reasons, tagged, so the matchup in it cannot be read backwards.
