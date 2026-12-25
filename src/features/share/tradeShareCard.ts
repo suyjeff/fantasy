@@ -81,7 +81,7 @@ export const loadCardFonts = () => {
 
 // ---- The scale ----
 
-/** One size's measures, on an 8px grid (`u`). No word is under `min`, which is about 9px when the card is `thumb` wide. */
+/** One size's measures, on an 8px grid (`u`). No word is under `min`: about 9px in a chat, where the card is 320 to 360px wide. */
 type Spec = {
   W: number
   H: number
@@ -89,7 +89,6 @@ type Spec = {
   pad: number
   u: number
   min: number
-  thumb: number
   title: number
   titleMin: number
   titleLines: number
@@ -100,14 +99,12 @@ type Spec = {
   noteLines: number
   wide: boolean
 }
-const SQUARE: Spec = { W: 1080, H: 1080, pad: 72, u: 8, min: 32, thumb: 320, title: 60, titleMin: 46, titleLines: 2, name: 42, value: 60, face: 80, note: 34, noteLines: 3, wide: false }
-const SPECS: Record<CardFormat, Spec> = {
+const SQUARE: Spec = { W: 1080, H: 1080, pad: 72, u: 8, min: 32, title: 60, titleMin: 46, titleLines: 2, name: 42, value: 60, face: 80, note: 34, noteLines: 3, wide: false }
+export const SPECS: Record<CardFormat, Spec> = {
   square: SQUARE,
   story: { ...SQUARE, H: 1350, title: 64 },
-  og: { W: 1200, H: 630, pad: 48, u: 8, min: 32, thumb: 360, title: 50, titleMin: 40, titleLines: 1, name: 36, value: 48, face: 64, note: 32, noteLines: 2, wide: true },
+  og: { W: 1200, H: 630, pad: 48, u: 8, min: 32, title: 50, titleMin: 40, titleLines: 1, name: 36, value: 48, face: 64, note: 32, noteLines: 2, wide: true },
 }
-/** The least a word may be on a card of this size, and the width it is judged at: for the tests and the sheet. */
-export const cardFloor = (format: CardFormat) => ({ px: SPECS[format].min, thumb: SPECS[format].thumb, pad: SPECS[format].pad })
 
 // ---- Colour ----
 
@@ -130,7 +127,7 @@ type Ctx = CanvasRenderingContext2D
 type Rect = { x: number; y: number; w: number; h: number }
 type Font = { px: number; w?: number; mono?: boolean; track?: number }
 
-/** Where a word was drawn and the room it was given: the overflow check reads these (`cardIssues`). */
+/** Where a word was drawn and the room it was given: the tests check these for overflow. */
 export type TextBox = { text: string; x: number; y: number; w: number; h: number; px: number; box: Rect; what: string }
 
 const fontOf = (f: Font) => `${f.w ?? 400} ${Math.round(f.px)}px ${f.mono ? MONO : SANS}`
@@ -1027,7 +1024,7 @@ const drawFooter = (e: Env) => {
 export type DrawOptions = {
   /** Backing pixels per card pixel: the preview draws at the size it is shown, times the screen's density. */
   scale?: number
-  /** Filled with every word drawn and the room it had (`cardIssues` reads it). */
+  /** Filled with every word drawn and the room it had (for the tests). */
   audit?: TextBox[]
   /** Filled with the blocks the layout chose, for tuning. */
   trace?: string[]
@@ -1151,31 +1148,6 @@ const lastResort = (e: Env, r: Rect, opt: DrawOptions) => {
   }
   opt.trace?.push('last resort')
   place(e, fallback, r)
-}
-
-/**
- * What is wrong with a drawn card, from its audit: a word wider than its room or outside it, outside the safe area,
- * under the size's floor, or over another word. Empty when the card is clean.
- */
-export const cardIssues = (audit: TextBox[], format: CardFormat) => {
-  const S = SPECS[format]
-  const out: string[] = []
-  const eps = 0.75
-  for (const t of audit) {
-    if (t.what === 'deco') continue
-    if (t.px < S.min - 0.01) out.push(`small ${t.px}px: ${t.text}`)
-    if (t.x < t.box.x - eps || t.x + t.w > t.box.x + t.box.w + eps) out.push(`overflow ${Math.round(t.x + t.w - t.box.x - t.box.w)}px: ${t.text}`)
-    if (t.y < t.box.y - eps - t.px * 0.15 || t.y + t.h > t.box.y + t.box.h + eps + t.px * 0.15) out.push(`out of its row: ${t.text}`)
-    if (t.x < S.pad - eps || t.x + t.w > S.W - S.pad + eps || t.y < S.pad - t.px * 0.2 - eps || t.y + t.h > S.H - S.pad + t.px * 0.2 + eps) out.push(`outside the safe area: ${t.text}`)
-  }
-  const words = audit.filter((t) => t.what !== 'deco')
-  for (let i = 0; i < words.length; i++)
-    for (let j = i + 1; j < words.length; j++) {
-      const a = words[i]
-      const b = words[j]
-      if (a.x < b.x + b.w - eps && b.x < a.x + a.w - eps && a.y < b.y + b.h - eps && b.y < a.y + a.h - eps) out.push(`overlap: ${a.text} / ${b.text}`)
-    }
-  return out
 }
 
 /** The finished card in a new canvas: fonts and pictures first, then the draw. */
