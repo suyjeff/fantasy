@@ -4,6 +4,8 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { gzipSync } from 'node:zlib'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { setKernel } from '@/engine/kernelHost'
+import { testKernel } from '@/__tests__/testKernel'
 import { canon, hash } from './canon'
 import { LEAGUES } from './leagues'
 import { sections } from './sections'
@@ -16,6 +18,7 @@ const names = Object.keys(LEAGUES).filter((n) => !only || only.includes(n))
 
 beforeAll(() => {
   vi.useFakeTimers({ toFake: ['Date'] })
+  if (process.env.GOLDEN_KERNEL) setKernel(testKernel())
   for (const d of [OUT, BASE]) mkdirSync(d, { recursive: true })
 })
 afterAll(() => vi.useRealTimers())
