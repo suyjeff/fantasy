@@ -5,13 +5,13 @@ import { build, pack, unpack } from '@/engine/engine'
 import { suggestBid } from '@/engine/faab'
 import { tradeLeverage, weekStakes } from '@/engine/forecast'
 import { dropCandidates, findMoves } from '@/engine/moves'
-import { oneGame, playerCV } from '@/engine/oneGame'
+import { gameRanges, leanOf, playerCV } from '@/engine/oneGame'
 import { pathsSteps } from '@/engine/playoffPaths'
 import { myPlayoffs, playoffView } from '@/engine/playoffMode'
 import { drawSteps, newBank, reachSteps } from '@/engine/seasonBank'
 import { scoutTeam } from '@/engine/scout'
 import { searchTrades, tradeBase, waiverTargets } from '@/engine/search'
-import { buildSlate, not, positionCV } from '@/engine/slate'
+import { buildSlate, positionCV } from '@/engine/slate'
 import { applyTrade, drain, scoreTrades, type TradeIdea } from '@/engine/trades'
 import { impliedTotals, planWaivers, pointsAllowed, positionSpread, streamReasons, streamRows, WEEKLY_STREAM } from '@/engine/waivers'
 import { DEFAULT_POWER_WEIGHTS } from '@/engine/power'
@@ -131,9 +131,9 @@ export const sections = (loaded: LeagueData, live: Adjustments, now: number): Re
   const slate = buildSlate({ week, games: data.schedule?.games ?? [], players, matchups: data.matchupsByWeek[week] ?? [], lineups, proj, cv, sigma, totals, stakes, now })
   out.slate = slate
   const cvOf = playerCV(analysis.values, players, cv)
-  out.oneGame = slate.matchups.flatMap((m) => [[m.a, m.b, m.pA] as const, [m.b, m.a, not(m.pA)] as const]).map(([a, b, p]) => {
-    const g = oneGame({ slots: analysis.slots, roster: analysis.teamById[a.rosterId].players, players, proj, cv: cvOf, opp: { mu: b.mu, sd: b.sd }, sigma, p: p ?? undefined })
-    return g && { me: a.rosterId, ...g, ranges: analysis.teamById[a.rosterId].players.map((id) => [id, g.range(id)]) }
+  out.oneGame = slate.matchups.flatMap((m) => [slate.managers[m.a.rosterId], slate.managers[m.b.rosterId]]).map((m) => {
+    const range = gameRanges(analysis.slots, analysis.teamById[m.rosterId].players, players, proj, cvOf, sigma)
+    return { me: m.rosterId, lean: m.win == null ? null : leanOf(m.win), ranges: analysis.teamById[m.rosterId].players.map((id) => [id, range(id)]) }
   })
 
   // ---- The playoffs ----

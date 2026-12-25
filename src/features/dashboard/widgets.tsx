@@ -15,7 +15,6 @@ import { NewsBlurb } from '@/shared/ui/PlayerNews'
 import ScheduleStrip from '@/shared/ui/ScheduleStrip'
 import { useFantasy, useTradeRead } from '@/shared/store/fantasy'
 import { useNews } from '@/shared/hooks/useNews'
-import { useOneGame } from '@/shared/hooks/useOneGame'
 import { usePlayoffs, type Playoffs } from '@/shared/hooks/usePlayoffs'
 import { bowlName, onPath } from '@/engine/bracket'
 import { isPlayoffMode, tradeWindow } from '@/engine/playoffMode'
@@ -536,20 +535,7 @@ const TradeIdeas = () => {
 const Lineup = ({ sel, select }: WidgetProps) => {
   const { models, analysis, data } = useFantasy('models', 'analysis', 'data')
   const week = models.forecast?.nextWeek[0]?.week ?? data.horizon[0]?.week ?? null
-  const best = useWeekLineup(analysis.myRosterId, week)
-  // Playoff mode: the lineup likeliest to win this one game, where it differs from the one that projects the most.
-  const one = useOneGame()
-  // Its lineup is read from the slate's projections, so it is taken whole, slot by slot: no one shows twice.
-  const ptsAt = week != null ? (data.projectionsByWeek[week] ?? data.horizon.find((x) => x.week === week)?.pts) : undefined
-  const rows =
-    best && one && one.week === week && one.calls.length
-      ? best.map((r, i) => {
-          const id = one.lineup[i] ?? null
-          if (id === r.id) return r
-          const c = one.calls.find((x) => x.slot === i && x.start === id)
-          return { ...r, id, pts: id ? (best.find((x) => x.id === id)?.pts ?? ptsAt?.[id] ?? 0) : 0, lean: c?.kind }
-        })
-      : best
+  const rows = useWeekLineup(analysis.myRosterId, week)
   if (!rows) return <NoForecast />
   return (
     <div>
@@ -562,7 +548,7 @@ const Lineup = ({ sel, select }: WidgetProps) => {
       {rows.map((r, i) => (
         <Row key={i} onClick={r.id ? () => select({ player: r.id! }) : undefined} active={!!r.id && sel.player === r.id} label={r.id ? `Follow ${data.players[r.id]?.name ?? 'player'}` : undefined}>
           <span className="w-9 font-mono text-10.5 text-ff-muted">{r.slot}</span>
-          <span className="min-w-0 flex-1">{r.id ? <PlayerName player={data.players[r.id]} id={r.id} size={18} avatar={false} sub={'lean' in r && r.lean ? `for the ${r.lean}` : undefined} /> : <FreeAgentPick eligible={r.eligible} week={week} size={18} avatar={false} />}</span>
+          <span className="min-w-0 flex-1">{r.id ? <PlayerName player={data.players[r.id]} id={r.id} size={18} avatar={false} /> : <FreeAgentPick eligible={r.eligible} week={week} size={18} avatar={false} />}</span>
           {/* A waiver-filled slot's number is the model's replacement estimate, not anyone's Sleeper projection. */}
           <span className="w-12 text-end">
             {r.id ? (

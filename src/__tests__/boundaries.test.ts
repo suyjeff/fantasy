@@ -19,7 +19,6 @@ const SHARED_FROM: Record<string, { by: string[]; why: string }> = {
   'features/assistant/AsgmButtons.tsx': { by: ['matchups', 'me', 'players', 'playoffs', 'startsit', 'trades', 'waivers'], why: 'the Ask GM buttons a page or sheet carries' },
   'features/assistant/AsgmProvider.tsx': { by: ['palette', 'settings', 'startsit', 'trades'], why: 'what a page tells Assistant GM it shows, and opening it (useAsgm, useAsgmContext)' },
   'features/assistant/AsgmSettings.tsx': { by: ['settings'], why: "Settings' Assistant GM category is the assistant's own panel" },
-  'features/assistant/lib/index.ts': { by: ['matchups'], why: 'the context type a note hands Assistant GM (AsgmContext)' },
   'features/assistant/lib/types.ts': { by: ['startsit'], why: 'the context type a take hands Assistant GM (AsgmContext)' },
   'features/assistant/lib/league.ts': { by: ['startsit'], why: "Start/Sit's GM take reads the league as the assistant does" },
   'features/assistant/lib/judge.ts': { by: ['startsit'], why: "Start/Sit's GM take is the assistant's own judgement of the call" },
@@ -33,7 +32,6 @@ const SHARED_FROM: Record<string, { by: string[]; why: string }> = {
   'features/share/shareCards.ts': { by: ['playoffs'], why: "the round recap card draws with the share cards' canvas helpers" },
   'features/power/PowerView.tsx': { by: ['model', 'playoffs'], why: "the power components (COMPONENTS) Model › Tuning weighs, and the odds grid (OddsGrid) Playoffs shows" },
   'features/playoffs/PlayoffBanner.tsx': { by: ['dashboard'], why: "the Dashboard's playoff head" },
-  'features/matchups/OneGameNote.tsx': { by: ['me'], why: "My team's one-game lineup note is the matchup sheet's" },
 }
 
 const SRC = resolve(__dirname, '..')

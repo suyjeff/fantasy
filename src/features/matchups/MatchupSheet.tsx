@@ -7,7 +7,6 @@ import { PairLead, SheetBody, SheetContent, SheetHeader, SheetSection, useSheet,
 import { CLOSE_GAME } from '@/shared/lib/labels'
 import { AskGm } from '@/features/assistant/AsgmButtons'
 import { MatchupPreview, playoffRoundOf } from './MatchupPreview'
-import { OneGameNote } from './OneGameNote'
 import { useOneGame } from '@/shared/hooks/useOneGame'
 import { usePlayoffs } from '@/shared/hooks/usePlayoffs'
 import { gameStakes } from '@/shared/ui/playoffs/Status'
@@ -105,9 +104,6 @@ const MatchupSheet = ({ week, a, b }: { week: number; a: number; b: number }) =>
             </div>
           )
         })()}
-        {round && one?.lean && (one.opponent === a || one.opponent === b) && one.week === week && (
-          <OneGameNote one={one} name={(id) => data.players[id]?.name ?? id} compact />
-        )}
         {round && <MatchupPreview m={m} me={analysis.myRosterId} />}
         {po.set && (sA || sB) && (
           // What the game is for on each side: the title odds a win carries, a place, or the toilet bowl's last place.
