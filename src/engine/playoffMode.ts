@@ -11,7 +11,7 @@ import { bowlName, buildBracket, currentRound, gameOf, onPath, seedsFrom, standi
 import { divisionsOf } from './forecast'
 import type { Models } from './models'
 import { roundName } from './playoffSim'
-import { hasMedianGame, medianResults } from './power'
+import { hasMedianGame, hasScores, medianResults, opponentRow } from './power'
 import type { SleeperBracketGame, SleeperMatchup } from '@/data/types'
 import type { LeagueData } from '@/data/useLeagueData'
 import { ordinal } from '@/shared/lib/format'
@@ -65,6 +65,12 @@ const title = (g: SleeperBracketGame) => !g.p || g.p === 1
 
 const OFF: Omit<MyPlayoffs, 'week'> = { on: false, alive: null, over: false, champion: null, bye: false, opponent: null, weeks: [], finalWeek: null }
 
+/** Sleeper's own records where it keeps them (they count commissioner-set scores, as its seeding does), else null. */
+const officialRows = ({ provider, rosters }: ModeData) =>
+  provider !== 'espn' && rosters?.length && rosters.every((r) => r.settings?.wins != null)
+    ? rosters.map((r) => ({ rosterId: r.roster_id, wins: r.settings!.wins ?? 0, ties: r.settings!.ties ?? 0, pf: (r.settings!.fpts ?? 0) + (r.settings!.fpts_decimal ?? 0) / 100 }))
+    : null
+
 /**
  * Final regular-season standings, seed 1 first, as playoffView seeds them: Sleeper's records where it keeps them, else
  * the results in the schedule before the playoffs. Null without rosters to seed.
@@ -72,28 +78,27 @@ const OFF: Omit<MyPlayoffs, 'week'> = { on: false, alive: null, over: false, cha
 const seedOrderOf = (data: ModeData): number[] | null => {
   const rosters = data.rosters ?? []
   if (!rosters.length) return null
-  const official = data.provider !== 'espn' && rosters.every((r) => r.settings?.wins != null)
-  const rows = official
-    ? rosters.map((r) => ({ rosterId: r.roster_id, wins: r.settings!.wins ?? 0, ties: r.settings!.ties ?? 0, pf: (r.settings!.fpts ?? 0) + (r.settings!.fpts_decimal ?? 0) / 100 }))
-    : (() => {
-        const rec = new Map(rosters.map((r) => [r.roster_id, { rosterId: r.roster_id, wins: 0, ties: 0, pf: 0 }]))
-        const add = (t: number, res: 'W' | 'L' | 'T') => {
-          const x = rec.get(t)
-          if (x && res !== 'L') res === 'W' ? x.wins++ : x.ties++
+  const rows =
+    officialRows(data) ??
+    (() => {
+      const rec = new Map(rosters.map((r) => [r.roster_id, { rosterId: r.roster_id, wins: 0, ties: 0, pf: 0 }]))
+      const add = (t: number, res: 'W' | 'L' | 'T') => {
+        const x = rec.get(t)
+        if (x && res !== 'L') res === 'W' ? x.wins++ : x.ties++
+      }
+      const start = data.playoffWeeks[0] ?? Infinity
+      for (const [w, ms] of Object.entries(data.matchupsByWeek)) {
+        if (Number(w) >= start || !hasScores(ms)) continue
+        for (const m of ms) {
+          const x = rec.get(m.roster_id)
+          if (x) x.pf += m.points ?? 0
+          const o = opponentRow(ms, m)
+          if (o) add(m.roster_id, (m.points ?? 0) > (o.points ?? 0) ? 'W' : (m.points ?? 0) < (o.points ?? 0) ? 'L' : 'T')
         }
-        const start = data.playoffWeeks[0] ?? Infinity
-        for (const [w, ms] of Object.entries(data.matchupsByWeek)) {
-          if (Number(w) >= start || !ms.some((m) => (m.points ?? 0) > 0)) continue
-          for (const m of ms) {
-            const x = rec.get(m.roster_id)
-            if (x) x.pf += m.points ?? 0
-            const o = m.matchup_id != null ? ms.find((y) => y.matchup_id === m.matchup_id && y.roster_id !== m.roster_id) : undefined
-            if (o) add(m.roster_id, (m.points ?? 0) > (o.points ?? 0) ? 'W' : (m.points ?? 0) < (o.points ?? 0) ? 'L' : 'T')
-          }
-          if (hasMedianGame(data.league)) for (const [t, res] of Object.entries(medianResults(ms.map((m) => ({ rosterId: m.roster_id, points: m.points ?? 0 }))))) add(Number(t), res)
-        }
-        return [...rec.values()]
-      })()
+        if (hasMedianGame(data.league)) for (const [t, res] of Object.entries(medianResults(ms.map((m) => ({ rosterId: m.roster_id, points: m.points ?? 0 }))))) add(Number(t), res)
+      }
+      return [...rec.values()]
+    })()
   return seedsFrom(rows, divisionsOf(rosters, data.league.settings?.divisions as number | undefined))
 }
 
@@ -131,9 +136,7 @@ export const myPlayoffs = (data: ModeData, me: number | null | undefined): MyPla
   const bracket = data.brackets?.winners
   const opponentOf = () => {
     const ms = data.matchupsByWeek[week] ?? []
-    const mine = ms.find((m) => m.roster_id === me)
-    if (!mine || mine.matchup_id == null) return null
-    return ms.find((m) => m.matchup_id === mine.matchup_id && m.roster_id !== me)?.roster_id ?? null
+    return opponentRow(ms, ms.find((m) => m.roster_id === me))?.roster_id ?? null
   }
   const ahead = (from: number) => rounds.slice(from).flat().filter((w) => w >= week)
   const base = { ...OFF, on: true, week, finalWeek }
@@ -201,7 +204,7 @@ const isCurrent = (data: LeagueData) => data.league.season === data.state.season
 export const clockOf = (data: LeagueData): WeekClock => {
   if (!isCurrent(data)) return { week: 99, started: true }
   const week = Number(data.state.week ?? 0)
-  return { week, started: (data.matchupsByWeek[week] ?? []).some((m) => (m.points ?? 0) > 0) }
+  return { week, started: hasScores(data.matchupsByWeek[week]) }
 }
 
 /** The playoffs as they stand, from the league as loaded. `points` and `clock` can be given fresher (a live read). */
@@ -216,13 +219,9 @@ export const playoffView = (
   const start = Number(data.league.settings?.playoff_week_start ?? rounds[0]?.[0] ?? 15)
   const nPlayoff = Math.min(input.playoffTeams || 0, analysis.teams.length)
   const clock = fresh?.clock ?? clockOf(data)
-  // Sleeper's own records where it keeps them (they count commissioner-set scores, as its seeding does), else the
-  // league as loaded.
-  const official = data.provider !== 'espn' && data.rosters.length > 0 && data.rosters.every((r) => r.settings?.wins != null)
   const order = seedsFrom(
-    official
-      ? data.rosters.map((r) => ({ rosterId: r.roster_id, wins: r.settings!.wins ?? 0, ties: r.settings!.ties ?? 0, pf: (r.settings!.fpts ?? 0) + (r.settings!.fpts_decimal ?? 0) / 100 }))
-      : analysis.seasons.map((s) => ({ rosterId: s.rosterId, wins: s.wins, ties: s.ties, pf: s.pf })),
+    officialRows(data) ??
+      analysis.seasons.map((s) => ({ rosterId: s.rosterId, wins: s.wins, ties: s.ties, pf: s.pf })),
     input.divisions,
   ).filter((t) => analysis.teamById[t])
   const points = fresh?.points ?? weekPoints(data.matchupsByWeek, rounds.flat())
@@ -299,10 +298,9 @@ export const pairAsBracket = (ms: SleeperMatchup[], pairs: [number, number][]): 
     id.set(a, i + 1)
     id.set(b, i + 1)
   })
-  const partner = (m: SleeperMatchup) => (m.matchup_id == null ? null : (ms.find((x) => x.matchup_id === m.matchup_id && x.roster_id !== m.roster_id)?.roster_id ?? null))
   const agrees = ms.every((m) => {
     const p = pairs.find((x) => x.includes(m.roster_id))
-    return p ? partner(m) === (p[0] === m.roster_id ? p[1] : p[0]) : m.matchup_id == null
+    return p ? opponentRow(ms, m)?.roster_id === (p[0] === m.roster_id ? p[1] : p[0]) : m.matchup_id == null
   })
   if (agrees) return ms
   return ms.map((m) => ({ ...m, matchup_id: id.get(m.roster_id) ?? null }))

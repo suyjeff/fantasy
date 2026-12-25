@@ -6,8 +6,9 @@ import { dealFromIdea, readDeal, rostersOf, type Deal } from '@/engine/deal'
 import { suggestBid } from '@/engine/faab'
 import { leverageSteps, lockKey, phi, phiInv, type SimTeam } from '@/engine/forecast'
 import { optimalLineup, type LineupPlayer } from '@/engine/lineup'
-import { leanOf, playerCV } from '@/engine/oneGame'
+import { leanOf, playerCV, spreadScale } from '@/engine/oneGame'
 import { myPlayoffs, tradeWindow } from '@/engine/playoffMode'
+import { opponentRow } from '@/engine/power'
 import { formText } from '@/engine/momentum'
 import { dropCandidates } from '@/engine/moves'
 import { loadNews } from '@/data/news'
@@ -132,8 +133,7 @@ const weekScale = (lg: AsgmLeague, week: number) =>
     const mine = lg.myRosterId != null ? (lg.analysis.teamById[lg.myRosterId]?.players ?? []) : []
     const on = optimalLineup(lg.analysis.slots, lp(lg, mine, weekPts(lg, week))).assignments.filter((p): p is LineupPlayer => !!p && p.pts > 0)
     const sigma = lg.models.forecast?.sigma ?? lg.models.forecastInput.sigmaFallback
-    const scale = on.length ? Math.min(2.5, Math.max(0.8, sigma / Math.sqrt(sum(on.map((p) => (cv(p.id) * Math.max(1, p.pts)) ** 2))))) : 1
-    return { cv, scale }
+    return { cv, scale: spreadScale(on.map((p) => cv(p.id) * Math.max(1, p.pts)), sigma) }
   })
 
 /**
@@ -1440,11 +1440,10 @@ const scheduleTool: ToolDef = {
     const rid = must(resolveTeam(lg, a.team))
     const vs = a.vs != null && a.vs !== '' ? must(resolveTeam(lg, a.vs)) : null
     const { data, analysis } = lg
-    const game = (ms: { roster_id: number; matchup_id: number | null; points?: number | null }[] | undefined, r: number) => {
-      const m = ms?.find((x) => x.roster_id === r)
-      if (!m || m.matchup_id == null) return null
-      const o = ms!.find((x) => x.matchup_id === m.matchup_id && x.roster_id !== r)
-      return o ? { opp: o.roster_id, pf: m.points ?? 0, pa: o.points ?? 0 } : null
+    const game = (ms: AsgmLeague['data']['matchupsByWeek'][number] = [], r: number) => {
+      const m = ms.find((x) => x.roster_id === r)
+      const o = opponentRow(ms, m)
+      return m && o ? { opp: o.roster_id, pf: m.points ?? 0, pa: o.points ?? 0 } : null
     }
     const out = [`${teamName(lg, rid)}${rid === lg.myRosterId ? ' (you)' : ''}: ${recordOf(lg, rid)}, ${ordinal(standingOf(lg, rid))} in the standings.`]
     const played = data.regularWeeks.map((w) => ({ w, g: game(data.matchupsByWeek[w], rid) })).filter((x) => x.g)

@@ -16,6 +16,10 @@ const Z80 = 0.8416
 /** Games of a player's own record that weigh as much as his position's spread. */
 const CV_PRIOR = 6
 
+/** What a lineup's starters' own spreads (`raw`, points) are scaled by, so together they carry the league's weekly σ. */
+export const spreadScale = (raw: number[], sigma: number) =>
+  raw.length ? Math.min(2.5, Math.max(0.8, sigma / Math.sqrt(raw.reduce((a, x) => a + x * x, 0) || 1))) : 1
+
 /** Each player's week-to-week spread as a share of his projection: his own season, shrunk toward his position's. */
 export const playerCV = (values: Record<string, PlayerValue>, players: PlayerMap, posCV: Record<string, number>) => {
   const cache = new Map<string, number>()
@@ -49,9 +53,7 @@ export const sideOf = (slots: Slot[], roster: string[], players: PlayerMap, proj
   )
   const on = best.assignments.filter((p): p is NonNullable<typeof p> => !!p && p.pts > 0)
   const raw = on.map((p) => cv(p.id) * Math.max(1, p.pts))
-  const v = raw.reduce((a, b) => a + b * b, 0)
-  const k = Math.min(2.5, Math.max(0.8, sigma / Math.sqrt(v || 1)))
-  return { mu: best.total, sd: Math.sqrt(v) * k }
+  return { mu: best.total, sd: Math.sqrt(raw.reduce((a, x) => a + x * x, 0)) * spreadScale(raw, sigma) }
 }
 
 /**
@@ -64,8 +66,7 @@ export const gameRanges = (slots: Slot[], roster: string[], players: PlayerMap, 
     slots,
     roster.filter((id) => players[id]).map((id) => ({ id, fpos: players[id].fpos, pts: proj[id] ?? 0 })),
   )
-  const v = assignments.reduce((a, p) => a + (p && p.pts > 0 ? raw(p.id) ** 2 : 0), 0)
-  const k = Math.min(2.5, Math.max(0.8, sigma / Math.sqrt(v || 1)))
+  const k = spreadScale(assignments.flatMap((p) => (p && p.pts > 0 ? [raw(p.id)] : [])), sigma)
   return (id: string) => {
     const m = proj[id] ?? 0
     const s = m > 0 ? raw(id) * k : 0

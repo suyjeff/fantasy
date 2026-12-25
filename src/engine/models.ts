@@ -9,7 +9,7 @@ import { roomPrices } from './consensus'
 import { buildForecast, divisionsOf, ELO, gamesFrom, lineupEdge, pastByWeek, preseasonElo, runElo, SIM, teamRatings, type EloRun, type Forecast, type ForecastInput } from './forecast'
 import { faabState, type Faab } from './faab'
 import { teamMoods, type Momentum } from './momentum'
-import { buildTeamWeeks, hasMedianGame } from './power'
+import { buildTeamWeeks, hasMedianGame, opponentRow } from './power'
 import type { LeagueData } from '@/data/useLeagueData'
 import { mean } from '@/shared/lib/num'
 
@@ -47,8 +47,7 @@ export const remainingSchedule = (data: LeagueData) =>
     const ms = data.matchupsByWeek[week] ?? []
     const out: { week: number; a: number; b: number }[] = []
     for (const m of ms) {
-      if (m.matchup_id == null) continue
-      const o = ms.find((x) => x.matchup_id === m.matchup_id && x.roster_id !== m.roster_id)
+      const o = opponentRow(ms, m)
       if (o && m.roster_id < o.roster_id) out.push({ week, a: m.roster_id, b: o.roster_id })
     }
     return out

@@ -7,7 +7,8 @@
 // also run past midnight Eastern, so "past" means the game's date is before the Eastern date four hours ago: Sunday's
 // games end by the calendar at 4 AM Monday.
 
-const ET = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' })
+export const EASTERN = 'America/New_York'
+const ET = new Intl.DateTimeFormat('en-US', { timeZone: EASTERN, year: 'numeric', month: '2-digit', day: '2-digit' })
 
 const HOUR = 3600_000
 /** Dates already read, by hour: Eastern time is whole hours from UTC, so every instant of an hour has one date. */
@@ -77,8 +78,6 @@ export const gameIsLive = (g: Game | undefined, feed: FeedState | FeedReading | 
   if (f) return f === 'in'
   return sleeperLive(g) && !longPastByCalendar(g?.date, now)
 }
-
-const EASTERN = 'America/New_York'
 
 /** A formatter per zone: making one costs far more than using it. */
 const clocks = new Map<string, Intl.DateTimeFormat>()

@@ -24,10 +24,10 @@ import { makeLineupEval, makeHorizonEval, type Horizon, type TradeTeam, type Wai
 import type { Slot } from './lineup'
 import type { TeamWeek } from './power'
 import type { PlayerMap } from '@/data/types'
+import { mean, round, round2, sampleSd } from '@/shared/lib/num'
 import { simSteps, simulateSeason } from './seasonBank'
 
-const round2 = (x: number) => Math.round(x * 100) / 100
-const round3 = (x: number) => Math.round(x * 1000) / 1000
+const round3 = (x: number) => round(x, 3)
 /** A stored pre-game probability is never exactly 0 or 1: rounding must not turn a heavy favourite into a certainty. */
 export const clampOdds = (p: number) => Math.min(0.999, Math.max(0.001, p))
 
@@ -279,10 +279,8 @@ export const measureNoise = (input: ForecastInput, gap: Record<number, number>, 
       if (proj > 0) resid.push(t.points - proj - (gap[t.rosterId] ?? 0))
     }
   }
-  if (resid.length < 8) return { sigma: input.sigmaFallback, n: resid.length, bias: 0 }
-  const m = resid.reduce((a, b) => a + b, 0) / resid.length
-  const sd = Math.sqrt(resid.reduce((a, x) => a + (x - m) ** 2, 0) / (resid.length - 1))
-  return { sigma: sd, n: resid.length, bias: m }
+  if (resid.length < 8) return { sigma: input.sigmaFallback, n: resid.length }
+  return { sigma: sampleSd(resid), n: resid.length }
 }
 
 export const teamRatings = (input: ForecastInput, past = pastByWeek(input)) => {
@@ -297,7 +295,7 @@ export const teamRatings = (input: ForecastInput, past = pastByWeek(input)) => {
     const byWeek: Record<number, number> = {}
     const gap = lineup.gap[t.rosterId]
     input.horizon.forEach((h, i) => (byWeek[h.week] = perWeek[i] + gap))
-    const projected = perWeek.length ? perWeek.reduce((a, b) => a + b, 0) / perWeek.length : 0
+    const projected = mean(perWeek)
     return {
       rosterId: t.rosterId,
       projected: round2(projected),
@@ -589,7 +587,7 @@ export const lockedScores = (aWins: boolean, sa: number, sb: number, mu: number,
   const sum = sa + sb
   const p0 = phi(-mu / sd) // P(b wins)
   const u = phi((d - mu) / sd)
-  const level = aWins ? p0 + (p0 > 0 ? Math.min(1, u / p0) : 0.5) * (1 - p0) : (p0 < 1 ? Math.max(0, (u - p0) / (1 - p0)) : 0.5) * p0
+  const level = aWins ? p0 + (p0 > 0 ? u / p0 : 0.5) * (1 - p0) : (p0 < 1 ? (u - p0) / (1 - p0) : 0.5) * p0
   let m = mu + sd * phiInv(Math.min(1 - 1e-12, Math.max(1e-12, level)))
   // The quantile maps into the winner's range; a hair of rounding at the edge must still leave the right winner.
   if (aWins ? !(m > 0) : !(m < 0)) m = aWins ? 1e-6 : -1e-6
@@ -668,6 +666,9 @@ export const finishSim = (c: SimCounts): Record<number, SimTeam> => {
   }
   return out
 }
+
+/** P(a normal margin is above zero), from its mean and variance; an even game settled level is a coin toss. */
+export const beatOdds = (d: number, v: number) => (v > 1e-9 ? phi(d / Math.sqrt(v)) : d > 0 ? 1 : d < 0 ? 0 : 0.5)
 
 /** Probability A outscores B in one week. */
 export const winProb = (muA: number, muB: number, sigma: number) => phi((muA - muB) / (Math.SQRT2 * Math.max(1, sigma)))
@@ -781,8 +782,7 @@ export const leverageRun = (input: ForecastInput, base: Forecast, trade: TradeSi
     const perWeek = evalH.perWeek(roster)
     after[rid] = {}
     input.horizon.forEach((h, i) => (after[rid][h.week] = perWeek[i] + r.lineupGap))
-    const xs = Object.values(after[rid])
-    afterRating[rid] = xs.reduce((a, b) => a + b, 0) / Math.max(1, xs.length)
+    afterRating[rid] = mean(Object.values(after[rid]))
   }
   // Weeks the horizon does not cover (the playoffs, in the shorter modes) use the post-trade rating too.
   return { ...base.simInput, mean: persistMean((t, w) => (after[t] ? (after[t][w] ?? afterRating[t]) : base.mean(t, w)), base.simInput.teams) }

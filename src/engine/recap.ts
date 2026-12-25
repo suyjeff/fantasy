@@ -6,9 +6,10 @@
 import { winProb, type Forecast, type SimTeam } from './forecast'
 import { simSteps } from './seasonBank'
 import type { Slot } from './lineup'
-import { activeParts, buildTeamSeasons, buildTeamWeeks, computePower, type PowerWeights, type TeamSeason, type TeamWeek } from './power'
+import { activeParts, buildTeamSeasons, buildTeamWeeks, computePower, hasScores, type PowerWeights, type TeamSeason, type TeamWeek } from './power'
 import type { ScheduleGame } from './context'
-import { countdown, longPastByCalendar, zonedInstant } from './gameTime'
+import { countdown, EASTERN, longPastByCalendar, zonedInstant } from './gameTime'
+import { weekGames } from './liveWeek'
 import { odds, ordinal } from '@/shared/lib/format'
 import type { PlayerMap, SleeperMatchup } from '@/data/types'
 import { round2 } from '@/shared/lib/num'
@@ -416,7 +417,6 @@ export const sortPasses = (from: number[], to: number[]): { order: number[]; swa
 }
 
 /** Weeks with points on the board. */
-const hasScores = (ms: SleeperMatchup[] | undefined) => !!ms && ms.some((m) => (m.points ?? 0) > 0)
 
 /**
  * Whether every NFL game of a week is final (canceled games aside), strictly, since the reveal must never open with a
@@ -425,7 +425,7 @@ const hasScores = (ms: SleeperMatchup[] | undefined) => !!ms && ms.some((m) => (
  * date: that is how a postponed game sits under its old one.
  */
 export const weekFinal = (games: ScheduleGame[] | undefined, week: number, now = Date.now()) => {
-  const gs = (games ?? []).filter((g) => g.week === week && g.status !== 'canceled')
+  const gs = weekGames(games, week)
   return gs.length > 0 && gs.every((g) => g.status === 'complete' || ((g.status === 'in_game' || g.status === 'in_progress') && longPastByCalendar(g.date, now)))
 }
 
@@ -458,9 +458,6 @@ export const weeksBefore = (matchupsByWeek: Record<number, SleeperMatchup[]>, we
     .filter((w) => w < week && w < playoffStart && hasScores(matchupsByWeek[w]))
     .sort((a, b) => a - b)
 
-/** The reveal's clock: every gate is read in US Eastern time, wherever the viewer is. */
-export const REVEAL_TZ = 'America/New_York'
-
 /**
  * When a week's reveal unlocks: 6:00 AM Eastern on the Tuesday after the week's last game (the Monday night game), the
  * same instant for everyone. A week whose games ran past Monday unlocks at 6 AM Eastern the day after its last one.
@@ -478,7 +475,7 @@ export const revealGate = (games: ScheduleGame[] | undefined, week: number): Dat
 
 /** When a gate falls, as people in the league read it: "Tue 6 AM ET". */
 export const dropsLabel = (gate: Date) => {
-  const parts = new Intl.DateTimeFormat('en-US', { timeZone: REVEAL_TZ, weekday: 'short', hour: 'numeric', minute: '2-digit' }).formatToParts(gate)
+  const parts = new Intl.DateTimeFormat('en-US', { timeZone: EASTERN, weekday: 'short', hour: 'numeric', minute: '2-digit' }).formatToParts(gate)
   const get = (t: string) => parts.find((p) => p.type === t)?.value ?? ''
   const min = get('minute')
   return `${get('weekday')} ${get('hour')}${min && min !== '00' ? `:${min}` : ''} ${get('dayPeriod')} ET`

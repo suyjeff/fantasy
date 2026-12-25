@@ -75,6 +75,7 @@ import { idle } from '@/shared/lib/idle'
 import { mergeLeague, patchLeague, pointsOnly } from './leagueMerge'
 import { keepLeague, openLeague, readyLeague } from '@/engine/engineClient'
 import { withBracketPairs } from '@/engine/playoffMode'
+import { hasScores } from '@/engine/power'
 
 export type PointsSource = 'stats' | 'matchups' | 'proxy-stats' | 'proxy-matchups' | 'none'
 
@@ -209,13 +210,10 @@ type EspnExtras = { transactions: SleeperTransaction[]; draft: DraftBoard | null
 
 const MAX_WEEK = 18
 
-const weekHasScores = (ms: SleeperMatchup[] | null | undefined) =>
-  !!ms && ms.some((m) => (m.points ?? 0) > 0)
-
 /** Last season as the models read it: its regular-season weeks with scores. */
 const lastSeason = (league: SleeperLeague, matchups: Record<number, SleeperMatchup[] | null>, transactions: SleeperTransaction[], rosterMap: Record<number, number>): LeagueHistory => {
   const start = league.settings?.playoff_week_start ?? 15
-  const weeks = Object.keys(matchups).map(Number).filter((w) => w < start && weekHasScores(matchups[w]))
+  const weeks = Object.keys(matchups).map(Number).filter((w) => w < start && hasScores(matchups[w]))
   return { season: league.season, weeks, matchupsByWeek: Object.fromEntries(weeks.map((w) => [w, matchups[w]!])), transactions, rosterMap }
 }
 
@@ -547,7 +545,7 @@ export const loadLeagueData = async (
   const noGames = req.failed.matchups.filter((w) => w < playoffStart || playoffWeeks.includes(w))
   if (noGames.length) warnings.push(`Matchups missing for ${weeksText(noGames)}; those games are left out.`)
 
-  const playedWeeks = weekList.filter((w) => w < currentWeek && weekHasScores(matchupsByWeek[w]))
+  const playedWeeks = weekList.filter((w) => w < currentWeek && hasScores(matchupsByWeek[w]))
   const regularWeeks = playedWeeks.filter((w) => w < playoffStart)
   const futureWeeks = weekList.filter((w) => w >= currentWeek && w < playoffStart)
 
@@ -596,7 +594,7 @@ export const loadLeagueData = async (
     } else if (league.previous_league_id) {
       const prevMatchups = await Promise.all(proxyWeeks.map((w) => one(getMatchups(league.previous_league_id!, w, true, scope))))
       proxyWeeks.forEach((w, i) => {
-        if (weekHasScores(prevMatchups[i])) weekPoints[w] = pointsFromMatchups(prevMatchups[i]!)
+        if (hasScores(prevMatchups[i])) weekPoints[w] = pointsFromMatchups(prevMatchups[i]!)
       })
       valueWeeks = Object.keys(weekPoints).map(Number)
       valueSeason = prevSeason

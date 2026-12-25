@@ -85,6 +85,13 @@ export const medianResults = (scores: { rosterId: number; points: number }[]): R
   return out
 }
 
+/** The other side of a week's matchup; none on a bye, or before the week is paired. */
+export const opponentRow = <M extends Pick<SleeperMatchup, 'roster_id' | 'matchup_id'>>(ms: M[], m: M | undefined): M | undefined =>
+  m?.matchup_id == null ? undefined : ms.find((o) => o.matchup_id === m.matchup_id && o.roster_id !== m.roster_id)
+
+/** Whether anyone scored that week. */
+export const hasScores = (ms: SleeperMatchup[] | null | undefined) => !!ms && ms.some((m) => (m.points ?? 0) > 0)
+
 /**
  * Turn raw weekly matchup payloads into per-team week records. A week counts
  * as played when any team posted points. With `median` (a league that plays the
@@ -100,10 +107,8 @@ export const buildTeamWeeks = (
   const out: Record<number, TeamWeek[]> = {}
   for (const week of playedWeeks) {
     const ms = matchupsByWeek[week] ?? []
-    const byMatchup: Record<number, SleeperMatchup[]> = {}
-    for (const m of ms) if (m.matchup_id != null) (byMatchup[m.matchup_id] ??= []).push(m)
     for (const m of ms) {
-      const opp = m.matchup_id != null ? byMatchup[m.matchup_id]?.find((o) => o.roster_id !== m.roster_id) : undefined
+      const opp = opponentRow(ms, m)
       const playersPoints = m.players_points ?? {}
       const lineupPlayers = (m.players ?? [])
         .filter((id) => players[id])
@@ -140,8 +145,7 @@ export const opponentsByWeek = (matchupsByWeek: Record<number, SleeperMatchup[]>
   for (const week of weeks) {
     const ms = matchupsByWeek[week] ?? []
     for (const m of ms) {
-      if (m.matchup_id == null) continue
-      const opp = ms.find((o) => o.matchup_id === m.matchup_id && o.roster_id !== m.roster_id)
+      const opp = opponentRow(ms, m)
       if (opp) (out[m.roster_id] ??= {})[week] = opp.roster_id
     }
   }

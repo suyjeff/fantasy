@@ -7,7 +7,7 @@ import type { Usage } from '@/engine/context'
 import { lastName } from '@/shared/lib/names'
 import { pronouns } from '@/shared/lib/pronoun'
 import { optimalLineup } from '@/engine/lineup'
-import { playerCV, sideOf } from '@/engine/oneGame'
+import { playerCV, sideOf, spreadScale } from '@/engine/oneGame'
 import { not, positionCV } from '@/engine/slate'
 import {
   MAX_PICKS,
@@ -172,7 +172,7 @@ const useEnv = () => {
       roster.map((id) => ({ id, fpos: players[id].fpos, pts: proj[id] ?? 0 })),
     )
     const raw = lineup0.assignments.filter((a): a is NonNullable<typeof a> => !!a && a.pts > 0).map((a) => cvOf(a.id) * Math.max(1, a.pts))
-    const k = raw.length ? Math.min(2.5, Math.max(0.8, sigma / Math.sqrt(raw.reduce((s, x) => s + x * x, 0) || 1))) : 1
+    const k = spreadScale(raw, sigma)
     const outlooks = new Map<string, Outlook>()
     const outlookOf = (id: string): Outlook => {
       const hit = outlooks.get(id)

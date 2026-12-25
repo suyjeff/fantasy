@@ -22,8 +22,10 @@
 
 import type { Analysis } from './analysis'
 import type { ScheduleGame } from './context'
-import { phi, type Stakes } from './forecast'
+import { beatOdds, type Stakes } from './forecast'
+import { spreadScale } from './oneGame'
 import { gameIsFinal, gameIsLive, type FeedReading, type FeedState } from './gameTime'
+import { weekGames } from './liveWeek'
 import type { Models } from './models'
 import type { PlayerMap, SleeperMatchup } from '@/data/types'
 import type { LeagueData } from '@/data/useLeagueData'
@@ -195,7 +197,7 @@ const gameKey = (g: ScheduleGame) => `${g.week}:${g.away}@${g.home}`
 
 export const buildSlate = (input: SlateInput): Slate => {
   const { players, proj, cv, sigma } = input
-  const games = input.games.filter((g) => g.week === input.week && g.status !== 'canceled')
+  const games = weekGames(input.games, input.week)
   const gameOf: Record<string, ScheduleGame> = {}
   for (const g of games) gameOf[g.home] = gameOf[g.away] = g
   // Final by ESPN's feed, then Sleeper's status, then the calendar in Eastern time (src/engine/gameTime): never while
@@ -221,7 +223,7 @@ export const buildSlate = (input: SlateInput): Slate => {
     const starters = (m.starters?.length ? m.starters : (input.lineups[m.roster_id] ?? [])).filter((id) => id && id !== '0' && players[id])
     // Spreads scaled so the full lineup carries the league's weekly σ.
     const raw = starters.map((id) => (cv[players[id].pos] ?? 0.65) * Math.max(1, proj[id] ?? 0))
-    const k = Math.min(2.5, Math.max(0.8, sigma / Math.sqrt(raw.reduce((a, b) => a + b * b, 0) || 1)))
+    const k = spreadScale(raw, sigma)
     const parts = starters.map((id, i) => {
       const g = gameOf[players[id].team ?? '']
       const final = isFinal(g)
@@ -263,9 +265,8 @@ export const buildSlate = (input: SlateInput): Slate => {
     const A = sideOf(ma)
     const B = sideOf(mb)
     const V = A.v + B.v
-    const pOf = (d: number, v: number) => (v > 1e-9 ? phi(d / Math.sqrt(v)) : d > 0 ? 1 : d < 0 ? 0 : 0.5)
     const known = V <= 1e-9 || [...A.parts, ...B.parts].some((p) => p.proj > 0)
-    const pA = known ? pOf(A.side.mu - B.side.mu, V) : null
+    const pA = known ? beatOdds(A.side.mu - B.side.mu, V) : null
     for (const [me, them] of [
       [A, B],
       [B, A],
@@ -278,9 +279,9 @@ export const buildSlate = (input: SlateInput): Slate => {
         const g = gameOf[pl.team ?? '']
         if (!g) continue
         const rest = Math.max(1, V - p.sd ** 2)
-        const swing = p.final || !known ? 0 : pOf(d + Z80 * p.sd, rest) - pOf(d - Z80 * p.sd, rest)
+        const swing = p.final || !known ? 0 : beatOdds(d + Z80 * p.sd, rest) - beatOdds(d - Z80 * p.sd, rest)
         // A final game: odds now, against the same week with him back at his projection and his spread restored.
-        const realized = p.final && known ? pOf(d, V) - pOf(d - p.actual! + p.proj, V + p.sd0 ** 2) : null
+        const realized = p.final && known ? beatOdds(d, V) - beatOdds(d - p.actual! + p.proj, V + p.sd0 ** 2) : null
         byId[p.id] = {
           id: p.id,
           team: pl.team!,
@@ -319,7 +320,7 @@ export const buildSlate = (input: SlateInput): Slate => {
     for (const e of Object.values(per)) {
       const sg = Math.sqrt(e.v)
       const rest = Math.max(1, V - e.v)
-      gameSwing[e.key] = e.v > 0 && known ? pOf(dA + Z80 * sg, rest) - pOf(dA - Z80 * sg, rest) : 0
+      gameSwing[e.key] = e.v > 0 && known ? beatOdds(dA + Z80 * sg, rest) - beatOdds(dA - Z80 * sg, rest) : 0
       swingByGame[e.key] = (swingByGame[e.key] ?? 0) + gameSwing[e.key]
     }
     for (const [me, them, mineK, theirsK] of [
