@@ -630,7 +630,7 @@ Each phase ends with a test neither of us judges by eye. The order is by risk, t
 
 ### Phase 0: prove it on a phone
 
-- **Record live football before 4 January.** Save every Sleeper and ESPN reply through a full Sunday and Monday, for your league, into `.audit/` (never committed). Then anonymize a copy with `scripts/audits/anonymize-har.cjs`.
+- **Record live football before 4 January.** `node scripts/record-live.mjs <username>` saves every Sleeper and ESPN reply through the week's games, for your league, into `.audit/live/` (never committed). `--check` says what it caught. Then anonymize a copy with `scripts/audits/anonymize-har.cjs`.
 - Build a one-screen app: load your league, run the engine, print the timings, run the C kernel in place of the Swift one.
 - Do this in a local Claude Code Desktop session. Use the simulator pane to get it running, then a phone for every number.
 - Ask the league who's on what phone, and to update to iOS 27.
