@@ -6,7 +6,7 @@
 // taking the byes and the top two meeting only in the final (src/engine/forecast bracketOrder). Pure, so every state of the
 // playoffs can be tested.
 
-import { bracketOrder, isPlaceholderWeek, phi, rng, normals, seedOrder } from './forecast'
+import { bracketOrder, isPlaceholderWeek, phi, PLACEHOLDER_WEEK, rng, normals, seedOrder } from './forecast'
 import { roundName } from './playoffSim'
 import type { SleeperBracketGame, SleeperMatchup } from '@/data/types'
 import { sum } from '@/shared/lib/num'
@@ -289,7 +289,8 @@ export const buildBracket = (input: BracketInput): Bracket | null => {
     reseed,
     rounds,
     byes,
-    seeds: Object.fromEntries([...new Set(games.flatMap((g) => [g.a.team, g.b.team]).filter((t): t is number => t != null).concat(field))].map((t) => [t, seeds[t]])),
+    // Sleeper's games say who is in its bracket, whatever order the standings are read in here.
+    seeds: Object.fromEntries([...new Set(games.flatMap((g) => [g.a.team, g.b.team]).filter((t): t is number => t != null).concat(fromSleeper ? [] : field))].map((t) => [t, seeds[t]])),
     champion: title?.winner ?? null,
     runnerUp: title?.loser ?? null,
     source: fromSleeper ? 'sleeper' : 'seeds',
@@ -399,7 +400,9 @@ export const projectBracket = (b: Bracket, p: ProjectInput): BracketOdds => {
   const expect = (t: number, g: BGame) => {
     let mu = 0
     let v = 0
-    for (const w of g.weeks) {
+    // A round past the calendar's last week is played as one week at the team's rating (src/engine/forecast compile).
+    const weeks = g.weeks.length ? g.weeks : [PLACEHOLDER_WEEK]
+    for (const w of weeks) {
       const got = p.points?.[w]?.[t]
       if (w < before && got != null) mu += got
       else if (w === before && p.live?.[t]) {
@@ -410,7 +413,7 @@ export const projectBracket = (b: Bracket, p: ProjectInput): BracketOdds => {
         v += p.sigma ** 2
       }
     }
-    return { mu, sd: Math.sqrt(v), ahead: g.weeks.filter((w) => w > before || (w === before && !p.live?.[t])).length }
+    return { mu, sd: Math.sqrt(v), ahead: weeks.filter((w) => w > before || (w === before && !p.live?.[t])).length }
   }
   const memo = new Map<string, { mu: number; sd: number; ahead: number }>()
   const exp = (t: number, g: BGame) => {

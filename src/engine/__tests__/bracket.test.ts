@@ -67,6 +67,14 @@ describe('bracket', () => {
     expect(o.games[b.rounds[1].games[0].id].likely).not.toBeNull()
   })
 
+  it('plays a round with no week on the calendar at even strength, not to the second side', () => {
+    const b = buildBracket(base({ sleeper: null, rounds: [[17], [18], []], points: {}, clock: { week: 17, started: false } }))!
+    const o = projectBracket(b, { mean: () => 110, sigma: 25, tau: 5, liveWeek: 17 })
+    // Even teams: the two on a bye win it a quarter of the time each, the other four an eighth.
+    for (const t of order.slice(0, 2)) expect(Math.abs(o.title[t] - 0.25)).toBeLessThan(0.04)
+    for (const t of order.slice(2, 6)) expect(Math.abs(o.title[t] - 0.125)).toBeLessThan(0.04)
+  })
+
   it('draws a bracket from seeds when Sleeper has none', () => {
     const b = buildBracket(base({ sleeper: null, clock: { week: 14, started: false } }))!
     expect(b.source).toBe('seeds')
