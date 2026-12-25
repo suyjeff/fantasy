@@ -20,37 +20,58 @@ jobs:
   simulator:
     if: github.event.action != 'closed'
     runs-on: xcode-27
-    timeout-minutes: 30
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
 
-      - name: Choose the newest iPhone the runner has
+      # A plain iPhone on the iOS this Xcode was made for: a newer one's test runner crashes as it starts. It boots while
+      # the app builds, which on these machines takes as long.
+      - name: Start an iPhone
         run: |
-          xcodebuild -version | tee versions.txt
-          xcrun simctl list devices available --json | python3 -c '
-          import json, re, sys
-          runs = json.load(sys.stdin)["devices"]
-          version = lambda r: tuple(map(int, re.findall(r"\d+", r.split("SimRuntime.")[-1])))
-          runtime = max((r for r in runs if ".iOS-" in r and any("iPhone" in d["name"] for d in runs[r])), key=version)
-          phones = [d for d in runs[runtime] if d["name"].startswith("iPhone")]
-          pick = next((d for d in phones if re.fullmatch(r"iPhone \d+", d["name"])), phones[0])
-          print("SIMULATOR=" + pick["udid"])
-          print(pick["name"], ".".join(map(str, version(runtime))), "of", ", ".join(d["name"] for d in phones), file=sys.stderr)
-          ' >> "$GITHUB_ENV" 2>> versions.txt
+          { xcodebuild -version; ls -d /Applications/Xcode*; } | tee versions.txt
+          SDK=$(xcrun --sdk iphonesimulator --show-sdk-version) python3 - <<'PY'
+          import json, os, re, subprocess
+          simctl = lambda *a: subprocess.run(["xcrun", "simctl", *a], check=True, capture_output=True, text=True).stdout
+          num = lambda v: tuple(map(int, v.split(".")))[:2]
+          sdk = num(os.environ["SDK"])
+          runtimes = [r for r in json.loads(simctl("list", "runtimes", "--json"))["runtimes"] if r["isAvailable"] and r["name"].startswith("iOS")]
+          fits = [r for r in runtimes if num(r["version"]) <= sdk] or runtimes
+          runtime = max(fits, key=lambda r: num(r["version"]))
+          types = {t["name"]: t["identifier"] for t in runtime["supportedDeviceTypes"]}
+          plain = sorted((n for n in types if re.fullmatch(r"iPhone \d+", n)), key=lambda n: int(n.split()[1]))
+          name = plain[-1]
+          udid = simctl("create", "CeeEmCee", types[name], runtime["identifier"]).strip()
+          with open("versions.txt", "a") as f:
+              print(f"{name}, iOS {runtime['version']}. Runtimes here: {', '.join(r['version'] for r in runtimes)}", file=f)
+          with open(os.environ["GITHUB_ENV"], "a") as f:
+              print(f"SIMULATOR={udid}", file=f)
+          PY
           cat versions.txt
 
-      - name: Build and test
+      - name: Build
         run: |
           set -o pipefail
-          xcodebuild test -project ios/CeeEmCee.xcodeproj -scheme CeeEmCee -destination "id=$SIMULATOR" \
-            -derivedDataPath build -resultBundlePath result.xcresult CODE_SIGNING_ALLOWED=NO 2>&1 | tee build.log | tail -40
+          xcrun simctl boot "$SIMULATOR"
+          xcodebuild build-for-testing -project ios/CeeEmCee.xcodeproj -scheme CeeEmCee -destination "id=$SIMULATOR" \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO 2>&1 | tee build.log | tail -20
+
+      - name: Test
+        run: |
+          set -o pipefail
+          time xcrun simctl bootstatus "$SIMULATOR"
+          xcodebuild test-without-building -project ios/CeeEmCee.xcodeproj -scheme CeeEmCee -destination "id=$SIMULATOR" \
+            -derivedDataPath build -resultBundlePath result.xcresult 2>&1 | tee test.log | tail -60
 
       - name: Collect what the tests saw
         if: always()
         run: |
           mkdir -p results
           cp versions.txt results/ || true
-          { grep -E 'error:|warning:|Test Case|\*\* ' build.log; echo; tail -200 build.log; } > results/build.txt || true
+          # What matters first, then the ends of both logs.
+          touch build.log test.log
+          { grep -hE 'error:|warning:|Test Case|\*\* |encountered' build.log test.log; echo; tail -100 build.log; echo; tail -200 test.log; } > results/build.txt || true
+          # A test runner that crashed leaves its reason here.
+          for f in ~/Library/Logs/DiagnosticReports/*UITests*.ips; do [ -f "$f" ] && head -c 20000 "$f" > results/crash.txt; done
           [ -d result.xcresult ] || exit 0
           xcrun xcresulttool export attachments --path result.xcresult --output-path attachments
           python3 - <<'PY'
