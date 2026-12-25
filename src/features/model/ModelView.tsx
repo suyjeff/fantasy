@@ -55,7 +55,7 @@ const INTRO: Partial<Record<Sub, { what: string; you: string | null; how?: strin
   system: { what: 'The inputs, the models, and what feeds what.', how: 'Hover a box to trace it; click to open it.', you: null },
   forecast: { what: 'The team ratings and simulated seasons behind playoff odds and Power Rank.', you: null },
   behavior: { what: 'How each manager trades, read from the league’s transactions. Feeds the yes-odds on trade cards.', you: null },
-  data: { what: 'What was loaded, from where, and when.', you: null },
+  data: { what: 'What was loaded, and from where.', you: null },
   value: { what: 'What a player is worth: points per week over the starter you could replace him with.', you: 'replacement depth (moves values, trades and the forecast) and recency half-life (moves “Now” and roster strength).' },
   power: { what: 'How the Composite ranking weighs each signal.', you: 'the weights. They only change the Composite view on Power Rank.' },
   availability: { what: 'How injuries and absences are priced, and where the lost points go.', you: null },
