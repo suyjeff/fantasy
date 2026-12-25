@@ -33,6 +33,7 @@ import {
   pct,
   usePhone,
   type PageChange,
+  odds,
 } from '@/shared/ds'
 
 // Start or sit: two to four players head to head, or two pairs of players against each other, for this week. The
@@ -305,7 +306,7 @@ const Verdict = ({ read, name, avatars, mode }: { read: Read; name: (k: string) 
           )}
           <Figure label={read.basis === 'lineup' ? 'Lineup pts' : 'Points'} value={fmtSigned(v.dMean)} sub="expected" tone={v.dMean >= 0.05 ? 'pos' : v.dMean <= -0.05 ? 'neg' : undefined} />
           {pick?.win != null && next?.win != null ? (
-            <Figure label="Win odds" value={pct(pick.win)} sub={`${fmtSigned((pick.win - next.win) * 100, 1)}% vs ${name(v.next)}`} />
+            <Figure label="Win odds" value={odds(pick.win)} sub={`${fmtSigned((pick.win - next.win) * 100, 1)}% vs ${name(v.next)}`} />
           ) : (
             <Figure label="Win odds" value="–" sub="no game this week" />
           )}
@@ -517,7 +518,7 @@ const LineupPanel = ({ read, mode, name, colour }: { read: Read; mode: Mode; nam
       actions={
         <span className="num">
           now {fmt(read.totalNow)} pts
-          {read.pNow != null && ` · ${pct(read.pNow)}`}
+          {read.pNow != null && ` · ${odds(read.pNow)}`}
         </span>
       }
     >
@@ -541,7 +542,7 @@ const LineupPanel = ({ read, mode, name, colour }: { read: Read; mode: Mode; nam
                 </span>
               </span>
               <span className="text-end">
-                <span className={cx('num block text-13', top ? 'font-semibold text-ff-text' : 'text-ff-text2')}>{o.win != null ? pct(o.win) : fmt(s?.total ?? null)}</span>
+                <span className={cx('num block text-13', top ? 'font-semibold text-ff-text' : 'text-ff-text2')}>{o.win != null ? odds(o.win) : fmt(s?.total ?? null)}</span>
                 {o.win != null && (
                   <span className="num block font-mono text-10.5 text-ff-muted">
                     {fmt(s?.total ?? null)}
@@ -684,7 +685,7 @@ const StartSitView = ({ sub, onSub }: { sub: string | null; onSub: PageChange })
     <>
       <PageHeader
         title="Start or sit"
-        meta={`Wk ${read.week}${oppName ? ` · vs ${oppName}${read.pNow != null ? ` · ${pct(read.pNow)} to win` : ''}` : ''}`}
+        meta={`Wk ${read.week}${oppName ? ` · vs ${oppName}${read.pNow != null ? ` · ${odds(read.pNow)} to win` : ''}` : ''}`}
         tabs={
           <Tabs<Mode>
             items={[

@@ -1097,7 +1097,7 @@ const Gameday = () => {
     <div>
       {/* The app's stat tiles, two across in the widget's hairline grid. */}
       <div className="grid auto-rows-fr grid-cols-2 gap-px border-b border-ff-line bg-ff-line *:border-0">
-        <Stat label="Win odds" value={pct(mine.win)} tone={mine.win >= 0.6 ? 'pos' : mine.win <= 0.4 ? 'neg' : undefined} sub={`vs ${analysis.teamById[mine.opponent ?? -1]?.name ?? '–'}`} />
+        <Stat label="Win odds" value={m?.started ? pct(mine.win) : odds(mine.win)} tone={mine.win >= 0.6 ? 'pos' : mine.win <= 0.4 ? 'neg' : undefined} sub={`vs ${analysis.teamById[mine.opponent ?? -1]?.name ?? '–'}`} />
         {po.set ? (
           stake ? <Stat label={stake.label} value={stake.value} sub={stake.sub} /> : <Stat label="Title odds" value={odds(me != null ? po.title(me) : null)} />
         ) : (

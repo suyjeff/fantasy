@@ -5,10 +5,11 @@ import { optimalLineup } from '@/engine/lineup'
 import { nameOf, teamName, type AsgmLeague } from './league'
 import { namesShared } from './find'
 import { readQuestion } from './pack'
-import { currentWeek, depthLabels, gameText, matchupText, pct, r1, rangeOf, statusText } from './resolve'
+import { currentWeek, depthLabels, gameText, matchupText, r1, rangeOf, statusText } from './resolve'
 import { matchupOf, standingOf, standingRows, recordOf, weekPts } from './tools'
 import type { AsgmAction, AsgmCard, AsgmContext } from './types'
 import { ordinal } from '@/shared/lib/format'
+import { odds, simOdds } from '@/shared/ds/format'
 
 export type Quick = { kind: string; label: string; text: string; cards: AsgmCard[]; actions: AsgmAction[] }
 
@@ -80,14 +81,14 @@ const record = (lg: AsgmLeague, rid: number): Quick => {
   const n = lg.analysis.teams.length
   const who = you(lg, rid) ? "You're" : `${teamName(lg, rid)} is`
   const lines = [`${who} ${recordOf(lg, rid)}, ${ordinal(standingOf(lg, rid))} of ${n}${s ? ` (PF ${r1(s.pf)}, PA ${r1(s.pa)})` : ''}.`]
-  const more = [p ? `Power #${p.rank}` : '', sim ? `playoffs ${pct(sim.playoffs)}, title ${pct(sim.title)}` : '', s?.streak ? `streak ${s.streak}` : ''].filter(Boolean)
+  const more = [p ? `Power #${p.rank}` : '', sim ? `playoffs ${simOdds(sim, 'playoffs')}, title ${simOdds(sim, 'title')}` : '', s?.streak ? `streak ${s.streak}` : ''].filter(Boolean)
   if (more.length) lines.push(`${more.join('; ')}.`)
   return { kind: 'record', label: `Reading ${you(lg, rid) ? 'your' : poss(teamName(lg, rid))} record`, text: lines.join(' '), cards: [], actions: [{ kind: 'openTeam', rosterId: rid, label: `Open ${teamName(lg, rid)}` }] }
 }
 
 const standings = (lg: AsgmLeague): Quick => {
   const sim = lg.models.forecast?.sim
-  const rows = standingRows(lg).map((s, i) => `${i + 1}. ${teamName(lg, s.rosterId)}${you(lg, s.rosterId) ? ' (you)' : ''} ${recordOf(lg, s.rosterId)} · PF ${r1(s.pf)}${sim ? ` · playoffs ${pct(sim[s.rosterId]?.playoffs)}` : ''}`)
+  const rows = standingRows(lg).map((s, i) => `${i + 1}. ${teamName(lg, s.rosterId)}${you(lg, s.rosterId) ? ' (you)' : ''} ${recordOf(lg, s.rosterId)} · PF ${r1(s.pf)}${sim ? ` · playoffs ${simOdds(sim[s.rosterId], 'playoffs')}` : ''}`)
   return { kind: 'standings', label: 'Reading the standings', text: `Standings after week ${Math.max(0, ...lg.data.regularWeeks)}:\n${rows.join('\n')}`, cards: [], actions: [{ kind: 'goto', view: 'teams/standings', label: 'Open the standings' }] }
 }
 
@@ -101,7 +102,7 @@ const opponent = (lg: AsgmLeague, rid: number, week: number): Quick | null => {
   const a = teamName(lg, rid)
   const b = teamName(lg, m.opp)
   const lead = you(lg, rid) ? `You play ${b} in week ${week}.` : `${a} plays ${b}${you(lg, m.opp) ? ' (you)' : ''} in week ${week}.`
-  const nums = `Best lineups project ${r1(m.A.total)} to ${r1(m.B.total)}; ${you(lg, rid) ? 'you win' : `${a} wins`} ${pct(m.pWin)}.`
+  const nums = `Best lineups project ${r1(m.A.total)} to ${r1(m.B.total)}; ${you(lg, rid) ? 'you win' : `${a} wins`} ${odds(m.pWin)}.`
   return { kind: 'opponent', label: `Previewing ${you(lg, rid) ? 'your' : poss(a)} week ${week} matchup`, text: `${lead} ${nums}`, cards: [], actions: [{ kind: 'openTeam', rosterId: m.opp, label: `Open ${b}` }] }
 }
 

@@ -3,7 +3,7 @@ import type { AsgmContext } from '@/features/assistant/lib'
 import { shownCalls, winGain, type OneGame } from '@/engine/oneGame'
 import { AskGm } from '@/features/assistant/AsgmButtons'
 import { useFantasy } from '@/shared/store/fantasy'
-import { cx, fmt, pct } from '@/shared/ds'
+import { cx, fmt, odds } from '@/shared/ds'
 
 /** "4–19": a player's bad week to his good week. */
 export const RangeText = ({ r }: { r: { low: number; high: number } }) => (
@@ -38,7 +38,7 @@ export const OneGameNote = ({
     <div className={cx('border-b border-ff-line py-2 text-12.5 leading-snug', compact ? 'px-4' : 'px-3')}>
       {!compact && (
       <p className="text-ff-text2">
-        <span className="num font-medium text-ff-text">{pct(one.shown ?? one.p)}</span> to win vs <span className="text-ff-text">{teamName(one.opponent)}</span>: lean on{' '}
+        <span className="num font-medium text-ff-text">{odds(one.shown ?? one.p)}</span> to win vs <span className="text-ff-text">{teamName(one.opponent)}</span>: lean on{' '}
         <span className="font-medium text-ff-text">{lean}</span>
         {calls.length ? '.' : '. Your lineup already does.'}
       </p>
@@ -56,7 +56,7 @@ export const OneGameNote = ({
               {context && calls[0] === c && (
                 <AskGm
                   className="ms-auto self-center"
-                  prompt={`Playoff game, I'm ${pct(one.shown ?? one.p)} to win. Start ${name(c.start)} over ${name(c.sit)} for the ${c.kind}? They project ${fmt(c.dProj, 1)} apart.`}
+                  prompt={`Playoff game, I'm ${odds(one.shown ?? one.p)} to win. Start ${name(c.start)} over ${name(c.sit)} for the ${c.kind}? They project ${fmt(c.dProj, 1)} apart.`}
                   context={context}
                 />
               )}

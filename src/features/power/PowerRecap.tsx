@@ -233,7 +233,7 @@ const Focus = ({ recap, team, odds }: { recap: Recap; team: RecapTeam; odds: Rec
         <div className="bg-ff-panel px-2.5 py-2">
           <dt className="ff-label">Playoffs</dt>
           <dd className="mt-0.5 text-15">{o ? <OddsMove o={o} className="text-13" /> : <span className="num text-ff-muted">{odds ? '–' : '…'}</span>}</dd>
-          <dd className="font-mono text-10.5 text-ff-muted">{team.winProb != null ? `had ${pct(team.winProb)} to win` : 'odds before and after'}</dd>
+          <dd className="font-mono text-10.5 text-ff-muted">{team.winProb != null ? `had ${chance(team.winProb)} to win` : 'odds before and after'}</dd>
         </div>
       </dl>
       {miss && miss.diff >= 3 && (

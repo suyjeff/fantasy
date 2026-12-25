@@ -18,6 +18,7 @@ import { optimalLineup, type Slot } from '@/engine/lineup'
 import { pronouns, type Pronouns } from '@/shared/lib/pronoun'
 import type { PlayerMap } from '@/data/types'
 import { quantile } from '@/shared/lib/num'
+import { pct } from '@/shared/lib/format'
 
 /** The most players in one comparison, and in each set of a combo. */
 export const MAX_PICKS = 4
@@ -553,7 +554,7 @@ export const scenarios = (sides: { key: string; players: Facts[] }[]): Scenario[
     if (!rival) continue
     for (const f of side.players) {
       if (f.status && f.play < 1 && f.play > 0) {
-        out.push({ toward: side.key, kind: 'injury', text: `${f.name} is active (${designation(f.status)}, ${Math.round(f.play * 100)}% to play)` })
+        out.push({ toward: side.key, kind: 'injury', text: `${f.name} is active (${designation(f.status)}, ${pct(f.play)} to play)` })
         out.push({ toward: rival.key, kind: 'injury', text: `${f.name} sits or is limited` })
       }
       for (const t of f.teammates.slice(0, 1)) out.push({ toward: side.key, kind: 'teammate', text: `${t.name} (${designation(t.status)}) sits: more work for ${f.name}` })
@@ -569,8 +570,8 @@ export const scenarios = (sides: { key: string; players: Facts[] }[]): Scenario[
       }
       if (f.snaps && f.snaps.season > 0) {
         const d = f.snaps.recent - f.snaps.season
-        if (d >= 0.08) out.push({ toward: side.key, kind: 'usage', text: `His ${Math.round(f.snaps.recent * 100)}% snap share of the last two games holds` })
-        else if (d <= -0.08) out.push({ toward: rival.key, kind: 'usage', text: `${f.name}’s snaps keep sliding (${Math.round(f.snaps.recent * 100)}% lately)` })
+        if (d >= 0.08) out.push({ toward: side.key, kind: 'usage', text: `His ${pct(f.snaps.recent)} snap share of the last two games holds` })
+        else if (d <= -0.08) out.push({ toward: rival.key, kind: 'usage', text: `${f.name}’s snaps keep sliding (${pct(f.snaps.recent)} lately)` })
       }
       if (f.exposed && PASSING.has(f.pos) && !rival.players.every((r) => r.exposed && PASSING.has(r.pos)))
         out.push({ toward: rival.key, kind: 'weather', text: `Wind or snow at ${f.name}’s game` })
@@ -609,7 +610,7 @@ export const whyClose = (v: Verdict, sum: Record<string, Summary>, name: (key: s
   if (!a || !b) return ''
   const A = name(v.pick)
   const B = name(v.next)
-  const wins = `${A} wins ${Math.round(v.pBeat * 100)}% of simulated weeks.`
+  const wins = `${A} wins ${pct(v.pBeat)} of simulated weeks.`
   if (v.basis === 'odds') {
     const what = v.lean === 'ceiling' ? `the higher ceiling (${r0(a.p90)} vs ${r0(b.p90)})` : `the safer floor (${r0(a.p10)} vs ${r0(b.p10)})`
     // With three or more options the next best by odds may project less than the pick: the wording follows the sign.
@@ -620,7 +621,7 @@ export const whyClose = (v: Verdict, sum: Record<string, Summary>, name: (key: s
   const edge = Math.abs(v.dMean) < 0.05 ? `${A} and ${B} project the same` : `${A} projects ${v.dMean.toFixed(1)} more`
   // More points on average yet fewer weeks won: his average leans on a few big games.
   const pa = pron(v.pick)
-  if (v.pBeat < 0.5 && v.dMean >= 0.05) return `${edge}, but ${B} outscores ${pa.him} in ${Math.round((1 - v.pBeat) * 100)}% of simulated weeks: ${A}’s average leans on ${pa.his} big games.`
+  if (v.pBeat < 0.5 && v.dMean >= 0.05) return `${edge}, but ${B} outscores ${pa.him} in ${pct(1 - v.pBeat)} of simulated weeks: ${A}’s average leans on ${pa.his} big games.`
   const back =
     b.p90 - a.p90 >= 1
       ? `${B} has the higher ceiling (${r0(b.p90)} vs ${r0(a.p90)})`

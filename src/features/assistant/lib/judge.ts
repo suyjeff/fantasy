@@ -3,7 +3,8 @@
 // not make and cannot turn a reason around. The facts behind each call travel with the tool's text, for the check on
 // the answer (validate.ts).
 import { nameOf, teamName, type AsgmLeague } from './league'
-import { allowsText, availability, gameOf, nflMatchup, pct, r1, type MatchDir } from './resolve'
+import { allowsText, availability, gameOf, nflMatchup, r1, type MatchDir } from './resolve'
+import { pct } from '@/shared/lib/format'
 
 export type Sign = '+' | '−' | '·'
 export type Reason = { sign: Sign; text: string }

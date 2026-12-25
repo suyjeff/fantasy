@@ -6,10 +6,11 @@ import { nameOf, teamName, type AsgmLeague } from './league'
 import { FIRST_PERSON, subjectOf } from './cards'
 import { findTeams, findPlayers } from './find'
 import { playoffView } from '@/engine/playoffMode'
-import { currentWeek, depthLabels, memo, expOf, gameOf, nflMatchup, opponentIn, pct, playoffsOf, projOf, r1, roundOf } from './resolve'
+import { currentWeek, depthLabels, memo, expOf, gameOf, nflMatchup, opponentIn, playoffsOf, projOf, r1, roundOf } from './resolve'
 import { priceDeal, runTool, toolLabel, type Args, type ToolOut } from './tools'
 import type { AsgmContext } from './types'
 import { recordText } from '@/shared/lib/format'
+import { odds, simOdds } from '@/shared/ds/format'
 
 export type Intent =
   | 'faab'
@@ -303,7 +304,7 @@ export const leagueBrief = (lg: AsgmLeague, context?: AsgmContext) => {
     const nw = models.forecast?.nextWeek.find((g) => g.a === rid || g.b === rid)
     const pWin = nw ? (nw.a === rid ? nw.pA : 1 - nw.pA) : null
     out.push(
-      `You: ${t.name} · ${se ? recordText(se) : ''} · power #${analysis.powerById[rid]?.rank ?? '–'} of ${analysis.teams.length}${sim ? ` · playoffs ${pct(sim.playoffs)}, title ${pct(sim.title)}` : ''}${models.faab ? ` · FAAB $${models.faab.remaining[rid] ?? 0} left` : ''}${opp != null ? ` · week ${week} vs ${teamName(lg, opp)}${pWin != null ? ` (${pct(pWin)} to win)` : ''}` : ''}.`,
+      `You: ${t.name} · ${se ? recordText(se) : ''} · power #${analysis.powerById[rid]?.rank ?? '–'} of ${analysis.teams.length}${sim ? ` · playoffs ${simOdds(sim, 'playoffs')}, title ${simOdds(sim, 'title')}` : ''}${models.faab ? ` · FAAB $${models.faab.remaining[rid] ?? 0} left` : ''}${opp != null ? ` · week ${week} vs ${teamName(lg, opp)}${pWin != null ? ` (${odds(pWin)} to win)` : ''}` : ''}.`,
     )
     const labels = depthLabels(lg, rid, week)
     const starters = new Set((t.roster.starters ?? []).filter((x) => x && x !== '0'))

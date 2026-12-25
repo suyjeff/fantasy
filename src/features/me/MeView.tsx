@@ -47,6 +47,7 @@ import {
   BOX_LINE,
   WeekScore,
   TextButton,
+  odds,
 } from '@/shared/ds'
 import { AskGm } from '@/features/assistant/AsgmButtons'
 import { OneGameNote, RangeText } from '@/features/matchups/OneGameNote'
@@ -397,7 +398,7 @@ const MeView = ({
           </span>
           <AskGm
             className="ms-auto"
-            prompt={`${players[closeCall.start]?.name} or ${players[closeCall.bench]?.name} this week? The projections have them ${fmt(proj?.[closeCall.start])} to ${fmt(proj?.[closeCall.bench])}.${one ? ` It's a playoff game and I'm ${pct(one.shown)} to win.` : ''}`}
+            prompt={`${players[closeCall.start]?.name} or ${players[closeCall.bench]?.name} this week? The projections have them ${fmt(proj?.[closeCall.start])} to ${fmt(proj?.[closeCall.bench])}.${one ? ` It's a playoff game and I'm ${odds(one.shown)} to win.` : ''}`}
             context={lineupCtx}
           />
         </div>

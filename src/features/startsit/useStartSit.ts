@@ -51,6 +51,7 @@ import { useAvailability } from '@/shared/hooks/useAvailability'
 import { useFantasy } from '@/shared/store/fantasy'
 import { useSlate } from '@/shared/hooks/useSlate'
 import { round } from '@/shared/lib/num'
+import { odds, pct } from '@/shared/lib/format'
 
 // The page's reading of a comparison: every number it shows, worked out from the league already loaded. The math
 // lives in src/features/startsit/lib/startSit; this gathers each player's week (the model's points, his chance to play, his spread, his
@@ -299,17 +300,17 @@ const caseFor = (v: Verdict, opt: (k: string) => OptionRead | undefined, name: (
   if (!a || !b) return []
   const out: Reason[] = []
   out.push({ tone: 'pos', text: `${round(v.dMean, 1) >= 0 ? `${round(v.dMean, 1).toFixed(1)} more` : `${round(-v.dMean, 1).toFixed(1)} fewer`} ${lineup ? 'lineup points' : 'points'} expected than with ${name(v.next)}` })
-  out.push({ tone: 'pos', text: lineup ? `Your lineup scores more in ${Math.round(v.pBeat * 100)}% of simulated weeks` : `Outscores ${name(v.next)} in ${Math.round(v.pBeat * 100)}% of simulated weeks` })
+  out.push({ tone: 'pos', text: lineup ? `Your lineup scores more in ${pct(v.pBeat)} of simulated weeks` : `Outscores ${name(v.next)} in ${pct(v.pBeat)} of simulated weeks` })
   if (a.sum.p10 - b.sum.p10 >= 1) out.push({ tone: 'pos', text: `Safer floor: ${Math.round(a.sum.p10)} vs ${Math.round(b.sum.p10)} in a bad week` })
   else if (b.sum.p10 - a.sum.p10 >= 1) out.push({ tone: 'neg', text: `Lower floor: ${Math.round(a.sum.p10)} vs ${Math.round(b.sum.p10)} in a bad week` })
   if (a.sum.p90 - b.sum.p90 >= 1) out.push({ tone: 'pos', text: `Higher ceiling: ${Math.round(a.sum.p90)} vs ${Math.round(b.sum.p90)}` })
   for (const f of facts(v.pick)) {
     if (f.matchup === 'favorable') out.push({ tone: 'pos', text: `${f.name} draws a soft matchup for a ${f.pos}` })
     if (f.matchup === 'unfavorable') out.push({ tone: 'neg', text: `${f.name} draws a tough matchup for a ${f.pos}` })
-    if (f.status && f.play < 1) out.push({ tone: 'warn', text: `${f.name} is ${f.status.toLowerCase()}: ${Math.round(f.play * 100)}% to play` })
+    if (f.status && f.play < 1) out.push({ tone: 'warn', text: `${f.name} is ${f.status.toLowerCase()}: ${pct(f.play)} to play` })
   }
   if (v.dWin != null && a.win != null && b.win != null && Math.abs(v.dWin) >= 0.005)
-    out.push({ tone: 'pos', text: `Your win odds ${Math.round(b.win * 100)}% → ${Math.round(a.win * 100)}%` })
+    out.push({ tone: 'pos', text: `Your win odds ${odds(b.win)} → ${odds(a.win)}` })
   return out.slice(0, 5)
 }
 
