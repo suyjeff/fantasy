@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { SECTIONS, gotoTarget, routeAlias, sectionCode } from '../Shell'
+import { SECTIONS, gotoTarget, routeAlias, sectionCode } from '../sections'
 import { quickAnswer } from '@/features/assistant/lib/quick'
 import { runTool } from '@/features/assistant/lib/tools'
 import { fixtureLeague } from '@/__tests__/assistantFixture'

@@ -10,7 +10,7 @@ import { DEFAULT_MODEL, type ModelConfig } from '@/engine/war'
 import { HBars, Histogram, Legend, MiniLines } from '@/shared/ui/charts'
 import PlayerName from '@/shared/ui/PlayerName'
 import { useFantasy } from '@/shared/store/fantasy'
-import { MONKE } from '@/shared/shell/Shell'
+import { MONKE } from '@/shared/shell/brand'
 import {
   Avatar,
   Badge,
