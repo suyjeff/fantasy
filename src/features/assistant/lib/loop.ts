@@ -295,7 +295,7 @@ export const runModelTurn = async (args: TurnInput, onEvent: (e: AsgmEvent) => v
   const issues = checkAnswer(lg, answer, facts)
   if (issues.length) {
     const id = newId('s')
-    const label = 'Checking the numbers'
+    const label = 'Checking the call'
     onEvent({ type: 'step', id, tool: 'check', label, status: 'running' })
     let final = `${answer.trimEnd()}\n\n${corrections(issues)}`
     // What the reader sees in the step: fixed in the answer, or a correction line under it.
