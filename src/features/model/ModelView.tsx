@@ -52,7 +52,7 @@ const LABEL: Record<Sub, string> = {
 }
 /** Each tab in one line: what it is for, and what, if anything, you can change there (`you`) or do (`how`). */
 const INTRO: Partial<Record<Sub, { what: string; you: string | null; how?: string }>> = {
-  system: { what: 'Every input and model, and what feeds what.', how: 'Hover a box to trace it; click to open it.', you: null },
+  system: { what: 'The inputs, the models, and what feeds what.', how: 'Hover a box to trace it; click to open it.', you: null },
   forecast: { what: 'The team ratings and simulated seasons behind playoff odds and Power Rank.', you: null },
   behavior: { what: 'How each manager trades, read from the league’s transactions. Feeds the yes-odds on trade cards.', you: null },
   data: { what: 'What was loaded, from where, and when.', you: null },
