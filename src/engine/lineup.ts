@@ -1,5 +1,6 @@
 // Lineup slots, eligibility, and an exact optimal-lineup solver.
 
+import type { PlayerMap } from '@/data/types'
 import { round2 } from '@/shared/lib/num'
 
 const FLEX_SLOTS: Record<string, string[]> = {
@@ -224,6 +225,13 @@ export const optimalLineup = (slots: Slot[], players: LineupPlayer[]): Lineup =>
   }
   return { total: round2(total), assignments }
 }
+
+/** The best lineup from `ids`, players the league does not know left out. */
+export const bestLineup = (slots: Slot[], ids: string[], players: PlayerMap, pts: (id: string) => number) =>
+  optimalLineup(
+    slots,
+    ids.filter((id) => players[id]).map((id) => ({ id, fpos: players[id].fpos, pts: pts(id) })),
+  )
 
 /**
  * Starters who cannot score: an empty slot, or a player with no projection

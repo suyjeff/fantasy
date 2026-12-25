@@ -7,6 +7,7 @@
 
 import { isPlaceholderWeek, type Forecast, type SimInput } from './forecast'
 import { playOne } from './seasonBank'
+import { recordText } from '@/shared/lib/format'
 
 /**
  * The simulation's input for the simulator: the forecast's own (src/engine/forecast Forecast.simInput: same model,
@@ -178,7 +179,7 @@ export const seasonStories = (t: Trace, me: number | null, limit = 8): Story[] =
           { team: lastIn.rosterId },
           ` held off `,
           { team: firstOut.rosterId },
-          ` for the last spot, ${lastIn.wins}-${lastIn.losses} to ${firstOut.wins}-${firstOut.losses}.`,
+          ` for the last spot, ${recordText(lastIn)} to ${recordText(firstOut)}.`,
         ],
       })
   }
@@ -246,7 +247,7 @@ export const seasonStories = (t: Trace, me: number | null, limit = 8): Story[] =
         a: hot.id,
         b: null,
         order: maxWeek + 0.2,
-        parts: [{ team: hot.id }, hot.all ? ` won out, ${hot.n} straight, to finish ${r.wins}-${r.losses}.` : ` closed on ${hot.n} straight wins to finish ${r.wins}-${r.losses}.`],
+        parts: [{ team: hot.id }, hot.all ? ` won out, ${hot.n} straight, to finish ${recordText(r)}.` : ` closed on ${hot.n} straight wins to finish ${recordText(r)}.`],
       })
     }
     const cold = Object.entries(byTeam)
@@ -262,7 +263,7 @@ export const seasonStories = (t: Trace, me: number | null, limit = 8): Story[] =
         a: cold.id,
         b: null,
         order: maxWeek + 0.3,
-        parts: [{ team: cold.id }, ` dropped its last ${cold.n} and finished ${r.wins}-${r.losses}${r.seed > t.nPlayoff ? ', out' : `, seeded ${r.seed}`}.`],
+        parts: [{ team: cold.id }, ` dropped its last ${cold.n} and finished ${recordText(r)}${r.seed > t.nPlayoff ? ', out' : `, seeded ${r.seed}`}.`],
       })
     }
   }
@@ -311,16 +312,16 @@ export const seasonStories = (t: Trace, me: number | null, limit = 8): Story[] =
       .find(({ g }) => (g.a === me || g.b === me) && g.winner != null && g.winner !== me && g.a != null && g.b != null)
     const parts: Part[] =
       t.champion === me
-        ? [`You went ${r.wins}-${r.losses}, took the ${ord(r.seed)} seed and won it all.`]
+        ? [`You went ${recordText(r)}, took the ${ord(r.seed)} seed and won it all.`]
         : r.seed > t.nPlayoff
           ? [
-              `You finished ${r.wins}-${r.losses}, ${ord(r.seed)}, and missed the playoffs ${
+              `You finished ${recordText(r)}, ${ord(r.seed)}, and missed the playoffs ${
                 lastIn && lastIn.wins > r.wins ? `by ${lastIn.wins - r.wins} ${lastIn.wins - r.wins === 1 ? 'win' : 'wins'}.` : 'on points.'
               }`,
             ]
           : lostTo
-            ? [`You went ${r.wins}-${r.losses} as the ${ord(r.seed)} seed and fell to `, { team: lostTo.g.winner! }, ` in the ${lostTo.rd.name.toLowerCase()}.`]
-            : [`You went ${r.wins}-${r.losses} as the ${ord(r.seed)} seed.`]
+            ? [`You went ${recordText(r)} as the ${ord(r.seed)} seed and fell to `, { team: lostTo.g.winner! }, ` in the ${lostTo.rd.name.toLowerCase()}.`]
+            : [`You went ${recordText(r)} as the ${ord(r.seed)} seed.`]
     out.push({ key: 'you', kind: 'you', when: 'you', a: me, b: lostTo?.g.winner ?? null, order: 2000, parts })
   }
 

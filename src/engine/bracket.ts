@@ -558,10 +558,16 @@ export const lastDoneRound = (b: Bracket) => {
   return out
 }
 
+/** A finished game's two sides, winner first. */
+export const resultOf = (g: BGame) => {
+  const a = { team: g.a.team, seed: g.a.seed, pts: g.pa }
+  const b = { team: g.b.team, seed: g.b.seed, pts: g.pb }
+  return g.winner === g.a.team ? { won: a, lost: b } : { won: b, lost: a }
+}
+
 /** A game won by the lower seed by two or more, as the bracket reads it: an upset. */
 export const isUpset = (g: BGame) => {
   if (g.state !== 'final' || g.winner == null) return false
-  const sw = g.winner === g.a.team ? g.a.seed : g.b.seed
-  const sl = g.winner === g.a.team ? g.b.seed : g.a.seed
-  return sw != null && sl != null && sw - sl >= 2
+  const { won, lost } = resultOf(g)
+  return won.seed != null && lost.seed != null && won.seed - lost.seed >= 2
 }

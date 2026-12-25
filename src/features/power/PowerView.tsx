@@ -7,8 +7,6 @@ import type { LeagueData } from '@/data/useLeagueData'
 import { DivergingStacks, Legend } from '@/shared/ui/charts'
 import ModelExplainer, { type RankingModel } from './ModelExplainer'
 import {
-  Footnote,
-  Avatar,
   Badge,
   CenterMeter,
   Meter,
@@ -31,7 +29,6 @@ import {
   luckNote,
   odds,
   pct,
-  probShade,
   simOdds,
   type Column,
   type PageChange,
@@ -176,7 +173,7 @@ const PowerView = ({
       label: 'W-L',
       align: 'right',
       sort: (r) => seasonById[r.rosterId].wins + seasonById[r.rosterId].ties / 2,
-      render: (r) => `${seasonById[r.rosterId].wins}-${seasonById[r.rosterId].losses}`,
+      render: (r) => recordText(seasonById[r.rosterId]),
     },
     ...(set
       ? ([
@@ -213,7 +210,7 @@ const PowerView = ({
       sort: (r) => (models.eloRated[r.rosterId] ?? 1500) - (models.elo.final[r.rosterId] ?? 1500),
       render: (r) => <Num value={(models.eloRated[r.rosterId] ?? 1500) - (models.elo.final[r.rosterId] ?? 1500)} signed digits={0} />,
     },
-    { key: 'record', label: 'W-L', align: 'right', render: (r) => `${seasonById[r.rosterId].wins}-${seasonById[r.rosterId].losses}` },
+    { key: 'record', label: 'W-L', align: 'right', render: (r) => recordText(seasonById[r.rosterId]) },
     { key: 'pf', label: 'PF/G', align: 'right', render: (r) => fmt(seasonById[r.rosterId].ppg) },
   ]
   const order = rankModel === 'forecast' ? forecastOrder : rankModel === 'elo' ? eloOrder : analysis.power.map((p) => p.rosterId)
@@ -226,7 +223,7 @@ const PowerView = ({
       key: 'score',
       label: 'Power',
       align: 'right',
-      title: 'Chance to beat an avg team in a given week; 50 is avg. Blends all-play record, scoring, recent form, roster and lineup efficiency.',
+      title: 'Chance to beat an avg team in a given week. Blends all-play record, scoring, recent form, roster and lineup efficiency.',
       sort: (r) => powerById[r.rosterId].score,
       render: (r) => (
         <span className="inline-flex items-center justify-end gap-2">
@@ -251,10 +248,7 @@ const PowerView = ({
       label: 'W-L',
       align: 'right',
       sort: (r) => seasonById[r.rosterId].wins + seasonById[r.rosterId].ties / 2,
-      render: (r) => {
-        const s = seasonById[r.rosterId]
-        return s.games ? recordText(s) : '–'
-      },
+      render: (r) => (seasonById[r.rosterId].games ? recordText(seasonById[r.rosterId]) : '–'),
     },
     { key: 'allplay', label: 'All-play', align: 'right', title: 'Win rate if you played every team every week', sort: (r) => seasonById[r.rosterId].allPlayPct, render: (r) => (seasonById[r.rosterId].games ? pct(seasonById[r.rosterId].allPlayPct) : '–') },
     {
@@ -465,7 +459,7 @@ const PowerView = ({
                         label={(score) => fmt(score, 0)}
                       />
                       <p className="text-11.5 text-ff-muted">
-                        Each bar is how much a part moves the score. Right helps, left hurts; <N>50</N> is avg. After <N>{played}</N>{' '}
+                        Each bar is how much a part moves the score. Right helps, left hurts. After <N>{played}</N>{' '}
                         {played === 1 ? 'game' : 'games'} results count <N>{Math.round((played / (played + RESULTS_PRIOR_GAMES)) * 100)}%</N>; roster counts in full. Weights are in Tuning.
                       </p>
                     </div>
@@ -492,10 +486,7 @@ const PowerView = ({
                   key: 'wl',
                   label: 'W-L',
                   align: 'right',
-                  render: (r) => {
-                    const s = seasonById[r.rosterId]
-                    return recordText(s)
-                  },
+                  render: (r) => recordText(seasonById[r.rosterId]),
                 },
                 { key: 'pf', label: 'PF', align: 'right', render: (r) => fmt(seasonById[r.rosterId].pf, 1) },
                 ...(set
@@ -545,79 +536,6 @@ const PowerView = ({
         </TabSection>
       </div>
     </>
-  )
-}
-
-/** Seed probabilities from the season simulation, one row per team, plus the odds that matter. */
-export const OddsGrid = ({ onTeam }: { onTeam?: (id: number) => void }) => {
-  const { models, analysis, data } = useFantasy('models', 'analysis', 'data')
-  const f = models.forecast!
-  const n = analysis.teams.length
-  const cut = Number(data.league.settings?.playoff_teams ?? 0)
-  const rows = [...analysis.teams]
-    .map((t) => ({ id: t.rosterId, mean: f.sim[t.rosterId].seeds.reduce((a, p, i) => a + p * i, 0) }))
-    .sort((a, b) => a.mean - b.mean)
-  return (
-    <Panel title="Where each team finishes" pad={false} actions={<span>darker is likelier</span>}>
-      <StickyScroll fade={false}>
-        <table className="w-full border-separate border-spacing-0 text-12">
-          <thead>
-            <tr>
-              <th className="ff-label ff-stick sticky inset-s-0 z-10 h-8 border-b border-ff-line bg-ff-panel px-3 text-start font-normal">
-                <span className="ff-stick-name">team</span>
-              </th>
-              {Array.from({ length: n }, (_, i) => (
-                <th key={i} data-col={`seed${i + 1}`} className={cx('ff-label h-8 w-11 border-b border-ff-line text-center font-normal', i + 1 === cut && 'border-e border-e-ff-line2')}>
-                  {i + 1}
-                </th>
-              ))}
-              {['wins', 'playoffs', 'bye', 'final', 'title'].map((k) => (
-                <th key={k} data-col={k} className="ff-label h-8 border-b border-ff-line px-2 text-end font-normal">
-                  {k}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map(({ id }) => {
-              const s = f.sim[id]
-              return (
-                <tr key={id} onClick={onTeam ? () => onTeam(id) : undefined} className="hover:bg-ff-raised">
-                  <td className="ff-stick sticky inset-s-0 z-1 h-8 border-b border-ff-line/60 bg-ff-panel px-3">
-                    <span className="ff-stick-name">
-                      <span className="flex max-w-[180px]">
-                        <TeamName id={id} avatar={false} />
-                      </span>
-                    </span>
-                  </td>
-                  {Array.from({ length: n }, (_, i) => {
-                    const p = s.seeds[i + 1] ?? 0
-                    return (
-                      <td
-                        key={i}
-                        title={`${analysis.teamById[id].name}: ${odds(p)} to finish ${i + 1}`}
-                        className={cx('num h-8 border-b border-ff-line/60 text-center text-10.5', p >= 0.25 ? 'text-ff-panel' : p >= 0.02 ? 'text-ff-text2' : 'text-ff-muted/50', i + 1 === cut && 'border-e border-e-ff-line2')}
-                        style={{ background: probShade(p) }}
-                      >
-                        {p >= 0.005 ? odds(p).replace('%', '') : '·'}
-                      </td>
-                    )
-                  })}
-                  <td className="num h-8 border-b border-ff-line/60 px-2 text-end text-ff-text2">{fmt(s.wins)}</td>
-                  <td className="num h-8 border-b border-ff-line/60 px-2 text-end text-ff-text"><PlayoffOddsLink rosterId={s.rosterId}>{simOdds(s, 'playoffs')}</PlayoffOddsLink></td>
-                  <td className="num h-8 border-b border-ff-line/60 px-2 text-end text-ff-text2">{simOdds(s, 'bye')}</td>
-                  <td className="num h-8 border-b border-ff-line/60 px-2 text-end text-ff-text2">{simOdds(s, 'final')}</td>
-                  <td className="num h-8 border-b border-ff-line/60 px-2 text-end text-ff-text">{simOdds(s, 'title')}</td>
-                </tr>
-              )
-            })}
-          </tbody>
-        </table>
-      </StickyScroll>
-      <Footnote inset label="How to read the odds">
-        <N>100%</N> and <N>0%</N> only once clinched. The rule after seed <N>{cut}</N> is the playoff line.
-      </Footnote>
-    </Panel>
   )
 }
 

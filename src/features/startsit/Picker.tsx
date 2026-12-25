@@ -1,6 +1,6 @@
-import React, { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { POS_FILTERS, matchesPos, matchesQuery, type PosFilter } from '@/engine/availability'
-import { optimalLineup } from '@/engine/lineup'
+import { bestLineup } from '@/engine/lineup'
 import { useAvailability } from '@/shared/hooks/useAvailability'
 import { useFantasy } from '@/shared/store/fantasy'
 import { PlayerAvatar, RowCover, isOut, usePhone, Segmented, Sheet, SheetBody, SheetClose, SheetNavContext, cx, fmt } from '@/shared/ds'
@@ -53,11 +53,7 @@ export const Picker = ({
   }, [data.horizon, week])
   // Your lineup's slots this week, so your players read as the lineup does: QB, RB, FLEX, bench.
   const slotOf = useMemo(() => {
-    const roster = me != null ? (analysis.teamById[me]?.players ?? []).filter((id) => data.players[id]) : []
-    const best = optimalLineup(
-      analysis.slots,
-      roster.map((id) => ({ id, fpos: data.players[id].fpos, pts: pts(id) })),
-    )
+    const best = bestLineup(analysis.slots, me != null ? (analysis.teamById[me]?.players ?? []) : [], data.players, pts)
     const out: Record<string, string> = {}
     best.assignments.forEach((a, i) => a && (out[a.id] = analysis.slots[i].name))
     return out

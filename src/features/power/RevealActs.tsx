@@ -8,11 +8,8 @@ import { GorillaFace, Poop } from '@/shared/ui/RevealArt'
 import { Crown } from '@/shared/ui/RevealBanner'
 import { cx, fmt, reducedMotion, recordText, delay as d } from '@/shared/ds'
 
-// The two acts of the power-rank reveal (PowerReveal.tsx runs them in order):
-//   Model      the model introduces itself: a gorilla drawn as a technical study, its name, and the composite
-//              computed live, team by team, from the week's real numbers.
-//   Rank       the presentation: last place, the middle sorted in a pass or two, then No. 3, No. 2 and No. 1.
-// Every motion is a transform, an opacity or a stroke being drawn; the CSS lives in fantasy.css (.ff-rv-*).
+// The two acts of the power-rank reveal (PowerReveal.tsx runs them in order). Every motion is a transform, an opacity
+// or a stroke being drawn; the CSS lives in fantasy.css (.ff-rv-*).
 
 export type Box = { w: number; h: number }
 
@@ -338,7 +335,7 @@ export const RankAct = ({ recap, box, side, phone, rowH, listRef, onPhase }: { r
               )}
               style={d(how === 'fast' ? i * 22 : 0)}
             >
-              <RowBody team={t} rank={slot + 1} showRank={false} showMove moveIn={how === 'fast' ? 180 : 260} crowned={top} hatDelay={520} />
+              <RowBody team={t} rank={slot + 1} showRank={false} moveIn={how === 'fast' ? 180 : 260} crowned={top} hatDelay={520} />
               {(how === 'present' || how === 'gold') &&
                 (
                   [

@@ -1,4 +1,3 @@
-import React from 'react'
 import { not } from '@/engine/slate'
 import { lastName } from '@/shared/lib/names'
 import { useFantasy } from '@/shared/store/fantasy'
@@ -9,7 +8,7 @@ import { AskGm } from '@/features/assistant/AsgmButtons'
 import { MatchupPreview, playoffRoundOf } from './MatchupPreview'
 import { useOneGame } from '@/shared/hooks/useOneGame'
 import { usePlayoffs } from '@/shared/hooks/usePlayoffs'
-import { gameStakes } from '@/shared/ui/playoffs/Status'
+import { StakeText, gameStakes } from '@/shared/ui/playoffs/Status'
 
 /**
  * One fantasy matchup over the page: the score as it stands and where it is heading, what it is worth to each side,
@@ -71,6 +70,11 @@ const MatchupSheet = ({ week, a, b }: { week: number; a: number; b: number }) =>
   const stB = slate.managers[b]?.stakes
   const worth = (s: typeof stA) => (s ? Math.round((s.win.playoffs - s.loss.playoffs) * 100) : null)
   const deciding = decidedBy(m, surname)
+  // Your own matchup, still to be decided and not a sure thing: what can you still do to win it?
+  const me = analysis.myRosterId
+  const p = me === a ? m.p : me === b ? not(m.p) : null
+  const ask = p != null && p <= 0.85 && p >= 0.1 && !(m.kindA === 'final' && m.kindB === 'final')
+  const label = `${A?.name ?? '?'} vs ${B?.name ?? '?'}, wk ${week}`
   return (
     <SheetContent>
       {header}
@@ -78,33 +82,12 @@ const MatchupSheet = ({ week, a, b }: { week: number; a: number; b: number }) =>
         <div className="border-t border-ff-line">
           <LineupDuel m={m} variant="sheet" />
         </div>
-        {(() => {
-          // Your own matchup, still to be decided and not a sure thing: what can you still do to win it?
-          const me = analysis.myRosterId
-          const mine = me === a || me === b
-          const done = m.kindA === 'final' && m.kindB === 'final'
-          const p = me === a ? m.p : not(m.p)
-          if (!mine || done || p == null || p > 0.85 || p < 0.1) return null
-          const opp = me === a ? B : A
-          const label = `${A?.name ?? '?'} vs ${B?.name ?? '?'}, wk ${week}`
-          return (
-            <div className="flex items-center justify-between gap-3 border-b border-ff-line px-4 py-2">
-              <span className="min-w-0 truncate text-12 text-ff-text2">
-                You&apos;re {odds(p)} to win{round && one?.lean && one.week === week ? <>: lean on <span className="font-medium text-ff-text">{one.lean}</span></> : null}
-              </span>
-              <AskGm
-                prompt={
-                  round
-                    ? `How do I beat ${opp?.name ?? 'them'} in the ${round.toLowerCase()}? I'm ${odds(p)} to win${deciding ? `, and it comes down to ${deciding}` : ''}.`
-                    : `How do I beat ${opp?.name ?? 'them'} in week ${week}? I'm ${odds(p)} to win${deciding ? `, and it comes down to ${deciding}` : ''}.`
-                }
-                leave={close}
-                context={{ view: 'sheet/matchup', label, focus: { kind: 'matchup', week, rosterIds: [a, b], label } }}
-              />
-            </div>
-          )
-        })()}
-        {round && <MatchupPreview m={m} me={analysis.myRosterId} />}
+        {ask && round && one?.lean && one.week === week && (
+          <p className="border-b border-ff-line px-4 py-2 text-12 text-ff-text2">
+            Lean on <span className="font-medium text-ff-text">{one.lean}</span>
+          </p>
+        )}
+        {round && <MatchupPreview m={m} me={me} />}
         {po.set && (sA || sB) && (
           // What the game is for on each side: the title odds a win carries, a place, or the toilet bowl's last place.
           <SheetSection title="At stake">
@@ -117,17 +100,7 @@ const MatchupSheet = ({ week, a, b }: { week: number; a: number; b: number }) =>
                   <div key={t?.rosterId} className="flex min-w-0 items-baseline justify-between gap-3 border-t border-ff-line/60 pt-1.5 first:border-t-0 first:pt-0">
                     <dt className="min-w-0 truncate text-ff-text">{t?.name}</dt>
                     <dd className="shrink-0 text-ff-text2">
-                      {x.label === 'Title with a win' ? (
-                        <>
-                          <span className="num font-medium text-ff-text">{x.value}</span> title with a win
-                        </>
-                      ) : x.label === 'Last place' ? (
-                        <>
-                          <span className="num font-medium text-ff-text">{x.value}</span> to finish last
-                        </>
-                      ) : (
-                        <>{x.value}</>
-                      )}
+                      <StakeText s={x} num="font-medium text-ff-text" place={x.value} />
                     </dd>
                   </div>
                 ) : null,
@@ -180,14 +153,21 @@ const MatchupSheet = ({ week, a, b }: { week: number; a: number; b: number }) =>
           </div>
         </SheetSection>
       </SheetBody>
-      <footer className="flex shrink-0 items-center justify-end gap-3 border-t border-ff-line px-4 py-2.5">
+      <footer className="flex shrink-0 items-center gap-3 border-t border-ff-line px-4 py-2.5">
+        {ask && (
+          <AskGm
+            prompt={`How do I beat ${(me === a ? B : A)?.name ?? 'them'} in ${round ? `the ${round.toLowerCase()}` : `week ${week}`}? I'm ${odds(p)} to win${deciding ? `, and it comes down to ${deciding}` : ''}.`}
+            leave={close}
+            context={{ view: 'sheet/matchup', label, focus: { kind: 'matchup', week, rosterIds: [a, b], label } }}
+          />
+        )}
         <button
           type="button"
           onClick={() => {
             close()
             go('slate', 'matchups')
           }}
-          className="inline-flex shrink-0 items-center gap-1 font-mono text-11 text-ff-text2 hover:text-ff-text"
+          className="ms-auto inline-flex shrink-0 items-center gap-1 font-mono text-11 text-ff-text2 hover:text-ff-text"
         >
           All matchups
           <ChevronIcon dir="right" size={10} />

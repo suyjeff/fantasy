@@ -464,7 +464,7 @@ const MeView = ({
                   label: 'Range',
                   align: 'right' as const,
                   hideBelow: 'lg' as const,
-                  title: 'A bad week to a good week (20th to 80th percentile)',
+                  title: 'A bad week to a good week (10th to 90th percentile)',
                   render: (r: (typeof lineupRows)[number]) => (r.id ? <span className="num text-ff-text2">{fmt(one.range(r.id).low, 0)}–{fmt(one.range(r.id).high, 0)}</span> : null),
                 },
               ]

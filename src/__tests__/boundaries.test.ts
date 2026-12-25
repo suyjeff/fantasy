@@ -31,7 +31,7 @@ const SHARED_FROM: Record<string, { by: string[]; why: string }> = {
   'features/share/RevealShare.tsx': { by: ['power'], why: "the Power Rank's share button" },
   'features/share/shareKit.ts': { by: ['playoffs'], why: 'the round recap card saves through it' },
   'features/share/shareCards.ts': { by: ['playoffs'], why: "the round recap card draws with the share cards' canvas helpers" },
-  'features/power/PowerView.tsx': { by: ['model', 'playoffs'], why: "the power components (COMPONENTS) Model › Tuning weighs, and the odds grid (OddsGrid) Playoffs shows" },
+  'features/power/PowerView.tsx': { by: ['model'], why: 'the power components (COMPONENTS) Model › Tuning weighs' },
   'features/playoffs/PlayoffBanner.tsx': { by: ['dashboard'], why: "the Dashboard's playoff head" },
 }
 

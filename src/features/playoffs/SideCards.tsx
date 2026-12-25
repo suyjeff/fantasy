@@ -1,7 +1,5 @@
-// The sidebar's cards above your team: the power-rank card and the playoffs card, one stack. The front card sits on
-// the foot; the others peek out above it, each a little higher, narrower and dimmer. Pointing at the stack (or
-// tabbing into it) lifts the ones behind a few px, to say they are there; one picked, swiped or arrowed to comes to
-// the front. Each can be put away on its own. Also the Playoffs entry's flair in the section list.
+// The sidebar's cards above your team (the power-rank card and the playoffs card, one stack), and the Playoffs entry's
+// flair in the section list.
 
 import React, { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { bowlName, lastDoneRound, isUpset } from '@/engine/bracket'
@@ -27,10 +25,8 @@ const SLOP = 8
 const FOCUSABLE = 'button:not([disabled]), a[href]'
 
 /**
- * Cards stacked, front one on the foot and the rest stepping up behind it. Swipe or drag it sideways (a trackpad's
- * two-finger swipe too) and it follows, then goes to the back or springs home; press a card behind to bring it
- * forward; arrow keys cycle while focus is in the stack. Everything moves by transitions, so a change of mind
- * mid-flight turns it around; with reduced motion nothing travels and the cards cross-fade.
+ * Cards stacked, front one on the foot and the rest stepping up behind it. A swipe, a drag or the arrow keys send the
+ * front one to the back; a press brings one behind forward. With reduced motion nothing travels: the cards cross-fade.
  */
 export const SideStack = ({ cards, first }: { cards: StackCard[]; /** The card to show first, by key. */ first?: string }) => {
   const keys = cards.map((c) => c.key)
@@ -117,8 +113,8 @@ export const SideStack = ({ cards, first }: { cards: StackCard[]; /** The card t
     else el.closest('[data-sidebar-body]')?.querySelector<HTMLElement>('[data-sidebar-foot] button')?.focus({ preventScroll: true })
   }, [front, n])
 
-  // A press that moves sideways becomes a swipe: the front card follows the pointer, and on release goes to the
-  // back (past COMMIT of the width, or flicked) or springs home. Vertical movement is left to the page (touch-action).
+  // On release a swipe goes to the back (past COMMIT of the width, or flicked) or springs home. Vertical movement is
+  // left to the page (touch-action).
   const g = useRef<{ id: number; x: number; y: number; on: boolean; vx: number; lx: number; lt: number } | null>(null)
   const width = () => stack.current?.offsetWidth || 220
   const end = (dx: number, vx: number) => {
@@ -162,8 +158,7 @@ export const SideStack = ({ cards, first }: { cards: StackCard[]; /** The card t
     g.current = null
   }
 
-  // A trackpad's sideways swipe: the card follows the scroll, lets go past COMMIT, and springs home when the
-  // fingers stop short; the momentum after a commit is swallowed so one swipe moves one card.
+  // A trackpad's sideways swipe; the momentum after a commit is swallowed so one swipe moves one card.
   useEffect(() => {
     const el = stack.current
     if (!el || !can) return
@@ -256,7 +251,7 @@ export const SideStack = ({ cards, first }: { cards: StackCard[]; /** The card t
 }
 
 /** What the playoffs card says now, and a stamp that changes when it has something new (for putting it away until then). */
-const readCard = (p: Playoffs, me: number | null, name: (t: number | null) => string) => {
+const readCard = (p: Playoffs) => {
   const w = p.winners
   if (!w) return null
   const round = w.rounds[p.round]
@@ -268,22 +263,17 @@ const readCard = (p: Playoffs, me: number | null, name: (t: number | null) => st
   // A round just in, the next not begun: its recap leads.
   const recap = r >= 0 && upNext && !upNext.games.some((g) => g.state === 'live' || g.state === 'final') ? r : null
   const g = p.mine.kind === 'in' || p.mine.kind === 'missed' ? (p.mine.standing && (p.mine.standing.kind === 'alive' || p.mine.standing.kind === 'out') ? p.mine.standing.game : null) : null
-  void name
-  return { stamp: `po:${p.round}:${recap ?? ''}:${g?.state ?? ''}`, kind: 'playoffs' as const, round, recap, game: g, me }
+  return { stamp: `po:${p.round}:${recap ?? ''}:${g?.state ?? ''}`, kind: 'playoffs' as const, round, recap, game: g }
 }
 
-/**
- * The playoffs card: your odds and when they start; your game while they are on; the recap; the champion. Drawn in
- * the power-rank card's three rows (a mono head, the news by its mark, a line under it with where the card goes), on
- * its surface, so the two read as one stack. The card is one button to that place; its X is its own.
- */
+/** The playoffs card, in the power-rank card's three rows and on its surface: one button to where it goes, and an X. */
 export const PlayoffSideCard = ({ onDismiss, close }: { onDismiss: () => void; close?: () => void }) => {
   const p = usePlayoffs()
   const { analysis, models, data, go, openPaths, openRecap, openMatchup } = useFantasy('analysis', 'models', 'data', 'go', 'openPaths', 'openRecap', 'openMatchup')
   const slot = useSlot()
   const me = analysis.myRosterId
   const name = (t: number | null) => (t != null ? (analysis.teamById[t]?.name ?? '?') : '?')
-  const c = readCard(p, me, name)
+  const c = readCard(p)
   const [gone, setGone] = useState(false)
   const box = useRef<HTMLDivElement>(null)
   if (!c || !p.winners) return null
@@ -421,17 +411,13 @@ const stampKey = (league: string) => `ff:po-card:${league}`
 /** Whether the playoffs card has something to say that was not put away: the phase and stamp it would show. */
 export const usePlayoffCard = () => {
   const p = usePlayoffs()
-  const { data, analysis } = useFantasy('data', 'analysis')
-  const c = readCard(p, analysis.myRosterId, () => '')
+  const { data } = useFantasy('data')
+  const c = readCard(p)
   const [, bump] = useState(0)
-  if (!c) return { show: false, phase: p.phase, refresh: () => bump((x) => x + 1) }
-  return { show: readStored(stampKey(data.league.league_id)) !== c.stamp, phase: p.phase, refresh: () => bump((x) => x + 1) }
+  return { show: !!c && readStored(stampKey(data.league.league_id)) !== c.stamp, phase: p.phase, refresh: () => bump((x) => x + 1) }
 }
 
-/**
- * The Playoffs entry's flair in the section list: before the playoffs your odds as a data badge; during them the
- * bracket mark in gold with your title odds (a live dot only while your game is on); the crown for a champion.
- */
+/** The Playoffs entry's flair in the section list: your odds, then the bracket mark with your title odds, then the crown. */
 export const PlayoffNavFlair = React.memo(function PlayoffNavFlair() {
   const p = usePlayoffs()
   const { analysis, models } = useFantasy('analysis', 'models')
@@ -467,10 +453,7 @@ export const PlayoffNavFlair = React.memo(function PlayoffNavFlair() {
   )
 })
 
-/**
- * The sidebar's card stack: the power-rank card (while there is one to show) and the playoffs card (while it has
- * something not put away). In playoff mode the playoffs card is on top.
- */
+/** The sidebar's card stack. In playoff mode the playoffs card is on top. */
 export const SidebarCards = React.memo(function SidebarCards({
   power,
   close,
@@ -479,7 +462,6 @@ export const SidebarCards = React.memo(function SidebarCards({
   close?: () => void
 }) {
   const po = usePlayoffCard()
-  const [, bump] = useState(0)
   const cards: StackCard[] = []
   if (power)
     cards.push({
@@ -487,7 +469,7 @@ export const SidebarCards = React.memo(function SidebarCards({
       label: 'Power rank',
       node: <PowerCard {...power} close={close} />,
     })
-  if (po.show) cards.push({ key: 'po', label: 'Playoffs', node: <PlayoffSideCard close={close} onDismiss={() => (po.refresh(), bump((x) => x + 1))} /> })
+  if (po.show) cards.push({ key: 'po', label: 'Playoffs', node: <PlayoffSideCard close={close} onDismiss={po.refresh} /> })
   return <SideStack cards={cards} first={po.phase === 'playoffs' || po.phase === 'done' ? 'po' : 'power'} />
 })
 
