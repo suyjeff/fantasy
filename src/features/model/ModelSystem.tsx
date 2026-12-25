@@ -359,7 +359,7 @@ export const SystemTab = ({ onSub }: { onSub: (s: string) => void }) => {
         <Panel title="Assumed" pad={false}>
           <Sentences>
             <li>
-              Next week: props <N>{Math.round(MARKET_WEIGHT * 100)}%</N>, Sleeper <N>{Math.round((1 - MARKET_WEIGHT) * 100)}%</N>
+              Next week: props <N>{Math.round(MARKET_WEIGHT * 100)}%</N>, corrected projection <N>{Math.round((1 - MARKET_WEIGHT) * 100)}%</N>
             </li>
             <li>
               Yardage lines are medians: rec <N>×{MEDIAN_TO_MEAN.rec_yd}</N> rush <N>×{MEDIAN_TO_MEAN.rush_yd}</N> pass <N>×{MEDIAN_TO_MEAN.pass_yd}</N>
@@ -377,6 +377,9 @@ export const SystemTab = ({ onSub }: { onSub: (s: string) => void }) => {
         </Panel>
         <Panel title="Settled by evidence" pad={false}>
           <Sentences>
+            <li>
+              Lineups set on the corrected projection beat Sleeper’s by <N>0.3</N> pts a week (2022–26, 650 leagues)
+            </li>
             <li>
               Form is left out: it made next-week predictions worse
             </li>

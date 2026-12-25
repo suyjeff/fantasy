@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { PlayerMap, WeekStats } from '@/data/types'
 import type { Consensus } from '../consensus'
-import { buildSchedule } from '../context'
+import { adjustHorizon, buildSchedule } from '../context'
 import { correctHorizon } from '../correct'
 
 const P = (id: string, pos: string, team: string, age: number | null = 26): PlayerMap[string] => ({ id, name: id, pos, fpos: [pos], team, status: null, injury: null, age, exp: 4, depth: null })
@@ -72,5 +72,22 @@ describe('correctHorizon', () => {
   it('gives Sleeper’s numbers back without the stat lines, and week one as is without a schedule', () => {
     expect(run({ statLines: null })).toBe(horizon)
     expect(run({ schedule: null })[0].pts).toEqual(horizon[0].pts)
+  })
+})
+
+describe('adjustHorizon on corrected weeks', () => {
+  const sleeper = [15, 16, 17].map((week) => ({ week, pts: { wr1: 10 } }))
+  const corrected = [7.8, 10, 10].map((x, i) => ({ week: 15 + i, pts: { wr1: x } }))
+  const read = (injury: string | null) =>
+    adjustHorizon({ horizon: corrected, sleeper, players: { wr1: { ...players.wr1, injury } }, availability: {}, schedule: null, playoffStart: 15 })
+
+  it('still counts an injury tag when our correction, not Sleeper, took the week down', () => {
+    const { horizon: out, context } = read('Questionable')
+    expect(out[0].pts.wr1).toBeCloseTo(7.8 * 0.76, 1)
+    expect(context.wr1.notes.some((n) => n.kind === 'status')).toBe(true)
+  })
+
+  it('does not call a playoff schedule tough because of our correction', () => {
+    expect(read(null).context.wr1.notes.some((n) => n.kind === 'playoffs')).toBe(false)
   })
 })

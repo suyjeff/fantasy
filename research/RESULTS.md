@@ -168,7 +168,7 @@ often the higher one scored more.
 - **Every slice agrees:** each position, each third of the season, and full PPR, no PPR and 6-point passing touchdowns.
 - **Real lineups:** the best lineup by our numbers outscored the best by Sleeper's by 0.31 points a week in 2022–24 (0.14 to
   0.48; 83,591 team-weeks) and 0.34 in 2025–26 (−0.01 to 0.69; 37,010), ahead in all five seasons. The two differ about one
-  week in three, and are then a point apart.
+  week in three, and are then a point apart. 650 leagues.
 - **Why the team total works:** Sleeper's own defense projection carries the points it expects a team to score (0.99
   correlation with the closing betting line since 2025), and its player projections do not add up to it.
 - **On top of props:** ours goes into Sleeper's half of the blend. In week 16 of 2026 the prop lines sat on the same side of

@@ -674,7 +674,8 @@ export const loadLeagueData = async (
     schedule = Array.isArray(sched) && sched.length ? buildSchedule(sched as ScheduleGame[]) : null
     clock = weekClock(schedule, lineWeek)
     if (ranks?.length) consensus = matchConsensus(ranks, players)
-    rawHorizon = correctHorizon({ horizon: rawHorizon, players, schedule, statLines, consensus })
+    const sleeper = rawHorizon
+    rawHorizon = correctHorizon({ horizon: sleeper, players, schedule, statLines, consensus })
     for (const h of rawHorizon) projectionsByWeek[h.week] = h.pts
     projections = rawHorizon[0].pts
 
@@ -703,6 +704,7 @@ export const loadLeagueData = async (
     const priced = rawHorizon
     const adjustedResult = adjustHorizon({
       horizon: priced,
+      sleeper,
       players,
       availability,
       schedule,
