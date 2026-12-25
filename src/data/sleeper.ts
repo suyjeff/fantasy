@@ -149,7 +149,7 @@ export const clearFantasyCache = () => {
   void forgetLeagues()
 }
 
-/** Frees what older versions of this page left behind: cached responses in localStorage, and entries over a week old. */
+/** Frees responses kept in localStorage, and entries over a week old. */
 let purged = false
 export const purgeStaleCache = () => {
   if (purged) return
@@ -370,7 +370,6 @@ const PLAYERS_KEY = 'players:v2'
 export const getPlayers = (scope?: Scope) =>
   cachedGet<Record<string, SleeperPlayer>, PlayerMap>('/players/nfl', 24 * HOUR, {
     scope,
-    // Keyed by version: v2 keeps each player's ESPN id, which an ESPN league needs to read its rosters.
     key: PLAYERS_KEY,
     snap: 'players',
     transform: (raw) => {
@@ -395,7 +394,7 @@ export { trimProjectionLines, trimWeekStats }
 
 /**
  * A completed week's stats, trimmed (trimWeekStats): a whole week as served is ~600KB, and every played week is read
- * back on each visit. v2: trimmed; the raw copies under the request's own address are left to age out of the cache.
+ * back on each visit.
  */
 export const getWeekStats = (season: string, week: number, scope?: Scope) =>
   cachedGet<WeekStats, WeekStats>(`/stats/nfl/regular/${season}/${week}`, 24 * HOUR, {
@@ -460,9 +459,7 @@ export const getScoredProjections = (
   final = false,
 ) => {
   const ttl = projTtl(final, near)
-  // v2: lines are derived to the league's keys before scoring (src/data/scoring deriveProjectionLine). v3: scored from the
-  // shared lines (getProjectionLines), a played week under its own key, and the scoring in the key: a played week keeps
-  // for days, and a change to the league's settings must not wait that long to show.
+  // The scoring is in the key: a played week keeps for days, and a change to the league's settings must show at once.
   return cached<Record<string, number>>(
     `scored-proj3:${leagueId}:${season}:${week}:${scoringSig(scoring)}${final ? ':final' : ''}`,
     ttl,
@@ -537,7 +534,6 @@ type RawTransaction = {
 export const getTransactions = (leagueId: string, week: number, isPast: boolean, scope?: Scope) =>
   cachedGet<RawTransaction[], SleeperTransaction[]>(`/league/${leagueId}/transactions/${week}`, isPast ? 24 * HOUR : 10 * MINUTE, {
     scope,
-    // v2: keeps FAAB bids and FAAB moved in trades. v3: keeps when each went through.
     key: finalKey(`tx3:${leagueId}:${week}`, isPast),
     transform: (raw) =>
       (Array.isArray(raw) ? raw : []).map((t) => ({
@@ -562,7 +558,6 @@ export const getTransactions = (leagueId: string, week: number, isPast: boolean,
  * categories the lines do not price (fumbles, two-pointers, bonuses).
  */
 export const getWeekStatLines = (season: string, week: number, scope?: Scope) =>
-  // v2: read from the shared lines (getProjectionLines), so the payload is downloaded once for both readings.
   cached<WeekStats>(
     `proj-lines2:${season}:${week}`,
     3 * HOUR,
@@ -604,7 +599,7 @@ export type WeekActuals = { pts: Record<string, number>; lines: WeekStats }
  */
 export const getWeekActuals = (leagueId: string, season: string, week: number, scoring: Record<string, number>, isPast: boolean) =>
   cachedGet<WeekStats, WeekActuals>(`/stats/nfl/regular/${season}/${week}`, isPast ? 24 * HOUR : 25_000, {
-    // v2: every player with a line has points, zero included, so a zero is a reading and not a gap.
+    // Every player with a line has points, zero included, so a zero is a reading and not a gap.
     key: `actuals2:${leagueId}:${season}:${week}${isPast ? ':final' : ':live'}`,
     persist: isPast,
     transform: (raw) => {

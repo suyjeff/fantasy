@@ -1,7 +1,5 @@
-// Everything built on top of the core analysis: ratings and simulation,
-// league behaviour, and consensus-perceived value. Kept
-// apart from `analyze` so the expensive simulation does not rerun when only a
-// display preference changes.
+// Everything built on top of the core analysis: ratings and simulation, league behaviour, and perceived value. Kept apart
+// from `analyze` so the simulation does not rerun when only a display preference changes.
 
 import type { Analysis } from './analysis'
 import { leagueBehavior, type LeagueBehavior } from './behavior'

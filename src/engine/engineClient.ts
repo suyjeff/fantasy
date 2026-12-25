@@ -1,6 +1,5 @@
-// The page's side of the model build (src/engine/engine): builds run in a worker (src/engine/engine.worker.ts) so the main thread
-// stays free while the season simulation runs, and on the main thread, as they always did, where a worker cannot be
-// made (an old browser, a blocked script) or fails.
+// The page's side of the model build (src/engine/engine): builds run in a worker (src/engine/engine.worker.ts) so the
+// main thread stays free, and on the main thread where a worker cannot be made or fails.
 //
 // The league goes to the worker once per model key (src/data/leagueMerge): a patch of it, or a change to your nudges or the
 // model settings, sends only those. One build runs at a time and only the latest asked for waits behind it; a build
@@ -205,7 +204,6 @@ const spawn = () => {
   try {
     worker = new Worker(new URL('./engine.worker.ts', import.meta.url), { type: 'module' })
     worker.onmessage = onMessage
-    // The script did not load (a deploy took it away, a policy blocked it) or threw: build here instead.
     worker.onerror = giveUp
     worker.onmessageerror = giveUp
   } catch {

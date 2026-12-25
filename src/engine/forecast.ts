@@ -1,24 +1,11 @@
-// Ratings, win probabilities and season simulation.
+// Ratings, win probabilities and season simulation, after the public outline of ELWAY and FiveThirtyEight's NFL Elo:
 //
-// The shape follows the public outline of Nate Silver's ELWAY ("Elo with
-// Lineup Weights and Adjusted Yardage") and FiveThirtyEight's NFL Elo before
-// it, translated to a game where nobody plays defense:
+//   Rating     A team's projected best lineup each week, after injury odds and byes, plus its lineup gap: how far this
+//              manager's starters usually fall short of it.
+//   Sim        Seasons played week by week from the ratings (src/engine/seasonBank), then the bracket.
+//   Elo        Results and lineups only: the benchmark the ratings have to beat.
 //
-//   Elo        Results plus the projected lineup: margin-aware updates (538's
-//              MOV multiplier) judged against the two lineups, and a prior
-//              carried over from last season, a third of the way back to the
-//              mean. The benchmark the richer model has to beat.
-//   Lineup     ELWAY's lineup weights (QBERT adjusts for the quarterback who
-//              actually starts). In fantasy the whole lineup is known in
-//              advance, so the forward rating is the projected optimal lineup
-//              each week, after injury odds and byes, plus the lineup gap: how
-//              far this manager's starters usually fall short of it.
-//   Sim        Seasons played out week by week with a team-level draw that
-//              persists all season (the projections can be wrong about a team
-//              for the whole year, not just one week) plus weekly noise
-//              measured from this league's own misses. Then the bracket.
-//
-// Graded on 25,225 games no fit saw (research/RESULTS.md), log loss: a coin 0.693, Elo 0.633, this 0.592.
+// How each was fitted and graded: research/RESULTS.md.
 
 import { makeLineupEval, makeHorizonEval, type Horizon, type TradeTeam, type WaiverFloor } from './trades'
 import type { Slot } from './lineup'
@@ -166,14 +153,8 @@ export const preseasonElo = (lastSeason: Record<number, number>) => {
 // ---------- Lineup ratings ----------
 
 /**
- * Prior strength, in games, for a manager's lineup habit: projected points a week the starters they actually use fall
- * short of the best lineup their roster projected (an empty slot or a starter on bye counts zero), shrunk toward the
- * league's. This is what the rating carries forward, added to the projected optimum. Fitted by walk-forward log loss
- * on 48,556 games (688 Sleeper league-seasons, 2022–24; best of 0–16 and no shrinkage at all) and confirmed on 2025's
- * 25,225, which no fit saw (research/RESULTS.md): 0.5915 against the multiplicative efficiency's 0.6120, a gain of
- * 0.020 (95% interval 0.016–0.025, resampling leagues). The habit is that persistent (a team's gap correlates 0.76 with
- * its own past average) because it is mostly managers who leave slots empty or starters on bye week after week, which
- * a share of points cannot see. One game of evidence weighs as much as the league.
+ * Games of the league's average lineup gap (TeamRating.lineupGap) mixed into each manager's own: one game of evidence
+ * weighs as much as the league (see research/RESULTS.md).
  */
 export const LINEUP_PRIOR_GAMES = 1
 // Form (points beyond projection) is left out: on 48,556 games it predicted worse at every weight, so don't add it back.
@@ -471,26 +452,13 @@ export type SimInput = {
 export const lockKey = (g: { week: number; a: number; b: number }) => `${g.week}:${Math.min(g.a, g.b)}:${Math.max(g.a, g.b)}`
 
 /**
- * Season-simulation settings, fitted on how 688 real Sleeper league-seasons (2022–24, 7,700 teams) finished, simulated
- * from the end of weeks 3, 5, 7, 9 and 11 on the lineup-gap ratings, over a grid of 6 × 6, and confirmed on 352 from
- * 2025 that no fit saw (research/RESULTS.md).
+ * Season-simulation settings, fitted on how real league-seasons finished (see research/RESULTS.md).
  *
- *   tauShare     Spread of each team's season-long level around its rating,
- *                as a share of weekly σ: how wrong a rating can be.
- *   persistence  How much of a team's gap to the league average carries
- *                through the rest of the season. Rosters drift (injuries,
- *                trades, waiver pickups), and that pulls teams toward the middle.
- *
- * (0.3, 0.7) beat the earlier (0.4, 0.85) on 2025 playoff odds by 0.0015 log loss (95% interval 0.0004–0.0025). On
- * 2025, teams given 20–80% made it 51.6% of the time against 51.6% predicted, and of the 2,412 put at 99% or more,
- * 12 missed: a very high number for a team far ahead is earned, but it is never 100% until the arithmetic says so.
- *
- *   sims, seed   Every playoff number in the app is read off the same 4,000
- *                seasons of the same stream: the forecast itself, and every
- *                scenario run from it (a result locked, a trade made, a week
- *                taken back), so a scenario differs from the forecast only where
- *                its inputs do. 4,000 puts the standard error of a 50% chance at
- *                0.8 points.
+ *   sims, seed   Every playoff number is read off the same seasons of the same stream, so a scenario (a result locked,
+ *                a trade made, a week taken back) differs from the forecast only where its inputs do.
+ *   tauShare     Spread of each team's season-long level around its rating, as a share of weekly σ.
+ *   persistence  How much of a team's gap to the league average carries through the rest of the season: injuries,
+ *                trades and pickups pull teams toward the middle.
  */
 export const SIM = { sims: 4000, seed: 20240917, tauShare: 0.3, persistence: 0.7 }
 

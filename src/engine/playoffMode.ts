@@ -1,10 +1,6 @@
-// Playoff mode: whether the league's fantasy playoffs are on, and where your team stands in them. One helper every
-// playoff-aware surface reads, so they switch on together.
-//
-// isPlayoffMode and myPlayoffs are the decision tools' read (lineup, matchup preview, waivers, Assistant GM);
-// playoffView and myPlace below are the bracket surfaces' fuller one (src/shared/hooks/usePlayoffs), on the same switch. A Sleeper winners bracket, when the data carries one, decides who is still alive and who has
-// a bye; without one, the bracket is drawn from the seeds (as the bracket surfaces draw it) and the playoff weeks'
-// results so far.
+// Whether the league's fantasy playoffs are on, and where your team stands in them: isPlayoffMode and myPlayoffs for the
+// decision tools, playoffView and myPlace for the bracket surfaces, on one switch. A Sleeper winners bracket decides who
+// is alive and who has a bye; without one, the bracket is drawn from the seeds and the playoff weeks' results.
 
 import type { Analysis } from './analysis'
 import { bowlName, buildBracket, currentRound, gameOf, onPath, seedsFrom, standingOf, weekPoints, type BGame, type Bracket, type BracketOdds, type Standing, type WeekClock } from './bracket'
