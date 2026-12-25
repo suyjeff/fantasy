@@ -119,7 +119,8 @@ export const ThemePreviews = ({ theme, mode, className }: { theme: Theme; mode: 
   return (
     <div className={cx('grid grid-cols-2 gap-2', className)}>
       {modes.map((m) => (
-        <figure key={m} className="min-w-0">
+        // Alone, it takes the right-hand place on a wide screen, in line with the controls above and below it.
+        <figure key={m} className={cx('min-w-0', modes.length === 1 && 'md:col-start-2')}>
           <div className={cx('border', m === mode ? 'border-ff-text2' : 'border-ff-line')}>
             <ThemePreview theme={theme} mode={m} />
           </div>
