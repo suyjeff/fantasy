@@ -132,8 +132,8 @@ export type SlateSide = {
 export type SlateMatchup = {
   a: SlateSide
   b: SlateSide
-  /** P(a wins). */
-  pA: number
+  /** P(a wins); null while games remain and neither side has a projection. */
+  pA: number | null
   /** The game with the most riding on it for these two. */
   keyGame: string | null
 }
@@ -141,7 +141,7 @@ export type SlateMatchup = {
 export type SlateManager = {
   rosterId: number
   opponent: number | null
-  win: number
+  win: number | null
   stakes: Stakes | null
   /** Games that matter to this manager: his starters and his opponent's, by the win odds the game moves. */
   games: { key: string; swing: number; mine: string[]; theirs: string[] }[]
@@ -187,6 +187,9 @@ export type SlateInput = {
   /** The instant to judge games against, for tests; defaults to now. */
   now?: number
 }
+
+/** The other side's odds. */
+export const not = (p: number | null) => (p == null ? null : 1 - p)
 
 const gameKey = (g: ScheduleGame) => `${g.week}:${g.away}@${g.home}`
 
@@ -261,7 +264,8 @@ export const buildSlate = (input: SlateInput): Slate => {
     const B = sideOf(mb)
     const V = A.v + B.v
     const pOf = (d: number, v: number) => (v > 1e-9 ? phi(d / Math.sqrt(v)) : d > 0 ? 1 : d < 0 ? 0 : 0.5)
-    const pA = pOf(A.side.mu - B.side.mu, V)
+    const known = V <= 1e-9 || [...A.parts, ...B.parts].some((p) => p.proj > 0)
+    const pA = known ? pOf(A.side.mu - B.side.mu, V) : null
     for (const [me, them] of [
       [A, B],
       [B, A],
@@ -274,9 +278,9 @@ export const buildSlate = (input: SlateInput): Slate => {
         const g = gameOf[pl.team ?? '']
         if (!g) continue
         const rest = Math.max(1, V - p.sd ** 2)
-        const swing = p.final ? 0 : pOf(d + Z80 * p.sd, rest) - pOf(d - Z80 * p.sd, rest)
+        const swing = p.final || !known ? 0 : pOf(d + Z80 * p.sd, rest) - pOf(d - Z80 * p.sd, rest)
         // A final game: odds now, against the same week with him back at his projection and his spread restored.
-        const realized = p.final ? pOf(d, V) - pOf(d - p.actual! + p.proj, V + p.sd0 ** 2) : null
+        const realized = p.final && known ? pOf(d, V) - pOf(d - p.actual! + p.proj, V + p.sd0 ** 2) : null
         byId[p.id] = {
           id: p.id,
           team: pl.team!,
@@ -315,7 +319,7 @@ export const buildSlate = (input: SlateInput): Slate => {
     for (const e of Object.values(per)) {
       const sg = Math.sqrt(e.v)
       const rest = Math.max(1, V - e.v)
-      gameSwing[e.key] = e.v > 0 ? pOf(dA + Z80 * sg, rest) - pOf(dA - Z80 * sg, rest) : 0
+      gameSwing[e.key] = e.v > 0 && known ? pOf(dA + Z80 * sg, rest) - pOf(dA - Z80 * sg, rest) : 0
       swingByGame[e.key] = (swingByGame[e.key] ?? 0) + gameSwing[e.key]
     }
     for (const [me, them, mineK, theirsK] of [
@@ -325,7 +329,7 @@ export const buildSlate = (input: SlateInput): Slate => {
       managers[me.side.rosterId] = {
         rosterId: me.side.rosterId,
         opponent: them.side.rosterId,
-        win: me === A ? pA : 1 - pA,
+        win: me === A ? pA : not(pA),
         stakes: input.stakes?.[me.side.rosterId] ?? null,
         games: Object.values(per)
           .map((e) => ({ key: e.key, swing: gameSwing[e.key], mine: e[mineK], theirs: e[theirsK] }))

@@ -18,7 +18,7 @@ export const useOneGame = (): (OneGame & { opponent: number; week: number; shown
     const pm = myPlayoffs(data, me)
     if (!pm.on || pm.alive !== true || pm.bye || pm.week !== slate.week) return null
     const match = slate.matchups.find((m) => m.a.rosterId === me || m.b.rosterId === me)
-    if (!match) return null
+    if (match?.pA == null) return null
     const opp = match.a.rosterId === me ? match.b : match.a
     const team = analysis.teamById[me]
     if (!team) return null

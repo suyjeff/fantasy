@@ -4,7 +4,7 @@ import React, { useMemo, useState } from 'react'
 import { seedOrder } from '@/engine/forecast'
 import { pastProjection } from '@/engine/analysis'
 import { deadStarters } from '@/engine/lineup'
-import type { SlateSide } from '@/engine/slate'
+import { not, type SlateSide } from '@/engine/slate'
 import { isWaiverFill, makeLineupEval, type TradeIdea } from '@/engine/trades'
 import { waiverTargets } from '@/engine/search'
 import { useTradeSearch } from '@/features/trades/useTradeSearch'
@@ -149,7 +149,7 @@ const Scoreboard = ({ sel, select }: WidgetProps) => {
   // In the playoffs the week's games are the bracket's (the slate pairs them so), grouped by what each is for: the
   // title round, the placement games, the toilet bowl.
   const po = usePlayoffs()
-  type G = { week: number; a: number; b: number; pA: number; muA: number; muB: number; group?: string }
+  type G = { week: number; a: number; b: number; pA: number | null; muA: number; muB: number; group?: string }
   const groupOf = (t: number) => {
     const st = po.status(t)
     const g = st?.game
@@ -162,7 +162,7 @@ const Scoreboard = ({ sel, select }: WidgetProps) => {
     ? slate.matchups
         .map((m) => {
           const r = read(m.a.rosterId, m.b.rosterId)
-          return { week: slateWeek, a: m.a.rosterId, b: m.b.rosterId, pA: r?.p ?? 0.5, muA: r?.a.mu ?? 0, muB: r?.b.mu ?? 0, group: groupOf(m.a.rosterId) }
+          return { week: slateWeek, a: m.a.rosterId, b: m.b.rosterId, pA: r?.p ?? null, muA: r?.a.mu ?? 0, muB: r?.b.mu ?? 0, group: groupOf(m.a.rosterId) }
         })
         .sort((x, y) => order(x.group) - order(y.group) || x.group.localeCompare(y.group))
     : (f?.nextWeek ?? [])
@@ -193,7 +193,7 @@ const Scoreboard = ({ sel, select }: WidgetProps) => {
     if (!started) return { value: k === 'a' ? r.a.mu : r.b.mu, kind: 'proj' as const, toGo: null }
     return { value: k === 'a' ? r.a.banked : r.b.banked, kind: k === 'a' ? r.kindA : r.kindB, toGo: c.left + c.live }
   }
-  const oddsOf = (g: G) => reads.get(g)?.p ?? g.pA
+  const oddsOf = (g: G) => (reads.get(g) ?? { p: g.pA }).p
   const fromSlate = next.some((g) => reads.get(g))
   const score = (g: G, k: 'a' | 'b') => {
     const sd = sideOf(g, k)
@@ -403,7 +403,7 @@ const Matchup = ({ select }: WidgetProps) => {
   if (!game || mine == null || opp == null) return playoffs || data.playoffWeeks.includes(slateWeek) ? <PlayoffNoGame po={po} /> : <NoForecast />
   const now = slateWeek === game.week ? read(mine, opp) : null
   // Without a slate for the week, the forecast stands in: the model's expectation, its best lineups at Sleeper's projections.
-  const p = flip ? 1 - game.pA : game.pA
+  const p = flip ? not(game.pA) : game.pA
   const side = (rosterId: number, mu: number): SlateSide => ({ rosterId, mu, sd: sigma, banked: 0, left: 0, starters: [] })
   const forecast: MatchupHead & SlotSource = {
     a: side(mine, flip ? game.muB : game.muA),
@@ -1097,7 +1097,7 @@ const Gameday = () => {
     <div>
       {/* The app's stat tiles, two across in the widget's hairline grid. */}
       <div className="grid auto-rows-fr grid-cols-2 gap-px border-b border-ff-line bg-ff-line *:border-0">
-        <Stat label="Win odds" value={m?.started ? pct(mine.win) : odds(mine.win)} tone={mine.win >= 0.6 ? 'pos' : mine.win <= 0.4 ? 'neg' : undefined} sub={`vs ${analysis.teamById[mine.opponent ?? -1]?.name ?? '–'}`} />
+        <Stat label="Win odds" value={m?.started ? pct(mine.win) : odds(mine.win)} tone={mine.win == null ? undefined : mine.win >= 0.6 ? 'pos' : mine.win <= 0.4 ? 'neg' : undefined} sub={`vs ${analysis.teamById[mine.opponent ?? -1]?.name ?? '–'}`} />
         {po.set ? (
           stake ? <Stat label={stake.label} value={stake.value} sub={stake.sub} /> : <Stat label="Title odds" value={odds(me != null ? po.title(me) : null)} />
         ) : (

@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react'
-import type { Slate, SlateGame, SlateMatchup, SlatePlayer, SlateSide } from '@/engine/slate'
+import { not, type Slate, type SlateGame, type SlateMatchup, type SlatePlayer, type SlateSide } from '@/engine/slate'
 import { benchIds } from '@/engine/roster'
 import { useFantasy } from '@/shared/store/fantasy'
 import PlayerName from './PlayerName'
@@ -34,7 +34,7 @@ export const sideKind = (c: SideCount, started: boolean): PtsKind =>
 export type SlotRow = { slot: string; a: string | null; b: string | null; sa: ReturnType<typeof scoreOf> | null; sb: ReturnType<typeof scoreOf> | null; edge: number }
 
 /** A side's win chance. Once the games have begun it can be settled for real, so it is a plain share; before, it is a forecast and never reads as a certainty. */
-export const winText = (m: { started: boolean }, p: number) => (m.started ? pct(p) : odds(p))
+export const winText = (m: { started: boolean }, p: number | null) => (m.started ? pct(p) : odds(p))
 
 /** A matchup read for display: both sides, their score kinds, slot by slot, and the players still to decide it. */
 export type MatchupRead = {
@@ -43,8 +43,8 @@ export type MatchupRead = {
   /** Ordered as asked: `a` is the side asked for first (you, on your matchup). */
   a: SlateSide
   b: SlateSide
-  /** P(a wins). */
-  p: number
+  /** P(a wins); null when the slate can't say. */
+  p: number | null
   started: boolean
   kindA: PtsKind
   kindB: PtsKind
@@ -107,7 +107,7 @@ export const useMatchups = () => {
         .map((id) => slate.byId[id])
         .filter((x): x is SlatePlayer => !!x && x.actual == null)
         .sort((x, y) => y.swing - x.swing)
-      const p = flip ? 1 - match.pA : match.pA
+      const p = flip ? not(match.pA) : match.pA
       const countA = count(a.rosterId)
       const countB = count(b.rosterId)
       return {
@@ -194,7 +194,7 @@ export const MatchupScore = ({ m, size = 'lg' }: { m: MatchupHead; size?: 'lg' |
       <div className="mt-4 flex items-center gap-2">
         <WinShare text={winText(m, m.p)} />
         <WinBar p={m.p} height="h-2" />
-        <WinShare text={winText(m, 1 - m.p)} right />
+        <WinShare text={winText(m, not(m.p))} right />
       </div>
       <div className="mt-1 text-balance text-center text-11.5 text-ff-text2">
         <Outlook m={m} />
@@ -222,6 +222,7 @@ export const Outlook = ({ m }: { m: MatchupHead }) => {
   const name = analysis.teamById[lead]?.name ?? 'They'
   const by = fmt(Math.abs(margin))
   if (m.started && m.kindA === 'final' && m.kindB === 'final') return <>{Math.abs(margin) < 0.05 ? 'Tied' : `${mine ? 'You' : name} won by ${by}`}</>
+  if (m.p == null) return <>No projections</>
   if (Math.abs(margin) < 0.05) return <span className="text-ff-warn">Dead even</span>
   return (
     <>

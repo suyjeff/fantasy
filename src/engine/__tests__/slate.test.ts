@@ -93,6 +93,15 @@ describe('slate', () => {
     expect(stale.matchups[0].pA).toBe(1)
   })
 
+  it('has no odds while games remain and nobody is projected', () => {
+    const played = [{ ...games[0], status: 'complete' }, games[1]]
+    const matchups = [m(1, ['a1'], { a1: 4.5 }), m(2, ['b1'])]
+    const s = buildSlate({ ...base, games: played, proj: {}, matchups })
+    expect(s.matchups[0].pA).toBeNull()
+    expect(s.managers[2].win).toBeNull()
+    expect(buildSlate({ ...base, games: games.map((g) => ({ ...g, status: 'complete' })), proj: {}, matchups }).matchups[0].pA).toBe(1)
+  })
+
   it('keeps Sunday night games live past 8 PM Eastern, when UTC has already turned to Monday', () => {
     // 8:27 PM ET Sunday Oct 11 is 00:27 UTC Monday. Sleeper still says pre_game; the old UTC check called these final.
     const night = Date.parse('2026-10-12T00:27:00Z')

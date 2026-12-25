@@ -1,4 +1,5 @@
 import React from 'react'
+import { not } from '@/engine/slate'
 import { lastName } from '@/shared/lib/names'
 import { useFantasy } from '@/shared/store/fantasy'
 import { Benches, Deciders, LineupDuel, decidedBy, useMatchups } from '@/shared/ui/matchup'
@@ -83,8 +84,8 @@ const MatchupSheet = ({ week, a, b }: { week: number; a: number; b: number }) =>
           const me = analysis.myRosterId
           const mine = me === a || me === b
           const done = m.kindA === 'final' && m.kindB === 'final'
-          const p = me === a ? m.p : 1 - m.p
-          if (!mine || done || p > 0.85 || p < 0.1) return null
+          const p = me === a ? m.p : not(m.p)
+          if (!mine || done || p == null || p > 0.85 || p < 0.1) return null
           const opp = me === a ? B : A
           const label = `${A?.name ?? '?'} vs ${B?.name ?? '?'}, wk ${week}`
           return (

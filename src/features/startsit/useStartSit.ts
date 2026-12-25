@@ -8,7 +8,7 @@ import { lastName } from '@/shared/lib/names'
 import { pronouns } from '@/shared/lib/pronoun'
 import { optimalLineup } from '@/engine/lineup'
 import { playerCV, sideOf } from '@/engine/oneGame'
-import { positionCV } from '@/engine/slate'
+import { not, positionCV } from '@/engine/slate'
 import {
   MAX_PICKS,
   SET_SIZE,
@@ -201,7 +201,7 @@ const useEnv = () => {
     const oppId = match ? (match.a.rosterId === me ? match.b.rosterId : match.a.rosterId) : me != null && !onSlate ? opponentIn(lg, me, week) : null
     const ahead = oppId != null && !match ? sideOf(analysis.slots, analysis.teamById[oppId]?.players ?? [], players, expWeek ?? proj, cvOf, sigma) : null
     const oppSide: Side | null = match ? (match.a.rosterId === me ? match.b : match.a) : ahead
-    const pShown = match ? (match.a.rosterId === me ? match.pA : 1 - match.pA) : null
+    const pShown = match ? (match.a.rosterId === me ? match.pA : not(match.pA)) : null
     const lineupInput = { slots: analysis.slots, roster, players, moments }
     const now = roster.length ? seatsFor(lineupInput, [], [[]])[0] : null
     const opp = oppSide && now ? calibrate(now.total, now.variance, { mu: oppSide.mu, sd: oppSide.sd }, pShown) : null
