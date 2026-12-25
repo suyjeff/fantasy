@@ -61,7 +61,7 @@ const ROOFED = new Set(['ARI', 'ATL', 'DAL', 'DET', 'HOU', 'IND', 'LV', 'LAR', '
 const WINTER_WEEK = 13
 const DAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 
-export type GameState = 'pre' | 'live' | 'final'
+type GameState = 'pre' | 'live' | 'final'
 
 export type PlayerRead = {
   id: string

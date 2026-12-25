@@ -3,8 +3,8 @@ import { oddsLabel, oddsTitle, type OddsTone } from '@/engine/behavior'
 import { cx } from './cx'
 
 /** Text colour and meter fill for a chance's band (src/engine/behavior oddsLabel): the word and its bar always share the band's colour. */
-export const ODDS_TEXT: Record<OddsTone, string> = { pos: 'text-ff-pos', mid: 'text-ff-mid', warn: 'text-ff-warn', neg: 'text-ff-neg' }
-export const ODDS_BAR: Record<OddsTone, string> = { pos: 'bg-ff-pos', mid: 'bg-ff-mid', warn: 'bg-ff-warn', neg: 'bg-ff-neg' }
+const ODDS_TEXT: Record<OddsTone, string> = { pos: 'text-ff-pos', mid: 'text-ff-mid', warn: 'text-ff-warn', neg: 'text-ff-neg' }
+const ODDS_BAR: Record<OddsTone, string> = { pos: 'bg-ff-pos', mid: 'bg-ff-mid', warn: 'bg-ff-warn', neg: 'bg-ff-neg' }
 
 /**
  * A chance that a manager says yes, as its band's word in the band's colour (src/engine/behavior oddsLabel): "Long shot",

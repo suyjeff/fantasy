@@ -66,7 +66,7 @@ const POS_OF: [RegExp, string][] = [
  * A question about whether a trade gets accepted, said with odds or chance words: "what are the odds they accept",
  * "chances he says yes", "how likely are they to take it", "acceptance odds".
  */
-export const ACCEPT_ODDS =
+const ACCEPT_ODDS =
   /\b(odds|chances?|likel(?:y|ihood)|probability)\b[^.?!]{0,40}\b(accept(?:s|ed|ing)?|take (?:it|that|this|the (?:deal|trade|offer))|say(?:s)? yes|agree|bite|go for (?:it|that))\b|\baccept(?:ance)? (?:odds|chances?)\b/
 
 /** A quick reading of the question: what it is about, and who. */
@@ -355,7 +355,7 @@ export const PACK_LIMIT = 11_000
 const TOOL_LIMIT = 4_200
 
 /** Trims a tool's text to fit, on a line boundary. */
-export const clip = (s: string, max: number) => {
+const clip = (s: string, max: number) => {
   if (s.length <= max) return s
   const cut = s.slice(0, max)
   const at = cut.lastIndexOf('\n')

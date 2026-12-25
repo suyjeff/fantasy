@@ -19,8 +19,8 @@ export const simInputFor = (f: Forecast, opts: { locks?: Record<string, number>;
   return { ...f.simInput, sigma: f.simInput.sigma * k, tau: f.simInput.tau * k, locks: opts.locks && Object.keys(opts.locks).length ? opts.locks : undefined }
 }
 
-export type TraceGame = { week: number; a: number; b: number; sa: number; sb: number; locked: boolean }
-export type TraceRow = {
+type TraceGame = { week: number; a: number; b: number; sa: number; sb: number; locked: boolean }
+type TraceRow = {
   rosterId: number
   seed: number
   wins: number
@@ -30,7 +30,7 @@ export type TraceRow = {
   /** Wins and losses before the simulated weeks. */ was: { wins: number; losses: number }
 }
 export type BracketGame = { a: number | null; b: number | null; seedA: number | null; seedB: number | null; sa: number | null; sb: number | null; winner: number | null }
-export type BracketRound = {
+type BracketRound = {
   /** Every calendar week the round is played over (two for a two-week round); empty for a placeholder. */
   weeks: number[]
   name: string
@@ -102,7 +102,7 @@ export const simulateOnce = (input: SimInput, seed: number): Trace => {
 // ---------- Stories ----------
 
 /** A story's text: plain words and team mentions, so the page can style the names. */
-export type Part = string | { team: number }
+type Part = string | { team: number }
 export type Story = {
   key: string
   kind: 'title' | 'upset' | 'escape' | 'bubble' | 'thriller' | 'rout' | 'streak' | 'slump' | 'you'

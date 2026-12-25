@@ -9,7 +9,7 @@ import { reducedMotion, useIsoLayoutEffect } from './hooks'
 /** Picks a page; `replace` swaps the history entry instead of adding one. */
 export type PageChange<K extends string = string> = (k: K, opts?: { replace?: boolean }) => void
 
-export type TabItem<K extends string> = {
+type TabItem<K extends string> = {
   key: K
   label: string
   /** 'pending': a count on its way, held at two digits' width so the strip does not move when it lands. */

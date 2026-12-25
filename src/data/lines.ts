@@ -22,7 +22,7 @@ import { round2 } from '@/shared/lib/num'
 
 export type LineRow = { id: string; game: string; stat: string; line: number; over: number; under: number }
 
-export type PropRead = {
+type PropRead = {
   stat: string
   line: number
   /** Probability of the over with the bookmaker's margin removed. */
@@ -31,7 +31,7 @@ export type PropRead = {
   mean: number
 }
 
-export type MarketPlayer = {
+type MarketPlayer = {
   props: PropRead[]
   /** Implied stat means, keyed like Sleeper stat lines (rec_yd, pass_td...). */
   stats: Record<string, number>
@@ -161,7 +161,7 @@ export const poissonRate = (line: number, pOver: number) => {
 }
 
 /** The median a line and its price imply: when the over is favoured, the line sits z spreads below it. */
-export const impliedMedian = (stat: string, line: number, pOver: number) => line / Math.max(0.25, 1 - (CV[stat] ?? 0.4) * invPhi(pOver))
+const impliedMedian = (stat: string, line: number, pOver: number) => line / Math.max(0.25, 1 - (CV[stat] ?? 0.4) * invPhi(pOver))
 
 /** Expected value of a stat from its line and de-vigged over probability. */
 export const impliedMean = (stat: string, line: number, pOver: number) => {

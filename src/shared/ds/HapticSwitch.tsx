@@ -15,7 +15,7 @@ import { haptic, subscribeHaptics, switchTapped } from '@/shared/lib/haptics'
 // the host is positioned for it when it is not already (styles/fantasy.css, "Haptic switch").
 
 /** Whether controls carry a switch now: an iPhone with Haptics on (`always`: whatever the setting). */
-export const useHapticSwitch = (always = false) =>
+const useHapticSwitch = (always = false) =>
   useSyncExternalStore(
     subscribeHaptics,
     () => haptic.switchPath() && (always || haptic.enabled),

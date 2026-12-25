@@ -5,7 +5,7 @@ import { sound, type SoundSpec } from './sound'
 // have both; some only a sound (a sheet opening, numbers landing). What is felt and never heard (a tab, a segment, a
 // slider step: far too often to sound) calls src/shared/lib/haptics directly.
 
-export type FeedbackName = 'toggle' | 'tap' | 'warn' | 'success' | 'error' | 'lift' | 'drop' | 'undo' | 'select' | 'open' | 'close' | 'cancel' | 'count' | 'ready' | 'done'
+type FeedbackName = 'toggle' | 'tap' | 'warn' | 'success' | 'error' | 'lift' | 'drop' | 'undo' | 'select' | 'open' | 'close' | 'cancel' | 'count' | 'ready' | 'done'
 
 /** Each event: its haptic and its sound. */
 export const FEEDBACK: Record<FeedbackName, { haptic?: HapticName; sound?: SoundSpec }> = {
@@ -41,7 +41,7 @@ export const FEEDBACK: Record<FeedbackName, { haptic?: HapticName; sound?: Sound
   done: { sound: { cue: 'success', emphasis: 'subtle' } },
 }
 
-export type FeedbackOptions = {
+type FeedbackOptions = {
   /** The outcome of something asked for that took a while (the network, a simulation): may come up to OUTCOME_MS after it. */
   late?: boolean
   /** How long the numbers it answers take to animate (count). */

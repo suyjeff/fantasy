@@ -1,7 +1,7 @@
 // NFL team identity for the game views: each team's primary color, its logo, and, where ESPN's public scoreboard
 // answers, the network a game is on. Colors are the clubs' own primaries, used only as thin accents.
 
-export const TEAM_COLOR: Record<string, string> = {
+const TEAM_COLOR: Record<string, string> = {
   ARI: '#97233F',
   ATL: '#A71930',
   BAL: '#241773',

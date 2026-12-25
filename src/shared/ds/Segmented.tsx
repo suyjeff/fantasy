@@ -5,7 +5,7 @@ import { FadeStrip } from './FadeStrip'
 import { CTL_H, type ControlSize } from './control'
 import { cx } from './cx'
 
-export type SegOption<K extends string> = {
+type SegOption<K extends string> = {
   key: K
   label: ReactNode
   title?: string
@@ -17,7 +17,7 @@ export type SegOption<K extends string> = {
 }
 
 /** A RichSegmented option: a figure at the end of the label's line, and a detail line under it. */
-export type RichSegOption<K extends string> = SegOption<K> & { aside?: ReactNode; detail?: ReactNode; /** Full text for a detail that may be cut off. */ detailTitle?: string }
+type RichSegOption<K extends string> = SegOption<K> & { aside?: ReactNode; detail?: ReactNode; /** Full text for a detail that may be cut off. */ detailTitle?: string }
 
 /** Radio-group keys for a segmented control: arrows move the choice along (or only focus, `manual`) and take focus with it. */
 const segKeys =

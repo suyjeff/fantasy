@@ -100,7 +100,7 @@ export const gameFrom = (m: number, sd: number, z: number) => {
   return c > 0 ? m * c * c * c : 0
 }
 
-export type Draws = Record<string, Float64Array>
+type Draws = Record<string, Float64Array>
 
 /** `n` weeks for each player, drawn together so teammates and opponents move as they do. */
 export const simulate = (outlooks: Outlook[], n = DRAWS, seed = seedOf(outlooks.map((o) => o.id))): Draws => {
@@ -261,7 +261,7 @@ export type Seat = {
   starters: (string | null)[]
 }
 
-export type LineupInput = {
+type LineupInput = {
   slots: Slot[]
   /** Your roster. */
   roster: string[]
@@ -335,9 +335,9 @@ export const strengthOf = (pBeat: number, close: boolean): Strength => (pBeat < 
 /** Under this share of weeks won head to head, the call is close; from this one up, an easy one. About a point and a
  *  half, two and a half, and five and a half between two receivers. */
 export const CLOSE_P = 0.6
-export const EASY_P = 0.68
+const EASY_P = 0.68
 /** A change of win odds under this (a percentage point) barely moves your week. */
-export const FLAT_WIN = 0.01
+const FLAT_WIN = 0.01
 
 /**
  * Close: the pick outscores the next best in under 60% of weeks; or he does so under 65% and it moves your win odds
@@ -345,7 +345,7 @@ export const FLAT_WIN = 0.01
  */
 export const isClose = (pBeat: number, dWin: number | null) => pBeat < CLOSE_P || (dWin != null && Math.abs(dWin) < FLAT_WIN && pBeat < 0.65)
 
-export type Option = {
+type Option = {
   /** A player id, or a set's key. */
   key: string
   draws: Float64Array

@@ -14,7 +14,7 @@ export const UNTRADED_POSITIONS = new Set(['K', 'DEF'])
  * Trade value per point for a streaming-tier player at each position: kickers and defenses are picked up and dropped
  * weekly, and so are quarterbacks past the league's starting demand (`tradeCurrency`).
  */
-export const STREAM_FACTOR: Record<string, number> = { K: 0.1, DEF: 0.1, QB: 0.35 }
+const STREAM_FACTOR: Record<string, number> = { K: 0.1, DEF: 0.1, QB: 0.35 }
 /**
  * What a manager's own drafted (or kept) player costs, over his points: people hold what they own above what they would
  * pay for it. Judgement, not a measurement, and small enough that a clearly better offer clears it.
@@ -32,7 +32,7 @@ export const REPUTATION = { model: 0.5, consensus: 0.35, draft: 0.2 }
  */
 export const PRICING_VERSION = 2
 /** Shape of the star premium: value = scale · (points / scale)^exp. Five points a week is worth five; ten, about twelve. */
-export const STAR = { scale: 5, exp: 1.25 }
+const STAR = { scale: 5, exp: 1.25 }
 
 /** Convex in points: two 4-point players are not worth one 8-point player, because the second roster spot is worth less. */
 export const starValue = (v: number) => (v <= 0 ? 0 : STAR.scale * (v / STAR.scale) ** STAR.exp)
@@ -70,8 +70,8 @@ export const tradeMarket = (input: { market: Record<string, number>; consensus?:
  *
  * Kickers and defenses are always scrubs: they are streamed, not held.
  */
-export type Role = 'star' | 'starter' | 'useful' | 'scrub'
-export type Standing = {
+type Role = 'star' | 'starter' | 'useful' | 'scrub'
+type Standing = {
   name: string
   pos: string
   /** Rank at his position: the consensus rank where there is one, else his rank by trade value. */
@@ -90,7 +90,7 @@ export type Currency = {
   standing?: Record<string, Standing>
 }
 
-export const ROLE_ORDER: Record<Role, number> = { scrub: 0, useful: 1, starter: 2, star: 3 }
+const ROLE_ORDER: Record<Role, number> = { scrub: 0, useful: 1, starter: 2, star: 3 }
 
 /**
  * Every rostered player's standing. Ranks are the consensus's where it has the player (that is what the room
@@ -243,7 +243,7 @@ export const LOPSIDED = {
   faab: 0.5,
 }
 
-export type TierRead = {
+type TierRead = {
   tier: DealTier
   /** What they give and what they get back, priced as they price it with standing as a floor, pts/wk. */
   gives: number

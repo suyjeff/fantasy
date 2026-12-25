@@ -659,7 +659,7 @@ const SharePanel = ({ deal, onClose, titleId, phone }: { deal: Deal; onClose: ()
 }
 
 /** The sheet: a bottom sheet on a phone, a dialog on a wide screen, over everything (the builder included). */
-export const TradeShareSheet = ({ deal, onClose }: { deal: Deal; onClose: () => void }) => {
+const TradeShareSheet = ({ deal, onClose }: { deal: Deal; onClose: () => void }) => {
   const phone = usePhone()
   const panel = useRef<HTMLDivElement>(null)
   const swipe = useRef<SwipeSheetHandle>(null)

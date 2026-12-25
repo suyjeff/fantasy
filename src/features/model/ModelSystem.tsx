@@ -182,7 +182,7 @@ export const SystemTab = ({ onSub }: { onSub: (s: string) => void }) => {
     trades: `${analysis.teams.length - 1} partners`,
     momentum: `${Object.keys(models.momentum.form).length} players`,
     sim: f ? `${f.sims.toLocaleString()} × σ ${fmt(f.sigma)}` : 'off',
-    rating: f ? `gap ${fmt(f.leagueGap)}` : 'off',
+    rating: f ? `gap ${fmtSigned(f.leagueGap)}` : 'off',
     elo: `K ${ELO.k} · prior ${models.lastSeasonGames ? 'carried' : 'flat'}`,
     composite: 'win % vs avg',
     behavior: `${models.behavior.trades.length} trades seen`,

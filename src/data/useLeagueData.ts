@@ -77,10 +77,10 @@ import { keepLeague, openLeague, readyLeague } from '@/engine/engineClient'
 import { withBracketPairs } from '@/engine/playoffMode'
 import { hasScores } from '@/engine/power'
 
-export type PointsSource = 'stats' | 'matchups' | 'proxy-stats' | 'proxy-matchups' | 'none'
+type PointsSource = 'stats' | 'matchups' | 'proxy-stats' | 'proxy-matchups' | 'none'
 
 /** Where the forward-looking horizon came from, which changes how much to trust it. */
-export type HorizonSource = 'projections' | 'results' | 'none'
+type HorizonSource = 'projections' | 'results' | 'none'
 
 /**
  * How far ahead a trade is priced. Each week is one ~650KB projection request
@@ -803,7 +803,7 @@ let loads = 0
  * managers, this week's matchups and the next weeks' projections), one request per idle moment. Quiet: a failure
  * here is found again, and reported, by the load that needs it.
  */
-export const prefetchLeague = async (leagueId: string, mode: HorizonMode = DEFAULT_HORIZON_MODE) => {
+const prefetchLeague = async (leagueId: string, mode: HorizonMode = DEFAULT_HORIZON_MODE) => {
   try {
     const core = leagueCore(leagueId)
     const [state, league] = await Promise.all([getState(), core.league, core.rosters, core.users])
@@ -829,7 +829,7 @@ const LINES_STAND = 3 * 60 * 60_000
  * What a background check found: nothing to redraw, a patch of fields no model reads, or the league rebuilt. `behind`: the
  * league on screen stands though the prop board has moved on, so the next load will not draw the same one.
  */
-export type Refreshed = { data: LeagueData | null; behind?: boolean }
+type Refreshed = { data: LeagueData | null; behind?: boolean }
 /** What the check's own reads of the cache are for: the calendar, the leagues and the list of drafts say what else to ask. */
 const CHECK_READS = /\/state\/nfl$|\/league\/\d+$|^drafts:/
 
@@ -868,7 +868,7 @@ const whole = (drawn: LeagueData, fresh: LeagueData) => {
  *     identity, and a load whose model inputs came out the same is still a patch, or nothing.
  * `drawnAt` is when each copy the drawn load served stale was fetched.
  */
-export const refreshLeague = async (opts: LoadOptions, drawn: LeagueData, s: CacheScope, drawnAt?: Map<string, number>): Promise<Refreshed> => {
+const refreshLeague = async (opts: LoadOptions, drawn: LeagueData, s: CacheScope, drawnAt?: Map<string, number>): Promise<Refreshed> => {
   const none: Refreshed = { data: null }
   s.changedKeys ??= new Set()
   if (opts.provider === 'espn') {
@@ -951,7 +951,7 @@ const openSaved = async (key: string, scope: CacheScope): Promise<LeagueData | n
  * When the league on screen was read, for a check that failed: the oldest of its own copies (finished weeks aside) drawn
  * past their time and not read again. Null when the check got to all of them.
  */
-export const readAt = (leagueId: string, drawnAt: Map<string, number>, failed?: Set<string>) => {
+const readAt = (leagueId: string, drawnAt: Map<string, number>, failed?: Set<string>) => {
   // An ESPN league's id is its number with a prefix (src/data/espn espnLeagueKey); its copies are keyed by the number.
   const id = leagueId.replace('espn:', '')
   const times = [...drawnAt].filter(([k]) => k.includes(id) && !k.endsWith(':final') && (!failed || failed.has(k))).map(([, t]) => t)

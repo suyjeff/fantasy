@@ -267,7 +267,7 @@ const readCard = (p: Playoffs) => {
 }
 
 /** The playoffs card, in the power-rank card's three rows and on its surface: one button to where it goes, and an X. */
-export const PlayoffSideCard = ({ onDismiss, close }: { onDismiss: () => void; close?: () => void }) => {
+const PlayoffSideCard = ({ onDismiss, close }: { onDismiss: () => void; close?: () => void }) => {
   const p = usePlayoffs()
   const { analysis, models, data, go, openPaths, openRecap, openMatchup } = useFantasy('analysis', 'models', 'data', 'go', 'openPaths', 'openRecap', 'openMatchup')
   const slot = useSlot()
@@ -409,7 +409,7 @@ export const PlayoffSideCard = ({ onDismiss, close }: { onDismiss: () => void; c
 const stampKey = (league: string) => `ff:po-card:${league}`
 
 /** Whether the playoffs card has something to say that was not put away: the phase and stamp it would show. */
-export const usePlayoffCard = () => {
+const usePlayoffCard = () => {
   const p = usePlayoffs()
   const { data } = useFantasy('data')
   const c = readCard(p)

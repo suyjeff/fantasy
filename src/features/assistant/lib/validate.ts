@@ -16,7 +16,7 @@ export type Issue =
   | { kind: 'matchup'; id: string; said: Claim; note: string; fix: string }
 
 /** What a sentence says about a matchup: tough or soft, or not tough / not soft. */
-export type Claim = 'tough' | 'soft' | 'not tough' | 'not soft'
+type Claim = 'tough' | 'soft' | 'not tough' | 'not soft'
 
 // ---------------------------------------------------------------------------------------------------------------
 // Words
@@ -112,7 +112,7 @@ const teamWords = (lg: AsgmLeague, abbr: string) => {
 // (b) Matchup words
 
 /** The matchup claims in one clause, as [claim, token index of the adjective]. */
-export type ClaimAt = { claim: Claim; at: number; noun: number; comparative: boolean }
+type ClaimAt = { claim: Claim; at: number; noun: number; comparative: boolean }
 export const claimsIn = (text: string, one = false): ClaimAt[] => {
   const toks = tokens(text)
   const low = toks.map((t) => t.low.replace(/[’']/g, "'"))
@@ -329,7 +329,7 @@ const NEG_V = new Set(["don't", 'don’t', 'not', 'never', 'dont'])
 /** Words between two names that turn the second against the first: "A over B", "A, not B", "A rather than B". */
 const SWITCH = new Set(['over', 'not', 'instead', 'rather', 'ahead'])
 
-export type Stance = { said: Map<string, 'start' | 'sit'>; /** A named player whose part the line leaves unclear. */ unclear: boolean }
+type Stance = { said: Map<string, 'start' | 'sit'>; /** A named player whose part the line leaves unclear. */ unclear: boolean }
 
 /**
  * Who the first line starts and sits: "Start A over B", "Start A, not B", "Start A rather than B", "Bench B for A",

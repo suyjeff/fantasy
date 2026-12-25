@@ -45,7 +45,7 @@ export type SwipeSheetHandle = {
 }
 
 type Side = 'bottom' | 'left'
-export type SheetFit = 'device' | 'square'
+type SheetFit = 'device' | 'square'
 
 // The native iOS sheet's spring, as rounded-drawer fits it: unit mass, stiffness 400,
 // damping 42 (a touch over critical, so it settles without overshooting).

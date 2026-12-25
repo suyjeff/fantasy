@@ -54,7 +54,7 @@ type Projected = { odds: BracketOdds | null; bowl: BracketOdds | null }
 type At = { view: PlayoffView; live: Record<number, LiveNow>; project: Projected }
 
 /** Everyone's title odds at the start of a round (or, last, once a champion is crowned). */
-export type TrailPoint = { round: number; label: string; title: Record<number, number> }
+type TrailPoint = { round: number; label: string; title: Record<number, number> }
 
 /** The playoffs worked out once per league tree (src/App, via FantasyCtx), live overlay included, for every caller. */
 export type PlayoffsShared = {

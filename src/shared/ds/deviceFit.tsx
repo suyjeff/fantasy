@@ -41,7 +41,7 @@ import React, { useLayoutEffect, useState, useSyncExternalStore } from 'react'
 type Pt = readonly [number, number]
 type Cubic = readonly [Pt, Pt, Pt, Pt]
 /** A display corner as iphone-geometry measures it: a cubic from the edge (0, R) to the diagonal (D, D). */
-export type Profile = readonly [R: number, A: number, D: number, B: number]
+type Profile = readonly [R: number, A: number, D: number, B: number]
 type Shape = { extent: number; segments: Cubic[] }
 
 // Per model, keyed by the screen the browser reports (portrait width, height, device pixel ratio). Where two models
@@ -109,7 +109,7 @@ const insetCorner = ([R, A, D, B]: Profile, inset: number): Shape => {
 }
 
 /** The outline, in the element's own px, for a box `w` by `h`; `foot` is the shape of its two lower corners. */
-export const fitPath = (w: number, h: number, foot: Shape) => {
+const fitPath = (w: number, h: number, foot: Shape) => {
   if (!(w > 0 && h > 0)) return ''
   // Corners too big for a small box shrink together, so they never overlap.
   const k = Math.min(1, w / (SHEET.extent * 2), foot.extent ? w / (foot.extent * 2) : 1, h / (SHEET.extent + foot.extent))
@@ -137,7 +137,7 @@ export const fitPath = (w: number, h: number, foot: Shape) => {
  * applies only when that bottom is the screen's: an iPhone in portrait run from the home screen, or a Safari tab whose
  * sheets run under the toolbar (`fit.aligned`, below). Anywhere else the foot takes the sheet's fitted corner.
  */
-export const footShape = (inset: number, atScreenFoot: boolean, fit: ScreenFit | null = null): Shape => {
+const footShape = (inset: number, atScreenFoot: boolean, fit: ScreenFit | null = null): Shape => {
   if (!atScreenFoot || typeof window === 'undefined') return SHEET
   if (fit?.aligned) return fit.profile ? insetCorner(fit.profile, inset) : SQUARE
   if (!isIPhone(navigator.userAgent)) return SHEET
@@ -206,7 +206,7 @@ export const FitEdge = ({ d }: { d: string }) =>
  * origin and the 152px of the two bars. The gap between the viewports tells the layouts apart.
  */
 
-export type ToolbarMode = 'compact' | 'bottom' | 'top' | 'unknown'
+type ToolbarMode = 'compact' | 'bottom' | 'top' | 'unknown'
 
 /** What the browser reports about its screen and viewports: all `detectScreen` reads, so the inference is pure. */
 export type ScreenMetrics = {
@@ -226,7 +226,7 @@ export type ScreenMetrics = {
 }
 
 /** Whether sheets run to the screen's foot here, and the numbers they use to (CSS px from the document's origin). */
-export type ScreenFit = {
+type ScreenFit = {
   aligned: boolean
   mode: ToolbarMode
   /** The model's screen, `width:height:dpr`. */

@@ -102,7 +102,7 @@ const times = (r: number) =>
  * A note as an assessment, for an expanded row: what it means in a few words, then the one number that matters.
  * The chips above keep the raw figures; this says what to make of them.
  */
-export const explainNote = (note: ContextNote, players: PlayerMap): { tone: Tone; label: string; text: string } => {
+const explainNote = (note: ContextNote, players: PlayerMap): { tone: Tone; label: string; text: string } => {
   const who = (ids: string[]) => ids.map((id) => last(players[id]?.name, id)).join(' and ')
   switch (note.kind) {
     case 'status':

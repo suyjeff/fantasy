@@ -1,6 +1,5 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
-import worker from '../../workers/grades/src/index'
 import { tradeAppUrl } from '../../workers/grades/src/links'
 import { TTL_SECONDS } from '../../workers/grades/src/share'
 import { parseTradeMeta } from '../../workers/grades/src/trade'

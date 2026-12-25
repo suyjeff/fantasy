@@ -5,7 +5,7 @@ import type { Analysis } from './analysis'
 import type { LeagueData } from '@/data/useLeagueData'
 import { quantile } from '@/shared/lib/num'
 
-export type FaabBid = { player: string; bid: number; rosterId: number; week: number; season: string }
+type FaabBid = { player: string; bid: number; rosterId: number; week: number; season: string }
 
 export type Faab = {
   budget: number
@@ -83,7 +83,7 @@ export const faabSweetener = (f: Faab, me: number, gap: number) => {
   return dollars <= ceiling ? dollars : null
 }
 
-export type BidTier = 'priority' | 'solid' | 'depth' | 'stream'
+type BidTier = 'priority' | 'solid' | 'depth' | 'stream'
 export type BidAdvice = {
   bid: number
   /** What the league tends to pay for this much value. */

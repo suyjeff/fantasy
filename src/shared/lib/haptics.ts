@@ -127,7 +127,7 @@ listen()
 /** Whether a touch just happened (and no key since): what a haptic must answer. */
 const intended = (t: number, within: number) => t - touchAt <= within && touchAt >= keyAt
 
-export type PlayOptions = {
+type PlayOptions = {
   /** The outcome of something a touch asked for that took a while (a link made on the network): may come up to OUTCOME_MS after it. */
   late?: boolean
 }

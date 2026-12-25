@@ -40,7 +40,7 @@ export type Models = {
 }
 
 /** Remaining regular-season pairings, one row per game. */
-export const remainingSchedule = (data: LeagueData) =>
+const remainingSchedule = (data: LeagueData) =>
   data.futureWeeks.flatMap((week) => {
     const ms = data.matchupsByWeek[week] ?? []
     const out: { week: number; a: number; b: number }[] = []

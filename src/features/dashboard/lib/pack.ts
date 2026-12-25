@@ -20,7 +20,7 @@ export type Ask = {
   held?: boolean
 }
 /** Where a widget goes, in columns and rows from 0. */
-export type Slot = { x: number; y: number; w: number; h: number }
+type Slot = { x: number; y: number; w: number; h: number }
 
 type State = { cost: number; /** Each column's depth so far, and the last widget in it. */ depth: number[]; last: number[]; slots: Slot[] }
 /** A board one placement on from another, laid out only if it is among the cheapest (most are not). */

@@ -15,7 +15,7 @@ import { sum } from '@/shared/lib/num'
 /** One side of a game: a team once known, its seed, and where it comes from (the winner or loser of an earlier game). */
 export type Side = { team: number | null; seed: number | null; from: { game: number; take: 'w' | 'l' } | null }
 
-export type GameState =
+type GameState =
   /** A side is still to be decided. */
   | 'pending'
   /** Both sides known, not yet started. */
@@ -42,7 +42,7 @@ export type BGame = {
   state: GameState
 }
 
-export type BRound = { index: number; name: string; weeks: number[]; games: BGame[] }
+type BRound = { index: number; name: string; weeks: number[]; games: BGame[] }
 
 export type Bracket = {
   kind: 'winners' | 'losers'
@@ -71,7 +71,7 @@ export const seedsFrom = (rows: { rosterId: number; wins: number; ties?: number;
   ).map((r) => r.rosterId)
 
 /** A round's name in a bracket of `size` slots; the bowl's rounds are named by their number, its last for what it decides. */
-export const nameRound = (kind: Bracket['kind'], toilet: boolean, size: number, r: number, rounds: number) =>
+const nameRound = (kind: Bracket['kind'], toilet: boolean, size: number, r: number, rounds: number) =>
   kind === 'winners' ? roundName(size / 2 ** r) : r === rounds - 1 ? (toilet ? 'Last place' : 'Consolation final') : `Round ${r + 1}`
 
 /**
@@ -326,7 +326,7 @@ const reseedRound = (here: BGame[], byId: Map<number, BGame>, seeds: Record<numb
 /** A side under way: its points so far and what it is expected to add, with the spread of that (src/engine/slate SlateSide). */
 export type LiveSide = { mu: number; sd: number }
 
-export type ProjectInput = {
+type ProjectInput = {
   /** A team's expected points in a week (src/engine/forecast Forecast.mean). */
   mean: (rosterId: number, week: number) => number
   /** Weekly noise in a team's score (Forecast.sigma). */
@@ -343,7 +343,7 @@ export type ProjectInput = {
   seed?: number
 }
 
-export type GameOdds = {
+type GameOdds = {
   /** P(side a goes on), when both sides are known. */
   pA: number | null
   /** Expected points over the game's weeks, when the sides are known. */

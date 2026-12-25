@@ -6,7 +6,7 @@ import { cx } from '@/shared/ds'
 
 /** A chunk's loader. It keeps what it loaded, so a piece whose code is already in (preloaded in idle time) draws at
  *  once, with no frame of its fallback. */
-export type Loader<T> = (() => Promise<T>) & { loaded?: T }
+type Loader<T> = (() => Promise<T>) & { loaded?: T }
 
 /** A chunk's loader that tries once more, a moment later, before it gives up. In the build the second try fetches the
  *  chunk anew, not the failure the browser remembers for its address (src/shared/lib/chunkRetry). */

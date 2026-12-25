@@ -27,19 +27,19 @@ import type {
 } from './types'
 import { round } from '@/shared/lib/num'
 
-export const ESPN_API = 'https://lm-api-reads.fantasy.espn.com/apis/v3/games/ffl'
+const ESPN_API = 'https://lm-api-reads.fantasy.espn.com/apis/v3/games/ffl'
 
 const MINUTE = 60_000
 const HOUR = 60 * MINUTE
 
 /** ESPN league ids are short numbers and Sleeper's are 18 digits; the prefix keeps per-league storage apart anyway. */
-export const espnLeagueKey = (id: string | number) => `espn:${id}`
+const espnLeagueKey = (id: string | number) => `espn:${id}`
 /** One synthetic user per ESPN team: the app finds "your" team by user id. */
 export const espnUserId = (teamId: number) => `espn-team:${teamId}`
 
 // ---------- Errors ----------
 
-export type EspnErrorKind = 'not-found' | 'private' | 'blocked' | 'http'
+type EspnErrorKind = 'not-found' | 'private' | 'blocked' | 'http'
 
 export class EspnError extends Error {
   kind: EspnErrorKind
@@ -117,7 +117,7 @@ type RawTeam = {
   transactionCounter?: { acquisitionBudgetSpent?: number } | null
 }
 type RawMember = { id: string; displayName?: string; firstName?: string; lastName?: string }
-export type EspnScoringItem = { statId: number; points: number; pointsOverrides?: Record<string, number> | null }
+type EspnScoringItem = { statId: number; points: number; pointsOverrides?: Record<string, number> | null }
 type RawTx = {
   id?: string
   type?: string
@@ -164,11 +164,11 @@ export type EspnRawLeague = {
 // ---------- Trimmed shapes (what is cached) ----------
 
 /** One rostered player as ESPN has him: enough to find him in Sleeper's list, and his points that week when known. */
-export type EspnEntry = { pid: number; slot: number; name: string; pos: number; team: number; pts: number | null }
+type EspnEntry = { pid: number; slot: number; name: string; pos: number; team: number; pts: number | null }
 type EspnSide = { teamId: number; total: number; byWeek: Record<string, number>; entries: EspnEntry[] | null }
 type EspnGame = { period: number; home: EspnSide | null; away: EspnSide | null }
 type EspnTx = { id: string; type: string; status: string; week: number; at: number; bid: number | null; items: { pid: number; type: string; from: number; to: number }[] }
-export type EspnTeam = {
+type EspnTeam = {
   id: number
   name: string
   logo: string | null
@@ -354,7 +354,7 @@ export const getEspnWeek = (leagueId: string, season: string, week: number, isPa
     scope,
   )
 
-export type NflSeasons = { current: string; previous: string | null }
+type NflSeasons = { current: string; previous: string | null }
 
 /** The season an ESPN league is looked up in: Sleeper's NFL calendar, or this year if that is down. */
 export const nflSeasons = async (state?: SleeperState | null): Promise<NflSeasons> => {
@@ -388,7 +388,7 @@ export const findEspnLeague = async (
 }
 
 /** ESPN player id → name, position and pro team, for players a payload names by id alone. */
-export type EspnNames = Record<number, { name: string; pos: number; team: number }>
+type EspnNames = Record<number, { name: string; pos: number; team: number }>
 
 /**
  * ESPN's list of every player, reduced to names. Only fetched when a move or
@@ -682,7 +682,7 @@ export const espnScoring = (items: EspnScoringItem[]): { scoring: Record<string,
 // ---------- Player ids ----------
 
 /** ESPN pro team id → the abbreviation Sleeper uses (Sleeper's team-defense ids are these too). */
-export const ESPN_PRO_TEAM: Record<number, string> = {
+const ESPN_PRO_TEAM: Record<number, string> = {
   1: 'ATL',
   2: 'BUF',
   3: 'CHI',
@@ -733,7 +733,7 @@ const ESPN_POS: Record<number, string[]> = {
 }
 const DST = 16
 
-export type EspnIndex = { byEspn: Map<string, string>; byName: Map<string, TrimmedPlayer[]>; players: PlayerMap }
+type EspnIndex = { byEspn: Map<string, string>; byName: Map<string, TrimmedPlayer[]>; players: PlayerMap }
 
 export const buildEspnIndex = (players: PlayerMap): EspnIndex => {
   const byEspn = new Map<string, string>()
@@ -778,7 +778,7 @@ export const matchEspnPlayer = (ix: EspnIndex, e: Pick<EspnEntry, 'pid' | 'name'
 
 // ---------- The league in Sleeper's shapes ----------
 
-export type EspnConverted = {
+type EspnConverted = {
   league: SleeperLeague
   users: SleeperUser[]
   rosters: SleeperRoster[]

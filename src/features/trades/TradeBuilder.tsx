@@ -1017,7 +1017,7 @@ const Tray = ({ deal, pricing, onReview }: { deal: Deal; pricing: DealPricing; o
 let switched = false
 
 /** One open trade, as the header's switcher shows it. */
-export type TradeTab = { id: string; label: number; line: string; current: boolean }
+type TradeTab = { id: string; label: number; line: string; current: boolean }
 
 /** The builder's header. `actions` sits before the switcher between open trades, new, minimize and close. */
 export const BuilderHeader = ({

@@ -17,7 +17,7 @@ export type Horizon = { week: number; pts: Record<string, number>; weight?: numb
 export type TradeTeam = { rosterId: number; players: string[] }
 
 /** Weighted mean; falls back to the plain mean when no weights are given. */
-export const wmean = (xs: number[], ws?: number[]) => {
+const wmean = (xs: number[], ws?: number[]) => {
   if (!ws) return mean(xs)
   let num = 0
   let den = 0
@@ -27,7 +27,7 @@ export const wmean = (xs: number[], ws?: number[]) => {
   })
   return den ? num / den : 0
 }
-export const horizonWeights = (horizon: Horizon) => horizon.map((w) => w.weight ?? 1)
+const horizonWeights = (horizon: Horizon) => horizon.map((w) => w.weight ?? 1)
 
 // ---------- Reading a horizon two ways ----------
 
@@ -213,7 +213,7 @@ export const slotFill = (week: ReturnType<typeof makeLineupEval>, roster: string
 
 // ---------- Team needs ----------
 
-export type SlotNeed = {
+type SlotNeed = {
   /** Index into the league's starting slots, so duplicate names stay distinct. */
   index: number
   slot: string
@@ -374,7 +374,7 @@ export const SUGGESTED_TRADE_CONFIG: Partial<TradeConfig> = { limit: 80, perPart
 /** Shape of a deal from your side: who sends more bodies. */
 export type TradeShape = 'one-for-one' | 'consolidate' | 'depth' | 'swap'
 
-export const tradeShape = (give: number, get: number): TradeShape =>
+const tradeShape = (give: number, get: number): TradeShape =>
   give === 1 && get === 1 ? 'one-for-one' : give > get ? 'consolidate' : get > give ? 'depth' : 'swap'
 
 /** Below this much trade value on the bigger side, a gap is noise: two bench swaps are not a lowball. */
@@ -774,7 +774,7 @@ export type TradeTarget = {
   slot: string | null
 }
 
-export type TargetSearchInput = {
+type TargetSearchInput = {
   slots: Slot[]
   players: PlayerMap
   horizon: Horizon

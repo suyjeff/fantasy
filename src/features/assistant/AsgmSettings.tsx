@@ -15,7 +15,7 @@ import { nextUtcMidnight, resetTime } from './store'
 type KeyProvider = StoredKey['provider']
 /** What a key looks like, as the field's placeholder. */
 const HINT: Record<KeyProvider, string> = { groq: 'gsk_…', openai: 'sk-…', anthropic: 'sk-ant-…', gemini: 'AIza…', openrouter: 'sk-or-…' }
-export const KEY_CHOICES = KEY_PROVIDERS.map((id) => ({ id, label: PROVIDER_LABEL[id], hint: HINT[id], where: PROVIDERS[id].keyUrl }))
+const KEY_CHOICES = KEY_PROVIDERS.map((id) => ({ id, label: PROVIDER_LABEL[id], hint: HINT[id], where: PROVIDERS[id].keyUrl }))
 const providerLabel = (p: string) => (PROVIDER_LABEL as Record<string, string>)[p] ?? p
 
 /** One line on who is answering and what is left, for the GM's header. */

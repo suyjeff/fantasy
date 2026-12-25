@@ -14,7 +14,6 @@ import {
   playoffRoundWeeks,
   rng,
   simNormal,
-  finishSim,
   type Forecast,
   type ForecastInput,
   type SimInput,
@@ -367,7 +366,7 @@ describe('calibration of a single game', () => {
 })
 
 describe('sliced runs', () => {
-  const { input, f } = LEAGUES['twelve teams, two divisions']
+  const { f } = LEAGUES['twelve teams, two divisions']
   it('give exactly the unsliced result, scenario or not', async () => {
     expect(await runSim(f.simInput)).toEqual(f.sim)
     const g = f.nextWeek[0]

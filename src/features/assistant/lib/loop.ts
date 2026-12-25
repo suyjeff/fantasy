@@ -14,7 +14,7 @@ import type { AsgmAction, AsgmCard, AsgmContext, AsgmEvent, AsgmMessage, AsgmPro
 import { addFacts, emptyFacts, type Facts } from './judge'
 import { checkAnswer, corrections, repairNote } from './validate'
 
-export type TurnInput = { history: AsgmMessage[]; text: string; context?: AsgmContext; league: AsgmLeague; provider: AsgmProvider; key?: StoredKey | null }
+type TurnInput = { history: AsgmMessage[]; text: string; context?: AsgmContext; league: AsgmLeague; provider: AsgmProvider; key?: StoredKey | null }
 
 /** Conversation so far, trimmed: the last few exchanges, long answers cut, no old contexts or tool output. */
 export const trimHistory = (history: AsgmMessage[], max = 6): Msg[] => {
@@ -53,7 +53,7 @@ const BY_INTENT: Partial<Record<Reading['intents'][number], string[]>> = {
  * The tools offered for a question: all of them when it is open-ended, else the core lookups plus the ones its intent
  * needs. Every tool definition is prompt on every round trip, so fewer is faster and cheaper.
  */
-export const toolSpecs = (reading?: Reading): ToolSpec[] => {
+const toolSpecs = (reading?: Reading): ToolSpec[] => {
   const all = TOOLS.map((t) => ({ name: t.name, description: t.description, params: t.params }))
   if (!reading || reading.intents.some((i) => !(i in BY_INTENT))) return all
   const want = new Set([...CORE, ...reading.intents.flatMap((i) => BY_INTENT[i] ?? [])])
@@ -69,7 +69,7 @@ const OUT_TOKENS = { low: 1500, medium: 3000 }
 /** Tools whose result is a call the model must explain: start/sit, lineups, trades, waivers, comparisons. */
 const JUDGMENT_TOOLS = new Set(['start_sit', 'lineup', 'evaluate_trade', 'find_trades', 'waivers', 'faab_bid', 'compare_players', 'trade_values'])
 /** Whether a question is a judgment (a call to make), from what was pre-run and what it reads as. */
-export const isJudgment = (reading: Reading, plan: { tool: string }[]) =>
+const isJudgment = (reading: Reading, plan: { tool: string }[]) =>
   plan.some((p) => JUDGMENT_TOOLS.has(p.tool)) || reading.intents.some((i) => ['trade', 'waivers', 'faab', 'lineup', 'compare', 'values'].includes(i))
 
 const RESULT_LIMIT = 4_500
@@ -99,7 +99,7 @@ export const prepare = async (args: TurnInput, signal: AbortSignal, run: (p: Pre
 }
 
 /** The model's tool calls that can be run and relayed: known tools, arguments within the relay's limit, the first few. */
-export const usableCalls = (calls: ToolCall[]) =>
+const usableCalls = (calls: ToolCall[]) =>
   calls.filter((c) => TOOL_BY_NAME[c.name] && JSON.stringify(c.args ?? {}).length <= ASGM_LIMITS.toolArgChars).slice(0, ASGM_LIMITS.toolCalls)
 
 const clipText = (s: string, max: number) => (s.length > max ? `${s.slice(0, max)}\n[…trimmed]` : s)
@@ -109,7 +109,7 @@ const clipText = (s: string, max: number) => (s.length > max ? `${s.slice(0, max
  * under its character cap, and the whole request under the body cap with the tool definitions counted. Old history
  * goes first, then the oldest tool results are cut down; this question's own messages are never dropped.
  */
-export const fitMessages = (history: Msg[], turn: Msg[], tools: ToolSpec[]): Msg[] => {
+const fitMessages = (history: Msg[], turn: Msg[], tools: ToolSpec[]): Msg[] => {
   const room = ASGM_LIMITS.body - JSON.stringify(tools.map((t) => ({ name: t.name, description: t.description, parameters: t.params }))).length - 1_500
   let h = history.map((m) => ({ ...m, content: clipText(m.content, ASGM_LIMITS.messageChars - 20) }) as Msg)
   const t = turn.map((m) => ({ ...m, content: clipText(m.content, ASGM_LIMITS.messageChars - 20) }) as Msg)

@@ -42,7 +42,7 @@ export const Phrase = ({ parts }: { parts: Part[] }) => (
 )
 
 /** Places gained or lost: ▲2 in the gain colour, ▼1 in the loss colour, a dash for holding. */
-export const MoveChip = ({ move, className }: { move: number; className?: string }) => (
+const MoveChip = ({ move, className }: { move: number; className?: string }) => (
   <span
     className={cx('num inline-flex items-center justify-end text-11.5', move > 0 ? 'text-ff-pos' : move < 0 ? 'text-ff-neg' : 'text-ff-muted', className)}
     role="img"

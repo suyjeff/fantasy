@@ -21,7 +21,7 @@ export type DockTrade = {
 }
 
 /** What the last throwaway action took, to put back. */
-export type DockUndo =
+type DockUndo =
   /** A trade closed with something in it: back where it stood in the list, open again if it was. */
   | { kind: 'discarded'; trade: DockTrade; index: number; wasOpen: boolean }
   /** A trade replaced by a new one, the limit reached: undoing drops the new one (`by`) and puts this back. */

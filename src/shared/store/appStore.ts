@@ -27,7 +27,7 @@ export type LoadState = {
   drawn: { weights: PowerWeights; model: ModelConfig } | null
 }
 
-export type AppState = {
+type AppState = {
   prefs: Prefs
   route: Route<SectionKey>
   /** The league, its models and your reads of it: what every league view reads (src/shared/store/fantasy). */
@@ -69,7 +69,7 @@ export const router = createRouter<SectionKey>(
 export const setPrefs = (patch: Partial<Prefs>) => appStore.set((s) => ({ prefs: { ...s.prefs, ...patch } }))
 
 // The detail sheet. The same thing twice in a row is one entry; the trail keeps the last eight.
-export const openSheet = (r: SheetRef) =>
+const openSheet = (r: SheetRef) =>
   appStore.set((s) => {
     const xs = s.sheets
     return { sheets: xs.length && sheetKey(xs[xs.length - 1]) === sheetKey(r) ? xs : [...xs.slice(-7), r] }

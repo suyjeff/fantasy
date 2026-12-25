@@ -169,10 +169,10 @@ export const myPlayoffs = (data: ModeData, me: number | null | undefined): MyPla
  * playoffs  under way: playoff mode
  * done      a champion is crowned
  */
-export type PlayoffPhase = 'regular' | 'preview' | 'playoffs' | 'done'
+type PlayoffPhase = 'regular' | 'preview' | 'playoffs' | 'done'
 
 /** How many regular-season weeks out the preview starts (this week included). */
-export const PREVIEW_WEEKS = 4
+const PREVIEW_WEEKS = 4
 
 export type PlayoffView = {
   phase: PlayoffPhase
@@ -197,7 +197,7 @@ export type PlayoffView = {
 const isCurrent = (data: LeagueData) => data.league.season === data.state.season && data.state.season_type === 'regular' && data.league.status !== 'complete'
 
 /** The week being played and whether it has begun: past every week in a season that is over. */
-export const clockOf = (data: LeagueData): WeekClock => {
+const clockOf = (data: LeagueData): WeekClock => {
   if (!isCurrent(data)) return { week: 99, started: true }
   const week = Number(data.state.week ?? 0)
   return { week, started: hasScores(data.matchupsByWeek[week]) }

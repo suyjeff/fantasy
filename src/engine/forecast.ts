@@ -49,7 +49,7 @@ export const normals = (u: () => number) => {
 
 // ---------- Games ----------
 
-export type Game = { week: number; a: number; b: number; pa: number; pb: number }
+type Game = { week: number; a: number; b: number; pa: number; pb: number }
 
 /** Head-to-head games from team weeks; each pairing once. */
 export const gamesFrom = (teamWeeks: Record<number, TeamWeek[]>, weeks: number[], map?: Record<number, number>): Game[] => {
@@ -85,7 +85,7 @@ export const ELO = {
  * Elo points per point of weekly scoring edge: the slope where both curves meet at even odds. A margin m wins with
  * Φ(m / (√2·σ)); an Elo gap d with 1 / (1 + 10^(−d/400)). Matching their slopes at zero gives d ≈ 196 · m / σ.
  */
-export const eloPerPoint = (sigma: number) => (0.3989 / (Math.SQRT2 * Math.max(1, sigma))) / (Math.LN10 / 1600)
+const eloPerPoint = (sigma: number) => (0.3989 / (Math.SQRT2 * Math.max(1, sigma))) / (Math.LN10 / 1600)
 
 /** The Elo credit a team's projected lineup earns against an opponent's that week. */
 export const lineupEdge = (la: number | undefined, lb: number | undefined, sigma: number) =>
@@ -98,7 +98,7 @@ export const eloWinProb = (diff: number) => 1 / (1 + Math.pow(10, -diff / 400))
  * with the fantasy margin rescaled to the NFL's spread first: fantasy margins
  * run roughly 2.5× wider, and the log would otherwise overweight them.
  */
-export const movMultiplier = (margin: number, winnerEloDiff: number, marginScale: number) =>
+const movMultiplier = (margin: number, winnerEloDiff: number, marginScale: number) =>
   (Math.log(Math.abs(margin) * marginScale + 1) * 2.2) / (winnerEloDiff * 0.001 + 2.2)
 
 export type EloRun = {
@@ -152,7 +152,7 @@ export const preseasonElo = (lastSeason: Record<number, number>) => {
 export const LINEUP_PRIOR_GAMES = 1
 // Form (points beyond projection) is left out: on 48,556 games it predicted worse at every weight, so don't add it back.
 
-export type TeamRating = {
+type TeamRating = {
   rosterId: number
   /** Projected optimal lineup, points per week over the horizon (adjusted for injury odds and byes). */
   projected: number
@@ -208,7 +208,7 @@ export const pastByWeek = (input: Pick<ForecastInput, 'slots' | 'players' | 'flo
 }
 
 /** Projected points of the starters each team actually used in every completed week with projections. */
-export const startedByWeek = (input: Pick<ForecastInput, 'pastProjections' | 'teamWeeks'>, past: Record<number, Record<number, number>>) => {
+const startedByWeek = (input: Pick<ForecastInput, 'pastProjections' | 'teamWeeks'>, past: Record<number, Record<number, number>>) => {
   const out: Record<number, Record<number, number>> = {}
   for (const w of Object.keys(past).map(Number)) {
     const pts = input.pastProjections[w] ?? {}
@@ -245,7 +245,7 @@ export const lineupGaps = (teams: number[], teamWeeks: ForecastInput['teamWeeks'
  * Weekly noise around a team's expectation: the spread of (points − (projected + lineup gap)) across every team-week
  * we can measure, at today's gaps. Falls back to a share of the league's score spread before any week has both.
  */
-export const measureNoise = (input: ForecastInput, gap: Record<number, number>, past = pastByWeek(input)) => {
+const measureNoise = (input: ForecastInput, gap: Record<number, number>, past = pastByWeek(input)) => {
   const resid: number[] = []
   for (const w of Object.keys(past).map(Number)) {
     for (const t of input.teamWeeks[w] ?? []) {
@@ -698,7 +698,7 @@ export const buildForecast = (input: ForecastInput, sims = SIM.sims, past = past
 }
 
 /** What a team's odds are in one outcome of its game; `clinch` is that outcome's settled status, if any. */
-export type Stake = { playoffs: number; bye?: number; clinch?: SimTeam['clinch'] }
+type Stake = { playoffs: number; bye?: number; clinch?: SimTeam['clinch'] }
 export type Stakes = { win: Stake; loss: Stake }
 
 /**

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { MONKE, SITE } from './brand'
 import { pullDrawer, pullHandoff, type Pull } from './pullDrawer'
 import { GROUPS, SECTIONS, sectionCode, sectionLabel, type SectionKey } from './sections'
@@ -35,7 +35,7 @@ const loadTour = retryOnce(() => import('./Tour'))
 export const preloadTour = () => loadTour().catch(() => {})
 const Tour = dynamic(loadTour, { loading: fallback() })
 
-export type ShellProps = {
+type ShellProps = {
   section: SectionKey
   onNavigate: (s: SectionKey) => void
   children: ReactNode

@@ -77,7 +77,7 @@ export const matchesQuery = (p: Pick<TrimmedPlayer, 'name' | 'team' | 'pos'>, q:
 export type FaSort = 'week' | 'value' | 'trend' | 'gain'
 
 /** The numbers a sort reads. Missing numbers sort last, whichever way. */
-export type FaMetrics = {
+type FaMetrics = {
   week: Record<string, number>
   value: Record<string, number>
   trend: Record<string, number>

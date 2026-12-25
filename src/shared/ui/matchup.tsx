@@ -13,7 +13,7 @@ import { boxScore, useWeekNow, type WeekNow } from '@/shared/hooks/useWeekNow'
 // The pieces every matchup view shares: the Matchups page, its sheet, and your matchup on Gameday.
 
 /** One player's score as it stands: final, live, or projected; a starter with no game this week scores nothing. */
-export const scoreOf = (p: SlatePlayer | undefined, proj: number): { value: number; kind: PtsKind; expect: number; proj: number } =>
+const scoreOf = (p: SlatePlayer | undefined, proj: number): { value: number; kind: PtsKind; expect: number; proj: number } =>
   !p
     ? { value: 0, kind: 'final', expect: 0, proj: 0 }
     : p.actual != null
@@ -23,16 +23,16 @@ export const scoreOf = (p: SlatePlayer | undefined, proj: number): { value: numb
         : { value: p.proj, kind: 'proj', expect: p.proj, proj: p.proj }
 
 /** A side's starters by where their games stand: over, under way, still to come. Starters on a bye or ruled out count in none. */
-export type SideCount = { final: number; live: number; left: number }
+type SideCount = { final: number; live: number; left: number }
 
 /**
  * A side's score: final once every starter's game is; live while one of them is playing; between games, what it
  * has banked; projected before the week starts.
  */
-export const sideKind = (c: SideCount, started: boolean): PtsKind =>
+const sideKind = (c: SideCount, started: boolean): PtsKind =>
   !started ? 'proj' : c.live === 0 && c.left === 0 ? 'final' : c.live > 0 ? 'live' : 'banked'
 
-export type SlotRow = { slot: string; a: string | null; b: string | null; sa: ReturnType<typeof scoreOf> | null; sb: ReturnType<typeof scoreOf> | null; edge: number }
+type SlotRow = { slot: string; a: string | null; b: string | null; sa: ReturnType<typeof scoreOf> | null; sb: ReturnType<typeof scoreOf> | null; edge: number }
 
 /** A side's win chance. Once the games have begun it can be settled for real, so it is a plain share; before, it is a forecast and never reads as a certainty. */
 export const winText = (m: { started: boolean }, p: number | null) => (m.started ? pct(p) : odds(p))
@@ -215,7 +215,7 @@ const WinShare = ({ text, right }: { text: string; right?: boolean }) => (
  * One line under the odds: who the numbers favour and by how much, or who won once every game is over. Close
  * games say so first. Your side is "you"; anyone else's by team name.
  */
-export const Outlook = ({ m }: { m: MatchupHead }) => {
+const Outlook = ({ m }: { m: MatchupHead }) => {
   const { analysis } = useFantasy('analysis')
   const margin = m.a.mu - m.b.mu
   const lead = margin >= 0 ? m.a.rosterId : m.b.rosterId
@@ -234,7 +234,7 @@ export const Outlook = ({ m }: { m: MatchupHead }) => {
 }
 
 /** How a lineup is drawn: `full` on the Matchups page, `sheet` in the matchup sheet, `dense` in the dashboard widget. Phones always take the narrow form. */
-export type DuelVariant = 'full' | 'sheet' | 'dense'
+type DuelVariant = 'full' | 'sheet' | 'dense'
 
 /** What the slot rows need; `now` and `gameOf` are missing for a week that is not on the slate yet, which is all projections. */
 export type SlotSource = Pick<MatchupRead, 'rows'> & Partial<Pick<MatchupRead, 'now' | 'gameOf'>>

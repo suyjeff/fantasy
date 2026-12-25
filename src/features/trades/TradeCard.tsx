@@ -47,7 +47,7 @@ import { GRADE_LABEL, WHY_LABEL, ideaKey, type Grade, type GradeWhy } from '@/en
 import { haptic } from '@/shared/lib/haptics'
 import { feedback } from '@/shared/lib/feedback'
 
-export const SHAPE_LABEL: Record<TradeIdea['shape'], string> = {
+const SHAPE_LABEL: Record<TradeIdea['shape'], string> = {
   'one-for-one': 'Straight swap',
   consolidate: 'Consolidation',
   depth: 'Depth',

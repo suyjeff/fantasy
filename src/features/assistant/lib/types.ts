@@ -5,7 +5,7 @@
 import type { Deal } from '@/engine/deal'
 
 /** What the user is looking at when they ask. Views publish one; entry points can pass one in. */
-export type AsgmFocus =
+type AsgmFocus =
   | { kind: 'player'; id: string; label: string }
   | { kind: 'team'; rosterId: number; label: string }
   | { kind: 'trade'; deal: Deal; label: string }

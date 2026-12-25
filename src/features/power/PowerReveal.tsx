@@ -85,7 +85,7 @@ const Pipeline = ({ step }: { step: number }) => {
  * The reveal itself, for a recap already built. `run` restarts it from the top when it changes from outside (a
  * banner pressed while it is open).
  */
-export const PowerReveal = ({ source, run, asked = false, onClose }: { source: RevealSource; run: number; /** A press opened it (src/shared/lib/feedback: only then is it heard). */ asked?: boolean; onClose: () => void }) => {
+const PowerReveal = ({ source, run, asked = false, onClose }: { source: RevealSource; run: number; /** A press opened it (src/shared/lib/feedback: only then is it heard). */ asked?: boolean; onClose: () => void }) => {
   const { data, analysis, models } = useFantasy('data', 'analysis', 'models')
   const { recap } = source
   const phone = usePhone()

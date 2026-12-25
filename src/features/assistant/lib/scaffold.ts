@@ -6,7 +6,7 @@
  * to the model, never the manager's words. Only at the very start, so a later "Verdict:" line is still a labelled line,
  * and "Call it a coin flip: …" is left alone.
  */
-export const SCAFFOLD = /^\s*(?:call(?: for [^:\n]{1,80})?|verdict|bottom line|answer)\s*:\s*/i
+const SCAFFOLD = /^\s*(?:call(?: for [^:\n]{1,80})?|verdict|bottom line|answer)\s*:\s*/i
 
 /** The answer without that label, its first word capitalised as the start of the sentence it now is. */
 export const unlabel = (text: string) => {

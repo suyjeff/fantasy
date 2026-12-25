@@ -19,14 +19,14 @@ export type NewsItem = {
 }
 
 /** A parsed ESPN entry before it is tied to a Sleeper player. */
-export type RawNews = NewsItem & { espnIds: string[] }
+type RawNews = NewsItem & { espnIds: string[] }
 
 const SOURCE = 'ESPN'
 const BASE = 'https://site.api.espn.com/apis'
 const MINUTE = 60_000
-export const NEWS_TTL = 20 * MINUTE
+const NEWS_TTL = 20 * MINUTE
 /** ESPN keeps old stories on a player's feed; a week old is history, not news. */
-export const NEWS_MAX_AGE = 7 * 24 * 3600_000
+const NEWS_MAX_AGE = 7 * 24 * 3600_000
 
 const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', rsquo: '’', lsquo: '‘', rdquo: '”', ldquo: '“', ndash: '–', mdash: '—', hellip: '…' }
 

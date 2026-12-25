@@ -7,7 +7,7 @@ import { DEFAULT_THEME, themeById, themeVars, type Mode, type Theme } from '@/sh
 // The pictures the Power Rank reveal shares, drawn straight onto a canvas so they are the same on every device and
 // need no library: the full-ranking card (a download) and the 1200×630 link-preview card (RevealShare.tsx).
 
-export type CardTeam = { rosterId: number; name: string; avatar: string | null; rank: number; move: number; score: number }
+type CardTeam = { rosterId: number; name: string; avatar: string | null; rank: number; move: number; score: number }
 export type CardInput = { league: string; week: number; teams: CardTeam[] }
 
 const W = 1080
@@ -308,12 +308,12 @@ export type OgInput = CardInput & {
   mine?: number | null
 }
 
-export const OG_W = 1200
-export const OG_H = 630
+const OG_W = 1200
+const OG_H = 630
 const OG_ROWS = 3
 
 /** Who moved most, and who is last: the highlights under the top rows. */
-export const ogHighlights = (teams: CardTeam[]) => {
+const ogHighlights = (teams: CardTeam[]) => {
   const climb = teams.reduce<CardTeam | null>((m, t) => (t.move > 0 && (!m || t.move > m.move || (t.move === m.move && t.rank < m.rank)) ? t : m), null)
   const drop = teams.reduce<CardTeam | null>((m, t) => (t.move < 0 && (!m || t.move < m.move || (t.move === m.move && t.rank > m.rank)) ? t : m), null)
   const last = teams.length >= 4 ? teams[teams.length - 1] : null

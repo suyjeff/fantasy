@@ -4,7 +4,7 @@
 import type { PlayerMap } from '@/data/types'
 import { normName } from '@/shared/lib/names'
 
-export type ConsensusEntry = {
+type ConsensusEntry = {
   /** Overall rest-of-season rank among all positions. */
   rank: number | null
   /** Rank at his position, rest of season. */
@@ -26,7 +26,7 @@ export type Consensus = {
 }
 
 /** Rows kept from the CSV: what we use and nothing else, so the cache stays small. */
-export type ConsensusRow = { page: string; name: string; pos: string; team: string; ecr: number; sd: number | null; best: number | null; worst: number | null; date: string }
+type ConsensusRow = { page: string; name: string; pos: string; team: string; ecr: number; sd: number | null; best: number | null; worst: number | null; date: string }
 
 const KEEP = /^(redraft|weekly)-(overall|qb|rb|wr|te|k|dst)$/
 

@@ -17,8 +17,8 @@ export type CardCandidate = {
 }
 
 /** How many cards an answer shows, unless the question asks for more. */
-export const CARD_CAP = 1
-export const CARD_CAP_FULL = 3
+const CARD_CAP = 1
+const CARD_CAP_FULL = 3
 
 /** The whole table, not the slice: "all 12", "everyone's odds", "the full standings", "every team", "in detail". */
 const FULL =
@@ -85,7 +85,7 @@ const aboutOf = (card: AsgmCard): { teams: number[]; players: string[] } => {
 }
 
 /** Whether a card answers what the question asks: its kind matches the question's intent. */
-export const answers = (c: CardCandidate, reading: Reading, text: string) => {
+const answers = (c: CardCandidate, reading: Reading, text: string) => {
   // An instant lookup's card is the lookup itself.
   if (c.from === 'lookup') return true
   const want = c.card.kind === 'players' ? (PLAYERS_INTENTS[c.tool] ?? []) : KIND_INTENTS[c.card.kind]
@@ -97,7 +97,7 @@ export const answers = (c: CardCandidate, reading: Reading, text: string) => {
 }
 
 /** Whether a card is about the question's subject, when the question has one. */
-export const onSubject = ({ card }: CardCandidate, subject: ReturnType<typeof subjectOf>) => {
+const onSubject = ({ card }: CardCandidate, subject: ReturnType<typeof subjectOf>) => {
   const about = aboutOf(card)
   // A team's card (its lineup, its core) shows only for a team the question is about.
   if ((card.kind === 'lineup' || card.kind === 'players') && about.teams.length) return about.teams.some((t) => subject.teams.includes(t))

@@ -12,7 +12,7 @@ import { ordinal } from '@/shared/lib/format'
 import { odds, simOdds } from '@/shared/ds/format'
 import { escapeRe, possessive } from '@/shared/lib/names'
 
-export type Quick = { kind: string; label: string; text: string; cards: AsgmCard[]; actions: AsgmAction[] }
+type Quick = { kind: string; label: string; text: string; cards: AsgmCard[]; actions: AsgmAction[] }
 
 /** Words that make a question a judgment call, or more than one lookup: those go to the model. */
 const JUDGE =

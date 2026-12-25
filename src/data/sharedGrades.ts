@@ -65,7 +65,7 @@ export const blendGlobal = (sum: number, n: number, shared?: { sum: number; n: n
 const CLIENT_KEY = 'ff:grades:client:v1'
 
 /** A random id for this browser, kept so a regrade replaces rather than adds. */
-export const clientId = (): string => {
+const clientId = (): string => {
   try {
     let id = window.localStorage.getItem(CLIENT_KEY)
     if (id && /^[A-Za-z0-9-]{8,64}$/.test(id)) return id
@@ -176,7 +176,7 @@ const valid = (p: unknown): p is SharedPrior => {
 }
 
 /** The cached prior for a league, fresh or not. */
-export const cachedPrior = (league: string): { at: number; prior: SharedPrior } | null => {
+const cachedPrior = (league: string): { at: number; prior: SharedPrior } | null => {
   const m = memory.get(league)
   if (m) return m
   const s = readJson<{ at: number; prior: SharedPrior } | null>(PRIOR_KEY(league), null)
@@ -188,7 +188,7 @@ export const cachedPrior = (league: string): { at: number; prior: SharedPrior } 
 }
 
 /** What other browsers have learned, from the cache when it is under an hour old. Null when sharing is off or the worker is unreachable. */
-export const fetchPrior = async (league: string): Promise<SharedPrior | null> => {
+const fetchPrior = async (league: string): Promise<SharedPrior | null> => {
   const base = sharedUrl()
   if (!base || typeof window === 'undefined' || !league) return null
   const hit = cachedPrior(league)

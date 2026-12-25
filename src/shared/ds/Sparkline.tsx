@@ -79,7 +79,7 @@ export const ScoredVs = ({ scored, projected }: { scored?: number | null; projec
 )
 
 /** SVG path through the non-null points, breaking the line at each gap. */
-export const linePath = (vals: (number | null | undefined)[], x: (i: number) => number, y: (v: number) => number) => {
+const linePath = (vals: (number | null | undefined)[], x: (i: number) => number, y: (v: number) => number) => {
   let d = ''
   let pen = false
   vals.forEach((v, i) => {

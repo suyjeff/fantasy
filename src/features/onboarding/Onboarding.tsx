@@ -12,7 +12,7 @@ import { feedback } from '@/shared/lib/feedback'
 
 export type OnboardResult = { provider: 'sleeper'; username: string } | { provider: 'espn'; leagueId: string; teamId: number }
 
-export type OnboardInitial = { provider: Provider; username: string; espnLeagueId: string | null; espnTeamId: number | null }
+type OnboardInitial = { provider: Provider; username: string; espnLeagueId: string | null; espnTeamId: number | null }
 
 type Status = { kind: 'idle' } | { kind: 'checking' } | { kind: 'error'; msg: string }
 

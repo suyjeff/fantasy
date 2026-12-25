@@ -43,7 +43,7 @@ const DAY = 24 * 60 * 60_000
 /** The most a non-final snapshot of each kind may age, on top of the app's own time for it. */
 const KIND_MAX: Record<SnapKind, number> = { players: DAY, gp: DAY, stats: Infinity, proj: Infinity }
 /** The most a final snapshot may age: the producer re-checks finals after 7 days, so one this old is stuck. */
-export const FINAL_TRUST = 14 * DAY
+const FINAL_TRUST = 14 * DAY
 const BYPASS_KEY = 'ff:snap-bypass'
 
 let manifest: Promise<SnapManifest | null> | null = null

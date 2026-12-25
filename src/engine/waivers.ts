@@ -263,7 +263,7 @@ export const streamRows = (input: {
   return { rows: rows.slice(0, STREAM_ROWS), mine }
 }
 
-export type StreamReason = { text: string; tone: 'pos' | 'neg' | 'warn' | 'neutral' }
+type StreamReason = { text: string; tone: 'pos' | 'neg' | 'warn' | 'neutral' }
 
 /**
  * The Waivers matchup cell's tooltip. For defenses the number is what the offense across gives up to defenses (good
@@ -323,10 +323,10 @@ const OUT = /^(IR|Out|PUP|Sus)/i
 
 export type PlanTarget = { id: string; add: number; slot: string | null }
 /** The least a free agent must add to your lineup, pts/wk, to count as one who would start for you. */
-export const STARTS_FOR_YOU = 0.3
+const STARTS_FOR_YOU = 0.3
 
-export type PlanUpgrade = { id: string; pos: string; gain: number; slot: string | null; drop: string | null; alts: PlanTarget[] }
-export type PlanStream = {
+type PlanUpgrade = { id: string; pos: string; gain: number; slot: string | null; drop: string | null; alts: PlanTarget[] }
+type PlanStream = {
   id: string
   pos: string
   proj: number
@@ -339,10 +339,10 @@ export type PlanStream = {
   /** Playoffs: his projection in each of your later playoff weeks, to hold him through them. */
   later?: { week: number; proj: number }[]
 }
-export type PlanStash = { id: string; pos: string; value: number; trend: number }
+type PlanStash = { id: string; pos: string; value: number; trend: number }
 /** `risk`: the starter he backs up may miss this week (questionable or worse). */
-export type PlanHandcuff = { id: string; starter: string; risk?: boolean }
-export type WaiverPlan = { upgrades: PlanUpgrade[]; streams: PlanStream[]; stashes: PlanStash[]; handcuffs: PlanHandcuff[] }
+type PlanHandcuff = { id: string; starter: string; risk?: boolean }
+type WaiverPlan = { upgrades: PlanUpgrade[]; streams: PlanStream[]; stashes: PlanStash[]; handcuffs: PlanHandcuff[] }
 
 /**
  * Who makes room for an add, past those already `taken`: a kicker or defense replaces yours, anyone else costs the next

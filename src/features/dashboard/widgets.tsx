@@ -63,7 +63,7 @@ import { InjuryTag } from '@/shared/ui/AvailabilityChip'
 
 /** A widget reads and writes the selection on its channel: a team, a player, or both. */
 export type Selection = { team?: number; player?: string }
-export type WidgetProps = { sel: Selection; select: (s: Selection) => void }
+type WidgetProps = { sel: Selection; select: (s: Selection) => void }
 
 export type WidgetKind =
   | 'matchup'

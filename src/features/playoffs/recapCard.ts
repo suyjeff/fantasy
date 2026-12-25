@@ -7,7 +7,7 @@ import { save } from '@/features/share/shareKit'
 import { MONO, SANS, crown, fit, loadImage, readPalette, rgb, toBlob } from '@/features/share/shareCards'
 import { fmt, odds } from '@/shared/ds'
 
-export type RecapInput = {
+type RecapInput = {
   league: string
   season: string
   round: string
@@ -22,7 +22,7 @@ export type RecapInput = {
 const W = 1080
 const PAD = 64
 
-export const renderRecap = async (r: RecapInput): Promise<HTMLCanvasElement> => {
+const renderRecap = async (r: RecapInput): Promise<HTMLCanvasElement> => {
   const p = readPalette()
   const rows = r.games.length
   const leftRows = r.champion == null ? Math.min(6, r.left.length) : 0

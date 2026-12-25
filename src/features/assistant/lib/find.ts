@@ -175,7 +175,7 @@ const teamIndex = (lg: AsgmLeague): TeamIdx[] =>
     return teams
   })
 
-export type Mention =
+type Mention =
   /** `shared`: the word fits several players (a surname like "Robinson"); the id is a guess the model may use, never an instant answer. */
   | { kind: 'player'; id: string; at: number; end: number; how: string; shared?: boolean }
   | { kind: 'team'; rid: number; at: number; end: number; how: string }
@@ -183,7 +183,7 @@ export type Mention =
 const seq = (toks: Tok[], i: number, words: string[]) => words.length > 0 && words.every((w, k) => toks[i + k]?.norm === w)
 
 /** Everything a question names, in order: teams (by name, manager or a distinctive word) and players (every rule above). */
-export const mentions = (lg: AsgmLeague, text: string): Mention[] => {
+const mentions = (lg: AsgmLeague, text: string): Mention[] => {
   const toks = tokens(text)
   const taken = new Array(toks.length).fill(false)
   const out: Mention[] = []

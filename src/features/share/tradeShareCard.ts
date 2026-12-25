@@ -980,7 +980,7 @@ const drawFooter = (e: Env) => {
   return top
 }
 
-export type DrawOptions = {
+type DrawOptions = {
   /** Backing pixels per card pixel: the preview draws at the size it is shown, times the screen's density. */
   scale?: number
   /** Filled with every word drawn and the room it had (for the tests). */

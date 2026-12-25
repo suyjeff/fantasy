@@ -29,7 +29,7 @@ import { bookKey, loadBook, loadUse, mergeConvos, removeConvos, restoreConvos, s
 type GmMessage = Extract<AsgmMessage, { role: 'gm' }>
 
 /** The steady half: opening, closing and publishing context. Never changes, so a button or a view using it never re-renders for the chat. */
-export type AsgmControl = {
+type AsgmControl = {
   /** Open the GM, optionally with a question (asked at once with `send`) and the context it is about. */
   open: (o?: AsgmOpen) => void
   close: () => void
@@ -100,7 +100,7 @@ export type AsgmState = {
   opener: React.MutableRefObject<HTMLElement | null>
 }
 
-export type AsgmPane = 'chat' | 'settings' | 'past'
+type AsgmPane = 'chat' | 'settings' | 'past'
 
 const ControlCtx = createContext<AsgmControl | null>(null)
 const StateCtx = createContext<AsgmState | null>(null)
@@ -114,7 +114,7 @@ export const useAsgm = () => {
 export const useAsgmMaybe = () => useContext(StateCtx)
 
 /** A context's identity, for telling one from another (two renders of the same view are the same context). */
-export const contextKey = (c: AsgmContext | undefined) => (c ? JSON.stringify([c.view, c.focus ?? null]) : '')
+const contextKey = (c: AsgmContext | undefined) => (c ? JSON.stringify([c.view, c.focus ?? null]) : '')
 
 /**
  * Tell the GM where the reader is: call it in a view with what the view shows (null for nothing). The latest view

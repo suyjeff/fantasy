@@ -36,7 +36,7 @@ export const playerCV = (values: Record<string, PlayerValue>, players: PlayerMap
   }
 }
 
-export type Lean = 'ceiling' | 'floor'
+type Lean = 'ceiling' | 'floor'
 
 /** Under 45% to win, play for ceiling; over 55%, for floor. Between, the projection decides. */
 export const leanOf = (p: number): Lean | null => (p < 0.45 ? 'ceiling' : p > 0.55 ? 'floor' : null)

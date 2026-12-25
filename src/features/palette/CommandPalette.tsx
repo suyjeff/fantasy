@@ -109,7 +109,7 @@ const TAB_WORDS: Record<string, string> = { 'playoffs/race': 'playoff odds', 'te
 const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
 
 /** How well `q` matches `text`: 0 for no match, higher is better. */
-export const matchScore = (q: string, text: string) => {
+const matchScore = (q: string, text: string) => {
   if (!q) return 1
   const t = norm(text)
   const words = t.split(/[^a-z0-9]+/).filter(Boolean)

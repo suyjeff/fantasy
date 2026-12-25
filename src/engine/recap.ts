@@ -64,7 +64,7 @@ export type RecapGame = {
   pWinner: number | null
 }
 
-export type Call = {
+type Call = {
   rosterId: number
   /** The player who started. */
   started: string
@@ -78,7 +78,7 @@ export type Call = {
   decisive?: boolean
 }
 
-export type Star = { pos: string; id: string; pts: number; owner: number; started: boolean }
+type Star = { pos: string; id: string; pts: number; owner: number; started: boolean }
 
 export type Odds = { before: SimTeam; after: SimTeam }
 
@@ -114,7 +114,7 @@ export type Recap = {
 }
 
 
-export type RecapInput = {
+type RecapInput = {
   week: number
   /** Regular-season weeks played before it. */
   priorWeeks: number[]
@@ -165,7 +165,7 @@ export const lineupCalls = (tw: TeamWeek, slots: Slot[], players: PlayerMap, pro
 }
 
 /** The composite's weights as it applied them: the parts it weighed, summing to one; the rest at zero. */
-export const normalWeights = (w: PowerWeights, active: (keyof PowerWeights)[]): Record<keyof PowerWeights, number> => {
+const normalWeights = (w: PowerWeights, active: (keyof PowerWeights)[]): Record<keyof PowerWeights, number> => {
   const keys = Object.keys(w) as (keyof PowerWeights)[]
   const sum = active.reduce((a, k) => a + w[k], 0) || 1
   return Object.fromEntries(keys.map((k) => [k, active.includes(k) ? w[k] / sum : 0])) as Record<keyof PowerWeights, number>
@@ -424,7 +424,7 @@ export const sortPasses = (from: number[], to: number[]): { order: number[]; swa
  * (src/engine/gameTime: a stuck status, not a game). A game still 'pre_game' is never taken as played, whatever its
  * date: that is how a postponed game sits under its old one.
  */
-export const weekFinal = (games: ScheduleGame[] | undefined, week: number, now = Date.now()) => {
+const weekFinal = (games: ScheduleGame[] | undefined, week: number, now = Date.now()) => {
   const gs = weekGames(games, week)
   return gs.length > 0 && gs.every((g) => g.status === 'complete' || ((g.status === 'in_game' || g.status === 'in_progress') && longPastByCalendar(g.date, now)))
 }

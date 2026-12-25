@@ -186,7 +186,7 @@ export const lineKept = (x: RawLine | null | undefined): x is RawLine & { subjec
   !!x && x.sport === 'nfl' && x.subject_type === 'player' && !!x.subject_id && !!x.wager_type && (!x.game_status || x.game_status === 'pre_game')
 
 /** The ~3MB prop board cut to the props the app prices and the fields it reads from them. */
-export const trimLines = (raw: unknown): RawLine[] => {
+const trimLines = (raw: unknown): RawLine[] => {
   const out: RawLine[] = []
   for (const x of (Array.isArray(raw) ? raw : []) as (RawLine | null)[]) {
     if (!lineKept(x)) continue

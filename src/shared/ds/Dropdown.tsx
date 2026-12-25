@@ -6,7 +6,7 @@ import { CTL_H, type ControlSize } from './control'
 import { cx } from './cx'
 import { useIsoLayoutEffect } from './hooks'
 
-export type DropdownOption = { value: string; label: ReactNode; sub?: ReactNode; disabled?: boolean; /** A heading shown above the first option of each group. */ group?: string; /** Plain text for type-ahead when the label is not a string. */ text?: string; /** A shorter face for the closed button. */ face?: ReactNode }
+type DropdownOption = { value: string; label: ReactNode; sub?: ReactNode; disabled?: boolean; /** A heading shown above the first option of each group. */ group?: string; /** Plain text for type-ahead when the label is not a string. */ text?: string; /** A shorter face for the closed button. */ face?: ReactNode }
 
 /**
  * A listbox in the app's own skin: square, hairline, mono caret, a check on

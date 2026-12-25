@@ -138,7 +138,7 @@ export type SlateMatchup = {
   pA: number | null
 }
 
-export type SlateManager = {
+type SlateManager = {
   rosterId: number
   opponent: number | null
   win: number | null
@@ -158,7 +158,7 @@ export type Slate = {
   teamState: Record<string, 'final' | 'live' | 'pre'>
 }
 
-export type SlateInput = {
+type SlateInput = {
   week: number
   games: ScheduleGame[]
   players: PlayerMap

@@ -17,9 +17,9 @@ const nameOf = (analysis: ReturnType<typeof useFantasy>['analysis'], t: number |
 
 // ---------- Key players ----------
 
-export type KeyPlayer = { id: string; pos: string; pts: number; kind: 'proj' | 'live' | 'final' }
+type KeyPlayer = { id: string; pos: string; pts: number; kind: 'proj' | 'live' | 'final' }
 
-export type KeyOf = (team: number | null, week: number | null, n: number) => KeyPlayer[]
+type KeyOf = (team: number | null, week: number | null, n: number) => KeyPlayer[]
 
 /**
  * A team's players who decide its week, most first: on this week's slate, the starters whose games swing the result
@@ -75,10 +75,10 @@ export const KeyPlayers = ({ players, right, className }: { players: KeyPlayer[]
 
 // ---------- Your road ----------
 
-export type Leg = { round: number; name: string; weeks: number[]; reach: number; opp: number | null; share: number | null; mine: boolean }
+type Leg = { round: number; name: string; weeks: number[]; reach: number; opp: number | null; share: number | null; mine: boolean }
 
 /** The rounds still ahead of you: the odds you get there, and whom you would likely meet. */
-export const roadOf = (p: Playoffs, me: number): Leg[] => {
+const roadOf = (p: Playoffs, me: number): Leg[] => {
   const w = p.winners
   const o = p.odds
   if (!w || !o) return []

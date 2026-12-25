@@ -6,7 +6,7 @@ import { cx } from '@/shared/ds'
 
 /** Win-odds points, signed: "+12". */
 export const pts = (x: number, signed = false) => `${signed && x > 0 ? '+' : x < 0 ? '−' : ''}${Math.abs(x * 100).toFixed(0)}`
-export const DAY = new Intl.DateTimeFormat('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' })
+const DAY = new Intl.DateTimeFormat('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' })
 export const dayOf = (date: string | null) => (date ? DAY.format(new Date(`${date}T12:00:00Z`)) : 'TBD')
 
 /** A player's game as a band: 10th to 90th percentile, his projection as a tick, and what he scored once it is final. */

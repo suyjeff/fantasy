@@ -7,7 +7,7 @@
 export type Route<S extends string> = { section: S; sub: string | null; page: string | null }
 
 /** Where an old link now lands: a whole path (`matchups` → `slate/matchups`), or null when it has not moved. */
-export type RouteAlias = (parts: string[]) => string | null
+type RouteAlias = (parts: string[]) => string | null
 
 const parse = <S extends string>(hash: string, sections: readonly S[], fallback: S, alias: RouteAlias): Route<S> & { moved: string | null } => {
   const raw = hash.replace(/^#\/?/, '')

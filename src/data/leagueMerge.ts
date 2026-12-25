@@ -36,7 +36,7 @@ export const deriveLeague = (derived: LeagueData, basis: LeagueData) => {
 }
 
 /** Structural equality of JSON-shaped data (what the loader builds: objects, arrays, numbers, strings, null). */
-export const same = (a: unknown, b: unknown): boolean => {
+const same = (a: unknown, b: unknown): boolean => {
   if (a === b) return true
   if (typeof a !== 'object' || typeof b !== 'object' || a === null || b === null) return typeof a === 'number' && typeof b === 'number' && Number.isNaN(a) && Number.isNaN(b)
   if (Array.isArray(a)) {
@@ -68,7 +68,7 @@ const IGNORED = new Set<keyof LeagueData>(['loadId'])
 /** Whether two copies of a week's matchups differ only in points. */
 export const pointsOnly = (a: SleeperMatchup[] | undefined, b: SleeperMatchup[] | undefined) => same(withoutPoints(a), withoutPoints(b))
 
-export type Merged = { data: LeagueData; kind: 'none' | 'patch' | 'rebuild'; /** The fields that moved, for a test or a log. */ fields: string[] }
+type Merged = { data: LeagueData; kind: 'none' | 'patch' | 'rebuild'; /** The fields that moved, for a test or a log. */ fields: string[] }
 
 /**
  * `fresh` (the league loaded again) laid over `drawn` (the one on screen). Every part equal to the drawn one keeps the

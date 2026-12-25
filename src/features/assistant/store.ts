@@ -195,7 +195,7 @@ export const loadBook = (league: string): AsgmBook => {
 }
 
 /** What a save needs to know beyond the list: what this tab deleted, what it put back since, and what not to trim. */
-export type AsgmSaveOpts = { deleted?: Iterable<string>; revived?: Iterable<string>; keep?: Iterable<string> }
+type AsgmSaveOpts = { deleted?: Iterable<string>; revived?: Iterable<string>; keep?: Iterable<string> }
 
 /**
  * Keeps a league's conversations: merged with what is stored (another tab's newer copies win, a conversation deleted in

@@ -10,7 +10,7 @@ import { MAX_TRADE_CHARS } from '../../../workers/grades/src/tradeLink'
  * `reveal=` alone, or `reveal=1`, means the latest week. A week number means that week; week 1 is written `01`.
  * The address itself is written in one place, workers/grades/src/links.ts, which the worker redirects to.
  */
-export type DeepLink = {
+type DeepLink = {
   league: string | null
   season: string | null
   week: number | 'latest' | null
@@ -65,7 +65,7 @@ const clearParams = () => {
 }
 
 /** What the visitor is told when the link cannot be followed all the way. */
-export type DeepNote = { text: string }
+type DeepNote = { text: string }
 
 const NOT_IN_TRADE = 'That trade is from a league this account is not in, so it can’t open here. Use “Switch user” (or “Switch league or team” for ESPN) in Settings to open it as a member.'
 const NOT_IN_LEAGUE = 'That link is for a league this account is not in, so this is your own league instead.'

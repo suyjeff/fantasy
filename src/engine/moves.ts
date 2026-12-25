@@ -11,7 +11,7 @@ import type { LeagueData } from '@/data/useLeagueData'
  * and lock at kickoff), then cover for starters who may sit, holes the next bye week opens, the best adds, and role
  * changes or fresh news on starters that are easy to miss. Every move carries the number it is ranked by.
  */
-export type MoveKind = 'start' | 'fill' | 'cover' | 'bye' | 'add' | 'role' | 'news'
+type MoveKind = 'start' | 'fill' | 'cover' | 'bye' | 'add' | 'role' | 'news'
 
 export type Move = {
   kind: MoveKind

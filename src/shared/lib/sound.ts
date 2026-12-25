@@ -15,7 +15,7 @@ import { INTENT_MS, OUTCOME_MS } from './haptics'
 // The library loads on the first input once sound is on (and as Settings opens, so the click that turns it on can
 // start audio inside the gesture), never with the page.
 
-export type Cue = Exclude<SoundName, 'type' | 'loading' | 'attention'>
+type Cue = Exclude<SoundName, 'type' | 'loading' | 'attention'>
 export type SoundSpec = { cue: Cue } & Pick<PlayOptions, 'emphasis' | 'direction' | 'duration' | 'theme' | 'volume'>
 
 type Cuelume = typeof import('cuelume')

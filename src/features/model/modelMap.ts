@@ -45,7 +45,7 @@ export const NODES = [
 ] as const satisfies readonly { id: string; col: number; label: string; tab?: Sub; note: string }[]
 
 export type NodeId = (typeof NODES)[number]['id']
-export type Edge = readonly [from: NodeId, to: NodeId]
+type Edge = readonly [from: NodeId, to: NodeId]
 
 /** What each part reads. */
 const READS: Partial<Record<NodeId, readonly NodeId[]>> = {

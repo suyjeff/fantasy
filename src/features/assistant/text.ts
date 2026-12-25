@@ -6,10 +6,10 @@ import { unlabel } from './lib/scaffold'
 import { escapeRe } from '@/shared/lib/names'
 
 /** A run of an answer: plain words, a bold run, or a name to link. */
-export type Span = { t: 'text'; s: string } | { t: 'bold'; s: string } | { t: 'player'; id: string; s: string } | { t: 'team'; id: number; s: string }
+type Span = { t: 'text'; s: string } | { t: 'bold'; s: string } | { t: 'player'; id: string; s: string } | { t: 'team'; id: number; s: string }
 
 /** A block of an answer: a paragraph, a bulleted list, or a lead-in line ("Risk: …") whose label is set apart. */
-export type Block = { t: 'p'; text: string; label?: string } | { t: 'ul'; items: string[] }
+type Block = { t: 'p'; text: string; label?: string } | { t: 'ul'; items: string[] }
 
 /** Words that open a line as a label in the GM's voice. Set in mono caps, like the app's labels. */
 const LABEL = /^(Risk|Why|Watch|Note|Caveat|Bottom line|Next|Floor|Ceiling|Odds|Verdict)\s*:\s+/i

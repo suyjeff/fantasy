@@ -47,7 +47,7 @@ export const PlayoffStat = ({ rosterId, inset }: { rosterId: number; inset?: 'sh
   )
 }
 
-export type GameStakes = { kind: 'title' | 'bye' | 'place' | 'last'; label: string; value: string; sub: string; /** The title odds riding on the game, for sorting. */ gap: number }
+type GameStakes = { kind: 'title' | 'bye' | 'place' | 'last'; label: string; value: string; sub: string; /** The title odds riding on the game, for sorting. */ gap: number }
 
 /**
  * What a team's game this week is for, once the bracket is set: alive, the title odds a win carries (a loss ends it);

@@ -15,12 +15,12 @@ import { round, round2 } from '@/shared/lib/num'
 export { parseTrade, tradeText }
 
 export type ShareBlockKey = 'lineup' | 'weeks' | 'odds' | 'need' | 'value' | 'faab' | 'momentum'
-export const BLOCK_KEYS: ShareBlockKey[] = ['lineup', 'weeks', 'odds', 'need', 'value', 'faab', 'momentum']
+const BLOCK_KEYS: ShareBlockKey[] = ['lineup', 'weeks', 'odds', 'need', 'value', 'faab', 'momentum']
 
 /** Who the card is for: one partner, pitched to, or the whole league. */
 export type Audience = { kind: 'pitch'; to: number } | { kind: 'league' }
 
-export type ShareForm = { kind: 'buy-low' | 'sell-high'; name: string; text: string }
+type ShareForm = { kind: 'buy-low' | 'sell-high'; name: string; text: string }
 
 /** What is known about a deal for one recipient. In the league view only `read` and `deal` matter. */
 export type ShareFacts = {
@@ -55,7 +55,7 @@ export type BlockState = {
   stats: CardStat[]
 }
 
-export const BLOCK_LABEL: Record<ShareBlockKey, string> = {
+const BLOCK_LABEL: Record<ShareBlockKey, string> = {
   lineup: 'Lineup gain',
   weeks: 'Week-by-week strip',
   odds: 'Playoff odds',
@@ -73,7 +73,7 @@ const ODDS_EDGE = 0.005
 const sideOf = (read: DealRead, rid: number) => read.sides.find((s) => s.rosterId === rid) ?? null
 
 /** Buy-low players the recipient takes in and sell-high ones they send: timing on their side. */
-export const favourableForm = (facts: ShareFacts, rid: number) => {
+const favourableForm = (facts: ShareFacts, rid: number) => {
   const side = sideOf(facts.read, rid)
   if (!side) return [] as { id: string; form: ShareForm }[]
   return [
@@ -160,7 +160,7 @@ export const shareBlocks = (audience: Audience, facts: ShareFacts, names: (rid: 
 
 // ---- The card ----
 
-export type CardPlayer = {
+type CardPlayer = {
   id: string
   name: string
   pos: string

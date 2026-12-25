@@ -14,7 +14,7 @@ const FLEX_SLOTS: Record<string, string[]> = {
 const NON_STARTING = new Set(['BN', 'IR', 'TAXI'])
 
 /** Positions a roster slot accepts, or null for bench/IR/taxi. */
-export const slotEligibility = (slot: string): string[] | null => {
+const slotEligibility = (slot: string): string[] | null => {
   if (NON_STARTING.has(slot)) return null
   if (FLEX_SLOTS[slot]) return FLEX_SLOTS[slot]
   return [slot]
@@ -113,7 +113,7 @@ const hungarian = (cost: number[][]): number[] => {
   return ans
 }
 
-export type Lineup = { total: number; assignments: (LineupPlayer | null)[] }
+type Lineup = { total: number; assignments: (LineupPlayer | null)[] }
 
 /**
  * Exact maximum-points lineup by assignment (Kuhn-Munkres). Correct for any

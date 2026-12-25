@@ -16,7 +16,7 @@ import { dynamic, fallback, retryOnce } from '@/shared/shell/lazyLoad'
 // (the actions, steady while a trade is edited, so a page that only opens trades does not re-render on every tap in
 // one) and useOpenTrades (the trades themselves).
 
-export type TradeDockApi = {
+type TradeDockApi = {
   /** 'open': a trade is showing; 'min': trades are open, all minimized; 'closed': none. */
   mode: 'open' | 'min' | 'closed'
   /** How many trades are open (at most MAX_TRADES). */
@@ -44,7 +44,7 @@ export const useTradeDock = () => useContext(DockCtx)
 /** The trades open in the dock, in the order they were started. Changes with every edit to any of them. */
 export const useOpenTrades = () => useContext(TradesCtx)
 
-export type Set = (fn: (d: DockState) => DockState) => void
+type Set = (fn: (d: DockState) => DockState) => void
 
 export const TradeDockProvider = ({ children }: { children: ReactNode }) => {
   const { data, analysis } = useFantasy('data', 'analysis')

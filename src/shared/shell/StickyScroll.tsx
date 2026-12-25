@@ -3,7 +3,7 @@ import { STICK_MIN, columnEnters, stickCut, stickMax } from '@/shared/lib/sticky
 import { FadeStrip } from '@/shared/ds'
 
 /** A data column coming into view in a sticky table: its `data-col` key, its place among the data columns, its head. */
-export type ColumnEnter = { key: string; index: number; el: HTMLElement; scroller: HTMLElement }
+type ColumnEnter = { key: string; index: number; el: HTMLElement; scroller: HTMLElement }
 type ColumnListener = (e: ColumnEnter) => void
 
 const listeners = new Set<ColumnListener>()

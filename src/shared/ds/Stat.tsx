@@ -14,12 +14,12 @@ export const rankFlag = (rank: number, of: number): StatFlag => ({
 export const isStatPlaceholder = (v: ReactNode) => v == null || v === false || (typeof v === 'string' && /^#?[\s–—\-…]*$/.test(v))
 
 /** A change against a named reference, the two always together: "+3.2 vs avg". The reference's own value goes in `title`. */
-export type StatVs = { d: number; ref: ReactNode; digits?: number; suffix?: string; /** The reference's own value, for whoever wants it. */ title?: string }
+type StatVs = { d: number; ref: ReactNode; digits?: number; suffix?: string; /** The reference's own value, for whoever wants it. */ title?: string }
 /** A state worth a glance, as a small tinted badge: "6th of 12", "1 swap". An icon may lead it (luck's clover). */
-export type StatFlag = { text: ReactNode; tone: Tone | 'muted'; title?: string; icon?: ReactNode }
+type StatFlag = { text: ReactNode; tone: Tone | 'muted'; title?: string; icon?: ReactNode }
 
 /** The signed number takes the direction's colour, its reference stays muted beside it. */
-export const Vs = ({ d, digits = 1, suffix, children, title }: { d: number; digits?: number; suffix?: string; children: ReactNode; title?: string }) => {
+const Vs = ({ d, digits = 1, suffix, children, title }: { d: number; digits?: number; suffix?: string; children: ReactNode; title?: string }) => {
   const zero = Math.abs(d) < 0.5 * 10 ** -digits
   return (
     // The number holds to the first word of its reference (a no-break space); the rest may wrap in a narrow tile.
@@ -35,7 +35,7 @@ export const Vs = ({ d, digits = 1, suffix, children, title }: { d: number; digi
 }
 
 /** A stat tile's badge: a hairline chip in the tone's colour. A muted flag carries no signal, so it is plain words. */
-export const StatBadge = ({ flag }: { flag: StatFlag }) =>
+const StatBadge = ({ flag }: { flag: StatFlag }) =>
   flag.tone === 'muted' ? (
     <span title={flag.title} className={cx('inline-flex min-w-0 items-center gap-1 text-ff-muted', flag.title && 'cursor-help')}>
       {flag.icon}

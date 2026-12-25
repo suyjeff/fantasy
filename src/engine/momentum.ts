@@ -11,7 +11,7 @@ import type { PlayerMap } from '@/data/types'
 import type { WeekPoints } from './war'
 import { round, round2 } from '@/shared/lib/num'
 
-export type FormKind = 'buy-low' | 'sell-high'
+type FormKind = 'buy-low' | 'sell-high'
 
 export type PlayerForm = {
   kind: FormKind
@@ -185,7 +185,7 @@ export const playerForms = (input: {
 
 // ---------- Team urgency ----------
 
-export type TeamMood = {
+type TeamMood = {
   streak: number
   /**
    * How much the manager wants to make a move: up to 1 for a long losing run on the playoff line, down to
@@ -196,7 +196,7 @@ export type TeamMood = {
 }
 
 /** Playoff odds that count as on the bubble: the season still turns on the next few weeks. */
-export const BUBBLE = { low: 0.15, high: 0.85 }
+const BUBBLE = { low: 0.15, high: 0.85 }
 
 /**
  * A manager's appetite for a deal from the run they are on. Losing two straight starts it, four or more

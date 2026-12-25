@@ -27,7 +27,7 @@ export type CompleteReq = {
   turn?: string
   step?: number
 }
-export type CompleteRes = { text: string; toolCalls: ToolCall[]; provider: string; model: string; remaining?: number }
+type CompleteRes = { text: string; toolCalls: ToolCall[]; provider: string; model: string; remaining?: number }
 
 export class AsgmError extends Error {
   code: AsgmErrorCode
@@ -120,7 +120,7 @@ const dataOf = (block: string) =>
     .join('\n')
 
 /** Server-sent events from a fetch body, one data payload at a time. */
-export async function* sse(res: Response, signal: AbortSignal): AsyncGenerator<string> {
+async function* sse(res: Response, signal: AbortSignal): AsyncGenerator<string> {
   const reader = res.body!.getReader()
   const dec = new TextDecoder()
   let buf = ''
@@ -175,7 +175,7 @@ export const toOpenAiMessages = (system: string | null, messages: Msg[]) => [
   ),
 ]
 
-export const toOpenAiTools = (tools: ToolSpec[]) => tools.map((t) => ({ type: 'function', function: { name: t.name, description: t.description, parameters: t.params } }))
+const toOpenAiTools = (tools: ToolSpec[]) => tools.map((t) => ({ type: 'function', function: { name: t.name, description: t.description, parameters: t.params } }))
 
 const openAiCompat = async (p: 'groq' | 'openai' | 'openrouter', key: StoredKey, req: CompleteReq): Promise<CompleteRes> => {
   const cfg = PROVIDERS[p]
@@ -359,7 +359,7 @@ const gemini = async (key: StoredKey, req: CompleteReq): Promise<CompleteRes> =>
 // House: our worker relays to a free-tier model. Not streamed (the worker answers in one piece), so the text is
 // handed on in small pieces at once.
 
-export const houseUrl = () => sharedUrl()
+const houseUrl = () => sharedUrl()
 
 const house = async (req: CompleteReq): Promise<CompleteRes> => {
   const base = houseUrl()
@@ -421,7 +421,7 @@ const modelsCache = new Map<string, string[]>()
 const firstModel = async (key: StoredKey) => (await listModels(key))[0] ?? null
 
 /** The provider's models that can take tools, newest or best first where the provider says. Throws AsgmError. */
-export const fetchModels = async (k: StoredKey, signal: AbortSignal = new AbortController().signal): Promise<string[]> => {
+const fetchModels = async (k: StoredKey, signal: AbortSignal = new AbortController().signal): Promise<string[]> => {
   const p = k.provider
   if (p === 'anthropic') {
     const res = await call(p, `${PROVIDERS.anthropic.base}/models?limit=100`, { headers: ANTHROPIC_HEADERS(k.key) }, signal)

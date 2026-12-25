@@ -39,7 +39,7 @@ const sleep = (ms: number, signal: AbortSignal) =>
   })
 
 /** Who the mock talks about: the asking team's best starters and bench, a partner, the best free agents. */
-export const mockCast = (lg: AsgmLeague) => {
+const mockCast = (lg: AsgmLeague) => {
   const { data, analysis } = lg
   const myId = lg.myRosterId ?? analysis.teams[0]?.rosterId ?? 1
   const mine = analysis.teamById[myId]?.players ?? []
@@ -232,7 +232,7 @@ export const runMock = async (lg: AsgmLeague, text: string, onEvent: (e: AsgmEve
 }
 
 /** The mock's start-or-sit read: two or three sentences on the options, best first by the model's week. */
-export const startSitTake = (lg: AsgmLeague, week: number, options: string[][]) => {
+const startSitTake = (lg: AsgmLeague, week: number, options: string[][]) => {
   const h = lg.data.horizon.find((x) => x.week === week)?.pts
   const pts = (id: string) => h?.[id] ?? lg.data.projections?.[id] ?? 0
   const score = (o: string[]) => o.reduce((s, id) => s + pts(id), 0)

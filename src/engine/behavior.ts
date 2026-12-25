@@ -38,9 +38,9 @@ export type TeamBehavior = {
  * Idle: under `idleShare` of the median adds, and nothing at all for `weeks`, or `spacing` times the league's usual gap
  * between one manager's adds when that is longer.
  */
-export const DORMANT = { share: 0.15, moves: 2, weeks: 5, idleShare: 0.5, spacing: 3 }
+const DORMANT = { share: 0.15, moves: 2, weeks: 5, idleShare: 0.5, spacing: 3 }
 
-export type TradeRecord = {
+type TradeRecord = {
   season: string
   week: number
   sides: { rosterId: number; got: string[] }[]
@@ -174,7 +174,7 @@ export const leagueBehavior = (input: {
 export type Band = 'no chance' | 'unrealistic' | 'long shot' | 'possible' | 'likely' | 'very likely'
 /** A band's colour: the app's tone tokens, and `mid` (--ff-mid, src/shared/lib/themes) for the coin flips between amber and green. */
 export type OddsTone = 'pos' | 'mid' | 'warn' | 'neg'
-export type OddsLabel = { band: Band; label: string; tone: OddsTone; strong: boolean }
+type OddsLabel = { band: Band; label: string; tone: OddsTone; strong: boolean }
 
 /** The bands, lowest first: each from `min` (index, 0–100) up to the next one's. `strong` sets the ends in a heavier weight. */
 export const ODDS_SCALE: readonly (OddsLabel & { min: number })[] = [
@@ -264,7 +264,7 @@ export const ACCEPT = {
 export const ACCEPT_VERSION = 2
 
 /** Version 1's terms for who the manager is (engagement ±0.4, +0.25 per trade to 3), to take them back out of a v1 grade. */
-export const ACCEPT_V1_MANAGER = { engagement: 0.8, per: 0.25, max: 3 }
+const ACCEPT_V1_MANAGER = { engagement: 0.8, per: 0.25, max: 3 }
 
 /**
  * What the read adds for who a manager is (activity, trade history, checked out), as of now, on this version and on

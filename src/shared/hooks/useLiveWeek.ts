@@ -10,13 +10,13 @@ import { readJson, writeStored } from '@/shared/lib/storage'
 // time goes out however many ask.
 
 /** The live reads of a week, each with when it was fetched. */
-export type LiveWeek = {
+type LiveWeek = {
   matchups: { matchups: SleeperMatchup[]; at: number } | null
   games: { games: ScheduleGame[]; at: number } | null
   actuals: { data: WeekActuals; at: number } | null
 }
 
-export type LiveWeekArgs = {
+type LiveWeekArgs = {
   leagueId: string
   season: string
   week: number

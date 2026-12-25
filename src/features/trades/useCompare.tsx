@@ -9,7 +9,7 @@ import { feedback } from '@/shared/lib/feedback'
 
 // The comparison set (lib/compare) for the whole app, kept per league in localStorage as deals.
 
-export type CompareApi = {
+type CompareApi = {
   items: CompareSet
   full: boolean
   /** Add a deal; the item it went in as (or already was), or null when it could not go in. */

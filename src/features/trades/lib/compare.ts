@@ -18,7 +18,7 @@ export type CompareItem = {
 
 export type CompareSet = CompareItem[]
 
-export const SLOT_LETTERS = ['A', 'B', 'C', 'D'] as const
+const SLOT_LETTERS = ['A', 'B', 'C', 'D'] as const
 export const slotLetter = (slot: number) => SLOT_LETTERS[slot] ?? '?'
 
 /** The storage key, per league: another league's comparison means nothing here. */
@@ -151,7 +151,7 @@ export const bestOdds = (values: Values): number[] => {
   return top == null || band(top) === 'no chance' || band(top) === 'unrealistic' ? [] : unlessAll(idx, values)
 }
 
-export type VerdictCol = {
+type VerdictCol = {
   /** "Trade A". */
   label: string
   /** Points per week for your lineup (with the FAAB, when FAAB moves); null while unpriced. */

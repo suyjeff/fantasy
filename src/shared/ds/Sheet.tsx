@@ -239,7 +239,7 @@ export const SheetSection = ({ title, children, aside, flush }: { title: string;
  */
 /** `dismiss` takes the sheet away at once, with no exit: for an action that puts another panel in its place (the trade
  *  builder), so the two never overlap and focus goes back to the sheet's opener before the new panel takes it. */
-export type SheetNav = { close: () => void; dismiss?: () => void; back?: () => void; backLabel?: string; phone: boolean; step?: 'open' | 'push' | 'back' }
+type SheetNav = { close: () => void; dismiss?: () => void; back?: () => void; backLabel?: string; phone: boolean; step?: 'open' | 'push' | 'back' }
 export const SheetNavContext = createContext<SheetNav>({ close: () => {}, phone: false })
 export const useSheet = () => useContext(SheetNavContext)
 

@@ -71,7 +71,7 @@ export type SeasonGames = {
 }
 
 /** The window a games-played count covers, for saying it in words. */
-export type RecentSpan = 'season' | 'since-last' | 'last-season'
+type RecentSpan = 'season' | 'since-last' | 'last-season'
 
 export type Availability = {
   /** Long-run probability of suiting up for a given team game. */
@@ -158,7 +158,7 @@ export const availabilityRates = (
  * now. Most missed games follow an injury already on the report, so the next
  * game is close to certain and the risk climbs toward the long-run rate.
  */
-export const HEALTHY_DECAY = 0.75
+const HEALTHY_DECAY = 0.75
 export const playProbability = (rate: number, weeksAhead: number, decay = HEALTHY_DECAY) =>
   rate + (1 - rate) * Math.pow(decay, weeksAhead)
 
@@ -215,7 +215,7 @@ export type Usage = {
  * projection moves by about the same (0.35 and 0.24), so this explains a role
  * change rather than adjusting for it.
  */
-export const ROLE_CARRYOVER = { RB: 0.34, WR: 0.29, TE: 0.29 } as Record<string, number>
+const ROLE_CARRYOVER = { RB: 0.34, WR: 0.29, TE: 0.29 } as Record<string, number>
 /** A swing worth a note: at least this many carries plus targets, and a third of his usual. */
 export const ROLE_SWING = 6
 
@@ -283,7 +283,7 @@ export type PlayerContext = {
   notes: ContextNote[]
 }
 
-export type AdjustInput = {
+type AdjustInput = {
   horizon: Horizon
   players: PlayerMap
   availability: Record<string, Availability>

@@ -6,7 +6,7 @@ import { nameOf, teamName, type AsgmLeague } from './league'
 import { allowsText, availability, gameOf, nflMatchup, r1, type MatchDir } from './resolve'
 import { pct, listAnd } from '@/shared/lib/format'
 
-export type Sign = '+' | '−' | '·'
+type Sign = '+' | '−' | '·'
 export type Reason = { sign: Sign; text: string }
 
 /**

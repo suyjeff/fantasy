@@ -11,7 +11,7 @@ import { cx, fmt, reducedMotion, recordText, delay as d } from '@/shared/ds'
 // The two acts of the power-rank reveal (PowerReveal.tsx runs them in order). Every motion is a transform, an opacity
 // or a stroke being drawn; the CSS lives in fantasy.css (.ff-rv-*).
 
-export type Box = { w: number; h: number }
+type Box = { w: number; h: number }
 
 /** Ticks from 0 up to `count`, one every `ms`, starting after `delay`. Cleaned up with the act. */
 const useTicks = (count: number, ms: number, delay = 0) => {
@@ -99,7 +99,7 @@ export const useBox = <T extends HTMLElement>() => {
  * Content fitted to a box: laid out at full size and, when that is taller or wider than the box, scaled down, so
  * nothing is ever cut off on a small phone, a big league or a phone on its side.
  */
-export const Fit = ({ box, children, center }: { box: Box; children: ReactNode; center?: boolean }) => {
+const Fit = ({ box, children, center }: { box: Box; children: ReactNode; center?: boolean }) => {
   const inner = useRef<HTMLDivElement>(null)
   const [fit, setFit] = useState({ s: 1, x: 0, y: 0 })
   useLayoutEffect(() => {

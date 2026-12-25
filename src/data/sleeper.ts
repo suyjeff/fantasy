@@ -637,7 +637,7 @@ export const getLines = <R>(transform: (raw: unknown) => R, scope?: Scope) =>
  * redraft and weekly offensive pages and cached for twelve hours. Nothing here
  * calls FantasyPros itself, so there is no scraping and nothing to get blocked.
  */
-export const CONSENSUS_URL = 'https://raw.githubusercontent.com/dynastyprocess/data/master/files/db_fpecr_latest.csv'
+const CONSENSUS_URL = 'https://raw.githubusercontent.com/dynastyprocess/data/master/files/db_fpecr_latest.csv'
 export const getConsensusCsv = <R>(transform: (csv: string) => R, scope?: Scope) =>
   cachedGet<string, R>('', 12 * HOUR, { base: CONSENSUS_URL, key: 'consensus:fpecr', text: true, transform, scope })
 

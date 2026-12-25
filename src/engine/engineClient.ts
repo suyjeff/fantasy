@@ -52,7 +52,7 @@ export type EngineOut =
   | { type: 'alive' }
 
 /** A build asked for: `done` resolves to it, or to null once cancelled. */
-export type EngineJob = { done: Promise<Built | null>; cancel: () => void }
+type EngineJob = { done: Promise<Built | null>; cancel: () => void }
 
 type Job = {
   id: number

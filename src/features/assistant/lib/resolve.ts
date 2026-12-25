@@ -28,7 +28,7 @@ export const memo = <T>(lg: AsgmLeague, key: string, build: () => T): T => {
 const SKILL = new Set(['QB', 'RB', 'WR', 'TE', 'K', 'DEF'])
 const POS_WORD: Record<string, string> = { qb: 'QB', rb: 'RB', wr: 'WR', te: 'TE', k: 'K', pk: 'K', kicker: 'K', def: 'DEF', dst: 'DEF', 'd/st': 'DEF', defense: 'DEF' }
 
-export type Resolved<T> = { ok: true; value: T } | { ok: false; error: string }
+type Resolved<T> = { ok: true; value: T } | { ok: false; error: string }
 
 /** The current week the app plans for: the first week of the horizon, else the NFL week. */
 export const currentWeek = (lg: AsgmLeague) => lg.data.horizon[0]?.week ?? lg.data.projectionWeek ?? lg.data.futureWeeks[0] ?? lg.data.state.week
@@ -63,7 +63,7 @@ export const allowedFor = (lg: AsgmLeague, pos: string): Record<string, Allowed>
 export const totalsFor = (lg: AsgmLeague, week: number): Record<string, TeamTotal> =>
   memo(lg, `totals:${week}`, () => impliedTotals({ week, schedule: lg.data.schedule, statLines: null, market: lg.data.market, players: lg.data.players }))
 
-export type Game = { opp: string | null; home: boolean | null; bye: boolean }
+type Game = { opp: string | null; home: boolean | null; bye: boolean }
 export const gameOf = (lg: AsgmLeague, team: string | null | undefined, week: number): Game => {
   const s = lg.data.schedule
   if (!team || !s) return { opp: null, home: null, bye: false }
@@ -82,7 +82,7 @@ export type MatchDir = 'favorable' | 'neutral' | 'unfavorable'
 export type NflMatchup = { opp: string; home: boolean | null; pos: string; rank: number; n: number; pct: number; dir: MatchDir }
 
 /** Top quarter of points allowed is favorable, bottom quarter unfavorable: the one rule every tool and check uses. */
-export const dirOfRank = (rank: number, n: number): MatchDir => (rank <= n / 4 ? 'favorable' : rank > (n * 3) / 4 ? 'unfavorable' : 'neutral')
+const dirOfRank = (rank: number, n: number): MatchDir => (rank <= n / 4 ? 'favorable' : rank > (n * 3) / 4 ? 'unfavorable' : 'neutral')
 
 /** +28% / −12%: points allowed against the average defense. */
 export const pctText = (pct: number) => `${signed(pct, 0)}%`

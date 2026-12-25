@@ -24,7 +24,7 @@ const HIDE: Record<string, string> = { sm: 'hidden sm:table-cell', md: 'hidden m
 export type TableSort = { key?: string; desc: boolean }
 
 /** How many rows of a long table show, and how to ask for more. Made by `useRowCap`; `Table` reads it. */
-export type RowCap = { limit: number; step: number; more: () => void }
+type RowCap = { limit: number; step: number; more: () => void }
 
 /**
  * The top of a long table, and more on request. `resetKey` is whatever decides which list this is (a filter, a
