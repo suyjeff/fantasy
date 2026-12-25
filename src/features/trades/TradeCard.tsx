@@ -527,7 +527,7 @@ const TradeCard = ({
                 title="Trade value you get minus what you send, as managers see it. Positive means you’re asking for more."
               />
               {read.perceivedAsk != null && (
-                <Figure label="To experts" value={fmtSigned(-read.perceivedAsk, 1)} unit="/wk" title="What they come out with by expert rankings. Negative looks like they overpay." />
+                <Figure label="They get, to experts" value={fmtSigned(-read.perceivedAsk, 1)} unit="/wk" title="What they come out with by expert rankings. Negative looks like they overpay." />
               )}
               {lev && <Figure label="Their playoffs" value={`${pt(lev.partner.playoffs)}%`} title="Change in their playoff odds" />}
             </div>

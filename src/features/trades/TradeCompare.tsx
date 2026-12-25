@@ -688,7 +688,7 @@ const CompareView = ({ onSuggested }: { onSuggested: () => void }) => {
     },
     {
       key: 'consensus',
-      label: 'To experts',
+      label: 'You get, to experts',
       unit: 'pts/wk',
       hint: 'What you come out with by expert rankings',
       best: best.consensus,
