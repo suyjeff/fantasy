@@ -1,6 +1,7 @@
 // Starter questions for wherever the assistant is opened: three or four, with this league's own names in them.
 import { nameOf, teamName, type AsgmLeague } from './league'
-import { currentWeek, depthLabels, gameOf, opponentIn, playoffsOf, roundOf } from './resolve'
+import { currentWeek, depthLabels, gameOf, opponentIn, playoffsOf } from './resolve'
+import { roundNameOf } from '@/engine/playoffMode'
 import type { AsgmContext } from './types'
 
 export const suggestions = (context: AsgmContext | undefined, lg: AsgmLeague): string[] => {
@@ -34,7 +35,7 @@ const build = (context: AsgmContext | undefined, lg: AsgmLeague): string[] => {
   // and the pickups that matter before the final.
   const pm = me != null ? playoffsOf(lg, me) : null
   const playing = !!pm?.on && pm.alive === true
-  const round = roundOf(lg, week)?.toLowerCase() ?? 'playoff game'
+  const round = roundNameOf(lg.data, week)?.toLowerCase() ?? 'playoff game'
   const oppName = pm?.opponent != null ? teamName(lg, pm.opponent) : null
 
   if (f?.kind === 'player') {

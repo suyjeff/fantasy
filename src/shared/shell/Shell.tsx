@@ -23,6 +23,7 @@ import {
   type PhoneBarSlot,
   IconButton,
 } from '@/shared/ds'
+import { typing } from '@/shared/lib/typing'
 import SwipeSheet, { type SwipeSheetHandle } from '@/shared/ds/SwipeSheet'
 import { lockScroll, scrollPage } from '@/shared/ds/scrollLock'
 
@@ -463,12 +464,6 @@ export const pullDrawer = (
  */
 export const pullHandoff = (p: Pull | null, flung: number | null): { track: number } | { release: number } =>
   p?.state === 'drag' ? { track: p.dx } : { release: flung ?? 0 }
-
-const typing = (e: KeyboardEvent) => {
-  const t = e.target as HTMLElement | null
-  // An open dropdown takes letters and digits for type-ahead.
-  return !!t && (t.tagName === 'INPUT' || t.tagName === 'SELECT' || t.tagName === 'TEXTAREA' || t.isContentEditable || t.getAttribute('aria-expanded') === 'true')
-}
 
 const Shell = (props: ShellProps) => {
   const { section, onNavigate, children, title, loading, onRefresh, leagues, leagueId, onSidebar } = props

@@ -4,7 +4,6 @@ import { phi } from '@/engine/forecast'
 import { normName, lastName } from '@/shared/lib/names'
 import { positionCV } from '@/engine/slate'
 import { myPlayoffs, type MyPlayoffs } from '@/engine/playoffMode'
-import { roundName } from '@/engine/playoffSim'
 import type { TrimmedPlayer } from '@/data/types'
 import { impliedTotals, mostWords, pointsAllowed, type Allowed, type StreamPos, type TeamTotal } from '@/engine/waivers'
 import type { AsgmLeague } from './league'
@@ -232,15 +231,6 @@ export const opponentIn = (lg: AsgmLeague, rosterId: number, week: number): numb
 
 /** A team's place in the playoffs this week (src/engine/playoffMode), memoised per league. */
 export const playoffsOf = (lg: AsgmLeague, rosterId: number): MyPlayoffs => memo(lg, `po:${rosterId}`, () => myPlayoffs(lg.data, rosterId))
-
-/** The playoff round a week belongs to, by name ("Semifinals"); null outside the playoff weeks. */
-export const roundOf = (lg: AsgmLeague, week: number): string | null => {
-  const rounds = lg.data.playoffRounds.filter((r) => r.length)
-  const i = rounds.findIndex((r) => r.includes(week))
-  if (i < 0) return null
-  const teams = Number(lg.data.league.settings?.playoff_teams ?? 0)
-  return roundName(2 ** Math.ceil(Math.log2(Math.max(2, teams))) / 2 ** i)
-}
 
 /** Last few games: points scored against Sleeper's pre-game projection. */
 export const recentGames = (lg: AsgmLeague, id: string, n = 3) => {

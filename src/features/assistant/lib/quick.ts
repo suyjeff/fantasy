@@ -6,7 +6,7 @@ import { nameOf, teamName, type AsgmLeague } from './league'
 import { namesShared } from './find'
 import { readQuestion } from './pack'
 import { currentWeek, depthLabels, gameText, matchupText, pct, r1, statusText } from './resolve'
-import { matchupOf, ordinal, standingOf, standingRows, rangeText, recordOf, weekPts } from './tools'
+import { lp, matchupOf, ordinal, standingOf, standingRows, rangeText, recordOf, weekPts } from './tools'
 import type { AsgmAction, AsgmCard, AsgmContext } from './types'
 
 export type Quick = { kind: string; label: string; text: string; cards: AsgmCard[]; actions: AsgmAction[] }
@@ -132,7 +132,7 @@ const lineup = (lg: AsgmLeague, rid: number, week: number, pos: string | null): 
     const m = gameText(lg, id, week)
     return m ? ` (${m})` : ''
   })()}`
-  const best = optimalLineup(slots, team.players.filter((id) => lg.data.players[id]).map((id) => ({ id, fpos: lg.data.players[id].fpos?.length ? lg.data.players[id].fpos : [lg.data.players[id].pos], pts: pts(id) })))
+  const best = optimalLineup(slots, lp(lg, team.players, pts))
   const bestIds = new Set(best.assignments.filter(Boolean).map((p) => p!.id))
   const setTotal = set.reduce((a, id) => a + (id ? pts(id) : 0), 0)
   if (pos) {

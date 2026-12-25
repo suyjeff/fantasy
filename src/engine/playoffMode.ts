@@ -10,6 +10,7 @@ import type { Analysis } from './analysis'
 import { bowlName, buildBracket, currentRound, gameOf, onPath, seedsFrom, standingOf, weekPoints, type BGame, type Bracket, type BracketOdds, type Standing, type WeekClock } from './bracket'
 import { divisionsOf } from './forecast'
 import type { Models } from './models'
+import { roundName } from './playoffSim'
 import { hasMedianGame, medianResults } from './power'
 import type { SleeperBracketGame, SleeperMatchup } from '@/data/types'
 import type { LeagueData } from '@/data/useLeagueData'
@@ -30,6 +31,15 @@ export const isPlayoffMode = (data: ModeData): boolean => {
   if (data.state.season !== data.league.season) return false
   if (data.state.season_type === 'pre' || data.state.season_type === 'off') return false
   return weekOf(data) >= weeks[0]
+}
+
+/** The playoff round a week belongs to, by name ("Semifinals"); null outside the playoff weeks. */
+export const roundNameOf = (data: Pick<LeagueData, 'playoffRounds' | 'league'>, week: number): string | null => {
+  const rounds = data.playoffRounds.filter((r) => r.length)
+  const i = rounds.findIndex((r) => r.includes(week))
+  if (i < 0) return null
+  const teams = Number(data.league.settings?.playoff_teams ?? 0)
+  return roundName(2 ** Math.ceil(Math.log2(Math.max(2, teams))) / 2 ** i)
 }
 
 export type MyPlayoffs = {

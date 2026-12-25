@@ -105,9 +105,11 @@ const staleUsage = (lg: AsgmLeague, lastWeek: number) => {
   const latest = lg.data.regularWeeks[lg.data.regularWeeks.length - 1] ?? lastWeek
   return lastWeek && latest - lastWeek >= 2 ? ` (his last game was week ${lastWeek})` : ''
 }
+/** An injury status worth a word before you trade for him. */
+const HURT = /^(IR|Out|PUP|Sus|Doubtful|Questionable)/i
 const posOf = (lg: AsgmLeague, id: string) => lg.data.players[id]?.pos ?? '?'
 const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0)
-const lp = (lg: AsgmLeague, ids: string[], pts: (id: string) => number): LineupPlayer[] =>
+export const lp = (lg: AsgmLeague, ids: string[], pts: (id: string) => number): LineupPlayer[] =>
   ids.filter((id) => lg.data.players[id]).map((id) => ({ id, fpos: lg.data.players[id].fpos?.length ? lg.data.players[id].fpos : [lg.data.players[id].pos], pts: pts(id) }))
 const slotName = (s: string) => s.replace('SUPER_FLEX', 'SF')
 const weeksText = (ws: number[]) => (ws.length ? (ws.length > 2 && ws[ws.length - 1] - ws[0] === ws.length - 1 ? `${ws[0]}–${ws[ws.length - 1]}` : ws.join(', ')) : 'none')
@@ -859,7 +861,7 @@ export const priceDeal = async (lg: AsgmLeague, me: number, partner: number, giv
   if (acc?.faab) rs.push({ sign: '−', text: `it may take $${acc.faab} of your FAAB to look fair to them` })
   for (const id of get) {
     const inj = lg.data.players[id]?.injury
-    if (inj && /^(IR|Out|PUP|Sus|Doubtful|Questionable)/i.test(inj)) rs.push({ sign: '−', text: `${nameOf(lg, id)} is ${inj}${lg.data.players[id]?.injuryBody ? ` (${lg.data.players[id].injuryBody})` : ''}` })
+    if (inj && HURT.test(inj)) rs.push({ sign: '−', text: `${nameOf(lg, id)} is ${inj}${lg.data.players[id]?.injuryBody ? ` (${lg.data.players[id].injuryBody})` : ''}` })
   }
   if (mine.cuts.length) rs.push({ sign: '−', text: `must cut ${mine.cuts.map((c) => nameOf(lg, c)).join(', ')}` })
   if (closed) rs.push({ sign: '−', text: closed })
@@ -958,7 +960,7 @@ const findTradesTool: ToolDef = {
     const topReasons: Reason[] = [
       { sign: first.idea.myGain > 0.3 ? '+' : first.idea.myGain < -0.3 ? '−' : '·', text: `your lineup ${signed(first.idea.myGain)} pts/wk (better ${first.idea.weeksBetter} of ${first.idea.weeks} weeks)` },
       { sign: oddsSign(first.acc.index), text: `their answer: ${oddsText(first.acc.index)}` },
-      ...first.idea.get.filter((id) => /^(IR|Out|PUP|Sus|Doubtful|Questionable)/i.test(lg.data.players[id]?.injury ?? '')).map((id) => ({ sign: '−' as const, text: `${nameOf(lg, id)} is ${lg.data.players[id].injury}` })),
+      ...first.idea.get.filter((id) => HURT.test(lg.data.players[id]?.injury ?? '')).map((id) => ({ sign: '−' as const, text: `${nameOf(lg, id)} is ${lg.data.players[id].injury}` })),
     ]
     out.splice(1, 0, `Offer 1 reasons (+ helps you, − hurts you, · neither): ${tagged(topReasons)}.`)
     out.push(`${ideas.length} deals priced${built ? ' (the trade search plus packages built around him)' : ' from the trade search'}; best ${top.length}, ${target || sell ? 'deals with a real chance first (possible or better), then long shots, each by your lineup gain' : 'by your gain × accept odds'}:`)
@@ -1193,7 +1195,6 @@ const oddsTool: ToolDef = {
       if (w && l) stakes = { win: w[rid], loss: l[rid] }
     }
     const sim = scen ?? f.sim
-    const seasons = lg.analysis.seasonById
     const teams = [...lg.analysis.teams].sort((x, y) => (sim[y.rosterId]?.playoffs ?? 0) - (sim[x.rosterId]?.playoffs ?? 0))
     const slots = Number(lg.data.league.settings?.playoff_teams ?? 0)
     const out: string[] = []
@@ -1201,12 +1202,11 @@ const oddsTool: ToolDef = {
     out.push('Team | record | proj wins | playoffs | bye | title | most likely seed')
     for (const t of teams) {
       const s = sim[t.rosterId]
-      const se = seasons[t.rosterId]
       if (!s) continue
       const seed = s.seeds.reduce((best, p, i) => (i > 0 && p > (s.seeds[best] ?? 0) ? i : best), 1)
       const base = scen ? f.sim[t.rosterId] : null
       out.push(
-        `${t.name}${t.rosterId === lg.myRosterId ? ' (you)' : ''} | ${se ? `${se.wins}-${se.losses}${se.ties ? `-${se.ties}` : ''}` : '–'} | ${r1(s.wins)} | ${s.clinch === 'in' ? 'CLINCHED' : s.clinch === 'out' ? 'ELIMINATED' : pct(s.playoffs)}${base ? ` (was ${pct(base.playoffs)})` : ''} | ${pct(s.bye)} | ${pct(s.title)} | ${seed}`,
+        `${t.name}${t.rosterId === lg.myRosterId ? ' (you)' : ''} | ${recordOf(lg, t.rosterId)} | ${r1(s.wins)} | ${s.clinch === 'in' ? 'CLINCHED' : s.clinch === 'out' ? 'ELIMINATED' : pct(s.playoffs)}${base ? ` (was ${pct(base.playoffs)})` : ''} | ${pct(s.bye)} | ${pct(s.title)} | ${seed}`,
       )
     }
     if (stakes && next) {
@@ -1286,7 +1286,7 @@ const standingsTool: ToolDef = {
     rows.forEach((s, i) => {
       const p = analysis.powerById[s.rosterId]
       out.push(
-        `${i + 1} | ${teamName(lg, s.rosterId)}${s.rosterId === lg.myRosterId ? ' (you)' : ''} | ${s.wins}-${s.losses}${s.ties ? `-${s.ties}` : ''} | ${r1(s.pf)} | ${r1(s.pa)} | #${p?.rank ?? '–'} (${r1(p?.score)}) | ${Math.round(models.eloRated[s.rosterId] ?? 0)} | ${sim ? pct(sim[s.rosterId]?.playoffs) : '–'} | ${s.streak || '–'} | ${signed(s.luck)} | ${p?.sos != null ? r1(p.sos) : '–'}`,
+        `${i + 1} | ${teamName(lg, s.rosterId)}${s.rosterId === lg.myRosterId ? ' (you)' : ''} | ${recordOf(lg, s.rosterId)} | ${r1(s.pf)} | ${r1(s.pa)} | #${p?.rank ?? '–'} (${r1(p?.score)}) | ${Math.round(models.eloRated[s.rosterId] ?? 0)} | ${sim ? pct(sim[s.rosterId]?.playoffs) : '–'} | ${s.streak || '–'} | ${signed(s.luck)} | ${p?.sos != null ? r1(p.sos) : '–'}`,
       )
     })
     return { text: out.join('\n'), actions: [{ kind: 'goto', view: 'teams/standings', label: 'Open the standings' }] }
@@ -1306,7 +1306,7 @@ const teamTool: ToolDef = {
     const p = analysis.powerById[rid]
     const out: string[] = []
     const sim = models.forecast?.sim[rid]
-    out.push(`${t.name}${rid === lg.myRosterId ? ' (you)' : ''}: ${s ? `${s.wins}-${s.losses}${s.ties ? `-${s.ties}` : ''} (${ordinal(standingOf(lg, rid))} of ${analysis.teams.length}), PF ${r1(s.pf)}, PA ${r1(s.pa)}` : ''}; power #${p?.rank ?? '–'}; ${sim ? `playoffs ${pct(sim.playoffs)}, title ${pct(sim.title)}` : 'no odds'}${models.faab ? `; FAAB $${models.faab.remaining[rid] ?? 0}` : ''}; manager ${t.owner}.`)
+    out.push(`${t.name}${rid === lg.myRosterId ? ' (you)' : ''}: ${s ? `${recordOf(lg, rid)} (${ordinal(standingOf(lg, rid))} of ${analysis.teams.length}), PF ${r1(s.pf)}, PA ${r1(s.pa)}` : ''}; power #${p?.rank ?? '–'}; ${sim ? `playoffs ${pct(sim.playoffs)}, title ${pct(sim.title)}` : 'no odds'}${models.faab ? `; FAAB $${models.faab.remaining[rid] ?? 0}` : ''}; manager ${t.owner}.`)
     const need = analysis.needs[rid]
     if (need) {
       out.push(`Lineup ahead: ${r1(need.lineup)} pts/wk. Slots (starter, pts/wk vs league avg):`)

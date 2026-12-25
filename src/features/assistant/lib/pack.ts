@@ -5,9 +5,9 @@ import type { Deal } from '@/engine/deal'
 import { nameOf, teamName, type AsgmLeague } from './league'
 import { FIRST_PERSON, subjectOf } from './cards'
 import { findTeams, findPlayers } from './find'
-import { playoffView, tradeWindow } from '@/engine/playoffMode'
-import { currentWeek, depthLabels, memo, expOf, gameOf, nflMatchup, opponentIn, pct, playoffsOf, projOf, r1, roundOf } from './resolve'
-import { priceDeal, runTool, toolLabel, tradesClosed, type Args, type ToolOut } from './tools'
+import { playoffView, roundNameOf, tradeWindow } from '@/engine/playoffMode'
+import { currentWeek, depthLabels, memo, expOf, gameOf, nflMatchup, opponentIn, pct, playoffsOf, projOf, r1 } from './resolve'
+import { priceDeal, recordOf, runTool, toolLabel, tradesClosed, type Args, type ToolOut } from './tools'
 import type { AsgmContext } from './types'
 
 export type Intent =
@@ -299,7 +299,7 @@ export const leagueBrief = (lg: AsgmLeague, context?: AsgmContext) => {
     const nw = models.forecast?.nextWeek.find((g) => g.a === rid || g.b === rid)
     const pWin = nw ? (nw.a === rid ? nw.pA : 1 - nw.pA) : null
     out.push(
-      `You: ${t.name} · ${se ? `${se.wins}-${se.losses}${se.ties ? `-${se.ties}` : ''}` : ''} · power #${analysis.powerById[rid]?.rank ?? '–'} of ${analysis.teams.length}${sim ? ` · playoffs ${pct(sim.playoffs)}, title ${pct(sim.title)}` : ''}${models.faab ? ` · FAAB $${models.faab.remaining[rid] ?? 0} left` : ''}${opp != null ? ` · week ${week} vs ${teamName(lg, opp)}${pWin != null ? ` (${pct(pWin)} to win)` : ''}` : ''}.`,
+      `You: ${t.name} · ${se ? recordOf(lg, rid) : ''} · power #${analysis.powerById[rid]?.rank ?? '–'} of ${analysis.teams.length}${sim ? ` · playoffs ${pct(sim.playoffs)}, title ${pct(sim.title)}` : ''}${models.faab ? ` · FAAB $${models.faab.remaining[rid] ?? 0} left` : ''}${opp != null ? ` · week ${week} vs ${teamName(lg, opp)}${pWin != null ? ` (${pct(pWin)} to win)` : ''}` : ''}.`,
     )
     const labels = depthLabels(lg, rid, week)
     const starters = new Set((t.roster.starters ?? []).filter((x) => x && x !== '0'))
@@ -325,7 +325,7 @@ export const leagueBrief = (lg: AsgmLeague, context?: AsgmContext) => {
 export const playoffBrief = (lg: AsgmLeague, rid: number, week: number) => {
   const po = playoffsOf(lg, rid)
   if (po.over) return `Playoffs: the season is over${po.finalWeek ? ` (the final was week ${po.finalWeek})` : ''}.${po.champion ? ' You won the title.' : ''} Lineup and waiver moves no longer count.`
-  const round = roundOf(lg, week)
+  const round = roundNameOf(lg.data, week)
   const head = `Playoffs: week ${week}${round ? ` is the ${round.toLowerCase()}` : ''}${po.finalWeek ? `; the final is week ${po.finalWeek}` : ''}.`
   if (po.alive === false) {
     // Out of the title race but still paired this week: a placement game, or the toilet bowl.

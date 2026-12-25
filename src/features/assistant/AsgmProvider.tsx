@@ -14,6 +14,7 @@ import { buildAsgmLeague, type AsgmLeague } from './lib/league'
 import { keys } from './lib/keys'
 import { suggestions as suggest } from './lib/suggest'
 import { isMock } from '@/shared/lib/mock'
+import { typing } from '@/shared/lib/typing'
 import type { Analysis } from '@/engine/analysis'
 import type { Models } from '@/engine/models'
 import type { LeagueData } from '@/data/useLeagueData'
@@ -145,11 +146,6 @@ export const useAsgmContext = (ctx: AsgmContext | null | undefined) => {
       handle.current = null
     }
   }, [key])
-}
-
-const typing = (e: KeyboardEvent) => {
-  const t = e.target as HTMLElement | null
-  return !!t && (t.tagName === 'INPUT' || t.tagName === 'SELECT' || t.tagName === 'TEXTAREA' || t.isContentEditable || t.getAttribute('aria-expanded') === 'true')
 }
 
 const DOCK_KEY = 'ff:asgm:dock'
