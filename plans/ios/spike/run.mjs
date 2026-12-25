@@ -203,13 +203,17 @@ async function kernel() {
       const drawn = drain(bank.drawSteps(bank.newBank(base)))
       const want = []
       for (const x of runs) {
-        const { teams } = drain(bank.bankSteps(drawn, x)).counts
+        const { counts, mine } = drain(bank.bankSteps(drawn, x, me))
+        const { teams } = counts
         const { reach, win } = drain(bank.reachSteps(drawn, x))
         for (const t of x.teams) {
           const o = teams[t]
           const rounds = reach[t].map((v, i) => `${Math.round(v * x.sims)}/${Math.round(win[t][i] * x.sims)}`)
           want.push([t, o.wins, o.playoffs, o.bye, o.final, o.title, ...o.seeds.slice(1), ...rounds].join(' '))
         }
+        // Your own path: records in your open games, and who you meet in each round and from each seed (first, a bye).
+        const met = (opp = {}) => [-1, ...x.teams].map((t) => opp[t] ?? 0)
+        want.push(['mine', ...mine.byRecord.map((q) => `${q.n}/${q.in}`), ...mine.rounds.flatMap((q) => met(q.opp)), ...x.teams.flatMap((_, i) => met(mine.firstBySeed[i + 1]))].join(' '))
       }
       const levers = new Map(drain(bank.leverSteps(drawn, runs[0], me)).map((l) => [l.key, l]))
       const open = g.compile(runs[0]).games.map((q) => levers.get(g.lockKey(q)))

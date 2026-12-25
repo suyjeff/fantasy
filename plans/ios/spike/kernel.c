@@ -143,7 +143,7 @@ static const int *standings(const In *p, Season *s, int *out) {
   for (int pass = 1; pass >= 0; pass--) for (int i = 0; i < p->n; i++) if (win[o[i]] == pass) out[k++] = o[i];
   return out;
 }
-typedef struct { double wins[T]; long playoffs[T], bye[T], fin[T], title[T], seeds[T][T + 1]; long reach[T][RMAX], win[T][RMAX]; } Tally;
+typedef struct { double wins[T]; long playoffs[T], bye[T], fin[T], title[T], seeds[T][T + 1]; long reach[T][RMAX], win[T][RMAX]; /* and one team: its records in its open games, who it meets */ int open; long rec[GMAX][2], opp[RMAX][T + 1], first[T + 1][T + 1]; } Tally;
 static double score(const In *p, Bank *b, int k, int r, int i, const double *level) {
   double x = p->roundMean[r][i];
   for (int j = 0; j < p->rw[r]; j++) {
@@ -153,14 +153,20 @@ static double score(const In *p, Bank *b, int k, int r, int i, const double *lev
   }
   return x;
 }
-static void run(const In *p, Bank *b, Tally *t) {
+static void run(const In *p, Bank *b, int me, Tally *t) {
   static Season s;
   int tmp[T];
   memset(t, 0, sizeof *t);
   for (int i = 0; i < p->n; i++) s.order[i] = i;
+  for (int g = 0; g < p->G; g++) t->open += p->g[g].lock < 0 && (p->g[g].ia == me || p->g[g].ib == me);
   for (int k = 0; k < p->sims; k++) {
     playRegular(p, b, k, &s, -1, 0);
     const int *st = standings(p, &s, tmp);
+    int seed = 1, won = 0;
+    while (st[seed - 1] != me) seed++;
+    for (int g = 0; g < p->G; g++) if (p->g[g].lock < 0) won += s.won[g] ? p->g[g].ia == me : p->g[g].ib == me;
+    t->rec[won][0]++;
+    t->rec[won][1] += seed <= p->nPlayoff && p->size;
     if (p->size) {
       int alive[T];
       for (int i = 0; i < p->size; i++) alive[i] = p->order[i] <= p->nPlayoff ? st[p->order[i] - 1] : -1;
@@ -177,6 +183,11 @@ static void run(const In *p, Bank *b, Tally *t) {
             t->reach[x][r]++; t->reach[y][r]++;
           }
           if (w >= 0) t->win[w][r]++;
+          if (x == me || y == me) {
+            int other = (x == me ? y : x) + 1; /* 0: a bye */
+            t->opp[r][other]++;
+            if (!r) t->first[seed][other]++;
+          }
           alive[i / 2] = w;
         }
       }
@@ -237,7 +248,7 @@ int main(int argc, char **argv) {
   Bank b = draw(p[0]);
   double t1 = ms(), first = 0;
   for (int i = 0; i < runs; i++) {
-    run(p[i], &b, &t);
+    run(p[i], &b, me, &t);
     if (!i) first = ms() - t1;
     for (int j = 0; j < p[i]->n; j++) {
       printf("%d %.15g %ld %ld %ld %ld", p[i]->team[j], t.wins[j], t.playoffs[j], t.bye[j], t.fin[j], t.title[j]);
@@ -245,6 +256,11 @@ int main(int argc, char **argv) {
       for (int r = 0; r < p[i]->R; r++) printf(" %ld/%ld", t.reach[j][r], t.win[j][r]);
       puts("");
     }
+    printf("mine");
+    for (int w = 0; w <= t.open; w++) printf(" %ld/%ld", t.rec[w][0], t.rec[w][1]);
+    for (int r = 0; r < p[i]->R; r++) for (int j = 0; j <= p[i]->n; j++) printf(" %ld", t.opp[r][j]);
+    for (int k = 1; k <= p[i]->n; k++) for (int j = 0; j <= p[i]->n; j++) printf(" %ld", t.first[k][j]);
+    puts("");
   }
   double t2 = ms();
   levers(p[0], &b, me, inA, inB);
