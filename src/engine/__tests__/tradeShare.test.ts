@@ -4,15 +4,15 @@ import {
   blockOn,
   buildCard,
   cardFileName,
-  cardText,
+  tradeText,
   cleanNote,
-  decodeDeal,
+  parseTrade,
   encodeDeal,
   linkMeta,
   NOTE_MAX,
   ppwDefault,
   shareBlocks,
-  slotFill,
+  cardFill,
   type Audience,
   type ShareContext,
   type ShareFacts,
@@ -32,6 +32,7 @@ const side = (over: Partial<DealSide> & { rosterId: number }): DealSide => ({
   perWeek: [],
   weeksBetter: 0,
   value: 0,
+  ask: 0,
   faabValue: { low: 0, mid: 0, high: 0 },
   net: { low: 0, mid: 0, high: 0 },
   cuts: [],
@@ -165,7 +166,7 @@ describe('the card a pitch sends', () => {
   it('never carries your own gain, ask, odds of a yes or the model’s internals', () => {
     for (const f of [facts(), facts({ read: read({ lineup: 7.77, value: 9.99 }, { lineup: -4.44, value: -3.33 }) })]) {
       const c = card(f)
-      const json = JSON.stringify([c, linkMeta(c), cardText(c)])
+      const json = JSON.stringify([c, linkMeta(c), tradeText(c)])
       // Your figures, in any spelling the card uses.
       for (const leak of ['7.77', '7.8', '9.99', '10.0', '−4.4', '-4.4', '4.44', '−3.3', '3.33']) expect(json).not.toContain(leak)
       for (const key of ['index', 'band', 'tier', 'logit', 'perceivedAsk', 'valueAsk', 'myGain', 'signals', 'weight', 'accept', 'say yes']) expect(json).not.toContain(key)
@@ -192,7 +193,7 @@ describe('the card a pitch sends', () => {
     expect(c.from).toBeNull()
     expect(c.sides[1].head).toBe('Recipients sends')
     expect(c.sides[1].avatar).toBeNull()
-    expect(JSON.stringify([c, linkMeta(c), cardText(c)])).not.toContain('Sender FC')
+    expect(JSON.stringify([c, linkMeta(c), tradeText(c)])).not.toContain('Sender FC')
   })
   it('unsigned, names you in no string it sends or saves, in a deal of two or three', () => {
     const d3: Deal = { teams: [1, 2, 3], moves: [{ player: 'jj', from: 1, to: 2 }, { player: 'cmc', from: 2, to: 3 }, { player: 'ja', from: 3, to: 1 }], faab: [{ from: 1, to: 2, dollars: 7 }] }
@@ -205,11 +206,11 @@ describe('the card a pitch sends', () => {
     for (const f of [facts(), facts({ deal: d3, read: r3, leverage: null })]) {
       for (const audience of [pitch, { kind: 'league' } as Audience]) {
         const c = card(f, { sender: false, audience, note: 'Open to more' })
-        const sent = [...strings(c), ...strings(linkMeta(c)), ...strings(cardText(c)), ...(['square', 'og', 'story'] as const).map((fmt) => cardFileName(c, fmt))]
+        const sent = [...strings(c), ...strings(linkMeta(c)), ...strings(tradeText(c)), ...(['square', 'og', 'story'] as const).map((fmt) => cardFileName(c, fmt))]
         expect(sent.length).toBeGreaterThan(5)
         if (audience.kind === 'pitch') for (const t of sent) expect(t).not.toContain('Sender FC')
         // The link must still open the deal, so your roster id travels in it: the sheet says so where it is switched off.
-        expect(decodeDeal(linkMeta(c).trade)?.teams).toContain(ME)
+        expect(parseTrade(linkMeta(c).trade)?.teams).toContain(ME)
       }
     }
   })
@@ -226,7 +227,7 @@ describe('the card a pitch sends', () => {
     expect(off.stats.map((s) => s.key)).not.toContain('faab')
     // Hiding FAAB hides it from the picture, not from the deal: the link opens the trade that was offered.
     expect(off.deal.faab).toEqual([[ME, THEM, 12]])
-    expect(decodeDeal(linkMeta(off).trade)).toEqual(withFaab)
+    expect(parseTrade(linkMeta(off).trade)).toEqual(withFaab)
     expect(linkMeta(off).sides.map((s) => s.faab)).toEqual([0, 0])
   })
   it('keeps a team whose only part is FAAB on the card when FAAB is hidden, so the link opens the same teams', () => {
@@ -238,7 +239,7 @@ describe('the card a pitch sends', () => {
       [1, 0],
       [3, 0],
     ])
-    expect(decodeDeal(linkMeta(c).trade)).toEqual(d3)
+    expect(parseTrade(linkMeta(c).trade)).toEqual(d3)
   })
   it('keeps the note to one line and a length', () => {
     expect(cleanNote('  hi\nthere\u0000 ')).toBe('hi there')
@@ -293,15 +294,15 @@ describe('the deal in a link', () => {
     const d: Deal = { teams: [3, 7], moves: [{ player: '4034', from: 3, to: 7 }, { player: 'KC', from: 7, to: 3 }], faab: [{ from: 7, to: 3, dollars: 15 }] }
     const s = encodeDeal({ moves: d.moves.map((m) => [m.player, m.from, m.to]), faab: d.faab.map((x) => [x.from, x.to, x.dollars]) })
     expect(s).toBe('3.7.4034,7.3.KC,7.3.$15')
-    expect(decodeDeal(s)).toEqual(d)
+    expect(parseTrade(s)).toEqual(d)
   })
   it('refuses what is not a deal', () => {
-    for (const bad of ['', 'x', '1.1.4034', '1.2.4034,1.2.4034', '1.2.$0', '1.2.$abc', '1.2.40 34', '1.2.<b>', '1.2.$5,1.3.$5', Array.from({ length: 31 }, (_, i) => `1.2.p${i}`).join(','), '1.2.a,2.3.b,3.4.c,4.5.d,5.1.e']) expect(decodeDeal(bad)).toBeNull()
-    expect(decodeDeal(null)).toBeNull()
+    for (const bad of ['', 'x', '1.1.4034', '1.2.4034,1.2.4034', '1.2.$0', '1.2.$abc', '1.2.40 34', '1.2.<b>', '1.2.$5,1.3.$5', Array.from({ length: 31 }, (_, i) => `1.2.p${i}`).join(','), '1.2.a,2.3.b,3.4.c,4.5.d,5.1.e']) expect(parseTrade(bad)).toBeNull()
+    expect(parseTrade(null)).toBeNull()
   })
 })
 
-describe('slotFill', () => {
+describe('cardFill', () => {
   it('names the starting slot that improves most, numbered when the name repeats', () => {
     const players = Object.fromEntries(
       [
@@ -317,9 +318,10 @@ describe('slotFill', () => {
       { name: 'WR', eligible: ['WR'] },
     ]
     const pts = { r1: 15, r2: 7, w1: 12, new: 12.5 }
-    const fill = slotFill({ slots, players, horizon: [{ week: 10, pts }], floor: {}, capacity: 10, pts, roster: ['r1', 'r2', 'w1'], sends: ['w1'], receives: ['new'] })
+    const input = { slots, players, horizon: [{ week: 10, pts }], floor: {}, capacity: 10, pts }
+    const fill = cardFill(input, ['r1', 'r2', 'w1'], ['w1'], ['new'])
     expect(fill).toEqual({ slot: 'RB2', before: 7, after: 12.5 })
-    expect(slotFill({ slots, players, horizon: [{ week: 10, pts }], floor: {}, capacity: 10, pts, roster: ['r1', 'r2', 'w1'], sends: [], receives: [] })).toBeNull()
+    expect(cardFill(input, ['r1', 'r2', 'w1'], [], [])).toBeNull()
   })
 })
 
@@ -327,7 +329,7 @@ describe('a shared trade’s address', () => {
   it('is read back with its league and deal', async () => {
     const { parseDeepLink } = await import('@/shared/hooks/useDeepLink')
     expect(parseDeepLink('?league=abc&season=2026&trade=1.2.4034%2C2.1.%245')).toEqual({ league: 'abc', season: '2026', week: null, trade: '1.2.4034,2.1.$5' })
-    expect(decodeDeal(parseDeepLink('?league=abc&trade=1.2.4034%2C2.1.%245')!.trade)).toEqual({ teams: [1, 2], moves: [{ player: '4034', from: 1, to: 2 }], faab: [{ from: 2, to: 1, dollars: 5 }] })
+    expect(parseTrade(parseDeepLink('?league=abc&trade=1.2.4034%2C2.1.%245')!.trade)).toEqual({ teams: [1, 2], moves: [{ player: '4034', from: 1, to: 2 }], faab: [{ from: 2, to: 1, dollars: 5 }] })
   })
   it('turns a trade away, saying why, when it has no league to open in or is longer than any deal', async () => {
     const { parseDeepLink } = await import('@/shared/hooks/useDeepLink')
@@ -341,7 +343,7 @@ describe('a shared trade’s address', () => {
     const longest = Array.from({ length: 30 }, (_, i) => `1001.1002.${String(i).padStart(24, 'p')}`).join(',')
     expect(longest).toHaveLength(MAX_TRADE_CHARS)
     expect(parseDeepLink(`?league=abc&trade=${encodeURIComponent(longest)}`)).toMatchObject({ league: 'abc', trade: longest })
-    expect(decodeDeal(longest)?.moves).toHaveLength(30)
+    expect(parseTrade(longest)?.moves).toHaveLength(30)
     const tooLong = parseDeepLink(`?league=abc&trade=${encodeURIComponent(`${longest},1`)}`)!
     expect(tooLong.trade).toBeUndefined()
     expect(tooLong.refused).toMatch(/longer than any trade/)

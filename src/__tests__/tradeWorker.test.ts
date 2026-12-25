@@ -6,7 +6,7 @@ import { TTL_SECONDS } from '../../workers/grades/src/share'
 import { parseTradeMeta } from '../../workers/grades/src/trade'
 import { MAX_DEAL_PARTS, MAX_DEAL_TEAMS, MAX_TRADE_CHARS, MAX_TRADE_META } from '../../workers/grades/src/tradeLink'
 import { b64, fakeKV, get, png, postTo } from './workerFakes'
-import { cardText, decodeDeal, linkMeta, linkProblem, type TradeCard } from '@/engine/tradeShare'
+import { tradeText, parseTrade, linkMeta, linkProblem, type TradeCard } from '@/engine/tradeShare'
 
 // The worker's shared trades (workers/grades/src/trade.ts), run against a fake of its KV namespace.
 
@@ -52,7 +52,7 @@ describe('parseTradeMeta', () => {
     expect(JSON.stringify(m)).not.toContain('accept')
     expect(m).toMatchObject({ kind: 'pitch', to: 'Emillionaires', week: 10, trade: '1.2.4034,2.1.6794,2.1.$15' })
     // What the card's deal decodes to in the app.
-    expect(decodeDeal((m as { trade: string }).trade)?.teams).toEqual([1, 2])
+    expect(parseTrade((m as { trade: string }).trade)?.teams).toEqual([1, 2])
   })
   it('checks and caps every field', () => {
     const p0 = meta().sides[0].players[0]
@@ -128,7 +128,7 @@ describe('the deal behind the card', () => {
       deal: { moves: [['4034', 1, 2], ['6794', 2, 1]], faab: [[2, 1, 15]] },
     }
     const m = parseTradeMeta(JSON.parse(JSON.stringify(linkMeta(card))))
-    expect(m).toMatchObject(cardText(card))
+    expect(m).toMatchObject(tradeText(card))
   })
   it('refuses a deal that is not the one pictured', () => {
     const bad: Record<string, unknown>[] = [
@@ -183,7 +183,7 @@ describe('the largest deal the builder can make', () => {
   })
   it('fits a link, within the limits the app checks before it posts', async () => {
     expect(trade.length).toBe(MAX_TRADE_CHARS)
-    expect(decodeDeal(trade)?.moves).toHaveLength(MAX_DEAL_PARTS)
+    expect(parseTrade(trade)?.moves).toHaveLength(MAX_DEAL_PARTS)
     expect(parseTradeMeta(big)).not.toBeTypeOf('string')
     const size = JSON.stringify(big).length
     expect(size).toBeLessThanOrEqual(MAX_TRADE_META)

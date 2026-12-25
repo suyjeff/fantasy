@@ -1,5 +1,5 @@
 // Everything the app computes from a league, by section, called the way the pages call it.
-import { acceptRead } from '@/engine/behavior'
+import { acceptRead, bandOf } from '@/engine/behavior'
 import { projectBracket } from '@/engine/bracket'
 import { build, pack, unpack } from '@/engine/engine'
 import { suggestBid } from '@/engine/faab'
@@ -13,7 +13,7 @@ import { scoutTeam } from '@/engine/scout'
 import { searchTrades, tradeBase, waiverTargets } from '@/engine/search'
 import { buildSlate, positionCV } from '@/engine/slate'
 import { applyTrade, drain, scoreTrades, type TradeIdea } from '@/engine/trades'
-import { impliedTotals, planWaivers, pointsAllowed, positionSpread, streamReasons, streamRows, WEEKLY_STREAM } from '@/engine/waivers'
+import { impliedTotals, pointsAllowed, positionSpread, streamReasons, streamRows, waiverPlan, WEEKLY_STREAM } from '@/engine/waivers'
 import { DEFAULT_POWER_WEIGHTS } from '@/engine/power'
 import { DEFAULT_MODEL } from '@/engine/war'
 import type { Adjustments } from '@/engine/adjust'
@@ -87,8 +87,8 @@ export const sections = (loaded: LeagueData, live: Adjustments, now: number): Re
     const ideas = data.horizon.length ? scoreTrades({ ...base, partner, deals }) : []
     return ideas.map((idea, i) => {
       const x = i % 5 === 4 && faab ? { ...idea, faab: 5 + (i % 40) } : idea
-      const { index, band, tier, logit, faab: sweet, signals, capped, perceivedAsk } = read(x, me)
-      return { deal: `${r}:${x.give}>${x.get}${x.faab ? `$${x.faab}` : ''}`, my: x.myGain, their: x.theirGain, ask: x.valueAsk, index, band, tier, logit, sweet, signals, capped, perceivedAsk }
+      const { index, tier, logit, faab: sweet, signals, capped, perceivedAsk } = read(x, me)
+      return { deal: `${r}:${x.give}>${x.get}${x.faab ? `$${x.faab}` : ''}`, my: x.myGain, their: x.theirGain, ask: x.valueAsk, index, band: bandOf(index), tier, logit, sweet, signals, capped, perceivedAsk }
     })
   })
 
@@ -100,13 +100,7 @@ export const sections = (loaded: LeagueData, live: Adjustments, now: number): Re
   for (const s of analysis.slots) if (s.eligible.length === 1) starts[s.eligible[0]] = (starts[s.eligible[0]] ?? 0) + 1
   const pm = myPlayoffs(data, me)
   const po = pm.on && pm.weeks.length ? pm.weeks : null
-  const plan = planWaivers({
-    targets, players, rosteredBy: analysis.rosteredBy, myPlayers: analysis.teamById[me].players,
-    myStarters: (analysis.needs[me]?.slots.map((s) => s.starter).filter(Boolean) as string[]) ?? [],
-    drops, weekPts: data.horizon[0]?.pts ?? {}, perWeek: analysis.horizon.perWeek, value: analysis.market, trending,
-    startable: [...new Set(analysis.slots.flatMap((s) => s.eligible))], starts,
-    playoff: po ? { weeks: po, weekPtsBy: Object.fromEntries(data.horizon.map((h) => [h.week, h.pts])), play: Object.fromEntries(Object.entries(data.context).flatMap(([id, c]) => c.notes.flatMap((n) => (n.kind === 'status' ? [[id, n.play]] : [])))) } : undefined,
-  })
+  const plan = waiverPlan(data, analysis, me, { targets, drops, playoffWeeks: po })
   const bid = (id: string, gain: number) => (models.faab ? suggestBid(models.faab, me, { gain, value: analysis.market[id] ?? 0, trending: trending[id] ?? 0, pos: players[id]?.pos ?? '', playoffWeeks: po?.length }) : null)
   out.waivers = { targets, drops, plan, bids: [...targets.map((t) => [t.id, bid(t.id, t.add)]), ...plan.streams.map((s) => [s.id, bid(s.id, s.gain)])] }
   const week = data.horizonSource === 'projections' ? data.horizon[0].week : (data.currentWeek ?? 0)

@@ -9,6 +9,7 @@ import Sheet, { SheetNavContext } from '@/shared/ds/Sheet'
 import TeamSheet from '@/features/teams/TeamSheet'
 import { useAsgmContext } from '@/features/assistant/AsgmProvider'
 import type { AsgmContext } from '@/features/assistant/lib/types'
+import { lastName } from '@/shared/lib/names'
 import { sheetKey, type SheetRef } from '@/shared/shell/sheetRef'
 
 export { sheetKey, type SheetRef }
@@ -50,8 +51,7 @@ const SheetHost = ({ stack, onBack, onClose }: { stack: SheetRef[]; onBack: () =
   if (!top || (top.kind === 'player' && !data.players[top.id]) || (top.kind === 'team' && !analysis.teamById[top.id])) return null
   const name = (r: SheetRef | undefined): string => {
     if (!r) return ''
-    // The last name, past a suffix: "Walker", not "III".
-    if (r.kind === 'player') return data.players[r.id]?.name.split(' ').filter((w) => !/^(jr|sr|ii|iii|iv|v)\.?$/i.test(w)).slice(-1)[0] ?? 'player'
+    if (r.kind === 'player') return data.players[r.id] ? lastName(data.players[r.id].name) : 'player'
     if (r.kind === 'paths') return 'Paths'
     if (r.kind === 'bracket') return 'Game'
     if (r.kind === 'recap') return 'Recap'

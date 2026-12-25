@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react'
+import { slotName } from '@/engine/lineup'
 import type { Analysis } from '@/engine/analysis'
 import type { LeagueData } from '@/data/useLeagueData'
 import { ProjectionChart } from '@/shared/ui/charts'
@@ -268,7 +269,7 @@ const TeamPage = ({ data, analysis, rosterId, page, onPage, onTeam }: Omit<Teams
               rows={needs[rosterId]?.slots ?? []}
               rowKey={(s) => s.index}
               columns={[
-                { key: 'slot', label: 'Slot', render: (s) => <span className="font-mono text-11 text-ff-text2">{s.slot.replace('SUPER_FLEX', 'SF')}</span> },
+                { key: 'slot', label: 'Slot', render: (s) => <span className="font-mono text-11 text-ff-text2">{slotName(s.slot)}</span> },
                 { key: 'who', label: 'Starter', sticky: true, render: (s) => (s.starter ? <PlayerName player={players[s.starter]} id={s.starter} size={22} /> : <FreeAgentPick eligible={s.eligible} week={data.horizon[0]?.week} />) },
                 { key: 'pts', label: 'Pts/wk', align: 'right', render: (s) => <span className="text-ff-text">{fmt(s.pts)}</span> },
                 { key: 'lg', label: 'League', align: 'right', render: (s) => fmt(s.leagueAvg) },

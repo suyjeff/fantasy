@@ -1,17 +1,9 @@
-// Your own read on the news, applied to the numbers.
+// Your own read on the news: a nudge that scales a player's projection in the league data itself, so every lineup, trade
+// price, simulation and waiver call uses it.
 //
-// The models only know what shows up in projections, prop lines and box
-// scores. A coach's press conference, a beat writer's hint, a benching for a
-// fumble: if you believe it moves a player, nudge him here. The nudge scales
-// his projection, and because it is applied to the league data itself, every
-// lineup, trade price, playoff simulation and waiver call downstream uses it.
-//
-// Measured on 2024–25 before deciding to make this manual: when a running
-// back's workload swings in one game, about a third of the swing carries into
-// the next, and Sleeper's projection already moves by almost exactly that
-// much (0.35 per carry or target of change against 0.34 actual). An automatic
-// box-score adjustment would double-count it. What projections cannot see is
-// the news itself, which is what this is for.
+// Manual on purpose. Measured on 2024–25, about a third of a back's one-game workload swing carries into the next, and
+// Sleeper's projection already moves by almost exactly that (0.35 per carry or target against 0.34 actual), so an
+// automatic box-score adjustment would count it twice.
 
 import type { LeagueData } from '@/data/useLeagueData'
 import { deriveLeague, isPatch, modelKey } from '@/data/leagueMerge'

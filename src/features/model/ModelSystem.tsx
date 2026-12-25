@@ -639,14 +639,6 @@ export const BehaviorTab = () => {
   const name = (id: string) => data.players[id]?.name ?? id
   return (
     <div className="ff-stack">
-      <StatGrid>
-        <Stat label="Moves" value={b.movesTotal} hint="Waiver and free-agent adds." />
-        <Stat label="Trades" value={b.trades.length} sub={data.history ? `incl. ${data.history.season}` : 'this season'} />
-        <Stat label="Median gap" value={b.medianGap == null ? '–' : fmt(b.medianGap)} unit="pts/wk" hint="The median value gap in accepted deals." />
-        <Stat label="Common shape" value={Object.entries(b.shapes).sort((x, y) => y[1] - x[1])[0]?.[0] ?? '–'} hint="The most common trade shape, by count." />
-        <Stat label="Consensus" value={data.consensus ? 'on' : 'off'} hint="Perceived fairness from consensus values." />
-        <Stat label="Personalities" value="no" hint="Managers' personalities are deliberately not modelled." />
-      </StatGrid>
       <div className="ff-grid-gap grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <Panel title="Managers" pad={false}>
           <Table
@@ -700,7 +692,7 @@ export const BehaviorTab = () => {
             ]}
           />
         </Panel>
-        <Panel title="Trade log" pad={false}>
+        <Panel title="Trade log" pad={false} actions={<span>{b.trades.length} {data.history ? `incl. ${data.history.season}` : 'this season'}</span>}>
           {b.trades.length === 0 ? (
             <p className="px-3 py-6 text-center text-12 text-ff-muted">No trades yet. Yes-odds lean on engagement and consensus.</p>
           ) : (

@@ -9,12 +9,12 @@ import {
   blockOn,
   buildCard,
   cardFileName,
-  cardText,
+  tradeText,
   linkMeta,
   linkProblem,
   ppwDefault,
   shareBlocks,
-  slotFill,
+  cardFill,
   type Audience,
   type BlockState,
   type ShareBlockKey,
@@ -73,10 +73,9 @@ const useShareFacts = (deal: Deal, audience: Audience): ShareFacts | null => {
     const rid = audience.kind === 'pitch' ? audience.to : null
     const side = rid != null ? read.sides.find((s) => s.rosterId === rid) : null
     const roster = rid != null ? (analysis.teamById[rid]?.players ?? []) : []
-    const fill =
-      side && data.horizon.length
-        ? slotFill({ slots: analysis.slots, players: data.players, horizon: data.horizon, floor: analysis.horizonReplacement, capacity: analysis.capacity, pts: analysis.horizon.perWeek, roster, sends: side.sends, receives: side.receives })
-        : null
+    const fill = side
+      ? cardFill({ slots: analysis.slots, players: data.players, horizon: data.horizon, floor: analysis.horizonReplacement, capacity: analysis.capacity, pts: analysis.horizon.perWeek }, roster, side.sends, side.receives)
+      : null
     const perceived = models.perceived
     const consensus = side && perceived ? Math.round((tradeValue(side.receives, perceived, analysis.currency, false) - tradeValue(side.sends, perceived, analysis.currency, true)) * 100) / 100 : null
     const leverage = rid != null && rid === partner ? (lev === undefined ? undefined : lev ? { playoffs: lev.partner.playoffs, title: lev.partner.title, after: lev.after.partner.playoffs } : null) : null
@@ -377,7 +376,7 @@ const SharePanel = ({ deal, onClose, titleId, phone }: { deal: Deal; onClose: ()
     if (!f || !card) return
     // The title doubles as the caption, for chat apps that drop a shared file's title. It names the teams only: never
     // a figure of the sender's.
-    const { title } = cardText(card)
+    const { title } = tradeText(card)
     navigator.share({ files: [f], title, text: title }).then(
       () => say(null),
       (e) => ((e as DOMException)?.name === 'AbortError' ? say(null) : say({ tone: 'bad', text: 'Could not open the share sheet. Download the image instead.' })),
@@ -447,7 +446,7 @@ const SharePanel = ({ deal, onClose, titleId, phone }: { deal: Deal; onClose: ()
         <canvas
           ref={canvas}
           role="img"
-          aria-label={card ? `Preview: ${cardText(card).title}. ${cardText(card).description}` : 'Preview'}
+          aria-label={card ? `Preview: ${tradeText(card).title}. ${tradeText(card).description}` : 'Preview'}
           className={cx('relative block border border-ff-line2 bg-ff-panel shadow-[0_10px_30px_-14px_rgb(0_0_0/0.5)]', (!drawn || !box) && 'invisible')}
           style={{ width: Math.floor(fmtLabel.w * fitScale), height: Math.floor(fmtLabel.h * fitScale) }}
         />

@@ -13,7 +13,7 @@ import { READOUT } from '@/features/model/modelTabs'
 import type { TradeView } from '@/engine/tradeView'
 import type { BracketLayout } from '@/engine/bracketView'
 import { isPlayoffMode } from '@/engine/playoffMode'
-import { managerTerms, type AcceptRead } from '@/engine/behavior'
+import { managerTerms, type AcceptRead, type Offer } from '@/engine/behavior'
 import { applyLessons, ideaKey, learn, loadGrades, saveGrades, type GradeRecord, type Grades } from '@/engine/grades'
 import { useSharedPrior, type SharedPrior } from '@/data/sharedGrades'
 import type { TradeIdea } from '@/engine/trades'
@@ -333,7 +333,7 @@ const LeagueSync = () => {
         if (leagueKey) saveGrades(leagueKey, next)
         setEditedGrades({ key: leagueKey, g: next })
       },
-      apply: (read: AcceptRead, idea: TradeIdea) => applyLessons(read, idea, lessons, name, posOf),
+      apply: (read: AcceptRead, idea: Offer) => applyLessons(read, idea, lessons, name, posOf),
     }
   }, [gradeMap, leagueKey, loaded?.players, sharedPrior, models?.behavior])
   // What every league view reads. A new object for any change in it, but each reader names the parts it reads

@@ -4,7 +4,7 @@ import { AVAILABILITY_PRIOR_GAMES, BASE_AVAILABILITY, HEALTHY_DECAY, NEXT_MAN_SH
 import { starterDemand } from '@/engine/lineup'
 import { DEFAULT_POWER_WEIGHTS, RESULTS_PRIOR_GAMES, type PowerWeights } from '@/engine/power'
 import { clearFantasyCache } from '@/data/sleeper'
-import { DEFAULT_TRADE_CONFIG, DEFAULT_WAIVER_DEPTH, SUGGESTED_TRADE_CONFIG, type TradeConfig } from '@/engine/trades'
+import { DEFAULT_TRADE_CONFIG, SUGGESTED_TRADE_CONFIG, WAIVER_DEPTH, type TradeConfig } from '@/engine/trades'
 import type { LeagueData } from '@/data/useLeagueData'
 import { DEFAULT_MODEL, type ModelConfig } from '@/engine/war'
 import { HBars, Histogram, Legend, MiniLines } from '@/shared/ui/charts'
@@ -61,7 +61,7 @@ const INTRO: Partial<Record<Sub, { what: string; you: string | null; how?: strin
   backtest: { what: 'Each model graded on games it had not seen. Lower Brier is better; a coin flip scores 0.250.', you: null },
   behavior: { what: 'How each manager trades, read from the league’s transactions. Feeds the yes-odds on trade cards.', you: null },
   data: { what: 'What was loaded, from where, and when.', you: null },
-  value: { what: 'What a player is worth: points per week over the starter you could replace him with.', you: 'the three sliders. They move values, trades and rankings everywhere.' },
+  value: { what: 'What a player is worth: points per week over the starter you could replace him with.', you: 'replacement depth (moves values, trades and the forecast) and recency half-life (moves “Now” and roster strength).' },
   power: { what: 'How the Composite ranking weighs each signal.', you: 'the weights. They only change the Composite view on Power Rank.' },
   availability: { what: 'How injuries and absences are priced, and where the lost points go.', you: null },
   engine: { what: 'How trades are searched and scored.', you: null },
@@ -415,23 +415,6 @@ const ValueTab = ({ data, analysis, baseline, model, setModel }: { data: LeagueD
         onChange={(v) => setModel({ ...model, halfLife: v })}
         hint="How fast old weeks fade in “Now” WAR and roster strength. A week this old counts half."
       />
-      <Param
-        name="riskAversion"
-        onRelease
-        label="Risk aversion"
-        value={model.riskAversion}
-        def={DEFAULT_MODEL.riskAversion}
-        min={0}
-        max={1}
-        step={0.05}
-        format={(v) => v.toFixed(2)}
-        onChange={(v) => setModel({ ...model, riskAversion: v })}
-        hint={
-          <>
-            <N>PPG − λ·σ</N>. Raise it to favour floors over ceilings.
-          </>
-        }
-      />
     </Panel>
   )
   const definitions = (
@@ -722,7 +705,7 @@ const AvailabilityTab = ({ data, analysis }: { data: LeagueData; analysis: Analy
         </Panel>
         <Panel title="Points that move to teammates">
           <HBars rows={Object.entries(TRANSFER).map(([k, v]) => ({ key: k, label: k, value: v }))} format={(v) => pct(v)} max={1} slot="s2" />
-          <p className="mt-2 text-11.5 text-ff-muted">Measured on 2026 weeks where Sleeper zeroed a starter, then brought him back.</p>
+          <p className="mt-2 text-11.5 text-ff-muted">Measured on starters’ missed games, 2023–25.</p>
         </Panel>
       </div>
     </>
@@ -809,7 +792,6 @@ const CONFIG_NOTES: Record<keyof TradeConfig, string> = {
   maxValueAsk: 'Trade value you may ask for beyond what you send. Default; the Limits sliders on Trades override it.',
   maxValueGive: 'Trade value you may send beyond what you get back, before a deal is dropped as a giveaway.',
   minReturn: 'Share of the bigger side’s trade value the smaller side must come back with: no star for nothing.',
-  minWeeksBetter: 'Weeks a deal must help your lineup, once three or more are priced: a one-week gain is a bye patch.',
   scoredPerTeam: 'Shortlist per partner that gets exact week-by-week scoring.',
   perPartner: 'Most suggestions from one roster.',
   limit: 'Suggestions returned.',
@@ -909,7 +891,7 @@ const EngineTab = ({ data, analysis, baseline }: { data: LeagueData; analysis: A
           sub={data.playoffWeeks.length ? `wks ${data.playoffWeeks.join(', ')}` : 'no playoff weeks'}
         />
         <Stat label="Roster capacity" value={analysis.capacity} hint="Players a roster holds; extra bodies force a cut." />
-        <Stat label="Waiver depth" value={DEFAULT_WAIVER_DEPTH} hint="Replacement players counted per position." />
+        <Stat label="Waiver depth" value={WAIVER_DEPTH} hint="Replacement players counted per position." />
       </StatGrid>
 
       <Panel title="Horizon weeks and weights" actions={<span className="font-mono text-10.5">source: {data.horizonSource}</span>}>

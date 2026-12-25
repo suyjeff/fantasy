@@ -1,15 +1,6 @@
-// Two-sided trade search.
-//
-// The question this answers is not "who is the best player I could get" but
-// "which player, on which roster, lifts MY optimal lineup the most, and what
-// can I send back that barely dents my lineup while plugging a hole in theirs".
-// Those are different questions: a receiver who would be a league-winner on a
-// thin roster is worth nearly nothing to a team already starting three better
-// ones.
-//
-// Everything is measured in one unit — points per week added to a team's
-// optimal starting lineup over the weeks ahead — so both halves of a deal are
-// priced on the same scale.
+// Two-sided trade search: which player, on which roster, lifts your best lineup most, and what you can send back that
+// barely dents yours while plugging a hole in theirs. Everything is in one unit, points a week added to a team's best
+// lineup over the weeks ahead, so both halves of a deal are priced on the same scale.
 
 import { dealTier, tradeValue, UNTRADED_POSITIONS, type Currency } from './currency'
 import { optimalLineup, starterDemand, type LineupPlayer, type Slot } from './lineup'
@@ -45,22 +36,14 @@ export type HorizonValues = {
   perWeek: Record<string, number>
   /** Mean points per week the player is actually projected to play. */
   perActive: Record<string, number>
-  /** How many of the horizon's weeks carry a nonzero projection. */
-  activeWeeks: Record<string, number>
-  weeks: number
 }
 
 /**
- * Both readings matter, for different jobs.
- *
- * `perWeek` is what a roster gets from holding the player, so it belongs
- * anywhere availability is part of the answer. `perActive` is what the player
- * is, so it belongs in anything resembling a market price — an owner does not
- * mark their quarterback down because week 7 is his bye.
+ * `perWeek` is what a roster gets from holding the player, so it belongs wherever availability is part of the answer.
+ * `perActive` is what the player is, so it belongs in a price: nobody marks a quarterback down for his bye.
  */
 export const horizonValues = (horizon: Horizon): HorizonValues => {
   const sums: Record<string, number> = {}
-  const active: Record<string, number> = {}
   const activeWeight: Record<string, number> = {}
   let totalWeight = 0
   for (const week of horizon) {
@@ -69,10 +52,7 @@ export const horizonValues = (horizon: Horizon): HorizonValues => {
     for (const id of Object.keys(week.pts)) {
       const v = week.pts[id]
       sums[id] = (sums[id] ?? 0) + v * wt
-      if (v > 0) {
-        active[id] = (active[id] ?? 0) + 1
-        activeWeight[id] = (activeWeight[id] ?? 0) + wt
-      }
+      if (v > 0) activeWeight[id] = (activeWeight[id] ?? 0) + wt
     }
   }
   const perWeek: Record<string, number> = {}
@@ -82,7 +62,7 @@ export const horizonValues = (horizon: Horizon): HorizonValues => {
     perWeek[id] = round2(sums[id] / n)
     perActive[id] = round2(sums[id] / (activeWeight[id] || n))
   }
-  return { perWeek, perActive, activeWeeks: active, weeks: horizon.length }
+  return { perWeek, perActive }
 }
 
 /** How many players a roster may hold. IR and taxi spots do not count. */
@@ -97,33 +77,26 @@ export type WaiverFloor = Record<string, number>
 const WAIVER_PREFIX = '__fa__'
 
 /**
- * Replacement-level bodies available at each position at once. One is the
- * realistic number: an owner can cover a bye or an injury off the wire, but
- * nobody starts three streamers in the same week, and letting them would price
- * roster depth at nothing and hide every trade worth making.
+ * Replacement-level bodies available at each position at once. An owner can cover a bye or an injury off the wire, but
+ * nobody starts three streamers in one week, and letting them would price roster depth at nothing.
  */
-export const DEFAULT_WAIVER_DEPTH = 1
+export const WAIVER_DEPTH = 1
 
 /** True for the stand-in the evaluator drops into a slot nobody on the roster can fill. */
 export const isWaiverFill = (id: string) => id.startsWith(WAIVER_PREFIX)
 
 /**
- * A pool of freely available players, deep enough that no slot ever goes empty.
- *
- * Without this an empty slot scores zero, which prices a starter's bye week at
- * his full output and makes every roster with a bye look like it urgently needs
- * a trade. It does not: it needs a waiver claim. Charging the bye at
- * starter-minus-replacement instead is both what actually happens and what
- * keeps one week from swamping a six-week average.
+ * Freely available players, so no slot ever goes empty. An empty slot would price a starter's bye at his full output and
+ * make every roster with a bye look like it needs a trade, when it needs a waiver claim.
  */
-const waiverPool = (slots: Slot[], floor: WaiverFloor, depth: number): LineupPlayer[] => {
+const waiverPool = (slots: Slot[], floor: WaiverFloor): LineupPlayer[] => {
   const eligible = new Set<string>()
   for (const s of slots) for (const pos of s.eligible) eligible.add(pos)
   const out: LineupPlayer[] = []
   for (const pos of eligible) {
     const pts = floor[pos] ?? 0
     if (pts <= 0) continue
-    for (let i = 0; i < depth; i++) out.push({ id: `${WAIVER_PREFIX}${pos}${i}`, fpos: [pos], pts })
+    for (let i = 0; i < WAIVER_DEPTH; i++) out.push({ id: `${WAIVER_PREFIX}${pos}${i}`, fpos: [pos], pts })
   }
   return out
 }
@@ -148,10 +121,9 @@ export const makeLineupEval = (
   players: PlayerMap,
   pts: Record<string, number>,
   floor: WaiverFloor = {},
-  waiverDepth = DEFAULT_WAIVER_DEPTH,
 ) => {
   const cache = new Map<string, number>()
-  const pool = waiverPool(slots, floor, waiverDepth)
+  const pool = waiverPool(slots, floor)
   const total = (ids: string[]): number => {
     const key = [...ids].sort().join(',')
     const hit = cache.get(key)
@@ -169,26 +141,17 @@ export const makeLineupEval = (
   return { total, assign, pts }
 }
 
-export type LineupEval = ReturnType<typeof makeLineupEval>
-
 /**
- * Optimal lineup averaged over the horizon, solved one week at a time.
- *
- * This has to be per week. Setting a lineup from average projections and
- * solving once is a different — and wrong — calculation: it cannot see that a
- * backup quarterback is worth nothing in five weeks and worth a full starter in
- * the sixth, when the starter is on bye. Averaging first quietly smears that
- * spike across every week and misprices exactly the depth trades this tool
- * exists to find.
+ * Best lineup over the horizon, solved one week at a time. A lineup set from average projections cannot see that a backup
+ * quarterback is worth nothing in five weeks and a full starter in the sixth, when the starter is on bye.
  */
 export const makeHorizonEval = (
   slots: Slot[],
   players: PlayerMap,
   horizon: Horizon,
   floor: WaiverFloor = {},
-  waiverDepth = DEFAULT_WAIVER_DEPTH,
 ) => {
-  const weekly = horizon.map((w) => makeLineupEval(slots, players, w.pts, floor, waiverDepth))
+  const weekly = horizon.map((w) => makeLineupEval(slots, players, w.pts, floor))
   const cache = new Map<string, number[]>()
   const perWeek = (ids: string[]): number[] => {
     const key = [...ids].sort().join(',')
@@ -203,13 +166,7 @@ export const makeHorizonEval = (
   return { total, perWeek, weekly, weeks: horizon.map((w) => w.week), weights }
 }
 
-export type HorizonEval = ReturnType<typeof makeHorizonEval>
-
-/**
- * Apply a trade to one side. A team taking back more players than it sends has
- * to get under the roster limit, and would cut its least useful body to do it,
- * so that is what we model rather than pretending the extra spot is free.
- */
+/** Apply a trade to one side. A team over the roster limit after it cuts its least useful players, never one just acquired. */
 export const applyTrade = (
   ids: string[],
   out: string[],
@@ -229,81 +186,29 @@ export const applyTrade = (
   return next.filter((id) => !cut.has(id))
 }
 
-// ---------- Pricing a player on the open market ----------
+/** What a deal does to one team: its best lineup's gain, in points a week and week by week, and who it would cut to fit. */
+export type SideRead = { lineup: number; perWeek: { week: number; delta: number }[]; weeksBetter: number; cuts: string[] }
 
-/**
- * Points per week of the first player at each position nobody could start.
- * `benchFactor` pushes the line past the last starter and into the bench,
- * roughly where a waiver pickup sits.
- */
-export const projectedReplacement = (
-  pts: Record<string, number>,
-  players: PlayerMap,
-  rosterPositions: string[],
-  numTeams: number,
-  benchFactor = 0.6,
-): Record<string, number> => {
-  const demand = starterDemand(rosterPositions, numTeams)
-  const byPos: Record<string, number[]> = {}
-  for (const id of Object.keys(pts)) {
-    const pos = players[id]?.pos
-    if (!pos || demand[pos] === undefined) continue
-    ;(byPos[pos] ??= []).push(pts[id])
+/** Price one side of a deal. The search, the builder and the assistant all read a side here, so their numbers agree. */
+export const sideRead = (ev: ReturnType<typeof makeHorizonEval>, roster: string[], sends: string[], receives: string[], capacity: number, pts: Record<string, number>): SideRead => {
+  const kept = applyTrade(roster, sends, receives, capacity, pts)
+  const before = ev.perWeek(roster)
+  const perWeek = ev.perWeek(kept).map((after, i) => ({ week: ev.weeks[i], delta: round2(after - before[i]) }))
+  return {
+    lineup: round2(wmean(perWeek.map((w) => w.delta), ev.weights)),
+    perWeek,
+    weeksBetter: perWeek.filter((w) => w.delta > 0.05).length,
+    cuts: roster.filter((id) => !sends.includes(id) && !kept.includes(id)),
   }
-  const out: Record<string, number> = {}
-  for (const pos of Object.keys(demand)) {
-    const sorted = (byPos[pos] ?? []).sort((a, b) => b - a)
-    if (!sorted.length) {
-      out[pos] = 0
-      continue
-    }
-    const rank = Math.max(1, Math.round(demand[pos] * (1 + benchFactor)))
-    const idx = Math.min(rank - 1, sorted.length - 1)
-    out[pos] = round2(mean(sorted.slice(Math.max(0, idx - 1), Math.min(sorted.length, idx + 2))))
-  }
-  return out
 }
 
-/**
- * Roster-blind value: points per week above the position's replacement level.
- * This is what a player is worth to *someone*, which is the number an owner has
- * in mind when deciding whether an offer is insulting. Feed it `perActive` —
- * a bye inside an arbitrary window is not a reason to mark a player down.
- */
-export const marketValues = (
-  pts: Record<string, number>,
-  players: PlayerMap,
-  replacement: Record<string, number>,
-): Record<string, number> => {
-  const out: Record<string, number> = {}
-  for (const id of Object.keys(pts)) {
-    const pos = players[id]?.pos
-    if (!pos) continue
-    out[id] = round2(pts[id] - (replacement[pos] ?? 0))
-  }
-  return out
-}
-
-/** Mean points of the players who would actually start at a position league-wide. */
-export const averageStarter = (
-  pts: Record<string, number>,
-  players: PlayerMap,
-  rosterPositions: string[],
-  numTeams: number,
-): Record<string, number> => {
-  const demand = starterDemand(rosterPositions, numTeams)
-  const byPos: Record<string, number[]> = {}
-  for (const id of Object.keys(pts)) {
-    const pos = players[id]?.pos
-    if (!pos || demand[pos] === undefined) continue
-    ;(byPos[pos] ??= []).push(pts[id])
-  }
-  const out: Record<string, number> = {}
-  for (const pos of Object.keys(demand)) {
-    const sorted = (byPos[pos] ?? []).sort((a, b) => b - a)
-    out[pos] = round2(mean(sorted.slice(0, Math.max(1, Math.round(demand[pos])))))
-  }
-  return out
+/** The starting slot a deal improves most in one week, if any by more than a twentieth of a point. */
+export const slotFill = (week: ReturnType<typeof makeLineupEval>, roster: string[], sends: string[], receives: string[], capacity: number, pts: Record<string, number>) => {
+  const slotPts = (ids: string[]) => week.assign(ids).assignments.map((p) => p?.pts ?? 0)
+  const before = slotPts(roster)
+  const gains = slotPts(applyTrade(roster, sends, receives, capacity, pts)).map((after, index) => ({ index, before: before[index], after, gain: after - before[index] }))
+  const best = gains.sort((a, b) => b.gain - a.gain)[0]
+  return best?.gain > 0.05 ? best : null
 }
 
 // ---------- Team needs ----------
@@ -330,19 +235,14 @@ export type TeamNeeds = {
   byPos: Record<string, number>
   /** The position where an upgrade would help this team most. */
   worstPos: string | null
-  worstSlot: SlotNeed | null
 }
 
 const SYNTHETIC = '__avg_starter__'
 
 /**
- * What each team's lineup produces slot by slot, and what a league-average
- * starter at each position would add.
- *
- * The second number is the honest measure of a hole. A team can sit below
- * average at running back and still not need one, because its flex already
- * absorbs the upgrade; another can look fine everywhere and still gain four
- * points a week from one more starter, because its bench is empty behind a bye.
+ * What each team's lineup produces slot by slot, and what a league-average starter at each position would add. The second
+ * is the measure of a hole: a team below average at running back may not need one, because its flex absorbs the
+ * upgrade, and one that looks fine everywhere may gain four points a week from a starter behind a bye.
  */
 export const teamNeeds = (
   teams: TradeTeam[],
@@ -369,7 +269,7 @@ export const teamNeeds = (
   const probeHorizon: Horizon = horizon.map((w) => {
     const pts = { ...w.pts }
     for (const pos of positions) pts[`${SYNTHETIC}${pos}`] = starters[pos]
-    return { week: w.week, pts }
+    return { ...w, pts }
   })
   const probe = makeHorizonEval(slots, probePlayers, probeHorizon, floor)
 
@@ -377,7 +277,6 @@ export const teamNeeds = (
   const perTeamSlots: Record<number, number[]> = {}
   const firstWeekStarters: Record<number, (string | null)[]> = {}
   const totalWeight = horizon.reduce((a, w) => a + (w.weight ?? 1), 0)
-  const first = makeLineupEval(slots, players, horizon[0].pts, floor)
   const weekEvals = horizon.map((w) => makeLineupEval(slots, players, w.pts, floor))
   for (const team of teams) {
     const sums = slots.map(() => 0)
@@ -385,11 +284,11 @@ export const teamNeeds = (
       const ev = weekEvals[wi]
       const wt = w.weight ?? 1
       ev.assign(team.players).assignments.forEach((p, i) => {
-        sums[i] += (p ? (isWaiverFill(p.id) ? p.pts : (w.pts[p.id] ?? 0)) : 0) * wt
+        sums[i] += (p?.pts ?? 0) * wt
       })
     })
     perTeamSlots[team.rosterId] = sums.map((s) => s / (totalWeight || 1))
-    firstWeekStarters[team.rosterId] = first.assign(team.players).assignments.map((p) => (p && !isWaiverFill(p.id) ? p.id : null))
+    firstWeekStarters[team.rosterId] = weekEvals[0].assign(team.players).assignments.map((p) => (p && !isWaiverFill(p.id) ? p.id : null))
   }
   const leagueAvgBySlot = slots.map((_, i) => round2(mean(teams.map((t) => perTeamSlots[t.rosterId][i] ?? 0))))
 
@@ -415,7 +314,6 @@ export const teamNeeds = (
       slots: slotNeeds,
       byPos,
       worstPos: ranked[0] ?? null,
-      worstSlot: [...slotNeeds].sort((a, b) => a.gap - b.gap)[0] ?? null,
     }
   }
   return out
@@ -436,35 +334,17 @@ export type TradeConfig = {
   beamWidth: number
   /** Minimum points per week the deal must add to your optimal lineup. */
   minMyGain: number
-  /**
-   * Minimum it must add to theirs. Zero asks for deals the other owner should
-   * take on the merits. Going negative surfaces the ones you would have to talk
-   * them into, which is most of what actually gets offered in a league.
-   */
+  /** Minimum it must add to theirs. Below zero are the deals you would have to talk them into. */
   minTheirGain: number
-  /**
-   * How much more trade value you may ask for than you send, in points per
-   * week (as people price it, see currency.ts), before a deal is treated as a
-   * lowball and dropped.
-   */
+  /** Trade value (currency.ts), pts/wk, you may ask for beyond what you send before a deal is dropped as a lowball. */
   maxValueAsk: number
   /**
-   * How much more trade value you may send than you get back before the deal
-   * is dropped as a giveaway. The mirror of `maxValueAsk`: lineup math alone is
-   * happy to hand over a star the model has written down, for a bench body.
+   * The mirror: what you may send beyond what you get back before it is dropped as a giveaway. Lineup math alone is happy
+   * to hand over a star the model has written down for a bench body.
    */
   maxValueGive: number
-  /**
-   * The lesser side's trade value as a share of the greater's, below which a
-   * deal is dropped however the absolute gap reads: nobody sends a star for
-   * nothing, and nobody takes nothing for one. Zero turns it off.
-   */
+  /** The lesser side's trade value as a share of the greater's, below which a deal is dropped however small the gap. */
   minReturn: number
-  /**
-   * Weeks of the horizon the deal must make your lineup better, once there are
-   * at least three to judge by. A one-week gain is a bye patch, not an upgrade.
-   */
-  minWeeksBetter: number
   /** Deals per partner that get the exact week-by-week scoring. */
   scoredPerTeam: number
   /** Most suggestions per partner in the final list, so one roster cannot crowd out the rest. */
@@ -483,16 +363,12 @@ export const DEFAULT_TRADE_CONFIG: TradeConfig = {
   maxValueAsk: 4,
   maxValueGive: 3,
   minReturn: 0.5,
-  minWeeksBetter: 2,
   scoredPerTeam: 90,
   perPartner: 6,
   limit: 40,
 }
 
-/**
- * What the Trades page runs on top of the defaults: a longer list, since the
- * page groups near-copies into one card and filters by makeup and partner.
- */
+/** What the Trades page adds to the defaults: a longer list, since it groups near-copies into one card and filters. */
 export const SUGGESTED_TRADE_CONFIG: Partial<TradeConfig> = { limit: 80, perPartner: 8 }
 
 /** Shape of a deal from your side: who sends more bodies. */
@@ -537,16 +413,9 @@ export type TradeIdea = {
   theirGain: number
   /** What leaving your roster costs you, before counting what comes back. */
   myCost: number
-  /**
-   * Trade value in minus out, priced the way managers price players (see
-   * currency.ts): reputation counted, stars dear, streamers cheap, the other
-   * side's drafted players at a premium. Positive means you are asking for one.
-   */
+  /** Trade value in minus out, as managers price players (currency.ts). Positive: you are asking for a premium. */
   valueAsk: number
-  /**
-   * Weeks of the horizon your lineup is better off. A deal that only pays in
-   * one week is a bye patch, not an upgrade, however good the average looks.
-   */
+  /** Weeks of the horizon your lineup is better off: one that pays in a single week is a bye patch. */
   weeksBetter: number
   weeks: number
   /** The slot on their roster the deal upgrades, and by how much. */
@@ -585,7 +454,7 @@ export type TradeSearchInput = {
   /** Replacement level per position: the lineup floor any owner can reach via waivers. */
   floor?: WaiverFloor
   /**
-   * How the room's price for a player moves off his last game or two (momentum.ts): below 1 off a dud, above 1
+   * How the room's price for a player moves off his last game (momentum.ts): below 1 off a dud, above 1
    * off a spike. Deals that buy the first and sell the second climb the search and the list a little; prices
    * and the value filters stay on `tradeMarket`, so a card's numbers match the builder's.
    */
@@ -598,32 +467,11 @@ export type TradeSearchInput = {
    */
   perceived?: Record<string, number> | null
   config?: Partial<TradeConfig>
-  /** Optional hook for inspecting the search. */
-  onFunnel?: (f: TradeFunnel) => void
-}
-
-/** What the search looked at, for tuning it. */
-export type TradeFunnel = {
-  /** Packages screened, seeds and grown deals together. */
-  combinations: number
-  /** Deals that reached the exact week-by-week pass. */
-  scored: number
-  /** Packages screened out for being lopsided in trade value, either way; exact already, so cut before the exact pass. */
-  rejectedValueAsk: number
-  /** Packages screened out because their side would read them as a clear overpay or worse (currency.ts dealTier). */
-  rejectedLopsided: number
-  /** Deals that only help in a week or so of the horizon. */
-  rejectedBye: number
-  rejectedMyGain: number
-  rejectedTheirGain: number
-  /** Deals that passed every filter, before trimming to the final list. */
-  kept: number
 }
 
 /**
- * Top `n` overall, topped up so every shape keeps its best `perShape`. Without
- * this the single best cluster of deals — usually some two-for-two — crowds
- * every other makeup out of both the search and the shortlist.
+ * Top `n` overall, topped up so every shape keeps its best `perShape`: the best cluster of deals, usually some
+ * two-for-two, otherwise crowds every other makeup out.
  */
 const diverseTop = <T extends { give: string[]; get: string[]; objective: number }>(xs: T[], n: number, perShape: number): T[] => {
   const sorted = [...xs].sort((a, b) => b.objective - a.objective)
@@ -639,127 +487,60 @@ const diverseTop = <T extends { give: string[]; get: string[]; objective: number
   return [...out]
 }
 
-const dealKey = (give: string[], get: string[]) => `${[...give].sort().join(',')}>${[...get].sort().join(',')}`
-const cutBy = (before: string[], out: string[], incoming: string[], after: string[]) => {
-  const kept = new Set(after)
-  const leaving = new Set(out)
-  return before.filter((id) => !leaving.has(id) && !kept.has(id)).concat(incoming.filter((id) => !kept.has(id)))
-}
+const packageKey = (give: string[], get: string[]) => `${[...give].sort().join(',')}>${[...get].sort().join(',')}`
 
-/**
- * The exact week-by-week pricing of a deal, shared by the search and the
- * builder so a suggestion card and its "Adjust" view always agree.
- */
-const makeDealScorer = (
-  slots: Slot[],
-  players: PlayerMap,
-  horizon: Horizon,
-  floor: WaiverFloor,
-  capacity: number,
-  pts: Record<string, number>,
-  market: Record<string, number>,
-  currency?: Currency,
-) => {
+/** Prices deals between two teams, solving each lineup the deals share once. */
+const makeDealScorer = ({ slots, players, horizon, floor, capacity, pts, tradeMarket, currency }: Pick<TradeSearchInput, 'slots' | 'players' | 'horizon' | 'floor' | 'capacity' | 'pts' | 'tradeMarket' | 'currency'>) => {
   const exact = makeHorizonEval(slots, players, horizon, floor)
   const firstWeek = makeLineupEval(slots, players, horizon[0].pts, floor)
-  // Trade value as people price it (see currency.ts). A player below replacement
-  // has none, not negative value — otherwise asking for someone's worst bench
-  // body would shave the premium you ask for. Their players carry their
-  // manager's attachment; yours are priced as they would price them.
-  const valueOf = (ids: string[], theirs: boolean) => tradeValue(ids, market, currency, theirs)
-  const bases = new Map<number, number[]>()
-  const baseOf = (team: TradeTeam) => {
-    let b = bases.get(team.rosterId)
-    if (!b) bases.set(team.rosterId, (b = exact.perWeek(team.players)))
-    return b
-  }
-  // What sending a set costs your lineup before anything comes back. Many deals share a give side.
-  const costs = new Map<string, number>()
-  const myCost = (me: TradeTeam, give: string[]) => {
-    const key = [...give].sort().join(',')
-    let c = costs.get(key)
-    if (c === undefined) {
-      const base = baseOf(me)
-      c = round2(wmean(exact.perWeek(me.players.filter((id) => !give.includes(id))).map((v, i) => base[i] - v), exact.weights))
-      costs.set(key, c)
-    }
-    return c
-  }
-  const slotPts = (ids: string[]) => firstWeek.assign(ids).assignments.map((p) => (p ? (isWaiverFill(p.id) ? p.pts : (horizon[0].pts[p.id] ?? 0)) : 0))
+  // A player below replacement has no trade value, not negative value: otherwise asking for someone's worst bench body
+  // would shave the premium you ask for. Their players carry their manager's attachment.
+  const valueOf = (ids: string[], theirs: boolean) => tradeValue(ids, tradeMarket, currency, theirs)
 
-  /** Gains, cuts and value ask. `fills` is left null; label it with `fillsFor`. */
+  /** `fills` is left null: it costs a fuller solve, so only a deal that will be shown gets it (`fillsFor`). */
   const score = (me: TradeTeam, partner: TradeTeam, give: string[], get: string[]): TradeIdea => {
-    const myBase = baseOf(me)
-    const theirBase = baseOf(partner)
-    const myRoster = applyTrade(me.players, give, get, capacity, pts)
-    const theirRoster = applyTrade(partner.players, get, give, capacity, pts)
-    const myAfter = exact.perWeek(myRoster)
-    const theirAfter = exact.perWeek(theirRoster)
-    const perWeek = exact.weeks.map((week, i) => ({ week, mine: round2(myAfter[i] - myBase[i]), theirs: round2(theirAfter[i] - theirBase[i]) }))
-    const myGain = round2(wmean(perWeek.map((w) => w.mine), exact.weights))
-    const theirGain = round2(wmean(perWeek.map((w) => w.theirs), exact.weights))
+    const mine = sideRead(exact, me.players, give, get, capacity, pts)
+    const theirs = sideRead(exact, partner.players, get, give, capacity, pts)
+    const whole = exact.perWeek(me.players)
+    const sent = exact.perWeek(me.players.filter((id) => !give.includes(id)))
     return {
       partnerId: partner.rosterId,
       give,
       get,
       shape: tradeShape(give.length, get.length),
-      myGain,
-      theirGain,
-      myCost: myCost(me, give),
+      myGain: mine.lineup,
+      theirGain: theirs.lineup,
+      myCost: round2(wmean(sent.map((v, i) => whole[i] - v), exact.weights)),
       valueAsk: round2(valueOf(get, true) - valueOf(give, false)),
-      weeksBetter: perWeek.filter((w) => w.mine > 0.05).length,
-      weeks: perWeek.length,
+      weeksBetter: mine.weeksBetter,
+      weeks: mine.perWeek.length,
       fills: null,
-      myCuts: cutBy(me.players, give, get, myRoster),
-      theirCuts: cutBy(partner.players, get, give, theirRoster),
-      mutual: round2(Math.min(myGain, theirGain)),
-      perWeek,
+      myCuts: mine.cuts,
+      theirCuts: theirs.cuts,
+      mutual: round2(Math.min(mine.lineup, theirs.lineup)),
+      perWeek: mine.perWeek.map((w, i) => ({ week: w.week, mine: w.delta, theirs: theirs.perWeek[i].delta })),
     }
   }
 
   /** The partner's starting slot that improves most in the first week, if any does. */
-  const before = new Map<number, number[]>()
   const fillsFor = (partner: TradeTeam, idea: TradeIdea): TradeIdea['fills'] => {
-    let b = before.get(partner.rosterId)
-    if (!b) before.set(partner.rosterId, (b = slotPts(partner.players)))
-    const after = slotPts(applyTrade(partner.players, idea.get, idea.give, capacity, pts))
-    let fills: TradeIdea['fills'] = null
-    let bestDelta = 0.05
-    for (let i = 0; i < after.length; i++) {
-      const delta = after[i] - (b[i] ?? 0)
-      if (delta > bestDelta) {
-        bestDelta = delta
-        fills = { slot: slots[i].name, index: i, before: round2(b[i] ?? 0), after: round2(after[i]) }
-      }
-    }
-    return fills
+    const fill = slotFill(firstWeek, partner.players, idea.get, idea.give, capacity, pts)
+    return fill && { slot: slots[fill.index].name, index: fill.index, before: round2(fill.before), after: round2(fill.after) }
   }
 
   return { score, fillsFor, valueOf }
 }
 
 /**
- * Search every other roster for deals that leave both lineups better, in any
- * makeup up to the size caps: one-for-one, three-for-one consolidations,
- * one-for-three depth deals, two-for-two swaps.
+ * Search every other roster for deals that leave both lineups better, in any makeup up to the size caps.
  *
- * Enumerating every combination of up to four players a side is millions of
- * lineups per partner, so this grows deals instead. It seeds with every
- * one-for-one that helps you, then repeatedly tries adding one player to
- * either side — a sweetener from you when they need more, a second ask from
- * them when there is room — and keeps a growth only when it makes the deal
- * better. That is how people actually build offers, and it is why a
- * three-for-one turns up only when the third piece earns its place.
+ * Every combination of up to four players a side is millions of lineups per partner, so this grows deals the way people
+ * build offers: from every one-for-one that helps you, adding one player to either side while it makes the deal better.
+ * Growth is steered by a cheap screen on mean weekly points; the best deals per partner are then scored week by week,
+ * and only those exact numbers are reported or filtered on.
  *
- * Two passes, as before. Growth is steered by a cheap screen on mean weekly
- * points; the most promising deals per partner are then re-scored week by
- * week, and only those exact numbers are reported or filtered on. Uneven deals
- * cost the side taking more bodies its least useful player, and say who.
- */
-/**
- * The trade search as steps (findTrades runs it through): it yields between pieces of work (a partner's seeds, each
- * parent grown, each deal priced exactly), so a caller can spread it over turns of the main thread (src/engine/simRunner
- * runSteps) and stop it when its answer is no longer wanted. The answer is the same however it is run.
+ * It yields between pieces of work, so a caller can spread it over turns of the main thread (simRunner.ts runSteps) and
+ * stop it when its answer is no longer wanted.
  */
 export function* findTradesSteps(input: TradeSearchInput): Generator<void, TradeIdea[]> {
   const cfg = { ...DEFAULT_TRADE_CONFIG, ...(input.config ?? {}) }
@@ -768,38 +549,31 @@ export function* findTradesSteps(input: TradeSearchInput): Generator<void, Trade
   if (!horizon.length) return []
 
   const screen = makeLineupEval(slots, players, pts, floor)
-  const scorer = makeDealScorer(slots, players, horizon, floor, capacity, pts, market, input.currency)
+  const scorer = makeDealScorer(input)
   const { valueOf } = scorer
   const myScreenBase = screen.total(me.players)
   // Kickers and defenses are streamed, not traded: an offer built on one reads as a joke.
   const tradeable = (id: string) => !!players[id] && !UNTRADED_POSITIONS.has(players[id].pos)
   const mine = me.players.filter(tradeable)
 
-  const funnel: TradeFunnel = { combinations: 0, scored: 0, rejectedValueAsk: 0, rejectedLopsided: 0, rejectedBye: 0, rejectedMyGain: 0, rejectedTheirGain: 0, kept: 0 }
-  // Whether they would read it as past fair (a clear overpay or worse, where the read's odds collapse), on the prices
-  // the trade read judges it on (behavior.ts acceptRead): the room's where there are some, else the trade market,
-  // each moved by recent form, so a deal that passes here is not capped there. Raising `maxValueAsk` asks to see
-  // lowballs, so a clear overpay passes then; a lopsided deal or one that would never happen never does.
+  // Whether they would read it as past fair, on the same prices the trade read uses (behavior.ts acceptRead), so a deal
+  // that passes here is not capped there. Raising `maxValueAsk` asks to see lowballs, so a clear overpay passes then.
   const form = input.form ?? {}
   const judged = { ...(input.perceived ?? market) }
   for (const id of Object.keys(form)) judged[id] = Math.max(0, judged[id] ?? 0) * form[id]
   const passes = cfg.maxValueAsk > DEFAULT_TRADE_CONFIG.maxValueAsk ? ['fair', 'overpay'] : ['fair']
   const hopeless = (give: string[], get: string[]) => !passes.includes(dealTier({ gives: get, gets: give, prices: judged, currency: input.currency }).tier)
 
-  type State = { give: string[]; get: string[]; my: number; their: number; ask: number; imbalance: number; objective: number }
+  type State = { give: string[]; get: string[]; objective: number }
   /**
-   * What the search climbs. Your gain, plus credit for how much the other side
-   * gains (a deal both like is likelier to happen), minus a steep charge for
-   * every point below their bar and every point the trade values sit outside
-   * the fair band (either way), and a small charge per extra body so a piece
-   * has to earn its place.
+   * What the search climbs: your gain, some credit for theirs, a steep charge below their bar or outside the fair band,
+   * and a small one per extra body so a piece has to earn its place.
    */
   const objective = (my: number, their: number, imbalance: number, size: number, edge = 0) =>
     my + 0.3 * Math.min(their, my) - 2.5 * Math.max(0, cfg.minTheirGain - their) - 0.6 * imbalance - 0.15 * Math.max(0, size - 2) + 0.3 * edge
 
-  // Buying a player the room has marked down off a dud, or selling one it has marked up off a spike, is value
-  // the price does not show. Per player, in trade-value points: what you save getting him, or gain sending him.
-  // Bounded, so it breaks near-ties rather than making a deal.
+  // Buying a player off a dud, or selling one off a spike, is value the price does not show: per player, in trade-value
+  // points, what you save getting him or gain sending him. Bounded, so it breaks near-ties rather than making a deal.
   const edgeGet: Record<string, number> = {}
   const edgeGive: Record<string, number> = {}
   for (const id of Object.keys(form)) {
@@ -824,24 +598,19 @@ export function* findTradesSteps(input: TradeSearchInput): Generator<void, Trade
 
     /** Screen a deal once; later parents reaching the same deal get the cached state. */
     const evaluate = (give: string[], get: string[]): State => {
-      const key = dealKey(give, get)
+      const key = packageKey(give, get)
       const cached = seen.get(key)
       if (cached) return cached
-      funnel.combinations++
       const my = screen.total(applyTrade(me.players, give, get, capacity, pts)) - myScreenBase
       const their = screen.total(applyTrade(them.players, get, give, capacity, pts)) - theirScreenBase
-      const ask = valueOf(get, true) - valueOf(give, false)
       const lopsided = hopeless(give, get)
       // A hopeless deal is steered away from like a big value gap, so the search grows toward offers they could take.
       const imbalance = valueImbalance(valueOf(get, true), valueOf(give, false), cfg) + (lopsided ? 2 : 0)
-      const state = { give, get, my, their, ask, imbalance, objective: objective(my, their, imbalance, give.length + get.length, edgeOf(give, get)) }
+      const state = { give, get, objective: objective(my, their, imbalance, give.length + get.length, edgeOf(give, get)) }
       seen.set(key, state)
-      // Anything within a point of the gain bars goes to the exact pass: the
-      // screen misses in both directions by up to a point or so. The value
-      // balance is already exact, so it is cut here rather than wasting a slot.
-      if (lopsided) funnel.rejectedLopsided++
-      else if (imbalance > 0) funnel.rejectedValueAsk++
-      else if (my >= cfg.minMyGain - 1 && their >= cfg.minTheirGain - 1) pool.set(key, state)
+      // The screen misses by up to a point or so either way, so anything that close to the gain bars gets the exact pass.
+      // The value balance is already exact.
+      if (imbalance === 0 && my >= cfg.minMyGain - 1 && their >= cfg.minTheirGain - 1) pool.set(key, state)
       return state
     }
 
@@ -885,28 +654,23 @@ export function* findTradesSteps(input: TradeSearchInput): Generator<void, Trade
 
     // ---- Exact pass for this partner's most promising deals ----
     for (const cand of diverseTop([...pool.values()], cfg.scoredPerTeam, 20)) {
-      funnel.scored++
       const idea = scorer.score(me, them, cand.give, cand.get)
-      if (idea.myGain < cfg.minMyGain) funnel.rejectedMyGain++
-      else if (idea.theirGain < cfg.minTheirGain) funnel.rejectedTheirGain++
-      else if (idea.weeks >= 3 && idea.weeksBetter < cfg.minWeeksBetter) funnel.rejectedBye++
-      else ideas.push(idea)
+      if (idea.myGain >= cfg.minMyGain && idea.theirGain >= cfg.minTheirGain) ideas.push(idea)
       yield
     }
   }
-  funnel.kept = ideas.length
 
   // ---- Final list ----
   // Drop padding: if a smaller deal inside this one does at least as well for
   // both sides, the extra piece is not earning its place.
-  const byKey = new Map(ideas.map((i) => [dealKey(i.give, i.get), i]))
+  const byKey = new Map(ideas.map((i) => [packageKey(i.give, i.get), i]))
   const padded = (i: TradeIdea) => {
     for (const side of ['give', 'get'] as const) {
       if (i[side].length < 2) continue
       for (const id of i[side]) {
         const give = side === 'give' ? i.give.filter((x) => x !== id) : i.give
         const get = side === 'get' ? i.get.filter((x) => x !== id) : i.get
-        const smaller = byKey.get(dealKey(give, get))
+        const smaller = byKey.get(packageKey(give, get))
         if (smaller && smaller.myGain >= i.myGain - 0.05 && smaller.theirGain >= i.theirGain - 0.05) return true
       }
     }
@@ -939,7 +703,6 @@ export function* findTradesSteps(input: TradeSearchInput): Generator<void, Trade
     chosen.push(idea)
     perPartner.set(idea.partnerId, (perPartner.get(idea.partnerId) ?? 0) + 1)
   }
-  input.onFunnel?.(funnel)
 
   // Label the hole each surviving deal plugs. Left until last because the
   // unpruned solve is the expensive one and only deals on screen need it.
@@ -963,49 +726,34 @@ export const drain = <T>(gen: Generator<unknown, T>): T => {
 export const findTrades = (input: TradeSearchInput): TradeIdea[] => drain(findTradesSteps(input))
 
 /**
- * Price one hand-built deal with the same week-by-week math the search uses.
- * Any makeup, no filters: the builder wants the honest number even for a
- * terrible offer.
+ * Price hand-built deals with one partner, with the same week-by-week math the search uses. Any makeup, no filters: a
+ * terrible offer still gets its honest number. Empty deals are skipped.
  */
-export const scoreTrade = (input: {
-  slots: Slot[]
-  players: PlayerMap
-  horizon: Horizon
-  pts: Record<string, number>
-  me: TradeTeam
-  partner: TradeTeam
-  give: string[]
-  get: string[]
-  capacity: number
-  /** What each player fetches in a trade (currency.ts tradeMarket). */
-  tradeMarket: Record<string, number>
-  currency?: Currency
-  floor?: WaiverFloor
-}): TradeIdea | null => {
-  const { slots, players, horizon, pts, me, partner, give, get, capacity, tradeMarket: market } = input
-  if (!horizon.length || (!give.length && !get.length)) return null
-  const scorer = makeDealScorer(slots, players, horizon, input.floor ?? {}, capacity, pts, market, input.currency)
-  const idea = scorer.score(me, partner, give, get)
-  idea.fills = scorer.fillsFor(partner, idea)
-  return idea
+export const scoreTrades = (input: Omit<TradeSearchInput, 'others' | 'form' | 'perceived' | 'config'> & { partner: TradeTeam; deals: { give: string[]; get: string[] }[] }): TradeIdea[] => {
+  if (!input.horizon.length) return []
+  const scorer = makeDealScorer(input)
+  return input.deals
+    .filter(({ give, get }) => give.length || get.length)
+    .map(({ give, get }) => {
+      const idea = scorer.score(input.me, input.partner, give, get)
+      return { ...idea, fills: scorer.fillsFor(input.partner, idea) }
+    })
 }
 
-/**
- * `scoreTrade` for many deals with one partner, on one scorer: the lineups the deals share (yours as it stands,
- * theirs, a give side sent in several deals) are solved once. The same numbers, deal for deal; empty deals are skipped.
- */
-export const scoreTrades = (input: Omit<Parameters<typeof scoreTrade>[0], 'give' | 'get'> & { deals: { give: string[]; get: string[] }[] }): TradeIdea[] => {
-  const { slots, players, horizon, pts, me, partner, capacity, tradeMarket: market, deals } = input
-  if (!horizon.length) return []
-  const scorer = makeDealScorer(slots, players, horizon, input.floor ?? {}, capacity, pts, market, input.currency)
-  const out: TradeIdea[] = []
-  for (const { give, get } of deals) {
-    if (!give.length && !get.length) continue
-    const idea = scorer.score(me, partner, give, get)
-    idea.fills = scorer.fillsFor(partner, idea)
-    out.push(idea)
-  }
-  return out
+/** One hand-built deal (see `scoreTrades`), or null when there is nothing to price. */
+export const scoreTrade = ({ give, get, ...input }: Omit<Parameters<typeof scoreTrades>[0], 'deals'> & { give: string[]; get: string[] }): TradeIdea | null =>
+  scoreTrades({ ...input, deals: [{ give, get }] })[0] ?? null
+
+/** How many of your players, most valuable first, packages for a target are built from. */
+const PACKAGE_POOL = 10
+
+/** What you could send for one player: each of your most valuable tradeable players alone, then every pair of them. */
+export const packageGives = (mine: string[], target: string, price: (id: string) => number, players: PlayerMap): string[][] => {
+  const top = mine
+    .filter((id) => id !== target && !UNTRADED_POSITIONS.has(players[id]?.pos ?? ''))
+    .sort((a, b) => price(b) - price(a))
+    .slice(0, PACKAGE_POOL)
+  return [...top.map((x) => [x]), ...top.flatMap((x, i) => top.slice(i + 1).map((y) => [x, y]))]
 }
 
 // ---------- Who is worth chasing ----------
@@ -1018,11 +766,7 @@ export type TradeTarget = {
   add: number
   /** Points per week their own lineup would lose without them. */
   ownerCost: number
-  /**
-   * `add` minus `ownerCost`. The whole trade surplus in one number: positive
-   * means the player is worth more in your lineup than in theirs, which is the
-   * only reason a deal between two rational owners exists at all.
-   */
+  /** `add` minus `ownerCost`: positive means he is worth more in your lineup than in theirs. */
   surplus: number
   /** Points per week above replacement — what they cost in open-market terms. */
   market: number
@@ -1048,13 +792,8 @@ export type TargetSearchInput = {
 }
 
 /**
- * Every player not on your roster, ranked by what they would add to your
- * optimal lineup — the "who should I be asking about" list.
- *
- * `surplus` is the column that matters. A player who would add six points a
- * week to you and costs his owner five is an expensive ask; one who would add
- * four and costs his owner one is a deal waiting to happen, because the two of
- * you disagree about what he is worth without either of you being wrong.
+ * Every player not on your roster, ranked by what they would add to your best lineup. One who adds six points a week to
+ * you and costs his owner five is an expensive ask; one who adds four and costs his owner one is a deal waiting to happen.
  */
 export const findTargets = (input: TargetSearchInput): TradeTarget[] => {
   const { slots, players, horizon, me, others, rosteredBy, capacity, market, pts } = input
@@ -1065,7 +804,6 @@ export const findTargets = (input: TargetSearchInput): TradeTarget[] => {
   const myBase = exact.total(me.players)
   const screenBase = screen.total(me.players)
   const firstWeek = makeLineupEval(slots, players, horizon[0].pts, floor)
-  const mySlots = firstWeek.assign(me.players).assignments
 
   const pool: { id: string; ownerId: number | null; team: TradeTeam | null }[] = []
   for (const t of others) for (const id of t.players) if (players[id]) pool.push({ id, ownerId: t.rosterId, team: t })
@@ -1097,7 +835,7 @@ export const findTargets = (input: TargetSearchInput): TradeTarget[] => {
       ownerCost,
       surplus: round2(add - ownerCost),
       market: market[p.id] ?? 0,
-      slot: slot ?? (mySlots.some((a) => a?.id === p.id) ? null : null),
+      slot,
     })
   }
   return out.sort((a, b) => b.add - a.add).slice(0, input.limit ?? 60)

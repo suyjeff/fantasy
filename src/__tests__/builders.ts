@@ -1,6 +1,8 @@
 // Small builders two or more test files use.
 import type { AcceptRead } from '@/engine/behavior'
 import { seedsFrom } from '@/engine/bracket'
+import type { Currency } from '@/engine/currency'
+import type { Momentum } from '@/engine/momentum'
 import type { TradeIdea } from '@/engine/trades'
 import fx from './fixtures/bracket2025.json'
 
@@ -12,7 +14,6 @@ export const bracketOrder = seedsFrom(fx.rows, div)
 export const idea = (partnerId: number, give: string[], get: string[]) => ({ partnerId, give, get }) as unknown as TradeIdea
 export const read = (logit: number, perceivedAsk: number | null = 0): AcceptRead => ({
   index: Math.round(100 / (1 + Math.exp(-logit))),
-  band: 'possible',
   tier: 'fair',
   cap: null,
   capped: false,
@@ -22,5 +23,9 @@ export const read = (logit: number, perceivedAsk: number | null = 0): AcceptRead
   signals: [],
   logit,
 })
+
+/** A league with nothing to say about who its players are, or how anyone is doing. */
+export const PLAIN: Currency = { factor: {}, attached: new Set() }
+export const CALM: Momentum = { form: {}, teams: {}, market: {} }
 
 export const permutations = (xs: number[]): number[][] => (xs.length <= 1 ? [xs] : xs.flatMap((x, i) => permutations([...xs.slice(0, i), ...xs.slice(i + 1)]).map((p) => [x, ...p])))

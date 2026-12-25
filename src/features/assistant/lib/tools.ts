@@ -5,7 +5,7 @@ import { acceptRead, ODDS_MIN, oddsLabel, oddsPhrase } from '@/engine/behavior'
 import { dealFromIdea, readDeal, rostersOf, type Deal } from '@/engine/deal'
 import { suggestBid } from '@/engine/faab'
 import { leverageOf, leverageRun, lockKey, phi, phiInv, type SimTeam } from '@/engine/forecast'
-import { optimalLineup, type LineupPlayer } from '@/engine/lineup'
+import { optimalLineup, slotName, type LineupPlayer } from '@/engine/lineup'
 import { oneGame, playerCV, shownCalls, sideOf, winGain, type OneGame } from '@/engine/oneGame'
 import { myPlayoffs, tradeWindow } from '@/engine/playoffMode'
 import { formText } from '@/engine/momentum'
@@ -17,9 +17,8 @@ import { runSim } from '@/engine/simRunner'
 import { describeStanding } from '@/engine/currency'
 import { spanText } from '@/engine/context'
 import { pairSwaps } from '@/engine/swaps'
-import { applyTrade, findTrades, scoreTrade, scoreTrades, DEFAULT_TRADE_CONFIG, SUGGESTED_TRADE_CONFIG, type TradeIdea } from '@/engine/trades'
-import { packageGives } from '@/engine/tradeFor'
-import { mostWords, planWaivers } from '@/engine/waivers'
+import { applyTrade, findTrades, ideaKey, packageGives, scoreTrade, scoreTrades, DEFAULT_TRADE_CONFIG, SUGGESTED_TRADE_CONFIG, type TradeIdea } from '@/engine/trades'
+import { mostWords, waiverPlan } from '@/engine/waivers'
 import { searchTrades, tradeBase, waiverTargets } from '@/engine/search'
 import { gameFrom, ifPlays } from '@/features/startsit/lib/startSit'
 import { nameOf, teamName, type AsgmLeague } from './league'
@@ -112,7 +111,6 @@ const HURT = /^(IR|Out|PUP|Sus|Doubtful|Questionable)/i
 const posOf = (lg: AsgmLeague, id: string) => lg.data.players[id]?.pos ?? '?'
 export const lp = (lg: AsgmLeague, ids: string[], pts: (id: string) => number): LineupPlayer[] =>
   ids.filter((id) => lg.data.players[id]).map((id) => ({ id, fpos: lg.data.players[id].fpos?.length ? lg.data.players[id].fpos : [lg.data.players[id].pos], pts: pts(id) }))
-const slotName = (s: string) => s.replace('SUPER_FLEX', 'SF')
 const weeksText = (ws: number[]) => (ws.length ? (ws.length > 2 && ws[ws.length - 1] - ws[0] === ws.length - 1 ? `${ws[0]}–${ws[ws.length - 1]}` : ws.join(', ')) : 'none')
 const MY = (lg: AsgmLeague) => (lg.myRosterId != null ? lg.myRosterId : fail('this league has no team of yours loaded; name a team'))
 const noHorizon = (lg: AsgmLeague) => (!lg.data.horizon.length ? fail('the app has no projections for the weeks ahead right now (season over or the feed is down)') : null)
@@ -534,19 +532,6 @@ const startSitCards = (lg: AsgmLeague, rows: { id: string; p: number }[], week: 
   ...(rows.length > 1 ? [{ kind: 'compare' as const, title: rows.map((r) => nameOf(lg, r.id)).join(' vs '), ids: rows.slice(0, 4).map((r) => r.id) }] : []),
 ]
 
-/** Rank at his position by the model's rest-of-season value. */
-const modelPosRank = (lg: AsgmLeague, id: string) =>
-  memo(lg, 'posrank', () => {
-    const out: Record<string, number> = {}
-    const byPos: Record<string, string[]> = {}
-    for (const pid of Object.keys(lg.analysis.market)) {
-      const pos = lg.data.players[pid]?.pos
-      if (pos) (byPos[pos] ??= []).push(pid)
-    }
-    for (const ids of Object.values(byPos)) ids.sort((a, b) => lg.analysis.market[b] - lg.analysis.market[a]).forEach((pid, i) => (out[pid] = i + 1))
-    return out
-  })[id]
-
 /**
  * One entry per horizon week: opponent, what that defense means for him (favorable / neutral / unfavorable, with its
  * points allowed to his position against average), his expectation. "w15* @PIT favorable +12% 10.1".
@@ -595,7 +580,7 @@ const playerTool: ToolDef = {
     const ctx = data.context[id]
     if (perWeek != null) out.push(`Rest of season (weeks ${weeksText(data.horizon.map((h) => h.week))}): ${r1(perWeek)} pts/wk expected (${r1(active)} in weeks he plays)${ctx ? `, chance he plays a given week ${pct(ctx.play)}` : ''}.`)
     const v = analysis.market[id]
-    const mr = modelPosRank(lg, id)
+    const mr = lg.analysis.marketRanks[id]
     const ecr = data.consensus?.byId[id]
     const val: string[] = []
     if (v != null) val.push(`value ${signed(v)} pts/wk over replacement (model ${pl.pos}${mr ?? '?'})`)
@@ -914,7 +899,6 @@ const findTradesTool: ToolDef = {
       const price = (id: string) => lg.analysis.tradeMarket[id] ?? 0
       const cands: TradeIdea[] = []
       if (target) {
-        // The same packages the player sheet's "Trade for him" offers (src/engine/tradeFor), priced on one scorer.
         const p = lg.analysis.rosteredBy[target]!
         const deals = packageGives(mine, target, price, lg.data.players).map((give) => ({ give, get: [target] }))
         cands.push(...scoreTrades({ ...tradeInput(lg, me), partner: { rosterId: p, players: lg.analysis.teamById[p]?.players ?? [] }, deals }))
@@ -928,8 +912,8 @@ const findTradesTool: ToolDef = {
           }
         }
       }
-      const known = new Set(ideas.map((i) => `${i.partnerId}|${[...i.give].sort()}|${[...i.get].sort()}`))
-      const extra = cands.filter((i) => i.myGain > -0.5 && !known.has(`${i.partnerId}|${[...i.give].sort()}|${[...i.get].sort()}`))
+      const known = new Set(ideas.map(ideaKey))
+      const extra = cands.filter((i) => i.myGain > -0.5 && !known.has(ideaKey(i)))
       built = extra.length > 0
       ideas = [...ideas, ...extra]
     }
@@ -1007,31 +991,7 @@ const waiversTool: ToolDef = {
     const poWeeks = po.on && po.alive === true && po.weeks.length ? po.weeks : null
     const targets = waiverTargets(data, analysis, { weeks: poWeeks ?? undefined, rosterId: me })
     const drops = dropCandidates(analysis, me, models.perceived)
-    const startable = [...new Set(analysis.slots.flatMap((s) => s.eligible))]
-    const starts: Record<string, number> = {}
-    for (const s of analysis.slots) if (s.eligible.length === 1) starts[s.eligible[0]] = (starts[s.eligible[0]] ?? 0) + 1
-    const trending = Object.fromEntries(data.trending.map((t) => [t.player_id, t.count]))
-    const plan = planWaivers({
-      targets,
-      players: data.players,
-      rosteredBy: analysis.rosteredBy,
-      myPlayers: analysis.teamById[me].players,
-      myStarters: (analysis.needs[me]?.slots.map((s) => s.starter).filter(Boolean) as string[]) ?? [],
-      drops,
-      weekPts: data.horizon[0]?.pts ?? {},
-      perWeek: analysis.horizon.perWeek,
-      value: analysis.market,
-      trending,
-      startable,
-      starts,
-      playoff: poWeeks
-        ? {
-            weeks: poWeeks,
-            weekPtsBy: Object.fromEntries(data.horizon.map((h) => [h.week, h.pts])),
-            play: Object.fromEntries(Object.entries(data.context).flatMap(([id, c]) => c.notes.flatMap((n) => (n.kind === 'status' ? [[id, n.play]] : [])))),
-          }
-        : undefined,
-    })
+    const plan = waiverPlan(data, analysis, me, { targets, drops, playoffWeeks: poWeeks })
     const week = poWeeks ? poWeeks[0] : currentWeek(lg)
     const keep = (id: string) => !pos || posOf(lg, id) === pos
     const out: string[] = []
@@ -1368,7 +1328,7 @@ const tradeValuesTool: ToolDef = {
     const line = (r: (typeof rows)[number]) => {
       const pv = analysis.values[r.id]
       const ecr = data.consensus?.byId[r.id]
-      return `- ${nameOf(lg, r.id)} (${posOf(lg, r.id)}${rid == null ? `, ${teamName(lg, analysis.rosteredBy[r.id])}` : ''}): model ${signed(r.model)}, room ${signed(r.price)}, gap ${signed(r.gap)}${ecr?.posRank != null ? ` · ECR ${posOf(lg, r.id)}${Math.round(ecr.posRank)} vs model ${posOf(lg, r.id)}${modelPosRank(lg, r.id) ?? '?'}` : ''}${pv?.games ? ` · season ${r1(pv.ppg)} ppg vs ${r1(analysis.horizon.perActive[r.id] ?? 0)} exp ahead` : ''}${r.f ? ` · ${r.f.kind}: ${formText(r.f)}` : ''}${statusText(lg, r.id) ? ` · ${statusText(lg, r.id)}` : ''}`
+      return `- ${nameOf(lg, r.id)} (${posOf(lg, r.id)}${rid == null ? `, ${teamName(lg, analysis.rosteredBy[r.id])}` : ''}): model ${signed(r.model)}, room ${signed(r.price)}, gap ${signed(r.gap)}${ecr?.posRank != null ? ` · ECR ${posOf(lg, r.id)}${Math.round(ecr.posRank)} vs model ${posOf(lg, r.id)}${analysis.marketRanks[r.id] ?? '?'}` : ''}${pv?.games ? ` · season ${r1(pv.ppg)} ppg vs ${r1(analysis.horizon.perActive[r.id] ?? 0)} exp ahead` : ''}${r.f ? ` · ${r.f.kind}: ${formText(r.f)}` : ''}${statusText(lg, r.id) ? ` · ${statusText(lg, r.id)}` : ''}`
     }
     const out_ = (id: string) => /^(IR|Out|PUP|Sus|Doubtful)/i.test(lg.data.players[id]?.injury ?? '')
     const sellScore = (r: (typeof rows)[number]) => r.gap + (r.f?.kind === 'sell-high' ? 1 : 0)

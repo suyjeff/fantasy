@@ -6,6 +6,7 @@ import { useFantasy } from '@/shared/store/fantasy'
 import { MoveList, useMoves } from '@/shared/ui/Moves'
 import TeamName, { TopMark } from '@/shared/ui/TeamName'
 import FreeAgentPick from '@/shared/ui/FreeAgentPick'
+import { slotName } from '@/engine/lineup'
 import SheetRoster from './SheetRoster'
 import { ResultsChart } from '@/shared/ui/charts'
 import { Callout, SheetBody, SheetContent, SheetFooter, SheetHeader, SheetSection, useSheet, ArrowIcon, Avatar, Button, Stat, fmt, odds, simOdds, recordText } from '@/shared/ds'
@@ -131,7 +132,7 @@ const TeamSheet = ({ rosterId }: { rosterId: number }) => {
                     .filter((s) => !s.starter)
                     .map((s) => (
                       <li key={s.index} className="flex h-8 items-center gap-2 text-12.5">
-                        <span className="w-8 shrink-0 font-mono text-10.5 text-ff-muted">{s.slot.replace('SUPER_FLEX', 'SF')}</span>
+                        <span className="w-8 shrink-0 font-mono text-10.5 text-ff-muted">{slotName(s.slot)}</span>
                         <span className="min-w-0 flex-1">
                           <FreeAgentPick eligible={s.eligible} week={data.horizon[0]?.week} size={20} />
                         </span>

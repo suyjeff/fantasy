@@ -1,26 +1,15 @@
-// Your grades on suggested trades, and what the trade read learns from them.
+// Your grades on suggested trades, and what the trade read learns from them. The yes-odds are judgment, and you know
+// things they cannot: that one manager never sells a first-round pick, that another has checked out for the season.
 //
-// The yes-odds on a trade are judgment: a handful of weighted terms (their
-// lineup gain, how the deal looks by consensus, how active they are). You know
-// things they cannot: that one manager never sells his first-round pick, that
-// another has checked out for the season, that a third laughs at anything
-// short of a steal. Grading a suggestion says so, and every read after it moves:
+//   a grade   pulls that manager's odds toward it: a residual on the log-odds scale, shrunk toward zero until there are
+//             several, plus a smaller league-wide shift for how generous or harsh the read is with everyone
+//   a reason  narrows it: "won't move him" puts that player off limits from that team, "too big an ask" caps the premium
+//             you can ask of them, "checked out" marks the manager dormant
 //
-//   a grade      pulls that manager's odds toward it: likely ≈ 65%, maybe ≈ 40%,
-//                no way ≈ 7% (the read's own bands: likely, possible, unrealistic).
-//                Each grade is a residual on the log-odds scale,
-//                shrunk toward zero until there are several (n / (n + 2)), plus a
-//                smaller league-wide shift (n / (n + 6)) for how generous or harsh
-//                the model is with everyone.
-//   a reason     narrows it: "won't move him" makes that player off limits from
-//                that team; "asks too much" caps the premium you can ask of
-//                them; "checked out" marks the manager dormant.
-//
-// Grades live in this browser, per league. When a shared-grades worker is configured (sharedGrades.ts)
-// they are also sent, anonymously, and the league's other grades arrive as a prior: your own grades
-// dominate, and the shared ones count for less as they thin out.
+// Grades live in this browser, per league. When a shared-grades worker is configured (sharedGrades.ts) they are also sent,
+// anonymously, and the league's other grades arrive as a prior that your own dominate.
 
-import { ACCEPT_VERSION, bandOf, type AcceptRead } from './behavior'
+import { ACCEPT_VERSION, type AcceptRead, type Offer } from './behavior'
 import { GRADES, gradedX, RECENTER_V1, residualOf, TARGET, type ManagerTerms } from '../../workers/grades/src/aggregate'
 import { PRICING_VERSION } from './currency'
 import { blendGlobal, blendOffset, shareGrades, SHARED_DORMANT_MIN, type SharedPrior } from '@/data/sharedGrades'
@@ -189,7 +178,7 @@ export const ruledOutBy = (idea: Pick<TradeIdea, 'partnerId' | 'give' | 'get'>, 
 /** A read with your grades applied: the same terms, then the lessons on top, each one said out loud. */
 export const applyLessons = (
   read: AcceptRead,
-  idea: TradeIdea,
+  idea: Offer,
   lessons: Lessons | null | undefined,
   names: (id: string) => string,
   posOf: (id: string) => string | undefined,
@@ -252,7 +241,6 @@ export const applyLessons = (
     ...read,
     logit: x,
     index,
-    band: bandOf(index),
     reasons: signals.map((s) => s.text),
     signals,
     graded: own ? own.grade : null,

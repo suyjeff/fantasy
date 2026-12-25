@@ -1,23 +1,18 @@
-// Sharing a trade as a picture and a link. The card is written for whoever is meant to read it: pitched to one
-// partner, it carries only what the deal does for them, so an offer can be sent without showing your own hand; for
-// the league, it is the trade itself and what it does for every team.
+// Sharing a trade as a picture and a link, written for whoever reads it: pitched to one partner, it carries only what
+// the deal does for them, so an offer can be sent without showing your own hand; for the league, what it does for every
+// team. Your ask, the odds they say yes, and the model's tiers and signals never reach the card in any mode.
 //
-// Everything here is pure: what each block on the card would say, whether it may be shown and why not, and the card
-// itself, built from only the blocks that are both allowed and switched on. The card is also exactly what the link
-// stores (workers/grades/src/trade.ts), so nothing hidden on the picture travels with it, apart from the deal itself:
-// the link opens the whole trade in the app (FAAB left off the picture included), where its teams are all named.
-//
-// In a pitch, a block is allowed only when it is good for the recipient: their lineup gain (and the week strip) when
-// it is a gain, their playoff odds when they rise, a starting slot of theirs that gets better, consensus value that
-// goes their way, FAAB they take in, and a buy-low player they get or a sell-high one they send. Your own gain, your
-// ask, the odds they say yes, the model's tiers and signals never reach the card in any mode.
+// The card holds only the blocks that are both allowed (in a pitch, only when good for the recipient) and switched on, and
+// it is exactly what the link stores (workers/grades/src/trade.ts), so nothing hidden on the picture travels with it but
+// the deal itself: the link opens the whole trade in the app.
 
 import type { Deal, DealRead } from './deal'
-import type { Slot } from './lineup'
-import { applyTrade, isWaiverFill, makeLineupEval, type Horizon, type WaiverFloor } from './trades'
-import type { PlayerMap } from '@/data/types'
+import { makeLineupEval, slotFill, type TradeSearchInput } from './trades'
 import { MAX_DEAL_PARTS, MAX_TRADE_META, parseTrade, tradeText } from '../../workers/grades/src/tradeLink'
 import { fmtSigned, odds } from '@/shared/lib/format'
+import { round, round2 } from '@/shared/lib/num'
+
+export { parseTrade, tradeText }
 
 export type ShareBlockKey = 'lineup' | 'weeks' | 'odds' | 'need' | 'value' | 'faab' | 'momentum'
 export const BLOCK_KEYS: ShareBlockKey[] = ['lineup', 'weeks', 'odds', 'need', 'value', 'faab', 'momentum']
@@ -294,7 +289,7 @@ export const buildCard = (ctx: ShareContext, facts: ShareFacts, blocks: BlockSta
             name: p?.name ?? id,
             pos: p?.pos ?? '',
             team: p?.team ?? null,
-            ppw: opts.ppw && ctx.ppw[id] != null ? Math.round(ctx.ppw[id] * 10) / 10 : null,
+            ppw: opts.ppw && ctx.ppw[id] != null ? round(ctx.ppw[id], 1) : null,
             tag: timing.get(id) ?? null,
             from: many && from != null ? (anon(from) ? 'proposer' : name(from)) : null,
           }
@@ -322,8 +317,8 @@ export const buildCard = (ctx: ShareContext, facts: ShareFacts, blocks: BlockSta
     from: opts.sender ? name(ctx.me) : null,
     sides,
     stats,
-    strip: mine && on.get('weeks') ? mine.perWeek.map((w) => ({ week: w.week, delta: Math.round(w.delta * 10) / 10 })) : null,
-    net: mine && on.get('weeks') ? Math.round(mine.lineup * 100) / 100 : null,
+    strip: mine && on.get('weeks') ? mine.perWeek.map((w) => ({ week: w.week, delta: round(w.delta, 1) })) : null,
+    net: mine && on.get('weeks') ? round2(mine.lineup) : null,
     note: note || null,
     // Always the whole deal, whatever the card shows: the link must open the trade that was offered.
     deal: {
@@ -333,9 +328,6 @@ export const buildCard = (ctx: ShareContext, facts: ShareFacts, blocks: BlockSta
   }
 }
 
-/** The words a link preview carries besides the picture: the worker writes the same from what it stores. */
-export const cardText = (card: TradeCard) => tradeText(card)
-
 /** The image's file name: the recipient, or the league, never the sender. */
 export const cardFileName = (card: TradeCard, format: 'square' | 'og' | 'story') => {
   const who = (card.to ?? card.league).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 32) || 'trade'
@@ -344,40 +336,15 @@ export const cardFileName = (card: TradeCard, format: 'square' | 'og' | 'story')
 
 // ---- Where a starting slot gets better ----
 
-/**
- * The recipient's starting slot that improves most in the first week, if any does by more than a twentieth of a
- * point: "RB2 7.0 → 8.5". A slot name used more than once is numbered.
- */
-export const slotFill = (input: {
-  slots: Slot[]
-  players: PlayerMap
-  horizon: Horizon
-  floor: WaiverFloor
-  capacity: number
-  pts: Record<string, number>
-  roster: string[]
-  sends: string[]
-  receives: string[]
-}): ShareFacts['fill'] => {
-  const { slots, players, horizon, floor, capacity, pts, roster, sends, receives } = input
+/** A side's starting slot that improves most in the first week, as the card prints it: "RB2 7.0 → 8.5", a repeated name numbered. */
+export const cardFill = (input: Pick<TradeSearchInput, 'slots' | 'players' | 'horizon' | 'floor' | 'capacity' | 'pts'>, roster: string[], sends: string[], receives: string[]): ShareFacts['fill'] => {
+  const { slots, players, horizon, floor, capacity, pts } = input
   if (!horizon.length || !receives.length) return null
-  const ev = makeLineupEval(slots, players, horizon[0].pts, floor)
-  const week = horizon[0].pts
-  const slotPts = (ids: string[]) => ev.assign(ids).assignments.map((p) => (p ? (isWaiverFill(p.id) ? p.pts : (week[p.id] ?? 0)) : 0))
-  const before = slotPts(roster)
-  const after = slotPts(applyTrade(roster, sends, receives, capacity, pts))
-  let best: ShareFacts['fill'] = null
-  let edge = 0.05
-  for (let i = 0; i < after.length; i++) {
-    const d = after[i] - (before[i] ?? 0)
-    if (d > edge) {
-      edge = d
-      const same = slots.filter((s) => s.name === slots[i].name).length
-      const nth = slots.slice(0, i + 1).filter((s) => s.name === slots[i].name).length
-      best = { slot: same > 1 ? `${slots[i].name}${nth}` : slots[i].name, before: Math.round((before[i] ?? 0) * 10) / 10, after: Math.round(after[i] * 10) / 10 }
-    }
-  }
-  return best
+  const fill = slotFill(makeLineupEval(slots, players, horizon[0].pts, floor), roster, sends, receives, capacity, pts)
+  if (!fill) return null
+  const { name } = slots[fill.index]
+  const nth = slots.slice(0, fill.index + 1).filter((s) => s.name === name).length
+  return { slot: slots.filter((s) => s.name === name).length > 1 ? `${name}${nth}` : name, before: round(fill.before, 1), after: round(fill.after, 1) }
 }
 
 // ---- The deal in a link ----
@@ -385,9 +352,6 @@ export const slotFill = (input: {
 /** A deal as a link carries it: `from.to.player` for each move and `from.to.$dollars` for each payment, comma-joined. */
 export const encodeDeal = (d: { moves: [string, number, number][]; faab: [number, number, number][] }) =>
   [...d.moves.map(([p, f, t]) => `${f}.${t}.${p}`), ...d.faab.map(([f, t, dollars]) => `${f}.${t}.$${dollars}`)].join(',')
-
-/** The deal back from a link, or null when it is not one (bad shape, too big, or moving nothing). */
-export const decodeDeal = (s: string | null | undefined): Deal | null => parseTrade(s)
 
 /**
  * What a link stores: the card's words and numbers as printed, and the deal for the app. Pictures stay behind; roster
@@ -458,12 +422,6 @@ const variants = new Map<string, string[]>()
 export const nameVariants = (raw: string): string[] => {
   const hit = variants.get(raw)
   if (hit) return hit
-  const out = nameVariants0(raw)
-  if (variants.size > 500) variants.clear()
-  variants.set(raw, out)
-  return out
-}
-const nameVariants0 = (raw: string): string[] => {
   const s = raw.trim().replace(/\s+/g, ' ')
   const out: string[] = []
   const add = (v: string) => {
@@ -480,6 +438,8 @@ const nameVariants0 = (raw: string): string[] => {
     if (graphemes(initials).length >= 2) add(initials)
   }
   if (words.length >= 2) add(`${words[0].replace(TRAILING, '')}…`)
+  if (variants.size > 500) variants.clear()
+  variants.set(raw, out)
   return out
 }
 

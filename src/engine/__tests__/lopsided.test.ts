@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { acceptRead, bandOf } from '../behavior'
+import { acceptRead, bandOf, type Offer } from '../behavior'
 import type { Consensus } from '../consensus'
 import { dealTier, rosterStanding, tradeCurrency, type Currency } from '../currency'
 import { faabTradeValue, type Faab } from '../faab'
@@ -10,6 +10,7 @@ import { startingSlots } from '../lineup'
 import type { Momentum } from '../momentum'
 import { findTrades, type Horizon, type TradeIdea } from '../trades'
 import type { PlayerMap } from '@/data/types'
+import { CALM, PLAIN } from '@/__tests__/builders'
 
 // A 12-team league, one roster read closely (theirs, roster 1), yours (2), and ten more that only fill the pool, so
 // "rostered in a league this size" means what it does in a real one: about 150 skill players.
@@ -40,7 +41,7 @@ const MINE: [string, string, string, number, number, number][] = [
 
 const build = () => {
   const players: PlayerMap = {}
-  const consensus: Consensus = { date: null, byId: {}, matched: 0, unmatched: 0 }
+  const consensus: Consensus = { date: null, byId: {}, matched: 0 }
   const prices: Record<string, number> = {}
   const add = ([id, name, pos, rank, posRank, price]: (typeof THEIRS)[number]) => {
     players[id] = P(id, name, pos)
@@ -80,29 +81,11 @@ const FAAB: Faab = {
   rate: 10,
   rateN: 10,
   weeksLeft: 6,
-  regularWeeks: 14,
 }
 
 /** You send `give` and get `get` from roster 1; their lineup moves by `theirGain`. */
-const idea = (give: string[], get: string[], theirGain = 0, faab?: number): TradeIdea => ({
-  partnerId: 1,
-  give,
-  get,
-  shape: 'swap',
-  myGain: 1,
-  theirGain,
-  myCost: 0,
-  valueAsk: 0,
-  weeksBetter: 3,
-  weeks: 3,
-  fills: null,
-  myCuts: [],
-  theirCuts: [],
-  mutual: 0,
-  perWeek: [],
-  faab,
-})
-const read = (i: TradeIdea, faab: Faab | null = FAAB) => acceptRead(i, 2, null, prices, currency, faab, null)
+const idea = (give: string[], get: string[], theirGain = 0, faab?: number): Offer => ({ partnerId: 1, give, get, theirGain, valueAsk: 0, faab })
+const read = (i: Offer, faab: Faab | null = FAAB) => acceptRead(i, 2, null, prices, currency, faab, CALM)
 
 describe('standing', () => {
   const st = currency.standing!
@@ -142,7 +125,7 @@ describe('lopsided offers', () => {
       const r = read(idea([], [id], gain))
       expect(r.tier, id).toBe('nonsense')
       expect(r.index, id).toBeLessThanOrEqual(1)
-      expect(r.band, id).toBe('no chance')
+      expect(bandOf(r.index), id).toBe('no chance')
       expect(r.signals[0], id).toEqual({ text, tone: 'neg' })
       expect(r.reasons.join(' '), id).not.toContain('overpay for them')
     }
@@ -153,7 +136,7 @@ describe('lopsided offers', () => {
     expect(r.tier).toBe('overpay')
     expect(r.index).toBeGreaterThanOrEqual(10)
     expect(r.index).toBeLessThanOrEqual(20)
-    expect(r.band).toBe('long shot')
+    expect(bandOf(r.index)).toBe('long shot')
     expect(r.reasons).toContain('nothing back for Vaki, a cut candidate')
   })
 
@@ -165,7 +148,7 @@ describe('lopsided offers', () => {
     expect(lesser.tier).toBe('lopsided')
     expect(lesser.signals[0].text).toBe('no manager takes this: Gibbs is the RB1 for little back')
     expect(lesser.index).toBeLessThanOrEqual(3)
-    expect(lesser.band).toBe('no chance')
+    expect(bandOf(lesser.index)).toBe('no chance')
   })
 
   it('reads a starter for a cut candidate as nonsense', () => {
@@ -181,7 +164,7 @@ describe('lopsided offers', () => {
     expect(r.reasons).toContain('asks a lot more than it gives')
     expect(r.index).toBeLessThanOrEqual(15)
     // Steeper than the plain linear read of the same ask.
-    const plain = acceptRead(idea(['downs'], ['brown'], -0.5), 2, null, prices, undefined, FAAB, null)
+    const plain = acceptRead(idea(['downs'], ['brown'], -0.5), 2, null, prices, PLAIN, FAAB, CALM)
     expect(r.logit).toBeLessThan(plain.logit)
   })
 
@@ -190,12 +173,12 @@ describe('lopsided offers', () => {
     const twoForOne = read(idea(['hubbard', 'skattebo'], ['london'], 0.5))
     expect(twoForOne.tier).toBe('fair')
     expect(twoForOne.cap).toBeNull()
-    expect(twoForOne.band === 'possible' || twoForOne.band === 'likely').toBe(true)
+    expect(bandOf(twoForOne.index) === 'possible' || bandOf(twoForOne.index) === 'likely').toBe(true)
     const slight = read(idea(['downs'], ['waddle'], 0.2))
     expect(slight.tier).toBe('fair')
     expect(slight.index).toBeGreaterThanOrEqual(20)
     // Same deal, same number as before the tiers: the plain read is untouched for fair deals.
-    const plain = acceptRead(idea(['downs'], ['waddle'], 0.2), 2, null, prices, { factor: currency.factor, attached: currency.attached }, FAAB, null)
+    const plain = acceptRead(idea(['downs'], ['waddle'], 0.2), 2, null, prices, { factor: currency.factor, attached: currency.attached }, FAAB, CALM)
     expect(slight.logit).toBeCloseTo(plain.logit, 9)
   })
 })
@@ -246,6 +229,7 @@ describe('FAAB in a lopsided offer', () => {
       perWeek: [],
       weeksBetter: 3,
       value: 0,
+      ask: 0,
       faabValue: { low: mid, mid, high: mid },
       net: { low: lineup + mid, mid: lineup + mid, high: lineup + mid },
       cuts: [],
@@ -276,13 +260,13 @@ describe('FAAB in a lopsided offer', () => {
     }
     const px = { s: 1.4, t: 0.2, a: 0.4, b: 0.4 }
     const i = idea(['a', 'b'], ['s', 't'], -1)
-    const r = acceptRead(i, 2, null, px, cur, FAAB, null)
+    const r = acceptRead(i, 2, null, px, cur, FAAB, CALM)
     expect(r.faab).not.toBeNull()
     expect(r.tier).toBe('overpay')
     const before = dealTier({ gives: ['s', 't'], gets: ['a', 'b'], prices: px, currency: cur })
     expect(before.tier).toBe('overpay')
     // The same deal with the FAAB already in it: the read the advice promises.
-    const paid = acceptRead({ ...i, faab: r.faab! }, 2, null, px, cur, FAAB, null)
+    const paid = acceptRead({ ...i, faab: r.faab! }, 2, null, px, cur, FAAB, CALM)
     expect(paid.tier).toBe('overpay')
     expect(r.logit).toBeCloseTo(paid.logit, 9)
     // Better than the overpay penalty on the deal without the money would make it.
@@ -382,7 +366,7 @@ describe('the search never suggests a hopeless deal', () => {
   // The model has their star written down to a body; the room still has him as the WR2.
   const market = { q1: 4, r1: 7, r2: 6, r3: 5, w0: 0.5, q2: 4, star: 5, w2: 4.5, rb: 0.5 }
   const perceived = { ...market, star: 14 }
-  const consensus: Consensus = { date: null, byId: { star: { rank: 3, posRank: 2, sd: null, best: null, worst: null, weekRank: null } }, matched: 1, unmatched: 0 }
+  const consensus: Consensus = { date: null, byId: { star: { rank: 3, posRank: 2, sd: null, best: null, worst: null, weekRank: null } }, matched: 1 }
   const rosters = [
     { rosterId: 1, players: ['q1', 'r1', 'r2', 'r3', 'w0'] },
     { rosterId: 2, players: ['q2', 'star', 'w2', 'rb'] },
@@ -402,13 +386,11 @@ describe('the search never suggests a hopeless deal', () => {
     config: { maxGive: 1, maxGet: 1 },
   }
 
-  it('drops what the room would read as past fair, and counts it', () => {
+  it('drops what the room would read as past fair', () => {
     const before = findTrades(input)
     expect(before.some((i) => i.get.includes('star'))).toBe(true)
-    let rejected = 0
-    const after = findTrades({ ...input, perceived, onFunnel: (f) => (rejected = f.rejectedLopsided) })
+    const after = findTrades({ ...input, perceived })
     expect(after.some((i) => i.get.includes('star'))).toBe(false)
-    expect(rejected).toBeGreaterThan(0)
     for (const i of after) expect(dealTier({ gives: i.get, gets: i.give, prices: perceived, currency: cur }).tier).toBe('fair')
   })
 
@@ -422,7 +404,7 @@ describe('the search never suggests a hopeless deal', () => {
     const ideas = findTrades({ ...input, perceived: room, form })
     expect(keys(ideas)).not.toContain('r3>star')
     // Every suggestion reads fair to the trade read, which prices the same form in.
-    const momentum: Momentum = { form: { star: { kind: 'sell-high', name: 'Star', actual: 30, expected: 13, games: 1, z: 2, factor: 1.15 } }, teams: {}, market }
+    const momentum: Momentum = { form: { star: { kind: 'sell-high', name: 'Star', actual: 30, expected: 13, z: 2, factor: 1.15 } }, teams: {}, market }
     for (const i of ideas) expect(acceptRead(i, 1, null, room, cur, null, momentum).tier, `${i.give}>${i.get}`).toBe('fair')
   })
 })

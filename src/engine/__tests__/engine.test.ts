@@ -37,7 +37,7 @@ describe('model build in the worker', () => {
   const starter = (league.rosters[0].starters ?? []).find((id) => league.horizon.some((h) => h.pts[id] > 0))!
   const week = league.horizon[0].week
   const nudge: Adjustments = { [starter]: { pct: -0.4, scope: 'season', week } }
-  const tuned: ModelConfig = { ...DEFAULT_MODEL, halfLife: 6, riskAversion: 0.5 }
+  const tuned: ModelConfig = { ...DEFAULT_MODEL, halfLife: 6 }
   const runs = [
     { live: {}, model: DEFAULT_MODEL },
     { live: nudge, model: DEFAULT_MODEL },

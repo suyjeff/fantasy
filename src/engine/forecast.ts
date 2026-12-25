@@ -27,18 +27,14 @@ import { makeLineupEval, makeHorizonEval, type Horizon, type TradeTeam, type Wai
 import { deadSlotFill, deadStarters, type Slot } from './lineup'
 import type { TeamWeek } from './power'
 import type { PlayerMap } from '@/data/types'
+import { phi } from '@/shared/lib/num'
+
+export { phi }
 
 const round2 = (x: number) => Math.round(x * 100) / 100
 const round3 = (x: number) => Math.round(x * 1000) / 1000
 /** A stored pre-game probability is never exactly 0 or 1: rounding must not turn a heavy favourite into a certainty. */
 export const clampOdds = (p: number) => Math.min(0.999, Math.max(0.001, p))
-
-/** Standard normal CDF (Abramowitz–Stegun 7.1.26 on erf), |error| < 1.5e-7. */
-export const phi = (x: number) => {
-  const t = 1 / (1 + 0.3275911 * (Math.abs(x) / Math.SQRT2))
-  const y = 1 - ((((1.061405429 * t - 1.453152027) * t + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-(x * x) / 2)
-  return x >= 0 ? 0.5 * (1 + y) : 0.5 * (1 - y)
-}
 
 /** Seeded PRNG (mulberry32), so a simulation is repeatable and two can share draws. */
 export const rng = (seed: number) => {

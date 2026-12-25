@@ -51,7 +51,7 @@ describe('grades worker aggregation', () => {
   })
 
   it('does not charge a checked-out manager twice for an old "no way" about idleness, own or shared', () => {
-    const team = (o: Partial<TeamBehavior>): TeamBehavior => ({ rosterId: 3, moves: 1, trades: 0, tradesLast: 0, partners: {}, bought: {}, sold: {}, engagement: 0, lastWeek: 2, dormant: false, ...o })
+    const team = (o: Partial<TeamBehavior>): TeamBehavior => ({ rosterId: 3, moves: 1, trades: 0, tradesLast: 0, partners: {}, bought: {}, engagement: 0, lastWeek: 2, dormant: false, ...o })
     const idle = managerTerms(team({ dormant: true }))
     const same = managerTerms(team({ dormant: false }))
     expect(idle.v2).toBeCloseTo(same.v2 - ACCEPT.dormant, 12)

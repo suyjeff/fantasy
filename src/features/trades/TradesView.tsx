@@ -1,3 +1,4 @@
+import { slotName } from '@/engine/lineup'
 import { tradeWindow, type TradeWindow } from '@/engine/playoffMode'
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { FREE_AGENT, YOU } from '@/shared/lib/labels'
@@ -744,7 +745,7 @@ const TradesView = ({
                     )}
                     {c.strong && (
                       <span className="text-11.5 text-ff-muted">
-                        strongest at <span className="font-mono text-ff-text2">{c.strong.slot.replace('SUPER_FLEX', 'SF')}</span> <span className="num text-ff-pos">+{fmt(c.strong.gap)}</span>
+                        strongest at <span className="font-mono text-ff-text2">{slotName(c.strong.slot)}</span> <span className="num text-ff-pos">+{fmt(c.strong.gap)}</span>
                       </span>
                     )}
                   </div>
@@ -854,7 +855,7 @@ const SlotGrid = ({ analysis }: { analysis: Analysis }) => {
             </th>
             {slots.map((s, i) => (
               <th key={i} data-col={`slot${i}`} className="px-1 py-1.5 text-center font-mono text-10.5 font-normal uppercase tracking-wider text-ff-muted">
-                {s.name.replace('SUPER_FLEX', 'SF')}
+                {slotName(s.name)}
               </th>
             ))}
           </tr>

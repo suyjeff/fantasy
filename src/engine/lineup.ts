@@ -19,15 +19,15 @@ export const slotEligibility = (slot: string): string[] | null => {
   return [slot]
 }
 
+/** A slot as the app writes it: SF for a superflex. */
+export const slotName = (slot: string) => slot.replace('SUPER_FLEX', 'SF')
+
 export type Slot = { name: string; eligible: string[] }
 
 export const startingSlots = (rosterPositions: string[]): Slot[] =>
   rosterPositions
     .map((name) => ({ name, eligible: slotEligibility(name) }))
     .filter((s): s is Slot => s.eligible !== null)
-
-export const benchSize = (rosterPositions: string[]) =>
-  rosterPositions.filter((p) => p === 'BN').length
 
 /**
  * How the flex slots typically get used, by position. Used only to translate

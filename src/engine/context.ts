@@ -1,27 +1,15 @@
-// What a raw weekly projection leaves out, and the adjustments that put it back.
+// What a raw weekly projection leaves out. Sleeper's already price the opponent, byes and, for injuries their analysts
+// have modelled, a return date and the backup's bigger role until then; re-pricing any of that would count it twice.
+// Three things are missing:
 //
-// Sleeper's weekly projections (Rotowire) already price a lot: the opponent
-// each week, byes, and — for injuries their analysts have modelled — a return
-// date and the backup's bigger role until then. Measured on 2026 data, a
-// starter zeroed in some weeks and back in others hands his backup the work in
-// exactly those weeks. Re-pricing any of that here would count it twice.
+//   1. Injury risk in weeks a player is projected healthy: a projection is "if he plays". Skill players suit up for about
+//      86% of their team's games, and the ones who missed games keep missing them (one season's availability
+//      correlates 0.42 with the next, 146 players, 2024–25).
+//   2. A designation that disagrees with the projection. Ja'Marr Chase was listed Out going into week 5 of 2026 and still
+//      projected for 17.4.
+//   3. Where an absent player's production goes: to the next man up, which is what makes a handcuff worth a spot.
 //
-// What they leave out is the subject of this file:
-//
-//   1. Injury risk in weeks a player is projected healthy. A projection is
-//      "if he plays" (every row carries gp: 1). Skill players actually suit up
-//      for about 86% of their team's games, and the ones who missed games
-//      before keep missing them: one season's availability correlates 0.42
-//      with the next across 146 fantasy-relevant players in 2024–25.
-//   2. A designation that disagrees with the projection. Ja'Marr Chase was
-//      listed Out on Sleeper going into week 5 of 2026 and still projected for
-//      17.4. One of the two is wrong, and the projection alone cannot say which.
-//   3. Where an absent player's production goes. When a starter misses time
-//      his touches do not vanish; they go to the next man up. That is what makes
-//      a handcuff worth rostering and a backup a buy-low before the news breaks.
-//
-// The adjusted horizon is still points per player per week, so everything
-// downstream — lineups, replacement level, trade search — runs unchanged on it.
+// The adjusted horizon is still points per player per week, so everything downstream runs unchanged on it.
 
 import type { Horizon } from './trades'
 import type { PlayerMap, StatLine } from '@/data/types'
@@ -172,7 +160,7 @@ export const availabilityRates = (
  */
 export const HEALTHY_DECAY = 0.75
 export const playProbability = (rate: number, weeksAhead: number, decay = HEALTHY_DECAY) =>
-  rate + (1 - rate) * Math.pow(decay, Math.max(1, weeksAhead))
+  rate + (1 - rate) * Math.pow(decay, weeksAhead)
 
 /**
  * Chance of playing the next game when Sleeper's designation and the
@@ -194,14 +182,10 @@ export const STATUS_PLAY: Record<string, number> = {
 const UNAVAILABLE = new Set(['Out', 'IR', 'PUP', 'Sus', 'Doubtful', 'NA', 'DNR'])
 
 /**
- * Share of an absent player's projected points that his teammates at the
- * position absorb. Measured on 2026 weekly projections wherever Sleeper zeroes
- * a player for some weeks and has him back for others: QB 0.84 (4 cases, all
- * to the backup), RB 0.89 (5, spread across the committee), WR 0.64 (4),
- * TE 0.16 (2). Tight end is the thinnest sample, and its targets largely go to
- * receivers instead, so it is set low rather than to zero.
+ * Share of an absent starter's projected points that his teammates at the position take over. Measured on 2023–25
+ * weekly data: QB 0.89 (154 absences), RB 0.82 (116), WR 0.55 (178), TE 0.53 (50, 95% range 0.45–0.62).
  */
-export const TRANSFER: Record<string, number> = { QB: 0.85, RB: 0.85, WR: 0.6, TE: 0.3 }
+export const TRANSFER: Record<string, number> = { QB: 0.85, RB: 0.85, WR: 0.6, TE: 0.53 }
 /** Of what moves, the share the next man up takes; the rest spreads by role. */
 export const NEXT_MAN_SHARE = 0.6
 

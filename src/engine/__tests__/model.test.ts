@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { scoreStatLine, statLinePlayed } from '@/data/scoring'
 import { optimalLineup, optimalLineupExact, starterDemand, startingSlots } from '../lineup'
-import { lineupDelta, normalCdf, playerValues, replacementLevels } from '../war'
+import { playerValues, replacementLevels } from '../war'
 import { buildTeamSeasons, buildTeamWeeks, computePower, DEFAULT_POWER_WEIGHTS, opponentsByWeek } from '../power'
 import type { PlayerMap, SleeperMatchup } from '@/data/types'
 
@@ -70,11 +70,6 @@ describe('lineup', () => {
 })
 
 describe('war', () => {
-  it('normal cdf is sane', () => {
-    expect(normalCdf(0)).toBeCloseTo(0.5, 6)
-    expect(normalCdf(1.96)).toBeCloseTo(0.975, 3)
-    expect(normalCdf(-1.96)).toBeCloseTo(0.025, 3)
-  })
   it('computes replacement level and PAR-based WAR', () => {
     const players: PlayerMap = {}
     const weekPoints = { 1: {} as Record<string, number>, 2: {} as Record<string, number> }
@@ -89,7 +84,6 @@ describe('war', () => {
     const values = playerValues(weekPoints, [1, 2], players, levels, 10, {
       benchFactor: 0.5,
       halfLife: 0,
-      riskAversion: 0,
     })
     expect(values.rb1.parPerGame).toBeCloseTo(4)
     expect(values.rb1.war).toBeGreaterThan(0)
@@ -97,16 +91,6 @@ describe('war', () => {
     expect(values.rb1.games).toBe(2)
     // WAR is bounded: no single week adds more than half a win.
     expect(Math.abs(values.rb1.weekly[0].war)).toBeLessThan(0.5)
-  })
-  it('lineupDelta measures marginal value to a specific roster', () => {
-    const players: PlayerMap = { a: P('a', 'WR'), b: P('b', 'WR'), c: P('c', 'WR'), d: P('d', 'RB') }
-    const weekPoints = { 1: { a: 20, b: 18, c: 10, d: 15 } }
-    const slots = startingSlots(['WR', 'WR', 'BN'])
-    // Team already has two good WRs; a third WR adds nothing, and an RB adds nothing.
-    expect(lineupDelta(slots, weekPoints, [1], players, ['a', 'b'], [], ['c']).avg).toBe(0)
-    expect(lineupDelta(slots, weekPoints, [1], players, ['a', 'b'], [], ['d']).avg).toBe(0)
-    // Swapping b out for c loses 8.
-    expect(lineupDelta(slots, weekPoints, [1], players, ['a', 'b'], ['b'], ['c']).avg).toBe(-8)
   })
 })
 

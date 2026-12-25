@@ -3,7 +3,7 @@ import PlayoffOddsLink from '@/shared/ui/PlayoffOddsLink'
 import React, { useMemo, useState } from 'react'
 import { seedOrder } from '@/engine/forecast'
 import { pastProjection } from '@/engine/analysis'
-import { deadStarters } from '@/engine/lineup'
+import { deadStarters, slotName } from '@/engine/lineup'
 import type { SlateSide } from '@/engine/slate'
 import { isWaiverFill, makeLineupEval, type TradeIdea } from '@/engine/trades'
 import { waiverTargets } from '@/engine/search'
@@ -370,7 +370,7 @@ const useWeekLineup = (rosterId: number | null, week: number | null) => {
     const res = ev.assign(analysis.teamById[rosterId].players)
     return analysis.slots.map((slot, i) => {
       const p = res.assignments[i]
-      return { slot: slot.name.replace('SUPER_FLEX', 'SF'), eligible: slot.eligible, id: p && !isWaiverFill(p.id) ? p.id : null, pts: p ? p.pts : 0 }
+      return { slot: slotName(slot.name), eligible: slot.eligible, id: p && !isWaiverFill(p.id) ? p.id : null, pts: p ? p.pts : 0 }
     })
   }, [rosterId, week, data, analysis])
 }
@@ -764,11 +764,6 @@ const PlayerCard = ({ sel }: WidgetProps) => {
   const ids = useMemo(() => (id ? [id] : []), [id])
   const story = useNews(ids, data.players)[id ?? '']?.[0]
   const p = id ? data.players[id] : undefined
-  const marketRank = useMemo(() => {
-    if (!p) return null
-    const same = Object.keys(analysis.market).filter((x) => data.players[x]?.pos === p.pos).sort((a, b) => analysis.market[b] - analysis.market[a])
-    return same.indexOf(id!) + 1 || null
-  }, [p, id, analysis.market, data.players])
   if (!id || !p) return <Empty title="Pick a player">Select one in any widget on the same channel.</Empty>
   const c = data.context[id]
   const v = analysis.values[id]
@@ -778,7 +773,7 @@ const PlayerCard = ({ sel }: WidgetProps) => {
     ['proj/wk', fmt(analysis.horizon.perWeek[id]), 'Projected points a week, rest of season'],
     ['plays', pct(c?.play), 'Share of the games ahead we expect him to play'],
     ['value', fmtSigned(analysis.market[id]), 'Points a week over a waiver pickup'],
-    ['our rank', marketRank ? `${p.pos}${marketRank}` : '–', 'His rank at the position by value'],
+    ['our rank', analysis.marketRanks[id] ? `${p.pos}${analysis.marketRanks[id]}` : '–', 'His rank at the position by value'],
     ['experts', ecr?.posRank ? `${p.pos}${Math.round(ecr.posRank)}` : '–', 'Experts’ rank at his position, rest of season'],
     ['this wk', ecr?.weekRank ? `${p.pos}${Math.round(ecr.weekRank)}` : '–', 'Experts’ rank at his position, this week'],
   ]
