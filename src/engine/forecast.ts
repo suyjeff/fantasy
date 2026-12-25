@@ -31,7 +31,7 @@ import type { PlayerMap } from '@/data/types'
 const round2 = (x: number) => Math.round(x * 100) / 100
 const round3 = (x: number) => Math.round(x * 1000) / 1000
 /** A stored pre-game probability is never exactly 0 or 1: rounding must not turn a heavy favourite into a certainty. */
-const clampOdds = (p: number) => Math.min(0.999, Math.max(0.001, p))
+export const clampOdds = (p: number) => Math.min(0.999, Math.max(0.001, p))
 
 /** Standard normal CDF (Abramowitz–Stegun 7.1.26 on erf), |error| < 1.5e-7. */
 export const phi = (x: number) => {
