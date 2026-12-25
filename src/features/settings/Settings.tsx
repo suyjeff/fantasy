@@ -1,10 +1,10 @@
 import React, { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import type { Prefs } from '@/shared/store/prefs'
-import { resolveMode, themeById } from '@/shared/lib/themes'
+import { themeById } from '@/shared/lib/themes'
 import type { HorizonMode } from '@/data/useLeagueData'
 import { CloseIcon, useLeave, useModal, Button, Dropdown, Segmented, cx, useMedia, usePhone, HapticSwitch, IconButton } from '@/shared/ds'
 import SwipeSheet, { type SwipeSheetHandle } from '@/shared/ds/SwipeSheet'
-import { ModeControl, ThemePreviews, ThemeSelect, onlyMode, type Density } from '@/shared/ui/ThemePicker'
+import { ModeControl, ThemeSelect, onlyMode, type Density } from '@/shared/ui/ThemePicker'
 import { useAsgmControl, useAsgmMaybe } from '@/features/assistant/AsgmProvider'
 import { providerLine } from '@/features/assistant/AsgmSettings'
 import { haptic } from '@/shared/lib/haptics'
@@ -220,9 +220,6 @@ const AppearancePane = ({ prefs, update }: SettingsProps) => {
       </Row>
       <Row label="Mode" hint={only ? `Set by ${theme.label}.` : prefs.scheme === 'system' ? `Following the device: ${systemDark ? 'dark' : 'light'} now.` : `Always ${prefs.scheme}.`}>
         <ModeControl value={prefs.scheme} onChange={(s) => update({ scheme: s })} only={only} />
-      </Row>
-      <Row label="Preview" stack>
-        <ThemePreviews theme={theme} mode={resolveMode(theme, prefs.scheme, systemDark)} className="w-full md:w-[340px]" />
       </Row>
       <Row label="Density" hint="Comfortable sets larger type and taller rows.">
         <Segmented<Density>
