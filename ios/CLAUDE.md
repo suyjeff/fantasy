@@ -11,11 +11,14 @@ A cloud thread has no Mac, so `.github/workflows/ios.yml` builds and tests on Gi
     git show FETCH_HEAD:build.txt           # errors, warnings and tests first, then the end of the log
     git show FETCH_HEAD:week-dark.png > /tmp/week-dark.png
 
-Check that `result.txt` names the commit you pushed. Look at every picture your change could affect before calling it done.
+Check that `result.txt` names the commit you pushed. Look at every picture your change could affect before calling it done. The whole log is at `gh api repos/suyjeff/fantasy/actions/jobs/<id>/logs` once the job ends.
+
+A run takes about ten minutes, sometimes with a wait for a machine first, and a new push cancels the one before it. So push finished steps, and work on something else meanwhile.
 
 - A UI test publishes a picture by keeping an attachment (`keep` in `UITests/LaunchTests.swift`). Keep one for every screen and state you change, light and dark.
 - Compile and test plain Swift packages here first, with Swift for Linux. Only code that imports SwiftUI, JavaScriptCore or another Apple framework has to wait for the Mac.
 - `App/` and `UITests/` are synchronized folders: a new file joins the build without touching `project.pbxproj`.
+- The workflow names its Xcode version, because the runner's default hung in the simulator. If runs start hanging after GitHub updates its machines, try the other versions side by side before touching the tests.
 - The simulator's speed says nothing about a phone's. Timings, hitches and haptics wait for Jeff's iPhone.
 
 ## Rules
