@@ -136,10 +136,6 @@ export const Road = ({ p, me }: { p: Playoffs; me: number }) => {
           <span className="num text-ff-text">{odds(l.reach, l.mine ? 'in' : null)}</span>
         </li>
       ))}
-      <li className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 border-t border-ff-line/70 pt-1.5 text-12">
-        <span className="font-mono text-10 uppercase tracking-[0.06em] text-ff-text2">Title</span>
-        <span className="num font-medium text-ff-text">{odds(p.title(me))}</span>
-      </li>
     </ol>
   )
 }

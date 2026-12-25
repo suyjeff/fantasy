@@ -322,13 +322,16 @@ const PlayoffsView = ({
           )}
           {mine && me != null && (
             <StatGrid>
-              <Stat
-                label="Your playoff odds"
-                value={tweaked ? odds(mine.playoffs, mine.clinch) : <PlayoffOddsLink>{odds(mine.playoffs, mine.clinch)}</PlayoffOddsLink>}
-                meter={mine.playoffs}
-                vs={tweaked && base ? { d: Math.round((mine.playoffs - base.playoffs) * 100), digits: 0, suffix: '%', ref: 'with your picks', title: `${odds(base.playoffs, base.clinch)} without them` } : undefined}
-                sub={`on pace for ${fmt(mine.wins)} wins`}
-              />
+              {/* The preview card above says them. */}
+              {po.phase !== 'preview' && (
+                <Stat
+                  label="Your playoff odds"
+                  value={tweaked ? odds(mine.playoffs, mine.clinch) : <PlayoffOddsLink>{odds(mine.playoffs, mine.clinch)}</PlayoffOddsLink>}
+                  meter={mine.playoffs}
+                  vs={tweaked && base ? { d: Math.round((mine.playoffs - base.playoffs) * 100), digits: 0, suffix: '%', ref: 'with your picks', title: `${odds(base.playoffs, base.clinch)} without them` } : undefined}
+                  sub={`on pace for ${fmt(mine.wins)} wins`}
+                />
+              )}
               <Stat label="Bye" value={odds(mine.bye)} hint="The chance to skip round one." />
               <Stat label="Title" value={odds(mine.title)} sub={`final ${odds(mine.final)}`} />
               <Stat label="Most likely seed" value={likelySeed ? `#${likelySeed}` : '–'} sub={likelySeed ? `${odds(mine.seeds[likelySeed])} of seasons` : undefined} />

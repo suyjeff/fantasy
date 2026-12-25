@@ -1,10 +1,9 @@
-import { Footnote, N, Panel, cx, fmt, odds, probShade, simOdds } from '@/shared/ds'
+import { Footnote, N, Panel, cx, odds, probShade } from '@/shared/ds'
 import { StickyScroll } from '@/shared/shell/StickyScroll'
 import { useFantasy } from '@/shared/store/fantasy'
-import PlayoffOddsLink from '@/shared/ui/PlayoffOddsLink'
 import TeamName from '@/shared/ui/TeamName'
 
-/** Seed probabilities from the season simulation, one row per team, plus the odds that matter. */
+/** Seed probabilities from the season simulation, one row per team. */
 export const OddsGrid = () => {
   const { models, analysis, data } = useFantasy('models', 'analysis', 'data')
   const f = models.forecast!
@@ -25,11 +24,6 @@ export const OddsGrid = () => {
               {Array.from({ length: n }, (_, i) => (
                 <th key={i} data-col={`seed${i + 1}`} className={cx('ff-label h-8 w-11 border-b border-ff-line text-center font-normal', i + 1 === cut && 'border-e border-e-ff-line2')}>
                   {i + 1}
-                </th>
-              ))}
-              {['wins', 'playoffs', 'bye', 'final', 'title'].map((k) => (
-                <th key={k} data-col={k} className="ff-label h-8 border-b border-ff-line px-2 text-end font-normal">
-                  {k}
                 </th>
               ))}
             </tr>
@@ -59,19 +53,14 @@ export const OddsGrid = () => {
                       </td>
                     )
                   })}
-                  <td className="num h-8 border-b border-ff-line/60 px-2 text-end text-ff-text2">{fmt(s.wins)}</td>
-                  <td className="num h-8 border-b border-ff-line/60 px-2 text-end text-ff-text"><PlayoffOddsLink rosterId={s.rosterId}>{simOdds(s, 'playoffs')}</PlayoffOddsLink></td>
-                  <td className="num h-8 border-b border-ff-line/60 px-2 text-end text-ff-text2">{simOdds(s, 'bye')}</td>
-                  <td className="num h-8 border-b border-ff-line/60 px-2 text-end text-ff-text2">{simOdds(s, 'final')}</td>
-                  <td className="num h-8 border-b border-ff-line/60 px-2 text-end text-ff-text">{simOdds(s, 'title')}</td>
                 </tr>
               )
             })}
           </tbody>
         </table>
       </StickyScroll>
-      <Footnote inset label="How to read the odds">
-        <N>100%</N> and <N>0%</N> only once clinched. The rule after seed <N>{cut}</N> is the playoff line.
+      <Footnote inset label="How to read the seeds">
+        The rule after seed <N>{cut}</N> is the playoff line.
       </Footnote>
     </Panel>
   )
