@@ -66,6 +66,17 @@ jobs:
           xcodebuild test-without-building -project ios/CeeEmCee.xcodeproj -scheme CeeEmCee -destination "id=$SIMULATOR" \
             -derivedDataPath build -resultBundlePath result.xcresult -collect-test-diagnostics never 2>&1 | tee test.log | tail -60
 
+      # The Swift packages' own tests, in the same simulator: the season kernel's counts on Apple's compiler and math library.
+      - name: Test the packages
+        if: success() || failure()
+        timeout-minutes: 8
+        working-directory: ios/Packages/Engine
+        run: |
+          set -o pipefail
+          SCHEME=$(xcodebuild -list -json 2>/dev/null | python3 -c 'import json, sys; s = json.load(sys.stdin)["workspace"]["schemes"]; print(next((x for x in s if x.endswith("-Package")), s[0]))')
+          xcodebuild test -scheme "$SCHEME" -destination "id=$SIMULATOR" -derivedDataPath "$GITHUB_WORKSPACE/build-packages" \
+            -collect-test-diagnostics never 2>&1 | tee "$GITHUB_WORKSPACE/packages.log" | tail -40
+
       - name: Collect what the tests saw
         if: always()
         timeout-minutes: 3
@@ -73,9 +84,9 @@ jobs:
           mkdir -p results
           cat versions.txt
           cp versions.txt results/
-          # What matters first, then the ends of both logs.
-          touch build.log test.log
-          { grep -hE 'error:|warning:|Test Case|\*\* |encountered' build.log test.log; echo; tail -100 build.log; echo; tail -200 test.log; } > results/build.txt || true
+          # What matters first, then the ends of the logs.
+          touch build.log test.log packages.log
+          { grep -hE 'error:|warning:|Test Case|\*\* |encountered' build.log test.log; echo; tail -100 build.log; echo; tail -200 test.log; echo; tail -60 packages.log; } > results/build.txt || true
           # A test runner that crashed leaves its reason here.
           for f in ~/Library/Logs/DiagnosticReports/*UITests*.ips; do [ -f "$f" ] && head -c 20000 "$f" > results/crash.txt; done
           [ -d result.xcresult ] || exit 0
