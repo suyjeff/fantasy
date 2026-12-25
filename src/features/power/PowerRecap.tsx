@@ -60,26 +60,17 @@ export const RowBody = ({
   team,
   rank,
   showRank = true,
-  showMove = true,
-  score,
   moveIn,
-  moveStandIn,
   crowned,
   hatDelay = 0,
-  trailing,
 }: {
   team: RecapTeam
   rank: number
   showRank?: boolean
-  showMove?: boolean
   /** Fade the move in after this many ms, as it first appears. */
   moveIn?: number
-  /** Something else in the move's place while it is not shown (the week's points, during the sort). */
-  moveStandIn?: ReactNode
-  score?: ReactNode
   crowned?: boolean
   hatDelay?: number
-  trailing?: ReactNode
 }) => {
   const { analysis } = useFantasy('analysis')
   const t = analysis.teamById[team.rosterId]
@@ -110,15 +101,10 @@ export const RowBody = ({
           )}
         </span>
       </span>
-      {!showMove && moveStandIn != null ? (
-        <span className="w-11 shrink-0 text-end">{moveStandIn}</span>
-      ) : (
-        <span className={cx('w-11 shrink-0 text-end', !showMove && 'invisible', showMove && moveIn != null && 'ff-rv-rise')} style={moveIn != null ? d(moveIn) : undefined}>
-          <MoveChip move={team.move} />
-        </span>
-      )}
-      <span className="num w-10 shrink-0 text-end text-13 text-ff-text">{score ?? fmt(team.scoreAfter, 1)}</span>
-      {trailing}
+      <span className={cx('w-11 shrink-0 text-end', moveIn != null && 'ff-rv-rise')} style={moveIn != null ? d(moveIn) : undefined}>
+        <MoveChip move={team.move} />
+      </span>
+      <span className="num w-10 shrink-0 text-end text-13 text-ff-text">{fmt(team.scoreAfter, 1)}</span>
     </>
   )
 }
@@ -285,10 +271,25 @@ const GameRow = ({ g, recap }: { g: RecapGame; recap: Recap }) => {
   )
 }
 
+/** A game's margin as an award: the winner's, over the loser. */
+const marginAward = (label: string, g: RecapGame) => (
+  <Award
+    key={label}
+    label={label}
+    value={fmt(g.margin)}
+    unit="pts"
+    who={<TeamLabel id={g.winner ?? g.a} avatar={18} />}
+    note={
+      <>
+        over <TeamLabel id={g.winner === g.a ? g.b : g.a} />
+      </>
+    }
+  />
+)
+
 /** The week's three headlines, from the first that apply: the climb, the drop, the upset, the closest game, the top score. */
 const headlines = (recap: Recap): ReactNode[] => {
   const a = recap.awards
-  const over = (g: RecapGame) => <TeamLabel id={g.winner === g.a ? g.b : g.a} />
   const out: ReactNode[] = []
   if (a.riser) out.push(<Award key="up" label="Biggest climb" value={`▲${a.riser.move}`} tone="pos" who={<TeamLabel id={a.riser.rosterId} avatar={18} />} note={`No. ${a.riser.rankBefore} → No. ${a.riser.rankAfter}`} />)
   if (a.faller) out.push(<Award key="down" label="Biggest drop" value={`▼${-a.faller.move}`} tone="neg" who={<TeamLabel id={a.faller.rosterId} avatar={18} />} note={`No. ${a.faller.rankBefore} → No. ${a.faller.rankAfter}`} />)
@@ -303,22 +304,13 @@ const headlines = (recap: Recap): ReactNode[] => {
         who={<TeamLabel id={a.upset.winner!} avatar={18} />}
         note={
           <>
-            beat {over(a.upset)} by {fmt(a.upset.margin)}
+            beat <TeamLabel id={a.upset.winner === a.upset.a ? a.upset.b : a.upset.a} /> by {fmt(a.upset.margin)}
           </>
         }
       />,
     )
   if (a.closest && a.closest !== a.upset)
-    out.push(
-      <Award
-        key="close"
-        label="Closest game"
-        value={fmt(a.closest.margin)}
-        unit="pts"
-        who={<TeamLabel id={a.closest.winner ?? a.closest.a} avatar={18} />}
-        note={<>over {over(a.closest)}</>}
-      />,
-    )
+    out.push(marginAward('Closest game', a.closest))
   if (a.high) out.push(<Award key="high" label="Top score" value={fmt(a.high.pts)} tone="gold" who={<TeamLabel id={a.high.rosterId} avatar={18} />} />)
   if (!a.riser && !a.faller) out.unshift(<Award key="held" label="The order" value="held" who="No team changed places" />)
   return out
@@ -349,32 +341,8 @@ const WeekPanels = ({ recap, at }: { recap: Recap; at: (i: number) => CSSPropert
           {a.sharpest && <Award label="Sharpest lineup" value={pct(a.sharpest.accuracy)} who={<TeamLabel id={a.sharpest.rosterId} avatar={18} />} note="of the most it could have scored" />}
           {a.ceiling && <Award label="Best possible lineup" value={fmt(a.ceiling.pts)} who={<TeamLabel id={a.ceiling.rosterId} avatar={18} />} note="most points on the roster" />}
           {a.bench && <Award label="Most left on the bench" value={fmt(a.bench.pts)} who={<TeamLabel id={a.bench.rosterId} avatar={18} />} tone="neg" />}
-          {a.closest && (
-            <Award
-              label="Closest game"
-              value={fmt(a.closest.margin)}
-              unit="pts"
-              who={<TeamLabel id={a.closest.winner ?? a.closest.a} avatar={18} />}
-              note={
-                <>
-                  over <TeamLabel id={a.closest.winner === a.closest.a ? a.closest.b : a.closest.a} />
-                </>
-              }
-            />
-          )}
-          {a.blowout && a.blowout !== a.closest && (
-            <Award
-              label="Biggest blowout"
-              value={fmt(a.blowout.margin)}
-              unit="pts"
-              who={<TeamLabel id={a.blowout.winner!} avatar={18} />}
-              note={
-                <>
-                  over <TeamLabel id={a.blowout.winner === a.blowout.a ? a.blowout.b : a.blowout.a} />
-                </>
-              }
-            />
-          )}
+          {a.closest && marginAward('Closest game', a.closest)}
+          {a.blowout && a.blowout !== a.closest && marginAward('Biggest blowout', a.blowout)}
           {a.boom && <Award label="Biggest boom" value={`+${fmt(a.boom.pts - a.boom.proj)}`} tone="pos" who={name(a.boom.id)} note={`${fmt(a.boom.pts)} on ${fmt(a.boom.proj)} projected`} />}
           {a.low && <Award label="Low score" value={fmt(a.low.pts)} who={<TeamLabel id={a.low.rosterId} avatar={18} />} />}
           {a.loosest && <Award label="Loosest lineup" value={pct(a.loosest.accuracy)} unit="of best" who={<TeamLabel id={a.loosest.rosterId} avatar={18} />} />}
@@ -503,14 +471,12 @@ const PowerRecap = ({
   phone,
   rowH,
   from,
-  entering,
 }: {
   recap: Recap
   odds: Record<number, Odds> | null
   phone: boolean
   rowH: number
   from: DOMRect | null
-  entering: boolean
 }) => {
   const { analysis, models } = useFantasy('analysis', 'models')
   const [focus, setFocus] = useState<number>(analysis.myRosterId != null && recap.byId[analysis.myRosterId] ? analysis.myRosterId : recap.teams[0]?.rosterId)
@@ -519,11 +485,11 @@ const PowerRecap = ({
   const list = useRef<HTMLOListElement>(null)
   // Staggered entrance for everything but the list, after the list has had a moment to travel.
   const base = from ? 380 : 60
-  const at = (i: number) => (entering ? d(base + i * 60) : ({ animation: 'none' } as CSSProperties))
+  const at = (i: number) => d(base + i * 60)
 
   useLayoutEffect(() => {
     const el = list.current
-    if (!el || !from || !entering || reducedMotion()) return
+    if (!el || !from || reducedMotion()) return
     const to = el.getBoundingClientRect()
     const dx = from.left - to.left
     const dy = from.top - to.top
@@ -544,23 +510,21 @@ const PowerRecap = ({
       {recap.teams.map((t, i) => {
         const selected = phone ? open === t.rosterId : focus === t.rosterId
         return (
-          <li key={t.rosterId} className={cx(entering && from && i > 0 && 'ff-rv-undim')}>
+          <li key={t.rosterId} className={cx(from && i > 0 && 'ff-rv-undim')}>
             <button
               type="button"
               aria-expanded={phone ? selected : undefined}
               aria-pressed={phone ? undefined : selected}
               onClick={() => (phone ? setOpen(selected ? null : t.rosterId) : setFocus(t.rosterId))}
-              style={{ height: rowH, ...(entering && !from ? d(60 + i * 30) : {}) }}
+              style={{ height: rowH, ...(from ? {} : d(60 + i * 30)) }}
               className={cx(
                 'ff-rv-row relative flex w-full items-center gap-2.5 border-b border-ff-line/60 px-3 text-start',
-                entering && !from && 'ff-rv-rise',
+                !from && 'ff-rv-rise',
                 i === 0 ? 'ff-rv-gold-row' : selected ? 'bg-ff-raised shadow-[inset_2px_0_0_rgb(var(--ff-accent))]' : 'hover:bg-ff-raised/60',
               )}
             >
-              <RowBody team={t} rank={t.rankAfter} crowned={i === 0} hatDelay={entering && !from ? 400 : 0} />
-              {phone && (
-                <ChevronIcon open={selected} className="-me-1 text-ff-muted" />
-              )}
+              <RowBody team={t} rank={t.rankAfter} crowned={i === 0} hatDelay={from ? 0 : 400} />
+              {phone && <ChevronIcon open={selected} className="-me-1 text-ff-muted" />}
             </button>
             {phone && selected && (
               <div className="ff-fade-in border-y border-ff-line bg-ff-sunken/50 px-3 py-3">
@@ -573,12 +537,12 @@ const PowerRecap = ({
     </ol>
   )
   const footnote = (
-    <p className={cx('px-3 py-3 font-mono text-10.5 leading-relaxed text-ff-muted', entering && 'ff-rv-in')} style={at(0)}>
+    <p className="ff-rv-in px-3 py-3 font-mono text-10.5 leading-relaxed text-ff-muted" style={at(0)}>
       Power is the chance to beat an avg team in a week. Last week&apos;s rank counts results through week {recap.week - 1}; this week&apos;s adds week {recap.week}&apos;s results and current rosters.
     </p>
   )
   const listHead = (
-    <div className={cx('flex h-8 shrink-0 items-center gap-2.5 border-b border-ff-line px-3', entering && 'ff-rv-in')} style={at(0)}>
+    <div className="ff-rv-in flex h-8 shrink-0 items-center gap-2.5 border-b border-ff-line px-3" style={at(0)}>
       <span className="ff-label w-6">Rk</span>
       <span className="ff-label w-6" />
       <span className="ff-label flex-1">Team</span>
@@ -591,7 +555,7 @@ const PowerRecap = ({
   if (phone)
     return (
       <div className="flex min-h-0 flex-1 flex-col">
-        <div className={cx('shrink-0 border-b border-ff-line px-3 py-2', entering && 'ff-rv-in')} style={at(0)}>
+        <div className="ff-rv-in shrink-0 border-b border-ff-line px-3 py-2" style={at(0)}>
           <Segmented<Tab>
             block
             size="sm"
@@ -632,7 +596,7 @@ const PowerRecap = ({
   return (
     <div className="grid min-h-0 flex-1 grid-cols-[400px_minmax(0,1fr)]">
       <div className="relative z-10 flex min-h-0 flex-col border-e border-ff-line">
-        <div className={cx('relative z-20 flex h-11 shrink-0 items-center justify-between gap-2 border-b border-ff-line ps-3 pe-2', entering && 'ff-rv-in')} style={at(0)}>
+        <div className="ff-rv-in relative z-20 flex h-11 shrink-0 items-center justify-between gap-2 border-b border-ff-line ps-3 pe-2" style={at(0)}>
           <span className="ff-label">Week {recap.week} ranking</span>
           <ShareButton recap={recap} />
         </div>

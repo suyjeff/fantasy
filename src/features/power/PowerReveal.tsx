@@ -7,9 +7,8 @@ import { ModelAct, RankAct, rankSchedule, useBox, type RankPhase } from './Revea
 import { Crown } from '@/shared/ui/RevealBanner'
 import { ShareButton } from '@/features/share/RevealShare'
 import SwipeSheet, { type SwipeSheetHandle } from '@/shared/ds/SwipeSheet'
-import { lockScroll } from '@/shared/ds/scrollLock'
-import { byKeyboard, cx, motionMs, reducedMotion, usePhone, ChevronIcon, ReloadIcon, useEnter } from '@/shared/ds'
-import { revealCue, type RevealApi, type RevealSource } from '@/shared/hooks/useReveal'
+import { byKeyboard, cx, motionMs, reducedMotion, useMedia, useModal, usePhone, ChevronIcon, ReloadIcon, useEnter } from '@/shared/ds'
+import { revealCue, type RevealSource } from '@/shared/hooks/useReveal'
 import { feedback } from '@/shared/lib/feedback'
 
 // The weekly power-rank reveal: two acts (RevealActs.tsx), then the recap.
@@ -92,13 +91,7 @@ export const PowerReveal = ({ source, run, asked = false, onClose }: { source: R
   const phone = usePhone()
   // Between a phone and a wide screen (a tablet, a narrow window) the frame is too narrow to set the acts side by
   // side: they stack as on a phone, inside the frame.
-  const [narrow, setNarrow] = useState(() => typeof window !== 'undefined' && window.matchMedia('(max-width: 1023px)').matches)
-  useEffect(() => {
-    const mq = window.matchMedia('(max-width: 1023px)')
-    const on = () => setNarrow(mq.matches)
-    mq.addEventListener('change', on)
-    return () => mq.removeEventListener('change', on)
-  }, [])
+  const narrow = useMedia('(max-width: 1023px)')
   const stack = phone || narrow
   const reduced = useMemo(reducedMotion, [])
   const n = recap.teams.length
@@ -215,53 +208,24 @@ export const PowerReveal = ({ source, run, asked = false, onClose }: { source: R
 
   useEnter(root, phone)
 
-  // Keys: Escape closes, Space or Enter skips the intro, Tab stays inside.
-  const skipRef = useRef(skip)
-  skipRef.current = skip
-  const stageRef = useRef(act)
-  stageRef.current = act
+  // The share sheet takes its own Escape first.
+  useModal(panel, () => {
+    if (!panel.current?.querySelector('[data-ff-share-open]')) close()
+  })
+
+  // Space or Enter skips the intro.
   useEffect(() => {
-    const back = document.activeElement as HTMLElement | null
-    panel.current?.focus({ preventScroll: true })
+    if (act === 'done') return
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as Element | null
-      if (t && panel.current && !panel.current.contains(t) && t.closest?.('[aria-modal="true"]')) return
-      if (e.key === 'Escape') {
-        // The share sheet takes its own Escape first.
-        if (panel.current?.querySelector('[data-ff-share-open]')) return
-        e.preventDefault()
-        e.stopPropagation()
-        close()
-        return
-      }
-      if ((e.key === ' ' || e.key === 'Enter') && stageRef.current !== 'done' && !(t instanceof HTMLButtonElement)) {
-        e.preventDefault()
-        skipRef.current()
-        return
-      }
-      if (e.key !== 'Tab' || !panel.current) return
-      const f = [...panel.current.querySelectorAll<HTMLElement>('button, [href], [tabindex]:not([tabindex="-1"])')].filter((el) => !el.hasAttribute('disabled') && el.offsetParent !== null)
-      if (!f.length) return e.preventDefault()
-      const at = document.activeElement
-      if (!panel.current.contains(at)) {
-        e.preventDefault()
-        ;(e.shiftKey ? f[f.length - 1] : f[0]).focus()
-      } else if (e.shiftKey && (at === f[0] || at === panel.current)) {
-        e.preventDefault()
-        f[f.length - 1].focus()
-      } else if (!e.shiftKey && at === f[f.length - 1]) {
-        e.preventDefault()
-        f[0].focus()
-      }
+      if ((e.key !== ' ' && e.key !== 'Enter') || t instanceof HTMLButtonElement) return
+      if (t && !panel.current?.contains(t) && t.closest?.('[aria-modal="true"]')) return
+      e.preventDefault()
+      skip()
     }
     window.addEventListener('keydown', onKey, true)
-    const unlock = lockScroll()
-    return () => {
-      window.removeEventListener('keydown', onKey, true)
-      unlock()
-      back?.focus?.({ preventScroll: true })
-    }
-  }, [close])
+    return () => window.removeEventListener('keydown', onKey, true)
+  }, [act, skip])
 
   // Skip and Replay trade places as the intro ends: when the one that had focus goes, focus stays in the dialog.
   useEffect(() => {
@@ -355,7 +319,7 @@ export const PowerReveal = ({ source, run, asked = false, onClose }: { source: R
           <Pipeline step={step} />
         </>
       ) : (
-        <PowerRecap key={`${play}-${run}`} recap={recap} odds={odds} phone={stack} rowH={recapRowH} from={phone || !narrow ? from.current : null} entering />
+        <PowerRecap key={`${play}-${run}`} recap={recap} odds={odds} phone={stack} rowH={recapRowH} from={phone || !narrow ? from.current : null} />
       )}
     </>
   )
@@ -399,13 +363,6 @@ export const PowerReveal = ({ source, run, asked = false, onClose }: { source: R
       </div>
     </div>
   )
-}
-
-/** Mounted once inside the league: shows the reveal when the hook says so. */
-export const RevealHost = ({ api }: { api: RevealApi }) => {
-  if (!api.open) return null
-  if (!api.view) return null
-  return <PowerReveal source={api.view} run={api.open.run} asked={api.open.asked} onClose={api.close} />
 }
 
 export default PowerReveal
