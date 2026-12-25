@@ -131,8 +131,8 @@ export const runModelTurn = async (args: TurnInput, onEvent: (e: AsgmEvent) => v
   const seenActions = new Set<string>()
   // Every card a tool produced this turn is a candidate; the ones the question asks about are shown once the answer is in.
   const candidates: CardCandidate[] = []
-  const emit = (out: { cards?: AsgmCard[]; actions?: AsgmAction[] }, from: CardCandidate['from'], tool: string, args?: Record<string, unknown>) => {
-    for (const card of out.cards ?? []) candidates.push({ card, tool, args, from })
+  const emit = (out: { cards?: AsgmCard[]; actions?: AsgmAction[] }, from: CardCandidate['from'], tool: string) => {
+    for (const card of out.cards ?? []) candidates.push({ card, tool, from })
     for (const action of out.actions ?? []) {
       const k = JSON.stringify(action)
       if (seenActions.has(k)) continue
@@ -175,7 +175,7 @@ export const runModelTurn = async (args: TurnInput, onEvent: (e: AsgmEvent) => v
     if (signal.aborted) return abortErr()
     onEvent({ type: 'step', id, tool: p.tool, label, status: out.ok ? 'done' : 'error', detail: out.ok ? out.detail : out.text.replace(/^Error:\s*/, '').slice(0, 140) })
     if (out.ok) {
-      emit(out, p.screen ? 'screen' : 'question', p.tool, p.args)
+      emit(out, p.screen ? 'screen' : 'question', p.tool)
       addFacts(facts, out.facts)
     }
     pre.push({ label, tool: p.tool, text: out.text })
@@ -279,7 +279,7 @@ export const runModelTurn = async (args: TurnInput, onEvent: (e: AsgmEvent) => v
       const o = out as { ok: boolean; text: string; detail?: string; cards?: AsgmCard[]; actions?: AsgmAction[] }
       onEvent({ type: 'step', id, tool: c.name, label, status: o.ok ? 'done' : 'error', detail: o.ok ? o.detail : o.text.replace(/^Error:\s*/, '').slice(0, 140) })
       if (o.ok) {
-        emit(o, 'model', c.name, c.args)
+        emit(o, 'model', c.name)
         if (!where) addFacts(facts, (o as { facts?: Facts }).facts)
       }
       turnMsgs.push({ role: 'tool', toolCallId: c.id, name: c.name, content: o.text.length > RESULT_LIMIT ? `${o.text.slice(0, RESULT_LIMIT)}\n[…trimmed]` : o.text })
