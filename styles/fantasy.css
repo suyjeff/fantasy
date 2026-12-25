@@ -317,12 +317,6 @@ html.ff-page[data-ff-frozen] body {
   }
 }
 
-/*
- * The app's monospace is Chivo Mono: a grotesque mono with a plain zero.
- * Plex Mono (the rest of the site) marks its zero with a dot, which turns a
- * screen of figures into a field of speckles. Scoped to the app so the other
- * pages keep their type.
- */
 /* FF Percent: Plex Mono's "%" alone (U+25), at 80%, in place of Chivo's smudged one. */
 @font-face {
   font-family: 'FF Percent';
@@ -342,10 +336,9 @@ html.ff-page[data-ff-frozen] body {
   unicode-range: U+25;
   src: url('../node_modules/@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-500-normal.woff2') format('woff2');
 }
-.ff .font-mono,
 .ff .num,
 .ff .ff-label {
-  font-family: 'FF Percent', 'Chivo Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
+  font-family: var(--font-mono);
 }
 
 /* No ligatures ("@thejeffanator", not "thejeﬀanator"); preflight's font-feature-settings: inherit carries it into form controls. */
@@ -509,7 +502,7 @@ html.ff-page[data-ff-frozen] body {
   z-index: 2;
   padding: 0 3px;
   background: rgb(var(--ff-panel));
-  font-family: 'Chivo Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
+  font-family: var(--font-mono);
   font-size: 8.5px;
   line-height: 9px;
   letter-spacing: 0.06em;
@@ -1360,7 +1353,7 @@ html[data-ff-density="comfortable"] .ff .gap-3:not([class*=":gap-"]) { gap: 16px
  * final, drawn state; the motion (strokes drawing in, nodes arriving, signal flowing along wires) only runs when
  * the reader has not asked for reduced motion. */
 .ff .ff-dg {
-  font-family: var(--font-mono, ui-monospace, monospace);
+  font-family: var(--font-mono);
 }
 .ff .ff-dg .box {
   fill: rgb(var(--ff-panel));
