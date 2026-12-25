@@ -59,35 +59,21 @@ const out = (name) => {
 
 const launch = () => chromium.launch()
 // Phones: iPhone Safari emulation (UA, touch, DPR 3) at the given width. Wide: a plain desktop context.
-const context = async (browser, { width, height, scheme = 'light', reduce = false, standalone = false } = {}) => {
+const context = async (browser, { width, height }) => {
   if (!fs.existsSync(HAR)) throw new Error(`No HAR at ${HAR}: see scripts/audits/har.cjs.`)
   const phone = width < 768
   const ip = devices['iPhone 13']
   const opts = phone
     ? { ...ip, viewport: { width, height: height ?? 700 }, screen: { width, height: height ?? 844 }, deviceScaleFactor: 3 }
     : { viewport: { width, height: height ?? 900 } }
-  const ctx = await browser.newContext({ ...opts, colorScheme: scheme, reducedMotion: reduce ? 'reduce' : 'no-preference' })
+  const ctx = await browser.newContext({ ...opts, colorScheme: 'light', reducedMotion: 'no-preference' })
   await ctx.route(/^https?:\/\/(?!localhost|127\.0\.0\.1)/, (r) => r.abort())
   await ctx.routeFromHAR(HAR, { url: /^https:\/\/(?!localhost)/, notFound: 'fallback' })
-  await ctx.addInitScript(({ scheme, standalone, id }) => {
-    localStorage.setItem('ff:prefs', JSON.stringify({ onboarded: true, provider: 'sleeper', username: id.username, leagueId: id.leagueId, scheme }))
+  await ctx.addInitScript((id) => {
+    localStorage.setItem('ff:prefs', JSON.stringify({ onboarded: true, provider: 'sleeper', username: id.username, leagueId: id.leagueId, scheme: 'light' }))
     localStorage.setItem('ff:tour:v1', '1')
     for (const ss of ['2025', '2026']) for (let w = 1; w <= 18; w++) localStorage.setItem(`ff:reveal:${id.leagueId}:${ss}:${w}`, '1')
-    if (standalone) Object.defineProperty(navigator, 'standalone', { get: () => true })
-  }, { scheme, standalone, id: identity() })
+  }, identity())
   return ctx
 }
-const ready = async (page, hash = 'players') => {
-  await page.goto(`${base()}/?asgm=mock#${hash}`, { waitUntil: 'domcontentloaded' })
-  await page.waitForSelector('main h1, main [role="table"], main table', { timeout: 240000 })
-  await page.waitForTimeout(1200)
-}
-const overflow = (page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
-const sheetBox = (page) => page.evaluate(() => {
-  const d = [...document.querySelectorAll('[role="dialog"][aria-modal="true"]')].pop()
-  if (!d) return null
-  const r = d.getBoundingClientRect()
-  const cs = getComputedStyle(d)
-  return { l: r.left, r: innerWidth - r.right, b: innerHeight - r.bottom, top: r.top, w: r.width, h: r.height, clip: cs.clipPath.slice(0, 60), pb: cs.paddingBottom, label: d.getAttribute('aria-label') || d.getAttribute('aria-labelledby') }
-})
-module.exports = { chromium, devices, HAR, identity, base, out, launch, context, ready, overflow, sheetBox }
+module.exports = { base, out, launch, context }
