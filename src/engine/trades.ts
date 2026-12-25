@@ -369,7 +369,7 @@ export const teamNeeds = (
   const probeHorizon: Horizon = horizon.map((w) => {
     const pts = { ...w.pts }
     for (const pos of positions) pts[`${SYNTHETIC}${pos}`] = starters[pos]
-    return { week: w.week, pts }
+    return { ...w, pts }
   })
   const probe = makeHorizonEval(slots, probePlayers, probeHorizon, floor)
 

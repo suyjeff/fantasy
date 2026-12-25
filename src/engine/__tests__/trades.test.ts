@@ -273,6 +273,13 @@ describe('teamNeeds', () => {
     const sum = needs[1].slots.reduce((a, s) => a + s.pts, 0)
     expect(sum).toBeCloseTo(needs[1].lineup, 1)
   })
+  it('counts a heavier week for more in the holes, as in the lineup', () => {
+    // One quarterback: 10 points the first week, none the second; an average starter brings 18.
+    const one = (weight: number) =>
+      teamNeeds([{ rosterId: 1, players: ['q'] }], startingSlots(['QB']), { q: P('q', 'QB') }, [{ week: 1, pts: { q: 10 } }, { week: 2, pts: {}, weight }], { QB: 18 }, ['QB'], 1)[1]
+    expect([one(1).lineup, one(1).byPos.QB]).toEqual([5, 13])
+    expect([one(3).lineup, one(3).byPos.QB]).toEqual([2.5, 15.5])
+  })
   it('returns nothing rather than guessing when there is no horizon', () => {
     expect(teamNeeds([A, B], SLOTS, players, [], starters, ROSTER_POSITIONS, 2)).toEqual({})
   })
