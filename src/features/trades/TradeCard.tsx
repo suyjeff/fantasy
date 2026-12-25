@@ -606,7 +606,7 @@ export const TradeRowHead = () => (
     <span className="ff-label">Team</span>
     <span className="ff-label">You send, you get</span>
     <span className="ff-label text-end">For you</span>
-    <span className="ff-label">Will they</span>
+    <span className="ff-label">Odds</span>
     <span />
   </div>
 )

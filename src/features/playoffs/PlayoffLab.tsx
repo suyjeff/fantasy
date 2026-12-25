@@ -200,7 +200,7 @@ export const Headline = ({ t, run, tally }: { t: Trace; run: number; tally: { n:
       )}
       {me != null && tally.n > 1 && (
         <span className="ms-auto text-end leading-tight">
-          <span className="ff-label block">This visit</span>
+          <span className="ff-label block">Simulated so far</span>
           <span className="num text-12 text-ff-text2">
             made it {tally.in} of {tally.n}, {tally.titles} {tally.titles === 1 ? 'title' : 'titles'}
           </span>

@@ -1077,7 +1077,7 @@ const Props = ({ sel, select }: WidgetProps) => {
   )
 }
 
-/** This week from the NFL side: your win odds, what a win is worth, and the games that decide it. */
+/** This week from the NFL side: your win odds, what a win is worth, and the key games. */
 const Gameday = () => {
   const { data, analysis, openGame } = useFantasy('data', 'analysis', 'openGame')
   const { slate, live, read, now } = useMatchups()
@@ -1119,7 +1119,7 @@ const Gameday = () => {
         </div>
       )}
       <Th>
-        <span className="flex-1">games that decide it</span>
+        <span className="flex-1">key games</span>
         <span title="How far each game can move your win odds">±win %</span>
       </Th>
       {top.map((g) => {
@@ -1177,6 +1177,6 @@ export const WIDGETS: Record<WidgetKind, Meta> = {
   team: { title: 'Team', blurb: 'One roster with its odds. Follows the team picked on its channel.', w: 5, h: 9, Body: TeamCard, reads: 'team' },
   consensus: { title: 'Us vs experts', blurb: 'Where we and FantasyPros disagree: who to buy and sell.', w: 4, h: 9, Body: Consensus },
   activity: { title: 'League activity', blurb: 'Trades, claims and pickups as they happen.', w: 4, h: 9, Body: Activity },
-  gameday: { title: 'Gameday', blurb: 'Your win odds, what a win is worth and the games that decide it.', w: 4, h: 9, Body: Gameday },
+  gameday: { title: 'Gameday', blurb: 'Your win odds, what a win is worth and the key games.', w: 4, h: 9, Body: Gameday },
   props: { title: 'Prop board', blurb: 'Betting lines turned into fantasy points, beside Sleeper’s.', w: 4, h: 9, Body: Props },
 }

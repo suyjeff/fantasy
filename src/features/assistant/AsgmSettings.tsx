@@ -241,7 +241,7 @@ const AsgmSettings = ({ onDone, inline }: { onDone?: () => void; inline?: boolea
     <div className={cx('space-y-3', !inline && 'px-3 pb-4 pt-3')}>
       {!inline && (
         <div className="flex items-baseline justify-between gap-2">
-          <h3 className="ff-label">Who answers</h3>
+          <h3 className="ff-label">AI model</h3>
           {onDone && (
             <button type="button" onClick={onDone} className="ff-hit asgm-press inline-flex items-center gap-1 font-mono text-11 text-ff-text2 hover:text-ff-text">
               <ChevronIcon dir="left" size={10} />
@@ -252,7 +252,7 @@ const AsgmSettings = ({ onDone, inline }: { onDone?: () => void; inline?: boolea
       )}
       {s.mock && <p className="bg-ff-warn/8 px-3 py-2 text-12 text-ff-text2 shadow-[inset_2px_0_0_rgb(var(--ff-warn))]">Mock mode (?asgm=mock): answers are made up, whatever is set here.</p>}
       <fieldset className="space-y-[3px] pt-0.75">
-        <legend className="sr-only">Who answers</legend>
+        <legend className="sr-only">AI model</legend>
         <Radio
           id={houseId}
           checked={s.use === 'house'}

@@ -505,7 +505,7 @@ const SlateView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysis:
 
   // The games ranked by your win odds at stake. Beside Things to watch on wide screens; on a phone it leads the Games page.
   const decides = mine ? (
-    <Panel title="Games that decide it" actions={<span>± your win odds</span>} pad={false}>
+    <Panel title="Key games" actions={<span>± your win odds</span>} pad={false}>
       <ul>
         {mine.games.slice(0, 6).map((g) => {
           const game = gameByKey[g.key]

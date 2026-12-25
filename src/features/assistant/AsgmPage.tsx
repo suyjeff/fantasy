@@ -43,7 +43,7 @@ const AsgmPage = () => {
           <AsgmChat variant="page" titleId={titleId} />
         </section>
         <div className="hidden xl:block">
-          <Panel title="Who answers">
+          <Panel title="AI model">
             <AsgmSettings inline />
           </Panel>
         </div>

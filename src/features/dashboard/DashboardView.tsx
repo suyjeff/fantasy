@@ -157,7 +157,7 @@ const Menu = ({ widget, tier, onChange, onRemove, onMove, canMove, close }: { wi
     <div ref={ref} role="menu" className="absolute inset-e-0 top-full z-40 w-[232px] border border-ff-line2 bg-ff-panel p-2 shadow-[0_8px_24px_rgba(0,0,0,0.25)]">
       {show.width === 'cols' && (
         <>
-          <div className="ff-label mb-1">width / 12</div>
+          <div className="ff-label mb-1">width</div>
           <div className="mb-2 flex flex-wrap gap-1 max-md:[&>button]:flex-1">
             {WIDTHS.map((w) => (
               <button key={w} className={cell(widget.w === w)} onClick={() => set({ w })}>

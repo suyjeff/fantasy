@@ -271,7 +271,7 @@ export const RoundRecapSheet = ({ round }: { round: number }) => {
           </ol>
         </div>
         {b.champion == null && left.length > 0 && (
-          <SheetSection title="Still standing" aside="title">
+          <SheetSection title="Teams left" aside="title">
             <ul className="-my-1 divide-y divide-ff-line/60">
               {left.map((t) => (
                 <li key={t} className="flex items-center gap-2 py-1.5 text-12.5">

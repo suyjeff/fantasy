@@ -460,7 +460,7 @@ const SharePanel = ({ deal, onClose, titleId, phone }: { deal: Deal; onClose: ()
   const controls = (
     <>
       {phone && <Section title="Size">{sizePicker}</Section>}
-      <Section title="For">
+      <Section title="Audience">
         {/* One choice of several, set out as the theme picker's options are: a framed row each, the chosen one in the
             accent with a tick, so it never reads as a checklist. */}
         <div role="radiogroup" aria-label="Who the card is for" className="flex flex-col gap-1.5">
