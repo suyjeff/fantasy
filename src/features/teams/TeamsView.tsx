@@ -15,7 +15,6 @@ import {
   Num,
   PageHeader,
   Panel,
-  Segmented,
   Stat,
   StatGrid,
   Swap,
@@ -32,7 +31,7 @@ import {
   ChevronIcon,
   recordText,
 } from '@/shared/ds'
-import RosterTable, { type Basis } from '@/shared/ui/RosterTable'
+import RosterTable, { BasisSwitch, type Basis } from '@/shared/ui/RosterTable'
 import { MineTag } from '@/shared/ui/AvailabilityChip'
 import { mean } from '@/shared/lib/num'
 
@@ -188,17 +187,7 @@ const TeamPage = ({ data, analysis, rosterId, page, onPage, onTeam }: Omit<Teams
           <Panel
             title="Roster"
             pad={false}
-            actions={
-              <Segmented
-                size="sm"
-                value={basis}
-                onChange={setBasis}
-                options={[
-                  { key: 'ahead', label: 'Ahead', title: 'Rest of season' },
-                  { key: 'todate', label: 'To date', title: 'Season to date' },
-                ]}
-              />
-            }
+            actions={<BasisSwitch value={basis} onChange={setBasis} />}
           >
             <Swap k={basis}>
               <RosterTable data={data} analysis={analysis} rosterId={rosterId} basis={basis} marked={scouted} />

@@ -6,9 +6,20 @@ import type { LeagueData } from '@/data/useLeagueData'
 import { ContextNotes, PlayoffSchedule, contextReasons } from './ContextNotes'
 import { InsightMark } from './InsightMark'
 import PlayerName from './PlayerName'
-import { Num, Reasons, Sparkline, Table, cx, fmt, fmtSigned, pct, type Column } from '@/shared/ds'
+import { Num, Reasons, Segmented, Sparkline, Table, cx, fmt, fmtSigned, pct, type Column } from '@/shared/ds'
 
 export type Basis = 'ahead' | 'todate'
+export const BasisSwitch = ({ value, onChange }: { value: Basis; onChange: (b: Basis) => void }) => (
+  <Segmented
+    size="sm"
+    value={value}
+    onChange={onChange}
+    options={[
+      { key: 'ahead', label: 'Ahead', title: 'Rest of season' },
+      { key: 'todate', label: 'To date', title: 'Season to date' },
+    ]}
+  />
+)
 
 type Row = RosterRow
 

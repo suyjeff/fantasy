@@ -21,7 +21,6 @@ import {
   PageHeader,
   Panel,
   REASON_MARK,
-  Segmented,
   Stat,
   StatGrid,
   Swap,
@@ -50,7 +49,7 @@ import {
 } from '@/shared/ds'
 import { AskGm } from '@/features/assistant/AsgmButtons'
 import { lastName, possessive } from '@/shared/lib/names'
-import RosterTable, { type Basis } from '@/shared/ui/RosterTable'
+import RosterTable, { BasisSwitch, type Basis } from '@/shared/ui/RosterTable'
 import PlayoffOddsLink from '@/shared/ui/PlayoffOddsLink'
 import { PlayoffStat } from '@/shared/ui/playoffs/Status'
 import { usePlayoffs } from '@/shared/hooks/usePlayoffs'
@@ -322,17 +321,7 @@ const MeView = ({
     <Panel
       title={`Week ${week ?? ''} lineup`}
       pad={false}
-      actions={
-        <Segmented
-          size="sm"
-          value={slotBasis}
-          onChange={setSlotBasis}
-          options={[
-            { key: 'ahead', label: 'Ahead', title: 'Rest of season' },
-            { key: 'todate', label: 'To date', title: 'Season so far' },
-          ]}
-        />
-      }
+      actions={<BasisSwitch value={slotBasis} onChange={setSlotBasis} />}
     >
       {lineupCheck &&
         (changes ? (
@@ -514,17 +503,7 @@ const MeView = ({
     <Panel
       title="Roster"
       pad={false}
-      actions={
-        <Segmented
-          size="sm"
-          value={basis}
-          onChange={setBasis}
-          options={[
-            { key: 'ahead', label: 'Ahead', title: 'Rest of season' },
-            { key: 'todate', label: 'To date', title: 'Season to date' },
-          ]}
-        />
-      }
+      actions={<BasisSwitch value={basis} onChange={setBasis} />}
     >
       {/* The scouting line, so the players it is built on can be marked where they stand in the roster. */}
       {scout.summary && (
