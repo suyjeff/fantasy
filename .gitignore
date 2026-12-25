@@ -18,3 +18,7 @@ __pycache__/
 
 # Local audit inputs and output (scripts/audits/har.cjs): league data, never committed
 /.audit
+
+# The golden check's recorded outputs (scripts/golden): recorded on the tree a change starts from
+/scripts/golden/base/
+/scripts/golden/out/
