@@ -17,7 +17,7 @@ import type { Analysis } from './analysis'
 import type { Models } from './models'
 import { makeHorizonEval } from './trades'
 import type { LeagueData } from '@/data/useLeagueData'
-import { fmtSigned } from '@/shared/lib/format'
+import { fmtSigned, recordText } from '@/shared/lib/format'
 
 export type ScoutFact = {
   key: string
@@ -149,7 +149,7 @@ export const scoutTeam = (data: LeagueData, analysis: Analysis, models: Models, 
       label: 'Luck',
       value: season.luck,
       unit: 'wins',
-      detail: `${season.wins}-${season.losses}${season.ties ? `-${season.ties}` : ''} on scores that earn ${season.expectedWins.toFixed(1)} wins against everyone`,
+      detail: `${recordText(season)} on scores that earn ${season.expectedWins.toFixed(1)} wins against everyone`,
       weight: Math.abs(season.luck) * PTS_PER_WIN,
     })
   }

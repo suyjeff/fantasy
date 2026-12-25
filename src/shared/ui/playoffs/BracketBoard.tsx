@@ -6,7 +6,7 @@ import React, { useLayoutEffect, useMemo, useState } from 'react'
 import { onPath, type BGame, type Bracket, type BracketOdds, type Side } from '@/engine/bracket'
 import { useFantasy } from '@/shared/store/fantasy'
 import { Crown } from '../RevealBanner'
-import { Avatar, Pts, ScoreState, Segmented, cx, fmt, odds, useMedia } from '@/shared/ds'
+import { Avatar, Pts, ScoreState, Segmented, cx, fmt, odds, useMedia, ordinal } from '@/shared/ds'
 import type { BracketLayout } from '@/engine/bracketView'
 import type { LiveNow } from '@/shared/hooks/usePlayoffs'
 import { StickyScroll, type ColumnEnter } from '@/shared/shell/StickyScroll'
@@ -31,16 +31,15 @@ export const boardOrder = (b: Bracket) => {
   return { main, extra: b.rounds.flatMap((r) => r.games.filter((g) => g.place != null && g.place !== 1)) }
 }
 
-const nth = (p: number) => `${p}${p % 100 >= 11 && p % 100 <= 13 ? 'th' : (['th', 'st', 'nd', 'rd'][p % 10] ?? 'th')}`
 /**
  * What a placement game is for, the better of its two places: third and fifth in the title bracket; in a consolation
  * bowl, counted on from the last playoff seed; in a toilet bowl, counted up from last.
  */
 export const placeName = (b: Bracket, place: number) => {
   const seeds = Object.values(b.seeds)
-  if (b.kind === 'winners') return `${nth(place)} place`
-  if (!b.toilet) return `${nth(Math.min(...seeds) - 1 + place)} place`
-  return place === 1 ? 'Last place' : `${nth(Math.max(...seeds) - place)} place`
+  if (b.kind === 'winners') return `${ordinal(place)} place`
+  if (!b.toilet) return `${ordinal(Math.min(...seeds) - 1 + place)} place`
+  return place === 1 ? 'Last place' : `${ordinal(Math.max(...seeds) - place)} place`
 }
 
 type Ctx = {

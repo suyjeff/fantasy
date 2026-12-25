@@ -5,7 +5,7 @@ import { useFantasy } from '@/shared/store/fantasy'
 import PlayerName from './PlayerName'
 import TeamName from './TeamName'
 import { dayOf } from './slateBits'
-import { BOX_LINE, Pts, ScoreState, WeekScore, WinBar, cx, fmt, fmtSigned, odds, pct, usePhone, type PtsKind } from '@/shared/ds'
+import { BOX_LINE, Pts, ScoreState, WeekScore, WinBar, cx, fmt, fmtSigned, odds, pct, usePhone, type PtsKind, recordText } from '@/shared/ds'
 import { useSlate } from '@/shared/hooks/useSlate'
 import { boxScore, useWeekNow, type WeekNow } from '@/shared/hooks/useWeekNow'
 
@@ -147,7 +147,7 @@ export const MatchupScore = ({ m, size = 'lg' }: { m: MatchupHead; size?: 'lg' |
   const { analysis } = useFantasy('analysis')
   const record = (id: number) => {
     const s = analysis.seasonById[id]
-    return s ? `${s.wins}-${s.losses}${s.ties ? `-${s.ties}` : ''}` : ''
+    return s ? recordText(s) : ''
   }
   const big = size === 'lg' ? 'text-34 sm:text-42' : 'text-28'
   const side = (s: SlateSide, kind: PtsKind, align: 'left' | 'right', c: SideCount) => (

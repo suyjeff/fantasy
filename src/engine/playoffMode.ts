@@ -13,6 +13,7 @@ import type { Models } from './models'
 import { hasMedianGame, medianResults } from './power'
 import type { SleeperBracketGame, SleeperMatchup } from '@/data/types'
 import type { LeagueData } from '@/data/useLeagueData'
+import { ordinal } from '@/shared/lib/format'
 
 /** One game of Sleeper's winners bracket (src/data/types SleeperBracketGame). */
 export type BracketRow = SleeperBracketGame
@@ -342,8 +343,6 @@ export const withBracketPairs = (
 /** A round's name cut to fit a table cell. */
 export const shortRound = (name: string) => name.replace('Quarterfinals', 'Quarters').replace('Semifinals', 'Semis')
 
-const nth = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? 'th' : (['th', 'st', 'nd', 'rd'][n % 10] ?? 'th')}`
-
 /** Where a team finished, once its last placement game (title, 3rd, 5th, or the bowl's) is in: "1st", "3rd", "12th". */
 export const finishOf = (v: Pick<PlayoffView, 'winners' | 'losers'>, t: number): string | null => {
   for (const b of [v.winners, v.losers]) {
@@ -353,7 +352,7 @@ export const finishOf = (v: Pick<PlayoffView, 'winners' | 'losers'>, t: number):
       if (g.place == null || g.winner == null || (g.winner !== t && g.loser !== t)) continue
       const k = g.place + (g.winner === t ? 0 : 1)
       const place = b.kind === 'winners' ? k : b.toilet ? Math.max(...seeds) + 1 - k : Math.min(...seeds) - 1 + k
-      return nth(place)
+      return ordinal(place)
     }
   }
   return null

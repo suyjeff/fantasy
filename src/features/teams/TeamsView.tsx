@@ -29,6 +29,7 @@ import {
   pct,
   Footnote,
   ChevronIcon,
+  recordText,
 } from '@/shared/ds'
 import RosterTable, { type Basis } from '@/shared/ui/RosterTable'
 import { MineTag } from '@/shared/ui/AvailabilityChip'
@@ -155,7 +156,7 @@ const TeamPage = ({ data, analysis, rosterId, page, onPage, onTeam }: Omit<Teams
             flag={{ text: `power ${fmt(power.score, 0)}`, tone: power.score >= 55 ? 'pos' : power.score <= 45 ? 'neg' : 'muted' }}
             hint="Power: the chance to beat an avg team in a week; 50 is avg."
           />
-          <Stat label="Record" value={`${season.wins}-${season.losses}${season.ties ? `-${season.ties}` : ''}`} sub={`all-play ${fmt(season.allPlayWins, 0)}-${fmt(season.allPlayLosses, 0)}`} hint="All-play: the record against every team, every week." />
+          <Stat label="Record" value={recordText(season)} sub={`all-play ${fmt(season.allPlayWins, 0)}-${fmt(season.allPlayLosses, 0)}`} hint="All-play: the record against every team, every week." />
           <Stat
             label="Points per game"
             value={fmt(season.ppg)}

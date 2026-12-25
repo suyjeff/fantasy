@@ -8,7 +8,7 @@ import TeamName, { TopMark } from '@/shared/ui/TeamName'
 import FreeAgentPick from '@/shared/ui/FreeAgentPick'
 import SheetRoster from './SheetRoster'
 import { ResultsChart } from '@/shared/ui/charts'
-import { Callout, SheetBody, SheetContent, SheetFooter, SheetHeader, SheetSection, useSheet, ArrowIcon, Avatar, Button, Stat, fmt, odds, simOdds } from '@/shared/ds'
+import { Callout, SheetBody, SheetContent, SheetFooter, SheetHeader, SheetSection, useSheet, ArrowIcon, Avatar, Button, Stat, fmt, odds, simOdds, recordText } from '@/shared/ds'
 import { scoutPlayers, useScout } from '@/shared/ui/ScoutReport'
 import { possessive } from '@/shared/lib/names'
 import { MineTag } from '@/shared/ui/AvailabilityChip'
@@ -68,7 +68,7 @@ const TeamSheet = ({ rosterId }: { rosterId: number }) => {
 
           <SheetBody>
             <div className="grid auto-rows-fr grid-cols-2 gap-px border-y border-ff-line bg-ff-line">
-              <Stat inset="sheet" label="Record" value={`${season.wins}-${season.losses}${season.ties ? `-${season.ties}` : ''}`} sub={`${fmt(season.ppg)} pts/game`} />
+              <Stat inset="sheet" label="Record" value={recordText(season)} sub={`${fmt(season.ppg)} pts/game`} />
               {po.set ? <PlayoffStat inset="sheet" rosterId={rosterId} /> : <Stat inset="sheet" label="Playoffs" value={sim ? <PlayoffOddsLink rosterId={rosterId}>{simOdds(sim, 'playoffs')}</PlayoffOddsLink> : '–'} meter={sim?.playoffs} sub={sim ? `title ${simOdds(sim, 'title')}` : 'no forecast'} />}
               <Stat
                 inset="sheet"

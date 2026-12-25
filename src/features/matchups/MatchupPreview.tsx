@@ -6,7 +6,7 @@ import type { LeagueData } from '@/data/useLeagueData'
 import { useFantasy } from '@/shared/store/fantasy'
 import type { MatchupRead } from '@/shared/ui/matchup'
 import { dayOf } from '@/shared/ui/slateBits'
-import { cx, fmt } from '@/shared/ds'
+import { cx, fmt, ordinal } from '@/shared/ds'
 
 // A playoff matchup's preview, for its sheet: what round it is, where each side is thin this week, and when each
 // side's starters play. The lineups and the odds are the sheet's own (src/features/matchups/MatchupSheet).
@@ -58,8 +58,6 @@ const weakSpots = (m: MatchupRead, side: 'a' | 'b', data: LeagueData, peersAt: (
   }
   return out.sort((x, y) => x.k - y.k).slice(0, 3)
 }
-
-const ordinal = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th'}`
 
 /** When each side's starters play: by kickoff day, then the ones with no game. */
 const schedule = (m: MatchupRead, data: LeagueData) => {

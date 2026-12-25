@@ -5,7 +5,7 @@ import { PREFS_KEY, loadPrefs, type Prefs } from '@/shared/store/prefs'
 import { TradeDockProvider, preloadTradeBuilder } from '@/features/trades/TradeDock'
 import Shell, { preloadTour, sectionLabel, type SectionKey } from '@/shared/shell/Shell'
 import { SITE } from '@/shared/shell/brand'
-import { byKeyboard, cx, motionMs, motionToken, reducedMotion, PageTrailContext } from '@/shared/ds'
+import { byKeyboard, cx, motionMs, motionToken, reducedMotion, PageTrailContext, recordText } from '@/shared/ds'
 import DashboardView from '@/features/dashboard/DashboardView'
 import type { OnboardResult } from '@/features/onboarding/Onboarding'
 import { READOUT } from '@/features/model/modelTabs'
@@ -612,7 +612,7 @@ const FantasyPage = () => {
   const me = useMemo(
     () =>
       myTeam
-        ? { name: myTeam.name, avatar: myTeam.avatar, line: mySeason && mySeason.wins + mySeason.losses + mySeason.ties > 0 ? `${mySeason.wins}-${mySeason.losses}${mySeason.ties ? `-${mySeason.ties}` : ''}` : myTeam.owner && myTeam.owner !== 'Unowned' ? myTeam.owner : '', onOpen: on.me }
+        ? { name: myTeam.name, avatar: myTeam.avatar, line: mySeason && mySeason.wins + mySeason.losses + mySeason.ties > 0 ? recordText(mySeason) : myTeam.owner && myTeam.owner !== 'Unowned' ? myTeam.owner : '', onOpen: on.me }
         : null,
     [myTeam, mySeason, on.me],
   )

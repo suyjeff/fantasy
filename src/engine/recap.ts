@@ -8,7 +8,7 @@ import { optimalLineup, type LineupPlayer, type Slot } from './lineup'
 import { activeParts, buildTeamSeasons, buildTeamWeeks, computePower, type PowerWeights, type TeamSeason, type TeamWeek } from './power'
 import type { ScheduleGame } from './context'
 import { countdown, longPastByCalendar, zonedInstant } from './gameTime'
-import { chance } from '@/shared/lib/format'
+import { odds, ordinal } from '@/shared/lib/format'
 import type { PlayerMap, SleeperMatchup } from '@/data/types'
 
 /** A phrase about teams: plain text and team references, so the view can render names its own way. */
@@ -111,7 +111,6 @@ export type Recap = {
 }
 
 const round2 = (x: number) => Math.round(x * 100) / 100
-const ordinal = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? 'th' : (['th', 'st', 'nd', 'rd'][n % 10] ?? 'th')}`
 
 export type RecapInput = {
   week: number
@@ -266,10 +265,10 @@ export const buildRecap = (input: RecapInput): Recap => {
     const margin = t.oppPoints != null ? Math.abs(t.points - t.oppPoints) : 0
     const upset = g && g.pWinner != null && g.pWinner < 0.4
     if (t.result === 'W' && opp != null) {
-      if (upset) out.push({ w: 9, r: { tone: 'pos', parts: [`Upset `, { team: opp }, ` as a ${chance(g!.pWinner!)} underdog`] } })
+      if (upset) out.push({ w: 9, r: { tone: 'pos', parts: [`Upset `, { team: opp }, ` as a ${odds(g!.pWinner!)} underdog`] } })
       else out.push({ w: margin >= 30 ? 6 : 3, r: { tone: 'pos', parts: [`Beat `, { team: opp }, ` by ${margin.toFixed(1)}`] } })
     } else if (t.result === 'L' && opp != null) {
-      if (upset) out.push({ w: 9, r: { tone: 'neg', parts: [`Upset by `, { team: opp }, ` as a ${chance(1 - g!.pWinner!)} favourite`] } })
+      if (upset) out.push({ w: 9, r: { tone: 'neg', parts: [`Upset by `, { team: opp }, ` as a ${odds(1 - g!.pWinner!)} favourite`] } })
       else out.push({ w: margin >= 30 ? 6 : 3, r: { tone: 'neg', parts: [`Lost to `, { team: opp }, ` by ${margin.toFixed(1)}`] } })
     } else if (t.result === 'T' && opp != null) out.push({ w: 5, r: { tone: 'neutral', parts: [`Tied `, { team: opp }] } })
     if (n > 2 && t.weekRank === 1) out.push({ w: 8, r: { tone: 'pos', parts: [`Week-high ${t.points.toFixed(1)}`] } })

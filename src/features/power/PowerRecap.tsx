@@ -3,7 +3,7 @@ import { type Odds, type Part, type Reason, type Recap, type RecapGame, type Rec
 import { useFantasy } from '@/shared/store/fantasy'
 import { Crown } from '@/shared/ui/RevealBanner'
 import { ShareButton } from '@/features/share/RevealShare'
-import { Avatar, PlayerAvatar, PosTag, Segmented, cx, fmt, motionToken, odds as chance, pct, ChevronIcon } from '@/shared/ds'
+import { Avatar, PlayerAvatar, PosTag, Segmented, cx, fmt, motionToken, odds as chance, pct, ChevronIcon, recordText } from '@/shared/ds'
 
 // What the reveal settles into: the new ranking with each team's move, and the week that made it. On wide screens
 // the ranking holds the left column and the week reads down the right; on phones they are three pages under tabs.
@@ -102,8 +102,7 @@ export const RowBody = ({
           {t?.name ?? `#${team.rosterId}`}
         </span>
         <span className="block truncate font-mono text-10.5 text-ff-muted">
-          {team.wins}-{team.losses}
-          {team.ties ? `-${team.ties}` : ''}
+          {recordText(team)}
           {team.result && (
             <>
               {' · '}

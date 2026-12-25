@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { availabilityText, injuryLabel, injuryOut, injuryShort, newsAgo } from '../labels'
+import { availabilityText, injuryLabel, isOut, injuryShort, newsAgo } from '../labels'
 
 describe('labels', () => {
   it('spells an injury out for sheets and shortens it for tables', () => {
@@ -20,8 +20,8 @@ describe('labels', () => {
     expect(newsAgo('5h')).toBe('News 5h ago')
   })
   it('says which designations mean he does not play', () => {
-    for (const s of ['Out', 'IR', 'IR-R', 'PUP', 'Sus', 'Suspension', 'NA']) expect(injuryOut(s)).toBe(true)
-    for (const s of ['Questionable', 'Doubtful', 'Probable', '', null, undefined]) expect(injuryOut(s)).toBe(false)
+    for (const s of ['Out', 'IR', 'IR-R', 'PUP', 'Sus', 'Suspension', 'NA']) expect(isOut(s)).toBe(true)
+    for (const s of ['Questionable', 'Doubtful', 'Probable', '', null, undefined]) expect(isOut(s)).toBe(false)
   })
   it('names where a player stands in one set of words', () => {
     const team = (r: number) => (r === 4 ? 'Kisma Nuts' : undefined)

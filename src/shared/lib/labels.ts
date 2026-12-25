@@ -24,7 +24,7 @@ export const injuryLabel = (status: string) => injuryOf(status)?.full ?? status
 export const injuryShort = (status: string) => injuryOf(status)?.short ?? status.slice(0, 3).toUpperCase()
 
 /** Whether the designation means he does not play. Matched on its start, so "IR-R" or "Suspension" count too. */
-export const injuryOut = (status?: string | null) => {
+export const isOut = (status?: string | null) => {
   const s = status?.toLowerCase()
   return !!s && OUT_KEYS.some((k) => s.startsWith(k))
 }

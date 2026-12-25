@@ -6,8 +6,9 @@ import { nameOf, teamName, type AsgmLeague } from './league'
 import { namesShared } from './find'
 import { readQuestion } from './pack'
 import { currentWeek, depthLabels, gameText, matchupText, pct, r1, rangeOf, statusText } from './resolve'
-import { matchupOf, ordinal, standingOf, standingRows, recordOf, weekPts } from './tools'
+import { matchupOf, standingOf, standingRows, recordOf, weekPts } from './tools'
 import type { AsgmAction, AsgmCard, AsgmContext } from './types'
+import { ordinal } from '@/shared/lib/format'
 
 export type Quick = { kind: string; label: string; text: string; cards: AsgmCard[]; actions: AsgmAction[] }
 

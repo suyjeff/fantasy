@@ -12,6 +12,7 @@ import { readQuestion, type Intent } from './pack'
 import { nflMatchup } from './resolve'
 import { pronouns } from '@/shared/lib/pronoun'
 import type { AsgmCard, AsgmContext, AsgmErrorCode, AsgmEvent } from './types'
+import { ordinal } from '@/shared/lib/format'
 
 const ERRORS: Record<AsgmErrorCode, string> = {
   quota: "That's today's free questions for this browser. They reset at midnight UTC, or add your own key in settings to keep going.",
@@ -204,7 +205,7 @@ export const runMock = async (lg: AsgmLeague, text: string, onEvent: (e: AsgmEve
     const lines =
       lead === 'odds' && at >= 0
         ? [
-            `${teamName(lg, who)} ${who === lg.myRosterId ? 'are' : 'is'} at ${pctOf(race[at].p)} to make the playoffs, ${at + 1}${['st', 'nd', 'rd'][at] ?? 'th'} in the race.`,
+            `${teamName(lg, who)} ${who === lg.myRosterId ? 'are' : 'is'} at ${pctOf(race[at].p)} to make the playoffs, ${ordinal(at + 1)} in the race.`,
             cut ? `- The top ${cut} get in; ${at < cut ? `${race[cut]?.t.name ?? 'the next team'} is first out at ${pctOf(race[cut]?.p ?? 0)}` : `${race[cut - 1]?.t.name ?? 'the last team in'} holds the last spot at ${pctOf(race[cut - 1]?.p ?? 0)}`}.` : '',
             race[at + 1] ? `- ${race[at + 1].t.name} is right behind at ${pctOf(race[at + 1].p)}.` : '',
           ]
