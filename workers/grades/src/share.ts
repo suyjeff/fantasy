@@ -1,4 +1,4 @@
-// Link previews for the Power Rank reveal. The site is a static export, so a shared ranking cannot carry its own
+// Link previews for the Power Rank reveal. The site is static, so a shared ranking cannot carry its own
 // Open Graph tags; this worker holds them instead. The app posts a 1200×630 card and a few facts about the ranking,
 // and gets back a short link. Opened by a link-preview bot (iMessage, Slack, Discord...) the link answers with a page
 // of Open Graph tags and the card; opened by a person it sends them on to the app, which asks for their fantasy name
