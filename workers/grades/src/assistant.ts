@@ -325,9 +325,6 @@ export const callWorkersAi = async (env: AsgmEnv, body: ChatBody, meter: Meter, 
 // ---------------------------------------------------------------------------------------------------------------
 // Routes
 
-/** Round trips per question, in this isolate: a question cannot be stretched into a free-for-all. */
-const turnSteps = new Map<string, number>()
-
 export const handleChat = async (req: Request, env: AsgmEnv, origin: string, ip: string, now = Date.now(), fetcher: typeof fetch = fetch): Promise<Response> => {
   if (limited(`aq:${ip}`, ASGM.ipPerMinute)) return send({ error: 'Too many requests. Wait a minute.', code: 'rate' }, 429, origin, { 'retry-after': '60' })
   const text = await req.text()
@@ -341,13 +338,6 @@ export const handleChat = async (req: Request, env: AsgmEnv, origin: string, ip:
   const checked = checkBody(raw)
   if (checked.ok !== true) return send({ error: (checked as { error: string }).error }, 400, origin)
   const body = (checked as { body: ChatBody }).body
-
-  // The same cap in this isolate's memory too, before the meter is asked.
-  const tk = `${body.client}:${body.turn}`
-  const seen = (turnSteps.get(tk) ?? 0) + 1
-  if (seen > ASGM.stepsPerTurn) return send({ error: 'This question has used all its steps. Ask it again as a new question.', code: 'steps' }, 429, origin)
-  turnSteps.set(tk, seen)
-  if (turnSteps.size > 5_000) turnSteps.clear()
 
   // No meter, no model: the relay never runs unmetered.
   if (!env.ASGM_METER) return send({ error: 'The free model is unavailable right now. Try again later, or add your own key in settings.', code: 'unavailable' }, 503, origin)

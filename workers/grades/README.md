@@ -200,7 +200,7 @@ count is per UTC day and resets at 00:00 UTC, the same moment Workers AI's free 
   seen; the meter counts round trips for each recent id, so a reused id is not charged again and cannot go
   past 4 round trips, and two tabs each pay for their own questions. A question that gets no answer is given
   back (its round trip and any neurons are not). Round trips are capped at 150 a day across everyone. Per IP,
-  20 requests a minute, and the step cap again, in the isolate's memory (a speed bump).
+  20 requests a minute, in the isolate's memory (a speed bump).
 - **Groq** (`openai/gpt-oss-120b`, free tier about 30 requests a minute, 1,000 a day, 8,000 tokens a
   minute, 200,000 a day). At most 150 round trips a day, under the daily request cap. A round trip is about
   3,500 to 5,000 tokens, so the token caps run out first (about 40 to 55 calls a day, and back-to-back calls
