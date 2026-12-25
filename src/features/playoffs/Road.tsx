@@ -344,13 +344,13 @@ export const GameCard = ({ g, b, p, onOpen, keyOf, keys = 2 }: { g: BGame; b: Br
 
 /** The round being played: its title games first, then the placement games, a card each. */
 export const RoundGames = ({ p, onOpen }: { p: Playoffs; onOpen?: (side: 'winners' | 'losers', g: BGame) => void }) => {
+  const keyOf = useKeyOf()
   const w = p.winners
   if (!w) return null
   const rd = w.rounds[p.round]
   if (!rd) return null
   const games = [...rd.games].sort((a, b) => (a.place ?? 0) - (b.place ?? 0)).filter((g) => g.a.team != null || g.b.team != null)
   const byes = p.round === 0 ? w.byes : []
-  const keyOf = useKeyOf()
   return (
     <div className="grid gap-(--ff-gl)">
       <div className="ff-grid-gap grid grid-cols-1 md:grid-cols-2">

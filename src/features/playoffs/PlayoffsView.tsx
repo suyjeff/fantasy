@@ -43,8 +43,8 @@ import { shortRound } from '@/engine/playoffMode'
 
 // What if is a page of its own on phones only; on wide screens it sits beside the race. Once the playoffs start the
 // page is the bracket: the race and its tools are over.
-type Sub = 'race' | 'whatif' | 'season' | 'seeds' | 'bracket' | 'odds' | 'history'
-const SUBS: Sub[] = ['race', 'whatif', 'season', 'seeds', 'bracket', 'odds', 'history']
+type Sub = 'race' | 'whatif' | 'season' | 'seeds' | 'bracket' | 'history'
+const SUBS: Sub[] = ['race', 'whatif', 'season', 'seeds', 'bracket', 'history']
 const LIVE_SUBS: Sub[] = ['bracket', 'history']
 const NONE: Record<string, number> = {}
 /** The picks the paths sheet last sent here, once brought into view (so a later visit does not jump). */
@@ -67,11 +67,14 @@ const PlayoffsView = ({
   bracketView?: BracketLayout | null
   onBracketView?: (v: BracketLayout) => void
 }) => {
-  const { models, analysis } = useFantasy('models', 'analysis')
+  const { data, models, analysis } = useFantasy('data', 'models', 'analysis')
   const stacked = usePhone()
   const po = usePlayoffs()
   const set = po.phase === 'playoffs' || po.phase === 'done'
-  const picked: Sub = set ? (LIVE_SUBS.includes(sub as Sub) ? (sub as Sub) : 'bracket') : SUBS.includes(sub as Sub) && sub !== 'odds' ? (sub as Sub) : 'race'
+  // ESPN has no past seasons to read.
+  const past = data.provider !== 'espn'
+  const subs = (set ? LIVE_SUBS : SUBS).filter((s) => s !== 'history' || past)
+  const picked = subs.find((s) => s === sub) ?? (set ? 'bracket' : 'race')
   const tab: Sub = picked === 'whatif' && !stacked ? 'race' : picked
   const f = models.forecast ?? undefined
   const input = models.forecastInput
@@ -123,7 +126,7 @@ const PlayoffsView = ({
   )
 
   const view = { layout: bracketView, onLayout: onBracketView }
-  if (set) return <PlayoffsLive po={po} sub={sub} tab={tab} onSub={onSub} stacked={stacked} view={view} />
+  if (set) return <PlayoffsLive po={po} sub={sub} tab={tab} past={past} onSub={onSub} stacked={stacked} view={view} />
 
   if (!f)
     return (
@@ -297,7 +300,7 @@ const PlayoffsView = ({
               { key: 'bracket', label: 'Bracket' },
               { key: 'season', label: 'Simulate' },
               { key: 'seeds', label: 'Every seed' },
-              { key: 'history', label: 'Champions' },
+              ...(past ? [{ key: 'history' as const, label: 'Champions' }] : []),
             ]}
           />
         }
@@ -523,7 +526,7 @@ const BracketTabs = ({ ids, value, onChange, tabs }: { ids: string; value: Side;
  * The page once the playoffs are on: your road, this round's games, the title odds and how they moved, the bracket,
  * everyone's odds from here and the toilet bowl; once it is over, the champion, the final standings and the bracket.
  */
-const PlayoffsLive = ({ po, sub, tab, onSub, stacked, view }: { po: Playoffs; sub: string | null; tab: Sub; onSub: PageChange; stacked: boolean; view: { layout: BracketLayout | null; onLayout?: (l: BracketLayout) => void } }) => {
+const PlayoffsLive = ({ po, sub, tab, past, onSub, stacked, view }: { po: Playoffs; sub: string | null; tab: Sub; past: boolean; onSub: PageChange; stacked: boolean; view: { layout: BracketLayout | null; onLayout?: (l: BracketLayout) => void } }) => {
   const { analysis, openRecap, openBracket } = useFantasy('analysis', 'openRecap', 'openBracket')
   const w = po.winners!
   const done = po.phase === 'done'
@@ -555,7 +558,7 @@ const PlayoffsLive = ({ po, sub, tab, onSub, stacked, view }: { po: Playoffs; su
             stacked={stacked}
             items={[
               { key: 'bracket', label: 'Bracket' },
-              { key: 'history', label: 'Champions' },
+              ...(past ? [{ key: 'history' as const, label: 'Champions' }] : []),
             ]}
           />
         }

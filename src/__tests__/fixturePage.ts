@@ -7,7 +7,9 @@ import { appStore } from '@/shared/store/appStore'
 import type { FantasyCtx } from '@/shared/store/fantasy'
 import { fixtureLeague } from './assistantFixture'
 
-vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} })
+class Observer { observe() {} unobserve() {} disconnect() {} }
+vi.stubGlobal('ResizeObserver', Observer)
+vi.stubGlobal('IntersectionObserver', Observer)
 vi.stubGlobal('matchMedia', (q: string) => ({ matches: false, media: q, addEventListener() {}, removeEventListener() {} }))
 
 /** The fixture, with any changes, as every league view reads it. */
