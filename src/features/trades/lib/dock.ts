@@ -62,9 +62,9 @@ export const openTrade = (s: DockState): DockTrade | null => s.trades.find((t) =
 /** The roster tab to start on: the first other team, or yours. */
 const firstView = (deal: Deal, me: number) => deal.teams.find((t) => t !== me) ?? me
 
-/** The lowest trade number no open trade has (`except` freed first: the trade being replaced). */
-export const freeLabel = (trades: DockTrade[], except?: string) => {
-  const used = new Set(trades.filter((t) => t.id !== except).map((t) => t.label))
+/** The lowest trade number no open trade has. */
+const freeLabel = (trades: DockTrade[]) => {
+  const used = new Set(trades.map((t) => t.label))
   let n = 1
   while (used.has(n)) n++
   return n
@@ -73,25 +73,6 @@ export const freeLabel = (trades: DockTrade[], except?: string) => {
 const touch = (s: DockState, id: string): DockState => {
   const seq = s.seq + 1
   return { ...s, seq, trades: s.trades.map((t) => (t.id === id ? { ...t, touched: seq } : t)) }
-}
-
-/**
- * What starting a trade with `deal` would do to the trades open: bring up the same deal ('same', with that trade), fill a trade with
- * nothing in it ('idle'), add one ('new'), or, at the limit, replace the one least recently touched ('replace', with
- * that trade). startTrade does exactly this; a view can say so before it is done ("replaces Trade 2").
- */
-export const startOutcome = (
-  trades: readonly Pick<DockTrade, 'id' | 'deal' | 'touched' | 'label'>[],
-  deal?: Deal,
-): { kind: 'idle' | 'new'; trade?: undefined } | { kind: 'same' | 'replace'; trade: Pick<DockTrade, 'id' | 'deal' | 'touched' | 'label'> } => {
-  if (deal) {
-    const k = dealKey(deal)
-    const same = trades.find((t) => dealKey(t.deal) === k)
-    if (same) return { kind: 'same', trade: same }
-  }
-  if (trades.some((t) => !dealActive(t.deal))) return { kind: 'idle' }
-  if (trades.length < MAX_TRADES) return { kind: 'new' }
-  return { kind: 'replace', trade: trades.reduce((lo, t) => (t.touched < lo.touched ? t : lo), trades[0]) }
 }
 
 /**
