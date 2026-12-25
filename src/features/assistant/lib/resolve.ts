@@ -2,7 +2,7 @@
 // tool reads (projections, ranges, matchups, byes). Everything here is a pure read of the league already loaded.
 import { phi } from '@/shared/lib/num'
 import { normName, lastName } from '@/shared/lib/names'
-import { positionCV } from '@/engine/slate'
+import { gameSd } from '@/engine/oneGame'
 import { myPlayoffs, type MyPlayoffs } from '@/engine/playoffMode'
 import { opponentRow } from '@/engine/power'
 import type { TrimmedPlayer } from '@/data/types'
@@ -43,11 +43,8 @@ export const projOf = (lg: AsgmLeague, id: string, week: number) => {
 /** The model's expectation for a week: the projection with injury odds, roles and (this week) prop lines folded in. */
 export const expOf = (lg: AsgmLeague, id: string, week: number) => lg.data.horizon.find((h) => h.week === week)?.pts[id] ?? null
 
-/** Week-to-week spread by position, measured on this league's season. */
-export const cvOf = (lg: AsgmLeague) => memo(lg, 'cv', () => positionCV(lg.data.weekPoints, lg.data.valueWeeks, lg.data.players))
-
-/** The spread of a week around a projection, by his position's measured variation. */
-export const spreadOf = (lg: AsgmLeague, id: string, proj: number) => (cvOf(lg)[lg.data.players[id]?.pos ?? 'WR'] ?? 0.65) * Math.max(1, proj)
+/** The spread of a week around a projection, at his position. */
+export const spreadOf = (lg: AsgmLeague, id: string, proj: number) => gameSd(lg.data.players[id]?.pos, proj)
 
 /** P(a outscores b) for two projections with their spreads. */
 export const beats = (pa: number, sda: number, pb: number, sdb: number) => phi((pa - pb) / Math.max(1, Math.sqrt(sda * sda + sdb * sdb)))

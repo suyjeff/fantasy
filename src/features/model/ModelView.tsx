@@ -624,7 +624,7 @@ const AvailabilityTab = ({ data, analysis }: { data: LeagueData; analysis: Analy
   return (
     <div className="ff-stack">
       <StatGrid>
-        <Stat label="League prior" value={pct(BASE_AVAILABILITY)} hint="The share of games a player suits up for, league-wide." />
+        <Stat label="League prior" value={pct(BASE_AVAILABILITY)} hint="The share of games ahead a healthy starter plays, league-wide." />
         <Stat label="Rostered median" value={rates.length ? pct([...rates].sort((a, b) => a - b)[Math.floor(rates.length / 2)]) : '–'} sub={`${rates.length} skill players`} />
         <Stat label="Pts/wk removed" value={fmt(totalLost)} hint="Points a week taken off for injury risk, league-wide." />
         <Stat label="Pts/wk reassigned" value={fmt(totalGained)} hint="Points a week handed to the next men up." />

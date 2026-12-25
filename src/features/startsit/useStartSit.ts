@@ -7,8 +7,8 @@ import type { Usage } from '@/engine/context'
 import { lastName } from '@/shared/lib/names'
 import { pronouns } from '@/shared/lib/pronoun'
 import { bestLineup } from '@/engine/lineup'
-import { playerCV, sideOf, spreadScale } from '@/engine/oneGame'
-import { not, positionCV, projectionsFor } from '@/engine/slate'
+import { gameSd, sideOf, spreadScale } from '@/engine/oneGame'
+import { not, projectionsFor } from '@/engine/slate'
 import {
   MAX_PICKS,
   SET_SIZE,
@@ -151,11 +151,10 @@ const useEnv = () => {
   return useMemo(() => {
     const players = data.players
     const expWeek = data.horizon.find((h) => h.week === week)?.pts ?? null
-    const cvOf = playerCV(analysis.values, players, positionCV(data.weekPoints, data.valueWeeks, players))
     const sigma = models.forecast?.sigma ?? models.forecastInput.sigmaFallback
-    // One scale for the week, as src/engine/oneGame sets it: your projected lineup carries the league's weekly spread.
+    // For the matchup's odds only: your projected lineup carries the league's weekly spread (src/engine/oneGame spreadScale).
     const lineup0 = bestLineup(analysis.slots, roster, players, (id) => proj[id] ?? 0)
-    const raw = lineup0.assignments.filter((a): a is NonNullable<typeof a> => !!a && a.pts > 0).map((a) => cvOf(a.id) * Math.max(1, a.pts))
+    const raw = lineup0.assignments.filter((a): a is NonNullable<typeof a> => !!a && a.pts > 0).map((a) => gameSd(players[a.id]?.pos, a.pts))
     const k = spreadScale(raw, sigma)
     const outlooks = new Map<string, Outlook>()
     const outlookOf = (id: string): Outlook => {
@@ -172,18 +171,21 @@ const useEnv = () => {
         const exp = expWeek?.[id]
         const mean = play > 0 ? (exp != null ? exp : (proj[id] ?? 0) * play) : 0
         const m = ifPlays({ mean, play })
-        o = { id, pos: p.pos, team: p.team, opp: g.opp, mean, play, sd: cvOf(id) * Math.max(1, m) * k }
+        o = { id, pos: p.pos, team: p.team, opp: g.opp, mean, play, sd: gameSd(p.pos, m) }
       }
       outlooks.set(id, o)
       return o
     }
-    const moments = (id: string) => momentsOf(outlookOf(id))
+    const moments = (id: string) => {
+      const o = outlookOf(id)
+      return momentsOf({ ...o, sd: o.sd * k })
+    }
 
     // Your game this week. On the slate's week, set to read the scoreboard's odds with the lineup you would set today;
     // a week further on, the opponent's best lineup by the same numbers.
     const match = me != null && onSlate ? slate.matchups.find((m) => m.a.rosterId === me || m.b.rosterId === me) : undefined
     const oppId = match ? (match.a.rosterId === me ? match.b.rosterId : match.a.rosterId) : me != null && !onSlate ? opponentIn(lg, me, week) : null
-    const ahead = oppId != null && !match ? sideOf(analysis.slots, analysis.teamById[oppId]?.players ?? [], players, expWeek ?? proj, cvOf, sigma) : null
+    const ahead = oppId != null && !match ? sideOf(analysis.slots, analysis.teamById[oppId]?.players ?? [], players, expWeek ?? proj, sigma) : null
     const oppSide: Side | null = match ? (match.a.rosterId === me ? match.b : match.a) : ahead
     const pShown = match ? (match.a.rosterId === me ? match.pA : not(match.pA)) : null
     const lineupInput = { slots: analysis.slots, roster, players, moments }

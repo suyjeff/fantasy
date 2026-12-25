@@ -125,6 +125,31 @@ Also measured:
 | `DEFAULT_POWER_WEIGHTS` | | unchanged | not refitted: roster strength needs the value model at each past date | |
 | `MARKET_WEIGHT` (props blend) | 0.5 | unchanged | props are not archived, so the live test is the only check | Next week's horizon |
 
+## Refit, December 2026
+
+Scored on what each constant touches, with past projections, nflverse stats and injury reports, and 662 crawled leagues.
+Fitted on 2019–23 unless said; 2025–26 was never fitted to. Sleeper's archived projections drop players who turned out
+not to play, so late scratches were put back first.
+
+| Constant | Was | Now | 2025–26 | What moves downstream |
+| --- | --- | --- | --- | --- |
+| Playing next game and after (`context playProbability`) | 0.86 long run, 23 prior games, sliding from certain at 0.75 a week | 0.785 long run, 110 prior games, sliding from 0.955 next week at 0.71 a game | log loss 0.415 → 0.401 | Every week past the first: rest-of-season values, trade gains, playoff odds |
+| Questionable (`statusPlay`) | 0.75 | by position: QB .52, RB .68, WR .76, TE .79 | log loss 0.616 → 0.586 (321 cases) | This week's projection where Sleeper has not priced the tag |
+| Out | 0.5 | 0.5 midweek, 0 once the final report is in | 1 of 1,031 played | The same |
+| Who takes an absent starter's work (`ROLE_POWER`) | next man 0.6 of it, the rest by projection | split by projection^0.25; a quarterback's all to the backup | next man took 40% (RB) and 7% (WR) of it over 604 absences, the same ones it was fitted to | Handcuff and backup projections |
+| A player's spread (`oneGame VARIANCE`) | his own swings, in proportion to his projection, scaled to the league | base + slope × projection by position, gamma, unscaled | CRPS 3.863 → 3.733; 10–90 range holds 77%, was 89%, on a narrower band (15.7 against 19.8 points) | Ranges on player and lineup pages; start/sit draws |
+| This week in the season simulation (`forecast lockedWeek`) | best lineup + gap | starters locked in count as set | playoff odds log loss −0.0020 (−0.0026 to −0.0015), 16,904 snapshots, 2021–25; title odds no change | Playoff odds from Thursday to Tuesday |
+
+Tried and left out:
+
+- **Correcting Sleeper's points** with recent scoring, the defense, the team total and snaps: about 1% less squared error
+  (−0.447, interval excludes 0) and no better at close start/sit calls. Props already price the same things in the coming
+  week, and none are archived to test the two together. The live log can.
+- **ESPN's projections** as one more input: −0.18 squared error, interval −0.42 to +0.08.
+- **Defense points averaged over the points-allowed buckets:** squared error 26.36 → 26.05, and our number would stop
+  matching Sleeper's.
+- **A player's own week-to-week swings** in his spread: worse than his position's.
+
 ## Bugs found
 
 - **Median-game leagues** (`league_average_match`, 128 of 1,365 league-seasons, about 1 in 11). The app counted only

@@ -6,7 +6,6 @@ import {
   comboDiff,
   comboProblem,
   decide,
-  gameFrom,
   histogram,
   ifPlays,
   isClose,
@@ -83,12 +82,6 @@ describe('a week as numbers', () => {
     // A quarter of a 12-point game: mean 3, and the all-or-nothing adds far more spread than the game's own.
     expect(doubtful.mean).toBeCloseTo(3)
     expect(doubtful.variance).toBeCloseTo(0.25 * 36 + 0.25 * 0.75 * 144)
-  })
-  it('draws a game that never goes below zero and keeps its mean', () => {
-    expect(gameFrom(10, 6, -5)).toBe(0)
-    expect(gameFrom(10, 0, 2)).toBe(10)
-    expect(gameFrom(0, 6, 2)).toBe(0)
-    expect(gameFrom(10, 6, 1)).toBeGreaterThan(gameFrom(10, 6, 0))
   })
 })
 

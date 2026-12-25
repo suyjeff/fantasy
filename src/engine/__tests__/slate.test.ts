@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildSlate, DEFAULT_CV, positionCV } from '../slate'
+import { buildSlate } from '../slate'
 import type { PlayerMap, SleeperMatchup } from '@/data/types'
 
 const P = (id: string, pos: string, team: string) => ({ id, name: id, pos, fpos: [pos], team, status: null, injury: null, age: null, exp: null })
@@ -28,7 +28,6 @@ const base = {
   players,
   lineups: {},
   proj: { a1: 20, a2: 12, b1: 18, b2: 10 },
-  cv: DEFAULT_CV,
   sigma: 20,
   totals: {},
   stakes: { 1: { win: { playoffs: 0.6, title: 0.1 }, loss: { playoffs: 0.4, title: 0.05 } }, 2: { win: { playoffs: 0.5, title: 0.1 }, loss: { playoffs: 0.3, title: 0.05 } } },
@@ -120,11 +119,14 @@ describe('slate', () => {
     expect(morning.games.every((g) => g.final)).toBe(true)
   })
 
-  it('measures position spread on this season, shrunk toward the long-run figure', () => {
-    const wp = { 1: { q: 30, r: 5 }, 2: { q: 10, r: 25 }, 3: { q: 20, r: 15 } }
-    const cv = positionCV(wp, [1, 2, 3], { q: P('q', 'QB', 'X'), r: P('r', 'RB', 'Y') } as unknown as PlayerMap)
-    // One very swingy QB moves the QB figure up a little, not to his own 0.5.
-    expect(cv.QB).toBeGreaterThan(DEFAULT_CV.QB)
-    expect(cv.QB).toBeLessThan(0.5)
+  it("reads a player's range off his own game, skewed and never below zero", () => {
+    const s = buildSlate({ ...base, matchups: [m(1, ['a1', 'a2']), m(2, ['b1', 'b2'])] })
+    const { low, high } = s.byId.a2
+    expect(low).toBeGreaterThan(0)
+    expect(high - 12).toBeGreaterThan(12 - low)
+    // The league's noise widens the odds, not the range.
+    const loud = buildSlate({ ...base, sigma: 40, matchups: [m(1, ['a1', 'a2']), m(2, ['b1', 'b2'])] })
+    expect(loud.byId.a2.sd).toBeGreaterThan(s.byId.a2.sd)
+    expect(loud.byId.a2.high).toBeCloseTo(high, 9)
   })
 })

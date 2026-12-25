@@ -1,7 +1,8 @@
 // Ratings, win probabilities and season simulation, after the public outline of ELWAY and FiveThirtyEight's NFL Elo:
 //
 //   Rating     A team's projected best lineup each week, after injury odds and byes, plus its lineup gap: how far this
-//              manager's starters usually fall short of it.
+//              manager's starters usually fall short of it. Once this week's games start, the starters locked in replace
+//              that much of the best lineup.
 //   Sim        Seasons played week by week from the ratings (src/engine/seasonBank), then the bracket.
 //   Elo        Results and lineups only: the benchmark the ratings have to beat.
 //
@@ -180,6 +181,8 @@ export type ForecastInput = {
   /** Remaining regular-season pairings. */
   schedule: { week: number; a: number; b: number }[]
   record: Record<number, { wins: number; losses: number; ties: number; pf: number }>
+  /** The first horizon week's lineups as set, by roster and in slot order, and the NFL teams whose game has started. */
+  lineups?: { starters: Record<number, string[]>; started: string[] }
   playoffWeeks: number[]
   /** The weeks each playoff round is scored over (see playoffRoundWeeks); one week a round when absent. */
   playoffRounds?: number[][]
@@ -257,6 +260,23 @@ const measureNoise = (input: ForecastInput, gap: Record<number, number>, past = 
   return { sigma: sampleSd(resid), n: resid.length }
 }
 
+/**
+ * This week's expectation once games have started: starters locked in count as set, bench players whose game has started
+ * are gone, and the slots still open get the best lineup left, short of it by their share of the manager's usual gap.
+ * Set lineups beat best lineups by 0.0022 log loss on playoff odds (research/RESULTS.md).
+ */
+const lockedWeek = (input: ForecastInput, team: TradeTeam, gap: number): number | null => {
+  const set = input.lineups?.starters[team.rosterId]
+  if (!input.lineups?.started.length || set?.length !== input.slots.length) return null
+  const { slots, players, floor } = input
+  const { pts } = input.horizon[0]
+  const started = new Set(input.lineups.started)
+  const locked = (id: string) => started.has(players[id]?.team ?? '')
+  const open = slots.filter((_, i) => !locked(set[i]))
+  const rest = makeLineupEval(open, players, pts, floor).total(team.players.filter((id) => !locked(id)))
+  return set.reduce((a, id) => a + (locked(id) ? (pts[id] ?? 0) : 0), 0) + rest + gap * (open.length / slots.length)
+}
+
 export const teamRatings = (input: ForecastInput, past = pastByWeek(input)) => {
   const { teams, teamWeeks } = input
   const evalH = input.horizon.length ? makeHorizonEval(input.slots, input.players, input.horizon, input.floor) : null
@@ -269,6 +289,7 @@ export const teamRatings = (input: ForecastInput, past = pastByWeek(input)) => {
     const byWeek: Record<number, number> = {}
     const gap = lineup.gap[t.rosterId]
     input.horizon.forEach((h, i) => (byWeek[h.week] = perWeek[i] + gap))
+    if (evalH) byWeek[input.horizon[0].week] = lockedWeek(input, t, gap) ?? byWeek[input.horizon[0].week]
     const projected = mean(perWeek)
     return {
       rosterId: t.rosterId,
@@ -743,6 +764,8 @@ export const leverageRun = (input: ForecastInput, base: Forecast, trade: TradeSi
     const perWeek = evalH.perWeek(roster)
     after[rid] = {}
     input.horizon.forEach((h, i) => (after[rid][h.week] = perWeek[i] + r.lineupGap))
+    // A week already under way is not the trade's to change.
+    if (input.lineups?.started.length) after[rid][input.horizon[0].week] = r.byWeek[input.horizon[0].week]
     afterRating[rid] = mean(Object.values(after[rid]))
   }
   // Weeks the horizon does not cover (the playoffs, in the shorter modes) use the post-trade rating too.

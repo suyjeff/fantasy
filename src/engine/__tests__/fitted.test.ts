@@ -72,5 +72,34 @@ describe('lineup habit', () => {
     expect(r[1].rating).toBeCloseTo(30 + r[1].lineupGap, 2)
     expect(r[2].rating).toBeCloseTo(30 + r[2].lineupGap, 2)
     expect(r[2].lineupGap).toBeLessThan(r[1].lineupGap)
+
+    // Once X has kicked off, what each manager set is what he gets this week, gap and all.
+    const locked = (started: string[], starters: Record<number, string[]>) => teamRatings({ ...input, lineups: { started, starters } }).ratings.map((x) => x.byWeek[3])
+    expect(locked(['X'], { 1: ['a', 'b'], 2: ['a', '0'] })).toEqual([30, 15 + 0 + r[2].lineupGap / 2])
+    // Nothing started, or a lineup that does not fit the slots: the usual expectation.
+    expect(locked([], { 1: ['a', '0'], 2: ['a', '0'] })).toEqual([r[1].byWeek[3], r[2].byWeek[3]])
+    expect(locked(['X'], { 1: ['a'], 2: ['a'] })).toEqual([r[1].byWeek[3], r[2].byWeek[3]])
+  })
+
+  it('gives slots still open the best player left, and never one whose game has started', () => {
+    const P = (id: string, team: string) => ({ id, name: id, pos: 'RB', fpos: ['RB'], team })
+    const input = {
+      slots: [{ name: 'RB', eligible: ['RB'] }, { name: 'RB', eligible: ['RB'] }],
+      players: { a: P('a', 'X'), b: P('b', 'X'), c: P('c', 'Y'), d: P('d', 'Y') },
+      horizon: [{ week: 3, pts: { a: 8, b: 20, c: 5, d: 11 } }],
+      floor: {},
+      teams: [{ rosterId: 1, players: ['a', 'b', 'c', 'd'] }],
+      teamWeeks: {},
+      playedWeeks: [],
+      pastProjections: {},
+      schedule: [],
+      record: {},
+      playoffWeeks: [],
+      playoffTeams: 0,
+      sigmaFallback: 20,
+      lineups: { started: ['X'], starters: { 1: ['a', 'c'] } },
+    } as unknown as ForecastInput
+    // a is locked in at 8, b sat and is gone, and d takes the open slot from c.
+    expect(teamRatings(input).ratings[0].byWeek[3]).toBeCloseTo(19)
   })
 })

@@ -6,6 +6,7 @@ import { leagueBehavior, type LeagueBehavior } from './behavior'
 import { roomPrices } from './consensus'
 import { buildForecast, divisionsOf, ELO, gamesFrom, lineupEdge, pastByWeek, preseasonElo, runElo, SIM, teamRatings, type EloRun, type Forecast, type ForecastInput } from './forecast'
 import { faabState, type Faab } from './faab'
+import { gameIsFinal, gameIsLive } from './gameTime'
 import { teamMoods, type Momentum } from './momentum'
 import { buildTeamWeeks, hasMedianGame, opponentRow } from './power'
 import type { LeagueData } from '@/data/useLeagueData'
@@ -57,6 +58,14 @@ export type HistoryModels = Pick<Models, 'elo' | 'eloPrior' | 'lastSeasonGames' 
   past: Record<number, Record<number, number>>
 }
 
+/** This week's lineups as set, with the NFL teams whose game has started. */
+const lineupsFor = (data: LeagueData): ForecastInput['lineups'] => {
+  const week = data.horizon[0]?.week
+  const now = Date.now()
+  const started = (data.schedule?.games ?? []).filter((g) => g.week === week && (gameIsLive(g, null, now) || gameIsFinal(g, null, now))).flatMap((g) => [g.home, g.away])
+  return started.length ? { started, starters: Object.fromEntries((data.matchupsByWeek[week] ?? []).map((m) => [m.roster_id, m.starters ?? []])) } : undefined
+}
+
 /** Everything the rating model reads, for a given horizon. */
 const forecastInputFor = (data: LeagueData, analysis: Analysis): ForecastInput => {
   const record: ForecastInput['record'] = {}
@@ -71,6 +80,7 @@ const forecastInputFor = (data: LeagueData, analysis: Analysis): ForecastInput =
     playedWeeks: data.regularWeeks,
     pastProjections: data.pastProjections,
     schedule: remainingSchedule(data),
+    lineups: lineupsFor(data),
     record,
     playoffWeeks: data.playoffWeeks,
     playoffRounds: data.playoffRounds,

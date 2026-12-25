@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { FEED_TTL } from '../gameTime'
 import { calendarSig, endsFrom, feedFrom, freshGames, freshMatchups, nextWindow, pendingSettle, shouldPoll, weekGames, weekOn, weekSettled } from '../liveWeek'
 import { parseScoreboard, type Broadcast } from '@/data/nfl'
-import { buildSlate, DEFAULT_CV } from '../slate'
+import { buildSlate } from '../slate'
 import type { PlayerMap, SleeperMatchup } from '@/data/types'
 
 // Sunday Oct 25 2026 (Eastern daylight time, UTC−4). DET@ARI kicks off at 1 PM ET; BAL@ATL is the night game at 8:20.
@@ -35,7 +35,6 @@ const base = {
   players,
   lineups: {},
   proj: { a1: 20, a2: 14, b1: 18, b2: 12 },
-  cv: DEFAULT_CV,
   sigma: 20,
   totals: {},
   stakes: null,
