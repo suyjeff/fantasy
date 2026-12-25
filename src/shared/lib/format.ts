@@ -25,3 +25,11 @@ export const chance = (p: number | null | undefined, settled?: 'in' | 'out' | nu
   if (r <= 0) return '<1%'
   return `${r}%`
 }
+
+/** A change, signed: +1.2, −0.4, 0.0. */
+export const fmtSigned = (n: number | null | undefined, digits = 1) => {
+  if (n === null || n === undefined || Number.isNaN(n)) return '–'
+  // Anything that rounds to zero at the shown precision is zero: no "-0.0".
+  if (Math.abs(n) < 0.5 * 10 ** -digits) return (0).toFixed(digits)
+  return `${n > 0 ? '+' : '−'}${Math.abs(n).toFixed(digits)}`
+}

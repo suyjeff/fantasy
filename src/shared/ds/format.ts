@@ -1,15 +1,10 @@
 import type { Availability } from '@/engine/availability'
-import { chance, share } from '@/shared/lib/format'
+import { chance, fmtSigned, share } from '@/shared/lib/format'
 import { availabilityText, injuryOut } from '@/shared/lib/labels'
 
-export const fmt = (n: number | null | undefined, digits = 1) => (n === null || n === undefined || Number.isNaN(n) ? '–' : n.toFixed(digits))
+export { fmtSigned }
 
-export const fmtSigned = (n: number | null | undefined, digits = 1) => {
-  if (n === null || n === undefined || Number.isNaN(n)) return '–'
-  // Anything that rounds to zero at the shown precision is zero: no "-0.0".
-  if (Math.abs(n) < 0.5 * 10 ** -digits) return (0).toFixed(digits)
-  return `${n > 0 ? '+' : '−'}${Math.abs(n).toFixed(digits)}`
-}
+export const fmt = (n: number | null | undefined, digits = 1) => (n === null || n === undefined || Number.isNaN(n) ? '–' : n.toFixed(digits))
 
 /** A share as a whole percent; only an exact 1 or 0 reads 100% or 0% (see src/shared/lib/format). */
 export const pct = share

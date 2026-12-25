@@ -17,6 +17,7 @@ import type { Analysis } from './analysis'
 import type { Models } from './models'
 import { makeHorizonEval } from './trades'
 import type { LeagueData } from '@/data/useLeagueData'
+import { fmtSigned } from '@/shared/lib/format'
 
 export type ScoutFact = {
   key: string
@@ -177,14 +178,13 @@ export const scoutTeam = (data: LeagueData, analysis: Analysis, models: Models, 
 
   const strengths = facts.filter((f) => f.value > 0).sort((a, b) => b.weight - a.weight)
   const weaknesses = facts.filter((f) => f.value < 0).sort((a, b) => b.weight - a.weight)
-  const signed = (x: number) => `${x > 0 ? '+' : '−'}${Math.abs(x).toFixed(1)}`
   // Mid-sentence: position rooms keep their abbreviation (RB), everything else reads as plain words.
   const phrase = (f: ScoutFact) => (f.key.startsWith('pos:') && /^[A-Z]{1,3}$/.test(f.key.slice(4)) ? f.key.slice(4) : f.label.toLowerCase())
   const lead = (f: ScoutFact | undefined) => {
     if (!f) return null
-    if (f.key === 'luck') return `${f.value > 0 ? 'good' : 'bad'} luck (${signed(f.value)} wins)`
+    if (f.key === 'luck') return `${f.value > 0 ? 'good' : 'bad'} luck (${fmtSigned(f.value)} wins)`
     if (f.key === 'schedule') return f.value > 0 ? 'an easy schedule ahead' : 'a hard schedule ahead'
-    return `${phrase(f)} (${signed(f.value)}/wk)`
+    return `${phrase(f)} (${fmtSigned(f.value)}/wk)`
   }
   const s = lead(strengths[0])
   const w = lead(weaknesses[0])
