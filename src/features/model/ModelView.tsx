@@ -809,7 +809,6 @@ const CONFIG_NOTES: Record<keyof TradeConfig, string> = {
   maxValueAsk: 'Trade value you may ask for beyond what you send. Default; the Limits sliders on Trades override it.',
   maxValueGive: 'Trade value you may send beyond what you get back, before a deal is dropped as a giveaway.',
   minReturn: 'Share of the bigger side’s trade value the smaller side must come back with: no star for nothing.',
-  minWeeksBetter: 'Weeks a deal must help your lineup, once three or more are priced: a one-week gain is a bye patch.',
   scoredPerTeam: 'Shortlist per partner that gets exact week-by-week scoring.',
   perPartner: 'Most suggestions from one roster.',
   limit: 'Suggestions returned.',

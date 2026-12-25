@@ -334,12 +334,11 @@ export type AcceptRead = {
  *   trade history      +0.15 per trade, to +0.45; −0.15 with none; +0.3 if they have traded with you
  *   extra bodies       −0.15 per player past a 1-for-1
  *   urgency            +0.4 at most for a long losing run on the playoff bubble, down to −0.24 for a long winning run
- *                      with a safe spot (momentum.ts); an urgent team also discounts an overpay by up to 30% when the
- *                      deal makes it better right away
+ *                      with a safe spot (momentum.ts)
  *
  * Each term only ever moves one way as its input does, so a bigger ask never reads likelier and a bigger gain for them
  * never reads less likely. Recent form moves the price itself rather than adding a term: a player off a dud reads
- * cheaper to the room, one off a spike dearer, by at most 15% of his value (momentum.ts FORM).
+ * cheaper to the room, one off a spike dearer, by 8% (momentum.ts FORM).
  *
  * Over all of that sits the deal's tier (currency.ts dealTier). A clear overpay costs 0.3 more, and 0.15 per pt/wk past
  * the line, and reads 20% at most (a long shot); a lopsided deal 2% at most; something for nothing, a star for spare
@@ -394,17 +393,15 @@ export const acceptRead = (
   const judged = sweetener && !bad ? evened : tier
   const level = judged.tier
   const askNet = sweetener && !bad ? ask - faabTradeValue(faab!, sweetener) : ask
-  // A team on a losing run wants a move, and pays a little more for one that helps it now.
+  // A team on a losing run wants a move.
   const mood = momentum?.teams[idea.partnerId]
   const urgency = mood?.urgency ?? 0
-  const helpsNow = (idea.perWeek?.[0]?.theirs ?? idea.theirGain) > 0.25
   const W = ACCEPT
-  const discount = 1 - 0.3 * Math.max(0, urgency) * (helpsNow ? 1 : 0)
   const gain = idea.theirGain
   let x =
     W.base +
     (gain >= 0 ? W.gain.per * Math.min(gain, W.gain.max) : -W.loss.per * Math.min(-gain, W.loss.max)) -
-    W.give * discount * Math.max(0, askNet) +
+    W.give * Math.max(0, askNet) +
     W.win.per * Math.min(W.win.max, Math.max(0, -askNet)) +
     W.urgency * urgency
   if (mood?.text) say(mood.text, urgency > 0 ? 'pos' : 'neg')

@@ -184,7 +184,7 @@ describe('a star the model has written down', () => {
 
   it('is the model alone, with only a cap on asking too much, that sells him for a spare body', () => {
     // The baseline, as the search used to run: the bug this guards against. If this stops holding, the tests below prove nothing.
-    const old = { ...config, minReturn: 0, maxValueGive: 99, minWeeksBetter: 0 }
+    const old = { ...config, minReturn: 0, maxValueGive: 99 }
     const cheap = forStar(findTrades({ ...base, tradeMarket: market, config: old })).filter((i) => !i.give.some((id) => ['a_rb1', 'a_rb2', 'a_rb3'].includes(id)))
     expect(cheap.length).toBeGreaterThan(0)
   })
@@ -217,11 +217,5 @@ describe('a star the model has written down', () => {
       const get = tradeValue(idea.get, mirrored, undefined, true)
       expect(give - get).toBeLessThanOrEqual(DEFAULT_TRADE_CONFIG.maxValueGive + 1e-9)
     }
-  })
-
-  it('drops one-week patches once there are weeks enough to judge by', () => {
-    const all = findTrades({ ...base, tradeMarket: priced, config })
-    expect(all.length).toBeGreaterThan(0)
-    expect(findTrades({ ...base, tradeMarket: priced, config: { ...config, minWeeksBetter: 99 } })).toEqual([])
   })
 })

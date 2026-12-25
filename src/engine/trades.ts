@@ -392,11 +392,6 @@ export type TradeConfig = {
    * nothing, and nobody takes nothing for one. Zero turns it off.
    */
   minReturn: number
-  /**
-   * Weeks of the horizon the deal must make your lineup better, once there are
-   * at least three to judge by. A one-week gain is a bye patch, not an upgrade.
-   */
-  minWeeksBetter: number
   /** Deals per partner that get the exact week-by-week scoring. */
   scoredPerTeam: number
   /** Most suggestions per partner in the final list, so one roster cannot crowd out the rest. */
@@ -415,7 +410,6 @@ export const DEFAULT_TRADE_CONFIG: TradeConfig = {
   maxValueAsk: 4,
   maxValueGive: 3,
   minReturn: 0.5,
-  minWeeksBetter: 2,
   scoredPerTeam: 90,
   perPartner: 6,
   limit: 40,
@@ -517,7 +511,7 @@ export type TradeSearchInput = {
   /** Replacement level per position: the lineup floor any owner can reach via waivers. */
   floor?: WaiverFloor
   /**
-   * How the room's price for a player moves off his last game or two (momentum.ts): below 1 off a dud, above 1
+   * How the room's price for a player moves off his last game (momentum.ts): below 1 off a dud, above 1
    * off a spike. Deals that buy the first and sell the second climb the search and the list a little; prices
    * and the value filters stay on `tradeMarket`, so a card's numbers match the builder's.
    */
@@ -738,9 +732,7 @@ export function* findTradesSteps(input: TradeSearchInput): Generator<void, Trade
     // ---- Exact pass for this partner's most promising deals ----
     for (const cand of diverseTop([...pool.values()], cfg.scoredPerTeam, 20)) {
       const idea = scorer.score(me, them, cand.give, cand.get)
-      // A gain in only a week or so of the horizon is a bye patch.
-      const lasts = idea.weeks < 3 || idea.weeksBetter >= cfg.minWeeksBetter
-      if (idea.myGain >= cfg.minMyGain && idea.theirGain >= cfg.minTheirGain && lasts) ideas.push(idea)
+      if (idea.myGain >= cfg.minMyGain && idea.theirGain >= cfg.minTheirGain) ideas.push(idea)
       yield
     }
   }

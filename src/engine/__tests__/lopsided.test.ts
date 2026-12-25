@@ -420,7 +420,7 @@ describe('the search never suggests a hopeless deal', () => {
     const ideas = findTrades({ ...input, perceived: room, form })
     expect(keys(ideas)).not.toContain('r3>star')
     // Every suggestion reads fair to the trade read, which prices the same form in.
-    const momentum: Momentum = { form: { star: { kind: 'sell-high', name: 'Star', actual: 30, expected: 13, games: 1, z: 2, factor: 1.15 } }, teams: {}, market }
+    const momentum: Momentum = { form: { star: { kind: 'sell-high', name: 'Star', actual: 30, expected: 13, z: 2, factor: 1.15 } }, teams: {}, market }
     for (const i of ideas) expect(acceptRead(i, 1, null, room, cur, null, momentum).tier, `${i.give}>${i.get}`).toBe('fair')
   })
 })

@@ -270,9 +270,8 @@ export const LOPSIDED = {
   floor: { star: 5, starter: 1.5, useful: 0.5, scrub: 0 } as Record<Role, number>,
   /** Overpay: the gap at least this big, and what comes back under this share of what goes. */
   overpay: { gap: 2.5, share: 0.6 },
-  /** Lopsided: a bigger gap and a smaller share; for a star, a big gap at a share that would pass for anyone else. */
+  /** Lopsided: a bigger gap and a smaller share. */
   lopsided: { gap: 3, share: 0.4 },
-  star: { gap: 6, share: 0.5 },
   /** Nonsense: a star back for under this share, or a starter for a scrub at under this share. */
   nonsense: { star: 0.25, starter: 0.3 },
   /** FAAB alone counts as something back once it covers this share of what goes. */
@@ -355,8 +354,8 @@ export const dealTier = (input: {
   if (ROLE_ORDER[role] >= ROLE_ORDER.starter && (st?.starts ?? true) && bestBack === 0 && share < LOPSIDED.nonsense.starter)
     return out('nonsense', `would never happen: ${who} for ${gets.length ? 'a bench scrap' : back}`)
   // Lopsided only when nothing as good comes back: a star for a lesser star is a steep ask, not an insult.
-  const { lopsided: lop, star, overpay } = LOPSIDED
-  if (bestBack < ROLE_ORDER[role] && ((gap >= lop.gap && share < lop.share) || (role === 'star' && gap >= star.gap && share < star.share)))
+  const { lopsided, overpay } = LOPSIDED
+  if (bestBack < ROLE_ORDER[role] && gap >= lopsided.gap && share < lopsided.share)
     return out('lopsided', st && ROLE_ORDER[role] >= ROLE_ORDER.starter ? `no manager takes this: ${name} is ${describeStanding(st)} for little back` : 'no manager takes this: far less back than it asks')
   if (gap >= overpay.gap && share < overpay.share) return out('overpay', 'asks a lot more than it gives')
   return out('fair', null)

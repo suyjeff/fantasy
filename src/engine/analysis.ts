@@ -86,7 +86,7 @@ export type Analysis = {
   /** How people price players in a trade: stars dear, streamers cheap, drafted players dearer (see currency.ts). */
   currency: Currency
   /**
-   * Players whose last game or two sits well off what was expected of them while their outlook holds: buy-lows
+   * Players whose last game sits well off what was expected of them while their outlook holds: buy-lows
    * and sell-highs, with the price move the room makes on them (see momentum.ts).
    */
   form: Record<string, PlayerForm>
