@@ -45,7 +45,7 @@ describe('the dashboard trade search', () => {
     const { result, rerender } = renderHook(() => useTradeSearch(config))
     const first = [{ id: 'a' }]
     await act(async () => calls.resolve[0]({ ideas: first, ms: 5 }))
-    expect(result.current).toMatchObject({ ideas: first, pending: false, ms: 5 })
+    expect(result.current).toMatchObject({ ideas: first, pending: false })
     // A filter moved: the old answer stands until the new one lands.
     config = { minTheirGain: 2 }
     rerender()

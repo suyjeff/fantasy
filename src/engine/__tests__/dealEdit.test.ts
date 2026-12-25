@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addDealTeam, dealActive, dealFromIdea, dealSummary, emptyDeal, readDeal, redirectPlayer, removeDealTeam, setDealFaab, togglePlayer, type Deal } from '../deal'
+import { addDealTeam, dealActive, dealFromIdea, dealKey, dealSummary, emptyDeal, readDeal, redirectPlayer, removeDealTeam, setDealFaab, togglePlayer, type Deal } from '../deal'
 import type { Faab } from '../faab'
 import { startingSlots } from '../lineup'
 
@@ -78,6 +78,15 @@ describe('editing a deal', () => {
     d = togglePlayer(d, 'b1', rosters, 1)
     expect(removeDealTeam(d, 3).moves).toEqual([{ player: 'b1', from: 2, to: 1 }])
     expect(addDealTeam(d, 3)).toBe(d)
+  })
+})
+
+describe('dealKey', () => {
+  it('is one key for a deal however it was put together, and another once FAAB moves', () => {
+    const a = dealFromIdea(1, 2, ['x'], ['y'])
+    const b: Deal = { teams: [2, 1], moves: [...a.moves].reverse(), faab: [{ from: 1, to: 2, dollars: 0 }] }
+    expect(dealKey(b)).toBe(dealKey(a))
+    expect(dealKey({ ...b, faab: [{ from: 1, to: 2, dollars: 5 }] })).not.toBe(dealKey(a))
   })
 })
 

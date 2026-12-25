@@ -6,13 +6,10 @@ import { useFantasy } from '@/shared/store/fantasy'
 type Late = { market: object; key: string; searched: Searched | null; failed: boolean }
 
 /**
- * The trade search for `config` (the suggested defaults when none), run in steps on the page's shared work queue
- * (src/engine/search searchTradesAsync), so the page keeps drawing while it goes. At once when it has run. While a search
- * for another config of the same analysis runs (a filter moved), the last answer stays on screen with `pending` set
- * until the new one lands. A new analysis (a nudge, new rosters) shows nothing until its own answer: deals priced on
- * the old one would read as current. `urgent` when someone is looking at the answer (the
- * Trades page): its steps then run between frames, not only in idle moments. A search that throws ends in `failed`,
- * never in a skeleton that stays.
+ * The trade search for `config`, in steps on the page's work queue so the page keeps drawing. A search for another
+ * config of the same analysis leaves the last answer up, `pending`, until the new one lands; a new analysis shows
+ * nothing until its own, as deals priced on the old one would read as current. `urgent`: someone is looking, so its
+ * steps run between frames, not only in idle moments.
  */
 export const useTradeSearch = (config?: Partial<TradeConfig>, opts: { urgent?: boolean } = {}) => {
   const { data, analysis } = useFantasy('data', 'analysis')
@@ -50,7 +47,5 @@ export const useTradeSearch = (config?: Partial<TradeConfig>, opts: { urgent?: b
     failed,
     /** A newer answer is on its way; `ideas` is the one before it (or null before the first). */
     pending: !known && !mine,
-    /** How long the shown answer took to work out, ms (its own steps, not the wait between them). */
-    ms: shown?.ms ?? null,
   }
 }

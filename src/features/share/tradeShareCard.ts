@@ -1,24 +1,16 @@
 import { graphemes, nameVariants, playerNameVariants, subVariants, type CardSide, type CardStat, type TradeCard } from '@/engine/tradeShare'
 import type { TrimmedPlayer } from '@/data/types'
-import { DARK, LIGHT, loadImage, readPalette, rgb, type Palette } from './shareCards'
+import { cardFonts, loadImage, rgb, type Palette } from './shareCards'
 import { playerImage } from '@/shared/ds'
+import { contrast, mix, triplet } from '@/shared/lib/themes'
 
-// The trade card, drawn on a canvas so it is the same picture on every device. Three sizes: a square for chats, the
-// 1200×630 link preview, and a tall one for stories. Drawing is synchronous and takes a few milliseconds, so the share
-// sheet redraws its preview on every change; the pictures (headshots, team avatars) are fetched once and kept, and a
-// draw before they arrive leaves a plain tile in their place.
+// The trade card, drawn on a canvas so it is the same picture on every device: a square for chats, the 1200×630 link
+// preview, and a tall one for stories.
 //
-// The look is quiet on purpose: one face for words and one for figures, regular and medium weights, hierarchy from
-// size and colour, hairlines rather than boxes, and the accent kept to one job (the recipient's side). Every line sits
-// on one grid of margins, so the content is a single column, centred between the heading and the foot.
-//
-// Most people see the card small, a chat thumbnail about 320px wide. So no word goes under the size's floor (about
-// 9px at that width), and a full card says less rather than smaller: names give up their first names, a figure its
-// note, rows their faces, then they pack into two columns, and past that a side says how many more there are. Every
-// row of a card is set alike (one form for every name, points a week on all or none). What the sender chose is kept
-// in this order: every figure, then the week-by-week strip (always one of the figures: a tile, or a row under them),
-// then the whole note, which is the first to give way, to one line. A label is never cut: it takes a shorter form.
-// The layout is chosen by trying each way of setting each block, fullest first, and keeping the best set that fits.
+// Most people see it small, a chat thumbnail about 320px wide, so no word goes under the size's floor and a full card
+// says less rather than smaller. What the sender chose is kept in this order: every figure, then the week-by-week strip,
+// then the whole note. The layout is chosen by trying each way of setting each block, fullest first, and keeping the best
+// set that fits.
 
 export type CardFormat = 'square' | 'og' | 'story'
 export const FORMATS: Record<CardFormat, { w: number; h: number; label: string; hint: string }> = {
@@ -26,8 +18,6 @@ export const FORMATS: Record<CardFormat, { w: number; h: number; label: string; 
   og: { w: 1200, h: 630, label: 'Wide', hint: '1200×630 · link preview' },
   story: { w: 1080, h: 1350, label: 'Tall', hint: '1080×1350 · stories' },
 }
-export type CardTheme = 'app' | 'dark' | 'light'
-export const paletteOf = (theme: CardTheme): Palette => (theme === 'dark' ? DARK : theme === 'light' ? LIGHT : readPalette())
 
 const EMOJI = '"Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji"'
 const SANS = `"IBM Plex Sans", system-ui, -apple-system, "Segoe UI", "Hiragino Sans", "Noto Sans CJK JP", sans-serif, ${EMOJI}`
@@ -64,25 +54,16 @@ export const loadPictures = (srcs: string[]) =>
     }),
   ).then(() => undefined)
 
-/** Whether every picture is already here, so a draw now is the finished card. */
-export const picturesReady = (srcs: string[]) => srcs.every((s) => pictures.has(s))
-
-let fontsReady: Promise<void> | null = null
-/** The card's faces and cuts, asked for once (they load on first use), then whatever the page has. */
+let fontsReady: Promise<unknown> | null = null
+/** The card's faces and cuts, asked for once. */
 export const loadCardFonts = () => {
-  if (!fontsReady) {
-    const sample = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 +−–·→↔$/.,:’“”…'
-    fontsReady = Promise.all([...['400', '500'].map((w) => document.fonts.load(`${w} 40px "IBM Plex Sans"`, sample)), ...['400', '500'].map((w) => document.fonts.load(`${w} 40px "Chivo Mono"`, sample))])
-      .then(() => document.fonts.ready)
-      .then(() => undefined)
-      .catch(() => undefined)
-  }
-  return fontsReady
+  const sample = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 +−–·→↔$/.,:’“”…'
+  return (fontsReady ??= cardFonts(['400', '500'], sample, ['400', '500'], sample))
 }
 
 // ---- The scale ----
 
-/** One size's measures, on an 8px grid (`u`). No word is under `min`, which is about 9px when the card is `thumb` wide. */
+/** One size's measures, on an 8px grid (`u`). No word is under `min`: about 9px in a chat, where the card is 320 to 360px wide. */
 type Spec = {
   W: number
   H: number
@@ -90,7 +71,6 @@ type Spec = {
   pad: number
   u: number
   min: number
-  thumb: number
   title: number
   titleMin: number
   titleLines: number
@@ -101,42 +81,21 @@ type Spec = {
   noteLines: number
   wide: boolean
 }
-const SQUARE: Spec = { W: 1080, H: 1080, pad: 72, u: 8, min: 32, thumb: 320, title: 60, titleMin: 46, titleLines: 2, name: 42, value: 60, face: 80, note: 34, noteLines: 3, wide: false }
-const SPECS: Record<CardFormat, Spec> = {
+const SQUARE: Spec = { W: 1080, H: 1080, pad: 72, u: 8, min: 32, title: 60, titleMin: 46, titleLines: 2, name: 42, value: 60, face: 80, note: 34, noteLines: 3, wide: false }
+export const SPECS: Record<CardFormat, Spec> = {
   square: SQUARE,
   story: { ...SQUARE, H: 1350, title: 64 },
-  og: { W: 1200, H: 630, pad: 48, u: 8, min: 32, thumb: 360, title: 50, titleMin: 40, titleLines: 1, name: 36, value: 48, face: 64, note: 32, noteLines: 2, wide: true },
+  og: { W: 1200, H: 630, pad: 48, u: 8, min: 32, title: 50, titleMin: 40, titleLines: 1, name: 36, value: 48, face: 64, note: 32, noteLines: 2, wide: true },
 }
-/** The least a word may be on a card of this size, and the width it is judged at: for the tests and the sheet. */
-export const cardFloor = (format: CardFormat) => ({ px: SPECS[format].min, thumb: SPECS[format].thumb, pad: SPECS[format].pad })
 
 // ---- Colour ----
 
-const lum = (t: string) => {
-  const [r, g, b] = t.split(',').map((v) => {
-    const c = Number(v) / 255
-    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
-  })
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b
-}
-const contrast = (a: string, b: string) => {
-  const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m)
-  return (x + 0.05) / (y + 0.05)
-}
-const mixT = (a: string, b: string, t: number) => {
-  const x = a.split(',').map(Number)
-  const y = b.split(',').map(Number)
-  return x.map((v, i) => Math.round(v + (y[i] - v) * t)).join(',')
-}
-/**
- * The palette with every ink readable on the card's ground (4.5:1, the body-text bar, since a thumbnail makes all of
- * it small): a theme whose muted grey or accent is too faint is stepped toward its text colour until it is not.
- */
+/** The palette with every ink readable on the card's ground (4.5:1): one too faint is stepped toward the text colour. */
 const legible = (p: Palette): Palette => {
   const out = { ...p }
   for (const k of ['text2', 'muted', 'pos', 'neg', 'accent'] as const) {
     let t = 0
-    while (contrast(out[k], p.panel) < 4.5 && t < 1) out[k] = mixT(p[k], p.text, (t += 0.1))
+    while (contrast(out[k], p.panel) < 4.5 && t < 1) out[k] = triplet(mix(p[k], p.text, (t += 0.1)))
   }
   return out
 }
@@ -147,7 +106,7 @@ type Ctx = CanvasRenderingContext2D
 type Rect = { x: number; y: number; w: number; h: number }
 type Font = { px: number; w?: number; mono?: boolean; track?: number }
 
-/** Where a word was drawn and the room it was given: the overflow check reads these (`cardIssues`). */
+/** Where a word was drawn and the room it was given: the tests check these for overflow. */
 export type TextBox = { text: string; x: number; y: number; w: number; h: number; px: number; box: Rect; what: string }
 
 const fontOf = (f: Font) => `${f.w ?? 400} ${Math.round(f.px)}px ${f.mono ? MONO : SANS}`
@@ -256,15 +215,15 @@ const picture = (e: Env, src: string | null, letter: string, x: number, y: numbe
 
 // ---- Blocks ----
 
-/** A block planned for a width: the height it needs, its score, and how to draw it at a top edge. */
-/** `strip`: the plan draws the week-by-week bars. `rule`: how far under its top edge its first hairline runs. */
+/**
+ * A block planned for a width. `strip`: it draws the week-by-week bars. `rule`: how far under its top edge its first
+ * hairline runs.
+ */
 type Plan = { h: number; score: number; what: string; draw: (x: number, y: number) => void; strip?: boolean; rule?: number }
 
-// The sides. A side is a head ("MIND GOBLINS GETS") over its rows. A row is a player, the FAAB the side takes in, or,
-// past what fits, "+3 MORE". Rows come in two kinds: `rich` (a face, the name, and under it a line of position, team
-// and sender, all from one left edge) and `line` (the position in a fixed column, then the name, on one baseline).
-// The points a week, when shown, close every row, under a unit set once in the first head. Many teams in little height
-// take a ledger instead: a band per side, its head at the left of its rows.
+// The sides: a head ("MIND GOBLINS GETS") over its rows, each a player, the FAAB the side takes in, or "+3 more".
+// `rich` rows have a face and a second line; `line` rows are one baseline, the position in a fixed column. Many teams
+// in little height take a ledger: a band per side, its head at the left of its rows.
 
 type Kind = 'rich' | 'line'
 /** `ledger`: each side a band, its head in a column at the left and its rows beside it, for many teams in little height. */
@@ -291,8 +250,8 @@ const nameForms = (name: string) => {
 const fromText = (team: string) => `from ${nameVariants(team)[0]}`
 
 /**
- * The rows that did not fit, in one line: "+ Hurts, Gibbs, Nacua", else "Hurts, Gibbs +3 more", else "+5 more". The
- * plus marks a line of names as more of them, so "+ Barkley, Samuel" is never read as one name.
+ * The rows that did not fit: "+ Hurts, Gibbs, Nacua", else "Hurts, Gibbs +3 more", else "+5 more". The plus marks a
+ * line of names as more of them, so "+ Barkley, Samuel" is never read as one name.
  */
 const moreText = (e: Env, rest: string[], f: Font, room: number) => {
   for (let k = rest.length; k >= 1; k--) {
@@ -349,9 +308,9 @@ const planSides0 = (e: Env, w: number, o: SideOpt): Plan | null => {
   const colGap = o.bare ? S.u * 4 : S.u * 6
   const headF = label(S.min)
   const headLH = Math.round(S.min * CAP + S.u * 2)
-  // A ledger's head column: as wide as its widest head needs, within nearly half the width. A head that will not go
-  // on one line puts the team's name over its verb ("BABABANIK / GETS"), the name shortening only by whole words:
-  // beside a side of two rows or more always, since its band is that tall anyway, and beside one row with `wrap`.
+  // A ledger's head column: as wide as its widest head needs, within nearly half the width. A head that will not go on
+  // one line puts its verb under the name ("BABABANIK / GETS"): always beside two rows or more, whose band is that tall
+  // anyway, and beside one row with `wrap`.
   const rowsOf = (s: CardSide) => Math.min(o.cap, Math.ceil(itemsOf(s).length / o.cols))
   const ledgerHead = (s: CardSide, room: number) =>
     memo(e, `lhead|${s.rosterId}|${Math.round(room)}|${o.wrap || rowsOf(s) > 1}`, () => {
@@ -575,27 +534,15 @@ const chip = (e: Env, text: string, x: number, base: number, f: Font, room: Rect
 /** `strip`: the week-by-week bars as a tile in a row's spare place, or as a row of their own under the figures. */
 type StatOpt = { mode: 'tiles' | 'list'; cols: number; sub: boolean; cap: number; strip?: 'tile' | 'row' }
 
-/**
- * A figure's label, longest first, each a whole word or a set abbreviation: "PLAYOFF ODDS", "PLAYOFFS", "PO ODDS". A
- * label is never cut with an ellipsis: when even the shortest will not go, the layout is not used. In the league's
- * view a label is a team's name, as names shorten, without the forms that end in an ellipsis.
- */
-const statLabels = (card: TradeCard, s: CardStat) =>
-  memoLabels(card.kind === 'league' && s.key === 'lineup' ? `t|${s.label}` : s.label, () => {
-    if (card.kind === 'league' && s.key === 'lineup') return nameVariants(s.label).filter((t) => !t.endsWith('…'))
-    const l = s.label
+/** A figure's label, longest first. A label is never cut: when even the shortest will not go, the layout is not used. */
+const statLabels = (e: Env, s: CardStat) => {
+  const l = s.label
+  const team = e.card.kind === 'league' && s.key === 'lineup'
+  return memo(e, `label|${team}|${l}`, () => {
     const fill = /^Fills (.+)$/.exec(l)
-    return fill ? [l, fill[1]] : l === 'Playoff odds' ? [l, 'Playoffs', 'PO odds'] : l === 'Title odds' ? [l, 'Title'] : l === 'Consensus value' ? [l, 'Consensus', 'Value'] : l === 'FAAB in' ? [l, 'FAAB'] : [l, l.split(' ')[0]]
+    const ways = team ? nameVariants(l).filter((t) => !t.endsWith('…')) : fill ? [l, fill[1]] : l === 'Playoff odds' ? [l, 'Playoffs', 'PO odds'] : l === 'Title odds' ? [l, 'Title'] : l === 'Consensus value' ? [l, 'Consensus', 'Value'] : l === 'FAAB in' ? [l, 'FAAB'] : [l, l.split(' ')[0]]
+    return [...new Set(ways.map((t) => t.toUpperCase()))]
   })
-const labelMemo = new Map<string, string[]>()
-const memoLabels = (key: string, make: () => string[]) => {
-  let v = labelMemo.get(key)
-  if (!v) {
-    v = [...new Set(make().map((t) => t.toUpperCase()))]
-    if (labelMemo.size > 200) labelMemo.clear()
-    labelMemo.set(key, v)
-  }
-  return v
 }
 /** A unit, longest first: "PTS/WK", "/WK"; "PTS" after a range may go, since the numbers say it. */
 const unitWays = (u: string | null) => (!u ? [''] : u === 'pts/wk' ? ['PTS/WK', '/WK'] : u === 'pts' ? ['PTS', ''] : u === 'pt' ? ['%'] : [u.toUpperCase()])
@@ -626,7 +573,7 @@ const planStats0 = (e: Env, w: number, o: StatOpt): Plan | null => {
   const stripScore = o.strip === 'tile' ? 17 : o.strip === 'row' ? 16 : 0
   /** The label and unit of a figure in a width, fullest first, the unit giving way before the label. */
   const pairOf = (s: CardStat, fits: (lab: string, unit: string) => boolean) => {
-    const labs = statLabels(card, s)
+    const labs = statLabels(e, s)
     const units = unitWays(s.unit)
     const pairs = labs.flatMap((lab, i) => units.map((unit, j) => ({ lab, unit, i, j }))).sort((a, b) => a.i + a.j - (b.i + b.j) || a.i - b.i)
     const hit = pairs.find((x) => fits(x.lab, x.unit))
@@ -783,12 +730,8 @@ const planStats0 = (e: Env, w: number, o: StatOpt): Plan | null => {
 }
 
 /**
- * The recipient's lineup change week by week: bars either side of a zero line, gains in the positive colour and the
- * odd losing week in the negative. Colour is never the only cue: a bar's side of the line says which way the week
- * went, and a dashed line at the lineup change a week (the Lineup figure) shows the run as a whole.
- *
- * It is always one of the figures: a tile of their grid where a row has a place to spare, else a row of its own under
- * them, set as a list row is ("WEEK BY WEEK", the bars, "7/8 BETTER").
+ * The recipient's lineup change week by week: bars either side of a zero line, and a dashed line at the change a week
+ * (the Lineup figure).
  */
 const bars = (e: Env, r: Rect) => {
   const { S, p, card, ctx } = e
@@ -908,9 +851,8 @@ const MIN_GAP = (S: Spec) => S.u * 4
 const heightOf = (plans: Plan[], gap: number) => plans.reduce((a, x) => a + x.h, 0) + gap * Math.max(0, plans.length - 1)
 
 /**
- * The best set of blocks for a column `w` by `h`: the sides, the figures with the strip among them, and the note, each
- * in the fullest form that leaves room for the rest. The note is always kept, cut to one line before anything else
- * goes; then the strip is left off, and only after it a figure (`STRIP_LEFT`, and the list's cost of a figure).
+ * The best set of blocks for a column `w` by `h`, each in the fullest form that leaves room for the rest. The note is
+ * cut to one line before anything else goes; then the strip is left off (`STRIP_LEFT`), and only after it a figure.
  */
 const chooseColumn = (e: Env, w: number, h: number, parts: { sides: boolean; stats: boolean; strip: boolean; note: boolean }): Column | null =>
   memo(e, `col|${w}|${Math.floor(h)}|${JSON.stringify(parts)}`, () => {
@@ -961,10 +903,7 @@ const titleWays = (card: TradeCard) => {
   return pairs.map(([i, j]) => `${a[i]} ↔ ${b[j]}`)
 }
 
-/**
- * The heading: a line of small capitals (what this is and the week) over the title, centred on the square and the tall
- * card, and on the wide one the title at the left with the week at the right. Returns where it ends.
- */
+/** The heading: what this is and the week over the title, or beside it on the wide card. Returns where it ends. */
 const drawHeader = (e: Env) => {
   const { S, pen, p, card } = e
   const lf = label(S.min)
@@ -1044,7 +983,7 @@ const drawFooter = (e: Env) => {
 export type DrawOptions = {
   /** Backing pixels per card pixel: the preview draws at the size it is shown, times the screen's density. */
   scale?: number
-  /** Filled with every word drawn and the room it had (`cardIssues` reads it). */
+  /** Filled with every word drawn and the room it had (for the tests). */
   audit?: TextBox[]
   /** Filled with the blocks the layout chose, for tuning. */
   trace?: string[]
@@ -1077,29 +1016,11 @@ export const drawTradeCard = (canvas: HTMLCanvasElement, card: TradeCard, format
   const top = drawHeader(e) + gap
   const bottom = drawFooter(e) - gap
   const area = { x: S.pad, y: top, w: S.W - S.pad * 2, h: bottom - top }
-  const all = { sides: true, stats: true, strip: true, note: true }
-  const trace = (plans: Plan[]) => opt.trace?.push(...plans.map((x) => `${x.what} ${x.score.toFixed(1)}`))
-
-  if (!S.wide) {
-    const col = chooseColumn(e, area.w, area.h, all)
-    if (col) {
-      trace(col.plans)
-      place(e, col.plans, area)
-    } else lastResort(e, area, opt)
-    return canvas
-  }
 
   // Wide: the note across the top, then the sides at the left and the figures, the strip among them, in a column at
-  // the right; a card with neither figures nor strip is one column.
-  type Pick = { score: number; draw: () => void; plans: Plan[] }
-  let pick: Pick | null = null
-  const consider = (x: Pick) => {
-    if (!pick || x.score > pick.score) pick = x
-  }
-  if (!card.stats.length && !card.strip) {
-    const one = chooseColumn(e, area.w, area.h, all)
-    if (one) consider({ score: one.score, plans: one.plans, draw: () => place(e, one.plans, area) })
-  } else
+  // the right.
+  let pick: { score: number; draw: () => void; plans: Plan[] } | null = null
+  if (S.wide && (card.stats.length || card.strip))
     for (const lines of card.note ? [S.noteLines, 1] : [0]) {
       const note = lines ? planNote(e, area.w, lines) : null
       const below = { ...area, y: area.y + (note ? note.h + gap : 0), h: area.h - (note ? note.h + gap : 0) }
@@ -1109,8 +1030,10 @@ export const drawTradeCard = (canvas: HTMLCanvasElement, card: TradeCard, format
         const left = chooseColumn(e, lw, below.h, { sides: true, stats: false, strip: false, note: false })
         const right = chooseColumn(e, rw, below.h, { sides: false, stats: true, strip: true, note: false })
         if (!left || !right) continue
-        consider({
-          score: left.score + right.score + (note?.score ?? 0) + 2,
+        const score = left.score + right.score + (note?.score ?? 0) + 2
+        if (pick && score <= pick.score) continue
+        pick = {
+          score,
           plans: [...(note ? [note] : []), ...left.plans, ...right.plans],
           draw: () => {
             note?.draw(area.x, area.y)
@@ -1124,25 +1047,24 @@ export const drawTradeCard = (canvas: HTMLCanvasElement, card: TradeCard, format
             e.ctx.fillRect(below.x + lw + gap - 1, col.y, 2, h)
             place(e, right.plans, { ...col, y: col.y + off, x: below.x + lw + gap * 2, w: rw }, false)
           },
-        })
+        }
       }
     }
-  // The split found no room (the sides too wide for the left column at every share): the one full-width column.
-  if (!(pick as Pick | null)) {
-    const one = chooseColumn(e, area.w, area.h, all)
-    if (one) consider({ score: one.score, plans: one.plans, draw: () => place(e, one.plans, area) })
+  // Every other card, and a wide one whose sides are too wide for the left column at every share: one full column.
+  if (!pick) {
+    const one = chooseColumn(e, area.w, area.h, { sides: true, stats: true, strip: true, note: true })
+    if (one) pick = { ...one, draw: () => place(e, one.plans, area) }
   }
-  const chosen = pick as Pick | null
-  if (chosen) {
-    trace(chosen.plans)
-    chosen.draw()
+  if (pick) {
+    opt.trace?.push(...pick.plans.map((x) => `${x.what} ${x.score.toFixed(1)}`))
+    pick.draw()
   } else lastResort(e, area, opt)
   return canvas
 }
 
 /**
- * Nothing fits even at its tightest (dozens of players, every figure and the longest note): one line of note, the
- * sides in two columns of as many rows as there is room for, and as many figures as fit after them.
+ * Nothing fits even at its tightest (dozens of players, every figure and the longest note): one line of note, as many
+ * rows a side as there is room for, and as many figures as fit after them.
  */
 const lastResort = (e: Env, r: Rect, opt: DrawOptions) => {
   const { S, card } = e
@@ -1168,31 +1090,6 @@ const lastResort = (e: Env, r: Rect, opt: DrawOptions) => {
   }
   opt.trace?.push('last resort')
   place(e, fallback, r)
-}
-
-/**
- * What is wrong with a drawn card, from its audit: a word wider than its room or outside it, outside the safe area,
- * under the size's floor, or over another word. Empty when the card is clean.
- */
-export const cardIssues = (audit: TextBox[], format: CardFormat) => {
-  const S = SPECS[format]
-  const out: string[] = []
-  const eps = 0.75
-  for (const t of audit) {
-    if (t.what === 'deco') continue
-    if (t.px < S.min - 0.01) out.push(`small ${t.px}px: ${t.text}`)
-    if (t.x < t.box.x - eps || t.x + t.w > t.box.x + t.box.w + eps) out.push(`overflow ${Math.round(t.x + t.w - t.box.x - t.box.w)}px: ${t.text}`)
-    if (t.y < t.box.y - eps - t.px * 0.15 || t.y + t.h > t.box.y + t.box.h + eps + t.px * 0.15) out.push(`out of its row: ${t.text}`)
-    if (t.x < S.pad - eps || t.x + t.w > S.W - S.pad + eps || t.y < S.pad - t.px * 0.2 - eps || t.y + t.h > S.H - S.pad + t.px * 0.2 + eps) out.push(`outside the safe area: ${t.text}`)
-  }
-  const words = audit.filter((t) => t.what !== 'deco')
-  for (let i = 0; i < words.length; i++)
-    for (let j = i + 1; j < words.length; j++) {
-      const a = words[i]
-      const b = words[j]
-      if (a.x < b.x + b.w - eps && b.x < a.x + a.w - eps && a.y < b.y + b.h - eps && b.y < a.y + a.h - eps) out.push(`overlap: ${a.text} / ${b.text}`)
-    }
-  return out
 }
 
 /** The finished card in a new canvas: fonts and pictures first, then the draw. */

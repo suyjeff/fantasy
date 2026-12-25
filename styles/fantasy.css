@@ -1077,7 +1077,7 @@ html.ff-page[data-ff-frozen] body {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .ff .ff-tcard-figs {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(4, auto);
   }
   .ff .ff-tcard-sides > :first-child {
     border-bottom-width: 0;

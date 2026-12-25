@@ -42,7 +42,9 @@ export type Tokens = {
 
 export type Theme = { id: string; label: string; family: 'Tailwind' | 'Editor'; light?: Tokens; dark?: Tokens }
 
+/** A colour's channels, from hex or an "r g b" triplet. */
 const hex = (h: string) => {
+  if (h.includes(' ')) return h.split(' ').map(Number)
   const n = h.replace('#', '')
   return [0, 2, 4].map((i) => parseInt(n.slice(i, i + 2), 16))
 }
@@ -489,7 +491,8 @@ export const resolveMode = (theme: Theme, scheme: Scheme, systemDark: boolean): 
   return scheme === 'system' ? (systemDark ? 'dark' : 'light') : scheme
 }
 
-const rgb = (h: string) => hex(h).join(' ')
+/** A colour as the "r g b" triplet the tokens hold. */
+export const triplet = (h: string) => hex(h).join(' ')
 
 /** A theme's colours in a mode: that mode's, or its only one. */
 export const tokensFor = (theme: Theme, mode: Mode): Tokens => ((mode === 'dark' ? theme.dark : theme.light) ?? theme.dark ?? theme.light)!
@@ -502,32 +505,32 @@ export const themeVars = (theme: Theme, mode: Mode): Record<string, string> => {
   const t = tokensFor(theme, mode)
   return {
     colorScheme: mode,
-    '--ff-bg': rgb(t.bg),
-    '--ff-panel': rgb(t.panel),
-    '--ff-raised': rgb(t.raised),
-    '--ff-sunken': rgb(t.sunken),
-    '--ff-line': rgb(t.line),
-    '--ff-line2': rgb(t.line2),
-    '--ff-text': rgb(t.text),
-    '--ff-text2': rgb(t.text2),
-    '--ff-muted': rgb(t.muted),
-    '--ff-accent': rgb(t.accent),
-    '--ff-accent-deep': rgb(t.accentDeep),
-    '--ff-on-accent': rgb(t.onAccent),
-    '--ff-pos': rgb(t.pos),
-    '--ff-neg': rgb(t.neg),
-    '--ff-warn': rgb(t.warn),
-    '--ff-mid': rgb(t.mid),
-    ...Object.fromEntries(t.s.map((c, i) => [`--ff-s${i + 1}`, rgb(c)])),
-    ...Object.fromEntries(t.c.map((c, i) => [`--ff-c${i + 1}`, rgb(c)])),
-    ...Object.fromEntries(t.k.map((c, i) => [`--ff-k${i + 1}`, rgb(c)])),
+    '--ff-bg': triplet(t.bg),
+    '--ff-panel': triplet(t.panel),
+    '--ff-raised': triplet(t.raised),
+    '--ff-sunken': triplet(t.sunken),
+    '--ff-line': triplet(t.line),
+    '--ff-line2': triplet(t.line2),
+    '--ff-text': triplet(t.text),
+    '--ff-text2': triplet(t.text2),
+    '--ff-muted': triplet(t.muted),
+    '--ff-accent': triplet(t.accent),
+    '--ff-accent-deep': triplet(t.accentDeep),
+    '--ff-on-accent': triplet(t.onAccent),
+    '--ff-pos': triplet(t.pos),
+    '--ff-neg': triplet(t.neg),
+    '--ff-warn': triplet(t.warn),
+    '--ff-mid': triplet(t.mid),
+    ...Object.fromEntries(t.s.map((c, i) => [`--ff-s${i + 1}`, triplet(c)])),
+    ...Object.fromEntries(t.c.map((c, i) => [`--ff-c${i + 1}`, triplet(c)])),
+    ...Object.fromEntries(t.k.map((c, i) => [`--ff-k${i + 1}`, triplet(c)])),
     // The power-rank crown: one gold for every theme, per mode (fantasy.css has the same pair for before a theme loads).
     '--ff-gold': mode === 'dark' ? GOLD.dark : GOLD.light,
     '--ff-gold-ink': mode === 'dark' ? GOLD.darkInk : GOLD.lightInk,
   }
 }
 
-/** WCAG relative luminance contrast between two hex colours. */
+/** WCAG relative luminance contrast between two colours (hex or "r g b"). */
 export const contrast = (a: string, b: string) => {
   const lum = (h: string) => {
     const [r, g, bl] = hex(h).map((v) => {

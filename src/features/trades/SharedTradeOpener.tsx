@@ -5,9 +5,8 @@ import { useFantasy } from '@/shared/store/fantasy'
 import { useTradeDock } from './TradeDock'
 
 /**
- * A shared trade link, once its league is on screen (useDeepLink): the deal goes into the builder, at its review, for
- * whoever opened it. Players who have moved since are left out, with a note; a visitor with no team here, or a link
- * that is not a deal, gets a plain note instead.
+ * A shared trade link, once its league is on screen (useDeepLink): the deal opens in the builder without the players
+ * who have moved since. A note says who was left out, or why it could not open.
  */
 const SharedTradeOpener = ({ trade, finish }: { trade: string | null; finish: (note?: string) => void }) => {
   const { analysis } = useFantasy('analysis')

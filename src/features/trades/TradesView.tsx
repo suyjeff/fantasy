@@ -1,18 +1,20 @@
 import { slotName } from '@/engine/lineup'
 import { tradeWindow, type TradeWindow } from '@/engine/playoffMode'
-import React, { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { FREE_AGENT, YOU } from '@/shared/lib/labels'
 import type { Analysis } from '@/engine/analysis'
 import { ideaKey } from '@/engine/grades'
 import { tradeBase } from '@/engine/search'
 import { DEFAULT_TRADE_CONFIG, findTargets, type TradeIdea, type TradeShape } from '@/engine/trades'
+import type { TradeView } from '@/engine/tradeView'
 import type { LeagueData } from '@/data/useLeagueData'
-import { ContextNotes, PlayoffSchedule, contextReasons } from '@/shared/ui/ContextNotes'
+import { ContextNotes, PlayoffSchedule, contextExpand } from '@/shared/ui/ContextNotes'
 import PlayerName from '@/shared/ui/PlayerName'
 import TeamName from '@/shared/ui/TeamName'
-import TradeCard, { TRADE_VIEWS, TradeRow, TradeRowHead, type TradeView } from './TradeCard'
+import TradeCard, { TRADE_VIEWS, TradeRow, TradeRowHead } from './TradeCard'
 import { useTradeDock } from './TradeDock'
 import { useTradeSearch } from './useTradeSearch'
+import { tradeTags } from './lib/tags'
 import CompareView from './TradeCompare'
 import { useCompare } from './useCompare'
 import {
@@ -31,7 +33,6 @@ import {
   Panel,
   PendingCount,
   PhoneBarActions,
-  Reasons,
   Segmented,
   Select,
   Slider,
@@ -53,7 +54,6 @@ import { sharingOn } from '@/data/sharedGrades'
 import { useFantasy, useTradeRead } from '@/shared/store/fantasy'
 import { StickyScroll } from '@/shared/shell/StickyScroll'
 
-// The builder was a tab here; it is now the trade dock (src/features/trades/TradeDock), over every page.
 type Sub = 'suggested' | 'compare' | 'targets' | 'needs' | 'injuries'
 const SUBS: Sub[] = ['suggested', 'compare', 'targets', 'needs', 'injuries']
 type Sort = 'mine' | 'likely' | 'balanced'
@@ -62,7 +62,7 @@ type Makeup = 'any' | TradeShape
 const POS_ORDER = ['QB', 'RB', 'WR', 'TE', 'K', 'DEF', 'DL', 'LB', 'DB']
 /** The tag a sort says by putting its deal first. The tag's measure is not the sort's, so it is left off only the card
  *  shown first, and only when that card carries it; anywhere else it still says something the order does not. */
-const SORT_TAG: Record<Sort, string | null> = { mine: 'Best for you', likely: null, balanced: 'Most even' }
+const SORT_TAG: Record<Sort, string> = { mine: 'Best for you', likely: 'Easiest sell', balanced: 'Most even' }
 
 /** No suggestions yet: the search has not answered (or failed). */
 const NO_IDEAS: TradeIdea[] = []
@@ -72,7 +72,7 @@ const TradesView = ({
   analysis,
   sub,
   onSub,
-  view: savedView,
+  view,
   onView,
 }: {
   data: LeagueData
@@ -80,10 +80,9 @@ const TradesView = ({
   sub: string | null
   onSub: (s: string, opts?: { replace?: boolean }) => void
   /** How much each suggested trade shows (a saved preference). */
-  view?: TradeView
+  view: TradeView
   onView: (v: TradeView) => void
 }) => {
-  const view: TradeView = TRADE_VIEWS.some((x) => x.key === savedView) ? savedView! : 'players'
   const tab: Sub = SUBS.includes(sub as Sub) ? (sub as Sub) : 'suggested'
   const dock = useTradeDock()
   const compare = useCompare()
@@ -112,10 +111,7 @@ const TradesView = ({
   // On a phone the deal filters share one panel behind a single button.
   const [moreOpen, setMoreOpen] = useState(false)
 
-  const others = useMemo(
-    () => analysis.teams.filter((t) => t.rosterId !== myRosterId).map((t) => ({ rosterId: t.rosterId, players: t.players })),
-    [analysis.teams, myRosterId],
-  )
+  const others = useMemo(() => analysis.teams.filter((t) => t.rosterId !== myRosterId), [analysis.teams, myRosterId])
   const base = useMemo(() => tradeBase(data, analysis), [data, analysis])
 
   const { grades } = useFantasy('grades')
@@ -125,17 +121,17 @@ const TradesView = ({
   // Run in steps on the page's work queue (urgent: someone is looking), so the page draws while it goes. The last
   // answer stays on screen, dimmed, while a new one (other limits, a nudge) is worked out.
   const found = useTradeSearch({ minTheirGain, maxValueAsk }, { urgent: true })
-  const search = useMemo(() => ({ ideas: found.ideas ?? NO_IDEAS }), [found.ideas])
+  const ideas = found.ideas ?? NO_IDEAS
   const searching = found.ideas === null && !found.failed
   const readOf = useTradeRead()
-  const reads = useMemo(() => new Map(search.ideas.map((i) => [i, readOf(i)])), [search.ideas, readOf])
+  const reads = useMemo(() => new Map(ideas.map((i) => [i, readOf(i)])), [ideas, readOf])
   // Deals your grades rule out (a "no way", or a player you said they keep) step aside unless asked for.
   const [showRuledOut, setShowRuledOut] = useState(false)
   const openedAt = useRef(Date.now())
-  const ruledOut = useMemo(() => search.ideas.filter((i) => reads.get(i)?.ruledOut).length, [search.ideas, reads])
+  const ruledOut = useMemo(() => ideas.filter((i) => reads.get(i)?.ruledOut).length, [ideas, reads])
 
   const shown = useMemo(() => {
-    let xs = search.ideas
+    let xs = ideas
     // A deal you grade stays where it is until you leave, so it never vanishes under the pointer.
     if (!showRuledOut) xs = xs.filter((i) => !reads.get(i)?.ruledOut || (grades.all[ideaKey(i)]?.at ?? 0) >= openedAt.current)
     if (makeup !== 'any') xs = xs.filter((i) => i.shape === makeup)
@@ -156,22 +152,10 @@ const TradesView = ({
       else groups.set(k, [i])
     }
     return [...groups.values()]
-  }, [search.ideas, makeup, partner, sort, reads, showRuledOut, grades.all])
+  }, [ideas, makeup, partner, sort, reads, showRuledOut, grades.all])
   useEffect(() => setVisible(step), [makeup, partner, sort, minTheirGain, maxValueAsk, step])
 
-  const tags = useMemo(() => {
-    const out = new Map<TradeIdea, string>()
-    const xs = search.ideas
-    if (!xs.length) return out
-    const best = [...xs].sort((a, b) => b.myGain - a.myGain)[0]
-    const strong = xs.filter((i) => i.myGain >= best.myGain * 0.4)
-    const likely = [...strong].sort((a, b) => b.theirGain - a.theirGain)[0]
-    const balanced = [...xs].sort((a, b) => b.mutual - a.mutual)[0]
-    out.set(best, 'Best for you')
-    if (likely && !out.has(likely)) out.set(likely, 'Easiest sell')
-    if (balanced && !out.has(balanced)) out.set(balanced, 'Most even')
-    return out
-  }, [search.ideas])
+  const tags = useMemo(() => tradeTags(ideas, shown.slice(0, visible).map((v) => v[0]), (i) => reads.get(i)!.index), [ideas, shown, visible, reads])
   // The deals on screen, each with its key and tag, for either view.
   const page = shown.slice(0, visible).map((versions, i) => ({
     key: `${versions[0].partnerId}:${versions[0].get.join('+')}`,
@@ -197,23 +181,23 @@ const TradesView = ({
     const up = [...movedOdds].filter(([, d]) => d === 'up').map(([id]) => name(id))
     const down = [...movedOdds].filter(([, d]) => d === 'down').map(([id]) => name(id))
     const kept = Object.values(L.untouchable).reduce((a, xs) => a + xs.length, 0)
-    const parts = [
-      up.length ? `raise the odds for ${up.join(', ')}` : '',
-      down.length ? `lower them for ${down.join(', ')}` : '',
-      kept ? `take ${kept} player${kept === 1 ? '' : 's'} off the table` : '',
-      Math.abs(L.global) >= 0.15 ? `nudge everyone else's odds ${L.global > 0 ? 'up' : 'down'}` : '',
-    ].filter(Boolean)
-    // Subject is "Your grade" or "Your N grades", so each verb agrees with it.
+    // The subject is "Your grade" or "Your N grades".
     const one = L.n === 1
-    const fixed = parts.map((x) => (one ? x.replace(/^raise /, 'raises ').replace(/^lower /, 'lowers ').replace(/^take /, 'takes ').replace(/^nudge /, 'nudges ') : x))
-    return fixed.length ? `${fixed.join('; ')}.` : one ? 'is saved. A few more and grades start to move the odds.' : 'are saved. A few more and they start to move the odds.'
+    const s = one ? 's' : ''
+    const parts = [
+      up.length ? `raise${s} the odds for ${up.join(', ')}` : '',
+      down.length ? `lower${s} them for ${down.join(', ')}` : '',
+      kept ? `take${s} ${kept} player${kept === 1 ? '' : 's'} off the table` : '',
+      Math.abs(L.global) >= 0.15 ? `nudge${s} everyone else's odds ${L.global > 0 ? 'up' : 'down'}` : '',
+    ].filter(Boolean)
+    return parts.length ? `${parts.join('; ')}.` : one ? 'is saved. A few more and grades start to move the odds.' : 'are saved. A few more and they start to move the odds.'
   }, [grades.lessons, movedOdds, teamById])
 
   const shapeCounts = useMemo(() => {
-    const c: Record<string, number> = { any: search.ideas.length }
-    for (const i of search.ideas) c[i.shape] = (c[i.shape] ?? 0) + 1
+    const c: Record<string, number> = { any: ideas.length }
+    for (const i of ideas) c[i.shape] = (c[i.shape] ?? 0) + 1
     return c
-  }, [search.ideas])
+  }, [ideas])
 
   // ---- Targets ----
   const [targetScope, setTargetScope] = useState<'all' | 'rostered' | 'fa'>('all')
@@ -248,7 +232,7 @@ const TradesView = ({
       if (pts >= (analysis.horizonStarter[pos] ?? Infinity) * 0.85 && pts > (myBench[pos]?.pts ?? 0)) myBench[pos] = { id, pts }
     }
     const ideasBy: Record<number, number> = {}
-    for (const i of search.ideas) ideasBy[i.partnerId] = (ideasBy[i.partnerId] ?? 0) + 1
+    for (const i of ideas) ideasBy[i.partnerId] = (ideasBy[i.partnerId] ?? 0) + 1
     return analysis.teams
       .map((team) => {
         const n = needs[team.rosterId]
@@ -272,7 +256,7 @@ const TradesView = ({
         }
       })
       .sort((a, b) => Number(b.mine) - Number(a.mine) || Number(!!b.supply) - Number(!!a.supply) || b.need - a.need)
-  }, [analysis.teams, analysis.horizon.perWeek, analysis.horizonStarter, needs, myRosterId, me, players, search.ideas, maxNeed])
+  }, [analysis.teams, analysis.horizon.perWeek, analysis.horizonStarter, needs, myRosterId, me, players, ideas, maxNeed])
 
   // ---- Injuries and roles ----
   const situations = useMemo(() => {
@@ -348,10 +332,8 @@ const TradesView = ({
     </div>
   )
 
-  // The floating build action, on every tab: the builder is a sheet over the page now, not a tab of its own. It steps
-  // aside while the builder is open or minimized (the docked bar is the way back in then), while the notice after a
-  // discard sits in the same place, and on Compare, whose dense columns it would sit on and which has a Build a trade
-  // button of its own.
+  // The floating build action steps aside while the builder is open or minimized, while the notice after a discard sits
+  // in the same place, and on Compare, which has a Build a trade button of its own.
   const fab = phone && dock?.mode === 'closed' && !dock.toast && tab !== 'compare'
   const limitsChanged = minTheirGain !== DEFAULT_TRADE_CONFIG.minTheirGain || maxValueAsk !== DEFAULT_TRADE_CONFIG.maxValueAsk
   const activeFilters = Number(makeup !== 'any') + Number(partner !== 'all') + Number(limitsChanged)
@@ -373,13 +355,11 @@ const TradesView = ({
   const partnerSel = (
     <Select label="Partner" value={String(partner)} onChange={(v) => setPartner(v === 'all' ? 'all' : Number(v))} className="max-w-[200px]">
       <option value="all">All teams</option>
-      {analysis.teams
-        .filter((t) => t.rosterId !== myRosterId)
-        .map((t) => (
-          <option key={t.rosterId} value={t.rosterId}>
-            {t.name}
-          </option>
-        ))}
+      {others.map((t) => (
+        <option key={t.rosterId} value={t.rosterId}>
+          {t.name}
+        </option>
+      ))}
     </Select>
   )
   // How much each deal shows: the filter row's last control wide, the top bar's on a phone. The view in use names itself.
@@ -463,7 +443,7 @@ const TradesView = ({
             onChange={(k) => onSub(k)}
             stacked={phone}
             items={[
-              { key: 'suggested', label: 'Suggested', count: found.ideas ? search.ideas.length : 'pending' },
+              { key: 'suggested', label: 'Suggested', count: found.ideas ? ideas.length : 'pending' },
               { key: 'compare', label: 'Compare', count: compare?.items.length || null, mark: 'BETA' },
               { key: 'targets', label: 'Targets', count: targets.length },
               { key: 'needs', label: 'League needs' },
@@ -543,7 +523,7 @@ const TradesView = ({
             ) : found.failed ? (
               <Empty title="Couldn’t work out trades">Something went wrong finding deals. Reload the league to try again.</Empty>
             ) : shown.length === 0 ? (
-              <Empty title={search.ideas.length ? 'No deals match these filters' : 'No deal helps both lineups'}>
+              <Empty title={ideas.length ? 'No deals match these filters' : 'No deal helps both lineups'}>
                 {minTheirGain >= 0 ? `Lower "They gain at least" under ${phone ? 'Filters' : 'Limits'} to see deals you'd have to sell.` : 'Try a different makeup or partner.'}
               </Empty>
             ) : (
@@ -604,11 +584,7 @@ const TradesView = ({
               rows={shownTargets}
               cap={targetCap}
               rowKey={(t) => t.id}
-              canExpand={(t) => !!data.context[t.id]?.notes.length}
-              expand={(t) => {
-                const items = contextReasons(data.context[t.id], players)
-                return items.length ? <Reasons items={items} /> : null
-              }}
+              {...contextExpand(data.context, players)}
               defaultSort="add"
               empty="Nobody outside your roster beats your starters."
               columns={[
@@ -801,11 +777,7 @@ const TradesView = ({
               rows={shownSituations}
               cap={situationCap}
               rowKey={(r) => r.id}
-              canExpand={(r) => !!data.context[r.id]?.notes.length}
-              expand={(r) => {
-                const items = contextReasons(data.context[r.id], players)
-                return items.length ? <Reasons items={items} /> : null
-              }}
+              {...contextExpand(data.context, players)}
               empty="No injuries or role changes."
               columns={[
                 {
@@ -816,15 +788,15 @@ const TradesView = ({
                     <PlayerName player={players[r.id]} id={r.id} sub={r.owner == null ? <span className="text-ff-pos">{FREE_AGENT}</span> : r.owner === myRosterId ? <span className="text-ff-accent">{YOU}</span> : <TeamName id={r.owner} avatar={false} />} />
                   ),
                 },
-                { key: 'play', label: 'Plays', align: 'right', sort: (r) => data.context[r.id]?.play ?? 1, render: (r) => pct(data.context[r.id]?.play) },
-                { key: 'raw', label: 'Base', align: 'right', hideBelow: 'sm', title: 'Projected points a week before injuries and role changes', sort: (r) => data.context[r.id]?.raw ?? 0, render: (r) => fmt(data.context[r.id]?.raw) },
-                { key: 'adj', label: 'Now', align: 'right', title: 'Projected after his chance of playing and teammates’ absences', sort: (r) => data.context[r.id]?.adjusted ?? 0, render: (r) => fmt(data.context[r.id]?.adjusted) },
+                { key: 'play', label: 'Plays', align: 'right', sort: (r) => data.context[r.id].play, render: (r) => pct(data.context[r.id].play) },
+                { key: 'raw', label: 'Base', align: 'right', hideBelow: 'sm', title: 'Projected points a week before injuries and role changes', sort: (r) => data.context[r.id].raw, render: (r) => fmt(data.context[r.id].raw) },
+                { key: 'adj', label: 'Now', align: 'right', title: 'Projected after his chance of playing and teammates’ absences', sort: (r) => data.context[r.id].adjusted, render: (r) => fmt(data.context[r.id].adjusted) },
                 {
                   key: 'chg',
                   label: 'Change',
                   align: 'right',
-                  sort: (r) => (data.context[r.id]?.adjusted ?? 0) - (data.context[r.id]?.raw ?? 0),
-                  render: (r) => <Num value={(data.context[r.id]?.adjusted ?? 0) - (data.context[r.id]?.raw ?? 0)} signed />,
+                  sort: (r) => data.context[r.id].adjusted - data.context[r.id].raw,
+                  render: (r) => <Num value={data.context[r.id].adjusted - data.context[r.id].raw} signed />,
                 },
                 { key: 'why', label: 'Why', render: (r) => <ContextNotes context={data.context[r.id]} players={players} max={4} /> },
               ]}

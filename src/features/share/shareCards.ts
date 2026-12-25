@@ -2,7 +2,7 @@ import { CROWN_BAND, CROWN_NODES, CROWN_NODE_R, CROWN_PATH } from '@/shared/ui/R
 import { POOP_BODY, POOP_FACE } from '@/shared/ui/RevealArt'
 import { sharedUrl } from '@/data/sharedGrades'
 import { fmt } from '@/shared/ds'
-import { SITE } from '@/shared/shell/brand'
+import { DEFAULT_THEME, themeById, themeVars, type Mode, type Theme } from '@/shared/lib/themes'
 
 // The pictures the Power Rank reveal shares, drawn straight onto a canvas so they are the same on every device and
 // need no library: the full-ranking card (a download) and the 1200×630 link-preview card (RevealShare.tsx).
@@ -15,42 +15,37 @@ const PAD = 56
 const HEAD = 270
 const FOOT = 96
 
-// The current theme's colours as read off the page, as "r,g,b" triplets; these are the light theme's, for when a
-// variable cannot be read (a page without the fantasy root, a test).
-export const LIGHT = {
-  bg: '246,246,247',
-  panel: '255,255,255',
-  sunken: '244,244,245',
-  line: '228,228,231',
-  line2: '212,212,216',
-  text: '9,9,11',
-  text2: '63,63,70',
-  muted: '108,108,117',
-  pos: '10,122,58',
-  neg: '200,46,46',
-  gold: '182,128,4',
-  goldInk: '132,92,0',
-  accent: '26,95,189',
-  accentDeep: '22,85,171',
-  c4: '160,96,220',
+/** The colours a card draws in, as "r g b" triplets, and the variable each is on the page. */
+const VARS = {
+  panel: '--ff-panel',
+  sunken: '--ff-sunken',
+  line: '--ff-line',
+  line2: '--ff-line2',
+  text: '--ff-text',
+  text2: '--ff-text2',
+  muted: '--ff-muted',
+  pos: '--ff-pos',
+  neg: '--ff-neg',
+  gold: '--ff-gold',
+  goldInk: '--ff-gold-ink',
+  accent: '--ff-accent',
 }
-export type Palette = typeof LIGHT
-const VARS: Record<keyof Palette, string> = { bg: '--ff-bg', panel: '--ff-panel', sunken: '--ff-sunken', line: '--ff-line', line2: '--ff-line2', text: '--ff-text', text2: '--ff-text2', muted: '--ff-muted', pos: '--ff-pos', neg: '--ff-neg', gold: '--ff-gold', goldInk: '--ff-gold-ink', accent: '--ff-accent', accentDeep: '--ff-accent-deep', c4: '--ff-c4' }
+export type Palette = Record<keyof typeof VARS, string>
+const paletteFrom = (read: (name: string) => string) => Object.fromEntries(Object.entries(VARS).map(([k, name]) => [k, read(name)])) as Palette
+export const themePalette = (theme: Theme, mode: Mode) => {
+  const vars = themeVars(theme, mode)
+  return paletteFrom((name) => vars[name])
+}
+/** The default theme's own, for a card whose colours are not the page's. */
+export const LIGHT = themePalette(themeById(DEFAULT_THEME), 'light')
+export const DARK = themePalette(themeById(DEFAULT_THEME), 'dark')
 
+/** The page's colours, as its variables hold them. */
 export const readPalette = (): Palette => {
-  const out = { ...LIGHT }
-  try {
-    const cs = getComputedStyle(document.querySelector('.ff') ?? document.documentElement)
-    for (const k of Object.keys(VARS) as (keyof Palette)[]) {
-      const v = cs.getPropertyValue(VARS[k]).trim()
-      if (/^\d+\s+\d+\s+\d+$/.test(v)) out[k] = v.split(/\s+/).join(',')
-    }
-  } catch {
-    // keep the light palette
-  }
-  return out
+  const cs = getComputedStyle(document.querySelector('.ff') ?? document.documentElement)
+  return paletteFrom((name) => cs.getPropertyValue(name).trim())
 }
-export const rgb = (t: string, a = 1) => (a === 1 ? `rgb(${t})` : `rgba(${t},${a})`)
+export const rgb = (t: string, a = 1) => `rgb(${t} / ${a})`
 
 // The app's own faces: Plex Sans for words, and Chivo Mono for numbers and labels (the `.num` and `.ff-label` classes).
 export const SANS = '"IBM Plex Sans", system-ui, sans-serif'
@@ -106,50 +101,86 @@ export const crown = (ctx: CanvasRenderingContext2D, size: number, p: Palette) =
   ctx.restore()
 }
 
-/** Sets the letter spacing of what is drawn next. Not every canvas has it; there the labels sit a touch tighter. */
-const spacer = (ctx: CanvasRenderingContext2D) => (px: number) => {
-  ;(ctx as CanvasRenderingContext2D & { letterSpacing?: string }).letterSpacing = `${px}px`
+/** A solid triangle of `w` px wide, pointing up or down, centred on x,y. */
+const triangle = (ctx: CanvasRenderingContext2D, cx: number, cy: number, w: number, up: boolean) => {
+  const h = w * 0.86
+  ctx.beginPath()
+  if (up) {
+    ctx.moveTo(cx, cy - h / 2)
+    ctx.lineTo(cx + w / 2, cy + h / 2)
+    ctx.lineTo(cx - w / 2, cy + h / 2)
+  } else {
+    ctx.moveTo(cx - w / 2, cy - h / 2)
+    ctx.lineTo(cx + w / 2, cy - h / 2)
+    ctx.lineTo(cx, cy + h / 2)
+  }
+  ctx.closePath()
+  ctx.fill()
+}
+
+/** Fonts load on first use, so each cut is asked for with the text it will draw (the right slice of it), then the page's own. */
+export const cardFonts = (sans: string[], words: string, mono: string[], digits: string) =>
+  Promise.all([...sans.map((w) => document.fonts.load(`${w} 40px "IBM Plex Sans"`, words)), ...mono.map((w) => document.fonts.load(`${w} 40px "Chivo Mono"`, digits))])
+    .then(() => document.fonts.ready)
+    // Failed: drawn with whatever is there.
+    .catch(() => undefined)
+
+/** A canvas with the card's ground, and the reveal's rule along the top: the accent running into the crown's gold. */
+const newCard = (w: number, h: number, p: Palette) => {
+  const canvas = document.createElement('canvas')
+  canvas.width = w
+  canvas.height = h
+  const ctx = canvas.getContext('2d')
+  if (!ctx) throw new Error('no canvas')
+  ctx.textBaseline = 'middle'
+  ctx.fillStyle = rgb(p.panel)
+  ctx.fillRect(0, 0, w, h)
+  const bar = ctx.createLinearGradient(0, 0, w, 0)
+  bar.addColorStop(0, rgb(p.accent))
+  bar.addColorStop(1, rgb(p.gold))
+  ctx.fillStyle = bar
+  ctx.fillRect(0, 0, w, 10)
+  /** Sets the letter spacing of what is drawn next. Not every canvas has it; there the labels sit a touch tighter. */
+  const spaced = (px: number) => {
+    ;(ctx as CanvasRenderingContext2D & { letterSpacing?: string }).letterSpacing = `${px}px`
+  }
+  return { canvas, ctx, spaced }
+}
+
+/** A team's picture in a square, covering it from the top as the app does, or the team's first letter in one. */
+const face = (ctx: CanvasRenderingContext2D, p: Palette, img: HTMLImageElement | null, name: string, x: number, y: number, size: number, line: number) => {
+  ctx.fillStyle = rgb(p.sunken)
+  ctx.fillRect(x, y, size, size)
+  if (img) {
+    const s = Math.min(img.naturalWidth, img.naturalHeight)
+    ctx.drawImage(img, (img.naturalWidth - s) / 2, 0, s, s, x, y, size, size)
+  } else {
+    ctx.fillStyle = rgb(p.muted)
+    ctx.font = `500 ${Math.round(size * 0.42)}px ${MONO}`
+    ctx.textAlign = 'center'
+    ctx.fillText((Array.from(name.trim())[0] ?? '?').toUpperCase(), x + size / 2, y + size / 2 + 1)
+    ctx.textAlign = 'left'
+  }
+  ctx.strokeStyle = rgb(p.line2)
+  ctx.lineWidth = line
+  ctx.strokeRect(x + line / 2, y + line / 2, size - line, size - line)
 }
 
 /** Draws the card and returns its canvas. Waits for the fonts and the pictures first. */
-export const renderRankCard = async ({ league, week, teams }: CardInput, palette?: Palette): Promise<HTMLCanvasElement> => {
-  const p = palette ?? readPalette()
+export const renderRankCard = async ({ league, week, teams }: CardInput, p: Palette): Promise<HTMLCanvasElement> => {
   const n = teams.length
   const rowH = Math.max(40, Math.min(96, Math.floor((1350 - HEAD - FOOT) / Math.max(1, n))))
   const H = Math.max(1080, HEAD + n * rowH + FOOT)
   const k = rowH / 86
 
-  // Fonts load on first use, so ask for each cut that will be drawn, then wait for the page's own loading to finish.
-  try {
-    // Each cut with the text it will draw, so the right slice of the font is fetched.
-    const words = `Power Rank Week 0123456789 ${league} ${teams.map((t) => t.name).join(' ')}`
-    const digits = '0123456789.–· PWRKMOVETA ff.sujeff.com chance to beat an average team'
-    await Promise.all([
-      ...['500', '600'].map((w) => document.fonts.load(`${w} 40px "IBM Plex Sans"`, words)),
-      ...['400', '500'].map((w) => document.fonts.load(`${w} 40px "Chivo Mono"`, digits + league.toUpperCase())),
-    ])
-    await document.fonts.ready
-  } catch {
-    // draw with whatever is there
-  }
+  await cardFonts(
+    ['500', '600'],
+    `Power Rank Week 0123456789 ${league} ${teams.map((t) => t.name).join(' ')}`,
+    ['400', '500'],
+    `0123456789.–· PWRKMOVETA ff.sujeff.com chance to beat an average team${league.toUpperCase()}`,
+  )
   const images = await Promise.all(teams.map((t) => loadImage(t.avatar)))
-
-  const canvas = document.createElement('canvas')
-  canvas.width = W
-  canvas.height = H
-  const ctx = canvas.getContext('2d')
-  if (!ctx) throw new Error('no canvas')
-  const spaced = spacer(ctx)
-  ctx.textBaseline = 'middle'
-
-  // Ground, and the reveal's accent rule along the top: the theme's accent running into the crown's gold, as on the banners.
-  ctx.fillStyle = rgb(p.panel)
-  ctx.fillRect(0, 0, W, H)
-  const bar = ctx.createLinearGradient(0, 0, W, 0)
-  bar.addColorStop(0, rgb(p.accent))
-  bar.addColorStop(1, rgb(p.gold))
-  ctx.fillStyle = bar
-  ctx.fillRect(0, 0, W, 10)
+  const { canvas, ctx, spaced } = newCard(W, H, p)
 
   // Heading.
   ctx.textAlign = 'left'
@@ -212,27 +243,11 @@ export const renderRankCard = async ({ league, week, teams }: CardInput, palette
     ctx.font = `500 ${Math.round(38 * k)}px ${MONO}`
     ctx.fillText(String(t.rank).padStart(2, '0'), PAD + 20, mid + 1)
 
-    // Picture: a square, or the team's first letter in one.
+    // Picture.
     const size = Math.round(rowH - 24)
     const ax = PAD + 20 + Math.round(76 * k) + 4
     const ay = Math.round(mid - size / 2)
-    const img = images[i]
-    ctx.fillStyle = rgb(p.sunken)
-    ctx.fillRect(ax, ay, size, size)
-    if (img) {
-      // Cover the square, anchored to the top, as the app does.
-      const s = Math.min(img.naturalWidth, img.naturalHeight)
-      ctx.drawImage(img, (img.naturalWidth - s) / 2, 0, s, s, ax, ay, size, size)
-    } else {
-      ctx.fillStyle = rgb(p.muted)
-      ctx.font = `500 ${Math.round(size * 0.42)}px ${MONO}`
-      ctx.textAlign = 'center'
-      ctx.fillText((Array.from(t.name.trim())[0] ?? '?').toUpperCase(), ax + size / 2, ay + size / 2 + 1)
-      ctx.textAlign = 'left'
-    }
-    ctx.strokeStyle = rgb(p.line2)
-    ctx.lineWidth = 1.5
-    ctx.strokeRect(ax + 0.75, ay + 0.75, size - 1.5, size - 1.5)
+    face(ctx, p, images[i], t.name, ax, ay, size, 1.5)
     if (first) {
       ctx.save()
       ctx.translate(ax - 12, ay - 11)
@@ -259,20 +274,7 @@ export const renderRankCard = async ({ league, week, teams }: CardInput, palette
       ctx.fillText(num, moveR, mid + 1)
       const nw = ctx.measureText(num).width
       const tw = Math.round(24 * k + 4)
-      const tx = moveR - nw - 10 - tw
-      const th = tw * 0.86
-      ctx.beginPath()
-      if (t.move > 0) {
-        ctx.moveTo(tx + tw / 2, mid - th / 2)
-        ctx.lineTo(tx + tw, mid + th / 2)
-        ctx.lineTo(tx, mid + th / 2)
-      } else {
-        ctx.moveTo(tx, mid - th / 2)
-        ctx.lineTo(tx + tw, mid - th / 2)
-        ctx.lineTo(tx + tw / 2, mid + th / 2)
-      }
-      ctx.closePath()
-      ctx.fill()
+      triangle(ctx, moveR - nw - 10 - tw / 2, mid, tw, t.move > 0)
     }
 
     // Power.
@@ -297,30 +299,9 @@ export const renderRankCard = async ({ league, week, teams }: CardInput, palette
   return canvas
 }
 
-
 // ---------------------------------------------------------------------------------------------------------------
 // The link preview: 1200×630, in the app's dark colours whatever the theme, with few rows and large type so it reads as
 // a thumbnail in a message.
-
-/** The app's dark theme, for the preview card. */
-export const DARK: Palette = {
-  bg: '9,9,11',
-  panel: '17,17,20',
-  sunken: '12,12,14',
-  line: '32,32,35',
-  line2: '39,39,42',
-  text: '250,250,250',
-  text2: '212,212,216',
-  muted: '161,161,170',
-  pos: '46,196,112',
-  neg: '244,102,102',
-  gold: '242,193,78',
-  goldInk: '246,205,110',
-  accent: '82,152,240',
-  accentDeep: '42,100,196',
-  c4: '170,120,236',
-}
-const ACCENT = '82,152,240'
 
 export type OgInput = CardInput & {
   /** Your own team, shown when it sits outside the top rows. */
@@ -350,28 +331,6 @@ export const ogText = ({ league, week, teams }: CardInput) => {
   }
 }
 
-const dots = (ctx: CanvasRenderingContext2D, p: Palette, w: number, h: number) => {
-  ctx.fillStyle = rgb(p.line2, 0.8)
-  for (let y = 12; y < h; y += 24) for (let x = 12; x < w; x += 24) ctx.fillRect(x, y, 2, 2)
-}
-
-/** A solid triangle of `w` px wide, pointing up or down, centred on x,y. */
-const triangle = (ctx: CanvasRenderingContext2D, cx: number, cy: number, w: number, up: boolean) => {
-  const h = w * 0.86
-  ctx.beginPath()
-  if (up) {
-    ctx.moveTo(cx, cy - h / 2)
-    ctx.lineTo(cx + w / 2, cy + h / 2)
-    ctx.lineTo(cx - w / 2, cy + h / 2)
-  } else {
-    ctx.moveTo(cx - w / 2, cy - h / 2)
-    ctx.lineTo(cx + w / 2, cy - h / 2)
-    ctx.lineTo(cx, cy + h / 2)
-  }
-  ctx.closePath()
-  ctx.fill()
-}
-
 /** Last place's mark, stroked as line art, `size` px wide with its top-left at the origin of the current transform. */
 const poop = (ctx: CanvasRenderingContext2D, size: number, p: Palette) => {
   ctx.save()
@@ -386,35 +345,22 @@ const poop = (ctx: CanvasRenderingContext2D, size: number, p: Palette) => {
   ctx.restore()
 }
 
-const ogFonts = async (extra: string) => {
-  try {
-    const words = `Power Rank Week 0123456789 ${extra}`
-    const digits = '0123456789.–·▲▼+ PWR WEEK BIGGEST CLIMB DROP LAST PLACE YOU ff.sujeff.com chance to beat an average team'
-    await Promise.all([
-      ...['500', '600'].map((w) => document.fonts.load(`${w} 40px "IBM Plex Sans"`, words)),
-      ...['400', '500', '600'].map((w) => document.fonts.load(`${w} 40px "Chivo Mono"`, digits + extra.toUpperCase())),
-    ])
-    await document.fonts.ready
-  } catch {
-    // draw with whatever is there
-  }
-}
-
-const ogGround = (p: Palette) => {
-  const canvas = document.createElement('canvas')
-  canvas.width = OG_W
-  canvas.height = OG_H
-  const ctx = canvas.getContext('2d')
-  if (!ctx) throw new Error('no canvas')
-  ctx.textBaseline = 'middle'
-  ctx.fillStyle = rgb(p.panel)
-  ctx.fillRect(0, 0, OG_W, OG_H)
-  dots(ctx, p, OG_W, OG_H)
-  const bar = ctx.createLinearGradient(0, 0, OG_W, 0)
-  bar.addColorStop(0, rgb(p.accent))
-  bar.addColorStop(1, rgb(p.gold))
-  ctx.fillStyle = bar
-  ctx.fillRect(0, 0, OG_W, 10)
+/** The link-preview card: the top rows of the ranking, who moved most, who is last, and where the sharer stands. */
+export const renderOgCard = async ({ league, week, teams, mine }: OgInput): Promise<HTMLCanvasElement> => {
+  const p = DARK
+  const top = teams.slice(0, OG_ROWS)
+  const names = `${league} ${teams.map((t) => t.name).join(' ')}`
+  await cardFonts(
+    ['500', '600'],
+    `Power Rank Week 0123456789 ${names}`,
+    ['400', '500', '600'],
+    `0123456789.–·▲▼+ PWR WEEK BIGGEST CLIMB DROP LAST PLACE YOU ff.sujeff.com chance to beat an average team${names.toUpperCase()}`,
+  )
+  const images = await Promise.all(top.map((t) => loadImage(t.avatar)))
+  const { canvas, ctx, spaced } = newCard(OG_W, OG_H, p)
+  const PAD = 60
+  ctx.fillStyle = rgb(p.line2, 0.8)
+  for (let y = 12; y < OG_H; y += 24) for (let x = 12; x < OG_W; x += 24) ctx.fillRect(x, y, 2, 2)
   // Registration crosshairs at the corners, like a plotted sheet.
   ctx.strokeStyle = rgb(p.line2)
   ctx.lineWidth = 2
@@ -426,18 +372,6 @@ const ogGround = (p: Palette) => {
     ctx.lineTo(x, y + 7)
     ctx.stroke()
   }
-  return { canvas, ctx }
-}
-
-/** The link-preview card: the top rows of the ranking, who moved most, who is last, and where the sharer stands. */
-export const renderOgCard = async ({ league, week, teams, mine }: OgInput, palette: Palette = DARK): Promise<HTMLCanvasElement> => {
-  const p = palette
-  const top = teams.slice(0, OG_ROWS)
-  await ogFonts(`${league} ${teams.map((t) => t.name).join(' ')}`)
-  const images = await Promise.all(top.map((t) => loadImage(t.avatar)))
-  const { canvas, ctx } = ogGround(p)
-  const PAD = 60
-  const spaced = spacer(ctx)
 
   // Header: the crown, the title, the league, the week.
   ctx.save()
@@ -481,23 +415,7 @@ export const renderOgCard = async ({ league, week, teams, mine }: OgInput, palet
     // Avatar.
     const size = 80
     const ax = PAD + 138
-    const ay = Math.round(mid - size / 2)
-    ctx.fillStyle = rgb(p.sunken)
-    ctx.fillRect(ax, ay, size, size)
-    const img = images[i]
-    if (img) {
-      const s = Math.min(img.naturalWidth, img.naturalHeight)
-      ctx.drawImage(img, (img.naturalWidth - s) / 2, 0, s, s, ax, ay, size, size)
-    } else {
-      ctx.fillStyle = rgb(p.muted)
-      ctx.font = `500 ${Math.round(size * 0.42)}px ${MONO}`
-      ctx.textAlign = 'center'
-      ctx.fillText((Array.from(t.name.trim())[0] ?? '?').toUpperCase(), ax + size / 2, ay + size / 2 + 1)
-      ctx.textAlign = 'left'
-    }
-    ctx.strokeStyle = rgb(p.line2)
-    ctx.lineWidth = 2
-    ctx.strokeRect(ax + 1, ay + 1, size - 2, size - 2)
+    face(ctx, p, images[i], t.name, ax, Math.round(mid - size / 2), size, 2)
     // Name.
     const nx = ax + size + 28
     ctx.fillStyle = rgb(p.text)
@@ -574,7 +492,7 @@ export const renderOgCard = async ({ league, week, teams, mine }: OgInput, palet
   ctx.textAlign = 'right'
   if (me && me.rank > OG_ROWS) {
     const mv = me.move > 0 ? `  ▲${me.move}` : me.move < 0 ? `  ▼${-me.move}` : ''
-    ctx.fillStyle = rgb(ACCENT)
+    ctx.fillStyle = rgb(p.accent)
     ctx.font = `500 22px ${MONO}`
     spaced(1)
     ctx.fillText(fit(ctx, `YOU · #${me.rank}${mv} · ${me.name}`, 640), OG_W - PAD, fy)
@@ -587,69 +505,12 @@ export const renderOgCard = async ({ league, week, teams, mine }: OgInput, palet
   return canvas
 }
 
-/** The plain card for links with no ranking of their own: what the Power Rank is and when it lands. */
-export const renderGenericOgCard = async (palette: Palette = DARK): Promise<HTMLCanvasElement> => {
-  const p = palette
-  await ogFonts('CeeEmCee Weekly Power Rank every Tuesday 6 AM ET Your league modelled')
-  const { canvas, ctx } = ogGround(p)
-  const PAD = 72
-  ctx.save()
-  ctx.translate(PAD, 118)
-  crown(ctx, 150, p)
-  ctx.restore()
-  ctx.textAlign = 'left'
-  ctx.fillStyle = rgb(p.muted)
-  ctx.font = `500 26px ${MONO}`
-  ;(ctx as CanvasRenderingContext2D & { letterSpacing?: string }).letterSpacing = '4px'
-  ctx.fillText(SITE, PAD, 80)
-  ;(ctx as CanvasRenderingContext2D & { letterSpacing?: string }).letterSpacing = '0px'
-  ctx.fillStyle = rgb(p.text)
-  ctx.font = `600 104px ${SANS}`
-  ctx.font = `600 92px ${SANS}`
-  ctx.fillText('Weekly', PAD + 190, 185)
-  ctx.fillText('Power Rank', PAD + 190, 290)
-  ctx.fillStyle = rgb(p.text2)
-  ctx.font = `500 38px ${SANS}`
-  ctx.fillText('Your league, ranked and explained.', PAD, 430)
-  ctx.fillStyle = rgb(p.muted)
-  ctx.font = `400 26px ${MONO}`
-  ctx.fillText('New ranking every Tuesday · 6 AM ET', PAD, 486)
-  // A few rows of a ranking, for the shape of it.
-  const rows: [string, string, number][] = [['01', '60.2', 2], ['02', '58.4', -1], ['03', '56.9', 2], ['04', '54.5', -2]]
-  rows.forEach(([rk, pw, mv], i) => {
-    const x = 830
-    const w = 300
-    const y = 140 + i * 82
-    ctx.fillStyle = i === 0 ? rgb(p.gold, 0.13) : rgb(p.sunken)
-    ctx.fillRect(x, y, w, 66)
-    if (i === 0) {
-      ctx.fillStyle = rgb(p.gold)
-      ctx.fillRect(x, y, 5, 66)
-    }
-    ctx.textAlign = 'left'
-    ctx.fillStyle = rgb(i === 0 ? p.goldInk : p.muted)
-    ctx.font = `600 30px ${MONO}`
-    ctx.fillText(rk, x + 20, y + 34)
-    ctx.fillStyle = rgb(p.line2)
-    ctx.fillRect(x + 76, y + 15, 36, 36)
-    ctx.fillStyle = rgb(mv > 0 ? p.pos : p.neg)
-    triangle(ctx, x + 146, y + 34, 15, mv > 0)
-    ctx.font = `500 24px ${MONO}`
-    ctx.fillText(String(Math.abs(mv)), x + 160, y + 35)
-    ctx.textAlign = 'right'
-    ctx.fillStyle = rgb(p.text)
-    ctx.font = `500 30px ${MONO}`
-    ctx.fillText(pw, x + w - 18, y + 35)
-  })
-  return canvas
-}
-
 export const toBlob = (canvas: HTMLCanvasElement) =>
   new Promise<Blob>((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('could not encode the image'))), 'image/png'))
 
 /**
- * Posts a card and its facts to the worker (`/share` for a ranking, `/trade` for a trade) and answers with the new
- * link's id and the worker it lives on. Gives up after 20 seconds; a refusal throws with the worker's status.
+ * Posts a card and its facts to the worker and answers with the new link's id and the worker it lives on. Gives up
+ * after 20 seconds; a refusal throws with the worker's status.
  */
 export const postCard = async (path: '/share' | '/trade', meta: unknown, blob: Blob): Promise<{ base: string; id: string }> => {
   const base = sharedUrl()

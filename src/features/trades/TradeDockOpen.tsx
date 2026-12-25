@@ -3,6 +3,7 @@ import { dealActive, dealSummary } from '@/engine/deal'
 import * as dock from './lib/dock'
 import { MAX_TRADES, type DockStep, type DockTrade } from './lib/dock'
 import { feedback } from '@/shared/lib/feedback'
+import { teamName } from '@/shared/lib/names'
 import { HapticSwitch, useModal, CLOSE, Glyph, byKeyboard, cx, motionMs, useMedia, useEnter } from '@/shared/ds'
 import { useFantasy } from '@/shared/store/fantasy'
 import { belowViewport } from '@/shared/ds/deviceFit'
@@ -14,9 +15,8 @@ import { ShareTradeButton } from '@/features/share/TradeShareButton'
 import { useAsgmContext } from '@/features/assistant/AsgmProvider'
 import type { HostProps } from './TradeDock'
 
-// The trade open in the dock (src/features/trades/TradeDock): the builder in a sheet from the bottom on a phone, a large dialog
-// on a wide screen. Apart from the dock, so the builder loads when a trade is opened (or in idle time before), not
-// with the page.
+// The trade open in the dock: the builder in a sheet on a phone, a large dialog on a wide screen. Apart from TradeDock,
+// so the builder does not load with the page.
 
 type OpenProps = HostProps & { trade: DockTrade }
 
@@ -24,7 +24,7 @@ type OpenProps = HostProps & { trade: DockTrade }
 const Body = ({ state, set, api, trade, layout, titleId, onMinimize, onClose }: OpenProps & { layout: 'steps' | 'split'; titleId: string; onMinimize: () => void; onClose: () => void }) => {
   const { analysis } = useFantasy('analysis')
   const me = analysis.myRosterId!
-  const name = (t: number) => analysis.teamById[t]?.name ?? `#${t}`
+  const name = teamName(analysis)
   const id = trade.id
   const update: DealUpdate = useCallback((fn) => set((s) => dock.editTrade(s, id, fn)), [set, id])
   const setStep = useCallback((step: DockStep) => set((s) => dock.setTradeStep(s, id, step)), [set, id])
@@ -91,8 +91,8 @@ const Body = ({ state, set, api, trade, layout, titleId, onMinimize, onClose }: 
 }
 
 /**
- * Where the undo strip sits: it opens by its height and folds away the same way (ff-reveal-y, 160ms), so the builder
- * under it moves instead of jumping 44px. While it folds it keeps showing the notice it had, and leaves the tab order.
+ * Where the undo strip sits, opening and folding by its height (ff-reveal-y) so the builder under it moves instead of
+ * jumping. While it folds it keeps showing the notice it had, out of the tab order.
  */
 const NoticeSlot = ({ children }: { children: ReactNode }) => {
   const last = useRef<ReactNode>(null)

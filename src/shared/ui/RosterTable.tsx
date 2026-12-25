@@ -3,10 +3,10 @@ import { pastProjection, type Analysis } from '@/engine/analysis'
 import { blankEmpty, rosterRows, type RosterRow } from '@/engine/roster'
 import { makeHorizonEval } from '@/engine/trades'
 import type { LeagueData } from '@/data/useLeagueData'
-import { ContextNotes, PlayoffSchedule, contextReasons } from './ContextNotes'
+import { ContextNotes, PlayoffSchedule, contextExpand } from './ContextNotes'
 import { InsightMark } from './InsightMark'
 import PlayerName from './PlayerName'
-import { Num, Reasons, Segmented, Sparkline, Table, cx, fmt, fmtSigned, pct, type Column } from '@/shared/ds'
+import { Num, Segmented, Sparkline, Table, cx, fmt, fmtSigned, pct, type Column } from '@/shared/ds'
 
 export type Basis = 'ahead' | 'todate'
 export const BasisSwitch = ({ value, onChange }: { value: Basis; onChange: (b: Basis) => void }) => (
@@ -113,11 +113,7 @@ const RosterTable = ({ data, analysis, rosterId, basis, marked }: { data: League
       columns={blankEmpty(basis === 'ahead' ? ahead : todate)}
       rowKey={(r) => r.id}
       rowClass={(r) => (r.starter ? '' : 'bg-ff-sunken/40')}
-      canExpand={(r) => !!data.context[r.id]?.notes.length}
-      expand={(r) => {
-        const items = contextReasons(data.context[r.id], players)
-        return items.length ? <Reasons items={items} /> : null
-      }}
+      {...contextExpand(data.context, players)}
     />
   )
 }

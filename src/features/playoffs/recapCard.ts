@@ -3,7 +3,7 @@
 
 import { isUpset, type BGame, type Bracket } from '@/engine/bracket'
 import type { TeamInfo } from '@/engine/analysis'
-import { save } from '@/features/share/RevealShare'
+import { save } from '@/features/share/shareKit'
 import { MONO, SANS, crown, fit, loadImage, readPalette, rgb, toBlob } from '@/features/share/shareCards'
 import { fmt, odds } from '@/shared/ds'
 
