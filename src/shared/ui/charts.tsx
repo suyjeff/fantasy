@@ -2,14 +2,14 @@ import React, { useState } from 'react'
 import { cx, fmt, fmtSigned, ScoredVs, useWidth } from '@/shared/ds'
 
 // Small SVG charts for the fantasy app. One axis each, hairline grid, thin
-// marks with rounded-xs data ends, a 2px surface gap between touching marks, and
+// square marks, a 2px surface gap between touching marks, and
 // a hover readout on every mark. Text stays in ink; color rides the marks.
 
 const fill = (slot: string) => `rgb(var(--ff-${slot}))`
 
 const Tip = ({ x, y, children, width }: { x: number; y: number; children: React.ReactNode; width: number }) => (
   <span
-    className="pointer-events-none absolute z-30 whitespace-nowrap rounded-xs bg-ff-text px-1.5 py-0.5 font-mono text-10.5 text-ff-panel"
+    className="pointer-events-none absolute z-30 whitespace-nowrap bg-ff-text px-1.5 py-0.5 font-mono text-10.5 text-ff-panel"
     style={{ left: Math.max(0, Math.min(x, width - 120)), top: Math.max(0, y - 24) }}
   >
     {children}
@@ -20,7 +20,7 @@ export const Legend = ({ items }: { items: { label: string; slot: string; value?
   <div className="flex flex-wrap gap-x-3 gap-y-1">
     {items.map((it) => (
       <span key={it.label} className="flex items-center gap-1.5 text-11.5 text-ff-text2">
-        <span className="size-2 shrink-0 rounded-2" style={{ background: fill(it.slot) }} />
+        <span className="size-2 shrink-0" style={{ background: fill(it.slot) }} />
         {it.label}
         {it.value && <span className="num text-ff-text">{it.value}</span>}
       </span>
@@ -82,8 +82,11 @@ export const Histogram = ({
             <g key={i} onMouseEnter={() => setHover(i)}>
               <rect x={pad.l + i * bw} y={pad.t} width={bw} height={ih} fill="transparent" />
               {c > 0 && (
-                <path
-                  d={`M${bx},${pad.t + ih} v${-Math.max(0, h - 3)} q0,-3 3,-3 h${Math.max(0, width - 6)} q3,0 3,3 v${Math.max(0, h - 3)} z`}
+                <rect
+                  x={bx}
+                  y={pad.t + ih - h}
+                  width={width}
+                  height={h}
                   fill={fill('s1')}
                   opacity={hover === null || hover === i ? 1 : 0.5}
                 />
@@ -421,7 +424,6 @@ export const DivergingStacks = ({
                     y={cy - barH / 2}
                     width={Math.max(0.5, width - 2)}
                     height={barH}
-                    rx={2}
                     fill={fill(parts[pi].slot)}
                     opacity={hover === null || (hover.r === ri && hover.p === pi) ? 1 : 0.45}
                     onMouseEnter={() => setHover({ r: ri, p: pi })}

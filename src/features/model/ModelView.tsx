@@ -13,6 +13,8 @@ import { MONKE } from '@/shared/shell/brand'
 import {
   Avatar,
   Button,
+  CenterMeter,
+  Meter,
   N,
   Num,
   PageHeader,
@@ -30,7 +32,6 @@ import {
   type Column,
   type PageChange,
   Disclosure,
-  Footnote,
 } from '@/shared/ds'
 import { BehaviorTab, ForecastTab, OverviewTab, SystemTab } from './ModelSystem'
 import { COMPONENTS } from '@/features/power/PowerView'
@@ -47,52 +48,32 @@ const LABEL: Record<Sub, string> = {
   power: 'Composite',
   availability: 'Availability',
 }
-/** Each tab in one line: what it is for, and what, if anything, you can do there (`how`). */
-const INTRO: Partial<Record<Sub, { what: string; how?: string }>> = {
-  system: { what: 'The inputs, the models, and what feeds what.', how: 'Hover a box to trace it; click to open it.' },
-  forecast: { what: 'The team ratings and simulated seasons behind playoff odds and Power Rank.' },
-  behavior: { what: 'How each manager trades, read from the league’s transactions. Feeds the yes-odds on trade cards, which your own grades then move for you.' },
-  data: { what: 'What was loaded, and from where.' },
-  value: { what: 'What a player is worth: points per week over the starter you could replace him with.' },
-  power: { what: 'How the Composite ranking weighs each signal.' },
-  availability: { what: 'How injuries and absences are priced, and where the lost points go.' },
-}
-
-const fill = (slot: string) => `rgb(var(--ff-${slot}))`
 
 // ---------- Console pieces ----------
 
-/** One of the model's settings. */
-const Setting = ({ label, slot, value, hint, className }: { label: string; /** Its colour in a chart beside it. */ slot?: string; value: string; hint: ReactNode; className?: string }) => (
-  <div className={cx('border-b border-ff-line px-3 py-2.5 last:border-b-0', className)}>
-    <div className="flex items-baseline justify-between gap-3">
-      <span className="flex min-w-0 items-center gap-1.5 text-13 text-ff-text">
-        {slot && <span aria-hidden className="size-2 shrink-0" style={{ background: fill(slot) }} />}
-        <span className="truncate">{label}</span>
-      </span>
-      <span className="num shrink-0 text-13 text-ff-text">{value}</span>
+/** One of the model's settings. A weight has a bar beside its figure. */
+const Setting = ({ label, value, share, hint }: { label: string; value: string; share?: number; hint: ReactNode }) => (
+  <div className="border-b border-ff-line px-3 py-2.5 last:border-b-0">
+    <div className="flex items-center gap-3">
+      <span className="min-w-0 flex-1 truncate text-13 text-ff-text">{label}</span>
+      {share != null && <Meter value={share} max={1} width={120} />}
+      <span className="num min-w-8 shrink-0 text-end text-13 text-ff-text">{value}</span>
     </div>
     <p className="mt-1 text-11.5 leading-snug text-ff-muted">{hint}</p>
   </div>
 )
 
 const Code = ({ children }: { children: string }) => (
-  <pre className="ff-scroll ff-scroll-x rounded-xs border border-ff-line bg-ff-sunken px-3 py-2.5 font-mono text-11.5 leading-relaxed text-ff-text2">{children}</pre>
+  <pre className="ff-scroll ff-scroll-x font-mono text-11.5 leading-relaxed text-ff-text2">{children}</pre>
 )
 
-/** z-score as a bar either side of a centre line, clipped at ±2.5. */
-const ZBar = ({ z, slot }: { z: number; slot: string }) => {
-  const w = Math.min(1, Math.abs(z) / 2.5) * 50
-  return (
-    <span className="inline-flex items-center gap-1.5" title={`z ${fmtSigned(z, 2)}`}>
-      <span className="relative h-2.5 w-14 rounded-2 bg-ff-sunken">
-        <span className="absolute inset-y-0 left-1/2 w-px bg-ff-line2" />
-        <span className="absolute inset-y-px rounded-2" style={{ background: fill(slot), width: `${w}%`, left: z >= 0 ? '50%' : `${50 - w}%` }} />
-      </span>
-      <span className="num w-9 text-end text-11 text-ff-text2">{fmtSigned(z, 1)}</span>
-    </span>
-  )
-}
+/** A z-score and its bar either side of a centre line, clipped at ±2.5. */
+const ZBar = ({ z }: { z: number }) => (
+  <span className="inline-flex items-center gap-2" title={`z ${fmtSigned(z, 2)}`}>
+    <CenterMeter value={z / 2.5} width={56} />
+    <span className="num w-8 text-end text-ff-text2">{fmtSigned(z, 1)}</span>
+  </span>
+)
 
 // ---------- View ----------
 
@@ -128,27 +109,18 @@ const ModelView = ({ mode, data, analysis, sub, onSub, reload }: Props & { mode:
         }
       />
       <div className="ff-page-body ff-stack">
-        {subs.map((k) => {
-          const intro = INTRO[k]
-          return (
-            <TabSection key={k} id={k} active={tab === k}>
-              {intro && (
-                <p className="max-w-[80ch] border-s-2 border-ff-line2 ps-3 text-12.5 leading-snug text-ff-text2">
-                  {intro.what}
-                  {intro.how && ` ${intro.how}`}
-                </p>
-              )}
-              {k === 'overview' && <OverviewTab open={open} />}
-              {k === 'system' && <SystemTab onSub={open} />}
-              {k === 'forecast' && <ForecastTab />}
-              {k === 'behavior' && <BehaviorTab />}
-              {k === 'value' && <ValueTab data={data} analysis={analysis} />}
-              {k === 'power' && <PowerTab analysis={analysis} />}
-              {k === 'availability' && <AvailabilityTab data={data} analysis={analysis} />}
-              {k === 'data' && <DataTab data={data} analysis={analysis} reload={reload} />}
-            </TabSection>
-          )
-        })}
+        {subs.map((k) => (
+          <TabSection key={k} id={k} active={tab === k}>
+            {k === 'overview' && <OverviewTab open={open} />}
+            {k === 'system' && <SystemTab onSub={open} />}
+            {k === 'forecast' && <ForecastTab />}
+            {k === 'behavior' && <BehaviorTab />}
+            {k === 'value' && <ValueTab data={data} analysis={analysis} />}
+            {k === 'power' && <PowerTab analysis={analysis} />}
+            {k === 'availability' && <AvailabilityTab data={data} analysis={analysis} />}
+            {k === 'data' && <DataTab data={data} analysis={analysis} reload={reload} />}
+          </TabSection>
+        ))}
       </div>
     </>
   )
@@ -199,7 +171,7 @@ const ValueTab = ({ data, analysis }: { data: LeagueData; analysis: Analysis }) 
       <Code>{`PAR_w  = pts_w − repl(pos, w)
 WAR_w  = Φ(PAR_w / σ√2) − 0.5
 σ      = ${fmt(analysis.sigma, 2)}  (team score sd)
-Value  = perActive − repl_horizon(pos)`}</Code>
+Value  = pts_ahead − repl_ahead(pos)`}</Code>
       <p>
         WAR converts points to wins against a random opponent, so one huge week caps at one win. <b className="font-medium text-ff-text">Value</b> is the forward-looking version trades
         use.
@@ -214,7 +186,7 @@ Value  = perActive − repl_horizon(pos)`}</Code>
         unit={`of ${withGames.length}`}
         hint="Players with games who score above replacement level."
       />
-      <Stat label="Team score σ" value={fmt(analysis.sigma, 1)} unit="pts" hint="The spread of team scores in a week; it sets the WAR scale." />
+      <Stat label="Team score SD" value={fmt(analysis.sigma, 1)} unit="pts" hint="The spread of team scores in a week; it sets the WAR scale (σ)." />
       <Stat label="Value weeks" value={data.valueWeeks.length} sub={`${data.valueSeason} wks ${data.valueWeeks[0] ?? '–'}–${data.valueWeeks[data.valueWeeks.length - 1] ?? '–'}`} />
     </StatGrid>
   )
@@ -238,7 +210,7 @@ Value  = perActive − repl_horizon(pos)`}</Code>
   const spread = (
     <div className="ff-grid-gap grid grid-cols-1 xl:grid-cols-2">
       <Panel title="WAR distribution" actions={<span className="num">{withGames.length} players</span>}>
-        <Histogram values={withGames.map((v) => v.war)} bins={24} marker={0} markerLabel="replacement" format={(v) => fmt(v, 1)} />
+        <Histogram values={withGames.map((v) => v.war)} bins={24} height={phone ? 120 : 236} marker={0} markerLabel="replacement" format={(v) => fmt(v, 1)} />
       </Panel>
       <Panel title="Top WAR" pad={false}>
         <Table
@@ -288,11 +260,11 @@ Value  = perActive − repl_horizon(pos)`}</Code>
 // ---------- Power ----------
 
 const POWER_HINT: Record<keyof PowerWeights, string> = {
-  allPlay: 'Record against every team every week. Removes schedule luck.',
-  points: 'Raw points per game.',
+  allPlay: 'Record against every team every week, so the schedule doesn’t count.',
+  points: 'Points per game.',
   recent: 'Points per game over the last three weeks.',
-  roster: 'Recency-weighted WAR of the optimal lineup plus a discounted bench. The forward-looking piece.',
-  efficiency: 'Points scored as a share of the optimal lineup. Rewards setting lineups well.',
+  roster: 'WAR of the optimal lineup plus a discounted bench, recent weeks counting more.',
+  efficiency: 'Points scored as a share of the optimal lineup’s.',
 }
 
 const PowerTab = ({ analysis }: { analysis: Analysis }) => {
@@ -321,46 +293,37 @@ const PowerTab = ({ analysis }: { analysis: Analysis }) => {
       label: c.label,
       hideBelow: (i < 2 ? undefined : i < 4 ? 'sm' : 'md') as Column<unknown>['hideBelow'],
       sort: (p: (typeof analysis.power)[number]) => p.components[c.key],
-      render: (p: (typeof analysis.power)[number]) => <ZBar z={p.components[c.key]} slot={c.slot} />,
+      align: 'right' as const,
+      render: (p: (typeof analysis.power)[number]) => <ZBar z={p.components[c.key]} />,
     })),
   ]
 
   const formula = (
     <Panel title="Formula">
       <Code>{`z_k    = (x_k − μ_k) / σ_k
-r      = n / (n + ${RESULTS_PRIOR_GAMES})   results only; roster r = 1
+r      = n / (n + ${RESULTS_PRIOR_GAMES})         roster r = 1
 c      = Σ (w_k / Σw) · r · z_k
-margin = c · sd(PPG)          pts/wk vs avg
+margin = c · sd(PPG)           pts/wk vs avg
 power  = 100 · Φ(margin / (σ√2))`}</Code>
-      <div className="mt-2">
-        <Footnote label="How the weights become a score">
-          Components are z-scored across the <N>{analysis.teams.length}</N> teams, so only weight shares matter; one with no data yet drops out. Results shrink toward avg by
-          games played; roster strength doesn&apos;t. <N>50</N> = an avg team. Bars show regressed z, clipped at <N>±2.5</N>.
-        </Footnote>
-      </div>
+      <p className="mt-2 text-12.5 leading-relaxed text-ff-text2">
+        Components are z-scored across the <N>{analysis.teams.length}</N> teams, so only weight shares matter; one with no data yet drops out. Results shrink toward avg by games
+        played; roster strength doesn&apos;t. <N>50</N> = an avg team. Bars show regressed z, clipped at <N>±2.5</N>.
+      </p>
     </Panel>
   )
 
+  // The weights and the formula sit side by side over the ranking; stacked, the formula goes last.
   return (
-    <div className="ff-stack">
+    <div className="ff-grid-gap grid grid-cols-1 lg:grid-cols-2">
       <Panel title="Weights" pad={false}>
-        <div className="border-b border-ff-line px-3 py-2.5">
-          <div className="flex h-3 gap-0.5 overflow-hidden rounded-3" role="img" aria-label="Normalized weights">
-            {shares.map((s) => (s.share > 0 ? <span key={s.key} style={{ width: `${s.share * 100}%`, background: fill(s.slot) }} title={`${s.label} ${pct(s.share)}`} /> : null))}
-          </div>
-        </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5">
-          {shares.map((c) => (
-            <Setting key={c.key} label={c.label} slot={c.slot} value={pct(c.share)} hint={POWER_HINT[c.key]} className="sm:odd:border-e xl:border-b-0 xl:border-e last:xl:border-e-0" />
-          ))}
-        </div>
+        {shares.map((c) => (
+          <Setting key={c.key} label={c.label} value={pct(c.share)} share={c.share} hint={POWER_HINT[c.key]} />
+        ))}
       </Panel>
-      <div className="ff-grid-gap grid grid-cols-1 2xl:grid-cols-[minmax(0,1fr)_340px]">
-        <Panel title="Composite ranking" pad={false}>
-          <Table rows={analysis.power} rowKey={(p) => p.rosterId} columns={columns} defaultSort="rk" defaultDesc rowClass={(p) => cx(p.rosterId === analysis.myRosterId && 'ff-mine')} />
-        </Panel>
-        {formula}
-      </div>
+      <Panel title="Composite ranking" pad={false} className="min-w-0 lg:order-last lg:col-span-2">
+        <Table rows={analysis.power} rowKey={(p) => p.rosterId} columns={columns} defaultSort="rk" defaultDesc rowClass={(p) => cx(p.rosterId === analysis.myRosterId && 'ff-mine')} />
+      </Panel>
+      {formula}
     </div>
   )
 }
