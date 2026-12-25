@@ -20,8 +20,6 @@ export type CompareItem = {
    * it. A new item takes the lowest slot free.
    */
   slot: number
-  /** When it was added, in ms. */
-  at: number
 }
 
 export type CompareSet = CompareItem[]
@@ -42,26 +40,11 @@ const freeSlot = (set: CompareSet) => {
   return -1
 }
 
-export type AddResult = {
-  set: CompareSet
-  item: CompareItem | null
-  status: 'added' | 'present' | 'full' | 'empty'
-}
-
 /** Add a deal. The same deal already in is left where it is; a full comparison takes nothing more. */
-export const addCompare = (set: CompareSet, deal: Deal, now = Date.now()): AddResult => {
-  if (!dealActive(deal) || deal.teams.length < 2) return { set, item: null, status: 'empty' }
-  const same = findDeal(set, deal)
-  if (same) return { set, item: same, status: 'present' }
+export const addCompare = (set: CompareSet, deal: Deal, now = Date.now()): CompareSet => {
+  if (!dealActive(deal) || deal.teams.length < 2 || findDeal(set, deal)) return set
   const slot = freeSlot(set)
-  if (set.length >= MAX_COMPARE || slot < 0) return { set, item: null, status: 'full' }
-  const item: CompareItem = {
-    id: `c${now.toString(36)}${slot}`,
-    deal,
-    slot,
-    at: now,
-  }
-  return { set: [...set, item], item, status: 'added' }
+  return slot < 0 ? set : [...set, { id: `c${now.toString(36)}${slot}`, deal, slot }]
 }
 
 export const removeCompare = (set: CompareSet, id: string): CompareSet => set.filter((i) => i.id !== id)
@@ -141,7 +124,7 @@ export const parseCompare = (raw: string | null | undefined): CompareSet => {
     if (!deal || !dealActive(deal) || out.length >= MAX_COMPARE || findDeal(out, deal)) continue
     const want = isNum(r.slot) && r.slot >= 0 && r.slot < MAX_COMPARE && !out.some((i) => i.slot === r.slot) ? r.slot : freeSlot(out)
     const id = typeof r.id === 'string' && r.id && !out.some((i) => i.id === r.id) ? r.id : `c${out.length}${want}`
-    out = [...out, { id, deal, slot: want, at: isNum(r.at) ? r.at : 0 }]
+    out = [...out, { id, deal, slot: want }]
   }
   return out
 }
@@ -150,31 +133,30 @@ export const serializeCompare = (set: CompareSet) => JSON.stringify({ v: 1, item
 
 // ---- Reading the comparison ----
 
-/**
- * Which of a row's values are best: the highest (or, `better: 'low'`, the lowest), every one within `tie` of it. None
- * when fewer than two values are known, or when they all tie, so a mark always tells the columns apart.
- */
-export const bestOf = (values: (number | null | undefined)[], better: 'high' | 'low' = 'high', tie = 0.05): number[] => {
-  const known = values.map((v, i) => [v, i] as const).filter((x): x is readonly [number, number] => isNum(x[0]))
-  if (known.length < 2) return []
-  const sign = better === 'high' ? 1 : -1
-  const top = Math.max(...known.map(([v]) => sign * v))
-  const best = known.filter(([v]) => top - sign * v <= tie).map(([, i]) => i)
-  return best.length === known.length ? [] : best
+type Values = (number | null | undefined)[]
+
+/** The highest known value (null when none is), and where it and those `same` as it stand. */
+const nearTop = (values: Values, same: (v: number, top: number) => boolean) => {
+  const known = values.filter(isNum)
+  const top = known.length ? Math.max(...known) : null
+  return { top, idx: values.flatMap((v, i) => (top != null && isNum(v) && same(v, top) ? [i] : [])) }
 }
+
+/** None of them when they are all the known ones (or the only one), so a mark always tells the columns apart. */
+const unlessAll = (idx: number[], values: Values) => (idx.length === values.filter(isNum).length ? [] : idx)
+
+/** Which of a row's values are best: the highest, and every one within `tie` of it. */
+export const bestOf = (values: Values, tie = 0.05): number[] => unlessAll(nearTop(values, (v, top) => top - v <= tie).idx, values)
 
 /**
  * Which trades are likeliest to be accepted, by the word the cards show (src/engine/behavior oddsLabel): every one in the
  * top one's band, since two "likely" trades are not told apart by a point or two of index. None when every known one
  * shares the band, or when the best is still "unrealistic" or "no chance": none of them is likely to be accepted.
  */
-export const bestOdds = (values: (number | null | undefined)[]): number[] => {
-  const known = values.map((v, i) => [v, i] as const).filter((x): x is readonly [number, number] => isNum(x[0]))
-  if (known.length < 2) return []
-  const top = oddsLabelOf(Math.max(...known.map(([v]) => v))).band
-  if (top === 'no chance' || top === 'unrealistic') return []
-  const best = known.filter(([v]) => oddsLabelOf(v).band === top).map(([, i]) => i)
-  return best.length === known.length ? [] : best
+export const bestOdds = (values: Values): number[] => {
+  const band = (v: number) => oddsLabelOf(v).band
+  const { top, idx } = nearTop(values, (v, top) => band(v) === band(top))
+  return top == null || band(top) === 'no chance' || band(top) === 'unrealistic' ? [] : unlessAll(idx, values)
 }
 
 export type VerdictCol = {
@@ -239,23 +221,14 @@ export const verdictText = (cols: VerdictCol[]): string => {
     const odds = c.odds != null ? `; their odds: ${oddsOf(c.odds)}` : ''
     return `${c.label}: ${fmtSigned(c.lineup!)}/wk for your lineup${odds}. Add another trade to compare it with.`
   }
-  // Best by each measure, among the trades that can be made. Ties within 0.1/wk (or 2 points of odds) share it.
-  const pick = (get: (c: VerdictCol) => number | null | undefined, tie: number) => {
-    const vals = cols.map((c) => (c.out || c.unpriced ? null : get(c)))
-    const known = vals.filter(isNum)
-    if (!known.length) return { idx: [] as number[], top: null as number | null }
-    const top = Math.max(...known)
-    return {
-      idx: vals.map((v, i) => (isNum(v) && top - v <= tie ? i : -1)).filter((i) => i >= 0),
-      top,
-    }
-  }
-  const gain = pick((c) => c.lineup, 0.1)
+  // Best by each measure, among the trades that can be made. Ties within 0.1/wk share it.
+  const vals = (get: (c: VerdictCol) => number | null | undefined) => cols.map((c) => (c.out || c.unpriced ? null : get(c)))
+  const gain = nearTop(vals((c) => c.lineup), (v, top) => top - v <= 0.1)
   // Likeliest by the word, not the index: trades in the same band tie, and a best that is still unrealistic names none.
-  const oddsVals = cols.map((c) => (c.out || c.unpriced ? null : c.odds))
+  const oddsVals = vals((c) => c.odds)
   const yesIdx = bestOdds(oddsVals)
   const yes = { idx: yesIdx, top: yesIdx.length ? oddsVals[yesIdx[0]]! : null }
-  const po = pick((c) => c.playoffs, 0.0025)
+  const po = nearTop(vals((c) => c.playoffs), (v, top) => top - v <= 0.0025)
   const parts: string[] = []
   // The trades the measures compare: those that can be made and priced.
   const all = live.filter(([c]) => !c.unpriced).length

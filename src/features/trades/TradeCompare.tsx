@@ -430,23 +430,11 @@ const CompareView = ({ onSuggested }: { onSuggested: () => void }) => {
     return usable(col) && xs.length && xs.every((x) => x != null) ? xs.reduce((a, x) => a + (x as number), 0) : null
   }
   const best = {
-    lineup: bestOf(cols.map(lineupOf), 'high', 0.1),
-    weeks: bestOf(
-      cols.map((col) => (usable(col) ? col.mine!.weeksBetter : null)),
-      'high',
-      0,
-    ),
-    playoffs: bestOf(
-      cols.map((col) => (usable(col) && col.lev ? col.lev.me.playoffs : null)),
-      'high',
-      0.0025,
-    ),
-    ask: bestOf(
-      cols.map((col) => (usable(col) ? col.mine!.value : null)),
-      'high',
-      0.1,
-    ),
-    consensus: bestOf(cols.map(consensusOf), 'high', 0.1),
+    lineup: bestOf(cols.map(lineupOf), 0.1),
+    weeks: bestOf(cols.map((col) => (usable(col) ? col.mine!.weeksBetter : null)), 0),
+    playoffs: bestOf(cols.map((col) => (usable(col) && col.lev ? col.lev.me.playoffs : null)), 0.0025),
+    ask: bestOf(cols.map((col) => (usable(col) ? col.mine!.value : null)), 0.1),
+    consensus: bestOf(cols.map(consensusOf), 0.1),
     odds: bestOdds(cols.map((col) => (usable(col) ? col.odds : null))),
   }
   const verdict = verdictText(

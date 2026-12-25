@@ -88,7 +88,7 @@ export const CompareProvider = ({ children }: { children: ReactNode }) => {
       full: items.length >= MAX_COMPARE,
       find,
       add: (deal) => {
-        const { before, after } = change((s) => cmp.addCompare(s, deal).set)
+        const { before, after } = change((s) => cmp.addCompare(s, deal))
         const item = cmp.findDeal(after, deal)
         if (item && after !== before) setSaid(`Added to compare as trade ${letter(item)}.`)
         else if (!item && dealActive(deal) && before.length >= MAX_COMPARE) setSaid(`Compare holds ${MAX_COMPARE} trades at most. Remove one to add this.`)
