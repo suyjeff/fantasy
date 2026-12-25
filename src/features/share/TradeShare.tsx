@@ -294,7 +294,7 @@ const SharePanel = ({ deal, onClose, titleId, phone }: { deal: Deal; onClose: ()
   // Drawn at the size it is shown, in the screen's own pixels (zooming in or a sharper screen redraws it), so the
   // preview is as crisp as the image it stands for rather than a large picture scaled down.
   const shownW = box ? Math.floor(FORMATS[format].w * Math.min(box.w / FORMATS[format].w, box.h / FORMATS[format].h)) : 0
-  const [dpr, setDpr] = useState(() => (typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1))
+  const [dpr, setDpr] = useState(() => window.devicePixelRatio || 1)
   useEffect(() => {
     const mq = window.matchMedia(`(resolution: ${dpr}dppx)`)
     const on = () => setDpr(window.devicePixelRatio || 1)
@@ -351,7 +351,7 @@ const SharePanel = ({ deal, onClose, titleId, phone }: { deal: Deal; onClose: ()
       return false
     }
   }, [])
-  const canCopyImage = typeof window !== 'undefined' && typeof window.ClipboardItem === 'function' && !!navigator.clipboard?.write
+  const canCopyImage = typeof window.ClipboardItem === 'function' && !!navigator.clipboard?.write
   const worker = sharedUrl()
 
   const download = () => {
@@ -691,8 +691,6 @@ export const TradeShareSheet = ({ deal, onClose }: { deal: Deal; onClose: () => 
   const titleId = useId()
   const close = () => (phone && swipe.current ? swipe.current.dismiss() : onClose())
   useModal(panel, close)
-  const host = typeof document !== 'undefined' ? (document.querySelector('.ff') ?? document.body) : null
-  if (!host) return null
   const body = <SharePanel deal={deal} onClose={close} titleId={titleId} phone={phone} />
   return createPortal(
     phone ? (
@@ -727,7 +725,7 @@ export const TradeShareSheet = ({ deal, onClose }: { deal: Deal; onClose: () => 
         </div>
       </div>
     ),
-    host,
+    document.querySelector('.ff') ?? document.body,
   )
 }
 

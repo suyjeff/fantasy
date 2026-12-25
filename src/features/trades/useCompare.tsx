@@ -37,8 +37,7 @@ const read = (key: string): CompareSet => cmp.parseCompare(readStored(key))
 export const CompareProvider = ({ children }: { children: ReactNode }) => {
   const { data } = useFantasy('data')
   const key = cmp.compareKey(data.league.league_id)
-  // Read after mounting (the page is prerendered without storage), then kept in step with it.
-  const [state, setState] = useState<{ key: string; items: CompareSet } | null>(null)
+  const [state, setState] = useState(() => ({ key, items: read(key) }))
   // The latest set, ahead of the render that shows it: a change builds on the one before it in the same tick (or on
   // another tab's, not yet rendered), and says what it did rather than what the last render expected.
   const latest = useRef(state)
@@ -50,7 +49,7 @@ export const CompareProvider = ({ children }: { children: ReactNode }) => {
   useEffect(() => {
     // The dock's trade ids start again in another league; its links mean nothing there.
     links.current.clear()
-    commit({ key, items: read(key) })
+    if (latest.current.key !== key) commit({ key, items: read(key) })
   }, [key, commit])
   // Another tab changed it: take its version.
   useEffect(() => {
@@ -58,23 +57,19 @@ export const CompareProvider = ({ children }: { children: ReactNode }) => {
     window.addEventListener('storage', on)
     return () => window.removeEventListener('storage', on)
   }, [key, commit])
-  const items = state && state.key === key ? state.items : NONE
+  const items = state.key === key ? state.items : NONE
   const [said, setSaid] = useState('')
 
-  /**
-   * Change this league's set, and say what it was before and after. Never from the empty stand-in shown before this
-   * league's set is read (on mounting, or just after a league switch), which would overwrite the one saved: it is read
-   * first.
-   */
+  /** Change this league's set, saved as it changes, and say what it was before and after. */
   const change = useCallback(
     (fn: (s: CompareSet) => CompareSet) => {
-      const cur = latest.current
-      const before = cur && cur.key === key ? cur.items : read(key)
+      // The set for another league is not this one's to build on: this one's saved set would be overwritten.
+      const before = latest.current.key === key ? latest.current.items : read(key)
       const after = fn(before)
       if (after !== before) {
         writeStored(key, cmp.serializeCompare(after))
         commit({ key, items: after })
-      } else if (cur?.key !== key) commit({ key, items: before })
+      }
       return { before, after }
     },
     [key, commit],

@@ -281,7 +281,7 @@ const SharePanel = ({ recap, input, kit, onClose, stack }: { recap: Recap; input
     if (s) timer.current = window.setTimeout(() => setStatus(null), s.tone === 'bad' ? 6000 : 3000)
   }, [])
   const { title, description } = useMemo(() => ogText(input.card), [input.card])
-  const canShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function'
+  const canShare = typeof navigator.share === 'function'
 
   const [instant] = useState(byKeyboard)
   useEffect(() => {
