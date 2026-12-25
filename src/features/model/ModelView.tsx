@@ -33,7 +33,6 @@ import {
   Disclosure,
   Footnote,
 } from '@/shared/ds'
-import { sharingOn } from '@/data/sharedGrades'
 import { BehaviorTab, ForecastTab, OverviewTab, SystemTab } from './ModelSystem'
 import { COMPONENTS } from '@/features/power/PowerView'
 import { YOU } from '@/shared/lib/labels'
@@ -54,7 +53,7 @@ const LABEL: Record<Sub, string> = {
 const INTRO: Partial<Record<Sub, { what: string; you: string | null; how?: string }>> = {
   system: { what: 'The inputs, the models, and what feeds what.', how: 'Hover a box to trace it; click to open it.', you: null },
   forecast: { what: 'The team ratings and simulated seasons behind playoff odds and Power Rank.', you: null },
-  behavior: { what: 'How each manager trades, read from the league’s transactions. Feeds the yes-odds on trade cards.', you: null },
+  behavior: { what: 'How each manager trades, read from the league’s transactions. Feeds the yes-odds on trade cards, which your own grades then move for you.', you: null },
   data: { what: 'What was loaded, and from where.', you: null },
   value: { what: 'What a player is worth: points per week over the starter you could replace him with.', you: 'replacement depth (moves values, trades and the forecast) and recency half-life (moves “Now” and roster strength).' },
   power: { what: 'How the Composite ranking weighs each signal.', you: 'the weights. They only change the Composite view on Power Rank.' },
@@ -273,9 +272,7 @@ const ModelView = ({ mode, data, analysis, sub, onSub, model, setModel, weights,
       />
       <div className="ff-page-body ff-stack">
         {subs.map((k) => {
-          const base = INTRO[k]
-          // With shared grades on, the yes-odds also learn from the league's other managers.
-          const intro = base && k === 'behavior' && sharingOn() ? { ...base, what: `${base.what} They also learn from every manager’s grades in this league, anonymously.` } : base
+          const intro = INTRO[k]
           return (
             <TabSection key={k} id={k} active={tab === k}>
               {intro && (

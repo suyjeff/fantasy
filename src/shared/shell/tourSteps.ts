@@ -9,8 +9,6 @@ export type TourStep = {
   title: string
   what: string
   can: string[]
-  /** Replaces the `can` line at that index while grade sharing is on. */
-  shared?: { at: number; text: string }
   /** The words once the league is in its playoffs. */
   playoffs?: { what: string; can: string[] }
 }
@@ -39,8 +37,7 @@ export const TOUR: TourStep[] = [
     key: 'trades',
     title: 'Trades',
     what: 'Deals that make both lineups better.',
-    can: ['Browse suggested trades with the odds they say yes', 'Grade deals to teach it what is realistic', 'Build and price any trade'],
-    shared: { at: 1, text: 'Grade deals; it learns from every manager’s grades in this league, anonymously' },
+    can: ['Browse suggested trades with the odds they say yes', 'Grade deals to set your own odds', 'Build and price any trade'],
   },
   {
     key: 'me',

@@ -18,9 +18,7 @@ export const NODES = [
   { id: 'ecr', col: 0, label: 'FantasyPros ECR', tab: 'data', note: 'Expert consensus via the DynastyProcess mirror.' },
   { id: 'last', col: 0, label: 'Last season', note: 'The same league a year ago: its results, trades and winning bids.' },
   { id: 'tx', col: 0, label: 'Transactions', tab: 'behavior', note: 'Waivers, pickups, drops and trades this season.' },
-  { id: 'nudges', col: 1, label: 'Your nudges', note: 'Your own read on a player, laid on his projections.' },
   { id: 'avail', col: 1, label: 'Availability + roles', tab: 'availability', note: 'P(play) per week, off his record and the injury report; absent players’ work moves to teammates.' },
-  { id: 'grades', col: 1, label: 'Your trade grades', tab: 'behavior', note: 'What you said each manager would take.' },
   { id: 'war', col: 2, label: 'WAR (to date)', tab: 'value', note: 'Points above replacement converted to wins.' },
   { id: 'horizon', col: 2, label: 'Horizon', tab: 'value', note: 'Expected points per player per week ahead.' },
   { id: 'lineup', col: 2, label: 'Lineup solver', note: 'Optimal lineup solved per week, waiver floor in empty slots.' },
@@ -35,6 +33,8 @@ export const NODES = [
   { id: 'trades', col: 3, label: 'Trade search', note: 'Beam search over packages, scored week by week. Deals no manager would take are left out.' },
   { id: 'behavior', col: 3, label: 'Behaviour read', tab: 'behavior', note: 'How active each manager is, and the trades they have made.' },
   { id: 'faab', col: 3, label: 'FAAB prices', note: 'What a waiver dollar buys here, from the league’s winning bids.' },
+  { id: 'nudges', col: 3, label: 'Your reads', note: 'Your own read on a player. Yours alone: it counts in Start or sit and your side of a trade, and nothing in the model reads it.' },
+  { id: 'grades', col: 3, label: 'Your trade grades', tab: 'behavior', note: 'What you said each manager would take. Yours alone: they move your yes-odds and nothing else.' },
   { id: 'power', col: 4, label: 'Power rankings', note: 'Choose Forecast, Composite or Elo.' },
   { id: 'startsit', col: 4, label: 'Start or sit', note: 'Simulated weeks for each option, inside your lineup, against this week’s opponent.' },
   { id: 'gameday', col: 4, label: 'Weekly win odds', note: 'Gameday: each starter’s projection, the spread around one that size, his points as they come in, and what a win is worth.' },
@@ -45,12 +45,14 @@ export const NODES = [
 ] as const satisfies readonly { id: string; col: number; label: string; tab?: Sub; note: string }[]
 
 export type NodeId = (typeof NODES)[number]['id']
+/** A user's own ratings, dashed on the map: they count over the model's numbers for that user, and never in them. */
+export const YOURS: ReadonlySet<NodeId> = new Set(['nudges', 'grades'])
 type Edge = readonly [from: NodeId, to: NodeId]
 
 /** What each part reads. */
 const READS: Partial<Record<NodeId, readonly NodeId[]>> = {
   avail: ['proj', 'lines', 'schedule', 'history', 'results'],
-  horizon: ['avail', 'nudges'],
+  horizon: ['avail'],
   market: ['horizon'],
   lineup: ['horizon', 'market'],
   prices: ['market', 'lineup', 'ecr', 'draft', 'tx'],
@@ -65,9 +67,9 @@ const READS: Partial<Record<NodeId, readonly NodeId[]>> = {
   faab: ['tx', 'last', 'market'],
   trades: ['lineup', 'prices', 'perceived', 'momentum'],
   yes: ['trades', 'perceived', 'behavior', 'momentum', 'faab', 'grades'],
-  cards: ['trades', 'yes', 'sim'],
-  gameday: ['proj', 'nudges', 'live', 'schedule', 'sim'],
-  startsit: ['horizon', 'gameday'],
+  cards: ['trades', 'yes', 'sim', 'nudges'],
+  gameday: ['proj', 'live', 'schedule', 'sim'],
+  startsit: ['horizon', 'gameday', 'nudges'],
   power: ['rating', 'elo', 'composite'],
   waivers: ['lineup', 'market', 'faab', 'schedule', 'lines', 'results'],
 }

@@ -9,7 +9,7 @@ import type { SettingsTab } from '@/shared/shell/settingsTabs'
 import { SECTION_KEYS, routeAlias, type SectionKey } from '@/shared/shell/sections'
 
 // The page's shared state, in one store (src/shared/store/store) that components read by slice: your settings, where you are, the
-// league as every view reads it (with your nudges and grades), the league's load, and what is open over the page (the
+// league as every view reads it (with your reads and grades beside it), the league's load, and what is open over the page (the
 // detail sheet, the command palette, Settings). src/App writes the league in once its build lands; everything else is
 // changed through the actions below. Server data stays in src/data/sleeper's caches and the live week's (useLiveWeek).
 

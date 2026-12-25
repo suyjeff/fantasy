@@ -4,7 +4,7 @@
 // deals people see, so the bands are checked there, tier by tier, alongside small synthetic reads for each term.
 import { describe, expect, it } from 'vitest'
 import { ACCEPT, acceptRead, bandOf, leagueBehavior, oddsCaveat, ODDS_MIN, ODDS_SCALE, oddsLabel, oddsPhrase, TIER_CAP, type AcceptRead, type Band, type LeagueBehavior, type Offer, type TeamBehavior } from '../behavior'
-import { applyLessons, learn } from '../grades'
+import { applyLessons, learn } from '@/yours/grades'
 import { tradeBase } from '../search'
 import { DEFAULT_TRADE_CONFIG, findTrades, packageGives, scoreTrades, SUGGESTED_TRADE_CONFIG, type TradeIdea } from '../trades'
 import { THEMES, contrast, mix, type Tokens } from '@/shared/lib/themes'

@@ -5,6 +5,7 @@ import { buildModels, type Models } from '@/engine/models'
 import { DEFAULT_POWER_WEIGHTS } from '@/engine/power'
 import type { LeagueData } from '@/data/useLeagueData'
 import { DEFAULT_MODEL } from '@/engine/war'
+import type { Adjustments } from '@/yours/reads'
 
 export type AsgmLeague = {
   data: LeagueData
@@ -12,6 +13,8 @@ export type AsgmLeague = {
   models: Models
   /** The asking manager's roster, or null for a league they are only browsing. */
   myRosterId: number | null
+  /** The asking manager's own reads on players (src/yours/reads): told to the model as theirs and counted in start_sit, never in the numbers above. */
+  reads?: Adjustments
   /** Per-league memo for expensive tool work (simulations, trade searches), keyed by the tool. */
   memo: Map<string, unknown>
 }

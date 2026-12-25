@@ -180,8 +180,8 @@ export type LeagueData = {
   /** The first week not yet settled (past every week once the season is over). Weeks from it on are still to be played. */
   currentWeek?: number
   /**
-   * Which load this is: new for each load, kept by a patch (src/data/leagueMerge) and by your nudges (src/engine/adjust). What a
-   * forced read of the live week keys on, so a reload asks again and a nudge does not.
+   * Which load this is: new for each load, kept by a patch (src/data/leagueMerge). What a
+   * forced read of the live week keys on, so a reload asks again and a patch does not.
    */
   loadId?: number
 }

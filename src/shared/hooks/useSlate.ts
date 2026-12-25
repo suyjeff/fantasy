@@ -78,7 +78,7 @@ export const useSlate = (data: LeagueData, analysis: Pick<Analysis, 'teams' | 'n
     key ? { leagueId, season: data.league.season, week, scoring: data.league.scoring_settings ?? {}, sleeper: data.provider !== 'espn', settled } : null,
     poll,
     tick,
-    // Forced once per load (a Reload), not per league object: a nudge or a patch is a new object and the same load.
+    // Forced once per load (a Reload), not per league object: a patch is a new object and the same load.
     data.loadId ?? modelKey(data),
   )
   const clock = feedFrom(casts, now)

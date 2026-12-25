@@ -13,10 +13,9 @@ import type { TradeView } from '@/engine/tradeView'
 import type { BracketLayout } from '@/engine/bracketView'
 import { isPlayoffMode } from '@/engine/playoffMode'
 import { managerTerms, type AcceptRead, type Offer } from '@/engine/behavior'
-import { applyLessons, ideaKey, learn, loadGrades, saveGrades, type GradeRecord, type Grades } from '@/engine/grades'
-import { useSharedPrior, type SharedPrior } from '@/data/sharedGrades'
+import { applyLessons, ideaKey, learn, loadGrades, saveGrades, type GradeRecord, type Grades } from '@/yours/grades'
 import type { TradeIdea } from '@/engine/trades'
-import { applyAdjustments, liveAdjustments, loadAdjustments, saveAdjustments, type Adjustment, type Adjustments } from '@/engine/adjust'
+import { liveAdjustments, loadAdjustments, saveAdjustments, type Adjustment, type Adjustments } from '@/yours/reads'
 import { withWeights } from '@/engine/analysis'
 import { preloadEngine } from '@/engine/engineClient'
 import { useEngine } from '@/engine/useEngine'
@@ -162,16 +161,6 @@ const preloadViews = () => {
   next(0)
 }
 
-/** The same object while its contents are the same: a fetch that brings back what is already here changes nothing. */
-const useSame = <T,>(x: T): T => {
-  const kept = useRef<{ raw: T; x: T; key: string } | null>(null)
-  const k = kept.current
-  if (k && k.raw === x) return k.x
-  const key = x == null ? String(x) : JSON.stringify(x)
-  kept.current = { raw: x, x: k && k.key === key ? k.x : x, key }
-  return kept.current.x
-}
-
 const TOUR_KEY = 'ff:tour:v1'
 /** Whether the tour has never been seen. With storage blocked it counts as seen, rather than run on every visit. */
 const tourUnseen = () => {
@@ -215,7 +204,7 @@ const closePalette = () => setPalette(false)
 const onTeamPage = (id: number | null) => router.go('teams', id == null ? null : String(id), { page: appStore.get().route.page })
 
 /**
- * The league for the page, written to the store for every view to read by slice. It draws nothing, so a nudge or a
+ * The league for the page, written to the store for every view to read by slice. It draws nothing, so a read or a
  * load's progress re-renders this and whatever reads what changed, not the page.
  */
 const LeagueSync = () => {
@@ -251,14 +240,14 @@ const LeagueSync = () => {
       feedback.done({ late: true })
     }
   }, [loading]) // eslint-disable-line react-hooks/exhaustive-deps
-  // Your nudges, read in the render the league arrives in, so no model is built with another league's.
+  // Your reads on players and your grades of trades (src/yours), per league. They are laid over the model's numbers where a
+  // view shows them; the build below never takes them.
   const leagueKey = loaded?.league.league_id ?? null
   const stored = useMemo(() => (leagueKey ? loadAdjustments(leagueKey) : {}), [leagueKey])
   const [edited, setEdited] = useState<{ key: string | null; adj: Adjustments } | null>(null)
   const adj = edited && edited.key === leagueKey ? edited.adj : stored
   const firstWeek = loaded?.horizon[0]?.week ?? null
   const live = useMemo(() => liveAdjustments(adj, firstWeek), [adj, firstWeek])
-  const nudged = useMemo(() => (loaded ? applyAdjustments(loaded, live) : null), [loaded, live])
   const adjust = useMemo(
     () => ({
       all: live,
@@ -273,19 +262,16 @@ const LeagueSync = () => {
     }),
     [live, firstWeek, leagueKey],
   )
-  // Your grades of suggested trades, per league, and what they teach the trade read.
   const storedGrades = useMemo(() => (leagueKey ? loadGrades(leagueKey) : {}), [leagueKey])
   const [editedGrades, setEditedGrades] = useState<{ key: string | null; g: Grades } | null>(null)
   const gradeMap = editedGrades && editedGrades.key === leagueKey ? editedGrades.g : storedGrades
-  // Everyone else's grades here, when sharing is set up. The same object while nothing changed, so the trade read stands.
-  const sharedPrior: SharedPrior | null = useSame(useSharedPrior(leagueKey))
   // Weights only re-rank: models and the trade search key on the core, so a weight slider never reruns the season
-  // simulation. Nudges change the weeks ahead only, so the history-based models are kept when one changes.
+  // simulation.
   // The build runs off the main thread (src/engine/engine). Until it lands the page draws the last one with the league it
   // was built for, so `data` and its models always go together.
   const model = useDeferredValue(prefs.model)
   const weights = useDeferredValue(prefs.weights)
-  const drawn = useEngine(loaded, nudged, live, model)
+  const drawn = useEngine(loaded, model)
   const data = drawn?.data ?? null
   const core = drawn?.core ?? null
   const models = drawn?.models ?? null
@@ -298,9 +284,9 @@ const LeagueSync = () => {
     const players = loaded?.players ?? {}
     const posOf = (id: string) => players[id]?.pos
     const name = (id: string) => players[id]?.name ?? id
-    // Who each manager is now, for grades from an older read (src/engine/grades gradedX).
+    // Who each manager is now, for grades from an older read (src/yours/grades gradedX).
     const behavior = models?.behavior
-    const lessons = learn(gradeMap, posOf, sharedPrior, behavior ? (id) => managerTerms(behavior.teams[id]) : undefined)
+    const lessons = learn(gradeMap, posOf, behavior ? (id) => managerTerms(behavior.teams[id]) : undefined)
     return {
       all: gradeMap,
       lessons,
@@ -314,15 +300,15 @@ const LeagueSync = () => {
       },
       apply: (read: AcceptRead, idea: Offer) => applyLessons(read, idea, lessons, name, posOf),
     }
-  }, [gradeMap, leagueKey, loaded?.players, sharedPrior, models?.behavior])
+  }, [gradeMap, leagueKey, loaded?.players, models?.behavior])
   // What every league view reads. A new object for any change in it, but each reader names the parts it reads
-  // (src/shared/store/fantasy), so a nudge re-renders what shows nudges, not the ~160 components that read the league.
+  // (src/shared/store/fantasy), so a read re-renders what shows reads, not the ~160 components that read the league.
   const fantasy = useMemo<FantasyCtx | null>(
     () => (data && analysis && core && models && playoffs ? { data, analysis, core, models, playoffs, adjust, grades, go, ...sheetApi } : null),
     [data, analysis, core, models, playoffs, adjust, grades],
   )
   const drawnPrefs = useMemo(() => ({ weights, model }), [weights, model])
-  const hasLoaded = !!nudged
+  const hasLoaded = !!loaded
   const load = useMemo<LoadState>(() => ({ loading, progress, error, loaded: hasLoaded, loadedAt, drawn: drawnPrefs }), [loading, progress, error, hasLoaded, loadedAt, drawnPrefs])
   // Into the store before the browser paints: a reader (the page included) re-renders in the same frame.
   useLayoutEffect(() => appStore.set({ fantasy, load }), [fantasy, load])
@@ -360,7 +346,7 @@ const RoutedAsgm = () => {
 const FantasyPage = () => {
   const prefs = useApp((s) => s.prefs)
   const section = useApp((s) => s.route.section)
-  // The league the page draws, without your nudges and grades (each reader of those takes them from the store).
+  // The league the page draws, without your reads and grades (each reader of those takes them from the store).
   const league = useApp((s) => (s.fantasy ? { data: s.fantasy.data, analysis: s.fantasy.analysis, models: s.fantasy.models } : null), shallow)
   const { loading, progress, error, loaded, loadedAt, drawn } = useApp((s) => s.load)
   const data = league?.data ?? null

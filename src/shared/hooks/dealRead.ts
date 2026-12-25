@@ -1,6 +1,7 @@
 import { useDeferredValue, useEffect, useMemo, useState } from 'react'
 import type { AcceptRead, Offer } from '@/engine/behavior'
 import { dealActive, readDeal, rostersOf, type Deal, type DealRead, type DealSide } from '@/engine/deal'
+import { withReads } from '@/yours/reads'
 import { useFantasy, useTradeRead } from '@/shared/store/fantasy'
 
 // Pricing a deal for every side, apart from the trade builder (src/features/trades/TradeBuilder) so what only shows a deal's
@@ -9,6 +10,8 @@ import { useFantasy, useTradeRead } from '@/shared/store/fantasy'
 export type DealUpdate = (fn: (d: Deal) => Deal) => void
 
 export type DealPricing = {
+  /** The deal the figures are for: a beat behind the newest one while that is priced. */
+  deal: Deal
   read: DealRead | null
   /** How each other team's manager would read their side, by roster. */
   accept: Record<number, AcceptRead>
@@ -53,6 +56,47 @@ export const useDealReader = () => {
   }, [data.horizon, data.players, slots, floor, capacity, horizon, tradeMarket, rosters, currency, faab])
 }
 
+/**
+ * What a deal is worth to you with your own reads counted (src/yours/reads), beside the model's figure: the same deal and
+ * the same cuts, with the players' points as you see them. Null while your reads leave it where it was.
+ */
+export const useYourReader = (): ((deal: Deal) => number | null) => {
+  const { data, analysis, models, adjust } = useFantasy('data', 'analysis', 'models', 'adjust')
+  const { read } = useDealReader()
+  return useMemo(() => {
+    const me = analysis.myRosterId
+    const mine = me != null ? analysis.teamById[me]?.players : null
+    const ids = Object.keys(adjust.all)
+    if (!mine || !ids.length) return () => null
+    const env = {
+      slots: analysis.slots,
+      players: data.players,
+      horizon: withReads(data.horizon, adjust.all),
+      floor: analysis.horizonReplacement,
+      capacity: analysis.capacity,
+      pts: analysis.horizon.perWeek,
+      tradeMarket: analysis.tradeMarket,
+      rosters: rostersOf(analysis),
+      currency: analysis.currency,
+      faab: data.tradeFaab ? models.faab : null,
+    }
+    const priced = new WeakMap<Deal, number | null>()
+    const work = (deal: Deal) => {
+      if (!ids.some((id) => mine.includes(id) || deal.moves.some((m) => m.player === id))) return null
+      const base = headline(read(deal)?.sides.find((s) => s.rosterId === me))
+      const yours = base == null ? null : headline(readDeal(deal, env).sides.find((s) => s.rosterId === me))
+      return base != null && yours != null && Math.abs(yours - base) >= 0.05 ? yours : null
+    }
+    return (deal) => {
+      const hit = priced.get(deal)
+      if (hit !== undefined) return hit
+      const out = work(deal)
+      priced.set(deal, out)
+      return out
+    }
+  }, [data, analysis, models.faab, adjust.all, read])
+}
+
 /** A deal priced for every side, or null when there is nothing to price (no weeks left, nothing moving). */
 export const useDealRead = (deal: Deal, on = true): DealRead | null => {
   const { read } = useDealReader()
@@ -90,7 +134,8 @@ export const useDealPricing = (deal: Deal, on: boolean): DealPricing => {
   const deferred = useDeferredValue(deal)
   const me = analysis.myRosterId ?? -1
   // Nothing priced yet (the first player in): price this deal now rather than show "Pricing…" for a frame first.
-  const read = useDealRead(dealActive(deferred) ? deferred : deal, on)
+  const shown = dealActive(deferred) ? deferred : deal
+  const read = useDealRead(shown, on)
   const behind = dealActive(deferred) && deferred !== deal
   const [slow, setSlow] = useState(false)
   useEffect(() => {
@@ -99,6 +144,6 @@ export const useDealPricing = (deal: Deal, on: boolean): DealPricing => {
     return () => window.clearTimeout(t)
   }, [behind])
   const { accept, odds } = useMemo(() => acceptOf(read, me, tradeRead), [read, me, tradeRead])
-  return { read, accept, odds, stale: behind && slow, unpriced: !data.horizon.length }
+  return { deal: shown, read, accept, odds, stale: behind && slow, unpriced: !data.horizon.length }
 }
 

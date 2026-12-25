@@ -45,6 +45,7 @@ import {
 import type { PlayerMap } from '@/data/types'
 import PlayerName from '@/shared/ui/PlayerName'
 import TeamName from '@/shared/ui/TeamName'
+import YourGain from './YourGain'
 import { MAX_DEAL_TEAMS } from '../../../workers/grades/src/tradeLink'
 import { AskGm } from '@/features/assistant/AsgmButtons'
 import { injuryShort } from '@/shared/lib/labels'
@@ -534,7 +535,7 @@ const Drops = ({ side, says, className }: { side: DealSide; says: string; classN
 }
 
 /** The verdict for you, first and largest: what your lineup gains a week, how often, at what value, and the odds. */
-const Hero = ({ side, odds, stale, many, deal, onAsk }: { side: DealSide; odds: number | null; stale: boolean; /** Two or more other teams, so "yes" is all of them. */ many: boolean; deal: Deal; onAsk?: () => void }) => {
+const Hero = ({ side, odds, stale, many, deal, priced, onAsk }: { side: DealSide; odds: number | null; stale: boolean; /** Two or more other teams, so "yes" is all of them. */ many: boolean; deal: Deal; /** The deal `side` was priced for. */ priced: Deal; onAsk?: () => void }) => {
   const { data, analysis } = useFantasy('data', 'analysis')
   const v = side.net.mid
   const tone = toneOf(v)
@@ -563,6 +564,7 @@ const Hero = ({ side, odds, stale, many, deal, onAsk }: { side: DealSide; odds: 
           </span>
         </span>
       </div>
+      <YourGain deal={priced} className="mt-3 border-t border-ff-line/70 pt-2" />
       <dl className="mt-3 grid grid-cols-3 rule-x rule-ff-line/70 border-t border-ff-line/70">
         <div className="py-2 pe-2.5">
           <dt className="ff-label">Weeks better</dt>
@@ -913,7 +915,7 @@ const Review = ({ deal, update, pricing, onPick, split, onAsk }: { deal: Deal; u
   const sides = [...read.sides].sort((a, b) => Number(b.rosterId === me) - Number(a.rosterId === me))
   return (
     <div className="space-y-2.5 px-3 py-3 md:px-4">
-      {mine && <Hero side={mine} odds={odds} stale={stale} many={many} deal={deal} onAsk={onAsk} />}
+      {mine && <Hero side={mine} odds={odds} stale={stale} many={many} deal={deal} priced={pricing.deal} onAsk={onAsk} />}
       <div className={cx('space-y-2.5 transition-opacity', stale && '[&_.num]:opacity-60')}>
         {sides.map((s) => (
           <SideCard key={s.rosterId} side={s} deal={deal} update={update} accept={accept[s.rosterId]} adding={adding === s.rosterId} setAdding={(on) => setAdding(on ? s.rosterId : null)} />

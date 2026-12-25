@@ -1,6 +1,6 @@
 import { CROWN_BAND, CROWN_NODES, CROWN_NODE_R, CROWN_PATH } from '@/shared/ui/RevealBanner'
 import { POOP_BODY, POOP_FACE } from '@/shared/ui/RevealArt'
-import { sharedUrl } from '@/data/sharedGrades'
+import { sharedUrl } from '@/data/worker'
 import { fmt } from '@/shared/ds'
 import { DEFAULT_THEME, themeById, themeVars, type Mode, type Theme } from '@/shared/lib/themes'
 

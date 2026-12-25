@@ -2,7 +2,7 @@
 // /assistant/chat), which picks the model; the rest are the user's own key, called straight from the browser, so the
 // key never touches our worker. Tool calling is normalised: each adapter takes the same messages and tool specs and
 // returns the same { text, toolCalls }; text streams through onText where the provider streams.
-import { sharedUrl } from '@/data/sharedGrades'
+import { sharedUrl } from '@/data/worker'
 import { SITE } from '@/shared/shell/brand'
 import { clientId } from './keys'
 import type { Schema } from './tools'

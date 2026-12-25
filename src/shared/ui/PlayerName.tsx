@@ -23,7 +23,7 @@ const PlayerName = ({
   reverse?: boolean
   className?: string
 }) => {
-  // Only your read on this player and the steady opener: a nudge re-renders his names, not every name.
+  // Only your read on this player and the steady opener: a new one re-renders his names, not every name.
   const adj = useFantasyMaybe((c) => c.adjust.all[id])
   const open = useFantasyMaybe((c) => c.openPlayer)
   if (!player) return <span className="text-ff-muted">{id}</span>
@@ -77,7 +77,7 @@ const PlayerName = ({
           {adj && (
             <span
               className={cx('num relative z-1 shrink-0 px-1 text-10.5 font-semibold leading-15', adj.pct >= 0 ? 'text-ff-pos' : 'bg-ff-neg/10 text-ff-neg')}
-              title={`Your read: ${signedPct(adj.pct)} on his projection, ${adj.scope === 'week' ? `week ${adj.week} only` : 'every week ahead'}`}
+              title={`Your read: ${signedPct(adj.pct)} on his projection, ${adj.scope === 'week' ? `week ${adj.week} only` : 'every week ahead'}. Counts in Start or sit and your side of trades`}
             >
               {signedPct(adj.pct)}
               <span className="sr-only"> your read</span>

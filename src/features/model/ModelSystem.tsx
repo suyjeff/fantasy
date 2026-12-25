@@ -10,7 +10,7 @@ import { Badge, N, OddsWord, Panel, Sentences, Stat, StatGrid, Table, cx, fmt, f
 import { ACCEPT, ODDS_SCALE, TIER_CAP } from '@/engine/behavior'
 import { lastName } from '@/shared/lib/names'
 import { REPUTATION, draftShare } from '@/engine/currency'
-import { COLS, NODES, mapEdges, type NodeId } from './modelMap'
+import { COLS, NODES, YOURS, mapEdges, type NodeId } from './modelMap'
 
 /** A weight as the table writes it: two places, no sign. */
 const f2 = (v: number) => Math.abs(v).toFixed(2)
@@ -316,6 +316,7 @@ export const SystemTab = ({ onSub }: { onSub: (s: string) => void }) => {
                         title={n.note}
                         className={cx(
                           'block w-full border bg-ff-panel px-2.5 py-1.5 text-start',
+                          YOURS.has(n.id) && 'border-dashed',
                           hover === n.id ? 'border-ff-accent' : dim ? 'border-ff-line/30' : 'border-ff-line hover:border-ff-line2',
                           n.tab ? 'cursor-pointer' : 'cursor-default',
                         )}

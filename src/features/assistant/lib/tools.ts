@@ -54,7 +54,8 @@ import type { AsgmAction, AsgmCard } from './types'
 import { callFor, matchupReason, names, NO_DOUBLE, playChance, REASONS_KEY, signOf, statusReason, tagged, type Facts, type Reason } from './judge'
 import { ordinal, recordText } from '@/shared/lib/format'
 import { sum } from '@/shared/lib/num'
-import { odds, pct, simOdds } from '@/shared/ds/format'
+import { odds, pct, signedPct, simOdds } from '@/shared/ds/format'
+import { readFactor } from '@/yours/reads'
 
 // ---------------------------------------------------------------------------------------------------------------
 // Shapes
@@ -126,17 +127,17 @@ export const weekPts = (lg: AsgmLeague, week: number) => {
 
 /**
  * A player's bad week to his good week: the 10th to 90th percentile of the week Start/Sit simulates for him
- * (src/features/startsit/useStartSit), read off its distribution instead of drawn.
+ * (src/features/startsit/useStartSit), read off its distribution instead of drawn. `read`: the asking manager's own on him.
  */
-export const rangeOf = (lg: AsgmLeague, id: string, week: number) => {
+export const rangeOf = (lg: AsgmLeague, id: string, week: number, read = 1) => {
   const play = playChance(lg, id, week)
   if (!play) return { low: 0, high: 0 }
-  const m = ifPlays({ mean: expOf(lg, id, week) ?? weekPts(lg, week)(id) * play, play })
+  const m = ifPlays({ mean: (expOf(lg, id, week) ?? weekPts(lg, week)(id) * play) * read, play })
   const at = (p: number) => (p <= 1 - play ? 0 : gameFrom(m, spreadOf(lg, id, m), phiInv((p - 1 + play) / play)))
   return { low: at(0.1), high: at(0.9) }
 }
-export const rangeText = (lg: AsgmLeague, id: string, week: number) => {
-  const { low, high } = rangeOf(lg, id, week)
+export const rangeText = (lg: AsgmLeague, id: string, week: number, read = 1) => {
+  const { low, high } = rangeOf(lg, id, week, read)
   return `${r1(low)}–${r1(high)}`
 }
 
@@ -164,11 +165,13 @@ export const recordOf = (lg: AsgmLeague, rid: number) => {
 }
 
 /** One player's line for a week: projection, range, expectation when it differs, matchup, status. */
-const playerWeekLine = (lg: AsgmLeague, id: string, week: number, opts: { label?: string } = {}) => {
-  const proj = weekPts(lg, week)(id)
-  const exp = expOf(lg, id, week)
-  const parts = [`${opts.label ? `${opts.label} ` : ''}${nameOf(lg, id)} (${posOf(lg, id)} ${lg.data.players[id]?.team ?? 'FA'})`, `proj ${r1(proj)}`]
-  if (proj > 0) parts.push(`range ${rangeText(lg, id, week)}`)
+const playerWeekLine = (lg: AsgmLeague, id: string, week: number, opts: { label?: string; read?: number } = {}) => {
+  const read = opts.read ?? 1
+  const proj = weekPts(lg, week)(id) * read
+  const raw = expOf(lg, id, week)
+  const exp = raw == null ? raw : raw * read
+  const parts = [`${opts.label ? `${opts.label} ` : ''}${nameOf(lg, id)} (${posOf(lg, id)} ${lg.data.players[id]?.team ?? 'FA'})`, `proj ${r1(proj)}${read !== 1 ? ` with your read ${signedPct(read - 1)}` : ''}`]
+  if (proj > 0) parts.push(`range ${rangeText(lg, id, week, read)}`)
   if (exp != null && Math.abs(exp - proj) >= 1.5) parts.push(`model exp ${r1(exp)}`)
   const m = matchupText(lg, id, week)
   if (m) parts.push(m)
@@ -335,7 +338,13 @@ const startSitTool: ToolDef = {
     const ids = [...new Set(list(a.players).map((x) => must(resolvePlayer(lg, x))))].slice(0, 6)
     if (!ids.length) fail('name at least one player')
     const week = weekArg(lg, a.week)
-    const pts = weekPts(lg, week)
+    // Who decides: one roster's best lineup when every player is on it, else the projections head to head.
+    const owners = [...new Set(ids.map((id) => lg.analysis.rosteredBy[id]))]
+    const owner = owners.length === 1 ? (owners[0] ?? null) : ids.some((id) => lg.analysis.rosteredBy[id] === lg.myRosterId) ? lg.myRosterId : null
+    // The asking manager's own reads count in their call, as they do on the Start or sit page; never in another team's.
+    const readOf = (id: string) => (owner == null || owner === lg.myRosterId ? readFactor(lg.reads ?? {}, id, week) : 1)
+    const base = weekPts(lg, week)
+    const pts = (id: string) => base(id) * readOf(id)
     const totals = totalsFor(lg, week)
     const rows = ids.map((id) => {
       const p = pts(id)
@@ -343,9 +352,6 @@ const startSitTool: ToolDef = {
     })
     rows.sort((x, y) => y.p - x.p)
     const facts: Facts = { calls: [], seen: ids.map((id) => ({ id, week })), spans: [] }
-    // Who decides: one roster's best lineup when every player is on it, else the projections head to head.
-    const owners = [...new Set(ids.map((id) => lg.analysis.rosteredBy[id]))]
-    const owner = owners.length === 1 ? (owners[0] ?? null) : ids.some((id) => lg.analysis.rosteredBy[id] === lg.myRosterId) ? lg.myRosterId : null
     let seat: Map<string | undefined, string> | null = null
     const one = owners.length === 1 && owners[0] != null ? oneGameFor(lg, owners[0], week) : null
     if (owners.length === 1 && owners[0] != null) {
@@ -431,6 +437,8 @@ const startSitTool: ToolDef = {
     const sit = decided ? ids.filter((id) => !start.includes(id)) : []
     facts.calls.push(decided ? { kind: 'start', start, sit, text: call.replace(/^Call[^:]*:\s*/, '') } : { kind: 'other', text: call.replace(/^Call[^:]*:\s*/, '') })
     const out = [call]
+    const counted = [...new Set([...ids, ...(seat && owners[0] != null ? lg.analysis.teamById[owners[0]].players : [])])].filter((id) => readOf(id) !== 1 && base(id) > 0)
+    if (counted.length) out.push(`Counts the asking manager's own reads (say so): ${counted.map((id) => `${nameOf(lg, id)} ${signedPct(readOf(id) - 1)}, ${r1(base(id))} to ${r1(pts(id))}`).join('; ')}.`)
     if (one) out.push(oneGameText(lg, one))
     // Each player's reasons, tagged, against the player he is weighed against.
     out.push(`Reasons by player (${REASONS_KEY}; ${NO_DOUBLE}):`)
@@ -447,7 +455,8 @@ const startSitTool: ToolDef = {
       if (st) rs.push(st)
       const mr = matchupReason(lg, r.id, week)
       if (mr) rs.push(mr)
-      const e = expOf(lg, r.id, week)
+      const raw = expOf(lg, r.id, week)
+      const e = raw == null ? raw : raw * readOf(r.id)
       if (!st && e != null && Math.abs(e - r.p) >= 1.5) rs.push({ sign: e > r.p ? '+' : '−', text: `the app's model expects ${r1(e)} (role and usage ${e > r.p ? 'above' : 'below'} the projection)` })
       if (seat) {
         const s = seat.get(r.id)
@@ -458,7 +467,7 @@ const startSitTool: ToolDef = {
     out.push(`Week ${week} details, by projection:`)
     for (const r of rows) {
       const pl = lg.data.players[r.id]
-      const bits = [playerWeekLine(lg, r.id, week)]
+      const bits = [playerWeekLine(lg, r.id, week, { read: readOf(r.id) })]
       const tt = pl?.team ? totals[pl.team] : null
       if (tt) bits.push(`team implied ${r1(tt.pts)} pts${tt.source === 'market' ? ' (betting lines)' : ''}`)
       const rec = recentGames(lg, r.id, 3).filter((g) => g.pts != null || g.proj != null)

@@ -11,6 +11,7 @@ import { useAsgmContext } from '@/features/assistant/AsgmProvider'
 import { GmTake } from './GmTake'
 import { Outcomes, type OutcomeRow } from './Outcomes'
 import { Picker } from './Picker'
+import { ReadMark } from './ReadMark'
 import { useStartSitPicks, useStartSitRead, type Mode, type OptionRead, type PlayerRead, type Read } from './useStartSit'
 import {
   AddIcon,
@@ -32,6 +33,7 @@ import {
   fmt,
   fmtSigned,
   pct,
+  signedPct,
   usePhone,
   type PageChange,
   odds,
@@ -113,7 +115,8 @@ const PlayerCard = ({ r, slot, pick, close, fresh, onRemove, onSwap }: { r: Play
       <div className="mt-auto grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2 border-t border-ff-line px-2.5 py-2 sm:px-3">
         <div className="min-w-0">
           <span className="num text-24 font-medium leading-none tracking-[-0.02em] text-ff-text">{fmt(r.scored ?? r.exp)}</span>
-          <span className="ms-1 font-mono text-10.5 text-ff-muted">{r.scored != null ? 'scored' : 'pts'}</span>
+          <span className="ms-1 font-mono text-10.5 text-ff-muted">{r.scored != null ? 'scored' : 'pts'}</span>{' '}
+          <ReadMark read={r.read} />
           <div className="num mt-1 truncate font-mono text-10.5 text-ff-muted">
             {r.scored != null ? 'final' : r.outlook.play === 0 ? (r.game === 'BYE' ? 'bye' : 'out') : `${fmt(r.sum.p10, 0)}–${fmt(r.sum.p90, 0)}`}
             {risk && r.outlook.play > 0 && <span className="text-ff-warn"> · {pct(r.outlook.play)} to play</span>}
@@ -186,6 +189,7 @@ const SetCard = ({ name, ids, read, option, slot, lead, onAdd, onRemove }: { nam
                 </span>
                 <span className="mt-0.5 block truncate font-mono text-10.5 text-ff-muted">{gameLine(r)}</span>
               </span>
+              <ReadMark read={r.read} />
               <span className="num shrink-0 text-13 text-ff-text">{fmt(r.state === 'final' ? r.scored : r.exp)}</span>
               <IconButton label={`Remove ${r.player.name}`} size="sm" intent="danger" onClick={() => onRemove(r.id)} className="-me-1.5">
                 <Glyph d={CLOSE} size={12} />
@@ -260,6 +264,11 @@ const Verdict = ({ read, name, avatars, mode }: { read: Read; name: (k: string) 
             {v.strength === 'toss-up' && (
               <p className="mt-1.5 text-12.5 text-ff-text2">
                 A coin flip. {name(v.pick)} by a nose on {v.dMean >= 0.05 ? 'points' : 'your odds'}.
+              </p>
+            )}
+            {read.reads.length > 0 && (
+              <p className="mt-1.5 text-12.5 text-ff-text2">
+                With your {read.reads.length === 1 ? 'read' : 'reads'}: {read.reads.map(({ id, pct: p }) => `${read.short[id] ?? lastName(data.players[id]?.name ?? id)} ${signedPct(p)}`).join(', ')}.
               </p>
             )}
             {read.outside && <p className="mt-1.5 text-12.5 text-ff-text2">{read.options.length > 2 ? 'None of them cracks' : 'Neither cracks'} your lineup this week: a straight head to head.</p>}
@@ -364,6 +373,10 @@ const H2H = ({ read, mode, label, colour }: { read: Read; mode: Mode; label: (o:
     const xs = o.ids.map((id) => read.players[id]).map((r) => (r ? f(r) : null))
     return xs.some((x) => x == null) ? null : xs.reduce<number>((s, x) => s + (x ?? 0), 0)
   }
+  const hasRead = (o: OptionRead) => o.ids.some((id) => (read.players[id]?.read ?? 1) !== 1)
+  // The model's own points: your reads get a row of their own under it.
+  const modelOf = (o: OptionRead) => sumOf(o, (r) => r.model)
+  const yoursOf = (o: OptionRead) => sumOf(o, (r) => r.exp)
   const usageRow = (label: string, title: string, format: (v: number) => string, get: (u: Usage) => [season: number, recent: number]): Row => ({
     label,
     title,
@@ -387,8 +400,9 @@ const H2H = ({ read, mode, label, colour }: { read: Read; mode: Mode; label: (o:
     {
       title: 'This week',
       rows: [
-        { label: 'Model', title: 'Expected points: the projection with prop lines, injury odds and role changes folded in', values: (o) => ({ text: fmt(o.sum.mean), n: o.sum.mean }), best: 'high' },
+        { label: 'Model', title: 'Expected points: the projection with prop lines, injury odds and role changes folded in', values: (o) => ({ text: fmt(modelOf(o)), n: modelOf(o) }), best: 'high' },
         { label: 'Sleeper', title: 'Sleeper’s projection in your league’s scoring', values: (o) => ({ text: fmt(sumOf(o, (r) => r.proj)), n: sumOf(o, (r) => r.proj) }), best: 'high' },
+        ...(read.options.some(hasRead) ? [{ label: 'With your read', title: 'The model’s points with your own reads on. The rows below and the call use this', values: (o: OptionRead) => ({ text: hasRead(o) ? <span className="text-ff-accent">{fmt(yoursOf(o))}</span> : fmt(yoursOf(o)), n: yoursOf(o) }), best: 'high' as const }] : []),
         { label: 'Floor', title: 'The 10th-percentile week in the simulation', values: (o) => ({ text: fmt(o.sum.p10), n: o.sum.p10 }), best: 'high' },
         { label: 'Ceiling', title: 'The 90th-percentile week', values: (o) => ({ text: fmt(o.sum.p90), n: o.sum.p90 }), best: 'high' },
         {
@@ -503,6 +517,11 @@ const LineupPanel = ({ read, mode, name, colour }: { read: Read; mode: Mode; nam
         </span>
       }
     >
+      {read.lineupReads.length > 0 && (
+        <p className="border-b border-ff-line/60 px-3 py-1.5 font-mono text-10.5 text-ff-accent">
+          With your {read.lineupReads.length === 1 ? 'read' : 'reads'}: {read.lineupReads.map(({ id, pct: p }) => `${read.short[id] ?? lastName(data.players[id]?.name ?? id)} ${signedPct(p)}`).join(', ')}
+        </p>
+      )}
       <ul className="rule-y rule-ff-line/60">
         {read.options.map((o) => {
           const s = o.seat
@@ -665,7 +684,7 @@ const StartSitView = ({ sub, onSub }: { sub: string | null; onSub: PageChange })
     <>
       <PageHeader
         title="Start or sit"
-        meta={`Wk ${read.week}${oppName ? ` · vs ${oppName}${read.pNow != null ? ` · ${odds(read.pNow)} to win` : ''}` : ''}`}
+        meta={`Wk ${read.week}${oppName ? ` · vs ${oppName}${read.pNow != null ? ` · ${odds(read.pNow)} to win${read.lineupReads.length ? ' with your reads' : ''}` : ''}` : ''}`}
         tabs={
           <Tabs<Mode>
             items={[
@@ -756,7 +775,7 @@ const StartSitView = ({ sub, onSub }: { sub: string | null; onSub: PageChange })
             </div>
             <div className="ff-stack min-w-0">
               <LineupPanel read={read} mode={mode} name={name} colour={optionColour} />
-              <GmTake question={question} context={context} cacheKey={`${read.week}|${mode}|${read.options.map((o) => o.key).join('|')}`} />
+              <GmTake question={question} context={context} cacheKey={`${read.week}|${mode}|${read.options.map((o) => o.key).join('|')}${read.reads.map((x) => `|${x.id}${x.pct}`).join('')}`} />
             </div>
           </div>
         )}

@@ -3,7 +3,7 @@
 //   - `uses`: every cached response it was made from, by key and fingerprint. The copy stands only while the API cache
 //     holds exactly those (src/data/sleeper usesHold), so it is never older than what the load itself would have drawn;
 //   - the page's version: another build of the site may put a league together differently;
-//   - the model build made from it (src/engine/engineCache), and the nudges and settings that build was made under.
+//   - the model build made from it (src/engine/engineCache), and the model settings that build was made under.
 // Written by the engine's worker, which holds the league already, and read by the page (src/data/useLeagueData). Every
 // failure is a miss.
 

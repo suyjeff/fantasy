@@ -1,13 +1,13 @@
 import { useCallback } from 'react'
 import { shallow } from './store'
 import { useApp } from './appStore'
-import type { Adjustment, Adjustments } from '@/engine/adjust'
+import type { Adjustment, Adjustments } from '@/yours/reads'
 import type { Analysis } from '@/engine/analysis'
 import type { Models } from '@/engine/models'
 import type { LeagueData } from '@/data/useLeagueData'
 import type { SectionKey } from '@/shared/shell/sections'
 import { acceptRead, type AcceptRead, type Offer } from '@/engine/behavior'
-import type { GradeRecord, Grades, Lessons } from '@/engine/grades'
+import type { GradeRecord, Grades, Lessons } from '@/yours/grades'
 import type { TradeIdea } from '@/engine/trades'
 import type { PlayoffsShared } from '@/shared/hooks/usePlayoffs'
 
@@ -24,7 +24,7 @@ export type FantasyCtx = {
   models: Models
   /** The playoffs, worked out once for the tree (src/shared/hooks/usePlayoffs sharePlayoffs). */
   playoffs: PlayoffsShared
-  /** Your nudges to player projections (see src/engine/adjust). */
+  /** Your reads on players: yours alone, never in `data` or the models (see src/yours/reads). */
   adjust: { all: Adjustments; week: number | null; set: (id: string, a: Adjustment | null) => void }
   go: (section: SectionKey, sub?: string | null) => void
   /** Open a player's detail sheet. */
@@ -41,7 +41,7 @@ export type FantasyCtx = {
   openBracket?: (side: 'winners' | 'losers', id: number) => void
   /** Open a playoff round's recap. */
   openRecap?: (round: number) => void
-  /** Your grades of suggested trades and what they teach the trade read (see src/engine/grades). */
+  /** Your grades of suggested trades and what they teach the trade read (see src/yours/grades). */
   grades: {
     all: Grades
     lessons: Lessons
@@ -52,7 +52,7 @@ export type FantasyCtx = {
 }
 
 // The league as every view reads it lives in the page's store (src/shared/store/appStore), written by src/App. A component
-// names the parts it reads, and re-renders when one of those changes: a nudge re-renders what reads `adjust`, not
+// names the parts it reads, and re-renders when one of those changes: a read of yours re-renders what reads `adjust`, not
 // every view that reads the league.
 
 const pick = <K extends keyof FantasyCtx>(c: FantasyCtx, keys: readonly K[]) => {

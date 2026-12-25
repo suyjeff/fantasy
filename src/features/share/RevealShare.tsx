@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { Recap } from '@/engine/recap'
-import { sharedUrl } from '@/data/sharedGrades'
+import { sharedUrl } from '@/data/worker'
 import { useFantasy } from '@/shared/store/fantasy'
 import { ogText, postCard, renderOgCard, renderRankCard, toBlob, type CardInput, type OgInput, type Palette } from './shareCards'
 import { OG_MAX, copyText, save, usePalette, useStatus } from './shareKit'

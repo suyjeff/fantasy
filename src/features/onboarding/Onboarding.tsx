@@ -5,7 +5,7 @@ import type { Provider } from '@/data/useLeagueData'
 import { Brand, useTitle } from '@/shared/shell/Shell'
 import { SITE } from '@/shared/shell/brand'
 import { DIAGRAMS } from '@/shared/shell/TourDiagrams'
-import { sharingOn } from '@/data/sharedGrades'
+import { sharingOn } from '@/data/worker'
 import { Avatar, Button, Segmented, cx, HapticSwitch, ChevronIcon } from '@/shared/ds'
 import { haptic } from '@/shared/lib/haptics'
 import { feedback } from '@/shared/lib/feedback'
@@ -239,7 +239,7 @@ const Onboarding = ({ initial, onDone, onCancel, cancelLabel, hint }: { initial:
               {state.kind === 'error' && <span className="text-ff-neg">! {state.msg}</span>}
               {checking && <span className="ff-caret text-ff-muted">looking up {espn ? `league ${parseLeagueId(leagueText) ?? ''}` : name.trim()}</span>}
             </div>
-            {sharingOn() && <p className="text-11.5 leading-snug text-ff-muted">Trade odds learn from every manager’s grades in this league, anonymously.</p>}
+            {sharingOn() && <p className="text-11.5 leading-snug text-ff-muted">Your trade grades are sent to us anonymously, to check the odds.</p>}
             <Button type="submit" variant="primary" className="h-11! w-full text-14" disabled={checking || !ready}>
               {checking ? 'Checking…' : !espn ? 'Load my leagues' : found ? 'Load my team' : 'Find my league'}
             </Button>

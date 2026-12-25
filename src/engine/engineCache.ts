@@ -1,10 +1,9 @@
-// The last few model builds, kept in IndexedDB by everything they were built from (the league, your nudges, the model
+// The last few model builds, kept in IndexedDB by everything they were built from (the league, the model
 // settings and the engine's own code), so a visit that opens on the league it closed on draws its numbers without
 // building them again. Used by the engine's worker (src/engine/engine.worker.ts). A build is a pure function of what it is
 // keyed on, so a hit is the build itself, not an older guess at it. Every failure (no IndexedDB, a private window, a
 // full disk) is a miss.
 
-import type { Adjustments } from './adjust'
 import type { Packed } from './engine'
 import type { Want } from './engineClient'
 import type { ModelConfig } from './war'
@@ -14,7 +13,7 @@ const BUILDS = 'builds'
 const WHEN = 'when'
 /** What is kept with a build under a key of its own starts with the build's key and this. */
 const PART = '|'
-/** Builds kept: the league as loaded and a few nudged or tuned versions of it. */
+/** Builds kept: the league as loaded and a few tuned versions of it. */
 const KEEP = 4
 
 let opening: Promise<IDBDatabase | null> | null = null
@@ -48,7 +47,7 @@ const open = () =>
 const UNREAD = new Set(['loadId', 'trending', 'warnings'])
 
 /** A build's inputs besides the league, spelled out. */
-export const inputsOf = (live: Adjustments, model: ModelConfig) => `${JSON.stringify(live)}|${JSON.stringify(model)}`
+export const inputsOf = (model: ModelConfig) => JSON.stringify(model)
 
 const hex = (buf: ArrayBuffer) => Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, '0')).join('')
 

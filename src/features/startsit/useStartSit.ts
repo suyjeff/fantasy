@@ -47,6 +47,7 @@ import type { Reason } from '@/shared/ds'
 import { useAsgmMaybe } from '@/features/assistant/AsgmProvider'
 import { useAvailability } from '@/shared/hooks/useAvailability'
 import { useFantasy } from '@/shared/store/fantasy'
+import { readFactor, withReads } from '@/yours/reads'
 import { useSlate } from '@/shared/hooks/useSlate'
 import { pct } from '@/shared/lib/format'
 import { readJson, writeStored } from '@/shared/lib/storage'
@@ -66,9 +67,12 @@ type GameState = 'pre' | 'live' | 'final'
 export type PlayerRead = {
   id: string
   player: TrimmedPlayer
-  /** Sleeper's projection for the week, and the model's expectation. */
+  /** Sleeper's projection for the week, the model's expectation, and that with your own read counted: the call's figure. */
   proj: number
+  model: number
   exp: number
+  /** Your own read on him this week (0.75 for −25%); 1 with none. */
+  read: number
   outlook: Outlook
   facts: Facts
   sum: Summary
@@ -121,6 +125,10 @@ export type Read = {
   outranked: { key: string; pushes: string; pts: number }[]
   /** Each player's name for labels and prose: his last name, with an initial when two in the comparison share it. */
   short: Record<string, string>
+  /** Your own reads the call counts: on the players compared, or on others in your lineup's week. */
+  reads: { id: string; pct: number }[]
+  /** Those on your own roster: counted in the lineup's total and your odds, whoever is compared. */
+  lineupReads: { id: string; pct: number }[]
   /** Players the lineup would not start with their option (no slot for him this week, or better players at it). */
   benched: string[]
   /** What the call weighs: your lineup's week with each option, or the players alone (no roster of yours, or none
@@ -132,7 +140,7 @@ export type Read = {
 
 /** The league's numbers the reading needs. */
 const useEnv = () => {
-  const { data, analysis, core, models } = useFantasy('data', 'analysis', 'core', 'models')
+  const { data, analysis, core, models, adjust } = useFantasy('data', 'analysis', 'core', 'models', 'adjust')
   const asgm = useAsgmMaybe()
   const own = useMemo(() => buildAsgmLeague({ data, analysis: core, models }, analysis.myRosterId), [data, core, models, analysis.myRosterId])
   // The assistant's copy shares its memo (matchups, totals) when it is the same league.
@@ -156,28 +164,35 @@ const useEnv = () => {
     const lineup0 = bestLineup(analysis.slots, roster, players, (id) => proj[id] ?? 0)
     const raw = lineup0.assignments.filter((a): a is NonNullable<typeof a> => !!a && a.pts > 0).map((a) => gameSd(players[a.id]?.pos, a.pts))
     const k = spreadScale(raw, sigma)
-    const outlooks = new Map<string, Outlook>()
-    const outlookOf = (id: string): Outlook => {
-      const hit = outlooks.get(id)
-      if (hit) return hit
-      const p = players[id]
-      const g = gameOf(lg, p?.team, week)
-      const state = p?.team && onSlate ? (slate.teamState[p.team] ?? null) : null
-      let o: Outlook
-      if (!p) o = { id, pos: 'WR', team: null, opp: null, mean: 0, play: 0, sd: 0 }
-      else if (state === 'final') o = { id, pos: p.pos, team: p.team, opp: g.opp, ...finalGame(data.weekPoints[week]?.[id] ?? slate.byId[id]?.actual) }
-      else {
-        const play = playChance(lg, id, week)
-        const exp = expWeek?.[id]
-        const mean = play > 0 ? (exp != null ? exp : (proj[id] ?? 0) * play) : 0
-        const m = ifPlays({ mean, play })
-        o = { id, pos: p.pos, team: p.team, opp: g.opp, mean, play, sd: gameSd(p.pos, m) }
+    // The model's week for each player, and the same with your own reads counted (src/yours/reads): the call is yours, so
+    // it takes yours; the opponent's side is read off the model's odds, so it is set with the model's.
+    const outlooksWith = (factor: (id: string) => number) => {
+      const outlooks = new Map<string, Outlook>()
+      return (id: string): Outlook => {
+        const hit = outlooks.get(id)
+        if (hit) return hit
+        const p = players[id]
+        const g = gameOf(lg, p?.team, week)
+        const state = p?.team && onSlate ? (slate.teamState[p.team] ?? null) : null
+        let o: Outlook
+        if (!p) o = { id, pos: 'WR', team: null, opp: null, mean: 0, play: 0, sd: 0 }
+        else if (state === 'final') o = { id, pos: p.pos, team: p.team, opp: g.opp, ...finalGame(data.weekPoints[week]?.[id] ?? slate.byId[id]?.actual) }
+        else {
+          const play = playChance(lg, id, week)
+          const exp = expWeek?.[id]
+          const mean = play > 0 ? (exp != null ? exp : (proj[id] ?? 0) * play) * factor(id) : 0
+          const m = ifPlays({ mean, play })
+          o = { id, pos: p.pos, team: p.team, opp: g.opp, mean, play, sd: gameSd(p.pos, m) }
+        }
+        outlooks.set(id, o)
+        return o
       }
-      outlooks.set(id, o)
-      return o
     }
-    const moments = (id: string) => {
-      const o = outlookOf(id)
+    const readOf = (id: string) => readFactor(adjust.all, id, week)
+    const outlookOf = outlooksWith(readOf)
+    const modelOf = outlooksWith(() => 1)
+    const momentsWith = (of: (id: string) => Outlook) => (id: string) => {
+      const o = of(id)
       return momentsOf({ ...o, sd: o.sd * k })
     }
 
@@ -188,9 +203,10 @@ const useEnv = () => {
     const ahead = oppId != null && !match ? sideOf(analysis.slots, analysis.teamById[oppId]?.players ?? [], players, expWeek ?? proj, sigma) : null
     const oppSide: Side | null = match ? (match.a.rosterId === me ? match.b : match.a) : ahead
     const pShown = match ? (match.a.rosterId === me ? match.pA : not(match.pA)) : null
-    const lineupInput = { slots: analysis.slots, roster, players, moments }
+    const lineupInput = { slots: analysis.slots, roster, players, moments: momentsWith(outlookOf) }
     const now = roster.length ? seatsFor(lineupInput, [], [[]])[0] : null
-    const opp = oppSide && now ? calibrate(now.total, now.variance, { mu: oppSide.mu, sd: oppSide.sd }, pShown) : null
+    const modelNow = roster.some((id) => readOf(id) !== 1) ? seatsFor({ ...lineupInput, moments: momentsWith(modelOf) }, [], [[]])[0] : now
+    const opp = oppSide && modelNow ? calibrate(modelNow.total, modelNow.variance, { mu: oppSide.mu, sd: oppSide.sd }, pShown) : null
 
     return {
       data,
@@ -204,13 +220,15 @@ const useEnv = () => {
       slate,
       status,
       outlookOf,
+      modelOf,
+      readOf,
       lineupInput,
       now,
       opp,
       opponent: oppSide ? oppId : null,
       pNow: opp && now ? winOdds(now.total, now.variance, opp) : null,
     }
-  }, [data, analysis, models, lg, week, onSlate, me, roster, proj, totals, slate, status])
+  }, [data, analysis, models, adjust.all, lg, week, onSlate, me, roster, proj, totals, slate, status])
 }
 
 type Env = ReturnType<typeof useEnv>
@@ -261,7 +279,9 @@ const playerRead = (env: Env, id: string): PlayerRead | null => {
     id,
     player: p,
     proj: env.proj[id] ?? 0,
+    model: env.modelOf(id).mean,
     exp: outlook.mean,
+    read: state === 'final' || !outlook.mean ? 1 : env.readOf(id),
     outlook,
     facts,
     sum: summarize(new Float64Array(0), lines),
@@ -381,6 +401,8 @@ export const useStartSitRead = (mode: Mode, ids: string[], sets: string[][]): Re
       const flexOk = (f: Facts) => analysis.slots.some((s) => s.eligible.length > 1 && players[f.id] && s.eligible.some((e) => players[f.id].player.fpos.includes(e)))
       if (fa && fb) tip = lateTip(fa, fb, flexOk)
     }
+    const readsOn = (ids: string[]) =>
+      ids.filter((id) => env.readOf(id) !== 1 && env.outlookOf(id).play > 0 && env.outlookOf(id).sd > 0).map((id) => ({ id, pct: env.readOf(id) - 1 }))
     return {
       week: env.week,
       opponent: env.opponent,
@@ -398,6 +420,8 @@ export const useStartSitRead = (mode: Mode, ids: string[], sets: string[][]): Re
       benched,
       outranked,
       short,
+      reads: readsOn([...new Set([...all, ...(onLineup ? env.roster : [])])]),
+      lineupReads: readsOn(env.roster),
       basis: onLineup ? 'lineup' : 'players',
       outside,
     }
@@ -459,15 +483,15 @@ const save = (league: string, s: Saved) => void writeStored(KEY(league), JSON.st
  * opens on your roster's closest call, so the page shows a comparison from the start.
  */
 export const useStartSitPicks = () => {
-  const { data, analysis } = useFantasy('data', 'analysis')
+  const { data, analysis, adjust } = useFantasy('data', 'analysis', 'adjust')
   const league = data.league.league_id
   const me = analysis.myRosterId
   const seeds = useMemo(() => {
     const roster = me != null ? (analysis.teamById[me]?.players ?? []) : []
-    const h = data.horizon[0]?.pts ?? {}
+    const h = withReads(data.horizon.slice(0, 1), adjust.all)[0]?.pts ?? {}
     const env = { slots: analysis.slots, roster, players: data.players, pts: (id: string) => h[id] ?? 0 }
     return { call: closestCall(env), combo: closestCombo(env) }
-  }, [data.horizon, data.players, analysis.slots, analysis.teamById, me])
+  }, [data.horizon, data.players, adjust.all, analysis.slots, analysis.teamById, me])
   // Read at once, in the first render: the page only draws once the league is in, in the browser, so the saved
   // comparison is the first thing shown, never the closest call swapped for it a frame later.
   const initial = (): Saved => {
