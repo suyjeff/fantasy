@@ -523,7 +523,8 @@ export const loadLeagueData = async (
     }
     if (!leagues?.length) throw new Error(`No NFL leagues found for ${me.display_name ?? opts.username} in ${season}`)
 
-    const chosen = leagues.find((l) => l.league_id === opts.leagueId) ?? leagues[0]
+    // The league picked, or its new season's: renewing gives a league a new id, and links it to the last one.
+    const chosen = leagues.find((l) => l.league_id === guess) ?? (guess ? leagues.find((l) => l.previous_league_id === guess) : undefined) ?? leagues[0]
     const started = guessed && chosen.league_id === guess ? await guessed : null
     const hit = !!started
     const core = hit ? early.core! : leagueCore(chosen.league_id, scope)
