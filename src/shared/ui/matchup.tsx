@@ -1,4 +1,5 @@
 import React, { useMemo } from 'react'
+import { slotName } from '@/engine/lineup'
 import type { Slate, SlateGame, SlateMatchup, SlatePlayer, SlateSide } from '@/engine/slate'
 import { benchIds } from '@/engine/roster'
 import { useFantasy } from '@/shared/store/fantasy'
@@ -101,7 +102,7 @@ export const useMatchups = () => {
         const ib = lb[i] && lb[i] !== '0' ? lb[i] : null
         const sa = ia ? scoreOf(slate.byId[ia], proj[ia] ?? 0) : null
         const sb = ib ? scoreOf(slate.byId[ib], proj[ib] ?? 0) : null
-        return { slot: slot.name.replace('SUPER_FLEX', 'SF'), a: ia, b: ib, sa, sb, edge: (sa?.expect ?? 0) - (sb?.expect ?? 0) }
+        return { slot: slotName(slot.name), a: ia, b: ib, sa, sb, edge: (sa?.expect ?? 0) - (sb?.expect ?? 0) }
       })
       const deciders = [...a.starters, ...b.starters]
         .map((id) => slate.byId[id])

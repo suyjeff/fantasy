@@ -39,7 +39,7 @@ const MIN_BIDS = 6
 /** The most a trade's FAAB can be worth, in pts/wk to the side receiving it. */
 export const FAAB_TRADE_CAP = 1.5
 /** A FAAB dollar in a trade is optionality, not a player: it counts at this share of what it buys on waivers. */
-const FAAB_TRADE_SHARE = 0.6
+export const FAAB_TRADE_SHARE = 0.6
 
 /** The league's FAAB picture, or null when the league does not use FAAB. */
 export const faabState = (data: LeagueData, analysis: Analysis): Faab | null => {

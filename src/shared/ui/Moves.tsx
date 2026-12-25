@@ -1,4 +1,5 @@
 import { useMemo, useRef } from 'react'
+import { slotName } from '@/engine/lineup'
 import { findMoves, type Move } from '@/engine/moves'
 import { useFantasy } from '@/shared/store/fantasy'
 import { providerName } from '@/data/useLeagueData'
@@ -131,7 +132,7 @@ const Sentence = ({ m }: { m: Move }) => {
               , drop <Who id={m.outId} />
             </>
           )}
-          {m.slot && <span className="text-ff-muted">: starts at {m.slot.replace('SUPER_FLEX', 'SF')}</span>}
+          {m.slot && <span className="text-ff-muted">: starts at {slotName(m.slot)}</span>}
         </>
       )
     case 'role':

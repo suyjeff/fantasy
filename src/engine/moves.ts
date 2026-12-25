@@ -1,5 +1,5 @@
 import type { Analysis } from './analysis'
-import { optimalLineup, type LineupPlayer, type Slot } from './lineup'
+import { optimalLineup, slotName, type LineupPlayer, type Slot } from './lineup'
 import { waiverTargets } from './search'
 import { pairSwaps } from './swaps'
 import type { PlayerMap } from '@/data/types'
@@ -44,7 +44,6 @@ export type Move = {
 const lp = (data: LeagueData, ids: string[], pts: Record<string, number>): LineupPlayer[] =>
   ids.filter((id) => data.players[id]).map((id) => ({ id, fpos: data.players[id].fpos, pts: pts[id] ?? 0 }))
 
-const slotLabel = (s: Slot) => s.name.replace('SUPER_FLEX', 'SF')
 
 // Free agents by position, best first, for one week's points and one set of rosters. One sort per week's numbers
 // and rosters, shared by every slot (and every component) that asks.
@@ -115,7 +114,7 @@ export const findMoves = (data: LeagueData, analysis: Analysis, rosterId: number
     const inPts = proj[s.in] ?? 0
     const outPts = s.out ? (proj[s.out] ?? 0) : 0
     if (inPts - outPts < 0.3) continue
-    moves.push({ kind: 'start', key: `start:${s.in}`, week, gain: inPts - outPts, urgency: 2, inId: s.in, outId: s.out, slot: slotLabel(slots[s.slot]), inPts, outPts })
+    moves.push({ kind: 'start', key: `start:${s.in}`, week, gain: inPts - outPts, urgency: 2, inId: s.in, outId: s.out, slot: slotName(slots[s.slot].name), inPts, outPts })
     used.add(s.in)
   }
 
@@ -129,7 +128,7 @@ export const findMoves = (data: LeagueData, analysis: Analysis, rosterId: number
     used.add(fa)
     added.push(fa)
     const who = p?.id ?? set[i] ?? null
-    moves.push({ kind: 'fill', key: `fill:${i}`, week, gain: weekPts[fa] ?? 0, urgency: 2, inId: fa, outId: who, slot: slotLabel(slots[i]), inPts: weekPts[fa] ?? 0, outPts: 0 })
+    moves.push({ kind: 'fill', key: `fill:${i}`, week, gain: weekPts[fa] ?? 0, urgency: 2, inId: fa, outId: who, slot: slotName(slots[i].name), inPts: weekPts[fa] ?? 0, outPts: 0 })
   })
 
   // ---- Starters who may sit: who covers if they do ----
@@ -164,7 +163,7 @@ export const findMoves = (data: LeagueData, analysis: Analysis, rosterId: number
       backup: bench ?? null,
       play: note.play,
       status: note.status,
-      slot: slotLabel(slots[i]),
+      slot: slotName(slots[i].name),
       inPts: pickup ? faPts : benchPts,
       outPts: p.pts,
       benchPts,
@@ -183,7 +182,7 @@ export const findMoves = (data: LeagueData, analysis: Analysis, rosterId: number
       const fa = bestFreeAgent(data.players, analysis.rosteredBy, slots[i].eligible, h1.pts, used)
       if (!fa) return
       used.add(fa)
-      moves.push({ kind: 'bye', key: `bye:${i}`, week: week + 1, gain: h1.pts[fa] ?? 0, urgency: 1, inId: fa, outId: regular, slot: slotLabel(slots[i]), inPts: h1.pts[fa] ?? 0 })
+      moves.push({ kind: 'bye', key: `bye:${i}`, week: week + 1, gain: h1.pts[fa] ?? 0, urgency: 1, inId: fa, outId: regular, slot: slotName(slots[i].name), inPts: h1.pts[fa] ?? 0 })
     })
   }
 

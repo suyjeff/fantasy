@@ -5,7 +5,7 @@ import { acceptRead, ODDS_MIN, oddsLabel, oddsPhrase } from '@/engine/behavior'
 import { dealFromIdea, readDeal, rostersOf, type Deal } from '@/engine/deal'
 import { suggestBid } from '@/engine/faab'
 import { leverageOf, leverageRun, lockKey, phi, phiInv, type SimTeam } from '@/engine/forecast'
-import { optimalLineup, type LineupPlayer } from '@/engine/lineup'
+import { optimalLineup, slotName, type LineupPlayer } from '@/engine/lineup'
 import { oneGame, playerCV, shownCalls, sideOf, winGain, type OneGame } from '@/engine/oneGame'
 import { myPlayoffs, tradeWindow } from '@/engine/playoffMode'
 import { formText } from '@/engine/momentum'
@@ -111,7 +111,6 @@ const HURT = /^(IR|Out|PUP|Sus|Doubtful|Questionable)/i
 const posOf = (lg: AsgmLeague, id: string) => lg.data.players[id]?.pos ?? '?'
 export const lp = (lg: AsgmLeague, ids: string[], pts: (id: string) => number): LineupPlayer[] =>
   ids.filter((id) => lg.data.players[id]).map((id) => ({ id, fpos: lg.data.players[id].fpos?.length ? lg.data.players[id].fpos : [lg.data.players[id].pos], pts: pts(id) }))
-const slotName = (s: string) => s.replace('SUPER_FLEX', 'SF')
 const weeksText = (ws: number[]) => (ws.length ? (ws.length > 2 && ws[ws.length - 1] - ws[0] === ws.length - 1 ? `${ws[0]}–${ws[ws.length - 1]}` : ws.join(', ')) : 'none')
 const MY = (lg: AsgmLeague) => (lg.myRosterId != null ? lg.myRosterId : fail('this league has no team of yours loaded; name a team'))
 const noHorizon = (lg: AsgmLeague) => (!lg.data.horizon.length ? fail('the app has no projections for the weeks ahead right now (season over or the feed is down)') : null)

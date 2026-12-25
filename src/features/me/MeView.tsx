@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import type { Analysis } from '@/engine/analysis'
-import { optimalLineup, type LineupPlayer } from '@/engine/lineup'
+import { optimalLineup, slotName, type LineupPlayer } from '@/engine/lineup'
 import { availabilityDrag } from '@/engine/scout'
 import { providerName, type LeagueData } from '@/data/useLeagueData'
 import { ContextNotes, contextReasons } from '@/shared/ui/ContextNotes'
@@ -239,7 +239,7 @@ const MeView = ({
       const shift = shiftAt.get(i) ?? null
       const sit = sitAt.has(i)
       const odds = id ? (one?.calls.find((c) => c.sit === id) ?? null) : null
-      return { i, slot: slot.name.replace('SUPER_FLEX', 'SF'), eligible: slot.eligible, id, swap, shift, sit, odds, flag: !!(swap || shift || sit || odds), strength: slotStrength[i] }
+      return { i, slot: slotName(slot.name), eligible: slot.eligible, id, swap, shift, sit, odds, flag: !!(swap || shift || sit || odds), strength: slotStrength[i] }
     })
   }, [me, slots, lineupCheck, slotStrength, one])
 

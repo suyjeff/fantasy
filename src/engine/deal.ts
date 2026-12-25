@@ -9,7 +9,7 @@
 // range, from half to one and a half times the middle estimate, and the totals carry it through.
 
 import type { Analysis } from './analysis'
-import { faabTradeValue, FAAB_TRADE_CAP, type Faab } from './faab'
+import { faabTradeValue, FAAB_TRADE_CAP, FAAB_TRADE_SHARE, type Faab } from './faab'
 import { tradeValue } from './currency'
 import { makeHorizonEval, sideRead, type Horizon, type SideRead, type TradeTeam, type WaiverFloor } from './trades'
 import type { Slot } from './lineup'
@@ -78,7 +78,7 @@ export const readDeal = (deal: Deal, input: DealInput): DealRead => {
     // Each transfer moves on its own, so what a team sends must be in its budget, whatever it also receives.
     const sent = deal.faab.reduce((a, x) => a + (x.from === rid ? x.dollars : 0), 0)
     if (faab && sent > (faab.remaining[rid] ?? 0)) problems.push(`only $${faab.remaining[rid] ?? 0} of FAAB left`)
-    const care = faab ? faabCare(faab, rid) / 0.6 : 0
+    const care = faab ? faabCare(faab, rid) / FAAB_TRADE_SHARE : 0
     const mid = faab && dollars ? Math.sign(dollars) * Math.min(FAAB_TRADE_CAP, faabTradeValue(faab, Math.abs(dollars)) * care) : 0
     const faabValue = { low: mid * (mid >= 0 ? 0.5 : 1.5), mid, high: mid * (mid >= 0 ? 1.5 : 0.5) }
     return {

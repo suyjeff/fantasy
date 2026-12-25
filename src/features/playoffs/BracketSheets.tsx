@@ -3,7 +3,7 @@
 
 import React, { useMemo, useState } from 'react'
 import { bowlName, isUpset, type BGame, type Bracket } from '@/engine/bracket'
-import { optimalLineup } from '@/engine/lineup'
+import { optimalLineup, slotName } from '@/engine/lineup'
 import { useFantasy } from '@/shared/store/fantasy'
 import PlayerName from '@/shared/ui/PlayerName'
 import {
@@ -97,7 +97,7 @@ const Lineups = ({ g, week }: { g: BGame; week: number }) => {
           return (
             <tr key={i}>
               <td className="overflow-hidden border-b border-ff-line/60 py-1.5 pe-2">{cell(a, false, b?.pts)}</td>
-              <td className="border-b border-ff-line/60 px-1 text-center font-mono text-9.5 uppercase text-ff-muted">{slot.name.replace('SUPER_FLEX', 'SF').replace('REC_FLEX', 'RF')}</td>
+              <td className="border-b border-ff-line/60 px-1 text-center font-mono text-9.5 uppercase text-ff-muted">{slotName(slot.name).replace('REC_FLEX', 'RF')}</td>
               <td className="overflow-hidden border-b border-ff-line/60 py-1.5 ps-2">{cell(b, true, a?.pts)}</td>
             </tr>
           )

@@ -3,7 +3,7 @@ import PlayoffOddsLink from '@/shared/ui/PlayoffOddsLink'
 import React, { useMemo, useState } from 'react'
 import { seedOrder } from '@/engine/forecast'
 import { pastProjection } from '@/engine/analysis'
-import { deadStarters } from '@/engine/lineup'
+import { deadStarters, slotName } from '@/engine/lineup'
 import type { SlateSide } from '@/engine/slate'
 import { isWaiverFill, makeLineupEval, type TradeIdea } from '@/engine/trades'
 import { waiverTargets } from '@/engine/search'
@@ -370,7 +370,7 @@ const useWeekLineup = (rosterId: number | null, week: number | null) => {
     const res = ev.assign(analysis.teamById[rosterId].players)
     return analysis.slots.map((slot, i) => {
       const p = res.assignments[i]
-      return { slot: slot.name.replace('SUPER_FLEX', 'SF'), eligible: slot.eligible, id: p && !isWaiverFill(p.id) ? p.id : null, pts: p ? p.pts : 0 }
+      return { slot: slotName(slot.name), eligible: slot.eligible, id: p && !isWaiverFill(p.id) ? p.id : null, pts: p ? p.pts : 0 }
     })
   }, [rosterId, week, data, analysis])
 }

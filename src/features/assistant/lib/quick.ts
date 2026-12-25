@@ -1,7 +1,7 @@
 // Plain lookups answered straight from the league, with no model: who has a player, a team's record, who a team plays,
 // a player's projection, another team's lineup or roster. Instant, free, and nothing to hallucinate. Anything with a
 // judgment in it ("should", "better", "worth", a trade, a bid) is left to the model: a template never makes a call.
-import { optimalLineup } from '@/engine/lineup'
+import { optimalLineup, slotName } from '@/engine/lineup'
 import { nameOf, teamName, type AsgmLeague } from './league'
 import { namesShared } from './find'
 import { readQuestion } from './pack'
@@ -120,7 +120,6 @@ const projection = (lg: AsgmLeague, id: string, week: number): Quick | null => {
   return { kind: 'projection', label: `Reading ${possessive(name)} week ${week} projection`, text: lines.join(' '), cards: [{ kind: 'players', title: `Week ${week}`, rows: [{ id, value: `${r1(p)} proj`, note: m || undefined }] }], actions: [{ kind: 'openPlayer', id, label: `Open ${name}` }] }
 }
 
-const slotLabel = (s: string) => s.replace('SUPER_FLEX', 'SF')
 
 const lineup = (lg: AsgmLeague, rid: number, week: number, pos: string | null): Quick | null => {
   if (!hasWeekData(lg, week)) return null
@@ -147,7 +146,7 @@ const lineup = (lg: AsgmLeague, rid: number, week: number, pos: string | null): 
     const extra = better.length ? ` Their best lineup would start ${better.map(line).join(', ')} instead.` : ''
     return { kind: 'lineup', label: `Reading ${possessive(name)} week ${week} lineup`, text: `${lead}${extra}`, cards: [{ kind: 'players', title: `${name} ${pos}`, rows: ids.map((id) => ({ id, value: `${r1(pts(id))} proj` })) }], actions: [{ kind: 'openTeam', rosterId: rid, label: `Open ${name}` }] }
   }
-  const rows = set.map((id, i) => `${slotLabel(slots[i]?.name ?? '?')} ${id ? line(id) : 'EMPTY'}`)
+  const rows = set.map((id, i) => `${slotName(slots[i]?.name ?? '?')} ${id ? line(id) : 'EMPTY'}`)
   const gap = best.total - setTotal
   const text = `${possessive(name)} week ${week} lineup as set, ${r1(setTotal)} projected:\n${rows.join('\n')}${gap >= 0.5 ? `\nTheir best lineup would project ${r1(best.total)} (+${r1(gap)}).` : ''}`
   return { kind: 'lineup', label: `Reading ${possessive(name)} week ${week} lineup`, text, cards: [{ kind: 'players', title: `${name} week ${week}`, rows: set.filter((x): x is string => !!x).slice(0, 10).map((id) => ({ id, value: `${r1(pts(id))} proj` })) }], actions: [{ kind: 'openTeam', rosterId: rid, label: `Open ${name}` }] }

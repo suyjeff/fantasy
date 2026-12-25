@@ -1,4 +1,5 @@
 import React, { useId, useMemo, useState, type ReactNode } from 'react'
+import { slotName } from '@/engine/lineup'
 import type { AsgmCard } from './lib'
 import { COMPACT_ROWS, oddsWindow } from './lib/cards'
 import type { Deal } from '@/engine/deal'
@@ -127,7 +128,7 @@ const LineupCard = ({ card, n, fresh }: { card: Extract<AsgmCard, { kind: 'lineu
       <ol id={o.controls} className={ROWS}>
         {changes.map((c) => (
           <li key={`${c.out}-${c.in}`} className="grid grid-cols-[30px_minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 px-2.5 py-1.5">
-            <span className="row-span-2 self-start pt-[3px] font-mono text-10 font-semibold text-ff-text2">{c.slot.replace('SUPER_FLEX', 'SF')}</span>
+            <span className="row-span-2 self-start pt-[3px] font-mono text-10 font-semibold text-ff-text2">{slotName(c.slot)}</span>
             <span className="flex min-w-0 items-center gap-2">
               <Badge tone="pos" className="w-9 shrink-0 justify-center">
                 START

@@ -19,6 +19,9 @@ export const slotEligibility = (slot: string): string[] | null => {
   return [slot]
 }
 
+/** A slot as the app writes it: SF for a superflex. */
+export const slotName = (slot: string) => slot.replace('SUPER_FLEX', 'SF')
+
 export type Slot = { name: string; eligible: string[] }
 
 export const startingSlots = (rosterPositions: string[]): Slot[] =>

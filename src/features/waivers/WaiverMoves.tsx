@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react'
 import { objectOf } from '@/shared/lib/pronoun'
+import { slotName } from '@/engine/lineup'
 import type { Analysis } from '@/engine/analysis'
 import { suggestBid, type BidAdvice } from '@/engine/faab'
 import { lastName } from '@/shared/lib/names'
@@ -318,7 +319,7 @@ const WaiverMoves = ({
           <ol className="divide-y divide-ff-line">
             {plan.upgrades.map((u, i) => {
               const bid = bidFor(u.id, u.gain, u.pos)
-              const slot = u.slot?.replace('SUPER_FLEX', 'SF')
+              const slot = u.slot && slotName(u.slot)
               return (
                 <MoveCard
                   key={u.id}
