@@ -255,9 +255,6 @@ export const fantasyPlayoffRounds = (league: SleeperLeague): number[][] => {
   return playoffRoundWeeks(start, teams, Number(league.settings?.playoff_round_type ?? 0), MAX_WEEK)
 }
 
-/** The league's playoff weeks, every round's in order. */
-export const fantasyPlayoffWeeks = (league: SleeperLeague): number[] => fantasyPlayoffRounds(league).flat()
-
 /** Games played this season, against the games each team has actually played. */
 const currentSeasonGames = (weeks: { week: number; stats: WeekStats }[], schedule: Schedule | null) => {
   if (!weeks.length || !schedule) return null

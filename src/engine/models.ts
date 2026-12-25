@@ -61,7 +61,7 @@ export type HistoryModels = Pick<Models, 'elo' | 'eloPrior' | 'lastSeasonGames' 
 }
 
 /** Everything the rating model reads, for a given horizon. */
-const forecastInputFor = (data: LeagueData, analysis: Analysis, elo: Record<number, number>): ForecastInput => {
+const forecastInputFor = (data: LeagueData, analysis: Analysis): ForecastInput => {
   const record: ForecastInput['record'] = {}
   for (const s of analysis.seasons) record[s.rosterId] = { wins: s.wins, losses: s.losses, ties: s.ties, pf: s.pf }
   return {
@@ -78,7 +78,6 @@ const forecastInputFor = (data: LeagueData, analysis: Analysis, elo: Record<numb
     playoffWeeks: data.playoffWeeks,
     playoffRounds: data.playoffRounds,
     playoffTeams: Number(data.league.settings?.playoff_teams ?? 6),
-    elo,
     sigmaFallback: analysis.sigma * 0.9,
     weeksLeft: data.futureWeeks.length,
     divisions: divisionsOf(data.rosters, data.league.settings?.divisions as number | undefined),
@@ -87,9 +86,8 @@ const forecastInputFor = (data: LeagueData, analysis: Analysis, elo: Record<numb
 }
 
 /**
- * Elo and league behaviour. Neither reads the
- * weeks ahead, so the page builds them from the league as loaded and keeps
- * them when you nudge a player's projection.
+ * Elo and league behaviour. Neither reads the weeks ahead, so they are built from the league as loaded and kept when
+ * you nudge a player's projection.
  */
 export const buildHistory = (data: LeagueData, analysis: Analysis): HistoryModels => {
   const ids = analysis.teams.map((t) => t.rosterId)
@@ -105,8 +103,7 @@ export const buildHistory = (data: LeagueData, analysis: Analysis): HistoryModel
     eloPrior = preseasonElo(runElo(prevGames, ids, {}, marginSd).final)
   }
   // Each team's projected lineup in the weeks played: Elo judges every result against it.
-  const pastInput0 = { ...forecastInputFor(data, analysis, eloPrior), horizon: [] }
-  const past = pastByWeek(pastInput0)
+  const past = pastByWeek(forecastInputFor(data, analysis))
   const elo = runElo(gamesFrom(analysis.teamWeeks, data.regularWeeks), ids, eloPrior, marginSd, past)
 
   const behavior = leagueBehavior({
@@ -130,7 +127,7 @@ export const buildModels = (data: LeagueData, analysis: Analysis, history: Histo
   const lineups = ids.map((r) => analysis.needs[r]?.lineup ?? 0).filter((x) => x > 0)
   const avgLineup = mean(lineups)
   const eloRated = Object.fromEntries(ids.map((r) => [r, (history.elo.final[r] ?? ELO.base) + lineupEdge(analysis.needs[r]?.lineup, avgLineup, analysis.sigma)])) as Record<number, number>
-  const forecastInput = forecastInputFor(data, analysis, eloRated)
+  const forecastInput = forecastInputFor(data, analysis)
   const forecast = data.horizon.length && data.horizonSource === 'projections' ? buildForecast(forecastInput, SIM.sims, past) : null
   const ratings = forecast?.ratings ?? teamRatings({ ...forecastInput, horizon: [] }, past).ratings
   const expectedPast: Models['expectedPast'] = {}

@@ -443,7 +443,7 @@ export const ForecastTab = () => {
             { key: 'e', label: 'Lineup gap', align: 'right', title: 'How far this manager’s starters usually fall short of the best lineup, pts/wk', sort: (r) => r.lineupGap, render: (r) => fmtSigned(r.lineupGap) },
             { key: 'eq', label: '=', align: 'center', render: () => <span className="text-ff-muted">=</span> },
             { key: 'r', label: 'Rating', align: 'right', sort: (r) => r.rating, render: (r) => <span className="text-ff-text">{fmt(r.rating)}</span> },
-            { key: 'elo', label: 'Elo', align: 'right', sort: (r) => r.elo, render: (r) => r.elo },
+            { key: 'elo', label: 'Elo', align: 'right', sort: (r) => models.eloRated[r.rosterId], render: (r) => Math.round(models.eloRated[r.rosterId]) },
             { key: 'w', label: 'Proj W', align: 'right', sort: (r) => f.sim[r.rosterId].wins, render: (r) => fmt(f.sim[r.rosterId].wins) },
             { key: 'po', label: 'PO', align: 'right', sort: (r) => f.sim[r.rosterId].playoffs, render: (r) => simOdds(f.sim[r.rosterId], 'playoffs') },
             { key: 'ti', label: 'Title', align: 'right', sort: (r) => f.sim[r.rosterId].title, render: (r) => simOdds(f.sim[r.rosterId], 'title') },

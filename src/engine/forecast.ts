@@ -188,7 +188,6 @@ export type TeamRating = {
   lineupGap: number
   /** What the model expects per week: projected + lineupGap. */
   rating: number
-  elo: number
   /** Expected weekly points, keyed by week, for the weeks ahead. */
   byWeek: Record<number, number>
 }
@@ -210,7 +209,6 @@ export type ForecastInput = {
   /** The weeks each playoff round is scored over (see playoffRoundWeeks); one week a round when absent. */
   playoffRounds?: number[][]
   playoffTeams: number
-  elo: Record<number, number>
   /** Fallback weekly noise when there is nothing to measure it from. */
   sigmaFallback: number
   /** Regular-season weeks left on the calendar (the schedule above can be missing one that failed to load). */
@@ -304,7 +302,6 @@ export const teamRatings = (input: ForecastInput, past = pastByWeek(input)) => {
       projected: round2(projected),
       lineupGap: gap,
       rating: round2(projected + gap),
-      elo: Math.round(input.elo[t.rosterId] ?? ELO.base),
       byWeek,
     }
   })
@@ -885,19 +882,11 @@ export type Stake = { playoffs: number; bye?: number; title: number; clinch?: Si
 export type Stakes = { win: Stake; loss: Stake }
 
 /**
- * What this week's result is worth: each team's odds if it wins this week's game and if it loses. Both are the
- * forecast's own seasons with that one result locked (same model, inputs, seasons and draws), so they differ from the
- * forecast only in the seasons where the game went the other way, and in every one of those a win can only help: the
- * playoff and bye odds with a loss, as they are, and with a win always come in that order. The week's other games
- * stay simulated. A week in play counts no result until it is settled, so the stakes are the week's from kickoff.
+ * The two runs behind each of this week's games' stakes: the forecast's own seasons with that one result locked each
+ * way (same inputs and draws), so the playoff and bye odds with a loss, as they are, and with a win always come in
+ * that order. The week's other games stay simulated. A week in play counts no result until it is settled, so the
+ * stakes are the week's from kickoff.
  */
-export const weekStakes = (_input: ForecastInput, base: Forecast): Record<number, Stakes> => {
-  const out: Record<number, Stakes> = {}
-  for (const r of stakesRuns(base)) Object.assign(out, stakesOf(r.game, simulateSeason(r.aWins), simulateSeason(r.bWins)))
-  return out
-}
-
-/** The two runs behind each of this week's games' stakes, for a caller that runs them itself (src/engine/simRunner). */
 export const stakesRuns = (base: Forecast) =>
   base.nextWeek.map((game) => {
     const k = lockKey(game)
@@ -910,21 +899,20 @@ export const stakesOf = (g: { a: number; b: number }, aWon: Record<number, SimTe
   return { [g.a]: { win: pick(aWon[g.a]), loss: pick(bWon[g.a]) }, [g.b]: { win: pick(bWon[g.b]), loss: pick(aWon[g.b]) } }
 }
 
-/**
- * What a trade does to both teams' seasons: the forecast's own seasons played again with the two rosters swapped,
- * on the same draws, so the difference from the current odds is the trade and not the dice.
- */
+/** The lineup evaluator is the same for every trade: built once per forecast. */
 const evalCache = new WeakMap<Forecast, ReturnType<typeof makeHorizonEval>>()
 
 export type TradeSides = { me: number; partner: number; myRoster: string[]; theirRoster: string[] }
 export type Leverage = { me: { playoffs: number; title: number; wins: number }; partner: { playoffs: number; title: number; wins: number }; after: { me: SimTeam; partner: SimTeam } }
 
-/** The run behind tradeLeverage: the forecast's simulation with both teams rated on their rosters after the trade. */
+/**
+ * A trade's run: the forecast's own seasons with both teams rated on their rosters after it, on the same draws, so
+ * the difference from the current odds is the trade and not the dice.
+ */
 export const leverageRun = (input: ForecastInput, base: Forecast, trade: TradeSides): SimInput | null => {
   if (!input.horizon.length) return null
   const after: Record<number, Record<number, number>> = {}
   const afterRating: Record<number, number> = {}
-  // The lineup evaluator is the same for every trade; build it once per forecast.
   let evalH = evalCache.get(base)
   if (!evalH) evalCache.set(base, (evalH = makeHorizonEval(input.slots, input.players, input.horizon, input.floor)))
   for (const [rid, roster] of [
@@ -953,15 +941,10 @@ export const leverageOf = (base: Forecast, trade: TradeSides, post: Record<numbe
   return { me: delta(trade.me), partner: delta(trade.partner), after: { me: post[trade.me], partner: post[trade.partner] } }
 }
 
-export const tradeLeverage = (input: ForecastInput, base: Forecast, trade: TradeSides): Leverage | null => {
-  const run = leverageRun(input, base, trade)
-  return run ? leverageOf(base, trade, simulateSeason(run)) : null
-}
-
 /** Seasons per step of leverageSteps. */
 const LEVERAGE_STEP = 250
 
-/** tradeLeverage a few seasons at a time, for a thread that has other callers. */
+/** A trade's effect, a few seasons at a time, for a thread that has other callers. */
 export function* leverageSteps(input: ForecastInput, base: Forecast, trade: TradeSides): Generator<void, Leverage | null> {
   const run = leverageRun(input, base, trade)
   if (!run) return null

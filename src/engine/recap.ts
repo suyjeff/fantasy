@@ -370,11 +370,10 @@ export type RecapOddsInput = {
   schedule: { week: number; a: number; b: number }[]
   /** Regular-season weeks left after the recap week. */
   weeksLeft: number
-  sims?: number
 }
 
 /**
- * The two simulations behind recapOdds, before and after the week, each runnable in slices: `slice(k, sims)` plays
+ * The two simulations behind the reveal's odds, before and after the week, each runnable in slices: `slice(k, sims)` plays
  * seasons k·sims to (k+1)·sims − 1 of the forecast's stream, the same seasons on both sides. Slices added together
  * (mergeSims) are the whole run exactly, so a caller can spread the work over idle moments.
  */
@@ -403,12 +402,6 @@ export const mergeSims = (parts: SimCounts[]): Record<number, SimTeam> => finish
 
 export const joinOdds = (rosterIds: number[], before: Record<number, SimTeam>, after: Record<number, SimTeam>): Record<number, Odds> =>
   Object.fromEntries(rosterIds.map((id) => [id, { before: before[id], after: after[id] }]))
-
-export const recapOdds = (opts: RecapOddsInput): Record<number, Odds> => {
-  const runs = recapOddsRuns(opts)
-  const sims = opts.sims ?? opts.forecast.sims
-  return joinOdds(opts.rosterIds, mergeSims([runs.before(0, sims)]), mergeSims([runs.after(0, sims)]))
-}
 
 /** Seasons per slice when the simulation is spread over idle time. */
 export const RECAP_SLICE = 125

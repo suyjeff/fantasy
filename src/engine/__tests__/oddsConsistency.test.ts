@@ -16,8 +16,6 @@ import {
   simNormal,
   simulateCounts,
   simulateSeason,
-  tradeLeverage,
-  weekStakes,
   addCounts,
   finishSim,
   type Forecast,
@@ -27,7 +25,8 @@ import {
 } from '../forecast'
 import { simInputFor, simulateOnce } from '../playoffSim'
 import { runSim } from '../simRunner'
-import { recapOdds, recapOddsRuns, mergeSims, type Recap } from '../recap'
+import { recapOdds, tradeLeverage, weekStakes } from '@/__tests__/odds'
+import { recapOddsRuns, mergeSims, type Recap } from '../recap'
 import { buildTeamSeasons, buildTeamWeeks } from '../power'
 import { startingSlots } from '../lineup'
 import type { PlayerMap, SleeperMatchup } from '@/data/types'
@@ -98,7 +97,6 @@ const league = (opts: { teams: number; played: number; divisions?: boolean; play
     playoffWeeks,
     playoffRounds: playoffRoundWeeks(15, playoffTeams, opts.roundType ?? 0),
     playoffTeams,
-    elo: {},
     sigmaFallback: 22,
     weeksLeft: futureWeeks.length,
     divisions: opts.divisions ? Object.fromEntries(ids.map((t) => [t, (t % 2) + 1])) : undefined,
@@ -163,7 +161,7 @@ describe.each(Object.entries(LEAGUES))('odds are one simulation: %s', (name, L) 
   })
 
   it('stakes bracket the odds: a loss, the odds now and a win, in that order, for every team this week', () => {
-    const stakes = weekStakes(input, f)
+    const stakes = weekStakes(f)
     for (const g of f.nextWeek)
       for (const t of [g.a, g.b]) {
         const st = stakes[t]
@@ -178,7 +176,7 @@ describe.each(Object.entries(LEAGUES))('odds are one simulation: %s', (name, L) 
   })
 
   it('stakes are the simulator with that result picked', () => {
-    const stakes = weekStakes(input, f)
+    const stakes = weekStakes(f)
     const g = f.nextWeek[0]
     const aWins = simulateSeason(simInputFor(f, { locks: { [lockKey(g)]: g.a } }))
     expect(stakes[g.a].win.playoffs).toBe(aWins[g.a].playoffs)
@@ -354,7 +352,7 @@ describe('playoff rounds', () => {
     expect(Object.values(s).reduce((a, t) => a + t.title, 0)).toBeCloseTo(1, 2)
     expect(s[6].title).toBeLessThan(0.9)
     const trace = simulateOnce({ teams: [1, 2, 3, 4, 5, 6], record: {}, schedule: [], playoffWeeks: [16, 17, 18], playoffRounds: [[16, 17], [18], []], playoffTeams: 6, mean: (t) => 100 + t, sigma: 20, tau: 5, sims: 1 }, 3)
-    expect(trace.rounds.map((r) => r.week)).toEqual([17, 18, null])
+    expect(trace.rounds.map((r) => r.weeks)).toEqual([[16, 17], [18], []])
   })
 
   it('a two-week round favours the stronger team more than a one-week one', () => {

@@ -447,8 +447,6 @@ const getProjectionLines = (season: string, week: number, ttl: number, final: bo
     snap: 'proj',
   })
 
-export const getWeekProjections = (season: string, week: number) => getProjectionLines(season, week, 3 * HOUR, false)
-
 /**
  * When the lines a derived copy was made from were fetched from Sleeper (a snapshot's can be hours old): the derived
  * copy is kept with that time, so it is never fresher than its source.

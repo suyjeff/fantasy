@@ -6,7 +6,7 @@ import {
   buildTeamWeeks,
   computePower,
   hasMedianGame,
-  futureOpponents,
+  opponentsByWeek,
   type PowerRow,
   type PowerWeights,
   type TeamSeason,
@@ -132,8 +132,7 @@ export const analyze = (data: LeagueData, model: ModelConfig, weights: PowerWeig
   const values = playerValues(weekPoints, valueWeeks, players, levels, sigma, model)
   const posRanks = positionRanks(values, players, (v) => v.war)
 
-  const remaining = futureOpponents(matchupsByWeek, futureWeeks)
-  const seasons = buildTeamSeasons(teams.map((t) => t.rosterId), teamWeeks, regularWeeks, remaining)
+  const seasons = buildTeamSeasons(teams.map((t) => t.rosterId), teamWeeks, regularWeeks, opponentsByWeek(matchupsByWeek, futureWeeks))
   const seasonById: Record<number, TeamSeason> = {}
   seasons.forEach((s) => (seasonById[s.rosterId] = s))
   const strength: Record<number, number> = {}

@@ -19,7 +19,7 @@ import {
 } from '../context'
 import { horizonValues, makeHorizonEval, type Horizon } from '../trades'
 import { startingSlots } from '../lineup'
-import { fantasyPlayoffWeeks } from '@/data/useLeagueData'
+import { fantasyPlayoffRounds } from '@/data/useLeagueData'
 import type { PlayerMap, SleeperLeague } from '@/data/types'
 
 const P = (id: string, pos: string, team: string, extra: Partial<PlayerMap[string]> = {}): PlayerMap[string] => ({
@@ -313,17 +313,17 @@ describe('weighted horizons', () => {
   })
 })
 
-describe('fantasyPlayoffWeeks', () => {
-  const league = (settings: Record<string, number>) => ({ settings } as unknown as SleeperLeague)
+describe('fantasyPlayoffRounds', () => {
+  const weeks = (settings: Record<string, number>) => fantasyPlayoffRounds({ settings } as unknown as SleeperLeague).flat()
   it('counts one week per round', () => {
-    expect(fantasyPlayoffWeeks(league({ playoff_week_start: 15, playoff_teams: 6 }))).toEqual([15, 16, 17])
-    expect(fantasyPlayoffWeeks(league({ playoff_week_start: 15, playoff_teams: 4 }))).toEqual([15, 16])
+    expect(weeks({ playoff_week_start: 15, playoff_teams: 6 })).toEqual([15, 16, 17])
+    expect(weeks({ playoff_week_start: 15, playoff_teams: 4 })).toEqual([15, 16])
   })
   it('adds a week for a two-week final, and doubles for two-week rounds', () => {
-    expect(fantasyPlayoffWeeks(league({ playoff_week_start: 15, playoff_teams: 4, playoff_round_type: 1 }))).toEqual([15, 16, 17])
-    expect(fantasyPlayoffWeeks(league({ playoff_week_start: 14, playoff_teams: 4, playoff_round_type: 2 }))).toEqual([14, 15, 16, 17])
+    expect(weeks({ playoff_week_start: 15, playoff_teams: 4, playoff_round_type: 1 })).toEqual([15, 16, 17])
+    expect(weeks({ playoff_week_start: 14, playoff_teams: 4, playoff_round_type: 2 })).toEqual([14, 15, 16, 17])
   })
   it('returns nothing when the league has no playoffs', () => {
-    expect(fantasyPlayoffWeeks(league({}))).toEqual([])
+    expect(weeks({})).toEqual([])
   })
 })

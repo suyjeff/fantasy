@@ -57,8 +57,6 @@ export type Bracket = {
   /** The title game's winner; in the bowl, the team its last game leaves last. */
   champion: number | null
   runnerUp: number | null
-  /** Sleeper's own layout, or one drawn from the seeds. */
-  source: 'sleeper' | 'seeds'
 }
 
 
@@ -293,7 +291,6 @@ export const buildBracket = (input: BracketInput): Bracket | null => {
     seeds: Object.fromEntries([...new Set(games.flatMap((g) => [g.a.team, g.b.team]).filter((t): t is number => t != null).concat(fromSleeper ? [] : field))].map((t) => [t, seeds[t]])),
     champion: title?.winner ?? null,
     runnerUp: title?.loser ?? null,
-    source: fromSleeper ? 'sleeper' : 'seeds',
   }
 }
 
@@ -302,7 +299,7 @@ export const buildBracket = (input: BracketInput): Bracket | null => {
  * Games already set by the league keep their sides; the rest take the reseeded pairs in order.
  */
 const reseedRound = (here: BGame[], byId: Map<number, BGame>, seeds: Record<number, number>) => {
-  const main = here.filter((g) => g.place == null || g.place === 1)
+  const main = here.filter(onPath)
   if (main.every((g) => g.a.team != null && g.b.team != null)) return
   const teams: number[] = []
   for (const g of main)
@@ -356,14 +353,11 @@ export type GameOdds = {
 }
 
 export type BracketOdds = {
-  sims: number
   /** Each team's chance to play in each round (index = round), and to win the bracket. */
   reach: Record<number, number[]>
   /** Chance to win the round it plays (goes on), by team and round. */
   win: Record<number, number[]>
   title: Record<number, number>
-  /** Chance of finishing in each placement game's place (by place), when the bracket has them. */
-  place: Record<number, Record<number, number>>
   games: Record<number, GameOdds>
 }
 
@@ -381,7 +375,6 @@ export const projectBracket = (b: Bracket, p: ProjectInput): BracketOdds => {
   const reach: Record<number, number[]> = {}
   const win: Record<number, number[]> = {}
   const title: Record<number, number> = {}
-  const place: Record<number, Record<number, number>> = {}
   for (const t of teams) {
     reach[t] = Array(nR).fill(0)
     win[t] = Array(nR).fill(0)
@@ -433,7 +426,7 @@ export const projectBracket = (b: Bracket, p: ProjectInput): BracketOdds => {
     for (const rd of b.rounds) {
       // Sides as this run has them: reseeded rounds pair whoever is in by seed.
       const sides = new Map<number, [number | null, number | null]>()
-      const main = rd.games.filter((g) => g.place == null || g.place === 1)
+      const main = rd.games.filter(onPath)
       const resolve = (sd: Side) => (sd.team != null ? sd.team : sd.from ? ((sd.from.take === 'w' ? winner : loser).get(sd.from.game) ?? null) : null)
       if (b.reseed && rd.index > 0 && main.some((g) => g.a.team == null || g.b.team == null)) {
         const inn = main.flatMap((g) => [resolve(g.a), resolve(g.b)]).filter((t): t is number => t != null).sort((x, y) => (b.seeds[x] ?? 99) - (b.seeds[y] ?? 99))
@@ -445,7 +438,7 @@ export const projectBracket = (b: Bracket, p: ProjectInput): BracketOdds => {
           const t = ta ?? tb
           if (t != null) {
             winner.set(g.id, t)
-            if (g.place == null || g.place === 1) {
+            if (onPath(g)) {
               reach[t][rd.index]++
               win[t][rd.index]++
             }
@@ -453,7 +446,7 @@ export const projectBracket = (b: Bracket, p: ProjectInput): BracketOdds => {
           continue
         }
         pair[g.id].set(`${ta}:${tb}`, (pair[g.id].get(`${ta}:${tb}`) ?? 0) + 1)
-        const path = g.place == null || g.place === 1
+        const path = onPath(g)
         if (path) {
           reach[ta][rd.index]++
           reach[tb][rd.index]++
@@ -472,10 +465,6 @@ export const projectBracket = (b: Bracket, p: ProjectInput): BracketOdds => {
         winner.set(g.id, w)
         loser.set(g.id, l)
         if (path) win[w][rd.index]++
-        else if (g.place != null) {
-          ;(place[g.place] ??= {})[w] = ((place[g.place] ??= {})[w] ?? 0) + 1
-          ;(place[g.place + 1] ??= {})[l] = ((place[g.place + 1] ??= {})[l] ?? 0) + 1
-        }
         if (g.place === 1 || (g.place == null && rd.index === nR - 1)) title[w]++
         if (ta === g.a.team && tb === g.b.team) {
           aWins[g.id].n++
@@ -512,8 +501,7 @@ export const projectBracket = (b: Bracket, p: ProjectInput): BracketOdds => {
     win[t] = win[t].map(norm)
     title[t] = norm(title[t])
   }
-  for (const k of Object.keys(place)) for (const t of Object.keys(place[+k])) place[+k][+t] = norm(place[+k][+t])
-  return { sims, reach, win, title, place, games }
+  return { reach, win, title, games }
 }
 
 const closedForm = (d: number, sd: number, down: boolean) => {
@@ -562,7 +550,7 @@ export const currentRound = (b: Bracket) => {
 export const lastDoneRound = (b: Bracket) => {
   let out = -1
   for (const r of b.rounds) {
-    const main = r.games.filter((g) => g.place == null || g.place === 1)
+    const main = r.games.filter(onPath)
     if (main.length && main.every((g) => g.state === 'final')) out = r.index
     else break
   }

@@ -99,12 +99,12 @@ describe('reading snapshots', () => {
     files['/v1/players/nfl'] = entry('/data/players.json', NOW - 25 * HOUR, false, 'players')
     files['/v1/projections/nfl/regular/2026/15'] = entry('/data/2026/proj/15.json', NOW - 4 * HOUR, false, 'proj')
     await mod.getPlayers()
-    await mod.getWeekProjections('2026', 15)
+    await mod.getWeekStatLines('2026', 15)
     expect(sleeperCalls()).toEqual(['https://api.sleeper.app/v1/players/nfl', 'https://api.sleeper.app/v1/projections/nfl/regular/2026/15'])
   })
 
   it('uses a projection snapshot within the app’s own time for it', async () => {
-    await mod.getWeekProjections('2026', 15)
+    await mod.getWeekStatLines('2026', 15)
     expect(sleeperCalls()).toEqual([])
   })
 
@@ -175,14 +175,14 @@ describe('reading snapshots', () => {
     calls = []
     vi.setSystemTime(NOW + 1_000)
     // A fresh module is a fresh load (no IndexedDB here): the flag was read once, so snapshots serve again.
-    await after.getWeekProjections('2026', 15)
+    await after.getWeekStatLines('2026', 15)
     expect(sleeperCalls()).toEqual([])
   })
 
   it('reads the manifest once a load', async () => {
     await mod.getPlayers()
     await mod.getWeekStats('2026', 3, true)
-    await mod.getWeekProjections('2026', 15)
+    await mod.getWeekStatLines('2026', 15)
     expect(calls.filter((u) => u === '/data/manifest.json')).toHaveLength(1)
   })
 })

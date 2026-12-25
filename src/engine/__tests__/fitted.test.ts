@@ -65,7 +65,6 @@ describe('lineup habit', () => {
       record: {},
       playoffWeeks: [],
       playoffTeams: 0,
-      elo: {},
       sigmaFallback: 20,
     }
     const { ratings } = teamRatings(input)

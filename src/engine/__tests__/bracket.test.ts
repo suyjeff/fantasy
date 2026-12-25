@@ -16,7 +16,6 @@ describe('bracket', () => {
 
   it('reads a finished season: champion, byes, results', () => {
     const b = buildBracket(base())!
-    expect(b.source).toBe('sleeper')
     expect(b.champion).toBe(7)
     expect(b.runnerUp).toBe(12)
     expect(b.byes.sort()).toEqual([5, 9])
@@ -77,7 +76,6 @@ describe('bracket', () => {
 
   it('draws a bracket from seeds when Sleeper has none', () => {
     const b = buildBracket(base({ sleeper: null, clock: { week: 14, started: false } }))!
-    expect(b.source).toBe('seeds')
     expect(b.byes.sort()).toEqual([5, 9])
     expect(b.rounds[0].games.map((g) => [g.a.seed, g.b.seed])).toEqual([
       [4, 5],

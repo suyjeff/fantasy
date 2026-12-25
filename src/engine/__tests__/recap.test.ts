@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { buildRecap, dropsIn, dropsLabel, lineupCalls, mergeSims, recapOdds, recapOddsRuns, revealGate, revealStale, revealState, revealWeek, sortPasses, weeksBefore } from '../recap'
+import { recapOdds } from '@/__tests__/odds'
+import { buildRecap, dropsIn, dropsLabel, lineupCalls, mergeSims, recapOddsRuns, revealGate, revealStale, revealState, revealWeek, sortPasses, weeksBefore } from '../recap'
 import { zonedInstant } from '../gameTime'
 import type { Forecast } from '../forecast'
 import { DEFAULT_POWER_WEIGHTS } from '../power'

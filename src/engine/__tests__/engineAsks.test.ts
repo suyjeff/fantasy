@@ -3,7 +3,8 @@ import { analyze } from '../analysis'
 import { createBuilder, pack } from '../engine'
 import { digest, inputsOf, leagueDigest } from '../engineCache'
 import type { EngineIn, EngineOut } from '../engineClient'
-import { leverageSteps, tradeLeverage, weekStakes } from '../forecast'
+import { tradeLeverage, weekStakes } from '@/__tests__/odds'
+import { leverageSteps } from '../forecast'
 import { DEFAULT_POWER_WEIGHTS } from '../power'
 import { searchTrades } from '../search'
 import { drawSteps, newBank, reachSteps, seasonSteps } from '../seasonBank'
@@ -33,7 +34,7 @@ const trade = { me: me.rosterId, partner: them.rosterId, myRoster: [...me.player
 describe('worked out from a build', () => {
   it("gives the season's stakes and round odds the page's own runs give", () => {
     const read = drain(seasonSteps(f))
-    expect(read.stakes).toEqual(weekStakes(built.models.forecastInput, f))
+    expect(read.stakes).toEqual(weekStakes(f))
     const b = newBank(f.simInput)
     drain(drawSteps(b))
     expect(read.reach).toEqual(drain(reachSteps(b, f.simInput)))

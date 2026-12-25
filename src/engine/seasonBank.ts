@@ -361,7 +361,7 @@ export const byLeverage = (levers: Lever[]) => [...levers].sort((x, y) => y.swin
  * Every team's chance to play in each playoff round and to win it, over the bank's seasons with `input`'s locks: the
  * bracket odds for everyone, the same seasons as the odds. Index r of `reach` is round r; `title` is the last win.
  */
-export type ReachRun = { sims: number; reach: Record<number, number[]>; win: Record<number, number[]> }
+export type ReachRun = { reach: Record<number, number[]>; win: Record<number, number[]> }
 
 export function* reachSteps(b: Bank, input: SimInput, slice = 200): Generator<void, ReachRun> {
   const p = prepare(b, input, null)
@@ -415,7 +415,7 @@ export function* reachSteps(b: Bank, input: SimInput, slice = 200): Generator<vo
     }
     if (k < b.sims) yield
   }
-  const out: ReachRun = { sims: k, reach: {}, win: {} }
+  const out: ReachRun = { reach: {}, win: {} }
   teams.forEach((t, i) => {
     out.reach[t] = Array.from(reach[i], (x) => x / Math.max(1, k))
     out.win[t] = Array.from(win[i], (x) => x / Math.max(1, k))

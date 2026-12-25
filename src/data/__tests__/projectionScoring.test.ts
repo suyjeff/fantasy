@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { deriveProjectionLine, roundingTolerance, scoreProjectionLine, scoreStatLine, SLEEPER_HALF_PPR, unscoredProjectionKeys } from '../scoring'
+import { roundingTolerance, SLEEPER_HALF_PPR, unscoredProjectionKeys } from '@/__tests__/projectionLines'
+import { deriveProjectionLine, scoreProjectionLine, scoreStatLine } from '../scoring'
 
 // Sleeper projection lines, week 8 of 2026, as /v1/projections/nfl/regular/2026/8 serves them (ADP keys dropped).
 const AUBREY = { fga: 2.7, fgm: 2.34, fgm_20_29: 0.4, fgm_30_39: 0.51, fgm_40_49: 0.51, fgm_50p: 0.46, fgm_yds: 79.74, fgmiss_30_39: 0.04, fgmiss_40_49: 0.04, fgmiss_50p: 0.13, gp: 1, pts_half_ppr: 9.93, pts_ppr: 9.93, pts_std: 9.93, xpa: 3.12, xpm: 2.98, xpmiss: 0.14 }

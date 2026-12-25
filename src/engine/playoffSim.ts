@@ -29,8 +29,6 @@ export type TraceRow = {
 }
 export type BracketGame = { a: number | null; b: number | null; seedA: number | null; seedB: number | null; sa: number | null; sb: number | null; winner: number | null }
 export type BracketRound = {
-  /** The round's last calendar week; null when the calendar has none for it (a placeholder week in the simulation). */
-  week: number | null
   /** Every calendar week the round is played over (two for a two-week round); empty for a placeholder. */
   weeks: number[]
   name: string
@@ -109,8 +107,7 @@ export const simulateOnce = (input: SimInput, seed: number): Trace => {
         games.push({ a, b, seedA: seedOf(a), seedB: seedOf(b), sa, sb, winner })
         next.push(winner)
       }
-      const ws = (c.rounds[i] ?? []).filter((w) => !isPlaceholderWeek(w))
-      rounds.push({ week: ws[ws.length - 1] ?? null, weeks: ws, name: roundName(alive.length), games })
+      rounds.push({ weeks: (c.rounds[i] ?? []).filter((w) => !isPlaceholderWeek(w)), name: roundName(alive.length), games })
       if (alive.length === 2) {
         const g = games[0]
         champion = g.winner

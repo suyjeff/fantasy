@@ -3,7 +3,7 @@ import { acceptRead } from '@/engine/behavior'
 import { projectBracket } from '@/engine/bracket'
 import { createBuilder, pack, unpack } from '@/engine/engine'
 import { suggestBid } from '@/engine/faab'
-import { tradeLeverage, weekStakes } from '@/engine/forecast'
+import { tradeLeverage, weekStakes } from '@/__tests__/odds'
 import { dropCandidates, findMoves } from '@/engine/moves'
 import { gameRanges, leanOf, playerCV } from '@/engine/oneGame'
 import { pathsSteps } from '@/engine/playoffPaths'
@@ -44,7 +44,7 @@ export const sections = (loaded: LeagueData, live: Adjustments, now: number): Re
   out.behavior = behavior
   out.models = { perceived: models.perceived, expectedPast: models.expectedPast, faab: models.faab, momentum: models.momentum }
   out.forecast = f && { ...f, simInput: { ...f.simInput, means: ids.map((t) => [...data.futureWeeks, ...data.playoffWeeks, 100].map((w) => f.simInput.mean(t, w))) } }
-  const stakes = f ? weekStakes(models.forecastInput, f) : null
+  const stakes = f ? weekStakes(f) : null
   out.stakes = stakes
 
   // The build crosses to a worker and back unchanged.
