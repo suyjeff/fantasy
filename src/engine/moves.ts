@@ -1,6 +1,7 @@
 import type { Analysis } from './analysis'
 import { optimalLineup, type LineupPlayer, type Slot } from './lineup'
 import { waiverTargets } from './search'
+import { pairSwaps } from './swaps'
 import type { PlayerMap } from '@/data/types'
 import type { LeagueData } from '@/data/useLeagueData'
 
@@ -112,30 +113,15 @@ export const findMoves = (data: LeagueData, analysis: Analysis, rosterId: number
   const set = (team.roster.starters ?? []).map((id) => (id && id !== '0' ? id : null))
   const best = optimalLineup(slots, lp(data, roster, proj))
   const bestIds = new Set(best.assignments.filter(Boolean).map((p) => p!.id))
-  const setIds = new Set(set.filter(Boolean) as string[])
-  // Pair each player who should start with the set starter he replaces: the weakest one he can play for.
-  const benched = set.map((id, i) => ({ id, i })).filter((x) => !x.id || !bestIds.has(x.id))
-  const starting = [...bestIds].filter((id) => !setIds.has(id)).sort((a, b) => (proj[b] ?? 0) - (proj[a] ?? 0))
-  for (const id of starting) {
-    const fpos = data.players[id]?.fpos ?? []
-    const k = benched.filter((b) => slots[b.i]?.eligible.some((pos) => fpos.includes(pos))).sort((a, b) => (a.id ? (proj[a.id] ?? 0) : -1) - (b.id ? (proj[b.id] ?? 0) : -1))[0]
-    if (k) benched.splice(benched.indexOf(k), 1)
-    const outPts = k?.id ? (proj[k.id] ?? 0) : 0
-    const gain = (proj[id] ?? 0) - outPts
-    if (gain < 0.3) continue
-    moves.push({
-      kind: 'start',
-      key: `start:${id}`,
-      week,
-      gain,
-      urgency: 2,
-      inId: id,
-      outId: k?.id ?? null,
-      slot: k ? slotLabel(slots[k.i]) : undefined,
-      inPts: proj[id] ?? 0,
-      outPts,
-    })
-    used.add(id)
+  const { swaps, unplaced, stuck } = pairSwaps(slots, set, best.assignments)
+  // One who starts only by moving a kept starter between slots replaces whoever is left sitting.
+  const shifted = unplaced.map((u, i) => ({ slot: u.slot, in: u.id, out: stuck[i]?.out ?? null }))
+  for (const s of [...swaps, ...shifted]) {
+    const inPts = proj[s.in] ?? 0
+    const outPts = s.out ? (proj[s.out] ?? 0) : 0
+    if (inPts - outPts < 0.3) continue
+    moves.push({ kind: 'start', key: `start:${s.in}`, week, gain: inPts - outPts, urgency: 2, inId: s.in, outId: s.out, slot: slotLabel(slots[s.slot]), inPts, outPts })
+    used.add(s.in)
   }
 
   // ---- Slots even the best lineup cannot fill this week: pick someone up ----
