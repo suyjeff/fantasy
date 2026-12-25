@@ -172,7 +172,7 @@ export const availabilityRates = (
  */
 export const HEALTHY_DECAY = 0.75
 export const playProbability = (rate: number, weeksAhead: number, decay = HEALTHY_DECAY) =>
-  rate + (1 - rate) * Math.pow(decay, Math.max(1, weeksAhead))
+  rate + (1 - rate) * Math.pow(decay, weeksAhead)
 
 /**
  * Chance of playing the next game when Sleeper's designation and the

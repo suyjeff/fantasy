@@ -433,7 +433,7 @@ export const planWaivers = (input: {
   for (const pos of WEEKLY_STREAM) {
     if (!input.startable.includes(pos)) continue
     const mine = myPlayers.filter((id) => posOf(id) === pos).sort((a, b) => (weekPts[b] ?? 0) - (weekPts[a] ?? 0))
-    const vs = mine[Math.min(Math.max(1, input.starts[pos] ?? 1), mine.length) - 1] ?? null
+    const vs = mine[Math.min(input.starts[pos] ?? 1, mine.length) - 1] ?? null
     const base = vs ? (weekPts[vs] ?? 0) : 0
     const free = Object.keys(weekPts)
       .filter((id) => posOf(id) === pos && rosteredBy[id] == null && !used.has(id) && (weekPts[id] ?? 0) > 0)
