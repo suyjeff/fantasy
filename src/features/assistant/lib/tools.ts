@@ -2,7 +2,7 @@
 // the model a compact text result (names and short numbers, no raw dumps), plus cards and actions for the UI. The
 // model explains; these decide. Every number the assistant may say comes out of here.
 import { acceptRead, ODDS_MIN, oddsLabel, oddsPhrase } from '@/engine/behavior'
-import { readDeal, rostersOf, type Deal } from '@/engine/deal'
+import { dealFromIdea, readDeal, rostersOf, type Deal } from '@/engine/deal'
 import { suggestBid } from '@/engine/faab'
 import { leverageOf, leverageRun, lockKey, phi, phiInv, type SimTeam } from '@/engine/forecast'
 import { optimalLineup, type LineupPlayer } from '@/engine/lineup'
@@ -13,15 +13,14 @@ import { dropCandidates } from '@/engine/moves'
 import { loadNews } from '@/data/news'
 import { simInputFor } from '@/engine/playoffSim'
 import { scoutTeam } from '@/engine/scout'
-import { formFactors } from '@/engine/momentum'
 import { runSim } from '@/engine/simRunner'
 import { describeStanding } from '@/engine/currency'
 import { spanText } from '@/engine/context'
 import { pairSwaps } from '@/engine/swaps'
-import { applyTrade, findTargets, findTrades, scoreTrade, scoreTrades, DEFAULT_TRADE_CONFIG, SUGGESTED_TRADE_CONFIG, type TradeIdea, type TradeTarget } from '@/engine/trades'
+import { applyTrade, findTrades, scoreTrade, scoreTrades, DEFAULT_TRADE_CONFIG, SUGGESTED_TRADE_CONFIG, type TradeIdea } from '@/engine/trades'
 import { packageGives } from '@/engine/tradeFor'
 import { planWaivers } from '@/engine/waivers'
-import { waiverTargets } from '@/engine/search'
+import { searchTrades, tradeBase, waiverTargets } from '@/engine/search'
 import { streakText } from '@/engine/power'
 import { gameFrom, ifPlays } from '@/features/startsit/lib/startSit'
 import { nameOf, teamName, type AsgmLeague } from './league'
@@ -229,31 +228,16 @@ export const tradesClosed = (lg: AsgmLeague): string | null => {
   return deadline != null && currentWeek(lg) > deadline ? `the trade deadline (week ${deadline}) has passed` : 'the season is over'
 }
 
-const tradeInput = (lg: AsgmLeague, rid: number) => {
-  const { data, analysis } = lg
-  const me = analysis.teamById[rid] ?? fail('no such team')
-  return {
-    slots: analysis.slots,
-    players: data.players,
-    horizon: data.horizon,
-    pts: analysis.horizon.perWeek,
-    me: { rosterId: rid, players: me.players },
-    capacity: analysis.capacity,
-    market: analysis.market,
-    tradeMarket: analysis.tradeMarket,
-    currency: analysis.currency,
-    floor: analysis.horizonReplacement,
-    form: formFactors(analysis.form),
-    perceived: lg.models.perceived,
-  }
-}
+const tradeInput = (lg: AsgmLeague, rid: number) => memo(lg, `trade:${rid}`, () => tradeBase(lg.data, lg.analysis, rid)) ?? fail('no such team')
 
+/** The trade search: your team's is the one the Trades page runs and keeps. */
 const tradeIdeas = (lg: AsgmLeague, rid: number): TradeIdea[] =>
-  memo(lg, `ideas:${rid}`, () => {
-    const base = tradeInput(lg, rid)
-    const others = lg.analysis.teams.filter((t) => t.rosterId !== rid).map((t) => ({ rosterId: t.rosterId, players: t.players }))
-    return findTrades({ ...base, others, config: { ...DEFAULT_TRADE_CONFIG, ...SUGGESTED_TRADE_CONFIG } })
-  })
+  rid === lg.analysis.myRosterId
+    ? searchTrades(lg.data, lg.analysis).ideas
+    : memo(lg, `ideas:${rid}`, () => {
+        const others = lg.analysis.teams.filter((t) => t.rosterId !== rid).map((t) => ({ rosterId: t.rosterId, players: t.players }))
+        return findTrades({ ...tradeInput(lg, rid), others, config: { ...DEFAULT_TRADE_CONFIG, ...SUGGESTED_TRADE_CONFIG } })
+      })
 
 const readIdea = (lg: AsgmLeague, idea: TradeIdea, me: number) => {
   const faab = lg.data.tradeFaab ? lg.models.faab : null
@@ -270,27 +254,11 @@ const oddsSaid = (index: number) => `${oddsPhrase(index)} (${index}/100)`
 const oddsSign = (index: number): Reason['sign'] => (index >= ODDS_MIN.likely ? '+' : index < ODDS_MIN.possible ? '−' : '·')
 
 const scoreIdea = (lg: AsgmLeague, me: number, partner: number, give: string[], get: string[]) => {
-  const base = tradeInput(lg, me)
-  return scoreTrade({ ...base, partner: { rosterId: partner, players: lg.analysis.teamById[partner]?.players ?? [] }, give, get })
-}
-
-/** Free agents who would start for a team, with what they add (search.waiverTargets, for any team). */
-const faTargets = (lg: AsgmLeague, rid: number, ids?: string[]): TradeTarget[] => {
-  const { data, analysis } = lg
-  const perWeek = analysis.horizon.perWeek
-  const pool =
-    ids ??
-    Object.keys(perWeek)
-      .filter((id) => data.players[id] && analysis.rosteredBy[id] == null)
-      .sort((a, b) => perWeek[b] - perWeek[a])
-      .slice(0, 150)
-  const base = tradeInput(lg, rid)
-  return findTargets({ ...base, others: [], rosteredBy: analysis.rosteredBy, freeAgents: pool, limit: ids ? ids.length : 40 })
+  return scoreTrade({ ...tradeInput(lg, me), partner: { rosterId: partner, players: lg.analysis.teamById[partner]?.players ?? [] }, give, get })
 }
 
 const dealOf = (me: number, partner: number, give: string[], get: string[], faabToThem = 0): Deal => ({
-  teams: [me, partner],
-  moves: [...give.map((player) => ({ player, from: me, to: partner })), ...get.map((player) => ({ player, from: partner, to: me }))],
+  ...dealFromIdea(me, partner, give, get),
   faab: faabToThem > 0 ? [{ from: me, to: partner, dollars: faabToThem }] : faabToThem < 0 ? [{ from: partner, to: me, dollars: -faabToThem }] : [],
 })
 
@@ -1051,7 +1019,7 @@ const waiversTool: ToolDef = {
     // Playoff mode: only the weeks you still play count, streams aim at your next game, and FAAB is spent now.
     const po = playoffsOf(lg, me)
     const poWeeks = po.on && po.alive === true && po.weeks.length ? po.weeks : null
-    const targets = poWeeks ? waiverTargets(data, analysis, { weeks: poWeeks, limit: 40, rosterId: me }) : faTargets(lg, me)
+    const targets = waiverTargets(data, analysis, { weeks: poWeeks ?? undefined, rosterId: me })
     const drops = dropCandidates(analysis, me, models.perceived)
     const startable = [...new Set(analysis.slots.flatMap((s) => s.eligible))]
     const starts: Record<string, number> = {}
@@ -1168,7 +1136,7 @@ const faabTool: ToolDef = {
     const budget = num(a.budget)
     const po = playoffsOf(lg, me)
     const poWeeks = po.on && po.alive === true && po.weeks.length ? po.weeks : null
-    const gain = (poWeeks ? waiverTargets(lg.data, lg.analysis, { weeks: poWeeks, pool: Infinity, limit: Infinity, rosterId: me }) : faTargets(lg, me, [id])).find((t) => t.id === id)?.add ?? 0
+    const gain = waiverTargets(lg.data, lg.analysis, { weeks: poWeeks ?? undefined, pool: Infinity, limit: Infinity, rosterId: me }).find((t) => t.id === id)?.add ?? 0
     const b = bidLine(lg, me, id, gain, budget, poWeeks?.length)!
     const have = budget ?? f.remaining[me] ?? 0
     const out = [`${callFor(lg, me)}: bid $${b.bid} on ${lname(lg, id)} (${b.tier}; league price $${b.low}–${b.high}).`, faabSummary(lg, me, budget)!]
