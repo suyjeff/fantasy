@@ -540,7 +540,7 @@ const CompareView = ({ onSuggested }: { onSuggested: () => void }) => {
     best?: number[]
   }
   // No figure of yours: say why, as it is (not your trade, no weeks left, or nothing in it yet).
-  const cellWait = (col: Col) => (col.out ? <Dash sub="out of date" /> : !col.mine ? <Dash sub={unmeasured(col.item.deal, me, data.horizon.length) ?? 'not measured'} /> : null)
+  const cellWait = (col: Col) => (col.mine ? null : <Dash sub={unmeasured(col.item.deal, me, data.horizon.length) ?? 'not measured'} />)
 
   const surname = (id: string) => (data.players[id] ? lastName(data.players[id].name) : id)
   const playerLine = (id: string, moved: boolean) => {
@@ -585,14 +585,6 @@ const CompareView = ({ onSuggested }: { onSuggested: () => void }) => {
     )
   }
   const flags = (col: Col) => {
-    if (col.out)
-      return (
-        <p className="text-12 leading-snug text-ff-warn">
-          {!col.stale.length
-            ? 'It pays more FAAB than is left to pay with.'
-            : `${col.stale.length === 1 ? `${data.players[col.stale[0].player]?.name ?? 'A player'} has moved` : `${col.stale.length} players have moved`} since you added it.`}
-        </p>
-      )
     const mine = col.mine
     if (!mine) return null
     const out: {
@@ -685,7 +677,6 @@ const CompareView = ({ onSuggested }: { onSuggested: () => void }) => {
       hint: 'Change in your playoff odds',
       best: best.playoffs,
       cell: (col, i) => {
-        if (col.out) return <Dash sub="out of date" />
         if (!col.two) return <Dash sub="two-team trades only" />
         if (col.lev === undefined) return <Wait sub="calculating…" />
         if (!col.lev) return <Dash sub="no projections" />
@@ -750,7 +741,6 @@ const CompareView = ({ onSuggested }: { onSuggested: () => void }) => {
       label: 'Your starters',
       hint: 'Who joins and leaves your best lineup in an avg week',
       cell: (col) => {
-        if (col.out) return <span className="text-12 text-ff-muted">–</span>
         if (!col.mine) return <span className="text-12 text-ff-muted">–</span>
         const ch = starters(col.item.deal, col.mine)
         if (!ch.length) return <span className="text-12 text-ff-muted">No change</span>

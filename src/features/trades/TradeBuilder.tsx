@@ -451,7 +451,6 @@ const Rosters = ({ deal, update, view, onView }: { deal: Deal; update: DealUpdat
   const name = (t: number) => (t === me ? 'you' : (analysis.teamById[t]?.name ?? ''))
   const sorted = (rosters[shown] ?? []).filter((id) => data.players[id]).sort((a, b) => (perWeek[b] ?? 0) - (perWeek[a] ?? 0))
   const moving = new Map(deal.moves.map((m) => [m.player, m.to]))
-  const single = deal.teams.length < 2
   // Three or four tabs leave a phone too little room to name them all, so there the chosen tab takes the room and
   // names its team in full; the others shrink to a face and a count.
   const crowd = deal.teams.length > 2
@@ -503,7 +502,6 @@ const Rosters = ({ deal, update, view, onView }: { deal: Deal; update: DealUpdat
             </button>
           )
         })}
-        {single && <span className="flex-1 border-b border-ff-line" />}
       </div>
       <div
         id="tb-roster"
@@ -511,16 +509,12 @@ const Rosters = ({ deal, update, view, onView }: { deal: Deal; update: DealUpdat
         aria-label={shown === me ? 'Your roster' : `${name(shown)}'s roster`}
         className="min-h-0 overflow-hidden border-x border-b border-ff-line bg-ff-panel"
       >
-        {!single && (
-          // The rows' columns: the figure's unit over the figures, clear of the tick at the end.
-          <div aria-hidden className="flex items-center justify-between gap-2.5 border-b border-ff-line py-1.5 pe-10.5 ps-3">
-            <span className="ff-label">Player</span>
-            <span className="ff-label">pts/wk</span>
-          </div>
-        )}
-        {single ? (
-          <p className="px-3 py-6 text-center text-12.5 text-ff-muted">Pick a partner above and their roster opens here beside yours.</p>
-        ) : swipe ? (
+        {/* The rows' columns: the figure's unit over the figures, clear of the tick at the end. */}
+        <div aria-hidden className="flex items-center justify-between gap-2.5 border-b border-ff-line py-1.5 pe-10.5 ps-3">
+          <span className="ff-label">Player</span>
+          <span className="ff-label">pts/wk</span>
+        </div>
+        {swipe ? (
           // Sideways overscroll stays in the strip, so a swipe past the first roster is never the browser's back.
           <div ref={strip} className="flex snap-x snap-mandatory items-start overflow-x-auto overflow-y-hidden overscroll-x-contain scrollbar-none [&::-webkit-scrollbar]:hidden">
             {deal.teams.map((t) => (
