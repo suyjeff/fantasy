@@ -5,7 +5,6 @@ import { isMock } from '@/shared/lib/mock'
 import { clientId, keys } from './keys'
 import { buildAsgmLeague, type AsgmLeague } from './league'
 import { runModelTurn } from './loop'
-import { runMock } from './mock'
 import { listModels, testKey } from './providers'
 import { suggestions } from './suggest'
 import type { AsgmContext, AsgmEvent, AsgmHouseStatus, AsgmMessage, AsgmProvider, StoredKey } from './types'
@@ -30,7 +29,10 @@ export type RunTurnArgs = {
  */
 export const runTurn = async (args: RunTurnArgs, onEvent: (e: AsgmEvent) => void, signal: AbortSignal): Promise<void> => {
   try {
-    if (args.provider === 'mock' || isMock()) return await runMock(args.league, args.text, onEvent, signal, args.context)
+    if (args.provider === 'mock' || isMock()) {
+      const { runMock } = await import('./mock')
+      return await runMock(args.league, args.text, onEvent, signal, args.context)
+    }
     await runModelTurn(args, onEvent, signal)
   } catch (e) {
     if (signal.aborted) onEvent({ type: 'error', code: 'aborted', message: 'Stopped.' })
