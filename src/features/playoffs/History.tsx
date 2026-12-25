@@ -12,15 +12,14 @@ import { Crown } from '@/shared/ui/RevealBanner'
 import { Avatar, Panel, cx, fmt } from '@/shared/ds'
 
 type Finalist = { name: string; owner: string; avatar: string | null; points: number | null; /** This season's team with the same manager. */ now: number | null; /** Its playoff seed that season, from the final standings. */ seed: number | null }
-export type Title = { season: string; champion: Finalist; runnerUp: Finalist | null }
+type Title = { season: string; champion: Finalist; runnerUp: Finalist | null }
 
 const MAX_SEASONS = 8
 
 const finalist = (roster: SleeperRoster | undefined, users: SleeperUser[], points: number | null, nowOf: (owner: string | null) => number | null, seed: number | null): Finalist => {
   const u = users.find((x) => x.user_id === roster?.owner_id)
-  const meta = (u as (SleeperUser & { metadata?: { team_name?: string } }) | undefined)?.metadata
   return {
-    name: meta?.team_name || u?.display_name || 'Unknown',
+    name: u?.metadata?.team_name || u?.display_name || 'Unknown',
     owner: u?.display_name ?? '',
     avatar: u?.avatar ? `https://sleepercdn.com/avatars/thumbs/${u.avatar}` : null,
     points,
@@ -53,12 +52,12 @@ const titleOf = async (league: SleeperLeague, nowOf: (owner: string | null) => n
   }
 }
 
-export const useChampions = (on: boolean) => {
+const useChampions = () => {
   const { data, analysis } = useFantasy('data', 'analysis')
   const [state, setState] = useState<{ key: string; titles: Title[]; done: boolean } | null>(null)
   const key = `${data.league.league_id}`
   useEffect(() => {
-    if (!on || data.provider === 'espn' || state?.key === key) return
+    if (state?.key === key) return
     let live = true
     const nowOf = (owner: string | null) => analysis.teams.find((t) => t.userId === owner)?.rosterId ?? null
     ;(async () => {
@@ -78,16 +77,15 @@ export const useChampions = (on: boolean) => {
     return () => {
       live = false
     }
-  }, [on, key]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [key]) // eslint-disable-line react-hooks/exhaustive-deps
   return state?.key === key ? state : null
 }
 
 /** Every champion the league has had, newest first. */
 export const History = () => {
-  const { data, analysis, openTeam } = useFantasy('data', 'analysis', 'openTeam')
-  const s = useChampions(true)
+  const { analysis, openTeam } = useFantasy('analysis', 'openTeam')
+  const s = useChampions()
   const me = analysis.myRosterId
-  if (data.provider === 'espn') return null
   const titles = s?.titles ?? []
   const counts = new Map<string, number>()
   for (const t of titles) counts.set(t.champion.owner, (counts.get(t.champion.owner) ?? 0) + 1)

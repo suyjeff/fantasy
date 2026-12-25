@@ -1,4 +1,4 @@
-// Pieces of the playoff simulator (views/PlayoffsView): the season played out as a story feed, a bracket and
+// Pieces of the playoff simulator (PlayoffsView): the season played out as a story feed, a bracket and
 // final standings, and the small marks the race table uses.
 import React from 'react'
 import type { BracketGame, Story, Trace } from '@/engine/playoffSim'
@@ -6,8 +6,8 @@ import { useFantasy } from '@/shared/store/fantasy'
 import TeamName from '@/shared/ui/TeamName'
 import { Avatar, cx, fmt, recordText } from '@/shared/ds'
 
-
 import type { Chaos } from './lib/playoffPicks'
+
 export const CHAOS: Record<Chaos, number> = { calm: 0.7, normal: 1, chaos: 1.5 }
 /** The picks and luck a season was played under, compared by content so undoing a pick is no change. */
 export const setupKey = (locks: Record<string, number>, chaos: Chaos) =>

@@ -2,7 +2,7 @@
 // recap in the reveal's look, to share.
 
 import { useMemo, useState } from 'react'
-import { bowlName, isUpset, type BGame, type Bracket } from '@/engine/bracket'
+import { bowlName, isUpset, resultOf, type BGame, type Bracket } from '@/engine/bracket'
 import { optimalLineup, slotName } from '@/engine/lineup'
 import { useFantasy } from '@/shared/store/fantasy'
 import PlayerName from '@/shared/ui/PlayerName'
@@ -244,7 +244,7 @@ export const RoundRecapSheet = ({ round }: { round: number }) => {
   const name = (t: number | null) => (t != null ? (analysis.teamById[t]?.name ?? '?') : '?')
   const share = async () => {
     setWorking(true)
-    const r = await shareRecap({ league: data.league.name, season: data.league.season, round: rd.name, weeks: rd.weeks, games: main, me, team: (t) => analysis.teamById[t], left: left.map((t) => ({ t, p: p.title(t) ?? 0 })), champion: b.champion, bracket: b })
+    const r = await shareRecap({ league: data.league.name, season: data.league.season, round: rd.name, weeks: rd.weeks, games: main, me, team: (t) => analysis.teamById[t], left: left.map((t) => ({ t, p: p.title(t) ?? 0 })), champion: b.champion })
     setWorking(false)
     if (r === 'shared' || r === 'cancelled') return
     setSaid(r === 'downloaded' ? 'Saved' : r === 'opened' ? 'Opened' : 'Couldn’t save')
@@ -299,31 +299,25 @@ export const RoundRecapSheet = ({ round }: { round: number }) => {
 
 const RecapGame = ({ g, b, me, delay }: { g: BGame; b: Bracket; me: number | null; delay: number }) => {
   const { analysis } = useFantasy('analysis')
-  const w = g.winner!
-  const l = g.loser!
-  const pw = w === g.a.team ? g.pa : g.pb
-  const pl = w === g.a.team ? g.pb : g.pa
-  const sw = w === g.a.team ? g.a.seed : g.b.seed
-  const sl = w === g.a.team ? g.b.seed : g.a.seed
-  const upset = isUpset(g)
-  const row = (t: number, seed: number | null, pts: number | null, won: boolean) => (
+  const { won, lost } = resultOf(g)
+  const row = ({ team, seed, pts }: typeof lost, won: boolean) => (
     <div className={cx('flex h-8 items-center gap-2 px-2.5 text-13', !won && 'text-ff-muted')}>
       <span className="num w-5 shrink-0 text-end text-10 text-ff-muted">{seed ?? ''}</span>
       <span className={cx(!won && 'opacity-55 grayscale-[0.6]')}>
-        <Avatar src={analysis.teamById[t]?.avatar ?? null} name={analysis.teamById[t]?.name ?? '?'} size={20} />
+        <Avatar src={analysis.teamById[team!]?.avatar ?? null} name={analysis.teamById[team!]?.name ?? '?'} size={20} />
       </span>
-      <span className={cx('min-w-0 flex-1 truncate', won && 'font-medium text-ff-text', t === me && 'text-ff-accent')}>{analysis.teamById[t]?.name}</span>
+      <span className={cx('min-w-0 flex-1 truncate', won && 'font-medium text-ff-text', team === me && 'text-ff-accent')}>{analysis.teamById[team!]?.name}</span>
       <span className={cx('num shrink-0', won ? 'font-medium text-ff-text' : '')}>{fmt(pts)}</span>
     </div>
   )
   return (
     <li className={cx('ff-po-card ff-rise border bg-ff-panel/80', g.a.team === me || g.b.team === me ? 'border-ff-accent/50' : 'border-ff-line')} style={{ animationDelay: `${80 + delay * 60}ms` }}>
-      {row(w, sw, pw, true)}
+      {row(won, true)}
       <div className="mx-2.5 h-px bg-ff-line/60" />
-      {row(l, sl, pl, false)}
+      {row(lost, false)}
       <div className="flex h-5 items-center justify-between border-t border-ff-line/60 px-2.5 font-mono text-9.5 uppercase tracking-wider text-ff-muted">
-        <span>{g.place != null && g.place !== 1 ? placeName(b, g.place) : `by ${fmt(Math.abs((pw ?? 0) - (pl ?? 0)))}`}</span>
-        {upset && <span className="text-ff-warn">Upset</span>}
+        <span>{g.place != null && g.place !== 1 ? placeName(b, g.place) : `by ${fmt(Math.abs((won.pts ?? 0) - (lost.pts ?? 0)))}`}</span>
+        {isUpset(g) && <span className="text-ff-warn">Upset</span>}
       </div>
     </li>
   )

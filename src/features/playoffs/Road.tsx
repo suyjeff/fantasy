@@ -1,9 +1,7 @@
-// The playoffs' detail pieces, shared by the Dashboard head and the Playoffs page: each side's key players, your road
-// to the title round by round, the title odds and how they moved, this round's games, the toilet bowl's stakes and the
-// final standings.
+// The playoffs' detail pieces, shared by the Dashboard head and the Playoffs page.
 
 import { useCallback } from 'react'
-import { bowlName, onPath, type BGame, type Bracket } from '@/engine/bracket'
+import { bowlName, isUpset, onPath, type BGame, type Bracket } from '@/engine/bracket'
 import { optimalLineup } from '@/engine/lineup'
 import { lastName } from '@/shared/lib/names'
 import { finishOf, shortRound } from '@/engine/playoffMode'
@@ -120,12 +118,12 @@ export const roadOf = (p: Playoffs, me: number): Leg[] => {
 }
 
 /** Your road as a short ladder: each round ahead with your odds to reach it and your likeliest opponent there. */
-export const Road = ({ p, me, className }: { p: Playoffs; me: number; className?: string }) => {
+export const Road = ({ p, me }: { p: Playoffs; me: number }) => {
   const { analysis } = useFantasy('analysis')
   const legs = roadOf(p, me)
   if (!legs.length) return null
   return (
-    <ol aria-label="Your road to the title" className={cx('grid min-w-0 content-start gap-1.5', className)}>
+    <ol aria-label="Your road to the title" className="grid min-w-0 content-start gap-1.5">
       {legs.map((l) => (
         <li key={l.round} className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 text-12">
           <span className="min-w-0 truncate">
@@ -150,11 +148,8 @@ export const Road = ({ p, me, className }: { p: Playoffs; me: number; className?
 
 // ---------- Title odds ----------
 
-/**
- * Every team still alive by its title odds, each with how far its odds moved since the round before (once one has
- * been played); then the teams that are out, greyed.
- */
-export const TitleOdds = ({ p, limit }: { p: Playoffs; limit?: number }) => {
+/** Every team by its title odds, each with how far they moved since the round before. */
+export const TitleOdds = ({ p }: { p: Playoffs }) => {
   const { analysis, openTeam } = useFantasy('analysis', 'openTeam')
   const w = p.winners
   const trail = p.trail()
@@ -165,7 +160,6 @@ export const TitleOdds = ({ p, limit }: { p: Playoffs; limit?: number }) => {
     .map(Number)
     .map((t) => ({ t, now: w.champion != null ? (w.champion === t ? 1 : 0) : (p.title(t) ?? 0), was: prev?.title[t] ?? null }))
     .sort((a, b) => b.now - a.now || w.seeds[a.t] - w.seeds[b.t])
-    .slice(0, limit)
   const max = Math.max(0.01, ...rows.map((r) => r.now))
   return (
     <ul className="rule-y rule-ff-line/60">
@@ -195,10 +189,7 @@ export const TitleOdds = ({ p, limit }: { p: Playoffs; limit?: number }) => {
   )
 }
 
-/**
- * Title odds round by round, a line a team: a step at the start of each round, ending at the champion. Yours in the
- * accent, the leader in ink, the rest in hairline grey; each line's end labelled with its odds now.
- */
+/** Title odds at the start of each round, a line a team: yours in the accent, the leader in ink. */
 export const TitleTrail = ({ p }: { p: Playoffs }) => {
   const { analysis } = useFantasy('analysis')
   const w = p.winners
@@ -298,7 +289,7 @@ export const GameCard = ({ g, b, p, onOpen, keyOf, keys = 2 }: { g: BGame; b: Br
   const under = g.a.seed != null && g.b.seed != null ? (g.a.seed > g.b.seed ? 'a' : 'b') : null
   const pUnder = pA == null || !under ? null : under === 'a' ? pA : 1 - pA
   const watch = b.kind === 'winners' && onPath(g) && pUnder != null && pUnder >= 0.4 && Math.abs((g.a.seed ?? 0) - (g.b.seed ?? 0)) >= 2
-  const upset = g.state === 'final' && g.winner != null && b.kind === 'winners' && onPath(g) && (g.winner === g.a.team ? (g.a.seed ?? 0) > (g.b.seed ?? 0) + 1 : (g.b.seed ?? 0) > (g.a.seed ?? 0) + 1)
+  const upset = b.kind === 'winners' && onPath(g) && isUpset(g)
   // What the game leads to: the place it decides, the bowl's round, or whom its winner meets next.
   const next = b.rounds[g.round + 1]?.games.find((x) => onPath(x) && [x.a, x.b].some((s) => s.from?.game === g.id && s.from.take === 'w'))
   const meets = next ? [next.a, next.b].find((s) => !(s.from?.game === g.id))?.team : null
@@ -392,10 +383,7 @@ const ByeLine = ({ p, teams }: { p: Playoffs; teams: number[] }) => {
 
 // ---------- The toilet bowl ----------
 
-/**
- * The bowl's stakes: everyone in it by their odds of finishing last (a toilet bowl) or of winning it (a consolation),
- * and this round's bowl games.
- */
+/** Everyone in the bowl by their odds of finishing last (a toilet bowl) or of winning it (a consolation), and its games. */
 export const BowlStakes = ({ p, onOpen }: { p: Playoffs; onOpen?: (g: BGame) => void }) => {
   const { analysis, openTeam } = useFantasy('analysis', 'openTeam')
   const b = p.losers

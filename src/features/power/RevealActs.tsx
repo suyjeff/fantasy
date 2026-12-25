@@ -8,7 +8,8 @@ import { GorillaFace, Poop } from '@/shared/ui/RevealArt'
 import { Crown } from '@/shared/ui/RevealBanner'
 import { cx, fmt, reducedMotion, recordText, delay as d } from '@/shared/ds'
 
-// The two acts of the power-rank reveal (PowerReveal.tsx runs them in order). Every motion is a transform, an opacity or a stroke being drawn; the CSS lives in fantasy.css (.ff-rv-*).
+// The two acts of the power-rank reveal (PowerReveal.tsx runs them in order). Every motion is a transform, an opacity
+// or a stroke being drawn; the CSS lives in fantasy.css (.ff-rv-*).
 
 export type Box = { w: number; h: number }
 

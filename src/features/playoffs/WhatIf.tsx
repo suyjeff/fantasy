@@ -4,7 +4,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { lockKey, type Forecast, type ForecastInput, type SimTeam } from '@/engine/forecast'
 import { gameWinProb, likeliestSeed } from '@/engine/playoffPaths'
-import type { Chaos, Picks } from './lib/playoffPicks'
+import { CHAOS_LABEL, type Chaos, type Picks } from './lib/playoffPicks'
+import { setupKey } from './PlayoffLab'
 import { byLeverage, type Lever } from '@/engine/seasonBank'
 import { AskGm } from '@/features/assistant/AsgmButtons'
 import { useFantasy } from '@/shared/store/fantasy'
@@ -79,6 +80,7 @@ const WhatIf = ({
   me,
   picks,
   setPicks,
+  onReset,
   scenario,
   levers,
   baseLevers,
@@ -89,6 +91,7 @@ const WhatIf = ({
   me: number | null
   picks: Picks
   setPicks: SetPicks
+  onReset: () => void
   scenario: Scenario
   levers: Lever[] | null
   baseLevers: Lever[] | null
@@ -117,7 +120,7 @@ const WhatIf = ({
   // The odds someone asked for, landing: one count as the new numbers come in. Picks that change after the first
   // render are asked for (a winner, win out, a week cleared, Reset, the luck); the odds land when the run they started
   // finishes, or at once when it was already run (then the pick's own toggle is the cue).
-  const pickKey = `${chaos}|${Object.entries(locks).sort().join(',')}`
+  const pickKey = setupKey(locks, chaos)
   const asked = useRef(false)
   const shownKey = useRef(pickKey)
   const wasPending = useRef(scenario.pending)
@@ -163,7 +166,6 @@ const WhatIf = ({
       for (const g of input.schedule.filter((x) => x.week === week)) delete next[lockKey(g)]
       return next
     })
-  const reset = () => setPicks({ locks: {}, chaos: 'normal', from: null })
   const setChaos = (c: Chaos) => setPicks((p) => ({ ...p, chaos: c, from: null }))
 
   const before: SimTeam | undefined = me != null ? f.sim[me] : undefined
@@ -175,7 +177,7 @@ const WhatIf = ({
   const pickList = input.schedule.filter((g) => locks[lockKey(g)] !== undefined)
   const [showAll, setShowAll] = useState(false)
   const shownPicks = showAll || pickList.length <= 4 ? pickList : pickList.slice(0, 3)
-  const chaosLabel = { calm: 'calm luck', normal: '', chaos: 'chaos luck' }[chaos]
+  const luck = CHAOS_LABEL[chaos]
 
   if (!weeks.length)
     return (
@@ -193,10 +195,10 @@ const WhatIf = ({
           <AskGm
             prompt={
               tweaked && after
-                ? `With ${[nLocks ? `${nLocks} result${nLocks === 1 ? '' : 's'} picked` : '', chaosLabel].filter(Boolean).join(' and ')}, my playoff odds go from ${odds(before.playoffs)} to ${odds(after.playoffs)}. What does that mean for my moves?`
+                ? `With ${[nLocks ? `${nLocks} result${nLocks === 1 ? '' : 's'} picked` : '', luck].filter(Boolean).join(' and ')}, my playoff odds go from ${odds(before.playoffs)} to ${odds(after.playoffs)}. What does that mean for my moves?`
                 : `I'm ${odds(before.playoffs)} to make the playoffs. Which games matter most, and what should I do to raise my odds?`
             }
-            context={{ view: 'playoffs/whatif', label: tweaked ? `Playoff what-ifs: ${[nLocks ? `${nLocks} picked` : '', chaosLabel].filter(Boolean).join(', ')}` : 'Playoff odds' }}
+            context={{ view: 'playoffs/whatif', label: tweaked ? `Playoff what-ifs: ${[nLocks ? `${nLocks} picked` : '', luck].filter(Boolean).join(', ')}` : 'Playoff odds' }}
           />
         ) : undefined
       }
@@ -243,9 +245,9 @@ const WhatIf = ({
             <span className="min-w-0">
               <span className="ff-label">{nLocks ? `${nLocks} ${nLocks === 1 ? 'pick' : 'picks'}` : 'No picks'}</span>
               {from && nLocks ? <span className="text-11.5 text-ff-muted"> from your paths: {from}</span> : null}
-              {chaos !== 'normal' && <span className="text-11.5 text-ff-muted">, {chaosLabel}</span>}
+              {chaos !== 'normal' && <span className="text-11.5 text-ff-muted">, {luck}</span>}
             </span>
-            <Button size="sm" variant="ghost" haptic="tap" onClick={reset}>
+            <Button size="sm" variant="ghost" haptic="tap" onClick={onReset}>
               Reset
             </Button>
           </div>
@@ -256,40 +258,38 @@ const WhatIf = ({
           </p>
         )}
         {nLocks > 0 ? (
-          <>
-            <ul className="mt-1 flex flex-wrap gap-1" aria-label="Your picks">
-              {shownPicks.map((g) => {
-                const w = locks[lockKey(g)]
-                const l = w === g.a ? g.b : g.a
-                return (
-                  <li key={lockKey(g)} className="flex max-w-full items-center border border-ff-line bg-ff-sunken/40 text-11.5">
-                    <span className="min-w-0 truncate py-1 ps-2 pe-1" title={`Week ${g.week}: ${name(w)} over ${name(l)}`}>
-                      <span className="num text-ff-muted">wk {g.week} </span>
-                      <span className={cx(w === me ? 'text-ff-accent' : 'text-ff-text')}>{name(w)}</span>
-                      <span className="text-ff-muted"> over </span>
-                      <span className={cx(l === me ? 'text-ff-accent' : 'text-ff-text2')}>{name(l)}</span>
-                    </span>
-                    <IconButton
-                      size="sm"
-                      onClick={() => toggle(g, w)}
-                      label={`Clear pick: ${name(w)} over ${name(l)}, week ${g.week}`}
-                      title="Clear this pick"
-                    >
-                      <CloseIcon size={10} />
-                      <HapticSwitch />
-                    </IconButton>
-                  </li>
-                )
-              })}
-              {pickList.length > shownPicks.length && (
-                <li>
-                  <Button size="sm" variant="ghost" onClick={() => setShowAll(true)}>
-                    {pickList.length - shownPicks.length} more
-                  </Button>
+          <ul className="mt-1 flex flex-wrap gap-1" aria-label="Your picks">
+            {shownPicks.map((g) => {
+              const w = locks[lockKey(g)]
+              const l = w === g.a ? g.b : g.a
+              return (
+                <li key={lockKey(g)} className="flex max-w-full items-center border border-ff-line bg-ff-sunken/40 text-11.5">
+                  <span className="min-w-0 truncate py-1 ps-2 pe-1" title={`Week ${g.week}: ${name(w)} over ${name(l)}`}>
+                    <span className="num text-ff-muted">wk {g.week} </span>
+                    <span className={cx(w === me ? 'text-ff-accent' : 'text-ff-text')}>{name(w)}</span>
+                    <span className="text-ff-muted"> over </span>
+                    <span className={cx(l === me ? 'text-ff-accent' : 'text-ff-text2')}>{name(l)}</span>
+                  </span>
+                  <IconButton
+                    size="sm"
+                    onClick={() => toggle(g, w)}
+                    label={`Clear pick: ${name(w)} over ${name(l)}, week ${g.week}`}
+                    title="Clear this pick"
+                  >
+                    <CloseIcon size={10} />
+                    <HapticSwitch />
+                  </IconButton>
                 </li>
-              )}
-            </ul>
-          </>
+              )
+            })}
+            {pickList.length > shownPicks.length && (
+              <li>
+                <Button size="sm" variant="ghost" onClick={() => setShowAll(true)}>
+                  {pickList.length - shownPicks.length} more
+                </Button>
+              </li>
+            )}
+          </ul>
         ) : (
           <p className="text-11.5 leading-[1.45] text-ff-muted">
             Pick a winner for any game left. Games you leave alone stay simulated.{me != null && ' Under each team: your odds if it wins.'}
