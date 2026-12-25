@@ -21,7 +21,6 @@ import { applyTrade, findTrades, scoreTrade, scoreTrades, DEFAULT_TRADE_CONFIG, 
 import { packageGives } from '@/engine/tradeFor'
 import { planWaivers } from '@/engine/waivers'
 import { searchTrades, tradeBase, waiverTargets } from '@/engine/search'
-import { streakText } from '@/engine/power'
 import { gameFrom, ifPlays } from '@/features/startsit/lib/startSit'
 import { nameOf, teamName, type AsgmLeague } from './league'
 import {
@@ -30,14 +29,11 @@ import {
   currentWeek,
   cvOf,
   playoffsOf,
-  roundOf,
   depthLabels,
   expOf,
   gameOf,
   matchupText,
   memo,
-  money,
-  allowsText,
   nflMatchup,
   pctText,
   rankWords,
@@ -55,7 +51,7 @@ import {
   totalsFor,
 } from './resolve'
 import type { AsgmAction, AsgmCard } from './types'
-import { callFor, matchupReason, names, NO_DOUBLE, playChance, REASONS_KEY, signOf, statusReason, tagged, type CallFact, type Facts, type Reason } from './judge'
+import { callFor, matchupReason, names, NO_DOUBLE, playChance, REASONS_KEY, signOf, statusReason, tagged, type Facts, type Reason } from './judge'
 
 // ---------------------------------------------------------------------------------------------------------------
 // Shapes
@@ -110,8 +106,6 @@ const staleUsage = (lg: AsgmLeague, lastWeek: number) => {
   const latest = lg.data.regularWeeks[lg.data.regularWeeks.length - 1] ?? lastWeek
   return lastWeek && latest - lastWeek >= 2 ? ` (his last game was week ${lastWeek})` : ''
 }
-/** "Waiver Wolves'" and "Gridiron Gang's". */
-const poss = (name: string) => (/s$/i.test(name) ? `${name}'` : `${name}'s`)
 const posOf = (lg: AsgmLeague, id: string) => lg.data.players[id]?.pos ?? '?'
 const lname = (lg: AsgmLeague, id: string) => nameOf(lg, id)
 const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0)
@@ -198,7 +192,7 @@ export const standingRows = (lg: AsgmLeague) => [...lg.analysis.seasons].sort((x
 /** A team's place in the standings, 1 = first. */
 export const standingOf = (lg: AsgmLeague, rid: number) => standingRows(lg).findIndex((s) => s.rosterId === rid) + 1
 export const ordinal = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th'}`
-const recordOf = (lg: AsgmLeague, rid: number) => {
+export const recordOf = (lg: AsgmLeague, rid: number) => {
   const s = lg.analysis.seasonById[rid]
   return s ? `${s.wins}-${s.losses}${s.ties ? `-${s.ties}` : ''}` : '–'
 }
@@ -804,7 +798,7 @@ const evaluateTool: ToolDef = {
   },
 }
 
-const priceDeal = async (lg: AsgmLeague, me: number, partner: number, give: string[], get: string[], dollars: number, signal?: AbortSignal): Promise<ToolOut> => {
+export const priceDeal = async (lg: AsgmLeague, me: number, partner: number, give: string[], get: string[], dollars: number, signal?: AbortSignal): Promise<ToolOut> => {
   const { data, analysis, models } = lg
   const deal = dealOf(me, partner, give, get, dollars)
   const read = readDeal(deal, {
@@ -1175,7 +1169,6 @@ const oddsTool: ToolDef = {
   run: async (a, lg, signal) => {
     const f = lg.models.forecast ?? fail('no season simulation: the app needs projections ahead and a season still to play')
     const rid = must(resolveTeam(lg, a.team))
-    const input = lg.models.forecastInput
     const sched = f.simInput.schedule
     const locks: Record<string, number> = {}
     const locked: string[] = []
@@ -1488,7 +1481,7 @@ const scheduleTool: ToolDef = {
   name: 'schedule',
   description: "A team's season week by week: results and scores so far, opponents left (power rank), and head-to-head with another team this season and last.",
   params: obj({ team: TEAM_ARG, vs: S('Optional: another team, for head-to-head.') }),
-  label: (a, lg) => `Reading ${a.team ? String(a.team) : 'your'} schedule${a.vs ? ` vs ${String(a.vs)}` : ''}`,
+  label: (a) => `Reading ${a.team ? String(a.team) : 'your'} schedule${a.vs ? ` vs ${String(a.vs)}` : ''}`,
   run: (a, lg) => {
     const rid = must(resolveTeam(lg, a.team))
     const vs = a.vs != null && a.vs !== '' ? must(resolveTeam(lg, a.vs)) : null
@@ -1600,5 +1593,3 @@ export const toolLabel = (name: string, args: Args, lg: AsgmLeague) => {
     return `Running ${name}`
   }
 }
-
-export { priceDeal, streakText, ToolError, recordOf }

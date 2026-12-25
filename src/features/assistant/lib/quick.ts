@@ -136,7 +136,7 @@ const lineup = (lg: AsgmLeague, rid: number, week: number, pos: string | null): 
   const bestIds = new Set(best.assignments.filter(Boolean).map((p) => p!.id))
   const setTotal = set.reduce((a, id) => a + (id ? pts(id) : 0), 0)
   if (pos) {
-    const idx = slots.map((s, i) => i).filter((i) => (pos === 'FLEX' ? /FLEX/.test(slots[i].name) : slots[i].name === pos || (set[i] && lg.data.players[set[i]!]?.pos === pos && !/FLEX/.test(slots[i].name))))
+    const idx = slots.map((_, i) => i).filter((i) => (pos === 'FLEX' ? /FLEX/.test(slots[i].name) : slots[i].name === pos || (set[i] && lg.data.players[set[i]!]?.pos === pos && !/FLEX/.test(slots[i].name))))
     const ids = idx.map((i) => set[i]).filter((x): x is string => !!x)
     const flexers = pos !== 'FLEX' ? slots.map((s, i) => (/FLEX/.test(s.name) && set[i] && lg.data.players[set[i]!]?.pos === pos ? set[i]! : null)).filter((x): x is string => !!x) : []
     if (!idx.length) return null

@@ -16,7 +16,6 @@ export const signed = (x: number, d = 1) => {
   const v = Number((x ?? 0).toFixed(d))
   return `${v >= 0 || Object.is(v, -0) ? '+' : '−'}${Math.abs(v).toFixed(d)}`
 }
-export const money = (x: number) => `$${Math.round(x)}`
 
 /** A memo on the league for anything that costs more than a lookup. */
 export const memo = <T>(lg: AsgmLeague, key: string, build: () => T): T => {
@@ -254,5 +253,3 @@ export const recentGames = (lg: AsgmLeague, id: string, n = 3) => {
     .slice(-n)
     .map((w) => ({ week: w, pts: data.weekPoints[w]?.[id] ?? null, proj: data.pastProjections[w]?.[id] ?? null }))
 }
-
-export const weeksAhead = (lg: AsgmLeague) => lg.data.horizon.map((h) => h.week)

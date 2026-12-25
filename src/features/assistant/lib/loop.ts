@@ -60,10 +60,11 @@ export const toolSpecs = (reading?: Reading): ToolSpec[] => {
   return all.filter((t) => want.has(t.name))
 }
 
-/** Output tokens a round trip may use (reasoning models count their thinking here too). The house worker clamps its own. */
-const OUT_TOKENS: Partial<Record<AsgmProvider, number>> = { house: 900 }
-/** A judgment on your own key reasons at the provider's normal depth, so it gets room to think as well as answer. */
-const JUDGMENT_OUT = 3000
+/**
+ * Output tokens a round trip may use on your own key (the free worker sets its own). Reasoning counts here too, so a
+ * judgment, which reasons at the provider's normal depth, gets room to think as well as answer.
+ */
+const OUT_TOKENS = { low: 1500, medium: 3000 }
 
 /** Tools whose result is a call the model must explain: start/sit, lineups, trades, waivers, comparisons. */
 const JUDGMENT_TOOLS = new Set(['start_sit', 'lineup', 'evaluate_trade', 'find_trades', 'waivers', 'faab_bid', 'compare_players', 'trade_values'])
@@ -188,7 +189,7 @@ export const runModelTurn = async (args: TurnInput, onEvent: (e: AsgmEvent) => v
   // House: low effort always (the free budget; see workers/grades/README.md). Your own key: the provider's normal
   // reasoning for a judgment, low for anything else.
   const effort = provider !== 'house' && judgment ? ('medium' as const) : ('low' as const)
-  const maxTokens = OUT_TOKENS[provider] ?? (effort === 'medium' ? JUDGMENT_OUT : 1500)
+  const maxTokens = OUT_TOKENS[effort]
 
   let answer = ''
   let answeredAt = 0
