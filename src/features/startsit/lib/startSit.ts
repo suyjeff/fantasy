@@ -17,6 +17,7 @@ import { phi, phiInv } from '@/engine/forecast'
 import { optimalLineup, type Slot } from '@/engine/lineup'
 import { pronouns, type Pronouns } from '@/shared/lib/pronoun'
 import type { PlayerMap } from '@/data/types'
+import { quantile } from '@/shared/lib/num'
 
 /** The most players in one comparison, and in each set of a combo. */
 export const MAX_PICKS = 4
@@ -197,14 +198,6 @@ export type Summary = {
   bust: number
   /** Chance of a zero (a missed game, mostly). */
   zero: number
-}
-
-const quantile = (sorted: Float64Array, q: number) => {
-  if (!sorted.length) return 0
-  const pos = (sorted.length - 1) * q
-  const lo = Math.floor(pos)
-  const hi = Math.min(sorted.length - 1, lo + 1)
-  return sorted[lo] + (sorted[hi] - sorted[lo]) * (pos - lo)
 }
 
 export const summarize = (draws: Float64Array, lines: Lines): Summary => {

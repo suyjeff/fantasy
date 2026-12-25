@@ -14,6 +14,7 @@
 
 import type { Analysis } from './analysis'
 import type { LeagueData } from '@/data/useLeagueData'
+import { quantile } from '@/shared/lib/num'
 
 export type FaabBid = { player: string; bid: number; rosterId: number; week: number; season: string }
 
@@ -41,14 +42,6 @@ export const FAAB_TRADE_CAP = 1.5
 /** A FAAB dollar in a trade is optionality, not a player: it counts at this share of what it buys on waivers. */
 const FAAB_TRADE_SHARE = 0.6
 
-const quantile = (xs: number[], q: number) => {
-  if (!xs.length) return 0
-  const s = [...xs].sort((a, b) => a - b)
-  const i = (s.length - 1) * q
-  const lo = Math.floor(i)
-  return s[lo] + (s[Math.min(s.length - 1, lo + 1)] - s[lo]) * (i - lo)
-}
-
 /** The league's FAAB picture, or null when the league does not use FAAB. */
 export const faabState = (data: LeagueData, analysis: Analysis): Faab | null => {
   const s = data.league.settings
@@ -64,7 +57,7 @@ export const faabState = (data: LeagueData, analysis: Analysis): Faab | null => 
   const now = won(data.transactions, data.league.season)
   const last = data.history ? won(data.history.transactions, data.history.season, data.history.rosterMap) : []
   const sample = now.length >= MIN_BIDS ? now : last.length >= MIN_BIDS ? last : now
-  const amounts = sample.map((b) => b.bid).filter((b) => b > 0)
+  const amounts = sample.map((b) => b.bid).filter((b) => b > 0).sort((a, b) => a - b)
   const going = {
     p50: Math.round(quantile(amounts, 0.5)),
     p75: Math.round(quantile(amounts, 0.75)),
@@ -79,6 +72,7 @@ export const faabState = (data: LeagueData, analysis: Analysis): Faab | null => 
     .map((b) => ({ b: b.bid, v: analysis.market[b.player] }))
     .filter((x) => x.b > 0 && x.v != null && x.v > 0.25)
     .map((x) => x.b / x.v!)
+    .sort((a, b) => a - b)
   const fallback = budget / 10
   const rate = ratios.length >= 4 ? Math.min(budget / 4, Math.max(budget / 40, quantile(ratios, 0.5))) : fallback
 

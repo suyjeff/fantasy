@@ -1,5 +1,7 @@
 // Lineup slots, eligibility, and an exact optimal-lineup solver.
 
+import { round2 } from '@/shared/lib/num'
+
 const FLEX_SLOTS: Record<string, string[]> = {
   FLEX: ['RB', 'WR', 'TE'],
   WRRB_FLEX: ['WR', 'RB'],
@@ -137,7 +139,7 @@ export const optimalLineupExact = (slots: Slot[], players: LineupPlayer[]): Line
     total += pl.pts
     return pl
   })
-  return { total: Math.round(total * 100) / 100, assignments }
+  return { total: round2(total), assignments }
 }
 
 type GreedyPlan = { dedicated: Record<string, number[]>; flex: number[] }
@@ -220,7 +222,7 @@ export const optimalLineup = (slots: Slot[], players: LineupPlayer[]): Lineup =>
     next[bestPos] = k + 1
     total += best
   }
-  return { total: Math.round(total * 100) / 100, assignments }
+  return { total: round2(total), assignments }
 }
 
 /**

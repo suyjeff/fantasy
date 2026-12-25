@@ -13,6 +13,7 @@
 
 import { optimalLineup, startingSlots, starterDemand, type LineupPlayer, type Slot } from './lineup'
 import type { PlayerMap } from '@/data/types'
+import { mean, quantile, round2, sampleSd } from '@/shared/lib/num'
 
 export type WeekPoints = Record<number, Record<string, number>>
 
@@ -28,20 +29,6 @@ export type ModelConfig = {
 export const DEFAULT_MODEL: ModelConfig = { benchFactor: 0.6, halfLife: 4, riskAversion: 0.25 }
 
 export type ReplacementLevels = Record<number, Record<string, number>> // week -> pos -> pts
-
-const mean = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0)
-const stddev = (xs: number[]) => {
-  if (xs.length < 2) return 0
-  const m = mean(xs)
-  return Math.sqrt(xs.reduce((a, x) => a + (x - m) ** 2, 0) / (xs.length - 1))
-}
-const quantile = (sorted: number[], q: number) => {
-  if (!sorted.length) return 0
-  const pos = (sorted.length - 1) * q
-  const lo = Math.floor(pos)
-  const hi = Math.ceil(pos)
-  return sorted[lo] + (sorted[hi] - sorted[lo]) * (pos - lo)
-}
 
 /** Standard normal CDF (Abramowitz & Stegun 7.1.26, |err| < 1.5e-7). */
 export const normalCdf = (x: number) => {
@@ -85,7 +72,7 @@ export const replacementLevels = (
       // Average a 3-player band around the rank so one odd score does not move the baseline.
       const idx = Math.min(rank - 1, sorted.length - 1)
       const band = sorted.slice(Math.max(0, idx - 1), Math.min(sorted.length, idx + 2))
-      out[week][pos] = Math.round(mean(band) * 100) / 100
+      out[week][pos] = round2(mean(band))
     }
   }
   return out
@@ -103,7 +90,7 @@ export const teamScoreSigma = (
   rosterPositions: string[],
   numTeams: number,
 ): number => {
-  if (teamScores.length >= 8) return stddev(teamScores)
+  if (teamScores.length >= 8) return sampleSd(teamScores)
   const demand = starterDemand(rosterPositions, numTeams)
   const slots = startingSlots(rosterPositions)
   const perPosVar: Record<string, number> = {}
@@ -121,7 +108,7 @@ export const teamScoreSigma = (
       .filter((xs) => xs.length >= 3)
       .sort((a, b) => mean(b) - mean(a))
       .slice(0, Math.max(1, Math.round(demand[pos])))
-    perPosVar[pos] = mean(ranked.map((xs) => stddev(xs) ** 2))
+    perPosVar[pos] = mean(ranked.map((xs) => sampleSd(xs) ** 2))
   }
   const total = slots.reduce((acc, slot) => {
     const vars = slot.eligible.map((p) => perPosVar[p] ?? 0)
@@ -176,7 +163,7 @@ export const playerValues = (
     const scores = weekly.map((w) => w.pts)
     const sorted = [...scores].sort((a, b) => a - b)
     const ppg = mean(scores)
-    const sd = stddev(scores)
+    const sd = sampleSd(scores)
     const par = weekly.reduce((a, w) => a + w.par, 0)
     const war = weekly.reduce((a, w) => a + w.war, 0)
     let wSum = 0

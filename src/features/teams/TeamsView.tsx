@@ -33,6 +33,7 @@ import {
 } from '@/shared/ds'
 import RosterTable, { type Basis } from '@/shared/ui/RosterTable'
 import { MineTag } from '@/shared/ui/AvailabilityChip'
+import { mean } from '@/shared/lib/num'
 
 // Phones get a page per section, so the team's summary (figures, scout) is a page of its own there.
 // Wide screens show it above the tabs, and a link to the phone-only page lands on the roster.
@@ -72,7 +73,6 @@ const TeamPage = ({ data, analysis, rosterId, page, onPage, onTeam }: Omit<Teams
   // The league's averages, so each figure reads as above or below.
   const league = useMemo(() => {
     const all = analysis.teams.map((t) => seasonById[t.rosterId]).filter((x) => x && x.games > 0)
-    const mean = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0)
     return { ppg: mean(all.map((x) => x.ppg)), eff: mean(all.map((x) => x.efficiency)), lineup: mean(analysis.teams.map((t) => needs[t.rosterId]?.lineup ?? 0).filter((x) => x > 0)) }
   }, [analysis.teams, seasonById, needs])
 

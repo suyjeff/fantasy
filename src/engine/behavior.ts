@@ -18,6 +18,7 @@ import { formText, type Momentum } from './momentum'
 import type { LeagueHistory } from '@/data/useLeagueData'
 import type { TradeIdea } from './trades'
 import type { PlayerMap, SleeperTransaction } from '@/data/types'
+import { logistic, logit, median, round2 } from '@/shared/lib/num'
 
 export type TeamBehavior = {
   rosterId: number
@@ -68,13 +69,6 @@ export type LeagueBehavior = {
   /** Median value gap of accepted trades this season, pts/wk at today's prices. */
   medianGap: number | null
   movesTotal: number
-}
-
-const median = (xs: number[]) => {
-  if (!xs.length) return null
-  const s = [...xs].sort((a, b) => a - b)
-  const m = Math.floor(s.length / 2)
-  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2
 }
 
 const tradesFrom = (txs: SleeperTransaction[], season: string, map?: Record<number, number>): TradeRecord[] =>
@@ -352,9 +346,6 @@ export type AcceptRead = {
   ruledOut?: boolean
 }
 
-const logistic = (x: number) => 1 / (1 + Math.exp(-x))
-const logit = (p: number) => Math.log(p / (1 - p))
-
 /**
  * How an offer is likely to land: ACCEPT's terms added on the log-odds scale, then the deal's tier as a ceiling.
  *
@@ -497,7 +488,7 @@ export const acceptRead = (
     dormant: !!team?.dormant,
     cap,
     capped,
-    perceivedAsk: perceivedAsk == null ? null : Math.round(perceivedAsk * 100) / 100,
+    perceivedAsk: perceivedAsk == null ? null : round2(perceivedAsk),
     faab: sweetener,
     reasons: signals.map((s) => s.text),
     signals,

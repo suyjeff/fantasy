@@ -44,6 +44,7 @@ import { dropsLabel, type Recap } from '@/engine/recap'
 import { StickyScroll } from '@/shared/shell/StickyScroll'
 import { usePlayoffs } from '@/shared/hooks/usePlayoffs'
 import { PlayoffStatus, outRow } from '@/shared/ui/playoffs/Status'
+import { mean } from '@/shared/lib/num'
 
 type Sub = 'rankings' | 'standings' | 'schedule'
 const SUBS: Sub[] = ['rankings', 'standings', 'schedule']
@@ -125,8 +126,7 @@ const PowerView = ({
   const playoffTeams = Number(data.league.settings?.playoff_teams ?? 0)
 
   const leagueAvgPpg = useMemo(() => {
-    const xs = teams.map((t) => seasonById[t.rosterId]?.ppg ?? 0).filter((x) => x > 0)
-    return xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0
+    return mean(teams.map((t) => seasonById[t.rosterId]?.ppg ?? 0).filter((x) => x > 0))
   }, [teams, seasonById])
 
   // The playoff order: by record, except that a league with divisions seeds each division's winner first.

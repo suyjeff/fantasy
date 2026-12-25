@@ -9,6 +9,7 @@
 import { bracketOrder, isPlaceholderWeek, phi, rng, normals, seedOrder } from './forecast'
 import { roundName } from './playoffSim'
 import type { SleeperBracketGame, SleeperMatchup } from '@/data/types'
+import { sum } from '@/shared/lib/num'
 
 /** One side of a game: a team once known, its seed, and where it comes from (the winner or loser of an earlier game). */
 export type Side = { team: number | null; seed: number | null; from: { game: number; take: 'w' | 'l' } | null }
@@ -60,7 +61,6 @@ export type Bracket = {
   source: 'sleeper' | 'seeds'
 }
 
-const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0)
 
 /** Final standings order with the league's division rule (src/engine/forecast seedOrder): roster ids, seed 1 first. */
 export const seedsFrom = (rows: { rosterId: number; wins: number; ties?: number; pf: number }[], divisions?: Record<number, number>) =>

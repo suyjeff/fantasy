@@ -10,6 +10,7 @@ import type { ScheduleGame } from './context'
 import { countdown, longPastByCalendar, zonedInstant } from './gameTime'
 import { odds, ordinal } from '@/shared/lib/format'
 import type { PlayerMap, SleeperMatchup } from '@/data/types'
+import { round2 } from '@/shared/lib/num'
 
 /** A phrase about teams: plain text and team references, so the view can render names its own way. */
 export type Part = string | { team: number }
@@ -110,7 +111,6 @@ export type Recap = {
   calls: { good: Call | null; bad: Call | null }
 }
 
-const round2 = (x: number) => Math.round(x * 100) / 100
 
 export type RecapInput = {
   week: number

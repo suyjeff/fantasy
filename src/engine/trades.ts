@@ -14,6 +14,7 @@
 import { dealTier, tradeValue, UNTRADED_POSITIONS, type Currency } from './currency'
 import { optimalLineup, starterDemand, type LineupPlayer, type Slot } from './lineup'
 import type { PlayerMap } from '@/data/types'
+import { mean, round2, sum } from '@/shared/lib/num'
 
 /**
  * Projected (or realised) league-scored points per player, one entry per week.
@@ -24,8 +25,6 @@ export type Horizon = { week: number; pts: Record<string, number>; weight?: numb
 
 export type TradeTeam = { rosterId: number; players: string[] }
 
-const round2 = (x: number) => Math.round(x * 100) / 100
-const mean = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0)
 /** Weighted mean; falls back to the plain mean when no weights are given. */
 export const wmean = (xs: number[], ws?: number[]) => {
   if (!ws) return mean(xs)
@@ -412,7 +411,7 @@ export const teamNeeds = (
     const ranked = Object.keys(byPos).sort((a, b) => byPos[b] - byPos[a])
     out[team.rosterId] = {
       rosterId: team.rosterId,
-      lineup: round2(perTeamSlots[team.rosterId].reduce((a, b) => a + b, 0)),
+      lineup: round2(sum(perTeamSlots[team.rosterId])),
       slots: slotNeeds,
       byPos,
       worstPos: ranked[0] ?? null,

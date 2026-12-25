@@ -15,6 +15,7 @@ import { applyTrade, makeHorizonEval, wmean, type Horizon, type TradeTeam, type 
 import type { Slot } from './lineup'
 import type { PlayerMap } from '@/data/types'
 import { fmtSigned } from '@/shared/lib/format'
+import { round2 } from '@/shared/lib/num'
 
 export type DealMove = { player: string; from: number; to: number }
 export type DealFaab = { from: number; to: number; dollars: number }
@@ -81,7 +82,7 @@ export const readDeal = (deal: Deal, input: DealInput): DealRead => {
     const cuts = roster.filter((id) => !sends.includes(id) && !after.includes(id))
     const base = ev.perWeek(roster)
     const next = ev.perWeek(after)
-    const perWeek = weeks.map((week, i) => ({ week, delta: Math.round((next[i] - base[i]) * 100) / 100 }))
+    const perWeek = weeks.map((week, i) => ({ week, delta: round2(next[i] - base[i]) }))
     const lineup =
       Math.round(
         wmean(

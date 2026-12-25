@@ -38,6 +38,7 @@ import { valueAtRank, valueCurve, perceivedValues, type Consensus } from './cons
 import { starterDemand } from './lineup'
 import { lastName } from '@/shared/lib/names'
 import type { DraftBoard, PlayerMap, SleeperTransaction } from '@/data/types'
+import { round2 } from '@/shared/lib/num'
 
 /** Positions nobody trades for: left out of the trade search. */
 export const UNTRADED_POSITIONS = new Set(['K', 'DEF'])
@@ -101,7 +102,7 @@ export const tradeMarket = (input: { market: Record<string, number>; consensus?:
       num += draftWeight * drafted[id]
       den += draftWeight
     }
-    out[id] = Math.round((num / den) * 100) / 100
+    out[id] = round2(num / den)
   }
   return out
 }
@@ -366,7 +367,7 @@ export const dealTier = (input: {
     rank = r
     best = giveW[i]
   }
-  const out = (tier: DealTier, text: string | null): TierRead => ({ tier, gives: Math.round(giveV * 100) / 100, gets: Math.round(getV * 100) / 100, nothingBack, headline: head, text })
+  const out = (tier: DealTier, text: string | null): TierRead => ({ tier, gives: round2(giveV), gets: round2(getV), nothingBack, headline: head, text })
   if (!head) return out('fair', null)
   const role = roleOf(head)
   const st = standing[head]

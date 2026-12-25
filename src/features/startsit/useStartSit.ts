@@ -50,6 +50,7 @@ import { useAsgmMaybe } from '@/features/assistant/AsgmProvider'
 import { useAvailability } from '@/shared/hooks/useAvailability'
 import { useFantasy } from '@/shared/store/fantasy'
 import { useSlate } from '@/shared/hooks/useSlate'
+import { round } from '@/shared/lib/num'
 
 // The page's reading of a comparison: every number it shows, worked out from the league already loaded. The math
 // lives in src/features/startsit/lib/startSit; this gathers each player's week (the model's points, his chance to play, his spread, his
@@ -136,7 +137,6 @@ export type Read = {
   outside: boolean
 }
 
-const round1 = (x: number) => Math.round(x * 10) / 10
 
 /** The league's numbers the reading needs, built once per load. */
 const useEnv = () => {
@@ -298,7 +298,7 @@ const caseFor = (v: Verdict, opt: (k: string) => OptionRead | undefined, name: (
   const b = opt(v.next)
   if (!a || !b) return []
   const out: Reason[] = []
-  out.push({ tone: 'pos', text: `${round1(v.dMean) >= 0 ? `${round1(v.dMean).toFixed(1)} more` : `${round1(-v.dMean).toFixed(1)} fewer`} ${lineup ? 'lineup points' : 'points'} expected than with ${name(v.next)}` })
+  out.push({ tone: 'pos', text: `${round(v.dMean, 1) >= 0 ? `${round(v.dMean, 1).toFixed(1)} more` : `${round(-v.dMean, 1).toFixed(1)} fewer`} ${lineup ? 'lineup points' : 'points'} expected than with ${name(v.next)}` })
   out.push({ tone: 'pos', text: lineup ? `Your lineup scores more in ${Math.round(v.pBeat * 100)}% of simulated weeks` : `Outscores ${name(v.next)} in ${Math.round(v.pBeat * 100)}% of simulated weeks` })
   if (a.sum.p10 - b.sum.p10 >= 1) out.push({ tone: 'pos', text: `Safer floor: ${Math.round(a.sum.p10)} vs ${Math.round(b.sum.p10)} in a bad week` })
   else if (b.sum.p10 - a.sum.p10 >= 1) out.push({ tone: 'neg', text: `Lower floor: ${Math.round(a.sum.p10)} vs ${Math.round(b.sum.p10)} in a bad week` })

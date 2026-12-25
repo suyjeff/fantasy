@@ -12,6 +12,7 @@ import { Callout, SheetBody, SheetContent, SheetFooter, SheetHeader, SheetSectio
 import { scoutPlayers, useScout } from '@/shared/ui/ScoutReport'
 import { possessive } from '@/shared/lib/names'
 import { MineTag } from '@/shared/ui/AvailabilityChip'
+import { mean } from '@/shared/lib/num'
 
 /**
  * One team at a glance, over the page: where it stands, what it projects, how it got here and what it starts this
@@ -31,8 +32,7 @@ const TeamSheet = ({ rosterId }: { rosterId: number }) => {
   const aboutPlayers = useMemo(() => scoutPlayers(scout), [scout])
   const moves = useMoves(mine ? rosterId : null, 3)
   const league = useMemo(() => {
-    const xs = analysis.teams.map((t) => analysis.needs[t.rosterId]?.lineup ?? 0).filter((x) => x > 0)
-    return xs.reduce((a, b) => a + b, 0) / (xs.length || 1)
+    return mean(analysis.teams.map((t) => analysis.needs[t.rosterId]?.lineup ?? 0).filter((x) => x > 0))
   }, [analysis])
   const game = models.forecast?.nextWeek.find((g) => g.a === rosterId || g.b === rosterId)
   if (!team || !season) return null

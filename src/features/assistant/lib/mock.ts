@@ -9,7 +9,7 @@ import type { Deal } from '@/engine/deal'
 import { pickCards, subjectOf, type CardCandidate } from './cards'
 import { nameOf, teamName, type AsgmLeague } from './league'
 import { readQuestion, type Intent } from './pack'
-import { nflMatchup } from './resolve'
+import { nflMatchup, r1 } from './resolve'
 import { pronouns } from '@/shared/lib/pronoun'
 import type { AsgmCard, AsgmContext, AsgmErrorCode, AsgmEvent } from './types'
 import { ordinal } from '@/shared/lib/format'
@@ -37,8 +37,6 @@ const sleep = (ms: number, signal: AbortSignal) =>
       { once: true },
     )
   })
-
-const r1 = (x: number) => Math.round(x * 10) / 10
 
 /** Who the mock talks about: the asking team's best starters and bench, a partner, the best free agents. */
 export const mockCast = (lg: AsgmLeague) => {

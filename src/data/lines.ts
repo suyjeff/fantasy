@@ -18,6 +18,7 @@
 import { lineKept, type RawLine } from './sleeperTrim'
 import { scoreProjectionLine } from './scoring'
 import type { PlayerMap, StatLine, WeekStats } from './types'
+import { round2 } from '@/shared/lib/num'
 
 export type LineRow = { id: string; game: string; stat: string; line: number; over: number; under: number }
 
@@ -259,7 +260,7 @@ export const marketWeek = (input: { rows: LineRow[]; gameWeek: Record<string, nu
     // so the line scales Sleeper's league-scored kicker projection rather than replacing it.
     const standard = 3 * (base.fgm ?? 0) + (base.xpm ?? 0)
     const pts = kicking != null && players[id].pos === 'K' ? (standard > 0 ? sleeper * (kicking / standard) : kicking) : scoreProjectionLine(merged, scoring)
-    byId[id] = { props: reads, stats, pts: Math.round(pts * 100) / 100, sleeper: Math.round(sleeper * 100) / 100, anytimeTd }
+    byId[id] = { props: reads, stats, pts: round2(pts), sleeper: round2(sleeper), anytimeTd }
   }
   return { week, byId, players: Object.keys(byId).length, props, kickers }
 }

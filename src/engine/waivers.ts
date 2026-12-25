@@ -21,6 +21,7 @@ import type { Schedule } from './context'
 import type { MarketWeek } from '@/data/lines'
 import type { PlayerMap, TrendingEntry, WeekStats } from '@/data/types'
 import { ordinal } from '@/shared/lib/format'
+import { mean } from '@/shared/lib/num'
 
 export type StreamPos = 'QB' | 'RB' | 'WR' | 'TE' | 'K' | 'DEF'
 export const STREAM_POSITIONS: StreamPos[] = ['QB', 'RB', 'WR', 'TE', 'K', 'DEF']
@@ -172,7 +173,7 @@ export const positionSpread = (weekPoints: Record<number, Record<string, number>
   let df = 0
   for (const xs of Object.values(by)) {
     if (xs.length < 3) continue
-    const m = xs.reduce((a, b) => a + b, 0) / xs.length
+    const m = mean(xs)
     if (m < starter * 0.5) continue
     ss += xs.reduce((a, x) => a + (x - m) ** 2, 0)
     df += xs.length - 1

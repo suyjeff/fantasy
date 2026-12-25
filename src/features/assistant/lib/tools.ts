@@ -57,6 +57,7 @@ import {
 import type { AsgmAction, AsgmCard } from './types'
 import { callFor, matchupReason, names, NO_DOUBLE, playChance, REASONS_KEY, signOf, statusReason, tagged, type CallFact, type Facts, type Reason } from './judge'
 import { ordinal, recordText } from '@/shared/lib/format'
+import { sum } from '@/shared/lib/num'
 
 // ---------------------------------------------------------------------------------------------------------------
 // Shapes
@@ -115,7 +116,6 @@ const staleUsage = (lg: AsgmLeague, lastWeek: number) => {
 const poss = (name: string) => (/s$/i.test(name) ? `${name}'` : `${name}'s`)
 const posOf = (lg: AsgmLeague, id: string) => lg.data.players[id]?.pos ?? '?'
 const lname = (lg: AsgmLeague, id: string) => nameOf(lg, id)
-const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0)
 const lp = (lg: AsgmLeague, ids: string[], pts: (id: string) => number): LineupPlayer[] =>
   ids.filter((id) => lg.data.players[id]).map((id) => ({ id, fpos: lg.data.players[id].fpos?.length ? lg.data.players[id].fpos : [lg.data.players[id].pos], pts: pts(id) }))
 const slotName = (s: string) => s.replace('SUPER_FLEX', 'SF')

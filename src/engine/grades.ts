@@ -26,6 +26,7 @@ import { PRICING_VERSION } from './currency'
 import { blendGlobal, blendOffset, shareGrades, SHARED_DORMANT_MIN, type SharedPrior } from '@/data/sharedGrades'
 import type { TradeIdea } from './trades'
 import { writeStored } from '@/shared/lib/storage'
+import { logistic, logit } from '@/shared/lib/num'
 
 export type Grade = 'yes' | 'maybe' | 'no'
 export type GradeWhy = 'untouchable' | 'lopsided' | 'dormant' | 'fit'
@@ -86,9 +87,6 @@ export const WHY_LABEL: Record<GradeWhy, string> = {
   dormant: 'checked out',
   fit: "doesn't need it",
 }
-
-const logit = (p: number) => Math.log(p / (1 - p))
-const logistic = (x: number) => 1 / (1 + Math.exp(-x))
 
 /** One key per deal: who, and the players each way. */
 export const ideaKey = (i: Pick<TradeIdea, 'partnerId' | 'give' | 'get'>) => `${i.partnerId}|${[...i.give].sort().join(',')}>${[...i.get].sort().join(',')}`
