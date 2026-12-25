@@ -13,7 +13,7 @@
 
 import { limited, send } from './common'
 import { LEAGUE_ID, SITE, tradeAppUrl } from './links'
-import { BOTS, CARD, checkPng, clean, esc, int, newId, readBody, text, TTL_SECONDS, ID, type ShareEnv } from './share'
+import { BOTS, CARD, cardAlt, clean, esc, ID, int, pageHead, readBody, servePng, storeCard, text, type ShareEnv } from './share'
 import { MAX_DEAL_PARTS, MAX_DEAL_TEAMS, MAX_TRADE_META, parseTrade, tradeText, type LinkDeal } from './tradeLink'
 
 export { MAX_TRADE_META }
@@ -155,15 +155,7 @@ export async function handleTradePost(req: Request, env: ShareEnv, origin: strin
   if ('error' in body) return send({ error: body.error }, body.status, origin)
   const meta = parseTradeMeta(body.meta)
   if (typeof meta === 'string') return send({ error: meta }, 400, origin)
-  const dims = checkPng(body.png)
-  if (typeof dims === 'string') return send({ error: dims }, dims === 'png too large' ? 413 : 400, origin)
-  const id = newId()
-  const buf = body.png.buffer.slice(body.png.byteOffset, body.png.byteOffset + body.png.byteLength) as ArrayBuffer
-  await Promise.all([
-    env.GRADES.put(`t:${id}:png`, buf, { expirationTtl: TTL_SECONDS }),
-    env.GRADES.put(`t:${id}`, JSON.stringify({ v: 1, at: Date.now(), ...meta }), { expirationTtl: TTL_SECONDS }),
-  ])
-  return send({ id, url: `${new URL(req.url).origin}/t/${id}` }, 200, origin)
+  return storeCard('t', body.png, meta, req, env, origin)
 }
 
 const signed = (v: number) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toFixed(1)}`
@@ -205,27 +197,7 @@ const stripSummary = (strip: NonNullable<TradeMeta['strip']>, net: number | null
 /** The page, for bots and people alike: Open Graph tags, the card, the trade in words, and the way into the app. */
 export const tradePage = (meta: TradeMeta, id: string, origin: string) => {
   const page = `${origin}/t/${id}`
-  const image = `${origin}/t/${id}.png`
   const to = tradeAppUrl({ leagueId: meta.leagueId, season: meta.season, trade: meta.trade })
-  const alt = `${meta.title}: ${meta.description}`.slice(0, 300)
-  const tags = [
-    ['og:type', 'website'],
-    ['og:site_name', 'CeeEmCee'],
-    ['og:title', meta.title],
-    ['og:description', meta.description],
-    ['og:url', page],
-    ['og:image', image],
-    ['og:image:type', 'image/png'],
-    ['og:image:width', String(CARD.w)],
-    ['og:image:height', String(CARD.h)],
-    ['og:image:alt', alt],
-    ['twitter:card', 'summary_large_image'],
-    ['twitter:title', meta.title],
-    ['twitter:description', meta.description],
-    ['twitter:image', image],
-    ['twitter:image:alt', alt],
-    ['theme-color', '#111114'],
-  ]
   const side = (s: TradeMeta['sides'][number]) => `<section class="side${s.focus ? ' focus' : ''}">
 <h2>${esc(s.head)}</h2>
 <ul>${s.players
@@ -243,15 +215,7 @@ export const tradePage = (meta: TradeMeta, id: string, origin: string) => {
         )
         .join('')}</div>`
     : ''
-  return `<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${esc(meta.title)}</title>
-<meta name="description" content="${esc(meta.description)}">
-<meta name="robots" content="noindex">
-${tags.map(([k, v]) => `<meta ${k.startsWith('og:') ? 'property' : 'name'}="${k}" content="${esc(v)}">`).join('\n')}
+  return `${pageHead(meta, page)}
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#09090b;color:#fafafa;font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
@@ -305,7 +269,7 @@ li:first-child{border-top:0}
 <div class="eyebrow">${esc(meta.league)} · Week ${meta.week}</div>
 <h1>${esc(meta.title)}</h1>
 ${meta.from && meta.kind === 'pitch' ? '' : meta.from ? `<p class="by">Shared by ${esc(meta.from)}</p>` : ''}
-<img class="card" src="${esc(image)}" width="${CARD.w}" height="${CARD.h}" alt="${esc(alt)}">
+<img class="card" src="${esc(page)}.png" width="${CARD.w}" height="${CARD.h}" alt="${esc(cardAlt(meta))}">
 <div class="go">
 <a class="cta" href="${esc(to)}">Open in CeeEmCee →</a>
 <p>Opens this trade in the trade builder, with the numbers for your own team, if you’re in ${esc(meta.league)}. The first time, it asks for your fantasy username.</p>
@@ -326,13 +290,7 @@ export async function serveTrade(req: Request, env: ShareEnv): Promise<Response>
   const m = /^\/t\/([A-Za-z0-9]+)(\.png)?$/.exec(url.pathname)
   if (!m || !ID.test(m[1])) return text('Not found', 404)
   const [, id, png] = m
-  if (png) {
-    const buf = await env.GRADES.get(`t:${id}:png`, 'arrayBuffer')
-    if (!buf) return text('Not found', 404)
-    return new Response(req.method === 'HEAD' ? null : buf, {
-      headers: { 'content-type': 'image/png', 'cache-control': 'public, max-age=31536000, immutable', 'access-control-allow-origin': '*' },
-    })
-  }
+  if (png) return servePng(req, env, `t:${id}:png`)
   const stored = (await env.GRADES.get(`t:${id}`, 'json')) as (TradeMeta & { v?: number }) | null
   const meta = stored ? parseTradeMeta(stored) : null
   if (!meta || typeof meta === 'string') {

@@ -91,18 +91,16 @@ export const parseMeta = (raw: unknown): ShareMeta | string => {
 
 const bytesAt = (b: Uint8Array, at: number, want: number[]) => want.every((x, i) => b[at + i] === x)
 
-/** The picture's dimensions when it is a PNG of the size the preview card is, else why not. */
-export const checkPng = (png: Uint8Array): { w: number; h: number } | string => {
+/** Why a picture is refused: null for a PNG of the size the preview card is. */
+export const checkPng = (png: Uint8Array): string | null => {
   if (png.length > MAX_PNG) return 'png too large'
   if (png.length < 33 || !bytesAt(png, 0, PNG_SIGNATURE)) return 'not a png'
   // The first chunk must be IHDR, whose first two fields are the width and height.
   if (!bytesAt(png, 12, [0x49, 0x48, 0x44, 0x52])) return 'not a png'
   const dv = new DataView(png.buffer, png.byteOffset, png.byteLength)
-  const w = dv.getUint32(16)
-  const h = dv.getUint32(20)
-  if (w !== CARD.w || h !== CARD.h) return 'wrong size'
+  if (dv.getUint32(16) !== CARD.w || dv.getUint32(20) !== CARD.h) return 'wrong size'
   if (!bytesAt(png, png.length - PNG_END.length, PNG_END)) return 'truncated png'
-  return { w, h }
+  return null
 }
 
 const unbase64 = (s: string): Uint8Array | null => {
@@ -184,6 +182,19 @@ export const readBody = async (req: Request, maxMeta = MAX_META): Promise<{ meta
   }
 }
 
+/** Stores a card and its facts under a new id, or refuses the picture; answers with the link. `kind` is its place: s or t. */
+export const storeCard = async (kind: 's' | 't', png: Uint8Array, meta: object, req: Request, env: ShareEnv, origin: string): Promise<Response> => {
+  const bad = checkPng(png)
+  if (bad) return send({ error: bad }, bad === 'png too large' ? 413 : 400, origin)
+  const id = newId()
+  const buf = png.buffer.slice(png.byteOffset, png.byteOffset + png.byteLength) as ArrayBuffer
+  await Promise.all([
+    env.GRADES.put(`${kind}:${id}:png`, buf, { expirationTtl: TTL_SECONDS }),
+    env.GRADES.put(`${kind}:${id}`, JSON.stringify({ v: 1, at: Date.now(), ...meta }), { expirationTtl: TTL_SECONDS }),
+  ])
+  return send({ id, url: `${new URL(req.url).origin}/${kind}/${id}` }, 200, origin)
+}
+
 /** POST /share: validate, store, answer with the link's id. */
 export async function handlePost(req: Request, env: ShareEnv, origin: string, ip: string): Promise<Response> {
   if (limited(`s1:${ip}`, 6) || limited(`sh:${ip}`, 40, 3_600_000)) return send({ error: 'slow down' }, 429, origin, { 'retry-after': '60' })
@@ -191,27 +202,19 @@ export async function handlePost(req: Request, env: ShareEnv, origin: string, ip
   if ('error' in body) return send({ error: body.error }, body.status, origin)
   const meta = parseMeta(body.meta)
   if (typeof meta === 'string') return send({ error: meta }, 400, origin)
-  const dims = checkPng(body.png)
-  if (typeof dims === 'string') return send({ error: dims }, dims === 'png too large' ? 413 : 400, origin)
-  const id = newId()
-  const buf = body.png.buffer.slice(body.png.byteOffset, body.png.byteOffset + body.png.byteLength) as ArrayBuffer
-  await Promise.all([
-    env.GRADES.put(`s:${id}:png`, buf, { expirationTtl: TTL_SECONDS }),
-    env.GRADES.put(`s:${id}`, JSON.stringify({ v: 1, at: Date.now(), ...meta }), { expirationTtl: TTL_SECONDS }),
-  ])
-  return send({ id, url: `${new URL(req.url).origin}/s/${id}` }, 200, origin)
+  return storeCard('s', body.png, meta, req, env, origin)
 }
 
 export const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;')
 /** A string for inside a <script>: JSON, with the characters that could end the tag or the line escaped. */
 const js = (s: string) => JSON.stringify(s).replace(/</g, '\\u003c').replace(/>/g, '\\u003e').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029')
 
-/** The page link-preview bots read: Open Graph and Twitter tags, plus a way on for anyone who lands on it. */
-export const previewPage = (meta: ShareMeta, id: string, origin: string) => {
-  const page = `${origin}/s/${id}`
-  const image = `${origin}/s/${id}.png`
-  const to = appUrl(meta)
-  const alt = `${meta.title}: ${meta.description}`.slice(0, 300)
+export const cardAlt = (meta: { title: string; description: string }) => `${meta.title}: ${meta.description}`.slice(0, 300)
+
+/** A link page's opening, to the end of its Open Graph and Twitter tags. `page` is its address, the card's less `.png`. */
+export const pageHead = (meta: { title: string; description: string }, page: string) => {
+  const image = `${page}.png`
+  const alt = cardAlt(meta)
   const tags = [
     ['og:type', 'website'],
     ['og:site_name', 'CeeEmCee'],
@@ -238,7 +241,14 @@ export const previewPage = (meta: ShareMeta, id: string, origin: string) => {
 <title>${esc(meta.title)}</title>
 <meta name="description" content="${esc(meta.description)}">
 <meta name="robots" content="noindex">
-${tags.map(([k, v]) => `<meta ${k.startsWith('og:') ? 'property' : 'name'}="${k}" content="${esc(v)}">`).join('\n')}
+${tags.map(([k, v]) => `<meta ${k.startsWith('og:') ? 'property' : 'name'}="${k}" content="${esc(v)}">`).join('\n')}`
+}
+
+/** The page link-preview bots read: the tags, plus a way on for anyone who lands on it. */
+export const previewPage = (meta: ShareMeta, id: string, origin: string) => {
+  const page = `${origin}/s/${id}`
+  const to = appUrl(meta)
+  return `${pageHead(meta, page)}
 <style>
 body{margin:0;min-height:100vh;display:grid;place-items:center;background:#111114;color:#fafafa;font:16px/1.5 system-ui,sans-serif}
 main{width:min(560px,92vw);padding:24px 0;text-align:center}
@@ -248,7 +258,7 @@ a{display:inline-block;margin-top:20px;padding:12px 20px;border:1px solid #52a0f
 </head>
 <body>
 <main>
-<img src="${esc(image)}" width="${CARD.w}" height="${CARD.h}" alt="${esc(alt)}">
+<img src="${esc(page)}.png" width="${CARD.w}" height="${CARD.h}" alt="${esc(cardAlt(meta))}">
 <a href="${esc(to)}">Open Power Rank</a>
 </main>
 <script>location.replace(${js(to)})</script>
@@ -262,19 +272,22 @@ const redirect = (to: string) => new Response(null, { status: 302, headers: { lo
 export const text = (body: string, status: number, extra: Record<string, string> = {}) =>
   new Response(body, { status, headers: { 'content-type': 'text/html; charset=utf-8', 'x-robots-tag': 'noindex', ...extra } })
 
+/** A stored card, for anyone to keep for a year: its address never changes what it shows. */
+export const servePng = async (req: Request, env: ShareEnv, key: string) => {
+  const buf = await env.GRADES.get(key, 'arrayBuffer')
+  if (!buf) return text('Not found', 404)
+  return new Response(req.method === 'HEAD' ? null : buf, {
+    headers: { 'content-type': 'image/png', 'cache-control': 'public, max-age=31536000, immutable', 'access-control-allow-origin': '*' },
+  })
+}
+
 /** GET /s/:id (the page or the redirect) and GET /s/:id.png (the card). Open to anyone; there is nothing private in it. */
 export async function serve(req: Request, env: ShareEnv): Promise<Response> {
   const url = new URL(req.url)
   const m = /^\/s\/([A-Za-z0-9]+)(\.png)?$/.exec(url.pathname)
   if (!m || !ID.test(m[1])) return text('Not found', 404)
   const [, id, png] = m
-  if (png) {
-    const buf = await env.GRADES.get(`s:${id}:png`, 'arrayBuffer')
-    if (!buf) return text('Not found', 404)
-    return new Response(req.method === 'HEAD' ? null : buf, {
-      headers: { 'content-type': 'image/png', 'cache-control': 'public, max-age=31536000, immutable', 'access-control-allow-origin': '*' },
-    })
-  }
+  if (png) return servePng(req, env, `s:${id}:png`)
   const stored = (await env.GRADES.get(`s:${id}`, 'json')) as (ShareMeta & { v?: number }) | null
   const meta = stored ? parseMeta(stored) : null
   const bot = BOTS.test(req.headers.get('user-agent') ?? '')

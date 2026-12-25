@@ -24,7 +24,7 @@ const post = postTo('/share')
 
 describe('checkPng', () => {
   it('takes a PNG of the card size and nothing else', () => {
-    expect(checkPng(png())).toEqual({ w: 1200, h: 630 })
+    expect(checkPng(png())).toBeNull()
     expect(checkPng(png(1200, 600))).toBe('wrong size')
     expect(checkPng(png(630, 1200))).toBe('wrong size')
     const jpg = png()
