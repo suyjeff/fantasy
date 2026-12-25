@@ -433,16 +433,24 @@ export function* seasonSteps(f: Forecast): Generator<void, SeasonRead> {
 /** Seasons a run played once holds at a time: few enough to stay in the processor's cache. */
 const STRETCH = 64
 
-/** Tally seasons from..from+sims−1 of the stream. */
-export const simulateCounts = (input: SimInput): SimCounts => {
+/** A run played once, some seasons a step. */
+export function* simSteps(input: SimInput): Generator<void, Record<number, SimTeam>> {
   const b = newBank(input, Math.min(STRETCH, input.sims))
   const r = bankRunner(b, input, null)
-  do drawBank(b, b.drawn + STRETCH)
-  while (!r.step(STRETCH))
-  return r.result().counts
+  for (;;) {
+    drawBank(b, b.drawn + STRETCH)
+    if (r.step(STRETCH)) return bankOdds(r.result())
+    yield
+  }
 }
 
-export const simulateSeason = (input: SimInput): Record<number, SimTeam> => finishSim(simulateCounts(input))
+export const simulateSeason = (input: SimInput): Record<number, SimTeam> => {
+  const g = simSteps(input)
+  for (;;) {
+    const r = g.next()
+    if (r.done) return r.value
+  }
+}
 
 /** One season of a run kept whole, by index in its stream: what the playoff simulator shows. */
 export const playOne = (input: SimInput, from: number) => {

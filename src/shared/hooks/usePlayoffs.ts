@@ -6,9 +6,9 @@ import type { Analysis } from '@/engine/analysis'
 import { projectBracket, type BracketOdds, type LiveSide } from '@/engine/bracket'
 import type { Forecast } from '@/engine/forecast'
 import type { Models } from '@/engine/models'
-import { cachedReach, playReach } from '@/engine/playoffOdds'
 import { bracketsBefore, myPlace, playoffView, pointsBefore, teamPlayoffs, type MyPlace, type PlayoffView, type TeamPlayoffs } from '@/engine/playoffMode'
 import type { ReachRun } from '@/engine/seasonBank'
+import { cachedSeason, seasonRead } from '@/engine/seasonRead'
 import type { Slate } from '@/engine/slate'
 import type { LeagueData } from '@/data/useLeagueData'
 import { useFantasy } from '@/shared/store/fantasy'
@@ -40,16 +40,16 @@ export type Playoffs = PlayoffView & {
 
 /** Everyone's round odds from the forecast's seasons, worked out when first asked for. */
 const useReach = (f: Forecast | null, on: boolean) => {
-  const [state, setState] = useState<{ f: Forecast; r: ReachRun | null } | null>(() => (f && cachedReach(f) ? { f, r: cachedReach(f) } : null))
+  const [, landed] = useState<Forecast | null>(null)
   useEffect(() => {
-    if (!f || !on) return
-    const hit = cachedReach(f)
-    if (hit) return setState({ f, r: hit })
-    const ctl = new AbortController()
-    playReach(f, ctl.signal).then((r) => !ctl.signal.aborted && setState({ f, r }))
-    return () => ctl.abort()
+    if (!f || !on || cachedSeason(f)) return
+    let current = true
+    seasonRead(f).then(() => current && landed(f))
+    return () => {
+      current = false
+    }
   }, [f, on])
-  return state && state.f === f ? state.r : null
+  return cachedSeason(f)?.reach ?? null
 }
 
 type Projected = { odds: BracketOdds | null; bowl: BracketOdds | null }

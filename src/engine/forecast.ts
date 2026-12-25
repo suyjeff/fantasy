@@ -24,7 +24,7 @@ import { makeLineupEval, makeHorizonEval, type Horizon, type TradeTeam, type Wai
 import type { Slot } from './lineup'
 import type { TeamWeek } from './power'
 import type { PlayerMap } from '@/data/types'
-import { simulateCounts, simulateSeason } from './seasonBank'
+import { simSteps, simulateSeason } from './seasonBank'
 
 const round2 = (x: number) => Math.round(x * 100) / 100
 const round3 = (x: number) => Math.round(x * 1000) / 1000
@@ -459,7 +459,7 @@ export type SimInput = {
   sims: number
   /** The random stream (see simNormal). Runs that share it share their draws, season by season. */
   seed?: number
-  /** The first season to play: a run of `sims` plays seasons from..from+sims−1 of the stream, so slices add up. */
+  /** The first season to play: a run of `sims` plays seasons from..from+sims−1 of the stream. */
   from?: number
   /** Results fixed in advance, by lockKey: the winner's roster id. Their scores are drawn given that result. */
   locks?: Record<string, number>
@@ -596,7 +596,7 @@ export const lockedScores = (aWins: boolean, sa: number, sb: number, mu: number,
   return [(sum + m) / 2, (sum - m) / 2]
 }
 
-/** Raw tallies from a run of simulated seasons: sums, so slices of one stream add up to the whole run exactly. */
+/** Raw tallies from a run of simulated seasons. */
 export type SimCounts = {
   sims: number
   clinch: Record<number, SimTeam['clinch']>
@@ -648,24 +648,6 @@ export const compile = (input: SimInput) => {
 }
 
 export type Compiled = ReturnType<typeof compile>
-
-/** Slices of one stream added into one run. */
-export const addCounts = (parts: SimCounts[]): SimCounts => {
-  const out: SimCounts = { sims: 0, clinch: parts[0]?.clinch ?? {}, teams: {} }
-  for (const p of parts) {
-    out.sims += p.sims
-    for (const [id, t] of Object.entries(p.teams)) {
-      const o = (out.teams[Number(id)] ??= { wins: 0, playoffs: 0, bye: 0, final: 0, title: 0, seeds: t.seeds.map(() => 0) })
-      o.wins += t.wins
-      o.playoffs += t.playoffs
-      o.bye += t.bye
-      o.final += t.final
-      o.title += t.title
-      t.seeds.forEach((x, i) => (o.seeds[i] += x))
-    }
-  }
-  return out
-}
 
 /** Tallies as probabilities. */
 export const finishSim = (c: SimCounts): Record<number, SimTeam> => {
@@ -817,17 +799,8 @@ export const leverageOf = (base: Forecast, trade: TradeSides, post: Record<numbe
   return { me: delta(trade.me), partner: delta(trade.partner), after: { me: post[trade.me], partner: post[trade.partner] } }
 }
 
-/** Seasons per step of leverageSteps. */
-const LEVERAGE_STEP = 250
-
-/** A trade's effect, a few seasons at a time, for a thread that has other callers. */
+/** A trade's effect, a few seasons at a time, for a thread that has other callers; null with no weeks ahead to rate. */
 export function* leverageSteps(input: ForecastInput, base: Forecast, trade: TradeSides): Generator<void, Leverage | null> {
   const run = leverageRun(input, base, trade)
-  if (!run) return null
-  const parts: SimCounts[] = []
-  for (let at = 0; at < run.sims; at += LEVERAGE_STEP) {
-    parts.push(simulateCounts({ ...run, from: at, sims: Math.min(LEVERAGE_STEP, run.sims - at) }))
-    yield
-  }
-  return leverageOf(base, trade, finishSim(addCounts(parts)))
+  return run && leverageOf(base, trade, yield* simSteps(run))
 }

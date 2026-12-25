@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { recapOdds } from '@/__tests__/odds'
-import { buildRecap, dropsIn, dropsLabel, lineupCalls, mergeSims, recapOddsRuns, revealGate, revealStale, revealState, revealWeek, sortPasses, weeksBefore } from '../recap'
+import { buildRecap, dropsIn, dropsLabel, lineupCalls, revealGate, revealStale, revealState, revealWeek, sortPasses, weeksBefore } from '../recap'
 import { zonedInstant } from '../gameTime'
 import type { Forecast } from '../forecast'
 import { DEFAULT_POWER_WEIGHTS } from '../power'
@@ -217,24 +217,6 @@ describe('recapOdds', () => {
     // Team 4 won week 2, team 1 lost it.
     expect(odds[4].after.playoffs).toBeGreaterThan(odds[4].before.playoffs)
     expect(odds[1].after.playoffs).toBeLessThan(odds[1].before.playoffs)
-  })
-})
-
-describe('mergeSims', () => {
-  it('adds slices into exactly the whole run', () => {
-    const recap = buildRecap(base)
-    const forecast = { simInput: { teams: [1, 2, 3, 4], record: {}, schedule: [], mean: () => 100, sigma: 20, tau: 8, playoffWeeks: [5], playoffTeams: 2, sims: 400 }, sims: 400 } as unknown as Forecast
-    const schedule = [3, 4].flatMap((week) => [
-      { week, a: 1, b: 2 },
-      { week, a: 3, b: 4 },
-    ])
-    const runs = recapOddsRuns({ ...base, recap, forecast, schedule, weeksLeft: 2 })
-    const merged = mergeSims([runs.after(0, 200), runs.after(1, 200)])
-    expect(merged).toEqual(mergeSims([runs.after(0, 400)]))
-    const p = Object.values(merged).reduce((a, t) => a + t.playoffs, 0)
-    // Two of four teams make it in every season, so the odds sum to two (each rounded to 0.001).
-    expect(Math.abs(p - 2)).toBeLessThanOrEqual(0.002)
-    expect(Math.abs(merged[1].seeds.reduce((a, x) => a + x, 0) - 1)).toBeLessThanOrEqual(0.002)
   })
 })
 

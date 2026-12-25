@@ -3,8 +3,8 @@
 // after are the same composite the Power page shows: before on the weeks through last week, with each roster as it
 // went into the week and its players valued on those weeks; after on the weeks through this one, as it stands now.
 
-import { addCounts, finishSim, winProb, type Forecast, type SimCounts, type SimTeam } from './forecast'
-import { simulateCounts } from './seasonBank'
+import { winProb, type Forecast, type SimTeam } from './forecast'
+import { simSteps } from './seasonBank'
 import type { Slot } from './lineup'
 import { activeParts, buildTeamSeasons, buildTeamWeeks, computePower, type PowerWeights, type TeamSeason, type TeamWeek } from './power'
 import type { ScheduleGame } from './context'
@@ -373,12 +373,8 @@ export type RecapOddsInput = {
   weeksLeft: number
 }
 
-/**
- * The two simulations behind the reveal's odds, before and after the week, each runnable in slices: `slice(k, sims)` plays
- * seasons k·sims to (k+1)·sims − 1 of the forecast's stream, the same seasons on both sides. Slices added together
- * (mergeSims) are the whole run exactly, so a caller can spread the work over idle moments.
- */
-export const recapOddsRuns = (opts: RecapOddsInput) => {
+/** Those odds, some seasons a step; `now` stands in for the seasons after the week when they are already played. */
+export function* recapOddsSteps(opts: RecapOddsInput, now: Record<number, SimTeam> | null): Generator<void, Record<number, Odds>> {
   const { recap, rosterIds, forecast } = opts
   const weeks = [...opts.priorWeeks, recap.week]
   const teamWeeks = buildTeamWeeks(opts.matchupsByWeek, weeks, opts.slots, opts.players, { median: forecast.simInput.median })
@@ -389,23 +385,11 @@ export const recapOddsRuns = (opts: RecapOddsInput) => {
   }
   const ahead = opts.schedule.filter((g) => g.week > recap.week)
   const thisWeek = recap.games.map((g) => ({ week: recap.week, a: g.a, b: g.b }))
-  const recordBefore = rec(opts.priorWeeks)
-  const recordAfter = rec(weeks)
   const base = { ...forecast.simInput, teams: rosterIds, locks: undefined }
-  return {
-    before: (k: number, sims: number) => simulateCounts({ ...base, sims, from: k * sims, record: recordBefore, schedule: [...thisWeek, ...ahead], weeksLeft: opts.weeksLeft + 1 }),
-    after: (k: number, sims: number) => simulateCounts({ ...base, sims, from: k * sims, record: recordAfter, schedule: ahead, weeksLeft: opts.weeksLeft }),
-  }
+  const before = yield* simSteps({ ...base, record: rec(opts.priorWeeks), schedule: [...thisWeek, ...ahead], weeksLeft: opts.weeksLeft + 1 })
+  const after = now ?? (yield* simSteps({ ...base, record: rec(weeks), schedule: ahead, weeksLeft: opts.weeksLeft }))
+  return Object.fromEntries(rosterIds.map((id) => [id, { before: before[id], after: after[id] }]))
 }
-
-/** Slices of one run added into the whole. */
-export const mergeSims = (parts: SimCounts[]): Record<number, SimTeam> => finishSim(addCounts(parts))
-
-export const joinOdds = (rosterIds: number[], before: Record<number, SimTeam>, after: Record<number, SimTeam>): Record<number, Odds> =>
-  Object.fromEntries(rosterIds.map((id) => [id, { before: before[id], after: after[id] }]))
-
-/** Seasons per slice when the simulation is spread over idle time. */
-export const RECAP_SLICE = 125
 
 /**
  * The passes of an odd-even transposition sort from one order to another: each pass swaps neighbours that are out

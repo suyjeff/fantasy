@@ -10,7 +10,7 @@ import { searchTrades } from '../search'
 import { drawSteps, newBank, reachSteps, seasonSteps } from '../seasonBank'
 import { strengthBefore } from '../strength'
 import { tradeSteps } from '../tradeBase'
-import { DEFAULT_TRADE_CONFIG, SUGGESTED_TRADE_CONFIG } from '../trades'
+import { DEFAULT_TRADE_CONFIG, drain, SUGGESTED_TRADE_CONFIG } from '../trades'
 import { DEFAULT_MODEL } from '../war'
 import { fixtureData } from '@/__tests__/assistantFixture'
 import { fakeIdb } from '@/__tests__/fakeIdb'
@@ -18,12 +18,6 @@ import { fakeIdb } from '@/__tests__/fakeIdb'
 // What the engine's worker works out from a build it holds, against the page's own way of getting the same numbers; the
 // worker's side of an ask, and the page's when a league is opened whole from the last visit.
 
-const drain = <T>(g: Generator<unknown, T>): T => {
-  for (;;) {
-    const r = g.next()
-    if (r.done) return r.value
-  }
-}
 const data = fixtureData()
 const built = createBuilder()(data, {}, DEFAULT_MODEL)
 const f = built.models.forecast!

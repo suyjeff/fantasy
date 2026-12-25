@@ -4,7 +4,7 @@
 import { acceptRead, ODDS_MIN, oddsLabel, oddsPhrase } from '@/engine/behavior'
 import { dealFromIdea, readDeal, rostersOf, type Deal } from '@/engine/deal'
 import { suggestBid } from '@/engine/faab'
-import { leverageOf, leverageRun, lockKey, phi, phiInv, type SimTeam } from '@/engine/forecast'
+import { leverageSteps, lockKey, phi, phiInv, type SimTeam } from '@/engine/forecast'
 import { optimalLineup, type LineupPlayer } from '@/engine/lineup'
 import { leanOf, playerCV } from '@/engine/oneGame'
 import { myPlayoffs, tradeWindow } from '@/engine/playoffMode'
@@ -13,7 +13,7 @@ import { dropCandidates } from '@/engine/moves'
 import { loadNews } from '@/data/news'
 import { simInputFor } from '@/engine/playoffSim'
 import { scoutTeam } from '@/engine/scout'
-import { runSim } from '@/engine/simRunner'
+import { runSim, runSteps } from '@/engine/simRunner'
 import { describeStanding } from '@/engine/currency'
 import { spanText } from '@/engine/context'
 import { pairSwaps } from '@/engine/swaps'
@@ -248,10 +248,7 @@ const tradeLeverage = async (lg: AsgmLeague, me: number, partner: number, give: 
   const mine = lg.analysis.teamById[me].players
   const theirs = lg.analysis.teamById[partner].players
   const trade = { me, partner, myRoster: applyTrade(mine, give, get, cap, pts), theirRoster: applyTrade(theirs, get, give, cap, pts) }
-  const run = leverageRun(lg.models.forecastInput, f, trade)
-  if (!run) return null
-  const post = await runSim(run, { urgent: true, signal })
-  return post ? leverageOf(f, trade, post) : null
+  return runSteps(leverageSteps(lg.models.forecastInput, f, trade), { signal }).done
 }
 
 // ---------------------------------------------------------------------------------------------------------------

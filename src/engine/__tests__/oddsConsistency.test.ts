@@ -14,18 +14,17 @@ import {
   playoffRoundWeeks,
   rng,
   simNormal,
-  addCounts,
   finishSim,
   type Forecast,
   type ForecastInput,
   type SimInput,
   type SimTeam,
 } from '../forecast'
-import { simulateCounts, simulateSeason } from '../seasonBank'
+import { simulateSeason } from '../seasonBank'
 import { simInputFor, simulateOnce } from '../playoffSim'
 import { runSim } from '../simRunner'
 import { recapOdds, tradeLeverage, weekStakes } from '@/__tests__/odds'
-import { recapOddsRuns, mergeSims, type Recap } from '../recap'
+import type { Recap } from '../recap'
 import { buildTeamSeasons, buildTeamWeeks } from '../power'
 import { startingSlots } from '../lineup'
 import type { PlayerMap, SleeperMatchup } from '@/data/types'
@@ -154,11 +153,6 @@ describe.each(Object.entries(LEAGUES))('odds are one simulation: %s', (name, L) 
     expect(simulateSeason(f.simInput)).toEqual(f.sim)
   })
 
-  it('adds simulated slices up to the whole run exactly', () => {
-    const half = f.sims / 2
-    expect(finishSim(addCounts([simulateCounts({ ...f.simInput, sims: half }), simulateCounts({ ...f.simInput, sims: half, from: half })]))).toEqual(f.sim)
-  })
-
   it('stakes bracket the odds: a loss, the odds now and a win, in that order, for every team this week', () => {
     const stakes = weekStakes(f)
     for (const g of f.nextWeek)
@@ -188,10 +182,6 @@ describe.each(Object.entries(LEAGUES))('odds are one simulation: %s', (name, L) 
     const opts = { recap, priorWeeks: L.playedWeeks.slice(0, -1), matchupsByWeek: L.matchupsByWeek, slots: L.slots, players: L.players, rosterIds: ids, forecast: f, schedule: input.schedule, weeksLeft: input.weeksLeft! }
     const odds = recapOdds(opts)
     for (const t of ids) expect(odds[t].after).toEqual(f.sim[t])
-    // In slices, as the reveal runs it in idle time.
-    const runs = recapOddsRuns(opts)
-    const k = f.sims / 4
-    expect(mergeSims([0, 1, 2, 3].map((i) => runs.after(i, k)))).toEqual(f.sim)
     // Before the week is the same seasons with the week still to play: its odds add up the same way.
     near(sum(ids.map((t) => odds[t].before.playoffs)), nPlayoff, n)
   })
