@@ -150,7 +150,7 @@ const AssistantSection = ({ onClose }: { onClose: () => void }) => {
             // Gone in the same commit, as for the tour, so the GM opens over the page rather than under this dialog.
             onClose()
             if (!s.onPage) control.open()
-            s.setSettings(true)
+            s.setPane('settings')
           }}
         >
           Open

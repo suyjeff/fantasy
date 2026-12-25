@@ -87,8 +87,6 @@ export type AsgmState = {
   /** What shows in place of the conversation: the settings, or the list of past conversations. */
   pane: AsgmPane
   setPane: (p: AsgmPane) => void
-  settings: boolean
-  setSettings: (on: boolean) => void
   // Where questions go.
   provider: Provider
   mock: boolean
@@ -187,8 +185,6 @@ export const AsgmProvider = ({
   const [open, setOpen] = useState(false)
   const [docked, setDockedState] = useState(readDock)
   const [pane, setPane] = useState<AsgmPane>('chat')
-  const settings = pane === 'settings'
-  const setSettings = useCallback((on: boolean) => setPane(on ? 'settings' : 'chat'), [])
   const [focusTick, setFocusTick] = useState(0)
   const [unread, setUnread] = useState(false)
   const [draft, setDraft] = useState('')
@@ -610,8 +606,6 @@ export const AsgmProvider = ({
     unread,
     pane,
     setPane,
-    settings,
-    setSettings,
     provider,
     mock,
     use,

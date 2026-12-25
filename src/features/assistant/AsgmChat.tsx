@@ -101,7 +101,7 @@ const Header = ({ variant, titleId, onClose, onDock, onExpand }: { variant: Chat
             <AddIcon size={12} />
           </IconBtn>
         )}
-        <IconBtn label="Settings" title={s.settings ? 'Settings (showing): press to go back to the conversation' : 'Settings: model and key'} pressed={s.settings} onClick={() => s.setSettings(!s.settings)} data-asgm-pane="settings">
+        <IconBtn label="Settings" title={s.pane === 'settings' ? 'Settings (showing): press to go back to the conversation' : 'Settings: model and key'} pressed={s.pane === 'settings'} onClick={() => s.setPane(s.pane === 'settings' ? 'chat' : 'settings')} data-asgm-pane="settings">
           <GearIcon size={14} />
         </IconBtn>
         {onDock && <IconBtn d={variant === 'dock' ? FLOAT : DOCK} label={variant === 'dock' ? 'Float the window' : 'Dock to the right'} onClick={onDock} />}
@@ -360,7 +360,7 @@ const ErrorNote = ({ m, onRetry }: { m: Gm; onRetry?: () => void }) => {
       {(needKey || (onRetry && e.code !== 'quota' && e.code !== 'budget')) && (
         <div className="mt-2.5 flex flex-wrap gap-2">
           {needKey && (
-            <button type="button" onClick={() => s.setSettings(true)} className="asgm-press h-ctl-md border border-transparent bg-ff-text px-3 text-12.5 font-medium text-ff-panel hover:bg-ff-text/85">
+            <button type="button" onClick={() => s.setPane('settings')} className="asgm-press h-ctl-md border border-transparent bg-ff-text px-3 text-12.5 font-medium text-ff-panel hover:bg-ff-text/85">
               {e.code === 'key' ? 'Check your key' : 'Add your own key'}
             </button>
           )}
