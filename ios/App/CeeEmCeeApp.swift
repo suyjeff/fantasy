@@ -5,6 +5,16 @@ struct CeeEmCeeApp: App {
     var body: some Scene {
         WindowGroup {
             Tabs()
+                .preferredColorScheme(launchAppearance)
+        }
+    }
+
+    /// `-appearance dark` or `-appearance light` opens the app that way. Without it, the phone decides.
+    private var launchAppearance: ColorScheme? {
+        switch UserDefaults.standard.string(forKey: "appearance") {
+        case "dark": .dark
+        case "light": .light
+        default: nil
         }
     }
 }

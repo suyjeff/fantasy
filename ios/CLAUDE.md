@@ -15,7 +15,7 @@ Check that `result.txt` names the commit you pushed. Look at every picture your 
 
 A run takes about ten minutes, sometimes with a wait for a machine first, and a new push cancels the one before it. So push finished steps, and work on something else meanwhile.
 
-- A UI test publishes a picture by keeping an attachment (`keep` in `UITests/LaunchTests.swift`). Keep one for every screen and state you change, light and dark.
+- A UI test publishes a picture by keeping an attachment (`keep` in `UITests/LaunchTests.swift`). Keep one for every screen and state you change, light and dark. Launch with `-appearance dark` for dark: the test tool's own switch does nothing on GitHub's simulator.
 - Compile and test plain Swift packages here first, with Swift for Linux. Only code that imports SwiftUI, JavaScriptCore or another Apple framework has to wait for the Mac.
 - `App/` and `UITests/` are synchronized folders: a new file joins the build without touching `project.pbxproj`.
 - The workflow names its Xcode version, because the runner's default was unreliable in the simulator. If runs start hanging after GitHub updates its machines, try the other versions side by side before touching the tests.
