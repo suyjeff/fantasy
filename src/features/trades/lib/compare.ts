@@ -7,6 +7,7 @@
 
 import { oddsLabelOf } from '@/engine/behavior'
 import { dealActive, dealKey, type Deal, type DealFaab, type DealMove } from '@/engine/deal'
+import { fmtSigned } from '@/shared/lib/format'
 
 export const MAX_COMPARE = 4
 
@@ -202,7 +203,6 @@ const names = (cols: VerdictCol[], idx: number[]) => {
   return `Trades ${letters.slice(0, -1).join(', ')} and ${letters[letters.length - 1]}`
 }
 const verb = (idx: number[], one: string, many: string) => (idx.length === 1 ? one : many)
-const signed = (v: number, d = 1) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toFixed(d)}`
 /** A chance to accept as the cards say it, in a sentence: "likely", "a long shot". */
 const oddsOf = (p: number) => {
   const w = oddsLabelOf(p).label.toLowerCase()
@@ -237,7 +237,7 @@ export const verdictText = (cols: VerdictCol[]): string => {
   if (cols.length === 1) {
     const c = cols[0]
     const odds = c.odds != null ? `; their odds: ${oddsOf(c.odds)}` : ''
-    return `${c.label}: ${signed(c.lineup!)}/wk for your lineup${odds}. Add another trade to compare it with.`
+    return `${c.label}: ${fmtSigned(c.lineup!)}/wk for your lineup${odds}. Add another trade to compare it with.`
   }
   // Best by each measure, among the trades that can be made. Ties within 0.1/wk (or 2 points of odds) share it.
   const pick = (get: (c: VerdictCol) => number | null | undefined, tie: number) => {
@@ -259,12 +259,12 @@ export const verdictText = (cols: VerdictCol[]): string => {
   const parts: string[] = []
   // The trades the measures compare: those that can be made and priced.
   const all = live.filter(([c]) => !c.unpriced).length
-  if (gain.top != null && gain.top <= 0.05) parts.push(`None of these makes your lineup better; ${names(cols, gain.idx)} ${verb(gain.idx, 'costs', 'cost')} it least (${signed(gain.top)}/wk)`)
+  if (gain.top != null && gain.top <= 0.05) parts.push(`None of these makes your lineup better; ${names(cols, gain.idx)} ${verb(gain.idx, 'costs', 'cost')} it least (${fmtSigned(gain.top)}/wk)`)
   else if (gain.top != null)
     parts.push(
       gain.idx.length === all && all > 1
-        ? `${names(cols, gain.idx)} add about the same this season (${signed(gain.top)}/wk)`
-        : `${names(cols, gain.idx)} ${verb(gain.idx, 'adds', 'add')} the most this season (${signed(gain.top)}/wk)`,
+        ? `${names(cols, gain.idx)} add about the same this season (${fmtSigned(gain.top)}/wk)`
+        : `${names(cols, gain.idx)} ${verb(gain.idx, 'adds', 'add')} the most this season (${fmtSigned(gain.top)}/wk)`,
     )
   const sameAs = (a: number[], b: number[]) => a.length === b.length && a.every((i) => b.includes(i))
   if (yes.top != null) {
@@ -273,6 +273,6 @@ export const verdictText = (cols: VerdictCol[]): string => {
   }
   // The playoff odds only when they point to a trade the other two do not name, and the change is worth a mention.
   if (po.top != null && po.top >= 0.005 && po.idx.length < all && !po.idx.some((i) => gain.idx.includes(i) || yes.idx.includes(i)))
-    parts.push(`${names(cols, po.idx)} ${verb(po.idx, 'does', 'do')} most for your playoff odds (${signed(po.top * 100)}pt)`)
+    parts.push(`${names(cols, po.idx)} ${verb(po.idx, 'does', 'do')} most for your playoff odds (${fmtSigned(po.top * 100)}pt)`)
   return `${parts.join('; ')}.`
 }

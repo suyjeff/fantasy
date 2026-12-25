@@ -50,6 +50,9 @@ import { useAsgmMaybe } from '@/features/assistant/AsgmProvider'
 import { useAvailability } from '@/shared/hooks/useAvailability'
 import { useFantasy } from '@/shared/store/fantasy'
 import { useSlate } from '@/shared/hooks/useSlate'
+import { round } from '@/shared/lib/num'
+import { odds, pct } from '@/shared/lib/format'
+import { readJson, writeStored } from '@/shared/lib/storage'
 
 // The page's reading of a comparison: every number it shows, worked out from the league already loaded. The math
 // lives in src/features/startsit/lib/startSit; this gathers each player's week (the model's points, his chance to play, his spread, his
@@ -136,7 +139,6 @@ export type Read = {
   outside: boolean
 }
 
-const round1 = (x: number) => Math.round(x * 10) / 10
 
 /** The league's numbers the reading needs, built once per load. */
 const useEnv = () => {
@@ -298,18 +300,18 @@ const caseFor = (v: Verdict, opt: (k: string) => OptionRead | undefined, name: (
   const b = opt(v.next)
   if (!a || !b) return []
   const out: Reason[] = []
-  out.push({ tone: 'pos', text: `${round1(v.dMean) >= 0 ? `${round1(v.dMean).toFixed(1)} more` : `${round1(-v.dMean).toFixed(1)} fewer`} ${lineup ? 'lineup points' : 'points'} expected than with ${name(v.next)}` })
-  out.push({ tone: 'pos', text: lineup ? `Your lineup scores more in ${Math.round(v.pBeat * 100)}% of simulated weeks` : `Outscores ${name(v.next)} in ${Math.round(v.pBeat * 100)}% of simulated weeks` })
+  out.push({ tone: 'pos', text: `${round(v.dMean, 1) >= 0 ? `${round(v.dMean, 1).toFixed(1)} more` : `${round(-v.dMean, 1).toFixed(1)} fewer`} ${lineup ? 'lineup points' : 'points'} expected than with ${name(v.next)}` })
+  out.push({ tone: 'pos', text: lineup ? `Your lineup scores more in ${pct(v.pBeat)} of simulated weeks` : `Outscores ${name(v.next)} in ${pct(v.pBeat)} of simulated weeks` })
   if (a.sum.p10 - b.sum.p10 >= 1) out.push({ tone: 'pos', text: `Safer floor: ${Math.round(a.sum.p10)} vs ${Math.round(b.sum.p10)} in a bad week` })
   else if (b.sum.p10 - a.sum.p10 >= 1) out.push({ tone: 'neg', text: `Lower floor: ${Math.round(a.sum.p10)} vs ${Math.round(b.sum.p10)} in a bad week` })
   if (a.sum.p90 - b.sum.p90 >= 1) out.push({ tone: 'pos', text: `Higher ceiling: ${Math.round(a.sum.p90)} vs ${Math.round(b.sum.p90)}` })
   for (const f of facts(v.pick)) {
     if (f.matchup === 'favorable') out.push({ tone: 'pos', text: `${f.name} draws a soft matchup for a ${f.pos}` })
     if (f.matchup === 'unfavorable') out.push({ tone: 'neg', text: `${f.name} draws a tough matchup for a ${f.pos}` })
-    if (f.status && f.play < 1) out.push({ tone: 'warn', text: `${f.name} is ${f.status.toLowerCase()}: ${Math.round(f.play * 100)}% to play` })
+    if (f.status && f.play < 1) out.push({ tone: 'warn', text: `${f.name} is ${f.status.toLowerCase()}: ${pct(f.play)} to play` })
   }
   if (v.dWin != null && a.win != null && b.win != null && Math.abs(v.dWin) >= 0.005)
-    out.push({ tone: 'pos', text: `Your win odds ${Math.round(b.win * 100)}% → ${Math.round(a.win * 100)}%` })
+    out.push({ tone: 'pos', text: `Your win odds ${odds(b.win)} → ${odds(a.win)}` })
   return out.slice(0, 5)
 }
 
@@ -503,24 +505,14 @@ type Saved = { players: string[]; sets: string[][] }
 
 const KEY = (league: string) => `ff:startsit:${league}`
 const load = (league: string): Saved | null => {
-  try {
-    const raw = JSON.parse(window.localStorage.getItem(KEY(league)) ?? 'null') as Partial<Saved> | null
-    if (!raw || !Array.isArray(raw.players) || !Array.isArray(raw.sets)) return null
-    return {
-      players: raw.players.filter((x): x is string => typeof x === 'string').slice(0, MAX_PICKS),
-      sets: [0, 1].map((i) => (Array.isArray(raw.sets?.[i]) ? (raw.sets![i] as unknown[]).filter((x): x is string => typeof x === 'string').slice(0, SET_SIZE) : [])),
-    }
-  } catch {
-    return null
+  const raw = readJson<Partial<Saved> | null>(KEY(league), null)
+  if (!raw || !Array.isArray(raw.players) || !Array.isArray(raw.sets)) return null
+  return {
+    players: raw.players.filter((x): x is string => typeof x === 'string').slice(0, MAX_PICKS),
+    sets: [0, 1].map((i) => (Array.isArray(raw.sets?.[i]) ? (raw.sets![i] as unknown[]).filter((x): x is string => typeof x === 'string').slice(0, SET_SIZE) : [])),
   }
 }
-const save = (league: string, s: Saved) => {
-  try {
-    window.localStorage.setItem(KEY(league), JSON.stringify(s))
-  } catch {
-    // Storage blocked: the comparison lasts this visit.
-  }
-}
+const save = (league: string, s: Saved) => void writeStored(KEY(league), JSON.stringify(s))
 
 /**
  * Who is being compared, kept per league in this browser so a comparison is there when you come back. A first visit

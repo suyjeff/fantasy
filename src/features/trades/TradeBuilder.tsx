@@ -38,6 +38,7 @@ import {
   Glyph,
   MINIMIZE,
   IconButton,
+  recordText,
 } from '@/shared/ds'
 import PlayerName from '@/shared/ui/PlayerName'
 import TeamName from '@/shared/ui/TeamName'
@@ -129,7 +130,7 @@ const TeamsSection = ({ deal, update, onView, onClear }: { deal: Deal; update: D
   const open = canAdd && (choosing || partners.length === 0)
   const record = (id: number) => {
     const s = analysis.seasonById[id]
-    return s ? `${s.wins}-${s.losses}${s.ties ? `-${s.ties}` : ''}` : ''
+    return s ? recordText(s) : ''
   }
   const facts = (id: number) => [record(id), analysis.needs[id]?.worstPos && `needs ${analysis.needs[id]?.worstPos}`].filter(Boolean).join(' · ')
   const add = (id: number) => {

@@ -1,4 +1,4 @@
-import React, { useMemo, useRef } from 'react'
+import { useMemo, useRef } from 'react'
 import { findMoves, type Move } from '@/engine/moves'
 import { useFantasy } from '@/shared/store/fantasy'
 import { providerName } from '@/data/useLeagueData'

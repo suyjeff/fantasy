@@ -20,6 +20,7 @@ import { lastName } from '@/shared/lib/names'
 import { streakOf, type TeamSeason } from './power'
 import type { PlayerMap } from '@/data/types'
 import type { WeekPoints } from './war'
+import { round, round2 } from '@/shared/lib/num'
 
 export type FormKind = 'buy-low' | 'sell-high'
 
@@ -123,8 +124,6 @@ export type FormInput = {
   sd: number
 }
 
-const round = (x: number, d = 2) => Math.round(x * 10 ** d) / 10 ** d
-
 /**
  * Is this player a buy-low or a sell-high right now? Only on clear evidence: a gap well past the position's
  * noise, a player who was expected to matter, healthy now, the model's outlook for him unmoved, and no sign
@@ -173,7 +172,7 @@ export const classifyForm = (input: FormInput): PlayerForm | null => {
     actual: round(actual, 1),
     expected: round(expected, 1),
     games: window.length,
-    z: round(z),
+    z: round2(z),
     factor: round(kind === 'buy-low' ? 1 - move : 1 + move, 3),
   }
 }
@@ -280,7 +279,7 @@ export const teamMood = (rosterId: number, streak: number, playoffs: number | nu
     const safe = clinch === 'in' || (playoffs != null && playoffs > BUBBLE.high)
     urgency = -0.6 * run * (safe ? 1 : 0.6)
   }
-  urgency = Math.round(urgency * 100) / 100
+  urgency = round2(urgency)
   let text: string | null = null
   if (urgency > 0) {
     const lost = `lost ${-streak} straight`

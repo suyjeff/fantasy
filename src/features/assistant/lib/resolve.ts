@@ -8,9 +8,9 @@ import { roundName } from '@/engine/playoffSim'
 import type { TrimmedPlayer } from '@/data/types'
 import { impliedTotals, mostWords, pointsAllowed, type Allowed, type StreamPos, type TeamTotal } from '@/engine/waivers'
 import type { AsgmLeague } from './league'
+import { pct } from '@/shared/lib/format'
 
 export const r1 = (x: number | null | undefined) => (x == null || !Number.isFinite(x) ? 0 : Math.round(x * 10) / 10)
-export const pct = (p: number | null | undefined) => (p == null || !Number.isFinite(p) ? '–' : p >= 0.995 ? '>99%' : p > 0 && p < 0.005 ? '<1%' : `${Math.round(p * 100)}%`)
 /** +1.2 / −0.4; anything that rounds to zero reads +0.0, never −0.0. */
 export const signed = (x: number, d = 1) => {
   const v = Number((x ?? 0).toFixed(d))

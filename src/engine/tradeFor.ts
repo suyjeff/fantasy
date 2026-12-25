@@ -9,8 +9,9 @@
 import { ODDS_MIN, oddsPhrase, type AcceptRead } from './behavior'
 import { UNTRADED_POSITIONS } from './currency'
 import { dealFromIdea, type Deal } from './deal'
-import { scoreTrades, type TradeIdea, type TradeTeam } from './trades'
+import { ideaKey, scoreTrades, type TradeIdea, type TradeTeam } from './trades'
 import type { PlayerMap } from '@/data/types'
+import { fmtSigned } from '@/shared/lib/format'
 
 /** How many of your players, most valuable first, packages are built from. */
 export const PACKAGE_POOL = 10
@@ -26,8 +27,6 @@ export const packageGives = (mine: string[], target: string, price: (id: string)
     .slice(0, pool)
   return [...top.map((x) => [x]), ...top.flatMap((x, i) => top.slice(i + 1).map((y) => [x, y]))]
 }
-
-const ideaKey = (i: Pick<TradeIdea, 'partnerId' | 'give' | 'get'>) => `${i.partnerId}|${[...i.give].sort().join(',')}>${[...i.get].sort().join(',')}`
 
 /**
  * Every deal on the table for `target`: the search's deals with his team that get him (`searched`, as found), then the
@@ -90,8 +89,6 @@ const altKey = (o: TradeForOption) => (o.read.index / 100) * Math.max(0.1, o.ide
 
 const best = (xs: TradeForOption[], key: (o: TradeForOption) => number) => xs.reduce<TradeForOption | null>((b, x) => (!b || key(x) > key(b) ? x : b), null)
 
-const one = (v: number) => `${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(1)}`
-
 /** The one line a pick shows, for the job it was picked for, from the engine's own reasons. */
 export const whyOf = (o: TradeForOption, role: PickRole): TaggedReason => {
   const { idea, read } = o
@@ -107,8 +104,8 @@ export const whyOf = (o: TradeForOption, role: PickRole): TaggedReason => {
   if (role === 'consolidate') return { sign: '+', text: `${idea.give.length} for ${idea.get.length}${read.faab ? ` and $${read.faab} FAAB` : ''}: opens a roster spot for you` }
   if (role === 'even')
     return idea.myGain > 0.05 && idea.theirGain > 0.05
-      ? { sign: '+', text: `both lineups gain: you ${one(idea.myGain)}, them ${one(idea.theirGain)}/wk` }
-      : { sign: '·', text: `closest to even: you ${one(idea.myGain)}, them ${one(idea.theirGain)}/wk` }
+      ? { sign: '+', text: `both lineups gain: you ${fmtSigned(idea.myGain)}, them ${fmtSigned(idea.theirGain)}/wk` }
+      : { sign: '·', text: `closest to even: you ${fmtSigned(idea.myGain)}, them ${fmtSigned(idea.theirGain)}/wk` }
   // Likeliest (and the rest): what makes them say yes, strongest first.
   if (idea.fills) return { sign: '+', text: `fills their ${idea.fills.slot} hole, ${idea.fills.before.toFixed(1)} to ${idea.fills.after.toFixed(1)}` }
   if (idea.theirGain >= 0.25) return { sign: '+', text: `they gain ${idea.theirGain.toFixed(1)}/wk` }
@@ -228,7 +225,7 @@ export const pickPrompt = (target: string, team: string, plan: Pick<TradeForPlan
     ? `Which offer for ${target} should I send ${team}? ${plan.picks
         .map(
           (k, i) =>
-            `${i + 1}) ${sendText(k.idea.give, name, k.read.faab)}${k.idea.get.length > 1 ? ` for ${k.idea.get.map(name).join(' + ')}` : ''} (${k.roles.map((r) => ROLE_LABEL[r].toLowerCase()).join(' and ')}: ${oddsPhrase(k.read.index)}, ${k.idea.myGain >= 0 ? '+' : '−'}${Math.abs(k.idea.myGain).toFixed(1)}/wk for me)`,
+            `${i + 1}) ${sendText(k.idea.give, name, k.read.faab)}${k.idea.get.length > 1 ? ` for ${k.idea.get.map(name).join(' + ')}` : ''} (${k.roles.map((r) => ROLE_LABEL[r].toLowerCase()).join(' and ')}: ${oddsPhrase(k.read.index)}, ${fmtSigned(k.idea.myGain)}/wk for me)`,
         )
         .join('; ')}.`
     : `How could I get ${target} from ${team}? ${plan.empty ? EMPTY_TEXT[plan.empty].me(team) : 'No offer came up.'}`

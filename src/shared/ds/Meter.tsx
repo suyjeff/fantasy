@@ -32,8 +32,8 @@ export const Meter = ({
 )
 
 /** Two sides' chances as one bar: the first side's share in the first series colour, the rest in the second. */
-export const WinBar = ({ p, height = 'h-1.5', className }: { p: number; height?: string; className?: string }) => (
-  <span className={cx('flex flex-1 gap-px', height, className)} role="img" aria-label={`Win odds ${pct(p)} to ${pct(1 - p)}`}>
+export const WinBar = ({ p, height = 'h-1.5' }: { p: number; height?: string }) => (
+  <span className={cx('flex flex-1 gap-px', height)} role="img" aria-label={`Win odds ${pct(p)} to ${pct(1 - p)}`}>
     <span className="h-full bg-ff-s1" style={{ flexBasis: `${p * 100}%` }} />
     <span className="h-full flex-1 bg-ff-s2" />
   </span>

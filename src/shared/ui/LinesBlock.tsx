@@ -1,4 +1,3 @@
-import React from 'react'
 import { PROP_LABEL } from '@/data/lines'
 import { useFantasy } from '@/shared/store/fantasy'
 import { fmt, pct } from '@/shared/ds'

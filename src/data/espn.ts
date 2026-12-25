@@ -25,6 +25,7 @@ import type {
   SleeperUser,
   TrimmedPlayer,
 } from './types'
+import { round } from '@/shared/lib/num'
 
 export const ESPN_API = 'https://lm-api-reads.fantasy.espn.com/apis/v3/games/ffl'
 
@@ -628,8 +629,6 @@ const STAT_LABEL: Record<number, string> = {
 }
 const statLabel = (id: number) => STAT_LABEL[id] ?? `stat ${id}`
 
-const round4 = (x: number) => Math.round(x * 10000) / 10000
-
 export const espnScoring = (items: EspnScoringItem[]): { scoring: Record<string, number>; unmapped: number[]; notes: string[] } => {
   const byId = new Map<number, EspnScoringItem>()
   for (const it of items) if (it && typeof it.statId === 'number') byId.set(it.statId, it)
@@ -657,7 +656,7 @@ export const espnScoring = (items: EspnScoringItem[]): { scoring: Record<string,
     if (!it) continue
     used.add(id)
     const [k, per] = PER_YARDS[id]
-    scoring[k] = round4((scoring[k] ?? 0) + it.points / per)
+    scoring[k] = round((scoring[k] ?? 0) + it.points / per, 4)
   }
   for (const [lo, hi, kLo, kHi] of BONUS) {
     const a = byId.get(lo)
@@ -668,7 +667,7 @@ export const espnScoring = (items: EspnScoringItem[]): { scoring: Record<string,
     }
     if (b && kHi) {
       used.add(hi!)
-      scoring[kHi] = round4(b.points - (a?.points ?? 0))
+      scoring[kHi] = round(b.points - (a?.points ?? 0), 4)
     }
   }
   // Position overrides: only the reception bonus has a Sleeper key; anything else is reported.
@@ -676,7 +675,7 @@ export const espnScoring = (items: EspnScoringItem[]): { scoring: Record<string,
     const over = it.pointsOverrides ?? {}
     for (const slot of Object.keys(over)) {
       if (over[slot] === it.points) continue
-      if (it.statId === 53 && REC_BONUS[slot]) scoring[REC_BONUS[slot]] = round4(over[slot] - it.points)
+      if (it.statId === 53 && REC_BONUS[slot]) scoring[REC_BONUS[slot]] = round(over[slot] - it.points, 4)
       else notes.push(`ESPN stat ${it.statId} scores ${over[slot]} for slot ${slot} rather than ${it.points}; it is scored ${it.points} for everyone here.`)
     }
   }

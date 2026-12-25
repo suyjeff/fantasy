@@ -93,7 +93,7 @@ const SwipeSheet = forwardRef<
     backdropClassName: string
     panelClassName: string
     panelProps?: React.HTMLAttributes<HTMLDivElement>
-    panelRef?: React.Ref<HTMLDivElement>
+    panelRef?: React.RefObject<HTMLDivElement | null>
     children: ReactNode
   }
 >(({ side, fit: shape = 'device', onDismissed, held = false, className, backdropClassName, panelClassName, panelProps, panelRef, children }, ref) => {
@@ -396,8 +396,7 @@ const SwipeSheet = forwardRef<
 
   const setPanel = (node: HTMLDivElement | null) => {
     panel.current = node
-    if (typeof panelRef === 'function') panelRef(node)
-    else if (panelRef) (panelRef as React.MutableRefObject<HTMLDivElement | null>).current = node
+    if (panelRef) panelRef.current = node
   }
   const tapOutside = (e: React.MouseEvent) => {
     if (e.target === e.currentTarget) dismiss()

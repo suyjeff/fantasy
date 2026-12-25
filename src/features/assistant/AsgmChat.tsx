@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { AsgmAction, AsgmMessage } from './lib'
 import { useFantasy } from '@/shared/store/fantasy'
-import { gotoTarget } from '@/shared/shell/Shell'
+import { gotoTarget } from '@/shared/shell/sections'
 import { CLOSE, Glyph, AddIcon, BuildIcon, ChevronIcon, GearIcon, HistoryIcon, OpenIcon, SendIcon, StopIcon, cx, reducedMotion, HapticSwitch } from '@/shared/ds'
 import { useTradeDock } from '@/features/trades/TradeDock'
 import { feedback } from '@/shared/lib/feedback'

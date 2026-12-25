@@ -34,3 +34,6 @@ export const possessive = (name: string) => {
   if (/['’]s$/i.test(n)) return n
   return `${n}${/s$/i.test(n) ? "'" : "'s"}`
 }
+
+/** A name as literal text in a RegExp. */
+export const escapeRe = (name: string) => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')

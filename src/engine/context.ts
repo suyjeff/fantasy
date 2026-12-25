@@ -25,14 +25,8 @@
 
 import type { Horizon } from './trades'
 import type { PlayerMap, StatLine } from '@/data/types'
+import { mean, median, round2 } from '@/shared/lib/num'
 
-const round2 = (x: number) => Math.round(x * 100) / 100
-const median = (xs: number[]) => {
-  if (!xs.length) return 0
-  const s = [...xs].sort((a, b) => a - b)
-  const m = Math.floor(s.length / 2)
-  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2
-}
 
 export const SKILL_POSITIONS = ['QB', 'RB', 'WR', 'TE'] as const
 
@@ -259,17 +253,16 @@ export const usageFromStats = (weeks: { week: number; stats: Record<string, Stat
     }
   }
   const out: Record<string, Usage> = {}
-  const avg = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0)
   for (const id of Object.keys(perPlayer)) {
     const g = perPlayer[id]
     const recent = g.slice(-2)
     out[id] = {
-      snaps: round2(avg(g.map((x) => x.snap))),
-      recentSnaps: round2(avg(recent.map((x) => x.snap))),
-      opps: round2(avg(g.map((x) => x.opps))),
-      recentOpps: round2(avg(recent.map((x) => x.opps))),
+      snaps: round2(mean(g.map((x) => x.snap))),
+      recentSnaps: round2(mean(recent.map((x) => x.snap))),
+      opps: round2(mean(g.map((x) => x.opps))),
+      recentOpps: round2(mean(recent.map((x) => x.opps))),
       lastOpps: g[g.length - 1].opps,
-      priorOpps: round2(avg(g.slice(0, -1).map((x) => x.opps))),
+      priorOpps: round2(mean(g.slice(0, -1).map((x) => x.opps))),
       lastSnaps: round2(g[g.length - 1].snap),
       lastWeek: g[g.length - 1].week,
       games: g.length,
@@ -338,7 +331,7 @@ export const adjustHorizon = (input: AdjustInput): { horizon: Horizon; context: 
   const normal: Record<string, number> = {}
   const nonzero: Record<string, number[]> = {}
   for (const w of horizon) for (const id of Object.keys(w.pts)) if (w.pts[id] > 0) (nonzero[id] ??= []).push(w.pts[id])
-  for (const id of Object.keys(nonzero)) normal[id] = median(nonzero[id])
+  for (const id of Object.keys(nonzero)) normal[id] = median(nonzero[id])!
 
   // Skill-position groups per NFL team, including backups with no projection —
   // they are exactly the players an injury promotes.

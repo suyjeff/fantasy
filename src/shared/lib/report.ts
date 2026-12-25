@@ -9,6 +9,8 @@
 // ?asgm=mock and when the worker's address (VITE_FF_GRADES_URL) is unset.
 
 import { sharedUrl } from '@/data/sharedGrades'
+import { escapeRe } from '@/shared/lib/names'
+import { readJson } from '@/shared/lib/storage'
 
 /** The report the worker stores. workers/grades mirrors this type; bump `v` on any change to it. */
 export type ErrorReport = {
@@ -30,8 +32,6 @@ export const STACK_MAX = 4096
 export const MAX_PER_SESSION = 5
 const SEEN_KEY = 'ff:reported'
 
-const escape = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-
 /** Strips what could name a person or league: URL queries and fragments, /user/<name> segments, runs of 6+ digits
  *  (Sleeper ids run 15-19, ESPN's 6-9; a stack frame's `.js:line:col` stays), and each of `known` (3+ characters),
  *  longest first. */
@@ -40,7 +40,7 @@ export const scrub = (s: string, known: string[] = []): string => {
     .replace(/(https?:\/\/[^\s?#)'"]+)[?#][^\s)'"]*/g, '$1')
     .replace(/\/user\/[^/\s)'"?#]+/gi, '/user/_')
     .replace(/(\.(?:m?js|tsx?)(?::\d+)?:)?\d{6,}/g, (m, frame?: string) => (frame ? m : '#'))
-  for (const k of [...new Set(known)].sort((a, b) => b.length - a.length)) if (k.length >= 3) out = out.replace(new RegExp(escape(k), 'gi'), '_')
+  for (const k of [...new Set(known)].sort((a, b) => b.length - a.length)) if (k.length >= 3) out = out.replace(new RegExp(escapeRe(k), 'gi'), '_')
   return out
 }
 
@@ -54,16 +54,11 @@ export const setReportScrub = (names: (string | null | undefined)[]) => {
 /** The username and league ids the app was opened with (ff:prefs), and the loaded league's names. */
 const knownNames = (): string[] => {
   const out = [...leagueNames]
-  try {
-    const p: unknown = JSON.parse(localStorage.getItem('ff:prefs') ?? 'null')
-    if (p && typeof p === 'object') {
-      const prefs = p as Record<string, unknown>
-      for (const k of ['username', 'leagueId', 'espnLeagueId']) {
-        const v = prefs[k]
-        if ((typeof v === 'string' && v) || typeof v === 'number') out.push(String(v))
-      }
-    }
-  } catch {}
+  const prefs = readJson<Record<string, unknown>>('ff:prefs', {})
+  for (const k of ['username', 'leagueId', 'espnLeagueId']) {
+    const v = prefs[k]
+    if ((typeof v === 'string' && v) || typeof v === 'number') out.push(String(v))
+  }
   return out
 }
 
@@ -154,14 +149,4 @@ export const installReporting = () => {
   window.addEventListener('unhandledrejection', (ev) => {
     report(ev.reason)
   })
-}
-
-/** Test hook: forget what was sent and whether the listeners are on. */
-export const resetReporting = () => {
-  installed = false
-  leagueNames = []
-  memory = []
-  try {
-    sessionStorage.removeItem(SEEN_KEY)
-  } catch {}
 }

@@ -6,22 +6,13 @@
  */
 export type Route<S extends string> = { section: S; sub: string | null; page: string | null }
 
-/**
- * Where an old link now lands: a whole path (`matchups` → `slate/matchups`), or null when it has not moved. A map
- * swaps the first segment and drops the rest; a function sees every segment, for moves that keep the tab.
- */
-export type RouteAliases = Record<string, string> | ((parts: string[]) => string | null)
+/** Where an old link now lands: a whole path (`matchups` → `slate/matchups`), or null when it has not moved. */
+export type RouteAlias = (parts: string[]) => string | null
 
-const resolve = (raw: string, aliases: RouteAliases): string | null => {
-  const parts = raw.split('/')
-  if (typeof aliases === 'function') return aliases(parts)
-  return Object.hasOwn(aliases, parts[0]) ? aliases[parts[0]] : null
-}
-
-const parse = <S extends string>(hash: string, sections: readonly S[], fallback: S, aliases: RouteAliases = {}): Route<S> & { moved: string | null } => {
+const parse = <S extends string>(hash: string, sections: readonly S[], fallback: S, alias: RouteAlias): Route<S> & { moved: string | null } => {
   const raw = hash.replace(/^#\/?/, '')
   // An old link to a section that moved lands where it went.
-  const moved = resolve(raw, aliases)
+  const moved = alias(raw.split('/'))
   const [section, sub, page] = (moved ?? raw).split('/')
   return sections.includes(section as S)
     ? { section: section as S, sub: sub || null, page: sub && page ? page : null, moved }
@@ -45,11 +36,11 @@ export const createRouter = <S extends string>(
   set: (r: Route<S>) => void,
   sections: readonly S[],
   fallback: S,
-  aliases?: RouteAliases,
+  alias: RouteAlias,
 ) => {
   const listen = () => {
     const read = () => {
-      const { moved, ...r } = parse(window.location.hash, sections, fallback, aliases)
+      const { moved, ...r } = parse(window.location.hash, sections, fallback, alias)
       // The address follows: an old link is rewritten in place to the new one, not kept as a step to go Back to.
       if (moved != null) writeHash(`#${moved}`, false)
       set(r)

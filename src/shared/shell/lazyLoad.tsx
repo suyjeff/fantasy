@@ -1,10 +1,8 @@
 import React, { useSyncExternalStore, type ComponentType, type ReactNode } from 'react'
 import { cx } from '@/shared/ds'
 
-// A split-off piece of the app: its own chunk, loaded with dynamic() below, and what it shows when its code does not
-// come. A dropped connection gets one more try (retryOnce); a chunk that is gone for good (a tab left open across a
-// deploy, whose hashed files have been replaced) cannot load at all, so the fallback says so and offers the one thing
-// that helps: loading the page again.
+// A split-off piece of the app and what it shows when its code does not come. A dropped connection gets one more try; a
+// chunk that is gone for good (a deploy replaced its hashed file) cannot load at all, so the fallback offers a reload.
 
 /** A chunk's loader. It keeps what it loaded, so a piece whose code is already in (preloaded in idle time) draws at
  *  once, with no frame of its fallback. */

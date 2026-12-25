@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { MONKE } from '@/shared/shell/brand'
 import { useRevealOdds } from '@/shared/hooks/revealOdds'
 import { useFantasy } from '@/shared/store/fantasy'
@@ -8,7 +8,7 @@ import { Crown } from '@/shared/ui/RevealBanner'
 import { ShareButton } from '@/features/share/RevealShare'
 import SwipeSheet, { type SwipeSheetHandle } from '@/shared/ds/SwipeSheet'
 import { lockScroll } from '@/shared/ds/scrollLock'
-import { byKeyboard, cx, motionMs, reducedMotion, usePhone, ChevronIcon, ReloadIcon } from '@/shared/ds'
+import { byKeyboard, cx, motionMs, reducedMotion, usePhone, ChevronIcon, ReloadIcon, useEnter } from '@/shared/ds'
 import { revealCue, type RevealApi, type RevealSource } from '@/shared/hooks/useReveal'
 import { feedback } from '@/shared/lib/feedback'
 
@@ -213,18 +213,7 @@ export const PowerReveal = ({ source, run, asked = false, onClose }: { source: R
     window.setTimeout(() => done.current(), motionMs(reducedMotion() ? 'reveal' : 'panel'))
   }, [phone])
 
-  // In like the other panels: from the hidden state the first paint commits, at once when opened from the keyboard.
-  useLayoutEffect(() => {
-    const el = root.current
-    if (phone || !el) return
-    const instant = byKeyboard()
-    if (instant) el.setAttribute('data-instant', '')
-    void el.offsetWidth
-    el.setAttribute('data-open', '')
-    if (!instant) return
-    void el.offsetWidth
-    el.removeAttribute('data-instant')
-  }, [phone])
+  useEnter(root, phone)
 
   // Keys: Escape closes, Space or Enter skips the intro, Tab stays inside.
   const skipRef = useRef(skip)

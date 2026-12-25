@@ -24,8 +24,9 @@ import { ACCEPT_VERSION, bandOf, type AcceptRead } from './behavior'
 import { GRADES, gradedX, RECENTER_V1, residualOf, TARGET, type ManagerTerms } from '../../workers/grades/src/aggregate'
 import { PRICING_VERSION } from './currency'
 import { blendGlobal, blendOffset, shareGrades, SHARED_DORMANT_MIN, type SharedPrior } from '@/data/sharedGrades'
-import type { TradeIdea } from './trades'
-import { writeStored } from '@/shared/lib/storage'
+import { ideaKey, type TradeIdea } from './trades'
+import { writeStored, readJson, removeStored } from '@/shared/lib/storage'
+import { logistic, logit } from '@/shared/lib/num'
 
 export type Grade = 'yes' | 'maybe' | 'no'
 export type GradeWhy = 'untouchable' | 'lopsided' | 'dormant' | 'fit'
@@ -87,31 +88,18 @@ export const WHY_LABEL: Record<GradeWhy, string> = {
   fit: "doesn't need it",
 }
 
-const logit = (p: number) => Math.log(p / (1 - p))
-const logistic = (x: number) => 1 / (1 + Math.exp(-x))
-
-/** One key per deal: who, and the players each way. */
-export const ideaKey = (i: Pick<TradeIdea, 'partnerId' | 'give' | 'get'>) => `${i.partnerId}|${[...i.give].sort().join(',')}>${[...i.get].sort().join(',')}`
+export { ideaKey }
 
 const KEY = (leagueId: string) => `ff:grades:v1:${leagueId}`
 
 export const loadGrades = (leagueId: string): Grades => {
-  try {
-    if (typeof window === 'undefined') return {}
-    const raw = JSON.parse(window.localStorage.getItem(KEY(leagueId)) ?? '{}') as Grades
-    return raw && typeof raw === 'object' ? raw : {}
-  } catch {
-    return {}
-  }
+  const raw = readJson<Grades>(KEY(leagueId), {})
+  return typeof raw === 'object' ? raw : {}
 }
 
 export const saveGrades = (leagueId: string, g: Grades) => {
-  try {
-    if (Object.keys(g).length) writeStored(KEY(leagueId), JSON.stringify(g))
-    else window.localStorage.removeItem(KEY(leagueId))
-  } catch {
-    // Private mode or full storage: the grades last for this visit.
-  }
+  if (Object.keys(g).length) writeStored(KEY(leagueId), JSON.stringify(g))
+  else removeStored((k) => k === KEY(leagueId))
   // After the local save; a no-op unless a shared-grades worker is configured.
   shareGrades(leagueId, g)
 }

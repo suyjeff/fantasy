@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import PlayoffOddsLink from '@/shared/ui/PlayoffOddsLink'
 import type { Analysis } from '@/engine/analysis'
-import { chance } from '@/shared/lib/format'
 import { seedOrder } from '@/engine/forecast'
 import { opponentsByWeek, RESULTS_PRIOR_GAMES, type PowerWeights } from '@/engine/power'
 import type { LeagueData } from '@/data/useLeagueData'
@@ -36,6 +35,7 @@ import {
   simOdds,
   type Column,
   type PageChange,
+  recordText,
 } from '@/shared/ds'
 import { useFantasy } from '@/shared/store/fantasy'
 import TeamName from '@/shared/ui/TeamName'
@@ -44,6 +44,7 @@ import { dropsLabel, type Recap } from '@/engine/recap'
 import { StickyScroll } from '@/shared/shell/StickyScroll'
 import { usePlayoffs } from '@/shared/hooks/usePlayoffs'
 import { PlayoffStatus, outRow } from '@/shared/ui/playoffs/Status'
+import { mean } from '@/shared/lib/num'
 
 type Sub = 'rankings' | 'standings' | 'schedule'
 const SUBS: Sub[] = ['rankings', 'standings', 'schedule']
@@ -125,8 +126,7 @@ const PowerView = ({
   const playoffTeams = Number(data.league.settings?.playoff_teams ?? 0)
 
   const leagueAvgPpg = useMemo(() => {
-    const xs = teams.map((t) => seasonById[t.rosterId]?.ppg ?? 0).filter((x) => x > 0)
-    return xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0
+    return mean(teams.map((t) => seasonById[t.rosterId]?.ppg ?? 0).filter((x) => x > 0))
   }, [teams, seasonById])
 
   // The playoff order: by record, except that a league with divisions seeds each division's winner first.
@@ -262,7 +262,7 @@ const PowerView = ({
       sort: (r) => seasonById[r.rosterId].wins + seasonById[r.rosterId].ties / 2,
       render: (r) => {
         const s = seasonById[r.rosterId]
-        return s.games ? `${s.wins}-${s.losses}${s.ties ? `-${s.ties}` : ''}` : '–'
+        return s.games ? recordText(s) : '–'
       },
     },
     { key: 'allplay', label: 'All-play', align: 'right', title: 'Win rate if you played every team every week', sort: (r) => seasonById[r.rosterId].allPlayPct, render: (r) => (seasonById[r.rosterId].games ? pct(seasonById[r.rosterId].allPlayPct) : '–') },
@@ -373,7 +373,7 @@ const PowerView = ({
                 hint={playoffTeams && !set ? `The top ${playoffTeams} make the playoffs.` : undefined}
               />
             )}
-            {here('standings') && <Stat label="Record" value={`${me.season.wins}-${me.season.losses}${me.season.ties ? `-${me.season.ties}` : ''}`} sub={`all-play ${pct(me.season.allPlayPct)}`} />}
+            {here('standings') && <Stat label="Record" value={recordText(me.season)} sub={`all-play ${pct(me.season.allPlayPct)}`} />}
             {here('standings') && <Stat label="Points per game" value={fmt(me.season.ppg)} unit="pts" vs={{ d: me.season.ppg - leagueAvgPpg, ref: 'vs avg', title: `League avg ${fmt(leagueAvgPpg)}` }} />}
             {!forecast && here('standings') && <Stat label="Luck" value={fmtSigned(me.season.luck, 1)} unit="W" {...luckNote(me.season.luck)} hint="Wins above or below what your scoring earned." />}
             {here('schedule') && !set && (
@@ -503,7 +503,7 @@ const PowerView = ({
                   align: 'right',
                   render: (r) => {
                     const s = seasonById[r.rosterId]
-                    return `${s.wins}-${s.losses}${s.ties ? `-${s.ties}` : ''}`
+                    return recordText(s)
                   },
                 },
                 { key: 'pf', label: 'PF', align: 'right', render: (r) => fmt(seasonById[r.rosterId].pf, 1) },
@@ -608,7 +608,7 @@ export const OddsGrid = ({ onTeam }: { onTeam?: (id: number) => void }) => {
                         className={cx('num h-8 border-b border-ff-line/60 text-center text-10.5', p >= 0.25 ? 'text-ff-panel' : p >= 0.02 ? 'text-ff-text2' : 'text-ff-muted/50', i + 1 === cut && 'border-e border-e-ff-line2')}
                         style={{ background: probShade(p) }}
                       >
-                        {p >= 0.005 ? chance(p).replace('%', '') : '·'}
+                        {p >= 0.005 ? odds(p).replace('%', '') : '·'}
                       </td>
                     )
                   })}

@@ -20,6 +20,8 @@ import type { Horizon } from './trades'
 import type { Schedule } from './context'
 import type { MarketWeek } from '@/data/lines'
 import type { PlayerMap, TrendingEntry, WeekStats } from '@/data/types'
+import { ordinal } from '@/shared/lib/format'
+import { mean } from '@/shared/lib/num'
 
 export type StreamPos = 'QB' | 'RB' | 'WR' | 'TE' | 'K' | 'DEF'
 export const STREAM_POSITIONS: StreamPos[] = ['QB', 'RB', 'WR', 'TE', 'K', 'DEF']
@@ -171,7 +173,7 @@ export const positionSpread = (weekPoints: Record<number, Record<string, number>
   let df = 0
   for (const xs of Object.values(by)) {
     if (xs.length < 3) continue
-    const m = xs.reduce((a, b) => a + b, 0) / xs.length
+    const m = mean(xs)
     if (m < starter * 0.5) continue
     ss += xs.reduce((a, x) => a + (x - m) ** 2, 0)
     df += xs.length - 1
@@ -284,7 +286,6 @@ export const streamRows = (input: {
 
 export type StreamReason = { text: string; tone: 'pos' | 'neg' | 'warn' | 'neutral' }
 
-const ordinalOf = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th'}`
 /**
  * The Waivers matchup cell's tooltip. For defenses the number is what the offense across gives up to defenses (good
  * for the defense facing it); for everyone else, what the defense allows to the position (good for the player).
@@ -296,9 +297,9 @@ export const matchupTitle = (m: Allowed, pos: StreamPos, n: number) =>
 
 /** A points-allowed rank in words that say which way is good: "the most", "the 3rd-most", "the 5th-fewest". */
 export const mostWords = (rank: number, n: number) => {
-  if (rank <= Math.ceil(n / 2)) return rank === 1 ? 'the most' : `the ${ordinalOf(rank)}-most`
+  if (rank <= Math.ceil(n / 2)) return rank === 1 ? 'the most' : `the ${ordinal(rank)}-most`
   const k = n - rank + 1
-  return k === 1 ? 'the fewest' : `the ${ordinalOf(k)}-fewest`
+  return k === 1 ? 'the fewest' : `the ${ordinal(k)}-fewest`
 }
 
 /**

@@ -17,6 +17,7 @@ import type { Analysis } from '@/engine/analysis'
 import type { Models } from '@/engine/models'
 import type { LeagueData } from '@/data/useLeagueData'
 import { bookKey, loadBook, loadUse, mergeConvos, removeConvos, restoreConvos, saveBook, saveUse, stopped, titleOf, uid, type AsgmConvo, type AsgmRemoved, type AsgmUse } from './store'
+import { typing } from '@/shared/shell/Shell'
 
 // Assistant GM's conversations, whichever way they are shown: the floating window, the panel docked at the right, its
 // own page, or the phone's sheet. They live here, above the page (and the shell, so the shell's buttons can open them),
@@ -144,11 +145,6 @@ export const useAsgmContext = (ctx: AsgmContext | null | undefined) => {
       handle.current = null
     }
   }, [key])
-}
-
-const typing = (e: KeyboardEvent) => {
-  const t = e.target as HTMLElement | null
-  return !!t && (t.tagName === 'INPUT' || t.tagName === 'SELECT' || t.tagName === 'TEXTAREA' || t.isContentEditable || t.getAttribute('aria-expanded') === 'true')
 }
 
 const DOCK_KEY = 'ff:asgm:dock'

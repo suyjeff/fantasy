@@ -106,6 +106,11 @@ export const crown = (ctx: CanvasRenderingContext2D, size: number, p: Palette) =
   ctx.restore()
 }
 
+/** Sets the letter spacing of what is drawn next. Not every canvas has it; there the labels sit a touch tighter. */
+const spacer = (ctx: CanvasRenderingContext2D) => (px: number) => {
+  ;(ctx as CanvasRenderingContext2D & { letterSpacing?: string }).letterSpacing = `${px}px`
+}
+
 /** Draws the card and returns its canvas. Waits for the fonts and the pictures first. */
 export const renderRankCard = async ({ league, week, teams }: CardInput, palette?: Palette): Promise<HTMLCanvasElement> => {
   const p = palette ?? readPalette()
@@ -134,10 +139,7 @@ export const renderRankCard = async ({ league, week, teams }: CardInput, palette
   canvas.height = H
   const ctx = canvas.getContext('2d')
   if (!ctx) throw new Error('no canvas')
-  const spaced = (px: number) => {
-    // Not everywhere yet; the labels just sit a touch tighter without it.
-    ;(ctx as CanvasRenderingContext2D & { letterSpacing?: string }).letterSpacing = `${px}px`
-  }
+  const spaced = spacer(ctx)
   ctx.textBaseline = 'middle'
 
   // Ground, and the reveal's accent rule along the top: the theme's accent running into the crown's gold, as on the banners.
@@ -435,9 +437,7 @@ export const renderOgCard = async ({ league, week, teams, mine }: OgInput, palet
   const images = await Promise.all(top.map((t) => loadImage(t.avatar)))
   const { canvas, ctx } = ogGround(p)
   const PAD = 60
-  const spaced = (px: number) => {
-    ;(ctx as CanvasRenderingContext2D & { letterSpacing?: string }).letterSpacing = `${px}px`
-  }
+  const spaced = spacer(ctx)
 
   // Header: the crown, the title, the league, the week.
   ctx.save()

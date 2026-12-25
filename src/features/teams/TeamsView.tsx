@@ -29,9 +29,11 @@ import {
   pct,
   Footnote,
   ChevronIcon,
+  recordText,
 } from '@/shared/ds'
 import RosterTable, { type Basis } from '@/shared/ui/RosterTable'
 import { MineTag } from '@/shared/ui/AvailabilityChip'
+import { mean } from '@/shared/lib/num'
 
 // Phones get a page per section, so the team's summary (figures, scout) is a page of its own there.
 // Wide screens show it above the tabs, and a link to the phone-only page lands on the roster.
@@ -71,7 +73,6 @@ const TeamPage = ({ data, analysis, rosterId, page, onPage, onTeam }: Omit<Teams
   // The league's averages, so each figure reads as above or below.
   const league = useMemo(() => {
     const all = analysis.teams.map((t) => seasonById[t.rosterId]).filter((x) => x && x.games > 0)
-    const mean = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0)
     return { ppg: mean(all.map((x) => x.ppg)), eff: mean(all.map((x) => x.efficiency)), lineup: mean(analysis.teams.map((t) => needs[t.rosterId]?.lineup ?? 0).filter((x) => x > 0)) }
   }, [analysis.teams, seasonById, needs])
 
@@ -155,7 +156,7 @@ const TeamPage = ({ data, analysis, rosterId, page, onPage, onTeam }: Omit<Teams
             flag={{ text: `power ${fmt(power.score, 0)}`, tone: power.score >= 55 ? 'pos' : power.score <= 45 ? 'neg' : 'muted' }}
             hint="Power: the chance to beat an avg team in a week; 50 is avg."
           />
-          <Stat label="Record" value={`${season.wins}-${season.losses}${season.ties ? `-${season.ties}` : ''}`} sub={`all-play ${fmt(season.allPlayWins, 0)}-${fmt(season.allPlayLosses, 0)}`} hint="All-play: the record against every team, every week." />
+          <Stat label="Record" value={recordText(season)} sub={`all-play ${fmt(season.allPlayWins, 0)}-${fmt(season.allPlayLosses, 0)}`} hint="All-play: the record against every team, every week." />
           <Stat
             label="Points per game"
             value={fmt(season.ppg)}
@@ -180,7 +181,7 @@ const TeamPage = ({ data, analysis, rosterId, page, onPage, onTeam }: Omit<Teams
         </StatGrid>
 
         {/* Your own moves to make are on My team; this page is your team as the league sees it. */}
-        <ScoutReport rosterId={rosterId} scout={scout} mine={rosterId === myRosterId} />
+        <ScoutReport scout={scout} mine={rosterId === myRosterId} />
           </>
         )}
 

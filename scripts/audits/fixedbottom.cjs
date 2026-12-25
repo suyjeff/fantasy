@@ -1,5 +1,5 @@
 // Lists every visible element whose computed position is fixed and whose bottom is at the viewport's foot (>= innerHeight - 1),
-// on the dashboard, players, trades, the GM page, and with a player sheet open; at 390 and 420, with and without ?rd=420:912:3:compact.
+// on the dashboard, players, trades, the GM page, and with a player sheet open; at 390 and 420, with and without ?rd=420:912:3:compact:68.
 const { launch, context, out, base } = require('./har.cjs')
 const { install, settle, pool } = require('./settle.cjs')
 const OUT = out('fixedbottom')
@@ -25,7 +25,7 @@ const HASHES = ['dash', 'players', 'trades', 'startsit', 'gm', 'players+sheet', 
     const ctx = await context(b, { width, height: width === 420 ? 786 : 700 })
     await install(ctx)
     const p = await ctx.newPage()
-    const q = `?asgm=mock${rd ? '&rd=420:912:3:compact' : ''}`
+    const q = `?asgm=mock${rd ? '&rd=420:912:3:compact:68' : ''}`
     for (const [n, hash] of HASHES.entries()) {
       const [h, extra] = hash.split('+')
       // The sections one after another in one page; the sheet and the drawer each from a load of their own.

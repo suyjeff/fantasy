@@ -17,6 +17,7 @@ import type { Slot } from './lineup'
 import { applyTrade, isWaiverFill, makeLineupEval, type Horizon, type WaiverFloor } from './trades'
 import type { PlayerMap } from '@/data/types'
 import { MAX_DEAL_PARTS, MAX_TRADE_META, parseTrade, tradeText } from '../../workers/grades/src/tradeLink'
+import { fmtSigned, odds } from '@/shared/lib/format'
 
 export type ShareBlockKey = 'lineup' | 'weeks' | 'odds' | 'need' | 'value' | 'faab' | 'momentum'
 export const BLOCK_KEYS: ShareBlockKey[] = ['lineup', 'weeks', 'odds', 'need', 'value', 'faab', 'momentum']
@@ -69,11 +70,6 @@ export const BLOCK_LABEL: Record<ShareBlockKey, string> = {
   momentum: 'Buy low / sell high',
 }
 
-/** Change in probability as signed points, one place: +4.1. */
-const pts1 = (v: number) => `${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(1)}`
-/** A probability as a whole percentage, kept off 0 and 100 unless it is there: 48%. */
-const pct0 = (p: number) => `${p > 0 && p < 0.005 ? '<1' : p < 1 && p > 0.995 ? '>99' : Math.round(p * 100)}%`
-
 /** A gain this small reads as no change. */
 const EDGE = 0.1
 /** Playoff odds must move half a point to count. */
@@ -101,7 +97,7 @@ export const shareBlocks = (audience: Audience, facts: ShareFacts, names: (rid: 
     const sides = facts.read.sides.filter((s) => s.receives.length || s.sends.length || s.faab)
     const lineup = on(
       'lineup',
-      sides.map((s) => ({ key: 'lineup', label: names(s.rosterId), value: pts1(s.lineup), unit: '/wk', sub: `lineup · better ${s.weeksBetter} of ${s.perWeek.length} wks`, tone: s.lineup > EDGE ? 'pos' : s.lineup < -EDGE ? 'neg' : 'neutral' })),
+      sides.map((s) => ({ key: 'lineup', label: names(s.rosterId), value: fmtSigned(s.lineup), unit: '/wk', sub: `lineup · better ${s.weeksBetter} of ${s.perWeek.length} wks`, tone: s.lineup > EDGE ? 'pos' : s.lineup < -EDGE ? 'neg' : 'neutral' })),
     )
     const pitchOnly = 'only in a pitch to one team'
     return [lineup, off('weeks', pitchOnly), off('odds', pitchOnly), off('need', pitchOnly), off('value', pitchOnly), off('faab', pitchOnly), off('momentum', pitchOnly)]
@@ -118,7 +114,7 @@ export const shareBlocks = (audience: Audience, facts: ShareFacts, names: (rid: 
   const gain = side.lineup > EDGE
   out.push(
     gain
-      ? on('lineup', [{ key: 'lineup', label: 'Lineup', value: pts1(side.lineup), unit: 'pts/wk', sub: m > 1 && side.weeksBetter > m / 2 ? `better ${side.weeksBetter} of ${m} weeks` : null, tone: 'pos' }])
+      ? on('lineup', [{ key: 'lineup', label: 'Lineup', value: fmtSigned(side.lineup), unit: 'pts/wk', sub: m > 1 && side.weeksBetter > m / 2 ? `better ${side.weeksBetter} of ${m} weeks` : null, tone: 'pos' }])
       : off('lineup', side.lineup < -EDGE ? 'their lineup gets worse' : 'their lineup barely moves'),
   )
   out.push(gain ? (m >= 2 ? on('weeks', []) : off('weeks', 'only one week left')) : off('weeks', 'shown only with a lineup gain'))
@@ -131,10 +127,10 @@ export const shareBlocks = (audience: Audience, facts: ShareFacts, names: (rid: 
   else if (lev === undefined) out.push(off('odds', 'still calculating the odds'))
   else if (lev === null) out.push(off('odds', 'no season forecast for this league'))
   else if (lev.playoffs >= ODDS_EDGE) {
-    const range = lev.after != null ? `${pct0(lev.after - lev.playoffs)} → ${pct0(lev.after)}` : null
-    const title = lev.title >= 0.0005 ? `title ${pts1(lev.title * 100)} pt` : null
-    out.push(on('odds', [{ key: 'odds', label: 'Playoff odds', value: pts1(lev.playoffs * 100), unit: 'pt', sub: [range, title].filter(Boolean).join(' · ') || null, tone: 'pos' }]))
-  } else if (lev.title >= ODDS_EDGE) out.push(on('odds', [{ key: 'odds', label: 'Title odds', value: pts1(lev.title * 100), unit: 'pt', sub: null, tone: 'pos' }]))
+    const range = lev.after != null ? `${odds(lev.after - lev.playoffs)} → ${odds(lev.after)}` : null
+    const title = lev.title >= 0.0005 ? `title ${fmtSigned(lev.title * 100)} pt` : null
+    out.push(on('odds', [{ key: 'odds', label: 'Playoff odds', value: fmtSigned(lev.playoffs * 100), unit: 'pt', sub: [range, title].filter(Boolean).join(' · ') || null, tone: 'pos' }]))
+  } else if (lev.title >= ODDS_EDGE) out.push(on('odds', [{ key: 'odds', label: 'Title odds', value: fmtSigned(lev.title * 100), unit: 'pt', sub: null, tone: 'pos' }]))
   else out.push(off('odds', lev.playoffs <= -ODDS_EDGE ? 'their playoff odds drop' : 'their playoff odds hold steady'))
 
   const fill = facts.fill
@@ -149,7 +145,7 @@ export const shareBlocks = (audience: Audience, facts: ShareFacts, names: (rid: 
     value == null
       ? off('value', 'no expert rankings')
       : value > EDGE
-        ? on('value', [{ key: 'value', label: 'Consensus value', value: pts1(value), unit: '/wk', sub: 'by expert rankings', tone: 'pos' }])
+        ? on('value', [{ key: 'value', label: 'Consensus value', value: fmtSigned(value), unit: '/wk', sub: 'by expert rankings', tone: 'pos' }])
         : off('value', value < -EDGE ? 'experts favor your side' : 'experts call it even'),
   )
 

@@ -34,13 +34,8 @@ const segKeys =
   }
 
 /** Segmented with two-line options (label and figure, then a detail), sharing hairlines; under 7.5rem each, they wrap to more rows. */
-export const RichSegmented = <K extends string>({ options, value, onChange, label, manual, disabled }: { options: RichSegOption<NoInfer<K>>[]; value: K; onChange: (k: NoInfer<K>) => void; label?: string; manual?: boolean; disabled?: boolean }) => (
-  <div
-    role="radiogroup"
-    aria-label={label}
-    aria-disabled={disabled || undefined}
-    className={cx('grid min-w-0 grid-cols-[repeat(auto-fit,minmax(7.5rem,1fr))] gap-px p-px', disabled && 'pointer-events-none opacity-50')}
-  >
+export const RichSegmented = <K extends string>({ options, value, onChange, label }: { options: RichSegOption<NoInfer<K>>[]; value: K; onChange: (k: NoInfer<K>) => void; label?: string }) => (
+  <div role="radiogroup" aria-label={label} className="grid min-w-0 grid-cols-[repeat(auto-fit,minmax(7.5rem,1fr))] gap-px p-px">
     {options.map((o, i) => {
       const active = o.key === value
       return (
@@ -49,14 +44,13 @@ export const RichSegmented = <K extends string>({ options, value, onChange, labe
           type="button"
           role="radio"
           aria-checked={active}
-          disabled={disabled}
           tabIndex={active || (i === 0 && !options.some((x) => x.key === value)) ? 0 : -1}
           title={o.title}
           onClick={() => {
             onChange(o.key)
             if (!active) haptic.tick()
           }}
-          onKeyDown={segKeys(options, value, onChange, manual, i)}
+          onKeyDown={segKeys(options, value, onChange, false, i)}
           className={cx(
             // The ring draws each option's hairline into the 1px gap, so neighbours share one and a short last row leaves no stub.
             'grid min-h-10 min-w-0 grid-cols-[minmax(0,1fr)_auto] content-center items-baseline gap-x-2 gap-y-0.5 px-2.5 py-1.5 text-start shadow-[0_0_0_1px_rgb(var(--ff-line))] transition-colors focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ff-accent max-md:min-h-11',
@@ -70,7 +64,7 @@ export const RichSegmented = <K extends string>({ options, value, onChange, labe
               {o.detail}
             </span>
           )}
-          <HapticSwitch disabled={disabled} when={!active} />
+          <HapticSwitch when={!active} />
         </button>
       )
     })}

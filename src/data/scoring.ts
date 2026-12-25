@@ -1,4 +1,5 @@
 import type { StatLine } from './types'
+import { round2 } from '@/shared/lib/num'
 
 /**
  * Sleeper scores a stat line by multiplying each scoring_settings key by the
@@ -21,7 +22,7 @@ export const scoreStatLine = (
     if (!value) continue
     total += weights[i] * value
   }
-  return Math.round(total * 100) / 100
+  return round2(total)
 }
 
 /** A league's non-zero weights in the settings' own order (same sum, same bits), compiled once per settings object. */

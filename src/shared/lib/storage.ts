@@ -9,6 +9,24 @@ const store = (): Storage | null => {
   }
 }
 
+/** What is kept under a key, or null: nothing is, or storage is blocked. */
+export const readStored = (key: string) => {
+  try {
+    return store()?.getItem(key) ?? null
+  } catch {
+    return null
+  }
+}
+
+/** A kept JSON value, or `fallback` when there is none or it does not parse. Its shape is the caller's to check. */
+export const readJson = <T>(key: string, fallback: T): T => {
+  try {
+    return (JSON.parse(readStored(key) ?? 'null') as T | null) ?? fallback
+  } catch {
+    return fallback
+  }
+}
+
 /** Responses older versions cached here; the live week's memo (useLiveWeek, under the same prefix) stays. */
 export const STALE_LOCAL = /^ff:v\d+:(?!week-memo:)/
 

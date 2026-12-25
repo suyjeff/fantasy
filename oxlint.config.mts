@@ -50,7 +50,6 @@ export default defineConfig(
               OddsWord: TYPE,
               WeekScore: TYPE,
               ScoreDelta: TYPE,
-              Muted: TYPE,
               Label: TYPE,
               TextButton: TYPE,
             },

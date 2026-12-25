@@ -232,14 +232,12 @@ export const Select = ({
   children,
   className,
   label,
-  size,
 }: {
   value: string | number
   onChange: (v: string) => void
   children: ReactNode
   className?: string
   label: string
-  size?: ControlSize
 }) => {
   const options: DropdownOption[] = Children.toArray(children)
     .filter(isValidElement)
@@ -247,5 +245,5 @@ export const Select = ({
       const p = el.props as { value?: string | number; children?: ReactNode; disabled?: boolean }
       return { value: String(p.value ?? ''), label: p.children, disabled: p.disabled }
     })
-  return <Dropdown value={String(value)} options={options} onChange={onChange} label={label} size={size} className={cx('inline-block', className)} />
+  return <Dropdown value={String(value)} options={options} onChange={onChange} label={label} className={cx('inline-block', className)} />
 }

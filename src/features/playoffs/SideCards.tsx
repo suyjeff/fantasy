@@ -5,7 +5,7 @@
 
 import React, { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { bowlName, lastDoneRound, isUpset } from '@/engine/bracket'
-import { writeStored } from '@/shared/lib/storage'
+import { writeStored, readStored } from '@/shared/lib/storage'
 import { useFantasy } from '@/shared/store/fantasy'
 import { BracketIcon, ChevronIcon, CloseIcon, byKeyboard, cx, fmt, motionMs, odds, reducedMotion, simOdds } from '@/shared/ds'
 import { Crown, NavBanner, type RevealPending } from '@/shared/ui/RevealBanner'
@@ -417,13 +417,6 @@ export const PlayoffSideCard = ({ onDismiss, close }: { onDismiss: () => void; c
 }
 
 const stampKey = (league: string) => `ff:po-card:${league}`
-const readStored = (key: string) => {
-  try {
-    return window.localStorage.getItem(key)
-  } catch {
-    return null
-  }
-}
 
 /** Whether the playoffs card has something to say that was not put away: the phase and stamp it would show. */
 export const usePlayoffCard = () => {
@@ -508,7 +501,6 @@ const PowerCard = ({ recap, pending, onOpen, onDismiss, onPrime, close }: { reca
   }, [recap, onPrime])
   return (
     <NavBanner
-      bare
       recap={recap}
       pending={pending}
       analysis={analysis}

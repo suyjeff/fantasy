@@ -6,7 +6,7 @@ import React, { useLayoutEffect, useMemo, useState } from 'react'
 import { onPath, type BGame, type Bracket, type BracketOdds, type Side } from '@/engine/bracket'
 import { useFantasy } from '@/shared/store/fantasy'
 import { Crown } from '../RevealBanner'
-import { Avatar, Pts, ScoreState, Segmented, cx, fmt, odds, useMedia } from '@/shared/ds'
+import { Avatar, Pts, ScoreState, Segmented, cx, fmt, odds, useMedia, ordinal } from '@/shared/ds'
 import type { BracketLayout } from '@/engine/bracketView'
 import type { LiveNow } from '@/shared/hooks/usePlayoffs'
 import { StickyScroll, type ColumnEnter } from '@/shared/shell/StickyScroll'
@@ -31,16 +31,15 @@ export const boardOrder = (b: Bracket) => {
   return { main, extra: b.rounds.flatMap((r) => r.games.filter((g) => g.place != null && g.place !== 1)) }
 }
 
-const nth = (p: number) => `${p}${p % 100 >= 11 && p % 100 <= 13 ? 'th' : (['th', 'st', 'nd', 'rd'][p % 10] ?? 'th')}`
 /**
  * What a placement game is for, the better of its two places: third and fifth in the title bracket; in a consolation
  * bowl, counted on from the last playoff seed; in a toilet bowl, counted up from last.
  */
 export const placeName = (b: Bracket, place: number) => {
   const seeds = Object.values(b.seeds)
-  if (b.kind === 'winners') return `${nth(place)} place`
-  if (!b.toilet) return `${nth(Math.min(...seeds) - 1 + place)} place`
-  return place === 1 ? 'Last place' : `${nth(Math.max(...seeds) - place)} place`
+  if (b.kind === 'winners') return `${ordinal(place)} place`
+  if (!b.toilet) return `${ordinal(Math.min(...seeds) - 1 + place)} place`
+  return place === 1 ? 'Last place' : `${ordinal(Math.max(...seeds) - place)} place`
 }
 
 type Ctx = {
@@ -48,8 +47,6 @@ type Ctx = {
   o: BracketOdds | null
   me: number | null
   live: Record<number, LiveNow>
-  /** The bracket as it stands, before the playoffs: projections read "if it ended today". */
-  sketch: boolean
   onOpen?: (g: BGame) => void
   compact?: boolean
 }
@@ -353,7 +350,6 @@ export const BracketBoard = ({
   b,
   o,
   live = {},
-  sketch = false,
   onOpen,
   compact,
   current,
@@ -364,7 +360,6 @@ export const BracketBoard = ({
   b: Bracket
   o: BracketOdds | null
   live?: Record<number, LiveNow>
-  sketch?: boolean
   onOpen?: (g: BGame) => void
   /** A smaller board, without game feet: the preview. */
   compact?: boolean
@@ -400,7 +395,7 @@ export const BracketBoard = ({
   const [root, setRoot] = useState<HTMLDivElement | null>(null)
   const { main, extra } = useMemo(() => boardOrder(b), [b])
   const col0 = useMemo(() => firstColumn(b, main), [b, main])
-  const c: Ctx = { b, o, me: analysis.myRosterId, live, sketch, onOpen, compact }
+  const c: Ctx = { b, o, me: analysis.myRosterId, live, onOpen, compact }
   const head = (r: number) => (
     <div className="flex h-6 items-baseline justify-between gap-2 font-mono text-10 uppercase tracking-[0.06em] text-ff-muted">
       <span className={cx(r === current ? 'text-ff-text' : '')}>{b.rounds[r].name}</span>
@@ -503,11 +498,11 @@ export const BracketBoard = ({
 export type OddsCol = { key: string; label: string; title?: string; get: (t: number) => { p: number | null; settled?: 'in' | 'out' | null; text?: string } }
 
 /** Everyone's odds to get through each round and win it all, a row a team, tinted by the odds like the seed tables. */
-export const OddsTable = ({ rows, cols, seeds, onTeam, onColumnEnter }: { rows: number[]; cols: OddsCol[]; seeds: Record<number, number>; onTeam?: (t: number) => void; onColumnEnter?: (e: ColumnEnter) => void }) => {
+export const OddsTable = ({ rows, cols, seeds, onTeam }: { rows: number[]; cols: OddsCol[]; seeds: Record<number, number>; onTeam?: (t: number) => void }) => {
   const { analysis } = useFantasy('analysis')
   const me = analysis.myRosterId
   return (
-    <StickyScroll onColumnEnter={onColumnEnter}>
+    <StickyScroll>
       <table className="w-full border-separate border-spacing-0 text-12">
         <thead>
           <tr className="ff-label">
@@ -569,5 +564,3 @@ export const OddsTable = ({ rows, cols, seeds, onTeam, onColumnEnter }: { rows: 
 
 /** A cell's tint: faint at a few percent, the accent's wash at a certainty; light enough that the number stays ink. */
 const heat = (p: number) => (p > 0.004 ? `rgb(var(--ff-accent) / ${Math.min(0.32, 0.04 + p * 0.28).toFixed(3)})` : undefined)
-
-export const fmtPts = (x: number | null | undefined) => fmt(x)

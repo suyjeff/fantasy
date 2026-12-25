@@ -4,7 +4,7 @@ import { HapticSwitch } from './HapticSwitch'
 import { pageScrollY, scrollPage } from './scrollLock'
 import { FadeStrip } from './FadeStrip'
 import { cx } from './cx'
-import { useIsoLayoutEffect } from './hooks'
+import { reducedMotion, useIsoLayoutEffect } from './hooks'
 
 /** Picks a page; `replace` swaps the history entry instead of adding one. */
 export type PageChange<K extends string = string> = (k: K, opts?: { replace?: boolean }) => void
@@ -100,7 +100,7 @@ export const Tabs = <K extends string>({ items, value, onChange, stacked, reques
     const tab = activeTab.current
     const strip = tab?.parentElement
     if (!stacked || !tab || !strip || strip.scrollWidth <= strip.clientWidth) return
-    const calm = !painted.current || window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const calm = !painted.current || reducedMotion()
     painted.current = true
     // Measured against the strip itself, so the page gutter around it never shifts the target.
     const from = strip.scrollLeft + tab.getBoundingClientRect().left - strip.getBoundingClientRect().left

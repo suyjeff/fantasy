@@ -8,7 +8,7 @@ import { backtest, bracketOrder, clinchStatus, eloWinProb, gamesFrom, managedPoi
 import { applyAdjustments, liveAdjustments } from '../adjust'
 import type { Analysis } from '../analysis'
 import type { Models } from '../models'
-import { scoutTeam, surname } from '../scout'
+import { scoutTeam } from '../scout'
 import { ATTACHMENT, starValue, tradeCurrency, tradeValue } from '../currency'
 import type { TradeIdea } from '../trades'
 import type { LeagueData } from '@/data/useLeagueData'
@@ -324,10 +324,3 @@ describe('scouting report', () => {
   })
 })
 
-describe('surname', () => {
-  it('skips generational suffixes', () => {
-    expect(surname('Marvin Harrison Jr.')).toBe('Harrison')
-    expect(surname('Kenneth Walker III')).toBe('Walker')
-    expect(surname('Puka Nacua')).toBe('Nacua')
-  })
-})

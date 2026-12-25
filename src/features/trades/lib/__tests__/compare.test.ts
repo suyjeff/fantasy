@@ -187,6 +187,10 @@ describe('the verdict', () => {
     expect(verdictText([col('A', -0.4, 0.5), col('B', -1.2, 0.3)])).toBe('None of these makes your lineup better; Trade A costs it least (−0.4/wk) and is likeliest to be accepted (likely).')
   })
 
+  it('gives a cost that rounds to nothing no sign', () => {
+    expect(verdictText([col('A', -0.02, 0.5), col('B', -1.2, 0.3)])).toMatch(/costs it least \(0\.0\/wk\)/)
+  })
+
   it('leaves out a trade that is out of date, and says what to do when they all are', () => {
     expect(verdictText([col('A', 9, 0.9, null, true), col('B', 1, 0.4), col('C', 2, 0.1)])).toBe('Trade C adds the most this season (+2.0/wk); Trade B is likeliest to be accepted (possible).')
     expect(verdictText([col('A', null, null, null, true)])).toMatch(/out of date/)

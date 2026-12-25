@@ -39,6 +39,7 @@ import { History } from './History'
 import { StickyScroll } from '@/shared/shell/StickyScroll'
 import { bowlName, onPath, type BGame, type Bracket as BracketT } from '@/engine/bracket'
 import { whoIsIn, type BracketLayout } from '@/engine/bracketView'
+import { shortRound } from '@/engine/playoffMode'
 
 // What if is a page of its own on phones only; on wide screens it sits beside the race. Once the playoffs start the
 // page is the bracket: the race and its tools are over.
@@ -316,7 +317,7 @@ const PlayoffsView = ({
               }
             >
               <div className="ff-po-ground px-3 py-3">
-                <BracketBoard b={po.winners} o={po.odds} sketch compact note={whoIsIn(po.winners, true)} />
+                <BracketBoard b={po.winners} o={po.odds} compact note={whoIsIn(po.winners, true)} />
               </div>
             </Panel>
           )}
@@ -376,7 +377,6 @@ const useOddsCols = (po: Playoffs): OddsCol[] => {
   const f = models.forecast
   const b = po.winners
   if (!b) return []
-  const short = (name: string) => name.replace('Quarterfinals', 'Quarters').replace('Semifinals', 'Semis')
   const set = po.phase === 'playoffs' || po.phase === 'done'
   const outBy = (t: number) => {
     for (const rd of b.rounds) if (rd.games.some((g) => onPath(g) && g.loser === t)) return rd.index
@@ -400,7 +400,7 @@ const useOddsCols = (po: Playoffs): OddsCol[] => {
         .filter((r) => r.index > po.round)
         .map<OddsCol>((r) => ({
           key: `r${r.index}`,
-          label: short(r.name),
+          label: shortRound(r.name),
           get: (t) => {
             const o = outBy(t)
             if (o != null && o < r.index) return { p: 0, settled: 'out' }
@@ -416,7 +416,7 @@ const useOddsCols = (po: Playoffs): OddsCol[] => {
     ...(b.byes.length ? [{ key: 'bye', label: 'bye', get: (t: number) => ({ p: f?.sim[t]?.bye ?? null, settled: f?.sim[t]?.clinch === 'out' ? ('out' as const) : null }) }] : []),
     ...b.rounds
       .filter((r) => r.index > 0)
-      .map<OddsCol>((r) => ({ key: `r${r.index}`, label: short(r.name), get: (t) => ({ p: reach ? (reach[t]?.[r.index] ?? 0) : null, settled: f?.sim[t]?.clinch === 'out' ? 'out' : null }) })),
+      .map<OddsCol>((r) => ({ key: `r${r.index}`, label: shortRound(r.name), get: (t) => ({ p: reach ? (reach[t]?.[r.index] ?? 0) : null, settled: f?.sim[t]?.clinch === 'out' ? 'out' : null }) })),
     title,
   ]
 }
@@ -438,7 +438,7 @@ const BracketPanels = ({ po, show = 'both', layout, onLayout }: { po: Playoffs; 
   const open = (g: BGame) => openBracket?.(side, g.id)
   const rows = set ? po.order.filter((t) => po.winners!.seeds[t] != null) : [...po.order].sort((x, y) => (po.title(y) ?? 0) - (po.title(x) ?? 0) || po.order.indexOf(x) - po.order.indexOf(y))
   const bowlTab = bowlName(po.losers)
-  const board = <BracketBoard b={b} o={o} live={po.live} sketch={!set} onOpen={open} current={set && side === 'winners' ? po.round : undefined} layout={layout} onLayout={onLayout} note={whoIsIn(b, !set)} />
+  const board = <BracketBoard b={b} o={o} live={po.live} onOpen={open} current={set && side === 'winners' ? po.round : undefined} layout={layout} onLayout={onLayout} note={whoIsIn(b, !set)} />
   return (
     <>
       {show !== 'odds' &&

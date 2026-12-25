@@ -3,10 +3,10 @@ import type { PowerWeights } from '@/engine/power'
 import { sortPasses, type Recap } from '@/engine/recap'
 import { MONKE } from '@/shared/shell/brand'
 import { useFantasy } from '@/shared/store/fantasy'
-import { Phrase, RowBody, TeamLabel } from './PowerRecap'
+import { Phrase, RowBody, TeamLabel, pad2 } from './PowerRecap'
 import { GorillaFace, Poop } from '@/shared/ui/RevealArt'
 import { Crown } from '@/shared/ui/RevealBanner'
-import { cx, fmt, reducedMotion } from '@/shared/ds'
+import { cx, fmt, reducedMotion, recordText, delay as d } from '@/shared/ds'
 
 // The two acts of the power-rank reveal (PowerReveal.tsx runs them in order):
 //   Model      the model introduces itself: a gorilla drawn as a technical study, its name, and the composite
@@ -14,8 +14,6 @@ import { cx, fmt, reducedMotion } from '@/shared/ds'
 //   Rank       the presentation: last place, the middle sorted in a pass or two, then No. 3, No. 2 and No. 1.
 // Every motion is a transform, an opacity or a stroke being drawn; the CSS lives in fantasy.css (.ff-rv-*).
 
-export const d = (ms: number) => ({ '--d': `${ms}ms` }) as CSSProperties
-export const pad2 = (n: number) => String(n).padStart(2, '0')
 export type Box = { w: number; h: number }
 
 /** Ticks from 0 up to `count`, one every `ms`, starting after `delay`. Cleaned up with the act. */
@@ -429,8 +427,7 @@ const Presenter = ({ recap, phase, sch, stacked }: { recap: Recap; phase: RankPh
             <TeamLabel id={t.rosterId} />
           </div>
           <div className="ff-rv-in mt-1.5 font-mono text-11 text-ff-muted" style={d(300)}>
-            {t.wins}-{t.losses}
-            {t.ties ? `-${t.ties}` : ''} · power {fmt(t.scoreAfter)}
+            {recordText(t)} · power {fmt(t.scoreAfter)}
             {t.reasons[0] && (
               <>
                 {' · '}
@@ -457,8 +454,7 @@ const Presenter = ({ recap, phase, sch, stacked }: { recap: Recap; phase: RankPh
             <TeamLabel id={t.rosterId} />
           </div>
           <div className="ff-rv-in mt-1.5 font-mono text-11 text-ff-muted" style={d(260)}>
-            {t.wins}-{t.losses}
-            {t.ties ? `-${t.ties}` : ''} · power {fmt(t.scoreAfter)} · {t.move > 0 ? `up ${t.move}` : t.move < 0 ? `down ${-t.move}` : 'held'}
+            {recordText(t)} · power {fmt(t.scoreAfter)} · {t.move > 0 ? `up ${t.move}` : t.move < 0 ? `down ${-t.move}` : 'held'}
           </div>
           {!stacked && t.reasons[0] && (
             <div className="ff-rv-in mt-2 max-w-80 text-13 leading-snug text-ff-text2" style={d(360)}>
@@ -507,8 +503,7 @@ const Presenter = ({ recap, phase, sch, stacked }: { recap: Recap; phase: RankPh
           <TeamLabel id={top.rosterId} />
         </div>
         <div className="ff-rv-rise mt-1.5 font-mono text-11 text-ff-muted" style={d(480)}>
-          {top.wins}-{top.losses}
-          {top.ties ? `-${top.ties}` : ''} · power {fmt(top.scoreAfter)} · {(before === 1 ? 'holds No. 1 for another week' : `up from No. ${before}`).toLowerCase()}
+          {recordText(top)} · power {fmt(top.scoreAfter)} · {(before === 1 ? 'holds No. 1 for another week' : `up from No. ${before}`).toLowerCase()}
         </div>
         {!stacked && top.reasons[0] && (
           <div className="ff-rv-rise mt-3 max-w-80 text-13 leading-snug text-ff-text2" style={d(620)}>

@@ -10,5 +10,5 @@ export const useAvailability = (data: LeagueData, analysis: Analysis) => {
     [data.transactions, analysis.rosteredBy, data.league.settings],
   )
   const status = useCallback((id: string) => availabilityOf(id, analysis.rosteredBy, analysis.myRosterId, waivers), [analysis.rosteredBy, analysis.myRosterId, waivers])
-  return { waivers, status }
+  return { status }
 }

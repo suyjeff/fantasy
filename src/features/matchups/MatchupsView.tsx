@@ -1,10 +1,12 @@
 import React, { useEffect, useState } from 'react'
 import { useFantasy } from '@/shared/store/fantasy'
 import { providerName } from '@/data/useLeagueData'
-import { OddsBar, decidedBy, useMatchups, winText, type MatchupRead } from '@/shared/ui/matchup'
+import { decidedBy, useMatchups, winText, type MatchupRead } from '@/shared/ui/matchup'
 import TeamName from '@/shared/ui/TeamName'
-import { Badge, Empty, Panel, Pts, RowCover, Segmented, cx, Footnote } from '@/shared/ds'
+import { Badge, Empty, Panel, Pts, RowCover, Segmented, WinBar, cx, Footnote } from '@/shared/ds'
 import { CLOSE } from '@/shared/lib/labels'
+import { lastName } from '@/shared/lib/names'
+import { readStored, writeStored } from '@/shared/lib/storage'
 
 type View = 'list' | 'grid'
 
@@ -41,7 +43,7 @@ const Row = ({ m, mine, surname, open }: { m: MatchupRead; mine: boolean; surnam
       {/* Phones: the two sides stacked, the odds between them. */}
       <div className="space-y-1.5 sm:hidden">
         {side('a')}
-        <OddsBar p={m.p} height="h-1" />
+        <WinBar p={m.p} height="h-1" />
         {side('b')}
         {(m.close || by) && (
           <div className="flex items-center gap-1.5 text-11 text-ff-muted">
@@ -59,7 +61,7 @@ const Row = ({ m, mine, surname, open }: { m: MatchupRead; mine: boolean; surnam
         </span>
         <span className="flex items-center gap-1.5">
           <span className="num w-8 text-end text-10.5 text-ff-muted">{winText(m, m.p)}</span>
-          <OddsBar p={m.p} />
+          <WinBar p={m.p} />
           <span className="num w-8 text-10.5 text-ff-muted">{winText(m, 1 - m.p)}</span>
         </span>
         <span className="text-13.5 font-medium">
@@ -100,7 +102,7 @@ const Card = ({ m, mine, surname, open }: { m: MatchupRead; mine: boolean; surna
     <li className={cx('relative flex flex-col gap-2 border bg-ff-panel px-3 py-2.5 transition-colors hover:border-ff-line2', mine ? 'border-ff-accent/50' : 'border-ff-line')}>
       <RowCover label={`Open ${analysis.teamById[m.a.rosterId]?.name} vs ${analysis.teamById[m.b.rosterId]?.name}`} onClick={open} />
       {line('a')}
-      <OddsBar p={m.p} height="h-1" />
+      <WinBar p={m.p} height="h-1" />
       {line('b')}
       <div className="flex min-h-[18px] items-center gap-1.5 text-11 text-ff-muted">
         {m.close && <Badge tone="warn">{CLOSE}</Badge>}
@@ -119,22 +121,14 @@ const MatchupsView = () => {
   const { slate, live, week, read } = useMatchups()
   const [view, setView] = useState<View>('list')
   useEffect(() => {
-    try {
-      if (window.localStorage.getItem('ff:matchups:view') === 'grid') setView('grid')
-    } catch {
-      // Storage blocked: the list it is.
-    }
+    if (readStored('ff:matchups:view') === 'grid') setView('grid')
   }, [])
   const pickView = (v: View) => {
     setView(v)
-    try {
-      window.localStorage.setItem('ff:matchups:view', v)
-    } catch {
-      // Storage blocked: the choice lasts this visit.
-    }
+    writeStored('ff:matchups:view', v)
   }
   const me = analysis.myRosterId
-  const surname = (id: string) => data.players[id]?.name.split(' ').slice(-1)[0] ?? id
+  const surname = (id: string) => (data.players[id] ? lastName(data.players[id].name) : id)
 
   if (!live || !slate.matchups.length) return <Empty title="No matchups this week">They appear once {providerName(data.provider)} sets the week&apos;s pairings.</Empty>
 

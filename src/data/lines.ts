@@ -18,6 +18,8 @@
 import { lineKept, type RawLine } from './sleeperTrim'
 import { scoreProjectionLine } from './scoring'
 import type { PlayerMap, StatLine, WeekStats } from './types'
+import { round2 } from '@/shared/lib/num'
+import { readJson, writeStored } from '@/shared/lib/storage'
 
 export type LineRow = { id: string; game: string; stat: string; line: number; over: number; under: number }
 
@@ -259,7 +261,7 @@ export const marketWeek = (input: { rows: LineRow[]; gameWeek: Record<string, nu
     // so the line scales Sleeper's league-scored kicker projection rather than replacing it.
     const standard = 3 * (base.fgm ?? 0) + (base.xpm ?? 0)
     const pts = kicking != null && players[id].pos === 'K' ? (standard > 0 ? sleeper * (kicking / standard) : kicking) : scoreProjectionLine(merged, scoring)
-    byId[id] = { props: reads, stats, pts: Math.round(pts * 100) / 100, sleeper: Math.round(sleeper * 100) / 100, anytimeTd }
+    byId[id] = { props: reads, stats, pts: round2(pts), sleeper: round2(sleeper), anytimeTd }
   }
   return { week, byId, players: Object.keys(byId).length, props, kickers }
 }
@@ -287,17 +289,11 @@ const SNAP_PREFIX = 'ff:lines:v1:'
 export type Snapshot = Record<string, [sleeper: number, market: number]>
 
 export const saveSnapshot = (season: string, market: MarketWeek) => {
-  try {
-    if (typeof window === 'undefined') return
-    const key = `${SNAP_PREFIX}${season}:${market.week}`
-    const snap: Snapshot = {}
-    for (const id of Object.keys(market.byId)) snap[id] = [market.byId[id].sleeper, market.byId[id].pts]
-    // Keep the earliest full snapshot of the week; later loads only add players (lines come and go).
-    const prev = JSON.parse(window.localStorage.getItem(key) ?? '{}') as Snapshot
-    window.localStorage.setItem(key, JSON.stringify({ ...snap, ...prev }))
-  } catch {
-    // Private mode or full storage: the tracker simply has fewer weeks.
-  }
+  const key = `${SNAP_PREFIX}${season}:${market.week}`
+  const snap: Snapshot = {}
+  for (const id of Object.keys(market.byId)) snap[id] = [market.byId[id].sleeper, market.byId[id].pts]
+  // Keep the earliest full snapshot of the week; later loads only add players (lines come and go).
+  writeStored(key, JSON.stringify({ ...snap, ...readJson<Snapshot>(key, {}) }))
 }
 
 export const loadSnapshots = (season: string): Record<number, Snapshot> => {
@@ -307,7 +303,7 @@ export const loadSnapshots = (season: string): Record<number, Snapshot> => {
     for (let i = 0; i < window.localStorage.length; i++) {
       const k = window.localStorage.key(i)
       if (!k?.startsWith(`${SNAP_PREFIX}${season}:`)) continue
-      out[Number(k.split(':').pop())] = JSON.parse(window.localStorage.getItem(k) ?? '{}') as Snapshot
+      out[Number(k.split(':').pop())] = readJson<Snapshot>(k, {})
     }
   } catch {
     // ignore

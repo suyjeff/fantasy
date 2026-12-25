@@ -8,7 +8,7 @@ import { applyLessons, learn } from '../grades'
 import { tradeBase } from '../search'
 import { targetPackages } from '../tradeFor'
 import { DEFAULT_TRADE_CONFIG, findTrades, SUGGESTED_TRADE_CONFIG, type TradeIdea } from '../trades'
-import { THEMES, contrast, midInk, midProblems, mix, oddsSurfaces, themeById, themeVars, type Tokens } from '@/shared/lib/themes'
+import { THEMES, contrast, mix, type Tokens } from '@/shared/lib/themes'
 import { fixtureLeague } from '@/__tests__/assistantFixture'
 
 const median = (xs: number[]) => {
@@ -66,12 +66,13 @@ describe('the scale the read is said in', () => {
   })
 
   it('reads every word, and its meter, at body-text contrast in every theme, on the panel, the page and its own wash', () => {
-    const inkOf = (t: Tokens, tone: string) => (tone === 'mid' ? midInk(t) : tone === 'pos' ? t.pos : tone === 'warn' ? t.warn : t.neg)
+    // The surfaces the odds words sit on: the panel, the page, raised and sunken, and the panels washed with the ink itself.
+    const surfaces = (t: Tokens, ink: string) => [t.panel, t.raised, t.sunken, t.bg, mix(t.panel, ink, 0.08), mix(t.sunken, ink, 0.08)]
     for (const theme of THEMES)
       for (const t of [theme.light, theme.dark].filter((x): x is Tokens => !!x))
         for (const b of ODDS_SCALE) {
-          const ink = inkOf(t, b.tone)
-          for (const surface of [...oddsSurfaces(t, ink), mix(t.sunken, ink, 0.08)]) expect(contrast(ink, surface), `${theme.id} ${b.band}`).toBeGreaterThanOrEqual(4.5)
+          const ink = t[b.tone]
+          for (const surface of surfaces(t, ink)) expect(contrast(ink, surface), `${theme.id} ${b.band}`).toBeGreaterThanOrEqual(4.5)
         }
   })
 
@@ -91,27 +92,9 @@ describe('the scale the read is said in', () => {
     }
   })
 
-  it("gives \"Possible\" a colour of its own between amber and green wherever one fits, and body text where none does", () => {
-    const fallback: string[] = []
-    for (const theme of THEMES)
-      for (const [mode, t] of [['light', theme.light], ['dark', theme.dark]] as const) {
-        if (!t) continue
-        const mid = midInk(t)
-        if (mid === t.text) fallback.push(`${theme.id}/${mode}`)
-        else expect(midProblems(t, mid), `${theme.id}/${mode} ${mid}`).toEqual([])
-        expect(themeVars(theme, mode)['--ff-mid']).toMatch(/^\d+ \d+ \d+$/)
-      }
-    // The default themes always get one; the editor themes whose amber and green leave no room between them (or
-    // whose green is already olive) fall back, and the list only changes on purpose.
-    expect(fallback).toEqual(['catppuccin/light', 'gruvbox/light', 'solarized-light/light'])
-    expect(midInk(themeById('zinc').light!)).toBe('#4d5000')
-    expect(midInk(themeById('zinc').dark!)).toBe('#aaba2f')
-    // The checks catch what they are for: body text, the amber itself, a grey and a blue are all refused.
-    const z = themeById('zinc').light!
-    expect(midProblems(z, z.text)).toContain('too grey')
-    expect(midProblems(z, z.warn)).toContain('too close to warn')
-    expect(midProblems(z, '#6b6b6b')).toContain('too grey')
-    expect(midProblems(z, z.accent)).toContain('hue not between warn and pos')
+  it('gives "Possible" a colour of its own, and body text only in the themes with no room between amber and green', () => {
+    const plain = THEMES.flatMap((theme) => (['light', 'dark'] as const).filter((m) => theme[m]?.mid === theme[m]?.text && theme[m]).map((m) => `${theme.id}/${m}`))
+    expect(plain).toEqual(['catppuccin/light', 'gruvbox/light', 'solarized-light/light'])
   })
 })
 

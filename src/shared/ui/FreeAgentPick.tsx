@@ -1,4 +1,3 @@
-import React from 'react'
 import { FREE_AGENT, PICKUP } from '@/shared/lib/labels'
 import { bestFreeAgent as bestFreeAgentIn } from '@/engine/moves'
 import type { LeagueData } from '@/data/useLeagueData'

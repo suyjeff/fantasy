@@ -1,4 +1,4 @@
-import React, { useId, useMemo, useRef } from 'react'
+import { useId, useMemo, useRef } from 'react'
 import type { NewsItem } from '@/data/news'
 import { useFantasy } from '@/shared/store/fantasy'
 import { useClamp, ChevronIcon, SheetSection, ago, cx } from '@/shared/ds'

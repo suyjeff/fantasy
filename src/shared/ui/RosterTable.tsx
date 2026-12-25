@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react'
+import { useMemo } from 'react'
 import { pastProjection, type Analysis } from '@/engine/analysis'
 import { blankEmpty, rosterRows, type RosterRow } from '@/engine/roster'
 import { makeHorizonEval } from '@/engine/trades'

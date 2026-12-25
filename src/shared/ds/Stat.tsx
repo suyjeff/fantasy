@@ -4,18 +4,6 @@ import { cx } from './cx'
 import { fmtSigned, ordinal } from './format'
 import { TONE_CHIP, TONE_TEXT, type Tone } from './tone'
 
-/** A signed change as a small tinted chip: green up, red down, grey at zero. */
-export const DeltaChip = ({ value, digits = 1, suffix, title }: { value: number; digits?: number; suffix?: ReactNode; title?: string }) => {
-  const zero = Math.abs(value) < 0.5 * 10 ** -digits
-  const tone: Tone = zero ? 'neutral' : value > 0 ? 'pos' : 'neg'
-  return (
-    <span title={title} className={cx('num inline-flex items-center border px-1 py-px text-11 leading-none', TONE_CHIP[tone])}>
-      {fmtSigned(value, digits)}
-      {suffix}
-    </span>
-  )
-}
-
 /** A place in the league as a stat tile's badge: "4th of 12", green in the top third, red in the bottom third. */
 export const rankFlag = (rank: number, of: number): StatFlag => ({
   text: `${ordinal(rank)} of ${of}`,
@@ -86,13 +74,8 @@ export const luckNote = (luck: number, withNumber = false): { flag?: StatFlag; v
       : {}
 
 /**
- * A headline figure as a tile: the thing measured, its value with the unit, and at most one note under it. No
- * captions that explain: what a tile means goes in `hint`, a tooltip on the tile (and read out with its label).
- *   LABEL          the thing measured, a mono caption
- *   106.5 pts/wk   the value with its unit beside it on one baseline
- *   [6th of 12]    one note: a comparison (vs), or a badge (flag), or a short plain fact (sub), whichever is given
- *                  first. One line, never wrapped, so the tiles in a row keep one height.
- * A share can carry a meter: a short bar on the note's line, after the note, so it costs no height of its own.
+ * A headline figure as a tile: its label, the value with its unit, and at most one note under it (`vs`, else `flag`, else
+ * `sub`) on a line that never wraps, so the tiles in a row keep one height. What a tile means goes in `hint`.
  */
 export const Stat = ({
   label,
@@ -166,10 +149,8 @@ export const Stat = ({
 }
 
 /**
- * KPI row: two across on phones so labels wrap rather than cut off, and a
- * column count that divides the tiles at every width, so the hairline grid
- * never shows an empty cell. An odd tile out on phones spans the row. Every row
- * takes the tallest row's height, so the tiles share one height and their feet line up.
+ * KPI row: two across on phones, and a column count that divides the tiles at every width, so the hairline grid never
+ * shows an empty cell.
  */
 export const StatGrid = ({ children, className }: { children: ReactNode; className?: string }) => {
   const n = Children.toArray(children).filter(Boolean).length
@@ -179,14 +160,7 @@ export const StatGrid = ({ children, className }: { children: ReactNode; classNa
   return <div data-stat-grid="" className={cx('grid auto-rows-fr grid-cols-2 gap-px border border-ff-line bg-ff-line *:border-0', n % 2 === 1 && 'max-sm:[&>*:last-child]:col-span-2', cols, fill, className)}>{children}</div>
 }
 
-/**
- * A number that matters, sized by how much. Three steps, used sparingly:
- *   hero  the one figure a card or view is about (one per view, ideally)
- *   lg    the figures that decide something
- *   md    supporting figures
- * Everything else is plain body text, not a Figure. The unit sits small and
- * muted beside the value so the eye lands on the number.
- */
+/** A number that matters, in three steps: `hero` is the one figure a view is about, `lg` decides something, `md` supports. */
 export const Figure = ({
   label,
   value,

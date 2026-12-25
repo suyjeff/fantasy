@@ -1,19 +1,24 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { FEEDBACK, feedback } from '../feedback'
-import { GAP_MS, INTENT_MS, OUTCOME_MS, THEME, VOLUME, aquaSound, resetSound, sound, watchSounds } from '../sound'
-import { resetHaptics } from '../haptics'
+import { INTENT_MS, OUTCOME_MS } from '../haptics'
 
-// Sounds through the feedback layer: which event plays which cue, and when nothing plays.
+// Sounds through the feedback layer: which event plays which cue, and when nothing plays. Each test loads the modules
+// afresh, so no press, throttle or setting carries over.
+
+type Sound = typeof import('../sound')
+type Feedback = typeof import('../feedback')
+let FEEDBACK: Feedback['FEEDBACK'], feedback: Feedback['feedback']
+let sound: Sound['sound'], watchSounds: Sound['watchSounds'], aquaSound: Sound['aquaSound'], GAP_MS: number, THEME: string, VOLUME: number
 
 let clock = 10_000
 let heard: string[] = []
 const press = (target: EventTarget = document.body) => target.dispatchEvent(new Event('pointerdown', { bubbles: true }))
 const key = () => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }))
 
-beforeEach(() => {
-  resetSound()
-  resetHaptics()
+beforeEach(async () => {
+  vi.resetModules()
+  ;({ FEEDBACK, feedback } = await import('../feedback'))
+  ;({ sound, watchSounds, aquaSound, GAP_MS, THEME, VOLUME } = await import('../sound'))
   heard = []
   watchSounds((cue, o) => heard.push([cue, o.emphasis, o.direction, o.theme, o.duration].filter(Boolean).join(' ')))
   clock = 10_000
@@ -27,12 +32,11 @@ afterEach(() => {
 })
 
 describe('the mapping', () => {
-  it('sounds the moments that matter, and leaves the frequent ones felt only', () => {
+  it('sounds the moments that matter', () => {
     const cue = (n: keyof typeof FEEDBACK) => {
       const s = FEEDBACK[n].sound
       return s ? [s.cue, s.emphasis, s.direction].filter(Boolean).join(' ') : null
     }
-    expect(cue('tick')).toBeNull()
     expect(cue('toggle')).toBe('toggle subtle')
     expect(cue('warn')).toBe('close strong')
     expect(cue('lift')).toBe('select')
@@ -44,7 +48,7 @@ describe('the mapping', () => {
     expect(cue('success')).toBe('success subtle')
     // Sound-only events have no haptic; the rest keep theirs.
     for (const n of ['select', 'open', 'close', 'cancel', 'count', 'ready', 'done'] as const) expect(FEEDBACK[n].haptic).toBeUndefined()
-    for (const n of ['tick', 'toggle', 'tap', 'warn', 'success', 'error', 'lift', 'drop', 'undo'] as const) expect(FEEDBACK[n].haptic).toBeTruthy()
+    for (const n of ['toggle', 'tap', 'warn', 'success', 'error', 'lift', 'drop', 'undo'] as const) expect(FEEDBACK[n].haptic).toBeTruthy()
   })
 
   it('is calm: the mech material, below full volume, Aqua alone on press', () => {

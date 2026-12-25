@@ -2,7 +2,7 @@ import React from 'react'
 import { lastName } from '@/shared/lib/names'
 import { useFantasy } from '@/shared/store/fantasy'
 import { Benches, Deciders, LineupDuel, decidedBy, useMatchups } from '@/shared/ui/matchup'
-import { PairLead, SheetBody, SheetContent, SheetHeader, SheetSection, useSheet, Avatar, Chip, ScoreState, odds, pct, ChevronIcon } from '@/shared/ds'
+import { PairLead, SheetBody, SheetContent, SheetHeader, SheetSection, useSheet, Avatar, Chip, ScoreState, odds, ChevronIcon } from '@/shared/ds'
 import { CLOSE_GAME } from '@/shared/lib/labels'
 import { AskGm } from '@/features/assistant/AsgmButtons'
 import { MatchupPreview, playoffRoundOf } from './MatchupPreview'
@@ -90,13 +90,13 @@ const MatchupSheet = ({ week, a, b }: { week: number; a: number; b: number }) =>
           return (
             <div className="flex items-center justify-between gap-3 border-b border-ff-line px-4 py-2">
               <span className="min-w-0 truncate text-12 text-ff-text2">
-                You&apos;re {pct(p)} to win{round && one?.lean && one.week === week ? <>: lean on <span className="font-medium text-ff-text">{one.lean}</span></> : null}
+                You&apos;re {odds(p)} to win{round && one?.lean && one.week === week ? <>: lean on <span className="font-medium text-ff-text">{one.lean}</span></> : null}
               </span>
               <AskGm
                 prompt={
                   round
-                    ? `How do I beat ${opp?.name ?? 'them'} in the ${round.toLowerCase()}? I'm ${pct(p)} to win${deciding ? `, and it comes down to ${deciding}` : ''}.`
-                    : `How do I beat ${opp?.name ?? 'them'} in week ${week}? I'm ${pct(p)} to win${deciding ? `, and it comes down to ${deciding}` : ''}.`
+                    ? `How do I beat ${opp?.name ?? 'them'} in the ${round.toLowerCase()}? I'm ${odds(p)} to win${deciding ? `, and it comes down to ${deciding}` : ''}.`
+                    : `How do I beat ${opp?.name ?? 'them'} in week ${week}? I'm ${odds(p)} to win${deciding ? `, and it comes down to ${deciding}` : ''}.`
                 }
                 leave={close}
                 context={{ view: 'sheet/matchup', label, focus: { kind: 'matchup', week, rosterIds: [a, b], label } }}

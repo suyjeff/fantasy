@@ -4,12 +4,13 @@ import { myPlayoffs, playoffView } from '@/engine/playoffMode'
 import { THEMES, themeById, type Scheme } from '@/shared/lib/themes'
 import { useFantasy } from '@/shared/store/fantasy'
 import { useAvailability } from '@/shared/hooks/useAvailability'
-import { SECTIONS, sectionCode, type SectionKey } from '@/shared/shell/Shell'
+import { SECTIONS, sectionCode, type SectionKey } from '@/shared/shell/sections'
 import { Swatch, type Density } from '@/shared/ui/ThemePicker'
 import { useOpenTrades, useTradeDock } from '@/features/trades/TradeDock'
 import { HeadsetIcon, GearIcon, HistoryIcon, TradeIcon, Avatar, PlayerAvatar, cx, fmt, ownerLabel } from '@/shared/ds'
 import { useAsgmControl } from '@/features/assistant/AsgmProvider'
 import { SETTINGS_TABS, type SettingsTab } from '@/shared/shell/settingsTabs'
+import { readJson, writeStored } from '@/shared/lib/storage'
 
 // Cmd/Ctrl+K: one box that reaches every section and tab, every player in the
 // league's pool, every team, and the settings worth changing in a hurry.
@@ -129,13 +130,7 @@ export const matchScore = (q: string, text: string) => {
 }
 
 const RECENT_KEY = 'ff:palette:recent'
-const loadRecent = (): string[] => {
-  try {
-    return JSON.parse(window.localStorage.getItem(RECENT_KEY) ?? '[]') as string[]
-  } catch {
-    return []
-  }
-}
+const loadRecent = () => readJson<string[]>(RECENT_KEY, [])
 
 const CommandPalette = ({
   open,
@@ -355,12 +350,7 @@ const CommandPalette = ({
   const run = (item: Item | undefined) => {
     if (!item) return
     const id = item.id
-    if (id !== 'asgm:ask') try {
-      const next = [id, ...loadRecent().filter((x) => x !== id)].slice(0, 8)
-      window.localStorage.setItem(RECENT_KEY, JSON.stringify(next))
-    } catch {
-      // Recents simply do not persist in a private window.
-    }
+    if (id !== 'asgm:ask') writeStored(RECENT_KEY, JSON.stringify([id, ...loadRecent().filter((x) => x !== id)].slice(0, 8)))
     onClose()
     onRun?.(id)
     item.run()

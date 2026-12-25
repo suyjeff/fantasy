@@ -3,6 +3,7 @@
 import { phi } from './forecast'
 import { optimalLineup, type LineupPlayer, type Slot } from './lineup'
 import type { PlayerMap, SleeperMatchup } from '@/data/types'
+import { mean, populationSd, round2, sampleSd, sum } from '@/shared/lib/num'
 
 export type TeamWeek = {
   week: number
@@ -48,8 +49,6 @@ export type TeamSeason = {
   weeks: TeamWeek[]
   remainingOpponents: number[]
 }
-
-const round2 = (x: number) => Math.round(x * 100) / 100
 
 /**
  * The current run of results, latest last: +3 for three straight wins, −2 for two straight losses. A tie ends a run
@@ -205,15 +204,13 @@ export const buildTeamSeasons = (
       }
     }
     const scores = weeks.map((w) => w.points)
-    const pf = scores.reduce((a, b) => a + b, 0)
+    const pf = sum(scores)
     const pa = weeks.reduce((a, w) => a + (w.opponentPoints ?? 0), 0)
     const games = weeks.length
     const decided = wins + losses + ties
     const allPlayGames = allPlayWins + allPlayLosses
     const allPlayPct = allPlayGames ? allPlayWins / allPlayGames : 0
     const expectedWins = allPlayPct * decided
-    const m = games ? pf / games : 0
-    const sd = games > 1 ? Math.sqrt(scores.reduce((a, x) => a + (x - m) ** 2, 0) / (games - 1)) : 0
     const recent = scores.slice(-recentWindow)
     const streak = streakText(streakOf(weeks.map((w) => w.result)))
     return {
@@ -231,8 +228,8 @@ export const buildTeamSeasons = (
       allPlayPct,
       expectedWins,
       luck: wins + ties * 0.5 - expectedWins,
-      recentPpg: recent.length ? round2(recent.reduce((a, b) => a + b, 0) / recent.length) : 0,
-      sd: round2(sd),
+      recentPpg: round2(mean(recent)),
+      sd: round2(sampleSd(scores)),
       high: scores.length ? Math.max(...scores) : 0,
       low: scores.length ? Math.min(...scores) : 0,
       efficiency: optimalSum ? pf / optimalSum : 0,
@@ -287,17 +284,9 @@ export const RESULTS_PRIOR_GAMES = 3.6
 export const TALENT_SHARE = 0.3
 
 const zscores = (xs: number[]) => {
-  const n = xs.length
-  if (!n) return []
-  const m = xs.reduce((a, b) => a + b, 0) / n
-  const sd = Math.sqrt(xs.reduce((a, x) => a + (x - m) ** 2, 0) / n)
+  const m = mean(xs)
+  const sd = populationSd(xs)
   return xs.map((x) => (sd ? (x - m) / sd : 0))
-}
-
-const stdev = (xs: number[]) => {
-  if (xs.length < 2) return 0
-  const m = xs.reduce((a, b) => a + b, 0) / xs.length
-  return Math.sqrt(xs.reduce((a, x) => a + (x - m) ** 2, 0) / xs.length)
 }
 
 /**
@@ -356,7 +345,7 @@ export const computePower = (
   for (const k of Object.keys(raw) as (keyof PowerWeights)[]) z[k] = zscores(raw[k]).map((v, i) => v * shrink(k, i))
   const composite = teams.map((_, i) => active.reduce((a, k) => a + (weights[k] / weightSum) * z[k][i], 0))
   // Observed spread of points per game; before any games, the simulation's talent prior.
-  const spread = (hasGames && stdev(raw.points)) || TALENT_SHARE * sigma
+  const spread = (hasGames && populationSd(raw.points)) || TALENT_SHARE * sigma
   const rows = teams.map((t, i) => {
     const margin = composite[i] * spread
     return {

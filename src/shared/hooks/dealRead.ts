@@ -61,10 +61,8 @@ export const useDealRead = (deal: Deal, on = true): DealRead | null => {
 }
 
 /**
- * Each other manager's read of their side, from the same read the suggested trades use, and the odds that every one
- * of them says yes (taken as independent). Shared by the builder and the comparison, so both quote the same odds.
- * With your grades applied, as the trade cards show it: the bare read is only what a new grade is measured against,
- * and grades are given on the cards, not here.
+ * Each other manager's read of their side, and the odds that every one of them says yes (taken as independent), with
+ * your grades applied, as the trade cards show it.
  */
 export const acceptOf = (read: DealRead | null, me: number, tradeRead: (idea: TradeIdea, graded?: boolean) => AcceptRead) => {
   const accept: Record<number, AcceptRead> = {}

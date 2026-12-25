@@ -34,7 +34,6 @@ export type Task = {
 const jobs: Task[] = []
 type Win = typeof globalThis & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number; cancelIdleCallback?: (h: number) => void }
 let pending: { kind: 'idle'; handle: number } | { kind: 'turn' } | null = null
-const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now())
 
 let port: MessagePort | null = null
 const turn = () => {
@@ -70,7 +69,7 @@ const next = () => {
 
 const pump = () => {
   pending = null
-  const t0 = now()
+  const t0 = performance.now()
   while (jobs.length) {
     const i = next()
     const job = jobs[i]
@@ -80,14 +79,14 @@ const pump = () => {
       continue
     }
     const budget = job.budget ?? BUDGET_MS
-    const t1 = now()
+    const t1 = performance.now()
     const finished = job.step(Math.max(2, Math.min(job.budget ?? SLICE_MS, budget - (t1 - t0))))
-    job.spent += now() - t1
+    job.spent += performance.now() - t1
     if (finished) {
       jobs.splice(i, 1)
       job.finish()
     }
-    if (now() - t0 + 2 >= budget) break
+    if (performance.now() - t0 + 2 >= budget) break
   }
   schedule()
 }
@@ -121,9 +120,9 @@ export const runSim = (input: SimInput, opts: { urgent?: boolean; signal?: Abort
       finish: () => resolve(finishSim(addCounts(parts))),
       step: (ms) => {
         const n = Math.min(Math.max(SLICE.min, Math.min(SLICE.max, Math.floor(ms / perSeason))), end - at)
-        const t1 = now()
+        const t1 = performance.now()
         if (n > 0) parts.push(simulateCounts({ ...input, from: at, sims: n }))
-        if (n >= SLICE.min) perSeason = 0.7 * perSeason + (0.3 * (now() - t1)) / n
+        if (n >= SLICE.min) perSeason = 0.7 * perSeason + (0.3 * (performance.now() - t1)) / n
         at += n
         return at >= end
       },
@@ -150,14 +149,14 @@ export const runSteps = <T>(
     drop: () => resolve(null),
     finish: () => resolve(value),
     step: (ms) => {
-      const t0 = now()
+      const t0 = performance.now()
       do {
         const r = gen.next()
         if (r.done) {
           value = r.value
           return true
         }
-      } while (now() - t0 < ms)
+      } while (performance.now() - t0 < ms)
       return false
     },
   }

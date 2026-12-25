@@ -15,7 +15,7 @@
 
 import type { LeagueData } from '@/data/useLeagueData'
 import { deriveLeague, isPatch, modelKey } from '@/data/leagueMerge'
-import { writeStored } from '@/shared/lib/storage'
+import { writeStored, readJson, removeStored } from '@/shared/lib/storage'
 
 export type Adjustment = {
   /** Multiplier minus one: −0.25 takes a quarter off. */
@@ -31,23 +31,13 @@ export type Adjustments = Record<string, Adjustment>
 const KEY = (leagueId: string) => `ff:adj:v1:${leagueId}`
 
 export const loadAdjustments = (leagueId: string): Adjustments => {
-  try {
-    if (typeof window === 'undefined') return {}
-    const raw = JSON.parse(window.localStorage.getItem(KEY(leagueId)) ?? '{}') as Adjustments
-    return raw && typeof raw === 'object' ? raw : {}
-  } catch {
-    return {}
-  }
+  const raw = readJson<Adjustments>(KEY(leagueId), {})
+  return typeof raw === 'object' ? raw : {}
 }
 
 export const saveAdjustments = (leagueId: string, adj: Adjustments) => {
-  try {
-    if (typeof window === 'undefined') return
-    if (Object.keys(adj).length) writeStored(KEY(leagueId), JSON.stringify(adj))
-    else window.localStorage.removeItem(KEY(leagueId))
-  } catch {
-    // Private mode or full storage: the nudge lasts for this visit only.
-  }
+  if (Object.keys(adj).length) writeStored(KEY(leagueId), JSON.stringify(adj))
+  else removeStored((k) => k === KEY(leagueId))
 }
 
 /** Nudges still in force: a one-week nudge for a week the horizon has moved past is dropped. */

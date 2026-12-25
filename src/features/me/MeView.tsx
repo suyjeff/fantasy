@@ -47,6 +47,7 @@ import {
   BOX_LINE,
   WeekScore,
   TextButton,
+  odds,
 } from '@/shared/ds'
 import { AskGm } from '@/features/assistant/AsgmButtons'
 import { OneGameNote, RangeText } from '@/features/matchups/OneGameNote'
@@ -59,6 +60,7 @@ import { useSlate } from '@/shared/hooks/useSlate'
 import { boxScore, useWeekNow } from '@/shared/hooks/useWeekNow'
 import { useOneGame } from '@/shared/hooks/useOneGame'
 import { newsAgo } from '@/shared/lib/labels'
+import { mean } from '@/shared/lib/num'
 
 // Three questions, a page each. Overview: what to do now and why the team is where it is. Lineup: who starts this
 // week, slot by slot, and how strong each slot is against the league. Roster: every player, bench and IR included,
@@ -189,7 +191,7 @@ const MeView = ({
     if (!me || !data.horizon.length) return null
     const lineups = analysis.teams.map((t) => needs[t.rosterId]?.lineup ?? 0).sort((a, b) => b - a)
     const mine = needs[me.rosterId]?.lineup ?? 0
-    const avg = lineups.reduce((a, b) => a + b, 0) / (lineups.length || 1)
+    const avg = mean(lineups)
     const hole = needs[me.rosterId]?.worstPos
     return { mine, rank: lineups.indexOf(mine) + 1, avg, drag: -availabilityDrag(data, analysis, me.players), hole, holePts: hole ? needs[me.rosterId].byPos[hole] : 0 }
   }, [me, data, analysis, needs])
@@ -216,7 +218,7 @@ const MeView = ({
     const mineRow = perTeam.find((t) => t.rosterId === me.rosterId)!
     return slots.map((_, i) => {
       const all = perTeam.map((t) => t.avg[i]).sort((a, b) => b - a)
-      return { mine: mineRow.avg[i], league: all.reduce((a, b) => a + b, 0) / all.length, rank: all.findIndex((v) => v <= mineRow.avg[i]) + 1 }
+      return { mine: mineRow.avg[i], league: mean(all), rank: all.findIndex((v) => v <= mineRow.avg[i]) + 1 }
     })
   }, [me, slotBasis, needs, analysis.teams, data.valueWeeks, data.weekPoints, slots, players])
 
@@ -396,7 +398,7 @@ const MeView = ({
           </span>
           <AskGm
             className="ms-auto"
-            prompt={`${players[closeCall.start]?.name} or ${players[closeCall.bench]?.name} this week? The projections have them ${fmt(proj?.[closeCall.start])} to ${fmt(proj?.[closeCall.bench])}.${one ? ` It's a playoff game and I'm ${pct(one.shown)} to win.` : ''}`}
+            prompt={`${players[closeCall.start]?.name} or ${players[closeCall.bench]?.name} this week? The projections have them ${fmt(proj?.[closeCall.start])} to ${fmt(proj?.[closeCall.bench])}.${one ? ` It's a playoff game and I'm ${odds(one.shown)} to win.` : ''}`}
             context={lineupCtx}
           />
         </div>
@@ -607,7 +609,7 @@ const MeView = ({
             </StatGrid>
           )}
           <MovesPanel rosterId={me.rosterId} />
-          <ScoutReport rosterId={me.rosterId} scout={scout} mine />
+          <ScoutReport scout={scout} mine />
           {!stacked && newsPanel}
           {stacked && teamLinkWide}
         </TabSection>

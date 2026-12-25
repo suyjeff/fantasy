@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { startServiceWorker } from '@/shared/lib/sw'
 import { Button, CloseIcon, IconButton } from '@/shared/ds'
 

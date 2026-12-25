@@ -13,7 +13,7 @@
 import { useEffect, useState } from 'react'
 import { PRICING_VERSION } from '@/engine/currency'
 import type { Grades } from '@/engine/grades'
-import { writeStored } from '@/shared/lib/storage'
+import { writeStored, readJson } from '@/shared/lib/storage'
 
 /** What the worker returns: other browsers' grades, summed (workers/grades/src/aggregate.ts `Prior`). */
 export type SharedPrior = {
@@ -94,13 +94,6 @@ export const hashKey = (key: string): string => {
 // ---- Sending ----
 
 const SENT_KEY = (league: string) => `ff:grades:sent:v1:${league}`
-const read = <T>(key: string, fallback: T): T => {
-  try {
-    return (JSON.parse(window.localStorage.getItem(key) ?? 'null') as T | null) ?? fallback
-  } catch {
-    return fallback
-  }
-}
 // Storage blocked: the grades are simply sent again next time.
 const write = (key: string, v: unknown) => writeStored(key, JSON.stringify(v))
 
@@ -137,7 +130,7 @@ const flush = async (league: string, grades: Grades) => {
   const base = sharedUrl()
   const client = clientId()
   if (!base || !client) return
-  const sent = read<Record<string, number>>(SENT_KEY(league), {})
+  const sent = readJson<Record<string, number>>(SENT_KEY(league), {})
   const { send, remove } = pending(grades, sent)
   while (send.length || remove.length) {
     const batch = send.splice(0, BATCH)
@@ -187,7 +180,7 @@ const valid = (p: unknown): p is SharedPrior => {
 export const cachedPrior = (league: string): { at: number; prior: SharedPrior } | null => {
   const m = memory.get(league)
   if (m) return m
-  const s = read<{ at: number; prior: SharedPrior } | null>(PRIOR_KEY(league), null)
+  const s = readJson<{ at: number; prior: SharedPrior } | null>(PRIOR_KEY(league), null)
   if (s && typeof s.at === 'number' && valid(s.prior)) {
     memory.set(league, s)
     return s

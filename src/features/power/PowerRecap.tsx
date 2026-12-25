@@ -3,14 +3,13 @@ import { type Odds, type Part, type Reason, type Recap, type RecapGame, type Rec
 import { useFantasy } from '@/shared/store/fantasy'
 import { Crown } from '@/shared/ui/RevealBanner'
 import { ShareButton } from '@/features/share/RevealShare'
-import { Avatar, PlayerAvatar, PosTag, Segmented, cx, fmt, motionToken, odds as chance, pct, ChevronIcon } from '@/shared/ds'
+import { Avatar, PlayerAvatar, PosTag, Segmented, cx, fmt, motionToken, odds as chance, pct, reducedMotion, ChevronIcon, recordText, delay as d } from '@/shared/ds'
 
 // What the reveal settles into: the new ranking with each team's move, and the week that made it. On wide screens
 // the ranking holds the left column and the week reads down the right; on phones they are three pages under tabs.
 // Every figure comes from the recap (src/engine/recap), which reads the league's own matchups.
 
-const d = (ms: number) => ({ '--d': `${ms}ms` }) as CSSProperties
-const pad2 = (n: number) => String(n).padStart(2, '0')
+export const pad2 = (n: number) => String(n).padStart(2, '0')
 
 /** A team's name, avatar optional, your team in the accent. Plain text: inside the reveal nothing opens a sheet. */
 export const TeamLabel = ({ id, avatar = 0, className }: { id: number; avatar?: number; className?: string }) => {
@@ -102,8 +101,7 @@ export const RowBody = ({
           {t?.name ?? `#${team.rosterId}`}
         </span>
         <span className="block truncate font-mono text-10.5 text-ff-muted">
-          {team.wins}-{team.losses}
-          {team.ties ? `-${team.ties}` : ''}
+          {recordText(team)}
           {team.result && (
             <>
               {' · '}
@@ -234,7 +232,7 @@ const Focus = ({ recap, team, odds }: { recap: Recap; team: RecapTeam; odds: Rec
         <div className="bg-ff-panel px-2.5 py-2">
           <dt className="ff-label">Playoffs</dt>
           <dd className="mt-0.5 text-15">{o ? <OddsMove o={o} className="text-13" /> : <span className="num text-ff-muted">{odds ? '–' : '…'}</span>}</dd>
-          <dd className="font-mono text-10.5 text-ff-muted">{team.winProb != null ? `had ${pct(team.winProb)} to win` : 'odds before and after'}</dd>
+          <dd className="font-mono text-10.5 text-ff-muted">{team.winProb != null ? `had ${chance(team.winProb)} to win` : 'odds before and after'}</dd>
         </div>
       </dl>
       {miss && miss.diff >= 3 && (
@@ -525,7 +523,7 @@ const PowerRecap = ({
 
   useLayoutEffect(() => {
     const el = list.current
-    if (!el || !from || !entering || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    if (!el || !from || !entering || reducedMotion()) return
     const to = el.getBoundingClientRect()
     const dx = from.left - to.left
     const dy = from.top - to.top

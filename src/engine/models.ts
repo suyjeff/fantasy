@@ -12,6 +12,7 @@ import { teamMoods, type Momentum } from './momentum'
 import { buildTeamSeasons, buildTeamWeeks, computePower, DEFAULT_POWER_WEIGHTS, hasMedianGame, type TeamWeek } from './power'
 import type { LeagueData } from '@/data/useLeagueData'
 import { isPatch, modelKey } from '@/data/leagueMerge'
+import { mean } from '@/shared/lib/num'
 
 export type Models = {
   forecast: Forecast | null
@@ -179,7 +180,7 @@ const buildModelsNow = (data: LeagueData, analysis: Analysis, history: HistoryMo
   // nudges, so it is built here, not with the history.
   const ids = analysis.teams.map((t) => t.rosterId)
   const lineups = ids.map((r) => analysis.needs[r]?.lineup ?? 0).filter((x) => x > 0)
-  const avgLineup = lineups.reduce((a, b) => a + b, 0) / (lineups.length || 1)
+  const avgLineup = mean(lineups)
   const eloRated = Object.fromEntries(ids.map((r) => [r, (history.elo.final[r] ?? ELO.base) + lineupEdge(analysis.needs[r]?.lineup, avgLineup, analysis.sigma)])) as Record<number, number>
   const forecastInput = forecastInputFor(data, analysis, eloRated)
   const forecast = data.horizon.length && data.horizonSource === 'projections' ? buildForecast(forecastInput, SIM.sims, past) : null

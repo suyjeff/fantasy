@@ -31,6 +31,7 @@ import {
 import { SlotKey, useCompare } from './useCompare'
 import { ShareTradeButton } from '@/features/share/TradeShareButton'
 import { injuryLabel, injuryShort } from '@/shared/lib/labels'
+import { lastName } from '@/shared/lib/names'
 
 // The Compare tab: up to four trades side by side, to answer "which of these should I make?". A sentence first (the
 // verdict), then one column per trade, each row a measure with the best of it marked, then the trades' lineup gain
@@ -541,6 +542,7 @@ const CompareView = ({ onSuggested }: { onSuggested: () => void }) => {
   // No figure of yours: say why, as it is (not your trade, no weeks left, or nothing in it yet).
   const cellWait = (col: Col) => (col.out ? <Dash sub="out of date" /> : !col.mine ? <Dash sub={unmeasured(col.item.deal, me, data.horizon.length) ?? 'not measured'} /> : null)
 
+  const surname = (id: string) => (data.players[id] ? lastName(data.players[id].name) : id)
   const playerLine = (id: string, moved: boolean) => {
     const p = data.players[id]
     const owner = analysis.rosteredBy[id]
@@ -602,7 +604,7 @@ const CompareView = ({ onSuggested }: { onSuggested: () => void }) => {
       const inj = data.players[id]?.injury
       if (inj)
         out.push({
-          text: `${data.players[id]?.name.split(' ').slice(-1)[0]} ${injuryShort(inj)}`,
+          text: `${surname(id)} ${injuryShort(inj)}`,
           tone: isOut(inj) ? 'neg' : 'warn',
           title: `${data.players[id]?.name}: ${injuryLabel(inj)}`,
         })
@@ -627,7 +629,7 @@ const CompareView = ({ onSuggested }: { onSuggested: () => void }) => {
       })
     if (mine.cuts.length)
       out.push({
-        text: `you drop ${mine.cuts.map((id) => data.players[id]?.name.split(' ').slice(-1)[0] ?? id).join(', ')}`,
+        text: `you drop ${mine.cuts.map(surname).join(', ')}`,
         tone: 'neutral',
         title: 'Players you’d drop to stay under the roster limit',
       })
@@ -862,7 +864,7 @@ const CompareView = ({ onSuggested }: { onSuggested: () => void }) => {
   const totalRows = rows.length + 2
   // A trade named by what you get ("for Purdy, Likely"): the partner is often the same in every column.
   const getsOf = (col: Col) => {
-    const ids = col.item.deal.moves.filter((m) => m.to === me).map((m) => data.players[m.player]?.name.split(' ').slice(-1)[0] ?? m.player)
+    const ids = col.item.deal.moves.filter((m) => m.to === me).map((m) => surname(m.player))
     const cash = col.item.deal.faab.reduce((a, x) => a + (x.to === me ? x.dollars : 0), 0)
     const what = [...ids, cash > 0 ? `$${cash}` : ''].filter(Boolean)
     return what.length ? `for ${what.join(', ')}` : 'for nothing back'

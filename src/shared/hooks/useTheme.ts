@@ -2,13 +2,10 @@ import { useEffect, useState } from 'react'
 import { resolveMode, themeById, themeVars, tokensFor, type Mode, type Scheme } from '@/shared/lib/themes'
 
 /**
- * Applies a theme to every `.ff` root: one injected stylesheet, `html .ff { … }`, which outranks
- * the defaults in fantasy.css (`.ff`) and their dark-mode media query, so the onboarding screen,
- * the loader and the app all follow without passing anything down. Follows the system's light or
- * dark setting live when the theme has both and the scheme is "system". The root element takes the
- * theme's page colour as its background, so the canvas is never the browser's white. Until `ready` (saved
- * preferences read), nothing is injected and the stylesheet defaults hold, so a dark system or a
- * saved theme never flashes the default light theme first.
+ * Applies a theme to every `.ff` root: one injected stylesheet, `html .ff { … }`, which outranks the defaults in
+ * fantasy.css and their dark-mode media query. The root element takes the theme's page colour, so the canvas is never
+ * the browser's white. Nothing is injected until `ready` (saved preferences read), so a dark system or a saved theme
+ * never flashes the default light one first.
  */
 export const useTheme = (id: string | null | undefined, scheme: Scheme, ready = true): Mode => {
   const [systemDark, setSystemDark] = useState(() => typeof window !== 'undefined' && window.matchMedia('(prefers-color-scheme: dark)').matches)

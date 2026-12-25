@@ -9,9 +9,10 @@ import type { Deal } from '@/engine/deal'
 import { pickCards, subjectOf, type CardCandidate } from './cards'
 import { nameOf, teamName, type AsgmLeague } from './league'
 import { readQuestion, type Intent } from './pack'
-import { nflMatchup } from './resolve'
+import { nflMatchup, r1 } from './resolve'
 import { pronouns } from '@/shared/lib/pronoun'
 import type { AsgmCard, AsgmContext, AsgmErrorCode, AsgmEvent } from './types'
+import { ordinal, odds } from '@/shared/lib/format'
 
 const ERRORS: Record<AsgmErrorCode, string> = {
   quota: "That's today's free questions for this browser. They reset at midnight UTC, or add your own key in settings to keep going.",
@@ -36,8 +37,6 @@ const sleep = (ms: number, signal: AbortSignal) =>
       { once: true },
     )
   })
-
-const r1 = (x: number) => Math.round(x * 10) / 10
 
 /** Who the mock talks about: the asking team's best starters and bench, a partner, the best free agents. */
 export const mockCast = (lg: AsgmLeague) => {
@@ -163,7 +162,7 @@ export const runMock = async (lg: AsgmLeague, text: string, onEvent: (e: AsgmEve
     const race = [...analysis.teams].map((t) => ({ t, p: sim?.[t.rosterId]?.playoffs ?? 0.5 })).sort((a, b) => b.p - a.p)
     const cut = Number(data.league.settings?.playoff_teams ?? 0) || undefined
     if (has('playoffs')) {
-      await step('playoff_odds', 'Simulating the playoff race', 650, `${Math.round((sim?.[who]?.playoffs ?? 0.5) * 100)}% playoffs`)
+      await step('playoff_odds', 'Simulating the playoff race', 650, `${odds(sim?.[who]?.playoffs ?? 0.5)} playoffs`)
       const whatIf = /what if|win out|if i win/i.test(text)
       card('playoff_odds', {
         kind: 'odds',
@@ -197,16 +196,15 @@ export const runMock = async (lg: AsgmLeague, text: string, onEvent: (e: AsgmEve
 
     // The answer, led by what the question was about, streamed a few words at a time.
     const at = race.findIndex((x) => x.t.rosterId === who)
-    const pctOf = (p: number) => `${Math.round(p * 100)}%`
     const lead = shown[0]?.kind ?? (has('playoffs') ? 'odds' : has('trade') ? 'trade' : has('waivers', 'faab') ? 'waivers' : 'lineup')
     // A name that ends in a period (Pitts Sr.) ends the sentence itself.
     const nm = (x: string) => nameOf(lg, x).replace(/\.$/, '')
     const lines =
       lead === 'odds' && at >= 0
         ? [
-            `${teamName(lg, who)} ${who === lg.myRosterId ? 'are' : 'is'} at ${pctOf(race[at].p)} to make the playoffs, ${at + 1}${['st', 'nd', 'rd'][at] ?? 'th'} in the race.`,
-            cut ? `- The top ${cut} get in; ${at < cut ? `${race[cut]?.t.name ?? 'the next team'} is first out at ${pctOf(race[cut]?.p ?? 0)}` : `${race[cut - 1]?.t.name ?? 'the last team in'} holds the last spot at ${pctOf(race[cut - 1]?.p ?? 0)}`}.` : '',
-            race[at + 1] ? `- ${race[at + 1].t.name} is right behind at ${pctOf(race[at + 1].p)}.` : '',
+            `${teamName(lg, who)} ${who === lg.myRosterId ? 'are' : 'is'} at ${odds(race[at].p)} to make the playoffs, ${ordinal(at + 1)} in the race.`,
+            cut ? `- The top ${cut} get in; ${at < cut ? `${race[cut]?.t.name ?? 'the next team'} is first out at ${odds(race[cut]?.p ?? 0)}` : `${race[cut - 1]?.t.name ?? 'the last team in'} holds the last spot at ${odds(race[cut - 1]?.p ?? 0)}`}.` : '',
+            race[at + 1] ? `- ${race[at + 1].t.name} is right behind at ${odds(race[at + 1].p)}.` : '',
           ]
         : lead === 'trade' && deal
           ? ['Make the offer.', `- ${nameOf(lg, get[0])} fills your flex; you give ${give.map((p) => nameOf(lg, p)).join(' and ')}.`, `- ${teamName(lg, c.partner)} likely says yes.`]

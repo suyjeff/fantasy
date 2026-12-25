@@ -8,10 +8,11 @@ import TeamName, { TopMark } from '@/shared/ui/TeamName'
 import FreeAgentPick from '@/shared/ui/FreeAgentPick'
 import SheetRoster from './SheetRoster'
 import { ResultsChart } from '@/shared/ui/charts'
-import { Callout, SheetBody, SheetContent, SheetFooter, SheetHeader, SheetSection, useSheet, ArrowIcon, Avatar, Button, Stat, fmt, odds, simOdds } from '@/shared/ds'
+import { Callout, SheetBody, SheetContent, SheetFooter, SheetHeader, SheetSection, useSheet, ArrowIcon, Avatar, Button, Stat, fmt, odds, simOdds, recordText } from '@/shared/ds'
 import { scoutPlayers, useScout } from '@/shared/ui/ScoutReport'
 import { possessive } from '@/shared/lib/names'
 import { MineTag } from '@/shared/ui/AvailabilityChip'
+import { mean } from '@/shared/lib/num'
 
 /**
  * One team at a glance, over the page: where it stands, what it projects, how it got here and what it starts this
@@ -31,8 +32,7 @@ const TeamSheet = ({ rosterId }: { rosterId: number }) => {
   const aboutPlayers = useMemo(() => scoutPlayers(scout), [scout])
   const moves = useMoves(mine ? rosterId : null, 3)
   const league = useMemo(() => {
-    const xs = analysis.teams.map((t) => analysis.needs[t.rosterId]?.lineup ?? 0).filter((x) => x > 0)
-    return xs.reduce((a, b) => a + b, 0) / (xs.length || 1)
+    return mean(analysis.teams.map((t) => analysis.needs[t.rosterId]?.lineup ?? 0).filter((x) => x > 0))
   }, [analysis])
   const game = models.forecast?.nextWeek.find((g) => g.a === rosterId || g.b === rosterId)
   if (!team || !season) return null
@@ -68,7 +68,7 @@ const TeamSheet = ({ rosterId }: { rosterId: number }) => {
 
           <SheetBody>
             <div className="grid auto-rows-fr grid-cols-2 gap-px border-y border-ff-line bg-ff-line">
-              <Stat inset="sheet" label="Record" value={`${season.wins}-${season.losses}${season.ties ? `-${season.ties}` : ''}`} sub={`${fmt(season.ppg)} pts/game`} />
+              <Stat inset="sheet" label="Record" value={recordText(season)} sub={`${fmt(season.ppg)} pts/game`} />
               {po.set ? <PlayoffStat inset="sheet" rosterId={rosterId} /> : <Stat inset="sheet" label="Playoffs" value={sim ? <PlayoffOddsLink rosterId={rosterId}>{simOdds(sim, 'playoffs')}</PlayoffOddsLink> : '–'} meter={sim?.playoffs} sub={sim ? `title ${simOdds(sim, 'title')}` : 'no forecast'} />}
               <Stat
                 inset="sheet"

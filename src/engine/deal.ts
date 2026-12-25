@@ -14,6 +14,8 @@ import { tradeValue } from './currency'
 import { applyTrade, makeHorizonEval, wmean, type Horizon, type TradeTeam, type WaiverFloor } from './trades'
 import type { Slot } from './lineup'
 import type { PlayerMap } from '@/data/types'
+import { fmtSigned } from '@/shared/lib/format'
+import { round2 } from '@/shared/lib/num'
 
 export type DealMove = { player: string; from: number; to: number }
 export type DealFaab = { from: number; to: number; dollars: number }
@@ -80,7 +82,7 @@ export const readDeal = (deal: Deal, input: DealInput): DealRead => {
     const cuts = roster.filter((id) => !sends.includes(id) && !after.includes(id))
     const base = ev.perWeek(roster)
     const next = ev.perWeek(after)
-    const perWeek = weeks.map((week, i) => ({ week, delta: Math.round((next[i] - base[i]) * 100) / 100 }))
+    const perWeek = weeks.map((week, i) => ({ week, delta: round2(next[i] - base[i]) }))
     const lineup =
       Math.round(
         wmean(
@@ -186,8 +188,6 @@ export const removeDealTeam = (deal: Deal, id: number): Deal => tidyDeal({ ...de
 /** Whether anything moves yet: a player, or some FAAB. */
 export const dealActive = (deal: Deal) => deal.moves.length > 0 || deal.faab.some((x) => x.dollars > 0)
 
-const signed = (v: number) => (Math.abs(v) < 0.05 ? '0.0' : `${v > 0 ? '+' : '−'}${Math.abs(v).toFixed(1)}`)
-
 /**
  * The deal in one short line, for the minimized builder: "You ⇄ Team X · 2 for 1 · +3.1/wk". Two teams count what you
  * send against what you get; a bigger deal counts the players moving. `lineup` is your lineup gain per week, when priced.
@@ -205,6 +205,6 @@ export const dealSummary = (deal: Deal, me: number, name: (rosterId: number) => 
   } else parts.push(`${deal.moves.length} player${deal.moves.length === 1 ? '' : 's'}`)
   const paid = deal.faab.reduce((a, x) => a + (x.to === me ? x.dollars : 0) - (x.from === me ? x.dollars : 0), 0)
   if (paid) parts.push(`${paid > 0 ? '+' : '−'}$${Math.abs(paid)}`)
-  if (lineup != null && Number.isFinite(lineup)) parts.push(`${signed(lineup)}/wk`)
+  if (lineup != null && Number.isFinite(lineup)) parts.push(`${fmtSigned(lineup)}/wk`)
   return parts.join(' · ')
 }
