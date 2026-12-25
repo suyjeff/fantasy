@@ -24,13 +24,11 @@ import { tradeWindow } from '@/engine/playoffMode'
 import { haptic } from '@/shared/lib/haptics'
 import { feedback } from '@/shared/lib/feedback'
 import { afterPaint, mayScrollBack } from '@/shared/lib/firstPaint'
+import { readJson, readStored, removeStored, writeStored } from '@/shared/lib/storage'
 import { pack, type Ask } from './lib/pack'
 
-// A modular board in the manner of a trading terminal: widgets on a 12-column
-// grid, each with a width and height, reorderable by dragging the title bar,
-// and linked by colour channel. The board always tiles: ./lib/pack places the
-// widgets and gives or takes a column or a few rows so no gap is left. Widgets on the same channel share a selection:
-// pick a team in Playoff odds and the Team widget on that channel follows.
+// A board of widgets on a 12-column grid. It always tiles: ./lib/pack gives or takes a column or a few rows so no gap is
+// left. Widgets on the same channel share a selection: pick a team in Playoff odds and the Team widget on it follows.
 
 type Widget = { id: string; kind: WidgetKind; w: number; h: number; ch: number }
 
@@ -77,18 +75,10 @@ export const DEFAULT_LAYOUT: Widget[] = [
 const OLD_ORDER = ['w1', 'w2', 'w3', 'w4', 'w5', 'w13', 'w6', 'w7', 'w8', 'w11', 'w12', 'w9', 'w10']
 const OLD_DEFAULT = JSON.stringify(OLD_ORDER.map((id) => DEFAULT_LAYOUT.find((w) => w.id === id)))
 
-const load = (): Widget[] => {
-  try {
-    const raw = window.localStorage.getItem(STORAGE)
-    if (!raw || raw === OLD_DEFAULT) return DEFAULT_LAYOUT
-    const xs = JSON.parse(raw) as Widget[]
-    const ok = Array.isArray(xs) && xs.every((x) => x && typeof x.id === 'string' && x.kind in WIDGETS && Number.isInteger(x.w) && Number.isInteger(x.h))
-    // The matchup widget's old default height (12) predates the lineup head-to-head, which needs XL; a board still
-    // at that default grows to fit, and a height someone picked themselves stays.
-    return ok ? xs.map((x) => (x.kind === 'matchup' && x.h === 12 ? { ...x, h: 15 } : x)) : DEFAULT_LAYOUT
-  } catch {
-    return DEFAULT_LAYOUT
-  }
+export const loadLayout = (): Widget[] => {
+  if (readStored(STORAGE) === OLD_DEFAULT) return DEFAULT_LAYOUT
+  const xs = readJson<Widget[] | null>(STORAGE, null)
+  return Array.isArray(xs) && xs.every((x) => x && typeof x.id === 'string' && x.kind in WIDGETS && Number.isInteger(x.w) && Number.isInteger(x.h)) ? xs : DEFAULT_LAYOUT
 }
 
 const ChannelChip = ({ ch, onClick }: { ch: number; onClick: () => void }) => (
@@ -427,7 +417,7 @@ const useFilled = (grid: React.RefObject<HTMLElement | null>, layout: Widget[], 
 const DashboardView = () => {
   // The saved board from the first render (the page only draws once prefs are read, on the client), so the default
   // board is never mounted first and then swapped out.
-  const [layout, setLayout] = useState<Widget[]>(load)
+  const [layout, setLayout] = useState<Widget[]>(loadLayout)
   const poSet = usePlayoffs().set
   // Past the trade deadline the trade-ideas widget is a one-line notice: it takes two rows of the board, whatever size
   // it was given, so the widgets after it close up (the saved size comes back with trades, and while editing).
@@ -443,12 +433,8 @@ const DashboardView = () => {
   // The widget sized by hand, which keeps its size while the others make room: for as long as the board is the one it was
   // sized on (`of`), so a reset, an undo or a reorder lets it go.
   const [hold, setHold] = useState<{ id: string; of: Widget[] } | null>(() => {
-    try {
-      const id = window.localStorage.getItem(HELD)
-      return id ? { id, of: layout } : null
-    } catch {
-      return null
-    }
+    const id = readStored(HELD)
+    return id ? { id, of: layout } : null
   })
   const held = hold?.of === layout ? hold.id : null
   const asksOf = (xs: Widget[], hold: string | null): Ask[] => xs.map((w) => ({ id: w.id, w: w.w, h: notice(w) ? 2 : w.h, rigid: notice(w), held: w.id === hold }))
@@ -482,19 +468,15 @@ const DashboardView = () => {
   const [selection, setSelection] = useState<Record<string, Selection>>({})
 
   useEffect(() => {
-    try {
-      const next = JSON.stringify(layout)
-      // On mount, only a board that load() corrected (an old default height, a corrupt one replaced) is written back.
-      if (!loaded.current) {
-        loaded.current = true
-        if (window.localStorage.getItem(STORAGE) === next) return
-      }
-      window.localStorage.setItem(STORAGE, next)
-      if (held) window.localStorage.setItem(HELD, held)
-      else window.localStorage.removeItem(HELD)
-    } catch {
-      // Layout simply does not persist in a private window.
+    const next = JSON.stringify(layout)
+    // On mount, only a board loadLayout corrected (an old default, a corrupt one replaced) is written back.
+    if (!loaded.current) {
+      loaded.current = true
+      if (readStored(STORAGE) === next) return
     }
+    writeStored(STORAGE, next)
+    if (held) writeStored(HELD, held)
+    else removeStored((k) => k === HELD)
   }, [layout, held])
 
   useEffect(() => {
