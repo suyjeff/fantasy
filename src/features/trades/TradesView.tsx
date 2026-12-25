@@ -13,6 +13,7 @@ import TeamName from '@/shared/ui/TeamName'
 import TradeCard, { TRADE_VIEWS, TradeRow, TradeRowHead, type TradeView } from './TradeCard'
 import { useTradeDock } from './TradeDock'
 import { useTradeSearch } from './useTradeSearch'
+import { tradeTags } from './lib/tags'
 import CompareView from './TradeCompare'
 import { useCompare } from './useCompare'
 import {
@@ -62,7 +63,7 @@ type Makeup = 'any' | TradeShape
 const POS_ORDER = ['QB', 'RB', 'WR', 'TE', 'K', 'DEF', 'DL', 'LB', 'DB']
 /** The tag a sort says by putting its deal first. The tag's measure is not the sort's, so it is left off only the card
  *  shown first, and only when that card carries it; anywhere else it still says something the order does not. */
-const SORT_TAG: Record<Sort, string | null> = { mine: 'Best for you', likely: null, balanced: 'Most even' }
+const SORT_TAG: Record<Sort, string> = { mine: 'Best for you', likely: 'Easiest sell', balanced: 'Most even' }
 
 /** No suggestions yet: the search has not answered (or failed). */
 const NO_IDEAS: TradeIdea[] = []
@@ -159,19 +160,7 @@ const TradesView = ({
   }, [search.ideas, makeup, partner, sort, reads, showRuledOut, grades.all])
   useEffect(() => setVisible(step), [makeup, partner, sort, minTheirGain, maxValueAsk, step])
 
-  const tags = useMemo(() => {
-    const out = new Map<TradeIdea, string>()
-    const xs = search.ideas
-    if (!xs.length) return out
-    const best = [...xs].sort((a, b) => b.myGain - a.myGain)[0]
-    const strong = xs.filter((i) => i.myGain >= best.myGain * 0.4)
-    const likely = [...strong].sort((a, b) => b.theirGain - a.theirGain)[0]
-    const balanced = [...xs].sort((a, b) => b.mutual - a.mutual)[0]
-    out.set(best, 'Best for you')
-    if (likely && !out.has(likely)) out.set(likely, 'Easiest sell')
-    if (balanced && !out.has(balanced)) out.set(balanced, 'Most even')
-    return out
-  }, [search.ideas])
+  const tags = useMemo(() => tradeTags(search.ideas, shown.flat(), (i) => reads.get(i)!.index), [search.ideas, shown, reads])
   // The deals on screen, each with its key and tag, for either view.
   const page = shown.slice(0, visible).map((versions, i) => ({
     key: `${versions[0].partnerId}:${versions[0].get.join('+')}`,
