@@ -144,8 +144,16 @@ const MoveCard = ({
   )
 }
 
-/** A light move (a stash, a handcuff): the player, the one reason, and the number it is ranked by, labelled. */
-const PickRow = ({ id, why, figure, label }: { id: string; why: React.ReactNode; figure: React.ReactNode; label: string }) => {
+/** The heads over a list of light moves: the figure column's says what it counts, once. */
+const PickHead = ({ figure }: { figure: string }) => (
+  <div aria-hidden className="flex items-center justify-between gap-3 border-b border-ff-line/60 px-3 py-1.5">
+    <span className="ff-label">Player</span>
+    <span className="ff-label">{figure}</span>
+  </div>
+)
+
+/** A light move (a stash, a handcuff): the player, the one reason, and the number it is ranked by, under PickHead. */
+const PickRow = ({ id, why, figure, unit }: { id: string; why: React.ReactNode; figure: React.ReactNode; /** For a screen reader, which meets the figure away from its head. */ unit: string }) => {
   const { data } = useFantasy('data')
   return (
     <li className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 px-3 py-2.5">
@@ -153,9 +161,9 @@ const PickRow = ({ id, why, figure, label }: { id: string; why: React.ReactNode;
         <PlayerName player={data.players[id]} id={id} size={26} />
         <p className="mt-1 ps-[34px] text-12 leading-snug text-ff-text2 wrap-anywhere">{why}</p>
       </div>
-      <div className="pt-0.5 text-end">
-        <div className="num text-15 leading-none text-ff-text">{figure}</div>
-        <div className="ff-label mt-1">{label}</div>
+      <div className="num pt-0.5 text-end text-15 leading-none text-ff-text">
+        {figure}
+        <span className="sr-only"> {unit}</span>
       </div>
     </li>
   )
@@ -450,6 +458,7 @@ const WaiverMoves = ({
               }
               pad={false}
             >
+              <PickHead figure="value/wk" />
               <ol className="divide-y divide-ff-line">
                 {plan.stashes.map((s) => {
                   const ctx = contextReasons(data.context[s.id], players)[0]
@@ -459,13 +468,14 @@ const WaiverMoves = ({
                       : s.trend >= 1000
                         ? `A hot add (${compact(s.trend)} today): grab ${objectOf(s.pos)} first`
                         : `One of the best ${s.pos}s left; not a starter for you yet`
-                  return <PickRow key={s.id} id={s.id} why={why} figure={fmtSigned(s.value, 1)} label="value/wk" />
+                  return <PickRow key={s.id} id={s.id} why={why} figure={fmtSigned(s.value, 1)} unit="value a week" />
                 })}
               </ol>
             </Panel>
           )}
           {plan.handcuffs.length > 0 && (
             <Panel title="Handcuffs" actions={<span>for the backs you start</span>} pad={false}>
+              <PickHead figure="proj/wk" />
               <ol className="divide-y divide-ff-line">
                 {plan.handcuffs.map((h) => (
                   <PickRow
@@ -483,7 +493,7 @@ const WaiverMoves = ({
                       )
                     }
                     figure={fmt(analysis.horizon.perWeek[h.id] ?? 0)}
-                    label="proj/wk"
+                    unit="projected pts a week"
                   />
                 ))}
               </ol>

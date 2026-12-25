@@ -532,6 +532,8 @@ const CompareView = ({ onSuggested }: { onSuggested: () => void }) => {
   type Row = {
     key: string
     label: ReactNode
+    /** The unit every figure in the row is in, said once under its label. */
+    unit?: string
     hint?: string
     cell: (col: Col, i: number) => ReactNode
     best?: number[]
@@ -648,6 +650,7 @@ const CompareView = ({ onSuggested }: { onSuggested: () => void }) => {
     {
       key: 'lineup',
       label: 'For your lineup',
+      unit: 'pts/wk',
       hint: 'Points a week added to your best lineup, rest of season, FAAB included',
       best: best.lineup,
       cell: (col, i) => {
@@ -659,7 +662,6 @@ const CompareView = ({ onSuggested }: { onSuggested: () => void }) => {
         return (
           <Figure
             value={fmtSigned(v, 1)}
-            unit="/wk"
             tone={toneOf(v)}
             best={best.lineup.includes(i) ? 'most' : null}
             sub={m.faab ? `${fmtSigned(m.net.low, 1)} to ${fmtSigned(m.net.high, 1)} with FAAB` : ds.length > 1 ? `${fmtSigned(Math.min(...ds), 1)} to ${fmtSigned(Math.max(...ds), 1)} by week` : null}
@@ -670,9 +672,10 @@ const CompareView = ({ onSuggested }: { onSuggested: () => void }) => {
     {
       key: 'weeks',
       label: 'Weeks better',
+      unit: `of ${data.horizon.length}`,
       hint: 'Weeks left in which your lineup comes out ahead',
       best: best.weeks,
-      cell: (col, i) => cellWait(col) ?? <Figure value={String(col.mine!.weeksBetter)} unit={`of ${col.mine!.perWeek.length}`} best={best.weeks.includes(i) ? 'most' : null} />,
+      cell: (col, i) => cellWait(col) ?? <Figure value={String(col.mine!.weeksBetter)} best={best.weeks.includes(i) ? 'most' : null} />,
     },
     {
       key: 'playoffs',
@@ -698,20 +701,22 @@ const CompareView = ({ onSuggested }: { onSuggested: () => void }) => {
     {
       key: 'ask',
       label: 'Your ask',
+      unit: 'pts/wk',
       hint: 'Trade value you get minus what you send, as managers see it. Positive means you’re asking for more',
       best: best.ask,
-      cell: (col, i) => cellWait(col) ?? <Figure value={fmtSigned(col.mine!.value, 1)} unit="/wk" best={best.ask.includes(i) ? 'most' : null} />,
+      cell: (col, i) => cellWait(col) ?? <Figure value={fmtSigned(col.mine!.value, 1)} best={best.ask.includes(i) ? 'most' : null} />,
     },
     {
       key: 'consensus',
       label: 'To experts',
+      unit: 'pts/wk',
       hint: 'What you come out with by expert rankings',
       best: best.consensus,
       cell: (col, i) => {
         const wait = cellWait(col)
         if (wait) return wait
         const v = consensusOf(col)
-        return v == null ? <Dash sub="no expert ranks" /> : <Figure value={fmtSigned(v, 1)} unit="/wk" best={best.consensus.includes(i) ? 'most' : null} />
+        return v == null ? <Dash sub="no expert ranks" /> : <Figure value={fmtSigned(v, 1)} best={best.consensus.includes(i) ? 'most' : null} />
       },
     },
     {
@@ -835,9 +840,10 @@ const CompareView = ({ onSuggested }: { onSuggested: () => void }) => {
     </div>
   )
 
-  const labelCell = (key: string, label: ReactNode, hint?: string) => (
+  const labelCell = (key: string, label: ReactNode, hint?: string, unit?: string) => (
     <div key={`l-${key}`} role="rowheader" title={hint} className="sticky inset-s-0 z-2 bg-ff-sunken px-2 py-2.5 md:px-3">
       <span className="ff-label block leading-[1.35]! wrap-anywhere">{label}</span>
+      {unit && <span className="mt-0.5 block font-mono text-10.5 text-ff-muted">{unit}</span>}
     </div>
   )
   const cell = (key: string, col: Col, body: ReactNode, mark?: boolean, extra?: string) => (
@@ -977,7 +983,7 @@ const CompareView = ({ onSuggested }: { onSuggested: () => void }) => {
             </div>
             {rows.map((r, k) => (
               <div key={r.key} role="row" className="contents">
-                {labelCell(r.key, r.label, r.hint)}
+                {labelCell(r.key, r.label, r.hint, r.unit)}
                 {cols.map((col, i) =>
                   // An out-of-date trade has no figures to show: one note in their place, down its column.
                   col.out && k >= figuresFrom ? (k === figuresFrom ? staleNote(col, i, k) : null) : cell(r.key, col, r.cell(col, i), r.best?.includes(i)),

@@ -402,7 +402,7 @@ const PlayersView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysi
                   <dl className="flex flex-wrap gap-x-5 gap-y-1 ps-[calc(var(--ff-reason-pl,0.75rem)+30px)] pe-3 pt-2 font-mono text-11 text-ff-muted">
                     <div className="flex items-baseline gap-1.5" title="Projected points a week before injuries and role changes">
                       <dt>Base</dt>
-                      <dd className="num text-ff-text2">{fmt(data.context[id]?.raw ?? perWeek[id])}/wk</dd>
+                      <dd className="num text-ff-text2">{fmt(data.context[id]?.raw ?? perWeek[id])}</dd>
                     </div>
                     {data.consensus && (
                       <div className="flex items-baseline gap-1.5" title="Experts’ rank minus ours. Positive means we like him more than the experts do.">

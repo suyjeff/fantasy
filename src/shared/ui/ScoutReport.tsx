@@ -19,10 +19,10 @@ export const useScout = (rosterId: number) => {
   return useMemo(() => scoutTeam(data, analysis, models, rosterId), [data, analysis, models, rosterId])
 }
 
-/** The figure column, a table's: one fixed width for the head and every row, all starting at its left edge. The
- *  number sits in a slot as wide as the widest it shows ("−12.3": five mono figures, 5ch), so every "/wk" and "W"
- *  starts at one edge, a quarter of the figures' em (4px) after it. */
-const ROW = 'grid grid-cols-[minmax(0,1fr)_72px] items-baseline gap-3 px-3'
+/** The figure column, a table's: one fixed width for the head and every row, all starting at its left edge. The head
+ *  carries the unit, points a week; only a figure in another unit (luck, in wins) says its own. The number sits in a
+ *  slot as wide as the widest it shows ("−12.3": five mono figures, 5ch), a quarter of the figures' em (4px) before it. */
+const ROW = 'grid grid-cols-[minmax(0,1fr)_96px] items-baseline gap-3 px-3'
 const NUM = 'w-[5ch] shrink-0 text-start'
 
 const Fact = ({ f }: { f: ScoutFact }) => {
@@ -39,7 +39,7 @@ const Fact = ({ f }: { f: ScoutFact }) => {
         ) : (
           <>
             <span className={cx(NUM, 'num text-15 font-medium leading-none')}>{fmtSigned(f.value, 1)}</span>
-            <span className="ms-1 font-mono text-10 leading-none text-ff-muted">{f.unit === 'wins' ? 'W' : f.unit === '/wk' ? '/wk' : ''}</span>
+            {f.unit === 'wins' ? <span className="ms-1 font-mono text-10 leading-none text-ff-muted">wins</span> : <span className="sr-only"> pts a week</span>}
           </>
         )}
       </span>
@@ -52,7 +52,7 @@ const Fact = ({ f }: { f: ScoutFact }) => {
 const GroupHead = ({ tone, children }: { tone: 'pos' | 'neg'; children: React.ReactNode }) => (
   <div className={cx(ROW, 'border-b border-ff-line/60 py-1.5', tone === 'pos' ? 'bg-ff-pos/5' : 'bg-ff-neg/5')}>
     <span className={cx('ff-label', tone === 'pos' ? 'text-ff-pos' : 'text-ff-neg')}>{children}</span>
-    <span className="ff-label text-ff-muted">vs avg</span>
+    <span className="ff-label text-ff-muted">pts/wk vs avg</span>
   </div>
 )
 
