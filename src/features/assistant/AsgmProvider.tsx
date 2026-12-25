@@ -13,6 +13,7 @@ import type {
 import { buildAsgmLeague, type AsgmLeague } from './lib/league'
 import { keys } from './lib/keys'
 import { suggestions as suggest } from './lib/suggest'
+import { isMock } from '@/shared/lib/mock'
 import type { Analysis } from '@/engine/analysis'
 import type { Models } from '@/engine/models'
 import type { LeagueData } from '@/data/useLeagueData'
@@ -161,15 +162,6 @@ export const loadEngine = () => {
   return engine
 }
 
-/** True when the page was opened with `?asgm=mock` (the engine's own check, without loading the engine for it). */
-const mockForced = () => {
-  try {
-    return typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('asgm') === 'mock'
-  } catch {
-    return false
-  }
-}
-
 export const AsgmProvider = ({
   league: input,
   leagueId,
@@ -206,7 +198,7 @@ export const AsgmProvider = ({
   const [storedKey, setKeyState] = useState<StoredKey | null>(null)
   const [house, setHouse] = useState<AsgmHouseStatus | null | undefined>(undefined)
   useEffect(() => {
-    setMock(mockForced())
+    setMock(isMock())
     setUseState(loadUse())
     setKeyState(keys.load())
     try {

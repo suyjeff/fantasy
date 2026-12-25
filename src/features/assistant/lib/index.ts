@@ -1,6 +1,7 @@
 // Assistant GM: the one entry point the UI imports. The model explains; the app's engines decide. Tools run here in
 // the browser on the league already loaded; the house worker only relays model calls (workers/grades/src/assistant.ts).
 import { sharedUrl } from '@/data/sharedGrades'
+import { isMock } from '@/shared/lib/mock'
 import { clientId, keys } from './keys'
 import { buildAsgmLeague, type AsgmLeague } from './league'
 import { runModelTurn } from './loop'
@@ -11,15 +12,6 @@ import type { AsgmContext, AsgmEvent, AsgmHouseStatus, AsgmMessage, AsgmProvider
 
 export type * from './types'
 export { buildAsgmLeague, keys, listModels, testKey, suggestions }
-
-/** True when the page was opened with `?asgm=mock`: every turn runs on the mock provider. */
-export const mockForced = () => {
-  try {
-    return typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('asgm') === 'mock'
-  } catch {
-    return false
-  }
-}
 
 export type RunTurnArgs = {
   history: AsgmMessage[]
@@ -38,7 +30,7 @@ export type RunTurnArgs = {
  */
 export const runTurn = async (args: RunTurnArgs, onEvent: (e: AsgmEvent) => void, signal: AbortSignal): Promise<void> => {
   try {
-    if (args.provider === 'mock' || mockForced()) return await runMock(args.league, args.text, onEvent, signal, args.context)
+    if (args.provider === 'mock' || isMock()) return await runMock(args.league, args.text, onEvent, signal, args.context)
     await runModelTurn(args, onEvent, signal)
   } catch (e) {
     if (signal.aborted) onEvent({ type: 'error', code: 'aborted', message: 'Stopped.' })
