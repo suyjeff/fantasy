@@ -10,8 +10,7 @@
 // design); how often it does is reported, not failed.
 import { describe, expect, it } from 'vitest'
 import { clinchStatus, rng, seedOrder, simulateSeason } from '../forecast'
-
-const permutations = (xs: number[]): number[][] => (xs.length <= 1 ? [xs] : xs.flatMap((x, i) => permutations([...xs.slice(0, i), ...xs.slice(i + 1)]).map((p) => [x, ...p])))
+import { permutations } from '@/__tests__/builders'
 
 type Case = {
   teams: number[]

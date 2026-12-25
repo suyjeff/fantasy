@@ -6,8 +6,7 @@ import { clinchStatus, rng, seedOrder, simulateSeason } from '../forecast'
 import { simulateOnce } from '../playoffSim'
 import { buildTeamSeasons, buildTeamWeeks, hasMedianGame, medianResults } from '../power'
 import type { SleeperMatchup } from '@/data/types'
-
-const permutations = (xs: number[]): number[][] => (xs.length <= 1 ? [xs] : xs.flatMap((x, i) => permutations([...xs.slice(0, i), ...xs.slice(i + 1)]).map((p) => [x, ...p])))
+import { permutations } from '@/__tests__/builders'
 
 describe('the median game', () => {
   it('goes to the top half of the week', () => {
