@@ -47,12 +47,8 @@ export const expOf = (lg: AsgmLeague, id: string, week: number) => lg.data.horiz
 /** Week-to-week spread by position, measured on this league's season. */
 export const cvOf = (lg: AsgmLeague) => memo(lg, 'cv', () => positionCV(lg.data.weekPoints, lg.data.valueWeeks, lg.data.players))
 
-/** 20th to 80th percentile game around a projection. */
-export const rangeOf = (lg: AsgmLeague, id: string, proj: number) => {
-  const pos = lg.data.players[id]?.pos ?? 'WR'
-  const sd = (cvOf(lg)[pos] ?? 0.65) * Math.max(1, proj)
-  return { sd, low: Math.max(0, proj - 0.8416 * sd), high: proj + 0.8416 * sd }
-}
+/** The spread of a week around a projection, by his position's measured variation. */
+export const spreadOf = (lg: AsgmLeague, id: string, proj: number) => (cvOf(lg)[lg.data.players[id]?.pos ?? 'WR'] ?? 0.65) * Math.max(1, proj)
 
 /** P(a outscores b) for two projections with their spreads. */
 export const beats = (pa: number, sda: number, pb: number, sdb: number) => phi((pa - pb) / Math.max(1, Math.sqrt(sda * sda + sdb * sdb)))

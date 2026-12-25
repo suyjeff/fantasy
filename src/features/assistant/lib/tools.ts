@@ -4,7 +4,7 @@
 import { acceptRead, ODDS_MIN, oddsLabel, oddsPhrase } from '@/engine/behavior'
 import { readDeal, rostersOf, type Deal } from '@/engine/deal'
 import { suggestBid } from '@/engine/faab'
-import { leverageOf, leverageRun, lockKey, phi, type SimTeam } from '@/engine/forecast'
+import { leverageOf, leverageRun, lockKey, phi, phiInv, type SimTeam } from '@/engine/forecast'
 import { optimalLineup, type LineupPlayer } from '@/engine/lineup'
 import { oneGame, playerCV, shownCalls, sideOf, winGain, type OneGame } from '@/engine/oneGame'
 import { myPlayoffs, tradeWindow } from '@/engine/playoffMode'
@@ -23,6 +23,7 @@ import { packageGives } from '@/engine/tradeFor'
 import { planWaivers } from '@/engine/waivers'
 import { waiverTargets } from '@/engine/search'
 import { streakText } from '@/engine/power'
+import { gameFrom, ifPlays } from '@/features/startsit/lib/startSit'
 import { nameOf, teamName, type AsgmLeague } from './league'
 import {
   allowedFor,
@@ -45,7 +46,7 @@ import {
   pct,
   projOf,
   r1,
-  rangeOf,
+  spreadOf,
   recentGames,
   resolvePlayer,
   resolveTeam,
@@ -128,6 +129,34 @@ export const weekPts = (lg: AsgmLeague, week: number) => {
   return (id: string) => (hasSleeper ? projOf(lg, id, week) : (expOf(lg, id, week) ?? 0))
 }
 
+/** The week's scale on every player's spread: your best lineup carries the league's measured weekly noise. */
+const weekScale = (lg: AsgmLeague, week: number) =>
+  memo(lg, `scale:${week}`, () => {
+    const cv = playerCV(lg.analysis.values, lg.data.players, cvOf(lg))
+    const mine = lg.myRosterId != null ? (lg.analysis.teamById[lg.myRosterId]?.players ?? []) : []
+    const on = optimalLineup(lg.analysis.slots, lp(lg, mine, weekPts(lg, week))).assignments.filter((p): p is LineupPlayer => !!p && p.pts > 0)
+    const sigma = lg.models.forecast?.sigma ?? lg.models.forecastInput.sigmaFallback
+    const scale = on.length ? Math.min(2.5, Math.max(0.8, sigma / Math.sqrt(sum(on.map((p) => (cv(p.id) * Math.max(1, p.pts)) ** 2))))) : 1
+    return { cv, scale }
+  })
+
+/**
+ * A player's bad week to his good week: the 10th to 90th percentile of the week Start/Sit simulates for him
+ * (src/features/startsit/useStartSit), read off its distribution instead of drawn.
+ */
+export const rangeOf = (lg: AsgmLeague, id: string, week: number) => {
+  const play = playChance(lg, id, week)
+  if (!play) return { low: 0, high: 0 }
+  const { cv, scale } = weekScale(lg, week)
+  const m = ifPlays({ mean: expOf(lg, id, week) ?? weekPts(lg, week)(id) * play, play })
+  const at = (p: number) => (p <= 1 - play ? 0 : gameFrom(m, cv(id) * Math.max(1, m) * scale, phiInv((p - 1 + play) / play)))
+  return { low: at(0.1), high: at(0.9) }
+}
+export const rangeText = (lg: AsgmLeague, id: string, week: number) => {
+  const { low, high } = rangeOf(lg, id, week)
+  return `${r1(low)}–${r1(high)}`
+}
+
 /**
  * A team's playoff game this week, played to win it (src/engine/oneGame): only in playoff mode, for a team still alive with
  * an opponent that week. The opponent's side is his best lineup by the same projections.
@@ -157,8 +186,8 @@ export const oneGameFor = (lg: AsgmLeague, rid: number, week: number): (OneGame 
   })
 
 /** "Playoff game: 38% to win vs X, so lean on ceiling. For the odds: start A (4–24) over B (7–18), +2%." */
-export const oneGameText = (lg: AsgmLeague, one: OneGame & { opponent: number }) => {
-  const rg = (id: string) => `${Math.round(one.range(id).low)}–${Math.round(one.range(id).high)}`
+export const oneGameText = (lg: AsgmLeague, one: OneGame & { opponent: number }, week: number) => {
+  const rg = (id: string) => rangeText(lg, id, week)
   const head = `Playoff game, win or go home: ${pct(one.p)} to win vs ${teamName(lg, one.opponent)}${one.lean ? `, so lean on ${one.lean} (${one.lean === 'ceiling' ? 'an underdog needs a big week' : 'a favourite needs only an ordinary week'})` : ', a coin flip: the projection decides'}.`
   const calls = shownCalls(one.calls)
   if (!calls.length) return `${head} No swap raises the odds.`
@@ -178,10 +207,9 @@ const recordOf = (lg: AsgmLeague, rid: number) => {
 /** One player's line for a week: projection, range, expectation when it differs, matchup, status. */
 const playerWeekLine = (lg: AsgmLeague, id: string, week: number, opts: { label?: string } = {}) => {
   const proj = weekPts(lg, week)(id)
-  const { low, high } = rangeOf(lg, id, proj)
   const exp = expOf(lg, id, week)
   const parts = [`${opts.label ? `${opts.label} ` : ''}${lname(lg, id)} (${posOf(lg, id)} ${lg.data.players[id]?.team ?? 'FA'})`, `proj ${r1(proj)}`]
-  if (proj > 0) parts.push(`range ${r1(low)}–${r1(high)}`)
+  if (proj > 0) parts.push(`range ${rangeText(lg, id, week)}`)
   if (exp != null && Math.abs(exp - proj) >= 1.5) parts.push(`model exp ${r1(exp)}`)
   const m = matchupText(lg, id, week)
   if (m) parts.push(m)
@@ -315,7 +343,7 @@ const lineupTool: ToolDef = {
     const out: string[] = []
     const opp = opponentIn(lg, rid, week)
     out.push(`${teamName(lg, rid)}, week ${week}${opp != null ? ` vs ${teamName(lg, opp)}` : ''}. As set: ${r1(setTotal)} projected. Best${one?.calls.length ? ' to win' : ''}: ${r1(best.total)} (${signed(best.total - setTotal)}).`)
-    if (one) out.push(oneGameText(lg, one))
+    if (one) out.push(oneGameText(lg, one, week))
     out.push(`Set lineup (who starts now): ${set.map((id, i) => `${slotName(slots[i]?.name ?? '?')} ${id ? `${lname(lg, id)} ${r1(pts(id))}` : 'EMPTY'}`).join(', ')}.`)
     out.push('Best lineup:')
     best.assignments.forEach((p, i) => out.push(`- ${slotName(slots[i].name)}: ${p ? playerWeekLine(lg, p.id, week, { label: labels[p.id] ? `[${labels[p.id]}]` : '' }) : 'EMPTY (nobody eligible)'}`))
@@ -352,7 +380,7 @@ const lineupTool: ToolDef = {
       if (!alt) return
       const ps = pts(p.id)
       const pb = pts(alt)
-      const prob = beats(pb, rangeOf(lg, alt, pb).sd, ps, rangeOf(lg, p.id, ps).sd)
+      const prob = beats(pb, spreadOf(lg, alt, pb), ps, spreadOf(lg, p.id, ps))
       if (ps - pb < 3.5 || prob > 0.35) calls.push({ s: p.id, b: alt, margin: ps - pb, p: prob })
     })
     const seen = new Set<string>()
@@ -392,7 +420,7 @@ const startSitTool: ToolDef = {
     const totals = totalsFor(lg, week)
     const rows = ids.map((id) => {
       const p = pts(id)
-      return { id, p, sd: rangeOf(lg, id, p).sd, chance: playChance(lg, id, week) }
+      return { id, p, sd: spreadOf(lg, id, p), chance: playChance(lg, id, week) }
     })
     rows.sort((x, y) => y.p - x.p)
     const facts: Facts = { calls: [], seen: ids.map((id) => ({ id, week })), spans: [] }
@@ -490,7 +518,7 @@ const startSitTool: ToolDef = {
     const sit = decided ? ids.filter((id) => !start.includes(id)) : []
     facts.calls.push(decided ? { kind: 'start', start, sit, text: call.replace(/^Call[^:]*:\s*/, '') } : { kind: 'other', text: call.replace(/^Call[^:]*:\s*/, '') })
     const out = [call]
-    if (one) out.push(oneGameText(lg, one))
+    if (one) out.push(oneGameText(lg, one, week))
     // Each player's reasons, tagged, against the player he is weighed against.
     out.push(`Reasons by player (${REASONS_KEY}; ${NO_DOUBLE}):`)
     const lead = rows[0]
@@ -508,7 +536,6 @@ const startSitTool: ToolDef = {
       if (mr) rs.push(mr)
       const e = expOf(lg, r.id, week)
       if (!st && e != null && Math.abs(e - r.p) >= 1.5) rs.push({ sign: e > r.p ? '+' : '−', text: `the app's model expects ${r1(e)} (role and usage ${e > r.p ? 'above' : 'below'} the projection)` })
-      if (one) rs.push({ sign: '·', text: `this week's range ${Math.round(one.range(r.id).low)}–${Math.round(one.range(r.id).high)}` })
       if (seat) {
         const s = seat.get(r.id)
         rs.push(s ? { sign: '+', text: `in the best lineup at ${s}` } : { sign: '−', text: 'not in the best lineup' })
@@ -1250,7 +1277,7 @@ export const matchupOf = (lg: AsgmLeague, rid: number, week: number) => {
     const team = lg.analysis.teamById[r]
     const best = optimalLineup(lg.analysis.slots, lp(lg, team.players, pts))
     const ids = best.assignments.filter(Boolean).map((p) => p!.id)
-    const sd = Math.sqrt(sum(ids.map((id) => rangeOf(lg, id, pts(id)).sd ** 2)))
+    const sd = Math.sqrt(sum(ids.map((id) => spreadOf(lg, id, pts(id)) ** 2)))
     return { r, total: best.total, ids, sd }
   }
   const A = side(rid)
@@ -1283,7 +1310,7 @@ const matchupTool: ToolDef = {
       const holes = s.ids.filter((id) => !(pts(id) > 0)).map((id) => lname(lg, id))
       if (holes.length) out.push(`${teamName(lg, s.r)} has a hole: ${holes.join(', ')} project 0 (bye or out).`)
     }
-    const swing = [...A.ids, ...B.ids].map((id) => ({ id, sd: rangeOf(lg, id, pts(id)).sd })).sort((x, y) => y.sd - x.sd).slice(0, 4)
+    const swing = [...A.ids, ...B.ids].map((id) => ({ id, sd: spreadOf(lg, id, pts(id)) })).sort((x, y) => y.sd - x.sd).slice(0, 4)
     out.push(`Biggest swings (widest ranges): ${swing.map((x) => `${lname(lg, x.id)} ±${r1(x.sd)}`).join(', ')}.`)
     return { text: out.join('\n'), actions: [{ kind: 'openTeam', rosterId: opp, label: `Open ${teamName(lg, opp)}` }], detail: `${pct(pWin)} to win`, facts: { calls: [], seen: [...A.ids, ...B.ids].map((id) => ({ id, week, loose: true })), spans: [] } }
   },

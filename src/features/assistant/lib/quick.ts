@@ -5,8 +5,8 @@ import { optimalLineup } from '@/engine/lineup'
 import { nameOf, teamName, type AsgmLeague } from './league'
 import { namesShared } from './find'
 import { readQuestion } from './pack'
-import { currentWeek, depthLabels, gameText, matchupText, pct, r1, rangeOf, statusText } from './resolve'
-import { matchupOf, ordinal, standingOf, standingRows, recordOf, weekPts } from './tools'
+import { currentWeek, depthLabels, gameText, matchupText, pct, r1, statusText } from './resolve'
+import { matchupOf, ordinal, standingOf, standingRows, rangeText, recordOf, weekPts } from './tools'
 import type { AsgmAction, AsgmCard, AsgmContext } from './types'
 
 export type Quick = { kind: string; label: string; text: string; cards: AsgmCard[]; actions: AsgmAction[] }
@@ -109,12 +109,11 @@ const projection = (lg: AsgmLeague, id: string, week: number): Quick | null => {
   const name = nameOf(lg, id)
   const p = weekPts(lg, week)(id)
   const m = matchupText(lg, id, week)
-  const { low, high } = rangeOf(lg, id, p)
   const st = statusText(lg, id, week)
   const ros = lg.analysis.horizon.perWeek[id]
   const lead = m === 'BYE' ? `${name} is on bye in week ${week}: 0 projected.` : `${name} projects ${r1(p)} in week ${week}${m ? `, ${m}` : ''}.`
   const lines = [lead]
-  if (m !== 'BYE' && p > 0) lines.push(`Range ${r1(low)}–${r1(high)} (a 20th to 80th percentile game).`)
+  if (m !== 'BYE' && p > 0) lines.push(`Range ${rangeText(lg, id, week)} (a 10th to 90th percentile game).`)
   if (ros != null) lines.push(`Rest of season: ${r1(ros)} pts/wk.`)
   if (st) lines.push(`Status: ${st}.`)
   return { kind: 'projection', label: `Reading ${poss(name)} week ${week} projection`, text: lines.join(' '), cards: [{ kind: 'players', title: `Week ${week}`, rows: [{ id, value: `${r1(p)} proj`, note: m || undefined }] }], actions: [{ kind: 'openPlayer', id, label: `Open ${name}` }] }
