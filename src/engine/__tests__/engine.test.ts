@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { applyAdjustments, type Adjustments } from '../adjust'
-import { createBuilder, pack, unpack, type Built } from '../engine'
+import { buildEngine, pack, unpack, type Built } from '../engine'
 import { leagueDigest } from '../engineCache'
 import { runEngine } from '../engineClient'
 import { simulateSeason } from '../seasonBank'
@@ -9,17 +8,13 @@ import { DEFAULT_MODEL, type ModelConfig } from '../war'
 import { fixtureData } from '@/__tests__/assistantFixture'
 
 // The model build off the main thread gives the page exactly what building it on the page did: the worker's own code
-// path (its builder, then pack, a structured clone either way as postMessage makes, then unpack on the page's copy of
+// path (the build, then pack, a structured clone either way as postMessage makes, then unpack on the page's copy of
 // the league) against the page's old in-render build, on the fixture league.
 
-/** The worker's side: its own copy of the league, as postMessage delivers it, and the builder it keeps. */
-const viaWorker = (league: LeagueData, runs: { live: Adjustments; model: ModelConfig }[]) => {
+/** The worker's side: its own copy of the league, as postMessage delivers it. */
+const viaWorker = (league: LeagueData, runs: ModelConfig[]) => {
   const theirs = structuredClone(league)
-  const run = createBuilder()
-  return runs.map(({ live, model }) => {
-    const { data, core, history, models } = run(theirs, live, model)
-    return structuredClone(pack({ core, history, models }, data))
-  })
+  return runs.map((model) => structuredClone(pack(buildEngine(theirs, model), theirs)))
 }
 
 /** Functions compared by what they give for every team and week, then left out of the deep comparison. */
@@ -34,26 +29,16 @@ const weeksOf = (d: LeagueData) => [...d.regularWeeks, ...d.futureWeeks, ...d.pl
 
 describe('model build in the worker', () => {
   const league = fixtureData()
-  const starter = (league.rosters[0].starters ?? []).find((id) => league.horizon.some((h) => h.pts[id] > 0))!
-  const week = league.horizon[0].week
-  const nudge: Adjustments = { [starter]: { pct: -0.4, scope: 'season', week } }
-  const tuned: ModelConfig = { ...DEFAULT_MODEL, halfLife: 6 }
-  const runs = [
-    { live: {}, model: DEFAULT_MODEL },
-    { live: nudge, model: DEFAULT_MODEL },
-    { live: nudge, model: tuned },
-  ]
+  const runs: ModelConfig[] = [DEFAULT_MODEL, { ...DEFAULT_MODEL, halfLife: 6 }]
   const packed = viaWorker(league, runs)
 
-  runs.forEach(({ live, model }, i) => {
-    it(`gives the same build as the page's own (${i ? (i === 1 ? 'a nudge' : 'a nudge, tuned model') : 'as loaded'})`, () => {
-      // The page's league and its nudged copy: a fresh copy, so nothing the worker did could have touched it.
-      const mine = fixtureData()
-      const data = applyAdjustments(mine, live)
+  runs.forEach((model, i) => {
+    it(`gives the same build as the page's own (${i ? 'tuned model' : 'as loaded'})`, () => {
+      // The page's league: a fresh copy, so nothing the worker did could have touched it.
+      const data = fixtureData()
       const got = unpack(structuredClone(packed[i]), data)
       const ref = fixtureData()
-      const { core, history, models } = createBuilder()(ref, live, model)
-      const want = { core, history, models }
+      const want = buildEngine(ref, model)
       const weeks = weeksOf(ref)
       const a = plain(got, weeks)
       const b = plain(want, weeks)
@@ -102,13 +87,12 @@ describe('without a worker', () => {
   it('builds on the main thread, the same build', async () => {
     expect(typeof Worker).toBe('undefined')
     const loaded = fixtureData()
-    const job = runEngine(loaded, loaded, {}, DEFAULT_MODEL)
+    const job = runEngine(loaded, DEFAULT_MODEL)
     const got = (await job.done)!
-    const { core, history, models } = createBuilder()(fixtureData(), {}, DEFAULT_MODEL)
     const weeks = weeksOf(loaded)
-    expect(plain(got, weeks).out).toEqual(plain({ core, history, models }, weeks).out)
+    expect(plain(got, weeks).out).toEqual(plain(buildEngine(fixtureData(), DEFAULT_MODEL), weeks).out)
     // Cancelled before it runs: nothing.
-    const gone = runEngine(loaded, loaded, {}, DEFAULT_MODEL)
+    const gone = runEngine(loaded, DEFAULT_MODEL)
     gone.cancel()
     expect(await gone.done).toBeNull()
   })

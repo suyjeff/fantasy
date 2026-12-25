@@ -17,7 +17,7 @@ export const SECTIONS: Section[] = [
   { key: 'playoffs', label: 'Playoffs', short: 'Playoffs', group: 'League' },
   { key: 'players', label: 'Players', short: 'Players', group: 'League' },
   { key: 'monke', label: 'M.O.N.K.E.', short: 'MONKE', group: 'Engine' },
-  { key: 'model', label: 'Tuning', short: 'Tuning', group: 'Engine' },
+  { key: 'model', label: 'Method', short: 'Method', group: 'Engine' },
   // Past the tenth, so it takes no number and every page before it keeps its own. It is listed with your team.
   { key: 'startsit', label: 'Start or sit', short: 'Start/sit', group: 'Your team' },
   // Last in the register, so it takes no number; its key is G. It is listed with your team.
@@ -39,7 +39,7 @@ export const routeAlias = ([head, sub, ...rest]: string[]): string | null => {
   // Waivers' All adds became Free agents, and My team's slot strength became part of its lineup.
   if (head === 'waivers' && sub === 'adds') return 'waivers/available'
   if (head === 'me' && sub === 'slots') return 'me/lineup'
-  // The Model page split into M.O.N.K.E. (what it reads) and Tuning (what you set).
+  // The Model page split into M.O.N.K.E. (what it reads) and Method (the settings it runs on).
   if (head === 'model' && ['overview', 'system', 'forecast', 'behavior', 'data'].includes(sub)) return `monke/${sub}`
   return null
 }

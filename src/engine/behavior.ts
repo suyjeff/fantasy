@@ -260,7 +260,7 @@ export const ACCEPT = {
   /** The most a deal can read before your grades: nobody takes an unsolicited offer every time. */
   ceiling: 0.9,
 }
-/** The read's version, stored with each grade so a residual is measured on the scale it was graded on (src/engine/grades). */
+/** The read's version, stored with each grade so a residual is measured on the scale it was graded on (src/yours/grades). */
 export const ACCEPT_VERSION = 2
 
 /** Version 1's terms for who the manager is (engagement ±0.4, +0.25 per trade to 3), to take them back out of a v1 grade. */
@@ -268,7 +268,7 @@ const ACCEPT_V1_MANAGER = { engagement: 0.8, per: 0.25, max: 3 }
 
 /**
  * What the read adds for who a manager is (activity, trade history, checked out), as of now, on this version and on
- * version 1. A version-1 grade is moved onto this read by taking v1's out and putting these back (src/engine/grades
+ * version 1. A version-1 grade is moved onto this read by taking v1's out and putting these back (src/yours/grades
  * gradedX), so a manager the log now marks checked out is not charged for it twice. "Has traded with you" is left
  * out: it is the same in both versions and depends on who graded.
  */
@@ -294,7 +294,7 @@ export type AcceptRead = {
   cap: number | null
   /** The log says this manager has checked out (TeamBehavior.dormant), and the read already counts it. */
   dormant?: boolean
-  /** Whether the cap held the read down: the tier, not the manager, set these odds (src/engine/grades learns nothing from it). */
+  /** Whether the cap held the read down: the tier, not the manager, set these odds (src/yours/grades learns nothing from it). */
   capped: boolean
   /** Value they give minus value they get, as the consensus rankings price it, moved by recent form (momentum.ts). */
   perceivedAsk: number | null
@@ -303,7 +303,7 @@ export type AcceptRead = {
   reasons: string[]
   /** The same reasons, each marked as helping (pos) or hurting (neg) the chance they say yes. */
   signals: { text: string; tone: 'pos' | 'neg' | 'neutral' }[]
-  /** The log-odds behind `index`, so your grades can move it (src/engine/grades). */
+  /** The log-odds behind `index`, so your grades can move it (src/yours/grades). */
   logit: number
   /** Your own grade of this deal, once applied. */
   graded?: 'yes' | 'maybe' | 'no' | null

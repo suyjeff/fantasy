@@ -268,8 +268,8 @@ const Monke = () => (
   </Frame>
 )
 
-const Tuning = () => (
-  <Frame title="Sliders that reshape the model’s curve">
+const Method = () => (
+  <Frame title="The settings behind the model’s curve">
     {[0, 1, 2].map((i) => (
       <g key={i}>
         <Label x={40} y={34 + i * 40} tone="ink">
@@ -277,12 +277,12 @@ const Tuning = () => (
         </Label>
         <path d={`M40 ${46 + i * 40}H200`} className="wire" />
         <rect
-          x={[80, 130, 100][i]}
+          x={[120, 100, 150][i]}
           y={41 + i * 40}
           width={10}
           height={10}
-          className="fill slide"
-          style={{ ...d(600 + i * 200), '--dx': `${[40, -30, 50][i]}px` } as CSSProperties}
+          className="fill in"
+          style={d(600 + i * 200)}
         />
       </g>
     ))}
@@ -334,7 +334,7 @@ export const DIAGRAMS = {
   playoffs: Playoffs,
   players: Players,
   monke: Monke,
-  model: Tuning,
+  model: Method,
   finish: Finish,
 }
 export type DiagramKey = keyof typeof DIAGRAMS

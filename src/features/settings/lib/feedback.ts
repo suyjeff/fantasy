@@ -1,4 +1,4 @@
-import { sharedUrl } from '@/data/sharedGrades'
+import { sharedUrl } from '@/data/worker'
 import { isMock } from '@/shared/lib/mock'
 
 // Feedback goes to the worker (workers/grades, POST /feedback), which emails it on. Under ?asgm=mock nothing is sent

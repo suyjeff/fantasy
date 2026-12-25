@@ -100,7 +100,7 @@ const SECTION_WORDS: Partial<Record<SectionKey, string>> = {
   teams: 'league table',
   playoffs: 'playoff odds race seeds bracket title toilet bowl champion',
   monke: 'monke model engine forecast',
-  model: 'tuning settings weights',
+  model: 'tuning settings weights formula',
   startsit: 'start sit bench who to start lineup decision compare players flex',
 }
 /** The same for a tab, where its label alone misses a common word for it. */
@@ -167,9 +167,7 @@ const CommandPalette = ({
   /** The latest power-rank reveal, to replay; null before one has dropped. */
   reveal: { week: number; open: () => void } | null
 }) => {
-  // The analysis before the power weights: the palette reads no power ranking, so a weight slider never rebuilds its
-  // player pool or rereads the bracket.
-  const { data, core: analysis, models, go, openPlayer, openMatchup } = useFantasy('data', 'core', 'models', 'go', 'openPlayer', 'openMatchup')
+  const { data, analysis, models, go, openPlayer, openMatchup } = useFantasy('data', 'analysis', 'models', 'go', 'openPlayer', 'openMatchup')
   const { status } = useAvailability(data, analysis)
   // Once the bracket is set the Playoffs page drops the race, What if, Simulate and Every seed, so the palette does too.
   const bracketSet = useMemo(() => {

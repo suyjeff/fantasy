@@ -1,16 +1,15 @@
 // The page's side of the model build (src/engine/engine): builds run in a worker (src/engine/engine.worker.ts) so the
 // main thread stays free, and on the main thread where a worker cannot be made or fails.
 //
-// The league goes to the worker once per model key (src/data/leagueMerge): a patch of it, or a change to your nudges or the
-// model settings, sends only those. One build runs at a time and only the latest asked for waits behind it; a build
+// The league goes to the worker once per model key (src/data/leagueMerge): a patch of it, or a change
+// to the model settings, sends only those. One build runs at a time and only the latest asked for waits behind it; a build
 // asked for again before it starts is dropped, and one superseded while it runs is ignored when it lands.
 //
 // What the page works out from a build once it is drawn (what each game this week is worth, the round odds, the trade
 // search, a trade's odds) runs in the worker too, on the build it already holds (askEngine). An ask is only ever a shortcut: with no
 // worker, or a build made here, it answers null and the page works it out itself.
 
-import type { Adjustments } from './adjust'
-import { createBuilder, unpack, type Built, type Packed } from './engine'
+import { buildEngine, unpack, type Built, type Packed } from './engine'
 import { cachedBuild, cachedPart, inputsOf } from './engineCache'
 import type { Leverage, TradeSides } from './forecast'
 import type { SeasonRead } from './seasonBank'
@@ -27,16 +26,16 @@ type Answer<W extends Want> = W extends { what: 'season' } ? SeasonRead : W exte
 
 export type EngineIn =
   | { type: 'league'; key: number; data: LeagueData }
-  | { type: 'run'; id: number; key: number; live: Adjustments; model: ModelConfig }
-  /** `want` from the build of league `key` under these nudges and settings. */
-  | { type: 'ask'; id: number; key: number; live: Adjustments; model: ModelConfig; want: Want }
+  | { type: 'run'; id: number; key: number; model: ModelConfig }
+  /** `want` from the build of league `key` under these settings. */
+  | { type: 'ask'; id: number; key: number; model: ModelConfig; want: Want }
   /** Nobody waits for that ask any more. */
   | { type: 'drop'; id: number }
   /** Save a league for the next visit (src/data/savedLeague saveLeague): league `from` as the worker has it (a number), or
    *  the copy of that name already saved, with `patch` laid over it. */
   | { type: 'save'; league: string; about: About; from: number | string; patch: Partial<LeagueData> | null }
   /** Build a league nobody is drawing yet, and save it for the next visit. */
-  | { type: 'ready'; league: string; v: string; uses: Use[]; data: LeagueData; live: Adjustments; model: ModelConfig }
+  | { type: 'ready'; league: string; v: string; uses: Use[]; data: LeagueData; model: ModelConfig }
 export type EngineOut =
   | {
       type: 'done'
@@ -57,8 +56,6 @@ type EngineJob = { done: Promise<Built | null>; cancel: () => void }
 type Job = {
   id: number
   loaded: LeagueData
-  data: LeagueData
-  live: Adjustments
   model: ModelConfig
   cancelled: boolean
   resolve: (b: Built | null) => void
@@ -87,11 +84,11 @@ let nextId = 1
 /** Asks waiting for the worker's answer, by id. */
 const asks = new Map<number, (a: { value: unknown; ms: number } | null) => void>()
 /** Where a build came from, by the parts of it asks are made on (its market table, its forecast). */
-type Origin = { loaded: LeagueData; live: Adjustments; model: ModelConfig; kept: string | null }
+type Origin = { loaded: LeagueData; model: ModelConfig; kept: string | null }
 const origins = new WeakMap<object, Origin>()
 /** The leagues to save for the next visit (keepLeague), and the last build made of each, by model key. */
 const keeping = new WeakMap<LeagueData, { league: LeagueData; id: string; uses: Use[] }>()
-const links = new WeakMap<LeagueData, BuildLink & { live: Adjustments; model: ModelConfig }>()
+const links = new WeakMap<LeagueData, BuildLink & { model: ModelConfig }>()
 /** The league as the worker was sent it, by model key, and the one saved under each id: what a patch is laid over. */
 const sentAs = new WeakMap<LeagueData, LeagueData>()
 const savedAs = new Map<string, { league: LeagueData; body: string }>()
@@ -104,14 +101,12 @@ let watch: ReturnType<typeof setInterval> | null = null
 let silent = 0
 let lastTick = 0
 
-const buildHere = createBuilder()
 /** On the main thread, in a task of its own so whatever asked for it has painted first. */
 const runHere = (job: Job) => {
   setTimeout(() => {
     if (job.cancelled) return job.resolve(null)
     try {
-      const { core, history, models } = buildHere(job.loaded, job.live, job.model)
-      job.resolve({ core, history, models })
+      job.resolve(buildEngine(job.loaded, job.model))
     } catch (e) {
       job.reject(e)
     }
@@ -158,12 +153,12 @@ const startWatch = () => {
 
 /** A packed build made whole for the job that asked for it. Throws if it cannot be. */
 const land = (job: Job, packed: Packed, kept: string | null) => {
-  const built = unpack(packed, job.data)
-  const origin: Origin = { loaded: job.loaded, live: job.live, model: job.model, kept }
+  const built = unpack(packed, job.loaded)
+  const origin: Origin = { loaded: job.loaded, model: job.model, kept }
   origins.set(built.core.market, origin)
   if (built.models.forecast) origins.set(built.models.forecast, origin)
   if (kept) {
-    links.set(modelKey(job.loaded), { inputs: inputsOf(job.live, job.model), key: kept, live: job.live, model: job.model })
+    links.set(modelKey(job.loaded), { inputs: inputsOf(job.model), key: kept, model: job.model })
     save(job.loaded)
   }
   job.resolve(built)
@@ -232,7 +227,7 @@ const start = (job: Job) => {
   running = job
   try {
     const key = sendLeague(w, job.loaded)
-    w.postMessage({ type: 'run', id: job.id, key, live: job.live, model: job.model } satisfies EngineIn)
+    w.postMessage({ type: 'run', id: job.id, key, model: job.model } satisfies EngineIn)
   } catch {
     // Something in the league that cannot be copied: this build, and the rest, run here.
     sentKey = 0
@@ -243,14 +238,11 @@ const start = (job: Job) => {
   startWatch()
 }
 
-/**
- * The models for `loaded` with your nudges (`live`, already laid on it as `data`) and the model settings: the same
- * build src/App made in render, off the main thread where it can be.
- */
-export const runEngine = (loaded: LeagueData, data: LeagueData, live: Adjustments, model: ModelConfig): EngineJob => {
+/** The models for `loaded` under the model settings, built off the main thread where they can be. */
+export const runEngine = (loaded: LeagueData, model: ModelConfig): EngineJob => {
   let job!: Job
   const done = new Promise<Built | null>((resolve, reject) => {
-    job = { id: nextId++, loaded, data, live, model, cancelled: false, resolve, reject }
+    job = { id: nextId++, loaded, model, cancelled: false, resolve, reject }
   })
   const ask = () => {
     if (broken) runHere(job)
@@ -263,7 +255,7 @@ export const runEngine = (loaded: LeagueData, data: LeagueData, live: Adjustment
   // The build kept with a league read whole from the last visit is read here too, so the first draw needs no worker.
   const last = opened.get(modelKey(loaded))
   opened.delete(modelKey(loaded))
-  if (last && last.link.inputs === inputsOf(live, model))
+  if (last && last.link.inputs === inputsOf(model))
     void last.packed.then((packed) => {
       if (job.cancelled) return job.resolve(null)
       try {
@@ -305,7 +297,7 @@ export const askEngine = async <W extends Want>(of: object, want: W, signal?: Ab
   return new Promise((resolve) => {
     try {
       const key = sendLeague(w, o.loaded)
-      w.postMessage({ type: 'ask', id, key, live: o.live, model: o.model, want } satisfies EngineIn)
+      w.postMessage({ type: 'ask', id, key, model: o.model, want } satisfies EngineIn)
     } catch {
       return resolve(null)
     }
@@ -376,7 +368,7 @@ export const readyLeague = (next: LeagueData, id: string, uses: Use[] | null, dr
   const v = pageVersion()
   if (!link || !uses || !v || broken) return
   try {
-    spawn()?.postMessage({ type: 'ready', league: id, v, uses, data: next, live: link.live, model: link.model } satisfies EngineIn)
+    spawn()?.postMessage({ type: 'ready', league: id, v, uses, data: next, model: link.model } satisfies EngineIn)
     savedAs.delete(id)
     keeping.delete(modelKey(drawn))
   } catch {

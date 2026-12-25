@@ -31,7 +31,7 @@ const TEXT: Record<RankingModel, { title: string; body: React.ReactNode }> = {
           <N>{RESULTS_PRIOR_GAMES}</N> avg games, since a few weeks are mostly luck.
         </p>
         <p>
-          The score is the chance to beat an avg team in a week: <N>50</N> is avg. Weights are in Tuning.
+          The score is the chance to beat an avg team in a week: <N>50</N> is avg. Weights are in Method.
         </p>
       </>
     ),

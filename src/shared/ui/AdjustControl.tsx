@@ -1,4 +1,4 @@
-import { appliesTo } from '@/engine/adjust'
+import { readFactor } from '@/yours/reads'
 import { useFantasy } from '@/shared/store/fantasy'
 import { Segmented, cx, fmt, signedPct } from '@/shared/ds'
 
@@ -22,9 +22,9 @@ const TONE: Record<string, string> = {
 }
 
 /**
- * Your read on a player, applied everywhere: a percentage on his projection
- * for the coming week or every week ahead. For news the projections have not
- * caught: a benching, a coach's hint, a role you expect to change.
+ * Your read on a player: a percentage on his projection for the coming week or every week ahead, counted in the calls
+ * about your lineup (src/yours/reads) and never in the model. For news the projections have not caught: a benching, a
+ * coach's hint, a role you expect to change.
  */
 const AdjustControl = ({ id, className }: { id: string; className?: string }) => {
   const { data, adjust } = useFantasy('data', 'adjust')
@@ -33,16 +33,14 @@ const AdjustControl = ({ id, className }: { id: string; className?: string }) =>
   const cur = adjust.all[id]
   const pct = cur?.pct ?? 0
   const scope = cur?.scope ?? 'week'
-  // The projection for the week, which carries the nudge already: undo it to show what it started from.
-  const now = data.projectionsByWeek[week]?.[id] ?? data.horizon.find((h) => h.week === week)?.pts[id] ?? 0
-  const before = cur && appliesTo(cur, week) && 1 + cur.pct > 0 ? now / (1 + cur.pct) : now
+  const proj = data.projectionsByWeek[week]?.[id] ?? data.horizon.find((h) => h.week === week)?.pts[id] ?? 0
   return (
     <div className={cx('space-y-1.5', className)}>
       <div className="flex items-baseline justify-between gap-2">
         <span className="ff-label">your read</span>
         <span className="num text-10.5 text-ff-muted">
-          wk {week} proj {fmt(before)}
-          {pct ? <span className="text-ff-accent"> → {fmt(now)}</span> : null}
+          wk {week} proj {fmt(proj)}
+          {pct ? <span className="text-ff-accent"> → {fmt(proj * readFactor(adjust.all, id, week))}</span> : null}
         </span>
       </div>
       <Segmented<string>

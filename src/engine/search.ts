@@ -9,8 +9,7 @@ import { tradeBase, tradeSteps } from './tradeBase'
 import { hurry, runSteps, type Task } from './simRunner'
 import type { LeagueData } from '@/data/useLeagueData'
 
-// Keyed on the market-value table, which keeps its identity across composite
-// weight changes (see withWeights) but is rebuilt whenever prices can move.
+// Keyed on the market-value table, which is rebuilt whenever prices can move.
 const cache = new WeakMap<Record<string, number>, Map<string, Searched>>()
 
 export { tradeBase }

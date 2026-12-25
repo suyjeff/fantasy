@@ -16,23 +16,11 @@ const bases = new WeakMap<object, LeagueData>()
  */
 export const modelKey = (d: LeagueData): LeagueData => bases.get(d) ?? d
 
-/** Whether `d` is a patch of a league built earlier (so a model memoized on its key can be reused for it). */
-export const isPatch = (d: LeagueData) => bases.has(d)
-
 /** `d` with `patch` laid over it: a new object, the same model key. Only for fields no model reads (see mergeLeague). */
 export const patchLeague = (d: LeagueData, patch: Partial<LeagueData>): LeagueData => {
   const out = { ...d, ...patch }
   bases.set(out, modelKey(d))
   return out
-}
-
-/**
- * Remember, for something derived from a league (applyAdjustments' copy), the league it was derived from: `derived` then
- * reads as a patch of `basis`.
- */
-export const deriveLeague = (derived: LeagueData, basis: LeagueData) => {
-  if (derived !== basis) bases.set(derived, modelKey(basis))
-  return derived
 }
 
 /** Structural equality of JSON-shaped data (what the loader builds: objects, arrays, numbers, strings, null). */

@@ -7,7 +7,6 @@ import type { TeamWeek } from '../power'
 import { phi } from '@/shared/lib/num'
 import { bracketOrder, clinchStatus, eloWinProb, gamesFrom, persistMean, preseasonElo, runElo, ELO } from '../forecast'
 import { simulateSeason } from '../seasonBank'
-import { applyAdjustments, liveAdjustments } from '../adjust'
 import type { Analysis } from '../analysis'
 import type { Models } from '../models'
 import { scoutTeam } from '../scout'
@@ -212,30 +211,6 @@ describe('clinching and persistence', () => {
     const m = persistMean((t) => (t === 1 ? 120 : 100), [1, 2], 0.5)
     expect(m(1, 5)).toBeCloseTo(115)
     expect(m(2, 5)).toBeCloseTo(105)
-  })
-})
-
-describe('adjustments', () => {
-  const data = {
-    horizon: [
-      { week: 5, pts: { a: 10, b: 8 } },
-      { week: 6, pts: { a: 12, b: 0 } },
-    ],
-    rawHorizon: [{ week: 5, pts: { a: 10, b: 8 } }],
-    projections: { a: 10, b: 8 },
-    projectionWeek: 5,
-  } as unknown as LeagueData
-  it('scales one week or every week ahead, and leaves byes at zero', () => {
-    const out = applyAdjustments(data, { a: { pct: -0.25, scope: 'week', week: 5 }, b: { pct: 0.5, scope: 'season', week: 5 } })
-    expect(out.horizon[0].pts).toEqual({ a: 7.5, b: 12 })
-    expect(out.horizon[1].pts).toEqual({ a: 12, b: 0 })
-    expect(out.projections).toEqual({ a: 7.5, b: 12 })
-    // Nothing to apply: the same object back, so nothing downstream recomputes.
-    expect(applyAdjustments(data, {})).toBe(data)
-  })
-  it('drops a one-week read once that week has passed', () => {
-    const live = liveAdjustments({ a: { pct: -0.25, scope: 'week', week: 4 }, b: { pct: 0.1, scope: 'season', week: 4 }, c: { pct: 0, scope: 'season', week: 5 } }, 5)
-    expect(Object.keys(live)).toEqual(['b'])
   })
 })
 

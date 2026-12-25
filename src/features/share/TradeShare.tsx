@@ -2,7 +2,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNod
 import { createPortal } from 'react-dom'
 import { type Deal } from '@/engine/deal'
 import { formText } from '@/engine/momentum'
-import { sharedUrl } from '@/data/sharedGrades'
+import { sharedUrl } from '@/data/worker'
 import {
   NOTE_MAX,
   blockOn,

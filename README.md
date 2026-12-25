@@ -11,9 +11,10 @@ slate, served at https://ff.sujeff.com. Moved out of [jeffsite](https://github.c
     state), `ui/`, `hooks/` and `lib/`.
   - `engine/`: the model, its forecast and simulations, and the trade, waiver and lineup logic.
   - `data/`: the league's data: Sleeper and ESPN, the snapshots and the caches.
+  - `yours/`: a user's own ratings (player reads, trade grades), kept out of the model.
   - `App.tsx`, `main.tsx` and `app/`: the page, wiring the features together.
 - `public/sw.js`: the service worker; `scripts/sw-manifest.mjs` writes its file list after the build.
-- `workers/grades/`: the Cloudflare Worker behind shared grades and Power Rank link previews (see its README).
+- `workers/grades/`: the Cloudflare Worker behind collected trade grades and Power Rank link previews (see its README).
 - `tests/accuracy/`: a weekly check of scoring against Sleeper's live API.
 
 ```bash

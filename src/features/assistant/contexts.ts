@@ -14,7 +14,7 @@ const SECTION: Record<string, string> = {
   teams: 'Teams',
   players: 'Players',
   monke: 'M.O.N.K.E.',
-  model: 'Tuning',
+  model: 'Method',
 }
 
 const SUB: Record<string, string> = {

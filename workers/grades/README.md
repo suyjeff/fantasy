@@ -2,7 +2,8 @@
 
 A Cloudflare Worker behind the fantasy app, on Cloudflare's free tier. It does five jobs:
 
-- **Grades**: everyone's "Would they?" trade grades inform the trade odds for every user.
+- **Grades**: collects "Would they?" trade grades, anonymously, to check the trade odds against. They move nobody's
+  odds but the grader's own, in their browser.
 - **Links**: previews for shared Power Ranks (`/s/<id>`) and pages for shared trades (`/t/<id>`).
 - **Assistant GM**: relays model calls for people without a key of their own.
 - **Error reports**: keeps the app's client errors.

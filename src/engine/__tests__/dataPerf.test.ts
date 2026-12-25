@@ -2,9 +2,8 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { gunzipSync } from 'node:zlib'
 import { describe, expect, it } from 'vitest'
-import { applyAdjustments } from '../adjust'
 import { analyze } from '../analysis'
-import { isPatch, mergeLeague, modelKey, patchLeague } from '@/data/leagueMerge'
+import { mergeLeague, modelKey } from '@/data/leagueMerge'
 import { DEFAULT_POWER_WEIGHTS } from '../power'
 import { scoreProjectionLine, scoreStatLine, statLinePlayed } from '@/data/scoring'
 import { searchTrades, searchTradesAsync, tradeBase } from '../search'
@@ -184,22 +183,8 @@ describe('a league patched by a background check', () => {
     const m = mergeLeague(drawn, fresh)
     expect(m.kind).toBe('rebuild')
     expect(m.fields).toContain('rosters')
-    expect(isPatch(m.data)).toBe(false)
+    expect(modelKey(m.data)).toBe(m.data)
     expect(m.data.players).toBe(drawn.players)
     expect(m.data.matchupsByWeek[3]).toBe(drawn.matchupsByWeek[3])
-  })
-
-  it('keeps your nudged copy across a patch', () => {
-    const drawn = withWeek()
-    const id = Object.keys(drawn.horizon[0].pts)[0]
-    const adj = { [id]: { pct: -0.5, scope: 'season' as const, week: drawn.horizon[0].week } }
-    const nudged = applyAdjustments(drawn, adj)
-    const patched = patchLeague(drawn, { trending: [] })
-    const again = applyAdjustments(patched, adj)
-    expect(again).not.toBe(nudged)
-    expect(again.trending).toBe(patched.trending)
-    expect(again.horizon).toBe(nudged.horizon)
-    expect(again.horizon[0].pts[id]).toBeCloseTo(drawn.horizon[0].pts[id] * 0.5)
-    expect(modelKey(again)).toBe(modelKey(nudged))
   })
 })

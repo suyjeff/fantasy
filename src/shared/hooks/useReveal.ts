@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Analysis } from '@/engine/analysis'
 import type { Models } from '@/engine/models'
-import { hasMedianGame, type PowerWeights } from '@/engine/power'
+import { DEFAULT_POWER_WEIGHTS, hasMedianGame } from '@/engine/power'
 import { buildRecap, dropsLabel, revealGate, revealSeenKey, revealStale, revealState, weeksBefore, type Recap } from '@/engine/recap'
 import { modelKey } from '@/data/leagueMerge'
 import type { SleeperMatchup } from '@/data/types'
@@ -9,7 +9,7 @@ import type { LeagueData } from '@/data/useLeagueData'
 import { revealOdds } from './revealOdds'
 import { writeStored } from '@/shared/lib/storage'
 import { strengthBefore } from '@/engine/strength'
-import type { ModelConfig } from '@/engine/war'
+import { DEFAULT_MODEL } from '@/engine/war'
 
 /** What the reveal reads: the recap, and the weeks it was built from (the playoff odds rerun on them). */
 export type RevealSource = {
@@ -37,8 +37,7 @@ const weekProjections = (data: LeagueData, week: number) =>
   data.pastProjections[week] ?? (data.projectionWeek === week ? data.projections : null) ?? data.horizon.find((h) => h.week === week)?.pts ?? null
 
 /** The recap for a week, from the league's matchups. */
-export const recapSource = (data: LeagueData, analysis: Analysis, models: Models, prefs: { weights: PowerWeights; model: ModelConfig }, week: number): RevealSource => {
-  const { weights } = prefs
+export const recapSource = (data: LeagueData, analysis: Analysis, models: Models, week: number): RevealSource => {
   const matchupsByWeek = data.matchupsByWeek
   const priorWeeks = weeksBefore(matchupsByWeek, week, playoffStartOf(data))
   const expected: Record<number, number> = {}
@@ -54,8 +53,8 @@ export const recapSource = (data: LeagueData, analysis: Analysis, models: Models
     players: data.players,
     rosterIds: analysis.teams.map((t) => t.rosterId),
     strength: analysis.strength,
-    strengthBefore: strengthBefore(data, analysis, prefs.model, week),
-    weights,
+    strengthBefore: strengthBefore(data, analysis, DEFAULT_MODEL, week),
+    weights: DEFAULT_POWER_WEIGHTS,
     sigma: analysis.sigma,
     proj: weekProjections(data, week),
     expected,
@@ -116,7 +115,6 @@ export const useReveal = ({
   data,
   analysis,
   models,
-  prefs,
   blocked,
   quiet,
   deep,
@@ -124,7 +122,6 @@ export const useReveal = ({
   data: LeagueData | null
   analysis: Analysis | null
   models: Models | null
-  prefs: { weights: PowerWeights; model: ModelConfig } | null
   blocked: boolean
   /** Count this week's reveal seen without showing it (a first visit, which has had the tour instead). */
   quiet?: boolean
@@ -198,7 +195,7 @@ export const useReveal = ({
   // The matchups too: a patch can move points in a week still being played, and the recap reads that week's scores.
   // A trending-only patch keeps the same matchups object.
   const mbw = data?.matchupsByWeek
-  const source = useMemo(() => (data && analysis && models && prefs && week != null ? recapSource(data, analysis, models, prefs, week) : null), [mk, mbw, analysis, models, prefs, week]) // eslint-disable-line react-hooks/exhaustive-deps
+  const source = useMemo(() => (data && analysis && models && week != null ? recapSource(data, analysis, models, week) : null), [mk, mbw, analysis, models, week]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const leagueId = data?.league.league_id
   const season = data?.league.season
@@ -239,12 +236,12 @@ export const useReveal = ({
     setOpen(null)
     setReplayWeek(null)
   }, [])
-  const replaySource = useMemo(() => (data && analysis && models && prefs && replayWeek != null ? recapSource(data, analysis, models, prefs, replayWeek) : null), [mk, mbw, analysis, models, prefs, replayWeek]) // eslint-disable-line react-hooks/exhaustive-deps
+  const replaySource = useMemo(() => (data && analysis && models && replayWeek != null ? recapSource(data, analysis, models, replayWeek) : null), [mk, mbw, analysis, models, replayWeek]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // A shared link (`?league=…&reveal=<week>`, or `?reveal=1` for the latest): replay that week once it has unlocked, and
   // say so when it has not. The league was already chosen (useDeepLink) and the tour and onboarding have had the screen.
   useEffect(() => {
-    if (!deep || blocked || !data || !analysis || !models || !prefs) return
+    if (!deep || blocked || !data || !analysis || !models) return
     const target = deep.week === 'latest' ? week : deep.week
     if (target == null) return deep.finish(pending ? `Week ${pending.week}'s Power Rank drops ${dropsLabel(pending.gate)}.` : 'No Power Rank has dropped in this league yet.')
     const unlocked = week != null && weeksBefore(data.matchupsByWeek, week + 1, playoffStartOf(data)).includes(target)
@@ -257,7 +254,7 @@ export const useReveal = ({
     }
     if (pending && pending.week === target) return deep.finish(`Week ${target}'s Power Rank drops ${dropsLabel(pending.gate)}. Come back then.`)
     deep.finish(`Week ${target}'s Power Rank is not available in this league.`)
-  }, [deep, blocked, data, analysis, models, prefs, week, pending, source, leagueId, season])
+  }, [deep, blocked, data, analysis, models, week, pending, source, leagueId, season])
 
   // On its own: the first load after the gate, once per league and week. Marked seen as it opens, so a reload
   // halfway through never plays it twice. With another reveal on screen (a week a link asked for) it waits, and opens

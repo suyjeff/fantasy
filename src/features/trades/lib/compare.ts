@@ -156,6 +156,8 @@ type VerdictCol = {
   label: string
   /** Points per week for your lineup (with the FAAB, when FAAB moves); null while unpriced. */
   lineup: number | null
+  /** The same with your own reads counted, on every column once they move one; null or undefined when they move none. */
+  yours?: number | null
   /** Every other team saying yes; null while unknown. */
   odds: number | null
   /** Change in your playoff odds, 0 to 1 scale; null or undefined when not simulated. */
@@ -234,5 +236,8 @@ export const verdictText = (cols: VerdictCol[]): string => {
   // The playoff odds only when they point to a trade the other two do not name, and the change is worth a mention.
   if (po.top != null && po.top >= 0.005 && po.idx.length < all && !po.idx.some((i) => gain.idx.includes(i) || yes.idx.includes(i)))
     parts.push(`${names(cols, po.idx)} ${verb(po.idx, 'does', 'do')} most for your playoff odds (${fmtSigned(po.top * 100)}pt)`)
-  return `${parts.join('; ')}.`
+  // Your own reads, only where they put another trade first.
+  const mine = nearTop(vals((c) => c.yours), (v, top) => top - v <= 0.1)
+  const swap = mine.top != null && !mine.idx.some((i) => gain.idx.includes(i)) ? ` With your reads, ${names(cols, mine.idx)} ${verb(mine.idx, 'does', 'do')} more for your lineup (${fmtSigned(mine.top)}/wk).` : ''
+  return `${parts.join('; ')}.${swap}`
 }

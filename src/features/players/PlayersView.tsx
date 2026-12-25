@@ -51,7 +51,7 @@ const prominent = (notes: PlayerContext['notes'] | undefined) =>
       (n.kind === 'usage' && Math.abs(n.last - n.prior) >= 8),
   )
 
-/** Your nudges. It reads them itself, so one re-renders this list and not the table beside it. */
+/** Your reads. It reads them itself, so one re-renders this list and not the table beside it. */
 const YourReads = ({ players }: { players: LeagueData['players'] }) => {
   const { adjust, openPlayer } = useFantasy('adjust', 'openPlayer')
   const adjusted = Object.entries(adjust.all)
@@ -71,7 +71,7 @@ const YourReads = ({ players }: { players: LeagueData['players'] }) => {
             </button>
             <span
               className={cx('num px-1.5 py-0.5 text-12.5 font-semibold leading-none', a.pct >= 0 ? 'text-ff-pos' : 'bg-ff-neg/10 text-ff-neg')}
-              title={`Your read: ${signedPct(a.pct)} on his projection`}
+              title={`Your read: ${signedPct(a.pct)} on his projection. Counts in Start or sit and your side of trades`}
             >
               {signedPct(a.pct)}
             </span>

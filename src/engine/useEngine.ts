@@ -1,51 +1,50 @@
 import { useEffect, useMemo, useState } from 'react'
-import type { Adjustments } from './adjust'
 import type { Built } from './engine'
 import { runEngine } from './engineClient'
 import { modelKey } from '@/data/leagueMerge'
 import type { LeagueData } from '@/data/useLeagueData'
 import type { ModelConfig } from './war'
 
-/** A finished build and the league it was built for (nudges applied): what the page draws, always as a pair. */
+/** A finished build and the league it was built for: what the page draws, always as a pair. */
 type Drawn = Built & { data: LeagueData }
 
-type Done = { key: LeagueData; live: Adjustments; model: string; data: LeagueData; built: Built }
+type Done = { key: LeagueData; model: string; data: LeagueData; built: Built }
 
 /**
  * Whose league, which league, which season: a build of another league is never drawn while this one builds. The page
- * writes your nudges and grades under the league it has loaded, so a board still showing the last league would file a
- * nudge made on it under this one.
+ * writes your reads and grades under the league it has loaded, so a board still showing the last league would file one
+ * made on it under this one.
  */
 const leagueIdentity = (d: LeagueData) => `${d.provider}:${d.me?.user_id ?? ''}:${d.league.league_id}:${d.league.season}`
 
 /**
- * The page's models for `loaded` under your nudges (`live`, laid on it as `data`) and the model settings, built off the
- * main thread (src/engine/engineClient). Until a build lands the last one stays on screen with the league it was built for,
- * so a slider, a nudge or a refresh never blanks the page; a patch of the league (src/data/leagueMerge) reads the build it
- * has. Nothing is drawn before the first build, nothing once the league is gone, and nothing of another league (a
- * switch of league, season or user): the page shows its loading outline until this league's first build lands.
+ * The page's models for `loaded` under the model settings, built off the main thread (src/engine/engineClient). Until a
+ * build lands the last one stays on screen with the league it was built for, so a refresh never blanks the
+ * page; a patch of the league (src/data/leagueMerge) reads the build it has. Nothing is drawn before the first build,
+ * nothing once the league is gone, and nothing of another league (a switch of league, season or user): the page shows its
+ * loading outline until this league's first build lands.
  */
-export const useEngine = (loaded: LeagueData | null, data: LeagueData | null, live: Adjustments, model: ModelConfig | undefined): Drawn | null => {
+export const useEngine = (loaded: LeagueData | null, model: ModelConfig | undefined): Drawn | null => {
   const [done, setDone] = useState<Done | null>(null)
   const [failed, setFailed] = useState<{ error: unknown } | null>(null)
   const key = loaded ? modelKey(loaded) : null
   const sig = model ? JSON.stringify(model) : null
-  const current = !!(done && done.key === key && done.live === live && done.model === sig)
+  const current = !!(done && done.key === key && done.model === sig)
   // The league was cleared (another user's is on its way): its build goes with it.
   if (!loaded && done) setDone(null)
 
   useEffect(() => {
-    if (!loaded || !data || !model || !sig || current) return
-    const job = runEngine(loaded, data, live, model)
+    if (!loaded || !model || !sig || current) return
+    const job = runEngine(loaded, model)
     job.done.then(
-      (built) => built && setDone({ key: modelKey(loaded), live, model: sig, data, built }),
+      (built) => built && setDone({ key: modelKey(loaded), model: sig, data: loaded, built }),
       (error: unknown) => setFailed({ error }),
     )
     return job.cancel
-  }, [key, live, sig, current]) // eslint-disable-line react-hooks/exhaustive-deps -- a new copy of the same league (a patch) needs no new build: its model key is what is built
+  }, [key, sig, current]) // eslint-disable-line react-hooks/exhaustive-deps -- a new copy of the same league (a patch) needs no new build: its model key is what is built
 
   // A build that threw on the main thread fails the page: thrown here, the error boundary shows it.
   if (failed) throw failed.error
   const same = !!(loaded && done && leagueIdentity(done.data) === leagueIdentity(loaded))
-  return useMemo(() => (loaded && data && done && same ? { ...done.built, data: current ? data : done.data } : null), [loaded, data, done, current, same])
+  return useMemo(() => (loaded && done && same ? { ...done.built, data: current ? loaded : done.data } : null), [loaded, done, current, same])
 }

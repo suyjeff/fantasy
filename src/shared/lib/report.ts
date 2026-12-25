@@ -8,7 +8,7 @@
 // At most MAX_PER_SESSION reports a session, and one per distinct message. Off in development, on localhost, under
 // ?asgm=mock and when the worker's address (VITE_FF_GRADES_URL) is unset.
 
-import { sharedUrl } from '@/data/sharedGrades'
+import { sharedUrl } from '@/data/worker'
 import { escapeRe } from '@/shared/lib/names'
 import { readJson } from '@/shared/lib/storage'
 import { isMock } from './mock'

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { Recap } from '@/engine/recap'
-import { sharedUrl } from '@/data/sharedGrades'
+import { sharedUrl } from '@/data/worker'
 import { useFantasy } from '@/shared/store/fantasy'
 import { ogText, postCard, renderOgCard, renderRankCard, toBlob, type CardInput, type OgInput, type Palette } from './shareCards'
 import { OG_MAX, copyText, save, usePalette, useStatus } from './shareKit'
@@ -64,8 +64,8 @@ const uploadPreview = async (input: ShareInput, blob: Blob, key: string): Promis
   return `${base}/s/${id}`
 }
 
-// What was made, kept by what it was made from and not by the recap object (a weight slider builds a new recap of the
-// same ranking). The link is made only once the sheet is opened, so a reveal that is only watched uploads nothing.
+// What was made, kept by what it was made from and not by the recap object (new league data builds a new recap of
+// the same ranking). The link is made only once the sheet is opened, so a reveal that is only watched uploads nothing.
 type Made = { file: Promise<File>; og: Promise<Blob>; link?: Promise<string> }
 const made = new Map<string, Made>()
 const KEEP = 4
