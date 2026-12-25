@@ -28,7 +28,7 @@ Record again only in the commit that means to change a number, and paste the out
 ## Outputs compared
 
 Loader (horizon, injury context, availability, usage, props, ranks, draft), player values, standings, power, trade
-prices and roles, Elo, backtest, manager behaviour, momentum, FAAB state, forecast and season odds, stakes, the worker's
+prices and roles, Elo, manager behaviour, momentum, FAAB state, forecast and season odds, stakes, the worker's
 pack/unpack round trip, trades for three managers with each read, the odds effect of the best trade, 774-946 hand-built
 deals per league, waiver plan and bids, streamers, moves for every team, the week's slate, one-game lineups, playoff
 paths, reach, bracket odds, the weekly recap and scouting reports.

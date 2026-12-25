@@ -39,9 +39,8 @@ export const sections = (loaded: LeagueData, live: Adjustments, now: number): Re
   out.standings = { seasons, teamWeeks }
   out.power = power
   out.analysis = rest
-  const { backtest, behavior, ...hist } = history
+  const { behavior, ...hist } = history
   out.elo = { ...hist, eloRated: models.eloRated }
-  out.backtest = backtest
   out.behavior = behavior
   out.models = { perceived: models.perceived, expectedPast: models.expectedPast, faab: models.faab, momentum: models.momentum }
   out.forecast = f && { ...f, simInput: { ...f.simInput, means: ids.map((t) => [...data.futureWeeks, ...data.playoffWeeks, 100].map((w) => f.simInput.mean(t, w))) } }

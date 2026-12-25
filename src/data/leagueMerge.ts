@@ -1,6 +1,6 @@
 // A league read again in the background, laid over the one on screen so that only what moved gets a new identity.
 //
-// Everything costly downstream (the analysis, Elo and the backtest, the season simulation, the slate, the trade search,
+// Everything costly downstream (the analysis, Elo, the season simulation, the slate, the trade search,
 // the reveal's odds) is built from the league data and memoized on it. A background check that finds new copies of the
 // feeds used to swap in a whole new LeagueData, so all of it ran again even when what moved was only a feed nothing
 // models: the trending adds, or the points of a week being played (the live poll reads those on its own). Here such a

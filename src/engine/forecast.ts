@@ -20,8 +20,7 @@
 //              for the whole year, not just one week) plus weekly noise
 //              measured from this league's own misses. Then the bracket.
 //
-// The backtest scores every model on games it had not seen, so which one to
-// trust is a measured answer, not a choice of taste.
+// Graded on 25,225 games no fit saw (research/RESULTS.md), log loss: a coin 0.693, Elo 0.633, this 0.592.
 
 import { makeLineupEval, makeHorizonEval, type Horizon, type TradeTeam, type WaiverFloor } from './trades'
 import { deadSlotFill, deadStarters, type Slot } from './lineup'
@@ -953,7 +952,7 @@ export const buildForecast = (input: ForecastInput, sims = SIM.sims, past = past
     seed: SIM.seed,
   }
   const sim = simulateSeason(simInput)
-  // Next week's odds read the rating as is: the per-game backtest grades exactly this, and the
+  // Next week's odds read the rating as is, as research/ graded it: the
   // persistence pull is about drift over many weeks, which one week ahead has barely begun.
   const firstWeek = input.schedule.length ? Math.min(...input.schedule.map((g) => g.week)) : null
   const nextWeek = input.schedule
@@ -1057,171 +1056,4 @@ export function* leverageSteps(input: ForecastInput, base: Forecast, trade: Trad
     yield
   }
   return leverageOf(base, trade, finishSim(addCounts(parts)))
-}
-
-// ---------- Backtest ----------
-
-export type BacktestModel = 'coin' | 'ppg' | 'allplay' | 'elo' | 'power' | 'projection' | 'forecast' | 'form'
-
-export type BacktestScore = {
-  model: BacktestModel
-  n: number
-  brier: number
-  logLoss: number
-  accuracy: number
-  /** 1 − Brier / Brier(coin). Positive beats a coin flip. */
-  skill: number
-  /** Standard error of the Brier score, for reading small samples honestly. */
-  se: number
-  /** Reliability: predicted vs observed in five bins. */
-  bins: { p: number; observed: number; n: number }[]
-}
-
-export type BacktestPrediction = { season: string; week: number; a: number; b: number; actual: number; p: Partial<Record<BacktestModel, number>> }
-
-const score = (model: BacktestModel, preds: BacktestPrediction[]): BacktestScore | null => {
-  const rows = preds.filter((r) => r.p[model] !== undefined && r.actual !== 0.5)
-  if (!rows.length) return null
-  const eps = 1e-6
-  const sq = rows.map((r) => (r.p[model]! - r.actual) ** 2)
-  const brier = sq.reduce((a, b) => a + b, 0) / rows.length
-  const sd = Math.sqrt(sq.reduce((a, x) => a + (x - brier) ** 2, 0) / Math.max(1, rows.length - 1))
-  const logLoss = -rows.reduce((a, r) => a + (r.actual ? Math.log(Math.max(eps, r.p[model]!)) : Math.log(Math.max(eps, 1 - r.p[model]!))), 0) / rows.length
-  const accuracy = rows.filter((r) => r.p[model] === 0.5 ? false : (r.p[model]! > 0.5) === (r.actual === 1)).length / rows.length
-  const bins = [0, 1, 2, 3, 4].map((i) => {
-    const inBin = rows.filter((r) => Math.min(4, Math.floor(r.p[model]! * 5)) === i)
-    return {
-      p: inBin.length ? round3(inBin.reduce((a, r) => a + r.p[model]!, 0) / inBin.length) : (i + 0.5) / 5,
-      observed: inBin.length ? round3(inBin.reduce((a, r) => a + r.actual, 0) / inBin.length) : NaN,
-      n: inBin.length,
-    }
-  })
-  return { model, n: rows.length, brier: round3(brier), logLoss: round3(logLoss), accuracy: round3(accuracy), skill: round3(1 - brier / 0.25), se: round3(sd / Math.sqrt(rows.length)), bins }
-}
-
-export type BacktestSeason = {
-  season: string
-  teamWeeks: Record<number, TeamWeek[]>
-  weeks: number[]
-  /** Map roster ids onto the current season's (identity for the current season). */
-  map?: Record<number, number>
-  pastProjections?: Record<number, Record<string, number>>
-  /** Elo going in to the season. */
-  eloStart?: Record<number, number>
-}
-
-/**
- * Walk each season forward a week at a time. Every prediction for week w uses
- * only weeks before w, so no model sees the game it is graded on.
- *
- * The composite power ranking is graded on its margin (points per week over
- * an average team), turned into a probability with the same weekly σ as the
- * other point-based models.
- */
-export const backtest = (
-  seasons: BacktestSeason[],
-  ctx: { slots: Slot[]; players: PlayerMap; floor: WaiverFloor; sigma: number; powerMargin: (teamWeeks: Record<number, TeamWeek[]>, weeks: number[]) => Record<number, number> },
-) => {
-  const preds: BacktestPrediction[] = []
-  for (const s of seasons) {
-    const teamIds = [...new Set(s.weeks.flatMap((w) => (s.teamWeeks[w] ?? []).map((t) => t.rosterId)))]
-    const games = gamesFrom(s.teamWeeks, s.weeks)
-    const marginSd = ctx.sigma * Math.SQRT2
-    // Each team-week's lineup numbers, worked out once: every later week reads them again (O(weeks × teams), not
-    // O(weeks² × teams)). `proj` is its best projected lineup (also the lineup-aware Elo's), `managed` what the lineup
-    // it set scored with dead slots filled, `started` the projection of the starters it used.
-    const lineupByWeek: Record<number, Record<number, number>> = {}
-    const done: Record<number, { rosterId: number; proj: number; managed: number; started: number; points: number }[]> = {}
-    for (const w of s.weeks) {
-      const pw = s.pastProjections?.[w]
-      if (!pw) continue
-      const ev = makeLineupEval(ctx.slots, ctx.players, pw, ctx.floor)
-      const tws = s.teamWeeks[w] ?? []
-      const rows = tws.map((t) => ({ t, proj: ev.total(t.players) }))
-      lineupByWeek[w] = Object.fromEntries(rows.map((r) => [r.t.rosterId, r.proj]))
-      done[w] = rows
-        .filter((r) => r.proj > 0)
-        .map(({ t, proj }) => ({ rosterId: t.rosterId, proj, managed: managedPoints(t, ctx.slots, pw, ctx.floor), started: t.starters.reduce((a, id) => a + (pw[id] ?? 0), 0), points: t.points }))
-    }
-    const elo = runElo(games, teamIds, s.eloStart ?? {}, marginSd, lineupByWeek)
-    for (let wi = 1; wi < s.weeks.length; wi++) {
-      const week = s.weeks[wi]
-      const prior = s.weeks.slice(0, wi)
-      const pts: Record<number, number[]> = {}
-      const ap: Record<number, { w: number; g: number }> = {}
-      for (const w of prior) {
-        const tws = s.teamWeeks[w] ?? []
-        for (const t of tws) {
-          ;(pts[t.rosterId] ??= []).push(t.points)
-          const a = (ap[t.rosterId] ??= { w: 0, g: 0 })
-          for (const o of tws) if (o.rosterId !== t.rosterId) {
-            a.w += t.points > o.points ? 1 : t.points === o.points ? 0.5 : 0
-            a.g++
-          }
-        }
-      }
-      const mean = (xs: number[] | undefined) => (xs?.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null)
-      const power = ctx.powerMargin(s.teamWeeks, prior)
-      const proj = s.pastProjections?.[week]
-      // Lineup habit and form going into the week, both against each roster's own projection in earlier weeks.
-      const formSum: Record<number, { sum: number; n: number; actual: number; proj: number; gap: number; raw: number }> = {}
-      for (const w of prior) {
-        for (const d of done[w] ?? []) {
-          const f = (formSum[d.rosterId] ??= { sum: 0, n: 0, actual: 0, proj: 0, gap: 0, raw: 0 })
-          f.sum += d.managed - d.proj
-          f.n++
-          f.actual += d.managed
-          f.proj += d.proj
-          f.gap += d.started - d.proj
-          f.raw += d.points - d.proj
-        }
-      }
-      const formAll = Object.values(formSum)
-      const nAll = Math.max(1, formAll.reduce((a, f) => a + f.n, 0))
-      const leagueGap = formAll.reduce((a, f) => a + f.gap, 0) / nAll
-      const gapOf = (rid: number) => ((formSum[rid]?.gap ?? 0) + LINEUP_PRIOR_GAMES * leagueGap) / ((formSum[rid]?.n ?? 0) + LINEUP_PRIOR_GAMES)
-      const formBias = Object.entries(formSum).reduce((a, [rid, f]) => a + f.raw - f.n * gapOf(Number(rid)), 0) / nAll
-      const form = (rid: number) => {
-        const f = formSum[rid]
-        return f ? (f.raw - f.n * gapOf(rid) - f.n * formBias) / (f.n + FORM_PRIOR_GAMES) : 0
-      }
-      for (const g of games.filter((x) => x.week === week)) {
-        const p: Partial<Record<BacktestModel, number>> = { coin: 0.5 }
-        const ma = mean(pts[g.a])
-        const mb = mean(pts[g.b])
-        if (ma != null && mb != null) p.ppg = winProb(ma, mb, ctx.sigma)
-        const aa = ap[g.a]
-        const ab = ap[g.b]
-        if (aa && ab) {
-          // log5 on all-play rates shrunk with two virtual .500 games.
-          const x = (aa.w + 1) / (aa.g + 2)
-          const y = (ab.w + 1) / (ab.g + 2)
-          p.allplay = (x * (1 - y)) / (x * (1 - y) + y * (1 - x))
-        }
-        const ea = elo.before[week]?.[g.a]
-        const eb = elo.before[week]?.[g.b]
-        if (ea != null && eb != null) p.elo = eloWinProb(ea - eb + lineupEdge(lineupByWeek[week]?.[g.a], lineupByWeek[week]?.[g.b], ctx.sigma))
-        if (power[g.a] != null && power[g.b] != null) p.power = winProb(power[g.a], power[g.b], ctx.sigma)
-        if (proj) {
-          // The same lineup totals the Elo read, worked out once above.
-          const pa = lineupByWeek[week]?.[g.a]
-          const pb = lineupByWeek[week]?.[g.b]
-          if (pa != null && pb != null) {
-            if (pa > 0 && pb > 0) {
-              p.projection = winProb(pa, pb, ctx.sigma)
-              p.forecast = winProb(pa + gapOf(g.a), pb + gapOf(g.b), ctx.sigma)
-              p.form = winProb(pa + gapOf(g.a) + form(g.a), pb + gapOf(g.b) + form(g.b), ctx.sigma)
-            }
-          }
-        }
-        preds.push({ season: s.season, week, a: g.a, b: g.b, actual: g.pa > g.pb ? 1 : g.pa < g.pb ? 0 : 0.5, p })
-      }
-    }
-  }
-  const models: BacktestModel[] = ['coin', 'ppg', 'allplay', 'elo', 'power', 'projection', 'forecast', 'form']
-  const scores = models.map((m) => score(m, preds)).filter((x): x is BacktestScore => !!x)
-  // A fair comparison on the games every model could predict.
-  const common = preds.filter((r) => models.every((m) => m === 'coin' || r.p[m] !== undefined || !scores.some((s) => s.model === m)))
-  const commonScores = models.map((m) => score(m, common)).filter((x): x is BacktestScore => !!x)
-  return { preds, scores, commonScores, commonN: common.filter((r) => r.actual !== 0.5).length }
 }

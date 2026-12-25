@@ -19,7 +19,6 @@ import { lineKept, type RawLine } from './sleeperTrim'
 import { scoreProjectionLine } from './scoring'
 import type { PlayerMap, StatLine, WeekStats } from './types'
 import { round2 } from '@/shared/lib/num'
-import { readJson, writeStored } from '@/shared/lib/storage'
 
 export type LineRow = { id: string; game: string; stat: string; line: number; over: number; under: number }
 
@@ -275,66 +274,4 @@ export const blendWeek = (pts: Record<string, number>, market: MarketWeek, weigh
     out[id] = (1 - weight) * s + weight * market.byId[id].pts
   }
   return out
-}
-
-// ---------- Accuracy tracker ----------
-//
-// There is no free archive of past prop lines, so the only honest test is to
-// keep our own: each week the page is opened before kickoff, it files what the
-// market and Sleeper projected for every priced player; once the week is
-// scored, both are graded on what happened.
-
-const SNAP_PREFIX = 'ff:lines:v1:'
-
-export type Snapshot = Record<string, [sleeper: number, market: number]>
-
-export const saveSnapshot = (season: string, market: MarketWeek) => {
-  const key = `${SNAP_PREFIX}${season}:${market.week}`
-  const snap: Snapshot = {}
-  for (const id of Object.keys(market.byId)) snap[id] = [market.byId[id].sleeper, market.byId[id].pts]
-  // Keep the earliest full snapshot of the week; later loads only add players (lines come and go).
-  writeStored(key, JSON.stringify({ ...snap, ...readJson<Snapshot>(key, {}) }))
-}
-
-export const loadSnapshots = (season: string): Record<number, Snapshot> => {
-  const out: Record<number, Snapshot> = {}
-  try {
-    if (typeof window === 'undefined') return out
-    for (let i = 0; i < window.localStorage.length; i++) {
-      const k = window.localStorage.key(i)
-      if (!k?.startsWith(`${SNAP_PREFIX}${season}:`)) continue
-      out[Number(k.split(':').pop())] = readJson<Snapshot>(k, {})
-    }
-  } catch {
-    // ignore
-  }
-  return out
-}
-
-export type LinesGrade = { weeks: number[]; n: number; maeSleeper: number; maeMarket: number; maeBlend: number }
-
-/** Mean absolute error of each projection against what happened, over players who played. */
-export const gradeSnapshots = (snaps: Record<number, Snapshot>, weekPoints: Record<number, Record<string, number>>, weight = MARKET_WEIGHT): LinesGrade | null => {
-  let n = 0
-  let s = 0
-  let m = 0
-  let b = 0
-  const weeks: number[] = []
-  for (const w of Object.keys(snaps).map(Number)) {
-    const actual = weekPoints[w]
-    if (!actual) continue
-    let used = false
-    for (const [id, [sl, mk]] of Object.entries(snaps[w])) {
-      const a = actual[id]
-      // League matchups list rostered scratches at exactly 0; a real zero-point game is rare enough to drop with them.
-      if (a === undefined || a === 0) continue
-      n++
-      used = true
-      s += Math.abs(a - sl)
-      m += Math.abs(a - mk)
-      b += Math.abs(a - ((1 - weight) * sl + weight * mk))
-    }
-    if (used) weeks.push(w)
-  }
-  return n ? { weeks: weeks.sort((x, y) => x - y), n, maeSleeper: s / n, maeMarket: m / n, maeBlend: b / n } : null
 }

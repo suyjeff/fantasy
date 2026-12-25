@@ -28,7 +28,7 @@ export const readJson = <T>(key: string, fallback: T): T => {
 }
 
 /** Responses older versions cached here; the live week's memo (useLiveWeek, under the same prefix) stays. */
-export const STALE_LOCAL = /^ff:v\d+:(?!week-memo:)/
+export const STALE_LOCAL = /^ff:(lines:)?v\d+:(?!week-memo:)/
 
 /** Removes every key that matches (a whole cache version, say). */
 export const removeStored = (match: (key: string) => boolean) => {

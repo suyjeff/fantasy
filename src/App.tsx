@@ -297,8 +297,8 @@ const LeagueSync = () => {
   const sharedPrior: SharedPrior | null = useSame(useSharedPrior(leagueKey))
   // Everything but the composite ranking depends on the data and the value model;
   // weights only re-rank. Models and the trade search key on the core, so moving
-  // a weight slider never reruns the season simulation or the backtest.
-  // Your reads change the weeks ahead only: the history-based models (Elo, the backtest, league behaviour)
+  // a weight slider never reruns the season simulation.
+  // Your reads change the weeks ahead only: the history-based models (Elo, league behaviour)
   // are built once from the league as loaded and kept when a read changes.
   // The Model › Tuning sliders apply on release, and what they set is deferred: the page answers at once with the
   // forecast it has. The build itself (a fresh analysis, the history and the season simulation) runs off the main

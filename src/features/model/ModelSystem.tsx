@@ -2,11 +2,11 @@ import React, { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import PlayoffOddsLink from '@/shared/ui/PlayoffOddsLink'
 import { usePlayoffs } from '@/shared/hooks/usePlayoffs'
 import { PlayoffStat } from '@/shared/ui/playoffs/Status'
-import { ELO, EFFICIENCY_PRIOR_GAMES, FORM_PRIOR_GAMES, FORM_WEIGHT, LINEUP_PRIOR_GAMES, SIM, type BacktestModel, type BacktestScore } from '@/engine/forecast'
-import { gradeSnapshots, loadSnapshots, MARKET_WEIGHT, MEDIAN_TO_MEAN } from '@/data/lines'
+import { ELO, EFFICIENCY_PRIOR_GAMES, FORM_PRIOR_GAMES, FORM_WEIGHT, LINEUP_PRIOR_GAMES, SIM } from '@/engine/forecast'
+import { MARKET_WEIGHT, MEDIAN_TO_MEAN } from '@/data/lines'
 import { useFantasy } from '@/shared/store/fantasy'
 import { MONKE } from '@/shared/shell/brand'
-import { Badge, N, Num, OddsWord, Panel, Sentences, Stat, StatGrid, Table, cx, fmt, fmtSigned, simOdds, odds, pct, ChevronIcon } from '@/shared/ds'
+import { Badge, N, OddsWord, Panel, Sentences, Stat, StatGrid, Table, cx, fmt, fmtSigned, simOdds, odds, pct, ChevronIcon } from '@/shared/ds'
 import { ACCEPT, ODDS_SCALE, TIER_CAP } from '@/engine/behavior'
 import { lastName } from '@/shared/lib/names'
 
@@ -21,7 +21,6 @@ export const OverviewTab = ({ open }: { open: (s: string) => void }) => {
   const po = usePlayoffs()
   const f = models.forecast
   const me = analysis.myRosterId
-  const best = [...models.backtest.scores].filter((x) => x.model !== 'coin').sort((a, b) => a.brier - b.brier)[0]
   const top = useMemo(() => {
     const id = Object.keys(analysis.market).sort((a, b) => analysis.market[b] - analysis.market[a])[0]
     return id ? { name: data.players[id]?.name ?? id, v: analysis.market[id] } : null
@@ -110,16 +109,6 @@ export const OverviewTab = ({ open }: { open: (s: string) => void }) => {
 
       <Panel title="How far to trust it" pad={false}>
         <ul className="divide-y divide-ff-line text-12.5 leading-snug text-ff-text2">
-          {best && (
-            <li className="flex items-baseline justify-between gap-3 px-3 py-2">
-              <span>
-                Best game predictor: {MODEL_LABEL[best.model]}, Brier <N>{best.brier.toFixed(3)}</N> vs <N>0.250</N> for a coin flip
-              </span>
-              <button onClick={() => open('backtest')} className="ff-hit inline-flex shrink-0 items-center gap-1 font-mono text-10.5 text-ff-muted hover:text-ff-accent">
-                backtest <ChevronIcon dir="right" size={9} />
-              </button>
-            </li>
-          )}
           {f && (
             <li className="flex items-baseline justify-between gap-3 px-3 py-2">
               <span>
@@ -232,7 +221,6 @@ export const SystemTab = ({ onSub }: { onSub: (s: string) => void }) => {
   const { data, analysis, models } = useFantasy('data', 'analysis', 'models')
   const po = usePlayoffs()
   const f = models.forecast
-  const best = [...models.backtest.scores].filter((s) => s.model !== 'coin').sort((a, b) => a.brier - b.brier)[0]
   const removed = Object.values(data.context).reduce((a, c) => a + c.lost, 0)
   const nodes: MapNode[] = [
     { id: 'proj', col: 0, label: 'Sleeper projections', stat: `${data.rawHorizon.length} wks ahead · ${Object.keys(data.pastProjections).length} past`, note: 'Weekly, league-scored. Already price opponents and announced absences.' },
@@ -241,7 +229,6 @@ export const SystemTab = ({ onSub }: { onSub: (s: string) => void }) => {
       col: 0,
       label: 'Prop lines',
       stat: data.market ? `${data.market.players} priced · wk ${data.market.week}` : 'none open',
-      tab: 'backtest',
       note: `Sleeper's prop board, de-vigged and read as expected stats; blended ${Math.round(MARKET_WEIGHT * 100)}% into the coming week.`,
     },
     { id: 'results', col: 0, label: 'League results', stat: `${data.regularWeeks.length} wks${data.history ? ` + ${data.history.weeks.length} last season` : ''}`, note: 'Matchups and player points for every completed week.' },
@@ -266,7 +253,7 @@ export const SystemTab = ({ onSub }: { onSub: (s: string) => void }) => {
     po.set
       ? { id: 'odds', col: 4, label: 'Bracket odds', stat: analysis.myRosterId != null ? `you ${odds(po.title(analysis.myRosterId))} title` : '–', tab: 'forecast', note: 'Each game left played out from the bracket as it stands.' }
       : { id: 'odds', col: 4, label: 'Playoff odds', stat: f && analysis.myRosterId != null ? `you ${simOdds(f.sim[analysis.myRosterId], 'playoffs')}` : '–', tab: 'forecast', note: 'Playoffs, byes, finals, titles, seeds.' },
-    { id: 'backtest', col: 4, label: 'Backtest', stat: best ? `best: ${best.model} ${best.brier.toFixed(3)}` : '–', tab: 'backtest', note: 'Every model graded on games it had not seen.' },
+    { id: 'backtest', col: 4, label: 'Backtest', stat: '25,225 games', tab: 'forecast', note: 'Every model graded on games it had not seen.' },
   ]
 
   const wrap = useRef<HTMLDivElement>(null)
@@ -392,7 +379,6 @@ export const SystemTab = ({ onSub }: { onSub: (s: string) => void }) => {
             </li>
             <li>How often each player suits up, over two seasons</li>
             <li>Where an injured player&apos;s points go</li>
-            <li>How well each ranking predicts unseen games</li>
           </Sentences>
         </Panel>
         <Panel title="Assumed" pad={false}>
@@ -420,16 +406,9 @@ export const SystemTab = ({ onSub }: { onSub: (s: string) => void }) => {
               Form weighted <N>×{FORM_WEIGHT}</N>: it made next-week predictions worse
             </li>
             <li>Efficiency shrunk hard, for the same reason</li>
-            {(() => {
-              const results = models.backtest.scores.filter((s) => ['ppg', 'allplay', 'power', 'elo'].includes(s.model))
-              const worse = results.filter((s) => s.skill < 0).map((s) => MODEL_LABEL[s.model])
-              return <li>{worse.length ? `Here, ${worse.join(', ')} did worse than a coin flip` : 'Here, every results model beats a coin flip'}</li>
-            })()}
-            {best && (
-              <li>
-                Best: {MODEL_LABEL[best.model]}, Brier <N>{best.brier.toFixed(3)}</N> on <N>{best.n}</N> games
-              </li>
-            )}
+            <li>
+              On 25,225 games from 2025 the forecast picked <N>67%</N> of winners, Elo <N>64%</N>
+            </li>
           </Sentences>
         </Panel>
       </div>
@@ -484,147 +463,11 @@ export const ForecastTab = () => {
           <li>
             Each simulated season draws one level per team (<N>τ</N>) on top of weekly noise (<N>σ</N>), so a misjudged team stays misjudged all year.
           </li>
+          <li>
+            On 25,225 games from 2025 that no setting was fitted to, it picked <N>67%</N> of winners; Elo picked <N>64%</N>.
+          </li>
           <li>Elo judges each result against the two projected lineups and credits half of a lineup edge when read, as ELWAY adjusts NFL Elo for who plays. In fantasy the lineup is nearly everything, so the lineup model still leads.</li>
         </Sentences>
-      </Panel>
-    </div>
-  )
-}
-
-// ---------- Backtest ----------
-
-const MODEL_LABEL: Record<BacktestModel, string> = {
-  coin: 'Coin flip',
-  ppg: 'Points per game',
-  allplay: 'All-play (log5)',
-  elo: 'Elo',
-  power: 'Composite power',
-  projection: 'Projection',
-  forecast: 'Forecast',
-  form: 'Forecast + form',
-}
-
-const Reliability = ({ s }: { s: BacktestScore }) => {
-  const W = 96
-  const H = 40
-  return (
-    <svg width={W} height={H} className="block" role="img" aria-label={`${MODEL_LABEL[s.model]} reliability`}>
-      <rect x={0} y={0} width={W} height={H} className="fill-ff-sunken" />
-      <line x1={0} y1={H} x2={W} y2={0} className="stroke-ff-line2" strokeDasharray="2 2" />
-      {s.bins.map((b, i) =>
-        b.n && !Number.isNaN(b.observed) ? (
-          <rect key={i} x={b.p * W - 4} y={H - b.observed * H - 4} width={8} height={8} className="fill-ff-accent" opacity={Math.min(1, 0.35 + b.n / 20)}>
-            <title>{`predicted ${pct(b.p)} · observed ${pct(b.observed)} · n ${b.n}`}</title>
-          </rect>
-        ) : null,
-      )}
-    </svg>
-  )
-}
-
-/** Prop lines against Sleeper on finished weeks, from snapshots this browser filed before kickoff. */
-const LinesTracker = () => {
-  const { data } = useFantasy('data')
-  const snaps = useMemo(() => loadSnapshots(data.league.season), [data.league.season])
-  const grade = useMemo(() => (data.valueSeason === data.league.season ? gradeSnapshots(snaps, data.weekPoints) : null), [snaps, data])
-  const filed = Object.keys(snaps).map(Number).sort((a, b) => a - b)
-  const rows = grade
-    ? [
-        { k: 'Sleeper', v: grade.maeSleeper },
-        { k: 'Prop lines', v: grade.maeMarket },
-        { k: `Blend ${Math.round(MARKET_WEIGHT * 100)}/${Math.round((1 - MARKET_WEIGHT) * 100)} (used)`, v: grade.maeBlend },
-      ].sort((a, b) => a.v - b.v)
-    : []
-  const worst = rows.length ? Math.max(...rows.map((r) => r.v)) : 1
-  return (
-    <Panel title="Weekly player points · prop lines vs Sleeper" actions={<span>mean absolute error, lower is better</span>}>
-      {grade ? (
-        <div className="space-y-1.5">
-          {rows.map((r) => (
-            <div key={r.k} className="grid grid-cols-[150px_minmax(0,1fr)_56px] items-center gap-3 text-12.5">
-              <span className="text-ff-text2">{r.k}</span>
-              <span className="h-1.5 bg-ff-sunken">
-                <span className="block h-full bg-ff-s1" style={{ width: `${(r.v / worst) * 100}%` }} />
-              </span>
-              <span className="num text-end text-ff-text">{r.v.toFixed(2)}</span>
-            </div>
-          ))}
-          <p className="pt-1 font-mono text-10.5 text-ff-muted">
-            {grade.n} player-weeks · wk {grade.weeks.join(', ')} · filed in this browser before kickoff
-          </p>
-        </div>
-      ) : (
-        <p className="text-12.5 leading-relaxed text-ff-text2">
-          There&apos;s no free archive of old prop lines, so this browser keeps one: each load before kickoff files the lines and Sleeper&apos;s numbers, graded once the week is scored.{' '}
-          {filed.length ? (
-            <span className="font-mono text-11 text-ff-muted">Filed so far: wk {filed.join(', ')}. First grade after those games finish.</span>
-          ) : (
-            <span className="font-mono text-11 text-ff-muted">Nothing filed yet.</span>
-          )}
-        </p>
-      )}
-    </Panel>
-  )
-}
-
-export const BacktestTab = () => {
-  const { models, data } = useFantasy('models', 'data')
-  const bt = models.backtest
-  const rows = [...bt.scores].sort((a, b) => a.brier - b.brier)
-  const maxSkill = Math.max(0.05, ...rows.map((r) => Math.abs(r.skill)))
-  const seasons = [data.league.season, ...(data.history ? [data.history.season] : [])]
-  return (
-    <div className="ff-stack">
-      <LinesTracker />
-      <Panel title="Next-week win probability, graded out of sample" pad={false} actions={<span>{seasons.join(' + ')}</span>}>
-        <Table
-          rows={rows}
-          rowKey={(r) => r.model}
-          defaultSort="brier"
-          defaultDesc={false}
-          columns={[
-            { key: 'm', label: 'Model', sticky: true, render: (r) => <span className={cx(r.model === 'forecast' ? 'font-medium text-ff-text' : 'text-ff-text2')}>{MODEL_LABEL[r.model]}</span> },
-            { key: 'n', label: 'Games', align: 'right', sort: (r) => r.n, render: (r) => r.n },
-            { key: 'brier', label: 'Brier', align: 'right', title: 'Mean squared error of the probability. Lower is better; a coin flip scores 0.250.', sort: (r) => r.brier, render: (r) => <span className="text-ff-text">{r.brier.toFixed(3)}</span> },
-            { key: 'se', label: '±se', align: 'right', hideBelow: 'sm', render: (r) => <span className="text-ff-muted">{r.se.toFixed(3)}</span> },
-            {
-              key: 'skill',
-              label: 'Skill vs coin',
-              align: 'right',
-              sort: (r) => r.skill,
-              render: (r) => (
-                <span className="inline-flex items-center justify-end gap-2">
-                  <span className="relative inline-block h-1.5 w-24 bg-ff-sunken">
-                    <span className="absolute inset-y-0 left-1/2 w-px bg-ff-line2" />
-                    <span className={cx('absolute inset-y-0', r.skill >= 0 ? 'bg-ff-pos' : 'bg-ff-neg')} style={{ left: r.skill >= 0 ? '50%' : `${50 - (Math.abs(r.skill) / maxSkill) * 50}%`, width: `${(Math.abs(r.skill) / maxSkill) * 50}%` }} />
-                  </span>
-                  <Num value={r.skill * 100} signed digits={0} suffix="%" />
-                </span>
-              ),
-            },
-            { key: 'acc', label: 'Picks right', align: 'right', sort: (r) => r.accuracy, render: (r) => (r.model === 'coin' ? <span className="text-ff-muted">–</span> : pct(r.accuracy)) },
-            { key: 'll', label: 'Log loss', align: 'right', hideBelow: 'md', sort: (r) => r.logLoss, render: (r) => r.logLoss.toFixed(3) },
-            { key: 'rel', label: 'Reliability', hideBelow: 'lg', render: (r) => (r.model === 'coin' ? null : <Reliability s={r} />) },
-          ]}
-        />
-        <div className="grid grid-cols-1 gap-4 border-t border-ff-line px-3 py-2.5 text-12 leading-relaxed text-ff-text2 lg:grid-cols-2">
-          <p>
-            Week <i>w</i> is predicted from weeks before <i>w</i> only. Projection models cover this season; results models also run on last. On the <N>{bt.commonN}</N> games
-            all of them predicted:{' '}
-            {[...bt.commonScores]
-              .sort((a, b) => a.brier - b.brier)
-              .map((s, i) => (
-                <React.Fragment key={s.model}>
-                  {i > 0 && ' · '}
-                  {MODEL_LABEL[s.model]} <N>{s.brier.toFixed(3)}</N>
-                </React.Fragment>
-              ))}
-            .
-          </p>
-          <p>
-            Check <N>±se</N> first: with a few dozen games, gaps under <N>0.03</N> are noise. On the reliability plots, dots on the dashed line are well calibrated.
-          </p>
-        </div>
       </Panel>
     </div>
   )

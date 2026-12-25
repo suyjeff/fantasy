@@ -4,10 +4,9 @@ import { gunzipSync } from 'node:zlib'
 import { describe, expect, it } from 'vitest'
 import { applyAdjustments } from '../adjust'
 import { analyze } from '../analysis'
-import { backtest, type BacktestSeason } from '../forecast'
 import { isPatch, mergeLeague, modelKey, patchLeague } from '@/data/leagueMerge'
 import { buildHistory, buildModels } from '../models'
-import { buildTeamSeasons, computePower, DEFAULT_POWER_WEIGHTS, type TeamWeek } from '../power'
+import { DEFAULT_POWER_WEIGHTS } from '../power'
 import { scoreProjectionLine, scoreStatLine, statLinePlayed } from '@/data/scoring'
 import { searchTrades, searchTradesAsync, tradeBase } from '../search'
 import { trimProjectionLines, trimWeekStats } from '@/data/sleeper'
@@ -16,10 +15,9 @@ import type { WeekStats } from '@/data/types'
 import type { LeagueData } from '@/data/useLeagueData'
 import { DEFAULT_MODEL } from '../war'
 import { fixtureData } from '@/__tests__/assistantFixture'
-import { backtestPredsReference } from '@/__tests__/backtestReference'
 
 // The data and compute work done to load faster gives the same numbers: trimmed stat and projection payloads score
-// the same, the backtest predicts the same, the trade search run in steps finds the same deals, and a patched league
+// the same, the trade search run in steps finds the same deals, and a patched league
 // (src/data/leagueMerge) reuses every model built for the league it patches, while a real change builds them again.
 
 const sample = JSON.parse(gunzipSync(readFileSync(join(__dirname, '..', '..', '__tests__', 'fixtures', 'sleeper-lines-sample.json.gz'))).toString()) as {
@@ -84,47 +82,6 @@ describe('trimmed projection lines', () => {
 
   it('drops the rows with nothing projected', () => {
     expect(Object.keys(trimmed).length).toBeLessThan(Object.keys(raw).length)
-  })
-})
-
-describe('the backtest', () => {
-  const data = fixtureData()
-  const a = analyze(data, DEFAULT_MODEL, DEFAULT_POWER_WEIGHTS)
-  const ctx = {
-    slots: a.slots,
-    players: data.players,
-    floor: a.horizonReplacement,
-    sigma: a.sigma,
-    powerMargin: (tw: Record<number, TeamWeek[]>, ws: number[]) => {
-      const ids = [...new Set(ws.flatMap((w) => (tw[w] ?? []).map((t) => t.rosterId)))]
-      const out: Record<number, number> = {}
-      for (const p of computePower(buildTeamSeasons(ids, tw, ws, {}), {}, DEFAULT_POWER_WEIGHTS, a.sigma)) out[p.rosterId] = p.margin
-      return out
-    },
-  }
-
-  it("predicts every game exactly as when each week re-solved every earlier week's lineups", () => {
-    const seasons: BacktestSeason[] = [{ season: data.league.season, teamWeeks: a.teamWeeks, weeks: data.regularWeeks, pastProjections: data.pastProjections, eloStart: { 1: 1550, 2: 1450 } }]
-    expect(backtest(seasons, ctx).preds).toEqual(backtestPredsReference(seasons, ctx))
-  })
-
-  it('does so over a long season and a second one without projections for some weeks', () => {
-    const tw: Record<number, TeamWeek[]> = {}
-    const pp: Record<number, Record<string, number>> = {}
-    const weeks: number[] = []
-    for (let i = 0; i < 17; i++) {
-      const w = data.regularWeeks[i % data.regularWeeks.length]
-      tw[i + 1] = a.teamWeeks[w]
-      if (i % 5 !== 3) pp[i + 1] = data.pastProjections[w]
-      weeks.push(i + 1)
-    }
-    const seasons: BacktestSeason[] = [
-      { season: '2026', teamWeeks: tw, weeks, pastProjections: pp },
-      { season: '2025', teamWeeks: tw, weeks: weeks.slice(0, 14) },
-    ]
-    const out = backtest(seasons, ctx)
-    expect(out.preds).toEqual(backtestPredsReference(seasons, ctx))
-    expect(out.preds.some((p) => p.p.form !== undefined)).toBe(true)
   })
 })
 

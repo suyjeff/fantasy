@@ -66,7 +66,7 @@ import {
   type Usage,
 } from '@/engine/context'
 import { matchConsensus, reduceConsensusCsv, type Consensus } from '@/engine/consensus'
-import { blendWeek, marketWeek, reduceLines, saveSnapshot, type LineRow, type MarketWeek } from './lines'
+import { blendWeek, marketWeek, reduceLines, type LineRow, type MarketWeek } from './lines'
 import type { Horizon } from '@/engine/trades'
 import { playoffRoundWeeks } from '@/engine/forecast'
 import type { WeekPoints } from '@/engine/war'
@@ -159,11 +159,11 @@ export type LeagueData = {
   transactions: SleeperTransaction[]
   /**
    * Last season of the same league, when Sleeper links one: results seed the
-   * rating model's prior and lengthen its backtest; trades lengthen the
+   * rating model's prior; trades lengthen the
    * behaviour record. Roster ids are remapped onto this season's by owner.
    */
   history: LeagueHistory | null
-  /** Sleeper's own projection for each completed week, for the backtest. */
+  /** Sleeper's own projection for each completed week. */
   pastProjections: Record<number, Record<string, number>>
   /** FantasyPros consensus, when the mirror could be read. */
   consensus: Consensus | null
@@ -682,8 +682,7 @@ export const loadLeagueData = async (
       const statLines = await (req.statLines && lineWeek === horizonWeeks[0] ? req.statLines : one(getWeekStatLines(league.season, lineWeek, scope)))
       if (statLines) {
         market = marketWeek({ rows, gameWeek, week: lineWeek, projections: statLines, scoring: league.scoring_settings, players })
-        if (market.players) saveSnapshot(league.season, market)
-        else market = null
+        if (!market.players) market = null
       }
     }
     const seasons: SeasonGames[] = []

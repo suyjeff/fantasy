@@ -1,15 +1,15 @@
-// Everything built on top of the core analysis: ratings and simulation, the
-// calibration backtest, league behaviour, and consensus-perceived value. Kept
+// Everything built on top of the core analysis: ratings and simulation,
+// league behaviour, and consensus-perceived value. Kept
 // apart from `analyze` so the expensive simulation does not rerun when only a
 // display preference changes.
 
 import type { Analysis } from './analysis'
 import { leagueBehavior, type LeagueBehavior } from './behavior'
 import { roomPrices } from './consensus'
-import { backtest, buildForecast, divisionsOf, ELO, gamesFrom, lineupEdge, pastByWeek, preseasonElo, runElo, SIM, teamRatings, type EloRun, type Forecast, type ForecastInput } from './forecast'
+import { buildForecast, divisionsOf, ELO, gamesFrom, lineupEdge, pastByWeek, preseasonElo, runElo, SIM, teamRatings, type EloRun, type Forecast, type ForecastInput } from './forecast'
 import { faabState, type Faab } from './faab'
 import { teamMoods, type Momentum } from './momentum'
-import { buildTeamSeasons, buildTeamWeeks, computePower, DEFAULT_POWER_WEIGHTS, hasMedianGame, type TeamWeek } from './power'
+import { buildTeamWeeks, hasMedianGame } from './power'
 import type { LeagueData } from '@/data/useLeagueData'
 import { isPatch, modelKey } from '@/data/leagueMerge'
 import { mean } from '@/shared/lib/num'
@@ -27,7 +27,6 @@ export type Models = {
   eloPrior: Record<number, number>
   /** Last season's games, for showing where the prior came from. */
   lastSeasonGames: number
-  backtest: ReturnType<typeof backtest>
   behavior: LeagueBehavior
   /** Consensus rank priced on the model's value curve, pts/wk. */
   perceived: Record<string, number> | null
@@ -56,18 +55,8 @@ export const remainingSchedule = (data: LeagueData) =>
     return out
   })
 
-const powerMargin = (sigma: number) => (teamWeeks: Record<number, TeamWeek[]>, weeks: number[]) => {
-  if (!weeks.length) return {}
-  const ids = [...new Set(weeks.flatMap((w) => (teamWeeks[w] ?? []).map((t) => t.rosterId)))]
-  // Results-only composite: roster strength needs the value model at that date, so it sits out.
-  const seasons = buildTeamSeasons(ids, teamWeeks, weeks, {})
-  const out: Record<number, number> = {}
-  for (const p of computePower(seasons, {}, DEFAULT_POWER_WEIGHTS, sigma)) out[p.rosterId] = p.margin
-  return out
-}
-
 /** The parts built on results and history alone: they do not move when a projection does. */
-export type HistoryModels = Pick<Models, 'elo' | 'eloPrior' | 'lastSeasonGames' | 'backtest' | 'behavior'> & {
+export type HistoryModels = Pick<Models, 'elo' | 'eloPrior' | 'lastSeasonGames' | 'behavior'> & {
   /** Each team's projected optimal lineup in each completed week (see pastByWeek). */
   past: Record<number, Record<number, number>>
 }
@@ -99,7 +88,7 @@ const forecastInputFor = (data: LeagueData, analysis: Analysis, elo: Record<numb
 }
 
 /**
- * Elo, the calibration backtest and league behaviour. None of them reads the
+ * Elo and league behaviour. Neither reads the
  * weeks ahead, so the page builds them from the league as loaded and keeps
  * them when you nudge a player's projection.
  */
@@ -128,10 +117,9 @@ const buildHistoryNow = (data: LeagueData, analysis: Analysis): HistoryModels =>
 
   // Elo: last season's close, regressed, as the prior.
   let eloPrior: Record<number, number> = {}
-  let prevTeamWeeks: Record<number, TeamWeek[]> | null = null
   let lastSeasonGames = 0
   if (data.history?.weeks.length) {
-    prevTeamWeeks = buildTeamWeeks(data.history.matchupsByWeek, data.history.weeks, analysis.slots, data.players)
+    const prevTeamWeeks = buildTeamWeeks(data.history.matchupsByWeek, data.history.weeks, analysis.slots, data.players)
     const prevGames = gamesFrom(prevTeamWeeks, data.history.weeks, data.history.rosterMap)
     lastSeasonGames = prevGames.length
     eloPrior = preseasonElo(runElo(prevGames, ids, {}, marginSd).final)
@@ -140,17 +128,6 @@ const buildHistoryNow = (data: LeagueData, analysis: Analysis): HistoryModels =>
   const pastInput0 = { ...forecastInputFor(data, analysis, eloPrior), horizon: [] }
   const past = pastByWeek(pastInput0)
   const elo = runElo(gamesFrom(analysis.teamWeeks, data.regularWeeks), ids, eloPrior, marginSd, past)
-  // Weekly noise around expectations, measured on completed weeks only; the backtest grades on it.
-  const pastInput = { ...forecastInputFor(data, analysis, elo.final), horizon: [] }
-  const sigma = teamRatings(pastInput, past).noise.sigma
-
-  const bt = backtest(
-    [
-      { season: data.league.season, teamWeeks: analysis.teamWeeks, weeks: data.regularWeeks, pastProjections: data.pastProjections, eloStart: eloPrior },
-      ...(prevTeamWeeks && data.history ? [{ season: data.history.season, teamWeeks: prevTeamWeeks, weeks: data.history.weeks }] : []),
-    ],
-    { slots: analysis.slots, players: data.players, floor: analysis.horizonReplacement, sigma, powerMargin: powerMargin(analysis.sigma) },
-  )
 
   const behavior = leagueBehavior({
     rosterIds: ids,
@@ -161,7 +138,7 @@ const buildHistoryNow = (data: LeagueData, analysis: Analysis): HistoryModels =>
     market: analysis.tradeMarket,
     matchupsByWeek: data.matchupsByWeek,
   })
-  return { elo, eloPrior, lastSeasonGames, backtest: bt, behavior, past }
+  return { elo, eloPrior, lastSeasonGames, behavior, past }
 }
 
 /** The forward-looking parts: ratings, the season simulation, past expectations and consensus prices. */
