@@ -149,6 +149,14 @@ export const useAsgmContext = (ctx: AsgmContext | null | undefined) => {
 }
 
 const DOCK_KEY = 'ff:asgm:dock'
+const readDock = () => {
+  try {
+    return window.localStorage.getItem(DOCK_KEY) === '1'
+  } catch {
+    // Storage blocked: floating it is.
+    return false
+  }
+}
 const NO_SUGGESTIONS: string[] = []
 
 /** The engine's chunk: asked for once and kept. A failed fetch is forgotten, so the next question tries again. */
@@ -177,7 +185,7 @@ export const AsgmProvider = ({
   const ready = !!league
 
   const [open, setOpen] = useState(false)
-  const [docked, setDockedState] = useState(false)
+  const [docked, setDockedState] = useState(readDock)
   const [pane, setPane] = useState<AsgmPane>('chat')
   const settings = pane === 'settings'
   const setSettings = useCallback((on: boolean) => setPane(on ? 'settings' : 'chat'), [])
@@ -189,20 +197,10 @@ export const AsgmProvider = ({
   openRef.current = open || onPage
 
   // ---- Where questions go ----
-  const [mock, setMock] = useState(false)
-  const [use, setUseState] = useState<AsgmUse>('house')
-  const [storedKey, setKeyState] = useState<StoredKey | null>(null)
+  const [mock] = useState(isMock)
+  const [use, setUseState] = useState(loadUse)
+  const [storedKey, setKeyState] = useState(keys.load)
   const [house, setHouse] = useState<AsgmHouseStatus | null | undefined>(undefined)
-  useEffect(() => {
-    setMock(isMock())
-    setUseState(loadUse())
-    setKeyState(keys.load())
-    try {
-      setDockedState(window.localStorage.getItem(DOCK_KEY) === '1')
-    } catch {
-      // Storage blocked: floating it is.
-    }
-  }, [])
   const provider: Provider = mock ? 'mock' : use === 'key' && storedKey ? storedKey.provider : 'house'
   const setUse = useCallback((u: AsgmUse) => {
     setUseState(u)
