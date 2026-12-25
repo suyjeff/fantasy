@@ -33,12 +33,14 @@ import {
   useMedia,
   usePhone,
   HapticSwitch,
+  CHECK,
   CLOSE,
   Glyph,
   MINIMIZE,
   IconButton,
   recordText,
 } from '@/shared/ds'
+import type { PlayerMap } from '@/data/types'
 import PlayerName from '@/shared/ui/PlayerName'
 import TeamName from '@/shared/ui/TeamName'
 import { MAX_DEAL_TEAMS } from '../../../workers/grades/src/tradeLink'
@@ -67,7 +69,11 @@ const TEXT: Record<Tone, string> = { pos: 'text-ff-pos', neg: 'text-ff-neg', war
 /** Low-key washes for a status: a gain, a loss, or neither, at low alpha so the text on them stays plain. */
 const WASH: Record<Tone, string> = { pos: 'border-ff-pos/30 bg-ff-pos/[0.07]', neg: 'border-ff-neg/30 bg-ff-neg/[0.07]', warn: 'border-ff-warn/30 bg-ff-warn/8', mid: 'border-ff-mid/30 bg-ff-mid/[0.07]', neutral: 'border-ff-line2 bg-ff-sunken' }
 
-const CHECK = 'M3.5 7.2l2.4 2.4 4.6-5'
+/** Where a key moves along `n` tabs from `at` (the arrows wrap), or -1 for a key that does not. */
+const stepIndex = (key: string, at: number, n: number) => (key === 'ArrowRight' ? (at + 1) % n : key === 'ArrowLeft' ? (at - 1 + n) % n : key === 'Home' ? 0 : key === 'End' ? n - 1 : -1)
+
+/** A team's players, the most points a week first. */
+const byPoints = (ids: string[] = [], players: PlayerMap, perWeek: Record<string, number>) => ids.filter((id) => players[id]).sort((a, b) => (perWeek[b] ?? 0) - (perWeek[a] ?? 0))
 
 /** A small square × for taking something out: the small control step, as the pickers on its row (40px on a phone). */
 const RemoveButton = ({ label, onClick }: { label: string; onClick: () => void }) => (
@@ -400,9 +406,7 @@ const Rosters = ({ deal, update, view, onView }: { deal: Deal; update: DealUpdat
   // The tabs' keys (arrows wrap, Home and End jump). Handled keys never fall through to scrolling, which on a phone
   // would carry the sheet with them.
   const onTabKey = (e: React.KeyboardEvent) => {
-    const n = deal.teams.length
-    const at = deal.teams.indexOf(shown)
-    const i = e.key === 'ArrowRight' ? (at + 1) % n : e.key === 'ArrowLeft' ? (at - 1 + n) % n : e.key === 'Home' ? 0 : e.key === 'End' ? n - 1 : -1
+    const i = stepIndex(e.key, deal.teams.indexOf(shown), deal.teams.length)
     if (i < 0) return
     e.preventDefault()
     const t = deal.teams[i]
@@ -423,8 +427,12 @@ const Rosters = ({ deal, update, view, onView }: { deal: Deal; update: DealUpdat
   }, [teamsKey, rosters]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const name = (t: number) => (t === me ? 'you' : (analysis.teamById[t]?.name ?? ''))
-  const sorted = (rosters[shown] ?? []).filter((id) => data.players[id]).sort((a, b) => (perWeek[b] ?? 0) - (perWeek[a] ?? 0))
   const moving = new Map(deal.moves.map((m) => [m.player, m.to]))
+  const rows = (team: number) =>
+    byPoints(rosters[team], data.players, perWeek).map((id) => {
+      const to = moving.get(id)
+      return <RosterRow key={id} id={id} movingTo={to == null ? null : name(to)} onToggle={toggle} />
+    })
   // Three or four tabs leave a phone too little room to name them all, so there the chosen tab takes the room and
   // names its team in full; the others shrink to a face and a count.
   const crowd = deal.teams.length > 2
@@ -493,22 +501,13 @@ const Rosters = ({ deal, update, view, onView }: { deal: Deal; update: DealUpdat
           <div ref={strip} className="flex snap-x snap-mandatory items-start overflow-x-auto overflow-y-hidden overscroll-x-contain scrollbar-none [&::-webkit-scrollbar]:hidden">
             {deal.teams.map((t) => (
               <ul key={t} inert={t !== shown} aria-hidden={t !== shown || undefined} className="w-full shrink-0 snap-start snap-always rule-y rule-ff-line">
-                {(rosters[t] ?? [])
-                  .filter((id) => data.players[id])
-                  .sort((a, b) => (perWeek[b] ?? 0) - (perWeek[a] ?? 0))
-                  .map((id) => {
-                    const to = moving.get(id)
-                    return <RosterRow key={id} id={id} movingTo={to == null ? null : name(to)} onToggle={toggle} />
-                  })}
+                {rows(t)}
               </ul>
             ))}
           </div>
         ) : (
           <ul key={shown} className={cx('rule-y rule-ff-line', dir > 0 ? 'tb-slide-next' : dir < 0 && 'tb-slide-prev')}>
-            {sorted.map((id) => {
-              const to = moving.get(id)
-              return <RosterRow key={id} id={id} movingTo={to == null ? null : name(to)} onToggle={toggle} />
-            })}
+            {rows(shown)}
           </ul>
         )}
       </div>
@@ -517,6 +516,26 @@ const Rosters = ({ deal, update, view, onView }: { deal: Deal; update: DealUpdat
 }
 
 // ---- Review ----
+
+/** Who a side drops to make room, and what is wrong with its half of the deal; nothing when neither. */
+const Drops = ({ side, says, className }: { side: DealSide; says: string; className: string }) => {
+  const { data } = useFantasy('data')
+  if (!side.cuts.length && !side.problems.length) return null
+  return (
+    <div className={cx('space-y-0.5 text-11.5', className)}>
+      {side.cuts.length > 0 && (
+        <p>
+          {says} {side.cuts.map((id) => data.players[id]?.name ?? id).join(', ')} to make room.
+        </p>
+      )}
+      {side.problems.map((p) => (
+        <p key={p} className="text-ff-neg">
+          {p}
+        </p>
+      ))}
+    </div>
+  )
+}
 
 /** The verdict for you, first and largest: what your lineup gains a week, how often, at what value, and the odds. */
 const Hero = ({ side, odds, stale, many, deal, onAsk }: { side: DealSide; odds: number | null; stale: boolean; /** Two or more other teams, so "yes" is all of them. */ many: boolean; deal: Deal; onAsk?: () => void }) => {
@@ -588,16 +607,7 @@ const Hero = ({ side, odds, stale, many, deal, onAsk }: { side: DealSide; odds: 
           </div>
         )
       })()}
-      {(side.cuts.length > 0 || side.problems.length > 0) && (
-        <div className="mt-2 space-y-0.5 text-11.5">
-          {side.cuts.length > 0 && <p className="text-ff-text2">You’d drop {side.cuts.map((id) => data.players[id]?.name ?? id).join(', ')} to make room.</p>}
-          {side.problems.map((p) => (
-            <p key={p} className="text-ff-neg">
-              {p}
-            </p>
-          ))}
-        </div>
-      )}
+      <Drops side={side} says="You’d drop" className="mt-2 text-ff-text2" />
     </section>
   )
 }
@@ -609,7 +619,7 @@ const InlinePicker = ({ team, deal, update, onDone }: { team: number; deal: Deal
   const rosters = useMemo(() => rostersOf(analysis), [analysis])
   const perWeek = analysis.horizon.perWeek
   const moving = new Set(deal.moves.map((m) => m.player))
-  const left = (rosters[team] ?? []).filter((id) => data.players[id] && !moving.has(id)).sort((a, b) => (perWeek[b] ?? 0) - (perWeek[a] ?? 0))
+  const left = byPoints(rosters[team], data.players, perWeek).filter((id) => !moving.has(id))
   return (
     <div className="ff-fade-in mt-1.5 border border-ff-line2 bg-ff-bg">
       <div className="flex h-10 items-center justify-between gap-2 border-b border-ff-line ps-3 md:h-9">
@@ -866,16 +876,7 @@ const SideCard = ({
         </Flow>
       </div>
 
-      {!mine && (side.cuts.length > 0 || side.problems.length > 0) && (
-        <div className="space-y-0.5 border-t border-ff-line px-3 py-2 text-11.5">
-          {side.cuts.length > 0 && <p className="text-ff-muted">Drops {side.cuts.map((id) => players[id]?.name ?? id).join(', ')} to make room.</p>}
-          {side.problems.map((p) => (
-            <p key={p} className="text-ff-neg">
-              {p}
-            </p>
-          ))}
-        </div>
-      )}
+      {!mine && <Drops side={side} says="Drops" className="border-t border-ff-line px-3 py-2 text-ff-muted" />}
     </section>
   )
 }
@@ -941,8 +942,7 @@ const STEPS = ['pick', 'review'] as const
 const StepTabs = ({ step, setStep, count, ids }: { step: DockStep; setStep: (s: DockStep) => void; count: number; ids: string }) => {
   const list = useRef<HTMLDivElement>(null)
   const onKey = (e: React.KeyboardEvent) => {
-    const at = STEPS.indexOf(step)
-    const i = e.key === 'ArrowRight' || e.key === 'ArrowLeft' ? 1 - at : e.key === 'Home' ? 0 : e.key === 'End' ? 1 : -1
+    const i = stepIndex(e.key, STEPS.indexOf(step), STEPS.length)
     if (i < 0) return
     e.preventDefault()
     setStep(STEPS[i])
@@ -1069,12 +1069,10 @@ export const BuilderHeader = ({
   // The switcher is one tab stop: arrows move along it (and switch), as the step and roster tabs do.
   const onKey = (e: React.KeyboardEvent) => {
     if (!tabs) return
-    const at = tabs.findIndex((t) => t.current)
-    const n = tabs.length
-    const i = e.key === 'ArrowRight' ? (at + 1) % n : e.key === 'ArrowLeft' ? (at - 1 + n) % n : e.key === 'Home' ? 0 : e.key === 'End' ? n - 1 : -1
+    const i = stepIndex(e.key, tabs.findIndex((t) => t.current), tabs.length)
     if (i < 0) return
     e.preventDefault()
-    if (i !== at) go(tabs[i].id)
+    if (!tabs[i].current) go(tabs[i].id)
   }
   return (
     <header className="flex h-14 shrink-0 items-center gap-2 border-b border-ff-line ps-3 pe-1.5 md:gap-2.5 md:ps-4 md:pe-2">

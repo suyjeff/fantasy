@@ -1,12 +1,10 @@
 import { useState } from 'react'
 import { dealActive, type Deal } from '@/engine/deal'
-import { Glyph, cx } from '@/shared/ds'
+import { Glyph, SHARE, cx } from '@/shared/ds'
 import { dynamic, fallback, retryOnce } from '@/shared/shell/lazyLoad'
 
 // The Share button every trade carries. The sheet it opens (src/features/share/TradeShare, with the card renderer) is its own
 // chunk, fetched in idle time once the league is up (preloadTradeShare) or when a pointer comes near the button.
-
-const SHARE = 'M7 9V1.5M4 4.25 7 1.25l3 3M2.5 7v5.5h9V7'
 
 const loadSheet = retryOnce(() => import('./TradeShare'))
 export const preloadTradeShare = () => loadSheet().catch(() => {})

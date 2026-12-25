@@ -4,7 +4,7 @@ import { MAX_COMPARE, type CompareItem, type CompareSet } from './lib/compare'
 import { dealActive, type Deal } from '@/engine/deal'
 import { writeStored, readStored } from '@/shared/lib/storage'
 import { useFantasy } from '@/shared/store/fantasy'
-import { AddIcon, CTL_H, CTL_SQ, cx, type ControlSize, HapticSwitch } from '@/shared/ds'
+import { AddIcon, CHECK, CTL_H, CTL_SQ, cx, type ControlSize, HapticSwitch } from '@/shared/ds'
 import { feedback } from '@/shared/lib/feedback'
 
 // The comparison set (src/features/trades/lib/compare), for the whole app: the Trades page's Compare tab shows it; the builder, the
@@ -128,7 +128,6 @@ export const CompareProvider = ({ children }: { children: ReactNode }) => {
 
 const NONE: CompareSet = []
 
-const CHECK = 'M3.5 7.2l2.4 2.4 4.6-5'
 const CROSS_IN = 'M5 5l4 4M9 5l-4 4'
 /** The add mark's box (`AddIcon`, 12px), holding a tick or a cross; filled, it marks the deal as in the comparison. */
 const Boxed = ({ d, fill, className }: { d: string; fill?: string; className?: string }) => (

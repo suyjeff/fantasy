@@ -271,3 +271,5 @@ export const Glyph = ({ d, size = 14 }: { d: string; size?: number }) => (
   </svg>
 )
 export const MINIMIZE = 'M3 10.5h8'
+export const CHECK = 'M3.5 7.2l2.4 2.4 4.6-5'
+export const SHARE = 'M7 9V1.5M4 4.25 7 1.25l3 3M2.5 7v5.5h9V7'

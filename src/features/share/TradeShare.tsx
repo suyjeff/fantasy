@@ -25,7 +25,7 @@ import {
 } from '@/engine/tradeShare'
 import { useFantasy } from '@/shared/store/fantasy'
 import { copyText, save } from './RevealShare'
-import { useModal, CLOSE, Glyph, Avatar, Button, Segmented, cx, usePhone, HapticSwitch, IconButton } from '@/shared/ds'
+import { useModal, CHECK, CLOSE, Glyph, Avatar, Button, Segmented, cx, usePhone, HapticSwitch, IconButton } from '@/shared/ds'
 import { DARK, LIGHT, postCard, toBlob, type Palette } from './shareCards'
 import { usePalette } from './shareKit'
 import SwipeSheet, { type SwipeSheetHandle } from '@/shared/ds/SwipeSheet'
@@ -40,8 +40,6 @@ import { feedback } from '@/shared/lib/feedback'
 // on it, the details, the colours and the size. Pitched to a partner, only what helps them can be switched on; the
 // rest is listed, greyed, with why. Then out: a PNG, the image on the clipboard, the device's share sheet, or a link
 // (workers/grades/src/trade.ts) whose preview is the wide card and which opens the deal in the app.
-
-const TICK = 'M3.5 7.2l2.4 2.4 4.6-5'
 
 /** Everything known about the deal for one recipient: the read, their odds, the slot it fills, value and timing. */
 const useShareFacts = (deal: Deal, audience: Audience): ShareFacts | null => {
@@ -497,7 +495,7 @@ const SharePanel = ({ deal, onClose, titleId, phone }: { deal: Deal; onClose: ()
                   </span>
                 </span>
                 <span aria-hidden className={cx('flex size-4 shrink-0 items-center justify-center', on ? 'text-ff-accent' : 'invisible')}>
-                  <Glyph d={TICK} />
+                  <Glyph d={CHECK} />
                 </span>
                 <HapticSwitch when={!on} />
               </label>
