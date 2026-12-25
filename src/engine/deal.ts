@@ -11,7 +11,7 @@
 import type { Analysis } from './analysis'
 import { faabTradeValue, FAAB_TRADE_CAP, type Faab } from './faab'
 import { tradeValue } from './currency'
-import { applyTrade, makeHorizonEval, wmean, type Horizon, type TradeTeam, type WaiverFloor } from './trades'
+import { makeHorizonEval, sideRead, type Horizon, type SideRead, type TradeTeam, type WaiverFloor } from './trades'
 import type { Slot } from './lineup'
 import type { PlayerMap } from '@/data/types'
 import { fmtSigned } from '@/shared/lib/format'
@@ -23,16 +23,12 @@ export type Deal = { teams: number[]; moves: DealMove[]; faab: DealFaab[] }
 
 export const emptyDeal = (teams: number[]): Deal => ({ teams, moves: [], faab: [] })
 
-export type DealSide = {
+export type DealSide = SideRead & {
   rosterId: number
   receives: string[]
   sends: string[]
   /** Net FAAB in, in dollars (negative: paid out). */
   faab: number
-  /** Points per week added to the best lineup, averaged over the horizon, and by week. */
-  lineup: number
-  perWeek: { week: number; delta: number }[]
-  weeksBetter: number
   /** Trade value in minus out, as managers price players (their own drafted players dear, streamers cheap). */
   value: number
   /** What the others ask of this team in trade value: out minus in, as its own manager prices players. */
@@ -41,8 +37,6 @@ export type DealSide = {
   faabValue: { low: number; mid: number; high: number }
   /** Lineup plus FAAB at its middle value: the number to read first. */
   net: { low: number; mid: number; high: number }
-  /** Players this team would cut to stay under the roster limit. */
-  cuts: string[]
   /** Roster too big even after cuts, or a player who is not on the team sending him. */
   problems: string[]
 }
@@ -73,19 +67,13 @@ export type DealInput = {
 export const readDeal = (deal: Deal, input: DealInput): DealRead => {
   const { slots, players, horizon, floor, capacity, pts, tradeMarket: market, rosters, currency, faab } = input
   const ev = makeHorizonEval(slots, players, horizon, floor)
-  const weeks = horizon.map((h) => h.week)
   const sides = deal.teams.map((rid): DealSide => {
     const roster = rosters[rid] ?? []
     const receives = deal.moves.filter((m) => m.to === rid).map((m) => m.player)
     const sends = deal.moves.filter((m) => m.from === rid).map((m) => m.player)
     const problems: string[] = []
     for (const id of sends) if (!roster.includes(id)) problems.push(`${players[id]?.name ?? id} is not on this roster`)
-    const after = applyTrade(roster, sends, receives, capacity, pts)
-    const cuts = roster.filter((id) => !sends.includes(id) && !after.includes(id))
-    const base = ev.perWeek(roster)
-    const next = ev.perWeek(after)
-    const perWeek = weeks.map((week, i) => ({ week, delta: round2(next[i] - base[i]) }))
-    const lineup = round2(wmean(perWeek.map((w) => w.delta), ev.weights))
+    const side = sideRead(ev, roster, sends, receives, capacity, pts)
     const dollars = deal.faab.reduce((a, x) => a + (x.to === rid ? x.dollars : 0) - (x.from === rid ? x.dollars : 0), 0)
     // Each transfer moves on its own, so what a team sends must be in its budget, whatever it also receives.
     const sent = deal.faab.reduce((a, x) => a + (x.from === rid ? x.dollars : 0), 0)
@@ -94,23 +82,20 @@ export const readDeal = (deal: Deal, input: DealInput): DealRead => {
     const mid = faab && dollars ? Math.sign(dollars) * Math.min(FAAB_TRADE_CAP, faabTradeValue(faab, Math.abs(dollars)) * care) : 0
     const faabValue = { low: mid * (mid >= 0 ? 0.5 : 1.5), mid, high: mid * (mid >= 0 ? 1.5 : 0.5) }
     return {
+      ...side,
       rosterId: rid,
       receives,
       sends,
       faab: dollars,
-      lineup,
-      perWeek,
-      weeksBetter: perWeek.filter((w) => w.delta > 0.05).length,
       value: round2(tradeValue(receives, market, currency, true) - tradeValue(sends, market, currency, false)),
       ask: round2(tradeValue(sends, market, currency, true) - tradeValue(receives, market, currency, false)),
       faabValue,
-      net: { low: lineup + faabValue.low, mid: lineup + faabValue.mid, high: lineup + faabValue.high },
-      cuts,
+      net: { low: side.lineup + faabValue.low, mid: side.lineup + faabValue.mid, high: side.lineup + faabValue.high },
       problems,
     }
   })
   const valid = (deal.moves.length > 0 || deal.faab.some((x) => x.dollars > 0)) && sides.every((s) => !s.problems.length)
-  return { sides, valid, weeks }
+  return { sides, valid, weeks: ev.weeks }
 }
 
 /**

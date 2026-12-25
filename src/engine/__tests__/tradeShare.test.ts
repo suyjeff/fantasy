@@ -12,7 +12,7 @@ import {
   NOTE_MAX,
   ppwDefault,
   shareBlocks,
-  slotFill,
+  cardFill,
   type Audience,
   type ShareContext,
   type ShareFacts,
@@ -302,7 +302,7 @@ describe('the deal in a link', () => {
   })
 })
 
-describe('slotFill', () => {
+describe('cardFill', () => {
   it('names the starting slot that improves most, numbered when the name repeats', () => {
     const players = Object.fromEntries(
       [
@@ -318,9 +318,10 @@ describe('slotFill', () => {
       { name: 'WR', eligible: ['WR'] },
     ]
     const pts = { r1: 15, r2: 7, w1: 12, new: 12.5 }
-    const fill = slotFill({ slots, players, horizon: [{ week: 10, pts }], floor: {}, capacity: 10, pts, roster: ['r1', 'r2', 'w1'], sends: ['w1'], receives: ['new'] })
+    const input = { slots, players, horizon: [{ week: 10, pts }], floor: {}, capacity: 10, pts }
+    const fill = cardFill(input, ['r1', 'r2', 'w1'], ['w1'], ['new'])
     expect(fill).toEqual({ slot: 'RB2', before: 7, after: 12.5 })
-    expect(slotFill({ slots, players, horizon: [{ week: 10, pts }], floor: {}, capacity: 10, pts, roster: ['r1', 'r2', 'w1'], sends: [], receives: [] })).toBeNull()
+    expect(cardFill(input, ['r1', 'r2', 'w1'], [], [])).toBeNull()
   })
 })
 

@@ -13,9 +13,7 @@
 // ask, the odds they say yes, the model's tiers and signals never reach the card in any mode.
 
 import type { Deal, DealRead } from './deal'
-import type { Slot } from './lineup'
-import { applyTrade, isWaiverFill, makeLineupEval, type Horizon, type WaiverFloor } from './trades'
-import type { PlayerMap } from '@/data/types'
+import { makeLineupEval, slotFill, type TradeSearchInput } from './trades'
 import { MAX_DEAL_PARTS, MAX_TRADE_META, parseTrade, tradeText } from '../../workers/grades/src/tradeLink'
 import { fmtSigned, odds } from '@/shared/lib/format'
 import { round, round2 } from '@/shared/lib/num'
@@ -344,40 +342,15 @@ export const cardFileName = (card: TradeCard, format: 'square' | 'og' | 'story')
 
 // ---- Where a starting slot gets better ----
 
-/**
- * The recipient's starting slot that improves most in the first week, if any does by more than a twentieth of a
- * point: "RB2 7.0 → 8.5". A slot name used more than once is numbered.
- */
-export const slotFill = (input: {
-  slots: Slot[]
-  players: PlayerMap
-  horizon: Horizon
-  floor: WaiverFloor
-  capacity: number
-  pts: Record<string, number>
-  roster: string[]
-  sends: string[]
-  receives: string[]
-}): ShareFacts['fill'] => {
-  const { slots, players, horizon, floor, capacity, pts, roster, sends, receives } = input
+/** A side's starting slot that improves most in the first week, as the card prints it: "RB2 7.0 → 8.5", a repeated name numbered. */
+export const cardFill = (input: Pick<TradeSearchInput, 'slots' | 'players' | 'horizon' | 'floor' | 'capacity' | 'pts'>, roster: string[], sends: string[], receives: string[]): ShareFacts['fill'] => {
+  const { slots, players, horizon, floor, capacity, pts } = input
   if (!horizon.length || !receives.length) return null
-  const ev = makeLineupEval(slots, players, horizon[0].pts, floor)
-  const week = horizon[0].pts
-  const slotPts = (ids: string[]) => ev.assign(ids).assignments.map((p) => (p ? (isWaiverFill(p.id) ? p.pts : (week[p.id] ?? 0)) : 0))
-  const before = slotPts(roster)
-  const after = slotPts(applyTrade(roster, sends, receives, capacity, pts))
-  let best: ShareFacts['fill'] = null
-  let edge = 0.05
-  for (let i = 0; i < after.length; i++) {
-    const d = after[i] - (before[i] ?? 0)
-    if (d > edge) {
-      edge = d
-      const same = slots.filter((s) => s.name === slots[i].name).length
-      const nth = slots.slice(0, i + 1).filter((s) => s.name === slots[i].name).length
-      best = { slot: same > 1 ? `${slots[i].name}${nth}` : slots[i].name, before: round(before[i] ?? 0, 1), after: round(after[i], 1) }
-    }
-  }
-  return best
+  const fill = slotFill(makeLineupEval(slots, players, horizon[0].pts, floor), roster, sends, receives, capacity, pts)
+  if (!fill) return null
+  const { name } = slots[fill.index]
+  const nth = slots.slice(0, fill.index + 1).filter((s) => s.name === name).length
+  return { slot: slots.filter((s) => s.name === name).length > 1 ? `${name}${nth}` : name, before: round(fill.before, 1), after: round(fill.after, 1) }
 }
 
 // ---- The deal in a link ----

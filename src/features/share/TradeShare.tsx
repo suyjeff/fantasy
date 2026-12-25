@@ -14,7 +14,7 @@ import {
   linkProblem,
   ppwDefault,
   shareBlocks,
-  slotFill,
+  cardFill,
   type Audience,
   type BlockState,
   type ShareBlockKey,
@@ -73,10 +73,9 @@ const useShareFacts = (deal: Deal, audience: Audience): ShareFacts | null => {
     const rid = audience.kind === 'pitch' ? audience.to : null
     const side = rid != null ? read.sides.find((s) => s.rosterId === rid) : null
     const roster = rid != null ? (analysis.teamById[rid]?.players ?? []) : []
-    const fill =
-      side && data.horizon.length
-        ? slotFill({ slots: analysis.slots, players: data.players, horizon: data.horizon, floor: analysis.horizonReplacement, capacity: analysis.capacity, pts: analysis.horizon.perWeek, roster, sends: side.sends, receives: side.receives })
-        : null
+    const fill = side
+      ? cardFill({ slots: analysis.slots, players: data.players, horizon: data.horizon, floor: analysis.horizonReplacement, capacity: analysis.capacity, pts: analysis.horizon.perWeek }, roster, side.sends, side.receives)
+      : null
     const perceived = models.perceived
     const consensus = side && perceived ? Math.round((tradeValue(side.receives, perceived, analysis.currency, false) - tradeValue(side.sends, perceived, analysis.currency, true)) * 100) / 100 : null
     const leverage = rid != null && rid === partner ? (lev === undefined ? undefined : lev ? { playoffs: lev.partner.playoffs, title: lev.partner.title, after: lev.after.partner.playoffs } : null) : null
