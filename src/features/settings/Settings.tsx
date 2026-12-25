@@ -99,7 +99,12 @@ const Row = ({ label, hint, children, stack, top, labelId }: { label: ReactNode;
 const span = (weeks: number[]) =>
   weeks.length ? <span className="whitespace-nowrap">{weeks.length === 1 ? `week ${weeks[0]}` : `weeks ${weeks[0]}–${weeks[weeks.length - 1]}`}</span> : null
 
-const clock = (d: Date | null) => (d ? d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }) : '--:--:--')
+/** A time today, with its day when it is not. */
+const clock = (d: Date | null) => {
+  if (!d) return '--:--:--'
+  const time = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false })
+  return d.toDateString() === new Date().toDateString() ? time : `${d.toLocaleDateString([], { month: 'short', day: 'numeric' })} ${time}`
+}
 
 /** Everything this page has kept in this browser goes: settings, grades, reads, the board, cached data. */
 const startOver = () => {

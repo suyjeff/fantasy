@@ -70,6 +70,7 @@ import { blendWeek, marketWeek, reduceLines, saveSnapshot, type LineRow, type Ma
 import type { Horizon } from '@/engine/trades'
 import { playoffRoundWeeks } from '@/engine/forecast'
 import type { WeekPoints } from '@/engine/war'
+import { listAnd } from '@/shared/lib/format'
 import { idle } from '@/shared/lib/idle'
 import { mergeLeague, patchLeague, pointsOnly } from './leagueMerge'
 import { keepLeague, openLeague, readyLeague } from '@/engine/engineClient'
@@ -359,6 +360,9 @@ const loadEspn = async (
   return { me, league: conv.league, users: conv.users, rosters: conv.rosters, players, matchupsByWeek: conv.matchupsByWeek, currentWeek, extras }
 }
 
+/** "week 3", "weeks 3, 7 and 9". */
+const weeksText = (ws: number[]) => `week${ws.length > 1 ? 's' : ''} ${listAnd([...ws].sort((a, b) => a - b).map(String))}`
+
 /** A request whose failure costs only what it feeds: null instead of a throw. */
 const one = <T>(p: Promise<T>): Promise<T | null> => p.then((v) => v, () => null)
 
@@ -397,12 +401,22 @@ const startRequests = (league: SleeperLeague, state: SleeperState, currentWeek: 
   const season = league.season
   const scoring = league.scoring_settings
   const before = weekList.filter((w) => w < currentWeek)
-  const byWeek = <T>(weeks: number[], f: (w: number) => Promise<T>) => new Map(weeks.map((w) => [w, one(f(w))]))
+  const byWeek = <T>(weeks: number[], f: (w: number) => Promise<T>, failed?: number[]) =>
+    new Map(
+      weeks.map((w) => {
+        const p = f(w)
+        if (failed) p.catch(() => failed.push(w))
+        return [w, one(p)]
+      }),
+    )
+  /** The weeks whose games or moves could not be read. */
+  const failed = { matchups: [] as number[], moves: [] as number[] }
   const prevId = !espn && league.previous_league_id && league.previous_league_id !== '0' ? league.previous_league_id : null
   const done = league.status === 'complete' || !isCurrentSeason
   return {
     plan,
-    matchups: espn ? null : byWeek(weekList, (w) => getMatchups(id, w, w < currentWeek, s)),
+    failed,
+    matchups: espn ? null : byWeek(weekList, (w) => getMatchups(id, w, w < currentWeek, s), failed.matchups),
     stats: byWeek(before, (w) => getWeekStats(season, w, true, s)),
     projections: byWeek(horizonWeeks, (w) => getScoredProjections(id, season, w, scoring, w - plan.upcoming <= 1, s)),
     // What adjusts the horizon (and the coming week's props), when there is one.
@@ -412,7 +426,7 @@ const startRequests = (league: SleeperLeague, state: SleeperState, currentWeek: 
     /** The first horizon week's stat lines. */
     statLines: horizonWeeks.length ? one(getWeekStatLines(season, horizonWeeks[0], s)) : null,
     trending: plan.live ? one(getTrendingAdds(24, 50, s)) : null,
-    transactions: espn ? null : byWeek(weekList.filter((w) => w <= Math.min(currentWeek, MAX_WEEK)), (w) => getTransactions(id, w, w < currentWeek, s)),
+    transactions: espn ? null : byWeek(weekList.filter((w) => w <= Math.min(currentWeek, MAX_WEEK)), (w) => getTransactions(id, w, w < currentWeek, s), failed.moves),
     // Played weeks' projections are frozen: kept for days under their own key (src/data/sleeper getScoredProjections).
     pastProjections: byWeek(before.filter((w) => w < playoffStart), (w) => getScoredProjections(id, season, w, scoring, false, s, true)),
     consensus: isCurrentSeason ? one(getConsensusCsv(reduceConsensusCsv, s)) : null,
@@ -542,6 +556,8 @@ export const loadLeagueData = async (
   }
 
   const { playoffStart, isCurrentSeason, weekList, playoffRounds, playoffWeeks, horizonWeeks } = req.plan
+  const noGames = req.failed.matchups.filter((w) => w < playoffStart || playoffWeeks.includes(w))
+  if (noGames.length) warnings.push(`Matchups missing for ${weeksText(noGames)}; those games are left out.`)
 
   const playedWeeks = weekList.filter((w) => w < currentWeek && weekHasScores(matchupsByWeek[w]))
   const regularWeeks = playedWeeks.filter((w) => w < playoffStart)
@@ -724,6 +740,7 @@ export const loadLeagueData = async (
   ])
   const brackets = Array.isArray(bracketResults[0]) ? { winners: bracketResults[0], losers: Array.isArray(bracketResults[1]) ? bracketResults[1] : [] } : null
   const transactions = txResults.flatMap((r) => r ?? [])
+  if (req.failed.moves.length) warnings.push(`Moves missing for ${weeksText(req.failed.moves)}; trade and waiver history is incomplete.`)
   const pastProjections: Record<number, Record<string, number>> = {}
   regularWeeks.forEach((w, i) => {
     if (projResults[i] && Object.keys(projResults[i]!).length) pastProjections[w] = projResults[i]!
@@ -860,6 +877,13 @@ const light = (key: string, drawn: LeagueData, drawnAt: Map<string, number> | un
   return null
 }
 
+/** `fresh`, unless a week of games or moves the drawn league has could not be read this time: then the drawn one stands. */
+const whole = (drawn: LeagueData, fresh: LeagueData) => {
+  const lost = Object.keys(drawn.matchupsByWeek).some((w) => !fresh.matchupsByWeek[Number(w)]) || fresh.transactions.length < drawn.transactions.length
+  if (lost && fresh.league.league_id === drawn.league.league_id) throw new Error('A week could not be read')
+  return fresh
+}
+
 /**
  * The background check after a load drawn from old copies: every request the load makes, read by the cache's limits
  * in `s` (which collects the keys of the responses that changed). Sleeper's are known from the league as drawn; an
@@ -875,7 +899,7 @@ export const refreshLeague = async (opts: LoadOptions, drawn: LeagueData, s: Cac
   const none: Refreshed = { data: null, kind: 'none', changed: [] }
   s.changedKeys ??= new Set()
   if (opts.provider === 'espn') {
-    const fresh = await loadLeagueData(opts, () => {}, s)
+    const fresh = whole(drawn, await loadLeagueData(opts, () => {}, s))
     if (!s.changed) return none
     const m = mergeLeague(drawn, fresh)
     return { data: m.kind === 'none' ? null : m.data, kind: m.kind, changed: [...s.changedKeys] }
@@ -921,7 +945,7 @@ export const refreshLeague = async (opts: LoadOptions, drawn: LeagueData, s: Cac
       return { data: patchLeague(drawn, patch), kind: 'patch', changed, behind }
     }
   }
-  const m = mergeLeague(drawn, await loadLeagueData(opts, () => {}, { usedStale: false, changed: false, uses: s.uses }))
+  const m = mergeLeague(drawn, whole(drawn, await loadLeagueData(opts, () => {}, { usedStale: false, changed: false, uses: s.uses })))
   return { data: m.kind === 'none' ? null : m.data, kind: m.kind, changed }
 }
 
@@ -951,6 +975,23 @@ const openSaved = async (key: string, scope: CacheScope): Promise<LeagueData | n
   return data
 }
 
+/**
+ * When the league on screen was read, for a check that failed: the oldest of its own copies (finished weeks aside) drawn
+ * past their time and not read again. Null when the check got to all of them.
+ */
+export const readAt = (leagueId: string, drawnAt: Map<string, number>, failed?: Set<string>) => {
+  // An ESPN league's id is its number with a prefix (src/data/espn espnLeagueKey); its copies are keyed by the number.
+  const id = leagueId.replace('espn:', '')
+  const times = [...drawnAt].filter(([k]) => k.includes(id) && !k.endsWith(':final') && (!failed || failed.has(k))).map(([, t]) => t)
+  return times.length ? Math.min(...times) : null
+}
+
+/** `d` with a warning that it could not be read again, and when it was. */
+const unread = (d: LeagueData, at: number) =>
+  patchLeague(d, {
+    warnings: [...d.warnings, `Couldn't refresh from ${providerName(d.provider)}; showing data from ${new Date(at).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}.`],
+  })
+
 /** How long the page is left alone after a check before the next visit's league is made, ms. */
 const NEXT_DELAY = 4000
 
@@ -967,6 +1008,8 @@ const makeNext = async (opts: LoadOptions, key: string, drawn: LeagueData, on: (
 
 export const useLeagueData = (opts: LoadOptions | null) => {
   const [data, setData] = useState<LeagueData | null>(null)
+  /** When the league on screen was read from Sleeper or ESPN. */
+  const [loadedAt, setLoadedAt] = useState<Date | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
   const [progress, setProgress] = useState('')
@@ -1006,23 +1049,31 @@ export const useLeagueData = (opts: LoadOptions | null) => {
     load()
       .then((d) => {
         if (active.current !== id) return
+        const drawnAt = scope.staleAt!
+        const old = readAt(d.league.league_id, drawnAt)
         setData(d)
+        setLoadedAt(new Date(old ?? Date.now()))
         setLoading(false)
         keepLeague(d, key, listUses(uses))
         if (!scope.usedStale) return
         // Drawn from older copies: read again in the background. Only a change to what a model reads builds the league
         // again; a feed nothing models (trending, points in the week being played) is patched in (refreshLeague).
-        const check: CacheScope = { usedStale: false, changed: false, changedKeys: new Set(), uses }
-        return refreshLeague(opts, d, check, scope.staleAt).then(
+        const check: CacheScope = { usedStale: false, changed: false, changedKeys: new Set(), failed: new Set(), uses }
+        return refreshLeague(opts, d, check, drawnAt).then(
           (r) => {
             if (active.current !== id) return
-            if (r.data) setData(r.data)
+            const still = readAt(d.league.league_id, drawnAt, check.failed)
+            setLoadedAt(new Date(still ?? Date.now()))
+            if (still) setData(unread(r.data ?? d, still))
+            else if (r.data) setData(r.data)
             if (!check.changed) return
             if (!r.behind) return keepLeague(r.data ?? d, key, listUses(uses))
             // What the next visit will draw, put together while this one is quiet.
             return makeNext(opts, key, r.data ?? d, () => active.current === id)
           },
-          () => {},
+          () => {
+            if (active.current === id && old) setData(unread(d, old))
+          },
         )
       }, fail)
       .finally(() => {
@@ -1056,7 +1107,7 @@ export const useLeagueData = (opts: LoadOptions | null) => {
   }, [prefetchFor]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const reload = useCallback(() => setNonce((n) => n + 1), [])
-  return { data, error, loading, progress, reload }
+  return { data, loadedAt, error, loading, progress, reload }
 }
 
 /** Leagues already put in the cache this visit. */

@@ -245,7 +245,7 @@ const LeagueSync = () => {
       ? { ...common, provider: 'espn', leagueId: prefs.espnLeagueId, teamId: prefs.espnTeamId }
       : { ...common, provider: 'sleeper', username: prefs.username, leagueId: prefs.leagueId }
   }, [ready, prefs?.provider, prefs?.username, prefs?.leagueId, prefs?.espnLeagueId, prefs?.espnTeamId, prefs?.season, prefs?.horizon, prefs?.playoffWeight]) // eslint-disable-line react-hooks/exhaustive-deps
-  const { data: loaded, error, loading, progress, reload: reloadData } = useLeagueData(opts)
+  const { data: loaded, loadedAt, error, loading, progress, reload: reloadData } = useLeagueData(opts)
   useLayoutEffect(() => {
     reloadLeague = reloadData
   }, [reloadData])
@@ -342,9 +342,6 @@ const LeagueSync = () => {
     () => (data && analysis && core && models && playoffs ? { data, analysis, core, models, playoffs, adjust, grades, go, ...sheetApi } : null),
     [data, analysis, core, models, playoffs, adjust, grades],
   )
-  // When the league last arrived, for Settings › Data.
-  // Taken in the render the league arrives in, rather than in an effect after it, which re-rendered the whole page.
-  const loadedAt = useMemo(() => (loaded ? new Date() : null), [loaded])
   const drawnPrefs = useMemo(() => (weights && model ? { weights, model } : null), [weights, model])
   const hasLoaded = !!nudged
   const load = useMemo<LoadState>(() => ({ loading, progress, error, loaded: hasLoaded, loadedAt, drawn: drawnPrefs }), [loading, progress, error, hasLoaded, loadedAt, drawnPrefs])

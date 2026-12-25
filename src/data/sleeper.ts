@@ -39,8 +39,9 @@ let clearedAt = 0
  * How one load reads the cache, passed to each request. `stale` serves any copy however old (`usedStale` says one
  * was); `changed` says a response came back different from the copy it replaced (or had none to replace).
  * `changedKeys`, when given, collects the cache key of each such response, and `staleAt` the time each copy served
- * stale was fetched, so a background check can say what moved and how old the drawn copy was. `uses`, when given,
- * collects every response read, for a league saved whole (src/data/savedLeague). `skip` picks the keys whose payload the
+ * stale was fetched, so a background check can say what moved and how old the drawn copy was. `failed`, when given,
+ * collects the keys of the requests that failed. `uses`, when given, collects every response read, for a league saved
+ * whole (src/data/savedLeague). `skip` picks the keys whose payload the
  * reader does not want: a fresh copy of one is left in the database, and answered with undefined.
  */
 export type CacheScope = {
@@ -49,6 +50,7 @@ export type CacheScope = {
   changed: boolean
   changedKeys?: Set<string>
   staleAt?: Map<string, number>
+  failed?: Set<string>
   uses?: Uses
   skip?: (key: string) => boolean
 }
@@ -127,11 +129,17 @@ export const usesHold = async (uses: Use[]): Promise<{ stale: boolean; staleAt: 
   return { stale, staleAt }
 }
 
-/** Uses in the form they are saved in; null when one has no fingerprint, so a league made from it cannot be checked. */
+/** A week of games or moves: without one of these a league has a hole in it, not a missing extra. */
+const WEEK_KEY = /\/matchups\/\d+|^tx3:/
+
+/**
+ * Uses in the form they are saved in; null when one has no fingerprint, so a league made from it cannot be checked, or a
+ * week of games or moves failed, so the league is not one to open the next visit on.
+ */
 export const listUses = (uses: Uses): Use[] | null => {
   const out: Use[] = []
   for (const [key, { f, ttl }] of uses) {
-    if (f === undefined) return null
+    if (f === undefined || (f === null && WEEK_KEY.test(key))) return null
     out.push([key, f, ttl])
   }
   return out
@@ -268,6 +276,7 @@ export const cached = async <R>(key: string, ttl: number, load: () => Promise<R 
   } catch (e) {
     // A check that could not read it leaves what was drawn as it was.
     if (s?.uses && !s.uses.has(key)) s.uses.set(key, { f: null, ttl })
+    s?.failed?.add(key)
     throw e
   }
   used(s, key, (memory.get(key) ?? meta)?.f, ttl)
