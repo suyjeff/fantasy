@@ -157,7 +157,7 @@ describe('the API cache', () => {
 
   it('keeps only what the value model reads of a week of stats', async () => {
     body = { p1: { gp: 1, rec: 5, rec_yd: 50, pts_ppr: 10, pos_rank_ppr: 3, rec_lng: 22, tm_off_snp: 60, off_snp: 40 }, p2: { gp: 0, tm_off_snp: 60 }, p3: { gms_active: 1 } }
-    expect(await mod.getWeekStats('2026', 9, true)).toEqual({ p1: { gp: 1, rec: 5, rec_yd: 50, tm_off_snp: 60, off_snp: 40 } })
+    expect(await mod.getWeekStats('2026', 9)).toEqual({ p1: { gp: 1, rec: 5, rec_yd: 50, tm_off_snp: 60, off_snp: 40 } })
   })
 
   it('reads nothing back after a clear', async () => {

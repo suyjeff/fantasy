@@ -30,8 +30,6 @@ const DAY = 24 * HOUR
 type Entry<T = unknown> = Meta & { data: T }
 
 const memory = new Map<string, Entry>()
-/** Entries written before a clear are not read back, though the database may not have caught up yet. */
-let clearedAt = 0
 
 /**
  * How one load reads the cache, passed to each request. `stale` serves any copy however old (`usedStale` says one
@@ -76,7 +74,7 @@ const known = async (key: string): Promise<Meta | undefined> => {
   if (mem) return mem
   const m = await idbMeta(key)
   // A write that raced the read is newer: keep it.
-  return memory.get(key) ?? (m && m.t >= clearedAt ? m : undefined)
+  return memory.get(key) ?? m
 }
 
 const readData = async <T>(key: string): Promise<T | undefined> => {
@@ -147,7 +145,6 @@ export const clearFantasyCache = () => {
   // The next load reads Sleeper rather than a snapshot that may be what the user is clearing (finished weeks aside).
   bypassSnapshotsOnce()
   memory.clear()
-  clearedAt = Date.now()
   void idbClear()
   void forgetLeagues()
 }
@@ -169,27 +166,14 @@ export class SleeperError extends Error {
   }
 }
 
-/**
- * A response as read off the wire, with its fingerprint worked out on first ask: a loader with a transform
- * fingerprints its output instead, so hashing a body it throws away (the 5MB player dump) would be wasted.
- */
-type Raw<T> = { raw: T; f: () => string }
+/** A response and its text, which a reader with no transform fingerprints; never kept (the player dump's is 5MB). */
+type Raw<T> = { raw: T; text: string }
 
-const fetchRaw = async <T>(url: string, text = false): Promise<Raw<T>> => {
-  const res = await fetch(url, { headers: { accept: text ? 'text/csv,text/plain' : 'application/json' } })
+const fetchRaw = async <T>(url: string, csv = false): Promise<Raw<T>> => {
+  const res = await fetch(url, { headers: { accept: csv ? 'text/csv,text/plain' : 'application/json' } })
   if (!res.ok) throw new SleeperError(`${res.status} ${res.statusText} for ${url}`, res.status)
-  let body: string | null = await res.text()
-  let f: string | null = null
-  const raw = (text ? body : JSON.parse(body)) as T
-  // Two readers of one response (see fetchShared) can both ask: hashed once, and the text let go after.
-  const hash = () => {
-    if (f == null) {
-      f = fingerprint(body!)
-      body = null
-    }
-    return f
-  }
-  return { raw, f: hash }
+  const text = await res.text()
+  return { raw: (csv ? text : JSON.parse(text)) as T, text }
 }
 
 /** Requests in flight by URL: two readings of one payload (a week's projections, scored and as lines) share it. */
@@ -298,9 +282,9 @@ const cachedGet = <T, R = T>(
     async () => {
       const snap = opts.snap ? await snapshotFor(url, opts.snap, ttl) : null
       if (snap) return new Fetched((opts.transform ? opts.transform(snap.raw as T) : snap.raw) as R, opts.transform ? undefined : snap.hash, snap.at)
-      const { raw, f } = await fetchShared<T>(url, opts.text)
+      const { raw, text } = await fetchShared<T>(url, opts.text)
       // A transform can depend on more than the body (a league's scoring): its output is what gets fingerprinted.
-      return opts.transform ? opts.transform(raw) : new Fetched(raw as unknown as R, f())
+      return opts.transform ? opts.transform(raw) : new Fetched(raw as unknown as R, fingerprint(text))
     },
     opts.persist ?? true,
     opts.scope,
@@ -413,13 +397,12 @@ export { trimProjectionLines, trimWeekStats }
  * A completed week's stats, trimmed (trimWeekStats): a whole week as served is ~600KB, and every played week is read
  * back on each visit. v2: trimmed; the raw copies under the request's own address are left to age out of the cache.
  */
-export const getWeekStats = (season: string, week: number, isPast: boolean, scope?: Scope) =>
-  cachedGet<WeekStats, WeekStats>(`/stats/nfl/regular/${season}/${week}`, isPast ? 24 * HOUR : 10 * MINUTE, {
+export const getWeekStats = (season: string, week: number, scope?: Scope) =>
+  cachedGet<WeekStats, WeekStats>(`/stats/nfl/regular/${season}/${week}`, 24 * HOUR, {
     scope,
     key: `stats2:${season}:${week}`,
     transform: trimWeekStats,
-    // A played week may come from the site's snapshot; the week being played never does.
-    snap: isPast ? 'stats' : undefined,
+    snap: 'stats',
   })
 
 /** A league's scoring settings in a few characters (their fingerprint), for a key that must change with them. */

@@ -878,7 +878,7 @@ export const buildForecast = (input: ForecastInput, sims = SIM.sims, past = past
 }
 
 /** What a team's odds are in one outcome of its game; `clinch` is that outcome's settled status, if any. */
-export type Stake = { playoffs: number; bye?: number; title: number; clinch?: SimTeam['clinch'] }
+export type Stake = { playoffs: number; bye?: number; clinch?: SimTeam['clinch'] }
 export type Stakes = { win: Stake; loss: Stake }
 
 /**
@@ -895,7 +895,7 @@ export const stakesRuns = (base: Forecast) =>
 
 /** A game's stakes from its two runs. */
 export const stakesOf = (g: { a: number; b: number }, aWon: Record<number, SimTeam>, bWon: Record<number, SimTeam>): Record<number, Stakes> => {
-  const pick = (t: SimTeam | undefined): Stake => ({ playoffs: t?.playoffs ?? 0, bye: t?.bye ?? 0, title: t?.title ?? 0, clinch: t?.clinch ?? null })
+  const pick = (t: SimTeam | undefined): Stake => ({ playoffs: t?.playoffs ?? 0, bye: t?.bye ?? 0, clinch: t?.clinch ?? null })
   return { [g.a]: { win: pick(aWon[g.a]), loss: pick(bWon[g.a]) }, [g.b]: { win: pick(bWon[g.b]), loss: pick(aWon[g.b]) } }
 }
 

@@ -64,7 +64,7 @@ describe('grades worker aggregation', () => {
     expect(flagged - not).toBeCloseTo((ACCEPT.dormant * 1) / (1 + 2), 9)
     expect(flagged).toBeCloseTo((logit(TARGET.no) - gradedX({ x: -0.8 }, idle)) / 3, 9)
     // The same for another browser's version-1 grade arriving through the shared prior.
-    const prior: SharedPrior = { global: { sum: 0, n: 0 }, partners: { 3: { sum: 0, n: 0, old: [[2, -0.8]], dormant: 0, untouchable: [], askCap: null } }, clients: 1 }
+    const prior: SharedPrior = { global: { sum: 0, n: 0 }, partners: { 3: { sum: 0, n: 0, old: [[2, -0.8]], dormant: 0, untouchable: [], askCap: null } } }
     const sharedFlagged = learn({}, () => undefined, prior, () => idle).partner[3].offset
     const sharedNot = learn({}, () => undefined, prior, () => same).partner[3].offset
     expect(sharedFlagged).toBeGreaterThan(sharedNot)

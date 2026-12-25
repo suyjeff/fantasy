@@ -182,7 +182,6 @@ export type LeagueData = {
 }
 
 export type LeagueHistory = {
-  league: SleeperLeague
   season: string
   matchupsByWeek: Record<number, SleeperMatchup[]>
   /** Completed regular-season weeks. */
@@ -210,13 +209,15 @@ type EspnExtras = { transactions: SleeperTransaction[]; draft: DraftBoard | null
 
 const MAX_WEEK = 18
 
-const settled = async <T>(promises: Promise<T>[]): Promise<(T | null)[]> => {
-  const results = await Promise.allSettled(promises)
-  return results.map((r) => (r.status === 'fulfilled' ? r.value : null))
-}
-
 const weekHasScores = (ms: SleeperMatchup[] | null | undefined) =>
   !!ms && ms.some((m) => (m.points ?? 0) > 0)
+
+/** Last season as the models read it: its regular-season weeks with scores. */
+const lastSeason = (league: SleeperLeague, matchups: Record<number, SleeperMatchup[] | null>, transactions: SleeperTransaction[], rosterMap: Record<number, number>): LeagueHistory => {
+  const start = league.settings?.playoff_week_start ?? 15
+  const weeks = Object.keys(matchups).map(Number).filter((w) => w < start && weekHasScores(matchups[w]))
+  return { season: league.season, weeks, matchupsByWeek: Object.fromEntries(weeks.map((w) => [w, matchups[w]!])), transactions, rosterMap }
+}
 
 /** League-scored points for every player who played that week, from a raw stat dump. */
 const pointsFromStats = (
@@ -310,15 +311,15 @@ const loadEspn = async (
   const lineupWeeks = range(settings.league.settings?.start_week ?? 1, Math.min(currentWeek, MAX_WEEK))
   const prevSeason = Number(raw.season) - 1
   onProgress('Loading ESPN lineups and last season')
-  const [weekResults, [prev]] = await Promise.all([
-    settled(lineupWeeks.map((w) => getEspnWeek(id, season, w, w < currentWeek, scope))),
-    raw.previousSeasons.includes(prevSeason) ? settled([getEspnLeague(id, String(prevSeason), scope)]) : Promise.resolve([null]),
+  const [weekResults, prev] = await Promise.all([
+    Promise.all(lineupWeeks.map((w) => one(getEspnWeek(id, season, w, w < currentWeek, scope)))),
+    raw.previousSeasons.includes(prevSeason) ? one(getEspnLeague(id, String(prevSeason), scope)) : null,
   ])
   const weeks = weekResults.filter((w): w is EspnWeek => !!w)
   if (weeks.length < lineupWeeks.length) warnings.push(`ESPN lineups missing for ${lineupWeeks.length - weeks.length} week(s); those weeks have team scores only.`)
   // Moves and draft picks name players by id alone; a player no lineup carried needs ESPN's name for him.
   const unnamed = espnUnnamedPlayers(raw, weeks)
-  const [names] = unnamed.length ? await settled([getEspnPlayerNames(season, scope)]) : [null]
+  const names = unnamed.length ? await one(getEspnPlayerNames(season, scope)) : null
   const ix = buildEspnIndex(players)
   const conv = convertEspnLeague(raw, weeks, ix, names ?? {})
   warnings.push(...conv.warnings)
@@ -338,17 +339,7 @@ const loadEspn = async (
       const to = (t.ownerId ? byOwner.get(t.ownerId) : undefined) ?? (now.has(t.id) ? t.id : undefined)
       if (to != null) rosterMap[t.id] = to
     }
-    const prevPlayoff = pc.league.settings?.playoff_week_start ?? 15
-    const mbw: Record<number, SleeperMatchup[]> = {}
-    for (const w of Object.keys(pc.matchupsByWeek).map(Number)) if (w < prevPlayoff && weekHasScores(pc.matchupsByWeek[w])) mbw[w] = pc.matchupsByWeek[w]
-    history = {
-      league: pc.league,
-      season: pc.league.season,
-      matchupsByWeek: mbw,
-      weeks: Object.keys(mbw).map(Number).sort((a, b) => a - b),
-      transactions: [],
-      rosterMap,
-    }
+    history = lastSeason(pc.league, pc.matchupsByWeek, [], rosterMap)
   }
   if (currentWeek > (conv.league.settings?.start_week ?? 1) && !conv.transactions.length)
     warnings.push('No ESPN transactions could be read; trade and waiver history starts empty.')
@@ -414,7 +405,7 @@ const startRequests = (league: SleeperLeague, state: SleeperState, currentWeek: 
     plan,
     failed,
     matchups: espn ? null : byWeek(weekList, (w) => getMatchups(id, w, w < currentWeek, s), failed.matchups),
-    stats: byWeek(before, (w) => getWeekStats(season, w, true, s)),
+    stats: byWeek(before, (w) => getWeekStats(season, w, s)),
     projections: byWeek(horizonWeeks, (w) => getScoredProjections(id, season, w, scoring, w - plan.upcoming <= 1, s)),
     // What adjusts the horizon (and the coming week's props), when there is one.
     schedule: horizonWeeks.length ? one(getSchedule(season, s)) : null,
@@ -569,7 +560,7 @@ export const loadLeagueData = async (
   const currentStats: { week: number; stats: WeekStats }[] = []
   if (playedWeeks.length) {
     onProgress('Loading player stats')
-    const statResults = await Promise.all(playedWeeks.map((w) => req.stats.get(w) ?? one(getWeekStats(league.season, w, true, scope))))
+    const statResults = await Promise.all(playedWeeks.map((w) => req.stats.get(w)!))
     playedWeeks.forEach((w, i) => {
       if (statResults[i]) currentStats.push({ week: w, stats: statResults[i]! })
     })
@@ -593,7 +584,7 @@ export const loadLeagueData = async (
     const prevSeason = String(Number(league.season) - 1)
     onProgress(`No games played yet; loading ${prevSeason} as a proxy`)
     const proxyWeeks = Array.from({ length: 17 }, (_, i) => i + 1)
-    const statResults = await settled(proxyWeeks.map((w) => getWeekStats(prevSeason, w, true, scope)))
+    const statResults = await Promise.all(proxyWeeks.map((w) => one(getWeekStats(prevSeason, w, scope))))
     const good = proxyWeeks.filter((_, i) => statResults[i] && Object.keys(statResults[i]!).length)
     if (good.length) {
       good.forEach((w) => {
@@ -603,7 +594,7 @@ export const loadLeagueData = async (
       valueSeason = prevSeason
       pointsSource = 'proxy-stats'
     } else if (league.previous_league_id) {
-      const prevMatchups = await settled(proxyWeeks.map((w) => getMatchups(league.previous_league_id!, w, true, scope)))
+      const prevMatchups = await Promise.all(proxyWeeks.map((w) => one(getMatchups(league.previous_league_id!, w, true, scope))))
       proxyWeeks.forEach((w, i) => {
         if (weekHasScores(prevMatchups[i])) weekPoints[w] = pointsFromMatchups(prevMatchups[i]!)
       })
@@ -729,7 +720,7 @@ export const loadLeagueData = async (
   const [txResults, projResults, consensusRows, draftResult, bracketResults] = await Promise.all([
     // An ESPN league's moves and draft came with its weekly payloads.
     espn ? Promise.resolve([espn.transactions]) : Promise.all([...req.transactions!.values()]),
-    Promise.all(regularWeeks.map((w) => req.pastProjections.get(w) ?? one(getScoredProjections(league.league_id, league.season, w, league.scoring_settings, false, scope, true)))),
+    Promise.all(regularWeeks.map((w) => req.pastProjections.get(w)!)),
     req.consensus ?? Promise.resolve(null),
     espn ? Promise.resolve(league.settings?.type === 2 ? null : espn.draft) : (req.draft ?? Promise.resolve(null)),
     req.brackets ?? Promise.resolve([null, null]),
@@ -749,7 +740,6 @@ export const loadLeagueData = async (
   if (req.history) {
     const [[prevLeague, prevRosters], rest] = await Promise.all([req.history.head, req.history.rest])
     if (prevLeague && Array.isArray(prevRosters) && rest) {
-      const pl = prevLeague as SleeperLeague
       const [{ weeks: prevWeeks, ms: prevMatchups }, prevTx] = rest
       const byOwner = new Map(rosters.filter((r) => r.owner_id).map((r) => [r.owner_id!, r.roster_id]))
       const rosterMap: Record<number, number> = {}
@@ -757,18 +747,7 @@ export const loadLeagueData = async (
         const now = r.owner_id ? byOwner.get(r.owner_id) : undefined
         if (now != null) rosterMap[r.roster_id] = now
       }
-      const mbw: Record<number, SleeperMatchup[]> = {}
-      prevWeeks.forEach((w, i) => {
-        if (weekHasScores(prevMatchups[i])) mbw[w] = prevMatchups[i]!
-      })
-      history = {
-        league: pl,
-        season: pl.season,
-        matchupsByWeek: mbw,
-        weeks: Object.keys(mbw).map(Number).sort((a, b) => a - b),
-        transactions: prevTx.flatMap((r) => r ?? []),
-        rosterMap,
-      }
+      history = lastSeason(prevLeague as SleeperLeague, Object.fromEntries(prevWeeks.map((w, i) => [w, prevMatchups[i]])), prevTx.flatMap((r) => r ?? []), rosterMap)
     }
   }
 
@@ -852,7 +831,7 @@ const LINES_STAND = 3 * 60 * 60_000
  * What a background check found: nothing to redraw, a patch of fields no model reads, or the league rebuilt. `behind`: the
  * league on screen stands though the prop board has moved on, so the next load will not draw the same one.
  */
-export type Refreshed = { data: LeagueData | null; kind: 'none' | 'patch' | 'rebuild'; changed: string[]; behind?: boolean }
+export type Refreshed = { data: LeagueData | null; behind?: boolean }
 /** What the check's own reads of the cache are for: the calendar, the leagues and the list of drafts say what else to ask. */
 const CHECK_READS = /\/state\/nfl$|\/league\/\d+$|^drafts:/
 
@@ -892,13 +871,13 @@ const whole = (drawn: LeagueData, fresh: LeagueData) => {
  * `drawnAt` is when each copy the drawn load served stale was fetched.
  */
 export const refreshLeague = async (opts: LoadOptions, drawn: LeagueData, s: CacheScope, drawnAt?: Map<string, number>): Promise<Refreshed> => {
-  const none: Refreshed = { data: null, kind: 'none', changed: [] }
+  const none: Refreshed = { data: null }
   s.changedKeys ??= new Set()
   if (opts.provider === 'espn') {
     const fresh = whole(drawn, await loadLeagueData(opts, () => {}, s))
     if (!s.changed) return none
     const m = mergeLeague(drawn, fresh)
-    return { data: m.kind === 'none' ? null : m.data, kind: m.kind, changed: [...s.changedKeys] }
+    return { data: m.kind === 'none' ? null : m.data }
   }
   // Only what has aged is wanted here: the rest is left in the database.
   s.skip ??= (key) => !CHECK_READS.test(key)
@@ -914,10 +893,9 @@ export const refreshLeague = async (opts: LoadOptions, drawn: LeagueData, s: Cac
     ...[...new Set([opts.season ?? drawn.state.league_season ?? drawn.state.season, drawn.league.season])].map((season) => getUserLeagues(drawn.me.user_id, season, s)),
   ])
   await allOf(startRequests(league, state, currentWeekOf(league, state), opts.horizon ?? DEFAULT_HORIZON_MODE, false, s))
-  const changed = [...s.changedKeys]
   if (!s.changed) return none
   const now = Date.now()
-  const kinds = changed.map((k) => light(k, drawn, drawnAt, now))
+  const kinds = [...s.changedKeys].map((k) => light(k, drawn, drawnAt, now))
   if (kinds.every((k) => k != null)) {
     const patch: Partial<LeagueData> = {}
     if (kinds.includes('trending')) {
@@ -937,12 +915,12 @@ export const refreshLeague = async (opts: LoadOptions, drawn: LeagueData, s: Cac
     }
     if (points) {
       const behind = kinds.includes('lines')
-      if (!patch.trending && !patch.matchupsByWeek) return { data: null, kind: 'none', changed, behind }
-      return { data: patchLeague(drawn, patch), kind: 'patch', changed, behind }
+      if (!patch.trending && !patch.matchupsByWeek) return { data: null, behind }
+      return { data: patchLeague(drawn, patch), behind }
     }
   }
   const m = mergeLeague(drawn, whole(drawn, await loadLeagueData(opts, () => {}, { usedStale: false, changed: false, uses: s.uses })))
-  return { data: m.kind === 'none' ? null : m.data, kind: m.kind, changed }
+  return { data: m.kind === 'none' ? null : m.data }
 }
 
 /** The settings (src/App Prefs) a load is built from: changing any of them loads the league again. */

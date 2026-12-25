@@ -252,15 +252,14 @@ export const playoffView = (
 export type MyPlace =
   | { kind: 'none' }
   /** In the winners' bracket. */
-  | { kind: 'in'; seed: number; standing: Standing }
+  | { kind: 'in'; standing: Standing }
   /** Missed the playoffs: your place in the bowl, if the league has one. */
-  | { kind: 'missed'; seed: number; standing: Standing | null }
+  | { kind: 'missed'; standing: Standing | null }
 
 export const myPlace = (v: PlayoffView, me: number | null): MyPlace => {
   if (me == null || !v.winners) return { kind: 'none' }
-  const seed = v.order.indexOf(me) + 1
-  if (v.winners.seeds[me] != null) return { kind: 'in', seed, standing: standingOf(v.winners, me, v.round) }
-  return { kind: 'missed', seed, standing: v.losers ? standingOf(v.losers, me, Math.min(v.round, v.losers.rounds.length - 1)) : null }
+  if (v.winners.seeds[me] != null) return { kind: 'in', standing: standingOf(v.winners, me, v.round) }
+  return { kind: 'missed', standing: v.losers ? standingOf(v.losers, me, Math.min(v.round, v.losers.rounds.length - 1)) : null }
 }
 
 // ---------- Playoff weeks' pairings ----------

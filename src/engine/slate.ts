@@ -105,7 +105,6 @@ export type SlatePlayer = {
 
 export type SlateGame = {
   key: string
-  week: number
   date: string | null
   status: string
   final: boolean
@@ -137,8 +136,6 @@ export type SlateMatchup = {
   b: SlateSide
   /** P(a wins); null while games remain and neither side has a projection. */
   pA: number | null
-  /** The game with the most riding on it for these two. */
-  keyGame: string | null
 }
 
 export type SlateManager = {
@@ -339,7 +336,7 @@ export const buildSlate = (input: SlateInput): Slate => {
           .sort((x, y) => y.swing - x.swing),
       }
     }
-    matchups.push({ a: A.side, b: B.side, pA, keyGame: managers[A.side.rosterId].games[0]?.key ?? null })
+    matchups.push({ a: A.side, b: B.side, pA })
   }
 
   const outGames: SlateGame[] = games
@@ -350,7 +347,6 @@ export const buildSlate = (input: SlateInput): Slate => {
         .sort((x, y) => y.swing - x.swing || Math.abs(y.realized ?? 0) - Math.abs(x.realized ?? 0) || y.proj - x.proj)
       return {
         key,
-        week: g.week,
         date: g.date ?? null,
         status: g.status ?? 'pre_game',
         final: isFinal(g),

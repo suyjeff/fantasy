@@ -101,7 +101,7 @@ export type Recap = {
     /** Most points left on the bench. */
     bench: { rosterId: number; pts: number } | null
     /** Starter furthest past his projection. */
-    boom: { id: string; owner: number; pts: number; proj: number } | null
+    boom: { id: string; pts: number; proj: number } | null
     riser: RecapTeam | null
     faller: RecapTeam | null
   }
@@ -303,7 +303,7 @@ export const buildRecap = (input: RecapInput): Recap => {
         const p = input.proj[id]
         if (p == null || p <= 0) continue
         const pts = t.playersPoints[id] ?? 0
-        if (!boom || pts - p > boom.pts - boom.proj) boom = { id, owner: t.rosterId, pts: round2(pts), proj: round2(p) }
+        if (!boom || pts - p > boom.pts - boom.proj) boom = { id, pts: round2(pts), proj: round2(p) }
       }
   const moved = teams.filter((t) => t.move !== 0)
   const riser = moved.filter((t) => t.move > 0).reduce<RecapTeam | null>((m, t) => (!m || t.move > m.move || (t.move === m.move && t.rankAfter < m.rankAfter) ? t : m), null)

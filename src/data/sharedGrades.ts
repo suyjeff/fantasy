@@ -20,7 +20,6 @@ export type SharedPrior = {
   global: { sum: number; n: number }
   /** `old`: others' grades from version 1 of the read, [grade index, x], re-taken in learn() (absent from an older worker). */
   partners: Record<string, { sum: number; n: number; old?: [number, number][]; dormant: number; untouchable: string[]; askCap: number | null }>
-  clients: number
 }
 
 /** The worker's address, read when needed so the unset case stays a no-op. */
@@ -189,11 +188,11 @@ export const cachedPrior = (league: string): { at: number; prior: SharedPrior } 
 }
 
 /** What other browsers have learned, from the cache when it is under an hour old. Null when sharing is off or the worker is unreachable. */
-export const fetchPrior = async (league: string, force = false): Promise<SharedPrior | null> => {
+export const fetchPrior = async (league: string): Promise<SharedPrior | null> => {
   const base = sharedUrl()
   if (!base || typeof window === 'undefined' || !league) return null
   const hit = cachedPrior(league)
-  if (hit && !force && Date.now() - hit.at < PRIOR_TTL) return hit.prior
+  if (hit && Date.now() - hit.at < PRIOR_TTL) return hit.prior
   try {
     const ctl = new AbortController()
     const t = setTimeout(() => ctl.abort(), 6000)
