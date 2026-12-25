@@ -333,7 +333,7 @@ const WeekPanels = ({ recap, at }: { recap: Recap; at: (i: number) => CSSPropert
   const name = (id: string) => data.players[id]?.name ?? id
   return (
     <>
-      <Section title="The week in three" style={at(0)} className="ff-rv-rise">
+      <Section title="Highlights" style={at(0)} className="ff-rv-rise">
         <div className="grid grid-cols-3 border-s border-t border-ff-line">{headlines(recap).slice(0, 3)}</div>
       </Section>
 

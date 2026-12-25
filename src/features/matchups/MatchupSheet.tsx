@@ -171,7 +171,7 @@ const MatchupSheet = ({ week, a, b }: { week: number; a: number; b: number }) =>
             </table>
           </SheetSection>
         )}
-        <SheetSection title="Who decides it" aside="± win odds">
+        <SheetSection title="Key players" aside="± win odds">
           {deciding && m.deciders.length > 0 && <p className="mb-2 text-12.5 text-ff-text2">Hinges on {deciding}.</p>}
           <div className="-mx-4">
             <Deciders m={m} limit={5} inset="sheet" />
