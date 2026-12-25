@@ -560,22 +560,14 @@ type StatOpt = { mode: 'tiles' | 'list'; cols: number; sub: boolean; cap: number
  * label is never cut with an ellipsis: when even the shortest will not go, the layout is not used. In the league's
  * view a label is a team's name, as names shorten, without the forms that end in an ellipsis.
  */
-const statLabels = (card: TradeCard, s: CardStat) =>
-  memoLabels(card.kind === 'league' && s.key === 'lineup' ? `t|${s.label}` : s.label, () => {
-    if (card.kind === 'league' && s.key === 'lineup') return nameVariants(s.label).filter((t) => !t.endsWith('…'))
-    const l = s.label
+const statLabels = (e: Env, s: CardStat) => {
+  const l = s.label
+  const team = e.card.kind === 'league' && s.key === 'lineup'
+  return memo(e, `label|${team}|${l}`, () => {
     const fill = /^Fills (.+)$/.exec(l)
-    return fill ? [l, fill[1]] : l === 'Playoff odds' ? [l, 'Playoffs', 'PO odds'] : l === 'Title odds' ? [l, 'Title'] : l === 'Consensus value' ? [l, 'Consensus', 'Value'] : l === 'FAAB in' ? [l, 'FAAB'] : [l, l.split(' ')[0]]
+    const ways = team ? nameVariants(l).filter((t) => !t.endsWith('…')) : fill ? [l, fill[1]] : l === 'Playoff odds' ? [l, 'Playoffs', 'PO odds'] : l === 'Title odds' ? [l, 'Title'] : l === 'Consensus value' ? [l, 'Consensus', 'Value'] : l === 'FAAB in' ? [l, 'FAAB'] : [l, l.split(' ')[0]]
+    return [...new Set(ways.map((t) => t.toUpperCase()))]
   })
-const labelMemo = new Map<string, string[]>()
-const memoLabels = (key: string, make: () => string[]) => {
-  let v = labelMemo.get(key)
-  if (!v) {
-    v = [...new Set(make().map((t) => t.toUpperCase()))]
-    if (labelMemo.size > 200) labelMemo.clear()
-    labelMemo.set(key, v)
-  }
-  return v
 }
 /** A unit, longest first: "PTS/WK", "/WK"; "PTS" after a range may go, since the numbers say it. */
 const unitWays = (u: string | null) => (!u ? [''] : u === 'pts/wk' ? ['PTS/WK', '/WK'] : u === 'pts' ? ['PTS', ''] : u === 'pt' ? ['%'] : [u.toUpperCase()])
@@ -606,7 +598,7 @@ const planStats0 = (e: Env, w: number, o: StatOpt): Plan | null => {
   const stripScore = o.strip === 'tile' ? 17 : o.strip === 'row' ? 16 : 0
   /** The label and unit of a figure in a width, fullest first, the unit giving way before the label. */
   const pairOf = (s: CardStat, fits: (lab: string, unit: string) => boolean) => {
-    const labs = statLabels(card, s)
+    const labs = statLabels(e, s)
     const units = unitWays(s.unit)
     const pairs = labs.flatMap((lab, i) => units.map((unit, j) => ({ lab, unit, i, j }))).sort((a, b) => a.i + a.j - (b.i + b.j) || a.i - b.i)
     const hit = pairs.find((x) => fits(x.lab, x.unit))
@@ -1057,29 +1049,11 @@ export const drawTradeCard = (canvas: HTMLCanvasElement, card: TradeCard, format
   const top = drawHeader(e) + gap
   const bottom = drawFooter(e) - gap
   const area = { x: S.pad, y: top, w: S.W - S.pad * 2, h: bottom - top }
-  const all = { sides: true, stats: true, strip: true, note: true }
-  const trace = (plans: Plan[]) => opt.trace?.push(...plans.map((x) => `${x.what} ${x.score.toFixed(1)}`))
-
-  if (!S.wide) {
-    const col = chooseColumn(e, area.w, area.h, all)
-    if (col) {
-      trace(col.plans)
-      place(e, col.plans, area)
-    } else lastResort(e, area, opt)
-    return canvas
-  }
 
   // Wide: the note across the top, then the sides at the left and the figures, the strip among them, in a column at
-  // the right; a card with neither figures nor strip is one column.
-  type Pick = { score: number; draw: () => void; plans: Plan[] }
-  let pick: Pick | null = null
-  const consider = (x: Pick) => {
-    if (!pick || x.score > pick.score) pick = x
-  }
-  if (!card.stats.length && !card.strip) {
-    const one = chooseColumn(e, area.w, area.h, all)
-    if (one) consider({ score: one.score, plans: one.plans, draw: () => place(e, one.plans, area) })
-  } else
+  // the right.
+  let pick: { score: number; draw: () => void; plans: Plan[] } | null = null
+  if (S.wide && (card.stats.length || card.strip))
     for (const lines of card.note ? [S.noteLines, 1] : [0]) {
       const note = lines ? planNote(e, area.w, lines) : null
       const below = { ...area, y: area.y + (note ? note.h + gap : 0), h: area.h - (note ? note.h + gap : 0) }
@@ -1089,8 +1063,10 @@ export const drawTradeCard = (canvas: HTMLCanvasElement, card: TradeCard, format
         const left = chooseColumn(e, lw, below.h, { sides: true, stats: false, strip: false, note: false })
         const right = chooseColumn(e, rw, below.h, { sides: false, stats: true, strip: true, note: false })
         if (!left || !right) continue
-        consider({
-          score: left.score + right.score + (note?.score ?? 0) + 2,
+        const score = left.score + right.score + (note?.score ?? 0) + 2
+        if (pick && score <= pick.score) continue
+        pick = {
+          score,
           plans: [...(note ? [note] : []), ...left.plans, ...right.plans],
           draw: () => {
             note?.draw(area.x, area.y)
@@ -1104,18 +1080,17 @@ export const drawTradeCard = (canvas: HTMLCanvasElement, card: TradeCard, format
             e.ctx.fillRect(below.x + lw + gap - 1, col.y, 2, h)
             place(e, right.plans, { ...col, y: col.y + off, x: below.x + lw + gap * 2, w: rw }, false)
           },
-        })
+        }
       }
     }
-  // The split found no room (the sides too wide for the left column at every share): the one full-width column.
-  if (!(pick as Pick | null)) {
-    const one = chooseColumn(e, area.w, area.h, all)
-    if (one) consider({ score: one.score, plans: one.plans, draw: () => place(e, one.plans, area) })
+  // Every other card, and a wide one whose sides are too wide for the left column at every share: one full column.
+  if (!pick) {
+    const one = chooseColumn(e, area.w, area.h, { sides: true, stats: true, strip: true, note: true })
+    if (one) pick = { ...one, draw: () => place(e, one.plans, area) }
   }
-  const chosen = pick as Pick | null
-  if (chosen) {
-    trace(chosen.plans)
-    chosen.draw()
+  if (pick) {
+    opt.trace?.push(...pick.plans.map((x) => `${x.what} ${x.score.toFixed(1)}`))
+    pick.draw()
   } else lastResort(e, area, opt)
   return canvas
 }
