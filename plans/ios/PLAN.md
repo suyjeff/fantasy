@@ -36,7 +36,7 @@ Final version, 25 December 2026, checked against `main` at `6dc8b6a`. It replace
 
 **Movement.** Family's trays become how players, teams, matchups and games open: one sheet that changes height and keeps what the two views share. The weekly reveal gets the biggest animation. Tabs and live scores get none.
 
-**Order.** Web repo changes first, which can start now and help the web app too. Then the engine on a real phone, one complete path at final quality, a build for the league, and the rest by how often people need it.
+**Order.** Web repo changes first, which can start now and help the web app too. Then, in the simulator and on your own phone, the engine and one complete path at final quality. After that, a build for the league, and the rest by how often people need it.
 
 **Dates that matter.** The last regular-season games are on 10 January, and they're being recorded. The next season starts in early September, about when iOS 28 should arrive, so the app has to be tested on that beta over the summer.
 
@@ -68,7 +68,7 @@ Nothing else is open except this plan.
 4. It missed the largest cost on the phone. What each game is worth, plus round odds, takes 1.0 to 3.2 seconds without a JIT and runs on every open.
 5. It said `src/native/` would import only the engine and data. The logic behind start/sit, live scores, the reveal, playoffs, trade pricing and your reads sits in hooks, features and `src/yours/`, and has to be pulled out first.
 6. It said a saved build is plain JSON. One field, `core.currency.attached`, is a `Set` and comes back empty.
-7. It never said who sets up signing, bundle identifiers or a paid developer account, and everything on a phone waits for those.
+7. It never said who sets up signing, bundle identifiers or a paid developer account, and TestFlight waits for those.
 8. It left out what App Store Connect asks for: a privacy manifest with reasons for `UserDefaults`, the encryption declaration, and test information for outside testers.
 
 **Would have made a test impossible**
@@ -100,7 +100,7 @@ Nothing else is open except this plan.
 | Question | Decision | Why |
 | --- | --- | --- |
 | Which mono? | **Maple Mono** | Free, committed to the repo, rounded like Allo, eight weights. MonoLisa can replace it later by changing one token. Nothing waits on a licence |
-| Internal or external testers? | **Internal for you, external for the league** | Internal builds need no review, so you can start at once. Making eleven friends App Store Connect users would give them roles on your account |
+| Internal or external testers? | **Neither until stage 5, then external** | You can work in the simulator and run it on your own phone from Xcode for free. Making eleven friends App Store Connect users would give them roles on your account |
 | Lowest iOS | **27.0** | Eight APIs in the design start there |
 | Live Activity | **Out**, with a condition for returning | It needs a server that watches games, an Apple push key and a new kind of failure. Reconsider if half the league opens the app on three Sundays in a row |
 | Swift or C for the kernel | **Swift**, with the C version as its test and its fallback | One language in the app, and there's a proven answer to compare with |
@@ -163,12 +163,12 @@ For scale, V8 does the week 1 build in 94 ms and its games' worth in 304.
 
 | Assumption | Settled by |
 | --- | --- |
-| The slowest phone in the league runs this at a similar speed to my container, or better | Task 2.4 |
+| Your phone, and the slowest in the league, run this at a similar speed to my container, or better | Tasks 2.4 and 5.7 |
 | Swift's `log` and `exp` round as C's and JavaScript's do. I couldn't run Swift here: its download site is blocked | Task 2.3 |
 | Time zones in the phone's JavaScriptCore behave as they do here, which the reveal's 6 AM Tuesday depends on | Task 2.2 |
-| Everyone can update to iOS 27, which [runs on iPhone 11 and later](https://appleinsider.com/articles/26/06/08/ios-27-keeps-iphone-11-and-newer-compatibility) | Asking, task 2.1 |
+| Everyone can update to iOS 27, which [runs on iPhone 11 and later](https://appleinsider.com/articles/26/06/08/ios-27-keeps-iphone-11-and-newer-compatibility) | Asking, task 5.6 |
 | A sheet that changes height is smooth enough to feel like Family's trays | Task 4.4 |
-| You have, or will buy, a paid Apple developer account ($99 a year) | Task 2.1 |
+| You'll buy a paid Apple developer account ($99 a year) when it's time to send the app to the league. Nothing before that needs one | Task 5.6 |
 | iOS 28 arrives in mid-September 2027 and the season starts on 9 September. Neither is announced | Task 5.7 |
 | TestFlight's reviewer accepts an app that shows Sleeper and ESPN data | Task 5.7 |
 
@@ -735,12 +735,14 @@ Each task is one pull request with a test that passes or fails without anyone's 
 
 | Task | Files | Needs | Proven by |
 | --- | --- | --- | --- |
-| **2.1 Accounts and phones** (you) | Paid developer account, bundle identifiers for the app and widgets, an App Group, an app record in App Store Connect. Ask the league which iPhone each person has | none | An empty app installs on your phone from TestFlight. Every phone in the league is on the list of models that run iOS 27 |
-| **2.2 The JavaScript host** | `ios/CeeEmCee.xcodeproj`, `ios/Packages/Engine/` | 1.6 | On your phone, each golden league's slices match `ios/Fixtures/` to 12 digits. The reveal's unlock time matches for all 18 weeks, either side of the November clock change |
+| **2.1 An empty app, locally** | `ios/CeeEmCee.xcodeproj`, signed with your free Apple Account | none | It launches in the simulator, and on your iPhone from Xcode over a cable |
+| **2.2 The JavaScript host** | `ios/Packages/Engine/` | 1.6, 2.1 | In the simulator, then on your phone, each golden league's slices match `ios/Fixtures/` to 12 digits. The reveal's unlock time matches for all 18 weeks, either side of the November clock change |
 | **2.3 The Swift kernel** | `ios/Packages/Engine/Sources/Kernel/`, tests fed by `run.mjs kernel` | 1.3 | All 76 runs give the TypeScript's exact counts, on the Mac and on a phone |
-| **2.4 Timings on the slowest phone** | A hidden screen that runs each job 20 times and exports a file | 2.2, 2.3 | At the 95th percentile, on the week 1 and superflex leagues: build plus games' worth under 500 ms, first trade ideas under 1 s and the whole search under 3 s, one live update under 50 ms, peak memory under 300 MB |
+| **2.4 Timings on your phone** | A hidden screen that runs each job 20 times and exports a file | 2.2, 2.3 | At the 95th percentile, on the week 1 and superflex leagues: build plus games' worth under 500 ms, first trade ideas under 1 s and the whole search under 3 s, one live update under 50 ms, peak memory under 300 MB |
 
-**2.4 is the gate.** Nothing in stage 4 starts until it passes or [section 18](#18-what-would-change-the-plan) says what to do instead.
+**2.4 is the gate.** Nothing in stage 4 starts until it passes or [section 18](#18-what-would-change-the-plan) says what to do instead. It's the one job the simulator can't do, since that runs on the Mac's processor.
+
+Everything through stage 4 is built and tested locally. Until 5.6, "the slowest phone" in a test means yours. A [free account](https://developer.apple.com/support/compare-memberships/) covers your own phone, with a reinstall every 7 days. Apple's page doesn't say whether it allows an App Group or associated domains, so if Xcode refuses either, 3.3 keeps its files in the app's own folder and the phone tests in 5.4 and 5.5 wait for 5.6. Task 5.7 runs those tests again on the league's slowest.
 
 ### Stage 3: foundations
 
@@ -774,8 +776,8 @@ One page in the gallery holds the choices left to taste: three roundnesses of Al
 | **5.3 Onboarding, leagues, Settings** | `App/Onboarding/`, `App/Settings/` | 1.8, 3.3 | UI tests from a clean install to Week with a Sleeper user, a user with two leagues, a user with none, and a public ESPN league. Start over leaves nothing on disk or in the Keychain |
 | **5.4 Widgets and notifications** | `ios/Widgets/` | 3.3 | Widget snapshots equal the saved slice. The Tuesday notification's time equals the reveal's for all 18 weeks |
 | **5.5 Links** | `public/.well-known/apple-app-site-association` and a content type in `public/_headers`. The same file from `workers/grades/src/index.ts`. Associated domains in the app | 1.7, 4.1 | On a phone, `/t/` and `/s/` links and `?trade=` and `?reveal=` addresses open the right tray, and every other `ff.sujeff.com` address stays in the browser. Both files answer 200 over https with no redirect |
-| **5.6 What App Store Connect asks for** | `PrivacyInfo.xcprivacy` with a reason for `UserDefaults`, `ITSAppUsesNonExemptEncryption`, test information, a feedback address | 2.1, 5.3 | An upload is accepted with no missing-declaration email |
-| **5.7 Send it to the league** | External group with a public link. Release notes | 5.1 to 5.6 | Apple approves the first build. Then three people, without help, find their score, their opponent's players left and one player's projection: nine out of nine. No crash affects more than one person in a week |
+| **5.6 The paid account and what App Store Connect asks for** | You: a paid developer account, and which iPhone each person in the league has. Then bundle identifiers, the App Group, an app record, `PrivacyInfo.xcprivacy` with a reason for `UserDefaults`, `ITSAppUsesNonExemptEncryption`, test information, a feedback address | 5.3 | An upload is accepted with no missing-declaration email, and installs on your phone from TestFlight |
+| **5.7 Send it to the league** | External group with a public link. Release notes | 5.1 to 5.6 | Apple approves the first build. Then three people, without help, find their score, their opponent's players left and one player's projection: nine out of nine. 2.4's budgets and 4.4's hitch rate hold on the league's slowest phone. No crash affects more than one person in a week |
 
 For 5.5, the app matches only those paths. It asks the worker for a share link with redirects off and reads where it points, so the worker's pages stay as they are.
 
@@ -807,7 +809,7 @@ For 5.5, the app matches only those paths. It asks the worker for a share link w
 
 | When | What |
 | --- | --- |
-| Now to 10 January | The recorder catches weeks 16 to 18. Stage 1 can start. If you want live numbers from a phone this season, 2.1 has to come first |
+| Now to 10 January | The recorder catches weeks 16 to 18. Stage 1 can start. |
 | January to June | Stages 2 to 7, on golden leagues and replays. Fixed order, no dates, because I have no measure of how fast this goes on your Mac |
 | June, when Apple shows iOS 28 | Run every test on the beta each month. Keep building with Xcode 27 until the season is over |
 | July | First external build, so review has time to say no |
