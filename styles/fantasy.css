@@ -2,6 +2,10 @@
  * The app's own look: square geometry, hairlines, IBM Plex Sans for words and Chivo Mono for every number and label,
  * colour only on data and state. Every ink holds 4.5:1 on the panel and the page; series colours are stepped per mode.
  */
+:root {
+  /* The phone top bar's height, notch included, for everything that sits under it. */
+  --ff-top: calc(48px + env(safe-area-inset-top, 0px));
+}
 .ff {
   color-scheme: light;
   /* Zinc, the default theme (src/shared/lib/themes.ts); a chosen theme overrides these inline. */
@@ -57,8 +61,6 @@
   --ff-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ff-ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
   --ff-ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
-  /* The phone top bar's height, notch included, for everything that sits under it. */
-  --ff-top: calc(48px + env(safe-area-inset-top, 0px));
   /* The shell's one inset: the sidebar's and drawer's rows (px-3) and the page gutters share it, so the page's left
      edge sits as far from the sidebar line as the sidebar's own content does (12px; 14px Comfortable, set below). */
   --ff-pad: 12px;
@@ -175,14 +177,15 @@ html[data-ff-density='comfortable'] {
     margin-bottom: -1px;
   }
 }
-/* Focus and anchors land clear of the pinned header (--ff-stick, its bottom edge, set by PageHeader). Only the root
-   reads it, so it is not inherited: inherited, each write restyled the whole page. */
+/* Focus and anchors land clear of the pinned header: --ff-stick, its bottom edge, set by PageHeader, or a phone's top bar
+   where no strip pins under it. Only the root reads it, so it is not inherited: inherited, each write restyled the whole
+   page. */
 @property --ff-stick {
   syntax: '*';
   inherits: false;
 }
 html.ff-page {
-  scroll-padding-top: calc(var(--ff-stick, 0px) + 8px);
+  scroll-padding-top: calc(var(--ff-stick, var(--ff-top)) + 8px);
 }
 
 /* The canvas, wherever no box is painted (behind Safari's toolbar, past a rubber-band): the page's own ground. useTheme

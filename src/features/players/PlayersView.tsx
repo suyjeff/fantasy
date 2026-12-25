@@ -305,11 +305,7 @@ const PlayersView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysi
 
   return (
     <>
-      <PageHeader
-        title="Players"
-        // Empty, for the edge it pins: on a phone it is what keeps focus clear of the top bar (--ff-stick).
-        tabs={<div />}
-      />
+      <PageHeader title="Players" />
       <div className="ff-page-body ff-stack">
         <div className="flex flex-col gap-(--ff-gl) md:flex-row md:flex-wrap md:items-center">
           <FadeStrip className="no-scrollbar ff-bleed ff-gutter flex gap-(--ff-gl) overflow-x-auto md:mx-0! md:flex-wrap md:overflow-visible md:px-0!">
