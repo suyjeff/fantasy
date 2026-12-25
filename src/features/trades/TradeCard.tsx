@@ -312,7 +312,7 @@ const OptionTabs = ({ versions, v, setV, getName, nm }: { versions: TradeIdea[];
   const id = useId()
   return (
     <div className="border-b border-ff-line px-3 pb-2.5 pt-2">
-      <div id={id} aria-hidden className="mb-1 flex items-baseline justify-between gap-2">
+      <div id={id} aria-hidden className="mb-1 flex items-baseline justify-between gap-2 pe-2.75">
         <span className="ff-label min-w-0 truncate">Ways to get {getName}</span>
         <span className="ff-label shrink-0">+pts/wk</span>
       </div>
