@@ -31,6 +31,7 @@ jobs:
     permissions:
       contents: write
       pages: write
+      actions: read
 
     steps:
       - name: Checkout
@@ -40,12 +41,39 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "22"
+          cache: npm
 
       - name: Install dependencies
-        run: npm ci
+        run: |
+          npm ci
+          # Fetched while the site builds, for the Cloudflare step.
+          (grep -o 'wrangler@[0-9.]*' scripts/cf-pages.sh | head -1 | xargs -I{} npx --yes {} --version > /tmp/wrangler.log 2>&1 &)
 
-      # Every run, scheduled ones included: a scheduled run deploys main's head, which must pass whatever its push run did.
+      # A push whose files are exactly those a pull request's checks passed (a merge onto an unchanged main) is not
+      # tested again. Anything else is, scheduled runs included: those deploy main's head, which must pass whatever its
+      # push run did.
+      - name: Were these files checked already?
+        id: checked
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO_ID: ${{ github.repository_id }}
+        run: |
+          tree=$(git rev-parse 'HEAD^{tree}')
+          runs=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=passed-$tree&per_page=100" \
+            --jq ".artifacts[] | select(.expired | not) | .workflow_run | select(.head_repository_id == $REPO_ID) | .id" || true)
+          for run in $runs; do
+            path=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run" --jq .path || true)
+            if [ "$path" = .github/workflows/checks.yml ]; then
+              echo "passed=true" >> "$GITHUB_OUTPUT"
+              echo "Checked in https://github.com/$GITHUB_REPOSITORY/actions/runs/$run"
+              exit 0
+            fi
+          done
+          echo "No checks passed on tree $tree; testing it here."
+
       - name: Test
+        if: steps.checked.outputs.passed != 'true'
         run: npm test
 
       # Never fails the deploy: without snapshots the app reads Sleeper for everything.

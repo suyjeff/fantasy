@@ -6,6 +6,8 @@
     "build": "vite build && node scripts/sw-manifest.mjs",
     "preview": "vite preview",
     "test": "vitest run --passWithNoTests",
+    "test:changed": "vitest run --passWithNoTests --changed origin/main",
+    "check": "node scripts/check.mjs",
     "test:accuracy": "vitest run --config vitest.accuracy.config.ts",
     "lint": "oxlint -c oxlint.config.mts"
   },

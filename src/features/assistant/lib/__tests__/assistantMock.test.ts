@@ -1,13 +1,20 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { runTurn } from '..'
 import type { AsgmCard, AsgmEvent } from '../types'
 import { fixtureLeague } from '@/__tests__/assistantFixture'
 
 const run = async (text: string, signal = new AbortController().signal) => {
   const events: AsgmEvent[] = []
-  await runTurn({ history: [], text, league: fixtureLeague(), provider: 'mock' }, (e) => events.push(e), signal)
+  let over = false
+  const turn = runTurn({ history: [], text, league: fixtureLeague(), provider: 'mock' }, (e) => events.push(e), signal).finally(() => (over = true))
+  while (!over) await vi.advanceTimersByTimeAsync(100)
+  await turn
   return events
 }
+
+// The mock writes at a reader's pace: its pauses pass at once here.
+beforeEach(() => void vi.useFakeTimers())
+afterEach(() => void vi.useRealTimers())
 
 describe('mock provider', () => {
   const kinds = (events: AsgmEvent[]) => events.flatMap((e) => (e.type === 'card' ? [e.card] : []))

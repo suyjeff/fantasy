@@ -3,7 +3,9 @@
 // layout-shift entry with what moved, CLS (largest session window, no recent input) on load, then a flow phase: every
 // tab in the page's tab strip, a player sheet, a team sheet, the first expandable row, the first "show more".
 // Env: PORT (3040: npm run dev; 3041: npm run preview, a production build) LABEL W=390,1280 ONLY=dash,players FLOWS=0 SHOTS=1
+// JOBS=2 (pages at once: half the cores by default, since each phone page runs its CPU throttled)
 const { chromium, devices, HAR, identity, out, base } = require('./har.cjs')
+const { install, settle: still, pool } = require('./settle.cjs')
 const fs = require('fs')
 const LABEL = process.env.LABEL || 'before'
 const OUT = out(`cls/${LABEL}`)
@@ -83,6 +85,7 @@ const context = async (browser, width) => {
     for (const ss of ['2025', '2026']) for (let w = 1; w <= 18; w++) localStorage.setItem(`ff:reveal:${id.leagueId}:${ss}:${w}`, '1')
   }, identity())
   await ctx.addInitScript(observer)
+  await install(ctx)
   return { ctx, phone }
 }
 
@@ -96,13 +99,14 @@ const throttle = async (page, phone) => {
 }
 
 const phase = (p, name) => p.evaluate((n) => (window.__phase = n), name)
-const settle = async (p, ms = 2500) => {
+// Half a second of stillness with nothing left to do: long enough that a shift still to come would have started.
+const settle = async (p, max = 2500) => {
   await p.waitForLoadState('networkidle', { timeout: 15000 }).catch(() => {})
-  await p.waitForTimeout(ms)
+  await still(p, { max, quiet: 500 })
 }
 const closeTop = async (p) => {
   await p.keyboard.press('Escape').catch(() => {})
-  await p.waitForTimeout(900)
+  await still(p, { max: 900 })
 }
 
 // Trusted clicks (CDP input), so shifts within 500ms carry hadRecentInput as they would for a person.
@@ -161,41 +165,41 @@ const flows = async (p, route) => {
 ;(async () => {
   const b = await chromium.launch()
   const results = []
-  for (const width of WIDTHS) {
-    for (const route of ROUTES) {
-      if (ONLY && !ONLY.includes(route)) continue
-      const { ctx, phone } = await context(b, width)
-      const p = await ctx.newPage()
-      await throttle(p, phone)
-      const t0 = Date.now()
-      let err = null
-      try {
-        await p.goto(`${base()}/?asgm=mock#${route}`, { waitUntil: 'load', timeout: 240000 })
-        await p.waitForSelector('main h1, main section, main [role=table], main table', { timeout: 240000 })
-        await settle(p, 3000)
-      } catch (e) {
-        err = String(e).slice(0, 120)
-      }
-      const loadMs = Date.now() - t0
-      const loadShifts = await p.evaluate(() => window.__shifts.filter((s) => s.phase === 'load')).catch(() => [])
-      if (process.env.SHOTS !== '0') await p.screenshot({ path: `${OUT}/${route.replace('/', '-')}-${width}.png` }).catch(() => {})
-      let flowShifts = []
-      if (FLOWS && !err) {
-        try {
-          await flows(p, route)
-        } catch (e) {
-          err = 'flow: ' + String(e).slice(0, 120)
-        }
-        flowShifts = await p.evaluate(() => window.__shifts.filter((s) => s.phase !== 'load')).catch(() => [])
-      }
-      const r = { route, width, loadMs, err, cls: +cls(loadShifts).toFixed(4), n: loadShifts.length, interactive: loadShifts.filter((s) => s.sources.some((x) => x.interactive)).length, loadShifts, flowShifts }
-      results.push(r)
-      const fl = {}
-      for (const s of flowShifts) if (!s.afterInput) fl[s.phase] = (fl[s.phase] || 0) + s.value
-      console.log(`${route.padEnd(9)} ${width}  CLS ${r.cls.toFixed(4)}  shifts ${r.n} (interactive ${r.interactive})  ${Math.round(loadMs / 1000)}s ${err || ''}  flow(no-input): ${Object.entries(fl).map(([k, v]) => `${k}=${v.toFixed(3)}`).join(' ') || '-'}`)
-      fs.writeFileSync(`${OUT}/results.json`, JSON.stringify(results, null, 1))
-      await ctx.close()
+  const pages = WIDTHS.flatMap((width) => ROUTES.filter((r) => !ONLY || ONLY.includes(r)).map((route) => ({ width, route })))
+  await pool(pages, () => async (page, log) => {
+    if (!page) return
+    const { width, route } = page
+    const { ctx, phone } = await context(b, width)
+    const p = await ctx.newPage()
+    await throttle(p, phone)
+    const t0 = Date.now()
+    let err = null
+    try {
+      await p.goto(`${base()}/?asgm=mock#${route}`, { waitUntil: 'load', timeout: 240000 })
+      await p.waitForSelector('main h1, main section, main [role=table], main table', { timeout: 240000 })
+      await settle(p, 3000)
+    } catch (e) {
+      err = String(e).slice(0, 120)
     }
-  }
+    const loadMs = Date.now() - t0
+    const loadShifts = await p.evaluate(() => window.__shifts.filter((s) => s.phase === 'load')).catch(() => [])
+    if (process.env.SHOTS !== '0') await p.screenshot({ path: `${OUT}/${route.replace('/', '-')}-${width}.png` }).catch(() => {})
+    let flowShifts = []
+    if (FLOWS && !err) {
+      try {
+        await flows(p, route)
+      } catch (e) {
+        err = 'flow: ' + String(e).slice(0, 120)
+      }
+      flowShifts = await p.evaluate(() => window.__shifts.filter((s) => s.phase !== 'load')).catch(() => [])
+    }
+    const r = { route, width, loadMs, err, cls: +cls(loadShifts).toFixed(4), n: loadShifts.length, interactive: loadShifts.filter((s) => s.sources.some((x) => x.interactive)).length, loadShifts, flowShifts }
+    results[pages.indexOf(page)] = r
+    const fl = {}
+    for (const s of flowShifts) if (!s.afterInput) fl[s.phase] = (fl[s.phase] || 0) + s.value
+    log(`${route.padEnd(9)} ${width}  CLS ${r.cls.toFixed(4)}  shifts ${r.n} (interactive ${r.interactive})  ${Math.round(loadMs / 1000)}s ${err || ''}  flow(no-input): ${Object.entries(fl).map(([k, v]) => `${k}=${v.toFixed(3)}`).join(' ') || '-'}`)
+    fs.writeFileSync(`${OUT}/results.json`, JSON.stringify(results.filter(Boolean), null, 1))
+    await ctx.close()
+  }, Number(process.env.JOBS) || Math.max(1, require('os').cpus().length >> 1))
   await b.close()
 })()

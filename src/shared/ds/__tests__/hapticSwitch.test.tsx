@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { act, cleanup, render } from '@testing-library/react'
 import React, { useState } from 'react'
 import { WebHaptics } from 'web-haptics'

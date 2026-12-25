@@ -1,30 +1,31 @@
 name: Checks
 
-# Every pull request, and every push to a branch other than main (main deploys through deploy.yml): types, lint, tests,
-# the static build, the service worker's offline and data-only checks, and the layout audits replaying the anonymized
-# league fixture (scripts/audits/fixture, made by scripts/audits/anonymize-har.cjs) against the built out/ served
-# locally. Mark the "checks" job required on main.
+# Every pull request: types, lint, tests, the static build, the service worker's offline and data-only checks, and the
+# layout audits replaying the anonymized league fixture (scripts/audits/fixture, made by scripts/audits/anonymize-har.cjs)
+# against the built out/ served locally. The parts run side by side, each on its own machine and with its own build (a
+# build takes two seconds, less than handing one over), and "checks" passes when they all do: mark it required on main.
+# A branch with no pull request yet is checked by hand (Run workflow); every push to one would run all of this twice.
 
 on:
   pull_request:
-  push:
-    branches-ignore: [main]
+  workflow_dispatch:
 
 concurrency:
   group: checks-${{ github.ref }}
   cancel-in-progress: true
 
-jobs:
-  checks:
-    name: checks
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
-    permissions:
-      contents: read
-    env:
-      PLAYWRIGHT_VERSION: 1.63.0
-      PORT: 3040
+permissions:
+  contents: read
 
+env:
+  PLAYWRIGHT_VERSION: 1.63.0
+  PORT: 3040
+
+jobs:
+  types:
+    name: types, lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -38,36 +39,83 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Type-check
-        run: npx tsc --noEmit -p .
+      - name: Types and lint
+        run: npm run check -- types lint
 
-      - name: Lint
-        run: npm run lint
+  tests:
+    name: tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      tree: ${{ steps.tree.outputs.tree }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
 
       - name: Test
         run: npm test
 
+      # What was checked, by content: deploy.yml skips the tests for a commit whose files are these exactly.
+      - name: Name the tree
+        id: tree
+        run: echo "tree=$(git rev-parse 'HEAD^{tree}')" >> "$GITHUB_OUTPUT"
+
+  audit:
+    name: audit (${{ matrix.audit }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        audit: [heights-390, heights-1280, fixed-bottom, service-worker]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
       - name: Build
         run: npm run build
 
+      # The headless browser alone; the libraries it needs are already on the runner.
       - name: Install Playwright
         run: |
-          npm install --no-save "playwright@${PLAYWRIGHT_VERSION}"
-          npx playwright install --with-deps chromium
+          npm install --no-save --no-audit --no-fund "playwright@${PLAYWRIGHT_VERSION}"
+          npx playwright install --only-shell chromium
 
       - name: Serve out/
         run: |
           nohup python3 -m http.server "$PORT" --bind 127.0.0.1 --directory out > /tmp/serve.log 2>&1 &
-          for i in $(seq 1 30); do curl -sf "http://localhost:$PORT/" > /dev/null && exit 0; sleep 1; done
+          for i in $(seq 1 100); do curl -sf "http://localhost:$PORT/" > /dev/null && exit 0; sleep 0.2; done
           cat /tmp/serve.log
           exit 1
 
-      - name: Audit control heights (390, 1280)
+      - name: Audit control heights
+        if: startsWith(matrix.audit, 'heights-')
+        env:
+          AUDIT: ${{ matrix.audit }}
         run: |
-          W=390,1280 OUT=audit-out/heights node scripts/audits/heights.cjs | tee heights.log
+          W=${AUDIT#heights-} OUT=audit-out/heights node scripts/audits/heights.cjs | tee heights.log
           grep -q ' 0 mismatched rows, 0 clipped controls' heights.log
 
       - name: Audit fixed elements on the phone's bottom edge
+        if: matrix.audit == 'fixed-bottom'
         run: |
           OUT=audit-out/fixedbottom node scripts/audits/fixedbottom.cjs | tee fixedbottom.log
           test -s fixedbottom.log
@@ -82,16 +130,17 @@ jobs:
       # Offline (the page opens from the worker's cache) and a data-only redeploy (no new version): a copy of out/ as
       # build A, served from a directory the audit swaps builds into.
       - name: Audit the service worker (offline, data)
+        if: matrix.audit == 'service-worker'
         run: |
           cp -r out "$RUNNER_TEMP/sw-a"
           mkdir -p "$RUNNER_TEMP/sw-site"
           nohup python3 -m http.server 3050 --bind 127.0.0.1 --directory "$RUNNER_TEMP/sw-site" > /tmp/serve-sw.log 2>&1 &
-          for i in $(seq 1 30); do curl -s -o /dev/null "http://localhost:3050/" && break; sleep 1; done
+          for i in $(seq 1 100); do curl -s -o /dev/null "http://localhost:3050/" && break; sleep 0.2; done
           SITE="$RUNNER_TEMP/sw-site" A="$RUNNER_TEMP/sw-a" PORT=3050 MODE=offline,data node scripts/audits/sw.cjs
 
       # For the preview job: the site as built and checked here.
       - name: Keep the built site
-        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        if: matrix.audit == 'service-worker' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
         uses: actions/upload-artifact@v4
         with:
           name: site
@@ -103,10 +152,38 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: audit-out
+          name: audit-out-${{ matrix.audit }}
           path: audit-out
           retention-days: 7
           if-no-files-found: ignore
+
+  checks:
+    name: checks
+    needs: [types, tests, audit]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every part passed
+        env:
+          RESULTS: ${{ needs.types.result }} ${{ needs.tests.result }} ${{ needs.audit.result }}
+        run: |
+          echo "$RESULTS"
+          [ "$RESULTS" = "success success success" ]
+
+      # Read by deploy.yml: an artifact named for the files that passed. Not from a fork, whose runs it would not trust.
+      - name: Note what passed
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          TREE: ${{ needs.tests.outputs.tree }}
+        run: echo "$TREE" > passed.txt
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        with:
+          name: passed-${{ needs.tests.outputs.tree }}
+          path: passed.txt
+          retention-days: 14
+          overwrite: true
 
   # A pull request from this repository (not a fork, which gets no secrets) is published to pr-N.ff-sujeff.pages.dev
   # once the checks pass. Its own job, and not required, so a Cloudflare problem never blocks a merge. It installs
@@ -115,7 +192,7 @@ jobs:
   preview:
     name: preview
     needs: checks
-    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    if: needs.checks.result == 'success' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 10
     continue-on-error: true

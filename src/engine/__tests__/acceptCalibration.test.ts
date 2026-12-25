@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 // The trade read's calibration: what its words mean on the offers the app actually makes, and the shape of each term.
 // The fixture league (assistantFixture) is a real 10-team league; its suggestions and "Trade for him" packages are the
 // deals people see, so the bands are checked there, tier by tier, alongside small synthetic reads for each term.

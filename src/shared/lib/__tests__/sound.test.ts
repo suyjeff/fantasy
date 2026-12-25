@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { FEEDBACK, feedback } from '../feedback'
 import { GAP_MS, INTENT_MS, OUTCOME_MS, THEME, VOLUME, aquaSound, resetSound, sound, watchSounds } from '../sound'

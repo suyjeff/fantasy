@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { describe, expect, it, beforeEach } from 'vitest'
 import { blocks, cardVerdict, nameIndex, plain, spans } from '../text'
 import { matchupTitle } from '@/engine/waivers'

@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 // The real library on a phone with the Vibration API (Android): what navigator.vibrate is asked to play for each

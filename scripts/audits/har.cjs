@@ -34,8 +34,9 @@ const playable = (src) => {
   const st = fs.statSync(src)
   const dst = path.join(require('os').tmpdir(), `ff-audit-${st.size}-${Math.round(st.mtimeMs)}.har`)
   if (!fs.existsSync(dst)) {
-    fs.writeFileSync(`${dst}.part`, require('zlib').gunzipSync(fs.readFileSync(src)))
-    fs.renameSync(`${dst}.part`, dst)
+    const part = `${dst}.${process.pid}` // two audits may start at once
+    fs.writeFileSync(part, require('zlib').gunzipSync(fs.readFileSync(src)))
+    fs.renameSync(part, dst)
   }
   return dst
 }

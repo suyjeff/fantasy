@@ -20,8 +20,9 @@
 //   native-tick input type checkbox, radio, range, color, file, hidden.
 //   hidden      zero size, visibility hidden, opacity 0, aria-hidden or inert.
 // Env: W=320,390 ONLY=dash,players,... STATES=routes,sheets SHOTS=1 (screenshot each offending row) DENSITY=comfortable
-// PORT=3040 DUMP=file.json (every excluded control, by reason).
+// PORT=3040 JOBS=4 (pages at once) DUMP=file.json (every excluded control, by reason).
 const { launch, context, out, base } = require('./har.cjs')
+const { install, settle, pool } = require('./settle.cjs')
 const OUT = out('heights')
 const WIDTHS = (process.env.W || '320,390,430,1280').split(',').map(Number)
 const ROUTES = ['dash', 'slate', 'trades', 'me', 'waivers', 'startsit', 'teams', 'teams/1', 'playoffs', 'players', 'monke', 'model', 'gm']
@@ -30,12 +31,21 @@ const STATES = (process.env.STATES || 'routes,sheets').split(',')
 const SHOTS = !!process.env.SHOTS
 const TAG = process.env.TAG || 'audit'
 
+const still = (p) => p.addStyleTag({ content: '*, *::before, *::after { transition: none !important; animation: none !important; }' })
 const go = async (p, hash) => {
-  await p.goto(`${base()}/?asgm=mock&r=${Math.random()}#${hash}`, { waitUntil: 'domcontentloaded' })
+  // A task's first load forgets what the last task left behind (open trades, tabs picked), so the order tasks happen to
+  // run in never changes what one of them sees.
+  const fresh = p.stale ? '&fresh=1' : ''
+  p.stale = false
+  await p.goto(`${base()}/?asgm=mock&r=${Math.random()}${fresh}#${hash}`, { waitUntil: 'domcontentloaded' })
   await p.waitForSelector('main [data-page] > *, main h1, main section', { timeout: 240000 })
-  await p.addStyleTag({ content: '*, *::before, *::after { transition: none !important; animation: none !important; }' })
-  await p.waitForTimeout(1800)
-  if (process.env.ALL) await p.evaluate(() => (window.__allRows = true))
+  await still(p)
+  await settle(p)
+}
+/** To another section in the page that is already open: what a tap on the menu does, without a load. */
+const visit = async (p, hash) => {
+  await p.evaluate((h) => { location.hash = h; window.scrollTo(0, 0) }, hash)
+  await settle(p)
 }
 
 // In the page: find the rows. `scope` is a selector for the root to measure (the top dialog or menu), or null for the page.
@@ -188,261 +198,291 @@ function measure(scopeSel) {
   return { rows, excluded, units: list.length, clips }
 }
 
+/** What to visit at a width, each on its own: a section with its tabs, or a sheet and what leads to it. */
+const tasksAt = (width) => {
+  const phone = width < 768
+  const tasks = []
+  const add = (fn, section = null) => tasks.push({ width, section, fn })
+  if (STATES.includes('routes')) for (const route of ROUTES) {
+    if (ONLY && !ONLY.includes(route)) continue
+    add(async ({ p, run }) => {
+      const tabs = await p.evaluate(() => [...(document.querySelector('main [role=tablist]')?.querySelectorAll('[role=tab]') || [])].map((t) => t.textContent.trim()))
+      if (!tabs.length) await run(route)
+      for (let i = 0; i < tabs.length; i++) {
+        await p.evaluate((i) => document.querySelector('main [role=tablist]').querySelectorAll('[role=tab]')[i].click(), i)
+        await settle(p)
+        await run(`${route}/${tabs[i].replace(/\s+\d+$/, '')}`)
+      }
+    }, route)
+  }
+  if (!STATES.includes('sheets')) return tasks
+  const want = (k) => !ONLY || ONLY.includes(k)
+  // The widget menu.
+  if (want('dash') || want('menu')) add(async ({ p, run, log }) => {
+    await go(p, 'dash')
+    const t = p.locator('[data-menu-toggle]').first()
+    if (await t.count()) {
+      await t.click()
+      await settle(p)
+      await run('dash+widget-menu', '[role=menu]')
+      await p.keyboard.press('Escape')
+    } else log(`${width} no widget menu toggle`)
+  })
+  // Start or sit: the player picker, and the full comparison of four.
+  if (want('startsit') || want('picker')) add(async ({ p, run, log }) => {
+    await go(p, 'startsit/players')
+    await p.evaluate(() => [...document.querySelectorAll('main button')].find((x) => /^Add a/.test(x.textContent.trim()))?.click())
+    await settle(p)
+    await run('startsit-picker', '[role=dialog][aria-modal=true]')
+    await p.keyboard.press('Escape')
+  })
+  // Player sheet.
+  if (want('players') || want('playersheet')) add(async ({ p, run, log }) => {
+    await go(p, 'players')
+    await p.locator('main .ff-pn-name').nth(2).evaluate((e) => e.click())
+    await settle(p)
+    await run('player-sheet', '[role=dialog][aria-modal=true]')
+  })
+  // Team sheet.
+  if (want('teams') || want('teamsheet')) add(async ({ p, run, log }) => {
+    await go(p, 'teams')
+    await p.locator('main .ff-tn').nth(1).evaluate((e) => e.click())
+    await settle(p)
+    await run('team-sheet', '[role=dialog][aria-modal=true]')
+  })
+  // Trade builder: empty, then from a trade card.
+  if (want('trades') || want('builder')) add(async ({ p, run, log }) => {
+    await go(p, 'trades')
+    await p.evaluate(() => [...document.querySelectorAll('main button')].find((x) => /Build a trade/.test(x.textContent))?.click())
+    await settle(p)
+    await run('builder-empty', '[role=dialog]')
+    await go(p, 'trades')
+    await p.evaluate(() => [...document.querySelectorAll('main button')].find((x) => /Open in builder/.test(x.textContent))?.click())
+    await settle(p)
+    await run('builder-trade', '[role=dialog]')
+    // A FAAB line with an amount (its remove button and destination beside the field), then a third team (a
+    // destination picker on every line).
+    const faab = p.locator('[role=dialog] input[type=number]:visible').first()
+    if (await faab.count()) {
+      await faab.fill('5')
+      await settle(p)
+      await run('builder-faab', '[role=dialog]')
+    } else log(`${width} no FAAB field`)
+    let third = p.locator('[role=dialog] button:visible').filter({ hasText: /Add a third team/ }).first()
+    if (!(await third.count())) {
+      // A phone's builder opens a trade on its review step; the teams are on the first.
+      await p.locator('[role=dialog] [role=tab]:visible').filter({ hasText: /Pick/ }).first().click().catch(() => {})
+      await settle(p)
+      third = p.locator('[role=dialog] button:visible').filter({ hasText: /Add a third team/ }).first()
+    }
+    if (await third.count()) {
+      await third.click()
+      await settle(p)
+      const pickT = await p.evaluate(() => {
+        const d = [...document.querySelectorAll('[role=dialog]')].pop()
+        const b = d.querySelector('ul[aria-label="Teams in the league"] button')
+        if (b) { b.click(); return b.textContent }
+        return null
+      })
+      await settle(p)
+      if (pickT) await run('builder-three', '[role=dialog]')
+      else log(`${width} could not pick a third team`)
+    } else log(`${width} no Add a third team`)
+    // A second trade: the header grows the open trades' tabs beside New, Minimize and Close.
+    const nu = p.locator('button[aria-label="New trade"]:visible').first()
+    if (await nu.count()) {
+      await nu.click()
+      await settle(p)
+      await run('builder-two', '[role=dialog]')
+    } else log(`${width} no New trade button`)
+  })
+  // Settings, each tab.
+  if (want('settings')) add(async ({ p, run, log }) => {
+    await go(p, 'dash')
+    await p.evaluate(() => (location.hash = 'settings'))
+    await settle(p)
+    const tabs = await p.evaluate(() => [...([...document.querySelectorAll('[role=dialog]')].pop()?.querySelectorAll('[role=tab]') || [])].map((t) => t.textContent.trim()))
+    if (!tabs.length) await run('settings', '[role=dialog]')
+    for (let i = 0; i < tabs.length; i++) {
+      await p.evaluate((i) => [...document.querySelectorAll('[role=dialog]')].pop().querySelectorAll('[role=tab]')[i].click(), i)
+      await settle(p)
+      await run(`settings/${tabs[i]}`, '[role=dialog]')
+    }
+  })
+  // Assistant GM panel (the header button) and the GM page composer.
+  if (want('gm') || want('asgm')) add(async ({ p, run, log }) => {
+    await go(p, 'dash')
+    const bt = p.locator('[data-asgm-trigger]:visible').first()
+    if (await bt.count() && await bt.isVisible()) {
+      await bt.click()
+      await settle(p)
+      await run('asgm-panel', '[role=dialog]')
+      for (const pane of ['Settings', 'Past conversations']) {
+        const b = p.locator(`[role=dialog] button[aria-label="${pane}"]`).first()
+        if (!(await b.count())) { log(`${width} no ${pane} in Assistant GM`); continue }
+        await b.click()
+        await settle(p)
+        await run(`asgm-panel/${pane}`, '[role=dialog]')
+        await b.click().catch(() => {})
+        await settle(p)
+      }
+      await p.keyboard.press('Escape')
+    } else log(`${width} no Assistant GM button visible`)
+  })
+  // An answer on the GM page (the mock provider): its cards and its action buttons.
+  if (want('gm') || want('gmanswer')) add(async ({ p, run, log }) => {
+    await go(p, 'gm')
+    const box = p.locator('textarea[aria-label="Message Assistant GM"]:visible').first()
+    if (await box.count()) {
+      await box.fill('Find me a trade for a running back')
+      await box.press('Enter')
+      await settle(p, { max: 9000 })
+      await run('gm-answer')
+    } else log(`${width} no composer on the GM page`)
+  })
+  // Command palette.
+  if (want('palette')) add(async ({ p, run, log }) => {
+    await go(p, 'dash')
+    await p.keyboard.press('Control+k')
+    await settle(p)
+    await run('palette', '[role=dialog]')
+    await p.keyboard.press('Escape')
+  })
+  // The tour (first steps) and the weekly power reveal (start and end), from the palette.
+  const fromPalette = async (p, text) => {
+    await go(p, 'dash')
+    await p.keyboard.press('Control+k')
+    await settle(p)
+    await p.keyboard.type(text)
+    await settle(p)
+    await p.keyboard.press('Enter')
+    await settle(p)
+  }
+  if (want('tour')) add(async ({ p, run, log }) => {
+    await fromPalette(p, 'Replay the tour')
+    for (let i = 0; i < 3; i++) {
+      await run(`tour/${i + 1}`, '[role=dialog]')
+      const next = p.locator('[role=dialog] button').filter({ hasText: /^Next/ }).last()
+      if (!(await next.count())) break
+      await next.click()
+      await settle(p)
+    }
+  })
+  if (want('reveal')) add(async ({ p, run, log }) => {
+    await fromPalette(p, 'Replay the week')
+    await run('reveal/start', '[role=dialog]')
+    const skip = p.locator('[role=dialog] button').filter({ hasText: /^Skip/i }).last()
+    if (await skip.count()) {
+      await skip.click()
+      await settle(p)
+      await run('reveal/end', '[role=dialog]')
+    }
+    const share = p.locator('[role=dialog] button[title="Share the power rank"]:visible').last()
+    if (await share.count()) {
+      await share.click()
+      await settle(p)
+      await run('reveal/share', '[role=dialog]')
+    }
+  })
+  if (want('tradeshare')) add(async ({ p, run, log }) => {
+    await go(p, 'trades')
+    await p.evaluate(() => [...document.querySelectorAll('main button')].find((x) => /Open in builder/.test(x.textContent))?.click())
+    await settle(p)
+    const share = p.locator('[role=dialog] button[aria-label="Share this trade"], [role=dialog] button[title="Share this trade"], button[aria-label="Share this trade"]')
+    if (await share.count()) {
+      await share.first().click()
+      await settle(p)
+      await run('trade-share', '[role=dialog]')
+    } else log(`${width} no trade share button`)
+  })
+  // Phone trades: the Filters row opened.
+  if (phone && want('filters')) add(async ({ p, run, log }) => {
+    await go(p, 'trades')
+    const f = p.locator('main button').filter({ hasText: /^Filters/ }).first()
+    if (await f.count()) {
+      await f.click()
+      await settle(p)
+      await run('trades+filters')
+    }
+  })
+  // The phone drawer.
+  if (phone && (want('drawer'))) add(async ({ p, run, log }) => {
+    await go(p, 'dash')
+    await p.click('button[aria-label="Open menu"]')
+    await settle(p)
+    await run('drawer', '[role=dialog][aria-label="Menu"]')
+  })
+  return tasks
+}
+
 ;(async () => {
   const b = await launch()
   const found = []
   const exclusions = {}
   let states = 0
-  for (const width of WIDTHS) {
-    const phone = width < 768
-    const ctx = await context(b, { width, height: phone ? 800 : 900 })
-    if (process.env.DENSITY) await ctx.addInitScript((d) => {
-      const prefs = JSON.parse(localStorage.getItem('ff:prefs') || '{}')
-      localStorage.setItem('ff:prefs', JSON.stringify({ ...prefs, density: d }))
-    }, process.env.DENSITY)
-    const p = await ctx.newPage()
-    const run = async (name, scope = null) => {
-      states++
-      const r = await p.evaluate(measure, scope)
-      for (const [k, v] of Object.entries(r.excluded)) {
-        exclusions[k] = exclusions[k] || new Set()
-        v.forEach((x) => exclusions[k].add(x))
-      }
-      if (r.note) console.log(`${width} ${name}: ${r.note}`)
-      for (const c of r.clips || []) {
-        found.push({ width, name, clip: c })
-        console.log(`CLIP ${width} ${name} :: ${c}`)
-      }
-      const ov = await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
-      if (ov > 0) console.log(`OVERFLOW ${width} ${name} ${ov}px`)
-      console.log(`STATE ${width} ${name} controls=${r.units}`)
-      for (const row of r.rows) {
-        const key = `${width} ${name} ${row.items.join(' | ')}`
-        found.push({ width, name, ...row })
-        console.log(`MISMATCH ${width} ${name} :: ${row.where} :: spread ${row.spread} :: ${row.items.join(' | ')}`)
-        if (SHOTS) {
-          const bx = row.box
-          try {
-            await p.screenshot({ path: `${OUT}/${TAG}-${width}-${name.replace(/[^a-z0-9]+/gi, '_')}-${found.length}.png`, fullPage: false, clip: { x: Math.max(0, bx.x - 12), y: Math.max(0, bx.y - 12), width: Math.min(width - Math.max(0, bx.x - 12), bx.w + 24), height: bx.h + 24 } })
-          } catch {}
-        }
-      }
+  // A worker keeps its page for as long as the width does. Sections are visited in the open page; a sheet's task loads
+  // the page afresh, and so does the first section after one.
+  const worker = () => {
+    let ctx = null
+    let p = null
+    let at = null
+    let clean = false
+    const open = async (width) => {
+      if (at === width) return
+      await ctx?.close()
+      ctx = await context(b, { width, height: width < 768 ? 800 : 900 })
+      if (process.env.DENSITY) await ctx.addInitScript((d) => {
+        const prefs = JSON.parse(localStorage.getItem('ff:prefs') || '{}')
+        localStorage.setItem('ff:prefs', JSON.stringify({ ...prefs, density: d }))
+      }, process.env.DENSITY)
+      await ctx.addInitScript(() => {
+        if (!new URLSearchParams(location.search).has('fresh')) return
+        const seeded = /^ff:(prefs$|tour:|reveal:)/ // har.cjs writes these on every load
+        for (const k of Object.keys(localStorage)) if (!seeded.test(k)) localStorage.removeItem(k)
+        sessionStorage.clear()
+      })
+      await install(ctx)
+      p = await ctx.newPage()
+      at = width
+      clean = false
     }
-    const scrollTo = async (sel) => p.evaluate((s) => document.querySelector(s)?.scrollIntoView({ block: 'center' }), sel)
-
-    if (STATES.includes('routes')) for (const route of ROUTES) {
-      if (ONLY && !ONLY.includes(route)) continue
-      await go(p, route)
-      await p.waitForSelector('main [role=tablist] [role=tab]', { timeout: 5000 }).catch(() => {})
-      const tabs = await p.evaluate(() => [...(document.querySelector('main [role=tablist]')?.querySelectorAll('[role=tab]') || [])].map((t) => t.textContent.trim()))
-      if (!tabs.length) await run(route)
-      for (let i = 0; i < tabs.length; i++) {
-        await p.evaluate((i) => document.querySelector('main [role=tablist]').querySelectorAll('[role=tab]')[i].click(), i)
-        await p.waitForTimeout(1200)
-        await run(`${route}/${tabs[i].replace(/\s+\d+$/, '')}`)
-      }
-    }
-
-    if (STATES.includes('sheets')) {
-      const want = (k) => !ONLY || ONLY.includes(k)
-      // The widget menu.
-      if (want('dash') || want('menu')) {
-        await go(p, 'dash')
-        const t = p.locator('[data-menu-toggle]').first()
-        if (await t.count()) {
-          await t.click()
-          await p.waitForTimeout(500)
-          await run('dash+widget-menu', '[role=menu]')
-          await p.keyboard.press('Escape')
-        } else console.log(`${width} no widget menu toggle`)
-      }
-      // Start or sit: the player picker, and the full comparison of four.
-      if (want('startsit') || want('picker')) {
-        await go(p, 'startsit/players')
-        await p.evaluate(() => [...document.querySelectorAll('main button')].find((x) => /^Add a/.test(x.textContent.trim()))?.click())
-        await p.waitForTimeout(1500)
-        await run('startsit-picker', '[role=dialog][aria-modal=true]')
-        await p.keyboard.press('Escape')
-      }
-      // Player sheet.
-      if (want('players') || want('playersheet')) {
-        await go(p, 'players')
-        await p.locator('main .ff-pn-name').nth(2).evaluate((e) => e.click())
-        await p.waitForTimeout(1500)
-        await run('player-sheet', '[role=dialog][aria-modal=true]')
-      }
-      // Team sheet.
-      if (want('teams') || want('teamsheet')) {
-        await go(p, 'teams')
-        await p.locator('main .ff-tn').nth(1).evaluate((e) => e.click())
-        await p.waitForTimeout(1500)
-        await run('team-sheet', '[role=dialog][aria-modal=true]')
-      }
-      // Trade builder: empty, then from a trade card.
-      if (want('trades') || want('builder')) {
-        await go(p, 'trades')
-        await p.evaluate(() => [...document.querySelectorAll('main button')].find((x) => /Build a trade/.test(x.textContent))?.click())
-        await p.waitForTimeout(1500)
-        await run('builder-empty', '[role=dialog]')
-        await go(p, 'trades')
-        await p.evaluate(() => [...document.querySelectorAll('main button')].find((x) => /Open in builder/.test(x.textContent))?.click())
-        await p.waitForTimeout(1800)
-        await run('builder-trade', '[role=dialog]')
-        // A FAAB line with an amount (its remove button and destination beside the field), then a third team (a
-        // destination picker on every line).
-        const faab = p.locator('[role=dialog] input[type=number]:visible').first()
-        if (await faab.count()) {
-          await faab.fill('5')
-          await p.waitForTimeout(800)
-          await run('builder-faab', '[role=dialog]')
-        } else console.log(`${width} no FAAB field`)
-        let third = p.locator('[role=dialog] button:visible').filter({ hasText: /Add a third team/ }).first()
-        if (!(await third.count())) {
-          // A phone's builder opens a trade on its review step; the teams are on the first.
-          await p.locator('[role=dialog] [role=tab]:visible').filter({ hasText: /Pick/ }).first().click().catch(() => {})
-          await p.waitForTimeout(800)
-          third = p.locator('[role=dialog] button:visible').filter({ hasText: /Add a third team/ }).first()
+    return async (task, log) => {
+      if (!task) return ctx?.close()
+      const { width } = task
+      await open(width)
+      p.stale = true
+      if (task.section) await (clean ? visit : go)(p, task.section)
+      clean = !!task.section
+      const run = async (name, scope = null) => {
+        states++
+        const r = await p.evaluate(measure, scope)
+        for (const [k, v] of Object.entries(r.excluded)) {
+          exclusions[k] = exclusions[k] || new Set()
+          v.forEach((x) => exclusions[k].add(x))
         }
-        if (await third.count()) {
-          await third.click()
-          await p.waitForTimeout(600)
-          const pickT = await p.evaluate(() => {
-            const d = [...document.querySelectorAll('[role=dialog]')].pop()
-            const b = d.querySelector('ul[aria-label="Teams in the league"] button')
-            if (b) { b.click(); return b.textContent }
-            return null
-          })
-          await p.waitForTimeout(1000)
-          if (pickT) await run('builder-three', '[role=dialog]')
-          else console.log(`${width} could not pick a third team`)
-        } else console.log(`${width} no Add a third team`)
-        // A second trade: the header grows the open trades' tabs beside New, Minimize and Close.
-        const nu = p.locator('button[aria-label="New trade"]:visible').first()
-        if (await nu.count()) {
-          await nu.click()
-          await p.waitForTimeout(1500)
-          await run('builder-two', '[role=dialog]')
-        } else console.log(`${width} no New trade button`)
-      }
-      // Settings, each tab.
-      if (want('settings')) {
-        await go(p, 'dash')
-        await p.evaluate(() => (location.hash = 'settings'))
-        await p.waitForTimeout(1500)
-        const tabs = await p.evaluate(() => [...([...document.querySelectorAll('[role=dialog]')].pop()?.querySelectorAll('[role=tab]') || [])].map((t) => t.textContent.trim()))
-        if (!tabs.length) await run('settings', '[role=dialog]')
-        for (let i = 0; i < tabs.length; i++) {
-          await p.evaluate((i) => [...document.querySelectorAll('[role=dialog]')].pop().querySelectorAll('[role=tab]')[i].click(), i)
-          await p.waitForTimeout(800)
-          await run(`settings/${tabs[i]}`, '[role=dialog]')
+        if (r.note) log(`${width} ${name}: ${r.note}`)
+        for (const c of r.clips || []) {
+          found.push({ width, name, clip: c })
+          log(`CLIP ${width} ${name} :: ${c}`)
         }
-      }
-      // Assistant GM panel (the header button) and the GM page composer.
-      if (want('gm') || want('asgm')) {
-        await go(p, 'dash')
-        const bt = p.locator('[data-asgm-trigger]:visible').first()
-        if (await bt.count() && await bt.isVisible()) {
-          await bt.click()
-          await p.waitForTimeout(1500)
-          await run('asgm-panel', '[role=dialog]')
-          for (const pane of ['Settings', 'Past conversations']) {
-            const b = p.locator(`[role=dialog] button[aria-label="${pane}"]`).first()
-            if (!(await b.count())) { console.log(`${width} no ${pane} in Assistant GM`); continue }
-            await b.click()
-            await p.waitForTimeout(900)
-            await run(`asgm-panel/${pane}`, '[role=dialog]')
-            await b.click().catch(() => {})
-            await p.waitForTimeout(500)
+        const ov = await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+        if (ov > 0) log(`OVERFLOW ${width} ${name} ${ov}px`)
+        log(`STATE ${width} ${name} controls=${r.units}`)
+        for (const row of r.rows) {
+          const n = found.push({ width, name, ...row })
+          log(`MISMATCH ${width} ${name} :: ${row.where} :: spread ${row.spread} :: ${row.items.join(' | ')}`)
+          if (SHOTS) {
+            const bx = row.box
+            try {
+              await p.screenshot({ path: `${OUT}/${TAG}-${width}-${name.replace(/[^a-z0-9]+/gi, '_')}-${n}.png`, fullPage: false, clip: { x: Math.max(0, bx.x - 12), y: Math.max(0, bx.y - 12), width: Math.min(width - Math.max(0, bx.x - 12), bx.w + 24), height: bx.h + 24 } })
+            } catch {}
           }
-          await p.keyboard.press('Escape')
-        } else console.log(`${width} no Assistant GM button visible`)
-      }
-      // An answer on the GM page (the mock provider): its cards and its action buttons.
-      if (want('gm') || want('gmanswer')) {
-        await go(p, 'gm')
-        const box = p.locator('textarea[aria-label="Message Assistant GM"]:visible').first()
-        if (await box.count()) {
-          await box.fill('Find me a trade for a running back')
-          await box.press('Enter')
-          await p.waitForTimeout(9000)
-          await run('gm-answer')
-        } else console.log(`${width} no composer on the GM page`)
-      }
-      // Command palette.
-      if (want('palette')) {
-        await go(p, 'dash')
-        await p.keyboard.press('Control+k')
-        await p.waitForTimeout(800)
-        await run('palette', '[role=dialog]')
-        await p.keyboard.press('Escape')
-      }
-      // The tour (first steps) and the weekly power reveal (start and end), from the palette.
-      const fromPalette = async (text) => {
-        await go(p, 'dash')
-        await p.keyboard.press('Control+k')
-        await p.waitForTimeout(600)
-        await p.keyboard.type(text)
-        await p.waitForTimeout(300)
-        await p.keyboard.press('Enter')
-        await p.waitForTimeout(2000)
-      }
-      if (want('tour')) {
-        await fromPalette('Replay the tour')
-        for (let i = 0; i < 3; i++) {
-          await run(`tour/${i + 1}`, '[role=dialog]')
-          const next = p.locator('[role=dialog] button').filter({ hasText: /^Next/ }).last()
-          if (!(await next.count())) break
-          await next.click()
-          await p.waitForTimeout(700)
         }
       }
-      if (want('reveal')) {
-        await fromPalette('Replay the week')
-        await run('reveal/start', '[role=dialog]')
-        const skip = p.locator('[role=dialog] button').filter({ hasText: /^Skip/i }).last()
-        if (await skip.count()) {
-          await skip.click()
-          await p.waitForTimeout(1500)
-          await run('reveal/end', '[role=dialog]')
-        }
-        const share = p.locator('[role=dialog] button[title="Share the power rank"]:visible').last()
-        if (await share.count()) {
-          await share.click()
-          await p.waitForTimeout(1500)
-          await run('reveal/share', '[role=dialog]')
-        }
-      }
-      if (want('tradeshare')) {
-        await go(p, 'trades')
-        await p.evaluate(() => [...document.querySelectorAll('main button')].find((x) => /Open in builder/.test(x.textContent))?.click())
-        await p.waitForTimeout(1800)
-        const share = p.locator('[role=dialog] button[aria-label="Share this trade"], [role=dialog] button[title="Share this trade"], button[aria-label="Share this trade"]')
-        if (await share.count()) {
-          await share.first().click()
-          await p.waitForTimeout(1500)
-          await run('trade-share', '[role=dialog]')
-        } else console.log(`${width} no trade share button`)
-      }
-      // Phone trades: the Filters row opened.
-      if (phone && want('filters')) {
-        await go(p, 'trades')
-        const f = p.locator('main button').filter({ hasText: /^Filters/ }).first()
-        if (await f.count()) {
-          await f.click()
-          await p.waitForTimeout(800)
-          await run('trades+filters')
-        }
-      }
-      // The phone drawer.
-      if (phone && (want('drawer'))) {
-        await go(p, 'dash')
-        await p.click('button[aria-label="Open menu"]')
-        await p.waitForTimeout(1000)
-        await run('drawer', '[role=dialog][aria-label="Menu"]')
-      }
+      await task.fn({ p, run, log })
     }
-    await ctx.close()
   }
+  await pool(WIDTHS.flatMap(tasksAt), worker)
   console.log(`\n${states} states, ${found.filter((f) => !f.clip).length} mismatched rows, ${found.filter((f) => f.clip).length} clipped controls`)
   if (process.env.DUMP) require('fs').writeFileSync(process.env.DUMP, JSON.stringify(Object.fromEntries(Object.entries(exclusions).map(([k, v]) => [k, [...v]])), null, 1))
   console.log('\nExclusions:')

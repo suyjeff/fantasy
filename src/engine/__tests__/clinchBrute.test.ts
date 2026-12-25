@@ -27,7 +27,7 @@ const makeCase = (u: () => number): Case => {
   const n = u() < 0.5 ? 4 : 6
   const teams = Array.from({ length: n }, (_, i) => i + 1)
   const divided = n === 6 && u() < 0.4
-  // Division cases enumerate every tiebreak order (6! of them), so they keep to two weeks.
+  // Division cases keep to two weeks: who wins each division moves everyone.
   const weeks = Math.floor(u() * (divided ? 3 : 4))
   const played = 4 + Math.floor(u() * 6)
   const record: Case['record'] = {}
@@ -47,19 +47,29 @@ const makeCase = (u: () => number): Case => {
   return { teams, record, schedule, weeks, spots, divisions }
 }
 
+/** Every order points-for can put the teams in, as far as seeding can tell: it only ever breaks a tie in wins, so the
+ *  orders that differ among teams level with each other are all of them. */
+const tiebreaks = (teams: number[], wins: Record<number, number>): number[][] => {
+  const level = new Map<number, number[]>()
+  for (const t of teams) level.set(wins[t], [...(level.get(wins[t]) ?? []), t])
+  return [...level.values()].reduce<number[][]>((orders, group) => orders.flatMap((o) => permutations(group).map((p) => [...o, ...p])), [[]])
+}
+
 /** Every team's fate over all outcomes × tiebreak orders: 'in', 'out', or null when some world disagrees. */
 const bruteForce = (c: Case): Record<number, 'in' | 'out' | null> => {
   const seen: Record<number, { in: boolean; out: boolean }> = {}
   for (const t of c.teams) seen[t] = { in: false, out: false }
-  // Without divisions a team's seat depends only on where it falls among teams level with it, so seating it last
-  // and first among them covers every order. With divisions, who wins each division moves everyone: all orders.
-  const orders = c.divisions ? permutations(c.teams) : c.teams.flatMap((t) => [[t, ...c.teams.filter((o) => o !== t)], [...c.teams.filter((o) => o !== t), t]])
+  const done = new Set<string>()
   const g = c.schedule.length
   for (let mask = 0; mask < 1 << g; mask++) {
     const wins: Record<number, number> = {}
     for (const t of c.teams) wins[t] = c.record[t].wins + 0.5 * c.record[t].ties
     c.schedule.forEach((x, i) => (wins[(mask >> i) & 1 ? x.a : x.b] += 1))
-    for (const order of orders) {
+    // Different results that leave the same standings seed the same.
+    const standings = c.teams.map((t) => wins[t]).join()
+    if (done.has(standings)) continue
+    done.add(standings)
+    for (const order of tiebreaks(c.teams, wins)) {
       const pf = Object.fromEntries(order.map((t, i) => [t, i]))
       const seeded = seedOrder(c.teams, (t) => wins[t], (t) => pf[t], c.divisions ? (t) => c.divisions![t] : undefined)
       seeded.forEach((t, i) => (i < c.spots ? (seen[t].in = true) : (seen[t].out = true)))
