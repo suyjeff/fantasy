@@ -58,8 +58,7 @@ import { useOneGame } from '@/shared/hooks/useOneGame'
 import { newsAgo } from '@/shared/lib/labels'
 import { mean } from '@/shared/lib/num'
 
-// Three questions, a page each. Overview: what to do now and why the team is where it is. Lineup: who starts this
-// week, slot by slot, and how strong each slot is against the league. Roster: every player and what each is worth.
+// Overview: what to do now, and why. Lineup: who starts this week, and how strong each slot is. Roster: what each is worth.
 type Sub = 'overview' | 'news' | 'lineup' | 'roster'
 // Wide screens keep the news under Overview; on phones it is a page of its own.
 const WIDE_SUBS: Sub[] = ['overview', 'lineup', 'roster']
@@ -73,8 +72,7 @@ const RangeText = ({ r }: { r: { low: number; high: number } }) => (
 )
 
 /**
- * One player's news as a card on two columns: the portrait and each reason's square share the narrow one, and the
- * name, his line and every reason's words start on the same edge of the wide one.
+ * One player's news: the portrait and each reason's square share a narrow column, every word starts on the wide one's edge.
  */
 const NewsCard = ({ id, data, item }: { id: string; data: LeagueData; item?: NewsItem }) => {
   const players = data.players

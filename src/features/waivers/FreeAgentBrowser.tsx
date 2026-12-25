@@ -16,9 +16,8 @@ const PAGE = 50
 const FA_SORTS: FaSort[] = ['week', 'value', 'trend', 'gain']
 
 /**
- * Every player you can add, free agents and waiver claims alike: filter by position, sort by this week, the rest of
- * the season, what the rest of Sleeper is adding, or what he would do for your lineup, and search by name or team.
- * The pool is a few hundred rows; it is filtered and sorted in memory and drawn fifty at a time.
+ * Every player you can add, free agents and waiver claims alike. The pool is a few hundred rows: filtered and sorted in
+ * memory, drawn fifty at a time.
  */
 const FreeAgentBrowser = ({
   data,

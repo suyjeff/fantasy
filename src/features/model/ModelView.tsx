@@ -66,10 +66,7 @@ const near = (a: number, b: number, eps: number) => Math.abs(a - b) <= eps
 
 // ---------- Console pieces ----------
 
-/**
- * One tunable. The track carries a tick at the default so you can see how far
- * you have pushed it; the readout turns accent when it is off default.
- */
+/** One tunable, with a tick at its default. */
 const Param = ({
   label,
   value,
@@ -83,10 +80,7 @@ const Param = ({
   className,
   onRelease = false,
 }: {
-  /**
-   * Apply on release rather than on every step: a drag shows its value as it goes and sets it once let go (each arrow
-   * key still sets it at once). For settings that redo the whole forecast, the season simulation included.
-   */
+  /** Set on release, not on every step (arrow keys still set at once): for settings that redo the season simulation. */
   onRelease?: boolean
   label: string
   value: number
@@ -99,9 +93,8 @@ const Param = ({
   hint?: ReactNode
   className?: string
 }) => {
-  // The value under the thumb while a drag is held, set when it is let go. Let go is the input's change event, or
-  // the pointer lifting, cancelled or focus leaving (a drag that ends where it began fires no change): each settles
-  // the draft, and sets the value only if it moved. A new value from outside (reset, Reset all) drops any draft.
+  // The value under the thumb while a drag is held. It settles on the input's change event, or on the pointer lifting,
+  // cancelled or focus leaving, since a drag that ends where it began fires no change. A new value from outside drops it.
   const [draft, setDraft] = useState<number | null>(null)
   const [was, setWas] = useState(value)
   if (was !== value) {
@@ -239,10 +232,8 @@ const ModelView = ({ mode, data, analysis, sub, onSub, model, setModel, weights,
   // A link to any tab, on whichever page holds it.
   const open = (s: string) => (subs.includes(s as Sub) ? onSub(s) : go(TUNING.includes(s as Sub) ? 'model' : 'monke', s))
 
-  // The same league run at the defaults, so every readout can show what your settings moved.
-  // Weights alone only re-rank, so that case skips the full re-analysis.
-  // From the model as the page has settled on it (src/App defers it), so the defaults' analysis runs in the same
-  // deferred render as the page's own, never in the slider's release.
+  // The same league at the defaults, so every readout can show what your settings moved. Read off the settled model, so
+  // it runs in the page's deferred render, never in the slider's release.
   const settled = useDeferredValue(model)
   const modelChanged = diffList(settled, weights).some((k) => !k.startsWith('w.'))
   // The defaults' analysis depends on the league alone: worked out once, not again for every step of a slider.

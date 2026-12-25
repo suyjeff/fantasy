@@ -14,9 +14,7 @@ import { forgetAll } from '@/shared/lib/storage'
 import { SETTINGS_TABS, type SettingsTab } from '@/shared/shell/settingsTabs'
 import FeedbackForm from './FeedbackForm'
 
-// Settings, as a dialog over whatever page is open: a list of categories down the left (a strip of tabs along the
-// top on phones) and the picked one's settings on the right, one row each, name and a line on what it does at the
-// left, the control at the right. Everything applies and saves as it is changed.
+// Settings, as a dialog over whatever page is open. Everything applies and saves as it is changed.
 
 /** The league's sync, for the Data pane. */
 type SyncInfo = {
@@ -60,10 +58,7 @@ const HORIZON_LONG: Record<HorizonMode, string> = {
 /** The width every dropdown and slider takes on wide screens, so their edges make one column down the pane. */
 const CONTROL = 'md:w-[220px]'
 
-/**
- * A run of rows. A pane with more than one run titles each; a pane that is one run leaves it untitled, since the tab
- * already names it.
- */
+/** A run of rows, titled only in a pane with more than one: the tab names a pane that is one run. */
 const Section = ({ title, children }: { title?: string; children: ReactNode }) => {
   const id = useId()
   return (
@@ -78,10 +73,7 @@ const Section = ({ title, children }: { title?: string; children: ReactNode }) =
   )
 }
 
-/**
- * One setting: its name and a line on what it does on the left, its control on the right. `stack` puts the control
- * under the name on phones, for one that wants the full width (a long dropdown, a slider).
- */
+/** One setting. `stack` puts the control under the name on phones, for one that wants the full width. */
 const Row = ({ label, hint, children, stack, top, labelId }: { label: ReactNode; hint?: ReactNode; children: ReactNode; stack?: boolean; /** Name and control from the top, for a tall control. */ top?: boolean; labelId?: string }) => (
   <div className={cx('flex min-h-[52px] gap-x-6 py-2.5', stack ? cx('flex-col gap-y-2 md:flex-row', top ? 'md:items-start' : 'md:items-center') : 'items-center')}>
     <div className="min-w-0 flex-1">
@@ -415,9 +407,8 @@ const TabList = ({ tab, onTab, vertical, idBase }: { tab: SettingsTab; onTab: (t
 }
 
 /**
- * The settings dialog. Wide screens: a centred panel that fades and settles in, the page dimmed behind. Phones: a
- * sheet the height of the screen that swipes down to close. Focus moves in and stays in, Escape and the backdrop
- * close it, the page behind holds still, and focus goes back to what opened it.
+ * The settings dialog: a centred panel on wide screens; on phones a sheet the height of the screen that swipes down to
+ * close.
  */
 const Settings = (props: SettingsProps) => {
   const { tab, onTab, onClose, reopen } = props

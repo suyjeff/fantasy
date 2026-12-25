@@ -12,10 +12,8 @@ import { useAsgmControl } from '@/features/assistant/AsgmProvider'
 import { SETTINGS_TABS, type SettingsTab } from '@/shared/shell/settingsTabs'
 import { readJson, writeStored } from '@/shared/lib/storage'
 
-// Cmd/Ctrl+K: one box that reaches every section and tab, every player in the
-// league's pool, every team, and the settings worth changing in a hurry.
-// Results rank by how well the query matches (whole word, word start, inside,
-// then letters in order), players then by how much they matter here.
+// Cmd/Ctrl+K: every section, tab, player and team, and the settings worth changing in a hurry. Ranked by how well the
+// query matches, then by how much a player matters here.
 
 type Item = {
   id: string
@@ -248,7 +246,7 @@ const CommandPalette = ({
         ? { id: 'density:comfortable', group: 'Actions', label: 'Comfortable density', keywords: 'larger text type size bigger rows spacing', run: () => onDensity('comfortable') }
         : { id: 'density:compact', group: 'Actions', label: 'Compact density', keywords: 'smaller text type size dense rows spacing', run: () => onDensity('compact') },
     )
-    // The builder is a panel over any page now, not a Trades tab, so it opens straight from here.
+    // The builder is a panel over any page, so it opens straight from here.
     if (dock)
       items.push({ id: 'build', group: 'Actions', label: 'Build a trade', keywords: 'trade builder deal offer new', icon: <TradeIcon size={14} />, weight: 2, run: () => dock.open() })
     // Each trade already open in the dock, to go straight back to, by the number its bar and the switcher show.

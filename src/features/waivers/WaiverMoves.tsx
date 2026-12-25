@@ -41,9 +41,8 @@ const laterText = (later?: { week: number; proj: number }[]) => (later?.length ?
 const SHOWN_IN_BID = /^(League pays|Kickers and defenses|A hot add)/
 
 /**
- * One move, in four parts read top to bottom: who comes and goes, what it buys you and what to bid, why, and who
- * else would do. The swap and the outcome share a row on wide screens; on a phone the outcome is a full-width strip
- * under the swap, so the two figures sit side by side at any width.
+ * One move: who comes and goes, what it buys and what to bid, why, and who else would do. On a phone the outcome is a
+ * strip under the swap, so its two figures sit side by side at any width.
  */
 const MoveCard = ({
   rank,

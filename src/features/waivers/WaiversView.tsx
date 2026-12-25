@@ -50,8 +50,7 @@ import {
 import { useStatLines } from '@/shared/hooks/useStatLines'
 import PlayerName from '@/shared/ui/PlayerName'
 
-// Moves: what to do, grouped. Free agents: everyone you can add, to browse. Streamers: this week's matchups at the
-// positions you churn.
+// Moves: what to do. Free agents: everyone, to browse. Streamers: this week's matchups at the positions you churn.
 type Sub = 'moves' | 'available' | 'stream'
 const SUBS: Sub[] = ['moves', 'available', 'stream']
 const AHEAD = 3
@@ -191,9 +190,8 @@ const WaiversView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysi
     }
   }, [stream.rows])
 
-  // Everyone off the wire who would start for you, with the cut it forces already priced in. Every free agent with a
-  // projection, not just the top of the pool: the browser's "For you" column reads a blank as "would not start", so
-  // it must be one. The cheap screen drops nearly all of them first, so the whole pool costs a few milliseconds.
+  // Everyone off the wire who would start for you, the cut it forces priced in. The whole pool, since the browser's "For
+  // you" column reads a blank as "would not start"; the cheap screen keeps it to a few milliseconds.
   const adds = useMemo(
     () => ((tab === 'available' || tab === 'moves') && me ? waiverTargets(data, analysis, { pool: Infinity, limit: Infinity, weeks: bracketWeeks ?? undefined }) : []),
     [tab, me, data, analysis, bracketWeeks],

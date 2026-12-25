@@ -37,10 +37,7 @@ import { AvailabilityChip, InjuryChip } from '@/shared/ui/AvailabilityChip'
 import { injuryLabel } from '@/shared/lib/labels'
 import { aquaSound } from '@/shared/lib/sound'
 
-/**
- * His game this week once it has kicked off, apart from what was expected of him: the score in solid ink with its
- * state, how far it is from his projection, the game's score from his side, and his box score.
- */
+/** His game this week once it has kicked off: the score, how far it is from his projection, and his box score. */
 const ThisWeek = ({ week, w, pos, loaded }: { week: number; w: PlayerWeek; pos: string; loaded: boolean }) => {
   const d = w.value - w.proj
   const g = w.game
@@ -110,10 +107,7 @@ const ThisWeek = ({ week, w, pos, loaded }: { week: number; w: PlayerWeek; pos: 
   )
 }
 
-/**
- * Everything about one player, over the page: a sheet from the right on wide
- * screens, from the bottom on phones. Opens from any player name.
- */
+/** Everything about one player: a sheet from the right on wide screens, from the bottom on phones. */
 const PlayerSheet = ({ id }: { id: string }) => {
   const { data, analysis, core } = useFantasy('data', 'analysis', 'core')
   const { close, dismiss } = useSheet()
@@ -154,9 +148,8 @@ const PlayerSheet = ({ id }: { id: string }) => {
 
   // Another manager's player can be traded for, in the trade builder; yours and free agents cannot.
   const tradable = !!dock && owner != null && analysis.myRosterId != null && owner !== analysis.myRosterId && !!p
-  // The builder takes the sheet's place: him coming to you from his team, your roster open to pick what to send. The
-  // sheet goes at once (no exit under the builder's entrance), so focus is back on what opened it before the builder
-  // takes it, and goes back there when the builder closes.
+  // The builder takes the sheet's place. The sheet goes at once, so focus is back on what opened it before the builder
+  // takes it, and returns there when the builder closes.
   const tradeFor = () => {
     const me = analysis.myRosterId
     if (!tradable || me == null) return
@@ -292,7 +285,7 @@ const PlayerSheet = ({ id }: { id: string }) => {
           </SheetBody>
           {tradable && (
             <SheetFooter className="flex items-center justify-end gap-3">
-          <button type="button" onClick={tradeFor} {...aquaSound} className="ff-aqua ff-aqua-fab h-ctl-lg max-md:w-full md:text-13!">
+              <button type="button" onClick={tradeFor} {...aquaSound} className="ff-aqua ff-aqua-fab h-ctl-lg max-md:w-full md:text-13!">
                 <TradeIcon size={14} />
                 {tradeForLabel(p.pos)}
               </button>

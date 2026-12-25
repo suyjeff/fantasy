@@ -48,17 +48,14 @@ import { AsgmProvider } from '@/features/assistant/AsgmProvider'
 import { AsgmHost, AsgmRoute, preloadAsgmChat } from '@/features/assistant/AsgmHost'
 import { AsgmHeaderButton, AsgmTopBarButton } from '@/features/assistant/AsgmButtons'
 
-// The page's state lives in a store (src/shared/store/appStore) that components read by slice. This file wires it: the
-// league's load and build (LeagueSync, which draws nothing), the shell, the section showing, and what opens over it
-// (the sheet, Settings, the palette), each a small reader of its own slice so opening one re-renders only it.
+// Wires the page: the league's load and build (LeagueSync), the shell, the section showing and what opens over it, each a
+// reader of its own slice of the store (src/shared/store/appStore), so opening one re-renders only it.
 
 // Every page but the dashboard is its own chunk, fetched in idle time once the league is up (preloadViews).
 type Outline = { tabs?: boolean; row?: boolean }
 /**
- * A page's outline while its code or the league loads, on the page's own rhythm so nothing moves when it lands: the
- * header's rows (the title row from md; `tabs`: its tab strip; `row`: a phone's action row under the tabs),
- * then four blocks. `note` is the league's load in words, set in the title row (on a phone, in the tab strip; the top
- * bar says it where a page has neither).
+ * A page's outline while its code or the league loads, on the page's own rhythm so nothing moves when it lands. `tabs`,
+ * `row`: its tab strip and a phone's action row under it. `note`: the league's load in words.
  */
 const ViewLoading = ({ tabs = true, row = false, note }: Outline & { note?: string }) => {
   const mark = note != null && (
@@ -128,11 +125,8 @@ const CommandPalette = lazy(loadPalette, null)
 const ModelView = lazy(() => import('@/features/model/ModelView'))
 const Dashboard = React.memo(DashboardView)
 
-// What only shows on an interaction (a sheet, the trade builder, a share, the weekly reveal, Settings) or for a first
-// visit (onboarding) is its own chunk, kept out of the page's first load. Each comes in during idle time once the
-// league is drawn (preloadViews, first in line) and at once on the first touch, pointer or key (preloadOnIntent), so
-// opening one never waits on the network. Each draws nothing while it loads: they all open over the page. A chunk
-// that will not load (tried twice: retryOnce) says so, with a way to reload (src/shared/shell/lazyLoad).
+// What shows on an interaction or a first visit is its own chunk, out of the first load: fetched in idle time once the
+// league is drawn, or at once on the first touch, pointer or key, so opening one never waits on the network.
 const loadSheets = retryOnce(() => import('@/app/SheetHost'))
 const SheetHost = dynamic(loadSheets, { loading: fallback() })
 const loadSettings = retryOnce(() => import('@/features/settings/Settings'))
@@ -140,8 +134,7 @@ const Settings = dynamic(loadSettings, { loading: fallback() })
 const loadReveal = retryOnce(() => import('@/features/power/PowerReveal'))
 const PowerReveal = dynamic(loadReveal, { loading: fallback() })
 const SharedTradeOpener = dynamic(retryOnce(() => import('@/features/trades/SharedTradeOpener')), { loading: fallback() })
-// Until the form's code is in, a blank page. Preloaded too: Settings' "Switch user"
-// brings it back.
+// A blank page until the form's code is in. Preloaded for Settings' "Switch user".
 const loadOnboarding = retryOnce(() => import('@/features/onboarding/Onboarding'))
 const Onboarding = dynamic(loadOnboarding, { loading: ({ error }) => <div className="ff min-h-dvh bg-ff-bg pt-[30dvh]">{error && <LoadFailed inline />}</div> })
 /** The interaction chunks, most used first. */
@@ -222,15 +215,13 @@ const closePalette = () => setPalette(false)
 const onTeamPage = (id: number | null) => router.go('teams', id == null ? null : String(id), { page: appStore.get().route.page })
 
 /**
- * The league for the page: its load, your nudges laid on it, the model build off the main thread (useEngine), the
- * power weights, the playoffs and your trade grades, written to the store for every view to read by slice. It draws
- * nothing, so a nudge or a load's progress re-renders this and whatever reads what changed, not the page.
+ * The league for the page, written to the store for every view to read by slice. It draws nothing, so a nudge or a
+ * load's progress re-renders this and whatever reads what changed, not the page.
  */
 const LeagueSync = () => {
   const prefs = useApp((s) => s.prefs)
-  // Nothing loads until a username is confirmed. Once one has been this
-  // session, reopening the form (switch) keeps the current data live, so
-  // backing out of it costs nothing.
+  // Nothing loads until a username is confirmed; after that, reopening the form keeps the league live, so backing out
+  // costs nothing.
   const [ready, setReady] = useState(prefs.onboarded)
   if (prefs.onboarded && !ready) setReady(true)
   const opts = useMemo<LoadOptions | null>(() => {
@@ -260,8 +251,7 @@ const LeagueSync = () => {
       feedback.done({ late: true })
     }
   }, [loading]) // eslint-disable-line react-hooks/exhaustive-deps
-  // Your nudges for this league, applied to the data itself so every model downstream uses them.
-  // Read in the same render the league arrives in, so no model is built with another league's reads.
+  // Your nudges, read in the render the league arrives in, so no model is built with another league's.
   const leagueKey = loaded?.league.league_id ?? null
   const stored = useMemo(() => (leagueKey ? loadAdjustments(leagueKey) : {}), [leagueKey])
   const [edited, setEdited] = useState<{ key: string | null; adj: Adjustments } | null>(null)
@@ -287,18 +277,12 @@ const LeagueSync = () => {
   const storedGrades = useMemo(() => (leagueKey ? loadGrades(leagueKey) : {}), [leagueKey])
   const [editedGrades, setEditedGrades] = useState<{ key: string | null; g: Grades } | null>(null)
   const gradeMap = editedGrades && editedGrades.key === leagueKey ? editedGrades.g : storedGrades
-  // Everyone else's grades in this league, when sharing is set up; null otherwise.
-  // Kept as the same object when a fetch brings back what is already here, so the trade read is not worked out again.
+  // Everyone else's grades here, when sharing is set up. The same object while nothing changed, so the trade read stands.
   const sharedPrior: SharedPrior | null = useSame(useSharedPrior(leagueKey))
-  // Everything but the composite ranking depends on the data and the value model;
-  // weights only re-rank. Models and the trade search key on the core, so moving
-  // a weight slider never reruns the season simulation.
-  // Your reads change the weeks ahead only: the history-based models (Elo, league behaviour)
-  // are built once from the league as loaded and kept when a read changes.
-  // The Model › Tuning sliders apply on release, and what they set is deferred: the page answers at once with the
-  // forecast it has. The build itself (a fresh analysis, the history and the season simulation) runs off the main
-  // thread (src/engine/engine), and until it lands the page keeps drawing the last one with the league it was built for, so
-  // the league drawn (`data`) and its models always go together.
+  // Weights only re-rank: models and the trade search key on the core, so a weight slider never reruns the season
+  // simulation. Nudges change the weeks ahead only, so the history-based models are kept when one changes.
+  // The build runs off the main thread (src/engine/engine). Until it lands the page draws the last one with the league it
+  // was built for, so `data` and its models always go together.
   const model = useDeferredValue(prefs.model)
   const weights = useDeferredValue(prefs.weights)
   const drawn = useEngine(loaded, nudged, live, model)
@@ -401,9 +385,8 @@ const FantasyPage = () => {
     return () => document.documentElement.classList.remove('ff-page')
   }, [])
 
-  // Settings is a dialog over the page, not a page. `#settings` (an old bookmark, or a link) opens it over whatever
-  // was showing and puts that page's address back, so Back never lands on a settings route. The route follows the
-  // address from here (src/shared/store/router.ts), after the last route that was not Settings' is kept track of.
+  // `#settings` opens the dialog over whatever was showing and puts that page's address back, so Back never lands on a
+  // settings route. The route follows the address from here, once the last route that was not Settings' is kept.
   const lastRoute = useRef(appStore.get().route)
   useLayoutEffect(() => {
     const keep = () => {
@@ -441,16 +424,14 @@ const FantasyPage = () => {
   const goGm = useCallback(() => router.go('gm'), [])
   const asgmTrail = useMemo(() => <AsgmHeaderButton />, [])
 
-  // Cmd/Ctrl+K opens the command palette from anywhere, fields included; again closes it.
-  // Only once the app is up: on the loader or onboarding there is nothing to jump to, and a press there must not open it later.
+  // Only once the app is up: a ⌘K on the loader or onboarding must not open the palette later.
   const appUp = !!league
   useEffect(() => {
     if (!appUp) setPalette(false)
   }, [appUp])
 
-  // The sheet's and the trade builder's code come in while the league itself loads (fetched and evaluated in a moment
-  // the page spends waiting on the network anyway), so a tap on the first frame of the board opens one at once. The
-  // model build's worker starts then too, so the league's first build does not wait on its script.
+  // While the league loads the page waits on the network anyway: fetch the sheet's and builder's code, so a tap on the
+  // first frame opens one at once, and start the model build's worker.
   useEffect(() => {
     if (!prefs.onboarded) return
     preloadEngine()
@@ -508,9 +489,8 @@ const FantasyPage = () => {
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
-  // A new section fades its content in (the header stays put), so switching by pointer never flashes. From the
-  // keyboard (the number keys, the palette) it swaps at once, and tabs within a page always do: both are used far
-  // too often to wait on.
+  // A new section fades its content in. From the keyboard, and between tabs, it swaps at once: both are used far too often
+  // to wait on.
   const view = useRef<HTMLDivElement>(null)
   useEffect(() => {
     const root = view.current
@@ -542,9 +522,8 @@ const FantasyPage = () => {
         closeSettings()
         setTour(true)
       },
-      // A command that changes what is behind Settings, or needs the page (a section, a player, a team, a trade, the
-      // tour, another league, the weekly reveal), sends the dialog off first. Appearance and reload leave it open, so
-      // the change shows in place, the same as setting it from inside.
+      // A command that needs the page sends the dialog off first; appearance and reload leave it open, so the change shows in
+      // place.
       run: (id: string) => {
         if (OPENS_MODAL.test(id)) closeSettings()
         else if (!KEEPS_SETTINGS.test(id)) leaveSettings()

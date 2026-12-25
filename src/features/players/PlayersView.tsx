@@ -40,10 +40,7 @@ const PAGE = 60
 /** The standing's tone, under the name on a phone; another team's name stays plain. */
 const OWNER_TONE: Record<Availability['kind'], string | undefined> = { mine: 'text-ff-accent', team: undefined, waivers: 'text-ff-warn', fa: 'text-ff-pos' }
 
-/**
- * A note worth reading without a click: he is back from injury, covering for an injured starter, likely out,
- * gaining a real share of an absent teammate's work, or his role just swung.
- */
+/** A note worth reading without a click: back from injury, covering, likely out, or his role just swung. */
 const prominent = (notes: PlayerContext['notes'] | undefined) =>
   !!notes?.some(
     (n) =>
@@ -54,10 +51,7 @@ const prominent = (notes: PlayerContext['notes'] | undefined) =>
       (n.kind === 'usage' && Math.abs(n.last - n.prior) >= 8),
   )
 
-/**
- * Your reads on players (src/shared/ui/AdjustControl), each a way to the player and to clear it. It reads your nudges
- * itself, so a nudge re-renders this list and not the table beside it.
- */
+/** Your nudges. It reads them itself, so one re-renders this list and not the table beside it. */
 const YourReads = ({ players }: { players: LeagueData['players'] }) => {
   const { adjust, openPlayer } = useFantasy('adjust', 'openPlayer')
   const adjusted = Object.entries(adjust.all)
