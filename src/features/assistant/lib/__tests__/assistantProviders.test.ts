@@ -557,8 +557,12 @@ describe('BYOK keys', () => {
 
 describe('the browser id for the free allowance', () => {
   it('stays the same for the page’s lifetime, even when storage is blocked', async () => {
-    const { clientId, resetClientId } = await import('../keys')
-    resetClientId()
+    // Each load of the module is a new page.
+    const load = async () => {
+      vi.resetModules()
+      return (await import('../keys')).clientId
+    }
+    let clientId = await load()
     const get = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
       throw new Error('SecurityError')
     })
@@ -572,11 +576,10 @@ describe('the browser id for the free allowance', () => {
     get.mockRestore()
     set.mockRestore()
     // With storage working, the stored id is the page's from the first read on.
-    resetClientId()
+    clientId = await load()
     localStorage.setItem('ff:asgm:client', 'abcdefghij0123456789')
     expect(clientId()).toBe('abcdefghij0123456789')
     localStorage.removeItem('ff:asgm:client')
     expect(clientId()).toBe('abcdefghij0123456789')
-    resetClientId()
   })
 })

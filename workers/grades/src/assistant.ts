@@ -262,9 +262,6 @@ type Shape = 'responses' | 'chat'
  * sent (and charged for) a doomed first request every time.
  */
 let waiShape: Shape = 'responses'
-export const resetWaiShape = () => {
-  waiShape = 'responses'
-}
 
 /**
  * Workers AI, with the tools written into the prompt (the JSON protocol above), which works whether or not the model

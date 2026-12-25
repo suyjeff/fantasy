@@ -1,7 +1,6 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import worker from '../../workers/grades/src/index'
-import { ASGM, checkBody, neuronsFor, parseToolCall, plainMessages, replyCalls, replyText, resetWaiShape, worstNeurons, type ChatBody } from '../../workers/grades/src/assistant'
+import { ASGM, checkBody, neuronsFor, parseToolCall, plainMessages, replyCalls, replyText, worstNeurons, type ChatBody } from '../../workers/grades/src/assistant'
 import { ASGM_LIMITS, ASGM_SYSTEM } from '../../workers/grades/src/asgmShared'
 import { AsgmMeter, dayOf, netKey, type SqlLike } from '../../workers/grades/src/meter'
 
@@ -94,7 +93,12 @@ const stubGroq = (...rs: (Response | Error)[]) => {
   return f
 }
 
-beforeEach(() => resetWaiShape())
+// A fresh isolate for each test: what the worker remembers between requests starts empty.
+let worker: (typeof import('../../workers/grades/src/index'))['default']
+beforeEach(async () => {
+  vi.resetModules()
+  worker = (await import('../../workers/grades/src/index')).default
+})
 afterEach(() => vi.unstubAllGlobals())
 
 describe('assistant relay: routing and CORS', () => {

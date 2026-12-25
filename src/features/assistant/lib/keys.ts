@@ -64,8 +64,3 @@ export const clientId = (): string => {
   }
   return pageClient
 }
-
-/** For tests: forget the page's id, as a new page load would. */
-export const resetClientId = () => {
-  pageClient = null
-}
