@@ -3,8 +3,8 @@
 The forecast was refitted and re-tested on 1,365 Sleeper league-seasons (2022–2025) played forward week by week
 through the app's own `lib/` code. Every tuned constant was chosen on 2022–24, and a change was adopted only if it beat
 the shipped model on 2025 (which no fit saw) by more than its 95% interval. Intervals come from a bootstrap that
-resamples whole league-seasons, because games inside a league share managers and scoring. Raw numbers are in
-`research/results/`. Re-run everything with the commands at the bottom.
+resamples whole league-seasons, because games inside a league share managers and scoring. The study's scripts, its raw
+numbers and the commands to re-run it are at git tag `research-2026`.
 
 ## Data
 
@@ -140,20 +140,3 @@ Also measured:
   Thursday's. The live test logs both numbers every Thursday from week 9 (`research/live/`). Score it after four or
   five weeks.
 - **Power weights** and **Elo** settings were not refitted.
-
-## Re-running
-
-```bash
-node research/scripts/crawl.mjs players
-node research/scripts/crawl.mjs nfl 2018 2026
-node research/scripts/crawl.mjs leagues
-GAP=70 POOL=24 node research/scripts/crawl.mjs expand 1100
-python3 -I research/scripts/build_dataset.py
-python3 -I research/scripts/export_teams.py
-for i in 0 1 2 3; do OUT=harness_base SHARD=$i SHARDS=4 npx vitest run --config research/vitest.config.ts research/harness/run.test.ts & done; wait
-python3 -I research/scripts/analyze.py
-```
-
-The nflverse files are plain downloads into `research/data/nflverse/` (`stats_player/stats_player_week_{season}.csv`,
-`injuries/injuries_{season}.csv` from the nflverse-data releases, `games.csv` from nfldata, `db_playerids.csv` from
-dynastyprocess). `harness_base` is the shipped model and `harness_cand` the candidate, each run from its own checkout.
