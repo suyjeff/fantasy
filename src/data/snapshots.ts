@@ -15,8 +15,9 @@
 //
 // Anything else (no manifest, no entry, too old, a cut ahead of this app, a body that does not match the manifest's
 // hash, any error) reads Sleeper directly. After "Clear cache and reload" (src/data/sleeper clearFantasyCache), the next
-// load reads Sleeper for everything but finals.
+// load reads Sleeper for everything but finals. The site's address, the hash and the clear's mark come from ./host.
 
+import { host } from './host'
 import { TRIM_VERSION } from './sleeperTrim'
 
 export type SnapKind = 'players' | 'stats' | 'gp' | 'proj'
@@ -55,24 +56,19 @@ export const bypassSnapshotsOnce = () => {
   manifest = null
   bypass = true
   try {
-    window.sessionStorage.setItem(BYPASS_KEY, '1')
+    host.session.set(BYPASS_KEY, '1')
   } catch {
     // Storage blocked: this load still bypasses.
   }
 }
 
-const sha1 = async (text: string) => {
-  const d = new Uint8Array(await crypto.subtle.digest('SHA-1', new TextEncoder().encode(text)))
-  return Array.from(d, (b) => b.toString(16).padStart(2, '0')).join('')
-}
-
 const loadManifest = (): Promise<SnapManifest | null> =>
   (manifest ??= (async () => {
-    if (typeof window === 'undefined') return null
+    if (host.site === null) return null
     try {
       // Read once: the load after a clear bypasses, and the one after that does not.
-      if (window.sessionStorage.getItem(BYPASS_KEY)) {
-        window.sessionStorage.removeItem(BYPASS_KEY)
+      if (host.session.get(BYPASS_KEY)) {
+        host.session.remove(BYPASS_KEY)
         bypass = true
       }
     } catch {
@@ -80,7 +76,7 @@ const loadManifest = (): Promise<SnapManifest | null> =>
     }
     try {
       // Revalidated each load (a 304 is a few hundred bytes); the files it names carry their hash in the address.
-      const res = await fetch(MANIFEST, { cache: 'no-cache' })
+      const res = await fetch(`${host.site}${MANIFEST}`, { cache: 'no-cache' })
       if (!res.ok) return null
       const m = (await res.json()) as SnapManifest
       return m && m.v === 1 && m.files && typeof m.files === 'object' ? m : null
@@ -103,12 +99,12 @@ export const snapshotFor = async (url: string, kind: SnapKind, ttlMs: number): P
   const fresh = e.final ? age < FINAL_TRUST : !bypass && age >= 0 && age < Math.min(ttlMs, KIND_MAX[kind])
   if (!fresh) return null
   try {
-    const res = await fetch(`${e.file}?h=${e.hash}`)
+    const res = await fetch(`${host.site}${e.file}?h=${e.hash}`)
     if (!res.ok) return null
     const text = await res.text()
     // A later deploy can have replaced the file this load's manifest describes (Pages ignores the query): the body
     // must be the one the manifest names, or the manifest is read again next time and this read goes to Sleeper.
-    if ((await sha1(text)) !== e.hash) {
+    if ((await host.digest('SHA-1', text)) !== e.hash) {
       manifest = null
       return null
     }

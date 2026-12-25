@@ -1,18 +1,12 @@
 // localStorage for settings and marks that must stick. The API cache lives in IndexedDB (src/data/idbCache); any copies an
-// older page left here are the first thing to go when storage is full.
+// older page left here are the first thing to go when storage is full. Off the web it is the host's store (src/data/host).
 
-const store = (): Storage | null => {
-  try {
-    return typeof window !== 'undefined' ? window.localStorage : null
-  } catch {
-    return null
-  }
-}
+import { host } from '@/data/host'
 
 /** What is kept under a key, or null: nothing is, or storage is blocked. */
 export const readStored = (key: string) => {
   try {
-    return store()?.getItem(key) ?? null
+    return host.kept.get(key)
   } catch {
     return null
   }
@@ -32,15 +26,8 @@ export const STALE_LOCAL = /^ff:(lines:)?v\d+:(?!week-memo:)/
 
 /** Removes every key that matches (a whole cache version, say). */
 export const removeStored = (match: (key: string) => boolean) => {
-  const s = store()
-  if (!s) return
   try {
-    const keys: string[] = []
-    for (let i = 0; i < s.length; i++) {
-      const k = s.key(i)
-      if (k && match(k)) keys.push(k)
-    }
-    for (const k of keys) s.removeItem(k)
+    for (const k of host.kept.keys()) if (k && match(k)) host.kept.remove(k)
   } catch {
     // ignore
   }
@@ -51,15 +38,13 @@ export const removeStored = (match: (key: string) => boolean) => {
  * left by older versions make room for it. False when it could not be kept.
  */
 export const writeStored = (key: string, value: string) => {
-  const s = store()
-  if (!s) return false
   try {
-    s.setItem(key, value)
+    host.kept.set(key, value)
     return true
   } catch {
     removeStored((k) => STALE_LOCAL.test(k))
     try {
-      s.setItem(key, value)
+      host.kept.set(key, value)
       return true
     } catch {
       return false

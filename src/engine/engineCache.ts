@@ -2,8 +2,9 @@
 // settings and the engine's own code), so a visit that opens on the league it closed on draws its numbers without
 // building them again. Used by the engine's worker (src/engine/engine.worker.ts). A build is a pure function of what it is
 // keyed on, so a hit is the build itself, not an older guess at it. Every failure (no IndexedDB, a private window, a
-// full disk) is a miss.
+// full disk) is a miss. A host that keeps builds its own way (src/data/host) replaces IndexedDB.
 
+import { host, type BuildStore } from '@/data/host'
 import type { Packed } from './engine'
 import type { Want } from './engineClient'
 import type { ModelConfig } from './war'
@@ -49,13 +50,10 @@ const UNREAD = new Set(['loadId', 'trending', 'warnings'])
 /** A build's inputs besides the league, spelled out. */
 export const inputsOf = (model: ModelConfig) => JSON.stringify(model)
 
-const hex = (buf: ArrayBuffer) => Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, '0')).join('')
-
-/** A digest of `text`, or null where there is no SubtleCrypto (an insecure origin). */
+/** A digest of `text`, or null where the host has none (an insecure origin has no SubtleCrypto). */
 export const digest = async (text: string): Promise<string | null> => {
   try {
-    if (!globalThis.crypto?.subtle) return null
-    return hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)))
+    return await host.digest('SHA-256', text)
   } catch {
     return null
   }
@@ -77,35 +75,41 @@ export const leagueDigest = async (league: object): Promise<string | null> => {
   }
 }
 
-/** The build kept under `key`, if there is one. Never rejects. */
-export const cachedBuild = async (key: string): Promise<Packed | null> => {
-  const db = await open()
-  if (!db) return null
-  return new Promise((resolve) => {
-    try {
-      const tx = db.transaction([BUILDS, WHEN], 'readwrite')
-      const q = tx.objectStore(BUILDS).get(key)
-      q.onsuccess = () => {
-        const hit = (q.result as Packed | undefined) ?? null
-        if (hit) tx.objectStore(WHEN).put(Date.now(), key)
-        resolve(hit)
+/** Builds in IndexedDB, only the KEEP most recently used. */
+const idb: BuildStore = {
+  get: async (build, part) => {
+    const db = await open()
+    if (!db) return null
+    return new Promise((resolve) => {
+      try {
+        const whole = part === undefined
+        const tx = whole ? db.transaction([BUILDS, WHEN], 'readwrite') : db.transaction(BUILDS, 'readonly')
+        const q = tx.objectStore(BUILDS).get(whole ? build : `${build}${PART}${part}`)
+        q.onsuccess = () => {
+          if (whole && q.result) tx.objectStore(WHEN).put(Date.now(), build)
+          resolve(q.result ?? null)
+        }
+        q.onerror = () => resolve(null)
+      } catch {
+        resolve(null)
       }
-      q.onerror = () => resolve(null)
-    } catch {
-      resolve(null)
-    }
-  })
-}
-
-/** Keeps `packed` under `key`, and only the KEEP most recently used builds. Never rejects. */
-export const keepBuild = async (key: string, packed: Packed) => {
-  const db = await open()
-  if (!db) return
-  try {
+    })
+  },
+  put: async (build, value, part) => {
+    const db = await open()
+    if (!db) return
+    // Over quota or closed throws, and `keep` drops it.
     const tx = db.transaction([BUILDS, WHEN], 'readwrite')
-    tx.objectStore(BUILDS).put(packed, key)
     const when = tx.objectStore(WHEN)
-    when.put(Date.now(), key)
+    if (part !== undefined) {
+      const has = when.getKey(build)
+      has.onsuccess = () => {
+        if (has.result !== undefined) tx.objectStore(BUILDS).put(value, `${build}${PART}${part}`)
+      }
+      return
+    }
+    tx.objectStore(BUILDS).put(value, build)
+    when.put(Date.now(), build)
     const keys = when.getAllKeys()
     const times = when.getAll()
     times.onsuccess = () => {
@@ -116,39 +120,34 @@ export const keepBuild = async (key: string, packed: Packed) => {
         when.delete(k)
       }
     }
+  },
+}
+
+const read = async (build: string, part?: string): Promise<unknown> => {
+  try {
+    return (await (host.builds ?? idb).get(build, part)) ?? null
   } catch {
-    // Over quota or closed: the next visit builds again.
+    return null
+  }
+}
+const keep = async (build: string, value: unknown, part?: string) => {
+  try {
+    await (host.builds ?? idb).put(build, value, part)
+  } catch {
+    // Not kept: the next visit works it out again.
   }
 }
 
-const partKey = (build: string, { what, ...of }: Want) => `${build}${PART}${what}${Object.keys(of).length ? `:${JSON.stringify(of)}` : ''}`
+const partOf = ({ what, ...of }: Want) => `${what}${Object.keys(of).length ? `:${JSON.stringify(of)}` : ''}`
+
+/** The build kept under `key`, if there is one. Never rejects. */
+export const cachedBuild = (key: string) => read(key) as Promise<Packed | null>
+
+/** Keeps `packed` under `key`, and only the last few used. Never rejects. */
+export const keepBuild = (key: string, packed: Packed) => keep(key, packed)
 
 /** What was worked out from the build kept under `build`, if it was. Never rejects. */
-export const cachedPart = async <T>(build: string, want: Want): Promise<T | null> => {
-  const db = await open()
-  if (!db) return null
-  return new Promise((resolve) => {
-    try {
-      const q = db.transaction(BUILDS, 'readonly').objectStore(BUILDS).get(partKey(build, want))
-      q.onsuccess = () => resolve((q.result as T | undefined) ?? null)
-      q.onerror = () => resolve(null)
-    } catch {
-      resolve(null)
-    }
-  })
-}
+export const cachedPart = <T>(build: string, want: Want) => read(build, partOf(want)) as Promise<T | null>
 
 /** Keeps something worked out from a build with it, for as long as the build is kept. Never rejects. */
-export const keepPart = async (build: string, want: Want, value: unknown) => {
-  const db = await open()
-  if (!db) return
-  try {
-    const tx = db.transaction([BUILDS, WHEN], 'readwrite')
-    const has = tx.objectStore(WHEN).getKey(build)
-    has.onsuccess = () => {
-      if (has.result !== undefined) tx.objectStore(BUILDS).put(value, partKey(build, want))
-    }
-  } catch {
-    // Over quota or closed: worked out again next visit.
-  }
-}
+export const keepPart = (build: string, want: Want, value: unknown) => keep(build, value, partOf(want))
