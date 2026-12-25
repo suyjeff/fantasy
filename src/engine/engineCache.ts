@@ -13,7 +13,7 @@ const BUILDS = 'builds'
 const WHEN = 'when'
 /** What is kept with a build under a key of its own starts with the build's key and this. */
 const PART = '|'
-/** Builds kept: the league as loaded and a few tuned versions of it. */
+/** Builds kept: the last few leagues, or versions of one, that were open. */
 const KEEP = 4
 
 let opening: Promise<IDBDatabase | null> | null = null

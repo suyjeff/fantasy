@@ -139,9 +139,9 @@ export const sharePlayoffs = (data: LeagueData, analysis: Analysis, models: Mode
 }
 
 export const usePlayoffs = (): Playoffs => {
-  const { data, analysis, core, models, playoffs } = useFantasy('data', 'analysis', 'core', 'models', 'playoffs')
+  const { data, analysis, models, playoffs } = useFantasy('data', 'analysis', 'models', 'playoffs')
   const f = models.forecast
-  const { slate, week } = useSlate(data, core)
+  const { slate, week } = useSlate(data, analysis)
   const { view, live, project } = playoffs.at(slate, week)
   const reach = useReach(f, view.phase === 'preview' || view.phase === 'regular')
   const set = view.phase === 'playoffs' || view.phase === 'done'

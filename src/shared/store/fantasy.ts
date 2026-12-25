@@ -11,16 +11,10 @@ import type { GradeRecord, Grades, Lessons } from '@/yours/grades'
 import type { TradeIdea } from '@/engine/trades'
 import type { PlayoffsShared } from '@/shared/hooks/usePlayoffs'
 
-/** What every view reads: the raw league, the core analysis, and the models built on it, with your reads of it. */
+/** What every view reads: the raw league, its analysis, and the models built on it, with your reads of it. */
 export type FantasyCtx = {
   data: LeagueData
   analysis: Analysis
-  /**
-   * The analysis before the power weights: the same as `analysis` in everything but the power ranking, and kept when
-   * a weight slider moves. Key work that reads no power ranking (the slate, the playoffs, the palette's player pool)
-   * on this, so a weight change never redoes it.
-   */
-  core: Analysis
   models: Models
   /** The playoffs, worked out once for the tree (src/shared/hooks/usePlayoffs sharePlayoffs). */
   playoffs: PlayoffsShared

@@ -207,19 +207,6 @@ export const analyze = (data: LeagueData, model: ModelConfig, weights: PowerWeig
 }
 
 /**
- * The same analysis under different composite weights. Only the power ranking
- * moves, so this skips everything else — and, because every other field keeps
- * its identity, nothing keyed on them (the models, the trade-search cache) is
- * rebuilt when a weight slider moves.
- */
-export const withWeights = (analysis: Analysis, weights: PowerWeights): Analysis => {
-  const power = computePower(analysis.seasons, analysis.strength, weights, analysis.sigma)
-  const powerById: Record<number, PowerRow> = {}
-  power.forEach((p) => (powerById[p.rosterId] = p))
-  return { ...analysis, power, powerById }
-}
-
-/**
  * Sleeper's pre-game projection for one player in each of the given weeks, in
  * league scoring, or null where there was none. Never read against a proxy
  * season's weeks, whose numbers would line up with the wrong games.

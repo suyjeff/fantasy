@@ -26,8 +26,7 @@ export const slateNow = (data: LeagueData, analysis: Analysis, models: Models) =
 
 /**
  * This week's slate for the league (src/engine/slate), with what a win is worth simulated in the background. Of the analysis
- * it reads only the teams and each team's lineup (`needs`), which the power weights do not touch: the core analysis or
- * the weighted one both do, and a weight slider's tick rebuilds nothing.
+ * it reads only the teams and each team's lineup (`needs`).
  */
 export const useSlate = (data: LeagueData, analysis: Pick<Analysis, 'teams' | 'needs'>) => {
   const { models } = useFantasy('models')

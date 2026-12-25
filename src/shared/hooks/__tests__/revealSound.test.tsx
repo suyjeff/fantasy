@@ -35,7 +35,7 @@ describe('the reveal’s sounds', () => {
       state: { week: 1, season: '2026', season_type: 'regular' },
       league: { league_id: 'L', season: '2026', settings: { playoff_week_start: 15 } },
     } as unknown as LeagueData
-    const { result } = renderHook(() => useReveal({ data, analysis: null, models: null, prefs: null, blocked: true }))
+    const { result } = renderHook(() => useReveal({ data, analysis: null, models: null, blocked: true }))
     expect(result.current.open).toBeNull()
     act(() => result.current.show())
     expect(result.current.open).toEqual({ run: 1, asked: true })

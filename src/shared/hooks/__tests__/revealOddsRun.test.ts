@@ -15,7 +15,7 @@ describe("the reveal's odds", () => {
     const analysis = analyze(data, DEFAULT_MODEL, DEFAULT_POWER_WEIGHTS)
     const models = buildModels(data, analysis)
     const week = Math.max(...data.regularWeeks)
-    const source = recapSource(data, analysis, models, { weights: DEFAULT_POWER_WEIGHTS, model: DEFAULT_MODEL }, week)
+    const source = recapSource(data, analysis, models, week)
     return { data, analysis, models, source }
   }
 

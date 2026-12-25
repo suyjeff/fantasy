@@ -16,7 +16,7 @@ import { fixtureLeague, fixtureNow } from './assistantFixture'
 const lg = fixtureLeague()
 const me = lg.analysis.myRosterId!
 const show = (all: Adjustments) =>
-  appStore.set({ fantasy: { data: lg.data, analysis: lg.analysis, core: lg.analysis, models: lg.models, adjust: { all } } as unknown as FantasyCtx })
+  appStore.set({ fantasy: { data: lg.data, analysis: lg.analysis, models: lg.models, adjust: { all } } as unknown as FantasyCtx })
 const pts = lg.data.horizon[0].pts
 const best = (ids: string[]) => [...ids].sort((a, b) => (pts[b] ?? 0) - (pts[a] ?? 0))
 const mine = best(lg.analysis.teamById[me].players)

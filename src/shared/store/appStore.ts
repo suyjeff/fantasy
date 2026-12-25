@@ -1,7 +1,5 @@
 import { createStore, useStore } from './store'
 import { createRouter, type Route } from './router'
-import type { ModelConfig } from '@/engine/war'
-import type { PowerWeights } from '@/engine/power'
 import type { FantasyCtx } from './fantasy'
 import { loadPrefs, type Prefs } from './prefs'
 import { sheetKey, type SheetRef } from '@/shared/shell/sheetRef'
@@ -23,8 +21,6 @@ export type LoadState = {
   loaded: boolean
   /** When the league last arrived, for Settings › Data. */
   loadedAt: Date | null
-  /** The model settings the drawn build was made with (deferred while a slider moves), for the weekly reveal. */
-  drawn: { weights: PowerWeights; model: ModelConfig } | null
 }
 
 type AppState = {
@@ -47,7 +43,7 @@ export const appStore = createStore<AppState>({
   prefs: loadPrefs(),
   route: { section: 'dash', sub: null, page: null },
   fantasy: null,
-  load: { loading: false, progress: '', error: null, loaded: false, loadedAt: null, drawn: null },
+  load: { loading: false, progress: '', error: null, loaded: false, loadedAt: null },
   sheets: NO_SHEETS,
   palette: { open: false, used: false },
   settings: { tab: null, ask: 0, leave: 0 },

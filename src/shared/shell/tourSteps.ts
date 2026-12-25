@@ -84,9 +84,9 @@ export const TOUR: TourStep[] = [
   },
   {
     key: 'model',
-    title: 'Tuning',
-    what: 'The model’s settings.',
-    can: ['Change how players are valued', 'Weight the power rankings'],
+    title: 'Method',
+    what: 'The settings the model runs on.',
+    can: ['See how players are valued', 'See what goes into the Composite ranking'],
   },
   {
     key: 'finish',

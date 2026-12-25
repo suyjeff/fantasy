@@ -14,7 +14,6 @@ import { searchTrades, tradeBase, waiverTargets } from '@/engine/search'
 import { leagueSlate } from '@/engine/slate'
 import { applyTrade, drain, scoreTrades, type TradeIdea } from '@/engine/trades'
 import { impliedTotals, pointsAllowed, positionSpread, streamReasons, streamRows, waiverPlan, WEEKLY_STREAM } from '@/engine/waivers'
-import { DEFAULT_POWER_WEIGHTS } from '@/engine/power'
 import { DEFAULT_MODEL } from '@/engine/war'
 import type { LeagueData } from '@/data/useLeagueData'
 import { recapSource } from '@/shared/hooks/useReveal'
@@ -137,7 +136,7 @@ export const sections = (data: LeagueData, now: number): Record<string, unknown>
   out.bracket = { view, mine: pm, odds: view.winners ? projectBracket(view.winners, p) : null, bowl: view.losers ? projectBracket(view.losers, p) : null }
 
   // ---- The weekly reveal and the scouting reports ----
-  out.recap = data.regularWeeks.slice(-2).map((w) => recapSource(data, analysis, models, { weights: DEFAULT_POWER_WEIGHTS, model: DEFAULT_MODEL }, w).recap)
+  out.recap = data.regularWeeks.slice(-2).map((w) => recapSource(data, analysis, models, w).recap)
   out.scout = ids.map((r) => scoutTeam(data, analysis, models, r))
   return out
 }

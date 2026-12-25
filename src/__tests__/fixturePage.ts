@@ -17,7 +17,7 @@ export const showFixture = (change: (lg: { data: LeagueData; analysis: Analysis 
   const { data, analysis, models } = fixtureLeague()
   const lg = { data, analysis, ...change({ data, analysis }) }
   const nothing = () => {}
-  const fantasy = { ...lg, core: lg.analysis, models, playoffs: sharePlayoffs(lg.data, lg.analysis, models), go: nothing, openPlayer: nothing, openTeam: nothing, openGame: nothing, openMatchup: nothing } as unknown as FantasyCtx
+  const fantasy = { ...lg, models, playoffs: sharePlayoffs(lg.data, lg.analysis, models), go: nothing, openPlayer: nothing, openTeam: nothing, openGame: nothing, openMatchup: nothing } as unknown as FantasyCtx
   appStore.set({ fantasy })
   return fantasy
 }

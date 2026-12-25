@@ -64,8 +64,8 @@ const uploadPreview = async (input: ShareInput, blob: Blob, key: string): Promis
   return `${base}/s/${id}`
 }
 
-// What was made, kept by what it was made from and not by the recap object (a weight slider builds a new recap of the
-// same ranking). The link is made only once the sheet is opened, so a reveal that is only watched uploads nothing.
+// What was made, kept by what it was made from and not by the recap object (new league data builds a new recap of
+// the same ranking). The link is made only once the sheet is opened, so a reveal that is only watched uploads nothing.
 type Made = { file: Promise<File>; og: Promise<Blob>; link?: Promise<string> }
 const made = new Map<string, Made>()
 const KEEP = 4

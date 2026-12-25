@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react'
 import PlayoffOddsLink from '@/shared/ui/PlayoffOddsLink'
 import type { Analysis } from '@/engine/analysis'
 import { seedOrder } from '@/engine/forecast'
-import { opponentsByWeek, RESULTS_PRIOR_GAMES, type PowerWeights } from '@/engine/power'
+import { DEFAULT_POWER_WEIGHTS as weights, opponentsByWeek, RESULTS_PRIOR_GAMES, type PowerWeights } from '@/engine/power'
 import type { LeagueData } from '@/data/useLeagueData'
 import { DivergingStacks, Legend } from '@/shared/ui/charts'
 import ModelExplainer, { type RankingModel } from './ModelExplainer'
@@ -71,7 +71,6 @@ const PowerView = ({
   sub,
   onSub,
   onTeam,
-  weights,
   recap,
   pending,
   onReveal,
@@ -82,7 +81,6 @@ const PowerView = ({
   sub: string | null
   onSub: PageChange
   onTeam: (rosterId: number) => void
-  weights: PowerWeights
   /** The latest week's power-rank reveal, replayed from the banner. */
   recap?: Recap | null
   /** The next week's reveal while it is on its way: the banner says when it drops and shows nothing of it. */
@@ -460,7 +458,7 @@ const PowerView = ({
                       />
                       <p className="text-11.5 text-ff-muted">
                         Each bar is how much a part moves the score. Right helps, left hurts. After <N>{played}</N>{' '}
-                        {played === 1 ? 'game' : 'games'} results count <N>{Math.round((played / (played + RESULTS_PRIOR_GAMES)) * 100)}%</N>; roster counts in full. Weights are in Tuning.
+                        {played === 1 ? 'game' : 'games'} results count <N>{Math.round((played / (played + RESULTS_PRIOR_GAMES)) * 100)}%</N>; roster counts in full. Weights are in Method.
                       </p>
                     </div>
                   )}

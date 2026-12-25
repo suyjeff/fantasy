@@ -44,8 +44,7 @@ export const useDealReader = () => {
     const read = (deal: Deal): DealRead | null => {
       if (!data.horizon.length || !dealActive(deal)) return null
       // Kept against the trade-value table, as the trade search is (src/engine/search): built with everything a deal is
-      // priced on, so new with new league data, but kept across power-weight changes (withWeights), which move no
-      // price. The FAAB read is its own model.
+      // priced on, so new with new league data. The FAAB read is its own model.
       const hit = priced.get(deal)
       if (hit && hit.on === tradeMarket && hit.faab === faab) return hit.read
       const out = readDeal(deal, { slots, players: data.players, horizon: data.horizon, floor, capacity, pts: horizon.perWeek, tradeMarket, rosters, currency, faab })

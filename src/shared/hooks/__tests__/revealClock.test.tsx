@@ -37,7 +37,7 @@ describe("the reveal's clock", () => {
     let renders = 0
     const { result } = renderHook(() => {
       renders++
-      return useReveal({ data: league, analysis: null, models: null, prefs: null, blocked: true })
+      return useReveal({ data: league, analysis: null, models: null, blocked: true })
     })
     expect(result.current.week).toBe(4)
     expect(result.current.pending?.week).toBe(5)

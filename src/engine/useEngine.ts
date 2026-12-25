@@ -19,7 +19,7 @@ const leagueIdentity = (d: LeagueData) => `${d.provider}:${d.me?.user_id ?? ''}:
 
 /**
  * The page's models for `loaded` under the model settings, built off the main thread (src/engine/engineClient). Until a
- * build lands the last one stays on screen with the league it was built for, so a slider or a refresh never blanks the
+ * build lands the last one stays on screen with the league it was built for, so a refresh never blanks the
  * page; a patch of the league (src/data/leagueMerge) reads the build it has. Nothing is drawn before the first build,
  * nothing once the league is gone, and nothing of another league (a switch of league, season or user): the page shows its
  * loading outline until this league's first build lands.

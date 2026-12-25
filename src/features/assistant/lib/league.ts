@@ -1,4 +1,4 @@
-// What the assistant reads: the league as loaded, the core analysis and the models built on it. The page already
+// What the assistant reads: the league as loaded, its analysis and the models built on it. The page already
 // has all three (src/shared/store/fantasy); a caller holding only the raw league gets the rest built here.
 import { analyze, type Analysis } from '@/engine/analysis'
 import { buildModels, type Models } from '@/engine/models'

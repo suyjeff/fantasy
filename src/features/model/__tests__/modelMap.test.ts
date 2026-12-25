@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { COLS, NODES, YOURS, mapEdges, type NodeId } from '../modelMap'
-import { READOUT, TUNING } from '../modelTabs'
+import { READOUT, METHOD } from '../modelTabs'
 
 const ids = new Set<NodeId>(NODES.map((n) => n.id))
 
@@ -9,7 +9,7 @@ describe('the model map', () => {
     expect(ids.size).toBe(NODES.length)
     for (const n of NODES) {
       expect(COLS[n.col]).toBeDefined()
-      if ('tab' in n) expect([...READOUT, ...TUNING]).toContain(n.tab)
+      if ('tab' in n) expect([...READOUT, ...METHOD]).toContain(n.tab)
     }
   })
 

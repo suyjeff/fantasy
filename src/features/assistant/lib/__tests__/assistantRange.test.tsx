@@ -16,7 +16,7 @@ it("a player's range is the one Start/Sit shows him, to the noise of its draws",
   vi.stubGlobal('fetch', () => Promise.reject(new Error('offline')))
   const lg = fixtureLeague()
   vi.useFakeTimers({ now: fixtureNow() })
-  appStore.set({ fantasy: { data: lg.data, analysis: lg.analysis, core: lg.analysis, models: lg.models, adjust: { all: {} } } as FantasyCtx })
+  appStore.set({ fantasy: { data: lg.data, analysis: lg.analysis, models: lg.models, adjust: { all: {} } } as FantasyCtx })
   const ids = lg.analysis.teams.flatMap((t) => t.players).filter((id) => lg.data.players[id])
   let questionable = 0
   for (let i = 0; i < ids.length; i += 4) {

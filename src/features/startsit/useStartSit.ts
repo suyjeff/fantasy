@@ -140,12 +140,12 @@ export type Read = {
 
 /** The league's numbers the reading needs. */
 const useEnv = () => {
-  const { data, analysis, core, models, adjust } = useFantasy('data', 'analysis', 'core', 'models', 'adjust')
+  const { data, analysis, models, adjust } = useFantasy('data', 'analysis', 'models', 'adjust')
   const asgm = useAsgmMaybe()
-  const own = useMemo(() => buildAsgmLeague({ data, analysis: core, models }, analysis.myRosterId), [data, core, models, analysis.myRosterId])
+  const own = useMemo(() => buildAsgmLeague({ data, analysis, models }, analysis.myRosterId), [data, analysis, models])
   // The assistant's copy shares its memo (matchups, totals) when it is the same league.
   const lg: AsgmLeague = asgm?.league && asgm.league.data === data ? asgm.league : own
-  const { slate, proj: slateProj, totals: slateTotals } = useSlate(data, core)
+  const { slate, proj: slateProj, totals: slateTotals } = useSlate(data, analysis)
   const { status } = useAvailability(data, analysis)
   // The week still to decide: the slate's while any of its games is still to come, else the next one projected.
   const settled = slate.games.length > 0 && slate.games.every((g) => g.final)

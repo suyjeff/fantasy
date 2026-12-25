@@ -29,8 +29,7 @@ const strengthGoingInto = (data: LeagueData, analysis: Analysis, model: ModelCon
   return out
 }
 
-// By the build's teams: they are made with the analysis, and kept as it is ranked again under other power weights, so a
-// weight slider's every tick re-ranks without revaluing anyone.
+// By the build's teams, which are made with the analysis.
 const reads = new WeakMap<Analysis['teams'], Map<string, Strength>>()
 const readsOf = (teams: Analysis['teams']) => {
   let m = reads.get(teams)
