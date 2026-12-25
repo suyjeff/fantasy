@@ -110,12 +110,11 @@ const ChannelMark = ({ ch }: { ch: number }) => (
  * one column at each widget's natural height, so only the order counts; `halves` (md to xl) is two columns, a widget
  * half or full width by its span, on the row grid; `grid` (xl) is the 12-column grid, span for span.
  */
-export type Tier = 'stack' | 'halves' | 'grid'
+type Tier = 'stack' | 'halves' | 'grid'
 /** The settings a widget's menu offers at a tier: only those that change the board there. */
-export const menuControls = (tier: Tier) => ({
+const menuControls = (tier: Tier) => ({
   width: tier === 'stack' ? null : tier === 'halves' ? ('halves' as const) : ('cols' as const),
   height: tier !== 'stack',
-  channel: true,
   order: tier === 'stack' ? ('vertical' as const) : ('horizontal' as const),
 })
 
@@ -827,7 +826,7 @@ const DashboardView = () => {
                 </header>
                 <div className="ff-widget-body ff-scroll min-h-0 flex-1 overflow-auto">
                   {filled(w) ? (
-                    <Body sel={sel} select={(s) => setSelection((all) => ({ ...all, [key]: { ...(all[key] ?? {}), ...s } }))} w={w.w} h={w.h} />
+                    <Body sel={sel} select={(s) => setSelection((all) => ({ ...all, [key]: { ...(all[key] ?? {}), ...s } }))} />
                   ) : (
                     // About the length it will be, so the page is too.
                     <div aria-hidden style={phone ? { height: w.h * ROW } : undefined} />

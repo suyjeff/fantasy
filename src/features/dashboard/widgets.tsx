@@ -52,6 +52,7 @@ import {
   ownerLabel,
   simOdds,
   pct,
+  recordText,
   usePhone,
   TextButton,
 } from '@/shared/ds'
@@ -62,7 +63,7 @@ import { InjuryTag } from '@/shared/ui/AvailabilityChip'
 
 /** A widget reads and writes the selection on its channel: a team, a player, or both. */
 export type Selection = { team?: number; player?: string }
-export type WidgetProps = { sel: Selection; select: (s: Selection) => void; w: number; h: number }
+export type WidgetProps = { sel: Selection; select: (s: Selection) => void }
 
 export type WidgetKind =
   | 'matchup'
@@ -108,6 +109,33 @@ const Bar = ({ value, max = 1, slot = 'accent', width = 48 }: { value: number; m
 
 /** A manager in a widget row: the app's one team name, small. `plain` inside another control. */
 const TeamTag = ({ id, plain }: { id: number; plain?: boolean }) => <TeamName id={id} size={16} plain={plain} />
+
+/** A player's row: a click follows him on the widget's channel. */
+const PlayerRow = ({ id, sel, select, sub, children }: WidgetProps & { id: string; sub?: React.ReactNode; children: React.ReactNode }) => {
+  const { data } = useFantasy('data')
+  return (
+    <Row onClick={() => select({ player: id })} active={sel.player === id} label={`Follow ${data.players[id]?.name ?? 'player'}`}>
+      <span className="min-w-0 flex-1">
+        <PlayerName player={data.players[id]} id={id} size={18} avatar={false} sub={sub} />
+      </span>
+      {children}
+    </Row>
+  )
+}
+
+/** A team's row, the same; `lead` comes before its name, `dim` fades the name. */
+const TeamRow = ({ id, sel, select, lead, dim, className, children }: WidgetProps & { id: number; lead?: React.ReactNode; dim?: boolean; className?: string; children: React.ReactNode }) => {
+  const { analysis } = useFantasy('analysis')
+  return (
+    <Row onClick={() => select({ team: id })} active={sel.team === id} label={`Follow ${analysis.teamById[id]?.name ?? 'team'}`} className={className}>
+      {lead}
+      <span className={cx('min-w-0 flex-1', dim && 'opacity-60')}>
+        <TeamTag id={id} />
+      </span>
+      {children}
+    </Row>
+  )
+}
 
 const NoForecast = () => <Empty title="No forecast">Needs Sleeper projections for the weeks ahead.</Empty>
 
@@ -275,13 +303,8 @@ const Odds = ({ sel, select }: WidgetProps) => {
         const s = f.sim[r.rosterId]
         const season = analysis.seasonById[r.rosterId]
         return (
-          <Row key={r.rosterId} onClick={() => select({ team: r.rosterId })} active={sel.team === r.rosterId} label={`Follow ${analysis.teamById[r.rosterId]?.name ?? 'team'}`}>
-            <span className="min-w-0 flex-1">
-              <TeamTag id={r.rosterId} />
-            </span>
-            <span className="num hidden w-9 text-end text-ff-text2 sm:inline">
-              {season.wins}-{season.losses}
-            </span>
+          <TeamRow key={r.rosterId} id={r.rosterId} sel={sel} select={select}>
+            <span className="num hidden w-9 whitespace-nowrap text-end text-ff-text2 sm:inline">{recordText(season)}</span>
             <span className="ff-xs-hide num w-12 text-end text-ff-text">{fmt(r.rating)}</span>
             <span className="num hidden w-9 text-end text-ff-text2 sm:inline">{fmt(s.wins)}</span>
             <span className={cx('num w-14 text-end', s.playoffs >= 0.5 ? 'text-ff-text' : 'text-ff-muted')}><PlayoffOddsLink rosterId={r.rosterId}>{simOdds(s, 'playoffs')}</PlayoffOddsLink></span>
@@ -292,7 +315,7 @@ const Odds = ({ sel, select }: WidgetProps) => {
               </span>
               <span className="num w-9 text-end text-ff-text">{simOdds(s, 'title')}</span>
             </span>
-          </Row>
+          </TeamRow>
         )
       })}
     </div>
@@ -317,7 +340,7 @@ const PlayoffNoGame = ({ po }: { po: Playoffs }) => {
 }
 
 /** In the playoffs: everyone still in it, by title odds from the bracket as it stands; then the teams that are out. */
-const BracketOdds = ({ po, sel, select }: { po: Playoffs } & Pick<WidgetProps, 'sel' | 'select'>) => {
+const BracketOdds = ({ po, sel, select }: WidgetProps & { po: Playoffs }) => {
   const { analysis } = useFantasy('analysis')
   const w = po.winners
   if (!w) return <NoForecast />
@@ -338,11 +361,7 @@ const BracketOdds = ({ po, sel, select }: { po: Playoffs } & Pick<WidgetProps, '
         const p = po.title(t) ?? 0
         const out = w.rounds.some((r) => r.games.some((g) => onPath(g) && g.loser === t))
         return (
-          <Row key={t} onClick={() => select({ team: t })} active={sel.team === t} label={`Follow ${analysis.teamById[t]?.name ?? 'team'}`}>
-            <span className="num w-5 text-end text-10.5 text-ff-muted">{w.seeds[t]}</span>
-            <span className={cx('min-w-0 flex-1', out && 'opacity-60')}>
-              <TeamTag id={t} />
-            </span>
+          <TeamRow key={t} id={t} sel={sel} select={select} lead={<span className="num w-5 text-end text-10.5 text-ff-muted">{w.seeds[t]}</span>} dim={out}>
             {next > po.round && <span className={cx('num w-16 text-end', out ? 'text-ff-muted' : 'text-ff-text2')}>{out ? '–' : odds(po.odds?.reach[t]?.[next] ?? 0)}</span>}
             <span className="ff-odds-title flex w-[78px] items-center justify-end gap-1.5">
               <span className="ff-xs-hide inline-flex">
@@ -350,7 +369,7 @@ const BracketOdds = ({ po, sel, select }: { po: Playoffs } & Pick<WidgetProps, '
               </span>
               <span className={cx('num w-9 text-end', out ? 'text-ff-muted' : 'text-ff-text')}>{w.champion != null ? (w.champion === t ? '100%' : '0%') : out ? '0%' : odds(p)}</span>
             </span>
-          </Row>
+          </TeamRow>
         )
       })}
     </div>
@@ -595,14 +614,10 @@ const Power = ({ sel, select }: WidgetProps) => {
         <span className="font-mono text-10 text-ff-muted">{m === 'forecast' ? 'pts/wk' : m === 'elo' ? 'elo' : 'win % vs avg'}</span>
       </div>
       {rows.map((r, i) => (
-        <Row key={r.id} onClick={() => select({ team: r.id })} active={sel.team === r.id} label={`Follow ${analysis.teamById[r.id]?.name ?? 'team'}`}>
-          <span className="num w-5 text-ff-muted">{i + 1}</span>
-          <span className="min-w-0 flex-1">
-            <TeamTag id={r.id} />
-          </span>
+        <TeamRow key={r.id} id={r.id} sel={sel} select={select} lead={<span className="num w-5 text-ff-muted">{i + 1}</span>}>
           <CenterMeter value={(r.v - mid) / reach} width={56} />
           <span className="num w-12 text-end text-ff-text">{m === 'elo' ? Math.round(r.v) : fmt(r.v, m === 'forecast' ? 1 : 0)}</span>
-        </Row>
+        </TeamRow>
       ))}
     </div>
   )
@@ -627,14 +642,8 @@ const Standings = ({ sel, select }: WidgetProps) => {
         {po.set ? <span className="w-[76px] text-end">playoffs</span> : <span className="ff-xs-hide w-12 text-end">streak</span>}
       </Th>
       {rows.map((s, i) => (
-        <Row key={s.rosterId} onClick={() => select({ team: s.rosterId })} active={sel.team === s.rosterId} label={`Follow ${analysis.teamById[s.rosterId]?.name ?? 'team'}`} className={cx(i === cut - 1 && 'border-b border-dashed border-b-ff-line2')}>
-          <span className="num w-5 text-ff-muted">{i + 1}</span>
-          <span className="min-w-0 flex-1">
-            <TeamTag id={s.rosterId} />
-          </span>
-          <span className="num w-10 text-end text-ff-text">
-            {s.wins}-{s.losses}
-          </span>
+        <TeamRow key={s.rosterId} id={s.rosterId} sel={sel} select={select} lead={<span className="num w-5 text-ff-muted">{i + 1}</span>} className={cx(i === cut - 1 && 'border-b border-dashed border-b-ff-line2')}>
+          <span className="num w-10 whitespace-nowrap text-end text-ff-text">{recordText(s)}</span>
           <span className="num w-14 text-end text-ff-text2">{fmt(s.pf, 0)}</span>
           <span className="num hidden w-14 text-end text-ff-muted sm:inline">{fmt(s.pa, 0)}</span>
           {po.set ? (
@@ -644,7 +653,7 @@ const Standings = ({ sel, select }: WidgetProps) => {
           ) : (
             <span className={cx('ff-xs-hide num w-12 text-end text-11', s.streak.startsWith('W') ? 'text-ff-pos' : s.streak.startsWith('L') ? 'text-ff-neg' : 'text-ff-muted')}>{s.streak}</span>
           )}
-        </Row>
+        </TeamRow>
       ))}
     </div>
   )
@@ -676,25 +685,22 @@ const Injuries = ({ sel, select }: WidgetProps) => {
         const note = c.notes.find((n) => n.kind === 'status' || n.kind === 'temporary' || n.kind === 'bump') ?? c.notes[0]
         const d = note ? describeNote(note, data.players) : null
         return (
-          <Row key={id} onClick={() => select({ player: id })} active={sel.player === id} label={`Follow ${data.players[id]?.name ?? 'player'}`}>
-            {/* The status note rides on the team line, so a narrow widget keeps it instead of dropping a column. */}
-            <span className="min-w-0 flex-1">
-              <PlayerName
-                player={data.players[id]}
-                id={id}
-                size={18}
-                avatar={false}
-                sub={
-                  d ? (
-                    <span className={cx('font-mono', NOTE_TONE[d.tone ?? ''])} title={d.title}>
-                      {d.label}
-                    </span>
-                  ) : undefined
-                }
-              />
-            </span>
+          <PlayerRow
+            key={id}
+            id={id}
+            sel={sel}
+            select={select}
+            sub={
+              // The status note rides on the team line, so a narrow widget keeps it instead of dropping a column.
+              d ? (
+                <span className={cx('font-mono', NOTE_TONE[d.tone ?? ''])} title={d.title}>
+                  {d.label}
+                </span>
+              ) : undefined
+            }
+          >
             <span className={cx('num w-10 text-end', c.play < 0.8 ? 'text-ff-neg' : 'text-ff-text2')}>{pct(c.play)}</span>
-          </Row>
+          </PlayerRow>
         )
       })}
     </div>
@@ -715,13 +721,10 @@ const Waivers = ({ sel, select }: WidgetProps) => {
         <span className="w-14 text-end" title="Adds across Sleeper in the last day">trending</span>
       </Th>
       {rows.map((t) => (
-        <Row key={t.id} onClick={() => select({ player: t.id })} active={sel.player === t.id} label={`Follow ${data.players[t.id]?.name ?? 'player'}`}>
-          <span className="min-w-0 flex-1">
-            <PlayerName player={data.players[t.id]} id={t.id} size={18} avatar={false} sub={t.slot ? `fills ${t.slot}` : undefined} />
-          </span>
+        <PlayerRow key={t.id} id={t.id} sel={sel} select={select} sub={t.slot ? `fills ${t.slot}` : undefined}>
           <Num value={t.add} signed digits={2} className="w-12 text-end" />
           <span className="num w-14 text-end text-11 text-ff-muted">{trending[t.id] ? `↑${compact(trending[t.id])}` : ''}</span>
-        </Row>
+        </PlayerRow>
       ))}
     </div>
   )
@@ -833,7 +836,7 @@ const TeamCard = ({ sel, select }: WidgetProps) => {
         <div className="min-w-0 flex-1">
           <div className={cx('truncate text-14 font-medium', id === analysis.myRosterId ? 'text-ff-accent' : 'text-ff-text')}>{team.name}</div>
           <div className="truncate font-mono text-10.5 text-ff-muted">
-            {analysis.seasonById[id].wins}-{analysis.seasonById[id].losses} · {team.owner}
+            {recordText(analysis.seasonById[id])} · {team.owner}
           </div>
         </div>
         {r && s && (
@@ -860,13 +863,10 @@ const TeamCard = ({ sel, select }: WidgetProps) => {
       </Th>
       <div className="flex-1">
         {roster.map((pid) => (
-          <Row key={pid} onClick={() => select({ player: pid })} active={sel.player === pid} label={`Follow ${data.players[pid]?.name ?? 'player'}`}>
-            <span className="min-w-0 flex-1">
-              <PlayerName player={data.players[pid]} id={pid} size={18} avatar={false} />
-            </span>
+          <PlayerRow key={pid} id={pid} sel={sel} select={select}>
             <span className="num w-12 text-end text-ff-text">{fmt(analysis.horizon.perWeek[pid])}</span>
             <Num value={analysis.market[pid]} digits={1} className="w-12 text-end text-ff-text2" />
-          </Row>
+          </PlayerRow>
         ))}
       </div>
     </div>
@@ -923,16 +923,13 @@ const Consensus = ({ sel, select }: WidgetProps) => {
         </span>
       </Th>
       {rows.map((r) => (
-        <Row key={r.id} onClick={() => select({ player: r.id })} active={sel.player === r.id} label={`Follow ${data.players[r.id]?.name ?? 'player'}`}>
-          <span className="min-w-0 flex-1">
-            <PlayerName player={data.players[r.id]} id={r.id} size={18} avatar={false} />
-          </span>
+        <PlayerRow key={r.id} id={r.id} sel={sel} select={select}>
           <span className="num w-10 text-end text-ff-text">{r.model}</span>
           <span className="num w-12 text-end text-ff-text2">{Math.round(r.ecr)}</span>
           <span className={cx('w-16 text-end font-mono text-10.5', r.gap > 0 ? 'text-ff-pos' : 'text-ff-neg')} title={r.gap > 0 ? 'We rank him above the experts: likely cheaper to get than he is worth.' : 'The experts rank him above us: likely worth more in a trade than in your lineup.'}>
             {r.gap > 0 ? `buy +${Math.round(r.gap)}` : `sell ${Math.round(r.gap)}`}
           </span>
-        </Row>
+        </PlayerRow>
       ))}
     </div>
   )
@@ -1044,15 +1041,12 @@ const Props = ({ sel, select }: WidgetProps) => {
       </Th>
       {rows.length === 0 && <div className="px-3 py-6 text-center text-12 text-ff-muted">No lines for these players yet.</div>}
       {rows.map((r) => (
-        <Row key={r.id} onClick={() => select({ player: r.id })} active={sel.player === r.id} label={`Follow ${data.players[r.id]?.name ?? 'player'}`}>
-          <span className="min-w-0 flex-1">
-            <PlayerName player={data.players[r.id]} id={r.id} size={18} avatar={false} />
-          </span>
+        <PlayerRow key={r.id} id={r.id} sel={sel} select={select}>
           <span className="num w-11 text-end text-ff-text">{fmt(r.pts)}</span>
           <span className="num w-11 text-end text-ff-muted">{fmt(r.sleeper)}</span>
           <Num value={r.gap} signed className="w-11 text-end" />
           <span className="num hidden w-11 text-end text-ff-text2 sm:inline">{r.anytimeTd != null ? pct(r.anytimeTd) : ''}</span>
-        </Row>
+        </PlayerRow>
       ))}
     </div>
   )
