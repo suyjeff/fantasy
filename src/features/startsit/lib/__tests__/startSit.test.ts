@@ -6,7 +6,6 @@ import {
   comboDiff,
   comboProblem,
   decide,
-  eligibleSlots,
   gameFrom,
   histogram,
   ifPlays,
@@ -217,10 +216,6 @@ describe('the lineup around them', () => {
     const [wr3] = seatsFor(input, ['wr3'], [['wr3']])
     expect(wr3.slot).toBeNull()
   })
-  it('lists the slots a player can fill', () => {
-    expect(eligibleSlots(input.slots, ['WR'])).toEqual(['WR', 'FLEX'])
-    expect(eligibleSlots(input.slots, ['QB'])).toEqual(['QB'])
-  })
   it('checks that each set of a combo can start together', () => {
     expect(comboProblem([['wr1', 'wr2'], ['wr1', 'fa']], input.slots, players)).toBeNull()
     expect(comboProblem([['wr1'], ['wr2', 'fa']], input.slots, players)).toBe('Fill both sets')
@@ -231,7 +226,7 @@ describe('the lineup around them', () => {
   })
   it('names a set the same whichever way it was picked, and what two sets differ by', () => {
     expect(setKey(['b', 'a'])).toBe(setKey(['a', 'b']))
-    expect(comboDiff(['a', 'b'], ['a', 'c'])).toEqual({ onlyA: ['b'], onlyB: ['c'], shared: ['a'] })
+    expect(comboDiff(['a', 'b'], ['a', 'c'])).toEqual(['b'])
   })
 })
 

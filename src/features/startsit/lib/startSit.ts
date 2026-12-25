@@ -13,7 +13,7 @@
 // from the draws themselves: how often the pick outscores the next best. Under 60% is close, and a close call says why
 // and what would move it, rather than pretending to be sure.
 
-import { beatOdds, phiInv, rng } from '@/engine/forecast'
+import { beatOdds, normals, phiInv, rng } from '@/engine/forecast'
 import { optimalLineup, type Slot } from '@/engine/lineup'
 import { pronouns, type Pronouns } from '@/shared/lib/pronoun'
 import type { PlayerMap } from '@/data/types'
@@ -133,19 +133,7 @@ export const simulate = (outlooks: Outlook[], n = DRAWS, seed = seedOf(outlooks.
   const z = new Array<number>(k)
   const e = new Array<number>(k)
   const m = list.map((o) => ifPlays(o))
-  let spare: number | null = null
-  const gauss = () => {
-    if (spare != null) {
-      const s = spare
-      spare = null
-      return s
-    }
-    const u = Math.max(1e-12, r())
-    const v = r()
-    const rad = Math.sqrt(-2 * Math.log(u))
-    spare = rad * Math.sin(2 * Math.PI * v)
-    return rad * Math.cos(2 * Math.PI * v)
-  }
+  const gauss = normals(r)
   for (let d = 0; d < n; d++) {
     for (let i = 0; i < k; i++) e[i] = gauss()
     for (let i = 0; i < k; i++) {
@@ -175,7 +163,6 @@ export type Lines = { boom: number; bust: number }
 
 export type Summary = {
   mean: number
-  sd: number
   /** 10th, 25th, 50th, 75th and 90th percentile weeks: the floor is the 10th, the ceiling the 90th. */
   p10: number
   p25: number
@@ -191,25 +178,21 @@ export type Summary = {
 
 export const summarize = (draws: Float64Array, lines: Lines): Summary => {
   const n = draws.length
-  if (!n) return { mean: 0, sd: 0, p10: 0, p25: 0, p50: 0, p75: 0, p90: 0, boom: 0, bust: 0, zero: 0 }
+  if (!n) return { mean: 0, p10: 0, p25: 0, p50: 0, p75: 0, p90: 0, boom: 0, bust: 0, zero: 0 }
   let s = 0
-  let ss = 0
   let boom = 0
   let bust = 0
   let zero = 0
   for (let i = 0; i < n; i++) {
     const x = draws[i]
     s += x
-    ss += x * x
     if (x >= lines.boom) boom++
     if (x < lines.bust) bust++
     if (x <= 0) zero++
   }
-  const mean = s / n
   const sorted = Float64Array.from(draws).sort()
   return {
-    mean,
-    sd: Math.sqrt(Math.max(0, ss / n - mean * mean)),
+    mean: s / n,
     p10: quantile(sorted, 0.1),
     p25: quantile(sorted, 0.25),
     p50: quantile(sorted, 0.5),
@@ -375,9 +358,6 @@ export const seatsFor = (input: LineupInput, compared: string[], options: string
   })
 }
 
-/** The slots a player can fill, by name, once each ("WR", "FLEX"). */
-export const eligibleSlots = (slots: Slot[], fpos: string[]) => [...new Set(slots.filter((s) => fpos.some((f) => s.eligible.includes(f))).map((s) => s.name))]
-
 // ---------- The call ----------
 
 export type Strength = 'toss-up' | 'lean' | 'start' | 'easy'
@@ -491,7 +471,7 @@ export const comboProblem = (sets: string[][], slots: Slot[], players: PlayerMap
 }
 
 /** The players a set has that the other does not: what the combo actually decides. */
-export const comboDiff = (a: string[], b: string[]) => ({ onlyA: a.filter((id) => !b.includes(id)), onlyB: b.filter((id) => !a.includes(id)), shared: a.filter((id) => b.includes(id)) })
+export const comboDiff = (a: string[], b: string[]) => a.filter((id) => !b.includes(id))
 
 // ---------- Why, and what would change it ----------
 

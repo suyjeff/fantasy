@@ -16,7 +16,6 @@ import {
   comboDiff,
   comboProblem,
   decide,
-  eligibleSlots,
   ifPlays,
   lateTip,
   linesFor,
@@ -32,7 +31,6 @@ import {
   whyClose,
   winOdds,
   THEY,
-  beats,
   lineupDraws,
   lineupDecides,
   type Facts,
@@ -89,8 +87,6 @@ export type PlayerRead = {
   teamTotal: number | null
   usage: Usage | null
   recent: { week: number; pts: number | null; proj: number | null }[]
-  /** Starting slots he can fill in this league. */
-  slots: string[]
 }
 
 export type OptionRead = {
@@ -112,8 +108,6 @@ export type Read = {
   totalNow: number | null
   players: Record<string, PlayerRead>
   options: OptionRead[]
-  /** Head to head: how often the row's option outscores the column's. */
-  h2h: number[][]
   verdict: Verdict | null
   /** Why it is close, when it is. */
   why: string | null
@@ -217,7 +211,6 @@ const useEnv = () => {
       totals,
       slate,
       status,
-      expWeek,
       outlookOf,
       lineupInput,
       now,
@@ -290,7 +283,6 @@ const playerRead = (env: Env, id: string): PlayerRead | null => {
     teamTotal,
     usage,
     recent: recentGames(lg, id, 3),
-    slots: eligibleSlots(analysis.slots, p.fpos),
   }
 }
 
@@ -363,7 +355,6 @@ export const useStartSitRead = (mode: Mode, ids: string[], sets: string[][]): Re
     const outside = !!seats && options.length >= 2 && !onLineup
     const callDraws = optDraws.map((d, i) => (onLineup && options[i].seat ? lineupDraws(d, options[i].seat!, opts[i], (id) => env.outlookOf(id).mean, (id) => draws[id]) : d))
     const callMean = (i: number) => (onLineup ? (options[i].seat?.total ?? options[i].sum.mean) : options[i].sum.mean)
-    const h2h = callDraws.map((a, i) => callDraws.map((b, j) => (i === j ? 0.5 : beats(a, b))))
     const verdict = ready ? decide(options.map((o, i) => ({ key: o.key, draws: callDraws[i], mean: callMean(i), win: onLineup ? o.win : null })), env.pNow) : null
     // In a head to head, players your lineup has no slot for this week: they cannot be the call.
     // Options that score more on their own than the call, but add less where your lineup would play them: who
@@ -390,7 +381,7 @@ export const useStartSitRead = (mode: Mode, ids: string[], sets: string[][]): Re
       if (!o) return []
       if (mode === 'players') return o.ids.map((id) => players[id]?.facts).filter((f): f is Facts => !!f)
       const other = options.find((x) => x.key !== k)
-      const only = other ? comboDiff(o.ids, other.ids).onlyA : o.ids
+      const only = other ? comboDiff(o.ids, other.ids) : o.ids
       return only.map((id) => players[id]?.facts).filter((f): f is Facts => !!f)
     }
     let why: string | null = null
@@ -425,7 +416,6 @@ export const useStartSitRead = (mode: Mode, ids: string[], sets: string[][]): Re
       totalNow: env.now?.total ?? null,
       players,
       options,
-      h2h,
       verdict,
       why,
       scenarios: scen,
@@ -446,59 +436,42 @@ const byKeyOf = (options: OptionRead[], k: string) => options.find((o) => o.key 
 
 // ---------- Who to compare ----------
 
-/** The roster's closest call this week: the weakest starter in a slot a bench player could take, and that player. */
-export const closestCall = (env: { slots: { name: string; eligible: string[] }[]; roster: string[]; players: Record<string, TrimmedPlayer>; pts: (id: string) => number }) => {
-  const { slots, roster, players, pts } = env
+type Closest = { slots: { name: string; eligible: string[] }[]; roster: string[]; players: Record<string, TrimmedPlayer>; pts: (id: string) => number }
+
+/** Each starter someone on the bench could replace, with the best reserve for that slot: the smallest gap first. */
+const closeCalls = ({ slots, roster, players, pts }: Closest) => {
   const lineup = optimalLineup(
     slots,
     roster.filter((id) => players[id]).map((id) => ({ id, fpos: players[id].fpos, pts: pts(id) })),
   )
-  const starters = lineup.assignments.map((a) => a?.id ?? null)
-  const bench = roster.filter((id) => players[id] && !starters.includes(id) && pts(id) > 0).sort((a, b) => pts(b) - pts(a))
-  let best: { gap: number; pair: [string, string] } | null = null
-  starters.forEach((s, i) => {
-    if (!s) return
-    for (const b of bench) {
-      if (!players[b].fpos.some((f) => slots[i].eligible.includes(f))) continue
-      const gap = pts(s) - pts(b)
-      if (!best || gap < best.gap) best = { gap, pair: [s, b] }
-      break
-    }
-  })
-  return (best as { gap: number; pair: [string, string] } | null)?.pair ?? null
+  const starters = new Set(lineup.assignments.map((a) => a?.id))
+  const bench = roster.filter((id) => players[id] && !starters.has(id) && pts(id) > 0).sort((a, b) => pts(b) - pts(a))
+  return lineup.assignments
+    .flatMap((a, i) => {
+      const fits = a ? bench.filter((b) => players[b].fpos.some((f) => slots[i].eligible.includes(f))) : []
+      return a && fits.length ? [{ id: a.id, fits, gap: pts(a.id) - pts(fits[0]) }] : []
+    })
+    .sort((a, b) => a.gap - b.gap)
+}
+
+/** The roster's closest call this week: the weakest starter in a slot a bench player could take, and that player. */
+export const closestCall = (env: Closest): [string, string] | null => {
+  const first = closeCalls(env)[0]
+  return first ? [first.id, first.fits[0]] : null
 }
 
 /**
  * Two sets to start a combo from: your two weakest starters that someone on your bench could replace, against those
- * replacements (each the best reserve for that starter's slot), so both sets fill the same two slots.
+ * replacements, so both sets fill the same two slots. When both slots want the same reserve, the second takes the
+ * next best that fits it.
  */
-export const closestCombo = (env: Parameters<typeof closestCall>[0]): [string[], string[]] | null => {
-  const { slots, roster, players, pts } = env
-  const lineup = optimalLineup(
-    slots,
-    roster.filter((id) => players[id]).map((id) => ({ id, fpos: players[id].fpos, pts: pts(id) })),
-  )
-  const starters = new Set(lineup.assignments.map((a) => a?.id).filter((x): x is string => !!x))
-  const bench = roster.filter((id) => players[id] && !starters.has(id) && pts(id) > 0).sort((a, b) => pts(b) - pts(a))
-  const options = lineup.assignments
-    .map((a, i) => (a ? { id: a.id, i } : null))
-    .filter((x): x is { id: string; i: number } => !!x)
-    .map((x) => ({ ...x, sub: bench.find((b) => players[b].fpos.some((f) => slots[x.i].eligible.includes(f))) }))
-    .filter((x): x is { id: string; i: number; sub: string } => !!x.sub)
-    .sort((a, b) => pts(a.id) - pts(a.sub) - (pts(b.id) - pts(b.sub)))
-  const first = options[0]
+export const closestCombo = (env: Closest): [string[], string[]] | null => {
+  const [first, ...rest] = closeCalls(env)
   if (!first) return null
-  const second = options.find((x) => x.id !== first.id && x.sub !== first.sub) ?? (() => {
-    // Both slots want the same reserve: the next best reserve that fits the second slot.
-    const x = options.find((o) => o.id !== first.id)
-    const alt = x && bench.find((b) => b !== first.sub && players[b].fpos.some((f) => slots[x.i].eligible.includes(f)))
-    return x && alt ? { ...x, sub: alt } : undefined
-  })()
-  if (!second) return null
-  return [
-    [first.id, second.id],
-    [first.sub, second.sub],
-  ]
+  const sub = first.fits[0]
+  const second = rest.find((x) => x.fits[0] !== sub) ?? rest[0]
+  const other = second?.fits.find((b) => b !== sub)
+  return other ? [[first.id, second.id], [sub, other]] : null
 }
 
 type Saved = { players: string[]; sets: string[][] }
