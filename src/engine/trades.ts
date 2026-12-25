@@ -80,7 +80,7 @@ const WAIVER_PREFIX = '__fa__'
  * Replacement-level bodies available at each position at once. An owner can cover a bye or an injury off the wire, but
  * nobody starts three streamers in one week, and letting them would price roster depth at nothing.
  */
-export const WAIVER_DEPTH = 1
+const WAIVER_DEPTH = 1
 
 /** True for the stand-in the evaluator drops into a slot nobody on the roster can fill. */
 export const isWaiverFill = (id: string) => id.startsWith(WAIVER_PREFIX)

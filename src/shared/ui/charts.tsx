@@ -117,90 +117,6 @@ export const Histogram = ({
   )
 }
 
-/** A few lines over a shared x axis, with end labels and a crosshair readout. */
-export const MiniLines = ({
-  xs,
-  series,
-  height = 150,
-  yFormat = (v: number) => fmt(v, 2),
-  xLabel = (x: number) => String(x),
-  yMin,
-  yMax,
-}: {
-  xs: number[]
-  series: { label: string; slot: string; values: number[] }[]
-  height?: number
-  yFormat?: (v: number) => string
-  xLabel?: (x: number) => string
-  yMin?: number
-  yMax?: number
-}) => {
-  const [hover, setHover] = useState<number | null>(null)
-  const [ref, w] = useWidth(480)
-  const all = series.flatMap((s) => s.values)
-  const lo = yMin ?? Math.min(...all)
-  const hi = yMax ?? Math.max(...all)
-  const pad = { l: 36, r: 84, t: 10, b: 20 }
-  const iw = w - pad.l - pad.r
-  const ih = height - pad.t - pad.b
-  const x = (i: number) => pad.l + (xs.length === 1 ? iw / 2 : (i / (xs.length - 1)) * iw)
-  const y = (v: number) => pad.t + ih - ((v - lo) / (hi - lo || 1)) * ih
-  const ticks = [lo, (lo + hi) / 2, hi]
-  return (
-    <div className="relative" ref={ref} onMouseLeave={() => setHover(null)}>
-      <svg width={w} height={height} className="block" role="img" aria-label={series.map((s) => s.label).join(', ')}>
-        {ticks.map((t, i) => (
-          <g key={i}>
-            <line x1={pad.l} x2={w - pad.r} y1={y(t)} y2={y(t)} className="stroke-ff-line" strokeWidth={1} />
-            <text x={pad.l - 6} y={y(t) + 3} textAnchor="end" className="fill-ff-muted font-mono text-9.5">
-              {yFormat(t)}
-            </text>
-          </g>
-        ))}
-        {xs.map((xv, i) =>
-          i % Math.max(1, Math.ceil(xs.length / 8)) === 0 || i === xs.length - 1 ? (
-            <text key={i} x={x(i)} y={height - 5} textAnchor="middle" className="fill-ff-muted font-mono text-9.5">
-              {xLabel(xv)}
-            </text>
-          ) : null,
-        )}
-        {hover !== null && <line x1={x(hover)} x2={x(hover)} y1={pad.t} y2={pad.t + ih} className="stroke-ff-line2" strokeWidth={1} />}
-        {series.map((s) => (
-          <g key={s.label}>
-            <path
-              d={s.values.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ')}
-              fill="none"
-              stroke={fill(s.slot)}
-              strokeWidth={2}
-              strokeLinejoin="round"
-              strokeLinecap="round"
-            />
-            <circle cx={x(s.values.length - 1)} cy={y(s.values[s.values.length - 1])} r={4} fill={fill(s.slot)} className="stroke-ff-panel" strokeWidth={2} />
-            <text x={x(s.values.length - 1) + 8} y={y(s.values[s.values.length - 1]) + 3} className="fill-ff-text2 text-10.5">
-              {s.label}
-            </text>
-            {hover !== null && <circle cx={x(hover)} cy={y(s.values[hover])} r={4} fill={fill(s.slot)} className="stroke-ff-panel" strokeWidth={2} />}
-          </g>
-        ))}
-        {xs.map((_, i) => (
-          <rect key={i} x={x(i) - iw / xs.length / 2} y={pad.t} width={iw / xs.length} height={ih} fill="transparent" onMouseEnter={() => setHover(i)} />
-        ))}
-      </svg>
-      {hover !== null && (
-        <span className="pointer-events-none absolute z-30 bg-ff-text px-2 py-1 font-mono text-10.5 leading-relaxed text-ff-panel" style={{ left: Math.min(x(hover) + 8, w - 150), top: pad.t }}>
-          <span className="block opacity-70">{xLabel(xs[hover])}</span>
-          {series.map((s) => (
-            <span key={s.label} className="flex items-center gap-1.5">
-              <span className="size-1.5 shrink-0" style={{ background: fill(s.slot) }} />
-              {s.label} {yFormat(s.values[hover])}
-            </span>
-          ))}
-        </span>
-      )}
-    </div>
-  )
-}
-
 /** A nice axis top: rounds up to a multiple of 10 (or 5 when the range is small). */
 const niceTop = (v: number) => {
   const unit = v <= 30 ? 5 : 10
@@ -524,34 +440,6 @@ export const DivergingStacks = ({
           {parts[hover.p].label} {fmtSigned(rows[hover.r].values[hover.p], 2)}
         </Tip>
       )}
-    </div>
-  )
-}
-
-/** One series as horizontal bars from a zero baseline, labelled at the tip. */
-export const HBars = ({
-  rows,
-  format = (v: number) => fmt(v, 1),
-  slot = 's1',
-  max,
-}: {
-  rows: { key: string; label: React.ReactNode; value: number; sub?: string }[]
-  format?: (v: number) => string
-  slot?: string
-  max?: number
-}) => {
-  const top = max ?? Math.max(0.01, ...rows.map((r) => Math.abs(r.value)))
-  return (
-    <div className="space-y-1.5">
-      {rows.map((r) => (
-        <div key={r.key} className="grid grid-cols-[72px_1fr] items-center gap-2" title={r.sub}>
-          <div className="truncate text-12 text-ff-text2">{r.label}</div>
-          <div className="flex items-center gap-2">
-            <span className="h-3 rounded-e-4" style={{ width: `${Math.max(1, (Math.abs(r.value) / top) * 100) * 0.82}%`, background: fill(slot) }} />
-            <span className={cx('num shrink-0 text-11.5 text-ff-text')}>{format(r.value)}</span>
-          </div>
-        </div>
-      ))}
     </div>
   )
 }

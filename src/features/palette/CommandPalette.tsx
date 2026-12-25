@@ -86,7 +86,6 @@ const TABS: Partial<Record<SectionKey, [string, string][]>> = {
     ['value', 'Player value'],
     ['power', 'Composite weights'],
     ['availability', 'Availability'],
-    ['engine', 'Trade engine'],
   ],
 }
 
