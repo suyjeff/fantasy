@@ -31,11 +31,10 @@ export type Tokens = {
   neg: string
   warn: string
   /**
-   * The odds scale's middle ("Possible"): a hue between the caution amber and the gain green. Worked out from warn and
-   * pos (`midInk`) unless a theme sets its own; where no such hue reads as text and stays apart from its neighbours, the
-   * theme's body text.
+   * The odds scale's middle ("Possible"): a hue halfway between the caution amber and the gain green. Where no such hue
+   * reads as text and stays apart from those two, the accent and the body text, the theme's body text.
    */
-  mid?: string
+  mid: string
   s: [string, string, string, string, string]
   /** Dashboard link channels. */
   c: [string, string, string, string]
@@ -69,6 +68,7 @@ const LIGHT_INKS = {
   pos: '#08703a',
   neg: '#b82828',
   warn: '#8a5800',
+  mid: '#4d5000',
   s: ['#2a78d6', '#eb6834', '#1baf7a', '#eda100', '#e87ba4'] as Tokens['s'],
   c: ['#2a78d6', '#eb6834', '#1baf7a', '#a060dc'] as Tokens['c'],
   k: ['#035eb9', '#be4403', '#09a974', '#ab6be8'] as Tokens['k'],
@@ -80,6 +80,7 @@ const DARK_INKS = {
   pos: '#2ec470',
   neg: '#f46666',
   warn: '#e8ac3c',
+  mid: '#aaba2f',
   s: ['#3987e5', '#d95926', '#199e70', '#c98500', '#d55181'] as Tokens['s'],
   c: ['#4892ee', '#e8703c', '#28b280', '#aa78ec'] as Tokens['c'],
   k: ['#4993ef', '#bf4a0b', '#0eac79', '#8855c6'] as Tokens['k'],
@@ -167,6 +168,7 @@ export const THEMES: Theme[] = [
       pos: '#236118',
       neg: '#a30c2d',
       warn: '#7d4705',
+      mid: '#3d4058',
       s: ['#1e66f5', '#ec5d0a', '#179299', '#df8e1d', '#ea76cb'],
       c: ['#1e66f5', '#ec5d0a', '#40a02b', '#8839ef'],
       k: ['#2a71fe', '#973803', '#3b9b25', '#700ad1'],
@@ -188,6 +190,7 @@ export const THEMES: Theme[] = [
       pos: '#a6e3a1',
       neg: '#f59bb4',
       warn: '#fab387',
+      mid: '#e5cb49',
       s: ['#89b4fa', '#fab387', '#94e2d5', '#f9e2af', '#f5c2e7'],
       c: ['#89b4fa', '#fab387', '#a6e3a1', '#cba6f7'],
       k: ['#5d91e7', '#aa5304', '#5aa755', '#8256af'],
@@ -215,6 +218,7 @@ export const THEMES: Theme[] = [
       pos: '#595508',
       neg: '#9d0006',
       warn: '#774708',
+      mid: '#282828',
       s: ['#076678', '#d65d0e', '#427b58', '#b57614', '#8f3f71'],
       c: ['#076678', '#d65d0e', '#79740e', '#8f3f71'],
       k: ['#0193ac', '#a54502', '#948d03', '#872d68'],
@@ -236,6 +240,7 @@ export const THEMES: Theme[] = [
       pos: '#c2c628',
       neg: '#fda89e',
       warn: '#fabd2f',
+      mid: '#ffe500',
       s: ['#83a598', '#fe8019', '#8ec07c', '#fabd2f', '#d3869b'],
       c: ['#83a598', '#fe8019', '#b8bb26', '#d3869b'],
       k: ['#07ab86', '#e06d02', '#bb5173', '#787a03'],
@@ -262,6 +267,7 @@ export const THEMES: Theme[] = [
       pos: '#a6e22e',
       neg: '#ffb19e',
       warn: '#e6db74',
+      mid: '#e4f800',
       s: ['#66d9ef', '#f92672', '#a6e22e', '#fd971f', '#ae81ff'],
       c: ['#66d9ef', '#f92672', '#a6e22e', '#ae81ff'],
       k: ['#07a4bb', '#df0161', '#75a402', '#9567e3'],
@@ -287,6 +293,7 @@ export const THEMES: Theme[] = [
       pos: '#9ccfd8',
       neg: '#f17f9f',
       warn: '#f6c177',
+      mid: '#9cdb95',
       // Series 1 is pine, not foam: foam is the gain colour here, and your side of a matchup is not a gain.
       s: ['#3e8fb0', '#eb6f92', '#9ccfd8', '#f6c177', '#c4a7e7'],
       c: ['#3e8fb0', '#eb6f92', '#f6c177', '#c4a7e7'],
@@ -313,6 +320,7 @@ export const THEMES: Theme[] = [
       pos: '#9ccfd8',
       neg: '#f7abc0',
       warn: '#f6c177',
+      mid: '#9cdb95',
       s: ['#9ccfd8', '#ea9a97', '#3e8fb0', '#f6c177', '#c4a7e7'],
       c: ['#9ccfd8', '#ea9a97', '#f6c177', '#c4a7e7'],
       k: ['#00a5b8', '#db6b6b', '#9c6801', '#8e62bc'],
@@ -338,6 +346,7 @@ export const THEMES: Theme[] = [
       pos: '#25685a',
       neg: '#924560',
       warn: '#80530b',
+      mid: '#3e5200',
       s: ['#286983', '#b4637a', '#56949f', '#ea9d34', '#907aa9'],
       c: ['#286983', '#b4637a', '#ea9d34', '#907aa9'],
       k: ['#059dcb', '#c55a7c', '#c57d05', '#8053ab'],
@@ -363,6 +372,7 @@ export const THEMES: Theme[] = [
       pos: '#39ff14',
       neg: '#ff5c57',
       warn: '#ffd23f',
+      mid: '#d6f000',
       s: ['#39ff14', '#ffb000', '#00e5ff', '#ff4fd8', '#ffd23f'],
       c: ['#39ff14', '#ffb000', '#00e5ff', '#ff4fd8'],
       k: ['#22b006', '#936403', '#02a5b8', '#bc039c'],
@@ -388,6 +398,7 @@ export const THEMES: Theme[] = [
       pos: '#50fa7b',
       neg: '#ff9a9a',
       warn: '#ffb86c',
+      mid: '#dcd52e',
       s: ['#8be9fd', '#ff79c6', '#50fa7b', '#ffb86c', '#bd93f9'],
       c: ['#8be9fd', '#ff79c6', '#50fa7b', '#bd93f9'],
       k: ['#ac6802', '#c2418f', '#06b047', '#a37add'],
@@ -413,6 +424,7 @@ export const THEMES: Theme[] = [
       pos: '#b2cb9e',
       neg: '#f2b8bd',
       warn: '#ebcb8b',
+      mid: '#f5f5ab',
       s: ['#88c0d0', '#d08770', '#a3be8c', '#ebcb8b', '#b48ead'],
       c: ['#88c0d0', '#d08770', '#a3be8c', '#b48ead'],
       k: ['#0796b2', '#d9704f', '#c46fb7', '#679732'],
@@ -438,6 +450,7 @@ export const THEMES: Theme[] = [
       pos: '#9ece6a',
       neg: '#f7768e',
       warn: '#e0af68',
+      mid: '#e6d42a',
       s: ['#7aa2f7', '#ff9e64', '#9ece6a', '#e0af68', '#bb9af7'],
       c: ['#7aa2f7', '#ff9e64', '#9ece6a', '#bb9af7'],
       k: ['#3f64b9', '#ac5104', '#75a33e', '#9f7ddb'],
@@ -463,6 +476,7 @@ export const THEMES: Theme[] = [
       pos: '#506200',
       neg: '#a92623',
       warn: '#735700',
+      mid: '#073642',
       s: ['#268bd2', '#cb4b16', '#2aa198', '#b58900', '#d33682'],
       c: ['#268bd2', '#cb4b16', '#2aa198', '#6c71c4'],
       k: ['#016baa', '#ce4e1a', '#0d9e94', '#7e84e2'],
@@ -510,7 +524,7 @@ export const themeVars = (theme: Theme, mode: Mode): Record<string, string> => {
     '--ff-pos': rgb(t.pos),
     '--ff-neg': rgb(t.neg),
     '--ff-warn': rgb(t.warn),
-    '--ff-mid': rgb(midInk(t)),
+    '--ff-mid': rgb(t.mid),
     ...Object.fromEntries(t.s.map((c, i) => [`--ff-s${i + 1}`, rgb(c)])),
     ...Object.fromEntries(t.c.map((c, i) => [`--ff-c${i + 1}`, rgb(c)])),
     ...Object.fromEntries(t.k.map((c, i) => [`--ff-k${i + 1}`, rgb(c)])),
@@ -518,88 +532,6 @@ export const themeVars = (theme: Theme, mode: Mode): Record<string, string> => {
     '--ff-gold': mode === 'dark' ? GOLD.dark : GOLD.light,
     '--ff-gold-ink': mode === 'dark' ? GOLD.darkInk : GOLD.lightInk,
   }
-}
-
-// ---- The odds scale's middle ink ----
-
-/** OKLab of a hex colour (Björn Ottosson's matrices), L 0–1. */
-export const oklab = (h: string): [number, number, number] => {
-  const [r, g, b] = hex(h).map((v) => {
-    const c = v / 255
-    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
-  })
-  const [l, m, s] = [
-    [0.4122214708, 0.5363325363, 0.0514459929],
-    [0.2119034982, 0.6806995451, 0.1073969566],
-    [0.0883024619, 0.2817188376, 0.6299787005],
-  ].map((k) => Math.cbrt(k[0] * r + k[1] * g + k[2] * b))
-  return [0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s, 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s, 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s]
-}
-/** OKLCH (L, C, hue in degrees) to hex, clipped into sRGB. */
-const fromOklch = (L: number, C: number, H: number) => {
-  const a = C * Math.cos((H * Math.PI) / 180)
-  const b = C * Math.sin((H * Math.PI) / 180)
-  const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3
-  const m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3
-  const s = (L - 0.0894841775 * a - 1.291485548 * b) ** 3
-  const lin = [4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s, -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s, -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s]
-  return toHex(lin.map((c) => 255 * Math.min(1, Math.max(0, c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055))))
-}
-/** Distance between two colours in OKLab, ×100 (about 2 is a just-noticeable difference). */
-export const deltaE = (x: string, y: string) => {
-  const [a, b] = [oklab(x), oklab(y)]
-  return 100 * Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2])
-}
-/** The least OKLab distance the middle ink keeps from the caution, gain and accent inks (so it never reads as one of them) and from body text (so it reads as a colour). */
-export const MID_APART = 10
-/** The surfaces the odds words sit on: the panel, the page, raised and sunken, and the panel washed with the ink itself. */
-export const oddsSurfaces = (t: Tokens, ink: string) => [t.panel, t.raised, t.sunken, t.bg, mix(t.panel, ink, 0.08)]
-
-const toLch = (h: string) => {
-  const [L, a, b] = oklab(h)
-  return [L, Math.hypot(a, b), ((Math.atan2(b, a) * 180) / Math.PI + 360) % 360] as const
-}
-/** Where the middle ink's hue and chroma come from: halfway round from warn to pos (the short way), at their mean chroma. */
-const midAim = (t: Tokens) => {
-  const [lw, cw, hw] = toLch(t.warn)
-  const [lp, cp, hp] = toLch(t.pos)
-  const turn = ((hp - hw + 540) % 360) - 180
-  return { L: (lw + lp) / 2, C: (cw + cp) / 2, H: (hw + turn / 2 + 360) % 360, hw, turn }
-}
-/**
- * What keeps `ink` from serving as a theme's middle odds colour, if anything: it must read as body text (4.5:1) on every
- * surface the words sit on, stay a colour between the two ends (most of their chroma, its hue in the middle half of the
- * way from warn to pos), and stand MID_APART from caution, gain, the accent and body text.
- */
-export const midProblems = (t: Tokens, ink: string): string[] => {
-  const { C, hw, turn } = midAim(t)
-  const [, c, h] = toLch(ink)
-  const f = (((h - hw + 540) % 360) - 180) / turn
-  const out: string[] = []
-  const low = oddsSurfaces(t, ink).map((s) => contrast(ink, s)).filter((x) => x < 4.6)
-  if (low.length) out.push(`contrast ${Math.min(...low).toFixed(2)}`)
-  if (c < 0.75 * C) out.push('too grey')
-  if (f < 0.25 || f > 0.75) out.push('hue not between warn and pos')
-  for (const [name, x] of [['warn', t.warn], ['pos', t.pos], ['accent', t.accent]] as const) if (deltaE(ink, x) < MID_APART) out.push(`too close to ${name}`)
-  if (deltaE(ink, t.text) < MID_APART) out.push('too close to text')
-  return out
-}
-
-/**
- * The odds scale's middle ink for a theme: its own `mid` when it sets one, else a search from the midAim outward, the
- * way that adds contrast (darker on a light theme, lighter on a dark one) and, where the gamut allows, a little purer,
- * for the first colour with no midProblems. A theme with no such colour gets its body text: the word still carries the band.
- */
-export const midInk = (t: Tokens): string => {
-  if (t.mid) return t.mid
-  const { L, C, H } = midAim(t)
-  const dark = oklab(t.panel)[0] < 0.5
-  for (let i = 0; i <= 40; i++)
-    for (const k of [1, 1.2, 1.4]) {
-      const c = fromOklch(L + (dark ? 1 : -1) * i * 0.01, C * k, H)
-      if (!midProblems(t, c).length) return c
-    }
-  return t.text
 }
 
 /** WCAG relative luminance contrast between two hex colours. */

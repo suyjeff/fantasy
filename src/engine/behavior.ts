@@ -208,7 +208,7 @@ export const leagueBehavior = (input: {
 // steep ask a long shot or unrealistic, and a deal its tier rules out (lopsided, nonsense) no chance.
 
 export type Band = 'no chance' | 'unrealistic' | 'long shot' | 'possible' | 'likely' | 'very likely'
-/** A band's colour: the app's tone tokens, and `mid` (--ff-mid, src/shared/lib/themes midInk) for the coin flips between amber and green. */
+/** A band's colour: the app's tone tokens, and `mid` (--ff-mid, src/shared/lib/themes) for the coin flips between amber and green. */
 export type OddsTone = 'pos' | 'mid' | 'warn' | 'neg'
 export type OddsLabel = { band: Band; label: string; tone: OddsTone; strong: boolean }
 
