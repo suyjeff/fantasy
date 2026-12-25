@@ -10,7 +10,6 @@ export const Panel = ({
   className,
   bodyClassName,
   pad = true,
-  id,
 }: {
   title?: ReactNode
   actions?: ReactNode
@@ -18,9 +17,8 @@ export const Panel = ({
   className?: string
   bodyClassName?: string
   pad?: boolean
-  id?: string
 }) => (
-  <section id={id} className={cx('min-w-0 border border-ff-line bg-ff-panel', className)}>
+  <section className={cx('min-w-0 border border-ff-line bg-ff-panel', className)}>
     {(title || actions) && (
       // 32px for a title alone; one that holds a control grows to keep 6px of air above and below it.
       <header className="flex min-h-8 items-center justify-between gap-3 border-b border-ff-line px-3 has-[.h-ctl-sm]:py-1.5 max-md:flex-wrap max-md:gap-y-1 max-md:py-1 max-md:has-[.h-ctl-sm]:py-1.5">

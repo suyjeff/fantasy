@@ -220,6 +220,28 @@ const ColumnTip = ({ x, width, top, children }: { x: number; width: number; top:
   )
 }
 
+/** Gridlines at zero, half and the top, each with its number. */
+const YTicks = ({ hi, y, x1, x2 }: { hi: number; y: (v: number) => number; x1: number; x2: number }) => (
+  <>
+    {[0, hi / 2, hi].map((t, i) => (
+      <g key={i}>
+        <line x1={x1} x2={x2} y1={y(t)} y2={y(t)} className={i === 0 ? 'stroke-ff-line2' : 'stroke-ff-line'} strokeWidth={1} />
+        <text x={x1 - 6} y={y(t) + 3} textAnchor="end" className="fill-ff-muted font-mono text-9.5">
+          {Math.round(t)}
+        </text>
+      </g>
+    ))}
+  </>
+)
+
+/** One entry under a chart: its mark, then what the mark is. */
+const Key = ({ mark, children }: { mark: string; children: React.ReactNode }) => (
+  <span className="flex items-center gap-1.5">
+    <span className={mark} />
+    {children}
+  </span>
+)
+
 /** Value labels sit in ink with a surface halo so they stay readable over gridlines and neighbouring marks. */
 const valueLabel = 'fill-ff-text font-mono text-10 [paint-order:stroke] stroke-ff-panel [stroke-width:3px]'
 
@@ -237,7 +259,6 @@ export const ProjectionChart = ({
   projected,
   height = 180,
   highlight = [],
-  unit = 'pts',
   labels = [],
 }: {
   weeks: number[]
@@ -246,7 +267,6 @@ export const ProjectionChart = ({
   height?: number
   /** Weeks to shade, e.g. the fantasy playoffs. */
   highlight?: number[]
-  unit?: string
   /** Optional per-week context for the readout, e.g. the opponent ("vs DAL"). */
   labels?: (string | null | undefined)[]
 }) => {
@@ -268,22 +288,14 @@ export const ProjectionChart = ({
   const bw = Math.max(4, Math.min(18, step * 0.58))
   const x = (i: number) => pad.l + step * (i + 0.5)
   const y = (v: number) => pad.t + ih - (v / hi) * ih
-  const ticks = [0, hi / 2, hi]
   const h = hover
   // Label the best and latest weeks; skip the latest when it would sit on top of the best.
   const labelled = [best, latest].filter((i, k, a) => i >= 0 && a.indexOf(i) === k && (k === 0 || Math.abs(i - best) * step >= 26))
   return (
     <div className="relative" ref={ref} onMouseLeave={() => setHover(null)}>
-      <svg width={w} height={height} className="block" role="img" aria-label={`Weekly ${unit}, scored against projected${avg != null ? `, average ${fmt(avg)}` : ''}`}>
+      <svg width={w} height={height} className="block" role="img" aria-label={`Weekly pts, scored against projected${avg != null ? `, average ${fmt(avg)}` : ''}`}>
         {weeks.map((wk, i) => (highlight.includes(wk) ? <rect key={`h${i}`} x={x(i) - step / 2} y={pad.t} width={step} height={ih} className="fill-ff-accent/6" /> : null))}
-        {ticks.map((t, i) => (
-          <g key={i}>
-            <line x1={pad.l} x2={w - pad.r} y1={y(t)} y2={y(t)} className={i === 0 ? 'stroke-ff-line2' : 'stroke-ff-line'} strokeWidth={1} />
-            <text x={pad.l - 6} y={y(t) + 3} textAnchor="end" className="fill-ff-muted font-mono text-9.5">
-              {Math.round(t)}
-            </text>
-          </g>
-        ))}
+        <YTicks hi={hi} y={y} x1={pad.l} x2={w - pad.r} />
         {weeks.map((wk, i) =>
           i % Math.max(1, Math.ceil(weeks.length / Math.max(4, Math.floor(iw / 34)))) === 0 || i === weeks.length - 1 ? (
             <text key={i} x={x(i)} y={height - 5} textAnchor="middle" className="fill-ff-muted font-mono text-9.5">
@@ -301,11 +313,7 @@ export const ProjectionChart = ({
           }
           return <rect key={i} x={x(i) - bw / 2} y={y(v)} width={bw} height={Math.max(0, y(0) - y(v))} className="fill-ff-accent" opacity={h === null || h === i ? 1 : 0.55} />
         })}
-        {avg != null && played.length > 1 && (
-          <g>
-            <line x1={pad.l} x2={w - pad.r} y1={y(avg)} y2={y(avg)} className="stroke-ff-text2" strokeWidth={1} strokeDasharray="4 3" />
-          </g>
-        )}
+        {avg != null && played.length > 1 && <line x1={pad.l} x2={w - pad.r} y1={y(avg)} y2={y(avg)} className="stroke-ff-text2" strokeWidth={1} strokeDasharray="4 3" />}
         {played.map((i) => {
           const p = projected[i]
           if (p == null) return null
@@ -340,28 +348,10 @@ export const ProjectionChart = ({
         </ColumnTip>
       )}
       <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 px-1 text-11 text-ff-text2">
-        <span className="flex items-center gap-1.5">
-          <span className="h-2.5 w-2 shrink-0 bg-ff-accent" />
-          scored
-        </span>
-        {hasProj && (
-          <span className="flex items-center gap-1.5">
-            <span className="h-0.5 w-3.5 bg-ff-text" />
-            projected
-          </span>
-        )}
-        {upcoming && (
-          <span className="flex items-center gap-1.5">
-            <span className="h-2.5 w-2 border border-dashed border-ff-muted" />
-            ahead
-          </span>
-        )}
-        {avg != null && played.length > 1 && (
-          <span className="flex items-center gap-1.5">
-            <span className="w-3.5 border-t border-dashed border-ff-text2" />
-            avg <span className="num text-ff-text">{fmt(avg)}</span>
-          </span>
-        )}
+        <Key mark="h-2.5 w-2 shrink-0 bg-ff-accent">scored</Key>
+        {hasProj && <Key mark="h-0.5 w-3.5 bg-ff-text">projected</Key>}
+        {upcoming && <Key mark="h-2.5 w-2 border border-dashed border-ff-muted">ahead</Key>}
+        {avg != null && played.length > 1 && <Key mark="w-3.5 border-t border-dashed border-ff-text2">avg <span className="num text-ff-text">{fmt(avg)}</span></Key>}
       </div>
     </div>
   )
@@ -376,18 +366,15 @@ export const ProjectionChart = ({
 export const ResultsChart = ({
   rows,
   avg,
-  height = 128,
-  teamLabel = 'points',
 }: {
   rows: { week: number; points: number; opponentPoints: number | null; result: 'W' | 'L' | 'T' | null; opponent?: string | null }[]
   /** The team's season average, drawn as a reference line. */
   avg?: number
-  height?: number
-  teamLabel?: string
 }) => {
   const [hover, setHover] = useState<number | null>(null)
   const [ref, w] = useWidth(420)
   if (!rows.length) return null
+  const height = 128
   const strip = 17
   const pad = { l: 32, r: 8, t: 16, b: strip + 18 }
   const iw = Math.max(40, w - pad.l - pad.r)
@@ -411,16 +398,9 @@ export const ResultsChart = ({
         height={height}
         className="block"
         role="img"
-        aria-label={`${teamLabel} against opponents over the last ${rows.length} weeks: ${wins} won, ${losses} lost. ${rows.map((r) => `week ${r.week} ${r.result ?? 'no result'} ${fmt(r.points)} to ${fmt(r.opponentPoints)}`).join('; ')}`}
+        aria-label={`points against opponents over the last ${rows.length} weeks: ${wins} won, ${losses} lost. ${rows.map((r) => `week ${r.week} ${r.result ?? 'no result'} ${fmt(r.points)} to ${fmt(r.opponentPoints)}`).join('; ')}`}
       >
-        {[0, hi / 2, hi].map((t, i) => (
-          <g key={i}>
-            <line x1={pad.l} x2={w - pad.r} y1={y(t)} y2={y(t)} className={i === 0 ? 'stroke-ff-line2' : 'stroke-ff-line'} strokeWidth={1} />
-            <text x={pad.l - 6} y={y(t) + 3} textAnchor="end" className="fill-ff-muted font-mono text-9.5">
-              {Math.round(t)}
-            </text>
-          </g>
-        ))}
+        <YTicks hi={hi} y={y} x1={pad.l} x2={w - pad.r} />
         {h !== null && <rect x={x(h) - step / 2} y={pad.t} width={step} height={ih + 4 + strip} className="fill-ff-text/5" />}
         {rows.map((r, i) => (
           <g key={r.week} opacity={h === null || h === i ? 1 : 0.6}>
@@ -428,11 +408,7 @@ export const ResultsChart = ({
             {r.opponentPoints != null && <rect x={x(i) + 0.5} y={y(r.opponentPoints)} width={bw} height={Math.max(0, y(0) - y(r.opponentPoints))} className="fill-ff-muted" fillOpacity={0.5} />}
           </g>
         ))}
-        {avg != null && rows.length > 1 && (
-          <g>
-            <line x1={pad.l} x2={w - pad.r} y1={y(avg)} y2={y(avg)} className="stroke-ff-text2" strokeWidth={1} strokeDasharray="4 3" />
-          </g>
-        )}
+        {avg != null && rows.length > 1 && <line x1={pad.l} x2={w - pad.r} y1={y(avg)} y2={y(avg)} className="stroke-ff-text2" strokeWidth={1} strokeDasharray="4 3" />}
         {labelled.map((i) => (
           <text key={`l${i}`} x={x(i) - bw / 2 - 0.5} y={y(rows[i].points) - 5} textAnchor="middle" className={valueLabel}>
             {fmt(rows[i].points, 0)}
@@ -472,20 +448,9 @@ export const ResultsChart = ({
         </ColumnTip>
       )}
       <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 px-1 text-11 text-ff-text2">
-        <span className="flex items-center gap-1.5">
-          <span className="h-2.5 w-2 shrink-0 bg-ff-accent" />
-          {teamLabel}
-        </span>
-        <span className="flex items-center gap-1.5">
-          <span className="h-2.5 w-2 bg-ff-muted/50" />
-          opponent
-        </span>
-        {avg != null && rows.length > 1 && (
-          <span className="flex items-center gap-1.5">
-            <span className="w-3.5 border-t border-dashed border-ff-text2" />
-            season avg <span className="num text-ff-text">{fmt(avg)}</span>
-          </span>
-        )}
+        <Key mark="h-2.5 w-2 shrink-0 bg-ff-accent">points</Key>
+        <Key mark="h-2.5 w-2 bg-ff-muted/50">opponent</Key>
+        {avg != null && rows.length > 1 && <Key mark="w-3.5 border-t border-dashed border-ff-text2">season avg <span className="num text-ff-text">{fmt(avg)}</span></Key>}
         <span className="font-mono text-10 text-ff-muted">W / L under each week</span>
       </div>
     </div>
@@ -500,16 +465,15 @@ export const ResultsChart = ({
 export const DivergingStacks = ({
   rows,
   parts,
-  rowHeight = 22,
   label,
 }: {
   rows: { key: string | number; label: React.ReactNode; values: number[]; total?: number }[]
   parts: { label: string; slot: string }[]
-  rowHeight?: number
   label?: (total: number) => string
 }) => {
   const [hover, setHover] = useState<{ r: number; p: number } | null>(null)
   const [ref, w] = useWidth(600)
+  const rowHeight = 22
   const labelW = Math.min(170, Math.max(110, w * 0.28))
   const valueW = 46
   const iw = w - labelW - valueW - 8
@@ -519,7 +483,7 @@ export const DivergingStacks = ({
   )
   const mid = labelW + iw / 2
   const scale = iw / 2 / maxSide
-  const barH = Math.min(14, rowHeight - 8)
+  const barH = 14
   const height = rows.length * rowHeight + 6
   return (
     <div className="relative" ref={ref} onMouseLeave={() => setHover(null)}>

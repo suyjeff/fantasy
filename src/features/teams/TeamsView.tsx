@@ -181,7 +181,7 @@ const TeamPage = ({ data, analysis, rosterId, page, onPage, onTeam }: Omit<Teams
         </StatGrid>
 
         {/* Your own moves to make are on My team; this page is your team as the league sees it. */}
-        <ScoutReport rosterId={rosterId} scout={scout} mine={rosterId === myRosterId} />
+        <ScoutReport scout={scout} mine={rosterId === myRosterId} />
           </>
         )}
 

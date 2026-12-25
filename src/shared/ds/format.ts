@@ -18,8 +18,8 @@ export const simOdds = (s: { playoffs: number; bye: number; final: number; title
 export const signedPct = (p: number) => `${fmtSigned(p * 100, 0)}%`
 
 /** How long ago a timestamp (ms) was, compactly: "40m", "5h", "3d". */
-export const ago = (ms: number, now = Date.now()) => {
-  const m = Math.max(0, Math.round((now - ms) / 60_000))
+export const ago = (ms: number) => {
+  const m = Math.max(0, Math.round((Date.now() - ms) / 60_000))
   return m < 60 ? `${m}m` : m < 60 * 24 ? `${Math.round(m / 60)}h` : `${Math.round(m / 1440)}d`
 }
 

@@ -316,7 +316,7 @@ const PlayoffsView = ({
               }
             >
               <div className="ff-po-ground px-3 py-3">
-                <BracketBoard b={po.winners} o={po.odds} sketch compact note={whoIsIn(po.winners, true)} />
+                <BracketBoard b={po.winners} o={po.odds} compact note={whoIsIn(po.winners, true)} />
               </div>
             </Panel>
           )}
@@ -438,7 +438,7 @@ const BracketPanels = ({ po, show = 'both', layout, onLayout }: { po: Playoffs; 
   const open = (g: BGame) => openBracket?.(side, g.id)
   const rows = set ? po.order.filter((t) => po.winners!.seeds[t] != null) : [...po.order].sort((x, y) => (po.title(y) ?? 0) - (po.title(x) ?? 0) || po.order.indexOf(x) - po.order.indexOf(y))
   const bowlTab = bowlName(po.losers)
-  const board = <BracketBoard b={b} o={o} live={po.live} sketch={!set} onOpen={open} current={set && side === 'winners' ? po.round : undefined} layout={layout} onLayout={onLayout} note={whoIsIn(b, !set)} />
+  const board = <BracketBoard b={b} o={o} live={po.live} onOpen={open} current={set && side === 'winners' ? po.round : undefined} layout={layout} onLayout={onLayout} note={whoIsIn(b, !set)} />
   return (
     <>
       {show !== 'odds' &&

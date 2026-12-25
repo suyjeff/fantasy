@@ -7,7 +7,7 @@ import { byKeyboard, motionMs, motionToken, reducedMotion, useIsoLayoutEffect } 
  * it, and easing a height lays the page out on every frame. From the keyboard (arrows along the picker) and under
  * reduced motion it swaps with no fade at all.
  */
-export const Swap = ({ k, children, className }: { k: string; children: ReactNode; className?: string }) => {
+export const Swap = ({ k, children }: { k: string; children: ReactNode }) => {
   const inner = useRef<HTMLDivElement>(null)
   const prev = useRef(k)
   useIsoLayoutEffect(() => {
@@ -17,9 +17,5 @@ export const Swap = ({ k, children, className }: { k: string; children: ReactNod
     // Children stay mounted (their sort and paging survive); the fade is replayed on the same node.
     inner.current?.animate?.([{ opacity: 0 }, { opacity: 1 }], { duration: motionMs('quick'), easing: motionToken('ease-out') })
   }, [k])
-  return (
-    <div className={className}>
-      <div ref={inner}>{children}</div>
-    </div>
-  )
+  return <div ref={inner}>{children}</div>
 }

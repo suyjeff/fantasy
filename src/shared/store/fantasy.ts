@@ -70,10 +70,9 @@ export const useFantasy = <K extends keyof FantasyCtx>(...keys: K[]): Pick<Fanta
 
 /**
  * What `select` reads of the league when there is one (null when there is none): for pieces like player names that
- * also render outside a league view. Re-renders when the selection changes (by `equal`, Object.is by default).
+ * also render outside a league view. Re-renders when the selection changes (by Object.is).
  */
-export const useFantasyMaybe = <T,>(select: (c: FantasyCtx) => T, equal?: (a: T | null, b: T | null) => boolean): T | null =>
-  useApp((s) => (s.fantasy ? select(s.fantasy) : null), equal)
+export const useFantasyMaybe = <T,>(select: (c: FantasyCtx) => T): T | null => useApp((s) => (s.fantasy ? select(s.fantasy) : null))
 
 /**
  * How a trade is likely to land for you: the trade read, with your grades applied unless `graded` is false

@@ -148,16 +148,8 @@ export const HeadsetIcon = ({ className, size = 14 }: { className?: string; size
  * tip is one whole pixel column or row, not two half-grey ones. Solid; it holds still: the work log says when the GM
  * is working.
  */
-export const Sparkle = ({ className, size = 12, title }: { className?: string; size?: number; title?: string }) => (
-  <svg
-    width={size}
-    height={size}
-    viewBox="0 0 12 12"
-    role={title ? 'img' : undefined}
-    aria-label={title}
-    aria-hidden={title ? undefined : true}
-    className={cx('shrink-0 text-ff-accent', className)}
-  >
+export const Sparkle = ({ className, size = 12 }: IconProps) => (
+  <svg aria-hidden width={size} height={size} viewBox="0 0 12 12" className={cx('shrink-0 text-ff-accent', className)}>
     <path d="M5.5 1.5Q6.1 5.9 10.5 6.5Q6.1 7.1 5.5 11.5Q4.9 7.1 0.5 6.5Q4.9 5.9 5.5 1.5Z" fill="currentColor" />
     <path d="M10.5 0Q10.75 1.25 12 1.5Q10.75 1.75 10.5 3Q10.25 1.75 9 1.5Q10.25 1.25 10.5 0Z" fill="currentColor" />
   </svg>

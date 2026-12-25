@@ -26,12 +26,11 @@ export const REASON_MARK: Record<NonNullable<Reason['tone']>, { glyph: string; s
  * start at the mark, so they never reach past the text they divide. Inside a table, `--ff-reason-pl`
  * (set by the open band) lines the mark up under the name's portrait and the words under his name.
  */
-export const Reasons = ({ items, title, columns = 2 }: { items: Reason[]; title?: ReactNode; columns?: 1 | 2 }) => {
+export const Reasons = ({ items, columns = 2 }: { items: Reason[]; columns?: 1 | 2 }) => {
   // Two columns only when there are enough lines to need them; a short list reads down one edge.
   const two = columns === 2 && items.length > 3
   return (
     <div className="min-w-0">
-      {title && <div className="ff-label pb-1 ps-(--ff-reason-pl,0.75rem) pe-3 pt-2.5">{title}</div>}
       <ul className={cx('grid min-w-0 ps-(--ff-reason-pl,0.75rem) pe-3 text-12.5 leading-[1.45]', two && 'md:grid-cols-2 md:gap-x-6')}>
         {items.map((r, i) => {
           const m = REASON_MARK[r.tone ?? 'neutral']

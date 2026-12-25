@@ -508,7 +508,6 @@ const PowerCard = ({ recap, pending, onOpen, onDismiss, onPrime, close }: { reca
   }, [recap, onPrime])
   return (
     <NavBanner
-      bare
       recap={recap}
       pending={pending}
       analysis={analysis}

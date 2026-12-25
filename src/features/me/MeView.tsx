@@ -607,7 +607,7 @@ const MeView = ({
             </StatGrid>
           )}
           <MovesPanel rosterId={me.rosterId} />
-          <ScoutReport rosterId={me.rosterId} scout={scout} mine />
+          <ScoutReport scout={scout} mine />
           {!stacked && newsPanel}
           {stacked && teamLinkWide}
         </TabSection>

@@ -1,6 +1,6 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 import { STICK_MIN, columnEnters, stickCut, stickMax } from '@/shared/lib/stickyScroll'
-import { FadeStrip, cx } from '@/shared/ds'
+import { FadeStrip } from '@/shared/ds'
 
 /** A data column coming into view in a sticky table: its `data-col` key, its place among the data columns, its head. */
 export type ColumnEnter = { key: string; index: number; el: HTMLElement; scroller: HTMLElement }
@@ -8,7 +8,7 @@ type ColumnListener = (e: ColumnEnter) => void
 
 const listeners = new Set<ColumnListener>()
 /**
- * Every sticky table's columns as they come into view, app-wide (each table's own `onColumnEnter` gets its own): the
+ * Every sticky table's columns as they come into view, app-wide: the
  * hook for anything that responds to the scroll as a whole, such as a light tick. Returns the unsubscribe.
  */
 export const subscribeColumnEnter = (fn: ColumnListener) => {
@@ -41,28 +41,16 @@ const scrollDriven = () => typeof CSS !== 'undefined' && !!CSS.supports?.('anima
  * The column is clipped, never resized, so the table's layout and scroll range hold still. Where the browser can,
  * the scroll drives it in CSS; elsewhere one passive listener writes a CSS variable once a frame. No re-render either
  * way. The full names stay a tap away: every such row opens its team.
- *
- * `onColumnEnter` fires as a data column comes into view past the first column (not for those in view on first
- * draw); subscribeColumnEnter hears every table's.
  */
 export const StickyScroll = ({
   children,
-  className,
-  min = STICK_MIN,
   fade = true,
-  onColumnEnter,
 }: {
   children: ReactNode
-  className?: string
-  /** The narrowest the first column's contents get. */
-  min?: number
   /** Fade the trailing edge on a phone while more sits beyond it (FadeStrip). */
   fade?: boolean
-  onColumnEnter?: (e: ColumnEnter) => void
 }) => {
   const ref = useRef<HTMLDivElement | null>(null)
-  const enter = useRef(onColumnEnter)
-  enter.current = onColumnEnter
   useEffect(() => {
     const el = ref.current
     if (!el) return
@@ -103,7 +91,6 @@ export const StickyScroll = ({
             const head = heads.find((h) => h.dataset.col === key)
             if (!head) continue
             const e = { key, index: heads.indexOf(head), el: head, scroller: el }
-            enter.current?.(e)
             listeners.forEach((fn) => fn(e))
           }
         },
@@ -133,7 +120,7 @@ export const StickyScroll = ({
       const w = head.getBoundingClientRect().width
       const cs = getComputedStyle(head)
       const inner = w - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0)
-      max = stickMax(inner, min)
+      max = stickMax(inner, STICK_MIN)
       el.style.setProperty('--ff-stick-w', `${w}px`)
       el.style.setProperty('--ff-stick-in', `${inner}px`)
       el.style.setProperty('--ff-cut-max', `${max}px`)
@@ -164,13 +151,13 @@ export const StickyScroll = ({
       io?.disconnect()
       if (frame) cancelAnimationFrame(frame)
     }
-  }, [min])
+  }, [])
   return fade ? (
-    <FadeStrip trailingOnly scrollRef={ref} className={cx('ff-scroll ff-stick-scroll', className)}>
+    <FadeStrip trailingOnly scrollRef={ref} className="ff-scroll ff-stick-scroll">
       {children}
     </FadeStrip>
   ) : (
-    <div ref={ref} className={cx('ff-scroll ff-scroll-x ff-stick-scroll', className)}>
+    <div ref={ref} className="ff-scroll ff-scroll-x ff-stick-scroll">
       {children}
     </div>
   )

@@ -35,7 +35,7 @@ const Row = ({ p, max, me, opp, now, head }: { p: SlatePlayer; max: number; me: 
   return (
     <li className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-3 py-1.5">
       <span className="min-w-0">
-        <PlayerName player={data.players[p.id]} id={p.id} size={22} sub={<ManagerTag id={p.owner} me={me} opp={opp} />} />
+        <PlayerName player={data.players[p.id]} id={p.id} size={22} sub={<ManagerTag id={p.owner} opp={opp} />} />
         {/* What he has done, once his game is on: the box score, on the name's edge. */}
         {box && <span className={cx('mt-0.5 block truncate ps-[30px]', BOX_LINE)} title={box}>{box}</span>}
       </span>

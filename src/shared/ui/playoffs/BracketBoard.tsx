@@ -47,8 +47,6 @@ type Ctx = {
   o: BracketOdds | null
   me: number | null
   live: Record<number, LiveNow>
-  /** The bracket as it stands, before the playoffs: projections read "if it ended today". */
-  sketch: boolean
   onOpen?: (g: BGame) => void
   compact?: boolean
 }
@@ -352,7 +350,6 @@ export const BracketBoard = ({
   b,
   o,
   live = {},
-  sketch = false,
   onOpen,
   compact,
   current,
@@ -363,7 +360,6 @@ export const BracketBoard = ({
   b: Bracket
   o: BracketOdds | null
   live?: Record<number, LiveNow>
-  sketch?: boolean
   onOpen?: (g: BGame) => void
   /** A smaller board, without game feet: the preview. */
   compact?: boolean
@@ -399,7 +395,7 @@ export const BracketBoard = ({
   const [root, setRoot] = useState<HTMLDivElement | null>(null)
   const { main, extra } = useMemo(() => boardOrder(b), [b])
   const col0 = useMemo(() => firstColumn(b, main), [b, main])
-  const c: Ctx = { b, o, me: analysis.myRosterId, live, sketch, onOpen, compact }
+  const c: Ctx = { b, o, me: analysis.myRosterId, live, onOpen, compact }
   const head = (r: number) => (
     <div className="flex h-6 items-baseline justify-between gap-2 font-mono text-10 uppercase tracking-[0.06em] text-ff-muted">
       <span className={cx(r === current ? 'text-ff-text' : '')}>{b.rounds[r].name}</span>
@@ -502,11 +498,11 @@ export const BracketBoard = ({
 export type OddsCol = { key: string; label: string; title?: string; get: (t: number) => { p: number | null; settled?: 'in' | 'out' | null; text?: string } }
 
 /** Everyone's odds to get through each round and win it all, a row a team, tinted by the odds like the seed tables. */
-export const OddsTable = ({ rows, cols, seeds, onTeam, onColumnEnter }: { rows: number[]; cols: OddsCol[]; seeds: Record<number, number>; onTeam?: (t: number) => void; onColumnEnter?: (e: ColumnEnter) => void }) => {
+export const OddsTable = ({ rows, cols, seeds, onTeam }: { rows: number[]; cols: OddsCol[]; seeds: Record<number, number>; onTeam?: (t: number) => void }) => {
   const { analysis } = useFantasy('analysis')
   const me = analysis.myRosterId
   return (
-    <StickyScroll onColumnEnter={onColumnEnter}>
+    <StickyScroll>
       <table className="w-full border-separate border-spacing-0 text-12">
         <thead>
           <tr className="ff-label">

@@ -138,7 +138,7 @@ export type ShellProps = {
 export const Brand = () => <span className="text-14 font-semibold tracking-[-0.01em] text-ff-text">{SITE}</span>
 
 /** One button that never moves: the sidebar slides under it, and the icon only shades or clears its sidebar side. */
-const SidebarToggle = ({ open, onClick, className }: { open: boolean; onClick: () => void; className?: string }) => (
+const SidebarToggle = ({ open, onClick }: { open: boolean; onClick: () => void }) => (
   <IconButton
     size="sm"
     tone="faint"
@@ -146,7 +146,6 @@ const SidebarToggle = ({ open, onClick, className }: { open: boolean; onClick: (
     label={open ? 'Hide sidebar' : 'Show sidebar'}
     aria-keyshortcuts="["
     title={`${open ? 'Hide' : 'Show'} sidebar ([)`}
-    className={className}
   >
     <PanelIcon open={open} />
   </IconButton>

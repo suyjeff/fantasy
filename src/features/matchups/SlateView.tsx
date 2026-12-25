@@ -425,7 +425,7 @@ const SlateView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysis:
         const box = w ? boxScore(w.line, p.pos).join(' · ') : ''
         return (
           <span className="block min-w-0">
-            <PlayerName player={players[p.id]} id={p.id} size={22} sub={<ManagerTag id={p.owner} me={me} opp={opp} />} />
+            <PlayerName player={players[p.id]} id={p.id} size={22} sub={<ManagerTag id={p.owner} opp={opp} />} />
             {box && (
               <span className={cx('mt-0.5 block w-0 min-w-full truncate ps-[30px]', BOX_LINE)} title={box}>
                 {box}
@@ -696,7 +696,7 @@ const SlateView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysis:
                   return (
                     <div key={m.rosterId} className={cx('min-w-0 space-y-2 bg-ff-panel px-3 py-2.5', m.rosterId === me && 'shadow-[inset_2px_0_0_rgb(var(--ff-accent))]')}>
                       <div className="flex min-w-0 items-center justify-between gap-2 text-13">
-                        <ManagerTag id={m.rosterId} me={me} opp={opp} avatar />
+                        <ManagerTag id={m.rosterId} opp={opp} avatar />
                         <span className={cx('num shrink-0 text-15 font-medium', m.win >= 0.6 ? 'text-ff-pos' : m.win <= 0.4 ? 'text-ff-neg' : 'text-ff-text')}>
                           {odds(m.win)}
                         </span>
