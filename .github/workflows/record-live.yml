@@ -10,7 +10,7 @@ on:
   schedule:
     - cron: '13,43 * * 1,12 *'
   workflow_dispatch:
-  # Tries it for two minutes, game or not, whenever a branch changes it.
+  # Tries it with two recordings of a minute, game or not, whenever a branch changes it.
   push:
     branches-ignore: [main]
     paths:
@@ -43,9 +43,9 @@ jobs:
         run: |
           if [ "$TRY" = true ]; then
             [ ${{ matrix.part }} = 1 ] || exit 0
-            length=120 options="--anyway"
+            length=150 most=1 options="--anyway"
           else
-            length=19500 options=
+            length=19500 most=60 options=
             earlier=$(gh api "repos/$GH_REPO/actions/workflows/record-live.yml/runs?status=in_progress&per_page=100" \
               --jq "[.workflow_runs[] | select(.id < $GITHUB_RUN_ID and .event != \"push\")] | length")
             if [ "$earlier" != 0 ]; then echo "An earlier run is recording."; exit 0; fi
@@ -71,7 +71,7 @@ jobs:
           uploads=
           while left=$(((length - SECONDS) / 60)) && [ "$left" -ge 1 ]; do
             # A wait has to leave an hour to record in: a longer one is the next part's.
-            wait=$((left > 60 ? left - 60 : 0)) minutes=$((left > 60 ? 60 : left))
+            wait=$((left > 60 ? left - 60 : 0)) minutes=$((left > most ? most : left))
             name="$day-more-$(date -u +%m%dT%H%M%S)" extra=--no-daily
             if [ "$daily" = 0 ]; then name="$day-daily-$(date -u +%m%dT%H%M%S)" extra=; fi
             node scripts/record-live.mjs "rec/$name" --minutes $minutes --wait $wait $options $extra && ended=0 || ended=1
