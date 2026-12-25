@@ -253,7 +253,10 @@ async function replay() {
   })
   const { core, models } = g.buildEngine(data, g.DEFAULT_MODEL)
   const rules = data.league.scoring_settings
-  const n = { ticks: 0, scores: 0, wrong: 0, still: 0, wentDown: 0, badOdds: 0 }
+  // Sleeper's own half-PPR rules, to check its published total for each player against its own stat line.
+  const half = { pass_yd: 0.04, pass_td: 4, pass_int: -1, pass_2pt: 2, rush_yd: 0.1, rush_td: 6, rush_2pt: 2, rec: 0.5, rec_yd: 0.1, rec_td: 6, rec_2pt: 2, fum_lost: -2, st_td: 6, st_ff: 1, st_fum_rec: 1, fum_rec_td: 6 }
+  const sum = (line, by) => Object.keys(by).reduce((x, k) => x + (line[k] ?? 0) * by[k], 0)
+  const n = { ticks: 0, scores: 0, wrong: 0, players: 0, notSleepers: 0, still: 0, wentDown: 0, badOdds: 0 }
   const [parsing, slate] = [[], []]
   let prev = null
   let from = null
@@ -279,10 +282,15 @@ async function replay() {
       let want = 0
       for (const id of side.starters) {
         const line = stats[id]
-        if (line) want += Math.round(Object.keys(rules).reduce((sum, k) => sum + (line[k] ?? 0) * rules[k], 0) * 100) / 100
+        if (line) want += Math.round(sum(line, rules) * 100) / 100
       }
       n.scores++
       if (Math.abs(want - side.banked) > 0.011) n.wrong++
+    }
+    for (const [id, line] of Object.entries(stats)) {
+      if (line.pts_half_ppr == null || !['QB', 'RB', 'WR', 'TE'].includes(data.players[id]?.pos)) continue
+      n.players++
+      if (Math.abs(sum(line, half) - line.pts_half_ppr) > 0.011) n.notSleepers++
     }
     const odds = s.matchups.map((m) => m.pA)
     n.badOdds += odds.filter((p) => !(p >= 0 && p <= 1)).length
