@@ -53,12 +53,7 @@ const TeamSheet = ({ rosterId }: { rosterId: number }) => {
     <SheetContent>
           <SheetHeader
             lead={<Avatar src={team.avatar} name={team.name} fill />}
-            eyebrow={
-              <>
-                <span className="num">#{power?.rank ?? '–'} power rank</span>
-                {power?.rank === 1 && <TopMark />}
-              </>
-            }
+            eyebrow={power?.rank === 1 && <TopMark />}
             title={team.name}
             sub={
               mine || (team.owner && team.owner !== team.name) ? (
