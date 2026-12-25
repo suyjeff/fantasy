@@ -2,7 +2,7 @@ import { CROWN_BAND, CROWN_NODES, CROWN_NODE_R, CROWN_PATH } from '@/shared/ui/R
 import { POOP_BODY, POOP_FACE } from '@/shared/ui/RevealArt'
 import { sharedUrl } from '@/data/sharedGrades'
 import { fmt } from '@/shared/ds'
-import { SITE } from '@/shared/shell/brand'
+import { DEFAULT_THEME, themeById, themeVars, type Mode } from '@/shared/lib/themes'
 
 // The pictures the Power Rank reveal shares, drawn straight onto a canvas so they are the same on every device and
 // need no library: the full-ranking card (a download) and the 1200×630 link-preview card (RevealShare.tsx).
@@ -15,42 +15,37 @@ const PAD = 56
 const HEAD = 270
 const FOOT = 96
 
-// The current theme's colours as read off the page, as "r,g,b" triplets; these are the light theme's, for when a
-// variable cannot be read (a page without the fantasy root, a test).
-export const LIGHT = {
-  bg: '246,246,247',
-  panel: '255,255,255',
-  sunken: '244,244,245',
-  line: '228,228,231',
-  line2: '212,212,216',
-  text: '9,9,11',
-  text2: '63,63,70',
-  muted: '108,108,117',
-  pos: '10,122,58',
-  neg: '200,46,46',
-  gold: '182,128,4',
-  goldInk: '132,92,0',
-  accent: '26,95,189',
-  accentDeep: '22,85,171',
-  c4: '160,96,220',
+/** The colours a card draws in, as "r g b" triplets, and the variable each is on the page. */
+const VARS = {
+  panel: '--ff-panel',
+  sunken: '--ff-sunken',
+  line: '--ff-line',
+  line2: '--ff-line2',
+  text: '--ff-text',
+  text2: '--ff-text2',
+  muted: '--ff-muted',
+  pos: '--ff-pos',
+  neg: '--ff-neg',
+  gold: '--ff-gold',
+  goldInk: '--ff-gold-ink',
+  accent: '--ff-accent',
 }
-export type Palette = typeof LIGHT
-const VARS: Record<keyof Palette, string> = { bg: '--ff-bg', panel: '--ff-panel', sunken: '--ff-sunken', line: '--ff-line', line2: '--ff-line2', text: '--ff-text', text2: '--ff-text2', muted: '--ff-muted', pos: '--ff-pos', neg: '--ff-neg', gold: '--ff-gold', goldInk: '--ff-gold-ink', accent: '--ff-accent', accentDeep: '--ff-accent-deep', c4: '--ff-c4' }
+export type Palette = Record<keyof typeof VARS, string>
+const paletteFrom = (read: (name: string) => string) => Object.fromEntries(Object.entries(VARS).map(([k, name]) => [k, read(name)])) as Palette
+const themed = (mode: Mode) => {
+  const vars = themeVars(themeById(DEFAULT_THEME), mode)
+  return paletteFrom((name) => vars[name])
+}
+/** The default theme's own, for a card whose colours are not the page's. */
+export const LIGHT = themed('light')
+export const DARK = themed('dark')
 
+/** The page's colours. */
 export const readPalette = (): Palette => {
-  const out = { ...LIGHT }
-  try {
-    const cs = getComputedStyle(document.querySelector('.ff') ?? document.documentElement)
-    for (const k of Object.keys(VARS) as (keyof Palette)[]) {
-      const v = cs.getPropertyValue(VARS[k]).trim()
-      if (/^\d+\s+\d+\s+\d+$/.test(v)) out[k] = v.split(/\s+/).join(',')
-    }
-  } catch {
-    // keep the light palette
-  }
-  return out
+  const cs = getComputedStyle(document.querySelector('.ff') ?? document.documentElement)
+  return paletteFrom((name) => cs.getPropertyValue(name).trim())
 }
-export const rgb = (t: string, a = 1) => (a === 1 ? `rgb(${t})` : `rgba(${t},${a})`)
+export const rgb = (t: string, a = 1) => `rgb(${t} / ${a})`
 
 // The app's own faces: Plex Sans for words, and Chivo Mono for numbers and labels (the `.num` and `.ff-label` classes).
 export const SANS = '"IBM Plex Sans", system-ui, sans-serif'
@@ -112,8 +107,8 @@ const spacer = (ctx: CanvasRenderingContext2D) => (px: number) => {
 }
 
 /** Draws the card and returns its canvas. Waits for the fonts and the pictures first. */
-export const renderRankCard = async ({ league, week, teams }: CardInput, palette?: Palette): Promise<HTMLCanvasElement> => {
-  const p = palette ?? readPalette()
+export const renderRankCard = async ({ league, week, teams }: CardInput): Promise<HTMLCanvasElement> => {
+  const p = readPalette()
   const n = teams.length
   const rowH = Math.max(40, Math.min(96, Math.floor((1350 - HEAD - FOOT) / Math.max(1, n))))
   const H = Math.max(1080, HEAD + n * rowH + FOOT)
@@ -302,26 +297,6 @@ export const renderRankCard = async ({ league, week, teams }: CardInput, palette
 // The link preview: 1200×630, in the app's dark colours whatever the theme, with few rows and large type so it reads as
 // a thumbnail in a message.
 
-/** The app's dark theme, for the preview card. */
-export const DARK: Palette = {
-  bg: '9,9,11',
-  panel: '17,17,20',
-  sunken: '12,12,14',
-  line: '32,32,35',
-  line2: '39,39,42',
-  text: '250,250,250',
-  text2: '212,212,216',
-  muted: '161,161,170',
-  pos: '46,196,112',
-  neg: '244,102,102',
-  gold: '242,193,78',
-  goldInk: '246,205,110',
-  accent: '82,152,240',
-  accentDeep: '42,100,196',
-  c4: '170,120,236',
-}
-const ACCENT = '82,152,240'
-
 export type OgInput = CardInput & {
   /** Your own team, shown when it sits outside the top rows. */
   mine?: number | null
@@ -430,8 +405,8 @@ const ogGround = (p: Palette) => {
 }
 
 /** The link-preview card: the top rows of the ranking, who moved most, who is last, and where the sharer stands. */
-export const renderOgCard = async ({ league, week, teams, mine }: OgInput, palette: Palette = DARK): Promise<HTMLCanvasElement> => {
-  const p = palette
+export const renderOgCard = async ({ league, week, teams, mine }: OgInput): Promise<HTMLCanvasElement> => {
+  const p = DARK
   const top = teams.slice(0, OG_ROWS)
   await ogFonts(`${league} ${teams.map((t) => t.name).join(' ')}`)
   const images = await Promise.all(top.map((t) => loadImage(t.avatar)))
@@ -574,7 +549,7 @@ export const renderOgCard = async ({ league, week, teams, mine }: OgInput, palet
   ctx.textAlign = 'right'
   if (me && me.rank > OG_ROWS) {
     const mv = me.move > 0 ? `  ▲${me.move}` : me.move < 0 ? `  ▼${-me.move}` : ''
-    ctx.fillStyle = rgb(ACCENT)
+    ctx.fillStyle = rgb(p.accent)
     ctx.font = `500 22px ${MONO}`
     spaced(1)
     ctx.fillText(fit(ctx, `YOU · #${me.rank}${mv} · ${me.name}`, 640), OG_W - PAD, fy)
@@ -584,63 +559,6 @@ export const renderOgCard = async ({ league, week, teams, mine }: OgInput, palet
     ctx.font = `400 18px ${MONO}`
     ctx.fillText('PWR · chance to beat an average team', OG_W - PAD, fy)
   }
-  return canvas
-}
-
-/** The plain card for links with no ranking of their own: what the Power Rank is and when it lands. */
-export const renderGenericOgCard = async (palette: Palette = DARK): Promise<HTMLCanvasElement> => {
-  const p = palette
-  await ogFonts('CeeEmCee Weekly Power Rank every Tuesday 6 AM ET Your league modelled')
-  const { canvas, ctx } = ogGround(p)
-  const PAD = 72
-  ctx.save()
-  ctx.translate(PAD, 118)
-  crown(ctx, 150, p)
-  ctx.restore()
-  ctx.textAlign = 'left'
-  ctx.fillStyle = rgb(p.muted)
-  ctx.font = `500 26px ${MONO}`
-  ;(ctx as CanvasRenderingContext2D & { letterSpacing?: string }).letterSpacing = '4px'
-  ctx.fillText(SITE, PAD, 80)
-  ;(ctx as CanvasRenderingContext2D & { letterSpacing?: string }).letterSpacing = '0px'
-  ctx.fillStyle = rgb(p.text)
-  ctx.font = `600 104px ${SANS}`
-  ctx.font = `600 92px ${SANS}`
-  ctx.fillText('Weekly', PAD + 190, 185)
-  ctx.fillText('Power Rank', PAD + 190, 290)
-  ctx.fillStyle = rgb(p.text2)
-  ctx.font = `500 38px ${SANS}`
-  ctx.fillText('Your league, ranked and explained.', PAD, 430)
-  ctx.fillStyle = rgb(p.muted)
-  ctx.font = `400 26px ${MONO}`
-  ctx.fillText('New ranking every Tuesday · 6 AM ET', PAD, 486)
-  // A few rows of a ranking, for the shape of it.
-  const rows: [string, string, number][] = [['01', '60.2', 2], ['02', '58.4', -1], ['03', '56.9', 2], ['04', '54.5', -2]]
-  rows.forEach(([rk, pw, mv], i) => {
-    const x = 830
-    const w = 300
-    const y = 140 + i * 82
-    ctx.fillStyle = i === 0 ? rgb(p.gold, 0.13) : rgb(p.sunken)
-    ctx.fillRect(x, y, w, 66)
-    if (i === 0) {
-      ctx.fillStyle = rgb(p.gold)
-      ctx.fillRect(x, y, 5, 66)
-    }
-    ctx.textAlign = 'left'
-    ctx.fillStyle = rgb(i === 0 ? p.goldInk : p.muted)
-    ctx.font = `600 30px ${MONO}`
-    ctx.fillText(rk, x + 20, y + 34)
-    ctx.fillStyle = rgb(p.line2)
-    ctx.fillRect(x + 76, y + 15, 36, 36)
-    ctx.fillStyle = rgb(mv > 0 ? p.pos : p.neg)
-    triangle(ctx, x + 146, y + 34, 15, mv > 0)
-    ctx.font = `500 24px ${MONO}`
-    ctx.fillText(String(Math.abs(mv)), x + 160, y + 35)
-    ctx.textAlign = 'right'
-    ctx.fillStyle = rgb(p.text)
-    ctx.font = `500 30px ${MONO}`
-    ctx.fillText(pw, x + w - 18, y + 35)
-  })
   return canvas
 }
 

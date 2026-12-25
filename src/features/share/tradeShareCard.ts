@@ -2,6 +2,7 @@ import { graphemes, nameVariants, playerNameVariants, subVariants, type CardSide
 import type { TrimmedPlayer } from '@/data/types'
 import { DARK, LIGHT, loadImage, readPalette, rgb, type Palette } from './shareCards'
 import { playerImage } from '@/shared/ds'
+import { contrast, mix, triplet } from '@/shared/lib/themes'
 
 // The trade card, drawn on a canvas so it is the same picture on every device. Three sizes: a square for chats, the
 // 1200×630 link preview, and a tall one for stories. Drawing is synchronous and takes a few milliseconds, so the share
@@ -112,22 +113,6 @@ export const cardFloor = (format: CardFormat) => ({ px: SPECS[format].min, thumb
 
 // ---- Colour ----
 
-const lum = (t: string) => {
-  const [r, g, b] = t.split(',').map((v) => {
-    const c = Number(v) / 255
-    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
-  })
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b
-}
-const contrast = (a: string, b: string) => {
-  const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m)
-  return (x + 0.05) / (y + 0.05)
-}
-const mixT = (a: string, b: string, t: number) => {
-  const x = a.split(',').map(Number)
-  const y = b.split(',').map(Number)
-  return x.map((v, i) => Math.round(v + (y[i] - v) * t)).join(',')
-}
 /**
  * The palette with every ink readable on the card's ground (4.5:1, the body-text bar, since a thumbnail makes all of
  * it small): a theme whose muted grey or accent is too faint is stepped toward its text colour until it is not.
@@ -136,7 +121,7 @@ const legible = (p: Palette): Palette => {
   const out = { ...p }
   for (const k of ['text2', 'muted', 'pos', 'neg', 'accent'] as const) {
     let t = 0
-    while (contrast(out[k], p.panel) < 4.5 && t < 1) out[k] = mixT(p[k], p.text, (t += 0.1))
+    while (contrast(out[k], p.panel) < 4.5 && t < 1) out[k] = triplet(mix(p[k], p.text, (t += 0.1)))
   }
   return out
 }
