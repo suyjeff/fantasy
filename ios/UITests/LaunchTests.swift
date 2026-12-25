@@ -35,12 +35,4 @@ final class LaunchTests: XCTestCase {
         let pixel = try XCTUnwrap(context.data).load(as: UInt8.self)
         return Double(pixel) / 255
     }
-
-    @MainActor
-    private func keep(_ screenshot: XCUIScreenshot, as name: String) {
-        let attachment = XCTAttachment(screenshot: screenshot)
-        attachment.name = name
-        attachment.lifetime = .keepAlways
-        add(attachment)
-    }
 }

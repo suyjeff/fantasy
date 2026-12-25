@@ -1,11 +1,25 @@
+import Design
 import SwiftUI
 
 @main
 struct CeeEmCeeApp: App {
+    init() {
+        DesignFonts.register()
+        NavigationTitles.apply()
+    }
+
     var body: some Scene {
         WindowGroup {
-            Tabs()
-                .preferredColorScheme(launchAppearance)
+            Group {
+                if let page = Gallery.launchPage {
+                    Gallery(page: page)
+                } else {
+                    Tabs()
+                }
+            }
+            .accent(.blue)
+            .launchContrast()
+            .preferredColorScheme(launchAppearance)
         }
     }
 

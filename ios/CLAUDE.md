@@ -15,7 +15,7 @@ Check that `result.txt` names the commit you pushed. Look at every picture your 
 
 A run takes about ten minutes, sometimes with a wait for a machine first, and a new push cancels the one before it. So push finished steps, and work on something else meanwhile.
 
-- A UI test publishes a picture by keeping an attachment (`keep` in `UITests/LaunchTests.swift`). Keep one for every screen and state you change, light and dark. Launch with `-appearance dark` for dark: the test tool's own switch does nothing on GitHub's simulator.
+- A UI test publishes a picture by keeping an attachment (`keep` in `UITests/Pictures.swift`). Keep one for every screen and state you change, light and dark. Launch with `-appearance dark` for dark and `-contrast high` for Increase Contrast: the test tool's own switches do nothing on GitHub's simulator, or don't exist.
 - Compile and test plain Swift packages here first, with Swift for Linux. Only code that imports SwiftUI, JavaScriptCore or another Apple framework has to wait for the Mac.
 - `App/` and `UITests/` are synchronized folders: a new file joins the build without touching `project.pbxproj`.
 - The workflow names its Xcode version, because the runner's default was unreliable in the simulator. If runs start hanging after GitHub updates its machines, try the other versions side by side before touching the tests.
@@ -30,6 +30,16 @@ A run takes about ten minutes, sometimes with a wait for a machine first, and a 
     node plans/ios/spike/run.mjs build && node plans/ios/spike/run.mjs fixtures      # write its fixtures again
 
 The fixtures are the golden leagues' 76 runs, and written twice they are the same bytes. `kernelHost.test.ts` fails when the engine plays a season differently from them: change the Swift too, then write them again.
+
+## The design system
+
+`Packages/Design` holds the tokens, fonts and primitives. `Sources/DesignCore` is its plain Swift (tones, the type table, what VoiceOver says, layout arithmetic) and builds here; `Sources/Design` is the SwiftUI over it and waits for the Mac.
+
+    cd ios/Packages/Design && swift test        # words, layout, and every colour's contrast, read from the asset catalog
+    ios/scripts/fonts.sh                        # cut the fonts again; the same bytes unless something in it changed
+
+- Use a role (`.textRole(.rowName)`), an ink (`Color.ink(.detail)`), a tone (`.toned(.pos)`), a motion token (`.motion(.settle, value:)`) and a feedback token (`.sensoryFeedback(.tick, trigger:)`), never a size, colour or spring of your own.
+- A new primitive goes on a gallery page (`App/Gallery`). `-gallery 4` opens the fourth, and `UITests/GalleryTests.swift` audits and pictures them all.
 
 ## Rules
 

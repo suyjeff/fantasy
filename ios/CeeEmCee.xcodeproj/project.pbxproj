@@ -6,6 +6,10 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		C0E000000000000000000072 /* Design in Frameworks */ = {isa = PBXBuildFile; productRef = C0E000000000000000000071 /* Design */; };
+/* End PBXBuildFile section */
+
 /* Begin PBXContainerItemProxy section */
 		C0E000000000000000000030 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
@@ -27,7 +31,7 @@
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
-		C0E000000000000000000013 /* Frameworks */ = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		C0E000000000000000000013 /* Frameworks */ = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (C0E000000000000000000072 /* Design in Frameworks */, ); runOnlyForDeploymentPostprocessing = 0; };
 		C0E000000000000000000023 /* Frameworks */ = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
 /* End PBXFrameworksBuildPhase section */
 
@@ -69,6 +73,9 @@
 				C0E000000000000000000012 /* App */,
 			);
 			name = CeeEmCee;
+			packageProductDependencies = (
+				C0E000000000000000000071 /* Design */,
+			);
 			productName = CeeEmCee;
 			productReference = C0E000000000000000000011 /* CeeEmCee.app */;
 			productType = "com.apple.product-type.application";
@@ -118,6 +125,9 @@
 			);
 			mainGroup = C0E000000000000000000002;
 			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				C0E000000000000000000070 /* XCLocalSwiftPackageReference "Packages/Design" */,
+			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = C0E000000000000000000003 /* Products */;
 			projectDirPath = "";
@@ -276,6 +286,20 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		C0E000000000000000000070 /* XCLocalSwiftPackageReference "Packages/Design" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Packages/Design;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		C0E000000000000000000071 /* Design */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = Design;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = C0E000000000000000000001 /* Project object */;
 }
