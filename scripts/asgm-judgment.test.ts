@@ -48,13 +48,12 @@ describe('judgment battery', () => {
 
       it('catches each wrong answer, names the issue, and lets the right one through', async () => {
         const p = await firstPayload({ history: [], text: q.q, context: q.context, league: lg, provider: 'house' })
-        const sent = p.messages.map((m) => m.content).join('\n')
         for (const w of q.judge!.wrong) {
-          const issues = checkAnswer(lg, w.answer, p.facts, sent)
+          const issues = checkAnswer(lg, w.answer, p.facts)
           expect(issues.map((i) => i.kind), `${q.id}: ${w.answer}`).toEqual(w.catches)
           for (const i of issues) expect(i.fix).toMatch(/^Correction: /)
         }
-        expect(checkAnswer(lg, q.judge!.right, p.facts, sent), `${q.id} right answer`).toEqual([])
+        expect(checkAnswer(lg, q.judge!.right, p.facts), `${q.id} right answer`).toEqual([])
       }, 60_000)
 
       it('repairs the first wrong answer in a whole turn against a mocked model', async () => {

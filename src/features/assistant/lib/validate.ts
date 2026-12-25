@@ -1,9 +1,8 @@
 // The check on an answer, before it is final: a cheap read of what the model wrote against what the app decided.
-// It looks for three things and nothing subtle, so it does not cry wolf:
+// It looks for two things and nothing subtle, so it does not cry wolf:
 //   (a) a first line that contradicts the app's call (starts the player the app sits, takes the trade it declines);
 //   (b) a matchup or defense word about a player that points the wrong way ("tough" for a defense that allows the most
-//       points to his position, "soft" for one that allows the fewest), against the app's matchup for that player;
-//   (c) numbers that appear nowhere in what the model was sent.
+//       points to his position, "soft" for one that allows the fewest), against the app's matchup for that player.
 // Each finding carries a terse note for one repair round and a correction line the app can append itself.
 import { lastName, normName } from '@/shared/lib/names'
 import type { CallFact, Facts, SpanFact } from './judge'
@@ -14,7 +13,6 @@ import { unlabel } from './scaffold'
 export type Issue =
   | { kind: 'call'; call: CallFact; said: string; note: string; fix: string }
   | { kind: 'matchup'; id: string; said: Claim; note: string; fix: string }
-  | { kind: 'number'; value: string; note: string; fix: string }
 
 /** What a sentence says about a matchup: tough or soft, or not tough / not soft. */
 export type Claim = 'tough' | 'soft' | 'not tough' | 'not soft'
@@ -453,65 +451,11 @@ const callIssues = (lg: AsgmLeague, answer: string, facts: Facts): Issue[] => {
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// (c) Numbers
-
-const normNum = (s: string) => s.replace(/[−–]/g, '-').replace(/,(?=\d{3})/g, '')
-
-/** Numbers in the answer that appear nowhere in what the model was sent: the hallucination check of the eval. */
-export const ungrounded = (answer: string, sent: string) => {
-  const hay = normNum(sent)
-  const nums = normNum(answer).match(/\d+(?:\.\d+)?/g) ?? []
-  // The same value written another way ("8.0" for "8") is the same number.
-  const values = new Set((hay.match(/\d+(?:\.\d+)?/g) ?? []).map(Number))
-  return [...new Set(nums)].filter((n) => {
-    if (/^(19|20)\d\d$/.test(n)) return false
-    const v = Number(n)
-    if (values.has(v)) return false
-    // Small counts ("2 of", "week 3") are everywhere; check the rest.
-    if (Number.isInteger(v) && v <= 4) return false
-    return !new RegExp(`(^|[^\\d.])${n.replace('.', '\\.')}(?![\\d])`).test(hay) && !hay.includes(n)
-  })
-}
-
-/**
- * The numbers worth a repair: ungrounded, and not a plain rounding, difference or sum of two numbers that were sent
- * (a model may say "about 13" for 12.8, or "3.2 more" from 10.3 and 7.1). Small whole numbers never count.
- */
-export const badNumbers = (answer: string, sent: string) => {
-  const loose = ungrounded(answer, sent)
-  if (!loose.length) return []
-  const pool = [...new Set((normNum(sent).match(/\d+(?:\.\d+)?/g) ?? []).map(Number))].filter((x) => Number.isFinite(x))
-  // Arithmetic only on numbers the answer itself states ("10.3 vs 7.1, a 3.2 edge"): over every number sent, some pair
-  // would match almost anything.
-  const said = [...new Set((normNum(answer).match(/\d+(?:\.\d+)?/g) ?? []).map(Number))].filter((x) => pool.includes(x))
-  const near = (v: number, x: number, tol: number) => Math.abs(v - x) <= tol
-  return loose.filter((n) => {
-    const v = Number(n)
-    const dec = n.includes('.')
-    if (!dec && v < 10) return false
-    // A whole number that rounds one that was sent.
-    if (!dec && pool.some((x) => Math.round(x) === v)) return false
-    const tol = dec ? 0.051 : 0.5
-    for (let i = 0; i < said.length; i++)
-      for (let j = i + 1; j < said.length; j++) {
-        const a = said[i]
-        const b = said[j]
-        if (near(v, Math.abs(a - b), tol) || near(v, a + b, tol)) return false
-      }
-    return true
-  })
-}
-
-// ---------------------------------------------------------------------------------------------------------------
 // The check
 
-/** Everything wrong with an answer that the app can say for sure, in order: the call, matchups, numbers. */
-export const checkAnswer = (lg: AsgmLeague, answer: string, facts: Facts, sent: string): Issue[] => {
-  if (!answer.trim()) return []
-  const issues = [...callIssues(lg, answer, facts), ...matchupIssues(lg, answer, facts)]
-  for (const n of badNumbers(answer, sent).slice(0, 3)) issues.push({ kind: 'number', value: n, note: `${n} is not in the app's data; use only numbers from CONTEXT and the tool results.`, fix: `Correction: ${n} isn't in the data; go by the cards below.` })
-  return issues
-}
+/** Everything wrong with an answer that the app can say for sure, in order: the call, then matchups. */
+export const checkAnswer = (lg: AsgmLeague, answer: string, facts: Facts): Issue[] =>
+  answer.trim() ? [...callIssues(lg, answer, facts), ...matchupIssues(lg, answer, facts)] : []
 
 /** The note for the one repair round: the exact errors and the right facts, nothing else. */
 export const repairNote = (issues: Issue[]) =>

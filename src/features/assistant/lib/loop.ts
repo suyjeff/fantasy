@@ -12,7 +12,7 @@ import { AsgmError, complete, newId, toOpenAiMessages, type Msg, type ToolCall, 
 import { runTool, toolLabel, TOOL_BY_NAME, TOOLS } from './tools'
 import type { AsgmAction, AsgmCard, AsgmContext, AsgmEvent, AsgmMessage, AsgmProvider, StoredKey } from './types'
 import { addFacts, emptyFacts, type Facts } from './judge'
-import { checkAnswer, corrections, repairNote, type Issue } from './validate'
+import { checkAnswer, corrections, repairNote } from './validate'
 
 export type TurnInput = { history: AsgmMessage[]; text: string; context?: AsgmContext; league: AsgmLeague; provider: AsgmProvider; key?: StoredKey | null }
 
@@ -70,12 +70,6 @@ const JUDGMENT_TOOLS = new Set(['start_sit', 'lineup', 'evaluate_trade', 'find_t
 /** Whether a question is a judgment (a call to make), from what was pre-run and what it reads as. */
 export const isJudgment = (reading: Reading, plan: { tool: string }[]) =>
   plan.some((p) => JUDGMENT_TOOLS.has(p.tool)) || reading.intents.some((i) => ['trade', 'waivers', 'faab', 'lineup', 'compare', 'values'].includes(i))
-
-/** The findings sure enough to act on: a call or a matchup turned around. Numbers are left to the eval report. */
-const sure = (issues: Issue[]) => issues.filter((i) => i.kind !== 'number')
-
-/** What the model has been shown this turn, as text: the grounding the answer's numbers are checked against. */
-const shownText = (msgs: Msg[]) => msgs.map((m) => m.content).join('\n')
 
 const RESULT_LIMIT = 4_500
 /** Characters of a step's text held back before streaming: longer than any preamble, short enough not to be felt. */
@@ -197,9 +191,7 @@ export const runModelTurn = async (args: TurnInput, onEvent: (e: AsgmEvent) => v
   const maxTokens = OUT_TOKENS[provider] ?? (effort === 'medium' ? JUDGMENT_OUT : 1500)
 
   let answer = ''
-  /** The step that answered, and what the model had been shown by then. */
   let answeredAt = 0
-  let shown = ''
   /** The free relay failed on a step that offered tools: the next step answers from what is here, with none. */
   let forced = false
   let model = ''
@@ -260,7 +252,6 @@ export const runModelTurn = async (args: TurnInput, onEvent: (e: AsgmEvent) => v
     if (!res.toolCalls.length || last) {
       answer = stepText || res.text
       answeredAt = step
-      shown = shownText(messages)
       if (!live && answer) onEvent({ type: 'text', delta: answer })
       break
     }
@@ -300,9 +291,8 @@ export const runModelTurn = async (args: TurnInput, onEvent: (e: AsgmEvent) => v
   }
 
   // ---- The check: the answer against the app's calls and matchups. One repair round when a step is left, else (or if
-  // the repair is still wrong) the app's own correction line under it. A number the check cannot place is only a
-  // suspicion: it never costs a round trip or puts a line under an answer. ----
-  const issues = sure(checkAnswer(lg, answer, facts, shown))
+  // the repair is still wrong) the app's own correction line under it. ----
+  const issues = checkAnswer(lg, answer, facts)
   if (issues.length) {
     const id = newId('s')
     const label = 'Checking the numbers'
@@ -313,15 +303,14 @@ export const runModelTurn = async (args: TurnInput, onEvent: (e: AsgmEvent) => v
     let below = issues.length
     const next = answeredAt + 1
     if (next < ASGM_MAX_STEPS) {
-      const note = repairNote(issues)
-      turnMsgs.push({ role: 'assistant', content: answer }, { role: 'user', content: note })
+      turnMsgs.push({ role: 'assistant', content: answer }, { role: 'user', content: repairNote(issues) })
       try {
         const res = await complete(provider, key, { system: ASGM_SYSTEM, messages: fitMessages(history, turnMsgs, []), tools: [], maxTokens, effort, signal, turn, step: next })
         if (res.remaining != null) remaining = res.remaining
         model = res.model || model
         const redone = res.text.trim()
         if (redone) {
-          const left = sure(checkAnswer(lg, redone, facts, `${shown}\n${note}`))
+          const left = checkAnswer(lg, redone, facts)
           final = left.length ? `${redone}\n\n${corrections(left)}` : redone
           below = left.length
           fixed = issues.length - Math.min(issues.length, left.length)

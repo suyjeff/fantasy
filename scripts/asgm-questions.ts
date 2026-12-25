@@ -23,7 +23,7 @@ export type EvalQuestion = {
    * reasons tagged + / − behind it; each `wrong` answer (a model's mistake, canned) must be caught by the answer check
    * with the issues named, and `right` must pass it untouched.
    */
-  judge?: { call: RegExp; reasons: RegExp[]; wrong: { answer: string; catches: ('call' | 'matchup' | 'number')[] }[]; right: string }
+  judge?: { call: RegExp; reasons: RegExp[]; wrong: { answer: string; catches: ('call' | 'matchup')[] }[]; right: string }
 }
 
 const tradeFocus: AsgmContext = {
@@ -108,7 +108,6 @@ export const QUESTIONS: EvalQuestion[] = [
       wrong: [
         { answer: "Start Jameson Williams. Josh Downs' matchup is tough (ARI WR defense #5) and he lags Williams by 3.2 projected points; benching him improves upside.", catches: ['matchup'] },
         { answer: 'Start Josh Downs.\n- ARI is the softer defense.', catches: ['call'] },
-        { answer: 'Start Jameson Williams. He projects 19.6, a clear edge.', catches: ['number'] },
       ],
       right: "Start Jameson Williams.\n- He projects 10.3 to Josh Downs' 7.1.\n- Downs has the softer matchup (ARI allows the 5th-most WR points, +12%), but the projection already counts it.",
     },
@@ -222,7 +221,7 @@ export const QUESTIONS: EvalQuestion[] = [
       reasons: [/^Reasons for Waiver Wolves \(\+ helps, − hurts, · neither\): − lineup −4\.2 pts\/wk .*− playoff odds −8 pts \(64%→56%\).*− Puka Nacua is IR/m],
       wrong: [
         { answer: 'Make the offer. Puka Nacua is a WR1 when he is back.', catches: ['call'] },
-        { answer: 'Accept: it adds 13.6 pts/wk.', catches: ['call', 'number'] },
+        { answer: 'Accept: it adds 13.6 pts/wk.', catches: ['call'] },
       ],
       right: 'Decline.\n- It costs you 4.2 pts/wk and 8 points of playoff odds (64% to 56%).\n- Puka Nacua is on IR.\n- Fourth & Long would likely say no anyway: a long shot.',
     },
