@@ -263,7 +263,8 @@ const SlateView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysis:
     )
   }
 
-  // ---- Things to watch, for you: the few facts that decide your week, each as a sentence. ----
+  // ---- Things to watch, for you: the few facts that decide your week, each as a sentence. A phone has the stakes
+  // and the top game as figures above them instead. ----
   const watch: Reason[] = []
   if (mine && mySide && oppSide) {
     const st = po.set ? null : mine.stakes
@@ -272,7 +273,10 @@ const SlateView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysis:
         text:
           ps.kind === 'alive' ? (
             <>
-              <b className="font-medium text-ff-text">Win and your title odds go to {myStake.value}.</b> A loss ends your season.
+              <b className="font-medium text-ff-text">
+                Win and your title odds go from {odds(ps.title)} to {myStake.value}.
+              </b>{' '}
+              A loss ends your season.
             </>
           ) : ps.kind === 'out' ? (
             <>
@@ -285,33 +289,18 @@ const SlateView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysis:
           ),
         tone: ps.kind === 'alive' ? 'warn' : 'neutral',
       })
-    // The On the line tile says the same on a phone, where it sits just above.
     if (st && !stacked) {
       const gap = st.win.playoffs - st.loss.playoffs
       watch.push({
         text: (
           <>
             <b className="font-medium text-ff-text">
-              A win takes your playoff odds to {odds(st.win.playoffs, st.win.clinch)}.
+              A win takes your playoff odds to <PlayoffOddsLink>{odds(st.win.playoffs, st.win.clinch)}</PlayoffOddsLink>.
             </b>{' '}
             A loss leaves them at {odds(st.loss.playoffs, st.loss.clinch)}.
           </>
         ),
         tone: gap >= 0.12 ? 'warn' : 'neutral',
-      })
-    }
-    const top = mine.games[0] && gameByKey[mine.games[0].key]
-    if (top && mine.games[0].swing > 0.02) {
-      const g = mine.games[0]
-      watch.push({
-        text: (
-          <>
-            <b className="font-medium text-ff-text">{label(top)} matters most.</b> It can move your win odds ±{pts(g.swing / 2)}%.{' '}
-            {g.mine.length ? `Yours: ${g.mine.map((id) => players[id]?.name).join(', ')}. ` : ''}
-            {g.theirs.length ? `Theirs: ${g.theirs.map((id) => players[id]?.name).join(', ')}.` : ''}
-          </>
-        ),
-        tone: 'neutral',
       })
     }
     const myBest = swinger(mySide.starters)
@@ -569,23 +558,25 @@ const SlateView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysis:
               <section aria-label="Your matchup" className="border border-ff-line bg-ff-panel px-3 py-4 sm:px-5">
                 <MatchupScore m={yours} />
               </section>
-              <StatGrid>
-                {po.set ? (
-                  myStake && <Stat label={myStake.label} value={myStake.value} sub={myStake.sub} />
-                ) : (
-                <Stat
-                  label="Playoff swing"
-                  value={mine.stakes ? <PlayoffOddsLink>{`${pts(mine.stakes.win.playoffs - mine.stakes.loss.playoffs)}%`}</PlayoffOddsLink> : '…'}
-                  sub={mine.stakes ? `win ${odds(mine.stakes.win.playoffs, mine.stakes.win.clinch)}, loss ${odds(mine.stakes.loss.playoffs, mine.stakes.loss.clinch)}` : 'Working it out'}
-                  hint="How much this game moves your playoff odds: your odds with a win, then with a loss."
-                />
-                )}
-                <Stat
-                  label="Game to watch"
-                  value={mine.games[0] ? label(gameByKey[mine.games[0].key]) : '–'}
-                  sub={mine.games[0] ? `±${pts(mine.games[0].swing / 2)}% win odds` : 'Nothing left to play'}
-                />
-              </StatGrid>
+              {stacked && (
+                <StatGrid>
+                  {po.set ? (
+                    myStake && <Stat label={myStake.label} value={myStake.value} sub={myStake.sub} />
+                  ) : (
+                    <Stat
+                      label="Playoff swing"
+                      value={mine.stakes ? <PlayoffOddsLink>{`${pts(mine.stakes.win.playoffs - mine.stakes.loss.playoffs)}%`}</PlayoffOddsLink> : '…'}
+                      sub={mine.stakes ? `win ${odds(mine.stakes.win.playoffs, mine.stakes.win.clinch)}, loss ${odds(mine.stakes.loss.playoffs, mine.stakes.loss.clinch)}` : 'Working it out'}
+                      hint="How much this game moves your playoff odds: your odds with a win, then with a loss."
+                    />
+                  )}
+                  <Stat
+                    label="Game to watch"
+                    value={mine.games[0] ? label(gameByKey[mine.games[0].key]) : '–'}
+                    sub={mine.games[0] ? `±${pts(mine.games[0].swing / 2)}% win odds` : 'Nothing left to play'}
+                  />
+                </StatGrid>
+              )}
               <div className="ff-grid-gap grid grid-cols-1 xl:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
                 <Panel title="Things to watch" pad={false}>
                   {watch.length ? <Reasons items={watch} columns={1} /> : <p className="px-3 py-3 text-12 text-ff-muted">Nothing stands out yet.</p>}

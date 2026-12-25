@@ -1,4 +1,4 @@
-import React, { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import React, { useLayoutEffect, useRef, useState, type CSSProperties, type ReactElement, type ReactNode } from 'react'
 import { type Odds, type Part, type Reason, type Recap, type RecapGame, type RecapTeam } from '@/engine/recap'
 import { useFantasy } from '@/shared/store/fantasy'
 import { Crown } from '@/shared/ui/RevealBanner'
@@ -288,9 +288,9 @@ const marginAward = (label: string, g: RecapGame) => (
 )
 
 /** The week's three headlines, from the first that apply: the climb, the drop, the upset, the closest game, the top score. */
-const headlines = (recap: Recap): ReactNode[] => {
+const headlines = (recap: Recap): ReactElement[] => {
   const a = recap.awards
-  const out: ReactNode[] = []
+  const out: ReactElement[] = []
   if (a.riser) out.push(<Award key="up" label="Biggest climb" value={`▲${a.riser.move}`} tone="pos" who={<TeamLabel id={a.riser.rosterId} avatar={18} />} note={`No. ${a.riser.rankBefore} → No. ${a.riser.rankAfter}`} />)
   if (a.faller) out.push(<Award key="down" label="Biggest drop" value={`▼${-a.faller.move}`} tone="neg" who={<TeamLabel id={a.faller.rosterId} avatar={18} />} note={`No. ${a.faller.rankBefore} → No. ${a.faller.rankAfter}`} />)
   if (a.upset)
@@ -321,10 +321,13 @@ const WeekPanels = ({ recap, at }: { recap: Recap; at: (i: number) => CSSPropert
   const { data } = useFantasy('data')
   const a = recap.awards
   const name = (id: string) => data.players[id]?.name ?? id
+  const top = headlines(recap).slice(0, 3)
+  // An award already in the highlights is not said again.
+  const led = new Set(top.map((x) => x.key))
   return (
     <>
       <Section title="Highlights" style={at(0)} className="ff-rv-rise">
-        <div className="grid grid-cols-3 border-s border-t border-ff-line">{headlines(recap).slice(0, 3)}</div>
+        <div className="grid grid-cols-3 border-s border-t border-ff-line">{top}</div>
       </Section>
 
       <Section title="Results" aside={`avg ${fmt(recap.leagueAvg)}`} style={at(1)} className="ff-rv-rise">
@@ -337,11 +340,11 @@ const WeekPanels = ({ recap, at }: { recap: Recap; at: (i: number) => CSSPropert
 
       <Section title="Awards" style={at(2)} className="ff-rv-rise">
         <div className="grid grid-cols-2 border-s border-t border-ff-line lg:grid-cols-3">
-          {a.high && <Award label="Top score" value={fmt(a.high.pts)} who={<TeamLabel id={a.high.rosterId} avatar={18} />} tone="gold" />}
+          {a.high && !led.has('high') && <Award label="Top score" value={fmt(a.high.pts)} who={<TeamLabel id={a.high.rosterId} avatar={18} />} tone="gold" />}
           {a.sharpest && <Award label="Sharpest lineup" value={pct(a.sharpest.accuracy)} who={<TeamLabel id={a.sharpest.rosterId} avatar={18} />} note="of the most it could have scored" />}
           {a.ceiling && <Award label="Best possible lineup" value={fmt(a.ceiling.pts)} who={<TeamLabel id={a.ceiling.rosterId} avatar={18} />} note="most points on the roster" />}
           {a.bench && <Award label="Most left on the bench" value={fmt(a.bench.pts)} who={<TeamLabel id={a.bench.rosterId} avatar={18} />} tone="neg" />}
-          {a.closest && marginAward('Closest game', a.closest)}
+          {a.closest && !led.has('Closest game') && marginAward('Closest game', a.closest)}
           {a.blowout && a.blowout !== a.closest && marginAward('Biggest blowout', a.blowout)}
           {a.boom && <Award label="Biggest boom" value={`+${fmt(a.boom.pts - a.boom.proj)}`} tone="pos" who={name(a.boom.id)} note={`${fmt(a.boom.pts)} on ${fmt(a.boom.proj)} projected`} />}
           {a.low && <Award label="Low score" value={fmt(a.low.pts)} who={<TeamLabel id={a.low.rosterId} avatar={18} />} />}

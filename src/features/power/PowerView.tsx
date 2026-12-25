@@ -223,7 +223,7 @@ const PowerView = ({
       key: 'score',
       label: 'Power',
       align: 'right',
-      title: 'Chance to beat an avg team in a given week; 50 is avg. Blends all-play record, scoring, recent form, roster and lineup efficiency.',
+      title: 'Chance to beat an avg team in a given week. Blends all-play record, scoring, recent form, roster and lineup efficiency.',
       sort: (r) => powerById[r.rosterId].score,
       render: (r) => (
         <span className="inline-flex items-center justify-end gap-2">
@@ -459,7 +459,7 @@ const PowerView = ({
                         label={(score) => fmt(score, 0)}
                       />
                       <p className="text-11.5 text-ff-muted">
-                        Each bar is how much a part moves the score. Right helps, left hurts; <N>50</N> is avg. After <N>{played}</N>{' '}
+                        Each bar is how much a part moves the score. Right helps, left hurts. After <N>{played}</N>{' '}
                         {played === 1 ? 'game' : 'games'} results count <N>{Math.round((played / (played + RESULTS_PRIOR_GAMES)) * 100)}%</N>; roster counts in full. Weights are in Tuning.
                       </p>
                     </div>
