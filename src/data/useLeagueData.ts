@@ -67,6 +67,7 @@ import {
   type Usage,
   type WeekClock,
 } from '@/engine/context'
+import { correctHorizon } from '@/engine/correct'
 import { matchConsensus, reduceConsensusCsv, type Consensus } from '@/engine/consensus'
 import { blendWeek, marketWeek, reduceLines, type LineRow, type MarketWeek } from './lines'
 import type { Horizon } from '@/engine/trades'
@@ -126,14 +127,17 @@ export type LeagueData = {
   valueSeason: string
   weekPoints: WeekPoints
   pointsSource: PointsSource
-  /** Projected points for the upcoming week in league scoring, when available: Sleeper's projection, nothing added. */
+  /** Projected points for the upcoming week in league scoring, when available: that week of `projectionsByWeek`. */
   projections: Record<string, number> | null
   projectionWeek: number | null
   /**
-   * Sleeper's projection in league scoring for each week ahead, as Sleeper has it: what "projected" means anywhere a
-   * week's number is shown. The horizon below is the model's expectation built on it (market, injury odds, roles).
+   * What each player is projected for if he plays, in league scoring, for each week ahead: Sleeper's number corrected
+   * (src/engine/correct). What "projected" means anywhere a week's number is shown. The horizon below is the model's
+   * expectation built on it (market, injury odds, roles).
    */
   projectionsByWeek: Record<number, Record<string, number>>
+  /** The same weeks as Sleeper has them, for showing its number beside ours. */
+  sleeperByWeek: Record<number, Record<string, number>>
   /**
    * Per-week league-scored points for the weeks a trade made today would cover.
    * Built from live weekly projections when the season is running, so byes and
@@ -142,7 +146,7 @@ export type LeagueData = {
    */
   horizon: Horizon
   horizonSource: HorizonSource
-  /** The same weeks before injury and role adjustments: Sleeper's projection, with the coming week blended with prop lines when there are any. */
+  /** The same weeks before injury and role adjustments: the projection, with the coming week blended with prop lines when there are any. */
   rawHorizon: Horizon
   /** Per-player adjustments and the reasons for them: availability, role changes, schedule. */
   context: Record<string, PlayerContext>
@@ -618,6 +622,7 @@ export const loadLeagueData = async (
   let rawHorizon: Horizon = []
   let horizon: Horizon = []
   const projectionsByWeek: Record<number, Record<string, number>> = {}
+  const sleeperByWeek: Record<number, Record<string, number>> = {}
   let horizonSource: HorizonSource = 'none'
   let trending: TrendingEntry[] = []
   let context: Record<string, PlayerContext> = {}
@@ -626,6 +631,7 @@ export const loadLeagueData = async (
   let schedule: Schedule | null = null
   let clock: WeekClock | undefined
   let market: MarketWeek | null = null
+  let consensus: Consensus | null = null
 
   const playoffWeight = Math.max(0, opts.playoffWeight ?? DEFAULT_PLAYOFF_WEIGHT)
 
@@ -639,12 +645,11 @@ export const loadLeagueData = async (
       for (const id of Object.keys(raw)) if (players[id]) pts[id] = raw[id]
       if (!Object.keys(pts).length) return
       rawHorizon.push({ week: w, pts, weight: playoffWeeks.includes(w) ? playoffWeight : 1 })
-      projectionsByWeek[w] = pts
+      sleeperByWeek[w] = pts
     })
     if (rawHorizon.length) {
       horizonSource = 'projections'
       projectionWeek = rawHorizon[0].week
-      projections = rawHorizon[0].pts
       if (rawHorizon.length < horizonWeeks.length) {
         warnings.push(`Projections missing for ${horizonWeeks.length - rawHorizon.length} of ${horizonWeeks.length} weeks ahead.`)
       }
@@ -657,25 +662,33 @@ export const loadLeagueData = async (
     // so a failed request costs the adjustment, not the page.
     onProgress('Reading injury history and depth charts')
     const season = Number(league.season)
-    const [sched, gpPrev, gpPrev2, lineRows] = await Promise.all([req.schedule, req.gp![0], req.gp![1], req.lines])
+    const lineWeek = rawHorizon[0].week
+    const [sched, gpPrev, gpPrev2, lineRows, statLines, ranks] = await Promise.all([
+      req.schedule,
+      req.gp![0],
+      req.gp![1],
+      req.lines,
+      req.statLines && lineWeek === horizonWeeks[0] ? req.statLines : one(getWeekStatLines(league.season, lineWeek, scope)),
+      req.consensus,
+    ])
     schedule = Array.isArray(sched) && sched.length ? buildSchedule(sched as ScheduleGame[]) : null
-    clock = weekClock(schedule, rawHorizon[0].week)
+    clock = weekClock(schedule, lineWeek)
+    if (ranks?.length) consensus = matchConsensus(ranks, players)
+    rawHorizon = correctHorizon({ horizon: rawHorizon, players, schedule, statLines, consensus })
+    for (const h of rawHorizon) projectionsByWeek[h.week] = h.pts
+    projections = rawHorizon[0].pts
 
     // Betting-market props for the coming week. They come as medians and
     // prices; marketWeek turns them into expected stats scored with this
     // league's settings, and the week's projection becomes an even blend of
-    // that and Sleeper's. Optional like everything else here.
+    // that and ours. Optional like everything else here.
     const gameWeek: Record<string, number> = {}
     if (Array.isArray(sched)) for (const g of sched as (ScheduleGame & { game_id?: string })[]) if (g.game_id) gameWeek[String(g.game_id)] = g.week
-    const lineWeek = rawHorizon[0].week
     const rows = Array.isArray(lineRows) ? (lineRows as LineRow[]) : []
     // Only lines whose game the schedule places in the coming week; without a schedule there is no way to tell, so none.
-    if (rows.some((r) => gameWeek[r.game] === lineWeek)) {
-      const statLines = await (req.statLines && lineWeek === horizonWeeks[0] ? req.statLines : one(getWeekStatLines(league.season, lineWeek, scope)))
-      if (statLines) {
-        market = marketWeek({ rows, gameWeek, week: lineWeek, projections: statLines, scoring: league.scoring_settings, players })
-        if (!market.players) market = null
-      }
+    if (statLines && rows.some((r) => gameWeek[r.game] === lineWeek)) {
+      market = marketWeek({ rows, gameWeek, week: lineWeek, projections: statLines, scoring: league.scoring_settings, players })
+      if (!market.players) market = null
     }
     const seasons: SeasonGames[] = []
     if (gpPrev && typeof gpPrev === 'object') seasons.push({ season: season - 1, gp: gpPrev as Record<string, number>, teamGames: TEAM_GAMES })
@@ -737,8 +750,7 @@ export const loadLeagueData = async (
   regularWeeks.forEach((w, i) => {
     if (projResults[i] && Object.keys(projResults[i]!).length) pastProjections[w] = projResults[i]!
   })
-  let consensus: Consensus | null = null
-  if (consensusRows?.length) consensus = matchConsensus(consensusRows, players)
+  if (consensusRows?.length) consensus ??= matchConsensus(consensusRows, players)
   else if (isCurrentSeason) warnings.push('FantasyPros consensus unavailable right now; consensus columns are hidden.')
 
   let history: LeagueHistory | null = espn?.history ?? null
@@ -777,6 +789,7 @@ export const loadLeagueData = async (
     projections,
     projectionWeek,
     projectionsByWeek,
+    sleeperByWeek,
     horizon,
     horizonSource,
     rawHorizon,

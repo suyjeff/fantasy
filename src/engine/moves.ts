@@ -100,7 +100,7 @@ export const findMoves = (data: LeagueData, analysis: Analysis, rosterId: number
   if (!team || !h0) return []
   const slots = analysis.slots
   const week = h0.week
-  // Sleeper's own projection for this week where it has one (what the lineup decision is made on), else the horizon's.
+  // The projection for this week (what the lineup decision is made on), else the horizon's.
   const proj = data.projectionWeek === week && data.projections ? data.projections : h0.pts
   const roster = team.players
   const moves: Move[] = []

@@ -36,7 +36,7 @@ const findGame = (p: Playoffs, side: 'winners' | 'losers', id: number) => {
   return { b, g, o: side === 'winners' ? p.odds : p.bowl }
 }
 
-/** A team's lineup for a week: the starters it played once the week is in, else its best by Sleeper's projection. */
+/** A team's lineup for a week: the starters it played once the week is in, else its best by projection. */
 const useLineup = (team: number | null, week: number | undefined, played: boolean) => {
   const { data, analysis } = useFantasy('data', 'analysis')
   return useMemo(() => {

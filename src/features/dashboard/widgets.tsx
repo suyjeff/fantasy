@@ -208,7 +208,7 @@ const Scoreboard = ({ sel, select }: WidgetProps) => {
   const weekGames = (data.schedule?.games ?? []).filter((x) => x.week === week && x.status !== 'canceled')
   const done = slateGames ? slateGames.length > 0 && slateGames.every((x) => x.final) : weekGames.length > 0 && weekGames.every((x) => gameIsFinal(x, undefined))
   const kind = !started ? 'proj' : done ? 'final' : 'live'
-  // Each side as the slate reads it: before kickoff, the lineup as set at Sleeper's projections; then points banked and
+  // Each side as the slate reads it: before kickoff, the lineup as set at its projections; then points banked and
   // starters still to play. The model's own expectation stands in only when there is no slate for the week.
   const reads = new Map(next.map((g) => [g, slateWeek === week ? read(g.a, g.b) : null]))
   const sideOf = (g: G, k: 'a' | 'b') => {
@@ -378,7 +378,7 @@ const useWeekLineup = (rosterId: number | null, week: number | null) => {
   const { data, analysis } = useFantasy('data', 'analysis')
   return useMemo(() => {
     if (rosterId == null || week == null) return null
-    // Sleeper's projection for the week, the number shown as projected everywhere; the model's horizon if it has none.
+    // The number shown as projected everywhere; the model's horizon if it has none.
     const pts = data.projectionsByWeek[week] ?? data.horizon.find((x) => x.week === week)?.pts
     if (!pts) return null
     const ev = makeLineupEval(analysis.slots, data.players, pts, analysis.horizonReplacement)
@@ -414,7 +414,7 @@ const Matchup = ({ select }: WidgetProps) => {
   const unset = useUnsetLineups(game?.week ?? null)
   if (!game || mine == null || opp == null) return playoffs || data.playoffWeeks.includes(slateWeek) ? <PlayoffNoGame po={po} /> : <NoForecast />
   const now = slateWeek === game.week ? read(mine, opp) : null
-  // Without a slate for the week, the forecast stands in: the model's expectation, its best lineups at Sleeper's projections.
+  // Without a slate for the week, the forecast stands in: the model's expectation, its best lineups at the projections.
   const p = flip ? not(game.pA) : game.pA
   const side = (rosterId: number, mu: number): SlateSide => ({ rosterId, mu, sd: sigma, banked: 0, left: 0, starters: [] })
   const forecast: MatchupHead & SlotSource = {

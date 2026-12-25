@@ -142,13 +142,52 @@ not to play, so late scratches were put back first.
 
 Tried and left out:
 
-- **Correcting Sleeper's points** with recent scoring, the defense, the team total and snaps: about 1% less squared error
-  (−0.447, interval excludes 0) and no better at close start/sit calls. Props already price the same things in the coming
-  week, and none are archived to test the two together. The live log can.
+- **Correcting Sleeper's points** with seven inputs (recent scoring, the defense, snaps and others): replaced by the smaller
+  correction below, which does better.
 - **ESPN's projections** as one more input: −0.18 squared error, interval −0.42 to +0.08.
 - **Defense points averaged over the points-allowed buckets:** squared error 26.36 → 26.05, and our number would stop
   matching Sleeper's.
 - **A player's own week-to-week swings** in his spread: worse than his position's.
+
+## Against Sleeper, December 2026
+
+`src/engine/correct.ts` moves Sleeper's projection for every quarterback, back, receiver and tight end. Scored one season at
+a time with only the seasons before it to fit on. Inputs were ranked on 2021–24, but the 2025–26 scores were in view when
+the smallest set was settled on, so read those as a fair check rather than a blind one.
+Players projected for 5 or more in half PPR. "Close pairs" are two players at a position within 3 projected points: how
+often the higher one scored more.
+
+| | Squared error, 2021–24 | 2025–26 | Close pairs, 2021–24 | 2025–26 |
+| --- | --- | --- | --- | --- |
+| **Coming week**, Sleeper | 43.8 | 43.1 | 56.9% | 56.8% |
+| moved by the team total | −0.51 | −0.54 (−0.78 to −0.28) | 57.2% | 57.3% |
+| and by the experts' weekly rank | −0.78 | −0.62 (−0.93 to −0.28) | 57.6% | 57.5% |
+| **Next 2 to 8 games, averaged**, Sleeper (stand-in) | 14.4 | 14.3 | 61.7% | 60.7% |
+| moved by age and rest-of-season rank | −0.71 | −0.78 (−0.91 to −0.66) | 62.9% | 62.4% |
+
+- **Every slice agrees:** each position, each third of the season, and full PPR, no PPR and 6-point passing touchdowns.
+- **Real lineups:** the best lineup by our numbers outscored the best by Sleeper's by 0.31 points a week in 2022–24 (0.14 to
+  0.48; 83,591 team-weeks) and 0.34 in 2025–26 (−0.01 to 0.69; 37,010), ahead in all five seasons. The two differ about one
+  week in three, and are then a point apart.
+- **Why the team total works:** Sleeper's own defense projection carries the points it expects a team to score (0.99
+  correlation with the closing betting line since 2025), and its player projections do not add up to it.
+- **On top of props:** ours goes into Sleeper's half of the blend. In week 16 of 2026 the prop lines sat on the same side of
+  Sleeper as our correction (slope 1.06 ± 0.17, 174 players). At that slope the gain is largest with half of it applied,
+  which is what the blend does.
+- **Late scratches:** Sleeper's archive drops players who turned out not to play, which would leak into a team's total. Teams
+  missing a questionable regular are left out of the fit and the scores.
+- **The later weeks rest on a stand-in.** Sleeper overwrites its forecasts, so what it said about week 12 back in week 8 is
+  gone. Two real copies (before week 13 and in week 16 of 2026) say its later weeks are about .46 of next week's number,
+  .42 of its recent projections and .12 of recent scoring, and that mix was scored. On the real copy from before week 13 the
+  correction points the right way but proves nothing (−0.15 ± 0.51, slope 0.65), so 0.8 of it is applied.
+- **Freshness:** the experts' list is scraped on Fridays. Before that the coming week uses the team total alone.
+
+Tried and left out:
+
+- **Kickers and defenses:** betting line, roof, wind, recent form and expert ranks. No gain held on both sets of seasons.
+- **Recent scoring, the defense's record, snaps, target share, rest days, wind, age (coming week), and how far a team's
+  passing and receiving yards disagree:** each is worth under 0.1 once the ones above are in, and half of them hurt one of
+  the two sets.
 
 ## Bugs found
 

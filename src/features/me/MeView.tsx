@@ -141,7 +141,7 @@ const MeView = ({
   // Playoff mode: one game, win or go home. The lineup likeliest to win it, leaning on ceiling or floor.
   const one = useOneGame()
 
-  // ---- This week's lineup against Sleeper's projections ----
+  // ---- This week's lineup against the projections ----
   const lineupCheck = useMemo(() => {
     if (!me || !data.projections) return null
     const proj = data.projections

@@ -66,8 +66,8 @@ type GameState = 'pre' | 'live' | 'final'
 export type PlayerRead = {
   id: string
   player: TrimmedPlayer
-  /** Sleeper's projection for the week, and the model's expectation. */
-  proj: number
+  /** Sleeper's own projection for the week, and the model's expectation. */
+  sleeper: number
   exp: number
   outlook: Outlook
   facts: Facts
@@ -260,7 +260,7 @@ const playerRead = (env: Env, id: string): PlayerRead | null => {
   return {
     id,
     player: p,
-    proj: env.proj[id] ?? 0,
+    sleeper: data.sleeperByWeek[week]?.[id] ?? 0,
     exp: outlook.mean,
     outlook,
     facts,
