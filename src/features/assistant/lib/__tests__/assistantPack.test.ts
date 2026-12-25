@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { firstPayload, trimHistory } from '../loop'
-import { leagueBrief, PACK_LIMIT, packText, planPreRuns, playersIn, readQuestion } from '../pack'
+import { leagueBrief, PACK_LIMIT, packText, planPreRuns, readQuestion } from '../pack'
 import { suggestions } from '../suggest'
 import { findPlayers, findTeams, namesShared } from '../find'
 import { quickAnswer, withoutTeams } from '../quick'
@@ -27,22 +27,22 @@ describe('the fixture', () => {
 
 describe('reading the question', () => {
   it('finds the players it names: full names, surnames written as names, and "my RB2"', () => {
-    expect(names(playersIn(lg, 'Hubbard or Skattebo at flex this week?'))).toEqual(['Chuba Hubbard', 'Cam Skattebo'])
-    expect(names(playersIn(lg, "What would it take to get Ja'Marr Chase?"))).toEqual(["Ja'Marr Chase"])
-    expect(names(playersIn(lg, 'Should I bench my RB2 against the Ravens?'))).toEqual(['Chuba Hubbard'])
+    expect(names(findPlayers(lg, 'Hubbard or Skattebo at flex this week?'))).toEqual(['Chuba Hubbard', 'Cam Skattebo'])
+    expect(names(findPlayers(lg, "What would it take to get Ja'Marr Chase?"))).toEqual(["Ja'Marr Chase"])
+    expect(names(findPlayers(lg, 'Should I bench my RB2 against the Ravens?'))).toEqual(['Chuba Hubbard'])
     // Everyday words are not players.
-    expect(playersIn(lg, 'should i chase a trade or love my team')).toEqual([])
+    expect(findPlayers(lg, 'should i chase a trade or love my team')).toEqual([])
     const both = { ...lg, memo: new Map() } as AsgmLeague
     const rostered = Object.fromEntries(Object.values(lg.data.players).filter((p) => /^(Terry McLaurin|Jalen Hurts)$/.test(p.name)).map((p) => [p.id, lg.myRosterId!]))
     expect(Object.keys(rostered)).toHaveLength(2)
     both.analysis = { ...lg.analysis, rosteredBy: { ...lg.analysis.rosteredBy, ...rostered } }
-    expect(playersIn(both, 'who should I start, my matchup is scary')).toEqual([])
-    expect(playersIn(both, 'what hurts my playoff odds most')).toEqual([])
-    expect(names(playersIn(both, 'should I start Hurts'))).toEqual(['Jalen Hurts'])
+    expect(findPlayers(both, 'who should I start, my matchup is scary')).toEqual([])
+    expect(findPlayers(both, 'what hurts my playoff odds most')).toEqual([])
+    expect(names(findPlayers(both, 'should I start Hurts'))).toEqual(['Jalen Hurts'])
   })
 
   it('finds players however they are typed: first names, nicknames, initials, initial + surname, typos, lower case', () => {
-    const one = (q: string) => names(playersIn(lg, q))
+    const one = (q: string) => names(findPlayers(lg, q))
     expect(one('what team has Puka')).toEqual(['Puka Nacua'])
     expect(one('who has puka')).toEqual(['Puka Nacua'])
     expect(one("Puka's owner?")).toEqual(['Puka Nacua'])

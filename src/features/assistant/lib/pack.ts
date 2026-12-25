@@ -59,9 +59,6 @@ const POS_OF: [RegExp, string][] = [
   [/^(def|dst|d\/st|defen)/i, 'DEF'],
   [/^flex/i, 'FLEX'],
 ]
-/** Players a question names, in the order it names them: full names, surnames, first names, nicknames, initials,
- * typos, and "my RB2" / "<team>'s WR1" labels (src/features/assistant/lib/find.ts). */
-export const playersIn = (lg: AsgmLeague, text: string): string[] => findPlayers(lg, text)
 
 /**
  * A question about whether a trade gets accepted, said with odds or chance words: "what are the odds they accept",

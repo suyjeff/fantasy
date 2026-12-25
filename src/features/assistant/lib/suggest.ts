@@ -3,8 +3,6 @@ import { nameOf, teamName, type AsgmLeague } from './league'
 import { currentWeek, depthLabels, gameOf, opponentIn, playoffsOf, roundOf } from './resolve'
 import type { AsgmContext } from './types'
 
-const first = (name: string) => name
-
 export const suggestions = (context: AsgmContext | undefined, lg: AsgmLeague): string[] => {
   try {
     return build(context, lg).filter(Boolean).slice(0, 4)
@@ -41,7 +39,7 @@ const build = (context: AsgmContext | undefined, lg: AsgmLeague): string[] => {
 
   if (f?.kind === 'player') {
     const owner = analysis.rosteredBy[f.id]
-    const n = first(nameOf(lg, f.id))
+    const n = nameOf(lg, f.id)
     if (owner === me) return [`Should I start ${n} this week?`, `Is ${n} a sell-high?`, `How does ${n}'s ${po} schedule look?`, `What could ${n} get me in a trade?`]
     if (owner == null) return [`How much FAAB should I bid on ${n}${faab != null ? ` with $${faab} left` : ''}?`, `Would ${n} start for me?`, `Who should I drop for ${n}?`]
     return [`What would it take to get ${n}?`, `Is ${n} worth trading for?`, `How does ${n}'s ${po} schedule look?`]

@@ -2,18 +2,15 @@
 // the browser on the league already loaded; the house worker only relays model calls (workers/grades/src/assistant.ts).
 import { sharedUrl } from '@/data/sharedGrades'
 import { clientId, keys } from './keys'
-import { buildAsgmLeague, type AsgmLeague, type AsgmLeagueInput } from './league'
+import { buildAsgmLeague, type AsgmLeague } from './league'
 import { runModelTurn } from './loop'
 import { runMock } from './mock'
 import { listModels, testKey } from './providers'
 import { suggestions } from './suggest'
 import type { AsgmContext, AsgmEvent, AsgmHouseStatus, AsgmMessage, AsgmProvider, StoredKey } from './types'
 
-export type { AsgmLeague, AsgmLeagueInput }
 export type * from './types'
 export { buildAsgmLeague, keys, listModels, testKey, suggestions }
-export { KEY_PROVIDERS } from './keys'
-export { PROVIDER_LABEL, PROVIDERS } from './providers'
 
 /** True when the page was opened with `?asgm=mock`: every turn runs on the mock provider. */
 export const mockForced = () => {

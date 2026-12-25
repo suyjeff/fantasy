@@ -84,9 +84,6 @@ export type NflMatchup = { opp: string; home: boolean | null; pos: string; rank:
 /** Top quarter of points allowed is favorable, bottom quarter unfavorable: the one rule every tool and check uses. */
 export const dirOfRank = (rank: number, n: number): MatchDir => (rank <= n / 4 ? 'favorable' : rank > (n * 3) / 4 ? 'unfavorable' : 'neutral')
 
-/** "the most", "the 3rd-most", "the 8th-fewest", "the fewest": a rank that says which way is good. */
-export const rankWords = mostWords
-
 /** +28% / −12%: points allowed against the average defense. */
 export const pctText = (pct: number) => `${signed(pct, 0)}%`
 
@@ -103,7 +100,7 @@ export const nflMatchup = (lg: AsgmLeague, id: string, week: number): NflMatchup
 }
 
 /** "TEN allows the most WR pts (+28% vs avg)". */
-export const allowsText = (m: Pick<NflMatchup, 'opp' | 'pos' | 'rank' | 'n' | 'pct'>) => `${m.opp} allows ${rankWords(m.rank, m.n)} ${m.pos} pts (${pctText(m.pct)} vs avg)`
+export const allowsText = (m: Pick<NflMatchup, 'opp' | 'pos' | 'rank' | 'n' | 'pct'>) => `${m.opp} allows ${mostWords(m.rank, m.n)} ${m.pos} pts (${pctText(m.pct)} vs avg)`
 
 /** "vs SF", "@ TEN", "BYE" or nothing: the game alone. */
 export const gameText = (lg: AsgmLeague, id: string, week: number) => {
@@ -122,7 +119,7 @@ export const matchupText = (lg: AsgmLeague, id: string, week: number) => {
   const game = gameText(lg, id, week)
   const m = nflMatchup(lg, id, week)
   if (!m) return game
-  return `${game}, ${m.dir} matchup (${m.opp} allows ${rankWords(m.rank, m.n)} ${m.pos} pts, ${pctText(m.pct)} vs avg)`
+  return `${game}, ${m.dir} matchup (${m.opp} allows ${mostWords(m.rank, m.n)} ${m.pos} pts, ${pctText(m.pct)} vs avg)`
 }
 
 /** Injury designation and the model's chance he plays this week, when either says anything. */

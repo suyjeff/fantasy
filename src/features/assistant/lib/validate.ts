@@ -4,10 +4,11 @@
 //   (b) a matchup or defense word about a player that points the wrong way ("tough" for a defense that allows the most
 //       points to his position, "soft" for one that allows the fewest), against the app's matchup for that player.
 // Each finding carries a terse note for one repair round and a correction line the app can append itself.
+import { mostWords } from '@/engine/waivers'
 import { lastName, normName } from '@/shared/lib/names'
 import type { CallFact, Facts, SpanFact } from './judge'
 import { nameOf, type AsgmLeague } from './league'
-import { allowsText, nflMatchup, pctText, rankWords, type MatchDir, type NflMatchup } from './resolve'
+import { allowsText, nflMatchup, pctText, type MatchDir, type NflMatchup } from './resolve'
 import { unlabel } from './scaffold'
 
 export type Issue =
@@ -182,7 +183,7 @@ const matchupIssue = (lg: AsgmLeague, id: string, claim: Claim, m: NflMatchup): 
     id,
     said: claim,
     note: `You called ${name}'s matchup ${claim}. Wrong: ${allowsText(m)}, a ${m.dir} matchup for ${name} (${goodFor(m.dir)}).`,
-    fix: `Correction: ${m.opp} allows ${rankWords(m.rank, m.n)} ${m.pos} points (${pctText(m.pct)} vs average); that's ${m.dir === 'unfavorable' ? 'an' : 'a'} ${m.dir} matchup for ${name}.`,
+    fix: `Correction: ${m.opp} allows ${mostWords(m.rank, m.n)} ${m.pos} points (${pctText(m.pct)} vs average); that's ${m.dir === 'unfavorable' ? 'an' : 'a'} ${m.dir} matchup for ${name}.`,
   }
 }
 

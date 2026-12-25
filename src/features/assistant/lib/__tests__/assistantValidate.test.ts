@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { addFacts, emptyFacts, type Facts } from '../judge'
-import { allowsText, matchupText, nflMatchup, rankWords } from '../resolve'
+import { allowsText, matchupText, nflMatchup } from '../resolve'
 import { runTool } from '../tools'
 import { checkAnswer, claimsIn, corrections, repairNote, stance, type Issue } from '../validate'
 import { fixtureLeague } from '@/__tests__/assistantFixture'
+import { mostWords } from '@/engine/waivers'
 
 // The check on an answer, against the fixture league (week 11 of 2026, asking as Waiver Wolves). Jameson Williams
 // (10.3, vs TB: neutral) against Josh Downs (7.1, vs ARI: favorable, ARI allows the 5th-most WR pts) is this league's
@@ -26,12 +27,12 @@ const kinds = (xs: Issue[]) => xs.map((x) => x.kind)
 
 describe('matchup wording', () => {
   it('says which way a rank is good, and leads with the effect on the player', () => {
-    expect(rankWords(1, 32)).toBe('the most')
-    expect(rankWords(3, 32)).toBe('the 3rd-most')
-    expect(rankWords(16, 32)).toBe('the 16th-most')
-    expect(rankWords(17, 32)).toBe('the 16th-fewest')
-    expect(rankWords(25, 32)).toBe('the 8th-fewest')
-    expect(rankWords(32, 32)).toBe('the fewest')
+    expect(mostWords(1, 32)).toBe('the most')
+    expect(mostWords(3, 32)).toBe('the 3rd-most')
+    expect(mostWords(16, 32)).toBe('the 16th-most')
+    expect(mostWords(17, 32)).toBe('the 16th-fewest')
+    expect(mostWords(25, 32)).toBe('the 8th-fewest')
+    expect(mostWords(32, 32)).toBe('the fewest')
     expect(matchupText(lg, id('Josh Downs'), 11)).toBe('vs ARI, favorable matchup (ARI allows the 5th-most WR pts, +12% vs avg)')
     expect(matchupText(lg, id('Chuba Hubbard'), 11)).toBe('vs BAL, unfavorable matchup (BAL allows the 8th-fewest RB pts, −8% vs avg)')
     expect(matchupText(lg, id('Blake Corum'), 11)).toBe('BYE')
