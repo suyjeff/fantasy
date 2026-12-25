@@ -79,7 +79,7 @@ const httpError = async (p: AsgmProvider, res: Response): Promise<AsgmError> => 
     const t = await res.text()
     try {
       const j = JSON.parse(t)
-      detail = String(j?.error?.message ?? (typeof j?.error === 'string' ? j.error : '') ?? j?.message ?? '').slice(0, 200)
+      detail = String(j?.error?.message ?? (typeof j?.error === 'string' ? j.error : null) ?? j?.message ?? '').slice(0, 200)
     } catch {
       detail = t.slice(0, 200)
     }

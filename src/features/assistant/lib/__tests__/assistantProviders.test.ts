@@ -192,6 +192,7 @@ describe('errors say what to do next', () => {
     expect(await code(json({ error: { message: 'Rate limit reached' } }, 429))).toMatchObject({ code: 'rate', message: 'Too many questions in a minute for your OpenAI key. Wait a moment and try again.' })
     expect((await code(json({ error: { message: 'You exceeded your current quota', code: 'insufficient_quota' } }, 429)))!.code).toBe('key')
     expect((await code(json({}, 500)))!.code).toBe('provider')
+    expect((await code(json({ message: 'bad thing' }, 400)))!.message).toBe('OpenAI refused the request: bad thing. Try another model, or ask again.')
     expect((await code(new TypeError('Failed to fetch')))!.code).toBe('offline')
     const ac = new AbortController()
     ac.abort()
