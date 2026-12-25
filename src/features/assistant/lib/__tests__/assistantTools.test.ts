@@ -178,6 +178,31 @@ describe('assistant tools: answers', () => {
     expect(r.actions![0]).toMatchObject({ kind: 'openTrade' })
   })
 
+  it('after the deadline, no trade tool says to make a deal; week 99 is no deadline', async () => {
+    const at = (settings: Record<string, number>) => {
+      const data = { ...lg.data, league: { ...lg.data.league, settings: { ...lg.data.league.settings, ...settings } } }
+      return { ...lg, data, memo: new Map() }
+    }
+    const good = { give: ['Kyle Monangai'], get: ['Puka Nacua'] }
+    const price = async (l: typeof lg) => [await runTool('find_trades', {}, l), await runTool('evaluate_trade', good, l), await runTool('trade_values', {}, l)]
+    for (const [settings, why] of [
+      [{ trade_deadline: 9 }, 'the trade deadline (week 9) has passed'],
+      [{ disable_trades: 1 }, 'this league has trades turned off'],
+    ] as const) {
+      const l = at(settings)
+      for (const r of await price(l)) {
+        expect(r.text).toMatch(/^Call.*: no deal, /m)
+        expect(r.text).toContain(why)
+        expect(r.text).not.toMatch(/send offer|do it|worth offering/)
+      }
+      expect((await runTool('evaluate_trade', good, l)).facts?.calls[0]).toMatchObject({ kind: 'trade', verdict: 'decline' })
+      expect(leagueBrief(l)).toContain(`no trades: ${why}`)
+    }
+    const none = at({ trade_deadline: 99 })
+    expect(leagueBrief(none)).not.toMatch(/deadline/)
+    for (const r of await price(none)) expect(r.text).not.toContain('no deal')
+  })
+
   it('find_trades: offers for a named target, the ones they would take first', async () => {
     const r = await run('find_trades', { target: "Ja'Marr Chase" })
     expect(r.ok).toBe(true)

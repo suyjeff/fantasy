@@ -7,7 +7,7 @@ import { suggestBid } from '@/engine/faab'
 import { leverageOf, leverageRun, lockKey, phi, type SimTeam } from '@/engine/forecast'
 import { optimalLineup, type LineupPlayer } from '@/engine/lineup'
 import { oneGame, playerCV, shownCalls, sideOf, winGain, type OneGame } from '@/engine/oneGame'
-import { myPlayoffs } from '@/engine/playoffMode'
+import { myPlayoffs, tradeWindow } from '@/engine/playoffMode'
 import { formText } from '@/engine/momentum'
 import { dropCandidates } from '@/engine/moves'
 import { loadNews } from '@/data/news'
@@ -192,6 +192,14 @@ const playerWeekLine = (lg: AsgmLeague, id: string, week: number, opts: { label?
 
 // ---------------------------------------------------------------------------------------------------------------
 // Trade plumbing (the same inputs the Trades page gives the engines, for any team)
+
+/** Why the league's trades are closed, in words; null while they are open. */
+export const tradesClosed = (lg: AsgmLeague): string | null => {
+  const { closed, deadline } = tradeWindow(lg.data)
+  if (!closed) return null
+  if (Number(lg.data.league.settings?.disable_trades ?? 0) === 1) return 'this league has trades turned off'
+  return deadline != null && currentWeek(lg) > deadline ? `the trade deadline (week ${deadline}) has passed` : 'the season is over'
+}
 
 const tradeInput = (lg: AsgmLeague, rid: number) => {
   const { data, analysis } = lg
@@ -844,8 +852,10 @@ const priceDeal = async (lg: AsgmLeague, me: number, partner: number, give: stri
   } else out.push('Playoff odds: no season simulation available (no projections ahead).')
   // The call for the asking side, from the same numbers: lineup points first, then the odds, then whether they bite.
   const odds = lev ? ` and ${signed(lev.me.playoffs * 100, 0)} pts of playoff odds` : ''
-  const call =
-    mine.lineup < -0.3
+  const closed = tradesClosed(lg)
+  const call = closed
+    ? `no deal, ${closed}. For reference: ${signed(mine.lineup)} pts/wk${odds}${acc ? `, ${oddsSaid(acc.index)}` : ''}.`
+    : mine.lineup < -0.3
       ? `don't make this trade. It costs ${teamName(lg, me)} ${signed(mine.lineup)} pts/wk${odds}${acc && acc.index >= ODDS_MIN.likely ? `; ${teamName(lg, partner)} would take it (${oddsInline(acc.index)}), which is the problem` : ''}.`
       : mine.lineup > 0.3
         ? acc && acc.index < ODDS_MIN.possible
@@ -854,8 +864,6 @@ const priceDeal = async (lg: AsgmLeague, me: number, partner: number, give: stri
         : `a wash on lineup points (${signed(mine.lineup)} pts/wk${odds}): decide on value and need.`
   // First, so it is read first: the verdict for the side asking, whatever the question's wording ("would they take").
   out.unshift(`Call for ${teamName(lg, me)}${me === lg.myRosterId ? ' (you)' : ''}: ${call}`)
-  const deadline = Number(data.league.settings?.trade_deadline ?? 0)
-  const closed = !!deadline && currentWeek(lg) > deadline
   // The reasons behind it, tagged for the side asking.
   const rs: Reason[] = [{ sign: mine.lineup > 0.3 ? '+' : mine.lineup < -0.3 ? '−' : '·', text: `lineup ${signed(mine.lineup)} pts/wk over weeks ${weeksText(read.weeks)} (better in ${mine.weeksBetter} of ${read.weeks.length})` }]
   if (lev) {
@@ -869,9 +877,8 @@ const priceDeal = async (lg: AsgmLeague, me: number, partner: number, give: stri
     if (inj && /^(IR|Out|PUP|Sus|Doubtful|Questionable)/i.test(inj)) rs.push({ sign: '−', text: `${lname(lg, id)} is ${inj}${lg.data.players[id]?.injuryBody ? ` (${lg.data.players[id].injuryBody})` : ''}` })
   }
   if (mine.cuts.length) rs.push({ sign: '−', text: `must cut ${mine.cuts.map((c) => lname(lg, c)).join(', ')}` })
-  if (closed) rs.push({ sign: '−', text: `the trade deadline (week ${deadline}) has passed` })
+  if (closed) rs.push({ sign: '−', text: closed })
   out.splice(1, 0, `Reasons for ${teamName(lg, me)} (+ helps, − hurts, · neither): ${tagged(rs)}.`)
-  if (closed) out.push(`Warning: the league's trade deadline (week ${deadline}) has passed.`)
   if (!read.valid) out.push(`Problems: ${read.sides.flatMap((s) => s.problems).join('; ')}.`)
   const verdict = `${signed(mine.lineup)} pts/wk for you`
   const cards: AsgmCard[] = [{ kind: 'trade', title: 'Trade', deal, verdict, ...(acc ? { odds: acc.index } : {}) }]
@@ -886,7 +893,7 @@ const priceDeal = async (lg: AsgmLeague, me: number, partner: number, give: stri
       ]),
     })
   }
-  const verdict_: 'decline' | 'offer' | 'wash' = mine.lineup < -0.3 ? 'decline' : mine.lineup > 0.3 ? 'offer' : 'wash'
+  const verdict_: 'decline' | 'offer' | 'wash' = closed || mine.lineup < -0.3 ? 'decline' : mine.lineup > 0.3 ? 'offer' : 'wash'
   const facts: Facts = { calls: [{ kind: 'trade', verdict: verdict_, text: call }], seen: [], spans: [] }
   return { text: out.join('\n'), cards, actions: [{ kind: 'openTrade', deal, label: 'Open in trade builder' }], detail: acc ? `${oddsLabel(acc.index).label.toLowerCase()} to accept` : undefined, facts }
 }
@@ -904,7 +911,7 @@ const findTradesTool: ToolDef = {
   run: (a, lg) => {
     noHorizon(lg)
     const me = MY(lg)
-    const deadline = Number(lg.data.league.settings?.trade_deadline ?? 0)
+    const closed = tradesClosed(lg)
     const pos = a.position ? String(a.position).toUpperCase() : null
     const target = a.target ? must(resolvePlayer(lg, a.target)) : null
     const sell = a.sell ? must(resolvePlayer(lg, a.sell, { rosterId: me })) : null
@@ -953,16 +960,15 @@ const findTradesTool: ToolDef = {
     else scored.sort((x, y) => (y.acc.index / 100) * Math.max(0.1, y.idea.myGain + 0.5) - (x.acc.index / 100) * Math.max(0.1, x.idea.myGain + 0.5))
     const top = scored.filter((s) => s.acc.tier === 'fair' || s.acc.tier === 'overpay').slice(0, 4)
     const out: string[] = []
-    if (deadline && currentWeek(lg) > deadline) out.push(`Warning: the trade deadline (week ${deadline}) has passed; these are for reference.`)
     if (!top.length) {
-      const none = `no trade found${target ? ` for ${lname(lg, target)}` : ''}${sell ? ` moving ${lname(lg, sell)}` : ''}${pos ? ` at ${pos}` : ''} that helps your lineup and reads as fair to the other side.`
+      const none = `${closed ? `no deal, ${closed}. For reference: ` : ''}no trade found${target ? ` for ${lname(lg, target)}` : ''}${sell ? ` moving ${lname(lg, sell)}` : ''}${pos ? ` at ${pos}` : ''} that helps your lineup and reads as fair to the other side.`
       out.unshift(`${callFor(lg, me)}: ${none}`)
       return { text: out.join('\n'), facts: { calls: [{ kind: 'other', text: none }], seen: [], spans: [] } }
     }
     // The call: the first offer, with its reasons tagged for you.
     const first = top[0]
     const firstDeal = `give ${first.idea.give.map((id) => lname(lg, id)).join(' + ')}, get ${first.idea.get.map((id) => lname(lg, id)).join(' + ')}`
-    const topCall = `send offer 1 to ${teamName(lg, first.idea.partnerId)}: ${firstDeal} (${signed(first.idea.myGain)} pts/wk for you, ${oddsSaid(first.acc.index)}${first.acc.faab ? `; add $${first.acc.faab} FAAB to even it` : ''}).`
+    const topCall = `${closed ? `no deal, ${closed}. For reference, the best was offer 1 with` : 'send offer 1 to'} ${teamName(lg, first.idea.partnerId)}: ${firstDeal} (${signed(first.idea.myGain)} pts/wk for you, ${oddsSaid(first.acc.index)}${first.acc.faab ? `; add $${first.acc.faab} FAAB to even it` : ''}).`
     out.unshift(`${callFor(lg, me)}: ${topCall}`)
     const topReasons: Reason[] = [
       { sign: first.idea.myGain > 0.3 ? '+' : first.idea.myGain < -0.3 ? '−' : '·', text: `your lineup ${signed(first.idea.myGain)} pts/wk (better ${first.idea.weeksBetter} of ${first.idea.weeks} weeks)` },
@@ -980,7 +986,7 @@ const findTradesTool: ToolDef = {
     const deals = top.slice(0, 2).map(({ idea }) => dealOf(me, idea.partnerId, idea.give, idea.get))
     return {
       text: out.join('\n'),
-      cards: deals.map((deal, i) => ({ kind: 'trade' as const, title: i === 0 ? 'Best offer' : 'Also worth sending', deal, verdict: `${signed(top[i].idea.myGain)} pts/wk for you`, odds: top[i].acc.index })),
+      cards: deals.map((deal, i) => ({ kind: 'trade' as const, title: closed ? 'For reference' : i === 0 ? 'Best offer' : 'Also worth sending', deal, verdict: `${signed(top[i].idea.myGain)} pts/wk for you`, odds: top[i].acc.index })),
       actions: [{ kind: 'openTrade', deal: deals[0], label: 'Open in trade builder' }],
       detail: `${top.length} offer${top.length === 1 ? '' : 's'}`,
       facts: { calls: [{ kind: 'other', text: topCall }], seen: [], spans: [] },
@@ -1400,8 +1406,10 @@ const tradeValuesTool: ToolDef = {
     buys.forEach((r) => out.push(line(r)))
     const sell = sells.find((r) => !out_(r.id))
     const buy = buys.find((r) => !out_(r.id))
-    if (rid != null && rid === lg.myRosterId) out.push(`Call: ${sell ? `sell ${lname(lg, sell.id)} (room pays ${signed(sell.gap)} over his outlook${sell.f?.kind === 'sell-high' ? ', off a spike week' : ''})` : 'nobody healthy is priced above his outlook'}${buy ? `; hold ${lname(lg, buy.id)}, the room underrates him` : ''}.`)
-    else if (buy) out.push(`Call: target ${lname(lg, buy.id)} on ${teamName(lg, lg.analysis.rosteredBy[buy.id])} (model sees ${signed(-buy.gap)} pts/wk more than the room pays).`)
+    const closed = tradesClosed(lg)
+    const lead = `Call: ${closed ? `no deal, ${closed}. For reference: ` : ''}`
+    if (rid != null && rid === lg.myRosterId) out.push(`${lead}${sell ? `sell ${lname(lg, sell.id)} (room pays ${signed(sell.gap)} over his outlook${sell.f?.kind === 'sell-high' ? ', off a spike week' : ''})` : 'nobody healthy is priced above his outlook'}${buy ? `; hold ${lname(lg, buy.id)}, the room underrates him` : ''}.`)
+    else if (buy) out.push(`${lead}target ${lname(lg, buy.id)} on ${teamName(lg, lg.analysis.rosteredBy[buy.id])} (model sees ${signed(-buy.gap)} pts/wk more than the room pays).`)
     return {
       text: out.join('\n'),
       cards: [{ kind: 'players', title: 'Sell-high and buy-low', rows: [...sells.map((r) => ({ id: r.id, value: signed(r.gap), note: 'sell high', tone: 'good' as const })), ...buys.map((r) => ({ id: r.id, value: signed(r.gap), note: 'buy low', tone: 'neutral' as const }))].slice(0, 6) }],

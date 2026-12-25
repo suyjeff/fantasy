@@ -5,9 +5,9 @@ import type { Deal } from '@/engine/deal'
 import { nameOf, teamName, type AsgmLeague } from './league'
 import { FIRST_PERSON, subjectOf } from './cards'
 import { findTeams, findPlayers } from './find'
-import { playoffView } from '@/engine/playoffMode'
+import { playoffView, tradeWindow } from '@/engine/playoffMode'
 import { currentWeek, depthLabels, memo, expOf, gameOf, nflMatchup, opponentIn, pct, playoffsOf, projOf, r1, roundOf } from './resolve'
-import { priceDeal, runTool, toolLabel, type Args, type ToolOut } from './tools'
+import { priceDeal, runTool, toolLabel, tradesClosed, type Args, type ToolOut } from './tools'
 import type { AsgmContext } from './types'
 
 export type Intent =
@@ -282,13 +282,13 @@ export const leagueBrief = (lg: AsgmLeague, context?: AsgmContext) => {
   const s = L.settings ?? {}
   const week = currentWeek(lg)
   const out: string[] = []
-  const deadline = Number(s.trade_deadline ?? 0)
-  const closed = deadline && week > deadline
+  const { deadline } = tradeWindow(data)
+  const closed = tradesClosed(lg)
   out.push(
     `League: ${L.name} · ${analysis.teams.length} teams · ${scoringName(L.scoring_settings ?? {})} · lineup: ${slotsText(lg)} · ${s.waiver_type === 2 ? `FAAB $${s.waiver_budget ?? '?'}${data.tradeFaab ? ' (tradeable)' : ''}` : 'waiver priority, no FAAB'} · ${data.provider === 'espn' ? 'ESPN' : 'Sleeper'}.`,
   )
   out.push(
-    `Calendar: NFL week ${week}${data.state.season_type !== 'regular' ? ` (${data.state.season_type})` : ''}; ${data.futureWeeks.length} regular-season weeks left; playoffs weeks ${data.playoffWeeks.join(', ') || '?'} (${s.playoff_teams ?? '?'} teams)${deadline ? `; trade deadline week ${deadline}${closed ? ' (passed: no trades)' : deadline === week ? ' (this week: last chance to trade)' : ''}` : ''}${(s.league_average_match ?? 0) ? '; plays the league median each week' : ''}.`,
+    `Calendar: NFL week ${week}${data.state.season_type !== 'regular' ? ` (${data.state.season_type})` : ''}; ${data.futureWeeks.length} regular-season weeks left; playoffs weeks ${data.playoffWeeks.join(', ') || '?'} (${s.playoff_teams ?? '?'} teams)${closed ? `; no trades: ${closed}` : deadline ? `; trade deadline week ${deadline}${deadline === week ? ' (this week: last chance to trade)' : ''}` : ''}${(s.league_average_match ?? 0) ? '; plays the league median each week' : ''}.`,
   )
   if (data.horizonSource !== 'projections') out.push('Note: no projections for the weeks ahead are loaded; values come from results so far.')
   const rid = lg.myRosterId
