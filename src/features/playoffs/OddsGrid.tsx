@@ -35,7 +35,7 @@ export const OddsGrid = () => {
                 <tr key={id}>
                   <td className="ff-stick sticky inset-s-0 z-1 h-8 border-b border-ff-line/60 bg-ff-panel px-3">
                     <span className="ff-stick-name">
-                      <span className="flex max-w-[180px]">
+                      <span className="flex max-w-45">
                         <TeamName id={id} avatar={false} />
                       </span>
                     </span>
