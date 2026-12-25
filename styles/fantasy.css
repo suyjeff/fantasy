@@ -2987,7 +2987,7 @@ html[data-asgm-dock] {
 .ff tr.ff-po-out > td *:not(.text-ff-accent, .ff-po-nav) {
   color: rgb(var(--ff-muted));
 }
-.ff tr.ff-po-out > td :is(img, .ff-av) {
+.ff tr.ff-po-out > td .ff-av {
   opacity: 0.5;
 }
 /* The sidebar's Playoffs entry in playoff mode: the bracket mark in gold. */
