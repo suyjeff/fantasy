@@ -1,4 +1,3 @@
-import React from 'react'
 import { lastName } from '@/shared/lib/names'
 import { pronouns } from '@/shared/lib/pronoun'
 import { BASE_AVAILABILITY, spanText, type ContextNote, type PlayerContext } from '@/engine/context'

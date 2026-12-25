@@ -1,6 +1,5 @@
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { sharingOn } from '@/data/sharedGrades'
-import { MONKE } from './brand'
 import { DIAGRAMS } from './TourDiagrams'
 import { TOUR, type TourStep } from './tourSteps'
 import { cx, shortcutLabel } from '@/shared/ds'

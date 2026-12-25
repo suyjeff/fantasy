@@ -1,12 +1,10 @@
 import React, { useState } from 'react'
-import { cx, fmt, fmtSigned, linePath, ScoredVs, useWidth } from '@/shared/ds'
+import { cx, fmt, fmtSigned, ScoredVs, useWidth } from '@/shared/ds'
 
 // Small SVG charts for the fantasy app. One axis each, hairline grid, thin
 // marks with rounded-xs data ends, a 2px surface gap between touching marks, and
 // a hover readout on every mark. Text stays in ink; color rides the marks.
 
-/** Categorical slots in fixed order (validated palette, stepped per mode in fantasy.css). */
-export const SERIES = ['s1', 's2', 's3', 's4', 's5'] as const
 const fill = (slot: string) => `rgb(var(--ff-${slot}))`
 
 const Tip = ({ x, y, children, width }: { x: number; y: number; children: React.ReactNode; width: number }) => (

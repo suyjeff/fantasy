@@ -568,5 +568,3 @@ export const OddsTable = ({ rows, cols, seeds, onTeam, onColumnEnter }: { rows: 
 
 /** A cell's tint: faint at a few percent, the accent's wash at a certainty; light enough that the number stays ink. */
 const heat = (p: number) => (p > 0.004 ? `rgb(var(--ff-accent) / ${Math.min(0.32, 0.04 + p * 0.28).toFixed(3)})` : undefined)
-
-export const fmtPts = (x: number | null | undefined) => fmt(x)

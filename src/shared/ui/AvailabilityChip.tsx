@@ -1,4 +1,3 @@
-import React from 'react'
 import type { Availability } from '@/engine/availability'
 import { YOU, YOUR_TEAM, availabilityText, injuryLabel, injuryShort } from '@/shared/lib/labels'
 import TeamName from './TeamName'

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, type ReactNode } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
 import { STICK_MIN, columnEnters, stickCut, stickMax } from '@/shared/lib/stickyScroll'
 import { FadeStrip, cx } from '@/shared/ds'
 

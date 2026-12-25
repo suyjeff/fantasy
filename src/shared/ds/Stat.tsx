@@ -4,18 +4,6 @@ import { cx } from './cx'
 import { fmtSigned, ordinal } from './format'
 import { TONE_CHIP, TONE_TEXT, type Tone } from './tone'
 
-/** A signed change as a small tinted chip: green up, red down, grey at zero. */
-export const DeltaChip = ({ value, digits = 1, suffix, title }: { value: number; digits?: number; suffix?: ReactNode; title?: string }) => {
-  const zero = Math.abs(value) < 0.5 * 10 ** -digits
-  const tone: Tone = zero ? 'neutral' : value > 0 ? 'pos' : 'neg'
-  return (
-    <span title={title} className={cx('num inline-flex items-center border px-1 py-px text-11 leading-none', TONE_CHIP[tone])}>
-      {fmtSigned(value, digits)}
-      {suffix}
-    </span>
-  )
-}
-
 /** A place in the league as a stat tile's badge: "4th of 12", green in the top third, red in the bottom third. */
 export const rankFlag = (rank: number, of: number): StatFlag => ({
   text: `${ordinal(rank)} of ${of}`,

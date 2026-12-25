@@ -1,6 +1,6 @@
 // Your playoff odds as the way into your paths sheet; on any team but yours, the plain number.
 
-import React, { useEffect, type ReactNode } from 'react'
+import { useEffect, type ReactNode } from 'react'
 import { bankFor } from '@/engine/playoffOdds'
 import { useFantasyMaybe } from '@/shared/store/fantasy'
 import { cx, simOdds } from '@/shared/ds'

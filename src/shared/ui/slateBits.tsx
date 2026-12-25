@@ -1,4 +1,3 @@
-import React from 'react'
 import type { SlatePlayer } from '@/engine/slate'
 import TeamName from './TeamName'
 import { cx } from '@/shared/ds'

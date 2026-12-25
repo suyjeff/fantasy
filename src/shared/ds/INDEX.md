@@ -29,9 +29,9 @@ Every primitive the app builds its screens from. Import from the folder, `src/sh
 
 ## Text and data
 
-- Text: Muted, Num, Label, N (a number in prose), Sentences and KV. `src/shared/ds/Text`
+- Text: Num, Label, N (a number in prose) and Sentences. `src/shared/ds/Text`
 - Score: Pts, a fantasy score marked by kind (projected, live, final, banked), and the week score parts. `src/shared/ds/Score`
-- Stat: Stat tiles and StatGrid, Figure, Vs, DeltaChip and StatBadge. `src/shared/ds/Stat`
+- Stat: Stat tiles and StatGrid, Figure, Vs and StatBadge. `src/shared/ds/Stat`
 - Odds: a chance as its band's word (OddsWord) and a short bar (OddsMeter). `src/shared/ds/Odds`
 - Chip: Chip (a short tagged fact), Badge and PosTag. `src/shared/ds/Chip`
 - Meter: Meter, WinBar and CenterMeter. `src/shared/ds/Meter`

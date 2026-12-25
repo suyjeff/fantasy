@@ -1,4 +1,3 @@
-import React from 'react'
 import { BulbIcon, cx } from '@/shared/ds'
 
 /**

@@ -3,7 +3,6 @@
  * @vitest-environment-options { "url": "https://ff.example.test/?x=1#teams/3" }
  */
 import { cleanup, render } from '@testing-library/react'
-import React from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ErrorBoundary } from '@/shared/shell/ErrorBoundary'
 import { MAX_PER_SESSION, STACK_MAX, buildReport, report, reportUrl, resetReporting, scrub, setReportScrub, type ErrorReport } from '../report'

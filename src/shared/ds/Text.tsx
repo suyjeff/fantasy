@@ -2,8 +2,6 @@ import type { ReactNode } from 'react'
 import { cx } from './cx'
 import { fmt, fmtSigned } from './format'
 
-export const Muted = ({ children, className }: { children: ReactNode; className?: string }) => <span className={cx('text-ff-muted', className)}>{children}</span>
-
 /** A number set in the mono face, optionally signed and colored by direction. */
 export const Num = ({
   value,
@@ -44,16 +42,4 @@ export const N = ({ children, tone }: { children: ReactNode; tone?: 'pos' | 'neg
  */
 export const Sentences = ({ children, measure, className }: { children: ReactNode; /** Keep the text to a 90ch measure while the rules still run the full width. */ measure?: boolean; className?: string }) => (
   <ul className={cx('divide-y divide-ff-line text-12.5 leading-[1.45] text-ff-text2 [&>li]:px-3 [&>li]:py-2', measure && '[&>li]:pe-[max(0.75rem,calc(100%-90ch))]', className)}>{children}</ul>
-)
-
-/** Small key/value grid for detail panes. */
-export const KV = ({ items, cols = 2 }: { items: [ReactNode, ReactNode][]; cols?: number }) => (
-  <dl className={cx('grid gap-x-4 gap-y-2', cols === 3 ? 'grid-cols-3' : cols === 4 ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-2')}>
-    {items.map(([k, v], i) => (
-      <div key={i} className="min-w-0">
-        <dt className="truncate text-11 text-ff-muted">{k}</dt>
-        <dd className="num truncate text-13 text-ff-text">{v}</dd>
-      </div>
-    ))}
-  </dl>
 )

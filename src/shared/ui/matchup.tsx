@@ -5,7 +5,7 @@ import { useFantasy } from '@/shared/store/fantasy'
 import PlayerName from './PlayerName'
 import TeamName from './TeamName'
 import { dayOf } from './slateBits'
-import { BOX_LINE, Pts, ScoreState, WeekScore, WinBar, cx, fmt, fmtSigned, odds, pct, usePhone, type PtsKind, recordText } from '@/shared/ds'
+import { BOX_LINE, Pts, ScoreState, WeekScore, WinBar, cx, fmt, odds, pct, usePhone, type PtsKind, recordText } from '@/shared/ds'
 import { useSlate } from '@/shared/hooks/useSlate'
 import { boxScore, useWeekNow, type WeekNow } from '@/shared/hooks/useWeekNow'
 
@@ -30,10 +30,6 @@ export type SideCount = { final: number; live: number; left: number }
  */
 export const sideKind = (c: SideCount, started: boolean): PtsKind =>
   !started ? 'proj' : c.live === 0 && c.left === 0 ? 'final' : c.live > 0 ? 'live' : 'banked'
-
-/** "3 final · 1 live · 5 to play": a side's week in its starters, the parts that are not zero. */
-export const countLine = (c: SideCount) =>
-  [c.final && `${c.final} final`, c.live && `${c.live} live`, `${c.left} to play`].filter(Boolean).join(' · ')
 
 export type SlotRow = { slot: string; a: string | null; b: string | null; sa: ReturnType<typeof scoreOf> | null; sb: ReturnType<typeof scoreOf> | null; edge: number }
 

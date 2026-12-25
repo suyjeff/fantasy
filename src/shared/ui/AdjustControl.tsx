@@ -1,4 +1,3 @@
-import React from 'react'
 import { appliesTo } from '@/engine/adjust'
 import { useFantasy } from '@/shared/store/fantasy'
 import { Segmented, cx, fmt, signedPct } from '@/shared/ds'
