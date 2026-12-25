@@ -124,9 +124,8 @@ const SideHead = ({ children }: { children: React.ReactNode }) => (
   </div>
 )
 
-// Each trade's leverage, once per forecast and trade: run sliced in idle time on the shared simulation queue
-// (src/engine/simRunner), one trade at a time, and kept for every card that shows the same trade. What has settled is kept
-// beside the promise too, so a card that shows it again (a re-sort, a remount, the comparison) has it at once.
+// Each trade's leverage, once per forecast and trade, run in idle time one trade at a time. What has settled is kept
+// beside the promise, so a card that shows it again (a re-sort, a remount, the comparison) has it at once.
 type LevCache = { pending: Map<string, Promise<Leverage | null>>; done: Map<string, Leverage | null> }
 const leverageCache = new WeakMap<Forecast, LevCache>()
 const cacheOf = (f: Forecast) => {
@@ -182,9 +181,8 @@ export const useTradeSides = () => {
 }
 
 /**
- * Playoff and title odds before and after, for each trade (null where there is none to run), on the same simulated
- * seasons, in idle time so what shows them paints first. A trade already run shows at once: undefined only while
- * one is still simulating, null where there is no forecast to run it on.
+ * Playoff and title odds before and after each trade: undefined while one is still simulating, null where there is none
+ * to run.
  */
 export const useLeverages = (trades: (TradeSides | null)[]): (Leverage | null | undefined)[] => {
   const { models } = useFantasy('models')
@@ -223,8 +221,8 @@ const pt = (v: number | undefined) => (v === undefined ? '···' : fmtSigned(v 
 type Signal = AcceptRead['signals'][number]
 
 /**
- * Your call on whether they would take it. A grade pulls this manager's odds toward it from now on;
- * a reason ("won't move him", "asks too much") becomes a rule the trade read applies to every deal.
+ * Your call on whether they would take it. A grade pulls this manager's odds toward it; a reason ("won't move him")
+ * becomes a rule for every deal.
  */
 const GradeBar = ({ idea, base, nm, posOf }: { idea: TradeIdea; base: AcceptRead; nm: (id: string) => string; posOf: (id: string) => string | undefined }) => {
   const { grades } = useFantasy('grades')

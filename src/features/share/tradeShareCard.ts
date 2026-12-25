@@ -4,22 +4,13 @@ import { cardFonts, loadImage, rgb, type Palette } from './shareCards'
 import { playerImage } from '@/shared/ds'
 import { contrast, mix, triplet } from '@/shared/lib/themes'
 
-// The trade card, drawn on a canvas so it is the same picture on every device. Three sizes: a square for chats, the
-// 1200×630 link preview, and a tall one for stories. Drawing is synchronous and takes a few milliseconds, so the share
-// sheet redraws its preview on every change; the pictures (headshots, team avatars) are fetched once and kept, and a
-// draw before they arrive leaves a plain tile in their place.
+// The trade card, drawn on a canvas so it is the same picture on every device: a square for chats, the 1200×630 link
+// preview, and a tall one for stories.
 //
-// The look is quiet on purpose: one face for words and one for figures, regular and medium weights, hierarchy from
-// size and colour, hairlines rather than boxes, and the accent kept to one job (the recipient's side). Every line sits
-// on one grid of margins, so the content is a single column, centred between the heading and the foot.
-//
-// Most people see the card small, a chat thumbnail about 320px wide. So no word goes under the size's floor (about
-// 9px at that width), and a full card says less rather than smaller: names give up their first names, a figure its
-// note, rows their faces, then they pack into two columns, and past that a side says how many more there are. Every
-// row of a card is set alike (one form for every name, points a week on all or none). What the sender chose is kept
-// in this order: every figure, then the week-by-week strip (always one of the figures: a tile, or a row under them),
-// then the whole note, which is the first to give way, to one line. A label is never cut: it takes a shorter form.
-// The layout is chosen by trying each way of setting each block, fullest first, and keeping the best set that fits.
+// Most people see it small, a chat thumbnail about 320px wide, so no word goes under the size's floor and a full card
+// says less rather than smaller. What the sender chose is kept in this order: every figure, then the week-by-week strip,
+// then the whole note. The layout is chosen by trying each way of setting each block, fullest first, and keeping the best
+// set that fits.
 
 export type CardFormat = 'square' | 'og' | 'story'
 export const FORMATS: Record<CardFormat, { w: number; h: number; label: string; hint: string }> = {
@@ -99,10 +90,7 @@ export const SPECS: Record<CardFormat, Spec> = {
 
 // ---- Colour ----
 
-/**
- * The palette with every ink readable on the card's ground (4.5:1, the body-text bar, since a thumbnail makes all of
- * it small): a theme whose muted grey or accent is too faint is stepped toward its text colour until it is not.
- */
+/** The palette with every ink readable on the card's ground (4.5:1): one too faint is stepped toward the text colour. */
 const legible = (p: Palette): Palette => {
   const out = { ...p }
   for (const k of ['text2', 'muted', 'pos', 'neg', 'accent'] as const) {
@@ -227,15 +215,15 @@ const picture = (e: Env, src: string | null, letter: string, x: number, y: numbe
 
 // ---- Blocks ----
 
-/** A block planned for a width: the height it needs, its score, and how to draw it at a top edge. */
-/** `strip`: the plan draws the week-by-week bars. `rule`: how far under its top edge its first hairline runs. */
+/**
+ * A block planned for a width. `strip`: it draws the week-by-week bars. `rule`: how far under its top edge its first
+ * hairline runs.
+ */
 type Plan = { h: number; score: number; what: string; draw: (x: number, y: number) => void; strip?: boolean; rule?: number }
 
-// The sides. A side is a head ("MIND GOBLINS GETS") over its rows. A row is a player, the FAAB the side takes in, or,
-// past what fits, "+3 MORE". Rows come in two kinds: `rich` (a face, the name, and under it a line of position, team
-// and sender, all from one left edge) and `line` (the position in a fixed column, then the name, on one baseline).
-// The points a week, when shown, close every row, under a unit set once in the first head. Many teams in little height
-// take a ledger instead: a band per side, its head at the left of its rows.
+// The sides: a head ("MIND GOBLINS GETS") over its rows, each a player, the FAAB the side takes in, or "+3 more".
+// `rich` rows have a face and a second line; `line` rows are one baseline, the position in a fixed column. Many teams
+// in little height take a ledger: a band per side, its head at the left of its rows.
 
 type Kind = 'rich' | 'line'
 /** `ledger`: each side a band, its head in a column at the left and its rows beside it, for many teams in little height. */
@@ -262,8 +250,8 @@ const nameForms = (name: string) => {
 const fromText = (team: string) => `from ${nameVariants(team)[0]}`
 
 /**
- * The rows that did not fit, in one line: "+ Hurts, Gibbs, Nacua", else "Hurts, Gibbs +3 more", else "+5 more". The
- * plus marks a line of names as more of them, so "+ Barkley, Samuel" is never read as one name.
+ * The rows that did not fit: "+ Hurts, Gibbs, Nacua", else "Hurts, Gibbs +3 more", else "+5 more". The plus marks a
+ * line of names as more of them, so "+ Barkley, Samuel" is never read as one name.
  */
 const moreText = (e: Env, rest: string[], f: Font, room: number) => {
   for (let k = rest.length; k >= 1; k--) {
@@ -320,9 +308,9 @@ const planSides0 = (e: Env, w: number, o: SideOpt): Plan | null => {
   const colGap = o.bare ? S.u * 4 : S.u * 6
   const headF = label(S.min)
   const headLH = Math.round(S.min * CAP + S.u * 2)
-  // A ledger's head column: as wide as its widest head needs, within nearly half the width. A head that will not go
-  // on one line puts the team's name over its verb ("BABABANIK / GETS"), the name shortening only by whole words:
-  // beside a side of two rows or more always, since its band is that tall anyway, and beside one row with `wrap`.
+  // A ledger's head column: as wide as its widest head needs, within nearly half the width. A head that will not go on
+  // one line puts its verb under the name ("BABABANIK / GETS"): always beside two rows or more, whose band is that tall
+  // anyway, and beside one row with `wrap`.
   const rowsOf = (s: CardSide) => Math.min(o.cap, Math.ceil(itemsOf(s).length / o.cols))
   const ledgerHead = (s: CardSide, room: number) =>
     memo(e, `lhead|${s.rosterId}|${Math.round(room)}|${o.wrap || rowsOf(s) > 1}`, () => {
@@ -546,11 +534,7 @@ const chip = (e: Env, text: string, x: number, base: number, f: Font, room: Rect
 /** `strip`: the week-by-week bars as a tile in a row's spare place, or as a row of their own under the figures. */
 type StatOpt = { mode: 'tiles' | 'list'; cols: number; sub: boolean; cap: number; strip?: 'tile' | 'row' }
 
-/**
- * A figure's label, longest first, each a whole word or a set abbreviation: "PLAYOFF ODDS", "PLAYOFFS", "PO ODDS". A
- * label is never cut with an ellipsis: when even the shortest will not go, the layout is not used. In the league's
- * view a label is a team's name, as names shorten, without the forms that end in an ellipsis.
- */
+/** A figure's label, longest first. A label is never cut: when even the shortest will not go, the layout is not used. */
 const statLabels = (e: Env, s: CardStat) => {
   const l = s.label
   const team = e.card.kind === 'league' && s.key === 'lineup'
@@ -746,12 +730,8 @@ const planStats0 = (e: Env, w: number, o: StatOpt): Plan | null => {
 }
 
 /**
- * The recipient's lineup change week by week: bars either side of a zero line, gains in the positive colour and the
- * odd losing week in the negative. Colour is never the only cue: a bar's side of the line says which way the week
- * went, and a dashed line at the lineup change a week (the Lineup figure) shows the run as a whole.
- *
- * It is always one of the figures: a tile of their grid where a row has a place to spare, else a row of its own under
- * them, set as a list row is ("WEEK BY WEEK", the bars, "7/8 BETTER").
+ * The recipient's lineup change week by week: bars either side of a zero line, and a dashed line at the change a week
+ * (the Lineup figure).
  */
 const bars = (e: Env, r: Rect) => {
   const { S, p, card, ctx } = e
@@ -871,9 +851,8 @@ const MIN_GAP = (S: Spec) => S.u * 4
 const heightOf = (plans: Plan[], gap: number) => plans.reduce((a, x) => a + x.h, 0) + gap * Math.max(0, plans.length - 1)
 
 /**
- * The best set of blocks for a column `w` by `h`: the sides, the figures with the strip among them, and the note, each
- * in the fullest form that leaves room for the rest. The note is always kept, cut to one line before anything else
- * goes; then the strip is left off, and only after it a figure (`STRIP_LEFT`, and the list's cost of a figure).
+ * The best set of blocks for a column `w` by `h`, each in the fullest form that leaves room for the rest. The note is
+ * cut to one line before anything else goes; then the strip is left off (`STRIP_LEFT`), and only after it a figure.
  */
 const chooseColumn = (e: Env, w: number, h: number, parts: { sides: boolean; stats: boolean; strip: boolean; note: boolean }): Column | null =>
   memo(e, `col|${w}|${Math.floor(h)}|${JSON.stringify(parts)}`, () => {
@@ -924,10 +903,7 @@ const titleWays = (card: TradeCard) => {
   return pairs.map(([i, j]) => `${a[i]} ↔ ${b[j]}`)
 }
 
-/**
- * The heading: a line of small capitals (what this is and the week) over the title, centred on the square and the tall
- * card, and on the wide one the title at the left with the week at the right. Returns where it ends.
- */
+/** The heading: what this is and the week over the title, or beside it on the wide card. Returns where it ends. */
 const drawHeader = (e: Env) => {
   const { S, pen, p, card } = e
   const lf = label(S.min)
@@ -1087,8 +1063,8 @@ export const drawTradeCard = (canvas: HTMLCanvasElement, card: TradeCard, format
 }
 
 /**
- * Nothing fits even at its tightest (dozens of players, every figure and the longest note): one line of note, the
- * sides in two columns of as many rows as there is room for, and as many figures as fit after them.
+ * Nothing fits even at its tightest (dozens of players, every figure and the longest note): one line of note, as many
+ * rows a side as there is room for, and as many figures as fit after them.
  */
 const lastResort = (e: Env, r: Rect, opt: DrawOptions) => {
   const { S, card } = e

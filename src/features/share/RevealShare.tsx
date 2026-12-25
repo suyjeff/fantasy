@@ -9,13 +9,9 @@ import { SHARE, byKeyboard, cx } from '@/shared/ds'
 import { haptic } from '@/shared/lib/haptics'
 import { readJson, writeStored } from '@/shared/lib/storage'
 
-// Sharing the Power Rank. The Share button opens a small sheet: a preview of the card a message will unfurl to, a link
-// that opens the week in the app (asking for a fantasy name first, as any visit does), and the full ranking as a PNG.
-//
-// The link is the shared worker's (workers/grades/src/share.ts), which holds the preview card and its tags for link
-// previews, and sends people on to the app. Everything is made ahead, in idle time after the recap has settled, so a
-// tap on Share link or Copy link only has to hand over what is ready: a browser opens its share sheet only from a tap.
-// With no worker (or if it is down) the link is the plain address in the app, which still opens the right week.
+// Sharing the Power Rank: the card a message will unfurl to, a link that opens the week in the app (the shared
+// worker's, workers/grades/src/share.ts, or the plain address without it), and the full ranking as a PNG. Everything is
+// made ahead of the tap, as a browser opens its share sheet only straight from one.
 
 /** What a share is made from: the rows, the facts the link preview carries, and who is looking. */
 const useShareInput = (recap: Recap) => {
@@ -69,8 +65,7 @@ const uploadPreview = async (input: ShareInput, blob: Blob, key: string): Promis
 }
 
 // What was made, kept by what it was made from and not by the recap object (a weight slider builds a new recap of the
-// same ranking). The two pictures are drawn ahead in idle time. The link is made only once someone opens the sheet, so
-// a reveal that is only watched uploads nothing; a failed upload is forgotten, so the next try is a real one.
+// same ranking). The link is made only once the sheet is opened, so a reveal that is only watched uploads nothing.
 type Made = { file: Promise<File>; og: Promise<Blob>; link?: Promise<string> }
 const made = new Map<string, Made>()
 const KEEP = 4
@@ -113,16 +108,13 @@ const linkFor = (m: Made, input: ShareInput): Promise<string> => {
   return p
 }
 
-/**
- * Where the link stands: not asked for yet, being made, made by the worker, failed (a plain link stands in, and it can be
- * tried again), or plain from the start because there is no worker.
- */
+/** `failed`: a plain link stands in, and it can be tried again. `plain`: there is no worker. */
 type LinkStatus = 'idle' | 'working' | 'ready' | 'failed' | 'plain'
 type Kit = { file: File | null; fileFailed: boolean; preview: string | null; link: string | null; linkStatus: LinkStatus; plainLink: string; retryFile: () => void; retryLink: () => void }
 
 /**
- * Draws the pictures ahead of the tap, once the recap has had its entrance (about a second) and the page is idle, and makes
- * the link as soon as `wantLink` (the sheet is open), so a tap on Share link only has to hand over what is ready.
+ * Draws the pictures once the recap has had its entrance and the page is idle, and makes the link once `wantLink` (the
+ * sheet is open).
  */
 const useShareKit = (input: ShareInput, wantLink: boolean): Kit => {
   const [state, setState] = useState<{ file: File | null; fileFailed: boolean; ogBlob: Blob | null }>({ file: null, fileFailed: false, ogBlob: null })
@@ -319,11 +311,7 @@ const SharePanel = ({ recap, input, kit, onClose, stack }: { recap: Recap; input
   )
 }
 
-/**
- * The Share control: an icon on its own for the reveal's header on a single-column layout, a labelled button above the
- * ranking on a wide screen. It opens the share sheet, and the things the sheet hands over are being made from the moment
- * the recap is up, so by the time it is open they are ready.
- */
+/** The Share button and its sheet. `icon`: on its own, for the reveal's header on a single-column layout. */
 export const ShareButton = ({ recap, icon, className }: { recap: Recap; icon?: boolean; className?: string }) => {
   const input = useShareInput(recap)
   const [open, setOpen] = useState(false)

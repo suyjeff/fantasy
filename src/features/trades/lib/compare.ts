@@ -1,9 +1,6 @@
-// The trade comparison: up to four deals side by side, to answer "which of these should I make?". Kept pure, so the
-// comparison (src/features/trades/TradeCompare), the builder's "Add to compare" and the tests all move the set the same way.
-//
-// What is kept is the deals, never their figures: a comparison opened next week prices them on next week's data. A
-// deal whose players have since moved (a trade, a cut) is out of date, and says so, rather than being priced as if
-// they had not.
+// The trade comparison's set, kept pure: up to four deals side by side. Only the deals are kept, never their figures,
+// so one opened next week is priced on next week's data; a deal whose players have since moved is out of date, and says
+// so.
 
 import { oddsLabelOf } from '@/engine/behavior'
 import { dealActive, dealKey, type Deal, type DealFaab, type DealMove } from '@/engine/deal'
@@ -15,10 +12,7 @@ export type CompareItem = {
   /** Stable for the item's life: keys and the builder's link to it find it by this. */
   id: string
   deal: Deal
-  /**
-   * Its colour and letter (0 is A), kept while it is in the comparison: removing or moving another never repaints
-   * it. A new item takes the lowest slot free.
-   */
+  /** Its colour and letter (0 is A): the lowest free when added, kept however the others move. */
   slot: number
 }
 
@@ -60,8 +54,8 @@ export const moveCompare = (set: CompareSet, id: string, by: -1 | 1): CompareSet
 }
 
 /**
- * Put a changed deal in an item's place (the builder's "Update compare"), keeping its column and colour. Changed into
- * a deal another item already holds, the two are one: this item goes, the other stays.
+ * Put a changed deal in an item's place, keeping its column and colour. Where another item already holds that deal,
+ * this one goes and the other stays.
  */
 export const replaceCompare = (set: CompareSet, id: string, deal: Deal): CompareSet => {
   const it = set.find((i) => i.id === id)
@@ -73,16 +67,14 @@ export const replaceCompare = (set: CompareSet, id: string, deal: Deal): Compare
 }
 
 /**
- * The moves a deal can no longer make: a player who is not on the team sending him any more (traded, cut), or a move
- * to or from a team that has left the league. Empty for a deal that still stands.
+ * The moves a deal can no longer make: a player no longer on the team sending him, or a team that has left the league.
  */
 export const staleMoves = (deal: Deal, rosters: Record<number, string[]>): DealMove[] =>
   deal.moves.filter((m) => !(m.to in rosters) || !(rosters[m.from] ?? []).includes(m.player))
 
 /**
- * The payments a deal can no longer make: every one from a team now paying more in all than it has left (its budget
- * spent on waivers since), or to or from a team that has left the league. Budgets unknown (no FAAB in this league, or
- * not read): only the teams are checked.
+ * The payments a deal can no longer make: from a team paying more in all than it has left, or a team that has left the
+ * league. With budgets unknown only the teams are checked.
  */
 export const staleFaab = (deal: Deal, rosters: Record<number, string[]>, remaining?: Record<number, number> | null): DealFaab[] => {
   const pays = deal.faab.filter((x) => x.dollars > 0)
@@ -149,9 +141,9 @@ const unlessAll = (idx: number[], values: Values) => (idx.length === values.filt
 export const bestOf = (values: Values, tie = 0.05): number[] => unlessAll(nearTop(values, (v, top) => top - v <= tie).idx, values)
 
 /**
- * Which trades are likeliest to be accepted, by the word the cards show (src/engine/behavior oddsLabel): every one in the
- * top one's band, since two "likely" trades are not told apart by a point or two of index. None when every known one
- * shares the band, or when the best is still "unrealistic" or "no chance": none of them is likely to be accepted.
+ * Which trades are likeliest to be accepted, by the word the cards show: every one in the top one's band, since two
+ * "likely" trades are not told apart by a point or two of index. None when the best is still "unrealistic" or "no
+ * chance".
  */
 export const bestOdds = (values: Values): number[] => {
   const band = (v: number) => oddsLabelOf(v).band
@@ -170,10 +162,7 @@ export type VerdictCol = {
   playoffs?: number | null
   /** Out of date or otherwise not a trade that can be made: left out of the verdict. */
   out?: boolean
-  /**
-   * Why `lineup` will never come, where it will not (rather than not yet): 'season', no weeks left to project;
-   * 'yours', the deal leaves your team out. Left out of the verdict's comparisons.
-   */
+  /** Why `lineup` will never come: 'season', no weeks left to project; 'yours', the deal leaves your team out. */
   unpriced?: 'season' | 'yours'
 }
 
@@ -192,18 +181,16 @@ const oddsOf = (p: number) => {
 }
 
 /**
- * The comparison in a sentence, read first: which trade does most for your lineup, which is likeliest to be accepted,
- * and (when it is a third trade) which does most for your playoff odds. "Trade B adds the most this season (+3.1/wk);
- * Trade A is likeliest to be accepted (possible)." Odds are compared by their words (bestOdds).
- */
-/**
- * Why a Compare column has no figure of yours, in its cells' words, or null when it has one to show: you are not in
- * the trade, there are no weeks left to measure it over, or nothing moves in it yet. In that order, as a trade you
- * are not in stays so whatever the calendar says.
+ * Why a Compare column has no figure of yours, in its cells' words, or null when it has one. In this order, as a trade
+ * you are not in stays so whatever the calendar says.
  */
 export const unmeasured = (deal: Deal, me: number, weeksLeft: number): string | null =>
   !deal.teams.includes(me) ? 'you’re not in it' : weeksLeft === 0 ? 'no weeks left' : !dealActive(deal) ? 'nothing moves yet' : null
 
+/**
+ * The comparison in a sentence: "Trade B adds the most this season (+3.1/wk); Trade A is likeliest to be accepted
+ * (possible)."
+ */
 export const verdictText = (cols: VerdictCol[]): string => {
   const live = cols.map((c, i) => [c, i] as const).filter(([c]) => !c.out)
   if (!cols.length) return ''

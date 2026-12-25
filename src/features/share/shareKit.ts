@@ -20,9 +20,8 @@ export const usePalette = () => {
 export const OG_MAX = 400 * 1024
 
 /**
- * What came of a press, said for a few seconds. `fallback`: the way asked for failed but another went through
- * (downloaded instead, a link to copy by hand): shown as a problem, felt as nothing, since what follows answers for
- * itself.
+ * What came of a press. `fallback`: the way asked for failed but another went through: shown as a problem, felt as
+ * nothing.
  */
 type Status = null | { tone: 'ok' | 'bad' | 'fallback'; text: string }
 

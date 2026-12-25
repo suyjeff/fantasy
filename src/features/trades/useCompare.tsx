@@ -7,9 +7,7 @@ import { useFantasy } from '@/shared/store/fantasy'
 import { AddIcon, CHECK, CTL_H, CTL_SQ, cx, type ControlSize, HapticSwitch } from '@/shared/ds'
 import { feedback } from '@/shared/lib/feedback'
 
-// The comparison set (src/features/trades/lib/compare), for the whole app: the Trades page's Compare tab shows it; the builder, the
-// trade cards and the minimized trades add to it. Kept per league in localStorage, as deals, so it survives a
-// reload and prices afresh on new data.
+// The comparison set (lib/compare) for the whole app, kept per league in localStorage as deals.
 
 export type CompareApi = {
   items: CompareSet
@@ -21,8 +19,8 @@ export type CompareApi = {
   replace: (id: string, deal: Deal) => void
   find: (deal: Deal) => CompareItem | null
   /**
-   * The comparison item a builder trade came from or went to (by the dock's trade id), so a trade changed after it
-   * was added can update its column rather than only add another.
+   * The item a builder trade came from or went to (by the dock's trade id), so a trade changed since can update its
+   * column rather than only add another.
    */
   link: (tradeId: string, itemId: string) => void
   linkOf: (tradeId: string) => CompareItem | null
@@ -138,8 +136,8 @@ export const SlotKey = ({ slot, className }: { slot: number; className?: string 
 )
 
 /**
- * Add a deal to the comparison, or see that it is in (and take it out). Where the deal came from the comparison and
- * has changed since (`tradeId` links it), it offers to update that column, or add the change as a column of its own.
+ * Add a deal to the comparison, or take it out. One that came from the comparison and has changed since (`tradeId`
+ * links it) can update its column, or go in as another.
  */
 export const CompareToggle = ({ deal, tradeId, className, size = 'md' }: { deal: Deal; tradeId?: string; className?: string; /** Its step on the control-height scale, to match the row it sits in. */ size?: ControlSize }) => {
   const c = useCompare()
@@ -162,9 +160,8 @@ export const CompareToggle = ({ deal, tradeId, className, size = 'md' }: { deal:
         title={`In compare as trade ${cmp.slotLetter(item.slot)}. Press to take it out.`}
         className={cx(base, 'group border-ff-pos/40 bg-ff-pos/8 text-ff-text hover:border-ff-neg/40 hover:bg-ff-neg/6')}
       >
-        {/* The same word as the button that put it in, and its box in the same place: filled in the colour of its
-            column and ticked, so toggling moves nothing. Under the pointer it is an empty box with a cross, to take
-            it out. */}
+        {/* The same word and box as the button that put it in, so toggling moves nothing: ticked in the colour of its
+            column, and a cross under the pointer. */}
         <Boxed d={CHECK} fill={`rgb(var(--ff-k${item.slot + 1}))`} className="group-hover:hidden" />
         <Boxed d={CROSS_IN} className="hidden text-ff-neg group-hover:block" />
         Compare

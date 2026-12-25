@@ -1,9 +1,5 @@
-// The trade dock's trades: up to three deals open at once, each with its own step and roster tab, one of them
-// expanded at a time. Kept pure, so the dock (src/features/trades/TradeDock), its tests and anything that later reads the
-// open trades (a comparison, say) move them the same way.
-//
-// Throwaway actions act at once and offer the way back, rather than asking first: discarding a trade, clearing its
-// players, or starting a fourth trade, which replaces the one least recently touched.
+// The trade dock's trades, kept pure: up to three deals open at once, one of them expanded. Throwaway actions act at
+// once and offer the way back, rather than asking first.
 
 import { dealActive, dealKey, emptyDeal, type Deal } from '@/engine/deal'
 
@@ -12,10 +8,7 @@ export const MAX_TRADES = 3
 export type DockStep = 'pick' | 'review'
 
 export type DockTrade = {
-  /**
-   * Stable for the trade's life: keys, focus and undo find it by this. A trade given a new deal in place (an empty one
-   * filled, one replaced at the limit) takes a new id: it is another trade.
-   */
+  /** Keys, focus and undo find it by this. A trade given a new deal in place takes a new id: it is another trade. */
   id: string
   deal: Deal
   step: DockStep
@@ -23,10 +16,7 @@ export type DockTrade = {
   view: number
   /** When it was last opened or edited, as a running count: the lowest is the one a fourth trade replaces. */
   touched: number
-  /**
-   * Its number, "Trade 2", kept for as long as it is open: closing another trade never renumbers it. A new trade takes
-   * the lowest number free.
-   */
+  /** Its number, "Trade 2": the lowest free when it started, never changed after. */
   label: number
 }
 
@@ -153,9 +143,8 @@ export const clearTrade = (s: DockState, id: string): DockState => {
 }
 
 /**
- * Put back what the last throwaway action took. A discarded trade comes back where it stood (open if it was, or
- * if it is being restored from inside an open, empty trade, in that trade's place); a replaced trade takes its
- * place back from the trade that replaced it; a cleared one gets its players back.
+ * Put back what the last throwaway action took. A discarded trade restored from inside an open, empty trade takes that
+ * trade's place.
  */
 export const undoDock = (s: DockState): DockState => {
   const u = s.undo

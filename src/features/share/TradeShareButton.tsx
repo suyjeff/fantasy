@@ -11,8 +11,8 @@ export const preloadTradeShare = () => loadSheet().catch(() => {})
 const TradeShareSheet = dynamic(loadSheet, { loading: fallback() })
 
 /**
- * The Share control for a trade. `icon`: a square icon button (a header); `cell`: an icon filling its share of a row of
- * them (a Compare column); `compact`: icon only on a phone, icon and word from md up (a card's footer).
+ * The Share control for a trade. `icon`: a square icon button; `cell`: an icon filling its share of a row of them;
+ * `compact`: icon only on a phone, icon and word from md up.
  */
 export const ShareTradeButton = ({ deal, variant = 'compact', className, label = 'Share this trade' }: { deal: Deal; variant?: 'icon' | 'compact' | 'cell'; className?: string; label?: string }) => {
   const [open, setOpen] = useState(false)

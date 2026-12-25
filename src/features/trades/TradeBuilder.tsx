@@ -55,9 +55,8 @@ import { feedback } from '@/shared/lib/feedback'
 import { headline, type DealPricing, type DealUpdate } from '@/shared/hooks/dealRead'
 import type { DockStep } from './lib/dock'
 
-// The trade builder's body: pick the teams and the players, then review the deal priced for every side. On a phone
-// the two are steps of one sheet; on a wide screen they sit side by side. It holds no deal of its own: the dock
-// (TradeDock) keeps it, so it survives being minimized and moving between pages.
+// The trade builder's body: pick the teams and the players, then review the deal priced for every side. The dock
+// (TradeDock) holds the deal, so it survives being minimized and moving between pages.
 
 // ---- Small pieces ----
 
@@ -299,11 +298,9 @@ const RosterRow = React.memo(function RosterRow({
 })
 
 /**
- * The rosters, one team at a time, behind large tabs fused into the top of the list. Changing team slides the list
- * the way the tabs went. On a touch screen the rosters sit side by side in a strip that scrolls sideways and snaps a roster
- * at a time, so a swipe is the browser's own scroll: the list follows the finger, a flick carries on with its speed,
- * and one caught mid-slide stops where it is held. A tab tap scrolls the strip there (at once from the keyboard). The list is one column at every width: two
- * columns under two tabs read as one roster per tab, so the column under "You" looked like the partner's players.
+ * The rosters, one team at a time, under tabs. On a touch screen they sit side by side in a strip that snaps a roster
+ * at a time, so a swipe is the browser's own scroll. One column at every width: two under two tabs read as one roster
+ * per tab, so the column under "You" looked like the partner's players.
  */
 const Rosters = ({ deal, update, view, onView }: { deal: Deal; update: DealUpdate; view: number; onView: (t: number) => void }) => {
   const { data, analysis } = useFantasy('data', 'analysis')
@@ -649,8 +646,8 @@ const InlinePicker = ({ team, deal, update, onDone }: { team: number; deal: Deal
 }
 
 /**
- * One line of a side, sent or received, and every line has the same parts: a 28px face (or a $ tile), what it is,
- * then where it goes or comes from, then ×. Sends and gets read alike, so a side reads as two lists, not a form.
+ * One line of a side, sent or received alike: a 28px face (or a $ tile), what it is, where it goes or comes from, then
+ * ×.
  */
 const SideRow = ({ lead, children, where, onRemove, removeLabel, wide }: { lead: ReactNode; children: ReactNode; where?: ReactNode; onRemove?: () => void; removeLabel?: string; /** Needs more room before what trails it fits beside it. */ wide?: boolean }) => (
   // Where it goes wraps under the name when both cannot fit, rather than cut the name short.
@@ -933,10 +930,7 @@ const Review = ({ deal, update, pricing, onPick, split, onAsk }: { deal: Deal; u
 
 const STEPS = ['pick', 'review'] as const
 
-/**
- * The step switch under a phone header: Pick, then Review, with what is moving counted in words on the Review tab
- * ("Review · 3 moving"). One tab stop; the arrows, Home and End move between the two.
- */
+/** The step switch under a phone header: Pick, then Review with how many are moving. One tab stop. */
 const StepTabs = ({ step, setStep, count, ids }: { step: DockStep; setStep: (s: DockStep) => void; count: number; ids: string }) => {
   const list = useRef<HTMLDivElement>(null)
   const onKey = (e: React.KeyboardEvent) => {
@@ -1025,10 +1019,7 @@ let switched = false
 /** One open trade, as the header's switcher shows it. */
 export type TradeTab = { id: string; label: number; line: string; current: boolean }
 
-/**
- * Header: what this is (and which of the open trades), the deal in a line, then the switcher between open trades,
- * new, minimize and close. `actions` sits before them (the compare toggle, where there is room for it).
- */
+/** The builder's header. `actions` sits before the switcher between open trades, new, minimize and close. */
 export const BuilderHeader = ({
   summary,
   onMinimize,
@@ -1127,10 +1118,7 @@ export const BuilderHeader = ({
   )
 }
 
-/**
- * The builder. `steps`: Pick and Review as two steps of one panel, with a tray carrying the deal while picking
- * (phones, narrow windows). `split`: both at once, Pick on the left and Review on the right (wide screens).
- */
+/** The builder. `steps`: Pick and Review as two steps of one panel (phones, narrow windows). `split`: side by side. */
 const TradeBuilder = ({
   deal,
   update,

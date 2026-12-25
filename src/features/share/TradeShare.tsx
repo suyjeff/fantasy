@@ -33,11 +33,9 @@ import { cardSources, drawTradeCard, FORMATS, loadCardFonts, loadPictures, rende
 import { haptic } from '@/shared/lib/haptics'
 import { feedback } from '@/shared/lib/feedback'
 
-// Sharing a trade: a Share button on every place a trade shows (a suggested card, the builder, a Compare column) opens
-// this sheet. It shows the card as it will be sent and the few choices that shape it: who it is for, which figures go
-// on it, the details, the colours and the size. Pitched to a partner, only what helps them can be switched on; the
-// rest is listed, greyed, with why. Then out: a PNG, the image on the clipboard, the device's share sheet, or a link
-// (workers/grades/src/trade.ts) whose preview is the wide card and which opens the deal in the app.
+// Sharing a trade: the card as it will be sent, the choices that shape it, and the ways out (a PNG, the clipboard, the
+// device's share sheet, or a link from workers/grades/src/trade.ts). Pitched to a partner, only what helps them can be
+// switched on; the rest is listed with why.
 
 /** Everything known about the deal for one recipient: the read, their odds, the slot it fills, value and timing. */
 export const useShareFacts = (deal: Deal, audience: Audience): ShareFacts | null => {
@@ -85,10 +83,8 @@ export const useShareFacts = (deal: Deal, audience: Audience): ShareFacts | null
 // ---- Small controls ----
 
 /**
- * A labelled on/off switch: a native checkbox with the switch role, so keys and screen readers get it for free. Its
- * name is the label and the figure it would put on the card ("Lineup gain +0.4/wk"); the line under it is its
- * description. One that cannot be switched on keeps its words at full strength, since they say why: only the track
- * is drawn faint and dashed.
+ * A labelled on/off switch: a native checkbox, so keys and screen readers get it for free, named by its label and the
+ * figure it would put on the card. One that cannot be switched on keeps its words at full strength, since they say why.
  */
 const Switch = ({ label, detail, checked, disabled, onChange, value }: { label: string; detail?: ReactNode; checked: boolean; disabled?: boolean; onChange: (v: boolean) => void; value?: ReactNode }) => {
   const id = useId()
@@ -413,9 +409,8 @@ const SharePanel = ({ deal, onClose, titleId, phone }: { deal: Deal; onClose: ()
       <span className="min-w-0 truncate font-mono text-10.5 text-ff-muted">{size.hint}</span>
     </div>
   )
-  // On a phone the preview stays pinned above the choices as they scroll, so every change shows where it lands; on a
-  // screen too short for that (a small phone on its side, or zoomed in) it scrolls away with them, so the choices
-  // keep the room.
+  // On a phone the preview stays pinned above the choices, so every change shows; on a screen too short for that it
+  // scrolls away with them.
   const preview = (
     <div className={cx('flex flex-col gap-2', phone ? 'top-0 z-2 border-b border-ff-line bg-ff-panel px-4 pb-3 pt-1 [@media(min-height:700px)]:sticky' : 'min-h-0 flex-1 p-5')}>
       <div
@@ -614,10 +609,9 @@ const SharePanel = ({ deal, onClose, titleId, phone }: { deal: Deal; onClose: ()
       <p role="status" aria-live="polite" className={cx('mb-2 font-mono text-11 leading-snug empty:mb-0', status && status.tone !== 'ok' ? 'text-ff-neg' : 'text-ff-muted')}>
         {status?.text ?? (worker ? (curLink?.state === 'ready' ? 'The link shows the wide card in a message and opens the trade in the app.' : curLink?.state === 'blocked' ? curLink.reason : curLink?.state === 'failed' ? LINK_FAILED : '') : '')}
       </p>
-      {/* One button per way out, and no two doing the same: where the image cannot be copied, downloading it is the
-          first choice rather than a second button that says the same thing. On a phone with a share sheet, Share leads:
-          it is how a picture gets into a chat there. Two to a row at every width (the panel is narrow on a desktop too),
-          so each label has its padding; with an odd number the first, the main one, takes a row of its own. */}
+      {/* Where the image cannot be copied, downloading it leads, rather than a second button that does the same. On a
+          phone with a share sheet, Share does: it is how a picture gets into a chat there. With an odd number the first
+          takes a row of its own. */}
       <div className="grid grid-cols-2 gap-2">
         {ways.map((w, i) => (
           <Button key={w.key} size="lg" variant={i === 0 ? 'primary' : 'outline'} onClick={w.run} disabled={w.disabled} className={cx('w-full min-w-0 px-3', ways.length % 2 === 1 && i === 0 && 'col-span-2')}>

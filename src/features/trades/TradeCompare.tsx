@@ -37,10 +37,9 @@ import { ShareTradeButton } from '@/features/share/TradeShareButton'
 import { injuryLabel, injuryShort } from '@/shared/lib/labels'
 import { lastName, teamName } from '@/shared/lib/names'
 
-// The Compare tab: up to four trades side by side, to answer "which of these should I make?". A sentence first (the
-// verdict), then one column per trade, each row a measure with the best of it marked, then the trades' lineup gain
-// week by week on one chart. The trades themselves live in the comparison set (useCompare, src/features/trades/lib/compare), as deals:
-// everything here is priced afresh from them, with the builder's own pricing, kept per deal.
+// The Compare tab: a sentence first (the verdict), then one column per trade, each row a measure with the best of it
+// marked, then the trades' lineup gain week by week. The deals live in useCompare; everything here is priced afresh
+// from them.
 
 type Col = {
   item: CompareItem
@@ -187,9 +186,8 @@ type Series = {
 }
 
 /**
- * Your lineup's gain from each trade, week by week: one line per trade in its own colour, the zero line drawn
- * stronger, the playoff weeks shaded. A crosshair follows the pointer (or a tap, or the arrow keys) with every trade's
- * figure for that week; letters at the line ends name the trades where they do not collide, the legend always does.
+ * Your lineup's gain from each trade, week by week, one line each. A crosshair follows the pointer (or a tap, or the
+ * arrow keys) with every trade's figure for that week.
  */
 const LineupChart = ({ series, playoffWeeks }: { series: Series[]; playoffWeeks: number[] }) => {
   const [box, w] = useWidth(640)

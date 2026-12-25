@@ -54,7 +54,6 @@ import { sharingOn } from '@/data/sharedGrades'
 import { useFantasy, useTradeRead } from '@/shared/store/fantasy'
 import { StickyScroll } from '@/shared/shell/StickyScroll'
 
-// The builder was a tab here; it is now the trade dock (src/features/trades/TradeDock), over every page.
 type Sub = 'suggested' | 'compare' | 'targets' | 'needs' | 'injuries'
 const SUBS: Sub[] = ['suggested', 'compare', 'targets', 'needs', 'injuries']
 type Sort = 'mine' | 'likely' | 'balanced'
@@ -333,10 +332,8 @@ const TradesView = ({
     </div>
   )
 
-  // The floating build action, on every tab: the builder is a sheet over the page now, not a tab of its own. It steps
-  // aside while the builder is open or minimized (the docked bar is the way back in then), while the notice after a
-  // discard sits in the same place, and on Compare, whose dense columns it would sit on and which has a Build a trade
-  // button of its own.
+  // The floating build action steps aside while the builder is open or minimized, while the notice after a discard sits
+  // in the same place, and on Compare, which has a Build a trade button of its own.
   const fab = phone && dock?.mode === 'closed' && !dock.toast && tab !== 'compare'
   const limitsChanged = minTheirGain !== DEFAULT_TRADE_CONFIG.minTheirGain || maxValueAsk !== DEFAULT_TRADE_CONFIG.maxValueAsk
   const activeFilters = Number(makeup !== 'any') + Number(partner !== 'all') + Number(limitsChanged)

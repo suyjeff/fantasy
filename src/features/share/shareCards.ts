@@ -509,8 +509,8 @@ export const toBlob = (canvas: HTMLCanvasElement) =>
   new Promise<Blob>((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('could not encode the image'))), 'image/png'))
 
 /**
- * Posts a card and its facts to the worker (`/share` for a ranking, `/trade` for a trade) and answers with the new
- * link's id and the worker it lives on. Gives up after 20 seconds; a refusal throws with the worker's status.
+ * Posts a card and its facts to the worker and answers with the new link's id and the worker it lives on. Gives up
+ * after 20 seconds; a refusal throws with the worker's status.
  */
 export const postCard = async (path: '/share' | '/trade', meta: unknown, blob: Blob): Promise<{ base: string; id: string }> => {
   const base = sharedUrl()
