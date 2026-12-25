@@ -61,7 +61,7 @@ const INTRO: Partial<Record<Sub, { what: string; you: string | null; how?: strin
   backtest: { what: 'Each model graded on games it had not seen. Lower Brier is better; a coin flip scores 0.250.', you: null },
   behavior: { what: 'How each manager trades, read from the league’s transactions. Feeds the yes-odds on trade cards.', you: null },
   data: { what: 'What was loaded, from where, and when.', you: null },
-  value: { what: 'What a player is worth: points per week over the starter you could replace him with.', you: 'the three sliders. They move values, trades and rankings everywhere.' },
+  value: { what: 'What a player is worth: points per week over the starter you could replace him with.', you: 'replacement depth (moves values, trades and the forecast) and recency half-life (moves “Now” and roster strength).' },
   power: { what: 'How the Composite ranking weighs each signal.', you: 'the weights. They only change the Composite view on Power Rank.' },
   availability: { what: 'How injuries and absences are priced, and where the lost points go.', you: null },
   engine: { what: 'How trades are searched and scored.', you: null },
@@ -414,23 +414,6 @@ const ValueTab = ({ data, analysis, baseline, model, setModel }: { data: LeagueD
         format={(v) => (v === 0 ? 'off' : `${v} wk`)}
         onChange={(v) => setModel({ ...model, halfLife: v })}
         hint="How fast old weeks fade in “Now” WAR and roster strength. A week this old counts half."
-      />
-      <Param
-        name="riskAversion"
-        onRelease
-        label="Risk aversion"
-        value={model.riskAversion}
-        def={DEFAULT_MODEL.riskAversion}
-        min={0}
-        max={1}
-        step={0.05}
-        format={(v) => v.toFixed(2)}
-        onChange={(v) => setModel({ ...model, riskAversion: v })}
-        hint={
-          <>
-            <N>PPG − λ·σ</N>. Raise it to favour floors over ceilings.
-          </>
-        }
       />
     </Panel>
   )

@@ -22,11 +22,9 @@ export type ModelConfig = {
   benchFactor: number
   /** Half-life in weeks for recency weighting. 0 disables it. */
   halfLife: number
-  /** Penalty per point of weekly standard deviation for the risk-adjusted view. */
-  riskAversion: number
 }
 
-export const DEFAULT_MODEL: ModelConfig = { benchFactor: 0.6, halfLife: 4, riskAversion: 0.25 }
+export const DEFAULT_MODEL: ModelConfig = { benchFactor: 0.6, halfLife: 4 }
 
 export type ReplacementLevels = Record<number, Record<string, number>> // week -> pos -> pts
 
@@ -154,7 +152,6 @@ export type PlayerValue = {
   sd: number
   floor: number
   ceiling: number
-  riskAdjPpg: number
   parPerGame: number
   war: number
   /** Recency-weighted WAR per game: what the player is worth right now. */
@@ -208,7 +205,6 @@ export const playerValues = (
       sd,
       floor: quantile(sorted, 0.25),
       ceiling: quantile(sorted, 0.75),
-      riskAdjPpg: ppg - config.riskAversion * sd,
       parPerGame: par / weekly.length,
       war,
       recentWarPerGame: wSum ? wWar / wSum : 0,

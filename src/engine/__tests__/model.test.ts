@@ -84,7 +84,6 @@ describe('war', () => {
     const values = playerValues(weekPoints, [1, 2], players, levels, 10, {
       benchFactor: 0.5,
       halfLife: 0,
-      riskAversion: 0,
     })
     expect(values.rb1.parPerGame).toBeCloseTo(4)
     expect(values.rb1.war).toBeGreaterThan(0)
