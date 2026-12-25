@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 // The real library on an iPhone (no Vibration API). A switch clicked from code plays nothing there, so src/shared/lib/haptics

@@ -1,10 +1,10 @@
 # Fantasy
 
-Vite + React 19 + Tailwind 4 (`@tailwindcss/vite`, its optimizer off so Vite minifies CSS for `build.target`; no `tailwind.config.js` or PostCSS config): one hash-routed page (`index.html`, `src/main.tsx`, `src/App.tsx`), built as a static site. `npm run dev` (http://localhost:3040), `npm test`, `npx tsc --noEmit`. `npm run build` writes `out/` (hashed code, styles and faces under `/assets/`; `public/` copied as is), then `scripts/sw-manifest.mjs` writes the service worker's file list and the page's version. Build-time settings are `VITE_*` variables (`import.meta.env`). Pushes to `main` deploy to ff.sujeff.com.
+Vite + React 19 + Tailwind 4 (`@tailwindcss/vite`, its optimizer off so Vite minifies CSS for `build.target`; no `tailwind.config.js` or PostCSS config): one hash-routed page (`index.html`, `src/main.tsx`, `src/App.tsx`), built as a static site. `npm run dev` (http://localhost:3040), `npm run check` (every check at once), `npm test`, `npx tsc --noEmit`. `npm run build` writes `out/` (hashed code, styles and faces under `/assets/`; `public/` copied as is), then `scripts/sw-manifest.mjs` writes the service worker's file list and the page's version. Build-time settings are `VITE_*` variables (`import.meta.env`). Pushes to `main` deploy to ff.sujeff.com.
 
 ## Layout
 
-`src/features/<name>/` holds a page and what only it uses (views, sheets, hooks, and its own `lib/`); `src/shared/` (`ds/` primitives, `shell/`, `store/`, `ui/`, `hooks/`, `lib/`), `src/engine/` (the model, forecast, simulations, trade and lineup logic) and `src/data/` (Sleeper, ESPN, snapshots, caches) hold what two or more features use. `src/App.tsx`, `src/main.tsx` and `src/app/` wire the features together. A feature imports shared, engine and data, and another feature only through the few files `src/__tests__/boundaries.test.ts` lists (with why); shared, engine and data import no feature. Imports across those parts use the `@/` alias (src/, in tsconfig.json and vite.config.mts); within one, relative paths. Tests live in a `__tests__` folder beside the code they test; fixtures shared between tests in `src/__tests__/`.
+`src/features/<name>/` holds a page and what only it uses (views, sheets, hooks, and its own `lib/`); `src/shared/` (`ds/` primitives, `shell/`, `store/`, `ui/`, `hooks/`, `lib/`), `src/engine/` (the model, forecast, simulations, trade and lineup logic) and `src/data/` (Sleeper, ESPN, snapshots, caches) hold what two or more features use. `src/App.tsx`, `src/main.tsx` and `src/app/` wire the features together. A feature imports shared, engine and data, and another feature only through the few files `src/__tests__/boundaries.test.ts` lists (with why); shared, engine and data import no feature. Imports across those parts use the `@/` alias (src/, in tsconfig.json and vite.config.mts); within one, relative paths. Tests live in a `__tests__` folder beside the code they test; fixtures shared between tests in `src/__tests__/`. Tests run without a page; one that needs `document` or `window` starts with `// @vitest-environment jsdom`.
 
 Shared state lives in one store (`src/shared/store/appStore.ts`, on `src/shared/store/store.ts`: `useSyncExternalStore` with selectors), read by slice: `useFantasy('data', 'analysis')` re-renders when those change, not on a nudge or a sheet. Server data stays in `src/data/sleeper.ts`'s caches and the live week's store (`src/shared/hooks/useLiveWeek.ts`).
 
@@ -37,13 +37,15 @@ Check UI changes in a browser at 320, 390, 768 and 1280px, in a light and a dark
 - scripts/audits/fixedbottom.cjs: nothing fixed on the phone's bottom edge
 - scripts/audits/cls.cjs: layout shift per route at 390 and 1280
 - scripts/audits/har.cjs: HAR replay helper for league data
+- scripts/audits/settle.cjs: waits until the app has finished, and runs an audit's pages several at once (JOBS)
 - scripts/audits/sw.cjs: the service worker on production builds (offline, deploy, data; takeover when asked for)
 
 They replay a recorded league from `.audit/league.har` with its identity in `.audit/league.json` (both gitignored; see the header of har.cjs), or the anonymized fixture when `.audit/` is absent, against the app on `PORT` (default 3040, `npm run dev`); for a production build, `npm run preview` serves out/ on 3041 (`PORT=3041`). Preview has its own port so the production build's service worker never answers for the dev server (which also unregisters any it finds).
 
-### Checks, once per round before merge
-- npx tsc --noEmit -p . and npx vitest run
-- npm run lint: outtrue's design-system rules (oxlint.config.mts; primitives in src/shared/ds, listed in its INDEX.md)
-- npm run build (out/ must be byte-identical when built twice from one commit)
-- The four audits above, plus no horizontal overflow at 320
-- CI runs the same on every PR (.github/workflows/checks.yml, job "checks"): tsc, lint, tests, build, then heights.cjs (390, 1280), fixedbottom.cjs and sw.cjs (offline, data) on out/ against the anonymized fixture (scripts/audits/fixture, from anonymize-har.cjs; never commit .audit/)
+### Checks
+- While working: `npm run check -- types changed` (types, and only the tests the branch's changes reach).
+- Once per round, before pushing: `npm run check`. It runs types, lint (outtrue's design-system rules: oxlint.config.mts, primitives in src/shared/ds, listed in its INDEX.md), tests and the build side by side, then heights.cjs (390, 1280) and fixedbottom.cjs on that build, in about a minute and a half. One line per check, the whole output of any that fails. Don't run its parts one after another.
+- By hand when the change can affect them: cls.cjs (load paths, lazy chunks), no horizontal overflow at 320, and out/ byte-identical when built twice from one commit (build config).
+- Don't repeat locally what CI is already running on the same commit, and don't sleep in a loop for it: subscribe to the PR and carry on.
+- A browser script waits with `install` and `settle` from scripts/audits/settle.cjs (the page says when it is done), never a fixed `waitForTimeout`.
+- CI runs the same on every PR (.github/workflows/checks.yml): types and lint, tests, and one job per audit (heights.cjs at 390 and at 1280, fixedbottom.cjs, sw.cjs offline and data), side by side on out/ against the anonymized fixture (scripts/audits/fixture, from anonymize-har.cjs; never commit .audit/); "checks" passes when all of them do. A push with no PR runs nothing (Run workflow does). deploy.yml skips the tests for a merge whose files are exactly what a PR's checks passed.

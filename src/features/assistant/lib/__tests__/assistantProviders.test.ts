@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { runTurn, houseStatus, keys, testKey, listModels } from '..'
 import { AsgmError, complete, resetHouseVersion, toAnthropicMessages, toGeminiContents, toOpenAiMessages, type CompleteReq, type Msg } from '../providers'

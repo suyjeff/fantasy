@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { describe, expect, it } from 'vitest'
 import { FEED_TTL } from '../gameTime'
 import { calendarSig, endsFrom, feedFrom, freshGames, freshMatchups, nextWindow, pendingSettle, shouldPoll, weekGames, weekOn, weekSettled } from '../liveWeek'

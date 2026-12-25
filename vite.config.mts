@@ -101,7 +101,9 @@ export default defineConfig({
   // Not the dev server's port: a production build's service worker registered here must never serve the dev server.
   preview: { port: 3041, strictPort: true },
   test: {
-    environment: 'jsdom',
+    // A test that needs a page says so on its first line (// @vitest-environment jsdom): making one takes longer than
+    // most tests do.
+    environment: 'node',
     // The grades worker has its own install and runs on Cloudflare; its pure logic is tested from src/**/__tests__.
     // The live accuracy suite reads Sleeper's API on its own schedule: npm run test:accuracy.
     exclude: [...configDefaults.exclude, 'workers/**', 'tests/accuracy/**', 'research/**'],
