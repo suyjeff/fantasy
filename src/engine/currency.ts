@@ -300,19 +300,18 @@ export const describeStanding = (st: Standing) => {
 
 /**
  * Sort a deal into a tier, from the side of the team giving `gives` and getting `gets` (plus `faab`, in dollars and
- * its worth to them in pts/wk; negative when they pay it). `prices` are the values the read is on, or null to judge
- * on standing alone.
+ * its worth to them in pts/wk; negative when they pay it). `prices` are the values the read is on.
  */
 export const dealTier = (input: {
   gives: string[]
   gets: string[]
-  prices: Record<string, number> | null
+  prices: Record<string, number>
   currency?: Currency
   faab?: { dollars: number; value: number } | null
 }): TierRead => {
   const { gives, gets, prices, currency } = input
   const standing = currency?.standing ?? {}
-  const price = (id: string, owned: boolean) => (prices ? playerValue(id, prices, currency, owned) : 0)
+  const price = (id: string, owned: boolean) => playerValue(id, prices, currency, owned)
   // Without a standing, a player is judged by his price alone: worth something, or a cut candidate.
   const roleOf = (id: string): Role => standing[id]?.role ?? (price(id, true) >= LOPSIDED.floor.useful ? 'useful' : 'scrub')
   // Each player's worth worked out once, not again in every comparison: the trade search runs this on every package.

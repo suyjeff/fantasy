@@ -10,9 +10,9 @@ import type { Analysis } from '../analysis'
 import type { Models } from '../models'
 import { scoutTeam } from '../scout'
 import { ATTACHMENT, starValue, tradeCurrency, tradeValue } from '../currency'
-import type { TradeIdea } from '../trades'
 import type { LeagueData } from '@/data/useLeagueData'
 import type { PlayerMap, SleeperTransaction } from '@/data/types'
+import { CALM, PLAIN } from '@/__tests__/builders'
 
 const P = (id: string, name: string, pos: string, team: string | null = null): PlayerMap[string] => ({ id, name, pos, fpos: [pos], team, status: null, injury: null, age: null, exp: null })
 
@@ -171,12 +171,12 @@ describe('behavior', () => {
     expect(b.teams[2].bought.WR).toBe(2)
   })
   it('reads an offer as likelier when it helps them and comes from an active trader', () => {
-    const idea = { partnerId: 1, give: ['g'], get: ['t'], theirGain: 1, valueAsk: 0 } as unknown as TradeIdea
-    const active = acceptRead(idea, 2, b, null)
-    const quiet = acceptRead({ ...idea, partnerId: 3 }, 2, b, null)
+    const idea = { partnerId: 1, give: ['g'], get: ['t'], theirGain: 1, valueAsk: 0 }
+    const active = acceptRead(idea, 2, b, null, PLAIN, null, CALM)
+    const quiet = acceptRead({ ...idea, partnerId: 3 }, 2, b, null, PLAIN, null, CALM)
     expect(active.index).toBeGreaterThan(quiet.index)
     expect(active.reasons).toContain('has traded with you before')
-    const overpay = acceptRead(idea, 2, b, { t: 8, g: 1 })
+    const overpay = acceptRead(idea, 2, b, { t: 8, g: 1 }, PLAIN, null, CALM)
     expect(overpay.index).toBeLessThan(active.index)
     expect(overpay.perceivedAsk).toBeCloseTo(starValue(8) - starValue(1), 2)
   })

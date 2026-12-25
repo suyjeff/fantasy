@@ -9,6 +9,7 @@ import type { TeamSeason } from '../power'
 import { findTrades, type Horizon, type TradeIdea } from '../trades'
 import { lastName } from '@/shared/lib/names'
 import type { PlayerMap } from '@/data/types'
+import { PLAIN } from '@/__tests__/builders'
 
 const P = (id: string, pos: string, injury: string | null = null): PlayerMap[string] => ({ id, name: `First ${id}`, pos, fpos: [pos], team: 'KC', status: null, injury, age: null, exp: null })
 
@@ -129,15 +130,15 @@ describe('buy low, sell high', () => {
 })
 
 describe('the trade read with momentum', () => {
-  const idea = { partnerId: 1, give: ['g'], get: ['t'], theirGain: 0.5, valueAsk: 0, perWeek: [] } as unknown as TradeIdea
+  const idea = { partnerId: 1, give: ['g'], get: ['t'], theirGain: 0.5, valueAsk: 0 }
   const perceived = { t: 6, g: 6 }
   const form = (kind: PlayerForm['kind'], factor: number): PlayerForm => ({ kind, name: 'T', actual: 4, expected: 14, z: 1.5, factor })
   const calm: Momentum = { form: {}, teams: {}, market: perceived }
 
   it('asks less of them for a buy-low and more for a sell-high', () => {
-    const plain = acceptRead(idea, 2, null, perceived, undefined, null, calm)
-    const low = acceptRead(idea, 2, null, perceived, undefined, null, { ...calm, form: { t: form('buy-low', 0.88) } })
-    const high = acceptRead(idea, 2, null, perceived, undefined, null, { ...calm, form: { t: form('sell-high', 1.12) } })
+    const plain = acceptRead(idea, 2, null, perceived, PLAIN, null, calm)
+    const low = acceptRead(idea, 2, null, perceived, PLAIN, null, { ...calm, form: { t: form('buy-low', 0.88) } })
+    const high = acceptRead(idea, 2, null, perceived, PLAIN, null, { ...calm, form: { t: form('sell-high', 1.12) } })
     expect(low.perceivedAsk!).toBeLessThan(plain.perceivedAsk!)
     expect(high.perceivedAsk!).toBeGreaterThan(plain.perceivedAsk!)
     expect(low.index).toBeGreaterThanOrEqual(plain.index)
@@ -149,25 +150,25 @@ describe('the trade read with momentum', () => {
   })
 
   it('reads a sell-high you send as worth more to them', () => {
-    const plain = acceptRead(idea, 2, null, perceived, undefined, null, calm)
-    const sell = acceptRead(idea, 2, null, perceived, undefined, null, { ...calm, form: { g: form('sell-high', 1.12) } })
+    const plain = acceptRead(idea, 2, null, perceived, PLAIN, null, calm)
+    const sell = acceptRead(idea, 2, null, perceived, PLAIN, null, { ...calm, form: { g: form('sell-high', 1.12) } })
     expect(sell.perceivedAsk!).toBeLessThan(plain.perceivedAsk!)
     expect(sell.index).toBeGreaterThan(plain.index)
     expect(sell.signals[0].text).toContain('sell high')
   })
 
   it('moves the ask on the trade market when there is no consensus', () => {
-    const plain = acceptRead({ ...idea, valueAsk: 2 }, 2, null, null, undefined, null, calm)
-    const low = acceptRead({ ...idea, valueAsk: 2 }, 2, null, null, undefined, null, { ...calm, form: { t: form('buy-low', 0.88) } })
+    const plain = acceptRead({ ...idea, valueAsk: 2 }, 2, null, null, PLAIN, null, calm)
+    const low = acceptRead({ ...idea, valueAsk: 2 }, 2, null, null, PLAIN, null, { ...calm, form: { t: form('buy-low', 0.88) } })
     expect(plain.perceivedAsk).toBeNull()
     expect(low.index).toBeGreaterThan(plain.index)
   })
 
   it('raises the odds for a team on a losing run, lowers them for a hot one, and stays bounded', () => {
     const mood = (urgency: number, streak: number) => ({ ...calm, teams: { 1: { rosterId: 1, streak, urgency, playoffs: 0.5, bubble: true, text: urgency ? 'run' : null } } })
-    const plain = acceptRead(idea, 2, null, perceived, undefined, null, calm)
-    const losing = acceptRead(idea, 2, null, perceived, undefined, null, mood(1, -5))
-    const winning = acceptRead(idea, 2, null, perceived, undefined, null, mood(-0.6, 5))
+    const plain = acceptRead(idea, 2, null, perceived, PLAIN, null, calm)
+    const losing = acceptRead(idea, 2, null, perceived, PLAIN, null, mood(1, -5))
+    const winning = acceptRead(idea, 2, null, perceived, PLAIN, null, mood(-0.6, 5))
     expect(losing.index).toBeGreaterThan(plain.index)
     expect(winning.index).toBeLessThan(plain.index)
     expect(losing.logit - plain.logit).toBeLessThanOrEqual(0.4 + 1e-9)

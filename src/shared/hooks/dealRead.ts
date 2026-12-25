@@ -1,7 +1,6 @@
 import { useDeferredValue, useEffect, useMemo, useState } from 'react'
-import type { AcceptRead } from '@/engine/behavior'
+import type { AcceptRead, Offer } from '@/engine/behavior'
 import { dealActive, readDeal, rostersOf, type Deal, type DealRead, type DealSide } from '@/engine/deal'
-import type { TradeIdea } from '@/engine/trades'
 import { useFantasy, useTradeRead } from '@/shared/store/fantasy'
 
 // Pricing a deal for every side, apart from the trade builder (src/features/trades/TradeBuilder) so what only shows a deal's
@@ -64,33 +63,14 @@ export const useDealRead = (deal: Deal, on = true): DealRead | null => {
  * Each other manager's read of their side, and the odds that every one of them says yes (taken as independent), with
  * your grades applied, as the trade cards show it.
  */
-export const acceptOf = (read: DealRead | null, me: number, tradeRead: (idea: TradeIdea, graded?: boolean) => AcceptRead) => {
+export const acceptOf = (read: DealRead | null, me: number, tradeRead: (idea: Offer, graded?: boolean) => AcceptRead) => {
   const accept: Record<number, AcceptRead> = {}
   if (!read) return { accept, odds: null }
-  const mine = read.sides.find((s) => s.rosterId === me)
   for (const s of read.sides) {
     if (s.rosterId === me || (!s.receives.length && !s.sends.length && !s.faab)) continue
-    const idea: TradeIdea = {
-      partnerId: s.rosterId,
-      give: s.receives,
-      get: s.sends,
-      shape: s.sends.length === s.receives.length ? 'swap' : s.sends.length > s.receives.length ? 'depth' : 'consolidate',
-      myGain: mine?.lineup ?? 0,
-      // Lineup alone: the read counts the FAAB once, in what the deal is worth to them (idea.faab), the way it counts
-      // a suggestion's sweetener, so a deal reads the same here as on its card.
-      theirGain: s.lineup,
-      myCost: 0,
-      valueAsk: s.ask,
-      weeksBetter: s.weeksBetter,
-      weeks: s.perWeek.length,
-      fills: null,
-      myCuts: [],
-      theirCuts: s.cuts,
-      mutual: Math.min(mine?.lineup ?? 0, s.lineup),
-      perWeek: s.perWeek.map((w) => ({ week: w.week, mine: 0, theirs: w.delta })),
-      faab: s.faab,
-    }
-    accept[s.rosterId] = tradeRead(idea, true)
+    // Lineup alone in `theirGain`: the read counts the FAAB once, in what the deal is worth to them, the way it counts a
+    // suggestion's sweetener, so a deal reads the same here as on its card.
+    accept[s.rosterId] = tradeRead({ partnerId: s.rosterId, give: s.receives, get: s.sends, theirGain: s.lineup, valueAsk: s.ask, faab: s.faab }, true)
   }
   const reads = Object.values(accept)
   return { accept, odds: reads.length ? reads.reduce((a, r) => a * (r.index / 100), 1) : null }

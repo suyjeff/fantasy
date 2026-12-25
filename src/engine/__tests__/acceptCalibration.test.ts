@@ -3,12 +3,13 @@
 // The fixture league (assistantFixture) is a real 10-team league; its suggestions, and the packages built around a target, are the
 // deals people see, so the bands are checked there, tier by tier, alongside small synthetic reads for each term.
 import { describe, expect, it } from 'vitest'
-import { ACCEPT, acceptRead, bandOf, leagueBehavior, oddsCaveat, ODDS_MIN, ODDS_SCALE, oddsLabel, oddsPhrase, TIER_CAP, type AcceptRead, type Band, type LeagueBehavior, type TeamBehavior } from '../behavior'
+import { ACCEPT, acceptRead, bandOf, leagueBehavior, oddsCaveat, ODDS_MIN, ODDS_SCALE, oddsLabel, oddsPhrase, TIER_CAP, type AcceptRead, type Band, type LeagueBehavior, type Offer, type TeamBehavior } from '../behavior'
 import { applyLessons, learn } from '../grades'
 import { tradeBase } from '../search'
 import { DEFAULT_TRADE_CONFIG, findTrades, packageGives, scoreTrades, SUGGESTED_TRADE_CONFIG, type TradeIdea } from '../trades'
 import { THEMES, contrast, mix, type Tokens } from '@/shared/lib/themes'
 import { fixtureLeague } from '@/__tests__/assistantFixture'
+import { CALM, PLAIN } from '@/__tests__/builders'
 
 const median = (xs: number[]) => {
   const s = [...xs].sort((a, b) => a - b)
@@ -17,7 +18,7 @@ const median = (xs: number[]) => {
 
 // ---- Synthetic reads: one partner (1), you (2), a player each way priced by `perceived` ----
 
-const idea = (o: Partial<TradeIdea> = {}): TradeIdea => ({ partnerId: 1, give: ['g'], get: ['t'], theirGain: 0, valueAsk: 0, perWeek: [], ...o }) as unknown as TradeIdea
+const idea = (o: Partial<Offer> = {}): Offer => ({ partnerId: 1, give: ['g'], get: ['t'], theirGain: 0, valueAsk: 0, ...o })
 const team = (o: Partial<TeamBehavior> = {}): TeamBehavior => ({
   rosterId: 1,
   moves: 12,
@@ -32,7 +33,7 @@ const team = (o: Partial<TeamBehavior> = {}): TeamBehavior => ({
 })
 const league = (t: Partial<TeamBehavior> = {}): LeagueBehavior => ({ teams: { 1: team(t) }, trades: [] })
 /** A read where they give a player worth `t` and get one worth `g` (pts/wk), at even standing. */
-const at = (t: number, g: number, o: Partial<TradeIdea> = {}, b: LeagueBehavior | null = league()) => acceptRead(idea(o), 2, b, { t, g }, undefined, null, null)
+const at = (t: number, g: number, o: Partial<Offer> = {}, b: LeagueBehavior | null = league()) => acceptRead(idea(o), 2, b, { t, g }, PLAIN, null, CALM)
 
 describe('the scale the read is said in', () => {
   it('spans 0 to 100 with one word per index, lowest first, and keeps the anchors: 4 is unrealistic, 10 a long shot', () => {

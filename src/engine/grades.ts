@@ -20,7 +20,7 @@
 // they are also sent, anonymously, and the league's other grades arrive as a prior: your own grades
 // dominate, and the shared ones count for less as they thin out.
 
-import { ACCEPT_VERSION, type AcceptRead } from './behavior'
+import { ACCEPT_VERSION, type AcceptRead, type Offer } from './behavior'
 import { GRADES, gradedX, RECENTER_V1, residualOf, TARGET, type ManagerTerms } from '../../workers/grades/src/aggregate'
 import { PRICING_VERSION } from './currency'
 import { blendGlobal, blendOffset, shareGrades, SHARED_DORMANT_MIN, type SharedPrior } from '@/data/sharedGrades'
@@ -189,7 +189,7 @@ export const ruledOutBy = (idea: Pick<TradeIdea, 'partnerId' | 'give' | 'get'>, 
 /** A read with your grades applied: the same terms, then the lessons on top, each one said out loud. */
 export const applyLessons = (
   read: AcceptRead,
-  idea: TradeIdea,
+  idea: Offer,
   lessons: Lessons | null | undefined,
   names: (id: string) => string,
   posOf: (id: string) => string | undefined,

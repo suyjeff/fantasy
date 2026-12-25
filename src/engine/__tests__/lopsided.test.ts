@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { acceptRead, bandOf } from '../behavior'
+import { acceptRead, bandOf, type Offer } from '../behavior'
 import type { Consensus } from '../consensus'
 import { dealTier, rosterStanding, tradeCurrency, type Currency } from '../currency'
 import { faabTradeValue, type Faab } from '../faab'
@@ -10,6 +10,7 @@ import { startingSlots } from '../lineup'
 import type { Momentum } from '../momentum'
 import { findTrades, type Horizon, type TradeIdea } from '../trades'
 import type { PlayerMap } from '@/data/types'
+import { CALM, PLAIN } from '@/__tests__/builders'
 
 // A 12-team league, one roster read closely (theirs, roster 1), yours (2), and ten more that only fill the pool, so
 // "rostered in a league this size" means what it does in a real one: about 150 skill players.
@@ -83,25 +84,8 @@ const FAAB: Faab = {
 }
 
 /** You send `give` and get `get` from roster 1; their lineup moves by `theirGain`. */
-const idea = (give: string[], get: string[], theirGain = 0, faab?: number): TradeIdea => ({
-  partnerId: 1,
-  give,
-  get,
-  shape: 'swap',
-  myGain: 1,
-  theirGain,
-  myCost: 0,
-  valueAsk: 0,
-  weeksBetter: 3,
-  weeks: 3,
-  fills: null,
-  myCuts: [],
-  theirCuts: [],
-  mutual: 0,
-  perWeek: [],
-  faab,
-})
-const read = (i: TradeIdea, faab: Faab | null = FAAB) => acceptRead(i, 2, null, prices, currency, faab, null)
+const idea = (give: string[], get: string[], theirGain = 0, faab?: number): Offer => ({ partnerId: 1, give, get, theirGain, valueAsk: 0, faab })
+const read = (i: Offer, faab: Faab | null = FAAB) => acceptRead(i, 2, null, prices, currency, faab, CALM)
 
 describe('standing', () => {
   const st = currency.standing!
@@ -180,7 +164,7 @@ describe('lopsided offers', () => {
     expect(r.reasons).toContain('asks a lot more than it gives')
     expect(r.index).toBeLessThanOrEqual(15)
     // Steeper than the plain linear read of the same ask.
-    const plain = acceptRead(idea(['downs'], ['brown'], -0.5), 2, null, prices, undefined, FAAB, null)
+    const plain = acceptRead(idea(['downs'], ['brown'], -0.5), 2, null, prices, PLAIN, FAAB, CALM)
     expect(r.logit).toBeLessThan(plain.logit)
   })
 
@@ -194,7 +178,7 @@ describe('lopsided offers', () => {
     expect(slight.tier).toBe('fair')
     expect(slight.index).toBeGreaterThanOrEqual(20)
     // Same deal, same number as before the tiers: the plain read is untouched for fair deals.
-    const plain = acceptRead(idea(['downs'], ['waddle'], 0.2), 2, null, prices, { factor: currency.factor, attached: currency.attached }, FAAB, null)
+    const plain = acceptRead(idea(['downs'], ['waddle'], 0.2), 2, null, prices, { factor: currency.factor, attached: currency.attached }, FAAB, CALM)
     expect(slight.logit).toBeCloseTo(plain.logit, 9)
   })
 })
@@ -276,13 +260,13 @@ describe('FAAB in a lopsided offer', () => {
     }
     const px = { s: 1.4, t: 0.2, a: 0.4, b: 0.4 }
     const i = idea(['a', 'b'], ['s', 't'], -1)
-    const r = acceptRead(i, 2, null, px, cur, FAAB, null)
+    const r = acceptRead(i, 2, null, px, cur, FAAB, CALM)
     expect(r.faab).not.toBeNull()
     expect(r.tier).toBe('overpay')
     const before = dealTier({ gives: ['s', 't'], gets: ['a', 'b'], prices: px, currency: cur })
     expect(before.tier).toBe('overpay')
     // The same deal with the FAAB already in it: the read the advice promises.
-    const paid = acceptRead({ ...i, faab: r.faab! }, 2, null, px, cur, FAAB, null)
+    const paid = acceptRead({ ...i, faab: r.faab! }, 2, null, px, cur, FAAB, CALM)
     expect(paid.tier).toBe('overpay')
     expect(r.logit).toBeCloseTo(paid.logit, 9)
     // Better than the overpay penalty on the deal without the money would make it.

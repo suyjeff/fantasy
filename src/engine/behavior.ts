@@ -299,6 +299,9 @@ export const managerTerms = (team: TeamBehavior | null | undefined): { v1: numbe
   return { v1, v2 }
 }
 
+/** What the read needs of a deal: a suggestion, or one side of a deal in the builder. */
+export type Offer = Pick<TradeIdea, 'partnerId' | 'give' | 'get' | 'theirGain' | 'valueAsk' | 'faab'>
+
 export type AcceptRead = {
   /** 0–100: how likely they are to say yes, shown as its band's word (oddsLabel) and used to sort. Judgment, set to read sensibly, not fitted. */
   index: number
@@ -347,23 +350,22 @@ export type AcceptRead = {
  * a small gap but never buys a star.
  */
 export const acceptRead = (
-  idea: TradeIdea,
+  idea: Offer,
   me: number,
   behavior: LeagueBehavior | null,
   perceived: Record<string, number> | null,
-  currency?: Currency,
-  faab?: Faab | null,
-  momentum?: Momentum | null,
+  currency: Currency,
+  faab: Faab | null,
+  momentum: Momentum,
 ): AcceptRead => {
   const signals: AcceptRead['signals'] = []
   const say = (text: string, tone: 'pos' | 'neg' | 'neutral') => signals.push({ text, tone })
   // Recent form, as the room prices it this week: a player off a dud cheaper, one off a spike dearer. Applied to
   // whichever price the read uses (consensus, or the trade market the deal was valued on), as a shift in the ask.
-  const form = momentum?.form ?? {}
-  const base = perceived ?? momentum?.market ?? null
+  const { form } = momentum
+  const base = perceived ?? momentum.market
   const moved = (ids: string[]) => ids.filter((id) => form[id])
   const shiftOf = (ids: string[], owned: boolean) => {
-    if (!base || !ids.length) return 0
     const now: Record<string, number> = {}
     for (const id of ids) now[id] = Math.max(0, base[id] ?? 0) * form[id].factor
     return tradeValue(ids, now, currency, owned) - tradeValue(ids, base, currency, owned)
@@ -377,7 +379,7 @@ export const acceptRead = (
   const ask = perceivedAsk ?? idea.valueAsk + shift - faabIn
   // How lopsided it reads, on the same prices (form included), with each player's standing as a floor.
   const ids = [...idea.get, ...idea.give]
-  const prices = base ? Object.fromEntries(ids.map((id) => [id, Math.max(0, base[id] ?? 0) * (form[id]?.factor ?? 1)])) : null
+  const prices = Object.fromEntries(ids.map((id) => [id, Math.max(0, base[id] ?? 0) * (form[id]?.factor ?? 1)]))
   const tierOf = (extra: number) =>
     dealTier({ gives: idea.get, gets: idea.give, prices, currency, faab: faab && dollars + extra ? { dollars: dollars + extra, value: faabIn + (extra ? faabTradeValue(faab, extra) : 0) } : null })
   const tier = tierOf(0)
@@ -394,7 +396,7 @@ export const acceptRead = (
   const level = judged.tier
   const askNet = sweetener && !bad ? ask - faabTradeValue(faab!, sweetener) : ask
   // A team on a losing run wants a move.
-  const mood = momentum?.teams[idea.partnerId]
+  const mood = momentum.teams[idea.partnerId]
   const urgency = mood?.urgency ?? 0
   const W = ACCEPT
   const gain = idea.theirGain
