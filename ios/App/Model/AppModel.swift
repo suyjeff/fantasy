@@ -35,6 +35,10 @@ final class AppModel {
     private(set) var discarded: DealArg?
     /// The trades set side by side, in every league.
     private var shelf: [Draft] = [] { didSet { remembered.compared = shelf } }
+    /// The shared link that is being opened.
+    private var link: SharedLink?
+    /// What stood in its way, or who it was opened without.
+    var linkNote: LinkNote?
     /// The builder is up.
     var isBuilding = false
     /// It is to open once the tray it was asked for from is gone.
@@ -58,6 +62,7 @@ final class AppModel {
     init(_ launch: Launch?) {
         let client = Client(folder: nil, site: nil)
         get = { try await client.get($0) }
+        link = launch?.link.flatMap { SharedLink($0) }
         #if TEST_LEAGUES
         if let launch, launch.recorded {
             home = Recorded.home()
@@ -141,6 +146,47 @@ final class AppModel {
     func trayLeft() { if opensBuilder { (opensBuilder, isBuilding) = (false, true) } }
     func discard() { (discarded, draft, isBuilding) = (deal, nil, false) }
 
+    // ---------- Shared links ----------
+
+    func follow(_ url: URL) { if let link = SharedLink(url) { self.link = link } }
+    /// Changes when there is something to do about the link: it has come, or a league is ready for it.
+    var linkStep: LinkStep? {
+        guard let link, let league, let settings = league.settings, league.stage == .ready else { return nil }
+        return LinkStep(link: link, league: settings.leagueId)
+    }
+    /// Opens the link in its league, by way of that league when it is another of yours.
+    func openLink() async {
+        guard let link, let league, let asked = league.asked, let settings = league.settings, linkStep != nil else { return }
+        switch link.way(from: asked, settings) {
+        case .open(let other):
+            choose(other)
+            return
+        case .nowhere: linkNote = LinkNote(title: "Can't Open That Link", text: SharedLink.elsewhere)
+        case .here:
+            trail.close()
+            switch link.what {
+            case .reveal(let week):
+                guard let slice = try? await league.ask(.reveal, RevealArg(week: week)) else { return }
+                if let week = slice.week { reveal = RevealShown(week: week, seen: slice.seen) } else { linkNote = LinkNote(title: "Can't Open That Link", text: slice.note ?? "") }
+            case .trade(let text):
+                guard let slice = try? await league.ask(.openTrade, OpenTradeArg(text)) else { return }
+                if let deal = slice.deal, me != nil {
+                    // It opens once the note has been read.
+                    if let note = slice.note { linkNote = LinkNote(title: "The Trade Has Changed", text: note, deal: deal) } else { open(shared: deal) }
+                } else {
+                    linkNote = LinkNote(title: "Can't Open That Link", text: slice.note ?? "You have no team in that league.")
+                }
+            }
+        }
+        self.link = nil
+    }
+    /// In the builder. The one being built there can be had back.
+    func open(shared deal: DealArg) {
+        let had = self.deal
+        build(deal)
+        if let had, had.terms != deal.terms, !had.terms.isEmpty { discarded = had }
+    }
+
     // ---------- Trades side by side ----------
 
     /// This league's, in the order they were added.
@@ -186,6 +232,20 @@ final class AppModel {
     }
 
     var me: TeamRef? { league?.settings?.team }
+}
+
+/// A shared link, and the league that is open as it comes.
+struct LinkStep: Equatable {
+    let link: SharedLink
+    let league: LeagueID
+}
+
+/// What to say about a shared link.
+struct LinkNote {
+    let title: String
+    let text: String
+    /// The trade to open after it.
+    var deal: DealArg?
 }
 
 /// A reveal to play, or one already seen to look at.

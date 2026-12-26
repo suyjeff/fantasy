@@ -8,7 +8,7 @@
 
 import type { LeagueData } from '@/data/loadLeague'
 import type { Analysis } from './analysis'
-import type { Deal, DealRead } from './deal'
+import { dealActive, type Deal, type DealRead } from './deal'
 import type { Leverage } from './forecast'
 import { formText } from './momentum'
 import { makeLineupEval, slotFill, type TradeSearchInput } from './trades'
@@ -393,6 +393,19 @@ export const shareContext = (data: LeagueData, analysis: Analysis, me: number): 
 /** A deal as a link carries it: `from.to.player` for each move and `from.to.$dollars` for each payment, comma-joined. */
 export const encodeDeal = (d: { moves: [string, number, number][]; faab: [number, number, number][] }) =>
   [...d.moves.map(([p, f, t]) => `${f}.${t}.${p}`), ...d.faab.map(([f, t, dollars]) => `${f}.${t}.$${dollars}`)].join(',')
+
+/** The deal a shared link opens, without the players who have moved since, and what to say about it. No deal, and it can't be opened. */
+export const openShared = (text: string, analysis: Pick<Analysis, 'teamById'>): { deal: Deal | null; note: string | null } => {
+  const none = (note: string) => ({ deal: null, note })
+  const deal = parseTrade(text)
+  if (!deal) return none('That trade link is incomplete, so it can’t open. Ask whoever sent it for a new one.')
+  if (deal.teams.some((t) => !analysis.teamById[t])) return none('A team in that trade has left the league, so it can’t open. Ask whoever sent it for a new one.')
+  const moves = deal.moves.filter((m) => analysis.teamById[m.from]?.players.includes(m.player))
+  const moved = deal.moves.length - moves.length
+  const live: Deal = { ...deal, moves }
+  if (!dealActive(live)) return none('Everyone in that trade has moved since it was shared, so there is nothing left to open.')
+  return { deal: live, note: moved ? `${moved === 1 ? 'One player' : `${moved} players`} in that trade moved since it was shared, so ${moved === 1 ? 'he is' : 'they are'} left out.` : null }
+}
 
 /**
  * What a link stores: the card's words and numbers as printed, and the deal for the app. Pictures stay behind; roster

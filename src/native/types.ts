@@ -453,6 +453,9 @@ export type CompareSlice = {
   }[]
 }
 
+/** The deal in a shared link; null with why when it can't be opened, and a note with who was left out of it. */
+export type OpenTradeSlice = { deal: DealArg | null; note: string | null }
+
 /** A trade as whoever it is sent to sees it (src/engine/tradeShare): only what the deal does for them, or for everyone. */
 export type ShareTradeSlice = {
   /** Whom it is pitched to; null for the whole league. */

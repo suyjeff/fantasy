@@ -6,6 +6,7 @@ import {
   cardFileName,
   tradeText,
   cleanNote,
+  openShared,
   parseTrade,
   encodeDeal,
   linkMeta,
@@ -347,5 +348,20 @@ describe('a shared trade’s address', () => {
     const tooLong = parseDeepLink(`?league=abc&trade=${encodeURIComponent(`${longest},1`)}`)!
     expect(tooLong.trade).toBeUndefined()
     expect(tooLong.refused).toMatch(/longer than any trade/)
+  })
+})
+
+describe('a shared trade opened later', () => {
+  const analysis = { teamById: { 1: { players: ['a', 'b'] }, 2: { players: ['c'] } } } as unknown as Parameters<typeof openShared>[1]
+  it('opens whole, and without whoever has moved', () => {
+    expect(openShared('1.2.a,2.1.c', analysis)).toMatchObject({ deal: { teams: [1, 2], moves: [{ player: 'a' }, { player: 'c' }] }, note: null })
+    const left = openShared('1.2.a,2.1.gone', analysis)
+    expect(left.deal?.moves.map((m) => m.player)).toEqual(['a'])
+    expect(left.note).toContain('One player')
+  })
+  it('says why it can’t', () => {
+    expect(openShared('nonsense', analysis)).toMatchObject({ deal: null, note: expect.stringContaining('incomplete') })
+    expect(openShared('1.9.a', analysis)).toMatchObject({ deal: null, note: expect.stringContaining('left the league') })
+    expect(openShared('2.1.gone', analysis)).toMatchObject({ deal: null, note: expect.stringContaining('nothing left') })
   })
 })

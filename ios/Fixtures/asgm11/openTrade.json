@@ -1,0 +1,4 @@
+[
+{"arg":{"text":"2.4.12481,2.4.11586,2.4.5872,4.2.4866,4.2.12518"},"out":{"deal":{"teams":["2","4"],"moves":[{"player":"12481","from":"2","to":"4"},{"player":"11586","from":"2","to":"4"},{"player":"5872","from":"2","to":"4"},{"player":"4866","from":"4","to":"2"},{"player":"12518","from":"4","to":"2"}],"faab":[]},"note":null}},
+{"arg":{"text":"nonsense"},"out":{"deal":null,"note":"That trade link is incomplete, so it can’t open. Ask whoever sent it for a new one."}}
+]

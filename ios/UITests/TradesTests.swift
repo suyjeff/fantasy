@@ -123,6 +123,26 @@ final class TradesTests: XCTestCase {
         XCTAssertTrue(app.buttons["Undo Discard"].firstMatch.waitForExistence(timeout: 10), "There is no way back")
     }
 
+    /// A link to a trade opens the builder on it, and one from another league says why it doesn't.
+    @MainActor func testLinks() throws {
+        continueAfterFailure = true
+        let sent = try Fixture.read("wk13", "shareTrade")
+        let app = follow(sent.link.string)
+        XCTAssertTrue(app.staticTexts["verdict"].firstMatch.waitForExistence(timeout: 90), "The builder didn't open")
+        Thread.sleep(forTimeInterval: 2)
+        keep(app.screenshot(), as: "trades-link-light")
+        let other = follow("https://ff.sujeff.com/?league=999&reveal=9")
+        XCTAssertTrue(other.alerts["Can't Open That Link"].waitForExistence(timeout: 90), "Nothing says it can't")
+        keep(other.screenshot(), as: "link-elsewhere-light")
+    }
+    /// Not `open`, which waits for what the link's screen covers.
+    @MainActor private func follow(_ link: String) -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments = ["-fixture", "wk13", "-appearance", "light", "-link", link]
+        app.launch()
+        return app
+    }
+
     @MainActor private func tap(_ app: XCUIApplication, _ name: String) {
         let button = app.buttons[name].firstMatch
         XCTAssertTrue(button.waitForExistence(timeout: 10), "There is no \(name)")

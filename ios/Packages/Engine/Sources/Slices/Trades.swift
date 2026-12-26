@@ -231,6 +231,12 @@ public struct CompareSlice: Codable, Equatable, Sendable {
   }
 }
 
+/// The deal in a shared link: nil when it can't be opened, and the note says why. With one, the note says who was left out.
+public struct OpenTradeSlice: Codable, Equatable, Sendable {
+  @Nullable public var deal: DealArg?
+  @Nullable public var note: String?
+}
+
 /// A trade as whoever it is sent to sees it: only what the deal does for them, or for everyone.
 public struct ShareTradeSlice: Codable, Equatable, Sendable {
   /// Whom it is pitched to; nil for the whole league.

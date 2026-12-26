@@ -274,6 +274,12 @@ public struct DealsArg: Codable, Equatable, Sendable {
   public init(_ deals: [DealArg]) { self.deals = deals }
 }
 
+/// The trade in a link, as it was written there.
+public struct OpenTradeArg: Codable, Equatable, Sendable {
+  public var text: String
+  public init(_ text: String) { self.text = text }
+}
+
 /// A trade to send: to one team, pitched, or to the league. `sign` puts your team's name on it.
 public struct ShareTradeArg: Codable, Equatable, Sendable {
   public var deal: DealArg

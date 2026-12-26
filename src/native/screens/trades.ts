@@ -11,7 +11,7 @@ import { formText } from '@/engine/momentum'
 import { tradeWindow } from '@/engine/playoffMode'
 import { rosterRows } from '@/engine/roster'
 import { addCompare, type CompareSet } from '@/engine/tradeCompare'
-import { buildCard, encodeDeal, linkProblem, ppwDefault, shareBlocks, shareContext, shareFacts, tradeText, type Audience } from '@/engine/tradeShare'
+import { buildCard, encodeDeal, linkProblem, ppwDefault, shareBlocks, shareContext, shareFacts, tradeText, type Audience, openShared } from '@/engine/tradeShare'
 import { leagueNeeds, needPositions, situationsOf, topNeed, tradePage, tradeShapes, tradeTags, tradeTargets, type TradeMakeup, type TradeSort } from '@/engine/tradeLists'
 import type { TradeIdea } from '@/engine/trades'
 import { fmtSigned } from '@/shared/lib/format'
@@ -20,7 +20,7 @@ import { gradesSummary, tradeCards } from '@/yours/tradeRead'
 import { tradeAppUrl } from '../../../workers/grades/src/links'
 import { dollars, fig, maybePlayer, maybeTeam, NONE, nameOf, oddsRead, playerRef, rosterId, said, signals, signed, teamRef } from '../refs'
 import { acceptReader, once, pricer, yourGain, type Session } from '../session'
-import type { CompareSlice, DealArg, DealPlayer, DealRosterSlice, DealSideRow, DealSlice, GradeWhy, LeverageRow, ReasonLine, ShareTradeSlice, TargetsSlice, TradeArg, TradeCard, TradeIdeasSlice } from '../types'
+import type { CompareSlice, DealArg, DealPlayer, DealRosterSlice, DealSideRow, DealSlice, GradeWhy, LeverageRow, OpenTradeSlice, ReasonLine, ShareTradeSlice, TargetsSlice, TradeArg, TradeCard, TradeIdeasSlice } from '../types'
 import { reasonsOn } from './team'
 
 /** The league's last week for a trade has gone, or no weeks are left to price one over. */
@@ -338,4 +338,10 @@ export const shareTrade = (s: Session, a: { deal: DealArg; to: string | null; si
     weeks: (card.strip ?? []).map((w) => ({ week: w.week, delta: signed(w.delta) })),
     link: linkProblem(card) ? null : tradeAppUrl({ leagueId: card.leagueId, season: card.season, trade: encodeDeal(card.deal) }),
   }
+}
+
+/** The deal in a link someone shared (`encodeDeal`), as the builder takes it. */
+export const openTrade = (s: Session, a: { text: string }): OpenTradeSlice => {
+  const { deal, note } = openShared(a.text, s.analysis)
+  return { deal: deal && dealArg(deal), note }
 }

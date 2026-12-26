@@ -14,6 +14,8 @@ public struct Launch: Equatable, Sendable {
   public var clean: Bool
   /// `-draft` keeps the trade being built, which a test league otherwise starts without.
   public var draft: Bool
+  /// `-link <address>` opens the app from a shared link.
+  public var link: URL?
 
   public init(_ arguments: [String] = ProcessInfo.processInfo.arguments) {
     func value(_ flag: String) -> String? {
@@ -27,6 +29,7 @@ public struct Launch: Equatable, Sendable {
     recorded = arguments.contains("-recorded")
     clean = arguments.contains("-clean")
     draft = arguments.contains("-draft")
+    link = value("-link").flatMap { URL(string: $0) }
   }
 }
 

@@ -18,6 +18,14 @@ struct RootView: View {
             }
         }
         .environment(app)
+        .onOpenURL { app.follow($0) }
+        .task(id: app.linkStep) { await app.openLink() }
+        .alert(app.linkNote?.title ?? "", isPresented: Binding { app.linkNote != nil } set: { if !$0 { app.linkNote = nil } }, presenting: app.linkNote) { note in
+            Button(note.deal == nil ? "OK" : "Open It") { if let deal = note.deal { app.open(shared: deal) } }
+            if note.deal != nil { Button("Cancel", role: .cancel) {} }
+        } message: { note in
+            Text(note.text)
+        }
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { app.height = $0 }
         .onChange(of: phase, initial: true) { _, phase in app.seen(phase != .background) }
     }

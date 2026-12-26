@@ -2,6 +2,7 @@
 // and a read and a grade given. Trays get a few players, teams and matchups each, chosen from what the screens under them
 // list. It takes whichever engine it is given: src/native here (openLeague.ts), or the built engine.js on its own (bare.ts).
 
+import { encodeDeal } from '@/engine/tradeShare'
 import type { Host, KeyStore } from '@/data/host'
 import type { Engine, ScreenName } from '..'
 import type { DealArg, JobKind, JobSlice, LineupSlice, LoadedSlice, MatchupRow, MoveLine, PathsSlice, PlayersSlice, RosterSlice, StandingsSlice, TradeCard, TradeIdeasSlice, WaiversSlice, WeekSlice, WhatIfSlice } from '../types'
@@ -89,6 +90,7 @@ export const everyScreen = (engine: Engine, { me, teams, week: now }: League): R
   get('dealRoster', [{ deal: deals[0] ?? { teams: [], moves: [], faab: [] }, team: best?.partner.id ?? third }])
   get('compare', [{ deals }])
   get('shareTrade', deals[0] ? [{ deal: deals[0], to: best!.partner.id, note: 'You need a back' }, { deal: deals[0], sign: false }] : [{}])
+  get('openTrade', [{ text: deals[0] ? encodeDeal({ moves: deals[0].moves.map((m) => [m.player, Number(m.from), Number(m.to)]), faab: [] }) : '' }, { text: 'nonsense' }])
   get('targets', [{ limit: 8 }])
 
   get('power')
