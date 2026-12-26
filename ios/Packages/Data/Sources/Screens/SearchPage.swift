@@ -1,0 +1,62 @@
+import Slices
+
+/// What Search says: the rankings it opens on, and what it finds.
+public enum SearchWords {
+  // ---------- Found ----------
+
+  /// Somewhere to go: its name, the tab it is on where that is another word, and the way there.
+  public struct Place: Equatable, Sendable {
+    public var name: String
+    public var on: String?
+    public var route: Route
+  }
+
+  /// The screens found, each place once: the web has pages of its own for what one tab here holds.
+  public static func places(_ pages: [SearchSlice.Page]) -> [Place] {
+    var seen: Set<Route> = []
+    return pages.compactMap { page in
+      guard let route = route(page.page), seen.insert(route).inserted else { return nil }
+      guard case .tab(let tab) = route, tab.title != page.label else { return Place(name: page.label, on: nil, route: route) }
+      return Place(name: page.label, on: tab.title, route: route)
+    }
+  }
+  /// Where a page of the web app's is here, from its address ("teams/standings"). Nil for one with no place yet: Settings (task 5.3).
+  public static func route(_ page: String) -> Route? {
+    switch page.prefix(while: { $0 != "/" }) {
+    case "dash", "slate": .tab(.week)
+    case "me", "waivers", "startsit": .tab(.team)
+    case "trades": .tab(.trades)
+    case "teams", "playoffs": .tab(.league)
+    case "players": .tab(.search)
+    case "matchup": Route(path: page)
+    default: nil
+    }
+  }
+
+  // ---------- The rankings ----------
+
+  public static func position(_ pos: String) -> String { pos == "ALL" ? "All positions" : pos }
+  public static func own(_ own: OwnFilter) -> String {
+    switch own {
+    case .all: "Everyone"
+    case .available: "Available"
+    case .rostered: "Rostered"
+    case .mine: "Your team"
+    }
+  }
+  public static func basis(_ basis: PlayersBasis) -> String { basis == .ahead ? "Weeks ahead" : "So far" }
+  /// What the two figures on every row are.
+  public static func key(_ basis: PlayersBasis) -> String {
+    basis == .ahead ? "Projected points a week, and how many over a waiver pickup" : "Points a game, and wins added over a waiver pickup"
+  }
+
+  /// "RB1 · DET · Square Corners".
+  public static func detail(_ row: PlayerRow) -> String { [row.posRank, row.player.nfl, row.standing].compactMap { $0 }.joined(separator: " · ") }
+  /// His figure, and the one under it.
+  public static func figures(_ row: PlayerRow, _ basis: PlayersBasis) -> (main: Figure, under: Figure) {
+    basis == .ahead ? (row.perWeek, row.value) : (row.ppg, row.war)
+  }
+
+  /// How long a read of yours lasts: "Week 13", or "Rest of season".
+  public static func lasts(_ read: SettingsSlice.Read) -> String { read.scope == .week ? "Week \(read.week)" : "Rest of season" }
+}

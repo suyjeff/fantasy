@@ -35,7 +35,7 @@ private struct Tabs: View {
             Tab("Team", systemImage: "person.3", value: TabName.team) { NothingYet(.team) }
             Tab("Trades", systemImage: "arrow.left.arrow.right", value: TabName.trades) { NothingYet(.trades) }
             Tab("League", systemImage: "trophy", value: TabName.league) { NothingYet(.league) }
-            Tab(value: TabName.search, role: .search) { NothingYet(.search) }
+            Tab(value: TabName.search, role: .search) { SearchScreen(league: league) }
         }
         .tabBarMinimizeBehavior(.onScrollDown)
         .tabViewBottomAccessory(isEnabled: live != nil) {

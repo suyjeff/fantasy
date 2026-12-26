@@ -130,18 +130,18 @@ struct TrayPage<Content: View>: View {
     }
 }
 
-/// A tray's slice: asked for as it opens and whenever the league has something new, with the old one up meanwhile.
+/// A tray's slice, or a tab's: asked for as it opens and whenever the league has something new, with the old one up meanwhile.
 struct Asked<Slice: Sendable, Content: View>: View {
     private let league: League
     private let about: Route
-    private let again: Int
+    private let again: AnyHashable
     private let ask: @MainActor () async throws -> Slice?
     private let content: (Slice) -> Content
     @State private var slice: Slice?
     @State private var trouble: String?
 
     /// Moving `again` asks again, as `round` does.
-    init(_ league: League, about: Route, again: Int = 0, _ ask: @escaping @MainActor () async throws -> Slice?, @ViewBuilder content: @escaping (Slice) -> Content) {
+    init(_ league: League, about: Route, again: AnyHashable = 0, _ ask: @escaping @MainActor () async throws -> Slice?, @ViewBuilder content: @escaping (Slice) -> Content) {
         self.league = league
         self.about = about
         self.again = again
@@ -159,7 +159,7 @@ struct Asked<Slice: Sendable, Content: View>: View {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
-        .task(id: [league.round, again]) {
+        .task(id: [AnyHashable(league.round), again]) {
             do {
                 let new = try await ask()
                 slice = new
