@@ -41,11 +41,12 @@ private struct BracketPage: View {
                     }
                 }
             }
-            ForEach(Array(draw.rounds.enumerated()), id: \.offset) { _, round in
+            ForEach(Array(draw.rounds.enumerated()), id: \.offset) { index, round in
                 Panel(round.name) {
                     if let weeks = BracketWords.weeks(round) { Text(weeks).detailed() }
                     ForEach(round.games) { BracketTile(game: $0) }
                     if !round.byes.isEmpty { Text("Bye: \(TradeWords.list(round.byes.map(\.name)))").textRole(.rowDetail) }
+                    if !bowl, BracketWords.isOver(round) { Onward("Round Recap", to: .recap(index), said: "\(round.name) recap") }
                 }
             }
         }
@@ -67,8 +68,10 @@ private struct BracketPage: View {
 }
 
 /// One game: its two sides, one over the other.
-private struct BracketTile: View {
+struct BracketTile: View {
     let game: BracketGame
+    /// Said under it in place of its label.
+    var note: String?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -77,7 +80,7 @@ private struct BracketTile: View {
             HStack(spacing: 6) {
                 if game.state == .live { Tag("Live", tone: .accent) }
                 if game.upset { Tag("Upset", tone: .warn) }
-                Text(game.label).detailed()
+                Text(note ?? game.label).detailed()
             }
         }
         .tiled()

@@ -1,3 +1,4 @@
+import Foundation
 import Slices
 
 /// Picking results on the race. Every figure comes from the slice as it is written there; a change is between two of them.
@@ -104,5 +105,23 @@ public enum BracketWords {
     case .live, .final: side.points.isNone ? nil : side.points.text
     case .pending, .upcoming: side.win.isNone ? nil : side.win.text
     }
+  }
+  /// Whether the round is played out, so there is something to look back on.
+  public static func isOver(_ round: BracketDraw.Round) -> Bool {
+    let games = round.games.filter(\.path)
+    return !games.isEmpty && games.allSatisfy { $0.state == .final }
+  }
+
+  /// "Dot Grid by 12.4", for a game that is over.
+  public static func result(_ game: BracketGame) -> String? {
+    guard let winner = game.winner, let team = [game.a.team, game.b.team].compactMap({ $0 }).first(where: { $0.id == winner }) else { return nil }
+    guard let a = game.a.points.n, let b = game.b.points.n else { return team.name }
+    return a == b ? "\(team.name) after a tie" : "\(team.name) by \(abs(a - b).formatted(.number.precision(.fractionLength(1))))"
+  }
+  /// How a team's title odds moved over the round, in points, when they did.
+  public static func change(_ odds: RoundRecapSlice.TitleOdds) -> Int? {
+    guard let now = odds.now.n, let was = odds.was?.n else { return nil }
+    let change = Int(((now - was) * 100).rounded())
+    return change == 0 ? nil : change
   }
 }

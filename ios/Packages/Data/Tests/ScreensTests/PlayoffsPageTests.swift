@@ -52,6 +52,23 @@ import Testing
     #expect(BracketWords.side(next.a) == "Dot Grid" && BracketWords.side(next.b) == "#4–#5 winner")
     #expect(BracketWords.figure(next.a, in: next) == nil)
   }
+  @Test("A round looks back once it is over") func recap() throws {
+    var round = try #require(try read("playoffs15", "bracket", BracketSlice.self).winners).rounds[0]
+    #expect(!BracketWords.isOver(round) && BracketWords.result(round.games[0]) == nil)
+    for i in round.games.indices {
+      round.games[i].state = .final
+      round.games[i].winner = round.games[i].b.team?.id
+      round.games[i].a.points = try JSONDecoder().decode(Figure.self, from: Data(#"{"n":90.1,"text":"90.1"}"#.utf8))
+      round.games[i].b.points = try JSONDecoder().decode(Figure.self, from: Data(#"{"n":102.5,"text":"102.5"}"#.utf8))
+    }
+    #expect(BracketWords.isOver(round))
+    let game = round.games[0], team = try #require(game.b.team)
+    #expect(BracketWords.result(game) == "\(team.name) by 12.4")
+    let recap = try JSONDecoder().decode(RoundRecapSlice.TitleOdds.self, from: Data("""
+      {"team":\(String(decoding: JSONEncoder().encode(team), as: UTF8.self)),"now":{"n":0.41,"text":"41%"},"was":{"n":0.28,"text":"28%"}}
+      """.utf8))
+    #expect(BracketWords.change(recap) == 13)
+  }
   @Test("There is something to play with only while games are left") func plays() throws {
     #expect(LeagueWords.plays(try read("wk13", "race", RaceSlice.self)))
     for league in ["playoffs15", "results13"] { #expect(!LeagueWords.plays(try read(league, "race", RaceSlice.self)), "\(league)") }
