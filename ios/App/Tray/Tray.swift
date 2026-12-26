@@ -15,17 +15,22 @@ struct Tray: View {
     @State private var held: Route?
     @State private var detents: Set<PresentationDetent> = [.medium]
     @State private var detent = PresentationDetent.medium
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         NavigationStack {
             Group {
-                if let route = app.trail.tray ?? held { TrayContent(route: route, league: league).id(route) }
+                if let route = app.trail.tray ?? held { TrayContent(route: route, league: league).id(route).transition(.opacity) }
             }
+            .motion(.fade, value: app.trail.tray)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button(app.trail.goesBack ? "Back" : "Close", systemImage: app.trail.goesBack ? "chevron.left" : "xmark") {
+                    Button {
                         app.trail.back()
+                    } label: {
+                        Label(app.trail.goesBack ? "Back" : "Close", systemImage: app.trail.goesBack ? "chevron.left" : "xmark")
+                            .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace))
                     }
                     .accessibilityIdentifier("route \((app.trail.tray ?? app.trail.shown).path)")
                 }

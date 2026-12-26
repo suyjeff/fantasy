@@ -160,6 +160,7 @@ private struct PlayingRow: View {
                 GameStateTag(playing.score.kind.drawn)
             }
         }
+        .scores(live ? playing.score.value.n : nil, of: playing.player.id)
     }
 
     private var live: Bool { playing.score.kind == .live }
