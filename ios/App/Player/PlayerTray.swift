@@ -43,6 +43,8 @@ private struct PlayerPage: View {
                     if let game { Text(game).detailed().accessibilityLabel(WeekWords.spoken(game: game).replacingOccurrences(of: " · ", with: ", ")) }
                 }
             }
+            // One element, so the initials in place of his picture are part of something that is read out.
+            .accessibilityElement(children: .combine)
             VStack(alignment: .leading, spacing: 4) {
                 if let score = slice.score {
                     HStack(spacing: 10) {

@@ -13,7 +13,7 @@ A cloud thread has no Mac, so `.github/workflows/ios.yml` builds and tests on Gi
 
 Check that `result.txt` names the commit you pushed. Look at every picture your change could affect before calling it done. The whole log is at `gh api repos/suyjeff/fantasy/actions/jobs/<id>/logs` once the job ends.
 
-A run takes about ten minutes, sometimes with a wait for a machine first, and a new push cancels the one before it. So push finished steps, and work on something else meanwhile.
+A run takes about 35 minutes, sometimes with a wait for a machine first, and a new push cancels the one before it. So push finished steps, and work on something else meanwhile.
 
 - A UI test publishes a picture by keeping an attachment (`keep` in `UITests/Pictures.swift`). Keep one for every screen and state you change, light and dark. Launch with `-appearance dark` for dark and `-contrast high` for Increase Contrast: the test tool's own switches do nothing on GitHub's simulator, or don't exist.
 - Compile and test plain Swift packages here first, with Swift for Linux. Only code that imports SwiftUI, JavaScriptCore or another Apple framework has to wait for the Mac.
