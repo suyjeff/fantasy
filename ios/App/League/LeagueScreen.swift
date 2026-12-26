@@ -22,12 +22,12 @@ struct LeagueScreen: View {
 }
 
 /// A team in a list: its place, its name with a line under it, and a figure, opening its tray.
-struct TeamLine<Figures: View>: View {
+struct TeamLine<Trailing: View>: View {
     let place: Int?
     let team: TeamRef
     let detail: String
     let said: [String?]
-    @ViewBuilder let figures: Figures
+    @ViewBuilder let figures: Trailing
     @Environment(\.dynamicTypeSize) private var size
     @ScaledMetric(relativeTo: .body) private var places = 26.0
 
