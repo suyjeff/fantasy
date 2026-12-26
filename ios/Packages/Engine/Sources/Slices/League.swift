@@ -363,6 +363,9 @@ public struct RevealSlice: Codable, Equatable, Sendable {
   @Nullable public var note: String?
   @Nullable public var hold: Hold?
   public var seen: Bool
+  public var league: String
+  /// Where the week opens on the web.
+  @Nullable public var link: String?
   /// The new ranking, first place first.
   public var teams: [RevealTeam]
   /// The ranking before it, as team ids.

@@ -52,6 +52,7 @@ private struct RevealPage: View {
     @State private var drawn = 0.0
     /// Goes up to play it again.
     @State private var turn = 0
+    @State private var sound = RevealSound()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     @Environment(\.dynamicTypeSize) private var size
@@ -94,6 +95,11 @@ private struct RevealPage: View {
         }
         .task(id: Playing(turn: turn, held: held)) { await play() }
         .onChange(of: over, initial: true) { _, over in if over { done() } }
+        .onChange(of: beat) { old, new in
+            // VoiceOver is already talking.
+            if voiceOver { return }
+            if new == stage.end { sound.play(.ready) } else if old == 0, new == 1 { sound.play(.count) }
+        }
         .sensoryFeedback(trigger: beat) { old, new in
             guard new == old + 1, new > 0 else { return nil }
             let team = teams[teams.count - new]
@@ -107,6 +113,7 @@ private struct RevealPage: View {
     }
 
     private func play() async {
+        if !over { sound.prepare() }
         // Nothing moves for anyone who asked for that, or who is listening.
         if reduceMotion || voiceOver || size.isAccessibilitySize { beat = stage.end }
         if beat == 0 { withAnimation(.linear(duration: 1.4)) { drawn = 1 } }
@@ -153,6 +160,7 @@ private struct RevealPage: View {
     // ---------- The week ----------
 
     @ViewBuilder private var recap: some View {
+        ShareRanking(slice: slice, teams: teams)
         if let mine = teams.first(where: { $0.team.mine }) {
             Panel("Your Week") {
                 StatGrid(stats(mine))
@@ -233,9 +241,12 @@ private struct RevealPage: View {
 }
 
 /// A team in its place: yours boxed with where it was, and the first one crowned.
-private struct RankRow: View {
+struct RankRow: View {
     let team: RevealTeam
+    /// Whether yours is boxed.
+    var marked = true
     @ScaledMetric(relativeTo: .body) private var places = 26.0
+    private var mine: Bool { marked && team.team.mine }
 
     var body: some View {
         HStack(spacing: 10) {
@@ -243,10 +254,10 @@ private struct RankRow: View {
             Crest(team: team.team, size: 32)
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: 6) {
-                    Text(team.team.name).textRole(.rowName).fontWeight(team.team.mine ? .semibold : nil)
+                    Text(team.team.name).textRole(.rowName).fontWeight(mine ? .semibold : nil)
                     if team.rank == 1 { Crown().frame(width: 22) }
                 }
-                if team.team.mine { Text(RevealWords.from(team)).detailed() }
+                if mine { Text(RevealWords.from(team)).detailed() }
             }
             Spacer(minLength: 8)
             if let move = RevealWords.move(team) { Text(move).textRole(.detailFigure).toned(team.move > 0 ? .pos : .neg) }
@@ -254,9 +265,9 @@ private struct RankRow: View {
         }
         .padding(.horizontal, 8)
         .frame(minHeight: 48)
-        .background { if team.team.mine { RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(lineWidth: 2).toned(.accent) } }
+        .background { if mine { RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(lineWidth: 2).toned(.accent) } }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Spoken.sentence([Figures.place(team.rank), team.team.name, team.team.mine ? "your team" : nil, RevealWords.from(team), "power \(team.score.text)"]))
+        .accessibilityLabel(Spoken.sentence([Figures.place(team.rank), team.team.name, mine ? "your team" : nil, RevealWords.from(team), "power \(team.score.text)"]))
         .accessibilityIdentifier("rank \(team.rank)")
     }
 }

@@ -25,6 +25,8 @@ final class RevealTests: XCTestCase {
         }
         keep(app.screenshot(), as: "reveal-ranking")
         app.swipeUp()
+        XCTAssertTrue(app.buttons["Share Link"].firstMatch.exists, "There is no link")
+        XCTAssertTrue(app.buttons["Share Picture"].firstMatch.isEnabled, "There is no picture of it")
         keep(app.screenshot(), as: "reveal-recap")
         try auditScreen(app, XCUIAccessibilityAuditType.all.subtracting(.dynamicType), "reveal-recap")
         app.buttons["Close"].firstMatch.tap()

@@ -600,6 +600,9 @@ export type RevealSlice = {
   note: string | null
   hold: Hold | null
   seen: boolean
+  league: string
+  /** Where the week opens on the web. */
+  link: string | null
   /** The new ranking, first place first. */
   teams: RevealTeam[]
   /** The ranking before it, as team ids. */

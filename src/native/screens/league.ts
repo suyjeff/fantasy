@@ -18,6 +18,7 @@ import { bankOdds } from '@/engine/seasonBank'
 import { nextGameOf } from '@/engine/sheets'
 import { fmt, recordText } from '@/shared/lib/format'
 import { readStored } from '@/shared/lib/storage'
+import { appUrl } from '../../../workers/grades/src/links'
 import { chance, count, dollars, fig, hold, holdFor, maybeTeam, NONE, playerRef, reasonParts, rosterId, said, share, signed, simChance, teamRef } from '../refs'
 import { aheadWeek, holdOf, once, playoffsOf, type Session } from '../session'
 import type { BracketDraw, BracketGame, BracketSide, BracketSlice, Figure, MethodSlice, PathsSlice, PlayedSeasonSlice, PowerSlice, RaceLine, RaceSlice, RevealSlice, RevealTeam, RoundRecapSlice, StandingsSlice, TeamSlice, WhatIfSlice } from '../types'
@@ -305,7 +306,7 @@ export const reveal = (s: Session, a: { week: number | null }): RevealSlice => {
   const { pending } = revealRead(data, Date.now())
   const asked = revealFor(s, a.week)
   const held = pending && holdFor(pending)
-  if (asked.week == null) return { week: null, note: asked.note, hold: held, seen: false, teams: [], from: [], oddsState: 'none', games: [], awards: [], stars: [], leagueAvg: NONE }
+  if (asked.week == null) return { week: null, note: asked.note, hold: held, seen: false, league: data.league.name, link: null, teams: [], from: [], oddsState: 'none', games: [], awards: [], stars: [], leagueAvg: NONE }
   const { week } = asked
   const { recap } = recapOf(s, week)
   const odds = s.worked.revealOdds.get(week) ?? null
@@ -346,6 +347,8 @@ export const reveal = (s: Session, a: { week: number | null }): RevealSlice => {
     note: null,
     hold: held,
     seen: readStored(revealSeenKey(data.league.league_id, data.league.season, week)) != null,
+    league: data.league.name,
+    link: appUrl({ leagueId: data.league.league_id, season: String(data.league.season), week }),
     teams: byRank.map(team),
     from: [...recap.teams].sort((x, y) => x.rankBefore - y.rankBefore).map((t) => String(t.rosterId)),
     oddsState: odds ? 'done' : models.forecast ? 'wanted' : 'none',
