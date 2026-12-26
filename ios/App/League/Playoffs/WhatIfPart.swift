@@ -41,6 +41,7 @@ struct WhatIfPart: View {
                     }
                     .frame(minHeight: 44)
                 }
+                Button("Play It Out") { app.trail.open(.season) }.contentAction().accessibilityHint("Plays one season to the end with these picks")
             }
         }
         let top = WhatIfWords.top(slice)

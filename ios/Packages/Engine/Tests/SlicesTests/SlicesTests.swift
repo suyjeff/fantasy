@@ -23,7 +23,7 @@ struct AnyScreen: Sendable {
   static let all: [AnyScreen] = [
     .init(.week), .init(.matchup), .init(.game), .init(.widget), .init(.lineup), .init(.startSit), .init(.waivers),
     .init(.freeAgents), .init(.streamers), .init(.waiver), .init(.roster), .init(.tradeIdeas), .init(.targets), .init(.deal),
-    .init(.editDeal), .init(.dealRoster), .init(.compare), .init(.shareTrade), .init(.power), .init(.standings), .init(.race), .init(.whatIf),
+    .init(.editDeal), .init(.dealRoster), .init(.compare), .init(.shareTrade), .init(.power), .init(.standings), .init(.race), .init(.whatIf), .init(.playSeason), .init(.method),
     .init(.paths), .init(.bracket), .init(.roundRecap), .init(.reveal), .init(.team), .init(.players), .init(.search),
     .init(.player), .init(.settings),
   ]

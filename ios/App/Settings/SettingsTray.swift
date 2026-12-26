@@ -21,6 +21,7 @@ struct SettingsTray: View {
                 account(asked)
                 Forecast(asked: asked, settings: league.settings)
             }
+            Panel { Onward("How It Works", to: .method) }
             kept
             #if TEST_LEAGUES
             Panel { Button("Speed Test") { timing = true }.contentAction() }

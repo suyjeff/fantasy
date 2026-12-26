@@ -69,6 +69,15 @@ import Testing
       """.utf8))
     #expect(BracketWords.change(recap) == 13)
   }
+  @Test("Seasons played are counted as they go by") func tally() throws {
+    let slice = try #require(try JSONDecoder().decode(PlayedSeasonSlice?.self, from: Golden.cases("wk13", "playSeason")[0].out.data()))
+    var tally = SeasonWords.Tally()
+    tally.add(slice)
+    #expect(tally.words == nil && !slice.stories.isEmpty && slice.standings.map(\.seed) == Array(1...slice.standings.count))
+    tally.add(slice)
+    let (made, titles) = (slice.mine?.in == true ? 2 : 0, slice.champion?.mine == true ? 2 : 0)
+    #expect(tally.words == "In \(made) of 2, \(titles) titles")
+  }
   @Test("A champion's line says who they beat") func champions() throws {
     let slice = try JSONDecoder().decode(ChampionsSlice.self, from: Data(#"""
       {"titles":[{"season":"2025","champion":{"name":"A","avatar":null,"seed":3,"points":{"n":131.2,"text":"131.2"},"team":null},"runnerUp":{"name":"B","avatar":null,"seed":1,"points":{"n":118.6,"text":"118.6"},"team":null},"won":2},

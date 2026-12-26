@@ -6,8 +6,9 @@ import { whoIsIn } from '@/engine/bracketView'
 import { lockKey, type SimTeam } from '@/engine/forecast'
 import { slotName } from '@/engine/lineup'
 import { gameWinProb } from '@/engine/playoffPaths'
-import { raceLeads, raceOrder, setupKey, topGames, topSeed, type Chaos } from '@/engine/playoffPicks'
+import { CHAOS, raceLeads, raceOrder, setupKey, topGames, topSeed, type Chaos } from '@/engine/playoffPicks'
 import { bowlRace, gameFacts, oddsCols, oddsRows, recapRound, titleRows } from '@/engine/playoffRoad'
+import { seasonStories, simInputFor, simulateOnce } from '@/engine/playoffSim'
 import { DEFAULT_POWER_WEIGHTS } from '@/engine/power'
 import { COMPONENTS, eloRank, forecastRank, standingsOrder } from '@/engine/powerTable'
 import { revealSeenKey, type RecapGame } from '@/engine/recap'
@@ -19,7 +20,7 @@ import { fmt, recordText } from '@/shared/lib/format'
 import { readStored } from '@/shared/lib/storage'
 import { chance, count, dollars, fig, hold, holdFor, maybeTeam, NONE, playerRef, reasonParts, rosterId, said, share, signed, simChance, teamRef } from '../refs'
 import { aheadWeek, holdOf, once, playoffsOf, type Session } from '../session'
-import type { BracketDraw, BracketGame, BracketSide, BracketSlice, Figure, PathsSlice, PowerSlice, RaceLine, RaceSlice, RevealSlice, RevealTeam, RoundRecapSlice, StandingsSlice, TeamSlice, WhatIfSlice } from '../types'
+import type { BracketDraw, BracketGame, BracketSide, BracketSlice, Figure, MethodSlice, PathsSlice, PlayedSeasonSlice, PowerSlice, RaceLine, RaceSlice, RevealSlice, RevealTeam, RoundRecapSlice, StandingsSlice, TeamSlice, WhatIfSlice } from '../types'
 import { fact, posRankOf, scoutOf } from './team'
 import { placesOf, playoffHead } from './week'
 
@@ -420,5 +421,38 @@ export const team = (s: Session, a: { id: string }): TeamSlice => {
           return { week: w, opponent: maybeTeam(s, g && (g.a === id ? g.b : g.a)), expected: fig(f.mean(id, w)), win: g ? chance(gameWinProb(f, { week: w, a: id, b: g.a === id ? g.b : g.a })) : NONE }
         })
       : [],
+  }
+}
+
+/** Season `seed`, under the picks; null with no forecast, or once the bracket is set and it is no longer a season to play. */
+export const playSeason = (s: Session, a: WhatIfArg & { seed: number }): PlayedSeasonSlice | null => {
+  const f = s.models.forecast
+  if (!f || playoffsOf(s).set) return null
+  const t = simulateOnce(simInputFor(f, { locks: locksOf(s, a.picks), chaos: CHAOS[a.luck] }), a.seed)
+  const mine = t.standings.find((r) => r.rosterId === s.me)
+  return {
+    champion: maybeTeam(s, t.champion),
+    mine: mine ? { record: recordText(mine), seed: mine.seed, in: mine.seed <= t.nPlayoff } : null,
+    stories: seasonStories(t, s.me, 7).map((x) => ({ kind: x.kind, when: x.when, a: teamRef(s, x.a), b: maybeTeam(s, x.b), parts: reasonParts(s, { tone: 'neutral', parts: x.parts }).parts })),
+    standings: t.standings.map((r) => ({ team: teamRef(s, r.rosterId), seed: r.seed, record: recordText(r), in: r.seed <= t.nPlayoff })),
+  }
+}
+
+export const method = (s: Session): MethodSlice => {
+  const { data, analysis, models } = s
+  const f = models.forecast
+  const games = data.regularWeeks.length * analysis.teams.length
+  return {
+    steps: [
+      { title: 'Projects', text: 'Points for every player in every week left, from Sleeper’s projections, expert ranks, prop lines and injuries.', figure: data.horizon.length ? `${data.horizon.length} ${data.horizon.length === 1 ? 'week' : 'weeks'} ahead` : null },
+      { title: 'Prices', text: 'A player is worth his points over the best one you could pick up, given your league’s size and lineup slots.', figure: `${Object.keys(analysis.market).length.toLocaleString('en-US')} players` },
+      { title: 'Simulates', text: 'Plays the rest of the season out, with every team’s good and bad weeks. The odds are how often each thing happens.', figure: f ? `${f.sims.toLocaleString('en-US')} seasons` : null },
+      { title: 'Deals', text: 'Searches for trades that help both lineups, and reads how likely each manager is to say yes from how they have traded.', figure: `${models.behavior.trades.length} ${models.behavior.trades.length === 1 ? 'trade' : 'trades'} read` },
+    ],
+    trust: [
+      ...(f ? [`A team strays about ${fmt(f.sigma, 0)} points from its projection in a week, so a single game stays close to a coin flip.`] : []),
+      `Built on ${games} team games this season${data.history ? `, and ${data.history.weeks.length} weeks of last season` : ''}.`,
+      'Your own reads and trade grades count only for you, on this iPhone.',
+    ],
   }
 }

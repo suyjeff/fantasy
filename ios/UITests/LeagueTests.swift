@@ -84,6 +84,19 @@ final class LeagueTests: XCTestCase {
         try auditTray(late, "champions", "league-champions-light")
     }
 
+    @MainActor func testSeason() throws {
+        continueAfterFailure = true
+        let app = try league("wk13", page: "Playoffs", "-appearance", "dark")
+        app.buttons["open season"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["shows season"].waitForExistence(timeout: 20), "No season was played")
+        app.buttons["again"].firstMatch.tap()
+        let tally = app.staticTexts["tally"].firstMatch
+        XCTAssertTrue(tally.waitForExistence(timeout: 20) && tally.label.contains("of 2"), "The second wasn't counted")
+        Thread.sleep(forTimeInterval: 2)
+        keep(app.screenshot(), as: "league-season-dark")
+        try auditTray(app, "season", "league-season-dark")
+    }
+
     @MainActor func testLargest() throws {
         continueAfterFailure = true
         let app = try league("wk13", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL")

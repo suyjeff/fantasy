@@ -104,6 +104,7 @@ export const everyScreen = (engine: Engine, { me, teams, week: now }: League): R
     get('whatIf', [{}, { picks, luck: 'chaos' }, { picks: picks.slice(0, 1) }])
   } else get('whatIf')
   get<PathsSlice | null>('paths')
+  get('playSeason', [{ seed: 7 }, { seed: 8, luck: 'chaos' }])
   get('bracket')
   get('roundRecap')
   run('revealOdds')
@@ -116,5 +117,6 @@ export const everyScreen = (engine: Engine, { me, teams, week: now }: League): R
   get('player', ids.map((id) => ({ id })))
   get('waiver', firsts(add, unit?.player.id).map((id) => ({ id })))
   get('settings')
+  get('method')
   return out
 }

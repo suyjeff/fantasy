@@ -21,7 +21,7 @@ import { ideaKey, saveGrades, type GradeRecord } from '@/yours/grades'
 import { saveAdjustments } from '@/yours/reads'
 import { cancel, start, step, type JobArgs } from './jobs'
 import { fig, maybeTeam } from './refs'
-import { bracket, paths, power, race, reveal, roundRecap, standings, team, whatIf } from './screens/league'
+import { bracket, method, paths, playSeason, power, race, reveal, roundRecap, standings, team, whatIf } from './screens/league'
 import { player, players, search, settings } from './screens/players'
 import { freeAgents, lineup, roster, startSit, streamers, waiver, waivers } from './screens/team'
 import { compare, deal, dealRoster, editDeal, shareTrade, targets, tradeDeal, tradeIdeas } from './screens/trades'
@@ -59,6 +59,7 @@ const SCREENS = {
   standings: screen(standings, {}),
   race: screen(race, {}),
   whatIf: screen(whatIf, { picks: [], luck: 'normal' }),
+  playSeason: screen(playSeason, { seed: 0, picks: [], luck: 'normal' }),
   paths: screen(paths, { team: null }),
   bracket: screen(bracket, {}),
   roundRecap: screen(roundRecap, { round: null }),
@@ -68,6 +69,7 @@ const SCREENS = {
   search: screen(search, { query: '' }),
   player: screen(player, { id: '' }),
   settings: screen(settings, {}),
+  method: screen(method, {}),
 } satisfies Record<string, Screen>
 export type ScreenName = keyof typeof SCREENS
 

@@ -296,6 +296,14 @@ public struct WhatIfArg: Codable, Equatable, Sendable {
   public init(picks: [Pick]? = nil, luck: Luck? = nil) { (self.picks, self.luck) = (picks, luck) }
 }
 
+/// One season of the thousands, by number, under some picks.
+public struct PlaySeasonArg: Codable, Equatable, Sendable {
+  public var seed: Int
+  public var picks: [Pick]?
+  public var luck: Luck?
+  public init(seed: Int, under picks: WhatIfArg? = nil) { (self.seed, self.picks, luck) = (seed, picks?.picks, picks?.luck) }
+}
+
 public struct PathsArg: Codable, Equatable, Sendable {
   /// Yours when nil.
   public var team: TeamID?

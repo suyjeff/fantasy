@@ -143,3 +143,37 @@ public enum ChampionWords {
     return ["\(seed.won) \(seed.won == 1 ? "title" : "titles")", lost].compactMap { $0 }.joined(separator: ", ")
   }
 }
+
+public enum SeasonWords {
+  /// "Upset", "The line": what a story is.
+  public static func kind(_ kind: PlayedSeasonSlice.Story.Kind) -> String {
+    switch kind {
+    case .title: "Title"
+    case .upset: "Upset"
+    case .escape: "Escape"
+    case .bubble: "The line"
+    case .thriller: "Thriller"
+    case .rout: "Rout"
+    case .streak: "Hot"
+    case .slump: "Cold"
+    case .you: "You"
+    }
+  }
+  /// "8-6 · #4 seed · in".
+  public static func mine(_ mine: PlayedSeasonSlice.Mine) -> String { "\(mine.record) · #\(mine.seed) seed · \(mine.in ? "in" : "out")" }
+
+  /// How yours have gone, over the seasons played since the tray opened.
+  public struct Tally: Equatable, Sendable {
+    public private(set) var seasons = 0
+    public private(set) var made = 0
+    public private(set) var titles = 0
+    public init() {}
+    public mutating func add(_ slice: PlayedSeasonSlice) {
+      seasons += 1
+      if slice.mine?.in == true { made += 1 }
+      if slice.champion?.mine == true { titles += 1 }
+    }
+    /// "In 3 of 5, 1 title", once there is more than one.
+    public var words: String? { seasons > 1 ? "In \(made) of \(seasons), \(titles) \(titles == 1 ? "title" : "titles")" : nil }
+  }
+}

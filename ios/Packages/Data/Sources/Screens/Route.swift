@@ -50,6 +50,10 @@ public enum Route: Codable, Hashable, Sendable {
   case bracket
   /// A round of it once it is played, counted from the first.
   case recap(Int)
+  /// One season played out from here.
+  case season
+  /// What the model does.
+  case method
   /// Every champion the league has had.
   case champions
   /// The ways a team gets in, record by record.
@@ -68,18 +72,19 @@ public enum Route: Codable, Hashable, Sendable {
     switch self {
     case .tab, .part: .root
     case .player, .game, .waiver: .look
-    case .team, .matchup, .startSit, .trade, .share, .compare, .bracket, .recap, .champions, .paths, .settings: .read
+    case .team, .matchup, .startSit, .trade, .share, .compare, .bracket, .recap, .champions, .season, .method, .paths, .settings: .read
     }
   }
 
   /// Why there is nothing here: a matchup and a game are this week's, and go with it.
   public var gone: String {
     switch self {
-    case .tab, .part, .player, .team, .startSit, .waiver, .settings: "Not in this league"
+    case .tab, .part, .player, .team, .startSit, .waiver, .settings, .method: "Not in this league"
     case .trade: "Somebody in it has moved"
     case .share: "Nothing in it to send"
     case .compare: "Nothing to compare yet"
     case .bracket: "No bracket yet"
+    case .season: "No season left to play"
     case .champions: "No champion yet"
     case .recap: "That round isn't over yet"
     case .paths: "The regular season has no games left"
@@ -103,6 +108,8 @@ public enum Route: Codable, Hashable, Sendable {
     case .share(let key): "share/\(key)"
     case .compare: "compare"
     case .bracket: "bracket"
+    case .season: "season"
+    case .method: "method"
     case .champions: "champions"
     case .recap(let round): "recap/\(round)"
     case .paths(let id): "paths/\(id)"
@@ -127,6 +134,8 @@ public enum Route: Codable, Hashable, Sendable {
       self = .share(parts[1])
     case ("compare", 1): self = .compare
     case ("bracket", 1): self = .bracket
+    case ("season", 1): self = .season
+    case ("method", 1): self = .method
     case ("champions", 1): self = .champions
     case ("recap", 2):
       guard let round = Int(parts[1]), round >= 0 else { return nil }

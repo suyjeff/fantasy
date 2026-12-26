@@ -2,7 +2,7 @@
 public enum ScreenName: String, Codable, Sendable, CaseIterable {
   case week, matchup, game, widget, lineup, startSit, waivers, freeAgents, streamers, waiver
   case roster, tradeIdeas, targets, deal, editDeal, dealRoster, compare, shareTrade, power, standings, race
-  case whatIf, paths, bracket, roundRecap, reveal, team, players, search, player, settings
+  case whatIf, playSeason, paths, bracket, roundRecap, reveal, team, players, search, player, settings, method
 }
 
 /// A screen: what it is asked with, and what it answers. A slice is optional where there can be nothing to show: no team of
@@ -33,6 +33,8 @@ extension Screen<NoArg, PowerSlice> { public static var power: Self { Self(name:
 extension Screen<NoArg, StandingsSlice> { public static var standings: Self { Self(name: .standings) } }
 extension Screen<NoArg, RaceSlice> { public static var race: Self { Self(name: .race) } }
 extension Screen<WhatIfArg, WhatIfSlice?> { public static var whatIf: Self { Self(name: .whatIf) } }
+extension Screen<PlaySeasonArg, PlayedSeasonSlice?> { public static var playSeason: Self { Self(name: .playSeason) } }
+extension Screen<NoArg, MethodSlice> { public static var method: Self { Self(name: .method) } }
 extension Screen<PathsArg, PathsSlice?> { public static var paths: Self { Self(name: .paths) } }
 extension Screen<NoArg, BracketSlice> { public static var bracket: Self { Self(name: .bracket) } }
 extension Screen<RoundRecapArg, RoundRecapSlice?> { public static var roundRecap: Self { Self(name: .roundRecap) } }

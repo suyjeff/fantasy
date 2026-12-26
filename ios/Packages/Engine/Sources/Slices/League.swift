@@ -233,6 +233,50 @@ public struct BracketSlice: Codable, Equatable, Sendable {
   public var places: [Place]
 }
 
+/// One season of the thousands, played out from here.
+public struct PlayedSeasonSlice: Codable, Equatable, Sendable {
+  @Nullable public var champion: TeamRef?
+  @Nullable public var mine: Mine?
+  public var stories: [Story]
+  public var standings: [Row]
+
+  public struct Mine: Codable, Equatable, Sendable {
+    public var record: String
+    public var seed: Int
+    public var `in`: Bool
+  }
+  public struct Story: Codable, Equatable, Sendable {
+    public var kind: Kind
+    /// "Week 14", "Final".
+    public var when: String
+    public var a: TeamRef
+    @Nullable public var b: TeamRef?
+    public var parts: [Part]
+
+    public enum Kind: String, Codable, Sendable, CaseIterable {
+      case title, upset, escape, bubble, thriller, rout, streak, slump, you
+    }
+  }
+  public struct Row: Codable, Equatable, Sendable {
+    public var team: TeamRef
+    public var seed: Int
+    public var record: String
+    public var `in`: Bool
+  }
+}
+
+/// What the model does, in order, with its own figures for this league.
+public struct MethodSlice: Codable, Equatable, Sendable {
+  public var steps: [Step]
+  public var trust: [String]
+
+  public struct Step: Codable, Equatable, Sendable {
+    public var title: String
+    public var text: String
+    @Nullable public var figure: String?
+  }
+}
+
 /// Every champion there is a record of, newest first (`JSEngine.champions`).
 public struct ChampionsSlice: Codable, Equatable, Sendable {
   public var titles: [Title]

@@ -742,6 +742,16 @@ export type LoadArg = {
 }
 export type LoadedSlice = { leagueId: string; league: string; season: string; week: number; teams: TeamName[]; /** Which roster is yours; null when it can't be told. */ me: string | null; warnings: string[]; /** When it was read: now, or when the oldest of its own copies was. */ at: number; /** Its build came with it from the last visit, so `build` has nothing to work out. */ saved: boolean }
 /** An ESPN league found by its number. `renews`: these are last season's teams, until it renews for this one. */
+/** One season of the thousands, played out from here (src/engine/playoffSim). */
+export type PlayedSeasonSlice = {
+  champion: TeamRef | null
+  mine: { record: string; seed: number; in: boolean } | null
+  stories: { kind: 'title' | 'upset' | 'escape' | 'bubble' | 'thriller' | 'rout' | 'streak' | 'slump' | 'you'; when: string; a: TeamRef; b: TeamRef | null; parts: Part[] }[]
+  standings: { team: TeamRef; seed: number; record: string; in: boolean }[]
+}
+/** What the model does, in order, with its own figures for this league. */
+export type MethodSlice = { steps: { title: string; text: string; figure: string | null }[]; trust: string[] }
+
 /** One side of a title game: `team` is the same manager's this season, null when they have left. */
 export type Finalist = { name: string; avatar: string | null; seed: number | null; points: Figure; team: TeamRef | null }
 /** Every champion there is a record of, newest first. `won` is how many of them are this manager's. */
