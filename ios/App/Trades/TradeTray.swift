@@ -16,7 +16,7 @@ struct TradeTray: View {
             Asked(league, about: .trade(key), again: played) {
                 try await league.ask(.deal, PriceArg(deal))
             } content: { slice in
-                TrayPage(slice.word.isEmpty ? "Trade" : slice.word, shows: .trade(TradeArg(slice.deal, from: me)?.key ?? "")) { TradePage(slice: slice) }
+                TrayPage(slice.word.isEmpty ? "Trade" : slice.word, shows: .trade(TradeArg(slice.deal, from: me)?.key ?? "")) { TradePage(slice: slice, league: league) }
             }
             .task(id: league.round) {
                 // The trade stands without it.
@@ -30,6 +30,8 @@ struct TradeTray: View {
 
 private struct TradePage: View {
     let slice: DealSlice
+    let league: League
+    @Environment(AppModel.self) private var app
 
     var body: some View {
         let mine = slice.sides.first { $0.team.mine }, theirs = slice.sides.first { !$0.team.mine }
@@ -37,6 +39,7 @@ private struct TradePage: View {
             StatGrid(stats(mine))
             if let caution = slice.caution { Text(caution).textRole(.rowDetail).fixedSize(horizontal: false, vertical: true) }
             if !slice.valid { Text("Somebody in it has moved").textRole(.rowDetail).toned(.warn) }
+            Button("Change It") { app.build(slice.deal) }.contentAction()
         }
         if let mine {
             players("You Get", mine.gets)
@@ -46,20 +49,8 @@ private struct TradePage: View {
             let weeks = mine.weeks.compactMap { week in week.delta.n.map { WeekValue(week: week.week, value: $0) } }
             if weeks.count > 1 { Panel("Your Lineup by Week") { WeekBars("Change to your lineup by week", weeks, signed: true) } }
         }
-        if let theirs {
-            Panel(theirs.team.name) {
-                Opens(.team(theirs.team.id), said: Spoken.sentence([theirs.team.name, "\(Spoken.figure(theirs.net.text)) points a week for them"])) {
-                    HStack(spacing: 10) {
-                        Crest(team: theirs.team, size: 36)
-                        Text(theirs.team.owner).textRole(.rowName)
-                        Spacer(minLength: 8)
-                        Text(theirs.net.text).textRole(.rowFigure).lineLimit(1)
-                        Text("pts/wk").detailed()
-                    }
-                }
-                if !theirs.reasons.isEmpty { Reasons(theirs.reasons.map { Reason($0) }) }
-            }
-        }
+        if let theirs { TheirSide(side: theirs) }
+        GradePanel(slice: slice, league: league)
     }
 
     private func stats(_ mine: DealSideRow?) -> [StatItem] {
@@ -85,6 +76,31 @@ private struct TradePage: View {
                     }
                 }
             }
+        }
+    }
+}
+
+/// What the trade does for the other team, and why they would or wouldn't.
+struct TheirSide: View {
+    let side: DealSideRow
+
+    var body: some View {
+        Panel(side.team.name) {
+            Beside {
+                HStack(spacing: 10) {
+                    Crest(team: side.team, size: 36)
+                    Text(side.team.owner).textRole(.rowName)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                HStack(alignment: .firstTextBaseline, spacing: 4) {
+                    Text(side.net.text).textRole(.rowFigure).lineLimit(1)
+                    Text("pts/wk").detailed()
+                }
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Spoken.sentence([side.team.owner, "\(Spoken.figure(side.net.text)) points a week for them"]))
+            if !side.reasons.isEmpty { Reasons(side.reasons.map { Reason($0) }) }
+            if !side.problems.isEmpty { Reasons(side.problems.map { Reason($0, .warn) }) }
         }
     }
 }

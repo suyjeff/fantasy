@@ -110,6 +110,7 @@ The fixtures are the golden leagues' 76 runs, and written twice they are the sam
 - Who can take a slot (`LineupRow.against`) and whether a claim is one of your moves (`WaiverSlice.move`) are the engine's to say. `TeamWords.weigh` puts whoever has the slot first, and `startsit/…` keeps that order.
 - League (`App/League`) has the ranking, the standings and the odds as they stand. What if, the bracket and the reveal are tasks 6.2 and 6.3.
 - A trade's route is the engine's own key for it (`TradeArg.key`, as `ideaKey` in `src/engine/trades.ts`). The ideas come from a job, asked for again each time it has more (`IdeasPart`). Leaving the tab stops it.
+- The trade being built is `AppModel.deal`, saved as a `Draft` that belongs to one league and team. The builder (`App/Trades/Builder`) changes it only through the engine's `editDeal`. A test league starts without one unless `-draft` is passed.
 - What if (`App/League/Playoffs`) lives in `AppModel.whatIf`: nil shows the race as it is. The reveal (`App/Reveal`) is a full screen cover, `AppModel.reveal`, and its beats are `RevealStage` in `Screens`. It has no sound yet.
 - Your read (`App/Player`) is the one thing a tray writes. Its figure is the engine's (`PlayerSlice.yours`), never worked out in Swift: `session.test.ts` holds it to the web's, and `testYourRead` the phone's to the fixture.
 - `UITests/WeekTests.swift` reads every figure on Week against `ios/Fixtures`. A new figure on Week goes in its `figures`.

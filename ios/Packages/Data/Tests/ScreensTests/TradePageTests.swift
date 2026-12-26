@@ -38,4 +38,22 @@ import Testing
     #expect(rows.map(TradeWords.needs).contains("Needs RB +5.2, WR +4.5"))
     #expect(rows.compactMap(TradeWords.offers).contains { $0.hasSuffix("ould send Bowers") })
   }
+  @Test("The builder's bar and the accessory are said in words") func verdict() throws {
+    let deals = try read("wk13", "deal", DealSlice.self)
+    #expect(TradeWords.verdict(deals[0]) == ["+2.0 points a week for you", "Better for you", "Likely"])
+    #expect(TradeWords.verdict(deals[2]) == ["Pick a team to trade with"])
+    #expect(TradeWords.spoken(summary: deals[0].summary) == "You and Tight Leading, 3 for 1, plus 2.0 a week")
+  }
+  @Test("A draft is its league's alone, and is there after the app is closed") func draft() throws {
+    var settings = try read("wk13", "settings", SettingsSlice.self)[0]
+    let draft = Draft(DealArg(teams: ["4", "12"], moves: [.init("6770", from: "12", to: "4")]), in: settings)
+    let defaults = try #require(UserDefaults(suiteName: "drafts"))
+    defer { defaults.removePersistentDomain(forName: "drafts") }
+    Remembered(defaults).draft = draft
+    #expect(Remembered(defaults).draft == draft && draft.belongs(to: settings))
+    settings.leagueId = "another"
+    #expect(!draft.belongs(to: settings))
+    Remembered(defaults).draft = nil
+    #expect(Remembered(defaults).draft == nil)
+  }
 }

@@ -57,6 +57,7 @@ private struct IdeasPart: View {
 
     @ViewBuilder private func page(_ slice: TradeIdeasSlice) -> some View {
         let shown = !slice.closed || looking
+        BuildPanel()
         Panel {
             if slice.closed {
                 Callout(.insight, title: "Trades Are Closed", TradeWords.closed(slice.deadline), actionTitle: looking ? nil : "Look Anyway") { looking = true }
@@ -124,7 +125,7 @@ private struct IdeaPanel: View {
                 Crest(team: card.partner, size: 24)
                 Text(card.partner.name).detailed()
                 if let tag = group.tag { Tag(tag, tone: .accent) }
-                if let graded = card.graded { Tag(graded == .yes ? "You: yes" : graded == .maybe ? "You: maybe" : "You: no") }
+                if let graded = card.graded { Tag("You: \(TradeWords.grade(graded))", tone: .accent) }
             }
             let sides = size.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10)) : AnyLayout(HStackLayout(alignment: .top, spacing: 12))
             sides {

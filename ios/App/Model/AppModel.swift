@@ -29,6 +29,14 @@ final class AppModel {
     var whatIf: WhatIfArg?
     /// The week whose reveal is up, over everything.
     var reveal: RevealShown?
+    /// The trade being built. It outlives the app, and is there again when its league is.
+    private var draft: Draft? { didSet { remembered.draft = draft } }
+    /// The one thrown away last, to have back.
+    private(set) var discarded: DealArg?
+    /// The builder is up.
+    var isBuilding = false
+    /// It is to open once the tray it was asked for from is gone.
+    @ObservationIgnored private var opensBuilder = false
     /// The screen's height, which a tray's is measured against.
     var height: CGFloat = 0
     /// The time where the league is: a test league's stands still.
@@ -55,6 +63,7 @@ final class AppModel {
             make = { Recorded.league(in: $0) }
             get = { Recorded.reply($0) }
             now = { Recorded.now }
+            draft = remembered.draft
             if let last = remembered.league { open(last) }
             return
         }
@@ -64,12 +73,14 @@ final class AppModel {
             // What is chosen in it isn't what the app opens next time.
             home = Recorded.home()
             (kept, league, now) = (test.league, test.league, test.now)
+            draft = launch.draft ? remembered.draft : nil
             test.league.open(test.arg)
             return
         }
         #endif
         home = Home(URL.applicationSupportDirectory.appending(path: "league"), defaults: .standard, domain: Bundle.main.bundleIdentifier ?? "")
         guard let launch else { return }
+        draft = remembered.draft
         if let asked = launch.league ?? remembered.league { open(asked) }
     }
 
@@ -77,7 +88,7 @@ final class AppModel {
 
     /// Opens a league, and it is the one opened next time. The trays go, since what they show is the last one's.
     func choose(_ asked: LoadArg) {
-        (trail, whatIf) = (Trail(tab: trail.tab), nil)
+        (trail, whatIf, discarded) = (Trail(tab: trail.tab), nil, nil)
         price(asked)
     }
     /// The same league, priced another way.
@@ -100,6 +111,33 @@ final class AppModel {
     func leagues(of username: String) async throws -> [Finder.Found] { try await Finder(get: get).leagues(of: username) }
     func findEspn(_ id: LeagueID) async throws -> EspnFound { try await lived().findEspn(id) }
 
+    // ---------- The trade being built ----------
+
+    /// Nil without one in this league.
+    var deal: DealArg? {
+        guard let draft, let settings = league?.settings, draft.belongs(to: settings) else { return nil }
+        return draft.deal
+    }
+    /// Your side alone, to pick a partner for.
+    var emptyDeal: DealArg? { me.map { DealArg(teams: [$0.id]) } }
+    func edit(_ deal: DealArg) {
+        guard let settings = league?.settings else { return }
+        (draft, discarded) = (Draft(deal, in: settings), nil)
+    }
+    /// Opens the builder on this trade, or on the one there is.
+    func build(_ deal: DealArg? = nil) {
+        guard let deal = deal ?? self.deal ?? emptyDeal else { return }
+        edit(deal)
+        if hasTray {
+            opensBuilder = true
+            trail.close()
+        } else {
+            isBuilding = true
+        }
+    }
+    func trayLeft() { if opensBuilder { (opensBuilder, isBuilding) = (false, true) } }
+    func discard() { (discarded, draft, isBuilding) = (deal, nil, false) }
+
     // ---------- What is kept ----------
 
     /// Lets go of everything that can be read again, and reads it.
@@ -113,7 +151,7 @@ final class AppModel {
     func startOver() {
         shut()
         home.startOver()
-        (league, trail, whatIf) = (nil, Trail(), nil)
+        (league, trail, whatIf, draft, discarded) = (nil, Trail(), nil, nil, nil)
     }
     private func shut() {
         kept?.close()

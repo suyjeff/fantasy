@@ -40,10 +40,11 @@ private struct Tabs: View {
             Tab(value: TabName.search, role: .search) { SearchScreen(league: league) } label: { icon(.search, .search) }
         }
         .tabBarMinimizeBehavior(.onScrollDown)
-        .tabViewBottomAccessory(isEnabled: live != nil) {
-            if let live { LiveAccessory(row: live) }
+        // Your score while games are on, and otherwise the trade you left half built.
+        .tabViewBottomAccessory(isEnabled: live != nil || app.deal != nil) {
+            if let live { LiveAccessory(row: live) } else if let deal = app.deal { DraftAccessory(deal: deal, league: league).matchedTransitionSource(id: BuilderSource.id, in: space) }
         }
-        .sheet(isPresented: $app.hasTray) {
+        .sheet(isPresented: $app.hasTray, onDismiss: { app.trayLeft() }) {
             if reduceMotion {
                 Tray(app: app, league: league).navigationTransition(.crossFade)
             } else {
@@ -51,6 +52,13 @@ private struct Tabs: View {
             }
         }
         .environment(\.revealSpace, space)
+        .fullScreenCover(isPresented: $app.isBuilding) {
+            if reduceMotion {
+                Builder(app: app, league: league).navigationTransition(.crossFade)
+            } else {
+                Builder(app: app, league: league).navigationTransition(.zoom(sourceID: BuilderSource.id, in: space))
+            }
+        }
         .fullScreenCover(item: $app.reveal) { shown in
             if reduceMotion {
                 RevealScreen(shown: shown, league: league).navigationTransition(.crossFade)

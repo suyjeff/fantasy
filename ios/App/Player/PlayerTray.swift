@@ -29,6 +29,7 @@ private struct PlayerPage: View {
     let league: League
     /// The week a finger is on in the chart, or was last.
     @State private var picked: Int?
+    @Environment(AppModel.self) private var app
 
     var body: some View {
         Panel {
@@ -90,6 +91,12 @@ private struct PlayerPage: View {
                         Crest(team: owner)
                         Text(owner.name).textRole(.rowName)
                     }
+                }
+                if let me = app.me, owner.id != me.id {
+                    Button("Trade for \(slice.player.short)") {
+                        app.build(DealArg(teams: [me.id, owner.id], moves: [.init(slice.player.id, from: owner.id, to: me.id)]))
+                    }
+                    .contentAction()
                 }
             }
         }

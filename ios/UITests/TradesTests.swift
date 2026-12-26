@@ -52,6 +52,54 @@ final class TradesTests: XCTestCase {
         XCTAssertTrue(first.waitForExistence(timeout: 120), "There is nothing to look at")
     }
 
+    /// A trade built by hand prices as the engine prices it, and is still there after a swipe down, another tab and the app
+    /// being closed.
+    @MainActor func testBuilder() throws {
+        continueAfterFailure = true
+        var app = try trades("wk13")
+        app.buttons["build"].firstMatch.tap()
+        let with = app.buttons["with 12"].firstMatch
+        XCTAssertTrue(with.waitForExistence(timeout: 20), "There is nobody to trade with")
+        with.tap()
+        for (team, players) in [("4", ["2449", "7553", "12481"]), ("12", ["6770"])] {
+            let roster = app.buttons["roster \(team)"].firstMatch
+            XCTAssertTrue(roster.waitForExistence(timeout: 20), "\(team) has no side")
+            reach(roster, app)
+            roster.tap()
+            for player in players {
+                let row = app.buttons["put \(player)"].firstMatch
+                XCTAssertTrue(row.waitForExistence(timeout: 20), "\(player) isn't on \(team)")
+                reach(row, app)
+                row.tap()
+            }
+            if team == "12" { keep(app.screenshot(), as: "trades-roster-light") }
+            app.navigationBars.buttons.firstMatch.tap()
+        }
+        let deal = try Fixture.read("wk13", "deal")
+        let net = said(deal.net.text.string)
+        let verdict = app.staticTexts["verdict"].firstMatch
+        let priced = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@", net, deal.odds.label.string), object: verdict)
+        XCTAssertEqual(XCTWaiter().wait(for: [priced], timeout: 20), .completed, "\(verdict.label) isn't \(net)")
+        keep(app.screenshot(), as: "trades-builder-light")
+        try auditScreen(app, XCUIAccessibilityAuditType.all.subtracting(.dynamicType), "trades-builder-light")
+
+        app.buttons["Minimize"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["draft"].firstMatch.waitForExistence(timeout: 10), "It isn't over the tab bar")
+        app.tabBars.buttons["Team"].firstMatch.tap()
+        keep(app.screenshot(), as: "trades-draft-light")
+        app.terminate()
+        app = try trades("wk13", "-draft")
+        app.buttons["draft"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["verdict"].firstMatch.waitForExistence(timeout: 20) && app.staticTexts["verdict"].firstMatch.label.contains(net), "The draft isn't what it was")
+        app.buttons["Discard"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Undo Discard"].firstMatch.waitForExistence(timeout: 10), "There is no way back")
+    }
+
+    /// Scrolls until it can be tapped.
+    @MainActor private func reach(_ element: XCUIElement, _ app: XCUIApplication) {
+        for _ in 0..<8 where !element.isHittable { app.swipeUp(velocity: .slow) }
+    }
+
     @MainActor
     private func trades(_ league: String, _ arguments: String...) throws -> XCUIApplication {
         let app = try open(league, arguments)

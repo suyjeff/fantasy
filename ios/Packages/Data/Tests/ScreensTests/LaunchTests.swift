@@ -10,6 +10,7 @@ import Testing
     #expect(Launch(["app", "-user", "-league", "12"]).league == nil)
     #expect(Launch(["app", "-timings", "-fixture", "wk5", "-state", "saved"]).fixture == "wk5")
     #expect(Launch(["app", "-timings"]).timings)
+    #expect(Launch(["app", "-fixture", "wk5", "-draft"]).draft && !Launch(["app"]).draft)
   }
   @Test("The league picked is there next time, and gone when it's let go") func remembered() throws {
     let name = "remembered-\(UUID().uuidString)"

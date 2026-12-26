@@ -55,6 +55,28 @@ public enum TradeWords {
     ]
   }
 
+  /// Your grade: whether they would say yes, as the web words it.
+  public static func grade(_ grade: Grade) -> String {
+    switch grade {
+    case .yes: "Likely"
+    case .maybe: "Maybe"
+    case .no: "No Way"
+    }
+  }
+  /// The builder's bar, for VoiceOver.
+  public static func verdict(_ slice: DealSlice) -> [String] {
+    guard slice.active else { return [slice.deal.teams.count > 1 ? "Pick players from either side" : "Pick a team to trade with"] }
+    let parts: [String?] = [
+      slice.net.isNone ? nil : "\(slice.net.text) points a week for you", slice.unpriced ? "No weeks left to price" : slice.word, slice.odds?.label,
+      slice.yours.map { "\($0.text) with your reads" },
+    ]
+    return parts.compactMap { $0 }.filter { !$0.isEmpty }
+  }
+  /// "You ⇄ Tight Leading · 3 for 1 · +2.0/wk" as it is said.
+  public static func spoken(summary: String) -> String {
+    [(" ⇄ ", " and "), (" · ", ", "), ("+", "plus "), ("−", "minus "), ("/wk", " a week")].reduce(summary) { $0.replacing($1.0, with: $1.1) }
+  }
+
   // ---------- Targets ----------
 
   /// The targets at a position; a flex slot's are in it by where they play.

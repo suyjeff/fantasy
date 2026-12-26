@@ -12,6 +12,8 @@ public struct Launch: Equatable, Sendable {
   /// clears that first.
   public var recorded: Bool
   public var clean: Bool
+  /// `-draft` keeps the trade being built, which a test league otherwise starts without.
+  public var draft: Bool
 
   public init(_ arguments: [String] = ProcessInfo.processInfo.arguments) {
     func value(_ flag: String) -> String? {
@@ -24,6 +26,7 @@ public struct Launch: Equatable, Sendable {
     timings = arguments.contains("-timings")
     recorded = arguments.contains("-recorded")
     clean = arguments.contains("-clean")
+    draft = arguments.contains("-draft")
   }
 }
 
@@ -39,4 +42,20 @@ public struct Remembered: @unchecked Sendable {
     get { defaults.data(forKey: Self.key).flatMap { try? JSONDecoder().decode(LoadArg.self, from: $0) } }
     nonmutating set { defaults.set(newValue.flatMap { try? JSONEncoder().encode($0) }, forKey: Self.key) }
   }
+  /// A trade being built, which outlives the app being closed.
+  public var draft: Draft? {
+    get { defaults.data(forKey: "draft").flatMap { try? JSONDecoder().decode(Draft.self, from: $0) } }
+    nonmutating set { defaults.set(newValue.flatMap { try? JSONEncoder().encode($0) }, forKey: "draft") }
+  }
+}
+
+/// A trade being built, and the league it is in.
+public struct Draft: Codable, Equatable, Sendable {
+  public var league: LeagueID
+  public var team: TeamID?
+  public var deal: DealArg
+  public init(_ deal: DealArg, in league: SettingsSlice) { (self.league, team, self.deal) = (league.leagueId, league.team?.id, deal) }
+
+  /// Whether it is this league's, and your team in it is the same.
+  public func belongs(to league: SettingsSlice) -> Bool { self.league == league.leagueId && team == league.team?.id }
 }
