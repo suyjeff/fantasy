@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { gunzipSync } from 'node:zlib'
 import { buildAsgmLeague, type AsgmLeague } from '@/features/assistant/lib/league'
-import type { LeagueData } from '@/data/useLeagueData'
+import type { LeagueData } from '@/data/loadLeague'
 
 let cached: { data: LeagueData; capturedAt: number } | null = null
 

@@ -360,7 +360,9 @@ type NflSeasons = { current: string; previous: string | null }
 export const nflSeasons = async (state?: SleeperState | null): Promise<NflSeasons> => {
   try {
     const s = state ?? (await getState())
-    return { current: s.league_season ?? s.season, previous: s.previous_season ?? String(Number(s.league_season ?? s.season) - 1) }
+    const current = s.league_season ?? s.season
+    // Not Sleeper's `previous_season`: in spring that is two behind its leagues.
+    return { current, previous: String(Number(current) - 1) }
   } catch {
     const y = new Date().getFullYear()
     return { current: String(y), previous: String(y - 1) }

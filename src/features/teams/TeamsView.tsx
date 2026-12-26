@@ -1,12 +1,13 @@
 import { useMemo, useState } from 'react'
 import { slotName } from '@/engine/lineup'
 import type { Analysis } from '@/engine/analysis'
-import type { LeagueData } from '@/data/useLeagueData'
+import type { LeagueData } from '@/data/loadLeague'
 import { ProjectionChart } from '@/shared/ui/charts'
 import { useFantasy } from '@/shared/store/fantasy'
 import PlayerName from '@/shared/ui/PlayerName'
 import FreeAgentPick from '@/shared/ui/FreeAgentPick'
-import ScoutReport, { scoutPlayers, useScout } from '@/shared/ui/ScoutReport'
+import ScoutReport, { useScout } from '@/shared/ui/ScoutReport'
+import { scoutPlayers } from '@/engine/scout'
 import TeamName from '@/shared/ui/TeamName'
 import {
   Avatar,

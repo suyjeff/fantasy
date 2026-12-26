@@ -16,7 +16,7 @@ import { latestStrength } from './strength'
 import { tradeSteps } from './tradeBase'
 import { DEFAULT_TRADE_CONFIG, SUGGESTED_TRADE_CONFIG } from './trades'
 import { newBody, saveLeague } from '@/data/savedLeague'
-import type { LeagueData } from '@/data/useLeagueData'
+import type { LeagueData } from '@/data/loadLeague'
 
 const scope = self as unknown as { onmessage: ((e: MessageEvent<EngineIn>) => void) | null; postMessage: (m: EngineOut) => void; location: { href: string } }
 const now = () => performance.now()

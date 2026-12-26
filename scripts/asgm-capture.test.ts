@@ -8,7 +8,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { gunzipSync, gzipSync } from 'node:zlib'
 import { describe, expect, it } from 'vitest'
-import { loadLeagueData, type LeagueData } from '../src/data/useLeagueData'
+import { loadLeagueData, type LeagueData } from '../src/data/loadLeague'
 
 const NAMES = ['Gridiron Gang', 'Waiver Wolves', 'Bye Week Bandits', 'Flex Capacitors', 'Red Zone Rebels', 'Fourth & Long', 'Hail Marys', 'Blitz Brigade', 'Pocket Passers', 'Two-Point Tries', 'Goal Line Stand', 'Sack Masters', 'Punt Returners', 'Screen Team']
 

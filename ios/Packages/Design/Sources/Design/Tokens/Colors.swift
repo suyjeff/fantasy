@@ -1,0 +1,62 @@
+import SwiftUI
+
+extension Color {
+  public nonisolated static func ink(_ ink: Ink) -> Color { Color(ink.rawValue, bundle: .module) }
+
+  /// The page, and the sections on it: the system's own, so its bars blend with them.
+  public static let page = Color(uiColor: .systemGroupedBackground)
+  public static let panel = Color(uiColor: .secondarySystemGroupedBackground)
+}
+
+extension EnvironmentValues {
+  @Entry public var designAccent: Accent = .blue
+}
+
+extension View {
+  /// Sets the accent for everything inside, the system's controls included.
+  public func accent(_ accent: Accent) -> some View {
+    environment(\.designAccent, accent).tint(Color.ink(accent.ink))
+  }
+
+  /// Colours words by what they mean. The words have to carry it too: a sign, or the word itself.
+  public func toned(_ tone: Tone, neutral: Color = .primary) -> some View {
+    modifier(Toned(tone: tone, neutral: neutral))
+  }
+
+  /// A wash of a tone's colour behind a tag or a note, or an outline with Increase Contrast.
+  func washed(_ tone: Tone, radius: CGFloat) -> some View {
+    modifier(Washed(tone: tone, radius: radius))
+  }
+}
+
+private struct Toned: ViewModifier {
+  let tone: Tone
+  let neutral: Color
+  @Environment(\.designAccent) private var accent
+
+  func body(content: Content) -> some View {
+    content.foregroundStyle(tone.color(accent, neutral: neutral))
+  }
+}
+
+private struct Washed: ViewModifier {
+  let tone: Tone
+  let radius: CGFloat
+  @Environment(\.designAccent) private var accent
+  @Environment(\.colorSchemeContrast) private var contrast
+
+  func body(content: Content) -> some View {
+    let color = tone.color(accent, neutral: .ink(.detail))
+    let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+    content
+      .background(shape.fill(color.opacity(contrast == .increased ? 0 : Wash.opacity)))
+      .overlay(shape.strokeBorder(color, lineWidth: contrast == .increased ? 1 : 0))
+  }
+}
+
+extension Tone {
+  func color(_ accent: Accent, neutral: Color = .primary) -> Color {
+    if self == .accent { return .ink(accent.ink) }
+    return ink.map { Color.ink($0) } ?? neutral
+  }
+}

@@ -20,7 +20,7 @@ import {
 } from '../context'
 import { horizonValues, makeHorizonEval, type Horizon } from '../trades'
 import { startingSlots } from '../lineup'
-import { fantasyPlayoffRounds } from '@/data/useLeagueData'
+import { fantasyPlayoffRounds } from '@/data/loadLeague'
 import type { PlayerMap, SleeperLeague } from '@/data/types'
 
 const P = (id: string, pos: string, team: string, extra: Partial<PlayerMap[string]> = {}): PlayerMap[string] => ({

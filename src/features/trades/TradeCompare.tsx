@@ -1,14 +1,11 @@
 import React, { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
-import type { AcceptRead } from '@/engine/behavior'
-import { bestOdds, bestOf, slotLetter, staleFaab, staleMoves, unmeasured, verdictText, type CompareItem } from './lib/compare'
-import { rostersOf, type Deal, type DealFaab, type DealMove, type DealRead, type DealSide } from '@/engine/deal'
-import type { Leverage, TradeSides } from '@/engine/forecast'
-import { isWaiverFill, makeLineupEval } from '@/engine/trades'
-import { formText } from '@/engine/momentum'
+import { unmeasured, type CompareItem } from '@/engine/tradeCompare'
+import { type Deal, rostersOf } from '@/engine/deal'
+import { compareBase, starterChanges, type CompareCol, compareCol, compareMarks, compareFlags, yoursOf, consensusOf, usable } from '@/engine/compareRead'
 import { useFantasy, useTradeRead } from '@/shared/store/fantasy'
 import { useTradeDock } from './TradeDock'
-import { acceptOf, headline, useDealReader, useYourReader } from '@/shared/hooks/dealRead'
-import { useLeverages, useTradeSides } from './TradeCard'
+import { useDealReader, useYourReader } from '@/shared/hooks/dealRead'
+import { useLeverages } from './TradeCard'
 import PlayerName from '@/shared/ui/PlayerName'
 import {
   Disclosure,
@@ -24,7 +21,6 @@ import {
   cx,
   fmt,
   fmtSigned,
-  isOut,
   usePhone,
   useWidth,
   CLOSE,
@@ -32,37 +28,13 @@ import {
   toneOf,
   type Tone,
 } from '@/shared/ds'
+import { teamName, lastName } from '@/shared/lib/names'
 import { SlotKey, useCompare } from './useCompare'
 import { ShareTradeButton } from '@/features/share/TradeShareButton'
-import { injuryLabel, injuryShort } from '@/shared/lib/labels'
-import { lastName, teamName } from '@/shared/lib/names'
 
 // The Compare tab: a sentence first (the verdict), then one column per trade, each row a measure with the best of it
 // marked, then the trades' lineup gain week by week. The deals live in useCompare; everything here is priced afresh
 // from them.
-
-type Col = {
-  item: CompareItem
-  letter: string
-  /** The other teams in the deal. */
-  partners: number[]
-  /** Moves it can no longer make. */
-  stale: DealMove[]
-  /** FAAB payments it can no longer make (more than the payer has left). */
-  broke: DealFaab[]
-  /** Either of those: out of date, and left out of every figure. */
-  out: boolean
-  read: DealRead | null
-  mine: DealSide | null
-  /** Your gain with your own reads counted, where they move it. */
-  yours: number | null
-  starters: StarterChange[]
-  accept: Record<number, AcceptRead>
-  odds: number | null
-  /** Playoff odds before and after: undefined while simulating, null when there is none (not two teams, no forecast). */
-  lev: Leverage | null | undefined
-  two: boolean
-}
 
 // The chart-series set each theme carries (--ff-k1..4, validated per theme in src/shared/lib/themes), one per comparison slot: a
 // trade keeps its colour. Each slot has a dash of its own as well, so two lines are told apart without colour too.
@@ -77,54 +49,6 @@ const LineKey = ({ slot }: { slot: number }) => (
   </svg>
 )
 const EMPTY: CompareItem[] = []
-const slotName = (s: string) => s.replace('SUPER_FLEX', 'SF').replace('REC_FLEX', 'R-FLEX').replace('WRRB_FLEX', 'W/R')
-
-// ---- Who starts ----
-
-type StarterChange = {
-  kind: 'in' | 'out' | 'bench' | 'filled' | 'hole'
-  id?: string
-  slot: string
-  /** Leaves his slot to a waiver pickup. */ wire?: boolean
-}
-
-/** Which of your starters change, on the average week: who comes into the lineup and who leaves it. */
-const useStarterChanges = () => {
-  const { data, analysis } = useFantasy('data', 'analysis')
-  const { slots, horizon, horizonReplacement, teamById } = analysis
-  return useMemo(() => {
-    const ev = makeLineupEval(slots, data.players, horizon.perWeek, horizonReplacement)
-    return (side: DealSide): StarterChange[] => {
-      const roster = teamById[side.rosterId]?.players ?? []
-      const after = roster.filter((id) => !side.sends.includes(id) && !side.cuts.includes(id)).concat(side.receives.filter((id) => !roster.includes(id)))
-      const lineup = (ids: string[]) =>
-        ev.assign(ids).assignments.map((p, i) => ({
-          id: p?.id ?? null,
-          slot: slotName(slots[i]?.name ?? ''),
-        }))
-      const before = lineup(roster)
-      const next = lineup(after)
-      const has = (xs: typeof before, id: string) => xs.some((x) => x.id === id)
-      const out: StarterChange[] = []
-      for (const x of next) if (x.id && !isWaiverFill(x.id) && !has(before, x.id)) out.push({ kind: 'in', id: x.id, slot: x.slot })
-      for (const x of before) if (x.id && !isWaiverFill(x.id) && !has(next, x.id)) out.push({ kind: 'out', id: x.id, slot: x.slot })
-      // A slot the wire was filling, now filled from the roster (or the other way round).
-      const holes = (xs: typeof before) => xs.filter((x) => x.id && isWaiverFill(x.id)).map((x) => x.slot)
-      const h0 = holes(before)
-      const h1 = holes(next)
-      // A hole a new starter fills is said by his line ("+ Purdy QB"); one a departing starter leaves, by his.
-      for (const s of h0) if (h1.indexOf(s) < 0 && !out.some((x) => x.kind === 'in' && x.slot === s)) out.push({ kind: 'filled', slot: s })
-      for (const s of h1)
-        if (h0.indexOf(s) < 0) {
-          const left = out.find((x) => x.kind === 'out' && x.slot === s && !x.wire)
-          if (left) left.wire = true
-          else out.push({ kind: 'hole', slot: s })
-        }
-      for (const id of side.receives) if (!has(next, id)) out.push({ kind: 'bench', id, slot: data.players[id]?.pos ?? '' })
-      return out
-    }
-  }, [slots, horizon, horizonReplacement, teamById, data.players])
-}
 
 // ---- Small pieces ----
 
@@ -345,88 +269,20 @@ const CompareView = ({ onSuggested }: { onSuggested: () => void }) => {
   const phone = usePhone()
   const me = analysis.myRosterId!
   const items = c?.items ?? EMPTY
-  const teams = analysis.teams
-  const rosters = useMemo(() => rostersOf({ teams }), [teams])
   // What each team has left to pay with, where trades carry FAAB.
   const remaining = data.tradeFaab ? models.faab?.remaining : null
   const reader = useDealReader()
   const yourGain = useYourReader()
   const tradeRead = useTradeRead()
-  const sidesOf = useTradeSides()
-  const base = useMemo(
-    () =>
-      items.map((item) => {
-        const stale = staleMoves(item.deal, rosters)
-        const broke = staleFaab(item.deal, rosters, remaining)
-        const out = stale.length + broke.length > 0
-        const partners = item.deal.teams.filter((t) => t !== me)
-        const two = item.deal.teams.length === 2 && item.deal.teams.includes(me)
-        const give = item.deal.moves.filter((m) => m.from === me).map((m) => m.player)
-        const get = item.deal.moves.filter((m) => m.to === me).map((m) => m.player)
-        const sides: TradeSides | null = two && !out ? sidesOf(partners[0], give, get) : null
-        return { item, stale, broke, out, partners, two, sides }
-      }),
-    [items, rosters, remaining, me, sidesOf],
-  )
+  const rosters = useMemo(() => rostersOf(analysis), [analysis])
+  const base = useMemo(() => items.map((item) => compareBase(item, analysis, rosters, remaining)), [items, analysis, rosters, remaining])
   const levs = useLeverages(base.map((b) => b.sides))
-  const startersOf = useStarterChanges()
-  const cols: Col[] = useMemo(
-    () =>
-      base.map((b, i) => {
-        const priced = b.out ? null : reader.read(b.item.deal)
-        const mine = priced?.sides.find((s) => s.rosterId === me) ?? null
-        const { accept, odds } = priced ? acceptOf(priced, me, tradeRead) : { accept: {}, odds: null }
-        return {
-          item: b.item,
-          letter: slotLetter(b.item.slot),
-          partners: b.partners,
-          stale: b.stale,
-          broke: b.broke,
-          out: b.out,
-          read: priced,
-          mine,
-          yours: mine ? yourGain(b.item.deal) : null,
-          starters: mine ? startersOf(mine) : [],
-          accept,
-          odds,
-          lev: b.sides ? levs[i] : null,
-          two: b.two,
-        }
-      }),
+  const startersOf = useMemo(() => starterChanges(data.players, analysis), [data.players, analysis])
+  const cols: CompareCol[] = useMemo(
+    () => base.map((b, i) => compareCol(b, b.sides ? levs[i] : null, me, { read: reader.read, yourGain, tradeRead, startersOf })),
     [base, reader, yourGain, me, tradeRead, levs, startersOf],
   )
-
-  // Each row's figures, for the marks: a trade out of date (or not yet priced) takes no part.
-  const usable = (col: Col) => !col.out && !!col.mine
-  const lineupOf = (col: Col) => (usable(col) ? headline(col.mine!) : null)
-  const consensusOf = (col: Col) => {
-    const xs = Object.values(col.accept).map((a) => a.perceivedAsk)
-    return usable(col) && xs.length && xs.every((x) => x != null) ? xs.reduce((a, x) => a + (x as number), 0) : null
-  }
-  // The same with your own reads: a row of its own, and a word in the verdict where they change which is best.
-  const anyYours = cols.some((col) => usable(col) && col.yours != null)
-  const yoursOf = (col: Col) => (usable(col) ? (col.yours ?? lineupOf(col)) : null)
-  const best = {
-    lineup: bestOf(cols.map(lineupOf), 0.1),
-    yours: bestOf(cols.map(yoursOf), 0.1),
-    weeks: bestOf(cols.map((col) => (usable(col) ? col.mine!.weeksBetter : null)), 0),
-    playoffs: bestOf(cols.map((col) => (usable(col) && col.lev ? col.lev.me.playoffs : null)), 0.0025),
-    ask: bestOf(cols.map((col) => (usable(col) ? col.mine!.value : null)), 0.1),
-    consensus: bestOf(cols.map(consensusOf), 0.1),
-    odds: bestOdds(cols.map((col) => (usable(col) ? col.odds : null))),
-  }
-  const verdict = verdictText(
-    cols.map((col) => ({
-      label: `Trade ${col.letter}`,
-      lineup: lineupOf(col),
-      odds: usable(col) ? col.odds : null,
-      playoffs: usable(col) && col.lev ? col.lev.me.playoffs : null,
-      out: col.out,
-      // Priced at once when it can be: a trade with no figure has none to come.
-      yours: anyYours ? yoursOf(col) : null,
-      unpriced: col.out || col.mine ? undefined : !data.horizon.length ? 'season' : 'yours',
-    })),
-  )
+  const { anyYours, best, verdict } = compareMarks(cols, !data.horizon.length)
   const anyMany = cols.some((col) => !col.two)
   const nameOf = (t: number) => (t === me ? 'You' : teamName(analysis)(t))
   const openIn = (deal: Deal) => dock?.open(deal)
@@ -502,11 +358,11 @@ const CompareView = ({ onSuggested }: { onSuggested: () => void }) => {
     /** The unit every figure in the row is in, said once under its label. */
     unit?: string
     hint?: string
-    cell: (col: Col, i: number) => ReactNode
+    cell: (col: CompareCol, i: number) => ReactNode
     best?: number[]
   }
   // No figure of yours: say why, as it is (not your trade, no weeks left, or nothing in it yet).
-  const cellWait = (col: Col) => (col.mine ? null : <Dash sub={unmeasured(col.item.deal, me, data.horizon.length) ?? 'not measured'} />)
+  const cellWait = (col: CompareCol) => (col.mine ? null : <Dash sub={unmeasured(col.item.deal, me, data.horizon.length) ?? 'not measured'} />)
 
   const surname = (id: string) => (data.players[id] ? lastName(data.players[id].name) : id)
   const playerLine = (id: string, moved: boolean) => {
@@ -539,7 +395,7 @@ const CompareView = ({ onSuggested }: { onSuggested: () => void }) => {
         <span className="font-mono text-10.5 text-ff-muted">FAAB {dir === 'out' ? 'out' : 'in'}</span>
       </li>
     )
-  const flow = (col: Col, dir: 'send' | 'get') => {
+  const flow = (col: CompareCol, dir: 'send' | 'get') => {
     const moves = col.item.deal.moves.filter((m) => (dir === 'send' ? m.from === me : m.to === me))
     const dollars = col.item.deal.faab.reduce((a, x) => a + (dir === 'send' ? (x.from === me ? x.dollars : 0) : x.to === me ? x.dollars : 0), 0)
     if (!moves.length && !dollars) return <span className="text-12 text-ff-muted">Nothing</span>
@@ -550,38 +406,10 @@ const CompareView = ({ onSuggested }: { onSuggested: () => void }) => {
       </ul>
     )
   }
-  const flags = (col: Col) => {
+  const flags = (col: CompareCol) => {
     const mine = col.mine
     if (!mine) return null
-    const out: { text: string; tone: Tone; title?: string }[] = []
-    for (const id of mine.receives) {
-      const inj = data.players[id]?.injury
-      if (inj)
-        out.push({
-          text: `${surname(id)} ${injuryShort(inj)}`,
-          tone: isOut(inj) ? 'neg' : 'warn',
-          title: `${data.players[id]?.name}: ${injuryLabel(inj)}`,
-        })
-    }
-    for (const id of [...mine.receives, ...mine.sends]) {
-      const f = analysis.form[id]
-      if (!f) continue
-      const getting = mine.receives.includes(id)
-      const good = getting ? f.kind === 'buy-low' : f.kind === 'sell-high'
-      const word = getting ? (f.kind === 'buy-low' ? 'buy low' : 'buying high') : f.kind === 'sell-high' ? 'sell high' : 'selling low'
-      out.push({
-        text: `${word}: ${f.name}`,
-        tone: good ? 'pos' : 'warn',
-        title: formText(f),
-      })
-    }
-    if (mine.cuts.length)
-      out.push({
-        text: `you drop ${mine.cuts.map(surname).join(', ')}`,
-        tone: 'neutral',
-        title: 'Players you’d drop to stay under the roster limit',
-      })
-    for (const s of col.read?.sides ?? []) for (const p of s.problems) out.push({ text: p, tone: 'neg' })
+    const out = compareFlags(col, data.players, analysis)
     if (!out.length) return <span className="text-12 text-ff-muted">None</span>
     return (
       <div className="flex flex-wrap gap-1">
@@ -627,7 +455,7 @@ const CompareView = ({ onSuggested }: { onSuggested: () => void }) => {
             unit: 'pts/wk',
             hint: 'For your lineup, with your own reads counted. No other row counts them',
             best: best.yours,
-            cell: (col: Col, i: number) => {
+            cell: (col: CompareCol, i: number) => {
               const wait = cellWait(col)
               if (wait) return wait
               const v = yoursOf(col)!
@@ -747,7 +575,7 @@ const CompareView = ({ onSuggested }: { onSuggested: () => void }) => {
     },
   ]
 
-  const head = (col: Col) => {
+  const head = (col: CompareCol) => {
     const many = col.partners.length > 1
     const moves = col.item.deal.moves
     const out = moves.filter((m) => m.from === me).length
@@ -774,7 +602,7 @@ const CompareView = ({ onSuggested }: { onSuggested: () => void }) => {
       </div>
     )
   }
-  const actions = (col: Col, i: number) => (
+  const actions = (col: CompareCol, i: number) => (
     <div className="flex flex-col gap-1.5">
       <Button
         size="sm"
@@ -809,7 +637,7 @@ const CompareView = ({ onSuggested }: { onSuggested: () => void }) => {
       {unit && <span className="mt-0.5 block font-mono text-10.5 text-ff-muted">{unit}</span>}
     </div>
   )
-  const cell = (key: string, col: Col, body: ReactNode, mark?: boolean, extra?: string) => (
+  const cell = (key: string, col: CompareCol, body: ReactNode, mark?: boolean, extra?: string) => (
     <div
       key={`${key}-${col.item.id}`}
       role="cell"
@@ -824,14 +652,14 @@ const CompareView = ({ onSuggested }: { onSuggested: () => void }) => {
   )
   const totalRows = rows.length + 2
   // A trade named by what you get ("for Purdy, Likely"): the partner is often the same in every column.
-  const getsOf = (col: Col) => {
+  const getsOf = (col: CompareCol) => {
     const ids = col.item.deal.moves.filter((m) => m.to === me).map((m) => surname(m.player))
     const cash = col.item.deal.faab.reduce((a, x) => a + (x.to === me ? x.dollars : 0), 0)
     const what = [...ids, cash > 0 ? `$${cash}` : ''].filter(Boolean)
     return what.length ? `for ${what.join(', ')}` : 'for nothing back'
   }
   const figuresFrom = rows.findIndex((r) => r.key === 'lineup')
-  const staleNote = (col: Col, i: number, k: number) => (
+  const staleNote = (col: CompareCol, i: number, k: number) => (
     <div
       key={`stale-${col.item.id}`}
       role="cell"

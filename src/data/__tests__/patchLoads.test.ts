@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { LOAD_PREFS, patchLoads } from '../useLeagueData'
+import { LOAD_PREFS, patchLoads } from '../loadLeague'
 
 // Which settings changes load the league again: those count as a load asked for (a failure then knocks, src/App).
 

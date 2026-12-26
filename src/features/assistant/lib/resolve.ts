@@ -3,10 +3,9 @@
 import { phi } from '@/shared/lib/num'
 import { normName, lastName } from '@/shared/lib/names'
 import { gameSd } from '@/engine/oneGame'
-import { myPlayoffs, type MyPlayoffs } from '@/engine/playoffMode'
-import { opponentRow } from '@/engine/power'
 import type { TrimmedPlayer } from '@/data/types'
-import { impliedTotals, mostWords, pointsAllowed, type Allowed, type StreamPos, type TeamTotal } from '@/engine/waivers'
+import { mostWords } from '@/engine/waivers'
+import { type NflMatchup, gameOf, nflMatchup, currentWeek, expOf, projOf } from '@/engine/leagueRead'
 import type { AsgmLeague } from './league'
 import { pct } from '@/shared/lib/format'
 
@@ -17,31 +16,9 @@ export const signed = (x: number, d = 1) => {
   return `${v >= 0 || Object.is(v, -0) ? '+' : '−'}${Math.abs(v).toFixed(d)}`
 }
 
-/** A memo on the league for anything that costs more than a lookup. */
-export const memo = <T>(lg: AsgmLeague, key: string, build: () => T): T => {
-  if (lg.memo.has(key)) return lg.memo.get(key) as T
-  const v = build()
-  lg.memo.set(key, v)
-  return v
-}
-
-const SKILL = new Set(['QB', 'RB', 'WR', 'TE', 'K', 'DEF'])
 const POS_WORD: Record<string, string> = { qb: 'QB', rb: 'RB', wr: 'WR', te: 'TE', k: 'K', pk: 'K', kicker: 'K', def: 'DEF', dst: 'DEF', 'd/st': 'DEF', defense: 'DEF' }
 
 type Resolved<T> = { ok: true; value: T } | { ok: false; error: string }
-
-/** The current week the app plans for: the first week of the horizon, else the NFL week. */
-export const currentWeek = (lg: AsgmLeague) => lg.data.horizon[0]?.week ?? lg.data.projectionWeek ?? lg.data.futureWeeks[0] ?? lg.data.state.week
-
-/** His projection for a week if he plays, in league scoring: what "projected" means in the app. */
-export const projOf = (lg: AsgmLeague, id: string, week: number) => {
-  const { data } = lg
-  if (data.projectionWeek === week && data.projections) return data.projections[id] ?? 0
-  return data.projectionsByWeek[week]?.[id] ?? 0
-}
-
-/** The model's expectation for a week: the projection with injury odds, roles and (this week) prop lines folded in. */
-export const expOf = (lg: AsgmLeague, id: string, week: number) => lg.data.horizon.find((h) => h.week === week)?.pts[id] ?? null
 
 /** The spread of a week around a projection, at his position. */
 export const spreadOf = (lg: AsgmLeague, id: string, proj: number) => gameSd(lg.data.players[id]?.pos, proj)
@@ -49,52 +26,8 @@ export const spreadOf = (lg: AsgmLeague, id: string, proj: number) => gameSd(lg.
 /** P(a outscores b) for two projections with their spreads. */
 export const beats = (pa: number, sda: number, pb: number, sdb: number) => phi((pa - pb) / Math.max(1, Math.sqrt(sda * sda + sdb * sdb)))
 
-/** Fantasy points each NFL defense has allowed to a position this season, ranked (1 = softest). */
-export const allowedFor = (lg: AsgmLeague, pos: string): Record<string, Allowed> => {
-  if (!SKILL.has(pos)) return {}
-  const own = !lg.data.pointsSource.startsWith('proxy')
-  return memo(lg, `allowed:${pos}`, () => (own ? pointsAllowed(lg.data.weekPoints, lg.data.valueWeeks, lg.data.players, lg.data.schedule, pos as StreamPos) : {}))
-}
-
-/** Implied team totals for a week (betting lines for the coming week; nothing further out without stat lines). */
-export const totalsFor = (lg: AsgmLeague, week: number): Record<string, TeamTotal> =>
-  memo(lg, `totals:${week}`, () => impliedTotals({ week, schedule: lg.data.schedule, statLines: null, market: lg.data.market, players: lg.data.players }))
-
-type Game = { opp: string | null; home: boolean | null; bye: boolean }
-export const gameOf = (lg: AsgmLeague, team: string | null | undefined, week: number): Game => {
-  const s = lg.data.schedule
-  if (!team || !s) return { opp: null, home: null, bye: false }
-  const opp = s.opp[team]?.[week] ?? null
-  return { opp, home: s.home?.[team]?.[week] ?? null, bye: !opp && s.weeks.includes(week) }
-}
-
-/** How a game sets up for a player: good, middling or bad for his scoring. Read off the defense's points allowed. */
-export type MatchDir = 'favorable' | 'neutral' | 'unfavorable'
-
-/**
- * A player's NFL game in a week against the defense's record vs his position: `rank` 1 allows the most points (the
- * softest), `pct` is points allowed against the league average (+ softer, − tougher), and `dir` is what that means for
- * him. Null on a bye, without a game, or without defense data.
- */
-export type NflMatchup = { opp: string; home: boolean | null; pos: string; rank: number; n: number; pct: number; dir: MatchDir }
-
-/** Top quarter of points allowed is favorable, bottom quarter unfavorable: the one rule every tool and check uses. */
-const dirOfRank = (rank: number, n: number): MatchDir => (rank <= n / 4 ? 'favorable' : rank > (n * 3) / 4 ? 'unfavorable' : 'neutral')
-
 /** +28% / −12%: points allowed against the average defense. */
 export const pctText = (pct: number) => `${signed(pct, 0)}%`
-
-export const nflMatchup = (lg: AsgmLeague, id: string, week: number): NflMatchup | null => {
-  const p = lg.data.players[id]
-  if (!p) return null
-  const g = gameOf(lg, p.team, week)
-  if (g.bye || !g.opp) return null
-  const all = allowedFor(lg, p.pos)
-  const a = all[g.opp]
-  if (!a) return null
-  const n = Object.keys(all).length || 32
-  return { opp: g.opp, home: g.home, pos: p.pos, rank: a.rank, n, pct: (a.index - 1) * 100, dir: dirOfRank(a.rank, n) }
-}
 
 /** "TEN allows the most WR pts (+28% vs avg)". */
 export const allowsText = (m: Pick<NflMatchup, 'opp' | 'pos' | 'rank' | 'n' | 'pct'>) => `${m.opp} allows ${mostWords(m.rank, m.n)} ${m.pos} pts (${pctText(m.pct)} vs avg)`
@@ -128,13 +61,6 @@ export const statusText = (lg: AsgmLeague, id: string, week?: number) => {
   const inj = p.injury ? `${p.injury}${p.injuryBody ? ` (${p.injuryBody})` : ''}` : ''
   if (!inj && play == null) return ''
   return [inj, play != null ? `plays ${pct(play)}` : ''].filter(Boolean).join(', ')
-}
-
-/** His designation ("Questionable") and the model's chance he plays the week, when known. */
-export const availability = (lg: AsgmLeague, id: string, week?: number): { injury: string | null; play: number | null } => {
-  const p = lg.data.players[id]
-  const note = lg.data.context[id]?.notes.find((n) => n.kind === 'status' && (week == null || n.week === week))
-  return { injury: p?.injury ?? null, play: note && note.kind === 'status' ? note.play : null }
 }
 
 const teamOf = (lg: AsgmLeague, id: string) => lg.analysis.rosteredBy[id]
@@ -214,25 +140,4 @@ export const resolveTeam = (lg: AsgmLeague, raw: unknown): Resolved<number> => {
     analysis.teams.find((t) => normName(t.name) === q || normName(t.owner) === q) ??
     analysis.teams.find((t) => normName(t.name).includes(q) || q.includes(normName(t.name)) || normName(t.owner).includes(q))
   return hit ? { ok: true, value: hit.rosterId } : { ok: false, error: `no team matches "${raw}"; teams: ${analysis.teams.map((t) => t.name).join(', ')}` }
-}
-
-/** This roster's fantasy opponent in a week, from the league's schedule. */
-export const opponentIn = (lg: AsgmLeague, rosterId: number, week: number): number | null => {
-  // A title game this week is the bracket's pairing (a bye has none), whatever the weekly schedule still says.
-  const po = playoffsOf(lg, rosterId)
-  if (po.on && po.week === week && po.alive === true) return po.bye ? null : po.opponent
-  const ms = lg.data.matchupsByWeek[week] ?? []
-  return opponentRow(ms, ms.find((x) => x.roster_id === rosterId))?.roster_id ?? null
-}
-
-/** A team's place in the playoffs this week (src/engine/playoffMode), memoised per league. */
-export const playoffsOf = (lg: AsgmLeague, rosterId: number): MyPlayoffs => memo(lg, `po:${rosterId}`, () => myPlayoffs(lg.data, rosterId))
-
-/** Last few games: points scored against Sleeper's pre-game projection. */
-export const recentGames = (lg: AsgmLeague, id: string, n = 3) => {
-  const { data } = lg
-  if (data.pointsSource.startsWith('proxy')) return [] as { week: number; pts: number | null; proj: number | null }[]
-  return data.regularWeeks
-    .slice(-n)
-    .map((w) => ({ week: w, pts: data.weekPoints[w]?.[id] ?? null, proj: data.pastProjections[w]?.[id] ?? null }))
 }

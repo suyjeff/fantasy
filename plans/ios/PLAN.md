@@ -164,7 +164,7 @@ For scale, V8 does the week 1 build in 94 ms and its games' worth in 304.
 | Assumption | Settled by |
 | --- | --- |
 | Your phone, and the slowest in the league, run this at a similar speed to my container, or better | Tasks 2.4 and 5.7 |
-| Swift's `log` and `exp` round as C's and JavaScript's do. I couldn't run Swift here: its download site is blocked | Task 2.3 |
+| Swift's `log` and `exp` round as C's and JavaScript's do. On Linux they do | Task 2.3, on Apple's |
 | Time zones in the phone's JavaScriptCore behave as they do here, which the reveal's 6 AM Tuesday depends on | Task 2.2 |
 | Everyone can update to iOS 27, which [runs on iPhone 11 and later](https://appleinsider.com/articles/26/06/08/ios-27-keeps-iphone-11-and-newer-compatibility) | Asking, task 5.6 |
 | A sheet that changes height is smooth enough to feel like Family's trays | Task 4.4 |
@@ -737,7 +737,7 @@ Each task is one pull request with a test that passes or fails without anyone's 
 | --- | --- | --- | --- |
 | **2.1 An empty app** | `ios/CeeEmCee.xcodeproj`, `ios/App/`, `ios/UITests/`, `.github/workflows/ios.yml` | none | Done in this pull request for the simulator: a test opens every tab, light and dark. Still to do, with your Mac: run it on your iPhone from Xcode, signed with your free Apple Account |
 | **2.2 The JavaScript host** | `ios/Packages/Engine/` | 1.6, 2.1 | In the simulator, then on your phone, each golden league's slices match `ios/Fixtures/` to 12 digits. The reveal's unlock time matches for all 18 weeks, either side of the November clock change |
-| **2.3 The Swift kernel** | `ios/Packages/Engine/Sources/Kernel/`, tests fed by `run.mjs kernel` | 1.3 | All 76 runs give the TypeScript's exact counts, under Linux, in the simulator and on a phone |
+| **2.3 The Swift kernel** | `ios/Packages/Engine/Sources/Kernel/`, tests fed by `run.mjs kernel` | 1.3 | All 76 runs give the TypeScript's exact counts, under Linux, in the simulator and on a phone. Under Linux they do, at the C version's speed or a little better. The simulator and the phone are still to do |
 | **2.4 Timings on your phone** | A hidden screen that runs each job 20 times and exports a file | 2.2, 2.3 | At the 95th percentile, on the week 1 and superflex leagues: build plus games' worth under 500 ms, first trade ideas under 1 s and the whole search under 3 s, one live update under 50 ms, peak memory under 300 MB |
 
 **2.4 is the gate.** Nothing in stage 4 starts until it passes or [section 18](#18-what-would-change-the-plan) says what to do instead. It's the one job the simulator can't do, since that runs on the Mac's processor.
@@ -750,8 +750,8 @@ Everything through stage 4 is built and tested without a paid account. Until 5.6
 | --- | --- | --- | --- |
 | **3.1 Swift types for every slice** | `ios/Packages/Engine/Sources/Slices/` | 1.5 | Every file in `ios/Fixtures/` decodes. Deleting any required field from one makes the test fail |
 | **3.2 The network client** | `ios/Packages/Data/` | 2.2 | Against the recorded replies: a first launch transfers under 2.5 MB compressed, a second one an hour later asks only for the league's own data, and never more than 6 requests at once |
-| **3.3 Launch from what's saved** | `ios/Packages/Data/`, and `pack`/`unpack` in `src/engine/engine.ts` for the `Set` that JSON drops | 3.1, 3.2 | A restored build gives the same slices as a fresh one, for all seven leagues. Change one roster, setting, kickoff or engine version and it rebuilds. With no network, Week appears in under 1 s on the slowest phone |
-| **3.4 Live week** | `ios/Packages/Data/Sources/LiveWeek/` | 1.4, 3.1 | A recorded game day played through the app ends with every team and player score equal to a separate sum of the raw stats, corrections included. No requests go out in the background |
+| **3.3 Launch from what's saved** | `ios/Packages/Data/`, `src/native/session.ts`, and `src/data/plain.ts` for the `Set` that JSON drops | 3.1, 3.2 | A restored build gives the same slices as a fresh one, for all seven leagues. Change one roster, setting, kickoff or engine version and it rebuilds. With no network, Week appears in under 1 s on the slowest phone |
+| **3.4 Live week** | `ios/Packages/Data/Sources/LeagueModel/LiveWeek.swift` | 1.4, 3.1 | A recorded game day played through the app ends with every team and player score equal to a separate sum of the raw stats, corrections included. No requests go out in the background |
 | **3.5 Tokens, fonts, primitives** | `ios/Packages/Design/`, `ios/scripts/fonts.sh` | 2.1 | A gallery screen of every primitive in [section 9](#9-design-system) passes [`performAccessibilityAudit`](https://developer.apple.com/documentation/xcuiautomation/xcuiapplication/performaccessibilityaudit(for:_:)) (iOS 17) in light, dark and increased contrast, at default and largest type |
 | **3.6 The macOS check** | `.github/workflows/ios.yml`: also run when `src/engine`, `src/data`, `src/yours` or `src/native` change | 2.3, 3.1 | A pull request that breaks one slice or one count goes red |
 

@@ -1,8 +1,9 @@
 import { useFantasy } from '@/shared/store/fantasy'
-import { providerName } from '@/data/useLeagueData'
-import { decidedBy, useMatchups, winText, type MatchupRead } from '@/shared/ui/matchup'
+import { providerName } from '@/data/loadLeague'
+import { useMatchups } from '@/shared/ui/matchup'
 import TeamName from '@/shared/ui/TeamName'
 import { not } from '@/engine/slate'
+import { closestFirst, type MatchupRead, decidedBy, winText } from '@/engine/matchupRead'
 import { Badge, Empty, Panel, Pts, RowCover, Segmented, WinBar, cx, Footnote } from '@/shared/ds'
 import { CLOSE } from '@/shared/lib/labels'
 import { lastName } from '@/shared/lib/names'
@@ -138,7 +139,7 @@ const MatchupsView = () => {
     .filter((x): x is MatchupRead => !!x)
   const mine = all.find((m) => m.a.rosterId === me) ?? null
   // Closest first among the rest, so the games still in doubt lead.
-  const rest = all.filter((m) => m !== mine).sort((x, y) => Math.abs((x.p ?? 0.5) - 0.5) - Math.abs((y.p ?? 0.5) - 0.5))
+  const rest = closestFirst(all.filter((m) => m !== mine))
   const listed = mine ? [mine, ...rest] : rest
   const open = (m: MatchupRead) => openMatchup(week, m.a.rosterId, m.b.rosterId)
   const close = all.filter((m) => m.close).length

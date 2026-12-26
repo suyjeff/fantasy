@@ -1,0 +1,90 @@
+import Design
+import Screens
+import Slices
+import SwiftUI
+
+/// Opens a tray. What is in it reads as one sentence, `said`.
+struct Opens<Label: View>: View {
+    let route: Route
+    let said: String
+    @ViewBuilder let label: Label
+    @Environment(AppModel.self) private var app
+
+    init(_ route: Route, said: String, @ViewBuilder label: () -> Label) {
+        self.route = route
+        self.said = said
+        self.label = label()
+    }
+
+    var body: some View {
+        Button {
+            app.trail.open(route)
+        } label: {
+            label.frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(said)
+        .accessibilityIdentifier("open \(route.path)")
+    }
+}
+
+/// A player's picture. A test league has no network, so initials.
+struct Face: View {
+    let player: PlayerRef
+    var size: CGFloat = 36
+    @Environment(AppModel.self) private var app
+
+    var body: some View {
+        PlayerAvatar(app.offline ? nil : player.picture, name: player.name, isDefense: player.unit, size: size)
+    }
+}
+
+struct Crest: View {
+    let team: TeamRef
+    var size: CGFloat = 28
+    @Environment(AppModel.self) private var app
+
+    var body: some View {
+        Avatar(app.offline ? nil : team.avatar.flatMap { URL(string: $0) }, name: team.name, size: size)
+    }
+}
+
+/// A player with a line under his name and a figure at the end, opening his tray.
+struct PlayerLine<Figures: View>: View {
+    private let player: PlayerRef
+    private let tag: String
+    private let detail: String?
+    private let said: [String?]
+    private let figures: Figures
+    @Environment(\.dynamicTypeSize) private var size
+
+    /// `said` is what comes after his name.
+    init(_ player: PlayerRef, tag: String? = nil, detail: String?, said: [String?], @ViewBuilder figures: () -> Figures) {
+        self.player = player
+        self.tag = tag ?? player.pos
+        self.detail = detail
+        self.said = said
+        self.figures = figures()
+    }
+
+    var body: some View {
+        Opens(.player(player.id), said: Spoken.sentence([player.spoken] + said)) {
+            Beside {
+                HStack(spacing: 10) {
+                    Face(player: player)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(player.name).textRole(.rowName)
+                        Beside(spacing: 6) {
+                            PosTag(tag)
+                            if let injury = player.injury { Tag(injury, tone: player.out ? .neg : .warn) }
+                            if let detail { Text(detail).textRole(.rowDetail).foregroundStyle(Color.ink(.detail)) }
+                        }
+                    }
+                }
+                if !size.isAccessibilitySize { Spacer(minLength: 0) }
+                VStack(alignment: size.isAccessibilitySize ? .leading : .trailing, spacing: 2) { figures }
+                    .fixedSize(horizontal: !size.isAccessibilitySize, vertical: false)
+            }
+        }
+    }
+}

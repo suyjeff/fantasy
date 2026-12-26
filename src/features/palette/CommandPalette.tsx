@@ -1,128 +1,27 @@
 import React, { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { dealSummary } from '@/engine/deal'
 import { myPlayoffs, playoffView } from '@/engine/playoffMode'
+import { type Findable, SECTION_WORDS, tabsOf, TAB_WORDS, SETTINGS_WORDS, finderPool, norm, findItems, findPlayers, readsAsQuestion } from '@/engine/finder'
 import { THEMES, themeById, type Scheme } from '@/shared/lib/themes'
 import { useFantasy } from '@/shared/store/fantasy'
 import { useAvailability } from '@/shared/hooks/useAvailability'
-import { SECTIONS, sectionCode, type SectionKey } from '@/shared/shell/sections'
+import { SECTIONS, sectionCode } from '@/shared/shell/sections'
 import { Swatch, type Density } from '@/shared/ui/ThemePicker'
 import { useOpenTrades, useTradeDock } from '@/features/trades/TradeDock'
 import { HeadsetIcon, GearIcon, HistoryIcon, TradeIcon, Avatar, PlayerAvatar, cx, fmt, ownerLabel } from '@/shared/ds'
 import { useAsgmControl } from '@/features/assistant/AsgmProvider'
 import { SETTINGS_TABS, type SettingsTab } from '@/shared/shell/settingsTabs'
 import { readJson, writeStored } from '@/shared/lib/storage'
+import type { TrimmedPlayer } from '@/data/types'
 
 // Cmd/Ctrl+K: every section, tab, player and team, and the settings worth changing in a hurry. Ranked by how well the
 // query matches, then by how much a player matters here.
 
-type Item = {
+type Item = Findable & {
   id: string
-  group: 'Go to' | 'Players' | 'Teams' | 'Actions'
-  label: string
-  /** Extra words that should find it ("odds" finds Power Rank › Playoff odds). */
-  keywords?: string
   hint?: ReactNode
   icon?: ReactNode
-  /** Tie-break for equally good matches, higher first. */
-  weight?: number
   run: () => void
-}
-
-const TABS: Partial<Record<SectionKey, [string, string][]>> = {
-  slate: [
-    ['week', 'Your week'],
-    ['matchups', 'Matchups'],
-    ['games', 'Games'],
-    ['managers', 'Every manager'],
-  ],
-  trades: [
-    ['suggested', 'Suggested trades'],
-    ['compare', 'Compare trades'],
-    ['targets', 'Trade targets'],
-    ['needs', 'League needs'],
-    ['injuries', 'Injuries & roles'],
-  ],
-  me: [
-    ['overview', 'Overview'],
-    ['lineup', 'Lineup'],
-    ['roster', 'Roster'],
-  ],
-  waivers: [
-    ['moves', 'Recommended moves'],
-    ['available', 'Free agents'],
-    ['stream', 'Streamers'],
-  ],
-  teams: [
-    ['rankings', 'Power Rank'],
-    ['standings', 'Standings'],
-    ['schedule', 'Schedule'],
-  ],
-  playoffs: [
-    ['race', 'The race'],
-    ['whatif', 'What if'],
-    ['bracket', 'Bracket'],
-    ['season', 'Simulate'],
-    ['seeds', 'Every seed'],
-    ['history', 'Champions'],
-  ],
-  startsit: [
-    ['players', 'Head to head'],
-    ['combos', 'Combos'],
-  ],
-  players: [
-    ['ahead', 'Rest of season'],
-    ['todate', 'Season to date'],
-  ],
-  monke: [
-    ['overview', 'Overview'],
-    ['system', 'Wiring'],
-    ['forecast', 'Forecast'],
-    ['behavior', 'Behaviour'],
-    ['data', 'Data'],
-  ],
-  model: [
-    ['value', 'Player value'],
-    ['power', 'Composite weights'],
-    ['availability', 'Availability'],
-  ],
-}
-
-/** The Playoffs page once the bracket is set has only these tabs (views/PlayoffsView's PlayoffsLive). */
-const PLAYOFFS_SET: [string, string][] = [
-  ['bracket', 'Bracket'],
-  ['history', 'Champions'],
-]
-
-/** Words that find a page by what used to be its own page, or by what it holds. */
-const SECTION_WORDS: Partial<Record<SectionKey, string>> = {
-  // Matchups, Power Rank, standings and schedule are tabs with entries of their own, which these would outrank.
-  slate: 'nfl this week',
-  teams: 'league table',
-  playoffs: 'playoff odds race seeds bracket title toilet bowl champion',
-  monke: 'monke model engine forecast',
-  model: 'tuning settings weights formula',
-  startsit: 'start sit bench who to start lineup decision compare players flex',
-}
-/** The same for a tab, where its label alone misses a common word for it. */
-const TAB_WORDS: Record<string, string> = { 'playoffs/race': 'playoff odds', 'teams/rankings': 'rankings', 'slate/matchups': 'scoreboard' }
-
-const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
-
-/** How well `q` matches `text`: 0 for no match, higher is better. */
-const matchScore = (q: string, text: string) => {
-  if (!q) return 1
-  const t = norm(text)
-  const words = t.split(/[^a-z0-9]+/).filter(Boolean)
-  if (t === q) return 100
-  if (t.startsWith(q)) return 80
-  if (words.some((w) => w.startsWith(q))) return 60
-  if (t.includes(q)) return 40
-  // Letters in order, and every term of a multi-word query somewhere.
-  const terms = q.split(/\s+/).filter(Boolean)
-  if (terms.length > 1 && terms.every((x) => t.includes(x))) return 35
-  let i = 0
-  for (const ch of t) if (ch === q[i]) i++
-  return i === q.length ? 10 : 0
 }
 
 const RECENT_KEY = 'ff:palette:recent'
@@ -201,7 +100,7 @@ const CommandPalette = ({
     for (const s of SECTIONS) {
       const code = sectionCode(s.key)
       items.push({ id: `go:${s.key}`, group: 'Go to', label: s.label, keywords: SECTION_WORDS[s.key], hint: code ? <span className="num max-sm:hidden">{code}</span> : undefined, weight: 3, run: () => go(s.key) })
-      for (const [sub, label] of (s.key === 'playoffs' && bracketSet ? PLAYOFFS_SET : TABS[s.key]) ?? [])
+      for (const [sub, label] of tabsOf(s.key, bracketSet))
         items.push({ id: `go:${s.key}/${sub}`, group: 'Go to', label: `${s.label} › ${label}`, keywords: [label, TAB_WORDS[`${s.key}/${sub}`]].filter(Boolean).join(' '), weight: 2, run: () => go(s.key, sub) })
     }
     // Your playoff game this week, a step from anywhere.
@@ -209,7 +108,6 @@ const CommandPalette = ({
     if (pm?.opponent != null && analysis.myRosterId != null)
       items.push({ id: 'po:matchup', group: 'Go to', label: 'Playoffs › Your matchup', keywords: `playoff game opponent ${analysis.teamById[pm.opponent]?.name ?? ''}`, weight: 3, run: () => openMatchup(pm.week, analysis.myRosterId!, pm.opponent!) })
     items.push({ id: 'go:settings', group: 'Go to', label: 'Settings', keywords: 'preferences options theme appearance mode dark light density season horizon account sync data', icon: <GearIcon size={14} />, hint: <span className="num max-sm:hidden">,</span>, weight: 3, run: () => onSettings() })
-    const SETTINGS_WORDS: Record<SettingsTab, string> = { account: 'user league season switch tour', appearance: 'theme colour color mode dark light density', forecast: 'horizon playoff weight pricing', data: 'sync reload synced start over reset clear', feedback: 'bug idea report contact message' }
     for (const t of SETTINGS_TABS)
       items.push({ id: `settings:${t.key}`, group: 'Go to', label: `Settings › ${t.label}`, keywords: SETTINGS_WORDS[t.key], weight: 2, run: () => onSettings(t.key) })
     for (const t of analysis.teams)
@@ -274,14 +172,8 @@ const CommandPalette = ({
   }, [analysis, go, onTheme, onScheme, current, scheme, density, onDensity, onReload, source, onTour, leagues, onLeague, data.league.league_id, dock, trades, onSettings, reveal, asgm, bracketSet, data, openMatchup])
 
   // Players worth finding: anyone rostered here or with a value or a projection ahead.
-  const pool = useMemo(
-    () =>
-      Object.values(data.players)
-        .filter((p) => analysis.rosteredBy[p.id] != null || analysis.market[p.id] != null || (analysis.horizon.perWeek[p.id] ?? 0) > 0)
-        .map((p) => ({ p, key: norm(`${p.name} ${p.team ?? ''} ${p.pos}`), weight: Math.max(analysis.market[p.id] ?? 0, 0) + (analysis.rosteredBy[p.id] != null ? 3 : 0) })),
-    [data.players, analysis],
-  )
-  const playerItem = (p: (typeof pool)[number]['p']): Item => ({
+  const pool = useMemo(() => finderPool(data.players, analysis), [data.players, analysis])
+  const playerItem = (p: TrimmedPlayer): Item => ({
     id: `player:${p.id}`,
     group: 'Players',
     label: p.name,
@@ -310,24 +202,10 @@ const CommandPalette = ({
       const sections = fixed.filter((i) => i.id.startsWith('go:') && !i.id.includes('/'))
       return [...recents.slice(0, 5), ...sections]
     }
-    const scored = fixed.map((i) => ({ i, s: Math.max(matchScore(query, i.label), i.keywords ? matchScore(query, i.keywords) * 0.9 : 0) })).filter((x) => x.s > 0)
-    const players = pool
-      .map((x) => ({ x, s: matchScore(query, x.key) }))
-      .filter((y) => y.s >= 35)
-      .sort((a, b) => b.s - a.s || b.x.weight - a.x.weight)
-      .slice(0, 8)
-      .map((y) => ({ i: playerItem(y.x.p), s: y.s }))
-    const order: Item['group'][] = ['Go to', 'Players', 'Teams', 'Actions']
-    const found = [...scored, ...players]
-      .sort((a, b) => order.indexOf(a.i.group) - order.indexOf(b.i.group) || b.s - a.s || (b.i.weight ?? 0) - (a.i.weight ?? 0))
-      .reduce<Item[]>((out, { i }) => {
-        // At most 8 a group, so one kind of result never buries the rest.
-        if (out.filter((o) => o.group === i.group).length < 8) out.push(i)
-        return out
-      }, [])
+    const found = findItems(query, fixed, findPlayers(query, pool).map(({ p, s }) => ({ i: playerItem(p), s })))
     // Something that reads like a question can go straight to Assistant GM: first when it ends in "?", else last.
     const asked = q.trim()
-    if (asgm && asked.length >= 6 && (asked.includes(' ') || asked.endsWith('?'))) {
+    if (asgm && readsAsQuestion(asked)) {
       const ask: Item = { id: 'asgm:ask', group: 'Actions', label: `Ask Assistant GM: “${asked}”`, icon: <HeadsetIcon size={14} className="text-ff-accent" />, run: () => asgm.open({ prompt: asked, send: true }) }
       return asked.endsWith('?') ? [ask, ...found] : [...found, ask]
     }

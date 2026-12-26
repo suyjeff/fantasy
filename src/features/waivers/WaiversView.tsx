@@ -1,26 +1,20 @@
 import { useMemo, useState } from 'react'
 import type { Analysis } from '@/engine/analysis'
-import { waiverTargets } from '@/engine/search'
+import { waiverTargets } from '@/engine/waiverTargets'
 import { dropCandidates } from '@/engine/moves'
 import { myPlayoffs } from '@/engine/playoffMode'
 import { usePlayoffs } from '@/shared/hooks/usePlayoffs'
-import { placeName } from '@/shared/ui/playoffs/BracketBoard'
-import { bowlName } from '@/engine/bracket'
-import type { LeagueData } from '@/data/useLeagueData'
+import type { LeagueData } from '@/data/loadLeague'
 import {
-  impliedTotals,
-  pointsAllowed,
-  positionSpread,
   streamReasons,
   matchupTitle,
-  streamRows,
-  WEEKLY_STREAM,
   type Allowed,
   type StreamPos,
   type StreamRow,
   type TeamTotal,
 } from '@/engine/waivers'
-import { contextReasons } from '@/shared/ui/ContextNotes'
+import { contextReasons } from '@/engine/contextNotes'
+import { streamPositions, weeksToPlay, pickupNote, streamWeeks, streamBoard, POS_LABEL, streamPicks, tier } from '@/engine/waiverRead'
 import { useFantasy } from '@/shared/store/fantasy'
 import WaiverMoves from './WaiverMoves'
 import FreeAgentBrowser from './FreeAgentBrowser'
@@ -53,11 +47,6 @@ import PlayerName from '@/shared/ui/PlayerName'
 // Moves: what to do. Free agents: everyone, to browse. Streamers: this week's matchups at the positions you churn.
 type Sub = 'moves' | 'available' | 'stream'
 const SUBS: Sub[] = ['moves', 'available', 'stream']
-const AHEAD = 3
-const POS_LABEL: Record<StreamPos, string> = { QB: 'quarterback', RB: 'running back', WR: 'receiver', TE: 'tight end', K: 'kicker', DEF: 'defense' }
-
-/** A matchup as a short tier word with its tone: easy, neutral, tough. */
-const tier = (m: Allowed | null | undefined) => (!m ? null : m.index >= 1.12 ? 'easy' : m.index <= 0.88 ? 'tough' : 'avg')
 
 const MatchupCell = ({ m, pos, n }: { m: Allowed | null; pos: StreamPos; n: number }) =>
   m ? (
@@ -93,9 +82,8 @@ const WaiversView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysi
   const { models } = useFantasy('models')
   const { players } = data
   const me = analysis.myRosterId != null ? analysis.teamById[analysis.myRosterId] : null
-  const startable = useMemo(() => new Set(analysis.slots.flatMap((s) => s.eligible)), [analysis.slots])
   // Streaming is a weekly call at the spots the matchup moves most; backs and receivers are found in Free agents.
-  const positions = WEEKLY_STREAM.filter((p) => startable.has(p))
+  const positions = useMemo(() => streamPositions(analysis.slots), [analysis.slots])
   const [pos, setPos] = useState<StreamPos>(positions[positions.length - 1] ?? 'DEF')
   // A phone gets the top of each long table, and asks for more; a new position starts the streamers over.
   const streamCap = usePhoneCap(12, pos)
@@ -104,91 +92,20 @@ const WaiversView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysi
   // Out of the title race, a pickup is only worth this week's placement or bowl game, or nothing at all.
   const po = usePlayoffs()
   const st = analysis.myRosterId != null ? po.status(analysis.myRosterId) : null
-  const lastGame = (st?.kind === 'out' || st?.kind === 'bowl') && st.game && st.game.state !== 'final' ? st.game.weeks : null
-  const bracketWeeks = pm.on && pm.alive === true && pm.weeks.length ? pm.weeks : lastGame
-  const poNote =
-    !st || po.winners?.champion != null
-      ? po.winners?.champion != null && po.set
-        ? { title: 'The season is over', body: 'No games left to play.' }
-        : null
-      : st.kind === 'bye'
-        ? { title: 'Bye this week', body: `Pickups count from week ${pm.weeks[0] ?? ''}.` }
-        : (st.kind === 'out' || st.kind === 'bowl') && st.game && st.game.state !== 'final'
-          ? { title: st.kind === 'bowl' ? `${bowlName(po.losers)} week` : `Playing for ${st.game.place != null && po.winners ? placeName(po.winners, st.game.place).toLowerCase() : 'a place'}`, body: 'Only this week counts.' }
-          : st.kind === 'out' || st.kind === 'bowl'
-            ? { title: 'Your season is over', body: 'No games left to play.' }
-            : null
-  const weeks = useMemo(
-    () =>
-      data.horizon
-        .map((h) => h.week)
-        .filter((w) => !data.playoffWeeks.length || w <= Math.max(...data.playoffWeeks))
-        .filter((w) => !bracketWeeks || bracketWeeks.includes(w))
-        .slice(0, AHEAD),
-    [data.horizon, data.playoffWeeks, bracketWeeks],
-  )
+  const bracketWeeks = weeksToPlay(pm, st)
+  const poNote = pickupNote(pm, st, po)
+  const weeks = useMemo(() => streamWeeks(data, bracketWeeks), [data, bracketWeeks])
   const [picked, setWeek] = useState<number | null>(null)
   // The weeks roll over on a refresh; a pick that has passed falls back to the coming week.
   const week = picked != null && weeks.includes(picked) ? picked : (weeks[0] ?? 0)
   const lines = useStatLines(data.league.season, weeks)
 
-  // Season-to-date matchup tables need this season's results against this season's schedule.
-  const ownSeason = !data.pointsSource.startsWith('proxy')
-  const allowed = useMemo(
-    () => (ownSeason ? pointsAllowed(data.weekPoints, data.valueWeeks, players, data.schedule, pos) : {}),
-    [ownSeason, data.weekPoints, data.valueWeeks, players, data.schedule, pos],
-  )
-  const starter = analysis.horizonStarter[pos] ?? 0
-  const sd = useMemo(
-    () => positionSpread(ownSeason ? data.weekPoints : {}, data.valueWeeks, players, pos, starter),
-    [ownSeason, data.weekPoints, data.valueWeeks, players, pos, starter],
-  )
-  const totals = useMemo(
-    () =>
-      impliedTotals({
-        week,
-        schedule: data.schedule,
-        statLines: lines[week] ?? null,
-        market: data.market,
-        players,
-      }),
-    [week, data.schedule, lines, data.market, players],
-  )
-  const posSlots = (data.league.roster_positions ?? []).filter((s) => s === pos).length || 1
+  const board = useMemo(() => streamBoard({ data, analysis, pos, week, weeks, lines: lines[week] ?? null }), [data, analysis, pos, week, weeks, lines])
+  const { stream, starter, posSlots } = board
   const mineLabel = posSlots > 1 ? `your weakest starting ${POS_LABEL[pos]}` : `your ${POS_LABEL[pos]}`
-  const stream = useMemo(
-    () =>
-      streamRows({
-        pos,
-        week,
-        aheadWeeks: weeks,
-        players,
-        rosteredBy: analysis.rosteredBy,
-        myPlayers: me?.players ?? [],
-        horizon: data.horizon,
-        schedule: data.schedule,
-        totals,
-        allowed,
-        statLines: lines[week] ?? null,
-        starter,
-        sd,
-        trending: data.trending,
-        starts: posSlots,
-      }),
-    [pos, week, weeks, players, analysis.rosteredBy, me, data.horizon, data.schedule, totals, allowed, lines, starter, sd, data.trending, posSlots],
-  )
   const teamCount = Object.keys(data.schedule?.opp ?? {}).length || 32
 
-  const picks = useMemo(() => {
-    const r = stream.rows
-    if (!r.length) return null
-    const by = (f: (x: StreamRow) => number) => [...r].sort((a, b) => f(b) - f(a))[0]
-    return {
-      week: r[0],
-      upside: by((x) => x.boom),
-      hold: by((x) => x.ahead.reduce((a, w) => a + w.proj, 0)),
-    }
-  }, [stream.rows])
+  const picks = useMemo(() => streamPicks(stream.rows), [stream.rows])
 
   // Everyone off the wire who would start for you, the cut it forces priced in. The whole pool, since the browser's "For
   // you" column reads a blank as "would not start"; the cheap screen keeps it to a few milliseconds.

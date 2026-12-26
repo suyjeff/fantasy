@@ -6,7 +6,7 @@
 // change is a rebuild: a new basis, with every unchanged part keeping its identity.
 
 import type { SleeperMatchup } from './types'
-import type { LeagueData } from './useLeagueData'
+import type { LeagueData } from './loadLeague'
 
 const bases = new WeakMap<object, LeagueData>()
 

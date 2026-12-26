@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { EspnError, ESPN_PRIVATE_HELP, espnTeamChoices, findEspnLeague, nflSeasons, type EspnLeague } from '@/data/espn'
 import { getUser, SleeperError } from '@/data/sleeper'
-import type { Provider } from '@/data/useLeagueData'
+import type { Provider } from '@/data/loadLeague'
 import { Brand, useTitle } from '@/shared/shell/Shell'
 import { SITE } from '@/shared/shell/brand'
 import { DIAGRAMS } from '@/shared/shell/TourDiagrams'

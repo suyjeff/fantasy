@@ -3,8 +3,8 @@ import { acceptRead } from '@/engine/behavior'
 import { dealFromIdea, readDeal, rostersOf } from '@/engine/deal'
 import { tradeBase } from '@/engine/tradeBase'
 import { findTrades } from '@/engine/trades'
+import { acceptOf } from '@/engine/dealRead'
 import { fixtureLeague } from '@/__tests__/assistantFixture'
-import { acceptOf } from '../dealRead'
 
 describe('the builder’s odds and the card’s', () => {
   const { data, analysis, models } = fixtureLeague()

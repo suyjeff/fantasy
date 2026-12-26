@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { addFacts, emptyFacts, type Facts } from '../judge'
-import { allowsText, matchupText, nflMatchup } from '../resolve'
+import { allowsText, matchupText } from '../resolve'
 import { runTool } from '../tools'
 import { checkAnswer, claimsIn, corrections, repairNote, stance, type Issue } from '../validate'
 import { fixtureLeague } from '@/__tests__/assistantFixture'
 import { mostWords } from '@/engine/waivers'
+import { nflMatchup } from '@/engine/leagueRead'
 
 // The check on an answer, against the fixture league (week 11 of 2026, asking as Waiver Wolves). Jameson Williams
 // (10.3, vs TB: neutral) against Josh Downs (7.1, vs ARI: favorable, ARI allows the 5th-most WR pts) is this league's

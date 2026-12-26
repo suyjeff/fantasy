@@ -5,9 +5,9 @@ import { ACCEPT_VERSION, oddsLabel, oddsTitle, type AcceptRead } from '@/engine/
 import { leverageSteps, type Forecast, type ForecastInput, type Leverage, type TradeSides } from '@/engine/forecast'
 import { askEngine } from '@/engine/engineClient'
 import { runSteps } from '@/engine/simRunner'
-import { applyTrade, type TradeIdea } from '@/engine/trades'
+import type { TradeIdea } from '@/engine/trades'
 import type { TradeView } from '@/engine/tradeView'
-import type { LeagueData } from '@/data/useLeagueData'
+import type { LeagueData } from '@/data/loadLeague'
 import { ContextNotes } from '@/shared/ui/ContextNotes'
 import { dealFromIdea } from '@/engine/deal'
 import { CompareToggle } from './useCompare'
@@ -46,6 +46,7 @@ import { streakText } from '@/engine/power'
 import YourGain from './YourGain'
 import { GRADE_LABEL, WHY_LABEL, ideaKey, type Grade, type GradeWhy } from '@/yours/grades'
 import { playRisk } from '@/engine/context'
+import { leverageKey, tradeSides } from '@/engine/dealRead'
 import { haptic } from '@/shared/lib/haptics'
 import { feedback } from '@/shared/lib/feedback'
 
@@ -135,7 +136,6 @@ const cacheOf = (f: Forecast) => {
   if (!c) leverageCache.set(f, (c = { pending: new Map(), done: new Map() }))
   return c
 }
-const leverageKey = (trade: TradeSides) => `${trade.me}:${[...trade.myRoster].sort().join(',')}|${trade.partner}:${[...trade.theirRoster].sort().join(',')}`
 const leverageFor = (input: ForecastInput, f: Forecast, trade: TradeSides, key = leverageKey(trade)) => {
   const c = cacheOf(f)
   let hit = c.pending.get(key)
@@ -162,24 +162,10 @@ const idle = () =>
     else window.setTimeout(r, 16)
   })
 
-/** Both rosters after a two-team trade, each side cutting its weakest if it ends up over the limit. */
+/** Both rosters after a two-team trade (src/engine/dealRead tradeSides). */
 export const useTradeSides = () => {
   const { analysis } = useFantasy('analysis')
-  return useCallback(
-    (partner: number, give: string[], get: string[]): TradeSides | null => {
-      const me = analysis.myRosterId != null ? analysis.teamById[analysis.myRosterId] : null
-      const them = analysis.teamById[partner]
-      if (!me || !them) return null
-      const pts = analysis.horizon.perWeek
-      return {
-        me: me.rosterId,
-        partner: them.rosterId,
-        myRoster: applyTrade(me.players, give, get, analysis.capacity, pts),
-        theirRoster: applyTrade(them.players, get, give, analysis.capacity, pts),
-      }
-    },
-    [analysis],
-  )
+  return useCallback((partner: number, give: string[], get: string[]) => tradeSides(analysis, partner, give, get), [analysis])
 }
 
 /**

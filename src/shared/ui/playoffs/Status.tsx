@@ -3,8 +3,8 @@
 import type { TeamPlayoffs } from '@/engine/playoffMode'
 import { Crown } from '../RevealBanner'
 import { Stat, cx, odds } from '@/shared/ds'
-import { usePlayoffs, type Playoffs } from '@/shared/hooks/usePlayoffs'
-import { placeName } from './BracketBoard'
+import type { GameStakes } from '@/engine/bracketBoard'
+import { usePlayoffs } from '@/shared/hooks/usePlayoffs'
 
 /** "Semis", "Bye", "Out, quarters", "Toilet bowl", the champion's crown: alive in ink, a bye in gold, out greyed. */
 export const PlayoffStatus = ({ s, className }: { s: TeamPlayoffs | null; className?: string }) => {
@@ -45,31 +45,6 @@ export const PlayoffStat = ({ rosterId, inset }: { rosterId: number; inset?: 'sh
       sub={s.kind === 'bye' ? 'bye this round' : s.win != null ? `${odds(s.win)} to advance` : s.label}
     />
   )
-}
-
-type GameStakes = { kind: 'title' | 'bye' | 'place' | 'last'; label: string; value: string; sub: string; /** The title odds riding on the game, for sorting. */ gap: number }
-
-/**
- * What a team's game this week is for, once the bracket is set: alive, the title odds a win carries (a loss ends it);
- * on a bye, its title odds; out, the place its placement game decides; in a toilet bowl, its odds of finishing last.
- * Null with no game and nothing to say.
- */
-export const gameStakes = (p: Playoffs, t: number, name: (t: number) => string): GameStakes | null => {
-  const s = p.status(t)
-  if (!s || s.kind === 'champion' || p.winners?.champion != null) return null
-  if (s.kind === 'bye') return { kind: 'bye', label: 'Title odds', value: odds(s.title), sub: 'bye this week', gap: 0 }
-  if (s.kind === 'alive' && s.win != null && s.win > 0) {
-    const ifWin = Math.min(1, s.title / s.win)
-    return { kind: 'title', label: 'Title with a win', value: odds(ifWin), sub: `${odds(s.title)} now · a loss ends it`, gap: ifWin }
-  }
-  const g = s.game
-  if (!g || g.state === 'final') return null
-  if (s.kind === 'out' && g.place != null && p.winners) return { kind: 'place', label: 'At stake', value: placeName(p.winners, g.place), sub: s.opp != null ? `vs ${name(s.opp)}` : '', gap: 0 }
-  if (s.kind === 'bowl' && p.losers?.toilet) {
-    const last = p.bowl?.title[t] ?? 0
-    return { kind: 'last', label: 'Last place', value: odds(last), sub: 'a win keeps you out of it', gap: 0 }
-  }
-  return null
 }
 
 /** The stakes in a line: "34% title with a win", "12% to finish last", else `place`. `num`: the figure's classes. */

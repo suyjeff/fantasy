@@ -1,8 +1,9 @@
 // The forecast's seasons, drawn once and replayed for any locks and luck. Drawing (a hash and an inverse normal per
 // draw, src/engine/forecast simNormal) is most of a simulation's cost; adding the kept draws up is cheap. Every season the
-// app plays is played here, whether its draws are kept for replays or used once.
+// app plays is played here, whether its draws are kept for replays or used once, or by a host's kernel (kernelHost.ts).
 
 import { compile, finishSim, lockedScores, lockKey, LEVEL_SLOT, seedOrder, simNormal, SIM, stakesOf, stakesRuns, type Compiled, type Forecast, type SimCounts, type SimInput, type SimTeam, type Stakes } from './forecast'
+import { flatten, kernel, readPlay, type KernelHost } from './kernelHost'
 
 export type Bank = {
   /** The run the draws are for, without locks; luck and locks are applied when it is played. */
@@ -22,9 +23,13 @@ export type Bank = {
   /** Drawn as a bracket first needs them (NaN until then): half the league never plays a playoff week. */
   playoff: Float64Array
   drawn: number
+  /** The host that plays these seasons, and its handle on them once drawn; the arrays above are then empty. */
+  host: KernelHost | null
+  handle: number | null
 }
 
-export const newBank = (input: SimInput, held = input.sims): Bank => {
+/** Whoever makes a bank releases it (releaseBank) when nothing will play it again. */
+export const newBank = (input: SimInput, held = input.sims, host = kernel): Bank => {
   const c = compile({ ...input, locks: undefined })
   const roundAt: number[] = []
   let W = 0
@@ -32,7 +37,24 @@ export const newBank = (input: SimInput, held = input.sims): Bank => {
     roundAt.push(W)
     W += ws.length
   }
-  return { input, c, sims: input.sims, held, n: c.n, G: c.games.length, W, roundAt, level: new Float64Array(held * c.n), game: new Float64Array(held * c.games.length * 2), playoff: new Float64Array(held * W * c.n), drawn: 0 }
+  const room = host ? 0 : held
+  return { input, c, sims: input.sims, held, n: c.n, G: c.games.length, W, roundAt, level: new Float64Array(room * c.n), game: new Float64Array(room * c.games.length * 2), playoff: new Float64Array(room * W * c.n), drawn: 0, host, handle: null }
+}
+
+/** The catch for a bank dropped without a release (a job abandoned between steps). */
+const dropped = typeof FinalizationRegistry === 'undefined' ? null : new FinalizationRegistry<{ host: KernelHost; handle: number }>(({ host, handle }) => host.release(handle))
+
+/** Frees a host's seasons; nothing to do for a bank of our own, which is garbage like anything else. */
+export const releaseBank = (b: Bank) => {
+  if (b.handle === null) return
+  dropped?.unregister(b)
+  b.host!.release(b.handle)
+  b.handle = null
+}
+
+const handleOf = (b: Bank) => {
+  if (b.handle === null) throw new Error('a bank played before it was drawn, or after its release')
+  return b.handle
 }
 
 const drawBank = (b: Bank, upTo: number) => {
@@ -343,15 +365,20 @@ const leverRunner = (b: Bank, input: SimInput, me: number, sims = b.sims) => {
   }
   /** Work per season, in plain seasons. */
   const weight = 1 + (replay ? open.length : open.length / 8)
-  const result = (): Lever[] =>
-    open.map((gi) => {
-      const g = c.games[gi]
-      const ifA = Math.round((inA[gi] / Math.max(1, k)) * 1000) / 1000
-      const ifB = Math.round((inB[gi] / Math.max(1, k)) * 1000) / 1000
-      return { key: lockKey(g), week: g.week, a: g.a, b: g.b, ifA, ifB, swing: Math.abs(ifA - ifB) }
-    })
+  const result = (): LeverCounts => ({ c, sims: k, inA: (gi) => inA[gi], inB: (gi) => inB[gi] })
   return { step, result, weight }
 }
+
+/** Seasons `me` is in with a game's side a winning and with b, by game. */
+type LeverCounts = { c: Compiled; sims: number; inA: (gi: number) => number; inB: (gi: number) => number }
+
+const leversOf = ({ c, sims, inA, inB }: LeverCounts): Lever[] =>
+  c.games.flatMap((g, gi) => {
+    if (g.lock !== undefined) return []
+    const ifA = Math.round((inA(gi) / Math.max(1, sims)) * 1000) / 1000
+    const ifB = Math.round((inB(gi) / Math.max(1, sims)) * 1000) / 1000
+    return [{ key: lockKey(g), week: g.week, a: g.a, b: g.b, ifA, ifB, swing: Math.abs(ifA - ifB) }]
+  })
 
 /** Biggest swing first; ties keep the calendar order. */
 export const byLeverage = (levers: Lever[]) => [...levers].sort((x, y) => y.swing - x.swing || x.week - y.week)
@@ -362,7 +389,24 @@ export const byLeverage = (levers: Lever[]) => [...levers].sort((x, y) => y.swin
  */
 export type ReachRun = { reach: Record<number, number[]>; win: Record<number, number[]> }
 
+/** A round's odds from its counts, by team index and round. */
+const reachOf = (teams: number[], rounds: number, sims: number, reach: (i: number, r: number) => number, win: (i: number, r: number) => number): ReachRun => {
+  const out: ReachRun = { reach: {}, win: {} }
+  teams.forEach((t, i) => {
+    out.reach[t] = Array.from({ length: rounds }, (_, r) => reach(i, r) / Math.max(1, sims))
+    out.win[t] = Array.from({ length: rounds }, (_, r) => win(i, r) / Math.max(1, sims))
+  })
+  return out
+}
+
 export function* reachSteps(b: Bank, input: SimInput, slice = 200): Generator<void, ReachRun> {
+  if (b.host) {
+    yield
+    const c = compile(input)
+    const R = c.rounds.length
+    const got = b.host.reach(handleOf(b), ...flatten(input, c))
+    return reachOf(input.teams, R, b.sims, (i, r) => got[(i * R + r) * 2], (i, r) => got[(i * R + r) * 2 + 1])
+  }
   const p = prepare(b, input, null)
   const teams = input.teams
   const reach = teams.map(() => new Float64Array(p.c.rounds.length))
@@ -383,17 +427,19 @@ export function* reachSteps(b: Bank, input: SimInput, slice = 200): Generator<vo
     }
     if (k < b.sims) yield
   }
-  const out: ReachRun = { reach: {}, win: {} }
-  teams.forEach((t, i) => {
-    out.reach[t] = Array.from(reach[i], (x) => x / Math.max(1, k))
-    out.win[t] = Array.from(win[i], (x) => x / Math.max(1, k))
-  })
-  return out
+  return reachOf(teams, p.c.rounds.length, k, (i, r) => reach[i][r], (i, r) => win[i][r])
 }
 
-// Generators for src/engine/simRunner runSteps.
+// Generators for src/engine/simRunner runSteps. A host plays a whole run in one step, given a turn before it.
 
 export function* drawSteps(b: Bank): Generator<void, Bank> {
+  if (b.host && b.handle === null) {
+    yield
+    const handle = b.host.draw(...flatten(b.input, b.c))
+    dropped?.register(b, { host: b.host, handle }, b)
+    b.handle = handle
+    b.drawn = b.sims
+  }
   while (b.drawn < b.sims) {
     drawBank(b, b.drawn + 16)
     yield
@@ -402,16 +448,34 @@ export function* drawSteps(b: Bank): Generator<void, Bank> {
 }
 
 export function* bankSteps(b: Bank, input: SimInput, me: number | null = null, slice = 120): Generator<void, BankRun> {
+  if (b.host) {
+    yield
+    const c = compile(input)
+    const mi = me == null ? -1 : input.teams.indexOf(me)
+    return readPlay(b.host.play(handleOf(b), ...flatten(input, c), mi), b.sims, input, c, mi)
+  }
   const r = bankRunner(b, input, me)
   while (!r.step(slice)) yield
   return r.result()
 }
 
-export function* leverSteps(b: Bank, input: SimInput, me: number, sims = b.sims): Generator<void, Lever[]> {
+/** A step at a time, `me`'s seasons in the playoffs either way of every open game: what leverSteps prices. */
+export function* leverCountSteps(b: Bank, input: SimInput, me: number, sims = b.sims): Generator<void, LeverCounts> {
+  if (b.host) {
+    yield
+    const c = compile(input)
+    const cap = Math.min(sims, b.sims)
+    const got = b.host.levers(handleOf(b), ...flatten(input, c), input.teams.indexOf(me), cap)
+    return { c, sims: cap, inA: (gi) => got[gi * 2], inB: (gi) => got[gi * 2 + 1] }
+  }
   const r = leverRunner(b, input, me, sims)
   const per = Math.max(1, Math.floor(120 / r.weight))
   while (!r.step(per)) yield
   return r.result()
+}
+
+export function* leverSteps(b: Bank, input: SimInput, me: number, sims = b.sims): Generator<void, Lever[]> {
+  return leversOf(yield* leverCountSteps(b, input, me, sims))
 }
 
 /** What the page asks of a forecast's seasons as it opens: what each of this week's games is worth, and the round odds. */
@@ -420,14 +484,18 @@ export type SeasonRead = { stakes: Record<number, Stakes>; reach: ReachRun }
 /** Both from one drawing of the forecast's seasons: the numbers weekStakes and a run of reachSteps give. */
 export function* seasonSteps(f: Forecast): Generator<void, SeasonRead> {
   const b = newBank(f.simInput)
-  yield* drawSteps(b)
-  const stakes: Record<number, Stakes> = {}
-  for (const r of stakesRuns(f)) {
-    const a = yield* bankSteps(b, r.aWins)
-    const c = yield* bankSteps(b, r.bWins)
-    Object.assign(stakes, stakesOf(r.game, bankOdds(a), bankOdds(c)))
+  try {
+    yield* drawSteps(b)
+    const stakes: Record<number, Stakes> = {}
+    for (const r of stakesRuns(f)) {
+      const a = yield* bankSteps(b, r.aWins)
+      const c = yield* bankSteps(b, r.bWins)
+      Object.assign(stakes, stakesOf(r.game, bankOdds(a), bankOdds(c)))
+    }
+    return { stakes, reach: yield* reachSteps(b, f.simInput) }
+  } finally {
+    releaseBank(b)
   }
-  return { stakes, reach: yield* reachSteps(b, f.simInput) }
 }
 
 /** Seasons a run played once holds at a time: few enough to stay in the processor's cache. */
@@ -435,6 +503,11 @@ const STRETCH = 64
 
 /** A run played once, some seasons a step. */
 export function* simSteps(input: SimInput): Generator<void, Record<number, SimTeam>> {
+  if (kernel) {
+    yield
+    const c = compile(input)
+    return bankOdds(readPlay(kernel.sim(...flatten(input, c)), input.sims, input, c, -1))
+  }
   const b = newBank(input, Math.min(STRETCH, input.sims))
   const r = bankRunner(b, input, null)
   for (;;) {
@@ -454,7 +527,7 @@ export const simulateSeason = (input: SimInput): Record<number, SimTeam> => {
 
 /** One season of a run kept whole, by index in its stream: what the playoff simulator shows. */
 export const playOne = (input: SimInput, from: number) => {
-  const b = newBank({ ...input, from, sims: 1 })
+  const b = newBank({ ...input, from, sims: 1 }, 1, null)
   drawBank(b, 1)
   const p = prepare(b, input, null)
   const s = season(b)

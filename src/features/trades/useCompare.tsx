@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import * as cmp from './lib/compare'
-import { MAX_COMPARE, type CompareItem, type CompareSet } from './lib/compare'
+import * as cmp from '@/engine/tradeCompare'
+import { MAX_COMPARE, type CompareItem, type CompareSet } from '@/engine/tradeCompare'
 import { dealActive, type Deal } from '@/engine/deal'
 import { writeStored, readStored } from '@/shared/lib/storage'
 import { useFantasy } from '@/shared/store/fantasy'

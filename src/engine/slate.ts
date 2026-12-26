@@ -27,7 +27,7 @@ import { gameIsFinal, gameIsLive, type FeedReading, type FeedState } from './gam
 import { weekGames } from './liveWeek'
 import type { Models } from './models'
 import type { PlayerMap, SleeperMatchup } from '@/data/types'
-import type { LeagueData } from '@/data/useLeagueData'
+import type { LeagueData } from '@/data/loadLeague'
 import type { TeamTotal } from './waivers'
 
 export type SlatePlayer = {
@@ -89,7 +89,7 @@ export type SlateMatchup = {
   pA: number | null
 }
 
-type SlateManager = {
+export type SlateManager = {
   rosterId: number
   opponent: number | null
   win: number | null

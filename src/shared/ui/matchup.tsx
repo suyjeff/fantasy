@@ -1,140 +1,27 @@
 import React, { useMemo } from 'react'
-import { slotName } from '@/engine/lineup'
-import { not, type Slate, type SlateGame, type SlateMatchup, type SlatePlayer, type SlateSide } from '@/engine/slate'
+import { not, type Slate, type SlateSide } from '@/engine/slate'
 import { benchIds } from '@/engine/roster'
 import { useFantasy } from '@/shared/store/fantasy'
 import PlayerName from './PlayerName'
 import TeamName from './TeamName'
 import { dayOf } from './slateBits'
-import { BOX_LINE, Pts, ScoreState, WeekScore, WinBar, cx, fmt, odds, pct, usePhone, type PtsKind, recordText } from '@/shared/ds'
+import { BOX_LINE, Pts, ScoreState, WeekScore, WinBar, cx, fmt, usePhone, recordText } from '@/shared/ds'
 import { useSlate } from '@/shared/hooks/useSlate'
-import { boxScore, useWeekNow, type WeekNow } from '@/shared/hooks/useWeekNow'
+import { boxScore, type PtsKind } from '@/engine/weekNow'
+import { matchupReader, type MatchupHead, type SideCount, winText, type MatchupRead, type SlotRow } from '@/engine/matchupRead'
+import { useWeekNow } from '@/shared/hooks/useWeekNow'
 
 // The pieces every matchup view shares: the Matchups page, its sheet, and your matchup on Gameday.
-
-/** One player's score as it stands: final, live, or projected; a starter with no game this week scores nothing. */
-const scoreOf = (p: SlatePlayer | undefined, proj: number): { value: number; kind: PtsKind; expect: number; proj: number } =>
-  !p
-    ? { value: 0, kind: 'final', expect: 0, proj: 0 }
-    : p.actual != null
-      ? { value: p.actual, kind: 'final', expect: p.actual, proj: p.proj }
-      : p.live != null
-        ? { value: p.live, kind: 'live', expect: p.expect, proj: p.proj }
-        : { value: p.proj, kind: 'proj', expect: p.proj, proj: p.proj }
-
-/** A side's starters by where their games stand: over, under way, still to come. Starters on a bye or ruled out count in none. */
-type SideCount = { final: number; live: number; left: number }
-
-/**
- * A side's score: final once every starter's game is; live while one of them is playing; between games, what it
- * has banked; projected before the week starts.
- */
-const sideKind = (c: SideCount, started: boolean): PtsKind =>
-  !started ? 'proj' : c.live === 0 && c.left === 0 ? 'final' : c.live > 0 ? 'live' : 'banked'
-
-type SlotRow = { slot: string; a: string | null; b: string | null; sa: ReturnType<typeof scoreOf> | null; sb: ReturnType<typeof scoreOf> | null; edge: number }
-
-/** A side's win chance. Once the games have begun it can be settled for real, so it is a plain share; before, it is a forecast and never reads as a certainty. */
-export const winText = (m: { started: boolean }, p: number | null) => (m.started ? pct(p) : odds(p))
-
-/** A matchup read for display: both sides, their score kinds, slot by slot, and the players still to decide it. */
-export type MatchupRead = {
-  week: number
-  match: SlateMatchup
-  /** Ordered as asked: `a` is the side asked for first (you, on your matchup). */
-  a: SlateSide
-  b: SlateSide
-  /** P(a wins); null when the slate can't say. */
-  p: number | null
-  started: boolean
-  kindA: PtsKind
-  kindB: PtsKind
-  /** Each side's starters: games over, under way, still to come. */
-  countA: SideCount
-  countB: SideCount
-  /** The week as played: game clocks and box scores. */
-  now: WeekNow
-  /** A team's game this week, for its opponent and kickoff day (none on a bye). */
-  gameOf: (team: string) => SlateGame | undefined
-  rows: SlotRow[]
-  deciders: SlatePlayer[]
-  /** How far apart, in points expected at the end: under a game's spread, it is close. */
-  close: boolean
-}
 
 /** Every matchup this week, read for display, from the shared slate. */
 export const useMatchups = () => {
   const { data, analysis } = useFantasy('data', 'analysis')
   const { slate, live, week, proj, totals } = useSlate(data, analysis)
-  const raw = data.matchupsByWeek[week] ?? []
-  const lineupOf = useMemo(
-    () => (rid: number) => {
-      const set = raw.find((m) => m.roster_id === rid)?.starters
-      return set?.length ? set : (analysis.needs[rid]?.slots.map((x) => x.starter ?? '0') ?? [])
-    },
-    [raw, analysis.needs],
-  )
   const started = slate.games.some((g) => g.final || g.live)
   const now = useWeekNow(slate, proj)
-  const read = useMemo(() => {
-    const gameOf = (team: string) => slate.games.find((g) => g.home === team || g.away === team)
-    const count = (rid: number): SideCount => {
-      const c = { final: 0, live: 0, left: 0 }
-      for (const id of lineupOf(rid)) {
-        const st = id && id !== '0' ? slate.teamState[data.players[id]?.team ?? ''] : undefined
-        if (st === 'final') c.final++
-        else if (st === 'live') c.live++
-        // Still to play only if he is expected to: a starter ruled out (projected at nothing) has no game coming.
-        else if (st === 'pre' && (slate.byId[id]?.proj ?? proj[id] ?? 0) > 0) c.left++
-      }
-      return c
-    }
-    return (aId: number, bId: number): MatchupRead | null => {
-      const match = slate.matchups.find((m) => (m.a.rosterId === aId && m.b.rosterId === bId) || (m.a.rosterId === bId && m.b.rosterId === aId))
-      if (!match) return null
-      const flip = match.a.rosterId !== aId
-      const a = flip ? match.b : match.a
-      const b = flip ? match.a : match.b
-      const la = lineupOf(a.rosterId)
-      const lb = lineupOf(b.rosterId)
-      const rows = analysis.slots.map((slot, i) => {
-        const ia = la[i] && la[i] !== '0' ? la[i] : null
-        const ib = lb[i] && lb[i] !== '0' ? lb[i] : null
-        const sa = ia ? scoreOf(slate.byId[ia], proj[ia] ?? 0) : null
-        const sb = ib ? scoreOf(slate.byId[ib], proj[ib] ?? 0) : null
-        return { slot: slotName(slot.name), a: ia, b: ib, sa, sb, edge: (sa?.expect ?? 0) - (sb?.expect ?? 0) }
-      })
-      const deciders = [...a.starters, ...b.starters]
-        .map((id) => slate.byId[id])
-        .filter((x): x is SlatePlayer => !!x && x.actual == null)
-        .sort((x, y) => y.swing - x.swing)
-      const p = flip ? not(match.pA) : match.pA
-      const countA = count(a.rosterId)
-      const countB = count(b.rosterId)
-      return {
-        week,
-        match,
-        a,
-        b,
-        p,
-        started,
-        kindA: sideKind(countA, started),
-        kindB: sideKind(countB, started),
-        countA,
-        countB,
-        now,
-        gameOf,
-        rows,
-        deciders,
-        close: Math.abs(a.mu - b.mu) < Math.max(8, Math.sqrt(a.sd ** 2 + b.sd ** 2) * 0.5),
-      }
-    }
-  }, [slate, lineupOf, analysis.slots, proj, week, started, data.players, now])
+  const read = useMemo(() => matchupReader({ data, analysis, slate, week, proj, now }), [data, analysis, slate, week, proj, now])
   return { slate: slate as Slate, live, week, read, started, proj, totals, now }
 }
-
-/** What a matchup's headline reads: a full MatchupRead has it, and so can a forecast for a week not yet on the slate. */
-export type MatchupHead = Pick<MatchupRead, 'a' | 'b' | 'p' | 'started' | 'kindA' | 'kindB' | 'countA' | 'countB' | 'close'>
 
 /** A matchup's headline: both managers, their scores as they stand, where each is heading, and the odds. */
 export const MatchupScore = ({ m, size = 'lg' }: { m: MatchupHead; size?: 'lg' | 'md' }) => {
@@ -464,12 +351,4 @@ export const Deciders = ({ m, limit = 6, inset }: { m: MatchupRead; limit?: numb
       ))}
     </ul>
   )
-}
-
-/** Who a matchup hinges on now: the player still to play who can move it most on each side ("Mahomes and Nabers"). */
-export const decidedBy = (m: MatchupRead, name: (id: string) => string) => {
-  const top = m.deciders[0]
-  if (!top) return m.started ? 'Final' : null
-  const other = m.deciders.find((x) => x.owner !== top.owner)
-  return other ? `${name(top.id)} and ${name(other.id)}` : name(top.id)
 }

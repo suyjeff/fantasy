@@ -3,16 +3,6 @@ import { scoutTeam, type ScoutFact, type Scouting } from '@/engine/scout'
 import { Callout, Panel, cx, fmtSigned } from '@/shared/ds'
 import { useFantasy } from '@/shared/store/fantasy'
 
-/** The facts the summary line is built on: the biggest help and the biggest hurt. */
-const leads = (s: Scouting) => [s.strengths[0], s.weaknesses[0]].filter(Boolean)
-
-/**
- * The players the summary line is about, to mark where a roster is shown: the starters of a room it names, or the
- * players behind its injury cost. Luck, schedule and lineup calls are about the team, not a player. The facts carry
- * their players.
- */
-export const scoutPlayers = (s: Scouting) => new Set(leads(s).flatMap((f) => f.players ?? []))
-
 /** A team's scouting report, for a page that marks the players it names. */
 export const useScout = (rosterId: number) => {
   const { data, analysis, models } = useFantasy('data', 'analysis', 'models')

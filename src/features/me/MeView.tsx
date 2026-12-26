@@ -1,15 +1,13 @@
 import { useMemo, useState } from 'react'
 import type { Analysis } from '@/engine/analysis'
-import { optimalLineup, slotName, type LineupPlayer } from '@/engine/lineup'
-import { availabilityDrag } from '@/engine/scout'
-import { providerName, type LeagueData } from '@/data/useLeagueData'
-import { ContextNotes, contextReasons } from '@/shared/ui/ContextNotes'
+import { scoutPlayers } from '@/engine/scout'
+import { providerName, type LeagueData } from '@/data/loadLeague'
+import { ContextNotes } from '@/shared/ui/ContextNotes'
 import { useFantasy } from '@/shared/store/fantasy'
 import PlayerName from '@/shared/ui/PlayerName'
 import FreeAgentPick from '@/shared/ui/FreeAgentPick'
 import { InsightMark } from '@/shared/ui/InsightMark'
-import { pairSwaps } from '@/engine/swaps'
-import ScoutReport, { scoutPlayers, useScout } from '@/shared/ui/ScoutReport'
+import ScoutReport, { useScout } from '@/shared/ui/ScoutReport'
 import MovesPanel from '@/shared/ui/Moves'
 import { NewsBlurb } from '@/shared/ui/PlayerNews'
 import { useNews } from '@/shared/hooks/useNews'
@@ -53,10 +51,12 @@ import PlayoffOddsLink from '@/shared/ui/PlayoffOddsLink'
 import { PlayoffStat } from '@/shared/ui/playoffs/Status'
 import { usePlayoffs } from '@/shared/hooks/usePlayoffs'
 import { useSlate } from '@/shared/hooks/useSlate'
-import { boxScore, useWeekNow } from '@/shared/hooks/useWeekNow'
+import { boxScore } from '@/engine/weekNow'
+import { contextReasons } from '@/engine/contextNotes'
+import { checkLineup, newsPulledAt, freshNews, teamKpis, slotStrengths, lineupRowsOf, closestStart } from '@/engine/myTeam'
+import { useWeekNow } from '@/shared/hooks/useWeekNow'
 import { useOneGame } from '@/shared/hooks/useOneGame'
 import { newsAgo } from '@/shared/lib/labels'
-import { mean } from '@/shared/lib/num'
 
 // Overview: what to do now, and why. Lineup: who starts this week, and how strong each slot is. Roster: what each is worth.
 type Sub = 'overview' | 'news' | 'lineup' | 'roster'
@@ -130,7 +130,7 @@ const MeView = ({
   const po = usePlayoffs()
   const [basis, setBasis] = useState<Basis>('ahead')
   const [slotBasis, setSlotBasis] = useState<Basis>('ahead')
-  const { myRosterId, teamById, needs, slots } = analysis
+  const { myRosterId, teamById } = analysis
   const players = data.players
   const me = myRosterId != null ? teamById[myRosterId] : null
   const scout = useScout(myRosterId ?? -1)
@@ -142,96 +142,23 @@ const MeView = ({
   const one = useOneGame()
 
   // ---- This week's lineup against the projections ----
-  const lineupCheck = useMemo(() => {
-    if (!me || !data.projections) return null
-    const proj = data.projections
-    const toLP = (ids: string[]): LineupPlayer[] => ids.filter((id) => players[id]).map((id) => ({ id, fpos: players[id].fpos, pts: proj[id] ?? 0 }))
-    const starters = (me.roster.starters ?? []).filter((s) => s && s !== '0')
-    const current = starters.reduce((a, id) => a + (proj[id] ?? 0), 0)
-    const best = optimalLineup(slots, toLP(me.players))
-    // One list of changes feeds the Lineup badge, the Overview stat and the table, so they cannot disagree.
-    const plan = pairSwaps(slots, me.roster.starters ?? [], best.assignments)
-    return { current, best: best.total, plan, changes: plan.count }
-  }, [me, data.projections, players, slots])
+  const lineupCheck = useMemo(() => checkLineup(data, analysis), [data, analysis])
 
   // ---- Fresh news: players on your roster Sleeper flagged in the day before the player file was pulled ----
   // The file refreshes once a day (Sleeper asks for no more), so the window is anchored to it rather than to now.
-  const newsAsOf = useMemo(() => Object.values(players).reduce((a, p) => Math.max(a, p.newsAt ?? 0), 0), [players])
+  const newsAsOf = useMemo(() => newsPulledAt(players), [players])
   // ESPN's headlines come on their own clock, so a player with a story from the last day counts even if Sleeper has not flagged him.
   const espn = useNews(me?.players ?? NO_IDS, players)
-  const { fresh, stories } = useMemo(() => {
-    const stories: Record<string, NewsItem> = {}
-    if (!me) return { fresh: [] as string[], stories }
-    const flagCut = newsAsOf - 24 * 3600_000
-    const storyCut = Date.now() - 24 * 3600_000
-    // When each player's news landed: his latest story if it is from the last day, else Sleeper's flag if that is.
-    const landed: Record<string, number> = {}
-    for (const id of me.players) {
-      if (!players[id]) continue
-      const story = espn[id]?.[0]
-      if (story && story.at > storyCut) stories[id] = story
-      const flag = newsAsOf && (players[id].newsAt ?? 0) > flagCut ? players[id].newsAt! : 0
-      const at = Math.max(stories[id]?.at ?? 0, flag)
-      if (at) landed[id] = at
-    }
-    return { fresh: Object.keys(landed).sort((a, b) => landed[b] - landed[a]), stories }
-  }, [me, players, newsAsOf, espn])
+  const { fresh, stories } = useMemo(() => freshNews(players, me?.players ?? NO_IDS, newsAsOf, espn, Date.now()), [me, players, newsAsOf, espn])
 
   // ---- Headline numbers ----
-  const kpis = useMemo(() => {
-    if (!me || !data.horizon.length) return null
-    const lineups = analysis.teams.map((t) => needs[t.rosterId]?.lineup ?? 0).sort((a, b) => b - a)
-    const mine = needs[me.rosterId]?.lineup ?? 0
-    const avg = mean(lineups)
-    const hole = needs[me.rosterId]?.worstPos
-    return { mine, rank: lineups.indexOf(mine) + 1, avg, drag: -availabilityDrag(data, analysis, me.players), hole, holePts: hole ? needs[me.rosterId].byPos[hole] : 0 }
-  }, [me, data, analysis, needs])
+  const kpis = useMemo(() => teamKpis(data, analysis), [data, analysis])
 
   // ---- Slot strength: ahead (horizon) or to date (results), against the league ----
-  const slotStrength = useMemo(() => {
-    if (!me) return []
-    if (slotBasis === 'ahead') {
-      return (needs[me.rosterId]?.slots ?? []).map((s) => {
-        const all = analysis.teams.map((t) => needs[t.rosterId]?.slots[s.index]?.pts ?? 0).sort((a, b) => b - a)
-        return { mine: s.pts, league: s.leagueAvg, rank: all.findIndex((v) => v <= s.pts) + 1 }
-      })
-    }
-    const weeks = data.valueWeeks
-    if (!weeks.length) return []
-    const perTeam = analysis.teams.map((t) => {
-      const sums = slots.map(() => 0)
-      for (const w of weeks) {
-        const pts = data.weekPoints[w] ?? {}
-        optimalLineup(slots, t.players.filter((id) => players[id]).map((id) => ({ id, fpos: players[id].fpos, pts: pts[id] ?? 0 }))).assignments.forEach((p, i) => (sums[i] += p?.pts ?? 0))
-      }
-      return { rosterId: t.rosterId, avg: sums.map((x) => x / weeks.length) }
-    })
-    const mineRow = perTeam.find((t) => t.rosterId === me.rosterId)!
-    return slots.map((_, i) => {
-      const all = perTeam.map((t) => t.avg[i]).sort((a, b) => b - a)
-      return { mine: mineRow.avg[i], league: mean(all), rank: all.findIndex((v) => v <= mineRow.avg[i]) + 1 }
-    })
-  }, [me, slotBasis, needs, analysis.teams, data.valueWeeks, data.weekPoints, slots, players])
+  const slotStrength = useMemo(() => slotStrengths(data, analysis, slotBasis), [data, analysis, slotBasis])
 
   // ---- The lineup as set, slot by slot, each with the swap it needs and how strong the slot is ----
-  const lineupRows = useMemo(() => {
-    if (!me) return []
-    const set = me.roster.starters ?? []
-    // Each slot whose starter the projected best lineup sits gets the incoming player who is eligible for that slot.
-    // A change that needs players moved between slots has no single slot to sit in: it is noted on the slot the best
-    // lineup seats him in, and the starter it sits is flagged, so every change still shows on a row.
-    const plan = lineupCheck?.plan
-    const swapAt = new Map(plan?.swaps.map((w) => [w.slot, w.in]))
-    const shiftAt = new Map(plan?.unplaced.map((u) => [u.slot, u.id]))
-    const sitAt = new Set(plan?.stuck.map((x) => x.slot))
-    return slots.map((slot, i) => {
-      const id = set[i] && set[i] !== '0' ? set[i] : null
-      const swap = swapAt.get(i) ?? null
-      const shift = shiftAt.get(i) ?? null
-      const sit = sitAt.has(i)
-      return { i, slot: slotName(slot.name), eligible: slot.eligible, id, swap, shift, sit, flag: !!(swap || shift || sit), strength: slotStrength[i] }
-    })
-  }, [me, slots, lineupCheck, slotStrength])
+  const lineupRows = useMemo(() => lineupRowsOf(analysis, lineupCheck, slotStrength), [analysis, lineupCheck, slotStrength])
 
   if (!me) {
     return (
@@ -258,21 +185,7 @@ const MeView = ({
   // A start the projections barely separate: the starter and the bench player who could take his slot, within a point.
   // Only those get an Ask GM; a clear call needs no second opinion.
   const surname = (id: string) => (players[id] ? lastName(players[id].name) : id)
-  const closeCall = (() => {
-    if (!proj || weekOn) return null
-    const set = new Set(lineupRows.map((r) => r.id).filter(Boolean))
-    const bench = me.players.filter((id) => !set.has(id) && players[id] && (proj[id] ?? 0) > 0)
-    let best: { start: string; bench: string; gap: number } | null = null
-    for (const r of lineupRows) {
-      if (!r.id || r.swap || r.shift) continue
-      for (const b of bench) {
-        if (!players[b].fpos.some((f) => r.eligible.includes(f))) continue
-        const gap = (proj[r.id] ?? 0) - (proj[b] ?? 0)
-        if (gap >= 0 && gap < 1 && (!best || gap < best.gap)) best = { start: r.id, bench: b, gap }
-      }
-    }
-    return best
-  })()
+  const closeCall = !proj || weekOn ? null : closestStart(players, me.players, lineupRows, proj)
   const lineupCtx = week != null ? { view: 'me/overview', label: `Your lineup, wk ${week}`, focus: { kind: 'lineup' as const, rosterId: me.rosterId, week, label: `Week ${week} lineup` } } : undefined
   const shifts = lineupRows.filter((r) => r.shift)
   // Every change the best lineup makes, whether or not it fits one slot: the one number the badge and the stat share.

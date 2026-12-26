@@ -5,10 +5,11 @@
 //       points to his position, "soft" for one that allows the fewest), against the app's matchup for that player.
 // Each finding carries a terse note for one repair round and a correction line the app can append itself.
 import { mostWords } from '@/engine/waivers'
+import { type MatchDir, type NflMatchup, nflMatchup } from '@/engine/leagueRead'
 import { lastName, normName } from '@/shared/lib/names'
 import type { CallFact, Facts, SpanFact } from './judge'
 import { nameOf, type AsgmLeague } from './league'
-import { allowsText, nflMatchup, pctText, type MatchDir, type NflMatchup } from './resolve'
+import { allowsText, pctText } from './resolve'
 import { unlabel } from './scaffold'
 
 export type Issue =

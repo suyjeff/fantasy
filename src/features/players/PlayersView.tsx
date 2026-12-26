@@ -1,10 +1,9 @@
 import { isPlayoffMode } from '@/engine/playoffMode'
 import { useMemo, useState } from 'react'
 import { pastProjection, type Analysis } from '@/engine/analysis'
-import { applyTrade, makeHorizonEval } from '@/engine/trades'
-import type { LeagueData } from '@/data/useLeagueData'
+import type { LeagueData } from '@/data/loadLeague'
 import { playRisk, type PlayerContext } from '@/engine/context'
-import { ContextNotes, PlayoffSchedule, contextReasons } from '@/shared/ui/ContextNotes'
+import { ContextNotes, PlayoffSchedule } from '@/shared/ui/ContextNotes'
 import { useFantasy } from '@/shared/store/fantasy'
 import PlayerName from '@/shared/ui/PlayerName'
 import {
@@ -33,7 +32,9 @@ import { AvailabilityChip } from '@/shared/ui/AvailabilityChip'
 import { availabilityText } from '@/shared/lib/labels'
 import { useAvailability } from '@/shared/hooks/useAvailability'
 import { PlayerSearch, PositionFilter, useStartable } from '@/shared/ui/PlayerFilter'
-import { filterPlayers, type Availability, type OwnFilter, type PosFilter } from '@/engine/availability'
+import type { Availability, OwnFilter, PosFilter } from '@/engine/availability'
+import { contextReasons } from '@/engine/contextNotes'
+import { playerIds, valueToYou } from '@/engine/playerList'
 
 type Basis = 'ahead' | 'todate'
 const PAGE = 60
@@ -112,29 +113,10 @@ const PlayersView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysi
 
   // Everyone at a position this league starts: every rostered player (injured ones included), every free agent with a
   // projection or a following, and anyone else a search names. Season to date lists those who have played.
-  const ids = useMemo(() => {
-    const relevant = (id: string) => (perWeek[id] ?? 0) > 0 || values[id] != null || (trending[id] ?? 0) > 0
-    const pool = basis === 'ahead' ? undefined : Object.keys(values)
-    // A player released since stays on the list his numbers belong to: his season so far, or a projection.
-    const keep = (id: string) => (basis === 'ahead' ? (perWeek[id] ?? 0) > 0 : values[id] != null)
-    return filterPlayers({ players, pool, pos, own, query, flex, positions, relevant, keep, status }).sort((a, b) =>
-      basis === 'ahead' ? (market[b] ?? -99) - (market[a] ?? -99) || (perWeek[b] ?? 0) - (perWeek[a] ?? 0) : (values[b]?.war ?? -99) - (values[a]?.war ?? -99),
-    )
-  }, [basis, perWeek, values, players, pos, own, query, flex, positions, status, trending, market])
+  const ids = useMemo(() => playerIds(data, analysis, { basis, pos, own, query, trending, status }), [data, analysis, basis, pos, own, query, trending, status])
 
   // Worked out for the rows showing, and for every player when the table is sorted on it.
-  const toYou = useMemo(() => {
-    if (basis !== 'ahead' || myRosterId == null || !data.horizon.length) return () => undefined
-    const mine = teamById[myRosterId].players
-    const ev = makeHorizonEval(analysis.slots, players, data.horizon, analysis.horizonReplacement)
-    const base = ev.total(mine)
-    const known = new Map<string, number>()
-    return (id: string) => {
-      if (rosteredBy[id] === myRosterId) return undefined
-      if (!known.has(id)) known.set(id, base === 0 ? 0 : ev.total(applyTrade(mine, [], [id], analysis.capacity, perWeek)) - base)
-      return known.get(id)
-    }
-  }, [basis, myRosterId, data.horizon, teamById, analysis, players, rosteredBy, perWeek])
+  const toYou = useMemo(() => (basis === 'ahead' ? valueToYou(data, analysis) : () => undefined), [basis, data, analysis])
 
   const teamName = (r: number) => teamById[r]?.name
   // On a phone the standing rides under the name, in words; wider screens give it a column of its own.

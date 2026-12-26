@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { LeagueData } from '@/data/useLeagueData'
+import type { LeagueData } from '@/data/loadLeague'
 import { appUrl, LEAGUE_ID } from '../../../workers/grades/src/links'
 import { MAX_TRADE_CHARS } from '../../../workers/grades/src/tradeLink'
 

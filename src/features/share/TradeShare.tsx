@@ -22,12 +22,13 @@ import {
   type ShareOptions,
   type TradeCard,
 } from '@/engine/tradeShare'
+import { acceptOf } from '@/engine/dealRead'
 import { useFantasy, useTradeRead } from '@/shared/store/fantasy'
 import { useModal, CHECK, CLOSE, Glyph, Avatar, Button, Segmented, cx, usePhone, HapticSwitch, IconButton } from '@/shared/ds'
 import { DARK, LIGHT, postCard, toBlob, type Palette } from './shareCards'
 import { OG_MAX, copyText, save, usePalette, useStatus } from './shareKit'
 import SwipeSheet, { type SwipeSheetHandle } from '@/shared/ds/SwipeSheet'
-import { acceptOf, useDealRead } from '@/shared/hooks/dealRead'
+import { useDealRead } from '@/shared/hooks/dealRead'
 import { useLeverages, useTradeSides } from '@/features/trades/TradeCard'
 import { cardSources, drawTradeCard, FORMATS, loadCardFonts, loadPictures, renderTradeCard, type CardFormat } from './tradeShareCard'
 import { haptic } from '@/shared/lib/haptics'

@@ -1,10 +1,11 @@
 // The playoff odds behind the What if picker and the paths sheet, per forecast: its seasons drawn once
 // (src/engine/seasonBank), every scenario played from them on the shared queue and remembered by its picks. A newer forecast
-// aborts the older one's work, so stale jobs neither run ahead of current picks nor hold the old arrays.
+// aborts the older one's work and releases its seasons, so stale jobs neither run ahead of current picks nor hold the old
+// arrays.
 
 import type { Forecast, SimInput } from './forecast'
 import { pathsSteps, type Paths } from './playoffPaths'
-import { bankSteps, drawSteps, leverSteps, newBank, type Bank, type BankRun, type Lever } from './seasonBank'
+import { bankSteps, drawSteps, leverSteps, newBank, releaseBank, type Bank, type BankRun, type Lever } from './seasonBank'
 import { hurry, runSteps, type Task } from './simRunner'
 
 /** Priorities among urgent work: the drawing everything needs, then the odds someone is watching. */
@@ -82,7 +83,10 @@ const share = <T>({ done, live }: Kept<T>, key: string, entry: Entry, priority: 
 export const bankFor = (f: Forecast, urgent = false): Entry => {
   let e = entries.get(f.simInput)
   if (!e) {
-    latest?.ctl.abort()
+    if (latest) {
+      latest.ctl.abort()
+      releaseBank(latest.bank)
+    }
     const bank = newBank(f.simInput)
     const ctl = new AbortController()
     const { done, task } = runSteps(drawSteps(bank), { urgent, priority: P.bank, signal: ctl.signal })

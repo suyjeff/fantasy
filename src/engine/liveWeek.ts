@@ -5,6 +5,7 @@
 import type { ScheduleGame } from './context'
 import { etDay, gameIsFinal, gameIsLive, longPastByCalendar, pastByCalendar, readFeed, type FeedReading } from './gameTime'
 import type { Broadcast } from '@/data/nfl'
+import type { WeekActuals } from '@/data/sleeper'
 import type { SleeperMatchup } from '@/data/types'
 
 const MIN = 60_000
@@ -12,6 +13,33 @@ const HOUR = 60 * MIN
 
 /** How long after kickoff a game can still be running, as a bound when no reading saw it end. */
 export const GAME_SPAN = 5 * HOUR
+
+/** How often the live week is read while it is polled. */
+export const POLL_MS = 60_000
+/** How long a scoreboard reading is reused: shorter than the poll, so a score or clock mid-game is never far behind. */
+export const BOARD_TTL = 45_000
+/** At most one read of the week's matchups, schedule and stats per this gap, whoever asks. */
+export const READ_GAP = 30_000
+
+/** The live reads of a week, each with when it was fetched. */
+export type LiveWeek = {
+  matchups: { matchups: SleeperMatchup[]; at: number } | null
+  games: { games: ScheduleGame[]; at: number } | null
+  actuals: { data: WeekActuals; at: number } | null
+}
+export const NO_LIVE_WEEK: LiveWeek = { matchups: null, games: null, actuals: null }
+
+/** A round of replies laid over the last: a source that failed or sent nothing (null) keeps its last answer. */
+export const mergeLive = (
+  prev: LiveWeek,
+  got: { matchups: SleeperMatchup[] | null; games: ScheduleGame[] | null; actuals: WeekActuals | null },
+  week: number,
+  at: number,
+): LiveWeek => ({
+  matchups: Array.isArray(got.matchups) && got.matchups.length ? { matchups: got.matchups, at } : prev.matchups,
+  games: Array.isArray(got.games) ? { games: got.games.filter((g) => g.week === week), at } : prev.games,
+  actuals: got.actuals ? { data: got.actuals, at } : prev.actuals,
+})
 
 const keyOf = (g: { away: string; home: string }) => `${g.away}@${g.home}`
 
@@ -36,6 +64,38 @@ export const feedFrom = (casts: Record<string, Broadcast>, now: number) => {
     .map((k) => `${k}:${feed[k].state}${elapsed[k] != null ? `:${elapsed[k].toFixed(3)}` : ''}`)
     .join('|')
   return { feed, elapsed, sig }
+}
+
+/**
+ * Each game's reading stamped with when it was fetched, and the latest it can have ended. `firstPost` holds when a
+ * reading first saw each game over, by week (`key`) and game, and is added to: the slate settles a game only on points
+ * read after.
+ */
+export const stampCasts = (key: string, parsed: Record<string, Broadcast>, at: number, firstPost: Map<string, number>) => {
+  const out: Record<string, Broadcast> = {}
+  for (const [k, b] of Object.entries(parsed)) {
+    let ended: number | undefined
+    let seen: number | undefined
+    if (b.state === 'post') {
+      seen = firstPost.get(`${key}:${k}`) ?? at
+      firstPost.set(`${key}:${k}`, seen)
+      ended = b.start != null ? Math.min(seen, b.start + GAME_SPAN) : seen
+    }
+    out[k] = { ...b, at, ...(ended != null ? { ended, seen } : {}) }
+  }
+  return out
+}
+
+/** Each game's recorded end with newly seen ones added, the earliest sighting kept; the same object when none is new. */
+export const mergeEnds = (kept: Record<string, number>, seen: Record<string, number>) => {
+  let changed = false
+  const ends = { ...kept }
+  for (const [k, t] of Object.entries(seen))
+    if (ends[k] == null || t < ends[k]) {
+      ends[k] = t
+      changed = true
+    }
+  return changed ? ends : kept
 }
 
 /** When each game ESPN calls over ended (as first seen, or kickoff plus five hours), by "AWAY@HOME". */
@@ -94,6 +154,12 @@ export const nextWindow = (games: ScheduleGame[], casts: Record<string, Broadcas
   return next
 }
 
+/** When the week settles by its games' recorded ends (weekSettled); null while one has none. */
+export const settlesAt = (games: ScheduleGame[], ends: Record<string, number>) => {
+  const at = games.map((g) => ends[keyOf(g)])
+  return at.length && at.every((e) => e != null) ? Math.max(...at) + 2 * HOUR : null
+}
+
 /**
  * Whether the week's results can be kept as final: Sleeper's schedule says every game is complete, or two hours have
  * passed since the last game's recorded end (`ends`, kept as each game is first seen over), so Sleeper's stats have
@@ -102,9 +168,8 @@ export const nextWindow = (games: ScheduleGame[], casts: Record<string, Broadcas
 export const weekSettled = (games: ScheduleGame[], ends: Record<string, number>, now: number) => {
   if (!games.length) return false
   if (games.every((g) => g.status === 'complete')) return true
-  const at = games.map((g) => ends[keyOf(g)])
-  if (at.some((e) => e == null)) return false
-  return now - Math.max(...at) >= 2 * HOUR
+  const at = settlesAt(games, ends)
+  return at != null && now >= at
 }
 
 /**

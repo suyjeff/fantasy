@@ -108,7 +108,7 @@ export const statLinePlayed = (stats: StatLine | undefined | null): boolean => {
 const UNREAD_STAT = /^(pos_rank_|rank_|fan_pts_allow|h1_|q1_)|_(pct|lng|ypa|ypr|ypt|ypc|per_play)$|^(pts_(ppr|std|half_ppr|idp)|pass_rtg|gms_active|gs|tm_def_snp|tm_st_snp|def_snp|st_snp)$/
 
 /**
- * A week of stats cut to what the value model reads (src/data/useLeagueData pointsFromStats, currentSeasonGames, and
+ * A week of stats cut to what the value model reads (src/data/loadLeague pointsFromStats, currentSeasonGames, and
  * src/engine/context usageFromStats): only lines of players who played (statLinePlayed), only their non-zero values, and
  * none of the keys above. Points, games played and usage come out exactly as from the raw payload, for any league's
  * scoring. A line with no games-played count keeps every non-zero value, since whether it counts as played then rests

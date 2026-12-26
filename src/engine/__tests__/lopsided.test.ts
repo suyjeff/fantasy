@@ -3,7 +3,6 @@ import { acceptRead, bandOf, type Offer } from '../behavior'
 import type { Consensus } from '../consensus'
 import { dealTier, rosterStanding, tradeCurrency, type Currency } from '../currency'
 import { faabTradeValue, type Faab } from '../faab'
-import { acceptOf } from '@/shared/hooks/dealRead'
 import type { DealRead, DealSide } from '../deal'
 import { applyLessons, ideaKey, learn, type Lessons } from '@/yours/grades'
 import { startingSlots } from '../lineup'
@@ -11,6 +10,7 @@ import type { Momentum } from '../momentum'
 import { findTrades, type Horizon, type TradeIdea } from '../trades'
 import type { PlayerMap } from '@/data/types'
 import { CALM, PLAIN } from '@/__tests__/builders'
+import { acceptOf } from '../dealRead'
 
 // A 12-team league, one roster read closely (theirs, roster 1), yours (2), and ten more that only fill the pool, so
 // "rostered in a league this size" means what it does in a real one: about 150 skill players.

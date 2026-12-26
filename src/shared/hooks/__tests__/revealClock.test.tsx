@@ -3,7 +3,7 @@ import { act, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useReveal } from '../useReveal'
 import type { SleeperMatchup } from '@/data/types'
-import type { LeagueData } from '@/data/useLeagueData'
+import type { LeagueData } from '@/data/loadLeague'
 
 // The reveal's clock sits at the page root: it may re-render the page only when what the reveal shows moves (a week's
 // gate passing), never on a timer's beat or on a tab return that finds nothing new.

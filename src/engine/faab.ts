@@ -2,7 +2,7 @@
 // free agents, and the best free agent is rarely a starter for long, so in trades it counts for little and is capped.
 
 import type { Analysis } from './analysis'
-import type { LeagueData } from '@/data/useLeagueData'
+import type { LeagueData } from '@/data/loadLeague'
 import { quantile } from '@/shared/lib/num'
 
 type FaabBid = { player: string; bid: number; rosterId: number; week: number; season: string }

@@ -8,7 +8,8 @@ import { Crown } from '@/shared/ui/RevealBanner'
 import { ShareButton } from '@/features/share/RevealShare'
 import SwipeSheet, { type SwipeSheetHandle } from '@/shared/ds/SwipeSheet'
 import { byKeyboard, cx, motionMs, reducedMotion, useMedia, useModal, usePhone, ChevronIcon, ReloadIcon, useEnter } from '@/shared/ds'
-import { revealCue, type RevealSource } from '@/shared/hooks/useReveal'
+import type { RevealSource } from '@/engine/reveal'
+import { revealCue } from '@/shared/hooks/useReveal'
 import { feedback } from '@/shared/lib/feedback'
 
 // The weekly power-rank reveal: two acts (RevealActs.tsx), then the recap.

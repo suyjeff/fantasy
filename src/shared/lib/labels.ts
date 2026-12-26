@@ -48,3 +48,6 @@ export const availabilityText = (a: Availability, teamName?: (rosterId: number) 
 
 /** When Sleeper flagged news on him, for where no headline came with it: "News 5h ago". `ago` is ui's "5h". */
 export const newsAgo = (ago: string) => `News ${ago} ago`
+
+/** Who holds a player, in the words every list uses. */
+export const ownerLabel = (a: Availability, teamById: Record<number, { name: string } | undefined>) => availabilityText(a, (r) => teamById[r]?.name)

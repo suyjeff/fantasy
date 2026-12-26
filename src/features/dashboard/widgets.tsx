@@ -3,30 +3,34 @@ import PlayoffOddsLink from '@/shared/ui/PlayoffOddsLink'
 import React, { useMemo, useState } from 'react'
 import { seedOrder } from '@/engine/forecast'
 import { pastProjection } from '@/engine/analysis'
-import { deadStarters, slotName } from '@/engine/lineup'
+import { slotName } from '@/engine/lineup'
 import { not, type SlateSide } from '@/engine/slate'
 import { isWaiverFill, makeLineupEval, type TradeIdea } from '@/engine/trades'
-import { waiverTargets } from '@/engine/search'
+import { waiverTargets } from '@/engine/waiverTargets'
 import { useTradeSearch } from '@/features/trades/useTradeSearch'
 import AdjustControl from '@/shared/ui/AdjustControl'
 import LinesBlock from '@/shared/ui/LinesBlock'
-import { ContextNotes, describeNote, weekRange } from '@/shared/ui/ContextNotes'
+import { ContextNotes } from '@/shared/ui/ContextNotes'
 import { NewsBlurb } from '@/shared/ui/PlayerNews'
 import ScheduleStrip from '@/shared/ui/ScheduleStrip'
 import { useFantasy, useTradeRead } from '@/shared/store/fantasy'
 import { useNews } from '@/shared/hooks/useNews'
-import { usePlayoffs, type Playoffs } from '@/shared/hooks/usePlayoffs'
+import type { Playoffs } from '@/engine/playoffsNow'
+import { usePlayoffs } from '@/shared/hooks/usePlayoffs'
 import { bowlName, onPath } from '@/engine/bracket'
 import { isPlayoffMode, tradeWindow } from '@/engine/playoffMode'
-import { PlayoffStatus, gameStakes } from '@/shared/ui/playoffs/Status'
-import { placeName } from '@/shared/ui/playoffs/BracketBoard'
-import { LineupDuel, useMatchups, type MatchupHead, type SlotSource } from '@/shared/ui/matchup'
+import { gameStakes } from '@/engine/bracketBoard'
+import { PlayoffStatus } from '@/shared/ui/playoffs/Status'
+import { placeName } from '@/engine/bracketBoard'
+import { LineupDuel, useMatchups, type SlotSource } from '@/shared/ui/matchup'
 import FreeAgentPick, { FreeAgentName } from '@/shared/ui/FreeAgentPick'
 import TeamName from '@/shared/ui/TeamName'
 import { MoveList, useMoves } from '@/shared/ui/Moves'
 import { ruledOutBy } from '@/yours/grades'
 import { oddsTitle } from '@/engine/behavior'
 import { playRisk } from '@/engine/context'
+import { unsetLineups, type MatchupHead } from '@/engine/matchupRead'
+import { describeNote, weekRange } from '@/engine/contextNotes'
 import PlayerName from '@/shared/ui/PlayerName'
 import {
   ChevronIcon,
@@ -142,24 +146,9 @@ const NoForecast = () => <Empty title="No forecast">Needs Sleeper projections fo
 
 // ---------- Widgets ----------
 
-/**
- * Teams starting someone who cannot score this week (bye, out, an empty slot), with what that lineup projects as set.
- * The forecast assumes the best lineup, so this explains a gap with Sleeper.
- */
 const useUnsetLineups = (week: number | null) => {
   const { data, analysis } = useFantasy('data', 'analysis')
-  return useMemo(() => {
-    const out: Record<number, { names: string[]; asSet: number }> = {}
-    const pts = week != null ? (data.projectionsByWeek[week] ?? data.horizon.find((x) => x.week === week)?.pts) : null
-    if (!pts) return out
-    for (const m of data.matchupsByWeek[week!] ?? []) {
-      const dead = deadStarters(analysis.slots, m.starters ?? undefined, pts)
-      if (!dead.length) continue
-      const asSet = (m.starters ?? []).reduce((a, id) => a + (id && id !== '0' ? (pts[id] ?? 0) : 0), 0)
-      out[m.roster_id] = { names: dead.map((d) => (d.id ? (data.players[d.id]?.name ?? d.id) : `empty ${d.slot.name}`)), asSet }
-    }
-    return out
-  }, [week, data, analysis.slots])
+  return useMemo(() => unsetLineups(data, analysis, week), [week, data, analysis])
 }
 
 const unsetNote = (u: { names: string[]; asSet: number }, asSet = false) =>

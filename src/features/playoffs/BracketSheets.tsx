@@ -3,8 +3,7 @@
 
 import { useMemo, useState } from 'react'
 import { bowlName, isUpset, resultOf, type BGame, type Bracket } from '@/engine/bracket'
-import { bestLineup, slotName } from '@/engine/lineup'
-import { projectionsFor } from '@/engine/slate'
+import { slotName } from '@/engine/lineup'
 import { useFantasy } from '@/shared/store/fantasy'
 import PlayerName from '@/shared/ui/PlayerName'
 import {
@@ -25,31 +24,16 @@ import {
   fmt,
   odds,
 } from '@/shared/ds'
-import { usePlayoffs, type Playoffs } from '@/shared/hooks/usePlayoffs'
-import { placeName } from '@/shared/ui/playoffs/BracketBoard'
+import { usePlayoffs } from '@/shared/hooks/usePlayoffs'
+import { placeName } from '@/engine/bracketBoard'
+import { bracketLineup, weekPlayed, findGame, gameSides, recapRound } from '@/engine/playoffRoad'
 import { PlayoffMark, Ticks } from './PlayoffBanner'
 import { shareRecap } from './recapCard'
 
-const findGame = (p: Playoffs, side: 'winners' | 'losers', id: number) => {
-  const b = side === 'winners' ? p.winners : p.losers
-  const g = b?.rounds.flatMap((r) => r.games).find((x) => x.id === id) ?? null
-  return { b, g, o: side === 'winners' ? p.odds : p.bowl }
-}
-
-/** A team's lineup for a week: the starters it played once the week is in, else its best by projection. */
-const useLineup = (team: number | null, week: number | undefined, played: boolean) => {
+/** A team's lineup for a week (src/engine/playoffRoad bracketLineup). */
+const useLineup = (team: number | null, week: number, played: boolean) => {
   const { data, analysis } = useFantasy('data', 'analysis')
-  return useMemo(() => {
-    if (team == null || week == null) return null
-    if (played) {
-      const m = data.matchupsByWeek[week]?.find((x) => x.roster_id === team)
-      if (m?.starters?.length) return m.starters.map((id, i) => ({ id: id && id !== '0' ? id : null, pts: m.starters_points?.[i] ?? m.players_points?.[id] ?? 0 }))
-    }
-    const proj = projectionsFor(data, week)
-    const t = analysis.teamById[team]
-    if (!t) return null
-    return bestLineup(analysis.slots, t.players, data.players, (id) => proj[id] ?? 0).assignments.map((a) => ({ id: a?.id ?? null, pts: a?.pts ?? 0 }))
-  }, [team, week, played, data, analysis])
+  return useMemo(() => bracketLineup(data, analysis, team, week, played), [team, week, played, data, analysis])
 }
 
 /** Both lineups slot by slot, the better of each pair in ink. */
@@ -57,7 +41,7 @@ const Lineups = ({ g, week }: { g: BGame; week: number }) => {
   const { data, analysis, openPlayer } = useFantasy('data', 'analysis', 'openPlayer')
   const { clock } = usePlayoffs()
   const { phone } = useSheet()
-  const played = week < clock.week || (week === clock.week && clock.started)
+  const played = weekPlayed(clock, week)
   const A = useLineup(g.a.team, week, played)
   const B = useLineup(g.b.team, week, played)
   if (!A && !B) return null
@@ -125,10 +109,7 @@ export const BracketGameSheet = ({ side, id }: { side: 'winners' | 'losers'; id:
   const label = g.place != null && g.place !== 1 ? placeName(b, g.place) : b.kind === 'losers' ? `${bowlName(b)} · ${rd.name}` : rd.name
   const name = (t: number | null) => (t != null ? (analysis.teamById[t]?.name ?? '?') : 'To be decided')
   const kind = g.state === 'final' ? 'final' : g.state === 'live' ? 'live' : 'proj'
-  const sides = [
-    { s: g.a, pts: g.state === 'upcoming' || g.state === 'pending' ? odd?.muA : g.pa, p: odd?.pA ?? null },
-    { s: g.b, pts: g.state === 'upcoming' || g.state === 'pending' ? odd?.muB : g.pb, p: odd?.pA == null ? null : 1 - odd.pA },
-  ]
+  const sides = gameSides(g, odd)
   const weeks = g.weeks
   const week = wk ?? weeks.find((w) => w >= p.clock.week) ?? weeks[weeks.length - 1]
   const live = g.a.team != null && g.b.team != null && weeks.includes(p.clock.week)
@@ -233,11 +214,7 @@ export const RoundRecapSheet = ({ round }: { round: number }) => {
       </SheetContent>
     )
   const me = analysis.myRosterId
-  const main = rd.games.filter((g) => g.state === 'final' && g.winner != null && g.a.team != null && g.b.team != null)
-  const left = Object.keys(b.seeds)
-    .map(Number)
-    .filter((t) => (p.odds?.title[t] ?? 0) > 0 || b.champion === t)
-    .sort((x, y) => (p.title(y) ?? 0) - (p.title(x) ?? 0))
+  const { games: main, left } = recapRound(p, b, rd)
   const name = (t: number | null) => (t != null ? (analysis.teamById[t]?.name ?? '?') : '?')
   const share = async () => {
     setWorking(true)

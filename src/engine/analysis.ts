@@ -20,7 +20,7 @@ import {
   type TeamNeeds,
 } from './trades'
 import type { SleeperRoster, SleeperUser } from '@/data/types'
-import type { LeagueData } from '@/data/useLeagueData'
+import type { LeagueData } from '@/data/loadLeague'
 import {
   averageStarter,
   marketValues,

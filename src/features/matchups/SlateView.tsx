@@ -4,7 +4,7 @@ import { lastName } from '@/shared/lib/names'
 import PlayoffOddsLink from '@/shared/ui/PlayoffOddsLink'
 import type { Analysis } from '@/engine/analysis'
 import type { SlateGame, SlatePlayer } from '@/engine/slate'
-import { providerName, type LeagueData } from '@/data/useLeagueData'
+import { providerName, type LeagueData } from '@/data/loadLeague'
 import {
   Footnote,
   Chip,
@@ -36,14 +36,16 @@ import {
   odds,
 } from '@/shared/ds'
 import { BIGGEST_GAME } from '@/shared/lib/labels'
-import { contextReasons } from '@/shared/ui/ContextNotes'
 import { useFantasy } from '@/shared/store/fantasy'
 import PlayerName from '@/shared/ui/PlayerName'
 import { MatchupScore, SlotTable, useMatchups } from '@/shared/ui/matchup'
 import MatchupsView from './MatchupsView'
 import { usePlayoffs } from '@/shared/hooks/usePlayoffs'
-import { StakeText, gameStakes } from '@/shared/ui/playoffs/Status'
-import { boxScore, type WeekNow } from '@/shared/hooks/useWeekNow'
+import { gameStakes } from '@/engine/bracketBoard'
+import { StakeText } from '@/shared/ui/playoffs/Status'
+import { boxScore, type WeekNow } from '@/engine/weekNow'
+import { contextReasons } from '@/engine/contextNotes'
+import { watchFacts, managersInOrder, swinger } from '@/engine/gameday'
 import { ManagerTag, RangeBar, dayOf, pts } from '@/shared/ui/slateBits'
 import { useStoredView } from './useStoredView'
 
@@ -208,13 +210,7 @@ const SlateView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysis:
   const yours = me != null && opp != null ? read(me, opp) : null
   const name = (id: number | null) => (id == null ? '–' : (analysis.teamById[id]?.name ?? '–'))
   const label = (g: SlateGame) => `${g.away} @ ${g.home}`
-  /** Of these starters, the one still to play whose game swings the week most. */
-  const swinger = (starters: string[]) =>
-    starters
-      .map((id) => slate.byId[id])
-      .filter((p): p is SlatePlayer => !!p && p.actual == null)
-      .sort((a, b) => b.swing - a.swing)[0]
-  // Once the bracket is set a game is worth title odds, a place or last place, not playoff odds (src/shared/ui/playoffs/Status).
+  // Once the bracket is set a game is worth title odds, a place or last place, not playoff odds (src/engine/bracketBoard).
   const po = usePlayoffs()
   const { go } = useFantasy('go')
   const stakeOf = (t: number) => (po.set ? gameStakes(po, t, (x) => name(x)) : null)
@@ -303,7 +299,7 @@ const SlateView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysis:
         tone: gap >= 0.12 ? 'warn' : 'neutral',
       })
     }
-    const myBest = swinger(mySide.starters)
+    const { myBest, theirBest, empty, doubtful, shared, finals: finalsMine } = watchFacts({ data, analysis, slate, proj, mine, mySide, oppSide })
     if (myBest)
       watch.push({
         text: (
@@ -314,7 +310,6 @@ const SlateView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysis:
         ),
         tone: 'neutral',
       })
-    const theirBest = swinger(oppSide.starters)
     if (theirBest)
       watch.push({
         text: (
@@ -325,7 +320,6 @@ const SlateView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysis:
         tone: 'warn',
       })
     // A starter projected for nothing: out, or on a bye the lineup missed.
-    const empty = mySide.starters.filter((id) => !slate.byId[id] || (slate.byId[id].proj <= 0 && slate.byId[id].actual == null))
     if (empty.length)
       watch.push({
         text: (
@@ -337,18 +331,13 @@ const SlateView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysis:
         tone: 'neg',
       })
     // Questionable starters, each with the bench player who would take his spot.
-    const doubtful = mySide.starters.filter((id) => data.context[id]?.notes.some((n) => n.kind === 'status') && slate.byId[id]?.actual == null)
     if (doubtful.length) {
-      const starting = new Set(mySide.starters)
-      const bench = (analysis.teamById[me!]?.players ?? []).filter((id) => !starting.has(id) && (proj[id] ?? 0) > 0)
-      const fallback = (id: string) => bench.filter((b) => players[b]?.pos === players[id]?.pos).sort((x, y) => (proj[y] ?? 0) - (proj[x] ?? 0))[0]
       watch.push({
         text: (
           <>
-            <b className="font-medium text-ff-text">{doubtful.length === 1 ? `${players[doubtful[0]]?.name} is` : `${doubtful.length} starters are`} questionable.</b>{' '}
+            <b className="font-medium text-ff-text">{doubtful.length === 1 ? `${players[doubtful[0].id]?.name} is` : `${doubtful.length} starters are`} questionable.</b>{' '}
             {doubtful
-              .map((id) => {
-                const f = fallback(id)
+              .map(({ id, next: f }) => {
                 const last = surname(id)
                 return f ? `If ${last} sits, ${players[f]?.name} (${fmt(proj[f])}) is next up` : `${last} has no backup on your bench`
               })
@@ -359,7 +348,6 @@ const SlateView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysis:
         tone: 'neg',
       })
     }
-    const shared = mine.games.filter((g) => g.mine.length && g.theirs.length)
     if (shared.length)
       watch.push({
         text: (
@@ -369,8 +357,7 @@ const SlateView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysis:
         ),
         tone: 'neutral',
       })
-    const finalsMine = mySide.starters.map((id) => slate.byId[id]).filter((p): p is SlatePlayer => !!p && p.realized != null && Math.abs(p.realized) >= 0.03)
-    for (const p of finalsMine.sort((a, b) => Math.abs(b.realized!) - Math.abs(a.realized!)).slice(0, 2))
+    for (const p of finalsMine)
       watch.push({
         text: (
           <>
@@ -636,17 +623,10 @@ const SlateView = ({ data, analysis, sub, onSub }: { data: LeagueData; analysis:
         <TabSection id="managers" active={tab === 'managers'}>
           <Panel title="Every manager’s week" pad={false}>
             <div className="grid grid-cols-1 gap-px bg-ff-line/60 sm:grid-cols-2 xl:grid-cols-3">
-              {Object.values(slate.managers)
-                .sort(
-                  (a, b) =>
-                    Number(b.rosterId === me) - Number(a.rosterId === me) ||
-                    (po.set
-                      ? (stakeOf(b.rosterId)?.gap ?? 0) - (stakeOf(a.rosterId)?.gap ?? 0)
-                      : (b.stakes ? b.stakes.win.playoffs - b.stakes.loss.playoffs : 0) - (a.stakes ? a.stakes.win.playoffs - a.stakes.loss.playoffs : 0)),
-                )
+              {managersInOrder(slate, me, po.set ? (t) => stakeOf(t)?.gap ?? 0 : null)
                 .map((m) => {
                   const key = m.games[0] ? gameByKey[m.games[0].key] : null
-                  const rider = swinger(slate.matchups.flatMap((x) => [x.a, x.b]).find((s) => s.rosterId === m.rosterId)?.starters ?? [])
+                  const rider = swinger(slate, slate.matchups.flatMap((x) => [x.a, x.b]).find((s) => s.rosterId === m.rosterId)?.starters ?? [])
                   const gap = !po.set && m.stakes ? m.stakes.win.playoffs - m.stakes.loss.playoffs : null
                   const ms = stakeOf(m.rosterId)
                   return (

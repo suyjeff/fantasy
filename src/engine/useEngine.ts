@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import type { Built } from './engine'
 import { runEngine } from './engineClient'
 import { modelKey } from '@/data/leagueMerge'
-import type { LeagueData } from '@/data/useLeagueData'
+import type { LeagueData } from '@/data/loadLeague'
 import type { ModelConfig } from './war'
 
 /** A finished build and the league it was built for: what the page draws, always as a pair. */

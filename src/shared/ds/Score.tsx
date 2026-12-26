@@ -1,9 +1,7 @@
 import type { ReactNode } from 'react'
+import type { PtsKind, WeekState } from '@/engine/weekNow'
 import { cx } from './cx'
 import { fmt, fmtSigned } from './format'
-
-/** Banked: a side's points from games already over, with more of its games still to come and none under way. */
-export type PtsKind = 'proj' | 'live' | 'final' | 'banked'
 
 const PTS_TITLE: Record<PtsKind, string> = { proj: 'Projected', live: 'Live: game under way', final: 'Final', banked: 'Scored so far, more games to play' }
 
@@ -32,17 +30,6 @@ export const Pts = ({
     )}
   </span>
 )
-
-/** One player's game this week as it stands: the score to show, its kind, and his projection as the yardstick. */
-export type WeekState = {
-  kind: 'proj' | 'live' | 'final'
-  value: number
-  proj: number
-  /** A game under way: the quarter and clock, when ESPN answers. */
-  clock?: string | null
-  /** A game under way: what he has plus his projection for the time left. */
-  heading?: number | null
-}
 
 /** A game's state as a small square tag: FINAL, or LIVE (the clock when known). Nothing before kickoff. */
 export const ScoreState = ({ kind, clock, className }: { kind: PtsKind; clock?: string | null; className?: string }) =>

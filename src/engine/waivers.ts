@@ -7,7 +7,7 @@ import type { Horizon } from './trades'
 import type { Schedule } from './context'
 import type { MarketWeek } from '@/data/lines'
 import type { PlayerMap, TrendingEntry, WeekStats } from '@/data/types'
-import type { LeagueData } from '@/data/useLeagueData'
+import type { LeagueData } from '@/data/loadLeague'
 import { ordinal } from '@/shared/lib/format'
 import { mean, phi } from '@/shared/lib/num'
 
@@ -342,7 +342,7 @@ type PlanStream = {
 type PlanStash = { id: string; pos: string; value: number; trend: number }
 /** `risk`: the starter he backs up may miss this week (questionable or worse). */
 type PlanHandcuff = { id: string; starter: string; risk?: boolean }
-type WaiverPlan = { upgrades: PlanUpgrade[]; streams: PlanStream[]; stashes: PlanStash[]; handcuffs: PlanHandcuff[] }
+export type WaiverPlan = { upgrades: PlanUpgrade[]; streams: PlanStream[]; stashes: PlanStash[]; handcuffs: PlanHandcuff[] }
 
 /**
  * Who makes room for an add, past those already `taken`: a kicker or defense replaces yours, anyone else costs the next

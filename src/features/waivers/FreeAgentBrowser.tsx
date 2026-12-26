@@ -1,10 +1,12 @@
 import { useMemo, useState } from 'react'
 import type { Analysis } from '@/engine/analysis'
-import { filterPlayers, sortPlayers, type FaSort, type PosFilter } from '@/engine/availability'
-import { suggestBid } from '@/engine/faab'
-import type { LeagueData } from '@/data/useLeagueData'
+import type { PosFilter } from '@/engine/availability'
+import { contextReasons } from '@/engine/contextNotes'
+import { freeAgents, findFreeAgents } from '@/engine/playerList'
+import { bidOn } from '@/engine/waiverRead'
+import type { LeagueData } from '@/data/loadLeague'
 import { AvailabilityChip } from '@/shared/ui/AvailabilityChip'
-import { ContextNotes, contextReasons } from '@/shared/ui/ContextNotes'
+import { ContextNotes } from '@/shared/ui/ContextNotes'
 import { useFantasy } from '@/shared/store/fantasy'
 import PlayerName from '@/shared/ui/PlayerName'
 import { useAvailability } from '@/shared/hooks/useAvailability'
@@ -12,9 +14,6 @@ import { PlayerSearch, PositionFilter, useStartable } from '@/shared/ui/PlayerFi
 import { Dropdown, FadeStrip, Num, Panel, Reasons, Table, compact, fmt, pct, useRowCap, type Column, type Reason, type TableSort } from '@/shared/ds'
 
 const PAGE = 50
-/** The sorts with a best-first order of their own (src/engine/availability sortPlayers); the rest are the table's. */
-const FA_SORTS: FaSort[] = ['week', 'value', 'trend', 'gain']
-
 /**
  * Every player you can add, free agents and waiver claims alike. The pool is a few hundred rows: filtered and sorted in
  * memory, drawn fifty at a time.
@@ -50,23 +49,19 @@ const FreeAgentBrowser = ({
     [data.horizon, analysis.market, trending, gains],
   )
   // Everyone you could add at a position this league starts, once; the filters below run on this smaller list.
-  const available = useMemo(() => filterPlayers({ players, pos: 'ALL', own: 'available', query: '', positions, status }), [players, positions, status])
+  const available = useMemo(() => freeAgents(players, positions, status), [players, positions, status])
   // Players with no projection and no buzz are hundreds of practice-squad names: kept out of the list, found by search.
   const perWeek = analysis.horizon.perWeek
-  const relevant = useMemo(() => (id: string) => (perWeek[id] ?? 0) > 0 || (trending[id] ?? 0) > 0, [perWeek, trending])
   const rows = useMemo(() => {
-    const ids = filterPlayers({ players, pool: available, pos, own: 'all', query, flex, relevant, status })
     // Best first on the menu's number (ties by value, then name); the table then orders by the column chosen, keeping
     // that order among equals.
-    return sortPlayers(ids, FA_SORTS.includes(sort.key as FaSort) ? (sort.key as FaSort) : 'value', metrics, players)
-  }, [available, players, pos, query, flex, relevant, status, sort.key, metrics])
+    return findFreeAgents({ players, pool: available, pos, query, flex, perWeek, metrics, sort: sort.key, status })
+  }, [available, players, pos, query, flex, perWeek, status, sort.key, metrics])
 
   const me = analysis.myRosterId
-  const faab = models.faab
   const why = (id: string) => {
     const items: Reason[] = [...contextReasons(data.context[id], players)]
-    if (faab && me != null && gains[id] > 0)
-      items.push(...suggestBid(faab, me, { gain: gains[id], value: analysis.market[id] ?? 0, trending: trending[id] ?? 0, pos: players[id]?.pos ?? '', playoffWeeks: playoffWeeks?.length || undefined }).reasons)
+    if (gains[id] > 0) items.push(...(bidOn(models, analysis, { id, gain: gains[id], trending: trending[id] ?? 0, pos: players[id]?.pos ?? '', playoffWeeks })?.reasons ?? []))
     return items.length ? <Reasons items={items} /> : null
   }
 
@@ -209,7 +204,7 @@ const FreeAgentBrowser = ({
           columns={cols}
           sort={sort}
           onSort={setSort}
-          canExpand={(id) => !!data.context[id]?.notes.length || (!!faab && gains[id] > 0)}
+          canExpand={(id) => !!data.context[id]?.notes.length || (!!models.faab && gains[id] > 0)}
           expand={why}
           empty={query ? `Nobody available matches “${query}”.` : 'No one available at this position.'}
         />

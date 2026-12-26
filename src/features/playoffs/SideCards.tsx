@@ -2,13 +2,14 @@
 // flair in the section list.
 
 import React, { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
-import { bowlName, lastDoneRound, isUpset } from '@/engine/bracket'
+import { bowlName, isUpset } from '@/engine/bracket'
 import { writeStored, readStored } from '@/shared/lib/storage'
 import { useFantasy } from '@/shared/store/fantasy'
 import { BracketIcon, ChevronIcon, CloseIcon, byKeyboard, cx, fmt, motionMs, odds, reducedMotion, simOdds } from '@/shared/ds'
 import { Crown, NavBanner, type RevealPending } from '@/shared/ui/RevealBanner'
 import type { Recap } from '@/engine/recap'
-import { usePlayoffs, type Playoffs } from '@/shared/hooks/usePlayoffs'
+import { playoffNews } from '@/engine/playoffRoad'
+import { usePlayoffs } from '@/shared/hooks/usePlayoffs'
 
 export type StackCard = { key: string; label: string; node: ReactNode }
 
@@ -250,22 +251,6 @@ export const SideStack = ({ cards, first }: { cards: StackCard[]; /** The card t
   )
 }
 
-/** What the playoffs card says now, and a stamp that changes when it has something new (for putting it away until then). */
-const readCard = (p: Playoffs) => {
-  const w = p.winners
-  if (!w) return null
-  const round = w.rounds[p.round]
-  if (p.phase === 'preview') return { stamp: `pre:${p.weeksLeft}`, kind: 'preview' as const, round }
-  if (p.phase === 'done') return { stamp: `done:${w.champion}`, kind: 'done' as const, round }
-  if (p.phase !== 'playoffs') return null
-  const r = lastDoneRound(w)
-  const upNext = w.rounds[r + 1]
-  // A round just in, the next not begun: its recap leads.
-  const recap = r >= 0 && upNext && !upNext.games.some((g) => g.state === 'live' || g.state === 'final') ? r : null
-  const g = p.mine.kind === 'in' || p.mine.kind === 'missed' ? (p.mine.standing && (p.mine.standing.kind === 'alive' || p.mine.standing.kind === 'out') ? p.mine.standing.game : null) : null
-  return { stamp: `po:${p.round}:${recap ?? ''}:${g?.state ?? ''}`, kind: 'playoffs' as const, round, recap, game: g }
-}
-
 /** The playoffs card, in the power-rank card's three rows and on its surface: one button to where it goes, and an X. */
 const PlayoffSideCard = ({ onDismiss, close }: { onDismiss: () => void; close?: () => void }) => {
   const p = usePlayoffs()
@@ -273,7 +258,7 @@ const PlayoffSideCard = ({ onDismiss, close }: { onDismiss: () => void; close?: 
   const slot = useSlot()
   const me = analysis.myRosterId
   const name = (t: number | null) => (t != null ? (analysis.teamById[t]?.name ?? '?') : '?')
-  const c = readCard(p)
+  const c = playoffNews(p)
   const [gone, setGone] = useState(false)
   const box = useRef<HTMLDivElement>(null)
   if (!c || !p.winners) return null
@@ -412,7 +397,7 @@ const stampKey = (league: string) => `ff:po-card:${league}`
 const usePlayoffCard = () => {
   const p = usePlayoffs()
   const { data } = useFantasy('data')
-  const c = readCard(p)
+  const c = playoffNews(p)
   const [, bump] = useState(0)
   return { show: !!c && readStored(stampKey(data.league.league_id)) !== c.stamp, phase: p.phase, refresh: () => bump((x) => x + 1) }
 }

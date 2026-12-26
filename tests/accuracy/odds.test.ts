@@ -1,5 +1,5 @@
 // Live check of the playoff odds' consistency (npm run test:accuracy). Not part of the default suite: it loads the real
-// leagues in leagues.json through the app's own pipeline (src/data/useLeagueData loadLeagueData, analyze,
+// leagues in leagues.json through the app's own pipeline (src/data/loadLeague loadLeagueData, analyze,
 // buildModels) and checks, on this week's real numbers, the invariants src/engine/__tests__/oddsConsistency.test.ts
 // proves on made-up ones:
 //
@@ -18,7 +18,7 @@ import { buildModels, type Models } from '../../src/engine/models'
 import { simInputFor } from '../../src/engine/playoffSim'
 import { DEFAULT_POWER_WEIGHTS, buildTeamSeasons, buildTeamWeeks } from '../../src/engine/power'
 import type { Recap } from '../../src/engine/recap'
-import { loadLeagueData, type LeagueData } from '../../src/data/useLeagueData'
+import { loadLeagueData, type LeagueData } from '../../src/data/loadLeague'
 import { DEFAULT_MODEL } from '../../src/engine/war'
 import type { Analysis } from '../../src/engine/analysis'
 import config from './leagues.json'

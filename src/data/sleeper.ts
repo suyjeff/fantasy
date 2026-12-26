@@ -16,7 +16,7 @@ import type {
   WeekStats,
 } from './types'
 import { idbClear, idbGet, idbMeta, idbPrune, idbSet, idbTouch, type Meta } from './idbCache'
-import { forgetLeagues, type Use } from './savedLeague'
+import type { Use } from './savedLeague'
 import { STALE_LOCAL, removeStored } from '@/shared/lib/storage'
 import { bypassSnapshotsOnce, snapshotFor, type SnapKind } from './snapshots'
 import { KEEP_POSITIONS, keptPositions, playerKept, trimProjectionLines, trimSeasonGames, trimWeekStats } from './sleeperTrim'
@@ -35,7 +35,8 @@ const memory = new Map<string, Entry>()
  * How one load reads the cache, passed to each request. `stale` serves any copy however old (`usedStale` says one
  * was); `changed` says a response came back different from the copy it replaced (or had none to replace).
  * `changedKeys`, when given, collects the cache key of each such response, and `staleAt` the time each copy served
- * stale was fetched, so a background check can say what moved and how old the drawn copy was. `failed`, when given,
+ * stale was fetched, so a background check can say what moved and how old the drawn copy was. `readAt`, when given, has
+ * that time for every response read, fresh ones too. `failed`, when given,
  * collects the keys of the requests that failed. `uses`, when given, collects every response read, for a league saved
  * whole (src/data/savedLeague). `skip` picks the keys whose payload the
  * reader does not want: a fresh copy of one is left in the database, and answered with undefined.
@@ -46,6 +47,7 @@ export type CacheScope = {
   changed: boolean
   changedKeys?: Set<string>
   staleAt?: Map<string, number>
+  readAt?: Map<string, number>
   failed?: Set<string>
   uses?: Uses
   skip?: (key: string) => boolean
@@ -58,7 +60,9 @@ type Scope = CacheScope | null | undefined
  * Notes a response read in this scope. One that is not what the scope's `uses` already had (another reader has read it
  * again since) is a change too, though this scope never saw it land.
  */
-const used = (s: Scope, key: string, f: string | undefined, ttl: number) => {
+const used = (s: Scope, key: string, m: Meta | undefined, ttl: number) => {
+  if (m) s?.readAt?.set(key, m.t)
+  const f = m?.f
   if (!s?.uses) return
   const was = s.uses.get(key)
   if (was && was.f !== f) {
@@ -107,9 +111,9 @@ const writeCache = (key: string, data: unknown, f: string | undefined, persist: 
 /**
  * Whether the cache holds exactly the responses `uses` names (one that failed must still be missing); null when it does
  * not. `stale` when any is past its time or failed, so the league made from them is due a check, and `staleAt` when each of
- * the old ones was fetched.
+ * the old ones was fetched; `readAt` is given that time for every one.
  */
-export const usesHold = async (uses: Use[]): Promise<{ stale: boolean; staleAt: Map<string, number> } | null> => {
+export const usesHold = async (uses: Use[], readAt?: Map<string, number>): Promise<{ stale: boolean; staleAt: Map<string, number> } | null> => {
   const metas = await Promise.all(uses.map(([key]) => known(key)))
   const now = Date.now()
   const staleAt = new Map<string, number>()
@@ -118,6 +122,7 @@ export const usesHold = async (uses: Use[]): Promise<{ stale: boolean; staleAt: 
     const [key, f, ttl] = uses[i]
     const m = metas[i]
     if ((m?.f ?? null) !== f || (f === null && m)) return null
+    if (m) readAt?.set(key, m.t)
     if (m && now - m.t < ttl) continue
     stale = true
     if (m) staleAt.set(key, m.t)
@@ -141,12 +146,12 @@ export const listUses = (uses: Uses): Use[] | null => {
   return out
 }
 
+/** Forgets every response. The leagues saved whole are made from them: a page clears those too (src/data/savedLeague forgetLeagues). */
 export const clearFantasyCache = () => {
   // The next load reads Sleeper rather than a snapshot that may be what the user is clearing (finished weeks aside).
   bypassSnapshotsOnce()
   memory.clear()
   void idbClear()
-  void forgetLeagues()
 }
 
 /** Frees responses kept in localStorage, and entries over a week old. */
@@ -216,7 +221,7 @@ export const cached = async <R>(key: string, ttl: number, load: () => Promise<R 
   const meta = await known(key)
   const fresh = !!meta && Date.now() - meta.t < ttl
   if (fresh && s?.skip?.(key)) {
-    used(s, key, meta.f, ttl)
+    used(s, key, meta, ttl)
     return undefined as R
   }
   if (meta && (fresh || s?.stale)) {
@@ -227,7 +232,7 @@ export const cached = async <R>(key: string, ttl: number, load: () => Promise<R 
         s!.usedStale = true
         s!.staleAt?.set(key, meta.t)
       }
-      used(s, key, meta.f, ttl)
+      used(s, key, meta, ttl)
       return data
     }
   }
@@ -256,7 +261,7 @@ export const cached = async <R>(key: string, ttl: number, load: () => Promise<R 
     s?.failed?.add(key)
     throw e
   }
-  used(s, key, (memory.get(key) ?? meta)?.f, ttl)
+  used(s, key, memory.get(key) ?? meta, ttl)
   if (r.changed && s) {
     s.changed = true
     s.changedKeys?.add(key)
@@ -488,6 +493,13 @@ export const getSchedule = (season: string, scope?: Scope) =>
   cachedGet<ScheduleGame[]>(`/schedule/nfl/regular/${season}`, 20 * MINUTE, { base: 'https://api.sleeper.app', scope })
 
 /** The schedule read again while games are on, for each game's status: memory only, kept for less than the poll's gap. */
+/** Where a week's live replies are, for a reader that fetches them itself (src/native). */
+export const liveUrls = (leagueId: string, season: string, week: number) => ({
+  schedule: `https://api.sleeper.app/schedule/nfl/regular/${season}`,
+  stats: `${BASE}/stats/nfl/regular/${season}/${week}`,
+  matchups: `${BASE}/league/${leagueId}/matchups/${week}`,
+})
+
 export const getLiveSchedule = (season: string) =>
   cachedGet<ScheduleGame[]>(`/schedule/nfl/regular/${season}`, 25_000, { base: 'https://api.sleeper.app', key: `live-schedule:${season}`, persist: false })
 
@@ -587,6 +599,22 @@ const ZERO_KEYS = new Set(['pts_allow'])
 /** One week as played: each player's points in this league's scoring, and his box score. */
 export type WeekActuals = { pts: Record<string, number>; lines: WeekStats }
 
+/** A week of Sleeper's raw stats, scored with the league's settings and cut to the box-score keys. */
+export const weekActuals = (raw: WeekStats | null, scoring: Record<string, number>): WeekActuals => {
+  const out: WeekActuals = { pts: {}, lines: {} }
+  for (const id of Object.keys(raw ?? {})) {
+    const s = raw![id]
+    if (!s || id.startsWith('TEAM_')) continue
+    const line: Record<string, number> = {}
+    for (const k of BOX_KEYS) if (s[k] || (s[k] === 0 && ZERO_KEYS.has(k))) line[k] = s[k]
+    const def = /^[A-Z]{2,3}$/.test(id)
+    if (!def && !line.gp && Object.keys(line).length === 0) continue
+    out.lines[id] = line
+    out.pts[id] = scoreStatLine(s, scoring)
+  }
+  return out
+}
+
 /**
  * What each player actually did in a week, from the same stats feed the value model reads, which Sleeper fills in
  * as games are played. Scored here with the league's settings (so bench players and free agents have a number too),
@@ -602,20 +630,7 @@ export const getWeekActuals = (leagueId: string, season: string, week: number, s
     // Every player with a line has points, zero included, so a zero is a reading and not a gap.
     key: `actuals2:${leagueId}:${season}:${week}${isPast ? ':final' : ':live'}`,
     persist: isPast,
-    transform: (raw) => {
-      const out: WeekActuals = { pts: {}, lines: {} }
-      for (const id of Object.keys(raw ?? {})) {
-        const s = raw[id]
-        if (!s || id.startsWith('TEAM_')) continue
-        const line: Record<string, number> = {}
-        for (const k of BOX_KEYS) if (s[k] || (s[k] === 0 && ZERO_KEYS.has(k))) line[k] = s[k]
-        const def = /^[A-Z]{2,3}$/.test(id)
-        if (!def && !line.gp && Object.keys(line).length === 0) continue
-        out.lines[id] = line
-        out.pts[id] = scoreStatLine(s, scoring)
-      }
-      return out
-    },
+    transform: (raw) => weekActuals(raw, scoring),
   })
 
 // ---------- Market lines ----------

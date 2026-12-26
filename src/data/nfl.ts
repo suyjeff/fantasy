@@ -39,6 +39,9 @@ const TEAM_COLOR: Record<string, string> = {
 export const teamColor = (abbr: string) => TEAM_COLOR[abbr] ?? '#888888'
 export const teamLogo = (abbr: string) => `https://sleepercdn.com/images/team_logos/nfl/${abbr.toLowerCase()}.png`
 
+/** ESPN's scoreboard of a regular-season week, for `parseScoreboard`. */
+export const scoreboardUrl = (season: string, week: number) => `https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?seasontype=2&week=${week}&dates=${season}`
+
 /** ESPN abbreviations that differ from Sleeper's. */
 const ESPN_TO_SLEEPER: Record<string, string> = { WSH: 'WAS', LA: 'LAR' }
 

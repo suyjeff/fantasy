@@ -2,10 +2,11 @@
 // a player's projection, another team's lineup or roster. Instant, free, and nothing to hallucinate. Anything with a
 // judgment in it ("should", "better", "worth", a trade, a bid) is left to the model: a template never makes a call.
 import { optimalLineup, slotName } from '@/engine/lineup'
+import { currentWeek } from '@/engine/leagueRead'
 import { nameOf, teamName, type AsgmLeague } from './league'
 import { namesShared } from './find'
 import { readQuestion } from './pack'
-import { currentWeek, depthLabels, gameText, matchupText, r1, statusText } from './resolve'
+import { depthLabels, gameText, matchupText, r1, statusText } from './resolve'
 import { lp, matchupOf, standingOf, standingRows, rangeText, recordOf, weekPts } from './tools'
 import type { AsgmAction, AsgmCard, AsgmContext } from './types'
 import { ordinal } from '@/shared/lib/format'

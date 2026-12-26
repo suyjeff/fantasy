@@ -2,7 +2,7 @@
 import { renderHook, waitFor } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { useEngine } from '../useEngine'
-import type { LeagueData } from '@/data/useLeagueData'
+import type { LeagueData } from '@/data/loadLeague'
 import { DEFAULT_MODEL, type ModelConfig } from '../war'
 import { fixtureData } from '@/__tests__/assistantFixture'
 

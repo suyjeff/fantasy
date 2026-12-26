@@ -1,0 +1,3 @@
+# Built (npm run native:build): not read in a diff, and built again rather than merged.
+/ios/Packages/Engine/Sources/Engine/Resources/*.js linguist-generated -diff -merge
+/ios/Packages/Engine/Tests/Golden/Recordings/* linguist-generated -diff -merge

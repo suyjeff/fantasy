@@ -179,6 +179,14 @@ describe('reading snapshots', () => {
     expect(sleeperCalls()).toEqual([])
   })
 
+  it('asks for the manifest again after it could not be read', async () => {
+    manifestStatus = 503
+    await mod.getPlayers()
+    manifestStatus = 200
+    await mod.getWeekStats('2026', 3)
+    expect(sleeperCalls()).toEqual(['https://api.sleeper.app/v1/players/nfl'])
+  })
+
   it('reads the manifest once a load', async () => {
     await mod.getPlayers()
     await mod.getWeekStats('2026', 3)

@@ -8,6 +8,7 @@ changed number, name or order fails.
     node scripts/golden/compare.mjs                               # after a failure: which outputs moved, and by how much
     GOLDEN_ONLY=wk13,wk5 npx vitest run --config scripts/golden/vitest.config.mts     # some leagues only
     GOLDEN_RECORD=1 npx vitest run --config scripts/golden/vitest.config.mts          # accept an intended change
+    GOLDEN_KERNEL=1 npx vitest run --config scripts/golden/vitest.config.mts          # seasons played by a host (src/engine/kernelHost.ts)
 
 `base/` and `out/` are gitignored: record a base on the untouched tree (GOLDEN_RECORD=1), make one change, run the check.
 Record again only in the commit that means to change a number, and paste the output of `compare.mjs` into its message.

@@ -8,7 +8,7 @@ import { buildForecast, divisionsOf, ELO, gamesFrom, lineupEdge, pastByWeek, pre
 import { faabState, type Faab } from './faab'
 import { teamMoods, type Momentum } from './momentum'
 import { buildTeamWeeks, hasMedianGame, opponentRow } from './power'
-import type { LeagueData } from '@/data/useLeagueData'
+import type { LeagueData } from '@/data/loadLeague'
 import { mean } from '@/shared/lib/num'
 
 export type Models = {

@@ -4,7 +4,7 @@
 
 import type { Analysis } from './analysis'
 import { playerValues, replacementLevels, rosterStrength, type ModelConfig } from './war'
-import type { LeagueData } from '@/data/useLeagueData'
+import type { LeagueData } from '@/data/loadLeague'
 
 type Strength = Record<number, number> | null
 /** A week's strengths, as a build carries them from the worker to the page. */

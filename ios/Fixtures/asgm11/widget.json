@@ -1,0 +1,3 @@
+[
+{"arg":{},"out":{"league":"Fixture League","week":11,"at":1795042846059,"matchup":{"a":{"team":{"id":"2","name":"Waiver Wolves","owner":"Manager 2","avatar":null,"mine":true},"record":"5-5","score":{"kind":"proj","value":{"n":117.28,"text":"117.3"}},"expect":{"n":117.28,"text":"117.3"},"win":{"n":0.807202,"text":"81%"},"final":0,"playing":0,"left":9},"b":{"team":{"id":"8","name":"Pocket Passers","owner":"Manager 9","avatar":null,"mine":false},"record":"7-3","score":{"kind":"proj","value":{"n":92.12,"text":"92.1"}},"expect":{"n":92.12,"text":"92.1"},"win":{"n":0.192798,"text":"19%"},"final":0,"playing":0,"left":7},"started":false,"over":false,"close":false,"round":null},"emptyStarters":[],"kickoff":1795137300000,"reveal":null}}
+]

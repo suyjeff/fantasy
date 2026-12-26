@@ -1,14 +1,10 @@
 import { useMemo } from 'react'
 import type { Analysis } from '@/engine/analysis'
 import { POS_FILTERS, type PosFilter } from '@/engine/availability'
+import { startableAt } from '@/engine/playerList'
 import { Segmented, cx } from '@/shared/ds'
 
-/** The positions this league starts, and the ones its flex takes. */
-export const useStartable = (slots: Analysis['slots']) =>
-  useMemo(
-    () => ({ positions: [...new Set(slots.flatMap((s) => s.eligible))], flex: slots.find((s) => s.name === 'FLEX')?.eligible ?? ['RB', 'WR', 'TE'] }),
-    [slots],
-  )
+export const useStartable = (slots: Analysis['slots']) => useMemo(() => startableAt(slots), [slots])
 
 export const PositionFilter = ({ value, onChange, positions, flex }: { value: PosFilter; onChange: (p: PosFilter) => void } & ReturnType<typeof useStartable>) => (
   <Segmented<PosFilter>

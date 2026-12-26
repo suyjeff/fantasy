@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Analysis } from '../analysis'
 import { startingSlots } from '../lineup'
 import { bestFreeAgent, findMoves, freeAgentsByPos } from '../moves'
-import type { LeagueData } from '@/data/useLeagueData'
+import type { LeagueData } from '@/data/loadLeague'
 import type { PlayerMap } from '@/data/types'
 
 const players = {

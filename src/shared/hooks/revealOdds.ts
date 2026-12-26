@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
 import type { Analysis } from '@/engine/analysis'
 import type { Models } from '@/engine/models'
-import { recapOddsSteps, type Odds, type Recap } from '@/engine/recap'
+import type { Odds, Recap } from '@/engine/recap'
+import { revealOddsSteps, type RevealSource } from '@/engine/reveal'
 import { hurry, runSteps, type Task } from '@/engine/simRunner'
-import type { LeagueData } from '@/data/useLeagueData'
-import type { RevealSource } from './useReveal'
+import type { LeagueData } from '@/data/loadLeague'
 
 // The reveal's playoff odds, before and after the week: thousands of simulated seasons, run a slice at a time on the
 // page's shared work queue (src/engine/simRunner) so they never hold up a frame. They start ahead of time only when the reveal
@@ -25,29 +25,10 @@ const cache = new WeakMap<Recap, Entry>()
 const OPEN_PRIORITY = 2
 
 const entryFor = (source: RevealSource, data: LeagueData, analysis: Analysis, models: Models): Entry | null => {
-  const f = models.forecast
-  if (!f) return null
   const hit = cache.get(source.recap)
   if (hit) return hit
-  // After the latest settled week is now: the forecast's own odds, not a second run of the same seasons. (A week whose
-  // games are all final before Sleeper settles it is revealed with its results counted; the rest of the app counts it
-  // once it is settled, on these same seasons.)
-  const settled = data.regularWeeks.length ? Math.max(...data.regularWeeks) : null
-  const now = settled === source.recap.week ? f.sim : null
-  const steps = recapOddsSteps(
-    {
-      recap: source.recap,
-      priorWeeks: source.priorWeeks,
-      matchupsByWeek: source.matchupsByWeek,
-      slots: analysis.slots,
-      players: data.players,
-      rosterIds: analysis.teams.map((t) => t.rosterId),
-      forecast: f,
-      schedule: models.forecastInput.schedule,
-      weeksLeft: data.futureWeeks.filter((w) => w > source.recap.week).length,
-    },
-    now,
-  )
+  const steps = revealOddsSteps(source, data, analysis, models)
+  if (!steps) return null
   const entry: Entry = { value: null, steps, run: null }
   cache.set(source.recap, entry)
   return entry

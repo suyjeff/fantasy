@@ -28,6 +28,7 @@ const answer = (url: string): unknown => {
 
 describe('a load Sleeper only half answers', () => {
   let mod: typeof import('../useLeagueData')
+  let loader: typeof import('../loadLeague')
   beforeEach(async () => {
     vi.resetModules()
     vi.useFakeTimers({ toFake: ['Date'] })
@@ -41,6 +42,7 @@ describe('a load Sleeper only half answers', () => {
       return { ok: body !== undefined, status: body === undefined ? 500 : 200, statusText: '', text: async () => JSON.stringify(body), json: async () => body }
     })
     mod = await import('../useLeagueData')
+    loader = await import('../loadLeague')
   })
   afterEach(() => {
     vi.useRealTimers()
@@ -51,7 +53,7 @@ describe('a load Sleeper only half answers', () => {
     const { listUses } = await import('../sleeper')
     const load = async () => {
       const uses = new Map()
-      return { data: await mod.loadLeagueData(opts, () => {}, { usedStale: false, changed: false, uses }), uses }
+      return { data: await loader.loadLeagueData(opts, () => {}, { usedStale: false, changed: false, uses }), uses }
     }
     fail = /\/(matchups|transactions)\/[24]$/
     const bad = await load()

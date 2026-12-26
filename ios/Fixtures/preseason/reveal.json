@@ -1,0 +1,4 @@
+[
+{"arg":{},"out":{"week":null,"note":"No Power Rank has dropped in this league yet.","hold":null,"seen":false,"teams":[],"from":[],"oddsState":"none","games":[],"awards":[],"stars":[],"leagueAvg":{"n":null,"text":"–"}}},
+{"arg":{"week":1},"out":{"week":null,"note":"Week 1's Power Rank is not available in this league.","hold":null,"seen":false,"teams":[],"from":[],"oddsState":"none","games":[],"awards":[],"stars":[],"leagueAvg":{"n":null,"text":"–"}}}
+]

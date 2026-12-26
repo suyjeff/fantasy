@@ -4,7 +4,8 @@ import { BASE_AVAILABILITY, playRisk, SKILL_POSITIONS } from '@/engine/context'
 import { starterDemand } from '@/engine/lineup'
 import { DEFAULT_POWER_WEIGHTS as WEIGHTS, RESULTS_PRIOR_GAMES, type PowerWeights } from '@/engine/power'
 import { clearFantasyCache } from '@/data/sleeper'
-import type { LeagueData } from '@/data/useLeagueData'
+import { forgetLeagues } from '@/data/savedLeague'
+import type { LeagueData } from '@/data/loadLeague'
 import { DEFAULT_MODEL as MODEL } from '@/engine/war'
 import { Histogram } from '@/shared/ui/charts'
 import PlayerName from '@/shared/ui/PlayerName'
@@ -35,7 +36,7 @@ import {
   Footnote,
 } from '@/shared/ds'
 import { BehaviorTab, ForecastTab, OverviewTab, SystemTab } from './ModelSystem'
-import { COMPONENTS } from '@/features/power/PowerView'
+import { COMPONENTS } from '@/engine/powerTable'
 import { YOU } from '@/shared/lib/labels'
 
 import { READOUT, METHOD, type Sub } from './modelTabs'
@@ -465,6 +466,7 @@ const DataTab = ({ data, analysis, reload }: { data: LeagueData; analysis: Analy
           <Button
             onClick={() => {
               clearFantasyCache()
+              void forgetLeagues()
               reload()
             }}
           >

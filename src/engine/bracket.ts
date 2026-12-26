@@ -142,7 +142,7 @@ export type BracketInput = {
   /** Roster ids in final-standings order (seedsFrom), for seeds and for drawing a bracket without Sleeper's. */
   order: number[]
   nPlayoff: number
-  /** The weeks of each round (src/data/useLeagueData playoffRounds). */
+  /** The weeks of each round (src/data/loadLeague playoffRounds). */
   rounds: number[][]
   /** Points by week, then roster (weekPoints). */
   points: Record<number, Record<number, number>>

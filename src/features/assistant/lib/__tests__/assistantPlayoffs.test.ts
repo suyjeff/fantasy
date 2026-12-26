@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import { buildAsgmLeague } from '../league'
 import { leagueBrief, planPreRuns, playoffBrief } from '../pack'
-import { opponentIn } from '../resolve'
 import { suggestions } from '../suggest'
 import { oneGameFor, runTool } from '../tools'
 import { isPlayoffMode, myPlayoffs, playoffView } from '@/engine/playoffMode'
-import { waiverTargets } from '@/engine/search'
+import { waiverTargets } from '@/engine/waiverTargets'
+import { opponentIn } from '@/engine/leagueRead'
 import type { SleeperBracketGame } from '@/data/types'
-import type { LeagueData } from '@/data/useLeagueData'
+import type { LeagueData } from '@/data/loadLeague'
 import { fixtureData } from '@/__tests__/assistantFixture'
 
 // The fixture league (week 11, asking as roster 2) moved into its playoffs: weeks 11–13 are the bracket, and roster 2

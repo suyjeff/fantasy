@@ -10,13 +10,16 @@
 // reads them, and nobody else's reach you. When a worker is configured they are also sent, anonymously, so we can check
 // the odds against them (sendGrades.ts).
 
-import { ACCEPT_VERSION, type AcceptRead, type Offer } from '@/engine/behavior'
+import { ACCEPT_VERSION, type AcceptRead, type Offer, acceptRead } from '@/engine/behavior'
 import { gradedX, RECENTER_V1, residualOf, TARGET, type ManagerTerms } from '../../workers/grades/src/aggregate'
 import { PRICING_VERSION } from '@/engine/currency'
 import { ideaKey, type TradeIdea } from '@/engine/trades'
+import type { Analysis } from '@/engine/analysis'
+import type { Models } from '@/engine/models'
 import { shareGrades } from './sendGrades'
 import { writeStored, readJson, removeStored } from '@/shared/lib/storage'
 import { logistic, logit } from '@/shared/lib/num'
+import type { LeagueData } from '@/data/loadLeague'
 
 export type Grade = 'yes' | 'maybe' | 'no'
 export type GradeWhy = 'untouchable' | 'lopsided' | 'dormant' | 'fit'
@@ -203,5 +206,15 @@ export const applyLessons = (
     graded: own ? own.grade : null,
     // Your grade of this deal decides; a player you said they keep rules out the deals you have not graded.
     ruledOut: ruledOutBy(idea, lessons),
+  }
+}
+
+/** The trade read for an offer, with your grades applied unless `graded` is false (the bare read is what a new grade is measured against). */
+export const tradeReader = (data: Pick<LeagueData, 'tradeFaab'>, analysis: Pick<Analysis, 'myRosterId' | 'currency'>, models: Models, apply: (read: AcceptRead, idea: Offer) => AcceptRead) => {
+  // Where trades cannot carry FAAB (ESPN), there is no sweetener to suggest.
+  const faab = data.tradeFaab ? models.faab : null
+  return (idea: Offer, graded = true) => {
+    const base = acceptRead(idea, analysis.myRosterId ?? -1, models.behavior, models.perceived, analysis.currency, faab, models.momentum)
+    return graded ? apply(base, idea) : base
   }
 }

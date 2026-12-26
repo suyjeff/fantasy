@@ -4,7 +4,8 @@
 // everyday word or a typo that fits two players finds nobody, and the model (or the manager) names him properly.
 import { lastName, normName } from '@/shared/lib/names'
 import type { AsgmLeague } from './league'
-import { depthLabels, memo } from './resolve'
+import { depthLabels } from './resolve'
+import { memo } from '@/engine/leagueRead'
 
 /** Everyday words that are also names somewhere in a player list: never a player unless written as a full name. */
 const COMMON = new Set(

@@ -52,7 +52,8 @@ refresh the lockfile.
 
 ## Access
 
-CORS allows only https://ff.sujeff.com and http://localhost (any port). Two things are open to any site: `GET /s/` and
+CORS allows only https://ff.sujeff.com and http://localhost (any port). The iPhone app has no origin and sends
+`x-ceeemcee-app: ios` instead, which counts only on a request without one. Two things are open to any site: `GET /s/` and
 `/t/`, and `GET /report`, which its key guards. Per-IP limits live in the isolate's memory, so they are a speed bump; for
 a hard cap, add a Cloudflare rate limiting rule on the worker's route in the dashboard.
 

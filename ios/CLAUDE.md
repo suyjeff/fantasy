@@ -4,7 +4,7 @@
 
 ## Seeing the app from a cloud thread
 
-A cloud thread has no Mac, so `.github/workflows/ios.yml` builds and tests on GitHub's, on every push to a pull request that touches `ios/`. Subscribe to the pull request and carry on: it wakes you. Then read what happened:
+A cloud thread has no Mac, so `.github/workflows/ios.yml` builds and tests on GitHub's, on every push to a pull request that touches `ios/` or what goes into the engine's bundle (`src/engine`, `src/data`, `src/yours`, `src/native`). Subscribe to the pull request and carry on: it wakes you. Then read what happened:
 
     git fetch origin ios-results/pr-<N>
     git show FETCH_HEAD:result.txt          # passed or not, and for which commit
@@ -13,13 +13,94 @@ A cloud thread has no Mac, so `.github/workflows/ios.yml` builds and tests on Gi
 
 Check that `result.txt` names the commit you pushed. Look at every picture your change could affect before calling it done. The whole log is at `gh api repos/suyjeff/fantasy/actions/jobs/<id>/logs` once the job ends.
 
-A run takes about ten minutes, sometimes with a wait for a machine first, and a new push cancels the one before it. So push finished steps, and work on something else meanwhile.
+A run takes about 35 minutes, sometimes with a wait for a machine first, and a new push cancels the one before it. So push finished steps, and work on something else meanwhile.
 
-- A UI test publishes a picture by keeping an attachment (`keep` in `UITests/LaunchTests.swift`). Keep one for every screen and state you change, light and dark. Launch with `-appearance dark` for dark: the test tool's own switch does nothing on GitHub's simulator.
+- A UI test publishes a picture by keeping an attachment (`keep` in `UITests/Pictures.swift`). Keep one for every screen and state you change, light and dark. Launch with `-appearance dark` for dark and `-contrast high` for Increase Contrast: the test tool's own switches do nothing on GitHub's simulator, or don't exist.
 - Compile and test plain Swift packages here first, with Swift for Linux. Only code that imports SwiftUI, JavaScriptCore or another Apple framework has to wait for the Mac.
 - `App/` and `UITests/` are synchronized folders: a new file joins the build without touching `project.pbxproj`.
 - The workflow names its Xcode version, because the runner's default was unreliable in the simulator. If runs start hanging after GitHub updates its machines, try the other versions side by side before touching the tests.
 - The simulator's speed says nothing about a phone's. Timings, hitches and haptics wait for Jeff's iPhone.
+
+## The engine's bundle
+
+`Packages/Engine/Sources/Engine/Resources/engine.js` is `src/native` built into one script that puts one object, `engine`, on `globalThis`. `src/native/index.ts` lists its functions and `src/native/types.ts` what each screen's slice holds. It needs only `fetch`, `setTimeout`, `clearTimeout`, `performance` and the host it is given (`src/data/host.ts`).
+
+The built file is committed, so the app builds from Xcode with no Node. After any change to `src/native`, `src/engine`, `src/data`, `src/yours` or `src/shared/lib`, or to Vite's version, build it again and commit it with the change; `npm test` fails, here and in CI, while it is stale.
+
+    npm run native:build                        # engine.js again
+    npm run native:fixtures                     # ios/Fixtures again, when what a screen says changed: look over the diff
+    npm run native:times                        # milliseconds in JavaScriptCore with no JIT, as on a phone (needs Bun)
+
+- Don't merge `engine.js` by hand: take either side and build it again.
+- A screen should answer in under 50 ms in `native:times`. What takes longer is a job (`src/native/jobs.ts`), stepped a few milliseconds at a time.
+
+## The JavaScript host
+
+`Packages/Engine/Sources/Engine` runs engine.js in JavaScriptCore on a thread of its own, behind the `JSEngine` actor: `load`, `build`, then `ask(.week)` or any other screen, and `run(.trades)` for a job, which gives a step each time its screens have more to show and stops when nobody is waiting for it. It only runs on Apple's platforms: on Linux the target is `EngineHost.swift` alone, for `Packages/Data` to build against.
+
+- `Bridge/bridge.js` is everything around engine.js that can be JavaScript: `fetch`, timers, promises, the host object and the kernel. `Machine.swift` has the Swift functions it calls, which take and give only strings, numbers and typed arrays. Add to the first before the second.
+- `Script.swift` uses JavaScriptCore's C functions, not `JSContext`. A value kept in Swift's memory for longer than a call has to be protected, because the garbage collector only sees the stack.
+- `EngineHost` is what the app gives it: `fetch`, the two key stores, `files` for its caches, and `report` for what goes wrong where nobody is waiting.
+- `EngineTests` opens the golden leagues from `Tests/Golden/Recordings` in the simulator and compares every screen with `ios/Fixtures`. All but asgm11, which has no recorded replies.
+
+      npm run native:recordings                   # the recordings again, when scripts/golden/recordings.ts, live13.ts or everyScreen.ts changed
+
+## The network and the files
+
+`Packages/Data` is plain Swift, so it builds and tests here. `Client` is the one way out: at most six requests at once, one already on its way shared, and one place for what each provider asks (`Source.swift`).
+
+    cd ios/Packages/Data && swift test
+
+- How long a reply keeps is decided once, by the engine's cache (`src/data/sleeper.ts`), which keeps its replies in `EngineHost.files` on the phone (`src/data/fileCache.ts`). `Client` never calls one fresh or stale. It only keeps the raw body beside its ETag, so what is due again comes back as a 304.
+- What a launch opens on is written by the engine too: `save` puts the league (`src/data/savedLeague.ts`) and its build (`src/engine/engineCache.ts`) in the same files, as JSON that keeps the links, sets and minus zeros it would drop (`src/data/plain.ts`). `load` opens on them only while the cache still holds every reply they were made from, and `EngineHost` gives them engine.js's own digest for a version. `saved.test.ts` compares every screen of a restored build with `ios/Fixtures`.
+- `League` (`Sources/LeagueModel`) is what screens watch: `open` draws Week from `SavedSlices` at once, marked with its age, then loads, builds, refreshes and replaces it. The rest ask again when `round` moves. Its age (`week.at`) moves only with a refresh that read everything, or that says how old what it missed is (`RefreshSlice.unread`); the scores' is `scored`. Its tests have a stand-in for the engine, so they run here.
+- `LiveWeek` (beside `League`, which runs it while `inFront`) reads the scores. The engine says when and from which addresses (`PollSlice`): change that in `src/native/index.ts`, never here. `GameDayTests` plays a made-up Sunday through it (`gameDay` in `live13.ts`), a round a minute on a clock of its own.
+- The tests that need the engine wait for the Mac. `RestoredTests` opens a league twice, the second time with no network. `LaunchTests` counts what a first launch and one an hour later ask for, over the recorded week 13 league and the site's `/data/` (`Recordings/site.json.deflate`).
+
+## What the screens are told
+
+`Packages/Engine/Sources/Slices` is `src/native/types.ts` in Swift, written by hand: a struct for every type, an enum for every set of words, and one `Screen` for each screen with what it is asked and what it answers. When a type changes there, change it here too; `swift test` decodes every file in `ios/Fixtures` and fails on a field that is new, gone or renamed.
+
+- A field that can be null is `@Nullable`, never a plain optional: a plain one would take a renamed field for an empty one. In an argument it's the other way round, and a plain optional left nil is left out.
+- Times aren't always whole milliseconds: `Timestamp`, not `Int`.
+
+## The season kernel
+
+`Packages/Engine/Sources/Kernel` plays the seasons `src/engine/seasonBank.ts` would, over the flat numbers `src/engine/kernelHost.ts` describes, and must return the same counts. Swift for Linux is at `/opt/swift` in the cloud environment, when it's installed.
+
+    cd ios/Packages/Engine && swift test                             # every count against the TypeScript's
+    KERNEL_TIMES=1 swift test -c release --filter Times              # milliseconds, for PLAN.md's compiled table
+    node plans/ios/spike/run.mjs build && node plans/ios/spike/run.mjs fixtures      # write its fixtures again
+
+The fixtures are the golden leagues' 76 runs, and written twice they are the same bytes. `kernelHost.test.ts` fails when the engine plays a season differently from them: change the Swift too, then write them again.
+
+## The design system
+
+`Packages/Design` holds the tokens, fonts and primitives. `Sources/DesignCore` is its plain Swift (tones, the type table, what VoiceOver says, layout arithmetic) and builds here; `Sources/Design` is the SwiftUI over it and waits for the Mac.
+
+    cd ios/Packages/Design && swift test        # words, layout, and every colour's contrast, read from the asset catalog
+    ios/scripts/fonts.sh                        # cut the fonts again; the same bytes unless something in it changed
+
+- Use a role (`.textRole(.rowName)`), an ink (`Color.ink(.detail)`), a tone (`.toned(.pos)`), a motion token (`.motion(.settle, value:)`) and a feedback token (`.sensoryFeedback(.tick, trigger:)`), never a size, colour or spring of your own.
+- A new primitive goes on a gallery page (`App/Gallery`). `-gallery 4` opens the fourth, and `UITests/GalleryTests.swift` audits and pictures them all.
+
+## The speed test
+
+`-timings` opens it (`App/Timings`), and so does the Timings scheme, which is the one to run on a phone: it is built as a release is, where a Debug build's kernel is many times slower. In the app it is Speed Test, in the avatar's menu and on the screen that asks for a league. It runs each job 20 times (`-runs N` for another number) on the week 1 and superflex leagues, against the budgets in task 2.4, and shares a file.
+
+- The test leagues (`TestLeagues` in `Packages/Data`) are in Debug and Timings builds only: `TEST_LEAGUES` is the condition, and the build phase "Copy the test leagues" copies their recordings by it. Nothing outside `#if TEST_LEAGUES` can import them.
+
+## Screens
+
+`Screens` in `Packages/Data` is what a screen decides that isn't drawing, and is tested here: `Route` (every place in the app), `Trail` (a tab and the trays over it), a tray's height, and Week's order and words. `App/` draws it.
+
+- To open something, wrap it in `Opens(route, said:)`. There is one sheet, `Tray`, and it shows the last route of the trail. A new tray is a case in `Route` and one in `Tray`.
+- A button that opens a route is `open <path>` to a test. A tray's leading button is `route <path>`, from the trail, and its title `shows <path>`, from what the engine answered: the test compares the two.
+- `Slices` and `Design` both have a `Figure`, a `Tone` and a `ScoreKind`. In `App/` the plain names are Design's (`App/Shared/Names.swift`).
+- `-fixture wk5` opens a test league with no network and its own clock: `live13` (Sunday), `wk13`, `superflex9`, `playoffs15`, `results13` or `preseason`. Add `-state saved`, `loading`, `failed` or `trouble` to hold it there; `saved` needs one plain launch first. `-user <name> -league <id>` opens a real one.
+- The live score over the tab bar (`App/Week/LiveAccessory.swift`) is up while Week's phase is `live` and draws the same matchup Week does. A trade draft takes its place in 7.2.
+- Your read (`App/Player`) is the one thing a tray writes. Its figure is the engine's (`PlayerSlice.yours`), never worked out in Swift: `session.test.ts` holds it to the web's, and `testYourRead` the phone's to the fixture.
+- `UITests/WeekTests.swift` reads every figure on Week against `ios/Fixtures`. A new figure on Week goes in its `figures`.
 
 ## Rules
 

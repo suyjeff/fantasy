@@ -21,37 +21,29 @@ import { spanText } from '@/engine/context'
 import { pairSwaps } from '@/engine/swaps'
 import { applyTrade, findTrades, ideaKey, packageGives, scoreTrade, scoreTrades, DEFAULT_TRADE_CONFIG, SUGGESTED_TRADE_CONFIG, type TradeIdea } from '@/engine/trades'
 import { mostWords, waiverPlan } from '@/engine/waivers'
-import { searchTrades, tradeBase, waiverTargets } from '@/engine/search'
-import { ifPlays } from '@/features/startsit/lib/startSit'
+import { searchTrades } from '@/engine/search'
+import { tradeBase } from '@/engine/tradeBase'
+import { waiverTargets } from '@/engine/waiverTargets'
+import { ifPlays } from '@/engine/startSit'
 import { slateOdds } from '@/engine/slate'
+import { currentWeek, projOf, expOf, playChance, memo, opponentIn, totalsFor, nflMatchup, gameOf, recentGames, allowedFor, playoffsOf } from '@/engine/leagueRead'
 import { slateNow } from '@/shared/hooks/useSlate'
 import { nameOf, teamName, type AsgmLeague } from './league'
 import {
-  allowedFor,
   beats,
-  currentWeek,
-  playoffsOf,
   depthLabels,
-  expOf,
-  gameOf,
   matchupText,
-  memo,
-  nflMatchup,
   pctText,
-  opponentIn,
-  projOf,
   r1,
   spreadOf,
-  recentGames,
   resolvePlayer,
   resolveTeam,
   signed,
   statusText,
   tagOf,
-  totalsFor,
 } from './resolve'
 import type { AsgmAction, AsgmCard } from './types'
-import { callFor, matchupReason, names, NO_DOUBLE, playChance, REASONS_KEY, signOf, statusReason, tagged, type Facts, type Reason } from './judge'
+import { callFor, matchupReason, names, NO_DOUBLE, REASONS_KEY, signOf, statusReason, tagged, type Facts, type Reason } from './judge'
 import { ordinal, recordText } from '@/shared/lib/format'
 import { sum } from '@/shared/lib/num'
 import { odds, pct, signedPct, simOdds } from '@/shared/ds/format'

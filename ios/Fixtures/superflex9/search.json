@@ -1,0 +1,5 @@
+[
+{"arg":{"query":"Gib"},"out":{"query":"Gib","players":[{"player":{"id":"9221","name":"Jahmyr Gibbs","short":"Gibbs","pos":"RB","nfl":"DET","injury":null,"out":false,"unit":false},"standing":"Square Corners","value":{"n":16.32,"text":"+16.3"}}],"teams":[],"pages":[]}},
+{"arg":{"query":"odds"},"out":{"query":"odds","players":[],"teams":[],"pages":[{"page":"playoffs","label":"Playoffs","section":"Playoffs"},{"page":"playoffs/race","label":"The race","section":"Playoffs"},{"page":"waivers/moves","label":"Recommended moves","section":"Waivers"},{"page":"settings/appearance","label":"Appearance","section":"Settings"},{"page":"settings/data","label":"Data","section":"Settings"}]}},
+{"arg":{"query":""},"out":{"query":"","players":[],"teams":[],"pages":[]}}
+]

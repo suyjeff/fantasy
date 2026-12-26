@@ -16,7 +16,7 @@ import type { SeasonRead } from './seasonBank'
 import type { TradeConfig, TradeIdea } from './trades'
 import { modelKey } from '@/data/leagueMerge'
 import { newBody, pageVersion, type About, type BuildLink, type Use } from '@/data/savedLeague'
-import type { LeagueData } from '@/data/useLeagueData'
+import type { LeagueData } from '@/data/loadLeague'
 import { whenIdle } from '@/shared/lib/idle'
 import type { ModelConfig } from './war'
 

@@ -23,7 +23,8 @@ import {
 import { ManagerTag, RangeBar, dayOf, pts } from '@/shared/ui/slateBits'
 import { BIGGEST_GAME } from '@/shared/lib/labels'
 import { useSlate } from '@/shared/hooks/useSlate'
-import { boxScore, type WeekNow, useWeekNow } from '@/shared/hooks/useWeekNow'
+import { boxScore, type WeekNow } from '@/engine/weekNow'
+import { useWeekNow } from '@/shared/hooks/useWeekNow'
 import { useBroadcasts } from '@/shared/hooks/useBroadcasts'
 import { teamColor, teamLogo } from '@/data/nfl'
 

@@ -1,0 +1,174 @@
+import Design
+import LeagueModel
+import Observation
+import Screens
+import Slices
+import SwiftUI
+
+/// The one tray: a system sheet over the tabs that holds one subject at a time and changes height to fit it. What it shows
+/// is always the trail's last route; its leading control closes the first and goes back from the rest.
+struct Tray: View {
+    let app: AppModel
+    let league: League
+    @State private var size = TraySize()
+    /// The last it showed, for as long as the sheet takes to leave.
+    @State private var held: Route?
+    @State private var detents: Set<PresentationDetent> = [.medium]
+    @State private var detent = PresentationDetent.medium
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        NavigationStack {
+            Group {
+                if let route = app.trail.tray ?? held { TrayContent(route: route, league: league).id(route).transition(.opacity) }
+            }
+            .motion(.fade, value: app.trail.tray)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button {
+                        app.trail.back()
+                    } label: {
+                        Label(app.trail.goesBack ? "Back" : "Close", systemImage: app.trail.goesBack ? "chevron.left" : "xmark")
+                            .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace))
+                    }
+                    .accessibilityIdentifier("route \((app.trail.tray ?? app.trail.shown).path)")
+                }
+            }
+        }
+        .environment(app)
+        .environment(size)
+        .presentationDetents(detents, selection: $detent)
+        .onChange(of: app.trail.tray, initial: true) { _, route in
+            guard let route else { return }
+            // VoiceOver starts again at the top of what replaced it.
+            if held != nil { UIAccessibility.post(notification: .screenChanged, argument: nil) }
+            held = route
+        }
+        .onChange(of: size.shown.map { TrayHeight($0.kind, content: $0.height, screen: app.height) }) { _, height in
+            switch height {
+            case .fits(let height):
+                (detents, detent) = ([.height(height)], .height(height))
+            case .scrolls:
+                // One pulled all the way up stays there.
+                (detents, detent) = ([.medium, .large], detent == .large ? .large : .medium)
+            case nil: break
+            }
+        }
+    }
+}
+
+/// How tall what a tray holds is, once it has been laid out.
+@MainActor @Observable
+final class TraySize {
+    struct Shown: Equatable {
+        var kind: Route.Kind
+        var height: Double
+    }
+    var shown: Shown?
+}
+
+private struct TrayContent: View {
+    let route: Route
+    let league: League
+
+    var body: some View {
+        switch route {
+        case .player(let id): PlayerTray(id: id, league: league)
+        case .team(let id): TeamTray(id: id, league: league)
+        case .matchup(let a, let b): MatchupTray(a: a, b: b, league: league)
+        case .game(let key): GameTray(key: key, league: league)
+        case .tab: EmptyView()
+        }
+    }
+}
+
+/// One tray's page: its title in the bar, and its sections.
+struct TrayPage<Content: View>: View {
+    private let title: String
+    private let shows: Route
+    private let content: Content
+    @Environment(TraySize.self) private var size
+    @State private var height: CGFloat = 0
+    /// The bar's, until the scroll view says.
+    @State private var top: CGFloat = 60
+
+    /// `shows` is what the engine answered about, which the UI tests hold against the trail.
+    init(_ title: String, shows: Route, @ViewBuilder content: () -> Content) {
+        self.title = title
+        self.shows = shows
+        self.content = content()
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 0) { content }
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { new in
+                    height = new
+                    measure()
+                }
+        }
+        .onScrollGeometryChange(for: CGFloat.self) { $0.contentInsets.top } action: { _, new in
+            top = new
+            measure()
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .background(Color.panel)
+        .navigationTitle(title)
+        .toolbar {
+            ToolbarItem(placement: .principal) {
+                Text(title).textRole(.trayTitle).lineLimit(1).minimumScaleFactor(0.7)
+                    .dynamicTypeSize(...DynamicTypeSize.xLarge)
+                    .accessibilityAddTraits(.isHeader)
+                    .accessibilityIdentifier("shows \(shows.path)")
+            }
+        }
+    }
+
+    private func measure() {
+        if height > 0 { size.shown = .init(kind: shows.kind, height: height + top) }
+    }
+}
+
+/// A tray's slice: asked for as it opens and whenever the league has something new, with the old one up meanwhile.
+struct Asked<Slice: Sendable, Content: View>: View {
+    private let league: League
+    private let about: Route
+    private let again: Int
+    private let ask: @MainActor () async throws -> Slice?
+    private let content: (Slice) -> Content
+    @State private var slice: Slice?
+    @State private var trouble: String?
+
+    /// Moving `again` asks again, as `round` does.
+    init(_ league: League, about: Route, again: Int = 0, _ ask: @escaping @MainActor () async throws -> Slice?, @ViewBuilder content: @escaping (Slice) -> Content) {
+        self.league = league
+        self.about = about
+        self.again = again
+        self.ask = ask
+        self.content = content
+    }
+
+    var body: some View {
+        Group {
+            if let slice {
+                content(slice)
+            } else if let trouble {
+                EmptyState(trouble, symbol: "exclamationmark.triangle")
+            } else {
+                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        }
+        .task(id: [league.round, again]) {
+            do {
+                let new = try await ask()
+                slice = new
+                trouble = new == nil ? about.gone : nil
+            } catch is CancellationError {
+                // The tray closed, or the league is asked again.
+            } catch {
+                trouble = error.localizedDescription
+            }
+        }
+    }
+}

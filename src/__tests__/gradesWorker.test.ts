@@ -223,3 +223,31 @@ describe('GET /prior', () => {
     }
   })
 })
+
+describe('who may call', () => {
+  const APP = { 'x-ceeemcee-app': 'ios' }
+  const body = { league: '9', client: 'browser-1', grades: [g()] }
+  const post = postTo('/grades')
+
+  it('takes the app by its header, with no CORS in the reply', async () => {
+    const env: FakeEnv = { GRADES: fakeKV() }
+    const r = await post(env, body, { origin: null, headers: APP })
+    expect(r.status).toBe(200)
+    expect(r.headers.get('access-control-allow-origin')).toBeNull()
+    expect((await get(env, '/prior?league=9', undefined, APP)).status).toBe(200)
+  })
+  it('refuses a request with neither, another value, and another site sending the header', async () => {
+    const env: FakeEnv = { GRADES: fakeKV() }
+    expect((await post(env, body, { origin: null })).status).toBe(403)
+    expect((await get(env, '/prior?league=9')).status).toBe(403)
+    expect((await post(env, body, { origin: null, headers: { 'x-ceeemcee-app': '1' } })).status).toBe(403)
+    expect((await post(env, body, { origin: 'https://evil.example', headers: APP })).status).toBe(403)
+    expect(env.GRADES.store.size).toBe(0)
+  })
+  it('limits the app by address like any page', async () => {
+    const env: FakeEnv = { GRADES: fakeKV() }
+    const from = { origin: null, ip: '10.9.9.9', headers: APP }
+    for (let i = 0; i < 30; i++) expect((await post(env, body, from)).status).toBe(200)
+    expect((await post(env, body, from)).status).toBe(429)
+  })
+})

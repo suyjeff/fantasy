@@ -32,7 +32,9 @@ import { playRisk } from '@/engine/context'
 import { pronouns, tradeForLabel } from '@/shared/lib/pronoun'
 import { AskGm } from '@/features/assistant/AsgmButtons'
 import { useSlate } from '@/shared/hooks/useSlate'
-import { boxParts, useWeekNow, type PlayerWeek } from '@/shared/hooks/useWeekNow'
+import { boxParts, type PlayerWeek } from '@/engine/weekNow'
+import { playerWeeks, playerCall } from '@/engine/sheets'
+import { useWeekNow } from '@/shared/hooks/useWeekNow'
 import { useAvailability } from '@/shared/hooks/useAvailability'
 import { AvailabilityChip, InjuryChip } from '@/shared/ui/AvailabilityChip'
 import { injuryLabel } from '@/shared/lib/labels'
@@ -128,24 +130,8 @@ const PlayerSheet = ({ id }: { id: string }) => {
   const thisWeek = now.of(id)
 
   // Scored against projected, week by week, with the weeks ahead dashed.
-  const chart = useMemo(() => {
-    const own = !data.pointsSource.startsWith('proxy')
-    const past = own ? data.valueWeeks : []
-    const ahead = data.horizonSource === 'projections' ? data.horizon.map((h) => h.week).filter((w) => !past.includes(w)) : []
-    const weeks = [...past, ...ahead]
-    return {
-      weeks,
-      // This week's column fills in once his game is final, before the week itself closes.
-      actual: weeks.map((w) => (past.includes(w) ? (data.weekPoints[w]?.[id] ?? null) : w === slate.week && thisWeek?.kind === 'final' ? thisWeek.value : null)),
-      // Ahead, the number "projected" means everywhere; for weeks played, what Sleeper said before the game.
-      projected: weeks.map((w) => (past.includes(w) ? (data.pastProjections[w]?.[id] ?? null) : (data.projectionsByWeek[w]?.[id] ?? null))),
-      // His current team's opponent each week, for the readout; a traded player's old games read against his new team's.
-      labels: weeks.map((w) => {
-        const opp = data.schedule?.opp[data.players[id]?.team ?? '']?.[w]
-        return opp ? `vs ${opp}` : null
-      }),
-    }
-  }, [data, id, slate.week, thisWeek?.kind, thisWeek?.value])
+  const final = thisWeek?.kind === 'final' ? thisWeek.value : null
+  const chart = useMemo(() => playerWeeks(data, id, { week: slate.week, final }), [data, id, slate.week, final])
 
   // Another manager's player can be traded for, in the trade builder; yours and free agents cannot.
   const tradable = !!dock && owner != null && analysis.myRosterId != null && owner !== analysis.myRosterId && !!p
@@ -210,9 +196,9 @@ const PlayerSheet = ({ id }: { id: string }) => {
               // Assistant GM for the calls a sheet raises: one of yours on the edge of the roster (little value over
               // a free agent, or hurt without much), or a free agent worth a claim. Not for a stud or another team's
               // player.
-              const fringe = standing.kind === 'mine' && ((market ?? 0) < 2.5 || (out && (market ?? 0) < 5))
-              const claim = (standing.kind === 'fa' || standing.kind === 'waivers') && (market ?? 0) > 0.5
-              if (!fringe && !claim) return null
+              const call = playerCall(standing, market, out)
+              if (!call) return null
+              const fringe = call === 'keep'
               const why = fringe ? (out ? `${injuryLabel(p.injury ?? '')}: hold him or move on?` : `${fmtSigned(market ?? 0, 1)} value, on the edge of your roster`) : `${fmtSigned(market, 1)} value, ${standing.kind === 'waivers' ? 'on waivers' : 'free to add'}`
               const prompt = fringe
                 ? `Keep, trade or drop ${p.name}? He's ${fmt(perWeek)} pts/wk ahead, ${market != null ? `${fmtSigned(market, 1)} value` : 'no value read'}${p.injury ? `, ${p.injury}` : ''}.`

@@ -10,13 +10,15 @@ final class LaunchTests: XCTestCase {
         let app = XCUIApplication()
         // The app takes its appearance at launch: XCUIDevice's own switch left it light on GitHub's simulator.
         for appearance in ["light", "dark"] {
-            app.launchArguments = ["-appearance", appearance]
+            app.launchArguments = ["-appearance", appearance, "-fixture", "wk5"]
             app.launch()
             for tab in ["Week", "Team", "Trades", "League"] {
                 app.tabBars.buttons[tab].tap()
-                XCTAssertTrue(app.navigationBars[tab].waitForExistence(timeout: 10), "\(tab) didn't open")
+                let title = tab == "Week" ? "Week 5" : tab
+                XCTAssertTrue(app.navigationBars[title].waitForExistence(timeout: 40), "\(tab) didn't open")
                 let screenshot = app.screenshot()
-                keep(screenshot, as: "\(tab.lowercased())-\(appearance)")
+                // WeekTests keeps better ones of Week.
+                if tab != "Week" { keep(screenshot, as: "\(tab.lowercased())-\(appearance)") }
                 let isDark = try brightness(of: screenshot) < 0.5
                 XCTAssertEqual(isDark, appearance == "dark", "\(tab) isn't \(appearance)")
             }
@@ -34,13 +36,5 @@ final class LaunchTests: XCTestCase {
         context.draw(image, in: CGRect(x: 0, y: 0, width: 1, height: 1))
         let pixel = try XCTUnwrap(context.data).load(as: UInt8.self)
         return Double(pixel) / 255
-    }
-
-    @MainActor
-    private func keep(_ screenshot: XCUIScreenshot, as name: String) {
-        let attachment = XCTAttachment(screenshot: screenshot)
-        attachment.name = name
-        attachment.lifetime = .keepAlways
-        add(attachment)
     }
 }

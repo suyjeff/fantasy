@@ -7,7 +7,8 @@ name: iPhone app
 on:
   pull_request:
     types: [opened, synchronize, reopened, closed]
-    paths: ['ios/**', '.github/workflows/ios.yml']
+    # The app runs the engine, so what goes into its bundle counts as the app's too.
+    paths: ['ios/**', '.github/workflows/ios.yml', 'src/engine/**', 'src/data/**', 'src/yours/**', 'src/native/**']
 
 concurrency:
   group: ios-${{ github.ref }}
@@ -20,7 +21,7 @@ jobs:
   simulator:
     if: github.event.action != 'closed'
     runs-on: xcode-27
-    timeout-minutes: 35
+    timeout-minutes: 75
     # The runner's default is 27.1, where the tests crashed once, hung once and passed once, slowly. On 27.2 they take two minutes.
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
@@ -51,8 +52,9 @@ jobs:
         timeout-minutes: 6
         run: xcrun simctl bootstatus "$SIMULATOR" -b
 
+      # Eight minutes as a rule. A slow machine once finished at twelve, and was stopped there.
       - name: Build
-        timeout-minutes: 12
+        timeout-minutes: 20
         run: |
           set -o pipefail
           xcodebuild build-for-testing -project ios/CeeEmCee.xcodeproj -scheme CeeEmCee -destination "id=$SIMULATOR" \
@@ -60,11 +62,39 @@ jobs:
 
       # Without diagnostics: gathering them can hang for ten minutes.
       - name: Test
-        timeout-minutes: 10
+        timeout-minutes: 25
         run: |
           set -o pipefail
           xcodebuild test-without-building -project ios/CeeEmCee.xcodeproj -scheme CeeEmCee -destination "id=$SIMULATOR" \
             -derivedDataPath build -resultBundlePath result.xcresult -collect-test-diagnostics never 2>&1 | tee test.log | tail -60
+
+      # The Swift packages' own tests, in the same simulator: the season kernel's counts on Apple's compiler and math library,
+      # the golden leagues through the JavaScript host, what a launch asks the network for, and the design system's words,
+      # layout and contrast.
+      - name: Test the packages
+        if: success() || failure()
+        timeout-minutes: 15
+        run: |
+          set -o pipefail
+          FAILED=0
+          for PACKAGE in Engine Data Design; do
+            cd "$GITHUB_WORKSPACE/ios/Packages/$PACKAGE"
+            SCHEME=$(xcodebuild -list -json 2>/dev/null | python3 -c 'import json, sys; s = json.load(sys.stdin)["workspace"]["schemes"]; print(next((x for x in s if x.endswith("-Package")), s[0]))')
+            xcodebuild test -scheme "$SCHEME" -destination "id=$SIMULATOR" -derivedDataPath "$GITHUB_WORKSPACE/build-packages/$PACKAGE" \
+              -collect-test-diagnostics never 2>&1 | tee -a "$GITHUB_WORKSPACE/packages.log" | tail -40 || FAILED=1
+          done
+          exit $FAILED
+
+      # What the speed test runs as on a phone (task 2.4): a release build with the test leagues in it. Only worth the time once
+      # the rest passes.
+      - name: Build the Timings configuration
+        if: success()
+        timeout-minutes: 12
+        run: |
+          set -o pipefail
+          xcodebuild build -project ios/CeeEmCee.xcodeproj -scheme Timings -destination "id=$SIMULATOR" \
+            -derivedDataPath build-timings CODE_SIGNING_ALLOWED=NO 2>&1 | tee timings.log | tail -20
+          ls build-timings/Build/Products/Timings-iphonesimulator/CeeEmCee.app/leagues.json.deflate
 
       - name: Collect what the tests saw
         if: always()
@@ -73,9 +103,9 @@ jobs:
           mkdir -p results
           cat versions.txt
           cp versions.txt results/
-          # What matters first, then the ends of both logs.
-          touch build.log test.log
-          { grep -hE 'error:|warning:|Test Case|\*\* |encountered' build.log test.log; echo; tail -100 build.log; echo; tail -200 test.log; } > results/build.txt || true
+          # What matters first, then the ends of the logs.
+          touch build.log test.log packages.log timings.log
+          { grep -hE 'error:|warning:|Test Case|\*\* |encountered' build.log test.log packages.log timings.log; echo; tail -100 build.log; echo; tail -200 test.log; echo; tail -60 packages.log; } > results/build.txt || true
           # A test runner that crashed leaves its reason here.
           for f in ~/Library/Logs/DiagnosticReports/*UITests*.ips; do [ -f "$f" ] && head -c 20000 "$f" > results/crash.txt; done
           [ -d result.xcresult ] || exit 0

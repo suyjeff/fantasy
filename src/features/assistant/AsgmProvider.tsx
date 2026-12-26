@@ -17,7 +17,7 @@ import { isMock } from '@/shared/lib/mock'
 import { typing } from '@/shared/lib/typing'
 import type { Analysis } from '@/engine/analysis'
 import type { Models } from '@/engine/models'
-import type { LeagueData } from '@/data/useLeagueData'
+import type { LeagueData } from '@/data/loadLeague'
 import { useFantasyMaybe } from '@/shared/store/fantasy'
 import { bookKey, loadBook, loadUse, mergeConvos, removeConvos, restoreConvos, saveBook, saveUse, stopped, titleOf, uid, type AsgmConvo, type AsgmRemoved, type AsgmUse } from './store'
 

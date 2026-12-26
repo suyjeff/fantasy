@@ -119,7 +119,11 @@ export const runSteps = <T>(
     signal: opts.signal,
     budget: opts.budget,
     spent: 0,
-    drop: () => resolve(null),
+    drop: () => {
+      // Its `finally` runs, for what it holds that isn't garbage (seasonBank's banks, played by a host).
+      gen.return(null as T)
+      resolve(null)
+    },
     finish: () => resolve(value),
     step: (ms) => {
       const t0 = performance.now()

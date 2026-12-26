@@ -1,0 +1,4 @@
+[
+{"arg":{"pos":"DEF","limit":6},"out":{"pos":"DEF","positions":["QB","TE","K","DEF"],"week":13,"weeks":[],"problem":"Streaming needs projections for the weeks ahead, and there are none right now.","mine":null,"rows":[]}},
+{"arg":{"pos":"QB","limit":4},"out":{"pos":"QB","positions":["QB","TE","K","DEF"],"week":13,"weeks":[],"problem":"Streaming needs projections for the weeks ahead, and there are none right now.","mine":null,"rows":[]}}
+]
