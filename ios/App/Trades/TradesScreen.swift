@@ -34,6 +34,7 @@ private struct IdeasPart: View {
     /// How often the search has had more to show.
     @State private var found = 0
     @State private var trouble: String?
+    @State private var tries = 0
     /// Closed for the season, they are only for looking at.
     @State private var looking = false
 
@@ -43,10 +44,10 @@ private struct IdeasPart: View {
         } content: { slice in
             PartPage(league: league) { page(slice) }
         }
-        .task(id: league.round) {
+        .task(id: [league.round, tries]) {
             do {
-                for try await _ in try await league.run(.trades) { found += 1 }
                 trouble = nil
+                for try await _ in try await league.run(.trades) { found += 1 }
             } catch is CancellationError {
                 // The tab was left, or the league is built again, which starts it over.
             } catch {
@@ -75,7 +76,10 @@ private struct IdeasPart: View {
                     }
                     .accessibilityElement(children: .combine)
                 }
-                if let trouble { Text(trouble).textRole(.rowDetail).toned(.neg) }
+                if let trouble {
+                    Text(trouble).textRole(.rowDetail).toned(.neg)
+                    Button("Try Again") { tries += 1 }.contentAction()
+                }
             }
         }
         if shown {

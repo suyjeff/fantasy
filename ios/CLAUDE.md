@@ -96,6 +96,7 @@ The fixtures are the golden leagues' 76 runs, and written twice they are the sam
 
 `Screens` in `Packages/Data` is what a screen decides that isn't drawing, and is tested here: `Route` (every place in the app), `Trail` (a tab and the trays over it), a tray's height, and Week's order and words. `App/` draws it.
 
+- A control drawn by hand takes `.buttonStyle(.row)` or `.tile` (`Press.swift`), so it answers as the finger lands; `.plain` is only for what sits on the system's glass. A failed `Asked` offers Try Again itself. Facts joined by dots go through `Wrap`, so a short one never splits.
 - Player pictures come from Sleeper's CDN in the test leagues too: nothing else does, and one that fails leaves his initials. This cloud environment can't reach it, but GitHub's Mac can.
 - To open something, wrap it in `Opens(route, said:)`. There is one sheet, `Tray`, and it shows the last route of the trail. A new tray is a case in `Route` and one in `Tray`.
 - A button that opens a route is `open <path>` to a test. A tray's leading button is `route <path>`, from the trail, and its title `shows <path>`, from what the engine answered: the test compares the two.

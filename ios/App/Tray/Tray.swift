@@ -123,7 +123,7 @@ struct TrayPage<Content: View>: View {
         .navigationTitle(title)
         .toolbar {
             ToolbarItem(placement: .principal) {
-                Text(title).textRole(.trayTitle).lineLimit(1).minimumScaleFactor(0.7)
+                Text(title).textRole(.trayTitle).lineLimit(2).minimumScaleFactor(0.7).multilineTextAlignment(.center)
                     .dynamicTypeSize(...DynamicTypeSize.xLarge)
                     .accessibilityAddTraits(.isHeader)
                     .accessibilityIdentifier("shows \(shows.path)")
@@ -145,6 +145,9 @@ struct Asked<Slice: Sendable, Content: View>: View {
     private let content: (Slice) -> Content
     @State private var slice: Slice?
     @State private var trouble: String?
+    /// Whether asking again could go better: it failed, and wasn't answered with nothing.
+    @State private var failed = false
+    @State private var tries = 0
 
     /// Moving `again` asks again, as `round` does.
     init(_ league: League, about: Route, again: AnyHashable = 0, _ ask: @escaping @MainActor () async throws -> Slice?, @ViewBuilder content: @escaping (Slice) -> Content) {
@@ -160,20 +163,23 @@ struct Asked<Slice: Sendable, Content: View>: View {
             if let slice {
                 content(slice)
             } else if let trouble {
-                EmptyState(trouble, icon: .warning)
+                EmptyState(trouble, icon: .warning, actionTitle: failed ? "Try Again" : nil) {
+                    self.trouble = nil
+                    tries += 1
+                }
             } else {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
-        .task(id: [AnyHashable(league.round), again]) {
+        .task(id: [AnyHashable(league.round), again, AnyHashable(tries)]) {
             do {
                 let new = try await ask()
                 slice = new
-                trouble = new == nil ? about.gone : nil
+                (trouble, failed) = (new == nil ? about.gone : nil, false)
             } catch is CancellationError {
                 // The tray closed, or the league is asked again.
             } catch {
-                trouble = error.localizedDescription
+                (trouble, failed) = (error.localizedDescription, true)
             }
         }
     }

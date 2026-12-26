@@ -132,11 +132,10 @@ private struct GamePick: View {
                 }
             }
             .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-            .tiled()
-            .overlay { if on { RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(lineWidth: 2).toned(.accent) } }
+            .tiled(chosen: on)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.tile)
         .accessibilityLabel(Spoken.sentence(["\(team.name) beats \(other.name)", "week \(game.week)", Spoken.figure(detail), mine.map { "\(Spoken.figure($0.text)) for you" }]))
         .accessibilityAddTraits(on ? .isSelected : [])
         .accessibilityIdentifier("pick \(game.key) \(team.id)")

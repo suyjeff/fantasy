@@ -45,7 +45,7 @@ public struct Callout: View {
         Button(action: action) {
           Text(actionTitle).textRole(.rowName).toned(.accent).frame(minHeight: 44).contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.row)
       }
     }
     .padding(12)

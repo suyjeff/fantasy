@@ -62,7 +62,7 @@ public struct FigureTable<Row: Identifiable, Lead: View>: View {
           } label: {
             line(row, shown)
           }
-          .buttonStyle(.plain)
+          .buttonStyle(.row)
           .accessibilityLabel(sentence(row, shown))
         } else {
           line(row, shown)

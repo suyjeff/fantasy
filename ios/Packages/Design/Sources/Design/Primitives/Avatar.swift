@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// A manager's picture, in a circle, or their initial. Their name is always beside it, so VoiceOver skips it.
+/// A manager's picture, in a circle, or their initials. Their name is always beside it, so VoiceOver skips it.
 public struct Avatar: View {
   private let url: URL?
   private let name: String
@@ -13,7 +13,7 @@ public struct Avatar: View {
   }
 
   public var body: some View {
-    Picture(url: url, initials: Initials.of(name, count: 1), size: size, radius: size / 2, fit: .fill)
+    Picture(url: url, initials: Initials.of(name), size: size, radius: size / 2, fit: .fill)
       .dynamicTypeSize(...DynamicTypeSize.accessibility1)
   }
 }

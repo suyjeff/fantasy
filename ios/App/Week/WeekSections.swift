@@ -80,7 +80,7 @@ private struct RevealPanel: View {
                     .frame(minHeight: 44)
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.row)
                 .accessibilityLabel(Spoken.sentence([reveal.title, reveal.detail]))
                 .accessibilityIdentifier("reveal \(week)")
                 .revealSource(in: space)
@@ -178,7 +178,7 @@ private struct PlayingRow: View {
             if live {
                 HStack(spacing: 6) {
                     GameStateTag(.live, clock: playing.clock)
-                    Text("→\(playing.expect.text)").textRole(.detailFigure)
+                    Text("\(playing.expect.text) proj").textRole(.detailFigure)
                 }
             } else {
                 GameStateTag(playing.score.kind.drawn)
@@ -258,7 +258,11 @@ private struct OtherRow: View {
 
     private func line(_ side: SideScore) -> some View {
         Beside {
-            Text(side.team.name).textRole(.rowName).frame(maxWidth: .infinity, alignment: .leading)
+            HStack(spacing: 8) {
+                Crest(team: side.team, size: 24)
+                Text(side.team.name).textRole(.rowName)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
             HStack(spacing: 10) {
                 ScoreText(side.score)
                 if !side.win.isNone { Text(side.win.text).textRole(.rowFigure).foregroundStyle(Color.ink(.detail)).lineLimit(1).frame(minWidth: odds, alignment: .trailing) }

@@ -105,9 +105,9 @@ public struct WeekScore: View {
       Text(delta).textRole(.detailFigure).toned(state.deltaTone)
     }
     if let heading = state.heading {
-      Text("→\(heading)").textRole(.detailFigure)
+      Text("\(heading) proj").textRole(.detailFigure)
     }
-    Text(state.kind == .final ? "proj \(state.projected)" : "of \(state.projected)")
+    Text(state.kind == .final ? "proj \(state.projected)" : "\(state.heading == nil ? "of" : "from") \(state.projected)")
       .textRole(.detailFigure)
       .foregroundStyle(Color.ink(.detail))
   }

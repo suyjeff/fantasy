@@ -87,7 +87,7 @@ private struct SlotRow: View {
         } else {
             HStack(alignment: .top, spacing: 8) {
                 half(a, teams.0, right: false)
-                PosTag(slot).padding(.top, 2)
+                PosTag(slot).padding(.top, 8)
                 half(b, teams.1, right: true)
             }
         }
@@ -97,10 +97,17 @@ private struct SlotRow: View {
         if let side, let player = side.player {
             Opens(.player(player.id), said: spoken(side, player, team)) {
                 VStack(alignment: right ? .trailing : .leading, spacing: 2) {
-                    Text(player.short).textRole(.rowName).multilineTextAlignment(right ? .trailing : .leading)
-                    ScoreText(side.score)
+                    HStack(spacing: 8) {
+                        if !right { Face(player: player, size: 32) }
+                        VStack(alignment: right ? .trailing : .leading, spacing: 0) {
+                            Text(player.short).textRole(.rowName).lineLimit(size.isAccessibilitySize ? nil : 1).minimumScaleFactor(0.75)
+                            ScoreText(side.score)
+                        }
+                        if right { Face(player: player, size: 32) }
+                    }
+                    .padding(.bottom, 2)
                     if let detail = WeekWords.game(side) { Text(detail).detailed().multilineTextAlignment(right ? .trailing : .leading) }
-                    if let line = side.line { Text(line).detailed().multilineTextAlignment(right ? .trailing : .leading) }
+                    if let line = side.line { Text(Wrap.stacked(line)).detailed().multilineTextAlignment(right ? .trailing : .leading) }
                 }
                 .frame(maxWidth: .infinity, alignment: right ? .trailing : .leading)
             }

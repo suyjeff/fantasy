@@ -25,8 +25,8 @@ extension View {
     modifier(Toned(tone: tone, neutral: neutral))
   }
 
-  /// A box of its own on a section, for a figure that stands out from the rows around it.
-  public func tiled() -> some View { modifier(Tiled()) }
+  /// A box of its own on a section, for a figure that stands out from the rows around it. A chosen one has the accent round it.
+  public func tiled(chosen: Bool = false) -> some View { modifier(Tiled(chosen: chosen)) }
 
   /// A wash of a tone's colour behind a tag or a note, or an outline with Increase Contrast.
   func washed(_ tone: Tone, radius: CGFloat) -> some View {
@@ -35,6 +35,8 @@ extension View {
 }
 
 private struct Tiled: ViewModifier {
+  let chosen: Bool
+  @Environment(\.designAccent) private var accent
   @Environment(\.colorSchemeContrast) private var contrast
 
   func body(content: Content) -> some View {
@@ -44,6 +46,7 @@ private struct Tiled: ViewModifier {
       .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
       .background(shape.fill(Color.tile))
       .overlay(shape.strokeBorder(Color.primary.opacity(0.5), lineWidth: contrast == .increased ? 1 : 0))
+      .overlay(shape.strokeBorder(Color.ink(accent.ink), lineWidth: chosen ? 2 : 0))
   }
 }
 

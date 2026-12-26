@@ -5,11 +5,19 @@ public struct EmptyState: View {
   private let title: String
   private let icon: Icon
   private let detail: String?
+  private let actionTitle: String?
+  private let action: @MainActor () -> Void
 
   public init(_ title: String, icon: Icon, detail: String? = nil) {
+    self.init(title, icon: icon, detail: detail, actionTitle: nil) {}
+  }
+
+  public init(_ title: String, icon: Icon, detail: String? = nil, actionTitle: String?, action: @escaping @MainActor () -> Void) {
     self.title = title
     self.icon = icon
     self.detail = detail
+    self.actionTitle = actionTitle
+    self.action = action
   }
 
   public var body: some View {
@@ -17,6 +25,8 @@ public struct EmptyState: View {
       Label { Text(title).textRole(.trayTitle) } icon: { IconImage(icon, size: 48) }
     } description: {
       if let detail { Text(detail).textRole(.rowDetail).foregroundStyle(Color.ink(.detail)) }
+    } actions: {
+      if let actionTitle { Button(actionTitle, action: action).contentAction() }
     }
     .background(DotGrid())
   }

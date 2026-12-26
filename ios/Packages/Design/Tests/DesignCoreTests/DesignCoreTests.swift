@@ -36,6 +36,11 @@ import Testing
     #expect(Figures.points(.nan) == "–")
   }
 
+  @Test("Facts wrap whole") func wrap() {
+    #expect(Wrap.facts("4/7 rec, 71 yd, 1 TD · 1 car, 4 yd") == "4/7 rec, 71 yd, 1 TD · 1\u{A0}car,\u{A0}4\u{A0}yd")
+    #expect(Wrap.stacked("2/2 FG · 2/2 XP") == "2/2 FG\n2/2 XP")
+  }
+
   @Test func initials() {
     #expect(Initials.of("Rowan  de la Cruz") == "RD")
     #expect(Initials.of("éric", count: 1) == "É")

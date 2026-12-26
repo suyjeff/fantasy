@@ -52,7 +52,7 @@ public struct ShowMore<Destination: Hashable>: View {
       .frame(minHeight: 44)
       .contentShape(Rectangle())
     }
-    .buttonStyle(.plain)
+    .buttonStyle(.row)
   }
 }
 

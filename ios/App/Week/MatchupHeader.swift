@@ -54,7 +54,7 @@ struct MatchupHeader: View {
             }
             ScoreText(side.score, role: .heroScore)
             if let left = WeekWords.left(side, over: row.over) { Text(left).detailed() }
-            if let heading = WeekWords.heading(side) { Text("→\(heading)").textRole(.detailFigure) }
+            if let heading = WeekWords.heading(side) { Text("\(heading) proj").textRole(.detailFigure) }
         }
         .frame(maxWidth: .infinity, alignment: right ? .trailing : .leading)
     }

@@ -22,7 +22,7 @@ struct Opens<Label: View>: View {
         } label: {
             label.frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.row)
         .accessibilityLabel(said)
         .accessibilityIdentifier("open \(route.path)")
     }
@@ -106,7 +106,7 @@ struct PlayerLine<Figures: View>: View {
                     Beside(spacing: 6) {
                         PosTag(tag)
                         if let injury = player.injury { Tag(injury, tone: player.out ? .neg : .warn) }
-                        if let detail { Text(detail).textRole(.rowDetail).foregroundStyle(Color.ink(.detail)) }
+                        if let detail { Text(Wrap.facts(detail)).textRole(.rowDetail).foregroundStyle(Color.ink(.detail)) }
                     }
                 }
             }

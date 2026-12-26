@@ -101,7 +101,7 @@ private struct Weigh: View {
         Button { app.trail.open(route) } label: {
             IconImage(.swap, size: 20).foregroundStyle(Color.ink(.detail)).frame(width: 44, height: 44).contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.row)
         .accessibilityLabel(Spoken.sentence(["Start or sit", Spoken.position(slot)]))
         .accessibilityIdentifier("open \(route.path)")
     }

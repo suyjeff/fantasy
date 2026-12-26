@@ -7,7 +7,8 @@ import SwiftUI
 /// Your avatar, leading on every tab's root: which league this is, the way to another or to an earlier season, and Settings.
 struct LeagueMenu: ToolbarContent {
     var body: some ToolbarContent {
-        ToolbarItem(placement: .topBarLeading) { LeagueButton() }
+        // The picture is the button: glass round it would be a second circle.
+        ToolbarItem(placement: .topBarLeading) { LeagueButton() }.sharedBackgroundVisibility(.hidden)
     }
 }
 
@@ -30,7 +31,7 @@ private struct LeagueButton: View {
             }
         } label: {
             Group {
-                if let me = app.me { Crest(team: me, size: 30) } else { IconImage(.account, size: 28) }
+                if let me = app.me { Crest(team: me, size: 36) } else { IconImage(.account, size: 28) }
             }
             .frame(minWidth: 44, minHeight: 44)
         }

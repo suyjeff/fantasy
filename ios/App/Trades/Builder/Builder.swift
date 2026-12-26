@@ -60,7 +60,7 @@ struct Builder: View {
                                 .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                                 .contentShape(Rectangle())
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(.row)
                             .accessibilityIdentifier("with \(team.id)")
                         }
                     }
@@ -241,7 +241,7 @@ private struct DealRosterPage: View {
             .frame(minHeight: 44)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.row)
         .accessibilityLabel(Spoken.sentence([row.player.spoken, "\(row.perWeek.text) points a week", mine || row.toYou.isNone ? nil : "\(Spoken.figure(row.toYou.text)) for you"]))
         .accessibilityAddTraits(row.inDeal ? .isSelected : [])
         .accessibilityIdentifier("put \(row.player.id)")

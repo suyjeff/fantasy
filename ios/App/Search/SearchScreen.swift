@@ -84,7 +84,7 @@ private struct Rankings: View {
                     .padding(.horizontal, 16)
                     .onAppear { if row.rank == slice.rows.count, slice.rows.count < slice.total { filter.limit = slice.rows.count + Filter.page } }
                 }
-                if slice.rows.isEmpty { EmptyState("No players", icon: .nobody).padding(.top, 60) }
+                if slice.rows.isEmpty { EmptyState("No Players", icon: .nobody).padding(.top, 60) }
             }
         }
         .refreshable { await league.refresh() }
@@ -185,7 +185,7 @@ private struct Results: View {
         } label: {
             line(place.name, place.on).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.row)
         .accessibilityLabel(Spoken.sentence([place.name, place.on.map { "in \($0)" }]))
         .accessibilityIdentifier("open \(place.route.path)")
     }
