@@ -1,0 +1,54 @@
+import Engine
+import Foundation
+import Slices
+
+/// Someone's leagues this season, from their Sleeper username: enough to pick one until onboarding (task 5.3).
+public struct Finder: Sendable {
+  public struct Found: Decodable, Identifiable, Hashable, Sendable {
+    public var id: String
+    public var name: String
+    public var teams: Int
+
+    private enum CodingKeys: String, CodingKey { case id = "league_id", name, teams = "total_rosters" }
+  }
+  public enum Problem: LocalizedError, Equatable {
+    case nobody(String), none(String), unreachable
+
+    public var errorDescription: String? {
+      switch self {
+      case .nobody(let name): "Nobody on Sleeper goes by \(name)."
+      case .none(let season): "No Sleeper leagues in \(season)."
+      case .unreachable: "Sleeper didn't answer."
+      }
+    }
+  }
+  private struct User: Decodable { var user_id: String }
+  private struct State: Decodable { var season: String; var league_season: String? }
+
+  private let get: @Sendable (URL) async throws -> FetchReply
+  private static let api = URL(string: "https://api.sleeper.app/v1")!
+
+  public init(get: @escaping @Sendable (URL) async throws -> FetchReply) { self.get = get }
+
+  public func leagues(of username: String) async throws -> [Found] {
+    let name = username.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard let user: User = try await read("user/\(name)") else { throw Problem.nobody(name) }
+    guard let state: State = try await read("state/nfl") else { throw Problem.unreachable }
+    let season = state.league_season ?? state.season
+    let found: [Found] = try await read("user/\(user.user_id)/leagues/nfl/\(season)") ?? []
+    if found.isEmpty { throw Problem.none(season) }
+    return found
+  }
+
+  /// Sleeper answers null, or 404, for what isn't there.
+  private func read<T: Decodable>(_ path: String) async throws -> T? {
+    let reply: FetchReply
+    do { reply = try await get(Self.api.appending(path: path)) } catch {
+      try Task.checkCancellation()
+      throw Problem.unreachable
+    }
+    if reply.status == 404 { return nil }
+    guard reply.status == 200, let out = try? JSONDecoder().decode(T?.self, from: reply.body) as T?? else { throw Problem.unreachable }
+    return out
+  }
+}

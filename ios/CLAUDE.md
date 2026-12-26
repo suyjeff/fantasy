@@ -86,9 +86,17 @@ The fixtures are the golden leagues' 76 runs, and written twice they are the sam
 
 ## The speed test
 
-`-timings` opens it (`App/Timings`), and so does the Timings scheme, which is the one to run on a phone: it is built as a release is, where a Debug build's kernel is many times slower. It runs each job 20 times (`-runs N` for another number) on the week 1 and superflex leagues, against the budgets in task 2.4, and shares a file.
+`-timings` opens it (`App/Timings`), and so does the Timings scheme, which is the one to run on a phone: it is built as a release is, where a Debug build's kernel is many times slower. In the app it is Speed Test, in the avatar's menu and on the screen that asks for a league. It runs each job 20 times (`-runs N` for another number) on the week 1 and superflex leagues, against the budgets in task 2.4, and shares a file.
 
 - The test leagues (`TestLeagues` in `Packages/Data`) are in Debug and Timings builds only: `TEST_LEAGUES` is the condition, and the build phase "Copy the test leagues" copies their recordings by it. Nothing outside `#if TEST_LEAGUES` can import them.
+
+## Screens
+
+`Screens` in `Packages/Data` is what a screen decides that isn't drawing, and is tested here: `Route` (every place in the app), `Trail` (a tab and the trays over it), a tray's height, and Week's order and words. `App/` draws it.
+
+- To open something, wrap it in `Opens(route, said:)`. There is one sheet, `Tray`, and it shows the last route of the trail. A new tray is a case in `Route` and one in `Tray`.
+- A button that opens a route is `open <path>` to a test. A tray's leading button is `route <path>`, from the trail, and its title `shows <path>`, from what the engine answered: the test compares the two.
+- `Slices` and `Design` both have a `Figure`, a `Tone` and a `ScoreKind`. In `App/` the plain names are Design's (`App/Shared/Names.swift`).
 
 ## Rules
 

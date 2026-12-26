@@ -10,7 +10,7 @@ final class LaunchTests: XCTestCase {
         let app = XCUIApplication()
         // The app takes its appearance at launch: XCUIDevice's own switch left it light on GitHub's simulator.
         for appearance in ["light", "dark"] {
-            app.launchArguments = ["-appearance", appearance]
+            app.launchArguments = ["-appearance", appearance, "-fixture", "wk5"]
             app.launch()
             for tab in ["Week", "Team", "Trades", "League"] {
                 app.tabBars.buttons[tab].tap()
