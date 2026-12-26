@@ -493,6 +493,13 @@ export const getSchedule = (season: string, scope?: Scope) =>
   cachedGet<ScheduleGame[]>(`/schedule/nfl/regular/${season}`, 20 * MINUTE, { base: 'https://api.sleeper.app', scope })
 
 /** The schedule read again while games are on, for each game's status: memory only, kept for less than the poll's gap. */
+/** Where a week's live replies are, for a reader that fetches them itself (src/native). */
+export const liveUrls = (leagueId: string, season: string, week: number) => ({
+  schedule: `https://api.sleeper.app/schedule/nfl/regular/${season}`,
+  stats: `${BASE}/stats/nfl/regular/${season}/${week}`,
+  matchups: `${BASE}/league/${leagueId}/matchups/${week}`,
+})
+
 export const getLiveSchedule = (season: string) =>
   cachedGet<ScheduleGame[]>(`/schedule/nfl/regular/${season}`, 25_000, { base: 'https://api.sleeper.app', key: `live-schedule:${season}`, persist: false })
 

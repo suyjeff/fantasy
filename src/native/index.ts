@@ -6,11 +6,14 @@
 import { ACCEPT_VERSION } from '@/engine/behavior'
 import { PRICING_VERSION } from '@/engine/currency'
 import { setKernel } from '@/engine/kernelHost'
-import { pollFrom, takeReplies, type LiveReplies } from '@/engine/liveSlate'
+import { gamesNow, inSeason, pollFrom, takeReplies, type LiveReplies } from '@/engine/liveSlate'
+import { POLL_MS, READ_GAP, weekOn } from '@/engine/liveWeek'
 import { revealSeenKey } from '@/engine/recap'
 import { teamDisplayName } from '@/engine/analysis'
 import { setHost } from '@/data/host'
 import type { LoadOptions } from '@/data/loadLeague'
+import { scoreboardUrl } from '@/data/nfl'
+import { liveUrls } from '@/data/sleeper'
 import { removeStored, writeStored } from '@/shared/lib/storage'
 import { ideaKey, saveGrades, type GradeRecord } from '@/yours/grades'
 import { saveAdjustments } from '@/yours/reads'
@@ -21,7 +24,7 @@ import { freeAgents, lineup, roster, startSit, streamers, waiver, waivers } from
 import { compare, deal, dealRoster, editDeal, targets, tradeDeal, tradeIdeas } from './screens/trades'
 import { game, matchup, week, widget } from './screens/week'
 import { acceptReader, build, extras, landed, load, pricer, readNews, refresh, save, session, setGrades, setLive, setReads, type Session } from './session'
-import type { DealArg, Grade, GradeWhy, JobKind, LiveArg, LoadArg, LoadedSlice, PollSlice, RefreshSlice, TradeArg } from './types'
+import type { DealArg, Grade, GradeWhy, JobKind, LiveArg, LiveFrom, LoadArg, LoadedSlice, PollSlice, RefreshSlice, TradeArg } from './types'
 
 // ---------- Screens ----------
 
@@ -107,12 +110,21 @@ const open = async (arg: string, onProgress?: (msg: string) => void) => {
   return json(out)
 }
 
+const liveFrom = (s: Session, now: number): LiveFrom | null => {
+  const { league, state, provider } = s.data
+  if (!inSeason(s.data)) return null
+  const week = state.week
+  const { schedule, stats, matchups } = liveUrls(league.league_id, league.season, week)
+  const on = weekOn(gamesNow(s.data, s.live.live), s.live.casts, now)
+  return { league: league.league_id, week, board: scoreboardUrl(league.season, week), schedule: on ? schedule : null, stats: on ? stats : null, matchups: on && provider !== 'espn' ? matchups : null, every: POLL_MS, gap: READ_GAP }
+}
 const poll = (): PollSlice => {
   const s = session()
-  const { poll, wake, settled } = pollFrom(s.data, s.live, Date.now())
+  const now = Date.now()
+  const { poll, wake, settled } = pollFrom(s.data, s.live, now)
   // With no reply landing: kept, for good.
   if (settled && !s.live.settled) setLive({ ...s.live, settled })
-  return { poll, wake, settled }
+  return { poll, wake, settled, from: liveFrom(s, now) }
 }
 /**
  * A round of live replies, each as its server sent it, null for one that failed; answers when to ask again. Ones asked

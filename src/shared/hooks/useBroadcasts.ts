@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { BOARD_TTL, POLL_MS, stampCasts } from '@/engine/liveWeek'
-import { parseScoreboard, type Broadcast } from '@/data/nfl'
+import { parseScoreboard, scoreboardUrl, type Broadcast } from '@/data/nfl'
 
 const memory = new Map<string, { at: number; data: Record<string, Broadcast> }>()
 // Several views ask for the same week at once (the scorecards read its clock): one request between them.
@@ -76,7 +76,7 @@ export const useBroadcasts = (season: string, week: number | null, tick = 0, ttl
     let live = true
     let run = inflight.get(key)
     if (!run) {
-      run = fetch(`https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?seasontype=2&week=${week}&dates=${season}`)
+      run = fetch(scoreboardUrl(season, week))
         .then((r) => (r.ok ? r.json() : null))
         .then((json) => {
           if (!json) return null

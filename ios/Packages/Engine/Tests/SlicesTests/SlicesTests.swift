@@ -168,7 +168,7 @@ extension JSON {
   @Test("Loading, jobs and refreshes read as the engine writes them") func loading() throws {
     try same(LoadedSlice.self, #"{"leagueId":"1","league":"L","season":"2026","week":13,"teams":[{"id":"4","name":"T","owner":"O"}],"me":null,"warnings":["w"],"at":1796000000000,"saved":true}"#)
     try same(RefreshSlice.self, #"{"change":"figures"}"#)
-    try same(PollSlice.self, #"{"poll":true,"wake":1796000000000,"settled":false}"#)
+    try same(PollSlice.self, #"{"poll":true,"wake":1796000000000,"settled":false,"from":{"league":"1","week":13,"board":"https://a/b?c=1","schedule":null,"stats":"https://a/s","matchups":null,"every":60000,"gap":30000}}"#)
     try same(JobSlice.self, #"{"id":"season-1","state":"running","changed":false,"screens":["week","race"],"error":null}"#)
     #expect(try json(LoadArg(username: "u", leagueId: "1")) == JSON(#"{"provider":"sleeper","username":"u","leagueId":"1"}"#))
     #expect(try json(Job.revealOdds(.init(week: 3)).arg) == JSON(#"{"week":3}"#))

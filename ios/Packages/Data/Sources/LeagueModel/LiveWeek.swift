@@ -1,0 +1,107 @@
+import Engine
+import Foundation
+import Slices
+
+/// What the live week needs of the engine.
+public protocol LiveEngine: Sendable {
+  func live(_ replies: LiveArg) async throws -> PollSlice
+  func poll() async throws -> PollSlice
+}
+
+/// Reads the week's scores while its games are on. When to ask, and where, is the engine's to say (`PollSlice`,
+/// src/engine/liveWeek.ts): this keeps the time, fetches, and hands over the replies as they came. It runs for as long as
+/// the task that called `run` does, so stopping it is cancelling that: nothing goes out after.
+@MainActor
+public final class LiveWeek {
+  public typealias Get = @Sendable (URL) async throws -> FetchReply
+
+  /// The longest it sleeps before asking the engine again, whatever there is to wait for.
+  static let longest = Duration.seconds(3600)
+
+  private let engine: any LiveEngine
+  private let get: Get
+  private let clock: any Clock<Duration>
+  private let now: @Sendable () -> Date
+  /// When the last round that landed went out: it stands for the next one when the app is back within `gap` of it.
+  private var last: (league: LeagueID, week: Int, at: Date)?
+
+  public init(engine: any LiveEngine, get: @escaping Get, clock: any Clock<Duration> = ContinuousClock(), now: @escaping @Sendable () -> Date = { Date() }) {
+    self.engine = engine
+    self.get = get
+    self.clock = clock
+    self.now = now
+  }
+
+  /// The engine has let go of the scores it had.
+  func forget() { last = nil }
+
+  /// One round at once, then one a minute while a game is on; between games it sleeps until the next kickoff window, or
+  /// until the week settles. `landed` is called when screens are worth asking again.
+  public func run(landed: @MainActor (PollSlice) async -> Void) async {
+    // Due whatever `poll` says: on coming in, and at a time the engine asked to be woken at.
+    var due = true
+    while !Task.isCancelled {
+      var wait = Self.longest
+      do {
+        var next = try await engine.poll()
+        try Task.checkCancellation()
+        if let from = next.from, next.poll || due {
+          due = false
+          // Milliseconds since this round began, or the last one that stands for it.
+          var ago = since(from)
+          if ago >= from.gap {
+            let start = now()
+            if let reply = try await round(from) {
+              next = reply
+              await landed(next)
+            } else {
+              // Nothing came back: again in a minute, though no game is on.
+              due = true
+            }
+            ago = now().timeIntervalSince(start) * 1000
+          }
+          if next.poll || due { wait = .milliseconds(max(0, from.every - ago)) }
+        }
+        if !next.poll, let wake = next.wake {
+          // Just past it, so the engine agrees that it has come.
+          let left = Duration.milliseconds(max(0, wake.date.timeIntervalSince(now()) * 1000) + 500)
+          if left <= wait { (wait, due) = (left, true) }
+        }
+      } catch {
+        // Cancelled; or no league is open, or the engine refused a reply.
+        (wait, due) = (.seconds(60), true)
+      }
+      guard !Task.isCancelled, (try? await clock.sleep(for: wait)) != nil else { return }
+    }
+  }
+
+  /// Milliseconds since this league's last round.
+  private func since(_ from: LiveFrom) -> Double {
+    guard let last, last.league == from.league, last.week == from.week else { return .infinity }
+    return now().timeIntervalSince(last.at) * 1000
+  }
+
+  /// Nil when nothing came back.
+  private func round(_ from: LiveFrom) async throws -> PollSlice? {
+    let began = now()
+    async let board = Self.read(from.board, get)
+    async let schedule = Self.read(from.schedule, get)
+    async let stats = Self.read(from.stats, get)
+    async let matchups = Self.read(from.matchups, get)
+    let (a, b, c, d) = await (board, schedule, stats, matchups)
+    try Task.checkCancellation()
+    guard a != nil || b != nil || c != nil || d != nil else { return nil }
+    // As of when they are all in: a game over by then settles on points no older.
+    let next = try await engine.live(LiveArg(league: from.league, week: from.week, at: Timestamp(now()), board: a, schedule: b, stats: c, matchups: d))
+    last = (from.league, from.week, began)
+    return next
+  }
+
+  /// The body, when it is a JSON object or array: it goes into the engine's argument as it is, and anything else would spoil
+  /// the others with it.
+  @concurrent private nonisolated static func read(_ url: URL?, _ get: Get) async -> Data? {
+    guard let url, let reply = try? await get(url), reply.status == 200 else { return nil }
+    guard String(validating: reply.body, as: UTF8.self) != nil, (try? JSONSerialization.jsonObject(with: reply.body)) != nil else { return nil }
+    return reply.body
+  }
+}

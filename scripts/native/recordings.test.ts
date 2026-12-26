@@ -16,7 +16,7 @@ import { afterAll, beforeAll, expect, it, vi } from 'vitest'
 import type { ScheduleGame } from '@/engine/context'
 import { revealGate } from '@/engine/recap'
 import { openBundle } from '../../src/native/__tests__/bare'
-import { liveReplies } from '../../src/native/__tests__/live13'
+import { gameDay, liveReplies } from '../../src/native/__tests__/live13'
 import { LEAGUES } from '../golden/leagues'
 import { RECORDINGS, type Recording } from '../golden/recordings'
 import { build as buildSite } from '../snapshot/build.mts'
@@ -137,6 +137,14 @@ const holds = (name: string, value: unknown, most: number) => {
 it('has every reply the Swift tests load the golden leagues from', async () => {
   holds('leagues.json.deflate', await record(), 6_000_000)
 }, 120_000)
+
+it('has a Sunday of the week 13 league, made up', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  const day = await gameDay(await LEAGUES.wk13.load())
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+  holds('gameday.json.deflate', day, 700_000)
+}, 60_000)
 
 it('has the site’s snapshots of the week 13 league', async () => {
   holds('site.json.deflate', await site(), 1_500_000)

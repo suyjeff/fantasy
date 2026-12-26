@@ -248,6 +248,33 @@ describe('the week as it is played', () => {
     expect(ask('week')).toEqual(live)
   }, 30_000)
 
+  it('says where the replies are, and only the ones with something to say', async () => {
+    const data = await openLeague('wk13')
+    const from = () => (JSON.parse(engine.poll()) as PollSlice).from
+    const live = await liveReplies(data)
+    vi.setSystemTime(live.at)
+    expect(from()).toEqual({
+      league: live.league,
+      week: 13,
+      board: 'https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?seasontype=2&week=13&dates=2026',
+      schedule: 'https://api.sleeper.app/schedule/nfl/regular/2026',
+      stats: 'https://api.sleeper.app/v1/stats/nfl/regular/2026/13',
+      matchups: `https://api.sleeper.app/v1/league/${live.league}/matchups/13`,
+      every: 60_000,
+      gap: 30_000,
+    })
+    session().data.provider = 'espn'
+    expect(from()).toMatchObject({ matchups: null, stats: expect.any(String) })
+    session().data.provider = 'sleeper'
+    // The Tuesday before: nothing has been played.
+    setLive(newMemo())
+    for (const g of session().data.schedule!.games ?? []) if (g.week === 13) g.status = 'pre_game'
+    vi.setSystemTime(live.at - 5 * 24 * 3600_000)
+    expect(from()).toMatchObject({ schedule: null, stats: null, matchups: null, board: expect.any(String) })
+    await openLeague('preseason')
+    expect(from()).toBeNull()
+  }, 30_000)
+
   it('lets go of scores for another league, or another week', async () => {
     const replies = await liveReplies(await openLeague('wk13'))
     vi.setSystemTime(replies.at)
@@ -274,7 +301,7 @@ describe('the week as it is played', () => {
     vi.setSystemTime(first.wake! - 1)
     expect(poll()).toEqual(first)
     vi.setSystemTime(first.wake!)
-    expect(poll()).toEqual({ poll: false, wake: null, settled: true })
+    expect(poll()).toEqual({ ...first, wake: null, settled: true })
     expect(session().live.settled).toBe(true)
   }, 30_000)
 

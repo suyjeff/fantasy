@@ -28,6 +28,24 @@ public struct Recordings: Decodable, Sendable {
         board: sent(board), schedule: sent(schedule), stats: sent(stats), matchups: sent(matchups))
     }
   }
+  /// The week 13 league's Sunday, made up (src/native/__tests__/live13.ts, `gameDay`).
+  public struct Day: Decodable, Sendable {
+    public struct Frame: Decodable, Sendable {
+      /// When the servers began to say this.
+      public let at: Double
+      public let board: String
+      public let schedule: String
+      public let stats: String
+      public let matchups: String
+    }
+    public struct Correction: Decodable, Sendable {
+      public let player: PlayerID
+      /// The first frame without the points.
+      public let frame: Int
+    }
+    public let frames: [Frame]
+    public let corrections: [Correction]
+  }
   public let bodies: [String]
   public let leagues: [String: League]
   public let live: Live
@@ -37,6 +55,7 @@ public struct Recordings: Decodable, Sendable {
   public static let all: Recordings = read("leagues.json.deflate")
   /// The site's /data/ by path, as published an hour before wk13 was read.
   public static let site: [String: String] = read("site.json.deflate")
+  public static let day: Day = read("gameday.json.deflate")
   /// everyScreen.ts and the reveal's gate, as a script that leaves `walk`.
   public static let walk: String = {
     do { return try String(contentsOf: file("walk.js"), encoding: .utf8) } catch { fatalError("walk.js doesn't read: \(error)") }

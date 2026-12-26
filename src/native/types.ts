@@ -717,7 +717,13 @@ export type TeamName = { id: string; name: string; owner: string }
 export type RefreshSlice = { change: 'none' | 'figures' | 'model' }
 export type LiveArg = { /** The league and week they were asked for (LoadedSlice's). */ league: string; week: number; /** ESPN's scoreboard, Sleeper's schedule, its week of stats, and the league's matchups; null for one that failed. */ board: unknown; schedule: unknown; stats: unknown; matchups: unknown; at: number }
 /** Whether to keep asking for scores; else when to ask `poll` again: a kickoff window opening, or the week settling. */
-export type PollSlice = { poll: boolean; wake: number | null; settled: boolean }
+export type PollSlice = { poll: boolean; wake: number | null; settled: boolean; /** Where a round of replies is read from; null out of season. */ from: LiveFrom | null }
+/**
+ * The league and week to say they are for, and each reply's address. Until the week's first game day only the scoreboard has
+ * anything to say, so the others are null, and an ESPN league's matchups always are. `every` is how long between rounds, and
+ * `gap` the least there may be, in milliseconds.
+ */
+export type LiveFrom = { league: string; week: number; board: string; schedule: string | null; stats: string | null; matchups: string | null; every: number; gap: number }
 export type JobKind = 'season' | 'trades' | 'whatIf' | 'levers' | 'paths' | 'leverage' | 'revealOdds'
 /** Where a job stands. `changed`: there is more to show than at the last step, so ask its screens again. */
 export type JobSlice = { id: string; state: 'running' | 'done' | 'cancelled' | 'failed'; changed: boolean; screens: string[]; error: string | null }

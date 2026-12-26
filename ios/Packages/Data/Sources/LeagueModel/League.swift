@@ -48,6 +48,9 @@ public final class League {
   @ObservationIgnored private let clock: any Clock<Duration>
   @ObservationIgnored private let now: @Sendable () -> Date
 
+  /// The scores, as they come; nil where there is nobody to ask for them.
+  @ObservationIgnored private let live: LiveWeek?
+
   /// How often a league in front is read again, how soon after that has failed, and how long nothing has to have moved
   /// before it is saved.
   static let (every, again, quiet) = (Duration.seconds(600), Duration.seconds(60), Duration.seconds(4))
@@ -58,6 +61,7 @@ public final class League {
   @ObservationIgnored private var ready: Task<Void, any Error>?
   @ObservationIgnored private var launch: Task<Void, Never>?
   @ObservationIgnored private var beat: Task<Void, Never>?
+  @ObservationIgnored private var watch: Task<Void, Never>?
   @ObservationIgnored private var reading: Task<Void, Never>?
   @ObservationIgnored private var saving: Task<Void, Never>?
   /// When what the engine has was read, and whether that was since the league was opened.
@@ -67,11 +71,12 @@ public final class League {
   @ObservationIgnored private var tidied = false
 
   public init(
-    engine: any LeagueEngine, saved: SavedSlices, tidy: @escaping @Sendable () async -> Void = {},
+    engine: any LeagueEngine, saved: SavedSlices, get: LiveWeek.Get? = nil, tidy: @escaping @Sendable () async -> Void = {},
     clock: any Clock<Duration> = ContinuousClock(), now: @escaping @Sendable () -> Date = { Date() }
   ) {
     self.engine = engine
     self.saved = saved
+    live = get.map { LiveWeek(engine: engine, get: $0, clock: clock, now: now) }
     self.tidy = tidy
     self.clock = clock
     self.now = now
@@ -82,9 +87,10 @@ public final class League {
   /// Opens a league in place of the one that is. Does nothing for the one that already is, unless it failed.
   public func open(_ league: LoadArg) {
     if league == asked, !failed { return }
-    for work in [launch, beat, reading, saving] { work?.cancel() }
+    for work in [launch, beat, watch, reading, saving] { work?.cancel() }
     ready?.cancel()
-    (launch, beat, reading, saving) = (nil, nil, nil, nil)
+    (launch, beat, watch, reading, saving) = (nil, nil, nil, nil, nil)
+    live?.forget()
     turn += 1
     if league != asked { about = nil }
     asked = league
@@ -229,6 +235,8 @@ public final class League {
         try await engine.build()
         guard turn == self.turn else { return }
         await playSeason()
+        // It may be another week.
+        if watch != nil { watchScores() }
       }
       guard turn == self.turn else { return }
       (asOf, trouble) = ((now(), true), nil)
@@ -243,6 +251,7 @@ public final class League {
 
   private func start() {
     guard inFront, stage == .ready, launch == nil, beat == nil else { return }
+    watchScores()
     beat = Task { [weak self, clock] in
       while !Task.isCancelled {
         await self?.refresh()
@@ -250,9 +259,22 @@ public final class League {
       }
     }
   }
+  private func watchScores() {
+    guard let live else { return }
+    watch?.cancel()
+    let turn = turn
+    watch = Task { [weak self] in
+      await live.run { _ in
+        guard let self, turn == self.turn else { return }
+        self.asOf = (self.now(), true)
+        await self.show()
+      }
+    }
+  }
   private func pause() {
     beat?.cancel()
-    beat = nil
+    watch?.cancel()
+    (beat, watch) = (nil, nil)
     // iOS gives an app moments from here.
     if saving != nil { save() }
   }
@@ -285,7 +307,7 @@ extension League {
   public convenience init(in folder: URL, report: @escaping @Sendable (ScriptError) -> Void = { _ in }) {
     let client = Client(folder: folder.appending(path: "http"))
     let host = EngineHost(files: FileStore.areas(in: folder.appending(path: "engine")), fetch: client.fetch, report: report)
-    self.init(engine: JSEngine(host), saved: SavedSlices(folder.appending(path: "slices")), tidy: { await client.tidy() })
+    self.init(engine: JSEngine(host), saved: SavedSlices(folder.appending(path: "slices")), get: { try await client.get($0) }, tidy: { await client.tidy() })
   }
 }
 #endif

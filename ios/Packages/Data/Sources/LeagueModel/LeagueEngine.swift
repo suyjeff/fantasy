@@ -2,7 +2,7 @@ import Engine
 import Slices
 
 /// What a league needs of the engine; `JSEngine` is it, and a test has a stand-in.
-public protocol LeagueEngine: Sendable {
+public protocol LeagueEngine: LiveEngine {
   func load(_ league: LoadArg, progress: (@Sendable (String) -> Void)?) async throws -> LoadedSlice
   func build() async throws
   func refresh() async throws -> RefreshSlice.Change

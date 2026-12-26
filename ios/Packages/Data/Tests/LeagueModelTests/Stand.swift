@@ -66,12 +66,14 @@ actor StandIn: LeagueEngine {
   private(set) var calls: [String] = []
   var changes: [RefreshSlice.Change] = []
   var broken: Set<String> = []
+  /// What `poll` says, and each round after it, until there are no more: then the last again.
+  var polls = [PollSlice(poll: false, wake: nil, settled: false, from: nil)]
+  private(set) var rounds: [LiveArg] = []
   /// Loads wait here until `go`.
   private var held: [CheckedContinuation<Void, Never>]?
 
   init(_ name: String = "wk13") { self.name = name }
 
-  func set(_ change: (isolated StandIn) -> Void) { change(self) }
   func fix() { broken = [] }
   func fail(_ call: String) { broken.insert(call) }
   func next(_ change: RefreshSlice.Change) { changes.append(change) }
@@ -80,6 +82,7 @@ actor StandIn: LeagueEngine {
     held?.forEach { $0.resume() }
     held = nil
   }
+  func say(_ polls: PollSlice...) { self.polls = polls }
   func forget() { calls = [] }
 
   private func called(_ call: String) throws {
@@ -114,6 +117,13 @@ actor StandIn: LeagueEngine {
         out.finish()
       }
     }
+  }
+  func poll() -> PollSlice { polls[0] }
+  func live(_ replies: LiveArg) throws -> PollSlice {
+    rounds.append(replies)
+    try called("live")
+    if polls.count > 1 { polls.removeFirst() }
+    return polls[0]
   }
   func setRead(_ read: ReadArg) throws { try called("setRead") }
   func grade(_ grade: GradeArg) throws { try called("grade") }
