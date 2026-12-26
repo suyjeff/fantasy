@@ -1,9 +1,11 @@
 import Design
-import Engine
+import Screens
 import SwiftUI
 
 @main
 struct CeeEmCeeApp: App {
+    private let launch = Launch()
+
     init() {
         DesignFonts.register()
         NavigationTitles.apply()
@@ -15,13 +17,21 @@ struct CeeEmCeeApp: App {
                 if let page = Gallery.launchPage {
                     Gallery(page: page)
                 } else {
-                    Tabs()
+                    league
                 }
             }
             .accent(.blue)
             .launchContrast()
             .preferredColorScheme(launchAppearance)
         }
+    }
+
+    @ViewBuilder private var league: some View {
+        #if TEST_LEAGUES
+        if launch.timings { TimingsScreen() } else { Tabs() }
+        #else
+        Tabs()
+        #endif
     }
 
     /// `-appearance dark` or `-appearance light` opens the app that way. Without it, the phone decides.

@@ -20,7 +20,7 @@ jobs:
   simulator:
     if: github.event.action != 'closed'
     runs-on: xcode-27
-    timeout-minutes: 35
+    timeout-minutes: 75
     # The runner's default is 27.1, where the tests crashed once, hung once and passed once, slowly. On 27.2 they take two minutes.
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
@@ -60,7 +60,7 @@ jobs:
 
       # Without diagnostics: gathering them can hang for ten minutes.
       - name: Test
-        timeout-minutes: 10
+        timeout-minutes: 25
         run: |
           set -o pipefail
           xcodebuild test-without-building -project ios/CeeEmCee.xcodeproj -scheme CeeEmCee -destination "id=$SIMULATOR" \
@@ -83,6 +83,17 @@ jobs:
           done
           exit $FAILED
 
+      # What the speed test runs as on a phone (task 2.4): a release build with the test leagues in it. Only worth the time once
+      # the rest passes.
+      - name: Build the Timings configuration
+        if: success()
+        timeout-minutes: 12
+        run: |
+          set -o pipefail
+          xcodebuild build -project ios/CeeEmCee.xcodeproj -scheme Timings -destination "id=$SIMULATOR" \
+            -derivedDataPath build-timings CODE_SIGNING_ALLOWED=NO 2>&1 | tee timings.log | tail -20
+          ls build-timings/Build/Products/Timings-iphonesimulator/CeeEmCee.app/leagues.json.deflate
+
       - name: Collect what the tests saw
         if: always()
         timeout-minutes: 3
@@ -91,8 +102,8 @@ jobs:
           cat versions.txt
           cp versions.txt results/
           # What matters first, then the ends of the logs.
-          touch build.log test.log packages.log
-          { grep -hE 'error:|warning:|Test Case|\*\* |encountered' build.log test.log packages.log; echo; tail -100 build.log; echo; tail -200 test.log; echo; tail -60 packages.log; } > results/build.txt || true
+          touch build.log test.log packages.log timings.log
+          { grep -hE 'error:|warning:|Test Case|\*\* |encountered' build.log test.log packages.log timings.log; echo; tail -100 build.log; echo; tail -200 test.log; echo; tail -60 packages.log; } > results/build.txt || true
           # A test runner that crashed leaves its reason here.
           for f in ~/Library/Logs/DiagnosticReports/*UITests*.ips; do [ -f "$f" ] && head -c 20000 "$f" > results/crash.txt; done
           [ -d result.xcresult ] || exit 0

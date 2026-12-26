@@ -30,7 +30,7 @@ public actor JSEngine {
   public init(_ host: EngineHost) { self.init(host, before: nil) }
 
   /// `before` is a script to run ahead of everything, for a test to set the clock.
-  init(_ host: EngineHost, before: String?) {
+  package init(_ host: EngineHost, before: String?) {
     self.host = host
     self.before = before
   }
@@ -190,7 +190,7 @@ public actor JSEngine {
   }
 
   /// Runs a script beside the engine; for tests.
-  func evaluate(_ source: String) throws -> String { try opened().evaluate(source) }
+  package func evaluate(_ source: String) throws -> String { try opened().evaluate(source) }
 
   private static func json(_ value: some Encodable) throws -> String { String(decoding: try JSONEncoder().encode(value), as: UTF8.self) }
   private static func read<T: Decodable>(_ json: String, as type: T.Type = T.self) throws -> T {

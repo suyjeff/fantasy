@@ -61,9 +61,11 @@ public struct Recordings: Decodable, Sendable {
     do { return try String(contentsOf: file("walk.js"), encoding: .utf8) } catch { fatalError("walk.js doesn't read: \(error)") }
   }()
 
-  /// Read where they lie, as ios/Fixtures are.
+  /// The app's own copy, in a build that has one (the "Copy the test leagues" phase of CeeEmCee.xcodeproj). Otherwise read
+  /// where they lie, as ios/Fixtures are.
   private static func file(_ name: String) -> URL {
-    URL(filePath: #filePath).deletingLastPathComponent().appending(path: "Recordings/\(name)")
+    if let copy = Bundle.main.url(forResource: name, withExtension: nil) { return copy }
+    return URL(filePath: #filePath).deletingLastPathComponent().appending(path: "Recordings/\(name)")
   }
   static func read<T: Decodable>(_ name: String) -> T {
     do { return try JSONDecoder().decode(T.self, from: inflated(file(name))) } catch { fatalError("\(name) doesn't read: \(error)") }
@@ -127,6 +129,16 @@ public struct Recordings: Decodable, Sendable {
 
   public static func arg(_ name: String) -> LoadArg { LoadArg(username: all.leagues[name]!.username, leagueId: all.leagues[name]!.leagueId) }
 }
+
+#if canImport(JavaScriptCore)
+extension Recordings {
+  /// An engine on a league's day with its recording for a network, keeping nothing. Its clock stands still until `set`.
+  public static func engine(on name: String, at: Double? = nil) -> JSEngine {
+    JSEngine(EngineHost(kept: MemoryStore(), fetch: { reply(name, $0) }), before: clock(at ?? all.leagues[name]!.at))
+  }
+  public static func set(_ engine: JSEngine, to at: Double) async throws { _ = try await engine.evaluate("clock = \(at)") }
+}
+#endif
 
 /// A list any thread can add to.
 public final class Log<Item: Sendable>: @unchecked Sendable {

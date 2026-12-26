@@ -84,6 +84,12 @@ The fixtures are the golden leagues' 76 runs, and written twice they are the sam
 - Use a role (`.textRole(.rowName)`), an ink (`Color.ink(.detail)`), a tone (`.toned(.pos)`), a motion token (`.motion(.settle, value:)`) and a feedback token (`.sensoryFeedback(.tick, trigger:)`), never a size, colour or spring of your own.
 - A new primitive goes on a gallery page (`App/Gallery`). `-gallery 4` opens the fourth, and `UITests/GalleryTests.swift` audits and pictures them all.
 
+## The speed test
+
+`-timings` opens it (`App/Timings`), and so does the Timings scheme, which is the one to run on a phone: it is built as a release is, where a Debug build's kernel is many times slower. It runs each job 20 times (`-runs N` for another number) on the week 1 and superflex leagues, against the budgets in task 2.4, and shares a file.
+
+- The test leagues (`TestLeagues` in `Packages/Data`) are in Debug and Timings builds only: `TEST_LEAGUES` is the condition, and the build phase "Copy the test leagues" copies their recordings by it. Nothing outside `#if TEST_LEAGUES` can import them.
+
 ## Rules
 
 - The repo and its Actions logs are public. Only the anonymized league (`scripts/audits/fixture`) goes in fixtures, tests and pictures. No keys, no paid fonts.
