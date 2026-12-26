@@ -106,6 +106,8 @@ public actor Client {
     guard reply.status == 200, keeping != .never else { return reply }
     let given = Dictionary(reply.headers.map { ($0.key.lowercased(), $0.value) }) { first, _ in first }
     let mark = Mark(etag: given["etag"], modified: given["last-modified"], type: given["content-type"])
+    // One that is never asked for again has to be what its address names: a deploy can have replaced the file since.
+    if keeping == .forGood { guard await digest(reply.body) == Source.hash(request.url) else { return reply } }
     if keeping == .forGood || mark.etag != nil || mark.modified != nil { await write(name, mark, reply.body) }
     return reply
   }
@@ -148,7 +150,9 @@ public actor Client {
   }
   @concurrent private nonisolated func write(_ name: String, _ mark: Mark, _ body: Data) async {
     guard let head = try? JSONEncoder().encode(mark) else { return }
-    do { try folder?.write(name, head: head, body: body) } catch { folder?.remove(name) }
+    // Failed, the one before stays, with its own mark to check it by.
+    try? folder?.write(name, head: head, body: body)
   }
+  @concurrent private nonisolated func digest(_ body: Data) async -> String { sha1(body) }
   @concurrent private nonisolated func touch(_ name: String) async { folder?.touch(name) }
 }

@@ -18,7 +18,8 @@ public final class SavedSlices: Sendable {
   private let folder: Folder
   private let queue = DispatchQueue(label: "SavedSlices", qos: .utility)
 
-  public init(_ folder: URL) { self.folder = Folder(folder) }
+  public convenience init(_ folder: URL) { self.init(Folder(folder)) }
+  package init(_ folder: Folder) { self.folder = folder }
 
   /// Nil when there is none, or it was written by a version that said something else.
   public func read<Slice>(_ screen: Screen<NoArg, Slice>, of league: LoadArg) -> Shown<Slice>? {
@@ -33,8 +34,8 @@ public final class SavedSlices: Sendable {
   public func write<Slice>(_ slice: Slice, at: Date, for screen: Screen<NoArg, Slice>, of league: LoadArg) {
     queue.async { [folder] in
       guard let head = try? JSONEncoder().encode(Timestamp(at)), let body = try? JSONEncoder().encode(slice) else { return }
-      let name = Self.name(screen.name, league)
-      do { try folder.write(name, head: head, body: body) } catch { folder.remove(name) }
+      // Failed, the one before stays, with its own age.
+      try? folder.write(Self.name(screen.name, league), head: head, body: body)
     }
   }
   /// Returns once everything given so far is on disk.

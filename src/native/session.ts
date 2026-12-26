@@ -8,6 +8,7 @@ import { loadNews, type NewsItem } from '@/data/news'
 import { newBody, pageVersion, saveLeague } from '@/data/savedLeague'
 import { clockMoved, loadKey, readAt as readWhen, readSaved } from '@/data/savedLoad'
 import { getWeekStatLines, listUses, purgeStaleCache, type CacheScope, type Uses } from '@/data/sleeper'
+import { beginSnapshots } from '@/data/snapshots'
 import type { WeekStats } from '@/data/types'
 import type { Analysis } from '@/engine/analysis'
 import { availabilityReader, type Availability } from '@/engine/availability'
@@ -79,9 +80,11 @@ export type Session = {
 /**
  * The league `build` will build, or did: when each response it was made from was fetched, and the ones that have changed
  * since with the league not yet redrawn for them (new lines while its own stand, a refresh that failed). `uses` is every
- * response it was made from, and `kept` a build of it from the last visit, until `build` takes it.
+ * response it was made from, and `kept` a build of it from the last visit, until `build` takes it. `seen` is when each
+ * response was last read, changed or not, and `unread` what the last refresh said of those it couldn't read (RefreshSlice).
+ * `ahead` is what the cache held when `save` last made the next visit's league from it.
  */
-type Loaded = { opts: LoadOptions; data: LeagueData; readAt: Map<string, number>; missed: Set<string>; uses: Uses; kept: { built: Built; season: SeasonRead | null } | null }
+type Loaded = { opts: LoadOptions; data: LeagueData; readAt: Map<string, number>; seen: Map<string, number>; unread: number | null; missed: Set<string>; ahead?: string; uses: Uses; kept: { built: Built; season: SeasonRead | null } | null }
 let loaded: Loaded | null = null
 /** Counts loads: only the newest one's league is kept. */
 let loads = 0
@@ -122,17 +125,18 @@ const keptBuild = async (data: LeagueData, link: { inputs: string; key: string }
  */
 export const load = async (opts: LoadOptions, onProgress: (msg: string) => void = () => {}): Promise<{ data: LeagueData; at: number; saved: boolean }> => {
   const id = ++loads
+  beginSnapshots()
   const uses: Uses = new Map()
   const readAt = new Map<string, number>()
   const scope: CacheScope = { stale: true, usedStale: false, changed: false, readAt, staleAt: new Map(), uses }
   const saved = await readSaved(loadKey(opts), scope)
   const data = saved?.data ?? (await loadLeagueData(opts, onProgress, scope))
   const kept = saved && (await keptBuild(data, saved.about.build))
-  if (id === loads) loaded = { opts, data, readAt, missed: new Set(), uses, kept }
+  if (id === loads) loaded = { opts, data, readAt, seen: new Map(readAt), unread: null, missed: new Set(), uses, kept }
   return { data, at: readWhen(data.league.league_id, scope.staleAt!) ?? Date.now(), saved: !!kept }
 }
 /** For a league that did not come from `load` (a test's). */
-export const adopt = (opts: LoadOptions, data: LeagueData) => void (loads++, (loaded = { opts, data, readAt: new Map(), missed: new Set(), uses: new Map(), kept: null }))
+export const adopt = (opts: LoadOptions, data: LeagueData) => void (loads++, (loaded = { opts, data, readAt: new Map(), seen: new Map(), unread: null, missed: new Set(), uses: new Map(), kept: null }))
 
 const lessonsOf = (data: LeagueData, models: Models, grades: Grades) =>
   learn(grades, (id) => data.players[id]?.pos, (id) => managerTerms(models.behavior.teams[id]))
@@ -192,13 +196,21 @@ export const save = async () => {
   const from = loaded
   // Something newer than the screen waits for `build`.
   if (!v || !from || modelKey(from.data) !== modelKey(s.data)) return
+  const held = listUses(from.uses)
+  // A week is missing: not a league to open on.
+  if (!held) return
   let { data, uses } = from
   let { built } = s
   let season = s.worked.season
   if (from.missed.size) {
+    // Scores save every minute: the next league is made once for what the cache holds, not each time.
+    const ahead = JSON.stringify([held, [...from.missed]])
+    if (from.ahead === ahead) return
     uses = new Map()
     data = await loadLeagueData(s.opts, () => {}, { stale: true, usedStale: false, changed: false, uses })
-    if (current !== s) return
+    if (current !== s || from.ahead === ahead) return
+    from.ahead = ahead
+    if (!listUses(uses)) return
     built = withStrength(data, buildEngine(data, DEFAULT_MODEL))
     season = null
   }
@@ -218,26 +230,29 @@ export const save = async () => {
 
 /**
  * Reads what is due again. A change no model reads is on screen when this returns; one a model does read waits for
- * `build`, with the old league still on screen until then.
+ * `build`, with the old league still on screen until then. `unread` as RefreshSlice has it.
  */
-export const refresh = async (): Promise<'none' | 'figures' | 'model'> => {
+export const refresh = async (): Promise<{ change: 'none' | 'figures' | 'model'; unread: number | null }> => {
   const s = session()
   const from = loaded
   // Something newer than the screen waits for `build`: this league read again, or another one.
-  if (!from || modelKey(from.data) !== modelKey(s.data)) return from?.data.league.league_id === s.data.league.league_id ? 'model' : 'none'
+  if (!from || modelKey(from.data) !== modelKey(s.data)) return { change: from?.data.league.league_id === s.data.league.league_id ? 'model' : 'none', unread: from?.unread ?? null }
   const at = loads
+  beginSnapshots()
   const changedKeys = new Set(from.missed)
   // A game has kicked off since: the models read that, and no response says it.
   if (clockMoved(s.data)) changedKeys.add('clock')
   const readAt = new Map<string, number>()
   const uses: Uses = new Map(from.uses)
+  const failed = new Set<string>()
   // The cache has these now, so the next refresh won't find them changed.
   const missed = () => {
+    if (loaded === from) from.uses = uses
     if (loaded && modelKey(loaded.data) === modelKey(s.data)) for (const k of changedKeys) loaded.missed.add(k)
   }
   let r: Awaited<ReturnType<typeof refreshLeague>>
   try {
-    r = await refreshLeague(s.opts, s.data, { usedStale: false, changed: changedKeys.size > 0, changedKeys, readAt, uses }, from.readAt)
+    r = await refreshLeague(s.opts, s.data, { usedStale: false, changed: changedKeys.size > 0, changedKeys, readAt, uses, failed }, from.readAt)
   } catch (e) {
     missed()
     throw e
@@ -245,16 +260,18 @@ export const refresh = async (): Promise<'none' | 'figures' | 'model'> => {
   // Another league was asked for, or this one built again, while it was being read.
   if (current !== s || loaded !== from || loads !== at) {
     missed()
-    return 'none'
+    return { change: 'none', unread: null }
   }
+  for (const [k, t] of readAt) from.seen.set(k, t)
+  const unread = (from.unread = readWhen(s.data.league.league_id, from.seen, failed))
   from.missed = new Set(r.behind ? [...changedKeys].filter(isLines) : [])
   from.uses = uses
-  if (!r.data) return 'none'
+  if (!r.data) return { change: 'none', unread }
   const rebuilt = modelKey(r.data) !== modelKey(s.data)
-  loaded = { opts: s.opts, data: r.data, readAt: rebuilt ? readAt : from.readAt, missed: from.missed, uses, kept: null }
-  if (rebuilt) return 'model'
+  loaded = { opts: s.opts, data: r.data, readAt: rebuilt ? readAt : from.readAt, seen: from.seen, unread, missed: from.missed, uses, kept: null }
+  if (rebuilt) return { change: 'model', unread }
   open(s.opts, r.data, s.built)
-  return 'figures'
+  return { change: 'figures', unread }
 }
 
 /** The league and week of `s` as they are now: a refresh may have put them on screen again since. Null once they are gone. */

@@ -199,7 +199,7 @@ const engine = {
   load: open,
   build,
   /** Reads what is due again: "none", "figures" (ask your screens again) or "model" (build again). */
-  refresh: async () => json({ change: await refresh() } satisfies RefreshSlice),
+  refresh: async () => json((await refresh()) satisfies RefreshSlice),
   /** Keeps the league and its build for the next launch; for a quiet moment. */
   save,
   extras,

@@ -68,10 +68,16 @@ import Testing
 
       // The site's snapshots are named by their hash: read once. Its manifest is checked.
       wire.set { $0.asked = [] }
-      let snapshot = URL(string: "https://ff.sujeff.com/data/players.json?h=ab")!
+      let snapshot = URL(string: "https://ff.sujeff.com/data/players.json?h=ad782ecdac770fc6eb9a62e44f90873fb97fb26b")!
       let manifest = URL(string: "https://ff.sujeff.com/data/manifest.json")!
       for url in [snapshot, snapshot, manifest, manifest] { #expect(try await get(url) == "two") }
       #expect(wire.asked.map(\.url) == [snapshot, manifest, manifest])
+
+      // Not what its address names: passed on for the engine to turn down, and never kept.
+      wire.set { $0.asked = [] }
+      let wrong = URL(string: "https://ff.sujeff.com/data/players.json?h=ab")!
+      for _ in 0..<2 { #expect(try await get(wrong) == "two") }
+      #expect(wire.asked.map(\.url) == [wrong, wrong])
 
       // ESPN gives no version to check by.
       let board = URL(string: "https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard")!
@@ -146,6 +152,35 @@ import Testing
       store.finish()
       #expect(FileStore(folder).get("a") == nil)
     }
+  }
+
+  @Test("On a full disk a write that fails leaves what was there") func full() async throws {
+    try await Wire.folder { url in
+      let store = FileStore(url)
+      let full = Mutex(true)
+      store.set("index", "one")
+      store.finish()
+      var folder = Folder(url)
+      folder.put = { data, file in
+        if full.withLock({ $0 }) { throw CocoaError(.fileWriteOutOfSpace) }
+        try data.write(to: file)
+      }
+      let later = FileStore(folder)
+      later.set("index", "two")
+      later.set("new", "never")
+      later.finish()
+      #expect(later.get("index") == "one" && later.get("new") == nil && FileStore(url).keys() == ["index"])
+      full.withLock { $0 = false }
+      later.set("index", "three")
+      later.finish()
+      #expect(FileStore(url).get("index") == "three")
+    }
+  }
+
+  @Test("A digest is SHA-1's, whatever the length") func digest() {
+    // From coreutils' sha1sum: none, a block's edges, and more than one.
+    let known = [0: "da39a3ee5e6b4b0d3255bfef95601890afd80709", 55: "c1c8bbdc22796e28c0e15163d20899b65621d65a", 56: "c2db330f6083854c99d4b5bfb6e8f29f201be699", 64: "0098ba824b5c16427bd7a1122a5a442a25ec644d", 1000: "291e9a6c66994949b57ba5e650361e98fc36b1ba"]
+    for (count, hex) in known { #expect(sha1(Data(repeating: 0x61, count: count)) == hex) }
   }
 
   @Test("A file cut short, or another's, is no entry") func damage() async throws {

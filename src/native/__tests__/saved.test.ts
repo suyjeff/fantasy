@@ -181,9 +181,9 @@ describe('a league saved', () => {
       await open(app, at.arg)
       app.build()
       vi.setSystemTime(from().at + later)
-      expect(JSON.parse(await app.refresh())).toEqual({ change: 'model' })
+      expect(JSON.parse(await app.refresh())).toEqual({ change: 'model', unread: null })
       app.build()
-      expect(JSON.parse(await app.refresh())).toEqual({ change: 'none' })
+      expect(JSON.parse(await app.refresh())).toEqual({ change: 'none', unread: null })
     }, 30_000)
 
     it('for another version of the engine', async () => {
@@ -218,14 +218,26 @@ describe('a league saved', () => {
       app.build()
       built.count = 0
       // The board on screen is recent enough to stand.
-      expect(JSON.parse(await app.refresh())).toEqual({ change: 'none' })
+      expect(JSON.parse(await app.refresh())).toEqual({ change: 'none', unread: null })
       await app.save()
       await settle()
+      expect(built.count).toBe(1)
+      // Scores save it again every minute: nothing is put together for the same responses, and no refresh between changes that.
+      await app.save()
+      await app.refresh()
+      await app.save()
       expect(built.count).toBe(1)
       const next = await launch(on)
       expect((await open(next, at.arg)).saved).toBe(true)
       next.build()
       expect(built.count).toBe(1)
+
+      // The board moves once more.
+      vi.setSystemTime(from().at + 1.5 * HOUR)
+      network(from(), (url) => (url === lines ? JSON.stringify(board.slice(0, -80)) : undefined))
+      await app.refresh()
+      await app.save()
+      expect(built.count).toBe(2)
     }, 30_000)
   })
 })

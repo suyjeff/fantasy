@@ -26,7 +26,7 @@ import Testing
     let engine = JSEngine(host, before: Recordings.clock(at + later * 1000))
     let league = try await engine.load(Recordings.arg("wk13"))
     try await engine.build()
-    #expect(try await engine.refresh() == .none)
+    #expect(try await engine.refresh() == RefreshSlice(change: .none, unread: nil))
     // What waits for a quiet moment to be written.
     try await Task.sleep(for: .milliseconds(800))
     for store in files.values { (store as! FileStore).finish() }

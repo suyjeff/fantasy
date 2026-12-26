@@ -8,6 +8,8 @@ package struct Folder: Sendable {
     package var body: Data
   }
   package let url: URL
+  /// Whole or not at all. A test's can fail, as a full disk does.
+  package var put: @Sendable (Data, URL) throws -> Void = { try $0.write(to: $1, options: .atomic) }
 
   package init(_ url: URL) {
     self.url = url
@@ -31,7 +33,7 @@ package struct Folder: Sendable {
     out.append(Data(name.utf8))
     out.append(0x0A)
     out.append(body)
-    try out.write(to: file(name), options: .atomic)
+    try put(out, file(name))
   }
   package func remove(_ name: String) { try? FileManager.default.removeItem(at: file(name)) }
 

@@ -6,7 +6,7 @@
 //
 // /data/manifest.json lists each snapshot by its Sleeper path with when it was fetched from Sleeper, whether it is
 // final (a payload that no longer changes: a finished week, a past season), its cut version and a hash. It is read
-// once per load. A snapshot is used only when it is fresh for the address:
+// once per load (the iPhone, open for days, says when each begins). A snapshot is used only when it is fresh for the address:
 //
 //   final (a finished week's stats or projections, a past season)   within FINAL_TRUST (the producer re-checks
 //                                                                    finals well inside it, so a bad capture heals)
@@ -62,28 +62,43 @@ export const bypassSnapshotsOnce = () => {
   }
 }
 
-const loadManifest = (): Promise<SnapManifest | null> =>
-  (manifest ??= (async () => {
-    if (host.site === null) return null
-    try {
-      // Read once: the load after a clear bypasses, and the one after that does not.
-      if (host.session.get(BYPASS_KEY)) {
-        host.session.remove(BYPASS_KEY)
-        bypass = true
-      }
-    } catch {
-      // Storage blocked: no flag to read.
+/** A load or refresh begins where no page does (src/native/session): the manifest is read again for it. */
+export const beginSnapshots = () => {
+  manifest = null
+  // A clear's mark, still in the session, holds for this one.
+  bypass = false
+}
+
+const readManifest = async (): Promise<SnapManifest | null> => {
+  if (host.site === null) return null
+  try {
+    // Read once: the load after a clear bypasses, and the one after that does not.
+    if (host.session.get(BYPASS_KEY)) {
+      host.session.remove(BYPASS_KEY)
+      bypass = true
     }
-    try {
-      // Revalidated each load (a 304 is a few hundred bytes); the files it names carry their hash in the address.
-      const res = await fetch(`${host.site}${MANIFEST}`, { cache: 'no-cache' })
-      if (!res.ok) return null
-      const m = (await res.json()) as SnapManifest
-      return m && m.v === 1 && m.files && typeof m.files === 'object' ? m : null
-    } catch {
-      return null
-    }
-  })())
+  } catch {
+    // Storage blocked: no flag to read.
+  }
+  try {
+    // Revalidated each load (a 304 is a few hundred bytes); the files it names carry their hash in the address.
+    const res = await fetch(`${host.site}${MANIFEST}`, { cache: 'no-cache' })
+    if (!res.ok) return null
+    const m = (await res.json()) as SnapManifest
+    return m && m.v === 1 && m.files && typeof m.files === 'object' ? m : null
+  } catch {
+    return null
+  }
+}
+const loadManifest = (): Promise<SnapManifest | null> => {
+  if (manifest) return manifest
+  const p = readManifest().then((m) => {
+    // One that could not be read is asked for again by whoever needs it next.
+    if (!m && manifest === p) manifest = null
+    return m
+  })
+  return (manifest = p)
+}
 
 /**
  * The snapshot of a Sleeper URL, if there is one fresh enough for the app's `ttlMs`: its payload (already cut), its

@@ -18,7 +18,8 @@ public final class FileStore: KeyStore {
   private let state = Mutex(State())
   private let queue = DispatchQueue(label: "FileStore", qos: .utility)
 
-  public init(_ folder: URL) { self.folder = Folder(folder) }
+  public convenience init(_ folder: URL) { self.init(Folder(folder)) }
+  package init(_ folder: Folder) { self.folder = folder }
 
   /// A store for each of the engine's caches, in folders of their own.
   public static func areas(in folder: URL) -> [FileArea: any KeyStore] {
@@ -48,8 +49,9 @@ public final class FileStore: KeyStore {
     queue.async { [self] in
       // One written over before its turn is never written.
       guard state.withLock({ $0.waiting[key]?.id == id }) else { return }
-      // A disk that is full loses the entry, and whoever asks for it reads it again.
-      if let text { do { try folder.write(key, body: Data(text.utf8)) } catch { folder.remove(key) } } else { folder.remove(key) }
+      // A full disk leaves what was there: an index from before still names what the other files hold, and any other name
+      // stands for its contents.
+      if let text { try? folder.write(key, body: Data(text.utf8)) } else { folder.remove(key) }
       state.withLock { if $0.waiting[key]?.id == id { $0.waiting[key] = nil } }
     }
   }

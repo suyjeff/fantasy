@@ -52,9 +52,10 @@ public actor JSEngine {
   /// Builds the model on the league last loaded and puts it on screen. The slow part.
   public func build() throws { try opened().call("build") }
 
-  /// Reads what is due again: nothing moved, some figures did (ask your screens again), or the model has to be built again.
-  public func refresh() async throws -> RefreshSlice.Change {
-    try Self.read(await later("refresh"), as: RefreshSlice.self).change
+  /// Reads what is due again: nothing moved, some figures did (ask your screens again), or the model has to be built again; and
+  /// what couldn't be read.
+  public func refresh() async throws -> RefreshSlice {
+    try Self.read(await later("refresh"))
   }
 
   /// Keeps the league and its build in the host's files, for the next `load` to open on. For a quiet moment.

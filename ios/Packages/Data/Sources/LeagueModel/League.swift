@@ -31,8 +31,11 @@ public final class League {
   /// Goes up whenever a screen could have something new to say.
   public private(set) var round = 0
   public private(set) var refreshing = false
-  /// Why the last refresh failed; what is on screen stands, as old as it says. Nil once one works.
+  /// Why the last refresh failed, or that it couldn't read everything; what is on screen stands, as old as it says. Nil once one works.
   public private(set) var trouble: String?
+
+  /// When the scores were last read since the league was opened. They come apart from the rest of it, whose age `week` has.
+  public private(set) var scored: Date?
 
   /// The app is on screen. Out of sight, nothing is read.
   public var inFront = false {
@@ -95,16 +98,16 @@ public final class League {
     if league != asked { about = nil }
     asked = league
     week = saved.read(.week, of: league)
-    (trouble, refreshing, stage) = (nil, false, .opening(""))
+    (trouble, scored, refreshing, stage) = (nil, nil, false, .opening(""))
     let turn = turn
     let ready = Task { try await read(league, turn) }
     self.ready = ready
     launch = Task {
       guard (try? await ready.value) != nil, turn == self.turn else { return }
       // A first visit has nothing on screen. Any other keeps what it has until this week's stakes are in too.
-      if week == nil { await show() }
+      if week == nil { await show(turn) }
       await playSeason()
-      await show()
+      await show(turn)
       guard turn == self.turn else { return }
       launch = nil
       start()
@@ -149,6 +152,8 @@ public final class League {
   }
   /// The same, kept for `last`.
   public func ask<Slice>(_ screen: Screen<NoArg, Slice>) async throws -> Slice {
+    _ = try await built()
+    let asOf = asOf
     let slice = try await ask(screen, NoArg())
     if let asked { saved.write(slice, at: asOf.at, for: screen, of: asked) }
     return slice
@@ -171,9 +176,9 @@ public final class League {
   public func grade(_ grade: GradeArg) async throws { try await say { try await $0.grade(grade) } }
   public func sawReveal(week: Int) async throws { try await say { try await $0.sawReveal(week: week) } }
   private func say(_ words: (any LeagueEngine) async throws -> Void) async throws {
-    _ = try await built()
+    let turn = try await built()
     try await words(engine)
-    await show()
+    await show(turn)
   }
 
   private func built() async throws -> Int {
@@ -184,10 +189,11 @@ public final class League {
     return turn
   }
 
-  /// Puts the week as the engine has it on screen, and tells the other screens to ask again.
-  private func show() async {
-    guard let asked else { return }
-    let (turn, asOf) = (turn, asOf)
+  /// Puts the week as the engine has it on screen, and tells the other screens to ask again. `turn` is the caller's:
+  /// while another league is being read, the engine still has the one before open.
+  private func show(_ turn: Int) async {
+    guard turn == self.turn, let asked else { return }
+    let asOf = asOf
     weeks.asked += 1
     let mine = weeks.asked
     do {
@@ -230,7 +236,8 @@ public final class League {
 
   private func readAgain(_ turn: Int) async {
     do {
-      if try await engine.refresh() == .model {
+      let read = try await engine.refresh()
+      if read.change == .model {
         guard turn == self.turn else { return }
         try await engine.build()
         guard turn == self.turn else { return }
@@ -239,11 +246,16 @@ public final class League {
         if watch != nil { watchScores() }
       }
       guard turn == self.turn else { return }
-      (asOf, trouble) = ((now(), true), nil)
-      await show()
+      if let old = read.unread {
+        // As old as what is missing, though the rest is newer.
+        (asOf.at, trouble) = (old.date, "Some of the league couldn't be read.")
+      } else {
+        (asOf, trouble) = ((now(), true), nil)
+      }
+      await show(turn)
       guard turn == self.turn else { return }
       try await engine.extras()
-      if turn == self.turn { await show() }
+      await show(turn)
     } catch {
       if turn == self.turn { trouble = error.localizedDescription }
     }
@@ -266,8 +278,8 @@ public final class League {
     watch = Task { [weak self] in
       await live.run { _ in
         guard let self, turn == self.turn else { return }
-        self.asOf = (self.now(), true)
-        await self.show()
+        self.scored = self.now()
+        await self.show(turn)
       }
     }
   }

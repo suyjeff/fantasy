@@ -10,7 +10,7 @@ import { testKernel } from '@/__tests__/testKernel'
 import engine from '..'
 import { newMemo } from '@/engine/liveSlate'
 import { session, setLive } from '../session'
-import type { JobSlice, PlayerSlice, PollSlice, PowerSlice, RaceSlice, RevealSlice, RosterSlice, SettingsSlice, StandingsSlice, TeamSlice, TradeIdeasSlice, WeekSlice, WhatIfSlice } from '../types'
+import type { JobSlice, PlayerSlice, PollSlice, PowerSlice, RaceSlice, RefreshSlice, RevealSlice, RosterSlice, SettingsSlice, StandingsSlice, TeamSlice, TradeIdeasSlice, WeekSlice, WhatIfSlice } from '../types'
 import type { TradeIdea } from '@/engine/trades'
 import { memoryHost } from './everyScreen'
 import { ask, everyScreenNow, openLeague, run } from './openLeague'
@@ -308,7 +308,7 @@ describe('the week as it is played', () => {
   it('has nothing to do when nothing has changed', async () => {
     await openLeague('wk13')
     const was = engine.ask('week')
-    expect(JSON.parse(await engine.refresh())).toEqual({ change: 'none' })
+    expect(JSON.parse(await engine.refresh())).toEqual({ change: 'none', unread: null })
     expect(engine.ask('week')).toBe(was)
   }, 30_000)
 })
@@ -422,6 +422,49 @@ describe('loads and refreshes that overlap', () => {
     await expect(slow).rejects.toThrow()
     edits.pop()
     expect(await refresh()).toBe('model')
+  }, 30_000)
+
+  it('says how old what it could not read again is', async () => {
+    const whole = async () => JSON.parse(await engine.refresh()) as RefreshSlice
+    await load()
+    engine.build()
+    later(1)
+    expect(await whole()).toEqual({ change: 'none', unread: null })
+    later(2)
+    edits.push([/matchups\/13$/, () => null])
+    // Read last an hour ago, not when the league was opened.
+    expect(await whole()).toEqual({ change: 'none', unread: at + 3600_000 })
+    // With a change beside it.
+    edits.push([/trending\/add/, () => '[]'])
+    later(3)
+    expect(await whole()).toEqual({ change: 'figures', unread: at + 3600_000 })
+    // A change the model reads waits for its build, and what was not read stays so meanwhile.
+    edits.shift()
+    edits.push([/\/drafts$/, () => null], [new RegExp(`/league/${from.leagueId}/users$`), swap('"display_name":"', '"display_name":"X')])
+    later(7)
+    for (let i = 0; i < 2; i++) expect(await whole()).toEqual({ change: 'model', unread: at })
+    engine.build()
+    edits = []
+    expect(await whole()).toEqual({ change: 'none', unread: null })
+  }, 30_000)
+
+  it("asks for the site's list of snapshots again with each load and refresh", async () => {
+    const site = 'https://site.test'
+    let lists = 0
+    const others = fetch
+    vi.stubGlobal('fetch', async (u: string) => {
+      if (!String(u).startsWith(site)) return others(u)
+      lists++
+      return { ok: true, status: 200, statusText: '', json: async () => ({ v: 1, builtAt: at, files: {} }) }
+    })
+    engine.setHost({ ...memoryHost(), site })
+    await load()
+    engine.build()
+    expect(lists).toBe(1)
+    // The projections are due.
+    later(4)
+    await refresh()
+    expect(lists).toBe(2)
   }, 30_000)
 
   it('keeps the stat lines read while a refresh put the same week on screen again', async () => {

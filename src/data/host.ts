@@ -25,8 +25,8 @@ export type Host = {
   session: KeyStore
   /**
    * Where a host with no IndexedDB keeps what its caches hold, as text by key: responses (./fileCache), leagues put together
-   * (./savedLeague) and model builds (src/engine/engineCache). It may lose an entry, but never gives back part of one, and it
-   * writes them in the order it was given them.
+   * (./savedLeague) and model builds (src/engine/engineCache). It may lose an entry, or fail to write one and
+   * keep the one before, but never gives back part of one, and it writes them in the order it was given them.
    */
   files?: Record<FileArea, KeyStore>
   /** The version of this code, which what it saves is kept under (./savedLeague); without it, the page's. */

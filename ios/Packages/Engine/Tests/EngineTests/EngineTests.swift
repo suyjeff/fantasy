@@ -56,7 +56,7 @@ import Testing
     #expect(try await !engine.ask(.week).reveal.seen)
 
     try await engine.readNews([player])
-    #expect(try await engine.refresh() != .model)
+    #expect(try await engine.refresh().change != .model)
     _ = try await engine.poll()
   }
 

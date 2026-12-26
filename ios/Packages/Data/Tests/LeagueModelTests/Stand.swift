@@ -64,23 +64,23 @@ actor StandIn: LeagueEngine {
   struct Broken: LocalizedError { var errorDescription: String? { "No network." } }
   let name: String
   private(set) var calls: [String] = []
-  var changes: [RefreshSlice.Change] = []
+  var changes: [RefreshSlice] = []
   var broken: Set<String> = []
   /// What `poll` says, and each round after it, until there are no more: then the last again.
   var polls = [PollSlice(poll: false, wake: nil, settled: false, from: nil)]
   private(set) var rounds: [LiveArg] = []
-  /// Loads wait here until `go`.
-  private var held: [CheckedContinuation<Void, Never>]?
+  /// Calls that wait until `go`, by name.
+  private var held: [String: [CheckedContinuation<Void, Never>]] = [:]
 
   init(_ name: String = "wk13") { self.name = name }
 
   func fix() { broken = [] }
   func fail(_ call: String) { broken.insert(call) }
-  func next(_ change: RefreshSlice.Change) { changes.append(change) }
-  func hold() { held = [] }
+  func next(_ change: RefreshSlice.Change, unread: Date? = nil) { changes.append(RefreshSlice(change: change, unread: unread.map { Timestamp($0) })) }
+  func hold(_ call: String = "load") { held[call] = [] }
   func go() {
-    held?.forEach { $0.resume() }
-    held = nil
+    for wait in held.values.joined() { wait.resume() }
+    held = [:]
   }
   func say(_ polls: PollSlice...) { self.polls = polls }
   func forget() { calls = [] }
@@ -90,18 +90,23 @@ actor StandIn: LeagueEngine {
     if broken.contains(call) { throw Broken() }
   }
 
+  private func waited(_ call: String) async throws {
+    try called(call)
+    if held[call] != nil { await withCheckedContinuation { held[call]!.append($0) } }
+  }
+
   func load(_ league: LoadArg, progress: (@Sendable (String) -> Void)?) async throws -> LoadedSlice {
     try called("load")
     progress?("Reading rosters")
-    if held != nil { await withCheckedContinuation { held?.append($0) } }
+    if held["load"] != nil { await withCheckedContinuation { held["load"]!.append($0) } }
     let id = league.leagueId?.rawValue ?? ""
     let json = #"{"leagueId":"\#(id)","league":"L","season":"2026","week":13,"teams":[],"me":null,"warnings":[],"at":1795990000000,"saved":true}"#
     return try JSONDecoder().decode(LoadedSlice.self, from: Data(json.utf8))
   }
   func build() throws { try called("build") }
-  func refresh() throws -> RefreshSlice.Change {
+  func refresh() throws -> RefreshSlice {
     try called("refresh")
-    return changes.isEmpty ? .none : changes.removeFirst()
+    return changes.isEmpty ? RefreshSlice(change: .none, unread: nil) : changes.removeFirst()
   }
   func extras() throws { try called("extras") }
   func readNews(_ players: [PlayerID]) throws { try called("readNews") }
@@ -113,7 +118,7 @@ actor StandIn: LeagueEngine {
   nonisolated func run(_ job: Job, slice: Duration) -> AsyncThrowingStream<JobSlice, any Error> {
     AsyncThrowingStream { out in
       Task {
-        do { try await called(job.kind.rawValue) } catch { return out.finish(throwing: error) }
+        do { try await waited(job.kind.rawValue) } catch { return out.finish(throwing: error) }
         out.finish()
       }
     }
@@ -125,7 +130,7 @@ actor StandIn: LeagueEngine {
     if polls.count > 1 { polls.removeFirst() }
     return polls[0]
   }
-  func setRead(_ read: ReadArg) throws { try called("setRead") }
+  func setRead(_ read: ReadArg) async throws { try await waited("setRead") }
   func grade(_ grade: GradeArg) throws { try called("grade") }
   func sawReveal(week: Int) throws { try called("sawReveal") }
 }

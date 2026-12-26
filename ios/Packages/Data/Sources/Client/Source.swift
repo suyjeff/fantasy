@@ -28,9 +28,15 @@ enum Source: Hashable, Sendable {
   func keeping(_ url: URL) -> Keeping {
     switch self {
     case .worker: .never
-    case .site where url.query()?.hasPrefix("h=") == true: .forGood
+    case .site where Self.hash(url) != nil: .forGood
     case .sleeper, .site, .espn, .rankings, .other: .checked
     }
+  }
+
+  /// The SHA-1 a snapshot's address gives for its contents (src/data/snapshots.ts).
+  static func hash(_ url: URL) -> String? {
+    guard let query = url.query(), query.hasPrefix("h=") else { return nil }
+    return String(query.dropFirst(2))
   }
 
   /// Sent with every request to it. Nothing here says who is asking.

@@ -5,7 +5,7 @@ import Slices
 public protocol LeagueEngine: LiveEngine {
   func load(_ league: LoadArg, progress: (@Sendable (String) -> Void)?) async throws -> LoadedSlice
   func build() async throws
-  func refresh() async throws -> RefreshSlice.Change
+  func refresh() async throws -> RefreshSlice
   func extras() async throws
   func readNews(_ players: [PlayerID]) async throws
   func save() async throws

@@ -143,19 +143,25 @@ final class Servers: Sendable {
     task.cancel()
   }
 
-  @Test("Scores that land are on screen with their time, and out of sight nothing is read") func league() async throws {
+  @Test("Scores that land have a time of their own, and out of sight nothing is read") func league() async throws {
     try await withFolder { folder in
       for name in ["board", "stats"] { servers.say(name, "{}") }
       await engine.say(on())
-      let league = League(engine: engine, saved: SavedSlices(folder), get: servers.get, clock: clock, now: { [clock] in clock.date })
+      let saved = SavedSlices(folder)
+      let league = League(engine: engine, saved: saved, get: servers.get, clock: clock, now: { [clock] in clock.date })
       league.open(LoadArg(username: "u", leagueId: "1"))
       #expect(await soon { league.round == 2 })
       #expect(servers.asked.isEmpty)
       league.inFront = true
       #expect(await soon { league.round == 5 && clock.waits.count == 3 })
       clock.advance(by: .seconds(60))
-      #expect(await soon { league.round == 6 && league.week?.at == clock.date })
+      #expect(await soon { league.round == 6 && league.scored == clock.date })
       #expect(servers.asked.count == 8)
+      // Nothing but the scores was read: the league, and any screen kept, is as old as it was.
+      #expect(league.week?.at == clock.start && league.week?.current == true)
+      _ = try await league.ask(.standings)
+      saved.finish()
+      #expect(league.last(.standings)?.at == clock.start)
 
       league.inFront = false
       #expect(await soon { clock.waits.isEmpty })

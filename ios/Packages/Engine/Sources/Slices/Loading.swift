@@ -23,6 +23,12 @@ public struct TeamName: Codable, Equatable, Sendable, Identifiable {
 /// After a refresh: nothing moved, some figures did (ask again), or the model has to be built again (`build`).
 public struct RefreshSlice: Codable, Equatable, Sendable {
   public var change: Change
+  /// When the oldest of the league's own that couldn't be read this time was last read; nil when all of it was.
+  @Nullable public var unread: Timestamp?
+
+  public init(change: Change, unread: Timestamp?) {
+    (self.change, _unread) = (change, Nullable(wrappedValue: unread))
+  }
 
   public enum Change: String, Codable, Sendable, CaseIterable {
     case none, figures, model
