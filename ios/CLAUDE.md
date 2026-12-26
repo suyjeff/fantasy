@@ -82,6 +82,8 @@ The fixtures are the golden leagues' 76 runs, and written twice they are the sam
     ios/scripts/fonts.sh                        # cut the fonts again; the same bytes unless something in it changed
 
 - Use a role (`.textRole(.rowName)`), an ink (`Color.ink(.detail)`), a tone (`.toned(.pos)`), a motion token (`.motion(.settle, value:)`) and a feedback token (`.sensoryFeedback(.tick, trigger:)`), never a size, colour or spring of your own.
+- Icons are `Icon` (`Label("Close", icon: .close)`, `IconImage(.lock)`), never an SF Symbol: MingCute's rounded set, written into the asset catalog by `ios/scripts/icons.mjs`. The tab bar has icons alone, the open tab's filled, so each needs its spoken name.
+- A figure that stands out from its rows has a box of its own: `StatGrid`, or `.tiled()`.
 - A new primitive goes on a gallery page (`App/Gallery`). `-gallery 4` opens the fourth, and `UITests/GalleryTests.swift` audits and pictures them all.
 
 ## The speed test
@@ -94,6 +96,7 @@ The fixtures are the golden leagues' 76 runs, and written twice they are the sam
 
 `Screens` in `Packages/Data` is what a screen decides that isn't drawing, and is tested here: `Route` (every place in the app), `Trail` (a tab and the trays over it), a tray's height, and Week's order and words. `App/` draws it.
 
+- Player pictures come from Sleeper's CDN in the test leagues too: nothing else does, and one that fails leaves his initials. This cloud environment can't reach it, but GitHub's Mac can.
 - To open something, wrap it in `Opens(route, said:)`. There is one sheet, `Tray`, and it shows the last route of the trail. A new tray is a case in `Route` and one in `Tray`.
 - A button that opens a route is `open <path>` to a test. A tray's leading button is `route <path>`, from the trail, and its title `shows <path>`, from what the engine answered: the test compares the two.
 - `Slices` and `Design` both have a `Figure`, a `Tone` and a `ScoreKind`. In `App/` the plain names are Design's (`App/Shared/Names.swift`).

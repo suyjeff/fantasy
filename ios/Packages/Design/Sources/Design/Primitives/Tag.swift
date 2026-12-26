@@ -4,19 +4,19 @@ import SwiftUI
 public struct Tag: View {
   private let text: String
   private let tone: Tone
-  private let symbol: String?
+  private let icon: Icon?
   private let spoken: String
 
-  public init(_ text: String, tone: Tone = .neutral, symbol: String? = nil, spoken: String? = nil) {
+  public init(_ text: String, tone: Tone = .neutral, icon: Icon? = nil, spoken: String? = nil) {
     self.text = text
     self.tone = tone
-    self.symbol = symbol
+    self.icon = icon
     self.spoken = spoken ?? text
   }
 
   public var body: some View {
     HStack(spacing: 3) {
-      if let symbol { Image(systemName: symbol).imageScale(.small) }
+      if let icon { IconImage(icon, size: 12, relativeTo: .caption) }
       Text(text)
     }
     .textRole(.tag)

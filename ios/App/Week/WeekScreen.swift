@@ -97,7 +97,7 @@ private struct Unopened: View {
 
     var body: some View {
         VStack(spacing: 12) {
-            EmptyState("Couldn't Open Your League", symbol: "wifi.exclamationmark", detail: why)
+            EmptyState("Couldn't Open Your League", icon: .offline, detail: why)
             TryAgain(league: league)
             Button("Change League") { app.leave() }.contentAction()
         }

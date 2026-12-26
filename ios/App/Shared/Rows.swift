@@ -28,24 +28,21 @@ struct Opens<Label: View>: View {
     }
 }
 
-/// A player's picture. A test league has no network, so initials.
 struct Face: View {
     let player: PlayerRef
     var size: CGFloat = 36
-    @Environment(AppModel.self) private var app
 
     var body: some View {
-        PlayerAvatar(app.offline ? nil : player.picture, name: player.name, isDefense: player.unit, size: size)
+        PlayerAvatar(player.picture, name: player.name, isDefense: player.unit, size: size)
     }
 }
 
 struct Crest: View {
     let team: TeamRef
     var size: CGFloat = 28
-    @Environment(AppModel.self) private var app
 
     var body: some View {
-        Avatar(app.offline ? nil : team.avatar.flatMap { URL(string: $0) }, name: team.name, size: size)
+        Avatar(team.avatar.flatMap { URL(string: $0) }, name: team.name, size: size)
     }
 }
 

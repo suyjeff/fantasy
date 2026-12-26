@@ -27,7 +27,7 @@ private struct LeagueButton: View {
             }
         } label: {
             Group {
-                if let me = app.me { Crest(team: me, size: 30) } else { Image(systemName: "person.crop.circle") }
+                if let me = app.me { Crest(team: me, size: 30) } else { IconImage(.account, size: 28) }
             }
             .frame(minWidth: 44, minHeight: 44)
         }

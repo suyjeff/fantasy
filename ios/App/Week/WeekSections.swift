@@ -67,7 +67,7 @@ private struct RevealPanel: View {
     var body: some View {
         Panel {
             HStack(spacing: 12) {
-                Image(systemName: reveal.locked ? "lock" : "lock.open").textRole(.rowName).foregroundStyle(Color.ink(.detail)).frame(minWidth: 28)
+                IconImage(reveal.locked ? .lock : .unlock, size: 22).foregroundStyle(Color.ink(.detail)).frame(minWidth: 28)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(reveal.title).textRole(.sectionHeader)
                     Text(reveal.detail).detailed()

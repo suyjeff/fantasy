@@ -29,8 +29,8 @@ struct Tray: View {
                     Button {
                         app.trail.back()
                     } label: {
-                        Label(app.trail.goesBack ? "Back" : "Close", systemImage: app.trail.goesBack ? "chevron.left" : "xmark")
-                            .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace))
+                        Label(app.trail.goesBack ? "Back" : "Close", icon: app.trail.goesBack ? .back : .close)
+                            .contentTransition(reduceMotion ? .identity : .opacity)
                     }
                     .accessibilityIdentifier("route \((app.trail.tray ?? app.trail.shown).path)")
                 }
@@ -154,7 +154,7 @@ struct Asked<Slice: Sendable, Content: View>: View {
             if let slice {
                 content(slice)
             } else if let trouble {
-                EmptyState(trouble, symbol: "exclamationmark.triangle")
+                EmptyState(trouble, icon: .warning)
             } else {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
             }

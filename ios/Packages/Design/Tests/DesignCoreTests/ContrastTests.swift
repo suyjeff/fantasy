@@ -21,6 +21,12 @@ import Testing
     }
   }
 
+  @Test func everyIconIsInTheCatalog() throws {
+    let folder = Catalog.resources.appending(path: "Icons.xcassets")
+    let files = try FileManager.default.contentsOfDirectory(atPath: folder.path).filter { $0.hasSuffix(".imageset") }
+    #expect(Set(files) == Set(Icon.allCases.flatMap { [$0.name, $0.filled] }.map { "\($0).imageset" }))
+  }
+
   /// Tags, notes and tinted buttons put a word on a wash of its own colour. Increase Contrast swaps the wash for an outline.
   @Test("Words on their own wash", arguments: [Look.light, .dark])
   func washes(_ look: Look) throws {

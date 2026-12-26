@@ -31,11 +31,11 @@ private struct Tabs: View {
 
     var body: some View {
         TabView(selection: $app.tab) {
-            Tab("Week", systemImage: "football", value: TabName.week) { WeekScreen(league: league) }
-            Tab("Team", systemImage: "person.3", value: TabName.team) { NothingYet(.team) }
-            Tab("Trades", systemImage: "arrow.left.arrow.right", value: TabName.trades) { NothingYet(.trades) }
-            Tab("League", systemImage: "trophy", value: TabName.league) { NothingYet(.league) }
-            Tab(value: TabName.search, role: .search) { SearchScreen(league: league) }
+            Tab(value: TabName.week) { WeekScreen(league: league) } label: { icon(.week, .week) }
+            Tab(value: TabName.team) { NothingYet(.team) } label: { icon(.team, .team) }
+            Tab(value: TabName.trades) { NothingYet(.trades) } label: { icon(.trades, .trades) }
+            Tab(value: TabName.league) { NothingYet(.league) } label: { icon(.league, .league) }
+            Tab(value: TabName.search, role: .search) { SearchScreen(league: league) } label: { icon(.search, .search) }
         }
         .tabBarMinimizeBehavior(.onScrollDown)
         .tabViewBottomAccessory(isEnabled: live != nil) {
@@ -49,6 +49,11 @@ private struct Tabs: View {
             }
         }
     }
+
+    /// No words under it: the filled one is where you are, and VoiceOver says its name.
+    private func icon(_ tab: TabName, _ icon: Icon) -> some View {
+        Image(icon, filled: app.tab == tab, said: tab.title).accessibilityLabel(tab.title)
+    }
 }
 
 private struct NothingYet: View {
@@ -58,7 +63,7 @@ private struct NothingYet: View {
 
     var body: some View {
         NavigationStack {
-            ContentUnavailableView("Nothing here yet", systemImage: "square.dashed")
+            EmptyState("Nothing here yet", icon: .nobody)
                 .navigationTitle(tab.title)
                 .toolbar { LeagueMenu() }
         }

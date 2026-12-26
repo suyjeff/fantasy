@@ -411,7 +411,7 @@ Custom glass is two pieces on two screens, both `.interactive()`, each in its ow
 | Aqua gloss button | `.glassProminent` in the accent | The Aqua button was already the app's one glossy control, and iOS now has one. One per screen |
 | Eleven editor themes, two densities | Light, dark, increased contrast, four accents | Glass picks up the colours beneath it, so each theme multiplies what must be checked. Dynamic Type replaces density |
 | Dot grids everywhere | Dot grid in the reveal, empty states and the icon | On scrolling content it fights the scroll edge blur |
-| Custom 1px icons | SF Symbols, regular weight, plus three custom symbols | Tabs and toolbars expect symbols and animate them. Custom: Monke, the crown, the trade swap |
+| Custom 1px icons | MingCute, a rounded set, drawn as images | Jeff asked for rounder, more playful icons (26 December). One set everywhere, filled for the open tab |
 
 ### Type
 
@@ -506,7 +506,7 @@ Every primitive in `src/shared/ds/INDEX.md`:
 | Callout | **Morph** | A tinted row |
 | Footnote | **Morph** | Section footer, two lines, tap for the rest |
 | Img, Avatar, PlayerAvatar | **Keep** | `AsyncImage`, which can [cache through our own session](https://developer.apple.com/documentation/swiftui/view/asyncimageurlsession(_:)) in iOS 27. Initials when there's no picture |
-| icons | **Replace** | SF Symbols and three custom |
+| icons | **Replace** | `Icon` in DesignCore: MingCute's rounded set |
 | cx, control, deviceFit, scrollLock | **Drop** | Web only |
 | hooks | **Drop** | Web only |
 | format (`src/shared/lib/format` too) | **Keep in JavaScript** | Slices arrive with display strings, so "87%" and ">99%" can't disagree between apps |
@@ -579,7 +579,7 @@ Haptic names are from [section 12](#12-haptics-and-sound). In the Reduce Motion 
 | 4 | Row → player tray | Sheet rises from the bottom | system | drag at any point | none | cross-fade |
 | 5 | Tray → next tray | Shared avatar and name travel, height changes, the rest crossfades | system height, `move` | reverses from where it is | none | fade |
 | 6 | Tray back | 5, reversed | same | same | none | fade |
-| 7 | Close ↔ back icon | Symbol replaces symbol | symbol effect | restarts | none | cut |
+| 7 | Close ↔ back icon | One fades into the other | content transition | restarts | none | cut |
 | 8 | Matchup row → matchup | Both scores and avatars stay. The row [zooms](https://developer.apple.com/documentation/swiftui/navigationtransition/zoom(sourceid:in:)) into the page (iOS 18) | system | drag back mid-way | none | fade |
 | 9 | Live score changes | Digits change in place, no roll. The scoring player's row takes a tint that fades. A correction downward gets no tint | `fade` | latest value wins | none | no tint |
 | 10 | Win odds change | The bar's edge moves to its new place | `settle` | retargets | none | cut |

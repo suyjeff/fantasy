@@ -32,13 +32,13 @@ public struct OptionMenu<Value: Hashable>: View {
         } label: {
           Text(option.title)
           if let detail = option.detail { Text(detail) }
-          if option.id == selection { Image(systemName: "checkmark") }
+          if option.id == selection { Image(.check) }
         }
       }
     } label: {
       HStack(spacing: 6) {
         Text(current).textRole(.rowName).multilineTextAlignment(.leading)
-        Image(systemName: "chevron.up.chevron.down").imageScale(.small)
+        IconImage(.choose, size: 18)
       }
       .toned(.accent)
       .frame(minHeight: 44)

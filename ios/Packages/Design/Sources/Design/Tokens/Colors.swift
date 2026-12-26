@@ -6,6 +6,8 @@ extension Color {
   /// The page, and the sections on it: the system's own, so its bars blend with them.
   public static let page = Color(uiColor: .systemGroupedBackground)
   public static let panel = Color(uiColor: .secondarySystemGroupedBackground)
+  /// A figure's own box on a section: the page showing through, since a lighter one leaves tinted words under 4.5:1 in dark.
+  public static let tile = page
 }
 
 extension EnvironmentValues {
@@ -23,9 +25,25 @@ extension View {
     modifier(Toned(tone: tone, neutral: neutral))
   }
 
+  /// A box of its own on a section, for a figure that stands out from the rows around it.
+  public func tiled() -> some View { modifier(Tiled()) }
+
   /// A wash of a tone's colour behind a tag or a note, or an outline with Increase Contrast.
   func washed(_ tone: Tone, radius: CGFloat) -> some View {
     modifier(Washed(tone: tone, radius: radius))
+  }
+}
+
+private struct Tiled: ViewModifier {
+  @Environment(\.colorSchemeContrast) private var contrast
+
+  func body(content: Content) -> some View {
+    let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
+    content
+      .padding(12)
+      .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+      .background(shape.fill(Color.tile))
+      .overlay(shape.strokeBorder(Color.primary.opacity(0.5), lineWidth: contrast == .increased ? 1 : 0))
   }
 }
 

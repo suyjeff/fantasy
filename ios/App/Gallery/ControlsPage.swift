@@ -38,7 +38,7 @@ struct ControlsPage: View {
             }
         }
         Panel {
-            EmptyState("No trades yet", symbol: "arrow.left.arrow.right", detail: "Ideas appear as the search finds them.")
+            EmptyState("No trades yet", icon: .trades, detail: "Ideas appear as the search finds them.")
         }
     }
 }

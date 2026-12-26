@@ -84,7 +84,7 @@ private struct Rankings: View {
                     .padding(.horizontal, 16)
                     .onAppear { if row.rank == slice.rows.count, slice.rows.count < slice.total { filter.limit = slice.rows.count + Filter.page } }
                 }
-                if slice.rows.isEmpty { EmptyState("No players", symbol: "person.slash").padding(.top, 60) }
+                if slice.rows.isEmpty { EmptyState("No players", icon: .nobody).padding(.top, 60) }
             }
         }
         .refreshable { await league.refresh() }
@@ -138,7 +138,7 @@ private struct Results: View {
         } content: { slice in
             let places = SearchWords.places(slice.pages)
             if slice.players.isEmpty, slice.teams.isEmpty, places.isEmpty {
-                EmptyState("Nothing Matches “\(slice.query)”", symbol: "magnifyingglass", detail: "Try a surname, a team or a screen.")
+                EmptyState("Nothing Matches “\(slice.query)”", icon: .search, detail: "Try a surname, a team or a screen.")
             } else {
                 found(slice, places)
             }

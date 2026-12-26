@@ -46,7 +46,7 @@ public struct ShowMore<Destination: Hashable>: View {
       HStack {
         Text(title).textRole(.rowName).multilineTextAlignment(.leading)
         Spacer(minLength: 8)
-        Image(systemName: "chevron.right").imageScale(.small).accessibilityHidden(true)
+        IconImage(.forward, size: 18)
       }
       .toned(.accent)
       .frame(minHeight: 44)
