@@ -20,27 +20,13 @@ struct StartSitTray: View {
 
 private struct StartSitPage: View {
     let slice: StartSitSlice
-    @State private var column = "ceiling"
 
     var body: some View {
         Panel {
             if let problem = slice.problem { Text(problem).detailed() }
             Lines(slice.options) { option($0) }
-            if !stats.isEmpty { StatGrid(stats) }
-            if let why = slice.why { Text(why).textRole(.rowDetail).fixedSize(horizontal: false, vertical: true) }
-            if let tip = slice.tip { Callout(.insight, tip) }
         }
-        if !slice.reasons.isEmpty { Panel("Why") { Reasons(slice.reasons.map { Reason($0) }) } }
-        Panel("Range") {
-            FigureTable(slice.players.map(Ranged.init), columns: Ranged.columns, chosen: $column, name: { $0.player.player.short })
-        }
-        let matchups = slice.players.compactMap { player in player.matchup.map { Reason($0.text, $0.tone.drawn, claim: "\(player.player.short) \(player.game)") } }
-        if !matchups.isEmpty { Panel("Matchups") { Reasons(matchups) } }
-        if !slice.scenarios.isEmpty {
-            Panel("What Would Change It") {
-                Lines(slice.scenarios) { Text($0.text).textRole(.rowDetail).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading) }
-            }
-        }
+        StartSitCase(slice: slice)
     }
 
     @ViewBuilder private func option(_ option: StartSitOption) -> some View {
@@ -62,6 +48,33 @@ private struct StartSitPage: View {
                     }
                     .accessibilityHidden(true)
                 }
+            }
+        }
+    }
+}
+
+/// By how much, why, and what would change it: the same for one player against another as for a pair.
+struct StartSitCase: View {
+    let slice: StartSitSlice
+    @State private var column = "ceiling"
+
+    var body: some View {
+        if !stats.isEmpty || slice.why != nil || slice.tip != nil {
+            Panel {
+                if !stats.isEmpty { StatGrid(stats) }
+                if let why = slice.why { Text(why).textRole(.rowDetail).fixedSize(horizontal: false, vertical: true) }
+                if let tip = slice.tip { Callout(.insight, tip) }
+            }
+        }
+        if !slice.reasons.isEmpty { Panel("Why") { Reasons(slice.reasons.map { Reason($0) }) } }
+        Panel("Range") {
+            FigureTable(slice.players.map(Ranged.init), columns: Ranged.columns, chosen: $column, name: { $0.player.player.short })
+        }
+        let matchups = slice.players.compactMap { player in player.matchup.map { Reason($0.text, $0.tone.drawn, claim: "\(player.player.short) \(player.game)") } }
+        if !matchups.isEmpty { Panel("Matchups") { Reasons(matchups) } }
+        if !slice.scenarios.isEmpty {
+            Panel("What Would Change It") {
+                Lines(slice.scenarios) { Text($0.text).textRole(.rowDetail).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading) }
             }
         }
     }

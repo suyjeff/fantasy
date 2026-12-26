@@ -36,6 +36,7 @@ struct LineupPart: View {
                     }
                 }
             }
+            Onward("Weigh Two Against Two", to: .pairs)
         }
         Panel("Starters") { Lines(slice.rows) { SlotLine(row: $0) } }
         if !slice.bench.isEmpty {
