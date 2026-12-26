@@ -74,6 +74,8 @@ export const liveReplies = async (data: LeagueData): Promise<LiveArg> => {
   }
   const { pts: points } = weekActuals(stats, data.league.scoring_settings ?? {})
   return {
+    league: data.league.league_id,
+    week,
     at,
     board: { events },
     schedule: schedule.map((g) => {

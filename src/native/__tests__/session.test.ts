@@ -2,14 +2,31 @@
 // one thing it must never do, which is give away a ranking before it drops.
 
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { RECORDINGS, type Recording } from '../../../scripts/golden/recordings'
 import { host, setHost } from '@/data/host'
+import { clearFantasyCache } from '@/data/sleeper'
 import { setKernel } from '@/engine/kernelHost'
 import { testKernel } from '@/__tests__/testKernel'
 import engine from '..'
-import { session } from '../session'
-import type { JobSlice, PlayerSlice, PollSlice, PowerSlice, RevealSlice, RosterSlice, SettingsSlice, StandingsSlice, TeamSlice, TradeIdeasSlice, WeekSlice, WhatIfSlice } from '../types'
+import { newMemo } from '@/engine/liveSlate'
+import { session, setLive } from '../session'
+import type { JobSlice, PlayerSlice, PollSlice, PowerSlice, RaceSlice, RevealSlice, RosterSlice, SettingsSlice, StandingsSlice, TeamSlice, TradeIdeasSlice, WeekSlice, WhatIfSlice } from '../types'
+import type { TradeIdea } from '@/engine/trades'
+import { memoryHost } from './everyScreen'
 import { ask, everyScreenNow, openLeague, run } from './openLeague'
 import { liveReplies } from './live13'
+
+/** Set, a trade search finds these and fails in the same step. */
+const lost = vi.hoisted(() => ({ ideas: null as unknown }))
+vi.mock('@/engine/tradeBase', async (original) => {
+  const real = await original<typeof import('@/engine/tradeBase')>()
+  const tradeSteps: typeof real.tradeSteps = function* (...a) {
+    if (!lost.ideas) return yield* real.tradeSteps(...a)
+    a[3]?.(lost.ideas as TradeIdea[])
+    throw new Error('lost')
+  }
+  return { ...real, tradeSteps }
+})
 
 const before = host
 beforeAll(() => void vi.useFakeTimers({ toFake: ['Date'] }))
@@ -57,6 +74,20 @@ describe('before the reveal drops', () => {
     expect(await all(true)).toEqual(plain)
   }, 60_000)
 
+  // As the web's Power page does ("held until the reveal"); its Playoffs page, Dashboard and matchups show them all week.
+  it('says nothing of the new playoff odds where the ranking would be', async () => {
+    await early()
+    const all = () => [ask('power'), ask('standings'), ...session().analysis.teams.map((t) => ask('team', { id: String(t.rosterId) }))]
+    expect(ask<StandingsSlice>('standings').rows.map((r) => r.playoffs)).toEqual(Array(12).fill({ n: null, text: '–' }))
+    expect(ask<TeamSlice>('team', { id: '1' })).toMatchObject({ playoffs: { n: null }, title: { n: null } })
+    const plain = all()
+    const { sim } = session().models.forecast!
+    for (const x of Object.values(sim)) Object.assign(x, { playoffs: 0.123, title: 0.045, bye: 0.067, final: 0.089, clinch: null })
+    session().memo.clear()
+    expect(all()).toEqual(plain)
+    expect(ask<RaceSlice>('race').rows[0].playoffs.n).toBe(0.123)
+  }, 30_000)
+
   it('has it all a minute after', async () => {
     await early()
     vi.setSystemTime(Date.now() + 61 * 60_000)
@@ -102,6 +133,42 @@ describe('a league open', () => {
     // The seasons a cancelled job had begun to draw are finished by the next.
     run('levers')
     expect(ask<WhatIfSlice>('whatIf').games.some((g) => g.swing != null)).toBe(true)
+  })
+
+  it('finishes levers left at their first pass', () => {
+    const swings = () => ask<WhatIfSlice>('whatIf').games.map((g) => g.swing?.n)
+    let j = start('levers')
+    while (!j.changed) j = step(j.id)
+    const rough = swings()
+    engine.cancel(j.id)
+    // What it had shown stays.
+    expect(swings()).toEqual(rough)
+    run('levers')
+    const whole = swings()
+    expect(whole).not.toEqual(rough)
+    engine.build()
+    run('levers')
+    expect(swings()).toEqual(whole)
+    expect(step(start('levers').id)).toMatchObject({ state: 'done', changed: false })
+  })
+
+  it('says a trade search that stopped or failed is not going', () => {
+    let j = start('trades')
+    while (!ask<TradeIdeasSlice>('tradeIdeas').total) j = step(j.id)
+    const { total } = ask<TradeIdeasSlice>('tradeIdeas')
+    expect(ask<TradeIdeasSlice>('tradeIdeas').search).toBe('running')
+    engine.cancel(j.id)
+    expect(ask<TradeIdeasSlice>('tradeIdeas')).toMatchObject({ search: 'none', total })
+
+    lost.ideas = session().worked.trades!.ideas.map((i) => ({ ...i }))
+    try {
+      expect(step(start('trades').id)).toMatchObject({ state: 'failed', changed: true, error: 'lost' })
+    } finally {
+      lost.ideas = null
+    }
+    expect(ask<TradeIdeasSlice>('tradeIdeas')).toMatchObject({ search: 'none', total })
+    run('trades')
+    expect(ask<TradeIdeasSlice>('tradeIdeas').search).toBe('done')
   })
 
   it('answers the same from a host that plays the seasons, two jobs drawing at once', () => {
@@ -177,8 +244,38 @@ describe('the week as it is played', () => {
     const live = ask<WeekSlice>('week')
     expect(live).toMatchObject({ phase: 'live', matchup: { started: true, over: false } })
     expect(on(live)).toBeGreaterThan(0)
-    engine.live(JSON.stringify({ board: null, schedule: null, stats: null, matchups: null, at: replies.at }))
+    engine.live(JSON.stringify({ ...replies, board: null, schedule: null, stats: null, matchups: null }))
     expect(ask('week')).toEqual(live)
+  }, 30_000)
+
+  it('lets go of scores for another league, or another week', async () => {
+    const replies = await liveReplies(await openLeague('wk13'))
+    vi.setSystemTime(replies.at)
+    // The same week keeps the scores of the test before.
+    setLive(newMemo())
+    const was = ask('week')
+    engine.live(JSON.stringify({ ...replies, league: '1' }))
+    engine.live(JSON.stringify({ ...replies, week: replies.week - 1 }))
+    expect(ask('week')).toEqual(was)
+  }, 30_000)
+
+  it('settles two hours after the last game with no reply landing, says when, and keeps it', async () => {
+    const replies = await liveReplies(await openLeague('wk13'))
+    setLive(newMemo())
+    const { events } = replies.board as { events: { competitions: { status: { type: object } }[] }[] }
+    for (const e of events) e.competitions[0].status.type = { state: 'post', name: 'STATUS_FINAL', completed: true }
+    const at = replies.at + 12 * 3600_000
+    vi.setSystemTime(at)
+    // Sleeper's schedule has yet to call its games complete.
+    const first = JSON.parse(engine.live(JSON.stringify({ ...replies, at }))) as PollSlice
+    expect(first).toMatchObject({ poll: false, settled: false })
+    expect(first.wake).toBeGreaterThan(at)
+    const poll = () => JSON.parse(engine.poll()) as PollSlice
+    vi.setSystemTime(first.wake! - 1)
+    expect(poll()).toEqual(first)
+    vi.setSystemTime(first.wake!)
+    expect(poll()).toEqual({ poll: false, wake: null, settled: true })
+    expect(session().live.settled).toBe(true)
   }, 30_000)
 
   it('has nothing to do when nothing has changed', async () => {
@@ -186,5 +283,131 @@ describe('the week as it is played', () => {
     const was = engine.ask('week')
     expect(JSON.parse(await engine.refresh())).toEqual({ change: 'none' })
     expect(engine.ask('week')).toBe(was)
+  }, 30_000)
+})
+
+describe('loads and refreshes that overlap', () => {
+  const OTHER = '99'
+  let from: Recording
+  let at: number
+  /** What an address answers instead, and the addresses held up until let go. */
+  let edits: [RegExp, (body: string) => string | null][]
+  let held: { url: RegExp; go: Promise<void> }[]
+  const hold = (url: RegExp) => {
+    let go = () => {}
+    held.push({ url, go: new Promise((r) => (go = () => r())) })
+    return () => {
+      held = held.filter((h) => h.url !== url)
+      go()
+    }
+  }
+  const later = (hours: number) => vi.setSystemTime(at + hours * 3600_000)
+  const load = (leagueId = from.leagueId) => engine.load(JSON.stringify({ username: from.username, leagueId }))
+  const refresh = async () => (JSON.parse(await engine.refresh()) as { change: string }).change
+  const openNow = () => ask<SettingsSlice>('settings').leagueId
+  const swap = (a: string, b: string) => (body: string) => body.replaceAll(a, b)
+
+  /** The audit league, and a copy of it under another id. */
+  beforeEach(() => {
+    from = RECORDINGS.wk13.read()
+    at = from.at
+    edits = []
+    held = []
+    later(0)
+    clearFantasyCache()
+    engine.setHost(memoryHost())
+    vi.stubGlobal('fetch', async (u: string) => {
+      const url = String(u)
+      await Promise.all(held.filter((h) => h.url.test(url)).map((h) => h.go))
+      const got = await from.reply(url.replace(`/league/${OTHER}`, `/league/${from.leagueId}`))
+      let body: string | null = got.ok ? await got.text() : null
+      if (body && url.includes(`/league/${OTHER}`)) body = body.replaceAll(from.leagueId, OTHER)
+      if (body && /\/leagues\/nfl\//.test(url)) body = JSON.stringify((JSON.parse(body) as { league_id: string }[]).flatMap((l) => (l.league_id === from.leagueId ? [l, { ...l, league_id: OTHER }] : [l])))
+      for (const [re, f] of edits) if (body != null && re.test(url)) body = f(body)
+      return { ok: body != null, status: body != null ? 200 : 500, statusText: '', text: async () => body ?? '', json: async () => JSON.parse(body ?? 'null') as unknown }
+    })
+  })
+
+  it('opens the league asked for last, whichever is read first', async () => {
+    const go = hold(new RegExp(`/league/${from.leagueId}/rosters`))
+    const slow = load()
+    await load(OTHER)
+    go()
+    await slow
+    engine.build()
+    expect(openNow()).toBe(OTHER)
+  }, 30_000)
+
+  it('leaves a league loaded during a refresh, or waiting for its build, to open', async () => {
+    await load()
+    engine.build()
+    later(1)
+    edits.push([/trending\/add/, () => '[]'])
+    const go = hold(new RegExp(`/league/${from.leagueId}/rosters`))
+    const slow = refresh()
+    await load(OTHER)
+    go()
+    expect(await slow).toBe('none')
+    expect(await refresh()).toBe('none')
+    engine.build()
+    expect(openNow()).toBe(OTHER)
+  }, 30_000)
+
+  it('builds again for new lines once the drawn ones are hours old, and not before', async () => {
+    await load()
+    engine.build()
+    const pts = () => session().data.market
+    const was = pts()
+    edits.push([/lines\/available/, () => '[]'])
+    later(1)
+    expect(await refresh()).toBe('none')
+    // Nothing else has changed since: the same new board, now that the drawn one is old.
+    later(2)
+    expect(await refresh()).toBe('none')
+    later(3.5)
+    expect(await refresh()).toBe('model')
+    expect(await refresh()).toBe('model')
+    expect(pts()).toBe(was)
+    engine.build()
+    expect(pts()).not.toEqual(was)
+    expect(await refresh()).toBe('none')
+  }, 30_000)
+
+  it('reads lines that change after a day in memory as a model change', async () => {
+    await load()
+    engine.build()
+    later(8)
+    edits.push([/lines\/available/, () => '[]'])
+    expect(await refresh()).toBe('model')
+  }, 30_000)
+
+  it('still draws what a failed refresh had read', async () => {
+    await load()
+    engine.build()
+    later(1)
+    edits.push([new RegExp(`/league/${from.leagueId}/rosters$`), swap('"waiver_budget_used":', '"waiver_budget_used":1')])
+    const go = hold(/state\/nfl$/)
+    edits.push([/state\/nfl$/, () => null])
+    const slow = refresh()
+    // The rosters land before the calendar fails.
+    await new Promise((r) => setTimeout(r, 50))
+    go()
+    await expect(slow).rejects.toThrow()
+    edits.pop()
+    expect(await refresh()).toBe('model')
+  }, 30_000)
+
+  it('keeps the stat lines read while a refresh put the same week on screen again', async () => {
+    await load()
+    engine.build()
+    later(1)
+    edits.push([/trending\/add/, () => '[]'])
+    session().statLines = null
+    const go = hold(/espn/)
+    const slow = engine.extras()
+    expect(await refresh()).toBe('figures')
+    go()
+    await slow
+    expect(session().statLines).not.toBeNull()
   }, 30_000)
 })

@@ -154,6 +154,12 @@ export const nextWindow = (games: ScheduleGame[], casts: Record<string, Broadcas
   return next
 }
 
+/** When the week settles by its games' recorded ends (weekSettled); null while one has none. */
+export const settlesAt = (games: ScheduleGame[], ends: Record<string, number>) => {
+  const at = games.map((g) => ends[keyOf(g)])
+  return at.length && at.every((e) => e != null) ? Math.max(...at) + 2 * HOUR : null
+}
+
 /**
  * Whether the week's results can be kept as final: Sleeper's schedule says every game is complete, or two hours have
  * passed since the last game's recorded end (`ends`, kept as each game is first seen over), so Sleeper's stats have
@@ -162,9 +168,8 @@ export const nextWindow = (games: ScheduleGame[], casts: Record<string, Broadcas
 export const weekSettled = (games: ScheduleGame[], ends: Record<string, number>, now: number) => {
   if (!games.length) return false
   if (games.every((g) => g.status === 'complete')) return true
-  const at = games.map((g) => ends[keyOf(g)])
-  if (at.some((e) => e == null)) return false
-  return now - Math.max(...at) >= 2 * HOUR
+  const at = settlesAt(games, ends)
+  return at != null && now >= at
 }
 
 /**

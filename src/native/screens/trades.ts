@@ -80,7 +80,7 @@ export const tradeIdeas = (s: Session, a: TradeIdeasArg): TradeIdeasSlice => {
   for (const i of ideas) by.set(i.partnerId, (by.get(i.partnerId) ?? 0) + 1)
   const n = s.lessons.n
   return {
-    search: !s.worked.trades ? 'none' : s.worked.trades.done ? 'done' : 'running',
+    search: !s.worked.trades ? 'none' : s.worked.trades.done ? 'done' : s.worked.trades.on ? 'running' : 'none',
     sort: a.sort,
     total: shown.length,
     closed: closedFor(s),

@@ -74,23 +74,28 @@ const JOBS: { [K in JobKind]: Make<K> } = {
     arg: {},
     *steps(s) {
       if (s.worked.trades?.done) return
-      s.worked.trades = { ideas: [], done: false }
+      s.worked.trades = { ideas: [], done: false, on: true }
       let fresh = true
       const search = tradeSteps(s.data, s.analysis, { ...DEFAULT_TRADE_CONFIG, ...SUGGESTED_TRADE_CONFIG }, (ideas) => {
-        s.worked.trades = { ideas, done: false }
+        s.worked.trades = { ideas, done: false, on: true }
         fresh = true
       })
-      for (;;) {
-        const r = search.next()
-        if (r.done) {
-          s.worked.trades = { ideas: r.value, done: true }
-          yield true
-          // What the targets and a deal's rosters both list, so neither waits for it.
-          targetsOf(s)
-          return
+      try {
+        for (;;) {
+          const r = search.next()
+          if (r.done) {
+            s.worked.trades = { ideas: r.value, done: true, on: false }
+            yield true
+            // What the targets and a deal's rosters both list, so neither waits for it.
+            targetsOf(s)
+            return
+          }
+          yield fresh
+          fresh = false
         }
-        yield fresh
-        fresh = false
+      } finally {
+        // Stopped or failed: nothing is looking any more.
+        s.worked.trades.on = false
       }
     },
   },
@@ -115,15 +120,19 @@ const JOBS: { [K in JobKind]: Make<K> } = {
       const f = s.models.forecast
       const locks = locksOf(s, a.picks)
       const key = setupKey(locks, a.luck)
-      if (!f || s.me == null || s.worked.levers.has(key)) return
+      if (!f || s.me == null || s.worked.levers.get(key)?.done) return
       const bank = yield* bankOf(s, f)
       const input = simInputFor(f, { locks, chaos: CHAOS[a.luck] })
       try {
-        s.worked.levers.set(key, yield* leverSteps(bank, input, s.me, Math.min(QUICK, bank.sims)))
-        yield true
-        s.worked.levers.set(key, yield* leverSteps(bank, input, s.me, bank.sims))
+        // One stopped part way left its first pass.
+        if (!s.worked.levers.has(key)) {
+          const list = yield* leverSteps(bank, input, s.me, Math.min(QUICK, bank.sims))
+          if (!s.worked.levers.has(key)) s.worked.levers.set(key, { list, done: false })
+          yield true
+        }
+        s.worked.levers.set(key, { list: yield* leverSteps(bank, input, s.me, bank.sims), done: true })
       } catch (e) {
-        s.worked.levers.delete(key)
+        if (!s.worked.levers.get(key)?.done) s.worked.levers.delete(key)
         throw e
       }
       yield true
@@ -206,8 +215,9 @@ export const step = (id: string, ms: number): JobSlice => {
     } while (now() < until)
   } catch (e) {
     j.error = e instanceof Error ? e.message : String(e)
-    if (changed) landed()
-    return end(j, 'failed', changed)
+    // What it had shown may be gone, and its screens still say it is going.
+    landed()
+    return end(j, 'failed', true)
   }
   if (changed) landed()
   return slice(j, changed)
@@ -219,5 +229,6 @@ export const cancel = (id: string): JobSlice => {
   if (!j) return { id, state: 'cancelled', changed: false, screens: [], error: null }
   // Lets go of whatever it held (seasonBank's own finally).
   j.steps.return()
+  if (isCurrent(j.worked)) landed()
   return end(j, 'cancelled')
 }

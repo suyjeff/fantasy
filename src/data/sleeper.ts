@@ -35,7 +35,8 @@ const memory = new Map<string, Entry>()
  * How one load reads the cache, passed to each request. `stale` serves any copy however old (`usedStale` says one
  * was); `changed` says a response came back different from the copy it replaced (or had none to replace).
  * `changedKeys`, when given, collects the cache key of each such response, and `staleAt` the time each copy served
- * stale was fetched, so a background check can say what moved and how old the drawn copy was. `failed`, when given,
+ * stale was fetched, so a background check can say what moved and how old the drawn copy was. `readAt`, when given, has
+ * that time for every response read, fresh ones too. `failed`, when given,
  * collects the keys of the requests that failed. `uses`, when given, collects every response read, for a league saved
  * whole (src/data/savedLeague). `skip` picks the keys whose payload the
  * reader does not want: a fresh copy of one is left in the database, and answered with undefined.
@@ -46,6 +47,7 @@ export type CacheScope = {
   changed: boolean
   changedKeys?: Set<string>
   staleAt?: Map<string, number>
+  readAt?: Map<string, number>
   failed?: Set<string>
   uses?: Uses
   skip?: (key: string) => boolean
@@ -58,7 +60,9 @@ type Scope = CacheScope | null | undefined
  * Notes a response read in this scope. One that is not what the scope's `uses` already had (another reader has read it
  * again since) is a change too, though this scope never saw it land.
  */
-const used = (s: Scope, key: string, f: string | undefined, ttl: number) => {
+const used = (s: Scope, key: string, m: Meta | undefined, ttl: number) => {
+  if (m) s?.readAt?.set(key, m.t)
+  const f = m?.f
   if (!s?.uses) return
   const was = s.uses.get(key)
   if (was && was.f !== f) {
@@ -216,7 +220,7 @@ export const cached = async <R>(key: string, ttl: number, load: () => Promise<R 
   const meta = await known(key)
   const fresh = !!meta && Date.now() - meta.t < ttl
   if (fresh && s?.skip?.(key)) {
-    used(s, key, meta.f, ttl)
+    used(s, key, meta, ttl)
     return undefined as R
   }
   if (meta && (fresh || s?.stale)) {
@@ -227,7 +231,7 @@ export const cached = async <R>(key: string, ttl: number, load: () => Promise<R 
         s!.usedStale = true
         s!.staleAt?.set(key, meta.t)
       }
-      used(s, key, meta.f, ttl)
+      used(s, key, meta, ttl)
       return data
     }
   }
@@ -256,7 +260,7 @@ export const cached = async <R>(key: string, ttl: number, load: () => Promise<R 
     s?.failed?.add(key)
     throw e
   }
-  used(s, key, (memory.get(key) ?? meta)?.f, ttl)
+  used(s, key, memory.get(key) ?? meta, ttl)
   if (r.changed && s) {
     s.changed = true
     s.changedKeys?.add(key)

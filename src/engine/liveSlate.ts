@@ -8,7 +8,7 @@ import type { SleeperMatchup, WeekStats } from '@/data/types'
 import type { Analysis } from './analysis'
 import type { ScheduleGame } from './context'
 import type { Stakes } from './forecast'
-import { calendarSig, endsFrom, feedFrom, freshGames, freshMatchups, mergeEnds, mergeLive, nextWindow, NO_LIVE_WEEK, pendingSettle, shouldPoll, stampCasts, weekGames, weekOn, weekSettled, type LiveWeek } from './liveWeek'
+import { calendarSig, endsFrom, feedFrom, freshGames, freshMatchups, mergeEnds, mergeLive, nextWindow, NO_LIVE_WEEK, pendingSettle, settlesAt, shouldPoll, stampCasts, weekGames, weekOn, weekSettled, type LiveWeek } from './liveWeek'
 import type { Models } from './models'
 import { pairWeek } from './playoffMode'
 import { leagueSlate, type Slate } from './slate'
@@ -94,9 +94,18 @@ export const takeReplies = (data: LeagueData, prev: LiveMemo, r: LiveReplies, at
   return { live, casts, firstPost: prev.firstPost, ends, settled: prev.settled || weekSettled(gamesNow(data, live), ends, at) }
 }
 
+/** Whether the week has settled by `now`, and what to do next: keep polling, or wake, for a kickoff window or for it to settle. */
+export const pollFrom = (data: LeagueData, memo: LiveMemo, now: number) => {
+  const games = gamesNow(data, memo.live)
+  const read = readWeek(data, { games, matchups: matchupsNow(data, memo.live), live: memo.live, casts: memo.casts, now })
+  const settled = memo.settled || weekSettled(games, memo.ends, now)
+  const next = [read.wake, settled || !inSeason(data) ? null : settlesAt(games, memo.ends)].filter((t) => t != null)
+  return { read, poll: read.poll, wake: next.length ? Math.min(...next) : null, settled }
+}
+
 /** The week at `now` from what the memo holds: the slate, and whether to keep polling. */
 export const weekFrom = (data: LeagueData, analysis: Pick<Analysis, 'teams' | 'needs'>, models: Models, memo: LiveMemo, x: { statLines?: WeekStats | null; stakes?: Record<number, Stakes> | null; now: number }) => {
-  const read = readWeek(data, { games: gamesNow(data, memo.live), matchups: matchupsNow(data, memo.live), live: memo.live, casts: memo.casts, now: x.now })
+  const { read, ...next } = pollFrom(data, memo, x.now)
   const built: { slate: Slate; totals: ReturnType<typeof impliedTotals> } = slateFrom(data, analysis, models, read, { statLines: x.statLines ?? null, stakes: x.stakes ?? null, now: x.now })
-  return { ...built, poll: read.poll, wake: read.wake, settled: memo.settled }
+  return { ...built, ...next }
 }

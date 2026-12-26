@@ -100,7 +100,7 @@ export const standings = (s: Session): StandingsSlice => {
         luck: x?.games ? signed(x.luck) : NONE,
         streak: x?.streak ?? '',
         last5: (x?.weeks ?? []).flatMap((w) => (w.result ? [w.result] : [])).slice(-5),
-        playoffs,
+        playoffs: held ? NONE : playoffs,
         status,
         power: held ? null : (p?.rank ?? null),
         schedule: held ? NONE : count(p?.sos),
@@ -174,8 +174,8 @@ export const whatIf = (s: Session, a: WhatIfArg): WhatIfSlice | null => {
   const { schedule } = s.models.forecastInput
   const locks = locksOf(s, a.picks)
   const key = setupKey(locks, a.luck)
-  const plain = s.worked.levers.get(setupKey({}, 'normal')) ?? null
-  const levers = s.worked.levers.get(key) ?? plain
+  const plain = s.worked.levers.get(setupKey({}, 'normal'))?.list ?? null
+  const levers = s.worked.levers.get(key)?.list ?? plain
   const swing = new Map((levers ?? []).map((l) => [l.key, l.swing]))
   const rows = (sim: Record<number, SimTeam>) => raceOrder(teamIds(s), sim).map((id) => raceLine(s, id, sim))
   const untouched = !Object.keys(locks).length && a.luck === 'normal'
@@ -400,6 +400,7 @@ export const team = (s: Session, a: { id: string }): TeamSlice => {
     efficiency: x?.games ? share(x.efficiency) : NONE,
     lineup: fig(analysis.needs[id]?.lineup),
     ...oddsOf(s, id),
+    ...(held && { playoffs: NONE, title: NONE }),
     faab: dollars(models.faab?.remaining[id]),
     moves: behavior?.moves ?? 0,
     trades: behavior?.trades ?? 0,

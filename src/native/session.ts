@@ -3,9 +3,9 @@
 // half of each. Screens read it and change nothing; index.ts is what changes it.
 
 import { modelKey } from '@/data/leagueMerge'
-import { loadLeagueData, refreshLeague, type LeagueData, type LoadOptions } from '@/data/loadLeague'
+import { isLines, loadLeagueData, refreshLeague, type LeagueData, type LoadOptions } from '@/data/loadLeague'
 import { loadNews, type NewsItem } from '@/data/news'
-import { getWeekStatLines, type CacheScope } from '@/data/sleeper'
+import { getWeekStatLines } from '@/data/sleeper'
 import type { WeekStats } from '@/data/types'
 import type { Analysis } from '@/engine/analysis'
 import { availabilityReader, type Availability } from '@/engine/availability'
@@ -42,11 +42,13 @@ export type Worked = {
   /** Those seasons being drawn, by whichever job is on; null once they are. */
   drawing: Generator<void, Bank> | null
   runs: Map<string, BankRun>
-  levers: Map<string, Lever[]>
+  /** `done` once every season is counted; till then, the quick first pass. */
+  levers: Map<string, { list: Lever[]; done: boolean }>
   paths: Map<number, Paths>
   leverage: Map<string, Leverage | null>
   revealOdds: Map<number, Record<number, Odds>>
-  trades: { ideas: TradeIdea[]; done: boolean } | null
+  /** `on` while its job is: one stopped or failed keeps what it had found. */
+  trades: { ideas: TradeIdea[]; done: boolean; on: boolean } | null
 }
 const nothingWorked = (): Worked => ({ season: null, bank: null, drawing: null, runs: new Map(), levers: new Map(), paths: new Map(), leverage: new Map(), revealOdds: new Map(), trades: null })
 
@@ -71,7 +73,14 @@ export type Session = {
   memo: Map<string, unknown>
 }
 
-let loaded: { opts: LoadOptions; data: LeagueData; staleAt: Map<string, number>; stale: boolean } | null = null
+/**
+ * The league `build` will build, or did: when each response it was made from was fetched, and the ones that have changed
+ * since with the league not yet redrawn for them (new lines while its own stand, a refresh that failed).
+ */
+type Loaded = { opts: LoadOptions; data: LeagueData; readAt: Map<string, number>; missed: Set<string> }
+let loaded: Loaded | null = null
+/** Counts loads: only the newest one's league is kept. */
+let loads = 0
 let current: Session | null = null
 
 /** Whether what is being worked out for `w` still has a screen to land on: a new build leaves it behind. */
@@ -88,26 +97,32 @@ export const once = <T>(s: Session, key: string, make: () => T): T => {
   return s.memo.get(key) as T
 }
 
-/** Reads a league into memory, from the cache as it stands where it can. The one on screen stays until `build`. */
+/**
+ * Reads a league into memory, from the cache as it stands where it can. The one on screen stays until `build`. One that
+ * ends after a newer load has begun is let go.
+ */
 export const load = async (opts: LoadOptions, onProgress: (msg: string) => void = () => {}) => {
-  const scope: CacheScope = { stale: true, usedStale: false, changed: false, staleAt: new Map() }
-  const data = await loadLeagueData(opts, onProgress, scope)
-  loaded = { opts, data, staleAt: scope.staleAt!, stale: scope.usedStale }
+  const id = ++loads
+  const readAt = new Map<string, number>()
+  const data = await loadLeagueData(opts, onProgress, { stale: true, usedStale: false, changed: false, readAt })
+  if (id === loads) loaded = { opts, data, readAt, missed: new Set() }
   return data
 }
 /** For a league that did not come from `load` (a test's, a saved one). */
-export const adopt = (opts: LoadOptions, data: LeagueData) => void (loaded = { opts, data, staleAt: new Map(), stale: false })
+export const adopt = (opts: LoadOptions, data: LeagueData) => void (loads++, (loaded = { opts, data, readAt: new Map(), missed: new Set() }))
 
 const lessonsOf = (data: LeagueData, models: Models, grades: Grades) =>
   learn(grades, (id) => data.players[id]?.pos, (id) => managerTerms(models.behavior.teams[id]))
 
 const MEMO_KEY = (d: LeagueData) => `ff:v3:week-memo:${d.league.league_id}:${d.league.season}:${d.state.week}`
 
+const sameWeek = (a: LeagueData, b: LeagueData) => a.league.league_id === b.league.league_id && a.league.season === b.league.season && a.state.week === b.state.week
+
 const open = (opts: LoadOptions, data: LeagueData, built: Built) => {
   const { core: analysis, models } = built
   const id = data.league.league_id
   const before = current
-  const same = before && before.data.league.league_id === id && before.data.league.season === data.league.season && before.data.state.week === data.state.week ? before : null
+  const same = before && sameWeek(before.data, data) ? before : null
   if (before?.worked.bank && before.built !== built) releaseBank(before.worked.bank)
   const grades = loadGrades(id)
   const memo = new Map<string, unknown>()
@@ -142,35 +157,59 @@ export const build = () => {
  */
 export const refresh = async (): Promise<'none' | 'figures' | 'model'> => {
   const s = session()
-  const from = loaded && modelKey(loaded.data) === modelKey(s.data) ? loaded.staleAt : new Map<string, number>()
-  const scope: CacheScope = { usedStale: false, changed: false, changedKeys: new Set(), failed: new Set() }
-  const r = await refreshLeague(s.opts, s.data, scope, from)
-  // Another league was opened while this one was being read.
-  if (current !== s) return 'none'
+  const from = loaded
+  // Something newer than the screen waits for `build`: this league read again, or another one.
+  if (!from || modelKey(from.data) !== modelKey(s.data)) return from?.data.league.league_id === s.data.league.league_id ? 'model' : 'none'
+  const at = loads
+  const changedKeys = new Set(from.missed)
+  const readAt = new Map<string, number>()
+  // The cache has these now, so the next refresh won't find them changed.
+  const missed = () => {
+    if (loaded && modelKey(loaded.data) === modelKey(s.data)) for (const k of changedKeys) loaded.missed.add(k)
+  }
+  let r: Awaited<ReturnType<typeof refreshLeague>>
+  try {
+    r = await refreshLeague(s.opts, s.data, { usedStale: false, changed: changedKeys.size > 0, changedKeys, readAt }, from.readAt)
+  } catch (e) {
+    missed()
+    throw e
+  }
+  // Another league was asked for, or this one built again, while it was being read.
+  if (current !== s || loaded !== from || loads !== at) {
+    missed()
+    return 'none'
+  }
+  from.missed = new Set(r.behind ? [...changedKeys].filter(isLines) : [])
   if (!r.data) return 'none'
-  loaded = { opts: s.opts, data: r.data, staleAt: new Map(), stale: false }
-  if (modelKey(r.data) !== modelKey(s.data)) return 'model'
+  const rebuilt = modelKey(r.data) !== modelKey(s.data)
+  loaded = { opts: s.opts, data: r.data, readAt: rebuilt ? readAt : from.readAt, missed: from.missed }
+  if (rebuilt) return 'model'
   open(s.opts, r.data, s.built)
   return 'figures'
 }
+
+/** The league and week of `s` as they are now: a refresh may have put them on screen again since. Null once they are gone. */
+const nowOf = (s: Session) => (current && sameWeek(current.data, s.data) ? current : null)
 
 /** The coming week's projected stat lines (team totals, streamers' reasons) and news on your players. Never rejects. */
 export const extras = async () => {
   const s = session()
   const mine = s.me != null ? s.analysis.teamById[s.me].players : []
   const [lines, news] = await Promise.all([inSeason(s.data) ? getWeekStatLines(s.data.league.season, s.data.state.week).catch(() => null) : null, loadNews(mine, s.data.players).catch(() => ({}))])
-  if (current !== s) return
-  s.statLines = lines ?? s.statLines
-  s.news = { ...s.news, ...news }
-  s.memo.clear()
+  const on = nowOf(s)
+  if (!on) return
+  on.statLines = lines ?? on.statLines
+  on.news = { ...on.news, ...news }
+  on.memo.clear()
 }
 /** News on these players, for a tray. */
 export const readNews = async (ids: string[]) => {
   const s = session()
   const news = await loadNews(ids, s.data.players).catch(() => ({}))
-  if (current !== s) return
-  s.news = { ...s.news, ...news }
-  s.memo.clear()
+  const on = nowOf(s)
+  if (!on) return
+  on.news = { ...on.news, ...news }
+  on.memo.clear()
 }
 
 export const setLive = (live: LiveMemo) => {

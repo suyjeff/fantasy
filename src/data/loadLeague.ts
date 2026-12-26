@@ -818,6 +818,8 @@ export const nextLoadId = () => ++loads
 
 /** How old a drawn copy of the prop board may be and still stand for the visit when a newer one comes in, ms. */
 const LINES_STAND = 3 * 60 * 60_000
+/** The prop board's responses, by cache key. */
+export const isLines = (key: string) => key === 'lines:nfl' || key.startsWith('proj-lines2:')
 
 /**
  * What a background check found: nothing to redraw, a patch of fields no model reads, or the league rebuilt. `behind`: the
@@ -835,7 +837,7 @@ const CHECK_READS = /\/state\/nfl$|\/league\/\d+$|^drafts:/
  */
 const light = (key: string, drawn: LeagueData, drawnAt: Map<string, number> | undefined, now: number): 'trending' | 'lines' | number | null => {
   if (key.includes('/players/nfl/trending/add')) return 'trending'
-  if (key === 'lines:nfl' || key.startsWith('proj-lines2:')) {
+  if (isLines(key)) {
     const t = drawnAt?.get(key)
     return t == null || now - t < LINES_STAND ? 'lines' : null
   }
@@ -874,7 +876,8 @@ const reload = async (opts: LoadOptions, drawn: LeagueData, s: CacheScope) => {
  *     model builds again;
  *   - else the league loaded again (from the cache, now fresh) and merged over the drawn one: unchanged parts keep their
  *     identity, and a load whose model inputs came out the same is still a patch, or nothing.
- * `drawnAt` is when each copy the drawn load served stale was fetched.
+ * `drawnAt` is when each copy the drawn league was made from was fetched; one it leaves out counts as recent. `s.readAt`
+ * covers the league loaded again too.
  */
 export const refreshLeague = async (opts: LoadOptions, drawn: LeagueData, s: CacheScope, drawnAt?: Map<string, number>): Promise<Refreshed> => {
   const none: Refreshed = { data: null }
@@ -925,7 +928,7 @@ export const refreshLeague = async (opts: LoadOptions, drawn: LeagueData, s: Cac
       return { data: patchLeague(drawn, patch), behind }
     }
   }
-  const m = mergeLeague(drawn, await reload(opts, drawn, { usedStale: false, changed: false, uses: s.uses }))
+  const m = mergeLeague(drawn, await reload(opts, drawn, { usedStale: false, changed: false, uses: s.uses, readAt: s.readAt }))
   return { data: m.kind === 'none' ? null : m.data }
 }
 

@@ -35,7 +35,7 @@ export type TeamRef = { id: string; name: string; owner: string; avatar: string 
 export type ScoreKind = 'proj' | 'live' | 'final' | 'banked'
 export type Score = { kind: ScoreKind; value: Figure }
 
-/** What the reveal still holds back: which week, and when it drops. Rankings are absent while this is there. */
+/** What the reveal still holds back: which week, and when it drops. Rankings, and the playoff odds beside them, are absent while this is there. */
 export type Hold = { week: number; at: number; drops: string; in: string | null }
 
 /** A projection as ours, and Sleeper's beside it. */
@@ -360,7 +360,7 @@ export type TradeCard = {
   reasons: ReasonLine[]
 }
 export type TradeIdeasSlice = {
-  /** The trade search: not asked for, still going (the cards are what it has so far), or done. */
+  /** The trade search: not going (never asked for, or stopped short: the cards are what it had), going, or done. */
   search: 'none' | 'running' | 'done'
   sort: 'mine' | 'likely' | 'balanced'
   total: number
@@ -715,7 +715,8 @@ export type LoadedSlice = { leagueId: string; league: string; season: string; we
 export type TeamName = { id: string; name: string; owner: string }
 /** After a refresh: nothing moved, some figures did (ask again), or the model has to be built again (`build`). */
 export type RefreshSlice = { change: 'none' | 'figures' | 'model' }
-export type LiveArg = { /** ESPN's scoreboard, Sleeper's schedule, its week of stats, and the league's matchups; null for one that failed. */ board: unknown; schedule: unknown; stats: unknown; matchups: unknown; at: number }
+export type LiveArg = { /** The league and week they were asked for (LoadedSlice's). */ league: string; week: number; /** ESPN's scoreboard, Sleeper's schedule, its week of stats, and the league's matchups; null for one that failed. */ board: unknown; schedule: unknown; stats: unknown; matchups: unknown; at: number }
+/** Whether to keep asking for scores; else when to ask `poll` again: a kickoff window opening, or the week settling. */
 export type PollSlice = { poll: boolean; wake: number | null; settled: boolean }
 export type JobKind = 'season' | 'trades' | 'whatIf' | 'levers' | 'paths' | 'leverage' | 'revealOdds'
 /** Where a job stands. `changed`: there is more to show than at the last step, so ask its screens again. */

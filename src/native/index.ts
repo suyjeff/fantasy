@@ -6,7 +6,7 @@
 import { ACCEPT_VERSION } from '@/engine/behavior'
 import { PRICING_VERSION } from '@/engine/currency'
 import { setKernel } from '@/engine/kernelHost'
-import { takeReplies, type LiveReplies } from '@/engine/liveSlate'
+import { pollFrom, takeReplies, type LiveReplies } from '@/engine/liveSlate'
 import { revealSeenKey } from '@/engine/recap'
 import { teamDisplayName } from '@/engine/analysis'
 import { setHost } from '@/data/host'
@@ -20,7 +20,7 @@ import { player, players, search, settings } from './screens/players'
 import { freeAgents, lineup, roster, startSit, streamers, waiver, waivers } from './screens/team'
 import { compare, deal, dealRoster, editDeal, targets, tradeDeal, tradeIdeas } from './screens/trades'
 import { game, matchup, week, widget } from './screens/week'
-import { acceptReader, build, extras, landed, load, pricer, readNews, refresh, session, setGrades, setLive, setReads, weekOf, type Session } from './session'
+import { acceptReader, build, extras, landed, load, pricer, readNews, refresh, session, setGrades, setLive, setReads, type Session } from './session'
 import type { DealArg, Grade, GradeWhy, JobKind, LiveArg, LoadArg, LoadedSlice, PollSlice, RefreshSlice, TradeArg } from './types'
 
 // ---------- Screens ----------
@@ -106,14 +106,20 @@ const open = async (arg: string, onProgress?: (msg: string) => void) => {
 }
 
 const poll = (): PollSlice => {
-  const w = weekOf(session())
-  return { poll: w.poll, wake: w.wake, settled: w.settled }
+  const s = session()
+  const { poll, wake, settled } = pollFrom(s.data, s.live, Date.now())
+  // With no reply landing: kept, for good.
+  if (settled && !s.live.settled) setLive({ ...s.live, settled })
+  return { poll, wake, settled }
 }
-/** A round of live replies, each as its server sent it, null for one that failed; answers when to ask again. */
+/**
+ * A round of live replies, each as its server sent it, null for one that failed; answers when to ask again. Ones asked
+ * for before another league or week was opened are let go.
+ */
 const live = (arg: string) => {
   const s = session()
-  const { at, ...r } = JSON.parse(arg) as LiveArg
-  setLive(takeReplies(s.data, s.live, r as LiveReplies, at))
+  const { league, week, at, ...r } = JSON.parse(arg) as LiveArg
+  if (league === s.data.league.league_id && week === s.data.state.week) setLive(takeReplies(s.data, s.live, r as LiveReplies, at))
   return json(poll())
 }
 
