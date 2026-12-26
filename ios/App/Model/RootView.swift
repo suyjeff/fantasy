@@ -29,7 +29,7 @@ private struct Tabs: View {
 
     var body: some View {
         TabView(selection: $app.tab) {
-            Tab("Week", systemImage: "football", value: TabName.week) { NothingYet(.week) }
+            Tab("Week", systemImage: "football", value: TabName.week) { WeekScreen(league: league) }
             Tab("Team", systemImage: "person.3", value: TabName.team) { NothingYet(.team) }
             Tab("Trades", systemImage: "arrow.left.arrow.right", value: TabName.trades) { NothingYet(.trades) }
             Tab("League", systemImage: "trophy", value: TabName.league) { NothingYet(.league) }

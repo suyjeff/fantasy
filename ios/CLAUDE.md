@@ -97,6 +97,8 @@ The fixtures are the golden leagues' 76 runs, and written twice they are the sam
 - To open something, wrap it in `Opens(route, said:)`. There is one sheet, `Tray`, and it shows the last route of the trail. A new tray is a case in `Route` and one in `Tray`.
 - A button that opens a route is `open <path>` to a test. A tray's leading button is `route <path>`, from the trail, and its title `shows <path>`, from what the engine answered: the test compares the two.
 - `Slices` and `Design` both have a `Figure`, a `Tone` and a `ScoreKind`. In `App/` the plain names are Design's (`App/Shared/Names.swift`).
+- `-fixture wk5` opens a test league with no network and its own clock: `live13` (Sunday), `wk13`, `superflex9`, `playoffs15`, `results13` or `preseason`. Add `-state saved`, `loading`, `failed` or `trouble` to hold it there; `saved` needs one plain launch first. `-user <name> -league <id>` opens a real one.
+- `UITests/WeekTests.swift` reads every figure on Week against `ios/Fixtures`. A new figure on Week goes in its `figures`.
 
 ## Rules
 
