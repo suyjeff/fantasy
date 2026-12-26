@@ -183,10 +183,17 @@ final class WeekTests: XCTestCase {
         let (model, mine) = (app.descendants(matching: .any)["model"], app.descendants(matching: .any)["yours"])
         XCTAssertTrue(model.waitForExistence(timeout: 10), "It has no figure of the model's")
         XCTAssertFalse(mine.exists, "There is a read before one is set")
-        app.sliders["your-read"].adjust(toNormalizedSliderPosition: 1.0 / 6)
+        // The tool aims a little off now and then, as a finger does.
+        let slider = app.sliders["your-read"]
+        let read = "minus 25 percent"
+        for _ in 0..<4 where !said(slider.value as? String ?? "").contains(read) {
+            slider.adjust(toNormalizedSliderPosition: 1.0 / 6)
+            Thread.sleep(forTimeInterval: 1)
+        }
+        XCTAssertTrue(said(slider.value as? String ?? "").contains(read), "The slider says \(slider.value ?? "nothing")")
         XCTAssertTrue(mine.waitForExistence(timeout: 10), "No read was set")
-        let figure = NSPredicate(format: "label CONTAINS %@", his.yours.proj.text.string)
-        wait(for: [expectation(for: figure, evaluatedWith: mine)], timeout: 10)
+        let figure = expectation(for: NSPredicate(format: "label CONTAINS %@", his.yours.proj.text.string), evaluatedWith: mine)
+        XCTAssertEqual(XCTWaiter.wait(for: [figure], timeout: 10), .completed, "Yours says \(mine.label)")
         XCTAssertTrue(model.label.contains(his.proj.ours.text.string), "The model's figure moved: \(model.label)")
         Thread.sleep(forTimeInterval: 1)
         keep(app.screenshot(), as: "player-read-light")

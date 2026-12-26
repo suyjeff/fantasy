@@ -12,8 +12,9 @@ struct YourReadPanel: View {
     let league: League
     @State private var stop: Int
     @State private var scope: ReadScope
-    /// What is still being saved: until it is, the slice may be from before.
     @State private var saving = 0
+    /// The last one set, until a slice comes back with it: one from before would move the slider under the finger.
+    @State private var said: ReadArg?
     @State private var trouble: String?
 
     init(slice: PlayerSlice, yours: PlayerSlice.YourRead, league: League) {
@@ -51,7 +52,10 @@ struct YourReadPanel: View {
             if let trouble { Text(trouble).textRole(.rowDetail).toned(.neg) }
         }
         .sensoryFeedback(.tick, trigger: stop)
-        .onChange(of: yours) { if saving == 0 { settle() } }
+        .onChange(of: yours) {
+            if let said, said.pct != yours.pct || (said.pct != 0 && said.scope != yours.scope) { return }
+            settle()
+        }
         // Here and not where it failed: that knows only the slice from when it began.
         .onChange(of: saving) { if saving == 0, trouble != nil { settle() } }
     }
@@ -80,6 +84,7 @@ struct YourReadPanel: View {
     /// Goes on if the tray is closed meanwhile.
     private func save() {
         let read = ReadArg(slice.player.id, pct: yours.stops[stop].pct, scope: scope)
+        said = read
         saving += 1
         trouble = nil
         Task {
@@ -87,5 +92,5 @@ struct YourReadPanel: View {
             saving -= 1
         }
     }
-    private func settle() { (stop, scope) = (yours.stop, yours.lasts) }
+    private func settle() { (stop, scope, said) = (yours.stop, yours.lasts, nil) }
 }

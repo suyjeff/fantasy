@@ -18,7 +18,7 @@ struct LiveAccessory: View {
                 if placement != .inline { Crest(team: row.a.team, size: 26) }
                 ScoreText(row.a.score)
                 Spacer(minLength: 4)
-                if !row.a.win.isNone { Text("\(row.a.win.text) to win").detailed().lineLimit(1) }
+                if !row.a.win.isNone { Text(placement == .inline ? row.a.win.text : "\(row.a.win.text) to win").detailed().lineLimit(1) }
                 Spacer(minLength: 4)
                 ScoreText(row.b.score)
                 if placement != .inline { Crest(team: row.b.team, size: 26) }
