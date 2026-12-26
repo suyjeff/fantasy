@@ -32,6 +32,7 @@ private struct TeamPage: View {
                 }
             }
             StatGrid(stats)
+            if !slice.playoffs.isNone, !slice.ahead.isEmpty { Onward("Ways In", to: .paths(slice.team.id), said: "Ways in for \(slice.team.name)") }
             if let summary = slice.summary { Text(summary).textRole(.rowDetail).fixedSize(horizontal: false, vertical: true) }
         }
         if let next = slice.next {

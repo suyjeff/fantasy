@@ -42,6 +42,10 @@ public enum Route: Codable, Hashable, Sendable {
   case waiver(PlayerID)
   /// A trade with one team, by `TradeArg.key`.
   case trade(String)
+  /// The playoff bracket.
+  case bracket
+  /// The ways a team gets in, record by record.
+  case paths(TeamID)
   case settings
 
   /// The three sizes of thing (plans/ios/PLAN.md, section 10), and a tab, which isn't a tray.
@@ -56,7 +60,7 @@ public enum Route: Codable, Hashable, Sendable {
     switch self {
     case .tab, .part: .root
     case .player, .game, .waiver: .look
-    case .team, .matchup, .startSit, .trade, .settings: .read
+    case .team, .matchup, .startSit, .trade, .bracket, .paths, .settings: .read
     }
   }
 
@@ -65,6 +69,8 @@ public enum Route: Codable, Hashable, Sendable {
     switch self {
     case .tab, .part, .player, .team, .startSit, .waiver, .settings: "Not in this league"
     case .trade: "Somebody in it has moved"
+    case .bracket: "No bracket yet"
+    case .paths: "The regular season has no games left"
     case .matchup: "Not playing each other this week"
     case .game: "Not one of this week's games"
     }
@@ -82,6 +88,8 @@ public enum Route: Codable, Hashable, Sendable {
     case .startSit(let ids): "startsit/" + ids.map(\.rawValue).joined(separator: "/")
     case .waiver(let id): "waiver/\(id)"
     case .trade(let key): "trade/\(key)"
+    case .bracket: "bracket"
+    case .paths(let id): "paths/\(id)"
     case .settings: "settings"
     }
   }
@@ -98,6 +106,8 @@ public enum Route: Codable, Hashable, Sendable {
     case ("trade", 2):
       if TradeArg(key: parts[1]) == nil { return nil }
       self = .trade(parts[1])
+    case ("bracket", 1): self = .bracket
+    case ("paths", 2): self = .paths(TeamID(parts[1]))
     case ("settings", 1): self = .settings
     case (let name?, 1):
       if let tab = TabName(rawValue: name) { self = .tab(tab) } else if let part = TabPart(rawValue: name) { self = .part(part) } else { return nil }

@@ -519,7 +519,7 @@ export type RaceSlice = {
   /** The other bracket, by name, and its odds of finishing last or winning it. */
   bowl: { name: string; rows: { team: TeamRef; p: Figure }[] } | null
 }
-export type WhatIfGame = { key: string; week: number; a: TeamRef; b: TeamRef; pA: Figure; pick: string | null; mine: boolean; /** How far it moves your odds; null until worked out. */ swing: Figure | null }
+export type WhatIfGame = { key: string; week: number; a: TeamRef; b: TeamRef; pA: Figure; pB: Figure; pick: string | null; mine: boolean; /** How far it moves your odds, and your odds if each side wins; null until worked out. */ swing: Figure | null; ifA: Figure | null; ifB: Figure | null }
 export type WhatIfSlice = {
   luck: 'calm' | 'normal' | 'chaos'
   picks: { key: string; winner: string }[]

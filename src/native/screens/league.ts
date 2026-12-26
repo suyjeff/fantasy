@@ -176,7 +176,7 @@ export const whatIf = (s: Session, a: WhatIfArg): WhatIfSlice | null => {
   const key = setupKey(locks, a.luck)
   const plain = s.worked.levers.get(setupKey({}, 'normal'))?.list ?? null
   const levers = s.worked.levers.get(key)?.list ?? plain
-  const swing = new Map((levers ?? []).map((l) => [l.key, l.swing]))
+  const lever = new Map((levers ?? []).map((l) => [l.key, l]))
   const rows = (sim: Record<number, SimTeam>) => raceOrder(teamIds(s), sim).map((id) => raceLine(s, id, sim))
   const untouched = !Object.keys(locks).length && a.luck === 'normal'
   const run = s.worked.runs.get(key)
@@ -186,8 +186,9 @@ export const whatIf = (s: Session, a: WhatIfArg): WhatIfSlice | null => {
     games: schedule.map((g) => {
       const k = lockKey(g)
       const p = gameWinProb(f, g)
-      const v = swing.get(k)
-      return { key: k, week: g.week, a: teamRef(s, g.a), b: teamRef(s, g.b), pA: chance(p), pick: locks[k] == null ? null : String(locks[k]), mine: g.a === s.me || g.b === s.me, swing: v == null ? null : share(v) }
+      const l = lever.get(k)
+      const [ifA, ifB] = l ? (l.a === g.a ? [l.ifA, l.ifB] : [l.ifB, l.ifA]) : [null, null]
+      return { key: k, week: g.week, a: teamRef(s, g.a), b: teamRef(s, g.b), pA: chance(p), pB: chance(1 - p), pick: locks[k] == null ? null : String(locks[k]), mine: g.a === s.me || g.b === s.me, swing: l ? share(l.swing) : null, ifA: ifA == null ? null : chance(ifA), ifB: ifB == null ? null : chance(ifB) }
     }),
     top: topGames(plain, schedule).map(lockKey),
     before: rows(f.sim),

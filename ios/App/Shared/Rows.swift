@@ -28,6 +28,26 @@ struct Opens<Label: View>: View {
     }
 }
 
+/// A row that is only a way to somewhere.
+struct Onward: View {
+    let title: String
+    let route: Route
+    let said: String
+
+    init(_ title: String, to route: Route, said: String? = nil) { (self.title, self.route, self.said) = (title, route, said ?? title) }
+
+    var body: some View {
+        Opens(route, said: said) {
+            HStack {
+                Text(title).textRole(.rowName)
+                Spacer(minLength: 8)
+                IconImage(.forward, size: 18)
+            }
+            .toned(.accent)
+        }
+    }
+}
+
 struct Face: View {
     let player: PlayerRef
     var size: CGFloat = 36

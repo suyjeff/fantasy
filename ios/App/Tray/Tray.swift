@@ -81,6 +81,8 @@ private struct TrayContent: View {
         case .startSit(let ids): StartSitTray(ids: ids, league: league)
         case .waiver(let id): WaiverTray(id: id, league: league)
         case .trade(let key): TradeTray(key: key, league: league)
+        case .bracket: BracketTray(league: league)
+        case .paths(let id): PathsTray(id: id, league: league)
         case .settings: SettingsTray(league: league)
         case .tab, .part: EmptyView()
         }

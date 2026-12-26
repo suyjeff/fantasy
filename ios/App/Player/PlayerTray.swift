@@ -80,14 +80,7 @@ private struct PlayerPage: View {
         }
         if slice.owner == nil {
             Panel("Waivers") {
-                Opens(.waiver(slice.player.id), said: "What to bid on \(slice.player.name)") {
-                    HStack {
-                        Text("What to Bid").textRole(.rowName)
-                        Spacer(minLength: 8)
-                        IconImage(.forward, size: 18)
-                    }
-                    .toned(.accent)
-                }
+                Onward("What to Bid", to: .waiver(slice.player.id), said: "What to bid on \(slice.player.name)")
             }
         }
         if let owner = slice.owner {

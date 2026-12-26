@@ -24,6 +24,8 @@ final class AppModel {
     }
     /// Nil until one has been picked.
     private(set) var league: League?
+    /// The results picked on the race, while it is being played with. Nil shows it as it is.
+    var whatIf: WhatIfArg?
     /// The screen's height, which a tray's is measured against.
     var height: CGFloat = 0
     /// The time where the league is: a test league's stands still.
@@ -72,7 +74,7 @@ final class AppModel {
 
     /// Opens a league, and it is the one opened next time. The trays go, since what they show is the last one's.
     func choose(_ asked: LoadArg) {
-        trail = Trail(tab: trail.tab)
+        (trail, whatIf) = (Trail(tab: trail.tab), nil)
         price(asked)
     }
     /// The same league, priced another way.
@@ -108,7 +110,7 @@ final class AppModel {
     func startOver() {
         shut()
         home.startOver()
-        (league, trail) = (nil, Trail())
+        (league, trail, whatIf) = (nil, Trail(), nil)
     }
     private func shut() {
         kept?.close()

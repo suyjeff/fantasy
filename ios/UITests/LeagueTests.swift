@@ -37,6 +37,44 @@ final class LeagueTests: XCTestCase {
         }
     }
 
+    /// A result picked moves everyone's odds, to what the engine says of the same picks.
+    @MainActor func testWhatIf() throws {
+        continueAfterFailure = true
+        let app = try league("wk13", page: "Playoffs")
+        app.buttons["What If…"].firstMatch.tap()
+        let side = app.buttons["pick 13:4:8 4"].firstMatch
+        XCTAssertTrue(side.waitForExistence(timeout: 60), "There is no game to pick")
+        keep(app.screenshot(), as: "league-whatif-light")
+        side.tap()
+        let picked = try XCTUnwrap(try Fixture.all("wk13", "whatIf").first { $0.picks.items.count == 1 })
+        let odds = try XCTUnwrap(picked.after.items.first { $0.team.mine.isTrue }).playoffs.figure
+        let bar = app.staticTexts["what if"].firstMatch
+        let settled = NSPredicate(format: "label CONTAINS %@ AND label CONTAINS '1 result picked'", said(odds ?? ""))
+        XCTAssertEqual(XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: settled, object: bar)], timeout: 30), .completed, "\(bar.label) isn't \(odds ?? "")")
+        keep(app.screenshot(), as: "league-whatif-picked-light")
+        try auditScreen(app, XCUIAccessibilityAuditType.all.subtracting(.dynamicType), "league-whatif-light")
+    }
+
+    @MainActor func testPathsAndBracket() throws {
+        continueAfterFailure = true
+        let app = try league("wk13", "-appearance", "dark")
+        app.buttons["open team/4"].firstMatch.tap()
+        app.buttons["open paths/4"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["shows paths/4"].waitForExistence(timeout: 60), "The ways in didn't open")
+        Thread.sleep(forTimeInterval: 2)
+        keep(app.screenshot(), as: "league-paths-dark")
+        try auditTray(app, "paths/4", "league-paths-dark")
+
+        let late = try league("playoffs15", page: "Playoffs")
+        let bracket = late.buttons["open bracket"].firstMatch
+        for _ in 0..<6 where !bracket.isHittable { late.swipeUp() }
+        bracket.tap()
+        XCTAssertTrue(late.staticTexts["shows bracket"].waitForExistence(timeout: 20), "The bracket didn't open")
+        Thread.sleep(forTimeInterval: 2)
+        keep(late.screenshot(), as: "league-bracket-light")
+        try auditTray(late, "bracket", "league-bracket-light")
+    }
+
     @MainActor func testLargest() throws {
         continueAfterFailure = true
         let app = try league("wk13", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL")

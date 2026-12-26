@@ -111,6 +111,8 @@ public enum LeagueWords {
   public static func odds(_ slice: RaceSlice) -> [Odds] {
     slice.set ? [.title] : Odds.allCases.filter { odds in slice.rows.contains { !odds.figure($0).isNone } }
   }
+  /// Whether there are results left to pick, and odds for them to move.
+  public static func plays(_ slice: RaceSlice) -> Bool { !slice.set && slice.weeksLeft > 0 && slice.rows.contains { !$0.playoffs.isNone } }
   /// "4 weeks left, 6 spots".
   public static func race(_ slice: RaceSlice) -> String? {
     guard !slice.set, slice.weeksLeft > 0 else { return nil }

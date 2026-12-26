@@ -42,8 +42,10 @@ public enum TradeWords {
   public static func instead(_ card: TradeCard) -> String { "Or send \(names(card.give.map(\.player)))" }
   /// "Smith", "Smith and Pitts", "Smith, Pitts and Diggs".
   public static func names(_ players: [PlayerRef]) -> String {
-    let all = players.map(\.short)
-    return all.count > 1 ? all.dropLast().joined(separator: ", ") + " and " + all.last! : all.first ?? ""
+    list(players.map(\.short))
+  }
+  public static func list(_ names: [String]) -> String {
+    names.count > 1 ? names.dropLast().joined(separator: ", ") + " and " + names.last! : names.first ?? ""
   }
   /// The trade in a sentence, for VoiceOver.
   public static func spoken(_ card: TradeCard) -> [String?] {
