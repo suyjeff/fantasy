@@ -6,6 +6,10 @@ public struct LoadedSlice: Codable, Equatable, Sendable {
   public var teams: [TeamName]
   @Nullable public var me: TeamID?
   public var warnings: [String]
+  /// When what it was read from was: now, or as old as the oldest of its own copies.
+  public var at: Timestamp
+  /// It and its build are the last visit's, and `build` has nothing to work out.
+  public var saved: Bool
 }
 
 public struct TeamName: Codable, Equatable, Sendable, Identifiable {

@@ -711,7 +711,7 @@ export type LoadArg = {
   horizon: 'next6' | 'regular' | 'playoffs' | null
   playoffWeight: number | null
 }
-export type LoadedSlice = { leagueId: string; league: string; season: string; week: number; teams: TeamName[]; /** Which roster is yours; null when it can't be told. */ me: string | null; warnings: string[] }
+export type LoadedSlice = { leagueId: string; league: string; season: string; week: number; teams: TeamName[]; /** Which roster is yours; null when it can't be told. */ me: string | null; warnings: string[]; /** When it was read: now, or when the oldest of its own copies was. */ at: number; /** Its build came with it from the last visit, so `build` has nothing to work out. */ saved: boolean }
 export type TeamName = { id: string; name: string; owner: string }
 /** After a refresh: nothing moved, some figures did (ask again), or the model has to be built again (`build`). */
 export type RefreshSlice = { change: 'none' | 'figures' | 'model' }

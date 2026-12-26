@@ -1,0 +1,291 @@
+import Client
+import Engine
+import Foundation
+import Observation
+import Slices
+
+/// The league on screen. `open` draws Week from the last visit at once, then starts the engine on what was saved, reads what
+/// is due again, and puts new figures in the old ones' place. Screens watch `week`, and ask for the rest again whenever
+/// `round` moves:
+///
+///     .task(id: league.round) { roster = try? await league.ask(.roster) }
+@MainActor @Observable
+public final class League {
+  public enum Stage: Equatable, Sendable {
+    case closed
+    /// Reading the league: what it is on, empty at first.
+    case opening(String)
+    case building
+    case ready
+    /// It didn't open, and why. `week` may still hold the last visit's.
+    case failed(String)
+  }
+
+  public private(set) var stage = Stage.closed
+  /// Which league, from `open` on.
+  public private(set) var asked: LoadArg?
+  /// Its name, teams and yours, once it is read.
+  public private(set) var about: LoadedSlice?
+  /// Nil only on a league's first visit, until it is built.
+  public private(set) var week: Shown<WeekSlice>?
+  /// Goes up whenever a screen could have something new to say.
+  public private(set) var round = 0
+  public private(set) var refreshing = false
+  /// Why the last refresh failed; what is on screen stands, as old as it says. Nil once one works.
+  public private(set) var trouble: String?
+
+  /// The app is on screen. Out of sight, nothing is read.
+  public var inFront = false {
+    didSet {
+      guard inFront != oldValue else { return }
+      if !inFront { pause() } else if failed, let asked { open(asked) } else { start() }
+    }
+  }
+
+  @ObservationIgnored private let engine: any LeagueEngine
+  @ObservationIgnored private let saved: SavedSlices
+  @ObservationIgnored private let tidy: @Sendable () async -> Void
+  @ObservationIgnored private let clock: any Clock<Duration>
+  @ObservationIgnored private let now: @Sendable () -> Date
+
+  /// How often a league in front is read again, how soon after that has failed, and how long nothing has to have moved
+  /// before it is saved.
+  static let (every, again, quiet) = (Duration.seconds(600), Duration.seconds(60), Duration.seconds(4))
+
+  /// Counts opens: work begun for another league lands nowhere.
+  @ObservationIgnored private var turn = 0
+  /// Read and built.
+  @ObservationIgnored private var ready: Task<Void, any Error>?
+  @ObservationIgnored private var launch: Task<Void, Never>?
+  @ObservationIgnored private var beat: Task<Void, Never>?
+  @ObservationIgnored private var reading: Task<Void, Never>?
+  @ObservationIgnored private var saving: Task<Void, Never>?
+  /// When what the engine has was read, and whether that was since the league was opened.
+  @ObservationIgnored private var asOf = (at: Date.distantPast, current: false)
+  /// Weeks asked for, and the newest on screen.
+  @ObservationIgnored private var weeks = (asked: 0, shown: 0)
+  @ObservationIgnored private var tidied = false
+
+  public init(
+    engine: any LeagueEngine, saved: SavedSlices, tidy: @escaping @Sendable () async -> Void = {},
+    clock: any Clock<Duration> = ContinuousClock(), now: @escaping @Sendable () -> Date = { Date() }
+  ) {
+    self.engine = engine
+    self.saved = saved
+    self.tidy = tidy
+    self.clock = clock
+    self.now = now
+  }
+
+  // ---------- Opening ----------
+
+  /// Opens a league in place of the one that is. Does nothing for the one that already is, unless it failed.
+  public func open(_ league: LoadArg) {
+    if league == asked, !failed { return }
+    for work in [launch, beat, reading, saving] { work?.cancel() }
+    ready?.cancel()
+    (launch, beat, reading, saving) = (nil, nil, nil, nil)
+    turn += 1
+    if league != asked { about = nil }
+    asked = league
+    week = saved.read(.week, of: league)
+    (trouble, refreshing, stage) = (nil, false, .opening(""))
+    let turn = turn
+    let ready = Task { try await read(league, turn) }
+    self.ready = ready
+    launch = Task {
+      guard (try? await ready.value) != nil, turn == self.turn else { return }
+      // A first visit has nothing on screen. Any other keeps what it has until this week's stakes are in too.
+      if week == nil { await show() }
+      await playSeason()
+      await show()
+      guard turn == self.turn else { return }
+      launch = nil
+      start()
+    }
+  }
+  private var failed: Bool { if case .failed = stage { true } else { false } }
+
+  /// Tries again: to open, or to refresh.
+  public func retry() async {
+    if failed, let asked { open(asked) } else { await refresh() }
+  }
+
+  private func read(_ league: LoadArg, _ turn: Int) async throws {
+    do {
+      let about = try await engine.load(league) { step in
+        Task { @MainActor in self.on(step, turn) }
+      }
+      try check(turn)
+      (self.about, stage) = (about, .building)
+      asOf = (about.at.date, false)
+      try await engine.build()
+      try check(turn)
+      stage = .ready
+    } catch {
+      if turn == self.turn { stage = .failed(error.localizedDescription) }
+      throw error
+    }
+  }
+  private func on(_ step: String, _ turn: Int) {
+    if turn == self.turn, case .opening = stage { stage = .opening(step) }
+  }
+  private func check(_ turn: Int) throws { if turn != self.turn { throw CancellationError() } }
+
+  // ---------- Screens ----------
+
+  /// What a screen shows now, once the league is built. Throws when it doesn't open, or another is opened meanwhile.
+  public func ask<Arg, Slice>(_ screen: Screen<Arg, Slice>, _ arg: Arg) async throws -> Slice {
+    let turn = try await built()
+    let slice = try await engine.ask(screen, arg)
+    try check(turn)
+    return slice
+  }
+  /// The same, kept for `last`.
+  public func ask<Slice>(_ screen: Screen<NoArg, Slice>) async throws -> Slice {
+    let slice = try await ask(screen, NoArg())
+    if let asked { saved.write(slice, at: asOf.at, for: screen, of: asked) }
+    return slice
+  }
+  /// What a screen last said, on this visit or the one before: to draw while `ask` waits.
+  public func last<Slice>(_ screen: Screen<NoArg, Slice>) -> Shown<Slice>? { asked.flatMap { saved.read(screen, of: $0) } }
+
+  /// Runs a job, giving where it stands whenever its screens are worth asking again (`JSEngine.run`).
+  public func run(_ job: Job) async throws -> AsyncThrowingStream<JobSlice, any Error> {
+    _ = try await built()
+    return engine.run(job, slice: .milliseconds(8))
+  }
+  /// News on these players, for a tray: ask for it again after.
+  public func readNews(_ players: [PlayerID]) async throws {
+    _ = try await built()
+    try await engine.readNews(players)
+  }
+
+  public func setRead(_ read: ReadArg) async throws { try await say { try await $0.setRead(read) } }
+  public func grade(_ grade: GradeArg) async throws { try await say { try await $0.grade(grade) } }
+  public func sawReveal(week: Int) async throws { try await say { try await $0.sawReveal(week: week) } }
+  private func say(_ words: (any LeagueEngine) async throws -> Void) async throws {
+    _ = try await built()
+    try await words(engine)
+    await show()
+  }
+
+  private func built() async throws -> Int {
+    guard let ready else { throw CancellationError() }
+    let turn = turn
+    try await ready.value
+    try check(turn)
+    return turn
+  }
+
+  /// Puts the week as the engine has it on screen, and tells the other screens to ask again.
+  private func show() async {
+    guard let asked else { return }
+    let (turn, asOf) = (turn, asOf)
+    weeks.asked += 1
+    let mine = weeks.asked
+    do {
+      let week = try await engine.ask(.week, NoArg())
+      let widget = try await engine.ask(.widget, NoArg())
+      // One asked for later may have come first.
+      guard turn == self.turn, mine > weeks.shown else { return }
+      weeks.shown = mine
+      self.week = Shown(week, at: asOf.at, current: asOf.current)
+      round += 1
+      saved.write(week, at: asOf.at, for: .week, of: asked)
+      saved.write(widget, at: asOf.at, for: .widget, of: asked)
+      saveSoon()
+    } catch {
+      if turn == self.turn { trouble = error.localizedDescription }
+    }
+  }
+
+  /// This week's stakes and everyone's odds, which come with a saved build and take a moment for a new one. Without them the
+  /// week stands all the same.
+  private func playSeason() async {
+    do { for try await _ in engine.run(.season, slice: .milliseconds(8)) {} } catch {}
+  }
+
+  // ---------- Keeping up ----------
+
+  /// Reads what is due again. One at a time: whoever asks while it is being read waits for the same.
+  public func refresh() async {
+    guard stage == .ready else { return }
+    if reading == nil {
+      let turn = turn
+      refreshing = true
+      reading = Task {
+        await readAgain(turn)
+        if turn == self.turn { (reading, refreshing) = (nil, false) }
+      }
+    }
+    await reading?.value
+  }
+
+  private func readAgain(_ turn: Int) async {
+    do {
+      if try await engine.refresh() == .model {
+        guard turn == self.turn else { return }
+        try await engine.build()
+        guard turn == self.turn else { return }
+        await playSeason()
+      }
+      guard turn == self.turn else { return }
+      (asOf, trouble) = ((now(), true), nil)
+      await show()
+      guard turn == self.turn else { return }
+      try await engine.extras()
+      if turn == self.turn { await show() }
+    } catch {
+      if turn == self.turn { trouble = error.localizedDescription }
+    }
+  }
+
+  private func start() {
+    guard inFront, stage == .ready, launch == nil, beat == nil else { return }
+    beat = Task { [weak self, clock] in
+      while !Task.isCancelled {
+        await self?.refresh()
+        guard let wait = self.map({ $0.trouble == nil ? Self.every : Self.again }), (try? await clock.sleep(for: wait)) != nil else { return }
+      }
+    }
+  }
+  private func pause() {
+    beat?.cancel()
+    beat = nil
+    // iOS gives an app moments from here.
+    if saving != nil { save() }
+  }
+
+  /// Keeps the league for the next launch once nothing has moved for a bit.
+  private func saveSoon() {
+    guard inFront else { return save() }
+    saving?.cancel()
+    saving = Task { [clock] in
+      guard (try? await clock.sleep(for: Self.quiet)) != nil else { return }
+      save()
+    }
+  }
+  private func save() {
+    saving?.cancel()
+    saving = nil
+    let first = !tidied
+    tidied = true
+    Task { [engine, tidy] in
+      // Nothing is lost but time: the next launch reads the replies again.
+      try? await engine.save()
+      if first { await tidy() }
+    }
+  }
+}
+
+#if canImport(JavaScriptCore)
+extension League {
+  /// The app's: everything it keeps is in `folder`.
+  public convenience init(in folder: URL, report: @escaping @Sendable (ScriptError) -> Void = { _ in }) {
+    let client = Client(folder: folder.appending(path: "http"))
+    let host = EngineHost(files: FileStore.areas(in: folder.appending(path: "engine")), fetch: client.fetch, report: report)
+    self.init(engine: JSEngine(host), saved: SavedSlices(folder.appending(path: "slices")), tidy: { await client.tidy() })
+  }
+}
+#endif

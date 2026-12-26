@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { getMatchups, getScoredProjections, getState, listUses, usesHold, type CacheScope, type Uses } from './sleeper'
-import { pageVersion, savedLeague } from './savedLeague'
+import { getMatchups, getScoredProjections, getState, listUses, type CacheScope, type Uses } from './sleeper'
+import { pageVersion } from './savedLeague'
+import { loadKey, readAt, readSaved } from './savedLoad'
 import { EspnError } from './espn'
-import { weekClock } from '@/engine/context'
 import { idle } from '@/shared/lib/idle'
-import { patchLeague, same } from './leagueMerge'
+import { patchLeague } from './leagueMerge'
 import { keepLeague, openLeague, readyLeague } from '@/engine/engineClient'
 import {
   currentWeekOf,
@@ -12,7 +12,6 @@ import {
   leagueCore,
   loadLeagueData,
   MAX_WEEK,
-  nextLoadId,
   planWeeks,
   providerName,
   refreshLeague,
@@ -45,37 +44,12 @@ const prefetchLeague = async (leagueId: string, mode: HorizonMode = DEFAULT_HORI
   }
 }
 
-/** What a load is keyed by: a change in any of these is a different page of data. */
-const loadKey = (o: LoadOptions) => JSON.stringify([o.provider ?? 'sleeper', 'username' in o ? o.username : null, o.leagueId ?? null, o.provider === 'espn' ? (o.teamId ?? null) : null, o.season ?? null, o.horizon ?? null, o.playoffWeight ?? null])
-
-/**
- * The league saved for this load, when it still stands, read as a load of it would be: `scope` says what it used and
- * whether any of it is due a check. Null when there is none to draw.
- */
+/** The league saved for this load, when it still stands (./savedLoad), handed to the engine with its build. */
 const openSaved = async (key: string, scope: CacheScope): Promise<LeagueData | null> => {
-  const v = pageVersion()
-  const saved = v ? await savedLeague(key, v) : null
-  const holds = saved && (await usesHold(saved.about.uses))
-  const body = holds && saved.body()
-  // The clock moves with no response changing: a game kicks off, a final injury report falls due.
-  if (!body || (body.clock && !same(body.clock, weekClock(body.schedule, body.horizon[0]?.week)))) return null
-  for (const [k, f, ttl] of saved.about.uses) scope.uses?.set(k, { f, ttl })
-  scope.usedStale = holds.stale
-  scope.staleAt = holds.staleAt
-  const data = { ...body, loadId: nextLoadId() }
-  openLeague(data, key, saved.about)
-  return data
-}
-
-/**
- * When the league on screen was read, for a check that failed: the oldest of its own copies (finished weeks aside) drawn
- * past their time and not read again. Null when the check got to all of them.
- */
-const readAt = (leagueId: string, drawnAt: Map<string, number>, failed?: Set<string>) => {
-  // An ESPN league's id is its number with a prefix (src/data/espn espnLeagueKey); its copies are keyed by the number.
-  const id = leagueId.replace('espn:', '')
-  const times = [...drawnAt].filter(([k]) => k.includes(id) && !k.endsWith(':final') && (!failed || failed.has(k))).map(([, t]) => t)
-  return times.length ? Math.min(...times) : null
+  const saved = await readSaved(key, scope)
+  if (!saved) return null
+  openLeague(saved.data, key, saved.about)
+  return saved.data
 }
 
 /** `d` with a warning that it could not be read again, and when it was. */

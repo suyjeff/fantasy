@@ -97,18 +97,28 @@ describe('another host', () => {
     expect(await cache.digest('x')).toBe('SHA-256:x')
   })
 
-  it('takes over the kept builds, and its failures are misses', async () => {
-    const m = new Map<string, unknown>()
-    const at = (build: string, part?: string) => `${build}/${part ?? ''}`
-    mod.setHost(other({ builds: { get: async (b, p) => m.get(at(b, p)), put: async (b, v, p) => void m.set(at(b, p), v) } }))
-    await cache.keepBuild('k', { n: 1 } as never)
+  it('keeps builds as text, and its failures are misses', async () => {
+    const builds = store()
+    const files = { replies: store(), leagues: store(), builds }
+    mod.setHost(other({ files }))
+    const made = { n: 1, attached: new Set(['x']) } as never
     await cache.keepPart('k', { what: 'season' }, { n: 2 })
-    expect([...m.keys()]).toEqual(['k/', 'k/season'])
-    expect([await cache.cachedBuild('k'), await cache.cachedPart('k', { what: 'season' }), await cache.cachedBuild('none')]).toEqual([{ n: 1 }, { n: 2 }, null])
-    const fails = async () => {
+    await cache.keepBuild('k', made)
+    await cache.keepPart('k', { what: 'season' }, { n: 2 })
+    expect(builds.keys().sort()).toEqual(['k', 'k|season', 'when'])
+    expect([await cache.cachedBuild('k'), await cache.cachedPart('k', { what: 'season' }), await cache.cachedBuild('none')]).toEqual([made, { n: 2 }, null])
+    // Only the last four, each with its parts.
+    vi.useFakeTimers({ toFake: ['Date'] })
+    for (const k of ['l', 'm', 'n', 'o']) {
+      vi.setSystemTime(Date.now() + 1)
+      await cache.keepBuild(k, made)
+    }
+    vi.useRealTimers()
+    expect(builds.keys().sort()).toEqual(['l', 'm', 'n', 'o', 'when'])
+    const fails = () => {
       throw new Error('disk')
     }
-    mod.setHost(other({ builds: { get: fails, put: fails } }))
+    mod.setHost(other({ files: { ...files, builds: store({ get: fails, set: fails }) } }))
     await expect(cache.keepBuild('k', { n: 1 } as never)).resolves.toBeUndefined()
     expect(await cache.cachedBuild('k')).toBeNull()
   })

@@ -10,6 +10,7 @@
 		C0E000000000000000000072 /* Design in Frameworks */ = {isa = PBXBuildFile; productRef = C0E000000000000000000071 /* Design */; };
 		C0E000000000000000000082 /* Engine in Frameworks */ = {isa = PBXBuildFile; productRef = C0E000000000000000000081 /* Engine */; };
 		C0E000000000000000000092 /* Client in Frameworks */ = {isa = PBXBuildFile; productRef = C0E000000000000000000091 /* Client */; };
+		C0E000000000000000000094 /* LeagueModel in Frameworks */ = {isa = PBXBuildFile; productRef = C0E000000000000000000093 /* LeagueModel */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -33,7 +34,7 @@
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
-		C0E000000000000000000013 /* Frameworks */ = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (C0E000000000000000000072 /* Design in Frameworks */, C0E000000000000000000082 /* Engine in Frameworks */, C0E000000000000000000092 /* Client in Frameworks */, ); runOnlyForDeploymentPostprocessing = 0; };
+		C0E000000000000000000013 /* Frameworks */ = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (C0E000000000000000000072 /* Design in Frameworks */, C0E000000000000000000082 /* Engine in Frameworks */, C0E000000000000000000092 /* Client in Frameworks */, C0E000000000000000000094 /* LeagueModel in Frameworks */, ); runOnlyForDeploymentPostprocessing = 0; };
 		C0E000000000000000000023 /* Frameworks */ = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
 /* End PBXFrameworksBuildPhase section */
 
@@ -79,6 +80,7 @@
 				C0E000000000000000000071 /* Design */,
 				C0E000000000000000000081 /* Engine */,
 				C0E000000000000000000091 /* Client */,
+				C0E000000000000000000093 /* LeagueModel */,
 			);
 			productName = CeeEmCee;
 			productReference = C0E000000000000000000011 /* CeeEmCee.app */;
@@ -320,6 +322,10 @@
 		C0E000000000000000000091 /* Client */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = Client;
+		};
+		C0E000000000000000000093 /* LeagueModel */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = LeagueModel;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

@@ -78,6 +78,10 @@ public final class DefaultsStore: KeyStore, @unchecked Sendable {
 public enum FileArea: String, Codable, Sendable, CaseIterable {
   /// Every reply the engine has read, cut to what it uses, with when it was read and how long it keeps.
   case replies
+  /// The league as it was last open (src/data/savedLeague.ts).
+  case leagues
+  /// What the model made of it (src/engine/engineCache.ts).
+  case builds
 }
 
 /// The iPhone's part in the engine (src/data/host.ts, `Host`): how it reaches the network, and where it keeps things.

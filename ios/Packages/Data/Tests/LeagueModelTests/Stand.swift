@@ -1,0 +1,136 @@
+import Engine
+import Foundation
+import Golden
+import Slices
+import Synchronization
+@testable import LeagueModel
+
+/// A clock that moves when told to.
+final class HandClock: Clock {
+  struct Instant: InstantProtocol {
+    var offset: Duration
+    func advanced(by duration: Duration) -> Self { Self(offset: offset + duration) }
+    func duration(to other: Self) -> Duration { other.offset - offset }
+    static func < (a: Self, b: Self) -> Bool { a.offset < b.offset }
+  }
+  private struct State {
+    var now = Instant(offset: .zero)
+    var count = 0
+    var sleepers: [Int: (until: Instant, wake: CheckedContinuation<Void, any Error>)] = [:]
+  }
+  private let state = Mutex(State())
+  let start: Date
+
+  init(_ start: Date = Date(timeIntervalSince1970: 1_796_000_000)) { self.start = start }
+  var now: Instant { state.withLock { $0.now } }
+  var minimumResolution: Duration { .zero }
+  var date: Date { start.addingTimeInterval(now.offset / .seconds(1)) }
+  /// How long each sleeper has left.
+  var waits: [Duration] { state.withLock { s in s.sleepers.values.map { s.now.duration(to: $0.until) }.sorted() } }
+
+  func sleep(until deadline: Instant, tolerance: Duration?) async throws {
+    let id = state.withLock {
+      $0.count += 1
+      return $0.count
+    }
+    try await withTaskCancellationHandler {
+      try await withCheckedThrowingContinuation { wake in
+        let now: Result<Void, any Error>? = state.withLock {
+          if Task.isCancelled { return .failure(CancellationError()) }
+          if deadline <= $0.now { return .success(()) }
+          $0.sleepers[id] = (deadline, wake)
+          return nil
+        }
+        if let now { wake.resume(with: now) }
+      }
+    } onCancel: {
+      state.withLock { $0.sleepers.removeValue(forKey: id) }?.wake.resume(throwing: CancellationError())
+    }
+  }
+
+  func advance(by duration: Duration) {
+    let due = state.withLock { s in
+      s.now = s.now.advanced(by: duration)
+      let due = s.sleepers.filter { $0.value.until <= s.now }
+      for id in due.keys { s.sleepers[id] = nil }
+      return due.values.sorted { $0.until < $1.until }.map(\.wake)
+    }
+    for wake in due { wake.resume() }
+  }
+}
+
+/// The engine's part, said by ios/Fixtures: what it is asked for in order, and what goes wrong when a test says so.
+actor StandIn: LeagueEngine {
+  struct Broken: LocalizedError { var errorDescription: String? { "No network." } }
+  let name: String
+  private(set) var calls: [String] = []
+  var changes: [RefreshSlice.Change] = []
+  var broken: Set<String> = []
+  /// Loads wait here until `go`.
+  private var held: [CheckedContinuation<Void, Never>]?
+
+  init(_ name: String = "wk13") { self.name = name }
+
+  func set(_ change: (isolated StandIn) -> Void) { change(self) }
+  func fix() { broken = [] }
+  func fail(_ call: String) { broken.insert(call) }
+  func next(_ change: RefreshSlice.Change) { changes.append(change) }
+  func hold() { held = [] }
+  func go() {
+    held?.forEach { $0.resume() }
+    held = nil
+  }
+  func forget() { calls = [] }
+
+  private func called(_ call: String) throws {
+    calls.append(call)
+    if broken.contains(call) { throw Broken() }
+  }
+
+  func load(_ league: LoadArg, progress: (@Sendable (String) -> Void)?) async throws -> LoadedSlice {
+    try called("load")
+    progress?("Reading rosters")
+    if held != nil { await withCheckedContinuation { held?.append($0) } }
+    let id = league.leagueId?.rawValue ?? ""
+    let json = #"{"leagueId":"\#(id)","league":"L","season":"2026","week":13,"teams":[],"me":null,"warnings":[],"at":1795990000000,"saved":true}"#
+    return try JSONDecoder().decode(LoadedSlice.self, from: Data(json.utf8))
+  }
+  func build() throws { try called("build") }
+  func refresh() throws -> RefreshSlice.Change {
+    try called("refresh")
+    return changes.isEmpty ? .none : changes.removeFirst()
+  }
+  func extras() throws { try called("extras") }
+  func readNews(_ players: [PlayerID]) throws { try called("readNews") }
+  func save() throws { try called("save") }
+  func ask<Arg, Slice>(_ screen: Screen<Arg, Slice>, _ arg: Arg) throws -> Slice {
+    try called(screen.name.rawValue)
+    return try JSONDecoder().decode(Slice.self, from: Golden.cases(name, screen.name.rawValue)[0].out.data())
+  }
+  nonisolated func run(_ job: Job, slice: Duration) -> AsyncThrowingStream<JobSlice, any Error> {
+    AsyncThrowingStream { out in
+      Task {
+        do { try await called(job.kind.rawValue) } catch { return out.finish(throwing: error) }
+        out.finish()
+      }
+    }
+  }
+  func setRead(_ read: ReadArg) throws { try called("setRead") }
+  func grade(_ grade: GradeArg) throws { try called("grade") }
+  func sawReveal(week: Int) throws { try called("sawReveal") }
+}
+
+/// Waits for something another task is about to do.
+@MainActor func soon(_ happened: () async -> Bool) async -> Bool {
+  for _ in 0..<2000 {
+    if await happened() { return true }
+    try? await Task.sleep(for: .milliseconds(5))
+  }
+  return false
+}
+/// A folder of a test's own, gone when it ends.
+@MainActor func withFolder(_ use: @MainActor (URL) async throws -> Void) async throws {
+  let url = FileManager.default.temporaryDirectory.appending(path: "league-\(UUID().uuidString)")
+  defer { try? FileManager.default.removeItem(at: url) }
+  try await use(url)
+}

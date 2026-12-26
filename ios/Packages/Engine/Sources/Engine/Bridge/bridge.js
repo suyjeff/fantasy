@@ -49,9 +49,10 @@
 
   return {
     /** Once engine.js has run: its host and its kernel. */
-    open: (site, areas) => {
+    open: (site, areas, version) => {
       engine.setHost({
         site: site ?? null,
+        version,
         digest: async (algorithm, text) => native.digest(algorithm, text),
         kept: store('kept'),
         session: store('session'),

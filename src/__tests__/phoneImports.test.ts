@@ -3,7 +3,8 @@ import { dirname, join, relative, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 // The loader and the engine also run outside a page (the iPhone app's JavaScriptCore), so nothing they import at run
-// time, however far down, may be React, the worker's client or the saved league. Types cost nothing: `import type` and
+// time, however far down, may be React, the worker's client or the saved league. The phone's own entry
+// opens on a saved league, which there is kept in the host's files (src/data/savedLeague.ts). Types cost nothing: `import type` and
 // type-only specifiers are not followed.
 
 const SRC = resolve(__dirname, '..')
@@ -44,7 +45,9 @@ const reached = (entry: string) => {
   }
   return seen
 }
-const forbidden = (entry: string) => [...reached(entry)].filter(([to]) => FORBIDDEN.test(to)).map(([, chain]) => chain)
+/** What an entry may reach all the same. */
+const ALLOWED: Record<string, string[]> = { 'native/index.ts': ['data/savedLeague.ts'] }
+const forbidden = (entry: string) => [...reached(entry)].filter(([to]) => FORBIDDEN.test(to) && !ALLOWED[entry]?.includes(to)).map(([, chain]) => chain)
 
 // What the phone's screens call: the loader, the engine, and each screen's own reads.
 const ENTRIES = [

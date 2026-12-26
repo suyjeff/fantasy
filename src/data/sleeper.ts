@@ -111,9 +111,9 @@ const writeCache = (key: string, data: unknown, f: string | undefined, persist: 
 /**
  * Whether the cache holds exactly the responses `uses` names (one that failed must still be missing); null when it does
  * not. `stale` when any is past its time or failed, so the league made from them is due a check, and `staleAt` when each of
- * the old ones was fetched.
+ * the old ones was fetched; `readAt` is given that time for every one.
  */
-export const usesHold = async (uses: Use[]): Promise<{ stale: boolean; staleAt: Map<string, number> } | null> => {
+export const usesHold = async (uses: Use[], readAt?: Map<string, number>): Promise<{ stale: boolean; staleAt: Map<string, number> } | null> => {
   const metas = await Promise.all(uses.map(([key]) => known(key)))
   const now = Date.now()
   const staleAt = new Map<string, number>()
@@ -122,6 +122,7 @@ export const usesHold = async (uses: Use[]): Promise<{ stale: boolean; staleAt: 
     const [key, f, ttl] = uses[i]
     const m = metas[i]
     if ((m?.f ?? null) !== f || (f === null && m)) return null
+    if (m) readAt?.set(key, m.t)
     if (m && now - m.t < ttl) continue
     stale = true
     if (m) staleAt.set(key, m.t)

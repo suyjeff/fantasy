@@ -2,14 +2,14 @@ import Foundation
 
 /// Entries by name in one folder, each a file of its own: a line of what it is, its name, then its bytes. Each is written
 /// whole or not at all, and one that doesn't read is one that isn't there.
-struct Folder: Sendable {
-  struct Entry {
-    var head: Data
-    var body: Data
+package struct Folder: Sendable {
+  package struct Entry {
+    package var head: Data
+    package var body: Data
   }
-  let url: URL
+  package let url: URL
 
-  init(_ url: URL) {
+  package init(_ url: URL) {
     self.url = url
     try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
     #if canImport(Darwin)
@@ -21,11 +21,11 @@ struct Folder: Sendable {
     #endif
   }
 
-  func read(_ name: String) -> Entry? {
+  package func read(_ name: String) -> Entry? {
     guard let data = try? Data(contentsOf: file(name)), let (kept, entry) = Self.split(data), kept == name else { return nil }
     return entry
   }
-  func write(_ name: String, head: Data = Data(), body: Data) throws {
+  package func write(_ name: String, head: Data = Data(), body: Data) throws {
     var out = head
     out.append(0x0A)
     out.append(Data(name.utf8))
@@ -33,21 +33,21 @@ struct Folder: Sendable {
     out.append(body)
     try out.write(to: file(name), options: .atomic)
   }
-  func remove(_ name: String) { try? FileManager.default.removeItem(at: file(name)) }
+  package func remove(_ name: String) { try? FileManager.default.removeItem(at: file(name)) }
 
   /// Says an entry was of use, for `prune`.
-  func touch(_ name: String) {
+  package func touch(_ name: String) {
     try? FileManager.default.setAttributes([.modificationDate: Date()], ofItemAtPath: file(name).path(percentEncoded: false))
   }
   /// Removes what was last written or touched before `date`.
-  func prune(before date: Date) {
+  package func prune(before date: Date) {
     for file in files() {
       let at = (try? FileManager.default.attributesOfItem(atPath: file.path(percentEncoded: false)))?[.modificationDate] as? Date
       if let at, at < date { try? FileManager.default.removeItem(at: file) }
     }
   }
   /// Reads no more of each file than its name.
-  func names() -> [String] {
+  package func names() -> [String] {
     files().compactMap { file in
       guard let handle = try? FileHandle(forReadingFrom: file) else { return nil }
       defer { try? handle.close() }

@@ -57,6 +57,9 @@ public actor JSEngine {
     try Self.read(await later("refresh"), as: RefreshSlice.self).change
   }
 
+  /// Keeps the league and its build in the host's files, for the next `load` to open on. For a quiet moment.
+  public func save() async throws { _ = try await later("save") }
+
   /// The coming week's projected stat lines, and news on your players.
   public func extras() async throws { _ = try await later("extras") }
 

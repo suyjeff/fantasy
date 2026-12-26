@@ -11,19 +11,8 @@ export type KeyStore = {
   keys: () => string[]
 }
 
-/**
- * Model builds and what was worked out from each (its parts, by name). It drops old builds as it likes, a build's parts
- * going with it. Values are structured data, not JSON: a build holds a Set, which must come back as one.
- */
-export type BuildStore = {
-  /** A build, or one of its parts; null when it is not kept. */
-  get: (build: string, part?: string) => Promise<unknown>
-  /** Keeps a build, or a part of one that is kept (a part of any other is ignored). */
-  put: (build: string, value: unknown, part?: string) => Promise<void>
-}
-
 /** A cache's own part of the host's files. */
-export type FileArea = 'replies'
+export type FileArea = 'replies' | 'leagues' | 'builds'
 
 export type Host = {
   /** What the site's /data/ addresses follow: '' on the site itself, https://… elsewhere, null to read no snapshots. */
@@ -35,12 +24,13 @@ export type Host = {
   /** Marks that last until the app is closed. */
   session: KeyStore
   /**
-   * Where a host with no IndexedDB keeps what its caches hold, as text by key: responses (src/data/fileCache). It may lose
-   * an entry, but never gives back part of one, and it writes them in the order it was given them.
+   * Where a host with no IndexedDB keeps what its caches hold, as text by key: responses (./fileCache), leagues put together
+   * (./savedLeague) and model builds (src/engine/engineCache). It may lose an entry, but never gives back part of one, and it
+   * writes them in the order it was given them.
    */
   files?: Record<FileArea, KeyStore>
-  /** Where src/engine/engineCache keeps builds; without it, IndexedDB where there is one. */
-  builds?: BuildStore
+  /** The version of this code, which what it saves is kept under (./savedLeague); without it, the page's. */
+  readonly version?: string
 }
 
 /** Storage is looked up on each call: reading `window.localStorage` itself throws where it is blocked. */

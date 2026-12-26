@@ -19,7 +19,7 @@ const none = () => disk().store
 const open = async (replies: KeyStore) => {
   vi.resetModules()
   const { setHost } = await import('../host')
-  setHost({ site: null, digest: async () => '', kept: none(), session: none(), files: { replies } })
+  setHost({ site: null, digest: async () => '', kept: none(), session: none(), files: { replies, leagues: none(), builds: none() } })
   return import('../idbCache')
 }
 const quiet = () => vi.runAllTimersAsync()

@@ -44,13 +44,20 @@ final class Machine {
       throw ScriptError("bridge.js gave nothing to call")
     }
     script.hold(bridge)
-    try script.evaluate(source("engine"), name: "engine.js")
+    let code = try source("engine")
+    try script.evaluate(code, name: "engine.js")
     guard let engine = try script.evaluate("engine", name: "engine") else { throw ScriptError("engine.js left no engine") }
     script.hold(engine)
     self.bridge = bridge
     self.engine = engine
     let areas = try host.files.map { String(decoding: try JSONEncoder().encode($0.keys.map(\.rawValue)), as: UTF8.self) }
-    try script.call(bridge, "open", [host.site.map { .text($0) } ?? .nothing, areas.map { .text($0) } ?? .nothing])
+    try script.call(bridge, "open", [host.site.map { .text($0) } ?? .nothing, areas.map { .text($0) } ?? .nothing, .text(Self.version(of: code))])
+  }
+
+  /// Another one, and what was saved under the last is let go: the kernel is the app's, so its build counts too.
+  private static func version(of code: String) -> String {
+    let app = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? ""
+    return hex(Insecure.SHA1.hash(data: Data((app + code).utf8)))
   }
 
   deinit {

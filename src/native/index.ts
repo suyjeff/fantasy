@@ -20,7 +20,7 @@ import { player, players, search, settings } from './screens/players'
 import { freeAgents, lineup, roster, startSit, streamers, waiver, waivers } from './screens/team'
 import { compare, deal, dealRoster, editDeal, targets, tradeDeal, tradeIdeas } from './screens/trades'
 import { game, matchup, week, widget } from './screens/week'
-import { acceptReader, build, extras, landed, load, pricer, readNews, refresh, session, setGrades, setLive, setReads, type Session } from './session'
+import { acceptReader, build, extras, landed, load, pricer, readNews, refresh, save, session, setGrades, setLive, setReads, type Session } from './session'
 import type { DealArg, Grade, GradeWhy, JobKind, LiveArg, LoadArg, LoadedSlice, PollSlice, RefreshSlice, TradeArg } from './types'
 
 // ---------- Screens ----------
@@ -90,7 +90,7 @@ const optionsOf = (a: LoadArg): LoadOptions => {
 
 /** Reads a league, saying what it is on as it goes. The one on screen stays until `build`. */
 const open = async (arg: string, onProgress?: (msg: string) => void) => {
-  const d = await load(optionsOf(given(arg, NO_LEAGUE)), onProgress)
+  const { data: d, at, saved } = await load(optionsOf(given(arg, NO_LEAGUE)), onProgress)
   const user = new Map(d.users.map((u) => [u.user_id, u]))
   const id = d.me?.user_id
   const out: LoadedSlice = {
@@ -101,6 +101,8 @@ const open = async (arg: string, onProgress?: (msg: string) => void) => {
     teams: d.rosters.map((r) => ({ id: String(r.roster_id), name: teamDisplayName(user.get(r.owner_id ?? ''), r.roster_id), owner: user.get(r.owner_id ?? '')?.display_name ?? 'Unowned' })),
     me: d.rosters.filter((r) => id && (r.owner_id === id || r.co_owners?.includes(id))).map((r) => String(r.roster_id))[0] ?? null,
     warnings: d.warnings,
+    at,
+    saved,
   }
   return json(out)
 }
@@ -186,6 +188,8 @@ const engine = {
   build,
   /** Reads what is due again: "none", "figures" (ask your screens again) or "model" (build again). */
   refresh: async () => json({ change: await refresh() } satisfies RefreshSlice),
+  /** Keeps the league and its build for the next launch; for a quiet moment. */
+  save,
   extras,
   readNews: (ids: string) => readNews(JSON.parse(ids) as string[]),
   live,

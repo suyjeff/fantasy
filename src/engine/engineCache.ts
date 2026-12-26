@@ -2,12 +2,24 @@
 // settings and the engine's own code), so a visit that opens on the league it closed on draws its numbers without
 // building them again. Used by the engine's worker (src/engine/engine.worker.ts). A build is a pure function of what it is
 // keyed on, so a hit is the build itself, not an older guess at it. Every failure (no IndexedDB, a private window, a
-// full disk) is a miss. A host that keeps builds its own way (src/data/host) replaces IndexedDB.
+// full disk) is a miss. On a host that keeps files (src/data/host), the iPhone, they are kept there instead, as text.
 
-import { host, type BuildStore } from '@/data/host'
+import { host, type KeyStore } from '@/data/host'
+import { plainSoon, unplain } from '@/data/plain'
 import type { Packed } from './engine'
 import type { Want } from './engineClient'
 import type { ModelConfig } from './war'
+
+/**
+ * Model builds and what was worked out from each (its parts, by name). It drops old builds as it likes, a build's parts
+ * going with it.
+ */
+type BuildStore = {
+  /** A build, or one of its parts; null when it is not kept. */
+  get: (build: string, part?: string) => Promise<unknown>
+  /** Keeps a build, or a part of one that is kept (a part of any other is ignored). */
+  put: (build: string, value: unknown, part?: string) => Promise<void>
+}
 
 const DB = 'ff-engine'
 const BUILDS = 'builds'
@@ -123,16 +135,51 @@ const idb: BuildStore = {
   },
 }
 
+const nameOf = (build: string, part?: string) => (part === undefined ? build : `${build}${PART}${part}`)
+
+/** The same in files: `when`, by build, is written after a build and before an old one goes, so it names none that is missing. */
+const inFiles = (store: KeyStore): BuildStore => {
+  const when = () => {
+    try {
+      return JSON.parse(store.get(WHEN) ?? '{}') as Record<string, number>
+    } catch {
+      return {}
+    }
+  }
+  return {
+    get: async (build, part) => {
+      const text = store.get(nameOf(build, part))
+      if (text == null) return null
+      if (part === undefined) store.set(WHEN, JSON.stringify({ ...when(), [build]: Date.now() }))
+      return (unplain(text) as { value: unknown }).value
+    },
+    put: async (build, value, part) => {
+      if (part !== undefined && !(build in when())) return
+      const text = await plainSoon({ value })
+      // One let go of while its part was being written stays gone.
+      if (part !== undefined && !(build in when())) return
+      store.set(nameOf(build, part), text)
+      if (part !== undefined) return
+      const { [build]: _, ...others } = when()
+      const last = Object.entries(others).sort((a, b) => b[1] - a[1]).slice(0, KEEP - 1)
+      const kept = new Set([build, ...last.map(([k]) => k)])
+      store.set(WHEN, JSON.stringify({ ...Object.fromEntries(last), [build]: Date.now() }))
+      for (const name of store.keys()) if (name !== WHEN && !kept.has(name.split(PART)[0])) store.remove(name)
+    },
+  }
+}
+const store = () => (host.files ? inFiles(host.files.builds) : idb)
+
 const read = async (build: string, part?: string): Promise<unknown> => {
   try {
-    return (await (host.builds ?? idb).get(build, part)) ?? null
+    return (await store().get(build, part)) ?? null
   } catch {
     return null
   }
 }
 const keep = async (build: string, value: unknown, part?: string) => {
   try {
-    await (host.builds ?? idb).put(build, value, part)
+    await store().put(build, value, part)
   } catch {
     // Not kept: the next visit works it out again.
   }
