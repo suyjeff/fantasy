@@ -29,8 +29,30 @@ public struct ScoreText: View {
     .accessibilityLabel(kind.spoken(shown))
   }
 
-  private var figure: Text {
-    kind == .projected ? Text(shown).underline(true, pattern: .dot) : Text(shown)
+  // At the hero's size the font's own underline is a row of dashes as thick as its strokes.
+  @ViewBuilder private var figure: some View {
+    let gap = dot
+    if kind != .projected {
+      Text(shown)
+    } else if role == .heroScore {
+      Text(shown).overlay(alignment: Alignment(horizontal: .center, vertical: .firstTextBaseline)) {
+        Dots().stroke(Color.ink(.detail), style: StrokeStyle(lineWidth: dot * 0.3, lineCap: .round, dash: [0.01, dot * 0.75]))
+          .frame(height: dot * 0.3)
+          .alignmentGuide(.firstTextBaseline) { $0[.top] - gap }
+      }
+    } else {
+      Text(shown).underline(true, pattern: .dot)
+    }
+  }
+}
+
+/// A line across the middle, for a stroke to dot.
+private struct Dots: Shape {
+  func path(in rect: CGRect) -> Path {
+    Path { path in
+      path.move(to: CGPoint(x: rect.minX, y: rect.midY))
+      path.addLine(to: CGPoint(x: rect.maxX, y: rect.midY))
+    }
   }
 }
 

@@ -136,8 +136,7 @@ final class WeekTests: XCTestCase {
             XCTAssertTrue(app.staticTexts["shows \(route)"].waitForExistence(timeout: 10), "\(name) didn't open")
             Thread.sleep(forTimeInterval: 1)
             keep(app.screenshot(), as: "\(name)-\(appearance)")
-            // Whether text grows is the gallery's to audit: that one is slow.
-            if audits { try auditScreen(app, XCUIAccessibilityAuditType.all.subtracting(.dynamicType), "\(name)-\(appearance)") }
+            if audits { try auditTray(app, route, "\(name)-\(appearance)") }
         }
         let matchup = Self.path(week.matchup)
         app.buttons["open \(matchup)"].firstMatch.tap()
@@ -177,13 +176,30 @@ final class WeekTests: XCTestCase {
         XCTAssertTrue(model.label.contains(his.proj.ours.text.string), "The model's figure moved: \(model.label)")
         Thread.sleep(forTimeInterval: 1)
         keep(app.screenshot(), as: "player-read-light")
-        try auditScreen(app, XCUIAccessibilityAuditType.all.subtracting(.dynamicType), "player-read-light")
+        try auditTray(app, player, "player-read-light")
 
         app.buttons["route \(player)"].tap()
         XCTAssertTrue(row.waitForExistence(timeout: 10))
         row.tap()
         XCTAssertTrue(mine.waitForExistence(timeout: 10), "The read is gone")
         XCTAssertTrue(mine.label.contains(his.yours.proj.text.string), "It came back as \(mine.label)")
+    }
+
+    /// Audits a tray pulled all the way up. Part way up the system draws it a little smaller than it is, which reads as clipped
+    /// text, over a page that is dimmed and out of reach, which reads as text nobody can get to.
+    @MainActor
+    private func auditTray(_ app: XCUIApplication, _ route: String, _ name: String) throws {
+        let title = app.staticTexts["shows \(route)"]
+        // Whether text grows is the gallery's to audit: that one is slow.
+        var types = XCUIAccessibilityAuditType.all.subtracting(.dynamicType)
+        let top = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.05))
+        if title.frame.minY > 200 {
+            title.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 0.1, thenDragTo: top)
+            Thread.sleep(forTimeInterval: 1)
+        }
+        // One as tall as what it holds doesn't go up.
+        if title.frame.minY > 200 { types.subtract([.textClipped, .elementDetection]) } else { keep(app.screenshot(), as: "\(name)-full") }
+        try auditScreen(app, types, name)
     }
 
     // ---------- The largest type, and what goes wrong ----------

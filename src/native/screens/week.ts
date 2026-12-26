@@ -203,11 +203,12 @@ const lastResult = (s: Session): LastResult | null => {
   const wk = s.me == null ? undefined : s.analysis.seasonById[s.me]?.weeks.at(-1)
   return wk ? { week: wk.week, result: wk.result, mine: fig(wk.points), theirs: fig(wk.opponentPoints), opponent: maybeTeam(s, wk.opponentId) } : null
 }
-/** The next game past this week's: from the forecast where it is the coming week's, else the league's schedule. */
+/** The next game past this week's, or this week's until the season is on: from the forecast where it is the coming week's, else the league's schedule. */
 const nextUp = (s: Session): WeekSlice['next'] => {
   if (s.me == null) return null
   const { data, models } = s
-  const now = weekOf(s).week
+  const w = weekOf(s)
+  const now = w.on ? w.week : w.week - 1
   const soon = nextGameOf(models, s.me)
   if (soon && soon.week > now) return { week: soon.week, opponent: teamRef(s, soon.opp), win: chance(soon.p) }
   for (const week of data.futureWeeks.filter((x) => x > now)) {
