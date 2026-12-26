@@ -206,6 +206,8 @@ export type LineupRow = {
   slotRank: number | null
   slotPts: Figure
   slotAvg: Figure
+  /** Who else could start here, best first, to weigh against him. Empty once his game has started. */
+  against: PlayerRef[]
 }
 export type BenchRow = { player: PlayerRef; score: Score; proj: Projection; game: string | null }
 export type LineupSlice = {
@@ -311,6 +313,8 @@ export type WaiverSlice = {
   adds: Figure
   rivals: number
   reasons: ReasonLine[]
+  /** What to do about him, when he is one of the moves in WaiversSlice. */
+  move: WaiverMove | null
 }
 
 export type NewsLine = { headline: string; text: string; source: string; at: number }

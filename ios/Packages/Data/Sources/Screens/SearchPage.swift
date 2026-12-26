@@ -18,6 +18,7 @@ public enum SearchWords {
       guard let route = route(page.page), seen.insert(route).inserted else { return nil }
       let on: String? = switch route {
       case .tab(let tab): tab.title
+      case .part(let part): part.tab.title
       case .settings: SettingsWords.title
       default: nil
       }
@@ -28,7 +29,9 @@ public enum SearchWords {
   public static func route(_ page: String) -> Route? {
     switch page.prefix(while: { $0 != "/" }) {
     case "dash", "slate": .tab(.week)
-    case "me", "waivers", "startsit": .tab(.team)
+    case "me": page == "me/lineup" ? .part(.lineup) : page == "me/roster" || page == "me/news" ? .part(.roster) : .tab(.team)
+    case "waivers": .part(.waivers)
+    case "startsit": .part(.lineup)
     case "trades": .tab(.trades)
     case "teams", "playoffs": .tab(.league)
     case "players": .tab(.search)

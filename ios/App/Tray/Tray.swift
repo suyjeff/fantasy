@@ -78,8 +78,10 @@ private struct TrayContent: View {
         case .team(let id): TeamTray(id: id, league: league)
         case .matchup(let a, let b): MatchupTray(a: a, b: b, league: league)
         case .game(let key): GameTray(key: key, league: league)
+        case .startSit(let ids): StartSitTray(ids: ids, league: league)
+        case .waiver(let id): WaiverTray(id: id, league: league)
         case .settings: SettingsTray(league: league)
-        case .tab: EmptyView()
+        case .tab, .part: EmptyView()
         }
     }
 }

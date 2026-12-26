@@ -38,7 +38,7 @@ private struct TeamPage: View {
             Panel("Week \(next.week)") { game(week: nil, next.opponent, figure: next.win.isNone ? nil : next.win.text, said: "to win") }
         }
         if !slice.strengths.isEmpty || !slice.weaknesses.isEmpty {
-            Panel("Strengths and Weaknesses") { Reasons((slice.strengths + slice.weaknesses).map(reason)) }
+            Panel("Strengths and Weaknesses") { Reasons((slice.strengths + slice.weaknesses).map { Reason($0) }) }
         }
         Panel("Roster") { Lines(slice.roster) { row(of: $0) } }
         if !slice.ahead.isEmpty {
@@ -66,11 +66,6 @@ private struct TeamPage: View {
             rank, StatItem("Scoring", slice.ppg.text, unit: "pts/wk"),
             StatItem("Playoffs", slice.playoffs.text, share: slice.playoffs.n), StatItem("Title", slice.title.text, share: slice.title.n),
         ]
-    }
-
-    private func reason(_ fact: Fact) -> Reason {
-        let unit = fact.unit == .rank ? "" : " \(fact.unit.rawValue)"
-        return Reason([fact.value.text + unit, fact.detail].filter { !$0.isEmpty }.joined(separator: " · "), fact.good ? .pos : .neg, claim: fact.label)
     }
 
     private func row(of row: TeamSlice.RosterRow) -> some View {

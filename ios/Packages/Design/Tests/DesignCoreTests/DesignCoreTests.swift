@@ -31,6 +31,7 @@ import Testing
     #expect(Figures.signed(1.24) == "+1.2")
     #expect(Figures.signed(-0.4) == "−0.4")
     #expect(Figures.signed(-0.04) == "0.0")
+    #expect([1, 2, 3, 4, 11, 12, 13, 21, 22, 103].map(Figures.place) == ["1st", "2nd", "3rd", "4th", "11th", "12th", "13th", "21st", "22nd", "103rd"])
     #expect(Figures.signed(nil) == "–")
     #expect(Figures.points(.nan) == "–")
   }

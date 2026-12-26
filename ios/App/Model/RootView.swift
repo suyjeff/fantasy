@@ -32,7 +32,7 @@ private struct Tabs: View {
     var body: some View {
         TabView(selection: $app.tab) {
             Tab(value: TabName.week) { WeekScreen(league: league) } label: { icon(.week, .week) }
-            Tab(value: TabName.team) { NothingYet(.team) } label: { icon(.team, .team) }
+            Tab(value: TabName.team) { TeamScreen(league: league) } label: { icon(.team, .team) }
             Tab(value: TabName.trades) { NothingYet(.trades) } label: { icon(.trades, .trades) }
             Tab(value: TabName.league) { NothingYet(.league) } label: { icon(.league, .league) }
             Tab(value: TabName.search, role: .search) { SearchScreen(league: league) } label: { icon(.search, .search) }

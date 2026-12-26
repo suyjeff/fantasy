@@ -106,6 +106,8 @@ The fixtures are the golden leagues' 76 runs, and written twice they are the sam
 - A choice of league, season, horizon or playoff weight is a new `LoadArg` (`SettingsWords`), which `AppModel` remembers and opens. Settings has to work with a league that didn't open.
 - The live score over the tab bar (`App/Week/LiveAccessory.swift`) is up while Week's phase is `live` and draws the same matchup Week does. A trade draft takes its place in 7.2.
 - Search (`App/Search`) opens on the rankings. What it finds is the web palette's, through the same `src/engine/finder.ts`: `palette.test.tsx` types into the palette and compares. A new screen gets its place in `SearchWords.route`.
+- A tab's pages are `TabPart`, switched in its bar by `PartPicker` and kept by the trail, so `.part(.waivers)` opens one from anywhere.
+- Who can take a slot (`LineupRow.against`) and whether a claim is one of your moves (`WaiverSlice.move`) are the engine's to say. `TeamWords.weigh` puts whoever has the slot first, and `startsit/…` keeps that order.
 - Your read (`App/Player`) is the one thing a tray writes. Its figure is the engine's (`PlayerSlice.yours`), never worked out in Swift: `session.test.ts` holds it to the web's, and `testYourRead` the phone's to the fixture.
 - `UITests/WeekTests.swift` reads every figure on Week against `ios/Fixtures`. A new figure on Week goes in its `figures`.
 

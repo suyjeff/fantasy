@@ -29,7 +29,7 @@ private func week(_ league: String) throws -> WeekSlice {
     let (next, rest) = WeekWords.moves(try week("asgm11").moves)
     #expect(next?.kind == .add)
     #expect(rest.map(\.kind) == [.news, .news, .add])
-    #expect(next.flatMap(WeekWords.route) == .player("4227"))
+    #expect(next.flatMap(WeekWords.route) == .waiver("4227"))
     let news = rest.filter { $0.kind == .news }
     #expect(WeekWords.moves(news).next == nil)
     #expect(WeekWords.moves(news).rest == news)

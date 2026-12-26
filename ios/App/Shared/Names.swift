@@ -26,6 +26,11 @@ extension Score {
 
 extension Reason {
     init(_ line: ReasonLine) { self.init(line.text, line.tone.drawn, claim: line.label) }
+    /// What a team is good or bad at.
+    init(_ fact: Fact) {
+        let unit = fact.unit == .rank ? "" : " \(fact.unit.rawValue)"
+        self.init([fact.value.text + unit, fact.detail].filter { !$0.isEmpty }.joined(separator: " · "), fact.good ? .pos : .neg, claim: fact.label)
+    }
 }
 
 extension PlayerRef {

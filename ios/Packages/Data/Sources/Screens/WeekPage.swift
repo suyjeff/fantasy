@@ -71,8 +71,13 @@ public enum WeekWords {
     return (rest.remove(at: i), rest)
   }
   public static func text(_ parts: [Part]) -> String { parts.map(\.text).joined() }
-  /// Whoever a move is about.
+  /// What a move opens: the claim for a pickup, the two weighed for a change to your lineup, and otherwise whoever it is about.
   public static func route(_ move: MoveLine) -> Route? {
+    if move.kind == .add, let him = move.in { return .waiver(him.id) }
+    if move.kind != .news, move.kind != .role, let on = move.in, let off = move.out { return .startSit([off.id, on.id]) }
+    return player(move)
+  }
+  private static func player(_ move: MoveLine) -> Route? {
     (move.in?.id ?? move.out?.id ?? move.parts.lazy.compactMap(\.player).first).map { .player($0) }
   }
 

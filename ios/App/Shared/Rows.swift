@@ -46,42 +46,53 @@ struct Crest: View {
     }
 }
 
-/// A player with a line under his name and a figure at the end, opening his tray.
+/// A player with a line under his name and a figure at the end, opening his tray unless told another.
 struct PlayerLine<Figures: View>: View {
     private let player: PlayerRef
     private let tag: String
     private let detail: String?
+    private let note: String?
+    private let route: Route
     private let said: [String?]
     private let figures: Figures
     @Environment(\.dynamicTypeSize) private var size
 
-    /// `said` is what comes after his name.
-    init(_ player: PlayerRef, tag: String? = nil, detail: String?, said: [String?], @ViewBuilder figures: () -> Figures) {
+    /// `said` is what comes after his name. `note` is a sentence, across the row under the rest.
+    init(_ player: PlayerRef, tag: String? = nil, detail: String?, note: String? = nil, opens route: Route? = nil, said: [String?], @ViewBuilder figures: () -> Figures) {
         self.player = player
         self.tag = tag ?? player.pos
         self.detail = detail
+        self.note = note
+        self.route = route ?? .player(player.id)
         self.said = said
         self.figures = figures()
     }
 
     var body: some View {
-        Opens(.player(player.id), said: Spoken.sentence([player.spoken] + said)) {
-            Beside {
-                HStack(spacing: 10) {
-                    Face(player: player)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(player.name).textRole(.rowName)
-                        Beside(spacing: 6) {
-                            PosTag(tag)
-                            if let injury = player.injury { Tag(injury, tone: player.out ? .neg : .warn) }
-                            if let detail { Text(detail).textRole(.rowDetail).foregroundStyle(Color.ink(.detail)) }
-                        }
+        Opens(route, said: Spoken.sentence([player.spoken] + said)) {
+            VStack(alignment: .leading, spacing: 4) {
+                line
+                if let note { Text(note).detailed().fixedSize(horizontal: false, vertical: true).padding(.leading, size.isAccessibilitySize ? 0 : 46) }
+            }
+        }
+    }
+
+    private var line: some View {
+        Beside {
+            HStack(spacing: 10) {
+                Face(player: player)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(player.name).textRole(.rowName)
+                    Beside(spacing: 6) {
+                        PosTag(tag)
+                        if let injury = player.injury { Tag(injury, tone: player.out ? .neg : .warn) }
+                        if let detail { Text(detail).textRole(.rowDetail).foregroundStyle(Color.ink(.detail)) }
                     }
                 }
-                if !size.isAccessibilitySize { Spacer(minLength: 0) }
-                VStack(alignment: size.isAccessibilitySize ? .leading : .trailing, spacing: 2) { figures }
-                    .fixedSize(horizontal: !size.isAccessibilitySize, vertical: false)
             }
+            if !size.isAccessibilitySize { Spacer(minLength: 0) }
+            VStack(alignment: size.isAccessibilitySize ? .leading : .trailing, spacing: 2) { figures }
+                .fixedSize(horizontal: !size.isAccessibilitySize, vertical: false)
         }
     }
 }

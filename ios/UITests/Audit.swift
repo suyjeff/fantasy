@@ -37,6 +37,23 @@ extension XCTestCase {
         for issue in found { XCTFail("\(name): \(issue)") }
     }
 
+    /// Audits a tray pulled all the way up. Part way up the system draws it a little smaller than it is, which reads as clipped
+    /// text, over a page that is dimmed and out of reach, which reads as text nobody can get to.
+    @MainActor
+    func auditTray(_ app: XCUIApplication, _ route: String, _ name: String) throws {
+        let title = app.staticTexts["shows \(route)"]
+        // Whether text grows is the gallery's to audit: that one is slow.
+        var types = XCUIAccessibilityAuditType.all.subtracting(.dynamicType)
+        let top = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.05))
+        if title.frame.minY > 200 {
+            title.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 0.1, thenDragTo: top)
+            Thread.sleep(forTimeInterval: 1)
+        }
+        // One as tall as what it holds doesn't go up.
+        if title.frame.minY > 200 { types.subtract([.textClipped, .elementDetection]) } else { keep(app.screenshot(), as: "\(name)-full") }
+        try auditScreen(app, types, name)
+    }
+
     /// Text in the picture that no labelled element lies under: what VoiceOver could never reach, by name and place.
     @MainActor
     private func textOutOfReach(_ app: XCUIApplication) throws -> [String] {

@@ -78,6 +78,18 @@ private struct PlayerPage: View {
                 StatItem("So far", slice.ppg.text, unit: "pts/gm"),
             ])
         }
+        if slice.owner == nil {
+            Panel("Waivers") {
+                Opens(.waiver(slice.player.id), said: "What to bid on \(slice.player.name)") {
+                    HStack {
+                        Text("What to Bid").textRole(.rowName)
+                        Spacer(minLength: 8)
+                        IconImage(.forward, size: 18)
+                    }
+                    .toned(.accent)
+                }
+            }
+        }
         if let owner = slice.owner {
             Panel("Team") {
                 Opens(.team(owner.id), said: Spoken.sentence([owner.name, owner.owner])) {

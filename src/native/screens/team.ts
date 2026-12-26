@@ -58,6 +58,16 @@ export const lineup = (s: Session): LineupSlice | null => {
   const close = !data.projections || (on && weekOf(s).now.started) ? null : closestStart(data.players, me.players, rows, proj)
   const w = weekOf(s)
   const one = eliminationGame(data, s.me, w.slate, w.proj)
+  const open = (id: string) => !on || scoreOf(id).kind === 'proj'
+  const sitting = benchIds(me).filter((id) => (proj[id] ?? 0) > 0 && open(id)).sort((a, b) => proj[b] - proj[a])
+  /** Up to three who could take a slot, the change it needs first: four is as many as start or sit weighs. */
+  const against = (r: (typeof rows)[number]) => {
+    if (r.id && !open(r.id)) return []
+    const into = r.swap ?? r.shift
+    const could = sitting.filter((id) => id !== into && data.players[id].fpos.some((f) => r.eligible.includes(f)))
+    const ids = [...(into ? [into] : []), ...could].slice(0, 3)
+    return r.id || ids.length > 1 ? ids.map((id) => playerRef(s, id)) : []
+  }
   return {
     week,
     current: fig(check?.current),
@@ -78,6 +88,7 @@ export const lineup = (s: Session): LineupSlice | null => {
         slotRank: r.strength?.rank ?? null,
         slotPts: fig(r.strength?.mine),
         slotAvg: fig(r.strength?.league),
+        against: against(r),
       }
     }),
     bench: benchIds(me)
@@ -208,7 +219,8 @@ const caseFor = (s: Session, id: string): ReasonLine[] => {
   return [...out, ...reasonsOn(s, id)]
 }
 
-export const waivers = (s: Session): WaiversSlice => {
+export const waivers = (s: Session): WaiversSlice => once(s, 'waivers', () => planned(s))
+const planned = (s: Session): WaiversSlice => {
   const { data, analysis, models } = s
   const { note, targets, drops, po } = wire(s)
   const faab = models.faab
@@ -318,6 +330,7 @@ export const waiver = (s: Session, arg: { id: string }): WaiverSlice | null => {
     adds: count(trendingOf(s)[id] ?? 0),
     rivals: addFacts(data, analysis, id, pos, 0).rivals,
     reasons: caseFor(s, id),
+    move: waivers(s).moves.find((m) => m.player.id === id) ?? null,
   }
 }
 
