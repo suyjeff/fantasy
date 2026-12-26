@@ -11,11 +11,13 @@ public enum TabName: String, Codable, Hashable, Sendable, CaseIterable {
 /// One of a tab's pages, which its control switches between.
 public enum TabPart: String, Codable, Hashable, Sendable, CaseIterable {
   case lineup, waivers, roster
+  case ideas, targets
   case power, standings, playoffs
 
   public var tab: TabName {
     switch self {
     case .lineup, .waivers, .roster: .team
+    case .ideas, .targets: .trades
     case .power, .standings, .playoffs: .league
     }
   }
@@ -38,6 +40,8 @@ public enum Route: Codable, Hashable, Sendable {
   case startSit([PlayerID])
   /// Claiming him: what he adds, who goes, and what to bid.
   case waiver(PlayerID)
+  /// A trade with one team, by `TradeArg.key`.
+  case trade(String)
   case settings
 
   /// The three sizes of thing (plans/ios/PLAN.md, section 10), and a tab, which isn't a tray.
@@ -52,7 +56,7 @@ public enum Route: Codable, Hashable, Sendable {
     switch self {
     case .tab, .part: .root
     case .player, .game, .waiver: .look
-    case .team, .matchup, .startSit, .settings: .read
+    case .team, .matchup, .startSit, .trade, .settings: .read
     }
   }
 
@@ -60,6 +64,7 @@ public enum Route: Codable, Hashable, Sendable {
   public var gone: String {
     switch self {
     case .tab, .part, .player, .team, .startSit, .waiver, .settings: "Not in this league"
+    case .trade: "Somebody in it has moved"
     case .matchup: "Not playing each other this week"
     case .game: "Not one of this week's games"
     }
@@ -76,6 +81,7 @@ public enum Route: Codable, Hashable, Sendable {
     case .part(let part): part.rawValue
     case .startSit(let ids): "startsit/" + ids.map(\.rawValue).joined(separator: "/")
     case .waiver(let id): "waiver/\(id)"
+    case .trade(let key): "trade/\(key)"
     case .settings: "settings"
     }
   }
@@ -89,6 +95,9 @@ public enum Route: Codable, Hashable, Sendable {
     case ("game", 2): self = .game(GameID(parts[1]))
     case ("startsit", 3...5): self = .startSit(parts.dropFirst().map { PlayerID($0) })
     case ("waiver", 2): self = .waiver(PlayerID(parts[1]))
+    case ("trade", 2):
+      if TradeArg(key: parts[1]) == nil { return nil }
+      self = .trade(parts[1])
     case ("settings", 1): self = .settings
     case (let name?, 1):
       if let tab = TabName(rawValue: name) { self = .tab(tab) } else if let part = TabPart(rawValue: name) { self = .part(part) } else { return nil }

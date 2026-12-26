@@ -109,6 +109,7 @@ The fixtures are the golden leagues' 76 runs, and written twice they are the sam
 - A tab's pages are `TabPart`, switched in its bar by `PartPicker` and kept by the trail, so `.part(.waivers)` opens one from anywhere.
 - Who can take a slot (`LineupRow.against`) and whether a claim is one of your moves (`WaiverSlice.move`) are the engine's to say. `TeamWords.weigh` puts whoever has the slot first, and `startsit/…` keeps that order.
 - League (`App/League`) has the ranking, the standings and the odds as they stand. What if, the bracket and the reveal are tasks 6.2 and 6.3.
+- A trade's route is the engine's own key for it (`TradeArg.key`, as `ideaKey` in `src/engine/trades.ts`). The ideas come from a job, asked for again each time it has more (`IdeasPart`). Leaving the tab stops it.
 - Your read (`App/Player`) is the one thing a tray writes. Its figure is the engine's (`PlayerSlice.yours`), never worked out in Swift: `session.test.ts` holds it to the web's, and `testYourRead` the phone's to the fixture.
 - `UITests/WeekTests.swift` reads every figure on Week against `ios/Fixtures`. A new figure on Week goes in its `figures`.
 

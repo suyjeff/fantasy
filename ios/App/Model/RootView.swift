@@ -33,7 +33,7 @@ private struct Tabs: View {
         TabView(selection: $app.tab) {
             Tab(value: TabName.week) { WeekScreen(league: league) } label: { icon(.week, .week) }
             Tab(value: TabName.team) { TeamScreen(league: league) } label: { icon(.team, .team) }
-            Tab(value: TabName.trades) { NothingYet(.trades) } label: { icon(.trades, .trades) }
+            Tab(value: TabName.trades) { TradesScreen(league: league) } label: { icon(.trades, .trades) }
             Tab(value: TabName.league) { LeagueScreen(league: league) } label: { icon(.league, .league) }
             Tab(value: TabName.search, role: .search) { SearchScreen(league: league) } label: { icon(.search, .search) }
         }
@@ -53,19 +53,5 @@ private struct Tabs: View {
     /// No words under it: the filled one is where you are, and VoiceOver says its name.
     private func icon(_ tab: TabName, _ icon: Icon) -> some View {
         Image(icon, filled: app.tab == tab, said: tab.title).accessibilityLabel(tab.title)
-    }
-}
-
-private struct NothingYet: View {
-    let tab: TabName
-
-    init(_ tab: TabName) { self.tab = tab }
-
-    var body: some View {
-        NavigationStack {
-            EmptyState("Nothing here yet", icon: .nobody)
-                .navigationTitle(tab.title)
-                .toolbar { LeagueMenu() }
-        }
     }
 }

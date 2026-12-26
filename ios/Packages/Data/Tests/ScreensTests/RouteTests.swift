@@ -3,13 +3,13 @@ import Testing
 @testable import Screens
 
 @Suite struct Routes {
-  static let all: [Route] = [.tab(.league), .player("4034"), .player("KC"), .team("4"), .matchup("4", "8"), .game("13:KC@LAR"), .settings, .part(.waivers), .startSit(["1", "KC"]), .startSit(["1", "2", "3", "4"]), .waiver("4034")]
+  static let all: [Route] = [.tab(.league), .player("4034"), .player("KC"), .team("4"), .matchup("4", "8"), .game("13:KC@LAR"), .settings, .part(.waivers), .startSit(["1", "KC"]), .startSit(["1", "2", "3", "4"]), .waiver("4034"), .trade("12|2449,7553>6770")]
 
   @Test("A route comes back from its path and from JSON", arguments: all) func round(_ route: Route) throws {
     #expect(Route(path: route.path) == route)
     #expect(try JSONDecoder().decode(Route.self, from: JSONEncoder().encode(route)) == route)
   }
-  @Test("What isn't a place opens nothing", arguments: ["", "player", "player/", "player/1/2", "matchup/4", "nowhere", "/week", "settings/data", "startsit", "startsit/1", "startsit/1/2/3/4/5", "waiver"])
+  @Test("What isn't a place opens nothing", arguments: ["", "player", "player/", "player/1/2", "matchup/4", "nowhere", "/week", "settings/data", "startsit", "startsit/1", "startsit/1/2/3/4/5", "waiver", "trade/12", "trade/12|>6770", "trade/12|1>"])
   func bad(_ path: String) { #expect(Route(path: path) == nil) }
 
   @Test("What is on screen is the last tray opened, then the one before, then the tab") func trail() {

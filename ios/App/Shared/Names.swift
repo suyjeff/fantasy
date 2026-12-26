@@ -11,6 +11,18 @@ extension Slices.Tone {
     var drawn: Tone { Tone(rawValue: rawValue) ?? .neutral }
 }
 
+extension OddsRead {
+    /// The band its word stands for.
+    var band: OddsTone {
+        switch tone {
+        case .pos: .pos
+        case .neutral, .accent: .mid
+        case .warn: .warn
+        case .neg: .neg
+        }
+    }
+}
+
 extension Slices.ScoreKind {
     var drawn: ScoreKind { ScoreKind(rawValue: rawValue) ?? .final }
 }

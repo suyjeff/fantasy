@@ -32,7 +32,7 @@ public enum SearchWords {
     case "me": page == "me/lineup" ? .part(.lineup) : page == "me/roster" || page == "me/news" ? .part(.roster) : .tab(.team)
     case "waivers": .part(.waivers)
     case "startsit": .part(.lineup)
-    case "trades": .tab(.trades)
+    case "trades": ["trades/targets", "trades/needs"].contains(page) ? .part(.targets) : .tab(.trades)
     case "teams": .part(page == "teams/standings" ? .standings : .power)
     case "playoffs": .part(.playoffs)
     case "players": .tab(.search)
