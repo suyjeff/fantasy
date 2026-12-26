@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { type Deal } from '@/engine/deal'
-import { formText } from '@/engine/momentum'
 import { sharedUrl } from '@/data/worker'
 import {
   NOTE_MAX,
@@ -13,11 +12,11 @@ import {
   linkProblem,
   ppwDefault,
   shareBlocks,
-  cardFill,
+  shareContext,
+  shareFacts,
   type Audience,
   type BlockState,
   type ShareBlockKey,
-  type ShareContext,
   type ShareFacts,
   type ShareOptions,
   type TradeCard,
@@ -60,25 +59,12 @@ export const useShareFacts = (deal: Deal, audience: Audience): ShareFacts | null
     [sidesOf, partner, deal, me],
   )
   const lev = useLeverages([tradeSides])[0]
-  const form = useMemo(() => {
-    const out: ShareFacts['form'] = {}
-    for (const [id, f] of Object.entries(analysis.form)) out[id] = { kind: f.kind, name: f.name, text: formText(f) }
-    return out
-  }, [analysis.form])
   return useMemo(() => {
     if (!read) return null
-    const rid = audience.kind === 'pitch' ? audience.to : null
-    const side = rid != null ? read.sides.find((s) => s.rosterId === rid) : null
-    const roster = rid != null ? (analysis.teamById[rid]?.players ?? []) : []
-    const fill = side
-      ? cardFill({ slots: analysis.slots, players: data.players, horizon: data.horizon, floor: analysis.horizonReplacement, capacity: analysis.capacity, pts: analysis.horizon.perWeek }, roster, side.sends, side.receives)
-      : null
-    // The trade card's "They get, to experts", so the two never give two figures for one deal.
-    const ask = rid != null ? acceptOf(read, me ?? -1, tradeRead).accept[rid]?.perceivedAsk : null
-    const consensus = ask == null ? null : -ask
-    const leverage = rid != null && rid === partner ? (lev === undefined ? undefined : lev ? { playoffs: lev.partner.playoffs, title: lev.partner.title, after: lev.after.partner.playoffs } : null) : null
-    return { deal, read, leverage, mine: me != null && deal.teams.includes(me), fill, consensus, form }
-  }, [read, audience, analysis, data, tradeRead, lev, partner, deal, form, me])
+    const to = audience.kind === 'pitch' ? audience.to : null
+    const { accept } = acceptOf(read, me ?? -1, tradeRead)
+    return shareFacts({ data, analysis }, { deal, read, to, me, accept, leverage: to != null && to === partner ? lev : null })
+  }, [read, audience, analysis, data, tradeRead, lev, partner, deal, me])
 }
 
 // ---- Small controls ----
@@ -233,20 +219,7 @@ const SharePanel = ({ deal, onClose, titleId, phone }: { deal: Deal; onClose: ()
   const facts = useShareFacts(deal, audience)
   const blocks: BlockState[] = useMemo(() => (facts ? shareBlocks(audience, facts, name) : []), [facts, audience, name])
   const ppwOn = ppw ?? (facts ? ppwDefault(audience, facts.read, analysis.horizon.perWeek) : true)
-  const ctx: ShareContext = useMemo(
-    () => ({
-      league: data.league.name || 'Fantasy league',
-      leagueId: data.league.league_id,
-      season: String(data.league.season),
-      week: Math.max(1, Math.min(30, data.horizon[0]?.week ?? Number(data.state.week) ?? 1)),
-      provider: data.provider ?? 'sleeper',
-      me,
-      teams: Object.fromEntries(analysis.teams.map((t) => [t.rosterId, { name: name(t.rosterId), avatar: analysis.teamById[t.rosterId]?.avatar ?? null }])),
-      players: data.players,
-      ppw: analysis.horizon.perWeek,
-    }),
-    [data, analysis, me, name],
-  )
+  const ctx = useMemo(() => shareContext(data, analysis, me), [data, analysis, me])
   const opts: ShareOptions = useMemo(() => ({ audience, include, ppw: ppwOn, faab: data.tradeFaab ? faab : true, sender, note }), [audience, include, ppwOn, faab, sender, note, data.tradeFaab])
   const card = useMemo(() => (facts ? buildCard(ctx, facts, blocks, opts) : null), [ctx, facts, blocks, opts])
   const page = usePalette()

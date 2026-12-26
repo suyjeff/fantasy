@@ -11,14 +11,16 @@ import { formText } from '@/engine/momentum'
 import { tradeWindow } from '@/engine/playoffMode'
 import { rosterRows } from '@/engine/roster'
 import { addCompare, type CompareSet } from '@/engine/tradeCompare'
+import { buildCard, encodeDeal, linkProblem, ppwDefault, shareBlocks, shareContext, shareFacts, tradeText, type Audience } from '@/engine/tradeShare'
 import { leagueNeeds, needPositions, situationsOf, topNeed, tradePage, tradeShapes, tradeTags, tradeTargets, type TradeMakeup, type TradeSort } from '@/engine/tradeLists'
 import type { TradeIdea } from '@/engine/trades'
 import { fmtSigned } from '@/shared/lib/format'
 import { ideaKey, WHY_LABEL } from '@/yours/grades'
 import { gradesSummary, tradeCards } from '@/yours/tradeRead'
+import { tradeAppUrl } from '../../../workers/grades/src/links'
 import { dollars, fig, maybePlayer, maybeTeam, NONE, nameOf, oddsRead, playerRef, rosterId, said, signals, signed, teamRef } from '../refs'
 import { acceptReader, once, pricer, yourGain, type Session } from '../session'
-import type { CompareSlice, DealArg, DealPlayer, DealRosterSlice, DealSideRow, DealSlice, GradeWhy, LeverageRow, ReasonLine, TargetsSlice, TradeArg, TradeCard, TradeIdeasSlice } from '../types'
+import type { CompareSlice, DealArg, DealPlayer, DealRosterSlice, DealSideRow, DealSlice, GradeWhy, LeverageRow, ReasonLine, ShareTradeSlice, TargetsSlice, TradeArg, TradeCard, TradeIdeasSlice } from '../types'
 import { reasonsOn } from './team'
 
 /** The league's last week for a trade has gone, or no weeks are left to price one over. */
@@ -298,5 +300,42 @@ export const compare = (s: Session, a: { deals: DealArg[] }): CompareSlice => {
       flags: compareFlags(c, data.players, analysis).map((f) => ({ tone: f.tone, label: null, text: f.text })),
       best: (Object.keys(best) as (keyof typeof best)[]).filter((k) => best[k].includes(i)),
     })),
+  }
+}
+
+// ---------- To send ----------
+
+/** The card a trade is shared as, and its link. Null while there is nothing in it to send. */
+export const shareTrade = (s: Session, a: { deal: DealArg; to: string | null; sign: boolean; note: string }): ShareTradeSlice | null => {
+  const { data, analysis } = s
+  const d = dealOf(s, a.deal)
+  const read = dealActive(d) && d.teams.length > 1 ? pricer(s)(d) : null
+  if (!read || s.me == null) return null
+  const to = a.to == null ? null : rosterId(s, a.to)
+  const audience: Audience = to == null ? { kind: 'league' } : { kind: 'pitch', to }
+  const facts = shareFacts({ data, analysis }, { deal: d, read, to, me: s.me, accept: acceptOf(read, s.me, acceptReader(s)).accept, leverage: leverageAt(s, d) })
+  const ctx = shareContext(data, analysis, s.me)
+  const ppw = ppwDefault(audience, read, analysis.horizon.perWeek)
+  const card = buildCard(ctx, facts, shareBlocks(audience, facts, nameOf(s)), { audience, include: {}, ppw, faab: true, sender: a.sign, note: a.note })
+  const { title, description } = tradeText(card)
+  return {
+    to: maybeTeam(s, to),
+    partners: d.teams.filter((t) => t !== s.me).map((t) => teamRef(s, t)),
+    title,
+    text: description,
+    league: card.league,
+    week: card.week,
+    from: card.from,
+    note: card.note,
+    sides: card.sides.map((x) => ({
+      head: x.head,
+      avatar: x.avatar,
+      focus: x.focus,
+      faab: x.faab,
+      players: x.players.map((p) => ({ player: playerRef(s, p.id), perWeek: fig(p.ppw), tag: p.tag, from: p.from })),
+    })),
+    stats: card.stats.map(({ label, value, unit, sub, tone }) => ({ label, value, unit, sub, tone })),
+    weeks: (card.strip ?? []).map((w) => ({ week: w.week, delta: signed(w.delta) })),
+    link: linkProblem(card) ? null : tradeAppUrl({ leagueId: card.leagueId, season: card.season, trade: encodeDeal(card.deal) }),
   }
 }

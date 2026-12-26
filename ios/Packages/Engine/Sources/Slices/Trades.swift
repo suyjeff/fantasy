@@ -230,3 +230,54 @@ public struct CompareSlice: Codable, Equatable, Sendable {
     }
   }
 }
+
+/// A trade as whoever it is sent to sees it: only what the deal does for them, or for everyone.
+public struct ShareTradeSlice: Codable, Equatable, Sendable {
+  /// Whom it is pitched to; nil for the whole league.
+  @Nullable public var to: TeamRef?
+  /// Whom it could be.
+  public var partners: [TeamRef]
+  /// "Trade idea for Team X from Team Y", and the trade in a line.
+  public var title: String
+  public var text: String
+  public var league: String
+  public var week: Int
+  /// The sender's team, when they sign it.
+  @Nullable public var from: String?
+  @Nullable public var note: String?
+  public var sides: [Side]
+  public var stats: [Stat]
+  /// Their lineup's change, week by week.
+  public var weeks: [Week]
+  /// Opens the whole trade on the web; nil when it won't go in a link.
+  @Nullable public var link: String?
+
+  public struct Side: Codable, Equatable, Sendable {
+    /// "Team X gets".
+    public var head: String
+    @Nullable public var avatar: String?
+    /// The one it is pitched to.
+    public var focus: Bool
+    public var faab: Int
+    public var players: [Player]
+  }
+  public struct Player: Codable, Equatable, Sendable {
+    public var player: PlayerRef
+    public var perWeek: Figure
+    /// "buy low", "sell high".
+    @Nullable public var tag: String?
+    /// Who sends him, with a third team in it.
+    @Nullable public var from: String?
+  }
+  public struct Stat: Codable, Equatable, Sendable {
+    public var label: String
+    public var value: String
+    @Nullable public var unit: String?
+    @Nullable public var sub: String?
+    public var tone: Tone
+  }
+  public struct Week: Codable, Equatable, Sendable {
+    public var week: Int
+    public var delta: Figure
+  }
+}

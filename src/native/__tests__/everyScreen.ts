@@ -88,6 +88,7 @@ export const everyScreen = (engine: Engine, { me, teams, week: now }: League): R
   get('editDeal', change ?? [{ deal: { teams: me ? [me] : [], moves: [], faab: [] }, kind: 'clear' }])
   get('dealRoster', [{ deal: deals[0] ?? { teams: [], moves: [], faab: [] }, team: best?.partner.id ?? third }])
   get('compare', [{ deals }])
+  get('shareTrade', deals[0] ? [{ deal: deals[0], to: best!.partner.id, note: 'You need a back' }, { deal: deals[0], sign: false }] : [{}])
   get('targets', [{ limit: 8 }])
 
   get('power')

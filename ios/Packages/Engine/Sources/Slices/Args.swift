@@ -274,6 +274,15 @@ public struct DealsArg: Codable, Equatable, Sendable {
   public init(_ deals: [DealArg]) { self.deals = deals }
 }
 
+/// A trade to send: to one team, pitched, or to the league. `sign` puts your team's name on it.
+public struct ShareTradeArg: Codable, Equatable, Sendable {
+  public var deal: DealArg
+  public var to: TeamID?
+  public var sign: Bool?
+  public var note: String?
+  public init(_ deal: DealArg, to: TeamID?, sign: Bool? = nil, note: String? = nil) { (self.deal, self.to, self.sign, self.note) = (deal, to, sign, note) }
+}
+
 /// A game called one way.
 public struct Pick: Codable, Equatable, Sendable {
   public var key: MatchupID

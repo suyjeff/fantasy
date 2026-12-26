@@ -1,7 +1,7 @@
 /// The engine's screens, by its own names for them (src/native/index.ts, `SCREENS`).
 public enum ScreenName: String, Codable, Sendable, CaseIterable {
   case week, matchup, game, widget, lineup, startSit, waivers, freeAgents, streamers, waiver
-  case roster, tradeIdeas, targets, deal, editDeal, dealRoster, compare, power, standings, race
+  case roster, tradeIdeas, targets, deal, editDeal, dealRoster, compare, shareTrade, power, standings, race
   case whatIf, paths, bracket, roundRecap, reveal, team, players, search, player, settings
 }
 
@@ -28,6 +28,7 @@ extension Screen<PriceArg, DealSlice> { public static var deal: Self { Self(name
 extension Screen<EditDealArg, DealSlice> { public static var editDeal: Self { Self(name: .editDeal) } }
 extension Screen<DealRosterArg, DealRosterSlice> { public static var dealRoster: Self { Self(name: .dealRoster) } }
 extension Screen<DealsArg, CompareSlice> { public static var compare: Self { Self(name: .compare) } }
+extension Screen<ShareTradeArg, ShareTradeSlice?> { public static var shareTrade: Self { Self(name: .shareTrade) } }
 extension Screen<NoArg, PowerSlice> { public static var power: Self { Self(name: .power) } }
 extension Screen<NoArg, StandingsSlice> { public static var standings: Self { Self(name: .standings) } }
 extension Screen<NoArg, RaceSlice> { public static var race: Self { Self(name: .race) } }

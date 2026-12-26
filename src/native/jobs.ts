@@ -150,7 +150,7 @@ const JOBS: { [K in JobKind]: Make<K> } = {
     },
   },
   leverage: {
-    screens: ['deal', 'editDeal', 'compare'],
+    screens: ['deal', 'editDeal', 'compare', 'shareTrade'],
     arg: { deals: [] },
     *steps(s, a) {
       const f = s.models.forecast

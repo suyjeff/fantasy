@@ -453,6 +453,28 @@ export type CompareSlice = {
   }[]
 }
 
+/** A trade as whoever it is sent to sees it (src/engine/tradeShare): only what the deal does for them, or for everyone. */
+export type ShareTradeSlice = {
+  /** Whom it is pitched to; null for the whole league. */
+  to: TeamRef | null
+  /** Whom it could be. */
+  partners: TeamRef[]
+  /** "Trade idea for Team X from Team Y", and the trade in a line. */
+  title: string
+  text: string
+  league: string
+  week: number
+  /** The sender's team, when they sign it. */
+  from: string | null
+  note: string | null
+  sides: { head: string; avatar: string | null; focus: boolean; faab: number; players: { player: PlayerRef; perWeek: Figure; tag: string | null; from: string | null }[] }[]
+  stats: { label: string; value: string; unit: string | null; sub: string | null; tone: Tone }[]
+  /** Their lineup's change, week by week. */
+  weeks: { week: number; delta: Figure }[]
+  /** Opens the whole trade on the web; null when it won't go in a link. */
+  link: string | null
+}
+
 // ---------- League ----------
 
 export type PowerLine = {

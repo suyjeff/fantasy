@@ -25,6 +25,18 @@ final class TradesTests: XCTestCase {
         keep(app.screenshot(), as: "trades-trade-light")
         try auditTray(app, route, "trades-trade-light")
 
+        tap(app, "share this")
+        let card = app.images["card"].firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 30), "There is no picture of it")
+        let sent = try Fixture.read("wk13", "shareTrade")
+        XCTAssertTrue(card.label.hasPrefix("Trade idea for \(sent.to.name.string)"), card.label)
+        XCTAssertTrue(app.buttons["Share Link"].firstMatch.exists, "There is no link")
+        Thread.sleep(forTimeInterval: 2)
+        keep(app.screenshot(), as: "trades-share-light")
+        try auditTray(app, "share/\(first.key.string)", "trades-share-light")
+        app.buttons["route share/\(first.key.string)"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["shows \(route)"].waitForExistence(timeout: 20), "It doesn't go back")
+
         // The best two, side by side.
         let second = slice.cards.items[1].versions.items[0].key.string
         tap(app, "compare this")

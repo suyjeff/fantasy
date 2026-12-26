@@ -24,7 +24,7 @@ import { fig, maybeTeam } from './refs'
 import { bracket, paths, power, race, reveal, roundRecap, standings, team, whatIf } from './screens/league'
 import { player, players, search, settings } from './screens/players'
 import { freeAgents, lineup, roster, startSit, streamers, waiver, waivers } from './screens/team'
-import { compare, deal, dealRoster, editDeal, targets, tradeDeal, tradeIdeas } from './screens/trades'
+import { compare, deal, dealRoster, editDeal, shareTrade, targets, tradeDeal, tradeIdeas } from './screens/trades'
 import { game, matchup, week, widget } from './screens/week'
 import { acceptReader, build, extras, landed, load, pricer, readNews, refresh, save, session, setGrades, setLive, setReads, type Session } from './session'
 import type { ChampionsSlice, DealArg, EspnFound, Grade, GradeWhy, JobKind, LiveArg, LiveFrom, LoadArg, LoadedSlice, PollSlice, RefreshSlice, TradeArg } from './types'
@@ -54,6 +54,7 @@ const SCREENS = {
   editDeal: screen(editDeal, { deal: NO_DEAL, kind: 'clear', player: null, team: null, to: null, dollars: null }),
   dealRoster: screen(dealRoster, { deal: NO_DEAL, team: '' }),
   compare: screen(compare, { deals: [] }),
+  shareTrade: screen(shareTrade, { deal: NO_DEAL, to: null, sign: true, note: '' }),
   power: screen(power, {}),
   standings: screen(standings, {}),
   race: screen(race, {}),

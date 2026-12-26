@@ -42,6 +42,9 @@ private struct TradePage: View {
             Menus {
                 Button("Change It") { app.build(slice.deal) }.contentAction()
                 CompareButton(deal: slice.deal)
+                if let me = app.me?.id, let trade = TradeArg(slice.deal, from: me) {
+                    Button("Share") { app.trail.open(.share(trade.key)) }.contentAction().accessibilityIdentifier("share this")
+                }
             }
             if !app.compared.isEmpty { Onward(CompareWords.open(app.compared.count), to: .compare) }
         }

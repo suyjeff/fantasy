@@ -6,7 +6,11 @@
 // it is exactly what the link stores (workers/grades/src/trade.ts), so nothing hidden on the picture travels with it but
 // the deal itself: the link opens the whole trade in the app.
 
+import type { LeagueData } from '@/data/loadLeague'
+import type { Analysis } from './analysis'
 import type { Deal, DealRead } from './deal'
+import type { Leverage } from './forecast'
+import { formText } from './momentum'
 import { makeLineupEval, slotFill, type TradeSearchInput } from './trades'
 import { MAX_DEAL_PARTS, MAX_TRADE_META, parseTrade, tradeText } from '../../workers/grades/src/tradeLink'
 import { fmtSigned, odds } from '@/shared/lib/format'
@@ -346,6 +350,43 @@ export const cardFill = (input: Pick<TradeSearchInput, 'slots' | 'players' | 'ho
   const nth = slots.slice(0, fill.index + 1).filter((s) => s.name === name).length
   return { slot: slots.filter((s) => s.name === name).length > 1 ? `${name}${nth}` : name, before: round(fill.before, 1), after: round(fill.after, 1) }
 }
+
+/** Everything a card can say of a deal to one recipient, but how it moves their playoff odds, which each side simulates its own way. */
+export const shareFacts = (
+  { data, analysis }: { data: Pick<LeagueData, 'players' | 'horizon'>; analysis: Analysis },
+  a: { deal: Deal; read: DealRead; to: number | null; me: number | null; accept: Record<number, { perceivedAsk: number | null }>; leverage: Leverage | null | undefined },
+): ShareFacts => {
+  const side = a.to == null ? null : sideOf(a.read, a.to)
+  const roster = a.to == null ? [] : (analysis.teamById[a.to]?.players ?? [])
+  const ask = a.to == null ? null : a.accept[a.to]?.perceivedAsk
+  const form: ShareFacts['form'] = {}
+  for (const [id, f] of Object.entries(analysis.form)) form[id] = { kind: f.kind, name: f.name, text: formText(f) }
+  return {
+    deal: a.deal,
+    read: a.read,
+    leverage: a.leverage && { playoffs: a.leverage.partner.playoffs, title: a.leverage.partner.title, after: a.leverage.after.partner.playoffs },
+    mine: a.me != null && a.deal.teams.includes(a.me),
+    fill: side
+      ? cardFill({ slots: analysis.slots, players: data.players, horizon: data.horizon, floor: analysis.horizonReplacement, capacity: analysis.capacity, pts: analysis.horizon.perWeek }, roster, side.sends, side.receives)
+      : null,
+    // The trade card's "They get, to experts", so the two never give two figures for one deal.
+    consensus: ask == null ? null : -ask,
+    form,
+  }
+}
+
+/** The league a card is from, and who is sending it. */
+export const shareContext = (data: LeagueData, analysis: Analysis, me: number): ShareContext => ({
+  league: data.league.name || 'Fantasy league',
+  leagueId: data.league.league_id,
+  season: String(data.league.season),
+  week: Math.max(1, Math.min(30, data.horizon[0]?.week ?? Number(data.state.week) ?? 1)),
+  provider: data.provider ?? 'sleeper',
+  me,
+  teams: Object.fromEntries(analysis.teams.map((t) => [t.rosterId, { name: t.name, avatar: t.avatar ?? null }])),
+  players: data.players,
+  ppw: analysis.horizon.perWeek,
+})
 
 // ---- The deal in a link ----
 

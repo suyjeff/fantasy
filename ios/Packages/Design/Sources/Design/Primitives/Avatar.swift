@@ -81,6 +81,16 @@ private struct Picture: View {
   }
 }
 
+/// For a view drawn once, into a picture: its own pictures have to be there first.
+@MainActor public enum PicturesAhead {
+  /// Waits for each to land or fail.
+  public static func read(_ urls: [URL]) async {
+    await withTaskGroup { group in
+      for url in Set(urls) where Pictures.kept(url) == nil { group.addTask { _ = await Pictures.read(url) } }
+    }
+  }
+}
+
 /// Pictures by address, for as long as the app runs. `AsyncImage` keeps none, and gives up on one whose row scrolls away
 /// while it is on its way.
 @MainActor private enum Pictures {

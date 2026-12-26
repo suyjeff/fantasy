@@ -12,6 +12,7 @@ struct Builder: View {
     @State private var path: [TeamID] = []
     @State private var teams: [TeamRef] = []
     @State private var trouble: String?
+    @State private var isSharing = false
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -35,6 +36,17 @@ struct Builder: View {
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) { Button { dismiss() } label: { Label("Minimize", icon: .down) } }
                 ToolbarItem(placement: .topBarTrailing) { Button("Discard", role: .destructive) { app.discard() } }
+            }
+        }
+        .sheet(isPresented: $isSharing) {
+            if let deal = app.deal {
+                NavigationStack {
+                    ShareTrade(deal: deal, about: .share(""), league: league)
+                        .navigationBarTitleDisplayMode(.inline)
+                        .toolbar { ToolbarItem(placement: .topBarLeading) { Button { isSharing = false } label: { Label("Close", icon: .close) } } }
+                }
+                .environment(app)
+                .environment(TraySize())
             }
         }
         .environment(app)
@@ -80,7 +92,14 @@ struct Builder: View {
                     if !wrong.isEmpty { Panel("Problems") { Reasons(wrong) } }
                     ForEach(slice.sides.filter { !$0.team.mine }, id: \.team.id) { TheirSide(side: $0) }
                     GradePanel(slice: slice, league: league)
-                    if slice.active { Panel { CompareButton(deal: slice.deal) } }
+                    if slice.active {
+                        Panel {
+                            Menus {
+                                CompareButton(deal: slice.deal)
+                                Button("Share") { isSharing = true }.contentAction()
+                            }
+                        }
+                    }
                 }
             }
         }
