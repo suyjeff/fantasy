@@ -1,3 +1,4 @@
+import Foundation
 import Slices
 
 /// How the reveal plays: the model's face, then the ranking from last place up, slower toward the top. Each beat holds,
@@ -59,4 +60,27 @@ public enum RevealWords {
     [award.team?.name ?? award.player?.name, award.note].compactMap { $0 }.joined(separator: ", ")
   }
   public static func value(_ award: RevealSlice.Award) -> String { [award.value.text, award.unit].compactMap { $0 }.joined(separator: " ") }
+}
+
+/// What the phone says when the next Power Rank drops, and when. It names no team: nothing in it could be known before then.
+public struct RevealNotice: Equatable, Sendable {
+  public let title: String
+  public let body: String
+  public let at: Date
+  /// Opens the reveal.
+  public let link: URL?
+
+  /// Nil with nothing on its way.
+  public init?(_ slice: WeekSlice, _ settings: SettingsSlice, now: Date) {
+    guard let hold = slice.reveal.hold, hold.at.date > now else { return nil }
+    title = "Week \(hold.week) Power Rank Is In"
+    body = slice.league
+    at = hold.at.date
+    var link = URLComponents(string: "https://ff.sujeff.com/")
+    link?.queryItems = [
+      URLQueryItem(name: "league", value: settings.leagueId.rawValue), URLQueryItem(name: "season", value: settings.season),
+      URLQueryItem(name: "reveal", value: hold.week == 1 ? "01" : "\(hold.week)"),
+    ]
+    self.link = link?.url
+  }
 }

@@ -9,6 +9,7 @@ import SwiftUI
 struct SettingsTray: View {
     let league: League
     @Environment(AppModel.self) private var app
+    @Environment(\.openURL) private var open
     @State private var switching = false
     @State private var asking = false
     #if TEST_LEAGUES
@@ -20,6 +21,13 @@ struct SettingsTray: View {
             if let asked = league.asked {
                 account(asked)
                 Forecast(asked: asked, settings: league.settings)
+            }
+            Panel("Notifications") {
+                Toggle("Power Rank Is In", isOn: Binding { app.tellsReveal } set: { on in Task { await app.tellReveal(on) } })
+                    .textRole(.rowName)
+                    .frame(minHeight: 44)
+                Text(app.refused ? "Notifications are off for CeeEmCee in iOS Settings." : "When the week's ranking drops, usually Tuesday at 6 AM Eastern.").detailed()
+                if app.refused, let settings = URL(string: UIApplication.openNotificationSettingsURLString) { Button("Open iOS Settings") { open(settings) }.contentAction() }
             }
             Panel { Onward("How It Works", to: .method) }
             kept

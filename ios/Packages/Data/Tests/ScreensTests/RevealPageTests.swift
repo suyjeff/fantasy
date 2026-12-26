@@ -21,6 +21,21 @@ import Testing
       #expect(total > 5 && total < 10, "\(total) s")
     }
   }
+  @Test("The notice comes as the next one drops, and its link is that week's", arguments: try! Golden.leagues()) func notice(_ league: String) throws {
+    for one in try Golden.cases(league, "week") {
+      let slice = try JSONDecoder().decode(WeekSlice.self, from: one.out.data())
+      let settings = try JSONDecoder().decode(SettingsSlice.self, from: try #require(try Golden.cases(league, "settings").first).out.data())
+      guard let hold = slice.reveal.hold else {
+        #expect(RevealNotice(slice, settings, now: .distantPast) == nil)
+        continue
+      }
+      let notice = try #require(RevealNotice(slice, settings, now: hold.at.date.addingTimeInterval(-1)))
+      #expect(notice.at == hold.at.date)
+      let link = try #require(notice.link.flatMap { SharedLink($0) })
+      #expect(link.what == .reveal(week: hold.week) && link.league == settings.leagueId)
+      #expect(RevealNotice(slice, settings, now: hold.at.date) == nil)
+    }
+  }
   @Test("A week that hasn't dropped has no ranking in it") func held() throws {
     let slices = try reveals("wk13")
     #expect(slices[0].teams.count == 12)

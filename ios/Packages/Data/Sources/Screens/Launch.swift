@@ -50,6 +50,11 @@ public struct Remembered: @unchecked Sendable {
     get { defaults.data(forKey: "draft").flatMap { try? JSONDecoder().decode(Draft.self, from: $0) } }
     nonmutating set { defaults.set(newValue.flatMap { try? JSONEncoder().encode($0) }, forKey: "draft") }
   }
+  /// Whether the phone says when the Power Rank drops.
+  public var tellsReveal: Bool {
+    get { defaults.bool(forKey: "tellsReveal") }
+    nonmutating set { defaults.set(newValue, forKey: "tellsReveal") }
+  }
   /// The trades set side by side, in every league.
   public var compared: [Draft] {
     get { defaults.data(forKey: "compared").flatMap { try? JSONDecoder().decode([Draft].self, from: $0) } ?? [] }

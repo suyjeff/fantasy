@@ -39,6 +39,11 @@ final class AppModel {
     private var link: SharedLink?
     /// What stood in its way, or who it was opened without.
     var linkNote: LinkNote?
+    private(set) var tellsReveal = false { didSet { remembered.tellsReveal = tellsReveal } }
+    /// Notifications are off for the app in iOS.
+    private(set) var refused = false
+    /// Nil in a test league, which must not leave one behind.
+    @ObservationIgnored private var notices: Notices?
     /// The builder is up.
     var isBuilding = false
     /// It is to open once the tray it was asked for from is gone.
@@ -88,7 +93,8 @@ final class AppModel {
         #endif
         home = Home(URL.applicationSupportDirectory.appending(path: "league"), defaults: .standard, domain: Bundle.main.bundleIdentifier ?? "")
         guard let launch else { return }
-        (draft, shelf) = (remembered.draft, remembered.compared)
+        (draft, shelf, tellsReveal) = (remembered.draft, remembered.compared, remembered.tellsReveal)
+        notices = Notices { [weak self] in self?.follow($0) }
         if let asked = launch.league ?? remembered.league { open(asked) }
     }
 
@@ -187,6 +193,21 @@ final class AppModel {
         if let had, had.terms != deal.terms, !had.terms.isEmpty { discarded = had }
     }
 
+    // ---------- The Tuesday notification ----------
+
+    /// Nil when it isn't wanted, or nothing is on its way.
+    var notice: RevealNotice? {
+        guard tellsReveal, let slice = league?.week?.slice, let settings = league?.settings else { return nil }
+        return RevealNotice(slice, settings, now: now())
+    }
+    func setNotice() { if let notice { notices?.set(notice) } }
+    /// Turns it on, if iOS lets it, or off.
+    func tellReveal(_ on: Bool) async {
+        refused = on ? await notices?.allowed() != true : false
+        tellsReveal = on && !refused
+        if !tellsReveal { notices?.clear() }
+    }
+
     // ---------- Trades side by side ----------
 
     /// This league's, in the order they were added.
@@ -215,7 +236,8 @@ final class AppModel {
     func startOver() {
         shut()
         home.startOver()
-        (league, trail, whatIf, draft, discarded, shelf) = (nil, Trail(), nil, nil, nil, [])
+        (league, trail, whatIf, draft, discarded, shelf, tellsReveal) = (nil, Trail(), nil, nil, nil, [], false)
+        notices?.clear()
     }
     private func shut() {
         kept?.close()
