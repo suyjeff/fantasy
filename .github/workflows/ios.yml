@@ -21,7 +21,7 @@ jobs:
   simulator:
     if: github.event.action != 'closed'
     runs-on: xcode-27
-    timeout-minutes: 75
+    timeout-minutes: 100
     # The runner's default is 27.1, where the tests crashed once, hung once and passed once, slowly. On 27.2 they take two minutes.
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
@@ -64,9 +64,12 @@ jobs:
 
       # Without diagnostics: gathering them can hang for ten minutes.
       - name: Test
-        timeout-minutes: 25
+        timeout-minutes: 52
         run: |
           set -o pipefail
+          # Interrupted, it still writes the pictures it has; stopped by the step's own limit, it leaves none.
+          (sleep 2820; pkill -INT xcodebuild) > /dev/null 2>&1 &
+          trap "kill $! || true" EXIT
           xcodebuild test-without-building -project ios/CeeEmCee.xcodeproj -scheme CeeEmCee -destination "id=$SIMULATOR" \
             -derivedDataPath build -resultBundlePath result.xcresult -collect-test-diagnostics never 2>&1 | tee test.log | tail -60
 

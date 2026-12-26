@@ -18,8 +18,14 @@ extension XCTestCase {
     /// Picks from one of a page's menus.
     @MainActor
     func pick(_ option: String, from menu: String, _ app: XCUIApplication) {
-        app.buttons[menu].firstMatch.tap()
-        app.buttons[option].firstMatch.tap()
+        // One with a line under it says that too.
+        let choice = app.buttons.matching(NSPredicate(format: "label == %@ OR label BEGINSWITH %@", option, "\(option),")).firstMatch
+        for _ in 0..<3 where !choice.exists {
+            app.buttons[menu].firstMatch.tap()
+            // The page can be drawn again under an open menu, which shuts it.
+            if choice.waitForExistence(timeout: 3) { break }
+        }
+        choice.tap()
         Thread.sleep(forTimeInterval: 1)
     }
 

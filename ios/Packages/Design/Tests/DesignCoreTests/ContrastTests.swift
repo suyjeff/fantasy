@@ -32,10 +32,20 @@ import Testing
   func washes(_ look: Look) throws {
     for ink in Self.words {
       let color = try Catalog.color(ink, look)
-      for page in look.pages.prefix(2) {
+      for page in look.pages {
         let ratio = color.contrast(with: color.over(page, Wash.opacity))
         #expect(ratio >= 4.5, "\(ink) on its wash in \(look) is \(ratio):1")
       }
+    }
+  }
+
+  /// Initials stand on the system's faintest fill until a picture lands.
+  @Test("Initials where a picture goes", arguments: [Look.light, .dark])
+  func initials(_ look: Look) throws {
+    let color = try Catalog.color(.detail, look)
+    for page in look.pages {
+      let ratio = color.contrast(with: RGB(0x76, 0x76, 0x80).over(page, look.isDark ? 0.24 : 0.12))
+      #expect(ratio >= 4.5, "\(look) is \(ratio):1")
     }
   }
 

@@ -102,6 +102,7 @@ final class SetupTests: XCTestCase {
         try opens(app, "Fixture League")
         settings(app)
         app.swipeUp()
+        app.swipeUp()
         app.buttons["Start Over"].tap()
         let sure = app.buttons["Clear Everything"].firstMatch
         XCTAssertTrue(sure.waitForExistence(timeout: 10), "It doesn't ask first")

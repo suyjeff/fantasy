@@ -101,6 +101,7 @@ export const everyScreen = (engine: Engine, { me, teams, week: now }: League): R
     run('levers')
     const pick = (g: WhatIfSlice['games'][number], w: 'a' | 'b') => ({ key: g.key, winner: g[w].id })
     const picks = firsts(open.games.find((g) => g.mine), open.games.at(-1)).map((g, i) => pick(g, i ? 'b' : 'a'))
+    run('whatIf', { picks: picks.slice(0, 1) })
     run('whatIf', { picks, luck: 'chaos' })
     run('paths')
     get('whatIf', [{}, { picks, luck: 'chaos' }, { picks: picks.slice(0, 1) }])

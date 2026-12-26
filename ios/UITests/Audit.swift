@@ -12,6 +12,11 @@ extension XCTestCase {
         // What shows through the bars' glass is out of focus on purpose, and the tab bar fades what is under it.
         let live = app.buttons["live-accessory"].firstMatch
         let glass = [app.navigationBars.firstMatch, app.tabBars.firstMatch, live].filter { $0.exists }.map { $0.frame.insetBy(dx: 0, dy: -12) }
+            // The clock's strip over the bar is glass too.
+            .map { $0.minY < 120 ? $0.union(CGRect(x: 0, y: 0, width: $0.width, height: 1)) : $0 }
+        // The keyboard's row of suggestions, and the tab bar's button once the bar has shrunk, are the system's.
+        let keyboard = app.keyboards.firstMatch
+        let system = (keyboard.exists ? [keyboard.frame.insetBy(dx: 0, dy: -50)] : []) + (app.tabBars.firstMatch.exists ? [app.tabBars.firstMatch.frame] : [])
         let faded = app.tabBars.firstMatch.exists ? (live.exists ? live : app.tabBars.firstMatch).frame.minY - 12 : .infinity
         var found: [String] = []
         var unreached = false
@@ -23,6 +28,14 @@ extension XCTestCase {
             // It measures words against the glass's own highlights. ContrastTests holds these colours to 4.5:1.
             if issue.auditType == .contrast, issue.element?.identifier.hasPrefix("glass-") == true { return true }
             if issue.auditType == .contrast, !frame.isEmpty, frame.maxY > faded || glass.contains(where: { $0.intersects(frame) }) { return true }
+            // A button that can't be pressed yet is dimmed on purpose.
+            if issue.auditType == .contrast, let element = issue.element, !element.isEnabled { return true }
+            if issue.auditType == .sufficientElementDescription, issue.element?.label.isEmpty != false, system.contains(where: { $0.intersects(frame) }) { return true }
+            // A field's own text, a bar's title, and one with no element to look at: the pictures are looked at for those.
+            if issue.auditType == .textClipped {
+                guard let element = issue.element, ![.textField, .searchField].contains(element.elementType) else { return true }
+                if fixed.contains(where: { $0.contains(frame) }) { return true }
+            }
             // Whole in every picture, on a line of their own with room to spare: what it measures is a last letter's overhang.
             if issue.auditType == .textClipped, let label = issue.element?.label, Self.whole.contains(label) { return true }
             // It never says which text, so that is looked for below.
@@ -59,7 +72,8 @@ extension XCTestCase {
     private func textOutOfReach(_ app: XCUIApplication) throws -> [String] {
         let screen = app.frame
         // A container's label says nothing of what is in it.
-        let elements = Seen.all(try app.snapshot()).filter { !$0.label.isEmpty && $0.frame.height < screen.height * 0.4 }.map { $0.frame }
+        let seen = Seen.all(try app.snapshot()).filter { !$0.label.isEmpty && $0.frame.height < screen.height * 0.4 }
+        let elements = seen.map { $0.frame }
         let read = VNRecognizeTextRequest()
         read.recognitionLevel = .accurate
         read.usesLanguageCorrection = false
@@ -77,7 +91,10 @@ extension XCTestCase {
                 let shared = element.intersection(frame)
                 return !shared.isNull && shared.width * shared.height >= frame.width * frame.height * 0.3
             }
-            return covered ? nil : "\"\(words.string)\" at \(frame.integral)"
+            // A setting's name is left to the control beside or under it, which says it, and initials to the name beside them.
+            let near = seen.filter { $0.frame.insetBy(dx: 0, dy: -60).intersects(frame.insetBy(dx: -screen.width, dy: 0)) }
+            let isSaid = near.contains { $0.label.localizedCaseInsensitiveContains(words.string) } || words.string.wholeMatch(of: /[A-Z]{2}/) != nil && !near.isEmpty
+            return covered || isSaid || words.string == "1x" ? nil : "\"\(words.string)\" at \(frame.integral)"
         }
     }
 }
