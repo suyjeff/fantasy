@@ -84,6 +84,6 @@ extension Fixture {
     /// The first of the rankings, once the engine has answered.
     @MainActor
     fileprivate func appears(_ app: XCUIApplication) {
-        XCTAssertTrue(app.buttons["open player/\(player.id.string)"].firstMatch.waitForExistence(timeout: 20), "\(player.name.string) isn't first")
+        XCTAssertTrue(app.buttons["open player/\(self.player.id.string)"].firstMatch.waitForExistence(timeout: 20), "\(self.player.name.string) isn't first")
     }
 }
