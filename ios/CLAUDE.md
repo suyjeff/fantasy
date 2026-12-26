@@ -34,6 +34,13 @@ The built file is committed, so the app builds from Xcode with no Node. After an
 - Don't merge `engine.js` by hand: take either side and build it again.
 - A screen should answer in under 50 ms in `native:times`. What takes longer is a job (`src/native/jobs.ts`), stepped a few milliseconds at a time.
 
+## What the screens are told
+
+`Packages/Engine/Sources/Slices` is `src/native/types.ts` in Swift, written by hand: a struct for every type, an enum for every set of words, and one `Screen` for each screen with what it is asked and what it answers. When a type changes there, change it here too; `swift test` decodes every file in `ios/Fixtures` and fails on a field that is new, gone or renamed.
+
+- A field that can be null is `@Nullable`, never a plain optional: a plain one would take a renamed field for an empty one. In an argument it's the other way round, and a plain optional left nil is left out.
+- Times aren't always whole milliseconds: `Timestamp`, not `Int`.
+
 ## The season kernel
 
 `Packages/Engine/Sources/Kernel` plays the seasons `src/engine/seasonBank.ts` would, over the flat numbers `src/engine/kernelHost.ts` describes, and must return the same counts. Swift for Linux is at `/opt/swift` in the cloud environment, when it's installed.
