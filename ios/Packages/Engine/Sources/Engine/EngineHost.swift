@@ -1,4 +1,3 @@
-#if canImport(JavaScriptCore)
 import Foundation
 import Synchronization
 
@@ -16,7 +15,7 @@ public struct FetchRequest: Equatable, Sendable {
   }
 }
 
-/// What came back, whatever its status. Throw only when nothing did.
+/// What came back, whatever its status. A fetch throws only when nothing did.
 public struct FetchReply: Equatable, Sendable {
   public var status: Int
   public var headers: [String: String]
@@ -29,7 +28,20 @@ public struct FetchReply: Equatable, Sendable {
   }
 }
 
-/// Strings by key, read and written at once: settings and marks, not caches.
+/// Something JavaScript threw.
+public struct ScriptError: LocalizedError, Equatable, Sendable {
+  public var message: String
+  /// Where, by engine.js's own short names.
+  public var stack: String?
+
+  public init(_ message: String, stack: String? = nil) {
+    self.message = message
+    self.stack = stack
+  }
+  public var errorDescription: String? { message }
+}
+
+/// Strings by key, read and written at once.
 public protocol KeyStore: Sendable {
   func get(_ key: String) -> String?
   func set(_ key: String, _ value: String)
@@ -62,42 +74,38 @@ public final class DefaultsStore: KeyStore, @unchecked Sendable {
   }
 }
 
+/// A cache's own part of the files (src/data/host.ts, `FileArea`).
+public enum FileArea: String, Codable, Sendable, CaseIterable {
+  /// Every reply the engine has read, cut to what it uses, with when it was read and how long it keeps.
+  case replies
+}
+
 /// The iPhone's part in the engine (src/data/host.ts, `Host`): how it reaches the network, and where it keeps things.
 public struct EngineHost: Sendable {
   public typealias Fetch = @Sendable (FetchRequest) async throws -> FetchReply
 
   /// Where the trimmed snapshots of Sleeper's data are; nil to read none.
   public var site: String?
+  /// The app's one network client (Packages/Data, `Client`).
   public var fetch: Fetch
   /// Settings and marks that must stick.
   public var kept: any KeyStore
   /// Marks that last until the app is closed.
   public var session: any KeyStore
+  /// Where the caches keep what they hold, a store for each; nil to keep nothing past this run.
+  public var files: [FileArea: any KeyStore]?
   /// Told what went wrong where nobody was waiting for an answer.
   public var report: @Sendable (ScriptError) -> Void
 
   public init(
     site: String? = "https://ff.sujeff.com", kept: any KeyStore = DefaultsStore(), session: any KeyStore = MemoryStore(),
-    fetch: @escaping Fetch = EngineHost.overURLSession, report: @escaping @Sendable (ScriptError) -> Void = { _ in }
+    files: [FileArea: any KeyStore]? = nil, fetch: @escaping Fetch, report: @escaping @Sendable (ScriptError) -> Void = { _ in }
   ) {
     self.site = site
     self.kept = kept
     self.session = session
+    self.files = files
     self.report = report
     self.fetch = fetch
   }
-
-  /// Straight to the network, with the shared session's own cache.
-  public static let overURLSession: Fetch = { request in
-    var asked = URLRequest(url: request.url, cachePolicy: request.revalidate ? .reloadRevalidatingCacheData : .useProtocolCachePolicy)
-    // Nothing here is signed in, and ESPN must not be sent a login it left behind.
-    asked.httpShouldHandleCookies = false
-    for (name, value) in request.headers { asked.setValue(value, forHTTPHeaderField: name) }
-    let (body, response) = try await URLSession.shared.data(for: asked)
-    guard let http = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
-    var headers: [String: String] = [:]
-    for (name, value) in http.allHeaderFields { headers["\(name)"] = "\(value)" }
-    return FetchReply(status: http.statusCode, headers: headers, body: body)
-  }
 }
-#endif

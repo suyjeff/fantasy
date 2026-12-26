@@ -2,19 +2,6 @@
 import Foundation
 import JavaScriptCore
 
-/// Something JavaScript threw.
-public struct ScriptError: LocalizedError, Equatable, Sendable {
-  public var message: String
-  /// Where, by engine.js's own short names.
-  public var stack: String?
-
-  public init(_ message: String, stack: String? = nil) {
-    self.message = message
-    self.stack = stack
-  }
-  public var errorDescription: String? { message }
-}
-
 /// A JavaScript context of its own, over JavaScriptCore's C functions: typed arrays have no other way in, and the C side has
 /// no bridging to guess at. Use it on one thread only. Promise callbacks run before a call from here returns.
 ///

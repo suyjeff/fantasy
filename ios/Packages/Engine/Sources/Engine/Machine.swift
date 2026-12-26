@@ -49,7 +49,8 @@ final class Machine {
     script.hold(engine)
     self.bridge = bridge
     self.engine = engine
-    try script.call(bridge, "open", host.site.map { [.text($0)] } ?? [])
+    let areas = try host.files.map { String(decoding: try JSONEncoder().encode($0.keys.map(\.rawValue)), as: UTF8.self) }
+    try script.call(bridge, "open", [host.site.map { .text($0) } ?? .nothing, areas.map { .text($0) } ?? .nothing])
   }
 
   deinit {
@@ -97,7 +98,15 @@ final class Machine {
   // ---------- What JavaScript calls ----------
 
   private static func functions(_ host: EngineHost, _ held: Held, _ owner: JSEngine) -> [String: Script.Function] {
-    func store(_ name: String) -> any KeyStore { name == "kept" ? host.kept : host.session }
+    func store(_ name: String) throws -> any KeyStore {
+      switch name {
+      case "kept": return host.kept
+      case "session": return host.session
+      default:
+        guard let files = FileArea(rawValue: name).flatMap({ host.files?[$0] }) else { throw ScriptError("no store called \(name)") }
+        return files
+      }
+    }
     return [
       "fetch": { [weak owner, fetch = host.fetch] a in
         let id = try a.int(0)
@@ -148,16 +157,16 @@ final class Machine {
         case let other: throw ScriptError("no digest called \(other)")
         }
       },
-      "get": { a in store(a.text(0)).get(a.text(1)).map { .text($0) } ?? .nothing },
+      "get": { a in try store(a.text(0)).get(a.text(1)).map { .text($0) } ?? .nothing },
       "set": { a in
-        store(a.text(0)).set(a.text(1), a.text(2))
+        try store(a.text(0)).set(a.text(1), a.text(2))
         return .nothing
       },
       "remove": { a in
-        store(a.text(0)).remove(a.text(1))
+        try store(a.text(0)).remove(a.text(1))
         return .nothing
       },
-      "keys": { a in .text(String(decoding: try JSONEncoder().encode(store(a.text(0)).keys()), as: UTF8.self)) },
+      "keys": { a in .text(String(decoding: try JSONEncoder().encode(try store(a.text(0)).keys()), as: UTF8.self)) },
 
       "draw": { a in
         let bank = try Bank(run(a, 0))

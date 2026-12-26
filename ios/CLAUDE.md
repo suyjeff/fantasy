@@ -36,14 +36,23 @@ The built file is committed, so the app builds from Xcode with no Node. After an
 
 ## The JavaScript host
 
-`Packages/Engine/Sources/Engine` runs engine.js in JavaScriptCore on a thread of its own, behind the `JSEngine` actor: `load`, `build`, then `ask(.week)` or any other screen, and `run(.trades)` for a job, which gives a step each time its screens have more to show and stops when nobody is waiting for it. It only builds for Apple's platforms.
+`Packages/Engine/Sources/Engine` runs engine.js in JavaScriptCore on a thread of its own, behind the `JSEngine` actor: `load`, `build`, then `ask(.week)` or any other screen, and `run(.trades)` for a job, which gives a step each time its screens have more to show and stops when nobody is waiting for it. It only runs on Apple's platforms: on Linux the target is `EngineHost.swift` alone, for `Packages/Data` to build against.
 
 - `Bridge/bridge.js` is everything around engine.js that can be JavaScript: `fetch`, timers, promises, the host object and the kernel. `Machine.swift` has the Swift functions it calls, which take and give only strings, numbers and typed arrays. Add to the first before the second.
 - `Script.swift` uses JavaScriptCore's C functions, not `JSContext`. A value kept in Swift's memory for longer than a call has to be protected, because the garbage collector only sees the stack.
-- `EngineHost` is what the app gives it: `fetch`, the two key stores, and `report` for what goes wrong where nobody is waiting.
-- `EngineTests` opens the golden leagues from `Tests/EngineTests/Recordings` in the simulator and compares every screen with `ios/Fixtures`. All but asgm11, which has no recorded replies.
+- `EngineHost` is what the app gives it: `fetch`, the two key stores, `files` for its caches, and `report` for what goes wrong where nobody is waiting.
+- `EngineTests` opens the golden leagues from `Tests/Golden/Recordings` in the simulator and compares every screen with `ios/Fixtures`. All but asgm11, which has no recorded replies.
 
       npm run native:recordings                   # the recordings again, when scripts/golden/recordings.ts, live13.ts or everyScreen.ts changed
+
+## The network and the files
+
+`Packages/Data` is plain Swift, so it builds and tests here. `Client` is the one way out: at most six requests at once, one already on its way shared, and one place for what each provider asks (`Source.swift`).
+
+    cd ios/Packages/Data && swift test
+
+- How long a reply keeps is decided once, by the engine's cache (`src/data/sleeper.ts`), which keeps its replies in `EngineHost.files` on the phone (`src/data/fileCache.ts`). `Client` never calls one fresh or stale. It only keeps the raw body beside its ETag, so what is due again comes back as a 304.
+- The tests that need the engine wait for the Mac. `LaunchTests` counts what a first launch and one an hour later ask for, over the recorded week 13 league and the site's `/data/` (`Recordings/site.json.deflate`).
 
 ## What the screens are told
 

@@ -27,7 +27,7 @@ public actor JSEngine {
 
   public nonisolated var unownedExecutor: UnownedSerialExecutor { thread.asUnownedSerialExecutor() }
 
-  public init(_ host: EngineHost = EngineHost()) { self.init(host, before: nil) }
+  public init(_ host: EngineHost) { self.init(host, before: nil) }
 
   /// `before` is a script to run ahead of everything, for a test to set the clock.
   init(_ host: EngineHost, before: String?) {

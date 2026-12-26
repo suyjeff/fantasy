@@ -67,14 +67,15 @@ jobs:
             -derivedDataPath build -resultBundlePath result.xcresult -collect-test-diagnostics never 2>&1 | tee test.log | tail -60
 
       # The Swift packages' own tests, in the same simulator: the season kernel's counts on Apple's compiler and math library,
-      # the golden leagues through the JavaScript host, and the design system's words, layout and contrast.
+      # the golden leagues through the JavaScript host, what a launch asks the network for, and the design system's words,
+      # layout and contrast.
       - name: Test the packages
         if: success() || failure()
         timeout-minutes: 15
         run: |
           set -o pipefail
           FAILED=0
-          for PACKAGE in Engine Design; do
+          for PACKAGE in Engine Data Design; do
             cd "$GITHUB_WORKSPACE/ios/Packages/$PACKAGE"
             SCHEME=$(xcodebuild -list -json 2>/dev/null | python3 -c 'import json, sys; s = json.load(sys.stdin)["workspace"]["schemes"]; print(next((x for x in s if x.endswith("-Package")), s[0]))')
             xcodebuild test -scheme "$SCHEME" -destination "id=$SIMULATOR" -derivedDataPath "$GITHUB_WORKSPACE/build-packages/$PACKAGE" \

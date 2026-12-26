@@ -9,6 +9,7 @@
 /* Begin PBXBuildFile section */
 		C0E000000000000000000072 /* Design in Frameworks */ = {isa = PBXBuildFile; productRef = C0E000000000000000000071 /* Design */; };
 		C0E000000000000000000082 /* Engine in Frameworks */ = {isa = PBXBuildFile; productRef = C0E000000000000000000081 /* Engine */; };
+		C0E000000000000000000092 /* Client in Frameworks */ = {isa = PBXBuildFile; productRef = C0E000000000000000000091 /* Client */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -32,7 +33,7 @@
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
-		C0E000000000000000000013 /* Frameworks */ = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (C0E000000000000000000072 /* Design in Frameworks */, C0E000000000000000000082 /* Engine in Frameworks */, ); runOnlyForDeploymentPostprocessing = 0; };
+		C0E000000000000000000013 /* Frameworks */ = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (C0E000000000000000000072 /* Design in Frameworks */, C0E000000000000000000082 /* Engine in Frameworks */, C0E000000000000000000092 /* Client in Frameworks */, ); runOnlyForDeploymentPostprocessing = 0; };
 		C0E000000000000000000023 /* Frameworks */ = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
 /* End PBXFrameworksBuildPhase section */
 
@@ -77,6 +78,7 @@
 			packageProductDependencies = (
 				C0E000000000000000000071 /* Design */,
 				C0E000000000000000000081 /* Engine */,
+				C0E000000000000000000091 /* Client */,
 			);
 			productName = CeeEmCee;
 			productReference = C0E000000000000000000011 /* CeeEmCee.app */;
@@ -130,6 +132,7 @@
 			packageReferences = (
 				C0E000000000000000000070 /* XCLocalSwiftPackageReference "Packages/Design" */,
 				C0E000000000000000000080 /* XCLocalSwiftPackageReference "Packages/Engine" */,
+				C0E000000000000000000090 /* XCLocalSwiftPackageReference "Packages/Data" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = C0E000000000000000000003 /* Products */;
@@ -299,6 +302,10 @@
 			isa = XCLocalSwiftPackageReference;
 			relativePath = Packages/Engine;
 		};
+		C0E000000000000000000090 /* XCLocalSwiftPackageReference "Packages/Data" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Packages/Data;
+		};
 /* End XCLocalSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
@@ -309,6 +316,10 @@
 		C0E000000000000000000081 /* Engine */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = Engine;
+		};
+		C0E000000000000000000091 /* Client */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = Client;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

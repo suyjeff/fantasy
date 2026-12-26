@@ -22,6 +22,9 @@ export type BuildStore = {
   put: (build: string, value: unknown, part?: string) => Promise<void>
 }
 
+/** A cache's own part of the host's files. */
+export type FileArea = 'replies'
+
 export type Host = {
   /** What the site's /data/ addresses follow: '' on the site itself, https://… elsewhere, null to read no snapshots. */
   readonly site: string | null
@@ -31,6 +34,11 @@ export type Host = {
   kept: KeyStore
   /** Marks that last until the app is closed. */
   session: KeyStore
+  /**
+   * Where a host with no IndexedDB keeps what its caches hold, as text by key: responses (src/data/fileCache). It may lose
+   * an entry, but never gives back part of one, and it writes them in the order it was given them.
+   */
+  files?: Record<FileArea, KeyStore>
   /** Where src/engine/engineCache keeps builds; without it, IndexedDB where there is one. */
   builds?: BuildStore
 }

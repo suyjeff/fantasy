@@ -49,8 +49,14 @@
 
   return {
     /** Once engine.js has run: its host and its kernel. */
-    open: (site) => {
-      engine.setHost({ site, digest: async (algorithm, text) => native.digest(algorithm, text), kept: store('kept'), session: store('session') })
+    open: (site, areas) => {
+      engine.setHost({
+        site: site ?? null,
+        digest: async (algorithm, text) => native.digest(algorithm, text),
+        kept: store('kept'),
+        session: store('session'),
+        files: areas && Object.fromEntries(JSON.parse(areas).map((area) => [area, store(area)])),
+      })
       engine.setKernel({
         draw: (ints, nums) => native.draw(ints, nums),
         play: (bank, ints, nums, me) => native.play(bank, ints, nums, me),

@@ -74,7 +74,7 @@ import Testing
     let left = try #require(id)
     // Gone from the engine: a step finds no such job, and answers with no screens.
     #expect(try await soon { try JSON(await engine.evaluate("engine.step(\(left.rawValue.literal), 0)"))["state"] == .string("cancelled") })
-    #expect(try await engine.ask(.tradeIdeas, TradeIdeasArg()).search == .running)
+    #expect(try await engine.ask(.tradeIdeas, TradeIdeasArg()).search == .none)
 
     // Two at once share it, and one leaving doesn't end it for the other.
     let other = Task { for try await _ in engine.run(.trades, slice: .milliseconds(1)) { break } }

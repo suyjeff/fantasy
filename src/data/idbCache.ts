@@ -1,8 +1,11 @@
 // The API cache's lasting half (src/data/sleeper keeps the memory half): payloads in one IndexedDB store and their
 // metadata (time, fingerprint) in another, so freshness checks and "unchanged" stamps never read or write a payload.
-// Without IndexedDB every call quietly does nothing and the memory cache serves alone.
+// Without IndexedDB every call quietly does nothing and the memory cache serves alone, unless the host keeps files
+// (./host), which then hold it all instead (./fileCache).
 
 import { whenIdle } from '@/shared/lib/idle'
+import { fileClear, fileGet, fileKeep, fileMeta, filePrune } from './fileCache'
+import { host } from './host'
 
 const DB = 'ff-cache'
 const DATA = 'data'
@@ -73,7 +76,7 @@ const allMeta = () =>
   ))
 
 /** The metadata kept for `key`, if any. Never rejects. */
-export const idbMeta = async (key: string): Promise<Meta | undefined> => (await allMeta()).get(key)
+export const idbMeta = async (key: string): Promise<Meta | undefined> => (host.files ? fileMeta(key) : (await allMeta()).get(key))
 
 type Read = { key: string; resolve: (v: unknown) => void }
 let reads: Read[] = []
@@ -98,6 +101,7 @@ const flushReads = async () => {
 /** The payload kept under `key`, if there is one; reads asked for together share a transaction. Never rejects. */
 export const idbGet = <T>(key: string): Promise<T | undefined> =>
   new Promise((resolve) => {
+    if (host.files) return resolve(fileGet(key) as T | undefined)
     reads.push({ key, resolve: resolve as Read['resolve'] })
     if (reads.length === 1) setTimeout(flushReads, 0)
   })
@@ -164,13 +168,14 @@ const queue = (key: string, w: Write) => {
 }
 
 /** Keeps `data` under `key` with its metadata, written at the next idle moment (the latest write for a key wins). */
-export const idbSet = (key: string, meta: Meta, data: unknown) => queue(key, { meta, data, hasData: true })
+export const idbSet = (key: string, meta: Meta, data: unknown) => (host.files ? fileKeep(key, meta, data) : queue(key, { meta, data, hasData: true }))
 
 /** Moves an unchanged entry's metadata on (a new time) without writing its payload again. */
-export const idbTouch = (key: string, meta: Meta, keep: unknown) => queue(key, { meta, keep })
+export const idbTouch = (key: string, meta: Meta, keep: unknown) => (host.files ? fileKeep(key, meta, keep) : queue(key, { meta, keep }))
 
 /** Removes every entry. */
 export const idbClear = async () => {
+  if (host.files) return fileClear()
   writes.clear()
   metas = Promise.resolve(new Map())
   const db = await open()
@@ -186,6 +191,7 @@ export const idbClear = async () => {
 
 /** Removes entries written before `before` (ms), found by their metadata alone. */
 export const idbPrune = async (before: number) => {
+  if (host.files) return filePrune(before)
   const db = await open()
   if (!db) return
   try {

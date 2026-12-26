@@ -3,10 +3,12 @@
 // anonymized league alone. A change to either fails here until they are written again:
 //
 //   npm run native:recordings
+// Beside them is the site's own /data/ for the week 13 league, made by the script the site is deployed with.
 //
 // asgm11 has no replies to load from (it was captured as a built league), so it is left out.
 
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { deflateRawSync, inflateRawSync } from 'node:zlib'
 import { build } from 'vite'
@@ -17,9 +19,10 @@ import { openBundle } from '../../src/native/__tests__/bare'
 import { liveReplies } from '../../src/native/__tests__/live13'
 import { LEAGUES } from '../golden/leagues'
 import { RECORDINGS, type Recording } from '../golden/recordings'
+import { build as buildSite } from '../snapshot/build.mts'
 
 const ROOT = resolve(__dirname, '../..')
-const OUT = join(ROOT, 'ios/Packages/Engine/Tests/EngineTests/Recordings')
+const OUT = join(ROOT, 'ios/Packages/Engine/Tests/Golden/Recordings')
 const WRITE = !!process.env.NATIVE_RECORDINGS
 
 /** Every league's replies are changed from one recording, so most are the same: each body once, and which address had it. */
@@ -103,20 +106,41 @@ const walk = async () => {
   return made.output[0].code
 }
 
-const STALE = 'run npm run native:recordings'
+/** What the site publishes, by address, as deployed an hour before the league was read. */
+const site = async (): Promise<Record<string, string>> => {
+  const from = RECORDINGS.wk13.read()
+  const dir = mkdtempSync(join(tmpdir(), 'site-'))
+  vi.stubGlobal('fetch', async (url: string) => from.reply(url))
+  try {
+    const manifest = await buildSite({ outDir: dir, previous: null, pauseMs: 0, now: () => from.at - 3600_000 })
+    const files = Object.values(manifest.files).map((f) => f.file)
+    return Object.fromEntries(['/data/manifest.json', ...files].map((f) => [f, readFileSync(join(dir, f.replace('/data/', '')), 'utf8')]))
+  } finally {
+    vi.unstubAllGlobals()
+    rmSync(dir, { recursive: true })
+  }
+}
 
-it('has every reply the Swift tests load the golden leagues from', async () => {
-  const text = JSON.stringify(await record())
-  const path = join(OUT, 'leagues.json.deflate')
+const STALE = 'run npm run native:recordings'
+/** Raw DEFLATE, which is what Foundation calls zlib. The text is compared, not the bytes: one text can be compressed more ways than one. */
+const holds = (name: string, value: unknown, most: number) => {
+  const text = JSON.stringify(value)
+  const path = join(OUT, name)
   if (WRITE) {
     mkdirSync(OUT, { recursive: true })
-    // Raw DEFLATE, which is what Foundation calls zlib.
     writeFileSync(path, deflateRawSync(text, { level: 9 }))
   }
-  // The text, not the bytes: one text can be compressed more ways than one.
   expect(inflateRawSync(readFileSync(path)).toString() === text, STALE).toBe(true)
-  expect(readFileSync(path).length).toBeLessThan(6_000_000)
+  expect(readFileSync(path).length).toBeLessThan(most)
+}
+
+it('has every reply the Swift tests load the golden leagues from', async () => {
+  holds('leagues.json.deflate', await record(), 6_000_000)
 }, 120_000)
+
+it('has the site’s snapshots of the week 13 league', async () => {
+  holds('site.json.deflate', await site(), 1_500_000)
+}, 60_000)
 
 it('has the walk that wrote ios/Fixtures', async () => {
   const code = await walk()
