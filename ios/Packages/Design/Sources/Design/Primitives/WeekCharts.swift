@@ -54,6 +54,7 @@ public struct WeekBars: View {
   private let weeks: [WeekValue]
   private let signed: Bool
   private let selected: Int?
+  private let picked: Binding<Int?>?
   @ScaledMetric(relativeTo: .caption2) private var height = 96.0
   @Environment(\.designAccent) private var accent
   @Environment(\.dynamicTypeSize) private var size
@@ -64,6 +65,15 @@ public struct WeekBars: View {
     self.weeks = weeks
     self.signed = signed
     self.selected = selected
+    picked = nil
+  }
+  /// A finger along the bars picks one, which stays picked.
+  public init(_ title: String, _ weeks: [WeekValue], signed: Bool = false, picked: Binding<Int?>) {
+    self.title = title
+    self.weeks = weeks
+    self.signed = signed
+    selected = picked.wrappedValue
+    self.picked = picked
   }
 
   public var body: some View {
@@ -89,6 +99,7 @@ public struct WeekBars: View {
         }
       }
     }
+    .modifier(Scrubbed(picked: picked))
     .frame(height: height)
     .accessibilityElement(children: .ignore)
     .accessibilityLabel(Spoken.weeks(title, weeks, signed: signed))
@@ -105,6 +116,23 @@ public struct WeekBars: View {
   private func color(_ week: WeekValue) -> Color {
     if !signed { return .ink(accent.ink) }
     return .ink(week.value >= 0 ? .up : .down)
+  }
+}
+
+/// Sets `picked` to the week under a finger. A lift is not a pick of nothing.
+private struct Scrubbed: ViewModifier {
+  let picked: Binding<Int?>?
+
+  func body(content: Content) -> some View {
+    if let picked {
+      content
+        .chartXSelection(value: Binding<String?> { picked.wrappedValue.map { String($0) } } set: { new in
+          if let week = new.flatMap({ Int($0) }), week != picked.wrappedValue { picked.wrappedValue = week }
+        })
+        .sensoryFeedback(.tick, trigger: picked.wrappedValue)
+    } else {
+      content
+    }
   }
 }
 

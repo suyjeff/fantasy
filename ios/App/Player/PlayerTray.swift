@@ -15,7 +15,7 @@ struct PlayerTray: View {
         Asked(league, about: .player(id), again: read) {
             try await league.ask(.player, PlayerArg(id))
         } content: { slice in
-            TrayPage(slice.player.name, shows: .player(slice.player.id)) { PlayerPage(slice: slice) }
+            TrayPage(slice.player.name, shows: .player(slice.player.id)) { PlayerPage(slice: slice, league: league) }
         }
         .task {
             // Without it he is shown all the same.
@@ -26,6 +26,9 @@ struct PlayerTray: View {
 
 private struct PlayerPage: View {
     let slice: PlayerSlice
+    let league: League
+    /// The week a finger is on in the chart, or was last.
+    @State private var picked: Int?
 
     var body: some View {
         Panel {
@@ -40,14 +43,14 @@ private struct PlayerPage: View {
                     if let game { Text(game).detailed().accessibilityLabel(WeekWords.spoken(game: game).replacingOccurrences(of: " · ", with: ", ")) }
                 }
             }
-            if let score = slice.score {
-                VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: 4) {
+                if let score = slice.score {
                     HStack(spacing: 10) {
                         ScoreText(score, role: .heroScore)
                         GameStateTag(score.kind.drawn, clock: slice.clock)
                     }
-                    ForEach(beneath, id: \.0) { label, value in LabeledContent(label, value: value) }
                 }
+                ForEach(PlayerWords.beneath(slice), id: \.label) { LabeledContent($0.label, value: $0.value) }
             }
             if let line = slice.read { Reasons([Reason(line)]) }
         }
@@ -55,7 +58,18 @@ private struct PlayerPage: View {
         if !slice.line.isEmpty {
             Panel("Week \(slice.week)") { StatGrid(slice.line.map { StatItem($0.label, $0.text) }) }
         }
-        if !weeks.isEmpty { Panel("Points by Week") { WeekBars("Points by week", weeks) } }
+        if let yours = slice.yours, PlayerWords.readable(slice) { YourReadPanel(slice: slice, yours: yours, league: league) }
+        if let last = weeks.last {
+            Panel("Points by Week") {
+                let shown = weeks.first { $0.week == picked } ?? last
+                Beside {
+                    Text(slice.weeks.first { $0.week == shown.week }.map(PlayerWords.week) ?? "").detailed()
+                    ScoredVs(scored: Figures.points(shown.value), projected: shown.projected.map { Figures.points($0) })
+                }
+                .accessibilityElement(children: .combine)
+                WeekBars("Points by week", weeks, picked: $picked)
+            }
+        }
         Panel("Season") {
             StatGrid([
                 StatItem("Weeks ahead", slice.perWeek.text, unit: "pts/wk", note: slice.posRank.map { .plain($0) }),
@@ -77,17 +91,6 @@ private struct PlayerPage: View {
     }
 
     private var game: String? { slice.game.map { game in slice.day.map { "\(game) · \($0)" } ?? game } }
-
-    /// What stands beside his figure: where he's heading, what was projected, Sleeper's when it is a point or more off
-    /// ours, and yours when you have one.
-    private var beneath: [(String, String)] {
-        var out: [(String, String)] = []
-        if let heading = slice.heading, !heading.isNone { out.append(("Heading for", heading.text)) }
-        if let score = slice.score, score.kind != .proj, !slice.proj.ours.isNone { out.append(("Projected", slice.proj.ours.text)) }
-        if let ours = slice.proj.ours.n, let theirs = slice.proj.sleeper.n, abs(ours - theirs) >= 1 { out.append(("Sleeper", slice.proj.sleeper.text)) }
-        if let yours = slice.yours, yours.pct != 0 { out.append(("Your read", yours.proj.text)) }
-        return out
-    }
 
     private var weeks: [WeekValue] {
         slice.weeks.compactMap { week in week.actual.map { WeekValue(week: week.week, value: $0, projected: week.projected) } }

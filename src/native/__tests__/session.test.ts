@@ -10,6 +10,8 @@ import { testKernel } from '@/__tests__/testKernel'
 import engine from '..'
 import { newMemo } from '@/engine/liveSlate'
 import { session, setLive } from '../session'
+import { loadAdjustments, readFactor, saveAdjustments } from '@/yours/reads'
+import { fmt } from '@/shared/lib/format'
 import type { JobSlice, PlayerSlice, PollSlice, PowerSlice, RaceSlice, RefreshSlice, RevealSlice, RosterSlice, SettingsSlice, StandingsSlice, TeamSlice, TradeIdeasSlice, WeekSlice, WhatIfSlice } from '../types'
 import type { TradeIdea } from '@/engine/trades'
 import { memoryHost } from './everyScreen'
@@ -208,6 +210,31 @@ describe('a league open', () => {
     engine.setRead(JSON.stringify({ player: id, pct: 0 }))
     expect(ask<PlayerSlice>('player', { id })).toEqual(was)
   })
+
+  it("says what the web app does of a read, at every stop, and leaves the model's figure alone", () => {
+    const { data } = session()
+    const { week, pts } = data.horizon[0]
+    for (const { player: { id } } of ask<RosterSlice>('roster').rows.slice(0, 4)) {
+      const was = ask<PlayerSlice>('player', { id })
+      const proj = data.projectionsByWeek[week]?.[id] ?? pts[id] ?? 0
+      for (const { pct } of was.yours!.stops) {
+        for (const scope of ['week', 'season'] as const) {
+          // As the web app saves it, read by a phone opening the league.
+          saveAdjustments(data.league.league_id, pct ? { [id]: { pct, scope, week } } : {})
+          engine.build()
+          const now = ask<PlayerSlice>('player', { id })
+          // shared/ui/AdjustControl's figure.
+          expect(now.yours!.proj.text).toBe(fmt(proj * readFactor(loadAdjustments(data.league.league_id), id, week)))
+          expect({ ...now, yours: null }).toEqual({ ...was, yours: null })
+          // And as the phone does.
+          saveAdjustments(data.league.league_id, {})
+          engine.setRead(JSON.stringify({ player: id, pct, scope }))
+          expect(ask<PlayerSlice>('player', { id })).toEqual(now)
+        }
+      }
+      engine.setRead(JSON.stringify({ player: id, pct: 0 }))
+    }
+  }, 60_000)
 
   it('moves the odds by your grade of a trade, keeps it, and takes it back', () => {
     run('trades')

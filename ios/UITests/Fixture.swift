@@ -9,9 +9,11 @@ struct Fixture {
     private init(_ value: Any?) { self.value = value is NSNull ? nil : value }
 
     /// What a screen said first for a league.
-    static func read(_ league: String, _ screen: String) throws -> Fixture {
+    static func read(_ league: String, _ screen: String) throws -> Fixture { try all(league, screen)[0] }
+    /// What it said each time it was asked.
+    static func all(_ league: String, _ screen: String) throws -> [Fixture] {
         let file = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "../Fixtures/\(league)/\(screen).json").standardizedFileURL
-        return Fixture(try JSONSerialization.jsonObject(with: Data(contentsOf: file))).items[0].out
+        return Fixture(try JSONSerialization.jsonObject(with: Data(contentsOf: file))).items.map(\.out)
     }
 
     subscript(dynamicMember key: String) -> Fixture { Fixture((value as? [String: Any])?[key]) }

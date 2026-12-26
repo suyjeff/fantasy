@@ -154,6 +154,38 @@ final class WeekTests: XCTestCase {
         try look("game", "game/\(game)")
     }
 
+    /// A read set with the slider says what the web app's code said of the same one (the player fixtures' own), and is there
+    /// again when the tray is.
+    @MainActor func testYourRead() throws {
+        continueAfterFailure = false
+        let app = try open("wk13")
+        let his = try XCTUnwrap(try Fixture.all("wk13", "player").first { $0.yours.pct.string == "-0.25" })
+        let player = "player/\(his.player.id.string)"
+        app.buttons["open \(Self.path(try Fixture.read("wk13", "week").matchup))"].firstMatch.tap()
+        let row = app.buttons["open \(player)"].firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 10))
+        app.swipeUp()
+        row.tap()
+
+        let (model, mine) = (app.descendants(matching: .any)["model"], app.descendants(matching: .any)["yours"])
+        XCTAssertTrue(model.waitForExistence(timeout: 10), "It has no figure of the model's")
+        XCTAssertFalse(mine.exists, "There is a read before one is set")
+        app.sliders["your-read"].adjust(toNormalizedSliderPosition: 1.0 / 6)
+        XCTAssertTrue(mine.waitForExistence(timeout: 10), "No read was set")
+        let figure = NSPredicate(format: "label CONTAINS %@", his.yours.proj.text.string)
+        wait(for: [expectation(for: figure, evaluatedWith: mine)], timeout: 10)
+        XCTAssertTrue(model.label.contains(his.proj.ours.text.string), "The model's figure moved: \(model.label)")
+        Thread.sleep(forTimeInterval: 1)
+        keep(app.screenshot(), as: "player-read-light")
+        try auditScreen(app, XCUIAccessibilityAuditType.all.subtracting(.dynamicType), "player-read-light")
+
+        app.buttons["route \(player)"].tap()
+        XCTAssertTrue(row.waitForExistence(timeout: 10))
+        row.tap()
+        XCTAssertTrue(mine.waitForExistence(timeout: 10), "The read is gone")
+        XCTAssertTrue(mine.label.contains(his.yours.proj.text.string), "It came back as \(mine.label)")
+    }
+
     // ---------- The largest type, and what goes wrong ----------
 
     @MainActor func testLargest() throws {
