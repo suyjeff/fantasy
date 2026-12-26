@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		C0E000000000000000000072 /* Design in Frameworks */ = {isa = PBXBuildFile; productRef = C0E000000000000000000071 /* Design */; };
+		C0E000000000000000000082 /* Engine in Frameworks */ = {isa = PBXBuildFile; productRef = C0E000000000000000000081 /* Engine */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -31,7 +32,7 @@
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
-		C0E000000000000000000013 /* Frameworks */ = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (C0E000000000000000000072 /* Design in Frameworks */, ); runOnlyForDeploymentPostprocessing = 0; };
+		C0E000000000000000000013 /* Frameworks */ = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (C0E000000000000000000072 /* Design in Frameworks */, C0E000000000000000000082 /* Engine in Frameworks */, ); runOnlyForDeploymentPostprocessing = 0; };
 		C0E000000000000000000023 /* Frameworks */ = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
 /* End PBXFrameworksBuildPhase section */
 
@@ -75,6 +76,7 @@
 			name = CeeEmCee;
 			packageProductDependencies = (
 				C0E000000000000000000071 /* Design */,
+				C0E000000000000000000081 /* Engine */,
 			);
 			productName = CeeEmCee;
 			productReference = C0E000000000000000000011 /* CeeEmCee.app */;
@@ -127,6 +129,7 @@
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
 				C0E000000000000000000070 /* XCLocalSwiftPackageReference "Packages/Design" */,
+				C0E000000000000000000080 /* XCLocalSwiftPackageReference "Packages/Engine" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = C0E000000000000000000003 /* Products */;
@@ -292,12 +295,20 @@
 			isa = XCLocalSwiftPackageReference;
 			relativePath = Packages/Design;
 		};
+		C0E000000000000000000080 /* XCLocalSwiftPackageReference "Packages/Engine" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Packages/Engine;
+		};
 /* End XCLocalSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
 		C0E000000000000000000071 /* Design */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = Design;
+		};
+		C0E000000000000000000081 /* Engine */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = Engine;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

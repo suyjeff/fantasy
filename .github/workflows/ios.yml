@@ -67,10 +67,10 @@ jobs:
             -derivedDataPath build -resultBundlePath result.xcresult -collect-test-diagnostics never 2>&1 | tee test.log | tail -60
 
       # The Swift packages' own tests, in the same simulator: the season kernel's counts on Apple's compiler and math library,
-      # and the design system's words, layout and contrast.
+      # the golden leagues through the JavaScript host, and the design system's words, layout and contrast.
       - name: Test the packages
         if: success() || failure()
-        timeout-minutes: 10
+        timeout-minutes: 15
         run: |
           set -o pipefail
           FAILED=0

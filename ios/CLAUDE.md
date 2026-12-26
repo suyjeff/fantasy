@@ -34,6 +34,17 @@ The built file is committed, so the app builds from Xcode with no Node. After an
 - Don't merge `engine.js` by hand: take either side and build it again.
 - A screen should answer in under 50 ms in `native:times`. What takes longer is a job (`src/native/jobs.ts`), stepped a few milliseconds at a time.
 
+## The JavaScript host
+
+`Packages/Engine/Sources/Engine` runs engine.js in JavaScriptCore on a thread of its own, behind the `JSEngine` actor: `load`, `build`, then `ask(.week)` or any other screen, and `run(.trades)` for a job, which gives a step each time its screens have more to show and stops when nobody is waiting for it. It only builds for Apple's platforms.
+
+- `Bridge/bridge.js` is everything around engine.js that can be JavaScript: `fetch`, timers, promises, the host object and the kernel. `Machine.swift` has the Swift functions it calls, which take and give only strings, numbers and typed arrays. Add to the first before the second.
+- `Script.swift` uses JavaScriptCore's C functions, not `JSContext`. A value kept in Swift's memory for longer than a call has to be protected, because the garbage collector only sees the stack.
+- `EngineHost` is what the app gives it: `fetch`, the two key stores, and `report` for what goes wrong where nobody is waiting.
+- `EngineTests` opens the golden leagues from `Tests/EngineTests/Recordings` in the simulator and compares every screen with `ios/Fixtures`. All but asgm11, which has no recorded replies.
+
+      npm run native:recordings                   # the recordings again, when scripts/golden/recordings.ts, live13.ts or everyScreen.ts changed
+
 ## What the screens are told
 
 `Packages/Engine/Sources/Slices` is `src/native/types.ts` in Swift, written by hand: a struct for every type, an enum for every set of words, and one `Screen` for each screen with what it is asked and what it answers. When a type changes there, change it here too; `swift test` decodes every file in `ios/Fixtures` and fails on a field that is new, gone or renamed.
