@@ -249,11 +249,6 @@ final class WeekTests: XCTestCase {
             XCTAssertTrue(shown.waitForExistence(timeout: 60), "\(state) doesn't say \(words)")
             keep(app.screenshot(), as: "week-\(state)")
         }
-        let app = XCUIApplication()
-        app.launchArguments = ["-username", "", "-leagueId", "", "-appearance", "light"]
-        app.launch()
-        XCTAssertTrue(app.textFields["Sleeper username"].waitForExistence(timeout: 20), "It doesn't ask for a league")
-        keep(app.screenshot(), as: "choose-league")
     }
 }
 

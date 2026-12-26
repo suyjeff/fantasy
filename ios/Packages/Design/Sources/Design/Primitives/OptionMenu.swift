@@ -32,7 +32,7 @@ public struct OptionMenu<Value: Hashable>: View {
         } label: {
           Text(option.title)
           if let detail = option.detail { Text(detail) }
-          if option.id == selection { Image(.check) }
+          if option.id == selection { Image(Icon.check) }
         }
       }
     } label: {

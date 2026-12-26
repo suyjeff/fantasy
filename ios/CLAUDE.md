@@ -88,7 +88,7 @@ The fixtures are the golden leagues' 76 runs, and written twice they are the sam
 
 ## The speed test
 
-`-timings` opens it (`App/Timings`), and so does the Timings scheme, which is the one to run on a phone: it is built as a release is, where a Debug build's kernel is many times slower. In the app it is Speed Test, in the avatar's menu and on the screen that asks for a league. It runs each job 20 times (`-runs N` for another number) on the week 1 and superflex leagues, against the budgets in task 2.4, and shares a file.
+`-timings` opens it (`App/Timings`), and so does the Timings scheme, which is the one to run on a phone: it is built as a release is, where a Debug build's kernel is many times slower. In the app it is Speed Test, in Settings and on the screen that asks for a league. It runs each job 20 times (`-runs N` for another number) on the week 1 and superflex leagues, against the budgets in task 2.4, and shares a file.
 
 - The test leagues (`TestLeagues` in `Packages/Data`) are in Debug and Timings builds only: `TEST_LEAGUES` is the condition, and the build phase "Copy the test leagues" copies their recordings by it. Nothing outside `#if TEST_LEAGUES` can import them.
 
@@ -101,6 +101,9 @@ The fixtures are the golden leagues' 76 runs, and written twice they are the sam
 - A button that opens a route is `open <path>` to a test. A tray's leading button is `route <path>`, from the trail, and its title `shows <path>`, from what the engine answered: the test compares the two.
 - `Slices` and `Design` both have a `Figure`, a `Tone` and a `ScoreKind`. In `App/` the plain names are Design's (`App/Shared/Names.swift`).
 - `-fixture wk5` opens a test league with no network and its own clock: `live13` (Sunday), `wk13`, `superflex9`, `playoffs15`, `results13` or `preseason`. Add `-state saved`, `loading`, `failed` or `trouble` to hold it there; `saved` needs one plain launch first. `-user <name> -league <id>` opens a real one.
+- `-recorded` is the app as it is on a recorded network (`Recorded` in `TestLeagues`), with its files apart from yours; `-clean` starts it from nothing. `UITests/SetupTests.swift` sets it up as each kind of manager. An ESPN league for it is `scripts/golden/espn.ts`, whose shapes are as our tests have them, not captured from ESPN.
+- What the app keeps is in `Home` (`Packages/Data`): files, and `UserDefaults`. Start Over empties both, so anything kept elsewhere, such as a key in the Keychain (8.1), has to go in `Home.startOver` too.
+- A choice of league, season, horizon or playoff weight is a new `LoadArg` (`SettingsWords`), which `AppModel` remembers and opens. Settings has to work with a league that didn't open.
 - The live score over the tab bar (`App/Week/LiveAccessory.swift`) is up while Week's phase is `live` and draws the same matchup Week does. A trade draft takes its place in 7.2.
 - Search (`App/Search`) opens on the rankings. What it finds is the web palette's, through the same `src/engine/finder.ts`: `palette.test.tsx` types into the palette and compares. A new screen gets its place in `SearchWords.route`.
 - Your read (`App/Player`) is the one thing a tray writes. Its figure is the engine's (`PlayerSlice.yours`), never worked out in Swift: `session.test.ts` holds it to the web's, and `testYourRead` the phone's to the fixture.

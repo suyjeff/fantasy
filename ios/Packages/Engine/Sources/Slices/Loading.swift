@@ -20,6 +20,24 @@ public struct TeamName: Codable, Equatable, Sendable, Identifiable {
   public var owner: String
 }
 
+/// A public ESPN league, and the teams to pick yours from.
+public struct EspnFound: Codable, Equatable, Sendable {
+  public var id: LeagueID
+  public var league: String
+  /// The season the teams are from.
+  public var season: String
+  /// The season it hasn't started on ESPN yet, when these are the last one's teams.
+  @Nullable public var renews: String?
+  public var teams: [Team]
+
+  public struct Team: Codable, Equatable, Sendable, Identifiable {
+    public var id: TeamID
+    public var name: String
+    public var owner: String
+    @Nullable public var logo: String?
+  }
+}
+
 /// After a refresh: nothing moved, some figures did (ask again), or the model has to be built again (`build`).
 public struct RefreshSlice: Codable, Equatable, Sendable {
   public var change: Change

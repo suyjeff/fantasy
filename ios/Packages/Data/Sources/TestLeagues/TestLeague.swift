@@ -67,6 +67,7 @@ private struct TestEngine: LeagueEngine {
       _ = try await engine.live(Recordings.all.live.arg)
     }
   }
+  func findEspn(_ id: LeagueID) async throws -> EspnFound { try await engine.findEspn(id) }
   func refresh() async throws -> RefreshSlice {
     if state == .trouble { throw ScriptError("Sleeper didn't answer.") }
     return RefreshSlice(change: .none, unread: nil)

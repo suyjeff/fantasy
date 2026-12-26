@@ -72,8 +72,8 @@ export const players = (s: Session, a: PlayersArg): PlayersSlice => {
 
 // ---------- Search ----------
 
-/** The web's pages the app has nothing for yet: how the model works (task 7.4) and the assistant (8.1). */
-const NOT_YET = ['monke', 'model', 'gm']
+/** The web's pages the app has nothing for: how the model works (task 7.4) and the assistant (8.1) are to come, and the phone sets its own looks and takes feedback through TestFlight. */
+const NOT_HERE = ['monke', 'model', 'gm', 'settings/appearance', 'settings/feedback']
 type Item = Findable & (Pick<PageItem, 'page' | 'name' | 'section'> | { team: number })
 
 /** What the web's command palette finds, by the same words and in the same order. */
@@ -85,7 +85,7 @@ export const search = (s: Session, a: { query: string }): SearchSlice => {
   const bracketSet = playoffsOf(s).set
   const game = bracketSet ? myPlayoffs(data, s.me) : null
   const items: Item[] = [
-    ...pageItems(bracketSet).filter((x) => !NOT_YET.includes(x.page.split('/')[0])),
+    ...pageItems(bracketSet).filter((x) => !NOT_HERE.includes(x.page) && !NOT_HERE.includes(x.page.split('/')[0])),
     ...(game?.opponent != null ? [{ ...playoffItem(analysis.teamById[game.opponent]?.name), page: `matchup/${s.me}/${game.opponent}`, name: 'Your matchup', section: 'Playoffs' }] : []),
     ...teamItems(analysis),
   ]

@@ -46,6 +46,12 @@ public struct Recordings: Decodable, Sendable {
     public let frames: [Frame]
     public let corrections: [Correction]
   }
+  /// The week 13 league as a public ESPN one (scripts/golden/espn.ts): what ESPN answers, by address.
+  public struct Espn: Decodable, Sendable {
+    public let league: LeagueID
+    public let team: TeamID
+    public let replies: [String: String]
+  }
   public let bodies: [String]
   public let leagues: [String: League]
   public let live: Live
@@ -56,6 +62,7 @@ public struct Recordings: Decodable, Sendable {
   /// The site's /data/ by path, as published an hour before wk13 was read.
   public static let site: [String: String] = read("site.json.deflate")
   public static let day: Day = read("gameday.json.deflate")
+  public static let espn: Espn = read("espn.json.deflate")
   /// everyScreen.ts and the reveal's gate, as a script that leaves `walk`.
   public static let walk: String = {
     do { return try String(contentsOf: file("walk.js"), encoding: .utf8) } catch { fatalError("walk.js doesn't read: \(error)") }
@@ -136,6 +143,8 @@ extension Recordings {
   public static func engine(on name: String, at: Double? = nil) -> JSEngine {
     JSEngine(EngineHost(kept: MemoryStore(), fetch: { reply(name, $0) }), before: clock(at ?? all.leagues[name]!.at))
   }
+  /// One on week 13's day that lives in `host`, as the app's does.
+  public static func engine(in host: EngineHost) -> JSEngine { JSEngine(host, before: clock(all.leagues["wk13"]!.at)) }
   public static func set(_ engine: JSEngine, to at: Double) async throws { _ = try await engine.evaluate("clock = \(at)") }
 }
 #endif

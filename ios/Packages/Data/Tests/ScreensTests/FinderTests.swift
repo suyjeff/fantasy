@@ -16,7 +16,11 @@ import Testing
     let user = #"{"user_id":"7","username":"someone"}"#
     let found = #"[{"league_id":"12","name":"Fixture League","total_rosters":12,"season":"2026"}]"#
     let good = finder(["user/someone": user, "state/nfl": state, "user/7/leagues/nfl/2026": found])
-    #expect(try await good.leagues(of: " someone ") == [.init(id: "12", name: "Fixture League", teams: 12)])
+    #expect(try await good.leagues(of: " @someone ") == [.init(id: "12", name: "Fixture League", teams: 12)])
+    for typed in ["1234567", " 1234567 ", "https://fantasy.espn.com/football/league?leagueId=1234567&seasonId=2026", "fantasy.espn.com/football/team?seasonId=2026&LEAGUEID=1234567"] {
+      #expect(Finder.espn(typed) == "1234567", "\(typed)")
+    }
+    for typed in ["", "my league", "https://fantasy.espn.com/football/league?leagueId=", "12a"] { #expect(Finder.espn(typed) == nil, "\(typed)") }
     // Before anyone has renewed, last season's.
     let spring = #"{"season":"2026","league_season":"2027","previous_season":"2025","week":0}"#
     let early = finder(["user/someone": user, "state/nfl": spring, "user/7/leagues/nfl/2027": "[]", "user/7/leagues/nfl/2026": found])

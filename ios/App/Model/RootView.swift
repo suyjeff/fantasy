@@ -13,7 +13,7 @@ struct RootView: View {
             if let league = app.league {
                 Tabs(app: app, league: league)
             } else {
-                ChooseLeague()
+                Onboarding()
             }
         }
         .environment(app)

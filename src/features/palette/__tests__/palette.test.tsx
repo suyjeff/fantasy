@@ -14,8 +14,8 @@ import CommandPalette from '../CommandPalette'
 
 Element.prototype.scrollIntoView = () => {}
 
-/** Pages the app has nothing for yet (src/native/screens/players.ts, `NOT_YET`). */
-const later = /^(M\.O\.N\.K\.E\.|Method|Assistant GM)( ›|$)/
+/** Pages the app has nothing for (src/native/screens/players.ts, `NOT_HERE`). */
+const later = /^((M\.O\.N\.K\.E\.|Method|Assistant GM)( ›|$)|Settings › (Appearance|Feedback)$)/
 const before = host
 const none = () => {}
 beforeAll(() => void vi.useFakeTimers({ toFake: ['Date'] }))

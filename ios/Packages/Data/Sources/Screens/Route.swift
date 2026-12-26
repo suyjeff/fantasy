@@ -15,6 +15,7 @@ public enum Route: Codable, Hashable, Sendable {
   case team(TeamID)
   case matchup(TeamID, TeamID)
   case game(GameID)
+  case settings
 
   /// The three sizes of thing (plans/ios/PLAN.md, section 10), and a tab, which isn't a tray.
   public enum Kind: Sendable {
@@ -28,14 +29,14 @@ public enum Route: Codable, Hashable, Sendable {
     switch self {
     case .tab: .root
     case .player, .game: .look
-    case .team, .matchup: .read
+    case .team, .matchup, .settings: .read
     }
   }
 
   /// Why there is nothing here: a matchup and a game are this week's, and go with it.
   public var gone: String {
     switch self {
-    case .tab, .player, .team: "Not in this league"
+    case .tab, .player, .team, .settings: "Not in this league"
     case .matchup: "Not playing each other this week"
     case .game: "Not one of this week's games"
     }
@@ -49,6 +50,7 @@ public enum Route: Codable, Hashable, Sendable {
     case .team(let id): "team/\(id)"
     case .matchup(let a, let b): "matchup/\(a)/\(b)"
     case .game(let key): "game/\(key)"
+    case .settings: "settings"
     }
   }
   public init?(path: String) {
@@ -59,6 +61,7 @@ public enum Route: Codable, Hashable, Sendable {
     case ("team", 2): self = .team(TeamID(parts[1]))
     case ("matchup", 3): self = .matchup(TeamID(parts[1]), TeamID(parts[2]))
     case ("game", 2): self = .game(GameID(parts[1]))
+    case ("settings", 1): self = .settings
     case (let name?, 1): if let tab = TabName(rawValue: name) { self = .tab(tab) } else { return nil }
     default: return nil
     }

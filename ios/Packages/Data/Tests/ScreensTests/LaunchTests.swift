@@ -18,6 +18,9 @@ import Testing
     #expect(kept.league == nil)
     kept.league = LoadArg(username: "someone", leagueId: "12")
     #expect(kept.league == LoadArg(username: "someone", leagueId: "12"))
+    let espn = LoadArg(provider: .espn, leagueId: "34", teamId: "5", season: "2025", horizon: .nextSix, playoffWeight: 1.5)
+    kept.league = espn
+    #expect(kept.league == espn)
     kept.league = nil
     #expect(kept.league == nil)
   }

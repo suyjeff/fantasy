@@ -26,47 +26,95 @@ final class AppModel {
     private(set) var league: League?
     /// The screen's height, which a tray's is measured against.
     var height: CGFloat = 0
-    /// A test league: nothing comes from the network, pictures included.
-    private(set) var offline = false
     /// The time where the league is: a test league's stands still.
     @ObservationIgnored private(set) var now: @Sendable () -> Date = { Date() }
 
-    @ObservationIgnored private let remembered = Remembered()
+    @ObservationIgnored private let home: Home
+    @ObservationIgnored private var make: @MainActor (Home) -> League = { League(in: $0) }
+    /// For finding a league before there is one: nothing it reads is kept.
+    @ObservationIgnored private var get: @Sendable (URL) async throws -> FetchReply
     @ObservationIgnored private let moments = Moments()
     @ObservationIgnored private var inFront = false
-    /// The one that keeps its files on this phone, from the first league picked on: a second would write over them.
+    /// The one that lives in `home`, from the first time it is needed: a second would write over its files.
     @ObservationIgnored private var kept: League?
+    private var remembered: Remembered { Remembered(home.defaults) }
 
     /// Opens what the app was launched with, or the last league picked; nil opens nothing.
     init(_ launch: Launch?) {
-        guard let launch else { return }
+        let client = Client(folder: nil, site: nil)
+        get = { try await client.get($0) }
         #if TEST_LEAGUES
-        if let name = launch.fixture, let test = TestLeague.open(name, state: launch.state.flatMap { TestLeague.State(rawValue: $0) }) {
-            (league, offline, now) = (test.league, true, test.now)
+        if let launch, launch.recorded {
+            home = Recorded.home()
+            if launch.clean { home.startOver() }
+            make = { Recorded.league(in: $0) }
+            get = { Recorded.reply($0) }
+            now = { Recorded.now }
+            if let last = remembered.league { open(last) }
+            return
+        }
+        #endif
+        #if TEST_LEAGUES
+        if let launch, let name = launch.fixture, let test = TestLeague.open(name, state: launch.state.flatMap { TestLeague.State(rawValue: $0) }) {
+            // What is chosen in it isn't what the app opens next time.
+            home = Recorded.home()
+            (kept, league, now) = (test.league, test.league, test.now)
             test.league.open(test.arg)
             return
         }
         #endif
+        home = Home(URL.applicationSupportDirectory.appending(path: "league"), defaults: .standard, domain: Bundle.main.bundleIdentifier ?? "")
+        guard let launch else { return }
         if let asked = launch.league ?? remembered.league { open(asked) }
     }
 
-    /// Opens a league, and it is the one opened next time.
-    func pick(_ asked: LoadArg) {
+    // ---------- Which league ----------
+
+    /// Opens a league, and it is the one opened next time. The trays go, since what they show is the last one's.
+    func choose(_ asked: LoadArg) {
+        trail = Trail(tab: trail.tab)
+        price(asked)
+    }
+    /// The same league, priced another way.
+    func price(_ asked: LoadArg) {
         remembered.league = asked
         open(asked)
     }
     private func open(_ asked: LoadArg) {
-        let league = kept ?? League(in: URL.applicationSupportDirectory.appending(path: "league"))
-        kept = league
+        let league = lived()
         self.league = league
         league.open(asked)
         league.inFront = inFront
     }
-    /// Back to picking one.
-    func leave() {
-        remembered.league = nil
-        league?.inFront = false
+    private func lived() -> League {
+        let league = kept ?? make(home)
+        kept = league
+        return league
+    }
+
+    func leagues(of username: String) async throws -> [Finder.Found] { try await Finder(get: get).leagues(of: username) }
+    func findEspn(_ id: LeagueID) async throws -> EspnFound { try await lived().findEspn(id) }
+
+    // ---------- What is kept ----------
+
+    /// Lets go of everything that can be read again, and reads it.
+    func clearCache() {
+        let asked = league?.asked
+        shut()
+        home.clearFiles()
+        if let asked { open(asked) }
+    }
+    /// As it was before the app was first opened.
+    func startOver() {
+        shut()
+        home.startOver()
         (league, trail) = (nil, Trail())
+    }
+    private func shut() {
+        kept?.close()
+        kept = nil
+        // The pictures.
+        URLCache.shared.removeAllCachedResponses()
     }
 
     /// Whether the app is on screen. Leaving it saves the league, which takes a moment more than iOS gives by itself.
@@ -76,11 +124,7 @@ final class AppModel {
         league?.inFront = inFront
     }
 
-    /// Your team, where Week names it.
-    var me: TeamRef? {
-        guard let row = league?.week?.slice.matchup else { return nil }
-        return row.a.team.mine ? row.a.team : row.b.team.mine ? row.b.team : nil
-    }
+    var me: TeamRef? { league?.settings?.team }
 }
 
 /// A little time to finish up once the app is out of sight.

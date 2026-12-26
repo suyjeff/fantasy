@@ -16,11 +16,15 @@ public enum SearchWords {
     var seen: Set<Route> = []
     return pages.compactMap { page in
       guard let route = route(page.page), seen.insert(route).inserted else { return nil }
-      guard case .tab(let tab) = route, tab.title != page.label else { return Place(name: page.label, on: nil, route: route) }
-      return Place(name: page.label, on: tab.title, route: route)
+      let on: String? = switch route {
+      case .tab(let tab): tab.title
+      case .settings: SettingsWords.title
+      default: nil
+      }
+      return Place(name: page.label, on: on == page.label ? nil : on, route: route)
     }
   }
-  /// Where a page of the web app's is here, from its address ("teams/standings"). Nil for one with no place yet: Settings (task 5.3).
+  /// Where a page of the web app's is here, from its address ("teams/standings"). Nil for one with no place yet.
   public static func route(_ page: String) -> Route? {
     switch page.prefix(while: { $0 != "/" }) {
     case "dash", "slate": .tab(.week)
@@ -29,6 +33,7 @@ public enum SearchWords {
     case "teams", "playoffs": .tab(.league)
     case "players": .tab(.search)
     case "matchup": Route(path: page)
+    case "settings": .settings
     default: nil
     }
   }

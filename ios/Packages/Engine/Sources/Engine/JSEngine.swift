@@ -49,6 +49,9 @@ public actor JSEngine {
     try Self.read(await later("load", [.text(Self.json(league))], progress: progress))
   }
 
+  /// A public ESPN league by its number. Whatever league is open stays open.
+  public func findEspn(_ id: LeagueID) async throws -> EspnFound { try Self.read(await later("findEspn", [.text(id.rawValue)])) }
+
   /// Builds the model on the league last loaded and puts it on screen. The slow part.
   public func build() throws { try opened().call("build") }
 
