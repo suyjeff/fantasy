@@ -11,7 +11,7 @@ struct MatchupTray: View {
     let league: League
 
     var body: some View {
-        Asked(league) {
+        Asked(league, about: .matchup(a, b)) {
             try await league.ask(.matchup, MatchupArg(a, b))
         } content: { slice in
             TrayPage(slice.matchup.round ?? "Week \(slice.week)", shows: .matchup(slice.matchup.a.team.id, slice.matchup.b.team.id)) { MatchupPage(slice: slice) }
@@ -99,7 +99,7 @@ private struct SlotRow: View {
                 VStack(alignment: right ? .trailing : .leading, spacing: 2) {
                     Text(player.short).textRole(.rowName).multilineTextAlignment(right ? .trailing : .leading)
                     ScoreText(side.score)
-                    if let detail = detail(side) { Text(detail).detailed().multilineTextAlignment(right ? .trailing : .leading) }
+                    if let detail = WeekWords.game(side) { Text(detail).detailed().multilineTextAlignment(right ? .trailing : .leading) }
                     if let line = side.line { Text(line).detailed().multilineTextAlignment(right ? .trailing : .leading) }
                 }
                 .frame(maxWidth: .infinity, alignment: right ? .trailing : .leading)
@@ -110,15 +110,7 @@ private struct SlotRow: View {
         }
     }
 
-    /// "@ NYG · Q4 8:30", "vs DAL · Mon, Dec 7", or that he's off.
-    private func detail(_ side: SlotSide) -> String? {
-        guard let game = side.game else { return "Bye" }
-        return [game, side.clock ?? (side.score.kind == .final ? "Final" : side.day)].compactMap { $0 }.joined(separator: " · ")
-    }
-
     private func spoken(_ side: SlotSide, _ player: PlayerRef, _ team: TeamRef) -> String {
-        Spoken.sentence([
-            player.spoken, team.name, side.score.spoken, side.game.map(WeekWords.spoken(game:)) ?? "bye", side.clock ?? side.day, side.line,
-        ])
+        Spoken.sentence([player.spoken, team.name, side.score.spoken] + WeekWords.spokenGame(side) + [side.line])
     }
 }

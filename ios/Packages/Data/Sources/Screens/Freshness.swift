@@ -7,7 +7,7 @@ public struct Freshness: Equatable, Sendable {
   /// Something went wrong that can be tried again.
   public var retry: Bool
 
-  /// `at` and `current` are the week's (`Shown`), `scored` when scores last landed.
+  /// `at` and `current` are the week's (`Shown`), `scored` when scores last landed: the newer of the two is said.
   public init(
     stage: League.Stage, at: Date, current: Bool, scored: Date?, refreshing: Bool, trouble: String?, now: Date,
     zone: TimeZone = .current, locale: Locale = .current
@@ -27,7 +27,7 @@ public struct Freshness: Equatable, Sendable {
       (text, retry) = (current ? "Updating" : "\(age), updating", false)
     } else if let trouble {
       (text, retry) = ("\(age). \(trouble)", true)
-    } else if let scored {
+    } else if let scored, scored >= at {
       (text, retry) = ("Scores from \(say(scored))", false)
     } else {
       (text, retry) = (current ? "Updated \(say(at))" : age, false)

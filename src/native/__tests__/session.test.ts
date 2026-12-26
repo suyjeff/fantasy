@@ -448,6 +448,18 @@ describe('loads and refreshes that overlap', () => {
     expect(await whole()).toEqual({ change: 'none', unread: null })
   }, 30_000)
 
+  it('says what has never been read is missing since the league was opened', async () => {
+    edits.push([/matchups\/13$/, () => null])
+    await load()
+    engine.build()
+    later(1)
+    expect(JSON.parse(await engine.refresh())).toMatchObject({ unread: at })
+    engine.build()
+    edits = []
+    later(2)
+    expect(JSON.parse(await engine.refresh())).toMatchObject({ unread: null })
+  }, 30_000)
+
   it("asks for the site's list of snapshots again with each load and refresh", async () => {
     const site = 'https://site.test'
     let lists = 0

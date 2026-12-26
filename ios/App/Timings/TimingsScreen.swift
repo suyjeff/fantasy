@@ -14,6 +14,8 @@ struct TimingsScreen: View {
     @State private var run = TimingRun(build: "Timings")
     #endif
 
+    @State private var running: Task<Void, Never>?
+
     var body: some View {
         NavigationStack {
             ScrollView {
@@ -29,7 +31,7 @@ struct TimingsScreen: View {
                             }
                             .frame(minHeight: 44)
                         } else {
-                            Button("Run") { Task { await run.run(times: times) } }.contentAction().controlSize(.large)
+                            Button("Run") { running = Task { await run.run(times: times) } }.contentAction().controlSize(.large)
                         }
                         if let trouble = run.trouble { Text(trouble).textRole(.rowDetail).toned(.neg) }
                     }
@@ -46,7 +48,10 @@ struct TimingsScreen: View {
         }
         // A phone that locks stops the clock.
         .onChange(of: run.doing != nil) { _, running in UIApplication.shared.isIdleTimerDisabled = running }
-        .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
+        .onDisappear {
+            running?.cancel()
+            UIApplication.shared.isIdleTimerDisabled = false
+        }
     }
 
     private var times: Int {

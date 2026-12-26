@@ -19,6 +19,7 @@ public final class TimingRun {
 
   public init(build: String) { report = TimingReport(phone: Self.phone, build: build) }
 
+  /// Cancelled, it ends after the job it is on.
   public func run(times: Int = 20) async {
     guard doing == nil else { return }
     (doing, trouble, file) = ("Reading the recordings", nil, nil)
@@ -41,6 +42,8 @@ public final class TimingRun {
       let url = URL.temporaryDirectory.appending(path: "ceeemcee-timings.txt")
       try Data(report.text.utf8).write(to: url)
       file = url
+    } catch is CancellationError {
+      // Its screen closed.
     } catch {
       trouble = error.localizedDescription
     }
@@ -50,7 +53,9 @@ public final class TimingRun {
 
   private func open(_ name: String, _ title: String) async throws {
     let engine = Recordings.engine(on: name)
+    // An engine that is stopped answers all the same, so each job is followed by a look.
     _ = try await engine.load(Recordings.arg(name))
+    try Task.checkCancellation()
     let build = try await time { try await engine.build() }
     add(title, "Build", nil, build)
     let season = try await time { for try await _ in engine.run(.season) {} }
@@ -74,6 +79,7 @@ public final class TimingRun {
     try await engine.build()
     for i in 0..<times {
       let frame = frames[i % frames.count]
+      try Task.checkCancellation()
       try await Recordings.set(engine, to: frame.at)
       func sent(_ text: String) -> Data { Data(text.utf8) }
       let replies = LiveArg(
@@ -91,9 +97,10 @@ public final class TimingRun {
     let new = Timing(league: league, job: job, budget: budget, runs: [took])
     if let i = report.timings.firstIndex(where: { $0.id == new.id }) { report.timings[i].runs.append(took) } else { report.timings.append(new) }
   }
-  private func time(_ work: () async throws -> Void) async rethrows -> Double {
+  private func time(_ work: () async throws -> Void) async throws -> Double {
     let start = ContinuousClock.now
     try await work()
+    try Task.checkCancellation()
     return Self.since(start)
   }
   private static func since(_ start: ContinuousClock.Instant) -> Double { (ContinuousClock.now - start) / .milliseconds(1) }

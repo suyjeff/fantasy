@@ -12,7 +12,7 @@ struct PlayerTray: View {
     @State private var read = 0
 
     var body: some View {
-        Asked(league, again: read) {
+        Asked(league, about: .player(id), again: read) {
             try await league.ask(.player, PlayerArg(id))
         } content: { slice in
             TrayPage(slice.player.name, shows: .player(slice.player.id)) { PlayerPage(slice: slice) }

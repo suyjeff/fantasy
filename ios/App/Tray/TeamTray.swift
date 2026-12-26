@@ -10,7 +10,7 @@ struct TeamTray: View {
     let league: League
 
     var body: some View {
-        Asked(league) {
+        Asked(league, about: .team(id)) {
             try await league.ask(.team, TeamArg(id))
         } content: { slice in
             TrayPage(slice.team.name, shows: .team(slice.team.id)) { TeamPage(slice: slice) }

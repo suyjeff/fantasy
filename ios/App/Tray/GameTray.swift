@@ -10,7 +10,7 @@ struct GameTray: View {
     let league: League
 
     var body: some View {
-        Asked(league) {
+        Asked(league, about: .game(key)) {
             try await league.ask(.game, GameArg(key))
         } content: { slice in
             TrayPage("\(slice.game.away) at \(slice.game.home)", shows: .game(slice.game.key)) { GamePage(slice: slice) }

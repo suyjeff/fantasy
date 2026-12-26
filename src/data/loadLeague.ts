@@ -847,7 +847,7 @@ const light = (key: string, drawn: LeagueData, drawnAt: Map<string, number> | un
 }
 
 /** The key of one week's games, moves or (ESPN) both, and its week. */
-const WEEK_READ = /(?:\/(matchups|transactions)\/|^espn:week:\d+:\d+:)(\d+)(?::final)?$/
+export const WEEK_READ = /(?:\/(matchups|transactions)\/|^espn:week:\d+:\d+:)(\d+)(?::final)?$/
 
 /**
  * The league loaded again, unless a week of games or moves the drawn one has could not be read this time (`s.failed`): then

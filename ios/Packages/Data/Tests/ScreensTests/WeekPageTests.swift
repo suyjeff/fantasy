@@ -63,6 +63,23 @@ private func week(_ league: String) throws -> WeekSlice {
     #expect(WeekWords.swing(games[1]) == "42%")
     #expect(WeekWords.swing(games[3]) == nil)
   }
+  @Test("A starter's game, his bye, and nothing with no schedule") func startersGame() throws {
+    let slice = try JSONDecoder().decode(MatchupSlice.self, from: Golden.cases("live13", "matchup")[0].out.data())
+    var side = try #require(slice.pairs.lazy.compactMap(\.a).first { $0.game != nil })
+    side.game = "@ NYG"
+    side.clock = "Q4 8:30"
+    #expect(WeekWords.game(side) == "@ NYG · Q4 8:30")
+    #expect(WeekWords.spokenGame(side) == ["at NYG", "Q4 8:30"])
+    side.clock = nil
+    side.score.kind = .final
+    #expect(WeekWords.game(side) == "@ NYG · Final")
+    side.game = "BYE"
+    #expect(WeekWords.game(side) == "Bye")
+    #expect(WeekWords.spokenGame(side) == ["bye"])
+    side.game = nil
+    #expect(WeekWords.game(side) == nil)
+    #expect(WeekWords.spokenGame(side).isEmpty)
+  }
   @Test("The reveal: ready on Tuesday, and counting down once games are on") func reveal() throws {
     #expect(WeekWords.reveal(try week("wk5").reveal, .reveal) == .init(title: "Week 4 Power Rank", detail: "Ready", locked: false))
     #expect(WeekWords.reveal(try week("live13").reveal, .live) == .init(title: "Week 13 Power Rank", detail: "Tue 6 AM ET · in 1d 14h", locked: true))

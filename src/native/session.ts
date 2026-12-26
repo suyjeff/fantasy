@@ -3,7 +3,7 @@
 // half of each. Screens read it and change nothing; index.ts is what changes it.
 
 import { modelKey } from '@/data/leagueMerge'
-import { isLines, loadLeagueData, refreshLeague, type LeagueData, type LoadOptions } from '@/data/loadLeague'
+import { isLines, loadLeagueData, refreshLeague, WEEK_READ, type LeagueData, type LoadOptions } from '@/data/loadLeague'
 import { loadNews, type NewsItem } from '@/data/news'
 import { newBody, pageVersion, saveLeague } from '@/data/savedLeague'
 import { clockMoved, loadKey, readAt as readWhen, readSaved } from '@/data/savedLoad'
@@ -82,9 +82,9 @@ export type Session = {
  * since with the league not yet redrawn for them (new lines while its own stand, a refresh that failed). `uses` is every
  * response it was made from, and `kept` a build of it from the last visit, until `build` takes it. `seen` is when each
  * response was last read, changed or not, and `unread` what the last refresh said of those it couldn't read (RefreshSlice).
- * `ahead` is what the cache held when `save` last made the next visit's league from it.
+ * `at` is `load`'s. `ahead` is what the cache held when `save` last made the next visit's league from it.
  */
-type Loaded = { opts: LoadOptions; data: LeagueData; readAt: Map<string, number>; seen: Map<string, number>; unread: number | null; missed: Set<string>; ahead?: string; uses: Uses; kept: { built: Built; season: SeasonRead | null } | null }
+type Loaded = { opts: LoadOptions; data: LeagueData; at: number; readAt: Map<string, number>; seen: Map<string, number>; unread: number | null; missed: Set<string>; ahead?: string; uses: Uses; kept: { built: Built; season: SeasonRead | null } | null }
 let loaded: Loaded | null = null
 /** Counts loads: only the newest one's league is kept. */
 let loads = 0
@@ -132,11 +132,12 @@ export const load = async (opts: LoadOptions, onProgress: (msg: string) => void 
   const saved = await readSaved(loadKey(opts), scope)
   const data = saved?.data ?? (await loadLeagueData(opts, onProgress, scope))
   const kept = saved && (await keptBuild(data, saved.about.build))
-  if (id === loads) loaded = { opts, data, readAt, seen: new Map(readAt), unread: null, missed: new Set(), uses, kept }
-  return { data, at: readWhen(data.league.league_id, scope.staleAt!) ?? Date.now(), saved: !!kept }
+  const at = readWhen(data.league.league_id, scope.staleAt!) ?? Date.now()
+  if (id === loads) loaded = { opts, data, at, readAt, seen: new Map(readAt), unread: null, missed: new Set(), uses, kept }
+  return { data, at, saved: !!kept }
 }
 /** For a league that did not come from `load` (a test's). */
-export const adopt = (opts: LoadOptions, data: LeagueData) => void (loads++, (loaded = { opts, data, readAt: new Map(), seen: new Map(), unread: null, missed: new Set(), uses: new Map(), kept: null }))
+export const adopt = (opts: LoadOptions, data: LeagueData) => void (loads++, (loaded = { opts, data, at: Date.now(), readAt: new Map(), seen: new Map(), unread: null, missed: new Set(), uses: new Map(), kept: null }))
 
 const lessonsOf = (data: LeagueData, models: Models, grades: Grades) =>
   learn(grades, (id) => data.players[id]?.pos, (id) => managerTerms(models.behavior.teams[id]))
@@ -263,12 +264,14 @@ export const refresh = async (): Promise<{ change: 'none' | 'figures' | 'model';
     return { change: 'none', unread: null }
   }
   for (const [k, t] of readAt) from.seen.set(k, t)
+  // A week not read on opening either has been missing since then. (Other things may not be there yet, as a bracket in week 5.)
+  for (const k of failed) if (WEEK_READ.test(k) && !from.seen.has(k)) from.seen.set(k, from.at)
   const unread = (from.unread = readWhen(s.data.league.league_id, from.seen, failed))
   from.missed = new Set(r.behind ? [...changedKeys].filter(isLines) : [])
   from.uses = uses
   if (!r.data) return { change: 'none', unread }
   const rebuilt = modelKey(r.data) !== modelKey(s.data)
-  loaded = { opts: s.opts, data: r.data, readAt: rebuilt ? readAt : from.readAt, seen: from.seen, unread, missed: from.missed, uses, kept: null }
+  loaded = { opts: s.opts, data: r.data, at: from.at, readAt: rebuilt ? readAt : from.readAt, seen: from.seen, unread, missed: from.missed, uses, kept: null }
   if (rebuilt) return { change: 'model', unread }
   open(s.opts, r.data, s.built)
   return { change: 'figures', unread }

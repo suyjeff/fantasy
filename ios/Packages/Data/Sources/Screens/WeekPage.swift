@@ -116,6 +116,19 @@ public enum WeekWords {
     game.hasPrefix("@ ") ? "at " + game.dropFirst(2) : game.hasPrefix("vs ") ? "against " + game.dropFirst(3) : game
   }
 
+  /// "@ NYG · Q4 8:30", "vs DAL · Mon, Dec 7", or that he's off. Nil with no schedule to say.
+  public static func game(_ side: SlotSide) -> String? {
+    guard let game = side.game else { return nil }
+    if isBye(game) { return "Bye" }
+    return [game, side.clock ?? (side.score.kind == .final ? "Final" : side.day)].compactMap { $0 }.joined(separator: " · ")
+  }
+  /// The same, said.
+  public static func spokenGame(_ side: SlotSide) -> [String?] {
+    guard let game = side.game else { return [] }
+    return isBye(game) ? ["bye"] : [spoken(game: game), side.clock ?? side.day]
+  }
+  private static func isBye(_ game: String) -> Bool { game == "BYE" }
+
   public static func names(_ players: [PlayerRef]) -> String { players.map(\.short).joined(separator: ", ") }
 
   // ---------- The reveal ----------

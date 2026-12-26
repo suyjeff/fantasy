@@ -32,6 +32,15 @@ public enum Route: Codable, Hashable, Sendable {
     }
   }
 
+  /// Why there is nothing here: a matchup and a game are this week's, and go with it.
+  public var gone: String {
+    switch self {
+    case .tab, .player, .team: "Not in this league"
+    case .matchup: "Not playing each other this week"
+    case .game: "Not one of this week's games"
+    }
+  }
+
   /// "player/4034", "matchup/4/8": how a link spells it, and how the UI tests know where they are.
   public var path: String {
     switch self {

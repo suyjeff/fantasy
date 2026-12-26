@@ -128,6 +128,7 @@ struct TrayPage<Content: View>: View {
 /// A tray's slice: asked for as it opens and whenever the league has something new, with the old one up meanwhile.
 struct Asked<Slice: Sendable, Content: View>: View {
     private let league: League
+    private let about: Route
     private let again: Int
     private let ask: @MainActor () async throws -> Slice?
     private let content: (Slice) -> Content
@@ -135,8 +136,9 @@ struct Asked<Slice: Sendable, Content: View>: View {
     @State private var trouble: String?
 
     /// Moving `again` asks again, as `round` does.
-    init(_ league: League, again: Int = 0, _ ask: @escaping @MainActor () async throws -> Slice?, @ViewBuilder content: @escaping (Slice) -> Content) {
+    init(_ league: League, about: Route, again: Int = 0, _ ask: @escaping @MainActor () async throws -> Slice?, @ViewBuilder content: @escaping (Slice) -> Content) {
         self.league = league
+        self.about = about
         self.again = again
         self.ask = ask
         self.content = content
@@ -156,7 +158,7 @@ struct Asked<Slice: Sendable, Content: View>: View {
             do {
                 let new = try await ask()
                 slice = new
-                trouble = new == nil ? "Not in this league" : nil
+                trouble = new == nil ? about.gone : nil
             } catch is CancellationError {
                 // The tray closed, or the league is asked again.
             } catch {

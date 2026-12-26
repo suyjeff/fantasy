@@ -17,6 +17,11 @@ import Testing
     let found = #"[{"league_id":"12","name":"Fixture League","total_rosters":12,"season":"2026"}]"#
     let good = finder(["user/someone": user, "state/nfl": state, "user/7/leagues/nfl/2026": found])
     #expect(try await good.leagues(of: " someone ") == [.init(id: "12", name: "Fixture League", teams: 12)])
+    // Before anyone has renewed, last season's.
+    let spring = #"{"season":"2026","league_season":"2027","previous_season":"2026","week":0}"#
+    let early = finder(["user/someone": user, "state/nfl": spring, "user/7/leagues/nfl/2027": "[]", "user/7/leagues/nfl/2026": found])
+    #expect(try await early.leagues(of: "someone").map(\.id) == ["12"])
+    await #expect(throws: Finder.Problem.none("2027")) { try await finder(["user/someone": user, "state/nfl": spring]).leagues(of: "someone") }
     await #expect(throws: Finder.Problem.nobody("no one")) { try await finder(["user/no%20one": "null"]).leagues(of: "no one") }
     await #expect(throws: Finder.Problem.none("2026")) { try await finder(["user/someone": user, "state/nfl": state, "user/7/leagues/nfl/2026": "[]"]).leagues(of: "someone") }
     await #expect(throws: Finder.Problem.unreachable) { try await Finder { _ in throw URLError(.notConnectedToInternet) }.leagues(of: "someone") }

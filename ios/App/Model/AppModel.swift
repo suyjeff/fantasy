@@ -34,6 +34,8 @@ final class AppModel {
     @ObservationIgnored private let remembered = Remembered()
     @ObservationIgnored private let moments = Moments()
     @ObservationIgnored private var inFront = false
+    /// The one that keeps its files on this phone, from the first league picked on: a second would write over them.
+    @ObservationIgnored private var kept: League?
 
     /// Opens what the app was launched with, or the last league picked; nil opens nothing.
     init(_ launch: Launch?) {
@@ -54,7 +56,8 @@ final class AppModel {
         open(asked)
     }
     private func open(_ asked: LoadArg) {
-        let league = league ?? League(in: URL.applicationSupportDirectory.appending(path: "league"))
+        let league = kept ?? League(in: URL.applicationSupportDirectory.appending(path: "league"))
+        kept = league
         self.league = league
         league.open(asked)
         league.inFront = inFront

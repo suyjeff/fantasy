@@ -2,7 +2,7 @@ import Engine
 import Foundation
 import Slices
 
-/// Someone's leagues this season, from their Sleeper username: enough to pick one until onboarding (task 5.3).
+/// Someone's leagues this season, or last season's until there are any, from their Sleeper username: enough to pick one until onboarding (task 5.3).
 public struct Finder: Sendable {
   public struct Found: Decodable, Identifiable, Hashable, Sendable {
     public var id: String
@@ -23,7 +23,7 @@ public struct Finder: Sendable {
     }
   }
   private struct User: Decodable { var user_id: String }
-  private struct State: Decodable { var season: String; var league_season: String? }
+  private struct State: Decodable { var season: String; var league_season: String?; var previous_season: String? }
 
   private let get: @Sendable (URL) async throws -> FetchReply
   private static let api = URL(string: "https://api.sleeper.app/v1")!
@@ -35,9 +35,10 @@ public struct Finder: Sendable {
     guard let user: User = try await read("user/\(name)") else { throw Problem.nobody(name) }
     guard let state: State = try await read("state/nfl") else { throw Problem.unreachable }
     let season = state.league_season ?? state.season
-    let found: [Found] = try await read("user/\(user.user_id)/leagues/nfl/\(season)") ?? []
-    if found.isEmpty { throw Problem.none(season) }
-    return found
+    for season in [season, state.previous_season].compactMap({ $0 }) {
+      if let found: [Found] = try await read("user/\(user.user_id)/leagues/nfl/\(season)"), !found.isEmpty { return found }
+    }
+    throw Problem.none(season)
   }
 
   /// Sleeper answers null, or 404, for what isn't there.

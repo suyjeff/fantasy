@@ -22,6 +22,8 @@ import Testing
     #expect(say(trouble: "Sleeper didn't answer.").retry)
     #expect(say(ago: 0).text.hasPrefix("Updated 3:40"))
     #expect(say(ago: 0, scored: Self.now).text.hasPrefix("Scores from 3:40"))
+    // Read again since the last game ended.
+    #expect(say(ago: 0, scored: Self.now.addingTimeInterval(-7200)).text.hasPrefix("Updated 3:40"))
     #expect(say(ago: 3 * 86400).text.hasPrefix("Updated Dec 3"))
     #expect(say(ago: 3 * 86400, current: false).text == "From 3d ago")
   }
