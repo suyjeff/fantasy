@@ -1,5 +1,6 @@
 import LeagueModel
 import Screens
+import Slices
 import SwiftUI
 
 /// The league, or picking one.
@@ -26,6 +27,7 @@ private struct Tabs: View {
     @Bindable var app: AppModel
     let league: League
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    private var live: MatchupRow? { league.week.flatMap { WeekWords.live($0.slice) } }
 
     var body: some View {
         TabView(selection: $app.tab) {
@@ -36,6 +38,9 @@ private struct Tabs: View {
             Tab(value: TabName.search, role: .search) { NothingYet(.search) }
         }
         .tabBarMinimizeBehavior(.onScrollDown)
+        .tabViewBottomAccessory(isEnabled: live != nil) {
+            if let live { LiveAccessory(row: live) }
+        }
         .sheet(isPresented: $app.hasTray) {
             if reduceMotion {
                 Tray(app: app, league: league).navigationTransition(.crossFade)

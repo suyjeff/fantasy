@@ -9,8 +9,9 @@ extension XCTestCase {
         // Text in the bar and in segments is the system's, which keeps it at one size and shows it large when held.
         let fixed = [app.navigationBars.firstMatch, app.segmentedControls.firstMatch].filter { $0.exists }.map { $0.frame }
         // What shows through the bars' glass is out of focus on purpose, and the tab bar fades what is under it.
-        let glass = [app.navigationBars.firstMatch, app.tabBars.firstMatch].filter { $0.exists }.map { $0.frame.insetBy(dx: 0, dy: -12) }
-        let faded = app.tabBars.firstMatch.exists ? app.tabBars.firstMatch.frame.minY - 12 : .infinity
+        let live = app.buttons["live-accessory"].firstMatch
+        let glass = [app.navigationBars.firstMatch, app.tabBars.firstMatch, live].filter { $0.exists }.map { $0.frame.insetBy(dx: 0, dy: -12) }
+        let faded = app.tabBars.firstMatch.exists ? (live.exists ? live : app.tabBars.firstMatch).frame.minY - 12 : .infinity
         var found: [String] = []
         try app.performAccessibilityAudit(for: types) { issue in
             let frame = issue.element?.frame ?? .zero

@@ -49,6 +49,14 @@ private func week(_ league: String) throws -> WeekSlice {
     #expect(WeekWords.decided("Nabers", over: false) == "Nabers decides it")
     #expect(WeekWords.decided("Nabers", over: true) == "Nabers decided it")
   }
+  @Test("The live score is up while the week is played, and at no other time") func live() throws {
+    var slice = try week("live13")
+    #expect(WeekWords.live(slice) == slice.matchup)
+    for phase in WeekPhase.allCases where phase != .live {
+      slice.phase = phase
+      #expect(WeekWords.live(slice) == nil)
+    }
+  }
   @Test("Stakes in the season, and in the playoffs where a loss ends it") func stakes() throws {
     #expect(WeekWords.stakes(try week("live13").stakes).map(\.value) == ["87%", ">99%", "75%"])
     #expect(WeekWords.stakes(try week("playoffs15").stakes) == [.init(label: "Title with a win, 8% now · a loss ends it", value: "15%")])

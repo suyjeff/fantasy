@@ -72,6 +72,8 @@ private struct Line: Decodable {
       let lines = try JSONDecoder().decode([Line].self, from: Data(day.frames[frame].matchups.utf8))
       let teams = Dictionary(uniqueKeysWithValues: lines.map { (TeamID("\($0.roster_id)"), $0) })
       let week = try await js.ask(.week)
+      // Monday's game is still to come at the end, so the live score never leaves.
+      #expect(week.phase == .live, "\(frame)")
       let rows = [week.matchup].compactMap { $0 } + week.others
       #expect(rows.count == lines.count / 2)
       var seen: [PlayerID: Double] = [:]

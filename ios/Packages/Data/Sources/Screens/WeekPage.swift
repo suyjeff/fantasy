@@ -43,6 +43,8 @@ public enum WeekWords {
 
   // ---------- The matchup ----------
 
+  /// Your matchup while the week is being played: from its first kickoff until every game's score is settled.
+  public static func live(_ week: WeekSlice) -> MatchupRow? { week.phase == .live ? week.matchup : nil }
   /// "3 left · 3 on now", for starters who still have points to score. Nil with nobody to count, as with no projections.
   public static func left(_ side: SideScore, over: Bool) -> String? {
     if over || (side.left == 0 && side.playing == 0 && side.final > 0) { return "All done" }

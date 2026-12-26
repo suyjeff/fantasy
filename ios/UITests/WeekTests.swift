@@ -23,9 +23,18 @@ final class WeekTests: XCTestCase {
                 seen.contains { element in figures.allSatisfy { element.label.contains(said($0)) } }, "\(league): \(what) doesn't say \(figures)")
         }
 
+        // The live score over the tab bar, while there is one.
+        let accessory = seen.first { $0.id == "live-accessory" }
+        XCTAssertEqual(accessory != nil, week.phase.string == "live" && week.matchup.exists, "\(league): the live score")
+        if let accessory {
+            for side in [week.matchup.a, week.matchup.b] {
+                XCTAssertTrue(accessory.label.contains(said(side.score.value.figure ?? "none")), "\(league): the live score says \(accessory.label)")
+            }
+        }
+
         // The first look: both scores, the odds, who is left and the next decision, above the tab bar.
         if week.matchup.exists {
-            let bottom = try XCTUnwrap(seen.first { $0.type == .tabBar }).frame.minY
+            let bottom = try XCTUnwrap(Self.bars(seen))
             let matchup = try XCTUnwrap(seen.first { $0.id == "open \(Self.path(week.matchup))" }, "\(league) has no matchup")
             XCTAssertLessThanOrEqual(matchup.frame.maxY, bottom, "\(league): the matchup is under the tab bar")
             if let decision = week.moves.items.first(where: { !["news", "role"].contains($0.kind.string) }) {
@@ -34,6 +43,11 @@ final class WeekTests: XCTestCase {
                 XCTAssertLessThanOrEqual(shown.frame.maxY, bottom, "\(league): the next decision is under the tab bar")
             }
         }
+    }
+
+    /// The top of the tab bar, or of the live score over it.
+    private static func bars(_ seen: [Seen]) -> CGFloat? {
+        (seen.first { $0.id == "live-accessory" } ?? seen.first { $0.type == .tabBar })?.frame.minY
     }
 
     /// Everything Week shows of a slice, a row at a time: each row is one element that says all of it.
@@ -116,7 +130,7 @@ final class WeekTests: XCTestCase {
         }
         let all = Seen.all(root)
         let top = tray ? all.first { $0.id.hasPrefix("route ") }?.frame.maxY ?? 0 : screen.frame.minY + 120
-        let bottom = tray ? screen.frame.maxY - 50 : (all.first { $0.type == .tabBar }?.frame.minY ?? screen.frame.maxY) - 10
+        let bottom = tray ? screen.frame.maxY - 50 : (bars(all) ?? screen.frame.maxY) - 10
         return all.filter { $0.id.hasPrefix("open ") && $0.frame.midY > top + 15 && $0.frame.midY < bottom }
     }
 
