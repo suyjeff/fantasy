@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none" stroke-width="2">
+  <!-- A field goal post in the playoff mark's frame. Brighter where the device is in dark mode. -->
+  <style>
+    .frame { stroke: #e0b95f }
+    .post { stroke: #a6720c }
+    @media (prefers-color-scheme: dark) {
+      .frame { stroke: #a87f33 }
+      .post { stroke: #ffd773 }
+    }
+  </style>
+  <path class="frame" d="M1 1H31V31H1Z"/>
+  <path class="post" d="M1 8V1H8M31 24V31H24M10 6V15H22V6M16 15V20M14 21H18V25H14Z"/>
+</svg>
