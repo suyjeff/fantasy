@@ -1,0 +1,110 @@
+/Users/runner/work/fantasy/fantasy/ios/Packages/Design/Sources/Design/Tokens/Motion.swift:50:14: warning: capture of non-Sendable type 'ID.Type' in an isolated closure [#SendableMetatypes]
+   |              `- warning: capture of non-Sendable type 'ID.Type' in an isolated closure [#SendableMetatypes]
+/Users/runner/work/fantasy/fantasy/ios/App/Model/AppModel.swift:35:74: error: cannot find type 'FetchReply' in scope
+    |                                                                          `- error: cannot find type 'FetchReply' in scope
+/Users/runner/work/fantasy/fantasy/ios/App/Model/RootView.swift:54:47: error: cannot find type 'Icon' in scope
+   |                                               `- error: cannot find type 'Icon' in scope
+** TEST BUILD FAILED **
+
+SwiftCompile normal arm64 /Users/runner/work/fantasy/fantasy/ios/App/Shared/Layout.swift (in target 'CeeEmCee' from project 'CeeEmCee')
+    cd /Users/runner/work/fantasy/fantasy/ios
+    builtin-SwiftPerFileCompile Layout.swift
+
+SwiftCompile normal arm64 /Users/runner/work/fantasy/fantasy/ios/App/Shared/Names.swift (in target 'CeeEmCee' from project 'CeeEmCee')
+    cd /Users/runner/work/fantasy/fantasy/ios
+    builtin-SwiftPerFileCompile Names.swift
+
+SwiftCompile normal arm64 /Users/runner/work/fantasy/fantasy/ios/App/Shared/Parts.swift (in target 'CeeEmCee' from project 'CeeEmCee')
+    cd /Users/runner/work/fantasy/fantasy/ios
+    builtin-SwiftPerFileCompile Parts.swift
+
+SwiftCompile normal arm64 /Users/runner/work/fantasy/fantasy/ios/App/Shared/Rows.swift (in target 'CeeEmCee' from project 'CeeEmCee')
+    cd /Users/runner/work/fantasy/fantasy/ios
+    builtin-SwiftPerFileCompile Rows.swift
+
+SwiftCompile normal arm64 /Users/runner/work/fantasy/fantasy/ios/App/Team/LineupPart.swift (in target 'CeeEmCee' from project 'CeeEmCee')
+    cd /Users/runner/work/fantasy/fantasy/ios
+    builtin-SwiftPerFileCompile LineupPart.swift
+
+SwiftCompile normal arm64 /Users/runner/work/fantasy/fantasy/ios/App/Team/RosterPart.swift (in target 'CeeEmCee' from project 'CeeEmCee')
+    cd /Users/runner/work/fantasy/fantasy/ios
+    builtin-SwiftPerFileCompile RosterPart.swift
+
+SwiftCompile normal arm64 /Users/runner/work/fantasy/fantasy/ios/App/Team/StartSitTray.swift (in target 'CeeEmCee' from project 'CeeEmCee')
+    cd /Users/runner/work/fantasy/fantasy/ios
+    builtin-SwiftPerFileCompile StartSitTray.swift
+
+SwiftCompile normal arm64 /Users/runner/work/fantasy/fantasy/ios/App/Team/TeamScreen.swift (in target 'CeeEmCee' from project 'CeeEmCee')
+    cd /Users/runner/work/fantasy/fantasy/ios
+    builtin-SwiftPerFileCompile TeamScreen.swift
+
+SwiftCompile normal arm64 /Users/runner/work/fantasy/fantasy/ios/App/Team/WaiversPart.swift (in target 'CeeEmCee' from project 'CeeEmCee')
+    cd /Users/runner/work/fantasy/fantasy/ios
+    builtin-SwiftPerFileCompile WaiversPart.swift
+
+SwiftCompile normal arm64 Compiling\ ControlsPage.swift,\ Gallery.swift,\ ListPages.swift,\ NumberPages.swift,\ TastePage.swift,\ TypePage.swift,\ LeagueScreen.swift,\ AppModel.swift,\ LeagueMenu.swift,\ RootView.swift,\ Onboarding.swift,\ PlayerTray.swift /Users/runner/work/fantasy/fantasy/ios/App/Gallery/ControlsPage.swift /Users/runner/work/fantasy/fantasy/ios/App/Gallery/Gallery.swift /Users/runner/work/fantasy/fantasy/ios/App/Gallery/ListPages.swift /Users/runner/work/fantasy/fantasy/ios/App/Gallery/NumberPages.swift /Users/runner/work/fantasy/fantasy/ios/App/Gallery/TastePage.swift /Users/runner/work/fantasy/fantasy/ios/App/Gallery/TypePage.swift /Users/runner/work/fantasy/fantasy/ios/App/League/LeagueScreen.swift /Users/runner/work/fantasy/fantasy/ios/App/Model/AppModel.swift /Users/runner/work/fantasy/fantasy/ios/App/Model/LeagueMenu.swift /Users/runner/work/fantasy/fantasy/ios/App/Model/RootView.swift /Users/runner/work/fantasy/fantasy/ios/App/Onboarding/Onboarding.swift /Users/runner/work/fantasy/fantasy/ios/App/Player/PlayerTray.swift (in target 'CeeEmCee' from project 'CeeEmCee')
+
+SwiftCompile normal arm64 /Users/runner/work/fantasy/fantasy/ios/App/Gallery/ControlsPage.swift (in target 'CeeEmCee' from project 'CeeEmCee')
+    cd /Users/runner/work/fantasy/fantasy/ios
+    builtin-SwiftPerFileCompile ControlsPage.swift
+
+SwiftCompile normal arm64 /Users/runner/work/fantasy/fantasy/ios/App/Gallery/Gallery.swift (in target 'CeeEmCee' from project 'CeeEmCee')
+    cd /Users/runner/work/fantasy/fantasy/ios
+    builtin-SwiftPerFileCompile Gallery.swift
+
+SwiftCompile normal arm64 /Users/runner/work/fantasy/fantasy/ios/App/Gallery/ListPages.swift (in target 'CeeEmCee' from project 'CeeEmCee')
+    cd /Users/runner/work/fantasy/fantasy/ios
+    builtin-SwiftPerFileCompile ListPages.swift
+
+SwiftCompile normal arm64 /Users/runner/work/fantasy/fantasy/ios/App/Gallery/NumberPages.swift (in target 'CeeEmCee' from project 'CeeEmCee')
+    cd /Users/runner/work/fantasy/fantasy/ios
+    builtin-SwiftPerFileCompile NumberPages.swift
+
+SwiftCompile normal arm64 /Users/runner/work/fantasy/fantasy/ios/App/Gallery/TastePage.swift (in target 'CeeEmCee' from project 'CeeEmCee')
+    cd /Users/runner/work/fantasy/fantasy/ios
+    builtin-SwiftPerFileCompile TastePage.swift
+
+SwiftCompile normal arm64 /Users/runner/work/fantasy/fantasy/ios/App/Gallery/TypePage.swift (in target 'CeeEmCee' from project 'CeeEmCee')
+    cd /Users/runner/work/fantasy/fantasy/ios
+    builtin-SwiftPerFileCompile TypePage.swift
+
+SwiftCompile normal arm64 /Users/runner/work/fantasy/fantasy/ios/App/League/LeagueScreen.swift (in target 'CeeEmCee' from project 'CeeEmCee')
+    cd /Users/runner/work/fantasy/fantasy/ios
+    builtin-SwiftPerFileCompile LeagueScreen.swift
+
+SwiftCompile normal arm64 /Users/runner/work/fantasy/fantasy/ios/App/Model/AppModel.swift (in target 'CeeEmCee' from project 'CeeEmCee')
+    cd /Users/runner/work/fantasy/fantasy/ios
+    builtin-SwiftPerFileCompile AppModel.swift
+
+SwiftCompile normal arm64 /Users/runner/work/fantasy/fantasy/ios/App/Model/LeagueMenu.swift (in target 'CeeEmCee' from project 'CeeEmCee')
+    cd /Users/runner/work/fantasy/fantasy/ios
+    builtin-SwiftPerFileCompile LeagueMenu.swift
+
+SwiftCompile normal arm64 /Users/runner/work/fantasy/fantasy/ios/App/Model/RootView.swift (in target 'CeeEmCee' from project 'CeeEmCee')
+    cd /Users/runner/work/fantasy/fantasy/ios
+    builtin-SwiftPerFileCompile RootView.swift
+
+SwiftCompile normal arm64 /Users/runner/work/fantasy/fantasy/ios/App/Onboarding/Onboarding.swift (in target 'CeeEmCee' from project 'CeeEmCee')
+    cd /Users/runner/work/fantasy/fantasy/ios
+    builtin-SwiftPerFileCompile Onboarding.swift
+
+SwiftCompile normal arm64 /Users/runner/work/fantasy/fantasy/ios/App/Player/PlayerTray.swift (in target 'CeeEmCee' from project 'CeeEmCee')
+    cd /Users/runner/work/fantasy/fantasy/ios
+    builtin-SwiftPerFileCompile PlayerTray.swift
+
+PruneExplicitPrecompiledModules /Users/runner/work/fantasy/fantasy/build/Build/Intermediates.noindex/ExplicitPrecompiledModules
+
+PruneExplicitPrecompiledModules /Users/runner/work/fantasy/fantasy/build/SDKExplicitPrecompiledModules
+
+PruneExplicitPrecompiledModules /Users/runner/work/fantasy/fantasy/build/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules
+
+** TEST BUILD FAILED **
+
+
+The following build commands failed:
+	SwiftCompile normal arm64 (in target 'CeeEmCee' from project 'CeeEmCee')
+	SwiftEmitModule normal arm64 Emitting\ module\ for\ CeeEmCee (in target 'CeeEmCee' from project 'CeeEmCee')
+	Building project CeeEmCee for testing with scheme CeeEmCee
+(3 failures)
+
+

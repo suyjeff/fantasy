@@ -1,0 +1,3 @@
+Xcode 27.2
+Build version 27B52
+iPhone 17, iOS 27.2
