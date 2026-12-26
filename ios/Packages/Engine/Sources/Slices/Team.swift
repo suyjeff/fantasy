@@ -13,6 +13,8 @@ public struct LineupRow: Codable, Equatable, Sendable {
   @Nullable public var slotRank: Int?
   public var slotPts: Figure
   public var slotAvg: Figure
+  /// Who else could start here, best first, to weigh against him. Empty once his game has started.
+  public var against: [PlayerRef]
 
   public struct Swap: Codable, Equatable, Sendable {
     public var player: PlayerRef
@@ -252,6 +254,8 @@ public struct WaiverSlice: Codable, Equatable, Sendable {
   public var adds: Figure
   public var rivals: Int
   public var reasons: [ReasonLine]
+  /// What to do about him, when he is one of the moves in WaiversSlice.
+  @Nullable public var move: WaiverMove?
 }
 
 public struct NewsLine: Codable, Equatable, Sendable {

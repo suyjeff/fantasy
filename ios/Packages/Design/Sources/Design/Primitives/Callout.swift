@@ -5,7 +5,7 @@ public struct Callout: View {
   public enum Kind: Sendable {
     case insight, howTo
 
-    var symbol: String { self == .insight ? "lightbulb" : "info.circle" }
+    var icon: Icon { self == .insight ? .bulb : .info }
     var spoken: String { self == .insight ? "Insight" : "How to" }
   }
 
@@ -30,7 +30,7 @@ public struct Callout: View {
   public var body: some View {
     VStack(alignment: .leading, spacing: 0) {
       HStack(alignment: .firstTextBaseline, spacing: 10) {
-        Image(systemName: kind.symbol).textRole(.rowName).toned(.accent)
+        IconImage(kind.icon).toned(.accent).alignmentGuide(.firstTextBaseline) { $0[.bottom] - 4 }
         VStack(alignment: .leading, spacing: 2) {
           if let title { Text(title).textRole(.rowName) }
           Text(text).textRole(.rowDetail)

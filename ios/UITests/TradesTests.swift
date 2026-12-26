@@ -1,0 +1,110 @@
+import XCTest
+
+/// The Trades tab against what the engine said for the test leagues (ios/Fixtures): the same ideas in the same order, and the
+/// tray that prices one.
+final class TradesTests: XCTestCase {
+    @MainActor func testIdeas() throws {
+        continueAfterFailure = true
+        let app = try trades("wk13")
+        let slice = try Fixture.read("wk13", "tradeIdeas")
+        let first = slice.cards.items[0].versions.items[0]
+        XCTAssertTrue(app.buttons["open trade/\(first.key.string)"].firstMatch.waitForExistence(timeout: 120), "\(first.key.string) isn't found")
+        // The search shows the best so far, and the rest as they come.
+        let done = NSPredicate(format: "label CONTAINS 'Searching'")
+        XCTAssertTrue(app.staticTexts.matching(done).firstMatch.waitForNonExistence(timeout: 120), "It never finishes")
+        shows(app, slice.cards.items.prefix(3).map { group in
+            let card = group.versions.items[0]
+            return ["Send \(card.give.items[0].player.name.string)", card.partner.name.string, card.gain.figure?.replacingOccurrences(of: "+", with: "plus "), card.odds.label.string]
+        }, "ideas")
+        keep(app.screenshot(), as: "trades-ideas-light")
+        try auditScreen(app, .all, "trades-ideas-light")
+        let route = "trade/\(first.key.string)"
+        app.buttons["open \(route)"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["shows \(route)"].waitForExistence(timeout: 20), "\(route) didn't open")
+        Thread.sleep(forTimeInterval: 2)
+        keep(app.screenshot(), as: "trades-trade-light")
+        try auditTray(app, route, "trades-trade-light")
+    }
+
+    @MainActor func testTargets() throws {
+        continueAfterFailure = true
+        let app = try trades("wk13", "-appearance", "dark")
+        app.segmentedControls.buttons["Targets"].tap()
+        let slice = try Fixture.read("wk13", "targets")
+        let first = slice.rows.items[0]
+        XCTAssertTrue(app.buttons["open player/\(first.player.id.string)"].firstMatch.waitForExistence(timeout: 20), "\(first.player.name.string) isn't there")
+        shows(app, slice.rows.items.map { [$0.player.name.string, $0.team.name.string, $0.add.figure, $0.ownerCost.figure] }, "targets")
+        keep(app.screenshot(), as: "trades-targets-dark")
+        pick("Team needs", from: "Show", app)
+        shows(app, slice.needs.items.map { [$0.team.name.string] + $0.holes.items.filter { $0.big.isTrue }.map { "\($0.pos.string) \($0.pts.text.string)" } }, "needs")
+        keep(app.screenshot(), as: "trades-needs-dark")
+        try auditScreen(app, XCUIAccessibilityAuditType.all.subtracting(.dynamicType), "trades-needs-dark")
+    }
+
+    @MainActor func testClosed() throws {
+        continueAfterFailure = true
+        let app = try trades("playoffs15")
+        let look = app.buttons["Look Anyway"].firstMatch
+        XCTAssertTrue(look.waitForExistence(timeout: 20), "Nothing says that trades are closed")
+        keep(app.screenshot(), as: "trades-closed-light")
+        look.tap()
+        let first = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'open trade/'")).firstMatch
+        XCTAssertTrue(first.waitForExistence(timeout: 120), "There is nothing to look at")
+    }
+
+    /// A trade built by hand prices as the engine prices it, and is still there after a swipe down, another tab and the app
+    /// being closed.
+    @MainActor func testBuilder() throws {
+        continueAfterFailure = true
+        var app = try trades("wk13")
+        app.buttons["build"].firstMatch.tap()
+        let with = app.buttons["with 12"].firstMatch
+        XCTAssertTrue(with.waitForExistence(timeout: 20), "There is nobody to trade with")
+        with.tap()
+        for (team, players) in [("4", ["2449", "7553", "12481"]), ("12", ["6770"])] {
+            let roster = app.buttons["roster \(team)"].firstMatch
+            XCTAssertTrue(roster.waitForExistence(timeout: 20), "\(team) has no side")
+            reach(roster, app)
+            roster.tap()
+            for player in players {
+                let row = app.buttons["put \(player)"].firstMatch
+                XCTAssertTrue(row.waitForExistence(timeout: 20), "\(player) isn't on \(team)")
+                reach(row, app)
+                row.tap()
+            }
+            if team == "12" { keep(app.screenshot(), as: "trades-roster-light") }
+            app.navigationBars.buttons.firstMatch.tap()
+        }
+        let deal = try Fixture.read("wk13", "deal")
+        let net = said(deal.net.text.string)
+        let verdict = app.staticTexts["verdict"].firstMatch
+        let priced = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@", net, deal.odds.label.string), object: verdict)
+        XCTAssertEqual(XCTWaiter().wait(for: [priced], timeout: 20), .completed, "\(verdict.label) isn't \(net)")
+        keep(app.screenshot(), as: "trades-builder-light")
+        try auditScreen(app, XCUIAccessibilityAuditType.all.subtracting(.dynamicType), "trades-builder-light")
+
+        app.buttons["Minimize"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["draft"].firstMatch.waitForExistence(timeout: 10), "It isn't over the tab bar")
+        app.tabBars.buttons["Team"].firstMatch.tap()
+        keep(app.screenshot(), as: "trades-draft-light")
+        app.terminate()
+        app = try trades("wk13", "-draft")
+        app.buttons["draft"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["verdict"].firstMatch.waitForExistence(timeout: 20) && app.staticTexts["verdict"].firstMatch.label.contains(net), "The draft isn't what it was")
+        app.buttons["Discard"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Undo Discard"].firstMatch.waitForExistence(timeout: 10), "There is no way back")
+    }
+
+    /// Scrolls until it can be tapped.
+    @MainActor private func reach(_ element: XCUIElement, _ app: XCUIApplication) {
+        for _ in 0..<8 where !element.isHittable { app.swipeUp(velocity: .slow) }
+    }
+
+    @MainActor
+    private func trades(_ league: String, _ arguments: String...) throws -> XCUIApplication {
+        let app = try open(league, arguments)
+        app.tabBars.buttons["Trades"].firstMatch.tap()
+        XCTAssertTrue(app.segmentedControls.firstMatch.waitForExistence(timeout: 20), "Trades didn't open")
+        return app
+    }
+}

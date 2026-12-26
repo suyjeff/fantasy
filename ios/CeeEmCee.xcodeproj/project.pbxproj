@@ -166,15 +166,17 @@
 			inputPaths = (
 				"$(SRCROOT)/Packages/Engine/Tests/Golden/Recordings/leagues.json.deflate",
 				"$(SRCROOT)/Packages/Engine/Tests/Golden/Recordings/gameday.json.deflate",
+				"$(SRCROOT)/Packages/Engine/Tests/Golden/Recordings/espn.json.deflate",
 			);
 			name = "Copy the test leagues";
 			outputPaths = (
 				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/leagues.json.deflate",
 				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/gameday.json.deflate",
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/espn.json.deflate",
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "# Only builds that can open them: never a release.\ncase \"$SWIFT_ACTIVE_COMPILATION_CONDITIONS\" in\n*TEST_LEAGUES*)\n  cat \"$SCRIPT_INPUT_FILE_0\" > \"$SCRIPT_OUTPUT_FILE_0\"\n  cat \"$SCRIPT_INPUT_FILE_1\" > \"$SCRIPT_OUTPUT_FILE_1\"\n  ;;\nesac\n";
+			shellScript = "# Only builds that can open them: never a release.\ncase \"$SWIFT_ACTIVE_COMPILATION_CONDITIONS\" in\n*TEST_LEAGUES*)\n  cat \"$SCRIPT_INPUT_FILE_0\" > \"$SCRIPT_OUTPUT_FILE_0\"\n  cat \"$SCRIPT_INPUT_FILE_1\" > \"$SCRIPT_OUTPUT_FILE_1\"\n  cat \"$SCRIPT_INPUT_FILE_2\" > \"$SCRIPT_OUTPUT_FILE_2\"\n  ;;\nesac\n";
 		};
 /* End PBXShellScriptBuildPhase section */
 

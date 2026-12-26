@@ -41,8 +41,10 @@ struct Gallery: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("Next page", systemImage: "chevron.right") {
+                    Button {
                         page = Page(rawValue: page.rawValue + 1) ?? .type
+                    } label: {
+                        Label("Next page", icon: .forward)
                     }
                 }
             }

@@ -8,13 +8,45 @@ public enum TabName: String, Codable, Hashable, Sendable, CaseIterable {
   public var title: String { rawValue.prefix(1).uppercased() + rawValue.dropFirst() }
 }
 
+/// One of a tab's pages, which its control switches between.
+public enum TabPart: String, Codable, Hashable, Sendable, CaseIterable {
+  case lineup, waivers, roster
+  case ideas, targets
+  case power, standings, playoffs
+
+  public var tab: TabName {
+    switch self {
+    case .lineup, .waivers, .roster: .team
+    case .ideas, .targets: .trades
+    case .power, .standings, .playoffs: .league
+    }
+  }
+  public var title: String { rawValue.prefix(1).uppercased() + rawValue.dropFirst() }
+
+  /// A tab's, first to last.
+  public static func of(_ tab: TabName) -> [TabPart] { allCases.filter { $0.tab == tab } }
+}
+
 /// Anywhere the app can be: a tap, a widget, a notification and a link all come to one of these.
 public enum Route: Codable, Hashable, Sendable {
   case tab(TabName)
+  /// A tab, on this page of it.
+  case part(TabPart)
   case player(PlayerID)
   case team(TeamID)
   case matchup(TeamID, TeamID)
   case game(GameID)
+  /// Two to four players for one place, whoever has it now first.
+  case startSit([PlayerID])
+  /// Claiming him: what he adds, who goes, and what to bid.
+  case waiver(PlayerID)
+  /// A trade with one team, by `TradeArg.key`.
+  case trade(String)
+  /// The playoff bracket.
+  case bracket
+  /// The ways a team gets in, record by record.
+  case paths(TeamID)
+  case settings
 
   /// The three sizes of thing (plans/ios/PLAN.md, section 10), and a tab, which isn't a tray.
   public enum Kind: Sendable {
@@ -26,16 +58,19 @@ public enum Route: Codable, Hashable, Sendable {
   }
   public var kind: Kind {
     switch self {
-    case .tab: .root
-    case .player, .game: .look
-    case .team, .matchup: .read
+    case .tab, .part: .root
+    case .player, .game, .waiver: .look
+    case .team, .matchup, .startSit, .trade, .bracket, .paths, .settings: .read
     }
   }
 
   /// Why there is nothing here: a matchup and a game are this week's, and go with it.
   public var gone: String {
     switch self {
-    case .tab, .player, .team: "Not in this league"
+    case .tab, .part, .player, .team, .startSit, .waiver, .settings: "Not in this league"
+    case .trade: "Somebody in it has moved"
+    case .bracket: "No bracket yet"
+    case .paths: "The regular season has no games left"
     case .matchup: "Not playing each other this week"
     case .game: "Not one of this week's games"
     }
@@ -49,6 +84,13 @@ public enum Route: Codable, Hashable, Sendable {
     case .team(let id): "team/\(id)"
     case .matchup(let a, let b): "matchup/\(a)/\(b)"
     case .game(let key): "game/\(key)"
+    case .part(let part): part.rawValue
+    case .startSit(let ids): "startsit/" + ids.map(\.rawValue).joined(separator: "/")
+    case .waiver(let id): "waiver/\(id)"
+    case .trade(let key): "trade/\(key)"
+    case .bracket: "bracket"
+    case .paths(let id): "paths/\(id)"
+    case .settings: "settings"
     }
   }
   public init?(path: String) {
@@ -59,7 +101,16 @@ public enum Route: Codable, Hashable, Sendable {
     case ("team", 2): self = .team(TeamID(parts[1]))
     case ("matchup", 3): self = .matchup(TeamID(parts[1]), TeamID(parts[2]))
     case ("game", 2): self = .game(GameID(parts[1]))
-    case (let name?, 1): if let tab = TabName(rawValue: name) { self = .tab(tab) } else { return nil }
+    case ("startsit", 3...5): self = .startSit(parts.dropFirst().map { PlayerID($0) })
+    case ("waiver", 2): self = .waiver(PlayerID(parts[1]))
+    case ("trade", 2):
+      if TradeArg(key: parts[1]) == nil { return nil }
+      self = .trade(parts[1])
+    case ("bracket", 1): self = .bracket
+    case ("paths", 2): self = .paths(TeamID(parts[1]))
+    case ("settings", 1): self = .settings
+    case (let name?, 1):
+      if let tab = TabName(rawValue: name) { self = .tab(tab) } else if let part = TabPart(rawValue: name) { self = .part(part) } else { return nil }
     default: return nil
     }
   }
@@ -69,6 +120,8 @@ public enum Route: Codable, Hashable, Sendable {
 public struct Trail: Codable, Equatable, Sendable {
   public private(set) var tab: TabName
   public private(set) var trays: [Route] = []
+  /// The page each tab is on, for those that have been switched.
+  private var parts: [TabName: TabPart] = [:]
 
   public init(tab: TabName = .week) { self.tab = tab }
 
@@ -78,12 +131,15 @@ public struct Trail: Codable, Equatable, Sendable {
   /// The leading control goes back, not closes.
   public var goesBack: Bool { trays.count > 1 }
 
+  /// The page a tab is on: its first until another is picked. Nil for a tab with only one.
+  public func part(of tab: TabName) -> TabPart? { parts[tab] ?? TabPart.of(tab).first }
+
   /// Opens a tray over what is there, or goes to a tab, which closes them.
   public mutating func open(_ route: Route) {
-    if case .tab(let name) = route {
-      (tab, trays) = (name, [])
-    } else if route != trays.last {
-      trays.append(route)
+    switch route {
+    case .tab(let name): (tab, trays) = (name, [])
+    case .part(let part): (tab, trays, parts[part.tab]) = (part.tab, [], part)
+    default: if route != trays.last { trays.append(route) }
     }
   }
   /// To the tray before, or out of the only one.

@@ -29,7 +29,7 @@ private func week(_ league: String) throws -> WeekSlice {
     let (next, rest) = WeekWords.moves(try week("asgm11").moves)
     #expect(next?.kind == .add)
     #expect(rest.map(\.kind) == [.news, .news, .add])
-    #expect(next.flatMap(WeekWords.route) == .player("4227"))
+    #expect(next.flatMap(WeekWords.route) == .waiver("4227"))
     let news = rest.filter { $0.kind == .news }
     #expect(WeekWords.moves(news).next == nil)
     #expect(WeekWords.moves(news).rest == news)
@@ -89,7 +89,7 @@ private func week(_ league: String) throws -> WeekSlice {
     #expect(WeekWords.spokenGame(side).isEmpty)
   }
   @Test("The reveal: ready on Tuesday, and counting down once games are on") func reveal() throws {
-    #expect(WeekWords.reveal(try week("wk5").reveal, .reveal) == .init(title: "Week 4 Power Rank", detail: "Ready", locked: false))
+    #expect(WeekWords.reveal(try week("wk5").reveal, .reveal) == .init(title: "Week 4 Power Rank", detail: "Ready", locked: false, week: 4))
     #expect(WeekWords.reveal(try week("live13").reveal, .live) == .init(title: "Week 13 Power Rank", detail: "Tue 6 AM ET · in 1d 14h", locked: true))
     #expect(WeekWords.reveal(try week("preseason").reveal, .offseason) == nil)
   }

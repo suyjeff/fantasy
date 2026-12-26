@@ -23,16 +23,16 @@ public struct Stat: View {
         }
       }
       if let share = item.share {
-        Meter(share, of: 1).frame(maxWidth: 120)
+        Meter(share, of: 1).padding(.top, 4)
       }
     }
-    .frame(maxWidth: .infinity, alignment: .leading)
+    .tiled()
     .accessibilityElement(children: .ignore)
     .accessibilityLabel(item.spoken)
   }
 }
 
-/// Tiles two across with hairlines between, or one across at the accessibility sizes.
+/// Tiles two across, or one across at the accessibility sizes. The last of an odd number takes the whole row.
 public struct StatGrid: View {
   private let items: [StatItem]
   @Environment(\.dynamicTypeSize) private var size
@@ -43,14 +43,10 @@ public struct StatGrid: View {
 
   public var body: some View {
     let rows = inRows(items, of: size.isAccessibilitySize ? 1 : 2)
-    VStack(spacing: 0) {
-      ForEach(Array(rows.enumerated()), id: \.offset) { index, row in
-        if index > 0 { Divider() }
-        HStack(alignment: .top, spacing: 12) {
-          ForEach(Array(row.enumerated()), id: \.offset) { place, item in
-            if place > 0 { Divider() }
-            Stat(item).padding(.vertical, 10)
-          }
+    VStack(spacing: 8) {
+      ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
+        HStack(alignment: .top, spacing: 8) {
+          ForEach(Array(row.enumerated()), id: \.offset) { _, item in Stat(item) }
         }
         .fixedSize(horizontal: false, vertical: true)
       }

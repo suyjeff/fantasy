@@ -48,11 +48,19 @@ private struct Picture: View {
   let fit: ContentMode
   @ScaledMetric(relativeTo: .body) private var scale = 1.0
 
+  @State private var image: UIImage?
+
+  init(url: URL?, initials: String, size: CGFloat, radius: CGFloat, fit: ContentMode) {
+    (self.url, self.initials, self.size, self.radius, self.fit) = (url, initials, size, radius, fit)
+    // One seen before is there from the first frame.
+    _image = State(initialValue: url.flatMap(Pictures.kept))
+  }
+
   var body: some View {
     let shape = RoundedRectangle(cornerRadius: radius * scale, style: .continuous)
-    AsyncImage(url: url) { phase in
-      if let image = phase.image {
-        image.resizable().aspectRatio(contentMode: fit)
+    ZStack {
+      if let image {
+        Image(uiImage: image).resizable().aspectRatio(contentMode: fit).transition(.opacity)
       } else {
         Text(initials)
           .font(.custom(FontFace.text.postScriptName(.semibold), size: max(11, size * 0.36), relativeTo: .body))
@@ -64,5 +72,30 @@ private struct Picture: View {
     .clipShape(shape)
     .overlay(shape.strokeBorder(Color.primary.opacity(0.1), lineWidth: 1))
     .accessibilityHidden(true)
+    .task(id: url) {
+      guard let url else { return image = nil }
+      if let kept = Pictures.kept(url) { return image = kept }
+      let read = await Pictures.read(url)
+      if !Task.isCancelled { withAnimation(.easeOut(duration: 0.15)) { image = read } }
+    }
+  }
+}
+
+/// Pictures by address, for as long as the app runs. `AsyncImage` keeps none, and gives up on one whose row scrolls away
+/// while it is on its way.
+@MainActor private enum Pictures {
+  private static let images: NSCache<NSURL, UIImage> = {
+    let cache = NSCache<NSURL, UIImage>()
+    cache.countLimit = 400
+    return cache
+  }()
+
+  static func kept(_ url: URL) -> UIImage? { images.object(forKey: url as NSURL) }
+
+  /// The bytes stay in `URLCache`, by what the server says of them.
+  static func read(_ url: URL) async -> UIImage? {
+    guard let (data, _) = try? await URLSession.shared.data(from: url), let image = await UIImage(data: data)?.byPreparingForDisplay() else { return nil }
+    images.setObject(image, forKey: url as NSURL)
+    return image
   }
 }

@@ -8,6 +8,12 @@ public struct Launch: Equatable, Sendable {
   /// `-state saved`, `loading`, `failed` or `trouble` holds a test league there.
   public var state: String?
   public var timings: Bool
+  /// `-recorded` opens the app as it is, but for the network, which is recorded, and what it keeps, which is apart. `-clean`
+  /// clears that first.
+  public var recorded: Bool
+  public var clean: Bool
+  /// `-draft` keeps the trade being built, which a test league otherwise starts without.
+  public var draft: Bool
 
   public init(_ arguments: [String] = ProcessInfo.processInfo.arguments) {
     func value(_ flag: String) -> String? {
@@ -18,23 +24,38 @@ public struct Launch: Equatable, Sendable {
     fixture = value("-fixture")
     state = value("-state")
     timings = arguments.contains("-timings")
+    recorded = arguments.contains("-recorded")
+    clean = arguments.contains("-clean")
+    draft = arguments.contains("-draft")
   }
 }
 
-/// The league to open next time.
+/// The league to open next time, with how it is priced.
 public struct Remembered: @unchecked Sendable {
   // `UserDefaults` is documented as safe from any thread.
   private let defaults: UserDefaults
-  public init(_ defaults: UserDefaults = .standard) { self.defaults = defaults }
+  /// Not `league`: a launch argument of that name would be read in its place.
+  private static let key = "opened"
+  public init(_ defaults: UserDefaults) { self.defaults = defaults }
 
   public var league: LoadArg? {
-    get {
-      guard let user = defaults.string(forKey: "username"), let id = defaults.string(forKey: "leagueId"), !user.isEmpty, !id.isEmpty else { return nil }
-      return LoadArg(username: user, leagueId: LeagueID(id))
-    }
-    nonmutating set {
-      defaults.set(newValue?.username, forKey: "username")
-      defaults.set(newValue?.leagueId?.rawValue, forKey: "leagueId")
-    }
+    get { defaults.data(forKey: Self.key).flatMap { try? JSONDecoder().decode(LoadArg.self, from: $0) } }
+    nonmutating set { defaults.set(newValue.flatMap { try? JSONEncoder().encode($0) }, forKey: Self.key) }
   }
+  /// A trade being built, which outlives the app being closed.
+  public var draft: Draft? {
+    get { defaults.data(forKey: "draft").flatMap { try? JSONDecoder().decode(Draft.self, from: $0) } }
+    nonmutating set { defaults.set(newValue.flatMap { try? JSONEncoder().encode($0) }, forKey: "draft") }
+  }
+}
+
+/// A trade being built, and the league it is in.
+public struct Draft: Codable, Equatable, Sendable {
+  public var league: LeagueID
+  public var team: TeamID?
+  public var deal: DealArg
+  public init(_ deal: DealArg, in league: SettingsSlice) { (self.league, team, self.deal) = (league.leagueId, league.team?.id, deal) }
+
+  /// Whether it is this league's, and your team in it is the same.
+  public func belongs(to league: SettingsSlice) -> Bool { self.league == league.leagueId && team == league.team?.id }
 }

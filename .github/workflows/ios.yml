@@ -54,11 +54,13 @@ jobs:
 
       # Eight minutes as a rule. A slow machine once finished at twelve, and was stopped there.
       - name: Build
+        id: build
         timeout-minutes: 20
         run: |
           set -o pipefail
           xcodebuild build-for-testing -project ios/CeeEmCee.xcodeproj -scheme CeeEmCee -destination "id=$SIMULATOR" \
-            -derivedDataPath build CODE_SIGNING_ALLOWED=NO 2>&1 | tee build.log | tail -20
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO 2>&1 | tee build.log | tail -20 ||
+            { grep -h 'error:' build.log | sort -u; exit 1; }
 
       # Without diagnostics: gathering them can hang for ten minutes.
       - name: Test
@@ -68,11 +70,11 @@ jobs:
           xcodebuild test-without-building -project ios/CeeEmCee.xcodeproj -scheme CeeEmCee -destination "id=$SIMULATOR" \
             -derivedDataPath build -resultBundlePath result.xcresult -collect-test-diagnostics never 2>&1 | tee test.log | tail -60
 
-      # The Swift packages' own tests, in the same simulator: the season kernel's counts on Apple's compiler and math library,
+      # The Swift packages' own tests, unless the app didn't build, when its errors are what is waited for. In the same simulator: the season kernel's counts on Apple's compiler and math library,
       # the golden leagues through the JavaScript host, what a launch asks the network for, and the design system's words,
       # layout and contrast.
       - name: Test the packages
-        if: success() || failure()
+        if: (success() || failure()) && steps.build.outcome == 'success'
         timeout-minutes: 15
         run: |
           set -o pipefail

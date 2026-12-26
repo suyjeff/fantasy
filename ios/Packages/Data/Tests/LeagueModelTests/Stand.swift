@@ -103,6 +103,10 @@ actor StandIn: LeagueEngine {
     let json = #"{"leagueId":"\#(id)","league":"L","season":"2026","week":13,"teams":[],"me":null,"warnings":[],"at":1795990000000,"saved":true}"#
     return try JSONDecoder().decode(LoadedSlice.self, from: Data(json.utf8))
   }
+  func findEspn(_ id: LeagueID) throws -> EspnFound {
+    try called("findEspn")
+    return try JSONDecoder().decode(EspnFound.self, from: Data(#"{"id":"\#(id)","league":"L","season":"2026","renews":null,"teams":[{"id":"1","name":"T","owner":"O","logo":null}]}"#.utf8))
+  }
   func build() throws { try called("build") }
   func refresh() throws -> RefreshSlice {
     try called("refresh")
@@ -112,7 +116,8 @@ actor StandIn: LeagueEngine {
   func readNews(_ players: [PlayerID]) throws { try called("readNews") }
   func save() throws { try called("save") }
   func ask<Arg, Slice>(_ screen: Screen<Arg, Slice>, _ arg: Arg) throws -> Slice {
-    try called(screen.name.rawValue)
+    // Asked with every week, as the widget's slice is.
+    if screen.name != .settings { try called(screen.name.rawValue) }
     return try JSONDecoder().decode(Slice.self, from: Golden.cases(name, screen.name.rawValue)[0].out.data())
   }
   nonisolated func run(_ job: Job, slice: Duration) -> AsyncThrowingStream<JobSlice, any Error> {

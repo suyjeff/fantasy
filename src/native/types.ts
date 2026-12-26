@@ -206,6 +206,8 @@ export type LineupRow = {
   slotRank: number | null
   slotPts: Figure
   slotAvg: Figure
+  /** Who else could start here, best first, to weigh against him. Empty once his game has started. */
+  against: PlayerRef[]
 }
 export type BenchRow = { player: PlayerRef; score: Score; proj: Projection; game: string | null }
 export type LineupSlice = {
@@ -311,6 +313,8 @@ export type WaiverSlice = {
   adds: Figure
   rivals: number
   reasons: ReasonLine[]
+  /** What to do about him, when he is one of the moves in WaiversSlice. */
+  move: WaiverMove | null
 }
 
 export type NewsLine = { headline: string; text: string; source: string; at: number }
@@ -515,7 +519,7 @@ export type RaceSlice = {
   /** The other bracket, by name, and its odds of finishing last or winning it. */
   bowl: { name: string; rows: { team: TeamRef; p: Figure }[] } | null
 }
-export type WhatIfGame = { key: string; week: number; a: TeamRef; b: TeamRef; pA: Figure; pick: string | null; mine: boolean; /** How far it moves your odds; null until worked out. */ swing: Figure | null }
+export type WhatIfGame = { key: string; week: number; a: TeamRef; b: TeamRef; pA: Figure; pB: Figure; pick: string | null; mine: boolean; /** How far it moves your odds, and your odds if each side wins; null until worked out. */ swing: Figure | null; ifA: Figure | null; ifB: Figure | null }
 export type WhatIfSlice = {
   luck: 'calm' | 'normal' | 'chaos'
   picks: { key: string; winner: string }[]
@@ -712,6 +716,8 @@ export type LoadArg = {
   playoffWeight: number | null
 }
 export type LoadedSlice = { leagueId: string; league: string; season: string; week: number; teams: TeamName[]; /** Which roster is yours; null when it can't be told. */ me: string | null; warnings: string[]; /** When it was read: now, or when the oldest of its own copies was. */ at: number; /** Its build came with it from the last visit, so `build` has nothing to work out. */ saved: boolean }
+/** An ESPN league found by its number. `renews`: these are last season's teams, until it renews for this one. */
+export type EspnFound = { id: string; league: string; season: string; renews: string | null; teams: (TeamName & { logo: string | null })[] }
 export type TeamName = { id: string; name: string; owner: string }
 /** After a refresh: nothing moved, some figures did (ask again), or the model has to be built again (`build`). */
 export type RefreshSlice = { change: 'none' | 'figures' | 'model'; /** When the oldest of the league's own that couldn't be read this time was last read; null when all of it was. */ unread: number | null }

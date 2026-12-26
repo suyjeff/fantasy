@@ -122,7 +122,7 @@ struct MetersPage: View {
     @ViewBuilder private var tags: some View {
         Tag("4th of 12", tone: .pos)
         Tag("Out", tone: .neg)
-        Tag("1 swap", tone: .warn, symbol: "arrow.up.arrow.down")
+        Tag("1 swap", tone: .warn, icon: .swap)
         Tag("Yours", tone: .accent)
         Tag("Bye")
     }

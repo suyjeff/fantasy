@@ -31,6 +31,7 @@ import Testing
     #expect(Figures.signed(1.24) == "+1.2")
     #expect(Figures.signed(-0.4) == "−0.4")
     #expect(Figures.signed(-0.04) == "0.0")
+    #expect([1, 2, 3, 4, 11, 12, 13, 21, 22, 103].map(Figures.place) == ["1st", "2nd", "3rd", "4th", "11th", "12th", "13th", "21st", "22nd", "103rd"])
     #expect(Figures.signed(nil) == "–")
     #expect(Figures.points(.nan) == "–")
   }
@@ -120,5 +121,16 @@ import Testing
     for role in TypeRole.allCases where role != .screenTitle {
       #expect(role.face.postScriptName(role.weight.heavier) != role.face.postScriptName(role.weight), "\(role)")
     }
+  }
+}
+
+@Suite struct SketchTests {
+  @Test func readsAPath() {
+    let sketch = Sketch("M5 20V9.5L10 14H12C1 2 3 4 5 6Z")
+    #expect(sketch?.steps == [.move(.init(5, 20)), .line(.init(5, 9.5)), .line(.init(10, 14)), .line(.init(12, 14)), .curve(.init(1, 2), .init(3, 4), to: .init(5, 6)), .close])
+    #expect(Sketch("M5 20a4 3 0 1 0 8 0") == nil && Sketch("M5") == nil && Sketch("M5 x") == nil)
+  }
+  @Test func everyStrokeOfTheArtIsRead() {
+    #expect(MonkeArt.strokes.allSatisfy { Sketch($0.path) != nil } && Sketch(MonkeArt.crown) != nil)
   }
 }

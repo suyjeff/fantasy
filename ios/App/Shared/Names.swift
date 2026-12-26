@@ -11,6 +11,18 @@ extension Slices.Tone {
     var drawn: Tone { Tone(rawValue: rawValue) ?? .neutral }
 }
 
+extension OddsRead {
+    /// The band its word stands for.
+    var band: OddsTone {
+        switch tone {
+        case .pos: .pos
+        case .neutral, .accent: .mid
+        case .warn: .warn
+        case .neg: .neg
+        }
+    }
+}
+
 extension Slices.ScoreKind {
     var drawn: ScoreKind { ScoreKind(rawValue: rawValue) ?? .final }
 }
@@ -26,6 +38,11 @@ extension Score {
 
 extension Reason {
     init(_ line: ReasonLine) { self.init(line.text, line.tone.drawn, claim: line.label) }
+    /// What a team is good or bad at.
+    init(_ fact: Fact) {
+        let unit = fact.unit == .rank ? "" : " \(fact.unit.rawValue)"
+        self.init([fact.value.text + unit, fact.detail].filter { !$0.isEmpty }.joined(separator: " · "), fact.good ? .pos : .neg, claim: fact.label)
+    }
 }
 
 extension PlayerRef {

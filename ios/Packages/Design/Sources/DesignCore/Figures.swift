@@ -15,6 +15,12 @@ public enum Figures {
     return (value > 0 ? "+" : "−") + fixed(abs(value))
   }
 
+  /// A place among others: 1st, 12th, 23rd.
+  public static func place(_ rank: Int) -> String {
+    let teen = (11...13).contains(rank % 100)
+    return "\(rank)" + (teen ? "th" : rank % 10 == 1 ? "st" : rank % 10 == 2 ? "nd" : rank % 10 == 3 ? "rd" : "th")
+  }
+
   private static func fixed(_ value: Double) -> String {
     String(format: "%.1f", locale: Locale(identifier: "en_US_POSIX"), value)
   }

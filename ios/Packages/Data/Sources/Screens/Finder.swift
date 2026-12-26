@@ -2,7 +2,7 @@ import Engine
 import Foundation
 import Slices
 
-/// Someone's leagues this season, or last season's until there are any, from their Sleeper username: enough to pick one until onboarding (task 5.3).
+/// Someone's leagues this season, or last season's until there are any, from their Sleeper username.
 public struct Finder: Sendable {
   public struct Found: Decodable, Identifiable, Hashable, Sendable {
     public var id: String
@@ -12,13 +12,14 @@ public struct Finder: Sendable {
     private enum CodingKeys: String, CodingKey { case id = "league_id", name, teams = "total_rosters" }
   }
   public enum Problem: LocalizedError, Equatable {
-    case nobody(String), none(String), unreachable
+    case nobody(String), none(String), unreachable, notAnID
 
     public var errorDescription: String? {
       switch self {
       case .nobody(let name): "Nobody on Sleeper goes by \(name)."
       case .none(let season): "No Sleeper leagues in \(season)."
       case .unreachable: "Sleeper didn't answer."
+      case .notAnID: "That isn't a league ID. It is the number after leagueId= in your league's address."
       }
     }
   }
@@ -31,7 +32,7 @@ public struct Finder: Sendable {
   public init(get: @escaping @Sendable (URL) async throws -> FetchReply) { self.get = get }
 
   public func leagues(of username: String) async throws -> [Found] {
-    let name = username.trimmingCharacters(in: .whitespacesAndNewlines)
+    let name = Self.name(username)
     guard let user: User = try await read("user/\(name)") else { throw Problem.nobody(name) }
     guard let state: State = try await read("state/nfl") else { throw Problem.unreachable }
     let season = state.league_season ?? state.season
@@ -41,6 +42,18 @@ public struct Finder: Sendable {
       if let found: [Found] = try await read("user/\(user.user_id)/leagues/nfl/\(season)"), !found.isEmpty { return found }
     }
     throw Problem.none(season)
+  }
+
+  /// A username as typed, "@" and spaces and all.
+  public static func name(_ typed: String) -> String {
+    let name = typed.trimmingCharacters(in: .whitespacesAndNewlines)
+    return name.hasPrefix("@") ? String(name.dropFirst()) : name
+  }
+  /// An ESPN league's number, from itself or from the league's address.
+  public static func espn(_ typed: String) -> LeagueID? {
+    let text = typed.trimmingCharacters(in: .whitespacesAndNewlines)
+    let digits = text.range(of: "leagueId=", options: .caseInsensitive).map { text[$0.upperBound...].prefix { "0"..."9" ~= $0 } } ?? text[...]
+    return digits.isEmpty || !digits.allSatisfy { "0"..."9" ~= $0 } ? nil : LeagueID(String(digits))
   }
 
   /// Sleeper answers null, or 404, for what isn't there.

@@ -2,8 +2,8 @@
 // same words find the same things.
 
 import type { PlayerMap, TrimmedPlayer } from '@/data/types'
-import type { SectionKey } from '@/shared/shell/sections'
-import type { SettingsTab } from '@/shared/shell/settingsTabs'
+import { SECTIONS, type SectionKey } from '@/shared/shell/sections'
+import { SETTINGS_TABS, type SettingsTab } from '@/shared/shell/settingsTabs'
 import type { Analysis } from './analysis'
 
 /** What a search ranks. The label is what shows; the rest helps find it. */
@@ -82,7 +82,7 @@ const PLAYOFFS_SET: [string, string][] = [
 ]
 
 /** Words that find a page by what used to be its own page, or by what it holds. */
-export const SECTION_WORDS: Partial<Record<SectionKey, string>> = {
+const SECTION_WORDS: Partial<Record<SectionKey, string>> = {
   // Matchups, Power Rank, standings and schedule are tabs with entries of their own, which these would outrank.
   slate: 'nfl this week',
   teams: 'league table',
@@ -92,11 +92,26 @@ export const SECTION_WORDS: Partial<Record<SectionKey, string>> = {
   startsit: 'start sit bench who to start lineup decision compare players flex',
 }
 /** The same for a tab, where its label alone misses a common word for it. */
-export const TAB_WORDS: Record<string, string> = { 'playoffs/race': 'playoff odds', 'teams/rankings': 'rankings', 'slate/matchups': 'scoreboard' }
-export const SETTINGS_WORDS: Record<SettingsTab, string> = { account: 'user league season switch tour', appearance: 'theme colour color mode dark light density', forecast: 'horizon playoff weight pricing', data: 'sync reload synced start over reset clear', feedback: 'bug idea report contact message' }
+const TAB_WORDS: Record<string, string> = { 'playoffs/race': 'playoff odds', 'teams/rankings': 'rankings', 'slate/matchups': 'scoreboard' }
+const SETTINGS_WORDS: Record<SettingsTab, string> = { account: 'user league season switch tour', appearance: 'theme colour color mode dark light density', forecast: 'horizon playoff weight pricing', data: 'sync reload synced start over reset clear', feedback: 'bug idea report contact message' }
 
 /** A page's tabs, by address and name. */
-export const tabsOf = (key: SectionKey, bracketSet: boolean) => (key === 'playoffs' && bracketSet ? PLAYOFFS_SET : TABS[key]) ?? []
+const tabsOf = (key: SectionKey, bracketSet: boolean) => (key === 'playoffs' && bracketSet ? PLAYOFFS_SET : TABS[key]) ?? []
+
+/** A page to find: its address ("playoffs/race"), its own name, and the page it is a tab of. */
+export type PageItem = Findable & { page: string; name: string; section: string }
+export const pageItems = (bracketSet: boolean): PageItem[] => [
+  ...SECTIONS.flatMap(({ key, label }): PageItem[] => [
+    { group: 'Go to', label, page: key, name: label, section: label, keywords: SECTION_WORDS[key], weight: 3 },
+    ...tabsOf(key, bracketSet).map(([sub, name]): PageItem => ({ group: 'Go to', label: `${label} › ${name}`, page: `${key}/${sub}`, name, section: label, keywords: [name, TAB_WORDS[`${key}/${sub}`]].filter(Boolean).join(' '), weight: 2 })),
+  ]),
+  { group: 'Go to', label: 'Settings', page: 'settings', name: 'Settings', section: 'Settings', keywords: 'preferences options theme appearance mode dark light density season horizon account sync data', weight: 3 },
+  ...SETTINGS_TABS.map(({ key, label }): PageItem => ({ group: 'Go to', label: `Settings › ${label}`, page: `settings/${key}`, name: label, section: 'Settings', keywords: SETTINGS_WORDS[key], weight: 2 })),
+]
+/** Your playoff game this week. */
+export const playoffItem = (opponent: string | undefined): Findable => ({ group: 'Go to', label: 'Playoffs › Your matchup', keywords: `playoff game opponent ${opponent ?? ''}`, weight: 3 })
+export const teamItems = (analysis: Pick<Analysis, 'teams' | 'myRosterId'>): (Findable & { team: number })[] =>
+  analysis.teams.map((t) => ({ group: 'Teams', label: t.name, team: t.rosterId, keywords: t.owner, weight: t.rosterId === analysis.myRosterId ? 2 : 1 }))
 
 export const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
 

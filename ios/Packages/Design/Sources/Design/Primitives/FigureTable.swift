@@ -122,7 +122,7 @@ public struct FigureTable<Row: Identifiable, Lead: View>: View {
     VStack(alignment: stacked ? .leading : .trailing, spacing: 0) {
       HStack(spacing: 2) {
         Text(columns[index].title).lineLimit(1).minimumScaleFactor(0.7)
-        if swaps { Image(systemName: "chevron.down").imageScale(.small) }
+        if swaps { IconImage(.down, size: 14, relativeTo: .footnote) }
       }
       .toned(swaps ? .accent : .neutral, neutral: .ink(.detail))
       if let unit = columns[index].unit {

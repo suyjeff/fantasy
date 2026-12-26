@@ -28,6 +28,8 @@ public final class League {
   public private(set) var about: LoadedSlice?
   /// Nil only on a league's first visit, until it is built.
   public private(set) var week: Shown<WeekSlice>?
+  /// Its choices: your leagues, the seasons, how it is priced. The last ones known, until it says otherwise.
+  public private(set) var settings: SettingsSlice?
   /// Goes up whenever a screen could have something new to say.
   public private(set) var round = 0
   public private(set) var refreshing = false
@@ -96,6 +98,7 @@ public final class League {
     live?.forget()
     turn += 1
     if league != asked { about = nil }
+    if let had = saved.read(.settings, of: league)?.slice { settings = had } else if !Self.alike(asked, league) { settings = nil }
     asked = league
     week = saved.read(.week, of: league)
     (trouble, scored, refreshing, stage) = (nil, nil, false, .opening(""))
@@ -113,6 +116,23 @@ public final class League {
       start()
     }
   }
+  /// The same manager's, whose leagues and seasons are the same ones.
+  private static func alike(_ a: LoadArg?, _ b: LoadArg) -> Bool {
+    a?.provider == b.provider && a?.username == b.username && (b.provider == .sleeper || a?.leagueId == b.leagueId)
+  }
+
+  /// Shuts the league: whatever is under way lands nowhere, and nothing more is read or saved.
+  public func close() {
+    for work in [launch, beat, watch, reading, saving] { work?.cancel() }
+    ready?.cancel()
+    (launch, beat, watch, reading, saving, ready) = (nil, nil, nil, nil, nil, nil)
+    turn += 1
+    inFront = false
+    (asked, about, week, settings, trouble, scored, refreshing, stage) = (nil, nil, nil, nil, nil, nil, false, .closed)
+  }
+  /// A public ESPN league by its number, to pick a team in. Whatever is open stays open.
+  public func findEspn(_ id: LeagueID) async throws -> EspnFound { try await engine.findEspn(id) }
+
   private var failed: Bool { if case .failed = stage { true } else { false } }
 
   /// Tries again: to open, or to refresh.
@@ -199,13 +219,16 @@ public final class League {
     do {
       let week = try await engine.ask(.week, NoArg())
       let widget = try await engine.ask(.widget, NoArg())
+      let settings = try await engine.ask(.settings, NoArg())
       // One asked for later may have come first.
       guard turn == self.turn, mine > weeks.shown else { return }
       weeks.shown = mine
       self.week = Shown(week, at: asOf.at, current: asOf.current)
+      self.settings = settings
       round += 1
       saved.write(week, at: asOf.at, for: .week, of: asked)
       saved.write(widget, at: asOf.at, for: .widget, of: asked)
+      saved.write(settings, at: asOf.at, for: .settings, of: asked)
       saveSoon()
     } catch {
       if turn == self.turn { trouble = error.localizedDescription }
@@ -301,6 +324,7 @@ public final class League {
     }
   }
   private func save() {
+    guard asked != nil else { return }
     saving?.cancel()
     saving = nil
     let first = !tidied
@@ -315,10 +339,11 @@ public final class League {
 
 #if canImport(JavaScriptCore)
 extension League {
-  /// The app's: everything it keeps is in `folder`.
-  public convenience init(in folder: URL, report: @escaping @Sendable (ScriptError) -> Void = { _ in }) {
+  /// The app's: everything it keeps is in `home`.
+  public convenience init(in home: Home, report: @escaping @Sendable (ScriptError) -> Void = { _ in }) {
+    let folder = home.folder
     let client = Client(folder: folder.appending(path: "http"))
-    let host = EngineHost(files: FileStore.areas(in: folder.appending(path: "engine")), fetch: client.fetch, report: report)
+    let host = EngineHost(kept: home.kept, files: FileStore.areas(in: folder.appending(path: "engine")), fetch: client.fetch, report: report)
     self.init(engine: JSEngine(host), saved: SavedSlices(folder.appending(path: "slices")), get: { try await client.get($0) }, tidy: { await client.tidy() })
   }
 }

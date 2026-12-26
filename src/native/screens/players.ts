@@ -1,8 +1,9 @@
 // Players and search, a player's tray, and what Settings shows.
 
 import { POS_FILTERS, type OwnFilter, type PosFilter } from '@/engine/availability'
-import { findItems, findPlayers, finderPool, norm, SECTION_WORDS, SETTINGS_WORDS, TAB_WORDS, tabsOf, type Findable } from '@/engine/finder'
+import { findItems, findPlayers, finderPool, norm, pageItems, playoffItem, teamItems, type Findable, type PageItem } from '@/engine/finder'
 import { memo } from '@/engine/leagueRead'
+import { myPlayoffs } from '@/engine/playoffMode'
 import { playerCall, playerWeeks } from '@/engine/sheets'
 import { playerIds, startableAt, valueToYou } from '@/engine/playerList'
 import { boxParts } from '@/engine/weekNow'
@@ -71,30 +72,29 @@ export const players = (s: Session, a: PlayersArg): PlayersSlice => {
 
 // ---------- Search ----------
 
-/** The web's pages the app has too, in the order they are listed. */
-const PAGES = [['slate', 'Gameday'], ['trades', 'Trades'], ['me', 'My team'], ['waivers', 'Waivers'], ['teams', 'Teams'], ['playoffs', 'Playoffs'], ['players', 'Players'], ['startsit', 'Start or sit'], ['gm', 'Assistant GM']] as const
-const SETTINGS = Object.keys(SETTINGS_WORDS) as (keyof typeof SETTINGS_WORDS)[]
-type Item = Findable & ({ page: string; section: string } | { team: number })
+/** The web's pages the app has nothing for: how the model works (task 7.4) and the assistant (8.1) are to come, and the phone sets its own looks and takes feedback through TestFlight. */
+const NOT_HERE = ['monke', 'model', 'gm', 'settings/appearance', 'settings/feedback']
+type Item = Findable & (Pick<PageItem, 'page' | 'name' | 'section'> | { team: number })
 
+/** What the web's command palette finds, by the same words and in the same order. */
 export const search = (s: Session, a: { query: string }): SearchSlice => {
-  const q = norm(a.query)
+  const q = norm(a.query.trim())
   const { data, analysis } = s
   if (!q) return { query: a.query, players: [], teams: [], pages: [] }
   const pool = once(s, 'pool', () => finderPool(data.players, analysis))
+  const bracketSet = playoffsOf(s).set
+  const game = bracketSet ? myPlayoffs(data, s.me) : null
   const items: Item[] = [
-    ...PAGES.flatMap(([key, label]): Item[] => [
-      { group: 'Go to', label, page: key, section: label, keywords: SECTION_WORDS[key], weight: 2 },
-      ...tabsOf(key, playoffsOf(s).set).map(([sub, name]): Item => ({ group: 'Go to', label: name, page: `${key}/${sub}`, section: label, keywords: `${label} ${TAB_WORDS[`${key}/${sub}`] ?? ''}`, weight: 1 })),
-    ]),
-    ...SETTINGS.map((key): Item => ({ group: 'Go to', label: key[0].toUpperCase() + key.slice(1), page: `settings/${key}`, section: 'Settings', keywords: `settings ${SETTINGS_WORDS[key]}` })),
-    ...analysis.teams.map((t): Item => ({ group: 'Teams', label: t.name, team: t.rosterId, keywords: t.owner, weight: t.rosterId === s.me ? 1 : 0 })),
+    ...pageItems(bracketSet).filter((x) => !NOT_HERE.includes(x.page) && !NOT_HERE.includes(x.page.split('/')[0])),
+    ...(game?.opponent != null ? [{ ...playoffItem(analysis.teamById[game.opponent]?.name), page: `matchup/${s.me}/${game.opponent}`, name: 'Your matchup', section: 'Playoffs' }] : []),
+    ...teamItems(analysis),
   ]
   const hits = findItems(q, items, [])
   return {
     query: a.query,
     players: findPlayers(q, pool).map(({ p }) => ({ player: playerRef(s, p.id), standing: standingOf(s, p.id), value: signed(analysis.market[p.id]) })),
     teams: hits.flatMap((x) => ('team' in x ? [{ team: teamRef(s, x.team), record: analysis.seasonById[x.team] ? recordText(analysis.seasonById[x.team]) : '' }] : [])),
-    pages: hits.flatMap((x) => ('page' in x ? [{ page: x.page, label: x.label, section: x.section }] : [])),
+    pages: hits.flatMap((x) => ('page' in x ? [{ page: x.page, label: x.name, section: x.section }] : [])),
   }
 }
 
@@ -195,7 +195,7 @@ export const settings = (s: Session): SettingsSlice => {
     season: data.league.season,
     team: maybeTeam(s, s.me),
     leagues: same.map((l) => ({ id: l.league_id, name: l.name, season: l.season, current: l.league_id === data.league.league_id })),
-    seasons: [...new Set(same.map((l) => l.season))].sort().reverse(),
+    seasons: [0, 1, 2].map((ago) => String(Number(data.state.league_season ?? data.state.season) - ago)),
     horizon: data.horizonMode,
     horizons: HORIZONS,
     playoffWeight: data.playoffWeight,

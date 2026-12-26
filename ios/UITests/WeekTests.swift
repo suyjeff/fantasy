@@ -206,23 +206,6 @@ final class WeekTests: XCTestCase {
         XCTAssertTrue(mine.label.contains(his.yours.proj.text.string), "It came back as \(mine.label)")
     }
 
-    /// Audits a tray pulled all the way up. Part way up the system draws it a little smaller than it is, which reads as clipped
-    /// text, over a page that is dimmed and out of reach, which reads as text nobody can get to.
-    @MainActor
-    private func auditTray(_ app: XCUIApplication, _ route: String, _ name: String) throws {
-        let title = app.staticTexts["shows \(route)"]
-        // Whether text grows is the gallery's to audit: that one is slow.
-        var types = XCUIAccessibilityAuditType.all.subtracting(.dynamicType)
-        let top = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.05))
-        if title.frame.minY > 200 {
-            title.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 0.1, thenDragTo: top)
-            Thread.sleep(forTimeInterval: 1)
-        }
-        // One as tall as what it holds doesn't go up.
-        if title.frame.minY > 200 { types.subtract([.textClipped, .elementDetection]) } else { keep(app.screenshot(), as: "\(name)-full") }
-        try auditScreen(app, types, name)
-    }
-
     // ---------- The largest type, and what goes wrong ----------
 
     @MainActor func testLargest() throws {
@@ -249,25 +232,6 @@ final class WeekTests: XCTestCase {
             XCTAssertTrue(shown.waitForExistence(timeout: 60), "\(state) doesn't say \(words)")
             keep(app.screenshot(), as: "week-\(state)")
         }
-        let app = XCUIApplication()
-        app.launchArguments = ["-username", "", "-leagueId", "", "-appearance", "light"]
-        app.launch()
-        XCTAssertTrue(app.textFields["Sleeper username"].waitForExistence(timeout: 20), "It doesn't ask for a league")
-        keep(app.screenshot(), as: "choose-league")
-    }
-
-    // ---------- Opening ----------
-
-    /// Opens a test league and waits until it is as the fixtures have it: read, built, played out and read again.
-    @MainActor
-    private func open(_ league: String, _ arguments: String...) throws -> XCUIApplication {
-        let app = XCUIApplication()
-        app.launchArguments = ["-fixture", league] + (arguments.contains("-appearance") ? [] : ["-appearance", "light"]) + arguments
-        app.launch()
-        let ready = NSPredicate(format: "label BEGINSWITH 'Updated' OR label BEGINSWITH 'Scores'")
-        let line = app.staticTexts.matching(identifier: "freshness").matching(ready).firstMatch
-        XCTAssertTrue(line.waitForExistence(timeout: 90), "\(league) didn't open")
-        return app
     }
 }
 

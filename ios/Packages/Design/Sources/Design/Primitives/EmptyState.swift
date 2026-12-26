@@ -3,18 +3,18 @@ import SwiftUI
 /// Nothing to show yet: the system's own view over the dot grid.
 public struct EmptyState: View {
   private let title: String
-  private let symbol: String
+  private let icon: Icon
   private let detail: String?
 
-  public init(_ title: String, symbol: String, detail: String? = nil) {
+  public init(_ title: String, icon: Icon, detail: String? = nil) {
     self.title = title
-    self.symbol = symbol
+    self.icon = icon
     self.detail = detail
   }
 
   public var body: some View {
     ContentUnavailableView {
-      Label { Text(title).textRole(.trayTitle) } icon: { Image(systemName: symbol) }
+      Label { Text(title).textRole(.trayTitle) } icon: { IconImage(icon, size: 48) }
     } description: {
       if let detail { Text(detail).textRole(.rowDetail).foregroundStyle(Color.ink(.detail)) }
     }

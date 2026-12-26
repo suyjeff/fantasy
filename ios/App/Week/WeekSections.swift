@@ -60,22 +60,46 @@ struct WeekSectionView: View {
     }
 }
 
-/// The week's Power Rank, locked until it drops. Opening it waits for the reveal (task 6.3).
+/// The week's Power Rank, locked until it drops, and then the way into its reveal.
 private struct RevealPanel: View {
     let reveal: WeekWords.Reveal
+    @Environment(AppModel.self) private var app
+    @Environment(\.revealSpace) private var space
 
     var body: some View {
         Panel {
-            HStack(spacing: 12) {
-                Image(systemName: reveal.locked ? "lock" : "lock.open").textRole(.rowName).foregroundStyle(Color.ink(.detail)).frame(minWidth: 28)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(reveal.title).textRole(.sectionHeader)
-                    Text(reveal.detail).detailed()
+            if let week = reveal.week {
+                Button {
+                    app.reveal = RevealShown(week: week, seen: reveal.detail == "Seen")
+                } label: {
+                    HStack {
+                        line(.unlock)
+                        Spacer(minLength: 8)
+                        IconImage(.forward, size: 18)
+                    }
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
                 }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Spoken.sentence([reveal.title, reveal.detail]))
+                .accessibilityIdentifier("reveal \(week)")
+                .revealSource(in: space)
+            } else {
+                line(.lock)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(Spoken.sentence([reveal.title, "Locked", reveal.detail.replacingOccurrences(of: " · ", with: ", ")]))
+                    .accessibilityAddTraits(.isStaticText)
             }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(Spoken.sentence([reveal.title, reveal.locked ? "Locked" : nil, reveal.detail.replacingOccurrences(of: " · ", with: ", ")]))
-            .accessibilityAddTraits(.isStaticText)
+        }
+    }
+
+    private func line(_ icon: Icon) -> some View {
+        HStack(spacing: 12) {
+            IconImage(icon, size: 22).foregroundStyle(Color.ink(.detail)).frame(minWidth: 28)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(reveal.title).textRole(.sectionHeader)
+                Text(reveal.detail).detailed()
+            }
         }
     }
 }

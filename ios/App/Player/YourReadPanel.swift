@@ -27,12 +27,13 @@ struct YourReadPanel: View {
 
     var body: some View {
         Panel("Your Read") {
-            Beside(alignment: .top, spacing: 24) {
-                if let model = PlayerWords.model(slice) { Figure("Model, week \(yours.week)", model, size: .large).accessibilityIdentifier("model") }
-                if let mine = PlayerWords.yours(slice) { Figure("Yours", mine, detail: label, size: .large, tone: .accent).accessibilityIdentifier("yours") }
+            Beside(alignment: .top, spacing: 8) {
+                if let model = PlayerWords.model(slice) { Figure("Model, week \(yours.week)", model, size: .large).tiled().accessibilityIdentifier("model") }
+                if let mine = PlayerWords.yours(slice) { Figure("Yours", mine, detail: label, size: .large, tone: .accent).tiled().accessibilityIdentifier("yours") }
                 // On his bye there is no figure to move.
-                else if !isNone { Figure("Yours", label, size: .large, tone: .accent) }
+                else if !isNone { Figure("Yours", label, size: .large, tone: .accent).tiled() }
             }
+            .fixedSize(horizontal: false, vertical: true)
             // The slider's own end labels are drawn and never read out.
             HStack(spacing: 10) {
                 Text(ends.first).detailed().accessibilityLabel("From \(Spoken.figure(ends.first))")

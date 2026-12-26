@@ -3,13 +3,13 @@ import Testing
 @testable import Screens
 
 @Suite struct Routes {
-  static let all: [Route] = [.tab(.league), .player("4034"), .player("KC"), .team("4"), .matchup("4", "8"), .game("13:KC@LAR")]
+  static let all: [Route] = [.tab(.league), .player("4034"), .player("KC"), .team("4"), .matchup("4", "8"), .game("13:KC@LAR"), .settings, .part(.waivers), .startSit(["1", "KC"]), .startSit(["1", "2", "3", "4"]), .waiver("4034"), .trade("12|2449,7553>6770"), .bracket, .paths("4")]
 
   @Test("A route comes back from its path and from JSON", arguments: all) func round(_ route: Route) throws {
     #expect(Route(path: route.path) == route)
     #expect(try JSONDecoder().decode(Route.self, from: JSONEncoder().encode(route)) == route)
   }
-  @Test("What isn't a place opens nothing", arguments: ["", "player", "player/", "player/1/2", "matchup/4", "nowhere", "/week"])
+  @Test("What isn't a place opens nothing", arguments: ["", "player", "player/", "player/1/2", "matchup/4", "nowhere", "/week", "settings/data", "startsit", "startsit/1", "startsit/1/2/3/4/5", "waiver", "trade/12", "trade/12|>6770", "trade/12|1>"])
   func bad(_ path: String) { #expect(Route(path: path) == nil) }
 
   @Test("What is on screen is the last tray opened, then the one before, then the tab") func trail() {
@@ -29,6 +29,18 @@ import Testing
     trail.open(.game("1:A@B"))
     trail.open(.tab(.team))
     #expect(trail.shown == .tab(.team))
+    #expect(trail.trays.isEmpty)
+  }
+  @Test("A tab stays on the page it was left on") func parts() {
+    var trail = Trail()
+    #expect(trail.part(of: .team) == .lineup)
+    #expect(trail.part(of: .week) == nil)
+    trail.open(.part(.waivers))
+    #expect(trail.shown == .tab(.team))
+    trail.open(.waiver("1"))
+    trail.open(.tab(.week))
+    trail.open(.tab(.team))
+    #expect(trail.part(of: .team) == .waivers)
     #expect(trail.trays.isEmpty)
   }
   @Test("A look is as tall as it needs, until that is most of the screen") func height() {

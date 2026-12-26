@@ -127,9 +127,13 @@ public struct WhatIfGame: Codable, Equatable, Sendable {
   public var a: TeamRef
   public var b: TeamRef
   public var pA: Figure
+  public var pB: Figure
   @Nullable public var pick: TeamID?
   public var mine: Bool
   @Nullable public var swing: Figure?
+  /// Your odds if each side wins.
+  @Nullable public var ifA: Figure?
+  @Nullable public var ifB: Figure?
 }
 
 public struct WhatIfSlice: Codable, Equatable, Sendable {

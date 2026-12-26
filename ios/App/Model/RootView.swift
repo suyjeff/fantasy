@@ -1,3 +1,4 @@
+import Design
 import LeagueModel
 import Screens
 import Slices
@@ -13,7 +14,7 @@ struct RootView: View {
             if let league = app.league {
                 Tabs(app: app, league: league)
             } else {
-                ChooseLeague()
+                Onboarding()
             }
         }
         .environment(app)
@@ -26,41 +27,49 @@ struct RootView: View {
 private struct Tabs: View {
     @Bindable var app: AppModel
     let league: League
+    @Namespace private var space
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private var live: MatchupRow? { league.week.flatMap { WeekWords.live($0.slice) } }
 
     var body: some View {
         TabView(selection: $app.tab) {
-            Tab("Week", systemImage: "football", value: TabName.week) { WeekScreen(league: league) }
-            Tab("Team", systemImage: "person.3", value: TabName.team) { NothingYet(.team) }
-            Tab("Trades", systemImage: "arrow.left.arrow.right", value: TabName.trades) { NothingYet(.trades) }
-            Tab("League", systemImage: "trophy", value: TabName.league) { NothingYet(.league) }
-            Tab(value: TabName.search, role: .search) { NothingYet(.search) }
+            Tab(value: TabName.week) { WeekScreen(league: league) } label: { icon(.week, .week) }
+            Tab(value: TabName.team) { TeamScreen(league: league) } label: { icon(.team, .team) }
+            Tab(value: TabName.trades) { TradesScreen(league: league) } label: { icon(.trades, .trades) }
+            Tab(value: TabName.league) { LeagueScreen(league: league) } label: { icon(.league, .league) }
+            Tab(value: TabName.search, role: .search) { SearchScreen(league: league) } label: { icon(.search, .search) }
         }
         .tabBarMinimizeBehavior(.onScrollDown)
-        .tabViewBottomAccessory(isEnabled: live != nil) {
-            if let live { LiveAccessory(row: live) }
+        // Your score while games are on, and otherwise the trade you left half built.
+        .tabViewBottomAccessory(isEnabled: live != nil || app.deal != nil) {
+            if let live { LiveAccessory(row: live) } else if let deal = app.deal { DraftAccessory(deal: deal, league: league).matchedTransitionSource(id: BuilderSource.id, in: space) }
         }
-        .sheet(isPresented: $app.hasTray) {
+        .sheet(isPresented: $app.hasTray, onDismiss: { app.trayLeft() }) {
             if reduceMotion {
                 Tray(app: app, league: league).navigationTransition(.crossFade)
             } else {
                 Tray(app: app, league: league)
             }
         }
-    }
-}
-
-private struct NothingYet: View {
-    let tab: TabName
-
-    init(_ tab: TabName) { self.tab = tab }
-
-    var body: some View {
-        NavigationStack {
-            ContentUnavailableView("Nothing here yet", systemImage: "square.dashed")
-                .navigationTitle(tab.title)
-                .toolbar { LeagueMenu() }
+        .environment(\.revealSpace, space)
+        .fullScreenCover(isPresented: $app.isBuilding) {
+            if reduceMotion {
+                Builder(app: app, league: league).navigationTransition(.crossFade)
+            } else {
+                Builder(app: app, league: league).navigationTransition(.zoom(sourceID: BuilderSource.id, in: space))
+            }
         }
+        .fullScreenCover(item: $app.reveal) { shown in
+            if reduceMotion {
+                RevealScreen(shown: shown, league: league).navigationTransition(.crossFade)
+            } else {
+                RevealScreen(shown: shown, league: league).navigationTransition(.zoom(sourceID: RevealSource.id, in: space))
+            }
+        }
+    }
+
+    /// No words under it: the filled one is where you are, and VoiceOver says its name.
+    private func icon(_ tab: TabName, _ icon: Icon) -> some View {
+        Image(icon, filled: app.tab == tab, said: tab.title).accessibilityLabel(tab.title)
     }
 }

@@ -10,6 +10,7 @@ import { gamesNow, inSeason, pollFrom, takeReplies, type LiveReplies } from '@/e
 import { POLL_MS, READ_GAP, weekOn } from '@/engine/liveWeek'
 import { revealSeenKey } from '@/engine/recap'
 import { teamDisplayName } from '@/engine/analysis'
+import { espnTeamChoices, findEspnLeague, nflSeasons } from '@/data/espn'
 import { setHost } from '@/data/host'
 import type { LoadOptions } from '@/data/loadLeague'
 import { scoreboardUrl } from '@/data/nfl'
@@ -24,7 +25,7 @@ import { freeAgents, lineup, roster, startSit, streamers, waiver, waivers } from
 import { compare, deal, dealRoster, editDeal, targets, tradeDeal, tradeIdeas } from './screens/trades'
 import { game, matchup, week, widget } from './screens/week'
 import { acceptReader, build, extras, landed, load, pricer, readNews, refresh, save, session, setGrades, setLive, setReads, type Session } from './session'
-import type { DealArg, Grade, GradeWhy, JobKind, LiveArg, LiveFrom, LoadArg, LoadedSlice, PollSlice, RefreshSlice, TradeArg } from './types'
+import type { DealArg, EspnFound, Grade, GradeWhy, JobKind, LiveArg, LiveFrom, LoadArg, LoadedSlice, PollSlice, RefreshSlice, TradeArg } from './types'
 
 // ---------- Screens ----------
 
@@ -107,6 +108,15 @@ const open = async (arg: string, onProgress?: (msg: string) => void) => {
     at,
     saved,
   }
+  return json(out)
+}
+
+/** A public ESPN league by its number, and the teams to pick yours from: this season's, or last season's until it renews. */
+const findEspn = async (id: string) => {
+  const seasons = await nflSeasons()
+  const { league, season, fallback } = await findEspnLeague(id, null, seasons)
+  if (!league.teams.length) throw new Error(`ESPN league ${id} has no teams yet.`)
+  const out: EspnFound = { id: league.id, league: league.name, season, renews: fallback ? seasons.current : null, teams: espnTeamChoices(league).map((t) => ({ ...t, id: String(t.id) })) }
   return json(out)
 }
 
@@ -197,6 +207,7 @@ const engine = {
   setHost,
   setKernel,
   load: open,
+  findEspn,
   build,
   /** Reads what is due again: "none", "figures" (ask your screens again) or "model" (build again). */
   refresh: async () => json((await refresh()) satisfies RefreshSlice),

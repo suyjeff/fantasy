@@ -66,6 +66,20 @@ import Testing
     }
   }
 
+  @Test("The choices of the last league stay while another of the same manager's is read, and go with the manager") func choices() async throws {
+    try await withFolder { folder in
+      let league = League(engine: StandIn(), saved: SavedSlices(folder))
+      league.open(Self.mine)
+      #expect(await soon { league.settings != nil })
+      league.open(Self.other)
+      #expect(league.settings?.seasons == ["2026", "2025", "2024"])
+      league.open(LoadArg(username: "someone else", leagueId: "1"))
+      #expect(league.settings == nil)
+      let found = try await league.findEspn("9")
+      #expect(found.teams.count == 1 && league.stage != .closed)
+    }
+  }
+
   @Test("With no network the last visit's stands, and says why; it tries again by itself") func offline() async throws {
     try await withFolder { folder in
       let (engine, clock) = (StandIn(), HandClock())

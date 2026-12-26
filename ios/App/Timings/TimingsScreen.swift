@@ -42,8 +42,8 @@ struct TimingsScreen: View {
             .navigationTitle("Speed Test")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                if let close { ToolbarItem(placement: .topBarLeading) { Button("Close", systemImage: "xmark", action: close) } }
-                if let file = run.file { ToolbarItem(placement: .topBarTrailing) { ShareLink(item: file) { Label("Share", systemImage: "square.and.arrow.up") } } }
+                if let close { ToolbarItem(placement: .topBarLeading) { Button(action: close) { Label("Close", icon: .close) } } }
+                if let file = run.file { ToolbarItem(placement: .topBarTrailing) { ShareLink(item: file) { Label("Share", icon: .share) } } }
             }
         }
         // A phone that locks stops the clock.
