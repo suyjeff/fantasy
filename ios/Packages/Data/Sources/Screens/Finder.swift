@@ -35,7 +35,9 @@ public struct Finder: Sendable {
     guard let user: User = try await read("user/\(name)") else { throw Problem.nobody(name) }
     guard let state: State = try await read("state/nfl") else { throw Problem.unreachable }
     let season = state.league_season ?? state.season
-    for season in [season, state.previous_season].compactMap({ $0 }) {
+    // In spring Sleeper's leagues are a season ahead of its games, and `previous_season` is the one before those games.
+    var asked: Set<String> = []
+    for season in [season, state.season, state.previous_season].compactMap({ $0 }) where asked.insert(season).inserted {
       if let found: [Found] = try await read("user/\(user.user_id)/leagues/nfl/\(season)"), !found.isEmpty { return found }
     }
     throw Problem.none(season)

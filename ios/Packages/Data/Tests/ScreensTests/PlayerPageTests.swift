@@ -32,6 +32,12 @@ private func player(_ league: String, _ id: String) throws -> PlayerSlice {
     let bye = try player("wk13", "11604")
     #expect(PlayerWords.model(bye) == nil)
     #expect(PlayerWords.readable(bye))
+    #expect(bye.yours?.lasts == .season)
+    #expect(try player("wk13", "9221").yours?.lasts == .week)
+    var set = bye
+    set.yours?.pct = 0.25
+    #expect(PlayerWords.yours(set) == nil)
+    #expect(set.yours?.lasts == .week)
     var nobody = bye
     (nobody.perWeek.n, nobody.perWeek.text) = (nil, "–")
     #expect(!PlayerWords.readable(nobody))

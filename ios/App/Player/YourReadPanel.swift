@@ -21,7 +21,7 @@ struct YourReadPanel: View {
         self.yours = yours
         self.league = league
         _stop = State(initialValue: yours.stop)
-        _scope = State(initialValue: yours.scope)
+        _scope = State(initialValue: yours.lasts)
     }
 
     var body: some View {
@@ -29,6 +29,8 @@ struct YourReadPanel: View {
             Beside(alignment: .top, spacing: 24) {
                 if let model = PlayerWords.model(slice) { Figure("Model, week \(yours.week)", model, size: .large).accessibilityIdentifier("model") }
                 if let mine = PlayerWords.yours(slice) { Figure("Yours", mine, detail: label, size: .large, tone: .accent).accessibilityIdentifier("yours") }
+                // On his bye there is no figure to move.
+                else if !isNone { Figure("Yours", label, size: .large, tone: .accent) }
             }
             Slider(value: picked, in: 0...Double(max(1, yours.stops.count - 1)), step: 1) {
                 Text("Your read")
@@ -51,6 +53,8 @@ struct YourReadPanel: View {
         }
         .sensoryFeedback(.tick, trigger: stop)
         .onChange(of: yours) { if saving == 0 { settle() } }
+        // Here and not where it failed: that knows only the slice from when it began.
+        .onChange(of: saving) { if saving == 0, trouble != nil { settle() } }
     }
 
     private var label: String { yours.stops.indices.contains(stop) ? yours.stops[stop].label : "" }
@@ -81,8 +85,7 @@ struct YourReadPanel: View {
         Task {
             do { try await league.setRead(read) } catch { trouble = "Your read wasn't saved." }
             saving -= 1
-            if saving == 0, trouble != nil { settle() }
         }
     }
-    private func settle() { (stop, scope) = (yours.stop, yours.scope) }
+    private func settle() { (stop, scope) = (yours.stop, yours.lasts) }
 }

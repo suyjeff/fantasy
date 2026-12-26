@@ -34,14 +34,16 @@ public enum PlayerWords {
     guard let yours = slice.yours, yours.week == slice.week, !slice.proj.ours.isNone else { return nil }
     return slice.proj.ours.text
   }
-  /// Yours beside it: nil with no read.
+  /// Yours beside it: nil with no read, or no points that week for it to move.
   public static func yours(_ slice: PlayerSlice) -> String? {
-    guard let yours = slice.yours, yours.pct != 0 else { return nil }
+    guard let yours = slice.yours, yours.pct != 0, (yours.proj.n ?? 0) > 0 else { return nil }
     return yours.proj.text
   }
 }
 
 extension PlayerSlice.YourRead {
+  /// How long a new one lasts until you say: the week, or the season for a player with no points this week to move.
+  public var lasts: ReadScope { pct == 0 && (proj.n ?? 0) <= 0 ? .season : scope }
   /// Which of the stops it stands at: the nearest, for one set where the stops were others.
   public var stop: Int { stops.indices.min { abs(stops[$0].pct - pct) < abs(stops[$1].pct - pct) } ?? 0 }
 }

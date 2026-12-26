@@ -517,9 +517,11 @@ export const loadLeagueData = async (
     const season = opts.season ?? currentSeason
     onProgress(`Loading ${season} leagues`)
     leagues = await getUserLeagues(me.user_id, season, scope)
-    if ((!leagues || leagues.length === 0) && !opts.season && state.previous_season) {
-      leagues = await getUserLeagues(me.user_id, state.previous_season, scope)
-      if (leagues?.length) warnings.push(`No ${season} leagues yet; showing ${state.previous_season}.`)
+    // In spring Sleeper's leagues are a season ahead of its games, and `previous_season` is the one before those games.
+    for (const last of opts.season ? [] : [state.season, state.previous_season]) {
+      if (leagues?.length || !last || last === season) continue
+      leagues = await getUserLeagues(me.user_id, last, scope)
+      if (leagues?.length) warnings.push(`No ${season} leagues yet; showing ${last}.`)
     }
     if (!leagues?.length) throw new Error(`No NFL leagues found for ${me.display_name ?? opts.username} in ${season}`)
 

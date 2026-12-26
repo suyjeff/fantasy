@@ -15,8 +15,9 @@ const renewed = [league('201', d.league.season, '101'), league('202', d.league.s
 describe('a saved league that has renewed', () => {
   let mod: typeof import('../loadLeague')
   let now: SleeperLeague[]
+  let state: object
   const answer = (url: string): unknown => {
-    if (url === '/state/nfl') return { ...d.state, league_season: d.league.season, previous_season: last }
+    if (url === '/state/nfl') return { ...d.state, ...state }
     if (url === '/players/nfl') return players
     const [, kind, id, what, , season] = url.split('/')
     if (kind === 'user') return what === 'leagues' ? (season === last ? old : now) : d.me
@@ -33,6 +34,7 @@ describe('a saved league that has renewed', () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date('2026-11-24T15:00:00Z'))
     now = renewed
+    state = { league_season: d.league.season, previous_season: last }
     vi.stubGlobal('fetch', async (u: string) => {
       const body = answer(u.replace('https://api.sleeper.app', '').replace('/v1', ''))
       return { ok: body !== undefined, status: body === undefined ? 500 : 200, statusText: '', text: async () => JSON.stringify(body), json: async () => body }
@@ -52,6 +54,12 @@ describe('a saved league that has renewed', () => {
   it('opens the league itself when it is in the list, renewal or not', async () => {
     now = [league('203', d.league.season, '202'), ...renewed]
     expect(await load('202')).toBe('202')
+  })
+
+  it('opens the season just played while nothing has renewed', async () => {
+    now = []
+    state = { season: last, league_season: d.league.season, previous_season: String(Number(last) - 1) }
+    expect(await load(null)).toBe('101')
   })
 
   it('opens the first league for an id it does not know, or none', async () => {
