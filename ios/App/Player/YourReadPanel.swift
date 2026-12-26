@@ -32,16 +32,15 @@ struct YourReadPanel: View {
                 // On his bye there is no figure to move.
                 else if !isNone { Figure("Yours", label, size: .large, tone: .accent) }
             }
-            Slider(value: picked, in: 0...Double(max(1, yours.stops.count - 1)), step: 1) {
-                Text("Your read")
-            } minimumValueLabel: {
-                Text(yours.stops.first?.label ?? "").detailed()
-            } maximumValueLabel: {
-                Text(yours.stops.last?.label ?? "").detailed()
+            // The slider's own end labels are drawn and never read out.
+            HStack(spacing: 10) {
+                Text(ends.first).detailed().accessibilityLabel("From \(Spoken.figure(ends.first))")
+                Slider(value: picked, in: 0...Double(max(1, yours.stops.count - 1)), step: 1) { Text("Your read") }
+                    .frame(minHeight: 44)
+                    .accessibilityValue(isNone ? "Same as the model" : Spoken.figure(label))
+                    .accessibilityIdentifier("your-read")
+                Text(ends.last).detailed().accessibilityLabel("To \(Spoken.figure(ends.last))")
             }
-            .frame(minHeight: 44)
-            .accessibilityValue(isNone ? "Same as the model" : Spoken.figure(label))
-            .accessibilityIdentifier("your-read")
             if !isNone {
                 Picker("How long", selection: lasting) {
                     Text("Week \(yours.week) only").tag(ReadScope.week)
@@ -58,6 +57,7 @@ struct YourReadPanel: View {
     }
 
     private var label: String { yours.stops.indices.contains(stop) ? yours.stops[stop].label : "" }
+    private var ends: (first: String, last: String) { (yours.stops.first?.label ?? "", yours.stops.last?.label ?? "") }
     private var isNone: Bool { !yours.stops.indices.contains(stop) || yours.stops[stop].pct == 0 }
 
     // Only a finger saves: `settle` moves the slider too.
