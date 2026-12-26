@@ -4,7 +4,7 @@
 
 ## Seeing the app from a cloud thread
 
-A cloud thread has no Mac, so `.github/workflows/ios.yml` builds and tests on GitHub's, on every push to a pull request that touches `ios/`. Subscribe to the pull request and carry on: it wakes you. Then read what happened:
+A cloud thread has no Mac, so `.github/workflows/ios.yml` builds and tests on GitHub's, on every push to a pull request that touches `ios/` or what goes into the engine's bundle (`src/engine`, `src/data`, `src/yours`, `src/native`). Subscribe to the pull request and carry on: it wakes you. Then read what happened:
 
     git fetch origin ios-results/pr-<N>
     git show FETCH_HEAD:result.txt          # passed or not, and for which commit

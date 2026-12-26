@@ -7,7 +7,8 @@ name: iPhone app
 on:
   pull_request:
     types: [opened, synchronize, reopened, closed]
-    paths: ['ios/**', '.github/workflows/ios.yml']
+    # The app runs the engine, so what goes into its bundle counts as the app's too.
+    paths: ['ios/**', '.github/workflows/ios.yml', 'src/engine/**', 'src/data/**', 'src/yours/**', 'src/native/**']
 
 concurrency:
   group: ios-${{ github.ref }}
