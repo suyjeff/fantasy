@@ -89,7 +89,7 @@ private func week(_ league: String) throws -> WeekSlice {
     #expect(WeekWords.spokenGame(side).isEmpty)
   }
   @Test("The reveal: ready on Tuesday, and counting down once games are on") func reveal() throws {
-    #expect(WeekWords.reveal(try week("wk5").reveal, .reveal) == .init(title: "Week 4 Power Rank", detail: "Ready", locked: false))
+    #expect(WeekWords.reveal(try week("wk5").reveal, .reveal) == .init(title: "Week 4 Power Rank", detail: "Ready", locked: false, week: 4))
     #expect(WeekWords.reveal(try week("live13").reveal, .live) == .init(title: "Week 13 Power Rank", detail: "Tue 6 AM ET · in 1d 14h", locked: true))
     #expect(WeekWords.reveal(try week("preseason").reveal, .offseason) == nil)
   }

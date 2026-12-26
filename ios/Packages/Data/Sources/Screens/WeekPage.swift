@@ -145,10 +145,12 @@ public enum WeekWords {
     public var title: String
     public var detail: String
     public var locked: Bool
+    /// The week to play, once it is out.
+    public var week: Int?
   }
   public static func reveal(_ card: RevealCard, _ phase: WeekPhase) -> Reveal? {
     // Once games are on, what is out is old news and what is coming isn't.
-    if let week = card.week, card.hold == nil || phase == .reveal { return Reveal(title: "Week \(week) Power Rank", detail: card.seen ? "Seen" : "Ready", locked: false) }
+    if let week = card.week, card.hold == nil || phase == .reveal { return Reveal(title: "Week \(week) Power Rank", detail: card.seen ? "Seen" : "Ready", locked: false, week: week) }
     guard let hold = card.hold else { return nil }
     return Reveal(title: "Week \(hold.week) Power Rank", detail: [hold.drops, hold.in].compactMap { $0 }.joined(separator: " · "), locked: true)
   }

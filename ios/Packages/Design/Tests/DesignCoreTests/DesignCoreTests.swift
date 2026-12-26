@@ -123,3 +123,14 @@ import Testing
     }
   }
 }
+
+@Suite struct SketchTests {
+  @Test func readsAPath() {
+    let sketch = Sketch("M5 20V9.5L10 14H12C1 2 3 4 5 6Z")
+    #expect(sketch?.steps == [.move(.init(5, 20)), .line(.init(5, 9.5)), .line(.init(10, 14)), .line(.init(12, 14)), .curve(.init(1, 2), .init(3, 4), to: .init(5, 6)), .close])
+    #expect(Sketch("M5 20a4 3 0 1 0 8 0") == nil && Sketch("M5") == nil && Sketch("M5 x") == nil)
+  }
+  @Test func everyStrokeOfTheArtIsRead() {
+    #expect(MonkeArt.strokes.allSatisfy { Sketch($0.path) != nil } && Sketch(MonkeArt.crown) != nil)
+  }
+}

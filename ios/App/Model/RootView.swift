@@ -1,3 +1,4 @@
+import Design
 import LeagueModel
 import Screens
 import Slices
@@ -26,6 +27,7 @@ struct RootView: View {
 private struct Tabs: View {
     @Bindable var app: AppModel
     let league: League
+    @Namespace private var space
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private var live: MatchupRow? { league.week.flatMap { WeekWords.live($0.slice) } }
 
@@ -46,6 +48,14 @@ private struct Tabs: View {
                 Tray(app: app, league: league).navigationTransition(.crossFade)
             } else {
                 Tray(app: app, league: league)
+            }
+        }
+        .environment(\.revealSpace, space)
+        .fullScreenCover(item: $app.reveal) { shown in
+            if reduceMotion {
+                RevealScreen(shown: shown, league: league).navigationTransition(.crossFade)
+            } else {
+                RevealScreen(shown: shown, league: league).navigationTransition(.zoom(sourceID: RevealSource.id, in: space))
             }
         }
     }

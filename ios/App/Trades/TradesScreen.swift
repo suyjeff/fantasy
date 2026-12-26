@@ -65,7 +65,7 @@ private struct IdeasPart: View {
                 Menus {
                     OptionMenu("Sort", selection: $filter.sort, options: TradeSort.allCases.map { .init($0, TradeWords.sort($0)) })
                     OptionMenu("Shape", selection: $filter.shape, options: shapes(slice))
-                    OptionMenu("With", selection: $filter.partner, options: [.init(nil, "Any team")] + slice.partners.filter { $0.count > 0 || $0.team.id == filter.partner }.map { .init($0.team.id, $0.team.name) })
+                    OptionMenu("With", selection: $filter.partner, options: partners(slice))
                 }
                 if slice.search == .running {
                     HStack(spacing: 8) {
@@ -83,6 +83,11 @@ private struct IdeasPart: View {
         }
     }
 
+    private func partners(_ slice: TradeIdeasSlice) -> [OptionMenu<TeamID?>.Option] {
+        var out = [OptionMenu<TeamID?>.Option(nil, "Any team")]
+        for partner in slice.partners where partner.count > 0 || partner.team.id == filter.partner { out.append(.init(partner.team.id, partner.team.name)) }
+        return out
+    }
     private func shapes(_ slice: TradeIdeasSlice) -> [OptionMenu<TradeShape>.Option] {
         slice.shapes.compactMap { shape in TradeShape(rawValue: shape.key).map { .init($0, $0 == .any ? "Any shape" : shape.label) } }
     }

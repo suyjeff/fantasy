@@ -41,7 +41,7 @@ struct RacePart: View {
         }
         Panel {
             if LeagueWords.plays(slice) {
-                Button("What If…") { app.whatIf = WhatIfArg() }.buttonStyle(.bordered).accessibilityHint("Pick winners and see the odds change")
+                Button("What If…") { app.whatIf = WhatIfArg() }.contentAction().accessibilityHint("Pick winners and see the odds change")
             }
             if open.count > 1 {
                 OptionMenu("Odds", selection: Binding { odds } set: { picked = $0 }, options: open.map { .init($0, $0.title) })

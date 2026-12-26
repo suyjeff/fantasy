@@ -57,6 +57,7 @@ struct TeamLine<Figures: View>: View {
 
 private struct PowerPart: View {
     let league: League
+    @Environment(AppModel.self) private var app
     @State private var ranking = LeagueWords.Ranking.power
 
     var body: some View {
@@ -75,6 +76,7 @@ private struct PowerPart: View {
         Panel {
             OptionMenu("Ranked by", selection: $ranking, options: LeagueWords.rankings(slice).map { .init($0, $0.title, detail: $0.key) })
             Text(ranking.key).detailed()
+            if let week = slice.week { Button("Watch Week \(week)'s Reveal") { app.reveal = RevealShown(week: week, seen: false) }.contentAction() }
             VStack(spacing: 0) {
                 ForEach(LeagueWords.ranked(slice, by: ranking), id: \.line.team.id) { row in
                     VStack(spacing: 0) {

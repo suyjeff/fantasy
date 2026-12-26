@@ -59,7 +59,8 @@ jobs:
         run: |
           set -o pipefail
           xcodebuild build-for-testing -project ios/CeeEmCee.xcodeproj -scheme CeeEmCee -destination "id=$SIMULATOR" \
-            -derivedDataPath build CODE_SIGNING_ALLOWED=NO 2>&1 | tee build.log | tail -20
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO 2>&1 | tee build.log | tail -20 ||
+            { grep -h 'error:' build.log | sort -u; exit 1; }
 
       # Without diagnostics: gathering them can hang for ten minutes.
       - name: Test
