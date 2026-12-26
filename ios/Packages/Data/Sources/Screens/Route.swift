@@ -11,8 +11,14 @@ public enum TabName: String, Codable, Hashable, Sendable, CaseIterable {
 /// One of a tab's pages, which its control switches between.
 public enum TabPart: String, Codable, Hashable, Sendable, CaseIterable {
   case lineup, waivers, roster
+  case power, standings, playoffs
 
-  public var tab: TabName { .team }
+  public var tab: TabName {
+    switch self {
+    case .lineup, .waivers, .roster: .team
+    case .power, .standings, .playoffs: .league
+    }
+  }
   public var title: String { rawValue.prefix(1).uppercased() + rawValue.dropFirst() }
 
   /// A tab's, first to last.

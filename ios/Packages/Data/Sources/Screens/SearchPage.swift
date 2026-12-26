@@ -33,7 +33,8 @@ public enum SearchWords {
     case "waivers": .part(.waivers)
     case "startsit": .part(.lineup)
     case "trades": .tab(.trades)
-    case "teams", "playoffs": .tab(.league)
+    case "teams": .part(page == "teams/standings" ? .standings : .power)
+    case "playoffs": .part(.playoffs)
     case "players": .tab(.search)
     case "matchup": Route(path: page)
     case "settings": .settings

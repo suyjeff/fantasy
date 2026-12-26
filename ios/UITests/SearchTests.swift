@@ -51,7 +51,7 @@ final class SearchTests: XCTestCase {
         keep(app.screenshot(), as: "search-nothing-dark")
 
         type("odds", over: field)
-        let place = app.buttons["open league"].firstMatch
+        let place = app.buttons["open playoffs"].firstMatch
         XCTAssertTrue(place.waitForExistence(timeout: 10), "The playoff odds have no place")
         keep(app.screenshot(), as: "search-screens-dark")
         place.tap()

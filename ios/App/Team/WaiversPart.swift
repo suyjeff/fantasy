@@ -27,18 +27,6 @@ struct WaiversPart: View {
 
 typealias ListingMenu = OptionMenu<WaiversPart.Listing>
 
-/// Menus in a row, or one under another where they don't fit.
-struct Menus<Content: View>: View {
-    @ViewBuilder let content: Content
-
-    var body: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: 20) { content }
-            VStack(alignment: .leading, spacing: 0) { content }
-        }
-    }
-}
-
 // ---------- Moves ----------
 
 private struct MoveList: View {

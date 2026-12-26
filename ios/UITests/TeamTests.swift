@@ -96,31 +96,9 @@ final class TeamTests: XCTestCase {
     private func team(_ league: String, page: String? = nil, _ arguments: String...) throws -> XCUIApplication {
         let app = try open(league, arguments)
         app.tabBars.buttons["Team"].firstMatch.tap()
-        let first = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'open '")).firstMatch
-        XCTAssertTrue(first.waitForExistence(timeout: 20), "Team didn't open")
-        if let page {
-            app.segmentedControls.buttons[page].tap()
-            Thread.sleep(forTimeInterval: 2)
-        }
+        XCTAssertTrue(app.segmentedControls.firstMatch.waitForExistence(timeout: 20), "Team didn't open")
+        if let page { app.segmentedControls.buttons[page].tap() }
+        Thread.sleep(forTimeInterval: 2)
         return app
-    }
-
-    @MainActor
-    private func pick(_ option: String, from menu: String, _ app: XCUIApplication) {
-        app.buttons[menu].firstMatch.tap()
-        app.buttons[option].firstMatch.tap()
-        Thread.sleep(forTimeInterval: 1)
-    }
-
-    /// Whichever rows are on screen say all that the fixture says of them, and the first is.
-    @MainActor
-    private func shows(_ app: XCUIApplication, _ rows: [[String?]], _ what: String) {
-        guard let seen = try? Seen.all(app.snapshot()).filter({ $0.id.hasPrefix("open ") }) else { return XCTFail("\(what): there is no snapshot") }
-        for (index, row) in rows.enumerated() {
-            let words = row.compactMap { $0 }.filter { !$0.isEmpty }.map(said)
-            let named = seen.filter { $0.label.hasPrefix(words[0]) }
-            if named.isEmpty { XCTAssertGreaterThan(index, 0, "\(what): \(words[0]) isn't there") }
-            else { XCTAssertTrue(named.contains { element in words.allSatisfy { element.label.contains($0) } }, "\(what): \(named.map(\.label)) doesn't say \(words)") }
-        }
     }
 }
