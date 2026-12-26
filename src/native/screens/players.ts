@@ -2,6 +2,7 @@
 
 import { POS_FILTERS, type OwnFilter, type PosFilter } from '@/engine/availability'
 import { findItems, findPlayers, finderPool, norm, SECTION_WORDS, SETTINGS_WORDS, TAB_WORDS, tabsOf, type Findable } from '@/engine/finder'
+import { memo } from '@/engine/leagueRead'
 import { playerCall, playerWeeks } from '@/engine/sheets'
 import { playerIds, startableAt, valueToYou } from '@/engine/playerList'
 import { boxParts } from '@/engine/weekNow'
@@ -16,8 +17,8 @@ import type { Figure, PlayerRow, PlayerSlice, PlayersSlice, SearchSlice, Setting
 import { newsLine, posRankOf, reasonsOn } from './team'
 
 const standingOf = (s: Session, id: string) => availabilityText(statusOf(s)(id), (r) => s.analysis.teamById[r]?.name)
-/** What he would add to your lineup a week; worked out for each player asked for, once. */
-const toYouOf = (s: Session) => once(s, 'toYou', () => (s.me == null || !s.data.horizon.length ? () => undefined : valueToYou(s.data, s.analysis)))
+/** What he would add to your lineup a week; worked out for each player asked for, once a build. */
+const toYouOf = (s: Session) => memo(s.lg, 'toYou', () => (s.me == null || !s.data.horizon.length ? () => undefined : valueToYou(s.data, s.analysis)))
 /** Season-to-date figures are this season's only once it has some: before that they are last season's, and are not shown. */
 const played = (s: Session) => !s.data.pointsSource.startsWith('proxy')
 

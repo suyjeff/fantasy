@@ -1,18 +1,14 @@
-// Every screen's answer for a golden league (scripts/golden/leagues.ts), asked as the phone asks: through the bundle's own
-// functions, with the jobs run and a read and a grade given. Trays get a few players, teams and matchups each, chosen from
-// what the screens under them list.
+// Every screen's answer for one open league, asked as the phone asks: through the bundle's own functions, with the jobs run
+// and a read and a grade given. Trays get a few players, teams and matchups each, chosen from what the screens under them
+// list. It takes whichever engine it is given: src/native here (openLeague.ts), or the built engine.js on its own (bare.ts).
 
-import { vi } from 'vitest'
-import { LEAGUES } from '../../../scripts/golden/leagues'
 import type { Host, KeyStore } from '@/data/host'
-import engine, { type ScreenName } from '..'
-import { adopt, session } from '../session'
-import type { DealArg, JobKind, JobSlice, LineupSlice, MatchupRow, MoveLine, PathsSlice, PlayersSlice, RosterSlice, StandingsSlice, TradeCard, TradeIdeasSlice, WaiversSlice, WeekSlice, WhatIfSlice } from '../types'
-import { liveReplies } from './live13'
+import type { Engine, ScreenName } from '..'
+import type { DealArg, JobKind, JobSlice, LineupSlice, LoadedSlice, MatchupRow, MoveLine, PathsSlice, PlayersSlice, RosterSlice, StandingsSlice, TradeCard, TradeIdeasSlice, WaiversSlice, WeekSlice, WhatIfSlice } from '../types'
 
 export type Case = { arg: object; out: unknown }
-/** The golden leagues, and the audit league's week with its games on. */
-export const FIXTURES = [...Object.keys(LEAGUES), 'live13']
+/** What the walk needs to know of the league that no screen says. */
+export type League = Pick<LoadedSlice, 'week'> & { me: string; teams: string[] }
 
 const keyStore = (): KeyStore => {
   const m = new Map<string, string>()
@@ -21,31 +17,16 @@ const keyStore = (): KeyStore => {
 /** The iPhone's part, as far as a loaded league needs one. */
 export const memoryHost = (): Host => ({ site: null, digest: async () => '', kept: keyStore(), session: keyStore() })
 
-export const ask = <T>(name: ScreenName, arg: object = {}) => JSON.parse(engine.ask(name, JSON.stringify(arg))) as T
-/** Runs a job to its end. */
-export const run = (kind: JobKind, arg: object = {}): JobSlice => {
-  let j = JSON.parse(engine.start(kind, JSON.stringify(arg))) as JobSlice
-  while (j.state === 'running') j = JSON.parse(engine.step(j.id, 1000)) as JobSlice
-  if (j.state !== 'done') throw new Error(`${kind}: ${j.state} ${j.error ?? ''}`)
-  return j
-}
-
-/** Opens a league and builds it; the clock is the league's own (fake timers must be on). */
-export const openLeague = async (name: string) => {
-  engine.setHost(memoryHost())
-  const live = name === 'live13'
-  const data = await LEAGUES[live ? 'wk13' : name].load()
-  if (name === 'asgm11') vi.stubGlobal('fetch', async () => ({ ok: false, status: 404, statusText: '', text: async () => '', json: async () => null }))
-  adopt({ username: data.me.username ?? '', leagueId: data.league.league_id }, data)
-  engine.build()
-  if (live) {
-    const replies = await liveReplies(data)
-    vi.setSystemTime(replies.at)
-    engine.live(JSON.stringify(replies))
-  }
-  await engine.extras()
-  return data
-}
+export const asker = (engine: Engine) => ({
+  ask: <T>(name: ScreenName, arg: object = {}) => JSON.parse(engine.ask(name, JSON.stringify(arg))) as T,
+  /** Runs a job to its end. */
+  run: (kind: JobKind, arg: object = {}): JobSlice => {
+    let j = JSON.parse(engine.start(kind, JSON.stringify(arg))) as JobSlice
+    while (j.state === 'running') j = JSON.parse(engine.step(j.id, 1000)) as JobSlice
+    if (j.state !== 'done') throw new Error(`${kind}: ${j.state} ${j.error ?? ''}`)
+    return j
+  },
+})
 
 export const dealOf = (me: string, t: TradeCard): DealArg => ({
   teams: [me, t.partner.id],
@@ -55,9 +36,8 @@ export const dealOf = (me: string, t: TradeCard): DealArg => ({
 const firsts = <T>(...xs: (T | null | undefined)[]) => [...new Set(xs.filter((x): x is T => x != null))]
 
 /** Every screen of the league on show, each with what it was asked. */
-export const everyScreen = (): Record<ScreenName, Case[]> => {
-  const s = session()
-  const me = s.me == null ? '' : String(s.me)
+export const everyScreen = (engine: Engine, { me, teams, week: now }: League): Record<ScreenName, Case[]> => {
+  const { ask, run } = asker(engine)
   const out = {} as Record<ScreenName, Case[]>
   const get = <T>(name: ScreenName, args: object[] = [{}]) => {
     out[name] = args.map((arg) => ({ arg, out: ask<unknown>(name, arg) }))
@@ -99,7 +79,7 @@ export const everyScreen = (): Record<ScreenName, Case[]> => {
   const deals = firsts(best, second).map((t) => dealOf(me, t))
   run('leverage', { deals })
   get('deal', [...deals.map((d) => ({ deal: d })), { deal: { teams: me ? [me] : [], moves: [], faab: [] } }])
-  const third = s.analysis.teams.map((t) => String(t.rosterId)).find((id) => id !== me && id !== best?.partner.id)
+  const third = teams.find((id) => id !== me && id !== best?.partner.id)
   const change = deals[0] && best && [
     { deal: deals[0], kind: 'addTeam', team: third },
     { deal: deals[0], kind: 'toggle', player: best.give[0].player.id },
@@ -126,7 +106,7 @@ export const everyScreen = (): Record<ScreenName, Case[]> => {
   get('bracket')
   get('roundRecap')
   run('revealOdds')
-  get('reveal', [{}, { week: s.data.state.week }])
+  get('reveal', [{}, { week: now }])
   get('team', firsts(me || undefined, table.rows.find((r) => r.team.id !== me)?.team.id).map((id) => ({ id })))
   get('search', [{ query: top.rows[0]?.player.short.slice(0, 3) ?? 'a' }, { query: 'odds' }, { query: '' }])
   const unit = top.rows.find((r) => r.player.unit) ?? ask<PlayersSlice>('players', { pos: 'DEF', limit: 1 }).rows[0]

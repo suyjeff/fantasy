@@ -5,6 +5,7 @@ import { compareBase, compareCol, compareFlags, compareMarks, consensusOf, lineu
 import { addDealTeam, dealActive, dealFromIdea, dealKey, dealSummary, redirectPlayer, removeDealTeam, rostersOf, setDealFaab, tidyDeal, togglePlayer, type Deal } from '@/engine/deal'
 import { acceptOf, headline, leverageKey, tradeSides } from '@/engine/dealRead'
 import type { Leverage } from '@/engine/forecast'
+import { memo } from '@/engine/leagueRead'
 import { slotName } from '@/engine/lineup'
 import { formText } from '@/engine/momentum'
 import { tradeWindow } from '@/engine/playoffMode'
@@ -93,6 +94,9 @@ export const tradeIdeas = (s: Session, a: TradeIdeasArg): TradeIdeasSlice => {
 
 // ---------- Targets and needs ----------
 
+/** Players elsewhere who would add the most to your lineup, worked out once a build. */
+export const targetsOf = (s: Session) => memo(s.lg, 'targets', () => tradeTargets(s.data, s.analysis))
+
 export const targets = (s: Session, a: { limit: number }): TargetsSlice => {
   const { data, analysis } = s
   const open = s.me != null && data.horizon.length > 0
@@ -100,7 +104,7 @@ export const targets = (s: Session, a: { limit: number }): TargetsSlice => {
   return {
     positions: needPositions(analysis),
     topNeed: topNeed(analysis.needs),
-    rows: (open ? once(s, 'targets', () => tradeTargets(data, analysis)) : []).slice(0, a.limit).map((t) => ({
+    rows: (open ? targetsOf(s) : []).slice(0, a.limit).map((t) => ({
       player: playerRef(s, t.id),
       team: maybeTeam(s, t.ownerId),
       add: signed(t.add, 2),
@@ -250,7 +254,7 @@ export const dealRoster = (s: Session, a: { deal: DealArg; team: string }): Deal
   const id = rosterId(s, a.team)
   const inDeal = new Set(a.deal.moves.map((m) => m.player))
   const perWeek = analysis.horizon.perWeek
-  const adds = new Map(s.me == null || !data.horizon.length ? [] : once(s, 'targets', () => tradeTargets(data, analysis)).map((t) => [t.id, t.add]))
+  const adds = new Map(s.me == null || !data.horizon.length ? [] : targetsOf(s).map((t) => [t.id, t.add]))
   const week = data.projections ?? {}
   const t = analysis.teamById[id]
   return {

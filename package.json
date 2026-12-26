@@ -8,6 +8,8 @@
     "test": "vitest run --passWithNoTests",
     "test:changed": "vitest run --passWithNoTests --changed origin/main",
     "check": "node scripts/check.mjs",
+    "native:build": "vite build -c vite.native.config.mts",
+    "native:times": "BUN_JSC_useJIT=0 bun scripts/native/times.ts",
     "native:fixtures": "NATIVE_FIXTURES=1 vitest run src/native/__tests__/screens.test.ts",
     "test:accuracy": "vitest run --config vitest.accuracy.config.ts",
     "lint": "oxlint -c oxlint.config.mts"

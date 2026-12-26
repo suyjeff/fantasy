@@ -13,7 +13,8 @@ import { gunzipSync } from 'node:zlib'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { host, setHost } from '@/data/host'
 import engine from '..'
-import { everyScreen, FIXTURES, openLeague, type Case } from './everyScreen'
+import type { Case } from './everyScreen'
+import { everyScreenNow, FIXTURES, openLeague } from './openLeague'
 
 const ROOT = resolve(__dirname, '../../..')
 const OUT = join(ROOT, 'ios/Fixtures')
@@ -74,7 +75,7 @@ describe('every screen', () => {
   const names = allowed()
   it.each(FIXTURES)('%s says what ios/Fixtures has', async (name) => {
     await openLeague(name)
-    const got = everyScreen()
+    const got = everyScreenNow()
     expect(Object.keys(got).sort()).toEqual([...engine.screens].sort())
     for (const [screen, cases] of Object.entries(got)) for (const c of cases) shape(screen, c.out)
 

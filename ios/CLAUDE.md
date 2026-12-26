@@ -21,6 +21,19 @@ A run takes about ten minutes, sometimes with a wait for a machine first, and a 
 - The workflow names its Xcode version, because the runner's default was unreliable in the simulator. If runs start hanging after GitHub updates its machines, try the other versions side by side before touching the tests.
 - The simulator's speed says nothing about a phone's. Timings, hitches and haptics wait for Jeff's iPhone.
 
+## The engine's bundle
+
+`Packages/Engine/Sources/Engine/Resources/engine.js` is `src/native` built into one script that puts one object, `engine`, on `globalThis`. `src/native/index.ts` lists its functions and `src/native/types.ts` what each screen's slice holds. It needs only `fetch`, `setTimeout`, `clearTimeout`, `performance` and the host it is given (`src/data/host.ts`).
+
+The built file is committed, so the app builds from Xcode with no Node. After any change to `src/native`, `src/engine`, `src/data`, `src/yours` or `src/shared/lib`, or to Vite's version, build it again and commit it with the change; `npm test` fails, here and in CI, while it is stale.
+
+    npm run native:build                        # engine.js again
+    npm run native:fixtures                     # ios/Fixtures again, when what a screen says changed: look over the diff
+    npm run native:times                        # milliseconds in JavaScriptCore with no JIT, as on a phone (needs Bun)
+
+- Don't merge `engine.js` by hand: take either side and build it again.
+- A screen should answer in under 50 ms in `native:times`. What takes longer is a job (`src/native/jobs.ts`), stepped a few milliseconds at a time.
+
 ## The season kernel
 
 `Packages/Engine/Sources/Kernel` plays the seasons `src/engine/seasonBank.ts` would, over the flat numbers `src/engine/kernelHost.ts` describes, and must return the same counts. Swift for Linux is at `/opt/swift` in the cloud environment, when it's installed.

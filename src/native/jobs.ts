@@ -13,7 +13,7 @@ import { tradeSteps } from '@/engine/tradeBase'
 import { DEFAULT_TRADE_CONFIG, SUGGESTED_TRADE_CONFIG } from '@/engine/trades'
 import { rosterId } from './refs'
 import { locksOf, revealFor, revealSource, type WhatIfArg } from './screens/league'
-import { dealOf, sidesOf } from './screens/trades'
+import { dealOf, sidesOf, targetsOf } from './screens/trades'
 import { isCurrent, landed, session, type Session } from './session'
 import type { DealArg, JobKind, JobSlice } from './types'
 
@@ -85,6 +85,8 @@ const JOBS: { [K in JobKind]: Make<K> } = {
         if (r.done) {
           s.worked.trades = { ideas: r.value, done: true }
           yield true
+          // What the targets and a deal's rosters both list, so neither waits for it.
+          targetsOf(s)
           return
         }
         yield fresh

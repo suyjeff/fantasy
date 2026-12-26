@@ -30,7 +30,7 @@ type Screen = { run: (s: Session, arg: never) => unknown; arg: object }
 const screen = <A extends object>(run: (s: Session, arg: A) => unknown, arg: A): Screen => ({ run, arg })
 const NO_DEAL: DealArg = { teams: [], moves: [], faab: [] }
 
-export const SCREENS = {
+const SCREENS = {
   week: screen(week, {}),
   matchup: screen(matchup, { a: '', b: '' }),
   game: screen(game, { key: '' }),
@@ -65,7 +65,7 @@ export const SCREENS = {
 export type ScreenName = keyof typeof SCREENS
 
 /** A slice as JSON: absent is null, and a number is cut at six decimals, past anything shown and short of where engines differ. */
-export const json = (v: unknown): string =>
+const json = (v: unknown): string =>
   JSON.stringify(v, (_, x: unknown) => (x === undefined ? null : typeof x !== 'number' ? x : Number.isFinite(x) ? Math.round(x * 1e6) / 1e6 + 0 : null)) ?? 'null'
 /** Arguments as given. Swift leaves a nil out, so what is missing or null falls to the default. */
 const given = <A extends object>(arg: string | undefined, usual: A): A => {
@@ -73,7 +73,7 @@ const given = <A extends object>(arg: string | undefined, usual: A): A => {
   return { ...usual, ...Object.fromEntries(Object.entries(a).filter(([, v]) => v != null)) }
 }
 
-export const ask = (name: string, arg?: string): string => {
+const ask = (name: string, arg?: string): string => {
   const x = (SCREENS as Record<string, Screen>)[name]
   if (!x) throw new Error(`No screen called ${name}.`)
   return json(x.run(session(), given(arg, x.arg) as never))

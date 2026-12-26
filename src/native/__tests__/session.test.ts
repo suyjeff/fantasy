@@ -8,7 +8,7 @@ import { testKernel } from '@/__tests__/testKernel'
 import engine from '..'
 import { session } from '../session'
 import type { JobSlice, PlayerSlice, PollSlice, PowerSlice, RevealSlice, RosterSlice, SettingsSlice, StandingsSlice, TeamSlice, TradeIdeasSlice, WeekSlice, WhatIfSlice } from '../types'
-import { ask, everyScreen, openLeague, run } from './everyScreen'
+import { ask, everyScreenNow, openLeague, run } from './openLeague'
 import { liveReplies } from './live13'
 
 const before = host
@@ -51,7 +51,7 @@ describe('before the reveal drops', () => {
         analysis.power = analysis.power.map((r, i) => ({ ...analysis.power[n - 1 - i], rank: r.rank, score: 99 - i, margin: 77 + i, sos: 88 - i }))
         analysis.powerById = Object.fromEntries(analysis.power.map((r) => [r.rosterId, r]))
       }
-      return everyScreen()
+      return everyScreenNow()
     }
     const plain = await all(false)
     expect(await all(true)).toEqual(plain)
