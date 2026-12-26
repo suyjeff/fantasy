@@ -47,6 +47,11 @@ public struct Remembered: @unchecked Sendable {
     get { defaults.data(forKey: "draft").flatMap { try? JSONDecoder().decode(Draft.self, from: $0) } }
     nonmutating set { defaults.set(newValue.flatMap { try? JSONEncoder().encode($0) }, forKey: "draft") }
   }
+  /// The trades set side by side, in every league.
+  public var compared: [Draft] {
+    get { defaults.data(forKey: "compared").flatMap { try? JSONDecoder().decode([Draft].self, from: $0) } ?? [] }
+    nonmutating set { defaults.set(newValue.isEmpty ? nil : try? JSONEncoder().encode(newValue), forKey: "compared") }
+  }
 }
 
 /// A trade being built, and the league it is in.
@@ -56,6 +61,15 @@ public struct Draft: Codable, Equatable, Sendable {
   public var deal: DealArg
   public init(_ deal: DealArg, in league: SettingsSlice) { (self.league, team, self.deal) = (league.leagueId, league.team?.id, deal) }
 
+  /// Whether they are one trade in one league, however each was put together.
+  public func isSame(as other: Draft) -> Bool { league == other.league && team == other.team && deal.terms == other.deal.terms }
   /// Whether it is this league's, and your team in it is the same.
   public func belongs(to league: SettingsSlice) -> Bool { self.league == league.leagueId && team == league.team?.id }
+}
+
+extension DealArg {
+  /// What moves, in no order.
+  public var terms: Set<String> {
+    Set(moves.map { "\($0.player) \($0.from) \($0.to)" } + faab.filter { $0.dollars > 0 }.map { "$\($0.dollars) \($0.from) \($0.to)" })
+  }
 }

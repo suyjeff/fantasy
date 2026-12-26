@@ -434,6 +434,9 @@ export type CompareSlice = {
     letter: string
     deal: DealArg
     partners: TeamRef[]
+    /** Who you send and who you get. */
+    sends: PlayerRef[]
+    gets: PlayerRef[]
     /** Out of date: a player has moved, or the money is gone. */
     out: boolean
     lineup: Figure

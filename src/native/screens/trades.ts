@@ -284,6 +284,8 @@ export const compare = (s: Session, a: { deals: DealArg[] }): CompareSlice => {
       letter: c.letter,
       deal: dealArg(c.item.deal),
       partners: c.partners.map((id) => teamRef(s, id)),
+      sends: c.item.deal.moves.filter((m) => m.from === me).map((m) => playerRef(s, m.player)),
+      gets: c.item.deal.moves.filter((m) => m.to === me).map((m) => playerRef(s, m.player)),
       out: c.out,
       lineup: signed(lineupOf(c)),
       yours: c.yours == null ? null : signed(yoursOf(c)),

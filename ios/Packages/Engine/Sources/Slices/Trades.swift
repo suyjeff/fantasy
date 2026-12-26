@@ -198,6 +198,9 @@ public struct CompareSlice: Codable, Equatable, Sendable {
     public var letter: String
     public var deal: DealArg
     public var partners: [TeamRef]
+    /// Who you send and who you get.
+    public var sends: [PlayerRef]
+    public var gets: [PlayerRef]
     /// Out of date: a player has moved, or the money is gone.
     public var out: Bool
     public var lineup: Figure

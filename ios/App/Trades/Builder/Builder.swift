@@ -80,6 +80,7 @@ struct Builder: View {
                     if !wrong.isEmpty { Panel("Problems") { Reasons(wrong) } }
                     ForEach(slice.sides.filter { !$0.team.mine }, id: \.team.id) { TheirSide(side: $0) }
                     GradePanel(slice: slice, league: league)
+                    if slice.active { Panel { CompareButton(deal: slice.deal) } }
                 }
             }
         }

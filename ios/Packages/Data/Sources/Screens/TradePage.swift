@@ -94,3 +94,49 @@ public enum TradeWords {
     return parts.isEmpty ? nil : parts.prefix(1).uppercased() + parts.dropFirst()
   }
 }
+
+/// Trades side by side.
+public enum CompareWords {
+  /// As many as fit across, and as many as the engine takes.
+  public static let most = 4
+
+  /// One measure, and what each trade says of it.
+  public struct Row: Equatable, Sendable {
+    public var title: String
+    public var unit: String?
+    public var cells: [Cell]
+    public struct Cell: Equatable, Sendable {
+      public var letter: String
+      public var text: String
+      public var leads: Bool
+      /// A word and not a figure.
+      public var isWord = false
+    }
+    /// "For you: trade A, +3.1 points a week, the best; trade B, +1.0 points a week".
+    public var spoken: String {
+      let said = cells.map { cell in
+        let figure = cell.text == "–" ? "nothing" : cell.text + (unit == nil ? "" : " points a week")
+        return "trade \(cell.letter), \(figure)" + (cell.leads ? ", the best" : "")
+      }
+      return "\(title): " + said.joined(separator: "; ")
+    }
+  }
+  /// The measures any of them has.
+  public static func rows(_ slice: CompareSlice) -> [Row] {
+    func row(_ title: String, unit: String? = nil, _ lead: CompareSlice.Column.Lead, word: Bool = false, _ text: (CompareSlice.Column) -> String) -> Row? {
+      let cells = slice.columns.map { Row.Cell(letter: $0.letter, text: text($0), leads: $0.best.contains(lead), isWord: word) }
+      return cells.contains { $0.text != "–" } ? Row(title: title, unit: unit, cells: cells) : nil
+    }
+    let reads = slice.columns.contains { $0.yours != nil }
+    return [
+      row("For you", unit: "pts/wk", .lineup) { $0.lineup.text },
+      reads ? row("With your reads", unit: "pts/wk", .yours) { ($0.yours ?? $0.lineup).text } : nil,
+      row("Weeks better", .weeks) { $0.weeks },
+      row("Playoff odds", .playoffs) { $0.playoffs.text },
+      row("You get, to experts", unit: "pts/wk", .consensus) { $0.experts.text },
+      row("Would they?", .odds, word: true) { $0.odds?.label ?? "–" },
+    ].compactMap { $0 }
+  }
+  /// "Compare 2 Trades".
+  public static func open(_ count: Int) -> String { count == 1 ? "1 Trade to Compare" : "Compare \(count) Trades" }
+}

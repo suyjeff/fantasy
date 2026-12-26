@@ -42,6 +42,8 @@ public enum Route: Codable, Hashable, Sendable {
   case waiver(PlayerID)
   /// A trade with one team, by `TradeArg.key`.
   case trade(String)
+  /// The trades you have set side by side.
+  case compare
   /// The playoff bracket.
   case bracket
   /// A round of it once it is played, counted from the first.
@@ -64,7 +66,7 @@ public enum Route: Codable, Hashable, Sendable {
     switch self {
     case .tab, .part: .root
     case .player, .game, .waiver: .look
-    case .team, .matchup, .startSit, .trade, .bracket, .recap, .champions, .paths, .settings: .read
+    case .team, .matchup, .startSit, .trade, .compare, .bracket, .recap, .champions, .paths, .settings: .read
     }
   }
 
@@ -73,6 +75,7 @@ public enum Route: Codable, Hashable, Sendable {
     switch self {
     case .tab, .part, .player, .team, .startSit, .waiver, .settings: "Not in this league"
     case .trade: "Somebody in it has moved"
+    case .compare: "Nothing to compare yet"
     case .bracket: "No bracket yet"
     case .champions: "No champion yet"
     case .recap: "That round isn't over yet"
@@ -94,6 +97,7 @@ public enum Route: Codable, Hashable, Sendable {
     case .startSit(let ids): "startsit/" + ids.map(\.rawValue).joined(separator: "/")
     case .waiver(let id): "waiver/\(id)"
     case .trade(let key): "trade/\(key)"
+    case .compare: "compare"
     case .bracket: "bracket"
     case .champions: "champions"
     case .recap(let round): "recap/\(round)"
@@ -114,6 +118,7 @@ public enum Route: Codable, Hashable, Sendable {
     case ("trade", 2):
       if TradeArg(key: parts[1]) == nil { return nil }
       self = .trade(parts[1])
+    case ("compare", 1): self = .compare
     case ("bracket", 1): self = .bracket
     case ("champions", 1): self = .champions
     case ("recap", 2):

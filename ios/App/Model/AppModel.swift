@@ -33,6 +33,8 @@ final class AppModel {
     private var draft: Draft? { didSet { remembered.draft = draft } }
     /// The one thrown away last, to have back.
     private(set) var discarded: DealArg?
+    /// The trades set side by side, in every league.
+    private var shelf: [Draft] = [] { didSet { remembered.compared = shelf } }
     /// The builder is up.
     var isBuilding = false
     /// It is to open once the tray it was asked for from is gone.
@@ -63,7 +65,7 @@ final class AppModel {
             make = { Recorded.league(in: $0) }
             get = { Recorded.reply($0) }
             now = { Recorded.now }
-            draft = remembered.draft
+            (draft, shelf) = (remembered.draft, remembered.compared)
             if let last = remembered.league { open(last) }
             return
         }
@@ -74,13 +76,14 @@ final class AppModel {
             home = Recorded.home()
             (kept, league, now) = (test.league, test.league, test.now)
             draft = launch.draft ? remembered.draft : nil
+            shelf = launch.draft ? remembered.compared : []
             test.league.open(test.arg)
             return
         }
         #endif
         home = Home(URL.applicationSupportDirectory.appending(path: "league"), defaults: .standard, domain: Bundle.main.bundleIdentifier ?? "")
         guard let launch else { return }
-        draft = remembered.draft
+        (draft, shelf) = (remembered.draft, remembered.compared)
         if let asked = launch.league ?? remembered.league { open(asked) }
     }
 
@@ -138,6 +141,21 @@ final class AppModel {
     func trayLeft() { if opensBuilder { (opensBuilder, isBuilding) = (false, true) } }
     func discard() { (discarded, draft, isBuilding) = (deal, nil, false) }
 
+    // ---------- Trades side by side ----------
+
+    /// This league's, in the order they were added.
+    var compared: [DealArg] {
+        guard let settings = league?.settings else { return [] }
+        return shelf.filter { $0.belongs(to: settings) }.map(\.deal)
+    }
+    func isCompared(_ deal: DealArg) -> Bool { compared.contains { $0.terms == deal.terms } }
+    /// Puts a trade with the others, or takes it out.
+    func compare(_ deal: DealArg) {
+        guard let settings = league?.settings else { return }
+        let one = Draft(deal, in: settings)
+        if isCompared(deal) { shelf.removeAll { $0.isSame(as: one) } } else if compared.count < CompareWords.most { shelf.append(one) }
+    }
+
     // ---------- What is kept ----------
 
     /// Lets go of everything that can be read again, and reads it.
@@ -151,7 +169,7 @@ final class AppModel {
     func startOver() {
         shut()
         home.startOver()
-        (league, trail, whatIf, draft, discarded) = (nil, Trail(), nil, nil, nil)
+        (league, trail, whatIf, draft, discarded, shelf) = (nil, Trail(), nil, nil, nil, [])
     }
     private func shut() {
         kept?.close()

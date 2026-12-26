@@ -39,7 +39,11 @@ private struct TradePage: View {
             StatGrid(stats(mine))
             if let caution = slice.caution { Text(caution).textRole(.rowDetail).fixedSize(horizontal: false, vertical: true) }
             if !slice.valid { Text("Somebody in it has moved").textRole(.rowDetail).toned(.warn) }
-            Button("Change It") { app.build(slice.deal) }.contentAction()
+            Menus {
+                Button("Change It") { app.build(slice.deal) }.contentAction()
+                CompareButton(deal: slice.deal)
+            }
+            if !app.compared.isEmpty { Onward(CompareWords.open(app.compared.count), to: .compare) }
         }
         if let mine {
             players("You Get", mine.gets)

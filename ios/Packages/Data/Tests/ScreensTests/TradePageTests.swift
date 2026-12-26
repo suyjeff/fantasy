@@ -44,6 +44,28 @@ import Testing
     #expect(TradeWords.verdict(deals[2]) == ["Pick a team to trade with"])
     #expect(TradeWords.spoken(summary: deals[0].summary) == "You and Tight Leading, 3 for 1, plus 2.0 a week")
   }
+  @Test("Trades side by side say which leads, and only what any of them has", arguments: try! Golden.leagues()) func compare(_ league: String) throws {
+    for slice in try read(league, "compare", CompareSlice.self) {
+      let rows = CompareWords.rows(slice)
+      #expect(rows.allSatisfy { $0.cells.count == slice.columns.count && $0.cells.contains { $0.text != "–" } })
+      #expect(!rows.contains { row in row.cells.count > 1 && row.cells.allSatisfy(\.leads) })
+    }
+    let slice = try read("wk13", "compare", CompareSlice.self)[0]
+    let row = try #require(CompareWords.rows(slice).first)
+    #expect(row.title == "For you" && row.spoken.hasPrefix("For you: trade A, \(slice.columns[0].lineup.text) points a week"))
+  }
+  @Test("The same trade put together another way is the same trade") func same() throws {
+    let settings = try read("wk13", "settings", SettingsSlice.self)[0]
+    let one = DealArg(teams: ["4", "12"], moves: [.init("a", from: "12", to: "4"), .init("b", from: "4", to: "12")])
+    let other = DealArg(teams: ["12", "4"], moves: one.moves.reversed())
+    #expect(Draft(one, in: settings).isSame(as: Draft(other, in: settings)))
+    #expect(!Draft(one, in: settings).isSame(as: Draft(DealArg(teams: ["4", "12"], moves: [one.moves[0]]), in: settings)))
+    let defaults = try #require(UserDefaults(suiteName: "compared"))
+    defer { defaults.removePersistentDomain(forName: "compared") }
+    #expect(Remembered(defaults).compared.isEmpty)
+    Remembered(defaults).compared = [Draft(one, in: settings)]
+    #expect(Remembered(defaults).compared == [Draft(one, in: settings)])
+  }
   @Test("A draft is its league's alone, and is there after the app is closed") func draft() throws {
     var settings = try read("wk13", "settings", SettingsSlice.self)[0]
     let draft = Draft(DealArg(teams: ["4", "12"], moves: [.init("6770", from: "12", to: "4")]), in: settings)

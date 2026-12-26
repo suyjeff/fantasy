@@ -24,6 +24,22 @@ final class TradesTests: XCTestCase {
         Thread.sleep(forTimeInterval: 2)
         keep(app.screenshot(), as: "trades-trade-light")
         try auditTray(app, route, "trades-trade-light")
+
+        // The best two, side by side.
+        let second = slice.cards.items[1].versions.items[0].key.string
+        tap(app, "compare this")
+        app.buttons["route \(route)"].firstMatch.tap()
+        reach(app.buttons["open trade/\(second)"].firstMatch, app)
+        app.buttons["open trade/\(second)"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["shows trade/\(second)"].waitForExistence(timeout: 20), "\(second) didn't open")
+        tap(app, "compare this")
+        tap(app, "open compare")
+        XCTAssertTrue(app.staticTexts["shows compare"].waitForExistence(timeout: 20), "They aren't side by side")
+        let verdict = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'For you: trade A, ' AND label CONTAINS 'trade B, '")).firstMatch
+        XCTAssertTrue(verdict.waitForExistence(timeout: 10), "They aren't in columns")
+        Thread.sleep(forTimeInterval: 2)
+        keep(app.screenshot(), as: "trades-compare-light")
+        try auditTray(app, "compare", "trades-compare-light")
     }
 
     @MainActor func testTargets() throws {
@@ -93,6 +109,13 @@ final class TradesTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["verdict"].firstMatch.waitForExistence(timeout: 20) && app.staticTexts["verdict"].firstMatch.label.contains(net), "The draft isn't what it was")
         app.buttons["Discard"].firstMatch.tap()
         XCTAssertTrue(app.buttons["Undo Discard"].firstMatch.waitForExistence(timeout: 10), "There is no way back")
+    }
+
+    @MainActor private func tap(_ app: XCUIApplication, _ name: String) {
+        let button = app.buttons[name].firstMatch
+        XCTAssertTrue(button.waitForExistence(timeout: 10), "There is no \(name)")
+        reach(button, app)
+        button.tap()
     }
 
     /// Scrolls until it can be tapped.

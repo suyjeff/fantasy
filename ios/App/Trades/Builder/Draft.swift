@@ -49,6 +49,7 @@ struct BuildPanel: View {
                     Button(app.deal == nil ? "Build a Trade" : "Back to Your Trade") { app.build() }.contentAction().accessibilityIdentifier("build")
                     if let discarded = app.discarded { Button("Undo Discard") { app.build(discarded) }.frame(minHeight: 44) }
                 }
+                if !app.compared.isEmpty { Onward(CompareWords.open(app.compared.count), to: .compare) }
             }
         }
     }
