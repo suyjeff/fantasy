@@ -11,6 +11,7 @@ import { POLL_MS, READ_GAP, weekOn } from '@/engine/liveWeek'
 import { revealSeenKey } from '@/engine/recap'
 import { teamDisplayName } from '@/engine/analysis'
 import { espnTeamChoices, findEspnLeague, nflSeasons } from '@/data/espn'
+import { readTitles, titlesBySeed, titlesWon, type Finalist, type Title } from '@/data/champions'
 import { setHost } from '@/data/host'
 import type { LoadOptions } from '@/data/loadLeague'
 import { scoreboardUrl } from '@/data/nfl'
@@ -19,13 +20,14 @@ import { removeStored, writeStored } from '@/shared/lib/storage'
 import { ideaKey, saveGrades, type GradeRecord } from '@/yours/grades'
 import { saveAdjustments } from '@/yours/reads'
 import { cancel, start, step, type JobArgs } from './jobs'
+import { fig, maybeTeam } from './refs'
 import { bracket, paths, power, race, reveal, roundRecap, standings, team, whatIf } from './screens/league'
 import { player, players, search, settings } from './screens/players'
 import { freeAgents, lineup, roster, startSit, streamers, waiver, waivers } from './screens/team'
 import { compare, deal, dealRoster, editDeal, targets, tradeDeal, tradeIdeas } from './screens/trades'
 import { game, matchup, week, widget } from './screens/week'
 import { acceptReader, build, extras, landed, load, pricer, readNews, refresh, save, session, setGrades, setLive, setReads, type Session } from './session'
-import type { DealArg, EspnFound, Grade, GradeWhy, JobKind, LiveArg, LiveFrom, LoadArg, LoadedSlice, PollSlice, RefreshSlice, TradeArg } from './types'
+import type { ChampionsSlice, DealArg, EspnFound, Grade, GradeWhy, JobKind, LiveArg, LiveFrom, LoadArg, LoadedSlice, PollSlice, RefreshSlice, TradeArg } from './types'
 
 // ---------- Screens ----------
 
@@ -117,6 +119,20 @@ const findEspn = async (id: string) => {
   const { league, season, fallback } = await findEspnLeague(id, null, seasons)
   if (!league.teams.length) throw new Error(`ESPN league ${id} has no teams yet.`)
   const out: EspnFound = { id: league.id, league: league.name, season, renews: fallback ? seasons.current : null, teams: espnTeamChoices(league).map((t) => ({ ...t, id: String(t.id) })) }
+  return json(out)
+}
+
+/** The league's champions, read season by season; a league with no seasons before it has at most this one's. */
+const champions = async () => {
+  const s = session()
+  const titles: Title[] = []
+  for await (const t of readTitles(s.data.league, (owner) => s.analysis.teams.find((x) => x.userId === owner)?.rosterId ?? null)) titles.push(t)
+  const won = titlesWon(titles)
+  const side = (f: Finalist) => ({ name: f.name, avatar: f.avatar, seed: f.seed, points: fig(f.points), team: maybeTeam(s, f.now) })
+  const out: ChampionsSlice = {
+    titles: titles.map((t) => ({ season: t.season, champion: side(t.champion), runnerUp: t.runnerUp && side(t.runnerUp), won: won.get(t.champion.owner) ?? 1 })),
+    seeds: titlesBySeed(titles).map(([seed, x]) => ({ seed, ...x })),
+  }
   return json(out)
 }
 
@@ -215,6 +231,7 @@ const engine = {
   save,
   extras,
   readNews: (ids: string) => readNews(JSON.parse(ids) as string[]),
+  champions,
   live,
   poll: () => json(poll()),
   setRead,

@@ -192,6 +192,12 @@ public final class League {
     try await engine.readNews(players)
   }
 
+  /// Every champion the league has had: read when asked for, and kept by nobody.
+  public func champions() async throws -> ChampionsSlice {
+    _ = try await built()
+    return try await engine.champions()
+  }
+
   public func setRead(_ read: ReadArg) async throws { try await say { try await $0.setRead(read) } }
   public func grade(_ grade: GradeArg) async throws { try await say { try await $0.grade(grade) } }
   public func sawReveal(week: Int) async throws { try await say { try await $0.sawReveal(week: week) } }

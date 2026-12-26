@@ -717,6 +717,10 @@ export type LoadArg = {
 }
 export type LoadedSlice = { leagueId: string; league: string; season: string; week: number; teams: TeamName[]; /** Which roster is yours; null when it can't be told. */ me: string | null; warnings: string[]; /** When it was read: now, or when the oldest of its own copies was. */ at: number; /** Its build came with it from the last visit, so `build` has nothing to work out. */ saved: boolean }
 /** An ESPN league found by its number. `renews`: these are last season's teams, until it renews for this one. */
+/** One side of a title game: `team` is the same manager's this season, null when they have left. */
+export type Finalist = { name: string; avatar: string | null; seed: number | null; points: Figure; team: TeamRef | null }
+/** Every champion there is a record of, newest first. `won` is how many of them are this manager's. */
+export type ChampionsSlice = { titles: { season: string; champion: Finalist; runnerUp: Finalist | null; won: number }[]; seeds: { seed: number; won: number; lost: number }[] }
 export type EspnFound = { id: string; league: string; season: string; renews: string | null; teams: (TeamName & { logo: string | null })[] }
 export type TeamName = { id: string; name: string; owner: string }
 /** After a refresh: nothing moved, some figures did (ask again), or the model has to be built again (`build`). */

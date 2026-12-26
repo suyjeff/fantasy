@@ -114,6 +114,10 @@ actor StandIn: LeagueEngine {
   }
   func extras() throws { try called("extras") }
   func readNews(_ players: [PlayerID]) throws { try called("readNews") }
+  func champions() throws -> ChampionsSlice {
+    try called("champions")
+    return try JSONDecoder().decode(ChampionsSlice.self, from: Data(#"{"titles":[],"seeds":[]}"#.utf8))
+  }
   func save() throws { try called("save") }
   func ask<Arg, Slice>(_ screen: Screen<Arg, Slice>, _ arg: Arg) throws -> Slice {
     // Asked with every week, as the widget's slice is.

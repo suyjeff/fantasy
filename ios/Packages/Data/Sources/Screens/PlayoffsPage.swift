@@ -125,3 +125,21 @@ public enum BracketWords {
     return change == 0 ? nil : change
   }
 }
+
+public enum ChampionWords {
+  /// "#3 seed · over Mono Labels (#1) · 2 titles".
+  public static func detail(_ title: ChampionsSlice.Title) -> String {
+    let over = title.runnerUp.map { "over \($0.name)" + ($0.seed.map { " (#\($0))" } ?? "") }
+    return [title.champion.seed.map { "#\($0) seed" }, over, title.won > 1 ? "\(title.won) titles" : nil].compactMap { $0 }.joined(separator: " · ")
+  }
+  /// "131.2–118.6".
+  public static func score(_ title: ChampionsSlice.Title) -> String? {
+    guard let other = title.runnerUp, !title.champion.points.isNone, !other.points.isNone else { return nil }
+    return "\(title.champion.points.text)–\(other.points.text)"
+  }
+  /// "1 title, 2 lost finals".
+  public static func record(_ seed: ChampionsSlice.Seed) -> String {
+    let lost = seed.lost == 0 ? nil : "\(seed.lost) lost \(seed.lost == 1 ? "final" : "finals")"
+    return ["\(seed.won) \(seed.won == 1 ? "title" : "titles")", lost].compactMap { $0 }.joined(separator: ", ")
+  }
+}

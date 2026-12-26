@@ -73,6 +73,15 @@ final class LeagueTests: XCTestCase {
         Thread.sleep(forTimeInterval: 2)
         keep(late.screenshot(), as: "league-bracket-light")
         try auditTray(late, "bracket", "league-bracket-light")
+
+        late.buttons["route bracket"].firstMatch.tap()
+        let champions = late.buttons["open champions"].firstMatch
+        for _ in 0..<4 where !champions.isHittable { late.swipeUp() }
+        champions.tap()
+        XCTAssertTrue(late.staticTexts["shows champions"].waitForExistence(timeout: 20), "The champions didn't open")
+        Thread.sleep(forTimeInterval: 2)
+        keep(late.screenshot(), as: "league-champions-light")
+        try auditTray(late, "champions", "league-champions-light")
     }
 
     @MainActor func testLargest() throws {

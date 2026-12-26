@@ -233,6 +233,34 @@ public struct BracketSlice: Codable, Equatable, Sendable {
   public var places: [Place]
 }
 
+/// Every champion there is a record of, newest first (`JSEngine.champions`).
+public struct ChampionsSlice: Codable, Equatable, Sendable {
+  public var titles: [Title]
+  public var seeds: [Seed]
+
+  public struct Title: Codable, Equatable, Sendable {
+    public var season: String
+    public var champion: Finalist
+    @Nullable public var runnerUp: Finalist?
+    /// How many of these are this manager's.
+    public var won: Int
+  }
+  public struct Finalist: Codable, Equatable, Sendable {
+    public var name: String
+    @Nullable public var avatar: String?
+    @Nullable public var seed: Int?
+    public var points: Figure
+    /// The same manager's team this season, unless they have left.
+    @Nullable public var team: TeamRef?
+  }
+  /// How a seed has done in the title game.
+  public struct Seed: Codable, Equatable, Sendable {
+    public var seed: Int
+    public var won: Int
+    public var lost: Int
+  }
+}
+
 public struct RoundRecapSlice: Codable, Equatable, Sendable {
   public var name: String
   public var weeks: [Int]

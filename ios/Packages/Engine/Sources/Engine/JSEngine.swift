@@ -70,6 +70,9 @@ public actor JSEngine {
   /// News on these players, for a tray.
   public func readNews(_ players: [PlayerID]) async throws { _ = try await later("readNews", [.text(Self.json(players))]) }
 
+  /// The league's champions, from every season Sleeper still links to this one.
+  public func champions() async throws -> ChampionsSlice { try Self.read(await later("champions")) }
+
   /// Takes in a round of live replies; answers when to ask again.
   public func live(_ replies: LiveArg) throws -> PollSlice {
     try Self.read(opened().ask("live", .text(String(decoding: replies.json(), as: UTF8.self))))

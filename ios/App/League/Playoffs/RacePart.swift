@@ -61,5 +61,7 @@ struct RacePart: View {
             }
         }
         if !slice.rows.isEmpty { Panel("Bracket") { Onward(slice.set ? "See the Bracket" : "See the Bracket So Far", to: .bracket) } }
+        // ESPN has no way back to the seasons before.
+        if league.asked?.provider != .espn { Panel { Onward("Past Champions", to: .champions) } }
     }
 }

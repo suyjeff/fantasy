@@ -69,6 +69,15 @@ import Testing
       """.utf8))
     #expect(BracketWords.change(recap) == 13)
   }
+  @Test("A champion's line says who they beat") func champions() throws {
+    let slice = try JSONDecoder().decode(ChampionsSlice.self, from: Data(#"""
+      {"titles":[{"season":"2025","champion":{"name":"A","avatar":null,"seed":3,"points":{"n":131.2,"text":"131.2"},"team":null},"runnerUp":{"name":"B","avatar":null,"seed":1,"points":{"n":118.6,"text":"118.6"},"team":null},"won":2},
+      {"season":"2024","champion":{"name":"A","avatar":null,"seed":null,"points":{"n":null,"text":"–"},"team":null},"runnerUp":null,"won":1}],"seeds":[{"seed":1,"won":1,"lost":2}]}
+      """#.utf8))
+    #expect(ChampionWords.detail(slice.titles[0]) == "#3 seed · over B (#1) · 2 titles" && ChampionWords.score(slice.titles[0]) == "131.2–118.6")
+    #expect(ChampionWords.detail(slice.titles[1]) == "" && ChampionWords.score(slice.titles[1]) == nil)
+    #expect(ChampionWords.record(slice.seeds[0]) == "1 title, 2 lost finals")
+  }
   @Test("There is something to play with only while games are left") func plays() throws {
     #expect(LeagueWords.plays(try read("wk13", "race", RaceSlice.self)))
     for league in ["playoffs15", "results13"] { #expect(!LeagueWords.plays(try read(league, "race", RaceSlice.self)), "\(league)") }
