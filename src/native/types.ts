@@ -712,6 +712,8 @@ export type LoadArg = {
   playoffWeight: number | null
 }
 export type LoadedSlice = { leagueId: string; league: string; season: string; week: number; teams: TeamName[]; /** Which roster is yours; null when it can't be told. */ me: string | null; warnings: string[]; /** When it was read: now, or when the oldest of its own copies was. */ at: number; /** Its build came with it from the last visit, so `build` has nothing to work out. */ saved: boolean }
+/** An ESPN league found by its number. `renews`: these are last season's teams, until it renews for this one. */
+export type EspnFound = { id: string; league: string; season: string; renews: string | null; teams: (TeamName & { logo: string | null })[] }
 export type TeamName = { id: string; name: string; owner: string }
 /** After a refresh: nothing moved, some figures did (ask again), or the model has to be built again (`build`). */
 export type RefreshSlice = { change: 'none' | 'figures' | 'model'; /** When the oldest of the league's own that couldn't be read this time was last read; null when all of it was. */ unread: number | null }

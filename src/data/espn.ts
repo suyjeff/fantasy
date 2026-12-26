@@ -50,7 +50,7 @@ export class EspnError extends Error {
 }
 
 export const ESPN_PRIVATE_HELP =
-  "ESPN private leagues need a login cookie the browser can't send from this site; a league manager can make it viewable to the public in League Settings."
+  "A private league needs your ESPN login, which this app never asks for; a league manager can make it viewable to the public in League Settings."
 
 const espnFetch = async (url: string, leagueId: string, season: string): Promise<unknown> => {
   let res: Response

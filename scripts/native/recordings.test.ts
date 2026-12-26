@@ -17,6 +17,7 @@ import type { ScheduleGame } from '@/engine/context'
 import { revealGate } from '@/engine/recap'
 import { openBundle } from '../../src/native/__tests__/bare'
 import { gameDay, liveReplies } from '../../src/native/__tests__/live13'
+import { ESPN_LEAGUE, espnRecording } from '../golden/espn'
 import { LEAGUES } from '../golden/leagues'
 import { RECORDINGS, type Recording } from '../golden/recordings'
 import { build as buildSite } from '../snapshot/build.mts'
@@ -121,6 +122,17 @@ const site = async (): Promise<Record<string, string>> => {
   }
 }
 
+/** The week 13 league again as a public ESPN one: only what ESPN answers, the rest being wk13's. */
+const espn = async () => {
+  const from = await espnRecording()
+  const urls = new Set<string>()
+  const { engine } = openBundle({ ...from, reply: (url) => (urls.add(url), from.reply(url)) })
+  await engine.findEspn(ESPN_LEAGUE)
+  await engine.load(JSON.stringify({ provider: 'espn', leagueId: ESPN_LEAGUE, teamId: from.team }))
+  const theirs = [...urls].filter((url) => url.includes('espn.com')).sort()
+  return { league: ESPN_LEAGUE, team: from.team, replies: Object.fromEntries(await Promise.all(theirs.map(async (url) => [url, await (await from.reply(url)).text()]))) }
+}
+
 const STALE = 'run npm run native:recordings'
 /** Raw DEFLATE, which is what Foundation calls zlib. The text is compared, not the bytes: one text can be compressed more ways than one. */
 const holds = (name: string, value: unknown, most: number) => {
@@ -144,6 +156,10 @@ it('has a Sunday of the week 13 league, made up', async () => {
   vi.useRealTimers()
   vi.unstubAllGlobals()
   holds('gameday.json.deflate', day, 700_000)
+}, 60_000)
+
+it('has the week 13 league as ESPN would send it', async () => {
+  holds('espn.json.deflate', await espn(), 200_000)
 }, 60_000)
 
 it('has the site’s snapshots of the week 13 league', async () => {

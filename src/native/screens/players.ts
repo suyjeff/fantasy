@@ -195,7 +195,7 @@ export const settings = (s: Session): SettingsSlice => {
     season: data.league.season,
     team: maybeTeam(s, s.me),
     leagues: same.map((l) => ({ id: l.league_id, name: l.name, season: l.season, current: l.league_id === data.league.league_id })),
-    seasons: [...new Set(same.map((l) => l.season))].sort().reverse(),
+    seasons: [0, 1, 2].map((ago) => String(Number(data.state.league_season ?? data.state.season) - ago)),
     horizon: data.horizonMode,
     horizons: HORIZONS,
     playoffWeight: data.playoffWeight,
