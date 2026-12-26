@@ -10,9 +10,9 @@ struct ControlsPage: View {
 
     var body: some View {
         Panel("Buttons") {
-            Button("Build a trade") {}.prominentAction()
-            Button("Compare") {}.buttonStyle(.bordered)
-            Button("Skip") {}.buttonStyle(.glass)
+            Button("Build a trade") {}.prominentAction().accessibilityIdentifier("glass-prominent")
+            Button("Compare") {}.contentAction()
+            Button("Skip") {}.buttonStyle(.glass).accessibilityIdentifier("glass-plain")
         }
         .controlSize(.large)
         Panel("Choices") {

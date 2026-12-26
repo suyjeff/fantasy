@@ -20,6 +20,7 @@ public struct Meter: View {
       .accessibilityElement(children: .ignore)
       .accessibilityLabel(label ?? "")
       .accessibilityValue("\(Int((share * 100).rounded())) percent")
+      .accessibilityAddTraits(.isImage)
       .accessibilityHidden(label == nil)
   }
 }
@@ -70,6 +71,7 @@ public struct WinBar: View {
     .motion(.settle, value: chance)
     .accessibilityElement(children: .ignore)
     .accessibilityLabel(chance == nil ? "No win odds yet" : label)
+    .accessibilityAddTraits(.isImage)
   }
 }
 

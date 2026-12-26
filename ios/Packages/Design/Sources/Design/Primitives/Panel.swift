@@ -72,7 +72,7 @@ public struct FigureLabeledStyle: LabeledContentStyle {
       let layout = size.isAccessibilitySize
         ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 12))
       layout {
-        configuration.label.textRole(.rowName)
+        configuration.label.textRole(.rowName).fixedSize(horizontal: false, vertical: true)
         if !size.isAccessibilitySize { Spacer(minLength: 0) }
         configuration.content.textRole(.rowFigure).foregroundStyle(Color.primary)
       }

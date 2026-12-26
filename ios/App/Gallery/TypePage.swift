@@ -15,7 +15,7 @@ struct TypePage: View {
             }
         }
         Panel("Type") {
-            Text("104.2").textRole(.heroScore)
+            Text("104.2").textRole(.heroScore).accessibilityLabel("Score 104.2")
             Text("Power Rank").textRole(.screenTitle)
             Text("Rowan Ashby").textRole(.trayTitle)
             Text("Section header").textRole(.sectionHeader)

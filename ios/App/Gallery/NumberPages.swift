@@ -77,7 +77,6 @@ struct MetersPage: View {
                 Spacer()
                 Text("Quill 36%").textRole(.rowDetail)
             }
-            .accessibilityHidden(true)
             WinBar(0.64, first: ("Marlow", "64%"), second: ("Quill", "36%"))
             WinBar(0.01, first: ("Marlow", "1%"), second: ("Quill", "99%"))
         }
@@ -87,8 +86,8 @@ struct MetersPage: View {
             Meter(9, of: 10, tone: .neg, label: "Budget spent")
         }
         Panel("Either side of even") {
-            LabeledContent("+18") { CenterMeter(0.36).frame(width: 96) }
-            LabeledContent("−30") { CenterMeter(-0.6).frame(width: 96) }
+            LabeledContent("+18") { CenterMeter(0.36).frame(width: 96) }.accessibilityLabel("18 above even")
+            LabeledContent("−30") { CenterMeter(-0.6).frame(width: 96) }.accessibilityLabel("30 below even")
         }
         .labeledContentStyle(.figure)
         Panel("Would they?") {
@@ -136,13 +135,14 @@ struct ChartsPage: View {
 
     var body: some View {
         Panel("Beside a figure") {
-            HStack(spacing: 12) {
-                Text("Last 8").textRole(.rowName)
-                Spacer(minLength: 0)
-                Sparkline("Points by week", weeks(scores, projections))
-                Text("17.7").textRole(.rowFigure)
+            LabeledContent("Last 8") {
+                HStack(spacing: 12) {
+                    Sparkline("Points by week", weeks(scores, projections))
+                    Text("17.7").textRole(.rowFigure)
+                }
             }
         }
+        .labeledContentStyle(.figure)
         Panel("Points by week", footnote: "Bars are what he scored. Dots are what was projected.") {
             WeekBars("Points by week", weeks(scores, projections))
         }

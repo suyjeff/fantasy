@@ -32,9 +32,10 @@ public struct Footnote: View {
         }
       }
       .contentShape(Rectangle())
-      .onTapGesture { if isLong { open.toggle() } }
+      .gesture(TapGesture().onEnded { open.toggle() }, isEnabled: isLong)
       .accessibilityElement(children: .ignore)
       .accessibilityLabel(text)
+      .accessibilityAddTraits(.isStaticText)
     }
   }
 

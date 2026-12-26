@@ -14,6 +14,7 @@ public struct Avatar: View {
 
   public var body: some View {
     Picture(url: url, initials: Initials.of(name, count: 1), size: size, radius: size / 2, fit: .fill)
+      .dynamicTypeSize(...DynamicTypeSize.accessibility1)
   }
 }
 
@@ -33,30 +34,32 @@ public struct PlayerAvatar: View {
 
   public var body: some View {
     Picture(url: url, initials: Initials.of(name), size: size, radius: size / 4, fit: isDefense ? .fit : .fill)
+      .dynamicTypeSize(...DynamicTypeSize.accessibility1)
   }
 }
 
-/// A picture that never shows a broken one: initials until it arrives, and when it doesn't.
+/// A picture that never shows a broken one: initials until it arrives, and when it doesn't. It grows with the type beside
+/// it, up to the first accessibility size, so names keep their room.
 private struct Picture: View {
   let url: URL?
   let initials: String
   let size: CGFloat
   let radius: CGFloat
   let fit: ContentMode
+  @ScaledMetric(relativeTo: .body) private var scale = 1.0
 
   var body: some View {
-    let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+    let shape = RoundedRectangle(cornerRadius: radius * scale, style: .continuous)
     AsyncImage(url: url) { phase in
       if let image = phase.image {
         image.resizable().aspectRatio(contentMode: fit)
       } else {
-        // Drawn to the frame, not to the reader's type size: it's a picture, and the name is beside it.
         Text(initials)
-          .font(.custom(FontFace.text.postScriptName(.semibold), fixedSize: max(11, size * 0.36)))
+          .font(.custom(FontFace.text.postScriptName(.semibold), size: max(11, size * 0.36), relativeTo: .body))
           .foregroundStyle(Color.ink(.detail))
       }
     }
-    .frame(width: size, height: size)
+    .frame(width: size * scale, height: size * scale)
     .background(Color(uiColor: .tertiarySystemFill))
     .clipShape(shape)
     .overlay(shape.strokeBorder(Color.primary.opacity(0.1), lineWidth: 1))

@@ -26,6 +26,7 @@ public struct Tag: View {
     .washed(tone, radius: 5)
     .accessibilityElement(children: .ignore)
     .accessibilityLabel(spoken)
+    .accessibilityAddTraits(.isStaticText)
   }
 }
 

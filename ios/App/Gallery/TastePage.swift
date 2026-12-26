@@ -6,9 +6,10 @@ struct TastePage: View {
     var body: some View {
         Panel("The score, in Allo or in mono", footnote: "The app uses Allo.") {
             Text("Allo").textRole(.rowDetail)
-            Text("104.2").textRole(.heroScore)
+            Text("104.2").textRole(.heroScore).accessibilityLabel("Score 104.2 in Allo")
             Text("Maple Mono").textRole(.rowDetail)
             Text("104.2").font(.custom(FontFace.mono.postScriptName(.semibold), size: 44, relativeTo: .largeTitle))
+                .accessibilityLabel("Score 104.2 in Maple Mono")
         }
         Panel("How round", footnote: "The app uses 50.") {
             sample("0", score: "AlloDisplayRound0-SemiBold", words: "AlloTextRound0-Regular")

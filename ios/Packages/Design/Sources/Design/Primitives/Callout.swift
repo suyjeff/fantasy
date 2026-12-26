@@ -40,6 +40,7 @@ public struct Callout: View {
       }
       .accessibilityElement(children: .ignore)
       .accessibilityLabel(Spoken.sentence([kind.spoken, title, text]))
+      .accessibilityAddTraits(.isStaticText)
       if let actionTitle {
         Button(action: action) {
           Text(actionTitle).textRole(.rowName).toned(.accent).frame(minHeight: 44).contentShape(Rectangle())

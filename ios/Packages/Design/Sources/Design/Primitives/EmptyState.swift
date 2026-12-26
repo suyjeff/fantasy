@@ -43,6 +43,9 @@ public struct DotGrid: View {
 extension View {
   /// The one filled button a screen may have, floating above its content.
   public func prominentAction() -> some View { modifier(Prominent()) }
+
+  /// Every other button in the content: the tint is behind plain words, since tinted words on it fall short of 4.5:1 in dark.
+  public func contentAction() -> some View { buttonStyle(.bordered).foregroundStyle(Color.primary) }
 }
 
 private struct Prominent: ViewModifier {
