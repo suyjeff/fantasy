@@ -37,13 +37,7 @@ public struct OptionMenu<Value: Hashable>: View {
   public var body: some View {
     Menu {
       ForEach(options) { option in
-        Button {
-          selection = option.id
-        } label: {
-          Text(option.title)
-          if let detail = option.detail { Text(detail) }
-          if option.id == selection { Image(Icon.check) }
-        }
+        MenuOption(option.title, detail: option.detail, isOn: option.id == selection) { selection = option.id }
       }
     } label: {
       switch look {
@@ -58,6 +52,29 @@ public struct OptionMenu<Value: Hashable>: View {
   }
 
   private var current: String { options.first { $0.id == selection }?.title ?? label }
+}
+
+/// One line of a menu where one is always chosen. The system's own check says which to VoiceOver too: a line with a picture
+/// of ours was left out of what it reads.
+public struct MenuOption: View {
+  private let title: String
+  private let detail: String?
+  private let isOn: Bool
+  private let choose: () -> Void
+
+  public init(_ title: String, detail: String? = nil, isOn: Bool, choose: @escaping () -> Void) {
+    self.title = title
+    self.detail = detail
+    self.isOn = isOn
+    self.choose = choose
+  }
+
+  public var body: some View {
+    Toggle(isOn: Binding { isOn } set: { _ in choose() }) {
+      Text(title)
+      if let detail { Text(detail) }
+    }
+  }
 }
 
 /// A menu's label among filters: what is chosen and an arrow. Filled when it narrows the list.

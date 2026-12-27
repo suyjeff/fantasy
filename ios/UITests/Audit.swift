@@ -19,6 +19,8 @@ extension XCTestCase {
         let keyboard = app.keyboards.firstMatch
         let system = (keyboard.exists ? [keyboard.frame.insetBy(dx: 0, dy: -50)] : []) + (app.tabBars.firstMatch.exists ? [app.tabBars.firstMatch.frame] : [])
         let faded = app.tabBars.firstMatch.exists ? (live.exists ? live : app.tabBars.firstMatch).frame.minY - 12 : .infinity
+        // It scrolls as it goes, so where a thing was measured is where it stood at the start.
+        let start = Seen.all(try app.snapshot())
         var found: [String] = []
         var unreached = false
         var clipped: [(label: String, frame: CGRect)] = []
@@ -29,6 +31,9 @@ extension XCTestCase {
             if issue.auditType == .dynamicType, issue.compactDescription.contains("partially") { return true }
             // It measures words against the glass's own highlights. ContrastTests holds these colours to 4.5:1.
             if issue.auditType == .contrast, !frame.isEmpty, frame.maxY > faded || glass.contains(where: { $0.intersects(frame) }) { return true }
+            if issue.auditType == .contrast, let label = issue.element?.label, start.contains(where: { seen in
+                seen.label == UITests.said(label) && (seen.frame.maxY > faded || glass.contains { $0.intersects(seen.frame) })
+            }) { return true }
             // An injury on a picture's corner: it measures the letters against the photo round them. ContrastTests holds these too.
             if issue.auditType == .contrast, ["Q", "D", "O", "IR", "PUP", "SUS"].contains(issue.element?.label), frame.height <= 24 { return true }
             // The letters that stand in for a picture, on its colour: a square, whose round corners it measures too. A widget's,

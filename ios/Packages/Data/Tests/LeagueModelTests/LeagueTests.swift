@@ -169,7 +169,8 @@ import Testing
       } else {
         saying = Task { try await league.setRead(ReadArg("1", pct: 0.1)) }
       }
-      #expect(await soon { await engine.calls.last == call })
+      // What it just read can still be on its way to the disk.
+      #expect(await soon { await engine.calls.last { $0 != "save" } == call })
       let calls = await engine.calls
       // The next one is still being read when the last one's work ends: the engine has the last one open.
       await engine.fail("load")

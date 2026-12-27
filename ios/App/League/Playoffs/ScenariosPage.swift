@@ -48,12 +48,8 @@ struct ScenariosPage: View {
                 }
                 Menu {
                     ForEach(Luck.allCases, id: \.self) { luck in
-                        Button {
+                        MenuOption(WhatIfWords.luck(luck), detail: WhatIfWords.key(luck), isOn: luck == self.luck) {
                             app.whatIf = WhatIfArg(picks: arg.picks, luck: luck)
-                        } label: {
-                            Text(WhatIfWords.luck(luck))
-                            Text(WhatIfWords.key(luck))
-                            if luck == self.luck { Image(Icon.check) }
                         }
                     }
                 } label: {

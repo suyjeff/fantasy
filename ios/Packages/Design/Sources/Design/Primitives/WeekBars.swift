@@ -1,5 +1,6 @@
 import Accessibility
 import SwiftUI
+import UIKit
 
 /// A bar for every week: points over a level that is what was usually projected, or changes, up or down from zero. One level
 /// and no line from week to week: the bars are the data, and a line between them would look like more of it.
@@ -29,7 +30,8 @@ public struct WeekBars: View {
           ForEach(weeks.indices, id: \.self) { index in bar(index, plot) }
         }
         .contentShape(Rectangle())
-        .gesture(scrub(space.size.width), isEnabled: picked != nil)
+        .gesture(SpatialTapGesture().onEnded { pick(at: $0.location.x, space.size.width) }, isEnabled: picked != nil)
+        .gesture(SidewaysPan(isEnabled: picked != nil) { pick(at: $0, space.size.width) })
       }
       .frame(height: height)
       .clipShape(UnevenRoundedRectangle(topLeadingRadius: 14, bottomLeadingRadius: 6, bottomTrailingRadius: 6, topTrailingRadius: 14, style: .continuous))
@@ -65,15 +67,38 @@ public struct WeekBars: View {
   /// Every week, or the ends at sizes where they'd run together.
   private func labelled(_ index: Int) -> Bool { !size.isAccessibilitySize || index == 0 || index == weeks.count - 1 }
 
-  /// A sideways drag, or a tap. One that goes up or down is the page's.
-  private func scrub(_ width: CGFloat) -> some Gesture {
-    DragGesture(minimumDistance: 0)
-      .onChanged { drag in
-        guard abs(drag.translation.width) >= abs(drag.translation.height), !weeks.isEmpty else { return }
-        let step = (width - 2 * Plot.inset) / CGFloat(weeks.count)
-        let index = Swift.min(weeks.count - 1, Swift.max(0, Int((drag.location.x - Plot.inset) / step)))
-        if picked?.wrappedValue != weeks[index].week { picked?.wrappedValue = weeks[index].week }
-      }
+  private func pick(at x: CGFloat, _ width: CGFloat) {
+    guard !weeks.isEmpty else { return }
+    let step = (width - 2 * Plot.inset) / CGFloat(weeks.count)
+    let index = Swift.min(weeks.count - 1, Swift.max(0, Int((x - Plot.inset) / step)))
+    if picked?.wrappedValue != weeks[index].week { picked?.wrappedValue = weeks[index].week }
+  }
+}
+
+/// A drag along the chart. One that starts up or down is never taken, so the page scrolls from anywhere on it, which it doesn't
+/// under a drag of SwiftUI's own.
+private struct SidewaysPan: UIGestureRecognizerRepresentable {
+  let isEnabled: Bool
+  let moved: (CGFloat) -> Void
+
+  func makeCoordinator(converter: CoordinateSpaceConverter) -> Judge { Judge() }
+  func makeUIGestureRecognizer(context: Context) -> UIPanGestureRecognizer {
+    let pan = UIPanGestureRecognizer()
+    pan.delegate = context.coordinator
+    pan.isEnabled = isEnabled
+    return pan
+  }
+  func updateUIGestureRecognizer(_ pan: UIPanGestureRecognizer, context: Context) { pan.isEnabled = isEnabled }
+  func handleUIGestureRecognizerAction(_ pan: UIPanGestureRecognizer, context: Context) {
+    if pan.state == .began || pan.state == .changed { moved(context.converter.localLocation.x) }
+  }
+
+  final class Judge: NSObject, UIGestureRecognizerDelegate {
+    func gestureRecognizerShouldBegin(_ recognizer: UIGestureRecognizer) -> Bool {
+      guard let pan = recognizer as? UIPanGestureRecognizer else { return false }
+      let speed = pan.velocity(in: pan.view)
+      return abs(speed.x) > abs(speed.y)
+    }
   }
 }
 

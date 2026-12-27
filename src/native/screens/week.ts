@@ -107,7 +107,7 @@ const sentence = (s: Session, m: Move): Part[] => {
       const start = [say('Start '), who(m.inId), ...(m.outId ? [say(' over '), who(m.outId), ...(at ? [say(` at ${at}`)] : [])] : [say(` in your empty ${at} slot`)])]
       if (m.play == null) return start
       const he = m.inId && isTeamUnit(s.data.players[m.inId]?.pos) ? 'It’s' : 'He’s'
-      return [...start, say(`. ${he} ${pct(m.play)} to play.`), ...(!m.backup ? [] : m.backup === m.outId ? [say(' If he sits, keep '), who(m.backup), say(' in')] : [say(' If he sits, start '), who(m.backup)])]
+      return [...start, say(`. ${he} ${pct(m.play)} to play.`), ...(m.backup ? [say(' If he sits, start '), who(m.backup)] : [])]
     }
     case 'fill':
       return [say('Add '), who(m.inId), ...(m.outId ? [say(' for '), who(m.outId), say(', who can’t score this week')] : [say(` for the empty ${at} slot`)])]

@@ -94,12 +94,7 @@ public struct Segments<Value: Hashable>: View {
   private var menu: some View {
     Menu {
       ForEach(options, id: \.value) { option in
-        Button {
-          selection = option.value
-        } label: {
-          Text(option.title)
-          if option.value == selection { Image(Icon.check) }
-        }
+        MenuOption(option.title, isOn: option.value == selection) { selection = option.value }
       }
     } label: {
       HStack(spacing: 8) {

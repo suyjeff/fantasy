@@ -18,16 +18,19 @@ extension XCTestCase {
     /// A tab, and one of its parts by its name.
     @MainActor
     func go(_ app: XCUIApplication, to tab: String, _ part: String? = nil) {
-        app.tabBars.buttons[tab].firstMatch.tap()
+        let button = app.tabBars.buttons[tab].firstMatch
+        // The bar shrinks on the way down a page, and its other tabs with it.
+        for _ in 0..<3 where !button.exists { app.swipeDown() }
+        button.tap()
         // At the largest type they are in a menu.
         if app.launchArguments.contains(where: { $0.contains("Accessibility") }) {
             XCTAssertTrue(app.buttons["segments"].firstMatch.waitForExistence(timeout: 20), "\(tab) didn't open")
-            if let part { pick(part, from: "segments", app) }
+            if let part, app.buttons["segments"].firstMatch.value as? String != part { pick(part, from: "segments", app) }
             return
         }
-        let button = segment(part ?? ["Team": "Lineup", "Trades": "Ideas"][tab] ?? "Power Rank", of: tab, app)
-        XCTAssertTrue(button.waitForExistence(timeout: 20), "\(tab) didn't open")
-        if part != nil { button.tap() }
+        let control = segment(part ?? ["Team": "Lineup", "Trades": "Ideas"][tab] ?? "Power Rank", of: tab, app)
+        XCTAssertTrue(control.waitForExistence(timeout: 20), "\(tab) didn't open")
+        if part != nil { control.tap() }
     }
     /// The button for a part, in the control that is named after its tab.
     @MainActor

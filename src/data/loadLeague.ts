@@ -578,7 +578,7 @@ export const loadLeagueData = async (
     })
     valueWeeks = playedWeeks
     pointsSource = statWeeks ? 'stats' : 'matchups'
-    if (!statWeeks) warnings.push('Sleeper stats feed unavailable; replacement level is estimated from rostered players only.')
+    if (!statWeeks) warnings.push('Sleeper’s stats didn’t load, so what a free agent is worth is estimated from rostered players.')
     else if (statWeeks < playedWeeks.length) warnings.push(`Player stats are missing for ${playedWeeks.length - statWeeks} ${playedWeeks.length - statWeeks === 1 ? 'week' : 'weeks'}. ${playedWeeks.length - statWeeks === 1 ? 'That week counts' : 'Those weeks count'} rostered players only.`)
   } else {
     // Preseason: nothing scored yet. Use last season as a proxy for player value.
@@ -602,7 +602,7 @@ export const loadLeagueData = async (
       valueWeeks = Object.keys(weekPoints).map(Number)
       valueSeason = prevSeason
       pointsSource = valueWeeks.length ? 'proxy-matchups' : 'none'
-      if (valueWeeks.length) warnings.push('Stats feed unavailable; player values use last year’s league matchups (rostered players only).')
+      if (valueWeeks.length) warnings.push('Last year’s stats didn’t load, so values come from last year’s matchups and leave out players nobody had.')
     }
     if (pointsSource === 'none') warnings.push('No scoring data available yet. Player values will appear after week 1.')
     else warnings.push(`Season not started: player values are based on ${prevSeason} results with this league’s scoring.`)
