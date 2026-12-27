@@ -211,13 +211,15 @@ final class WeekTests: XCTestCase {
         let (model, mine) = (app.descendants(matching: .any)["model"], app.descendants(matching: .any)["yours"])
         XCTAssertTrue(model.waitForExistence(timeout: 10), "It has no figure of the model's")
         XCTAssertFalse(mine.exists, "There is a read before one is set")
-        // The tool aims a little off now and then, as a finger does.
         let slider = app.sliders["your-read"]
         reach(slider, app)
         let read = "minus 25 percent"
-        for tries in 0..<4 where !said(slider.value as? String ?? "").contains(read) {
-            slider.adjust(toNormalizedSliderPosition: 1.0 / 6 - 0.04 * Double(tries))
+        // The tool aims a little off now and then, as a finger does, to either side.
+        var aim = 1.0 / 6
+        for _ in 0..<6 where !said(slider.value as? String ?? "").contains(read) {
+            slider.adjust(toNormalizedSliderPosition: aim)
             Thread.sleep(forTimeInterval: 1)
+            aim += said(slider.value as? String ?? "").contains("minus 50") ? 0.04 : -0.04
         }
         XCTAssertTrue(said(slider.value as? String ?? "").contains(read), "The slider says \(slider.value ?? "nothing")")
         XCTAssertTrue(mine.waitForExistence(timeout: 10), "No read was set")
