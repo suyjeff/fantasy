@@ -43,6 +43,9 @@ extension XCTestCase {
             if [.contrast, .dynamicType].contains(issue.auditType), abs(frame.width - frame.height) < 2, issue.element?.label.wholeMatch(of: /\p{Lu}{1,3}|vs/) != nil { return true }
             // A trade's letter in its circle, which is one size like them.
             if issue.auditType == .dynamicType, ["A", "B", "C", "D"].contains(issue.element?.label), frame.height <= 26 { return true }
+            // His team's pill on a player's page: it measures the team's picture in it against the pill. The name on it is held to 4.5:1
+            // on every NFL team's colour by ContrastTests.
+            if issue.auditType == .contrast, let pill = issue.element, pill.identifier.hasPrefix("open team/"), frame.height <= 44 { return true }
             // One without an element, or past the screen's ends, can't be found to be looked at. ContrastTests has every pair.
             if issue.auditType == .contrast, frame.isEmpty || frame.maxY <= 0 || frame.maxY > app.frame.maxY { return true }
             // A button that can't be pressed yet is dimmed on purpose.
