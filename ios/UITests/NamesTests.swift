@@ -9,6 +9,8 @@ final class NamesTests: XCTestCase {
         keep(app.screenshot(), as: "names-week")
         app.swipeUp()
         keep(app.screenshot(), as: "names-week-2")
+        // The bar shrinks on the way down, and its other tabs with it.
+        app.swipeDown()
         for (tab, pages) in [("Team", ["Lineup", "Waivers", "Roster"]), ("Trades", ["Ideas", "Targets"]), ("League", ["Power", "Standings", "Playoffs"])] {
             app.tabBars.buttons[tab].firstMatch.tap()
             for page in pages {

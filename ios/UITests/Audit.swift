@@ -27,6 +27,10 @@ extension XCTestCase {
             // It measures words against the glass's own highlights. ContrastTests holds these colours to 4.5:1.
             if issue.auditType == .contrast, issue.element?.identifier.hasPrefix("glass-") == true { return true }
             if issue.auditType == .contrast, !frame.isEmpty, frame.maxY > faded || glass.contains(where: { $0.intersects(frame) }) { return true }
+            // An injury on a picture's corner: it measures the letters against the photo round them. ContrastTests holds these too.
+            if issue.auditType == .contrast, ["Q", "D", "O", "IR", "PUP", "SUS"].contains(issue.element?.label), frame.height < 20 { return true }
+            // One without an element, or past the screen's end, can't be found to be looked at. ContrastTests has every pair.
+            if issue.auditType == .contrast, frame.isEmpty || frame.maxY > app.frame.maxY { return true }
             // A button that can't be pressed yet is dimmed on purpose.
             if issue.auditType == .contrast, let element = issue.element, !element.isEnabled { return true }
             if issue.auditType == .sufficientElementDescription, issue.element?.label.isEmpty != false, system.contains(where: { $0.intersects(frame) }) { return true }
@@ -114,9 +118,10 @@ extension XCTestCase {
                 let shared = element.intersection(frame)
                 return !shared.isNull && shared.width * shared.height >= frame.width * frame.height * 0.3
             }
-            // A setting's name is left to the control beside or under it, which says it, and initials to the name beside them.
+            // A setting's name is left to the control beside or under it, which says it, and initials to the name beside them,
+            // with the circle round them read as a bracket now and then.
             let near = seen.filter { $0.frame.insetBy(dx: 0, dy: -60).intersects(frame.insetBy(dx: -screen.width, dy: 0)) }
-            let isSaid = near.contains { $0.label.localizedCaseInsensitiveContains(words.string) } || words.string.wholeMatch(of: /[A-Z]{2}/) != nil && !near.isEmpty
+            let isSaid = near.contains { $0.label.localizedCaseInsensitiveContains(words.string) } || words.string.wholeMatch(of: /\W?[A-Z]{2}\W?/) != nil && !near.isEmpty
             return covered || isSaid || words.string == "1x" ? nil : "\"\(words.string)\" at \(frame.integral)"
         }
     }

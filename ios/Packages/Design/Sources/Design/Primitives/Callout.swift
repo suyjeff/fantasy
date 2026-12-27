@@ -28,24 +28,24 @@ public struct Callout: View {
   }
 
   public var body: some View {
-    VStack(alignment: .leading, spacing: 0) {
-      HStack(alignment: .firstTextBaseline, spacing: 10) {
-        IconImage(kind.icon).toned(.accent).alignmentGuide(.firstTextBaseline) { $0[.bottom] - 5 }
+    HStack(alignment: .firstTextBaseline, spacing: 10) {
+      IconImage(kind.icon).toned(.accent).alignmentGuide(.firstTextBaseline) { $0[.bottom] - 5 }.accessibilityHidden(true)
+      VStack(alignment: .leading, spacing: 0) {
         VStack(alignment: .leading, spacing: 2) {
           if let title { Text(title).textRole(.rowName) }
           Text(text).textRole(.prose)
         }
         .fixedSize(horizontal: false, vertical: true)
-        Spacer(minLength: 0)
-      }
-      .accessibilityElement(children: .ignore)
-      .accessibilityLabel(Spoken.sentence([kind.spoken, title, text]))
-      .accessibilityAddTraits(.isStaticText)
-      if let actionTitle {
-        Button(action: action) {
-          Text(actionTitle).textRole(.rowName).frame(minHeight: 44).contentShape(Rectangle())
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Spoken.sentence([kind.spoken, title, text]))
+        .accessibilityAddTraits(.isStaticText)
+        if let actionTitle {
+          Button(action: action) {
+            Text(actionTitle).textRole(.rowName).toned(.accent).frame(minHeight: 44).contentShape(Rectangle())
+          }
+          .buttonStyle(.row)
         }
-        .buttonStyle(.row)
       }
     }
     .foregroundStyle(Color.ink(.insight))

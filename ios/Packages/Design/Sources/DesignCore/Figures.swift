@@ -43,8 +43,8 @@ public struct WeekValue: Identifiable, Hashable, Sendable {
 }
 
 public enum Initials {
-  /// The first letters of a name's first `count` words.
+  /// The first letters of a name's first `count` words. A sign on its own, as in "Quill & Sons", isn't one.
   public static func of(_ name: String, count: Int = 2) -> String {
-    name.split(whereSeparator: \.isWhitespace).prefix(count).compactMap { $0.first.map { String($0).uppercased() } }.joined()
+    name.split(whereSeparator: \.isWhitespace).filter { $0.count > 1 || $0.first.map { !($0.isPunctuation || $0.isASCII && $0.isSymbol) } == true }.prefix(count).compactMap { $0.first.map { String($0).uppercased() } }.joined()
   }
 }

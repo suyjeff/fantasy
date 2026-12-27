@@ -34,19 +34,22 @@ struct RacePart: View {
                 if !head.title.isNone { LabeledContent("Your title odds", value: head.title.text).labeledContentStyle(.figure) }
             }
         }
-        Panel {
-            if LeagueWords.plays(slice) {
-                Menus {
-                    Button("What If…") { app.whatIf = WhatIfArg() }.contentAction().accessibilityHint("Pick winners and see the odds change")
-                    Button("Simulate the Season") { app.trail.open(.season) }.contentAction().accessibilityHint("Plays it to the end once").accessibilityIdentifier("open season")
+        let race = LeagueWords.race(slice)
+        if open.count > 1 || LeagueWords.plays(slice) || race != nil {
+            PageHead {
+                FilterRow {
+                    if open.count > 1 {
+                        OptionMenu("Odds", selection: Binding { odds } set: { picked = $0 }, options: open.map { .init($0, $0.title) })
+                    }
+                    if LeagueWords.plays(slice) {
+                        Button("What If…") { app.whatIf = WhatIfArg() }.contentAction().accessibilityHint("Pick winners and see the odds change")
+                        Button("Simulate the Season") { app.trail.open(.season) }.contentAction().accessibilityHint("Plays it to the end once").accessibilityIdentifier("open season")
+                    }
                 }
+                if let race { Text(race).detailed() }
             }
-            if open.count > 1 {
-                OptionMenu("Odds", selection: Binding { odds } set: { picked = $0 }, options: open.map { .init($0, $0.title) })
-            } else {
-                Text(odds.title).textRole(.sectionHeader).accessibilityAddTraits(.isHeader)
-            }
-            if let race = LeagueWords.race(slice) { Text(race).detailed() }
+        }
+        Panel(odds.title) {
             Lines(slice.rows) { row in
                 RaceRow(line: row, figure: odds.figure(row), odds: odds)
             }

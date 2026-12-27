@@ -106,19 +106,23 @@ private struct LastPanel: View {
     let last: LastResult
 
     var body: some View {
-        Panel("Week \(last.week) Result") {
+        Panel {
             if let opponent = last.opponent {
-                Opens(.team(opponent.id), said: Spoken.sentence([spoken, "against \(opponent.name)"])) { line(opponent) }
+                Opens(.team(opponent.id), said: Spoken.sentence(["Week \(last.week) result", spoken, "against \(opponent.name)"])) { line(opponent) }
             } else {
-                line(nil).accessibilityElement(children: .ignore).accessibilityLabel(spoken).accessibilityAddTraits(.isStaticText)
+                line(nil).accessibilityElement(children: .ignore).accessibilityLabel(Spoken.sentence(["Week \(last.week) result", spoken])).accessibilityAddTraits(.isStaticText)
             }
         }
     }
 
     private func line(_ opponent: TeamRef?) -> some View {
-        Beside {
-            Text(WeekWords.result(last)).textRole(.rowFigure).toned(last.result == .win ? .pos : last.result == .loss ? .neg : .neutral)
-            if let opponent { Text("vs \(opponent.name)").detailed() }
+        Beside(spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Week \(last.week) Result").textRole(.sectionHeader)
+                if let opponent { Text("vs \(opponent.name)").detailed() }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            Text(WeekWords.result(last)).textRole(.rowFigure).lineLimit(1).toned(last.result == .win ? .pos : last.result == .loss ? .neg : .neutral)
         }
     }
 

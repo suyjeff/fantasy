@@ -70,10 +70,12 @@ import Testing
     }
   }
 
-  /// A comparison's best figure.
+  /// A comparison's best figure, and a player who is out on his picture's corner.
   @Test("Words on a filled figure", arguments: Look.allCases)
   func best(_ look: Look) throws {
-    #expect(try Catalog.color(.onAccent, look).contrast(with: Catalog.color(.up, look)) >= look.least, "\(look)")
+    for fill in [Ink.up, .down] {
+      #expect(try Catalog.color(.onAccent, look).contrast(with: Catalog.color(fill, look)) >= look.least, "\(fill) in \(look)")
+    }
   }
 
   @Test("Words on a filled button", arguments: Look.allCases)

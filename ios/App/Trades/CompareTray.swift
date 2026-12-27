@@ -146,7 +146,7 @@ private struct ComparePage: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(title).detailed()
                 HStack(spacing: 8) {
-                    HStack(spacing: -8) { ForEach(players.prefix(3), id: \.id) { Face(player: $0, size: 28) } }
+                    HStack(spacing: -8) { ForEach(players.prefix(3), id: \.id) { Face(player: $0, size: 28, marked: players.count == 1) } }
                     Text(TradeWords.names(players)).textRole(.rowName).fixedSize(horizontal: false, vertical: true)
                 }
             }

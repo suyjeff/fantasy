@@ -110,8 +110,8 @@ public enum TeamWords {
     let parts = [row.posRank, row.bye.map { "Bye \($0)" }, row.read.map { "Your read \($0.text)" }].compactMap { $0 }
     return parts.isEmpty ? nil : parts.joined(separator: " · ")
   }
-  /// Those with news in the last day, as the engine orders them.
-  public static func news(_ rows: [RosterLine]) -> [RosterLine] { rows.filter { $0.fresh } }
+  /// Those with a headline in the last day, as the engine orders them.
+  public static func news(_ rows: [RosterLine]) -> [RosterLine] { rows.filter { $0.fresh && $0.news != nil } }
 }
 
 /// What a claim's tray says: the move's own words and figures when he is one of your moves, and otherwise what he would add.

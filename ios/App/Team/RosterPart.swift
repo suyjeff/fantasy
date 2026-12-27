@@ -27,7 +27,7 @@ struct RosterPart: View {
         if !news.isEmpty {
             Panel("New Today") {
                 Lines(news) { row in
-                    PlayerLine(row.player, detail: nil, note: row.news?.headline, said: [row.news?.headline ?? "has news"]) {}
+                    PlayerLine(row.player, detail: nil, note: row.news?.headline, said: [row.news?.headline]) {}
                 }
             }
         }

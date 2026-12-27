@@ -41,7 +41,7 @@ struct MatchupHeader: View {
     private func column(_ side: SideScore) -> some View {
         VStack(spacing: 2) {
             Crest(team: side.team, size: 52).padding(.bottom, 6)
-            Text(side.team.name).textRole(.rowName).lineLimit(size.isAccessibilitySize ? nil : 2)
+            Text(side.team.name).textRole(.rowName).lineLimit(size.isAccessibilitySize ? nil : 3)
             Text(side.record).detailed()
             Spacer(minLength: 4)
             ScoreText(side.score, role: .heroScore)

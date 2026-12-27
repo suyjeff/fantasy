@@ -51,12 +51,13 @@ struct Onward: View {
 struct Face: View {
     let player: PlayerRef
     var size: CGFloat = 36
-    /// Why he may not play is on its corner, unless it is said beside him.
+    /// Why he may not play is on its corner, as an injury report's letter so it keeps off the words beside it, unless it is said
+    /// there.
     var marked = true
 
     var body: some View {
         PlayerAvatar(
-            player.picture, name: player.name, isDefense: player.unit, size: size, status: marked ? player.injury.map { PlayerAvatar.Status($0, out: player.out) } : nil)
+            player.picture, name: player.name, isDefense: player.unit, size: size, status: marked ? player.injury.map { PlayerAvatar.Status($0.uppercased() == "OUT" ? "O" : $0, out: player.out) } : nil)
     }
 }
 

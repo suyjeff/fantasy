@@ -99,7 +99,7 @@ private struct WhatIfBar: View {
         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
         .padding(.horizontal, 16)
         .padding(.vertical, 6)
-        .background(.bar)
+        .background(Color.page)
         .motion(.settle, value: mine?.figure.text)
         .sensoryFeedback(.tick, trigger: WhatIfWords.count(arg))
     }

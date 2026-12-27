@@ -186,8 +186,8 @@ final class WeekTests: XCTestCase {
         // The tool aims a little off now and then, as a finger does.
         let slider = app.sliders["your-read"]
         let read = "minus 25 percent"
-        for _ in 0..<4 where !said(slider.value as? String ?? "").contains(read) {
-            slider.adjust(toNormalizedSliderPosition: 1.0 / 6)
+        for tries in 0..<4 where !said(slider.value as? String ?? "").contains(read) {
+            slider.adjust(toNormalizedSliderPosition: 1.0 / 6 - 0.04 * Double(tries))
             Thread.sleep(forTimeInterval: 1)
         }
         XCTAssertTrue(said(slider.value as? String ?? "").contains(read), "The slider says \(slider.value ?? "nothing")")

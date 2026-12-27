@@ -26,7 +26,7 @@ struct GlanceView: View {
             }
         }
         // A widget can't grow with its words.
-        .dynamicTypeSize(...DynamicTypeSize.xLarge)
+        .dynamicTypeSize(...DynamicTypeSize.large)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(spoken)
     }

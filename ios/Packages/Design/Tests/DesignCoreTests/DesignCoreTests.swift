@@ -41,6 +41,8 @@ import Testing
     #expect(Initials.of("Rowan  de la Cruz") == "RD")
     #expect(Initials.of("éric", count: 1) == "É")
     #expect(Initials.of("  ") == "")
+    #expect(Initials.of("Quill & Sons") == "QS")
+    #expect(Initials.of("🏈 CHAMPS") == "🏈C")
   }
 
   @Test func tones() {

@@ -40,11 +40,15 @@ private struct PowerPart: View {
         }
     }
 
-    private func page(_ slice: PowerSlice) -> some View {
-        Panel {
-            OptionMenu("Ranked by", selection: $ranking, options: LeagueWords.rankings(slice).map { .init($0, $0.title, detail: $0.key) })
+    @ViewBuilder private func page(_ slice: PowerSlice) -> some View {
+        PageHead {
+            FilterRow {
+                OptionMenu("Ranked by", selection: $ranking, options: LeagueWords.rankings(slice).map { .init($0, $0.title, detail: $0.key) })
+                if let week = slice.week { Button("Watch Week \(week)'s Reveal") { app.reveal = RevealShown(week: week, seen: false) }.contentAction() }
+            }
             Text(ranking.key).detailed()
-            if let week = slice.week { Button("Watch Week \(week)'s Reveal") { app.reveal = RevealShown(week: week, seen: false) }.contentAction() }
+        }
+        Panel {
             VStack(spacing: 0) {
                 ForEach(LeagueWords.ranked(slice, by: ranking), id: \.line.team.id) { row in
                     TeamLine(
