@@ -58,7 +58,7 @@ private struct ComparePage: View {
     @Environment(\.dynamicTypeSize) private var size
 
     var body: some View {
-        if !slice.verdict.isEmpty { Banner(slice.verdict, icon: .trophy).onPage() }
+        if !slice.verdict.isEmpty { Banner(CompareWords.verdict(slice), icon: .trophy).onPage() }
         ForEach(slice.columns.filter(\.out), id: \.letter) { column in
             Banner("Trade \(column.letter): a player changed teams or the FAAB is spent. Edit or remove this trade.", icon: .alert, urgent: true).onPage()
         }
@@ -81,12 +81,11 @@ private struct ComparePage: View {
                 .padding(.horizontal, 14)
                 .padding(.top, 16)
                 .padding(.bottom, 10)
-                .accessibilityHidden(true)
             }
             Panel { measures }
         default:
             Panel {
-                tiles.padding(.bottom, 14)
+                heads.padding(.bottom, 8)
                 measures
             }
         }
@@ -113,6 +112,9 @@ private struct ComparePage: View {
                 column(b, money(slice.columns[1], end), trails: true)
             }
         }
+        .said(Spoken.sentence([title] + zip(slice.columns, [a, b]).map { side, players in
+            "Trade \(side.letter), \(TradeWords.list(players.map(\.name) + (money(side, end) > 0 ? ["\(money(side, end)) dollars"] : [])))"
+        }))
     }
     private func column(_ players: [PlayerRef], _ money: Int, trails: Bool) -> some View {
         VStack(alignment: trails ? .trailing : .leading, spacing: 0) {
@@ -128,7 +130,7 @@ private struct ComparePage: View {
     // ---------- The measures ----------
 
     private var measures: some View {
-        VStack(spacing: slice.columns.count > 2 ? 12 : 4) {
+        VStack(spacing: 0) {
             // Two have their points in the halves over this.
             Comparison(CompareWords.rows(slice).dropFirst(slice.columns.count == 2 ? 1 : 0).map { ComparisonRow($0.title, $0.figures, best: $0.best) }, names: slice.columns.map { "Trade \($0.letter)" })
             if slice.columns.contains(where: { $0.odds != nil }) {
@@ -141,30 +143,26 @@ private struct ComparePage: View {
 
     /// As the figures above it stand, but a word: a pill where there is room for one, and otherwise its icon over it.
     @ViewBuilder private var accept: some View {
-        let label = Text("They accept").textRole(.detail).foregroundStyle(Ink.detail)
         if slice.columns.count == 2, !size.isAccessibilitySize {
             HStack(spacing: 8) {
                 pill(slice.columns[0].odds).frame(maxWidth: .infinity, alignment: .leading)
-                label.lineLimit(1).fixedSize()
+                Text("They accept").detailed().lineLimit(1).fixedSize()
                 pill(slice.columns[1].odds).frame(maxWidth: .infinity, alignment: .trailing)
             }
             .frame(minHeight: 44)
         } else {
-            VStack(spacing: 4) {
-                label
-                HStack(alignment: .top, spacing: Card.seam) {
-                    ForEach(slice.columns, id: \.letter) { column in
-                        VStack(spacing: 2) {
-                            if let odds = column.odds {
-                                IconImage(odds.tone == .pos ? .helps : odds.tone == .neg ? .hurts : .unsure, size: 20)
-                                Text(odds.label).textRole(.detail).lineLimit(2).minimumScaleFactor(0.8).multilineTextAlignment(.center)
-                            } else {
-                                Text("–")
-                            }
+            MeasureRow("They accept") {
+                ForEach(slice.columns, id: \.letter) { column in
+                    VStack(spacing: 2) {
+                        if let odds = column.odds {
+                            IconImage(odds.tone == .pos ? .helps : odds.tone == .neg ? .hurts : .unsure, size: 20)
+                            Text(odds.label).textRole(.label).lineLimit(2).minimumScaleFactor(0.8).multilineTextAlignment(.center)
+                        } else {
+                            Text("–")
                         }
-                        .toned(tone(column.odds))
-                        .frame(maxWidth: .infinity)
                     }
+                    .toned(tone(column.odds))
+                    .frame(maxWidth: .infinity)
                 }
             }
         }
@@ -178,28 +176,31 @@ private struct ComparePage: View {
     // ---------- Three or four ----------
 
     /// Each over its column of figures.
-    private var tiles: some View {
-        let stacked = size.isAccessibilitySize
-        let layout = stacked ? AnyLayout(VStackLayout(spacing: Card.seam)) : AnyLayout(HStackLayout(spacing: Card.seam))
-        return layout {
-            ForEach(Array(slice.columns.enumerated()), id: \.element.letter) { index, column in
-                Button { open(column.deal) } label: {
-                    let inside = stacked ? AnyLayout(HStackLayout(spacing: 12)) : AnyLayout(VStackLayout(spacing: 6))
-                    inside {
-                        LetterBadge(letter: column.letter, best: column.best.contains(.lineup))
-                        if !stacked { Overlapped(Array(column.gets.prefix(2))) { Face(player: $0, size: 26, marked: false) } }
-                        Text(column.with).textRole(.detail).lineLimit(2).multilineTextAlignment(stacked ? .leading : .center)
-                    }
-                    .padding(.horizontal, stacked ? 14 : 5)
-                    .padding(.vertical, 12)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: stacked ? .leading : .top)
-                    .cell(first: stacked || index == 0, last: stacked || index == slice.columns.count - 1)
+    @ViewBuilder private var heads: some View {
+        if size.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: 8) {
+                ForEach(slice.columns, id: \.letter) { column in
+                    head(column) { HStack(spacing: 12) { badge(column); Text(column.with).textRole(.detail) }.frame(maxWidth: .infinity, minHeight: 44, alignment: .leading) }
                 }
-                .buttonStyle(.tile)
-                .accessibilityLabel(column.spoken)
+            }
+        } else {
+            MeasureRow(nil) {
+                ForEach(slice.columns, id: \.letter) { column in
+                    head(column) {
+                        VStack(spacing: 6) {
+                            badge(column)
+                            Overlapped(Array(column.gets.prefix(2))) { Face(player: $0, size: 26, marked: false) }
+                            Text(column.with).textRole(.detail).lineLimit(2).minimumScaleFactor(0.8).multilineTextAlignment(.center)
+                        }
+                        .frame(maxWidth: .infinity)
+                    }
+                }
             }
         }
-        .fixedSize(horizontal: false, vertical: true)
+    }
+    private func badge(_ column: CompareSlice.Column) -> some View { LetterBadge(letter: column.letter, best: column.best.contains(.lineup)) }
+    private func head(_ column: CompareSlice.Column, @ViewBuilder _ label: () -> some View) -> some View {
+        Button { open(column.deal) } label: { label().contentShape(Rectangle()) }.buttonStyle(.tile).accessibilityLabel(column.spoken)
     }
 
     /// Its tray, or the builder for one with money or a third team in it.
@@ -233,9 +234,9 @@ private struct TradeHalf: View {
 
 extension CompareSlice.Column {
     fileprivate var with: String { TradeWords.list(partners.map(\.name)) }
-    /// "Open trade A with Fourth & Long, send Cam Skattebo, get Saquon Barkley".
+    /// "Open trade A with Fourth & Long, plus 2.0 points a week, send Cam Skattebo, get Saquon Barkley".
     fileprivate var spoken: String {
-        Spoken.sentence(["Open trade \(letter) with \(with)", said("send", sends), said("get", gets)])
+        Spoken.sentence(["Open trade \(letter) with \(with)", lineup.isNone ? nil : "\(Spoken.figure(lineup.text)) points a week", said("send", sends), said("get", gets)])
     }
     private func said(_ verb: String, _ players: [PlayerRef]) -> String? { players.isEmpty ? nil : "\(verb) \(TradeWords.list(players.map(\.name)))" }
 }

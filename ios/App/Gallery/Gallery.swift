@@ -9,7 +9,7 @@ struct Gallery: View {
     enum Page: Int, CaseIterable {
         case type = 1, themes, cards, rows, pairs, figures, charts, words, pictures, controls, widgets
 
-        var title: String { rawValue == 1 ? "Type and Colour" : "\(self)".capitalized }
+        var title: String { rawValue == 1 ? "Type and Color" : "\(self)".capitalized }
     }
 
     /// The page the app was asked to open, or nil for the app itself.

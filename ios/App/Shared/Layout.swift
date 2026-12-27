@@ -35,6 +35,8 @@ struct Lines<Item, Line: View>: View {
         VStack(alignment: .leading, spacing: 0) {
             ForEach(Array(items.enumerated()), id: \.offset) { _, item in line(item) }
         }
+        // A row has its own room under it, which at the end of a card would come on top of the card's.
+        .padding(.bottom, -8)
     }
 }
 

@@ -39,7 +39,6 @@ private struct PlayerPage: View {
         if let yours = slice.yours, PlayerWords.readable(slice) { YourReadPanel(slice: slice, yours: yours, league: league) }
         if !slice.notes.isEmpty { Panel("Outlook") { Reasons(slice.notes.map { Reason($0) }).padding(.top, 4) } }
         if !slice.news.isEmpty { Panel("News") { Lines(slice.news) { NewsRow(news: $0) } } }
-        if let owner = slice.owner { Panel("Fantasy Team") { TeamLine(team: owner, detail: owner.owner) {} } }
     }
 
     private var cells: [StatItem] {

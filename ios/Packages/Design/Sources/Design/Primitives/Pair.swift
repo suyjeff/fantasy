@@ -8,7 +8,11 @@ public enum PairMark: Sendable {
   case versus, swap, icon(Icon), none
 
   func side(small: Bool) -> CGFloat {
-    if case .versus = self { small ? 26 : 34 } else { 34 }
+    switch self {
+    case .versus: small ? 26 : 34
+    case .none: 0
+    default: 34
+    }
   }
 }
 
@@ -78,6 +82,8 @@ public struct Pair<Side: View>: View {
       .multilineTextAlignment(trails ? .trailing : .leading)
       .environment(\.trails, trails)
       .padding(size.padding)
+      // Clear of the mark, which is over this side's first letters.
+      .padding(.leading, size == .inset && !first && !stacked && middle > 0 ? 8 : 0)
       .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: trails ? .topTrailing : .topLeading)
       .ground(
         mine == place || themes != nil ? .hero : size.ground,
@@ -236,8 +242,9 @@ private struct FullHalf: View {
       .lineLimit(1).minimumScaleFactor(0.6)
       .padding(.top, 8)
     if side.state != nil || side.expected != nil {
+      // Both at the outer edge: across the seam from each other, two projections read as one figure.
       ViewThatFits(in: .horizontal) {
-        Outward { state; Spacer(minLength: 4); expected }
+        Outward(spacing: 10) { expected; state }
         state
       }
       .foregroundStyle(Ink.detail)
@@ -276,7 +283,6 @@ private struct SmallHalf: View {
         .textRole(.large, quiet: side.kind == .projected)
         .foregroundStyle(side.kind == .projected ? Ink.detail : Ink.words)
         .contentTransition(.numericText())
-      Spacer(minLength: 0)
       if let expected = side.expected { Text(expected).textRole(.smallFigure, quiet: true).foregroundStyle(Ink.detail) }
     }
     .lineLimit(1)

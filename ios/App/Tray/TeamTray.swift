@@ -54,18 +54,23 @@ private struct TeamPage: View {
             }
         }
         let played = slice.weeks.filter { $0.opponent != nil }
-        if !played.isEmpty { Panel("Results") { Lines(Array(played.reversed())) { result($0) } } }
+        if !played.isEmpty {
+            Panel("Results") {
+                if let streak = LeagueWords.streak(slice.streak) { Text(streak.prefix(1).uppercased() + streak.dropFirst()) }
+            } content: {
+                Lines(Array(played.reversed())) { result($0) }
+            }
+        }
     }
 
     // ---------- Who it is ----------
 
     @ViewBuilder private var head: some View {
         let (seed, status) = (slice.seed.map { "\(Figures.place($0)) seed" }, slice.status.map(LeagueWords.status))
-        let marks = [seed, status].compactMap { $0 }
-        Identity(name: slice.team.name, lines: [slice.team.owner], said: [slice.team.mine ? "your team" : nil, slice.team.owner] + marks) {
+        Identity(name: slice.team.name, lines: [slice.team.owner], said: [slice.team.mine ? "your team" : nil, slice.team.owner]) {
             Crest(team: slice.team, size: 88).dynamicTypeSize(...DynamicTypeSize.large)
         } marks: {
-            if !marks.isEmpty { 
+            if seed != nil || status != nil {
                 Beside(spacing: 6) {
                     if let seed { Pill(seed) }
                     if let status {
@@ -77,11 +82,11 @@ private struct TeamPage: View {
         }
         VStack(spacing: Card.seam) {
             StatCells([
-                StatItem("Record", slice.record, note: LeagueWords.streak(slice.streak).map { .plain($0.prefix(1).uppercased() + $0.dropFirst()) }),
+                StatItem("Record", slice.record),
                 StatItem(
                     "Power Rank", slice.powerRank.map(Figures.place) ?? "–", note: slice.hold.map { .plain($0.drops) },
                     said: slice.powerRank.map { "Power Rank, \(Figures.place($0)) of \(slice.teams)" }),
-                StatItem("Average score", slice.ppg.text),
+                StatItem("Points a week", slice.ppg.text),
             ])
             let chances = [slice.playoffs.isNone ? nil : StatItem("Playoff odds", slice.playoffs.text), slice.title.isNone ? nil : StatItem("Title odds", slice.title.text)].compactMap { $0 }
             if !chances.isEmpty { StatCells(chances) }

@@ -64,8 +64,9 @@ public struct TeamPill: View {
     HStack(spacing: 7) {
       CrestPicture(picture, name: name, id: id, size: 20)
       Text(name).textRole(.label).lineLimit(1)
+      IconImage(.forward, size: 14, relativeTo: .footnote).foregroundStyle(Ink.detail).padding(.leading, -3)
     }
-    .padding(.leading, 7).padding(.trailing, 13)
+    .padding(.leading, 7).padding(.trailing, 9)
     .frame(minHeight: height)
     .ground(.box, in: Capsule())
   }

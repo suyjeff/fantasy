@@ -247,20 +247,26 @@ private struct TargetsPart: View {
         if rows.isEmpty {
             EmptyState("No Upgrades at This Position", icon: .nobody, detail: "No player on another team would start for you. Choose another position.").padding(.top, 60)
         } else {
-            FigureKey("Player", "Points a week")
+            FigureKey("Player", "Points gained a week")
             ForEach(Array(rows.enumerated()), id: \.element.player.id) { index, row in
                 PlayerLine(
-                    row.player, detail: row.team?.name ?? "Free agent", note: row.form.map { [$0.label, $0.text].compactMap { $0 }.joined(separator: ": ") },
+                    row.player, detail: Self.owner(row), note: row.form.map { [$0.label, $0.text].compactMap { $0 }.joined(separator: ": ") },
                     opens: row.team == nil ? .waiver(row.player.id) : nil,
                     said: [
                         row.team?.name ?? "free agent", "you gain \(Spoken.figure(row.add.text)) points a week", row.ownerCost.isNone ? nil : "they lose \(row.ownerCost.text)", row.form?.text,
                     ]
                 ) {
-                    RowFigures(row.add.text, under: row.ownerCost.isNone ? nil : "−\(row.ownerCost.text)", tone: .pos)
+                    RowFigures(row.add.text, tone: .pos)
                 }
                 .cardRow(first: false, last: index == rows.count - 1)
             }
         }
+    }
+
+    /// "Square Corners, loses 13.5".
+    private static func owner(_ row: TargetRow) -> String {
+        guard let team = row.team else { return "Free agent" }
+        return row.ownerCost.isNone ? team.name : "\(team.name), loses \(row.ownerCost.text)"
     }
 
     @ViewBuilder private func needs(_ rows: [NeedRow]) -> some View {

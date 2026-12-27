@@ -149,6 +149,11 @@ public enum CompareWords {
       row("Expert value", .consensus) { $0.experts.text },
     ].compactMap { $0 }
   }
+  /// Which is best at what. One sentence by itself ends as every other banner does, without a full stop.
+  public static func verdict(_ slice: CompareSlice) -> String {
+    let text = slice.verdict
+    return text.hasSuffix(".") && !text.dropLast().contains(". ") ? String(text.dropLast()) : text
+  }
   /// "Compare 2 Trades".
   public static func open(_ count: Int) -> String { count == 1 ? "Compare 1 Trade" : "Compare \(count) Trades" }
 }

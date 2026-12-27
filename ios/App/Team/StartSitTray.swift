@@ -77,7 +77,7 @@ private struct StartSitPage: View {
     /// Three or four: each at the head of his column.
     private func several(_ choices: [Choice]) -> some View {
         Panel {
-            HStack(alignment: .top, spacing: Card.seam) {
+            MeasureRow(nil) {
                 ForEach(choices) { choice in
                     Opens(.player(choice.id), said: choice.spoken, press: .tile) {
                         VStack(spacing: 4) {
@@ -89,7 +89,7 @@ private struct StartSitPage: View {
                     }
                 }
             }
-            .padding(.bottom, 12)
+            .padding(.bottom, 8)
             Comparison([row("Odds to score most", choices.map(\.option.top))] + rows(choices), names: choices.map(\.player.name))
         }
     }

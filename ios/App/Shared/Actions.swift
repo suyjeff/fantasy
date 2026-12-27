@@ -27,13 +27,17 @@ struct Cross: View {
 struct LetterBadge: View {
     let letter: String
     var best = false
+    @Environment(\.ground) private var ground
 
     var body: some View {
+        // On a hero the fill would be the ground's own.
+        let isFilled = best && ground != .hero
         Text(letter)
             .lettering(14)
-            .foregroundStyle(best ? Ink.onHero : Ink.words)
+            .foregroundStyle(isFilled ? Ink.onHero : Ink.words)
             .frame(width: 26, height: 26)
-            .background(best ? AnyShapeStyle(Ink.hero) : AnyShapeStyle(Ink.words.opacity(0.1)), in: .circle)
+            .background(isFilled ? AnyShapeStyle(Ink.hero) : AnyShapeStyle(Ink.words.opacity(ground == .hero ? 0.22 : 0.1)), in: .circle)
             .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+            .said(letter)
     }
 }

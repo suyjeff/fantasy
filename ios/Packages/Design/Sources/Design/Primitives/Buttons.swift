@@ -71,6 +71,16 @@ private struct ButtonFill<S: InsettableShape>: ViewModifier {
   }
 }
 
+/// Glass over the page, which scrolls under it, and a quiet fill on a card, which doesn't.
+private struct SegmentTrack: ViewModifier {
+  @Environment(\.ground) private var ground
+
+  func body(content: Content) -> some View {
+    let shape = RoundedRectangle(cornerRadius: 22, style: .continuous)
+    if ground == .page { content.glassEffect(.regular, in: shape) } else { content.background(Ink.words.opacity(0.06), in: shape) }
+  }
+}
+
 /// The parts of a page, across its width: one is always chosen.
 public struct Segments<Value: Hashable>: View {
   private let label: String
@@ -92,7 +102,7 @@ public struct Segments<Value: Hashable>: View {
       if size.isAccessibilitySize { menu } else { row }
     }
     .foregroundStyle(Ink.words)
-    .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+    .modifier(SegmentTrack())
     .feels(.tick, selection)
   }
 

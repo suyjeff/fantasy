@@ -48,7 +48,7 @@ final class TradesTests: XCTestCase {
         tap(app, "compare this")
         tap(app, "open compare")
         XCTAssertTrue(app.staticTexts["shows compare"].waitForExistence(timeout: 20), "They aren't side by side")
-        let measure = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Points a week, Trade A ' AND label CONTAINS ', Trade B '")).firstMatch
+        let measure = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Expert value, Trade A ' AND label CONTAINS ', Trade B '")).firstMatch
         XCTAssertTrue(measure.waitForExistence(timeout: 10), "They aren't in columns")
         Thread.sleep(forTimeInterval: 2)
         keep(app.screenshot(), as: "trades-compare-light")

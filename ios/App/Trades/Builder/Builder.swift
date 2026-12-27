@@ -188,29 +188,20 @@ private struct Verdict: View {
 
     var body: some View {
         let problems = slice.sides.reduce(0) { $0 + $1.problems.count }
-        Beside(spacing: 10) {
-            HStack(spacing: 10) {
-                if slice.active {
-                    IconImage(problems > 0 ? .alert : slice.sign, size: 28).toned(problems > 0 ? .warn : gain, neutral: .detail).contentTransition(.opacity)
-                } else {
-                    IconImage(.trades, size: 24).foregroundStyle(Ink.detail)
-                }
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(!slice.active ? TradeWords.start(slice) : slice.unpriced ? "No games left to project" : slice.word)
-                        .textRole(.label)
-                    if problems > 0 {
-                        Text(problems == 1 ? "1 problem" : "\(problems) problems").textRole(.detail).toned(.warn)
-                    } else if let yours = slice.yours {
-                        Text("\(yours.text) with your projections").detailed()
-                    }
-                }
-                .fixedSize(horizontal: false, vertical: true)
+        ViewThatFits(in: .horizontal) {
+            // In one line where it goes.
+            HStack(spacing: 12) {
+                lead(problems).fixedSize()
+                Spacer(minLength: 0)
+                gained
+                likely
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            if slice.active {
+            .lineLimit(1)
+            Beside(spacing: 10) {
+                lead(problems).frame(maxWidth: .infinity, alignment: .leading)
                 VStack(alignment: size.isAccessibilitySize ? .leading : .trailing, spacing: 4) {
-                    if !slice.net.isNone { WithUnit(slice.net.text, "pts/wk", role: .figure, tone: gain) }
-                    if let odds = slice.odds { Pill(odds) }
+                    gained
+                    likely
                 }
             }
         }
@@ -228,6 +219,28 @@ private struct Verdict: View {
         .accessibilityAddTraits([.isStaticText, .updatesFrequently])
         .accessibilityIdentifier("verdict")
     }
+
+    private func lead(_ problems: Int) -> some View {
+        HStack(spacing: 10) {
+            if slice.active {
+                IconImage(problems > 0 ? .alert : slice.sign, size: 28).toned(problems > 0 ? .warn : gain, neutral: .detail).contentTransition(.opacity)
+            } else {
+                IconImage(.trades, size: 24).foregroundStyle(Ink.detail)
+            }
+            VStack(alignment: .leading, spacing: 1) {
+                Text(!slice.active ? TradeWords.start(slice) : slice.unpriced ? "No games left to project" : slice.word)
+                    .textRole(.label)
+                if problems > 0 {
+                    Text(problems == 1 ? "1 problem" : "\(problems) problems").textRole(.detail).toned(.warn)
+                } else if let yours = slice.yours {
+                    Text("\(yours.text) with your projections").detailed()
+                }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+    @ViewBuilder private var gained: some View { if slice.active, !slice.net.isNone { WithUnit(slice.net.text, "pts/wk", role: .figure, tone: gain) } }
+    @ViewBuilder private var likely: some View { if slice.active, let odds = slice.odds { Pill(odds) } }
 
     private var gain: Tone {
         switch slice.sign {

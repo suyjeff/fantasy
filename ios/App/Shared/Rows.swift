@@ -121,8 +121,8 @@ struct PlayerLine<Figures: View>: View {
     }
 }
 
-/// A player as small as he goes, where two sides share a row: his picture at the outer edge and his name, with his points at the
-/// inner one. His name shrinks a little before it is cut.
+/// A player as small as he goes, where two sides share a row: his picture at the outer edge, and beside it his name over his
+/// points, as in a matchup's lineups. His name shrinks a little before it is cut.
 struct Spot: View {
     let player: PlayerRef
     var score: Score?
@@ -131,18 +131,19 @@ struct Spot: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            if trails, let score { points(score); Spacer(minLength: 0) }
-            if !trails { Face(player: player, size: 28, marked: false) }
-            Text(player.unit ? TeamColor.name(player.nfl ?? player.short) : player.short)
-                .textRole(.detail).lineLimit(size.isAccessibilitySize ? 2 : 1).minimumScaleFactor(0.8)
-                .multilineTextAlignment(trails ? .trailing : .leading)
-            if trails { Face(player: player, size: 28, marked: false) }
-            if !trails, let score { Spacer(minLength: 0); points(score) }
+            if !trails { face }
+            VStack(alignment: trails ? .trailing : .leading, spacing: 0) {
+                Text(player.unit ? TeamColor.name(player.nfl ?? player.short) : player.short)
+                    .textRole(.detail).lineLimit(size.isAccessibilitySize ? 2 : 1).minimumScaleFactor(0.8)
+                    .multilineTextAlignment(trails ? .trailing : .leading)
+                if let score { ScoreText(score, role: .smallFigure, dotted: false).fixedSize() }
+            }
+            if trails { face }
         }
-        .frame(maxWidth: .infinity, minHeight: 36, alignment: trails ? .trailing : .leading)
+        .frame(maxWidth: .infinity, minHeight: score == nil ? 40 : 48, alignment: trails ? .trailing : .leading)
     }
 
-    private func points(_ score: Score) -> some View { ScoreText(score, role: .smallFigure, dotted: false).fixedSize().layoutPriority(1) }
+    private var face: some View { Face(player: player, size: score == nil ? 28 : 36, marked: false) }
 }
 
 /// A team in a list: its place, its name with a line under it, and a figure, opening its tray. Yours is filled.

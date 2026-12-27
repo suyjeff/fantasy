@@ -16,17 +16,19 @@ struct Identity<Picture: View, Marks: View>: View {
         let stacked = size.isAccessibilitySize
         let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12)) : AnyLayout(HStackLayout(spacing: 12))
         layout {
-            if stacked { picture }
+            if stacked { picture.accessibilityHidden(true) }
             VStack(alignment: .leading, spacing: 0) {
-                PosterName(name: name).padding(.bottom, 6)
-                ForEach(lines, id: \.self) { Text($0).textRole(.body).foregroundStyle(Ink.detail).fixedSize(horizontal: false, vertical: true) }
+                VStack(alignment: .leading, spacing: 0) {
+                    PosterName(name: name).padding(.bottom, 6)
+                    ForEach(lines, id: \.self) { Text($0).textRole(.body).foregroundStyle(Ink.detail).fixedSize(horizontal: false, vertical: true) }
+                }
+                .said(Spoken.sentence([name] + said))
                 marks.padding(.top, 12)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            if !stacked { picture }
+            if !stacked { picture.accessibilityHidden(true) }
         }
         .padding(.leading, 6)
-        .said(Spoken.sentence([name] + said))
     }
 }
 
@@ -54,7 +56,8 @@ private struct PosterName: View {
     private var words: [String] { name.replacingOccurrences(of: "-", with: "- ").split(separator: " ").map(String.init) }
 }
 
-/// Whose a player is, or that he is free: a team's own picture and name, or where he stands with a clock or a check.
+/// Whose a player is, or that he is free: a team's own picture and name, which opens its sheet, or where he stands with a clock
+/// or a check.
 struct WhosePill: View {
     var team: TeamRef?
     let standing: String
@@ -62,7 +65,11 @@ struct WhosePill: View {
 
     var body: some View {
         if let team = team ?? (standing == "Your team" ? app.me : nil) {
-            TeamPill(team.name, id: team.id.rawValue, picture: team.picture)
+            Opens(.team(team.id), said: PlayerWords.whose(team, standing: standing)) {
+                // Drawn smaller than a finger.
+                TeamPill(team.name, id: team.id.rawValue, picture: team.picture).padding(.vertical, 6).contentShape(Rectangle())
+            }
+            .padding(.vertical, -6)
         } else {
             let words = PlayerWords.standing(standing)
             Pill(words, icon: standing.hasPrefix("On waivers") ? .clock : standing == "Free agent" ? .helps : nil)
@@ -84,7 +91,7 @@ struct PlayerHead: View {
     var body: some View {
         let about = PlayerWords.about(player, team: TeamColor.name)
         HeroBlock {
-            Identity(name: player.name, lines: [about], said: [Spoken.position(player.pos), player.nfl.map(TeamColor.name), PlayerWords.whose(owner, standing: standing), status]) {
+            Identity(name: player.name, lines: [about], said: [Spoken.position(player.pos), player.nfl.map(TeamColor.name)]) {
                 FacePicture(player.picture, name: player.name, team: player.nfl, isDefense: player.unit, size: width > 0 && width < 300 ? 104 : 132, plain: true)
             } marks: {
                 VStack(alignment: .leading, spacing: 6) {

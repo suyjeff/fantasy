@@ -14,7 +14,7 @@ extension XCTestCase {
         // Text in the bar is the system's, which keeps it at one size and shows it large when held.
         let fixed = [bar].compactMap { $0 }
         // What shows through the bars' glass is out of focus on purpose, and the tab bar fades what is under it.
-        let floating = [live, first(.button, "build"), first(.button, "again"), first(.staticText, "what if"), first(.staticText, "verdict")]
+        let floating = [live, first(.button, "build"), first(.button, "again"), first(.button, "segments"), first(.staticText, "what if"), first(.staticText, "verdict")]
             // Setup's control has no tab bar to be the head of.
             + ["Sleeper", "ESPN"].map { first(.button, $0) }
         let raised = ([bar, tabs] + floating).compactMap { $0?.insetBy(dx: 0, dy: -12) }

@@ -128,7 +128,7 @@ struct PicturesPage: View {
             }
         }
         Panel("Fantasy Teams") { across(Array(1...12)) { CrestPicture(nil, name: "Dot Grid", id: "\($0)") } }
-        Panel("NFL Teams") { across(TeamColor.all) { TeamDisc($0) } }
+        Panel("NFL Teams") { across(TeamColor.all) { TeamDisc($0).said(TeamColor.name($0)) } }
         Panel("Icons") { across(Icon.allCases) { IconImage($0, size: 24) } }
         Panel("Tabs") { across(Icon.tabs) { Image($0, filled: true).accessibilityHidden(true) } }
         DotGrid().frame(height: 120)
