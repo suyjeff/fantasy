@@ -33,7 +33,7 @@ private struct PlayerPage: View {
     var body: some View {
         PlayerHead(player: slice.player, owner: slice.owner, standing: slice.standing, status: slice.status, cells: cells)
         if slice.owner == nil { Onward("Suggested Bid", to: .waiver(slice.player.id)) }
-        if !stats.isEmpty { Panel("Week \(slice.week) Stats") { Lines(stats) { StatLine(label: $0.label, text: $0.value) } } }
+        if !stats.isEmpty { Panel(PlayerWords.stats(slice)) { Lines(stats) { StatLine(label: $0.label, text: $0.value) } } }
         PointsPanel(slice: slice)
         RestPanel(slice: slice)
         if let yours = slice.yours, PlayerWords.readable(slice) { YourReadPanel(slice: slice, yours: yours, league: league) }
@@ -46,7 +46,7 @@ private struct PlayerPage: View {
         if let score = slice.score {
             let heading = slice.heading.flatMap { $0.isNone ? nil : $0.text }
             out.append(StatItem(
-                PlayerWords.now(slice), score.value.text, note: heading.map { .plain("Projected \($0)") },
+                PlayerWords.now(slice), score.value.text,
                 said: Spoken.sentence([score.spoken, slice.clock, slice.game.map(WeekWords.spoken(game:)), slice.day, heading.map { "projected final \($0)" }])))
         } else if PlayerWords.isOff(slice) {
             out.append(StatItem("Week \(slice.week)", "Bye"))
@@ -60,7 +60,7 @@ private struct PlayerPage: View {
     }
 
     private var stats: [(label: String, value: String)] {
-        slice.line.map { ($0.label, $0.text) } + (PlayerWords.pregame(slice).map { [("Pregame projection", $0)] } ?? [])
+        slice.line.map { ($0.label, $0.text) } + (slice.heading.flatMap { $0.isNone ? nil : [("Projected final", $0.text)] } ?? []) + (PlayerWords.pregame(slice).map { [("Pregame projection", $0)] } ?? [])
     }
 }
 

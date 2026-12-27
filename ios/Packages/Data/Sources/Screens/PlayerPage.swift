@@ -28,15 +28,20 @@ public enum PlayerWords {
   public static func status(_ player: PlayerRef) -> String? {
     player.injury.map { ["Q": "Questionable", "D": "Doubtful", "O": "Out", "OUT": "Out", "IR": "Injured reserve"][$0.uppercased()] ?? $0 }
   }
-  /// What the figure for the week is of: "Sun @ TEN", "Q4 9:01 @ ATL", "Final vs KC".
+  /// What the figure for the week is of: "Sun @ TEN", "Q4 9:01", "Final vs KC".
   public static func now(_ slice: PlayerSlice) -> String {
     let when: String? = switch slice.score?.kind {
     case .live: slice.clock ?? "Live"
     case .final: "Final"
     default: slice.day?.split(separator: ",").first.map(String.init)
     }
-    let words = [when, slice.game].compactMap { $0 }.joined(separator: " ")
+    // While he plays, the game is in the title of his stats under it: the clock and it would take two lines.
+    let words = [when, slice.score?.kind == .live ? nil : slice.game].compactMap { $0 }.joined(separator: " ")
     return words.isEmpty ? "Week \(slice.week)" : words
+  }
+  /// "Week 13 @ ATL" while he plays, "Week 13 Stats" after.
+  public static func stats(_ slice: PlayerSlice) -> String {
+    if slice.score?.kind == .live, let game = slice.game { "Week \(slice.week) \(game)" } else { "Week \(slice.week) Stats" }
   }
   public static func isOff(_ slice: PlayerSlice) -> Bool { slice.game == "BYE" }
   /// What was projected before a game that is under way or over.
