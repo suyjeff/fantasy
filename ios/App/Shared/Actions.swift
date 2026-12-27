@@ -36,7 +36,7 @@ struct LetterBadge: View {
             .lettering(14)
             .foregroundStyle(isFilled ? Ink.onHero : Ink.words)
             .frame(width: 26, height: 26)
-            .background(isFilled ? AnyShapeStyle(Ink.hero) : AnyShapeStyle(Ink.words.opacity(ground == .hero ? 0.22 : 0.1)), in: .circle)
+            .background(isFilled ? AnyShapeStyle(Ink.hero) : ground == .hero ? AnyShapeStyle(Ink.heroBox) : AnyShapeStyle(Ink.words.opacity(0.1)), in: .circle)
             .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             .said(letter)
     }

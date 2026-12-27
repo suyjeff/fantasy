@@ -26,7 +26,7 @@ extension XCTestCase {
         var found: [String] = []
         var unreached = false
         var clipped: [(label: String, frame: CGRect)] = []
-        try app.performAccessibilityAudit(for: types) { issue in
+        let check: (XCUIAccessibilityAuditIssue) throws -> Bool = { issue in
             let frame = issue.element?.frame ?? .zero
             if issue.auditType == .dynamicType, fixed.contains(where: { $0.contains(frame) && !frame.isEmpty }) { return true }
             // Captions stop shrinking at 11pt below the default size, as the system's own do.
@@ -41,6 +41,8 @@ extension XCTestCase {
             // The letters that stand in for a picture, on its colour: a square, whose round corners it measures too. A widget's,
             // like all its words, are one size.
             if [.contrast, .dynamicType].contains(issue.auditType), abs(frame.width - frame.height) < 2, issue.element?.label.wholeMatch(of: /\p{Lu}{1,3}|vs/) != nil { return true }
+            // A trade's letter in its circle, which is one size like them.
+            if issue.auditType == .dynamicType, ["A", "B", "C", "D"].contains(issue.element?.label), frame.height <= 26 { return true }
             // One without an element, or past the screen's ends, can't be found to be looked at. ContrastTests has every pair.
             if issue.auditType == .contrast, frame.isEmpty || frame.maxY <= 0 || frame.maxY > app.frame.maxY { return true }
             // A button that can't be pressed yet is dimmed on purpose.
@@ -63,6 +65,11 @@ extension XCTestCase {
             }
             found.append("\(issue.compactDescription) [\(issue.element?.label ?? "no element") at \(frame)]")
             return true
+        }
+        do { try app.performAccessibilityAudit(for: types, check) } catch where "\(error)".contains("in time") {
+            // A Mac with too much to do didn't finish it, which says nothing about the page: once more, from the start.
+            (found, unreached, clipped) = ([], false, [])
+            try app.performAccessibilityAudit(for: types, check)
         }
         if unreached { found += try textOutOfReach(app).map { "No element covers the text \($0)" } }
         found += try cutShort(clipped, app).map { "Text clipped [\($0.label) at \($0.frame)]" }

@@ -62,9 +62,10 @@ private struct FreshnessLine: View {
 
 private struct TryAgain: View {
     let league: League
+    var main = false
 
     var body: some View {
-        Button("Try Again") { Task { await league.retry() } }.contentAction()
+        Button("Try Again") { Task { await league.retry() } }.contentAction(main: main)
     }
 }
 
@@ -98,7 +99,7 @@ private struct Unopened: View {
     var body: some View {
         VStack(spacing: 12) {
             EmptyState("Couldn’t Open Your League", icon: .offline, detail: why)
-            TryAgain(league: league)
+            TryAgain(league: league, main: true)
             Button("Open Settings") { app.trail.open(.settings) }.contentAction()
         }
         .padding(.bottom, 24)

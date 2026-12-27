@@ -65,7 +65,9 @@ private struct ButtonFill<S: InsettableShape>: ViewModifier {
     let filled = main && isEnabled && ground != .hero
     content
       .foregroundStyle(!isEnabled ? Ink.detail : filled ? .onHero : destroys ? .down : .accent)
-      .background { shape.fill(filled ? Ink.hero : ground == .page ? .panel : .accentFill) }
+      .background {
+        if destroys, isEnabled, ground != .page { shape.fill(Ink.down.opacity(Wash.pill)) } else { shape.fill(filled ? Ink.hero : ground == .page ? .panel : .accentFill) }
+      }
       .overlay { if contrast == .increased, !filled { shape.strokeBorder(Ink.words.opacity(0.5), lineWidth: 1) } }
       .contentShape(shape)
   }

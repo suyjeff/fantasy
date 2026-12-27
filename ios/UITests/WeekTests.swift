@@ -214,12 +214,15 @@ final class WeekTests: XCTestCase {
         let slider = app.sliders["your-read"]
         reach(slider, app)
         let read = "minus 25 percent"
-        // The tool aims a little off now and then, as a finger does, to either side.
-        var aim = 1.0 / 6
-        for _ in 0..<6 where !said(slider.value as? String ?? "").contains(read) {
-            slider.adjust(toNormalizedSliderPosition: aim)
+        slider.adjust(toNormalizedSliderPosition: 1.0 / 6)
+        Thread.sleep(forTimeInterval: 1)
+        // The tool aims a stop off now and then. From where the knob is to the stop itself, as a finger goes.
+        let stops = ["minus 50", "minus 25", "minus 10", "Same", "plus 10", "plus 25", "plus 50"]
+        for _ in 0..<3 where !said(slider.value as? String ?? "").contains(read) {
+            let now = said(slider.value as? String ?? ""), width = slider.frame.width
+            let at = { (stop: Int) in slider.coordinate(withNormalizedOffset: CGVector(dx: (14 + (width - 28) * CGFloat(stop) / 6) / width, dy: 0.5)) }
+            at(stops.firstIndex { now.contains($0) } ?? 3).press(forDuration: 0.2, thenDragTo: at(1), withVelocity: .slow, thenHoldForDuration: 0.3)
             Thread.sleep(forTimeInterval: 1)
-            aim += said(slider.value as? String ?? "").contains("minus 50") ? 0.04 : -0.04
         }
         XCTAssertTrue(said(slider.value as? String ?? "").contains(read), "The slider says \(slider.value ?? "nothing")")
         XCTAssertTrue(mine.waitForExistence(timeout: 10), "No read was set")

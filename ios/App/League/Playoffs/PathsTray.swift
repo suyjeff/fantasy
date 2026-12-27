@@ -27,7 +27,7 @@ private struct PathsPage: View {
         Panel {
             VStack(alignment: .leading, spacing: 12) {
                 ListRow(slice.team.name, detail: slice.team.owner) { Crest(team: slice.team, size: 44) } figures: {}.said(slice.team.name)
-                StatCells([StatItem("Playoff odds", slice.odds.text), StatItem("Most likely seed", slice.seed.text)])
+                StatCells([StatItem("Playoff odds", slice.odds.text), StatItem("Most likely seed", slice.seed.n.map { Figures.place(Int($0)) } ?? slice.seed.text)])
                 if let clinch = PathWords.clinch(slice) { Reasons([Reason(clinch, .pos)]) }
             }
         }

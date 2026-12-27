@@ -70,6 +70,7 @@ struct Onboarding: View {
         VStack(alignment: .leading, spacing: 12) {
             Segments("Where your league is", selection: $provider, options: [(.sleeper, "Sleeper"), (.espn, "ESPN")])
             TextField(isEspn ? "ESPN league ID" : "Sleeper username", text: text, prompt: Text(isEspn ? "League address or ID" : "Username"))
+                .accessibilityLabel(isEspn ? "ESPN league ID" : "Sleeper username")
                 .textRole(.body)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
@@ -82,7 +83,7 @@ struct Onboarding: View {
                 .frame(minHeight: 52)
                 .ground(.panel, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
             if let trouble { Banner(trouble, icon: .alert, urgent: true) }
-            if isEspn {
+            if isEspn, trouble == nil {
                 Text("The league has to be public. A league manager can change that in ESPN’s League Settings.").detailed()
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, 18)

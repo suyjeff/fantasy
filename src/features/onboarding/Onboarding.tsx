@@ -175,7 +175,7 @@ const Onboarding = ({ initial, onDone, onCancel, cancelLabel, hint }: { initial:
                 </div>
                 {field({ label: 'league id', mark: '#', value: leagueText, onChange: setLeagueText, placeholder: 'e.g. 1234567', note: 'onboard-note' })}
                 <p id="onboard-note" className="border-s-2 border-ff-warn/60 ps-2.5 text-12 leading-normal text-ff-text2">
-                  Only leagues viewable to the public work. {ESPN_PRIVATE_HELP}
+                  The league has to be public. {ESPN_PRIVATE_HELP}
                 </p>
               </>
             )}

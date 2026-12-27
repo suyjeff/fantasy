@@ -14,7 +14,7 @@ private func player(_ league: String, _ id: String) throws -> PlayerSlice {
     let his = try player("wk13", "4034"), live = try player("live13", "9221"), off = try player("wk13", "11604")
     #expect(PlayerWords.about(his.player) { _ in "San Francisco" } == "RB, San Francisco")
     #expect(PlayerWords.whose(his.owner, standing: his.standing) == "On your team" && PlayerWords.whose(live.owner, standing: live.standing) == "On Square Corners")
-    #expect(PlayerWords.now(his) == "Sun @ NYG")
+    #expect(PlayerWords.now(his) == "@ NYG, Sun")
     #expect(PlayerWords.now(live) == live.clock && PlayerWords.stats(live).hasSuffix(" @ ATL"))
     #expect(PlayerWords.isOff(off) && !PlayerWords.isOff(his))
     #expect(PlayerWords.whose(nil, standing: "Terse Copy") == "On Terse Copy" && PlayerWords.whose(nil, standing: "On waivers, clears Fri") == "On waivers until Friday")

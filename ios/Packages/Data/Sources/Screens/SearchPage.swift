@@ -22,9 +22,16 @@ public enum SearchWords {
       case .settings: SettingsWords.title
       default: nil
       }
-      return Place(name: page.label, on: on == page.label ? nil : on, route: route)
+      let name = title(page.label)
+      return Place(name: name, on: on == name ? nil : on, route: route)
     }
   }
+  /// "Playoff odds" as the app writes a screen's name, "Playoff Odds".
+  private static func title(_ name: String) -> String {
+    name.split(separator: " ").enumerated().map { $0 > 0 && ["to", "of", "and"].contains($1) ? String($1) : $1.prefix(1).uppercased() + $1.dropFirst() }
+      .joined(separator: " ")
+  }
+
   /// Where a page of the web app's is here, from its address ("teams/standings"). Nil for one with no place yet.
   public static func route(_ page: String) -> Route? {
     switch page.prefix(while: { $0 != "/" }) {

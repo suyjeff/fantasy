@@ -32,6 +32,8 @@ extension XCTestCase {
         let button = app.tabBars.buttons[tab].firstMatch
         // The bar shrinks on the way down a page, and its other tabs with it.
         for _ in 0..<3 where !button.exists { app.swipeDown() }
+        // It opens at a tap on the one tab left, too.
+        if !button.exists { app.tabBars.buttons.firstMatch.tap(); _ = button.waitForExistence(timeout: 5) }
         button.tap()
         // At the largest type they are in a menu.
         if app.launchArguments.contains(where: { $0.contains("Accessibility") }) {

@@ -82,8 +82,8 @@ public struct Pair<Side: View>: View {
       .multilineTextAlignment(trails ? .trailing : .leading)
       .environment(\.trails, trails)
       .padding(size.padding)
-      // Clear of the mark, which is over this side's first letters.
-      .padding(.leading, size == .inset && !first && !stacked && middle > 0 ? 8 : 0)
+      // Clear of the mark, which is over the end of one side and the start of the other.
+      .padding(first ? .trailing : .leading, size == .inset && !stacked && middle > 0 ? 8 : 0)
       .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: trails ? .topTrailing : .topLeading)
       .ground(
         mine == place || themes != nil ? .hero : size.ground,

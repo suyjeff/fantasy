@@ -74,7 +74,7 @@ struct PairsPage: View {
 
     private func pair(_ mark: PairMark, mine: PairPlace? = .first) -> some View {
         Pair(.inset, mine: mine, mark: mark) { place in
-            Text(place == .first ? "You Get" : "You Send").textRole(.label)
+            Text(place == .first ? "You get" : "You send").textRole(.label)
             Text(place == .first ? Longest.player : "J. Waddle").textRole(.body)
         }
     }

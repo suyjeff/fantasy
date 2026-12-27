@@ -30,13 +30,10 @@ public enum PlayerWords {
   }
   /// What the figure for the week is of: "Sun @ TEN", "Q4 9:01", "Final vs KC".
   public static func now(_ slice: PlayerSlice) -> String {
-    let when: String? = switch slice.score?.kind {
-    case .live: slice.clock ?? "Live"
-    case .final: "Final"
-    default: slice.day?.split(separator: ",").first.map(String.init)
-    }
+    let day = slice.day?.split(separator: ",").first.map(String.init)
     // While he plays, the game is in the title of his stats under it: the clock and it would take two lines.
-    let words = [when, slice.score?.kind == .live ? nil : slice.game].compactMap { $0 }.joined(separator: " ")
+    if slice.score?.kind == .live { return slice.clock ?? "Live" }
+    let words = [slice.game, slice.score?.kind == .final ? "Final" : day].compactMap { $0 }.joined(separator: ", ")
     return words.isEmpty ? "Week \(slice.week)" : words
   }
   /// "Week 13 @ ATL" while he plays, "Week 13 Stats" after.
