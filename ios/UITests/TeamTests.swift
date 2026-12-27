@@ -40,7 +40,7 @@ final class TeamTests: XCTestCase {
         Thread.sleep(forTimeInterval: 1)
         keep(app.screenshot(), as: "team-waiver-light")
         XCTAssertTrue(
-            Seen.all(try app.snapshot()).contains { $0.label.contains("Bid") && $0.label.contains(moves[0].bid.bid.text.string) }, "The bid isn't \(moves[0].bid.bid.text.string)")
+            try look(app).contains { $0.label.contains("Bid") && $0.label.contains(moves[0].bid.bid.text.string) }, "The bid isn't \(moves[0].bid.bid.text.string)")
         try auditTray(app, route, "team-waiver-light")
     }
 

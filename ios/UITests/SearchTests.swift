@@ -8,7 +8,7 @@ final class SearchTests: XCTestCase {
         let rows = try Fixture.read("superflex9", "players").rows.items
         try XCTUnwrap(rows.first).appears(app)
         keep(app.screenshot(), as: "search-light")
-        let seen = Seen.all(try app.snapshot())
+        let seen = try look(app)
         for row in rows.prefix(6) {
             let shown = try XCTUnwrap(seen.first { $0.id == "open player/\(row.player.id.string)" }, "\(row.player.name.string) isn't there")
             for words in [row.player.name.string, row.standing.string, row.perWeek.figure, row.value.figure].compactMap({ $0 }) {
@@ -21,7 +21,7 @@ final class SearchTests: XCTestCase {
         pick("Your Team", from: "Availability", app)
         Thread.sleep(forTimeInterval: 2)
         keep(app.screenshot(), as: "search-mine-light")
-        let mine = Seen.all(try app.snapshot()).filter { $0.id.hasPrefix("open player/") }
+        let mine = try look(app).filter { $0.id.hasPrefix("open player/") }
         XCTAssertFalse(mine.isEmpty, "You have no quarterback")
         for row in mine { XCTAssertTrue(row.label.lowercased().contains("quarterback") && row.label.lowercased().contains("your team"), row.label) }
     }

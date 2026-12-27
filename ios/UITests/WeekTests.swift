@@ -15,7 +15,7 @@ final class WeekTests: XCTestCase {
     private func check(_ app: XCUIApplication, _ league: String) throws {
         continueAfterFailure = true
         keep(app.screenshot(), as: "week-\(league)-light")
-        let seen = Seen.all(try app.snapshot())
+        let seen = try look(app)
         let week = try Fixture.read(league, "week")
 
         for (what, figures) in Self.figures(week) {

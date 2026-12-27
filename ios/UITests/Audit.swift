@@ -5,22 +5,24 @@ extension XCTestCase {
     /// Reports everything one screen's audit finds, not only the first, since a run takes over half an hour.
     @MainActor
     func auditScreen(_ app: XCUIApplication, _ types: XCUIAccessibilityAuditType, _ name: String) throws {
+        // It scrolls as it goes, so where a thing was measured is where it stood at the start. One look has all of it.
+        let start = try look(app)
+        let first = { (type: XCUIElement.ElementType, name: String?) in
+            start.first { $0.type == type && (name == nil || $0.id == name || $0.label == name) }?.frame
+        }
+        let (bar, tabs, live) = (first(.navigationBar, nil), first(.tabBar, nil), first(.button, "live-accessory"))
         // Text in the bar is the system's, which keeps it at one size and shows it large when held.
-        let fixed = [app.navigationBars.firstMatch].filter { $0.exists }.map { $0.frame }
+        let fixed = [bar].compactMap { $0 }
         // What shows through the bars' glass is out of focus on purpose, and the tab bar fades what is under it.
-        let live = app.buttons["live-accessory"].firstMatch
-        let floating = [live, app.buttons["build"].firstMatch, app.buttons["again"].firstMatch, app.staticTexts["what if"].firstMatch, app.staticTexts["verdict"].firstMatch]
+        let floating = [live, first(.button, "build"), first(.button, "again"), first(.staticText, "what if"), first(.staticText, "verdict")]
             // Setup's control has no tab bar to be the head of.
-            + ["Sleeper", "ESPN"].map { app.buttons[$0].firstMatch }
-        let glass = ([app.navigationBars.firstMatch, app.tabBars.firstMatch] + floating).filter { $0.exists }.map { $0.frame.insetBy(dx: 0, dy: -12) }
-            // The clock's strip over the bar is glass too.
-            .map { $0.minY < 120 ? $0.union(CGRect(x: 0, y: 0, width: $0.width, height: 1)) : $0 } + head(app)
+            + ["Sleeper", "ESPN"].map { first(.button, $0) }
+        let raised = ([bar, tabs] + floating).compactMap { $0?.insetBy(dx: 0, dy: -12) }
+        // The clock's strip over the bar is glass too.
+        let glass = raised.map { $0.minY < 120 ? $0.union(CGRect(x: 0, y: 0, width: $0.width, height: 1)) : $0 } + (tabs == nil ? [] : head(start))
         // The keyboard's row of suggestions, and the tab bar's button once the bar has shrunk, are the system's.
-        let keyboard = app.keyboards.firstMatch
-        let system = (keyboard.exists ? [keyboard.frame.insetBy(dx: 0, dy: -50)] : []) + (app.tabBars.firstMatch.exists ? [app.tabBars.firstMatch.frame] : [])
-        let faded = app.tabBars.firstMatch.exists ? (live.exists ? live : app.tabBars.firstMatch).frame.minY - 12 : .infinity
-        // It scrolls as it goes, so where a thing was measured is where it stood at the start.
-        let start = Seen.all(try app.snapshot())
+        let system = [first(.keyboard, nil)?.insetBy(dx: 0, dy: -50), tabs].compactMap { $0 }
+        let faded = tabs.map { (live ?? $0).minY - 12 } ?? .infinity
         var found: [String] = []
         var unreached = false
         var clipped: [(label: String, frame: CGRect)] = []
@@ -68,13 +70,13 @@ extension XCTestCase {
     }
 
     /// The top of a tab, to the end of its name or of the control that switches its parts: the page goes under it.
-    @MainActor
-    private func head(_ app: XCUIApplication) -> [CGRect] {
-        let parts = app.buttons.matching(NSPredicate(format: "label IN %@", ["Lineup", "Waivers", "Roster", "Ideas", "Targets", "Power Rank", "Standings", "Bracket"]))
-        guard app.tabBars.firstMatch.exists else { return [] }
-        let ends = ([app.staticTexts["title"].firstMatch].filter { $0.exists } + (0..<parts.count).map { parts.element(boundBy: $0) }).map { $0.frame.maxY }
+    private func head(_ start: [Seen]) -> [CGRect] {
+        let parts = ["Lineup", "Waivers", "Roster", "Ideas", "Targets", "Power Rank", "Standings", "Bracket"]
+        let screen = start.first?.frame ?? .zero
         // A menu further down can have the same name.
-        return ends.filter { $0 < app.frame.height / 2 }.max().map { [CGRect(x: 0, y: 0, width: app.frame.width, height: $0 + 12)] } ?? []
+        let ends = start.filter { ($0.type == .staticText && $0.id == "title") || ($0.type == .button && parts.contains($0.label)) }.map { $0.frame.maxY }
+            .filter { $0 < screen.height / 2 }
+        return ends.max().map { [CGRect(x: 0, y: 0, width: screen.width, height: $0 + 12)] } ?? []
     }
 
     /// Audits a tray pulled all the way up. Part way up the system draws it a little smaller than it is, which reads as clipped
@@ -127,7 +129,7 @@ extension XCTestCase {
     private func textOutOfReach(_ app: XCUIApplication) throws -> [String] {
         let screen = app.frame
         // A container's label says nothing of what is in it.
-        let seen = Seen.all(try app.snapshot()).filter { !$0.label.isEmpty && $0.frame.height < screen.height * 0.4 }
+        let seen = try look(app).filter { !$0.label.isEmpty && $0.frame.height < screen.height * 0.4 }
         let elements = seen.map { $0.frame }
         // What an empty field says is its placeholder, which is no label.
         let hints = app.textFields.allElementsBoundByIndex.compactMap(\.placeholderValue)

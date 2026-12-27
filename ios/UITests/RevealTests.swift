@@ -48,7 +48,7 @@ final class RevealTests: XCTestCase {
     }
 
     @MainActor private func holds(_ app: XCUIApplication, _ ranking: [String], _ when: String) throws {
-        let rows = try Seen.all(app.snapshot()).filter { $0.id.hasPrefix("rank ") }
+        let rows = try look(app).filter { $0.id.hasPrefix("rank ") }
         let seen = Dictionary(rows.map { ($0.id, $0.label) }, uniquingKeysWith: { first, _ in first })
         for (index, name) in ranking.enumerated() {
             XCTAssertTrue(seen["rank \(index + 1)"]?.contains(name) == true, "\(when): \(index + 1) is \(seen["rank \(index + 1)"] ?? "nobody"), not \(name)")

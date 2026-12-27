@@ -9,15 +9,21 @@ extension XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-fixture", league] + (arguments.contains("-appearance") ? [] : ["-appearance", "light"]) + (arguments.contains("-theme") ? [] : ["-theme", "Iris"]) + arguments
         app.launch()
-        // A Mac with too much to do can take longer over one look than XCTest waits, which would end the test. The next look may do.
         let late = Date(timeIntervalSinceNow: 120)
         var ready = false
         while !ready, Date() < late {
             Thread.sleep(forTimeInterval: 1)
-            ready = ((try? Seen.all(app.snapshot())) ?? []).contains { $0.id == "freshness" && ($0.label.hasPrefix("Updated") || $0.label.hasPrefix("Scores")) }
+            ready = ((try? look(app)) ?? []).contains { $0.id == "freshness" && ($0.label.hasPrefix("Updated") || $0.label.hasPrefix("Scores")) }
         }
         XCTAssertTrue(ready, "\(league) didn't open")
         return app
+    }
+
+    /// All that is on the screen. A Mac with too much to do can take longer over one look than XCTest waits, and the next may do.
+    @MainActor
+    func look(_ app: XCUIApplication) throws -> [Seen] {
+        for _ in 0..<3 { if let seen = try? app.snapshot() { return Seen.all(seen) } }
+        return Seen.all(try app.snapshot())
     }
 
     /// A tab, and one of its parts by its name.
@@ -73,7 +79,7 @@ extension XCTestCase {
     /// Whichever rows are on screen say all that the fixture says of them, and the first is.
     @MainActor
     func shows(_ app: XCUIApplication, _ rows: [[String?]], _ what: String) {
-        guard let seen = try? Seen.all(app.snapshot()).filter({ $0.id.hasPrefix("open ") }) else { return XCTFail("\(what): there is no snapshot") }
+        guard let seen = try? look(app).filter({ $0.id.hasPrefix("open ") }) else { return XCTFail("\(what): there is no snapshot") }
         for (index, row) in rows.enumerated() {
             let words = row.compactMap { $0 }.filter { !$0.isEmpty }.map(said)
             let named = seen.filter { $0.label.hasPrefix(words[0]) }
