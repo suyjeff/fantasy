@@ -178,6 +178,7 @@ final class WeekTests: XCTestCase {
         let game = week.games.items[0].key.string
         let row = app.buttons["open game/\(game)"].firstMatch
         reach(row, app)
+        keep(app.screenshot(), as: "week-games-\(appearance)")
         row.tap()
         try look("game", "game/\(game)")
     }
