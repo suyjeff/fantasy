@@ -44,9 +44,10 @@ public enum LeagueWords {
   }
   /// "8-6, bye", "8-6, missed playoffs".
   public static func detail(_ record: String, _ status: String?) -> String {
-    let full = ["Missed": "missed playoffs", "Quarters": "quarterfinals", "Semis": "semifinals"]
-    return [record, status.map { full[$0] ?? $0.prefix(1).lowercased() + $0.dropFirst() }].compactMap { $0 }.joined(separator: ", ")
+    [record, status.map { self.status($0) }.map { $0.prefix(1).lowercased() + $0.dropFirst() }].compactMap { $0 }.joined(separator: ", ")
   }
+  /// How a team stands in the playoffs, in full: "Missed playoffs" for "Missed".
+  public static func status(_ status: String) -> String { ["Missed": "Missed playoffs", "Quarters": "Quarterfinals", "Semis": "Semifinals"][status] ?? status }
 
   /// How far a part of the score is from the league's average, in words.
   public static func standing(_ part: PowerLine.Part) -> String {
@@ -66,8 +67,8 @@ public enum LeagueWords {
     public var title: String {
       switch self {
       case .playoffs: "Playoff Odds"
-      case .pf: "Points For"
-      case .pa: "Points Against"
+      case .pf: "Points Scored"
+      case .pa: "Points Allowed"
       case .allPlay: "All-Play Record"
       case .luck: "Luck"
       case .power: "Power Rank"

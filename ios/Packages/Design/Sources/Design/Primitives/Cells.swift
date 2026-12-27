@@ -9,32 +9,35 @@ extension View {
   }
 }
 
-/// A few figures side by side, each over what it is. One over another at the accessibility sizes.
+/// A few figures side by side, each over what it is. On a hero each has a box; on a card they stand on the card itself, which
+/// is box enough. One over another at the accessibility sizes.
 public struct StatCells: View {
   private let items: [StatItem]
   @Environment(\.dynamicTypeSize) private var size
+  @Environment(\.ground) private var ground
 
   public init(_ items: [StatItem]) { self.items = items }
 
   public var body: some View {
-    let stacked = size.isAccessibilitySize
-    let layout = stacked ? AnyLayout(VStackLayout(spacing: Card.seam)) : AnyLayout(HStackLayout(spacing: Card.seam))
+    let (stacked, boxed) = (size.isAccessibilitySize, ground != .panel)
+    let gap = boxed ? Card.seam : 12
+    let layout = stacked ? AnyLayout(VStackLayout(spacing: gap)) : AnyLayout(HStackLayout(spacing: gap))
     layout {
       ForEach(Array(items.enumerated()), id: \.offset) { index, item in
         VStack(alignment: .leading, spacing: 2) {
           HStack(alignment: .firstTextBaseline, spacing: 4) {
-            Text(item.value).textRole(.lead).toned(item.tone).contentTransition(.numericText()).minimumScaleFactor(0.7)
-            if let unit = item.unit { Text(unit).textRole(.unit).foregroundStyle(Ink.detail) }
+            Text(item.value).textRole(.large).toned(item.tone).contentTransition(.numericText()).minimumScaleFactor(0.7)
+            if let unit = item.unit { Text(unit).textRole(.detail).foregroundStyle(Ink.detail) }
           }
           .lineLimit(1)
-          Text(item.label).textRole(.unit).foregroundStyle(Ink.detail).fixedSize(horizontal: false, vertical: true)
+          Text(item.label).textRole(.detail).foregroundStyle(Ink.detail).fixedSize(horizontal: false, vertical: true)
           if let note = item.note { written(note).fixedSize(horizontal: false, vertical: true) }
         }
         .multilineTextAlignment(.leading)
-        .padding(.horizontal, 12)
-        .padding(.vertical, 11)
+        .padding(.horizontal, boxed ? 14 : 0)
+        .padding(.vertical, boxed ? 12 : 0)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .cell(first: stacked || index == 0, last: stacked || index == items.count - 1, radius: 20)
+        .modifier(Boxed(isOn: boxed, first: stacked || index == 0, last: stacked || index == items.count - 1))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(item.spoken)
         .accessibilityAddTraits(.isStaticText)
@@ -44,37 +47,75 @@ public struct StatCells: View {
     .fixedSize(horizontal: false, vertical: true)
   }
 
+  private struct Boxed: ViewModifier {
+    let isOn: Bool
+    let first: Bool
+    let last: Bool
+
+    func body(content: Content) -> some View { if isOn { content.cell(first: first, last: last, radius: 20) } else { content } }
+  }
+
   @ViewBuilder private func written(_ note: StatItem.Note) -> some View {
     switch note {
     case .versus(let change, let tone, let reference): ProseText([.figure(change, tone), .words(" vs \(reference)")])
-    case .badge(let text, let tone): Text(text).textRole(.pill).toned(tone)
-    case .plain(let text): Text(text).textRole(.unit).foregroundStyle(Ink.detail)
+    case .badge(let text, let tone): Text(text).textRole(.label).toned(tone)
+    case .plain(let text): Text(text).textRole(.detail).foregroundStyle(Ink.detail)
     }
   }
 }
 
-/// A figure as large as a score, and beside it what it counts and how it compares.
-public struct BigFigure<Under: View>: View {
+/// The figure a card is about, and after it on the same line what it counts and how it compares.
+public struct BigFigure: View {
   private let value: String
-  private let unit: String
-  private let under: Under
+  private let about: [ProseText.Part]
 
-  public init(_ value: String, _ unit: String, @ViewBuilder under: () -> Under = { EmptyView() }) {
+  public init(_ value: String, _ about: [ProseText.Part]) {
     self.value = value
-    self.unit = unit
-    self.under = under()
+    self.about = about
   }
 
   public var body: some View {
-    HStack(alignment: .center, spacing: 12) {
-      Text(value).textRole(.score, weight: .medium).lineLimit(1).contentTransition(.numericText()).fixedSize()
-      VStack(alignment: .leading, spacing: 0) {
-        Text(unit).textRole(.compact)
-        under
-      }
-      .fixedSize(horizontal: false, vertical: true)
+    HStack(alignment: .firstTextBaseline, spacing: 8) {
+      Text(value).textRole(.large).lineLimit(1).contentTransition(.numericText()).fixedSize()
+      ProseText(about)
     }
     .accessibilityElement(children: .combine)
+  }
+}
+
+/// Two or three figures that are the answer to the page's question, each a tile on the page in its own colour.
+public struct FigureTiles: View {
+  private let items: [StatItem]
+  @Environment(\.dynamicTypeSize) private var size
+  @Environment(\.colorSchemeContrast) private var contrast
+
+  public init(_ items: [StatItem]) { self.items = items }
+
+  public var body: some View {
+    let layout = size.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
+    layout {
+      ForEach(items, id: \.self) { item in
+        let ink = item.tone.ink ?? .insight, shape = RoundedRectangle(cornerRadius: 28, style: .continuous)
+        VStack(alignment: .leading, spacing: 0) {
+          Text(item.value).textRole(.large).lineLimit(1).minimumScaleFactor(0.7).contentTransition(.numericText())
+          Text(item.label).textRole(.label)
+        }
+        .foregroundStyle(ink)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 20)
+        .padding(.vertical, 14)
+        .background {
+          shape.fill(Ink.panel)
+          if item.tone.ink == nil { shape.fill(Ink.insightFill) } else { shape.fill(ink.opacity(Wash.pill)) }
+        }
+        .overlay { if contrast == .increased { shape.strokeBorder(ink, lineWidth: 1) } }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(item.spoken)
+        .accessibilityAddTraits(.isStaticText)
+      }
+    }
+    .padding(.horizontal, Card.margin)
+    .padding(.bottom, Card.gap)
   }
 }
 
@@ -95,23 +136,14 @@ public struct WeekTile: Identifiable, Hashable, Sendable {
   }
 }
 
-/// The weeks left, in groups with a name over each. More than fit scroll sideways.
+/// The weeks left, each in the colour of the team he plays. More than fit scroll sideways.
 public struct WeekTiles: View {
-  public struct Group: Identifiable, Hashable, Sendable {
-    let title: String
-    let weeks: [WeekTile]
-    public var id: String { title }
-
-    public init(_ title: String, _ weeks: [WeekTile]) {
-      self.title = title
-      self.weeks = weeks
-    }
-  }
-
-  private let groups: [Group]
+  private let weeks: [WeekTile]
   @ScaledMetric(relativeTo: .footnote) private var scale = 1.0
+  @Environment(\.colorScheme) private var scheme
+  @Environment(\.theme) private var theme
 
-  public init(_ groups: [Group]) { self.groups = groups.filter { !$0.weeks.isEmpty } }
+  public init(_ weeks: [WeekTile]) { self.weeks = weeks }
 
   public var body: some View {
     ViewThatFits(in: .horizontal) {
@@ -120,37 +152,28 @@ public struct WeekTiles: View {
     }
   }
 
-  private var count: Int { groups.reduce(0) { $0 + $1.weeks.count } }
-  private var isTight: Bool { count > 5 }
-
-  private var strip: some View {
-    HStack(alignment: .top, spacing: 10) {
-      ForEach(groups) { group in
-        VStack(alignment: .leading, spacing: 6) {
-          Text(group.title).textRole(.pill, weight: .regular).foregroundStyle(Ink.detail).fixedSize().accessibilityAddTraits(.isHeader)
-          HStack(spacing: Card.seam) {
-            ForEach(Array(group.weeks.enumerated()), id: \.element.id) { index, week in
-              tile(week).cell(first: index == 0, last: index == group.weeks.count - 1)
-            }
-          }
-        }
-      }
-    }
-  }
+  private var strip: some View { HStack(spacing: 6) { ForEach(weeks) { tile($0) } } }
 
   private func tile(_ week: WeekTile) -> some View {
-    VStack(spacing: 6) {
-      Text(isTight ? "\(week.week)" : "Week \(week.week)").textRole(.unit).foregroundStyle(Ink.detail)
+    let fill = week.opponent.map { TeamColor.of($0, dark: scheme == .dark) }
+    return VStack(spacing: 7) {
+      Text("Wk \(week.week)").textRole(.detail)
       if let opponent = week.opponent {
-        TeamDisc(opponent, size: isTight ? 34 : 42)
+        TeamDisc(opponent, size: 40).environment(\.ground, .hero)
+        Text(week.figure).textRole(.figure)
       } else {
-        Text("Bye").textRole(.unit).foregroundStyle(Ink.detail).frame(height: (isTight ? 34 : 42) * scale)
+        Text("Bye").textRole(.label).frame(maxHeight: .infinity)
       }
-      Text(week.figure).textRole(isTight ? .detailFigure : .figure)
     }
     .lineLimit(1)
-    .padding(.vertical, 9)
-    .frame(minWidth: (isTight ? 41 : 58) * scale, maxWidth: .infinity)
+    .foregroundStyle(fill.map { TeamColor.words(on: $0).color } ?? Ink.detail.color(in: theme))
+    .padding(.vertical, 12)
+    .padding(.horizontal, 4)
+    .frame(minWidth: 56 * scale, maxWidth: .infinity, maxHeight: .infinity)
+    .background {
+      let shape = RoundedRectangle(cornerRadius: 20, style: .continuous)
+      if let fill { shape.fill(fill.color) } else { shape.fill(Ink.box) }
+    }
     .accessibilityElement(children: .ignore)
     .accessibilityLabel(week.spoken)
   }
@@ -165,7 +188,7 @@ public struct Cutoff: View {
   public var body: some View {
     HStack(spacing: 10) {
       line
-      Text(text).textRole(.pill).lineLimit(1).fixedSize()
+      Text(text).textRole(.label).lineLimit(1).fixedSize()
       line
     }
     .foregroundStyle(Ink.accent)
@@ -179,7 +202,7 @@ public struct Cutoff: View {
 }
 
 /// Whole waves, about 56 points each, so both ends rest on the middle.
-private struct Wave: Shape {
+struct Wave: Shape {
   func path(in rect: CGRect) -> Path {
     let half = rect.width / CGFloat(Swift.max(1, Int((rect.width / 56).rounded())) * 2)
     return Path { path in

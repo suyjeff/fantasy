@@ -38,7 +38,7 @@ private struct RecapPage: View {
                         said: ["\(Spoken.figure(odds.now.text)) to win the title", change.map { "\($0 > 0 ? "up" : "down") \(abs($0))" }]
                     ) {
                         RowFigures(odds.now.text)
-                        if let change { Text(WhatIfWords.change(change)).textRole(.detailFigure).toned(change > 0 ? .pos : .neg) }
+                        if let change { Text(WhatIfWords.change(change)).textRole(.smallFigure).toned(change > 0 ? .pos : .neg) }
                     }
                 }
             }

@@ -17,7 +17,7 @@ struct MethodTray: View {
                     Panel("\(index + 1). \(step.title)") {
                         if let figure = step.figure { Text(figure) }
                     } content: {
-                        Text(step.text).textRole(.prose).fixedSize(horizontal: false, vertical: true)
+                        Text(step.text).textRole(.body).fixedSize(horizontal: false, vertical: true)
                     }
                 }
                 Panel("Accuracy") { Reasons(slice.trust.map { Reason($0) }) }

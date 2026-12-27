@@ -21,13 +21,14 @@ public struct Reasons: View {
   public init(_ items: [Reason]) { self.items = items }
 
   public var body: some View {
-    VStack(alignment: .leading, spacing: 10) {
-      ForEach(Array(items.enumerated()), id: \.offset) { _, item in
+    VStack(alignment: .leading, spacing: 12) {
+      ForEach(Array(items.enumerated()), id: \.offset) { index, item in
+        if index > 0 { SoftLine() }
         HStack(alignment: .top, spacing: 10) {
           IconImage(icon(item.tone), size: 20, relativeTo: .subheadline).toned(item.tone, neutral: .detail)
           VStack(alignment: .leading, spacing: 1) {
-            if let claim = item.claim { Text(claim).textRole(.compact, weight: .semibold) }
-            Text(item.text).textRole(.prose).foregroundStyle(item.claim == nil ? Ink.words : .detail)
+            if let claim = item.claim { Text(claim).textRole(.label) }
+            Text(item.text).textRole(.body).foregroundStyle(item.claim == nil ? Ink.words : .detail)
           }
           .fixedSize(horizontal: false, vertical: true)
           Spacer(minLength: 0)

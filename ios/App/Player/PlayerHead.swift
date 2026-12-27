@@ -19,8 +19,8 @@ struct Identity<Picture: View, Marks: View>: View {
             if stacked { picture }
             VStack(alignment: .leading, spacing: 0) {
                 PosterName(name: name).padding(.bottom, 6)
-                ForEach(lines, id: \.self) { Text($0).textRole(.prose).foregroundStyle(Ink.detail).fixedSize(horizontal: false, vertical: true) }
-                marks.padding(.top, 8)
+                ForEach(lines, id: \.self) { Text($0).textRole(.body).foregroundStyle(Ink.detail).fixedSize(horizontal: false, vertical: true) }
+                marks.padding(.top, 12)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             if !stacked { picture }
@@ -30,14 +30,15 @@ struct Identity<Picture: View, Marks: View>: View {
     }
 }
 
-/// A name in the largest size that breaks it only between words. A long one starts smaller.
+/// A name in the largest size that breaks it only between words. One with a word too long for that is set smaller, as any text
+/// that has to fit is.
 private struct PosterName: View {
     let name: String
     @Environment(\.legibilityWeight) private var legibility
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
-            ForEach([42, 34, 27, 22].dropFirst(name.count > 24 ? 2 : name.count > 16 ? 1 : 0), id: \.self) { written(CGFloat($0)) }
+            ForEach([TypeRole.hero.size, 30, TypeRole.large.size].dropFirst(name.count > 24 ? 1 : 0), id: \.self) { written(CGFloat($0)) }
         }
     }
 
@@ -47,17 +48,35 @@ private struct PosterName: View {
             VStack(spacing: 0) { ForEach(words.indices, id: \.self) { Text(words[$0]).fixedSize() } }.frame(height: 0).hidden()
             Text(name).fixedSize(horizontal: false, vertical: true).frame(idealWidth: 0, maxWidth: .infinity, alignment: .leading)
         }
-        .font(.custom(FontFace.display.postScriptName(legibility == .bold ? .bold : TypeRole.poster.weight), size: size, relativeTo: .largeTitle))
+        .font(.custom(FontFace.text.postScriptName(legibility == .bold ? .bold : TypeRole.hero.weight), size: size, relativeTo: .largeTitle))
     }
 
     private var words: [String] { name.replacingOccurrences(of: "-", with: "- ").split(separator: " ").map(String.init) }
 }
 
+/// Whose a player is, or that he is free: a team's own picture and name, or where he stands with a clock or a check.
+struct WhosePill: View {
+    var team: TeamRef?
+    let standing: String
+    @Environment(AppModel.self) private var app
+
+    var body: some View {
+        if let team = team ?? (standing == "Your team" ? app.me : nil) {
+            TeamPill(team.name, id: team.id.rawValue, picture: team.picture)
+        } else {
+            let words = PlayerWords.standing(standing)
+            Pill(words, icon: standing.hasPrefix("On waivers") ? .clock : standing == "Free agent" ? .helps : nil)
+        }
+    }
+}
+
 /// A player at the top of a sheet in his NFL team's colour (`inTeamColour`), over a few figures about him.
 struct PlayerHead: View {
     let player: PlayerRef
-    /// "On your team", "Free agent".
-    let whose: String
+    /// The fantasy team he is on, where that is known.
+    var owner: TeamRef?
+    /// "Free agent", "On waivers, clears Fri".
+    let standing: String
     var status: String?
     let cells: [StatItem]
     @State private var width: CGFloat = 0
@@ -65,10 +84,13 @@ struct PlayerHead: View {
     var body: some View {
         let about = PlayerWords.about(player, team: TeamColor.name)
         HeroBlock {
-            Identity(name: player.name, lines: [about, whose], said: [Spoken.position(player.pos), player.nfl.map(TeamColor.name), whose, status]) {
+            Identity(name: player.name, lines: [about], said: [Spoken.position(player.pos), player.nfl.map(TeamColor.name), PlayerWords.whose(owner, standing: standing), status]) {
                 FacePicture(player.picture, name: player.name, team: player.nfl, isDefense: player.unit, size: width > 0 && width < 300 ? 104 : 132, plain: true)
             } marks: {
-                if let status { Pill(status, tone: player.out ? .neg : .warn, icon: .alert) }
+                VStack(alignment: .leading, spacing: 6) {
+                    WhosePill(team: owner, standing: standing)
+                    if let status { Pill(status, tone: player.out ? .neg : .warn, icon: .alert) }
+                }
             }
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
             if !cells.isEmpty { StatCells(cells).padding(.top, 18) }

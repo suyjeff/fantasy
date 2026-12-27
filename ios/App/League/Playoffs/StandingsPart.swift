@@ -29,7 +29,7 @@ struct StandingsPart: View {
             Onward("Playoff Scenarios", detail: LeagueWords.scenarios(race), id: "open scenarios") { app.whatIf = WhatIfArg() }
         }
         let options = LeagueWords.shown(slice, race)
-        let shown = picked.flatMap { options.contains($0) ? $0 : nil } ?? options.first ?? .column(.pf)
+        let shown = picked.flatMap { options.contains($0) ? $0 : nil } ?? .column(.pf)
         Panel("Standings") {
             OptionMenu("Show", selection: Binding { shown } set: { picked = $0 }, options: options.map { .init($0, $0.title, detail: $0.key) }, look: .words)
         } content: {
@@ -66,7 +66,7 @@ private struct HeadPanel: View {
                     if !head.win.isNone { RowFigures(head.win.text, unit: "to beat") }
                 }
             }
-            if let place = head.where { Text(place).textRole(.prose).fixedSize(horizontal: false, vertical: true) }
+            if let place = head.where { Text(place).textRole(.body).fixedSize(horizontal: false, vertical: true) }
             // The table under it has them too.
             if head.opponent == nil, !head.title.isNone { FigureRow("Title odds", head.title.text) }
         }

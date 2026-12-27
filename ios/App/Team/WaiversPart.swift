@@ -46,10 +46,10 @@ private struct MoveList: View {
             Beside {
                 show
                 Spacer(minLength: 0)
-                if let faab = slice.faab { ProseText([.figure(faab.left.text), .words(" FAAB left")], spoken: TeamWords.budget(faab)) }
+                if let faab = slice.faab { MoneyPill(faab.left.text, said: TeamWords.budget(faab)) }
             }
         }
-        if let note = slice.note { Panel(note.title) { Text(note.body).textRole(.prose).fixedSize(horizontal: false, vertical: true) } }
+        if let note = slice.note { Panel(note.title) { Text(note.body).textRole(.body).fixedSize(horizontal: false, vertical: true) } }
         let groups = TeamWords.groups(slice.moves, week: league.week?.slice.week)
         if groups.isEmpty {
             EmptyState("No Adds Suggested", icon: .check, detail: "No free agent would improve your lineup. See Free Agents for everyone available.").padding(.top, 60)
@@ -98,7 +98,7 @@ private struct FreeAgentList: View {
                         OptionMenu("Sort", selection: $filter.sort, options: FreeAgentSort.allCases.map { .init($0, TeamWords.sort($0)) })
                     }
                 }
-                if !slice.rows.isEmpty { FigureKey(TeamWords.key(slice.sort)) }
+                if !slice.rows.isEmpty { FigureKey("Player", TeamWords.key(slice.sort)) }
                 ForEach(Array(slice.rows.enumerated()), id: \.element.player.id) { index, row in
                     line(row, slice.sort)
                         .cardRow(first: false, last: index == slice.rows.count - 1)
@@ -186,7 +186,7 @@ private struct StreamerList: View {
             ]
         ) {
             ScoreText(row.proj.text, .projected)
-            if !row.vsMine.isNone { Text(row.vsMine.text).textRole(.detailFigure).toned(Tone.of(row.vsMine.n ?? 0, edge: 0.05), neutral: .detail).lineLimit(1) }
+            if !row.vsMine.isNone { Text(row.vsMine.text).textRole(.smallFigure).toned(Tone.of(row.vsMine.n ?? 0, edge: 0.05), neutral: .detail).lineLimit(1) }
         }
     }
 }

@@ -27,7 +27,7 @@ public struct Banner: View {
       let line = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 11))
       line {
         if let icon { IconImage(icon, size: 22) }
-        Text(text).textRole(.compact).fixedSize(horizontal: false, vertical: true)
+        Text(text).textRole(.body).fixedSize(horizontal: false, vertical: true)
           .frame(maxWidth: .infinity, alignment: .leading)
       }
       .multilineTextAlignment(.leading)
@@ -37,8 +37,8 @@ public struct Banner: View {
       .modifier(box(first: true, stacked))
       if let stat {
         VStack(spacing: 0) {
-          Text(stat).textRole(.lead).contentTransition(.numericText())
-          if let unit { Text(unit).textRole(.unit).opacity(0.86) }
+          Text(stat).textRole(.figure).contentTransition(.numericText())
+          if let unit { Text(unit).textRole(.detail).opacity(0.86) }
         }
         .lineLimit(1)
         .padding(.horizontal, 14)

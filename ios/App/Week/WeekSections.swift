@@ -29,8 +29,6 @@ struct WeekSectionView: View {
         case .decision:
             if let move = WeekWords.moves(week.moves).next {
                 DecisionBanner(move: move)
-            } else {
-                Panel("Suggested Moves") { Text("No lineup change or free agent would help right now.").textRole(.prose) }
             }
         case .playing:
             Panel("Your Starters") { Lines(WeekWords.mine(week.playing)) { PlayingRow(playing: $0) } }
@@ -73,7 +71,7 @@ private struct RevealBanner: View {
             Button {
                 app.reveal = RevealShown(week: week, seen: reveal.seen)
             } label: {
-                Banner(reveal.seen ? "Replay \(reveal.title)" : "See the \(reveal.title)", icon: reveal.seen ? .replay : .league)
+                Banner(reveal.seen ? "Replay \(reveal.title)" : "See the \(reveal.title)", icon: reveal.seen ? .replay : .trophy)
             }
             .buttonStyle(.tile)
             .accessibilityLabel(Spoken.sentence([reveal.title, reveal.seen ? "Replay" : reveal.detail]))
@@ -164,13 +162,13 @@ private struct MoveRow: View {
         HStack(alignment: .top, spacing: 12) {
             MoveFaces(move: move)
             Beside(alignment: .top, spacing: 12) {
-                Text(WeekWords.text(move.parts)).textRole(.prose).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+                Text(WeekWords.text(move.parts)).textRole(.body).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
                 if let worth = move.worth {
                     if let of = move.worthOf {
                         VStack(alignment: .trailing, spacing: 0) { RowFigures(worth.text, unit: of, tone: move.tone.drawn) }.fixedSize()
                     } else {
                         // How old it is.
-                        Text(worth.text).textRole(.detailFigure).foregroundStyle(Ink.detail).fixedSize()
+                        Text(worth.text).textRole(.smallFigure, quiet: true).foregroundStyle(Ink.detail).fixedSize()
                     }
                 }
             }
@@ -210,7 +208,7 @@ struct PlayingRow: View {
             ]
         ) {
             ScoreText(playing.score)
-            if live { Text(playing.expect.text).textRole(.detailFigure).foregroundStyle(Ink.detail).lineLimit(1) }
+            if live { Text(playing.expect.text).textRole(.smallFigure, quiet: true).foregroundStyle(Ink.detail).lineLimit(1) }
         }
         .scores(live ? playing.score.value.n : nil, of: playing.player.id)
     }
@@ -241,7 +239,7 @@ private struct PlayoffsPanel: View {
     var body: some View {
         if playoffs.where != nil || !hasStakes {
             Panel(hasGame ? playoffs.sub : playoffs.heading) {
-                if let place = playoffs.where { Text(place).textRole(.prose).fixedSize(horizontal: false, vertical: true) }
+                if let place = playoffs.where { Text(place).textRole(.body).fixedSize(horizontal: false, vertical: true) }
                 if !hasStakes { FigureRow("Title odds", playoffs.title.text) }
             }
         }

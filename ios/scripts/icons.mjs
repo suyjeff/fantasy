@@ -14,9 +14,9 @@ const { icons } = JSON.parse(readFileSync(join(from, 'icons.json'), 'utf8'))
 const TABS = { week: 'whistle', team: 't-shirt', trades: 'transfer-3', league: 'trophy', search: 'search-2' }
 const OTHERS = {
   account: 'user-4-line', add: 'add-line', alert: 'alert-fill', back: 'left-line', bracket: 'git-merge-line', calendar: 'calendar-line', check: 'check-line', choose: 'selector-vertical-line', clock: 'time-fill',
-  close: 'close-line', compare: 'columns-2-line', dice: 'random-line', down: 'down-line', edit: 'pencil-2-line', even: 'minus-circle-fill', forward: 'right-line', hurts: 'close-circle-fill', helps: 'check-circle-fill',
-  info: 'information-fill', nobody: 'ghost-line', note: 'corner-down-right-line', offline: 'wifi-off-line', replay: 'refresh-anticlockwise-1-line', settings: 'settings-3-line', share: 'share-2-line', swap: 'transfer-4-line',
-  timer: 'stopwatch-line', tip: 'bulb-2-fill', unsure: 'question-line', warning: 'alert-line',
+  close: 'close-line', coin: 'coin-2-fill', compare: 'columns-2-line', dice: 'random-line', down: 'down-line', edit: 'pencil-2-line', even: 'minus-circle-fill', forward: 'right-line', hurts: 'close-circle-fill', helps: 'check-circle-fill',
+  info: 'information-fill', nobody: 'ghost-line', note: 'corner-down-right-line', offline: 'wifi-off-line', replay: 'refresh-anticlockwise-1-line', settings: 'settings-3-line', share: 'upload-line', swap: 'transfer-4-line',
+  timer: 'stopwatch-line', tip: 'bulb-2-fill', trash: 'delete-2-line', trophy: 'trophy-fill', unsure: 'question-line', warning: 'alert-line',
 } // prettier-ignore
 
 /** The set's trophy has handles that close up at a tab's size. This is its round cup, with handles that stand clear of it. */

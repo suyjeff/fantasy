@@ -48,7 +48,7 @@ struct Onward: View {
 
     var body: some View {
         let said = Spoken.sentence([title, detail])
-        Panel(inset: 14) {
+        Panel(inset: 16) {
             switch way {
             case .route(let route): Opens(route, said: said) { words }
             case .action(let id, let action):
@@ -63,7 +63,7 @@ struct Onward: View {
     private var words: some View {
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 0) {
-                Text(title).textRole(.name)
+                Text(title).textRole(.body)
                 if let detail { Text(detail).detailed() }
             }
             .fixedSize(horizontal: false, vertical: true)
@@ -121,6 +121,30 @@ struct PlayerLine<Figures: View>: View {
     }
 }
 
+/// A player as small as he goes, where two sides share a row: his picture at the outer edge and his name, with his points at the
+/// inner one. His name shrinks a little before it is cut.
+struct Spot: View {
+    let player: PlayerRef
+    var score: Score?
+    var trails = false
+    @Environment(\.dynamicTypeSize) private var size
+
+    var body: some View {
+        HStack(spacing: 8) {
+            if trails, let score { points(score); Spacer(minLength: 0) }
+            if !trails { Face(player: player, size: 28, marked: false) }
+            Text(player.unit ? TeamColor.name(player.nfl ?? player.short) : player.short)
+                .textRole(.detail).lineLimit(size.isAccessibilitySize ? 2 : 1).minimumScaleFactor(0.8)
+                .multilineTextAlignment(trails ? .trailing : .leading)
+            if trails { Face(player: player, size: 28, marked: false) }
+            if !trails, let score { Spacer(minLength: 0); points(score) }
+        }
+        .frame(maxWidth: .infinity, minHeight: 36, alignment: trails ? .trailing : .leading)
+    }
+
+    private func points(_ score: Score) -> some View { ScoreText(score, role: .smallFigure, dotted: false).fixedSize().layoutPriority(1) }
+}
+
 /// A team in a list: its place, its name with a line under it, and a figure, opening its tray. Yours is filled.
 struct TeamLine<Trailing: View>: View {
     var place: Int?
@@ -136,23 +160,22 @@ struct TeamLine<Trailing: View>: View {
     }
 }
 
-/// The first row of a card as long as its list: what the figures under it are, as they stand.
+/// The first row of a card as long as its list: the names of its two columns.
 struct FigureKey: View {
-    private let main: String
-    private let under: String?
+    private let rows: String
+    private let figures: String
 
-    init(_ main: String, under: String? = nil) { (self.main, self.under) = (main, under) }
+    init(_ rows: String, _ figures: String) { (self.rows, self.figures) = (rows, figures) }
 
     var body: some View {
-        VStack(alignment: .trailing, spacing: 0) {
-            Text(main).foregroundStyle(under == nil ? Ink.detail : Ink.words)
-            if let under { Text(under).foregroundStyle(Ink.detail) }
+        HStack(spacing: 12) {
+            Text(rows)
+            Spacer(minLength: 0)
+            Text(figures).multilineTextAlignment(.trailing)
         }
-        .textRole(.unit)
-        .multilineTextAlignment(.trailing)
-        .frame(maxWidth: .infinity, alignment: .trailing)
+        .detailed()
         .accessibilityHidden(true)
-        .padding(.vertical, 4)
+        .padding(.bottom, 4)
         .cardRow(first: true, last: false)
     }
 }
@@ -182,16 +205,16 @@ struct ChampionCard: View {
             VStack(alignment: .leading, spacing: 22) {
                 Beside(alignment: .top, spacing: 14) {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(title).textRole(.compact, weight: .semibold)
-                        Text(team.name).textRole(.banner).lineLimit(size.isAccessibilitySize ? nil : 3).minimumScaleFactor(0.7)
-                        if let line { Text(line).textRole(.prose) }
+                        Text(title).textRole(.label)
+                        Text(team.name).textRole(.hero).lineLimit(size.isAccessibilitySize ? nil : 3).minimumScaleFactor(0.7)
+                        if let line { Text(line).textRole(.body) }
                         if let score { Text(score).textRole(.figure).padding(.top, 4) }
                     }
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     Crest(team: team, size: 92)
                         .overlay(alignment: .bottomTrailing) {
-                            IconImage(.league, size: 24)
+                            IconImage(.trophy, size: 24)
                                 .foregroundStyle(Ink.gold)
                                 .frame(width: 42, height: 42)
                                 .background(Ink.onGold, in: .circle)
@@ -216,10 +239,10 @@ struct ChampionCard: View {
             ForEach(Array(rounds.enumerated()), id: \.offset) { index, round in
                 let (first, last) = (index == 0, index == rounds.count - 1)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(round.name).textRole(.unit)
+                    Text(round.name).textRole(.detail)
                     HStack(spacing: 6) {
                         if let opponent = round.opponent { Crest(team: opponent, size: 20) }
-                        Text(round.result).textRole(.detailFigure, weight: .semibold)
+                        Text(round.result).textRole(.smallFigure)
                     }
                     .frame(minHeight: 22)
                 }

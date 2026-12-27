@@ -12,9 +12,10 @@ allo, out = map(Path, sys.argv[1:])
 
 # The roundest Allo there is, for words and figures alike.
 ROUNDNESS = 100
-# Allo's optical size: its default for text, and its largest for scores and titles.
-CUTS = {"Text": 14, "Display": 32}
-WEIGHTS = {"Regular": 400, "Medium": 500, "SemiBold": 600, "Bold": 700}
+# Allo's optical size: its default, for every size the app sets.
+CUTS = {"Text": 14}
+# Bold is for iOS's Bold Text alone.
+WEIGHTS = {"Regular": 400, "SemiBold": 600, "Bold": 700}
 
 # Every Latin letter with its accents, so any player's or manager's name is in one face, plus the marks figures use.
 # Another script (or an emoji in a team's name) falls back to the system's font, as it would have anyway.

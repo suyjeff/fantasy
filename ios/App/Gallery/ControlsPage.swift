@@ -37,7 +37,7 @@ struct ControlsPage: View {
         Panel("A Menu Beside a Title") {
             OptionMenu("Weeks ahead", selection: $weeks, options: [.init("season", "Regular Season", detail: "Every week counts the same"), .init("playoffs", "Through the Playoffs")], look: .words)
         } content: {
-            Toggle(isOn: $on) { Text("Weekly Power Rank").textRole(.name) }.frame(minHeight: 44)
+            Toggle(isOn: $on) { Text("Weekly Power Rank").textRole(.body) }.frame(minHeight: 44)
             Slider(value: $value, in: 0...1, step: 0.1) { Text("Playoff weight") }.frame(minHeight: 44)
         }
     }

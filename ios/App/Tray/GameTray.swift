@@ -45,13 +45,16 @@ private struct GamePage: View {
 
     /// Its city, and what it has scored or is expected to, which is lighter.
     @ViewBuilder private func side(_ team: String, _ score: Int?, _ expected: Slices.Figure) -> some View {
-        Text(TeamColor.name(team)).textRole(.compact, weight: .semibold).lineLimit(1).minimumScaleFactor(0.8)
+        Outward {
+            TeamDisc(team, size: 36)
+            Text(TeamColor.name(team)).textRole(.label).lineLimit(2).minimumScaleFactor(0.8)
+        }
         Text(score.map(String.init) ?? expected.text)
-            .textRole(.score, weight: score == nil ? .medium : nil)
+            .textRole(.hero, quiet: score == nil)
             .foregroundStyle(score == nil ? Ink.detail : Ink.words)
             .contentTransition(.numericText())
             .lineLimit(1).minimumScaleFactor(0.6)
-            .padding(.top, 4)
+            .padding(.top, 8)
             .accessibilityLabel(score.map { "\($0) points" } ?? "Projected \(Spoken.figure(expected.text))")
     }
 }
@@ -73,9 +76,9 @@ private struct GamePlayer: View {
                 ScoreText(player.score)
             }
             if swings {
-                Text("\(player.swing.text) win odds").textRole(.unit).foregroundStyle(Ink.detail).lineLimit(1)
+                Text("\(player.swing.text) win odds").textRole(.detail).foregroundStyle(Ink.detail).lineLimit(1)
             } else if !over, !player.low.isNone {
-                Text("\(player.low.text)–\(player.high.text)").textRole(.detailFigure).foregroundStyle(Ink.detail).lineLimit(1)
+                Text("\(player.low.text)–\(player.high.text)").textRole(.smallFigure, quiet: true).foregroundStyle(Ink.detail).lineLimit(1)
             }
         }
     }

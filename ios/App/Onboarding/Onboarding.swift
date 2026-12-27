@@ -17,9 +17,6 @@ struct Onboarding: View {
     @State private var trouble: String?
     @State private var looking: Task<Void, Never>?
     @FocusState private var isTyping: Bool
-    #if TEST_LEAGUES
-    @State private var timing = false
-    #endif
 
     private enum Found {
         case leagues([Finder.Found], of: String)
@@ -36,6 +33,8 @@ struct Onboarding: View {
             }
             .scrollBounceBehavior(.basedOnSize)
             .scrollDismissesKeyboard(.interactively)
+            // Over the keyboard, which is up from the start.
+            .safeAreaBar(edge: .bottom, spacing: 0) { go }
             .background(Ink.page)
             // The page says it larger. The next one's way back has it from here.
             .navigationTitle("Find Your League")
@@ -43,14 +42,8 @@ struct Onboarding: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 if let close { ToolbarItem(placement: .topBarLeading) { Button(action: close) { Label("Close", icon: .close) } } }
-                #if TEST_LEAGUES
-                ToolbarItem(placement: .topBarTrailing) { Button { timing = true } label: { Label("Speed Test", icon: .timer) } }
-                #endif
             }
             .navigationDestination(isPresented: $isPicking) { picks }
-            #if TEST_LEAGUES
-            .fullScreenCover(isPresented: $timing) { TimingsScreen(close: { timing = false }) }
-            #endif
         }
         .onAppear { isTyping = true }
         .onDisappear { looking?.cancel() }
@@ -61,22 +54,14 @@ struct Onboarding: View {
 
     private var isEspn: Bool { provider == .espn }
 
-    /// As an `EmptyState` is, at the top of a page that goes on.
     private var head: some View {
-        VStack(spacing: 6) {
-            IconImage(.league, size: 32).foregroundStyle(Ink.accent)
-                .frame(width: 72, height: 72)
-                .background(Ink.accentFill, in: .rect(cornerRadius: 24, style: .continuous))
-                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-                .padding(.bottom, 8)
-            Text("Find Your League").textRole(.banner).foregroundStyle(Ink.words).accessibilityAddTraits(.isHeader)
-            Text(isEspn ? "Paste your league’s address from fantasy.espn.com, or its ID." : "The username on your Sleeper profile. No password needed.")
-                .textRole(.prose).foregroundStyle(Ink.detail)
+        VStack(alignment: .leading, spacing: 4) {
+            Text("Find Your League").textRole(.hero).foregroundStyle(Ink.words).accessibilityAddTraits(.isHeader)
+            Text(isEspn ? "Paste your ESPN league’s address or ID." : "Enter your Sleeper username.").textRole(.body).foregroundStyle(Ink.detail)
         }
         .fixedSize(horizontal: false, vertical: true)
-        .multilineTextAlignment(.center)
-        .frame(maxWidth: .infinity)
-        .padding(.horizontal, 32)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, Card.margin + 6)
         .padding(.top, 8)
         .padding(.bottom, 20)
     }
@@ -84,8 +69,8 @@ struct Onboarding: View {
     private var ask: some View {
         VStack(alignment: .leading, spacing: 12) {
             Segments("Where your league is", selection: $provider, options: [(.sleeper, "Sleeper"), (.espn, "ESPN")])
-            TextField(isEspn ? "ESPN league ID" : "Sleeper username", text: text)
-                .textRole(.name)
+            TextField(isEspn ? "ESPN league ID" : "Sleeper username", text: text, prompt: Text(isEspn ? "League address or ID" : "Username"))
+                .textRole(.body)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
                 .keyboardType(isEspn ? .webSearch : .default)
@@ -97,23 +82,28 @@ struct Onboarding: View {
                 .frame(minHeight: 52)
                 .ground(.panel, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
             if let trouble { Banner(trouble, icon: .alert, urgent: true) }
-            Button(action: find) {
-                HStack(spacing: 8) {
-                    if looking != nil { ProgressView() }
-                    Text(looking != nil ? "Looking" : isEspn ? "Find League" : "Find Leagues")
-                }
-            }
-            .contentAction(main: true, wide: true)
-            .disabled(looking != nil || !isReady)
-            .accessibilityIdentifier("find")
             if isEspn {
-                Text("Only public leagues work. A league manager can make yours public in ESPN’s League Settings.").detailed()
+                Text("The league has to be public. A league manager can change that in ESPN’s League Settings.").detailed()
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, 18)
             }
         }
         .onPage()
         .motion(.fade, value: trouble)
+    }
+
+    private var go: some View {
+        Button(action: find) {
+            HStack(spacing: 8) {
+                if looking != nil { ProgressView() }
+                Text(looking != nil ? "Looking" : isEspn ? "Find League" : "Find Leagues")
+            }
+        }
+        .contentAction(main: true, wide: true)
+        .disabled(looking != nil || !isReady)
+        .accessibilityIdentifier("find")
+        .padding(.horizontal, Card.margin)
+        .padding(.vertical, 10)
     }
 
     /// What was found goes when what was typed does.
@@ -146,6 +136,7 @@ struct Onboarding: View {
                 // Cancelled, it was for something typed before.
                 if Task.isCancelled { return }
                 trouble = error.localizedDescription
+                Feel.error.play()
                 AccessibilityNotification.Announcement(error.localizedDescription).post()
             }
             looking = nil

@@ -18,8 +18,6 @@ struct BracketPart: View {
                 } else {
                     BracketPage(slice: slice)
                 }
-                // ESPN has no way back to the seasons before.
-                if league.asked?.provider != .espn { Onward("Past Champions", to: .champions) }
             }
         }
     }
@@ -93,7 +91,7 @@ struct Level: View {
     init(_ text: String) { self.text = text }
 
     var body: some View {
-        Text(text).textRole(.pill).foregroundStyle(Ink.detail).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+        Text(text).textRole(.label).foregroundStyle(Ink.detail).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, minHeight: 26)
             .padding(.horizontal, Card.margin)
             .accessibilityAddTraits(.isHeader)
@@ -181,19 +179,19 @@ private struct BracketRow: View {
             let won = game.winner == team.id
             Opens(
                 .team(team.id),
-                said: Spoken.sentence([side.seed.map { "#\($0) seed" }, team.name, team.mine ? "your team" : nil, figure.map(Spoken.figure), game.state == .live ? "live" : nil, won ? "won" : game.winner == nil ? nil : "lost"])
+                said: Spoken.sentence([side.seed.map { "\(Figures.place($0)) seed" }, team.name, team.mine ? "your team" : nil, figure.map(Spoken.figure), game.state == .live ? "live" : nil, won ? "won" : game.winner == nil ? nil : "lost"])
             ) {
                 let layout = size.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 7))
                 layout {
                     HStack(spacing: 7) {
                         Crest(team: team, size: 24)
-                        Text(team.name).textRole(.compact, weight: won || team.mine ? .semibold : nil).lineLimit(size.isAccessibilitySize ? nil : 2).minimumScaleFactor(0.8)
+                        Text(team.name).textRole(won || team.mine ? .label : .detail).lineLimit(size.isAccessibilitySize ? nil : 2).minimumScaleFactor(0.8)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     if let figure {
                         HStack(spacing: 4) {
                             if game.state == .live { LiveDot() }
-                            Text(figure).textRole(figure == "Bye" ? .detail : .detailFigure, weight: won ? .semibold : nil).foregroundStyle(figure == "Bye" ? Ink.detail : .words)
+                            Text(figure).textRole(figure == "Bye" ? .detail : .smallFigure, quiet: !won).foregroundStyle(figure == "Bye" ? Ink.detail : .words)
                         }
                         .fixedSize()
                     }
@@ -227,7 +225,7 @@ private struct FinalPair: View {
     let before: ArraySlice<BracketDraw.Round>
 
     var body: some View {
-        Pair(.small, mine: game.a.team?.mine == true ? .first : game.b.team?.mine == true ? .second : nil, mark: .icon(.league)) { place in
+        Pair(.small, mine: game.a.team?.mine == true ? .first : game.b.team?.mine == true ? .second : nil, mark: .icon(.trophy)) { place in
             let side = place == .first ? game.a : game.b
             if let team = side.team {
                 let (figure, won) = (BracketWords.figure(side, in: game), game.winner == team.id)
@@ -235,9 +233,9 @@ private struct FinalPair: View {
                     VStack(alignment: place == .second ? .trailing : .leading, spacing: 4) {
                         Outward(spacing: 7) {
                             Crest(team: team, size: 26)
-                            Text(team.name).textRole(.compact, weight: .semibold).lineLimit(2).minimumScaleFactor(0.8)
+                            Text(team.name).textRole(.label).lineLimit(2).minimumScaleFactor(0.8)
                         }
-                        if let figure { Text(figure).textRole(.smallScore, weight: game.state == .upcoming ? .medium : nil).foregroundStyle(game.state == .upcoming ? Ink.detail : .words).lineLimit(1) }
+                        if let figure { Text(figure).textRole(.large, quiet: game.state == .upcoming).foregroundStyle(game.state == .upcoming ? Ink.detail : .words).lineLimit(1) }
                     }
                     .frame(maxWidth: .infinity, alignment: place == .second ? .trailing : .leading)
                 }
@@ -245,7 +243,7 @@ private struct FinalPair: View {
                 let reach = BracketWords.reach(side, before)
                 VStack(alignment: place == .second ? .trailing : .leading, spacing: 5) {
                     if !reach.isEmpty { Feeders(teams: reach) }
-                    Text(reach.isEmpty ? BracketWords.open(side) : "One of \(reach.count)").detailed()
+                    if reach.isEmpty { Text(BracketWords.open(side)).detailed() }
                 }
                 .frame(minHeight: 34)
                 .said(reach.isEmpty ? BracketWords.open(side) : "One of \(TradeWords.list(reach.map(\.name)))")

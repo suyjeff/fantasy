@@ -43,13 +43,13 @@ private struct HalfView: View {
     @Environment(\.dynamicTypeSize) private var size
 
     var body: some View {
-        Text(half.title).textRole(.detail, weight: .semibold).lineLimit(2).padding(.bottom, 2)
+        Text(half.title).textRole(.label).lineLimit(2).padding(.bottom, 2)
         if half.players.count == 1, half.money == nil, !size.isAccessibilitySize {
             opening(half.players[0]) { alone(half.players[0]) }.frame(maxHeight: .infinity)
         } else {
             VStack(alignment: .leading, spacing: 0) {
                 ForEach(half.players, id: \.player.id) { one in opening(one) { row(one) } }
-                if let money = half.money { Text("\(money) FAAB").textRole(.compact).frame(minHeight: 36) }
+                if let money = half.money { Text("\(money) FAAB").textRole(.detail).frame(minHeight: 36) }
                 if half.players.isEmpty, half.money == nil { Text("Nothing").detailed().frame(minHeight: 44) }
             }
         }
@@ -68,7 +68,7 @@ private struct HalfView: View {
             Face(player: one.player, size: 34)
             VStack(alignment: .leading, spacing: 0) {
                 Text(one.player.unit ? TeamColor.name(one.player.nfl ?? one.player.short) : one.player.short)
-                    .textRole(.compact).lineLimit(size.isAccessibilitySize ? nil : 1).minimumScaleFactor(0.65)
+                    .textRole(.detail).lineLimit(size.isAccessibilitySize ? nil : 1).minimumScaleFactor(0.8)
                 line(one)
             }
         }
@@ -78,7 +78,7 @@ private struct HalfView: View {
     private func alone(_ one: TradePair.Half.One) -> some View {
         VStack(spacing: 0) {
             Face(player: one.player, size: 60).padding(.bottom, 4)
-            Text(one.player.name).textRole(.compact).lineLimit(2).minimumScaleFactor(0.8)
+            Text(one.player.name).textRole(.detail).lineLimit(2).minimumScaleFactor(0.8)
             line(one)
         }
         .multilineTextAlignment(.center)
@@ -89,7 +89,7 @@ private struct HalfView: View {
     private func line(_ one: TradePair.Half.One) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 4) {
             Text(one.figure == nil ? one.player.pos : "\(one.player.pos),").textRole(.detail)
-            if let figure = one.figure { Text(figure).textRole(.detailFigure) }
+            if let figure = one.figure { Text(figure).textRole(.smallFigure) }
         }
         .foregroundStyle(Ink.detail)
         .lineLimit(1)
@@ -108,16 +108,13 @@ struct WhatChanges: View {
             Panel("Trade Impact") {
                 heads.padding(.top, 4).padding(.bottom, 6).accessibilityHidden(true)
                 Comparison(rows.map { ComparisonRow($0.title, $0.figures, best: nil, isChange: true) }, names: slice.sides.map { $0.team.mine ? "For you" : "For \($0.team.name)" })
-                ForEach(yours, id: \.label) { FigureRow($0.label, $0.value, unit: $0.unit, tone: .change($0.value)) }
+                if let title = slice.leverage?.mineTitle, !title.isNone {
+                    ListRow("Your title odds") { IconDisc(.trophy, size: 40, gold: true) } detail: {} figures: { RowFigures(title.text, tone: .change(title.text)) }
+                        .said(Spoken.sentence(["Your title odds", Spoken.figure(title.text)]))
+                }
+                if let gain = slice.yours { FigureRow("With your projections", gain.text, unit: "pts/wk", tone: .change(gain.text)) }
             }
         }
-    }
-
-    private var yours: [StatItem] {
-        var out: [StatItem] = []
-        if let title = slice.leverage?.mineTitle, !title.isNone { out.append(StatItem("Your title odds", title.text)) }
-        if let gain = slice.yours { out.append(StatItem("With your projections", gain.text, unit: "pts/wk")) }
-        return out
     }
 
     /// Whose figures are under them: at the edges as two sides' are, or a column each.
@@ -130,13 +127,13 @@ struct WhatChanges: View {
                 Text(name(slice.sides[1].team)).lineLimit(1)
                 Crest(team: slice.sides[1].team, size: 28)
             }
-            .textRole(.compact, weight: .semibold)
+            .textRole(.label)
         } else {
             HStack(alignment: .top, spacing: Card.seam) {
                 ForEach(slice.sides, id: \.team.id) { side in
                     VStack(spacing: 4) {
                         Crest(team: side.team, size: 28)
-                        if !size.isAccessibilitySize { Text(name(side.team)).textRole(.unit).lineLimit(2).multilineTextAlignment(.center) }
+                        if !size.isAccessibilitySize { Text(name(side.team)).textRole(.detail).lineLimit(2).multilineTextAlignment(.center) }
                     }
                     .frame(maxWidth: .infinity)
                 }
@@ -172,7 +169,7 @@ struct Drops: View {
             Panel(title) {
                 HStack(spacing: 12) {
                     Overlapped(Array(players.prefix(3))) { Face(player: $0, size: 30, marked: false) }
-                    Text(TradeWords.names(players)).textRole(.compact).fixedSize(horizontal: false, vertical: true)
+                    Text(TradeWords.names(players)).textRole(.body).fixedSize(horizontal: false, vertical: true)
                 }
                 .said(TradeWords.names(players))
             }

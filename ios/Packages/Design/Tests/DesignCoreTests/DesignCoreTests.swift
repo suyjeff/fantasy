@@ -34,7 +34,6 @@ import Testing
 
   @Test("Facts wrap whole") func wrap() {
     #expect(Wrap.facts("4/7 rec, 1 TD, @ Kansas City Chiefs") == "4/7\u{A0}rec, 1\u{A0}TD, @ Kansas City Chiefs")
-    #expect(Figures.usual([WeekValue(week: 1, value: 9, projected: 10), WeekValue(week: 2, value: 0), WeekValue(week: 3, value: 9, projected: 13)]) == 11.5)
   }
 
   @Test func initials() {
@@ -110,14 +109,15 @@ import Testing
     #expect(Set(files.filter { $0.hasSuffix(".ttf") }) == Set((FontFace.files + here).map { "\($0).ttf" }))
   }
 
-  @Test func nothingIsUnderElevenPoints() {
-    #expect(TypeRole.allCases.allSatisfy { $0.size >= 11 })
+  @Test("Four sizes in two weights, and no more") func table() {
+    #expect(Set(TypeRole.allCases.map(\.size)) == [36, 24, 17, 14])
+    #expect(Set(TypeRole.allCases.map(\.weight)) == [.regular, .semibold])
   }
 
   @Test func boldTextStepsUpOneWeight() {
-    #expect(FontWeight.regular.heavier == .medium)
+    #expect(FontWeight.regular.heavier == .semibold)
     #expect(FontWeight.bold.heavier == .bold)
-    #expect(FontFace.mono.postScriptName(.semibold) == "MonoLisa-Bold")
+    #expect(FontFace.mono.postScriptName(.semibold) == "MonoLisa-Medium")
     // Every role that isn't already the heaviest has somewhere to go.
     for role in TypeRole.allCases where role.face.postScriptName(role.weight) != role.face.postScriptName(.bold) {
       #expect(role.face.postScriptName(role.weight.heavier) != role.face.postScriptName(role.weight), "\(role)")

@@ -24,7 +24,7 @@ private struct WaiverPage: View {
 
     var body: some View {
         let claim = WaiverWords(slice)
-        PlayerHead(player: slice.player, whose: PlayerWords.whose(standing: slice.standing), status: PlayerWords.status(slice.player), cells: cells(claim))
+        PlayerHead(player: slice.player, standing: slice.standing, status: PlayerWords.status(slice.player), cells: cells(claim))
         if let drop = claim.drop {
             Panel("Drop") {
                 PlayerLine(drop, detail: drop.pos, note: claim.others.isEmpty ? nil : "You could also drop \(claim.others)", said: ["to drop", claim.others.isEmpty ? nil : "You could also drop \(claim.others)"]) {}

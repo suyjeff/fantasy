@@ -186,12 +186,12 @@ final class WeekTests: XCTestCase {
     /// The other colours, to be looked at: Week, and a player in his team's.
     @MainActor func testColors() throws {
         continueAfterFailure = true
-        for (colors, appearance) in [("Mauve", "light"), ("Pink", "dark"), ("Moon", "light"), ("Neon", "dark")] {
+        for (name, colors, appearance) in [("mauve", "Mauve", "light"), ("pink", "PinkPantheress", "dark"), ("moon", "Rosé Pine Moon", "light"), ("neon", "Xbox neon", "dark")] {
             let app = try open("live13", "-theme", colors, "-appearance", appearance)
-            keep(app.screenshot(), as: "colors-\(colors.lowercased())-\(appearance)")
+            keep(app.screenshot(), as: "colors-\(name)-\(appearance)")
             app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'open player/'")).firstMatch.tap()
             Thread.sleep(forTimeInterval: 2)
-            keep(app.screenshot(), as: "colors-\(colors.lowercased())-\(appearance)-player")
+            keep(app.screenshot(), as: "colors-\(name)-\(appearance)-player")
         }
     }
 

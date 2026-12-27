@@ -19,9 +19,9 @@ struct LineupPart: View {
     @ViewBuilder private func page(_ slice: LineupSlice) -> some View {
         Pair(.small, mine: .first, mark: .none) { place in
             if place == .first {
-                HeadHalf(title: "Week \(slice.week) projection", value: slice.current.text, under: slice.current.isNone ? nil : slice.changes > 0 ? "Best possible" : "Your best lineup", figure: slice.changes > 0 ? slice.best.text : nil)
+                HeadHalf(title: "Week \(slice.week) projection", value: slice.current.text, under: slice.current.isNone ? nil : slice.changes > 0 ? "Best possible \(slice.best.text)" : "Your best lineup")
             } else {
-                HeadHalf(title: "Lineup rank", value: slice.rank.map(Figures.place) ?? "–", under: "of \(slice.teams)", figure: nil)
+                HeadHalf(title: "Lineup rank", value: slice.rank.map(Figures.place) ?? "–", under: "of \(slice.teams)")
             }
         }
         .onPage()
@@ -47,34 +47,16 @@ private struct HeadHalf: View {
     let title: String
     let value: String
     let under: String?
-    let figure: String?
     @Environment(\.trails) private var trails
 
     var body: some View {
         VStack(alignment: trails ? .trailing : .leading, spacing: 0) {
             Text(title).detailed().lineLimit(1).minimumScaleFactor(0.8)
-            Text(value).textRole(.score).contentTransition(.numericText()).lineLimit(1).minimumScaleFactor(0.6).padding(.vertical, 2)
-            if let under {
-                ViewThatFits(in: .horizontal) {
-                    line(under)
-                    line("Best")
-                }
-                .foregroundStyle(Ink.detail)
-            }
+            Text(value).textRole(.hero).contentTransition(.numericText()).lineLimit(1).minimumScaleFactor(0.6).padding(.vertical, 2)
+            if let under { Text(under).detailed().lineLimit(1).minimumScaleFactor(0.8) }
         }
         .frame(maxWidth: .infinity, alignment: trails ? .trailing : .leading)
-        .said(Spoken.sentence([title, Spoken.figure(value), under.map { [$0, figure].compactMap { $0 }.joined(separator: " ") }]))
-    }
-
-    private func line(_ words: String) -> some View {
-        Outward(alignment: .firstTextBaseline, spacing: 6) {
-            Text(words).textRole(.detail)
-            if let figure {
-                Spacer(minLength: 0)
-                Text(figure).textRole(.detailFigure)
-            }
-        }
-        .lineLimit(1)
+        .said(Spoken.sentence([title, Spoken.figure(value), under]))
     }
 }
 
@@ -120,18 +102,21 @@ private struct StarterLine: View {
 struct IconDisc: View {
     let icon: Icon
     let size: CGFloat
+    /// For what has to do with winning it all.
+    let gold: Bool
 
-    init(_ icon: Icon, size: CGFloat = 36) { (self.icon, self.size) = (icon, size) }
+    init(_ icon: Icon, size: CGFloat = 36, gold: Bool = false) { (self.icon, self.size, self.gold) = (icon, size, gold) }
 
-    var body: some View { Disc(icon: icon, size: size).grows() }
+    var body: some View { Disc(icon: icon, size: size, gold: gold).grows() }
 
     private struct Disc: View {
         let icon: Icon
         let size: CGFloat
+        let gold: Bool
         @ScaledMetric(relativeTo: .body) private var scale = 1.0
 
         var body: some View {
-            IconImage(icon, size: size / 2).foregroundStyle(Ink.detail).frame(width: size * scale, height: size * scale).background(Ink.box, in: .circle)
+            IconImage(icon, size: size / 2).foregroundStyle(gold ? Ink.onGold : .detail).frame(width: size * scale, height: size * scale).background(gold ? Ink.gold : .box, in: .circle)
         }
     }
 }

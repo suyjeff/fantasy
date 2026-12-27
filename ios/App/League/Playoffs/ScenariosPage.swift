@@ -91,7 +91,7 @@ struct ScenariosPage: View {
 private struct Change: View {
     let points: Int
 
-    var body: some View { Text(WhatIfWords.change(points)).textRole(.detailFigure).toned(points > 0 ? .pos : .neg).lineLimit(1) }
+    var body: some View { Text(WhatIfWords.change(points)).textRole(.smallFigure).toned(points > 0 ? .pos : .neg).lineLimit(1) }
 }
 
 /// Your odds under the picks, between a way to start over and the way out.
@@ -118,7 +118,7 @@ private struct OddsHead: View {
         // As round as the buttons in it, and what is around them.
         .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
         .motion(.settle, value: mine?.figure.text)
-        .sensoryFeedback(.tick, trigger: WhatIfWords.count(arg))
+        .feels(.tick, WhatIfWords.count(arg))
         .onPage()
     }
 
@@ -129,12 +129,12 @@ private struct OddsHead: View {
         VStack(spacing: 0) {
             if let mine {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Text(mine.figure.text).textRole(.lead).contentTransition(.numericText())
+                    Text(mine.figure.text).textRole(.figure).contentTransition(.numericText())
                     if let change = mine.change { Change(points: change) }
                 }
-                Text("Playoff odds").textRole(.unit).foregroundStyle(Ink.detail)
+                Text("Playoff odds").textRole(.detail).foregroundStyle(Ink.detail)
             } else {
-                Text(WhatIfWords.count(arg)).textRole(.compact).multilineTextAlignment(.center)
+                Text(WhatIfWords.count(arg)).textRole(.body).multilineTextAlignment(.center)
             }
         }
         .foregroundStyle(Ink.words)
@@ -166,7 +166,7 @@ private struct GamePick: View {
         }
         .onPage()
         .motion(.fade, value: winner)
-        .sensoryFeedback(.tick, trigger: winner)
+        .feels(.tick, winner)
     }
 
     private func side(_ team: TeamRef, against other: TeamRef, chance: Slices.Figure, yours: Slices.Figure?, _ winner: TeamID?) -> some View {
@@ -201,8 +201,8 @@ private struct Half: View {
             Outward {
                 Crest(team: team, size: 28)
                 VStack(alignment: trails ? .trailing : .leading, spacing: 0) {
-                    Text(team.name).textRole(.compact, weight: .semibold).nameLines(team.name, 2).minimumScaleFactor(0.8)
-                    Text("\(chance.text) to win").textRole(.unit).foregroundStyle(Ink.detail)
+                    Text(team.name).textRole(.label).nameLines(team.name, 2).minimumScaleFactor(0.8)
+                    Text("\(chance.text) to win").textRole(.detail).foregroundStyle(Ink.detail)
                 }
             }
             .frame(minHeight: 28)
@@ -210,15 +210,15 @@ private struct Half: View {
             ZStack(alignment: trails ? .topTrailing : .topLeading) {
                 VStack(alignment: trails ? .trailing : .leading, spacing: 0) {
                     if let yours {
-                        Text(yours.text).textRole(.smallScore)
-                        Text("your odds if \(team.mine ? "you" : "they") win").textRole(.unit).foregroundStyle(Ink.detail)
+                        Text(yours.text).textRole(.large)
+                        Text("your odds if \(team.mine ? "you" : "they") win").textRole(.detail).foregroundStyle(Ink.detail)
                     }
                 }
                 .opacity(call == .open ? 1 : 0)
                 if call != .open {
                     Outward(spacing: 5) {
                         if call == .wins { IconImage(.check, size: 16, relativeTo: .footnote) }
-                        Text(call == .wins ? "Wins" : "Loses").textRole(.detail, weight: call == .wins ? .semibold : nil).foregroundStyle(call == .wins ? Ink.words : .detail)
+                        Text(call == .wins ? "Wins" : "Loses").textRole(call == .wins ? .label : .detail).foregroundStyle(call == .wins ? Ink.words : .detail)
                     }
                 }
             }

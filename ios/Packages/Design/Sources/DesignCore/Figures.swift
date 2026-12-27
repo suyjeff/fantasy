@@ -21,12 +21,6 @@ public enum Figures {
     return "\(rank)" + (teen ? "th" : rank % 10 == 1 ? "st" : rank % 10 == 2 ? "nd" : rank % 10 == 3 ? "rd" : "th")
   }
 
-  /// What was projected in the weeks that had a projection, on average.
-  public static func usual(_ weeks: [WeekValue]) -> Double? {
-    let projected = weeks.compactMap(\.projected)
-    return projected.isEmpty ? nil : projected.reduce(0, +) / Double(projected.count)
-  }
-
   private static func fixed(_ value: Double) -> String {
     String(format: "%.1f", locale: Locale(identifier: "en_US_POSIX"), value)
   }

@@ -19,7 +19,7 @@ struct GradePanel: View {
                     Segments(title, selection: Binding { slice.graded } set: { save(GradeArg(trade, $0)) }, options: Grade.allCases.map { (value: Grade?.some($0), title: TradeWords.grade($0)) })
                     if slice.graded == .no {
                         Beside {
-                            Text("Reason").textRole(.name).accessibilityHidden(true)
+                            Text("Reason").textRole(.body).accessibilityHidden(true)
                             Spacer(minLength: 0)
                             OptionMenu("Reason", selection: why(trade), options: whys, look: .words)
                         }
@@ -29,11 +29,11 @@ struct GradePanel: View {
                         Footnote("Changes the odds you see on similar trades. Only you see it.")
                         if slice.graded != nil { Button("Clear") { save(GradeArg(trade, nil)) }.contentAction().accessibilityLabel("Clear your guess") }
                     }
-                    if let trouble { Text(trouble).textRole(.prose).toned(.neg).fixedSize(horizontal: false, vertical: true) }
+                    if let trouble { Text(trouble).textRole(.body).toned(.neg).fixedSize(horizontal: false, vertical: true) }
                 }
                 .padding(.top, 2)
             }
-            .sensoryFeedback(.tick, trigger: saved)
+            .feels(.tick, saved)
         }
     }
 

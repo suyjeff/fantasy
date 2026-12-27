@@ -101,7 +101,7 @@ private struct PartRow: View {
             ViewThatFits(in: .horizontal) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     name
-                    Text(share).textRole(.unit).foregroundStyle(Ink.detail)
+                    Text(share).textRole(.detail).foregroundStyle(Ink.detail)
                     Spacer(minLength: 8)
                     words(standing)
                 }
@@ -116,8 +116,8 @@ private struct PartRow: View {
         .said(Spoken.sentence([RevealWords.short(part.key), standing, share]))
     }
 
-    private var name: some View { Text(RevealWords.short(part.key)).textRole(.name) }
-    private func words(_ standing: String) -> some View { Text(standing).textRole(.pill).toned(tone, neutral: .detail) }
+    private var name: some View { Text(RevealWords.short(part.key)).textRole(.body) }
+    private func words(_ standing: String) -> some View { Text(standing).textRole(.label).toned(tone, neutral: .detail) }
     private var tone: Tone { .of(part.value) }
 
     /// Full at two and a half deviations, which few teams reach.

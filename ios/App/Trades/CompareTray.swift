@@ -48,7 +48,7 @@ struct CompareButton: View {
         .accessibilityAddTraits(isIn ? .isSelected : [])
         .disabled(isFull)
         .accessibilityIdentifier("compare this")
-        .sensoryFeedback(.toggle, trigger: isIn)
+        .feels(.toggle, isIn)
     }
 }
 
@@ -58,19 +58,31 @@ private struct ComparePage: View {
     @Environment(\.dynamicTypeSize) private var size
 
     var body: some View {
-        if !slice.verdict.isEmpty { Banner(slice.verdict, icon: .league).onPage() }
+        if !slice.verdict.isEmpty { Banner(slice.verdict, icon: .trophy).onPage() }
         ForEach(slice.columns.filter(\.out), id: \.letter) { column in
             Banner("Trade \(column.letter): a player changed teams or the FAAB is spent. Edit or remove this trade.", icon: .alert, urgent: true).onPage()
         }
         switch slice.columns.count {
         case 0: EmptyView()
-        case 1: Panel { TradeHalf(column: slice.columns[0]) { open(slice.columns[0].deal) } }
+        case 1:
+            Panel { Button { open(slice.columns[0].deal) } label: { TradeHalf(column: slice.columns[0]) }.buttonStyle(.tile).accessibilityLabel(slice.columns[0].spoken) }
         case 2:
-            Pair(.small, mark: PairMark.none) { place in
-                let column = slice.columns[place == .first ? 0 : 1]
-                TradeHalf(column: column) { open(column.deal) }
+            let (a, b) = (slice.columns[0], slice.columns[1])
+            Panel(inset: 8) {
+                Pair(.full, mine: a.best.contains(.lineup) ? .first : b.best.contains(.lineup) ? .second : nil, mark: .none) { place in
+                    let column = place == .first ? a : b
+                    Button { open(column.deal) } label: { TradeHalf(column: column) }.buttonStyle(.tile).accessibilityLabel(column.spoken)
+                }
+                VStack(spacing: 14) {
+                    players("You get", a.gets, b.gets) { $0.to }
+                    SoftLine()
+                    players("You send", a.sends, b.sends) { $0.from }
+                }
+                .padding(.horizontal, 14)
+                .padding(.top, 16)
+                .padding(.bottom, 10)
+                .accessibilityHidden(true)
             }
-            .onPage()
             Panel { measures }
         default:
             Panel {
@@ -92,11 +104,33 @@ private struct ComparePage: View {
         }
     }
 
+    /// Who comes, or goes, in each of two: the same line of the page for both.
+    private func players(_ title: String, _ a: [PlayerRef], _ b: [PlayerRef], money end: @escaping (DealArg.Payment) -> TeamID) -> some View {
+        VStack(spacing: 6) {
+            Text(title).textRole(.label)
+            HStack(alignment: .top, spacing: 16) {
+                column(a, money(slice.columns[0], end), trails: false)
+                column(b, money(slice.columns[1], end), trails: true)
+            }
+        }
+    }
+    private func column(_ players: [PlayerRef], _ money: Int, trails: Bool) -> some View {
+        VStack(alignment: trails ? .trailing : .leading, spacing: 0) {
+            ForEach(players) { Spot(player: $0, trails: trails) }
+            if money > 0 { Text("$\(money) FAAB").textRole(.detail).frame(minHeight: 36) }
+        }
+        .frame(maxWidth: .infinity, alignment: trails ? .topTrailing : .topLeading)
+    }
+    private func money(_ column: CompareSlice.Column, _ end: (DealArg.Payment) -> TeamID) -> Int {
+        column.deal.faab.filter { end($0) == app.me?.id }.reduce(0) { $0 + $1.dollars }
+    }
+
     // ---------- The measures ----------
 
     private var measures: some View {
         VStack(spacing: slice.columns.count > 2 ? 12 : 4) {
-            Comparison(CompareWords.rows(slice).map { ComparisonRow($0.title, $0.figures, best: $0.best) }, names: slice.columns.map { "Trade \($0.letter)" })
+            // Two have their points in the halves over this.
+            Comparison(CompareWords.rows(slice).dropFirst(slice.columns.count == 2 ? 1 : 0).map { ComparisonRow($0.title, $0.figures, best: $0.best) }, names: slice.columns.map { "Trade \($0.letter)" })
             if slice.columns.contains(where: { $0.odds != nil }) {
                 accept
                     .accessibilityElement(children: .ignore)
@@ -114,7 +148,7 @@ private struct ComparePage: View {
                 label.lineLimit(1).fixedSize()
                 pill(slice.columns[1].odds).frame(maxWidth: .infinity, alignment: .trailing)
             }
-            .frame(minHeight: 40)
+            .frame(minHeight: 44)
         } else {
             VStack(spacing: 4) {
                 label
@@ -123,7 +157,7 @@ private struct ComparePage: View {
                         VStack(spacing: 2) {
                             if let odds = column.odds {
                                 IconImage(odds.tone == .pos ? .helps : odds.tone == .neg ? .hurts : .unsure, size: 20)
-                                Text(odds.label).textRole(.unit).lineLimit(2).minimumScaleFactor(0.8).multilineTextAlignment(.center)
+                                Text(odds.label).textRole(.detail).lineLimit(2).minimumScaleFactor(0.8).multilineTextAlignment(.center)
                             } else {
                                 Text("–")
                             }
@@ -154,7 +188,7 @@ private struct ComparePage: View {
                     inside {
                         LetterBadge(letter: column.letter, best: column.best.contains(.lineup))
                         if !stacked { Overlapped(Array(column.gets.prefix(2))) { Face(player: $0, size: 26, marked: false) } }
-                        Text(column.with).textRole(.unit).lineLimit(2).multilineTextAlignment(stacked ? .leading : .center)
+                        Text(column.with).textRole(.detail).lineLimit(2).multilineTextAlignment(stacked ? .leading : .center)
                     }
                     .padding(.horizontal, stacked ? 14 : 5)
                     .padding(.vertical, 12)
@@ -174,46 +208,26 @@ private struct ComparePage: View {
     }
 }
 
-/// One of two trades: whom it is with, and who comes and goes, from its half's outer edge.
+/// A trade by its letter, whom it is with, and what it does for your lineup.
 private struct TradeHalf: View {
     let column: CompareSlice.Column
-    let open: () -> Void
-    @Environment(AppModel.self) private var app
     @Environment(\.trails) private var trails
+    @Environment(\.dynamicTypeSize) private var size
+    @ScaledMetric(relativeTo: .footnote) private var names = 38.0
 
     var body: some View {
-        Button(action: open) {
-            VStack(alignment: trails ? .trailing : .leading, spacing: 12) {
-                Outward {
-                    LetterBadge(letter: column.letter, best: column.best.contains(.lineup))
-                    Text(column.with).textRole(.compact, weight: .semibold).lineLimit(2).minimumScaleFactor(0.85)
-                }
-                players("You send", column.sends, money: money { $0.from })
-                players("You get", column.gets, money: money { $0.to })
+        VStack(alignment: trails ? .trailing : .leading, spacing: 0) {
+            Outward {
+                LetterBadge(letter: column.letter, best: column.best.contains(.lineup))
+                Text(column.with).textRole(.label).nameLines(column.with, 2).minimumScaleFactor(0.85)
             }
-            .multilineTextAlignment(trails ? .trailing : .leading)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: trails ? .topTrailing : .topLeading)
-            .contentShape(Rectangle())
+            .frame(height: size.isAccessibilitySize ? nil : names)
+            Text(column.lineup.text).textRole(.hero).contentTransition(.numericText()).lineLimit(1).minimumScaleFactor(0.6).padding(.top, 6)
+            Text("points a week").detailed()
         }
-        .buttonStyle(.tile)
-        .accessibilityLabel(column.spoken)
-    }
-
-    private func money(_ end: (DealArg.Payment) -> TeamID) -> Int { column.deal.faab.filter { end($0) == app.me?.id }.reduce(0) { $0 + $1.dollars } }
-
-    @ViewBuilder private func players(_ title: String, _ players: [PlayerRef], money: Int) -> some View {
-        if !players.isEmpty || money > 0 {
-            VStack(alignment: trails ? .trailing : .leading, spacing: 7) {
-                Text(title).textRole(.detail, weight: .semibold)
-                ForEach(players) { player in
-                    Outward {
-                        Face(player: player, size: 30)
-                        Text(player.unit ? TeamColor.name(player.nfl ?? player.short) : player.short).textRole(.compact).lineLimit(1).minimumScaleFactor(0.7).fixedSize(horizontal: false, vertical: true)
-                    }
-                }
-                if money > 0 { Text("$\(money) FAAB").textRole(.compact) }
-            }
-        }
+        .multilineTextAlignment(trails ? .trailing : .leading)
+        .frame(maxWidth: .infinity, alignment: trails ? .topTrailing : .topLeading)
+        .contentShape(Rectangle())
     }
 }
 

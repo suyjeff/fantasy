@@ -3,26 +3,27 @@ import Synchronization
 
 /// The app's colours as one choice. Better, worse and in doubt look nearly the same in all of them.
 public enum Theme: Hashable, Sendable {
-  case iris, mauve, pink, moon, neon
+  case iris, mauve, neon, pink, moon
   /// A player's sheet, in his NFL team's colours.
   case team(String)
 
   public static let standard = Theme.iris
   /// Those to pick from.
-  public static let choices: [Theme] = [.iris, .mauve, .pink, .moon, .neon]
+  public static let choices: [Theme] = [.iris, .mauve, .neon, .pink, .moon]
 
   public var name: String {
     switch self {
     case .iris: "Iris"
     case .mauve: "Mauve"
-    case .pink: "Pink"
-    case .moon: "Moon"
-    case .neon: "Neon"
+    case .pink: "PinkPantheress"
+    case .moon: "Rosé Pine Moon"
+    case .neon: "Xbox neon"
     case .team(let team): team
     }
   }
-  /// One that was picked, by its name.
+  /// One that was picked, by its name, or by what it was called in the first builds.
   public init?(named name: String?) {
+    let name = name.map { ["Pink": "PinkPantheress", "Moon": "Rosé Pine Moon", "Neon": "Xbox neon"][$0] ?? $0 }
     guard let theme = Self.choices.first(where: { $0.name == name }) else { return nil }
     self = theme
   }

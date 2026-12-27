@@ -23,12 +23,12 @@ public struct EmptyState: View {
   public var body: some View {
     ContentUnavailableView {
       Label {
-        Text(title).textRole(.lead)
+        Text(title).textRole(.title)
       } icon: {
         IconImage(icon, size: 32).foregroundStyle(Ink.accent).frame(width: 72, height: 72).background(Ink.accentFill, in: .rect(cornerRadius: 24, style: .continuous))
       }
     } description: {
-      if let detail { Text(detail).textRole(.prose).foregroundStyle(Ink.detail) }
+      if let detail { Text(detail).textRole(.body).foregroundStyle(Ink.detail) }
     } actions: {
       if let actionTitle { Button(actionTitle, action: action).contentAction(main: true) }
     }

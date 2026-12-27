@@ -20,8 +20,7 @@ public struct ScoreText: View {
     HStack(spacing: 6) {
       if kind == .live, dotted { LiveDot() }
       Text(shown)
-        .textRole(role, weight: kind == .projected ? .regular : nil)
-        .monospacedDigit()
+        .textRole(role, quiet: kind == .projected)
         .foregroundStyle(kind == .projected ? Ink.detail : Ink.words)
         .contentTransition(.numericText())
         .lineLimit(1)

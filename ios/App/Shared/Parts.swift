@@ -30,7 +30,7 @@ struct PartPage<Content: View>: View {
         ScrollView {
             LazyVStack(spacing: 0) { content }
         }
-        .refreshable { await league.refresh() }
+        .refreshable { await league.pull() }
     }
 }
 
@@ -41,11 +41,19 @@ struct TabHead<Side: View>: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            Text(title).textRole(.screenTitle).lineLimit(1).minimumScaleFactor(0.6).accessibilityAddTraits(.isHeader).accessibilityIdentifier("title")
+            Text(title).textRole(.hero).lineLimit(1).minimumScaleFactor(0.6).accessibilityAddTraits(.isHeader).accessibilityIdentifier("title")
             Spacer(minLength: 0)
             side
         }
         .frame(minHeight: 44)
         .onPage()
+    }
+}
+
+extension League {
+    /// Read again because somebody asked, who is told how it went.
+    func pull() async {
+        await retry()
+        (trouble == nil ? Feel.success : .error).play()
     }
 }

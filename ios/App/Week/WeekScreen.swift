@@ -40,7 +40,7 @@ struct WeekScreen: View {
             }
         }
         .onScrollPhaseChange { _, phase in app.sight(moving: phase != .idle) }
-        .refreshable { await league.refresh() }
+        .refreshable { await league.pull() }
     }
 }
 

@@ -96,23 +96,17 @@ private struct SlotRow: View {
             .padding(.vertical, 8)
             .frame(maxWidth: .infinity, alignment: .leading)
         } else {
-            HStack(spacing: 4) {
+            HStack(spacing: 6) {
                 half(a, teams.0, trails: false)
-                if let slot { name(slot).frame(width: 34) }
+                if let slot { name(slot) } else { Color.clear.frame(width: 8, height: 1) }
                 half(b, teams.1, trails: true)
             }
-            .frame(minHeight: 58)
+            .frame(minHeight: 54)
         }
     }
 
     private func name(_ slot: String) -> some View {
-        Text(slot == "FLEX" && !size.isAccessibilitySize ? "FLX" : slot)
-            .textRole(.mark).foregroundStyle(Ink.detail).lineLimit(1).minimumScaleFactor(0.7)
-            .padding(.horizontal, 4)
-            .frame(minWidth: 34, minHeight: 22)
-            .background(Ink.box, in: .capsule)
-            .dynamicTypeSize(...DynamicTypeSize.accessibility2)
-            .accessibilityHidden(!size.isAccessibilitySize)
+        SlotPill(slot == "FLEX" ? "FLX" : slot == "SUPER_FLEX" ? "SF" : slot, position: slot).dynamicTypeSize(...DynamicTypeSize.accessibility2)
     }
 
     @ViewBuilder private func half(_ side: SlotSide?, _ team: TeamRef, trails: Bool) -> some View {
@@ -121,15 +115,17 @@ private struct SlotRow: View {
             Opens(.player(player.id), said: spoken(side, player, team)) {
                 HStack(spacing: 8) {
                     if !trails { Face(player: player, size: 36) }
-                    VStack(alignment: trails ? .trailing : .leading, spacing: 1) {
-                        Text(player.unit ? TeamColor.name(player.nfl ?? player.short) : player.short).textRole(.compact).lineLimit(size.isAccessibilitySize ? nil : 1).minimumScaleFactor(0.8)
-                        // His score is beside the slot, in one column down the page.
-                        HStack(alignment: .firstTextBaseline, spacing: 6) {
-                            if trails { score(side) } else { state(side) }
-                            if !size.isAccessibilitySize { Spacer(minLength: 0) }
-                            if trails { state(side) } else { score(side) }
+                    VStack(alignment: trails ? .trailing : .leading, spacing: 0) {
+                        Text(player.unit ? TeamColor.name(player.nfl ?? player.short) : player.short).textRole(.detail).lineLimit(size.isAccessibilitySize ? nil : 1).minimumScaleFactor(0.8)
+                        // His score is next to him, and how far his game is gives way to it.
+                        ViewThatFits(in: .horizontal) {
+                            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                                if trails { state(side).frame(idealWidth: 42, maxWidth: .infinity, alignment: .trailing); score(side) } else { score(side); state(side).frame(idealWidth: 42, maxWidth: .infinity, alignment: .leading) }
+                            }
+                            score(side)
                         }
                     }
+                    .frame(maxWidth: .infinity, alignment: edge)
                     if trails { Face(player: player, size: 36) }
                 }
                 .frame(maxWidth: .infinity, alignment: edge)
@@ -140,11 +136,11 @@ private struct SlotRow: View {
     }
 
     /// All of it, whatever is beside it.
-    private func score(_ side: SlotSide) -> some View { ScoreText(side.score, dotted: false).fixedSize().layoutPriority(1) }
+    private func score(_ side: SlotSide) -> some View { ScoreText(side.score, role: .smallFigure, dotted: false).fixedSize().layoutPriority(1) }
 
     /// How far his game is, or who it is against.
     @ViewBuilder private func state(_ side: SlotSide) -> some View {
-        if let words = side.clock ?? (side.score.kind == .final ? "Final" : side.game) { Text(words == "BYE" ? "Bye" : words).textRole(.unit).foregroundStyle(Ink.detail).lineLimit(1).minimumScaleFactor(0.8) }
+        if let words = side.clock ?? (side.score.kind == .final ? "Final" : side.game) { Text(words == "BYE" ? "Bye" : words).textRole(.detail).foregroundStyle(Ink.detail).lineLimit(1).minimumScaleFactor(0.8) }
     }
 
     private func spoken(_ side: SlotSide, _ player: PlayerRef, _ team: TeamRef) -> String {

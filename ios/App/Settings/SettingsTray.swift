@@ -18,7 +18,7 @@ struct SettingsTray: View {
 
     var body: some View {
         TrayPage(SettingsWords.title, shows: .settings) {
-            Panel("Theme") { ThemePicker() }
+            Panel("Theme") { Text(app.theme.name) } content: { ThemePicker() }
             if let asked = league.asked { account(asked) }
             notifications
             if let asked = league.asked, let settings = league.settings { Forecast(asked: asked, settings: settings) }
@@ -39,40 +39,41 @@ struct SettingsTray: View {
         let (leagues, seasons) = (SettingsWords.leagues(asked, league.settings), SettingsWords.seasons(asked, league.settings))
         return Panel("Account") {
             if !leagues.isEmpty {
-                Setting("League") { OptionMenu("League", selection: app.choice(of: leagues), options: leagues.map { .init($0.id, $0.name) }, look: .words) }
+                Setting("League") { OptionMenu("League", selection: app.choice(of: leagues), options: leagues.map { .init($0.id, $0.name) }, look: .value) }
             } else if let name = league.settings?.league {
                 Setting("League", value: name)
             }
             if !seasons.isEmpty {
-                Setting("Season") { OptionMenu("Season", selection: app.choice(of: seasons), options: seasons.map { .init($0.id, $0.name) }, look: .words) }
+                Setting("Season") { OptionMenu("Season", selection: app.choice(of: seasons), options: seasons.map { .init($0.id, $0.name) }, look: .value) }
             }
             ListRow(account.label, detail: account.value) {} figures: {
                 Button("Switch") { switching = true }.contentAction().accessibilityLabel(asked.provider == .espn ? "Switch League" : "Switch User")
+            }
+            // ESPN has no way back to the seasons before.
+            if asked.provider != .espn {
+                Opens(.champions, said: "Past Champions") {
+                    ListRow("Past Champions") {} detail: {} figures: { IconImage(.forward, size: 18).foregroundStyle(Ink.detail) }
+                }
             }
         }
     }
 
     private var notifications: some View {
-        Panel("Notifications") {
-            Toggle(isOn: Binding { app.tellsReveal } set: { on in Task { await app.tellReveal(on) } }) {
-                VStack(alignment: .leading, spacing: 0) {
-                    Text("Weekly Power Rank").textRole(.name)
-                    Text("Sent when it comes out, usually Tuesday at 6 AM Eastern.").detailed()
-                }
-                .fixedSize(horizontal: false, vertical: true)
-            }
-            .frame(minHeight: 44)
+        Panel("Notifications and Sounds") {
+            Switch("Weekly Power Rank", "Sent when it comes out, usually Tuesday at 6 AM Eastern.", isOn: Binding { app.tellsReveal } set: { on in Task { await app.tellReveal(on) } })
             if app.refused, let settings = URL(string: UIApplication.openNotificationSettingsURLString) {
                 Reasons([Reason("Notifications are off for CeeEmCee in iOS Settings.", .warn)]).padding(.vertical, 12)
                 Button("Open iOS Settings") { open(settings) }.contentAction()
             }
+            SoftLine()
+            Switch("Sounds", "Played for taps, choices and results. Silent mode turns them off too.", isOn: Binding { app.sounds } set: { app.sounds = $0 })
         }
     }
 
     private var saved: some View {
         Panel("Saved Data") {
             ListRow("Last updated", detail: league.week?.at.formatted(.dateTime.month(.abbreviated).day().hour().minute()) ?? "Not yet") {} figures: {
-                Button(league.refreshing ? "Updating" : "Update Now") { Task { await league.retry() } }.contentAction().disabled(league.refreshing)
+                Button(league.refreshing ? "Updating" : "Update Now") { Task { await league.pull() } }.contentAction().disabled(league.refreshing)
             }
             ListRow("Cache", detail: "Clearing it downloads your league again") {} figures: {
                 Button("Clear Cache") { app.clearCache() }.contentAction()
@@ -89,7 +90,7 @@ struct SettingsTray: View {
     }
 }
 
-/// The themes as they look, a card's colour on its page, with their names: one row, the one in use ringed.
+/// The themes as they look, a card's colour on its page: one row, the one in use ringed. Its name is at the card's title.
 private struct ThemePicker: View {
     @Environment(AppModel.self) private var app
 
@@ -98,15 +99,12 @@ private struct ThemePicker: View {
             ForEach(Theme.choices, id: \.self) { theme in
                 let isOn = theme == app.theme
                 Button { app.theme = theme } label: {
-                    VStack(spacing: 4) {
-                        swatch(theme)
-                            .padding(5)
-                            .overlay { if isOn { Circle().strokeBorder(Ink.words, lineWidth: 2.5) } }
-                            .frame(maxWidth: 62)
-                        Text(theme.name).textRole(.unit, weight: isOn ? .semibold : nil).foregroundStyle(isOn ? Ink.words : .detail).lineLimit(1).minimumScaleFactor(0.7)
-                    }
-                    .frame(maxWidth: .infinity, minHeight: 44)
-                    .contentShape(Rectangle())
+                    swatch(theme)
+                        .padding(5)
+                        .overlay { if isOn { Circle().strokeBorder(Ink.words, lineWidth: 2.5) } }
+                        .frame(maxWidth: 58)
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.tile)
                 .accessibilityLabel(theme.name)
@@ -116,7 +114,7 @@ private struct ThemePicker: View {
         }
         // The five end at the card's edges, as far as the room between them lets them.
         .padding(.horizontal, -4)
-        .sensoryFeedback(.tick, trigger: app.theme)
+        .feels(.tick, app.theme)
     }
 
     private func swatch(_ theme: Theme) -> some View {
@@ -146,7 +144,7 @@ private struct Forecast: View {
             Setting("Weeks ahead") {
                 OptionMenu(
                     "Weeks ahead", selection: Binding { horizon } set: { if $0 != horizon { app.price(asked.over($0)) } },
-                    options: settings.horizons.map { .init($0.key, $0.label, detail: SettingsWords.horizon($0.key)) }, look: .words)
+                    options: settings.horizons.map { .init($0.key, $0.label, detail: SettingsWords.horizon($0.key)) }, look: .value)
             }
             Text(SettingsWords.ahead(settings.weeksAhead)).detailed().fixedSize(horizontal: false, vertical: true)
             if horizon == .playoffs { weight(asked.playoffWeight ?? settings.playoffWeight).padding(.top, 8) }
@@ -170,7 +168,7 @@ private struct Forecast: View {
             }
             .frame(minHeight: 44)
             .accessibilityValue(SettingsWords.spoken(weight: shown))
-            .sensoryFeedback(.tick, trigger: shown)
+            .feels(.tick, shown)
             Text("How much each fantasy playoff week counts. A regular week is 1×.").detailed().fixedSize(horizontal: false, vertical: true)
         }
     }
@@ -178,6 +176,29 @@ private struct Forecast: View {
         guard let new = sliding else { return }
         sliding = nil
         if new != now { app.price(asked.weighing(new)) }
+    }
+}
+
+/// Something that is on or off, and what it does.
+private struct Switch: View {
+    let name: String
+    let detail: String
+    @Binding var isOn: Bool
+
+    init(_ name: String, _ detail: String, isOn: Binding<Bool>) { (self.name, self.detail, _isOn) = (name, detail, isOn) }
+
+    var body: some View {
+        Toggle(isOn: $isOn) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(name).textRole(.body)
+                Text(detail).detailed()
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.trailing, 12)
+        }
+        .frame(minHeight: 44)
+        .padding(.vertical, 10)
+        .feels(.toggle, isOn)
     }
 }
 
@@ -195,7 +216,7 @@ private struct Setting<Control: View>: View {
     var body: some View {
         Beside(spacing: 12) {
             // The control says it too.
-            Text(name).textRole(.name).fixedSize().accessibilityHidden(true)
+            Text(name).textRole(.body).fixedSize().accessibilityHidden(true)
             if !size.isAccessibilitySize { Spacer(minLength: 0) }
             control
         }
@@ -213,6 +234,6 @@ private struct Fixed: View {
     let value: String
 
     var body: some View {
-        Text(value).textRole(.pill, weight: .regular).foregroundStyle(Ink.detail).multilineTextAlignment(.trailing).accessibilityLabel(Spoken.sentence([name, value]))
+        Text(value).textRole(.body).foregroundStyle(Ink.detail).multilineTextAlignment(.trailing).accessibilityLabel(Spoken.sentence([name, value]))
     }
 }

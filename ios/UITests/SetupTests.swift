@@ -28,7 +28,7 @@ final class SetupTests: XCTestCase {
 
         // Another league, from the menu that holding the button opens. A tap opens Settings.
         for tries in 0..<3 {
-            button(app).press(forDuration: 1.2)
+            leagueButton(app).press(forDuration: 1.2)
             Thread.sleep(forTimeInterval: 1)
             if tries == 0 { keep(app.screenshot(), as: "league-menu-dark") }
             // The page can be drawn again under an open menu, which shuts it.
@@ -158,16 +158,6 @@ final class SetupTests: XCTestCase {
     private func isOpen(_ app: XCUIApplication, _ league: String, within seconds: Double) -> Bool {
         let named = NSPredicate(format: "label == %@ OR (label == 'League' AND value == %@)", "League, \(league)", league)
         return app.descendants(matching: .any).matching(named).firstMatch.waitForExistence(timeout: seconds)
-    }
-    /// The button beside Week's title. The tab bar has a League too.
-    @MainActor
-    private func button(_ app: XCUIApplication) -> XCUIElement { app.buttons.matching(NSPredicate(format: "label == 'League and settings'")).firstMatch }
-    @MainActor
-    private func settings(_ app: XCUIApplication) {
-        let gear = button(app)
-        XCTAssertTrue(gear.waitForExistence(timeout: 10), "There is no way to Settings")
-        gear.tap()
-        XCTAssertTrue(app.descendants(matching: .any)["shows settings"].firstMatch.waitForExistence(timeout: 10), "Settings didn't open")
     }
     @MainActor
     private func choose(_ option: String, from menu: String, in app: XCUIApplication) {

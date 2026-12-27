@@ -60,11 +60,20 @@ private struct TeamPage: View {
     // ---------- Who it is ----------
 
     @ViewBuilder private var head: some View {
-        let marks = [slice.seed.map { "#\($0) seed" }, slice.status].compactMap { $0 }
+        let (seed, status) = (slice.seed.map { "\(Figures.place($0)) seed" }, slice.status.map(LeagueWords.status))
+        let marks = [seed, status].compactMap { $0 }
         Identity(name: slice.team.name, lines: [slice.team.owner], said: [slice.team.mine ? "your team" : nil, slice.team.owner] + marks) {
             Crest(team: slice.team, size: 88).dynamicTypeSize(...DynamicTypeSize.large)
         } marks: {
-            if !marks.isEmpty { HStack(spacing: 6) { ForEach(marks, id: \.self) { Pill($0) } } }
+            if !marks.isEmpty { 
+                Beside(spacing: 6) {
+                    if let seed { Pill(seed) }
+                    if let status {
+                        let isOut = ["Missed", "Eliminated"].contains(slice.status), isIn = slice.status == "Clinched"
+                        Pill(status, tone: isIn ? .pos : isOut ? .neg : .neutral, icon: isIn ? .helps : isOut ? .hurts : nil)
+                    }
+                }
+            }
         }
         VStack(spacing: Card.seam) {
             StatCells([

@@ -6,13 +6,23 @@ public enum PlayerWords {
   public static func about(_ player: PlayerRef, team: (String) -> String) -> String {
     player.unit ? "Defense" : [player.pos, player.nfl.map(team)].compactMap { $0 }.joined(separator: ", ")
   }
-  /// "On your team", "On Dot Grid", or that he is free.
-  public static func whose(_ slice: PlayerSlice) -> String {
-    slice.own == .mine ? "On your team" : slice.owner.map { "On \($0.name)" } ?? slice.standing
+  /// For VoiceOver: "On your team", "On Dot Grid", or where he stands.
+  public static func whose(_ owner: TeamRef?, standing: String) -> String {
+    if let owner { return owner.mine ? "On your team" : "On \(owner.name)" }
+    return standing == "Your team" ? "On your team" : standing == "Free agent" || standing.hasPrefix("On waivers") ? self.standing(standing) : "On \(standing)"
   }
-  /// The same from where he stands alone: "On your team", "On waivers, clears Fri".
-  public static func whose(standing: String) -> String {
-    standing == "Your team" ? "On your team" : standing == "Free agent" || standing.hasPrefix("On waivers") ? standing : "On \(standing)"
+  /// "On waivers until Friday" for "On waivers, clears Fri", and any other as it is.
+  public static func standing(_ standing: String) -> String {
+    let parts = standing.components(separatedBy: ", clears ")
+    guard parts.count == 2 else { return standing }
+    let days = ["Sun": "Sunday", "Mon": "Monday", "Tue": "Tuesday", "Wed": "Wednesday", "Thu": "Thursday", "Fri": "Friday", "Sat": "Saturday"]
+    return "\(parts[0]) until \(days[parts[1]] ?? parts[1])"
+  }
+  /// "Beat his projection in 4 of 9 games", over the weeks he played and had one.
+  public static func beat(_ slice: PlayerSlice) -> String? {
+    let played = slice.weeks.compactMap { week in week.actual.flatMap { actual in week.projected.map { (actual, $0) } } }.filter { $0.0 != 0 && $0.1 > 0 }
+    guard played.count > 1 else { return nil }
+    return "Beat \(slice.player.unit ? "its" : "his") projection in \(played.filter { $0.0 > $0.1 }.count) of \(played.count) games"
   }
   /// An injury report's letters in words. Nil for a player who isn't on it.
   public static func status(_ player: PlayerRef) -> String? {

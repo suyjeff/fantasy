@@ -28,7 +28,7 @@ public struct Pair<Side: View>: View {
     var outer: CGFloat { switch self { case .full: 28; case .small: 24; case .condensed: 20; case .inset: 16 } }
     var inner: CGFloat { self == .inset ? 5 : 8 }
     var gap: CGFloat { self == .full || self == .condensed ? 4 : 6 }
-    var padding: CGFloat { switch self { case .full: 15; case .small, .condensed: 13; case .inset: 12 } }
+    var padding: CGFloat { switch self { case .full: 16; case .small, .condensed: 14; case .inset: 12 } }
     var ground: Ground { self == .small ? .panel : .box }
   }
 
@@ -124,7 +124,7 @@ private struct PairMiddle: View {
   var body: some View {
     Group {
       switch mark {
-      case .versus: circle { Text("vs").textRole(isSmall ? .mark : .pill) }
+      case .versus: circle { Text("vs").lettering(isSmall ? 12 : 14) }
       case .swap: circle { IconImage(.swap, size: 18).rotationEffect(.degrees(isStacked ? 0 : 90)) }
       case .icon(let icon): circle { IconImage(icon, size: 18).foregroundStyle(Ink.accent) }
       case .none: EmptyView()
@@ -199,11 +199,11 @@ public struct ScorePair: View {
             OddsBar(first.chance, mine: mine)
             Text(b).fixedSize()
           }
-          .textRole(isSmall ? .detailFigure : .figure, weight: .semibold)
+          .textRole(isSmall ? .smallFigure : .figure)
           .lineLimit(1)
           .fixedSize(horizontal: false, vertical: true)
-          .padding(.horizontal, isSmall ? 13 : 14)
-          .frame(minHeight: isSmall ? 34 : 48)
+          .padding(.horizontal, 14)
+          .frame(minHeight: isSmall ? 36 : 46)
         } else {
           Color.clear.frame(height: 8)
         }
@@ -219,19 +219,22 @@ public struct ScorePair: View {
 private struct FullHalf: View {
   let side: ScoreSide
   @Environment(\.dynamicTypeSize) private var size
+  @ScaledMetric(relativeTo: .footnote) private var names = 40.0
 
   var body: some View {
+    let big = size.isAccessibilitySize
     Outward {
       CrestPicture(side.picture, name: side.name, id: side.id, size: 36)
-      Text(side.name).textRole(.compact, weight: .semibold).nameLines(side.name, size.isAccessibilitySize ? 4 : 2).minimumScaleFactor(0.85)
+      Text(side.name).textRole(.label).nameLines(side.name, big ? 4 : 2).minimumScaleFactor(0.8)
     }
-    .frame(minHeight: 36)
+    // As tall for a long name as for a short one, so the two scores stand level.
+    .frame(height: big ? nil : names)
     Text(side.score)
-      .textRole(.score, weight: side.kind == .projected ? .medium : nil)
+      .textRole(.hero, quiet: side.kind == .projected)
       .foregroundStyle(side.kind == .projected ? Ink.detail : Ink.words)
       .contentTransition(.numericText())
       .lineLimit(1).minimumScaleFactor(0.6)
-      .padding(.top, 4)
+      .padding(.top, 8)
     if side.state != nil || side.expected != nil {
       ViewThatFits(in: .horizontal) {
         Outward { state; Spacer(minLength: 4); expected }
@@ -252,33 +255,36 @@ private struct FullHalf: View {
     }
   }
   @ViewBuilder private var expected: some View {
-    if let expected = side.expected { Text(expected).textRole(.detailFigure).fixedSize() }
+    if let expected = side.expected { Text(expected).textRole(.smallFigure, quiet: true).fixedSize() }
   }
 }
 
 private struct SmallHalf: View {
   let side: ScoreSide
   @Environment(\.dynamicTypeSize) private var size
+  @ScaledMetric(relativeTo: .footnote) private var names = 36.0
 
   var body: some View {
+    let big = size.isAccessibilitySize
     Outward(spacing: 7) {
-      CrestPicture(side.picture, name: side.name, id: side.id, size: 22)
-      Text(side.name).textRole(.detail, weight: .medium).nameLines(side.name, size.isAccessibilitySize ? 4 : 2).minimumScaleFactor(0.85)
+      CrestPicture(side.picture, name: side.name, id: side.id, size: 24)
+      Text(side.name).textRole(.label).nameLines(side.name, big ? 4 : 2).minimumScaleFactor(0.8)
     }
+    .frame(height: big ? nil : names)
     Outward(alignment: .firstTextBaseline) {
       Text(side.score)
-        .textRole(.smallScore, weight: side.kind == .projected ? .medium : nil)
+        .textRole(.large, quiet: side.kind == .projected)
         .foregroundStyle(side.kind == .projected ? Ink.detail : Ink.words)
         .contentTransition(.numericText())
       Spacer(minLength: 0)
-      if let expected = side.expected { Text(expected).textRole(.detailFigure).foregroundStyle(Ink.detail) }
+      if let expected = side.expected { Text(expected).textRole(.smallFigure, quiet: true).foregroundStyle(Ink.detail) }
     }
     .lineLimit(1)
     .padding(.top, 4)
     if let state = side.state {
       Outward(spacing: 5) {
         if side.isPlaying { LiveDot() }
-        Text(state).textRole(.unit).foregroundStyle(Ink.detail).lineLimit(1)
+        Text(state).textRole(.detail).foregroundStyle(Ink.detail).lineLimit(1)
       }
     }
   }

@@ -26,8 +26,8 @@ extension Tone {
   }
 }
 
-/// The same few figures for two to four sides, the better of each filled. Two stand at the edges with the label between
-/// them; more have a box a measure, a column each.
+/// The same few figures for two to four sides, the better of each in full ink and weight and the others quiet. Two stand at
+/// the edges with the label between them; more have a box a measure, a column each.
 public struct Comparison: View {
   private let rows: [ComparisonRow]
   private let names: [String]
@@ -40,7 +40,7 @@ public struct Comparison: View {
   }
 
   public var body: some View {
-    VStack(spacing: Card.seam) {
+    VStack(spacing: names.count == 2 ? 0 : Card.seam) {
       ForEach(rows) { row in
         Group {
           if names.count == 2, !size.isAccessibilitySize { mirrored(row) } else { under(row) }
@@ -57,7 +57,7 @@ public struct Comparison: View {
       Text(row.label).textRole(.detail).foregroundStyle(Ink.detail).multilineTextAlignment(.center).layoutPriority(1)
       figure(row, 1).frame(maxWidth: .infinity, alignment: .trailing)
     }
-    .frame(minHeight: 40)
+    .frame(minHeight: 44)
   }
 
   private func under(_ row: ComparisonRow) -> some View {
@@ -66,14 +66,11 @@ public struct Comparison: View {
     }
   }
 
-  @ViewBuilder private func figure(_ row: ComparisonRow, _ index: Int) -> some View {
-    let text = Text(row.figures[index]).textRole(.figure, weight: row.best == index ? .semibold : nil).toned(row.isChange ? .change(row.figures[index]) : .neutral).lineLimit(1).minimumScaleFactor(0.7)
-    if row.best == index {
-      text.padding(.horizontal, 10).frame(minHeight: 32).ground(.hero, in: Capsule())
-    } else {
-      // Gains and losses are never filled, so they stand at the edges.
-      text.padding(.horizontal, row.isChange ? 0 : 10).frame(minHeight: 32)
-    }
+  private func figure(_ row: ComparisonRow, _ index: Int) -> some View {
+    let isQuiet = !row.isChange && row.best != index
+    return Text(row.figures[index]).textRole(.figure, quiet: isQuiet)
+      .toned(row.isChange ? .change(row.figures[index]) : .neutral, neutral: isQuiet ? .detail : .words)
+      .lineLimit(1).minimumScaleFactor(0.7)
   }
 
   private func spoken(_ row: ComparisonRow) -> String {

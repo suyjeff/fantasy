@@ -31,7 +31,7 @@ private struct PlayerPage: View {
     let league: League
 
     var body: some View {
-        PlayerHead(player: slice.player, whose: PlayerWords.whose(slice), status: slice.status, cells: cells)
+        PlayerHead(player: slice.player, owner: slice.owner, standing: slice.standing, status: slice.status, cells: cells)
         if slice.owner == nil { Onward("Suggested Bid", to: .waiver(slice.player.id)) }
         if !stats.isEmpty { Panel("Week \(slice.week) Stats") { Lines(stats) { StatLine(label: $0.label, text: $0.value) } } }
         PointsPanel(slice: slice)
@@ -72,7 +72,7 @@ private struct StatLine: View {
     var body: some View {
         Beside(alignment: .firstTextBaseline, spacing: 12) {
             Text(label).detailed()
-            Text(text).textRole(.compact).multilineTextAlignment(.trailing).frame(maxWidth: .infinity, alignment: .trailing)
+            Text(text).textRole(.body).multilineTextAlignment(.trailing).frame(maxWidth: .infinity, alignment: .trailing)
         }
         .fixedSize(horizontal: false, vertical: true)
         .frame(minHeight: 34)
@@ -80,7 +80,7 @@ private struct StatLine: View {
     }
 }
 
-/// What he has scored, over what was usually projected.
+/// What he has scored, week by week, over what was projected.
 private struct PointsPanel: View {
     let slice: PlayerSlice
     /// The week a finger is on in the chart, or was last.
@@ -97,8 +97,8 @@ private struct PointsPanel: View {
                     if let week = slice.weeks.first(where: { $0.week == picked }) {
                         ProseText(
                             [.words("\(PlayerWords.week(week)): "), .figure(Figures.points(week.actual))] + (week.projected.map { [.words(", projected "), .figure(Figures.points($0))] } ?? []))
-                    } else if let usage = slice.usage, !usage.snaps.isNone, !usage.touches.isNone {
-                        ProseText([.words("Played "), .figure(usage.snaps.text), .words(" of snaps, "), .figure(usage.touches.text), .words(" touches a game")])
+                    } else if let beat = PlayerWords.beat(slice) {
+                        Text(beat).textRole(.detail)
                     }
                 }
                 .padding(.top, 4)
@@ -117,11 +117,11 @@ private struct RestPanel: View {
             Panel("Rest of Season") {
                 VStack(alignment: .leading, spacing: 14) {
                     if !slice.perWeek.isNone {
-                        BigFigure(slice.perWeek.text, "points a week") {
-                            if let over = slice.value.n { ProseText([.figure(slice.value.text, Tone.of(over, edge: 0.05)), .words(" over a free agent")]) }
-                        }
+                        BigFigure(
+                            slice.perWeek.text,
+                            [.words("points a week")] + (slice.value.n.map { [.words(", "), .figure(slice.value.text, Tone.of($0, edge: 0.05)), .words(" over a free agent")] } ?? []))
                     }
-                    WeekTiles([.init("Up next", ahead.filter { !$0.playoff }.map(tile)), .init("Playoffs", ahead.filter(\.playoff).map(tile))])
+                    WeekTiles(ahead.map(tile))
                 }
             }
         }
@@ -140,9 +140,9 @@ private struct NewsRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
-            Text(news.headline).textRole(.compact, weight: .semibold)
-            if !news.text.isEmpty { Text(news.text).textRole(.prose).foregroundStyle(Ink.detail) }
-            Text("\(news.source), \(news.at.date.formatted(.dateTime.month(.abbreviated).day()))").textRole(.unit).foregroundStyle(Ink.detail)
+            Text(news.headline).textRole(.label)
+            if !news.text.isEmpty { Text(news.text).textRole(.body).foregroundStyle(Ink.detail) }
+            Text("\(news.source), \(news.at.date.formatted(.dateTime.month(.abbreviated).day()))").textRole(.detail).foregroundStyle(Ink.detail)
         }
         .fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -197,5 +197,5 @@ private struct TradeButton: ViewModifier {
 }
 
 struct TradeLabel: View {
-    var body: some View { Label("Trade", icon: .trades).labelStyle(.titleAndIcon).textRole(.button) }
+    var body: some View { Label("Trade", icon: .trades).labelStyle(.titleAndIcon).textRole(.title) }
 }

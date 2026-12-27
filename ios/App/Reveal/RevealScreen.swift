@@ -57,7 +57,6 @@ private struct RevealPage: View {
     @State private var height: CGFloat = 0
     /// Goes up to play it again.
     @State private var turn = 0
-    @State private var sound = RevealSound()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     @Environment(\.dynamicTypeSize) private var size
@@ -124,12 +123,12 @@ private struct RevealPage: View {
         .onChange(of: beat) { old, new in
             // VoiceOver is already talking.
             if voiceOver { return }
-            if new == stage.end { sound.play(.ready) } else if old == 0, new == 1 { sound.play(.count) }
+            if new == stage.end { Feel.ready.play() } else if old == 0, new == 1 { Feel.count.play() }
         }
-        .sensoryFeedback(trigger: landed) { old, new in
-            guard new == old + 1 else { return nil }
+        .onChange(of: landed) { old, new in
+            guard new == old + 1 else { return }
             let team = teams[teams.count - new]
-            return team.team.mine ? .success : team.rank == 1 ? .tap : .tick
+            (team.team.mine ? Feel.success : team.rank == 1 ? .tap : .tick).play()
         }
     }
 
@@ -139,7 +138,6 @@ private struct RevealPage: View {
     }
 
     private func play() async {
-        if !over { sound.prepare() }
         // Nothing moves for anyone who asked for that, or who is listening, and larger type has no room for all of it at once.
         if reduceMotion || voiceOver || size > .xLarge { beat = stage.end }
         while !held, !over {

@@ -73,7 +73,7 @@ private struct IdeasPart: View {
     @ViewBuilder private func page(_ slice: TradeIdeasSlice) -> some View {
         if slice.closed {
             Panel("Trade Deadline Passed") {
-                Text(TradeWords.closed(slice.deadline)).textRole(.prose).fixedSize(horizontal: false, vertical: true)
+                Text(TradeWords.closed(slice.deadline)).textRole(.body).fixedSize(horizontal: false, vertical: true)
                 if !looking { Button("Show Ideas") { looking = true }.contentAction(wide: true).padding(.top, 14) }
             }
         }
@@ -109,7 +109,10 @@ private struct IdeasPart: View {
             if !app.compared.isEmpty {
                 Button { app.trail.open(.compare) } label: { ActionChip(CompareWords.open(app.compared.count)) }.buttonStyle(.tile).accessibilityIdentifier("open compare")
             }
-            if let discarded = app.discarded { Button { app.build(discarded) } label: { ActionChip("Undo Discard") }.buttonStyle(.tile) }
+            if let discarded = app.discarded { Button {
+                    Feel.undo.play()
+                    app.build(discarded)
+                } label: { ActionChip("Undo Discard") }.buttonStyle(.tile) }
             OptionMenu("Sort", selection: $filter.sort, options: TradeSort.allCases.map { .init($0, TradeWords.sort($0)) })
             OptionMenu("Size", selection: $filter.shape, options: shapes.map { .init($0.key, $0.name) })
             OptionMenu("Team", selection: $filter.partner, options: [.init(nil, "Any Team")] + teams.map { .init($0.id, $0.name) })
@@ -143,8 +146,8 @@ private struct IdeaCard: View {
         }
     }
 
-    /// Under the pills, which are 24 points tall in rows of 44.
-    private let foot: CGFloat = 10
+    /// Under the pills, which are 28 points tall in rows of 44.
+    private let foot: CGFloat = 12
 
     private func head(_ card: TradeCard) -> some View {
         ViewThatFits(in: .horizontal) {
@@ -168,7 +171,7 @@ private struct IdeaCard: View {
         }
     }
     private func gain(_ card: TradeCard, unit: String?) -> some View {
-        WithUnit(card.gain.text, unit, role: .lead, tone: (card.gain.n ?? 0) > 0 ? .pos : .neutral)
+        WithUnit(card.gain.text, unit, role: .figure, tone: (card.gain.n ?? 0) > 0 ? .pos : .neutral)
     }
 
     /// How likely it is, and the other ways to pay for them, clear of the corner the build button floats in. Laid out twice
@@ -244,7 +247,7 @@ private struct TargetsPart: View {
         if rows.isEmpty {
             EmptyState("No Upgrades at This Position", icon: .nobody, detail: "No player on another team would start for you. Choose another position.").padding(.top, 60)
         } else {
-            FigureKey("You gain, pts/wk", under: "They lose")
+            FigureKey("Player", "Points a week")
             ForEach(Array(rows.enumerated()), id: \.element.player.id) { index, row in
                 PlayerLine(
                     row.player, detail: row.team?.name ?? "Free agent", note: row.form.map { [$0.label, $0.text].compactMap { $0 }.joined(separator: ": ") },
@@ -261,7 +264,7 @@ private struct TargetsPart: View {
     }
 
     @ViewBuilder private func needs(_ rows: [NeedRow]) -> some View {
-        FigureKey("Below average, pts/wk")
+        FigureKey("Team", "Points below average")
         ForEach(Array(rows.enumerated()), id: \.element.team.id) { index, row in
             let big = row.holes.filter(\.big)
             Opens(.team(row.team.id), said: Spoken.sentence([row.team.name, row.team.mine ? "your team" : nil, Spoken.figure(TradeWords.needs(row)), TradeWords.offers(row)])) {
@@ -271,8 +274,8 @@ private struct TargetsPart: View {
                     HStack(spacing: 12) {
                         ForEach(big.prefix(3), id: \.pos) { hole in
                             VStack(alignment: .trailing, spacing: 0) {
-                                Text(TradeWords.short(hole.pts)).textRole(.detailFigure, weight: .medium)
-                                Text(hole.pos).textRole(.unit).foregroundStyle(Ink.detail)
+                                Text(TradeWords.short(hole.pts)).textRole(.smallFigure)
+                                Text(hole.pos).textRole(.detail).foregroundStyle(Ink.detail)
                             }
                             .lineLimit(1)
                         }

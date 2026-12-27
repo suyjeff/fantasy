@@ -42,7 +42,7 @@ struct GlanceView: View {
             Spacer(minLength: 6)
             if let share = mine.share, mine.win != nil { OddsBar(share, mine: .first) }
             HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text(odds(mine) ?? mine.left ?? glance.title).textRole(.pill).fixedSize()
+                Text(odds(mine) ?? mine.left ?? glance.title).textRole(.label).fixedSize()
                 Spacer(minLength: 0)
                 age(glance)
             }
@@ -59,8 +59,7 @@ struct GlanceView: View {
             Badge(side: side, size: 30)
             Spacer(minLength: 0)
             Text(side.score)
-                .textRole(.banner, weight: light ? .medium : nil)
-                .monospacedDigit()
+                .textRole(.hero, quiet: light)
                 .foregroundStyle(light ? Ink.detail : .words)
                 .lineLimit(1).minimumScaleFactor(0.7)
         }
@@ -71,7 +70,7 @@ struct GlanceView: View {
     private func medium(_ glance: Glance, _ mine: Glance.Side, _ theirs: Glance.Side) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(glance.title).textRole(.pill).lineLimit(1).layoutPriority(1)
+                Text(glance.title).textRole(.label).lineLimit(1).layoutPriority(1)
                 Spacer(minLength: 0)
                 age(glance)
             }
@@ -87,7 +86,7 @@ struct GlanceView: View {
                     OddsBar(share, mine: .first)
                     if let theirs = theirs.win { Text(theirs).fixedSize() }
                 }
-                .textRole(.detailFigure, weight: .semibold)
+                .textRole(.smallFigure)
             }
         }
         .foregroundStyle(Ink.words)
@@ -97,15 +96,15 @@ struct GlanceView: View {
     private func column(_ side: Glance.Side, _ alignment: HorizontalAlignment) -> some View {
         VStack(alignment: alignment, spacing: 0) {
             // One that shrinks to fit keeps the other's height, so the scores stay level.
-            Text(side.name).textRole(.compact).lineLimit(1).minimumScaleFactor(0.8).frame(height: 20)
-            ScoreText(side.score, kind(side), role: .banner).minimumScaleFactor(0.7)
-            if let left = side.left { Text(left).textRole(.pill, weight: .regular).foregroundStyle(Ink.detail).lineLimit(1) }
+            Text(side.name).textRole(.body).lineLimit(1).minimumScaleFactor(0.8).frame(height: 20)
+            ScoreText(side.score, kind(side), role: .hero).minimumScaleFactor(0.7)
+            if let left = side.left { Text(left).textRole(.detail).foregroundStyle(Ink.detail).lineLimit(1) }
         }
         .frame(maxWidth: .infinity, alignment: Alignment(horizontal: alignment, vertical: .center))
     }
 
     private func age(_ glance: Glance) -> some View {
-        Text(glance.age(now)).textRole(.pill, weight: .regular).foregroundStyle(Ink.detail).lineLimit(1).minimumScaleFactor(0.7)
+        Text(glance.age(now)).textRole(.detail).foregroundStyle(Ink.detail).lineLimit(1).minimumScaleFactor(0.7)
     }
 
     // ---------- The Lock Screen ----------
@@ -115,7 +114,7 @@ struct GlanceView: View {
             line(mine)
             line(theirs)
             HStack(alignment: .firstTextBaseline, spacing: 6) {
-                if let odds = odds(mine) ?? mine.left { Text(odds).textRole(.pill).lineLimit(1).layoutPriority(1) }
+                if let odds = odds(mine) ?? mine.left { Text(odds).textRole(.label).lineLimit(1).layoutPriority(1) }
                 Spacer(minLength: 0)
                 age(glance)
             }
@@ -126,9 +125,9 @@ struct GlanceView: View {
 
     private func line(_ side: Glance.Side) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 6) {
-            Text(side.name).textRole(.detail, weight: .medium).lineLimit(1).minimumScaleFactor(0.8)
+            Text(side.name).textRole(.detail).lineLimit(1).minimumScaleFactor(0.8)
             Spacer(minLength: 0)
-            ScoreText(side.score, kind(side), role: .detailFigure).layoutPriority(1)
+            ScoreText(side.score, kind(side), role: .smallFigure).layoutPriority(1)
         }
     }
 
@@ -144,13 +143,21 @@ struct GlanceView: View {
 
     @ViewBuilder private var nothing: some View {
         switch shape {
-        case .circle, .line: Text("No game")
-        case .small, .medium, .rectangle:
-            VStack(alignment: .leading, spacing: 2) {
-                Text(glance?.title ?? "CeeEmCee").textRole(shape == .rectangle ? .pill : .title).foregroundStyle(Ink.words)
-                Text(none).textRole(shape == .rectangle ? .unit : .detail).foregroundStyle(Ink.detail)
+        case .line: Text("No game")
+        case .circle: IconImage(.week, size: 24).foregroundStyle(Ink.words)
+        case .rectangle:
+            HStack(spacing: 8) {
+                IconImage(.week, size: 24)
+                Text(none).textRole(.label).lineLimit(2)
             }
+            .foregroundStyle(Ink.words)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        case .small, .medium:
+            VStack(spacing: 10) {
+                IconImage(.week, size: 26).foregroundStyle(Ink.accent).frame(width: 52, height: 52).background(Ink.accentFill, in: .circle)
+                Text(none).textRole(.label).foregroundStyle(Ink.detail).multilineTextAlignment(.center)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }
     private var none: String { glance == nil ? "Open the app to pick a league" : "No game this week" }
@@ -176,7 +183,7 @@ private struct Badge: View {
         if mode == .fullColor {
             CrestPicture(nil, name: side.name, id: side.id ?? side.name, size: size)
         } else {
-            Text(Initials.of(side.name)).textRole(.mark).lineLimit(1)
+            Text(Initials.of(side.name)).textRole(.detail).lineLimit(1)
                 .frame(width: size, height: size)
                 .background(Ink.words.opacity(0.2), in: .rect(cornerRadius: size * 0.28, style: .continuous))
         }

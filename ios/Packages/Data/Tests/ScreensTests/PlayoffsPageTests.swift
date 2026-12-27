@@ -101,7 +101,7 @@ import Testing
       {"titles":[{"season":"2025","champion":{"name":"A","avatar":null,"seed":3,"points":{"n":131.2,"text":"131.2"},"team":null},"runnerUp":{"name":"B","avatar":null,"seed":1,"points":{"n":118.6,"text":"118.6"},"team":null},"won":2},
       {"season":"2024","champion":{"name":"A","avatar":null,"seed":null,"points":{"n":null,"text":"–"},"team":null},"runnerUp":null,"won":1}],"seeds":[{"seed":1,"won":1,"lost":2}]}
       """#.utf8))
-    #expect(ChampionWords.detail(slice.titles[0]) == "#3 seed, beat B, 2 titles" && ChampionWords.score(slice.titles[0]) == "131.2–118.6")
+    #expect(ChampionWords.detail(slice.titles[0]) == "3rd seed, beat B, 2 titles" && ChampionWords.score(slice.titles[0]) == "131.2–118.6")
     #expect(ChampionWords.detail(slice.titles[1]) == "" && ChampionWords.score(slice.titles[1]) == nil)
     #expect(ChampionWords.lost(slice.seeds[0]) == "2 lost finals" && ChampionWords.beat(slice.titles[0]) == "Beat B in the final")
   }

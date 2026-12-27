@@ -6,7 +6,7 @@ struct FiguresPage: View {
         Panel("Scores") {
             VStack(alignment: .leading, spacing: 8) {
                 ForEach(Design.ScoreKind.allCases, id: \.self) { ScoreText("104.2", $0) }
-                ScoreText("88.1", .live, role: .score)
+                ScoreText("88.1", .live, role: .hero)
             }
         }
         Panel("Cells") {
@@ -18,7 +18,8 @@ struct FiguresPage: View {
                 StatCells([StatItem("Next bye", "–", unit: "week", note: .plain("None left"))])
             }
         }
-        Panel("Large") { BigFigure("+12.4", "pts/wk") { ProseText([.figure("+3.2", .pos), .words(" vs last week")]) } }
+        Panel("Large") { BigFigure("16.0", [.words("points a week, "), .figure("+2.7", .pos), .words(" over a free agent")]) }
+        FigureTiles([StatItem("Points gained", "+4.5"), StatItem("Win odds", "+2.3%", tone: .pos)])
         Panel("Side by Side") {
             Comparison([.init("Points a week", ["+3.2", "+1.4"], best: 0), .init("Odds they accept", ["31%", "64%"], best: 1), .init("Bench", ["0.0", "0.0"], best: nil)], names: ["Trade A", "Trade B"])
             Comparison([.init("Points a week", ["+13.2", "+1.4", "−2.0", "+10.8"], best: 0)], names: ["Trade A", "Trade B", "Trade C", "Trade D"]).padding(.top, 16)
@@ -45,8 +46,8 @@ struct ChartsPage: View {
         Panel("One Week Picked") { WeekBars("Points by week", scored, picked: $picked) }
         Panel("Weeks Ahead") {
             VStack(alignment: .leading, spacing: 16) {
-                WeekTiles([.init("Regular season", tiles(12...13)), .init("Playoffs", tiles(15...17))])
-                WeekTiles([.init("Regular season", tiles(6...14)), .init("Playoffs", tiles(15...17))])
+                WeekTiles(tiles(13...17))
+                WeekTiles(tiles(6...17))
             }
         }
         Panel("Odds and Shares") {
@@ -76,7 +77,7 @@ struct WordsPage: View {
         VStack(spacing: Card.gap) {
             Banner("Start \(Longest.player) over Jaylen Waddle", icon: .tip, stat: "+2.4", unit: "week 13")
             Banner("Fill your empty flex before Sunday 1:00 PM", icon: .alert, stat: "+11.8", unit: "pts", urgent: true)
-            Banner("See the Week 13 Power Rank", icon: .league)
+            Banner("See the Week 13 Power Rank", icon: .trophy)
         }
         .onPage()
         Panel("Reasons") {
@@ -90,6 +91,9 @@ struct WordsPage: View {
                 FlowOfPills()
                 ForEach([("Very likely", Design.Tone.pos), ("Possible", .warn), ("No chance", .neg)], id: \.0) { Pill(odds: $0.0, $0.1) }
                 Pill("Your guess", opens: true)
+                TeamPill(Longest.team, id: "7", picture: nil)
+                MoneyPill("$186", said: "$186 of FAAB left")
+                HStack(spacing: 6) { ForEach(["QB", "RB", "WR", "TE", "FLEX", "K", "DEF"], id: \.self) { SlotPill($0 == "FLEX" ? "FLX" : $0, position: $0) } }
             }
         }
         Panel("Small Print") {

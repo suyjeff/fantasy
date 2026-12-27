@@ -28,7 +28,7 @@ struct SeasonTray: View {
                     Button("Play Again") { seed = Int.random(in: 0..<1_000_000_000) }.contentAction(main: true, wide: true).accessibilityIdentifier("again").onPage()
                 }
         }
-        .sensoryFeedback(.impact, trigger: counted)
+        .feels(.tap, counted)
     }
 }
 
@@ -51,13 +51,17 @@ private struct SeasonPage: View {
             ChampionCard(team: champion, title: "Simulated Champion", line: final.map { "Beat \($0.loser.name) in the final" }, score: final.map { "\($0.scores.winner)–\($0.scores.loser)" })
         }
         if let mine = slice.mine {
-            Panel("Your Season") {
-                VStack(alignment: .leading, spacing: 14) {
-                    StatCells([
-                        StatItem("Record", mine.record),
-                        mine.in ? StatItem("Playoff seed", "#\(mine.seed)", tone: .pos) : StatItem("Playoffs", "Missed", tone: .neg),
-                    ])
-                    if let yours = slice.stories.first(where: { $0.kind == .you }), !yours.parts.isEmpty { Text(WeekWords.text(yours.parts)).textRole(.prose).fixedSize(horizontal: false, vertical: true) }
+            Panel {
+                VStack(alignment: .leading, spacing: 16) {
+                    HStack(spacing: 12) {
+                        if let team = slice.standings.first(where: { $0.team.mine })?.team { Crest(team: team, size: 44) }
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Your Season").textRole(.title).accessibilityAddTraits(.isHeader)
+                            if let yours = slice.stories.first(where: { $0.kind == .you }), !yours.parts.isEmpty { Text(WeekWords.text(yours.parts)).detailed() }
+                        }
+                        .fixedSize(horizontal: false, vertical: true)
+                    }
+                    StatCells([StatItem("Record", mine.record), StatItem("Seed", Figures.place(mine.seed)), StatItem("Playoffs", mine.in ? "Made" : "Missed", tone: mine.in ? .pos : .neg)])
                 }
             }
         }
@@ -78,7 +82,7 @@ private struct SeasonPage: View {
                         Crest(team: story.a)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(SeasonWords.heading(story)).detailed()
-                            Text(WeekWords.text(story.parts)).textRole(.prose)
+                            Text(WeekWords.text(story.parts)).textRole(.body)
                         }
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, alignment: .leading)

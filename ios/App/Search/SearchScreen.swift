@@ -73,7 +73,7 @@ private struct Rankings: View {
                         }
                     }
                 }
-                if !slice.rows.isEmpty { FigureKey(SearchWords.key(slice.basis).main, under: SearchWords.key(slice.basis).under) }
+                if !slice.rows.isEmpty { FigureKey("Player", SearchWords.key(slice.basis)) }
                 ForEach(slice.rows, id: \.player.id) { row in
                     RankedPlayer(row: row, basis: slice.basis)
                         .cardRow(first: false, last: row.player.id == slice.rows.last?.player.id)
@@ -82,7 +82,7 @@ private struct Rankings: View {
                 if slice.rows.isEmpty { EmptyState("No Players Match", icon: .nobody, detail: "Change the position or the availability.").padding(.top, 60) }
             }
         }
-        .refreshable { await league.refresh() }
+        .refreshable { await league.pull() }
     }
 
     private func filters(_ positions: [String]) -> some View {

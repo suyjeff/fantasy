@@ -28,7 +28,7 @@ import Testing
   @Test("One menu has the odds still open and the season's figures") func shown() throws {
     let slice = try read("wk13", "standings", StandingsSlice.self), race = try read("wk13", "race", RaceSlice.self)
     let shown = LeagueWords.shown(slice, race)
-    #expect(shown.map(\.title) == ["Playoff Odds", "Bye Odds", "Final Odds", "Title Odds", "Points For", "Points Against", "All-Play Record", "Luck", "Power Rank"])
+    #expect(shown.map(\.title) == ["Playoff Odds", "Bye Odds", "Final Odds", "Title Odds", "Points Scored", "Points Allowed", "All-Play Record", "Luck", "Power Rank"])
     #expect(slice.rows.allSatisfy { shown[0].figure($0, race) == $0.playoffs.text })
     #expect(LeagueWords.shown(try read("results13", "standings"), try read("results13", "race")).first == .column(.pf))
     #expect(LeagueWords.shown(try read("playoffs15", "standings"), try read("playoffs15", "race")).first == .odds(.title))

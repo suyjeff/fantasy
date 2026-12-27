@@ -58,6 +58,11 @@ public struct Remembered: @unchecked Sendable {
     get { defaults.bool(forKey: "tellsReveal") }
     nonmutating set { defaults.set(newValue, forKey: "tellsReveal") }
   }
+  /// Whether buttons and choices are heard.
+  public var sounds: Bool {
+    get { !defaults.bool(forKey: "quiet") }
+    nonmutating set { defaults.set(!newValue, forKey: "quiet") }
+  }
   /// The theme picked, by its name.
   public var theme: String? {
     get { defaults.string(forKey: "colors") }

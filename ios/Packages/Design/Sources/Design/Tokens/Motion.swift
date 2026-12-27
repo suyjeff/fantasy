@@ -3,7 +3,7 @@ import SwiftUI
 /// The motion tokens (plans/ios/PLAN.md, section 11). The fourth, `stage`, is the reveal's own keyframes.
 extension Animation {
   /// Anything changing place or size.
-  public static let move = Animation.spring(duration: 0.3, bounce: 0.1)
+  public static let move = Animation.spring(duration: 0.3, bounce: 0)
   /// Bars, meters and reordered rows, where overshooting would misstate a value.
   public static let settle = Animation.spring(duration: 0.3, bounce: 0)
   /// Content with no counterpart in what replaces it.

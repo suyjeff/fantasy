@@ -21,9 +21,9 @@ struct LiveAccessory: View {
                     if placement == .inline || row.a.win.isNone {
                         Spacer(minLength: 4)
                     } else {
-                        Text(row.a.win.text).textRole(.detailFigure).fixedSize()
+                        Text(row.a.win.text).textRole(.smallFigure).fixedSize()
                         OddsBar(row.a.win.n, mine: row.a.team.mine ? .first : row.b.team.mine ? .second : nil)
-                        Text(row.b.win.text).textRole(.detailFigure).fixedSize()
+                        Text(row.b.win.text).textRole(.smallFigure).fixedSize()
                     }
                 }
                 .foregroundStyle(Ink.detail)

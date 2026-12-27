@@ -21,9 +21,9 @@ struct DraftAccessory: View {
         Button { app.build() } label: {
             HStack(spacing: 10) {
                 IconImage(.trades, size: 20)
-                Text(parts.first ?? "Unfinished trade").textRole(.compact).lineLimit(1)
+                Text(parts.first ?? "Unfinished trade").textRole(.body).lineLimit(1)
                 Spacer(minLength: 0)
-                if let gain { Text(gain).textRole(.detailFigure, weight: .medium).lineLimit(1).fixedSize() }
+                if let gain { Text(gain).textRole(.smallFigure).lineLimit(1).fixedSize() }
             }
             .padding(.horizontal, 14)
             .frame(maxWidth: .infinity, maxHeight: .infinity)

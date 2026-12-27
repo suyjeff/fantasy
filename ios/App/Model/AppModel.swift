@@ -16,7 +16,7 @@ import TestLeagues
 @MainActor @Observable
 final class AppModel {
     /// A tab and the trays over it. The last is what is on screen.
-    var trail = Trail()
+    var trail = Trail() { didSet { trail.move(from: oldValue)?.play() } }
     /// The trail as a tab view and a sheet move it.
     var tab: TabName {
         get { trail.tab }
@@ -31,7 +31,7 @@ final class AppModel {
     /// The results picked on the race, while it is being played with. Nil shows it as it is.
     var whatIf: WhatIfArg?
     /// The week whose reveal is up, over everything.
-    var reveal: RevealShown?
+    var reveal: RevealShown? { didSet { if (reveal == nil) != (oldValue == nil) { (reveal == nil ? Feel.close : .open).play() } } }
     /// The trade being built. It outlives the app, and is there again when its league is.
     private var draft: Draft? { didSet { remembered.draft = draft } }
     /// The one thrown away last, to have back.
@@ -43,6 +43,13 @@ final class AppModel {
     /// What stood in its way, or who it was opened without.
     var linkNote: LinkNote?
     private(set) var tellsReveal = false { didSet { remembered.tellsReveal = tellsReveal } }
+    /// Buttons and choices are heard.
+    var sounds = true {
+        didSet {
+            Feel.isHeard = sounds
+            if sounds != oldValue { remembered.sounds = sounds }
+        }
+    }
     /// The colours it is all in. The widgets have them too.
     var theme = Theme.standard {
         didSet {
@@ -60,7 +67,7 @@ final class AppModel {
     /// Where the widgets read from. Nil in a test league, which must not be on them.
     @ObservationIgnored private var shared: URL?
     /// The builder is up.
-    var isBuilding = false
+    var isBuilding = false { didSet { if isBuilding != oldValue { (isBuilding ? Feel.open : .close).play() } } }
     /// It is to open once the tray it was asked for from is gone.
     @ObservationIgnored private var opensBuilder = false
     /// Your matchup is in sight on Week. It waits for the page to rest: the score over the tab bar comes and goes with it,
@@ -93,7 +100,11 @@ final class AppModel {
     /// Opens what the app was launched with, or the last league picked; nil opens nothing.
     init(_ launch: Launch?) {
         let client = Client(folder: nil, site: nil)
-        defer { theme = Theme(named: launch?.theme) ?? Theme(named: remembered.theme) ?? .standard }
+        defer {
+            theme = Theme(named: launch?.theme) ?? Theme(named: remembered.theme) ?? .standard
+            sounds = remembered.sounds
+            Feel.isHeard = sounds
+        }
         get = { try await client.get($0) }
         link = launch?.link.flatMap { SharedLink($0) }
         #if TEST_LEAGUES
@@ -187,7 +198,10 @@ final class AppModel {
         }
     }
     func trayLeft() { if opensBuilder { (opensBuilder, isBuilding) = (false, true) } }
-    func discard() { (discarded, draft, isBuilding) = (deal, nil, false) }
+    func discard() {
+        (discarded, draft, isBuilding) = (deal, nil, false)
+        Feel.discard.play()
+    }
 
     // ---------- Shared links ----------
 
@@ -291,6 +305,8 @@ final class AppModel {
         shut()
         home.startOver()
         (league, trail, whatIf, draft, discarded, shelf, tellsReveal, theme) = (nil, Trail(), nil, nil, nil, [], false, .standard)
+        sounds = true
+        Feel.discard.play()
         notices?.clear()
         if let shared {
             Glance.clear(in: shared)
@@ -312,6 +328,14 @@ final class AppModel {
     }
 
     var me: TeamRef? { league?.settings?.team }
+}
+
+extension Trail {
+    /// What going from one place to the next feels like. The parts of a tab have their own.
+    fileprivate func move(from old: Trail) -> Feel? {
+        if tray != old.tray { return trays.count > old.trays.count ? .open : .close }
+        return tab == old.tab ? nil : .tick
+    }
 }
 
 /// A shared link, and the league that is open as it comes.

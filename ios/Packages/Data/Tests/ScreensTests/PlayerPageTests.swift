@@ -13,11 +13,13 @@ private func player(_ league: String, _ id: String) throws -> PlayerSlice {
   @Test("Who he is, whose, and what his figure is of") func head() throws {
     let his = try player("wk13", "4034"), live = try player("live13", "9221"), off = try player("wk13", "11604")
     #expect(PlayerWords.about(his.player) { _ in "San Francisco" } == "RB, San Francisco")
-    #expect(PlayerWords.whose(his) == "On your team" && PlayerWords.whose(live) == "On Square Corners")
+    #expect(PlayerWords.whose(his.owner, standing: his.standing) == "On your team" && PlayerWords.whose(live.owner, standing: live.standing) == "On Square Corners")
     #expect(PlayerWords.now(his) == "Sun @ NYG")
     #expect(PlayerWords.now(live) == "\(try #require(live.clock)) @ ATL")
     #expect(PlayerWords.isOff(off) && !PlayerWords.isOff(his))
-    #expect(PlayerWords.whose(standing: "Terse Copy") == "On Terse Copy" && PlayerWords.whose(standing: "On waivers, clears Fri") == "On waivers, clears Fri")
+    #expect(PlayerWords.whose(nil, standing: "Terse Copy") == "On Terse Copy" && PlayerWords.whose(nil, standing: "On waivers, clears Fri") == "On waivers until Friday")
+    #expect(PlayerWords.standing("Free agent") == "Free agent")
+    #expect(PlayerWords.beat(his)?.hasPrefix("Beat his projection in ") == true)
   }
   @Test("Other projections of his week, where they say something else") func others() throws {
     #expect(PlayerWords.pregame(try player("wk13", "4034")) == nil)

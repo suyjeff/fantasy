@@ -47,7 +47,7 @@ struct Presenter: View {
         let layout = size.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 12))
         layout {
             HStack(spacing: 12) {
-                Text("\(place)").textRole(.score).foregroundStyle(look == .plain ? .words : look.place).contentTransition(.numericText(countsDown: true)).lineLimit(1).fixedSize().frame(minWidth: 44)
+                Text("\(place)").textRole(.hero).foregroundStyle(look == .plain ? .words : look.place).contentTransition(.numericText(countsDown: true)).lineLimit(1).fixedSize().frame(minWidth: 44)
                 if let team {
                     Crest(team: team.team, size: 48)
                         .overlay(alignment: .bottomTrailing) {
@@ -58,7 +58,7 @@ struct Presenter: View {
                 }
             }
             VStack(alignment: .leading, spacing: 2) {
-                Text(team?.team.name ?? (place == 1 ? "First Place" : "Last Place")).textRole(.banner).lineLimit(team.map { $0.team.name.count > 18 || size.isAccessibilitySize } == true ? 2 : 1).minimumScaleFactor(0.6)
+                Text(team?.team.name ?? (place == 1 ? "First Place" : "Last Place")).textRole(.hero).lineLimit(team.map { $0.team.name.count > 18 || size.isAccessibilitySize } == true ? 2 : 1).minimumScaleFactor(0.6)
                 if let team { Text(RevealWords.line(team)).textRole(.detail).foregroundStyle(look.quiet).lineLimit(size.isAccessibilitySize ? 2 : 1).minimumScaleFactor(0.8) }
             }
             .foregroundStyle(team == nil ? Ink.detail : look == .first ? .onGold : .words)
@@ -68,8 +68,8 @@ struct Presenter: View {
             .transition(.identity)
             if let team {
                 VStack(alignment: .trailing, spacing: 0) {
-                    Text(team.score.text).textRole(.lead)
-                    if let move = RevealWords.move(team) { Text(move).textRole(.detailFigure).foregroundStyle(look == .first ? Ink.onGold : team.move > 0 ? .up : .down) }
+                    Text(team.score.text).textRole(.figure)
+                    if let move = RevealWords.move(team) { Text(move).textRole(.smallFigure).foregroundStyle(look == .first ? Ink.onGold : team.move > 0 ? .up : .down) }
                 }
                 .lineLimit(1)
                 .fixedSize()
@@ -106,7 +106,7 @@ struct RankRow: View {
             if !size.isAccessibilitySize { Crest(team: team.team, size: min(32, height - 8)) }
             if size.isAccessibilitySize {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(team.team.name).textRole(.name)
+                    Text(team.team.name).textRole(.body)
                     Text(RevealWords.line(team)).textRole(.detail).foregroundStyle(look.quiet)
                     HStack(spacing: 10) { score; move(look) }
                 }
@@ -137,7 +137,7 @@ struct RankRow: View {
 
     @ViewBuilder private func move(_ look: RankLook) -> some View {
         if let move = RevealWords.move(team) {
-            Text(move).textRole(.detailFigure).foregroundStyle(look == .first ? Ink.onGold : team.move > 0 ? .up : .down).lineLimit(1).fixedSize()
+            Text(move).textRole(.smallFigure).foregroundStyle(look == .first ? Ink.onGold : team.move > 0 ? .up : .down).lineLimit(1).fixedSize()
         }
     }
 
@@ -148,13 +148,13 @@ struct RankRow: View {
                 named(look, over: RevealWords.line(team))
                 named(look, over: team.record)
             }
-            Text(team.team.name).textRole(.name).fixedSize()
-            Text(team.team.name).textRole(height >= 42 ? .compact : .name).lineLimit(height >= 42 ? 2 : 1).minimumScaleFactor(0.7)
+            Text(team.team.name).textRole(.body).fixedSize()
+            Text(team.team.name).textRole(height >= 42 ? .detail : .body).lineLimit(height >= 42 ? 2 : 1).minimumScaleFactor(0.7)
         }
     }
     private func named(_ look: RankLook, over line: String) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(team.team.name).textRole(.name)
+            Text(team.team.name).textRole(.body)
             Text(line).textRole(.detail).foregroundStyle(look.quiet)
         }
         .lineLimit(1)

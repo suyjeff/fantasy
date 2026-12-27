@@ -61,14 +61,14 @@ struct ShareTrade: View {
         Panel {
             VStack(alignment: .leading, spacing: 8) {
                 Beside {
-                    Text("For").textRole(.name).accessibilityHidden(true)
+                    Text("For").textRole(.body).accessibilityHidden(true)
                     Spacer(minLength: 0)
                     OptionMenu("For", selection: Binding { reader } set: { picked = $0 }, options: options(slice), look: .words)
                 }
                 .frame(minHeight: 44)
-                Toggle("Include Your Team Name", isOn: $signs).textRole(.name).frame(minHeight: 44)
+                Toggle("Include Your Team Name", isOn: $signs).textRole(.body).frame(minHeight: 44)
                 TextField("Add a note", text: $note)
-                    .textRole(.name)
+                    .textRole(.body)
                     .submitLabel(.done)
                     .frame(minHeight: 28)
                     .boxed()
@@ -100,13 +100,13 @@ private struct Sent: View {
         Panel(slice.to.map { "Trade Idea for \($0.name)" } ?? "Trade Idea") {
             VStack(alignment: .leading, spacing: 10) {
                 if let from = slice.from { Text("From \(from)").detailed() }
-                if let note = slice.note { Text("“\(note)”").textRole(.prose).fixedSize(horizontal: false, vertical: true) }
+                if let note = slice.note { Text("“\(note)”").textRole(.body).fixedSize(horizontal: false, vertical: true) }
                 if slice.sides.count == 2 {
                     TradePair(first: half(slice.sides[0]), second: half(slice.sides[1]))
                 } else {
                     ForEach(Array(slice.sides.enumerated()), id: \.offset) { _, side in
                         VStack(alignment: .leading, spacing: 4) {
-                            Text(side.head).textRole(.detail, weight: .semibold)
+                            Text(side.head).textRole(.label)
                             ForEach(side.players, id: \.player.id) { one in
                                 ListRow(one.player.name, detail: [one.player.pos, one.from.map { "from \($0)" }].compactMap { $0 }.joined(separator: ", ")) {
                                     Face(player: one.player, size: 34)
@@ -114,7 +114,7 @@ private struct Sent: View {
                                     if !one.perWeek.isNone { RowFigures(one.perWeek.text, unit: "pts/wk") }
                                 }
                             }
-                            if side.faab > 0 { Text("$\(side.faab) FAAB").textRole(.compact) }
+                            if side.faab > 0 { Text("$\(side.faab) FAAB").textRole(.body) }
                             if side.players.isEmpty, side.faab == 0 { Text("Nothing").detailed() }
                         }
                         .boxed()

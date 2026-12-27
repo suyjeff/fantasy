@@ -45,7 +45,7 @@ struct YourReadPanel: View {
             }
             .padding(.top, 4)
         }
-        .sensoryFeedback(.tick, trigger: stop)
+        .feels(.tick, stop)
         .onChange(of: yours) {
             if let said, said.pct != yours.pct || (said.pct != 0 && said.scope != yours.scope) { return }
             settle()
@@ -66,7 +66,7 @@ struct YourReadPanel: View {
         }
         return out
     }
-    private func end(_ text: String) -> some View { Text(text).textRole(.detailFigure).foregroundStyle(Ink.detail).fixedSize() }
+    private func end(_ text: String) -> some View { Text(text).textRole(.smallFigure, quiet: true).foregroundStyle(Ink.detail).fixedSize() }
 
     private var label: String { yours.stops.indices.contains(stop) ? yours.stops[stop].label : "" }
     private var ends: (first: String, last: String) { (yours.stops.first?.label ?? "", yours.stops.last?.label ?? "") }
@@ -96,7 +96,10 @@ struct YourReadPanel: View {
         saving += 1
         trouble = nil
         Task {
-            do { try await league.setRead(read) } catch { trouble = "Couldn’t save your projection. Try again." }
+            do { try await league.setRead(read) } catch {
+                trouble = "Couldn’t save your projection. Try again."
+                Feel.error.play()
+            }
             saving -= 1
         }
     }

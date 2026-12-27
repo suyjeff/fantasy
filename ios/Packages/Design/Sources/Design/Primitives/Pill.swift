@@ -1,13 +1,15 @@
 import SwiftUI
 
-/// A word that says how something stands. The word says it, an icon says it again, and the colour repeats both.
+/// A word or two that say how something stands, the same everywhere: the word says it, an icon says it again, and the colour
+/// repeats both. On a hero there is one colour for all of them, and the icon tells them apart.
 public struct Pill: View {
   private let text: String
   private let tone: Tone
   private let icon: Icon?
   private let opens: Bool
   @Environment(\.colorSchemeContrast) private var contrast
-  @ScaledMetric(relativeTo: .footnote) private var height = 24.0
+  @Environment(\.ground) private var ground
+  @ScaledMetric(relativeTo: .footnote) private var height = 28.0
 
   /// `opens` draws the arrow of a menu.
   public init(_ text: String, tone: Tone = .neutral, icon: Icon? = nil, opens: Bool = false) {
@@ -30,19 +32,86 @@ public struct Pill: View {
   public var body: some View {
     let ink = tone.ink ?? .words
     HStack(spacing: 4) {
-      if let icon { IconImage(icon, size: 14, relativeTo: .footnote) }
+      if let icon { IconImage(icon, size: 16, relativeTo: .footnote) }
       Text(text).lineLimit(1)
       if opens { IconImage(.down, size: 13, relativeTo: .footnote) }
     }
-    .textRole(.pill)
+    .textRole(.label)
     .foregroundStyle(ink)
-    .padding(.horizontal, 9)
+    .padding(.leading, icon == nil ? 11 : 8).padding(.trailing, 11)
     .frame(minHeight: height)
-    .background { Capsule().fill(ink.opacity(contrast == .increased ? 0 : tone == .neutral ? 0.09 : Wash.pill)) }
+    .background {
+      if contrast != .increased { Capsule().fill(ground == .hero ? AnyShapeStyle(Ink.heroBox) : AnyShapeStyle(ink.opacity(tone == .neutral ? 0.09 : Wash.pill))) }
+    }
     .overlay { if contrast == .increased { Capsule().strokeBorder(ink, lineWidth: 1) } }
     .fixedSize()
     .accessibilityElement(children: .ignore)
     .accessibilityLabel(text)
     .accessibilityAddTraits(.isStaticText)
+  }
+}
+
+/// Whose he is: a fantasy team's picture and name, where its page opens.
+public struct TeamPill: View {
+  private let name: String
+  private let id: String
+  private let picture: URL?
+  @ScaledMetric(relativeTo: .footnote) private var height = 32.0
+
+  public init(_ name: String, id: String, picture: URL?) { (self.name, self.id, self.picture) = (name, id, picture) }
+
+  public var body: some View {
+    HStack(spacing: 7) {
+      CrestPicture(picture, name: name, id: id, size: 20)
+      Text(name).textRole(.label).lineLimit(1)
+    }
+    .padding(.leading, 7).padding(.trailing, 13)
+    .frame(minHeight: height)
+    .ground(.box, in: Capsule())
+  }
+}
+
+/// What is left to bid with: money, in the colour of coins.
+public struct MoneyPill: View {
+  private let text: String
+  private let said: String
+  @ScaledMetric(relativeTo: .body) private var height = 40.0
+
+  /// `said` names it for VoiceOver.
+  public init(_ text: String, said: String) { (self.text, self.said) = (text, said) }
+
+  public var body: some View {
+    HStack(spacing: 7) {
+      IconImage(.coin, size: 22)
+      Text(text).textRole(.figure)
+    }
+    .foregroundStyle(Ink.caution)
+    .padding(.leading, 9).padding(.trailing, 14)
+    .frame(minHeight: height)
+    .background(Ink.cautionFill, in: Capsule())
+    .fixedSize()
+    .accessibilityElement(children: .ignore)
+    .accessibilityLabel(said)
+    .accessibilityAddTraits(.isStaticText)
+  }
+}
+
+/// A lineup's slot, in its position's colour.
+public struct SlotPill: View {
+  private let slot: String
+  private let position: String
+  @Environment(\.colorScheme) private var scheme
+  @ScaledMetric(relativeTo: .footnote) private var scale = 1.0
+
+  /// `slot` is what it says: "FLX".
+  public init(_ slot: String, position: String) { (self.slot, self.position) = (slot, position) }
+
+  public var body: some View {
+    let color = PositionColor.of(position, dark: scheme == .dark)
+    Text(slot).textRole(.label).lineLimit(1).fixedSize()
+      .foregroundStyle(color.map { AnyShapeStyle($0.words.color) } ?? AnyShapeStyle(Ink.words))
+      .frame(width: 42 * scale, height: 22 * scale)
+      .background(color.map { AnyShapeStyle($0.fill.color) } ?? AnyShapeStyle(Ink.words.opacity(0.09)), in: Capsule())
+      .accessibilityHidden(true)
   }
 }

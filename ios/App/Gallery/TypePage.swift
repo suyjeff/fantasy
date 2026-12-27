@@ -20,28 +20,21 @@ struct TypePage: View {
         }
         Panel("Colour") {
             VStack(alignment: .leading, spacing: 6) {
-                ForEach([Ink.words, .detail, .accent, .up, .down, .warn], id: \.self) { ink in Text("\(ink)".capitalized).textRole(.name).foregroundStyle(ink) }
+                ForEach([Ink.words, .detail, .accent, .up, .down, .warn], id: \.self) { ink in Text("\(ink)".capitalized).textRole(.body).foregroundStyle(ink) }
             }
         }
     }
 
     private func sample(_ role: TypeRole) -> String {
         switch role {
-        case .score, .smallScore: "104.2"
-        case .screenTitle: "Week 13"
-        case .poster: "Jaylen Waddle"
-        case .banner: "Dot Grid"
-        case .title: "Suggested Moves"
-        case .name: "Šimon Núñez"
-        case .figure, .lead: "124.8 +3.1 −0.4 >99%"
+        case .hero: "104.2"
+        case .large: "Week 13"
+        case .title: "Points by Week"
+        case .body: "Šimon Núñez"
+        case .figure: "124.8 +3.1 −0.4 >99%"
         case .detail: "at Atlanta, Sunday 1:00 PM"
-        case .detailFigure: "88.0–121.4"
-        case .prose: "A sentence that is read and not scanned."
-        case .compact: "J. Waddle"
-        case .button: "Build a Trade"
-        case .pill: "Very likely"
-        case .unit: "pts/wk"
-        case .mark: "Q"
+        case .label: "On waivers until Friday"
+        case .smallFigure: "88.0–121.4"
         }
     }
 
@@ -61,7 +54,7 @@ struct ThemesPage: View {
             } content: {
                 VStack(alignment: .leading, spacing: 12) {
                     Pair(.inset, mine: .first) { place in
-                        Text(place == .first ? "Yours" : "Theirs").textRole(.name)
+                        Text(place == .first ? "Yours" : "Theirs").textRole(.body)
                         Text("8 wins, 3 losses").detailed()
                     }
                     FlowOfPills()

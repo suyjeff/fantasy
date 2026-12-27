@@ -19,17 +19,18 @@ final class LeagueTests: XCTestCase {
         continueAfterFailure = true
         let app = try league("wk13", page: "Standings", "-appearance", "dark")
         let rows = try Fixture.read("wk13", "standings").rows.items
-        shows(app, rows.map { [Self.place($0.seed.string), $0.team.name.string, $0.record.string, $0.playoffs.figure] }, "standings")
+        shows(app, rows.map { [Self.place($0.seed.string), $0.team.name.string, $0.record.string, $0.pf.figure] }, "points scored")
         keep(app.screenshot(), as: "league-standings-dark")
-        pick("Points For", from: "Show", app)
-        shows(app, rows.map { [Self.place($0.seed.string), $0.team.name.string, $0.pf.figure] }, "points for")
+        pick("Playoff Odds", from: "Show", app)
+        shows(app, rows.map { [Self.place($0.seed.string), $0.team.name.string, $0.playoffs.figure] }, "playoff odds")
         try auditScreen(app, XCUIAccessibilityAuditType.all.subtracting(.dynamicType), "league-standings-dark")
     }
 
     @MainActor func testPlayoffs() throws {
         continueAfterFailure = true
-        // Once the bracket is set, the odds left are the title's.
         let app = try league("playoffs15", page: "Standings", "-appearance", "dark")
+        // Once the bracket is set, the odds left are the title's.
+        pick("Title Odds", from: "Show", app)
         let odds = Dictionary(try Fixture.read("playoffs15", "race").rows.items.map { ($0.team.id.string, $0.title.figure) }, uniquingKeysWith: { first, _ in first })
         let rows = try Fixture.read("playoffs15", "standings").rows.items
         shows(app, rows.map { [Self.place($0.seed.string), $0.team.name.string, $0.record.string, odds[$0.team.id.string] ?? nil] }, "title odds")
@@ -44,6 +45,8 @@ final class LeagueTests: XCTestCase {
         keep(app.screenshot(), as: "league-bracket-dark")
         try auditScreen(app, XCUIAccessibilityAuditType.all.subtracting(.dynamicType), "league-bracket-dark")
 
+        app.tabBars.buttons["Week"].firstMatch.tap()
+        settings(app)
         let champions = app.buttons["open champions"].firstMatch
         reach(champions, app)
         champions.tap()

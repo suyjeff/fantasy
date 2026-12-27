@@ -23,7 +23,7 @@ public struct CrestPicture: View {
   }
 }
 
-/// A player on his NFL team's colour, or a team's defense by its letters.
+/// A player on his NFL team's colour, or a team's defense by its logo.
 public struct FacePicture: View {
   private let url: URL?
   private let name: String
@@ -32,6 +32,7 @@ public struct FacePicture: View {
   private let size: CGFloat
   private let status: Status?
   private let isPlain: Bool
+  @ScaledMetric(relativeTo: .body) private var scale = 1.0
   @Environment(\.colorScheme) private var scheme
   @Environment(\.theme) private var theme
 
@@ -55,34 +56,40 @@ public struct FacePicture: View {
   }
 
   public var body: some View {
-    let fill = TeamColor.of(team, dark: scheme == .dark)
-    Picture(
-      url: isDefense ? nil : url, initials: isDefense ? team ?? "" : Initials.of(name), size: size, radius: size / 2,
-      fill: isPlain ? Ink.onHero.color(in: theme).opacity(Wash.onHero) : fill.color, words: isPlain ? Ink.onHero.color(in: theme) : TeamColor.words(on: fill).color
-    )
+    Group {
+      if isDefense, let team {
+        TeamDisc(team, size: size)
+      } else {
+        let fill = TeamColor.of(team, dark: scheme == .dark)
+        Picture(
+          url: url, initials: Initials.of(name), size: size, radius: size / 2,
+          fill: isPlain ? Ink.onHero.color(in: theme).opacity(Wash.onHero) : fill.color, words: isPlain ? Ink.onHero.color(in: theme) : TeamColor.words(on: fill).color)
+      }
+    }
     .grows()
     .overlay(alignment: .bottomTrailing) { if let status { mark(status).offset(x: 4, y: 3) } }
   }
 
   private func mark(_ status: Status) -> some View {
     Text(status.text)
-      .textRole(.mark)
+      .lettering(12 * scale)
       .foregroundStyle(status.out ? AnyShapeStyle(Behind()) : AnyShapeStyle(Ink.caution))
       .padding(.horizontal, 4)
-      .frame(minWidth: 16, minHeight: 16)
-      .background(status.out ? Ink.down : Ink.cautionFill, in: .rect(cornerRadius: 8, style: .continuous))
-      .background { RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Behind()).padding(-2) }
+      .frame(minWidth: 16 * scale, minHeight: 16 * scale)
+      .background(status.out ? Ink.down : Ink.cautionFill, in: Capsule())
+      .background { Capsule().fill(Behind()).padding(-2) }
       .fixedSize()
-      .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
       .accessibilityHidden(true)
   }
 }
 
-/// An NFL team, as its letters on its colour.
+/// An NFL team's logo, on a little of its colour, or on white where what is behind has a team's colour already. Its letters
+/// until the logo is in, and when it never comes.
 public struct TeamDisc: View {
   private let team: String
   private let size: CGFloat
   @Environment(\.colorScheme) private var scheme
+  @Environment(\.ground) private var ground
 
   public init(_ team: String, size: CGFloat = 34) {
     self.team = team
@@ -90,8 +97,12 @@ public struct TeamDisc: View {
   }
 
   public var body: some View {
-    let fill = TeamColor.of(team, dark: scheme == .dark)
-    Picture(url: nil, initials: team, size: size, radius: size / 2, fill: fill.color, words: TeamColor.words(on: fill).color).grows()
+    let dark = scheme == .dark && ground != .hero
+    Picture(
+      url: TeamColor.logo(team, dark: dark), initials: team, size: size, radius: size / 2,
+      fill: ground == .hero ? .white : TeamColor.disc(team, dark: dark).color, words: dark ? .white : .black, isLogo: true
+    )
+    .grows()
   }
 }
 
@@ -129,11 +140,13 @@ private struct Picture: View {
   let radius: CGFloat
   let fill: Color
   let words: Color
+  /// Drawn whole, clear of the shape's edge.
+  let isLogo: Bool
   @ScaledMetric(relativeTo: .body) private var scale = 1.0
   @State private var image: UIImage?
 
-  init(url: URL?, initials: String, size: CGFloat, radius: CGFloat, fill: Color, words: Color) {
-    (self.url, self.initials, self.size, self.radius, self.fill, self.words) = (url, initials, size, radius, fill, words)
+  init(url: URL?, initials: String, size: CGFloat, radius: CGFloat, fill: Color, words: Color, isLogo: Bool = false) {
+    (self.url, self.initials, self.size, self.radius, self.fill, self.words, self.isLogo) = (url, initials, size, radius, fill, words, isLogo)
     // One seen before is there from the first frame.
     _image = State(initialValue: url.flatMap(Pictures.kept))
   }
@@ -141,14 +154,16 @@ private struct Picture: View {
   var body: some View {
     let side = size * scale
     ZStack {
-      if let image {
+      if let image, isLogo {
+        Image(uiImage: image).resizable().aspectRatio(contentMode: .fit).padding(side * 0.12).transition(.opacity)
+      } else if let image {
         // One with nothing behind him stands in the shape, his head clear of its edge. Any other fills it.
         let tall = url?.pathExtension == "png" && radius * 2 >= size ? side * 0.86 : side
         Image(uiImage: image).resizable().aspectRatio(contentMode: .fill).frame(width: side, height: tall, alignment: .top)
           .frame(height: side, alignment: .bottom).transition(.opacity)
       } else {
         Text(initials)
-          .font(.custom(FontFace.text.postScriptName(.semibold), fixedSize: side * (initials.count > 2 ? 0.3 : 0.38)))
+          .lettering(side * (initials.count > 2 ? 0.3 : 0.38))
           .foregroundStyle(words)
           .lineLimit(1)
       }

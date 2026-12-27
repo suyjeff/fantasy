@@ -6,6 +6,8 @@ public enum MenuLook: Sendable {
   case chip
   /// Words at a row's end or a card's, which already say what is chosen.
   case words
+  /// What a setting is set to, as large as its name.
+  case value
 }
 
 /// One of a few exclusive options, some with a line of explaining, opened as a menu.
@@ -43,12 +45,13 @@ public struct OptionMenu<Value: Hashable>: View {
       switch look {
       case .chip: MenuChip(current)
       case .words: MenuWords(current)
+      case .value: MenuWords(current, role: .body)
       }
     }
-    .modifier(InLine(isOn: look == .words))
+    .modifier(InLine(isOn: look != .chip))
     .accessibilityLabel(label)
     .accessibilityValue(current)
-    .sensoryFeedback(.tick, trigger: selection)
+    .feels(.tick, selection)
   }
 
   private var current: String { options.first { $0.id == selection }?.title ?? label }
@@ -91,7 +94,7 @@ public struct MenuChip: View {
   public var body: some View {
     let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
     HStack(spacing: 5) {
-      Text(title).textRole(.compact).multilineTextAlignment(.leading)
+      Text(title).textRole(.body).multilineTextAlignment(.leading)
       IconImage(.down, size: 15, relativeTo: .subheadline).opacity(0.6)
     }
     .foregroundStyle(on ? Ink.onHero : .words)
@@ -113,7 +116,7 @@ public struct ActionChip: View {
   public init(_ title: String) { self.title = title }
 
   public var body: some View {
-    Text(title).textRole(.compact, weight: .semibold)
+    Text(title).textRole(.label)
       .foregroundStyle(Ink.onHero)
       .padding(.horizontal, 14)
       .padding(.vertical, 4)
@@ -127,13 +130,14 @@ public struct ActionChip: View {
 /// A menu's label where a card's figures are named, or a setting's value is.
 public struct MenuWords: View {
   private let title: String
+  private let role: TypeRole
 
-  public init(_ title: String) { self.title = title }
+  public init(_ title: String, role: TypeRole = .label) { (self.title, self.role) = (title, role) }
 
   public var body: some View {
-    HStack(spacing: 3) {
-      Text(title).textRole(.pill).multilineTextAlignment(.trailing)
-      IconImage(.down, size: 14, relativeTo: .footnote)
+    HStack(spacing: 4) {
+      Text(title).textRole(role).multilineTextAlignment(.trailing)
+      IconImage(.down, size: role == .label ? 14 : 17, relativeTo: .footnote)
     }
     .foregroundStyle(Ink.accent)
     .padding(.vertical, InLine.reach)

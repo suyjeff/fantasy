@@ -196,11 +196,16 @@ public enum BracketWords {
 }
 
 public enum ChampionWords {
-  /// "#3 seed, beat Mono Labels, 2 titles".
+  /// "3rd seed, beat Mono Labels, 2 titles".
   public static func detail(_ title: ChampionsSlice.Title) -> String {
     let beat = title.runnerUp.map { "beat \($0.name)" }
-    let line = [title.champion.seed.map { "#\($0) seed" }, beat, title.won > 1 ? "\(title.won) titles" : nil].compactMap { $0 }.joined(separator: ", ")
+    let line = [title.champion.seed.map { "\(place($0)) seed" }, beat, title.won > 1 ? "\(title.won) titles" : nil].compactMap { $0 }.joined(separator: ", ")
     return line.prefix(1).uppercased() + line.dropFirst()
+  }
+  private static func place(_ rank: Int) -> String {
+    let words = NumberFormatter()
+    (words.numberStyle, words.locale) = (.ordinal, Locale(identifier: "en_US"))
+    return words.string(from: rank as NSNumber) ?? "\(rank)"
   }
   /// "Beat Mono Labels in the final".
   public static func beat(_ title: ChampionsSlice.Title) -> String? { title.runnerUp.map { "Beat \($0.name) in the final" } }

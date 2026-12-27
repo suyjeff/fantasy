@@ -40,8 +40,8 @@ private struct ChampionsPage: View {
             Panel("Titles by Seed") {
                 Lines(slice.seeds) { seed in
                     let (lost, unit) = (ChampionWords.lost(seed), seed.won == 1 ? "title" : "titles")
-                    ListRow("#\(seed.seed) seed", detail: lost) {} figures: { RowFigures("\(seed.won)") }
-                        .said(Spoken.sentence(["#\(seed.seed) seed", "\(seed.won) \(unit)", lost]))
+                    ListRow("\(Figures.place(seed.seed)) seed", detail: lost) {} figures: { RowFigures("\(seed.won)") }
+                        .said(Spoken.sentence(["\(Figures.place(seed.seed)) seed", "\(seed.won) \(unit)", lost]))
                 }
             }
         }

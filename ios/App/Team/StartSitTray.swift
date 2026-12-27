@@ -13,7 +13,7 @@ struct StartSitTray: View {
         Asked(league, about: .startSit(ids)) {
             try await league.ask(.startSit, StartSitArg(players: ids))
         } content: { slice in
-            TrayPage(slice.headline.isEmpty ? "Start or Sit" : slice.headline, shows: .startSit(slice.options.compactMap(\.players.first?.id))) { StartSitPage(slice: slice) }
+            TrayPage("Start or Sit", shows: .startSit(slice.options.compactMap(\.players.first?.id))) { StartSitPage(slice: slice) }
         }
     }
 }
@@ -45,23 +45,24 @@ private struct StartSitPage: View {
         let choices = slice.options.compactMap { option in
             option.players.first.map { player in Choice(option: option, player: player, facts: slice.players.first { $0.player.id == player.id }, picked: option.key == slice.pick) }
         }
-        if let problem = slice.problem { Panel { Text(problem).textRole(.prose).fixedSize(horizontal: false, vertical: true) } }
+        if let problem = slice.problem { Panel { Text(problem).textRole(.body).fixedSize(horizontal: false, vertical: true) } }
         if choices.count == 2 {
             versus(choices[0], choices[1])
         } else if !choices.isEmpty {
-            Panel("Odds to Score Most") { Lines(choices.sorted { ($0.option.top.n ?? 0) > ($1.option.top.n ?? 0) }) { line($0) } }
+            several(choices)
         }
         edge
-        ranges(choices.compactMap(\.facts))
-        if !slice.reasons.isEmpty { Panel("Reasons") { Reasons(slice.reasons.map { Reason($0) }).padding(.top, 4) } }
+        let reasons = (slice.why.map { [Reason($0, .pos)] } ?? []) + slice.reasons.map { Reason($0) }
+        if !reasons.isEmpty { Panel("Reasons") { Reasons(reasons) } }
         let defenses = choices.compactMap { choice in choice.facts?.matchup.map { Reason($0.text, $0.tone.drawn, claim: choice.player.short) } }
-        if !defenses.isEmpty { Panel("Opposing Defenses") { Reasons(defenses).padding(.top, 4) } }
-        if !slice.scenarios.isEmpty { Panel("Reasons to Switch") { Reasons(slice.scenarios.map { Reason($0.text) }).padding(.top, 4) } }
+        if !defenses.isEmpty { Panel("Opposing Defenses") { Reasons(defenses) } }
+        if !slice.scenarios.isEmpty { Panel("Reasons to Switch") { Reasons(slice.scenarios.map { Reason($0.text) }) } }
     }
 
+    /// Two of them: their odds as the figures, and under them everything else that is measured of both.
     private func versus(_ a: Choice, _ b: Choice) -> some View {
         Panel(inset: 8) {
-            Pair(.full, mine: a.picked ? .first : b.picked ? .second : nil) { ChoiceHalf(choice: $0 == .first ? a : b) }
+            Pair(.full, mine: a.picked ? .first : b.picked ? .second : nil, mark: .none) { ChoiceHalf(choice: $0 == .first ? a : b) }
                 .accessibilityHidden(true)
                 .overlay {
                     let layout = size.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(spacing: 0))
@@ -69,17 +70,27 @@ private struct StartSitPage: View {
                         ForEach([a, b]) { choice in Opens(.player(choice.id), said: choice.spoken, press: .tile) { Color.clear.frame(maxHeight: .infinity) } }
                     }
                 }
+            Comparison(rows([a, b]), names: [a.player.name, b.player.name]).padding(.horizontal, 14).padding(.top, 8)
         }
     }
 
-    private func line(_ choice: Choice) -> some View {
-        Opens(.player(choice.id), said: choice.spoken) {
-            ListRow(choice.player.name, detail: choice.game, mine: choice.picked) {
-                Face(player: choice.player)
-            } figures: {
-                RowFigures(choice.option.top.text)
-                ScoreText(choice.option.exp.text, .projected, role: .detailFigure)
+    /// Three or four: each at the head of his column.
+    private func several(_ choices: [Choice]) -> some View {
+        Panel {
+            HStack(alignment: .top, spacing: Card.seam) {
+                ForEach(choices) { choice in
+                    Opens(.player(choice.id), said: choice.spoken, press: .tile) {
+                        VStack(spacing: 4) {
+                            Face(player: choice.player, size: 44)
+                            Text(choice.player.short).textRole(choice.picked ? .label : .detail).lineLimit(1).minimumScaleFactor(0.8)
+                            Text(choice.game).detailed().multilineTextAlignment(.center).lineLimit(2)
+                        }
+                        .frame(maxWidth: .infinity)
+                    }
+                }
             }
+            .padding(.bottom, 12)
+            Comparison([row("Odds to score most", choices.map(\.option.top))] + rows(choices), names: choices.map(\.player.name))
         }
     }
 
@@ -87,70 +98,44 @@ private struct StartSitPage: View {
     @ViewBuilder private var edge: some View {
         let odds = slice.odds.n.map { abs($0) >= 0.0005 } ?? false
         let items = [
-            slice.points.isNone ? nil : StatItem("Projected edge", slice.points.text, unit: "pts"), odds ? StatItem("Win odds", slice.odds.text, tone: Tone.of(slice.odds.n ?? 0, edge: 0)) : nil,
+            slice.points.isNone ? nil : StatItem("Points gained", slice.points.text), odds ? StatItem("Win odds", slice.odds.text, tone: Tone.of(slice.odds.n ?? 0, edge: 0)) : nil,
         ].compactMap { $0 }
-        if !items.isEmpty || slice.why != nil {
-            Panel {
-                VStack(alignment: .leading, spacing: 12) {
-                    if !items.isEmpty { StatCells(items) }
-                    if let why = slice.why { Text(why).textRole(.prose).fixedSize(horizontal: false, vertical: true) }
-                }
-            }
-        }
+        if !items.isEmpty { FigureTiles(items) }
         if let tip = slice.tip { Banner(tip, icon: .tip).onPage() }
     }
 
-    @ViewBuilder private func ranges(_ players: [StartSitPlayer]) -> some View {
-        if players.count > 1 {
-            let facing = players.count == 2 && !size.isAccessibilitySize
-            Panel("Floor and Ceiling") {
-                HStack(spacing: Card.seam) {
-                    ForEach(Array(players.enumerated()), id: \.offset) { index, player in
-                        Text(player.player.short).textRole(.pill).lineLimit(1).minimumScaleFactor(0.7).padding(.horizontal, facing ? 10 : 0)
-                            .frame(maxWidth: .infinity, alignment: !facing ? .center : index == 0 ? .leading : .trailing)
-                    }
-                }
-                .padding(.vertical, 4)
-                .accessibilityHidden(true)
-                Comparison(
-                    [
-                        row("Ceiling", players, \.ceiling), row("Floor", players, \.floor), row("Boom", players, \.boom), row("Bust", players, \.bust, less: true),
-                        row("Odds to play", players, \.play),
-                    ], names: players.map(\.player.name))
-            }
-        }
+    private func rows(_ choices: [Choice]) -> [ComparisonRow] {
+        let facts = choices.compactMap(\.facts)
+        return [row("Projected", choices.map(\.option.exp))]
+            + (facts.count < choices.count
+                ? []
+                : [
+                    row("Ceiling", facts.map(\.ceiling)), row("Floor", facts.map(\.floor)), row("Boom", facts.map(\.boom)), row("Bust", facts.map(\.bust), less: true),
+                    row("Odds to play", facts.map(\.play)),
+                ])
     }
 
     /// The best is marked only where one is better than the rest.
-    private func row(_ label: String, _ players: [StartSitPlayer], _ figure: KeyPath<StartSitPlayer, Slices.Figure>, less: Bool = false) -> ComparisonRow {
-        let figures = players.map { $0[keyPath: figure] }, values = figures.map { $0.n ?? 0 }
+    private func row(_ label: String, _ figures: [Slices.Figure], less: Bool = false) -> ComparisonRow {
+        let values = figures.map { $0.n ?? 0 }
         let best = less ? values.min() : values.max()
         let one = values.filter { $0 == best }.count == 1 && Set(figures.map(\.text)).count > 1
         return ComparisonRow(label, figures.map(\.text), best: one ? values.firstIndex { $0 == best } : nil)
     }
 }
 
-/// One of two, with his odds as the figure. What he is projected for gives way first.
+/// One of two, with his odds as the figure.
 private struct ChoiceHalf: View {
     let choice: Choice
-    @Environment(\.trails) private var trails
+    @Environment(\.dynamicTypeSize) private var size
+    @ScaledMetric(relativeTo: .footnote) private var names = 38.0
 
     var body: some View {
-        Outward {
-            Face(player: choice.player, size: 36)
-            Text(choice.player.name).textRole(.compact, weight: .semibold).lineLimit(2).minimumScaleFactor(0.85)
-        }
-        .frame(minHeight: 40)
-        Text(choice.option.top.text).textRole(.score).contentTransition(.numericText()).lineLimit(1).minimumScaleFactor(0.6).padding(.top, 4)
-        Text("to score most").textRole(.detail).foregroundStyle(Ink.detail)
-        ViewThatFits(in: .horizontal) {
-            Outward { game; Spacer(minLength: 4); projected }
-            VStack(alignment: trails ? .trailing : .leading, spacing: 0) { game; projected }
-        }
-        .foregroundStyle(Ink.detail)
-        .padding(.top, 10)
+        Face(player: choice.player, size: 56)
+        // As tall for a long name as for a short one, so the two figures stand level.
+        Text(choice.player.name).textRole(.label).lineLimit(2).minimumScaleFactor(0.85).frame(height: size.isAccessibilitySize ? nil : names).padding(.top, 8)
+        Text(choice.game).detailed().lineLimit(1).minimumScaleFactor(0.85)
+        Text(choice.option.top.text).textRole(.hero).contentTransition(.numericText()).lineLimit(1).minimumScaleFactor(0.6).padding(.top, 6)
+        Text("to score more").detailed()
     }
-
-    private var game: some View { Text(choice.game).textRole(.detail).lineLimit(1) }
-    private var projected: some View { Text(choice.option.exp.text).textRole(.detailFigure).lineLimit(1) }
 }

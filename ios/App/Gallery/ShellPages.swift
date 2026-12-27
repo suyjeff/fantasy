@@ -5,20 +5,20 @@ import SwiftUI
 struct CardsPage: View {
     var body: some View {
         HeroBlock {
-            Text(Longest.player).textRole(.poster).minimumScaleFactor(0.7)
+            Text(Longest.player).textRole(.hero).minimumScaleFactor(0.7)
             Text("Wide receiver, Kansas City").detailed()
             StatCells([StatItem("Projected", "17.4", unit: "pts"), StatItem("Average", "15.1"), StatItem("Position rank", "WR12")]).padding(.top, 16)
         }
         Panel("Your Lineup") {
             Text("Projected")
         } content: {
-            Text("A card, with a title and what stands at its other end.").textRole(.prose)
-            Text("A box of its own on it.").textRole(.prose).boxed().padding(.top, 12)
+            Text("A card, with a title and what stands at its other end.").textRole(.body)
+            Text("A box of its own on it.").textRole(.body).boxed().padding(.top, 12)
         }
         Panel("A Title Too Long for What Is Beside It") {
             MenuWords("Rest of season").menuInLine()
         } content: {
-            Text("The two go one under the other.").textRole(.prose)
+            Text("The two go one under the other.").textRole(.body)
         }
         GroupTitle("Other Matchups") { Text("Week 13") }
         VStack(spacing: 0) {
@@ -69,13 +69,13 @@ struct PairsPage: View {
                 pair(.none)
             }
         }
-        Pair(.small, mine: .second) { place in Outward { Text(place == .first ? "From here" : "In from here").textRole(.compact) } }.onPage()
+        Pair(.small, mine: .second) { place in Outward { Text(place == .first ? "From here" : "In from here").textRole(.body) } }.onPage()
     }
 
     private func pair(_ mark: PairMark, mine: PairPlace? = .first) -> some View {
         Pair(.inset, mine: mine, mark: mark) { place in
-            Text(place == .first ? "You Get" : "You Send").textRole(.pill)
-            Text(place == .first ? Longest.player : "J. Waddle").textRole(.compact)
+            Text(place == .first ? "You Get" : "You Send").textRole(.label)
+            Text(place == .first ? Longest.player : "J. Waddle").textRole(.body)
         }
     }
 

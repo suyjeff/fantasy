@@ -55,9 +55,7 @@ public enum SearchWords {
   }
   public static func basis(_ basis: PlayersBasis) -> String { basis == .ahead ? "Weeks Ahead" : "This Season" }
   /// What the two figures on every row are, the one the list is sorted by first.
-  public static func key(_ basis: PlayersBasis) -> (main: String, under: String) {
-    basis == .ahead ? ("pts/wk over a free agent", "pts/wk") : ("wins added", "pts/game")
-  }
+  public static func key(_ basis: PlayersBasis) -> String { basis == .ahead ? "Points a week over a free agent" : "Wins added" }
 
   /// "RB1, DET, Square Corners".
   public static func detail(_ row: PlayerRow) -> String { [row.posRank, row.player.nfl, row.standing].compactMap { $0 }.joined(separator: ", ") }

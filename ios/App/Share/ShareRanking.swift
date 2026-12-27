@@ -49,8 +49,8 @@ private struct RankingPicture: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             VStack(alignment: .leading, spacing: 0) {
-                Text("Power Rank").textRole(.screenTitle)
-                Text("\(slice.league), Week \(slice.week ?? 0)").textRole(.compact).foregroundStyle(Ink.detail).lineLimit(2)
+                Text("Power Rank").textRole(.hero)
+                Text("\(slice.league), Week \(slice.week ?? 0)").textRole(.body).foregroundStyle(Ink.detail).lineLimit(2)
             }
             .padding(.horizontal, 6)
             VStack(spacing: 0) { ForEach(teams, id: \.team.id) { row($0) } }
@@ -72,7 +72,7 @@ private struct RankingPicture: View {
             Crest(team: team.team)
         } figures: {
             Text(team.score.text).textRole(.figure)
-            if let move = RevealWords.move(team) { Text(move).textRole(.detailFigure).toned(team.move > 0 ? .pos : .neg) }
+            if let move = RevealWords.move(team) { Text(move).textRole(.smallFigure).toned(team.move > 0 ? .pos : .neg) }
         }
     }
 }

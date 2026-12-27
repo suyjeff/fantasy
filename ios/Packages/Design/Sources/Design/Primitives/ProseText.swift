@@ -36,7 +36,7 @@ public struct ProseText: View {
         all.append(run)
       case .figure(let text, let tone):
         var run = AttributedString(text)
-        run.font = Font.role(.detailFigure, bold: legibility == .bold)
+        run.font = Font.role(.smallFigure, bold: legibility == .bold)
         run.foregroundColor = written(tone.ink ?? .words)
         all.append(run)
       }

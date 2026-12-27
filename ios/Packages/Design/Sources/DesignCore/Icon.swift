@@ -1,8 +1,8 @@
 /// The app's icons, each the name of a drawing in Resources/Icons.xcassets (ios/scripts/icons.mjs).
 public enum Icon: String, CaseIterable, Sendable {
   case week, team, trades, league, search
-  case account, add, alert, back, bracket, calendar, check, choose, clock, close, compare, dice, down, edit, even, forward, helps, hurts, info, nobody, note, offline,
-    replay, settings, share, swap, timer, tip, unsure, warning
+  case account, add, alert, back, bracket, calendar, check, choose, clock, close, coin, compare, dice, down, edit, even, forward, helps, hurts, info, nobody, note, offline,
+    replay, settings, share, swap, timer, tip, trash, trophy, unsure, warning
 
   /// The five tabs have a filled drawing too, for the one that is open.
   public static let tabs: [Icon] = [.week, .team, .trades, .league, .search]

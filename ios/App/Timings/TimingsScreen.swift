@@ -80,7 +80,7 @@ struct TimingsScreen: View {
     private func result(_ name: String, figure: String, detail: String, budget: Double?, passes: Bool?) -> some View {
         ListRow(name, detail: detail) {} figures: {
             Text(figure).textRole(.figure).lineLimit(1)
-            if let budget, let passes { Text("\(passes ? "Under" : "Over") \(Timing.shown(budget))").textRole(.unit).toned(passes ? .pos : .neg) }
+            if let budget, let passes { Text("\(passes ? "Under" : "Over") \(Timing.shown(budget))").textRole(.detail).toned(passes ? .pos : .neg) }
         }
         .accessibilityElement(children: .combine)
     }

@@ -30,7 +30,7 @@ struct LetterBadge: View {
 
     var body: some View {
         Text(letter)
-            .textRole(.pill)
+            .lettering(14)
             .foregroundStyle(best ? Ink.onHero : Ink.words)
             .frame(width: 26, height: 26)
             .background(best ? AnyShapeStyle(Ink.hero) : AnyShapeStyle(Ink.words.opacity(0.1)), in: .circle)

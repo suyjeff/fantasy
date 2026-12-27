@@ -4,7 +4,7 @@ extension View {
   /// A button in the content: words on a soft capsule. `main` is the one a screen is for.
   public func contentAction(main: Bool = false, wide: Bool = false) -> some View { buttonStyle(CapsuleButton(main: main, wide: wide)) }
 
-  /// The one action of a list that is always at hand, floating over it. Only an icon goes in it, so `name` is what VoiceOver says.
+  /// The one action of a list that is always at hand, floating over it on glass. Only an icon goes in it, so `name` is what VoiceOver says.
   public func floatingAction(_ name: String) -> some View { buttonStyle(FloatingButton()).accessibilityLabel(name) }
 
   /// A control that is only an icon, among the content.
@@ -17,13 +17,14 @@ private struct CapsuleButton: ButtonStyle {
 
   func makeBody(configuration: Configuration) -> some View {
     configuration.label
-      .textRole(.button)
+      .textRole(.title)
       .multilineTextAlignment(.center)
       .padding(.horizontal, 18)
       .padding(.vertical, 8)
       .frame(maxWidth: wide ? .infinity : nil, minHeight: 44)
       .modifier(ButtonFill(main: main, destroys: configuration.role == .destructive, shape: RoundedRectangle(cornerRadius: 22, style: .continuous)))
       .pressed(configuration.isPressed)
+      .feelsPress(configuration.isPressed)
   }
 }
 
@@ -33,16 +34,21 @@ private struct RoundButton: ButtonStyle {
       .frame(width: 44, height: 44)
       .modifier(ButtonFill(main: false, destroys: false, shape: Circle()))
       .pressed(configuration.isPressed)
+      .feelsPress(configuration.isPressed)
   }
 }
 
 private struct FloatingButton: ButtonStyle {
+  @Environment(\.theme) private var theme
+
   func makeBody(configuration: Configuration) -> some View {
     configuration.label
+      .foregroundStyle(Ink.onHero)
       .frame(width: 60, height: 60)
-      .modifier(ButtonFill(main: true, destroys: false, shape: Circle()))
-      .shadow(color: .black.opacity(0.22), radius: 10, y: 5)
+      .contentShape(Circle())
+      .glassEffect(.regular.tint(Ink.hero.color(in: theme)).interactive(), in: Circle())
       .pressed(configuration.isPressed)
+      .feelsPress(configuration.isPressed)
   }
 }
 
@@ -87,7 +93,7 @@ public struct Segments<Value: Hashable>: View {
     }
     .foregroundStyle(Ink.words)
     .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-    .sensoryFeedback(.tick, trigger: selection)
+    .feels(.tick, selection)
   }
 
   /// One line of the largest type, where all of them would take half the screen.
@@ -99,7 +105,7 @@ public struct Segments<Value: Hashable>: View {
     } label: {
       HStack(spacing: 8) {
         let chosen = options.first { $0.value == selection }?.title ?? label
-        Text(chosen).textRole(.compact, weight: .semibold).lineLimit(1).minimumScaleFactor(0.7)
+        Text(chosen).textRole(.label).lineLimit(1).minimumScaleFactor(0.7)
         Spacer(minLength: 0)
         IconImage(.down, size: 18)
       }
@@ -119,7 +125,7 @@ public struct Segments<Value: Hashable>: View {
           selection = option.value
         } label: {
           Text(option.title)
-            .textRole(.compact, weight: .semibold)
+            .textRole(.label)
             .lineLimit(1)
             .minimumScaleFactor(0.8)
             .padding(.horizontal, 6)

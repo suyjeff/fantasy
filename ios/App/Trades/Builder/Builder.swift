@@ -37,7 +37,7 @@ struct Builder: View {
             .navigationDestination(for: TeamID.self) { DealRosterPage(team: $0, league: league, edit: edit) }
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) { Button { dismiss() } label: { Label("Minimize", icon: .down) } }
-                ToolbarItem(placement: .topBarTrailing) { Button("Discard", role: .destructive) { app.discard() } }
+                ToolbarItem(placement: .topBarTrailing) { Button(role: .destructive) { app.discard() } label: { Label("Discard", icon: .trash) } }
             }
         }
         .sheet(isPresented: $isSharing) {
@@ -109,6 +109,7 @@ struct Builder: View {
             } catch is CancellationError {
             } catch {
                 trouble = error.localizedDescription
+                Feel.error.play()
             }
         }
     }
@@ -196,7 +197,7 @@ private struct Verdict: View {
                 }
                 VStack(alignment: .leading, spacing: 1) {
                     Text(!slice.active ? TradeWords.start(slice) : slice.unpriced ? "No games left to project" : slice.word)
-                        .textRole(.compact, weight: .semibold)
+                        .textRole(.label)
                     if problems > 0 {
                         Text(problems == 1 ? "1 problem" : "\(problems) problems").textRole(.detail).toned(.warn)
                     } else if let yours = slice.yours {
@@ -208,7 +209,7 @@ private struct Verdict: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             if slice.active {
                 VStack(alignment: size.isAccessibilitySize ? .leading : .trailing, spacing: 4) {
-                    if !slice.net.isNone { WithUnit(slice.net.text, "pts/wk", role: .lead, tone: gain) }
+                    if !slice.net.isNone { WithUnit(slice.net.text, "pts/wk", role: .figure, tone: gain) }
                     if let odds = slice.odds { Pill(odds) }
                 }
             }
@@ -278,13 +279,13 @@ private struct DealRosterPage: View {
         .accessibilityLabel(Spoken.sentence([row.player.spoken, row.perWeek.isNone ? nil : "\(row.perWeek.text) points a week", toYou.map { "\(Spoken.figure($0)) for you" }]))
         .accessibilityAddTraits(row.inDeal ? .isSelected : [])
         .accessibilityIdentifier("put \(row.player.id)")
-        .sensoryFeedback(.toggle, trigger: row.inDeal)
+        .feels(.toggle, row.inDeal)
     }
 
     private func money(_ deal: DealArg, most: Int) -> some View {
         let paid = deal.faab.first { $0.from == team }?.dollars ?? 0
         return Stepper(value: Binding { paid } set: { edit(.pay($0, from: team, in: deal)) }, in: 0...max(most, paid)) {
-            Text("$\(paid) of $\(most)").textRole(.name)
+            Text("$\(paid) of $\(most)").textRole(.body)
         }
         .frame(minHeight: 44)
     }

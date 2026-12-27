@@ -13,7 +13,7 @@ public struct ListRow<Picture: View, Detail: View, Figures: View>: View {
   @ScaledMetric(relativeTo: .body) private var places = 22.0
   @Environment(\.dynamicTypeSize) private var size
 
-  /// `place` is where it stands among the others. `note` is a sentence, under the rest.
+  /// `place` is where it stands among the others. `note` is a sentence the app worked out, under them.
   public init(
     _ name: String, place: Int? = nil, note: String? = nil, mine: Bool = false, @ViewBuilder picture: () -> Picture, @ViewBuilder detail: () -> Detail,
     @ViewBuilder figures: () -> Figures
@@ -29,9 +29,9 @@ public struct ListRow<Picture: View, Detail: View, Figures: View>: View {
 
   public var body: some View {
     if mine {
-      row.padding(.horizontal, 12)
-        .ground(.hero, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-        .padding(.horizontal, -12)
+      row.padding(.horizontal, 14)
+        .ground(.hero, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .padding(.horizontal, -14)
         .padding(.vertical, 2)
     } else {
       row
@@ -39,7 +39,7 @@ public struct ListRow<Picture: View, Detail: View, Figures: View>: View {
   }
 
   private var row: some View {
-    let across = size.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 12))
+    let across = size.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(alignment: note == nil ? .center : .top, spacing: 12))
     // The words get the whole width of the card at the accessibility sizes, so that none is broken in two.
     let whole = size.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6)) : AnyLayout(HStackLayout(alignment: note == nil ? .center : .top, spacing: 12))
     return whole {
@@ -53,31 +53,31 @@ public struct ListRow<Picture: View, Detail: View, Figures: View>: View {
           picture
         }
       }
-      VStack(alignment: .leading, spacing: 3) {
-        across {
-          VStack(alignment: .leading, spacing: 0) {
-            Text(name).textRole(.name).nameLines(name, size.isAccessibilitySize ? nil : 2)
-            detail
+      across {
+        VStack(alignment: .leading, spacing: 0) {
+          Text(name).textRole(.body).nameLines(name, size.isAccessibilitySize ? nil : 2)
+          detail
+          if let note {
+            HStack(alignment: .firstTextBaseline, spacing: 5) {
+              IconImage(.note, size: 14, relativeTo: .footnote).alignmentGuide(.firstTextBaseline) { $0[.bottom] - 2 }
+              Text(note).fixedSize(horizontal: false, vertical: true)
+            }
+            .textRole(.detail)
+            .foregroundStyle(Ink.insight)
+            .padding(.top, 3)
           }
-          .frame(maxWidth: .infinity, alignment: .leading)
-          VStack(alignment: size.isAccessibilitySize ? .leading : .trailing, spacing: 0) { figures }
-            .fixedSize(horizontal: !size.isAccessibilitySize, vertical: false)
-            .layoutPriority(1)
         }
-        .frame(minHeight: note == nil ? nil : 40)
-        if let note {
-          HStack(alignment: .firstTextBaseline, spacing: 5) {
-            IconImage(.note, size: 14, relativeTo: .footnote).alignmentGuide(.firstTextBaseline) { $0[.bottom] - 2 }.opacity(0.75)
-            Text(note).fixedSize(horizontal: false, vertical: true)
-          }
-          .textRole(.detail)
-          .foregroundStyle(Ink.detail)
-        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        // Beside the name, and never over the note, which stops short of them.
+        VStack(alignment: size.isAccessibilitySize ? .leading : .trailing, spacing: 0) { figures }
+          .frame(minHeight: note == nil || size.isAccessibilitySize ? nil : 40)
+          .fixedSize(horizontal: !size.isAccessibilitySize, vertical: false)
+          .layoutPriority(1)
       }
     }
     .multilineTextAlignment(.leading)
-    .padding(.vertical, 6)
-    .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
+    .padding(.vertical, 8)
+    .frame(maxWidth: .infinity, minHeight: 60, alignment: .leading)
   }
 }
 
@@ -123,8 +123,8 @@ public struct RowFigures: View {
 
   public var body: some View {
     Text(main).textRole(.figure).toned(tone).lineLimit(1)
-    if let unit { Text(unit).textRole(.unit).foregroundStyle(Ink.detail).lineLimit(1) }
-    if let under { Text(under).textRole(.detailFigure).foregroundStyle(Ink.detail).lineLimit(1) }
+    if let unit { Text(unit).textRole(.detail).foregroundStyle(Ink.detail).lineLimit(1) }
+    if let under { Text(under).textRole(.smallFigure, quiet: true).foregroundStyle(Ink.detail).lineLimit(1) }
   }
 }
 
@@ -144,7 +144,7 @@ public struct FigureRow: View {
 
   public var body: some View {
     HStack(alignment: .firstTextBaseline, spacing: 12) {
-      Text(label).textRole(.name).fixedSize(horizontal: false, vertical: true)
+      Text(label).textRole(.body).fixedSize(horizontal: false, vertical: true)
       Spacer(minLength: 0)
       WithUnit(value, unit, tone: tone)
     }

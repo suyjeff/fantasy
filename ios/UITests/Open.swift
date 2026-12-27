@@ -43,6 +43,16 @@ extension XCTestCase {
         XCTAssertTrue(control.waitForExistence(timeout: 20), "\(tab) didn't open")
         if part != nil { control.tap() }
     }
+    @MainActor
+    func leagueButton(_ app: XCUIApplication) -> XCUIElement { app.buttons.matching(NSPredicate(format: "label == 'League and settings'")).firstMatch }
+    /// Settings, from the button beside Week's title. The tab bar has a League too.
+    @MainActor
+    func settings(_ app: XCUIApplication) {
+        let gear = leagueButton(app)
+        XCTAssertTrue(gear.waitForExistence(timeout: 10), "There is no way to Settings")
+        gear.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["shows settings"].firstMatch.waitForExistence(timeout: 10), "Settings didn't open")
+    }
     /// The button for a part, in the control that is named after its tab.
     @MainActor
     func segment(_ part: String, of tab: String, _ app: XCUIApplication) -> XCUIElement {

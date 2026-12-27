@@ -4,7 +4,7 @@ import SwiftUI
 public enum Card {
   public static let radius: CGFloat = 36
   /// Around what is inside.
-  public static let inset: CGFloat = 20
+  public static let inset: CGFloat = 22
   public static let margin: CGFloat = 16
   public static let gap: CGFloat = 12
   /// Between boxes that belong together, whose facing corners are nearly square.
@@ -30,7 +30,7 @@ public struct Panel<Side: View, Content: View>: View {
   public var body: some View {
     VStack(alignment: .leading, spacing: 0) {
       if title != nil || Side.self != EmptyView.self {
-        CardHead(title) { side }.padding(.bottom, 8)
+        CardHead(title) { side }.padding(.bottom, 10)
       }
       content
     }
@@ -127,14 +127,28 @@ public struct GroupTitle<Side: View>: View {
   }
 }
 
+/// Between two things of one kind on a card, where space alone would run them together.
+public struct SoftLine: View {
+  public init() {}
+  public var body: some View { Rectangle().fill(Ink.words.opacity(0.1)).frame(height: 1).accessibilityHidden(true) }
+}
+
+/// The same between two groups of rows. It waves, so that it isn't taken for the edge of one.
+public struct WavyLine: View {
+  public init() {}
+  public var body: some View {
+    Wave().stroke(Ink.words.opacity(0.16), style: StrokeStyle(lineWidth: 1.8, lineCap: .round)).frame(height: 3.5).padding(.horizontal, 1).accessibilityHidden(true)
+  }
+}
+
 extension View {
   /// A row of a list too long to be one card: each draws its share of it, so only those on screen are made.
   public func cardRow(first: Bool, last: Bool) -> some View {
     let (top, bottom) = (first ? Card.radius : 0, last ? Card.radius : 0)
     return frame(maxWidth: .infinity, alignment: .leading)
       .padding(.horizontal, Card.inset)
-      .padding(.top, first ? 14 : 0)
-      .padding(.bottom, last ? 14 : 0)
+      .padding(.top, first ? 16 : 0)
+      .padding(.bottom, last ? 16 : 0)
       .ground(.panel, in: UnevenRoundedRectangle(topLeadingRadius: top, bottomLeadingRadius: bottom, bottomTrailingRadius: bottom, topTrailingRadius: top, style: .continuous))
       .padding(.horizontal, Card.margin)
       .padding(.bottom, last ? Card.gap : 0)

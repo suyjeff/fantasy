@@ -53,11 +53,11 @@ private struct PathsPage: View {
     /// One number of wins: the games it takes, and what it comes to.
     private func record(_ row: PathsSlice.Record) -> some View {
         Panel(PathWords.title(row)) {
-            Text(row.playoffs.text).textRole(.lead).foregroundStyle(Ink.words).accessibilityLabel("\(Spoken.figure(row.playoffs.text)) to make the playoffs")
+            Text(row.playoffs.text).textRole(.figure).foregroundStyle(Ink.words).accessibilityLabel("\(Spoken.figure(row.playoffs.text)) to make the playoffs")
         } content: {
             VStack(alignment: .leading, spacing: 12) {
-                if !PathWords.how(row).isEmpty { Text(PathWords.how(row)).textRole(.prose).foregroundStyle(Ink.detail).fixedSize(horizontal: false, vertical: true) }
-                StatCells([row.seed.map { StatItem("Most likely seed", "#\($0)") }, StatItem("of simulations", row.chance.text)].compactMap { $0 })
+                if !PathWords.how(row).isEmpty { Text(PathWords.how(row)).textRole(.body).foregroundStyle(Ink.detail).fixedSize(horizontal: false, vertical: true) }
+                StatCells([row.seed.map { StatItem("Most likely seed", Figures.place($0)) }, StatItem("Chance of this", row.chance.text)].compactMap { $0 })
                 if let need = PathWords.need(row) { Reasons([Reason(need)]) }
                 if !row.picks.isEmpty {
                     Button("Open in Playoff Scenarios") {
