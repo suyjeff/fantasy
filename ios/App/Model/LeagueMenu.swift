@@ -4,11 +4,10 @@ import Screens
 import Slices
 import SwiftUI
 
-/// Your avatar, leading on every tab's root: which league this is, the way to another or to an earlier season, and Settings.
+/// Your team's picture and a menu's arrow, leading on every tab's root: which league this is, the way to another or to an earlier season, and Settings.
 struct LeagueMenu: ToolbarContent {
     var body: some ToolbarContent {
-        // The picture is the button: glass round it would be a second circle.
-        ToolbarItem(placement: .topBarLeading) { LeagueButton() }.sharedBackgroundVisibility(.hidden)
+        ToolbarItem(placement: .topBarLeading) { LeagueButton() }
     }
 }
 
@@ -30,10 +29,12 @@ private struct LeagueButton: View {
                 Button { app.trail.open(.settings) } label: { Label(SettingsWords.title, icon: .settings) }
             }
         } label: {
-            Group {
-                if let me = app.me { Crest(team: me, size: 36) } else { IconImage(.account, size: 28) }
+            // The arrow says it opens a menu. The glass round both starts at the margin the page's words do.
+            HStack(spacing: 2) {
+                if let me = app.me { Crest(team: me, size: 28) } else { IconImage(.account, size: 24) }
+                IconImage(.choose, size: 14).foregroundStyle(Color.ink(.detail))
             }
-            .frame(minWidth: 44, minHeight: 44)
+            .frame(minHeight: 44)
         }
         .accessibilityLabel("League")
     }
