@@ -48,7 +48,7 @@ extension XCTestCase {
             // are measured here, off the screen, against what is behind them.
             if issue.auditType == .contrast, let button = issue.element, button.elementType == .button, frame.height < 61, let picture {
                 let place = start.first { $0.type == .button && $0.label == UITests.said(button.label) && abs($0.frame.minX - frame.minX) < 1 && abs($0.frame.height - frame.height) < 1 }?.frame ?? frame
-                if contrast(in: place, of: picture, scale: CGFloat(picture.width) / app.frame.width) >= 4.5 { return true }
+                if self.contrast(in: place, of: picture, scale: CGFloat(picture.width) / app.frame.width) >= 4.5 { return true }
             }
             // One without an element, or past the screen's ends, can't be found to be looked at. ContrastTests has every pair.
             if issue.auditType == .contrast, frame.isEmpty || frame.maxY <= 0 || frame.maxY > app.frame.maxY { return true }
