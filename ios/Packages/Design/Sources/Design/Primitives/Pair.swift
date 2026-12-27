@@ -53,7 +53,7 @@ public struct Pair<Side: View>: View {
       half(.first, stacked)
         // On the seam, however tall each side is.
         .overlay(alignment: stacked ? .bottom : .trailing) {
-          PairMiddle(mark: mark, isSmall: size == .small).offset(x: stacked ? 0 : (middle + size.gap) / 2, y: stacked ? (middle + size.gap) / 2 : 0)
+          PairMiddle(mark: mark, isSmall: size == .small, isStacked: stacked).offset(x: stacked ? 0 : (middle + size.gap) / 2, y: stacked ? (middle + size.gap) / 2 : 0)
         }
         .zIndex(1)
       half(.second, stacked)
@@ -116,12 +116,13 @@ public struct Outward<Content: View>: View {
 private struct PairMiddle: View {
   let mark: PairMark
   let isSmall: Bool
+  let isStacked: Bool
 
   var body: some View {
     Group {
       switch mark {
       case .versus: circle { Text("vs").textRole(isSmall ? .mark : .pill) }
-      case .swap: circle { IconImage(.swap, size: 18) }
+      case .swap: circle { IconImage(.swap, size: 18).rotationEffect(.degrees(isStacked ? 0 : 90)) }
       case .icon(let icon): circle { IconImage(icon, size: 18).foregroundStyle(Ink.accent) }
       case .none: EmptyView()
       }
@@ -186,12 +187,13 @@ public struct ScorePair: View {
         Pair(.full, mine: mine) { FullHalf(side: $0 == .first ? first : second) }
         if let a = first.odds, let b = second.odds {
           HStack(spacing: 12) {
-            Text(a)
+            Text(a).fixedSize()
             OddsBar(first.chance, mine: mine)
-            Text(b)
+            Text(b).fixedSize()
           }
           .textRole(.figure, weight: .semibold)
           .lineLimit(1)
+          .fixedSize(horizontal: false, vertical: true)
           .padding(.horizontal, 14)
           .frame(minHeight: 48)
         } else {
@@ -251,7 +253,7 @@ private struct SmallHalf: View {
   var body: some View {
     Outward(spacing: 7) {
       CrestPicture(side.picture, name: side.name, id: side.id, size: 22)
-      Text(side.name).textRole(.detail, weight: .medium).lineLimit(1)
+      Text(side.name).textRole(.detail, weight: .medium).lineLimit(2).minimumScaleFactor(0.85)
     }
     Outward(alignment: .firstTextBaseline) {
       Text(side.score)

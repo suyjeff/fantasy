@@ -26,8 +26,8 @@ struct ControlsPage: View {
                     Button("Off") {}.contentAction(main: true).disabled(true)
                 }
                 HStack(spacing: 12) {
-                    Button {} label: { Label("Share", icon: .share) }.roundAction()
-                    Button {} label: { Label("Build", icon: .add) }.floatingAction()
+                    Button {} label: { IconImage(.share, size: 24) }.roundAction("Share")
+                    Button {} label: { IconImage(.add, size: 28) }.floatingAction("Build a Trade")
                     Button {} label: { Cross() }.buttonStyle(.tile).accessibilityLabel("Remove")
                     LetterBadge(letter: "A", best: true)
                     LetterBadge(letter: "B")

@@ -73,7 +73,7 @@ export type MoveLine = {
   kind: 'start' | 'fill' | 'cover' | 'bye' | 'add' | 'role' | 'news'
   week: number | null
   parts: Part[]
-  /** What it is worth, and what that counts: "wk 13", "per wk", "touches". Null for news. */
+  /** What it is worth, and what that counts: "pts", "pts/wk", "touches". Null for news. */
   worth: Figure | null
   worthOf: string | null
   tone: Tone

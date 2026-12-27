@@ -120,7 +120,7 @@ private struct LastPanel: View {
 extension MoveLine {
     /// "Start Diggs over Smith, plus 2.4 points".
     fileprivate var spoken: String {
-        let of = worthOf.map { $0 == "pts" ? "points" : $0 == "pts/wk" ? "points a week" : $0.hasPrefix("week ") ? "in \($0)" : $0 }
+        let of = worthOf.map { $0 == "pts" ? "points" : $0 == "pts/wk" ? "points a week" : $0 }
         return Spoken.sentence([WeekWords.text(parts), worth.map { [Spoken.figure($0.text), of].compactMap { $0 }.joined(separator: " ") }])
     }
     /// Somebody hurt or on bye is a warning; the rest is a chance.
@@ -192,10 +192,7 @@ struct PlayingRow: View {
                 playing.score.spoken, playing.clock, live ? "projected final \(Spoken.figure(playing.expect.text))" : nil, WeekWords.spoken(game: playing.game), playing.line,
             ]
         ) {
-            HStack(spacing: 6) {
-                if live { LiveDot() }
-                ScoreText(playing.score)
-            }
+            ScoreText(playing.score)
             if live { Text(playing.expect.text).textRole(.detailFigure).foregroundStyle(Ink.detail).lineLimit(1) }
         }
         .scores(live ? playing.score.value.n : nil, of: playing.player.id)

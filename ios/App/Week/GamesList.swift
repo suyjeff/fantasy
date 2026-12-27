@@ -110,6 +110,8 @@ private struct GameScore: View {
             .frame(maxWidth: .infinity, alignment: .trailing)
         }
         .lineLimit(1)
+        // Any larger, and the row is wider than the screen.
+        .grows()
     }
 
     @ViewBuilder private func score(_ score: Int?) -> some View {

@@ -68,7 +68,7 @@ private struct TeamPage: View {
         }
         VStack(spacing: Card.seam) {
             StatCells([
-                StatItem("Record", slice.record, note: slice.streak.isEmpty ? nil : .plain(slice.streak)),
+                StatItem("Record", slice.record, note: LeagueWords.streak(slice.streak).map { .plain($0.prefix(1).uppercased() + $0.dropFirst()) }),
                 StatItem(
                     "Power Rank", slice.powerRank.map(Figures.place) ?? "–", note: slice.hold.map { .plain($0.drops) },
                     said: slice.powerRank.map { "Power Rank, \(Figures.place($0)) of \(slice.teams)" }),

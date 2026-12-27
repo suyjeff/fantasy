@@ -61,7 +61,6 @@ struct ScenariosPage: View {
                 }
                 .accessibilityLabel("Luck")
                 .accessibilityValue(WhatIfWords.luck(luck))
-                Button("Simulate the Season") { app.trail.open(.season) }.contentAction().accessibilityHint("Plays it to the end once, with these picks")
             }
         }
         let top = WhatIfWords.top(slice)
@@ -69,6 +68,7 @@ struct ScenariosPage: View {
             GroupTitle("Games That Matter Most to You")
             ForEach(top, id: \.key) { GamePick(game: $0, arg: arg) }
         }
+        Onward("Simulate the Season", detail: "One result for every game left, with your picks", to: .season)
         Panel("All Teams") {
             OptionMenu("Odds", selection: $odds, options: LeagueWords.Odds.allCases.map { .init($0, $0.title) }, look: .words)
         } content: {

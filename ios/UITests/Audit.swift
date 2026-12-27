@@ -10,6 +10,8 @@ extension XCTestCase {
         // What shows through the bars' glass is out of focus on purpose, and the tab bar fades what is under it.
         let live = app.buttons["live-accessory"].firstMatch
         let floating = [live, app.buttons["build"].firstMatch, app.buttons["again"].firstMatch, app.staticTexts["what if"].firstMatch, app.staticTexts["verdict"].firstMatch]
+            // Setup's control has no tab bar to be the head of.
+            + ["Sleeper", "ESPN"].map { app.buttons[$0].firstMatch }
         let glass = ([app.navigationBars.firstMatch, app.tabBars.firstMatch] + floating).filter { $0.exists }.map { $0.frame.insetBy(dx: 0, dy: -12) }
             // The clock's strip over the bar is glass too.
             .map { $0.minY < 120 ? $0.union(CGRect(x: 0, y: 0, width: $0.width, height: 1)) : $0 } + head(app)
@@ -28,7 +30,10 @@ extension XCTestCase {
             // It measures words against the glass's own highlights. ContrastTests holds these colours to 4.5:1.
             if issue.auditType == .contrast, !frame.isEmpty, frame.maxY > faded || glass.contains(where: { $0.intersects(frame) }) { return true }
             // An injury on a picture's corner: it measures the letters against the photo round them. ContrastTests holds these too.
-            if issue.auditType == .contrast, ["Q", "D", "O", "IR", "PUP", "SUS"].contains(issue.element?.label), frame.height < 20 { return true }
+            if issue.auditType == .contrast, ["Q", "D", "O", "IR", "PUP", "SUS"].contains(issue.element?.label), frame.height <= 24 { return true }
+            // The letters that stand in for a picture, on its colour: a square, whose round corners it measures too. A widget's,
+            // like all its words, are one size.
+            if [.contrast, .dynamicType].contains(issue.auditType), abs(frame.width - frame.height) < 2, issue.element?.label.wholeMatch(of: /\p{Lu}{1,3}/) != nil { return true }
             // One without an element, or past the screen's end, can't be found to be looked at. ContrastTests has every pair.
             if issue.auditType == .contrast, frame.isEmpty || frame.maxY > app.frame.maxY { return true }
             // A button that can't be pressed yet is dimmed on purpose.
@@ -102,6 +107,14 @@ extension XCTestCase {
         }
     }
 
+    /// Whether a label has these words in it, but for a letter in four: glass over a line has some of it misread.
+    private func said(_ label: String, nearly words: String) -> Bool {
+        if label.localizedCaseInsensitiveContains(words) { return true }
+        let (label, words) = (Array(label.lowercased()), Array(words.lowercased()))
+        guard words.count >= 8, label.count >= words.count else { return false }
+        return (0...(label.count - words.count)).contains { start in zip(label[start...], words).count { $0 == $1 } * 4 >= words.count * 3 }
+    }
+
     /// Text in the picture that no labelled element lies under: what VoiceOver could never reach, by name and place.
     @MainActor
     private func textOutOfReach(_ app: XCUIApplication) throws -> [String] {
@@ -109,6 +122,8 @@ extension XCTestCase {
         // A container's label says nothing of what is in it.
         let seen = Seen.all(try app.snapshot()).filter { !$0.label.isEmpty && $0.frame.height < screen.height * 0.4 }
         let elements = seen.map { $0.frame }
+        // What an empty field says is its placeholder, which is no label.
+        let hints = app.textFields.allElementsBoundByIndex.compactMap(\.placeholderValue)
         let read = VNRecognizeTextRequest()
         read.recognitionLevel = .accurate
         read.usesLanguageCorrection = false
@@ -129,7 +144,8 @@ extension XCTestCase {
             // A setting's name is left to the control beside or under it, which says it, and initials to the name beside them,
             // with the circle round them read as a bracket now and then.
             let near = seen.filter { $0.frame.insetBy(dx: 0, dy: -60).intersects(frame.insetBy(dx: -screen.width, dy: 0)) }
-            let isSaid = near.contains { $0.label.localizedCaseInsensitiveContains(words.string) } || words.string.wholeMatch(of: /\W?[A-Z]{2}\W?/) != nil && !near.isEmpty
+            let letters = words.string.wholeMatch(of: /\W?\p{Lu}[\p{Lu} ]{0,4}\W?/) != nil && !near.isEmpty
+            let isSaid = letters || hints.contains(words.string) || near.contains { said($0.label, nearly: words.string) }
             return covered || isSaid || words.string == "1x" ? nil : "\"\(words.string)\" at \(frame.integral)"
         }
     }

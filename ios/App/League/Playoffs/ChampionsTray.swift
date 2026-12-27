@@ -37,10 +37,10 @@ private struct ChampionsPage: View {
             }
         }
         if slice.titles.count > 1, !slice.seeds.isEmpty {
-            Panel("Title Games by Seed") {
+            Panel("Titles by Seed") {
                 Lines(slice.seeds) { seed in
                     let (lost, unit) = (ChampionWords.lost(seed), seed.won == 1 ? "title" : "titles")
-                    ListRow("#\(seed.seed) seed", detail: lost) {} figures: { RowFigures("\(seed.won)", unit: unit) }
+                    ListRow("#\(seed.seed) seed", detail: lost) {} figures: { RowFigures("\(seed.won)") }
                         .said(Spoken.sentence(["#\(seed.seed) seed", "\(seed.won) \(unit)", lost]))
                 }
             }

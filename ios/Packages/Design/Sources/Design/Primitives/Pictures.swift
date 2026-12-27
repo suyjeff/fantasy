@@ -19,7 +19,7 @@ public struct CrestPicture: View {
 
   public var body: some View {
     let color = CrestColor.of(id, dark: scheme == .dark)
-    Picture(url: url, initials: Initials.of(name), size: size, radius: size * 0.28, fill: color.fill.color, words: color.words.color)
+    Picture(url: url, initials: Initials.of(name), size: size, radius: size * 0.28, fill: color.fill.color, words: color.words.color).grows()
   }
 }
 
@@ -60,6 +60,7 @@ public struct FacePicture: View {
       url: isDefense ? nil : url, initials: isDefense ? team ?? "" : Initials.of(name), size: size, radius: size / 2,
       fill: isPlain ? Ink.onHero.color(in: theme).opacity(Wash.onHero) : fill.color, words: isPlain ? Ink.onHero.color(in: theme) : TeamColor.words(on: fill).color
     )
+    .grows()
     .overlay(alignment: .bottomTrailing) { if let status { mark(status).offset(x: 4, y: 3) } }
   }
 
@@ -90,7 +91,7 @@ public struct TeamDisc: View {
 
   public var body: some View {
     let fill = TeamColor.of(team, dark: scheme == .dark)
-    Picture(url: nil, initials: team, size: size, radius: size / 2, fill: fill.color, words: TeamColor.words(on: fill).color)
+    Picture(url: nil, initials: team, size: size, radius: size / 2, fill: fill.color, words: TeamColor.words(on: fill).color).grows()
   }
 }
 
@@ -114,8 +115,13 @@ public struct Overlapped<Item: Identifiable, Art: View>: View {
   }
 }
 
+extension View {
+  /// Up to the first accessibility size, so the names beside pictures keep their room.
+  public func grows() -> some View { dynamicTypeSize(...DynamicTypeSize.accessibility1) }
+}
+
 /// A picture that never shows a broken one: initials until it arrives, and when it doesn't. It grows with the type beside
-/// it, up to the first accessibility size, so names keep their room.
+/// it, as far as `grows` lets it, which has to be outside it: that is where it reads the size.
 private struct Picture: View {
   let url: URL?
   let initials: String
@@ -150,7 +156,6 @@ private struct Picture: View {
     .frame(width: side, height: side)
     .background(fill)
     .clipShape(.rect(cornerRadius: radius * scale, style: .continuous))
-    .dynamicTypeSize(...DynamicTypeSize.accessibility1)
     .accessibilityHidden(true)
     .task(id: url) {
       guard let url else { return image = nil }

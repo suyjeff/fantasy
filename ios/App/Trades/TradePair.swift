@@ -105,7 +105,7 @@ struct WhatChanges: View {
     var body: some View {
         let rows = TradeWords.changes(slice)
         if !rows.isEmpty {
-            Panel("What Changes") {
+            Panel("Trade Impact") {
                 heads.padding(.top, 4).padding(.bottom, 6).accessibilityHidden(true)
                 Comparison(rows.map { ComparisonRow($0.title, $0.figures, best: $0.best) }, names: slice.sides.map { $0.team.mine ? "For you" : "For \($0.team.name)" })
                 if !yours.isEmpty { StatCells(yours).padding(.top, 10) }

@@ -27,10 +27,20 @@ final class SetupTests: XCTestCase {
         try opens(app, "Fixture League 2")
 
         // Another league, from the menu that holding the button opens. A tap opens Settings.
-        button(app).press(forDuration: 1.2)
-        Thread.sleep(forTimeInterval: 1)
-        keep(app.screenshot(), as: "league-menu-dark")
-        app.buttons["Fixture League"].firstMatch.tap()
+        for tries in 0..<3 {
+            button(app).press(forDuration: 1.2)
+            Thread.sleep(forTimeInterval: 1)
+            if tries == 0 { keep(app.screenshot(), as: "league-menu-dark") }
+            // The page can be drawn again under an open menu, which shuts it.
+            let other = app.buttons["Fixture League"].firstMatch
+            if other.exists { other.tap() }
+            Thread.sleep(forTimeInterval: 1)
+            settings(app)
+            let open = isOpen(app, "Fixture League", within: 5)
+            app.buttons["route settings"].tap()
+            Thread.sleep(forTimeInterval: 1)
+            if open { break }
+        }
         try opens(app, "Fixture League")
 
         // A season with no league opens nothing, and Settings is the way back.
@@ -139,11 +149,15 @@ final class SetupTests: XCTestCase {
         XCTAssertTrue(app.staticTexts.matching(identifier: "freshness").matching(ready).firstMatch.waitForExistence(timeout: 120), "\(league) didn't open")
         XCTAssertEqual(app.staticTexts["title"].firstMatch.label, "Week 13", "It isn't on Week")
         settings(app)
-        // One of several is what the menu is set to, and the only one is said with its setting.
-        let named = NSPredicate(format: "label == %@ OR (label == 'League' AND value == %@)", "League, \(league)", league)
-        XCTAssertTrue(app.descendants(matching: .any).matching(named).firstMatch.waitForExistence(timeout: 10), "\(league) isn't the one open")
+        XCTAssertTrue(isOpen(app, league, within: 10), "\(league) isn't the one open")
         app.buttons["route settings"].tap()
         Thread.sleep(forTimeInterval: 1)
+    }
+    /// Whether Settings names it as the open one: what the menu is set to, or, where there is only one, said with its setting.
+    @MainActor
+    private func isOpen(_ app: XCUIApplication, _ league: String, within seconds: Double) -> Bool {
+        let named = NSPredicate(format: "label == %@ OR (label == 'League' AND value == %@)", "League, \(league)", league)
+        return app.descendants(matching: .any).matching(named).firstMatch.waitForExistence(timeout: seconds)
     }
     /// The button beside Week's title. The tab bar has a League too.
     @MainActor

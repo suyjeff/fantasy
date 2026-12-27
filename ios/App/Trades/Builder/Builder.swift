@@ -178,7 +178,7 @@ private struct SidePanel: View {
                 ListRow(sent.player.name) { Face(player: sent.player) } detail: { destination(sent) } figures: { ScoreText(sent.perWeek.text, .projected) }
             } else {
                 ListRow(sent.player.name, detail: [sent.player.pos, sent.player.nfl].compactMap { $0 }.joined(separator: ", ")) { Face(player: sent.player) } figures: {
-                    RowFigures(sent.perWeek.text, unit: "pts/wk")
+                    ScoreText(sent.perWeek.text, .projected)
                 }
                 .said(Spoken.sentence([sent.player.spoken, sent.perWeek.isNone ? nil : "\(sent.perWeek.text) points a week"]))
             }
@@ -194,6 +194,7 @@ private struct SidePanel: View {
         } label: {
             MenuWords("To \(name(sent.to))")
         }
+        .menuInLine()
         .accessibilityLabel("\(sent.player.name) goes to")
         .accessibilityValue(name(sent.to))
     }

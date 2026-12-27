@@ -16,7 +16,7 @@ public struct ComparisonRow: Identifiable, Hashable, Sendable {
 }
 
 /// The same few figures for two to four sides, the better of each filled. Two stand at the edges with the label between
-/// them; more go under it, a column each.
+/// them; more have a box a measure, a column each.
 public struct Comparison: View {
   private let rows: [ComparisonRow]
   private let names: [String]
@@ -29,7 +29,7 @@ public struct Comparison: View {
   }
 
   public var body: some View {
-    VStack(spacing: names.count > 2 ? 12 : 4) {
+    VStack(spacing: Card.seam) {
       ForEach(rows) { row in
         Group {
           if names.count == 2, !size.isAccessibilitySize { mirrored(row) } else { under(row) }
@@ -50,11 +50,8 @@ public struct Comparison: View {
   }
 
   private func under(_ row: ComparisonRow) -> some View {
-    VStack(spacing: 2) {
-      Text(row.label).textRole(.detail).foregroundStyle(Ink.detail)
-      HStack(spacing: Card.seam) {
-        ForEach(row.figures.indices, id: \.self) { figure(row, $0).frame(maxWidth: .infinity) }
-      }
+    MeasureBox(row.label) {
+      ForEach(row.figures.indices, id: \.self) { figure(row, $0).frame(maxWidth: .infinity) }
     }
   }
 
@@ -70,5 +67,29 @@ public struct Comparison: View {
   private func spoken(_ row: ComparisonRow) -> String {
     let said = zip(names, row.figures).map { "\($0) \(Spoken.figure($1))" }
     return Spoken.sentence([row.label] + said + [row.best.flatMap { names.indices.contains($0) ? "\(names[$0]) is better" : nil }])
+  }
+}
+
+/// One measure of three or four sides: what it is, over a column for each. A box holds the two together, or the label reads
+/// as the middle column's.
+public struct MeasureBox<Columns: View>: View {
+  private let label: String
+  private let columns: Columns
+
+  public init(_ label: String, @ViewBuilder columns: () -> Columns) {
+    self.label = label
+    self.columns = columns()
+  }
+
+  public var body: some View {
+    VStack(spacing: 2) {
+      Text(label).textRole(.detail).foregroundStyle(Ink.detail)
+      HStack(alignment: .top, spacing: Card.seam) { columns }
+    }
+    .padding(.horizontal, 4)
+    .padding(.top, 8)
+    .padding(.bottom, 6)
+    .frame(maxWidth: .infinity)
+    .ground(.box, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
   }
 }

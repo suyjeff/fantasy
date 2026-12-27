@@ -166,7 +166,7 @@ final class WeekTests: XCTestCase {
         app.buttons["open \(matchup)"].firstMatch.tap()
         try look("matchup", matchup)
         let player = try Fixture.read("live13", "matchup").pairs.items[0].a.player.id.string
-        app.buttons["open player/\(player)"].firstMatch.tap()
+        inTray(app, "open player/\(player)").tap()
         try look("player", "player/\(player)")
         // At the end of his page.
         let team = week.matchup.a.team.id.string
@@ -182,6 +182,18 @@ final class WeekTests: XCTestCase {
         try look("game", "game/\(game)")
     }
 
+    /// The other colours, to be looked at: Week, and a player in his team's.
+    @MainActor func testColors() throws {
+        continueAfterFailure = true
+        for (colors, appearance) in [("Mauve", "light"), ("Pink", "dark"), ("Moon", "light"), ("Neon", "dark")] {
+            let app = try open("live13", "-theme", colors, "-appearance", appearance)
+            keep(app.screenshot(), as: "colors-\(colors.lowercased())-\(appearance)")
+            app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'open player/'")).firstMatch.tap()
+            Thread.sleep(forTimeInterval: 2)
+            keep(app.screenshot(), as: "colors-\(colors.lowercased())-\(appearance)-player")
+        }
+    }
+
     /// A read set with the slider says what the web app's code said of the same one (the player fixtures' own), and is there
     /// again when the tray is.
     @MainActor func testYourRead() throws {
@@ -190,10 +202,10 @@ final class WeekTests: XCTestCase {
         let his = try XCTUnwrap(try Fixture.all("wk13", "player").first { $0.yours.pct.string == "-0.25" })
         let player = "player/\(his.player.id.string)"
         app.buttons["open \(Self.path(try Fixture.read("wk13", "week").matchup))"].firstMatch.tap()
-        let row = app.buttons["open \(player)"].firstMatch
-        XCTAssertTrue(row.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["shows \(Self.path(try Fixture.read("wk13", "week").matchup))"].waitForExistence(timeout: 10))
         app.swipeUp()
-        row.tap()
+        Thread.sleep(forTimeInterval: 1)
+        inTray(app, "open \(player)").tap()
 
         let (model, mine) = (app.descendants(matching: .any)["model"], app.descendants(matching: .any)["yours"])
         XCTAssertTrue(model.waitForExistence(timeout: 10), "It has no figure of the model's")
@@ -216,8 +228,8 @@ final class WeekTests: XCTestCase {
         try auditTray(app, player, "player-read-light")
 
         app.buttons["route \(player)"].tap()
-        XCTAssertTrue(row.waitForExistence(timeout: 10))
-        row.tap()
+        Thread.sleep(forTimeInterval: 1)
+        inTray(app, "open \(player)").tap()
         XCTAssertTrue(mine.waitForExistence(timeout: 10), "The read is gone")
         XCTAssertTrue(mine.label.contains(his.yours.proj.text.string), "It came back as \(mine.label)")
     }
@@ -240,7 +252,7 @@ final class WeekTests: XCTestCase {
         let first = try open("wk5")
         try check(first, "wk5")
         try auditScreen(first, .all, "week-wk5-light")
-        for (state, words) in [("saved", "From 3h ago, updating"), ("loading", "Reading rosters"), ("failed", "Couldn’t Open Your League"), ("trouble", "Sleeper didn't answer.")] {
+        for (state, words) in [("saved", "Last updated 3h ago, updating"), ("loading", "Reading rosters"), ("failed", "Couldn’t Open Your League"), ("trouble", "Sleeper didn’t answer.")] {
             let app = XCUIApplication()
             app.launchArguments = ["-fixture", "wk5", "-state", state, "-appearance", "light"]
             app.launch()

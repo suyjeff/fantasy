@@ -82,7 +82,7 @@ struct ScoreBreakdown: View {
             } content: {
                 VStack(alignment: .leading, spacing: 14) {
                     ForEach(shown.parts, id: \.key) { PartRow(part: $0) }
-                    Footnote("Each part is measured against the league’s average. The score is the odds to beat an average team.")
+                    Footnote("Each bar starts at the league’s average. The score is the odds to beat an average team.")
                 }
                 .padding(.top, 4)
                 .motion(.settle, value: shown.team.id)

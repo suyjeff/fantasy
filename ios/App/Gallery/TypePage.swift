@@ -15,7 +15,7 @@ struct TypePage: View {
         }
         Panel("Type") {
             VStack(alignment: .leading, spacing: 6) {
-                ForEach(TypeRole.allCases, id: \.self) { role in Text(sample(role)).textRole(role) }
+                ForEach(TypeRole.allCases, id: \.self) { role in Text(sample(role)).textRole(role).accessibilityLabel("\(role), \(sample(role))") }
             }
         }
         Panel("Colour") {

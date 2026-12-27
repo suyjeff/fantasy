@@ -41,7 +41,7 @@ private struct SeasonPage: View {
     var body: some View {
         PageHead {
             VStack(spacing: 2) {
-                Text("One simulation of the games left\(isPicked ? ", with your picks" : "").")
+                Text("Every game left, played once\(isPicked ? " with your picks" : "").")
                 if let words = tally.words { Text(words).accessibilityIdentifier("tally") }
             }
             .detailed().multilineTextAlignment(.center).frame(maxWidth: .infinity)
@@ -57,7 +57,7 @@ private struct SeasonPage: View {
                         StatItem("Record", mine.record),
                         mine.in ? StatItem("Playoff seed", "#\(mine.seed)", tone: .pos) : StatItem("Playoffs", "Missed", tone: .neg),
                     ])
-                    if let yours = slice.stories.first(where: { $0.kind == .you }) { Text(WeekWords.text(yours.parts)).textRole(.prose).fixedSize(horizontal: false, vertical: true) }
+                    if let yours = slice.stories.first(where: { $0.kind == .you }), !yours.parts.isEmpty { Text(WeekWords.text(yours.parts)).textRole(.prose).fixedSize(horizontal: false, vertical: true) }
                 }
             }
         }

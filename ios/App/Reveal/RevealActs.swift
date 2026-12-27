@@ -63,6 +63,8 @@ struct Presenter: View {
         .padding(.horizontal, 18)
         .frame(height: Self.height)
         .modifier(RankGround(look: look, plain: true, radius: 28))
+        // It is one height, for the ranking to stand under.
+        .grows()
         .motion(.settle, value: landed)
         .motion(.settle, value: team?.team.id)
         .accessibilityHidden(true)
@@ -82,7 +84,7 @@ struct RankRow: View {
         let look = RankLook(team, last: last)
         HStack(spacing: 10) {
             Text("\(team.rank)").textRole(.figure).foregroundStyle(look.place).lineLimit(1).fixedSize().frame(minWidth: places)
-            Crest(team: team.team, size: min(32, height - 8))
+            if !size.isAccessibilitySize { Crest(team: team.team, size: min(32, height - 8)) }
             if size.isAccessibilitySize {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(team.team.name).textRole(.name)

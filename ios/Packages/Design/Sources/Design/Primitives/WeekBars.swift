@@ -126,6 +126,7 @@ public struct WeekKey: View {
     .fixedSize()
     .accessibilityElement(children: .ignore)
     .accessibilityLabel(usual.map { "Usually projected \(Spoken.figure($0))" } ?? "Points scored")
+    .accessibilityAddTraits(.isStaticText)
   }
 }
 

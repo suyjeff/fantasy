@@ -37,7 +37,7 @@ struct SettingsTray: View {
     private func account(_ asked: LoadArg) -> some View {
         let account = SettingsWords.account(asked)
         let (leagues, seasons) = (SettingsWords.leagues(asked, league.settings), SettingsWords.seasons(asked, league.settings))
-        return Panel("League") {
+        return Panel("Account") {
             if !leagues.isEmpty {
                 Setting("League") { OptionMenu("League", selection: app.choice(of: leagues), options: leagues.map { .init($0.id, $0.name) }, look: .words) }
             } else if let name = league.settings?.league {
@@ -89,24 +89,24 @@ struct SettingsTray: View {
     }
 }
 
-/// The themes as they look: one row, the one in use ringed. Only VoiceOver needs their names.
+/// The themes as they look, a card's colour on its page, with their names: one row, the one in use ringed.
 private struct ThemePicker: View {
     @Environment(AppModel.self) private var app
 
     var body: some View {
-        HStack(spacing: 0) {
+        HStack(alignment: .top, spacing: 0) {
             ForEach(Theme.choices, id: \.self) { theme in
                 let isOn = theme == app.theme
                 Button { app.theme = theme } label: {
-                    Circle()
-                        .fill(LinearGradient(colors: [.hero, .hero, .page].map { (ink: Ink) in ink.color(in: theme) }, startPoint: .topLeading, endPoint: .bottomTrailing))
-                        .overlay { Circle().strokeBorder(Ink.words.opacity(0.16), lineWidth: 1) }
-                        .padding(5)
-                        .overlay { if isOn { Circle().strokeBorder(Ink.words, lineWidth: 2.5) } }
-                        .aspectRatio(1, contentMode: .fit)
-                        .frame(maxWidth: 62, minHeight: 44)
-                        .frame(maxWidth: .infinity)
-                        .contentShape(Rectangle())
+                    VStack(spacing: 4) {
+                        swatch(theme)
+                            .padding(5)
+                            .overlay { if isOn { Circle().strokeBorder(Ink.words, lineWidth: 2.5) } }
+                            .frame(maxWidth: 62)
+                        Text(theme.name).textRole(.unit, weight: isOn ? .semibold : nil).foregroundStyle(isOn ? Ink.words : .detail).lineLimit(1).minimumScaleFactor(0.7)
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(.tile)
                 .accessibilityLabel(theme.name)
@@ -117,6 +117,17 @@ private struct ThemePicker: View {
         // The five end at the card's edges, as far as the room between them lets them.
         .padding(.horizontal, -4)
         .sensoryFeedback(.tick, trigger: app.theme)
+    }
+
+    private func swatch(_ theme: Theme) -> some View {
+        VStack(spacing: 0) {
+            Rectangle().fill(Ink.hero.color(in: theme))
+            Rectangle().fill(Ink.page.color(in: theme))
+        }
+        .aspectRatio(1, contentMode: .fit)
+        .clipShape(.circle)
+        .rotationEffect(.degrees(-45))
+        .overlay { Circle().strokeBorder(Ink.words.opacity(0.16), lineWidth: 1) }
     }
 }
 

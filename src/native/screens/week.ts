@@ -16,7 +16,7 @@ import { nextGameOf } from '@/engine/sheets'
 import { not, type SlateGame, type SlatePlayer, type SlateSide } from '@/engine/slate'
 import { boxScore, type PtsKind } from '@/engine/weekNow'
 import { ago, fmt, pct, recordText } from '@/shared/lib/format'
-import { injuryLabel, isOut } from '@/shared/lib/labels'
+import { injuryLabel, injuryWords, isOut } from '@/shared/lib/labels'
 import { isTeamUnit } from '@/shared/lib/pronoun'
 import { readStored } from '@/shared/lib/storage'
 import { chance, dayText, fig, gameText, holdFor, maybePlayer, maybeTeam, nameOf, NONE, playerRef, projection, rosterId, said, say, sayPlayer, signed, share, surnameOf, teamRef } from '../refs'
@@ -82,43 +82,40 @@ const stakeOf = (s: Session, t: number): Stake | null => {
 
 // ---------- Moves ----------
 
-const pts = (v: number | undefined): Part[] => (v != null ? [say(` ${fmt(v)}`)] : [])
-/** An injury status inside a sentence: "questionable", "out", and "IR" as it is. */
-const statusWords = (status: string) => {
-  const full = injuryLabel(status)
-  return full === full.toUpperCase() ? full : full.toLowerCase()
-}
 /** A headline on him from the last day, the only news worth a line. */
 const storyOn = (s: Session, m: Move) => {
   const story = m.kind === 'news' && m.outId ? s.news[m.outId]?.[0] : undefined
   return story && story.at > Date.now() - 24 * 3600_000 ? story : null
 }
-/** What to do, then the fact that makes it worth doing: the web's sentence (src/shared/ui/Moves), as parts. */
+/** A lineup slot inside a sentence: "superflex", "flex", "WR". */
+const slotWord = (slot: string) => (slot === 'SUPER_FLEX' ? 'superflex' : slot.endsWith('FLEX') ? 'flex' : slotName(slot))
+/** What to do, then the fact that makes it worth doing: the web's sentence (src/shared/ui/Moves), as parts, without the
+ *  projections in it: what the move is worth stands beside it, and what it opens has the rest. */
 const sentence = (s: Session, m: Move): Part[] => {
   const who = (id: string | null | undefined): Part => (id ? sayPlayer(s, id) : say('nobody'))
-  const at = m.slot ? slotName(m.slot) : ''
+  const at = m.slot ? slotWord(m.slot) : ''
   switch (m.kind) {
     case 'start':
     {
-      const start = [say('Start '), who(m.inId), ...pts(m.inPts), ...(m.outId ? [say(' over '), who(m.outId), ...pts(m.outPts)] : [say(' in the empty spot')]), ...(at ? [say(` at ${at}`)] : [])]
+      const start = [say('Start '), who(m.inId), ...(m.outId ? [say(' over '), who(m.outId)] : [say(' in the empty spot')]), ...(at ? [say(` at ${at}`)] : [])]
       if (m.play == null) return start
       const he = m.inId && isTeamUnit(s.data.players[m.inId]?.pos) ? 'It’s' : 'He’s'
       return [...start, say(`. ${he} ${pct(m.play)} to play.`), ...(m.backup ? [say(' If he sits, start '), who(m.backup)] : [])]
     }
     case 'fill':
-      return [say('Add '), who(m.inId), ...pts(m.inPts), ...(m.outId ? [say(' for '), who(m.outId), say(', who can’t score this week')] : [say(` for the empty ${at} slot`)])]
+      return [say('Add '), who(m.inId), ...(m.outId ? [say(' for '), who(m.outId), say(', who can’t score this week')] : [say(` for the empty ${at} slot`)])]
     case 'cover': {
       // "Out" early in the week is often last week's tag: with a chance he plays, he is only listed so.
-      const status = statusWords(m.status ?? '')
+      const status = injuryWords(m.status ?? '')
       const lead = [who(m.outId), say(!m.play ? ` is ${status}. ` : status === 'out' ? ` is listed out, ${pct(m.play)} to play. ` : ` is ${status}, ${pct(m.play)} to play. `)]
-      if (!m.inId) return [...lead, say('If he sits, start '), who(m.backup), ...pts(m.inPts)]
-      const have = m.backup ? [say(`Your backup ${at} is `), who(m.backup), ...pts(m.benchPts), say('. Add ')] : [say(`You have no other ${at}. Add `)]
-      return [...lead, ...have, who(m.inId), ...pts(m.inPts)]
+      if (!m.inId) return [...lead, say('If he sits, start '), who(m.backup)]
+      const have = m.backup ? [say(`Your backup ${at} is `), who(m.backup), say('. Add ')] : [say(`You have no other ${at}. Add `)]
+      return [...lead, ...have, who(m.inId)]
     }
     case 'bye':
     {
       const bye = !!m.outId && gameText(s, s.data.players[m.outId]?.team, m.week ?? 0) === 'BYE'
-      return [say(`Week ${m.week}: `), ...(m.outId ? [who(m.outId), say(bye ? ' has a bye' : ' can’t play')] : [say(`${at} is empty`)]), say(` and you have no other ${at}. Add `), who(m.inId), ...pts(m.inPts)]
+      return [say(`Week ${m.week}: `), ...(m.outId ? [who(m.outId), say(bye ? ' has a bye' : ' can’t play')] : [say(`${at} is empty`)]), say(` and you have no other ${at}. Add `), who(m.inId)]
     }
     case 'add':
       return [say('Add '), who(m.inId), ...(m.outId ? [say(', drop '), who(m.outId)] : []), ...(at ? [say(`: starts at ${at}`)] : [])]
@@ -142,7 +139,7 @@ const movesOf = (s: Session): MoveLine[] =>
         week: m.week,
         parts: sentence(s, m),
         worth: m.kind === 'news' ? said(null, ago(storyOn(s, m)!.at)) : m.kind === 'role' ? signed((m.last ?? 0) - (m.prior ?? 0), 0) : signed(m.gain),
-        worthOf: m.kind === 'news' ? null : m.kind === 'role' ? 'touches' : m.week != null ? `week ${m.week}` : 'pts/wk',
+        worthOf: m.kind === 'news' ? null : m.kind === 'role' ? 'touches' : m.week != null ? 'pts' : 'pts/wk',
         tone: m.kind === 'news' ? 'neutral' : m.kind === 'role' && !m.inId ? 'warn' : 'pos',
         in: maybePlayer(s, m.inId),
         out: maybePlayer(s, m.outId),

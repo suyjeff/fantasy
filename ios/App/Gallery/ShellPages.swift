@@ -16,7 +16,7 @@ struct CardsPage: View {
             Text("A box of its own on it.").textRole(.prose).boxed().padding(.top, 12)
         }
         Panel("A Title Too Long for What Is Beside It") {
-            MenuWords("Rest of season")
+            MenuWords("Rest of season").menuInLine()
         } content: {
             Text("The two go one under the other.").textRole(.prose)
         }

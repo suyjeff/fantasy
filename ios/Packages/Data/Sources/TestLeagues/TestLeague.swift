@@ -55,7 +55,7 @@ private struct TestEngine: LeagueEngine {
     case .saved, .loading:
       progress?("Reading rosters")
       try await Task.sleep(for: .seconds(3600))
-    case .failed: throw ScriptError("Sleeper didn't answer.")
+    case .failed: throw ScriptError("Sleeper didn’t answer.")
     case .trouble, nil: break
     }
     return try await engine.load(league, progress: progress)
@@ -72,7 +72,7 @@ private struct TestEngine: LeagueEngine {
     """#
   func findEspn(_ id: LeagueID) async throws -> EspnFound { try await engine.findEspn(id) }
   func refresh() async throws -> RefreshSlice {
-    if state == .trouble { throw ScriptError("Sleeper didn't answer.") }
+    if state == .trouble { throw ScriptError("Sleeper didn’t answer.") }
     return RefreshSlice(change: .none, unread: nil)
   }
   func extras() async throws { try await engine.extras() }

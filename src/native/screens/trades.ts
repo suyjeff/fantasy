@@ -109,9 +109,9 @@ export const targets = (s: Session, a: { limit: number }): TargetsSlice => {
     rows: (open ? targetsOf(s) : []).slice(0, a.limit).map((t) => ({
       player: playerRef(s, t.id),
       team: maybeTeam(s, t.ownerId),
-      add: signed(t.add, 2),
-      ownerCost: t.ownerId == null ? NONE : fig(t.ownerCost, 2),
-      surplus: t.ownerId == null ? NONE : signed(t.surplus, 2),
+      add: signed(t.add),
+      ownerCost: t.ownerId == null ? NONE : fig(t.ownerCost),
+      surplus: t.ownerId == null ? NONE : signed(t.surplus),
       value: fig(t.market),
       slot: t.slot,
       form: formLine(s, t.id, true),
@@ -314,7 +314,7 @@ export const compare = (s: Session, a: { deals: DealArg[] }): CompareSlice => {
       experts: signed(consensusOf(c)),
       odds: usable(c) ? index(c.odds) : null,
       starters: c.starters.map((x) => ({ kind: x.kind, slot: x.slot, player: maybePlayer(s, x.id) })),
-      flags: compareFlags(c, data.players, analysis).map((f) => ({ tone: f.tone, label: null, text: f.text })),
+      flags: compareFlags(c, data.players, analysis).map((f) => ({ tone: f.tone, label: null, text: f.said ?? f.text })),
       best: (Object.keys(best) as (keyof typeof best)[]).filter((k) => best[k].includes(i)),
     })),
   }

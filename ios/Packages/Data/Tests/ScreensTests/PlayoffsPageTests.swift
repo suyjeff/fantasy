@@ -93,7 +93,7 @@ import Testing
     #expect(SeasonWords.notes(slice).map(\.kind) == [.bubble])
     tally.add(slice)
     let (made, titles) = (slice.mine?.in == true ? 2 : 0, slice.champion?.mine == true ? 2 : 0)
-    #expect(tally.words == "2 simulations: playoffs in \(made), title in \(titles)")
+    #expect(tally.words == "In 2 simulations you made the playoffs \(made == 1 ? "once" : "\(made) times") and won \(titles == 1 ? "1 title" : "\(titles) titles").")
   }
   @Test("A champion's line says who they beat") func champions() throws {
     let slice = try JSONDecoder().decode(ChampionsSlice.self, from: Data(#"""

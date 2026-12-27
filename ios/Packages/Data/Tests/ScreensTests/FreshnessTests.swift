@@ -13,10 +13,10 @@ import Testing
       zone: TimeZone(identifier: "America/New_York")!, locale: Locale(identifier: "en_US"))
   }
   @Test("How old Week is, and what is being done about it") func freshness() {
-    #expect(say(.opening(""), current: false).text == "From 2h ago, updating")
-    #expect(say(current: false).text == "From 2h ago")
+    #expect(say(.opening(""), current: false).text == "Last updated 2h ago, updating")
+    #expect(say(current: false).text == "Last updated 2h ago")
     #expect(say(.failed("No network."), current: false) == say(.failed("No network.")))
-    #expect(say(.failed("No network.")).text == "From 2h ago. No network.")
+    #expect(say(.failed("No network.")).text == "Last updated 2h ago. No network.")
     #expect(say(.failed("No network.")).retry)
     #expect(say(refreshing: true).text == "Updating")
     #expect(say(trouble: "Sleeper didn't answer.").retry)
@@ -25,6 +25,6 @@ import Testing
     // Read again since the last game ended.
     #expect(say(ago: 0, scored: Self.now.addingTimeInterval(-7200)).text.hasPrefix("Updated 3:40"))
     #expect(say(ago: 3 * 86400).text.hasPrefix("Updated Dec 3"))
-    #expect(say(ago: 3 * 86400, current: false).text == "From 3d ago")
+    #expect(say(ago: 3 * 86400, current: false).text == "Last updated 3d ago")
   }
 }

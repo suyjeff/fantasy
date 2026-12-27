@@ -32,6 +32,8 @@ struct Tray: View {
                         Label(app.trail.goesBack ? "Back" : "Close", icon: app.trail.goesBack ? .back : .close)
                             .contentTransition(reduceMotion ? .identity : .opacity)
                     }
+                    // Over a player's colours as well as the page's, so the glass picks what reads on it.
+                    .tint(.primary)
                     .accessibilityIdentifier("route \((app.trail.tray ?? app.trail.shown).path)")
                 }
             }

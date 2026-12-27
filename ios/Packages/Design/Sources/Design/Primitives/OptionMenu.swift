@@ -51,6 +51,7 @@ public struct OptionMenu<Value: Hashable>: View {
       case .words: MenuWords(current)
       }
     }
+    .modifier(InLine(isOn: look == .words))
     .accessibilityLabel(label)
     .accessibilityValue(current)
     .sensoryFeedback(.tick, trigger: selection)
@@ -100,13 +101,24 @@ public struct MenuWords: View {
       IconImage(.down, size: 14, relativeTo: .footnote)
     }
     .foregroundStyle(Ink.accent)
-    // As tall as a finger, in a line no taller than its words.
-    .padding(.vertical, 13)
-    .padding(.leading, 12)
+    .padding(.vertical, InLine.reach)
+    .padding(.leading, InLine.reach)
     .contentShape(Rectangle())
-    .padding(.vertical, -13)
-    .padding(.leading, -12)
   }
+}
+
+/// A menu of `MenuWords`: as tall as a finger, in a line no taller than its words. On the menu, whose own bounds are what
+/// a finger and VoiceOver get.
+private struct InLine: ViewModifier {
+  static let reach: CGFloat = 14
+  let isOn: Bool
+
+  func body(content: Content) -> some View { content.padding([.vertical, .leading], isOn ? -Self.reach : 0) }
+}
+
+extension View {
+  /// For a menu made with `MenuWords`, so that it takes no more room in its line than the words do.
+  public func menuInLine() -> some View { modifier(InLine(isOn: true)) }
 }
 
 /// What narrows a list, in one row. When it is wider than the phone it scrolls sideways, to the screen's edge.

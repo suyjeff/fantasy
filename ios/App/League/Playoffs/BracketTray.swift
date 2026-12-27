@@ -205,13 +205,20 @@ private struct BracketRow: View {
         } else {
             let feeders = BracketWords.feeders(side, before)
             HStack(spacing: 7) {
-                if !feeders.isEmpty { Overlapped(feeders) { Crest(team: $0, size: 22) } }
+                if !feeders.isEmpty { Feeders(teams: feeders) }
                 Text(BracketWords.open(side)).detailed()
             }
             .frame(minHeight: 44)
             .said(BracketWords.spoken(side, before))
         }
     }
+}
+
+/// The two that play for a place. Side by side, because letters over letters can't be read.
+private struct Feeders: View {
+    let teams: [TeamRef]
+
+    var body: some View { HStack(spacing: 3) { ForEach(teams) { Crest(team: $0, size: 22) } } }
 }
 
 /// The game for the title, its sides facing.
@@ -237,7 +244,7 @@ private struct FinalPair: View {
             } else {
                 let feeders = BracketWords.feeders(side, before)
                 Outward(spacing: 7) {
-                    if !feeders.isEmpty { Overlapped(feeders) { Crest(team: $0, size: 22) } }
+                    if !feeders.isEmpty { Feeders(teams: feeders) }
                     Text(BracketWords.open(side)).detailed()
                 }
                 .frame(minHeight: 34)

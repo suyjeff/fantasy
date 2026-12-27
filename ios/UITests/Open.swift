@@ -29,6 +29,13 @@ extension XCTestCase {
         app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", tab)).buttons[part].firstMatch
     }
 
+    /// The one in the tray, where the page under it has one of the same name: the tray's come after.
+    @MainActor
+    func inTray(_ app: XCUIApplication, _ id: String) -> XCUIElement {
+        let all = app.buttons.matching(identifier: id)
+        return all.element(boundBy: max(0, all.count - 1))
+    }
+
     /// Scrolls until it can be tapped. A list's rows aren't there at all until they are near.
     @MainActor
     func reach(_ element: XCUIElement, _ app: XCUIApplication) {

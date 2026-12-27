@@ -4,11 +4,11 @@ extension View {
   /// A button in the content: words on a soft capsule. `main` is the one a screen is for.
   public func contentAction(main: Bool = false, wide: Bool = false) -> some View { buttonStyle(CapsuleButton(main: main, wide: wide)) }
 
-  /// The one action of a list that is always at hand, floating over it. Only an icon goes in it.
-  public func floatingAction() -> some View { buttonStyle(FloatingButton()) }
+  /// The one action of a list that is always at hand, floating over it. Only an icon goes in it, so `name` is what VoiceOver says.
+  public func floatingAction(_ name: String) -> some View { buttonStyle(FloatingButton()).accessibilityLabel(name) }
 
   /// A control that is only an icon, among the content.
-  public func roundAction() -> some View { buttonStyle(RoundButton()) }
+  public func roundAction(_ name: String) -> some View { buttonStyle(RoundButton()).accessibilityLabel(name) }
 }
 
 private struct CapsuleButton: ButtonStyle {
@@ -30,7 +30,6 @@ private struct CapsuleButton: ButtonStyle {
 private struct RoundButton: ButtonStyle {
   func makeBody(configuration: Configuration) -> some View {
     configuration.label
-      .labelStyle(.iconOnly)
       .frame(width: 44, height: 44)
       .modifier(ButtonFill(main: false, destroys: false, shape: Circle()))
       .pressed(configuration.isPressed)
@@ -40,7 +39,6 @@ private struct RoundButton: ButtonStyle {
 private struct FloatingButton: ButtonStyle {
   func makeBody(configuration: Configuration) -> some View {
     configuration.label
-      .labelStyle(.iconOnly)
       .frame(width: 60, height: 60)
       .modifier(ButtonFill(main: true, destroys: false, shape: Circle()))
       .shadow(color: .black.opacity(0.22), radius: 10, y: 5)

@@ -260,7 +260,7 @@ public enum SeasonWords {
       if slice.mine?.in == true { made += 1 }
       if slice.champion?.mine == true { titles += 1 }
     }
-    /// "5 simulations: playoffs in 3, title in 1", once there is more than one.
-    public var words: String? { seasons > 1 ? "\(seasons) simulations: playoffs in \(made), title in \(titles)" : nil }
+    /// "In 5 simulations you made the playoffs 3 times and won 1 title", once there is more than one.
+    public var words: String? { seasons > 1 ? "In \(seasons) simulations you made the playoffs \(made == 1 ? "once" : "\(made) times") and won \(titles == 1 ? "1 title" : "\(titles) titles")." : nil }
   }
 }

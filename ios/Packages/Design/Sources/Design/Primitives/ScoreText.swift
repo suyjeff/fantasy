@@ -18,6 +18,7 @@ public struct ScoreText: View {
       if kind == .live { LiveDot() }
       Text(shown)
         .textRole(role, weight: kind == .projected ? .regular : nil)
+        .monospacedDigit()
         .foregroundStyle(kind == .projected ? Ink.detail : Ink.words)
         .contentTransition(.numericText())
         .lineLimit(1)

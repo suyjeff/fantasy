@@ -90,7 +90,7 @@ const ALL: CardStat[] = [
   { key: 'lineup', label: 'Lineup', value: '+3.4', unit: 'pts/wk', sub: 'better 10 of 11 weeks', tone: 'pos' },
   { key: 'odds', label: 'Playoff odds', value: '+11.6', unit: 'pt', sub: 'was 48%, now 60%; title odds +3.0%', tone: 'pos' },
   { key: 'need', label: 'Fills FLEX', value: '8.5 → 16.1', unit: 'pts', sub: 'this week’s starter', tone: 'pos' },
-  { key: 'value', label: 'Consensus value', value: '+1.8', unit: '/wk', sub: 'by expert rankings', tone: 'pos' },
+  { key: 'value', label: 'Expert value', value: '+1.8', unit: '/wk', sub: 'by expert rankings', tone: 'pos' },
   { key: 'momentum', label: 'Timing', value: 'Buy low', unit: null, sub: 'St. Brown: down week: 4.2 vs 14.0 expected', tone: 'pos' },
 ]
 const NOTE = 'Open to swapping Walker for your WR3 if you want a bit more upside here. Let me know soon!!'

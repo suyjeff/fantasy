@@ -88,7 +88,6 @@ struct Onboarding: View {
                 .textRole(.name)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
-                .textContentType(isEspn ? nil : .username)
                 .keyboardType(isEspn ? .webSearch : .default)
                 .submitLabel(.search)
                 .focused($isTyping)

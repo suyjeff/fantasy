@@ -64,7 +64,7 @@ const BLOCK_LABEL: Record<ShareBlockKey, string> = {
   weeks: 'Week-by-week strip',
   odds: 'Playoff odds',
   need: 'Position filled',
-  value: 'Consensus value',
+  value: 'Expert value',
   faab: 'FAAB received',
   momentum: 'Buy low / sell high',
 }
@@ -144,7 +144,7 @@ export const shareBlocks = (audience: Audience, facts: ShareFacts, names: (rid: 
     value == null
       ? off('value', 'no expert rankings')
       : value > EDGE
-        ? on('value', [{ key: 'value', label: 'Consensus value', value: fmtSigned(value), unit: '/wk', sub: 'by expert rankings', tone: 'pos' }])
+        ? on('value', [{ key: 'value', label: 'Expert value', value: fmtSigned(value), unit: '/wk', sub: 'by expert rankings', tone: 'pos' }])
         : off('value', value < -EDGE ? 'experts favor your side' : 'experts call it even'),
   )
 

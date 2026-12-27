@@ -19,7 +19,7 @@ public struct Freshness: Equatable, Sendable {
       if !calendar.isDate(date, inSameDayAs: now) { style = style.month(.abbreviated).day() }
       return date.formatted(style)
     }
-    let age = "From \(Self.age(at, now))"
+    let age = "Last updated \(Self.age(at, now))"
     if case .failed(let why) = stage {
       (text, retry) = ("\(age). \(why)", true)
     } else if refreshing || stage != .ready {

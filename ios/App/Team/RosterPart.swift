@@ -79,16 +79,22 @@ struct FactPanel: View {
     let players: [PlayerRef]
 
     var body: some View {
-        if !facts.isEmpty { Panel(title) { Lines(facts) { row($0) } } }
+        if !facts.isEmpty {
+            Panel(title) {
+                if facts.contains(where: { $0.unit == .perWeek }) { Text("pts/wk").accessibilityHidden(true) }
+            } content: {
+                Lines(facts) { row($0) }
+            }
+        }
     }
 
     private func row(_ fact: Fact) -> some View {
         let tone: Tone = fact.good ? .pos : .neg
         let unit = switch fact.unit { case .perWeek: "points a week"; case .wins: "wins"; case .rank: String?.none }
         return ListRow(fact.label, detail: TeamWords.about(fact)) {
-            FactPicture(fact: fact, players: fact.players.compactMap { id in players.first { $0.id == id } })
+            FactPicture(fact: fact, players: fact.players.compactMap { id in players.first { $0.id == id } }).grows()
         } figures: {
-            if fact.unit == .rank { Pill(fact.value.text.capitalized, tone: tone) } else { RowFigures(fact.value.text, unit: fact.unit.rawValue, tone: tone) }
+            if fact.unit == .rank { Pill(fact.value.text.capitalized, tone: tone) } else { RowFigures(fact.value.text, unit: fact.unit == .perWeek ? nil : fact.unit.rawValue, tone: tone) }
         }
         .said(Spoken.sentence([fact.label, [Spoken.figure(fact.value.text), unit].compactMap { $0 }.joined(separator: " "), fact.detail]))
     }
@@ -109,6 +115,5 @@ private struct FactPicture: View {
             }
         }
         .frame(minWidth: width, alignment: .leading)
-        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
     }
 }

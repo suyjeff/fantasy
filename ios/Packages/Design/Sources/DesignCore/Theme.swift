@@ -151,7 +151,7 @@ public enum Wash {
   public static let pill = 0.14
   static let most = 0.14
   /// Second lines on your side's colour.
-  public static let heroDetail = 0.86
+  public static let heroDetail = 0.92
   /// A box on it.
   public static let onHero = 0.16
 }

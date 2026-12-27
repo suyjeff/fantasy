@@ -49,9 +49,9 @@ struct BuildButton: View {
     var body: some View {
         if app.me != nil, app.deal == nil || live {
             Button { app.build() } label: {
-                Label { Text(app.deal == nil ? "Build a Trade" : "Resume Trade") } icon: { IconImage(app.deal == nil ? .add : .edit, size: 28) }
+                IconImage(app.deal == nil ? .add : .edit, size: 28)
             }
-            .floatingAction()
+            .floatingAction(app.deal == nil ? "Build a Trade" : "Resume Trade")
             .dynamicTypeSize(...DynamicTypeSize.large)
             .padding(.trailing, Card.margin)
             .padding(.bottom, Card.gap)

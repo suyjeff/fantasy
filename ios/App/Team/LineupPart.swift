@@ -120,12 +120,18 @@ private struct StarterLine: View {
 struct IconDisc: View {
     let icon: Icon
     let size: CGFloat
-    @ScaledMetric(relativeTo: .body) private var scale = 1.0
 
     init(_ icon: Icon, size: CGFloat = 36) { (self.icon, self.size) = (icon, size) }
 
-    var body: some View {
-        IconImage(icon, size: size / 2).foregroundStyle(Ink.detail).frame(width: size * scale, height: size * scale).background(Ink.box, in: .circle)
-            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+    var body: some View { Disc(icon: icon, size: size).grows() }
+
+    private struct Disc: View {
+        let icon: Icon
+        let size: CGFloat
+        @ScaledMetric(relativeTo: .body) private var scale = 1.0
+
+        var body: some View {
+            IconImage(icon, size: size / 2).foregroundStyle(Ink.detail).frame(width: size * scale, height: size * scale).background(Ink.box, in: .circle)
+        }
     }
 }

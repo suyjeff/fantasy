@@ -8,7 +8,7 @@ import { slotName } from '@/engine/lineup'
 import { gameWinProb } from '@/engine/playoffPaths'
 import { CHAOS, raceLeads, raceOrder, setupKey, topGames, topSeed, type Chaos } from '@/engine/playoffPicks'
 import { bowlRace, gameFacts, oddsCols, oddsRows, recapRound, titleRows } from '@/engine/playoffRoad'
-import { seasonStories, simInputFor, simulateOnce } from '@/engine/playoffSim'
+import { seasonStories, simInputFor, simulateOnce, type Part } from '@/engine/playoffSim'
 import { DEFAULT_POWER_WEIGHTS } from '@/engine/power'
 import { COMPONENTS, eloRank, forecastRank, standingsOrder } from '@/engine/powerTable'
 import { revealSeenKey, type RecapGame } from '@/engine/recap'
@@ -428,6 +428,15 @@ export const team = (s: Session, a: { id: string }): TeamSlice => {
   }
 }
 
+/** How your season ended: your story without the record and the seed, which the app has beside it. */
+const endOf = (parts: Part[]): Part[] => {
+  const [first, ...rest] = parts
+  if (typeof first !== 'string') return parts
+  if (rest.length) return ['You lost to ', ...rest]
+  if (first.endsWith('won it all.')) return ['You won it all.']
+  const missed = first.split(', and missed ')[1]
+  return missed ? [`You missed ${missed}`] : []
+}
 /** Season `seed`, under the picks; null with no forecast, or once the bracket is set and it is no longer a season to play. */
 export const playSeason = (s: Session, a: WhatIfArg & { seed: number }): PlayedSeasonSlice | null => {
   const f = s.models.forecast
@@ -437,7 +446,7 @@ export const playSeason = (s: Session, a: WhatIfArg & { seed: number }): PlayedS
   return {
     champion: maybeTeam(s, t.champion),
     mine: mine ? { record: recordText(mine), seed: mine.seed, in: mine.seed <= t.nPlayoff } : null,
-    stories: seasonStories(t, s.me, 7).map((x) => ({ kind: x.kind, when: x.when.replace(/^to wk /, 'through week ').replace(/^wk /, 'week '), a: teamRef(s, x.a), b: maybeTeam(s, x.b), parts: reasonParts(s, { tone: 'neutral', parts: x.parts }).parts })),
+    stories: seasonStories(t, s.me, 7).map((x) => (x.kind === 'you' ? { ...x, parts: endOf(x.parts) } : x)).map((x) => ({ kind: x.kind, when: x.when.replace(/^to wk /, 'through week ').replace(/^wk /, 'week '), a: teamRef(s, x.a), b: maybeTeam(s, x.b), parts: reasonParts(s, { tone: 'neutral', parts: x.parts }).parts })),
     standings: t.standings.map((r) => ({ team: teamRef(s, r.rosterId), seed: r.seed, record: recordText(r), in: r.seed <= t.nPlayoff })),
   }
 }

@@ -46,7 +46,7 @@ private struct TradePage: View {
             Button { app.build(slice.deal) } label: { Label("Edit", icon: .edit).fixedSize() }.contentAction(main: true, wide: true)
             CompareButton(deal: slice.deal)
             if let me = app.me?.id, let trade = TradeArg(slice.deal, from: me) {
-                Button { app.trail.open(.share(trade.key)) } label: { Label("Share", icon: .share) }.roundAction().accessibilityIdentifier("share this")
+                Button { app.trail.open(.share(trade.key)) } label: { IconImage(.share, size: 24) }.roundAction("Share").accessibilityIdentifier("share this")
             }
         }
         if !app.compared.isEmpty { Onward(CompareWords.open(app.compared.count), to: .compare) }

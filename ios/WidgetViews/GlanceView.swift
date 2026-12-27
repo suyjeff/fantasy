@@ -96,7 +96,8 @@ struct GlanceView: View {
 
     private func column(_ side: Glance.Side, _ alignment: HorizontalAlignment) -> some View {
         VStack(alignment: alignment, spacing: 0) {
-            Text(side.name).textRole(.compact).lineLimit(1).minimumScaleFactor(0.8)
+            // One that shrinks to fit keeps the other's height, so the scores stay level.
+            Text(side.name).textRole(.compact).lineLimit(1).minimumScaleFactor(0.8).frame(height: 20)
             ScoreText(side.score, kind(side), role: .banner).minimumScaleFactor(0.7)
             if let left = side.left { Text(left).textRole(.pill, weight: .regular).foregroundStyle(Ink.detail).lineLimit(1) }
         }

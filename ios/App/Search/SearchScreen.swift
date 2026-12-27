@@ -19,6 +19,7 @@ struct SearchScreen: View {
                 }
                 .background(Ink.page)
                 .navigationTitle("Players")
+                .navigationBarTitleDisplayMode(.inline)
                 .searchable(text: $text, prompt: "Players, teams and screens")
                 .autocorrectionDisabled()
         }

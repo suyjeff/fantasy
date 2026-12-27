@@ -174,14 +174,14 @@ public struct Cutoff: View {
   }
 
   private var line: some View {
-    Wave().stroke(style: StrokeStyle(lineWidth: 1.8, lineCap: .round)).frame(maxWidth: .infinity).frame(height: 4).padding(.horizontal, 1)
+    Wave().stroke(style: StrokeStyle(lineWidth: 1.8, lineCap: .round)).frame(maxWidth: .infinity).frame(height: 3.5).padding(.horizontal, 1)
   }
 }
 
-/// Whole waves, about 40 points each, so both ends rest on the middle.
+/// Whole waves, about 56 points each, so both ends rest on the middle.
 private struct Wave: Shape {
   func path(in rect: CGRect) -> Path {
-    let half = rect.width / CGFloat(Swift.max(1, Int((rect.width / 40).rounded())) * 2)
+    let half = rect.width / CGFloat(Swift.max(1, Int((rect.width / 56).rounded())) * 2)
     return Path { path in
       path.move(to: CGPoint(x: rect.minX, y: rect.midY))
       var (x, up) = (rect.minX, true)
