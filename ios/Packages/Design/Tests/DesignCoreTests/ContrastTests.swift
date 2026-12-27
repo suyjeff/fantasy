@@ -47,6 +47,16 @@ import Testing
     }
   }
 
+  /// Where a slider stands is read off its thumb in the dark, and in the light off the end of the part that is filled.
+  @Test("A slider on a card", arguments: themes)
+  func sliders(_ theme: Theme) {
+    for look in Look.allCases {
+      let card = theme.color(.panel, in: look)
+      let ratio = (look.isDark ? RGB.white.over(card, 0.72) : theme.color(.accent, in: look)).contrast(with: card)
+      #expect(ratio >= 3, "\(look) is \(ratio):1")
+    }
+  }
+
   /// A card has to stand off its page by itself: there are no lines round them.
   @Test("Cards on a page", arguments: Theme.choices)
   func cards(_ theme: Theme) {

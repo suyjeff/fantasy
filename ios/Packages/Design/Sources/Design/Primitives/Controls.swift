@@ -47,6 +47,7 @@ public struct ValueSlider: View {
   private let held: (Bool) -> Void
   /// How far from the thumb's middle it was taken, while it is held.
   @State private var grip: CGFloat?
+  @Environment(\.colorScheme) private var scheme
   @Environment(\.colorSchemeContrast) private var contrast
   private static let thumb: CGFloat = 38
 
@@ -63,7 +64,8 @@ public struct ValueSlider: View {
       let x = span > 0 ? run * min(1, max(0, (value - range.lowerBound) / span)) : 0
       ZStack(alignment: .leading) {
         Capsule().fill(Ink.words.opacity(contrast == .increased ? 0.5 : 0.14)).frame(height: 8)
-        Capsule().fill(Ink.hero).frame(width: x + Self.thumb / 2, height: 8)
+        // In the light the thumb is as white as the card, so where it stands is read off this, which some themes' colour is too pale for.
+        Capsule().fill(scheme == .dark ? Ink.hero : .accent).frame(width: x + Self.thumb / 2, height: 8)
         Thumb().frame(width: Self.thumb, height: 26).scaleEffect(grip == nil ? 1 : 1.16).offset(x: x)
       }
       .frame(maxHeight: .infinity)

@@ -20,9 +20,11 @@ permissions:
 jobs:
   simulator:
     if: github.event.action != 'closed'
-    # The screens' tests take most of an hour, so three machines share them. A new test file goes to the third by itself.
+    # The screens' tests take most of two hours, so they are in three parts. A new test file goes to the third by itself. One
+    # part after another: there is seldom more than one Mac free, and GitHub drops a job that has waited fifteen minutes for one.
     strategy:
       fail-fast: false
+      max-parallel: 1
       matrix:
         include:
           - part: 1

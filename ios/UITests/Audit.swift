@@ -50,6 +50,8 @@ extension XCTestCase {
                 let place = start.first { $0.type == .button && $0.label == UITests.said(button.label) && abs($0.frame.minX - frame.minX) < 1 && abs($0.frame.height - frame.height) < 1 }?.frame ?? frame
                 if self.contrast(in: place, of: picture, scale: CGFloat(picture.width) / app.frame.width) >= 4.5 { return true }
             }
+            // A slider has no words. ContrastTests holds its thumb, or the filled part that ends at it, to 3:1.
+            if issue.auditType == .contrast, issue.element?.elementType == .slider { return true }
             // One without an element, or past the screen's ends, can't be found to be looked at. ContrastTests has every pair.
             if issue.auditType == .contrast, frame.isEmpty || frame.maxY <= 0 || frame.maxY > app.frame.maxY { return true }
             // A button that can't be pressed yet is dimmed on purpose.
