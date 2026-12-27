@@ -71,6 +71,7 @@ jobs:
           xcodebuild build-for-testing -project ios/CeeEmCee.xcodeproj -scheme CeeEmCee -destination "id=$SIMULATOR" \
             -derivedDataPath build CODE_SIGNING_ALLOWED=NO 2>&1 | tee build.log | tail -20 ||
             { grep -h 'error:' build.log | sort -u; exit 1; }
+          ls build/Build/Products/Debug-iphonesimulator/CeeEmCee.app/PlugIns/Widgets.appex/Info.plist
 
       # Without diagnostics: gathering them can hang for ten minutes.
       - name: Test

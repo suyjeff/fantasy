@@ -17,7 +17,7 @@ A run takes about 45 minutes, sometimes with a wait for a machine first, and a n
 
 - A UI test publishes a picture by keeping an attachment (`keep` in `UITests/Pictures.swift`). Keep one for every screen and state you change, light and dark. Launch with `-appearance dark` for dark and `-contrast high` for Increase Contrast: the test tool's own switches do nothing on GitHub's simulator, or don't exist.
 - Compile and test plain Swift packages here first, with Swift for Linux. Only code that imports SwiftUI, JavaScriptCore or another Apple framework has to wait for the Mac.
-- `App/` and `UITests/` are synchronized folders: a new file joins the build without touching `project.pbxproj`.
+- `App/`, `Widgets/`, `WidgetViews/` (in both the app and its widgets) and `UITests/` are synchronized folders: a new file joins the build without touching `project.pbxproj`.
 - The workflow names its Xcode version, because the runner's default was unreliable in the simulator. If runs start hanging after GitHub updates its machines, try the other versions side by side before touching the tests.
 - The simulator's speed says nothing about a phone's. Timings, hitches and haptics wait for Jeff's iPhone.
 

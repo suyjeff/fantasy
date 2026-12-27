@@ -1,10 +1,12 @@
 import Client
 import Engine
+import Glances
 import LeagueModel
 import Observation
 import Screens
 import Slices
 import SwiftUI
+import WidgetKit
 #if TEST_LEAGUES
 import TestLeagues
 #endif
@@ -44,6 +46,8 @@ final class AppModel {
     private(set) var refused = false
     /// Nil in a test league, which must not leave one behind.
     @ObservationIgnored private var notices: Notices?
+    /// Where the widgets read from. Nil in a test league, which must not be on them.
+    @ObservationIgnored private var shared: URL?
     /// The builder is up.
     var isBuilding = false
     /// It is to open once the tray it was asked for from is gone.
@@ -94,6 +98,7 @@ final class AppModel {
         home = Home(URL.applicationSupportDirectory.appending(path: "league"), defaults: .standard, domain: Bundle.main.bundleIdentifier ?? "")
         guard let launch else { return }
         (draft, shelf, tellsReveal) = (remembered.draft, remembered.compared, remembered.tellsReveal)
+        shared = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: Glance.group)
         notices = Notices { [weak self] in self?.follow($0) }
         if let asked = launch.league ?? remembered.league { open(asked) }
     }
@@ -154,7 +159,11 @@ final class AppModel {
 
     // ---------- Shared links ----------
 
-    func follow(_ url: URL) { if let link = SharedLink(url) { self.link = link } }
+    func follow(_ url: URL) {
+        // A widget was tapped.
+        if url == Glance.link { return trail.open(.tab(.week)) }
+        if let link = SharedLink(url) { self.link = link }
+    }
     /// Changes when there is something to do about the link: it has come, or a league is ready for it.
     var linkStep: LinkStep? {
         guard let link, let league, let settings = league.settings, league.stage == .ready else { return nil }
@@ -208,6 +217,19 @@ final class AppModel {
         if !tellsReveal { notices?.clear() }
     }
 
+    // ---------- The widgets ----------
+
+    /// What they are to show: the week, as old as its newest score.
+    var glance: Glance? {
+        guard let league, let week = league.week else { return nil }
+        return Glance(week.slice, at: max(week.at, league.scored ?? .distantPast))
+    }
+    /// Redrawing them is free while the app is open.
+    func setGlance() {
+        guard let glance, let shared, (try? glance.write(in: shared)) != nil else { return }
+        WidgetCenter.shared.reloadAllTimelines()
+    }
+
     // ---------- Trades side by side ----------
 
     /// This league's, in the order they were added.
@@ -238,6 +260,10 @@ final class AppModel {
         home.startOver()
         (league, trail, whatIf, draft, discarded, shelf, tellsReveal) = (nil, Trail(), nil, nil, nil, [], false)
         notices?.clear()
+        if let shared {
+            Glance.clear(in: shared)
+            WidgetCenter.shared.reloadAllTimelines()
+        }
     }
     private func shut() {
         kept?.close()

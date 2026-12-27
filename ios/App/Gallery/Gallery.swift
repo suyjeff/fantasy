@@ -7,7 +7,7 @@ struct Gallery: View {
     @State var page: Page
 
     enum Page: Int, CaseIterable {
-        case type = 1, scores, figures, meters, charts, table, words, controls, taste
+        case type = 1, scores, figures, meters, charts, table, words, controls, taste, widgets
 
         var title: String {
             switch self {
@@ -20,6 +20,7 @@ struct Gallery: View {
             case .words: "Words and people"
             case .controls: "Controls"
             case .taste: "Yours to pick"
+            case .widgets: "Widgets"
             }
         }
     }
@@ -65,6 +66,7 @@ struct Gallery: View {
         case .words: WordsPage()
         case .controls: ControlsPage()
         case .taste: TastePage()
+        case .widgets: WidgetsPage()
         }
     }
 }

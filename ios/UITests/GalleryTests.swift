@@ -3,7 +3,7 @@ import XCTest
 /// Audits every page of the design system's gallery and keeps a picture of it, in light, dark and increased contrast, at the
 /// default and the largest type. One launch for each of the six, then page by page, so all of it takes a few minutes.
 final class GalleryTests: XCTestCase {
-    private static let pages = 9
+    private static let pages = 10
 
     @MainActor func testLight() throws { try audit("light", contrast: false, largest: false) }
     @MainActor func testDark() throws { try audit("dark", contrast: false, largest: false) }

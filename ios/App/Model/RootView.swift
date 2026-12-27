@@ -20,6 +20,7 @@ struct RootView: View {
         .environment(app)
         .onOpenURL { app.follow($0) }
         .onChange(of: app.notice, initial: true) { app.setNotice() }
+        .onChange(of: app.glance, initial: true) { app.setGlance() }
         .task(id: app.linkStep) { await app.openLink() }
         .alert(app.linkNote?.title ?? "", isPresented: Binding { app.linkNote != nil } set: { if !$0 { app.linkNote = nil } }, presenting: app.linkNote) { note in
             Button(note.deal == nil ? "OK" : "Open It") { if let deal = note.deal { app.open(shared: deal) } }
