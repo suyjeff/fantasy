@@ -1,15 +1,16 @@
 import SwiftUI
 
+/// Which of a `Faceoff`'s sides. Inside it, the enum would carry its type, and a call could not be worked out from its closure.
+public enum FaceoffPlace: Sendable { case first, second }
+
 /// Two sides against each other on one card: mirrored round what is between them, or one over the other at the
 /// accessibility sizes.
 public struct Faceoff<Side: View, Middle: View>: View {
-  public enum Place: Sendable { case first, second }
-
-  private let side: (Place) -> Side
+  private let side: (FaceoffPlace) -> Side
   private let middle: Middle
   @Environment(\.dynamicTypeSize) private var size
 
-  public init(@ViewBuilder side: @escaping (Place) -> Side, @ViewBuilder middle: () -> Middle) {
+  public init(@ViewBuilder side: @escaping (FaceoffPlace) -> Side, @ViewBuilder middle: () -> Middle) {
     self.side = side
     self.middle = middle()
   }
@@ -27,7 +28,7 @@ public struct Faceoff<Side: View, Middle: View>: View {
 }
 
 extension Faceoff where Middle == VersusMark {
-  public init(@ViewBuilder side: @escaping (Place) -> Side) { self.init(side: side) { VersusMark() } }
+  public init(@ViewBuilder side: @escaping (FaceoffPlace) -> Side) { self.init(side: side) { VersusMark() } }
 }
 
 /// "vs" in a circle, level with the pictures either side of it.

@@ -24,21 +24,20 @@ private struct BracketPage: View {
 
     var body: some View {
         if let draw = bowl ? slice.losers ?? slice.winners : slice.winners ?? slice.losers {
-            Panel {
-                if let winners = slice.winners, let losers = slice.losers {
-                    OptionMenu("Bracket", selection: $bowl, options: [.init(false, winners.name), .init(true, losers.name)])
-                }
-                if let who = draw.who { Text(who).detailed() }
-                if let champion = draw.champion {
-                    Opens(.team(champion.id), said: "\(champion.name) won it") {
-                        HStack(spacing: 12) {
-                            Crest(team: champion, size: 48)
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(champion.name).textRole(.rowName)
-                                Tag("Champion", tone: .accent, icon: .league)
-                            }
-                        }
+            let title = slice.winners != nil && !bowl
+            if draw.who != nil || slice.winners != nil && slice.losers != nil {
+                Panel {
+                    if let winners = slice.winners, let losers = slice.losers {
+                        OptionMenu("Bracket", selection: $bowl, options: [.init(false, winners.name), .init(true, losers.name)])
                     }
+                    if let who = draw.who { Text(who).detailed() }
+                }
+            }
+            if let champion = draw.champion {
+                if title {
+                    ChampionCard(team: champion)
+                } else {
+                    Panel { TeamLine(team: champion, detail: "Champion") {} }
                 }
             }
             ForEach(Array(draw.rounds.enumerated()), id: \.offset) { index, round in
@@ -53,14 +52,7 @@ private struct BracketPage: View {
         if !slice.places.isEmpty {
             Panel("Final Places") {
                 Lines(slice.places) { place in
-                    Opens(.team(place.team.id), said: "\(place.place), \(place.team.name)") {
-                        HStack(spacing: 10) {
-                            Crest(team: place.team)
-                            Text(place.team.name).textRole(.rowName)
-                            Spacer(minLength: 8)
-                            Text(place.place).detailed()
-                        }
-                    }
+                    TeamLine(team: place.team, detail: "", said: [place.place]) { Text(place.place).detailed() }
                 }
             }
         }
