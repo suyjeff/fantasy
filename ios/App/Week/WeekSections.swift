@@ -23,8 +23,8 @@ struct WeekSectionView: View {
                 }
                 .onPage()
                 // The score over the tab bar is this one again.
-                .onScrollVisibilityChange(threshold: 0.4) { app.seesMatchup = $0 }
-                .onDisappear { app.seesMatchup = false }
+                .onScrollVisibilityChange(threshold: 0.4) { app.sight(matchup: $0) }
+                .onDisappear { app.sight(matchup: false, moving: false) }
             }
         case .decision:
             if let move = WeekWords.moves(week.moves).next {

@@ -39,6 +39,7 @@ struct WeekScreen: View {
                 if !fresh.retry, shown.current { FreshnessLine(line: fresh, league: league) }
             }
         }
+        .onScrollPhaseChange { _, phase in app.sight(moving: phase != .idle) }
         .refreshable { await league.refresh() }
     }
 }
