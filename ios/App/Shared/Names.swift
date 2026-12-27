@@ -39,6 +39,12 @@ extension PlayerRef {
         return Spoken.sentence([name, unit ? nil : Spoken.position(pos), injury])
     }
 
+    /// His name where there is room for all of it. A team's defense is "PHI D/ST", so that it isn't taken for the team.
+    var full: String { unit ? defense : name }
+    /// "J. Daniels", or "PHI D/ST".
+    var brief: String { unit ? defense : short }
+    private var defense: String { "\(nfl ?? short) D/ST" }
+
     /// Cut out of its background where ESPN has him, and otherwise as Sleeper does.
     var picture: URL? {
         if unit { return nil }

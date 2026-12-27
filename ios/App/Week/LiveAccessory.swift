@@ -22,7 +22,7 @@ struct LiveAccessory: View {
                         Spacer(minLength: 4)
                     } else {
                         Text(row.a.win.text).textRole(.smallFigure).fixedSize()
-                        OddsBar(row.a.win.n, mine: row.a.team.mine ? .first : row.b.team.mine ? .second : nil)
+                        OddsBar(row.a.win.n, mine: row.a.team.mine ? .first : row.b.team.mine ? .second : nil, teams: (row.a.team.id.rawValue, row.b.team.id.rawValue))
                         Text(row.b.win.text).textRole(.smallFigure).fixedSize()
                     }
                 }

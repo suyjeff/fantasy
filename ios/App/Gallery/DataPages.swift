@@ -18,11 +18,11 @@ struct FiguresPage: View {
                 StatCells([StatItem("Next bye", "–", unit: "week", note: .plain("None left"))])
             }
         }
-        Panel("Large") { BigFigure("16.0", [.words("points a week, "), .figure("+2.7", .pos), .words(" over a free agent")]) }
+        Panel("Large") { BigFigure("16.0", [.words("pts/wk, "), .figure("+2.7", .pos), .words(" over a free agent")]) }
         FigureTiles([StatItem("Points gained", "+4.5"), StatItem("Win odds", "+2.3%", tone: .pos)])
         Panel("Side by Side") {
-            Comparison([.init("Points a week", ["+3.2", "+1.4"], best: 0), .init("Odds they accept", ["31%", "64%"], best: 1), .init("Bench", ["0.0", "0.0"], best: nil)], names: ["Trade A", "Trade B"])
-            Comparison([.init("Points a week", ["+13.2", "+1.4", "−2.0", "+10.8"], best: 0)], names: ["Trade A", "Trade B", "Trade C", "Trade D"]).padding(.top, 16)
+            Comparison([.init("Pts/wk", ["+3.2", "+1.4"], best: 0), .init("Odds they accept", ["31%", "64%"], best: 1), .init("Bench", ["0.0", "0.0"], best: nil)], names: ["Trade A", "Trade B"])
+            Comparison([.init("Pts/wk", ["+13.2", "+1.4", "−2.0", "+10.8"], best: 0)], names: ["Trade A", "Trade B", "Trade C", "Trade D"]).padding(.top, 16)
         }
         Panel("In a Sentence") {
             ProseText([.words("Adds "), .figure("+3.2", .pos), .words(" a week at receiver and costs "), .figure("−1.1", .neg), .words(" at running back until week 9.")])
@@ -52,8 +52,8 @@ struct ChartsPage: View {
         }
         Panel("Odds and Shares") {
             VStack(spacing: 14) {
-                ForEach([0.64, 0.01, 1], id: \.self) { OddsBar($0, mine: .first) }
-                OddsBar(0.4, mine: nil)
+                ForEach([0.64, 0.01, 1], id: \.self) { OddsBar($0, mine: .first, teams: ("1", "2")) }
+                OddsBar(0.4, mine: nil, teams: ("3", "4"))
                 Meter(7, of: 10)
                 Meter(3, of: 10, ink: .accent)
                 Meter(0, of: 10)
@@ -128,7 +128,8 @@ struct PicturesPage: View {
             }
         }
         Panel("Fantasy Teams") { across(Array(1...12)) { CrestPicture(nil, name: "Dot Grid", id: "\($0)") } }
-        Panel("NFL Teams") { across(TeamColor.all) { TeamDisc($0).said(TeamColor.name($0)) } }
+        Panel("NFL Teams") { across(TeamColor.all) { Jersey($0).grows().said(TeamColor.name($0)) } }
+        Panel("Team Defenses") { across(TeamColor.all) { TeamDisc($0).said(TeamColor.name($0)) } }
         Panel("Icons") { across(Icon.allCases) { IconImage($0, size: 24) } }
         Panel("Tabs") { across(Icon.tabs) { Image($0, filled: true).accessibilityHidden(true) } }
         DotGrid().frame(height: 120)

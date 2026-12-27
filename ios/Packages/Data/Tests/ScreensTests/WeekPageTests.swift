@@ -42,11 +42,15 @@ private func week(_ league: String) throws -> WeekSlice {
     #expect(WeekWords.toPlay(live.a, over: false) == ["3 playing", "3 to play"])
     #expect(WeekWords.heading(live.a) == "98.7")
     #expect(WeekWords.left(live.a, over: true) == "All played")
+    #expect(WeekWords.winner(live) == nil)
     let before = try #require(try week("wk5").matchup)
     #expect(WeekWords.left(before.a, over: false) == "9 to play")
     #expect(WeekWords.heading(before.a) == nil)
     let none = try #require(try week("results13").matchup)
     #expect(WeekWords.left(none.a, over: false) == nil)
+    var over = live
+    over.over = true
+    #expect(WeekWords.winner(over) == ((live.a.score.value.n ?? 0) > (live.b.score.value.n ?? 0) ? live.a : live.b).team.id)
     #expect(WeekWords.decided("Nabers and Mahomes", over: false) == "Key players: Nabers and Mahomes")
     #expect(WeekWords.decided("Nabers", over: false) == "Key player: Nabers")
     #expect(WeekWords.decided("Nabers", over: true) == "Key player: Nabers")

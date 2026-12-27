@@ -32,9 +32,7 @@ struct YourReadPanel: View {
                 // The slider's own end labels are drawn and never read out.
                 HStack(spacing: 10) {
                     end(ends.first).accessibilityLabel("From \(Spoken.figure(ends.first))")
-                    Slider(value: picked, in: 0...Double(max(1, yours.stops.count - 1)), step: 1) { Text("Your projection") }
-                        .frame(minHeight: 44)
-                        .accessibilityValue(isNone ? "Same as projected" : Spoken.figure(label))
+                    ValueSlider("Your projection", value: picked, in: 0...Double(max(1, yours.stops.count - 1)), step: 1, said: isNone ? "Same as projected" : Spoken.figure(label))
                         .accessibilityIdentifier("your-read")
                     end(ends.last).accessibilityLabel("To \(Spoken.figure(ends.last))")
                 }

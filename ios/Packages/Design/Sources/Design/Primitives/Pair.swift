@@ -28,33 +28,40 @@ public struct Pair<Side: View>: View {
     case condensed
     /// Among a card's own rows.
     case inset
+    /// On the page, each side a card with a title and a list.
+    case cards
 
-    var outer: CGFloat { switch self { case .full: 28; case .small: 24; case .condensed: 20; case .inset: 16 } }
+    var outer: CGFloat { switch self { case .full: 28; case .small: 24; case .condensed: 20; case .inset: 16; case .cards: Card.radius } }
     var inner: CGFloat { self == .inset ? 5 : 8 }
     var gap: CGFloat { self == .full || self == .condensed ? 4 : 6 }
-    var padding: CGFloat { switch self { case .full: 16; case .small, .condensed: 14; case .inset: 12 } }
-    var ground: Ground { self == .small ? .panel : .box }
+    var padding: CGFloat { switch self { case .full, .cards: 16; case .small, .condensed: 14; case .inset: 12 } }
+    var ground: Ground { self == .small || self == .cards ? .panel : .box }
+    /// Both sides read from the left, as lists do.
+    var lists: Bool { self == .inset || self == .cards }
   }
 
   private let size: Size
   private let mine: PairPlace?
   private let mark: PairMark
   private let themes: (Theme, Theme)?
+  private let share: CGFloat
   private let side: (PairPlace) -> Side
   @Environment(\.dynamicTypeSize) private var type
 
-  /// `mine` is the side that is filled. With `themes` both are, each in its own: two NFL teams.
-  public init(_ size: Size, mine: PairPlace? = nil, mark: PairMark = .versus, themes: (Theme, Theme)? = nil, @ViewBuilder side: @escaping (PairPlace) -> Side) {
+  /// `mine` is the side that is filled. With `themes` both are, each in its own: two NFL teams. `share` is how much of the
+  /// width the first has.
+  public init(_ size: Size, mine: PairPlace? = nil, mark: PairMark = .versus, themes: (Theme, Theme)? = nil, share: CGFloat = 0.5, @ViewBuilder side: @escaping (PairPlace) -> Side) {
     self.size = size
     self.mine = mine
     self.mark = mark
     self.themes = themes
+    self.share = share
     self.side = side
   }
 
   public var body: some View {
     let stacked = type.isAccessibilitySize
-    let layout = stacked ? AnyLayout(VStackLayout(spacing: size.gap)) : AnyLayout(HStackLayout(spacing: size.gap))
+    let layout = stacked ? AnyLayout(VStackLayout(spacing: size.gap)) : share == 0.5 ? AnyLayout(HStackLayout(spacing: size.gap)) : AnyLayout(Shares(first: share, gap: size.gap))
     layout {
       half(.first, stacked)
         // On the seam, however tall each side is.
@@ -75,7 +82,7 @@ public struct Pair<Side: View>: View {
   }
 
   private func filled(_ place: PairPlace, _ stacked: Bool) -> some View {
-    let trails = place == .second && size != .inset && !stacked
+    let trails = place == .second && !size.lists && !stacked
     let (out, seam) = (size.outer, size.inner)
     let first = place == .first
     return VStack(alignment: trails ? .trailing : .leading, spacing: 0) { side(place) }
@@ -83,13 +90,34 @@ public struct Pair<Side: View>: View {
       .environment(\.trails, trails)
       .padding(size.padding)
       // Clear of the mark, which is over the end of one side and the start of the other.
-      .padding(first ? .trailing : .leading, size == .inset && !stacked && middle > 0 ? 8 : 0)
+      .padding(first ? .trailing : .leading, size.lists && !stacked && middle > 0 ? 8 : 0)
       .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: trails ? .topTrailing : .topLeading)
       .ground(
         mine == place || themes != nil ? .hero : size.ground,
         in: UnevenRoundedRectangle(
           topLeadingRadius: first ? out : seam, bottomLeadingRadius: first != stacked ? out : seam, bottomTrailingRadius: first ? seam : out,
           topTrailingRadius: first == stacked ? out : seam, style: .continuous))
+  }
+}
+
+/// Two side by side, the first with its share of the width, as tall as the taller.
+private struct Shares: Layout {
+  let first: CGFloat
+  let gap: CGFloat
+
+  private func widths(_ whole: CGFloat) -> [CGFloat] { [(whole - gap) * first, (whole - gap) * (1 - first)].map { max(0, $0) } }
+
+  func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+    let whole = proposal.replacingUnspecifiedDimensions(by: CGSize(width: 320, height: 0)).width
+    return CGSize(width: whole, height: zip(subviews, widths(whole)).map { $0.sizeThatFits(ProposedViewSize(width: $1, height: nil)).height }.max() ?? 0)
+  }
+
+  func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+    var x = bounds.minX
+    for (view, width) in zip(subviews, widths(bounds.width)) {
+      view.place(at: CGPoint(x: x, y: bounds.minY), proposal: ProposedViewSize(width: width, height: bounds.height))
+      x += width + gap
+    }
   }
 }
 
@@ -155,75 +183,116 @@ public struct ScoreSide: Sendable {
   public var mine: Bool
   public var score: String
   public var kind: ScoreKind
-  /// "3 playing", "2 to play".
-  public var state: String?
-  public var isPlaying: Bool
+  /// Once it is over.
+  public var won: Bool
   /// Where a live score is heading.
   public var expected: String?
   public var odds: String?
   public var chance: Double?
 
   public init(
-    id: String, name: String, picture: URL?, mine: Bool, score: String, kind: ScoreKind, state: String? = nil, isPlaying: Bool = false, expected: String? = nil,
-    odds: String? = nil, chance: Double? = nil
+    id: String, name: String, picture: URL?, mine: Bool, score: String, kind: ScoreKind, won: Bool = false, expected: String? = nil, odds: String? = nil, chance: Double? = nil
   ) {
     (self.id, self.name, self.picture, self.mine, self.score, self.kind) = (id, name, picture, mine, score, kind)
-    (self.state, self.isPlaying, self.expected, self.odds, self.chance) = (state, isPlaying, expected, odds, chance)
+    (self.won, self.expected, self.odds, self.chance) = (won, expected, odds, chance)
   }
 
   public var spoken: String {
-    Spoken.sentence([name, kind.spoken(score), state, expected.map { "heading for \(Spoken.figure($0))" }, odds.map { "\(Spoken.figure($0)) to win" }])
+    Spoken.sentence([name, kind.spoken(score), won ? "won" : nil, expected.map { "heading for \(Spoken.figure($0))" }, odds.map { "\(Spoken.figure($0)) to win" }])
   }
 }
 
-/// A matchup: the two scores on one card with their win odds, the same closer together where there are several, or only the
-/// scores on the page.
+/// A matchup: the two scores on one card with their win odds, or "Final" where it is over, and the same closer together where
+/// there are several.
 public struct ScorePair: View {
   private let first: ScoreSide
   private let second: ScoreSide
   private let isSmall: Bool
+  private let isTitled: Bool
 
-  public init(_ first: ScoreSide, _ second: ScoreSide, small: Bool = false) {
+  /// `titled` is for those under a title that says they are over.
+  public init(_ first: ScoreSide, _ second: ScoreSide, small: Bool = false, titled: Bool = false) {
     self.first = first
     self.second = second
     isSmall = small
+    isTitled = titled
   }
 
   public var body: some View {
-    if isSmall, first.odds == nil {
-      Pair(.small, mine: mine) { SmallHalf(side: $0 == .first ? first : second) }
+    let isOver = first.kind == .final && second.kind == .final && !isTitled
+    if isSmall, first.odds == nil, !isOver {
+      Pair(.small, mine: mine) { SmallHalf(side: $0 == .first ? first : second, isDecided: isDecided) }
     } else {
-      VStack(spacing: 0) {
+      PairCard(small: isSmall) {
         if isSmall {
-          Pair(.condensed, mine: mine) { SmallHalf(side: $0 == .first ? first : second) }
+          Pair(.condensed, mine: mine) { SmallHalf(side: $0 == .first ? first : second, isDecided: isDecided) }
         } else {
-          Pair(.full, mine: mine) { FullHalf(side: $0 == .first ? first : second) }
+          Pair(.full, mine: mine) { FullHalf(side: $0 == .first ? first : second, isDecided: isDecided) }
         }
+      } foot: {
         if let a = first.odds, let b = second.odds {
-          HStack(spacing: 12) {
-            Text(a).fixedSize()
-            OddsBar(first.chance, mine: mine)
-            Text(b).fixedSize()
-          }
-          .textRole(isSmall ? .smallFigure : .figure)
-          .lineLimit(1)
-          .fixedSize(horizontal: false, vertical: true)
-          .padding(.horizontal, 14)
-          .frame(minHeight: isSmall ? 36 : 46)
-        } else {
-          Color.clear.frame(height: 8)
+          OddsLine(a, b, first.chance, mine: mine, teams: (first.id, second.id), small: isSmall)
+        } else if isOver {
+          Text("Final").textRole(.label)
         }
       }
-      .padding([.horizontal, .top], isSmall ? 6 : 8)
-      .ground(.panel, in: isSmall ? RoundedRectangle(cornerRadius: 26, style: .continuous) : Card.shape)
     }
   }
 
   private var mine: PairPlace? { first.mine ? .first : second.mine ? .second : nil }
+  private var isDecided: Bool { first.won != second.won }
+}
+
+/// A pair on a card, over a line about the two of them.
+public struct PairCard<Halves: View, Foot: View>: View {
+  private let isSmall: Bool
+  private let halves: Halves
+  private let foot: Foot
+
+  public init(small: Bool = false, @ViewBuilder _ halves: () -> Halves, @ViewBuilder foot: () -> Foot) {
+    isSmall = small
+    self.halves = halves()
+    self.foot = foot()
+  }
+
+  public var body: some View {
+    VStack(spacing: 0) {
+      halves
+      foot.padding(.horizontal, 14).frame(maxWidth: .infinity, minHeight: isSmall ? 36 : 46)
+    }
+    .padding([.horizontal, .top], isSmall ? 6 : 8)
+    .ground(.panel, in: isSmall ? RoundedRectangle(cornerRadius: 26, style: .continuous) : Card.shape)
+  }
+}
+
+/// Two sides' chances, each beside its end of the bar.
+public struct OddsLine: View {
+  private let figures: (String, String)
+  private let chance: Double?
+  private let mine: PairPlace?
+  private let teams: (String, String)
+  private let isSmall: Bool
+
+  public init(_ first: String, _ second: String, _ chance: Double?, mine: PairPlace?, teams: (String, String), small: Bool = false) {
+    figures = (first, second)
+    (self.chance, self.mine, self.teams, isSmall) = (chance, mine, teams, small)
+  }
+
+  public var body: some View {
+    HStack(spacing: 12) {
+      Text(figures.0).fixedSize()
+      OddsBar(chance, mine: mine, teams: teams)
+      Text(figures.1).fixedSize()
+    }
+    .textRole(isSmall ? .smallFigure : .figure)
+    .lineLimit(1)
+    .fixedSize(horizontal: false, vertical: true)
+  }
 }
 
 private struct FullHalf: View {
   let side: ScoreSide
+  let isDecided: Bool
   @Environment(\.dynamicTypeSize) private var size
   @ScaledMetric(relativeTo: .footnote) private var names = 40.0
 
@@ -235,39 +304,18 @@ private struct FullHalf: View {
     }
     // As tall for a long name as for a short one, so the two scores stand level.
     .frame(height: big ? nil : names)
-    Text(side.score)
-      .textRole(.hero, quiet: side.kind == .projected)
-      .foregroundStyle(side.kind == .projected ? Ink.detail : Ink.words)
-      .contentTransition(.numericText())
-      .lineLimit(1).minimumScaleFactor(0.6)
-      .padding(.top, 8)
-    if side.state != nil || side.expected != nil {
-      // Both at the outer edge: across the seam from each other, two projections read as one figure.
-      ViewThatFits(in: .horizontal) {
-        Outward(spacing: 10) { expected; state }
-        state
-      }
-      .foregroundStyle(Ink.detail)
+    PairScore(side: side, role: .hero, isDecided: isDecided).minimumScaleFactor(0.6).padding(.top, 8)
+    if side.won {
+      WonMark().padding(.top, 2)
+    } else if let expected = side.expected {
+      Text(expected).textRole(.smallFigure, quiet: true).foregroundStyle(Ink.detail).lineLimit(1)
     }
-  }
-
-  @ViewBuilder private var state: some View {
-    if let state = side.state {
-      Outward(spacing: 5) {
-        if side.isPlaying { LiveDot() }
-        Text(state).textRole(.detail)
-      }
-      .lineLimit(1)
-      .fixedSize()
-    }
-  }
-  @ViewBuilder private var expected: some View {
-    if let expected = side.expected { Text(expected).textRole(.smallFigure, quiet: true).fixedSize() }
   }
 }
 
 private struct SmallHalf: View {
   let side: ScoreSide
+  let isDecided: Bool
   @Environment(\.dynamicTypeSize) private var size
   @ScaledMetric(relativeTo: .footnote) private var names = 36.0
 
@@ -278,33 +326,60 @@ private struct SmallHalf: View {
       Text(side.name).textRole(.label).nameLines(side.name, big ? 4 : 2).minimumScaleFactor(0.8)
     }
     .frame(height: big ? nil : names)
-    Outward(alignment: .firstTextBaseline) {
-      Text(side.score)
-        .textRole(.large, quiet: side.kind == .projected)
-        .foregroundStyle(side.kind == .projected ? Ink.detail : Ink.words)
-        .contentTransition(.numericText())
-      if let expected = side.expected { Text(expected).textRole(.smallFigure, quiet: true).foregroundStyle(Ink.detail) }
+    Outward(alignment: side.won ? .center : .firstTextBaseline) {
+      PairScore(side: side, role: .large, isDecided: isDecided)
+      if side.won { WonMark(small: true) } else if let expected = side.expected { Text(expected).textRole(.smallFigure, quiet: true).foregroundStyle(Ink.detail) }
     }
     .lineLimit(1)
     .padding(.top, 4)
-    if let state = side.state {
-      Outward(spacing: 5) {
-        if side.isPlaying { LiveDot() }
-        Text(state).textRole(.detail).foregroundStyle(Ink.detail).lineLimit(1)
-      }
-    }
   }
 }
 
-/// Two sides' chances as one bar, yours in your colour. The figures stand beside it.
+/// A side's score: lighter while it is only expected, and once the other side has won.
+private struct PairScore: View {
+  let side: ScoreSide
+  let role: TypeRole
+  let isDecided: Bool
+
+  var body: some View {
+    let isQuiet = side.kind == .projected || (isDecided && !side.won)
+    Text(side.score).textRole(role, quiet: isQuiet).foregroundStyle(isQuiet ? Ink.detail : .words).contentTransition(.numericText()).lineLimit(1)
+  }
+}
+
+/// Who won, as solid as anything on the card. Beside a small score there is room for the cup alone.
+public struct WonMark: View {
+  private let isSmall: Bool
+  @ScaledMetric(relativeTo: .footnote) private var height = 24.0
+
+  public init(small: Bool = false) { isSmall = small }
+
+  public var body: some View {
+    HStack(spacing: 4) {
+      IconImage(.trophy, size: 15, relativeTo: .footnote)
+      if !isSmall { Text("Won").textRole(.label) }
+    }
+    .foregroundStyle(Behind())
+    .padding(.horizontal, isSmall ? 0 : 9)
+    .frame(minWidth: height, minHeight: height)
+    .background(Ink.words, in: Capsule())
+    .fixedSize()
+    .accessibilityElement(children: .ignore)
+    .accessibilityLabel("Won")
+    .accessibilityAddTraits(.isStaticText)
+  }
+}
+
+/// Two sides' chances as one bar, yours in your colour and another's in its crest's. The figures stand beside it.
 public struct OddsBar: View {
   private let chance: Double?
   private let mine: PairPlace?
+  private let teams: (String, String)
+  @Environment(\.theme) private var theme
+  @Environment(\.colorScheme) private var scheme
 
-  public init(_ chance: Double?, mine: PairPlace?) {
-    self.chance = chance
-    self.mine = mine
-  }
+  /// `teams` are the two by their ids, which their colours go by.
+  public init(_ chance: Double?, mine: PairPlace?, teams: (String, String)) { (self.chance, self.mine, self.teams) = (chance, mine, teams) }
 
   public var body: some View {
     GeometryReader { space in
@@ -321,7 +396,10 @@ public struct OddsBar: View {
   }
 
   private func style(_ place: PairPlace) -> AnyShapeStyle {
-    mine == place ? AnyShapeStyle(Ink.hero) : AnyShapeStyle(Ink.words.opacity(mine == nil && place == .first ? 0.6 : 0.26))
+    if mine == place { return AnyShapeStyle(Ink.hero) }
+    let team = place == .first ? teams.0 : teams.1
+    let other = mine != nil ? theme.color(.hero, in: Look(dark: scheme == .dark, high: false)) : place == .second ? CrestColor.bar(teams.0, beside: nil) : nil
+    return AnyShapeStyle(CrestColor.bar(team, beside: other).color)
   }
 }
 

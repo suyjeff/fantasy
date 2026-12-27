@@ -3,7 +3,7 @@ import Screens
 import Slices
 import SwiftUI
 
-/// A matchup at a glance: both scores, the odds, and who is still to play. On Week all of it is one button; in the tray
+/// A matchup at a glance: both scores and the odds, or who won. On Week all of it is one button; in the tray
 /// each side opens its team.
 struct MatchupHeader: View {
     let row: MatchupRow
@@ -11,7 +11,7 @@ struct MatchupHeader: View {
     @Environment(\.dynamicTypeSize) private var size
 
     var body: some View {
-        let pair = ScorePair(ScoreSide(row.a, over: row.over), ScoreSide(row.b, over: row.over))
+        let pair = ScorePair(ScoreSide(row.a, in: row), ScoreSide(row.b, in: row))
         if opensTeams {
             pair.accessibilityHidden(true)
                 .overlay {
@@ -43,11 +43,11 @@ struct MatchupHeader: View {
 }
 
 extension ScoreSide {
-    init(_ side: SideScore, over: Bool) {
-        let odds = !over && !side.win.isNone
+    init(_ side: SideScore, in row: MatchupRow) {
+        let odds = !row.over && !side.win.isNone
         self.init(
             id: side.team.id.rawValue, name: side.team.name, picture: side.team.picture, mine: side.team.mine, score: side.score.value.text, kind: side.score.kind.drawn,
-            state: WeekWords.toPlay(side, over: over).first, isPlaying: side.playing > 0, expected: WeekWords.heading(side), odds: odds ? side.win.text : nil,
+            won: WeekWords.winner(row) == side.team.id, expected: WeekWords.heading(side), odds: odds ? side.win.text : nil,
             chance: odds ? side.win.n : nil)
     }
 }

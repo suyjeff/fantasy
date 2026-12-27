@@ -3,9 +3,16 @@ import SwiftUI
 extension View {
   /// A box in a row of them, round where the row ends and nearly square where two meet.
   public func cell(first: Bool, last: Bool, radius: CGFloat = 16) -> some View {
-    let (lead, trail) = (first ? radius : 5, last ? radius : 5)
-    return ground(
-      .box, in: UnevenRoundedRectangle(topLeadingRadius: lead, bottomLeadingRadius: lead, bottomTrailingRadius: trail, topTrailingRadius: trail, style: .continuous))
+    ground(.box, in: Joined.shape(first: first, last: last, outer: radius, inner: 5))
+  }
+}
+
+/// The corners of one of several shapes joined into one: round where the whole ends, nearly square where two meet.
+enum Joined {
+  static func shape(first: Bool, last: Bool, stacked: Bool = false, outer: CGFloat, inner: CGFloat) -> UnevenRoundedRectangle {
+    let (start, end) = (first ? outer : inner, last ? outer : inner)
+    return UnevenRoundedRectangle(
+      topLeadingRadius: start, bottomLeadingRadius: stacked ? end : start, bottomTrailingRadius: end, topTrailingRadius: stacked ? start : end, style: .continuous)
   }
 }
 
@@ -83,7 +90,7 @@ public struct BigFigure: View {
   }
 }
 
-/// Two or three figures that are the answer to the page's question, each a tile on the page in its own colour.
+/// Two or three figures that are the answer to the page's question, joined, each in its own colour.
 public struct FigureTiles: View {
   private let items: [StatItem]
   @Environment(\.dynamicTypeSize) private var size
@@ -92,10 +99,12 @@ public struct FigureTiles: View {
   public init(_ items: [StatItem]) { self.items = items }
 
   public var body: some View {
-    let layout = size.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
+    let stacked = size.isAccessibilitySize
+    let layout = stacked ? AnyLayout(VStackLayout(spacing: Card.seam)) : AnyLayout(HStackLayout(spacing: Card.seam))
     layout {
-      ForEach(items, id: \.self) { item in
-        let ink = item.tone.ink ?? .insight, shape = RoundedRectangle(cornerRadius: 28, style: .continuous)
+      ForEach(Array(items.enumerated()), id: \.element) { index, item in
+        let ink = item.tone.ink ?? .insight
+        let shape = Joined.shape(first: index == 0, last: index == items.count - 1, stacked: stacked, outer: 28, inner: 8)
         VStack(alignment: .leading, spacing: 0) {
           Text(item.value).textRole(.large).lineLimit(1).minimumScaleFactor(0.7).contentTransition(.numericText())
           Text(item.label).textRole(.label)
@@ -136,12 +145,11 @@ public struct WeekTile: Identifiable, Hashable, Sendable {
   }
 }
 
-/// The weeks left, each in the colour of the team he plays. More than fit scroll sideways.
+/// The weeks left, each the jersey of the team he plays with the week for its number. More than fit scroll sideways.
 public struct WeekTiles: View {
   private let weeks: [WeekTile]
   @ScaledMetric(relativeTo: .footnote) private var scale = 1.0
   @Environment(\.colorScheme) private var scheme
-  @Environment(\.theme) private var theme
 
   public init(_ weeks: [WeekTile]) { self.weeks = weeks }
 
@@ -155,24 +163,19 @@ public struct WeekTiles: View {
   private var strip: some View { HStack(spacing: 6) { ForEach(weeks) { tile($0) } } }
 
   private func tile(_ week: WeekTile) -> some View {
-    let fill = week.opponent.map { TeamColor.of($0, dark: scheme == .dark) }
-    return VStack(spacing: 7) {
-      Text("Wk \(week.week)").textRole(.detail)
-      if let opponent = week.opponent {
-        TeamDisc(opponent, size: 40).environment(\.ground, .hero)
-        Text(week.figure).textRole(.figure)
-      } else {
-        Text("Bye").textRole(.label).frame(maxHeight: .infinity)
-      }
+    VStack(spacing: 0) {
+      Jersey(week.opponent, number: "\(week.week)", size: 48).grows()
+      Text(week.opponent ?? "Bye").textRole(.detail).padding(.top, 3)
+      Text(week.figure).textRole(.figure)
     }
     .lineLimit(1)
-    .foregroundStyle(fill.map { TeamColor.words(on: $0).color } ?? Ink.detail.color(in: theme))
-    .padding(.vertical, 12)
-    .padding(.horizontal, 4)
-    .frame(minWidth: 56 * scale, maxWidth: .infinity, maxHeight: .infinity)
+    .foregroundStyle(Ink.words)
+    .padding(.vertical, 10)
+    .padding(.horizontal, 3)
+    .frame(minWidth: 56 * scale, maxWidth: .infinity)
     .background {
       let shape = RoundedRectangle(cornerRadius: 20, style: .continuous)
-      if let fill { shape.fill(fill.color) } else { shape.fill(Ink.box) }
+      if let opponent = week.opponent { shape.fill(TeamColor.of(opponent, dark: scheme == .dark).color.opacity(scheme == .dark ? 0.34 : 0.13)) } else { shape.fill(Ink.box) }
     }
     .accessibilityElement(children: .ignore)
     .accessibilityLabel(week.spoken)

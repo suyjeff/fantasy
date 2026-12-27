@@ -47,6 +47,18 @@ struct TabHead<Side: View>: View {
         }
         .frame(minHeight: 44)
         .onPage()
+        // The page ends under it, and doesn't show through: words over words read as neither.
+        .background {
+            Rectangle().fill(Ink.page)
+                .mask {
+                    VStack(spacing: 0) {
+                        Rectangle()
+                        LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: Card.gap + 4)
+                    }
+                }
+                .padding(.bottom, -4)
+                .ignoresSafeArea(edges: .top)
+        }
     }
 }
 

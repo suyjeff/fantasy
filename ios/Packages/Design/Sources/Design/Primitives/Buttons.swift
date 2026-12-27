@@ -1,7 +1,7 @@
 import SwiftUI
 
 extension View {
-  /// A button in the content: words on a soft capsule. `main` is the one a screen is for.
+  /// A button in the content: words on a capsule of tinted glass. `main` is the one a screen is for.
   public func contentAction(main: Bool = false, wide: Bool = false) -> some View { buttonStyle(CapsuleButton(main: main, wide: wide)) }
 
   /// The one action of a list that is always at hand, floating over it on glass. Only an icon goes in it, so `name` is what VoiceOver says.
@@ -39,16 +39,52 @@ private struct RoundButton: ButtonStyle {
 }
 
 private struct FloatingButton: ButtonStyle {
-  @Environment(\.theme) private var theme
-
   func makeBody(configuration: Configuration) -> some View {
     configuration.label
       .foregroundStyle(Ink.onHero)
       .frame(width: 60, height: 60)
       .contentShape(Circle())
-      .glassEffect(.regular.tint(Ink.hero.color(in: theme)).interactive(), in: Circle())
+      .modifier(TintedGlass(tint: .hero, shape: Circle()))
       .pressed(configuration.isPressed)
       .feelsPress(configuration.isPressed)
+  }
+}
+
+/// Glass in one of the theme's colours, which answers to a finger. The solid one has light along its top edge.
+struct TintedGlass<S: InsettableShape>: ViewModifier {
+  let tint: Ink
+  let shape: S
+  @Environment(\.theme) private var theme
+  @Environment(\.ground) private var ground
+  @Environment(\.colorScheme) private var scheme
+  @Environment(\.colorSchemeContrast) private var contrast
+
+  func body(content: Content) -> some View {
+    let color = tint.color(in: theme, Look(dark: scheme == .dark, high: contrast == .increased), on: ground)
+    content
+      .glassEffect(.regular.tint(color).interactive(), in: shape)
+      .overlay {
+        if tint == .hero, contrast != .increased {
+          shape.strokeBorder(LinearGradient(colors: [.white.opacity(0.5), .white.opacity(0.06)], startPoint: .top, endPoint: .bottom), lineWidth: 1).allowsHitTesting(false)
+        }
+      }
+  }
+}
+
+private struct OnGlass: EnvironmentKey { static let defaultValue = false }
+
+extension EnvironmentValues {
+  /// Whether this is on a bar of glass, where a button is solid: glass doesn't show through glass.
+  fileprivate var onGlass: Bool {
+    get { self[OnGlass.self] }
+    set { self[OnGlass.self] = newValue }
+  }
+}
+
+extension View {
+  /// A bar that floats over the page, as round as a button and what is around it.
+  public func glassBar() -> some View {
+    environment(\.onGlass, true).glassEffect(.regular, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
   }
 }
 
@@ -60,16 +96,23 @@ private struct ButtonFill<S: InsettableShape>: ViewModifier {
   @Environment(\.isEnabled) private var isEnabled
   @Environment(\.colorSchemeContrast) private var contrast
   @Environment(\.ground) private var ground
+  @Environment(\.onGlass) private var onGlass
 
   func body(content: Content) -> some View {
     let filled = main && isEnabled && ground != .hero
-    content
-      .foregroundStyle(!isEnabled ? Ink.detail : filled ? .onHero : destroys ? .down : .accent)
-      .background {
-        if destroys, isEnabled, ground != .page { shape.fill(Ink.down.opacity(Wash.pill)) } else { shape.fill(filled ? Ink.hero : ground == .page ? .panel : .accentFill) }
+    let fill = filled ? Ink.hero : ground == .page ? .panel : .accentFill
+    let words = content.foregroundStyle(!isEnabled ? Ink.detail : filled ? .onHero : destroys ? .down : .accent)
+    Group {
+      if destroys, isEnabled, ground != .page {
+        words.background(Ink.down.opacity(Wash.pill), in: shape)
+      } else if isEnabled, !onGlass {
+        words.modifier(TintedGlass(tint: fill, shape: shape))
+      } else {
+        words.background(fill, in: shape)
       }
-      .overlay { if contrast == .increased, !filled { shape.strokeBorder(Ink.words.opacity(0.5), lineWidth: 1) } }
-      .contentShape(shape)
+    }
+    .overlay { if contrast == .increased, !filled { shape.strokeBorder(Ink.words.opacity(0.5), lineWidth: 1) } }
+    .contentShape(shape)
   }
 }
 

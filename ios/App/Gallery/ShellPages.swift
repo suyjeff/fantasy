@@ -61,7 +61,7 @@ struct PairsPage: View {
         ForEach([side(true, .live), side(true, .projected), side(true, .final)], id: \.kind) { mine in
             ScorePair(mine, side(false, mine.kind)).onPage().said("\(mine.spoken), against \(side(false, mine.kind).spoken)")
         }
-        ScorePair(side(true, .live), side(false, .live), small: true).onPage().said("The same, smaller")
+        ForEach([ScoreKind.live, .final], id: \.self) { kind in ScorePair(side(true, kind), side(false, kind), small: true).onPage().said("The same, smaller") }
         Panel("Marks") {
             VStack(spacing: 12) {
                 pair(.swap)
@@ -83,7 +83,7 @@ struct PairsPage: View {
         let isLive = kind == .live, isOver = kind == .final
         return ScoreSide(
             id: mine ? "1" : "2", name: mine ? "Marlow Mudlarks" : Longest.team, picture: nil, mine: mine, score: mine ? "88.1" : "104.2", kind: kind,
-            state: isOver ? "All played" : isLive ? "3 playing" : "9 to play", isPlaying: isLive, expected: isLive ? "121.4" : nil, odds: isOver ? nil : mine ? "28%" : "72%",
+            won: isOver && !mine, expected: isLive ? "121.4" : nil, odds: isOver ? nil : mine ? "28%" : "72%",
             chance: isOver ? nil : mine ? 0.28 : 0.72)
     }
 }

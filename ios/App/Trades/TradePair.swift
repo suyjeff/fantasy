@@ -26,10 +26,12 @@ struct TradePair: View {
     let second: Half
     /// Whether each player opens his tray.
     var opens = false
+    /// Two cards on the page, where there is no card to be in.
+    var isOpen = false
     @Environment(\.dynamicTypeSize) private var size
 
     var body: some View {
-        Pair(.inset, mark: .swap) { place in
+        Pair(isOpen ? .cards : .inset, mark: .swap) { place in
             HalfView(half: place == .first ? first : second, opens: opens)
                 // Clear of the mark.
                 .padding(place == .first ? .trailing : .leading, size.isAccessibilitySize ? 0 : 4)
@@ -67,7 +69,7 @@ private struct HalfView: View {
         HStack(spacing: 8) {
             Face(player: one.player, size: 34)
             VStack(alignment: .leading, spacing: 0) {
-                Text(one.player.unit ? TeamColor.name(one.player.nfl ?? one.player.short) : one.player.short)
+                Text(one.player.brief)
                     .textRole(.detail).lineLimit(size.isAccessibilitySize ? nil : 1).minimumScaleFactor(0.8)
                 line(one)
             }
@@ -78,7 +80,7 @@ private struct HalfView: View {
     private func alone(_ one: TradePair.Half.One) -> some View {
         VStack(spacing: 0) {
             Face(player: one.player, size: 60).padding(.bottom, 4)
-            Text(one.player.name).textRole(.detail).lineLimit(2).minimumScaleFactor(0.8)
+            Text(one.player.full).textRole(.detail).lineLimit(2).minimumScaleFactor(0.8)
             line(one)
         }
         .multilineTextAlignment(.center)
@@ -107,12 +109,11 @@ struct WhatChanges: View {
         if !rows.isEmpty {
             Panel("Trade Impact") {
                 heads.padding(.top, 4).padding(.bottom, 6).accessibilityHidden(true)
-                Comparison(rows.map { ComparisonRow($0.title, $0.figures, best: nil, isChange: true) }, names: slice.sides.map { $0.team.mine ? "For you" : "For \($0.team.name)" })
-                if let title = slice.leverage?.mineTitle, !title.isNone {
-                    ListRow("Your title odds") { IconDisc(.trophy, size: 40, gold: true) } detail: {} figures: { RowFigures(title.text, tone: .change(title.text)) }
-                        .said(Spoken.sentence(["Your title odds", Spoken.figure(title.text)]))
+                VStack(spacing: 5) {
+                    Comparison(rows.map { ComparisonRow($0.title, $0.figures, best: $0.best, isChange: true) }, names: slice.sides.map { $0.team.mine ? "For you" : "For \($0.team.name)" })
+                    if let title = slice.leverage?.mineTitle, !title.isNone { FactBar("Your title odds", icon: .trophy, title.text, tone: .change(title.text)) }
+                    if let gain = slice.yours { FactBar("With your projections", gain.text, unit: "pts/wk", tone: .change(gain.text)) }
                 }
-                if let gain = slice.yours { FigureRow("With your projections", gain.text, unit: "pts/wk", tone: .change(gain.text)) }
             }
         }
     }

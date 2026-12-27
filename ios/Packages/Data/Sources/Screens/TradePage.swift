@@ -82,9 +82,15 @@ public enum TradeWords {
   /// What a trade does for every team in it, in the order of its sides. The playoffs only with two.
   public static func changes(_ slice: DealSlice) -> [CompareWords.Row] {
     let odds: [Figure]? = slice.sides.count == 2 ? slice.leverage.map { [$0.mine, $0.theirs] } : nil
-    return [("Points a week", slice.sides.map(\.net)), ("Playoff odds", odds ?? []), ("Expert value", slice.sides.map(\.value))].compactMap { title, figures in
-      figures.contains { !$0.isNone } ? .init(title: title, figures: figures.map(\.text), best: nil) : nil
+    return [("Pts/wk", slice.sides.map(\.net)), ("Playoff odds", odds ?? []), ("Expert value", slice.sides.map(\.value))].compactMap { title, figures in
+      figures.contains { !$0.isNone } ? .init(title: title, figures: figures.map(\.text), best: gainer(figures)) : nil
     }
+  }
+  /// Whoever gains the most. Nobody does where all lose, or two gain the same.
+  private static func gainer(_ figures: [Figure]) -> Int? {
+    let values = figures.map { $0.n ?? 0 }
+    guard let most = values.max(), most > 0, values.count(where: { $0 == most }) == 1 else { return nil }
+    return values.firstIndex(of: most)
   }
   /// A trade in words, to send with its link: whom it is for, your note, what each team gets, and what comes of it.
   public static func message(_ slice: ShareTradeSlice) -> String {
@@ -140,7 +146,7 @@ public enum CompareWords {
     }
     let reads = slice.columns.contains { $0.yours != nil }
     return [
-      row("Points a week", .lineup) { $0.lineup.text },
+      row("Pts/wk", .lineup) { $0.lineup.text },
       // Short enough to stand between two figures.
       reads ? row("Your projections", .yours) { ($0.yours ?? $0.lineup).text } : nil,
       row("Playoff odds", .playoffs) { $0.playoffs.text },

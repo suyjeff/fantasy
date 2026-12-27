@@ -46,8 +46,10 @@ import Testing
   @Test("What a trade comes to, and what it does for each side") func outcome() throws {
     var deal = try read("wk13", "deal", DealSlice.self)[0]
     #expect(TradeWords.outcome(deal) == "Better for you in 3 of 5 weeks")
-    #expect(TradeWords.changes(deal).map(\.title) == ["Points a week", "Playoff odds", "Expert value"])
-    #expect(TradeWords.changes(deal).allSatisfy { $0.best == nil })
+    #expect(TradeWords.changes(deal).map(\.title) == ["Pts/wk", "Playoff odds", "Expert value"])
+    // Whoever gains more is ahead, and nobody where nobody gains.
+    for row in TradeWords.changes(deal) { #expect(row.best.map { row.figures[$0].hasPrefix("+") } ?? true) }
+    #expect(TradeWords.changes(deal)[0].best != nil)
     deal.word = "Worse for you"
     deal.leverage = nil
     #expect(TradeWords.outcome(deal) == "Worse for you, better in 3 of 5 weeks" && TradeWords.changes(deal).count == 2)
@@ -63,7 +65,7 @@ import Testing
     }
     let slice = try read("wk13", "compare", CompareSlice.self)[0]
     let row = try #require(CompareWords.rows(slice).first)
-    #expect(row.title == "Points a week" && row.figures == slice.columns.map(\.lineup.text))
+    #expect(row.title == "Pts/wk" && row.figures == slice.columns.map(\.lineup.text))
   }
   @Test("The same trade put together another way is the same trade") func same() throws {
     let settings = try read("wk13", "settings", SettingsSlice.self)[0]

@@ -59,7 +59,7 @@ public enum WhatIfWords {
   /// The games that move your odds most, first to last.
   public static func top(_ slice: WhatIfSlice) -> [WhatIfGame] { slice.top.compactMap { key in slice.games.first { $0.key == key } } }
   public struct Week: Equatable, Sendable {
-    /// "Week 13 Games", or "Other Week 13 Games" where some of them are among those that matter most.
+    /// "Week 13 Games", or "Other Week 13 Games" where some of them are among the key ones.
     public var title: String
     public var games: [WhatIfGame]
   }

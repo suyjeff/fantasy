@@ -60,13 +60,13 @@ struct SettingsTray: View {
 
     private var notifications: some View {
         Panel("Notifications and Sounds") {
-            Switch("Weekly Power Rank", "Sent when it comes out, usually Tuesday at 6 AM Eastern.", isOn: Binding { app.tellsReveal } set: { on in Task { await app.tellReveal(on) } })
+            OnOff("Weekly Power Rank", "Sent when it comes out, usually Tuesday at 6 AM Eastern.", isOn: Binding { app.tellsReveal } set: { on in Task { await app.tellReveal(on) } })
             if app.refused, let settings = URL(string: UIApplication.openNotificationSettingsURLString) {
                 Reasons([Reason("Notifications are off for CeeEmCee in iOS Settings.", .warn)]).padding(.vertical, 12)
                 Button("Open iOS Settings") { open(settings) }.contentAction()
             }
             SoftLine()
-            Switch("Sounds", "Played for taps, choices and results. Silent mode turns them off too.", isOn: Binding { app.sounds } set: { app.sounds = $0 })
+            OnOff("Sounds", "Played for taps, choices and results. Silent mode turns them off too.", isOn: Binding { app.sounds } set: { app.sounds = $0 })
         }
     }
 
@@ -155,9 +155,9 @@ private struct Forecast: View {
         let shown = sliding ?? now
         VStack(alignment: .leading, spacing: 0) {
             FigureRow("Playoff weight", SettingsWords.weight(shown)).accessibilityHidden(true)
-            Slider(value: Binding { shown } set: { sliding = $0 }, in: 0...SettingsWords.weights.most, step: SettingsWords.weights.step) {
-                Text("Playoff weight")
-            } onEditingChanged: { held in
+            ValueSlider(
+                "Playoff weight", value: Binding { shown } set: { sliding = $0 }, in: 0...SettingsWords.weights.most, step: SettingsWords.weights.step, said: SettingsWords.spoken(weight: shown)
+            ) { held in
                 isHeld = held
                 if !held { settle(now) }
             }
@@ -166,8 +166,6 @@ private struct Forecast: View {
                 guard sliding != nil, !isHeld, (try? await Task.sleep(for: .seconds(1))) != nil else { return }
                 if !isHeld { settle(now) }
             }
-            .frame(minHeight: 44)
-            .accessibilityValue(SettingsWords.spoken(weight: shown))
             .feels(.tick, shown)
             Text("How much each fantasy playoff week counts. A regular week is 1×.").detailed().fixedSize(horizontal: false, vertical: true)
         }
@@ -180,7 +178,7 @@ private struct Forecast: View {
 }
 
 /// Something that is on or off, and what it does.
-private struct Switch: View {
+private struct OnOff: View {
     let name: String
     let detail: String
     @Binding var isOn: Bool
@@ -188,17 +186,14 @@ private struct Switch: View {
     init(_ name: String, _ detail: String, isOn: Binding<Bool>) { (self.name, self.detail, _isOn) = (name, detail, isOn) }
 
     var body: some View {
-        Toggle(isOn: $isOn) {
+        Switch(isOn: $isOn) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(name).textRole(.body)
                 Text(detail).detailed()
             }
             .fixedSize(horizontal: false, vertical: true)
-            .padding(.trailing, 12)
         }
-        .frame(minHeight: 44)
         .padding(.vertical, 10)
-        .feels(.toggle, isOn)
     }
 }
 

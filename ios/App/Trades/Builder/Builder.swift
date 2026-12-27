@@ -37,7 +37,7 @@ struct Builder: View {
             .navigationDestination(for: TeamID.self) { DealRosterPage(team: $0, league: league, edit: edit) }
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) { Button { dismiss() } label: { Label("Minimize", icon: .down) } }
-                ToolbarItem(placement: .topBarTrailing) { Button(role: .destructive) { app.discard() } label: { Label("Discard", icon: .trash) } }
+                ToolbarItem(placement: .topBarTrailing) { Button(role: .destructive) { app.discard() } label: { Label("Discard", icon: .trash) }.tint(Ink.down.color(in: app.theme)) }
             }
         }
         .sheet(isPresented: $isSharing) {
@@ -157,9 +157,9 @@ private struct SidePanel: View {
 
     @ViewBuilder private func row(_ sent: DealPlayer) -> some View {
         if isMany {
-            ListRow(sent.player.name) { Face(player: sent.player) } detail: { destination(sent) } figures: { ScoreText(sent.perWeek.text, .projected) }
+            ListRow(sent.player.full) { Face(player: sent.player) } detail: { destination(sent) } figures: { ScoreText(sent.perWeek.text, .projected) }
         } else {
-            ListRow(sent.player.name, detail: [sent.player.pos, sent.player.nfl].compactMap { $0 }.joined(separator: ", ")) { Face(player: sent.player) } figures: {
+            ListRow(sent.player.full, detail: [sent.player.pos, sent.player.nfl].compactMap { $0 }.joined(separator: ", ")) { Face(player: sent.player) } figures: {
                 ScoreText(sent.perWeek.text, .projected)
             }
             .said(Spoken.sentence([sent.player.spoken, sent.perWeek.isNone ? nil : "\(sent.perWeek.text) points a week"]))
@@ -210,7 +210,7 @@ private struct Verdict: View {
         .padding(.trailing, 18)
         .padding(.vertical, 12)
         .frame(minHeight: 60)
-        .glassEffect(.regular, in: .rect(cornerRadius: 28, style: .continuous))
+        .glassBar()
         .padding(.horizontal, Card.margin)
         .padding(.bottom, 8)
         .motion(.settle, value: slice.net.text)

@@ -56,6 +56,11 @@ public enum WeekWords {
     let pieces = toPlay(side, over: over)
     return pieces.isEmpty ? nil : pieces.joined(separator: ", ")
   }
+  /// Whoever has more points once it is over. Nil while it isn't, and for a tie.
+  public static func winner(_ row: MatchupRow) -> TeamID? {
+    guard row.over, let a = row.a.score.value.n, let b = row.b.score.value.n, a != b else { return nil }
+    return a > b ? row.a.team.id : row.b.team.id
+  }
   /// Where a score that isn't a projection or a final is heading.
   public static func heading(_ side: SideScore) -> String? {
     switch side.score.kind {

@@ -26,6 +26,14 @@ private struct MatchupPage: View {
         let (a, b) = (slice.matchup.a.team, slice.matchup.b.team)
         MatchupHeader(row: slice.matchup, opensTeams: true).onPage()
         Panel("Lineups") {
+            // At each side's edge, over its players.
+            HStack(spacing: 12) {
+                StillOn(side: slice.matchup.a, over: slice.matchup.over)
+                Spacer(minLength: 0)
+                StillOn(side: slice.matchup.b, over: slice.matchup.over)
+            }
+            .detailed()
+            .accessibilityHidden(true)
             Lines(slice.pairs) { pair in SlotRow(slot: pair.slot, a: pair.a, b: pair.b, teams: (a, b)) }
         }
         if !slice.deciders.isEmpty {
@@ -116,7 +124,7 @@ private struct SlotRow: View {
                 HStack(spacing: 8) {
                     if !trails { Face(player: player, size: 36) }
                     VStack(alignment: trails ? .trailing : .leading, spacing: 0) {
-                        Text(player.unit ? TeamColor.name(player.nfl ?? player.short) : player.short).textRole(.detail).lineLimit(size.isAccessibilitySize ? nil : 1).minimumScaleFactor(0.8)
+                        Text(player.brief).textRole(.detail).lineLimit(size.isAccessibilitySize ? nil : 1).minimumScaleFactor(0.8)
                         // His score is next to him, and how far his game is gives way to it.
                         ViewThatFits(in: .horizontal) {
                             HStack(alignment: .firstTextBaseline, spacing: 6) {

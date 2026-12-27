@@ -196,7 +196,7 @@ private struct RevealPage: View {
             Panel("Best at Each Position") {
                 Lines(slice.stars) { star in
                     let whose = star.started ? star.team.name : "\(star.team.name)’s bench"
-                    ListRow(star.player.name, detail: "\(star.pos), \(whose)") { Face(player: star.player, marked: false) } figures: { RowFigures(star.pts.text) }
+                    ListRow(star.player.full, detail: "\(star.pos), \(whose)") { Face(player: star.player, marked: false) } figures: { RowFigures(star.pts.text) }
                         .said(Spoken.sentence([star.player.name, Spoken.position(star.pos), whose, "\(star.pts.text) points"]))
                 }
             }
@@ -204,7 +204,7 @@ private struct RevealPage: View {
         if !slice.games.isEmpty {
             GroupTitle("Results")
             ForEach(Array(slice.games.enumerated()), id: \.offset) { _, game in
-                ScorePair(side(game.a, game.pa), side(game.b, game.pb), small: true)
+                ScorePair(side(game.a, game.pa, game.winner), side(game.b, game.pb, game.winner), small: true, titled: true)
                     .said(Spoken.sentence(["\(game.a.name) \(game.pa.text)", "\(game.b.name) \(game.pb.text)", game.winner == game.a.id ? "\(game.a.name) won" : game.winner == game.b.id ? "\(game.b.name) won" : "tied"]))
                     .onPage()
             }
@@ -225,8 +225,8 @@ private struct RevealPage: View {
         if let miss = mine.miss { out.append(Reason(RevealWords.miss(miss), miss.decisive ? .neg : .warn)) }
         return out
     }
-    private func side(_ team: TeamRef, _ points: Slices.Figure) -> ScoreSide {
-        ScoreSide(id: team.id.rawValue, name: team.name, picture: team.picture, mine: team.mine, score: points.text, kind: .final)
+    private func side(_ team: TeamRef, _ points: Slices.Figure, _ winner: TeamID?) -> ScoreSide {
+        ScoreSide(id: team.id.rawValue, name: team.name, picture: team.picture, mine: team.mine, score: points.text, kind: .final, won: winner == team.id)
     }
 }
 

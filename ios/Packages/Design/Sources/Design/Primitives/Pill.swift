@@ -51,6 +51,20 @@ public struct Pill: View {
   }
 }
 
+/// A figure on its own colour, where up or down is what it is there for.
+public struct WashedFigure: View {
+  private let text: String
+  private let tone: Tone
+
+  public init(_ text: String, tone: Tone) { (self.text, self.tone) = (text, tone) }
+
+  public var body: some View {
+    Text(text).textRole(.large).toned(tone).contentTransition(.numericText()).lineLimit(1).minimumScaleFactor(0.7)
+      .padding(.horizontal, 10).padding(.vertical, 1)
+      .background(tone == .neutral ? AnyShapeStyle(Ink.words.opacity(0.07)) : tone.wash, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+  }
+}
+
 /// Whose he is: a fantasy team's picture and name, where its page opens.
 public struct TeamPill: View {
   private let name: String

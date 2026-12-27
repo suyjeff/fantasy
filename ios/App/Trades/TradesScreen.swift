@@ -247,7 +247,7 @@ private struct TargetsPart: View {
         if rows.isEmpty {
             EmptyState("No Upgrades at This Position", icon: .nobody, detail: "No player on another team would start for you. Choose another position.").padding(.top, 60)
         } else {
-            FigureKey("Player", "Points gained a week")
+            FigureKey("Player", "Pts/wk gained")
             ForEach(Array(rows.enumerated()), id: \.element.player.id) { index, row in
                 PlayerLine(
                     row.player, detail: Self.owner(row), note: row.form.map { [$0.label, $0.text].compactMap { $0 }.joined(separator: ": ") },

@@ -40,13 +40,8 @@ struct GlanceView: View {
             big(mine)
             big(theirs, quiet: true).padding(.top, 8)
             Spacer(minLength: 6)
-            if let share = mine.share, mine.win != nil { OddsBar(share, mine: .first) }
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text(odds(mine) ?? mine.left ?? glance.title).textRole(.label).fixedSize()
-                Spacer(minLength: 0)
-                age(glance)
-            }
-            .padding(.top, 6)
+            if let share = mine.share, mine.win != nil { OddsBar(share, mine: .first, teams: (id(mine), id(theirs))) }
+            Text(odds(mine) ?? mine.left ?? glance.title).textRole(.label).fixedSize().padding(.top, 6)
         }
         .foregroundStyle(Ink.words)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
@@ -69,11 +64,7 @@ struct GlanceView: View {
     /// The two of them facing, with their names.
     private func medium(_ glance: Glance, _ mine: Glance.Side, _ theirs: Glance.Side) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(glance.title).textRole(.label).lineLimit(1).layoutPriority(1)
-                Spacer(minLength: 0)
-                age(glance)
-            }
+            Text(glance.title).textRole(.label).lineLimit(1)
             Spacer(minLength: 4)
             HStack(alignment: .top, spacing: 16) {
                 column(mine, .leading)
@@ -83,7 +74,7 @@ struct GlanceView: View {
             if let share = mine.share, let win = mine.win {
                 HStack(spacing: 10) {
                     Text(win).fixedSize()
-                    OddsBar(share, mine: .first)
+                    OddsBar(share, mine: .first, teams: (id(mine), id(theirs)))
                     if let theirs = theirs.win { Text(theirs).fixedSize() }
                 }
                 .textRole(.smallFigure)
@@ -103,21 +94,13 @@ struct GlanceView: View {
         .frame(maxWidth: .infinity, alignment: Alignment(horizontal: alignment, vertical: .center))
     }
 
-    private func age(_ glance: Glance) -> some View {
-        Text(glance.age(now)).textRole(.detail).foregroundStyle(Ink.detail).lineLimit(1).minimumScaleFactor(0.7)
-    }
-
     // ---------- The Lock Screen ----------
 
     private func rectangle(_ glance: Glance, _ mine: Glance.Side, _ theirs: Glance.Side) -> some View {
         VStack(alignment: .leading, spacing: 1) {
             line(mine)
             line(theirs)
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                if let odds = odds(mine) ?? mine.left { Text(odds).textRole(.label).lineLimit(1).layoutPriority(1) }
-                Spacer(minLength: 0)
-                age(glance)
-            }
+            if let odds = odds(mine) ?? mine.left { Text(odds).textRole(.label).lineLimit(1) }
         }
         .foregroundStyle(Ink.words)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
@@ -163,6 +146,7 @@ struct GlanceView: View {
     private var none: String { glance == nil ? "Open the app to pick a league" : "No game this week" }
 
     private func kind(_ side: Glance.Side) -> Design.ScoreKind { Design.ScoreKind(rawValue: side.kind.rawValue) ?? .final }
+    private func id(_ side: Glance.Side) -> String { side.id ?? side.name }
     private func odds(_ side: Glance.Side) -> String? { side.win.map { "\($0) to win" } }
 
     private var spoken: String {

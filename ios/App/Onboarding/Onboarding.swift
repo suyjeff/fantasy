@@ -35,7 +35,7 @@ struct Onboarding: View {
             .scrollDismissesKeyboard(.interactively)
             // Over the keyboard, which is up from the start.
             .safeAreaBar(edge: .bottom, spacing: 0) { go }
-            .background(Ink.page)
+            .modifier(BehindKeyboard())
             // The page says it larger. The next one's way back has it from here.
             .navigationTitle("Find Your League")
             .toolbar(removing: .title)
@@ -45,6 +45,7 @@ struct Onboarding: View {
             }
             .navigationDestination(isPresented: $isPicking) { picks }
         }
+        .modifier(BehindKeyboard())
         .onAppear { isTyping = true }
         .onDisappear { looking?.cancel() }
         .onChange(of: provider) { reset() }
@@ -101,7 +102,6 @@ struct Onboarding: View {
             }
         }
         .contentAction(main: true, wide: true)
-        .disabled(looking != nil || !isReady)
         .accessibilityIdentifier("find")
         .padding(.horizontal, Card.margin)
         .padding(.vertical, 10)
@@ -123,7 +123,13 @@ struct Onboarding: View {
     }
 
     private func find() {
-        guard isReady, looking == nil else { return }
+        guard looking == nil else { return }
+        guard isReady else {
+            trouble = isEspn ? "Type your league’s address or ID first." : "Type your username first."
+            isTyping = true
+            Feel.error.play()
+            return
+        }
         (found, trouble) = (nil, nil)
         let (provider, typed) = (provider, typed[provider] ?? "")
         looking = Task {
@@ -224,4 +230,9 @@ private struct Choice: View {
         .accessibilityLabel(Spoken.sentence([name, detail]))
         .accessibilityIdentifier("pick \(name)")
     }
+}
+
+/// The page's colour to the screen's edges, under the keyboard too, whose corners are round.
+private struct BehindKeyboard: ViewModifier {
+    func body(content: Content) -> some View { content.background { Rectangle().fill(Ink.page).ignoresSafeArea() } }
 }

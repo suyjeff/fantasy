@@ -92,17 +92,18 @@ public struct MenuChip: View {
   }
 
   public var body: some View {
-    let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
-    HStack(spacing: 5) {
-      Text(title).textRole(.body).multilineTextAlignment(.leading)
-      IconImage(.down, size: 15, relativeTo: .subheadline).opacity(0.6)
+    let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
+    HStack(spacing: 4) {
+      Text(title).textRole(.label).multilineTextAlignment(.leading)
+      IconImage(.down, size: 14, relativeTo: .footnote).opacity(0.7)
     }
     .foregroundStyle(on ? Ink.onHero : .words)
-    .padding(.leading, 14)
-    .padding(.trailing, 11)
+    .padding(.leading, 13)
+    .padding(.trailing, 9)
     .padding(.vertical, 4)
-    .frame(minHeight: 36)
-    .background { shape.fill(on ? Ink.hero : .panel) }
+    .frame(minHeight: 32)
+    // A shade of the page: as white as a card it would be one of them.
+    .background { if on { shape.fill(Ink.hero) } else { shape.fill(Ink.words.opacity(0.08)) } }
     .overlay { if contrast == .increased { shape.strokeBorder(Ink.words.opacity(0.5), lineWidth: 1) } }
     .frame(minHeight: 44)
     .contentShape(Rectangle())
@@ -118,10 +119,10 @@ public struct ActionChip: View {
   public var body: some View {
     Text(title).textRole(.label)
       .foregroundStyle(Ink.onHero)
-      .padding(.horizontal, 14)
+      .padding(.horizontal, 13)
       .padding(.vertical, 4)
-      .frame(minHeight: 36)
-      .background(Ink.hero, in: .rect(cornerRadius: 18, style: .continuous))
+      .frame(minHeight: 32)
+      .background(Ink.hero, in: .rect(cornerRadius: 16, style: .continuous))
       .frame(minHeight: 44)
       .contentShape(Rectangle())
   }

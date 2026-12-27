@@ -13,7 +13,7 @@ struct WaiverTray: View {
         Asked(league, about: .waiver(id)) {
             try await league.ask(.waiver, PlayerArg(id))
         } content: { slice in
-            TrayPage(slice.player.name, shows: .waiver(slice.player.id), named: true) { WaiverPage(slice: slice) }
+            TrayPage(slice.player.full, shows: .waiver(slice.player.id), named: true) { WaiverPage(slice: slice) }
                 .inTeamColour(of: slice.player)
         }
     }
@@ -39,7 +39,7 @@ private struct WaiverPage: View {
         var out: [StatItem] = []
         if let gain = claim.gain, let unit = claim.unit {
             let rate = unit == "pts/wk"
-            out.append(StatItem(rate ? "Points a week" : unit.hasPrefix("week") ? "Gain in \(unit)" : unit.prefix(1).uppercased() + unit.dropFirst(), gain, tone: gain.hasPrefix("+") ? .pos : .neutral))
+            out.append(StatItem(rate ? "Pts/wk gained" : unit.hasPrefix("week") ? "Gain in \(unit)" : unit.prefix(1).uppercased() + unit.dropFirst(), gain, tone: gain.hasPrefix("+") ? .pos : .neutral))
         }
         if let bid = claim.bid { out.append(StatItem("Bid", bid.bid.text)) }
         if !slice.left.isNone { out.append(StatItem("FAAB left", slice.left.text)) }

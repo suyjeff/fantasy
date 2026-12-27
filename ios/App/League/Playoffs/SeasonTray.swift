@@ -70,7 +70,7 @@ private struct SeasonPage: View {
             GroupTitle("Key Games and Streaks")
             ForEach(Array(games.enumerated()), id: \.offset) { _, game in
                 Level(game.heading)
-                ScorePair(side(game.winner, game.scores.winner), side(game.loser, game.scores.loser), small: true)
+                ScorePair(side(game.winner, game.scores.winner, won: true), side(game.loser, game.scores.loser), small: true, titled: true)
                     .said("\(game.winner.name) beat \(game.loser.name), \(game.scores.winner) to \(game.scores.loser)")
                     .onPage()
             }
@@ -104,7 +104,7 @@ private struct SeasonPage: View {
         }
     }
 
-    private func side(_ team: TeamRef, _ score: String) -> ScoreSide {
-        ScoreSide(id: team.id.rawValue, name: team.name, picture: team.picture, mine: team.mine, score: score, kind: .final)
+    private func side(_ team: TeamRef, _ score: String, won: Bool = false) -> ScoreSide {
+        ScoreSide(id: team.id.rawValue, name: team.name, picture: team.picture, mine: team.mine, score: score, kind: .final, won: won)
     }
 }

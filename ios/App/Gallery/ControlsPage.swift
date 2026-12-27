@@ -14,7 +14,7 @@ struct ControlsPage: View {
             FilterRow {
                 OptionMenu("Shown", selection: $shown, options: [.init("all", "Everyone"), .init("free", "Free agents"), .init("mine", "Your team")])
                 MenuChip("WR", on: true)
-                MenuChip("Sorted by points a week")
+                MenuChip("Sort by Pts/wk")
             }
         }
         Panel("Buttons") {
@@ -37,8 +37,8 @@ struct ControlsPage: View {
         Panel("A Menu Beside a Title") {
             OptionMenu("Weeks ahead", selection: $weeks, options: [.init("season", "Regular Season", detail: "Every week counts the same"), .init("playoffs", "Through the Playoffs")], look: .words)
         } content: {
-            Toggle(isOn: $on) { Text("Weekly Power Rank").textRole(.body) }.frame(minHeight: 44)
-            Slider(value: $value, in: 0...1, step: 0.1) { Text("Playoff weight") }.frame(minHeight: 44)
+            Switch(isOn: $on) { Text("Weekly Power Rank").textRole(.body) }
+            ValueSlider("Playoff weight", value: $value, in: 0...1, step: 0.1, said: Spoken.figure(value.formatted(.percent)))
         }
     }
 }

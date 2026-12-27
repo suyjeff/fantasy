@@ -54,8 +54,8 @@ private struct StartSitPage: View {
         edge
         let reasons = (slice.why.map { [Reason($0, .pos)] } ?? []) + slice.reasons.map { Reason($0) }
         if !reasons.isEmpty { Panel("Reasons") { Reasons(reasons) } }
-        let defenses = choices.compactMap { choice in choice.facts?.matchup.map { Reason($0.text, $0.tone.drawn, claim: choice.player.short) } }
-        if !defenses.isEmpty { Panel("Opposing Defenses") { Reasons(defenses) } }
+        let faced = choices.filter { $0.facts?.matchup != nil }
+        if !faced.isEmpty { Panel("Matchups") { Lines(faced) { choice in if let matchup = choice.facts?.matchup { Faced(player: choice.player, matchup: matchup) } } } }
         if !slice.scenarios.isEmpty { Panel("Reasons to Switch") { Reasons(slice.scenarios.map { Reason($0.text) }) } }
     }
 
@@ -70,27 +70,38 @@ private struct StartSitPage: View {
                         ForEach([a, b]) { choice in Opens(.player(choice.id), said: choice.spoken, press: .tile) { Color.clear.frame(maxHeight: .infinity) } }
                     }
                 }
-            Comparison(rows([a, b]), names: [a.player.name, b.player.name]).padding(.horizontal, 14).padding(.top, 8)
+            Comparison(rows([a, b]), names: [a.player.full, b.player.full]).padding(.horizontal, 14).padding(.top, 8)
         }
     }
 
     /// Three or four: each at the head of his column.
     private func several(_ choices: [Choice]) -> some View {
         Panel {
-            MeasureRow(nil) {
+            MeasureRow {
                 ForEach(choices) { choice in
                     Opens(.player(choice.id), said: choice.spoken, press: .tile) {
                         VStack(spacing: 4) {
                             Face(player: choice.player, size: 44)
-                            Text(choice.player.short).textRole(choice.picked ? .label : .detail).lineLimit(1).minimumScaleFactor(0.8)
+                            Text(choice.player.brief).textRole(choice.picked ? .label : .detail).lineLimit(1).minimumScaleFactor(0.8)
                             Text(choice.game).detailed().multilineTextAlignment(.center).lineLimit(2)
                         }
                         .frame(maxWidth: .infinity)
                     }
                 }
+            } corner: {
+                // Whom it comes down to, before the figures that say why.
+                VStack(alignment: .leading, spacing: 2) {
+                    if let pick = choices.first(where: \.picked) {
+                        Text("Start").detailed()
+                        Text(pick.player.brief).textRole(.title).lineLimit(2).minimumScaleFactor(0.7)
+                    } else {
+                        Text("No clear pick").textRole(.title).lineLimit(2).minimumScaleFactor(0.7)
+                    }
+                }
+                .padding(.top, size.isAccessibilitySize ? 0 : 8)
             }
-            .padding(.bottom, 8)
-            Comparison([row("Odds to score most", choices.map(\.option.top))] + rows(choices), names: choices.map(\.player.name))
+            .padding(.bottom, 10)
+            Comparison([row("Odds to score most", choices.map(\.option.top))] + rows(choices), names: choices.map(\.player.full))
         }
     }
 
@@ -124,6 +135,18 @@ private struct StartSitPage: View {
     }
 }
 
+/// The defense one of them is up against: what it gives up to his position, and in a word what that makes of his game.
+private struct Faced: View {
+    let player: PlayerRef
+    let matchup: ReasonLine
+
+    var body: some View {
+        let word = matchup.tone == .pos ? "Easy" : matchup.tone == .neg ? "Tough" : "Average"
+        ListRow(player.brief, detail: matchup.text) { Face(player: player, size: 36, marked: false) } figures: { Pill(word, tone: matchup.tone.drawn) }
+            .said(Spoken.sentence([player.name, word, matchup.text]))
+    }
+}
+
 /// One of two, with his odds as the figure.
 private struct ChoiceHalf: View {
     let choice: Choice
@@ -133,7 +156,7 @@ private struct ChoiceHalf: View {
     var body: some View {
         Face(player: choice.player, size: 56)
         // As tall for a long name as for a short one, so the two figures stand level.
-        Text(choice.player.name).textRole(.label).lineLimit(2).minimumScaleFactor(0.85).frame(height: size.isAccessibilitySize ? nil : names).padding(.top, 8)
+        Text(choice.player.full).textRole(.label).lineLimit(2).minimumScaleFactor(0.85).frame(height: size.isAccessibilitySize ? nil : names).padding(.top, 8)
         Text(choice.game).detailed().lineLimit(1).minimumScaleFactor(0.85)
         Text(choice.option.top.text).textRole(.hero).contentTransition(.numericText()).lineLimit(1).minimumScaleFactor(0.6).padding(.top, 6)
         Text("to score more").detailed()

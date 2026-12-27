@@ -86,7 +86,7 @@ private struct TeamPage: View {
                 StatItem(
                     "Power Rank", slice.powerRank.map(Figures.place) ?? "–", note: slice.hold.map { .plain($0.drops) },
                     said: slice.powerRank.map { "Power Rank, \(Figures.place($0)) of \(slice.teams)" }),
-                StatItem("Points a week", slice.ppg.text),
+                StatItem("Pts/wk", slice.ppg.text),
             ])
             let chances = [slice.playoffs.isNone ? nil : StatItem("Playoff odds", slice.playoffs.text), slice.title.isNone ? nil : StatItem("Title odds", slice.title.text)].compactMap { $0 }
             if !chances.isEmpty { StatCells(chances) }

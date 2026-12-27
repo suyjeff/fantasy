@@ -110,7 +110,8 @@ struct ResultPair: View {
         let played = game.state == .live || game.state == .final
         return ScoreSide(
             id: side.team?.id.rawValue ?? "", name: side.team?.name ?? BracketWords.open(side), picture: side.team?.picture, mine: side.team?.mine == true,
-            score: BracketWords.figure(side, in: game) ?? "–", kind: played ? game.state == .live ? .live : .final : .projected)
+            score: BracketWords.figure(side, in: game) ?? "–", kind: played ? game.state == .live ? .live : .final : .projected,
+            won: game.winner != nil && game.winner == side.team?.id)
     }
 }
 

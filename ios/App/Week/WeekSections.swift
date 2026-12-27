@@ -31,7 +31,9 @@ struct WeekSectionView: View {
                 DecisionBanner(move: move)
             }
         case .playing:
-            Panel("Your Starters") { Lines(WeekWords.mine(week.playing)) { PlayingRow(playing: $0) } }
+            Panel("Your Starters") {
+                if let mine = [week.matchup?.a, week.matchup?.b].compactMap({ $0 }).first(where: \.team.mine) { StillOn(side: mine, over: week.matchup?.over == true) }
+            } content: { Lines(WeekWords.mine(week.playing)) { PlayingRow(playing: $0) } }
         case .playoffs:
             if let playoffs = week.playoffs { PlayoffsPanel(playoffs: playoffs, hasGame: week.matchup != nil, hasStakes: !WeekWords.stakes(week.stakes).isEmpty) }
         case .stakes:
@@ -46,7 +48,7 @@ struct WeekSectionView: View {
             GroupTitle("Other Matchups")
             ForEach(Array(week.others.enumerated()), id: \.offset) { _, row in
                 Opens(.matchup(row.a.team.id, row.b.team.id), said: MatchupHeader.spoken(row), press: .tile) {
-                    ScorePair(ScoreSide(row.a, over: row.over), ScoreSide(row.b, over: row.over), small: true)
+                    ScorePair(ScoreSide(row.a, in: row), ScoreSide(row.b, in: row), small: true)
                 }
                 .onPage()
             }
@@ -192,6 +194,22 @@ private struct MoveFaces: View {
             .grows()
         } else if let him = move.in ?? move.out {
             Face(player: him, size: 44)
+        }
+    }
+}
+
+/// How many of a team's starters are on now, or are still to play.
+struct StillOn: View {
+    let side: SideScore
+    let over: Bool
+
+    var body: some View {
+        if let words = WeekWords.toPlay(side, over: over).first {
+            HStack(spacing: 5) {
+                if side.playing > 0 { LiveDot() }
+                Text(words)
+            }
+            .fixedSize()
         }
     }
 }

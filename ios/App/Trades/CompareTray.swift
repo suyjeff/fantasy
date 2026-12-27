@@ -130,7 +130,7 @@ private struct ComparePage: View {
     // ---------- The measures ----------
 
     private var measures: some View {
-        VStack(spacing: 0) {
+        VStack(spacing: slice.columns.count == 2 ? 5 : 0) {
             // Two have their points in the halves over this.
             Comparison(CompareWords.rows(slice).dropFirst(slice.columns.count == 2 ? 1 : 0).map { ComparisonRow($0.title, $0.figures, best: $0.best) }, names: slice.columns.map { "Trade \($0.letter)" })
             if slice.columns.contains(where: { $0.odds != nil }) {
@@ -141,15 +141,12 @@ private struct ComparePage: View {
         }
     }
 
-    /// As the figures above it stand, but a word: a pill where there is room for one, and otherwise its icon over it.
+    /// As the figures above it stand, but a word, on its own colour or under its icon.
     @ViewBuilder private var accept: some View {
         if slice.columns.count == 2, !size.isAccessibilitySize {
-            HStack(spacing: 8) {
-                pill(slice.columns[0].odds).frame(maxWidth: .infinity, alignment: .leading)
-                Text("They accept").detailed().lineLimit(1).fixedSize()
-                pill(slice.columns[1].odds).frame(maxWidth: .infinity, alignment: .trailing)
+            Facing("They accept", won: { slice.columns[$0].odds == nil ? nil : tone(slice.columns[$0].odds) }) { side in
+                Text(slice.columns[side].odds?.label ?? "–").textRole(.label).toned(tone(slice.columns[side].odds)).lineLimit(1).minimumScaleFactor(0.8)
             }
-            .frame(minHeight: 44)
         } else {
             MeasureRow("They accept") {
                 ForEach(slice.columns, id: \.letter) { column in
@@ -167,9 +164,6 @@ private struct ComparePage: View {
             }
         }
     }
-    @ViewBuilder private func pill(_ odds: OddsRead?) -> some View {
-        if let odds { Pill(odds.label, tone: tone(odds)) } else { Text("–").foregroundStyle(Ink.detail) }
-    }
     /// Neither likely nor not is a doubt, as an odds pill has it.
     private func tone(_ odds: OddsRead?) -> Tone { odds.map { $0.tone == .neutral ? .warn : $0.tone.drawn } ?? .neutral }
 
@@ -184,7 +178,7 @@ private struct ComparePage: View {
                 }
             }
         } else {
-            MeasureRow(nil) {
+            MeasureRow {
                 ForEach(slice.columns, id: \.letter) { column in
                     head(column) {
                         VStack(spacing: 6) {
@@ -195,6 +189,8 @@ private struct ComparePage: View {
                         .frame(maxWidth: .infinity)
                     }
                 }
+            } corner: {
+                Color.clear.frame(height: 1)
             }
         }
     }
@@ -223,8 +219,12 @@ private struct TradeHalf: View {
                 Text(column.with).textRole(.label).nameLines(column.with, 2).minimumScaleFactor(0.85)
             }
             .frame(height: size.isAccessibilitySize ? nil : names)
-            Text(column.lineup.text).textRole(.hero).contentTransition(.numericText()).lineLimit(1).minimumScaleFactor(0.6).padding(.top, 6)
-            Text("points a week").detailed()
+            Outward(alignment: .firstTextBaseline, spacing: 5) {
+                Text(column.lineup.text).textRole(.hero).contentTransition(.numericText())
+                Text("pts/wk").detailed()
+            }
+            .lineLimit(1).minimumScaleFactor(0.6).padding(.top, 10)
+
         }
         .multilineTextAlignment(trails ? .trailing : .leading)
         .frame(maxWidth: .infinity, alignment: trails ? .topTrailing : .topLeading)

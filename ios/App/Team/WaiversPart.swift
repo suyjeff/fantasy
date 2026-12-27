@@ -167,7 +167,7 @@ private struct StreamerList: View {
             } content: {
                 if let mine = slice.mine {
                     Opens(.player(mine.player.id), said: Spoken.sentence([mine.player.spoken, "yours", "projected \(mine.proj.text)"])) {
-                        ListRow(mine.player.name, detail: "Yours", mine: true) { Face(player: mine.player) } figures: { ScoreText(mine.proj.text, .projected) }
+                        ListRow(mine.player.full, detail: "Yours", mine: true) { Face(player: mine.player) } figures: { ScoreText(mine.proj.text, .projected) }
                     }
                 }
                 Lines(slice.rows) { line($0) }

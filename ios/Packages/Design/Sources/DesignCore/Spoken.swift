@@ -16,9 +16,9 @@ public enum Spoken {
     return out.replacingOccurrences(of: "%", with: " percent")
   }
 
-  /// The parts that say something, as one sentence: "Rowan Ashby, running back, 14.2 projected".
+  /// The parts that say something, as one sentence: "Rowan Ashby, running back, 14.2 projected". "Pts/wk" is for the eye.
   public static func sentence(_ parts: [String?]) -> String {
-    parts.compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ")
+    parts.compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ").replacingOccurrences(of: "pts/wk", with: "points a week", options: .caseInsensitive)
   }
 
   public static func position(_ tag: String) -> String {

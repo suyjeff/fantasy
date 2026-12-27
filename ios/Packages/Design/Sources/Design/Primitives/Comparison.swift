@@ -26,8 +26,8 @@ extension Tone {
   }
 }
 
-/// The same few figures for two to four sides, the better of each in full ink and weight and the others quiet. Two stand at
-/// the edges with the label between them; more are a table, the label at the start of its line and a column each.
+/// The same few figures for two to four sides, the best of each on a fill and the others quiet. Two are the ends of a bar with
+/// the label between them; more are a table, the label at the start of its line and a column each.
 public struct Comparison: View {
   private let rows: [ComparisonRow]
   private let names: [String]
@@ -40,7 +40,7 @@ public struct Comparison: View {
   }
 
   public var body: some View {
-    VStack(spacing: 0) {
+    VStack(spacing: names.count == 2 && !size.isAccessibilitySize ? 5 : 0) {
       ForEach(rows) { row in
         Group {
           if names.count == 2, !size.isAccessibilitySize { mirrored(row) } else { line(row) }
@@ -52,24 +52,21 @@ public struct Comparison: View {
   }
 
   private func mirrored(_ row: ComparisonRow) -> some View {
-    HStack(spacing: 8) {
-      figure(row, 0).frame(maxWidth: .infinity, alignment: .leading)
-      Text(row.label).textRole(.detail).foregroundStyle(Ink.detail).multilineTextAlignment(.center).layoutPriority(1)
-      figure(row, 1).frame(maxWidth: .infinity, alignment: .trailing)
-    }
-    .frame(minHeight: 44)
+    Facing(row.label, won: { row.best == $0 ? tone(row, $0) : nil }) { figure(row, $0) }
   }
 
   private func line(_ row: ComparisonRow) -> some View {
     MeasureRow(row.label) {
-      ForEach(row.figures.indices, id: \.self) { figure(row, $0).frame(maxWidth: .infinity) }
+      ForEach(row.figures.indices, id: \.self) { figure(row, $0).padding(.horizontal, 4).frame(maxWidth: .infinity, minHeight: 36).modifier(Won(tone: row.best == $0 ? tone(row, $0) : nil)) }
     }
   }
 
+  private func tone(_ row: ComparisonRow, _ index: Int) -> Tone { row.isChange ? .change(row.figures[index]) : .accent }
+
   private func figure(_ row: ComparisonRow, _ index: Int) -> some View {
-    let isQuiet = !row.isChange && row.best != index
-    return Text(row.figures[index]).textRole(.figure, quiet: isQuiet)
-      .toned(row.isChange ? .change(row.figures[index]) : .neutral, neutral: isQuiet ? .detail : .words)
+    let isBest = row.best == index
+    return Text(row.figures[index]).textRole(.figure, quiet: !isBest)
+      .toned(isBest || row.isChange ? tone(row, index) : .neutral, neutral: .detail)
       .lineLimit(1).minimumScaleFactor(0.7)
   }
 
@@ -79,34 +76,154 @@ public struct Comparison: View {
   }
 }
 
-/// A line of a table with three or four columns: what it measures, and a column for each side. Without a label it is the table's
-/// head, whose columns stand over the others'. At the accessibility sizes the label is over its figures.
-public struct MeasureRow<Columns: View>: View {
-  private let label: String?
+/// Behind the best of several, in what it means: yours to take, or a gain.
+private struct Won: ViewModifier {
+  let tone: Tone?
+  @Environment(\.colorSchemeContrast) private var contrast
+
+  func body(content: Content) -> some View {
+    let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
+    content
+      .background { if let tone { shape.fill(tone.wash) } }
+      .overlay { if let ink = tone?.ink, contrast == .increased { shape.strokeBorder(ink, lineWidth: 1) } }
+  }
+}
+
+extension Tone {
+  /// A little of its colour, to stand its words on.
+  var wash: AnyShapeStyle { self == .accent ? AnyShapeStyle(Ink.accentFill) : AnyShapeStyle((ink ?? .words).opacity(Wash.pill)) }
+}
+
+/// One thing measured of two sides, as a bar in three parts: what each has at the ends, and what it is between them. The
+/// better end is filled.
+public struct Facing<End: View>: View {
+  private let label: String
+  private let won: (Int) -> Tone?
+  private let end: (Int) -> End
+  @Environment(\.colorSchemeContrast) private var contrast
+  @ScaledMetric(relativeTo: .footnote) private var labels = 116.0
+
+  /// `won` is the tone of an end that has the better of it.
+  public init(_ label: String, won: @escaping (Int) -> Tone? = { _ in nil }, @ViewBuilder end: @escaping (Int) -> End) {
+    self.label = label
+    self.won = won
+    self.end = end
+  }
+
+  public var body: some View {
+    HStack(spacing: 3) {
+      part(0)
+      Text(label).textRole(.detail).foregroundStyle(Ink.detail).multilineTextAlignment(.center)
+        .padding(.horizontal, 4).padding(.vertical, 3)
+        .frame(width: labels).frame(maxHeight: .infinity)
+        .modifier(BarPart(first: false, last: false))
+      part(1)
+    }
+    .frame(minHeight: 40)
+    .fixedSize(horizontal: false, vertical: true)
+  }
+
+  private func part(_ index: Int) -> some View {
+    end(index)
+      .padding(.horizontal, 12)
+      .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: index == 0 ? .leading : .trailing)
+      .modifier(BarPart(first: index == 0, last: index == 1, tone: won(index)))
+  }
+}
+
+/// Something known of one side only, in the same kind of bar: what it is, and its figure on a fill.
+public struct FactBar: View {
+  private let label: String
+  private let icon: Icon?
+  private let value: String
+  private let unit: String?
+  private let tone: Tone
+
+  public init(_ label: String, icon: Icon? = nil, _ value: String, unit: String? = nil, tone: Tone = .neutral) {
+    (self.label, self.icon, self.value, self.unit, self.tone) = (label, icon, value, unit, tone)
+  }
+
+  public var body: some View {
+    HStack(spacing: 3) {
+      HStack(spacing: 8) {
+        if let icon { IconImage(icon, size: 18, relativeTo: .footnote) }
+        Text(label).textRole(.detail).fixedSize(horizontal: false, vertical: true)
+      }
+      .padding(.horizontal, 12).padding(.vertical, 6)
+      .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+      .modifier(BarPart(first: true, last: false))
+      WithUnit(value, unit, tone: tone)
+        .padding(.horizontal, 12)
+        .frame(maxHeight: .infinity)
+        .modifier(BarPart(first: false, last: true, tone: tone == .neutral ? nil : tone))
+    }
+    .frame(minHeight: 40)
+    .fixedSize(horizontal: false, vertical: true)
+    .accessibilityElement(children: .ignore)
+    .accessibilityLabel(Spoken.sentence([label, [Spoken.figure(value), unit].compactMap { $0 }.joined(separator: " ")]))
+    .accessibilityAddTraits(.isStaticText)
+  }
+}
+
+private struct BarPart: ViewModifier {
+  let first: Bool
+  let last: Bool
+  var tone: Tone?
+  @Environment(\.colorSchemeContrast) private var contrast
+
+  func body(content: Content) -> some View {
+    let shape = Joined.shape(first: first, last: last, outer: 14, inner: 5)
+    if let tone {
+      content.background { shape.fill(tone.wash) }.overlay { if let ink = tone.ink, contrast == .increased { shape.strokeBorder(ink, lineWidth: 1) } }
+    } else {
+      content.ground(.box, in: shape)
+    }
+  }
+}
+
+/// A line of a table with three or four columns: what it measures, and a column for each side. At the
+/// accessibility sizes the label is over its figures.
+public struct MeasureRow<Label: View, Columns: View>: View {
+  private let label: Label
+  private let isHead: Bool
   private let columns: Columns
   @Environment(\.dynamicTypeSize) private var size
   @ScaledMetric(relativeTo: .footnote) private var labels = 84.0
 
-  public init(_ label: String?, @ViewBuilder columns: () -> Columns) {
-    self.label = label
+  /// The table's head: its columns stand over the others', and beside them is what they are compared for.
+  public init(@ViewBuilder columns: () -> Columns, @ViewBuilder corner: () -> Label) {
+    label = corner()
+    isHead = true
     self.columns = columns()
   }
 
   public var body: some View {
     if size.isAccessibilitySize {
       VStack(alignment: .leading, spacing: 2) {
-        if label != nil { words }
+        label
         HStack(alignment: .top, spacing: Card.seam) { columns }
       }
       .padding(.vertical, 8)
     } else {
-      HStack(spacing: 8) {
-        words.frame(width: labels, alignment: .leading)
+      HStack(alignment: isHead ? .top : .center, spacing: 8) {
+        label.frame(width: labels, alignment: .leading)
         HStack(alignment: .top, spacing: Card.seam) { columns }.frame(maxWidth: .infinity)
       }
-      .frame(minHeight: 44)
+      .frame(minHeight: isHead ? 0 : 42)
     }
   }
+}
 
-  private var words: some View { Text(label ?? "").textRole(.detail).foregroundStyle(Ink.detail).fixedSize(horizontal: false, vertical: true) }
+/// What a line measures.
+public struct MeasureLabel: View {
+  let text: String
+  public var body: some View { Text(text).textRole(.detail).foregroundStyle(Ink.detail).fixedSize(horizontal: false, vertical: true) }
+}
+
+extension MeasureRow where Label == MeasureLabel {
+  public init(_ label: String, @ViewBuilder columns: () -> Columns) {
+    self.label = MeasureLabel(text: label)
+    isHead = false
+    self.columns = columns()
+  }
 }

@@ -78,6 +78,7 @@ public enum TypeRole: CaseIterable, Sendable {
     }
   }
 
-  /// Digits all one width: a changing score doesn't shift, and figures over one another line up. Allo's differ unless asked.
-  public var isFigure: Bool { face == .mono || self == .hero || self == .large }
+  /// Digits all one width, so that figures over one another line up. Not the large ones, which stand alone: Allo's even digits
+  /// have a foot on the 1 and a narrow 3, which in "Week 13" look like another typeface.
+  public var isFigure: Bool { face == .mono }
 }

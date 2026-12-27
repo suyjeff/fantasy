@@ -61,10 +61,10 @@ struct ScenariosPage: View {
         }
         let top = WhatIfWords.top(slice)
         if !top.isEmpty {
-            GroupTitle("Games That Matter Most to You")
+            GroupTitle("Key Games") { odds(of: top) }
             ForEach(top, id: \.key) { GamePick(game: $0, arg: arg) }
         }
-        Onward("Simulate the Season", detail: "One result for every game left, with your picks", to: .season)
+        Onward("Simulate the Season", detail: "With your picks", to: .season)
         Panel("All Teams") {
             OptionMenu("Odds", selection: $odds, options: LeagueWords.Odds.allCases.map { .init($0, $0.title) }, look: .words)
         } content: {
@@ -79,9 +79,14 @@ struct ScenariosPage: View {
             }
         }
         ForEach(WhatIfWords.weeks(slice), id: \.title) { week in
-            GroupTitle(week.title)
+            GroupTitle(week.title) { odds(of: week.games) }
             ForEach(week.games, id: \.key) { GamePick(game: $0, arg: arg) }
         }
+    }
+
+    /// What the figures on their halves are, once there are any.
+    @ViewBuilder private func odds(of games: [WhatIfGame]) -> some View {
+        if games.contains(where: { $0.ifA != nil }) { Text("Your odds if they win").detailed() }
     }
 
     private var luck: Luck { arg.luck ?? .normal }
@@ -115,8 +120,7 @@ private struct OddsHead: View {
         }
         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
         .padding(6)
-        // As round as the buttons in it, and what is around them.
-        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
+        .glassBar()
         .motion(.settle, value: mine?.figure.text)
         .feels(.tick, WhatIfWords.count(arg))
         .onPage()
@@ -156,25 +160,30 @@ private struct GamePick: View {
     var body: some View {
         let winner = WhatIfWords.picked(arg, game.key)
         // Yours is first, as it is wherever two teams face.
-        let turned = game.b.mine, first = turned ? game.b : game.a
-        Pair(.small, mine: winner.map { $0 == first.id ? .first : .second }) { place in
-            if (place == .first) != turned {
-                side(game.a, against: game.b, chance: game.pA, yours: game.ifA, winner)
-            } else {
-                side(game.b, against: game.a, chance: game.pB, yours: game.ifB, winner)
+        let turned = game.b.mine, (first, second) = turned ? (game.b, game.a) : (game.a, game.b)
+        let (odds, against) = turned ? (game.pB, game.pA) : (game.pA, game.pB)
+        PairCard(small: true) {
+            Pair(.condensed, mine: winner.map { $0 == first.id ? .first : .second }) { place in
+                if (place == .first) != turned {
+                    side(game.a, against: game.b, chance: game.pA, yours: game.ifA, or: game.ifB, winner)
+                } else {
+                    side(game.b, against: game.a, chance: game.pB, yours: game.ifB, or: game.ifA, winner)
+                }
             }
+        } foot: {
+            OddsLine(odds.text, against.text, odds.n, mine: first.mine ? .first : nil, teams: (first.id.rawValue, second.id.rawValue), small: true).accessibilityHidden(true)
         }
         .onPage()
         .motion(.fade, value: winner)
         .feels(.tick, winner)
     }
 
-    private func side(_ team: TeamRef, against other: TeamRef, chance: Slices.Figure, yours: Slices.Figure?, _ winner: TeamID?) -> some View {
+    private func side(_ team: TeamRef, against other: TeamRef, chance: Slices.Figure, yours: Slices.Figure?, or without: Slices.Figure?, _ winner: TeamID?) -> some View {
         let on = winner == team.id
         return Button {
             app.whatIf = WhatIfWords.toggled(arg, game.key, winner: team.id)
         } label: {
-            Half(team: team, chance: chance, yours: yours, call: winner == nil ? .open : on ? .wins : .loses)
+            Half(team: team, yours: yours, tone: Self.tone(yours, without), call: winner == nil ? .open : on ? .wins : .loses)
         }
         .buttonStyle(.tile)
         .accessibilityLabel(
@@ -185,40 +194,40 @@ private struct GamePick: View {
         .accessibilityAddTraits(on ? .isSelected : [])
         .accessibilityIdentifier("pick \(game.key) \(team.id)")
     }
+
+    /// Whether you are better off with this than with the other. Not by a difference nobody could see.
+    private static func tone(_ yours: Slices.Figure?, _ without: Slices.Figure?) -> Tone {
+        guard let yours, let without, yours.text != without.text, let a = yours.n, let b = without.n else { return .neutral }
+        return a > b ? .pos : .neg
+    }
 }
 
-/// A side of it: how likely it is to win and what that does for you, or how it is picked to go.
+/// A side of it: your odds if it wins, or how it is picked to go.
 private struct Half: View {
     enum Call { case open, wins, loses }
     let team: TeamRef
-    let chance: Slices.Figure
     let yours: Slices.Figure?
+    let tone: Tone
     let call: Call
     @Environment(\.trails) private var trails
+    @Environment(\.dynamicTypeSize) private var size
+    @ScaledMetric(relativeTo: .footnote) private var names = 36.0
 
     var body: some View {
-        VStack(alignment: trails ? .trailing : .leading, spacing: 6) {
-            Outward {
-                Crest(team: team, size: 28)
-                VStack(alignment: trails ? .trailing : .leading, spacing: 0) {
-                    Text(team.name).textRole(.label).nameLines(team.name, 2).minimumScaleFactor(0.8)
-                    Text("\(chance.text) to win").textRole(.detail).foregroundStyle(Ink.detail)
-                }
+        VStack(alignment: trails ? .trailing : .leading, spacing: 8) {
+            Outward(spacing: 7) {
+                Crest(team: team, size: 24)
+                Text(team.name).textRole(.label).nameLines(team.name, size.isAccessibilitySize ? 4 : 2).minimumScaleFactor(0.8)
             }
-            .frame(minHeight: 28)
-            // What is said of an open game keeps its room, so that a pick moves nothing.
-            ZStack(alignment: trails ? .topTrailing : .topLeading) {
-                VStack(alignment: trails ? .trailing : .leading, spacing: 0) {
-                    if let yours {
-                        Text(yours.text).textRole(.large)
-                        Text("your odds if \(team.mine ? "you" : "they") win").textRole(.detail).foregroundStyle(Ink.detail)
-                    }
-                }
-                .opacity(call == .open ? 1 : 0)
-                if call != .open {
-                    Outward(spacing: 5) {
-                        if call == .wins { IconImage(.check, size: 16, relativeTo: .footnote) }
-                        Text(call == .wins ? "Wins" : "Loses").textRole(call == .wins ? .label : .detail).foregroundStyle(call == .wins ? Ink.words : .detail)
+            .frame(height: size.isAccessibilitySize ? nil : names)
+            if yours != nil || call != .open {
+                // What is said of an open game keeps its room, so that a pick moves nothing.
+                ZStack(alignment: trails ? .trailing : .leading) {
+                    if let yours { WashedFigure(yours.text, tone: tone).opacity(call == .open ? 1 : 0) }
+                    switch call {
+                    case .open: EmptyView()
+                    case .wins: Pill("Wins", icon: .check)
+                    case .loses: Text("Loses").detailed()
                     }
                 }
             }

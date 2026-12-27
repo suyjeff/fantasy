@@ -18,7 +18,7 @@ public enum LeagueWords {
     public var key: String {
       switch self {
       case .power: "Odds to beat an average team"
-      case .forecast: "Projected points a week"
+      case .forecast: "Projected pts/wk"
       case .elo: "Rating from results only, average 1500"
       }
     }

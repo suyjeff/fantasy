@@ -86,7 +86,7 @@ private struct GameScore: View {
     var body: some View {
         HStack(spacing: 8) {
             HStack(spacing: 10) {
-                TeamDisc(game.away)
+                Jersey(game.away, size: 40)
                 score(game.awayScore)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -98,7 +98,7 @@ private struct GameScore: View {
             .fixedSize()
             HStack(spacing: 10) {
                 score(game.homeScore)
-                TeamDisc(game.home)
+                Jersey(game.home, size: 40)
             }
             .frame(maxWidth: .infinity, alignment: .trailing)
         }

@@ -15,7 +15,7 @@ struct PlayerTray: View {
         Asked(league, about: .player(id), again: read) {
             try await league.ask(.player, PlayerArg(id))
         } content: { slice in
-            TrayPage(slice.player.name, shows: .player(slice.player.id), named: true) { PlayerPage(slice: slice, league: league) }
+            TrayPage(slice.player.full, shows: .player(slice.player.id), named: true) { PlayerPage(slice: slice, league: league) }
                 .tradeButton(for: slice, league: league)
                 .inTeamColour(of: slice.player)
         }
@@ -118,7 +118,7 @@ private struct RestPanel: View {
                     if !slice.perWeek.isNone {
                         BigFigure(
                             slice.perWeek.text,
-                            [.words("points a week")] + (slice.value.n.map { [.words(", "), .figure(slice.value.text, Tone.of($0, edge: 0.05)), .words(" over a free agent")] } ?? []))
+                            [.words("pts/wk")] + (slice.value.n.map { [.words(", "), .figure(slice.value.text, Tone.of($0, edge: 0.05)), .words(" over a free agent")] } ?? []))
                     }
                     WeekTiles(ahead.map(tile))
                 }

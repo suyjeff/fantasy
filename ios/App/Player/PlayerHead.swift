@@ -91,7 +91,7 @@ struct PlayerHead: View {
     var body: some View {
         let about = PlayerWords.about(player, team: TeamColor.name)
         HeroBlock {
-            Identity(name: player.name, lines: [about], said: [Spoken.position(player.pos), player.nfl.map(TeamColor.name)]) {
+            Identity(name: player.full, lines: [about], said: [Spoken.position(player.pos), player.nfl.map(TeamColor.name)]) {
                 FacePicture(player.picture, name: player.name, team: player.nfl, isDefense: player.unit, size: width > 0 && width < 300 ? 104 : 132, plain: true)
             } marks: {
                 VStack(alignment: .leading, spacing: 6) {

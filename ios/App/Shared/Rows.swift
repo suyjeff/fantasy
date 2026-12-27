@@ -116,7 +116,7 @@ struct PlayerLine<Figures: View>: View {
 
     var body: some View {
         Opens(route, said: Spoken.sentence([player.spoken] + said)) {
-            ListRow(player.name, detail: detail, note: note) { Face(player: player) } figures: { figures }
+            ListRow(player.full, detail: detail, note: note) { Face(player: player) } figures: { figures }
         }
     }
 }
@@ -133,7 +133,7 @@ struct Spot: View {
         HStack(spacing: 8) {
             if !trails { face }
             VStack(alignment: trails ? .trailing : .leading, spacing: 0) {
-                Text(player.unit ? TeamColor.name(player.nfl ?? player.short) : player.short)
+                Text(player.brief)
                     .textRole(.detail).lineLimit(size.isAccessibilitySize ? 2 : 1).minimumScaleFactor(0.8)
                     .multilineTextAlignment(trails ? .trailing : .leading)
                 if let score { ScoreText(score, role: .smallFigure, dotted: false).fixedSize() }

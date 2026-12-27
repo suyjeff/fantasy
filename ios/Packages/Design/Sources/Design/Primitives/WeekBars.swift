@@ -2,7 +2,7 @@ import Accessibility
 import SwiftUI
 import UIKit
 
-/// A bar for every week: points, each over a pale bar of what was projected for it, or changes, up or down from zero. Where
+/// A bar for every week: points, each over a pale bar of what was projected for it, or changes, up or down from the middle. Where
 /// the points went past the projection a cut across the bar shows where it was. Every bar is as wide as the next.
 public struct WeekBars: View {
   private let title: String
@@ -25,7 +25,6 @@ public struct WeekBars: View {
       GeometryReader { space in
         let plot = Plot(weeks: weeks, size: space.size)
         ZStack(alignment: .topLeading) {
-          if signed { Rectangle().fill(Ink.words.opacity(0.16)).frame(height: 1).offset(y: plot.y(0)) }
           ForEach(weeks.indices, id: \.self) { index in bar(index, plot) }
         }
         .contentShape(Rectangle())
@@ -55,7 +54,7 @@ public struct WeekBars: View {
     ZStack(alignment: .topLeading) {
       if !signed, let projected = week.projected, projected > 0 { block(plot.bar(index, projected), Ink.accent.opacity(0.2)) }
       if week.value != 0 {
-        block(plot.bar(index, week.value), !signed ? Ink.accent : week.value > 0 ? .up : .down)
+        if signed { change(plot.bar(index, week.value), up: week.value > 0) } else { block(plot.bar(index, week.value), Ink.accent) }
         if !signed, let projected = week.projected, projected > 0, week.value > projected {
           let box = plot.bar(index, projected)
           Rectangle().fill(Behind()).frame(width: box.width, height: 2.5).offset(x: box.minX, y: box.minY - 1.25)
@@ -63,6 +62,14 @@ public struct WeekBars: View {
       }
     }
     .opacity(isDim ? 0.4 : 1)
+  }
+
+  /// Away from zero, which is the gap between those that go up and those that go down: square there and round at its end.
+  private func change(_ box: CGRect, up: Bool) -> some View {
+    let height = max(4, box.height - 1.5), round = min(6, box.width / 3), square: CGFloat = 1.5
+    let shape = UnevenRoundedRectangle(
+      topLeadingRadius: up ? round : square, bottomLeadingRadius: up ? square : round, bottomTrailingRadius: up ? square : round, topTrailingRadius: up ? round : square, style: .continuous)
+    return shape.fill(up ? Ink.up : .down).frame(width: box.width, height: height).offset(x: box.minX, y: up ? box.maxY - 1.5 - height : box.minY + 1.5)
   }
 
   private func block(_ box: CGRect, _ fill: some ShapeStyle) -> some View {
@@ -154,7 +161,7 @@ public struct WeekKey: View {
 
   private func one(_ name: String, _ fill: some ShapeStyle) -> some View {
     HStack(spacing: 5) {
-      RoundedRectangle(cornerRadius: 3, style: .continuous).fill(fill).frame(width: 9, height: 14)
+      Circle().fill(fill).frame(width: 10, height: 10)
       Text(name)
     }
   }

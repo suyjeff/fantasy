@@ -54,7 +54,7 @@ import Testing
 @Suite struct StatTests {
   @Test func aTileIsOneSentence() {
     let gain = StatItem("Scoring", "118.4", unit: "pts/wk", note: .versus("+6.2", .pos, "league average"))
-    #expect(gain.spoken == "Scoring, 118.4 pts/wk, plus 6.2 versus league average")
+    #expect(gain.spoken == "Scoring, 118.4 points a week, plus 6.2 versus league average")
     #expect(StatItem("Rank", "4th", note: .badge("Up 2", .pos)).spoken == "Rank, 4th, Up 2")
   }
 

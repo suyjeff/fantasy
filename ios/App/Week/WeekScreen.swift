@@ -20,7 +20,7 @@ struct WeekScreen: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .safeAreaBar(edge: .top, spacing: 0) {
+        .safeAreaInset(edge: .top, spacing: 0) {
             TabHead(title: league.week.map { WeekWords.title($0.slice) } ?? "Week") { LeagueButton() }
         }
         .background(Ink.page)
@@ -39,6 +39,7 @@ struct WeekScreen: View {
                 if !fresh.retry, shown.current { FreshnessLine(line: fresh, league: league) }
             }
         }
+        .scrollEdgeEffectHidden(true, for: .top)
         .onScrollPhaseChange { _, phase in app.sight(moving: phase != .idle) }
         .refreshable { await league.pull() }
     }

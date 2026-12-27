@@ -27,7 +27,7 @@ import Testing
   func pills(_ theme: Theme) {
     for look in Look.allCases where !look.isHigh {
       for ink in [Ink.up, .down, .warn, .accent, .words] {
-        for ground in [Ink.page, .panel] {
+        for ground in [Ink.page, .panel, .box] {
           let color = theme.color(ink, in: look)
           let ratio = color.contrast(with: color.over(theme.color(ground, in: look), Wash.pill))
           #expect(ratio >= 4.5, "\(ink) on its wash on \(ground) in \(look) is \(ratio):1")
@@ -53,6 +53,15 @@ import Testing
     for look in Look.allCases where !look.isHigh {
       let ratio = theme.color(.panel, in: look).contrast(with: theme.color(.page, in: look))
       #expect(ratio >= 1.15, "\(look) is \(ratio):1")
+    }
+  }
+
+  /// Numbers are large.
+  @Test func numbersOnAJersey() {
+    for team in TeamColor.all {
+      guard let jersey = TeamColor.jersey(team) else { Issue.record("\(team) has no jersey"); continue }
+      #expect(jersey.number.contrast(with: jersey.body) >= 3, "\(team)")
+      #expect(jersey.trim.contrast(with: jersey.body) >= 1.3, "\(team)’s stripes")
     }
   }
 

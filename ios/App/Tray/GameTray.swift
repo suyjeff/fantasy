@@ -46,7 +46,7 @@ private struct GamePage: View {
     /// Its city, and what it has scored or is expected to, which is lighter.
     @ViewBuilder private func side(_ team: String, _ score: Int?, _ expected: Slices.Figure) -> some View {
         Outward {
-            TeamDisc(team, size: 36)
+            Jersey(team, size: 44).grows()
             Text(TeamColor.name(team)).textRole(.label).lineLimit(2).minimumScaleFactor(0.8)
         }
         Text(score.map(String.init) ?? expected.text)

@@ -66,7 +66,7 @@ struct ShareTrade: View {
                     OptionMenu("For", selection: Binding { reader } set: { picked = $0 }, options: options(slice), look: .words)
                 }
                 .frame(minHeight: 44)
-                Toggle("Include Your Team Name", isOn: $signs).textRole(.body).frame(minHeight: 44)
+                Switch(isOn: $signs) { Text("Include Your Team Name").textRole(.body) }
                 TextField("Add a note", text: $note)
                     .textRole(.body)
                     .submitLabel(.done)
@@ -108,7 +108,7 @@ private struct Sent: View {
                         VStack(alignment: .leading, spacing: 4) {
                             Text(side.head).textRole(.label)
                             ForEach(side.players, id: \.player.id) { one in
-                                ListRow(one.player.name, detail: [one.player.pos, one.from.map { "from \($0)" }].compactMap { $0 }.joined(separator: ", ")) {
+                                ListRow(one.player.full, detail: [one.player.pos, one.from.map { "from \($0)" }].compactMap { $0 }.joined(separator: ", ")) {
                                     Face(player: one.player, size: 34)
                                 } figures: {
                                     if !one.perWeek.isNone { RowFigures(one.perWeek.text, unit: "pts/wk") }

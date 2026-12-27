@@ -94,10 +94,10 @@ public enum TeamWords {
   /// What the figure on a free agent's row is.
   public static func key(_ sort: FreeAgentSort) -> String {
     switch sort {
-    case .gain: "pts/wk for you"
-    case .week: "Projected points this week"
-    case .value: "over a free agent"
-    case .trend: "adds today"
+    case .gain: "Pts/wk gained"
+    case .week: "Projected"
+    case .value: "Value"
+    case .trend: "Adds today"
     }
   }
   public static func figure(_ row: FreeAgentRow, _ sort: FreeAgentSort) -> Figure {
@@ -132,7 +132,7 @@ public enum TeamWords {
 
   /// What the figure on every row of your roster is.
   public enum Measure: String, Hashable, Sendable, CaseIterable {
-    case perWeek = "Points a week", value = "Over a free agent", week = "Projected this week"
+    case perWeek = "Pts/wk", value = "Value", week = "This week"
 
     public func of(_ row: RosterLine) -> Figure {
       switch self {
