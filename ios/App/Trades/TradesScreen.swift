@@ -39,6 +39,8 @@ private struct IdeasPart: View {
     @State private var looking = false
 
     var body: some View {
+        // `Asked` says why.
+        let _ = trouble
         Asked(league, about: .part(.ideas), again: [AnyHashable(filter), AnyHashable(found)]) {
             try await league.ask(.tradeIdeas, TradeIdeasArg(sort: filter.sort, shape: filter.shape, partner: filter.partner, limit: 40))
         } content: { slice in

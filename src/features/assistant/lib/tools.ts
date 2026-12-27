@@ -144,7 +144,7 @@ export const oneGameFor = (lg: AsgmLeague, rid: number, week: number): { p: numb
 /** "Playoff game, win or go home: 38% to win vs X, so lean on ceiling." */
 const oneGameText = (lg: AsgmLeague, one: { p: number; opponent: number }) => {
   const lean = leanOf(one.p)
-  return `Playoff game, win or go home: ${odds(one.p)} to win vs ${teamName(lg, one.opponent)}${lean ? `, so lean on ${lean} between near-equals (${lean === 'ceiling' ? 'an underdog needs a big week' : 'a favourite needs only an ordinary week'})` : ', a coin flip: the projection decides'}.`
+  return `Playoff game, win or go home: ${odds(one.p)} to win vs ${teamName(lg, one.opponent)}${lean ? `, so lean on ${lean} between near-equals (${lean === 'ceiling' ? 'an underdog needs a big week' : 'a favorite needs only an ordinary week'})` : ', a coin flip: the projection decides'}.`
 }
 
 /** The standings order: wins, then ties, then points for. */

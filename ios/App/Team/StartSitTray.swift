@@ -68,15 +68,21 @@ struct StartSitCase: View {
         }
         if !slice.reasons.isEmpty { Panel("Why") { Reasons(slice.reasons.map { Reason($0) }) } }
         Panel("Range") {
-            FigureTable(slice.players.map(Ranged.init), columns: Ranged.columns, chosen: $column, name: { $0.player.player.short })
+            FigureTable(ranked.map(Ranged.init), columns: Ranged.columns, chosen: $column, name: { $0.player.player.short })
         }
-        let matchups = slice.players.compactMap { player in player.matchup.map { Reason($0.text, $0.tone.drawn, claim: "\(player.player.short) \(player.game)") } }
+        let matchups = ranked.compactMap { player in player.matchup.map { Reason($0.text, $0.tone.drawn, claim: "\(player.player.short) \(player.game)") } }
         if !matchups.isEmpty { Panel("Matchups") { Reasons(matchups) } }
         if !slice.scenarios.isEmpty {
             Panel("What Would Change It") {
                 Lines(slice.scenarios) { Text($0.text).textRole(.rowDetail).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading) }
             }
         }
+    }
+
+    /// In the order they are weighed in above, the pick first, not the order they were asked in.
+    private var ranked: [StartSitPlayer] {
+        let order = slice.options.flatMap { $0.players.map(\.id) }
+        return order.compactMap { id in slice.players.first { $0.player.id == id } }
     }
 
     private var stats: [StatItem] {

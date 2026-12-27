@@ -91,15 +91,11 @@ private struct Rankings: View {
     }
 
     private func filters(_ positions: [String]) -> some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: 20) { menus(positions) }
-            VStack(alignment: .leading, spacing: 0) { menus(positions) }
+        Menus {
+            OptionMenu("Position", selection: $filter.pos, options: positions.map { .init($0, SearchWords.position($0)) })
+            OptionMenu("Whose", selection: $filter.own, options: OwnFilter.allCases.map { .init($0, SearchWords.own($0)) })
+            OptionMenu("Weeks", selection: $filter.basis, options: PlayersBasis.allCases.map { .init($0, SearchWords.basis($0)) })
         }
-    }
-    @ViewBuilder private func menus(_ positions: [String]) -> some View {
-        OptionMenu("Position", selection: $filter.pos, options: positions.map { .init($0, SearchWords.position($0)) })
-        OptionMenu("Whose", selection: $filter.own, options: OwnFilter.allCases.map { .init($0, SearchWords.own($0)) })
-        OptionMenu("Weeks", selection: $filter.basis, options: PlayersBasis.allCases.map { .init($0, SearchWords.basis($0)) })
     }
 }
 

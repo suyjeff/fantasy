@@ -59,7 +59,7 @@ struct Menus<Content: View>: View {
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
-            HStack(spacing: 20) { content }
+            HStack(spacing: 14) { content }
             VStack(alignment: .leading, spacing: 0) { content }
         }
     }

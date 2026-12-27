@@ -14,7 +14,7 @@ final class TradesTests: XCTestCase {
         XCTAssertTrue(app.staticTexts.matching(done).firstMatch.waitForNonExistence(timeout: 120), "It never finishes")
         shows(app, slice.cards.items.prefix(3).map { group in
             let card = group.versions.items[0]
-            return ["Send \(card.give.items[0].player.name.string)", card.partner.name.string, card.gain.figure?.replacingOccurrences(of: "+", with: "plus "), card.odds.label.string]
+            return ["Send \(card.give.items.map(\.player.name.string).joined(separator: ", ")), get", card.partner.name.string, card.gain.figure?.replacingOccurrences(of: "+", with: "plus "), card.odds.label.string]
         }, "ideas")
         keep(app.screenshot(), as: "trades-ideas-light")
         try auditScreen(app, .all, "trades-ideas-light")
@@ -86,6 +86,7 @@ final class TradesTests: XCTestCase {
         continueAfterFailure = true
         var app = try trades("wk13")
         app.buttons["build"].firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Trade Builder"].waitForExistence(timeout: 10), "The builder didn't open")
         let with = app.buttons["with 12"].firstMatch
         XCTAssertTrue(with.waitForExistence(timeout: 20), "There is nobody to trade with")
         with.tap()

@@ -270,7 +270,7 @@ export const buildRecap = (input: RecapInput): Recap => {
       if (upset) out.push({ w: 9, r: { tone: 'pos', parts: [`Upset `, { team: opp }, ` as a ${odds(g!.pWinner!)} underdog`] } })
       else out.push({ w: margin >= 30 ? 6 : 3, r: { tone: 'pos', parts: [`Beat `, { team: opp }, ` by ${margin.toFixed(1)}`] } })
     } else if (t.result === 'L' && opp != null) {
-      if (upset) out.push({ w: 9, r: { tone: 'neg', parts: [`Upset by `, { team: opp }, ` as a ${odds(1 - g!.pWinner!)} favourite`] } })
+      if (upset) out.push({ w: 9, r: { tone: 'neg', parts: [`Upset by `, { team: opp }, ` as a ${odds(1 - g!.pWinner!)} favorite`] } })
       else out.push({ w: margin >= 30 ? 6 : 3, r: { tone: 'neg', parts: [`Lost to `, { team: opp }, ` by ${margin.toFixed(1)}`] } })
     } else if (t.result === 'T' && opp != null) out.push({ w: 5, r: { tone: 'neutral', parts: [`Tied `, { team: opp }] } })
     if (n > 2 && t.weekRank === 1) out.push({ w: 8, r: { tone: 'pos', parts: [`Week-high ${t.points.toFixed(1)}`] } })

@@ -54,7 +54,7 @@ struct SeasonTray: View {
                     VStack(alignment: .leading, spacing: 2) {
                         HStack(spacing: 6) {
                             Tag(SeasonWords.kind(story.kind), tone: tone(story.kind))
-                            Text(story.when).detailed()
+                            if story.when.caseInsensitiveCompare(SeasonWords.kind(story.kind)) != .orderedSame { Text(story.when).detailed() }
                         }
                         Text(WeekWords.text(story.parts)).textRole(.rowDetail).fixedSize(horizontal: false, vertical: true)
                     }

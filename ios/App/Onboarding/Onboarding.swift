@@ -87,6 +87,8 @@ struct Onboarding: View {
             }
             .prominentAction()
             .disabled(looking != nil || !isReady)
+            // Its colours are ContrastTests' to hold: the audit measures the glass's highlights.
+            .accessibilityIdentifier("glass-find")
             if provider == .espn {
                 Text("Only leagues that anyone can view work. A league manager can turn that on in ESPN's League Settings.").detailed()
             }

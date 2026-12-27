@@ -105,6 +105,8 @@ private struct SlotRow: View {
                         }
                         if right { Face(player: player, size: 32) }
                     }
+                    // Offered less height than it needs, a name that may shrink does, and beside a longer one it looks like a lesser player.
+                    .fixedSize(horizontal: false, vertical: true)
                     .padding(.bottom, 2)
                     if let detail = WeekWords.game(side) { Text(detail).detailed().multilineTextAlignment(right ? .trailing : .leading) }
                     if let line = side.line { Text(Wrap.stacked(line)).detailed().multilineTextAlignment(right ? .trailing : .leading) }

@@ -16,6 +16,8 @@ struct Builder: View {
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
+        // `Asked` says why.
+        let _ = (teams, trouble)
         NavigationStack(path: $path) {
             Group {
                 if let deal = app.deal {

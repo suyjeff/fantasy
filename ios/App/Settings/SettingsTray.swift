@@ -25,6 +25,8 @@ struct SettingsTray: View {
             Panel("Notifications") {
                 Toggle("Power Rank Is In", isOn: Binding { app.tellsReveal } set: { on in Task { await app.tellReveal(on) } })
                     .textRole(.rowName)
+                    // A toggle is a labelled content too, and the page's style would hang it off its name's baseline.
+                    .labeledContentStyle(.automatic)
                     .frame(minHeight: 44)
                 Text(app.refused ? "Notifications are off for CeeEmCee in iOS Settings." : "When the week's ranking drops, usually Tuesday at 6 AM Eastern.").detailed()
                 if app.refused, let settings = URL(string: UIApplication.openNotificationSettingsURLString) { Button("Open iOS Settings") { open(settings) }.contentAction() }

@@ -47,7 +47,7 @@ import Testing
     let first = teams[0]
     #expect(RevealWords.from(first) == "Held" && RevealWords.move(first) == nil)
     #expect(RevealWords.result(first) == "Lost to Plex Sans 118.5–126.6")
-    #expect(RevealWords.reason(first.reasons[0]) == "Upset by Plex Sans as a 64% favourite")
+    #expect(RevealWords.reason(first.reasons[0]) == "Upset by Plex Sans as a 64% favorite")
     #expect(first.miss.map(RevealWords.miss) == "Sat Young (20.2) for Lawrence (16.4)")
     #expect(RevealWords.odds(first) == "90% to 87%")
     let riser = try #require(teams.first { $0.team.id == "3" })

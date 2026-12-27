@@ -36,7 +36,7 @@ public struct OptionMenu<Value: Hashable>: View {
         }
       }
     } label: {
-      HStack(spacing: 6) {
+      HStack(spacing: 4) {
         Text(current).textRole(.rowName).multilineTextAlignment(.leading)
         IconImage(.choose, size: 18)
       }

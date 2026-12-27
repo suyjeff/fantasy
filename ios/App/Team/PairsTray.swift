@@ -12,6 +12,8 @@ struct PairsTray: View {
     @State private var roster: [PlayerRef] = []
 
     var body: some View {
+        // `Asked` says why.
+        let _ = roster
         Asked(league, about: .pairs, again: sets) {
             let slice = try await league.ask(.startSit, StartSitArg(sets: sets ?? []))
             return slice.options.count == 2 && slice.options.allSatisfy { $0.players.count == 2 } ? slice : nil

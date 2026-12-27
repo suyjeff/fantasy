@@ -2,8 +2,6 @@ import Vision
 import XCTest
 
 extension XCTestCase {
-    private static let whole = ["Before kickoff", "9 left", "Score 104.2 in Maple Mono"]
-
     /// Reports everything one screen's audit finds, not only the first, since a run takes over half an hour.
     @MainActor
     func auditScreen(_ app: XCUIApplication, _ types: XCUIAccessibilityAuditType, _ name: String) throws {
@@ -20,6 +18,7 @@ extension XCTestCase {
         let faded = app.tabBars.firstMatch.exists ? (live.exists ? live : app.tabBars.firstMatch).frame.minY - 12 : .infinity
         var found: [String] = []
         var unreached = false
+        var clipped: [(label: String, frame: CGRect)] = []
         try app.performAccessibilityAudit(for: types) { issue in
             let frame = issue.element?.frame ?? .zero
             if issue.auditType == .dynamicType, fixed.contains(where: { $0.contains(frame) && !frame.isEmpty }) { return true }
@@ -35,9 +34,10 @@ extension XCTestCase {
             if issue.auditType == .textClipped {
                 guard let element = issue.element, ![.textField, .searchField].contains(element.elementType) else { return true }
                 if fixed.contains(where: { $0.contains(frame) }) { return true }
+                // A last letter's overhang reads as clipped too, so whether it is whole is read off the picture below.
+                clipped.append((element.label, frame))
+                return true
             }
-            // Whole in every picture, on a line of their own with room to spare: what it measures is a last letter's overhang.
-            if issue.auditType == .textClipped, let label = issue.element?.label, Self.whole.contains(label) { return true }
             // It never says which text, so that is looked for below.
             if issue.auditType == .elementDetection {
                 unreached = true
@@ -47,6 +47,7 @@ extension XCTestCase {
             return true
         }
         if unreached { found += try textOutOfReach(app).map { "No element covers the text \($0)" } }
+        found += try cutShort(clipped, app).map { "Text clipped [\($0.label) at \($0.frame)]" }
         for issue in found { XCTFail("\(name): \(issue)") }
     }
 
@@ -65,6 +66,26 @@ extension XCTestCase {
         // One as tall as what it holds doesn't go up.
         if title.frame.minY > 200 { types.subtract([.textClipped, .elementDetection]) } else { keep(app.screenshot(), as: "\(name)-full") }
         try auditScreen(app, types, name)
+    }
+
+    /// Which of these the picture shows less of than they say.
+    @MainActor
+    private func cutShort(_ texts: [(label: String, frame: CGRect)], _ app: XCUIApplication) throws -> [(label: String, frame: CGRect)] {
+        if texts.isEmpty { return [] }
+        let picture = try XCTUnwrap(app.screenshot().image.cgImage)
+        let scale = CGFloat(picture.width) / app.frame.width
+        return try texts.filter { text in
+            let box = text.frame.insetBy(dx: -4, dy: -4).applying(CGAffineTransform(scaleX: scale, y: scale))
+            guard let part = picture.cropping(to: box) else { return true }
+            let read = VNRecognizeTextRequest()
+            read.recognitionLevel = .accurate
+            read.usesLanguageCorrection = false
+            try VNImageRequestHandler(cgImage: part).perform([read])
+            let words = (read.results ?? []).compactMap { $0.topCandidates(1).first?.string }.joined(separator: " ")
+            // By how many letters and digits: one can be misread, but what is cut off is missing.
+            let count = { (words: String) in words.count { $0.isLetter || $0.isNumber } }
+            return words.contains("…") || words.contains("...") || count(words) < count(text.label) - 1
+        }
     }
 
     /// Text in the picture that no labelled element lies under: what VoiceOver could never reach, by name and place.

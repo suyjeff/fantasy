@@ -144,6 +144,9 @@ struct TrayPage<Content: View>: View {
 }
 
 /// A tray's slice, or a tab's: asked for as it opens and whenever the league has something new, with the old one up meanwhile.
+///
+/// `content` runs in here, so a state that only `content` reads doesn't draw its owner again when it moves before the first
+/// answer. Read such a state in the owner's body too.
 struct Asked<Slice: Sendable, Content: View>: View {
     private let league: League
     private let about: Route
