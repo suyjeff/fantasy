@@ -9,9 +9,14 @@ extension XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-fixture", league] + (arguments.contains("-appearance") ? [] : ["-appearance", "light"]) + (arguments.contains("-theme") ? [] : ["-theme", "Iris"]) + arguments
         app.launch()
-        let ready = NSPredicate(format: "label BEGINSWITH 'Updated' OR label BEGINSWITH 'Scores'")
-        let line = app.staticTexts.matching(identifier: "freshness").matching(ready).firstMatch
-        XCTAssertTrue(line.waitForExistence(timeout: 90), "\(league) didn't open")
+        // A Mac with too much to do can take longer over one look than XCTest waits, which would end the test. The next look may do.
+        let late = Date(timeIntervalSinceNow: 120)
+        var ready = false
+        while !ready, Date() < late {
+            Thread.sleep(forTimeInterval: 1)
+            ready = ((try? Seen.all(app.snapshot())) ?? []).contains { $0.id == "freshness" && ($0.label.hasPrefix("Updated") || $0.label.hasPrefix("Scores")) }
+        }
+        XCTAssertTrue(ready, "\(league) didn't open")
         return app
     }
 
