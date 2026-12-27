@@ -75,10 +75,25 @@ final class AppModel {
     private(set) var seesMatchup = false
     @ObservationIgnored private var inSight = false
     @ObservationIgnored private var scrolls = false
+    @ObservationIgnored private var settling: Task<Void, Never>?
     func sight(matchup: Bool? = nil, moving: Bool? = nil) {
+        let rests = scrolls && moving == false
         inSight = matchup ?? inSight
         scrolls = moving ?? scrolls
-        if !scrolls, seesMatchup != inSight { seesMatchup = inSight }
+        if scrolls {
+            settling?.cancel()
+            settling = nil
+        } else if rests {
+            // The bar is still growing for a moment after the page rests.
+            settling = Task { [weak self] in
+                try? await Task.sleep(for: .milliseconds(500))
+                guard let self, !Task.isCancelled else { return }
+                settling = nil
+                if seesMatchup != inSight { seesMatchup = inSight }
+            }
+        } else if settling == nil, seesMatchup != inSight {
+            seesMatchup = inSight
+        }
     }
     /// The screen's height, which a tray's is measured against.
     var height: CGFloat = 0
