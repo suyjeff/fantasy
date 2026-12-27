@@ -82,9 +82,42 @@ public struct Segments<Value: Hashable>: View {
   }
 
   public var body: some View {
-    let stacked = size.isAccessibilitySize
-    let layout = stacked ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(spacing: 0))
-    layout {
+    Group {
+      if size.isAccessibilitySize { menu } else { row }
+    }
+    .foregroundStyle(Ink.words)
+    .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+    .sensoryFeedback(.tick, trigger: selection)
+  }
+
+  /// One line of the largest type, where all of them would take half the screen.
+  private var menu: some View {
+    Menu {
+      ForEach(options, id: \.value) { option in
+        Button {
+          selection = option.value
+        } label: {
+          Text(option.title)
+          if option.value == selection { Image(Icon.check) }
+        }
+      }
+    } label: {
+      HStack(spacing: 8) {
+        let chosen = options.first { $0.value == selection }?.title ?? label
+        Text(chosen).textRole(.compact, weight: .semibold).lineLimit(1).minimumScaleFactor(0.7)
+        Spacer(minLength: 0)
+        IconImage(.down, size: 18)
+      }
+      .padding(.horizontal, 18)
+      .frame(maxWidth: .infinity, minHeight: 52)
+      .contentShape(Rectangle())
+    }
+    .accessibilityLabel(label)
+    .accessibilityValue(options.first { $0.value == selection }?.title ?? "")
+  }
+
+  private var row: some View {
+    HStack(spacing: 0) {
       ForEach(options, id: \.value) { option in
         Button {
           selection = option.value
@@ -109,11 +142,8 @@ public struct Segments<Value: Hashable>: View {
         .accessibilityAddTraits(selection == option.value ? .isSelected : [])
       }
     }
-    .foregroundStyle(Ink.words)
     .padding(.horizontal, 4)
-    .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
     .motion(.move, value: selection)
-    .sensoryFeedback(.tick, trigger: selection)
     .accessibilityElement(children: .contain)
     .accessibilityLabel(label)
   }

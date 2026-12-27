@@ -109,6 +109,12 @@ public enum BracketWords {
     guard let source = side.source, let game = before?.games.first(where: { feeds($0, source) }), let a = game.a.team, let b = game.b.team else { return [] }
     return [a, b]
   }
+  /// Everyone who can still come to be on a side nobody is on yet, through all the rounds before it.
+  public static func reach(_ side: BracketSide, _ before: ArraySlice<BracketDraw.Round>) -> [TeamRef] {
+    if let team = side.team { return [team] }
+    guard let round = before.last, let source = side.source, let game = round.games.first(where: { feeds($0, source) }) else { return [] }
+    return reach(game.a, before.dropLast()) + reach(game.b, before.dropLast())
+  }
   /// "Winner of Square Corners and Plex Sans".
   public static func spoken(_ side: BracketSide, _ before: BracketDraw.Round?) -> String {
     let feeders = feeders(side, before)
@@ -240,7 +246,7 @@ public enum SeasonWords {
     public static func == (a: Game, b: Game) -> Bool { a.heading == b.heading && a.winner == b.winner && a.loser == b.loser && a.scores == b.scores }
   }
   public static func game(_ story: PlayedSeasonSlice.Story) -> Game? {
-    guard let loser = story.b, let score = story.parts.lazy.compactMap({ $0.text.firstMatch(of: /([0-9.]+)–([0-9.]+)/) }).first, score.output.1.contains(".") else { return nil }
+    guard let loser = story.b, let score = story.parts.lazy.compactMap({ $0.text.firstMatch(of: /([0-9]+(?:\.[0-9]+)?)–([0-9]+(?:\.[0-9]+)?)/) }).first, score.output.1.contains(".") else { return nil }
     return Game(heading: heading(story), winner: story.a, loser: loser, scores: (String(score.output.1), String(score.output.2)))
   }
   public static func final(_ slice: PlayedSeasonSlice) -> Game? { slice.stories.first { $0.kind == .title }.flatMap(game) }

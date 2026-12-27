@@ -11,12 +11,11 @@ extension Ink: ShapeStyle {
 
   func color(in theme: Theme, _ look: Look, on ground: Ground = .page) -> Color {
     guard ground == .hero else { return theme.color(self, in: look).color }
-    let (hero, words) = (theme.color(.hero, in: look), theme.color(.onHero, in: look))
     return switch self {
     // One colour reads there in every theme. A sign or a word carries what a tone would.
-    case .words, .accent, .up, .down, .warn, .insight, .onHero: words.color
+    case .words, .accent, .up, .down, .warn, .insight, .onHero: theme.color(.onHero, in: look).color
     case .detail, .heroDetail: theme.color(.heroDetail, in: look).color
-    case .page, .panel, .box, .accentFill: words.over(hero, Wash.onHero).color
+    case .page, .panel, .box, .accentFill, .heroBox: theme.color(.heroBox, in: look).color
     default: theme.color(self, in: look).color
     }
   }

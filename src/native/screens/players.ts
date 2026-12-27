@@ -4,6 +4,7 @@ import { POS_FILTERS, type OwnFilter, type PosFilter } from '@/engine/availabili
 import { findItems, findPlayers, finderPool, norm, pageItems, playoffItem, teamItems, type Findable, type PageItem } from '@/engine/finder'
 import { memo } from '@/engine/leagueRead'
 import { myPlayoffs } from '@/engine/playoffMode'
+import { playoffStartOf } from '@/engine/reveal'
 import { playerCall, playerWeeks } from '@/engine/sheets'
 import { playerIds, startableAt, valueToYou } from '@/engine/playerList'
 import { boxParts } from '@/engine/weekNow'
@@ -188,6 +189,8 @@ const readText = (x: number): Figure => said(x, signedPct(x))
 
 export const settings = (s: Session): SettingsSlice => {
   const { data } = s
+  // With six weeks or fewer to the playoffs, the next six are the rest of the regular season.
+  const short = playoffStartOf(data) - (data.horizon[0]?.week ?? data.state.week) <= 6
   const same = data.leagues.some((l) => l.league_id === data.league.league_id) ? data.leagues : [data.league, ...data.leagues]
   return {
     provider: data.provider,
@@ -198,8 +201,8 @@ export const settings = (s: Session): SettingsSlice => {
     team: maybeTeam(s, s.me),
     leagues: same.map((l) => ({ id: l.league_id, name: l.name, season: l.season, current: l.league_id === data.league.league_id })),
     seasons: [0, 1, 2].map((ago) => String(Number(data.state.league_season ?? data.state.season) - ago)),
-    horizon: data.horizonMode,
-    horizons: HORIZONS,
+    horizon: short && data.horizonMode === 'next6' ? 'regular' : data.horizonMode,
+    horizons: short ? HORIZONS.slice(1) : HORIZONS,
     playoffWeight: data.playoffWeight,
     weeksAhead: data.horizon.map((h) => h.week),
     scoring: scoringText(data.league.scoring_settings),

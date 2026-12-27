@@ -123,10 +123,11 @@ private struct SlotRow: View {
                     if !trails { Face(player: player, size: 38) }
                     VStack(alignment: trails ? .trailing : .leading, spacing: 1) {
                         Text(player.unit ? TeamColor.name(player.nfl ?? player.short) : player.short).textRole(.compact).lineLimit(size.isAccessibilitySize ? nil : 1).minimumScaleFactor(0.8)
+                        // His score is beside the slot, in one column down the page.
                         HStack(alignment: .firstTextBaseline, spacing: 6) {
-                            if trails { state(side) }
-                            ScoreText(side.score, role: .detailFigure)
-                            if !trails { state(side) }
+                            if trails { ScoreText(side.score) } else { state(side) }
+                            if !size.isAccessibilitySize { Spacer(minLength: 0) }
+                            if trails { state(side) } else { ScoreText(side.score) }
                         }
                     }
                     if trails { Face(player: player, size: 38) }
@@ -140,7 +141,7 @@ private struct SlotRow: View {
 
     /// How far his game is, or who it is against.
     @ViewBuilder private func state(_ side: SlotSide) -> some View {
-        if let words = side.clock ?? side.game { Text(words == "BYE" ? "Bye" : words).textRole(.unit).foregroundStyle(Ink.detail).lineLimit(1).minimumScaleFactor(0.8) }
+        if let words = side.clock ?? (side.score.kind == .final ? "Final" : side.game) { Text(words == "BYE" ? "Bye" : words).textRole(.unit).foregroundStyle(Ink.detail).lineLimit(1).minimumScaleFactor(0.8) }
     }
 
     private func spoken(_ side: SlotSide, _ player: PlayerRef, _ team: TeamRef) -> String {

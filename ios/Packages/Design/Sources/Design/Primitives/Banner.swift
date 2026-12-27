@@ -23,10 +23,12 @@ public struct Banner: View {
     let stacked = size.isAccessibilitySize
     let layout = stacked ? AnyLayout(VStackLayout(spacing: Card.seam)) : AnyLayout(HStackLayout(spacing: Card.seam))
     layout {
-      HStack(spacing: 11) {
+      // Over its words at the accessibility sizes, which take the whole width.
+      let line = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 11))
+      line {
         if let icon { IconImage(icon, size: 22) }
         Text(text).textRole(.compact).fixedSize(horizontal: false, vertical: true)
-        Spacer(minLength: 0)
+          .frame(maxWidth: .infinity, alignment: .leading)
       }
       .multilineTextAlignment(.leading)
       .padding(.horizontal, 18)

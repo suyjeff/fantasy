@@ -162,7 +162,7 @@ private struct MoveRow: View {
 
     private var line: some View {
         HStack(alignment: .top, spacing: 12) {
-            if let him = move.in ?? move.out { Face(player: him) }
+            MoveFaces(move: move)
             Beside(alignment: .top, spacing: 12) {
                 Text(WeekWords.text(move.parts)).textRole(.prose).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
                 if let worth = move.worth {
@@ -178,6 +178,23 @@ private struct MoveRow: View {
         }
         .multilineTextAlignment(.leading)
         .padding(.vertical, 8)
+    }
+}
+
+/// Who a move is about: whoever comes in over whoever goes out, or him alone.
+private struct MoveFaces: View {
+    let move: MoveLine
+
+    var body: some View {
+        if let one = move.in, let other = move.out {
+            ZStack {
+                Face(player: other, size: 26, marked: false).frame(width: 44, height: 44, alignment: .topLeading)
+                Face(player: one, size: 32, marked: false).background { Circle().fill(Ink.panel).padding(-2) }.frame(width: 44, height: 44, alignment: .bottomTrailing)
+            }
+            .grows()
+        } else if let him = move.in ?? move.out {
+            Face(player: him, size: 44)
+        }
     }
 }
 
@@ -249,8 +266,8 @@ private struct NextPanel: View {
 
     var body: some View {
         Panel("Week \(next.week) Matchup") {
-            TeamLine(team: next.opponent, detail: next.opponent.owner, said: next.win.isNone ? [] : ["\(Spoken.figure(next.win.text)) to win"]) {
-                if !next.win.isNone { RowFigures(next.win.text, unit: "to win") }
+            TeamLine(team: next.opponent, detail: next.opponent.owner, said: next.win.isNone ? [] : ["\(Spoken.figure(next.win.text)) to beat them"]) {
+                if !next.win.isNone { RowFigures(next.win.text, unit: "to beat") }
             }
         }
     }

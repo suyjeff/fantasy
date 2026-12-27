@@ -44,7 +44,7 @@ private struct TeamPage: View {
         let ahead = slice.ahead.filter { $0.opponent != nil && $0.week != slice.next?.week }
         if !ahead.isEmpty {
             Panel("Remaining Schedule") {
-                Text("to win")
+                Text("to beat")
             } content: {
                 Lines(ahead) { week in
                     if let opponent = week.opponent {
@@ -90,8 +90,8 @@ private struct TeamPage: View {
                 Lines(rows) { row in
                     let slot = row.starting ? TeamWords.slot(row.slot) : nil
                     let detail = [slot, row.posRank ?? row.player.pos].compactMap { $0 }.joined(separator: ", ")
-                    PlayerLine(row.player, detail: detail, said: [slot, row.posRank, row.week.isNone ? nil : "projected \(row.week.text) this week"]) {
-                        ScoreText(row.week.text, .projected)
+                    PlayerLine(row.player, detail: detail, said: [slot, row.posRank, row.score.value.isNone ? nil : row.score.spoken]) {
+                        ScoreText(row.score)
                     }
                 }
             }
@@ -110,6 +110,6 @@ private struct TeamPage: View {
         }
     }
 
-    private func toWin(_ win: Slices.Figure) -> String? { win.isNone ? nil : "\(Spoken.figure(win.text)) to win" }
-    @ViewBuilder private func odds(_ win: Slices.Figure) -> some View { if !win.isNone { RowFigures(win.text, unit: "to win") } }
+    private func toWin(_ win: Slices.Figure) -> String? { win.isNone ? nil : "\(Spoken.figure(win.text)) to beat them" }
+    @ViewBuilder private func odds(_ win: Slices.Figure) -> some View { if !win.isNone { RowFigures(win.text, unit: "to beat") } }
 }

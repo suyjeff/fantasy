@@ -20,10 +20,10 @@ import { fmt, ordinal, recordText } from '@/shared/lib/format'
 import { readStored } from '@/shared/lib/storage'
 import { appUrl } from '../../../workers/grades/src/links'
 import { chance, count, dollars, fig, hold, holdFor, maybeTeam, NONE, playerRef, reasonParts, rosterId, said, share, signed, simChance, teamRef } from '../refs'
-import { aheadWeek, holdOf, once, playoffsOf, type Session } from '../session'
+import { aheadWeek, holdOf, once, playoffsOf, weekOf, type Session } from '../session'
 import type { BracketDraw, BracketGame, BracketSide, BracketSlice, Figure, MethodSlice, PathsSlice, PlayedSeasonSlice, PowerSlice, RaceLine, RaceSlice, RevealSlice, RevealTeam, RoundRecapSlice, StandingsSlice, TeamSlice, WhatIfSlice } from '../types'
 import { fact, perWeek, posRankOf, scoutOf } from './team'
-import { placesOf, playoffHead } from './week'
+import { liveChance, placesOf, playoffHead, score, scoreNow } from './week'
 
 const record = (s: Session, id: number) => (s.analysis.seasonById[id] ? recordText(s.analysis.seasonById[id]) : '0-0')
 
@@ -187,7 +187,7 @@ export const whatIf = (s: Session, a: WhatIfArg): WhatIfSlice | null => {
     picks: picksOf(locks),
     games: schedule.map((g) => {
       const k = lockKey(g)
-      const p = gameWinProb(f, g)
+      const p = liveChance(s, g.week, g.a, g.b) ?? gameWinProb(f, g)
       const l = lever.get(k)
       const [ifA, ifB] = l ? (l.a === g.a ? [l.ifA, l.ifB] : [l.ifB, l.ifA]) : [null, null]
       return { key: k, week: g.week, a: teamRef(s, g.a), b: teamRef(s, g.b), pA: chance(p), pB: chance(1 - p), pick: locks[k] == null ? null : String(locks[k]), mine: g.a === s.me || g.b === s.me, swing: l ? share(l.swing) : null, ifA: ifA == null ? null : chance(ifA), ifB: ifB == null ? null : chance(ifB) }
@@ -411,12 +411,12 @@ export const team = (s: Session, a: { id: string }): TeamSlice => {
     moves: behavior?.moves ?? 0,
     trades: behavior?.trades ?? 0,
     dormant: behavior?.dormant ?? false,
-    next: next && { week: next.week, opponent: teamRef(s, next.opp), win: chance(next.p) },
+    next: next && { week: next.week, opponent: teamRef(s, next.opp), win: chance(liveChance(s, next.week, id, next.opp) ?? next.p) },
     summary: perWeek(scout.summary),
     strengths: scout.strengths.map(fact),
     weaknesses: scout.weaknesses.map(fact),
     roster: rosterRows(t, data.league.roster_positions).flatMap((r) =>
-      r.empty ? [] : [{ player: playerRef(s, r.id), slot: slotName(bench.has(r.id) ? 'BN' : r.slot), starting: r.starter, week: fig(data.projectionsByWeek[week]?.[r.id]), perWeek: fig(analysis.horizon.perWeek[r.id]), value: signed(analysis.market[r.id]), posRank: posRankOf(s, r.id), named: named.has(r.id) }],
+      r.empty ? [] : [{ player: playerRef(s, r.id), slot: slotName(bench.has(r.id) ? 'BN' : r.slot), starting: r.starter, score: week === weekOf(s).week ? scoreNow(s, r.id) : score('proj', data.projectionsByWeek[week]?.[r.id]), perWeek: fig(analysis.horizon.perWeek[r.id]), value: signed(analysis.market[r.id]), posRank: posRankOf(s, r.id), named: named.has(r.id) }],
     ),
     weeks: (x?.weeks ?? []).map((w) => ({ week: w.week, result: w.result, pts: fig(w.points), expected: fig(models.expectedPast[id]?.[w.week]), opponent: maybeTeam(s, w.opponentId), oppPts: fig(w.opponentPoints) })),
     ahead: f

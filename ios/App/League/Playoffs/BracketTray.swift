@@ -131,7 +131,7 @@ private struct BracketTree: View {
                 }
                 Level(BracketWords.heading(round)).padding(.horizontal, -Card.margin)
                 if columns.count == 1, index == rounds.count - 1, let final = columns[0].first {
-                    FinalPair(game: final, before: before)
+                    FinalPair(game: final, before: rounds.dropLast())
                 } else {
                     let layout = size.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(alignment: .top, spacing: 8))
                     layout {
@@ -214,7 +214,7 @@ private struct BracketRow: View {
     }
 }
 
-/// The two that play for a place. Side by side, because letters over letters can't be read.
+/// Those who play for a place. Side by side, because letters over letters can't be read.
 private struct Feeders: View {
     let teams: [TeamRef]
 
@@ -224,7 +224,7 @@ private struct Feeders: View {
 /// The game for the title, its sides facing.
 private struct FinalPair: View {
     let game: BracketGame
-    let before: BracketDraw.Round?
+    let before: ArraySlice<BracketDraw.Round>
 
     var body: some View {
         Pair(.small, mine: game.a.team?.mine == true ? .first : game.b.team?.mine == true ? .second : nil, mark: .icon(.league)) { place in
@@ -242,13 +242,13 @@ private struct FinalPair: View {
                     .frame(maxWidth: .infinity, alignment: place == .second ? .trailing : .leading)
                 }
             } else {
-                let feeders = BracketWords.feeders(side, before)
-                Outward(spacing: 7) {
-                    if !feeders.isEmpty { Feeders(teams: feeders) }
-                    Text(BracketWords.open(side)).detailed()
+                let reach = BracketWords.reach(side, before)
+                VStack(alignment: place == .second ? .trailing : .leading, spacing: 5) {
+                    if !reach.isEmpty { Feeders(teams: reach) }
+                    Text(reach.isEmpty ? BracketWords.open(side) : "One of \(reach.count)").detailed()
                 }
                 .frame(minHeight: 34)
-                .said(BracketWords.spoken(side, before))
+                .said(reach.isEmpty ? BracketWords.open(side) : "One of \(TradeWords.list(reach.map(\.name)))")
             }
         }
     }
@@ -262,6 +262,8 @@ private struct Joins: View {
     let mine: Int?
 
     var body: some View {
+        // Straight down, it goes on past the round's name, which stands between two of them.
+        let past: CGFloat = from == to && from > 1 ? 26 : 0
         ZStack {
             // Yours goes over the other where they meet.
             ForEach((0..<from).sorted { a, _ in a != mine }, id: \.self) { column in
@@ -269,7 +271,8 @@ private struct Joins: View {
                     .stroke(column == mine ? AnyShapeStyle(Ink.accent) : AnyShapeStyle(Ink.words.opacity(0.22)), style: StrokeStyle(lineWidth: 2.5))
             }
         }
-        .frame(height: 22)
+        .frame(height: 22 + past)
+        .padding(.bottom, -past)
         .accessibilityHidden(true)
     }
 

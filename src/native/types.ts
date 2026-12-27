@@ -117,6 +117,8 @@ export type PlayoffHead = {
   sub: string
   round: string | null
   opponent: TeamRef | null
+  /** Yours to beat them this week. */
+  win: Figure
   title: Figure
   /** One line where there is no game of yours to show. */
   where: string | null
@@ -649,7 +651,7 @@ export type TeamSlice = {
   summary: string | null
   strengths: Fact[]
   weaknesses: Fact[]
-  roster: { player: PlayerRef; slot: string; starting: boolean; week: Figure; perWeek: Figure; value: Figure; posRank: string | null; named: boolean }[]
+  roster: { player: PlayerRef; slot: string; starting: boolean; /** This week: a projection until his game is on. */ score: Score; perWeek: Figure; value: Figure; posRank: string | null; named: boolean }[]
   weeks: { week: number; result: 'W' | 'L' | 'T' | null; pts: Figure; expected: Figure; opponent: TeamRef | null; oppPts: Figure }[]
   ahead: { week: number; opponent: TeamRef | null; expected: Figure; win: Figure }[]
 }

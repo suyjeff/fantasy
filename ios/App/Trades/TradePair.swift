@@ -107,8 +107,8 @@ struct WhatChanges: View {
         if !rows.isEmpty {
             Panel("Trade Impact") {
                 heads.padding(.top, 4).padding(.bottom, 6).accessibilityHidden(true)
-                Comparison(rows.map { ComparisonRow($0.title, $0.figures, best: $0.best) }, names: slice.sides.map { $0.team.mine ? "For you" : "For \($0.team.name)" })
-                if !yours.isEmpty { StatCells(yours).padding(.top, 10) }
+                Comparison(rows.map { ComparisonRow($0.title, $0.figures, best: nil, isChange: true) }, names: slice.sides.map { $0.team.mine ? "For you" : "For \($0.team.name)" })
+                ForEach(yours, id: \.label) { FigureRow($0.label, $0.value, unit: $0.unit, tone: .change($0.value)) }
             }
         }
     }

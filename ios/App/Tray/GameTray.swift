@@ -27,14 +27,19 @@ private struct GamePage: View {
             if place == .first { side(game.away, game.awayScore, slice.awayTotal) } else { side(game.home, game.homeScore, slice.homeTotal) }
         }
         .onPage()
-        Panel {
-            StatCells([
-                StatItem(slice.networks.isEmpty || game.state == .final ? "Kickoff" : slice.networks.joined(separator: ", "), WeekWords.when(game)),
-                WeekWords.swing(game).map { StatItem("Your win odds", $0) },
-            ].compactMap { $0 })
+        let (when, swing) = (WeekWords.when(game), WeekWords.swing(game))
+        if game.state != .final {
+            Panel {
+                FigureRow(slice.networks.isEmpty ? game.state == .live ? "Clock" : "Kickoff" : slice.networks.joined(separator: ", "), when)
+                if let swing { FigureRow("Your win odds", swing) }
+            }
         }
         if !slice.players.isEmpty {
-            Panel("Starters") { Lines(slice.players) { GamePlayer(player: $0, over: game.state == .final) } }
+            Panel("Starters") {
+                if game.state == .final { Text(when) }
+            } content: {
+                Lines(slice.players) { GamePlayer(player: $0, over: game.state == .final) }
+            }
         }
     }
 
@@ -57,14 +62,14 @@ private struct GamePlayer: View {
 
     var body: some View {
         PlayerLine(
-            player.player, detail: [player.team.map { $0.mine ? "Yours" : $0.name }, player.line].compactMap { $0 }.joined(separator: ", "),
+            player.player, detail: player.line ?? player.player.pos,
             said: [
                 player.team?.name, player.score.spoken, player.line, over || player.low.isNone ? nil : "from \(Spoken.figure(player.low.text)) to \(Spoken.figure(player.high.text))",
                 swings ? "plus or minus \(Spoken.figure(player.swing.text.replacingOccurrences(of: "±", with: ""))) win odds" : nil,
             ]
         ) {
-            HStack(spacing: 6) {
-                if player.score.kind == .live { LiveDot() }
+            HStack(spacing: 8) {
+                if let team = player.team { Crest(team: team, size: 24) }
                 ScoreText(player.score)
             }
             if swings {

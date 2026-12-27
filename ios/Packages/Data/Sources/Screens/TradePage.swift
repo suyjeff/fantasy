@@ -83,16 +83,9 @@ public enum TradeWords {
   public static func changes(_ slice: DealSlice) -> [CompareWords.Row] {
     let odds: [Figure]? = slice.sides.count == 2 ? slice.leverage.map { [$0.mine, $0.theirs] } : nil
     return [("Points a week", slice.sides.map(\.net)), ("Playoff odds", odds ?? []), ("Expert value", slice.sides.map(\.value))].compactMap { title, figures in
-      figures.contains { !$0.isNone } ? .init(title: title, figures: figures.map(\.text), best: most(figures)) : nil
+      figures.contains { !$0.isNone } ? .init(title: title, figures: figures.map(\.text), best: nil) : nil
     }
   }
-  /// The one with the most, unless two are written the same.
-  private static func most(_ figures: [Figure]) -> Int? {
-    guard let top = figures.max(by: { ($0.n ?? -.infinity) < ($1.n ?? -.infinity) }), top.n != nil else { return nil }
-    let tops = figures.indices.filter { figures[$0].text == top.text }
-    return tops.count == 1 && figures.count > 1 ? tops[0] : nil
-  }
-
   /// A trade in words, to send with its link: whom it is for, your note, what each team gets, and what comes of it.
   public static func message(_ slice: ShareTradeSlice) -> String {
     let sides = slice.sides.map { side in
@@ -114,14 +107,16 @@ public enum TradeWords {
   public static func targets(_ rows: [TargetRow], at pos: String) -> [TargetRow] { pos == "ALL" ? rows : rows.filter { $0.player.pos == pos } }
   /// The positions any of them play.
   public static func positions(_ slice: TargetsSlice) -> [String] { ["ALL"] + slice.positions.filter { pos in slice.rows.contains { $0.player.pos == pos } } }
-  /// "Needs RB +5.2, WR +4.5".
+  /// "Needs RB 5.2, WR 4.5".
   public static func needs(_ row: NeedRow) -> String {
     let holes = row.holes.filter(\.big)
-    return holes.isEmpty ? "No big needs" : "Needs " + holes.map { "\($0.pos) \($0.pts.text)" }.joined(separator: ", ")
+    return holes.isEmpty ? "No big needs" : "Needs " + holes.map { "\($0.pos) \(short($0.pts).dropFirst())" }.joined(separator: ", ")
   }
-  /// "Strong at TE, could send Bowers".
+  /// How far a position is under the league's average: "−5.2".
+  public static func short(_ points: Figure) -> String { "−" + points.text.drop { $0 == "+" } }
+  /// Whom of yours they could use, and what they have plenty of: "Offer them Bowers, strong at QB".
   public static func offers(_ row: NeedRow) -> String? {
-    let parts = [row.strong.map { "strong at \($0)" }, row.supply.map { "could send \($0.short)" }].compactMap { $0 }.joined(separator: ", ")
+    let parts = [row.supply.map { "offer them \($0.short)" }, row.strong.map { "strong at \($0)" }].compactMap { $0 }.joined(separator: ", ")
     return parts.isEmpty ? nil : parts.prefix(1).uppercased() + parts.dropFirst()
   }
 }
@@ -137,11 +132,11 @@ public enum CompareWords {
     public var figures: [String]
     public var best: Int?
   }
-  /// The measures any of them has. How likely each is to be accepted is a word, and drawn apart.
+  /// The measures any of them has. The least bad of several losses leads nothing. How likely each is to be accepted is a word, and drawn apart.
   public static func rows(_ slice: CompareSlice) -> [Row] {
     func row(_ title: String, _ lead: CompareSlice.Column.Lead, _ text: (CompareSlice.Column) -> String) -> Row? {
       let (figures, leads) = (slice.columns.map(text), slice.columns.indices.filter { slice.columns[$0].best.contains(lead) })
-      return figures.contains { $0 != "–" } ? Row(title: title, figures: figures, best: leads.count == 1 ? leads[0] : nil) : nil
+      return figures.contains { $0 != "–" } ? Row(title: title, figures: figures, best: leads.count == 1 && !figures[leads[0]].hasPrefix("−") ? leads[0] : nil) : nil
     }
     let reads = slice.columns.contains { $0.yours != nil }
     return [

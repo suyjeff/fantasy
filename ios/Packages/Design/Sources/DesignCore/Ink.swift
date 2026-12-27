@@ -20,6 +20,8 @@ public enum Ink: Int, CaseIterable, Sendable {
   case onHero
   /// Second lines on it.
   case heroDetail
+  /// A box on it.
+  case heroBox
   /// Something the app worked out for you: pale with dark words of the same hue, or the other way round in dark.
   case insight, insightFill
   /// The same for something that needs you soon.

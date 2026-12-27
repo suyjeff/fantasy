@@ -39,35 +39,51 @@ struct Presenter: View {
     let landed: Int
 
     static let height: CGFloat = 104
+    @Environment(\.dynamicTypeSize) private var size
     private var place: Int { team?.rank ?? max(1, count - landed) }
 
     var body: some View {
         let look = team.map { RankLook($0, last: RevealStage.isLast($0.rank, of: count)) } ?? .plain
-        HStack(spacing: 14) {
-            Text("\(place)").textRole(.score).foregroundStyle(look == .plain ? .words : look.place).contentTransition(.numericText(countsDown: true)).frame(minWidth: 54)
+        let layout = size.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 12))
+        layout {
+            HStack(spacing: 12) {
+                Text("\(place)").textRole(.score).foregroundStyle(look == .plain ? .words : look.place).contentTransition(.numericText(countsDown: true)).lineLimit(1).fixedSize().frame(minWidth: 44)
+                if let team {
+                    Crest(team: team.team, size: 48)
+                        .overlay(alignment: .bottomTrailing) {
+                            if look == .first { IconImage(.league, size: 15).foregroundStyle(Ink.gold).frame(width: 26, height: 26).background(Ink.onGold, in: .circle).offset(x: 7, y: 7) }
+                        }
+                        .id(team.team.id)
+                        .transition(.scale(scale: 0.8).combined(with: .opacity))
+                }
+            }
             VStack(alignment: .leading, spacing: 2) {
-                Text(team?.team.name ?? (place == 1 ? "First Place" : "Last Place")).textRole(.banner).lineLimit(2).minimumScaleFactor(0.5)
-                if let team { Text(RevealWords.line(team)).textRole(.detail).foregroundStyle(look.quiet).lineLimit(1).minimumScaleFactor(0.8) }
+                Text(team?.team.name ?? (place == 1 ? "First Place" : "Last Place")).textRole(.banner).nameLines(team?.team.name ?? "Last Place", 2).minimumScaleFactor(0.5)
+                if let team { Text(RevealWords.line(team)).textRole(.detail).foregroundStyle(look.quiet).lineLimit(size.isAccessibilitySize ? 2 : 1).minimumScaleFactor(0.8) }
             }
             .foregroundStyle(team == nil ? Ink.detail : look == .first ? .onGold : .words)
             .frame(maxWidth: .infinity, alignment: .leading)
             if let team {
-                Crest(team: team.team, size: 56)
-                    .overlay(alignment: .bottomTrailing) {
-                        if look == .first { IconImage(.league, size: 17).foregroundStyle(Ink.gold).frame(width: 30, height: 30).background(Ink.onGold, in: .circle).offset(x: 8, y: 8) }
-                    }
-                    .id(team.team.id)
-                    .transition(.scale(scale: 0.8).combined(with: .opacity))
+                VStack(alignment: .trailing, spacing: 0) {
+                    Text(team.score.text).textRole(.lead)
+                    if let move = RevealWords.move(team) { Text(move).textRole(.detailFigure).foregroundStyle(look == .first ? Ink.onGold : team.move > 0 ? .up : .down) }
+                }
+                .lineLimit(1)
+                .fixedSize()
             }
         }
         .padding(.horizontal, 18)
-        .frame(height: Self.height)
+        .padding(.vertical, 10)
+        .frame(minHeight: Self.height)
         .modifier(RankGround(look: look, plain: true, radius: 28))
-        // It is one height, for the ranking to stand under.
         .grows()
         .motion(.settle, value: landed)
         .motion(.settle, value: team?.team.id)
-        .accessibilityHidden(true)
+        // First place has no row under it. Whoever else is here has.
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(team.map(RankRow.said) ?? "")
+        .accessibilityIdentifier("rank \(place)")
+        .accessibilityHidden(look != .first)
     }
 }
 
@@ -104,11 +120,14 @@ struct RankRow: View {
         .modifier(RankGround(look: look, plain: false, radius: min(20, height / 2)))
         .padding(.horizontal, 8)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(
-            Spoken.sentence([
-                Figures.place(team.rank), team.team.name, team.team.mine ? "your team" : nil, RevealWords.from(team).lowercased(), "score \(team.score.text)", RevealWords.line(team),
-            ]))
+        .accessibilityLabel(Self.said(team))
         .accessibilityIdentifier("rank \(team.rank)")
+    }
+
+    static func said(_ team: RevealTeam) -> String {
+        Spoken.sentence([
+            Figures.place(team.rank), team.team.name, team.team.mine ? "your team" : nil, RevealWords.from(team).lowercased(), "score \(team.score.text)", RevealWords.line(team),
+        ])
     }
 
     private var score: some View { Text(team.score.text).textRole(.figure).lineLimit(1) }

@@ -43,7 +43,7 @@ struct ScenariosPage: View {
                         Button("Win All Your Games") { app.whatIf = WhatIfWords.out(arg, slice.games, winning: true) }
                         Button("Lose All Your Games") { app.whatIf = WhatIfWords.out(arg, slice.games, winning: false) }
                     } label: {
-                        MenuChip("Your Games")
+                        MenuChip("Quick Picks")
                     }
                 }
                 Menu {
@@ -159,8 +159,10 @@ private struct GamePick: View {
 
     var body: some View {
         let winner = WhatIfWords.picked(arg, game.key)
-        Pair(.small, mine: winner.map { $0 == game.a.id ? .first : .second }) { place in
-            if place == .first {
+        // Yours is first, as it is wherever two teams face.
+        let turned = game.b.mine, first = turned ? game.b : game.a
+        Pair(.small, mine: winner.map { $0 == first.id ? .first : .second }) { place in
+            if (place == .first) != turned {
                 side(game.a, against: game.b, chance: game.pA, yours: game.ifA, winner)
             } else {
                 side(game.b, against: game.a, chance: game.pB, yours: game.ifB, winner)
@@ -199,17 +201,22 @@ private struct Half: View {
     @Environment(\.trails) private var trails
 
     var body: some View {
-        VStack(alignment: trails ? .trailing : .leading, spacing: 8) {
+        VStack(alignment: trails ? .trailing : .leading, spacing: 6) {
             Outward {
                 Crest(team: team, size: 28)
-                Text(team.name).textRole(.compact, weight: .semibold).lineLimit(2).minimumScaleFactor(0.8)
+                VStack(alignment: trails ? .trailing : .leading, spacing: 0) {
+                    Text(team.name).textRole(.compact, weight: .semibold).nameLines(team.name, 2).minimumScaleFactor(0.8)
+                    Text("\(chance.text) to win").textRole(.unit).foregroundStyle(Ink.detail)
+                }
             }
             .frame(minHeight: 28)
             // What is said of an open game keeps its room, so that a pick moves nothing.
             ZStack(alignment: trails ? .topTrailing : .topLeading) {
                 VStack(alignment: trails ? .trailing : .leading, spacing: 0) {
-                    ProseText([.figure(chance.text), .words(" to win")])
-                    if let yours { ProseText([.words("Puts you at "), .figure(yours.text)]) }
+                    if let yours {
+                        Text(yours.text).textRole(.smallScore)
+                        Text("your odds if \(team.mine ? "you" : "they") win").textRole(.unit).foregroundStyle(Ink.detail)
+                    }
                 }
                 .opacity(call == .open ? 1 : 0)
                 if call != .open {

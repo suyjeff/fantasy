@@ -80,12 +80,6 @@ private struct IdeasPart: View {
         if !slice.closed || looking {
             PageHead {
                 filters(slice)
-                if app.discarded != nil || !app.compared.isEmpty {
-                    Beside(spacing: 8) {
-                        if !app.compared.isEmpty { Button(CompareWords.open(app.compared.count)) { app.trail.open(.compare) }.contentAction().accessibilityIdentifier("open compare") }
-                        if let discarded = app.discarded { Button("Undo Discard") { app.build(discarded) }.contentAction() }
-                    }
-                }
                 if slice.search == .running, trouble == nil {
                     HStack(spacing: 8) {
                         ProgressView().controlSize(.small)
@@ -112,6 +106,10 @@ private struct IdeasPart: View {
         let shapes = slice.shapes.compactMap { shape in TradeShape(rawValue: shape.key).map { (key: $0, name: $0 == .any ? "Any Size" : shape.label) } }
         let teams = slice.partners.filter { $0.count > 0 || $0.team.id == filter.partner }.map(\.team)
         return FilterRow {
+            if !app.compared.isEmpty {
+                Button { app.trail.open(.compare) } label: { ActionChip(CompareWords.open(app.compared.count)) }.buttonStyle(.tile).accessibilityIdentifier("open compare")
+            }
+            if let discarded = app.discarded { Button { app.build(discarded) } label: { ActionChip("Undo Discard") }.buttonStyle(.tile) }
             OptionMenu("Sort", selection: $filter.sort, options: TradeSort.allCases.map { .init($0, TradeWords.sort($0)) })
             OptionMenu("Size", selection: $filter.shape, options: shapes.map { .init($0.key, $0.name) })
             OptionMenu("Team", selection: $filter.partner, options: [.init(nil, "Any Team")] + teams.map { .init($0.id, $0.name) })
@@ -131,15 +129,15 @@ private struct IdeaCard: View {
                 VStack(alignment: .leading, spacing: 0) {
                     head(card).padding(.bottom, 10)
                     TradePair(first: .init("You send", card.give, money: card.faab?.text), second: .init("You get", card.get))
-                    foot(card).padding(.top, 4)
+                    foot(card, over: false).padding(.top, 4)
                 }
                 .padding([.horizontal, .top], Card.inset)
                 .padding(.bottom, foot)
                 .ground(.panel, in: RoundedRectangle(cornerRadius: Card.radius, style: .continuous))
             }
             // A button of its own over the one it is on.
-            .overlay(alignment: size.isAccessibilitySize ? .bottomLeading : .bottomTrailing) {
-                if group.versions.count > 1 { others.padding(.horizontal, Card.inset).padding(.bottom, foot) }
+            .overlay(alignment: .bottomLeading) {
+                if group.versions.count > 1 { foot(card, over: true).padding(.horizontal, Card.inset).padding(.bottom, foot) }
             }
             .onPage()
         }
@@ -173,21 +171,22 @@ private struct IdeaCard: View {
         WithUnit(card.gain.text, unit, role: .lead, tone: (card.gain.n ?? 0) > 0 ? .pos : .neutral)
     }
 
-    private func foot(_ card: TradeCard) -> some View {
-        Beside(spacing: 8) {
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 6) {
-                    Pill(card.odds)
-                    if let extra = extra(card) { Pill(extra) }
-                }
-                Pill(card.odds)
-            }
-            .layoutPriority(1)
-            if !size.isAccessibilitySize { Spacer(minLength: 0) }
-            // Room for the menu that is laid over it.
-            if group.versions.count > 1 { offers.hidden() }
+    /// How likely it is, and the other ways to pay for them, clear of the corner the build button floats in. Laid out twice
+    /// the same: on the card without the menu, and over it with nothing but.
+    private func foot(_ card: TradeCard, over: Bool) -> some View {
+        ViewThatFits(in: .horizontal) {
+            if let extra = extra(card), !size.isAccessibilitySize { foot(card, extra, over: over) }
+            foot(card, nil, over: over)
         }
-        .frame(minHeight: 44)
+        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+    }
+    private func foot(_ card: TradeCard, _ extra: String?, over: Bool) -> some View {
+        Beside(spacing: 6) {
+            Pill(card.odds).opacity(over ? 0 : 1).allowsHitTesting(false)
+            if let extra { Pill(extra).opacity(over ? 0 : 1).allowsHitTesting(false) }
+            if group.versions.count > 1 { if over { others } else { offers.hidden() } }
+        }
+        .fixedSize(horizontal: !size.isAccessibilitySize, vertical: false)
     }
     /// What you said of it, or else what it is the best at.
     private func extra(_ card: TradeCard) -> String? { card.graded.map { "Your guess: \(TradeWords.grade($0))" } ?? group.tag }
@@ -245,11 +244,7 @@ private struct TargetsPart: View {
         if rows.isEmpty {
             EmptyState("No Upgrades at This Position", icon: .nobody, detail: "No player on another team would start for you. Choose another position.").padding(.top, 60)
         } else {
-            head {
-                // As the figures under it stand: what you gain, over what they lose.
-                Text("You gain, pts/wk").foregroundStyle(Ink.words)
-                Text("They lose")
-            }
+            FigureKey("You gain, pts/wk", under: "They lose")
             ForEach(Array(rows.enumerated()), id: \.element.player.id) { index, row in
                 PlayerLine(
                     row.player, detail: row.team?.name ?? "Free agent", note: row.form.map { [$0.label, $0.text].compactMap { $0 }.joined(separator: ": ") },
@@ -266,7 +261,7 @@ private struct TargetsPart: View {
     }
 
     @ViewBuilder private func needs(_ rows: [NeedRow]) -> some View {
-        head { Text("Needs, pts/wk") }
+        FigureKey("Below average, pts/wk")
         ForEach(Array(rows.enumerated()), id: \.element.team.id) { index, row in
             let big = row.holes.filter(\.big)
             Opens(.team(row.team.id), said: Spoken.sentence([row.team.name, row.team.mine ? "your team" : nil, Spoken.figure(TradeWords.needs(row)), TradeWords.offers(row)])) {
@@ -276,7 +271,7 @@ private struct TargetsPart: View {
                     HStack(spacing: 12) {
                         ForEach(big.prefix(3), id: \.pos) { hole in
                             VStack(alignment: .trailing, spacing: 0) {
-                                Text(hole.pts.text).textRole(.detailFigure, weight: .medium)
+                                Text(TradeWords.short(hole.pts)).textRole(.detailFigure, weight: .medium)
                                 Text(hole.pos).textRole(.unit).foregroundStyle(Ink.detail)
                             }
                             .lineLimit(1)
@@ -286,16 +281,5 @@ private struct TargetsPart: View {
             }
             .cardRow(first: false, last: index == rows.count - 1)
         }
-    }
-
-    /// The first row of a long card: what its figures are, over them.
-    private func head(@ViewBuilder _ key: () -> some View) -> some View {
-        VStack(alignment: .trailing, spacing: 0) { key() }
-            .textRole(.unit)
-            .foregroundStyle(Ink.detail)
-            .frame(maxWidth: .infinity, alignment: .trailing)
-            .accessibilityHidden(true)
-            .padding(.vertical, 4)
-            .cardRow(first: true, last: false)
     }
 }

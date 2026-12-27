@@ -35,8 +35,8 @@ import Testing
   }
   @Test("What a team needs, and could spare") func needs() throws {
     let rows = try read("wk13", "targets", TargetsSlice.self)[0].needs
-    #expect(rows.map(TradeWords.needs).contains("Needs RB +5.2, WR +4.5"))
-    #expect(rows.compactMap(TradeWords.offers).contains { $0.hasSuffix("ould send Bowers") })
+    #expect(rows.map(TradeWords.needs).contains("Needs RB 5.2, WR 4.5"))
+    #expect(rows.compactMap(TradeWords.offers).contains { $0.hasPrefix("Offer them Bowers") })
   }
   @Test("The builder's bar is said in words") func verdict() throws {
     let deals = try read("wk13", "deal", DealSlice.self)
@@ -47,7 +47,7 @@ import Testing
     var deal = try read("wk13", "deal", DealSlice.self)[0]
     #expect(TradeWords.outcome(deal) == "Better for you in 3 of 5 weeks")
     #expect(TradeWords.changes(deal).map(\.title) == ["Points a week", "Playoff odds", "Expert value"])
-    #expect(TradeWords.changes(deal).map(\.best) == [0, 1, 1])
+    #expect(TradeWords.changes(deal).allSatisfy { $0.best == nil })
     deal.word = "Worse for you"
     deal.leverage = nil
     #expect(TradeWords.outcome(deal) == "Worse for you, better in 3 of 5 weeks" && TradeWords.changes(deal).count == 2)

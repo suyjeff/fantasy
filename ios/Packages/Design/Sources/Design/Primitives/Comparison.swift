@@ -6,12 +6,23 @@ public struct ComparisonRow: Identifiable, Hashable, Sendable {
   public let figures: [String]
   /// Which has the better of it, or nil when none does.
   public let best: Int?
+  /// Each figure is a gain or a loss, in its colour.
+  public let isChange: Bool
   public var id: String { label }
 
-  public init(_ label: String, _ figures: [String], best: Int?) {
+  public init(_ label: String, _ figures: [String], best: Int?, isChange: Bool = false) {
     self.label = label
     self.figures = figures
     self.best = best
+    self.isChange = isChange
+  }
+}
+
+extension Tone {
+  /// A gain's or a loss's, by the sign it is written with.
+  public static func change(_ figure: String) -> Tone {
+    guard figure.contains(where: { ("1"..."9").contains($0) }) else { return .neutral }
+    return figure.hasPrefix("+") ? .pos : figure.hasPrefix("−") ? .neg : .neutral
   }
 }
 
@@ -56,7 +67,7 @@ public struct Comparison: View {
   }
 
   @ViewBuilder private func figure(_ row: ComparisonRow, _ index: Int) -> some View {
-    let text = Text(row.figures[index]).textRole(.figure, weight: row.best == index ? .semibold : nil).lineLimit(1).minimumScaleFactor(0.7)
+    let text = Text(row.figures[index]).textRole(.figure, weight: row.best == index ? .semibold : nil).toned(row.isChange ? .change(row.figures[index]) : .neutral).lineLimit(1).minimumScaleFactor(0.7)
     if row.best == index {
       text.padding(.horizontal, 10).frame(minHeight: 32).ground(.hero, in: Capsule())
     } else {

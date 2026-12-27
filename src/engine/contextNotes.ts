@@ -95,7 +95,7 @@ const explainNote = (note: ContextNote, players: PlayerMap): { tone: Tone; label
     case 'status':
       return {
         tone: 'warn',
-        label: note.play >= 0.7 ? `${note.status}, likely plays` : note.play >= 0.35 ? `${note.status}, might not play` : `${note.status}, likely sits`,
+        label: note.status === 'Out' && note.play >= 0.35 ? 'Listed out' : note.play >= 0.7 ? `${note.status}, likely plays` : note.play >= 0.35 ? `${note.status}, might not play` : `${note.status}, likely sits`,
         text: `${pct(note.play)} to play in week ${note.week}`,
       }
     case 'history':

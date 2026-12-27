@@ -61,9 +61,14 @@ private struct HeadPanel: View {
 
     var body: some View {
         Panel(head.heading) {
-            if let opponent = head.opponent { TeamLine(team: opponent, detail: "Opponent") {} }
+            if let opponent = head.opponent {
+                TeamLine(team: opponent, detail: opponent.owner, said: head.win.isNone ? [] : ["\(Spoken.figure(head.win.text)) to beat them"]) {
+                    if !head.win.isNone { RowFigures(head.win.text, unit: "to beat") }
+                }
+            }
             if let place = head.where { Text(place).textRole(.prose).fixedSize(horizontal: false, vertical: true) }
-            if !head.title.isNone { FigureRow("Title odds", head.title.text) }
+            // The table under it has them too.
+            if head.opponent == nil, !head.title.isNone { FigureRow("Title odds", head.title.text) }
         }
     }
 }

@@ -38,21 +38,12 @@ import Testing
 
   @Test("Words on a fill", arguments: themes)
   func fills(_ theme: Theme) {
-    let pairs: [(Ink, Ink)] = [(.onHero, .hero), (.heroDetail, .hero), (.insight, .insightFill), (.caution, .cautionFill), (.onGold, .gold), (.accent, .accentFill), (.words, .accentFill)]
+    let pairs: [(Ink, Ink)] = [(.onHero, .hero), (.heroDetail, .hero), (.onHero, .heroBox), (.heroDetail, .heroBox), (.insight, .insightFill), (.caution, .cautionFill), (.onGold, .gold), (.accent, .accentFill), (.words, .accentFill)]
     for look in Look.allCases {
       for (words, fill) in pairs {
         let ratio = theme.color(words, in: look).contrast(with: theme.color(fill, in: look))
         #expect(ratio >= 4.5, "\(words) on \(fill) in \(look) is \(ratio):1")
       }
-    }
-  }
-
-  /// A box on your side's colour, with your side's words in it.
-  @Test("Words on a box on the hero", arguments: themes)
-  func heroBoxes(_ theme: Theme) {
-    for look in Look.allCases {
-      let words = theme.color(.onHero, in: look), box = words.over(theme.color(.hero, in: look), Wash.onHero)
-      #expect(words.contrast(with: box) >= 3, "\(look)")
     }
   }
 

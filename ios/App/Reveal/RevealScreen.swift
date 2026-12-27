@@ -77,7 +77,7 @@ private struct RevealPage: View {
     /// Everyone on one screen, under whoever is presented and over the bar, and never too tight to read.
     private var row: CGFloat {
         let left = height - Presenter.height - 4 - Card.gap * 2 - 16 - 29
-        return height > 0 ? min(48, max(34, (left / CGFloat(teams.count)).rounded(.down))) : 44
+        return height > 0 ? min(48, max(34, (left / CGFloat(max(1, teams.count - 1))).rounded(.down))) : 44
     }
 
     var body: some View {
@@ -154,7 +154,8 @@ private struct RevealPage: View {
 
     private var ranking: some View {
         VStack(spacing: 0) {
-            ForEach(Array(teams.enumerated()), id: \.element.team.id) { index, team in
+            // First place is the one over them.
+            ForEach(Array(teams.enumerated()).dropFirst(), id: \.element.team.id) { index, team in
                 let here = stage.shows(place: index, of: teams.count, at: beat)
                 RankRow(team: team, height: row, last: RevealStage.isLast(team.rank, of: teams.count))
                     .opacity(here ? 1 : 0)

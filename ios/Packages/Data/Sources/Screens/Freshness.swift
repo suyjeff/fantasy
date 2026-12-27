@@ -24,7 +24,7 @@ public struct Freshness: Equatable, Sendable {
       (text, retry) = ("\(age). \(why)", true)
     } else if refreshing || stage != .ready {
       // The scores have an age of their own, and come through whatever else is being read.
-      (text, retry) = (current ? "Updating" : "\(age), updating", false)
+      (text, retry) = (current || now.timeIntervalSince(at) < 60 ? "Updating" : "\(age), updating", false)
     } else if let trouble {
       (text, retry) = ("\(age). \(trouble)", true)
     } else if let scored, scored >= at {

@@ -120,7 +120,7 @@ struct PicturesPage: View {
                     ForEach(people) { FacePicture(nil, name: $0.name, team: $0.team, status: $0.status) }
                     FacePicture(nil, name: "Denver", team: "DEN", isDefense: true)
                 }
-                Overlapped(people) { FacePicture(nil, name: $0.name, team: $0.team) }
+                Overlapped(people) { FacePicture(nil, name: $0.name, team: $0.team) }.said("Several players as one picture")
             }
         }
         Panel("Fantasy Teams") { across(Array(1...12)) { CrestPicture(nil, name: "Dot Grid", id: "\($0)") } }

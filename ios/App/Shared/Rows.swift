@@ -136,6 +136,27 @@ struct TeamLine<Trailing: View>: View {
     }
 }
 
+/// The first row of a card as long as its list: what the figures under it are, as they stand.
+struct FigureKey: View {
+    private let main: String
+    private let under: String?
+
+    init(_ main: String, under: String? = nil) { (self.main, self.under) = (main, under) }
+
+    var body: some View {
+        VStack(alignment: .trailing, spacing: 0) {
+            Text(main).foregroundStyle(under == nil ? Ink.detail : Ink.words)
+            if let under { Text(under).foregroundStyle(Ink.detail) }
+        }
+        .textRole(.unit)
+        .multilineTextAlignment(.trailing)
+        .frame(maxWidth: .infinity, alignment: .trailing)
+        .accessibilityHidden(true)
+        .padding(.vertical, 4)
+        .cardRow(first: true, last: false)
+    }
+}
+
 /// Whoever won it all, on gold, with the games that did it.
 struct ChampionCard: View {
     struct Round: Hashable {

@@ -56,6 +56,7 @@ import Testing
     #expect(BracketWords.open(next.b) == "Winner" && BracketWords.feeders(next.b, draw.rounds[0]).map(\.name) == ["Square Corners", "Plex Sans"])
     // Nobody is in a semifinal's other half yet, so a finalist could be anyone.
     #expect(BracketWords.feeders(draw.rounds[2].games[0].a, draw.rounds[1]).isEmpty)
+    #expect(BracketWords.reach(draw.rounds[2].games[0].a, draw.rounds[0...1]).map(\.name) == ["Dot Grid", "Square Corners", "Plex Sans"])
     #expect(draw.rounds.map { BracketWords.columns($0).map(\.count) } == [[1, 1], [1, 1], [1]] && BracketWords.placement(draw).isEmpty)
     #expect(BracketWords.mine(draw.rounds[0]) == 1 && BracketWords.mine(draw.rounds[1]) == nil)
     #expect(BracketWords.spoken(draw.rounds[0].games[0]) == "Square Corners 44% against Plex Sans 56%")

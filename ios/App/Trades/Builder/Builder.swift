@@ -114,74 +114,54 @@ struct Builder: View {
     }
 }
 
-/// One team's side: whom it sends, and the way to its roster. Taking somebody out is behind Edit.
+/// One team's side: whom it sends, and the way to its roster.
 private struct SidePanel: View {
     let team: TeamRef
     let slice: DealSlice
     let teams: [TeamRef]
     let edit: @MainActor (EditDealArg) -> Void
     let pick: () -> Void
-    @State private var isEditing = false
 
     var body: some View {
         let sends = slice.sides.first { $0.team.id == team.id }?.sends ?? []
-        // With nobody left to take out, there is nothing to be done with it.
-        let editing = isEditing && (!sends.isEmpty || !team.mine)
         Panel {
-            head(canEdit: !sends.isEmpty || !team.mine, editing).padding(.bottom, 8)
-            Lines(sends) { row($0, editing) }
+            head.padding(.bottom, 8)
+            Lines(sends) { row($0) }
             if let paid = slice.deal.faab.first(where: { $0.from == team.id }), paid.dollars > 0 {
                 FigureRow(isMany ? "FAAB to \(name(paid.to))" : "FAAB", "$\(paid.dollars)")
             }
-            Beside(spacing: 8) {
-                if editing, !team.mine { Button("Remove Team", role: .destructive) { edit(.drop(team.id, in: slice.deal)) }.contentAction().accessibilityLabel("Remove \(team.name)") }
-                Button(sends.isEmpty ? "Choose Players" : "Change Players", action: pick).contentAction(wide: true)
-                    .accessibilityLabel("Choose players from \(team.mine ? "your team" : team.name)")
-                    .accessibilityIdentifier("roster \(team.id)")
-            }
-            .padding(.top, 8)
+            Button(sends.isEmpty ? "Choose Players" : "Change Players", action: pick).contentAction(wide: true)
+                .accessibilityLabel("Choose players from \(team.mine ? "your team" : team.name)")
+                .accessibilityIdentifier("roster \(team.id)")
+                .padding(.top, 8)
         }
-        .motion(.settle, value: editing)
     }
 
     private var isMany: Bool { slice.deal.teams.count > 2 }
     private func name(_ id: TeamID) -> String { teams.first { $0.id == id }?.name ?? "" }
 
-    private func head(canEdit: Bool, _ editing: Bool) -> some View {
+    private var head: some View {
         HStack(spacing: 10) {
             Crest(team: team, size: 32)
             Text(team.mine ? "You Send" : "\(team.name) Sends").textRole(.title).lineLimit(2).accessibilityAddTraits(.isHeader)
             Spacer(minLength: 8)
-            if canEdit {
-                Button { isEditing.toggle() } label: {
-                    // As tall as a finger, in a row no taller than the crest.
-                    Text(editing ? "Done" : "Edit").textRole(.button).foregroundStyle(Ink.accent).fixedSize()
-                        .padding(.horizontal, 12).padding(.vertical, 12).contentShape(Rectangle())
-                }
-                .buttonStyle(.tile)
-                .accessibilityLabel(editing ? "Done" : "Edit \(team.mine ? "your side" : team.name)")
-                .padding(-12)
+            if !team.mine {
+                Button { edit(.drop(team.id, in: slice.deal)) } label: { Cross() }
+                    .buttonStyle(.tile)
+                    .accessibilityLabel("Remove \(team.name)")
+                    .padding(-9)
             }
         }
     }
 
-    private func row(_ sent: DealPlayer, _ editing: Bool) -> some View {
-        HStack(spacing: 4) {
-            if editing {
-                Button { edit(.toggle(sent.player.id, in: slice.deal)) } label: { Cross() }
-                    .buttonStyle(.tile)
-                    .accessibilityLabel("Remove \(sent.player.name)")
-                    .padding(.leading, -9)
-                    .transition(.opacity)
+    @ViewBuilder private func row(_ sent: DealPlayer) -> some View {
+        if isMany {
+            ListRow(sent.player.name) { Face(player: sent.player) } detail: { destination(sent) } figures: { ScoreText(sent.perWeek.text, .projected) }
+        } else {
+            ListRow(sent.player.name, detail: [sent.player.pos, sent.player.nfl].compactMap { $0 }.joined(separator: ", ")) { Face(player: sent.player) } figures: {
+                ScoreText(sent.perWeek.text, .projected)
             }
-            if isMany {
-                ListRow(sent.player.name) { Face(player: sent.player) } detail: { destination(sent) } figures: { ScoreText(sent.perWeek.text, .projected) }
-            } else {
-                ListRow(sent.player.name, detail: [sent.player.pos, sent.player.nfl].compactMap { $0 }.joined(separator: ", ")) { Face(player: sent.player) } figures: {
-                    ScoreText(sent.perWeek.text, .projected)
-                }
-                .said(Spoken.sentence([sent.player.spoken, sent.perWeek.isNone ? nil : "\(sent.perWeek.text) points a week"]))
-            }
+            .said(Spoken.sentence([sent.player.spoken, sent.perWeek.isNone ? nil : "\(sent.perWeek.text) points a week"]))
         }
     }
 

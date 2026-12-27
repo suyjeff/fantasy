@@ -89,6 +89,24 @@ public struct MenuChip: View {
   }
 }
 
+/// Something to do, among the filters.
+public struct ActionChip: View {
+  private let title: String
+
+  public init(_ title: String) { self.title = title }
+
+  public var body: some View {
+    Text(title).textRole(.compact, weight: .semibold)
+      .foregroundStyle(Ink.onHero)
+      .padding(.horizontal, 14)
+      .padding(.vertical, 4)
+      .frame(minHeight: 36)
+      .background(Ink.hero, in: .rect(cornerRadius: 18, style: .continuous))
+      .frame(minHeight: 44)
+      .contentShape(Rectangle())
+  }
+}
+
 /// A menu's label where a card's figures are named, or a setting's value is.
 public struct MenuWords: View {
   private let title: String

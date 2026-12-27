@@ -40,16 +40,20 @@ public struct ListRow<Picture: View, Detail: View, Figures: View>: View {
 
   private var row: some View {
     let across = size.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 12))
-    return HStack(alignment: note == nil && !size.isAccessibilitySize ? .center : .top, spacing: 12) {
-      if let place {
-        Text("\(place)").textRole(.figure).foregroundStyle(Ink.detail).lineLimit(1).fixedSize().frame(minWidth: places)
-          .frame(maxHeight: note == nil ? .infinity : nil)
+    // The words get the whole width of the card at the accessibility sizes, so that none is broken in two.
+    let whole = size.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6)) : AnyLayout(HStackLayout(alignment: note == nil ? .center : .top, spacing: 12))
+    return whole {
+      HStack(spacing: 12) {
+        if let place {
+          Text("\(place)").textRole(.figure).foregroundStyle(Ink.detail).lineLimit(1).fixedSize().frame(minWidth: places)
+            .frame(maxHeight: note == nil && !size.isAccessibilitySize ? .infinity : nil)
+        }
+        picture
       }
-      picture
       VStack(alignment: .leading, spacing: 3) {
         across {
           VStack(alignment: .leading, spacing: 0) {
-            Text(name).textRole(.name).lineLimit(size.isAccessibilitySize ? nil : 2)
+            Text(name).textRole(.name).nameLines(name, size.isAccessibilitySize ? nil : 2)
             detail
           }
           .frame(maxWidth: .infinity, alignment: .leading)
@@ -72,6 +76,11 @@ public struct ListRow<Picture: View, Detail: View, Figures: View>: View {
     .padding(.vertical, 6)
     .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
   }
+}
+
+extension View {
+  /// A name's lines. One that is a single long word is shortened, not broken.
+  public func nameLines(_ name: String, _ most: Int?) -> some View { lineLimit(name.contains(where: \.isWhitespace) ? most : 1) }
 }
 
 extension ListRow where Detail == RowNote? {

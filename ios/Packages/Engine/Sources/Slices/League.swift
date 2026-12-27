@@ -457,7 +457,8 @@ public struct TeamSlice: Codable, Equatable, Sendable {
     public var player: PlayerRef
     public var slot: String
     public var starting: Bool
-    public var week: Figure
+    /// This week: a projection until his game is on.
+    public var score: Score
     public var perWeek: Figure
     public var value: Figure
     @Nullable public var posRank: String?

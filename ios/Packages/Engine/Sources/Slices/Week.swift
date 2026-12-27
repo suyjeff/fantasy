@@ -118,6 +118,8 @@ public struct PlayoffHead: Codable, Equatable, Sendable {
   public var sub: String
   @Nullable public var round: String?
   @Nullable public var opponent: TeamRef?
+  /// Yours to beat them this week.
+  public var win: Figure
   public var title: Figure
   /// One line where there is no game of yours to show.
   @Nullable public var `where`: String?

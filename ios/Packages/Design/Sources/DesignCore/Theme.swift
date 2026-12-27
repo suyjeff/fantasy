@@ -62,7 +62,7 @@ struct Seeds {
     case .moon:
       Seeds(
         page: pair(0xE9DCD0, 0x1E1C30), panel: pair(0xFFFBF5, 0x322F4C), words: pair(0x3B3560, 0xE0DEF4), accent: pair(0xA83A5B, 0xF08BA6),
-        hero: Pair(RGB(0xEB6F92)), onHero: Pair(RGB(0x1B1930)))
+        hero: pair(0x3B3560, 0xEB6F92), onHero: pair(0xFFD9E2, 0x1B1930))
     case .neon:
       Seeds(
         page: pair(0xD3E8C8, 0x0A0D0A), panel: pair(0xFBFFF8, 0x10241A), words: pair(0x0B2A12, 0xD6FFDC), accent: pair(0x2B6B00, 0x9BF00B),
@@ -132,10 +132,15 @@ struct Palette: Sendable {
     let onHero = seeds.onHero[look]
     let hero = seeds.hero[look].moved(toward: onHero.luminance > 0.5 ? .black : .white) { onHero.over($0, Wash.heroDetail).contrast(with: $0) >= least }
 
+    let heroDetail = onHero.over(hero, Wash.heroDetail)
+    // Toward the words, where the second line still reads on it, and otherwise away from them.
+    let washed = onHero.over(hero, Wash.onHero)
+    let heroBox = heroDetail.contrast(with: washed) >= least ? washed : (onHero.luminance > 0.5 ? RGB.black : .white).over(hero, Wash.onHero)
+
     var out: [Ink: RGB] = [
       .page: page, .panel: panel, .box: page.over(panel, 0.6), .words: words, .accent: written(seed).moved(toward: end) { $0.contrast(with: accentFill) >= least }, .accentFill: accentFill,
       .detail: page.over(words, look.isDark ? 0.3 : 0.34).moved(toward: end) { reads($0) && $0.contrast(with: accentFill) >= least },
-      .hero: hero, .onHero: onHero, .heroDetail: onHero.over(hero, Wash.heroDetail),
+      .hero: hero, .onHero: onHero, .heroDetail: heroDetail, .heroBox: heroBox,
       .insight: seed.over(end, 0.5).moved(toward: end) { $0.contrast(with: insightFill) >= 7.05 }, .insightFill: insightFill,
       .caution: RGB(look.isDark ? look.isHigh ? 0xFFEBC4 : 0xFFE2A3 : look.isHigh ? 0x2E1D00 : 0x3D2700), .cautionFill: RGB(look.isDark ? 0x4A3510 : 0xFFD35C),
       .gold: RGB(0xFFC73A), .onGold: RGB(0x3A2500),
@@ -152,6 +157,6 @@ public enum Wash {
   static let most = 0.14
   /// Second lines on your side's colour.
   public static let heroDetail = 0.92
-  /// A box on it.
+  /// A box on it, or a player's circle.
   public static let onHero = 0.16
 }

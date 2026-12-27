@@ -40,6 +40,13 @@ export const boxLine = (s: Session, id: string): string | null => {
 /** A matchup as asked, `a` first; null when the two don't meet this week. */
 const readOf = (s: Session, a: number, b: number) => weekOf(s).read(a, b)
 
+/** What `a` has to beat `b` once their game this week is on. Null before, when the forecast says it, and in other weeks. */
+export const liveChance = (s: Session, week: number, a: number, b: number): number | null => {
+  const w = weekOf(s)
+  const m = w.on && w.week === week ? readOf(s, a, b) : null
+  return m?.started ? m.p : null
+}
+
 const side = (s: Session, m: MatchupRead, x: SlateSide, kind: PtsKind, p: number | null, c: MatchupRead['countA']): SideScore => ({
   team: teamRef(s, x.rosterId),
   record: s.analysis.seasonById[x.rosterId] ? recordText(s.analysis.seasonById[x.rosterId]) : '',
@@ -88,7 +95,7 @@ const storyOn = (s: Session, m: Move) => {
   return story && story.at > Date.now() - 24 * 3600_000 ? story : null
 }
 /** A lineup slot inside a sentence: "superflex", "flex", "WR". */
-const slotWord = (slot: string) => (slot === 'SUPER_FLEX' ? 'superflex' : slot.endsWith('FLEX') ? 'flex' : slotName(slot))
+const slotWord = (slot: string) => (slot === 'SF' || slot === 'SUPER_FLEX' ? 'superflex' : slot.endsWith('FLEX') ? 'flex' : slotName(slot))
 /** What to do, then the fact that makes it worth doing: the web's sentence (src/shared/ui/Moves), as parts, without the
  *  projections in it: what the move is worth stands beside it, and what it opens has the rest. */
 const sentence = (s: Session, m: Move): Part[] => {
@@ -97,17 +104,17 @@ const sentence = (s: Session, m: Move): Part[] => {
   switch (m.kind) {
     case 'start':
     {
-      const start = [say('Start '), who(m.inId), ...(m.outId ? [say(' over '), who(m.outId)] : [say(' in the empty spot')]), ...(at ? [say(` at ${at}`)] : [])]
+      const start = [say('Start '), who(m.inId), ...(m.outId ? [say(' over '), who(m.outId), ...(at ? [say(` at ${at}`)] : [])] : [say(` in your empty ${at} slot`)])]
       if (m.play == null) return start
       const he = m.inId && isTeamUnit(s.data.players[m.inId]?.pos) ? 'It’s' : 'He’s'
-      return [...start, say(`. ${he} ${pct(m.play)} to play.`), ...(m.backup ? [say(' If he sits, start '), who(m.backup)] : [])]
+      return [...start, say(`. ${he} ${pct(m.play)} to play.`), ...(!m.backup ? [] : m.backup === m.outId ? [say(' If he sits, keep '), who(m.backup), say(' in')] : [say(' If he sits, start '), who(m.backup)])]
     }
     case 'fill':
       return [say('Add '), who(m.inId), ...(m.outId ? [say(' for '), who(m.outId), say(', who can’t score this week')] : [say(` for the empty ${at} slot`)])]
     case 'cover': {
       // "Out" early in the week is often last week's tag: with a chance he plays, he is only listed so.
       const status = injuryWords(m.status ?? '')
-      const lead = [who(m.outId), say(!m.play ? ` is ${status}. ` : status === 'out' ? ` is listed out, ${pct(m.play)} to play. ` : ` is ${status}, ${pct(m.play)} to play. `)]
+      const lead = [who(m.outId), say(!m.play ? ` is ${status}. ` : status === 'out' ? ' is listed out. ' : ` is ${status}, ${pct(m.play)} to play. `)]
       if (!m.inId) return [...lead, say('If he sits, start '), who(m.backup)]
       const have = m.backup ? [say(`Your backup ${at} is `), who(m.backup), say('. Add ')] : [say(`You have no other ${at}. Add `)]
       return [...lead, ...have, who(m.inId)]
@@ -130,10 +137,13 @@ const sentence = (s: Session, m: Move): Part[] => {
     }
   }
 }
+/** This week's lineup is set player by player, as their games kick off: a move with one who has played is no move. */
+const isLocked = (s: Session, m: Move) =>
+  m.week === weekOf(s).week && [m.inId, m.outId, m.backup].some((id) => id && scoreNow(s, id).kind !== 'proj')
 const movesOf = (s: Session): MoveLine[] =>
   s.me == null
     ? []
-    : findMoves(s.data, s.analysis, s.me, { perceived: s.models.perceived }).filter((m) => m.kind !== 'news' || storyOn(s, m)).map((m) => ({
+    : findMoves(s.data, s.analysis, s.me, { perceived: s.models.perceived }).filter((m) => !isLocked(s, m) && (m.kind !== 'news' || storyOn(s, m))).map((m) => ({
         key: m.key,
         kind: m.kind,
         week: m.week,
@@ -253,7 +263,8 @@ export const revealCard = (s: Session): RevealCard => {
 export const playoffHead = (s: Session): PlayoffHead | null => {
   const po = playoffsOf(s)
   const h = po.set ? playoffHome(po, s.me, nameOf(s)) : null
-  return h && { heading: h.heading, sub: h.sub, round: h.round?.name ?? null, opponent: maybeTeam(s, h.opp), title: chance(h.title, h.title === 0 ? 'out' : null), where: h.where }
+  const game = s.me != null && h?.opp != null && weekOf(s).on ? readOf(s, s.me, h.opp) : null
+  return h && { heading: h.heading, win: game && !isOver(game) ? said(game.p, winText(game, game.p)) : NONE, sub: h.sub, round: h.round?.name ?? null, opponent: maybeTeam(s, h.opp), title: chance(h.title, h.title === 0 ? 'out' : null), where: h.where }
 }
 export const placesOf = (s: Session): ChampionHead['places'] => finalPlaces(playoffsOf(s)).flatMap(({ t, f }) => (f ? [{ place: f, team: teamRef(s, t) }] : []))
 const championHead = (s: Session): ChampionHead | null => {

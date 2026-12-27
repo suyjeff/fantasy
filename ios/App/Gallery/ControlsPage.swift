@@ -23,7 +23,7 @@ struct ControlsPage: View {
                 Beside(spacing: 8) {
                     Button("Compare") {}.contentAction()
                     Button("Erase", role: .destructive) {}.contentAction()
-                    Button("Off") {}.contentAction(main: true).disabled(true)
+                    Button("Disabled") {}.contentAction(main: true).disabled(true)
                 }
                 HStack(spacing: 12) {
                     Button {} label: { IconImage(.share, size: 24) }.roundAction("Share")

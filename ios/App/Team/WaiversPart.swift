@@ -97,11 +97,11 @@ private struct FreeAgentList: View {
                         OptionMenu("Position", selection: $filter.pos, options: slice.positions.map { .init($0, SearchWords.position($0)) })
                         OptionMenu("Sort", selection: $filter.sort, options: FreeAgentSort.allCases.map { .init($0, TeamWords.sort($0)) })
                     }
-                    if !slice.rows.isEmpty { FigureKey(TeamWords.key(slice.sort)) }
                 }
+                if !slice.rows.isEmpty { FigureKey(TeamWords.key(slice.sort)) }
                 ForEach(Array(slice.rows.enumerated()), id: \.element.player.id) { index, row in
                     line(row, slice.sort)
-                        .cardRow(first: index == 0, last: index == slice.rows.count - 1)
+                        .cardRow(first: false, last: index == slice.rows.count - 1)
                         .onAppear { if index == slice.rows.count - 1, slice.rows.count < slice.total { filter.limit = slice.rows.count + Filter.page } }
                 }
                 if slice.rows.isEmpty { EmptyState("No Free Agents at This Position", icon: .nobody, detail: "Choose another position.").padding(.top, 60) }
@@ -121,17 +121,6 @@ private struct FreeAgentList: View {
             case .trend: RowFigures(figure.text)
             }
         }
-    }
-}
-
-/// What the figures of a long list are, over the end they stand at.
-struct FigureKey: View {
-    let text: String
-
-    init(_ text: String) { self.text = text }
-
-    var body: some View {
-        Text(text).detailed().multilineTextAlignment(.trailing).frame(maxWidth: .infinity, alignment: .trailing).padding(.trailing, Card.inset)
     }
 }
 

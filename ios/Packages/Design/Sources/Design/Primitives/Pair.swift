@@ -20,13 +20,15 @@ public struct Pair<Side: View>: View {
     case full
     /// On the page by itself.
     case small
+    /// On a card, as wide as it, one of several.
+    case condensed
     /// Among a card's own rows.
     case inset
 
-    var outer: CGFloat { switch self { case .full: 28; case .small: 24; case .inset: 16 } }
+    var outer: CGFloat { switch self { case .full: 28; case .small: 24; case .condensed: 20; case .inset: 16 } }
     var inner: CGFloat { self == .inset ? 5 : 8 }
-    var gap: CGFloat { self == .full ? 4 : 6 }
-    var padding: CGFloat { switch self { case .full: 15; case .small: 13; case .inset: 12 } }
+    var gap: CGFloat { self == .full || self == .condensed ? 4 : 6 }
+    var padding: CGFloat { switch self { case .full: 15; case .small, .condensed: 13; case .inset: 12 } }
     var ground: Ground { self == .small ? .panel : .box }
   }
 
@@ -53,7 +55,7 @@ public struct Pair<Side: View>: View {
       half(.first, stacked)
         // On the seam, however tall each side is.
         .overlay(alignment: stacked ? .bottom : .trailing) {
-          PairMiddle(mark: mark, isSmall: size == .small, isStacked: stacked).offset(x: stacked ? 0 : (middle + size.gap) / 2, y: stacked ? (middle + size.gap) / 2 : 0)
+          PairMiddle(mark: mark, isSmall: isSmall, isStacked: stacked).offset(x: stacked ? 0 : (middle + size.gap) / 2, y: stacked ? (middle + size.gap) / 2 : 0)
         }
         .zIndex(1)
       half(.second, stacked)
@@ -61,7 +63,8 @@ public struct Pair<Side: View>: View {
     .fixedSize(horizontal: false, vertical: true)
   }
 
-  private var middle: CGFloat { mark.side(small: size == .small) }
+  private var isSmall: Bool { size == .small || size == .condensed }
+  private var middle: CGFloat { mark.side(small: isSmall) }
 
   @ViewBuilder private func half(_ place: PairPlace, _ stacked: Bool) -> some View {
     if let themes { filled(place, stacked).themed(place == .first ? themes.0 : themes.1) } else { filled(place, stacked) }
@@ -167,7 +170,8 @@ public struct ScoreSide: Sendable {
   }
 }
 
-/// A matchup: the two scores on one card with their win odds, or a smaller one on the page.
+/// A matchup: the two scores on one card with their win odds, the same closer together where there are several, or only the
+/// scores on the page.
 public struct ScorePair: View {
   private let first: ScoreSide
   private let second: ScoreSide
@@ -180,28 +184,32 @@ public struct ScorePair: View {
   }
 
   public var body: some View {
-    if isSmall {
+    if isSmall, first.odds == nil {
       Pair(.small, mine: mine) { SmallHalf(side: $0 == .first ? first : second) }
     } else {
       VStack(spacing: 0) {
-        Pair(.full, mine: mine) { FullHalf(side: $0 == .first ? first : second) }
+        if isSmall {
+          Pair(.condensed, mine: mine) { SmallHalf(side: $0 == .first ? first : second) }
+        } else {
+          Pair(.full, mine: mine) { FullHalf(side: $0 == .first ? first : second) }
+        }
         if let a = first.odds, let b = second.odds {
           HStack(spacing: 12) {
             Text(a).fixedSize()
             OddsBar(first.chance, mine: mine)
             Text(b).fixedSize()
           }
-          .textRole(.figure, weight: .semibold)
+          .textRole(isSmall ? .detailFigure : .figure, weight: .semibold)
           .lineLimit(1)
           .fixedSize(horizontal: false, vertical: true)
-          .padding(.horizontal, 14)
-          .frame(minHeight: 48)
+          .padding(.horizontal, isSmall ? 13 : 14)
+          .frame(minHeight: isSmall ? 34 : 48)
         } else {
           Color.clear.frame(height: 8)
         }
       }
-      .padding([.horizontal, .top], 8)
-      .ground(.panel, in: Card.shape)
+      .padding([.horizontal, .top], isSmall ? 6 : 8)
+      .ground(.panel, in: isSmall ? RoundedRectangle(cornerRadius: 26, style: .continuous) : Card.shape)
     }
   }
 
@@ -214,7 +222,7 @@ private struct FullHalf: View {
   var body: some View {
     Outward {
       CrestPicture(side.picture, name: side.name, id: side.id, size: 36)
-      Text(side.name).textRole(.compact, weight: .semibold).lineLimit(2).minimumScaleFactor(0.85)
+      Text(side.name).textRole(.compact, weight: .semibold).nameLines(side.name, 2).minimumScaleFactor(0.85)
     }
     .frame(minHeight: 36)
     Text(side.score)
@@ -249,11 +257,12 @@ private struct FullHalf: View {
 
 private struct SmallHalf: View {
   let side: ScoreSide
+  @Environment(\.dynamicTypeSize) private var size
 
   var body: some View {
     Outward(spacing: 7) {
       CrestPicture(side.picture, name: side.name, id: side.id, size: 22)
-      Text(side.name).textRole(.detail, weight: .medium).lineLimit(2).minimumScaleFactor(0.85)
+      Text(side.name).textRole(.detail, weight: .medium).nameLines(side.name, size.isAccessibilitySize ? 4 : 2).minimumScaleFactor(0.85)
     }
     Outward(alignment: .firstTextBaseline) {
       Text(side.score)
@@ -261,12 +270,15 @@ private struct SmallHalf: View {
         .foregroundStyle(side.kind == .projected ? Ink.detail : Ink.words)
         .contentTransition(.numericText())
       Spacer(minLength: 0)
-      if let odds = side.odds { Text(odds).textRole(.detailFigure).foregroundStyle(Ink.detail) }
+      if let expected = side.expected { Text(expected).textRole(.detailFigure).foregroundStyle(Ink.detail) }
     }
     .lineLimit(1)
     .padding(.top, 4)
-    if let chance = side.chance {
-      Outward { Meter(chance, of: 1) }.padding(.top, 6)
+    if let state = side.state {
+      Outward(spacing: 5) {
+        if side.isPlaying { LiveDot() }
+        Text(state).textRole(.unit).foregroundStyle(Ink.detail).lineLimit(1)
+      }
     }
   }
 }

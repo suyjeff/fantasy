@@ -62,7 +62,7 @@ struct ThemesPage: View {
                 VStack(alignment: .leading, spacing: 12) {
                     Pair(.inset, mine: .first) { place in
                         Text(place == .first ? "Yours" : "Theirs").textRole(.name)
-                        Text("8-3").detailed()
+                        Text("8 wins, 3 losses").detailed()
                     }
                     FlowOfPills()
                     Beside(spacing: 8) {

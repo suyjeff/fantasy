@@ -54,16 +54,16 @@ public enum SearchWords {
     }
   }
   public static func basis(_ basis: PlayersBasis) -> String { basis == .ahead ? "Weeks Ahead" : "This Season" }
-  /// What the two figures on every row are.
-  public static func key(_ basis: PlayersBasis) -> String {
-    basis == .ahead ? "pts/wk, over a free agent" : "pts/game, wins added"
+  /// What the two figures on every row are, the one the list is sorted by first.
+  public static func key(_ basis: PlayersBasis) -> (main: String, under: String) {
+    basis == .ahead ? ("pts/wk over a free agent", "pts/wk") : ("wins added", "pts/game")
   }
 
   /// "RB1, DET, Square Corners".
   public static func detail(_ row: PlayerRow) -> String { [row.posRank, row.player.nfl, row.standing].compactMap { $0 }.joined(separator: ", ") }
-  /// His figure, and the one under it.
+  /// His figure, which the list is sorted by, and the one under it.
   public static func figures(_ row: PlayerRow, _ basis: PlayersBasis) -> (main: Figure, under: Figure) {
-    basis == .ahead ? (row.perWeek, row.value) : (row.ppg, row.war)
+    basis == .ahead ? (row.value, row.perWeek) : (row.war, row.ppg)
   }
 
   /// How long a projection of yours lasts: "Week 13", or "Rest of season".

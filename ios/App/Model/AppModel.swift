@@ -67,6 +67,8 @@ final class AppModel {
     var seesMatchup = false
     /// The screen's height, which a tray's is measured against.
     var height: CGFloat = 0
+    /// The league picked in each season, as long as the app is open. This season is "".
+    @ObservationIgnored private var picked: [String: LeagueID] = [:]
     /// The time where the league is: a test league's stands still.
     @ObservationIgnored private(set) var now: @Sendable () -> Date = { Date() }
 
@@ -121,6 +123,14 @@ final class AppModel {
 
     /// Opens a league, and it is the one opened next time. The trays go, since what they show is the last one's.
     func choose(_ asked: LoadArg) {
+        var asked = asked
+        if let now = league?.asked, now.username == asked.username, now.provider == asked.provider {
+            picked[now.season ?? ""] = now.leagueId
+            // A season is asked for without a league. Back in one you had picked a league in, it is that one again.
+            if asked.leagueId == nil { asked.leagueId = picked[asked.season ?? ""] }
+        } else {
+            picked = [:]
+        }
         (trail, whatIf, discarded) = (Trail(tab: trail.tab), nil, nil)
         price(asked)
     }

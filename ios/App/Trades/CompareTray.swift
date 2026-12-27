@@ -188,8 +188,8 @@ private struct TradeHalf: View {
                     LetterBadge(letter: column.letter, best: column.best.contains(.lineup))
                     Text(column.with).textRole(.compact, weight: .semibold).lineLimit(2).minimumScaleFactor(0.85)
                 }
-                players("You get", column.gets, money: money { $0.to })
                 players("You send", column.sends, money: money { $0.from })
+                players("You get", column.gets, money: money { $0.to })
             }
             .multilineTextAlignment(trails ? .trailing : .leading)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: trails ? .topTrailing : .topLeading)
@@ -219,9 +219,9 @@ private struct TradeHalf: View {
 
 extension CompareSlice.Column {
     fileprivate var with: String { TradeWords.list(partners.map(\.name)) }
-    /// "Open trade A with Fourth & Long, get Saquon Barkley, send Cam Skattebo".
+    /// "Open trade A with Fourth & Long, send Cam Skattebo, get Saquon Barkley".
     fileprivate var spoken: String {
-        Spoken.sentence(["Open trade \(letter) with \(with)", said("get", gets), said("send", sends)])
+        Spoken.sentence(["Open trade \(letter) with \(with)", said("send", sends), said("get", gets)])
     }
     private func said(_ verb: String, _ players: [PlayerRef]) -> String? { players.isEmpty ? nil : "\(verb) \(TradeWords.list(players.map(\.name)))" }
 }

@@ -63,10 +63,7 @@ private struct Rankings: View {
     private func page(_ slice: PlayersSlice, _ reads: [SettingsSlice.Read]) -> some View {
         ScrollView {
             LazyVStack(spacing: 0) {
-                PageHead {
-                    filters(slice.positions)
-                    if !slice.rows.isEmpty { FigureKey(SearchWords.key(slice.basis)) }
-                }
+                PageHead { filters(slice.positions) }
                 if !reads.isEmpty {
                     Panel("Your Projections") {
                         Lines(reads) { read in
@@ -76,9 +73,10 @@ private struct Rankings: View {
                         }
                     }
                 }
+                if !slice.rows.isEmpty { FigureKey(SearchWords.key(slice.basis).main, under: SearchWords.key(slice.basis).under) }
                 ForEach(slice.rows, id: \.player.id) { row in
                     RankedPlayer(row: row, basis: slice.basis)
-                        .cardRow(first: row.player.id == slice.rows.first?.player.id, last: row.player.id == slice.rows.last?.player.id)
+                        .cardRow(first: false, last: row.player.id == slice.rows.last?.player.id)
                         .onAppear { if row.rank == slice.rows.count, slice.rows.count < slice.total { filter.limit = slice.rows.count + Filter.page } }
                 }
                 if slice.rows.isEmpty { EmptyState("No Players Match", icon: .nobody, detail: "Change the position or the availability.").padding(.top, 60) }
@@ -107,12 +105,11 @@ private struct RankedPlayer: View {
             row.player, detail: SearchWords.detail(row),
             said: [
                 row.posRank, row.player.nfl, row.standing,
-                main.isNone ? nil : "\(Spoken.figure(main.text)) \(ahead ? "projected a week" : "a game")",
-                under.isNone ? nil : "\(Spoken.figure(under.text)) \(ahead ? "over a free agent" : "wins added")",
+                main.isNone ? nil : "\(Spoken.figure(main.text)) \(ahead ? "points a week over a free agent" : "wins added")",
+                under.isNone ? nil : "\(Spoken.figure(under.text)) \(ahead ? "projected a week" : "a game")",
             ]
         ) {
-            ScoreText(main.text, ahead ? .projected : .final)
-            if !under.isNone { Text(under.text).textRole(.detailFigure).foregroundStyle(Ink.detail) }
+            RowFigures(main.text, under: under.isNone ? nil : under.text)
         }
     }
 }

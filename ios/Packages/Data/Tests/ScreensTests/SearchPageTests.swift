@@ -26,7 +26,7 @@ import Testing
     let slice = try JSONDecoder().decode(PlayersSlice.self, from: Golden.cases("wk13", "players")[0].out.data())
     let first = try #require(slice.rows.first)
     #expect(SearchWords.detail(first) == "RB1, DET, Square Corners")
-    #expect(SearchWords.figures(first, .ahead).under == first.value)
-    #expect(SearchWords.figures(first, .toDate).main == first.ppg)
+    #expect(SearchWords.figures(first, .ahead).main == first.value)
+    #expect(SearchWords.figures(first, .toDate).under == first.ppg)
   }
 }

@@ -93,10 +93,10 @@ final class SetupTests: XCTestCase {
             guard appearance == "light" else { continue }
             let weeks = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Trades and free agents are valued on'")).firstMatch
             let was = weeks.label
-            choose("6 Weeks", from: "Weeks ahead", in: app)
+            choose("Regular Season", from: "Weeks ahead", in: app)
             let changed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label != %@", was), object: weeks)
             XCTAssertEqual(XCTWaiter().wait(for: [changed], timeout: 60), .completed, "The weeks didn't change")
-            keep(app.screenshot(), as: "settings-six-weeks")
+            keep(app.screenshot(), as: "settings-regular-season")
         }
     }
 

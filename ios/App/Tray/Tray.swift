@@ -52,8 +52,8 @@ struct Tray: View {
             case .fits(let height):
                 (detents, detent) = ([.height(height)], .height(height))
             case .scrolls:
-                // One pulled all the way up stays there.
-                (detents, detent) = ([.medium, .large], detent == .large ? .large : .medium)
+                // One pulled all the way up stays there. A matchup starts there: the page behind it opens with the same score.
+                (detents, detent) = ([.medium, .large], detent == .large || size.shown?.opensFull == true ? .large : .medium)
             case nil: break
             }
         }
@@ -65,6 +65,8 @@ struct Tray: View {
 final class TraySize {
     struct Shown: Equatable {
         var kind: Route.Kind
+        /// Opens at the top of the screen.
+        var opensFull = false
         var height: Double
     }
     var shown: Shown?
@@ -146,7 +148,7 @@ struct TrayPage<Content: View>: View {
     }
 
     private func measure() {
-        if height > 0 { size.shown = .init(kind: shows.kind, height: height + top) }
+        if height > 0 { size.shown = .init(kind: shows.kind, opensFull: shows.opensFull, height: height + top) }
     }
 }
 
@@ -200,4 +202,9 @@ struct Asked<Slice: Sendable, Content: View>: View {
             }
         }
     }
+}
+
+extension Route {
+    /// A matchup starts at the top of the screen: at half of it, it shows only the score that was tapped.
+    fileprivate var opensFull: Bool { if case .matchup = self { true } else { false } }
 }

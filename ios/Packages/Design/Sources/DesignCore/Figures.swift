@@ -49,8 +49,10 @@ public struct WeekValue: Identifiable, Hashable, Sendable {
 }
 
 public enum Initials {
-  /// The first letters of a name's first `count` words, past any quotes. A sign on its own, as in "Quill & Sons", isn't one.
+  /// The first letters of a name's first `count` words, past any quotes. A sign on its own, as in "Quill & Sons", isn't one,
+  /// unless the name is nothing but signs.
   public static func of(_ name: String, count: Int = 2) -> String {
-    name.split(whereSeparator: \.isWhitespace).compactMap { $0.first { !($0.isPunctuation || $0.isASCII && $0.isSymbol) } }.prefix(count).map { String($0).uppercased() }.joined()
+    let letters = name.split(whereSeparator: \.isWhitespace).compactMap { $0.first { !($0.isPunctuation || $0.isASCII && $0.isSymbol) } }.prefix(count).map { String($0).uppercased() }.joined()
+    return letters.isEmpty ? name.first { !$0.isWhitespace }.map(String.init) ?? "" : letters
   }
 }

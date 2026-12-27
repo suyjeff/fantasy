@@ -33,7 +33,7 @@ extension XCTestCase {
             if issue.auditType == .contrast, ["Q", "D", "O", "IR", "PUP", "SUS"].contains(issue.element?.label), frame.height <= 24 { return true }
             // The letters that stand in for a picture, on its colour: a square, whose round corners it measures too. A widget's,
             // like all its words, are one size.
-            if [.contrast, .dynamicType].contains(issue.auditType), abs(frame.width - frame.height) < 2, issue.element?.label.wholeMatch(of: /\p{Lu}{1,3}/) != nil { return true }
+            if [.contrast, .dynamicType].contains(issue.auditType), abs(frame.width - frame.height) < 2, issue.element?.label.wholeMatch(of: /\p{Lu}{1,3}|vs/) != nil { return true }
             // One without an element, or past the screen's end, can't be found to be looked at. ContrastTests has every pair.
             if issue.auditType == .contrast, frame.isEmpty || frame.maxY > app.frame.maxY { return true }
             // A button that can't be pressed yet is dimmed on purpose.
@@ -43,6 +43,8 @@ extension XCTestCase {
             if issue.auditType == .textClipped {
                 guard let element = issue.element, ![.textField, .searchField].contains(element.elementType) else { return true }
                 if fixed.contains(where: { $0.contains(frame) }) { return true }
+                // A widget is one size, so the longest name there is cut at its end.
+                if name.hasPrefix("gallery-11"), element.label.count >= 30 { return true }
                 // A last letter's overhang reads as clipped too, so whether it is whole is read off the picture below.
                 clipped.append((element.label, frame))
                 return true
