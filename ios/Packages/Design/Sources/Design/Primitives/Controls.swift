@@ -36,8 +36,8 @@ public struct Switch<Label: View>: View {
   }
 }
 
-/// A value along a line, held by a piece of glass. The system's own slider lies over it, unseen, and does the work: its
-/// gestures, its keys and what VoiceOver does with it.
+/// A value along a line, held by a piece of glass. It answers to a drag, to a tap on the line, and to VoiceOver as the system's
+/// slider does.
 public struct ValueSlider: View {
   private let name: String
   @Binding private var value: Double
@@ -45,9 +45,12 @@ public struct ValueSlider: View {
   private let step: Double
   private let said: String
   private let held: (Bool) -> Void
-  @State private var isHeld = false
+  /// How far from the thumb's middle it was taken, while it is held.
+  @State private var grip: CGFloat?
+  @Environment(\.colorSchemeContrast) private var contrast
+  private static let thumb: CGFloat = 38
 
-  /// `said` is the value as VoiceOver says it. `held` is told when a finger takes it and lets it go.
+  /// `said` is the value as VoiceOver says it. `held` is told when a finger takes the thumb and when it is let go.
   public init(_ name: String, value: Binding<Double>, in range: ClosedRange<Double>, step: Double, said: String, held: @escaping (Bool) -> Void = { _ in }) {
     self.name = name
     _value = value
@@ -55,32 +58,45 @@ public struct ValueSlider: View {
   }
 
   public var body: some View {
-    Slider(value: $value, in: range, step: step) {
-      Text(name)
-    } onEditingChanged: { now in
-      isHeld = now
-      held(now)
-    }
-    // Nearly nothing: at nothing it wouldn't answer a touch.
-    .opacity(0.02)
-    .frame(minHeight: 44)
-    .accessibilityValue(said)
-    .background { drawn.accessibilityHidden(true) }
-  }
-
-  private var drawn: some View {
     GeometryReader { space in
-      let thumb: CGFloat = 38, run = max(0, space.size.width - thumb)
-      let span = range.upperBound - range.lowerBound, share = span > 0 ? min(1, max(0, (value - range.lowerBound) / span)) : 0
-      let x = run * share
+      let run = max(1, space.size.width - Self.thumb), span = range.upperBound - range.lowerBound
+      let x = span > 0 ? run * min(1, max(0, (value - range.lowerBound) / span)) : 0
       ZStack(alignment: .leading) {
-        Capsule().fill(Ink.words.opacity(0.14)).frame(height: 8)
-        Capsule().fill(Ink.hero).frame(width: x + thumb / 2, height: 8)
-        Thumb().frame(width: thumb, height: 26).scaleEffect(isHeld ? 1.16 : 1).offset(x: x)
+        Capsule().fill(Ink.words.opacity(contrast == .increased ? 0.5 : 0.14)).frame(height: 8)
+        Capsule().fill(Ink.hero).frame(width: x + Self.thumb / 2, height: 8)
+        Thumb().frame(width: Self.thumb, height: 26).scaleEffect(grip == nil ? 1 : 1.16).offset(x: x)
       }
       .frame(maxHeight: .infinity)
-      .motion(.move, value: isHeld)
+      .motion(.move, value: grip == nil)
+      // From stop to stop. A line without them stays under the finger.
+      .motion(.move, value: span > 0 && run * step / span > 12 ? value : 0)
+      .contentShape(Rectangle())
+      .gesture(SpatialTapGesture().onEnded { tap in
+          held(true)
+          move(to: tap.location.x, run)
+          held(false)
+        })
+      .gesture(
+        SidewaysPan(isEnabled: true) { drag in
+          if drag.isOver {
+            grip = nil
+            return held(false)
+          }
+          if grip == nil { held(true) }
+          // Taken by the thumb it stays where the finger has it, and from the line it comes to the finger.
+          let off = grip ?? (abs(drag.from - x - Self.thumb / 2) <= 30 ? drag.from - x - Self.thumb / 2 : 0)
+          grip = off
+          move(to: drag.now - off, run)
+        })
     }
+    .frame(height: 44)
+    .accessibilityRepresentation { Slider(value: $value, in: range, step: step) { Text(name) } onEditingChanged: { held($0) }.accessibilityValue(said) }
+  }
+
+  private func move(to x: CGFloat, _ run: CGFloat) {
+    let share = min(1, max(0, (x - Self.thumb / 2) / run))
+    let new = range.lowerBound + ((range.upperBound - range.lowerBound) * share / step).rounded() * step
+    if new != value { value = min(range.upperBound, new) }
   }
 }
 

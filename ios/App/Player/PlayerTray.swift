@@ -53,7 +53,7 @@ private struct PlayerPage: View {
         } else if !slice.perWeek.isNone {
             out.append(StatItem("Projected a week", slice.perWeek.text))
         }
-        if !slice.ppg.isNone { out.append(StatItem("Points a game", slice.ppg.text)) }
+        if !slice.ppg.isNone { out.append(StatItem("Pts/game", slice.ppg.text)) }
         // By the weeks ahead, so not "this season".
         if let rank = slice.posRank { out.append(StatItem("Position rank", rank)) }
         return out

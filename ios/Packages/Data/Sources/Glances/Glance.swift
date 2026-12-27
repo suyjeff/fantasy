@@ -13,7 +13,7 @@ public struct Glance: Codable, Equatable, Sendable {
     /// "65%", and as a share of one. Nil with no odds.
     public var win: String?
     public var share: Double?
-    /// "8 to play", "3 playing", "All played".
+    /// "8 to play", "3 playing", "All played", "Final".
     public var left: String?
 
     public init(id: String? = nil, name: String, kind: ScoreKind, score: String, win: String? = nil, share: Double? = nil, left: String? = nil) {

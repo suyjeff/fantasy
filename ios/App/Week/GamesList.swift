@@ -87,7 +87,7 @@ private struct GameScore: View {
         HStack(spacing: 8) {
             HStack(spacing: 10) {
                 Jersey(game.away, size: 40)
-                score(game.awayScore)
+                score(game.awayScore, of: game.away)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             HStack(spacing: 5) {
@@ -97,7 +97,7 @@ private struct GameScore: View {
             }
             .fixedSize()
             HStack(spacing: 10) {
-                score(game.homeScore)
+                score(game.homeScore, of: game.home)
                 Jersey(game.home, size: 40)
             }
             .frame(maxWidth: .infinity, alignment: .trailing)
@@ -108,7 +108,9 @@ private struct GameScore: View {
         .grows()
     }
 
-    @ViewBuilder private func score(_ score: Int?) -> some View {
-        if let score { Text("\(score)").textRole(.large).contentTransition(.numericText()) }
+    /// Once it is over the loser's is the quieter one.
+    @ViewBuilder private func score(_ score: Int?, of team: String) -> some View {
+        let lost = WeekWords.winner(game).map { $0 != team } ?? false
+        if let score { Text("\(score)").textRole(.large, quiet: lost).foregroundStyle(lost ? Ink.detail : .words).contentTransition(.numericText()) }
     }
 }

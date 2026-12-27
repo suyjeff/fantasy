@@ -48,7 +48,8 @@ public enum WeekWords {
   /// "3 playing" and "3 to play", for starters who still have points to score, those on now first. Nobody to count, as with
   /// no projections, is no pieces.
   public static func toPlay(_ side: SideScore, over: Bool) -> [String] {
-    if over || (side.left == 0 && side.playing == 0 && side.final > 0) { return ["All played"] }
+    if over { return ["Final"] }
+    if side.left == 0, side.playing == 0, side.final > 0 { return ["All played"] }
     return [side.playing > 0 ? "\(side.playing) playing" : nil, side.left > 0 ? "\(side.left) to play" : nil].compactMap { $0 }
   }
   /// The same on one line. Nil with nobody to count.
@@ -60,6 +61,11 @@ public enum WeekWords {
   public static func winner(_ row: MatchupRow) -> TeamID? {
     guard row.over, let a = row.a.score.value.n, let b = row.b.score.value.n, a != b else { return nil }
     return a > b ? row.a.team.id : row.b.team.id
+  }
+  /// The NFL team that won, once the game is over.
+  public static func winner(_ game: GameRow) -> String? {
+    guard game.state == .final, let away = game.awayScore, let home = game.homeScore, away != home else { return nil }
+    return away > home ? game.away : game.home
   }
   /// Where a score that isn't a projection or a final is heading.
   public static func heading(_ side: SideScore) -> String? {

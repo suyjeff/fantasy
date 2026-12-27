@@ -15,8 +15,8 @@ struct WidgetsPage: View {
 
     private var over: Glance {
         Glance(
-            title: "Week 12", mine: .init(id: "1", name: "Marlow Mudlarks", kind: .final, score: "104.2", left: "All played"),
-            theirs: .init(id: "4", name: "Dot Grid", kind: .final, score: "97.4", left: "All played"), at: at)
+            title: "Week 12", mine: .init(id: "1", name: "Marlow Mudlarks", kind: .final, score: "104.2", left: "Final"),
+            theirs: .init(id: "4", name: "Dot Grid", kind: .final, score: "97.4", left: "Final"), at: at)
     }
 
     var body: some View {

@@ -24,7 +24,11 @@ private struct GamePage: View {
     var body: some View {
         let game = slice.game
         Pair(.full, themes: (.team(game.away), .team(game.home))) { place in
-            if place == .first { side(game.away, game.awayScore, slice.awayTotal) } else { side(game.home, game.homeScore, slice.homeTotal) }
+            if place == .first {
+                side(game.away, game.awayScore, slice.awayTotal, won: WeekWords.winner(game) == game.away)
+            } else {
+                side(game.home, game.homeScore, slice.homeTotal, won: WeekWords.winner(game) == game.home)
+            }
         }
         .onPage()
         let (when, swing) = (WeekWords.when(game), WeekWords.swing(game))
@@ -44,7 +48,7 @@ private struct GamePage: View {
     }
 
     /// Its city, and what it has scored or is expected to, which is lighter.
-    @ViewBuilder private func side(_ team: String, _ score: Int?, _ expected: Slices.Figure) -> some View {
+    @ViewBuilder private func side(_ team: String, _ score: Int?, _ expected: Slices.Figure, won: Bool) -> some View {
         Outward {
             Jersey(team, size: 44).grows()
             Text(TeamColor.name(team)).textRole(.label).lineLimit(2).minimumScaleFactor(0.8)
@@ -56,6 +60,7 @@ private struct GamePage: View {
             .lineLimit(1).minimumScaleFactor(0.6)
             .padding(.top, 8)
             .accessibilityLabel(score.map { "\($0) points" } ?? "Projected \(Spoken.figure(expected.text))")
+        if won { WonMark().padding(.top, 2) }
     }
 }
 

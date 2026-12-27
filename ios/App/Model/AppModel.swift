@@ -70,31 +70,6 @@ final class AppModel {
     var isBuilding = false { didSet { if isBuilding != oldValue { (isBuilding ? Feel.open : .close).play() } } }
     /// It is to open once the tray it was asked for from is gone.
     @ObservationIgnored private var opensBuilder = false
-    /// Your matchup is in sight on Week. It waits for the page to rest: the score over the tab bar comes and goes with it,
-    /// and one that goes while the bar is growing back leaves the bar small.
-    private(set) var seesMatchup = false
-    @ObservationIgnored private var inSight = false
-    @ObservationIgnored private var scrolls = false
-    @ObservationIgnored private var settling: Task<Void, Never>?
-    func sight(matchup: Bool? = nil, moving: Bool? = nil) {
-        let rests = scrolls && moving == false
-        inSight = matchup ?? inSight
-        scrolls = moving ?? scrolls
-        if scrolls {
-            settling?.cancel()
-            settling = nil
-        } else if rests {
-            // The bar is still growing for a moment after the page rests.
-            settling = Task { [weak self] in
-                try? await Task.sleep(for: .milliseconds(500))
-                guard let self, !Task.isCancelled else { return }
-                settling = nil
-                if seesMatchup != inSight { seesMatchup = inSight }
-            }
-        } else if settling == nil, seesMatchup != inSight {
-            seesMatchup = inSight
-        }
-    }
     /// The screen's height, which a tray's is measured against.
     var height: CGFloat = 0
     /// The league picked in each season, as long as the app is open. This season is "".

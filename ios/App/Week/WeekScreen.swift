@@ -40,7 +40,6 @@ struct WeekScreen: View {
             }
         }
         .scrollEdgeEffectHidden(true, for: .top)
-        .onScrollPhaseChange { _, phase in app.sight(moving: phase != .idle) }
         .refreshable { await league.pull() }
     }
 }

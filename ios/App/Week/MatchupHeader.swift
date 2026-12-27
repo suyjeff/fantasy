@@ -34,7 +34,7 @@ struct MatchupHeader: View {
     /// "Dense Tables, 7-5, Live, 39.7 so far, 28 percent to win, 3 to play, projected final 98.7".
     static func spoken(_ side: SideScore, over: Bool) -> String {
         Spoken.sentence([
-            side.team.name, side.record, side.score.spoken, side.win.isNone ? nil : "\(Spoken.figure(side.win.text)) to win", WeekWords.left(side, over: over),
+            side.team.name, side.record, side.score.spoken, side.win.isNone ? nil : "\(Spoken.figure(side.win.text)) to win", over ? nil : WeekWords.left(side, over: over),
             WeekWords.heading(side).map { "projected final \(Spoken.figure($0))" },
         ])
     }

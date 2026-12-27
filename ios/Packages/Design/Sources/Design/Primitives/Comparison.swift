@@ -47,6 +47,7 @@ public struct Comparison: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(spoken(row))
+        .accessibilityAddTraits(.isStaticText)
       }
     }
   }

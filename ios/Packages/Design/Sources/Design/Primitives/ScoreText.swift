@@ -27,5 +27,6 @@ public struct ScoreText: View {
     }
     .accessibilityElement(children: .ignore)
     .accessibilityLabel(kind.spoken(shown))
+    .accessibilityAddTraits(.isStaticText)
   }
 }

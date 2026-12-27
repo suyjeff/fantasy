@@ -282,7 +282,7 @@ private struct DealRosterPage: View {
         return Button { edit(.toggle(row.player.id, in: deal)) } label: {
             HStack(spacing: 12) {
                 Chosen(isOn: row.inDeal)
-                ListRow(row.player.name, detail: Spoken.sentence([row.player.pos, toYou.map { "\($0) for you" }])) { Face(player: row.player) } figures: {
+                ListRow(row.player.full, detail: Spoken.sentence([row.player.pos, toYou.map { "\($0) for you" }])) { Face(player: row.player) } figures: {
                     ScoreText(row.perWeek.text, .projected)
                 }
             }

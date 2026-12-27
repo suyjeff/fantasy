@@ -22,9 +22,6 @@ struct WeekSectionView: View {
                     MatchupHeader(row: row)
                 }
                 .onPage()
-                // The score over the tab bar is this one again.
-                .onScrollVisibilityChange(threshold: 0.4) { app.sight(matchup: $0) }
-                .onDisappear { app.sight(matchup: false, moving: false) }
             }
         case .decision:
             if let move = WeekWords.moves(week.moves).next {
@@ -202,12 +199,14 @@ private struct MoveFaces: View {
 struct StillOn: View {
     let side: SideScore
     let over: Bool
+    /// VoiceOver says whose they are, where two teams have one each.
+    var named = false
 
     var body: some View {
         if let words = WeekWords.toPlay(side, over: over).first {
             HStack(spacing: 5) {
                 if side.playing > 0 { LiveDot() }
-                Text(words)
+                Text(words).accessibilityLabel(named ? "\(side.team.name), \(words)" : words)
             }
             .fixedSize()
         }

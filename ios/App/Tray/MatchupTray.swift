@@ -28,12 +28,11 @@ private struct MatchupPage: View {
         Panel("Lineups") {
             // At each side's edge, over its players.
             HStack(spacing: 12) {
-                StillOn(side: slice.matchup.a, over: slice.matchup.over)
+                StillOn(side: slice.matchup.a, over: slice.matchup.over, named: true)
                 Spacer(minLength: 0)
-                StillOn(side: slice.matchup.b, over: slice.matchup.over)
+                StillOn(side: slice.matchup.b, over: slice.matchup.over, named: true)
             }
             .detailed()
-            .accessibilityHidden(true)
             Lines(slice.pairs) { pair in SlotRow(slot: pair.slot, a: pair.a, b: pair.b, teams: (a, b)) }
         }
         if !slice.deciders.isEmpty {

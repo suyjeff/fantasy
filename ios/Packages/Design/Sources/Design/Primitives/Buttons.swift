@@ -31,6 +31,8 @@ private struct CapsuleButton: ButtonStyle {
 private struct RoundButton: ButtonStyle {
   func makeBody(configuration: Configuration) -> some View {
     configuration.label
+      // The circle stays one size, so what is in it stops growing where it would touch the edge.
+      .dynamicTypeSize(...DynamicTypeSize.xLarge)
       .frame(width: 44, height: 44)
       .modifier(ButtonFill(main: false, destroys: false, shape: Circle()))
       .pressed(configuration.isPressed)
@@ -42,6 +44,7 @@ private struct FloatingButton: ButtonStyle {
   func makeBody(configuration: Configuration) -> some View {
     configuration.label
       .foregroundStyle(Ink.onHero)
+      .dynamicTypeSize(...DynamicTypeSize.xLarge)
       .frame(width: 60, height: 60)
       .contentShape(Circle())
       .modifier(TintedGlass(tint: .hero, shape: Circle()))

@@ -7,6 +7,7 @@ extension XCTestCase {
     func auditScreen(_ app: XCUIApplication, _ types: XCUIAccessibilityAuditType, _ name: String) throws {
         // It scrolls as it goes, so where a thing was measured is where it stood at the start. One look has all of it.
         let start = try look(app)
+        let picture = types.contains(.contrast) ? app.screenshot().image.cgImage : nil
         let first = { (type: XCUIElement.ElementType, name: String?) in
             start.first { $0.type == type && (name == nil || $0.id == name || $0.label == name) }?.frame
         }
@@ -43,9 +44,12 @@ extension XCTestCase {
             if [.contrast, .dynamicType].contains(issue.auditType), abs(frame.width - frame.height) < 2, issue.element?.label.wholeMatch(of: /\p{Lu}{1,3}|vs/) != nil { return true }
             // A trade's letter in its circle, which is one size like them.
             if issue.auditType == .dynamicType, ["A", "B", "C", "D"].contains(issue.element?.label), frame.height <= 26 { return true }
-            // His team's pill on a player's page: it measures the team's picture in it against the pill. The name on it is held to 4.5:1
-            // on every NFL team's colour by ContrastTests.
-            if issue.auditType == .contrast, let pill = issue.element, pill.identifier.hasPrefix("open team/"), frame.height <= 44 { return true }
+            // A button of glass, or one with a team's picture in it: it measures the light along the edge, and the picture. The words
+            // are measured here, off the screen, against what is behind them.
+            if issue.auditType == .contrast, let button = issue.element, button.elementType == .button, frame.height < 61, let picture {
+                let place = start.first { $0.type == .button && $0.label == UITests.said(button.label) && abs($0.frame.minX - frame.minX) < 1 && abs($0.frame.height - frame.height) < 1 }?.frame ?? frame
+                if contrast(in: place, of: picture, scale: CGFloat(picture.width) / app.frame.width) >= 4.5 { return true }
+            }
             // One without an element, or past the screen's ends, can't be found to be looked at. ContrastTests has every pair.
             if issue.auditType == .contrast, frame.isEmpty || frame.maxY <= 0 || frame.maxY > app.frame.maxY { return true }
             // A button that can't be pressed yet is dimmed on purpose.
@@ -77,6 +81,40 @@ extension XCTestCase {
         if unreached { found += try textOutOfReach(app).map { "No element covers the text \($0)" } }
         found += try cutShort(clipped, app).map { "Text clipped [\($0.label) at \($0.frame)]" }
         for issue in found { XCTFail("\(name): \(issue)") }
+    }
+
+    /// Between a button's words and what is behind them: the commonest colour well inside its edge, and the one furthest from it that
+    /// the strokes are made of, which is as much of them as a letter's soft edges leave whole.
+    private func contrast(in frame: CGRect, of picture: CGImage, scale: CGFloat) -> Double {
+        let box = frame.insetBy(dx: min(18, frame.width / 4), dy: frame.height * 0.28).applying(CGAffineTransform(scaleX: scale, y: scale)).integral
+        guard let part = picture.cropping(to: box), let space = CGColorSpace(name: CGColorSpace.sRGB) else { return 0 }
+        var pixels = [UInt8](repeating: 0, count: part.width * part.height * 4)
+        let drawn = pixels.withUnsafeMutableBytes { bytes in
+            guard let page = CGContext(
+                data: bytes.baseAddress, width: part.width, height: part.height, bitsPerComponent: 8, bytesPerRow: part.width * 4, space: space,
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+            else { return false }
+            page.draw(part, in: CGRect(x: 0, y: 0, width: part.width, height: part.height))
+            return true
+        }
+        guard drawn else { return 0 }
+        var counts: [UInt32: Int] = [:]
+        for i in stride(from: 0, to: pixels.count, by: 4) { counts[UInt32(pixels[i]) << 16 | UInt32(pixels[i + 1]) << 8 | UInt32(pixels[i + 2]), default: 0] += 1 }
+        func light(_ color: UInt32) -> Double {
+            let parts = [16, 8, 0].map { (shift: UInt32) -> Double in
+                let value = Double(color >> shift & 0xFF) / 255
+                return value <= 0.04045 ? value / 12.92 : pow((value + 0.055) / 1.055, 2.4)
+            }
+            return 0.2126 * parts[0] + 0.7152 * parts[1] + 0.0722 * parts[2]
+        }
+        guard let behind = counts.max(by: { $0.value < $1.value }).map({ light($0.key) }) else { return 0 }
+        let ratios = counts.map { (ratio: (max(light($0.key), behind) + 0.05) / (min(light($0.key), behind) + 0.05), count: $0.value) }.filter { $0.ratio > 1.5 }.sorted { $0.ratio > $1.ratio }
+        var left = ratios.reduce(0) { $0 + $1.count } / 4
+        for (ratio, count) in ratios {
+            left -= count
+            if left <= 0 { return ratio }
+        }
+        return 0
     }
 
     /// The top of a tab, to the end of its name or of the control that switches its parts: the page goes under it.

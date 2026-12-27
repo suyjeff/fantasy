@@ -1,6 +1,5 @@
 import Accessibility
 import SwiftUI
-import UIKit
 
 /// A bar for every week: points, each over a pale bar of what was projected for it, or changes, up or down from the middle. Where
 /// the points went past the projection a cut across the bar shows where it was. Every bar is as wide as the next.
@@ -29,7 +28,7 @@ public struct WeekBars: View {
         }
         .contentShape(Rectangle())
         .gesture(SpatialTapGesture().onEnded { pick(at: $0.location.x, space.size.width) }, isEnabled: picked != nil)
-        .gesture(SidewaysPan(isEnabled: picked != nil) { pick(at: $0, space.size.width) })
+        .gesture(SidewaysPan(isEnabled: picked != nil) { pan in if !pan.isOver { pick(at: pan.now, space.size.width) } })
       }
       .frame(height: height)
       HStack(spacing: 0) {
@@ -86,33 +85,6 @@ public struct WeekBars: View {
     guard !weeks.isEmpty else { return }
     let index = Swift.min(weeks.count - 1, Swift.max(0, Int(x / (width + Plot.gap) * CGFloat(weeks.count))))
     if picked?.wrappedValue != weeks[index].week { picked?.wrappedValue = weeks[index].week }
-  }
-}
-
-/// A drag along the chart. One that starts up or down is never taken, so the page scrolls from anywhere on it, which it doesn't
-/// under a drag of SwiftUI's own.
-private struct SidewaysPan: UIGestureRecognizerRepresentable {
-  let isEnabled: Bool
-  let moved: (CGFloat) -> Void
-
-  func makeCoordinator(converter: CoordinateSpaceConverter) -> Judge { Judge() }
-  func makeUIGestureRecognizer(context: Context) -> UIPanGestureRecognizer {
-    let pan = UIPanGestureRecognizer()
-    pan.delegate = context.coordinator
-    pan.isEnabled = isEnabled
-    return pan
-  }
-  func updateUIGestureRecognizer(_ pan: UIPanGestureRecognizer, context: Context) { pan.isEnabled = isEnabled }
-  func handleUIGestureRecognizerAction(_ pan: UIPanGestureRecognizer, context: Context) {
-    if pan.state == .began || pan.state == .changed { moved(context.converter.localLocation.x) }
-  }
-
-  final class Judge: NSObject, UIGestureRecognizerDelegate {
-    func gestureRecognizerShouldBegin(_ recognizer: UIGestureRecognizer) -> Bool {
-      guard let pan = recognizer as? UIPanGestureRecognizer else { return false }
-      let speed = pan.velocity(in: pan.view)
-      return abs(speed.x) > abs(speed.y)
-    }
   }
 }
 
