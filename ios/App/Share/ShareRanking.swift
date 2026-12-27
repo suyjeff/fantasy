@@ -27,41 +27,52 @@ struct ShareRanking: View {
         .task { await draw() }
     }
 
-    private var title: String { "\(slice.league) · Power Rank, Week \(slice.week ?? 0)" }
+    private var title: String { "\(slice.league) Power Rank, Week \(slice.week ?? 0)" }
 
     private func draw() async {
-        await PicturesAhead.read(teams.compactMap { $0.team.avatar.flatMap { URL(string: $0) } })
+        await PicturesAhead.read(teams.compactMap(\.team.picture))
         if Task.isCancelled { return }
-        // The same picture whoever sends it: dark as the reveal is, and at the usual type size.
-        let renderer = ImageRenderer(content: RankingCardView(slice: slice, teams: teams).accent(.violet).environment(\.colorScheme, .dark).environment(\.dynamicTypeSize, .large))
+        // The same picture whoever sends it: in the app's own colours, dark as the reveal is, and at the usual type size.
+        let renderer = ImageRenderer(
+            content: RankingPicture(slice: slice, teams: teams).themed(.standard).environment(\.colorScheme, .dark).environment(\.dynamicTypeSize, .large))
         renderer.scale = 3
         renderer.isOpaque = true
         picture = renderer.uiImage
     }
 }
 
-/// The picture of a ranking, for a chat: nobody's row is marked, since everyone reads the same one.
-private struct RankingCardView: View {
+/// The picture of a ranking, for a chat: nobody's row is filled, since everyone reads the same one.
+private struct RankingPicture: View {
     let slice: RevealSlice
     let teams: [RevealTeam]
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("\(slice.league) · Week \(slice.week ?? 0)").detailed()
-                Text("Power Rank").textRole(.trayTitle)
+        VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: 0) {
+                Text("Power Rank").textRole(.screenTitle)
+                Text("\(slice.league), Week \(slice.week ?? 0)").textRole(.compact).foregroundStyle(Ink.detail).lineLimit(2)
             }
-            VStack(spacing: 0) {
-                ForEach(teams, id: \.team.id) { team in
-                    RankRow(team: team, marked: false, last: RevealStage.isLast(team.rank, of: teams.count))
-                }
-            }
-            .background(Color.panel)
-            .clipShape(.rect(cornerRadius: 24, style: .continuous))
-            Text("ff.sujeff.com").detailed()
+            .padding(.horizontal, 6)
+            VStack(spacing: 0) { ForEach(teams, id: \.team.id) { row($0) } }
+                .padding(.horizontal, Card.inset)
+                .padding(.vertical, 14)
+                .ground(.panel, in: RoundedRectangle(cornerRadius: Card.radius, style: .continuous))
+            Text("ff.sujeff.com").detailed().frame(maxWidth: .infinity)
         }
-        .padding(18)
-        .frame(width: 390, alignment: .leading)
-        .background(Color.black)
+        .foregroundStyle(Ink.words)
+        .padding(.horizontal, Card.margin)
+        .padding(.top, 24)
+        .padding(.bottom, 18)
+        .frame(width: 390)
+        .background(Ink.page)
+    }
+
+    private func row(_ team: RevealTeam) -> some View {
+        ListRow(team.team.name, place: team.rank, detail: RevealWords.line(team)) {
+            Crest(team: team.team)
+        } figures: {
+            Text(team.score.text).textRole(.figure)
+            if let move = RevealWords.move(team) { Text(move).textRole(.detailFigure).toned(team.move > 0 ? .pos : .neg) }
+        }
     }
 }

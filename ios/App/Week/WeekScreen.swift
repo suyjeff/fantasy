@@ -10,30 +10,33 @@ struct WeekScreen: View {
     @Environment(AppModel.self) private var app
 
     var body: some View {
-        NavigationStack {
-            Group {
-                if let shown = league.week {
-                    page(shown)
-                } else if case .failed(let why) = league.stage {
-                    Unopened(why: why, league: league)
-                } else {
-                    Opening(stage: league.stage)
-                }
+        Group {
+            if let shown = league.week {
+                page(shown)
+            } else if case .failed(let why) = league.stage {
+                Unopened(why: why, league: league)
+            } else {
+                Opening(stage: league.stage)
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(Color.page)
-            .navigationTitle(league.week.map { WeekWords.title($0.slice) } ?? "Week")
-            .toolbar { LeagueMenu() }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .safeAreaBar(edge: .top, spacing: 0) {
+            TabHead(title: league.week.map { WeekWords.title($0.slice) } ?? "Week") { LeagueButton() }
+        }
+        .background(Ink.page)
     }
 
     private func page(_ shown: Shown<WeekSlice>) -> some View {
-        ScrollView {
+        let fresh = Freshness(
+            stage: league.stage, at: shown.at, current: shown.current, scored: league.scored, refreshing: league.refreshing, trouble: league.trouble, now: app.now())
+        return ScrollView {
             VStack(spacing: 0) {
-                FreshnessLine(league: league, shown: shown)
+                // What is wrong or out of date comes before what it is about. Otherwise it is only good to know.
+                if fresh.retry || !shown.current { FreshnessLine(line: fresh, league: league) }
                 ForEach(WeekSection.order(shown.slice), id: \.self) { section in
                     WeekSectionView(section: section, week: shown.slice)
                 }
+                if !fresh.retry, shown.current { FreshnessLine(line: fresh, league: league) }
             }
         }
         .refreshable { await league.refresh() }
@@ -42,21 +45,17 @@ struct WeekScreen: View {
 
 /// How old the page is, and a way to try again when that is because something failed.
 private struct FreshnessLine: View {
+    let line: Freshness
     let league: League
-    let shown: Shown<WeekSlice>
-    @Environment(AppModel.self) private var app
 
     var body: some View {
-        let line = Freshness(
-            stage: league.stage, at: shown.at, current: shown.current, scored: league.scored, refreshing: league.refreshing,
-            trouble: league.trouble, now: app.now())
         Beside {
-            Text(line.text).detailed().accessibilityIdentifier("freshness")
+            Text(line.text).detailed().multilineTextAlignment(line.retry ? .leading : .center)
+                .frame(maxWidth: .infinity, alignment: line.retry ? .leading : .center)
+                .accessibilityIdentifier("freshness")
             if line.retry { TryAgain(league: league) }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 16)
-        .padding(.bottom, 8)
+        .onPage()
     }
 }
 
@@ -83,7 +82,7 @@ private struct Opening: View {
     private var doing: String {
         switch stage {
         case .opening(let step) where !step.isEmpty: step
-        case .building, .ready: "Building the model"
+        case .building, .ready: "Working out the odds"
         default: "Opening your league"
         }
     }
@@ -97,7 +96,7 @@ private struct Unopened: View {
 
     var body: some View {
         VStack(spacing: 12) {
-            EmptyState("Couldn't Open Your League", icon: .offline, detail: why)
+            EmptyState("Couldn’t Open Your League", icon: .offline, detail: why)
             TryAgain(league: league)
             Button("Open Settings") { app.trail.open(.settings) }.contentAction()
         }

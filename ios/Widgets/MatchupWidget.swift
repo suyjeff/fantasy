@@ -15,8 +15,9 @@ struct MatchupWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "matchup", provider: Glancing()) { moment in
             Shaped(moment: moment)
-                .accent(.violet)
-                .containerBackground(Color.panel, for: .widget)
+                .themed(moment.theme)
+                // Outside the line above, so it has to be told too.
+                .containerBackground(for: .widget) { Rectangle().fill(Ink.panel).themed(moment.theme) }
                 .widgetURL(Glance.link)
         }
         .configurationDisplayName("Matchup")
@@ -47,6 +48,8 @@ private struct Shaped: View {
 struct Moment: TimelineEntry {
     let date: Date
     let glance: Glance?
+    /// The app's colours.
+    var theme = Theme(named: UserDefaults(suiteName: Glance.group)?.string(forKey: "colors")) ?? .standard
 }
 
 /// Reads what the app left. The app asks for it to be read again whenever that changes; by itself it only turns "3:42 PM" into

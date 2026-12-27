@@ -16,10 +16,10 @@ public struct Finder: Sendable {
 
     public var errorDescription: String? {
       switch self {
-      case .nobody(let name): "Nobody on Sleeper goes by \(name)."
-      case .none(let season): "No Sleeper leagues in \(season)."
-      case .unreachable: "Sleeper didn't answer."
-      case .notAnID: "That isn't a league ID. It is the number after leagueId= in your league's address."
+      case .nobody(let name): "No Sleeper user is named \(name). Check the spelling."
+      case .none(let season): "This user has no Sleeper leagues in \(season). Try another username."
+      case .unreachable: "Couldn’t reach Sleeper. Check your connection and try again."
+      case .notAnID: "Enter the number after leagueId= in your league’s address."
       }
     }
   }

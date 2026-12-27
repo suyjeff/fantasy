@@ -18,8 +18,8 @@ struct ShareTray: View {
     }
 }
 
-/// A trade as a picture and a link. Pitched to one team it says only what the deal does for them, and to the league what it
-/// does for everyone (src/engine/tradeShare.ts).
+/// A trade as a link with a few words. For one team it says only what the deal does for them, and for the league what it does
+/// for everyone (src/engine/tradeShare.ts).
 struct ShareTrade: View {
     enum Reader: Hashable {
         case league, team(TeamID)
@@ -33,16 +33,8 @@ struct ShareTrade: View {
     @State private var signs = true
     @State private var note = ""
     @State private var played = 0
-    @State private var card: Card?
-    @Environment(\.colorScheme) private var scheme
     /// As the web's note is (`NOTE_MAX`).
     private static let longest = 90
-
-    /// The picture as it will be sent, and what it was drawn from.
-    private struct Card {
-        var image: UIImage
-        var slice: ShareTradeSlice
-    }
 
     var body: some View {
         let to = reader
@@ -65,123 +57,81 @@ struct ShareTrade: View {
     private func team(_ reader: Reader) -> TeamID? { if case .team(let id) = reader { id } else { nil } }
 
     @ViewBuilder private func page(_ slice: ShareTradeSlice) -> some View {
+        Sent(slice: slice)
         Panel {
-            OptionMenu("For", selection: Binding { reader } set: { picked = $0 }, options: options(slice))
-            Toggle("Sign It", isOn: $signs).textRole(.rowName).frame(minHeight: 44)
-            TextField("Add a note", text: $note)
-                .textRole(.rowName)
-                .submitLabel(.done)
+            VStack(alignment: .leading, spacing: 8) {
+                Beside {
+                    Text("For").textRole(.name).accessibilityHidden(true)
+                    Spacer(minLength: 0)
+                    OptionMenu("For", selection: Binding { reader } set: { picked = $0 }, options: options(slice), look: .words)
+                }
                 .frame(minHeight: 44)
-                .onChange(of: note) { _, new in if new.count > Self.longest { note = String(new.prefix(Self.longest)) } }
+                Toggle("Include Your Team Name", isOn: $signs).textRole(.name).frame(minHeight: 44)
+                TextField("Add a note", text: $note)
+                    .textRole(.name)
+                    .submitLabel(.done)
+                    .frame(minHeight: 28)
+                    .boxed()
+                    .onChange(of: note) { _, new in if new.count > Self.longest { note = String(new.prefix(Self.longest)) } }
+            }
         }
-        Panel {
-            Group {
-                if let card {
-                    Image(uiImage: card.image).resizable().scaledToFit()
-                        .clipShape(.rect(cornerRadius: 14, style: .continuous))
-                        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Color.primary.opacity(0.1), lineWidth: 1))
-                        .accessibilityLabel("\(card.slice.title). \(card.slice.text)")
-                        .accessibilityIdentifier("card")
-                } else {
-                    ProgressView().frame(maxWidth: .infinity, minHeight: 280)
-                }
+        PageHead {
+            let message = TradeWords.message(slice)
+            if let link = slice.link.flatMap({ URL(string: $0) }) {
+                ShareLink(item: link, message: Text(message)) { Text("Share Link") }.contentAction(main: true, wide: true)
+            } else {
+                ShareLink(item: message) { Text("Share Text") }.contentAction(main: true, wide: true)
             }
-            .task(id: Drawn(slice: slice, scheme: scheme)) { await draw(slice) }
-            Menus {
-                if let card {
-                    let image = Image(uiImage: card.image)
-                    ShareLink(item: image, message: Text(card.slice.title), preview: SharePreview(card.slice.title, image: image)) { Text("Share Picture") }.contentAction()
-                }
-                if let link = slice.link.flatMap({ URL(string: $0) }) {
-                    ShareLink(item: link, message: Text(slice.title)) { Text("Share Link") }.contentAction()
-                }
-            }
-            Text(slice.link == nil ? "Too big a trade for a link" : "The link opens this trade in the builder on the web").detailed()
+            Text(slice.link == nil ? "This trade is too big for a link, so only the words are sent." : "The link opens this trade in the builder on the web.")
+                .detailed().multilineTextAlignment(.center).frame(maxWidth: .infinity)
         }
     }
 
     private func options(_ slice: ShareTradeSlice) -> [OptionMenu<Reader>.Option] {
-        slice.partners.map { .init(.team($0.id), "For \($0.name)", detail: "Only what helps them") } + [.init(.league, "For the league", detail: "What it does for every team")]
-    }
-
-    // ---------- The picture ----------
-
-    private struct Drawn: Equatable {
-        let slice: ShareTradeSlice
-        let scheme: ColorScheme
-    }
-
-    private func draw(_ slice: ShareTradeSlice) async {
-        await PicturesAhead.read(slice.sides.flatMap { side in [side.avatar.flatMap { URL(string: $0) }] + side.players.map(\.player.picture) }.compactMap { $0 })
-        if Task.isCancelled { return }
-        // The same picture whoever sends it: at the usual type size, three times over for a sharp one.
-        let renderer = ImageRenderer(content: TradeCardView(slice: slice).accent(.violet).environment(\.colorScheme, scheme).environment(\.dynamicTypeSize, .large))
-        renderer.scale = 3
-        renderer.isOpaque = true
-        if let image = renderer.uiImage { card = Card(image: image, slice: slice) }
+        slice.partners.map { .init(.team($0.id), $0.name, detail: "Shows their gains only") } + [.init(.league, "The League", detail: "Shows every team’s gains")]
     }
 }
 
-/// The picture of a trade, for a chat.
-private struct TradeCardView: View {
+/// What is sent, as it stands: your note, who gets whom, and what comes of it.
+private struct Sent: View {
     let slice: ShareTradeSlice
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("\(slice.league) · Week \(slice.week)").detailed()
-                Text(slice.to.map { "Trade Idea for \($0.name)" } ?? "Trade").textRole(.trayTitle).fixedSize(horizontal: false, vertical: true)
+        Panel(slice.to.map { "Trade Idea for \($0.name)" } ?? "Trade Idea") {
+            VStack(alignment: .leading, spacing: 10) {
                 if let from = slice.from { Text("From \(from)").detailed() }
-            }
-            if let note = slice.note { Text("“\(note)”").textRole(.rowName).fixedSize(horizontal: false, vertical: true) }
-            ForEach(Array(slice.sides.enumerated()), id: \.offset) { side($0.element) }
-            if !slice.stats.isEmpty {
-                StatGrid(slice.stats.map { StatItem($0.label, $0.value, unit: $0.unit, note: $0.sub.map { .plain($0) }, tone: $0.tone.drawn) })
-            }
-            let weeks = slice.weeks.compactMap { week in week.delta.n.map { WeekValue(week: week.week, value: $0) } }
-            if weeks.count > 1 {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("Lineup by Week").detailed()
-                    WeekBars("Lineup by week", weeks, signed: true)
+                if let note = slice.note { Text("“\(note)”").textRole(.prose).fixedSize(horizontal: false, vertical: true) }
+                if slice.sides.count == 2 {
+                    TradePair(first: half(slice.sides[0]), second: half(slice.sides[1]))
+                } else {
+                    ForEach(Array(slice.sides.enumerated()), id: \.offset) { _, side in
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(side.head).textRole(.detail, weight: .semibold)
+                            ForEach(side.players, id: \.player.id) { one in
+                                ListRow(one.player.name, detail: [one.player.pos, one.from.map { "from \($0)" }].compactMap { $0 }.joined(separator: ", ")) {
+                                    Face(player: one.player, size: 34)
+                                } figures: {
+                                    if !one.perWeek.isNone { RowFigures(one.perWeek.text, unit: "pts/wk") }
+                                }
+                            }
+                            if side.faab > 0 { Text("$\(side.faab) FAAB").textRole(.compact) }
+                            if side.players.isEmpty, side.faab == 0 { Text("Nothing").detailed() }
+                        }
+                        .boxed()
+                    }
                 }
-                .tiled()
+                if !slice.stats.isEmpty {
+                    VStack(spacing: 0) {
+                        ForEach(slice.stats, id: \.label) { FigureRow($0.label, $0.unit == "%" ? $0.value + "%" : $0.value, unit: $0.unit == "%" ? nil : $0.unit, tone: $0.tone.drawn) }
+                    }
+                }
             }
-            Text("ff.sujeff.com").detailed()
         }
-        .padding(18)
-        .frame(width: 390, alignment: .leading)
-        .background(Color.panel)
+        .said(TradeWords.message(slice).replacing("\n", with: ". "))
+        .accessibilityIdentifier("card")
     }
 
-    private func side(_ side: ShareTradeSlice.Side) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 8) {
-                if let avatar = side.avatar.flatMap({ URL(string: $0) }) { Avatar(avatar, name: side.head, size: 24) }
-                Text(side.head).textRole(.sectionHeader).toned(side.focus ? .accent : .neutral)
-            }
-            ForEach(side.players, id: \.player.id) { one in
-                HStack(spacing: 10) {
-                    Face(player: one.player)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(one.player.name).textRole(.rowName)
-                        HStack(spacing: 6) {
-                            PosTag(one.player.pos)
-                            Text([one.player.nfl, one.from.map { "from \($0)" }].compactMap { $0 }.joined(separator: " · ")).detailed()
-                            if let tag = one.tag { Tag(tag, tone: .pos) }
-                        }
-                    }
-                    Spacer(minLength: 0)
-                    if !one.perWeek.isNone {
-                        VStack(alignment: .trailing, spacing: 0) {
-                            Text(one.perWeek.text).textRole(.rowFigure)
-                            Text("pts/wk").detailed()
-                        }
-                    }
-                }
-            }
-            if side.faab > 0 { Text("$\(side.faab) FAAB").textRole(.rowName) }
-            if side.players.isEmpty, side.faab == 0 { Text("Nothing back").detailed() }
-        }
-        .tiled()
+    private func half(_ side: ShareTradeSlice.Side) -> TradePair.Half {
+        .init(side.head, side.players.map { .init(player: $0.player, figure: $0.perWeek.isNone ? nil : $0.perWeek.text) }, money: side.faab > 0 ? "$\(side.faab)" : nil)
     }
 }

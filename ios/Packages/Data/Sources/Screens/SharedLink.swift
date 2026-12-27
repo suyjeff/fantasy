@@ -47,5 +47,5 @@ public struct SharedLink: Equatable, Sendable {
     guard let league, league != settings.leagueId else { return .here }
     return SettingsWords.leagues(asked, settings).first { $0.id == league.rawValue }.map { .open($0.opens) } ?? .nowhere
   }
-  public static let elsewhere = "It's from a league or season you don't have open here. Switch to that one, then open the link again."
+  public static let elsewhere = "It’s from a league or season you don’t have open here. Switch to that one, then open the link again."
 }

@@ -15,14 +15,13 @@ import { benchIds, rosterRows } from '@/engine/roster'
 import { nextGameOf } from '@/engine/sheets'
 import { not, type SlateGame, type SlatePlayer, type SlateSide } from '@/engine/slate'
 import { boxScore, type PtsKind } from '@/engine/weekNow'
-import { providerName } from '@/data/loadLeague'
 import { ago, fmt, pct, recordText } from '@/shared/lib/format'
 import { injuryLabel, isOut } from '@/shared/lib/labels'
-import { possessive } from '@/shared/lib/names'
+import { isTeamUnit } from '@/shared/lib/pronoun'
 import { readStored } from '@/shared/lib/storage'
 import { chance, dayText, fig, gameText, holdFor, maybePlayer, maybeTeam, nameOf, NONE, playerRef, projection, rosterId, said, say, sayPlayer, signed, share, surnameOf, teamRef } from '../refs'
 import { once, playoffsOf, weekOf, type Session } from '../session'
-import type { ChampionHead, GameRow, GameSlice, InjuryLine, LastResult, MatchupRow, MatchupSlice, MoveLine, Part, PlayoffHead, PlayingNow, RevealCard, Score, ScoreKind, SideScore, SlotSide, Stake, WeakSpot, WeekPhase, WeekSlice, WidgetSlice } from '../types'
+import type { ChampionHead, Figure, GameRow, GameSlice, InjuryLine, LastResult, MatchupRow, MatchupSlice, MoveLine, Part, PlayoffHead, PlayingNow, RevealCard, Score, ScoreKind, SideScore, SlotSide, Stake, WeakSpot, WeekPhase, WeekSlice, WidgetSlice } from '../types'
 
 export const score = (kind: ScoreKind, value: number | null | undefined): Score => ({ kind, value: fig(value) })
 
@@ -35,7 +34,7 @@ export const scoreNow = (s: Session, id: string): Score => {
 /** His box score on one line, once he has one. */
 export const boxLine = (s: Session, id: string): string | null => {
   const x = weekOf(s).now.of(id)
-  return (x && boxScore(x.line, s.data.players[id]?.pos ?? '').join(' · ')) || null
+  return (x && boxScore(x.line, s.data.players[id]?.pos ?? '').join(', ')) || null
 }
 
 /** A matchup as asked, `a` first; null when the two don't meet this week. */
@@ -72,6 +71,8 @@ const stakeOf = (s: Session, t: number): Stake | null => {
   const po = playoffsOf(s)
   if (po.set) {
     const g = gameStakes(po, t, nameOf(s))
+    // A game that can end your season has all three figures: where you stand, with a win, and with a loss.
+    if (g?.kind === 'title') return { label: 'Title odds', now: chance(po.status(t)?.title), win: said(g.gap, g.value), loss: chance(0, 'out') }
     return g && { win: said(null, g.value), loss: NONE, now: NONE, label: [g.label, g.sub].filter(Boolean).join(', ') }
   }
   const st = weekOf(s).slate.managers[t]?.stakes
@@ -82,48 +83,66 @@ const stakeOf = (s: Session, t: number): Stake | null => {
 // ---------- Moves ----------
 
 const pts = (v: number | undefined): Part[] => (v != null ? [say(` ${fmt(v)}`)] : [])
+/** An injury status inside a sentence: "questionable", "out", and "IR" as it is. */
+const statusWords = (status: string) => {
+  const full = injuryLabel(status)
+  return full === full.toUpperCase() ? full : full.toLowerCase()
+}
+/** A headline on him from the last day, the only news worth a line. */
+const storyOn = (s: Session, m: Move) => {
+  const story = m.kind === 'news' && m.outId ? s.news[m.outId]?.[0] : undefined
+  return story && story.at > Date.now() - 24 * 3600_000 ? story : null
+}
 /** What to do, then the fact that makes it worth doing: the web's sentence (src/shared/ui/Moves), as parts. */
 const sentence = (s: Session, m: Move): Part[] => {
   const who = (id: string | null | undefined): Part => (id ? sayPlayer(s, id) : say('nobody'))
   const at = m.slot ? slotName(m.slot) : ''
   switch (m.kind) {
     case 'start':
-      return [say('Start '), who(m.inId), ...pts(m.inPts), ...(m.outId ? [say(' over '), who(m.outId), ...pts(m.outPts)] : [say(' in the empty spot')]), ...(at ? [say(` at ${at}`)] : [])]
+    {
+      const start = [say('Start '), who(m.inId), ...pts(m.inPts), ...(m.outId ? [say(' over '), who(m.outId), ...pts(m.outPts)] : [say(' in the empty spot')]), ...(at ? [say(` at ${at}`)] : [])]
+      if (m.play == null) return start
+      const he = m.inId && isTeamUnit(s.data.players[m.inId]?.pos) ? 'It’s' : 'He’s'
+      return [...start, say(`. ${he} ${pct(m.play)} to play.`), ...(m.backup ? [say(' If he sits, start '), who(m.backup)] : [])]
+    }
     case 'fill':
-      return [say('Pick up '), who(m.inId), ...pts(m.inPts), ...(m.outId ? [say(' for '), who(m.outId), say(', who can’t score this week')] : [say(` for the empty ${at} slot`)])]
+      return [say('Add '), who(m.inId), ...pts(m.inPts), ...(m.outId ? [say(' for '), who(m.outId), say(', who can’t score this week')] : [say(` for the empty ${at} slot`)])]
     case 'cover': {
-      const lead = [who(m.outId), say(` is ${m.status}, ${pct(m.play ?? 0)} to play. `)]
+      // "Out" early in the week is often last week's tag: with a chance he plays, he is only listed so.
+      const status = statusWords(m.status ?? '')
+      const lead = [who(m.outId), say(!m.play ? ` is ${status}. ` : status === 'out' ? ` is listed out, ${pct(m.play)} to play. ` : ` is ${status}, ${pct(m.play)} to play. `)]
       if (!m.inId) return [...lead, say('If he sits, start '), who(m.backup), ...pts(m.inPts)]
-      const have = m.backup ? [say(`Your ${at} backup is `), who(m.backup), ...pts(m.benchPts), say('. Pick up ')] : [say(`No ${at} on your bench. Pick up `)]
+      const have = m.backup ? [say(`Your backup ${at} is `), who(m.backup), ...pts(m.benchPts), say('. Add ')] : [say(`You have no other ${at}. Add `)]
       return [...lead, ...have, who(m.inId), ...pts(m.inPts)]
     }
     case 'bye':
-      return [say(`Week ${m.week}: `), ...(m.outId ? [who(m.outId), say(' is off')] : [say(`${at} is empty`)]), say(` with no ${at} on your bench. Pick up `), who(m.inId), ...pts(m.inPts)]
+    {
+      const bye = !!m.outId && gameText(s, s.data.players[m.outId]?.team, m.week ?? 0) === 'BYE'
+      return [say(`Week ${m.week}: `), ...(m.outId ? [who(m.outId), say(bye ? ' has a bye' : ' can’t play')] : [say(`${at} is empty`)]), say(` and you have no other ${at}. Add `), who(m.inId), ...pts(m.inPts)]
+    }
     case 'add':
       return [say('Add '), who(m.inId), ...(m.outId ? [say(', drop '), who(m.outId)] : []), ...(at ? [say(`: starts at ${at}`)] : [])]
     case 'role': {
       const id = m.inId ?? m.outId ?? ''
-      const touches = `${fmt(m.prior, 0)}→${m.last} touches last game.`
-      const owns: Part = { text: possessive(playerRef(s, id).name), player: id, team: null }
-      return m.inId ? [owns, say(` work jumped ${touches} Consider starting him.`)] : [owns, say(` work fell ${touches} Check why before you start him.`)]
+      const had = ` had ${m.last} touches last game, ${m.inId ? 'up' : 'down'} from ${fmt(m.prior, 0)}. `
+      return [sayPlayer(s, id), say(had + (m.inId ? 'Consider starting him.' : 'Check why before you start him.'))]
     }
     case 'news': {
-      const story = m.outId ? s.news[m.outId]?.[0] : undefined
-      if (story && story.at > Date.now() - 24 * 3600_000) return [who(m.outId), say(`: ${story.headline} (${ago(story.at)} ago, ESPN)`)]
-      return [who(m.outId), say(` has new news on ${providerName(s.data.provider)} (${m.at ? `${ago(m.at)} ago` : 'today'}).`)]
+      // Its age stands apart, as the move's figure.
+      return [who(m.outId), say(`: ${storyOn(s, m)?.headline ?? ''}`)]
     }
   }
 }
 const movesOf = (s: Session): MoveLine[] =>
   s.me == null
     ? []
-    : findMoves(s.data, s.analysis, s.me, { perceived: s.models.perceived }).map((m) => ({
+    : findMoves(s.data, s.analysis, s.me, { perceived: s.models.perceived }).filter((m) => m.kind !== 'news' || storyOn(s, m)).map((m) => ({
         key: m.key,
         kind: m.kind,
         week: m.week,
         parts: sentence(s, m),
-        worth: m.kind === 'news' ? null : m.kind === 'role' ? signed((m.last ?? 0) - (m.prior ?? 0), 0) : signed(m.gain),
-        worthOf: m.kind === 'news' ? null : m.kind === 'role' ? 'touches' : m.week != null ? `wk ${m.week}` : 'per wk',
+        worth: m.kind === 'news' ? said(null, ago(storyOn(s, m)!.at)) : m.kind === 'role' ? signed((m.last ?? 0) - (m.prior ?? 0), 0) : signed(m.gain),
+        worthOf: m.kind === 'news' ? null : m.kind === 'role' ? 'touches' : m.week != null ? `week ${m.week}` : 'pts/wk',
         tone: m.kind === 'news' ? 'neutral' : m.kind === 'role' && !m.inId ? 'warn' : 'pos',
         in: maybePlayer(s, m.inId),
         out: maybePlayer(s, m.outId),
@@ -133,6 +152,8 @@ const movesOf = (s: Session): MoveLine[] =>
 // ---------- The NFL's games ----------
 
 const gameState = (g: SlateGame) => (g.final ? 'final' : g.live ? 'live' : 'pre')
+/** How much a game or a player matters: half the gap between a good one and a bad one, "±6%" of your win odds. */
+const plusMinus = (gap: number): Figure => said(gap, `±${pct(gap / 2)}`)
 const gameRow = (s: Session, g: SlateGame): GameRow => {
   const w = weekOf(s)
   const mine = s.me != null ? w.slate.managers[s.me] : undefined
@@ -150,7 +171,7 @@ const gameRow = (s: Session, g: SlateGame): GameRow => {
     homeScore: at?.us ?? null,
     mine: (it?.mine ?? []).map((id) => playerRef(s, id)),
     theirs: (it?.theirs ?? []).map((id) => playerRef(s, id)),
-    swing: it ? share(it.swing) : NONE,
+    swing: it ? plusMinus(it.swing) : NONE,
   }
 }
 
@@ -180,7 +201,7 @@ const playingOf = (s: Session, m: MatchupRead): PlayingNow[] => {
     clock: w.now.of(p.id)?.clock ?? null,
     line: boxLine(s, p.id),
     day: dayText(g.date),
-  })).map(({ day, ...r }) => ({ ...r, game: r.score.kind === 'proj' ? `${r.game} · ${day.split(',')[0]}` : r.game }))
+  })).map(({ day, ...r }) => ({ ...r, game: r.score.kind === 'proj' ? `${r.game}, ${day.split(',')[0]}` : r.game }))
 }
 
 const injuriesOf = (s: Session): InjuryLine[] => {
@@ -325,7 +346,7 @@ export const matchup = (s: Session, arg: { a: string; b: string }): MatchupSlice
     pairs: m.rows.map((r) => ({ slot: r.slot, a: slotSide(s, m, r.a, r.sa), b: slotSide(s, m, r.b, r.sb), edge: signed(r.edge) })),
     benchA: benchOf(s, m, m.a.rosterId),
     benchB: benchOf(s, m, m.b.rosterId),
-    deciders: m.deciders.map((p) => ({ player: playerRef(s, p.id), team: teamRef(s, p.owner), swing: said(p.swing / 2, `±${Math.round(p.swing * 50)}`), game: gameText(s, p.team, m.week) })),
+    deciders: m.deciders.map((p) => ({ player: playerRef(s, p.id), team: teamRef(s, p.owner), swing: said(p.swing / 2, `±${pct(p.swing / 2)}`), game: gameText(s, p.team, m.week) })),
     thinA: weak('a'),
     thinB: weak('b'),
     days: kickoffDays(m, s.data).map(([, d]) => ({ day: d.date ? dayText(d.date) : 'No game', a: d.a.length, b: d.b.length })),
@@ -336,7 +357,7 @@ export const game = (s: Session, arg: { key: string }): GameSlice | null => {
   const w = weekOf(s)
   const g = w.slate.games.find((x) => x.key === arg.key)
   if (!g) return null
-  const inIt = (p: SlatePlayer) => ({ player: playerRef(s, p.id), team: maybeTeam(s, p.owner), score: scoreNow(s, p.id), low: fig(p.low), high: fig(p.high), swing: share(p.swing), line: boxLine(s, p.id) })
+  const inIt = (p: SlatePlayer) => ({ player: playerRef(s, p.id), team: maybeTeam(s, p.owner), score: scoreNow(s, p.id), low: fig(p.low), high: fig(p.high), swing: plusMinus(p.swing), line: boxLine(s, p.id) })
   return {
     game: gameRow(s, g),
     networks: s.live.casts[g.key]?.networks ?? [],

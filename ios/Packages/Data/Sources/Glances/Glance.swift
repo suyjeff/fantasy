@@ -5,17 +5,19 @@ import Slices
 /// writes it and the widgets only draw it.
 public struct Glance: Codable, Equatable, Sendable {
   public struct Side: Codable, Equatable, Sendable {
+    /// The team's, which its colour is by.
+    public var id: String?
     public var name: String
     public var kind: ScoreKind
     public var score: String
     /// "65%", and as a share of one. Nil with no odds.
     public var win: String?
     public var share: Double?
-    /// "8 left", "3 left · 3 on now", "All done".
+    /// "8 to play", "3 playing", "All played".
     public var left: String?
 
-    public init(name: String, kind: ScoreKind, score: String, win: String? = nil, share: Double? = nil, left: String? = nil) {
-      (self.name, self.kind, self.score, self.win, self.share, self.left) = (name, kind, score, win, share, left)
+    public init(id: String? = nil, name: String, kind: ScoreKind, score: String, win: String? = nil, share: Double? = nil, left: String? = nil) {
+      (self.id, self.name, self.kind, self.score, self.win, self.share, self.left) = (id, name, kind, score, win, share, left)
     }
   }
 

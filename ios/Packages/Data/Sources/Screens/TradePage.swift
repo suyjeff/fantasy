@@ -30,13 +30,13 @@ extension TradeArg {
 public enum TradeWords {
   public static func sort(_ sort: TradeSort) -> String {
     switch sort {
-    case .mine: "Best for you"
-    case .likely: "Likeliest"
-    case .balanced: "Balanced"
+    case .mine: "Best for You"
+    case .likely: "Most Likely"
+    case .balanced: "Most Even"
     }
   }
-  /// "The deadline was week 13."
-  public static func closed(_ deadline: Int?) -> String { deadline.map { "The deadline was week \($0)." } ?? "Not until next season." }
+  /// "It was week 13. You can trade again next season."
+  public static func closed(_ deadline: Int?) -> String { (deadline.map { "It was week \($0). " } ?? "") + "You can trade again next season." }
 
   /// "Smith", "Smith and Pitts", "Smith, Pitts and Diggs".
   public static func names(_ players: [PlayerRef]) -> String {
@@ -63,16 +63,49 @@ public enum TradeWords {
   }
   /// The builder's bar, for VoiceOver.
   public static func verdict(_ slice: DealSlice) -> [String] {
-    guard slice.active else { return [slice.deal.teams.count > 1 ? "Pick players from either side" : "Pick a team to trade with"] }
+    guard slice.active else { return [start(slice)] }
     let parts: [String?] = [
-      slice.net.isNone ? nil : "\(slice.net.text) points a week for you", slice.unpriced ? "No weeks left to price" : slice.word, slice.odds?.label,
-      slice.yours.map { "\($0.text) with your reads" },
+      slice.net.isNone ? nil : "\(slice.net.text) points a week for you", slice.unpriced ? "No games left to project" : slice.word, slice.odds?.label,
+      slice.yours.map { "\($0.text) with your projections" },
     ]
     return parts.compactMap { $0 }.filter { !$0.isEmpty }
   }
-  /// "You ⇄ Tight Leading · 3 for 1 · +2.0/wk" as it is said.
-  public static func spoken(summary: String) -> String {
-    [(" ⇄ ", " and "), (" · ", ", "), ("+", "plus "), ("−", "minus "), ("/wk", " a week")].reduce(summary) { $0.replacing($1.0, with: $1.1) }
+  /// What to do first, while there is nothing to price.
+  public static func start(_ slice: DealSlice) -> String { slice.deal.teams.count > 1 ? "Choose players from either team" : "Choose a team to trade with" }
+
+  /// The verdict on a trade: "Better for you in 3 of 5 weeks", "Worse for you, better in 1 of 5 weeks".
+  public static func outcome(_ slice: DealSlice) -> String {
+    if slice.unpriced { return "No games left to project" }
+    guard !slice.word.isEmpty, let better = slice.sides.first(where: \.team.mine)?.better else { return slice.word }
+    return better.hasPrefix("better") && slice.word.hasPrefix("Better") ? slice.word + better.dropFirst(6) : "\(slice.word), \(better)"
+  }
+  /// What a trade does for every team in it, in the order of its sides. The playoffs only with two.
+  public static func changes(_ slice: DealSlice) -> [CompareWords.Row] {
+    let odds: [Figure]? = slice.sides.count == 2 ? slice.leverage.map { [$0.mine, $0.theirs] } : nil
+    return [("Points a week", slice.sides.map(\.net)), ("Playoff odds", odds ?? []), ("Expert value", slice.sides.map(\.value))].compactMap { title, figures in
+      figures.contains { !$0.isNone } ? .init(title: title, figures: figures.map(\.text), best: most(figures)) : nil
+    }
+  }
+  /// The one with the most, unless two are written the same.
+  private static func most(_ figures: [Figure]) -> Int? {
+    guard let top = figures.max(by: { ($0.n ?? -.infinity) < ($1.n ?? -.infinity) }), top.n != nil else { return nil }
+    let tops = figures.indices.filter { figures[$0].text == top.text }
+    return tops.count == 1 && figures.count > 1 ? tops[0] : nil
+  }
+
+  /// A trade in words, to send with its link: whom it is for, your note, what each team gets, and what comes of it.
+  public static func message(_ slice: ShareTradeSlice) -> String {
+    let sides = slice.sides.map { side in
+      let gets = side.players.map(\.player.name) + (side.faab > 0 ? ["$\(side.faab) FAAB"] : [])
+      return "\(side.head) \(gets.isEmpty ? "nothing" : list(gets))"
+    }
+    let stats = slice.stats.map { "\($0.label) \(figure($0))" }
+    return ([slice.title, slice.note.map { "“\($0)”" }].compactMap { $0 } + sides + stats).joined(separator: "\n")
+  }
+  /// "+1.6%", "7.8 to 10.1 pts".
+  public static func figure(_ stat: ShareTradeSlice.Stat) -> String {
+    guard let unit = stat.unit else { return stat.value }
+    return stat.value + (unit == "%" ? "" : " ") + unit
   }
 
   // ---------- Targets ----------
@@ -98,43 +131,29 @@ public enum CompareWords {
   /// As many as fit across, and as many as the engine takes.
   public static let most = 4
 
-  /// One measure, and what each trade says of it.
+  /// One measure, and what each says of it. `best` is the one that leads, if only one does.
   public struct Row: Equatable, Sendable {
     public var title: String
-    public var unit: String?
-    public var cells: [Cell]
-    public struct Cell: Equatable, Sendable {
-      public var letter: String
-      public var text: String
-      public var leads: Bool
-      /// A word and not a figure.
-      public var isWord = false
-    }
-    /// "For you: trade A, +3.1 points a week, the best; trade B, +1.0 points a week".
-    public var spoken: String {
-      let said = cells.map { cell in
-        let figure = cell.text == "–" ? "nothing" : cell.text + (unit == nil ? "" : " points a week")
-        return "trade \(cell.letter), \(figure)" + (cell.leads ? ", the best" : "")
-      }
-      return "\(title): " + said.joined(separator: "; ")
-    }
+    public var figures: [String]
+    public var best: Int?
   }
-  /// The measures any of them has.
+  /// The measures any of them has. How likely each is to be accepted is a word, and drawn apart.
   public static func rows(_ slice: CompareSlice) -> [Row] {
-    func row(_ title: String, unit: String? = nil, _ lead: CompareSlice.Column.Lead, word: Bool = false, _ text: (CompareSlice.Column) -> String) -> Row? {
-      let cells = slice.columns.map { Row.Cell(letter: $0.letter, text: text($0), leads: $0.best.contains(lead), isWord: word) }
-      return cells.contains { $0.text != "–" } ? Row(title: title, unit: unit, cells: cells) : nil
+    func row(_ title: String, _ lead: CompareSlice.Column.Lead, _ text: (CompareSlice.Column) -> String) -> Row? {
+      let (figures, leads) = (slice.columns.map(text), slice.columns.indices.filter { slice.columns[$0].best.contains(lead) })
+      return figures.contains { $0 != "–" } ? Row(title: title, figures: figures, best: leads.count == 1 ? leads[0] : nil) : nil
     }
     let reads = slice.columns.contains { $0.yours != nil }
     return [
-      row("For you", unit: "pts/wk", .lineup) { $0.lineup.text },
-      reads ? row("With your reads", unit: "pts/wk", .yours) { ($0.yours ?? $0.lineup).text } : nil,
-      row("Weeks better", .weeks) { $0.weeks },
+      row("Points a week", .lineup) { $0.lineup.text },
+      // Short enough to stand between two figures.
+      reads ? row("Your projections", .yours) { ($0.yours ?? $0.lineup).text } : nil,
       row("Playoff odds", .playoffs) { $0.playoffs.text },
-      row("You get, to experts", unit: "pts/wk", .consensus) { $0.experts.text },
-      row("Would they?", .odds, word: true) { $0.odds?.label ?? "–" },
+      // "4 of 7", which a third trade leaves no room for.
+      row("Weeks improved", .weeks) { slice.columns.count > 2 ? $0.weeks.replacing(" of ", with: "/") : $0.weeks },
+      row("Expert value", .consensus) { $0.experts.text },
     ].compactMap { $0 }
   }
   /// "Compare 2 Trades".
-  public static func open(_ count: Int) -> String { count == 1 ? "1 Trade to Compare" : "Compare \(count) Trades" }
+  public static func open(_ count: Int) -> String { count == 1 ? "Compare 1 Trade" : "Compare \(count) Trades" }
 }

@@ -1,76 +1,104 @@
 import SwiftUI
 
-/// The shape of a section, which what is on it nests in.
-enum Card {
-  static let radius: CGFloat = 24
+/// The shape of a card, which what is on it nests in.
+public enum Card {
+  public static let radius: CGFloat = 36
   /// Around what is inside.
-  static let inset: CGFloat = 14
-  /// What a box on a section rounds to, so the two curves run together.
-  static let inner = radius - inset
-  static let margin: CGFloat = 16
-  static let gap: CGFloat = 12
+  public static let inset: CGFloat = 20
+  public static let margin: CGFloat = 16
+  public static let gap: CGFloat = 12
+  /// Between boxes that belong together, whose facing corners are nearly square.
+  public static let seam: CGFloat = 4
+  static var shape: RoundedRectangle { RoundedRectangle(cornerRadius: radius, style: .continuous) }
 }
 
-/// A section of a page: a rounded card with its title, its content and small print, and the space to the next one.
-public struct Panel<Content: View>: View {
+/// A section of a page: a card with its title and its content, and the space to the next one.
+public struct Panel<Side: View, Content: View>: View {
   private let title: String?
-  private let footnote: String?
+  private let inset: CGFloat
+  private let side: Side
   private let content: Content
 
-  public init(_ title: String? = nil, footnote: String? = nil, @ViewBuilder content: () -> Content) {
+  /// `side` is at the title's other end: what the figures under it are, or the menu that changes them.
+  public init(_ title: String? = nil, inset: CGFloat = Card.inset, @ViewBuilder side: () -> Side, @ViewBuilder content: () -> Content) {
     self.title = title
-    self.footnote = footnote
+    self.inset = inset
+    self.side = side()
     self.content = content()
   }
 
   public var body: some View {
-    VStack(alignment: .leading, spacing: 8) {
-      if let title {
-        Text(title).textRole(.sectionHeader).accessibilityAddTraits(.isHeader)
+    VStack(alignment: .leading, spacing: 0) {
+      if title != nil || Side.self != EmptyView.self {
+        CardHead(title) { side }.padding(.bottom, 8)
       }
       content
-      if let footnote { Footnote(footnote) }
     }
     .frame(maxWidth: .infinity, alignment: .leading)
-    .padding(Card.inset)
-    .background(Color.panel, in: .rect(cornerRadius: Card.radius, style: .continuous))
+    .padding(inset)
+    .ground(.panel, in: Card.shape)
     .padding(.horizontal, Card.margin)
     .padding(.bottom, Card.gap)
   }
 }
 
-/// What a screen is about, on the one deep card it opens with. Everything on it is drawn as in dark, whichever the phone is in.
-public struct HeroPanel<Content: View>: View {
+extension Panel where Side == EmptyView {
+  public init(_ title: String? = nil, inset: CGFloat = Card.inset, @ViewBuilder content: () -> Content) {
+    self.init(title, inset: inset, side: { EmptyView() }, content: content)
+  }
+}
+
+/// A title and what stands at its other end, which goes under it where the two don't fit.
+struct CardHead<Side: View>: View {
   private let title: String?
+  private let side: Side
+
+  init(_ title: String?, @ViewBuilder side: () -> Side) {
+    self.title = title
+    self.side = side()
+  }
+
+  var body: some View {
+    ViewThatFits(in: .horizontal) {
+      HStack(alignment: .firstTextBaseline, spacing: 12) {
+        words.lineLimit(1)
+        Spacer(minLength: 0)
+        side
+      }
+      VStack(alignment: .leading, spacing: 4) {
+        words.fixedSize(horizontal: false, vertical: true)
+        side
+      }
+      .frame(maxWidth: .infinity, alignment: .leading)
+    }
+    .textRole(.detail)
+    .foregroundStyle(Ink.detail)
+  }
+
+  @ViewBuilder private var words: some View {
+    if let title { Text(title).textRole(.title).foregroundStyle(Ink.words).accessibilityAddTraits(.isHeader) }
+  }
+}
+
+/// The block a sheet opens with, in its own colour from edge to edge, with the sheet's bar on it.
+public struct HeroBlock<Content: View>: View {
   private let content: Content
 
-  public init(_ title: String? = nil, @ViewBuilder content: () -> Content) {
-    self.title = title
-    self.content = content()
-  }
+  public init(@ViewBuilder content: () -> Content) { self.content = content() }
 
   public var body: some View {
-    VStack(alignment: .leading, spacing: 12) {
-      if let title { Text(title).textRole(.sectionHeader).accessibilityAddTraits(.isHeader) }
-      content
-    }
-    .foregroundStyle(Color.primary)
-    .frame(maxWidth: .infinity, alignment: .leading)
-    .padding(Card.inset + 2)
-    .background(Color.ink(.hero), in: .rect(cornerRadius: Card.radius, style: .continuous))
-    .environment(\.colorScheme, .dark)
-    .environment(\.onHero, true)
-    .padding(.horizontal, Card.margin)
-    .padding(.bottom, Card.gap)
+    VStack(alignment: .leading, spacing: 0) { content }
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .padding(.horizontal, Card.margin)
+      .padding(.bottom, Card.margin)
+      .ground(.hero, in: UnevenRoundedRectangle(bottomLeadingRadius: Card.radius, bottomTrailingRadius: Card.radius, style: .continuous))
+      // Pulled down, or under the bar, it goes on.
+      .background(alignment: .top) { Rectangle().fill(Ink.hero).frame(height: 900).offset(y: -899) }
+      .padding(.bottom, Card.gap)
   }
 }
 
-extension EnvironmentValues {
-  /// Boxes on the deep card are a lighter shade of it.
-  @Entry var onHero = false
-}
-
-/// What stands on the page over the sections: a list's filters, and what its figures count.
+/// What stands on the page over the cards: a list's filters, and what its figures count.
 public struct PageHead<Content: View>: View {
   private let content: Content
 
@@ -84,60 +112,38 @@ public struct PageHead<Content: View>: View {
   }
 }
 
-/// A name over several sections that belong together.
-public struct GroupTitle: View {
+/// A name over several cards that belong together, and what stands at its other end.
+public struct GroupTitle<Side: View>: View {
   private let title: String
+  private let side: Side
 
-  public init(_ title: String) { self.title = title }
+  public init(_ title: String, @ViewBuilder side: () -> Side = { EmptyView() }) {
+    self.title = title
+    self.side = side()
+  }
 
   public var body: some View {
-    PageHead { Text(title).textRole(.sectionHeader).accessibilityAddTraits(.isHeader).padding(.leading, Card.inset) }
-      .padding(.top, 8)
+    PageHead { CardHead(title) { side }.padding(.horizontal, Card.inset) }.padding(.top, 8)
   }
 }
 
 extension View {
-  /// A row of a list too long to be one section: each draws its share of the card, so only those on screen are made.
+  /// A row of a list too long to be one card: each draws its share of it, so only those on screen are made.
   public func cardRow(first: Bool, last: Bool) -> some View {
     let (top, bottom) = (first ? Card.radius : 0, last ? Card.radius : 0)
-    return padding(.vertical, 8)
-    .padding(.horizontal, Card.inset)
-    .padding(.top, first ? 6 : 0)
-    .padding(.bottom, last ? 6 : 0)
-    .background(
-      Color.panel,
-      in: UnevenRoundedRectangle(topLeadingRadius: top, bottomLeadingRadius: bottom, bottomTrailingRadius: bottom, topTrailingRadius: top, style: .continuous))
-    .padding(.horizontal, Card.margin)
-    .padding(.bottom, last ? Card.gap : 0)
-  }
-}
-
-/// `LabeledContent` with a figure on its right: a label and a value on one line, stacked at the accessibility sizes.
-public struct FigureLabeledStyle: LabeledContentStyle {
-  public init() {}
-
-  public func makeBody(configuration: Configuration) -> some View {
-    Row(configuration: configuration)
+    return frame(maxWidth: .infinity, alignment: .leading)
+      .padding(.horizontal, Card.inset)
+      .padding(.top, first ? 14 : 0)
+      .padding(.bottom, last ? 14 : 0)
+      .ground(.panel, in: UnevenRoundedRectangle(topLeadingRadius: top, bottomLeadingRadius: bottom, bottomTrailingRadius: bottom, topTrailingRadius: top, style: .continuous))
+      .padding(.horizontal, Card.margin)
+      .padding(.bottom, last ? Card.gap : 0)
   }
 
-  private struct Row: View {
-    let configuration: LabeledContentStyleConfiguration
-    @Environment(\.dynamicTypeSize) private var size
-
-    var body: some View {
-      let layout = size.isAccessibilitySize
-        ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 12))
-      layout {
-        configuration.label.textRole(.chip).foregroundStyle(Color.ink(.detail)).fixedSize(horizontal: false, vertical: true)
-        if !size.isAccessibilitySize { Spacer(minLength: 0) }
-        configuration.content.textRole(.rowFigure).foregroundStyle(Color.primary)
-      }
-      .frame(minHeight: 36)
-      .accessibilityElement(children: .combine)
-    }
+  /// A box of its own on a card.
+  public func boxed(radius: CGFloat = 16) -> some View {
+    padding(12)
+      .frame(maxWidth: .infinity, alignment: .topLeading)
+      .ground(.box, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
   }
-}
-
-extension LabeledContentStyle where Self == FigureLabeledStyle {
-  public static var figure: FigureLabeledStyle { FigureLabeledStyle() }
 }

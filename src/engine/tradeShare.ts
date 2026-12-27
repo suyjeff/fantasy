@@ -96,7 +96,7 @@ export const shareBlocks = (audience: Audience, facts: ShareFacts, names: (rid: 
     const sides = facts.read.sides.filter((s) => s.receives.length || s.sends.length || s.faab)
     const lineup = on(
       'lineup',
-      sides.map((s) => ({ key: 'lineup', label: names(s.rosterId), value: fmtSigned(s.lineup), unit: '/wk', sub: `lineup · better ${s.weeksBetter} of ${s.perWeek.length} wks`, tone: s.lineup > EDGE ? 'pos' : s.lineup < -EDGE ? 'neg' : 'neutral' })),
+      sides.map((s) => ({ key: 'lineup', label: names(s.rosterId), value: fmtSigned(s.lineup), unit: '/wk', sub: `lineup, better in ${s.weeksBetter} of ${s.perWeek.length} weeks`, tone: s.lineup > EDGE ? 'pos' : s.lineup < -EDGE ? 'neg' : 'neutral' })),
     )
     const pitchOnly = 'only in a pitch to one team'
     return [lineup, off('weeks', pitchOnly), off('odds', pitchOnly), off('need', pitchOnly), off('value', pitchOnly), off('faab', pitchOnly), off('momentum', pitchOnly)]
@@ -126,9 +126,9 @@ export const shareBlocks = (audience: Audience, facts: ShareFacts, names: (rid: 
   else if (lev === undefined) out.push(off('odds', 'still calculating the odds'))
   else if (lev === null) out.push(off('odds', 'no season forecast for this league'))
   else if (lev.playoffs >= ODDS_EDGE) {
-    const range = lev.after != null ? `${odds(lev.after - lev.playoffs)} → ${odds(lev.after)}` : null
-    const title = lev.title >= 0.0005 ? `title ${fmtSigned(lev.title * 100)} pt` : null
-    out.push(on('odds', [{ key: 'odds', label: 'Playoff odds', value: fmtSigned(lev.playoffs * 100), unit: 'pt', sub: [range, title].filter(Boolean).join(' · ') || null, tone: 'pos' }]))
+    const range = lev.after != null ? `was ${odds(lev.after - lev.playoffs)}, now ${odds(lev.after)}` : null
+    const title = lev.title >= 0.0005 ? `title odds ${fmtSigned(lev.title * 100)}%` : null
+    out.push(on('odds', [{ key: 'odds', label: 'Playoff odds', value: fmtSigned(lev.playoffs * 100), unit: 'pt', sub: [range, title].filter(Boolean).join('; ') || null, tone: 'pos' }]))
   } else if (lev.title >= ODDS_EDGE) out.push(on('odds', [{ key: 'odds', label: 'Title odds', value: fmtSigned(lev.title * 100), unit: 'pt', sub: null, tone: 'pos' }]))
   else out.push(off('odds', lev.playoffs <= -ODDS_EDGE ? 'their playoff odds drop' : 'their playoff odds hold steady'))
 
@@ -515,9 +515,8 @@ export const playerNameVariants = (raw: string): string[] => {
 }
 
 /**
- * A figure's note, longest first, by dropping its last part: "48% → 60% · title +3.0 pt" gives "48% → 60%"; "St.
- * Brown: down week: 4.2 vs 14.0 expected" gives "St. Brown: down week"; "better 9 of 11 weeks" gives "better 9 of 11
- * wks".
+ * A figure's note, longest first, by dropping its last part: "was 48%, now 60%; title odds +3.0%" gives "was 48%, now
+ * 60%"; "St. Brown: scored 4.2, projected 14.0" gives "St. Brown"; "better 9 of 11 weeks" gives "better 9 of 11 wks".
  */
 export const subVariants = (raw: string): string[] => {
   const out: string[] = []
@@ -527,13 +526,15 @@ export const subVariants = (raw: string): string[] => {
   }
   const short = (v: string) => v.replace(/\bweeks\b/g, 'wks')
   // A part of a single word ("lineup") says little alone, so it is the first to go.
-  const parts = raw.split(' · ')
+  // A league note leads with what it is about ("lineup, better in…"), which goes first.
+  const sep = raw.startsWith('lineup, ') ? ', ' : '; '
+  const parts = raw.split(sep)
   const full = parts.filter((x) => x.includes(' ') || parts.length === 1)
   add(raw)
   add(short(raw))
   for (const ps of [full, parts]) {
     for (let k = ps.length; k >= 1; k--) {
-      const v = ps.slice(0, k).join(' · ')
+      const v = ps.slice(0, k).join(sep)
       add(v)
       add(short(v))
     }

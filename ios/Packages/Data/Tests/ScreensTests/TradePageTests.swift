@@ -38,21 +38,32 @@ import Testing
     #expect(rows.map(TradeWords.needs).contains("Needs RB +5.2, WR +4.5"))
     #expect(rows.compactMap(TradeWords.offers).contains { $0.hasSuffix("ould send Bowers") })
   }
-  @Test("The builder's bar and the accessory are said in words") func verdict() throws {
+  @Test("The builder's bar is said in words") func verdict() throws {
     let deals = try read("wk13", "deal", DealSlice.self)
     #expect(TradeWords.verdict(deals[0]) == ["+2.0 points a week for you", "Better for you", "Likely"])
-    #expect(TradeWords.verdict(deals[2]) == ["Pick a team to trade with"])
-    #expect(TradeWords.spoken(summary: deals[0].summary) == "You and Tight Leading, 3 for 1, plus 2.0 a week")
+    #expect(TradeWords.verdict(deals[2]) == ["Choose a team to trade with"])
+  }
+  @Test("What a trade comes to, and what it does for each side") func outcome() throws {
+    var deal = try read("wk13", "deal", DealSlice.self)[0]
+    #expect(TradeWords.outcome(deal) == "Better for you in 3 of 5 weeks")
+    #expect(TradeWords.changes(deal).map(\.title) == ["Points a week", "Playoff odds", "Expert value"])
+    #expect(TradeWords.changes(deal).map(\.best) == [0, 1, 1])
+    deal.word = "Worse for you"
+    deal.leverage = nil
+    #expect(TradeWords.outcome(deal) == "Worse for you, better in 3 of 5 weeks" && TradeWords.changes(deal).count == 2)
+  }
+  @Test("A trade to send says who gets whom") func message() throws {
+    let lines = TradeWords.message(try read("wk13", "shareTrade", ShareTradeSlice.self)[0]).split(separator: "\n").map(String.init)
+    #expect(lines[1] == "“You need a back”" && lines.contains("Dense Tables gets Joe Burrow") && lines.contains("Playoff odds +1.6%"))
   }
   @Test("Trades side by side say which leads, and only what any of them has", arguments: try! Golden.leagues()) func compare(_ league: String) throws {
     for slice in try read(league, "compare", CompareSlice.self) {
       let rows = CompareWords.rows(slice)
-      #expect(rows.allSatisfy { $0.cells.count == slice.columns.count && $0.cells.contains { $0.text != "–" } })
-      #expect(!rows.contains { row in row.cells.count > 1 && row.cells.allSatisfy(\.leads) })
+      #expect(rows.allSatisfy { $0.figures.count == slice.columns.count && $0.figures.contains { $0 != "–" } })
     }
     let slice = try read("wk13", "compare", CompareSlice.self)[0]
     let row = try #require(CompareWords.rows(slice).first)
-    #expect(row.title == "For you" && row.spoken.hasPrefix("For you: trade A, \(slice.columns[0].lineup.text) points a week"))
+    #expect(row.title == "Points a week" && row.figures == slice.columns.map(\.lineup.text))
   }
   @Test("The same trade put together another way is the same trade") func same() throws {
     let settings = try read("wk13", "settings", SettingsSlice.self)[0]

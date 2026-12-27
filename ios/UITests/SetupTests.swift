@@ -26,8 +26,8 @@ final class SetupTests: XCTestCase {
         app.buttons["pick Fixture League 2"].tap()
         try opens(app, "Fixture League 2")
 
-        // Another league, from the menu.
-        app.navigationBars.buttons["League"].firstMatch.tap()
+        // Another league, from the menu that holding the button opens. A tap opens Settings.
+        button(app).press(forDuration: 1.2)
         Thread.sleep(forTimeInterval: 1)
         keep(app.screenshot(), as: "league-menu-dark")
         app.buttons["Fixture League"].firstMatch.tap()
@@ -36,7 +36,7 @@ final class SetupTests: XCTestCase {
         // A season with no league opens nothing, and Settings is the way back.
         settings(app)
         choose("2025", from: "Season", in: app)
-        XCTAssertTrue(app.staticTexts["Couldn't Open Your League"].waitForExistence(timeout: 30), "2025 opened")
+        XCTAssertTrue(app.staticTexts["Couldn’t Open Your League"].waitForExistence(timeout: 30), "2025 opened")
         app.buttons["Open Settings"].tap()
         choose("2026", from: "Season", in: app)
         try opens(app, "Fixture League")
@@ -45,7 +45,7 @@ final class SetupTests: XCTestCase {
     @MainActor func testNone() throws {
         continueAfterFailure = true
         let app = launch("-clean")
-        for (name, words) in [("newcomer", "No Sleeper leagues in 2026."), ("nobody", "Nobody on Sleeper goes by nobody.")] {
+        for (name, words) in [("newcomer", "This user has no Sleeper leagues in 2026. Try another username."), ("nobody", "No Sleeper user is named nobody. Check the spelling.")] {
             find(name, in: app)
             XCTAssertTrue(app.staticTexts[words].waitForExistence(timeout: 20), "\(name) isn't told \(words)")
         }
@@ -81,16 +81,16 @@ final class SetupTests: XCTestCase {
             keep(app.screenshot(), as: "settings-\(appearance)")
             try auditScreen(app, XCUIAccessibilityAuditType.all.subtracting(appearance == "dark" ? .dynamicType : []), "settings-\(appearance)")
             guard appearance == "light" else { continue }
-            let weeks = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Trades and waivers are valued over'")).firstMatch
+            let weeks = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Trades and free agents are valued on'")).firstMatch
             let was = weeks.label
-            choose("6 weeks", from: "Horizon", in: app)
+            choose("6 Weeks", from: "Weeks ahead", in: app)
             let changed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label != %@", was), object: weeks)
-            XCTAssertEqual(XCTWaiter().wait(for: [changed], timeout: 60), .completed, "The horizon didn't change the weeks")
+            XCTAssertEqual(XCTWaiter().wait(for: [changed], timeout: 60), .completed, "The weeks didn't change")
             keep(app.screenshot(), as: "settings-six-weeks")
         }
     }
 
-    @MainActor func testStartOver() throws {
+    @MainActor func testEraseEverything() throws {
         continueAfterFailure = true
         let app = launch("-clean")
         find("manager1", in: app)
@@ -103,12 +103,12 @@ final class SetupTests: XCTestCase {
         settings(app)
         app.swipeUp()
         app.swipeUp()
-        app.buttons["Start Over"].tap()
-        let sure = app.buttons["Clear Everything"].firstMatch
+        app.buttons["Erase Everything…"].tap()
+        let sure = app.buttons["Erase Everything"].firstMatch
         XCTAssertTrue(sure.waitForExistence(timeout: 10), "It doesn't ask first")
-        keep(app.screenshot(), as: "settings-start-over")
+        keep(app.screenshot(), as: "settings-erase")
         sure.tap()
-        XCTAssertTrue(app.textFields["Sleeper username"].waitForExistence(timeout: 20), "It didn't start over")
+        XCTAssertTrue(app.textFields["Sleeper username"].waitForExistence(timeout: 20), "It doesn't ask for a league again")
         let again = launch()
         XCTAssertTrue(again.textFields["Sleeper username"].waitForExistence(timeout: 20), "The league is still there")
     }
@@ -132,24 +132,27 @@ final class SetupTests: XCTestCase {
         if old != field.placeholderValue { field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: old.count)) }
         field.typeText(words + "\n")
     }
-    /// Waits for Week, read, built and read again, and for the league's name in the menu's place.
+    /// Waits for Week, read, built and read again, and for the league's name in Settings.
     @MainActor
     private func opens(_ app: XCUIApplication, _ league: String) throws {
         let ready = NSPredicate(format: "label BEGINSWITH 'Updated'")
         XCTAssertTrue(app.staticTexts.matching(identifier: "freshness").matching(ready).firstMatch.waitForExistence(timeout: 120), "\(league) didn't open")
-        XCTAssertTrue(app.navigationBars["Week 13"].exists, "It isn't on Week")
-        let menu = app.navigationBars.buttons["League"].firstMatch
-        menu.tap()
-        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", league)).firstMatch.waitForExistence(timeout: 5), "\(league) isn't the one open")
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.7)).tap()
-        Thread.sleep(forTimeInterval: 0.5)
+        XCTAssertEqual(app.staticTexts["title"].firstMatch.label, "Week 13", "It isn't on Week")
+        settings(app)
+        // One of several is what the menu is set to, and the only one is said with its setting.
+        let named = NSPredicate(format: "label == %@ OR (label == 'League' AND value == %@)", "League, \(league)", league)
+        XCTAssertTrue(app.descendants(matching: .any).matching(named).firstMatch.waitForExistence(timeout: 10), "\(league) isn't the one open")
+        app.buttons["route settings"].tap()
+        Thread.sleep(forTimeInterval: 1)
     }
+    /// The button beside Week's title. The tab bar has a League too.
+    @MainActor
+    private func button(_ app: XCUIApplication) -> XCUIElement { app.buttons.matching(NSPredicate(format: "label == 'League and settings'")).firstMatch }
     @MainActor
     private func settings(_ app: XCUIApplication) {
-        app.navigationBars.buttons["League"].firstMatch.tap()
-        let settings = app.buttons["Settings"].firstMatch
-        XCTAssertTrue(settings.waitForExistence(timeout: 5), "Settings isn't in the menu")
-        settings.tap()
+        let gear = button(app)
+        XCTAssertTrue(gear.waitForExistence(timeout: 10), "There is no way to Settings")
+        gear.tap()
         XCTAssertTrue(app.descendants(matching: .any)["shows settings"].firstMatch.waitForExistence(timeout: 10), "Settings didn't open")
     }
     @MainActor

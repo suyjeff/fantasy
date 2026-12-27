@@ -4,16 +4,24 @@ import Screens
 import Slices
 import SwiftUI
 
-/// One team: where it stands, what holds it up and back, who is on it, and its season.
+/// One team: its record and where that puts it, its next game, who is on it, what holds it up and back, and its season.
 struct TeamTray: View {
     let id: TeamID
     let league: League
+    @Environment(AppModel.self) private var app
 
     var body: some View {
         Asked(league, about: .team(id)) {
             try await league.ask(.team, TeamArg(id))
         } content: { slice in
-            TrayPage(slice.team.name, shows: .team(slice.team.id)) { TeamPage(slice: slice) }
+            TrayPage(slice.team.name, shows: .team(slice.team.id), named: true) { TeamPage(slice: slice) }
+                .toolbar {
+                    if let me = app.me, me.id != slice.team.id {
+                        ToolbarItem(placement: .topBarTrailing) {
+                            Button { app.build(DealArg(teams: [me.id, slice.team.id])) } label: { TradeLabel() }.accessibilityLabel("Trade with \(slice.team.name)")
+                        }
+                    }
+                }
         }
     }
 }
@@ -22,62 +30,86 @@ private struct TeamPage: View {
     let slice: TeamSlice
 
     var body: some View {
-        HeroPanel {
-            HStack(spacing: 12) {
-                Crest(team: slice.team, size: 56)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(slice.team.owner).textRole(.sectionHeader)
-                    Text([slice.record, slice.seed.map { "Seed \($0)" }, slice.streak.isEmpty ? nil : slice.streak, slice.status].compactMap { $0 }.joined(separator: " · "))
-                        .detailed()
-                }
-            }
-            StatGrid(stats)
-            if !slice.playoffs.isNone, !slice.ahead.isEmpty { Onward("Ways In", to: .paths(slice.team.id), said: "Ways in for \(slice.team.name)") }
-            if let summary = slice.summary { Text(summary).textRole(.prose).fixedSize(horizontal: false, vertical: true) }
-        }
+        // Yours is filled, as it is everywhere.
+        if slice.team.mine { HeroBlock { head } } else { Panel { head } }
         if let next = slice.next {
-            Panel("Week \(next.week)") { game(week: nil, next.opponent, figure: next.win.isNone ? nil : next.win.text, said: "to win") }
+            Panel("Week \(next.week) Matchup") { TeamLine(team: next.opponent, detail: next.opponent.owner, said: [toWin(next.win)]) { odds(next.win) } }
         }
-        if !slice.strengths.isEmpty || !slice.weaknesses.isEmpty {
-            Panel("Strengths and Weaknesses") { Reasons((slice.strengths + slice.weaknesses).map { Reason($0) }) }
-        }
-        Panel("Roster") { Lines(slice.roster) { row(of: $0) } }
-        if !slice.ahead.isEmpty {
-            Panel("Ahead") {
-                Lines(slice.ahead) { week in
-                    if let opponent = week.opponent { game(week: week.week, opponent, figure: week.win.isNone ? nil : week.win.text, said: "to win") }
+        roster("Starters", slice.roster.filter(\.starting))
+        roster("Bench", slice.roster.filter { !$0.starting })
+        let players = slice.roster.map(\.player)
+        FactPanel(title: "Strengths", facts: slice.strengths, players: players)
+        FactPanel(title: "Weaknesses", facts: slice.weaknesses, players: players)
+        if !slice.playoffs.isNone, !slice.ahead.isEmpty { Onward("Playoff Paths", to: .paths(slice.team.id)) }
+        let ahead = slice.ahead.filter { $0.opponent != nil && $0.week != slice.next?.week }
+        if !ahead.isEmpty {
+            Panel("Remaining Schedule") {
+                Text("to win")
+            } content: {
+                Lines(ahead) { week in
+                    if let opponent = week.opponent {
+                        TeamLine(team: opponent, detail: "Week \(week.week)", said: [toWin(week.win)]) { if !week.win.isNone { RowFigures(week.win.text) } }
+                    }
                 }
             }
         }
-        if !slice.weeks.isEmpty {
-            Panel("Results") {
-                Lines(Array(slice.weeks.reversed())) { week in
-                    if let opponent = week.opponent {
-                        game(week: week.week, opponent, figure: [week.result?.rawValue, "\(week.pts.text)–\(week.oppPts.text)"].compactMap { $0 }.joined(separator: " "), said: "")
+        let played = slice.weeks.filter { $0.opponent != nil }
+        if !played.isEmpty { Panel("Results") { Lines(Array(played.reversed())) { result($0) } } }
+    }
+
+    // ---------- Who it is ----------
+
+    @ViewBuilder private var head: some View {
+        let marks = [slice.seed.map { "#\($0) seed" }, slice.status].compactMap { $0 }
+        Identity(name: slice.team.name, lines: [slice.team.owner], said: [slice.team.mine ? "your team" : nil, slice.team.owner] + marks) {
+            Crest(team: slice.team, size: 88).dynamicTypeSize(...DynamicTypeSize.large)
+        } marks: {
+            if !marks.isEmpty { HStack(spacing: 6) { ForEach(marks, id: \.self) { Pill($0) } } }
+        }
+        VStack(spacing: Card.seam) {
+            StatCells([
+                StatItem("Record", slice.record, note: slice.streak.isEmpty ? nil : .plain(slice.streak)),
+                StatItem(
+                    "Power Rank", slice.powerRank.map(Figures.place) ?? "–", note: slice.hold.map { .plain($0.drops) },
+                    said: slice.powerRank.map { "Power Rank, \(Figures.place($0)) of \(slice.teams)" }),
+                StatItem("Average score", slice.ppg.text),
+            ])
+            let chances = [slice.playoffs.isNone ? nil : StatItem("Playoff odds", slice.playoffs.text), slice.title.isNone ? nil : StatItem("Title odds", slice.title.text)].compactMap { $0 }
+            if !chances.isEmpty { StatCells(chances) }
+        }
+        .padding(.top, 18)
+    }
+
+    // ---------- Its lists ----------
+
+    @ViewBuilder private func roster(_ title: String, _ rows: [TeamSlice.RosterRow]) -> some View {
+        if !rows.isEmpty {
+            Panel(title) {
+                Text("this week")
+            } content: {
+                Lines(rows) { row in
+                    let slot = row.starting ? TeamWords.slot(row.slot) : nil
+                    let detail = [slot, row.posRank ?? row.player.pos].compactMap { $0 }.joined(separator: ", ")
+                    PlayerLine(row.player, detail: detail, said: [slot, row.posRank, row.week.isNone ? nil : "projected \(row.week.text) this week"]) {
+                        ScoreText(row.week.text, .projected)
                     }
                 }
             }
         }
     }
 
-    private var stats: [StatItem] {
-        let rank = slice.hold.map { StatItem("Power Rank", "–", note: .plain($0.drops)) }
-            ?? StatItem("Power Rank", slice.powerRank.map { "\($0)" } ?? "–", unit: "of \(slice.teams)")
-        return [
-            rank, StatItem("Scoring", slice.ppg.text, unit: "pts/wk"),
-            StatItem("Playoffs", slice.playoffs.text, share: slice.playoffs.n), StatItem("Title", slice.title.text, share: slice.title.n),
-        ]
-    }
-
-    private func row(of row: TeamSlice.RosterRow) -> some View {
-        PlayerLine(row.player, tag: row.slot, detail: row.posRank, said: [row.posRank, "\(Spoken.figure(row.week.text)) projected this week"]) {
-            ScoreText(row.week.text, .projected)
+    private func result(_ week: TeamSlice.PlayedWeek) -> some View {
+        let word = week.result.map { $0 == .win ? "won" : $0 == .loss ? "lost" : "tied" }
+        let score = "\(week.pts.text)–\(week.oppPts.text)"
+        return Group {
+            if let opponent = week.opponent {
+                TeamLine(team: opponent, detail: ["Week \(week.week)", word].compactMap { $0 }.joined(separator: ", "), said: [score]) {
+                    RowFigures(score, tone: week.result == .win ? .pos : week.result == .loss ? .neg : .neutral)
+                }
+            }
         }
     }
 
-    private func game(week: Int?, _ opponent: TeamRef, figure: String?, said: String) -> some View {
-        TeamLine(team: opponent, detail: week.map { "Week \($0)" } ?? opponent.owner, said: [figure.map { "\(Spoken.figure($0)) \(said)".trimmingCharacters(in: .whitespaces) }]) {
-            if let figure { RowFigures(figure) }
-        }
-    }
+    private func toWin(_ win: Slices.Figure) -> String? { win.isNone ? nil : "\(Spoken.figure(win.text)) to win" }
+    @ViewBuilder private func odds(_ win: Slices.Figure) -> some View { if !win.isNone { RowFigures(win.text, unit: "to win") } }
 }

@@ -32,7 +32,7 @@ Final version, 25 December 2026, checked against `main` at `6dc8b6a`. It replace
 
 **Shape.** Four tabs plus search: Week, Team, Trades, League. The Dashboard's job is split between Week and Home Screen widgets. The Assistant is a button on every screen, and Settings sits behind your avatar.
 
-**Look.** iOS 27's Liquid Glass for the bar, tabs, sheets and buttons, left to the system so each person's glass setting applies. Dense, opaque, hairline-ruled content underneath. Allo for words and Maple Mono for figures. Nothing is set below 11pt, uppercase labels become title case, and the eleven editor themes go.
+**Look.** iOS 27's Liquid Glass for the bar, tabs, sheets and buttons, left to the system so each person's glass setting applies. Soft, rounded, opaque cards underneath, with no lines between them. Allo for words and scores, MonoLisa for figures. Nothing is set below 11pt, uppercase labels become title case, and five themes take the place of the eleven for editors.
 
 **Movement.** Family's trays become how players, teams, matchups and games open: one sheet that changes height and keeps what the two views share. The weekly reveal gets the biggest animation. Tabs and live scores get none.
 
@@ -99,7 +99,7 @@ Nothing else is open except this plan.
 
 | Question | Decision | Why |
 | --- | --- | --- |
-| Which mono? | **Maple Mono** | Free, committed to the repo, rounded like Allo, eight weights. MonoLisa can replace it later by changing one token. Nothing waits on a licence |
+| Which mono? | **MonoLisa** | Bought by Jeff on Dec 27. The repo is public, so its files stay out of it and the build unpacks them from a secret. Without them figures are in Allo |
 | Internal or external testers? | **Neither until stage 5, then external** | You can work in the simulator and run it on your own phone from Xcode for free. Making eleven friends App Store Connect users would give them roles on your account |
 | Lowest iOS | **27.0** | Eight APIs in the design start there |
 | Live Activity | **Out**, with a condition for returning | It needs a server that watches games, an Apple push key and a new kind of failure. Reconsider if half the league opens the app on three Sundays in a row |
@@ -399,6 +399,8 @@ The material changed this year, and a build against the iOS 27 SDK [takes the ne
 Custom glass is two pieces on two screens, both `.interactive()`, each in its own `GlassEffectContainer`. If the next iOS changes the material again, those two are all we'd have to revisit.
 
 ### What changes
+
+> Jeff went through every component on Dec 27, and the design was drawn again from his notes. Where this section and the next differ from what is built, `ios/CLAUDE.md` ("The design system") is right: cards with 36pt corners, five themes, MonoLisa, and one shell for each job (`Panel`, `ListRow`, `Pair`, `Banner`, `StatCells`, `Pill`).
 
 | Today | On iPhone | Why |
 | --- | --- | --- |

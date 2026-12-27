@@ -18,9 +18,14 @@ struct TradesScreen: View {
                 default: IdeasPart(league: league)
                 }
             }
-            .toolbar { ToolbarItem(placement: .topBarTrailing) { BuildButton() } }
+            .overlay(alignment: .bottomTrailing) { BuildButton(live: league.week.flatMap { WeekWords.live($0.slice) } != nil) }
         }
     }
+}
+
+/// So that a list's end comes clear of the button over it.
+private struct UnderButton: View {
+    var body: some View { Color.clear.frame(height: 64).accessibilityHidden(true) }
 }
 
 // ---------- Ideas ----------
@@ -48,7 +53,10 @@ private struct IdeasPart: View {
         Asked(league, about: .part(.ideas), again: [AnyHashable(filter), AnyHashable(found)]) {
             try await league.ask(.tradeIdeas, TradeIdeasArg(sort: filter.sort, shape: filter.shape, partner: filter.partner, limit: 40))
         } content: { slice in
-            PartPage(league: league) { page(slice) }
+            PartPage(league: league) {
+                page(slice)
+                UnderButton()
+            }
         }
         .task(id: [league.round, tries]) {
             do {
@@ -63,146 +71,145 @@ private struct IdeasPart: View {
     }
 
     @ViewBuilder private func page(_ slice: TradeIdeasSlice) -> some View {
-        let shown = !slice.closed || looking
-        PageHead {
-            if slice.closed {
-                Callout(.insight, title: "Trades Are Closed", TradeWords.closed(slice.deadline), actionTitle: looking ? nil : "Look Anyway") { looking = true }
-            }
-            if shown {
-                FilterRow {
-                    menu(slice)
-                    if let discarded = app.discarded { Button("Undo Discard") { app.build(discarded) }.contentAction() }
-                    if !app.compared.isEmpty { Button(CompareWords.open(app.compared.count)) { app.trail.open(.compare) }.contentAction().accessibilityIdentifier("open compare") }
-                    if slice.search == .running {
-                        HStack(spacing: 6) {
-                            ProgressView().controlSize(.small)
-                            Text("Searching").detailed()
-                        }
-                        .padding(.leading, 4)
-                        .accessibilityElement(children: .combine)
-                    }
-                }
-                if let trouble {
-                    Text(trouble).textRole(.rowDetail).toned(.neg)
-                    Button("Try Again") { tries += 1 }.contentAction()
-                }
+        if slice.closed {
+            Panel("Trade Deadline Passed") {
+                Text(TradeWords.closed(slice.deadline)).textRole(.prose).fixedSize(horizontal: false, vertical: true)
+                if !looking { Button("Show Ideas") { looking = true }.contentAction(wide: true).padding(.top, 14) }
             }
         }
-        if shown {
-            ForEach(slice.cards, id: \.key) { group in IdeaPanel(group: group) }
-            if slice.cards.isEmpty, slice.search == .done { EmptyState("No Trades Found", icon: .trades, detail: "Nothing here helps you and stands a chance.").padding(.top, 60) }
+        if !slice.closed || looking {
+            PageHead {
+                filters(slice)
+                if app.discarded != nil || !app.compared.isEmpty {
+                    Beside(spacing: 8) {
+                        if !app.compared.isEmpty { Button(CompareWords.open(app.compared.count)) { app.trail.open(.compare) }.contentAction().accessibilityIdentifier("open compare") }
+                        if let discarded = app.discarded { Button("Undo Discard") { app.build(discarded) }.contentAction() }
+                    }
+                }
+                if slice.search == .running, trouble == nil {
+                    HStack(spacing: 8) {
+                        ProgressView().controlSize(.small)
+                        Text("Searching").detailed()
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 32)
+                    .accessibilityElement(children: .combine)
+                }
+            }
+            if let trouble {
+                Panel {
+                    Reasons([Reason(trouble, .warn)])
+                    Button("Try Again") { tries += 1 }.contentAction(wide: true).padding(.top, 14)
+                }
+            }
+            ForEach(slice.cards, id: \.key) { IdeaCard(group: $0) }
+            if slice.cards.isEmpty, slice.search == .done {
+                EmptyState("No Trades Found", icon: .trades, detail: "No trade found helps you and is likely to be accepted. Build your own instead.").padding(.top, 60)
+            }
         }
     }
 
-    /// The order, the shape and the team, all in one menu that says what is chosen.
-    private func menu(_ slice: TradeIdeasSlice) -> some View {
-        let shapes = slice.shapes.compactMap { shape in TradeShape(rawValue: shape.key).map { (key: $0, name: $0 == .any ? "Any Shape" : shape.label) } }
+    private func filters(_ slice: TradeIdeasSlice) -> some View {
+        let shapes = slice.shapes.compactMap { shape in TradeShape(rawValue: shape.key).map { (key: $0, name: $0 == .any ? "Any Size" : shape.label) } }
         let teams = slice.partners.filter { $0.count > 0 || $0.team.id == filter.partner }.map(\.team)
-        let shape = filter.shape == .any ? nil : shapes.first { $0.key == filter.shape }?.name
-        let team = teams.first { $0.id == filter.partner }?.name
-        let chosen = [TradeWords.sort(filter.sort), shape, team].compactMap { $0 }
-        return Menu {
-            Picker("Order", selection: $filter.sort) { ForEach(TradeSort.allCases, id: \.self) { Text(TradeWords.sort($0)).tag($0) } }.pickerStyle(.inline)
-            Section("Only") {
-                Picker(shape ?? "Any Shape", selection: $filter.shape) { ForEach(shapes, id: \.key) { Text($0.name).tag($0.key) } }.pickerStyle(.menu)
-                Picker(team ?? "Any Team", selection: $filter.partner) {
-                    Text("Any Team").tag(TeamID?.none)
-                    ForEach(teams, id: \.id) { Text($0.name).tag(TeamID?.some($0.id)) }
-                }
-                .pickerStyle(.menu)
-            }
-        } label: {
-            MenuChip(chosen.joined(separator: " · "))
+        return FilterRow {
+            OptionMenu("Sort", selection: $filter.sort, options: TradeSort.allCases.map { .init($0, TradeWords.sort($0)) })
+            OptionMenu("Size", selection: $filter.shape, options: shapes.map { .init($0.key, $0.name) })
+            OptionMenu("Team", selection: $filter.partner, options: [.init(nil, "Any Team")] + teams.map { .init($0.id, $0.name) })
         }
-        .accessibilityLabel("Show")
-        .accessibilityValue(chosen.joined(separator: ", "))
-        .sensoryFeedback(.tick, trigger: filter)
     }
 }
 
-/// One set of players you could get: the best way to pay for them, and the others in a box each.
-private struct IdeaPanel: View {
+/// One set of players you could get: the best way to pay for them, which the card opens, and a menu of the others.
+private struct IdeaCard: View {
     let group: TradeIdeasSlice.Group
     @Environment(\.dynamicTypeSize) private var size
     @Environment(AppModel.self) private var app
 
     var body: some View {
-        Panel {
-            if let card = group.versions.first {
-                Opens(.trade(card.key), said: Spoken.sentence((TradeWords.spoken(card) + [group.tag]).map { $0.map(Spoken.figure) })) { face(card) }
-                if group.versions.count > 1 {
-                    Text("Or send").detailed().padding(.top, 4)
-                    ForEach(group.versions.dropFirst(), id: \.key) { instead($0) }
+        if let card = group.versions.first {
+            Opens(.trade(card.key), said: Spoken.sentence((TradeWords.spoken(card) + [extra(card)]).map { $0.map(Spoken.figure) }), press: .tile) {
+                VStack(alignment: .leading, spacing: 0) {
+                    head(card).padding(.bottom, 10)
+                    TradePair(first: .init("You send", card.give, money: card.faab?.text), second: .init("You get", card.get))
+                    foot(card).padding(.top, 4)
                 }
+                .padding([.horizontal, .top], Card.inset)
+                .padding(.bottom, foot)
+                .ground(.panel, in: RoundedRectangle(cornerRadius: Card.radius, style: .continuous))
             }
+            // A button of its own over the one it is on.
+            .overlay(alignment: size.isAccessibilitySize ? .bottomLeading : .bottomTrailing) {
+                if group.versions.count > 1 { others.padding(.horizontal, Card.inset).padding(.bottom, foot) }
+            }
+            .onPage()
         }
     }
 
-    private func face(_ card: TradeCard) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
+    /// Under the pills, which are 24 points tall in rows of 44.
+    private let foot: CGFloat = 10
+
+    private func head(_ card: TradeCard) -> some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 10) {
+                who(card).fixedSize(horizontal: !size.isAccessibilitySize, vertical: false)
+                Spacer(minLength: 0)
+                gain(card, unit: "pts/wk")
+            }
+            // A long name takes the unit's room before it is cut.
             Beside {
-                HStack(spacing: 10) {
-                    Crest(team: card.partner, size: 32)
-                    Text(card.partner.name).textRole(.sectionHeader)
-                }
+                who(card)
                 if !size.isAccessibilitySize { Spacer(minLength: 0) }
-                if let graded = card.graded { Tag("You: \(TradeWords.grade(graded))", tone: .accent) } else if let tag = group.tag { Tag(tag, tone: .accent) }
-            }
-            let sides = size.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(alignment: .top, spacing: 8))
-            sides {
-                side("Get", card.get)
-                side("Send", card.give, money: card.faab)
-            }
-            .fixedSize(horizontal: false, vertical: true)
-            Beside(alignment: .firstTextBaseline) {
-                OddsWord(card.odds.label, card.odds.band)
-                if !size.isAccessibilitySize { Spacer(minLength: 0) }
-                HStack(alignment: .firstTextBaseline, spacing: 4) {
-                    Text(card.gain.text).textRole(.statFigure).toned((card.gain.n ?? 0) > 0 ? .pos : .neutral)
-                    Text("pts/wk").detailed()
-                }
-                .lineLimit(1)
+                gain(card, unit: size.isAccessibilitySize ? "pts/wk" : nil)
             }
         }
-        .padding(.vertical, 2)
+    }
+    private func who(_ card: TradeCard) -> some View {
+        HStack(spacing: 10) {
+            Crest(team: card.partner, size: 32)
+            Text(card.partner.name).textRole(.title).lineLimit(size.isAccessibilitySize ? 3 : 1).minimumScaleFactor(0.85)
+        }
+    }
+    private func gain(_ card: TradeCard, unit: String?) -> some View {
+        WithUnit(card.gain.text, unit, role: .lead, tone: (card.gain.n ?? 0) > 0 ? .pos : .neutral)
     }
 
-    private func side(_ title: String, _ players: [DealPlayer], money: Slices.Figure? = nil) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(title).detailed()
-            ForEach(players, id: \.player.id) { one in
-                HStack(alignment: .top, spacing: 8) {
-                    Face(player: one.player, size: 32)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(one.player.short).textRole(.rowName).fixedSize(horizontal: false, vertical: true)
-                        Text("\(one.player.pos) \(one.perWeek.text)").textRole(.detailFigure).foregroundStyle(Color.ink(.detail)).lineLimit(1)
+    private func foot(_ card: TradeCard) -> some View {
+        Beside(spacing: 8) {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 6) {
+                    Pill(card.odds)
+                    if let extra = extra(card) { Pill(extra) }
+                }
+                Pill(card.odds)
+            }
+            .layoutPriority(1)
+            if !size.isAccessibilitySize { Spacer(minLength: 0) }
+            // Room for the menu that is laid over it.
+            if group.versions.count > 1 { offers.hidden() }
+        }
+        .frame(minHeight: 44)
+    }
+    /// What you said of it, or else what it is the best at.
+    private func extra(_ card: TradeCard) -> String? { card.graded.map { "Your guess: \(TradeWords.grade($0))" } ?? group.tag }
+
+    private var offers: some View {
+        let count = group.versions.count - 1
+        return Pill(count == 1 ? "1 other offer" : "\(count) other offers", tone: .accent, opens: true).frame(minHeight: 44)
+    }
+    private var others: some View {
+        Menu {
+            Section("Other Offers") {
+                ForEach(group.versions.dropFirst(), id: \.key) { card in
+                    Button { app.trail.open(.trade(card.key)) } label: {
+                        Text("Send \(TradeWords.names(card.give.map(\.player)))\(card.faab.map { ", \($0.text) FAAB" } ?? "")")
+                        Text("\(card.gain.text) pts/wk, \(card.odds.label)")
                     }
+                    .accessibilityIdentifier("open trade/\(card.key)")
                 }
             }
-            if let money { Text("and \(money.text) FAAB").detailed() }
-        }
-        .tiled()
-    }
-
-    /// The same players for somebody else of yours.
-    private func instead(_ card: TradeCard) -> some View {
-        Button {
-            app.trail.open(.trade(card.key))
         } label: {
-            Beside {
-                HStack(spacing: 10) {
-                    HStack(spacing: -8) { ForEach(card.give.prefix(3), id: \.player.id) { Face(player: $0.player, size: 28, marked: false) } }
-                    Text(TradeWords.names(card.give.map(\.player))).textRole(.rowName).fixedSize(horizontal: false, vertical: true)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                OddsWord(card.odds.label, card.odds.band)
-                Text(card.gain.text).textRole(.rowFigure).lineLimit(1)
-            }
-            .tiled()
+            offers.contentShape(Rectangle())
         }
-        .buttonStyle(.tile)
-        .accessibilityLabel(Spoken.sentence(TradeWords.spoken(card).map { $0.map(Spoken.figure) }))
-        .accessibilityIdentifier("open trade/\(card.key)")
     }
 }
 
@@ -210,7 +217,7 @@ private struct IdeaPanel: View {
 
 private struct TargetsPart: View {
     enum Listing: String, CaseIterable {
-        case players = "Players", needs = "Team needs"
+        case players = "Players", needs = "Team Needs"
     }
 
     let league: League
@@ -227,45 +234,68 @@ private struct TargetsPart: View {
                         OptionMenu("Show", selection: $listing, options: Listing.allCases.map { .init($0, $0.rawValue) })
                         if listing == .players { OptionMenu("Position", selection: $pos, options: TradeWords.positions(slice).map { .init($0, SearchWords.position($0)) }) }
                     }
-                    Text(listing == .players ? "Points a week he adds to your best lineup, and what his team loses" : "Points a week each position trails the league, and who they could spare").detailed()
                 }
                 if listing == .players { players(TradeWords.targets(slice.rows, at: pos)) } else { needs(slice.needs) }
+                UnderButton()
             }
         }
     }
 
     @ViewBuilder private func players(_ rows: [TargetRow]) -> some View {
         if rows.isEmpty {
-            EmptyState("Nobody Would Start for You", icon: .nobody).padding(.top, 60)
+            EmptyState("No Upgrades at This Position", icon: .nobody, detail: "No player on another team would start for you. Choose another position.").padding(.top, 60)
         } else {
-            Panel {
-                Lines(rows) { row in
-                    PlayerLine(
-                        row.player, detail: row.team?.name ?? "Free agent", note: row.form.map { [$0.label, $0.text].compactMap { $0 }.joined(separator: ": ") },
-                        opens: row.team == nil ? .waiver(row.player.id) : nil,
-                        said: [row.team?.name ?? "free agent", "adds \(Spoken.figure(row.add.text))", row.ownerCost.isNone ? nil : "they lose \(row.ownerCost.text)", row.form?.text]
-                    ) {
-                        RowFigures(row.add.text, under: row.ownerCost.isNone ? nil : "−\(row.ownerCost.text)", tone: .pos)
-                    }
+            head {
+                // As the figures under it stand: what you gain, over what they lose.
+                Text("You gain, pts/wk").foregroundStyle(Ink.words)
+                Text("They lose")
+            }
+            ForEach(Array(rows.enumerated()), id: \.element.player.id) { index, row in
+                PlayerLine(
+                    row.player, detail: row.team?.name ?? "Free agent", note: row.form.map { [$0.label, $0.text].compactMap { $0 }.joined(separator: ": ") },
+                    opens: row.team == nil ? .waiver(row.player.id) : nil,
+                    said: [
+                        row.team?.name ?? "free agent", "you gain \(Spoken.figure(row.add.text)) points a week", row.ownerCost.isNone ? nil : "they lose \(row.ownerCost.text)", row.form?.text,
+                    ]
+                ) {
+                    RowFigures(row.add.text, under: row.ownerCost.isNone ? nil : "−\(row.ownerCost.text)", tone: .pos)
                 }
+                .cardRow(first: false, last: index == rows.count - 1)
             }
         }
     }
 
-    private func needs(_ rows: [NeedRow]) -> some View {
-        Panel {
-            Lines(rows) { row in
-                Opens(.team(row.team.id), said: Spoken.sentence([row.team.name, Spoken.figure(TradeWords.needs(row)), TradeWords.offers(row)])) {
-                    ListRow(row.team.name, note: TradeWords.offers(row)) {
-                        Crest(team: row.team, size: 36)
-                    } detail: {
-                        Beside(alignment: .firstTextBaseline, spacing: 6) {
-                            if row.team.mine { Tag("You", tone: .accent) }
-                            Text(TradeWords.needs(row)).textRole(.rowDetail)
+    @ViewBuilder private func needs(_ rows: [NeedRow]) -> some View {
+        head { Text("Needs, pts/wk") }
+        ForEach(Array(rows.enumerated()), id: \.element.team.id) { index, row in
+            let big = row.holes.filter(\.big)
+            Opens(.team(row.team.id), said: Spoken.sentence([row.team.name, row.team.mine ? "your team" : nil, Spoken.figure(TradeWords.needs(row)), TradeWords.offers(row)])) {
+                ListRow(row.team.name, detail: TradeWords.offers(row) ?? (big.isEmpty ? "No big needs" : nil), mine: row.team.mine) {
+                    Crest(team: row.team)
+                } figures: {
+                    HStack(spacing: 12) {
+                        ForEach(big.prefix(3), id: \.pos) { hole in
+                            VStack(alignment: .trailing, spacing: 0) {
+                                Text(hole.pts.text).textRole(.detailFigure, weight: .medium)
+                                Text(hole.pos).textRole(.unit).foregroundStyle(Ink.detail)
+                            }
+                            .lineLimit(1)
                         }
-                    } figures: {}
+                    }
                 }
             }
+            .cardRow(first: false, last: index == rows.count - 1)
         }
+    }
+
+    /// The first row of a long card: what its figures are, over them.
+    private func head(@ViewBuilder _ key: () -> some View) -> some View {
+        VStack(alignment: .trailing, spacing: 0) { key() }
+            .textRole(.unit)
+            .foregroundStyle(Ink.detail)
+            .frame(maxWidth: .infinity, alignment: .trailing)
+            .accessibilityHidden(true)
+            .padding(.vertical, 4)
+            .cardRow(first: true, last: false)
     }
 }

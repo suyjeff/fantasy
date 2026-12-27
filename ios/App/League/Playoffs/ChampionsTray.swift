@@ -4,7 +4,7 @@ import Screens
 import Slices
 import SwiftUI
 
-/// Every champion the league has had, newest first, and how each seed has done in the title game.
+/// Every champion the league has had: the latest on gold, the rest under it, and how each seed has done in the title game.
 struct ChampionsTray: View {
     let league: League
 
@@ -13,7 +13,7 @@ struct ChampionsTray: View {
             let slice = try await league.champions()
             return slice.titles.isEmpty ? nil : slice
         } content: { (slice: ChampionsSlice) in
-            TrayPage("Champions", shows: .champions) { ChampionsPage(slice: slice) }
+            TrayPage("Past Champions", shows: .champions) { ChampionsPage(slice: slice) }
         }
     }
 }
@@ -22,37 +22,48 @@ private struct ChampionsPage: View {
     let slice: ChampionsSlice
 
     var body: some View {
-        Panel {
-            Lines(slice.titles) { title in
-                if let team = title.champion.team {
-                    Opens(.team(team.id), said: spoken(title)) { line(title) }
-                } else {
-                    line(title).accessibilityElement(children: .ignore).accessibilityLabel(spoken(title)).accessibilityAddTraits(.isStaticText)
+        let latest = slice.titles.first.flatMap(card)
+        latest
+        let rest = Array(slice.titles.dropFirst(latest == nil ? 0 : 1))
+        if !rest.isEmpty {
+            Panel(latest == nil ? nil : "Earlier Champions") {
+                Lines(rest) { title in
+                    if let team = title.champion.team {
+                        Opens(.team(team.id), said: spoken(title)) { line(title) }
+                    } else {
+                        line(title).said(spoken(title))
+                    }
                 }
             }
         }
         if slice.titles.count > 1, !slice.seeds.isEmpty {
             Panel("Title Games by Seed") {
-                ForEach(slice.seeds, id: \.seed) { LabeledContent("#\($0.seed) seed", value: ChampionWords.record($0)) }
+                Lines(slice.seeds) { seed in
+                    let (lost, unit) = (ChampionWords.lost(seed), seed.won == 1 ? "title" : "titles")
+                    ListRow("#\(seed.seed) seed", detail: lost) {} figures: { RowFigures("\(seed.won)", unit: unit) }
+                        .said(Spoken.sentence(["#\(seed.seed) seed", "\(seed.won) \(unit)", lost]))
+                }
             }
-            .labeledContentStyle(.figure)
         }
     }
 
+    /// By the name they won under, or nil when they have left the league: the card opens their team.
+    private func card(_ title: ChampionsSlice.Title) -> ChampionCard? {
+        guard var team = title.champion.team else { return nil }
+        team.name = title.champion.name
+        return ChampionCard(team: team, title: "\(title.season) Champion", line: ChampionWords.beat(title), score: ChampionWords.score(title))
+    }
+
     private func line(_ title: ChampionsSlice.Title) -> some View {
-        ListRow(title.champion.name) {
-            Avatar((title.champion.team?.avatar ?? title.champion.avatar).flatMap { URL(string: $0) }, name: title.champion.name, size: 36)
-        } detail: {
-            Beside(alignment: .firstTextBaseline, spacing: 6) {
-                if title.champion.team?.mine == true { Tag("You", tone: .accent) }
-                RowNote(ChampionWords.detail(title))
-            }
+        ListRow(title.champion.name, detail: ChampionWords.detail(title), mine: title.champion.team?.mine == true) {
+            CrestPicture(
+                (title.champion.team?.avatar ?? title.champion.avatar).flatMap { URL(string: $0) }, name: title.champion.name, id: title.champion.team?.id.rawValue ?? title.champion.name)
         } figures: {
             RowFigures(title.season, under: ChampionWords.score(title))
         }
     }
 
     private func spoken(_ title: ChampionsSlice.Title) -> String {
-        Spoken.sentence([title.season, title.champion.name, ChampionWords.detail(title).replacingOccurrences(of: " · ", with: ", "), ChampionWords.score(title)?.replacingOccurrences(of: "–", with: " to ")])
+        Spoken.sentence([title.season, title.champion.name, ChampionWords.detail(title), ChampionWords.score(title)?.replacingOccurrences(of: "–", with: " to ")])
     }
 }

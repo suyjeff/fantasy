@@ -21,9 +21,9 @@ struct TimingsScreen: View {
             ScrollView {
                 VStack(spacing: 0) {
                     #if DEBUG
-                    Panel { Callout(.howTo, "A Debug build is slow. Run the Timings scheme for times that count.") }
+                    Banner("A Debug build is slow. Run the Timings scheme for times that count.", icon: .info).onPage()
                     #endif
-                    Panel {
+                    Group {
                         if let doing = run.doing {
                             HStack(spacing: 10) {
                                 ProgressView()
@@ -31,14 +31,15 @@ struct TimingsScreen: View {
                             }
                             .frame(minHeight: 44)
                         } else {
-                            Button("Run") { running = Task { await run.run(times: times) } }.contentAction().controlSize(.large)
+                            Button("Run") { running = Task { await run.run(times: times) } }.contentAction(main: true, wide: true)
                         }
-                        if let trouble = run.trouble { Text(trouble).textRole(.rowDetail).toned(.neg) }
+                        if let trouble = run.trouble { Banner(trouble, icon: .warning, urgent: true) }
                     }
+                    .onPage()
                     if !run.report.timings.isEmpty { results }
                 }
             }
-            .background(Color.page)
+            .background(Ink.page)
             .navigationTitle("Speed Test")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -77,18 +78,9 @@ struct TimingsScreen: View {
     private var leagues: [String] { run.report.timings.reduce(into: []) { if !$0.contains($1.league) { $0.append($1.league) } } }
 
     private func result(_ name: String, figure: String, detail: String, budget: Double?, passes: Bool?) -> some View {
-        Beside {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(name).textRole(.rowName)
-                Text(detail).detailed()
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            VStack(alignment: .trailing, spacing: 2) {
-                Text(figure).textRole(.rowFigure).lineLimit(1)
-                if let budget, let passes {
-                    Text("\(passes ? "Under" : "Over") \(Timing.shown(budget))").textRole(.rowDetail).toned(passes ? .pos : .neg)
-                }
-            }
+        ListRow(name, detail: detail) {} figures: {
+            Text(figure).textRole(.figure).lineLimit(1)
+            if let budget, let passes { Text("\(passes ? "Under" : "Over") \(Timing.shown(budget))").textRole(.unit).toned(passes ? .pos : .neg) }
         }
         .accessibilityElement(children: .combine)
     }

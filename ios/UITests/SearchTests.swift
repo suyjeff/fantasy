@@ -17,10 +17,8 @@ final class SearchTests: XCTestCase {
         }
         try auditScreen(app, .all, "search-light")
 
-        app.buttons["Position"].tap()
-        app.buttons["QB"].firstMatch.tap()
-        app.buttons["Whose"].tap()
-        app.buttons["Your team"].firstMatch.tap()
+        pick("QB", from: "Position", app)
+        pick("Your Team", from: "Availability", app)
         Thread.sleep(forTimeInterval: 2)
         keep(app.screenshot(), as: "search-mine-light")
         let mine = Seen.all(try app.snapshot()).filter { $0.id.hasPrefix("open player/") }
@@ -55,7 +53,8 @@ final class SearchTests: XCTestCase {
         XCTAssertTrue(place.waitForExistence(timeout: 10), "The playoff odds have no place")
         keep(app.screenshot(), as: "search-screens-dark")
         place.tap()
-        XCTAssertTrue(app.navigationBars["League"].waitForExistence(timeout: 10), "It didn't go there")
+        let bracket = segment("Bracket", of: "League", app)
+        XCTAssertTrue(bracket.waitForExistence(timeout: 10) && bracket.isSelected, "It didn't go there")
     }
 
     @MainActor func testLargest() throws {

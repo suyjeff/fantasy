@@ -59,7 +59,7 @@ describe('waivers', () => {
 
   it('says a bid and a span shortly', () => {
     expect([weekSpan([17]), weekSpan([15, 16, 17])]).toEqual(['wk 17', 'wks 15–17'])
-    expect(bidNote({ bid: 1, low: 1, high: 1, tier: 'bench', reasons: [] } as unknown as Parameters<typeof bidNote>[0], 1)).toBe('the league minimum')
+    expect(bidNote({ bid: 1, low: 1, high: 1, tier: 'bench', reasons: [] } as unknown as Parameters<typeof bidNote>[0], 1)).toBe('League minimum')
   })
 })
 

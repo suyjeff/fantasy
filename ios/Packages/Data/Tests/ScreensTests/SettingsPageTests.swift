@@ -32,8 +32,8 @@ import Testing
   @Test("Words") func words() {
     #expect(SettingsWords.account(open) == ("Sleeper user", "@manager5"))
     #expect(SettingsWords.account(LoadArg(provider: .espn, leagueId: "1234567")) == ("ESPN league", "1234567"))
-    #expect(SettingsWords.ahead(slice.weeksAhead) == "Trades and waivers are valued over weeks 13–17.")
-    #expect(SettingsWords.ahead([14]) == "Trades and waivers are valued over week 14.")
+    #expect(SettingsWords.ahead(slice.weeksAhead) == "Trades and free agents are valued on weeks 13–17.")
+    #expect(SettingsWords.ahead([14]) == "Trades and free agents are valued on week 14.")
     #expect([1, 1.5].map(SettingsWords.weight) == ["1×", "1.5×"])
   }
 }

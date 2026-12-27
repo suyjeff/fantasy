@@ -12,8 +12,8 @@ final class RevealTests: XCTestCase {
         card.tap()
         Thread.sleep(forTimeInterval: 1.5)
         keep(app.screenshot(), as: "reveal-face")
-        // From the face to the crown, through all of it.
-        for wait in stride(from: 0.0, through: 7.6, by: 0.4) {
+        // From the empty places to the crown, through all of it.
+        for wait in stride(from: 0.0, through: 9.5, by: 0.5) {
             if wait > 0 { app.buttons["Replay"].firstMatch.tap() }
             Thread.sleep(forTimeInterval: wait)
             if wait == 4 { keep(app.screenshot(), as: "reveal-counting") }

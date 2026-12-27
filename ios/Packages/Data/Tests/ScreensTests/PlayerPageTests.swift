@@ -10,13 +10,27 @@ private func player(_ league: String, _ id: String) throws -> PlayerSlice {
 }
 
 @Suite struct Players {
-  @Test("What stands beside his figure") func beneath() throws {
-    #expect(PlayerWords.beneath(try player("wk13", "4034")) == [])
-    // Live: his projection is no longer the large figure.
-    #expect(PlayerWords.beneath(try player("live13", "9221")).map(\.label).last == "Projected")
-    // Sleeper's only when it says something else.
-    #expect(PlayerWords.beneath(try player("playoffs15", "4034")) == [.init(label: "Sleeper", value: "20.4")])
-    #expect(PlayerWords.beneath(try player("preseason", "4034")).map(\.value) == ["15.5", "17.1"])
+  @Test("Who he is, whose, and what his figure is of") func head() throws {
+    let his = try player("wk13", "4034"), live = try player("live13", "9221"), off = try player("wk13", "11604")
+    #expect(PlayerWords.about(his.player) { _ in "San Francisco" } == "RB, San Francisco")
+    #expect(PlayerWords.whose(his) == "On your team" && PlayerWords.whose(live) == "On Square Corners")
+    #expect(PlayerWords.now(his) == "Sun @ NYG")
+    #expect(PlayerWords.now(live) == "\(try #require(live.clock)) @ ATL")
+    #expect(PlayerWords.isOff(off) && !PlayerWords.isOff(his))
+    #expect(PlayerWords.whose(standing: "Terse Copy") == "On Terse Copy" && PlayerWords.whose(standing: "On waivers, clears Fri") == "On waivers, clears Fri")
+  }
+  @Test("Other projections of his week, where they say something else") func others() throws {
+    #expect(PlayerWords.pregame(try player("wk13", "4034")) == nil)
+    #expect(PlayerWords.pregame(try player("live13", "9221")) == "25.1")
+    #expect(PlayerWords.sleeper(try player("wk13", "4034")) == nil)
+    #expect(PlayerWords.sleeper(try player("playoffs15", "4034")) == "20.4")
+  }
+  @Test("The weeks ahead start after the one his figure is for") func ahead() throws {
+    let weeks = PlayerWords.ahead(try player("wk13", "4034"))
+    #expect(weeks.map(\.week) == [14, 15, 16, 17] && weeks.map(\.opponent) == ["LAR", "LAC", "KC", "PHI"] && weeks.map(\.playoff) == [false, true, true, true])
+    let all = PlayerWords.ahead(try player("preseason", "4034"))
+    #expect(all.first?.week == 1 && all.first { $0.week == 8 }?.opponent == nil)
+    #expect(PlayerWords.ahead(try player("results13", "4034")).isEmpty)
   }
   @Test("Your read stands beside the model's figure and never in it") func read() throws {
     let his = try player("wk13", "4034")

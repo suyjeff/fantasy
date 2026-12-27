@@ -4,14 +4,14 @@ import Screens
 import Slices
 import SwiftUI
 
-/// The week's Power Rank, over everything and in black: the model at work, the ranking from last place up, and what happened
-/// that week under it.
+/// The week's Power Rank, over everything and in black: the ranking from last place up, and what happened that week under it.
 struct RevealScreen: View {
     let shown: RevealShown
     let league: League
     /// Goes up once the odds before and after the week are in.
     @State private var counted = 0
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.theme) private var theme
 
     var body: some View {
         NavigationStack {
@@ -19,9 +19,9 @@ struct RevealScreen: View {
                 try await league.ask(.reveal, RevealArg(week: shown.week))
             } content: { slice in
                 if slice.teams.isEmpty {
-                    EmptyState("Week \(shown.week) Power Rank", icon: .lock, detail: slice.note)
+                    EmptyState("Week \(shown.week) Power Rank", icon: .clock, detail: slice.note)
                 } else {
-                    RevealPage(slice: slice, seen: shown.seen) { Task { try? await league.sawReveal(week: shown.week) } }
+                    RevealPage(slice: slice, week: shown.week, seen: shown.seen) { Task { try? await league.sawReveal(week: shown.week) } }
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -29,7 +29,10 @@ struct RevealScreen: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) { Button { dismiss() } label: { Label("Close", icon: .close) } }
-                ToolbarItem(placement: .principal) { Text("Week \(shown.week) Power Rank").textRole(.trayTitle).accessibilityAddTraits(.isHeader) }
+                ToolbarItem(placement: .principal) {
+                    Text("Week \(shown.week) Power Rank").textRole(.title).foregroundStyle(Ink.words.color(in: theme)).lineLimit(1).minimumScaleFactor(0.7)
+                        .dynamicTypeSize(...DynamicTypeSize.xLarge).accessibilityAddTraits(.isHeader)
+                }
             }
         }
         .environment(\.colorScheme, .dark)
@@ -43,13 +46,13 @@ struct RevealScreen: View {
 
 private struct RevealPage: View {
     let slice: RevealSlice
+    let week: Int
     /// Everyone has been in once: the league is told, and the page can be scrolled.
     let done: () -> Void
     private let stage: RevealStage
     private let teams: [RevealTeam]
     @State private var beat: Int
     @State private var held = false
-    @State private var drawn = 0.0
     /// What the page has to stand in, for rows that all fit while it plays.
     @State private var height: CGFloat = 0
     /// Goes up to play it again.
@@ -59,8 +62,9 @@ private struct RevealPage: View {
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     @Environment(\.dynamicTypeSize) private var size
 
-    init(slice: RevealSlice, seen: Bool, done: @escaping () -> Void) {
+    init(slice: RevealSlice, week: Int, seen: Bool, done: @escaping () -> Void) {
         self.slice = slice
+        self.week = week
         self.done = done
         stage = RevealStage(slice)
         teams = RevealStage.ranked(slice)
@@ -70,32 +74,26 @@ private struct RevealPage: View {
     private var over: Bool { beat >= stage.end }
     private var landed: Int { stage.landed(at: beat) }
 
-    private static let gap: CGFloat = 12
-    /// Everyone on one screen under whoever is presented and over the steps, and never too tight to read.
+    /// Everyone on one screen, under whoever is presented and over the bar, and never too tight to read.
     private var row: CGFloat {
-        let left = height - 88 - Self.gap * 2 - 46
+        let left = height - Presenter.height - 4 - Card.gap * 2 - 16 - 29
         return height > 0 ? min(48, max(34, (left / CGFloat(teams.count)).rounded(.down))) : 44
     }
 
     var body: some View {
         ScrollView {
             VStack(spacing: 0) {
-                Group {
-                    Presenter(shows: stage.presents(teams, at: beat), teams: teams, landed: landed)
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, Self.gap)
-                    ranking
-                }
-                .opacity(beat == 0 ? 0 : 1)
+                Presenter(team: stage.presents(teams, at: beat).map { teams[$0] }, count: teams.count, landed: landed)
+                    .padding(.top, 4)
+                    .onPage()
+                ranking.onPage()
                 if over { recap.transition(.opacity) }
             }
             .motion(.fade, value: over)
         }
         .scrollDisabled(!over)
-        .overlay { if beat == 0 { ModelAct(teams: RevealWords.matrix(slice), progress: drawn).transition(.opacity) } }
-        .motion(.fade, value: beat == 0)
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            if !over { RevealSteps(model: beat == 0 ? drawn : 1, ranking: Double(landed) / Double(teams.count)) }
+            if !over { Meter(Double(landed), of: Double(teams.count)).padding(.horizontal, 32).padding(.vertical, 12) }
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
         .overlay {
@@ -117,6 +115,8 @@ private struct RevealPage: View {
                     Button { replay() } label: { Label("Replay", icon: .replay) }
                     ShareRanking(slice: slice, teams: teams)
                 }
+            } else {
+                ToolbarItem(placement: .topBarTrailing) { Button("Skip") { beat = stage.end } }
             }
         }
         .task(id: Playing(turn: turn, held: held)) { await play() }
@@ -142,18 +142,15 @@ private struct RevealPage: View {
         if !over { sound.prepare() }
         // Nothing moves for anyone who asked for that, or who is listening, and larger type has no room for all of it at once.
         if reduceMotion || voiceOver || size > .xLarge { beat = stage.end }
-        if beat == 0 { withAnimation(.linear(duration: 2.3)) { drawn = 1 } }
         while !held, !over {
             do { try await Task.sleep(for: .seconds(stage.beats[beat].hold)) } catch { return }
             if !over { beat += 1 }
         }
     }
     private func replay() {
-        (beat, drawn) = (0, 0)
+        beat = 0
         turn += 1
     }
-
-    // ---------- The ranking ----------
 
     private var ranking: some View {
         VStack(spacing: 0) {
@@ -164,59 +161,53 @@ private struct RevealPage: View {
                     .offset(y: here ? 0 : -24)
                     .motion(.move, value: here)
                     .accessibilityHidden(!here)
-                    .background { if !here { EmptySlot(place: team.rank) } }
+                    .background { if !here { EmptyRank(place: team.rank) } }
             }
         }
-        .background(Color.panel)
-        .clipShape(.rect(cornerRadius: 24, style: .continuous))
-        .padding(.horizontal, 16)
-        .padding(.bottom, Self.gap)
+        .padding(.vertical, 8)
+        .ground(.panel, in: RoundedRectangle(cornerRadius: Card.radius, style: .continuous))
     }
 
     // ---------- The week ----------
 
     @ViewBuilder private var recap: some View {
-        if let mine = teams.first(where: { $0.team.mine }) {
-            Panel("Your Week") {
-                StatGrid(stats(mine))
-                Reasons(reasons(mine))
+        if let mine = teams.first(where: \.team.mine) {
+            Panel("Your Week \(week)") {
+                VStack(alignment: .leading, spacing: 14) {
+                    VStack(spacing: Card.seam) { ForEach(inRows(stats(mine), of: 2), id: \.self) { StatCells($0) } }
+                    let reasons = reasons(mine)
+                    if !reasons.isEmpty { Reasons(reasons) }
+                }
             }
         }
+        ScoreBreakdown(teams.map { ($0.team, $0.parts) })
         if !slice.awards.isEmpty {
             Panel("Awards") {
                 Lines(slice.awards) { award in
-                    ListRow(award.label, detail: RevealWords.who(award)) {} figures: { RowFigures(RevealWords.value(award)) }
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(Spoken.sentence([award.label, RevealWords.who(award).replacingOccurrences(of: "→", with: "to"), Spoken.figure(RevealWords.value(award))]))
+                    ListRow(award.label, detail: RevealWords.who(award)) {
+                        if let player = award.player { Face(player: player, marked: false) } else if let team = award.team { Crest(team: team, size: 40) }
+                    } figures: {
+                        RowFigures(award.value.text, unit: award.unit)
+                    }
+                    .said(Spoken.sentence([award.label, RevealWords.who(award), Spoken.figure(RevealWords.value(award))]))
                 }
             }
         }
         if !slice.stars.isEmpty {
             Panel("Best at Each Position") {
                 Lines(slice.stars) { star in
-                    ListRow(star.player.name) {
-                        Face(player: star.player, marked: false)
-                    } detail: {
-                        Beside(alignment: .firstTextBaseline, spacing: 6) {
-                            PosTag(star.pos)
-                            RowNote(star.started ? star.team.name : "\(star.team.name)'s bench")
-                        }
-                    } figures: {
-                        RowFigures(star.pts.text)
-                    }
-                    .accessibilityElement(children: .combine)
+                    let whose = star.started ? star.team.name : "\(star.team.name)’s bench"
+                    ListRow(star.player.name, detail: "\(star.pos), \(whose)") { Face(player: star.player, marked: false) } figures: { RowFigures(star.pts.text) }
+                        .said(Spoken.sentence([star.player.name, Spoken.position(star.pos), whose, "\(star.pts.text) points"]))
                 }
             }
         }
         if !slice.games.isEmpty {
-            Panel("Results") {
-                Lines(slice.games) { game in
-                    VStack(spacing: 4) {
-                        side(game.a, game.pa, won: game.winner == game.a.id)
-                        side(game.b, game.pb, won: game.winner == game.b.id)
-                    }
-                    .accessibilityElement(children: .combine)
-                }
+            GroupTitle("Results")
+            ForEach(Array(slice.games.enumerated()), id: \.offset) { _, game in
+                ScorePair(side(game.a, game.pa), side(game.b, game.pb), small: true)
+                    .said(Spoken.sentence(["\(game.a.name) \(game.pa.text)", "\(game.b.name) \(game.pb.text)", game.winner == game.a.id ? "\(game.a.name) won" : game.winner == game.b.id ? "\(game.b.name) won" : "tied"]))
+                    .onPage()
             }
         }
     }
@@ -224,10 +215,10 @@ private struct RevealPage: View {
     private func stats(_ mine: RevealTeam) -> [StatItem] {
         var out = [
             StatItem("Scored", mine.points.text, note: .plain("\(Figures.place(mine.weekRank)) of \(teams.count)")),
-            StatItem("Expected", mine.expected.text),
-            StatItem("Best lineup", mine.accuracy.text, note: .plain("\(mine.bench.text) left on the bench")),
+            StatItem("Projected", mine.expected.text),
+            StatItem("Lineup efficiency", mine.accuracy.text, note: .plain("\(mine.bench.text) pts left on the bench")),
         ]
-        if let after = mine.oddsAfter, let odds = RevealWords.odds(mine) { out.append(StatItem("Playoff odds", after.text, note: .plain(odds))) }
+        if let after = mine.oddsAfter, !after.isNone { out.append(StatItem("Playoff odds", after.text, note: RevealWords.odds(mine).map { .plain($0) })) }
         return out
     }
     private func reasons(_ mine: RevealTeam) -> [Reason] {
@@ -235,72 +226,8 @@ private struct RevealPage: View {
         if let miss = mine.miss { out.append(Reason(RevealWords.miss(miss), miss.decisive ? .neg : .warn)) }
         return out
     }
-
-    private func side(_ team: TeamRef, _ points: Slices.Figure, won: Bool) -> some View {
-        HStack(spacing: 10) {
-            Crest(team: team, size: 24)
-            Text(team.name).textRole(.rowName).foregroundStyle(won ? Color.primary : Color.ink(.detail))
-            Spacer(minLength: 8)
-            Text(points.text).textRole(.rowFigure).foregroundStyle(won ? Color.primary : Color.ink(.detail)).lineLimit(1)
-        }
-    }
-}
-
-/// A place nobody has come into yet.
-private struct EmptySlot: View {
-    let place: Int
-    @ScaledMetric(relativeTo: .body) private var places = 26.0
-
-    var body: some View {
-        HStack(spacing: 10) {
-            Text("\(place)").textRole(.rowFigure).foregroundStyle(Color.ink(.detail)).frame(minWidth: places, alignment: .trailing)
-            Capsule().fill(.primary.opacity(0.12)).frame(width: 96, height: 6)
-            Spacer(minLength: 0)
-        }
-        .padding(.horizontal, 8)
-        .accessibilityHidden(true)
-    }
-}
-
-/// A team in its place, with its record and its game: the first in gold under a crown, the last in red, and yours in the accent.
-struct RankRow: View {
-    let team: RevealTeam
-    /// Whether yours is marked.
-    var marked = true
-    var height: CGFloat = 48
-    var last = false
-    @ScaledMetric(relativeTo: .body) private var places = 26.0
-    private var mine: Bool { marked && team.team.mine }
-    private var tone: Tone? { team.rank == 1 ? .warn : last ? .neg : mine ? .accent : nil }
-
-    var body: some View {
-        HStack(spacing: 10) {
-            Text("\(team.rank)").textRole(.rowFigure).toned(tone ?? .neutral, neutral: .ink(.detail)).frame(minWidth: places, alignment: .trailing)
-            Crest(team: team.team, size: min(32, height - 8))
-            VStack(alignment: .leading, spacing: 0) {
-                HStack(spacing: 6) {
-                    Text(team.team.name).textRole(.rowName).fontWeight(mine ? .semibold : nil)
-                    if team.rank == 1 { Crown().frame(width: 22) }
-                }
-                if height >= 42 { Text(RevealWords.line(team)).detailed() }
-            }
-            Spacer(minLength: 8)
-            if let move = RevealWords.move(team) { Text(move).textRole(.detailFigure).toned(team.move > 0 ? .pos : .neg) }
-            Text(team.score.text).textRole(.rowFigure).lineLimit(1)
-        }
-        .padding(.leading, 8)
-        .padding(.trailing, 14)
-        .frame(minHeight: height)
-        .marked(tone)
-        // Yours stays yours in first or last place.
-        .overlay(alignment: .leading) { if mine { Rectangle().toned(.accent).frame(width: 3) } }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(
-            Spoken.sentence([
-                Figures.place(team.rank), team.team.name, mine ? "your team" : nil, RevealWords.from(team), "power \(team.score.text)",
-                RevealWords.line(team).replacingOccurrences(of: " · ", with: ", "),
-            ]))
-        .accessibilityIdentifier("rank \(team.rank)")
+    private func side(_ team: TeamRef, _ points: Slices.Figure) -> ScoreSide {
+        ScoreSide(id: team.id.rawValue, name: team.name, picture: team.picture, mine: team.mine, score: points.text, kind: .final)
     }
 }
 
@@ -309,8 +236,12 @@ enum RevealSource {
     static let id = "reveal"
 }
 
+private struct RevealSpaceKey: EnvironmentKey { static let defaultValue: Namespace.ID? = nil }
 extension EnvironmentValues {
-    @Entry var revealSpace: Namespace.ID?
+    var revealSpace: Namespace.ID? {
+        get { self[RevealSpaceKey.self] }
+        set { self[RevealSpaceKey.self] = newValue }
+    }
 }
 
 extension View {

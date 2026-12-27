@@ -22,38 +22,32 @@ private struct GamePage: View {
     let slice: GameSlice
 
     var body: some View {
-        HeroPanel {
-            Faceoff { place in
-                if place == .first { side(slice.game.away, slice.game.awayScore, slice.awayTotal) } else { side(slice.game.home, slice.game.homeScore, slice.homeTotal) }
-            }
-            Text(([WeekWords.when(slice.game)] + (slice.game.state == .final ? [] : slice.networks)).joined(separator: " · ")).detailed().multilineTextAlignment(.center).frame(maxWidth: .infinity)
-            if let source { Text(source).detailed().multilineTextAlignment(.center).frame(maxWidth: .infinity) }
-            if let swing = WeekWords.swing(slice.game) { LabeledContent("Moves your odds", value: swing).labeledContentStyle(.figure) }
+        let game = slice.game
+        Pair(.full, themes: (.team(game.away), .team(game.home))) { place in
+            if place == .first { side(game.away, game.awayScore, slice.awayTotal) } else { side(game.home, game.homeScore, slice.homeTotal) }
+        }
+        .onPage()
+        Panel {
+            StatCells([
+                StatItem(slice.networks.isEmpty || game.state == .final ? "Kickoff" : slice.networks.joined(separator: ", "), WeekWords.when(game)),
+                WeekWords.swing(game).map { StatItem("Your win odds", $0) },
+            ].compactMap { $0 })
         }
         if !slice.players.isEmpty {
-            Panel("Starters") { Lines(slice.players) { GamePlayer(player: $0, over: slice.game.state == .final) } }
+            Panel("Starters") { Lines(slice.players) { GamePlayer(player: $0, over: game.state == .final) } }
         }
     }
 
-    private func side(_ team: String, _ score: Int?, _ expected: Slices.Figure) -> some View {
-        VStack(spacing: 6) {
-            Text(team).textRole(.trayTitle)
-            if let score {
-                ScoreText("\(score)", slice.game.state == .live ? .live : .final, role: .heroScore)
-                if !expected.isNone { Text("Expected \(expected.text)").detailed() }
-            } else {
-                ScoreText(expected.text, .projected, role: .heroScore)
-            }
-        }
-        .padding(.top, 14)
-    }
-
-    private var source: String? {
-        switch slice.totalFrom {
-        case .market: "Expected points from the betting lines"
-        case .projection: "Expected points from projections"
-        case nil: nil
-        }
+    /// Its city, and what it has scored or is expected to, which is lighter.
+    @ViewBuilder private func side(_ team: String, _ score: Int?, _ expected: Slices.Figure) -> some View {
+        Text(TeamColor.name(team)).textRole(.compact, weight: .semibold).lineLimit(1).minimumScaleFactor(0.8)
+        Text(score.map(String.init) ?? expected.text)
+            .textRole(.score, weight: score == nil ? .medium : nil)
+            .foregroundStyle(score == nil ? Ink.detail : Ink.words)
+            .contentTransition(.numericText())
+            .lineLimit(1).minimumScaleFactor(0.6)
+            .padding(.top, 4)
+            .accessibilityLabel(score.map { "\($0) points" } ?? "Projected \(Spoken.figure(expected.text))")
     }
 }
 
@@ -63,18 +57,20 @@ private struct GamePlayer: View {
 
     var body: some View {
         PlayerLine(
-            player.player, detail: [player.team?.name, player.line].compactMap { $0 }.joined(separator: " · "),
+            player.player, detail: [player.team.map { $0.mine ? "Yours" : $0.name }, player.line].compactMap { $0 }.joined(separator: ", "),
             said: [
-                player.team?.name, player.score.spoken, player.line,
-                over ? nil : "from \(Spoken.figure(player.low.text)) to \(Spoken.figure(player.high.text))",
-                swings ? "swings \(Spoken.figure(player.swing.text))" : nil,
+                player.team?.name, player.score.spoken, player.line, over || player.low.isNone ? nil : "from \(Spoken.figure(player.low.text)) to \(Spoken.figure(player.high.text))",
+                swings ? "plus or minus \(Spoken.figure(player.swing.text.replacingOccurrences(of: "±", with: ""))) win odds" : nil,
             ]
         ) {
-            ScoreText(player.score)
+            HStack(spacing: 6) {
+                if player.score.kind == .live { LiveDot() }
+                ScoreText(player.score)
+            }
             if swings {
-                Text("\(player.swing.text) swing").textRole(.detailFigure).foregroundStyle(Color.ink(.detail))
+                Text("\(player.swing.text) win odds").textRole(.unit).foregroundStyle(Ink.detail).lineLimit(1)
             } else if !over, !player.low.isNone {
-                Text("\(player.low.text) to \(player.high.text)").textRole(.detailFigure).foregroundStyle(Color.ink(.detail))
+                Text("\(player.low.text)–\(player.high.text)").textRole(.detailFigure).foregroundStyle(Ink.detail).lineLimit(1)
             }
         }
     }

@@ -29,23 +29,50 @@ import Testing
       #expect(slice.pick == nil || slice.options.contains { $0.key == slice.pick })
     }
   }
-  @Test("What a lineup short of your best says") func gain() throws {
-    #expect(TeamWords.gain(try read("superflex9", "lineup")[0]) == "+9.8 with 1 change")
-    #expect(TeamWords.gain(try read("playoffs15", "lineup")[0]) == "+8.3 with 2 changes")
-    #expect(TeamWords.gain(try read("wk13", "lineup")[0]) == nil)
-    #expect(TeamWords.gain(try read("results13", "lineup")[0]) == nil)
-    let one = try #require(try read("playoffs15", "lineup", LineupSlice.self)[0].elimination)
+  @Test("The change over the list, and what the other rows say of theirs") func change() throws {
+    func lineup(_ league: String) throws -> LineupSlice { try read(league, "lineup")[0] }
+    let empty = try #require(TeamWords.change(try lineup("superflex9")))
+    #expect(empty.text == "Start Xavier Worthy at Superflex" && empty.gain == "+9.8" && empty.opens != nil)
+    let two = try lineup("playoffs15")
+    #expect(TeamWords.change(two)?.text == "Start Brock Bowers over Kyle Pitts Sr.")
+    #expect(two.rows.compactMap { TeamWords.note($0, two) } == ["Start Diggs, +0.7 pts", "Only 0.5 pts over Diggs"])
+    #expect(TeamWords.change(try lineup("wk13")) == nil)
+    #expect(TeamWords.change(try lineup("results13")) == nil)
+    // Nothing to change, and a start that is nearly even.
+    var close = try lineup("wk5")
+    for i in close.rows.indices { close.rows[i].swap = nil }
+    #expect(TeamWords.change(close)?.text == "Start Deebo Samuel Sr. over Courtland Sutton")
+    #expect(TeamWords.change(close)?.gain == "+0.1")
+    #expect(close.rows.allSatisfy { TeamWords.note($0, close) == nil })
+    let one = try #require(two.elimination)
     #expect(TeamWords.elimination(one).hasPrefix("\(one.win.text) to beat Tight Leading."))
   }
-  @Test("Every move is in one group, in the engine's order", arguments: try! Golden.leagues()) func groups(_ league: String) throws {
-    let slice = try read(league, "waivers", WaiversSlice.self)[0]
-    #expect(TeamWords.groups(slice.moves).flatMap(\.moves) == slice.moves)
+  @Test("A place is named only where it isn't his position") func place() throws {
+    let rows = try read("wk5", "lineup", LineupSlice.self)[0].rows
+    let said = rows.compactMap { row in row.player.map { TeamWords.place($0, in: row.slot, game: row.game) } }
+    #expect(said.first == "QB vs NYG" && said.contains("Flex, TE vs CLE"))
+    #expect(TeamWords.place(try #require(rows[0].player), in: "SF", game: "BYE") == "Superflex, QB, bye")
   }
-  @Test("A move says what to bid and who goes") func doing() throws {
-    let add = try #require(try read("preseason", "waivers", WaiversSlice.self)[0].moves.first)
-    #expect(TeamWords.doing(add) == "Bid $46, drop \(try #require(add.drop).short)")
-    #expect(TeamWords.of(add.gainOf) == "pts/wk")
-    #expect(TeamWords.budget(try #require(try read("wk13", "waivers", WaiversSlice.self)[0].faab)) == "$157 FAAB left, the most in your league")
+  @Test("Every add that gains something is on the page once, over what its group counts", arguments: try! Golden.leagues()) func groups(_ league: String) throws {
+    let slice = try read(league, "waivers", WaiversSlice.self)[0]
+    let groups = TeamWords.groups(slice.moves, week: nil)
+    #expect(groups.flatMap(\.moves) == slice.moves.filter { $0.kind != .handcuff && ($0.gain.n ?? 0) >= 0.05 })
+    #expect(groups.allSatisfy { group in group.moves.allSatisfy { $0.gainOf == group.moves[0].gainOf } })
+  }
+  @Test("A move says what to bid and who goes") func about() throws {
+    let slice = try read("preseason", "waivers", WaiversSlice.self)[0]
+    let add = try #require(slice.moves.first)
+    #expect(TeamWords.about(add) == "WR, bid $46, drop \(try #require(add.drop).short)")
+    #expect(TeamWords.groups(slice.moves, week: 1).map(\.counts) == ["pts/wk", "this week", "over a free agent"])
+    #expect(TeamWords.groups(slice.moves, week: 2).map(\.counts)[1] == "in week 1")
+    #expect(TeamWords.budget(try #require(try read("wk13", "waivers", WaiversSlice.self)[0].faab)) == "$157 FAAB left. Most in your league.")
+    let free = try read("wk13", "freeAgents", FreeAgentsSlice.self)[0].rows
+    #expect(free.allSatisfy { !TeamWords.about($0).lowercased().contains("free agent") })
+  }
+  @Test("A strength's line is its first sentence") func fact() throws {
+    let facts = try read("asgm11", "roster", RosterSlice.self)[0].strengths
+    #expect(facts.first { $0.key == "efficiency" }.map(TeamWords.about) == "Loses 0.8 projected points a week to its lineup choices")
+    #expect(TeamWords.about(facts[0]) == "Hubbard, McCaffrey")
   }
   @Test("A claim has the figures its move has on the list", arguments: try! Golden.leagues()) func claim(_ league: String) throws {
     let moves = try read(league, "waivers", WaiversSlice.self)[0].moves

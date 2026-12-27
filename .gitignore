@@ -26,3 +26,6 @@ __pycache__/
 # The golden check's recorded outputs (scripts/golden): recorded on the tree a change starts from
 /scripts/golden/base/
 /scripts/golden/out/
+
+# A bought font, cut by ios/scripts/monolisa.py
+/ios/Packages/Design/Sources/Design/Resources/Fonts/MonoLisa-*.ttf

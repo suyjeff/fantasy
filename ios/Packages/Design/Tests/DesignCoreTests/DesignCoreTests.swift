@@ -33,8 +33,8 @@ import Testing
   }
 
   @Test("Facts wrap whole") func wrap() {
-    #expect(Wrap.facts("4/7 rec, 71 yd, 1 TD · 1 car, 4 yd") == "4/7 rec, 71 yd, 1 TD · 1\u{A0}car,\u{A0}4\u{A0}yd")
-    #expect(Wrap.stacked("2/2 FG · 2/2 XP") == "2/2 FG\n2/2 XP")
+    #expect(Wrap.facts("4/7 rec, 1 TD, @ Kansas City Chiefs") == "4/7\u{A0}rec, 1\u{A0}TD, @ Kansas City Chiefs")
+    #expect(Figures.usual([WeekValue(week: 1, value: 9, projected: 10), WeekValue(week: 2, value: 0), WeekValue(week: 3, value: 9, projected: 13)]) == 11.5)
   }
 
   @Test func initials() {
@@ -49,7 +49,6 @@ import Testing
     #expect(Tone.of(0.2) == .neutral)
     #expect(Tone.of(0.3) == .pos)
     #expect(Tone.of(-1) == .neg)
-    #expect(Set(Tone.allCases.map(\.mark)).count == Tone.allCases.count)
   }
 }
 
@@ -105,8 +104,10 @@ import Testing
 
 @Suite struct TypeTests {
   @Test func everyFaceHasItsFile() throws {
-    let files = try FileManager.default.contentsOfDirectory(atPath: Catalog.resources.appending(path: "Fonts").path)
-    #expect(Set(files.filter { $0.hasSuffix(".ttf") }) == Set((FontFace.files + FontFace.tasteFiles).map { "\($0).ttf" }))
+    let files = try FileManager.default.contentsOfDirectory(atPath: resources.appending(path: "Fonts").path)
+    // The bought ones are only where they were put.
+    let here = FontFace.bought.filter { files.contains("\($0).ttf") }
+    #expect(Set(files.filter { $0.hasSuffix(".ttf") }) == Set((FontFace.files + here).map { "\($0).ttf" }))
   }
 
   @Test func nothingIsUnderElevenPoints() {
@@ -116,9 +117,9 @@ import Testing
   @Test func boldTextStepsUpOneWeight() {
     #expect(FontWeight.regular.heavier == .medium)
     #expect(FontWeight.bold.heavier == .bold)
-    #expect(FontFace.mono.postScriptName(.bold) == "MapleMono-SemiBold")
-    // Every role but the title, already the heaviest, has somewhere to go.
-    for role in TypeRole.allCases where role != .screenTitle {
+    #expect(FontFace.mono.postScriptName(.semibold) == "MonoLisa-Bold")
+    // Every role that isn't already the heaviest has somewhere to go.
+    for role in TypeRole.allCases where role.face.postScriptName(role.weight) != role.face.postScriptName(.bold) {
       #expect(role.face.postScriptName(role.weight.heavier) != role.face.postScriptName(role.weight), "\(role)")
     }
   }

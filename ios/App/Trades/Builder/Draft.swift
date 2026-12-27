@@ -9,19 +9,21 @@ enum BuilderSource {
     static let id = "builder"
 }
 
-/// The trade you left half built, over the tab bar.
+/// The trade you left half built, over the tab bar: what it is, and what it brings you at the end.
 struct DraftAccessory: View {
     let deal: DealArg
     let league: League
-    @State private var summary: String?
+    @State private var parts: [String] = []
     @Environment(AppModel.self) private var app
 
     var body: some View {
+        let gain = parts.count > 1 ? parts.last : nil
         Button { app.build() } label: {
-            HStack(spacing: 8) {
+            HStack(spacing: 10) {
                 IconImage(.trades, size: 20)
-                Text(summary ?? "Your trade").textRole(.rowDetail).lineLimit(1)
+                Text(parts.first ?? "Unfinished trade").textRole(.compact).lineLimit(1)
                 Spacer(minLength: 0)
+                if let gain { Text(gain).textRole(.detailFigure, weight: .medium).lineLimit(1).fixedSize() }
             }
             .padding(.horizontal, 14)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -29,24 +31,31 @@ struct DraftAccessory: View {
         }
         .buttonStyle(.plain)
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
-        .accessibilityLabel("Trade builder, \(TradeWords.spoken(summary: summary ?? ""))")
+        .accessibilityLabel(Spoken.sentence(["Trade builder"] + parts.map { Spoken.figure($0).replacing("pts/wk", with: "points a week") }))
         .accessibilityIdentifier("draft")
         .task(id: league.round) { await read() }
         .onChange(of: deal) { Task { await read() } }
     }
 
-    private func read() async { if let slice = try? await league.ask(.deal, PriceArg(deal)) { summary = slice.summary } }
+    private func read() async { if let slice = try? await league.ask(.deal, PriceArg(deal)) { parts = slice.summaryParts } }
 }
 
-/// The way into the builder, in the tab's bar: a new trade, or the one you left half built.
+/// The way into the builder, floating over the tab's lists. A trade left half built is over the tab bar instead, unless your
+/// score has that place: then this goes back to it.
 struct BuildButton: View {
+    let live: Bool
     @Environment(AppModel.self) private var app
 
     var body: some View {
-        if app.me != nil {
-            Button(app.deal == nil ? "Build" : "Draft") { app.build() }
-                .accessibilityLabel(app.deal == nil ? "Build a Trade" : "Draft Trade")
-                .accessibilityIdentifier("build")
+        if app.me != nil, app.deal == nil || live {
+            Button { app.build() } label: {
+                Label { Text(app.deal == nil ? "Build a Trade" : "Resume Trade") } icon: { IconImage(app.deal == nil ? .add : .edit, size: 28) }
+            }
+            .floatingAction()
+            .dynamicTypeSize(...DynamicTypeSize.large)
+            .padding(.trailing, Card.margin)
+            .padding(.bottom, Card.gap)
+            .accessibilityIdentifier("build")
         }
     }
 }

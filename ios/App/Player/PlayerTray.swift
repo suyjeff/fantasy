@@ -4,7 +4,7 @@ import Screens
 import Slices
 import SwiftUI
 
-/// One player: his week as one large figure, a line on him, his season and his news.
+/// One player, in his NFL team's colour: his week, his season so far, the weeks ahead, and what is new about him.
 struct PlayerTray: View {
     let id: PlayerID
     let league: League
@@ -15,7 +15,9 @@ struct PlayerTray: View {
         Asked(league, about: .player(id), again: read) {
             try await league.ask(.player, PlayerArg(id))
         } content: { slice in
-            TrayPage(slice.player.name, shows: .player(slice.player.id)) { PlayerPage(slice: slice, league: league) }
+            TrayPage(slice.player.name, shows: .player(slice.player.id), named: true) { PlayerPage(slice: slice, league: league) }
+                .tradeButton(for: slice, league: league)
+                .inTeamColour(of: slice.player)
         }
         .task {
             // Without it he is shown all the same.
@@ -27,82 +29,109 @@ struct PlayerTray: View {
 private struct PlayerPage: View {
     let slice: PlayerSlice
     let league: League
-    /// The week a finger is on in the chart, or was last.
-    @State private var picked: Int?
-    @Environment(AppModel.self) private var app
 
     var body: some View {
-        HeroPanel {
-            Beside(spacing: 12) {
-                Face(player: slice.player, size: 64, marked: false)
-                VStack(alignment: .leading, spacing: 4) {
-                    Beside(spacing: 6) {
-                        PosTag(slice.player.pos)
-                        if let status = slice.status ?? slice.player.injury { Tag(status, tone: slice.player.out ? .neg : .warn) }
-                        Text(slice.player.unit ? slice.standing : [slice.player.nfl, slice.standing].compactMap { $0 }.joined(separator: " · ")).detailed()
-                    }
-                    if let game { Text(game).detailed().accessibilityLabel(WeekWords.spoken(game: game).replacingOccurrences(of: " · ", with: ", ")) }
-                }
-            }
-            // One element, so the initials in place of his picture are part of something that is read out.
-            .accessibilityElement(children: .combine)
-            VStack(alignment: .leading, spacing: 4) {
-                if let score = slice.score {
-                    HStack(spacing: 10) {
-                        ScoreText(score, role: .heroScore)
-                        GameStateTag(score.kind.drawn, clock: slice.clock)
-                    }
-                }
-                ForEach(PlayerWords.beneath(slice), id: \.label) { LabeledContent($0.label, value: $0.value) }
-            }
-            if let line = slice.read { Reasons([Reason(line)]) }
-        }
-        .labeledContentStyle(.figure)
-        if !slice.line.isEmpty {
-            Panel("Week \(slice.week)") { StatGrid(slice.line.map { StatItem($0.label, $0.text) }) }
-        }
+        PlayerHead(player: slice.player, whose: PlayerWords.whose(slice), status: slice.status, cells: cells)
+        if slice.owner == nil { Onward("Suggested Bid", to: .waiver(slice.player.id)) }
+        if !stats.isEmpty { Panel("Week \(slice.week) Stats") { Lines(stats) { StatLine(label: $0.label, text: $0.value) } } }
+        PointsPanel(slice: slice)
+        RestPanel(slice: slice)
         if let yours = slice.yours, PlayerWords.readable(slice) { YourReadPanel(slice: slice, yours: yours, league: league) }
-        if let last = weeks.last {
-            Panel("Points by Week") {
-                let shown = weeks.first { $0.week == picked } ?? last
-                Beside {
-                    Text(slice.weeks.first { $0.week == shown.week }.map(PlayerWords.week) ?? "").detailed()
-                    ScoredVs(scored: Figures.points(shown.value), projected: shown.projected.map { Figures.points($0) })
-                }
-                .accessibilityElement(children: .combine)
-                WeekBars("Points by week", weeks, picked: $picked)
-            }
-        }
-        Panel("Season") {
-            StatGrid([
-                StatItem("Weeks ahead", slice.perWeek.text, unit: "pts/wk", note: slice.posRank.map { .plain($0) }),
-                StatItem("So far", slice.ppg.text, unit: "pts/gm"),
-            ])
-        }
-        if slice.owner == nil {
-            Panel("Waivers") {
-                Onward("What to Bid", to: .waiver(slice.player.id), said: "What to bid on \(slice.player.name)")
-            }
-        }
-        if let owner = slice.owner {
-            Panel("Team") {
-                TeamLine(team: owner, detail: owner.owner) {}
-                if let me = app.me, owner.id != me.id {
-                    Button("Trade for \(slice.player.short)") {
-                        app.build(DealArg(teams: [me.id, owner.id], moves: [.init(slice.player.id, from: owner.id, to: me.id)]))
-                    }
-                    .contentAction()
-                }
-            }
-        }
-        if !slice.notes.isEmpty { Panel("Notes") { Reasons(slice.notes.map { Reason($0) }) } }
+        if !slice.notes.isEmpty { Panel("Outlook") { Reasons(slice.notes.map { Reason($0) }).padding(.top, 4) } }
         if !slice.news.isEmpty { Panel("News") { Lines(slice.news) { NewsRow(news: $0) } } }
+        if let owner = slice.owner { Panel("Fantasy Team") { TeamLine(team: owner, detail: owner.owner) {} } }
     }
 
-    private var game: String? { slice.game.map { game in slice.day.map { "\(game) · \($0)" } ?? game } }
+    private var cells: [StatItem] {
+        var out: [StatItem] = []
+        if let score = slice.score {
+            let heading = slice.heading.flatMap { $0.isNone ? nil : $0.text }
+            out.append(StatItem(
+                PlayerWords.now(slice), score.value.text, note: heading.map { .plain("Projected \($0)") },
+                said: Spoken.sentence([score.spoken, slice.clock, slice.game.map(WeekWords.spoken(game:)), slice.day, heading.map { "projected final \($0)" }])))
+        } else if PlayerWords.isOff(slice) {
+            out.append(StatItem("Week \(slice.week)", "Bye"))
+        } else if !slice.perWeek.isNone {
+            out.append(StatItem("Projected a week", slice.perWeek.text))
+        }
+        if !slice.ppg.isNone { out.append(StatItem("Points a game", slice.ppg.text)) }
+        // By the weeks ahead, so not "this season".
+        if let rank = slice.posRank { out.append(StatItem("Position rank", rank)) }
+        return out
+    }
 
-    private var weeks: [WeekValue] {
-        slice.weeks.compactMap { week in week.actual.map { WeekValue(week: week.week, value: $0, projected: week.projected) } }
+    private var stats: [(label: String, value: String)] {
+        slice.line.map { ($0.label, $0.text) } + (PlayerWords.pregame(slice).map { [("Pregame projection", $0)] } ?? [])
+    }
+}
+
+private struct StatLine: View {
+    let label: String
+    let text: String
+
+    var body: some View {
+        Beside(alignment: .firstTextBaseline, spacing: 12) {
+            Text(label).detailed()
+            Text(text).textRole(.compact).multilineTextAlignment(.trailing).frame(maxWidth: .infinity, alignment: .trailing)
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(minHeight: 34)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// What he has scored, over what was usually projected.
+private struct PointsPanel: View {
+    let slice: PlayerSlice
+    /// The week a finger is on in the chart, or was last.
+    @State private var picked: Int?
+
+    var body: some View {
+        let weeks = slice.weeks.compactMap { week in week.actual.map { WeekValue(week: week.week, value: $0, projected: week.projected) } }
+        if weeks.contains(where: { $0.value != 0 }) {
+            Panel("Points by Week") {
+                WeekKey(weeks)
+            } content: {
+                VStack(alignment: .leading, spacing: 12) {
+                    WeekBars("Points by week", weeks, picked: $picked)
+                    if let week = slice.weeks.first(where: { $0.week == picked }) {
+                        ProseText(
+                            [.words("\(PlayerWords.week(week)): "), .figure(Figures.points(week.actual))] + (week.projected.map { [.words(", projected "), .figure(Figures.points($0))] } ?? []))
+                    } else if let usage = slice.usage, !usage.snaps.isNone, !usage.touches.isNone {
+                        ProseText([.words("Played "), .figure(usage.snaps.text), .words(" of snaps, "), .figure(usage.touches.text), .words(" touches a game")])
+                    }
+                }
+                .padding(.top, 4)
+            }
+        }
+    }
+}
+
+/// What he is projected for from here: a week of it, and each week there is.
+private struct RestPanel: View {
+    let slice: PlayerSlice
+
+    var body: some View {
+        let ahead = PlayerWords.ahead(slice)
+        if !ahead.isEmpty {
+            Panel("Rest of Season") {
+                VStack(alignment: .leading, spacing: 14) {
+                    if !slice.perWeek.isNone {
+                        BigFigure(slice.perWeek.text, "points a week") {
+                            if let over = slice.value.n { ProseText([.figure(slice.value.text, Tone.of(over, edge: 0.05)), .words(" over a free agent")]) }
+                        }
+                    }
+                    WeekTiles([.init("Up next", ahead.filter { !$0.playoff }.map(tile)), .init("Playoffs", ahead.filter(\.playoff).map(tile))])
+                }
+            }
+        }
+    }
+
+    private func tile(_ week: PlayerWords.Ahead) -> WeekTile {
+        let figure = Figures.points(week.projected)
+        return WeekTile(
+            week: week.week, opponent: week.opponent, figure: figure,
+            spoken: Spoken.sentence(["Week \(week.week)", week.opponent.map { "against \(TeamColor.name($0))" } ?? "bye", week.projected == nil ? nil : "projected \(figure)"]))
     }
 }
 
@@ -110,12 +139,63 @@ private struct NewsRow: View {
     let news: NewsLine
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(news.headline).textRole(.rowName)
-            if !news.text.isEmpty { Text(news.text).textRole(.rowDetail) }
-            Text("\(news.source) · \(news.at.date.formatted(.dateTime.month(.abbreviated).day()))").detailed()
+        VStack(alignment: .leading, spacing: 3) {
+            Text(news.headline).textRole(.compact, weight: .semibold)
+            if !news.text.isEmpty { Text(news.text).textRole(.prose).foregroundStyle(Ink.detail) }
+            Text("\(news.source), \(news.at.date.formatted(.dateTime.month(.abbreviated).day()))").textRole(.unit).foregroundStyle(Ink.detail)
         }
         .fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.vertical, 8)
+        .accessibilityElement(children: .combine)
     }
+}
+
+// ---------- A trade ----------
+
+extension View {
+    /// Trades for him, or trades him away to whoever is picked, from his sheet's bar.
+    fileprivate func tradeButton(for slice: PlayerSlice, league: League) -> some View { modifier(TradeButton(slice: slice, league: league)) }
+}
+
+private struct TradeButton: ViewModifier {
+    let slice: PlayerSlice
+    let league: League
+    @State private var others: [TeamRef] = []
+    @Environment(AppModel.self) private var app
+
+    func body(content: Content) -> some View {
+        content
+            .toolbar {
+                if let me = app.me, let owner = slice.owner {
+                    if owner.id != me.id {
+                        ToolbarItem(placement: .topBarTrailing) {
+                            Button { build(from: owner.id, to: me.id, with: owner.id) } label: { TradeLabel() }.accessibilityLabel("Trade for \(slice.player.name)")
+                        }
+                    } else if !others.isEmpty {
+                        ToolbarItem(placement: .topBarTrailing) {
+                            Menu {
+                                Section("Trade With") { ForEach(others) { team in Button(team.name) { build(from: me.id, to: team.id, with: team.id) } } }
+                            } label: {
+                                TradeLabel()
+                            }
+                            .accessibilityLabel("Trade \(slice.player.name)")
+                        }
+                    }
+                }
+            }
+            .task(id: league.round) {
+                guard slice.own == .mine, let standings = try? await league.ask(.standings) else { return }
+                others = standings.rows.map(\.team).filter { !$0.mine }
+            }
+    }
+
+    private func build(from: TeamID, to: TeamID, with them: TeamID) {
+        guard let me = app.me else { return }
+        app.build(DealArg(teams: [me.id, them], moves: [.init(slice.player.id, from: from, to: to)]))
+    }
+}
+
+struct TradeLabel: View {
+    var body: some View { Label("Trade", icon: .trades).labelStyle(.titleAndIcon).textRole(.button) }
 }

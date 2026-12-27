@@ -1,0 +1,74 @@
+import SwiftUI
+
+/// One thing measured for each side.
+public struct ComparisonRow: Identifiable, Hashable, Sendable {
+  public let label: String
+  public let figures: [String]
+  /// Which has the better of it, or nil when none does.
+  public let best: Int?
+  public var id: String { label }
+
+  public init(_ label: String, _ figures: [String], best: Int?) {
+    self.label = label
+    self.figures = figures
+    self.best = best
+  }
+}
+
+/// The same few figures for two to four sides, the better of each filled. Two stand at the edges with the label between
+/// them; more go under it, a column each.
+public struct Comparison: View {
+  private let rows: [ComparisonRow]
+  private let names: [String]
+  @Environment(\.dynamicTypeSize) private var size
+
+  /// `names` are the sides', for VoiceOver.
+  public init(_ rows: [ComparisonRow], names: [String]) {
+    self.rows = rows
+    self.names = names
+  }
+
+  public var body: some View {
+    VStack(spacing: names.count > 2 ? 12 : 4) {
+      ForEach(rows) { row in
+        Group {
+          if names.count == 2, !size.isAccessibilitySize { mirrored(row) } else { under(row) }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(spoken(row))
+      }
+    }
+  }
+
+  private func mirrored(_ row: ComparisonRow) -> some View {
+    HStack(spacing: 8) {
+      figure(row, 0).frame(maxWidth: .infinity, alignment: .leading)
+      Text(row.label).textRole(.detail).foregroundStyle(Ink.detail).multilineTextAlignment(.center).layoutPriority(1)
+      figure(row, 1).frame(maxWidth: .infinity, alignment: .trailing)
+    }
+    .frame(minHeight: 40)
+  }
+
+  private func under(_ row: ComparisonRow) -> some View {
+    VStack(spacing: 2) {
+      Text(row.label).textRole(.detail).foregroundStyle(Ink.detail)
+      HStack(spacing: Card.seam) {
+        ForEach(row.figures.indices, id: \.self) { figure(row, $0).frame(maxWidth: .infinity) }
+      }
+    }
+  }
+
+  @ViewBuilder private func figure(_ row: ComparisonRow, _ index: Int) -> some View {
+    let text = Text(row.figures[index]).textRole(.figure, weight: row.best == index ? .semibold : nil).lineLimit(1).minimumScaleFactor(0.7)
+    if row.best == index {
+      text.padding(.horizontal, 10).frame(minHeight: 32).ground(.hero, in: Capsule())
+    } else {
+      text.padding(.horizontal, 10).frame(minHeight: 32)
+    }
+  }
+
+  private func spoken(_ row: ComparisonRow) -> String {
+    let said = zip(names, row.figures).map { "\($0) \(Spoken.figure($1))" }
+    return Spoken.sentence([row.label] + said + [row.best.flatMap { names.indices.contains($0) ? "\(names[$0]) is better" : nil }])
+  }
+}

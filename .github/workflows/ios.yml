@@ -38,6 +38,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # The figures' font is bought, so it isn't in this public repo (ios/scripts/monolisa.py). Without it figures are in Allo.
+      - name: Unpack the bought font
+        env:
+          MONOLISA: ${{ secrets.MONOLISA }}
+        run: if [ -n "$MONOLISA" ]; then echo "$MONOLISA" | base64 -d | tar -xJ -C ios/Packages/Design/Sources/Design/Resources/Fonts; fi
+
       # The newest plain iPhone the machine already has, on the newest iOS this Xcode was made for. The folding iPhone has an
       # iOS of its own, with no other iPhone in it, and there the test runner crashed as it started.
       - name: Choose an iPhone

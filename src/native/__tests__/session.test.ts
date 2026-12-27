@@ -57,7 +57,7 @@ describe('before the reveal drops', () => {
     expect([power.rows, power.byElo, power.byForecast]).toEqual([[], [], []])
     expect(ask<StandingsSlice>('standings').rows.map((r) => [r.power, r.schedule.n])).toEqual(Array(12).fill([null, null]))
     expect(ask<TeamSlice>('team', { id: '1' })).toMatchObject({ powerRank: null, power: { n: null } })
-    expect(ask<RevealSlice>('reveal', { week: 12 })).toMatchObject({ week: null, teams: [], games: [], awards: [], note: expect.stringContaining('drops Tue 6 AM ET') })
+    expect(ask<RevealSlice>('reveal', { week: 12 })).toMatchObject({ week: null, teams: [], games: [], awards: [], note: expect.stringContaining('comes out Tue 6 AM ET') })
     expect(ask<RevealSlice>('reveal').week).toBe(11)
   }, 30_000)
 

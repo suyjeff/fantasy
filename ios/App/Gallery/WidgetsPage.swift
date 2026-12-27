@@ -9,25 +9,37 @@ struct WidgetsPage: View {
     private var glance: Glance { .sample(at: at) }
     private var long: Glance {
         Glance(
-            title: "Quarterfinals", mine: .init(name: "The Unbearable Lightness", kind: .proj, score: "121.4", win: ">99%", share: 0.995, left: "9 left"),
-            theirs: .init(name: "Kicker Truthers United", kind: .proj, score: "98.6", win: "<1%", share: 0.005, left: "9 left"), at: at)
+            title: "Quarterfinals", mine: .init(id: "2", name: Longest.team, kind: .proj, score: "121.4", win: ">99%", share: 0.995, left: "9 to play"),
+            theirs: .init(id: "3", name: "Kicker Truthers United", kind: .proj, score: "98.6", win: "<1%", share: 0.005, left: "9 to play"), at: at)
+    }
+
+    private var over: Glance {
+        Glance(
+            title: "Week 12", mine: .init(id: "1", name: "Marlow Mudlarks", kind: .final, score: "104.2", left: "All played"),
+            theirs: .init(id: "4", name: "Dot Grid", kind: .final, score: "97.4", left: "All played"), at: at)
     }
 
     var body: some View {
-        Panel("Home Screen") {
-            home(glance, .medium)
+        GroupTitle("Home Screen")
+        VStack(spacing: 12) {
             HStack(spacing: 12) {
+                home(glance, .small)
                 home(long, .small)
+            }
+            home(glance, .medium)
+            home(long, .medium)
+            HStack(spacing: 12) {
+                home(over, .small)
                 home(Glance(title: "2026 Season", mine: nil, theirs: nil, at: at), .small)
             }
-            home(long, .medium)
         }
+        .onPage()
         Panel("Lock Screen") {
             HStack(spacing: 12) {
                 view(glance, .rectangle).frame(width: 172, height: 76)
                 view(glance, .circle).frame(width: 76, height: 76)
             }
-            view(glance, .line)
+            view(glance, .line).textRole(.detail)
         }
     }
 
@@ -35,8 +47,8 @@ struct WidgetsPage: View {
     private func home(_ glance: Glance, _ shape: GlanceView.Shape) -> some View {
         view(glance, shape)
             .padding(16)
-            .frame(maxWidth: shape == .small ? 164 : .infinity)
-            .frame(height: 164)
-            .background(Color.tile, in: .rect(cornerRadius: 24, style: .continuous))
+            .frame(maxWidth: shape == .small ? 170 : .infinity)
+            .frame(height: 170)
+            .ground(.panel, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
     }
 }

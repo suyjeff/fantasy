@@ -65,7 +65,8 @@ describe('the phone finds what the palette finds', () => {
       expect(phone.teams.map((x) => x.team.name), word).toEqual(web.Teams)
       // The palette stops at eight pages, some of them ones the phone is still without.
       const pages = phone.pages.map((x) => (x.page.includes('/') ? `${x.section} › ${x.label}` : x.label))
-      const wanted = web['Go to'].filter((x) => !later.test(x))
+      // Where the phone's screen goes by another name than the web's page.
+      const wanted = web['Go to'].filter((x) => !later.test(x)).map((x) => x.replace(/The race$/, 'Playoff odds').replace(/What if$/, 'Playoff Scenarios').replace(/Recommended moves$/, 'Suggested adds').replace(/Every manager$/, 'All managers'))
       expect(pages.slice(0, wanted.length), word).toEqual(wanted)
       found += pages.length + phone.players.length + phone.teams.length
     }

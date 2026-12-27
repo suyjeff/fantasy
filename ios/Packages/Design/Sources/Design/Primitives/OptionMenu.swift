@@ -1,7 +1,14 @@
 import SwiftUI
 
-/// One of a few exclusive options, some with a line of explaining: a chip that opens them as a menu. A setting's is plain
-/// words, since its row already holds it.
+/// How a menu's choice is written.
+public enum MenuLook: Sendable {
+  /// A chip among a list's filters.
+  case chip
+  /// Words at a row's end or a card's, which already say what is chosen.
+  case words
+}
+
+/// One of a few exclusive options, some with a line of explaining, opened as a menu.
 public struct OptionMenu<Value: Hashable>: View {
   public struct Option: Identifiable {
     public let id: Value
@@ -17,12 +24,12 @@ public struct OptionMenu<Value: Hashable>: View {
 
   private let label: String
   private let options: [Option]
-  private let plain: Bool
+  private let look: MenuLook
   @Binding private var selection: Value
 
-  public init(_ label: String, selection: Binding<Value>, options: [Option], plain: Bool = false) {
+  public init(_ label: String, selection: Binding<Value>, options: [Option], look: MenuLook = .chip) {
     self.label = label
-    self.plain = plain
+    self.look = look
     self.options = options
     _selection = selection
   }
@@ -39,16 +46,9 @@ public struct OptionMenu<Value: Hashable>: View {
         }
       }
     } label: {
-      if plain {
-        HStack(spacing: 4) {
-          Text(current).textRole(.rowName).multilineTextAlignment(.leading)
-          IconImage(.choose, size: 18)
-        }
-        .toned(.accent)
-        .frame(minHeight: 44)
-        .contentShape(Rectangle())
-      } else {
-        MenuChip(current)
+      switch look {
+      case .chip: MenuChip(current)
+      case .words: MenuWords(current)
       }
     }
     .accessibilityLabel(label)
@@ -59,27 +59,53 @@ public struct OptionMenu<Value: Hashable>: View {
   private var current: String { options.first { $0.id == selection }?.title ?? label }
 }
 
-/// A menu's label: what is chosen and an arrow, on a soft fill. The shape is the DRAYMOND site's filter.
+/// A menu's label among filters: what is chosen and an arrow. Filled when it narrows the list.
 public struct MenuChip: View {
   private let title: String
+  private let on: Bool
   @Environment(\.colorSchemeContrast) private var contrast
+
+  public init(_ title: String, on: Bool = false) {
+    self.title = title
+    self.on = on
+  }
+
+  public var body: some View {
+    let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
+    HStack(spacing: 5) {
+      Text(title).textRole(.compact).multilineTextAlignment(.leading)
+      IconImage(.down, size: 15, relativeTo: .subheadline).opacity(0.6)
+    }
+    .foregroundStyle(on ? Ink.onHero : .words)
+    .padding(.leading, 14)
+    .padding(.trailing, 11)
+    .padding(.vertical, 4)
+    .frame(minHeight: 36)
+    .background { shape.fill(on ? Ink.hero : .panel) }
+    .overlay { if contrast == .increased { shape.strokeBorder(Ink.words.opacity(0.5), lineWidth: 1) } }
+    .frame(minHeight: 44)
+    .contentShape(Rectangle())
+  }
+}
+
+/// A menu's label where a card's figures are named, or a setting's value is.
+public struct MenuWords: View {
+  private let title: String
 
   public init(_ title: String) { self.title = title }
 
   public var body: some View {
-    let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
-    HStack(spacing: 6) {
-      Text(title).textRole(.chip).multilineTextAlignment(.leading)
-      IconImage(.down, size: 14, relativeTo: .subheadline).foregroundStyle(Color.ink(.detail))
+    HStack(spacing: 3) {
+      Text(title).textRole(.pill).multilineTextAlignment(.trailing)
+      IconImage(.down, size: 14, relativeTo: .footnote)
     }
-    .foregroundStyle(Color.primary)
-    .padding(.horizontal, 12)
-    .padding(.vertical, 6)
-    .frame(minHeight: 40)
-    .background(shape.fill(Color.fill))
-    .overlay(shape.strokeBorder(Color.primary.opacity(0.5), lineWidth: contrast == .increased ? 1 : 0))
-    .frame(minHeight: 44)
+    .foregroundStyle(Ink.accent)
+    // As tall as a finger, in a line no taller than its words.
+    .padding(.vertical, 13)
+    .padding(.leading, 12)
     .contentShape(Rectangle())
+    .padding(.vertical, -13)
+    .padding(.leading, -12)
   }
 }
 
@@ -91,7 +117,7 @@ public struct FilterRow<Content: View>: View {
 
   public var body: some View {
     ScrollView(.horizontal) {
-      HStack(spacing: 6) { content }
+      HStack(spacing: 8) { content }
     }
     .scrollIndicators(.hidden)
     .scrollBounceBehavior(.basedOnSize, axes: .horizontal)

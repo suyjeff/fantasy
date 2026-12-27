@@ -11,7 +11,7 @@ public struct Press: ButtonStyle {
       .background {
         if kind == .row {
           RoundedRectangle(cornerRadius: 10, style: .continuous)
-            .fill(Color.primary.opacity(pressed ? 0.08 : 0))
+            .fill(Ink.words.opacity(pressed ? 0.08 : 0))
             .padding(.horizontal, -8)
         }
       }

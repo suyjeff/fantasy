@@ -1,79 +1,167 @@
 import SwiftUI
 
-/// The one shape of a row in a list: a picture, a name over a line about it, and figures at the end, the last thing on the
-/// right. Its figures stand on the same two lines as its words. At the accessibility sizes they go under them.
+/// The one shape of a row: a picture, a name over a line about it, and figures at the end, the last thing on the right. Yours
+/// is filled. At the accessibility sizes its figures go under its words.
 public struct ListRow<Picture: View, Detail: View, Figures: View>: View {
   private let name: String
+  private let place: Int?
   private let note: String?
+  private let mine: Bool
   private let picture: Picture
   private let detail: Detail
   private let figures: Figures
+  @ScaledMetric(relativeTo: .body) private var places = 22.0
   @Environment(\.dynamicTypeSize) private var size
 
-  /// `note` is a sentence, across the row under the rest.
-  public init(_ name: String, note: String? = nil, @ViewBuilder picture: () -> Picture, @ViewBuilder detail: () -> Detail, @ViewBuilder figures: () -> Figures) {
+  /// `place` is where it stands among the others. `note` is a sentence, under the rest.
+  public init(
+    _ name: String, place: Int? = nil, note: String? = nil, mine: Bool = false, @ViewBuilder picture: () -> Picture, @ViewBuilder detail: () -> Detail,
+    @ViewBuilder figures: () -> Figures
+  ) {
     self.name = name
+    self.place = place
     self.note = note
+    self.mine = mine
     self.picture = picture()
     self.detail = detail()
     self.figures = figures()
   }
 
   public var body: some View {
-    let across = size.isAccessibilitySize
-      ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 12))
-    HStack(alignment: .top, spacing: 12) {
+    if mine {
+      row.padding(.horizontal, 12)
+        .ground(.hero, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .padding(.horizontal, -12)
+        .padding(.vertical, 2)
+    } else {
+      row
+    }
+  }
+
+  private var row: some View {
+    let across = size.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 12))
+    return HStack(alignment: note == nil && !size.isAccessibilitySize ? .center : .top, spacing: 12) {
+      if let place {
+        Text("\(place)").textRole(.figure).foregroundStyle(Ink.detail).lineLimit(1).fixedSize().frame(minWidth: places)
+          .frame(maxHeight: note == nil ? .infinity : nil)
+      }
       picture
-      VStack(alignment: .leading, spacing: 4) {
+      VStack(alignment: .leading, spacing: 3) {
         across {
-          VStack(alignment: .leading, spacing: 4) {
-            Text(name).textRole(.rowName).lineLimit(size.isAccessibilitySize ? nil : 2).fixedSize(horizontal: false, vertical: true)
+          VStack(alignment: .leading, spacing: 0) {
+            Text(name).textRole(.name).lineLimit(size.isAccessibilitySize ? nil : 2)
             detail
           }
           .frame(maxWidth: .infinity, alignment: .leading)
-          VStack(alignment: size.isAccessibilitySize ? .leading : .trailing, spacing: 4) { figures }
+          VStack(alignment: size.isAccessibilitySize ? .leading : .trailing, spacing: 0) { figures }
             .fixedSize(horizontal: !size.isAccessibilitySize, vertical: false)
+            .layoutPriority(1)
         }
-        if let note { Text(note).textRole(.rowDetail).foregroundStyle(Color.ink(.detail)).fixedSize(horizontal: false, vertical: true) }
+        .frame(minHeight: note == nil ? nil : 40)
+        if let note {
+          HStack(alignment: .firstTextBaseline, spacing: 5) {
+            IconImage(.note, size: 14, relativeTo: .footnote).alignmentGuide(.firstTextBaseline) { $0[.bottom] - 2 }.opacity(0.75)
+            Text(note).fixedSize(horizontal: false, vertical: true)
+          }
+          .textRole(.detail)
+          .foregroundStyle(Ink.detail)
+        }
       }
     }
     .multilineTextAlignment(.leading)
-    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+    .padding(.vertical, 6)
+    .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
   }
 }
 
 extension ListRow where Detail == RowNote? {
   /// A line of plain words, or none.
-  public init(_ name: String, detail: String?, note: String? = nil, @ViewBuilder picture: () -> Picture, @ViewBuilder figures: () -> Figures) {
-    self.init(name, note: note, picture: picture, detail: { detail.map { RowNote($0) } }, figures: figures)
+  public init(
+    _ name: String, place: Int? = nil, detail: String?, note: String? = nil, mine: Bool = false, @ViewBuilder picture: () -> Picture, @ViewBuilder figures: () -> Figures
+  ) {
+    self.init(name, place: place, note: note, mine: mine, picture: picture, detail: { detail.map { RowNote($0) } }, figures: figures)
   }
 }
 
 /// A row's second line.
 public struct RowNote: View {
   private let text: String
+  @Environment(\.dynamicTypeSize) private var size
 
   public init(_ text: String) { self.text = text }
 
   public var body: some View {
-    Text(Wrap.facts(text)).textRole(.rowDetail).foregroundStyle(Color.ink(.detail)).fixedSize(horizontal: false, vertical: true)
+    Text(Wrap.facts(text)).textRole(.detail).foregroundStyle(Ink.detail).lineLimit(size.isAccessibilitySize ? nil : 2)
   }
 }
 
-/// A row's figure, and the quieter one under it.
+/// A row's figure, with its unit or a quieter figure under it.
 public struct RowFigures: View {
   private let main: String
+  private let unit: String?
   private let under: String?
   private let tone: Tone
 
-  public init(_ main: String, under: String? = nil, tone: Tone = .neutral) {
+  public init(_ main: String, unit: String? = nil, under: String? = nil, tone: Tone = .neutral) {
     self.main = main
+    self.unit = unit
     self.under = under
     self.tone = tone
   }
 
   public var body: some View {
-    Text(main).textRole(.rowFigure).toned(tone).lineLimit(1)
-    if let under { Text(under).textRole(.detailFigure).foregroundStyle(Color.ink(.detail)).lineLimit(1) }
+    Text(main).textRole(.figure).toned(tone).lineLimit(1)
+    if let unit { Text(unit).textRole(.unit).foregroundStyle(Ink.detail).lineLimit(1) }
+    if let under { Text(under).textRole(.detailFigure).foregroundStyle(Ink.detail).lineLimit(1) }
+  }
+}
+
+/// A row that is a label and its figure, with the unit after it.
+public struct FigureRow: View {
+  private let label: String
+  private let value: String
+  private let unit: String?
+  private let tone: Tone
+
+  public init(_ label: String, _ value: String, unit: String? = nil, tone: Tone = .neutral) {
+    self.label = label
+    self.value = value
+    self.unit = unit
+    self.tone = tone
+  }
+
+  public var body: some View {
+    HStack(alignment: .firstTextBaseline, spacing: 12) {
+      Text(label).textRole(.name).fixedSize(horizontal: false, vertical: true)
+      Spacer(minLength: 0)
+      WithUnit(value, unit, tone: tone)
+    }
+    .frame(minHeight: 44)
+    .accessibilityElement(children: .ignore)
+    .accessibilityLabel(Spoken.sentence([label, [Spoken.figure(value), unit].compactMap { $0 }.joined(separator: " ")]))
+  }
+}
+
+/// A figure and its unit on one line.
+public struct WithUnit: View {
+  private let value: String
+  private let unit: String?
+  private let role: TypeRole
+  private let tone: Tone
+
+  public init(_ value: String, _ unit: String?, role: TypeRole = .figure, tone: Tone = .neutral) {
+    self.value = value
+    self.unit = unit
+    self.role = role
+    self.tone = tone
+  }
+
+  public var body: some View {
+    HStack(alignment: .firstTextBaseline, spacing: 4) {
+      Text(value).textRole(role).toned(tone).contentTransition(.numericText())
+      if let unit { Text(unit).textRole(.detail).foregroundStyle(Ink.detail) }
+    }
+    .lineLimit(1)
+    .fixedSize()
   }
 }

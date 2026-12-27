@@ -1,7 +1,7 @@
 import Foundation
 import LeagueModel
 
-/// The line over Week: how old what is on it is, and what is being done about that.
+/// Week’s last line, or its first when something is wrong: how old what is on it is, and what is being done about that.
 public struct Freshness: Equatable, Sendable {
   public var text: String
   /// Something went wrong that can be tried again.

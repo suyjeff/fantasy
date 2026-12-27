@@ -16,6 +16,8 @@ public struct Launch: Equatable, Sendable {
   public var draft: Bool
   /// `-link <address>` opens the app from a shared link.
   public var link: URL?
+  /// `-theme Mauve` opens the app in that one.
+  public var theme: String?
 
   public init(_ arguments: [String] = ProcessInfo.processInfo.arguments) {
     func value(_ flag: String) -> String? {
@@ -30,6 +32,7 @@ public struct Launch: Equatable, Sendable {
     clean = arguments.contains("-clean")
     draft = arguments.contains("-draft")
     link = value("-link").flatMap { URL(string: $0) }
+    theme = value("-theme")
   }
 }
 
@@ -54,6 +57,11 @@ public struct Remembered: @unchecked Sendable {
   public var tellsReveal: Bool {
     get { defaults.bool(forKey: "tellsReveal") }
     nonmutating set { defaults.set(newValue, forKey: "tellsReveal") }
+  }
+  /// The theme picked, by its name.
+  public var theme: String? {
+    get { defaults.string(forKey: "colors") }
+    nonmutating set { defaults.set(newValue, forKey: "colors") }
   }
   /// The trades set side by side, in every league.
   public var compared: [Draft] {

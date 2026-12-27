@@ -2,20 +2,58 @@ import Slices
 
 /// What a player's tray says. Every figure comes from the slice as it is written there.
 public enum PlayerWords {
-  public struct Line: Equatable, Sendable {
-    public var label: String
-    public var value: String
+  /// "QB, Washington", from his team's name.
+  public static func about(_ player: PlayerRef, team: (String) -> String) -> String {
+    player.unit ? "Defense" : [player.pos, player.nfl.map(team)].compactMap { $0 }.joined(separator: ", ")
+  }
+  /// "On your team", "On Dot Grid", or that he is free.
+  public static func whose(_ slice: PlayerSlice) -> String {
+    slice.own == .mine ? "On your team" : slice.owner.map { "On \($0.name)" } ?? slice.standing
+  }
+  /// The same from where he stands alone: "On your team", "On waivers, clears Fri".
+  public static func whose(standing: String) -> String {
+    standing == "Your team" ? "On your team" : standing == "Free agent" || standing.hasPrefix("On waivers") ? standing : "On \(standing)"
+  }
+  /// An injury report's letters in words. Nil for a player who isn't on it.
+  public static func status(_ player: PlayerRef) -> String? {
+    player.injury.map { ["Q": "Questionable", "D": "Doubtful", "O": "Out", "OUT": "Out", "IR": "Injured reserve"][$0.uppercased()] ?? $0 }
+  }
+  /// What the figure for the week is of: "Sun @ TEN", "Q4 9:01 @ ATL", "Final vs KC".
+  public static func now(_ slice: PlayerSlice) -> String {
+    let when: String? = switch slice.score?.kind {
+    case .live: slice.clock ?? "Live"
+    case .final: "Final"
+    default: slice.day?.split(separator: ",").first.map(String.init)
+    }
+    let words = [when, slice.game].compactMap { $0 }.joined(separator: " ")
+    return words.isEmpty ? "Week \(slice.week)" : words
+  }
+  public static func isOff(_ slice: PlayerSlice) -> Bool { slice.game == "BYE" }
+  /// What was projected before a game that is under way or over.
+  public static func pregame(_ slice: PlayerSlice) -> String? {
+    slice.score == nil || slice.score?.kind == .proj || slice.proj.ours.isNone ? nil : slice.proj.ours.text
+  }
+  /// Sleeper's projection, when it is a point or more off ours.
+  public static func sleeper(_ slice: PlayerSlice) -> String? {
+    guard let ours = slice.proj.ours.n, let theirs = slice.proj.sleeper.n, abs(ours - theirs) >= 1 else { return nil }
+    return slice.proj.sleeper.text
   }
 
-  /// What stands beside his figure: where he's heading, what was projected, and Sleeper's
-  /// projection when it is a point or more off ours.
-  public static func beneath(_ slice: PlayerSlice) -> [Line] {
-    var out: [Line] = []
-    func add(_ label: String, _ figure: Figure?) { if let figure, !figure.isNone { out.append(Line(label: label, value: figure.text)) } }
-    add("Heading for", slice.heading)
-    if slice.score?.kind != .proj { add("Projected", slice.proj.ours) }
-    if let ours = slice.proj.ours.n, let theirs = slice.proj.sleeper.n, abs(ours - theirs) >= 1 { add("Sleeper", slice.proj.sleeper) }
-    return out
+  /// A week still to come.
+  public struct Ahead: Equatable, Sendable {
+    public var week: Int
+    /// Nil in a bye.
+    public var opponent: String?
+    public var projected: Double?
+    public var playoff: Bool
+  }
+  /// The weeks after the one his large figure is for, or from it on when he has none yet.
+  public static func ahead(_ slice: PlayerSlice) -> [Ahead] {
+    slice.weeks.filter { $0.actual == nil && ($0.week > slice.week || $0.week == slice.week && slice.game == nil) }.map { week in
+      Ahead(
+        week: week.week, opponent: week.label?.split(separator: " ").last.map(String.init), projected: week.projected,
+        playoff: slice.schedule.contains { $0.week == week.week && $0.playoff })
+    }
   }
 
   /// "Week 8 vs DEN", or "Week 8" with no opponent known.

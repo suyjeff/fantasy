@@ -26,7 +26,8 @@ export type Move = {
   inId?: string | null
   outId?: string | null
   slot?: string
-  /** Cover: the starter's chance to play and the bench player who would replace him. */
+  /** Cover: the starter's chance to play and the bench player who would replace him. A start carries both when the
+   *  player going in may sit, so it says so itself. */
   play?: number
   status?: string
   backup?: string | null
@@ -147,9 +148,16 @@ export const findMoves = (data: LeagueData, analysis: Analysis, rosterId: number
     // Bench and free agent compared on the same numbers, the week's expected points.
     const benchPts = bench ? (weekPts[bench] ?? 0) : 0
     // A bench player close to the free-agent best is cover enough; otherwise the cover is a pickup.
+    const start = moves.find((m) => m.kind === 'start' && m.inId === p.id)
     const fa = bestFreeAgent(data.players, analysis.rosteredBy, slots[i].eligible, weekPts, used)
     const faPts = fa ? (weekPts[fa] ?? 0) : 0
     const pickup = fa && faPts > benchPts + 1.5 ? fa : null
+    // Not in your lineup yet: "start him" and "if he sits, start the other" are one move, not two that seem to disagree.
+    if (start && !pickup) {
+      start.play = note.play
+      start.backup = bench ?? null
+      return
+    }
     if (!pickup && !bench) return
     if (pickup) {
       used.add(pickup)

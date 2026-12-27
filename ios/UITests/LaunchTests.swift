@@ -13,9 +13,12 @@ final class LaunchTests: XCTestCase {
             app.launchArguments = ["-appearance", appearance, "-fixture", "wk5"]
             app.launch()
             for tab in ["Week", "Team", "Trades", "League"] {
-                app.tabBars.buttons[tab].tap()
-                let title = tab == "Week" ? "Week 5" : tab
-                XCTAssertTrue(app.navigationBars[title].waitForExistence(timeout: 40), "\(tab) didn't open")
+                if tab == "Week" {
+                    let title = app.staticTexts.matching(identifier: "title").matching(NSPredicate(format: "label == 'Week 5'")).firstMatch
+                    XCTAssertTrue(title.waitForExistence(timeout: 40), "Week didn't open")
+                } else {
+                    go(app, to: tab)
+                }
                 let screenshot = app.screenshot()
                 // WeekTests keeps better ones of Week.
                 if tab != "Week" { keep(screenshot, as: "\(tab.lowercased())-\(appearance)") }

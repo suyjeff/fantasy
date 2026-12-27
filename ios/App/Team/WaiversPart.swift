@@ -4,10 +4,10 @@ import Screens
 import Slices
 import SwiftUI
 
-/// Who to pick up: the moves worth making, everyone who is free, or this week's best at the positions you churn.
+/// Who to add: the ones worth a claim, everyone who is free, or this week's best at the positions you change weekly.
 struct WaiversPart: View {
     enum Listing: String, CaseIterable {
-        case moves = "Moves", free = "Free agents", stream = "Streamers"
+        case moves = "Suggested Adds", free = "Free Agents", stream = "Streamers"
     }
 
     let league: League
@@ -27,7 +27,7 @@ struct WaiversPart: View {
 
 typealias ListingMenu = OptionMenu<WaiversPart.Listing>
 
-// ---------- Moves ----------
+// ---------- Suggested adds ----------
 
 private struct MoveList: View {
     let league: League
@@ -37,34 +37,35 @@ private struct MoveList: View {
         Asked(league, about: .part(.waivers)) {
             try await league.ask(.waivers)
         } content: { slice in
-            PartPage(league: league) {
-                PageHead {
-                    show
-                    if let faab = slice.faab { Text(TeamWords.budget(faab)).detailed() }
-                    if let note = slice.note { Callout(.insight, title: note.title, note.body) }
-                    if slice.hold { Callout(.insight, TeamWords.hold) }
-                }
-                ForEach(TeamWords.groups(slice.moves), id: \.title) { group in
-                    let unit = TeamWords.unit(group.moves)
-                    Panel(group.title) {
-                        if let unit { Text(unit).detailed() }
-                        Lines(group.moves) { row($0, says: unit == nil) }
-                    }
-                }
-                if slice.moves.isEmpty { EmptyState("Nothing to Do", icon: .check, detail: "Nobody free beats your starters by enough to matter.").padding(.top, 60) }
+            PartPage(league: league) { page(slice) }
+        }
+    }
+
+    @ViewBuilder private func page(_ slice: WaiversSlice) -> some View {
+        PageHead {
+            Beside {
+                show
+                Spacer(minLength: 0)
+                if let faab = slice.faab { ProseText([.figure(faab.left.text), .words(" FAAB left")], spoken: TeamWords.budget(faab)) }
+            }
+        }
+        if let note = slice.note { Panel(note.title) { Text(note.body).textRole(.prose).fixedSize(horizontal: false, vertical: true) } }
+        let groups = TeamWords.groups(slice.moves, week: league.week?.slice.week)
+        if groups.isEmpty {
+            EmptyState("No Adds Suggested", icon: .check, detail: "No free agent would improve your lineup. See Free Agents for everyone available.").padding(.top, 60)
+        } else {
+            if slice.hold { Banner(TeamWords.hold, icon: .tip).onPage() }
+            ForEach(groups, id: \.title) { group in
+                Panel(group.title) { Text(group.counts) } content: { Lines(group.moves) { row($0) } }
             }
         }
     }
 
-    /// `says`: what the gain counts, where the group's own line doesn't.
-    private func row(_ move: WaiverMove, says: Bool) -> some View {
-        let of = TeamWords.of(move.gainOf)
-        return PlayerLine(
-            move.player, detail: TeamWords.doing(move), note: move.text, opens: .waiver(move.player.id),
-            said: ["\(Spoken.figure(move.gain.text)) \(of.replacingOccurrences(of: "pts/wk", with: "points a week"))", TeamWords.doing(move), move.text]
-        ) {
-            RowFigures(move.gain.text, under: says ? of : nil, tone: move.tone == .pos ? .pos : .neutral)
-        }
+    private func row(_ move: WaiverMove) -> some View {
+        PlayerLine(
+            move.player, detail: TeamWords.about(move), note: move.text, opens: .waiver(move.player.id),
+            said: ["\(Spoken.figure(move.gain.text)) \(TeamWords.spoken(gainOf: move.gainOf))", move.bid.map { "bid \($0.bid.text)" }, move.drop.map { "drop \($0.name)" }, move.text]
+        ) { RowFigures(move.gain.text, tone: .pos) }
     }
 }
 
@@ -96,14 +97,14 @@ private struct FreeAgentList: View {
                         OptionMenu("Position", selection: $filter.pos, options: slice.positions.map { .init($0, SearchWords.position($0)) })
                         OptionMenu("Sort", selection: $filter.sort, options: FreeAgentSort.allCases.map { .init($0, TeamWords.sort($0)) })
                     }
-                    Text(TeamWords.key(slice.sort)).detailed()
+                    if !slice.rows.isEmpty { FigureKey(TeamWords.key(slice.sort)) }
                 }
                 ForEach(Array(slice.rows.enumerated()), id: \.element.player.id) { index, row in
                     line(row, slice.sort)
-                    .cardRow(first: index == 0, last: index == slice.rows.count - 1)
-                    .onAppear { if index == slice.rows.count - 1, slice.rows.count < slice.total { filter.limit = slice.rows.count + Filter.page } }
+                        .cardRow(first: index == 0, last: index == slice.rows.count - 1)
+                        .onAppear { if index == slice.rows.count - 1, slice.rows.count < slice.total { filter.limit = slice.rows.count + Filter.page } }
                 }
-                if slice.rows.isEmpty { EmptyState("No Free Agents", icon: .nobody).padding(.top, 60) }
+                if slice.rows.isEmpty { EmptyState("No Free Agents at This Position", icon: .nobody, detail: "Choose another position.").padding(.top, 60) }
             }
         }
     }
@@ -111,11 +112,26 @@ private struct FreeAgentList: View {
     private func line(_ row: FreeAgentRow, _ sort: FreeAgentSort) -> some View {
         let figure = TeamWords.figure(row, sort)
         return PlayerLine(
-            row.player, detail: [row.player.nfl, row.standing].compactMap { $0 }.joined(separator: " · "), opens: .waiver(row.player.id),
-            said: [row.player.nfl, row.standing, figure.isNone ? nil : "\(Spoken.figure(figure.text)), \(TeamWords.key(sort).lowercased())", row.bid.isNone ? nil : "bid \(row.bid.text)"]
+            row.player, detail: TeamWords.about(row), opens: .waiver(row.player.id),
+            said: [row.player.nfl, row.standing, figure.isNone ? nil : "\(Spoken.figure(figure.text)), \(TeamWords.key(sort))", row.bid.isNone ? nil : "bid \(row.bid.text)"]
         ) {
-            RowFigures(figure.text, under: row.bid.isNone ? nil : "bid \(row.bid.text)")
+            switch sort {
+            case .week: ScoreText(figure.text, .projected)
+            case .gain, .value: RowFigures(figure.text, tone: Tone.of(figure.n ?? 0, edge: 0.05))
+            case .trend: RowFigures(figure.text)
+            }
         }
+    }
+}
+
+/// What the figures of a long list are, over the end they stand at.
+struct FigureKey: View {
+    let text: String
+
+    init(_ text: String) { self.text = text }
+
+    var body: some View {
+        Text(text).detailed().multilineTextAlignment(.trailing).frame(maxWidth: .infinity, alignment: .trailing).padding(.trailing, Card.inset)
     }
 }
 
@@ -136,44 +152,52 @@ private struct StreamerList: View {
         Asked(league, about: .part(.waivers), again: filter) {
             try await league.ask(.streamers, StreamersArg(pos: filter.pos, week: filter.week, limit: 40))
         } content: { slice in
-            PartPage(league: league) {
-                PageHead {
-                    FilterRow {
-                        show
-                        if slice.positions.count > 1 {
-                            OptionMenu("Position", selection: Binding { slice.pos } set: { filter.pos = $0 }, options: slice.positions.map { .init($0, $0) })
-                        }
-                        if slice.weeks.count > 1 {
-                            OptionMenu("Week", selection: Binding { slice.week } set: { filter.week = $0 }, options: slice.weeks.map { .init($0, "Week \($0)") })
-                        }
+            PartPage(league: league) { page(slice) }
+        }
+    }
+
+    @ViewBuilder private func page(_ slice: StreamersSlice) -> some View {
+        PageHead {
+            FilterRow {
+                show
+                if slice.positions.count > 1 {
+                    OptionMenu("Position", selection: Binding { slice.pos } set: { filter.pos = $0 }, options: slice.positions.map { .init($0, $0) })
+                }
+                if slice.weeks.count > 1 {
+                    OptionMenu("Week", selection: Binding { slice.week } set: { filter.week = $0 }, options: slice.weeks.map { .init($0, "Week \($0)") })
+                }
+            }
+        }
+        if let problem = slice.problem {
+            EmptyState("No Streamers", icon: .nobody, detail: problem).padding(.top, 60)
+        } else if slice.rows.isEmpty {
+            EmptyState("No Streamers", icon: .nobody, detail: "No free agent is projected for week \(slice.week). Choose another week.").padding(.top, 60)
+        } else {
+            Panel("Week \(slice.week)") {
+                Text(slice.mine == nil ? "Projected" : "Projected, vs. yours")
+            } content: {
+                if let mine = slice.mine {
+                    Opens(.player(mine.player.id), said: Spoken.sentence([mine.player.spoken, "yours", "projected \(mine.proj.text)"])) {
+                        ListRow(mine.player.name, detail: "Yours", mine: true) { Face(player: mine.player) } figures: { ScoreText(mine.proj.text, .projected) }
                     }
-                    if let mine = slice.mine { Text("Projected points, and how many over yours: \(mine.player.name), \(mine.proj.text)").detailed() }
                 }
-                if let problem = slice.problem {
-                    EmptyState("No Streamers", icon: .nobody, detail: problem).padding(.top, 60)
-                } else if slice.rows.isEmpty {
-                    EmptyState("No Streamers", icon: .nobody, detail: "Nobody free has a projection for week \(slice.week).").padding(.top, 60)
-                } else {
-                    Panel { Lines(slice.rows) { line($0) } }
-                }
+                Lines(slice.rows) { line($0) }
             }
         }
     }
 
     private func line(_ row: StreamLine) -> some View {
-        PlayerLine(
-            row.player, detail: TeamWords.game(row), note: row.reasons.first.map { [$0.label, $0.text].compactMap { $0 }.joined(separator: ": ") }, opens: .waiver(row.player.id),
+        let reason = row.reasons.first.map { [$0.label, $0.text].compactMap { $0 }.joined(separator: ": ") }
+        let pick = TeamWords.pick(row)
+        return PlayerLine(
+            row.player, detail: TeamWords.game(row), note: pick ?? reason, opens: .waiver(row.player.id),
             said: [
-                "projected \(row.proj.text)", row.vsMine.isNone ? nil : "\(Spoken.figure(row.vsMine.text)) against yours", TeamWords.pick(row),
-                WeekWords.spoken(game: row.game), row.reasons.first?.text,
+                "projected \(row.proj.text)", row.vsMine.isNone ? nil : "\(Spoken.figure(row.vsMine.text)) over yours", pick, WeekWords.spoken(game: row.game),
+                row.matchup == .easy ? "easy matchup" : row.matchup == .tough ? "tough matchup" : nil, reason,
             ]
         ) {
             ScoreText(row.proj.text, .projected)
-            if let pick = TeamWords.pick(row) {
-                Tag(pick, tone: .accent)
-            } else if !row.vsMine.isNone {
-                Text(row.vsMine.text).textRole(.detailFigure).foregroundStyle(Color.ink(.detail)).lineLimit(1)
-            }
+            if !row.vsMine.isNone { Text(row.vsMine.text).textRole(.detailFigure).toned(Tone.of(row.vsMine.n ?? 0, edge: 0.05), neutral: .detail).lineLimit(1) }
         }
     }
 }

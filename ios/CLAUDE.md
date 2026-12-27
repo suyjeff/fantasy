@@ -76,15 +76,17 @@ The fixtures are the golden leagues' 76 runs, and written twice they are the sam
 
 ## The design system
 
-`Packages/Design` holds the tokens, fonts and primitives. `Sources/DesignCore` is its plain Swift (tones, the type table, what VoiceOver says, layout arithmetic) and builds here; `Sources/Design` is the SwiftUI over it and waits for the Mac.
+`Packages/Design` holds the tokens, fonts and shells. `Sources/DesignCore` is its plain Swift (themes, tones, the type table, what VoiceOver says, layout arithmetic) and builds here; `Sources/Design` is the SwiftUI over it and waits for the Mac.
 
-    cd ios/Packages/Design && swift test        # words, layout, and every colour's contrast, read from the asset catalog
+    cd ios/Packages/Design && swift test        # words, layout, and every ink's contrast in every theme, look and NFL team's colour
     ios/scripts/fonts.sh                        # cut the fonts again; the same bytes unless something in it changed
 
-- Use a role (`.textRole(.rowName)`), an ink (`Color.ink(.detail)`), a tone (`.toned(.pos)`), a motion token (`.motion(.settle, value:)`) and a feedback token (`.sensoryFeedback(.tick, trigger:)`), never a size, colour or spring of your own.
-- Icons are `Icon` (`Label("Close", icon: .close)`, `IconImage(.lock)`), never an SF Symbol: MingCute's rounded set, written into the asset catalog by `ios/scripts/icons.mjs`. The tab bar has icons alone, the open tab's filled, so each needs its spoken name.
-- A figure that stands out from its rows has a box of its own: `StatGrid`, or `.tiled()`.
-- A new primitive goes on a gallery page (`App/Gallery`). `-gallery 4` opens the fourth, and `UITests/GalleryTests.swift` audits and pictures them all.
+- One shell a job, whatever is in it: `Panel` (a card), `ListRow` (every row), `Pair` (two things against each other: a matchup, a trade, a scenario, start or sit), `Banner` (one insight), `StatCells` (figures side by side), `Pill`, `Segments`, `OptionMenu`. Look for one before writing a view, and a new one goes on a gallery page (`App/Gallery`). `-gallery 4` opens the fourth, and `UITests/GalleryTests.swift` audits and pictures them all.
+- Use a role (`.textRole(.name)`), an ink (`.foregroundStyle(Ink.detail)`), a tone (`.toned(.pos)`), a motion token (`.motion(.settle, value:)`) and a feedback token (`.sensoryFeedback(.tick, trigger:)`), never a size, colour or spring of your own.
+- An ink is worked out where it is drawn, from the `Theme` (`.themed(_)`), light or dark, contrast, and what it is on: `.ground(.hero, in: shape)` fills a shape and has everything inside written to be read on it. A theme gives a page, a panel, an accent and a hero; `Palette` moves the rest until it reads. `.themed(.team("WAS"))` puts a sheet in a team's colour. `-theme Mauve` opens the app in one.
+- A figure is in MonoLisa and a score in Allo. MonoLisa is bought, and the repo is public: its files are gitignored, and `ios/scripts/monolisa.py` makes them and the `MONOLISA` secret the Mac's workflow unpacks. Without them figures are in Allo.
+- Icons are `Icon` (`Label("Close", icon: .close)`, `IconImage(.clock)`), never an SF Symbol: MingCute's rounded set and a few of our own, written into the asset catalog by `ios/scripts/icons.mjs`. The tab bar has icons alone, the open tab's filled, so each needs its spoken name.
+- Cards and soft boxes set things apart, never lines or dots between words. Labels say what the thing is. A projection is lighter, with no word for it. What is compared is furthest right.
 
 ## The speed test
 
@@ -96,23 +98,23 @@ The fixtures are the golden leagues' 76 runs, and written twice they are the sam
 
 `Screens` in `Packages/Data` is what a screen decides that isn't drawing, and is tested here: `Route` (every place in the app), `Trail` (a tab and the trays over it), a tray's height, and Week's order and words. `App/` draws it.
 
-- A control drawn by hand takes `.buttonStyle(.row)` or `.tile` (`Press.swift`), so it answers as the finger lands; `.plain` is only for what sits on the system's glass. A failed `Asked` offers Try Again itself. Facts joined by dots go through `Wrap`, so a short one never splits.
-- Player pictures come from Sleeper's CDN in the test leagues too: nothing else does, and one that fails leaves his initials. This cloud environment can't reach it, but GitHub's Mac can.
+- A control drawn by hand takes `.buttonStyle(.row)` or `.tile` (`Press.swift`), so it answers as the finger lands; `.plain` is only for what sits on the system's glass. A failed `Asked` offers Try Again itself. Facts joined by commas go through `Wrap`, so a short one never splits.
+- Player pictures come from ESPN, cut out of their backgrounds, and from Sleeper's CDN for whoever ESPN doesn't have, in the test leagues too: nothing else is read there, and one that fails leaves his initials. This cloud environment can't reach either, but GitHub's Mac can.
 - To open something, wrap it in `Opens(route, said:)`. There is one sheet, `Tray`, and it shows the last route of the trail. A new tray is a case in `Route` and one in `Tray`.
 - A button that opens a route is `open <path>` to a test. A tray's leading button is `route <path>`, from the trail, and its title `shows <path>`, from what the engine answered: the test compares the two.
-- `Slices` and `Design` both have a `Figure`, a `Tone` and a `ScoreKind`. In `App/` the plain names are Design's (`App/Shared/Names.swift`).
+- `Slices` and `Design` both have a `Tone` and a `ScoreKind`. In `App/` the plain names are Design's (`App/Shared/Names.swift`).
 - `-fixture wk5` opens a test league with no network and its own clock: `live13` (Sunday), `wk13`, `superflex9`, `playoffs15`, `results13` or `preseason`. Add `-state saved`, `loading`, `failed` or `trouble` to hold it there; `saved` needs one plain launch first. `-user <name> -league <id>` opens a real one.
 - `-recorded` is the app as it is on a recorded network (`Recorded` in `TestLeagues`), with its files apart from yours; `-clean` starts it from nothing. `UITests/SetupTests.swift` sets it up as each kind of manager. An ESPN league for it is `scripts/golden/espn.ts`, whose shapes are as our tests have them, not captured from ESPN.
-- What the app keeps is in `Home` (`Packages/Data`): files, and `UserDefaults`. Start Over empties both, so anything kept elsewhere, such as a key in the Keychain (8.1), has to go in `Home.startOver` too.
+- What the app keeps is in `Home` (`Packages/Data`): files, and `UserDefaults`. Erase Everything empties both, so anything kept elsewhere, such as a key in the Keychain (8.1), has to go in `Home.startOver` too.
 - A choice of league, season, horizon or playoff weight is a new `LoadArg` (`SettingsWords`), which `AppModel` remembers and opens. Settings has to work with a league that didn't open.
-- The live score over the tab bar (`App/Week/LiveAccessory.swift`) is up while Week's phase is `live` and draws the same matchup Week does. A trade draft takes its place in 7.2.
+- The live score over the tab bar (`App/Week/LiveAccessory.swift`) is up while Week's phase is `live` and draws the same matchup Week does. It is down on Week while the matchup is in sight. A trade draft takes its place.
 - Search (`App/Search`) opens on the rankings. What it finds is the web palette's, through the same `src/engine/finder.ts`: `palette.test.tsx` types into the palette and compares. A new screen gets its place in `SearchWords.route`.
-- A tab's pages are `TabPart`, switched in its bar by `PartPicker` and kept by the trail, so `.part(.waivers)` opens one from anywhere.
+- A tab's pages are `TabPart`, switched by the `Segments` over them (`PartedTab`) and kept by the trail, so `.part(.waivers)` opens one from anywhere.
 - Who can take a slot (`LineupRow.against`) and whether a claim is one of your moves (`WaiverSlice.move`) are the engine's to say. `TeamWords.weigh` puts whoever has the slot first, and `startsit/…` keeps that order.
-- League (`App/League`) has the ranking, the standings and the odds as they stand. What if, the bracket and the reveal are tasks 6.2 and 6.3.
+- League (`App/League`) has the ranking, the standings with everyone's odds, and the bracket, which is `.part(.playoffs)`.
 - A trade's route is the engine's own key for it (`TradeArg.key`, as `ideaKey` in `src/engine/trades.ts`). The ideas come from a job, asked for again each time it has more (`IdeasPart`). Leaving the tab stops it.
 - The trade being built is `AppModel.deal`, saved as a `Draft` that belongs to one league and team. The builder (`App/Trades/Builder`) changes it only through the engine's `editDeal`. A test league starts without one unless `-draft` is passed.
-- What if (`App/League/Playoffs`) lives in `AppModel.whatIf`: nil shows the race as it is. The reveal (`App/Reveal`) is a full screen cover, `AppModel.reveal`, and its beats are `RevealStage` in `Screens`. It has no sound yet.
+- Playoff Scenarios (`App/League/Playoffs`; the engine calls it what if) lives in `AppModel.whatIf`: nil shows the standings as they are. The reveal (`App/Reveal`) is a full screen cover, `AppModel.reveal`, and its beats are `RevealStage` in `Screens`.
 - Your read (`App/Player`) is the one thing a tray writes. Its figure is the engine's (`PlayerSlice.yours`), never worked out in Swift: `session.test.ts` holds it to the web's, and `testYourRead` the phone's to the fixture.
 - `UITests/WeekTests.swift` reads every figure on Week against `ios/Fixtures`. A new figure on Week goes in its `figures`.
 

@@ -4,7 +4,6 @@
 import type { LeagueData } from '@/data/loadLeague'
 import type { StatLine } from '@/data/types'
 import { compact, fmt } from '@/shared/lib/format'
-import { objectOf } from '@/shared/lib/pronoun'
 import type { Analysis } from './analysis'
 import { contextReasons } from './contextNotes'
 import { suggestBid, type BidAdvice } from './faab'
@@ -45,7 +44,7 @@ export const pickupNote = (pm: ReturnType<typeof myPlayoffs>, st: ReturnType<Pla
       ? { title: 'The season is over', body: 'No games left to play.' }
       : null
     : st.kind === 'bye'
-      ? { title: 'Bye this week', body: `Pickups count from week ${pm.weeks[0] ?? ''}.` }
+      ? { title: 'Bye this week', body: `Adds count from week ${pm.weeks[0] ?? ''}.` }
       : (st.kind === 'out' || st.kind === 'bowl') && st.game && st.game.state !== 'final'
         ? { title: st.kind === 'bowl' ? `${bowlName(po.losers)} week` : `Playing for ${st.game.place != null && po.winners ? placeName(po.winners, st.game.place).toLowerCase() : 'a place'}`, body: 'Only this week counts.' }
         : st.kind === 'out' || st.kind === 'bowl'
@@ -106,10 +105,10 @@ export const weekSpan = (po: number[]) => (po.length === 1 ? `wk ${po[0]}` : `wk
 
 /** The bid's basis in words, so a range of "$1-1" never has to explain itself. */
 export const bidNote = (b: BidAdvice, min: number) =>
-  b.tier === 'stream' ? 'the minimum: streamers turn over weekly' : b.low === b.high ? (b.bid <= min ? 'the league minimum' : `league pays about $${b.low}`) : `league pays $${b.low}–${b.high}`
+  b.tier === 'stream' ? 'League minimum' : b.low === b.high ? (b.bid <= min ? 'League minimum' : `League pays about $${b.low}`) : `League pays $${b.low}–${b.high}`
 
-/** " · wk 17 9.4": a playoff stream's projection in your later playoff weeks, to hold him through them. */
-export const laterText = (later?: { week: number; proj: number }[]) => (later?.length ? later.map((l) => ` · wk ${l.week} ${l.proj > 0 ? fmt(l.proj) : 'bye'}`).join('') : '')
+/** ", week 17: 9.4": a playoff stream's projection in your later playoff weeks, to hold him through them. */
+export const laterText = (later?: { week: number; proj: number }[]) => (later?.length ? later.map((l) => `, week ${l.week}: ${l.proj > 0 ? fmt(l.proj) : 'bye'}`).join('') : '')
 
 // Bid reasons a move's bid already says in its own words; the rest stay with the case for the move.
 const SHOWN_IN_BID = /^(League pays|Kickers and defenses|A hot add)/
@@ -155,6 +154,6 @@ export const stashWhy = (data: LeagueData, s: WaiverPlan['stashes'][number]) => 
   return ctx
     ? `${ctx.label}: ${typeof ctx.text === 'string' ? ctx.text.charAt(0).toLowerCase() + ctx.text.slice(1) : ctx.text}`
     : s.trend >= 1000
-      ? `A hot add (${compact(s.trend)} today): grab ${objectOf(s.pos)} first`
-      : `One of the best ${s.pos}s left; not a starter for you yet`
+      ? `${compact(s.trend)} adds on Sleeper today`
+      : `One of the best free agent ${s.pos}s. Wouldn’t start for you yet.`
 }

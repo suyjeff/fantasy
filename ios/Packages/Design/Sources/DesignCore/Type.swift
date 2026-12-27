@@ -15,94 +15,111 @@ public enum FontWeight: Int, CaseIterable, Sendable {
   }
 }
 
-/// The faces scripts/fonts.sh cuts.
+/// The faces the app is set in: Allo at its roundest, drawn for reading sizes or for large ones, and MonoLisa for figures. MonoLisa
+/// is bought by the person who builds the app and is not in the repository (ios/scripts/monolisa.py), so without its files figures
+/// are Allo's.
 public enum FontFace: CaseIterable, Sendable {
-  /// Allo drawn for reading sizes.
-  case text
-  /// Allo drawn for large sizes.
-  case display
-  /// Maple Mono, for figures that line up.
-  case mono
-
-  public var weights: [FontWeight] {
-    self == .mono ? [.regular, .medium, .semibold] : FontWeight.allCases
-  }
+  case text, display, mono
 
   /// The PostScript name iOS finds a face by, which is also its file's name.
   public func postScriptName(_ weight: FontWeight) -> String {
-    let weight = weights.contains(weight) ? weight : .semibold
-    return switch self {
+    switch self {
     case .text: "AlloText-\(weight.name)"
     case .display: "AlloDisplay-\(weight.name)"
-    case .mono: "MapleMono-\(weight.name)"
+    // It has no weight between medium and bold.
+    case .mono: "MonoLisa-\(weight.rawValue >= 600 ? "Bold" : weight.name)"
     }
   }
 
-  public static var files: [String] { allCases.flatMap { face in face.weights.map(face.postScriptName) } }
-  /// The ends of Allo's roundness range, which only the gallery's taste page shows.
-  public static let tasteFiles = [
-    "AlloTextRound0-Regular", "AlloTextRound100-Regular", "AlloDisplayRound0-SemiBold", "AlloDisplayRound100-SemiBold",
-  ]
+  public static var files: [String] { [.text, .display].flatMap { (face: FontFace) in FontWeight.allCases.map(face.postScriptName) } }
+  /// Those that may not be there.
+  public static let bought = ["MonoLisa-Regular", "MonoLisa-Medium", "MonoLisa-Bold"]
 }
 
-/// The type table in plans/ios/PLAN.md, section 8, and nothing else sets a size.
+/// The type table, and nothing else sets a size.
 public enum TypeRole: CaseIterable, Sendable {
-  case heroScore, screenTitle, trayTitle, rowName, rowFigure, rowDetail, detailFigure, sectionHeader, axis, tag
-  /// A stat tile's figure: between the hero score and a row's.
-  case statFigure
+  /// The score of the matchup a screen is about, and one in a smaller pair.
+  case score, smallScore
+  case screenTitle
+  /// A name as large as a sheet can hold it.
+  case poster
+  /// The one name a page celebrates.
+  case banner
+  /// A card's title, a tray's, and a name that heads something.
+  case title
+  /// A name in a row, and the figure at its end.
+  case name, figure
+  /// A figure that decides something, larger than a row's.
+  case lead
+  /// The line under a name, and a figure in it.
+  case detail, detailFigure
   /// A sentence that is read and not scanned.
   case prose
-  /// What a chip says: small enough for three side by side on a phone.
-  case chip
+  /// Names where two or three share a width.
+  case compact
+  /// What a finger works.
+  case button
+  /// A short word in a pill.
+  case pill
+  /// Units and the smallest labels.
+  case unit
+  /// Under a chart, and on a picture's corner.
+  case mark
 
   /// The system text style a role grows with.
-  public enum Style: Sendable { case largeTitle, title2, title3, headline, body, subheadline, footnote, caption2 }
+  public enum Style: Sendable { case largeTitle, title, title2, title3, headline, body, callout, subheadline, footnote, caption, caption2 }
 
   public var face: FontFace {
     switch self {
-    case .heroScore, .screenTitle: .display
-    case .rowFigure, .detailFigure, .axis, .statFigure: .mono
-    case .trayTitle, .rowName, .rowDetail, .sectionHeader, .tag, .chip, .prose: .text
+    case .score, .smallScore, .screenTitle, .poster, .banner: .display
+    case .figure, .lead, .detailFigure: .mono
+    case .title, .name, .detail, .prose, .compact, .button, .pill, .unit, .mark: .text
     }
   }
 
   public var weight: FontWeight {
     switch self {
-    case .screenTitle: .bold
-    case .heroScore, .trayTitle, .sectionHeader, .tag: .semibold
-    case .statFigure, .rowName: .medium
-    case .prose, .rowFigure, .rowDetail, .detailFigure, .axis, .chip: .regular
+    case .mark: .bold
+    case .poster, .screenTitle, .banner, .score, .smallScore, .title, .button, .pill, .lead: .semibold
+    case .name, .figure, .compact: .medium
+    case .prose, .detail, .detailFigure, .unit: .regular
     }
   }
 
   public var size: Double {
     switch self {
-    case .heroScore: 44
+    case .score: 44
+    case .poster: 42
     case .screenTitle: 34
-    case .statFigure: 22
-    case .trayTitle: 20
-    case .rowName, .rowFigure, .sectionHeader: 17
-    case .prose: 16
-    case .chip: 15
-    case .rowDetail, .detailFigure: 13
-    case .axis, .tag: 11
+    case .banner: 32
+    case .smallScore: 24
+    case .lead: 20
+    case .figure: 17.5
+    case .title, .name: 17
+    case .button: 16
+    case .prose, .compact: 15
+    case .detail: 14
+    case .detailFigure, .pill: 13
+    case .unit: 12
+    case .mark: 11
     }
   }
 
   public var style: Style {
     switch self {
-    case .heroScore, .screenTitle: .largeTitle
-    case .statFigure: .title2
-    case .trayTitle: .title3
-    case .sectionHeader: .headline
-    case .rowName, .rowFigure: .body
-    case .prose: .body
-    case .chip: .subheadline
-    case .rowDetail, .detailFigure: .footnote
-    case .axis, .tag: .caption2
+    case .score, .screenTitle, .poster, .banner: .largeTitle
+    case .smallScore: .title2
+    case .lead: .title3
+    case .title: .headline
+    case .name, .figure: .body
+    case .button: .callout
+    case .prose, .compact: .subheadline
+    case .detail, .detailFigure, .pill: .footnote
+    case .unit: .caption
+    case .mark: .caption2
     }
   }
 
-  /// Allo's digits differ in width unless asked, and a changing score would shift. The mono's never do.
-  public var tabular: Bool { self == .heroScore }
+  /// Digits all one width: a changing score doesn't shift, and figures over one another line up. Allo's differ unless asked.
+  public var isFigure: Bool { face == .mono || self == .score || self == .smallScore }
 }

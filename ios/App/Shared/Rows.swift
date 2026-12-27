@@ -5,14 +5,17 @@ import SwiftUI
 
 /// Opens a tray. What is in it reads as one sentence, `said`.
 struct Opens<Label: View>: View {
-    let route: Route
-    let said: String
-    @ViewBuilder let label: Label
+    private let route: Route
+    private let said: String
+    private let press: Press
+    private let label: Label
     @Environment(AppModel.self) private var app
 
-    init(_ route: Route, said: String, @ViewBuilder label: () -> Label) {
+    /// A row by default; a box of its own is pressed as a `.tile`.
+    init(_ route: Route, said: String, press: Press = .row, @ViewBuilder label: () -> Label) {
         self.route = route
         self.said = said
+        self.press = press
         self.label = label()
     }
 
@@ -22,68 +25,88 @@ struct Opens<Label: View>: View {
         } label: {
             label.frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(Rectangle())
         }
-        .buttonStyle(.row)
+        .buttonStyle(press)
         .accessibilityLabel(said)
         .accessibilityIdentifier("open \(route.path)")
     }
 }
 
-/// A row that is only a way to somewhere.
+/// A card that is only a way to somewhere: what is there, and what it is for.
 struct Onward: View {
-    let title: String
-    let route: Route
-    let said: String
+    private enum Way {
+        case route(Route)
+        /// To a page that is no route, and what the UI tests call it.
+        case action(String, () -> Void)
+    }
 
-    init(_ title: String, to route: Route, said: String? = nil) { (self.title, self.route, self.said) = (title, route, said ?? title) }
+    private let title: String
+    private let detail: String?
+    private let way: Way
+
+    init(_ title: String, detail: String? = nil, to route: Route) { (self.title, self.detail, way) = (title, detail, .route(route)) }
+    init(_ title: String, detail: String? = nil, id: String, action: @escaping () -> Void) { (self.title, self.detail, way) = (title, detail, .action(id, action)) }
 
     var body: some View {
-        Opens(route, said: said) {
-            HStack {
-                Text(title).textRole(.rowName)
-                Spacer(minLength: 8)
-                IconImage(.forward, size: 18)
+        let said = Spoken.sentence([title, detail])
+        Panel(inset: 14) {
+            switch way {
+            case .route(let route): Opens(route, said: said) { words }
+            case .action(let id, let action):
+                Button(action: action) { words.frame(maxWidth: .infinity, minHeight: 44).contentShape(Rectangle()) }
+                    .buttonStyle(.row)
+                    .accessibilityLabel(said)
+                    .accessibilityIdentifier(id)
             }
-            .toned(.accent)
         }
+    }
+
+    private var words: some View {
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 0) {
+                Text(title).textRole(.name)
+                if let detail { Text(detail).detailed() }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+            IconImage(.forward, size: 18).foregroundStyle(Ink.detail)
+        }
+        .multilineTextAlignment(.leading)
+        .padding(.horizontal, 6)
     }
 }
 
 struct Face: View {
     let player: PlayerRef
-    var size: CGFloat = 36
-    /// Why he may not play is on its corner, as an injury report's letter so it keeps off the words beside it, unless it is said
-    /// there.
+    var size: CGFloat = 40
+    /// Why he may not play is on its corner, by an injury report's letter, unless it is said beside it.
     var marked = true
 
     var body: some View {
-        PlayerAvatar(
-            player.picture, name: player.name, isDefense: player.unit, size: size, status: marked ? player.injury.map { PlayerAvatar.Status($0.uppercased() == "OUT" ? "O" : $0, out: player.out) } : nil)
+        FacePicture(
+            player.picture, name: player.name, team: player.nfl, isDefense: player.unit, size: size,
+            status: marked ? player.injury.map { FacePicture.Status($0.uppercased() == "OUT" ? "O" : $0, out: player.out) } : nil)
     }
 }
 
 struct Crest: View {
     let team: TeamRef
-    var size: CGFloat = 28
+    var size: CGFloat = 36
 
-    var body: some View {
-        Avatar(team.avatar.flatMap { URL(string: $0) }, name: team.name, size: size)
-    }
+    var body: some View { CrestPicture(team.picture, name: team.name, id: team.id.rawValue, size: size) }
 }
 
 /// A player with a line under his name and a figure at the end, opening his tray unless told another.
 struct PlayerLine<Figures: View>: View {
     private let player: PlayerRef
-    private let tag: String
     private let detail: String?
     private let note: String?
     private let route: Route
     private let said: [String?]
     private let figures: Figures
 
-    /// `said` is what comes after his name. `note` is a sentence, across the row under the rest.
-    init(_ player: PlayerRef, tag: String? = nil, detail: String?, note: String? = nil, opens route: Route? = nil, said: [String?], @ViewBuilder figures: () -> Figures) {
+    /// `said` is what comes after his name. `note` is a sentence, under the rest.
+    init(_ player: PlayerRef, detail: String?, note: String? = nil, opens route: Route? = nil, said: [String?], @ViewBuilder figures: () -> Figures) {
         self.player = player
-        self.tag = tag ?? player.pos
         self.detail = detail
         self.note = note
         self.route = route ?? .player(player.id)
@@ -93,66 +116,102 @@ struct PlayerLine<Figures: View>: View {
 
     var body: some View {
         Opens(route, said: Spoken.sentence([player.spoken] + said)) {
-            ListRow(player.name, note: note) {
-                Face(player: player)
-            } detail: {
-                Beside(alignment: .firstTextBaseline, spacing: 6) {
-                    PosTag(tag)
-                    if let detail { RowNote(detail) }
-                }
-            } figures: {
-                figures
-            }
+            ListRow(player.name, detail: detail, note: note) { Face(player: player) } figures: { figures }
         }
     }
 }
 
-/// A team in a list: its place, its name with a line under it, and a figure, opening its tray.
+/// A team in a list: its place, its name with a line under it, and a figure, opening its tray. Yours is filled.
 struct TeamLine<Trailing: View>: View {
     var place: Int?
     let team: TeamRef
-    let detail: String
+    var detail: String?
     var said: [String?] = []
     @ViewBuilder let figures: Trailing
-    @ScaledMetric(relativeTo: .body) private var places = 24.0
 
     var body: some View {
-        Opens(.team(team.id), said: Spoken.sentence([place.map(Figures.place), team.name, team.mine ? "your team" : nil, detail.replacingOccurrences(of: " · ", with: ", ")] + said)) {
-            HStack(spacing: 10) {
-                if let place { Text("\(place)").textRole(.rowFigure).foregroundStyle(Color.ink(.detail)).frame(minWidth: places, alignment: .trailing) }
-                ListRow(team.name) {
-                    Crest(team: team, size: 36)
-                } detail: {
-                    Beside(alignment: .firstTextBaseline, spacing: 6) {
-                        if team.mine { Tag("You", tone: .accent) }
-                        if !detail.isEmpty { RowNote(detail) }
-                    }
-                } figures: {
-                    figures
-                }
-            }
+        Opens(.team(team.id), said: Spoken.sentence([place.map(Figures.place), team.name, team.mine ? "your team" : nil, detail] + said)) {
+            ListRow(team.name, place: place, detail: detail, mine: team.mine) { Crest(team: team) } figures: { figures }
         }
     }
 }
 
-/// Whoever won it all, on the deep card, with how.
+/// Whoever won it all, on gold, with the games that did it.
 struct ChampionCard: View {
+    struct Round: Hashable {
+        let name: String
+        /// "+12.6", or "Bye".
+        let result: String
+        var opponent: TeamRef?
+
+        static func == (a: Round, b: Round) -> Bool { a.name == b.name && a.result == b.result }
+        func hash(into hasher: inout Hasher) { hasher.combine(name) }
+    }
+
     let team: TeamRef
+    var title = "Champion"
+    /// "Beat Mono Labels in the final".
     var line: String?
+    var score: String?
+    var rounds: [Round] = []
+    @Environment(\.dynamicTypeSize) private var size
 
     var body: some View {
-        HeroPanel {
-            Opens(.team(team.id), said: Spoken.sentence(["\(team.name) won the title", line])) {
-                VStack(spacing: 10) {
-                    Crest(team: team, size: 80)
-                    Tag("Champion", tone: .accent, icon: .league)
-                    Text(team.mine ? "You Won It All" : team.name).textRole(.trayTitle)
-                    if let line { Text(line).detailed() }
+        Opens(.team(team.id), said: Spoken.sentence([title, team.name, line, score.map(Spoken.figure)] + rounds.map { "\($0.name), \(Spoken.figure($0.result))" }), press: .tile) {
+            VStack(alignment: .leading, spacing: 22) {
+                Beside(alignment: .top, spacing: 14) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(title).textRole(.compact, weight: .semibold)
+                        Text(team.name).textRole(.banner).lineLimit(size.isAccessibilitySize ? nil : 3).minimumScaleFactor(0.7)
+                        if let line { Text(line).textRole(.prose) }
+                        if let score { Text(score).textRole(.figure).padding(.top, 4) }
+                    }
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    Crest(team: team, size: 92)
+                        .overlay(alignment: .bottomTrailing) {
+                            IconImage(.league, size: 24)
+                                .foregroundStyle(Ink.gold)
+                                .frame(width: 42, height: 42)
+                                .background(Ink.onGold, in: .circle)
+                                .offset(x: 6, y: 10)
+                                .dynamicTypeSize(...DynamicTypeSize.large)
+                        }
+                        .padding(.trailing, 6)
                 }
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity)
+                if !rounds.isEmpty { run }
+            }
+            .multilineTextAlignment(.leading)
+            .foregroundStyle(Ink.onGold)
+            .padding(Card.inset)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Ink.gold, in: .rect(cornerRadius: Card.radius, style: .continuous))
+        }
+        .onPage()
+    }
+
+    private var run: some View {
+        Beside(spacing: Card.seam) {
+            ForEach(Array(rounds.enumerated()), id: \.offset) { index, round in
+                let (first, last) = (index == 0, index == rounds.count - 1)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(round.name).textRole(.unit)
+                    HStack(spacing: 6) {
+                        if let opponent = round.opponent { Crest(team: opponent, size: 20) }
+                        Text(round.result).textRole(.detailFigure, weight: .semibold)
+                    }
+                    .frame(minHeight: 22)
+                }
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+                .padding(.horizontal, 10)
                 .padding(.vertical, 8)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(
+                    .white.opacity(0.35),
+                    in: UnevenRoundedRectangle(
+                        topLeadingRadius: first ? 16 : 5, bottomLeadingRadius: first ? 16 : 5, bottomTrailingRadius: last ? 16 : 5, topTrailingRadius: last ? 16 : 5,
+                        style: .continuous))
             }
         }
     }

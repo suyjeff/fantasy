@@ -25,12 +25,26 @@ import Testing
     for i in slice.rows.indices { (slice.rows[i].power, slice.rows[i].playoffs.text) = (nil, "–") }
     #expect(LeagueWords.columns(slice) == [.pf, .pa, .allPlay, .luck])
   }
+  @Test("One menu has the odds still open and the season's figures") func shown() throws {
+    let slice = try read("wk13", "standings", StandingsSlice.self), race = try read("wk13", "race", RaceSlice.self)
+    let shown = LeagueWords.shown(slice, race)
+    #expect(shown.map(\.title) == ["Playoff Odds", "Bye Odds", "Final Odds", "Title Odds", "Points For", "Points Against", "All-Play Record", "Luck", "Power Rank"])
+    #expect(slice.rows.allSatisfy { shown[0].figure($0, race) == $0.playoffs.text })
+    #expect(LeagueWords.shown(try read("results13", "standings"), try read("results13", "race")).first == .column(.pf))
+    #expect(LeagueWords.shown(try read("playoffs15", "standings"), try read("playoffs15", "race")).first == .odds(.title))
+  }
+  @Test("A run and a status are written out") func words() throws {
+    #expect(LeagueWords.streak("W7") == "won 7" && LeagueWords.streak("L1") == "lost 1" && LeagueWords.streak("") == nil)
+    #expect(LeagueWords.detail("8-6", "Bye") == "8-6, bye" && LeagueWords.detail("7-7", "Missed") == "7-7, missed playoffs")
+    let parts = try read("wk13", "power", PowerSlice.self).rows[0].parts
+    #expect(parts.map(LeagueWords.standing) == ["Far above average", "Far above average", "Average", "Above average", "Above average"])
+    #expect(LeagueWords.share(parts[0]) == "35% of score")
+  }
   @Test("The odds are the season's until the bracket is set, and then the title's") func odds() throws {
     let season = try read("wk13", "race", RaceSlice.self), bracket = try read("playoffs15", "race", RaceSlice.self)
     #expect(LeagueWords.odds(season) == LeagueWords.Odds.allCases)
-    #expect(LeagueWords.race(season) == "2 weeks left, 6 spots")
+    #expect(LeagueWords.scenarios(season) == "Pick who wins the last 2 weeks")
     #expect(LeagueWords.odds(bracket) == [.title])
-    #expect(LeagueWords.race(bracket) == nil)
     #expect(LeagueWords.odds(try read("results13", "race", RaceSlice.self)).isEmpty)
   }
 }

@@ -44,28 +44,28 @@ public enum SearchWords {
 
   // ---------- The rankings ----------
 
-  public static func position(_ pos: String) -> String { pos == "ALL" ? "All positions" : pos }
+  public static func position(_ pos: String) -> String { pos == "ALL" ? "All Positions" : pos }
   public static func own(_ own: OwnFilter) -> String {
     switch own {
-    case .all: "Everyone"
-    case .available: "Available"
-    case .rostered: "Rostered"
-    case .mine: "Your team"
+    case .all: "All Players"
+    case .available: "Free Agents"
+    case .rostered: "On a Team"
+    case .mine: "Your Team"
     }
   }
-  public static func basis(_ basis: PlayersBasis) -> String { basis == .ahead ? "Weeks ahead" : "So far" }
+  public static func basis(_ basis: PlayersBasis) -> String { basis == .ahead ? "Weeks Ahead" : "This Season" }
   /// What the two figures on every row are.
   public static func key(_ basis: PlayersBasis) -> String {
-    basis == .ahead ? "Projected points a week, and how many over a waiver pickup" : "Points a game, and wins added over a waiver pickup"
+    basis == .ahead ? "pts/wk, over a free agent" : "pts/game, wins added"
   }
 
-  /// "RB1 · DET · Square Corners".
-  public static func detail(_ row: PlayerRow) -> String { [row.posRank, row.player.nfl, row.standing].compactMap { $0 }.joined(separator: " · ") }
+  /// "RB1, DET, Square Corners".
+  public static func detail(_ row: PlayerRow) -> String { [row.posRank, row.player.nfl, row.standing].compactMap { $0 }.joined(separator: ", ") }
   /// His figure, and the one under it.
   public static func figures(_ row: PlayerRow, _ basis: PlayersBasis) -> (main: Figure, under: Figure) {
     basis == .ahead ? (row.perWeek, row.value) : (row.ppg, row.war)
   }
 
-  /// How long a read of yours lasts: "Week 13", or "Rest of season".
+  /// How long a projection of yours lasts: "Week 13", or "Rest of season".
   public static func lasts(_ read: SettingsSlice.Read) -> String { read.scope == .week ? "Week \(read.week)" : "Rest of season" }
 }

@@ -4,7 +4,7 @@ import Screens
 import Slices
 import SwiftUI
 
-/// Two to four players for one place in your lineup: who to start, by how much, and what would change it.
+/// Two to four players for one place in your lineup: who is likeliest to score the most, by how much, and what would change it.
 struct StartSitTray: View {
     let ids: [PlayerID]
     let league: League
@@ -18,92 +18,139 @@ struct StartSitTray: View {
     }
 }
 
+/// One of them: his odds, and what is known of his game.
+private struct Choice: Identifiable {
+    let option: StartSitOption
+    let player: PlayerRef
+    let facts: StartSitPlayer?
+    let picked: Bool
+    var id: PlayerID { player.id }
+
+    /// "vs CIN, Sun".
+    var game: String { [facts?.game, facts?.day].compactMap { $0 }.joined(separator: ", ") }
+    var spoken: String {
+        Spoken.sentence([
+            player.spoken, picked ? "the pick" : nil, option.top.isNone ? nil : "\(Spoken.figure(option.top.text)) to score most", "projected \(option.exp.text)",
+            facts.map { WeekWords.spoken(game: $0.game) }, facts?.day,
+        ])
+    }
+}
+
 private struct StartSitPage: View {
     let slice: StartSitSlice
+    @Environment(\.dynamicTypeSize) private var size
 
     var body: some View {
-        Panel {
-            if let problem = slice.problem { Text(problem).detailed() }
-            Lines(slice.options) { option($0) }
+        // In the order they were asked in, whoever has the place first.
+        let choices = slice.options.compactMap { option in
+            option.players.first.map { player in Choice(option: option, player: player, facts: slice.players.first { $0.player.id == player.id }, picked: option.key == slice.pick) }
         }
-        StartSitCase(slice: slice)
+        if let problem = slice.problem { Panel { Text(problem).textRole(.prose).fixedSize(horizontal: false, vertical: true) } }
+        if choices.count == 2 {
+            versus(choices[0], choices[1])
+        } else if !choices.isEmpty {
+            Panel("Odds to Score Most") { Lines(choices.sorted { ($0.option.top.n ?? 0) > ($1.option.top.n ?? 0) }) { line($0) } }
+        }
+        edge
+        ranges(choices.compactMap(\.facts))
+        if !slice.reasons.isEmpty { Panel("Reasons") { Reasons(slice.reasons.map { Reason($0) }).padding(.top, 4) } }
+        let defenses = choices.compactMap { choice in choice.facts?.matchup.map { Reason($0.text, $0.tone.drawn, claim: choice.player.short) } }
+        if !defenses.isEmpty { Panel("Opposing Defenses") { Reasons(defenses).padding(.top, 4) } }
+        if !slice.scenarios.isEmpty { Panel("Reasons to Switch") { Reasons(slice.scenarios.map { Reason($0.text) }).padding(.top, 4) } }
     }
 
-    @ViewBuilder private func option(_ option: StartSitOption) -> some View {
-        if let player = option.players.first {
-            let facts = slice.players.first { $0.player.id == player.id }
-            let picked = option.key == slice.pick
-            VStack(alignment: .leading, spacing: 6) {
-                PlayerLine(
-                    player, detail: facts.map { [$0.game, $0.day].compactMap { $0 }.joined(separator: " · ") },
-                    said: [picked ? "the pick" : nil, "projected \(option.exp.text)", option.top.isNone ? nil : "\(Spoken.figure(option.top.text)) to score the most", facts.map { WeekWords.spoken(game: $0.game) }]
-                ) {
-                    ScoreText(option.exp.text, .projected)
-                    if picked { Tag("Start", tone: .pos) }
-                }
-                if let top = option.top.n {
-                    HStack(spacing: 10) {
-                        Meter(top, of: 1, tone: picked ? .accent : .neutral)
-                        Text("\(option.top.text) to score more").detailed().lineLimit(1).fixedSize()
+    private func versus(_ a: Choice, _ b: Choice) -> some View {
+        Panel(inset: 8) {
+            Pair(.full, mine: a.picked ? .first : b.picked ? .second : nil) { ChoiceHalf(choice: $0 == .first ? a : b) }
+                .accessibilityHidden(true)
+                .overlay {
+                    let layout = size.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(spacing: 0))
+                    layout {
+                        ForEach([a, b]) { choice in Opens(.player(choice.id), said: choice.spoken, press: .tile) { Color.clear.frame(maxHeight: .infinity) } }
                     }
-                    .accessibilityHidden(true)
+                }
+        }
+    }
+
+    private func line(_ choice: Choice) -> some View {
+        Opens(.player(choice.id), said: choice.spoken) {
+            ListRow(choice.player.name, detail: choice.game, mine: choice.picked) {
+                Face(player: choice.player)
+            } figures: {
+                RowFigures(choice.option.top.text)
+                ScoreText(choice.option.exp.text, .projected, role: .detailFigure)
+            }
+        }
+    }
+
+    /// What the pick is worth, and what else to know about it.
+    @ViewBuilder private var edge: some View {
+        let odds = slice.odds.n.map { abs($0) >= 0.0005 } ?? false
+        let items = [
+            slice.points.isNone ? nil : StatItem("Projected edge", slice.points.text, unit: "pts"), odds ? StatItem("Win odds", slice.odds.text, tone: Tone.of(slice.odds.n ?? 0, edge: 0)) : nil,
+        ].compactMap { $0 }
+        if !items.isEmpty || slice.why != nil {
+            Panel {
+                VStack(alignment: .leading, spacing: 12) {
+                    if !items.isEmpty { StatCells(items) }
+                    if let why = slice.why { Text(why).textRole(.prose).fixedSize(horizontal: false, vertical: true) }
                 }
             }
         }
+        if let tip = slice.tip { Banner(tip, icon: .tip).onPage() }
+    }
+
+    @ViewBuilder private func ranges(_ players: [StartSitPlayer]) -> some View {
+        if players.count > 1 {
+            let facing = players.count == 2 && !size.isAccessibilitySize
+            Panel("Floor and Ceiling") {
+                HStack(spacing: Card.seam) {
+                    ForEach(Array(players.enumerated()), id: \.offset) { index, player in
+                        Text(player.player.short).textRole(.pill).lineLimit(1).minimumScaleFactor(0.7).padding(.horizontal, facing ? 10 : 0)
+                            .frame(maxWidth: .infinity, alignment: !facing ? .center : index == 0 ? .leading : .trailing)
+                    }
+                }
+                .padding(.vertical, 4)
+                .accessibilityHidden(true)
+                Comparison(
+                    [
+                        row("Ceiling", players, \.ceiling), row("Floor", players, \.floor), row("Boom", players, \.boom), row("Bust", players, \.bust, less: true),
+                        row("Odds to play", players, \.play),
+                    ], names: players.map(\.player.name))
+            }
+        }
+    }
+
+    /// The best is marked only where one is better than the rest.
+    private func row(_ label: String, _ players: [StartSitPlayer], _ figure: KeyPath<StartSitPlayer, Slices.Figure>, less: Bool = false) -> ComparisonRow {
+        let figures = players.map { $0[keyPath: figure] }, values = figures.map { $0.n ?? 0 }
+        let best = less ? values.min() : values.max()
+        let one = values.filter { $0 == best }.count == 1 && Set(figures.map(\.text)).count > 1
+        return ComparisonRow(label, figures.map(\.text), best: one ? values.firstIndex { $0 == best } : nil)
     }
 }
 
-/// By how much, why, and what would change it: the same for one player against another as for a pair.
-struct StartSitCase: View {
-    let slice: StartSitSlice
-    @State private var column = "ceiling"
+/// One of two, with his odds as the figure. What he is projected for gives way first.
+private struct ChoiceHalf: View {
+    let choice: Choice
+    @Environment(\.trails) private var trails
 
     var body: some View {
-        if !stats.isEmpty || slice.why != nil || slice.tip != nil {
-            Panel {
-                if !stats.isEmpty { StatGrid(stats) }
-                if let why = slice.why { Text(why).textRole(.prose).fixedSize(horizontal: false, vertical: true) }
-                if let tip = slice.tip { Callout(.insight, tip) }
-            }
+        Outward {
+            Face(player: choice.player, size: 36)
+            Text(choice.player.name).textRole(.compact, weight: .semibold).lineLimit(2).minimumScaleFactor(0.85)
         }
-        if !slice.reasons.isEmpty { Panel("Why") { Reasons(slice.reasons.map { Reason($0) }) } }
-        Panel("Range") {
-            FigureTable(ranked.map(Ranged.init), columns: Ranged.columns, chosen: $column, name: { $0.player.player.short })
+        .frame(minHeight: 40)
+        Text(choice.option.top.text).textRole(.score).contentTransition(.numericText()).lineLimit(1).minimumScaleFactor(0.6).padding(.top, 4)
+        Text("to score most").textRole(.detail).foregroundStyle(Ink.detail)
+        ViewThatFits(in: .horizontal) {
+            Outward { game; Spacer(minLength: 4); projected }
+            VStack(alignment: trails ? .trailing : .leading, spacing: 0) { game; projected }
         }
-        let matchups = ranked.compactMap { player in player.matchup.map { Reason($0.text, $0.tone.drawn, claim: "\(player.player.short) \(player.game)") } }
-        if !matchups.isEmpty { Panel("Matchups") { Reasons(matchups) } }
-        if !slice.scenarios.isEmpty {
-            Panel("What Would Change It") {
-                Lines(slice.scenarios) { Text($0.text).textRole(.prose).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading) }
-            }
-        }
+        .foregroundStyle(Ink.detail)
+        .padding(.top, 10)
     }
 
-    /// In the order they are weighed in above, the pick first, not the order they were asked in.
-    private var ranked: [StartSitPlayer] {
-        let order = slice.options.flatMap { $0.players.map(\.id) }
-        return order.compactMap { id in slice.players.first { $0.player.id == id } }
-    }
-
-    private var stats: [StatItem] {
-        var out: [StatItem] = []
-        if !slice.points.isNone { out.append(StatItem("Edge", slice.points.text, unit: "pts")) }
-        if !slice.odds.isNone { out.append(StatItem("Your win odds", slice.odds.text)) }
-        return out
-    }
-}
-
-private struct Ranged: Identifiable {
-    let player: StartSitPlayer
-    var id: PlayerID { player.player.id }
-
-    static var columns: [FigureColumn<Ranged>] {
-        [
-            FigureColumn("ceiling", "Ceiling") { $0.player.ceiling.text },
-            FigureColumn("floor", "Floor") { $0.player.floor.text },
-            FigureColumn("boom", "Boom") { $0.player.boom.text },
-            FigureColumn("bust", "Bust") { $0.player.bust.text },
-            FigureColumn("play", "To play") { $0.player.play.text },
-        ]
-    }
+    private var game: some View { Text(choice.game).textRole(.detail).lineLimit(1) }
+    private var projected: some View { Text(choice.option.exp.text).textRole(.detailFigure).lineLimit(1) }
 }

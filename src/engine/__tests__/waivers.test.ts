@@ -128,7 +128,7 @@ describe('streaming', () => {
       [2, 'AAA', 18],
     ])
     const why = streamReasons(rows[1], 'QB').map((r) => r.text)
-    expect(why).toContain('Picking up adds (900 today)')
+    expect(why).toContain('900 adds today')
   })
   it('compares against the starter he would replace when you start two', () => {
     const { rows, mine } = streamRows({

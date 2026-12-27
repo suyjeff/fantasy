@@ -55,7 +55,7 @@ const facts = (over: Partial<ShareFacts> = {}): ShareFacts => ({
   leverage: { playoffs: 0.041, title: 0.012 },
   fill: { slot: 'WR2', before: 7, after: 12.5 },
   consensus: 1.4,
-  form: { jj: { kind: 'buy-low', name: 'Jefferson', text: 'down week: 4.2 vs 14.0 expected' } },
+  form: { jj: { kind: 'buy-low', name: 'Jefferson', text: 'scored 4.2, projected 14.0' } },
   ...over,
 })
 const names = (rid: number) => ({ 1: 'Sender FC', 2: 'Recipients', 3: 'Third Wheel' })[rid] ?? `Team ${rid}`
@@ -91,9 +91,9 @@ describe('what a pitch may show', () => {
     expect(byKey(facts({ read: read({}, { lineup: 2, perWeek: weeks([2]), weeksBetter: 1 }) })).weeks.reason).toBe('only one week left')
   })
   it('shows their playoff odds only when they rise, in a two-team deal, once simulated', () => {
-    expect(byKey(facts()).odds.stats[0]).toMatchObject({ label: 'Playoff odds', value: '+4.1', unit: 'pt', sub: 'title +1.2 pt' })
+    expect(byKey(facts()).odds.stats[0]).toMatchObject({ label: 'Playoff odds', value: '+4.1', unit: 'pt', sub: 'title odds +1.2%' })
     // With the odds after the trade, the odds themselves lead the note, so the change never reads as fantasy points.
-    expect(byKey(facts({ leverage: { playoffs: 0.116, title: 0.03, after: 0.6 } })).odds.stats[0]).toMatchObject({ value: '+11.6', unit: 'pt', sub: '48% → 60% · title +3.0 pt' })
+    expect(byKey(facts({ leverage: { playoffs: 0.116, title: 0.03, after: 0.6 } })).odds.stats[0]).toMatchObject({ value: '+11.6', unit: 'pt', sub: 'was 48%, now 60%; title odds +3.0%' })
     expect(byKey(facts({ leverage: { playoffs: -0.03, title: 0 } })).odds).toMatchObject({ available: false, reason: 'their playoff odds drop' })
     expect(byKey(facts({ leverage: { playoffs: 0.001, title: 0 } })).odds.reason).toBe('their playoff odds hold steady')
     // A title bump alone still helps them.
@@ -131,10 +131,10 @@ describe('what a pitch may show', () => {
     expect(byKey(facts()).faab.reason).toBe('no FAAB comes their way')
   })
   it('frames timing only in their favour: a buy-low they get, a sell-high they send', () => {
-    expect(byKey(facts()).momentum.stats[0]).toMatchObject({ value: 'Buy low', sub: 'Jefferson: down week: 4.2 vs 14.0 expected' })
+    expect(byKey(facts()).momentum.stats[0]).toMatchObject({ value: 'Buy low', sub: 'Jefferson: scored 4.2, projected 14.0' })
     // A buy-low they would send is your edge, not theirs.
     expect(byKey(facts({ form: { cmc: { kind: 'buy-low', name: 'McCaffrey', text: 'x' } } })).momentum.available).toBe(false)
-    expect(byKey(facts({ form: { cmc: { kind: 'sell-high', name: 'McCaffrey', text: 'big week' } } })).momentum.stats[0].value).toBe('Sell high')
+    expect(byKey(facts({ form: { cmc: { kind: 'sell-high', name: 'McCaffrey', text: 'scored 9.0, projected 4.0' } } })).momentum.stats[0].value).toBe('Sell high')
     // A sell-high they would get reads well to nobody.
     expect(byKey(facts({ form: { jj: { kind: 'sell-high', name: 'Jefferson', text: 'x' } } })).momentum.available).toBe(false)
   })

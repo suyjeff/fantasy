@@ -45,11 +45,16 @@ public enum WeekWords {
 
   /// Your matchup while the week is being played: from its first kickoff until every game's score is settled.
   public static func live(_ week: WeekSlice) -> MatchupRow? { week.phase == .live ? week.matchup : nil }
-  /// "3 left · 3 on now", for starters who still have points to score. Nil with nobody to count, as with no projections.
+  /// "3 playing" and "3 to play", for starters who still have points to score, those on now first. Nobody to count, as with
+  /// no projections, is no pieces.
+  public static func toPlay(_ side: SideScore, over: Bool) -> [String] {
+    if over || (side.left == 0 && side.playing == 0 && side.final > 0) { return ["All played"] }
+    return [side.playing > 0 ? "\(side.playing) playing" : nil, side.left > 0 ? "\(side.left) to play" : nil].compactMap { $0 }
+  }
+  /// The same on one line. Nil with nobody to count.
   public static func left(_ side: SideScore, over: Bool) -> String? {
-    if over || (side.left == 0 && side.playing == 0 && side.final > 0) { return "All done" }
-    if side.left == 0, side.playing == 0 { return nil }
-    return side.playing > 0 ? "\(side.left) left · \(side.playing) on now" : "\(side.left) left"
+    let pieces = toPlay(side, over: over)
+    return pieces.isEmpty ? nil : pieces.joined(separator: ", ")
   }
   /// Where a score that isn't a projection or a final is heading.
   public static func heading(_ side: SideScore) -> String? {
@@ -58,8 +63,8 @@ public enum WeekWords {
     case .proj, .final: nil
     }
   }
-  public static func decided(_ by: String?, over: Bool) -> String? {
-    by.map { "\($0) \(over ? "decided" : $0.contains(" and ") ? "decide" : "decides") it" }
+  public static func decided(_ by: String?, over _: Bool) -> String? {
+    by.map { "\($0.contains(" and ") ? "Key players" : "Key player"): \($0)" }
   }
 
   // ---------- What to do ----------
@@ -93,7 +98,7 @@ public enum WeekWords {
   public static func stakes(_ stake: Stake?) -> [Line] {
     guard let stake else { return [] }
     if stake.now.isNone { return stake.win.isNone ? [] : [Line(label: stake.label, value: stake.win.text)] }
-    return [Line(label: "\(stake.label) now", value: stake.now.text), Line(label: "With a win", value: stake.win.text), Line(label: "With a loss", value: stake.loss.text)]
+    return [Line(label: "Now", value: stake.now.text), Line(label: "With a win", value: stake.win.text), Line(label: "With a loss", value: stake.loss.text)]
       .filter { $0.value != Figure.none }
   }
 
@@ -123,11 +128,11 @@ public enum WeekWords {
     game.hasPrefix("@ ") ? "at " + game.dropFirst(2) : game.hasPrefix("vs ") ? "against " + game.dropFirst(3) : game
   }
 
-  /// "@ NYG · Q4 8:30", "vs DAL · Mon, Dec 7", or that he's off. Nil with no schedule to say.
+  /// "@ NYG, Q4 8:30", "vs DAL, Mon, Dec 7", or that he's off. Nil with no schedule to say.
   public static func game(_ side: SlotSide) -> String? {
     guard let game = side.game else { return nil }
     if isBye(game) { return "Bye" }
-    return [game, side.clock ?? (side.score.kind == .final ? "Final" : side.day)].compactMap { $0 }.joined(separator: " · ")
+    return [game, side.clock ?? (side.score.kind == .final ? "Final" : side.day)].compactMap { $0 }.joined(separator: ", ")
   }
   /// The same, said.
   public static func spokenGame(_ side: SlotSide) -> [String?] {
@@ -140,19 +145,21 @@ public enum WeekWords {
 
   // ---------- The reveal ----------
 
-  /// The week's Power Rank: in and unseen, seen, or still to drop.
+  /// The week's Power Rank: in and unseen, seen, or still to come out.
   public struct Reveal: Equatable, Sendable {
     public var title: String
+    /// "Out now", when it is unseen, or when it comes out. Empty once seen.
     public var detail: String
+    public var seen: Bool
     public var locked: Bool
     /// The week to play, once it is out.
     public var week: Int?
   }
   public static func reveal(_ card: RevealCard, _ phase: WeekPhase) -> Reveal? {
     // Once games are on, what is out is old news and what is coming isn't.
-    if let week = card.week, card.hold == nil || phase == .reveal { return Reveal(title: "Week \(week) Power Rank", detail: card.seen ? "Seen" : "Ready", locked: false, week: week) }
+    if let week = card.week, card.hold == nil || phase == .reveal { return Reveal(title: "Week \(week) Power Rank", detail: card.seen ? "" : "Out now", seen: card.seen, locked: false, week: week) }
     guard let hold = card.hold else { return nil }
-    return Reveal(title: "Week \(hold.week) Power Rank", detail: [hold.drops, hold.in].compactMap { $0 }.joined(separator: " · "), locked: true)
+    return Reveal(title: "Week \(hold.week) Power Rank", detail: hold.drops, seen: false, locked: true)
   }
 }
 

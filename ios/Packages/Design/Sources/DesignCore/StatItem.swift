@@ -22,8 +22,12 @@ public struct StatItem: Hashable, Sendable {
   /// From 0 to 1, for a short bar beside the note: odds and shares.
   public let share: Double?
   public let tone: Tone
+  /// What the UI tests call it.
+  public let id: String?
+  private let said: String?
 
-  public init(_ label: String, _ value: String, unit: String? = nil, note: Note? = nil, share: Double? = nil, tone: Tone = .neutral) {
+  /// `said` is for VoiceOver, where the label is short for something.
+  public init(_ label: String, _ value: String, unit: String? = nil, note: Note? = nil, share: Double? = nil, tone: Tone = .neutral, said: String? = nil, id: String? = nil) {
     let blank = Spoken.figure(value) == "no figure"
     self.label = label
     self.value = value
@@ -32,9 +36,11 @@ public struct StatItem: Hashable, Sendable {
     if blank, case .versus = note { self.note = nil } else { self.note = note }
     self.share = share
     self.tone = tone
+    self.said = said
+    self.id = id
   }
 
   public var spoken: String {
-    Spoken.sentence([label, [Spoken.figure(value), unit].compactMap { $0 }.joined(separator: " "), note?.spoken])
+    said ?? Spoken.sentence([label, [Spoken.figure(value), unit].compactMap { $0 }.joined(separator: " "), note?.spoken])
   }
 }

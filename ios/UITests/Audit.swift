@@ -5,13 +5,14 @@ extension XCTestCase {
     /// Reports everything one screen's audit finds, not only the first, since a run takes over half an hour.
     @MainActor
     func auditScreen(_ app: XCUIApplication, _ types: XCUIAccessibilityAuditType, _ name: String) throws {
-        // Text in the bar and in segments is the system's, which keeps it at one size and shows it large when held.
-        let fixed = [app.navigationBars.firstMatch, app.segmentedControls.firstMatch].filter { $0.exists }.map { $0.frame }
+        // Text in the bar is the system's, which keeps it at one size and shows it large when held.
+        let fixed = [app.navigationBars.firstMatch].filter { $0.exists }.map { $0.frame }
         // What shows through the bars' glass is out of focus on purpose, and the tab bar fades what is under it.
         let live = app.buttons["live-accessory"].firstMatch
-        let glass = [app.navigationBars.firstMatch, app.tabBars.firstMatch, live].filter { $0.exists }.map { $0.frame.insetBy(dx: 0, dy: -12) }
+        let floating = [live, app.buttons["build"].firstMatch, app.buttons["again"].firstMatch, app.staticTexts["what if"].firstMatch, app.staticTexts["verdict"].firstMatch]
+        let glass = ([app.navigationBars.firstMatch, app.tabBars.firstMatch] + floating).filter { $0.exists }.map { $0.frame.insetBy(dx: 0, dy: -12) }
             // The clock's strip over the bar is glass too.
-            .map { $0.minY < 120 ? $0.union(CGRect(x: 0, y: 0, width: $0.width, height: 1)) : $0 }
+            .map { $0.minY < 120 ? $0.union(CGRect(x: 0, y: 0, width: $0.width, height: 1)) : $0 } + head(app)
         // The keyboard's row of suggestions, and the tab bar's button once the bar has shrunk, are the system's.
         let keyboard = app.keyboards.firstMatch
         let system = (keyboard.exists ? [keyboard.frame.insetBy(dx: 0, dy: -50)] : []) + (app.tabBars.firstMatch.exists ? [app.tabBars.firstMatch.frame] : [])
@@ -25,7 +26,6 @@ extension XCTestCase {
             // Captions stop shrinking at 11pt below the default size, as the system's own do.
             if issue.auditType == .dynamicType, issue.compactDescription.contains("partially") { return true }
             // It measures words against the glass's own highlights. ContrastTests holds these colours to 4.5:1.
-            if issue.auditType == .contrast, issue.element?.identifier.hasPrefix("glass-") == true { return true }
             if issue.auditType == .contrast, !frame.isEmpty, frame.maxY > faded || glass.contains(where: { $0.intersects(frame) }) { return true }
             // An injury on a picture's corner: it measures the letters against the photo round them. ContrastTests holds these too.
             if issue.auditType == .contrast, ["Q", "D", "O", "IR", "PUP", "SUS"].contains(issue.element?.label), frame.height < 20 { return true }
@@ -38,8 +38,6 @@ extension XCTestCase {
             if issue.auditType == .textClipped {
                 guard let element = issue.element, ![.textField, .searchField].contains(element.elementType) else { return true }
                 if fixed.contains(where: { $0.contains(frame) }) { return true }
-                // The gallery's samples of a score are named by their typeface, which isn't in the picture.
-                if element.label.hasPrefix("Score 104.2 in ") { return true }
                 // A last letter's overhang reads as clipped too, so whether it is whole is read off the picture below.
                 clipped.append((element.label, frame))
                 return true
@@ -55,6 +53,16 @@ extension XCTestCase {
         if unreached { found += try textOutOfReach(app).map { "No element covers the text \($0)" } }
         found += try cutShort(clipped, app).map { "Text clipped [\($0.label) at \($0.frame)]" }
         for issue in found { XCTFail("\(name): \(issue)") }
+    }
+
+    /// The top of a tab, to the end of its name or of the control that switches its parts: the page goes under it.
+    @MainActor
+    private func head(_ app: XCUIApplication) -> [CGRect] {
+        let parts = app.buttons.matching(NSPredicate(format: "label IN %@", ["Lineup", "Waivers", "Roster", "Ideas", "Targets", "Power Rank", "Standings", "Bracket"]))
+        guard app.tabBars.firstMatch.exists else { return [] }
+        let ends = ([app.staticTexts["title"].firstMatch].filter { $0.exists } + (0..<parts.count).map { parts.element(boundBy: $0) }).map { $0.frame.maxY }
+        // A menu further down can have the same name.
+        return ends.filter { $0 < app.frame.height / 2 }.max().map { [CGRect(x: 0, y: 0, width: app.frame.width, height: $0 + 12)] } ?? []
     }
 
     /// Audits a tray pulled all the way up. Part way up the system draws it a little smaller than it is, which reads as clipped

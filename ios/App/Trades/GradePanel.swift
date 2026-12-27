@@ -4,7 +4,7 @@ import Screens
 import Slices
 import SwiftUI
 
-/// Whether you think they would take it, which moves your own odds for trades like it. Only for two teams and no money.
+/// Whether you think they would accept, which moves your own odds for trades like it. Only for two teams and no FAAB.
 struct GradePanel: View {
     let slice: DealSlice
     let league: League
@@ -13,16 +13,25 @@ struct GradePanel: View {
 
     var body: some View {
         if let me = slice.deal.teams.first, let trade = TradeArg(slice.deal, from: me), !slice.whys.isEmpty {
-            Panel("Would They Take It?", footnote: "Yours alone. It moves the odds you see for trades like this one.") {
-                Picker("Would they take it?", selection: Binding { slice.graded } set: { save(GradeArg(trade, $0)) }) {
-                    ForEach(Grade.allCases, id: \.self) { Text(TradeWords.grade($0)).tag(Grade?.some($0)) }
+            let title = "Your Guess: Will They Accept?"
+            Panel(title) {
+                VStack(alignment: .leading, spacing: 12) {
+                    Segments(title, selection: Binding { slice.graded } set: { save(GradeArg(trade, $0)) }, options: Grade.allCases.map { (value: Grade?.some($0), title: TradeWords.grade($0)) })
+                    if slice.graded == .no {
+                        Beside {
+                            Text("Reason").textRole(.name).accessibilityHidden(true)
+                            Spacer(minLength: 0)
+                            OptionMenu("Reason", selection: why(trade), options: whys, look: .words)
+                        }
+                        .frame(minHeight: 32)
+                    }
+                    Beside(spacing: 12) {
+                        Footnote("Changes the odds you see on similar trades. Only you see it.")
+                        if slice.graded != nil { Button("Clear") { save(GradeArg(trade, nil)) }.contentAction().accessibilityLabel("Clear your guess") }
+                    }
+                    if let trouble { Text(trouble).textRole(.prose).toned(.neg).fixedSize(horizontal: false, vertical: true) }
                 }
-                .pickerStyle(.segmented)
-                if slice.graded == .no {
-                    OptionMenu("Why not", selection: why(trade), options: whys)
-                }
-                if slice.graded != nil { Button("Clear") { save(GradeArg(trade, nil)) }.frame(minHeight: 44) }
-                if let trouble { Text(trouble).textRole(.rowDetail).toned(.neg) }
+                .padding(.top, 2)
             }
             .sensoryFeedback(.tick, trigger: saved)
         }
@@ -30,9 +39,7 @@ struct GradePanel: View {
 
     /// Which of the reasons it is, by where it stands in the list: two can be about players they won't move.
     private var whys: [OptionMenu<Int?>.Option] {
-        var out = [OptionMenu<Int?>.Option(nil, "Say why")]
-        for (index, why) in slice.whys.enumerated() { out.append(.init(index, why.label.prefix(1).uppercased() + why.label.dropFirst())) }
-        return out
+        [.init(nil, "Choose a reason")] + slice.whys.enumerated().map { index, why in .init(index, why.label) }
     }
     private func why(_ trade: TradeArg) -> Binding<Int?> {
         Binding { slice.why.flatMap { why in slice.whys.firstIndex { $0.key == why } } } set: { index in

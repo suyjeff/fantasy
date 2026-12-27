@@ -150,7 +150,7 @@ export const suggestBid = (
   }
 
   if (broke)
-    reasons.push({ text: minBid ? `You have $${mine} left, under the league's $${minBid} minimum bid` : 'You have no FAAB left, so only a $0 bid is possible', tone: 'neg' })
+    reasons.push({ text: minBid ? `You have $${mine} left, under the league’s $${minBid} minimum bid` : 'You have no FAAB left, so only a $0 bid is possible', tone: 'neg' })
   if (streamer) {
     reasons.push({ text: 'Kickers and defenses change hands weekly: bid the minimum', tone: 'neutral' })
     return { bid, low: Math.min(mine, minBid), high: Math.max(Math.min(mine, minBid), bid), tier, reasons }

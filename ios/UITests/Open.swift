@@ -15,6 +15,26 @@ extension XCTestCase {
         return app
     }
 
+    /// A tab, and one of its parts by its name.
+    @MainActor
+    func go(_ app: XCUIApplication, to tab: String, _ part: String? = nil) {
+        app.tabBars.buttons[tab].firstMatch.tap()
+        let button = segment(part ?? ["Team": "Lineup", "Trades": "Ideas"][tab] ?? "Power Rank", of: tab, app)
+        XCTAssertTrue(button.waitForExistence(timeout: 20), "\(tab) didn't open")
+        if part != nil { button.tap() }
+    }
+    /// The button for a part, in the control that is named after its tab.
+    @MainActor
+    func segment(_ part: String, of tab: String, _ app: XCUIApplication) -> XCUIElement {
+        app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", tab)).buttons[part].firstMatch
+    }
+
+    /// Scrolls until it can be tapped. A list's rows aren't there at all until they are near.
+    @MainActor
+    func reach(_ element: XCUIElement, _ app: XCUIApplication) {
+        for _ in 0..<10 where !element.isHittable { app.swipeUp(velocity: .slow) }
+    }
+
     /// Picks from one of a page's menus.
     @MainActor
     func pick(_ option: String, from menu: String, _ app: XCUIApplication) {

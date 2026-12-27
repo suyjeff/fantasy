@@ -306,17 +306,17 @@ export const dealTier = (input: {
   const who = st ? `${name}, ${describeStanding(st)},` : 'a player'
   const share = giveV > 0 ? getV / giveV : 1
   const gap = giveV - getV
-  const back = gets.length ? 'spare parts' : `$${Math.max(0, input.faab?.dollars ?? 0)} FAAB`
+  const back = gets.length ? 'bench players' : `$${Math.max(0, input.faab?.dollars ?? 0)} FAAB`
   const bestBack = gets.reduce((a, id) => Math.max(a, ROLE_ORDER[roleOf(id)]), 0)
 
   if (nothingBack) {
     const none = (input.faab?.dollars ?? 0) > 0 ? `$${input.faab!.dollars} FAAB` : 'nothing'
-    return role === 'scrub' ? out('overpay', st ? `nothing back for ${name}, a cut candidate` : 'nothing back') : out('nonsense', `would never happen: ${who} for ${none}`)
+    return role === 'scrub' ? out('overpay', st ? `nothing back for ${name}, a cut candidate` : 'nothing back') : out('nonsense', `unrealistic: ${who} for ${none}`)
   }
   // A star for bench pieces, or a starter for a cut candidate.
-  if (role === 'star' && bestBack <= ROLE_ORDER.useful && share < LOPSIDED.nonsense.star) return out('nonsense', `would never happen: ${who} for ${back}`)
+  if (role === 'star' && bestBack <= ROLE_ORDER.useful && share < LOPSIDED.nonsense.star) return out('nonsense', `unrealistic: ${who} for ${back}`)
   if (ROLE_ORDER[role] >= ROLE_ORDER.starter && (st?.starts ?? true) && bestBack === 0 && share < LOPSIDED.nonsense.starter)
-    return out('nonsense', `would never happen: ${who} for ${gets.length ? 'a bench scrap' : back}`)
+    return out('nonsense', `unrealistic: ${who} for ${gets.length ? 'a bench player' : back}`)
   // Lopsided only when nothing as good comes back: a star for a lesser star is a steep ask, not an insult.
   const { lopsided, overpay } = LOPSIDED
   if (bestBack < ROLE_ORDER[role] && gap >= lopsided.gap && share < lopsided.share)

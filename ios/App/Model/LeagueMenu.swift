@@ -4,14 +4,8 @@ import Screens
 import Slices
 import SwiftUI
 
-/// Your team's picture and a menu's arrow, leading on every tab's root: which league this is, the way to another or to an earlier season, and Settings.
-struct LeagueMenu: ToolbarContent {
-    var body: some ToolbarContent {
-        ToolbarItem(placement: .topBarLeading) { LeagueButton() }
-    }
-}
-
-private struct LeagueButton: View {
+/// Your team's picture, at the end of Week's title: it opens Settings, and held, another league or an earlier season.
+struct LeagueButton: View {
     @Environment(AppModel.self) private var app
 
     var body: some View {
@@ -25,18 +19,19 @@ private struct LeagueButton: View {
                     Picker("Season", selection: app.choice(of: seasons)) { ForEach(seasons) { Text($0.name).tag($0.id) } }.pickerStyle(.menu)
                 }
             }
-            Section(app.league?.settings?.league ?? app.league?.about?.league ?? "League") {
-                Button { app.trail.open(.settings) } label: { Label(SettingsWords.title, icon: .settings) }
-            }
+            Button { app.trail.open(.settings) } label: { Label(SettingsWords.title, icon: .settings) }
         } label: {
-            // The arrow says it opens a menu. The glass round both starts at the margin the page's words do.
-            HStack(spacing: 2) {
-                if let me = app.me { Crest(team: me, size: 28) } else { IconImage(.account, size: 24) }
-                IconImage(.choose, size: 14).foregroundStyle(Color.ink(.detail))
+            Group {
+                if let me = app.me { Crest(team: me) } else { IconImage(.account, size: 28).foregroundStyle(Ink.accent) }
             }
-            .frame(minHeight: 44)
+            .frame(minWidth: 44, minHeight: 44, alignment: .trailing)
+            .contentShape(Rectangle())
+        } primaryAction: {
+            app.trail.open(.settings)
         }
-        .accessibilityLabel("League")
+        .buttonStyle(.plain)
+        .accessibilityLabel("League and settings")
+        .accessibilityIdentifier("League")
     }
 }
 

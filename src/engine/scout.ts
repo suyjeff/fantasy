@@ -64,6 +64,7 @@ export const availabilityDrag = (data: LeagueData, analysis: Analysis, ids: stri
 }
 
 const GROUP: Record<string, string> = { SUPER_FLEX: 'Superflex', FLEX: 'Flex', REC_FLEX: 'Flex', WRRB_FLEX: 'Flex' }
+const GROUP_LABEL: Record<string, string> = { QB: 'Quarterbacks', RB: 'Running backs', WR: 'Wide receivers', TE: 'Tight ends', K: 'Kicker', DEF: 'Defense' }
 
 export const scoutTeam = (data: LeagueData, analysis: Analysis, models: Models, rosterId: number): Scouting => {
   const facts: ScoutFact[] = []
@@ -86,7 +87,7 @@ export const scoutTeam = (data: LeagueData, analysis: Analysis, models: Models, 
       if (Math.abs(v.gap) < MIN.slot) continue
       facts.push({
         key: `pos:${g}`,
-        label: g === 'DEF' ? 'Defense' : g === 'K' ? 'Kicker' : g === 'Flex' || g === 'Superflex' ? g : `${g} room`,
+        label: GROUP_LABEL[g] ?? g,
         value: v.gap,
         unit: '/wk',
         detail: v.starters.join(', '),
@@ -103,10 +104,10 @@ export const scoutTeam = (data: LeagueData, analysis: Analysis, models: Models, 
     if (Math.abs(edge) >= MIN.efficiency) {
       facts.push({
         key: 'efficiency',
-        label: 'Lineup calls',
+        label: 'Lineup decisions',
         value: edge,
         unit: '/wk',
-        detail: `starts ${Math.abs(rating.lineupGap).toFixed(1)} projected points a week below its best lineup, league ${Math.abs(models.forecast.leagueGap).toFixed(1)}`,
+        detail: `Loses ${Math.abs(rating.lineupGap).toFixed(1)} projected points a week to its lineup choices. League average ${Math.abs(models.forecast.leagueGap).toFixed(1)}.`,
         weight: Math.abs(edge),
       })
     }
@@ -122,13 +123,13 @@ export const scoutTeam = (data: LeagueData, analysis: Analysis, models: Models, 
         .filter((id) => (data.context[id]?.[key] ?? 0) >= 0.5)
         .sort((a, b) => (data.context[b]?.[key] ?? 0) - (data.context[a]?.[key] ?? 0))
         .slice(0, 3)
-      // The rooms above are measured after this, so it overlaps them rather than adding to them.
+      // The positions are measured after this, so it overlaps them rather than adding to them.
       facts.push({
         key: 'availability',
         label: drag < 0 ? 'Injuries' : 'Covering injuries',
         value: drag,
         unit: '/wk',
-        detail: `${who.length ? who.map(name).join(', ') : drag < 0 ? 'likely absences' : 'teammates out'}; counted in the positions above`,
+        detail: `${who.length ? who.map(name).join(', ') : drag < 0 ? 'likely absences' : 'teammates out'}`,
         weight: Math.abs(drag),
         players: who,
       })
@@ -143,7 +144,7 @@ export const scoutTeam = (data: LeagueData, analysis: Analysis, models: Models, 
       label: 'Luck',
       value: season.luck,
       unit: 'wins',
-      detail: `${recordText(season)} on scores that earn ${season.expectedWins.toFixed(1)} wins against everyone`,
+      detail: `${recordText(season)} on scores worth ${season.expectedWins.toFixed(1)} wins`,
       weight: Math.abs(season.luck) * PTS_PER_WIN,
     })
   }

@@ -23,14 +23,8 @@ final class WeekTests: XCTestCase {
                 seen.contains { element in figures.allSatisfy { element.label.contains(said($0)) } }, "\(league): \(what) doesn't say \(figures)")
         }
 
-        // The live score over the tab bar, while there is one.
-        let accessory = seen.first { $0.id == "live-accessory" }
-        XCTAssertEqual(accessory != nil, week.phase.string == "live" && week.matchup.exists, "\(league): the live score")
-        if let accessory {
-            for side in [week.matchup.a, week.matchup.b] {
-                XCTAssertTrue(accessory.label.contains(said(side.score.value.figure ?? "none")), "\(league): the live score says \(accessory.label)")
-            }
-        }
+        // The live score would say the same as the matchup, while that is in sight.
+        XCTAssertNil(seen.first { $0.id == "live-accessory" }, "\(league): the live score is there twice")
 
         // The first look: both scores, the odds, who is left and the next decision, above the tab bar.
         if week.matchup.exists {
@@ -43,6 +37,19 @@ final class WeekTests: XCTestCase {
                 XCTAssertLessThanOrEqual(shown.frame.maxY, bottom, "\(league): the next decision is under the tab bar")
             }
         }
+
+        // On another tab it is over the tab bar, while there is one.
+        app.tabBars.buttons["Team"].firstMatch.tap()
+        let accessory = app.buttons["live-accessory"].firstMatch
+        XCTAssertEqual(accessory.waitForExistence(timeout: 3), week.phase.string == "live" && week.matchup.exists, "\(league): the live score")
+        if accessory.exists {
+            for side in [week.matchup.a, week.matchup.b] {
+                XCTAssertTrue(said(accessory.label).contains(said(side.score.value.figure ?? "none")), "\(league): the live score says \(accessory.label)")
+            }
+        }
+        app.tabBars.buttons["Week"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["title"].firstMatch.waitForExistence(timeout: 10), "\(league) didn't come back to Week")
+        Thread.sleep(forTimeInterval: 1)
     }
 
     /// The top of the tab bar, or of the live score over it.
@@ -60,7 +67,9 @@ final class WeekTests: XCTestCase {
             }
         }
         if week.matchup.exists {
-            let left = [week.matchup.a, week.matchup.b].map { side in side.left.string == "0" ? nil : "\(side.left.string) left" }
+            let left = [week.matchup.a, week.matchup.b].flatMap { side in
+                [side.playing.string == "0" ? nil : "\(side.playing.string) playing", side.left.string == "0" ? nil : "\(side.left.string) to play"]
+            }
             row("matchup", sides(week.matchup) + left + [week.decidedBy.string])
         }
         for other in week.others.items { row("other matchup", sides(other)) }
@@ -70,9 +79,10 @@ final class WeekTests: XCTestCase {
             let live = playing.score.kind.string == "live"
             row("player", [playing.player.name.string, playing.score.value.figure, live ? playing.expect.figure : nil, live ? playing.clock.string : nil, playing.line.string])
         }
-        for game in week.games.items {
+        // Only those with somebody of yours or theirs in them.
+        for game in week.games.items where !game.mine.items.isEmpty || !game.theirs.items.isEmpty {
             let scores = game.awayScore.exists ? ["\(game.away.string) \(game.awayScore.string)", "\(game.home.string) \(game.homeScore.string)"] : [game.away.string, game.home.string]
-            row("NFL game", scores + (game.mine.items + game.theirs.items).map(\.short.string) + [game.state.string == "final" ? nil : game.swing.figure])
+            row("NFL game", scores + (game.mine.items + game.theirs.items).map(\.short.string) + [game.state.string == "final" ? nil : game.swing.figure?.replacingOccurrences(of: "±", with: "plus or minus ")])
         }
         for stake in [week.stakes.win, week.stakes.loss, week.stakes.now] { if let figure = stake.figure { row("stakes", [figure]) } }
         if week.phase.string == "reveal", week.last.exists { row("last result", [week.last.mine.figure, week.last.theirs.figure, week.last.opponent.name.string]) }
@@ -158,12 +168,17 @@ final class WeekTests: XCTestCase {
         let player = try Fixture.read("live13", "matchup").pairs.items[0].a.player.id.string
         app.buttons["open player/\(player)"].firstMatch.tap()
         try look("player", "player/\(player)")
+        // At the end of his page.
         let team = week.matchup.a.team.id.string
-        app.buttons["open team/\(team)"].firstMatch.tap()
+        let his = app.buttons["open team/\(team)"].firstMatch
+        reach(his, app)
+        his.tap()
         try look("team", "team/\(team)")
         for route in ["team/\(team)", "player/\(player)", matchup] { app.buttons["route \(route)"].tap() }
         let game = week.games.items[0].key.string
-        app.buttons["open game/\(game)"].firstMatch.tap()
+        let row = app.buttons["open game/\(game)"].firstMatch
+        reach(row, app)
+        row.tap()
         try look("game", "game/\(game)")
     }
 
@@ -185,6 +200,7 @@ final class WeekTests: XCTestCase {
         XCTAssertFalse(mine.exists, "There is a read before one is set")
         // The tool aims a little off now and then, as a finger does.
         let slider = app.sliders["your-read"]
+        reach(slider, app)
         let read = "minus 25 percent"
         for tries in 0..<4 where !said(slider.value as? String ?? "").contains(read) {
             slider.adjust(toNormalizedSliderPosition: 1.0 / 6 - 0.04 * Double(tries))
@@ -224,7 +240,7 @@ final class WeekTests: XCTestCase {
         let first = try open("wk5")
         try check(first, "wk5")
         try auditScreen(first, .all, "week-wk5-light")
-        for (state, words) in [("saved", "From 3h ago, updating"), ("loading", "Reading rosters"), ("failed", "Couldn't Open Your League"), ("trouble", "Sleeper didn't answer.")] {
+        for (state, words) in [("saved", "From 3h ago, updating"), ("loading", "Reading rosters"), ("failed", "Couldn’t Open Your League"), ("trouble", "Sleeper didn't answer.")] {
             let app = XCUIApplication()
             app.launchArguments = ["-fixture", "wk5", "-state", state, "-appearance", "light"]
             app.launch()

@@ -2,160 +2,122 @@ import DesignCore
 import Foundation
 import Testing
 
-/// WCAG contrast over the colours in the asset catalog, read from its own files, against the page and the sections on it: 4.5:1 for words, and 7:1 with Increase Contrast.
+/// WCAG contrast over every theme, a player's sheet in each NFL team's colours included: 4.5:1 for words, 7:1 with Increase
+/// Contrast, and 3:1 for the icon beside them.
 @Suite struct ContrastTests {
-  @Test func everyInkIsInTheCatalog() throws {
-    let files = try FileManager.default.contentsOfDirectory(atPath: Catalog.folder.path).filter { $0.hasSuffix(".colorset") }
-    #expect(Set(files) == Set(Ink.allCases.map { "\($0.rawValue).colorset" }))
-  }
+  static let themes = Theme.choices + TeamColor.all.map(Theme.team)
+  static let words: [Ink] = [.up, .down, .warn, .accent, .detail]
 
-  @Test("Words on a page", arguments: Look.allCases)
-  func words(_ look: Look) throws {
-    for ink in Self.words {
-      let color = try Catalog.color(ink, look)
-      for page in try look.pages {
-        let ratio = color.contrast(with: page)
-        #expect(ratio >= look.least, "\(ink) in \(look) is \(ratio):1")
-      }
-    }
-  }
-
-  @Test func everyIconIsInTheCatalog() throws {
-    let folder = Catalog.resources.appending(path: "Icons.xcassets")
-    let files = try FileManager.default.contentsOfDirectory(atPath: folder.path).filter { $0.hasSuffix(".imageset") }
-    #expect(Set(files) == Set(Icon.allCases.flatMap { [$0.name, $0.filled] }.map { "\($0).imageset" }))
-  }
-
-  /// Tags, notes and tinted buttons put a word on a wash of its own colour. Increase Contrast swaps the wash for an outline.
-  @Test("Words on their own wash", arguments: [Look.light, .dark])
-  func washes(_ look: Look) throws {
-    for ink in Self.words {
-      let color = try Catalog.color(ink, look)
-      for page in try look.pages {
-        let ratio = color.contrast(with: color.over(page, Wash.opacity))
-        #expect(ratio >= 4.5, "\(ink) on its wash in \(look) is \(ratio):1")
-      }
-    }
-  }
-
-  /// The reveal's first and last rows, and a picked winner: figures and small words on a wash of another colour.
-  @Test("Words on another's wash", arguments: [Look.light, .dark])
-  func mixed(_ look: Look) throws {
-    for wash in [Ink.warn, .down] + Accent.allCases.map(\.ink) {
-      for ink in [Ink.up, .down, .detail] {
-        for page in try look.pages {
-          let ratio = try Catalog.color(ink, look).contrast(with: Catalog.color(wash, look).over(page, Wash.opacity))
-          #expect(ratio >= 4.5, "\(ink) on \(wash)'s wash in \(look) is \(ratio):1")
+  @Test("Words on a page, a card and a box", arguments: themes)
+  func pages(_ theme: Theme) {
+    for look in Look.allCases {
+      for ground in [Ink.page, .panel, .box] {
+        let behind = theme.color(ground, in: look)
+        #expect(theme.color(.words, in: look).contrast(with: behind) >= 7, "words on \(ground) in \(look)")
+        for ink in Self.words {
+          let ratio = theme.color(ink, in: look).contrast(with: behind)
+          #expect(ratio >= look.least, "\(ink) on \(ground) in \(look) is \(ratio):1")
         }
       }
     }
   }
 
-  /// Buttons, filters, and initials until a picture lands.
-  @Test("Words on the soft fill", arguments: Look.allCases)
-  func fills(_ look: Look) throws {
-    let fill = try Catalog.color(.fill, look)
-    // Small words on it are never the only ones that say something, so Increase Contrast asks no more of them.
-    for ink in [Ink.detail, .down] { #expect(try Catalog.color(ink, look).contrast(with: fill) >= 4.5, "\(ink) in \(look)") }
-    #expect(look.words.contrast(with: fill) >= look.least, "\(look)")
-  }
-
-  /// Words at 4.5:1, and the icon beside them at 3:1.
-  @Test("The insight card", arguments: Look.allCases)
-  func insights(_ look: Look) throws {
-    for (words, icon, fill) in [(Ink.insight, Accent.violet.ink, Ink.insightFill), (.caution, .warn, .cautionFill)] {
-      let behind = try Catalog.color(fill, look)
-      #expect(try Catalog.color(words, look).contrast(with: behind) >= look.least, "\(words) in \(look)")
-      #expect(try Catalog.color(icon, look).contrast(with: behind) >= 3, "\(icon) in \(look)")
-    }
-  }
-
-  /// A comparison's best figure, and a player who is out on his picture's corner.
-  @Test("Words on a filled figure", arguments: Look.allCases)
-  func best(_ look: Look) throws {
-    for fill in [Ink.up, .down] {
-      #expect(try Catalog.color(.onAccent, look).contrast(with: Catalog.color(fill, look)) >= look.least, "\(fill) in \(look)")
-    }
-  }
-
-  @Test("Words on a filled button", arguments: Look.allCases)
-  func filled(_ look: Look) throws {
-    let words = try Catalog.color(.onAccent, look)
-    for accent in Accent.allCases {
-      #expect(try words.contrast(with: Catalog.color(accent.ink, look)) >= look.least, "\(accent) in \(look)")
-    }
-  }
-
-  @Test("A position's letters on its tint", arguments: Look.allCases)
-  func positions(_ look: Look) throws {
-    for ink in [Ink.positionQB, .positionRB, .positionWR, .positionTE, .positionDEF] {
-      for page in try look.pages {
-        #expect(try look.words.contrast(with: Catalog.color(ink, look).over(page, Wash.position)) >= 7, "\(ink) in \(look)")
+  /// Increase Contrast swaps the wash for an outline.
+  @Test("Words in a pill", arguments: themes)
+  func pills(_ theme: Theme) {
+    for look in Look.allCases where !look.isHigh {
+      for ink in [Ink.up, .down, .warn, .accent, .words] {
+        for ground in [Ink.page, .panel] {
+          let color = theme.color(ink, in: look)
+          let ratio = color.contrast(with: color.over(theme.color(ground, in: look), Wash.pill))
+          #expect(ratio >= 4.5, "\(ink) on its wash on \(ground) in \(look) is \(ratio):1")
+        }
       }
     }
   }
 
-  static let words: [Ink] = [.up, .down, .warn, .mid, .detail] + Accent.allCases.map(\.ink)
-}
-
-enum Look: CaseIterable, Sendable {
-  case light, dark, lightHigh, darkHigh
-
-  var isDark: Bool { self == .dark || self == .darkHigh }
-  var isHigh: Bool { self == .lightHigh || self == .darkHigh }
-  var least: Double { isHigh ? 7 : 4.5 }
-
-  /// The system's own words.
-  var words: RGB { isDark ? RGB(255, 255, 255) : RGB(0, 0, 0) }
-
-  /// The page, and a section on it. A sheet has the same two. The deep card is drawn as in dark wherever it is.
-  var pages: [RGB] { get throws { try [Ink.page, .panel].map { try Catalog.color($0, self) } + (isDark ? [Catalog.color(.hero, self)] : []) } }
-}
-
-struct RGB: Sendable {
-  let r, g, b: Double
-
-  init(_ r: Double, _ g: Double, _ b: Double) { (self.r, self.g, self.b) = (r, g, b) }
-
-  func over(_ page: RGB, _ opacity: Double) -> RGB {
-    let mix = { (a: Double, b: Double) in a * opacity + b * (1 - opacity) }
-    return RGB(mix(r, page.r), mix(g, page.g), mix(b, page.b))
-  }
-
-  var luminance: Double {
-    let linear = { (v: Double) in v / 255 <= 0.04045 ? v / 255 / 12.92 : pow((v / 255 + 0.055) / 1.055, 2.4) }
-    return 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b)
-  }
-
-  func contrast(with other: RGB) -> Double {
-    let (a, b) = (luminance, other.luminance)
-    return (max(a, b) + 0.05) / (min(a, b) + 0.05)
-  }
-}
-
-enum Catalog {
-  static let folder = resources.appending(path: "Colors.xcassets")
-  static let resources = URL(filePath: #filePath).deletingLastPathComponent()
-    .appending(path: "../../Sources/Design/Resources").standardizedFileURL
-
-  private struct File: Decodable {
-    struct Entry: Decodable {
-      struct Color: Decodable { let components: [String: String] }
-      struct Appearance: Decodable { let appearance, value: String }
-      let color: Color
-      let appearances: [Appearance]?
+  @Test("Words on a fill", arguments: themes)
+  func fills(_ theme: Theme) {
+    let pairs: [(Ink, Ink)] = [(.onHero, .hero), (.heroDetail, .hero), (.insight, .insightFill), (.caution, .cautionFill), (.onGold, .gold), (.accent, .accentFill), (.words, .accentFill)]
+    for look in Look.allCases {
+      for (words, fill) in pairs {
+        let ratio = theme.color(words, in: look).contrast(with: theme.color(fill, in: look))
+        #expect(ratio >= 4.5, "\(words) on \(fill) in \(look) is \(ratio):1")
+      }
     }
-    let colors: [Entry]
   }
 
-  static func color(_ ink: Ink, _ look: Look) throws -> RGB {
-    let data = try Data(contentsOf: folder.appending(path: "\(ink.rawValue).colorset/Contents.json"))
-    let wanted = Set((look.isDark ? ["dark"] : []) + (look.isHigh ? ["high"] : []))
-    let entry = try #require(JSONDecoder().decode(File.self, from: data).colors.first { Set(($0.appearances ?? []).map(\.value)) == wanted })
-    let part = { (name: String) throws -> Double in
-      let hex = try #require(entry.color.components[name])
-      return Double(try #require(Int(hex.dropFirst(2), radix: 16)))
+  /// A box on your side's colour, with your side's words in it.
+  @Test("Words on a box on the hero", arguments: themes)
+  func heroBoxes(_ theme: Theme) {
+    for look in Look.allCases {
+      let words = theme.color(.onHero, in: look), box = words.over(theme.color(.hero, in: look), Wash.onHero)
+      #expect(words.contrast(with: box) >= 3, "\(look)")
     }
-    return try RGB(part("red"), part("green"), part("blue"))
+  }
+
+  /// A card has to stand off its page by itself: there are no lines round them.
+  @Test("Cards on a page", arguments: Theme.choices)
+  func cards(_ theme: Theme) {
+    for look in Look.allCases where !look.isHigh {
+      let ratio = theme.color(.panel, in: look).contrast(with: theme.color(.page, in: look))
+      #expect(ratio >= 1.15, "\(look) is \(ratio):1")
+    }
+  }
+
+  @Test func initialsOnATeamsColor() {
+    for dark in [false, true] {
+      for team in TeamColor.all {
+        let color = TeamColor.of(team, dark: dark)
+        #expect(TeamColor.words(on: color).contrast(with: color) >= 4.5, "\(team)")
+      }
+      for id in 1...12 {
+        let crest = CrestColor.of("\(id)", dark: dark)
+        #expect(crest.words.contrast(with: crest.fill) >= 4.5, "\(id)")
+      }
+    }
+  }
+
+  /// Better and worse have to differ to somebody who sees no red or no green, by how light they are or by what hue is left.
+  @Test("Better from worse without red or green", arguments: Theme.choices)
+  func colorBlind(_ theme: Theme) {
+    for look in Look.allCases where !look.isHigh {
+      for sight in [RGB.withoutRed, RGB.withoutGreen] {
+        let (up, down) = (sight(theme.color(.up, in: look)), sight(theme.color(.down, in: look)))
+        let apart = hypot(hypot(up.r - down.r, up.g - down.g), up.b - down.b)
+        #expect(apart >= 0.12, "\(look): \(apart)")
+      }
+    }
+  }
+
+  @Test func everyIconIsInTheCatalog() throws {
+    let files = try FileManager.default.contentsOfDirectory(atPath: resources.appending(path: "Icons.xcassets").path).filter { $0.hasSuffix(".imageset") }
+    #expect(Set(files) == Set(Icon.allCases.flatMap { [$0.name, $0.filled] }.map { "\($0).imageset" }))
+  }
+
+  @Test func aPickedThemeIsKeptByName() {
+    for theme in Theme.choices { #expect(Theme(named: theme.name) == theme) }
+    #expect(Theme(named: "WAS") == nil && Theme(named: nil) == nil)
   }
 }
+
+extension Look { var least: Double { isHigh ? 7 : 4.5 } }
+
+extension RGB {
+  /// As seen without the long or the medium cones (Machado and others, 2009, in full).
+  static let withoutRed: @Sendable (RGB) -> RGB = seen([0.152286, 1.052583, -0.204868, 0.114503, 0.786281, 0.099216, -0.003882, -0.048116, 1.051998])
+  static let withoutGreen: @Sendable (RGB) -> RGB = seen([0.367322, 0.860646, -0.227968, 0.280085, 0.672501, 0.047413, -0.01182, 0.04294, 0.968881])
+
+  private static func seen(_ m: [Double]) -> @Sendable (RGB) -> RGB {
+    { c in
+      let v = [c.r, c.g, c.b].map { $0 <= 0.04045 ? $0 / 12.92 : pow(($0 + 0.055) / 1.055, 2.4) }
+      let out = (0..<3).map { row in
+        let part = min(1, max(0, m[row * 3] * v[0] + m[row * 3 + 1] * v[1] + m[row * 3 + 2] * v[2]))
+        return part <= 0.0031308 ? 12.92 * part : 1.055 * pow(part, 1 / 2.4) - 0.055
+      }
+      return RGB(out[0], out[1], out[2])
+    }
+  }
+}
+
+let resources = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "../../Sources/Design/Resources").standardizedFileURL

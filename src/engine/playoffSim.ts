@@ -164,7 +164,7 @@ export const seasonStories = (t: Trace, me: number | null, limit = 8): Story[] =
           { team: w },
           ` beat `,
           { team: l },
-          ` ${f1(Math.max(h2h.sa, h2h.sb))}–${f1(Math.min(h2h.sa, h2h.sb))} in week ${h2h.week}. ${w === lastIn.rosterId ? 'That game was the last playoff spot.' : 'It was not enough.'}`,
+          ` ${f1(Math.max(h2h.sa, h2h.sb))}–${f1(Math.min(h2h.sa, h2h.sb))} in week ${h2h.week}. ${w === lastIn.rosterId ? 'That game decided the last playoff spot.' : 'It was not enough.'}`,
         ],
       })
     } else

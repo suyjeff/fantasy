@@ -75,7 +75,7 @@ export const readDeal = (deal: Deal, input: DealInput): DealRead => {
     const dollars = deal.faab.reduce((a, x) => a + (x.to === rid ? x.dollars : 0) - (x.from === rid ? x.dollars : 0), 0)
     // Each transfer moves on its own, so what a team sends must be in its budget, whatever it also receives.
     const sent = deal.faab.reduce((a, x) => a + (x.from === rid ? x.dollars : 0), 0)
-    if (faab && sent > (faab.remaining[rid] ?? 0)) problems.push(`only $${faab.remaining[rid] ?? 0} of FAAB left`)
+    if (faab && sent > (faab.remaining[rid] ?? 0)) problems.push(`Only $${faab.remaining[rid] ?? 0} FAAB left`)
     const care = faab ? faabCare(faab, rid) / FAAB_TRADE_SHARE : 0
     const mid = faab && dollars ? Math.sign(dollars) * Math.min(FAAB_TRADE_CAP, faabTradeValue(faab, Math.abs(dollars)) * care) : 0
     const faabValue = { low: mid * (mid >= 0 ? 0.5 : 1.5), mid, high: mid * (mid >= 0 ? 1.5 : 0.5) }
@@ -174,9 +174,9 @@ export const dealActive = (deal: Deal) => deal.moves.length > 0 || deal.faab.som
  */
 export const dealSummary = (deal: Deal, me: number, name: (rosterId: number) => string, lineup?: number | null): string => {
   const partners = deal.teams.filter((t) => t !== me)
-  if (!partners.length) return 'Pick a partner'
+  if (!partners.length) return 'Choose a team'
   const head = `You ⇄ ${partners.map(name).join(' + ')}`
-  if (!dealActive(deal)) return `${head} · pick players`
+  if (!dealActive(deal)) return `${head} · choose players`
   const parts = [head]
   if (partners.length === 1) {
     const out = deal.moves.filter((m) => m.from === me).length

@@ -417,7 +417,9 @@ public struct Fact: Codable, Equatable, Sendable {
   public var players: [PlayerID]
 
   public enum Unit: String, Codable, Sendable, CaseIterable {
-    case pts, wins, rank
+    /// Points a week.
+    case perWeek = "pts/wk"
+    case wins, rank
   }
 }
 

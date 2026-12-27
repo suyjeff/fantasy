@@ -28,26 +28,28 @@ private func week(_ league: String) throws -> WeekSlice {
   @Test("The next decision is the first that is one; news isn't") func decision() throws {
     let (next, rest) = WeekWords.moves(try week("asgm11").moves)
     #expect(next?.kind == .add)
-    #expect(rest.map(\.kind) == [.news, .news, .add])
+    #expect(rest.map(\.kind) == [.add])
     #expect(next.flatMap(WeekWords.route) == .waiver("4227"))
-    let news = rest.filter { $0.kind == .news }
+    // News with no headline is not sent, and no recording has one: the adds stand in for it.
+    let news = rest.map { move in var copy = move; copy.kind = .news; return copy }
     #expect(WeekWords.moves(news).next == nil)
     #expect(WeekWords.moves(news).rest == news)
     for league in try Golden.leagues() { for move in try week(league).moves { #expect(WeekWords.route(move) != nil, "\(league) \(move.key)") } }
   }
   @Test("Who is left, and where a live score is heading") func sides() throws {
     let live = try #require(try week("live13").matchup)
-    #expect(WeekWords.left(live.a, over: false) == "3 left · 3 on now")
+    #expect(WeekWords.left(live.a, over: false) == "3 playing, 3 to play")
+    #expect(WeekWords.toPlay(live.a, over: false) == ["3 playing", "3 to play"])
     #expect(WeekWords.heading(live.a) == "98.7")
-    #expect(WeekWords.left(live.a, over: true) == "All done")
+    #expect(WeekWords.left(live.a, over: true) == "All played")
     let before = try #require(try week("wk5").matchup)
-    #expect(WeekWords.left(before.a, over: false) == "9 left")
+    #expect(WeekWords.left(before.a, over: false) == "9 to play")
     #expect(WeekWords.heading(before.a) == nil)
     let none = try #require(try week("results13").matchup)
     #expect(WeekWords.left(none.a, over: false) == nil)
-    #expect(WeekWords.decided("Nabers and Mahomes", over: false) == "Nabers and Mahomes decide it")
-    #expect(WeekWords.decided("Nabers", over: false) == "Nabers decides it")
-    #expect(WeekWords.decided("Nabers", over: true) == "Nabers decided it")
+    #expect(WeekWords.decided("Nabers and Mahomes", over: false) == "Key players: Nabers and Mahomes")
+    #expect(WeekWords.decided("Nabers", over: false) == "Key player: Nabers")
+    #expect(WeekWords.decided("Nabers", over: true) == "Key player: Nabers")
   }
   @Test("The live score is up while the week is played, and at no other time") func live() throws {
     var slice = try week("live13")
@@ -59,7 +61,7 @@ private func week(_ league: String) throws -> WeekSlice {
   }
   @Test("Stakes in the season, and in the playoffs where a loss ends it") func stakes() throws {
     #expect(WeekWords.stakes(try week("live13").stakes).map(\.value) == ["87%", ">99%", "75%"])
-    #expect(WeekWords.stakes(try week("playoffs15").stakes) == [.init(label: "Title with a win, 8% now · a loss ends it", value: "15%")])
+    #expect(WeekWords.stakes(try week("playoffs15").stakes) == [.init(label: "Now", value: "8%"), .init(label: "With a win", value: "15%"), .init(label: "With a loss", value: "0%")])
     #expect(WeekWords.stakes(nil).isEmpty)
   }
   @Test("NFL games: the score once there is one, and no swing once it's over") func games() throws {
@@ -68,7 +70,7 @@ private func week(_ league: String) throws -> WeekSlice {
     #expect(WeekWords.when(games[0]) == "Final")
     #expect(WeekWords.swing(games[0]) == nil)
     #expect(WeekWords.title(games[1]) == "SF at NYG")
-    #expect(WeekWords.swing(games[1]) == "42%")
+    #expect(WeekWords.swing(games[1]) == "±21%")
     #expect(WeekWords.swing(games[3]) == nil)
   }
   @Test("A starter's game, his bye, and nothing with no schedule") func startersGame() throws {
@@ -76,11 +78,11 @@ private func week(_ league: String) throws -> WeekSlice {
     var side = try #require(slice.pairs.lazy.compactMap(\.a).first { $0.game != nil })
     side.game = "@ NYG"
     side.clock = "Q4 8:30"
-    #expect(WeekWords.game(side) == "@ NYG · Q4 8:30")
+    #expect(WeekWords.game(side) == "@ NYG, Q4 8:30")
     #expect(WeekWords.spokenGame(side) == ["at NYG", "Q4 8:30"])
     side.clock = nil
     side.score.kind = .final
-    #expect(WeekWords.game(side) == "@ NYG · Final")
+    #expect(WeekWords.game(side) == "@ NYG, Final")
     side.game = "BYE"
     #expect(WeekWords.game(side) == "Bye")
     #expect(WeekWords.spokenGame(side) == ["bye"])
@@ -88,9 +90,9 @@ private func week(_ league: String) throws -> WeekSlice {
     #expect(WeekWords.game(side) == nil)
     #expect(WeekWords.spokenGame(side).isEmpty)
   }
-  @Test("The reveal: ready on Tuesday, and counting down once games are on") func reveal() throws {
-    #expect(WeekWords.reveal(try week("wk5").reveal, .reveal) == .init(title: "Week 4 Power Rank", detail: "Ready", locked: false, week: 4))
-    #expect(WeekWords.reveal(try week("live13").reveal, .live) == .init(title: "Week 13 Power Rank", detail: "Tue 6 AM ET · in 1d 14h", locked: true))
+  @Test("The reveal: out on Tuesday, and its day once games are on") func reveal() throws {
+    #expect(WeekWords.reveal(try week("wk5").reveal, .reveal) == .init(title: "Week 4 Power Rank", detail: "Out now", seen: false, locked: false, week: 4))
+    #expect(WeekWords.reveal(try week("live13").reveal, .live) == .init(title: "Week 13 Power Rank", detail: "Tue 6 AM ET", seen: false, locked: true))
     #expect(WeekWords.reveal(try week("preseason").reveal, .offseason) == nil)
   }
 }

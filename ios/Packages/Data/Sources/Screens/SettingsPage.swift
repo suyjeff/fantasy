@@ -48,10 +48,10 @@ public enum SettingsWords {
     case .playoffs: "Everything left, fantasy playoffs included"
     }
   }
-  /// "Trades and waivers are valued over weeks 13–17."
+  /// "Trades and free agents are valued on weeks 13–17."
   public static func ahead(_ weeks: [Int]) -> String {
-    guard let first = weeks.first, let last = weeks.last else { return "The weeks trades and waivers are valued over." }
-    return "Trades and waivers are valued over \(first == last ? "week \(first)" : "weeks \(first)–\(last)")."
+    guard let first = weeks.first, let last = weeks.last else { return "The weeks trades and free agents are valued on." }
+    return "Trades and free agents are valued on \(first == last ? "week \(first)" : "weeks \(first)–\(last)")."
   }
   /// The playoff weight's stops, and how one reads: "1.5×".
   public static let weights = (most: 3.0, step: 0.5)

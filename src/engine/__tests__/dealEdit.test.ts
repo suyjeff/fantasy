@@ -106,8 +106,8 @@ describe('dealSummary', () => {
   })
 
   it('says what is missing before anything moves', () => {
-    expect(dealSummary(emptyDeal([1]), 1, name)).toBe('Pick a partner')
-    expect(dealSummary(emptyDeal([1, 2]), 1, name, 0)).toBe('You ⇄ Team X · pick players')
+    expect(dealSummary(emptyDeal([1]), 1, name)).toBe('Choose a team')
+    expect(dealSummary(emptyDeal([1, 2]), 1, name, 0)).toBe('You ⇄ Team X · choose players')
   })
 })
 
@@ -145,7 +145,7 @@ describe('a $0 payment', () => {
     }
     expect(read.valid).toBe(false)
     expect(dealActive(d)).toBe(false)
-    expect(dealSummary(d, 1, name)).toBe('You ⇄ Team X + Team Y · pick players')
+    expect(dealSummary(d, 1, name)).toBe('You ⇄ Team X + Team Y · choose players')
     const traded = togglePlayer(d, 'b1', rosters, 1)
     expect(dealSummary(traded, 1, name)).toBe('You ⇄ Team X + Team Y · 1 player')
     expect(readDeal(traded, { ...input, faab }).valid).toBe(true)

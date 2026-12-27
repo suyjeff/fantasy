@@ -4,7 +4,27 @@ import Screens
 import Slices
 import SwiftUI
 
-/// The bracket, round by round.
+/// The bracket as a page of League: the playoffs' own, and before they start the one the standings would make.
+struct BracketPart: View {
+    let league: League
+
+    var body: some View {
+        Asked(league, about: .part(.playoffs)) {
+            try await league.ask(.bracket)
+        } content: { slice in
+            PartPage(league: league) {
+                if slice.winners == nil, slice.losers == nil {
+                    EmptyState("No Bracket Yet", icon: .bracket, detail: "It shows here once there are standings to make it from.").padding(.top, 60)
+                } else {
+                    BracketPage(slice: slice)
+                }
+                // ESPN has no way back to the seasons before.
+                if league.asked?.provider != .espn { Onward("Past Champions", to: .champions) }
+            }
+        }
+    }
+}
+
 struct BracketTray: View {
     let league: League
 
@@ -25,87 +45,245 @@ private struct BracketPage: View {
     var body: some View {
         if let draw = bowl ? slice.losers ?? slice.winners : slice.winners ?? slice.losers {
             let title = slice.winners != nil && !bowl
-            if draw.who != nil || slice.winners != nil && slice.losers != nil {
-                Panel {
+            if slice.winners != nil && slice.losers != nil || draw.who != nil {
+                PageHead {
                     if let winners = slice.winners, let losers = slice.losers {
                         OptionMenu("Bracket", selection: $bowl, options: [.init(false, winners.name), .init(true, losers.name)])
                     }
-                    if let who = draw.who { Text(who).detailed() }
+                    if let who = draw.who { Text(who).detailed().multilineTextAlignment(.center).frame(maxWidth: .infinity) }
                 }
             }
             if let champion = draw.champion {
                 if title {
-                    ChampionCard(team: champion)
+                    let run = BracketWords.run(draw), beaten = run.last?.opponent
+                    ChampionCard(
+                        team: champion, line: beaten.map { "Beat \($0.name) in the final" }, score: BracketWords.finalScore(draw),
+                        rounds: run.map { .init(name: $0.name, result: $0.result, opponent: $0.opponent) })
                 } else {
-                    Panel { TeamLine(team: champion, detail: "Champion") {} }
+                    Panel(draw.name) { TeamLine(team: champion, detail: "Winner") {} }
                 }
             }
-            ForEach(Array(draw.rounds.enumerated()), id: \.offset) { index, round in
-                Panel(round.name) {
-                    if let weeks = BracketWords.weeks(round) { Text(weeks).detailed() }
-                    ForEach(round.games) { BracketTile(game: $0) }
-                    if !round.byes.isEmpty { Text("Bye: \(TradeWords.list(round.byes.map(\.name)))").textRole(.rowDetail) }
-                    if !bowl, BracketWords.isOver(round) { Onward("Round Recap", to: .recap(index), said: "\(round.name) recap") }
+            BracketTree(rounds: draw.rounds)
+            let placement = BracketWords.placement(draw)
+            if !placement.isEmpty {
+                GroupTitle("Placement Games")
+                ForEach(placement) { game in
+                    Level(game.label)
+                    ResultPair(game: game)
+                }
+            }
+            if title {
+                ForEach(Array(draw.rounds.enumerated()), id: \.offset) { index, round in
+                    if BracketWords.isOver(round) { Onward("\(round.name) Recap", to: .recap(index)) }
                 }
             }
         }
         if !slice.places.isEmpty {
-            Panel("Final Places") {
-                Lines(slice.places) { place in
-                    TeamLine(team: place.team, detail: "", said: [place.place]) { Text(place.place).detailed() }
-                }
+            Panel("Final Standings") {
+                Lines(slice.places) { place in TeamLine(team: place.team, said: [place.place]) { RowFigures(place.place) } }
             }
         }
     }
 }
 
-/// One game: its two sides, one over the other.
-struct BracketTile: View {
-    let game: BracketGame
-    /// Said under it in place of its label.
-    var note: String?
+/// A round's name, or what a game is, over what it names.
+struct Level: View {
+    private let text: String
+
+    init(_ text: String) { self.text = text }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            side(game.a)
-            side(game.b)
-            HStack(spacing: 6) {
-                if game.state == .live { Tag("Live", tone: .accent) }
-                if game.upset { Tag("Upset", tone: .warn) }
-                Text(note ?? game.label).detailed()
-            }
-        }
-        .tiled()
+        Text(text).textRole(.pill).foregroundStyle(Ink.detail).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, minHeight: 26)
+            .padding(.horizontal, Card.margin)
+            .accessibilityAddTraits(.isHeader)
+    }
+}
+
+/// A game's two teams and what each scored, or its odds.
+struct ResultPair: View {
+    let game: BracketGame
+
+    var body: some View {
+        ScorePair(side(game.a), side(game.b), small: true).said(BracketWords.spoken(game)).onPage()
     }
 
-    @ViewBuilder private func side(_ side: BracketSide) -> some View {
-        let figure = BracketWords.figure(side, in: game)
+    private func side(_ side: BracketSide) -> ScoreSide {
+        let played = game.state == .live || game.state == .final
+        return ScoreSide(
+            id: side.team?.id.rawValue ?? "", name: side.team?.name ?? BracketWords.open(side), picture: side.team?.picture, mine: side.team?.mine == true,
+            score: BracketWords.figure(side, in: game) ?? "–", kind: played ? game.state == .live ? .live : .final : .projected)
+    }
+}
+
+/// The rounds one under another, a column for each half of the draw, joined by lines to the final. Your way through is in
+/// your colour. At the accessibility sizes it is one column, and its rounds' names do the joining.
+private struct BracketTree: View {
+    let rounds: [BracketDraw.Round]
+    @Environment(\.dynamicTypeSize) private var size
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ForEach(Array(rounds.enumerated()), id: \.offset) { index, round in
+                let (before, columns) = (index > 0 ? rounds[index - 1] : nil, BracketWords.columns(round))
+                if index > 0, !size.isAccessibilitySize, let before {
+                    Joins(from: BracketWords.columns(before).count, to: columns.count, mine: BracketWords.mine(before))
+                }
+                Level(BracketWords.heading(round)).padding(.horizontal, -Card.margin)
+                if columns.count == 1, index == rounds.count - 1, let final = columns[0].first {
+                    FinalPair(game: final, before: before)
+                } else {
+                    let layout = size.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(alignment: .top, spacing: 8))
+                    layout {
+                        ForEach(Array(columns.enumerated()), id: \.offset) { _, games in
+                            VStack(spacing: 8) {
+                                ForEach(games) { BracketCard(game: $0, before: before) }
+                            }
+                            .frame(maxWidth: .infinity)
+                        }
+                    }
+                    .padding(.bottom, size.isAccessibilitySize ? 12 : 0)
+                }
+            }
+        }
+        .padding(.bottom, 4)
+        .onPage()
+    }
+}
+
+/// One game of it: its two sides, one over the other.
+private struct BracketCard: View {
+    let game: BracketGame
+    let before: BracketDraw.Round?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            BracketRow(side: game.a, game: game, before: before)
+            BracketRow(side: game.b, game: game, before: before)
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 6)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .ground(.panel, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+    }
+}
+
+/// A side of a game: a team with its odds or its score, or the two that play for the place.
+private struct BracketRow: View {
+    let side: BracketSide
+    let game: BracketGame
+    let before: BracketDraw.Round?
+    @Environment(\.dynamicTypeSize) private var size
+
+    var body: some View {
+        let figure = BracketWords.figure(side, in: game, after: before)
         if let team = side.team {
             let won = game.winner == team.id
-            Opens(.team(team.id), said: Spoken.sentence([side.seed.map { "\($0) seed" }, team.name, figure.map(Spoken.figure), won ? "won" : nil])) {
-                line(side, figure) {
-                    Crest(team: team)
-                    Text(team.name).textRole(.rowName).fontWeight(won ? .bold : nil)
-                    if won { IconImage(.check, size: 16).toned(.pos) }
+            Opens(
+                .team(team.id),
+                said: Spoken.sentence([side.seed.map { "#\($0) seed" }, team.name, team.mine ? "your team" : nil, figure.map(Spoken.figure), game.state == .live ? "live" : nil, won ? "won" : game.winner == nil ? nil : "lost"])
+            ) {
+                let layout = size.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 7))
+                layout {
+                    HStack(spacing: 7) {
+                        Crest(team: team, size: 24)
+                        Text(team.name).textRole(.compact, weight: won || team.mine ? .semibold : nil).lineLimit(size.isAccessibilitySize ? nil : 2).minimumScaleFactor(0.8)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    if let figure {
+                        HStack(spacing: 4) {
+                            if game.state == .live { LiveDot() }
+                            Text(figure).textRole(figure == "Bye" ? .detail : .detailFigure, weight: won ? .semibold : nil).foregroundStyle(figure == "Bye" ? Ink.detail : .words)
+                        }
+                        .fixedSize()
+                    }
                 }
-                .opacity(game.winner != nil && !won ? 0.7 : 1)
+                .multilineTextAlignment(.leading)
+                .padding(.vertical, 4)
+                .opacity(game.winner != nil && !won ? 0.6 : 1)
             }
         } else {
-            line(side, figure) {
-                Text(BracketWords.side(side)).textRole(.rowDetail)
-                if let likely = side.likely { Text("likely \(likely.name)").detailed() }
+            let feeders = BracketWords.feeders(side, before)
+            HStack(spacing: 7) {
+                if !feeders.isEmpty { Overlapped(feeders) { Crest(team: $0, size: 22) } }
+                Text(BracketWords.open(side)).detailed()
             }
             .frame(minHeight: 44)
-            .accessibilityElement(children: .combine)
+            .said(BracketWords.spoken(side, before))
         }
     }
+}
 
-    private func line(_ side: BracketSide, _ figure: String?, @ViewBuilder _ content: () -> some View) -> some View {
-        HStack(spacing: 8) {
-            if let seed = side.seed { Text("\(seed)").textRole(.detailFigure).foregroundStyle(Color.ink(.detail)).frame(minWidth: 18, alignment: .trailing) }
-            content()
-            Spacer(minLength: 8)
-            if let figure { Text(figure).textRole(.rowFigure).lineLimit(1) }
+/// The game for the title, its sides facing.
+private struct FinalPair: View {
+    let game: BracketGame
+    let before: BracketDraw.Round?
+
+    var body: some View {
+        Pair(.small, mine: game.a.team?.mine == true ? .first : game.b.team?.mine == true ? .second : nil, mark: .icon(.league)) { place in
+            let side = place == .first ? game.a : game.b
+            if let team = side.team {
+                let (figure, won) = (BracketWords.figure(side, in: game), game.winner == team.id)
+                Opens(.team(team.id), said: Spoken.sentence([team.name, figure.map(Spoken.figure), won ? "champion" : nil]), press: .tile) {
+                    VStack(alignment: place == .second ? .trailing : .leading, spacing: 4) {
+                        Outward(spacing: 7) {
+                            Crest(team: team, size: 26)
+                            Text(team.name).textRole(.compact, weight: .semibold).lineLimit(2).minimumScaleFactor(0.8)
+                        }
+                        if let figure { Text(figure).textRole(.smallScore, weight: game.state == .upcoming ? .medium : nil).foregroundStyle(game.state == .upcoming ? Ink.detail : .words).lineLimit(1) }
+                    }
+                    .frame(maxWidth: .infinity, alignment: place == .second ? .trailing : .leading)
+                }
+            } else {
+                let feeders = BracketWords.feeders(side, before)
+                Outward(spacing: 7) {
+                    if !feeders.isEmpty { Overlapped(feeders) { Crest(team: $0, size: 22) } }
+                    Text(BracketWords.open(side)).detailed()
+                }
+                .frame(minHeight: 34)
+                .said(BracketWords.spoken(side, before))
+            }
+        }
+    }
+}
+
+/// From one round to the next: straight down each column, or both columns into one.
+private struct Joins: View {
+    let from: Int
+    let to: Int
+    /// The column that is your way through.
+    let mine: Int?
+
+    var body: some View {
+        ZStack {
+            // Yours goes over the other where they meet.
+            ForEach((0..<from).sorted { a, _ in a != mine }, id: \.self) { column in
+                Line(start: CGFloat(column * 2 + 1) / CGFloat(from * 2), end: from == to ? CGFloat(column * 2 + 1) / CGFloat(to * 2) : 0.5)
+                    .stroke(column == mine ? AnyShapeStyle(Ink.accent) : AnyShapeStyle(Ink.words.opacity(0.22)), style: StrokeStyle(lineWidth: 2.5))
+            }
+        }
+        .frame(height: 22)
+        .accessibilityHidden(true)
+    }
+
+    /// Down, across and down again, round where it turns.
+    private struct Line: Shape {
+        let start: CGFloat
+        let end: CGFloat
+
+        func path(in rect: CGRect) -> Path {
+            let (a, b, turn) = (rect.minX + rect.width * start, rect.minX + rect.width * end, min(7, rect.height / 2))
+            return Path { path in
+                path.move(to: CGPoint(x: a, y: rect.minY))
+                if abs(a - b) > turn * 2 {
+                    let way: CGFloat = b > a ? 1 : -1
+                    path.addLine(to: CGPoint(x: a, y: rect.midY - turn))
+                    path.addQuadCurve(to: CGPoint(x: a + turn * way, y: rect.midY), control: CGPoint(x: a, y: rect.midY))
+                    path.addLine(to: CGPoint(x: b - turn * way, y: rect.midY))
+                    path.addQuadCurve(to: CGPoint(x: b, y: rect.midY + turn), control: CGPoint(x: b, y: rect.midY))
+                }
+                path.addLine(to: CGPoint(x: b, y: rect.maxY))
+            }
         }
     }
 }

@@ -4,8 +4,8 @@ import Screens
 import Slices
 import SwiftUI
 
-/// Which league, how it is priced, and what is kept on this phone. All of it works with a league that didn't open, which is
-/// when it is needed most.
+/// How the app looks, which league it is on, how that is priced, and what is kept on this phone. All of it works with a league
+/// that didn't open, which is when it is needed most.
 struct SettingsTray: View {
     let league: League
     @Environment(AppModel.self) private var app
@@ -18,26 +18,16 @@ struct SettingsTray: View {
 
     var body: some View {
         TrayPage(SettingsWords.title, shows: .settings) {
-            if let asked = league.asked {
-                account(asked)
-                Forecast(asked: asked, settings: league.settings)
-            }
-            Panel("Notifications") {
-                Toggle("Power Rank Is In", isOn: Binding { app.tellsReveal } set: { on in Task { await app.tellReveal(on) } })
-                    .textRole(.rowName)
-                    // A toggle is a labelled content too, and the page's style would hang it off its name's baseline.
-                    .labeledContentStyle(.automatic)
-                    .frame(minHeight: 44)
-                Text(app.refused ? "Notifications are off for CeeEmCee in iOS Settings." : "When the week's ranking drops, usually Tuesday at 6 AM Eastern.").detailed()
-                if app.refused, let settings = URL(string: UIApplication.openNotificationSettingsURLString) { Button("Open iOS Settings") { open(settings) }.contentAction() }
-            }
-            Panel { Onward("How It Works", to: .method) }
-            kept
+            Panel("Theme") { ThemePicker() }
+            if let asked = league.asked { account(asked) }
+            notifications
+            if let asked = league.asked, let settings = league.settings { Forecast(asked: asked, settings: settings) }
+            Onward("How It Works", detail: "Projections, player values and odds", to: .method)
+            saved
             #if TEST_LEAGUES
-            Panel { Button("Speed Test") { timing = true }.contentAction() }
+            Button("Speed Test") { timing = true }.contentAction(wide: true).onPage()
             #endif
         }
-        .labeledContentStyle(.figure)
         .fullScreenCover(isPresented: $switching) { Onboarding { switching = false }.environment(app) }
         #if TEST_LEAGUES
         .fullScreenCover(isPresented: $timing) { TimingsScreen(close: { timing = false }) }
@@ -48,79 +38,130 @@ struct SettingsTray: View {
         let account = SettingsWords.account(asked)
         let (leagues, seasons) = (SettingsWords.leagues(asked, league.settings), SettingsWords.seasons(asked, league.settings))
         return Panel("League") {
-            LabeledContent(account.label, value: account.value)
             if !leagues.isEmpty {
-                Setting("League") { OptionMenu("League", selection: app.choice(of: leagues), options: leagues.map { .init($0.id, $0.name) }, plain: true) }
+                Setting("League") { OptionMenu("League", selection: app.choice(of: leagues), options: leagues.map { .init($0.id, $0.name) }, look: .words) }
+            } else if let name = league.settings?.league {
+                Setting("League", value: name)
             }
             if !seasons.isEmpty {
-                Setting("Season") { OptionMenu("Season", selection: app.choice(of: seasons), options: seasons.map { .init($0.id, $0.name) }, plain: true) }
+                Setting("Season") { OptionMenu("Season", selection: app.choice(of: seasons), options: seasons.map { .init($0.id, $0.name) }, look: .words) }
             }
-            Button(asked.provider == .espn ? "Switch League" : "Switch User") { switching = true }.contentAction()
+            ListRow(account.label, detail: account.value) {} figures: {
+                Button("Switch") { switching = true }.contentAction().accessibilityLabel(asked.provider == .espn ? "Switch League" : "Switch User")
+            }
         }
     }
 
-    private var kept: some View {
-        Panel("On This iPhone") {
-            LabeledContent("Last updated", value: league.week?.at.formatted(.dateTime.month(.abbreviated).day().hour().minute()) ?? "Not yet")
-            Beside(spacing: 8) {
+    private var notifications: some View {
+        Panel("Notifications") {
+            Toggle(isOn: Binding { app.tellsReveal } set: { on in Task { await app.tellReveal(on) } }) {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text("Weekly Power Rank").textRole(.name)
+                    Text("Sent when it comes out, usually Tuesday at 6 AM Eastern.").detailed()
+                }
+                .fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(minHeight: 44)
+            if app.refused, let settings = URL(string: UIApplication.openNotificationSettingsURLString) {
+                Reasons([Reason("Notifications are off for CeeEmCee in iOS Settings.", .warn)]).padding(.vertical, 12)
+                Button("Open iOS Settings") { open(settings) }.contentAction()
+            }
+        }
+    }
+
+    private var saved: some View {
+        Panel("Saved Data") {
+            ListRow("Last updated", detail: league.week?.at.formatted(.dateTime.month(.abbreviated).day().hour().minute()) ?? "Not yet") {} figures: {
                 Button(league.refreshing ? "Updating" : "Update Now") { Task { await league.retry() } }.contentAction().disabled(league.refreshing)
+            }
+            ListRow("Cache", detail: "Clearing it downloads your league again") {} figures: {
                 Button("Clear Cache") { app.clearCache() }.contentAction()
             }
-            Text("Clear Cache reads the league again from the start. Start Over also forgets your league, your reads and your trade grades.").detailed()
-            Button("Start Over", role: .destructive) { asking = true }
-                .contentAction()
-                .tint(Color.ink(.down))
-                .confirmationDialog("Start over?", isPresented: $asking, titleVisibility: .visible) {
-                    Button("Clear Everything", role: .destructive) { app.startOver() }
+            Button("Erase Everything…", role: .destructive) { asking = true }
+                .contentAction(wide: true)
+                .padding(.top, 12)
+                .confirmationDialog("Erase Everything?", isPresented: $asking, titleVisibility: .visible) {
+                    Button("Erase Everything", role: .destructive) { app.startOver() }
                 } message: {
-                    Text("Your league, your reads and your trade grades go from this iPhone. Nothing changes on Sleeper or ESPN.")
+                    Text("This removes your league, your projections and your trade guesses from this iPhone. Nothing changes on Sleeper or ESPN.")
                 }
         }
     }
 }
 
-/// How trades and waivers are priced.
+/// The themes as they look: one row, the one in use ringed. Only VoiceOver needs their names.
+private struct ThemePicker: View {
+    @Environment(AppModel.self) private var app
+
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(Theme.choices, id: \.self) { theme in
+                let isOn = theme == app.theme
+                Button { app.theme = theme } label: {
+                    Circle()
+                        .fill(LinearGradient(colors: [.hero, .hero, .page].map { (ink: Ink) in ink.color(in: theme) }, startPoint: .topLeading, endPoint: .bottomTrailing))
+                        .overlay { Circle().strokeBorder(Ink.words.opacity(0.16), lineWidth: 1) }
+                        .padding(5)
+                        .overlay { if isOn { Circle().strokeBorder(Ink.words, lineWidth: 2.5) } }
+                        .aspectRatio(1, contentMode: .fit)
+                        .frame(maxWidth: 62, minHeight: 44)
+                        .frame(maxWidth: .infinity)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.tile)
+                .accessibilityLabel(theme.name)
+                .accessibilityAddTraits(isOn ? .isSelected : [])
+                .accessibilityIdentifier("theme \(theme.name)")
+            }
+        }
+        // The five end at the card's edges, as far as the room between them lets them.
+        .padding(.horizontal, -4)
+        .sensoryFeedback(.tick, trigger: app.theme)
+    }
+}
+
+/// Which weeks trades and waivers are priced on.
 private struct Forecast: View {
     let asked: LoadArg
-    let settings: SettingsSlice?
+    let settings: SettingsSlice
     @Environment(AppModel.self) private var app
     /// Where the slider is while a finger is on it. The league is read again only once it lets go.
     @State private var sliding: Double?
     @State private var isHeld = false
 
     var body: some View {
-        if let settings {
-            let horizon = asked.horizon ?? settings.horizon
-            Panel("Forecast") {
-                Setting("Horizon") {
-                    OptionMenu(
-                        "Horizon", selection: Binding { horizon } set: { if $0 != horizon { app.price(asked.over($0)) } },
-                        options: settings.horizons.map { .init($0.key, $0.label, detail: SettingsWords.horizon($0.key)) }, plain: true)
-                }
-                Text(SettingsWords.ahead(settings.weeksAhead)).detailed()
-                if horizon == .playoffs { weight(asked.playoffWeight ?? settings.playoffWeight) }
+        let horizon = asked.horizon ?? settings.horizon
+        Panel("Forecast") {
+            Setting("Weeks ahead") {
+                OptionMenu(
+                    "Weeks ahead", selection: Binding { horizon } set: { if $0 != horizon { app.price(asked.over($0)) } },
+                    options: settings.horizons.map { .init($0.key, $0.label, detail: SettingsWords.horizon($0.key)) }, look: .words)
             }
+            Text(SettingsWords.ahead(settings.weeksAhead)).detailed().fixedSize(horizontal: false, vertical: true)
+            if horizon == .playoffs { weight(asked.playoffWeight ?? settings.playoffWeight).padding(.top, 8) }
         }
     }
 
     @ViewBuilder private func weight(_ now: Double) -> some View {
         let shown = sliding ?? now
-        LabeledContent("Playoff weight", value: SettingsWords.weight(shown)).accessibilityHidden(true)
-        Slider(value: Binding { shown } set: { sliding = $0 }, in: 0...SettingsWords.weights.most, step: SettingsWords.weights.step) {
-            Text("Playoff weight")
-        } onEditingChanged: { held in
-            isHeld = held
-            if !held { settle(now) }
+        VStack(alignment: .leading, spacing: 0) {
+            FigureRow("Playoff weight", SettingsWords.weight(shown)).accessibilityHidden(true)
+            Slider(value: Binding { shown } set: { sliding = $0 }, in: 0...SettingsWords.weights.most, step: SettingsWords.weights.step) {
+                Text("Playoff weight")
+            } onEditingChanged: { held in
+                isHeld = held
+                if !held { settle(now) }
+            }
+            // VoiceOver moves it without ever holding it.
+            .task(id: sliding) {
+                guard sliding != nil, !isHeld, (try? await Task.sleep(for: .seconds(1))) != nil else { return }
+                if !isHeld { settle(now) }
+            }
+            .frame(minHeight: 44)
+            .accessibilityValue(SettingsWords.spoken(weight: shown))
+            .sensoryFeedback(.tick, trigger: shown)
+            Text("How much each fantasy playoff week counts. A regular week is 1×.").detailed().fixedSize(horizontal: false, vertical: true)
         }
-        // VoiceOver moves it without ever holding it.
-        .task(id: sliding) {
-            guard sliding != nil, !isHeld, (try? await Task.sleep(for: .seconds(1))) != nil else { return }
-            if !isHeld { settle(now) }
-        }
-        .frame(minHeight: 44)
-        .accessibilityValue(SettingsWords.spoken(weight: shown))
-        .sensoryFeedback(.tick, trigger: shown)
-        Text("How much each fantasy playoff week counts. A regular week is 1×.").detailed()
     }
     private func settle(_ now: Double) {
         guard let new = sliding else { return }
@@ -129,7 +170,7 @@ private struct Forecast: View {
     }
 }
 
-/// A name, and its control at the end of the line.
+/// A name, and at the end of the line its control or what it is set to.
 private struct Setting<Control: View>: View {
     private let name: String
     private let control: Control
@@ -141,12 +182,26 @@ private struct Setting<Control: View>: View {
     }
 
     var body: some View {
-        Beside {
+        Beside(spacing: 12) {
             // The control says it too.
-            Text(name).textRole(.rowName).accessibilityHidden(true)
+            Text(name).textRole(.name).fixedSize().accessibilityHidden(true)
             if !size.isAccessibilitySize { Spacer(minLength: 0) }
             control
         }
-        .frame(minHeight: 44)
+        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+    }
+}
+
+extension Setting where Control == Fixed {
+    init(_ name: String, value: String) { self.init(name) { Fixed(name: name, value: value) } }
+}
+
+/// A setting there is no choice of.
+private struct Fixed: View {
+    let name: String
+    let value: String
+
+    var body: some View {
+        Text(value).textRole(.pill, weight: .regular).foregroundStyle(Ink.detail).multilineTextAlignment(.trailing).accessibilityLabel(Spoken.sentence([name, value]))
     }
 }

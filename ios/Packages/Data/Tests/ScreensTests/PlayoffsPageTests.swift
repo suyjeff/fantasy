@@ -32,8 +32,11 @@ import Testing
     #expect(WhatIfWords.rows(plain, .playoffs).allSatisfy { $0.change == nil })
     let mine = try #require(WhatIfWords.rows(picked, .playoffs).first { $0.line.team.mine })
     #expect((mine.change ?? 0) > 0)
-    #expect(WhatIfWords.weeks(plain).flatMap(\.games).count == plain.games.count)
-    #expect(WhatIfWords.top(plain).count == plain.top.count)
+    // Every game is there once, among the ones that matter most or in its week.
+    let weeks = WhatIfWords.weeks(plain)
+    #expect(Set((WhatIfWords.top(plain) + weeks.flatMap(\.games)).map(\.key)).count == plain.games.count)
+    #expect(WhatIfWords.top(plain).count + weeks.flatMap(\.games).count == plain.games.count)
+    #expect(weeks.map(\.title) == ["Other Week 13 Games", "Other Week 14 Games"])
     #expect(WhatIfWords.change(12) == "+12" && WhatIfWords.change(-3) == "−3")
   }
   @Test("Each way in says what it takes") func paths() throws {
@@ -43,18 +46,24 @@ import Testing
     #expect(PathWords.how(slice.rows[2]) == "Lose to Dot Grid and Mono Labels")
     #expect(PathWords.need(slice.rows[2]) == "If Flat Fills beats Terse Copy in week 13: 47%")
     #expect(PathWords.clinch(slice) == "2 wins get you in, whatever else happens")
-    #expect(PathWords.opponent(slice.rounds[0]) == "Likeliest opponent Terse Copy, 38%")
+    #expect(PathWords.opponent(slice.rounds[0]) == "Most likely opponent Terse Copy, 38%")
   }
   @Test("A bracket's sides are teams, or where they come from") func bracket() throws {
     let draw = try #require(try read("playoffs15", "bracket", BracketSlice.self).winners)
-    #expect(BracketWords.weeks(draw.rounds[0]) == "Week 15")
+    #expect(BracketWords.heading(draw.rounds[0]) == "Quarterfinals, week 15")
     let next = draw.rounds[1].games[0]
-    #expect(BracketWords.side(next.a) == "Dot Grid" && BracketWords.side(next.b) == "#4–#5 winner")
-    #expect(BracketWords.figure(next.a, in: next) == nil)
+    #expect(BracketWords.figure(next.a, in: next) == nil && BracketWords.figure(next.a, in: next, after: draw.rounds[0]) == "Bye")
+    #expect(BracketWords.open(next.b) == "Winner" && BracketWords.feeders(next.b, draw.rounds[0]).map(\.name) == ["Square Corners", "Plex Sans"])
+    // Nobody is in a semifinal's other half yet, so a finalist could be anyone.
+    #expect(BracketWords.feeders(draw.rounds[2].games[0].a, draw.rounds[1]).isEmpty)
+    #expect(draw.rounds.map { BracketWords.columns($0).map(\.count) } == [[1, 1], [1, 1], [1]] && BracketWords.placement(draw).isEmpty)
+    #expect(BracketWords.mine(draw.rounds[0]) == 1 && BracketWords.mine(draw.rounds[1]) == nil)
+    #expect(BracketWords.spoken(draw.rounds[0].games[0]) == "Square Corners 44% against Plex Sans 56%")
   }
   @Test("A round looks back once it is over") func recap() throws {
-    var round = try #require(try read("playoffs15", "bracket", BracketSlice.self).winners).rounds[0]
-    #expect(!BracketWords.isOver(round) && BracketWords.result(round.games[0]) == nil)
+    var draw = try #require(try read("playoffs15", "bracket", BracketSlice.self).winners)
+    var round = draw.rounds[0]
+    #expect(!BracketWords.isOver(round))
     for i in round.games.indices {
       round.games[i].state = .final
       round.games[i].winner = round.games[i].b.team?.id
@@ -63,7 +72,11 @@ import Testing
     }
     #expect(BracketWords.isOver(round))
     let game = round.games[0], team = try #require(game.b.team)
-    #expect(BracketWords.result(game) == "\(team.name) by 12.4")
+    #expect(BracketWords.spoken(game) == "\(team.name) 102.5 beat Square Corners 90.1")
+    (draw.rounds, draw.champion) = ([round], round.byes[0])
+    #expect(BracketWords.run(draw) == [.init(name: "Quarterfinal", result: "Bye")] && BracketWords.finalScore(draw) == nil)
+    draw.champion = team
+    #expect(BracketWords.run(draw) == [.init(name: "Quarterfinal", result: "+12.4", opponent: game.a.team)] && BracketWords.finalScore(draw) == "102.5–90.1")
     let recap = try JSONDecoder().decode(RoundRecapSlice.TitleOdds.self, from: Data("""
       {"team":\(String(decoding: JSONEncoder().encode(team), as: UTF8.self)),"now":{"n":0.41,"text":"41%"},"was":{"n":0.28,"text":"28%"}}
       """.utf8))
@@ -74,18 +87,22 @@ import Testing
     var tally = SeasonWords.Tally()
     tally.add(slice)
     #expect(tally.words == nil && !slice.stories.isEmpty && slice.standings.map(\.seed) == Array(1...slice.standings.count))
+    let final = try #require(SeasonWords.final(slice))
+    #expect(final.winner.name == "Terse Copy" && final.loser.name == "Plex Sans" && final.scores == ("105.5", "49.0"))
+    #expect(SeasonWords.games(slice).map(\.heading) == ["Week 13, close game", "Week 13, blowout", "Quarterfinals, upset", "Semifinals, upset"])
+    #expect(SeasonWords.notes(slice).map(\.kind) == [.bubble])
     tally.add(slice)
     let (made, titles) = (slice.mine?.in == true ? 2 : 0, slice.champion?.mine == true ? 2 : 0)
-    #expect(tally.words == "You made the playoffs in \(made) of 2, and won \(titles)")
+    #expect(tally.words == "2 simulations: playoffs in \(made), title in \(titles)")
   }
   @Test("A champion's line says who they beat") func champions() throws {
     let slice = try JSONDecoder().decode(ChampionsSlice.self, from: Data(#"""
       {"titles":[{"season":"2025","champion":{"name":"A","avatar":null,"seed":3,"points":{"n":131.2,"text":"131.2"},"team":null},"runnerUp":{"name":"B","avatar":null,"seed":1,"points":{"n":118.6,"text":"118.6"},"team":null},"won":2},
       {"season":"2024","champion":{"name":"A","avatar":null,"seed":null,"points":{"n":null,"text":"–"},"team":null},"runnerUp":null,"won":1}],"seeds":[{"seed":1,"won":1,"lost":2}]}
       """#.utf8))
-    #expect(ChampionWords.detail(slice.titles[0]) == "#3 seed · over B (#1) · 2 titles" && ChampionWords.score(slice.titles[0]) == "131.2–118.6")
+    #expect(ChampionWords.detail(slice.titles[0]) == "#3 seed, beat B, 2 titles" && ChampionWords.score(slice.titles[0]) == "131.2–118.6")
     #expect(ChampionWords.detail(slice.titles[1]) == "" && ChampionWords.score(slice.titles[1]) == nil)
-    #expect(ChampionWords.record(slice.seeds[0]) == "1 title, 2 lost finals")
+    #expect(ChampionWords.lost(slice.seeds[0]) == "2 lost finals" && ChampionWords.beat(slice.titles[0]) == "Beat B in the final")
   }
   @Test("There is something to play with only while games are left") func plays() throws {
     #expect(LeagueWords.plays(try read("wk13", "race", RaceSlice.self)))

@@ -4,28 +4,30 @@ import Screens
 import Slices
 import SwiftUI
 
-/// Where everyone stands: the ranking, the standings and the race for the playoffs.
+/// Where everyone stands: the ranking, the standings with everyone's odds, and the bracket. Picking results is a page of its
+/// own over the standings.
 struct LeagueScreen: View {
     let league: League
     @Environment(AppModel.self) private var app
 
     var body: some View {
         let part = app.trail.part(of: .league) ?? .power
-        PartedTab(tab: .league, part: part) {
-            switch part {
-            case .standings: StandingsPart(league: league)
-            case .playoffs: RacePart(league: league)
-            default: PowerPart(league: league)
+        if part == .standings, let picks = app.whatIf {
+            ScenariosPage(league: league, arg: picks)
+        } else {
+            PartedTab(tab: .league, part: part) {
+                switch part {
+                case .standings: StandingsPart(league: league)
+                case .playoffs: BracketPart(league: league)
+                default: PowerPart(league: league)
+                }
             }
         }
     }
 }
 
-// ---------- Power ----------
-
 private struct PowerPart: View {
     let league: League
-    @Environment(AppModel.self) private var app
     @State private var ranking = LeagueWords.Ranking.power
 
     var body: some View {
@@ -33,7 +35,7 @@ private struct PowerPart: View {
             try await league.ask(.power)
         } content: { slice in
             if let hold = slice.hold {
-                EmptyState("Week \(hold.week) Power Rank", icon: .lock, detail: [hold.drops, hold.in].compactMap { $0 }.joined(separator: " · "))
+                EmptyState("Week \(hold.week) Power Rank", icon: .clock, detail: "Out \(hold.drops)")
             } else {
                 PartPage(league: league) { page(slice) }
             }
@@ -41,78 +43,92 @@ private struct PowerPart: View {
     }
 
     @ViewBuilder private func page(_ slice: PowerSlice) -> some View {
-        PageHead {
-            FilterRow {
-                OptionMenu("Ranked by", selection: $ranking, options: LeagueWords.rankings(slice).map { .init($0, $0.title, detail: $0.key) })
-                if let week = slice.week { Button("Watch Week \(week)'s Reveal") { app.reveal = RevealShown(week: week, seen: false) }.contentAction() }
+        // The next one, while this is still the last.
+        if let next = league.week?.slice.reveal.hold, next.week != slice.week { RevealTime(title: "Week \(next.week) Power Rank", drops: next.drops) }
+        let rankings = LeagueWords.rankings(slice)
+        Panel(slice.week.map { "After Week \($0)" } ?? "Before Week 1") {
+            if rankings.count > 1 {
+                OptionMenu("Ranked by", selection: $ranking, options: rankings.map { .init($0, $0.title, detail: $0.key) }, look: .words)
+            } else {
+                Text(ranking.title)
             }
-            Text(ranking.key).detailed()
-        }
-        Panel {
+        } content: {
             VStack(spacing: 0) {
                 ForEach(LeagueWords.ranked(slice, by: ranking), id: \.line.team.id) { row in
                     TeamLine(
                         place: row.place, team: row.line.team, detail: LeagueWords.detail(row.line.record, row.line.status),
-                        said: ["\(ranking.title) \(row.figure.text)", row.move.flatMap { $0 == 0 ? nil : "\($0 > 0 ? "up" : "down") \(abs($0))" }]
-                    ) {
-                        RowFigures(row.figure.text)
-                        if let move = row.move, move != 0 { Text("\(move > 0 ? "▲" : "▼")\(abs(move))").textRole(.detailFigure).toned(move > 0 ? .pos : .neg) }
-                    }
-                    .padding(.vertical, 8)
+                        said: ["\(ranking.title.lowercased()) \(row.figure.text)", row.move.flatMap { $0 == 0 ? nil : "\($0 > 0 ? "up" : "down") \(abs($0))" }]
+                    ) { RowFigures(row.figure.text) }
                 }
             }
             .motion(.settle, value: ranking)
         }
+        ScoreBreakdown(slice.rows.map { ($0.team, $0.parts) })
     }
 }
 
-// ---------- Standings ----------
+/// What one team's score is made of: each part against the league's average, with how much of the score it is.
+struct ScoreBreakdown: View {
+    private let teams: [(team: TeamRef, parts: [PowerLine.Part])]
+    @State private var picked: TeamID?
 
-private struct StandingsPart: View {
-    let league: League
-    @State private var picked = LeagueWords.Column.playoffs
+    /// Yours is there first.
+    init(_ teams: [(TeamRef, [PowerLine.Part])]) { self.teams = teams.map { (team: $0.0, parts: $0.1) } }
 
     var body: some View {
-        Asked(league, about: .part(.standings)) {
-            try await league.ask(.standings)
-        } content: { slice in
-            PartPage(league: league) { page(slice) }
-        }
-    }
-
-    private func page(_ slice: StandingsSlice) -> some View {
-        let columns = LeagueWords.columns(slice)
-        let column = columns.contains(picked) ? picked : columns.first ?? .pf
-        return Panel {
-            OptionMenu("Show", selection: Binding { column } set: { picked = $0 }, options: columns.map { .init($0, $0.title, detail: $0.key) })
-            if let key = column.key { Text(key).detailed() }
-            VStack(spacing: 0) {
-                ForEach(slice.rows, id: \.team.id) { row in
-                    let figure = column.figure(row)
-                    TeamLine(
-                        place: row.seed, team: row.team, detail: LeagueWords.detail(row.record, row.streak.isEmpty ? nil : row.streak),
-                        said: ["\(column.title.lowercased()) \(Spoken.figure(figure))"]
-                    ) { RowFigures(figure) }
-                    .padding(.vertical, 8)
-                    if row.seed == slice.cut { PlayoffLine() }
+        if let shown = teams.first(where: { $0.team.id == picked }) ?? teams.first(where: \.team.mine) ?? teams.first, !shown.parts.isEmpty {
+            Panel("Score Breakdown") {
+                OptionMenu("Team", selection: Binding { shown.team.id } set: { picked = $0 }, options: teams.map { .init($0.team.id, $0.team.name) }, look: .words)
+            } content: {
+                VStack(alignment: .leading, spacing: 14) {
+                    ForEach(shown.parts, id: \.key) { PartRow(part: $0) }
+                    Footnote("Each part is measured against the league’s average. The score is the odds to beat an average team.")
                 }
+                .padding(.top, 4)
+                .motion(.settle, value: shown.team.id)
             }
         }
     }
 }
 
-/// Between the last team in and the first one out.
-struct PlayoffLine: View {
+/// One part: its name and where it puts the team, over a bar that goes from the average outward.
+private struct PartRow: View {
+    let part: PowerLine.Part
+
     var body: some View {
-        HStack(spacing: 8) {
-            rule
-            Text("Playoffs").textRole(.tag).toned(.accent)
-            rule
+        let standing = LeagueWords.standing(part), share = LeagueWords.share(part)
+        VStack(alignment: .leading, spacing: 7) {
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    name
+                    Text(share).textRole(.unit).foregroundStyle(Ink.detail)
+                    Spacer(minLength: 8)
+                    words(standing)
+                }
+                .lineLimit(1)
+                VStack(alignment: .leading, spacing: 2) {
+                    name
+                    words(standing)
+                }
+            }
+            bar
         }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Playoff line")
-        .accessibilityAddTraits(.isStaticText)
+        .said(Spoken.sentence([RevealWords.short(part.key), standing, share]))
     }
 
-    private var rule: some View { Rectangle().toned(.accent).frame(height: 1) }
+    private var name: some View { Text(RevealWords.short(part.key)).textRole(.name) }
+    private func words(_ standing: String) -> some View { Text(standing).textRole(.pill).toned(tone, neutral: .detail) }
+    private var tone: Tone { .of(part.value) }
+
+    /// Full at two and a half deviations, which few teams reach.
+    private var bar: some View {
+        GeometryReader { space in
+            let half = space.size.width / 2, long = half * min(1, abs(part.value) / 2.5)
+            Capsule().fill(Ink.words.opacity(0.1))
+            Capsule().fill(tone.ink ?? .detail).frame(width: max(8, long + 4)).offset(x: part.value < 0 ? half - long : half - 4)
+            Capsule().fill(Ink.words).frame(width: 2, height: 14).offset(x: half - 1, y: -3)
+        }
+        .frame(height: 8)
+        .padding(.vertical, 3)
+    }
 }

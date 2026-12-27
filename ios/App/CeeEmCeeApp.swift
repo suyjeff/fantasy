@@ -23,7 +23,7 @@ struct CeeEmCeeApp: App {
                     league
                 }
             }
-            .accent(.violet)
+            .themed(Theme(named: launch.theme) ?? app.theme)
             .launchContrast()
             .preferredColorScheme(launchAppearance)
         }

@@ -99,23 +99,27 @@ private struct TrayContent: View {
 struct TrayPage<Content: View>: View {
     private let title: String
     private let shows: Route
+    private let named: Bool
     private let content: Content
     @Environment(TraySize.self) private var size
+    @Environment(\.theme) private var theme
     @State private var height: CGFloat = 0
     /// The bar's, until the scroll view says.
     @State private var top: CGFloat = 60
 
-    /// `shows` is what the engine answered about, which the UI tests hold against the trail.
-    init(_ title: String, shows: Route, @ViewBuilder content: () -> Content) {
+    /// `shows` is what the engine answered about, which the UI tests hold against the trail. `named` pages open with a
+    /// `HeroBlock` that says the title, so only VoiceOver reads it in the bar.
+    init(_ title: String, shows: Route, named: Bool = false, @ViewBuilder content: () -> Content) {
         self.title = title
         self.shows = shows
+        self.named = named
         self.content = content()
     }
 
     var body: some View {
         ScrollView {
             VStack(spacing: 0) { content }
-                .padding(.top, 4)
+                .padding(.top, named ? 0 : 4)
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { new in
                     height = new
                     measure()
@@ -126,11 +130,12 @@ struct TrayPage<Content: View>: View {
             measure()
         }
         .scrollBounceBehavior(.basedOnSize)
-        .background(Color.page)
+        .background(Ink.page)
         .navigationTitle(title)
         .toolbar {
             ToolbarItem(placement: .principal) {
-                Text(title).textRole(.trayTitle).lineLimit(2).minimumScaleFactor(0.7).multilineTextAlignment(.center)
+                Text(title).textRole(.title).lineLimit(2).minimumScaleFactor(0.7).multilineTextAlignment(.center)
+                    .foregroundStyle(named ? Color.clear : Ink.words.color(in: theme))
                     .dynamicTypeSize(...DynamicTypeSize.xLarge)
                     .accessibilityAddTraits(.isHeader)
                     .accessibilityIdentifier("shows \(shows.path)")
@@ -173,7 +178,7 @@ struct Asked<Slice: Sendable, Content: View>: View {
             if let slice {
                 content(slice)
             } else if let trouble {
-                EmptyState(trouble, icon: .warning, actionTitle: failed ? "Try Again" : nil) {
+                EmptyState(trouble, icon: failed ? .warning : .nobody, detail: failed ? nil : about.help, actionTitle: failed ? "Try Again" : nil) {
                     self.trouble = nil
                     tries += 1
                 }

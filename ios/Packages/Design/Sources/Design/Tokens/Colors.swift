@@ -1,91 +1,97 @@
 import SwiftUI
 
-extension Color {
-  public nonisolated static func ink(_ ink: Ink) -> Color { Color(ink.rawValue, bundle: .module) }
+/// What something is drawn on, which decides how an ink is written there.
+public enum Ground: Sendable { case page, panel, box, hero }
 
-  /// The page, and the sections on it.
-  public static let page = ink(.page)
-  public static let panel = ink(.panel)
-  /// Behind the words of a button or a filter.
-  public static let fill = ink(.fill)
-  /// A figure's own box on a section: the page showing through, since a lighter one leaves tinted words under 4.5:1 in dark.
-  public static let tile = page
+/// An ink is written and filled with as it is: its theme, the look and what it is drawn on come from where it is drawn.
+extension Ink: ShapeStyle {
+  public func resolve(in environment: EnvironmentValues) -> Color {
+    color(in: environment.theme, Look(dark: environment.colorScheme == .dark, high: environment.colorSchemeContrast == .increased), on: environment.ground)
+  }
+
+  func color(in theme: Theme, _ look: Look, on ground: Ground = .page) -> Color {
+    guard ground == .hero else { return theme.color(self, in: look).color }
+    let (hero, words) = (theme.color(.hero, in: look), theme.color(.onHero, in: look))
+    return switch self {
+    // One colour reads there in every theme. A sign or a word carries what a tone would.
+    case .words, .accent, .up, .down, .warn, .insight, .onHero: words.color
+    case .detail, .heroDetail: theme.color(.heroDetail, in: look).color
+    case .page, .panel, .box, .accentFill: words.over(hero, Wash.onHero).color
+    default: theme.color(self, in: look).color
+    }
+  }
+
+  /// For the few places that take a colour and no style, the system's bars among them.
+  public func color(in theme: Theme) -> Color {
+    Color(uiColor: UIColor { traits in
+      UIColor(color(in: theme, Look(dark: traits.userInterfaceStyle == .dark, high: traits.accessibilityContrast == .high)))
+    })
+  }
 }
 
+extension RGB {
+  public var color: Color { Color(.sRGB, red: r, green: g, blue: b, opacity: 1) }
+}
+
+/// What is behind, for a ring that sets one picture off another.
+struct Behind: ShapeStyle {
+  func resolve(in environment: EnvironmentValues) -> Color {
+    let ink: Ink = switch environment.ground {
+    case .page: .page
+    case .panel: .panel
+    case .box: .box
+    case .hero: .hero
+    }
+    return ink.color(in: environment.theme, Look(dark: environment.colorScheme == .dark, high: environment.colorSchemeContrast == .increased))
+  }
+}
+
+private struct ThemeKey: EnvironmentKey { static let defaultValue = Theme.standard }
+private struct GroundKey: EnvironmentKey { static let defaultValue = Ground.page }
+
 extension EnvironmentValues {
-  @Entry public var designAccent: Accent = .violet
+  public var theme: Theme {
+    get { self[ThemeKey.self] }
+    set { self[ThemeKey.self] = newValue }
+  }
+  public var ground: Ground {
+    get { self[GroundKey.self] }
+    set { self[GroundKey.self] = newValue }
+  }
 }
 
 extension View {
-  /// Sets the accent for everything inside, the system's controls included.
-  public func accent(_ accent: Accent) -> some View {
-    environment(\.designAccent, accent).tint(Color.ink(accent.ink))
-  }
+  /// Sets the theme for everything inside, the system's controls included.
+  public func themed(_ theme: Theme) -> some View { environment(\.theme, theme).tint(Ink.accent.color(in: theme)) }
+
+  /// Fills a shape behind, and tells what is inside that it is there. With Increase Contrast a card or a box has an edge too.
+  public func ground<S: InsettableShape>(_ ground: Ground, in shape: S) -> some View { modifier(Grounded(ground: ground, shape: shape)) }
 
   /// Colours words by what they mean. The words have to carry it too: a sign, or the word itself.
-  public func toned(_ tone: Tone, neutral: Color = .primary) -> some View {
-    modifier(Toned(tone: tone, neutral: neutral))
-  }
-
-  /// A box of its own on a section, for a figure that stands out from the rows around it. A chosen one has the accent round it.
-  public func tiled(chosen: Bool = false) -> some View { modifier(Tiled(chosen: chosen)) }
-
-  /// A row that stands out from the others in its list, by what it means.
-  public func marked(_ tone: Tone?) -> some View {
-    background { if let tone { Color.clear.washed(tone, radius: 0) } }
-  }
-
-  /// A wash of a tone's colour behind a tag or a note, or an outline with Increase Contrast.
-  func washed(_ tone: Tone, radius: CGFloat) -> some View {
-    modifier(Washed(tone: tone, radius: radius))
-  }
+  public func toned(_ tone: Tone, neutral: Ink = .words) -> some View { foregroundStyle(tone.ink ?? neutral) }
 }
 
-private struct Tiled: ViewModifier {
-  let chosen: Bool
-  @Environment(\.designAccent) private var accent
+private struct Grounded<S: InsettableShape>: ViewModifier {
+  let ground: Ground
+  let shape: S
   @Environment(\.colorSchemeContrast) private var contrast
-  @Environment(\.onHero) private var onHero
+  @Environment(\.ground) private var under
 
   func body(content: Content) -> some View {
-    let shape = RoundedRectangle(cornerRadius: Card.inner, style: .continuous)
     content
-      .padding(12)
-      .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-      .background(shape.fill(onHero ? Color.black.opacity(0.22) : Color.tile))
-      .overlay(shape.strokeBorder(Color.primary.opacity(0.5), lineWidth: contrast == .increased ? 1 : 0))
-      .overlay(shape.strokeBorder(Color.ink(accent.ink), lineWidth: chosen ? 2 : 0))
+      .foregroundStyle(Ink.words)
+      // A box on a hero is a lighter shade of it, and is written on as it is.
+      .environment(\.ground, ground == .box && under == .hero ? .hero : ground)
+      .background { shape.fill(ink) }
+      .overlay { if contrast == .increased, ground != .page { shape.strokeBorder(Ink.words.opacity(0.5), lineWidth: 1).allowsHitTesting(false) } }
   }
-}
 
-private struct Toned: ViewModifier {
-  let tone: Tone
-  let neutral: Color
-  @Environment(\.designAccent) private var accent
-
-  func body(content: Content) -> some View {
-    content.foregroundStyle(tone.color(accent, neutral: neutral))
-  }
-}
-
-private struct Washed: ViewModifier {
-  let tone: Tone
-  let radius: CGFloat
-  @Environment(\.designAccent) private var accent
-  @Environment(\.colorSchemeContrast) private var contrast
-
-  func body(content: Content) -> some View {
-    let color = tone.color(accent, neutral: .ink(.detail))
-    let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
-    content
-      .background(shape.fill(color.opacity(contrast == .increased ? 0 : Wash.opacity)))
-      .overlay(shape.strokeBorder(color, lineWidth: contrast == .increased ? 1 : 0))
-  }
-}
-
-extension Tone {
-  func color(_ accent: Accent, neutral: Color = .primary) -> Color {
-    if self == .accent { return .ink(accent.ink) }
-    return ink.map { Color.ink($0) } ?? neutral
+  private var ink: Ink {
+    switch ground {
+    case .page: .page
+    case .panel: .panel
+    case .box: .box
+    case .hero: .hero
+    }
   }
 }

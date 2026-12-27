@@ -145,8 +145,9 @@ public struct LeverageRow: Codable, Equatable, Sendable {
 public struct DealSlice: Codable, Equatable, Sendable {
   public var deal: DealArg
   public var key: String
-  /// "You ⇄ Team X · 2 for 1 · +3.1/wk", for the accessory.
+  /// "2 for 1 with Team X, +3.1 pts/wk", for the accessory, and the same in the pieces a screen sets apart.
   public var summary: String
+  public var summaryParts: [String]
   public var active: Bool
   public var valid: Bool
   /// Nothing to price against: no weeks left.

@@ -4,7 +4,7 @@ import Screens
 import Slices
 import SwiftUI
 
-/// A round once it is played: who went on and by how much, and what it did to the title race.
+/// A round once it is played: its results, and what they did to everyone's title odds.
 struct RecapTray: View {
     let round: Int
     let league: League
@@ -24,16 +24,18 @@ private struct RecapPage: View {
 
     var body: some View {
         if let champion = slice.champion { ChampionCard(team: champion) }
-        Panel("Results") {
-            ForEach(slice.games) { BracketTile(game: $0, note: BracketWords.result($0)) }
+        GroupTitle("Results")
+        ForEach(slice.games) { game in
+            if game.upset { Level("Upset") }
+            ResultPair(game: game)
         }
         if slice.champion == nil, !slice.title.isEmpty {
-            Panel("Title Odds Now") {
+            Panel("Title Odds") {
                 Lines(slice.title) { odds in
                     let change = BracketWords.change(odds)
                     TeamLine(
-                        team: odds.team, detail: odds.was.map { "was \($0.text)" } ?? odds.team.owner,
-                        said: ["\(Spoken.figure(odds.now.text)) to win it", change.map { "\($0 > 0 ? "up" : "down") \(abs($0))" }]
+                        team: odds.team, detail: odds.was.map { "Was \($0.text)" },
+                        said: ["\(Spoken.figure(odds.now.text)) to win the title", change.map { "\($0 > 0 ? "up" : "down") \(abs($0))" }]
                     ) {
                         RowFigures(odds.now.text)
                         if let change { Text(WhatIfWords.change(change)).textRole(.detailFigure).toned(change > 0 ? .pos : .neg) }

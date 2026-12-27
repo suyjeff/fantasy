@@ -21,7 +21,7 @@ struct Beside<Content: View>: View {
     }
 }
 
-/// Rows, set apart by space alone.
+/// A list's rows. Each has its own room, so nothing goes between them.
 struct Lines<Item, Line: View>: View {
     let items: [Item]
     @ViewBuilder let line: (Item) -> Line
@@ -32,15 +32,21 @@ struct Lines<Item, Line: View>: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            ForEach(Array(items.enumerated()), id: \.offset) { _, item in
-                line(item).padding(.vertical, 8)
-            }
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(Array(items.enumerated()), id: \.offset) { _, item in line(item) }
         }
     }
 }
 
 extension View {
-    /// A second line: 13pt, in the detail ink.
-    func detailed() -> some View { textRole(.rowDetail).foregroundStyle(Color.ink(.detail)) }
+    /// A second line: 14pt, in the detail ink.
+    func detailed() -> some View { textRole(.detail).foregroundStyle(Ink.detail) }
+
+    /// Something that is a card by itself, at the page's margins.
+    func onPage() -> some View { padding(.horizontal, Card.margin).padding(.bottom, Card.gap) }
+
+    /// Reads as one thing, said this way.
+    func said(_ words: String) -> some View {
+        accessibilityElement(children: .ignore).accessibilityLabel(words).accessibilityAddTraits(.isStaticText)
+    }
 }

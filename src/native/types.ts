@@ -22,6 +22,8 @@ export type PlayerRef = {
   pos: string
   /** NFL team, or null off every roster. */
   nfl: string | null
+  /** ESPN's id for him, for their headshot; null for a player they have none for. */
+  espnId: string | null
   /** "Q", "OUT", "IR". */
   injury: string | null
   /** The designation rules him out. */
@@ -405,8 +407,9 @@ export type LeverageRow = { mine: Figure; mineTitle: Figure; theirs: Figure }
 export type DealSlice = {
   deal: DealArg
   key: string
-  /** "You ⇄ Team X · 2 for 1 · +3.1/wk", for the accessory. */
+  /** "2 for 1 with Team X, +3.1 pts/wk", for the accessory, and the same in the pieces a screen sets apart. */
   summary: string
+  summaryParts: string[]
   active: boolean
   valid: boolean
   /** Nothing to price against: no weeks left. */
@@ -619,7 +622,7 @@ export type RevealSlice = {
   leagueAvg: Figure
 }
 
-export type Fact = { key: string; label: string; value: Figure; unit: 'pts' | 'wins' | 'rank'; detail: string; good: boolean; players: string[] }
+export type Fact = { key: string; label: string; value: Figure; unit: 'pts/wk' | 'wins' | 'rank'; detail: string; good: boolean; players: string[] }
 export type TeamSlice = {
   team: TeamRef
   record: string

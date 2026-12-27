@@ -28,7 +28,7 @@ public struct Footnote: View {
               .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { fullHeight = $0 }
           }
         if isLong {
-          Text(verbatim: open ? "Less" : "More").textRole(.rowDetail).toned(.accent)
+          Text(verbatim: open ? "Less" : "More").textRole(.detail).foregroundStyle(Ink.accent)
         }
       }
       .contentShape(Rectangle())
@@ -44,8 +44,8 @@ public struct Footnote: View {
 
   private var words: some View {
     Text(text)
-      .textRole(.rowDetail)
-      .foregroundStyle(Color.ink(.detail))
+      .textRole(.detail)
+      .foregroundStyle(Ink.detail)
       .frame(maxWidth: .infinity, alignment: .leading)
   }
 }

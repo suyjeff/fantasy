@@ -16,13 +16,13 @@ import { recapSource, revealAsked, revealRead } from '@/engine/reveal'
 import { benchIds, rosterRows } from '@/engine/roster'
 import { bankOdds } from '@/engine/seasonBank'
 import { nextGameOf } from '@/engine/sheets'
-import { fmt, recordText } from '@/shared/lib/format'
+import { fmt, ordinal, recordText } from '@/shared/lib/format'
 import { readStored } from '@/shared/lib/storage'
 import { appUrl } from '../../../workers/grades/src/links'
 import { chance, count, dollars, fig, hold, holdFor, maybeTeam, NONE, playerRef, reasonParts, rosterId, said, share, signed, simChance, teamRef } from '../refs'
 import { aheadWeek, holdOf, once, playoffsOf, type Session } from '../session'
 import type { BracketDraw, BracketGame, BracketSide, BracketSlice, Figure, MethodSlice, PathsSlice, PlayedSeasonSlice, PowerSlice, RaceLine, RaceSlice, RevealSlice, RevealTeam, RoundRecapSlice, StandingsSlice, TeamSlice, WhatIfSlice } from '../types'
-import { fact, posRankOf, scoutOf } from './team'
+import { fact, perWeek, posRankOf, scoutOf } from './team'
 import { placesOf, playoffHead } from './week'
 
 const record = (s: Session, id: number) => (s.analysis.seasonById[id] ? recordText(s.analysis.seasonById[id]) : '0-0')
@@ -355,18 +355,18 @@ export const reveal = (s: Session, a: { week: number | null }): RevealSlice => {
     oddsState: odds ? 'done' : models.forecast ? 'wanted' : 'none',
     games: recap.games.map((g) => ({ a: teamRef(s, g.a), b: teamRef(s, g.b), pa: fig(g.pa), pb: fig(g.pb), winner: g.winner == null ? null : String(g.winner), margin: fig(g.margin), pWinner: chance(g.pWinner) })),
     awards: [
-      ...(w.riser ? [award('riser', 'Biggest climb', said(w.riser.move, `▲${w.riser.move}`), null, w.riser.rosterId, null, `No. ${w.riser.rankBefore} → No. ${w.riser.rankAfter}`)] : []),
-      ...(w.faller ? [award('faller', 'Biggest drop', said(w.faller.move, `▼${-w.faller.move}`), null, w.faller.rosterId, null, `No. ${w.faller.rankBefore} → No. ${w.faller.rankAfter}`)] : []),
+      ...(w.riser ? [award('riser', 'Biggest climb', said(w.riser.move, `▲${w.riser.move}`), null, w.riser.rosterId, null, `${ordinal(w.riser.rankBefore)} to ${ordinal(w.riser.rankAfter)}`)] : []),
+      ...(w.faller ? [award('faller', 'Biggest drop', said(w.faller.move, `▼${-w.faller.move}`), null, w.faller.rosterId, null, `${ordinal(w.faller.rankBefore)} to ${ordinal(w.faller.rankAfter)}`)] : []),
       ...(w.upset ? [award('upset', 'Upset of the week', chance(w.upset.pWinner), 'to win', w.upset.winner, null, `beat ${name(other(w.upset))} by ${fmt(w.upset.margin)}`)] : []),
       ...(w.closest && w.closest !== w.upset ? [award('closest', 'Closest game', fig(w.closest.margin), 'pts', w.closest.winner ?? w.closest.a, null, `over ${name(other(w.closest))}`)] : []),
       ...(w.blowout && w.blowout !== w.closest ? [award('blowout', 'Biggest blowout', fig(w.blowout.margin), 'pts', w.blowout.winner ?? w.blowout.a, null, `over ${name(other(w.blowout))}`)] : []),
       ...(w.high ? [award('high', 'Top score', fig(w.high.pts), 'pts', w.high.rosterId)] : []),
-      ...(w.sharpest ? [award('sharpest', 'Sharpest lineup', share(w.sharpest.accuracy), 'of best', w.sharpest.rosterId)] : []),
+      ...(w.sharpest ? [award('sharpest', 'Most efficient lineup', share(w.sharpest.accuracy), null, w.sharpest.rosterId)] : []),
       ...(w.ceiling ? [award('ceiling', 'Best possible lineup', fig(w.ceiling.pts), 'pts', w.ceiling.rosterId)] : []),
       ...(w.bench ? [award('bench', 'Most left on the bench', fig(w.bench.pts), 'pts', w.bench.rosterId)] : []),
-      ...(w.boom ? [award('boom', 'Biggest boom', signed(w.boom.pts - w.boom.proj), 'pts', null, w.boom.id, `${fmt(w.boom.pts)} on ${fmt(w.boom.proj)} projected`)] : []),
+      ...(w.boom ? [award('boom', 'Most over projection', signed(w.boom.pts - w.boom.proj), 'pts', null, w.boom.id, `${fmt(w.boom.pts)} on ${fmt(w.boom.proj)} projected`)] : []),
       ...(w.low ? [award('low', 'Low score', fig(w.low.pts), 'pts', w.low.rosterId)] : []),
-      ...(w.loosest ? [award('loosest', 'Loosest lineup', share(w.loosest.accuracy), 'of best', w.loosest.rosterId)] : []),
+      ...(w.loosest ? [award('loosest', 'Least efficient lineup', share(w.loosest.accuracy), null, w.loosest.rosterId)] : []),
     ],
     stars: recap.stars.map((x) => ({ pos: x.pos, player: playerRef(s, x.id), pts: fig(x.pts), team: teamRef(s, x.owner), started: x.started })),
     leagueAvg: fig(recap.leagueAvg),
@@ -412,7 +412,7 @@ export const team = (s: Session, a: { id: string }): TeamSlice => {
     trades: behavior?.trades ?? 0,
     dormant: behavior?.dormant ?? false,
     next: next && { week: next.week, opponent: teamRef(s, next.opp), win: chance(next.p) },
-    summary: scout.summary,
+    summary: perWeek(scout.summary),
     strengths: scout.strengths.map(fact),
     weaknesses: scout.weaknesses.map(fact),
     roster: rosterRows(t, data.league.roster_positions).flatMap((r) =>
@@ -437,7 +437,7 @@ export const playSeason = (s: Session, a: WhatIfArg & { seed: number }): PlayedS
   return {
     champion: maybeTeam(s, t.champion),
     mine: mine ? { record: recordText(mine), seed: mine.seed, in: mine.seed <= t.nPlayoff } : null,
-    stories: seasonStories(t, s.me, 7).map((x) => ({ kind: x.kind, when: x.when, a: teamRef(s, x.a), b: maybeTeam(s, x.b), parts: reasonParts(s, { tone: 'neutral', parts: x.parts }).parts })),
+    stories: seasonStories(t, s.me, 7).map((x) => ({ kind: x.kind, when: x.when.replace(/^to wk /, 'through week ').replace(/^wk /, 'week '), a: teamRef(s, x.a), b: maybeTeam(s, x.b), parts: reasonParts(s, { tone: 'neutral', parts: x.parts }).parts })),
     standings: t.standings.map((r) => ({ team: teamRef(s, r.rosterId), seed: r.seed, record: recordText(r), in: r.seed <= t.nPlayoff })),
   }
 }
@@ -448,15 +448,15 @@ export const method = (s: Session): MethodSlice => {
   const games = data.regularWeeks.length * analysis.teams.length
   return {
     steps: [
-      { title: 'Projects', text: 'Points for every player in every week left, from Sleeper’s projections, expert ranks, prop lines and injuries.', figure: data.horizon.length ? `${data.horizon.length} ${data.horizon.length === 1 ? 'week' : 'weeks'} ahead` : null },
-      { title: 'Prices', text: 'A player is worth his points over the best one you could pick up, given your league’s size and lineup slots.', figure: `${Object.keys(analysis.market).length.toLocaleString('en-US')} players` },
-      { title: 'Simulates', text: 'Plays the rest of the season out, with every team’s good and bad weeks. The odds are how often each thing happens.', figure: f ? `${f.sims.toLocaleString('en-US')} seasons` : null },
-      { title: 'Deals', text: 'Searches for trades that help both lineups, and reads how likely each manager is to say yes from how they have traded.', figure: `${models.behavior.trades.length} ${models.behavior.trades.length === 1 ? 'trade' : 'trades'} read` },
+      { title: 'Projections', text: 'Points for every player in every week left, from Sleeper’s projections, expert ranks, prop lines and injuries.', figure: data.horizon.length ? `${data.horizon.length} ${data.horizon.length === 1 ? 'week' : 'weeks'} ahead` : null },
+      { title: 'Player Values', text: 'A player is worth his points over the best free agent, given your league’s size and lineup slots.', figure: `${Object.keys(analysis.market).length.toLocaleString('en-US')} players` },
+      { title: 'Season Simulation', text: 'Plays the rest of the season out, with every team’s good and bad weeks. The odds are how often each thing happens.', figure: f ? `${f.sims.toLocaleString('en-US')} seasons` : null },
+      { title: 'Trade Ideas', text: 'Searches for trades that help both lineups, and reads how likely each manager is to say yes from how they have traded.', figure: `${models.behavior.trades.length} ${models.behavior.trades.length === 1 ? 'trade' : 'trades'} read` },
     ],
     trust: [
       ...(f ? [`A team strays about ${fmt(f.sigma, 0)} points from its projection in a week, so a single game stays close to a coin flip.`] : []),
       `Built on ${games} team games this season${data.history ? `, and ${data.history.weeks.length} weeks of last season` : ''}.`,
-      'Your own reads and trade grades count only for you, on this iPhone.',
+      'Your own projections and trade guesses count only for you, on this iPhone.',
     ],
   }
 }

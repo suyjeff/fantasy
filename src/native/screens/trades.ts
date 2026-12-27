@@ -2,7 +2,7 @@
 
 import { oddsCaveat, type AcceptRead } from '@/engine/behavior'
 import { compareBase, compareCol, compareFlags, compareMarks, consensusOf, lineupOf, starterChanges, usable, yoursOf } from '@/engine/compareRead'
-import { addDealTeam, dealActive, dealFromIdea, dealKey, dealSummary, redirectPlayer, removeDealTeam, rostersOf, setDealFaab, tidyDeal, togglePlayer, type Deal } from '@/engine/deal'
+import { addDealTeam, dealActive, dealFromIdea, dealKey, redirectPlayer, removeDealTeam, rostersOf, setDealFaab, tidyDeal, togglePlayer, type Deal } from '@/engine/deal'
 import { acceptOf, headline, leverageKey, tradeSides } from '@/engine/dealRead'
 import type { Leverage } from '@/engine/forecast'
 import { memo } from '@/engine/leagueRead'
@@ -12,13 +12,13 @@ import { tradeWindow } from '@/engine/playoffMode'
 import { rosterRows } from '@/engine/roster'
 import { addCompare, type CompareSet } from '@/engine/tradeCompare'
 import { buildCard, encodeDeal, linkProblem, ppwDefault, shareBlocks, shareContext, shareFacts, tradeText, type Audience, openShared } from '@/engine/tradeShare'
-import { leagueNeeds, needPositions, situationsOf, topNeed, tradePage, tradeShapes, tradeTags, tradeTargets, type TradeMakeup, type TradeSort } from '@/engine/tradeLists'
+import { leagueNeeds, needPositions, situationsOf, SORT_TAG, topNeed, tradePage, tradeShapes, tradeTags, tradeTargets, type TradeMakeup, type TradeSort } from '@/engine/tradeLists'
 import type { TradeIdea } from '@/engine/trades'
-import { fmtSigned } from '@/shared/lib/format'
+import { fmtSigned, listAnd } from '@/shared/lib/format'
 import { ideaKey, WHY_LABEL } from '@/yours/grades'
 import { gradesSummary, tradeCards } from '@/yours/tradeRead'
 import { tradeAppUrl } from '../../../workers/grades/src/links'
-import { dollars, fig, maybePlayer, maybeTeam, NONE, nameOf, oddsRead, playerRef, rosterId, said, signals, signed, teamRef } from '../refs'
+import { capital, dollars, fig, maybePlayer, maybeTeam, NONE, nameOf, oddsRead, playerRef, rosterId, said, signals, signed, teamRef } from '../refs'
 import { acceptReader, once, pricer, yourGain, type Session } from '../session'
 import type { CompareSlice, DealArg, DealPlayer, DealRosterSlice, DealSideRow, DealSlice, GradeWhy, LeverageRow, OpenTradeSlice, ReasonLine, ShareTradeSlice, TargetsSlice, TradeArg, TradeCard, TradeIdeasSlice } from '../types'
 import { reasonsOn } from './team'
@@ -30,7 +30,7 @@ const closedFor = (s: Session) => tradeWindow(s.data).closed || !s.data.horizon.
 const formLine = (s: Session, id: string, getting: boolean | null): ReasonLine | null => {
   const f = s.analysis.form[id]
   if (!f || (getting != null && getting !== (f.kind === 'buy-low'))) return null
-  return { tone: 'pos', label: f.kind === 'buy-low' ? 'buy low' : 'sell high', text: formText(f) }
+  return { tone: 'pos', label: f.kind === 'buy-low' ? 'Buy low' : 'Sell high', text: capital(formText(f)) }
 }
 const dealPlayer = (s: Session, id: string, from: number, to: number): DealPlayer => ({
   player: playerRef(s, id),
@@ -47,9 +47,9 @@ const card = (s: Session, idea: TradeIdea, read: AcceptRead): TradeCard => {
   const me = s.me!
   const them = idea.partnerId
   const reasons: ReasonLine[] = []
-  if (idea.fills) reasons.push({ tone: 'pos', label: null, text: `fills their ${idea.fills.slot} hole, ${idea.fills.before.toFixed(1)} to ${idea.fills.after.toFixed(1)}` })
-  if (idea.theirGain >= 0.25) reasons.push({ tone: 'pos', label: null, text: `they gain ${idea.theirGain.toFixed(1)}/wk` })
-  else if (idea.theirGain <= -0.25) reasons.push({ tone: 'neg', label: null, text: `they lose ${Math.abs(idea.theirGain).toFixed(1)}/wk` })
+  if (idea.fills) reasons.push({ tone: 'pos', label: null, text: `Fills their ${slotName(idea.fills.slot)} hole, ${idea.fills.before.toFixed(1)} to ${idea.fills.after.toFixed(1)}` })
+  if (idea.theirGain >= 0.25) reasons.push({ tone: 'pos', label: null, text: `They gain ${idea.theirGain.toFixed(1)} pts/wk` })
+  else if (idea.theirGain <= -0.25) reasons.push({ tone: 'neg', label: null, text: `They lose ${Math.abs(idea.theirGain).toFixed(1)} pts/wk` })
   return {
     key: ideaKey(idea),
     partner: teamRef(s, them),
@@ -66,7 +66,7 @@ const card = (s: Session, idea: TradeIdea, read: AcceptRead): TradeCard => {
   }
 }
 
-const SHAPES: [TradeMakeup, string][] = [['any', 'Any'], ['one-for-one', '1-for-1'], ['consolidate', 'Consolidate'], ['depth', 'Depth'], ['swap', 'Packages']]
+const SHAPES: [TradeMakeup, string][] = [['any', 'Any'], ['one-for-one', '1 for 1'], ['consolidate', 'Send More, Get Fewer'], ['depth', 'Send Fewer, Get More'], ['swap', 'Same Number, 2 or More']]
 export type TradeIdeasArg = { sort: TradeSort; shape: TradeMakeup; partner: string | null; ruledOut: boolean; /** Deals graded after this stay in the list until you leave it. */ since: number | null; limit: number }
 
 /** What the search has found, as cards: ask again as its job goes, and again with another sort or filter at no cost. */
@@ -89,7 +89,7 @@ export const tradeIdeas = (s: Session, a: TradeIdeasArg): TradeIdeasSlice => {
     deadline: tradeWindow(s.data).deadline,
     shapes: SHAPES.map(([key, label]) => ({ key, label, count: shapes[key] ?? 0 })),
     partners: s.analysis.teams.filter((t) => t.rosterId !== s.me).map((t) => ({ team: teamRef(s, t.rosterId), count: by.get(t.rosterId) ?? 0 })),
-    cards: tradePage(some, tags, a.sort).map((c) => ({ key: c.key, tag: c.tag ?? null, versions: c.versions.map((i) => card(s, i, reads.get(i)!)) })),
+    cards: tradePage(some, tags, a.sort).map((c) => ({ key: c.key, tag: c.tag === SORT_TAG.likely ? 'Most likely' : (c.tag ?? null), versions: c.versions.map((i) => card(s, i, reads.get(i)!)) })),
     lessons: n ? `${n === 1 ? 'Your grade' : `Your ${n} grades`} ${gradesSummary(s.lessons, nameOf(s))}` : null,
   }
 }
@@ -166,6 +166,23 @@ const ideaIn = (s: Session, d: Deal) => {
   return give.length && get.length ? { partnerId: d.teams.find((t) => t !== s.me)!, give, get } : null
 }
 
+/** The deal in short, for the minimized builder: what moves and with whom, then what it brings you. The web's line
+ *  (`dealSummary`) counted the same way, in parts. */
+const summaryOf = (s: Session, d: Deal, me: number, lineup: number | null | undefined) => {
+  const partners = d.teams.filter((t) => t !== me)
+  const names = listAnd(partners.map(nameOf(s)))
+  const out = d.moves.filter((m) => m.from === me).length
+  const back = d.moves.filter((m) => m.to === me).length
+  const what = partners.length > 1 ? `${d.moves.length} ${d.moves.length === 1 ? 'player' : 'players'} with ${names}` : out || back ? `${out} for ${back} with ${names}` : `Trade with ${names}`
+  const paid = d.faab.reduce((a, x) => a + (x.to === me ? x.dollars : 0) - (x.from === me ? x.dollars : 0), 0)
+  const parts = !partners.length
+    ? ['Choose a team']
+    : !dealActive(d)
+      ? ['Choose players']
+      : [what, ...(paid ? [`${paid > 0 ? '+' : '−'}$${Math.abs(paid)} FAAB`] : []), ...(lineup != null && Number.isFinite(lineup) ? [`${fmtSigned(lineup)} pts/wk`] : [])]
+  return { summary: parts.join(', '), summaryParts: parts }
+}
+
 const priced = (s: Session, d: Deal): DealSlice => {
   const me = s.me ?? -1
   const active = dealActive(d) && d.teams.length > 1
@@ -181,7 +198,7 @@ const priced = (s: Session, d: Deal): DealSlice => {
   return {
     deal: dealArg(d),
     key: dealKey(d),
-    summary: dealSummary(d, me, nameOf(s), net),
+    ...summaryOf(s, d, me, net),
     active,
     valid: !!read?.valid,
     unpriced: !s.data.horizon.length,
@@ -211,10 +228,10 @@ const priced = (s: Session, d: Deal): DealSlice => {
     why: rec?.why ?? null,
     whys: idea
       ? [
-          ...idea.get.map((id) => why('untouchable', `won't move ${playerRef(s, id).short}`, id)),
-          why('lopsided', WHY_LABEL.lopsided),
-          why('fit', `doesn't need ${givePos || 'it'}`),
-          why('dormant', WHY_LABEL.dormant),
+          ...idea.get.map((id) => why('untouchable', `Won’t move ${playerRef(s, id).short}`, id)),
+          why('lopsided', capital(WHY_LABEL.lopsided)),
+          why('fit', `Doesn’t need ${givePos || 'it'}`),
+          why('dormant', capital(WHY_LABEL.dormant)),
         ]
       : [],
   }
@@ -318,11 +335,13 @@ export const shareTrade = (s: Session, a: { deal: DealArg; to: string | null; si
   const ppw = ppwDefault(audience, read, analysis.horizon.perWeek)
   const card = buildCard(ctx, facts, shareBlocks(audience, facts, nameOf(s)), { audience, include: {}, ppw, faab: true, sender: a.sign, note: a.note })
   const { title, description } = tradeText(card)
+  const plain = (t: string) => t.replaceAll(' · ', ', ').replaceAll(' → ', ' to ').replace(/(?<!pts)\/wk/g, ' pts/wk').replace(/(\d) pt\b/g, '$1%')
+  const UNITS: Record<string, string> = { '/wk': 'pts/wk', pt: '%' }
   return {
     to: maybeTeam(s, to),
     partners: d.teams.filter((t) => t !== s.me).map((t) => teamRef(s, t)),
-    title,
-    text: description,
+    title: plain(title),
+    text: plain(description),
     league: card.league,
     week: card.week,
     from: card.from,
@@ -334,7 +353,7 @@ export const shareTrade = (s: Session, a: { deal: DealArg; to: string | null; si
       faab: x.faab,
       players: x.players.map((p) => ({ player: playerRef(s, p.id), perWeek: fig(p.ppw), tag: p.tag, from: p.from })),
     })),
-    stats: card.stats.map(({ label, value, unit, sub, tone }) => ({ label, value, unit, sub, tone })),
+    stats: card.stats.map(({ label, value, unit, sub, tone }) => ({ label, value: plain(value), unit: unit && (UNITS[unit] ?? unit), sub: sub && plain(sub.replaceAll('; ', ', ')), tone })),
     weeks: (card.strip ?? []).map((w) => ({ week: w.week, delta: signed(w.delta) })),
     link: linkProblem(card) ? null : tradeAppUrl({ leagueId: card.leagueId, season: card.season, trade: encodeDeal(card.deal) }),
   }

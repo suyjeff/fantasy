@@ -140,8 +140,8 @@ export const classifyForm = (input: FormInput): PlayerForm | null => {
   }
 }
 
-/** "down week: 4.2 vs 14.0 projected". */
-export const formText = (f: PlayerForm) => `${f.kind === 'buy-low' ? 'down' : 'big'} week: ${f.actual.toFixed(1)} vs ${f.expected.toFixed(1)} projected`
+/** "scored 4.2, projected 14.0". */
+export const formText = (f: PlayerForm) => `scored ${f.actual.toFixed(1)}, projected ${f.expected.toFixed(1)}`
 
 /**
  * Every player's form read from the league's completed weeks. Nothing when the points are a proxy (last

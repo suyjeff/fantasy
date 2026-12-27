@@ -277,7 +277,7 @@ public final class League {
       guard turn == self.turn else { return }
       if let old = read.unread {
         // As old as what is missing, though the rest is newer.
-        (asOf.at, trouble) = (old.date, "Some of the league couldn't be read.")
+        (asOf.at, trouble) = (old.date, "Some of your league couldn’t be loaded.")
       } else {
         (asOf, trouble) = ((now(), true), nil)
       }

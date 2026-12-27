@@ -147,14 +147,14 @@ describe('the read, term by term', () => {
     expect(dormant.dormant).toBe(true)
     expect(dormant.index).toBeLessThan(ODDS_MIN.possible)
     expect(active.logit - dormant.logit).toBeCloseTo(ACCEPT.dormant + ACCEPT.engagement * 0.5, 9)
-    expect(dormant.signals.map((s) => s.text)).toContain('checked out: 1 roster move all season')
+    expect(dormant.signals.map((s) => s.text)).toContain('inactive: 1 roster move all season')
     // Your own mark says the same thing: it is shown, but the odds already count it.
     const grades = { k: { partnerId: 1, give: ['x'], get: ['y'], grade: 'no' as const, why: 'dormant' as const, x: 0, capped: true, ask: null, at: 1 } }
     const L = learn(grades, () => undefined)
     const name = (id: string) => id
     expect(applyLessons(dormant, idea(), L, name, () => undefined).logit).toBeCloseTo(dormant.logit, 9)
     expect(applyLessons(active, idea(), L, name, () => undefined).logit).toBeCloseTo(active.logit - 1.5, 9)
-    expect(applyLessons(dormant, idea(), L, name, () => undefined).signals[0].text).toBe('you marked this manager as checked out')
+    expect(applyLessons(dormant, idea(), L, name, () => undefined).signals[0].text).toBe('you marked this manager as inactive')
   })
 
   it('marks a manager checked out from the log: next to no moves all season, or a quiet season gone still', () => {
@@ -199,9 +199,9 @@ describe('the read, term by term', () => {
 
   it('says how long a manager has been still, and falls back to the season count when no week is known', () => {
     const r = at(6, 6, {}, league({ dormant: true, moves: 9, lastWeek: 4 }))
-    expect(r.signals.map((x) => x.text)).toContain('checked out: nothing since week 4')
+    expect(r.signals.map((x) => x.text)).toContain('inactive: nothing since week 4')
     const none = at(6, 6, {}, league({ dormant: true, moves: 9, lastWeek: null }))
-    expect(none.signals.map((x) => x.text)).toContain('checked out: 9 roster moves all season')
+    expect(none.signals.map((x) => x.text)).toContain('inactive: 9 roster moves all season')
     expect(none.signals.some((x) => x.text.includes('null'))).toBe(false)
   })
 })
@@ -270,6 +270,6 @@ describe('on the fixture league', () => {
     expect(dormant.map((t) => t.moves)).toEqual([1])
     const theirs = sugg.filter((r, i) => suggested[i].idea.partnerId === dormant[0].rosterId)
     expect(theirs.length).toBeGreaterThan(0)
-    for (const r of theirs) expect(r.signals.some((s) => s.text.startsWith('checked out'))).toBe(true)
+    for (const r of theirs) expect(r.signals.some((s) => s.text.startsWith('inactive'))).toBe(true)
   })
 })

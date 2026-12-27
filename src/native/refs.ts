@@ -32,7 +32,7 @@ export const playerRef = (s: Session, id: string): PlayerRef => {
   const p = s.data.players[id]
   const name = p?.name ?? id
   const unit = isTeamUnit(p?.pos)
-  return { id, name, short: unit ? name : lastName(name), pos: p?.pos ?? '', nfl: p?.team ?? null, injury: p?.injury ? injuryShort(p.injury) : null, out: isOut(p?.injury), unit }
+  return { id, name, short: unit ? name : lastName(name), pos: p?.pos ?? '', nfl: p?.team ?? null, espnId: p?.espnId ?? null, injury: p?.injury ? injuryShort(p.injury) : null, out: isOut(p?.injury), unit }
 }
 export const maybePlayer = (s: Session, id: string | null | undefined) => (id && id !== '0' ? playerRef(s, id) : null)
 export const teamRef = (s: Session, id: number): TeamRef => {
@@ -56,7 +56,7 @@ export const reasonParts = (s: Session, r: Reason) => ({
   parts: r.parts.map((p): Part => (typeof p === 'string' ? say(p) : { text: teamRef(s, p.team).name, player: null, team: String(p.team) })),
 })
 /** A reason the engine words for a list: plain text wherever the engine writes it. */
-export const line = (r: { text: unknown; label?: unknown; tone?: Tone }): ReasonLine => ({ tone: r.tone ?? 'neutral', label: typeof r.label === 'string' ? r.label : null, text: String(r.text) })
+export const line = (r: { text: unknown; label?: unknown; tone?: Tone }): ReasonLine => ({ tone: r.tone ?? 'neutral', label: typeof r.label === 'string' ? capital(r.label) : null, text: capital(String(r.text)) })
 
 /** Our projection for a week, and Sleeper's. */
 export const projection = (s: Session, id: string, week: number): Projection => ({ ours: fig(s.data.projectionsByWeek[week]?.[id]), sleeper: fig(s.data.sleeperByWeek[week]?.[id]) })
@@ -77,7 +77,9 @@ export const oddsRead = (index: number): OddsRead => {
   const l = oddsLabel(index)
   return { index, label: l.label, tone: toneOf(l.tone), meter: index / 100 }
 }
-export const signals = (r: AcceptRead | undefined): ReasonLine[] => (r?.signals ?? []).map((x) => ({ tone: x.tone, label: null, text: x.text }))
+/** A reason or a tag as a line of its own starts with a capital. */
+export const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
+export const signals = (r: AcceptRead | undefined): ReasonLine[] => (r?.signals ?? []).map((x) => ({ tone: x.tone, label: null, text: capital(x.text) }))
 
 export const holdFor = (p: { week: number; gate: Date }): Hold => ({ week: p.week, at: p.gate.getTime(), drops: dropsLabel(p.gate), in: dropsIn(p.gate, Date.now()) })
 export const hold = (s: Session): Hold | null => {

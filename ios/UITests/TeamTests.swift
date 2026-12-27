@@ -12,12 +12,14 @@ final class TeamTests: XCTestCase {
         keep(app.screenshot(), as: "team-lineup-light")
         try auditScreen(app, .all, "team-lineup-light")
         let swap = try XCTUnwrap(slice.rows.items.first { $0.swap.exists })
-        let change = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "\(swap.swap.player.name.string) adds")).firstMatch
-        for _ in 0..<4 where !change.isHittable { app.swipeUp() }
-        keep(app.screenshot(), as: "team-lineup-2-light")
-        change.tap()
         let ids = ([swap.player] + swap.against.items).map(\.id.string).filter { !$0.isEmpty }
         let route = "startsit/" + ids.joined(separator: "/")
+        // Over the starters, and again on the row it is about.
+        let change = app.buttons["open \(route)"].firstMatch
+        XCTAssertTrue(change.exists, "There is no way to \(route)")
+        let words = said(change.label)
+        XCTAssertTrue(words.hasPrefix("Start \(swap.swap.player.name.string)") && words.contains(said(swap.swap.gain.text.string)), "The change says \(change.label)")
+        change.tap()
         XCTAssertTrue(app.staticTexts["shows \(route)"].waitForExistence(timeout: 20), "\(route) didn't open")
         Thread.sleep(forTimeInterval: 1)
         keep(app.screenshot(), as: "team-startsit-light")
@@ -46,9 +48,9 @@ final class TeamTests: XCTestCase {
         continueAfterFailure = true
         let app = try team("wk13", page: "Waivers", "-appearance", "dark")
         keep(app.screenshot(), as: "team-waivers-dark")
-        pick("Free agents", from: "Show", app)
+        pick("Free Agents", from: "Show", app)
         pick("QB", from: "Position", app)
-        pick("This week", from: "Sort", app)
+        pick("This Week", from: "Sort", app)
         let free = try Fixture.all("wk13", "freeAgents")[1].rows.items
         XCTAssertTrue(app.buttons["open waiver/\(free[0].player.id.string)"].firstMatch.waitForExistence(timeout: 10), "\(free[0].player.name.string) isn't there")
         shows(app, free.map { [$0.player.name.string, $0.week.figure] }, "free agents")
@@ -62,15 +64,20 @@ final class TeamTests: XCTestCase {
         try auditScreen(app, XCUIAccessibilityAuditType.all.subtracting(.dynamicType), "team-streamers-dark")
     }
 
-    /// A game to win or go home, then everyone you have.
+    /// An elimination game, then everyone you have.
     @MainActor func testRoster() throws {
         continueAfterFailure = true
         let app = try team("playoffs15", "-appearance", "dark")
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Win or Go Home'")).firstMatch.exists, "Nothing says that it's one game")
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Elimination Game, '")).firstMatch.waitForExistence(timeout: 10), "Nothing says that it's one game")
         keep(app.screenshot(), as: "team-lineup-dark")
-        app.segmentedControls.buttons["Roster"].tap()
+        go(app, to: "Team", "Roster")
         let rows = try Fixture.read("playoffs15", "roster").rows.items
-        XCTAssertTrue(app.buttons["open player/\(rows[0].player.id.string)"].firstMatch.waitForExistence(timeout: 10), "\(rows[0].player.name.string) isn't there")
+        // Strengths, weaknesses and news come first, and the news has him too.
+        Thread.sleep(forTimeInterval: 2)
+        keep(app.screenshot(), as: "team-roster-facts-dark")
+        let first = app.buttons.matching(identifier: "open player/\(rows[0].player.id.string)").matching(NSPredicate(format: "label CONTAINS 'points a week'")).firstMatch
+        reach(first, app)
+        XCTAssertTrue(first.exists, "\(rows[0].player.name.string) isn't there")
         shows(app, rows.prefix(4).map { [$0.player.name.string, $0.perWeek.figure, $0.posRank.string] }, "roster")
         keep(app.screenshot(), as: "team-roster-dark")
         app.swipeUp()
@@ -83,7 +90,7 @@ final class TeamTests: XCTestCase {
         continueAfterFailure = true
         let app = try team("superflex9", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL")
         for page in ["Lineup", "Waivers", "Roster"] {
-            app.segmentedControls.buttons[page].tap()
+            go(app, to: "Team", page)
             Thread.sleep(forTimeInterval: 2)
             keep(app.screenshot(), as: "team-\(page.lowercased())-largest")
             try auditScreen(app, XCUIAccessibilityAuditType.all.subtracting([.dynamicType, .elementDetection]), "team-\(page)-largest")
@@ -95,9 +102,7 @@ final class TeamTests: XCTestCase {
     @MainActor
     private func team(_ league: String, page: String? = nil, _ arguments: String...) throws -> XCUIApplication {
         let app = try open(league, arguments)
-        app.tabBars.buttons["Team"].firstMatch.tap()
-        XCTAssertTrue(app.segmentedControls.firstMatch.waitForExistence(timeout: 20), "Team didn't open")
-        if let page { app.segmentedControls.buttons[page].tap() }
+        go(app, to: "Team", page)
         Thread.sleep(forTimeInterval: 2)
         return app
     }

@@ -4,7 +4,7 @@ import Screens
 import Slices
 import SwiftUI
 
-/// One player to claim: what he adds, what to bid, and who goes.
+/// One player to add, in his NFL team's colour: what he gains you, what to bid, and who to drop for him.
 struct WaiverTray: View {
     let id: PlayerID
     let league: League
@@ -13,7 +13,8 @@ struct WaiverTray: View {
         Asked(league, about: .waiver(id)) {
             try await league.ask(.waiver, PlayerArg(id))
         } content: { slice in
-            TrayPage(slice.player.name, shows: .waiver(slice.player.id)) { WaiverPage(slice: slice) }
+            TrayPage(slice.player.name, shows: .waiver(slice.player.id), named: true) { WaiverPage(slice: slice) }
+                .inTeamColour(of: slice.player)
         }
     }
 }
@@ -23,21 +24,30 @@ private struct WaiverPage: View {
 
     var body: some View {
         let claim = WaiverWords(slice)
-        HeroPanel {
-            PlayerLine(slice.player, detail: slice.standing, said: [slice.standing]) { IconImage(.forward, size: 18).foregroundStyle(Color.ink(.detail)) }
-            StatGrid([
-                StatItem("Adds", claim.gain ?? "–", unit: claim.unit, note: claim.place.map { .plain($0) }),
-                claim.bid.map { StatItem("Bid", $0.bid.text, unit: slice.left.isNone ? nil : "of \(slice.left.text)", note: .plain($0.note)) },
-            ].compactMap { $0 })
-            if let text = claim.text { Text(text).textRole(.prose).fixedSize(horizontal: false, vertical: true) }
-        }
+        PlayerHead(player: slice.player, whose: PlayerWords.whose(standing: slice.standing), status: PlayerWords.status(slice.player), cells: cells(claim))
         if let drop = claim.drop {
             Panel("Drop") {
-                PlayerLine(drop, detail: nil, said: ["to drop"]) {}
-                if !claim.others.isEmpty { Text("Or \(claim.others)").detailed() }
+                PlayerLine(drop, detail: drop.pos, note: claim.others.isEmpty ? nil : "You could also drop \(claim.others)", said: ["to drop", claim.others.isEmpty ? nil : "You could also drop \(claim.others)"]) {}
             }
         }
-        let reasons = slice.reasons + (claim.bid?.reasons ?? [])
-        if !reasons.isEmpty { Panel("Why") { Reasons(reasons.map { Reason($0) }) } }
+        let reasons = self.reasons(claim)
+        if !reasons.isEmpty { Panel("Reasons") { Reasons(reasons).padding(.top, 4) } }
+        Onward("Player Details", to: .player(slice.player.id))
+    }
+
+    private func cells(_ claim: WaiverWords) -> [StatItem] {
+        var out: [StatItem] = []
+        if let gain = claim.gain, let unit = claim.unit {
+            let rate = unit == "pts/wk"
+            out.append(StatItem(rate ? "Gain" : unit.hasPrefix("week") ? "Gain in \(unit)" : unit.prefix(1).uppercased() + unit.dropFirst(), gain, unit: rate ? unit : nil, tone: gain.hasPrefix("+") ? .pos : .neutral))
+        }
+        if let bid = claim.bid { out.append(StatItem("Bid", bid.bid.text)) }
+        if !slice.left.isNone { out.append(StatItem("FAAB left", slice.left.text)) }
+        return out
+    }
+
+    /// Where he would play and what a bid takes, before the case for him.
+    private func reasons(_ claim: WaiverWords) -> [Reason] {
+        [claim.place, claim.text, claim.bid?.note].compactMap { $0 }.map { Reason($0) } + (slice.reasons + (claim.bid?.reasons ?? [])).map { Reason($0) }
     }
 }

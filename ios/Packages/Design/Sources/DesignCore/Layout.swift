@@ -43,16 +43,13 @@ public enum ColumnChoice {
   }
 }
 
-/// Where a line of facts joined by dots may break.
+/// Where a line of facts joined by commas may break.
 public enum Wrap {
-  /// Between facts and not inside a short one: "1 car, 4 yd" goes to the next line whole. A long one still breaks, or large
-  /// type would cut it off.
+  /// Between facts and not inside a short one: "4 yd" goes to the next line whole. A long one still breaks, or large type
+  /// would cut it off.
   public static func facts(_ line: String) -> String {
-    line.components(separatedBy: " · ").map { $0.count <= 14 ? $0.replacingOccurrences(of: " ", with: "\u{A0}") : $0 }.joined(separator: " · ")
+    line.components(separatedBy: ", ").map { $0.count <= 14 ? $0.replacingOccurrences(of: " ", with: "\u{A0}") : $0 }.joined(separator: ", ")
   }
-
-  /// Each on its own line, where half a screen has no room for two.
-  public static func stacked(_ line: String) -> String { line.replacingOccurrences(of: " · ", with: "\n") }
 }
 
 /// A grid's cells in rows, the last row short when they don't divide.

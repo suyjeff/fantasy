@@ -39,7 +39,8 @@ private struct Tabs: View {
     let league: League
     @Namespace private var space
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    private var live: MatchupRow? { league.week.flatMap { WeekWords.live($0.slice) } }
+    /// On Week, while your matchup is in sight, it would say the same twice.
+    private var live: MatchupRow? { app.tab == .week && app.seesMatchup ? nil : league.week.flatMap { WeekWords.live($0.slice) } }
 
     var body: some View {
         TabView(selection: $app.tab) {

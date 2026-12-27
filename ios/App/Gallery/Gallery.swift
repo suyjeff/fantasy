@@ -1,30 +1,15 @@
 import Design
 import SwiftUI
 
-/// Every primitive of the design system, a few to a page: `-gallery` opens the first page, `-gallery 4` the fourth.
+/// Every primitive of the design system, a family to a page, in each state it can be in: `-gallery` opens the first page, `-gallery 4` the fourth.
 /// The UI tests audit and picture each one. Every name and figure is made up.
 struct Gallery: View {
     @State var page: Page
 
     enum Page: Int, CaseIterable {
-        case type = 1, cards, rows, scores, figures, meters, charts, table, words, controls, taste, widgets
+        case type = 1, themes, cards, rows, pairs, figures, charts, words, pictures, controls, widgets
 
-        var title: String {
-            switch self {
-            case .type: "Type and colour"
-            case .cards: "Cards"
-            case .rows: "Rows"
-            case .scores: "Scores"
-            case .figures: "Figures"
-            case .meters: "Meters and tags"
-            case .charts: "Charts"
-            case .table: "Table"
-            case .words: "Words and people"
-            case .controls: "Controls"
-            case .taste: "Yours to pick"
-            case .widgets: "Widgets"
-            }
-        }
+        var title: String { rawValue == 1 ? "Type and Colour" : "\(self)".capitalized }
     }
 
     /// The page the app was asked to open, or nil for the app itself.
@@ -39,7 +24,7 @@ struct Gallery: View {
                 VStack(spacing: 0) { content }
             }
             .id(page)
-            .background(Color.page)
+            .background(Ink.page)
             .navigationTitle(page.title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -57,17 +42,22 @@ struct Gallery: View {
     @ViewBuilder private var content: some View {
         switch page {
         case .type: TypePage()
+        case .themes: ThemesPage()
         case .cards: CardsPage()
         case .rows: RowsPage()
-        case .scores: ScoresPage()
+        case .pairs: PairsPage()
         case .figures: FiguresPage()
-        case .meters: MetersPage()
         case .charts: ChartsPage()
-        case .table: TablePage()
         case .words: WordsPage()
+        case .pictures: PicturesPage()
         case .controls: ControlsPage()
-        case .taste: TastePage()
         case .widgets: WidgetsPage()
         }
     }
+}
+
+/// The longest names a row has to hold: as long as Sleeper lets a team's be, and a real player's.
+enum Longest {
+    static let team = "The Unbearable Lightness of Be"
+    static let player = "Marquez Valdes-Scantling III"
 }

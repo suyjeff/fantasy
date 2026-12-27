@@ -314,7 +314,7 @@ const loadEspn = async (
     raw.previousSeasons.includes(prevSeason) ? one(getEspnLeague(id, String(prevSeason), scope)) : null,
   ])
   const weeks = weekResults.filter((w): w is EspnWeek => !!w)
-  if (weeks.length < lineupWeeks.length) warnings.push(`ESPN lineups missing for ${lineupWeeks.length - weeks.length} week(s); those weeks have team scores only.`)
+  if (weeks.length < lineupWeeks.length) warnings.push(`ESPN lineups are missing for ${lineupWeeks.length - weeks.length} ${lineupWeeks.length - weeks.length === 1 ? 'week. That week has' : 'weeks. Those weeks have'} team scores only.`)
   // Moves and draft picks name players by id alone; a player no lineup carried needs ESPN's name for him.
   const unnamed = espnUnnamedPlayers(raw, weeks)
   const names = unnamed.length ? await one(getEspnPlayerNames(season, scope)) : null
@@ -579,7 +579,7 @@ export const loadLeagueData = async (
     valueWeeks = playedWeeks
     pointsSource = statWeeks ? 'stats' : 'matchups'
     if (!statWeeks) warnings.push('Sleeper stats feed unavailable; replacement level is estimated from rostered players only.')
-    else if (statWeeks < playedWeeks.length) warnings.push(`Stats feed missing for ${playedWeeks.length - statWeeks} week(s); those weeks use rostered players only.`)
+    else if (statWeeks < playedWeeks.length) warnings.push(`Player stats are missing for ${playedWeeks.length - statWeeks} ${playedWeeks.length - statWeeks === 1 ? 'week' : 'weeks'}. ${playedWeeks.length - statWeeks === 1 ? 'That week counts' : 'Those weeks count'} rostered players only.`)
   } else {
     // Preseason: nothing scored yet. Use last season as a proxy for player value.
     const prevSeason = String(Number(league.season) - 1)
@@ -602,10 +602,10 @@ export const loadLeagueData = async (
       valueWeeks = Object.keys(weekPoints).map(Number)
       valueSeason = prevSeason
       pointsSource = valueWeeks.length ? 'proxy-matchups' : 'none'
-      if (valueWeeks.length) warnings.push('Stats feed unavailable; player values use last year\'s league matchups (rostered players only).')
+      if (valueWeeks.length) warnings.push('Stats feed unavailable; player values use last year’s league matchups (rostered players only).')
     }
     if (pointsSource === 'none') warnings.push('No scoring data available yet. Player values will appear after week 1.')
-    else warnings.push(`Season not started: player values are based on ${prevSeason} results with this league's scoring.`)
+    else warnings.push(`Season not started: player values are based on ${prevSeason} results with this league’s scoring.`)
   }
 
   // ---- Forward-looking horizon ----
@@ -709,7 +709,7 @@ export const loadLeagueData = async (
     })
     horizon = adjustedResult.horizon
     context = adjustedResult.context
-    if (!seasons.length) warnings.push('Injury history unavailable; every player is given the league avg chance of playing.')
+    if (!seasons.length) warnings.push('Injury history unavailable; every player gets the league average odds of playing.')
     if (!schedule) warnings.push('NFL schedule unavailable; byes and opponents are not shown.')
   }
 
@@ -748,7 +748,7 @@ export const loadLeagueData = async (
     if (projResults[i] && Object.keys(projResults[i]!).length) pastProjections[w] = projResults[i]!
   })
   if (consensusRows?.length) consensus ??= matchConsensus(consensusRows, players)
-  else if (isCurrentSeason) warnings.push('FantasyPros consensus unavailable right now; consensus columns are hidden.')
+  else if (isCurrentSeason) warnings.push('Expert rankings aren’t available right now.')
 
   let history: LeagueHistory | null = espn?.history ?? null
   if (req.history) {

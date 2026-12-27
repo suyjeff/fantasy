@@ -10,8 +10,8 @@ final class TradesTests: XCTestCase {
         let first = slice.cards.items[0].versions.items[0]
         XCTAssertTrue(app.buttons["open trade/\(first.key.string)"].firstMatch.waitForExistence(timeout: 120), "\(first.key.string) isn't found")
         // The search shows the best so far, and the rest as they come.
-        let done = NSPredicate(format: "label CONTAINS 'Searching'")
-        XCTAssertTrue(app.staticTexts.matching(done).firstMatch.waitForNonExistence(timeout: 120), "It never finishes")
+        let searching = NSPredicate(format: "label CONTAINS 'Searching'")
+        XCTAssertTrue(app.descendants(matching: .any).matching(searching).firstMatch.waitForNonExistence(timeout: 120), "It never finishes")
         shows(app, slice.cards.items.prefix(3).map { group in
             let card = group.versions.items[0]
             // The fixtures' walk had graded one by then, which moves its odds.
@@ -27,8 +27,8 @@ final class TradesTests: XCTestCase {
         try auditTray(app, route, "trades-trade-light")
 
         tap(app, "share this")
-        let card = app.images["card"].firstMatch
-        XCTAssertTrue(card.waitForExistence(timeout: 30), "There is no picture of it")
+        let card = app.staticTexts["card"].firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 30), "Nothing says what is sent")
         let sent = try Fixture.read("wk13", "shareTrade")
         XCTAssertTrue(card.label.hasPrefix("Trade idea for \(sent.to.name.string)"), card.label)
         XCTAssertTrue(app.buttons["Share Link"].firstMatch.exists, "There is no link")
@@ -48,8 +48,8 @@ final class TradesTests: XCTestCase {
         tap(app, "compare this")
         tap(app, "open compare")
         XCTAssertTrue(app.staticTexts["shows compare"].waitForExistence(timeout: 20), "They aren't side by side")
-        let verdict = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'For you: trade A, ' AND label CONTAINS 'trade B, '")).firstMatch
-        XCTAssertTrue(verdict.waitForExistence(timeout: 10), "They aren't in columns")
+        let measure = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Points a week, Trade A ' AND label CONTAINS ', Trade B '")).firstMatch
+        XCTAssertTrue(measure.waitForExistence(timeout: 10), "They aren't in columns")
         Thread.sleep(forTimeInterval: 2)
         keep(app.screenshot(), as: "trades-compare-light")
         try auditTray(app, "compare", "trades-compare-light")
@@ -58,13 +58,13 @@ final class TradesTests: XCTestCase {
     @MainActor func testTargets() throws {
         continueAfterFailure = true
         let app = try trades("wk13", "-appearance", "dark")
-        app.segmentedControls.buttons["Targets"].tap()
+        go(app, to: "Trades", "Targets")
         let slice = try Fixture.read("wk13", "targets")
         let first = slice.rows.items[0]
         XCTAssertTrue(app.buttons["open player/\(first.player.id.string)"].firstMatch.waitForExistence(timeout: 20), "\(first.player.name.string) isn't there")
         shows(app, slice.rows.items.map { [$0.player.name.string, $0.team.name.string, $0.add.figure, $0.ownerCost.figure] }, "targets")
         keep(app.screenshot(), as: "trades-targets-dark")
-        pick("Team needs", from: "Show", app)
+        pick("Team Needs", from: "Show", app)
         shows(app, slice.needs.items.map { [$0.team.name.string] + $0.holes.items.filter { $0.big.isTrue }.map { "\($0.pos.string) \($0.pts.text.string)" } }, "needs")
         keep(app.screenshot(), as: "trades-needs-dark")
         try auditScreen(app, XCUIAccessibilityAuditType.all.subtracting(.dynamicType), "trades-needs-dark")
@@ -73,7 +73,7 @@ final class TradesTests: XCTestCase {
     @MainActor func testClosed() throws {
         continueAfterFailure = true
         let app = try trades("playoffs15")
-        let look = app.buttons["Look Anyway"].firstMatch
+        let look = app.buttons["Show Ideas"].firstMatch
         XCTAssertTrue(look.waitForExistence(timeout: 20), "Nothing says that trades are closed")
         keep(app.screenshot(), as: "trades-closed-light")
         look.tap()
@@ -115,10 +115,12 @@ final class TradesTests: XCTestCase {
 
         app.buttons["Minimize"].firstMatch.tap()
         // A game is on, so your score has the place over the tab bar, and the way back is on the tab itself.
-        XCTAssertTrue(app.buttons["Draft Trade"].firstMatch.waitForExistence(timeout: 10), "There is no way back to it")
+        XCTAssertTrue(app.buttons["Resume Trade"].firstMatch.waitForExistence(timeout: 10), "There is no way back to it")
         app.terminate()
         app = try trades("wk13", "-draft")
-        app.buttons["Draft Trade"].firstMatch.tap()
+        let resume = app.buttons["Resume Trade"].firstMatch
+        XCTAssertTrue(resume.waitForExistence(timeout: 10), "It is gone after the app was closed")
+        resume.tap()
         XCTAssertTrue(app.staticTexts["verdict"].firstMatch.waitForExistence(timeout: 20) && app.staticTexts["verdict"].firstMatch.label.contains(net), "The draft isn't what it was")
         app.buttons["Discard"].firstMatch.tap()
         XCTAssertTrue(app.buttons["Undo Discard"].firstMatch.waitForExistence(timeout: 10), "There is no way back")
@@ -152,7 +154,7 @@ final class TradesTests: XCTestCase {
         Thread.sleep(forTimeInterval: 2)
         keep(app.screenshot(), as: "trades-link-light")
         let other = follow("https://ff.sujeff.com/?league=999&reveal=9")
-        XCTAssertTrue(other.alerts["Can't Open That Link"].waitForExistence(timeout: 90), "Nothing says it can't")
+        XCTAssertTrue(other.alerts["Can’t Open That Link"].waitForExistence(timeout: 90), "Nothing says it can't")
         keep(other.screenshot(), as: "link-elsewhere-light")
     }
     /// Not `open`, which waits for what the link's screen covers.
@@ -163,23 +165,21 @@ final class TradesTests: XCTestCase {
         return app
     }
 
+    /// Taps a button by its identifier. The page under a tray can have the same one, out of reach.
     @MainActor private func tap(_ app: XCUIApplication, _ name: String) {
-        let button = app.buttons[name].firstMatch
-        XCTAssertTrue(button.waitForExistence(timeout: 10), "There is no \(name)")
-        reach(button, app)
-        button.tap()
-    }
-
-    /// Scrolls until it can be tapped.
-    @MainActor private func reach(_ element: XCUIElement, _ app: XCUIApplication) {
-        for _ in 0..<8 where !element.isHittable { app.swipeUp(velocity: .slow) }
+        let all = app.buttons.matching(identifier: name)
+        XCTAssertTrue(all.firstMatch.waitForExistence(timeout: 10), "There is no \(name)")
+        for _ in 0..<8 {
+            if let button = (0..<all.count).map({ all.element(boundBy: $0) }).first(where: { $0.isHittable }) { return button.tap() }
+            app.swipeUp(velocity: .slow)
+        }
+        XCTFail("\(name) can't be reached")
     }
 
     @MainActor
     private func trades(_ league: String, _ arguments: String...) throws -> XCUIApplication {
         let app = try open(league, arguments)
-        app.tabBars.buttons["Trades"].firstMatch.tap()
-        XCTAssertTrue(app.segmentedControls.firstMatch.waitForExistence(timeout: 20), "Trades didn't open")
+        go(app, to: "Trades")
         return app
     }
 }

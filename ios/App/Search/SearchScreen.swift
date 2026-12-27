@@ -17,9 +17,8 @@ struct SearchScreen: View {
                 .overlay {
                     if !query.isEmpty { Results(query: query, league: league) { text = "" } }
                 }
-                .background(Color.page)
+                .background(Ink.page)
                 .navigationTitle("Players")
-                .toolbar { LeagueMenu() }
                 .searchable(text: $text, prompt: "Players, teams and screens")
                 .autocorrectionDisabled()
         }
@@ -65,23 +64,23 @@ private struct Rankings: View {
             LazyVStack(spacing: 0) {
                 PageHead {
                     filters(slice.positions)
-                    Text(SearchWords.key(slice.basis)).detailed()
+                    if !slice.rows.isEmpty { FigureKey(SearchWords.key(slice.basis)) }
                 }
                 if !reads.isEmpty {
-                    Panel("Your Reads") {
+                    Panel("Your Projections") {
                         Lines(reads) { read in
-                            PlayerLine(read.player, detail: SearchWords.lasts(read), said: ["your read", Spoken.figure(read.read.text), SearchWords.lasts(read)]) {
-                                Text(read.read.text).textRole(.rowFigure)
+                            PlayerLine(read.player, detail: SearchWords.lasts(read), said: ["your projection", Spoken.figure(read.read.text), SearchWords.lasts(read)]) {
+                                RowFigures(read.read.text, tone: .accent)
                             }
                         }
                     }
                 }
                 ForEach(slice.rows, id: \.player.id) { row in
                     RankedPlayer(row: row, basis: slice.basis)
-                    .cardRow(first: row.player.id == slice.rows.first?.player.id, last: row.player.id == slice.rows.last?.player.id)
-                    .onAppear { if row.rank == slice.rows.count, slice.rows.count < slice.total { filter.limit = slice.rows.count + Filter.page } }
+                        .cardRow(first: row.player.id == slice.rows.first?.player.id, last: row.player.id == slice.rows.last?.player.id)
+                        .onAppear { if row.rank == slice.rows.count, slice.rows.count < slice.total { filter.limit = slice.rows.count + Filter.page } }
                 }
-                if slice.rows.isEmpty { EmptyState("No Players", icon: .nobody).padding(.top, 60) }
+                if slice.rows.isEmpty { EmptyState("No Players Match", icon: .nobody, detail: "Change the position or the availability.").padding(.top, 60) }
             }
         }
         .refreshable { await league.refresh() }
@@ -90,7 +89,7 @@ private struct Rankings: View {
     private func filters(_ positions: [String]) -> some View {
         FilterRow {
             OptionMenu("Position", selection: $filter.pos, options: positions.map { .init($0, SearchWords.position($0)) })
-            OptionMenu("Whose", selection: $filter.own, options: OwnFilter.allCases.map { .init($0, SearchWords.own($0)) })
+            OptionMenu("Availability", selection: $filter.own, options: OwnFilter.allCases.map { .init($0, SearchWords.own($0)) })
             OptionMenu("Weeks", selection: $filter.basis, options: PlayersBasis.allCases.map { .init($0, SearchWords.basis($0)) })
         }
     }
@@ -108,11 +107,11 @@ private struct RankedPlayer: View {
             said: [
                 row.posRank, row.player.nfl, row.standing,
                 main.isNone ? nil : "\(Spoken.figure(main.text)) \(ahead ? "projected a week" : "a game")",
-                under.isNone ? nil : "\(Spoken.figure(under.text)) \(ahead ? "over a pickup" : "wins")",
+                under.isNone ? nil : "\(Spoken.figure(under.text)) \(ahead ? "over a free agent" : "wins added")",
             ]
         ) {
             ScoreText(main.text, ahead ? .projected : .final)
-            if !under.isNone { Text(under.text).textRole(.detailFigure).foregroundStyle(Color.ink(.detail)) }
+            if !under.isNone { Text(under.text).textRole(.detailFigure).foregroundStyle(Ink.detail) }
         }
     }
 }
@@ -137,7 +136,7 @@ private struct Results: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color.page)
+        .background(Ink.page)
     }
 
     private func found(_ slice: SearchSlice, _ places: [SearchWords.Place]) -> some View {
@@ -147,7 +146,7 @@ private struct Results: View {
                     Panel("Players") {
                         Lines(slice.players) { hit in
                             PlayerLine(
-                                hit.player, detail: [hit.player.nfl, hit.standing].compactMap { $0 }.joined(separator: " · "), said: [hit.player.nfl, hit.standing]
+                                hit.player, detail: [hit.player.pos, hit.player.nfl, hit.standing].compactMap { $0 }.joined(separator: ", "), said: [hit.player.nfl, hit.standing]
                             ) {}
                         }
                     }
@@ -155,7 +154,7 @@ private struct Results: View {
                 if !slice.teams.isEmpty {
                     Panel("Teams") {
                         Lines(slice.teams) { hit in
-                            TeamLine(team: hit.team, detail: [hit.team.owner, hit.record].filter { !$0.isEmpty }.joined(separator: " · ")) {}
+                            TeamLine(team: hit.team, detail: [hit.team.owner, hit.record].filter { !$0.isEmpty }.joined(separator: ", ")) {}
                         }
                     }
                 }
@@ -171,10 +170,30 @@ private struct Results: View {
             if place.route == .tab(.search) { clear() }
             app.trail.open(place.route)
         } label: {
-            ListRow(place.name, detail: place.on) {} figures: {}.contentShape(Rectangle())
+            ListRow(place.name, detail: place.on) { IconDisc(place.icon, size: 36) } figures: {}.contentShape(Rectangle())
         }
         .buttonStyle(.row)
         .accessibilityLabel(Spoken.sentence([place.name, place.on.map { "in \($0)" }]))
         .accessibilityIdentifier("open \(place.route.path)")
+    }
+}
+
+extension SearchWords.Place {
+    /// Its tab's, which is how the tab bar shows it.
+    fileprivate var icon: Icon {
+        let tab: TabName? = switch route {
+        case .tab(let tab): tab
+        case .part(let part): part.tab
+        case .matchup: .week
+        default: nil
+        }
+        return switch tab {
+        case .week: .week
+        case .team: .team
+        case .trades: .trades
+        case .league: .league
+        case .search: .search
+        case nil: .settings
+        }
     }
 }

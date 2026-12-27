@@ -210,7 +210,7 @@ export const gameFacts = (g: BGame, b: Bracket, p: Playoffs, analysis: Pick<Anal
     g.place != null && g.place !== 1
       ? placeName(b, g.place)
       : b.kind === 'losers'
-        ? `${bowlName(b)} · ${b.rounds[g.round].name}${b.toilet ? ' · loser goes on' : ''}`
+        ? `${bowlName(b)} ${b.rounds[g.round].name.toLowerCase()}${b.toilet ? '. The loser goes on.' : ''}`
         : meets != null
           ? `Winner meets ${sideName(analysis, meets)}`
           : g.place === 1 || g.round === b.rounds.length - 1
@@ -294,7 +294,7 @@ export const whereText = (p: Playoffs, mineId: number | null, name: (t: number |
       const g = next?.games.find((x) => onPath(x) && (x.a.team === mineId || x.b.team === mineId))
       const likely = g ? p.odds?.games[g.id]?.likely : null
       const opp = likely ? (likely.a === mineId ? likely.b : likely.b === mineId ? likely.a : null) : null
-      return next ? `Next: ${next.name.toLowerCase()}, wk ${next.weeks.join('–')}${opp != null ? `, likely against ${name(opp)}` : ''}.` : 'A bye this round.'
+      return next ? `Next: ${next.name.toLowerCase()}, ${next.weeks.length > 1 ? 'weeks' : 'week'} ${next.weeks.join('–')}${opp != null ? `, likely against ${name(opp)}` : ''}.` : 'A bye this round.'
     }
   }
   if (m.kind === 'missed') {

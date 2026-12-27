@@ -74,6 +74,8 @@ export const players = (s: Session, a: PlayersArg): PlayersSlice => {
 
 /** The web's pages the app has nothing for: how the model works (task 7.4) and the assistant (8.1) are to come, and the phone sets its own looks and takes feedback through TestFlight. */
 const NOT_HERE = ['monke', 'model', 'gm', 'settings/appearance', 'settings/feedback']
+/** Where the web's page goes by another name than the screen it opens here. */
+const PAGE_NAMES: Record<string, string> = { 'The race': 'Playoff odds', 'What if': 'Playoff Scenarios', 'Recommended moves': 'Suggested adds', 'Every manager': 'All managers' }
 type Item = Findable & (Pick<PageItem, 'page' | 'name' | 'section'> | { team: number })
 
 /** What the web's command palette finds, by the same words and in the same order. */
@@ -94,7 +96,7 @@ export const search = (s: Session, a: { query: string }): SearchSlice => {
     query: a.query,
     players: findPlayers(q, pool).map(({ p }) => ({ player: playerRef(s, p.id), standing: standingOf(s, p.id), value: signed(analysis.market[p.id]) })),
     teams: hits.flatMap((x) => ('team' in x ? [{ team: teamRef(s, x.team), record: analysis.seasonById[x.team] ? recordText(analysis.seasonById[x.team]) : '' }] : [])),
-    pages: hits.flatMap((x) => ('page' in x ? [{ page: x.page, label: x.name, section: x.section }] : [])),
+    pages: hits.flatMap((x) => ('page' in x ? [{ page: x.page, label: PAGE_NAMES[x.name] ?? x.name, section: x.section }] : [])),
   }
 }
 
@@ -130,7 +132,7 @@ export const player = (s: Session, a: { id: string }): PlayerSlice | null => {
   const action = call === 'claim' ? 'claim' : other && s.me != null ? 'trade' : status.kind === 'mine' && w.on && start && !starting ? 'start' : call
   return {
     player: playerRef(s, id),
-    meta: [p.pos, p.team ?? 'FA', p.injury && injuryLabel(p.injury), ctx?.byes.length ? `bye wk ${ctx.byes.join(', ')}` : null].filter(Boolean).join(' · '),
+    meta: [p.pos, p.team ?? 'FA', p.injury && injuryLabel(p.injury), ctx?.byes.length ? `bye week ${ctx.byes.join(', ')}` : null].filter(Boolean).join(', '),
     age: p.age,
     standing: standingOf(s, id),
     own: status.kind,
@@ -177,10 +179,10 @@ export const player = (s: Session, a: { id: string }): PlayerSlice | null => {
 
 // ---------- Settings ----------
 
-const HORIZONS: SettingsSlice['horizons'] = [{ key: 'next6', label: '6 weeks' }, { key: 'regular', label: 'Season' }, { key: 'playoffs', label: 'Season + playoffs' }]
+const HORIZONS: SettingsSlice['horizons'] = [{ key: 'next6', label: '6 Weeks' }, { key: 'regular', label: 'Regular Season' }, { key: 'playoffs', label: 'Through the Playoffs' }]
 const scoringText = (rules: Record<string, number> | undefined) => {
   const rec = rules?.rec ?? 0
-  return [rec === 1 ? 'PPR' : rec === 0.5 ? 'Half PPR' : rec === 0 ? 'Standard' : `${rec} a catch`, rules?.bonus_rec_te ? `TE +${fmt(rules.bonus_rec_te)}` : null].filter(Boolean).join(' · ')
+  return [rec === 1 ? 'PPR' : rec === 0.5 ? 'Half PPR' : rec === 0 ? 'Standard' : `${rec} a catch`, rules?.bonus_rec_te ? `TE +${fmt(rules.bonus_rec_te)}` : null].filter(Boolean).join(', ')
 }
 const readText = (x: number): Figure => said(x, signedPct(x))
 

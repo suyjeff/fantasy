@@ -4,7 +4,7 @@ import Screens
 import Slices
 import SwiftUI
 
-/// One trade priced: what it does for you and for them, and whether they would take it.
+/// One trade priced: what it does for you and for them, and whether they would accept it.
 struct TradeTray: View {
     let key: String
     let league: League
@@ -16,7 +16,7 @@ struct TradeTray: View {
             Asked(league, about: .trade(key), again: played) {
                 try await league.ask(.deal, PriceArg(deal))
             } content: { slice in
-                TrayPage(slice.word.isEmpty ? "Trade" : slice.word, shows: .trade(TradeArg(slice.deal, from: me)?.key ?? "")) { TradePage(slice: slice, league: league) }
+                TrayPage(title(slice), shows: .trade(TradeArg(slice.deal, from: me)?.key ?? "")) { TradePage(slice: slice, league: league) }
             }
             .task(id: league.round) {
                 // The trade stands without it.
@@ -25,6 +25,10 @@ struct TradeTray: View {
         } else {
             EmptyState(Route.trade(key).gone, icon: .warning)
         }
+    }
+
+    private func title(_ slice: DealSlice) -> String {
+        slice.sides.first { !$0.team.mine }.map { "Trade with \($0.team.name)" } ?? "Trade"
     }
 }
 
@@ -35,75 +39,51 @@ private struct TradePage: View {
 
     var body: some View {
         let mine = slice.sides.first { $0.team.mine }, theirs = slice.sides.first { !$0.team.mine }
-        HeroPanel {
-            StatGrid(stats(mine))
-            if let caution = slice.caution { Text(caution).textRole(.prose).fixedSize(horizontal: false, vertical: true) }
-            if !slice.valid { Text("Somebody in it has moved").textRole(.rowDetail).toned(.warn) }
-        }
-        PageHead {
-            ActionRow {
-                Button { app.build(slice.deal) } label: { Label("Edit", icon: .edit) }
-                CompareButton(deal: slice.deal)
-                if let me = app.me?.id, let trade = TradeArg(slice.deal, from: me) {
-                    Button { app.trail.open(.share(trade.key)) } label: { Label("Share", icon: .share) }.accessibilityIdentifier("share this")
-                }
+        if !slice.valid, !slice.unpriced { Banner("A player in this trade changed teams.", icon: .alert, urgent: true).onPage() }
+        if slice.active { Banner(TradeWords.outcome(slice), icon: slice.sign, stat: slice.net.isNone ? nil : slice.net.text, unit: "pts/wk").onPage() }
+        if let mine { Panel { TradePair(first: .init("You send", mine.sends), second: .init("You get", mine.gets), opens: true) } }
+        ActionRow {
+            Button { app.build(slice.deal) } label: { Label("Edit", icon: .edit).fixedSize() }.contentAction(main: true, wide: true)
+            CompareButton(deal: slice.deal)
+            if let me = app.me?.id, let trade = TradeArg(slice.deal, from: me) {
+                Button { app.trail.open(.share(trade.key)) } label: { Label("Share", icon: .share) }.roundAction().accessibilityIdentifier("share this")
             }
-            if !app.compared.isEmpty { Onward(CompareWords.open(app.compared.count), to: .compare) }
         }
-        if let mine {
-            players("You Get", mine.gets)
-            players("You Send", mine.sends)
-            if !mine.cuts.isEmpty { Panel("To Make Room") { Text("You'd drop \(TradeWords.names(mine.cuts))").textRole(.rowDetail) } }
-            if !mine.problems.isEmpty { Panel("Problems") { Reasons(mine.problems.map { Reason($0, .warn) }) } }
-            let weeks = mine.weeks.compactMap { week in week.delta.n.map { WeekValue(week: week.week, value: $0) } }
-            if weeks.count > 1 { Panel("Your Lineup by Week") { WeekBars("Change to your lineup by week", weeks, signed: true) } }
-        }
-        if let theirs { TheirSide(side: theirs) }
+        if !app.compared.isEmpty { Onward(CompareWords.open(app.compared.count), to: .compare) }
+        if let mine, !mine.problems.isEmpty { Panel("Problems") { Reasons(mine.problems.map { Reason($0, .warn) }) } }
+        WhatChanges(slice: slice)
+        if let theirs { TheirOdds(side: theirs) }
         GradePanel(slice: slice, league: league)
-    }
-
-    private func stats(_ mine: DealSideRow?) -> [StatItem] {
-        var out = [StatItem("For you", slice.net.text, unit: "pts/wk", note: mine.map { .plain($0.better) })]
-        if let odds = slice.odds { out.append(StatItem("Would they?", odds.label, share: odds.meter)) }
-        if let yours = slice.yours { out.append(StatItem("With your reads", yours.text, unit: "pts/wk", tone: .accent)) }
-        if let playoffs = slice.leverage {
-            out.append(StatItem("Your playoff odds", playoffs.mine.text, note: playoffs.mineTitle.isNone ? nil : .plain("title \(playoffs.mineTitle.text)")))
+        if let mine {
+            let weeks = mine.weeks.compactMap { week in week.delta.n.map { WeekValue(week: week.week, value: $0) } }
+            if weeks.count > 1 { Panel("Lineup Gain by Week") { WeekBars("Lineup gain by week", weeks, signed: true) } }
+            Drops(title: "You Drop", players: mine.cuts)
         }
-        return out
+        if let theirs { Drops(title: "They Drop", players: theirs.cuts) }
+        outlook((mine?.gets ?? []) + (mine?.sends ?? []))
     }
 
-    @ViewBuilder private func players(_ title: String, _ players: [DealPlayer]) -> some View {
-        if !players.isEmpty {
-            Panel(title) {
-                Text("Points a week").detailed()
-                Lines(players) { one in
-                    PlayerLine(
-                        one.player, detail: one.player.nfl, note: one.note.map { [$0.label, $0.text].compactMap { $0 }.joined(separator: ": ") },
-                        said: ["\(one.perWeek.text) points a week", one.note?.text]
-                    ) {
-                        ScoreText(one.perWeek.text, .projected)
-                    }
+    /// Whoever in it has an injury, a role or a price worth knowing about.
+    @ViewBuilder private func outlook(_ players: [DealPlayer]) -> some View {
+        let noted = players.filter { $0.note != nil }
+        if !noted.isEmpty {
+            Panel("Player Outlook") {
+                Lines(noted) { one in
+                    PlayerLine(one.player, detail: one.note?.label ?? one.player.pos, note: one.note?.text, said: [one.note?.label, one.note?.text]) {}
                 }
             }
         }
     }
 }
 
-/// What the trade does for the other team, and why they would or wouldn't.
-struct TheirSide: View {
-    let side: DealSideRow
-
-    var body: some View {
-        Panel(side.team.name) {
-            ListRow(side.team.owner, detail: "What it does for them") {
-                Crest(team: side.team, size: 36)
-            } figures: {
-                RowFigures(side.net.text, under: "pts/wk")
-            }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(Spoken.sentence([side.team.owner, "\(Spoken.figure(side.net.text)) points a week for them"]))
-            if !side.reasons.isEmpty { Reasons(side.reasons.map { Reason($0) }) }
-            if !side.problems.isEmpty { Reasons(side.problems.map { Reason($0, .warn) }) }
+extension DealSlice {
+    /// Whether it helps you, as an icon beside the words that say so.
+    var sign: Icon {
+        switch net.n {
+        case nil: .info
+        case let net? where net >= 0.25: .helps
+        case let net? where net <= -0.25: .hurts
+        default: .even
         }
     }
 }

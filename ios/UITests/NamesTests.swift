@@ -11,22 +11,23 @@ final class NamesTests: XCTestCase {
         keep(app.screenshot(), as: "names-week-2")
         // The bar shrinks on the way down, and its other tabs with it.
         app.swipeDown()
-        for (tab, pages) in [("Team", ["Lineup", "Waivers", "Roster"]), ("Trades", ["Ideas", "Targets"]), ("League", ["Power", "Standings", "Playoffs"])] {
-            app.tabBars.buttons[tab].firstMatch.tap()
+        for (tab, pages) in [("Team", ["Lineup", "Waivers", "Roster"]), ("Trades", ["Ideas", "Targets"]), ("League", ["Power Rank", "Bracket", "Standings"])] {
             for page in pages {
-                app.segmentedControls.buttons[page].firstMatch.tap()
+                go(app, to: tab, page)
                 Thread.sleep(forTimeInterval: page == "Ideas" ? 20 : 2)
-                keep(app.screenshot(), as: "names-\(page.lowercased())")
-                if page == "Playoffs" || page == "Ideas" {
+                let name = "names-\(page.lowercased().replacingOccurrences(of: " ", with: "-"))"
+                keep(app.screenshot(), as: name)
+                if page == "Bracket" || page == "Ideas" {
                     app.swipeUp()
-                    keep(app.screenshot(), as: "names-\(page.lowercased())-2")
+                    keep(app.screenshot(), as: "\(name)-2")
                     app.swipeDown()
                 }
             }
         }
-        app.buttons["What If…"].firstMatch.tap()
-        XCTAssertTrue(app.buttons["pick 13:4:8 4"].firstMatch.waitForExistence(timeout: 60), "There is no game to pick")
-        keep(app.screenshot(), as: "names-whatif")
+        app.buttons["open scenarios"].firstMatch.tap()
+        // The games that matter most are at the top once they are known, and until then every game is under the teams.
+        XCTAssertTrue(app.staticTexts["Games That Matter Most to You"].waitForExistence(timeout: 60), "No game matters")
+        keep(app.screenshot(), as: "names-scenarios")
     }
 
     @MainActor func testTrays() throws {

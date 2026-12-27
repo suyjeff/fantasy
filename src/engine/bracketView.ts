@@ -11,8 +11,8 @@ export const readBracketView = (v: unknown): BracketLayout | null => (v === 'lis
 export const whoIsIn = (b: Pick<Bracket, 'kind' | 'seeds' | 'byes'>, projected: boolean) => {
   const seeds = Object.values(b.seeds)
   if (!seeds.length) return null
-  const lead = projected ? 'Projected · ' : ''
-  if (b.kind === 'winners') return `${lead}${projected ? 'top' : 'Top'} ${seeds.length} qualify${b.byes.length ? ` · ${b.byes.length} bye${b.byes.length === 1 ? '' : 's'}` : ''}`
-  return `${lead}${projected ? 'seeds' : 'Seeds'} ${Math.min(...seeds)}–${Math.max(...seeds)}`
+  const lead = projected ? 'Projected. ' : ''
+  if (b.kind === 'winners') return `${lead}Top ${seeds.length} qualify${b.byes.length ? `, ${b.byes.length} bye${b.byes.length === 1 ? '' : 's'}` : ''}${projected ? '.' : ''}`
+  return `${lead}Seeds ${Math.min(...seeds)}–${Math.max(...seeds)}${projected ? '.' : ''}`
 }
 

@@ -31,11 +31,11 @@ describe('shorter names', () => {
     expect(playerNameVariants('Nacua')).toEqual(['Nacua'])
   })
   it('shortens a figure’s note by its last part, keeping parts that carry a figure', () => {
-    expect(subVariants('48% → 60% · title +3.0 pt')[1]).toBe('48% → 60%')
-    const league = subVariants('lineup · better 8 of 11 wks')
-    expect(league.indexOf('better 8 of 11 wks')).toBeLessThan(league.indexOf('lineup'))
+    expect(subVariants('was 48%, now 60%; title odds +3.0%')[1]).toBe('was 48%, now 60%')
+    const league = subVariants('lineup, better in 8 of 11 weeks')
+    expect(league.indexOf('better in 8 of 11 wks')).toBeLessThan(league.indexOf('lineup'))
     expect(subVariants('better 10 of 11 weeks')).toContain('better 10 of 11 wks')
-    expect(subVariants('St. Brown: down week: 4.2 vs 14.0 expected')).toContain('St. Brown: down week')
+    expect(subVariants('St. Brown: scored 4.2, projected 14.0')).toContain('St. Brown')
   })
 })
 
@@ -88,7 +88,7 @@ const SHAPES: Record<string, { counts: number[]; faab?: number[]; league?: boole
 }
 const ALL: CardStat[] = [
   { key: 'lineup', label: 'Lineup', value: '+3.4', unit: 'pts/wk', sub: 'better 10 of 11 weeks', tone: 'pos' },
-  { key: 'odds', label: 'Playoff odds', value: '+11.6', unit: 'pt', sub: '48% → 60% · title +3.0 pt', tone: 'pos' },
+  { key: 'odds', label: 'Playoff odds', value: '+11.6', unit: 'pt', sub: 'was 48%, now 60%; title odds +3.0%', tone: 'pos' },
   { key: 'need', label: 'Fills FLEX', value: '8.5 → 16.1', unit: 'pts', sub: 'this week’s starter', tone: 'pos' },
   { key: 'value', label: 'Consensus value', value: '+1.8', unit: '/wk', sub: 'by expert rankings', tone: 'pos' },
   { key: 'momentum', label: 'Timing', value: 'Buy low', unit: null, sub: 'St. Brown: down week: 4.2 vs 14.0 expected', tone: 'pos' },
@@ -114,7 +114,7 @@ const makeCard = (shape: string, names: keyof typeof NAMES, blocks: 'all' | 'one
   const stats = s.league
     ? blocks === 'none'
       ? []
-      : sides.map((_, i): CardStat => ({ key: 'lineup', label: N[i], value: i ? '−0.6' : '+1.9', unit: '/wk', sub: 'lineup · better 8 of 11 wks', tone: i ? 'neg' : 'pos' }))
+      : sides.map((_, i): CardStat => ({ key: 'lineup', label: N[i], value: i ? '−0.6' : '+1.9', unit: '/wk', sub: 'lineup, better in 8 of 11 weeks', tone: i ? 'neg' : 'pos' }))
     : blocks === 'all'
       ? ALL.filter((x) => n === 2 || x.key !== 'odds')
       : blocks === 'one'

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Cuts the app's fonts into ios/Packages/Design: Allo and Maple Mono, from pinned npm packages, by fonts.py.
+# Cuts the app's fonts into ios/Packages/Design: Allo, from a pinned npm package, by fonts.py.
 # Everything is pinned and no time is written, so two runs give the same bytes: `git status` stays clean after one.
 # Needs npm and python3. Usage: ios/scripts/fonts.sh [folder to write to]
 set -euo pipefail
@@ -19,8 +19,7 @@ fetch() {
   tar -xzf "$work/$3"/*.tgz -C "$work/$3"
 }
 fetch allo-font 1.2.5 allo 'hoSYcoFJorHiFsGQHN3puTRe6QFKairuTrdNZVggy188wk4CrisJQSzl6NzUqzaxfAFP23361kl/1WcA3kujug=='
-fetch @fontsource/maple-mono 6.0.0 maple 'fCelkAJjNTuGgu4cBeRR18T/P7RWB1Q7vyyzMojKUfu2LzTN24grokIsxF/hI+hcUUST9nyUX1GavdAW/qFzNg=='
 
 python3 -m venv "$work/venv"
 "$work/venv/bin/pip" install --quiet --disable-pip-version-check fonttools==4.69.1 brotli==1.2.1
-"$work/venv/bin/python" -I "$here/fonts.py" "$work/allo/package" "$work/maple/package" "$out"
+"$work/venv/bin/python" -I "$here/fonts.py" "$work/allo/package" "$out"

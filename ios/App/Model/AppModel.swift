@@ -1,4 +1,5 @@
 import Client
+import Design
 import Engine
 import Glances
 import LeagueModel
@@ -42,6 +43,16 @@ final class AppModel {
     /// What stood in its way, or who it was opened without.
     var linkNote: LinkNote?
     private(set) var tellsReveal = false { didSet { remembered.tellsReveal = tellsReveal } }
+    /// The colours it is all in. The widgets have them too.
+    var theme = Theme.standard {
+        didSet {
+            guard theme != oldValue else { return }
+            remembered.theme = theme.name
+            guard shared != nil else { return }
+            Remembered(UserDefaults(suiteName: Glance.group) ?? .standard).theme = theme.name
+            WidgetCenter.shared.reloadAllTimelines()
+        }
+    }
     /// Notifications are off for the app in iOS.
     private(set) var refused = false
     /// Nil in a test league, which must not leave one behind.
@@ -52,6 +63,8 @@ final class AppModel {
     var isBuilding = false
     /// It is to open once the tray it was asked for from is gone.
     @ObservationIgnored private var opensBuilder = false
+    /// Your matchup is in sight on Week.
+    var seesMatchup = false
     /// The screen's height, which a tray's is measured against.
     var height: CGFloat = 0
     /// The time where the league is: a test league's stands still.
@@ -70,6 +83,7 @@ final class AppModel {
     /// Opens what the app was launched with, or the last league picked; nil opens nothing.
     init(_ launch: Launch?) {
         let client = Client(folder: nil, site: nil)
+        defer { theme = Theme(named: launch?.theme) ?? Theme(named: remembered.theme) ?? .standard }
         get = { try await client.get($0) }
         link = launch?.link.flatMap { SharedLink($0) }
         #if TEST_LEAGUES
@@ -176,20 +190,20 @@ final class AppModel {
         case .open(let other):
             choose(other)
             return
-        case .nowhere: linkNote = LinkNote(title: "Can't Open That Link", text: SharedLink.elsewhere)
+        case .nowhere: linkNote = LinkNote(title: "Can’t Open That Link", text: SharedLink.elsewhere)
         case .here:
             trail.close()
             switch link.what {
             case .reveal(let week):
                 guard let slice = try? await league.ask(.reveal, RevealArg(week: week)) else { return }
-                if let week = slice.week { reveal = RevealShown(week: week, seen: slice.seen) } else { linkNote = LinkNote(title: "Can't Open That Link", text: slice.note ?? "") }
+                if let week = slice.week { reveal = RevealShown(week: week, seen: slice.seen) } else { linkNote = LinkNote(title: "Can’t Open That Link", text: slice.note ?? "") }
             case .trade(let text):
                 guard let slice = try? await league.ask(.openTrade, OpenTradeArg(text)) else { return }
                 if let deal = slice.deal, me != nil {
                     // It opens once the note has been read.
                     if let note = slice.note { linkNote = LinkNote(title: "The Trade Has Changed", text: note, deal: deal) } else { open(shared: deal) }
                 } else {
-                    linkNote = LinkNote(title: "Can't Open That Link", text: slice.note ?? "You have no team in that league.")
+                    linkNote = LinkNote(title: "Can’t Open That Link", text: slice.note ?? "You have no team in that league.")
                 }
             }
         }
@@ -258,7 +272,7 @@ final class AppModel {
     func startOver() {
         shut()
         home.startOver()
-        (league, trail, whatIf, draft, discarded, shelf, tellsReveal) = (nil, Trail(), nil, nil, nil, [], false)
+        (league, trail, whatIf, draft, discarded, shelf, tellsReveal, theme) = (nil, Trail(), nil, nil, nil, [], false, .standard)
         notices?.clear()
         if let shared {
             Glance.clear(in: shared)

@@ -21,7 +21,14 @@ public enum TabPart: String, Codable, Hashable, Sendable, CaseIterable {
     case .power, .standings, .playoffs: .league
     }
   }
-  public var title: String { rawValue.prefix(1).uppercased() + rawValue.dropFirst() }
+  public var title: String {
+    switch self {
+    case .power: "Power Rank"
+    // Its path is from when it held all of the playoffs.
+    case .playoffs: "Bracket"
+    default: rawValue.prefix(1).uppercased() + rawValue.dropFirst()
+    }
+  }
 
   /// A tab's, first to last.
   public static func of(_ tab: TabName) -> [TabPart] { allCases.filter { $0.tab == tab } }
@@ -79,18 +86,23 @@ public enum Route: Codable, Hashable, Sendable {
   /// Why there is nothing here: a matchup and a game are this week's, and go with it.
   public var gone: String {
     switch self {
-    case .tab, .part, .player, .team, .startSit, .waiver, .settings, .method: "Not in this league"
-    case .trade: "Somebody in it has moved"
-    case .share: "Nothing in it to send"
-    case .compare: "Nothing to compare yet"
-    case .bracket: "No bracket yet"
-    case .season: "No season left to play"
-    case .champions: "No champion yet"
-    case .recap: "That round isn't over yet"
-    case .paths: "The regular season has no games left"
-    case .matchup: "Not playing each other this week"
-    case .game: "Not one of this week's games"
+    case .tab, .part, .player, .team, .startSit, .waiver, .settings, .method: "Not in This League"
+    case .trade: "A Player Changed Teams"
+    case .share: "No Players in This Trade"
+    case .compare: "No Trades to Compare"
+    case .bracket: "No Bracket Yet"
+    case .season: "No Games Left to Simulate"
+    case .champions: "No Champion Yet"
+    case .recap: "Round Not Over Yet"
+    case .paths: "Regular Season Is Over"
+    case .matchup: "No Matchup This Week"
+    case .game: "Not on This Week’s Schedule"
     }
+  }
+
+  /// What to do about it, under `gone`, where there is something.
+  public var help: String? {
+    if case .compare = self { "Open a trade and tap Compare." } else { nil }
   }
 
   /// "player/4034", "matchup/4/8": how a link spells it, and how the UI tests know where they are.

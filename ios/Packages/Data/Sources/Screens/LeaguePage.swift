@@ -1,25 +1,25 @@
 import Slices
 
-/// What the League tab says: the ranking, the standings and the race. Every figure comes from the slice as it is written there.
+/// What the League tab says: the ranking, the standings and the odds in them. Every figure comes from the slice as it is written there.
 public enum LeagueWords {
   // ---------- Power ----------
 
-  /// What teams are ranked by.
+  /// What teams are ranked by. The power rank's figure is its score.
   public enum Ranking: String, Sendable, CaseIterable {
     case power, forecast, elo
 
     public var title: String {
       switch self {
-      case .power: "Power"
-      case .forecast: "Forecast"
-      case .elo: "Elo"
+      case .power: "Score"
+      case .forecast: "Projected Points"
+      case .elo: "Elo Rating"
       }
     }
     public var key: String {
       switch self {
-      case .power: "Chance to beat an average team in a week"
-      case .forecast: "Projected points a week from here"
-      case .elo: "Rating from results alone: 1500 is average"
+      case .power: "Odds to beat an average team"
+      case .forecast: "Projected points a week"
+      case .elo: "Rating from results only, average 1500"
       }
     }
   }
@@ -42,8 +42,20 @@ public enum LeagueWords {
   public static func rankings(_ slice: PowerSlice) -> [Ranking] {
     Ranking.allCases.filter { $0 == .power || !($0 == .forecast ? slice.byForecast : slice.byElo).isEmpty }
   }
-  /// "8-6 · Bye".
-  public static func detail(_ record: String, _ status: String?) -> String { [record, status].compactMap { $0 }.joined(separator: " · ") }
+  /// "8-6, bye", "8-6, missed playoffs".
+  public static func detail(_ record: String, _ status: String?) -> String {
+    let full = ["Missed": "missed playoffs", "Quarters": "quarterfinals", "Semis": "semifinals"]
+    return [record, status.map { full[$0] ?? $0.prefix(1).lowercased() + $0.dropFirst() }].compactMap { $0 }.joined(separator: ", ")
+  }
+
+  /// How far a part of the score is from the league's average, in words.
+  public static func standing(_ part: PowerLine.Part) -> String {
+    let far = abs(part.value)
+    if far < 0.25 { return "Average" }
+    return "\(far < 1 ? "" : "far ")\(part.value > 0 ? "above" : "below") average".sentenced
+  }
+  /// "35% of score".
+  public static func share(_ part: PowerLine.Part) -> String { "\(Int((part.share * 100).rounded()))% of score" }
 
   // ---------- Standings ----------
 
@@ -53,12 +65,12 @@ public enum LeagueWords {
 
     public var title: String {
       switch self {
-      case .playoffs: "Playoff odds"
-      case .pf: "Points for"
-      case .pa: "Points against"
-      case .allPlay: "All-play"
+      case .playoffs: "Playoff Odds"
+      case .pf: "Points For"
+      case .pa: "Points Against"
+      case .allPlay: "All-Play Record"
       case .luck: "Luck"
-      case .power: "Power rank"
+      case .power: "Power Rank"
       }
     }
     /// What needs explaining.
@@ -85,17 +97,32 @@ public enum LeagueWords {
     Column.allCases.filter { column in slice.rows.contains { !["", Figure.none].contains(column.figure($0)) } }
   }
 
-  // ---------- The race ----------
+  /// "won 7", "lost 1": the run a team is on.
+  public static func streak(_ streak: String) -> String? {
+    guard let last = streak.first, let result = GameResult(rawValue: String(last)), streak.count > 1 else { return nil }
+    return "\(result == .win ? "won" : result == .loss ? "lost" : "tied") \(streak.dropFirst())"
+  }
+
+  // ---------- The odds ----------
 
   public enum Odds: String, Sendable, CaseIterable {
     case playoffs, bye, final, title
 
     public var title: String {
       switch self {
-      case .playoffs: "Make the playoffs"
-      case .bye: "Earn a bye"
-      case .final: "Reach the final"
-      case .title: "Win the title"
+      case .playoffs: "Playoff Odds"
+      case .bye: "Bye Odds"
+      case .final: "Final Odds"
+      case .title: "Title Odds"
+      }
+    }
+    /// What the figure is the odds of, for after it when said: "36% to make the playoffs".
+    public var verb: String {
+      switch self {
+      case .playoffs: "to make the playoffs"
+      case .bye: "to earn a bye"
+      case .final: "to reach the final"
+      case .title: "to win the title"
       }
     }
     public func figure(_ row: RaceLine) -> Figure {
@@ -113,9 +140,39 @@ public enum LeagueWords {
   }
   /// Whether there are results left to pick, and odds for them to move.
   public static func plays(_ slice: RaceSlice) -> Bool { !slice.set && slice.weeksLeft > 0 && slice.rows.contains { !$0.playoffs.isNone } }
-  /// "4 weeks left, 6 spots".
-  public static func race(_ slice: RaceSlice) -> String? {
-    guard !slice.set, slice.weeksLeft > 0 else { return nil }
-    return "\(slice.weeksLeft) \(slice.weeksLeft == 1 ? "week" : "weeks") left, \(slice.spots) spots"
+  /// "Pick who wins the last 2 weeks": what there is to do with them.
+  public static func scenarios(_ slice: RaceSlice) -> String {
+    let weeks = slice.weeksLeft
+    return "Pick who wins the \(weeks == 1 ? "last week" : weeks < 5 ? "last \(weeks) weeks" : "\(weeks) weeks left")"
   }
+
+  /// What can stand beside each team in the standings, one at a time: its odds, or a figure of its season.
+  public enum Shown: Hashable, Sendable {
+    case odds(Odds), column(Column)
+
+    public var title: String {
+      switch self {
+      case .odds(let odds): odds.title
+      case .column(let column): column.title
+      }
+    }
+    public var key: String? { if case .column(let column) = self { column.key } else { nil } }
+    /// "to make the playoffs", where a figure needs it said.
+    public var verb: String? { if case .odds(let odds) = self { odds.verb } else { nil } }
+    public func figure(_ row: StandingLine, _ race: RaceSlice) -> String {
+      switch self {
+      case .odds(let odds): race.rows.first { $0.team.id == row.team.id }.map { odds.figure($0).text } ?? Figure.none
+      case .column(let column): column.figure(row)
+      }
+    }
+  }
+  /// The odds that are still open, and then the season's figures.
+  public static func shown(_ slice: StandingsSlice, _ race: RaceSlice) -> [Shown] {
+    odds(race).map(Shown.odds) + columns(slice).filter { $0 != .playoffs }.map(Shown.column)
+  }
+}
+
+extension String {
+  /// Its first letter as a sentence starts.
+  var sentenced: String { prefix(1).uppercased() + dropFirst() }
 }

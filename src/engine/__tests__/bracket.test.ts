@@ -146,11 +146,11 @@ describe('whoIsIn', () => {
   const w = { kind: 'winners' as const, seeds: { 1: 1, 2: 2, 3: 3, 4: 4, 5: 5, 6: 6 }, byes: [1, 2] }
   const l = { kind: 'losers' as const, seeds: { 7: 7, 8: 8, 9: 9, 10: 10, 11: 11, 12: 12 }, byes: [] }
   it('says who is in, and marks a bracket drawn before the playoffs as projected', () => {
-    expect(whoIsIn(w, false)).toBe('Top 6 qualify · 2 byes')
-    expect(whoIsIn(w, true)).toBe('Projected · top 6 qualify · 2 byes')
+    expect(whoIsIn(w, false)).toBe('Top 6 qualify, 2 byes')
+    expect(whoIsIn(w, true)).toBe('Projected. Top 6 qualify, 2 byes.')
     expect(whoIsIn(l, false)).toBe('Seeds 7–12')
-    expect(whoIsIn(l, true)).toBe('Projected · seeds 7–12')
-    expect(whoIsIn({ ...w, byes: [1] }, false)).toBe('Top 6 qualify · 1 bye')
+    expect(whoIsIn(l, true)).toBe('Projected. Seeds 7–12.')
+    expect(whoIsIn({ ...w, byes: [1] }, false)).toBe('Top 6 qualify, 1 bye')
     expect(whoIsIn({ ...w, seeds: {} }, true)).toBeNull()
   })
 })

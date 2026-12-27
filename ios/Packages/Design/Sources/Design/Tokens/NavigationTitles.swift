@@ -8,7 +8,7 @@ public enum NavigationTitles {
     let bold = UIAccessibility.isBoldTextEnabled
     let bar = UINavigationBar.appearance()
     // A long title at the largest sizes has to share the bar's width, so it stops growing at 48.
-    if let large = font(.display, .bold, 34, .largeTitle, max: 48, bold: bold) { bar.largeTitleTextAttributes = [.font: large] }
+    if let large = font(.display, .semibold, 34, .largeTitle, max: 48, bold: bold) { bar.largeTitleTextAttributes = [.font: large] }
     // The collapsed title doesn't grow, as the system's own doesn't: holding it shows it large.
     if let small = UIFont(name: FontFace.text.postScriptName(bold ? .bold : .semibold), size: 17) { bar.titleTextAttributes = [.font: small] }
   }

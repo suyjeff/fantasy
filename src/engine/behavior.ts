@@ -408,8 +408,8 @@ export const acceptRead = (
     if (team.dormant) {
       say(
         team.moves <= DORMANT.moves || team.lastWeek == null
-          ? `checked out: ${team.moves || 'no'} roster move${team.moves === 1 ? '' : 's'} all season`
-          : `checked out: nothing since week ${team.lastWeek}`,
+          ? `inactive: ${team.moves || 'no'} roster move${team.moves === 1 ? '' : 's'} all season`
+          : `inactive: nothing since week ${team.lastWeek}`,
         'neg',
       )
     } else if (team.engagement >= 0.75) say('one of the most active managers', 'pos')
