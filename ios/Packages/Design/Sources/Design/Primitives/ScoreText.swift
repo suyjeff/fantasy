@@ -6,8 +6,11 @@ public struct ScoreText: View {
   private let shown: String
   private let kind: ScoreKind
   private let role: TypeRole
+  private let dotted: Bool
 
-  public init(_ shown: String, _ kind: ScoreKind, role: TypeRole = .figure) {
+  /// `dotted` is off where the clock is beside it, which says that the game is on.
+  public init(_ shown: String, _ kind: ScoreKind, role: TypeRole = .figure, dotted: Bool = true) {
+    self.dotted = dotted
     self.shown = shown
     self.kind = kind
     self.role = role
@@ -15,7 +18,7 @@ public struct ScoreText: View {
 
   public var body: some View {
     HStack(spacing: 6) {
-      if kind == .live { LiveDot() }
+      if kind == .live, dotted { LiveDot() }
       Text(shown)
         .textRole(role, weight: kind == .projected ? .regular : nil)
         .monospacedDigit()

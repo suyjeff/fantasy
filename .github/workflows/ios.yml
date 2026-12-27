@@ -20,15 +20,17 @@ permissions:
 jobs:
   simulator:
     if: github.event.action != 'closed'
-    # The screens' tests take most of an hour, so two machines share them. A new test file goes to the second by itself.
+    # The screens' tests take most of an hour, so three machines share them. A new test file goes to the third by itself.
     strategy:
       fail-fast: false
       matrix:
         include:
           - part: 1
-            tests: -only-testing:UITests/GalleryTests -only-testing:UITests/LaunchTests -only-testing:UITests/LeagueTests -only-testing:UITests/RevealTests
+            tests: -only-testing:UITests/GalleryTests -only-testing:UITests/LaunchTests
           - part: 2
-            tests: -skip-testing:UITests/GalleryTests -skip-testing:UITests/LaunchTests -skip-testing:UITests/LeagueTests -skip-testing:UITests/RevealTests
+            tests: -only-testing:UITests/LeagueTests -only-testing:UITests/RevealTests -only-testing:UITests/NamesTests -only-testing:UITests/SearchTests -only-testing:UITests/SetupTests
+          - part: 3
+            tests: -skip-testing:UITests/GalleryTests -skip-testing:UITests/LaunchTests -skip-testing:UITests/LeagueTests -skip-testing:UITests/RevealTests -skip-testing:UITests/NamesTests -skip-testing:UITests/SearchTests -skip-testing:UITests/SetupTests
     name: simulator ${{ matrix.part }}
     runs-on: xcode-27
     timeout-minutes: 80

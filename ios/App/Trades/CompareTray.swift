@@ -208,7 +208,7 @@ private struct TradeHalf: View {
                 ForEach(players) { player in
                     Outward {
                         Face(player: player, size: 30)
-                        Text(player.unit ? TeamColor.name(player.nfl ?? player.short) : player.short).textRole(.compact).lineLimit(1).minimumScaleFactor(0.7)
+                        Text(player.unit ? TeamColor.name(player.nfl ?? player.short) : player.short).textRole(.compact).lineLimit(1).minimumScaleFactor(0.7).fixedSize(horizontal: false, vertical: true)
                     }
                 }
                 if money > 0 { Text("$\(money) FAAB").textRole(.compact) }

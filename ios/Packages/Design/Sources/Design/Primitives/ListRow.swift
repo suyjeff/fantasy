@@ -43,12 +43,15 @@ public struct ListRow<Picture: View, Detail: View, Figures: View>: View {
     // The words get the whole width of the card at the accessibility sizes, so that none is broken in two.
     let whole = size.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6)) : AnyLayout(HStackLayout(alignment: note == nil ? .center : .top, spacing: 12))
     return whole {
-      HStack(spacing: 12) {
-        if let place {
-          Text("\(place)").textRole(.figure).foregroundStyle(Ink.detail).lineLimit(1).fixedSize().frame(minWidth: places)
-            .frame(maxHeight: note == nil && !size.isAccessibilitySize ? .infinity : nil)
+      // Without either there is no room kept for them.
+      if place != nil || Picture.self != EmptyView.self {
+        HStack(spacing: 12) {
+          if let place {
+            Text("\(place)").textRole(.figure).foregroundStyle(Ink.detail).lineLimit(1).fixedSize().frame(minWidth: places)
+              .frame(maxHeight: note == nil && !size.isAccessibilitySize ? .infinity : nil)
+          }
+          picture
         }
-        picture
       }
       VStack(alignment: .leading, spacing: 3) {
         across {

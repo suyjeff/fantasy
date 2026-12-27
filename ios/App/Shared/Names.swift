@@ -20,7 +20,7 @@ extension Slices.ScoreKind {
 }
 
 extension ScoreText {
-    init(_ score: Score, role: TypeRole = .figure) { self.init(score.value.text, score.kind.drawn, role: role) }
+    init(_ score: Score, role: TypeRole = .figure, dotted: Bool = true) { self.init(score.value.text, score.kind.drawn, role: role, dotted: dotted) }
 }
 
 extension Score {

@@ -218,11 +218,12 @@ public struct ScorePair: View {
 
 private struct FullHalf: View {
   let side: ScoreSide
+  @Environment(\.dynamicTypeSize) private var size
 
   var body: some View {
     Outward {
       CrestPicture(side.picture, name: side.name, id: side.id, size: 36)
-      Text(side.name).textRole(.compact, weight: .semibold).nameLines(side.name, 2).minimumScaleFactor(0.85)
+      Text(side.name).textRole(.compact, weight: .semibold).nameLines(side.name, size.isAccessibilitySize ? 4 : 2).minimumScaleFactor(0.85)
     }
     .frame(minHeight: 36)
     Text(side.score)

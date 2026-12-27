@@ -98,7 +98,7 @@ private struct SlotRow: View {
         } else {
             HStack(spacing: 4) {
                 half(a, teams.0, trails: false)
-                if let slot { name(slot).frame(width: 36) }
+                if let slot { name(slot).frame(width: 34) }
                 half(b, teams.1, trails: true)
             }
             .frame(minHeight: 58)
@@ -109,7 +109,7 @@ private struct SlotRow: View {
         Text(slot == "FLEX" && !size.isAccessibilitySize ? "FLX" : slot)
             .textRole(.mark).foregroundStyle(Ink.detail).lineLimit(1).minimumScaleFactor(0.7)
             .padding(.horizontal, 4)
-            .frame(minWidth: 36, minHeight: 22)
+            .frame(minWidth: 34, minHeight: 22)
             .background(Ink.box, in: .capsule)
             .dynamicTypeSize(...DynamicTypeSize.accessibility2)
             .accessibilityHidden(!size.isAccessibilitySize)
@@ -120,17 +120,17 @@ private struct SlotRow: View {
         if let side, let player = side.player {
             Opens(.player(player.id), said: spoken(side, player, team)) {
                 HStack(spacing: 8) {
-                    if !trails { Face(player: player, size: 38) }
+                    if !trails { Face(player: player, size: 36) }
                     VStack(alignment: trails ? .trailing : .leading, spacing: 1) {
                         Text(player.unit ? TeamColor.name(player.nfl ?? player.short) : player.short).textRole(.compact).lineLimit(size.isAccessibilitySize ? nil : 1).minimumScaleFactor(0.8)
                         // His score is beside the slot, in one column down the page.
                         HStack(alignment: .firstTextBaseline, spacing: 6) {
-                            if trails { ScoreText(side.score) } else { state(side) }
+                            if trails { score(side) } else { state(side) }
                             if !size.isAccessibilitySize { Spacer(minLength: 0) }
-                            if trails { state(side) } else { ScoreText(side.score) }
+                            if trails { state(side) } else { score(side) }
                         }
                     }
-                    if trails { Face(player: player, size: 38) }
+                    if trails { Face(player: player, size: 36) }
                 }
                 .frame(maxWidth: .infinity, alignment: edge)
             }
@@ -138,6 +138,9 @@ private struct SlotRow: View {
             Text("Empty").detailed().frame(maxWidth: .infinity, minHeight: 44, alignment: edge).accessibilityLabel(Spoken.sentence([slot, team.name, "empty"]))
         }
     }
+
+    /// All of it, whatever is beside it.
+    private func score(_ side: SlotSide) -> some View { ScoreText(side.score, dotted: false).fixedSize().layoutPriority(1) }
 
     /// How far his game is, or who it is against.
     @ViewBuilder private func state(_ side: SlotSide) -> some View {

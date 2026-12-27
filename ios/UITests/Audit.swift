@@ -34,8 +34,8 @@ extension XCTestCase {
             // The letters that stand in for a picture, on its colour: a square, whose round corners it measures too. A widget's,
             // like all its words, are one size.
             if [.contrast, .dynamicType].contains(issue.auditType), abs(frame.width - frame.height) < 2, issue.element?.label.wholeMatch(of: /\p{Lu}{1,3}|vs/) != nil { return true }
-            // One without an element, or past the screen's end, can't be found to be looked at. ContrastTests has every pair.
-            if issue.auditType == .contrast, frame.isEmpty || frame.maxY > app.frame.maxY { return true }
+            // One without an element, or past the screen's ends, can't be found to be looked at. ContrastTests has every pair.
+            if issue.auditType == .contrast, frame.isEmpty || frame.maxY <= 0 || frame.maxY > app.frame.maxY { return true }
             // A button that can't be pressed yet is dimmed on purpose.
             if issue.auditType == .contrast, let element = issue.element, !element.isEnabled { return true }
             if issue.auditType == .sufficientElementDescription, issue.element?.label.isEmpty != false, system.contains(where: { $0.intersects(frame) }) { return true }

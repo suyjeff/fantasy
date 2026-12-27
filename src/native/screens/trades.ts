@@ -181,7 +181,7 @@ const summaryOf = (s: Session, d: Deal, me: number, lineup: number | null | unde
   const parts = !partners.length
     ? ['Choose a team']
     : !dealActive(d)
-      ? [`Trade with ${names}`, 'no players yet']
+      ? [`Trade with ${names}`, 'No players yet']
       : [what, ...(paid ? [`${paid > 0 ? '+' : '−'}$${Math.abs(paid)} FAAB`] : []), ...(lineup != null && Number.isFinite(lineup) ? [`${fmtSigned(lineup)} pts/wk`] : [])]
   return { summary: parts.join(', '), summaryParts: parts }
 }
@@ -363,7 +363,7 @@ export const shareTrade = (s: Session, a: { deal: DealArg; to: string | null; si
       avatar: x.avatar,
       focus: x.focus,
       faab: x.faab,
-      players: x.players.map((p) => ({ player: playerRef(s, p.id), perWeek: fig(p.ppw), tag: p.tag, from: p.from })),
+      players: inOrder(s, x.players.map((p) => p.id)).map((id) => x.players.find((p) => p.id === id)!).map((p) => ({ player: playerRef(s, p.id), perWeek: fig(p.ppw), tag: p.tag, from: p.from })),
     })),
     stats: card.stats.map(({ label, value, unit, sub, tone }) => ({ label, value: plain(value), unit: unit && (UNITS[unit] ?? unit), sub: sub && plain(sub.replaceAll('; ', ', ')), tone })),
     weeks: (card.strip ?? []).map((w) => ({ week: w.week, delta: signed(w.delta) })),

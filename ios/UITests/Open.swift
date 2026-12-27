@@ -7,7 +7,7 @@ extension XCTestCase {
     @MainActor
     func open(_ league: String, _ arguments: [String]) throws -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["-fixture", league] + (arguments.contains("-appearance") ? [] : ["-appearance", "light"]) + arguments
+        app.launchArguments = ["-fixture", league] + (arguments.contains("-appearance") ? [] : ["-appearance", "light"]) + (arguments.contains("-theme") ? [] : ["-theme", "Iris"]) + arguments
         app.launch()
         let ready = NSPredicate(format: "label BEGINSWITH 'Updated' OR label BEGINSWITH 'Scores'")
         let line = app.staticTexts.matching(identifier: "freshness").matching(ready).firstMatch
@@ -19,6 +19,12 @@ extension XCTestCase {
     @MainActor
     func go(_ app: XCUIApplication, to tab: String, _ part: String? = nil) {
         app.tabBars.buttons[tab].firstMatch.tap()
+        // At the largest type they are in a menu.
+        if app.launchArguments.contains(where: { $0.contains("Accessibility") }) {
+            XCTAssertTrue(app.buttons["segments"].firstMatch.waitForExistence(timeout: 20), "\(tab) didn't open")
+            if let part { pick(part, from: "segments", app) }
+            return
+        }
         let button = segment(part ?? ["Team": "Lineup", "Trades": "Ideas"][tab] ?? "Power Rank", of: tab, app)
         XCTAssertTrue(button.waitForExistence(timeout: 20), "\(tab) didn't open")
         if part != nil { button.tap() }

@@ -71,7 +71,8 @@ public struct Comparison: View {
     if row.best == index {
       text.padding(.horizontal, 10).frame(minHeight: 32).ground(.hero, in: Capsule())
     } else {
-      text.padding(.horizontal, 10).frame(minHeight: 32)
+      // Gains and losses are never filled, so they stand at the edges.
+      text.padding(.horizontal, row.isChange ? 0 : 10).frame(minHeight: 32)
     }
   }
 

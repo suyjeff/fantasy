@@ -58,11 +58,14 @@ struct Presenter: View {
                 }
             }
             VStack(alignment: .leading, spacing: 2) {
-                Text(team?.team.name ?? (place == 1 ? "First Place" : "Last Place")).textRole(.banner).nameLines(team?.team.name ?? "Last Place", 2).minimumScaleFactor(0.5)
+                Text(team?.team.name ?? (place == 1 ? "First Place" : "Last Place")).textRole(.banner).lineLimit(team.map { $0.team.name.count > 18 || size.isAccessibilitySize } == true ? 2 : 1).minimumScaleFactor(0.6)
                 if let team { Text(RevealWords.line(team)).textRole(.detail).foregroundStyle(look.quiet).lineLimit(size.isAccessibilitySize ? 2 : 1).minimumScaleFactor(0.8) }
             }
             .foregroundStyle(team == nil ? Ink.detail : look == .first ? .onGold : .words)
             .frame(maxWidth: .infinity, alignment: .leading)
+            // One name takes the other's place at once: fading, both would be there.
+            .id(team?.team.id)
+            .transition(.identity)
             if let team {
                 VStack(alignment: .trailing, spacing: 0) {
                     Text(team.score.text).textRole(.lead)

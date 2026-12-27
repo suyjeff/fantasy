@@ -113,6 +113,7 @@ public struct Segments<Value: Hashable>: View {
       .contentShape(Rectangle())
     }
     .accessibilityLabel(label)
+    .accessibilityIdentifier("segments")
     .accessibilityValue(options.first { $0.value == selection }?.title ?? "")
   }
 

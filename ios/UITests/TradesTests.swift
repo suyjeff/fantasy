@@ -65,7 +65,7 @@ final class TradesTests: XCTestCase {
         shows(app, slice.rows.items.map { [$0.player.name.string, $0.team.name.string, $0.add.figure, $0.ownerCost.figure] }, "targets")
         keep(app.screenshot(), as: "trades-targets-dark")
         pick("Team Needs", from: "Show", app)
-        shows(app, slice.needs.items.map { [$0.team.name.string] + $0.holes.items.filter { $0.big.isTrue }.map { "\($0.pos.string) \($0.pts.text.string)" } }, "needs")
+        shows(app, slice.needs.items.map { [$0.team.name.string] + $0.holes.items.filter { $0.big.isTrue }.map { "\($0.pos.string) \($0.pts.text.string.dropFirst())" } }, "needs")
         keep(app.screenshot(), as: "trades-needs-dark")
         try auditScreen(app, XCUIAccessibilityAuditType.all.subtracting(.dynamicType), "trades-needs-dark")
     }
