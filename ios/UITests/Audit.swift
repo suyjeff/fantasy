@@ -34,6 +34,8 @@ extension XCTestCase {
             if issue.auditType == .textClipped {
                 guard let element = issue.element, ![.textField, .searchField].contains(element.elementType) else { return true }
                 if fixed.contains(where: { $0.contains(frame) }) { return true }
+                // The gallery's samples of a score are named by their typeface, which isn't in the picture.
+                if element.label.hasPrefix("Score 104.2 in ") { return true }
                 // A last letter's overhang reads as clipped too, so whether it is whole is read off the picture below.
                 clipped.append((element.label, frame))
                 return true

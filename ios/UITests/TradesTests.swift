@@ -14,7 +14,8 @@ final class TradesTests: XCTestCase {
         XCTAssertTrue(app.staticTexts.matching(done).firstMatch.waitForNonExistence(timeout: 120), "It never finishes")
         shows(app, slice.cards.items.prefix(3).map { group in
             let card = group.versions.items[0]
-            return ["Send \(card.give.items.map(\.player.name.string).joined(separator: ", ")), get", card.partner.name.string, card.gain.figure?.replacingOccurrences(of: "+", with: "plus "), card.odds.label.string]
+            // The fixtures' walk had graded one by then, which moves its odds.
+            return ["Send \(card.give.items.map(\.player.name.string).joined(separator: ", ")), get", card.partner.name.string, card.gain.figure?.replacingOccurrences(of: "+", with: "plus "), card.graded.exists ? nil : card.odds.label.string]
         }, "ideas")
         keep(app.screenshot(), as: "trades-ideas-light")
         try auditScreen(app, .all, "trades-ideas-light")
@@ -113,15 +114,33 @@ final class TradesTests: XCTestCase {
         try auditScreen(app, XCUIAccessibilityAuditType.all.subtracting(.dynamicType), "trades-builder-light")
 
         app.buttons["Minimize"].firstMatch.tap()
-        XCTAssertTrue(app.buttons["draft"].firstMatch.waitForExistence(timeout: 10), "It isn't over the tab bar")
-        app.tabBars.buttons["Team"].firstMatch.tap()
-        keep(app.screenshot(), as: "trades-draft-light")
+        // A game is on, so your score has the place over the tab bar, and the way back is on the tab itself.
+        XCTAssertTrue(app.buttons["Back to Your Trade"].firstMatch.waitForExistence(timeout: 10), "There is no way back to it")
         app.terminate()
         app = try trades("wk13", "-draft")
-        app.buttons["draft"].firstMatch.tap()
+        app.buttons["Back to Your Trade"].firstMatch.tap()
         XCTAssertTrue(app.staticTexts["verdict"].firstMatch.waitForExistence(timeout: 20) && app.staticTexts["verdict"].firstMatch.label.contains(net), "The draft isn't what it was")
         app.buttons["Discard"].firstMatch.tap()
         XCTAssertTrue(app.buttons["Undo Discard"].firstMatch.waitForExistence(timeout: 10), "There is no way back")
+    }
+
+    /// With no game on, a trade left half built waits over the tab bar, on every tab.
+    @MainActor func testDraft() throws {
+        continueAfterFailure = true
+        let app = try trades("superflex9")
+        app.buttons["build"].firstMatch.tap()
+        let with = app.buttons["with 6"].firstMatch
+        XCTAssertTrue(with.waitForExistence(timeout: 20), "There is nobody to trade with")
+        with.tap()
+        XCTAssertTrue(app.buttons["roster 6"].firstMatch.waitForExistence(timeout: 20), "6 has no side")
+        app.buttons["Minimize"].firstMatch.tap()
+        app.tabBars.buttons["Team"].firstMatch.tap()
+        let draft = app.buttons["draft"].firstMatch
+        XCTAssertTrue(draft.waitForExistence(timeout: 10), "It isn't over the tab bar")
+        Thread.sleep(forTimeInterval: 1)
+        keep(app.screenshot(), as: "trades-draft-light")
+        draft.tap()
+        XCTAssertTrue(app.buttons["roster 6"].firstMatch.waitForExistence(timeout: 20), "It doesn't open what was left")
     }
 
     /// A link to a trade opens the builder on it, and one from another league says why it doesn't.

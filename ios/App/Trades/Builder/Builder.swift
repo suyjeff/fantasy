@@ -144,8 +144,8 @@ private struct SidePanel: View {
                 Text(team.mine ? "You Send" : "\(team.name) Sends").textRole(.sectionHeader).accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 8)
                 if !team.mine {
-                    Button { edit(.drop(team.id, in: slice.deal)) } label: { Label("Remove \(team.name)", icon: .close).labelStyle(.iconOnly) }
-                        .frame(minWidth: 44, minHeight: 44)
+                    Button { edit(.drop(team.id, in: slice.deal)) } label: { cross }
+                        .accessibilityLabel("Remove \(team.name)")
                 }
             }
             Lines(side?.sends ?? []) { sent in
@@ -160,8 +160,8 @@ private struct SidePanel: View {
                         if slice.deal.teams.count > 2 { destination(sent) }
                     }
                     Spacer(minLength: 8)
-                    Button { edit(.toggle(sent.player.id, in: slice.deal)) } label: { Label("Take out \(sent.player.name)", icon: .close).labelStyle(.iconOnly) }
-                        .frame(minWidth: 44, minHeight: 44)
+                    Button { edit(.toggle(sent.player.id, in: slice.deal)) } label: { cross }
+                        .accessibilityLabel("Take out \(sent.player.name)")
                 }
             }
             if let paid = slice.deal.faab.first(where: { $0.from == team.id }), paid.dollars > 0 {
@@ -172,6 +172,8 @@ private struct SidePanel: View {
                 .accessibilityIdentifier("roster \(team.id)")
         }
     }
+
+    private var cross: some View { IconImage(.close, size: 24).frame(minWidth: 44, minHeight: 44).contentShape(Rectangle()) }
 
     private func destination(_ sent: DealPlayer) -> some View {
         Menu("To \(name(sent.to))") {

@@ -121,6 +121,7 @@ jobs:
           # What matters first, then the ends of the logs.
           touch build.log test.log packages.log timings.log
           { grep -hE 'error:|warning:|Test Case|\*\* |encountered' build.log test.log packages.log timings.log; echo; tail -100 build.log; echo; tail -200 test.log; echo; tail -60 packages.log; } > results/build-${{ matrix.part }}.txt || true
+          grep -h 'error:' test.log packages.log | cut -c1-600 | sort -u || true
           # A test runner that crashed leaves its reason here.
           for f in ~/Library/Logs/DiagnosticReports/*UITests*.ips; do [ -f "$f" ] && head -c 20000 "$f" > results/crash-${{ matrix.part }}.txt; done
           [ -d result.xcresult ] || exit 0
