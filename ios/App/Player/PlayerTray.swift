@@ -32,9 +32,9 @@ private struct PlayerPage: View {
     @Environment(AppModel.self) private var app
 
     var body: some View {
-        Panel {
+        HeroPanel {
             Beside(spacing: 12) {
-                Face(player: slice.player, size: 56)
+                Face(player: slice.player, size: 64, marked: false)
                 VStack(alignment: .leading, spacing: 4) {
                     Beside(spacing: 6) {
                         PosTag(slice.player.pos)
@@ -86,12 +86,7 @@ private struct PlayerPage: View {
         }
         if let owner = slice.owner {
             Panel("Team") {
-                Opens(.team(owner.id), said: Spoken.sentence([owner.name, owner.owner])) {
-                    HStack(spacing: 10) {
-                        Crest(team: owner)
-                        Text(owner.name).textRole(.rowName)
-                    }
-                }
+                TeamLine(team: owner, detail: owner.owner) {}
                 if let me = app.me, owner.id != me.id {
                     Button("Trade for \(slice.player.short)") {
                         app.build(DealArg(teams: [me.id, owner.id], moves: [.init(slice.player.id, from: owner.id, to: me.id)]))

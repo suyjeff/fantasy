@@ -24,8 +24,19 @@ public struct PlayerAvatar: View {
   private let name: String
   private let isDefense: Bool
   private let size: CGFloat
+  private let status: Status?
+  @Environment(\.onHero) private var onHero
 
-  public init(_ url: URL?, name: String, isDefense: Bool = false, size: CGFloat = 36) {
+  /// Why he may not play, on his picture's corner: "Q", or "Out" once it is settled.
+  public struct Status: Sendable {
+    let text: String
+    let out: Bool
+
+    public init(_ text: String, out: Bool) { (self.text, self.out) = (text, out) }
+  }
+
+  public init(_ url: URL?, name: String, isDefense: Bool = false, size: CGFloat = 36, status: Status? = nil) {
+    self.status = status
     self.url = url
     self.name = name
     self.isDefense = isDefense
@@ -34,7 +45,20 @@ public struct PlayerAvatar: View {
 
   public var body: some View {
     Picture(url: url, initials: Initials.of(name), size: size, radius: size / 4, fit: isDefense ? .fit : .fill)
+      .overlay(alignment: .bottomTrailing) { if let status { mark(status).offset(x: 6, y: 5) } }
       .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+  }
+
+  private func mark(_ status: Status) -> some View {
+    Text(status.text)
+      .textRole(.tag)
+      .foregroundStyle(Color.ink(status.out ? .onAccent : .caution))
+      .padding(.horizontal, 4)
+      .frame(minWidth: 17)
+      .background(Color.ink(status.out ? .down : .cautionFill), in: .rect(cornerRadius: 6, style: .continuous))
+      .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).inset(by: -1.5).strokeBorder(onHero ? Color.ink(.hero) : Color.panel, lineWidth: 1.5))
+      .fixedSize()
+      .accessibilityHidden(true)
   }
 }
 
@@ -68,7 +92,7 @@ private struct Picture: View {
       }
     }
     .frame(width: size * scale, height: size * scale)
-    .background(Color(uiColor: .tertiarySystemFill))
+    .background(Color.fill)
     .clipShape(shape)
     .overlay(shape.strokeBorder(Color.primary.opacity(0.1), lineWidth: 1))
     .accessibilityHidden(true)

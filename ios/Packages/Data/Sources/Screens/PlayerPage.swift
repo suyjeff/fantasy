@@ -7,7 +7,7 @@ public enum PlayerWords {
     public var value: String
   }
 
-  /// What stands beside his figure: where he's heading, what was projected, what the betting lines come to, and Sleeper's
+  /// What stands beside his figure: where he's heading, what was projected, and Sleeper's
   /// projection when it is a point or more off ours.
   public static func beneath(_ slice: PlayerSlice) -> [Line] {
     var out: [Line] = []
@@ -15,7 +15,6 @@ public enum PlayerWords {
     add("Heading for", slice.heading)
     if slice.score?.kind != .proj { add("Projected", slice.proj.ours) }
     if let ours = slice.proj.ours.n, let theirs = slice.proj.sleeper.n, abs(ours - theirs) >= 1 { add("Sleeper", slice.proj.sleeper) }
-    if let market = slice.market, market.week == slice.week { add("Betting lines", market.pts) }
     return out
   }
 

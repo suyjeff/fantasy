@@ -21,7 +21,7 @@ struct Beside<Content: View>: View {
     }
 }
 
-/// Rows with hairlines between them.
+/// Rows, set apart by space alone.
 struct Lines<Item, Line: View>: View {
     let items: [Item]
     @ViewBuilder let line: (Item) -> Line
@@ -33,9 +33,8 @@ struct Lines<Item, Line: View>: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            ForEach(Array(items.enumerated()), id: \.offset) { index, item in
-                if index > 0 { Divider() }
-                line(item).padding(.vertical, 6)
+            ForEach(Array(items.enumerated()), id: \.offset) { _, item in
+                line(item).padding(.vertical, 8)
             }
         }
     }

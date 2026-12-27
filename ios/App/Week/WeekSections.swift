@@ -16,17 +16,15 @@ struct WeekSectionView: View {
             if let last = week.last { LastPanel(last: last) }
         case .matchup:
             if let row = week.matchup {
-                Panel(row.round ?? "Your Matchup") {
+                HeroPanel(row.round ?? "Your Matchup") {
                     Opens(.matchup(row.a.team.id, row.b.team.id), said: spoken(row)) { MatchupHeader(row: row, decidedBy: week.decidedBy) }
                 }
             }
         case .decision:
-            Panel("Next Decision") {
-                if let move = WeekWords.moves(week.moves).next {
-                    MoveRow(move: move, role: .rowName)
-                } else {
-                    Text("Nothing to decide").detailed()
-                }
+            if let move = WeekWords.moves(week.moves).next {
+                DecisionCard(move: move)
+            } else {
+                Panel("Next Decision") { Text("Nothing to decide").detailed() }
             }
         case .playing:
             Panel("Your Players") { Lines(WeekWords.mine(week.playing)) { PlayingRow(playing: $0) } }
@@ -36,7 +34,7 @@ struct WeekSectionView: View {
             Panel("At Stake") { ForEach(WeekWords.stakes(week.stakes), id: \.label) { LabeledContent($0.label, value: $0.value) } }
                 .labeledContentStyle(.figure)
         case .moves:
-            Panel("Moves and News") { Lines(WeekWords.moves(week.moves).rest) { MoveRow(move: $0, role: .rowDetail) } }
+            Panel("Moves and News") { Lines(WeekWords.moves(week.moves).rest) { MoveRow(move: $0) } }
         case .injuries:
             Panel("Injuries") { Lines(week.injuries) { InjuryRow(injury: $0) } }
         case .next:
@@ -130,36 +128,74 @@ private struct LastPanel: View {
     }
 }
 
-/// One move or piece of news, opening whoever it is about.
-private struct MoveRow: View {
+extension MoveLine {
+    /// "Start Diggs over Smith, plus 2.4 in week 13".
+    fileprivate var spoken: String {
+        let of = worthOf.map { $0.hasPrefix("wk ") ? "in week \($0.dropFirst(3))" : $0 == "per wk" ? "a week" : $0 }
+        return Spoken.sentence([WeekWords.text(parts), worth.map { [Spoken.figure($0.text), of].compactMap { $0 }.joined(separator: " ") }])
+    }
+}
+
+/// The one thing to decide next, on a tint of its own among the page's sections, opening what it takes to decide it.
+private struct DecisionCard: View {
     let move: MoveLine
-    let role: TypeRole
     @Environment(\.dynamicTypeSize) private var size
 
     var body: some View {
-        if let route = WeekWords.route(move) {
-            Opens(route, said: spoken) { line }
-        } else {
-            line.accessibilityElement(children: .ignore).accessibilityLabel(spoken).accessibilityAddTraits(.isStaticText)
+        InsightCard(icon, urgent: urgent) {
+            if let route = WeekWords.route(move) {
+                Opens(route, said: said) { words }
+            } else {
+                words.accessibilityElement(children: .ignore).accessibilityLabel(said).accessibilityAddTraits(.isStaticText)
+            }
         }
     }
 
-    private var line: some View {
+    /// The name of it is the start of the sentence, heavier, and what it is worth stands at the end.
+    private var words: some View {
         Beside(alignment: .firstTextBaseline, spacing: 12) {
-            Text(WeekWords.text(move.parts)).textRole(role).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+            Text("\(Text("Next Decision: ").fontWeight(.semibold))\(WeekWords.text(move.parts))")
+                .textRole(.prose).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
             if let worth = move.worth {
                 VStack(alignment: size.isAccessibilitySize ? .leading : .trailing, spacing: 0) {
-                    Text(worth.text).textRole(.rowFigure).toned(move.tone.drawn).lineLimit(1)
-                    if let of = move.worthOf { Text(of).detailed().lineLimit(1) }
+                    Text(worth.text).textRole(.rowFigure)
+                    if let of = move.worthOf { Text(of).textRole(.rowDetail) }
                 }
+                .lineLimit(1)
                 .fixedSize(horizontal: !size.isAccessibilitySize, vertical: false)
             }
         }
     }
 
-    private var spoken: String {
-        let of = move.worthOf.map { $0.hasPrefix("wk ") ? "in week \($0.dropFirst(3))" : $0 == "per wk" ? "a week" : $0 }
-        return Spoken.sentence([WeekWords.text(move.parts), move.worth.map { [Spoken.figure($0.text), of].compactMap { $0 }.joined(separator: " ") }])
+    private var said: String { Spoken.sentence(["Next decision", move.spoken]) }
+    /// Somebody hurt or on bye is a warning; the rest is a chance.
+    private var urgent: Bool { move.kind == .cover || move.kind == .bye || move.kind == .fill }
+    private var icon: Icon { urgent ? .alert : .tip }
+}
+
+/// One move or piece of news, opening whoever it is about.
+private struct MoveRow: View {
+    let move: MoveLine
+    @Environment(\.dynamicTypeSize) private var size
+
+    var body: some View {
+        if let route = WeekWords.route(move) {
+            Opens(route, said: move.spoken) { line }
+        } else {
+            line.accessibilityElement(children: .ignore).accessibilityLabel(move.spoken).accessibilityAddTraits(.isStaticText)
+        }
+    }
+
+    private var line: some View {
+        Beside(alignment: .firstTextBaseline, spacing: 12) {
+            Text(WeekWords.text(move.parts)).textRole(.prose).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+            if let worth = move.worth {
+                VStack(alignment: size.isAccessibilitySize ? .leading : .trailing, spacing: 2) {
+                    RowFigures(worth.text, under: move.worthOf, tone: move.tone.drawn)
+                }
+                .fixedSize(horizontal: !size.isAccessibilitySize, vertical: false)
+            }
+        }
     }
 }
 
@@ -176,10 +212,8 @@ private struct PlayingRow: View {
         ) {
             ScoreText(playing.score)
             if live {
-                HStack(spacing: 6) {
-                    GameStateTag(.live, clock: playing.clock)
-                    Text("\(playing.expect.text) proj").textRole(.detailFigure)
-                }
+                // Where he's heading. The clock is in the tray.
+                Text(playing.expect.text).textRole(.detailFigure).foregroundStyle(Color.ink(.detail)).lineLimit(1)
             } else {
                 GameStateTag(playing.score.kind.drawn)
             }
@@ -224,16 +258,8 @@ private struct NextPanel: View {
 
     var body: some View {
         Panel("Week \(next.week)") {
-            Opens(
-                .team(next.opponent.id),
-                said: Spoken.sentence(["Against \(next.opponent.name)", next.win.isNone ? nil : "\(Spoken.figure(next.win.text)) to win"])
-            ) {
-                HStack(spacing: 10) {
-                    Crest(team: next.opponent)
-                    Text(next.opponent.name).textRole(.rowName)
-                    Spacer(minLength: 8)
-                    if !next.win.isNone { Text(next.win.text).textRole(.rowFigure).lineLimit(1).fixedSize() }
-                }
+            TeamLine(team: next.opponent, detail: next.opponent.owner, said: next.win.isNone ? [] : ["\(Spoken.figure(next.win.text)) to win"]) {
+                if !next.win.isNone { RowFigures(next.win.text, under: "to win") }
             }
         }
     }
@@ -283,21 +309,14 @@ private struct GameLine: View {
                 swing.map { "moves your odds \(Spoken.figure($0))" },
             ])
         ) {
-            Beside {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(WeekWords.title(game)).textRole(.rowName)
-                    if !game.mine.isEmpty || !game.theirs.isEmpty {
-                        Text([players("Yours", game.mine), players("Theirs", game.theirs)].compactMap { $0 }.joined(separator: " · ")).detailed()
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                VStack(alignment: .trailing, spacing: 2) {
-                    if game.state == .pre { Text(game.day).detailed() } else { GameStateTag(game.state == .live ? .live : .final, clock: game.clock) }
-                    if let swing { Text("\(swing) swing").textRole(.detailFigure) }
-                }
+            ListRow(WeekWords.title(game), detail: playing.isEmpty ? nil : playing) {} figures: {
+                if game.state == .pre { Text(game.day).detailed() } else { GameStateTag(game.state == .live ? .live : .final, clock: game.clock) }
+                if let swing { Text("\(swing) swing").textRole(.detailFigure) }
             }
         }
     }
+
+    private var playing: String { [players("Yours", game.mine), players("Theirs", game.theirs)].compactMap { $0 }.joined(separator: " · ") }
 
     private func players(_ whose: String, _ players: [PlayerRef]) -> String? {
         players.isEmpty ? nil : "\(whose): \(WeekWords.names(players))"
@@ -310,23 +329,14 @@ private struct ChampionPanel: View {
 
     var body: some View {
         if let team = champion.champion {
-            Panel("Champion") { place(team, "Champion", nil) }
+            ChampionCard(team: team)
         }
         Panel("Final Standings") {
-            Lines(rest) { place($0.team, $0.place, $0.place) }
+            Lines(rest) { place in
+                TeamLine(team: place.team, detail: place.team.owner, said: [place.place]) { RowFigures(place.place) }
+            }
         }
     }
 
     private var rest: [Place] { champion.places.filter { $0.team.id != champion.champion?.id } }
-
-    private func place(_ team: TeamRef, _ said: String, _ shown: String?) -> some View {
-        Opens(.team(team.id), said: Spoken.sentence([said, team.name, team.owner])) {
-            HStack(spacing: 10) {
-                Crest(team: team)
-                Text(team.name).textRole(.rowName)
-                Spacer(minLength: 8)
-                if let shown { Text(shown).detailed() }
-            }
-        }
-    }
 }

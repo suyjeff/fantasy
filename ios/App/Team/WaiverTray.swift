@@ -23,13 +23,13 @@ private struct WaiverPage: View {
 
     var body: some View {
         let claim = WaiverWords(slice)
-        Panel {
+        HeroPanel {
             PlayerLine(slice.player, detail: slice.standing, said: [slice.standing]) { IconImage(.forward, size: 18).foregroundStyle(Color.ink(.detail)) }
             StatGrid([
                 StatItem("Adds", claim.gain ?? "–", unit: claim.unit, note: claim.place.map { .plain($0) }),
                 claim.bid.map { StatItem("Bid", $0.bid.text, unit: slice.left.isNone ? nil : "of \(slice.left.text)", note: .plain($0.note)) },
             ].compactMap { $0 })
-            if let text = claim.text { Text(text).textRole(.rowDetail).fixedSize(horizontal: false, vertical: true) }
+            if let text = claim.text { Text(text).textRole(.prose).fixedSize(horizontal: false, vertical: true) }
         }
         if let drop = claim.drop {
             Panel("Drop") {

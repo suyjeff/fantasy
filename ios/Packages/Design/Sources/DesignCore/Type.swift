@@ -50,15 +50,19 @@ public enum TypeRole: CaseIterable, Sendable {
   case heroScore, screenTitle, trayTitle, rowName, rowFigure, rowDetail, detailFigure, sectionHeader, axis, tag
   /// A stat tile's figure: between the hero score and a row's.
   case statFigure
+  /// A sentence that is read and not scanned.
+  case prose
+  /// What a chip says: small enough for three side by side on a phone.
+  case chip
 
   /// The system text style a role grows with.
-  public enum Style: Sendable { case largeTitle, title2, title3, headline, body, footnote, caption2 }
+  public enum Style: Sendable { case largeTitle, title2, title3, headline, body, subheadline, footnote, caption2 }
 
   public var face: FontFace {
     switch self {
     case .heroScore, .screenTitle: .display
     case .rowFigure, .detailFigure, .axis, .statFigure: .mono
-    case .trayTitle, .rowName, .rowDetail, .sectionHeader, .tag: .text
+    case .trayTitle, .rowName, .rowDetail, .sectionHeader, .tag, .chip, .prose: .text
     }
   }
 
@@ -66,8 +70,8 @@ public enum TypeRole: CaseIterable, Sendable {
     switch self {
     case .screenTitle: .bold
     case .heroScore, .trayTitle, .sectionHeader, .tag: .semibold
-    case .statFigure: .medium
-    case .rowName, .rowFigure, .rowDetail, .detailFigure, .axis: .regular
+    case .statFigure, .rowName: .medium
+    case .prose, .rowFigure, .rowDetail, .detailFigure, .axis, .chip: .regular
     }
   }
 
@@ -78,6 +82,8 @@ public enum TypeRole: CaseIterable, Sendable {
     case .statFigure: 22
     case .trayTitle: 20
     case .rowName, .rowFigure, .sectionHeader: 17
+    case .prose: 16
+    case .chip: 15
     case .rowDetail, .detailFigure: 13
     case .axis, .tag: 11
     }
@@ -90,6 +96,8 @@ public enum TypeRole: CaseIterable, Sendable {
     case .trayTitle: .title3
     case .sectionHeader: .headline
     case .rowName, .rowFigure: .body
+    case .prose: .body
+    case .chip: .subheadline
     case .rowDetail, .detailFigure: .footnote
     case .axis, .tag: .caption2
     }

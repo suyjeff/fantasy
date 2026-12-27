@@ -115,7 +115,7 @@ struct ShareTrade: View {
         await PicturesAhead.read(slice.sides.flatMap { side in [side.avatar.flatMap { URL(string: $0) }] + side.players.map(\.player.picture) }.compactMap { $0 })
         if Task.isCancelled { return }
         // The same picture whoever sends it: at the usual type size, three times over for a sharp one.
-        let renderer = ImageRenderer(content: TradeCardView(slice: slice).accent(.blue).environment(\.colorScheme, scheme).environment(\.dynamicTypeSize, .large))
+        let renderer = ImageRenderer(content: TradeCardView(slice: slice).accent(.violet).environment(\.colorScheme, scheme).environment(\.dynamicTypeSize, .large))
         renderer.scale = 3
         renderer.isOpaque = true
         if let image = renderer.uiImage { card = Card(image: image, slice: slice) }

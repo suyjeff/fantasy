@@ -31,6 +31,7 @@ extension TypeRole.Style {
     case .title3: .title3
     case .headline: .headline
     case .body: .body
+    case .subheadline: .subheadline
     case .footnote: .footnote
     case .caption2: .caption2
     }

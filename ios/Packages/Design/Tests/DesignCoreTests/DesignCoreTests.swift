@@ -15,10 +15,6 @@ import Testing
     #expect(ScoreKind.projected.spoken("104.2") == "Projected 104.2")
     #expect(ScoreKind.live.spoken("88.1") == "Live, 88.1 so far")
     #expect(ScoreKind.final.spoken("97.4") == "Final 97.4")
-    let live = WeekState(kind: .live, value: "8.0", projected: "14.1", clock: "Q3 4:10", heading: "13.2")
-    #expect(live.spoken == "Live, 8.0 so far, Q3 4:10, heading for 13.2, projected 14.1")
-    let final = WeekState(kind: .final, value: "9.6", projected: "20.4", delta: "−10.8", deltaTone: .neg)
-    #expect(final.spoken == "Final 9.6, minus 10.8 against a projection of 20.4")
   }
 
   @Test func aChartIsASentence() {
@@ -74,9 +70,6 @@ import Testing
     #expect(MeterMath.share(3, of: 4) == 0.75)
     #expect(MeterMath.share(9, of: 4) == 1)
     #expect(MeterMath.share(1, of: 0) == 0)
-    #expect(MeterMath.odds(0) == 0.04)
-    #expect(MeterMath.center(0.5) == (0.5, 0.25))
-    #expect(MeterMath.center(-2) == (0, 0.5))
   }
 
   @Test func aWinBarNeverHidesASideWithAChance() {

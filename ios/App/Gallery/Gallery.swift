@@ -7,11 +7,13 @@ struct Gallery: View {
     @State var page: Page
 
     enum Page: Int, CaseIterable {
-        case type = 1, scores, figures, meters, charts, table, words, controls, taste, widgets
+        case type = 1, cards, rows, scores, figures, meters, charts, table, words, controls, taste, widgets
 
         var title: String {
             switch self {
             case .type: "Type and colour"
+            case .cards: "Cards"
+            case .rows: "Rows"
             case .scores: "Scores"
             case .figures: "Figures"
             case .meters: "Meters and tags"
@@ -49,15 +51,14 @@ struct Gallery: View {
                     }
                 }
             }
-            .navigationDestination(for: String.self) { title in
-                Text(title).textRole(.rowName).navigationTitle(title)
-            }
         }
     }
 
     @ViewBuilder private var content: some View {
         switch page {
         case .type: TypePage()
+        case .cards: CardsPage()
+        case .rows: RowsPage()
         case .scores: ScoresPage()
         case .figures: FiguresPage()
         case .meters: MetersPage()

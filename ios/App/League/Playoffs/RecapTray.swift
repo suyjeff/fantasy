@@ -23,19 +23,7 @@ private struct RecapPage: View {
     let slice: RoundRecapSlice
 
     var body: some View {
-        if let champion = slice.champion {
-            Panel {
-                Opens(.team(champion.id), said: "\(champion.name) won it") {
-                    HStack(spacing: 12) {
-                        Crest(team: champion, size: 56)
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(champion.name).textRole(.trayTitle)
-                            Tag("Champion", tone: .accent, icon: .league)
-                        }
-                    }
-                }
-            }
-        }
+        if let champion = slice.champion { ChampionCard(team: champion) }
         Panel("Results") {
             ForEach(slice.games) { BracketTile(game: $0, note: BracketWords.result($0)) }
         }
@@ -44,10 +32,10 @@ private struct RecapPage: View {
                 Lines(slice.title) { odds in
                     let change = BracketWords.change(odds)
                     TeamLine(
-                        place: nil, team: odds.team, detail: odds.was.map { "was \($0.text)" } ?? odds.team.owner,
+                        team: odds.team, detail: odds.was.map { "was \($0.text)" } ?? odds.team.owner,
                         said: ["\(Spoken.figure(odds.now.text)) to win it", change.map { "\($0 > 0 ? "up" : "down") \(abs($0))" }]
                     ) {
-                        Text(odds.now.text).textRole(.rowFigure).lineLimit(1)
+                        RowFigures(odds.now.text)
                         if let change { Text(WhatIfWords.change(change)).textRole(.detailFigure).toned(change > 0 ? .pos : .neg) }
                     }
                 }

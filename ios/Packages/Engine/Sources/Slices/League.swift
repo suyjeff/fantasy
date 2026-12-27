@@ -342,6 +342,8 @@ public struct RevealTeam: Codable, Equatable, Sendable {
   /// Playoff odds before and after the week; nil until their job has run.
   @Nullable public var oddsBefore: Figure?
   @Nullable public var oddsAfter: Figure?
+  /// What the ranking weighed: each part in use, in standard deviations from the league's average.
+  public var parts: [PowerLine.Part]
 
   public struct Reason: Codable, Equatable, Sendable {
     public var tone: Tone

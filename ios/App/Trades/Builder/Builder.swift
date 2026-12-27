@@ -64,14 +64,7 @@ struct Builder: View {
                     Panel("Trade With") {
                         Lines(free) { team in
                             Button { edit(.add(team.id, in: slice.deal)) } label: {
-                                HStack(spacing: 10) {
-                                    Crest(team: team, size: 36)
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        Text(team.name).textRole(.rowName)
-                                        Text(team.owner).detailed()
-                                    }
-                                }
-                                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                                ListRow(team.name, detail: team.owner) { Crest(team: team, size: 36) } figures: {}
                                 .contentShape(Rectangle())
                             }
                             .buttonStyle(.row)
@@ -85,9 +78,8 @@ struct Builder: View {
                         }
                     }
                     if slice.deal.teams.count < 4, !free.isEmpty {
-                        Panel {
-                            Menu("Add a Team") { ForEach(free, id: \.id) { team in Button(team.name) { edit(.add(team.id, in: slice.deal)) } } }
-                                .frame(minHeight: 44)
+                        PageHead {
+                            Menu { ForEach(free, id: \.id) { team in Button(team.name) { edit(.add(team.id, in: slice.deal)) } } } label: { MenuChip("Add a Team") }
                         }
                     }
                     let wrong = problems(slice)
@@ -95,10 +87,10 @@ struct Builder: View {
                     ForEach(slice.sides.filter { !$0.team.mine }, id: \.team.id) { TheirSide(side: $0) }
                     GradePanel(slice: slice, league: league)
                     if slice.active {
-                        Panel {
-                            Menus {
+                        PageHead {
+                            ActionRow {
                                 CompareButton(deal: slice.deal)
-                                Button("Share") { isSharing = true }.contentAction()
+                                Button { isSharing = true } label: { Label("Share", icon: .share) }
                             }
                         }
                     }
@@ -140,48 +132,52 @@ private struct SidePanel: View {
         let side = slice.sides.first { $0.team.id == team.id }
         Panel {
             HStack(spacing: 10) {
-                Crest(team: team, size: 28)
-                Text(team.mine ? "You Send" : "\(team.name) Sends").textRole(.sectionHeader).accessibilityAddTraits(.isHeader)
+                Crest(team: team, size: 32)
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(team.mine ? "You Send" : "\(team.name) Sends").textRole(.sectionHeader).accessibilityAddTraits(.isHeader)
+                    if side?.sends.isEmpty == false { Text("Points a week").detailed() }
+                }
                 Spacer(minLength: 8)
                 if !team.mine {
-                    Button { edit(.drop(team.id, in: slice.deal)) } label: { cross }
+                    Button { edit(.drop(team.id, in: slice.deal)) } label: { Cross() }
+                        .buttonStyle(.tile)
                         .accessibilityLabel("Remove \(team.name)")
+                        .padding(.trailing, -9)
                 }
             }
             Lines(side?.sends ?? []) { sent in
-                HStack(spacing: 8) {
-                    Face(player: sent.player)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(sent.player.name).textRole(.rowName)
-                        HStack(spacing: 6) {
-                            PosTag(sent.player.pos)
-                            Text("\(sent.perWeek.text) pts/wk").detailed()
-                        }
-                        if slice.deal.teams.count > 2 { destination(sent) }
-                    }
-                    Spacer(minLength: 8)
-                    Button { edit(.toggle(sent.player.id, in: slice.deal)) } label: { cross }
+                HStack(spacing: 4) {
+                    Button { edit(.toggle(sent.player.id, in: slice.deal)) } label: { Cross() }
+                        .buttonStyle(.tile)
                         .accessibilityLabel("Take out \(sent.player.name)")
+                        .padding(.leading, -9)
+                    ListRow(sent.player.name) {
+                        Face(player: sent.player)
+                    } detail: {
+                        PosTag(sent.player.pos)
+                        if slice.deal.teams.count > 2 { destination(sent) }
+                    } figures: {
+                        ScoreText(sent.perWeek.text, .projected)
+                    }
                 }
             }
             if let paid = slice.deal.faab.first(where: { $0.from == team.id }), paid.dollars > 0 {
                 Text("$\(paid.dollars) FAAB\(slice.deal.teams.count > 2 ? " to \(name(paid.to))" : "")").textRole(.rowName)
             }
-            Button(side?.sends.isEmpty == false ? "Change Players" : "Pick Players", action: pick).contentAction()
+            Button(side?.sends.isEmpty == false ? "Edit Players" : "Pick Players", action: pick).contentAction(wide: true)
                 .accessibilityLabel("Pick players from \(team.name)")
                 .accessibilityIdentifier("roster \(team.id)")
         }
     }
 
-    private var cross: some View { IconImage(.close, size: 24).frame(minWidth: 44, minHeight: 44).contentShape(Rectangle()) }
-
     private func destination(_ sent: DealPlayer) -> some View {
-        Menu("To \(name(sent.to))") {
+        Menu {
             ForEach(slice.deal.teams.filter { $0 != team.id }, id: \.self) { id in
                 Button(name(id)) { edit(.send(sent.player.id, to: id, in: slice.deal)) }
             }
+        } label: {
+            MenuChip("To \(name(sent.to))")
         }
-        .frame(minHeight: 44)
     }
     private func name(_ id: TeamID) -> String { teams.first { $0.id == id }?.name ?? "" }
 }
@@ -250,19 +246,17 @@ private struct DealRosterPage: View {
         Button { edit(.toggle(row.player.id, in: deal)) } label: {
             HStack(spacing: 10) {
                 IconImage(.check, size: 20).toned(.accent).opacity(row.inDeal ? 1 : 0)
-                Face(player: row.player)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(row.player.name).textRole(.rowName)
-                    HStack(spacing: 6) {
+                ListRow(row.player.name) {
+                    Face(player: row.player)
+                } detail: {
+                    Beside(alignment: .firstTextBaseline, spacing: 6) {
                         PosTag(row.player.pos)
-                        if let injury = row.player.injury { Tag(injury, tone: row.player.out ? .neg : .warn) }
-                        if !mine, !row.toYou.isNone { Text("\(row.toYou.text) for you").detailed() }
+                        if !mine, !row.toYou.isNone { RowNote("\(row.toYou.text) for you") }
                     }
+                } figures: {
+                    ScoreText(row.perWeek.text, .projected)
                 }
-                Spacer(minLength: 8)
-                Text(row.perWeek.text).textRole(.rowFigure).lineLimit(1)
             }
-            .frame(minHeight: 44)
             .contentShape(Rectangle())
         }
         .buttonStyle(.row)

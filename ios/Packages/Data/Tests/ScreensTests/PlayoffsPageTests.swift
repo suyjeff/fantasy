@@ -76,7 +76,7 @@ import Testing
     #expect(tally.words == nil && !slice.stories.isEmpty && slice.standings.map(\.seed) == Array(1...slice.standings.count))
     tally.add(slice)
     let (made, titles) = (slice.mine?.in == true ? 2 : 0, slice.champion?.mine == true ? 2 : 0)
-    #expect(tally.words == "In \(made) of 2, \(titles) titles")
+    #expect(tally.words == "You made the playoffs in \(made) of 2, and won \(titles)")
   }
   @Test("A champion's line says who they beat") func champions() throws {
     let slice = try JSONDecoder().decode(ChampionsSlice.self, from: Data(#"""

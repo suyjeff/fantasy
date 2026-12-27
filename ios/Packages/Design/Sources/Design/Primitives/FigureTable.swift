@@ -55,7 +55,6 @@ public struct FigureTable<Row: Identifiable, Lead: View>: View {
     VStack(spacing: 0) {
       header(shown)
       ForEach(rows) { row in
-        Divider()
         if let open {
           Button {
             open(row)

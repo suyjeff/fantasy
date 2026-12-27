@@ -424,8 +424,10 @@ MonoLisa and Dank Mono are commercial, so I couldn't render them here. The two m
 | Hero score | Allo Display, tabular digits | `largeTitle` | 44 |
 | Screen title | Allo Display | `largeTitle`, collapsing | 34 → 17 |
 | Tray title | Allo semibold | `title3` | 20 |
-| Row name | Allo | `body` | 17 |
+| Row name | Allo medium | `body` | 17 |
+| Sentence | Allo | `body` | 16 |
 | Row figure | Mono | `body` | 17 |
+| Chip | Allo | `subheadline` | 15 |
 | Row detail | Allo, figures in mono | `footnote` | 13 |
 | Section header | Allo semibold | `headline` | 17 |
 | Chart axis, tag | Mono, Allo | `caption2` | 11 |
@@ -465,7 +467,7 @@ A test for this: the first screen of Week must show your score, your opponent's,
 
 ### Colour
 
-The Zinc tokens become an asset catalog with light, dark and increased-contrast values: accent `#1A5FBD` / `#5298F0`, up `#08703A` / `#2EC470`, down `#B82828` / `#F46666`, warning `#8A5800` / `#E8AC3C`. Backgrounds use the system's grouped colours so bars blend correctly. Accent marks what can be tapped and what is yours. Green and red only ever mean better and worse, always with a sign or a word.
+A warm grey page (`#ECEAE5` / `#111014`) with white cards on it, a violet accent (`#5B2BE0` / `#BFA8FF`), and one deep violet card (`#3B1C9C`, the same in light and dark) at the top of a screen for what the screen is about. Soft tints mark an insight (violet) and something urgent (amber). The values are in the asset catalog for light, dark and both with Increase Contrast, and `ContrastTests` holds every pair to 4.5:1, or 7:1 when contrast is increased. Accent marks what can be tapped and what is yours. Green and red only ever mean better and worse, always with a sign or a word.
 
 ## 9. Design system
 
@@ -484,26 +486,26 @@ Every primitive in `src/shared/ds/INDEX.md`:
 | Tabs, TabSection | **Replace** | `TabView` and segments |
 | RowCover | **Drop** | Rows are buttons |
 | HapticSwitch | **Drop** | `sensoryFeedback` |
-| Panel, GridFill | **Morph** | `Section` with a hairline and no frame |
+| Panel, GridFill | **Morph** | `Panel`: a rounded card on the page, set apart by space and never by lines. `HeroPanel` is the deep one a screen opens with |
 | Empty | **Replace** | `ContentUnavailableView`, with the dot grid |
 | PageHeader | **Replace** | Navigation bar |
 | FadeStrip | **Replace** | The system's automatic scroll edge |
 | Swap | **Drop** | Tens of times a day, so the content just changes |
 | Disclosure | **Replace** | `DisclosureGroup`, or a tray when the body is long |
-| ShowMore | **Morph** | A row that pushes the full list |
+| ShowMore | **Drop** | Lists are whole, and made as they are scrolled |
 | Table | **Morph** | `FigureTable`: two figures, a column menu, every column when there's width, units once in the header. The main custom build |
 | Sheet, SwipeSheet | **Morph** | `Tray`, on system sheets |
 | Muted, Num, Label, N, Sentences, KV | **Morph** | Text styles, `Figure` and `LabeledContent` |
 | Pts and the week score parts (projected, live, final, banked) | **Keep** | The distinction is the product. Same four marks, larger |
-| Stat, StatGrid, Figure, Vs | **Keep** | Two across, hairline between |
-| DeltaChip, StatBadge | **Keep** | Signed, coloured, never colour alone |
-| OddsWord, OddsMeter | **Keep** | |
+| Stat, StatGrid, Figure, Vs | **Keep** | Two across, each in a box of its own |
+| DeltaChip, StatBadge | **Merge** | `Tag` and toned figures |
+| OddsWord, OddsMeter | **Keep** the word | The meter said it twice |
 | Chip, Badge, PosTag | **Keep** PosTag, **merge** the others | One `Tag` |
-| Meter, WinBar, CenterMeter | **Keep** | Drawn in SwiftUI with small rounded ends |
+| Meter, WinBar, CenterMeter | **Keep** the first two | Drawn in SwiftUI with small rounded ends |
 | Sparkline, WeekBars | **Morph** | Swift Charts (iOS 16), with scrubbing |
 | ScoredVs | **Keep** | |
 | Reasons | **Keep** | |
-| Callout | **Morph** | A tinted row |
+| Callout | **Morph** | `InsightCard` on the page, `Callout` among a section's own words: the same tint |
 | Footnote | **Morph** | Section footer, two lines, tap for the rest |
 | Img, Avatar, PlayerAvatar | **Keep** | `AsyncImage`, which can [cache through our own session](https://developer.apple.com/documentation/swiftui/view/asyncimageurlsession(_:)) in iOS 27. Initials when there's no picture |
 | icons | **Replace** | `Icon` in DesignCore: MingCute's rounded set |
@@ -514,7 +516,14 @@ Every primitive in `src/shared/ds/INDEX.md`:
 | sheetFeel | **Drop** | iOS owns the drag |
 | `feedback`, `haptics`, `sound` | **Morph** | [Section 12](#12-haptics-and-sound) |
 
-New: `Tray`, `MorphLabel`, `FigureTable`, `Scrubber`, `LiveAccessory`. Player rows everywhere take swipe actions, "Trade for him" and "Compare", which iOS 27 allows [outside a `List`](https://developer.apple.com/documentation/swiftui/view/swipeactionscontainer()).
+New: `Tray`, `FigureTable`, `LiveAccessory`, and what every screen is made of:
+
+- `ListRow`: a picture, a name over a line about it, figures at the end with nothing right of them. Every list uses it. An injury is a badge on the face's corner.
+- `Faceoff`: two sides mirrored round what is between them, for a matchup, an NFL game and a What If pick.
+- `ActionRow`: what can be done with a trade, as equal boxes with an icon over a word.
+- `MenuChip` and `FilterRow`: a page's filters in one line of soft chips.
+
+`-gallery` opens a page for each group of them. Player rows everywhere take swipe actions, "Trade for him" and "Compare", which iOS 27 allows [outside a `List`](https://developer.apple.com/documentation/swiftui/view/swipeactionscontainer()).
 
 ## 10. Trays
 

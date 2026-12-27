@@ -35,8 +35,8 @@ struct CompareButton: View {
     var body: some View {
         let isIn = app.isCompared(deal)
         let isFull = !isIn && app.compared.count >= CompareWords.most
-        Button(isIn ? "Stop Comparing" : isFull ? "Compare Is Full" : "Compare") { app.compare(deal) }
-            .contentAction()
+        Button { app.compare(deal) } label: { Label(isIn ? "Comparing" : isFull ? "Compare Is Full" : "Compare", icon: isIn ? .check : .compare) }
+            .accessibilityAddTraits(isIn ? .isSelected : [])
             .disabled(isFull)
             .accessibilityIdentifier("compare this")
             .sensoryFeedback(.toggle, trigger: isIn)
@@ -59,20 +59,26 @@ private struct ComparePage: View {
     // ---------- Side by side ----------
 
     private var measures: some View {
-        VStack(spacing: 0) {
+        VStack(spacing: 8) {
             if !size.isAccessibilitySize {
                 HStack(spacing: 4) {
-                    ForEach(slice.columns, id: \.letter) { Text($0.letter).textRole(.sectionHeader).frame(maxWidth: .infinity) }
+                    Spacer(minLength: 0)
+                    ForEach(slice.columns, id: \.letter) { LetterBadge(letter: $0.letter).frame(width: column) }
                 }
                 .padding(.bottom, 4)
                 .accessibilityHidden(true)
             }
-            Lines(CompareWords.rows(slice)) { row in
-                VStack(alignment: .leading, spacing: 4) {
-                    Text([row.title, row.unit].compactMap { $0 }.joined(separator: ", ")).detailed()
-                    let across = size.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 4))
-                    across { ForEach(row.cells, id: \.letter) { cell($0) } }
+            ForEach(CompareWords.rows(slice), id: \.title) { row in
+                let across = size.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 4))
+                across {
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(row.title).textRole(.rowName).fixedSize(horizontal: false, vertical: true)
+                        if let unit = row.unit { Text(unit).detailed() }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    ForEach(row.cells, id: \.letter) { cell($0) }
                 }
+                .frame(minHeight: 44)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(Spoken.figure(row.spoken))
                 .accessibilityAddTraits(.isStaticText)
@@ -80,49 +86,70 @@ private struct ComparePage: View {
         }
     }
 
-    /// The best is on a tile as well as in colour.
+    /// Four leave each other less room than two do.
+    private var column: CGFloat { slice.columns.count > 3 ? 52 : slice.columns.count > 2 ? 62 : 78 }
+
+    /// The best is filled in.
     private func cell(_ cell: CompareWords.Row.Cell) -> some View {
         Text(size.isAccessibilitySize ? "\(cell.letter)  \(cell.text)" : cell.text)
-            .textRole(cell.isWord ? .rowDetail : .rowFigure)
-            .toned(cell.leads ? .pos : .neutral)
+            .textRole(cell.isWord ? .chip : .rowFigure)
+            .foregroundStyle(cell.leads ? Color.ink(.onAccent) : Color.primary)
             .lineLimit(1)
-            .minimumScaleFactor(0.7)
+            .minimumScaleFactor(0.6)
             .padding(.vertical, 6)
-            .padding(.horizontal, 4)
-            .frame(maxWidth: .infinity, alignment: size.isAccessibilitySize ? .leading : .center)
-            .background(cell.leads ? AnyShapeStyle(Color.tile) : AnyShapeStyle(.clear), in: .rect(cornerRadius: 10, style: .continuous))
+            .padding(.horizontal, 6)
+            .frame(width: size.isAccessibilitySize ? nil : column)
+            .background(cell.leads ? AnyShapeStyle(Color.ink(.up)) : AnyShapeStyle(.clear), in: .rect(cornerRadius: 10, style: .continuous))
     }
 
     // ---------- Each one ----------
 
     private func trade(_ column: CompareSlice.Column) -> some View {
-        Panel("Trade \(column.letter)") {
-            ForEach(column.partners, id: \.id) { team in
-                HStack(spacing: 8) {
-                    Crest(team: team, size: 24)
-                    Text(team.name).detailed()
+        Panel {
+            HStack(alignment: .top, spacing: 10) {
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    LetterBadge(letter: column.letter)
+                    Text(TradeWords.list(column.partners.map(\.name))).textRole(.sectionHeader).fixedSize(horizontal: false, vertical: true)
                 }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Trade \(column.letter), \(TradeWords.list(column.partners.map(\.name)))")
+                .accessibilityAddTraits(.isHeader)
+                Spacer(minLength: 0)
+                Button { app.compare(column.deal) } label: { Cross() }
+                    .buttonStyle(.tile)
+                    .accessibilityLabel("Remove trade \(column.letter)")
+                    .padding(.top, -8)
+                    .padding(.trailing, -9)
             }
             if column.out { Reasons([Reason("Somebody in it has moved, or the money is spent", .warn)]) }
-            players("Get", column.gets)
-            players("Send", column.sends)
-            if !column.flags.isEmpty { Reasons(column.flags.map { Reason($0) }) }
-            Menus {
-                Button("Open") { open(column.deal) }.contentAction().accessibilityLabel("Open trade \(column.letter)")
-                Button("Remove") { app.compare(column.deal) }.contentAction().accessibilityLabel("Remove trade \(column.letter)")
+            Button { open(column.deal) } label: {
+                HStack(spacing: 8) {
+                    VStack(alignment: .leading, spacing: 10) {
+                        players("Get", column.gets)
+                        players("Send", column.sends)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    IconImage(.forward, size: 18).foregroundStyle(Color.ink(.detail))
+                }
+                .tiled()
             }
+            .buttonStyle(.tile)
+            .accessibilityLabel(Spoken.sentence(["Open trade \(column.letter)", said("get", column.gets), said("send", column.sends)]))
+            if !column.flags.isEmpty { Reasons(column.flags.map { Reason($0) }) }
         }
     }
 
+    private func said(_ verb: String, _ players: [PlayerRef]) -> String? { players.isEmpty ? nil : "\(verb) \(TradeWords.list(players.map(\.name)))" }
+
     @ViewBuilder private func players(_ title: String, _ players: [PlayerRef]) -> some View {
         if !players.isEmpty {
-            HStack(spacing: 8) {
-                HStack(spacing: -8) { ForEach(players.prefix(3), id: \.id) { Face(player: $0, size: 28) } }
-                Text("\(title) \(TradeWords.names(players))").textRole(.rowName).fixedSize(horizontal: false, vertical: true)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title).detailed()
+                HStack(spacing: 8) {
+                    HStack(spacing: -8) { ForEach(players.prefix(3), id: \.id) { Face(player: $0, size: 28) } }
+                    Text(TradeWords.names(players)).textRole(.rowName).fixedSize(horizontal: false, vertical: true)
+                }
             }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel("\(title) \(TradeWords.list(players.map(\.name)))")
-            .accessibilityAddTraits(.isStaticText)
         }
     }
 

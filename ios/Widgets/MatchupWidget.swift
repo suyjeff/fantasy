@@ -15,7 +15,7 @@ struct MatchupWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "matchup", provider: Glancing()) { moment in
             Shaped(moment: moment)
-                .accent(.blue)
+                .accent(.violet)
                 .containerBackground(Color.panel, for: .widget)
                 .widgetURL(Glance.link)
         }

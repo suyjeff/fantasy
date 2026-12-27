@@ -47,7 +47,7 @@ private struct Scores<ID: Equatable>: ViewModifier {
   func body(content: Content) -> some View {
     content
       .keyframeAnimator(initialValue: 0.0, trigger: times) { view, tint in
-        view.background(Color.ink(.up).opacity(tint).padding(.horizontal, -16))
+        view.background(Color.ink(.up).opacity(tint).padding(.horizontal, -Card.inset))
       } keyframes: { _ in
         KeyframeTrack {
           LinearKeyframe(0.14, duration: 0.12)

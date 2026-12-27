@@ -18,10 +18,11 @@ public struct Monke: View, Animatable {
       ForEach(Array(MonkeArt.strokes.enumerated()), id: \.offset) { _, stroke in
         SketchShape(stroke.path, box: CGSize(width: 200, height: 200))
           .trim(from: 0, to: drawn(from: stroke.at))
-          .stroke(color(stroke.weight), style: StrokeStyle(lineWidth: stroke.weight == .faint ? 1 : 2.5, lineCap: .round, lineJoin: .round))
+          .stroke(color(stroke.weight), style: StrokeStyle(lineWidth: stroke.weight == .faint ? 1 : 1.5, lineCap: .round, lineJoin: .round))
       }
-      Eyes().trim(from: 0, to: drawn(from: 0.52)).stroke(.primary, lineWidth: 2.5)
-      Eyes(share: 0.4).fill(Color.ink(accent.ink)).opacity(drawn(from: 0.65))
+      Eyes().trim(from: 0, to: drawn(from: 0.52)).stroke(.primary, lineWidth: 1.5)
+      Nodes(hot: true).fill(Color.ink(accent.ink)).opacity(drawn(from: 0.65))
+      Nodes(hot: false).fill(.primary).opacity(drawn(from: 0.76))
     }
     .aspectRatio(1, contentMode: .fit)
     .accessibilityHidden(true)
@@ -50,14 +51,58 @@ public struct Crown: View {
   }
 }
 
-private struct Eyes: Shape {
-  var share = 1.0
+/// Last place's mark, which draws itself as it comes in.
+public struct Pile: View {
+  @State private var drawn = 0.0
+  @Environment(\.accessibilityReduceMotion) private var reduce
+
+  public init() {}
+
+  public var body: some View {
+    Strokes(progress: reduce ? 1 : drawn)
+      .aspectRatio(64 / 60, contentMode: .fit)
+      .accessibilityHidden(true)
+      .onAppear { withAnimation(.linear(duration: 0.7)) { drawn = 1 } }
+  }
+
+  private struct Strokes: View, Animatable {
+    var progress: Double
+    nonisolated var animatableData: Double {
+      get { progress }
+      set { progress = newValue }
+    }
+
+    var body: some View {
+      ZStack {
+        ForEach(Array(MonkeArt.pile.enumerated()), id: \.offset) { _, stroke in
+          SketchShape(stroke.path, box: CGSize(width: 64, height: 60))
+            .trim(from: 0, to: min(1, max(0, (progress - stroke.at) / 0.24)))
+            .stroke(stroke.weight == .hot ? Color.ink(.down) : .primary.opacity(stroke.weight == .faint ? 0.4 : 1), style: StrokeStyle(lineWidth: 1.5, lineCap: .round, lineJoin: .round))
+        }
+      }
+    }
+  }
+}
+
+private struct Nodes: Shape {
+  let hot: Bool
 
   func path(in rect: CGRect) -> Path {
     let scale = rect.width / 200
     return Path { path in
+      for node in MonkeArt.nodes where node.hot == hot {
+        path.addRect(CGRect(x: (node.at.x - 2) * scale, y: (node.at.y - 2) * scale, width: 4 * scale, height: 4 * scale))
+      }
+    }
+  }
+}
+
+private struct Eyes: Shape {
+  func path(in rect: CGRect) -> Path {
+    let scale = rect.width / 200
+    return Path { path in
       for eye in MonkeArt.eyes {
-        let radius = eye.radius * share
+        let radius = eye.radius
         path.addEllipse(in: CGRect(x: (eye.center.x - radius) * scale, y: (eye.center.y - radius) * scale, width: radius * 2 * scale, height: radius * 2 * scale))
       }
     }

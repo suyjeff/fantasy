@@ -53,21 +53,3 @@ public struct ProseText: View {
   }
 }
 
-/// A list of sentences with a hairline between them, so each reads as its own line of thought.
-public struct Sentences: View {
-  private let items: [[ProseText.Part]]
-
-  public init(_ items: [[ProseText.Part]]) {
-    self.items = items
-  }
-
-  public var body: some View {
-    VStack(alignment: .leading, spacing: 0) {
-      ForEach(Array(items.enumerated()), id: \.offset) { index, item in
-        if index > 0 { Divider() }
-        ProseText(item).padding(.vertical, 8)
-      }
-    }
-    .frame(maxWidth: .infinity, alignment: .leading)
-  }
-}

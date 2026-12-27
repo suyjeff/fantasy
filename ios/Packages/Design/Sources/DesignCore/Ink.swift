@@ -1,6 +1,19 @@
-/// The app's own colours, each the name of a colour in Resources/Colors.xcassets. Plain text and page backgrounds are the
-/// system's. Up and down only ever mean better and worse, always beside a sign or a word.
+/// The app's own colours, each the name of a colour in Resources/Colors.xcassets. Plain text is the system's. Up and down only ever mean better and worse, always beside a sign or a word.
 public enum Ink: String, CaseIterable, Sendable {
+  /// Behind everything: a quiet warm grey, or near black.
+  case page = "Page"
+  /// The sections on it.
+  case panel = "Panel"
+  /// What a finger works, a button or a filter, and where a picture goes until it lands.
+  case fill = "Fill"
+  /// The one card a screen opens with, in either appearance: what is on it is drawn as in dark.
+  case hero = "Hero"
+  /// Something the app worked out for you: pale with dark words of the same hue, or the other way round in dark.
+  case insight = "Insight"
+  case insightFill = "InsightFill"
+  /// The same for something that needs you soon.
+  case caution = "Caution"
+  case cautionFill = "CautionFill"
   case up = "Up"
   case down = "Down"
   case warn = "Warn"

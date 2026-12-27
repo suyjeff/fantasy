@@ -24,7 +24,7 @@ private struct PathsPage: View {
     @Environment(AppModel.self) private var app
 
     var body: some View {
-        Panel {
+        HeroPanel {
             HStack(spacing: 12) {
                 Crest(team: slice.team, size: 40)
                 Text(slice.team.name).textRole(.rowName)
@@ -33,7 +33,7 @@ private struct PathsPage: View {
                 StatItem("Playoffs", slice.odds.text, share: slice.odds.n),
                 StatItem("Likeliest seed", slice.seed.text),
             ])
-            if let clinch = PathWords.clinch(slice) { Text(clinch).textRole(.rowDetail).fixedSize(horizontal: false, vertical: true) }
+            if let clinch = PathWords.clinch(slice) { Text(clinch).textRole(.prose).fixedSize(horizontal: false, vertical: true) }
         }
         if !slice.rows.isEmpty {
             Panel("By Record") {
@@ -42,7 +42,7 @@ private struct PathsPage: View {
                         Beside(alignment: .firstTextBaseline) {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(PathWords.title(row)).textRole(.rowName)
-                                Text(PathWords.how(row)).textRole(.rowDetail).fixedSize(horizontal: false, vertical: true)
+                                Text(PathWords.how(row)).textRole(.prose).fixedSize(horizontal: false, vertical: true)
                                 if let need = PathWords.need(row) { Text(need).detailed().fixedSize(horizontal: false, vertical: true) }
                                 Text("\(row.chance.text) chance of it").detailed()
                             }

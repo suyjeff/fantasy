@@ -38,19 +38,15 @@ struct DraftAccessory: View {
     private func read() async { if let slice = try? await league.ask(.deal, PriceArg(deal)) { summary = slice.summary } }
 }
 
-/// The way into the builder, and the last trade thrown away.
-struct BuildPanel: View {
+/// The way into the builder, in the tab's bar: a new trade, or the one you left half built.
+struct BuildButton: View {
     @Environment(AppModel.self) private var app
 
     var body: some View {
         if app.me != nil {
-            Panel {
-                Menus {
-                    Button(app.deal == nil ? "Build a Trade" : "Back to Your Trade") { app.build() }.contentAction().accessibilityIdentifier("build")
-                    if let discarded = app.discarded { Button("Undo Discard") { app.build(discarded) }.frame(minHeight: 44) }
-                }
-                if !app.compared.isEmpty { Onward(CompareWords.open(app.compared.count), to: .compare) }
-            }
+            Button(app.deal == nil ? "Build" : "Draft") { app.build() }
+                .accessibilityLabel(app.deal == nil ? "Build a Trade" : "Draft Trade")
+                .accessibilityIdentifier("build")
         }
     }
 }

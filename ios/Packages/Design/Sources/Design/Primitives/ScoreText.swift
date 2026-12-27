@@ -75,45 +75,7 @@ public struct GameStateTag: View {
   }
 }
 
-/// A player's score this week over a line that says where it stands: live with the clock and where he's heading, or final
-/// with how far he landed from his projection.
-public struct WeekScore: View {
-  private let state: WeekState
-  @Environment(\.dynamicTypeSize) private var size
-
-  public init(_ state: WeekState) {
-    self.state = state
-  }
-
-  public var body: some View {
-    VStack(alignment: size.isAccessibilitySize ? .leading : .trailing, spacing: 3) {
-      ScoreText(state.value, state.kind)
-      if state.kind == .live || state.kind == .final {
-        ViewThatFits(in: .horizontal) {
-          HStack(spacing: 6) { line }.fixedSize()
-          VStack(alignment: size.isAccessibilitySize ? .leading : .trailing, spacing: 3) { line }
-        }
-      }
-    }
-    .accessibilityElement(children: .ignore)
-    .accessibilityLabel(state.spoken)
-  }
-
-  @ViewBuilder private var line: some View {
-    GameStateTag(state.kind, clock: state.clock)
-    if let delta = state.delta {
-      Text(delta).textRole(.detailFigure).toned(state.deltaTone)
-    }
-    if let heading = state.heading {
-      Text("\(heading) proj").textRole(.detailFigure)
-    }
-    Text(state.kind == .final ? "proj \(state.projected)" : "\(state.heading == nil ? "of" : "from") \(state.projected)")
-      .textRole(.detailFigure)
-      .foregroundStyle(Color.ink(.detail))
-  }
-}
-
-/// A week's readout: what was scored against what was projected, "9.6 vs 20.4 proj", or the projection alone.
+/// A week's readout: what was scored against what was projected, "9.6 vs 20.4 projected", or the projection alone.
 public struct ScoredVs: View {
   private let scored: String?
   private let projected: String?
@@ -133,7 +95,7 @@ public struct ScoredVs: View {
     if let scored { out.append(.figure(scored)) }
     if let projected {
       if scored != nil { out.append(.words(" vs ")) }
-      out += [.figure(projected), .words(" proj")]
+      out += [.figure(projected), .words(" projected")]
     }
     return out
   }

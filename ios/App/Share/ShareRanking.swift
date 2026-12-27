@@ -1,28 +1,29 @@
 import Design
+import Screens
 import Slices
 import SwiftUI
 
-/// The week's ranking to send, as a picture or as a link that opens the week on the web. Nothing is uploaded for either.
+/// The bar's button that sends the week's ranking, as a picture or as a link that opens the week on the web. Nothing is
+/// uploaded for either.
 struct ShareRanking: View {
     let slice: RevealSlice
     let teams: [RevealTeam]
     @State private var picture: UIImage?
 
     var body: some View {
-        Menus {
+        Menu {
             if let picture {
                 let image = Image(uiImage: picture)
-                ShareLink(item: image, message: Text(title), preview: SharePreview(title, image: image)) { Text("Share Picture") }.contentAction()
+                ShareLink(item: image, message: Text(title), preview: SharePreview(title, image: image)) { Text("Share Picture") }
             } else {
-                // Its place, so that nothing moves when the picture is ready.
-                Button("Share Picture") {}.contentAction().disabled(true)
+                Button("Share Picture") {}.disabled(true)
             }
             if let link = slice.link.flatMap({ URL(string: $0) }) {
-                ShareLink(item: link, message: Text(title)) { Text("Share Link") }.contentAction()
+                ShareLink(item: link, message: Text(title)) { Text("Share Link") }
             }
+        } label: {
+            Label("Share", icon: .share)
         }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 12)
         .task { await draw() }
     }
 
@@ -32,7 +33,7 @@ struct ShareRanking: View {
         await PicturesAhead.read(teams.compactMap { $0.team.avatar.flatMap { URL(string: $0) } })
         if Task.isCancelled { return }
         // The same picture whoever sends it: dark as the reveal is, and at the usual type size.
-        let renderer = ImageRenderer(content: RankingCardView(slice: slice, teams: teams).accent(.blue).environment(\.colorScheme, .dark).environment(\.dynamicTypeSize, .large))
+        let renderer = ImageRenderer(content: RankingCardView(slice: slice, teams: teams).accent(.violet).environment(\.colorScheme, .dark).environment(\.dynamicTypeSize, .large))
         renderer.scale = 3
         renderer.isOpaque = true
         picture = renderer.uiImage
@@ -52,10 +53,11 @@ private struct RankingCardView: View {
             }
             VStack(spacing: 0) {
                 ForEach(teams, id: \.team.id) { team in
-                    RankRow(team: team, marked: false)
+                    RankRow(team: team, marked: false, last: RevealStage.isLast(team.rank, of: teams.count))
                 }
             }
-            .padding(.horizontal, -8)
+            .background(Color.panel)
+            .clipShape(.rect(cornerRadius: 24, style: .continuous))
             Text("ff.sujeff.com").detailed()
         }
         .padding(18)

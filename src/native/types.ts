@@ -596,6 +596,8 @@ export type RevealTeam = {
   /** Playoff odds before and after the week; null until their job has run. */
   oddsBefore: Figure | null
   oddsAfter: Figure | null
+  /** What the ranking weighed: each part in use, in standard deviations from the league's average. */
+  parts: PowerLine['parts']
 }
 export type RevealSlice = {
   /** Null, with a note of why, when the week asked for can't be shown. */

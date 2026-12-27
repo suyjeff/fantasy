@@ -11,9 +11,9 @@ private func player(_ league: String, _ id: String) throws -> PlayerSlice {
 
 @Suite struct Players {
   @Test("What stands beside his figure") func beneath() throws {
-    #expect(PlayerWords.beneath(try player("wk13", "4034")) == [.init(label: "Betting lines", value: "18.5")])
+    #expect(PlayerWords.beneath(try player("wk13", "4034")) == [])
     // Live: his projection is no longer the large figure.
-    #expect(PlayerWords.beneath(try player("live13", "9221")).map(\.label).suffix(2) == ["Projected", "Betting lines"])
+    #expect(PlayerWords.beneath(try player("live13", "9221")).map(\.label).last == "Projected")
     // Sleeper's only when it says something else.
     #expect(PlayerWords.beneath(try player("playoffs15", "4034")) == [.init(label: "Sleeper", value: "20.4")])
     #expect(PlayerWords.beneath(try player("preseason", "4034")).map(\.value) == ["15.5", "17.1"])

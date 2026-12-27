@@ -340,6 +340,7 @@ export const reveal = (s: Session, a: { week: number | null }): RevealSlice => {
       miss: miss && { sat: playerRef(s, miss.sat), started: playerRef(s, miss.started), satPts: fig(miss.satPts), startedPts: fig(miss.startedPts), decisive: !!miss.decisive },
       oddsBefore: o ? simChance(o.before, 'playoffs') : null,
       oddsAfter: o ? simChance(o.after, 'playoffs') : null,
+      parts: COMPONENTS.filter((c) => recap.weights[c.key] > 0).map((c) => ({ key: c.key, label: c.label, value: t.components[c.key], share: recap.weights[c.key] })),
     }
   }
   return {

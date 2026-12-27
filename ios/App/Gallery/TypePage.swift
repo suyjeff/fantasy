@@ -21,6 +21,8 @@ struct TypePage: View {
             Text("Section header").textRole(.sectionHeader)
             Text("Row name, Šimon Núñez").textRole(.rowName)
             Text("124.8  +3.1  −0.4  >99%").textRole(.rowFigure)
+            Text("A sentence that is read and not scanned.").textRole(.prose)
+            Text("What a chip says").textRole(.chip)
             Text("Row detail, plays at Atlanta").textRole(.rowDetail)
             Text("Week 12").textRole(.axis)
         }

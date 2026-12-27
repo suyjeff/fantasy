@@ -8,17 +8,6 @@ public enum MeterMath {
     return clamp(value / max, 0, 1)
   }
 
-  /// An odds bar's share for an index from 0 to 100. A sliver always shows, so an empty bar never looks missing.
-  public static func odds(_ index: Double) -> Double {
-    clamp(index, 4, 100) / 100
-  }
-
-  /// A bar that grows either way from its middle, for a value from -1 to 1: where it starts, and how long it is.
-  public static func center(_ value: Double) -> (start: Double, length: Double) {
-    let v = value.isFinite ? clamp(value, -1, 1) : 0
-    return v >= 0 ? (0.5, v / 2) : (0.5 + v / 2, -v / 2)
-  }
-
   /// The two sides' lengths in a win bar `length` long with a gap between them. A side with any chance keeps a round dot of
   /// its colour, `thickness` long.
   public static func sides(_ first: Double, length: Double, gap: Double, thickness: Double) -> (first: Double, second: Double) {

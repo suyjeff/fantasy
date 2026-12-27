@@ -51,9 +51,12 @@ struct Onward: View {
 struct Face: View {
     let player: PlayerRef
     var size: CGFloat = 36
+    /// Why he may not play is on its corner, unless it is said beside him.
+    var marked = true
 
     var body: some View {
-        PlayerAvatar(player.picture, name: player.name, isDefense: player.unit, size: size)
+        PlayerAvatar(
+            player.picture, name: player.name, isDefense: player.unit, size: size, status: marked ? player.injury.map { PlayerAvatar.Status($0, out: player.out) } : nil)
     }
 }
 
@@ -75,7 +78,6 @@ struct PlayerLine<Figures: View>: View {
     private let route: Route
     private let said: [String?]
     private let figures: Figures
-    @Environment(\.dynamicTypeSize) private var size
 
     /// `said` is what comes after his name. `note` is a sentence, across the row under the rest.
     init(_ player: PlayerRef, tag: String? = nil, detail: String?, note: String? = nil, opens route: Route? = nil, said: [String?], @ViewBuilder figures: () -> Figures) {
@@ -90,29 +92,67 @@ struct PlayerLine<Figures: View>: View {
 
     var body: some View {
         Opens(route, said: Spoken.sentence([player.spoken] + said)) {
-            VStack(alignment: .leading, spacing: 4) {
-                line
-                if let note { Text(note).detailed().fixedSize(horizontal: false, vertical: true).padding(.leading, size.isAccessibilitySize ? 0 : 46) }
+            ListRow(player.name, note: note) {
+                Face(player: player)
+            } detail: {
+                Beside(alignment: .firstTextBaseline, spacing: 6) {
+                    PosTag(tag)
+                    if let detail { RowNote(detail) }
+                }
+            } figures: {
+                figures
             }
         }
     }
+}
 
-    private var line: some View {
-        Beside {
+/// A team in a list: its place, its name with a line under it, and a figure, opening its tray.
+struct TeamLine<Trailing: View>: View {
+    var place: Int?
+    let team: TeamRef
+    let detail: String
+    var said: [String?] = []
+    @ViewBuilder let figures: Trailing
+    @ScaledMetric(relativeTo: .body) private var places = 24.0
+
+    var body: some View {
+        Opens(.team(team.id), said: Spoken.sentence([place.map(Figures.place), team.name, team.mine ? "your team" : nil, detail.replacingOccurrences(of: " · ", with: ", ")] + said)) {
             HStack(spacing: 10) {
-                Face(player: player)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(player.name).textRole(.rowName)
-                    Beside(spacing: 6) {
-                        PosTag(tag)
-                        if let injury = player.injury { Tag(injury, tone: player.out ? .neg : .warn) }
-                        if let detail { Text(Wrap.facts(detail)).textRole(.rowDetail).foregroundStyle(Color.ink(.detail)) }
+                if let place { Text("\(place)").textRole(.rowFigure).foregroundStyle(Color.ink(.detail)).frame(minWidth: places, alignment: .trailing) }
+                ListRow(team.name) {
+                    Crest(team: team, size: 36)
+                } detail: {
+                    Beside(alignment: .firstTextBaseline, spacing: 6) {
+                        if team.mine { Tag("You", tone: .accent) }
+                        if !detail.isEmpty { RowNote(detail) }
                     }
+                } figures: {
+                    figures
                 }
             }
-            if !size.isAccessibilitySize { Spacer(minLength: 0) }
-            VStack(alignment: size.isAccessibilitySize ? .leading : .trailing, spacing: 2) { figures }
-                .fixedSize(horizontal: !size.isAccessibilitySize, vertical: false)
+        }
+    }
+}
+
+/// Whoever won it all, on the deep card, with how.
+struct ChampionCard: View {
+    let team: TeamRef
+    var line: String?
+
+    var body: some View {
+        HeroPanel {
+            Opens(.team(team.id), said: Spoken.sentence(["\(team.name) won the title", line])) {
+                VStack(spacing: 10) {
+                    Crest(team: team, size: 80)
+                    Tag("Champion", tone: .accent, icon: .league)
+                    Text(team.mine ? "You Won It All" : team.name).textRole(.trayTitle)
+                    if let line { Text(line).detailed() }
+                }
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 8)
+            }
         }
     }
 }

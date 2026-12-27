@@ -50,10 +50,10 @@ struct SettingsTray: View {
         return Panel("League") {
             LabeledContent(account.label, value: account.value)
             if !leagues.isEmpty {
-                Setting("League") { OptionMenu("League", selection: app.choice(of: leagues), options: leagues.map { .init($0.id, $0.name) }) }
+                Setting("League") { OptionMenu("League", selection: app.choice(of: leagues), options: leagues.map { .init($0.id, $0.name) }, plain: true) }
             }
             if !seasons.isEmpty {
-                Setting("Season") { OptionMenu("Season", selection: app.choice(of: seasons), options: seasons.map { .init($0.id, $0.name) }) }
+                Setting("Season") { OptionMenu("Season", selection: app.choice(of: seasons), options: seasons.map { .init($0.id, $0.name) }, plain: true) }
             }
             Button(asked.provider == .espn ? "Switch League" : "Switch User") { switching = true }.contentAction()
         }
@@ -95,7 +95,7 @@ private struct Forecast: View {
                 Setting("Horizon") {
                     OptionMenu(
                         "Horizon", selection: Binding { horizon } set: { if $0 != horizon { app.price(asked.over($0)) } },
-                        options: settings.horizons.map { .init($0.key, $0.label, detail: SettingsWords.horizon($0.key)) })
+                        options: settings.horizons.map { .init($0.key, $0.label, detail: SettingsWords.horizon($0.key)) }, plain: true)
                 }
                 Text(SettingsWords.ahead(settings.weeksAhead)).detailed()
                 if horizon == .playoffs { weight(asked.playoffWeight ?? settings.playoffWeight) }

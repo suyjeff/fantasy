@@ -2,8 +2,7 @@ import DesignCore
 import Foundation
 import Testing
 
-/// WCAG contrast over the colours in the asset catalog, read from its own files, against every background iOS can put
-/// behind them: 4.5:1 for words, and 7:1 with Increase Contrast.
+/// WCAG contrast over the colours in the asset catalog, read from its own files, against the page and the sections on it: 4.5:1 for words, and 7:1 with Increase Contrast.
 @Suite struct ContrastTests {
   @Test func everyInkIsInTheCatalog() throws {
     let files = try FileManager.default.contentsOfDirectory(atPath: Catalog.folder.path).filter { $0.hasSuffix(".colorset") }
@@ -14,7 +13,7 @@ import Testing
   func words(_ look: Look) throws {
     for ink in Self.words {
       let color = try Catalog.color(ink, look)
-      for page in look.pages {
+      for page in try look.pages {
         let ratio = color.contrast(with: page)
         #expect(ratio >= look.least, "\(ink) in \(look) is \(ratio):1")
       }
@@ -32,21 +31,49 @@ import Testing
   func washes(_ look: Look) throws {
     for ink in Self.words {
       let color = try Catalog.color(ink, look)
-      for page in look.pages {
+      for page in try look.pages {
         let ratio = color.contrast(with: color.over(page, Wash.opacity))
         #expect(ratio >= 4.5, "\(ink) on its wash in \(look) is \(ratio):1")
       }
     }
   }
 
-  /// Initials stand on the system's faintest fill until a picture lands.
-  @Test("Initials where a picture goes", arguments: [Look.light, .dark])
-  func initials(_ look: Look) throws {
-    let color = try Catalog.color(.detail, look)
-    for page in look.pages {
-      let ratio = color.contrast(with: RGB(0x76, 0x76, 0x80).over(page, look.isDark ? 0.24 : 0.12))
-      #expect(ratio >= 4.5, "\(look) is \(ratio):1")
+  /// The reveal's first and last rows, and a picked winner: figures and small words on a wash of another colour.
+  @Test("Words on another's wash", arguments: [Look.light, .dark])
+  func mixed(_ look: Look) throws {
+    for wash in [Ink.warn, .down] + Accent.allCases.map(\.ink) {
+      for ink in [Ink.up, .down, .detail] {
+        for page in try look.pages {
+          let ratio = try Catalog.color(ink, look).contrast(with: Catalog.color(wash, look).over(page, Wash.opacity))
+          #expect(ratio >= 4.5, "\(ink) on \(wash)'s wash in \(look) is \(ratio):1")
+        }
+      }
     }
+  }
+
+  /// Buttons, filters, and initials until a picture lands.
+  @Test("Words on the soft fill", arguments: Look.allCases)
+  func fills(_ look: Look) throws {
+    let fill = try Catalog.color(.fill, look)
+    // Small words on it are never the only ones that say something, so Increase Contrast asks no more of them.
+    for ink in [Ink.detail, .down] { #expect(try Catalog.color(ink, look).contrast(with: fill) >= 4.5, "\(ink) in \(look)") }
+    #expect(look.words.contrast(with: fill) >= look.least, "\(look)")
+  }
+
+  /// Words at 4.5:1, and the icon beside them at 3:1.
+  @Test("The insight card", arguments: Look.allCases)
+  func insights(_ look: Look) throws {
+    for (words, icon, fill) in [(Ink.insight, Accent.violet.ink, Ink.insightFill), (.caution, .warn, .cautionFill)] {
+      let behind = try Catalog.color(fill, look)
+      #expect(try Catalog.color(words, look).contrast(with: behind) >= look.least, "\(words) in \(look)")
+      #expect(try Catalog.color(icon, look).contrast(with: behind) >= 3, "\(icon) in \(look)")
+    }
+  }
+
+  /// A comparison's best figure.
+  @Test("Words on a filled figure", arguments: Look.allCases)
+  func best(_ look: Look) throws {
+    #expect(try Catalog.color(.onAccent, look).contrast(with: Catalog.color(.up, look)) >= look.least, "\(look)")
   }
 
   @Test("Words on a filled button", arguments: Look.allCases)
@@ -59,10 +86,9 @@ import Testing
 
   @Test("A position's letters on its tint", arguments: Look.allCases)
   func positions(_ look: Look) throws {
-    let letters = look.isDark ? RGB(255, 255, 255) : RGB(0, 0, 0)
     for ink in [Ink.positionQB, .positionRB, .positionWR, .positionTE, .positionDEF] {
-      for page in look.pages {
-        #expect(try letters.contrast(with: Catalog.color(ink, look).over(page, Wash.position)) >= 7, "\(ink) in \(look)")
+      for page in try look.pages {
+        #expect(try look.words.contrast(with: Catalog.color(ink, look).over(page, Wash.position)) >= 7, "\(ink) in \(look)")
       }
     }
   }
@@ -77,15 +103,11 @@ enum Look: CaseIterable, Sendable {
   var isHigh: Bool { self == .lightHigh || self == .darkHigh }
   var least: Double { isHigh ? 7 : 4.5 }
 
-  /// The system's grouped backgrounds, on a screen and, last, a row in a sheet.
-  var pages: [RGB] {
-    switch self {
-    case .light: [RGB(0xF2, 0xF2, 0xF7), RGB(255, 255, 255)]
-    case .dark: [RGB(0, 0, 0), RGB(0x1C, 0x1C, 0x1E), RGB(0x2C, 0x2C, 0x2E)]
-    case .lightHigh: [RGB(0xEB, 0xEB, 0xF0), RGB(255, 255, 255)]
-    case .darkHigh: [RGB(0, 0, 0), RGB(0x24, 0x24, 0x26), RGB(0x36, 0x36, 0x38)]
-    }
-  }
+  /// The system's own words.
+  var words: RGB { isDark ? RGB(255, 255, 255) : RGB(0, 0, 0) }
+
+  /// The page, and a section on it. A sheet has the same two. The deep card is drawn as in dark wherever it is.
+  var pages: [RGB] { get throws { try [Ink.page, .panel].map { try Catalog.color($0, self) } + (isDark ? [Catalog.color(.hero, self)] : []) } }
 }
 
 struct RGB: Sendable {

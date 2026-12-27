@@ -38,8 +38,6 @@ public enum TradeWords {
   /// "The deadline was week 13."
   public static func closed(_ deadline: Int?) -> String { deadline.map { "The deadline was week \($0)." } ?? "Not until next season." }
 
-  /// Another way to pay for the same players: "Or send Smith".
-  public static func instead(_ card: TradeCard) -> String { "Or send \(names(card.give.map(\.player)))" }
   /// "Smith", "Smith and Pitts", "Smith, Pitts and Diggs".
   public static func names(_ players: [PlayerRef]) -> String {
     list(players.map(\.short))

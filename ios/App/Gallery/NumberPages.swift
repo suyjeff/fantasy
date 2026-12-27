@@ -14,16 +14,6 @@ struct ScoresPage: View {
             ScoreText("88.1", .live, role: .heroScore)
             ScoreText("104.2", .projected, role: .heroScore)
         }
-        Panel("A player's week") {
-            LabeledContent("Before kickoff") { WeekScore(WeekState(kind: .projected, value: "14.1", projected: "14.1")) }
-            LabeledContent("Playing") {
-                WeekScore(WeekState(kind: .live, value: "8.0", projected: "14.1", clock: "Q3 4:10", heading: "13.2"))
-            }
-            LabeledContent("Over") {
-                WeekScore(WeekState(kind: .final, value: "9.6", projected: "20.4", delta: "−10.8", deltaTone: .neg))
-            }
-        }
-        .labeledContentStyle(.figure)
         Panel("Against the projection") {
             ScoredVs(scored: "9.6", projected: "20.4")
             ScoredVs(scored: nil, projected: "14.1")
@@ -49,17 +39,9 @@ struct FiguresPage: View {
         }
         Panel("Changes") {
             Versus("−2.4", .neg, "last week")
-            HStack(spacing: 16) {
-                Delta("+1.8", .pos)
-                Delta("−0.6", .neg)
-                Delta("0.0", .neutral)
-            }
         }
         Panel("Sentences") {
-            Sentences([
-                [.words("Adds "), .figure("+3.2", .pos), .words(" a week at receiver.")],
-                [.words("Costs "), .figure("−1.1", .neg), .words(" a week at running back until week 9.")],
-            ])
+            ProseText([.words("Adds "), .figure("+3.2", .pos), .words(" a week at receiver and costs "), .figure("−1.1", .neg), .words(" at running back until week 9.")])
         }
         Panel("A label and its value") {
             LabeledContent("Record", value: "8-3")
@@ -85,16 +67,11 @@ struct MetersPage: View {
             Meter(3, of: 10, tone: .pos, label: "Games won")
             Meter(9, of: 10, tone: .neg, label: "Budget spent")
         }
-        Panel("Either side of even") {
-            LabeledContent("+18") { CenterMeter(0.36).frame(width: 96) }.accessibilityLabel("18 above even")
-            LabeledContent("−30") { CenterMeter(-0.6).frame(width: 96) }.accessibilityLabel("30 below even")
-        }
-        .labeledContentStyle(.figure)
         Panel("Would they?") {
-            odds("Very likely", 82, .pos)
-            odds("Possible", 41, .mid)
-            odds("Long shot", 14, .warn)
-            odds("No chance", 1, .neg)
+            OddsWord("Very likely", .pos)
+            OddsWord("Possible", .mid)
+            OddsWord("Long shot", .warn)
+            OddsWord("No chance", .neg)
         }
         Panel("Tags") {
             ViewThatFits(in: .horizontal) {
@@ -105,13 +82,6 @@ struct MetersPage: View {
                 HStack(spacing: 6) { tags }.fixedSize()
                 VStack(alignment: .leading, spacing: 6) { tags }
             }
-        }
-    }
-
-    private func odds(_ word: String, _ index: Double, _ tone: OddsTone) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            OddsWord(word, tone)
-            OddsMeter(index, tone).frame(maxWidth: 160)
         }
     }
 

@@ -115,10 +115,10 @@ final class TradesTests: XCTestCase {
 
         app.buttons["Minimize"].firstMatch.tap()
         // A game is on, so your score has the place over the tab bar, and the way back is on the tab itself.
-        XCTAssertTrue(app.buttons["Back to Your Trade"].firstMatch.waitForExistence(timeout: 10), "There is no way back to it")
+        XCTAssertTrue(app.buttons["Draft Trade"].firstMatch.waitForExistence(timeout: 10), "There is no way back to it")
         app.terminate()
         app = try trades("wk13", "-draft")
-        app.buttons["Back to Your Trade"].firstMatch.tap()
+        app.buttons["Draft Trade"].firstMatch.tap()
         XCTAssertTrue(app.staticTexts["verdict"].firstMatch.waitForExistence(timeout: 20) && app.staticTexts["verdict"].firstMatch.label.contains(net), "The draft isn't what it was")
         app.buttons["Discard"].firstMatch.tap()
         XCTAssertTrue(app.buttons["Undo Discard"].firstMatch.waitForExistence(timeout: 10), "There is no way back")

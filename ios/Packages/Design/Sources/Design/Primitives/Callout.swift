@@ -1,11 +1,11 @@
 import SwiftUI
 
-/// A note in the page's flow, on a tinted row: something worth doing, or how to work the screen.
+/// The insight card's words among a section's own: something worth doing, or how to work the screen.
 public struct Callout: View {
   public enum Kind: Sendable {
     case insight, howTo
 
-    var icon: Icon { self == .insight ? .bulb : .info }
+    var icon: Icon { self == .insight ? .tip : .info }
     var spoken: String { self == .insight ? "Insight" : "How to" }
   }
 
@@ -30,10 +30,10 @@ public struct Callout: View {
   public var body: some View {
     VStack(alignment: .leading, spacing: 0) {
       HStack(alignment: .firstTextBaseline, spacing: 10) {
-        IconImage(kind.icon).toned(.accent).alignmentGuide(.firstTextBaseline) { $0[.bottom] - 4 }
+        IconImage(kind.icon).toned(.accent).alignmentGuide(.firstTextBaseline) { $0[.bottom] - 5 }
         VStack(alignment: .leading, spacing: 2) {
           if let title { Text(title).textRole(.rowName) }
-          Text(text).textRole(.rowDetail)
+          Text(text).textRole(.prose)
         }
         .fixedSize(horizontal: false, vertical: true)
         Spacer(minLength: 0)
@@ -43,12 +43,45 @@ public struct Callout: View {
       .accessibilityAddTraits(.isStaticText)
       if let actionTitle {
         Button(action: action) {
-          Text(actionTitle).textRole(.rowName).toned(.accent).frame(minHeight: 44).contentShape(Rectangle())
+          Text(actionTitle).textRole(.rowName).frame(minHeight: 44).contentShape(Rectangle())
         }
         .buttonStyle(.row)
       }
     }
+    .foregroundStyle(Color.ink(.insight))
     .padding(12)
-    .washed(.accent, radius: 10)
+    .background(Color.ink(.insightFill), in: .rect(cornerRadius: Card.inner, style: .continuous))
+  }
+}
+
+/// Something the app worked out for you, set among a page's sections: an icon that says what kind of thing it is and a
+/// sentence, on a tint of their own hue. The shape is the DRAYMOND site's banner.
+public struct InsightCard<Content: View>: View {
+  private let icon: Icon
+  private let urgent: Bool
+  private let content: Content
+  @Environment(\.colorSchemeContrast) private var contrast
+
+  /// `urgent` is for what needs somebody soon.
+  public init(_ icon: Icon, urgent: Bool = false, @ViewBuilder content: () -> Content) {
+    self.icon = icon
+    self.urgent = urgent
+    self.content = content()
+  }
+
+  public var body: some View {
+    let shape = RoundedRectangle(cornerRadius: Card.radius, style: .continuous)
+    let words = Color.ink(urgent ? .caution : .insight)
+    HStack(alignment: .top, spacing: 10) {
+      IconImage(icon, size: 24).toned(urgent ? .warn : .accent)
+      content.foregroundStyle(words)
+    }
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .padding(.horizontal, Card.inset + 2)
+    .padding(.vertical, Card.inset)
+    .background(shape.fill(Color.ink(urgent ? .cautionFill : .insightFill)))
+    .overlay(shape.strokeBorder(words, lineWidth: contrast == .increased ? 1 : 0))
+    .padding(.horizontal, Card.margin)
+    .padding(.bottom, Card.gap)
   }
 }

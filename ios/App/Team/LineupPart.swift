@@ -18,7 +18,7 @@ struct LineupPart: View {
 
     @ViewBuilder private func page(_ slice: LineupSlice) -> some View {
         let better = TeamWords.gain(slice).map { StatItem.Note.badge($0, .warn) }
-        Panel("Week \(slice.week)") {
+        HeroPanel("Week \(slice.week)") {
             StatGrid([
                 StatItem(
                     "Projected", slice.current.text, unit: "pts",
@@ -27,7 +27,6 @@ struct LineupPart: View {
                     "Strength", slice.rank.map(Figures.place) ?? "–", unit: "of \(slice.teams)",
                     note: .plain("\(slice.lineup.text) a week, average \(slice.leagueAvg.text)")),
             ])
-            if let one = slice.elimination { Callout(.insight, title: "Win or Go Home", TeamWords.elimination(one)) }
             if let close = slice.closest {
                 Opens(.startSit([close.start.id, close.bench.id]), said: "Close call, \(close.start.name) over \(close.bench.name) by \(close.gap.text)") {
                     Beside {
@@ -36,8 +35,8 @@ struct LineupPart: View {
                     }
                 }
             }
-            Onward("Weigh Two Against Two", to: .pairs)
         }
+        if let one = slice.elimination { PageHead { Callout(.insight, title: "Win or Go Home", TeamWords.elimination(one)) } }
         Panel("Starters") { Lines(slice.rows) { SlotLine(row: $0) } }
         if !slice.bench.isEmpty {
             Panel("Bench") {
@@ -49,61 +48,36 @@ struct LineupPart: View {
     }
 }
 
-/// A slot and who has it, with the way to weigh him against your bench. A change worth making says what it adds.
+/// A slot and who has it. A change worth making says what it adds, and opens the two weighed against each other.
 private struct SlotLine: View {
     let row: LineupRow
 
     var body: some View {
-        let weigh = TeamWords.weigh(row)
         VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 4) {
-                if let player = row.player {
-                    PlayerLine(player, tag: row.slot, detail: row.game, said: [row.slot, row.score.spoken, row.game.map(WeekWords.spoken(game:)), row.sit ? "sit him" : nil]) {
-                        ScoreText(row.score)
-                        if row.sit { Tag("Sit", tone: .warn) }
-                    }
-                } else {
-                    HStack(spacing: 10) {
-                        PosTag(row.slot)
-                        Text("Empty").textRole(.rowName).toned(.warn)
-                    }
-                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                    .accessibilityElement(children: .combine)
+            if let player = row.player {
+                PlayerLine(player, tag: row.slot, detail: row.game, said: [row.slot, row.score.spoken, row.game.map(WeekWords.spoken(game:)), row.sit ? "sit him" : nil]) {
+                    ScoreText(row.score)
+                    if row.sit { Tag("Sit", tone: .warn) }
                 }
-                // Kept empty where there is nobody to weigh, so that the figures line up.
-                if let weigh, row.swap == nil { Weigh(route: weigh, slot: row.slot) } else { Color.clear.frame(width: 44, height: 1) }
+            } else {
+                ListRow("Empty") {
+                    IconImage(.nobody).foregroundStyle(Color.ink(.detail)).frame(width: 36, height: 36).background(Color.fill, in: .rect(cornerRadius: 9, style: .continuous))
+                } detail: {
+                    PosTag(row.slot)
+                } figures: {}
+                .accessibilityElement(children: .combine)
             }
             if let swap = row.swap {
-                let words = "\(swap.player.short) adds \(swap.gain.text)"
-                if let weigh {
-                    Opens(weigh, said: Spoken.sentence(["Start or sit", Spoken.position(row.slot), "\(swap.player.name) adds \(Spoken.figure(swap.gain.text))"])) { change(words) }
+                if let weigh = TeamWords.weigh(row) {
+                    Opens(weigh, said: Spoken.sentence(["Start or sit", Spoken.position(row.slot), "\(swap.player.name) adds \(Spoken.figure(swap.gain.text))"])) { change(swap) }
                 } else {
-                    change(words).accessibilityElement(children: .combine)
+                    change(swap).accessibilityElement(children: .combine)
                 }
             }
         }
     }
 
-    private func change(_ words: String) -> some View {
-        HStack(spacing: 6) {
-            IconImage(.swap, size: 18)
-            Text(words).textRole(.rowName)
-        }
-        .toned(.accent)
-    }
-}
-
-private struct Weigh: View {
-    let route: Route
-    let slot: String
-    @Environment(AppModel.self) private var app
-
-    var body: some View {
-        Button { app.trail.open(route) } label: {
-            IconImage(.swap, size: 20).foregroundStyle(Color.ink(.detail)).frame(width: 44, height: 44).contentShape(Rectangle())
-        }
-        .buttonStyle(.row)
-        .accessibilityLabel(Spoken.sentence(["Start or sit", Spoken.position(slot)]))
-        .accessibilityIdentifier("open \(route.path)")
+    private func change(_ swap: LineupRow.Swap) -> some View {
+        Text("Start \(swap.player.short), adds \(swap.gain.text)").textRole(.chip).toned(.accent).padding(.leading, 48)
     }
 }

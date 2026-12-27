@@ -79,7 +79,6 @@ private struct TrayContent: View {
         case .matchup(let a, let b): MatchupTray(a: a, b: b, league: league)
         case .game(let key): GameTray(key: key, league: league)
         case .startSit(let ids): StartSitTray(ids: ids, league: league)
-        case .pairs: PairsTray(league: league)
         case .waiver(let id): WaiverTray(id: id, league: league)
         case .trade(let key): TradeTray(key: key, league: league)
         case .share(let key): ShareTray(key: key, league: league)
@@ -116,6 +115,7 @@ struct TrayPage<Content: View>: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 0) { content }
+                .padding(.top, 4)
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { new in
                     height = new
                     measure()
@@ -126,7 +126,7 @@ struct TrayPage<Content: View>: View {
             measure()
         }
         .scrollBounceBehavior(.basedOnSize)
-        .background(Color.panel)
+        .background(Color.page)
         .navigationTitle(title)
         .toolbar {
             ToolbarItem(placement: .principal) {

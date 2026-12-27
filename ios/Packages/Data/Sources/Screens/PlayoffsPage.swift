@@ -145,22 +145,33 @@ public enum ChampionWords {
 }
 
 public enum SeasonWords {
-  /// "Upset", "The line": what a story is.
+  /// "Upset", "Last spot": what a story is.
   public static func kind(_ kind: PlayedSeasonSlice.Story.Kind) -> String {
     switch kind {
     case .title: "Title"
     case .upset: "Upset"
     case .escape: "Escape"
-    case .bubble: "The line"
+    case .bubble: "Last spot"
     case .thriller: "Thriller"
     case .rout: "Rout"
-    case .streak: "Hot"
-    case .slump: "Cold"
+    case .streak: "Hot streak"
+    case .slump: "Slump"
     case .you: "You"
     }
   }
-  /// "8-6 · #4 seed · in".
-  public static func mine(_ mine: PlayedSeasonSlice.Mine) -> String { "\(mine.record) · #\(mine.seed) seed · \(mine.in ? "in" : "out")" }
+  /// "Week 14, upset": when it was, which the engine writes short, and what it is.
+  public static func heading(_ story: PlayedSeasonSlice.Story) -> String {
+    let kind = kind(story.kind)
+    let when = story.when == "standings" ? nil : story.when.replacing("to wk ", with: "Through week ").replacing("wk ", with: "Week ")
+    return when.map { "\($0), \(kind.lowercased())" } ?? kind
+  }
+  /// What happened on the way: the title and your own season have their own places.
+  public static func told(_ slice: PlayedSeasonSlice) -> [PlayedSeasonSlice.Story] { slice.stories.filter { $0.kind != .title && $0.kind != .you } }
+  /// "Beat Plex Sans 105.5–49.0", under the champion.
+  public static func final(_ slice: PlayedSeasonSlice) -> String? {
+    guard let title = slice.stories.first(where: { $0.kind == .title }), let loser = title.b, let score = title.parts.lazy.compactMap({ $0.text.firstMatch(of: /[0-9.]+–[0-9.]+/) }).first else { return nil }
+    return "Beat \(loser.name) \(score.output)"
+  }
 
   /// How yours have gone, over the seasons played since the tray opened.
   public struct Tally: Equatable, Sendable {
@@ -173,7 +184,7 @@ public enum SeasonWords {
       if slice.mine?.in == true { made += 1 }
       if slice.champion?.mine == true { titles += 1 }
     }
-    /// "In 3 of 5, 1 title", once there is more than one.
-    public var words: String? { seasons > 1 ? "In \(made) of \(seasons), \(titles) \(titles == 1 ? "title" : "titles")" : nil }
+    /// "You made the playoffs in 3 of 5, and won 1", once there is more than one.
+    public var words: String? { seasons > 1 ? "You made the playoffs in \(made) of \(seasons), and won \(titles)" : nil }
   }
 }

@@ -62,7 +62,7 @@ struct StartSitCase: View {
         if !stats.isEmpty || slice.why != nil || slice.tip != nil {
             Panel {
                 if !stats.isEmpty { StatGrid(stats) }
-                if let why = slice.why { Text(why).textRole(.rowDetail).fixedSize(horizontal: false, vertical: true) }
+                if let why = slice.why { Text(why).textRole(.prose).fixedSize(horizontal: false, vertical: true) }
                 if let tip = slice.tip { Callout(.insight, tip) }
             }
         }
@@ -74,7 +74,7 @@ struct StartSitCase: View {
         if !matchups.isEmpty { Panel("Matchups") { Reasons(matchups) } }
         if !slice.scenarios.isEmpty {
             Panel("What Would Change It") {
-                Lines(slice.scenarios) { Text($0.text).textRole(.rowDetail).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading) }
+                Lines(slice.scenarios) { Text($0.text).textRole(.prose).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading) }
             }
         }
     }

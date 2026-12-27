@@ -20,6 +20,13 @@ public struct Press: ButtonStyle {
   }
 }
 
+extension View {
+  /// Gives a little under a finger, at once, and comes back as it lifts.
+  func pressed(_ pressed: Bool) -> some View {
+    scaleEffect(pressed ? 0.96 : 1).animation(pressed ? nil : .easeOut(duration: 0.2), value: pressed)
+  }
+}
+
 extension ButtonStyle where Self == Press {
   /// A row, or words alone: a wash behind them, a little past their edges.
   public static var row: Press { Press(kind: .row) }

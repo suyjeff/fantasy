@@ -13,9 +13,9 @@ const { icons } = JSON.parse(readFileSync(join(from, 'icons.json'), 'utf8'))
 /** Outlined, and filled where it is chosen. Tabs draw theirs as they come, so they are larger. */
 const TABS = { week: 'american-football', team: 't-shirt', trades: 'transfer-3', league: 'trophy', search: 'search-3' }
 const OTHERS = {
-  account: 'user-4-line', back: 'left-line', bulb: 'bulb-2-line', check: 'check-line', choose: 'selector-vertical-line', close: 'close-line',
-  down: 'down-line', forward: 'right-line', info: 'information-line', lock: 'lock-line', nobody: 'ghost-line', offline: 'wifi-off-line',
-  settings: 'settings-3-line', share: 'share-2-line', swap: 'transfer-4-line', timer: 'stopwatch-line', unlock: 'unlock-line', warning: 'alert-line',
+  account: 'user-4-line', alert: 'alert-fill', back: 'left-line', bulb: 'bulb-2-line', check: 'check-line', choose: 'selector-vertical-line', close: 'close-line',
+  compare: 'columns-2-line', down: 'down-line', edit: 'pencil-2-line', forward: 'right-line', info: 'information-line', lock: 'lock-line', nobody: 'ghost-line', offline: 'wifi-off-line', replay: 'refresh-anticlockwise-1-line',
+  settings: 'settings-3-line', share: 'share-2-line', swap: 'transfer-4-line', timer: 'stopwatch-line', tip: 'bulb-2-fill', unlock: 'unlock-line', warning: 'alert-line',
 } // prettier-ignore
 
 rmSync(out, { recursive: true, force: true })

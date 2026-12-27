@@ -22,7 +22,7 @@ struct RosterPart: View {
     }
 
     @ViewBuilder private func page(_ slice: RosterSlice) -> some View {
-        if let summary = slice.summary { Panel { Text(summary).textRole(.rowDetail).fixedSize(horizontal: false, vertical: true) } }
+        if let summary = slice.summary { Panel { Text(summary).textRole(.prose).fixedSize(horizontal: false, vertical: true) } }
         let news = TeamWords.news(slice.rows)
         if !news.isEmpty {
             Panel("New Today") {
@@ -60,9 +60,9 @@ private struct RosterRow: View {
                 row.value.isNone ? nil : "\(Spoken.figure(row.value.text)) over a pickup", row.note.map { $0.label ?? $0.text },
             ]
         ) {
-            HStack(spacing: 10) {
-                if weeks.count > 1, !size.isAccessibilitySize { Sparkline("Points by week", weeks) }
-                VStack(alignment: size.isAccessibilitySize ? .leading : .trailing, spacing: 2) {
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                if weeks.count > 1, !size.isAccessibilitySize { Sparkline("Points by week", weeks).alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] } }
+                VStack(alignment: size.isAccessibilitySize ? .leading : .trailing, spacing: 4) {
                     ScoreText(row.perWeek.text, .projected)
                     Text(row.value.text).textRole(.detailFigure).foregroundStyle(Color.ink(.detail))
                 }

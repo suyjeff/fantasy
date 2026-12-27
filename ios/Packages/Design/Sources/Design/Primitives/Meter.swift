@@ -25,26 +25,6 @@ public struct Meter: View {
   }
 }
 
-/// A bar that grows either way from a tick in the middle, for a value from -1 to 1 whose middle means something.
-public struct CenterMeter: View {
-  private let value: Double
-  @ScaledMetric(relativeTo: .body) private var height = 6.0
-
-  public init(_ value: Double) {
-    self.value = value
-  }
-
-  public var body: some View {
-    let part = MeterMath.center(value)
-    Bar(start: part.start, length: part.length, tone: value >= 0 ? .accent : .neg)
-      .frame(height: height)
-      .overlay { Rectangle().fill(Color.ink(.detail)).frame(width: 1, height: height + 6) }
-      .padding(.vertical, 3)
-      .motion(.settle, value: value)
-      .accessibilityHidden(true)
-  }
-}
-
 /// Two sides' chances as one bar: the first in the accent, the other in grey. The figures stand beside it.
 public struct WinBar: View {
   private let chance: Double?
@@ -87,25 +67,6 @@ public struct OddsWord: View {
 
   public var body: some View {
     Text(word).textRole(.rowDetail).foregroundStyle(Color.ink(tone.ink))
-  }
-}
-
-/// Where in its band a chance sits, for an index from 0 to 100. The word beside it says it, so VoiceOver skips this.
-public struct OddsMeter: View {
-  private let index: Double
-  private let tone: OddsTone
-  @ScaledMetric(relativeTo: .footnote) private var height = 5.0
-
-  public init(_ index: Double, _ tone: OddsTone) {
-    self.index = index
-    self.tone = tone
-  }
-
-  public var body: some View {
-    Track(start: 0, length: MeterMath.odds(index), color: .ink(tone.ink))
-      .frame(height: height)
-      .motion(.settle, value: index)
-      .accessibilityHidden(true)
   }
 }
 

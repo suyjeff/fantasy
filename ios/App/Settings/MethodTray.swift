@@ -27,7 +27,7 @@ struct MethodTray: View {
                     }
                 }
                 Panel("How Far to Trust It") {
-                    Lines(slice.trust) { Text($0).textRole(.rowDetail).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading) }
+                    Lines(slice.trust) { Text($0).textRole(.prose).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading) }
                 }
             }
         }

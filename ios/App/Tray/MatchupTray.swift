@@ -24,7 +24,7 @@ private struct MatchupPage: View {
 
     var body: some View {
         let (a, b) = (slice.matchup.a.team, slice.matchup.b.team)
-        Panel { MatchupHeader(row: slice.matchup, decidedBy: slice.decidedBy, opensTeams: true) }
+        HeroPanel { MatchupHeader(row: slice.matchup, decidedBy: slice.decidedBy, opensTeams: true) }
         Panel("Lineups") {
             Lines(slice.pairs) { pair in SlotRow(slot: pair.slot, a: pair.a, b: pair.b, teams: (a, b)) }
         }
@@ -109,7 +109,6 @@ private struct SlotRow: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.bottom, 2)
                     if let detail = WeekWords.game(side) { Text(detail).detailed().multilineTextAlignment(right ? .trailing : .leading) }
-                    if let line = side.line { Text(Wrap.stacked(line)).detailed().multilineTextAlignment(right ? .trailing : .leading) }
                 }
                 .frame(maxWidth: .infinity, alignment: right ? .trailing : .leading)
             }

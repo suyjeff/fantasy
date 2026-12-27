@@ -65,19 +65,3 @@ public struct Versus: View {
   }
 }
 
-/// A signed change alone.
-public struct Delta: View {
-  private let change: String
-  private let tone: Tone
-  private let role: TypeRole
-
-  public init(_ change: String, _ tone: Tone, role: TypeRole = .rowFigure) {
-    self.change = change
-    self.tone = tone
-    self.role = role
-  }
-
-  public var body: some View {
-    Text(change).textRole(role).toned(tone, neutral: .ink(.detail)).accessibilityLabel(Spoken.figure(change))
-  }
-}

@@ -50,8 +50,6 @@ public enum Route: Codable, Hashable, Sendable {
   case bracket
   /// A round of it once it is played, counted from the first.
   case recap(Int)
-  /// Two players of yours against two others, for this week.
-  case pairs
   /// One season played out from here.
   case season
   /// What the model does.
@@ -74,7 +72,7 @@ public enum Route: Codable, Hashable, Sendable {
     switch self {
     case .tab, .part: .root
     case .player, .game, .waiver: .look
-    case .team, .matchup, .startSit, .pairs, .trade, .share, .compare, .bracket, .recap, .champions, .season, .method, .paths, .settings: .read
+    case .team, .matchup, .startSit, .trade, .share, .compare, .bracket, .recap, .champions, .season, .method, .paths, .settings: .read
     }
   }
 
@@ -86,7 +84,6 @@ public enum Route: Codable, Hashable, Sendable {
     case .share: "Nothing in it to send"
     case .compare: "Nothing to compare yet"
     case .bracket: "No bracket yet"
-    case .pairs: "Not enough players to weigh"
     case .season: "No season left to play"
     case .champions: "No champion yet"
     case .recap: "That round isn't over yet"
@@ -111,7 +108,6 @@ public enum Route: Codable, Hashable, Sendable {
     case .share(let key): "share/\(key)"
     case .compare: "compare"
     case .bracket: "bracket"
-    case .pairs: "pairs"
     case .season: "season"
     case .method: "method"
     case .champions: "champions"
@@ -138,7 +134,6 @@ public enum Route: Codable, Hashable, Sendable {
       self = .share(parts[1])
     case ("compare", 1): self = .compare
     case ("bracket", 1): self = .bracket
-    case ("pairs", 1): self = .pairs
     case ("season", 1): self = .season
     case ("method", 1): self = .method
     case ("champions", 1): self = .champions

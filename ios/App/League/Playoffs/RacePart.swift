@@ -26,14 +26,9 @@ struct RacePart: View {
         let open = LeagueWords.odds(slice)
         let odds = open.contains(picked) ? picked : open.first ?? .title
         if let head = slice.head {
-            Panel(head.heading) {
+            HeroPanel(head.heading) {
                 if let opponent = head.opponent {
-                    Opens(.team(opponent.id), said: "Against \(opponent.name)") {
-                        HStack(spacing: 10) {
-                            Crest(team: opponent)
-                            Text("vs \(opponent.name)").textRole(.rowName)
-                        }
-                    }
+                    TeamLine(team: opponent, detail: "Your opponent") {}
                 }
                 if let place = head.where { Text(place).textRole(.rowName) }
                 if !head.title.isNone { LabeledContent("Your title odds", value: head.title.text).labeledContentStyle(.figure) }
@@ -43,7 +38,7 @@ struct RacePart: View {
             if LeagueWords.plays(slice) {
                 Menus {
                     Button("What If…") { app.whatIf = WhatIfArg() }.contentAction().accessibilityHint("Pick winners and see the odds change")
-                    Button("Play It Out") { app.trail.open(.season) }.contentAction().accessibilityHint("Plays one season to the end").accessibilityIdentifier("open season")
+                    Button("Simulate the Season") { app.trail.open(.season) }.contentAction().accessibilityHint("Plays it to the end once").accessibilityIdentifier("open season")
                 }
             }
             if open.count > 1 {
@@ -59,7 +54,7 @@ struct RacePart: View {
         if let bowl = slice.bowl {
             Panel(bowl.name) {
                 Lines(bowl.rows) { row in
-                    TeamLine(place: nil, team: row.team, detail: row.team.owner, said: [Spoken.figure(row.p.text)]) { Text(row.p.text).textRole(.rowFigure).lineLimit(1) }
+                    TeamLine(team: row.team, detail: row.team.owner, said: [Spoken.figure(row.p.text)]) { RowFigures(row.p.text) }
                 }
             }
         }

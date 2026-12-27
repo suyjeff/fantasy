@@ -22,18 +22,18 @@ private struct TeamPage: View {
     let slice: TeamSlice
 
     var body: some View {
-        Panel {
+        HeroPanel {
             HStack(spacing: 12) {
-                Crest(team: slice.team, size: 48)
+                Crest(team: slice.team, size: 56)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(slice.team.owner).textRole(.rowName)
+                    Text(slice.team.owner).textRole(.sectionHeader)
                     Text([slice.record, slice.seed.map { "Seed \($0)" }, slice.streak.isEmpty ? nil : slice.streak, slice.status].compactMap { $0 }.joined(separator: " · "))
                         .detailed()
                 }
             }
             StatGrid(stats)
             if !slice.playoffs.isNone, !slice.ahead.isEmpty { Onward("Ways In", to: .paths(slice.team.id), said: "Ways in for \(slice.team.name)") }
-            if let summary = slice.summary { Text(summary).textRole(.rowDetail).fixedSize(horizontal: false, vertical: true) }
+            if let summary = slice.summary { Text(summary).textRole(.prose).fixedSize(horizontal: false, vertical: true) }
         }
         if let next = slice.next {
             Panel("Week \(next.week)") { game(week: nil, next.opponent, figure: next.win.isNone ? nil : next.win.text, said: "to win") }
@@ -76,21 +76,8 @@ private struct TeamPage: View {
     }
 
     private func game(week: Int?, _ opponent: TeamRef, figure: String?, said: String) -> some View {
-        Opens(
-            .team(opponent.id),
-            said: Spoken.sentence([week.map { "Week \($0)" }, "against \(opponent.name)", figure.map { "\(Spoken.figure($0)) \(said)".trimmingCharacters(in: .whitespaces) }])
-        ) {
-            Beside {
-                HStack(spacing: 10) {
-                    Crest(team: opponent)
-                    VStack(alignment: .leading, spacing: 0) {
-                        Text(opponent.name).textRole(.rowName)
-                        if let week { Text("Week \(week)").detailed() }
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                if let figure { Text(figure).textRole(.rowFigure).lineLimit(1).minimumScaleFactor(0.6) }
-            }
+        TeamLine(team: opponent, detail: week.map { "Week \($0)" } ?? opponent.owner, said: [figure.map { "\(Spoken.figure($0)) \(said)".trimmingCharacters(in: .whitespaces) }]) {
+            if let figure { RowFigures(figure) }
         }
     }
 }

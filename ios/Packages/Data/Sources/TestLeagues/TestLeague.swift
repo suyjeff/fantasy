@@ -6,7 +6,7 @@ import LeagueModel
 import Slices
 
 /// A golden league as the app opens a real one: its recording is the network, and its clock stands at its own day.
-/// `live13` is wk13 with its Sunday's games on.
+/// `live13` is wk13 with its Sunday's games on, and `names13` that with the names people really give things.
 public enum TestLeague {
   /// Something to stay at, for a look at what the app says there.
   public enum State: String, Sendable {
@@ -18,11 +18,11 @@ public enum TestLeague {
     /// It opened, and reading it again didn't work.
     case trouble
   }
-  public static var names: [String] { (Recordings.all.leagues.keys + ["live13"]).sorted() }
+  public static var names: [String] { (Recordings.all.leagues.keys + ["live13", "names13"]).sorted() }
 
   /// The league, what to open it with, and what time it is there; nil for a name that isn't one.
   @MainActor public static func open(_ name: String, state: State? = nil) -> (league: League, arg: LoadArg, now: @Sendable () -> Date)? {
-    let live = name == "live13"
+    let named = name == "names13", live = named || name == "live13"
     let from = live ? "wk13" : name
     guard let recorded = Recordings.all.leagues[from] else { return nil }
     let day = Timestamp(milliseconds: live ? Recordings.all.live.at : recorded.at).date
@@ -30,7 +30,7 @@ public enum TestLeague {
     if state != .saved { try? FileManager.default.removeItem(at: folder) }
     let now: @Sendable () -> Date = { state == .saved ? day.addingTimeInterval(3 * 3600) : day }
     let league = League(
-      engine: TestEngine(engine: Recordings.engine(on: from), live: live, state: state), saved: SavedSlices(folder),
+      engine: TestEngine(engine: named ? Recordings.engine(on: from, edit: Names.put) : Recordings.engine(on: from), live: live, state: state), saved: SavedSlices(folder),
       get: live ? { @Sendable url in reply(url) } : nil, now: now)
     return (league, Recordings.arg(from), now)
   }

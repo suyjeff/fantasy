@@ -50,6 +50,15 @@ public enum TeamWords {
     default: unit
     }
   }
+  /// What every gain in a group counts, once over the rows. Nil when they differ, and each has to say its own.
+  public static func unit(_ moves: [WaiverMove]) -> String? {
+    guard let first = moves.first?.gainOf, moves.allSatisfy({ $0.gainOf == first }) else { return nil }
+    return switch first {
+    case "per wk": "Points a week"
+    case "value/wk": "Points a week over a pickup"
+    default: first.hasPrefix("wk ") ? "Points in week \(first.dropFirst(3))" : nil
+    }
+  }
   public static func budget(_ faab: WaiversSlice.Budget) -> String {
     "\(faab.left.text) FAAB left, " + (faab.richer == 0 ? "the most in your league" : faab.richer == 1 ? "1 team has more" : "\(faab.richer) teams have more")
   }

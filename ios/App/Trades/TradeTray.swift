@@ -35,15 +35,17 @@ private struct TradePage: View {
 
     var body: some View {
         let mine = slice.sides.first { $0.team.mine }, theirs = slice.sides.first { !$0.team.mine }
-        Panel {
+        HeroPanel {
             StatGrid(stats(mine))
-            if let caution = slice.caution { Text(caution).textRole(.rowDetail).fixedSize(horizontal: false, vertical: true) }
+            if let caution = slice.caution { Text(caution).textRole(.prose).fixedSize(horizontal: false, vertical: true) }
             if !slice.valid { Text("Somebody in it has moved").textRole(.rowDetail).toned(.warn) }
-            Menus {
-                Button("Change It") { app.build(slice.deal) }.contentAction()
+        }
+        PageHead {
+            ActionRow {
+                Button { app.build(slice.deal) } label: { Label("Edit", icon: .edit) }
                 CompareButton(deal: slice.deal)
                 if let me = app.me?.id, let trade = TradeArg(slice.deal, from: me) {
-                    Button("Share") { app.trail.open(.share(trade.key)) }.contentAction().accessibilityIdentifier("share this")
+                    Button { app.trail.open(.share(trade.key)) } label: { Label("Share", icon: .share) }.accessibilityIdentifier("share this")
                 }
             }
             if !app.compared.isEmpty { Onward(CompareWords.open(app.compared.count), to: .compare) }
@@ -73,13 +75,13 @@ private struct TradePage: View {
     @ViewBuilder private func players(_ title: String, _ players: [DealPlayer]) -> some View {
         if !players.isEmpty {
             Panel(title) {
+                Text("Points a week").detailed()
                 Lines(players) { one in
                     PlayerLine(
                         one.player, detail: one.player.nfl, note: one.note.map { [$0.label, $0.text].compactMap { $0 }.joined(separator: ": ") },
                         said: ["\(one.perWeek.text) points a week", one.note?.text]
                     ) {
                         ScoreText(one.perWeek.text, .projected)
-                        Text("pts/wk").detailed()
                     }
                 }
             }
@@ -93,16 +95,10 @@ struct TheirSide: View {
 
     var body: some View {
         Panel(side.team.name) {
-            Beside {
-                HStack(spacing: 10) {
-                    Crest(team: side.team, size: 36)
-                    Text(side.team.owner).textRole(.rowName)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                HStack(alignment: .firstTextBaseline, spacing: 4) {
-                    Text(side.net.text).textRole(.rowFigure).lineLimit(1)
-                    Text("pts/wk").detailed()
-                }
+            ListRow(side.team.owner, detail: "What it does for them") {
+                Crest(team: side.team, size: 36)
+            } figures: {
+                RowFigures(side.net.text, under: "pts/wk")
             }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Spoken.sentence([side.team.owner, "\(Spoken.figure(side.net.text)) points a week for them"]))

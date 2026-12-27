@@ -13,7 +13,11 @@ import Testing
     for slice in try reveals(league) where !slice.teams.isEmpty {
       let stage = RevealStage(slice), teams = RevealStage.ranked(slice)
       #expect(teams.map(\.rank) == Array(1...teams.count))
-      #expect(stage.beats.map(\.landed) == Array(0...teams.count))
+      #expect(stage.beats.map(\.landed) == Array(0..<teams.count) + [teams.count - 1, teams.count])
+      #expect(stage.presents(teams, at: stage.end) == .team(0) && stage.presents(teams, at: stage.end - 1) == .first)
+      #expect(stage.presents(teams, at: 1) == .team(teams.count - 1))
+      let mine = teams.firstIndex { $0.team.mine }.map { teams.count - $0 }
+      #expect(stage.presents(teams, at: 2) == (mine == 2 ? .team(teams.count - 2) : .middle))
       #expect(teams.indices.allSatisfy { !stage.shows(place: $0, of: teams.count, at: 0) })
       #expect(teams.indices.filter { stage.shows(place: $0, of: teams.count, at: 1) } == [teams.count - 1])
       #expect(teams.indices.allSatisfy { stage.shows(place: $0, of: teams.count, at: stage.end) })
@@ -50,6 +54,10 @@ import Testing
     #expect(RevealWords.reason(first.reasons[0]) == "Upset by Plex Sans as a 64% favorite")
     #expect(first.miss.map(RevealWords.miss) == "Sat Young (20.2) for Lawrence (16.4)")
     #expect(RevealWords.odds(first) == "90% to 87%")
+    #expect(RevealWords.line(first).hasSuffix(" · L 118.5–126.6"))
+    // The composite is what the ranking sorts by.
+    #expect(teams.allSatisfy { abs($0.parts.reduce(0) { $0 + $1.share } - 1) < 0.001 })
+    #expect(zip(teams, teams.dropFirst()).allSatisfy { RevealWords.sum($0) >= RevealWords.sum($1) - 0.001 })
     let riser = try #require(teams.first { $0.team.id == "3" })
     #expect(RevealWords.move(riser) == "▲2" && RevealWords.from(riser) == "Up from 6")
   }

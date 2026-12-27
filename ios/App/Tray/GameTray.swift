@@ -22,12 +22,12 @@ private struct GamePage: View {
     let slice: GameSlice
 
     var body: some View {
-        Panel(footnote: source) {
-            Beside(alignment: .top, spacing: 12) {
-                side(slice.game.away, slice.game.awayScore, slice.awayTotal)
-                side(slice.game.home, slice.game.homeScore, slice.homeTotal)
+        HeroPanel {
+            Faceoff { place in
+                if place == .first { side(slice.game.away, slice.game.awayScore, slice.awayTotal) } else { side(slice.game.home, slice.game.homeScore, slice.homeTotal) }
             }
-            Text(([WeekWords.when(slice.game)] + (slice.game.state == .final ? [] : slice.networks)).joined(separator: " · ")).detailed()
+            Text(([WeekWords.when(slice.game)] + (slice.game.state == .final ? [] : slice.networks)).joined(separator: " · ")).detailed().multilineTextAlignment(.center).frame(maxWidth: .infinity)
+            if let source { Text(source).detailed().multilineTextAlignment(.center).frame(maxWidth: .infinity) }
             if let swing = WeekWords.swing(slice.game) { LabeledContent("Moves your odds", value: swing).labeledContentStyle(.figure) }
         }
         if !slice.players.isEmpty {
@@ -36,7 +36,7 @@ private struct GamePage: View {
     }
 
     private func side(_ team: String, _ score: Int?, _ expected: Slices.Figure) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
+        VStack(spacing: 6) {
             Text(team).textRole(.trayTitle)
             if let score {
                 ScoreText("\(score)", slice.game.state == .live ? .live : .final, role: .heroScore)
@@ -45,13 +45,13 @@ private struct GamePage: View {
                 ScoreText(expected.text, .projected, role: .heroScore)
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.top, 14)
     }
 
     private var source: String? {
         switch slice.totalFrom {
-        case .market: "Expected points are from the betting lines."
-        case .projection: "Expected points are from projections."
+        case .market: "Expected points from the betting lines"
+        case .projection: "Expected points from projections"
         case nil: nil
         }
     }
@@ -71,8 +71,11 @@ private struct GamePlayer: View {
             ]
         ) {
             ScoreText(player.score)
-            if !over, !player.low.isNone { Text("\(player.low.text) to \(player.high.text)").textRole(.detailFigure).foregroundStyle(Color.ink(.detail)) }
-            if swings { Text("\(player.swing.text) swing").textRole(.detailFigure) }
+            if swings {
+                Text("\(player.swing.text) swing").textRole(.detailFigure).foregroundStyle(Color.ink(.detail))
+            } else if !over, !player.low.isNone {
+                Text("\(player.low.text) to \(player.high.text)").textRole(.detailFigure).foregroundStyle(Color.ink(.detail))
+            }
         }
     }
 

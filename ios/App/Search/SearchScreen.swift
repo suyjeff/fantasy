@@ -17,7 +17,7 @@ struct SearchScreen: View {
                 .overlay {
                     if !query.isEmpty { Results(query: query, league: league) { text = "" } }
                 }
-                .background(Color.panel)
+                .background(Color.page)
                 .navigationTitle("Players")
                 .toolbar { LeagueMenu() }
                 .searchable(text: $text, prompt: "Players, teams and screens")
@@ -63,7 +63,7 @@ private struct Rankings: View {
     private func page(_ slice: PlayersSlice, _ reads: [SettingsSlice.Read]) -> some View {
         ScrollView {
             LazyVStack(spacing: 0) {
-                Panel {
+                PageHead {
                     filters(slice.positions)
                     Text(SearchWords.key(slice.basis)).detailed()
                 }
@@ -77,11 +77,8 @@ private struct Rankings: View {
                     }
                 }
                 ForEach(slice.rows, id: \.player.id) { row in
-                    VStack(spacing: 0) {
-                        RankedPlayer(row: row, basis: slice.basis).padding(.vertical, 6)
-                        Divider()
-                    }
-                    .padding(.horizontal, 16)
+                    RankedPlayer(row: row, basis: slice.basis)
+                    .cardRow(first: row.player.id == slice.rows.first?.player.id, last: row.player.id == slice.rows.last?.player.id)
                     .onAppear { if row.rank == slice.rows.count, slice.rows.count < slice.total { filter.limit = slice.rows.count + Filter.page } }
                 }
                 if slice.rows.isEmpty { EmptyState("No Players", icon: .nobody).padding(.top, 60) }
@@ -91,7 +88,7 @@ private struct Rankings: View {
     }
 
     private func filters(_ positions: [String]) -> some View {
-        Menus {
+        FilterRow {
             OptionMenu("Position", selection: $filter.pos, options: positions.map { .init($0, SearchWords.position($0)) })
             OptionMenu("Whose", selection: $filter.own, options: OwnFilter.allCases.map { .init($0, SearchWords.own($0)) })
             OptionMenu("Weeks", selection: $filter.basis, options: PlayersBasis.allCases.map { .init($0, SearchWords.basis($0)) })
@@ -140,7 +137,7 @@ private struct Results: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color.panel)
+        .background(Color.page)
     }
 
     private func found(_ slice: SearchSlice, _ places: [SearchWords.Place]) -> some View {
@@ -158,12 +155,7 @@ private struct Results: View {
                 if !slice.teams.isEmpty {
                     Panel("Teams") {
                         Lines(slice.teams) { hit in
-                            Opens(.team(hit.team.id), said: Spoken.sentence([hit.team.name, hit.team.owner, hit.record])) {
-                                HStack(spacing: 10) {
-                                    Crest(team: hit.team, size: 36)
-                                    line(hit.team.name, [hit.team.owner, hit.record].filter { !$0.isEmpty }.joined(separator: " · "))
-                                }
-                            }
+                            TeamLine(team: hit.team, detail: [hit.team.owner, hit.record].filter { !$0.isEmpty }.joined(separator: " · ")) {}
                         }
                     }
                 }
@@ -179,17 +171,10 @@ private struct Results: View {
             if place.route == .tab(.search) { clear() }
             app.trail.open(place.route)
         } label: {
-            line(place.name, place.on).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(Rectangle())
+            ListRow(place.name, detail: place.on) {} figures: {}.contentShape(Rectangle())
         }
         .buttonStyle(.row)
         .accessibilityLabel(Spoken.sentence([place.name, place.on.map { "in \($0)" }]))
         .accessibilityIdentifier("open \(place.route.path)")
-    }
-
-    private func line(_ name: String, _ detail: String?) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(name).textRole(.rowName)
-            if let detail { Text(detail).detailed() }
-        }
     }
 }

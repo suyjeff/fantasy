@@ -140,8 +140,9 @@ public struct Recordings: Decodable, Sendable {
 #if canImport(JavaScriptCore)
 extension Recordings {
   /// An engine on a league's day with its recording for a network, keeping nothing. Its clock stands still until `set`.
-  public static func engine(on name: String, at: Double? = nil) -> JSEngine {
-    JSEngine(EngineHost(kept: MemoryStore(), fetch: { reply(name, $0) }), before: clock(at ?? all.leagues[name]!.at))
+  /// `edit` changes what the network says.
+  public static func engine(on name: String, at: Double? = nil, edit: @escaping @Sendable (URL, FetchReply) -> FetchReply = { $1 }) -> JSEngine {
+    JSEngine(EngineHost(kept: MemoryStore(), fetch: { edit($0.url, reply(name, $0)) }), before: clock(at ?? all.leagues[name]!.at))
   }
   /// One on week 13's day that lives in `host`, as the app's does.
   public static func engine(in host: EngineHost) -> JSEngine { JSEngine(host, before: clock(all.leagues["wk13"]!.at)) }

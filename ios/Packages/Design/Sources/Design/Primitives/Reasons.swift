@@ -25,8 +25,7 @@ public struct Reasons: View {
 
   public var body: some View {
     VStack(alignment: .leading, spacing: 0) {
-      ForEach(Array(items.enumerated()), id: \.offset) { index, item in
-        if index > 0 { Divider() }
+      ForEach(Array(items.enumerated()), id: \.offset) { _, item in
         HStack(alignment: .firstTextBaseline, spacing: 10) {
           Text(item.tone.mark)
             .textRole(.detailFigure)
@@ -40,7 +39,7 @@ public struct Reasons: View {
           .fixedSize(horizontal: false, vertical: true)
           Spacer(minLength: 0)
         }
-        .padding(.vertical, 8)
+        .padding(.vertical, 6)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(item.tone.spoken + Spoken.sentence([item.claim, item.text]))
       }

@@ -33,35 +33,22 @@ private struct ChampionsPage: View {
         }
         if slice.titles.count > 1, !slice.seeds.isEmpty {
             Panel("Title Games by Seed") {
-                Lines(slice.seeds) { seed in
-                    Beside {
-                        Text("#\(seed.seed) seed").textRole(.rowName).frame(maxWidth: .infinity, alignment: .leading)
-                        Text(ChampionWords.record(seed)).detailed()
-                    }
-                    .accessibilityElement(children: .combine)
-                }
+                ForEach(slice.seeds, id: \.seed) { LabeledContent("#\($0.seed) seed", value: ChampionWords.record($0)) }
             }
+            .labeledContentStyle(.figure)
         }
     }
 
     private func line(_ title: ChampionsSlice.Title) -> some View {
-        Beside {
-            HStack(spacing: 10) {
-                Avatar((title.champion.team?.avatar ?? title.champion.avatar).flatMap { URL(string: $0) }, name: title.champion.name, size: 40)
-                VStack(alignment: .leading, spacing: 2) {
-                    HStack(spacing: 6) {
-                        Text(title.champion.name).textRole(.rowName)
-                        if title.champion.team?.mine == true { Tag("You", tone: .accent) }
-                    }
-                    Text(Wrap.facts(ChampionWords.detail(title))).detailed()
-                }
+        ListRow(title.champion.name) {
+            Avatar((title.champion.team?.avatar ?? title.champion.avatar).flatMap { URL(string: $0) }, name: title.champion.name, size: 36)
+        } detail: {
+            Beside(alignment: .firstTextBaseline, spacing: 6) {
+                if title.champion.team?.mine == true { Tag("You", tone: .accent) }
+                RowNote(ChampionWords.detail(title))
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            VStack(alignment: .trailing, spacing: 2) {
-                Text(title.season).textRole(.rowFigure)
-                if let score = ChampionWords.score(title) { Text(score).textRole(.detailFigure).foregroundStyle(Color.ink(.detail)) }
-            }
-            .fixedSize()
+        } figures: {
+            RowFigures(title.season, under: ChampionWords.score(title))
         }
     }
 

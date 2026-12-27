@@ -28,7 +28,7 @@ struct Onboarding: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 0) {
-                    ask
+                    Panel { ask }
                     switch found {
                     case .leagues(let leagues, let username): pick(leagues, of: username)
                     case .teams(let league): pick(in: league)
@@ -37,7 +37,7 @@ struct Onboarding: View {
                 }
             }
             .scrollDismissesKeyboard(.interactively)
-            .background(Color.panel)
+            .background(Color.page)
             .navigationTitle("Find Your League")
             .toolbar {
                 if let close { ToolbarItem(placement: .topBarLeading) { Button(action: close) { Label("Close", icon: .close) } } }
@@ -93,7 +93,6 @@ struct Onboarding: View {
                 Text("Only leagues that anyone can view work. A league manager can turn that on in ESPN's League Settings.").detailed()
             }
         }
-        .padding(16)
         .motion(.fade, value: trouble)
     }
 

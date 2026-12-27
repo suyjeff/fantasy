@@ -15,16 +15,27 @@ struct ControlsPage: View {
             Button("Skip") {}.buttonStyle(.glass).accessibilityIdentifier("glass-plain")
         }
         .controlSize(.large)
+        Panel("Small ones") {
+            HStack(spacing: 12) {
+                Button {} label: { Cross() }.buttonStyle(.tile).accessibilityLabel("Remove")
+                LetterBadge(letter: "A")
+                MenuChip("Your Games")
+            }
+        }
         Panel("Choices") {
             Picker("Section", selection: $segment) {
                 ForEach(["Lineup", "Waivers", "Roster"], id: \.self) { Text($0) }
             }
             .pickerStyle(.segmented)
+            FilterRow {
+                OptionMenu("Shown", selection: $horizon, options: [.init("season", "Everyone"), .init("playoffs", "Available"), .init("week", "Your team")])
+                OptionMenu("Over", selection: $horizon, options: [.init("season", "Weeks ahead"), .init("playoffs", "Playoffs"), .init("week", "This week")])
+            }
             OptionMenu("Horizon", selection: $horizon, options: [
                 .init("season", "Rest of season", detail: "Every week counts the same"),
                 .init("playoffs", "Playoffs", detail: "Weeks 15 to 17 count most"),
                 .init("week", "This week"),
-            ])
+            ], plain: true)
         }
         Panel("Your read") {
             Slider(value: $read, in: -3...3, step: 1) { Text("Your read") }

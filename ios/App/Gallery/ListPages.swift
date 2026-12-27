@@ -26,7 +26,6 @@ struct TablePage: View {
             ) { team in
                 Avatar(nil, name: team.name)
             }
-            ShowMore("All 12 teams", to: "Power Rank")
         }
         Panel("Without a menu") {
             FigureTable(Array(teams.prefix(2)), columns: Array(columns.prefix(2)), chosen: .constant("rating"), name: { $0.name })
@@ -45,17 +44,6 @@ struct TablePage: View {
 
 struct WordsPage: View {
     var body: some View {
-        Panel("People") {
-            HStack(spacing: 10) {
-                Avatar(nil, name: "Tamsin Quill")
-                Text("Tamsin Quill").textRole(.rowName)
-            }
-            HStack(spacing: 10) {
-                PlayerAvatar(nil, name: "Corin Vale")
-                Text("Corin Vale").textRole(.rowName)
-                PosTag("WR")
-            }
-        }
         Panel("Reasons") {
             Reasons([
                 Reason("He starts for them in week 9, when their receiver is off.", .pos, claim: "Fills a need"),
@@ -68,12 +56,94 @@ struct WordsPage: View {
             Callout(.insight, title: "Start Corin Vale", "He's projected 2.4 more than your flex.", actionTitle: "Swap them") {}
             Callout(.howTo, "Tap a slot to compare who could fill it.")
         }
+        InsightCard(.tip) { Text("Something worth doing, on a tint of its own.").textRole(.prose) }
+        InsightCard(.alert, urgent: true) { Text("Something that won't wait: a starter is out.").textRole(.prose) }
         Panel(
             "Small print",
             footnote: "Odds come from 10,000 plays of the rest of the season. Each play draws every team's score from its lineup, "
                 + "its injuries and its byes, then follows your league's own tiebreakers to the title game."
-        ) {
-            ShowMore("All 48 free agents", to: "Free agents")
+        ) {}
+    }
+}
+
+/// The one row every list is made of, and what goes in it.
+struct RowsPage: View {
+    var body: some View {
+        Panel("Players") {
+            ListRow("Corin Vale") {
+                PlayerAvatar(nil, name: "Corin Vale")
+            } detail: {
+                HStack(spacing: 6) {
+                    PosTag("WR")
+                    RowNote("vs ATL · Sun 1:00")
+                }
+            } figures: {
+                RowFigures("17.4", under: "+3.2")
+            }
+            ListRow("Tamsin Quill-Featherstonehaugh", note: "He starts for them in week 9, when their receiver is off.") {
+                PlayerAvatar(nil, name: "Tamsin Quill", status: .init("Q", out: false))
+            } detail: {
+                HStack(spacing: 6) {
+                    PosTag("RB")
+                    RowNote("at DAL")
+                }
+            } figures: {
+                RowFigures("9.6", under: "12.1")
+            }
+            ListRow("Rowan Ashby") {
+                PlayerAvatar(nil, name: "Rowan Ashby", status: .init("IR", out: true))
+            } detail: {
+                PosTag("TE")
+            } figures: {
+                RowFigures("–")
+            }
+        }
+        Panel("Teams") {
+            ListRow("Marlow Mudlarks", detail: "8-3 · Rowan Ashby") { Avatar(nil, name: "Marlow Mudlarks") } figures: { RowFigures("64%", under: "+4", tone: .pos) }
+            PlayoffLine()
+            ListRow("The Extraordinarily Long Team Name That Goes On", detail: "6-5 · Bartholomew Featherstone") { Avatar(nil, name: "The Long") } figures: { RowFigures("31%") }
+        }
+        Panel("Without a picture") {
+            ListRow("DAL at PHI", detail: "Yours: Vale, Ashby") {} figures: { GameStateTag(.live, clock: "Q3 4:10") }
+        }
+    }
+}
+
+/// The deep card a screen opens with, and two sides against each other.
+struct CardsPage: View {
+    var body: some View {
+        HeroPanel("Your Matchup") {
+            Faceoff { place in
+                let first = place == .first
+                VStack(spacing: 2) {
+                    Avatar(nil, name: first ? "Marlow Mudlarks" : "Quill & Sons", size: 52).padding(.bottom, 6)
+                    Text(first ? "Marlow Mudlarks" : "Quill & Sons").textRole(.rowName)
+                    Text(first ? "8-3" : "9-2").detailed()
+                    Spacer(minLength: 4)
+                    ScoreText(first ? "88.1" : "104.2", first ? .live : .projected, role: .heroScore)
+                }
+            }
+            WinBar(0.64, first: ("Marlow", "64%"), second: ("Quill", "36%"))
+        }
+        HeroPanel {
+            StatGrid([StatItem("Projected", "118.4", unit: "pts", note: .badge("1 swap", .warn)), StatItem("Playoffs", "64%", share: 0.64)])
+        }
+        GroupTitle("A name over several cards")
+        Panel {
+            Faceoff { place in
+                VStack(spacing: 6) {
+                    Avatar(nil, name: place == .first ? "Fennel Street" : "Marlow", size: 48)
+                    Text(place == .first ? "Fennel Street" : "Marlow Mudlarks").textRole(.rowName)
+                    Text("50% to win").detailed()
+                }
+            }
+        }
+        PageHead {
+            ActionRow {
+                Button {} label: { Label("Edit", icon: .edit) }
+                Button {} label: { Label("Compare", icon: .compare) }
+                Button {} label: { Label("Share", icon: .share) }
+            }
         }
     }
 }

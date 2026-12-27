@@ -54,8 +54,38 @@ extension View {
   /// The one filled button a screen may have, floating above its content.
   public func prominentAction() -> some View { modifier(Prominent()) }
 
-  /// Every other button in the content: the tint is behind plain words, since tinted words on it fall short of 4.5:1 in dark.
-  public func contentAction() -> some View { buttonStyle(.bordered).foregroundStyle(Color.primary) }
+  /// Every other button in the content: plain words on a soft fill, as wide as the section when `wide`.
+  public func contentAction(wide: Bool = false) -> some View { buttonStyle(Soft(wide: wide)) }
+}
+
+/// Round ends, where a filter has corners and an arrow.
+private struct Soft: ButtonStyle {
+  let wide: Bool
+
+  func makeBody(configuration: Configuration) -> some View { Face(configuration: configuration, wide: wide) }
+
+  private struct Face: View {
+    let configuration: ButtonStyleConfiguration
+    let wide: Bool
+    @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    var body: some View {
+      let shape = RoundedRectangle(cornerRadius: 20, style: .continuous)
+      configuration.label
+        .textRole(.chip)
+        .multilineTextAlignment(.center)
+        .foregroundStyle(configuration.role == .destructive ? Color.ink(.down) : isEnabled ? Color.primary : Color.ink(.detail))
+        .padding(.horizontal, 16)
+        .padding(.vertical, 8)
+        .frame(maxWidth: wide ? .infinity : nil, minHeight: 40)
+        .background(shape.fill(Color.fill))
+        .overlay(shape.strokeBorder(Color.primary.opacity(0.5), lineWidth: contrast == .increased ? 1 : 0))
+        .frame(minHeight: 44)
+        .contentShape(Rectangle())
+        .pressed(configuration.isPressed)
+    }
+  }
 }
 
 private struct Prominent: ViewModifier {

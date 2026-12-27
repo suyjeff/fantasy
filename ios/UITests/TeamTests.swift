@@ -22,15 +22,6 @@ final class TeamTests: XCTestCase {
         Thread.sleep(forTimeInterval: 1)
         keep(app.screenshot(), as: "team-startsit-light")
         try auditTray(app, route, "team-startsit-light")
-
-        app.buttons["route \(route)"].firstMatch.tap()
-        let pairs = app.buttons["open pairs"].firstMatch
-        for _ in 0..<6 where !pairs.isHittable { app.swipeDown() }
-        pairs.tap()
-        XCTAssertTrue(app.staticTexts["shows pairs"].waitForExistence(timeout: 20), "The pairs didn't open")
-        Thread.sleep(forTimeInterval: 1)
-        keep(app.screenshot(), as: "team-pairs-light")
-        try auditTray(app, "pairs", "team-pairs-light")
     }
 
     /// A league with bids to make.

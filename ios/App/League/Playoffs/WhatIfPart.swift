@@ -31,21 +31,25 @@ struct WhatIfPart: View {
     private var picks: String { ((arg.picks ?? []).map { "\($0.key)=\($0.winner)" }.sorted() + [(arg.luck ?? .normal).rawValue]).joined(separator: " ") }
 
     @ViewBuilder private func page(_ slice: WhatIfSlice) -> some View {
-        Panel {
-            Menus {
+        PageHead {
+            FilterRow {
                 OptionMenu("Luck", selection: Binding { arg.luck ?? .normal } set: { app.whatIf = WhatIfArg(picks: arg.picks, luck: $0) }, options: Luck.allCases.map { .init($0, WhatIfWords.luck($0), detail: WhatIfWords.key($0)) })
                 if slice.games.contains(where: \.mine) {
-                    Menu("Your Games") {
+                    Menu {
                         Button("Win Them All") { app.whatIf = WhatIfWords.out(arg, slice.games, winning: true) }
                         Button("Lose Them All") { app.whatIf = WhatIfWords.out(arg, slice.games, winning: false) }
+                    } label: {
+                        MenuChip("Your Games")
                     }
-                    .frame(minHeight: 44)
                 }
-                Button("Play It Out") { app.trail.open(.season) }.contentAction().accessibilityHint("Plays one season to the end with these picks")
+                Button("Simulate the Season") { app.trail.open(.season) }.contentAction().accessibilityHint("Plays it to the end once, with these picks")
             }
         }
         let top = WhatIfWords.top(slice)
-        if !top.isEmpty { Panel("Games That Move Your Odds") { Lines(top) { GamePick(game: $0, arg: arg) } } }
+        if !top.isEmpty {
+            GroupTitle("Games That Move Your Odds")
+            ForEach(top, id: \.key) { GamePick(game: $0, arg: arg, dated: true) }
+        }
         Panel("The Race") {
             OptionMenu("Odds", selection: $odds, options: LeagueWords.Odds.allCases.map { .init($0, $0.title) })
             Lines(WhatIfWords.rows(slice, odds)) { row in
@@ -53,7 +57,8 @@ struct WhatIfPart: View {
             }
         }
         ForEach(WhatIfWords.weeks(slice), id: \.week) { week in
-            Panel("Week \(week.week)") { Lines(week.games) { GamePick(game: $0, arg: arg) } }
+            GroupTitle("Week \(week.week)")
+            ForEach(week.games, id: \.key) { GamePick(game: $0, arg: arg, dated: false) }
         }
     }
 }
@@ -95,27 +100,37 @@ private struct WhatIfBar: View {
         .padding(.horizontal, 16)
         .padding(.vertical, 6)
         .background(.bar)
-        .overlay(alignment: .bottom) { Divider() }
         .motion(.settle, value: mine?.figure.text)
         .sensoryFeedback(.tick, trigger: WhatIfWords.count(arg))
     }
 }
 
-/// One game left: tap a side to have it win, and again to leave it to chance.
+/// One game left, the two teams facing each other on one card: tap a side to have it win, and again to leave it to chance.
 private struct GamePick: View {
     let game: WhatIfGame
     let arg: WhatIfArg
+    /// Says its week, where the games around it are from others.
+    let dated: Bool
     @Environment(AppModel.self) private var app
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Beside(spacing: 8) {
-                side(game.a, against: game.b, chance: game.pA, mine: game.ifA)
-                side(game.b, against: game.a, chance: game.pB, mine: game.ifB)
+        Panel {
+            Faceoff { place in
+                if place == .first {
+                    side(game.a, against: game.b, chance: game.pA, mine: game.ifA)
+                } else {
+                    side(game.b, against: game.a, chance: game.pB, mine: game.ifB)
+                }
             }
-            if let swing = game.swing, (swing.n ?? 0) >= 0.01 { Text("Week \(game.week) · worth \(swing.text) to you").detailed() }
+            if let note { Text(note).detailed().multilineTextAlignment(.center).frame(maxWidth: .infinity) }
         }
-        .padding(.vertical, 2)
+        .sensoryFeedback(.tick, trigger: WhatIfWords.picked(arg, game.key))
+    }
+
+    private var note: String? {
+        let worth = game.swing.flatMap { ($0.n ?? 0) >= 0.01 ? "worth \($0.text) to you" : nil }
+        let said = [dated ? "Week \(game.week)" : nil, worth].compactMap { $0 }.joined(separator: ", ")
+        return said.isEmpty ? nil : said.prefix(1).uppercased() + said.dropFirst()
     }
 
     private func side(_ team: TeamRef, against other: TeamRef, chance: Slices.Figure, mine: Slices.Figure?) -> some View {
@@ -124,16 +139,23 @@ private struct GamePick: View {
         return Button {
             app.whatIf = WhatIfWords.toggled(arg, game.key, winner: team.id)
         } label: {
-            HStack(spacing: 8) {
-                Crest(team: team, size: 28)
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(team.name).textRole(.rowName).lineLimit(2)
-                    Text(detail).detailed()
-                    if let mine { Text("You \(mine.text)").textRole(.detailFigure).foregroundStyle(Color.ink(.detail)) }
-                }
+            VStack(spacing: 6) {
+                Crest(team: team, size: 48)
+                    .overlay(alignment: .bottomTrailing) {
+                        if on {
+                            IconImage(.check, size: 14).foregroundStyle(Color.ink(.onAccent)).padding(3).background(Color.ink(Accent.violet.ink), in: .circle).offset(x: 5, y: 5)
+                        }
+                    }
+                Text(team.name).textRole(.rowName).lineLimit(3).fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
+                Text(detail).textRole(.rowDetail).foregroundStyle(on ? Color.primary : Color.ink(.detail))
+                if let mine { Text("Puts you at \(mine.text)").detailed() }
             }
-            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-            .tiled(chosen: on)
+            .multilineTextAlignment(.center)
+            .padding(.vertical, 10)
+            .padding(.horizontal, 8)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(on ? Color.ink(.insightFill) : .clear, in: .rect(cornerRadius: 16, style: .continuous))
             .contentShape(Rectangle())
         }
         .buttonStyle(.tile)
@@ -153,10 +175,10 @@ struct RaceRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             TeamLine(
-                place: nil, team: line.team, detail: LeagueWords.detail(line.record, line.status),
+                team: line.team, detail: LeagueWords.detail(line.record, line.status),
                 said: ["\(Spoken.figure(figure.text)) to \(odds.title.lowercased())", change.map { "\($0 > 0 ? "up" : "down") \(abs($0))" }]
             ) {
-                Text(figure.text).textRole(.rowFigure).lineLimit(1)
+                RowFigures(figure.text)
                 if let change { Text(WhatIfWords.change(change)).textRole(.detailFigure).toned(change > 0 ? .pos : .neg) }
             }
             if let share = figure.n { Meter(share, of: 1) }
