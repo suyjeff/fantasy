@@ -37,14 +37,14 @@ struct GlanceView: View {
         VStack(alignment: .leading, spacing: 0) {
             heading(glance)
             Spacer(minLength: 4)
-            line(mine, .rowName)
-            line(theirs, .rowName).padding(.top, 2)
+            line(mine, lines: 2)
+            line(theirs, lines: 2).padding(.top, 4)
             Spacer(minLength: 4)
             if let share = mine.share, let win = mine.win {
                 Odds(share: share)
                 Text("\(win) to win").textRole(.rowDetail).lineLimit(1).padding(.top, 4)
             } else if let left = mine.left {
-                Text(left).textRole(.rowDetail).foregroundStyle(.secondary).lineLimit(1)
+                Text(left).textRole(.rowDetail).foregroundStyle(Color.ink(.detail)).lineLimit(1)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
@@ -72,16 +72,16 @@ struct GlanceView: View {
 
     private func heading(_ glance: Glance) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 6) {
-            Text(glance.title).fontWeight(.semibold).lineLimit(1).minimumScaleFactor(0.8)
+            Text(glance.title).fontWeight(.semibold).lineLimit(1).minimumScaleFactor(0.7).layoutPriority(1)
             Spacer(minLength: 0)
-            Text(glance.age(now)).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.8)
+            Text(glance.age(now)).foregroundStyle(Color.ink(.detail)).lineLimit(1).minimumScaleFactor(0.7)
         }
         .textRole(.rowDetail)
     }
 
-    private func line(_ side: Glance.Side, _ role: TypeRole) -> some View {
+    private func line(_ side: Glance.Side, lines: Int) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 6) {
-            Text(side.name).textRole(role).lineLimit(1).minimumScaleFactor(0.7)
+            Text(side.name).textRole(.rowDetail).lineLimit(lines).minimumScaleFactor(0.7).multilineTextAlignment(.leading)
             Spacer(minLength: 0)
             ScoreText(side.score, kind(side)).layoutPriority(1)
         }
@@ -91,7 +91,7 @@ struct GlanceView: View {
         VStack(alignment: alignment, spacing: 0) {
             Text(side.name).textRole(.rowName).lineLimit(1).minimumScaleFactor(0.7)
             ScoreText(side.score, kind(side), role: .screenTitle)
-            if let left = side.left { Text(left).textRole(.rowDetail).foregroundStyle(.secondary).lineLimit(1) }
+            if let left = side.left { Text(left).textRole(.rowDetail).foregroundStyle(Color.ink(.detail)).lineLimit(1) }
         }
         .frame(maxWidth: .infinity, alignment: Alignment(horizontal: alignment, vertical: .center))
     }
@@ -100,9 +100,9 @@ struct GlanceView: View {
 
     private func rectangle(_ glance: Glance, _ mine: Glance.Side, _ theirs: Glance.Side) -> some View {
         VStack(alignment: .leading, spacing: 1) {
-            line(mine, .rowDetail)
-            line(theirs, .rowDetail)
-            Text([mine.win.map { "\($0) to win" }, glance.age(now)].compactMap { $0 }.joined(separator: " · ")).textRole(.rowDetail).foregroundStyle(.secondary).lineLimit(1)
+            line(mine, lines: 1)
+            line(theirs, lines: 1)
+            Text([mine.win.map { "\($0) to win" }, glance.age(now)].compactMap { $0 }.joined(separator: " · ")).textRole(.rowDetail).foregroundStyle(Color.ink(.detail)).lineLimit(1)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
     }
@@ -123,7 +123,7 @@ struct GlanceView: View {
         case .small, .medium, .rectangle:
             VStack(alignment: .leading, spacing: 2) {
                 Text(glance?.title ?? "CeeEmCee").textRole(shape == .rectangle ? .rowDetail : .sectionHeader)
-                Text(glance == nil ? "Open the app to pick a league" : "No game this week").textRole(.rowDetail).foregroundStyle(.secondary)
+                Text(glance == nil ? "Open the app to pick a league" : "No game this week").textRole(.rowDetail).foregroundStyle(Color.ink(.detail))
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         }

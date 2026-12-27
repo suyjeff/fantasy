@@ -29,12 +29,12 @@ public struct ScoreText: View {
     .accessibilityLabel(kind.spoken(shown))
   }
 
-  // At the hero's size the font's own underline is a row of dashes as thick as its strokes.
+  // At the hero's size, or near it, the font's own underline is a row of dashes as thick as its strokes.
   @ViewBuilder private var figure: some View {
     let gap = dot
     if kind != .projected {
       Text(shown)
-    } else if role == .heroScore {
+    } else if role.size > 30 {
       Text(shown).overlay(alignment: Alignment(horizontal: .center, vertical: .firstTextBaseline)) {
         Dots().stroke(Color.ink(.detail), style: StrokeStyle(lineWidth: dot * 0.3, lineCap: .round, dash: [0.01, dot * 0.75]))
           .frame(height: dot * 0.3)
