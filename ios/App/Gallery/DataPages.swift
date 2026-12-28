@@ -18,10 +18,12 @@ struct FiguresPage: View {
                 StatCells([StatItem("Next bye", "–", unit: "week", note: .plain("None left"))])
             }
         }
+        Panel("Places") { HStack(spacing: 16) { Moved(2).toned(.pos); Moved(-1).toned(.neg) } }
         Panel("Large") { BigFigure("16.0", [.words("pts/wk, "), .figure("+2.7", .pos), .words(" over a free agent")]) }
+        Panel("Places Gained and Lost") { HStack(spacing: 16) { Moved(2).toned(.pos); Moved(-1).toned(.neg) } }
         FigureTiles([StatItem("Points gained", "+4.5"), StatItem("Win odds", "+2.3%", tone: .pos)])
         Panel("Side by Side") {
-            Comparison([.init("Pts/wk", ["+3.2", "+1.4"], best: 0), .init("Odds they accept", ["31%", "64%"], best: 1), .init("Bench", ["0.0", "0.0"], best: nil)], names: ["Trade A", "Trade B"])
+            Comparison([.init("Pts/wk", ["+3.2", "+1.4"], best: 0), .init("Acceptance", ["31%", "64%"], best: 1), .init("Bench", ["0.0", "0.0"], best: nil)], names: ["Trade A", "Trade B"])
         }
         Panel("In a Sentence") {
             ProseText([.words("Adds "), .figure("+3.2", .pos), .words(" a week at receiver and costs "), .figure("−1.1", .neg), .words(" at running back until week 9.")])

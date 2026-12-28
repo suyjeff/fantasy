@@ -46,7 +46,7 @@ import Testing
   @Test("What a team's week was") func words() throws {
     let teams = RevealStage.ranked(try reveals("wk13")[0])
     let first = teams[0]
-    #expect(RevealWords.from(first) == "Held" && RevealWords.move(first) == nil)
+    #expect(RevealWords.from(first) == "Held" && first.move == 0)
     #expect(RevealWords.result(first) == "Lost to Plex Sans 118.5–126.6")
     #expect(RevealWords.reason(first.reasons[0]) == "Upset by Plex Sans as a 64% favorite")
     #expect(first.miss.map(RevealWords.miss) == "Sat Young (20.2) for Lawrence (16.4)")
@@ -54,6 +54,6 @@ import Testing
     #expect(RevealWords.line(first).hasSuffix(", L 118.5–126.6"))
     #expect(teams.allSatisfy { abs($0.parts.reduce(0) { $0 + $1.share } - 1) < 0.001 })
     let riser = try #require(teams.first { $0.team.id == "3" })
-    #expect(RevealWords.move(riser) == "▲2" && RevealWords.from(riser) == "Up from 6")
+    #expect(riser.move == 2 && RevealWords.from(riser) == "Up from 6")
   }
 }

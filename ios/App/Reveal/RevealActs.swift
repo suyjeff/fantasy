@@ -69,7 +69,7 @@ struct Presenter: View {
             if let team {
                 VStack(alignment: .trailing, spacing: 0) {
                     Text(team.score.text).textRole(.figure)
-                    if let move = RevealWords.move(team) { Text(move).textRole(.smallFigure).foregroundStyle(look == .first ? Ink.onGold : team.move > 0 ? .up : .down) }
+                    if team.move != 0 { Moved(team.move).foregroundStyle(look == .first ? Ink.onGold : team.move > 0 ? .up : .down) }
                 }
                 .lineLimit(1)
                 .fixedSize()
@@ -136,8 +136,8 @@ struct RankRow: View {
     private var score: some View { Text(team.score.text).textRole(.figure).lineLimit(1) }
 
     @ViewBuilder private func move(_ look: RankLook) -> some View {
-        if let move = RevealWords.move(team) {
-            Text(move).textRole(.smallFigure).foregroundStyle(look == .first ? Ink.onGold : team.move > 0 ? .up : .down).lineLimit(1).fixedSize()
+        if team.move != 0 {
+            Moved(team.move).foregroundStyle(look == .first ? Ink.onGold : team.move > 0 ? .up : .down).lineLimit(1).fixedSize()
         }
     }
 

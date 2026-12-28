@@ -46,8 +46,6 @@ public struct RevealStage: Equatable, Sendable {
 }
 
 public enum RevealWords {
-  /// "▲2", "▼1", or nothing for a team that held.
-  public static func move(_ team: RevealTeam) -> String? { team.move == 0 ? nil : "\(team.move > 0 ? "▲" : "▼")\(abs(team.move))" }
   /// "Up from 6", "Down from 8", "Held".
   public static func from(_ team: RevealTeam) -> String { team.move == 0 ? "Held" : "\(team.move > 0 ? "Up" : "Down") from \(team.before)" }
   /// "Beat Plex Sans 126.6–118.5".

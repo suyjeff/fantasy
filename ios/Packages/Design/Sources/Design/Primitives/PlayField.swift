@@ -41,15 +41,22 @@ public struct PlayField: View {
     .accessibilityIdentifier("field")
   }
 
-  /// The grass goes on past the outer line.
-  fileprivate static func lines(_ size: CGSize) -> CGRect { CGRect(origin: .zero, size: size).insetBy(dx: 7, dy: 7) }
+  /// The grass goes on past the outer line, whose corners are the field's own less that.
+  fileprivate static let (radius, verge): (CGFloat, CGFloat) = (26, 9)
+  fileprivate static func lines(_ size: CGSize) -> CGRect { CGRect(origin: .zero, size: size).insetBy(dx: verge, dy: verge) }
 
   private var chosen: FieldMark? { marks.first { $0.id == picked } }
   private func on(_ place: FieldMark.Place, _ lines: CGRect) -> CGPoint { CGPoint(x: lines.minX + place.x * lines.width, y: lines.minY + place.y * lines.height) }
 
   private func dot(_ mark: FieldMark, _ lines: CGRect, picked: Bool = false) -> some View {
     Dot(ink: mark.isMine ? .hero : .rival, across: picked ? 20 : mark.isScore ? 16 : 10, icon: picked || mark.isScore ? mark.icon : nil)
-      .overlay { if picked { Circle().strokeBorder(Grass.picked.color, lineWidth: 2.5).padding(-4) } }
+      .overlay {
+        if picked {
+          // Dark round it, since it may lie on an end zone as pale as it is.
+          Circle().strokeBorder(Grass.ink.color, lineWidth: 4.5).padding(-5)
+          Circle().strokeBorder(Grass.picked.color, lineWidth: 2.5).padding(-4)
+        }
+      }
       .position(on(mark.to, lines))
   }
 
@@ -85,30 +92,34 @@ private struct Edge: ShapeStyle {
 
 /// The field itself, as it would be drawn: grass mown in stripes, chalk lines, and an end zone in each side's colour.
 private struct Turf: View {
+  @Environment(\.theme) private var theme
+
   var body: some View {
-    let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
+    let shape = RoundedRectangle(cornerRadius: PlayField.radius, style: .continuous), mown = Grass.mown(theme)
     GeometryReader { space in
       let lines = PlayField.lines(space.size), yard = lines.width / 120, chalk = Grass.chalk.color
       ZStack(alignment: .topLeading) {
-        Grass.mown.0.color
+        mown.0.color
         // Every other ten yards, the last as far as the edge.
         ForEach(0..<6, id: \.self) { stripe in
-          Grass.mown.1.color.frame(width: 10 * yard + (stripe == 5 ? lines.minX : 0)).offset(x: lines.minX + CGFloat(stripe * 20 + 10) * yard)
+          mown.1.color.frame(width: 10 * yard + (stripe == 5 ? lines.minX : 0)).offset(x: lines.minX + CGFloat(stripe * 20 + 10) * yard)
         }
         HStack(spacing: 0) {
-          Rectangle().fill(Ink.rival.opacity(0.5)).frame(width: 10 * yard)
+          Rectangle().fill(Ink.rival).frame(width: 10 * yard)
           Spacer(minLength: 0)
-          Rectangle().fill(Ink.hero.opacity(0.5)).frame(width: 10 * yard)
+          Rectangle().fill(Ink.hero).frame(width: 10 * yard)
         }
-        .frame(width: lines.width, height: lines.height).offset(x: lines.minX, y: lines.minY)
-        YardLines(lines: lines).stroke(chalk.opacity(0.55), lineWidth: 1)
-        Border(lines: lines).stroke(chalk, style: StrokeStyle(lineWidth: 1.5, lineJoin: .round))
+        .frame(width: lines.width, height: lines.height)
+        .clipShape(RoundedRectangle(cornerRadius: PlayField.radius - PlayField.verge, style: .continuous))
+        .offset(x: lines.minX, y: lines.minY)
+        YardLines(lines: lines).stroke(chalk.opacity(0.5), lineWidth: 1)
+        Border(lines: lines).stroke(chalk, style: StrokeStyle(lineWidth: 2, lineJoin: .round))
         ForEach(1..<10, id: \.self) { ten in
           Text("\(ten <= 5 ? ten * 10 : (10 - ten) * 10)")
             .lettering(11)
             .foregroundStyle(.white)
             .fixedSize()
-            .position(x: lines.minX + CGFloat(10 + ten * 10) * yard, y: lines.maxY - 10)
+            .position(x: lines.minX + CGFloat(10 + ten * 10) * yard, y: lines.maxY - 12)
         }
       }
       .clipShape(shape)
@@ -121,7 +132,7 @@ private struct Border: Shape {
   let lines: CGRect
 
   func path(in _: CGRect) -> Path {
-    var path = Path(roundedRect: lines, cornerRadius: 2)
+    var path = Path(roundedRect: lines, cornerRadius: PlayField.radius - PlayField.verge, style: .continuous)
     for yards in [10.0, 110] {
       let x = lines.minX + yards * lines.width / 120
       path.move(to: CGPoint(x: x, y: lines.minY))
@@ -142,9 +153,9 @@ private struct YardLines: Shape {
       let x = lines.minX + CGFloat(10 + yard) * lines.width / 120
       if yard.isMultiple(of: 10) {
         path.move(to: CGPoint(x: x, y: lines.minY))
-        path.addLine(to: CGPoint(x: x, y: lines.maxY - 18))
+        path.addLine(to: CGPoint(x: x, y: lines.maxY - 21))
       } else if yard.isMultiple(of: 2) {
-        for y in [lines.minY + 1, lines.minY + lines.height * 0.442 - 1.5, lines.minY + lines.height * 0.558 - 1.5] {
+        for y in [lines.minY + 3, lines.minY + lines.height * 0.442 - 1.5, lines.minY + lines.height * 0.558 - 1.5] {
           path.move(to: CGPoint(x: x, y: y))
           path.addLine(to: CGPoint(x: x, y: y + 3))
         }

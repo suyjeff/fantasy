@@ -72,7 +72,7 @@ private struct RankingPicture: View {
             Crest(team: team.team)
         } figures: {
             Text(team.score.text).textRole(.figure)
-            if let move = RevealWords.move(team) { Text(move).textRole(.smallFigure).toned(team.move > 0 ? .pos : .neg) }
+            if team.move != 0 { Moved(team.move).toned(team.move > 0 ? .pos : .neg) }
         }
     }
 }

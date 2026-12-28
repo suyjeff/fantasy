@@ -11,6 +11,9 @@ struct WeekScreen: View {
     /// A week already played, in place of this one.
     @State private var past: Int?
     @State private var choosing = false
+    @State private var finger: HeldFinger?
+    /// Where the title ends, on the screen.
+    @State private var under: CGFloat = 0
 
     var body: some View {
         Group {
@@ -27,15 +30,34 @@ struct WeekScreen: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .safeAreaBar(edge: .top, spacing: 0) {
             let week = league.week?.slice
-            TabHead(title: past.map { "Week \($0)" } ?? week.map(WeekWords.title) ?? "Week", isOpen: week.map(WeekWords.hasPast) == true ? $choosing : nil) {
+            TabHead(title: past.map { "Week \($0)" } ?? week.map(WeekWords.title) ?? "Week", isOpen: week.map(WeekWords.hasPast) == true ? $choosing : nil, finger: $finger) {
                 LeagueButton()
-            } under: {
-                if choosing, let week, WeekWords.hasPast(week) { WeekStrip("Week", WeekWords.stops(week).map(\.drawn), selection: $past) }
             }
+            .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY } action: { under = $0 }
         }
         .scrollEdgeEffectStyle(.soft, for: .top)
         .background(Ink.page)
+        .overlay { if choosing, let week = league.week?.slice { weeks(week) } }
+        .motion(.move, value: choosing)
         .onChange(of: league.asked) { (past, choosing) = (nil, false) }
+    }
+
+    /// Over the page, from the title. A touch anywhere else closes it.
+    private func weeks(_ week: WeekSlice) -> some View {
+        GeometryReader { space in
+            let top = under - space.frame(in: .global).minY
+            ZStack(alignment: .topLeading) {
+                Color.clear.contentShape(Rectangle())
+                    .gesture(DragGesture(minimumDistance: 0).onEnded { _ in choosing = false })
+                    .accessibilityHidden(true)
+                WeekMenu("Week", WeekWords.stops(week).reversed().map(\.drawn), selection: $past, finger: finger, room: space.size.height - top - 12) { choosing = false }
+                    .padding(.leading, Card.margin)
+                    .padding(.top, top)
+            }
+        }
+        .accessibilityAddTraits(.isModal)
+        .accessibilityAction(.escape) { choosing = false }
+        .transition(.scale(scale: 0.9, anchor: .init(x: 0.2, y: 0.1)).combined(with: .opacity))
     }
 
     private func page(_ shown: Shown<WeekSlice>) -> some View {

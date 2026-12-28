@@ -90,16 +90,30 @@ private struct StartSitPage: View {
                                 .padding(.bottom, 16)
                             // Room for two lines under each once one needs them, so that all stay one size and level.
                             Text(choice.player.brief).textRole(.title).lineLimit(isLong ? 2 : 1, reservesSpace: true).minimumScaleFactor(0.8).multilineTextAlignment(.center)
-                            Text(choice.game).detailed().multilineTextAlignment(.center).lineLimit(2)
+                            // Its day on a line of its own: a column has no room for both.
+                            VStack(spacing: 0) { ForEach([choice.facts?.game, choice.facts?.day].compactMap { $0 }, id: \.self) { Text($0) } }.detailed().lineLimit(1).minimumScaleFactor(0.8)
                         }
                         .frame(maxWidth: .infinity)
                     }
                 }
             } corner: {
-                Text(TeamWords.verdict(slice)).textRole(.title).lineLimit(2).minimumScaleFactor(0.7).padding(.top, size.isAccessibilitySize ? 0 : 12)
+                verdict.frame(height: size.isAccessibilitySize ? nil : 5 + (choices.count > 3 ? 48 : 58) + 5)
             }
             .padding(.bottom, 10)
-            Comparison([row("Odds to score most", choices.map(\.option.top))] + rows(choices), names: choices.map(\.player.full))
+            Comparison([row("Top score", choices.map(\.option.top))] + rows(choices), names: choices.map(\.player.full))
+        }
+    }
+
+    /// How sure the pick is, in the middle of the pictures' height.
+    private var verdict: some View {
+        let call = TeamWords.verdict(slice)
+        return VStack(alignment: .leading, spacing: 4) {
+            switch call {
+            case .clear: IconImage(.helps, size: 24).foregroundStyle(Ink.up)
+            case .close: IconImage(.balance, size: 24).foregroundStyle(Ink.warn)
+            case .none: IconImage(.unsure, size: 24).foregroundStyle(Ink.detail)
+            }
+            Text(call.rawValue).textRole(.label).lineLimit(2).minimumScaleFactor(0.8)
         }
     }
 

@@ -24,16 +24,16 @@ public struct Banner: View {
     let layout = stacked ? AnyLayout(VStackLayout(spacing: Card.seam)) : AnyLayout(HStackLayout(spacing: Card.seam))
     layout {
       // Over its words at the accessibility sizes, which take the whole width.
-      let line = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 11))
+      let line = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 10))
       line {
-        if let icon { IconImage(icon, size: 22) }
-        Text(text).textRole(.body).fixedSize(horizontal: false, vertical: true)
+        if let icon { IconImage(icon, size: 20) }
+        Text(text).textRole(.detail).fixedSize(horizontal: false, vertical: true)
           .frame(maxWidth: .infinity, alignment: .leading)
       }
       .multilineTextAlignment(.leading)
       .padding(.horizontal, Card.inset)
-      .padding(.vertical, 16)
-      .frame(maxWidth: .infinity, minHeight: 56, maxHeight: .infinity)
+      .padding(.vertical, 13)
+      .frame(maxWidth: .infinity, minHeight: 50, maxHeight: .infinity)
       .modifier(box(first: true, stacked))
       if let stat {
         VStack(spacing: 0) {

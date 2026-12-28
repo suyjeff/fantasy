@@ -151,7 +151,7 @@ struct TheirOdds: View {
 
     var body: some View {
         if side.odds != nil || !side.reasons.isEmpty || !side.problems.isEmpty {
-            Panel(named ? "Odds \(side.team.name) Accepts" : "Odds They Accept") {
+            Panel(named ? "Acceptance Odds: \(side.team.name)" : "Acceptance Odds") {
                 if let odds = side.odds { Pill(odds) }
             } content: {
                 Reasons(side.problems.map { Reason($0, .warn) } + side.reasons.map { Reason($0) })

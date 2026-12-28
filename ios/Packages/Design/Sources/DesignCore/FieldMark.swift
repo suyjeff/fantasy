@@ -21,8 +21,8 @@ public struct FieldMark: Identifiable, Hashable, Sendable {
     (self.id, self.isMine, self.isScore, self.icon, self.from, self.to) = (id, isMine, isScore, icon, from, to)
   }
 
-  /// A football field with its end zones is 120 yards by 53⅓.
-  public static let shape = 120 / (160.0 / 3)
+  /// How much wider than tall it is drawn. A real one, end zones and all, is 2.25, which leaves the dots on a phone little room.
+  public static let shape = 1.85
 
   /// The mark a finger is on: the nearest dot, however far. Field goals land on each other, so a tap on the one that is picked goes
   /// to the next one under it.
@@ -39,14 +39,24 @@ public struct FieldMark: Identifiable, Hashable, Sendable {
   }
 }
 
-/// The drawn field's colours, grass and chalk in every theme.
+/// The drawn field's colours: chalk is the same in every theme, and each has grass of its own beside its other colours.
 public enum Grass {
   /// Its two mowings, by turns every ten yards.
-  public static let mown: (RGB, RGB) = (RGB(0x3A7058), RGB(0x417B61))
-  public static let chalk = RGB(0xD5EADF)
+  public static func mown(_ theme: Theme) -> (RGB, RGB) {
+    switch theme {
+    case .iris, .team: (RGB(0x1F7A55), RGB(0x27825D))
+    case .mauve: (RGB(0x44735F), RGB(0x4B7D68))
+    case .pink: (RGB(0x1F7A6E), RGB(0x278277))
+    // Rosé Pine's own pine, which is a blue.
+    case .moon: (RGB(0x286983), RGB(0x31728C))
+    case .neon: (RGB(0x0F7520), RGB(0x187E29))
+    }
+  }
+  public static let chalk = RGB(0xE4F3EA)
   /// Round a dot, and what is drawn on it: near black on a pale one and white on a dark one, so that it stands out from the grass
   /// in any side's colour.
-  public static func edge(of fill: RGB) -> RGB { fill.luminance > 0.18 ? RGB(0x06120D) : .white }
+  public static func edge(of fill: RGB) -> RGB { fill.luminance > 0.18 ? ink : .white }
+  public static let ink = RGB(0x06120D)
   /// The play that is picked.
   public static let picked = RGB(0xFFE36B)
 }

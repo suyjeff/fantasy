@@ -139,7 +139,7 @@ private struct ComparePage: View {
             if slice.columns.contains(where: { $0.odds != nil }) {
                 accept
                     .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(Spoken.sentence(["They accept"] + slice.columns.map { "Trade \($0.letter) \($0.odds?.label ?? "not known")" }))
+                    .accessibilityLabel(Spoken.sentence(["Acceptance odds"] + slice.columns.map { "Trade \($0.letter) \($0.odds?.label ?? "not known")" }))
             }
         }
     }
@@ -147,11 +147,11 @@ private struct ComparePage: View {
     /// As the figures above it stand, but a word, on its own colour or under its icon.
     @ViewBuilder private var accept: some View {
         if slice.columns.count == 2, !size.isAccessibilitySize {
-            Facing("They accept", won: { slice.columns[$0].odds == nil ? nil : tone(slice.columns[$0].odds) }) { side in
+            Facing("Acceptance", won: { slice.columns[$0].odds == nil ? nil : tone(slice.columns[$0].odds) }) { side in
                 Text(slice.columns[side].odds?.label ?? "–").textRole(.label).toned(tone(slice.columns[side].odds)).lineLimit(1).minimumScaleFactor(0.8)
             }
         } else {
-            MeasureRow("They accept") {
+            MeasureRow("Acceptance") {
                 ForEach(slice.columns, id: \.letter) { column in
                     VStack(spacing: 2) {
                         if let odds = column.odds {

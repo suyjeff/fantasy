@@ -61,7 +61,7 @@ struct ScenariosPage: View {
         }
         let top = WhatIfWords.top(slice)
         if !top.isEmpty {
-            GroupTitle("Key Games") { Text("Tap who wins") }
+            GroupTitle("Key Games")
             ForEach(top, id: \.key) { GamePick(game: $0, arg: arg) }
         }
         Onward("Simulate the Season", detail: "With your picks", to: .season)
@@ -154,6 +154,7 @@ private struct GamePick: View {
     /// Under a title of its own that says when it is.
     var titled = false
     @Environment(AppModel.self) private var app
+    @Environment(\.dynamicTypeSize) private var size
 
     var body: some View {
         let winner = WhatIfWords.picked(arg, game.key)
@@ -165,9 +166,12 @@ private struct GamePick: View {
                     Spacer(minLength: 0)
                     // It keeps its room, so that a pick moves nothing.
                     Text("Your odds").opacity(winner == nil && known ? 1 : 0)
+                        // Over the odds, which end before the ring does.
+                        .padding(.trailing, size.isAccessibilitySize ? 0 : WayRow.ring + 10)
                 }
                 .detailed()
-                .padding(.horizontal, 12)
+                .padding(.leading, 12)
+                .padding(.trailing, 14)
                 .accessibilityHidden(true)
             }
             VStack(spacing: Card.seam) {
@@ -213,10 +217,11 @@ private struct GamePick: View {
     }
 }
 
-/// One way it can go. The figure's colour and its arrow say whether that is good for you. Picked, the row is solid, and the
-/// other steps back.
+/// One way it can go, with a ring to pick it by. The figure's colour and its arrow say whether that is good for you. Picked, the row
+/// is solid with a check in the ring, and the other steps back.
 private struct WayRow: View {
     enum Call { case open, wins, loses }
+    static let ring: CGFloat = 26
     let team: TeamRef
     let chance: Slices.Figure
     let yours: Slices.Figure?
@@ -248,27 +253,27 @@ private struct WayRow: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
-            end.fixedSize()
+            HStack(spacing: 10) {
+                if call == .open, let yours { odds(yours) }
+                if call == .wins {
+                    IconImage(.helps, size: Self.ring)
+                } else {
+                    Circle().strokeBorder(Ink.detail, lineWidth: 2).frame(width: Self.ring - 4, height: Self.ring - 4).padding(2)
+                }
+            }
+            .fixedSize()
         }
         .multilineTextAlignment(.leading)
-        .padding(.leading, 12).padding(.trailing, 16).padding(.vertical, 8)
+        .padding(.leading, 12).padding(.trailing, 14).padding(.vertical, 8)
         .frame(maxWidth: .infinity, minHeight: 60, alignment: .leading)
         .contentShape(Rectangle())
     }
 
-    @ViewBuilder private var end: some View {
-        switch call {
-        case .open:
-            if let yours {
-                // The arrows a place gained or lost has in the Power Rank.
-                HStack(alignment: .firstTextBaseline, spacing: 5) {
-                    if tone != .neutral { Text(tone == .pos ? "▲" : "▼").textRole(.smallFigure) }
-                    Text(yours.text).textRole(.figure).contentTransition(.numericText())
-                }
-                .toned(tone)
-            }
-        case .wins: IconImage(.helps, size: 26)
-        case .loses: EmptyView()
+    private func odds(_ yours: Slices.Figure) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 5) {
+            if tone != .neutral { Caret(up: tone == .pos) }
+            Text(yours.text).textRole(.figure).contentTransition(.numericText())
         }
+        .toned(tone)
     }
 }

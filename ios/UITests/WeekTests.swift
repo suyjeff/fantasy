@@ -209,18 +209,25 @@ final class WeekTests: XCTestCase {
         try look("game", "game/\(game)")
     }
 
-    /// Back to a week already played by the strip under the title, its matchup, and to this week again.
+    /// Back to a week already played by the menu under the title, once by holding the title and sliding down to it, its matchup, and
+    /// to this week again.
     @MainActor func testEarlierWeek() throws {
         continueAfterFailure = true
         let app = try open("wk13")
         let past = try Fixture.read("wk13", "pastWeek"), matchup = "\(Self.path(past.matchup))/12"
         let title = app.staticTexts["title"].firstMatch
-        app.buttons["other weeks"].firstMatch.tap()
+        let head = title.frame
+        title.tap()
         let week = app.buttons["week 12"].firstMatch
         XCTAssertTrue(week.waitForExistence(timeout: 5), "There are no weeks to pick")
         Thread.sleep(forTimeInterval: 1)
-        keep(app.screenshot(), as: "week-strip-light")
-        week.tap()
+        keep(app.screenshot(), as: "week-menu-light")
+        let row = week.frame, corner = app.coordinate(withNormalizedOffset: .zero)
+        corner.withOffset(CGVector(dx: head.midX, dy: head.midY)).tap()
+        for _ in 0..<5 where week.exists { Thread.sleep(forTimeInterval: 1) }
+        XCTAssertFalse(week.exists, "A tap on the title doesn't close the weeks")
+        corner.withOffset(CGVector(dx: head.midX, dy: head.midY))
+            .press(forDuration: 0.6, thenDragTo: corner.withOffset(CGVector(dx: row.midX, dy: row.midY)), withVelocity: .slow, thenHoldForDuration: 0.3)
         let mine = app.buttons["open \(matchup)"].firstMatch
         XCTAssertTrue(mine.waitForExistence(timeout: 20), "Week 12 didn't open")
         XCTAssertEqual(title.label, "Week 12")
@@ -233,6 +240,8 @@ final class WeekTests: XCTestCase {
         Thread.sleep(forTimeInterval: 1)
         keep(app.screenshot(), as: "week-past-matchup-light")
         app.buttons["route \(matchup)"].tap()
+        for _ in 0..<3 where !title.isHittable { Thread.sleep(forTimeInterval: 1) }
+        title.tap()
         let now = app.buttons["week now"].firstMatch
         for _ in 0..<3 where !now.isHittable { Thread.sleep(forTimeInterval: 1) }
         now.tap()
@@ -240,12 +249,22 @@ final class WeekTests: XCTestCase {
         XCTAssertEqual(title.label, "Week 13")
     }
 
-    /// The other colours, to be looked at: Week, and a player in his team's.
+    /// The other colours, to be looked at: Week, its weeks and its field, and a player in his team's.
     @MainActor func testColors() throws {
         continueAfterFailure = true
         for (name, colors, appearance) in [("mauve", "Mauve", "light"), ("pink", "PinkPantheress", "dark"), ("moon", "Rosé Pine Moon", "light"), ("neon", "Xbox neon", "dark")] {
             let app = try open("live13", "-theme", colors, "-appearance", appearance)
             keep(app.screenshot(), as: "colors-\(name)-\(appearance)")
+            let title = app.staticTexts["title"].firstMatch, head = CGVector(dx: title.frame.midX, dy: title.frame.midY)
+            title.tap()
+            Thread.sleep(forTimeInterval: 1)
+            keep(app.screenshot(), as: "colors-\(name)-\(appearance)-weeks")
+            app.coordinate(withNormalizedOffset: .zero).withOffset(head).tap()
+            Thread.sleep(forTimeInterval: 1)
+            reach(app.buttons["open plays"].firstMatch, app)
+            keep(app.screenshot(), as: "colors-\(name)-\(appearance)-field")
+            for _ in 0..<3 { app.swipeDown(velocity: .fast) }
+            Thread.sleep(forTimeInterval: 1)
             app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'open player/'")).firstMatch.tap()
             Thread.sleep(forTimeInterval: 2)
             keep(app.screenshot(), as: "colors-\(name)-\(appearance)-player")

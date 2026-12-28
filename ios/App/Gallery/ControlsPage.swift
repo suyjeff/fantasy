@@ -11,8 +11,9 @@ struct ControlsPage: View {
 
     var body: some View {
         Segments("Part", selection: $part, options: ["Power Rank", "Standings", "Bracket"].map { ($0, $0) }).onPage()
-        WeekStrip("Week", (1...12).map { WeekStop($0, name: "\($0)", mark: $0 % 3 == 0 ? "L" : "W", tone: $0 % 3 == 0 ? .neg : .pos, spoken: "Week \($0), \($0 % 3 == 0 ? "lost" : "won")") } + [WeekStop(nil, name: "13", mark: "Now", spoken: "Week 13, now")], selection: $week)
-            .padding(.top, 8).onPage()
+        WeekMenu("Week", [WeekStop(nil, name: "Week 13", mark: "Now", spoken: "Week 13, now")] + (9...12).reversed().map { WeekStop($0, name: "Week \($0)", mark: $0 % 3 == 0 ? "L" : "W", tone: $0 % 3 == 0 ? .neg : .pos, spoken: "Week \($0), \($0 % 3 == 0 ? "lost" : "won")") }, selection: $week, room: 240) {}
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .onPage()
         PageHead {
             FilterRow {
                 OptionMenu("Shown", selection: $shown, options: [.init("all", "Everyone"), .init("free", "Free agents"), .init("mine", "Your team")])

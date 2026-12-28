@@ -34,43 +34,51 @@ struct PartPage<Content: View>: View {
     }
 }
 
-/// A tab that is one page: its name, large, what stands at the other end, and a line of its own under them. It stays while the
+/// A tab that is one page: its name, large, and what stands at the other end. It stays while the
 /// page goes under it, blurred only as much as the system does it.
-struct TabHead<Side: View, Under: View>: View {
+struct TabHead<Side: View>: View {
     let title: String
-    /// Under the title it opens, or closes, what else there is of this tab.
+    /// Held or tapped, the title opens what else there is of this tab, over the page.
     var isOpen: Binding<Bool>?
+    var finger: Binding<HeldFinger?> = .constant(nil)
     @ViewBuilder let side: Side
-    @ViewBuilder let under: Under
 
     var body: some View {
-        VStack(spacing: 10) {
-            HStack(spacing: 8) {
-                Text(title).textRole(.hero).lineLimit(1).minimumScaleFactor(0.6).accessibilityAddTraits(.isHeader).accessibilityIdentifier("title")
-                    .onTapGesture { isOpen?.wrappedValue.toggle() }
-                if let isOpen {
-                    Button { isOpen.wrappedValue.toggle() } label: {
-                        IconImage(.down, size: 18).rotationEffect(.degrees(isOpen.wrappedValue ? 180 : 0))
-                            .frame(width: 32, height: 32)
-                            .background(Ink.words.opacity(0.08), in: .circle)
-                            .frame(minWidth: 44, minHeight: 44, alignment: .leading)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Other Weeks")
-                    .accessibilityValue(isOpen.wrappedValue ? "Shown" : "Hidden")
-                    .accessibilityIdentifier("other weeks")
-                }
-                Spacer(minLength: 4)
-                side
-            }
-            .frame(minHeight: 44)
-            under
+        HStack(spacing: 0) {
+            if let isOpen { titled(isOpen).holds(open: isOpen, finger: finger) } else { name }
+            Spacer(minLength: 12)
+            side
         }
+        .frame(minHeight: 44)
         .foregroundStyle(Ink.words)
         .motion(.move, value: isOpen?.wrappedValue)
-        .feels(.tap, isOpen?.wrappedValue)
         .onPage()
+        // A little of the page over the system's blur, so that what passes behind the title doesn't get in its way.
+        .background {
+            Rectangle().fill(Ink.page.opacity(0.4))
+                .mask { LinearGradient(stops: [.init(color: .black, location: 0.75), .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom) }
+                .ignoresSafeArea(edges: .top)
+        }
+    }
+
+    private var name: some View {
+        Text(title).textRole(.hero).lineLimit(1).minimumScaleFactor(0.6).accessibilityAddTraits(.isHeader).accessibilityIdentifier("title")
+    }
+
+    private func titled(_ isOpen: Binding<Bool>) -> some View {
+        HStack(spacing: 8) {
+            name
+            IconImage(.down, size: 18).rotationEffect(.degrees(isOpen.wrappedValue ? 180 : 0))
+                .frame(width: 32, height: 32)
+                .background(Ink.words.opacity(isOpen.wrappedValue ? 0.14 : 0.08), in: .circle)
+                .frame(minWidth: 44, minHeight: 44, alignment: .leading)
+                .accessibilityElement()
+                .accessibilityAddTraits(.isButton)
+                .accessibilityLabel("Other Weeks")
+                .accessibilityValue(isOpen.wrappedValue ? "Shown" : "Hidden")
+                .accessibilityIdentifier("other weeks")
+                .accessibilityAction { isOpen.wrappedValue.toggle() }
+        }
     }
 }
 

@@ -112,7 +112,7 @@ extension Tone {
 }
 
 /// One thing measured of two sides, as a bar in three parts: what each has at the ends, and what it is between them. The
-/// better end is filled.
+/// better end is filled. The label is a word or two on one line.
 public struct Facing<End: View>: View {
   private let label: String
   private let won: (Int) -> Tone?
@@ -130,8 +130,8 @@ public struct Facing<End: View>: View {
   public var body: some View {
     HStack(spacing: 3) {
       part(0)
-      Text(label).textRole(.label).foregroundStyle(Ink.detail).multilineTextAlignment(.center)
-        .padding(.horizontal, 4).padding(.vertical, 3)
+      Text(label).textRole(.label).foregroundStyle(Ink.detail).lineLimit(1).minimumScaleFactor(0.8)
+        .padding(.horizontal, 6)
         .frame(width: labels).frame(maxHeight: .infinity)
         .modifier(BarPart(first: false, last: false))
       part(1)

@@ -27,6 +27,8 @@ public enum Ink: Int, CaseIterable, Sendable {
   case rival, onRival, rivalDetail, rivalBox
   /// Something the app worked out for you: pale with dark words of the same hue, or the other way round in dark.
   case insight, insightFill
+  /// The same for what a choice gains or costs.
+  case gain, gainFill, loss, lossFill
   /// The same for something that needs you soon.
   case caution, cautionFill
   case up, down, warn

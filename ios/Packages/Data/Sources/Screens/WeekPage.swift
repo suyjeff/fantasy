@@ -58,8 +58,8 @@ public enum WeekWords {
   public static func stops(_ week: WeekSlice) -> [Stop] {
     week.past.map { past in
       let result = past.result.map { $0 == .win ? "won" : $0 == .loss ? "lost" : "tied" }
-      return Stop(week: past.week, name: "\(past.week)", mark: past.result?.rawValue, result: past.result, spoken: ["Week \(past.week)", result].compactMap { $0 }.joined(separator: ", "))
-    } + [week.phase == .offseason ? Stop(name: "Now", spoken: title(week)) : Stop(name: "\(week.week)", mark: "Now", spoken: "Week \(week.week), now")]
+      return Stop(week: past.week, name: "Week \(past.week)", mark: past.result?.rawValue, result: past.result, spoken: ["Week \(past.week)", result].compactMap { $0 }.joined(separator: ", "))
+    } + [week.phase == .offseason ? Stop(name: "Now", spoken: title(week)) : Stop(name: "Week \(week.week)", mark: "Now", spoken: "Week \(week.week), now")]
   }
 
   // ---------- The matchup ----------

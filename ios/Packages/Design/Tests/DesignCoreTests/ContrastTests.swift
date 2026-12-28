@@ -38,7 +38,7 @@ import Testing
 
   @Test("Words on a fill", arguments: themes)
   func fills(_ theme: Theme) {
-    let pairs: [(Ink, Ink)] = [(.onHero, .hero), (.heroDetail, .hero), (.onHero, .heroBox), (.heroDetail, .heroBox), (.onRival, .rival), (.rivalDetail, .rival), (.onRival, .rivalBox), (.rivalDetail, .rivalBox), (.insight, .insightFill), (.caution, .cautionFill), (.onGold, .gold), (.accent, .accentFill), (.words, .accentFill)]
+    let pairs: [(Ink, Ink)] = [(.onHero, .hero), (.heroDetail, .hero), (.onHero, .heroBox), (.heroDetail, .heroBox), (.onRival, .rival), (.rivalDetail, .rival), (.onRival, .rivalBox), (.rivalDetail, .rivalBox), (.insight, .insightFill), (.gain, .gainFill), (.loss, .lossFill), (.caution, .cautionFill), (.onGold, .gold), (.accent, .accentFill), (.words, .accentFill)]
     for look in Look.allCases {
       for (words, fill) in pairs {
         let ratio = theme.color(words, in: look).contrast(with: theme.color(fill, in: look))
@@ -80,7 +80,7 @@ import Testing
   /// A dot on the drawn field is found by its fill or by its edge.
   @Test("Dots on the field", arguments: Theme.choices)
   func dots(_ theme: Theme) {
-    for (grass, look) in [Grass.mown.0, Grass.mown.1].flatMap({ grass in Look.allCases.map { (grass, $0) } }) {
+    for (grass, look) in [Grass.mown(theme).0, Grass.mown(theme).1].flatMap({ grass in Look.allCases.map { (grass, $0) } }) {
       for ink in [Ink.hero, .rival] {
         let fill = theme.color(ink, in: look), edge = Grass.edge(of: fill)
         #expect(edge.contrast(with: grass) >= 3, "\(look), \(ink) on the grass: \(edge.contrast(with: grass))")
@@ -88,8 +88,9 @@ import Testing
       }
     }
   }
-  @Test func theFieldsNumbersAndPath() {
-    for grass in [Grass.mown.0, Grass.mown.1] {
+  @Test("The field's numbers and path", arguments: Theme.choices)
+  func theFieldsNumbersAndPath(_ theme: Theme) {
+    for grass in [Grass.mown(theme).0, Grass.mown(theme).1] {
       #expect(RGB.white.contrast(with: grass) >= 4.5)
       #expect(Grass.picked.contrast(with: grass) >= 3)
     }

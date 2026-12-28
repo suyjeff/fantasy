@@ -32,7 +32,7 @@ private func week(_ league: String) throws -> WeekSlice {
     #expect(WeekWords.hasPast(slice) == (stops.count > 1))
     if league == "wk13" {
       #expect(stops.dropLast().last?.spoken == "Week 12, won" && stops.dropLast().last?.mark == "W")
-      #expect(stops.last?.name == "13" && stops.last?.mark == "Now")
+      #expect(stops.last?.name == "Week 13" && stops.last?.mark == "Now")
     }
   }
   @Test("The next decision is the first that is one; news isn't") func decision() throws {

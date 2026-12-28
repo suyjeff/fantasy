@@ -47,8 +47,16 @@ struct SettingsTray: View {
             if !seasons.isEmpty {
                 Setting("Season") { OptionMenu("Season", selection: app.choice(of: seasons), options: seasons.map { .init($0.id, $0.name) }, look: .value) }
             }
-            Setting(account.label, detail: account.value) {
-                Button("Switch") { switching = true }.contentAction().accessibilityLabel(asked.provider == .espn ? "Switch League" : "Switch User")
+            Setting(account.label) {
+                Menu {
+                    MenuOption(account.value, isOn: true) {}
+                    Button(asked.provider == .espn ? "Switch League" : "Switch User") { switching = true }
+                } label: {
+                    MenuWords(account.value, role: .body)
+                }
+                .menuInLine()
+                .accessibilityLabel(account.label)
+                .accessibilityValue(account.value)
             }
             // ESPN has no way back to the seasons before.
             if asked.provider != .espn {
@@ -61,12 +69,13 @@ struct SettingsTray: View {
 
     private var notifications: some View {
         Panel("Notifications and Sounds") {
-            VStack(alignment: .leading, spacing: 20) {
+            VStack(alignment: .leading, spacing: 16) {
                 OnOff("Weekly Power Rank", "Sent when it comes out, usually Tuesday at 6 AM Eastern.", isOn: Binding { app.tellsReveal } set: { on in Task { await app.tellReveal(on) } })
                 if app.refused, let settings = URL(string: UIApplication.openNotificationSettingsURLString) {
                     Reasons([Reason("Notifications are off for CeeEmCee in iOS Settings.", .warn)])
                     Button("Open iOS Settings") { open(settings) }.contentAction()
                 }
+                SoftLine()
                 OnOff("Sounds", "Played for taps, choices and results. Silent mode turns them off too.", isOn: Binding { app.sounds } set: { app.sounds = $0 })
             }
             .padding(.top, 6)
@@ -149,7 +158,7 @@ private struct Forecast: View {
                     "Weeks ahead", selection: Binding { horizon } set: { if $0 != horizon { app.price(asked.over($0)) } },
                     options: settings.horizons.map { .init($0.key, $0.label, detail: SettingsWords.horizon($0.key)) }, look: .value)
             }
-            Text(SettingsWords.ahead(settings.weeksAhead)).detailed().fixedSize(horizontal: false, vertical: true)
+            Text(SettingsWords.ahead(settings.weeksAhead)).described()
             if horizon == .playoffs { weight(asked.playoffWeight ?? settings.playoffWeight).padding(.top, 8) }
         }
     }
@@ -170,7 +179,7 @@ private struct Forecast: View {
                 if !isHeld { settle(now) }
             }
             .feels(.tick, shown)
-            Text("How much each fantasy playoff week counts. A regular week is 1×.").detailed().fixedSize(horizontal: false, vertical: true)
+            Text("How much each fantasy playoff week counts. A regular week is 1×.").described()
         }
     }
     private func settle(_ now: Double) {
@@ -190,9 +199,9 @@ private struct OnOff: View {
 
     var body: some View {
         Switch(isOn: $isOn) {
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: 3) {
                 Text(name).textRole(.body)
-                Text(detail).detailed()
+                Text(detail).described()
             }
             .fixedSize(horizontal: false, vertical: true)
         }
@@ -202,27 +211,18 @@ private struct OnOff: View {
 /// A name, and at the end of the line its control or what it is set to. All are one height, so that they stand evenly down a card.
 private struct Setting<Control: View>: View {
     private let name: String
-    private let detail: String?
     private let control: Control
     @Environment(\.dynamicTypeSize) private var size
 
-    init(_ name: String, detail: String? = nil, @ViewBuilder control: () -> Control) {
+    init(_ name: String, @ViewBuilder control: () -> Control) {
         self.name = name
-        self.detail = detail
         self.control = control()
     }
 
     var body: some View {
         Beside(spacing: 12) {
-            if let detail {
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(name).textRole(.body)
-                    RowNote(detail)
-                }
-            } else {
-                // The control says it too.
-                Text(name).textRole(.body).fixedSize().accessibilityHidden(true)
-            }
+            // The control says it too.
+            Text(name).textRole(.body).fixedSize().accessibilityHidden(true)
             if !size.isAccessibilitySize { Spacer(minLength: 0) }
             control
         }
@@ -242,4 +242,9 @@ private struct Fixed: View {
     var body: some View {
         Text(value).textRole(.body).foregroundStyle(Ink.detail).multilineTextAlignment(.trailing).accessibilityLabel(Spoken.sentence([name, value]))
     }
+}
+
+extension View {
+    /// A sentence or two about a setting, whose lines stand further apart than a row's second line does.
+    fileprivate func described() -> some View { detailed().lineSpacing(3).fixedSize(horizontal: false, vertical: true) }
 }

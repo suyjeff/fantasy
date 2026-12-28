@@ -90,7 +90,8 @@ public struct BigFigure: View {
   }
 }
 
-/// Two or three figures that are the answer to the page's question, joined, each in its own colour.
+/// Two or three figures that are the answer to the page's question, joined, each in its own colour. The last ends at its own end, as
+/// the second side of a `Pair` does.
 public struct FigureTiles: View {
   private let items: [StatItem]
   @Environment(\.dynamicTypeSize) private var size
@@ -103,20 +104,18 @@ public struct FigureTiles: View {
     let layout = stacked ? AnyLayout(VStackLayout(spacing: Card.seam)) : AnyLayout(HStackLayout(spacing: Card.seam))
     layout {
       ForEach(Array(items.enumerated()), id: \.element) { index, item in
-        let ink = item.tone.ink ?? .insight
+        let (ink, fill): (Ink, Ink) = item.tone == .pos ? (.gain, .gainFill) : item.tone == .neg ? (.loss, .lossFill) : (.insight, .insightFill)
+        let side: HorizontalAlignment = stacked || index == 0 ? .leading : index == items.count - 1 ? .trailing : .center
         let shape = Joined.shape(first: index == 0, last: index == items.count - 1, stacked: stacked, outer: 28, inner: 8)
-        VStack(alignment: .leading, spacing: 0) {
+        VStack(alignment: side, spacing: 0) {
           Text(item.value).textRole(.large).lineLimit(1).minimumScaleFactor(0.7).contentTransition(.numericText())
           Text(item.label).textRole(.label)
         }
         .foregroundStyle(ink)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity, alignment: Alignment(horizontal: side, vertical: .center))
         .padding(.horizontal, 20)
         .padding(.vertical, 14)
-        .background {
-          shape.fill(Ink.panel)
-          if item.tone.ink == nil { shape.fill(Ink.insightFill) } else { shape.fill(ink.opacity(Wash.pill)) }
-        }
+        .background(fill, in: shape)
         .overlay { if contrast == .increased { shape.strokeBorder(ink, lineWidth: 1) } }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(item.spoken)
