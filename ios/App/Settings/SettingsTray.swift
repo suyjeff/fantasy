@@ -47,13 +47,13 @@ struct SettingsTray: View {
             if !seasons.isEmpty {
                 Setting("Season") { OptionMenu("Season", selection: app.choice(of: seasons), options: seasons.map { .init($0.id, $0.name) }, look: .value) }
             }
-            ListRow(account.label, detail: account.value) {} figures: {
+            Setting(account.label, detail: account.value) {
                 Button("Switch") { switching = true }.contentAction().accessibilityLabel(asked.provider == .espn ? "Switch League" : "Switch User")
             }
             // ESPN has no way back to the seasons before.
             if asked.provider != .espn {
                 Opens(.champions, said: "Past Champions") {
-                    ListRow("Past Champions") {} detail: {} figures: { IconImage(.forward, size: 18).foregroundStyle(Ink.detail) }
+                    Setting("Past Champions") { IconImage(.forward, size: 18).foregroundStyle(Ink.detail) }
                 }
             }
         }
@@ -61,15 +61,15 @@ struct SettingsTray: View {
 
     private var notifications: some View {
         Panel("Notifications and Sounds") {
-            VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: 20) {
                 OnOff("Weekly Power Rank", "Sent when it comes out, usually Tuesday at 6 AM Eastern.", isOn: Binding { app.tellsReveal } set: { on in Task { await app.tellReveal(on) } })
                 if app.refused, let settings = URL(string: UIApplication.openNotificationSettingsURLString) {
                     Reasons([Reason("Notifications are off for CeeEmCee in iOS Settings.", .warn)])
                     Button("Open iOS Settings") { open(settings) }.contentAction()
                 }
-                SoftLine()
                 OnOff("Sounds", "Played for taps, choices and results. Silent mode turns them off too.", isOn: Binding { app.sounds } set: { app.sounds = $0 })
             }
+            .padding(.top, 6)
         }
     }
 
@@ -199,25 +199,34 @@ private struct OnOff: View {
     }
 }
 
-/// A name, and at the end of the line its control or what it is set to.
+/// A name, and at the end of the line its control or what it is set to. All are one height, so that they stand evenly down a card.
 private struct Setting<Control: View>: View {
     private let name: String
+    private let detail: String?
     private let control: Control
     @Environment(\.dynamicTypeSize) private var size
 
-    init(_ name: String, @ViewBuilder control: () -> Control) {
+    init(_ name: String, detail: String? = nil, @ViewBuilder control: () -> Control) {
         self.name = name
+        self.detail = detail
         self.control = control()
     }
 
     var body: some View {
         Beside(spacing: 12) {
-            // The control says it too.
-            Text(name).textRole(.body).fixedSize().accessibilityHidden(true)
+            if let detail {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(name).textRole(.body)
+                    RowNote(detail)
+                }
+            } else {
+                // The control says it too.
+                Text(name).textRole(.body).fixedSize().accessibilityHidden(true)
+            }
             if !size.isAccessibilitySize { Spacer(minLength: 0) }
             control
         }
-        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+        .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
     }
 }
 
