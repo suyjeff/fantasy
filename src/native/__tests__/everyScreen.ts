@@ -5,7 +5,7 @@
 import { encodeDeal } from '@/engine/tradeShare'
 import type { Host, KeyStore } from '@/data/host'
 import type { Engine, ScreenName } from '..'
-import type { DealArg, JobKind, JobSlice, LineupSlice, LoadedSlice, MatchupRow, MoveLine, PathsSlice, PlayersSlice, RosterSlice, StandingsSlice, TradeCard, TradeIdeasSlice, WaiversSlice, WeekSlice, WhatIfSlice } from '../types'
+import type { DealArg, JobKind, JobSlice, LineupSlice, LoadedSlice, MatchupRow, MoveLine, PastWeekSlice, PathsSlice, PlayersSlice, RosterSlice, StandingsSlice, TradeCard, TradeIdeasSlice, WaiversSlice, WeekSlice, WhatIfSlice } from '../types'
 
 export type Case = { arg: object; out: unknown }
 /** What the walk needs to know of the league that no screen says. */
@@ -54,7 +54,9 @@ export const everyScreen = (engine: Engine, { me, teams, week: now }: League): R
 
   const week = get<WeekSlice>('week')
   const pair = (m: MatchupRow | null | undefined) => m && { a: m.a.team.id, b: m.b.team.id }
-  get('matchup', firsts(pair(week.matchup), pair(week.others[0])).slice(0, 2))
+  const last = week.past.at(-1)
+  const before = get<PastWeekSlice | null>('pastWeek', firsts(last?.week, week.past[0]?.week).map((x) => ({ week: x })))
+  get('matchup', [...firsts(pair(week.matchup), pair(week.others[0])).slice(0, 2), ...firsts(pair(before?.matchup ?? before?.others[0])).map((x) => ({ ...x, week: last!.week }))])
   get('game', firsts(week.games.find((g) => g.mine.length || g.theirs.length)?.key, week.games.find((g) => g.state !== 'pre')?.key, week.games.at(-1)?.key).slice(0, 2).map((key) => ({ key })))
   get('plays')
   get('widget')

@@ -42,8 +42,10 @@ extension RGB {
 }
 
 /// What is behind, for a ring that sets one picture off another.
-struct Behind: ShapeStyle {
-  func resolve(in environment: EnvironmentValues) -> Color {
+public struct Behind: ShapeStyle {
+  public init() {}
+
+  public func resolve(in environment: EnvironmentValues) -> Color {
     let ink: Ink = switch environment.ground {
     case .page: .page
     case .panel: .panel

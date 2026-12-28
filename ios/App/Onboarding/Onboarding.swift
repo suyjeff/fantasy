@@ -57,9 +57,9 @@ struct Onboarding: View {
 
     private var head: some View {
         VStack(alignment: .leading, spacing: 4) {
-            IconImage(.league, size: 30).foregroundStyle(Ink.accent)
+            IconImage(.league, size: 30).foregroundStyle(Ink.onHero)
                 .frame(width: 60, height: 60)
-                .background(Ink.accentFill, in: .rect(cornerRadius: 20, style: .continuous))
+                .background(Ink.hero, in: .rect(cornerRadius: 20, style: .continuous))
                 .dynamicTypeSize(...DynamicTypeSize.large)
                 .padding(.bottom, 12)
                 .accessibilityHidden(true)

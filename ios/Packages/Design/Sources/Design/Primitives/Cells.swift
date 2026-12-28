@@ -164,10 +164,11 @@ public struct WeekTiles: View {
   private var strip: some View { HStack(spacing: 8) { ForEach(weeks) { tile($0) } } }
 
   private func tile(_ week: WeekTile) -> some View {
-    VStack(spacing: 0) {
+    VStack(spacing: 6) {
       Jersey(week.opponent, number: "\(week.week)", size: 34).grows()
-      Text(week.opponent ?? "Bye").textRole(.detail).padding(.top, 8)
-      Text(week.figure).textRole(.figure)
+      Text(week.opponent ?? "Bye").textRole(.detail)
+      // Allo's, as the number on the jersey is.
+      Text(week.figure).textRole(.title)
     }
     .lineLimit(1)
     .foregroundStyle(Ink.words)

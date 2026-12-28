@@ -3,6 +3,13 @@ import Slices
 
 /// What the Team tab and its two trays say. Every figure comes from the slice as it is written there.
 public enum TeamWords {
+  /// How sure the pick is, by how far ahead of the next his odds to score the most are. Whose name it is stands beside it.
+  public static func verdict(_ slice: StartSitSlice) -> String {
+    guard slice.pick != nil else { return "No clear pick" }
+    let odds = slice.options.compactMap(\.top.n).sorted(by: >)
+    return odds.count > 1 && odds[0] - odds[1] >= 0.2 ? "Clear pick" : "Close call"
+  }
+
   /// One change to make: whoever has the slot now, or nobody, and who should.
   public struct Change: Equatable, Sendable {
     public var row: LineupRow

@@ -23,7 +23,7 @@ struct SeasonTray: View {
             }
             return slice
         } content: { (slice: PlayedSeasonSlice) in
-            TrayPage("Simulated Season", shows: .season) { SeasonPage(slice: slice, tally: tally, isPicked: app.whatIf.map { !WhatIfWords.untouched($0) } ?? false) }
+            TrayPage("Simulated Season", shows: .season) { SeasonPage(slice: slice, tally: tally) }
                 .safeAreaBar(edge: .bottom, spacing: 0) {
                     Button("Play Again") { seed = Int.random(in: 0..<1_000_000_000) }.contentAction(main: true, wide: true).accessibilityIdentifier("again").onPage()
                 }
@@ -35,11 +35,8 @@ struct SeasonTray: View {
 private struct SeasonPage: View {
     let slice: PlayedSeasonSlice
     let tally: SeasonWords.Tally
-    /// Some results are yours and not chance's.
-    let isPicked: Bool
 
     var body: some View {
-        Banner(tally.words ?? "Every game left, played out once\(isPicked ? " with your picks" : "")", icon: .book).accessibilityIdentifier("tally").onPage()
         if let final = SeasonWords.final(slice) {
             FinalCard(final: final)
         } else if let champion = slice.champion {
@@ -51,14 +48,25 @@ private struct SeasonPage: View {
                     HStack(spacing: 12) {
                         if let team = slice.standings.first(where: { $0.team.mine })?.team { Crest(team: team, size: 44) }
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("Your Season").textRole(.title).accessibilityAddTraits(.isHeader)
+                            Beside(spacing: 8) {
+                                Text("Your Season").textRole(.title).accessibilityAddTraits(.isHeader).frame(maxWidth: .infinity, alignment: .leading)
+                                Pill(mine.in ? "Made Playoffs" : "Missed Playoffs", tone: mine.in ? .pos : .neg)
+                            }
                             if let yours = slice.stories.first(where: { $0.kind == .you }), !yours.parts.isEmpty { Text(WeekWords.text(yours.parts)).detailed() }
                         }
                         .fixedSize(horizontal: false, vertical: true)
                     }
-                    StatCells([StatItem("Record", mine.record), StatItem("Seed", Figures.place(mine.seed)), StatItem("Playoffs", mine.in ? "Made" : "Missed", tone: mine.in ? .pos : .neg)])
+                    StatCells([StatItem("Record", mine.record), StatItem("Seed", Figures.place(mine.seed))])
                 }
             }
+        }
+        // One season is chance. Several start to say something.
+        if let spoken = tally.spoken {
+            Panel("After \(tally.seasons) Simulations") {
+                StatCells([StatItem("Made playoffs", "\(tally.made) of \(tally.seasons)"), StatItem("Won the title", "\(tally.titles) of \(tally.seasons)")])
+            }
+            .said(spoken)
+            .accessibilityIdentifier("tally")
         }
         let moments = SeasonWords.moments(slice)
         if !moments.isEmpty {
@@ -82,53 +90,60 @@ private struct SeasonPage: View {
     }
 }
 
-/// The game for the title, on gold: the two who played it facing each other, the cup on whoever won.
+/// The game for the title, on gold: the two who played it leaning into each other, and under them how it went, the cup by whoever
+/// won.
 private struct FinalCard: View {
     let final: SeasonWords.Game
     @Environment(\.dynamicTypeSize) private var size
 
     var body: some View {
+        let stacked = size.isAccessibilitySize
         VStack(spacing: 16) {
             Text("Championship").textRole(.title).accessibilityAddTraits(.isHeader)
-            let layout = size.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 16)) : AnyLayout(HStackLayout(alignment: .top, spacing: 6))
+            HStack(spacing: -10) {
+                crest(final.winner, leaning: -9)
+                crest(final.loser, leaning: 9)
+            }
+            .overlay {
+                Text("vs").lettering(14).foregroundStyle(Ink.gold)
+                    .frame(width: 38, height: 38)
+                    .background(Ink.onGold, in: .circle)
+                    .background { Circle().fill(Ink.gold).padding(-4) }
+            }
+            .padding(.vertical, 8)
+            .dynamicTypeSize(...DynamicTypeSize.large)
+            .accessibilityHidden(true)
+            let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 16)) : AnyLayout(HStackLayout(alignment: .top, spacing: 16))
             layout {
-                side(final.winner, final.scores.winner, won: true)
-                Text("vs").lettering(14)
-                    .frame(width: 36, height: 36)
-                    .background(Ink.onGold.opacity(0.13), in: .circle)
-                    // Level with the pictures.
-                    .padding(.top, size.isAccessibilitySize ? 0 : 20)
-                    .dynamicTypeSize(...DynamicTypeSize.large)
-                    .accessibilityHidden(true)
-                side(final.loser, final.scores.loser, won: false)
+                side(final.winner, final.scores.winner, won: true, trails: false)
+                side(final.loser, final.scores.loser, won: false, trails: !stacked)
             }
         }
         .foregroundStyle(Ink.onGold)
-        .padding(18)
+        .padding(Card.inset)
         .frame(maxWidth: .infinity)
         .background(Ink.gold, in: .rect(cornerRadius: Card.radius, style: .continuous))
         .onPage()
     }
 
-    private func side(_ team: TeamRef, _ score: String, won: Bool) -> some View {
+    /// Edged in the card's colour, so that the one in front stands clear of the other.
+    private func crest(_ team: TeamRef, leaning: Double) -> some View {
+        Crest(team: team, size: 108)
+            .background { RoundedRectangle(cornerRadius: 34, style: .continuous).fill(Ink.gold).padding(-4) }
+            .rotationEffect(.degrees(leaning))
+    }
+
+    private func side(_ team: TeamRef, _ score: String, won: Bool, trails: Bool) -> some View {
         Opens(.team(team.id), said: Spoken.sentence([team.name, won ? "champion" : "runner-up", "\(Spoken.figure(score)) points"]), press: .tile) {
-            VStack(spacing: 0) {
-                Crest(team: team, size: 76)
-                    .overlay(alignment: .bottomTrailing) {
-                        if won {
-                            IconImage(.trophy, size: 20).foregroundStyle(Ink.gold)
-                                .frame(width: 36, height: 36)
-                                .background(Ink.onGold, in: .circle)
-                                .overlay { Circle().stroke(Ink.gold, lineWidth: 3) }
-                                .offset(x: 11, y: 9)
-                                .dynamicTypeSize(...DynamicTypeSize.large)
-                        }
-                    }
-                Text(team.name).textRole(won ? .title : .body).nameLines(team.name, size.isAccessibilitySize ? 4 : 2).minimumScaleFactor(0.8).padding(.top, 14)
-                Text(score).textRole(.hero, quiet: !won).lineLimit(1).minimumScaleFactor(0.7).padding(.top, 2)
+            VStack(alignment: trails ? .trailing : .leading, spacing: 2) {
+                Text(team.name).textRole(won ? .title : .body).nameLines(team.name, size.isAccessibilitySize ? 4 : 2).minimumScaleFactor(0.8)
+                HStack(spacing: 8) {
+                    Text(score).textRole(.hero, quiet: !won).lineLimit(1).minimumScaleFactor(0.7)
+                    if won { IconImage(.trophy, size: 26) }
+                }
             }
-            .multilineTextAlignment(.center)
-            .frame(maxWidth: .infinity)
+            .multilineTextAlignment(trails ? .trailing : .leading)
+            .frame(maxWidth: .infinity, alignment: trails ? .topTrailing : .topLeading)
         }
     }
 }

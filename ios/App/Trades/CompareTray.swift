@@ -85,7 +85,7 @@ private struct ComparePage: View {
                 .padding(.top, 16)
                 .padding(.bottom, 10)
             }
-            Panel { measures }
+            Panel("Trade Impact") { measures }
         default:
             Panel {
                 heads.padding(.bottom, 8)

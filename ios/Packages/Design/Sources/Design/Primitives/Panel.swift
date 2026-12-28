@@ -15,13 +15,15 @@ public enum Card {
 /// A section of a page: a card with its title and its content, and the space to the next one.
 public struct Panel<Side: View, Content: View>: View {
   private let title: String?
+  private let badge: TitleBadge?
   private let inset: CGFloat
   private let side: Side
   private let content: Content
 
   /// `side` is at the title's other end: what the figures under it are, or the menu that changes them.
-  public init(_ title: String? = nil, inset: CGFloat = Card.inset, @ViewBuilder side: () -> Side, @ViewBuilder content: () -> Content) {
+  public init(_ title: String? = nil, badge: TitleBadge? = nil, inset: CGFloat = Card.inset, @ViewBuilder side: () -> Side, @ViewBuilder content: () -> Content) {
     self.title = title
+    self.badge = badge
     self.inset = inset
     self.side = side()
     self.content = content()
@@ -30,7 +32,7 @@ public struct Panel<Side: View, Content: View>: View {
   public var body: some View {
     VStack(alignment: .leading, spacing: 0) {
       if title != nil || Side.self != EmptyView.self {
-        CardHead(title) { side }.padding(.bottom, 10)
+        CardHead(title, badge: badge) { side }.padding(.bottom, 10)
       }
       content
     }
@@ -48,13 +50,22 @@ extension Panel where Side == EmptyView {
   }
 }
 
+/// An icon in its tone before a card's title, for two cards that say opposite things of the same kind.
+public struct TitleBadge: Sendable {
+  let icon: Icon
+  let tone: Tone
+  public init(_ icon: Icon, _ tone: Tone) { (self.icon, self.tone) = (icon, tone) }
+}
+
 /// A title and what stands at its other end, which goes under it where the two don't fit.
 struct CardHead<Side: View>: View {
   private let title: String?
+  private let badge: TitleBadge?
   private let side: Side
 
-  init(_ title: String?, @ViewBuilder side: () -> Side) {
+  init(_ title: String?, badge: TitleBadge? = nil, @ViewBuilder side: () -> Side) {
     self.title = title
+    self.badge = badge
     self.side = side()
   }
 
@@ -76,7 +87,21 @@ struct CardHead<Side: View>: View {
   }
 
   @ViewBuilder private var words: some View {
-    if let title { Text(title).textRole(.title).foregroundStyle(Ink.words).accessibilityAddTraits(.isHeader) }
+    if let title {
+      let name = Text(title).textRole(.title).foregroundStyle(Ink.words).accessibilityAddTraits(.isHeader)
+      if let badge {
+        HStack(spacing: 9) {
+          IconImage(badge.icon, size: 16).toned(badge.tone)
+            .frame(width: 28, height: 28)
+            .background((badge.tone.ink ?? .words).opacity(Wash.pill), in: .circle)
+            .dynamicTypeSize(...DynamicTypeSize.large)
+            .accessibilityHidden(true)
+          name
+        }
+      } else {
+        name
+      }
+    }
   }
 }
 

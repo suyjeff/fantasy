@@ -28,16 +28,14 @@ public struct Pair<Side: View>: View {
     case condensed
     /// Among a card's own rows.
     case inset
-    /// On the page, each side a card with a title and a list.
-    case cards
+    /// One card on the page with a side at each edge and the mark between them.
+    case open
 
-    var outer: CGFloat { switch self { case .full: 28; case .small: 24; case .condensed: 20; case .inset: 16; case .cards: Card.radius } }
+    var outer: CGFloat { switch self { case .full: 28; case .small: 24; case .condensed: 20; case .inset: 16; case .open: Card.radius } }
     var inner: CGFloat { self == .inset ? 5 : 8 }
-    var gap: CGFloat { self == .full || self == .condensed ? 4 : 6 }
-    var padding: CGFloat { switch self { case .full, .cards: 16; case .small, .condensed: 14; case .inset: 12 } }
-    var ground: Ground { self == .small || self == .cards ? .panel : .box }
-    /// Both sides read from the left, as lists do.
-    var lists: Bool { self == .inset || self == .cards }
+    var gap: CGFloat { switch self { case .full, .condensed: 4; case .small, .inset: 6; case .open: 12 } }
+    var padding: CGFloat { switch self { case .full, .inset: 16; case .small, .condensed: 14; case .open: 0 } }
+    var ground: Ground { self == .small ? .panel : .box }
   }
 
   private let size: Size
@@ -60,16 +58,26 @@ public struct Pair<Side: View>: View {
   }
 
   public var body: some View {
+    if size == .open { sides.padding(Card.inset).ground(.panel, in: Card.shape) } else { sides }
+  }
+
+  @ViewBuilder private var sides: some View {
     let stacked = type.isAccessibilitySize
     let layout = stacked ? AnyLayout(VStackLayout(spacing: size.gap)) : AnyLayout(HStackLayout(spacing: size.gap))
     layout {
-      half(.first, stacked)
-        // On the seam, however tall each side is.
-        .overlay(alignment: stacked ? .bottom : .trailing) {
-          PairMiddle(mark: mark, isSmall: isSmall, isStacked: stacked).offset(x: stacked ? 0 : (middle + size.gap) / 2, y: stacked ? (middle + size.gap) / 2 : 0)
-        }
-        .zIndex(1)
-      half(.second, stacked)
+      if size == .open {
+        side(.first, stacked)
+        PairMiddle(mark: mark, isSmall: false, isStacked: stacked)
+        side(.second, stacked)
+      } else {
+        half(.first, stacked)
+          // On the seam, however tall each side is.
+          .overlay(alignment: stacked ? .bottom : .trailing) {
+            PairMiddle(mark: mark, isSmall: isSmall, isStacked: stacked).offset(x: stacked ? 0 : (middle + size.gap) / 2, y: stacked ? (middle + size.gap) / 2 : 0)
+          }
+          .zIndex(1)
+        half(.second, stacked)
+      }
     }
     .fixedSize(horizontal: false, vertical: true)
   }
@@ -81,17 +89,20 @@ public struct Pair<Side: View>: View {
     if let themes { filled(place, stacked).themed(place == .first ? themes.0 : themes.1) } else { filled(place, stacked) }
   }
 
-  private func filled(_ place: PairPlace, _ stacked: Bool) -> some View {
-    let trails = place == .second && !size.lists && !stacked
-    let (out, seam) = (size.outer, size.inner)
-    let first = place == .first
+  /// The second reads from its outer edge in, unless it is under the first.
+  private func side(_ place: PairPlace, _ stacked: Bool) -> some View {
+    let trails = place == .second && !stacked
     return VStack(alignment: trails ? .trailing : .leading, spacing: 0) { side(place) }
       .multilineTextAlignment(trails ? .trailing : .leading)
       .environment(\.trails, trails)
       .padding(size.padding)
-      // Clear of the mark, which is over the end of one side and the start of the other.
-      .padding(first ? .trailing : .leading, size.lists && !stacked && middle > 0 ? 8 : 0)
       .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: trails ? .topTrailing : .topLeading)
+  }
+
+  private func filled(_ place: PairPlace, _ stacked: Bool) -> some View {
+    let (out, seam) = (size.outer, size.inner)
+    let first = place == .first
+    return side(place, stacked)
       .ground(
         mine == place || themes != nil ? .hero : isMatchup && mine != nil ? .rival : size.ground,
         in: UnevenRoundedRectangle(
@@ -283,10 +294,12 @@ private struct FullHalf: View {
     }
     // As tall for a long name as for a short one, so the two scores stand level.
     .frame(height: big ? nil : names)
-    PairScore(side: side, role: .hero, isDecided: isDecided).minimumScaleFactor(0.6).padding(.top, 8)
-    if side.won {
-      WonMark().padding(.top, 2)
-    } else if let expected = side.expected {
+    Outward {
+      PairScore(side: side, role: .hero, isDecided: isDecided).minimumScaleFactor(0.6)
+      if side.won { WonMark() }
+    }
+    .padding(.top, 8)
+    if let expected = side.expected {
       Text(expected).textRole(.smallFigure, quiet: true).foregroundStyle(Ink.detail).lineLimit(1)
     }
   }
@@ -307,7 +320,7 @@ private struct SmallHalf: View {
     .frame(height: big ? nil : names)
     Outward(alignment: side.won ? .center : .firstTextBaseline) {
       PairScore(side: side, role: .large, isDecided: isDecided)
-      if side.won { WonMark(small: true) } else if let expected = side.expected { Text(expected).textRole(.smallFigure, quiet: true).foregroundStyle(Ink.detail) }
+      if side.won { WonMark() } else if let expected = side.expected { Text(expected).textRole(.smallFigure, quiet: true).foregroundStyle(Ink.detail) }
     }
     .lineLimit(1)
     .padding(.top, 4)
@@ -326,26 +339,20 @@ private struct PairScore: View {
   }
 }
 
-/// Who won, as solid as anything on the card. Beside a small score there is room for the cup alone.
+/// The cup beside who won, or beside their score.
 public struct WonMark: View {
-  private let isSmall: Bool
-  @ScaledMetric(relativeTo: .footnote) private var height = 24.0
+  @ScaledMetric(relativeTo: .footnote) private var side = 24.0
 
-  public init(small: Bool = false) { isSmall = small }
+  public init() {}
 
   public var body: some View {
-    HStack(spacing: 4) {
-      IconImage(.trophy, size: 15, relativeTo: .footnote)
-      if !isSmall { Text("Won").textRole(.label) }
-    }
-    .foregroundStyle(Behind())
-    .padding(.horizontal, isSmall ? 0 : 9)
-    .frame(minWidth: height, minHeight: height)
-    .background(Ink.words, in: Capsule())
-    .fixedSize()
-    .accessibilityElement(children: .ignore)
-    .accessibilityLabel("Won")
-    .accessibilityAddTraits(.isStaticText)
+    IconImage(.trophy, size: 15, relativeTo: .footnote)
+      .foregroundStyle(Behind())
+      .frame(width: side, height: side)
+      .background(Ink.words, in: .circle)
+      .accessibilityElement(children: .ignore)
+      .accessibilityLabel("Won")
+      .accessibilityAddTraits(.isStaticText)
   }
 }
 

@@ -26,8 +26,8 @@ struct RosterPart: View {
 
     @ViewBuilder private func page(_ slice: RosterSlice) -> some View {
         let players = slice.rows.map(\.player)
-        FactPanel(title: "Strengths", facts: slice.strengths, players: players)
-        FactPanel(title: "Weaknesses", facts: slice.weaknesses, players: players)
+        FactPanel(title: "Strengths", badge: .init(.strength, .pos), facts: slice.strengths, players: players)
+        FactPanel(title: "Weaknesses", badge: .init(.weakness, .neg), facts: slice.weaknesses, players: players)
         let news = TeamWords.news(slice.rows)
         if !news.isEmpty {
             Panel("Player News") {
@@ -75,12 +75,13 @@ private struct RosterRow: View {
 /// What holds a team up, or back, each beside the players behind it.
 struct FactPanel: View {
     let title: String
+    let badge: TitleBadge
     let facts: [Fact]
     let players: [PlayerRef]
 
     var body: some View {
         if !facts.isEmpty {
-            Panel(title) {
+            Panel(title, badge: badge) {
                 if facts.contains(where: { $0.unit == .perWeek }) { Text("pts/wk").accessibilityHidden(true) }
             } content: {
                 Lines(facts) { row($0) }

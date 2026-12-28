@@ -22,7 +22,6 @@ struct FiguresPage: View {
         FigureTiles([StatItem("Points gained", "+4.5"), StatItem("Win odds", "+2.3%", tone: .pos)])
         Panel("Side by Side") {
             Comparison([.init("Pts/wk", ["+3.2", "+1.4"], best: 0), .init("Odds they accept", ["31%", "64%"], best: 1), .init("Bench", ["0.0", "0.0"], best: nil)], names: ["Trade A", "Trade B"])
-            Comparison([.init("Pts/wk", ["+13.2", "+1.4", "−2.0", "+10.8"], best: 0)], names: ["Trade A", "Trade B", "Trade C", "Trade D"]).padding(.top, 16)
         }
         Panel("In a Sentence") {
             ProseText([.words("Adds "), .figure("+3.2", .pos), .words(" a week at receiver and costs "), .figure("−1.1", .neg), .words(" at running back until week 9.")])
@@ -39,9 +38,9 @@ struct ChartsPage: View {
     @State private var play: String? = "a"
     /// You at the right end: a touchdown, two field goals through the same posts, and a long gain. Theirs at the left.
     private let marks = [
-        FieldMark("a", isMine: true, isScore: true, from: .init(0.62, 0.45), to: .init(0.95, 0.3)), FieldMark("b", isMine: true, isScore: true, from: .init(0.8, 0.5), to: .init(0.96, 0.5)),
-        FieldMark("c", isMine: true, isScore: true, from: .init(0.76, 0.52), to: .init(0.96, 0.52)), FieldMark("d", isMine: true, isScore: false, from: .init(0.3, 0.55), to: .init(0.58, 0.2)),
-        FieldMark("e", isMine: false, isScore: true, from: .init(0.3, 0.5), to: .init(0.05, 0.7)), FieldMark("f", isMine: false, isScore: false, from: .init(0.7, 0.5), to: .init(0.42, 0.82)),
+        FieldMark("a", isMine: true, isScore: true, icon: .touchdown, from: .init(0.62, 0.45), to: .init(0.95, 0.3)), FieldMark("b", isMine: true, isScore: true, icon: .fieldGoal, from: .init(0.8, 0.5), to: .init(0.96, 0.5)),
+        FieldMark("c", isMine: true, isScore: true, icon: .fieldGoal, from: .init(0.76, 0.52), to: .init(0.96, 0.52)), FieldMark("d", isMine: true, isScore: false, icon: .bigPlay, from: .init(0.3, 0.55), to: .init(0.58, 0.2)),
+        FieldMark("e", isMine: false, isScore: true, icon: .touchdown, from: .init(0.3, 0.5), to: .init(0.05, 0.7)), FieldMark("f", isMine: false, isScore: false, icon: .alert, from: .init(0.7, 0.5), to: .init(0.42, 0.82)),
     ]
 
     var body: some View {

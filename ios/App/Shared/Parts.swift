@@ -34,31 +34,43 @@ struct PartPage<Content: View>: View {
     }
 }
 
-/// A tab that is one page: its name, large, and what stands at the other end. It stays while the page goes under it.
-struct TabHead<Side: View>: View {
+/// A tab that is one page: its name, large, what stands at the other end, and a line of its own under them. It stays while the
+/// page goes under it, blurred only as much as the system does it.
+struct TabHead<Side: View, Under: View>: View {
     let title: String
+    /// Under the title it opens, or closes, what else there is of this tab.
+    var isOpen: Binding<Bool>?
     @ViewBuilder let side: Side
+    @ViewBuilder let under: Under
 
     var body: some View {
-        HStack(spacing: 12) {
-            Text(title).textRole(.hero).lineLimit(1).minimumScaleFactor(0.6).accessibilityAddTraits(.isHeader).accessibilityIdentifier("title")
-            Spacer(minLength: 0)
-            side
-        }
-        .frame(minHeight: 44)
-        .onPage()
-        // The page ends under it, and doesn't show through: words over words read as neither.
-        .background {
-            Rectangle().fill(Ink.page)
-                .mask {
-                    VStack(spacing: 0) {
-                        Rectangle()
-                        LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: Card.gap + 4)
+        VStack(spacing: 10) {
+            HStack(spacing: 8) {
+                Text(title).textRole(.hero).lineLimit(1).minimumScaleFactor(0.6).accessibilityAddTraits(.isHeader).accessibilityIdentifier("title")
+                    .onTapGesture { isOpen?.wrappedValue.toggle() }
+                if let isOpen {
+                    Button { isOpen.wrappedValue.toggle() } label: {
+                        IconImage(.down, size: 18).rotationEffect(.degrees(isOpen.wrappedValue ? 180 : 0))
+                            .frame(width: 32, height: 32)
+                            .background(Ink.words.opacity(0.08), in: .circle)
+                            .frame(minWidth: 44, minHeight: 44, alignment: .leading)
+                            .contentShape(Rectangle())
                     }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Other Weeks")
+                    .accessibilityValue(isOpen.wrappedValue ? "Shown" : "Hidden")
+                    .accessibilityIdentifier("other weeks")
                 }
-                .padding(.bottom, -4)
-                .ignoresSafeArea(edges: .top)
+                Spacer(minLength: 4)
+                side
+            }
+            .frame(minHeight: 44)
+            under
         }
+        .foregroundStyle(Ink.words)
+        .motion(.move, value: isOpen?.wrappedValue)
+        .feels(.tap, isOpen?.wrappedValue)
+        .onPage()
     }
 }
 

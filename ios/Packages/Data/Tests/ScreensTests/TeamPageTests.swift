@@ -20,6 +20,15 @@ import Testing
       if let swap = row.swap { #expect(row.against.first?.id == swap.player.id) }
     }
   }
+  @Test("How sure a pick is said to be is as far as its odds are apart") func verdict() throws {
+    let several = try read("wk13", "startSit", StartSitSlice.self).first { $0.options.count == 3 }
+    var slice = try #require(several)
+    #expect(slice.options.map(\.top.text) == ["62%", "23%", "15%"] && TeamWords.verdict(slice) == "Clear pick")
+    slice.options[1].top.n = 0.45
+    #expect(TeamWords.verdict(slice) == "Close call")
+    slice.pick = nil
+    #expect(TeamWords.verdict(slice) == "No clear pick")
+  }
   @Test("Start or sit answers in the order it was asked, which is how its tray knows itself", arguments: try! Golden.leagues()) func order(_ league: String) throws {
     for asked in try Golden.cases(league, "startSit") {
       let slice = try JSONDecoder().decode(StartSitSlice.self, from: asked.out.data())

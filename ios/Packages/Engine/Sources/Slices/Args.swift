@@ -135,7 +135,14 @@ public struct GradeArg: Encodable, Equatable, Sendable {
 public struct MatchupArg: Codable, Equatable, Sendable {
   public var a: TeamID
   public var b: TeamID
-  public init(_ a: TeamID, _ b: TeamID) { (self.a, self.b) = (a, b) }
+  /// One already played, or nil for this one.
+  public var week: Int?
+  public init(_ a: TeamID, _ b: TeamID, week: Int? = nil) { (self.a, self.b, self.week) = (a, b, week) }
+}
+
+public struct PastWeekArg: Codable, Equatable, Sendable {
+  public var week: Int
+  public init(_ week: Int) { self.week = week }
 }
 
 public struct GameArg: Codable, Equatable, Sendable {

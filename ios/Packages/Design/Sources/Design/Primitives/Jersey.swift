@@ -1,14 +1,12 @@
 import SwiftUI
 
-/// An NFL team as its home jersey, drawn and not fetched, with a number or a blank chest. Without a team it is grey: a bye.
+/// An NFL team as its home jersey, drawn and not fetched, cut out like a sticker, with a number or a blank chest. Without a team it is grey: a bye.
 /// A team's defense keeps the logo (`FacePicture`), so that a jersey is always a game or a team and never a player.
 public struct Jersey: View {
   private let team: String?
   private let number: String?
   private let size: CGFloat
   @ScaledMetric(relativeTo: .body) private var scale = 1.0
-  @Environment(\.colorScheme) private var scheme
-  @Environment(\.ground) private var ground
 
   public init(_ team: String?, number: String? = nil, size: CGFloat = 44) { (self.team, self.number, self.size) = (team, number, size) }
 
@@ -16,10 +14,9 @@ public struct Jersey: View {
     let side = size * scale, cloth = team.flatMap(TeamColor.jersey)
     ZStack {
       if let cloth {
+        JerseyShape().stroke(.white, style: StrokeStyle(lineWidth: side / 7, lineCap: .round, lineJoin: .round)).shadow(color: .black.opacity(0.28), radius: side / 36, y: side / 60)
         JerseyShape().fill(cloth.body.color)
         JerseyTrim(trim: cloth.trim.color).clipShape(JerseyShape())
-        // Dark cloth on a dark card has an edge of its own, and so has any on its own team's colour.
-        if ground.isFilled || scheme == .dark { JerseyShape().stroke(.white.opacity(ground.isFilled ? 0.6 : 0.28), lineWidth: side / 48) }
       } else {
         JerseyShape().fill(Ink.words.opacity(0.12))
       }

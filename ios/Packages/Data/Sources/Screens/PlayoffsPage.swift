@@ -280,10 +280,10 @@ public enum SeasonWords {
       if slice.mine?.in == true { made += 1 }
       if slice.champion?.mine == true { titles += 1 }
     }
-    /// "5 simulations so far: 3 playoff spots, 1 title", once there is more than one.
-    public var words: String? {
+    /// "5 simulations: 3 playoff spots, 1 title", once there is more than one.
+    public var spoken: String? {
       func count(_ n: Int, _ one: String) -> String { "\(n == 0 ? "no" : "\(n)") \(one)\(n == 1 ? "" : "s")" }
-      return seasons > 1 ? "\(seasons) simulations so far: \(count(made, "playoff spot")), \(count(titles, "title"))" : nil
+      return seasons > 1 ? "\(seasons) simulations: \(count(made, "playoff spot")), \(count(titles, "title"))" : nil
     }
   }
 }

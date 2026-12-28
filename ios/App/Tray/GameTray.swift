@@ -58,8 +58,11 @@ private struct GamePage: View {
                 .lineLimit(1).minimumScaleFactor(0.6)
                 .accessibilityLabel(score.map { "\($0) points" } ?? "Projected \(Spoken.figure(expected.text))")
         }
-        Text(TeamColor.name(team)).textRole(.title).lineLimit(1).minimumScaleFactor(0.8).padding(.top, 8)
-        if won { WonMark().padding(.top, 6) }
+        Outward {
+            Text(TeamColor.name(team)).textRole(.title).lineLimit(1).minimumScaleFactor(0.8)
+            if won { WonMark() }
+        }
+        .padding(.top, 8)
     }
 }
 

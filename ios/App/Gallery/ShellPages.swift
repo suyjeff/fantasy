@@ -20,6 +20,8 @@ struct CardsPage: View {
         } content: {
             Text("The two go one under the other.").textRole(.body)
         }
+        Panel("Strengths", badge: .init(.strength, .pos)) {} content: { Text("Two cards that say opposite things of the same kind.").textRole(.body) }
+        Panel("Weaknesses", badge: .init(.weakness, .neg)) {} content: { Text("The badge is the only difference.").textRole(.body) }
         GroupTitle("Other Matchups") { Text("Week 13") }
         VStack(spacing: 0) {
             ForEach(0..<3) { index in

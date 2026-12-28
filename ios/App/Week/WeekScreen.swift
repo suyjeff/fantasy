@@ -8,10 +8,15 @@ import SwiftUI
 struct WeekScreen: View {
     let league: League
     @Environment(AppModel.self) private var app
+    /// A week already played, in place of this one.
+    @State private var past: Int?
+    @State private var choosing = false
 
     var body: some View {
         Group {
-            if let shown = league.week {
+            if let past, league.week != nil {
+                PastWeekPage(week: past, league: league)
+            } else if let shown = league.week {
                 page(shown)
             } else if case .failed(let why) = league.stage {
                 Unopened(why: why, league: league)
@@ -20,10 +25,17 @@ struct WeekScreen: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .safeAreaInset(edge: .top, spacing: 0) {
-            TabHead(title: league.week.map { WeekWords.title($0.slice) } ?? "Week") { LeagueButton() }
+        .safeAreaBar(edge: .top, spacing: 0) {
+            let week = league.week?.slice
+            TabHead(title: past.map { "Week \($0)" } ?? week.map(WeekWords.title) ?? "Week", isOpen: week.map(WeekWords.hasPast) == true ? $choosing : nil) {
+                LeagueButton()
+            } under: {
+                if choosing, let week, WeekWords.hasPast(week) { WeekStrip("Week", WeekWords.stops(week).map(\.drawn), selection: $past) }
+            }
         }
+        .scrollEdgeEffectStyle(.soft, for: .top)
         .background(Ink.page)
+        .onChange(of: league.asked) { (past, choosing) = (nil, false) }
     }
 
     private func page(_ shown: Shown<WeekSlice>) -> some View {
@@ -39,9 +51,54 @@ struct WeekScreen: View {
                 if !fresh.retry, shown.current { FreshnessLine(line: fresh, league: league) }
             }
         }
-        .scrollEdgeEffectHidden(true, for: .top)
         .refreshable { await league.pull() }
     }
+}
+
+/// A week already played: your matchup in it and who started for you, and how the others went.
+private struct PastWeekPage: View {
+    let week: Int
+    let league: League
+
+    var body: some View {
+        Asked(league, about: .tab(.week), again: week) {
+            try await league.ask(.pastWeek, PastWeekArg(week))
+        } content: { (slice: PastWeekSlice) in
+            ScrollView {
+                VStack(spacing: 0) {
+                    if let row = slice.matchup { opens(row) { MatchupHeader(row: row) } }
+                    if !slice.starters.isEmpty {
+                        Panel("Your Starters") {
+                            Lines(slice.starters) { side in
+                                if let player = side.player {
+                                    // How he is today says nothing of then.
+                                    Opens(.player(player.id), said: Spoken.sentence([player.name, side.score.spoken])) {
+                                        ListRow(player.full, detail: player.pos) { Face(player: player, marked: false) } figures: { ScoreText(side.score) }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    if !slice.others.isEmpty {
+                        GroupTitle(slice.matchup == nil ? "Matchups" : "Other Matchups")
+                        ForEach(Array(slice.others.enumerated()), id: \.offset) { _, row in
+                            opens(row) { ScorePair(ScoreSide(row.a, in: row), ScoreSide(row.b, in: row), small: true) }
+                        }
+                    }
+                }
+            }
+            // Another week starts at its top.
+            .id(slice.week)
+        }
+    }
+
+    private func opens(_ row: MatchupRow, @ViewBuilder _ label: () -> some View) -> some View {
+        Opens(.matchup(row.a.team.id, row.b.team.id, week: week), said: MatchupHeader.spoken(row), press: .tile, label: label).onPage()
+    }
+}
+
+extension WeekWords.Stop {
+    fileprivate var drawn: WeekStop { WeekStop(week, name: name, mark: mark, tone: result == .win ? .pos : result == .loss ? .neg : .neutral, spoken: spoken) }
 }
 
 /// How old the page is, and a way to try again when that is because something failed.

@@ -3,7 +3,7 @@ import Screens
 import Slices
 import SwiftUI
 
-/// A trade as its two halves, whom you send and whom you get. Someone alone on his side is large, in the middle of it.
+/// A trade as its two halves, whom you send and whom you get. The two mirror each other, and someone alone on his side is large.
 struct TradePair: View {
     struct Half {
         struct One {
@@ -26,36 +26,35 @@ struct TradePair: View {
     let second: Half
     /// Whether each player opens his tray.
     var opens = false
-    /// Two cards on the page, where there is no card to be in.
+    /// A card of its own on the page, where there is none to be in.
     var isOpen = false
-    @Environment(\.dynamicTypeSize) private var size
 
     var body: some View {
-        Pair(isOpen ? .cards : .inset, mark: .swap) { place in
-            HalfView(half: place == .first ? first : second, opens: opens)
-                // Clear of the mark.
-                .padding(place == .first ? .trailing : .leading, size.isAccessibilitySize ? 0 : 4)
-        }
+        Pair(isOpen ? .open : .inset, mark: .swap) { HalfView(half: $0 == .first ? first : second, opens: opens) }
     }
 }
 
 private struct HalfView: View {
     let half: TradePair.Half
     let opens: Bool
+    @Environment(\.trails) private var trails
     @Environment(\.dynamicTypeSize) private var size
 
     var body: some View {
-        Text(half.title).textRole(.label).lineLimit(2).padding(.bottom, 2)
+        Text(half.title).textRole(.label).lineLimit(2).padding(.bottom, 6)
         if half.players.count == 1, half.money == nil, !size.isAccessibilitySize {
-            opening(half.players[0]) { alone(half.players[0]) }.frame(maxHeight: .infinity)
+            opening(half.players[0]) { alone(half.players[0]) }
         } else {
-            VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: column, spacing: 0) {
                 ForEach(half.players, id: \.player.id) { one in opening(one) { row(one) } }
                 if let money = half.money { Text("\(money) FAAB").textRole(.detail).frame(minHeight: 36) }
                 if half.players.isEmpty, half.money == nil { Text("Nothing").detailed().frame(minHeight: 44) }
             }
         }
     }
+
+    private var edge: Alignment { trails ? .trailing : .leading }
+    private var column: HorizontalAlignment { trails ? .trailing : .leading }
 
     @ViewBuilder private func opening(_ one: TradePair.Half.One, @ViewBuilder _ content: () -> some View) -> some View {
         if opens {
@@ -66,25 +65,25 @@ private struct HalfView: View {
     }
 
     private func row(_ one: TradePair.Half.One) -> some View {
-        HStack(spacing: 8) {
+        Outward {
             Face(player: one.player, size: 34)
-            VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: column, spacing: 0) {
                 Text(one.player.brief)
                     .textRole(.detail).lineLimit(size.isAccessibilitySize ? nil : 1).minimumScaleFactor(0.8)
                 line(one)
             }
         }
-        .frame(minHeight: 44)
+        .frame(maxWidth: .infinity, minHeight: 44, alignment: edge)
     }
 
     private func alone(_ one: TradePair.Half.One) -> some View {
-        VStack(spacing: 0) {
-            Face(player: one.player, size: 60).padding(.bottom, 4)
+        VStack(alignment: column, spacing: 0) {
+            Face(player: one.player, size: 60).padding(.bottom, 6)
             Text(one.player.full).textRole(.detail).lineLimit(2).minimumScaleFactor(0.8)
             line(one)
         }
-        .multilineTextAlignment(.center)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .multilineTextAlignment(trails ? .trailing : .leading)
+        .frame(maxWidth: .infinity, alignment: edge)
     }
 
     /// "WR, 14.2".

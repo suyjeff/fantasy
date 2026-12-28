@@ -41,7 +41,8 @@ public enum Route: Codable, Hashable, Sendable {
   case part(TabPart)
   case player(PlayerID)
   case team(TeamID)
-  case matchup(TeamID, TeamID)
+  /// This week's, or that of a week already played.
+  case matchup(TeamID, TeamID, week: Int? = nil)
   case game(GameID)
   /// Two to four players for one place, whoever has it now first.
   case startSit([PlayerID])
@@ -97,6 +98,7 @@ public enum Route: Codable, Hashable, Sendable {
     case .champions: "No Champion Yet"
     case .recap: "Round Not Over Yet"
     case .paths: "Regular Season Is Over"
+    case .matchup(_, _, .some): "No Matchup That Week"
     case .matchup, .plays: "No Matchup This Week"
     case .game: "Not on This Week’s Schedule"
     }
@@ -113,7 +115,7 @@ public enum Route: Codable, Hashable, Sendable {
     case .tab(let name): name.rawValue
     case .player(let id): "player/\(id)"
     case .team(let id): "team/\(id)"
-    case .matchup(let a, let b): "matchup/\(a)/\(b)"
+    case .matchup(let a, let b, let week): (["matchup", a.rawValue, b.rawValue] + (week.map { ["\($0)"] } ?? [])).joined(separator: "/")
     case .game(let key): "game/\(key)"
     case .part(let part): part.rawValue
     case .startSit(let ids): "startsit/" + ids.map(\.rawValue).joined(separator: "/")
@@ -138,6 +140,9 @@ public enum Route: Codable, Hashable, Sendable {
     case ("player", 2): self = .player(PlayerID(parts[1]))
     case ("team", 2): self = .team(TeamID(parts[1]))
     case ("matchup", 3): self = .matchup(TeamID(parts[1]), TeamID(parts[2]))
+    case ("matchup", 4):
+      guard let week = Int(parts[3]), week > 0 else { return nil }
+      self = .matchup(TeamID(parts[1]), TeamID(parts[2]), week: week)
     case ("game", 2): self = .game(GameID(parts[1]))
     case ("startsit", 3...5): self = .startSit(parts.dropFirst().map { PlayerID($0) })
     case ("waiver", 2): self = .waiver(PlayerID(parts[1]))

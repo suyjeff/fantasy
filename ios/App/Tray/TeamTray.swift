@@ -38,8 +38,8 @@ private struct TeamPage: View {
         roster("Starters", slice.roster.filter(\.starting))
         roster("Bench", slice.roster.filter { !$0.starting })
         let players = slice.roster.map(\.player)
-        FactPanel(title: "Strengths", facts: slice.strengths, players: players)
-        FactPanel(title: "Weaknesses", facts: slice.weaknesses, players: players)
+        FactPanel(title: "Strengths", badge: .init(.strength, .pos), facts: slice.strengths, players: players)
+        FactPanel(title: "Weaknesses", badge: .init(.weakness, .neg), facts: slice.weaknesses, players: players)
         if !slice.playoffs.isNone, !slice.ahead.isEmpty { Onward("Playoff Paths", to: .paths(slice.team.id)) }
         let ahead = slice.ahead.filter { $0.opponent != nil && $0.week != slice.next?.week }
         if !ahead.isEmpty {

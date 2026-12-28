@@ -31,8 +31,8 @@ public struct Banner: View {
           .frame(maxWidth: .infinity, alignment: .leading)
       }
       .multilineTextAlignment(.leading)
-      .padding(.horizontal, 18)
-      .padding(.vertical, 14)
+      .padding(.horizontal, Card.inset)
+      .padding(.vertical, 16)
       .frame(maxWidth: .infinity, minHeight: 56, maxHeight: .infinity)
       .modifier(box(first: true, stacked))
       if let stat {

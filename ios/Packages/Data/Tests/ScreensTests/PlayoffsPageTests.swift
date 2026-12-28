@@ -87,7 +87,7 @@ import Testing
     let slice = try #require(try JSONDecoder().decode(PlayedSeasonSlice?.self, from: Golden.cases("wk13", "playSeason")[0].out.data()))
     var tally = SeasonWords.Tally()
     tally.add(slice)
-    #expect(tally.words == nil && !slice.stories.isEmpty && slice.standings.map(\.seed) == Array(1...slice.standings.count))
+    #expect(tally.spoken == nil && !slice.stories.isEmpty && slice.standings.map(\.seed) == Array(1...slice.standings.count))
     let final = try #require(SeasonWords.final(slice))
     #expect(final.winner.name == "Terse Copy" && final.loser.name == "Plex Sans" && final.scores == ("105.5", "49.0"))
     let moments = SeasonWords.moments(slice)
@@ -95,7 +95,7 @@ import Testing
     #expect(moments.map { $0.game == nil } == [false, false, true, false, false])
     #expect(moments[3].spoken == "Quarterfinals, Upset, Hairline Rules beat Square Corners, 94.1 to 79.5")
     tally.add(slice)
-    #expect(tally.words == "2 simulations so far: 2 playoff spots, no titles")
+    #expect(tally.spoken == "2 simulations: 2 playoff spots, no titles")
   }
   @Test("A champion's line says who they beat") func champions() throws {
     let slice = try JSONDecoder().decode(ChampionsSlice.self, from: Data(#"""

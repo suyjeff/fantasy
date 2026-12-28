@@ -138,8 +138,8 @@ import Testing
 
 @Suite struct FieldMarks {
   private let marks = [
-    FieldMark("td", isMine: true, isScore: true, from: .init(0.6, 0.5), to: .init(0.95, 0.2)), FieldMark("fg", isMine: true, isScore: true, from: .init(0.8, 0.5), to: .init(0.96, 0.5)),
-    FieldMark("again", isMine: true, isScore: true, from: .init(0.7, 0.5), to: .init(0.96, 0.52)),
+    FieldMark("td", isMine: true, isScore: true, icon: .touchdown, from: .init(0.6, 0.5), to: .init(0.95, 0.2)), FieldMark("fg", isMine: true, isScore: true, icon: .fieldGoal, from: .init(0.8, 0.5), to: .init(0.96, 0.5)),
+    FieldMark("again", isMine: true, isScore: true, icon: .fieldGoal, from: .init(0.7, 0.5), to: .init(0.96, 0.52)),
   ]
   private func id(_ x: Double, _ y: Double, picked: String? = nil, isTap: Bool = true) -> String? {
     FieldMark.nearest(marks, to: .init(x, y), picked: picked, isTap: isTap)?.id

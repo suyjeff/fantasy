@@ -177,7 +177,7 @@ export const startSit = (s: Session, arg: { mode: 'players' | 'combos'; players:
       ceiling: fig(p.sum.p90, 0),
       boom: chance(p.sum.boom),
       bust: chance(p.sum.bust),
-      play: share(p.outlook.play),
+      play: chance(p.outlook.play, p.outlook.play === 0 ? 'out' : null),
       game: p.game,
       day: p.day,
       matchup: p.matchup && { tone: p.matchup.dir === 'favorable' ? 'pos' : p.matchup.dir === 'unfavorable' ? 'neg' : 'neutral', label: null, text: `${p.matchup.opp} allows the ${rankWords(p.matchup.rank, p.matchup.n)} points to ${p.matchup.pos}s` },

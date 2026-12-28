@@ -164,11 +164,6 @@ public enum Wash {
   /// Behind a pill, in its own colour.
   public static let pill = 0.14
   static let most = 0.14
-  /// Behind a way a game can go, the stronger the further it moves your odds: `moved` is of 1.
-  public static func stake(_ moved: Double, dark: Bool) -> Double { (dark ? 0.12 : 0.08) + min(stakes, max(0, moved) * 0.9) }
-  private static let stakes = 0.16
-  /// A second line on it: the words, thinned. The detail ink is for an even ground.
-  public static let second = 0.88
   /// Second lines on your side's colour.
   public static let heroDetail = 0.92
   /// A box on it, or a player's circle.

@@ -3,7 +3,7 @@ import Testing
 @testable import Screens
 
 @Suite struct Routes {
-  static let all: [Route] = [.tab(.league), .player("4034"), .player("KC"), .team("4"), .matchup("4", "8"), .game("13:KC@LAR"), .settings, .plays, .part(.waivers), .startSit(["1", "KC"]), .startSit(["1", "2", "3", "4"]), .waiver("4034"), .trade("12|2449,7553>6770"), .bracket, .recap(1), .champions, .season, .method, .share("12|2449,7553>6770"), .compare, .paths("4")]
+  static let all: [Route] = [.tab(.league), .player("4034"), .player("KC"), .team("4"), .matchup("4", "8"), .matchup("4", "8", week: 12), .game("13:KC@LAR"), .settings, .plays, .part(.waivers), .startSit(["1", "KC"]), .startSit(["1", "2", "3", "4"]), .waiver("4034"), .trade("12|2449,7553>6770"), .bracket, .recap(1), .champions, .season, .method, .share("12|2449,7553>6770"), .compare, .paths("4")]
 
   @Test("A route comes back from its path and from JSON", arguments: all) func round(_ route: Route) throws {
     #expect(Route(path: route.path) == route)

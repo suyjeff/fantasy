@@ -25,6 +25,16 @@ private func week(_ league: String) throws -> WeekSlice {
     slice.phase = .settled
     #expect(Array(WeekSection.order(slice).prefix(4)) == [.matchup, .plays, .stakes, .next])
   }
+  @Test("The weeks to go back to end with this one, which has no number to go by", arguments: try! Golden.leagues())
+  func stops(_ league: String) throws {
+    let slice = try week(league), stops = WeekWords.stops(slice)
+    #expect(stops.dropLast().map(\.week) == slice.past.map(\.week) && stops.last?.week == nil)
+    #expect(WeekWords.hasPast(slice) == (stops.count > 1))
+    if league == "wk13" {
+      #expect(stops.dropLast().last?.spoken == "Week 12, won" && stops.dropLast().last?.mark == "W")
+      #expect(stops.last?.name == "13" && stops.last?.mark == "Now")
+    }
+  }
   @Test("The next decision is the first that is one; news isn't") func decision() throws {
     let (next, rest) = WeekWords.moves(try week("asgm11").moves)
     #expect(next?.kind == .add)

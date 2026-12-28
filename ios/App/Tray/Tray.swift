@@ -80,7 +80,7 @@ private struct TrayContent: View {
         switch route {
         case .player(let id): PlayerTray(id: id, league: league)
         case .team(let id): TeamTray(id: id, league: league)
-        case .matchup(let a, let b): MatchupTray(a: a, b: b, league: league)
+        case .matchup(let a, let b, let week): MatchupTray(a: a, b: b, week: week, league: league)
         case .game(let key): GameTray(key: key, league: league)
         case .startSit(let ids): StartSitTray(ids: ids, league: league)
         case .waiver(let id): WaiverTray(id: id, league: league)

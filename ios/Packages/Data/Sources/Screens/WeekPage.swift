@@ -43,6 +43,25 @@ public enum WeekSection: String, Hashable, Sendable, CaseIterable {
 public enum WeekWords {
   public static func title(_ week: WeekSlice) -> String { week.phase == .offseason ? "\(week.season) Season" : "Week \(week.week)" }
 
+  /// Somewhere else to look than this week.
+  public static func hasPast(_ week: WeekSlice) -> Bool { !week.past.isEmpty }
+  /// One of the weeks to look at. This one has no number of its own to go by.
+  public struct Stop: Equatable, Sendable {
+    /// Nil for this week.
+    public var week: Int?
+    public var name: String
+    /// "W", "L", "T", or "Now".
+    public var mark: String?
+    public var result: GameResult?
+    public var spoken: String
+  }
+  public static func stops(_ week: WeekSlice) -> [Stop] {
+    week.past.map { past in
+      let result = past.result.map { $0 == .win ? "won" : $0 == .loss ? "lost" : "tied" }
+      return Stop(week: past.week, name: "\(past.week)", mark: past.result?.rawValue, result: past.result, spoken: ["Week \(past.week)", result].compactMap { $0 }.joined(separator: ", "))
+    } + [week.phase == .offseason ? Stop(name: "Now", spoken: title(week)) : Stop(name: "\(week.week)", mark: "Now", spoken: "Week \(week.week), now")]
+  }
+
   // ---------- The matchup ----------
 
   /// Your matchup while the week is being played: from its first kickoff until every game's score is settled.

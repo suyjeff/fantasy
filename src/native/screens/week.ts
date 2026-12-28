@@ -8,7 +8,7 @@ import { kickoffDays, peersAt, playoffRoundOf, thinSides, weakSpots } from '@/en
 import { findMoves, type Move } from '@/engine/moves'
 import { playoffHome, finalPlaces } from '@/engine/playoffRoad'
 import { gameWinProb } from '@/engine/playoffPaths'
-import { opponentRow } from '@/engine/power'
+import { hasScores, opponentRow } from '@/engine/power'
 import { revealSeenKey } from '@/engine/recap'
 import { opensItself, revealRead, staleNow } from '@/engine/reveal'
 import { benchIds, rosterRows } from '@/engine/roster'
@@ -21,7 +21,8 @@ import { isTeamUnit } from '@/shared/lib/pronoun'
 import { readStored } from '@/shared/lib/storage'
 import { chance, dayText, fig, gameText, holdFor, maybePlayer, maybeTeam, nameOf, NONE, playerRef, projection, rosterId, said, say, sayPlayer, signed, share, surnameOf, teamRef } from '../refs'
 import { once, playoffsOf, weekOf, type Session } from '../session'
-import type { ChampionHead, Figure, GameRow, GameSlice, InjuryLine, LastResult, MatchupRow, MatchupSlice, MoveLine, Part, PlayoffHead, PlayingNow, RevealCard, Score, ScoreKind, SideScore, SlotSide, Stake, WeakSpot, WeekPhase, WeekSlice, WidgetSlice } from '../types'
+import type { SleeperMatchup } from '@/data/types'
+import type { ChampionHead, Figure, GameRow, GameSlice, InjuryLine, LastResult, MatchupRow, MatchupSlice, MoveLine, Part, PastResult, PastWeekSlice, PlayoffHead, PlayingNow, RevealCard, Score, ScoreKind, SideScore, SlotSide, Stake, WeakSpot, WeekPhase, WeekSlice, WidgetSlice } from '../types'
 
 export const score = (kind: ScoreKind, value: number | null | undefined): Score => ({ kind, value: fig(value) })
 
@@ -231,6 +232,18 @@ const lastResult = (s: Session): LastResult | null => {
   const wk = s.me == null ? undefined : s.analysis.seasonById[s.me]?.weeks.at(-1)
   return wk ? { week: wk.week, result: wk.result, mine: fig(wk.points), theirs: fig(wk.opponentPoints), opponent: maybeTeam(s, wk.opponentId) } : null
 }
+/** The weeks already played, first to last: all of them once the season is over. */
+const pastWeeks = (s: Session): number[] => {
+  const w = weekOf(s)
+  return Object.keys(s.data.matchupsByWeek).map(Number).filter((x) => (!w.on || x < w.week) && hasScores(s.data.matchupsByWeek[x])).sort((a, b) => a - b)
+}
+const resultOf = (mine: number, theirs: number) => (mine > theirs ? 'W' : mine < theirs ? 'L' : 'T')
+const pastResult = (s: Session, week: number): PastResult => {
+  const ms = s.data.matchupsByWeek[week]
+  const mine = ms.find((m) => m.roster_id === s.me)
+  const other = opponentRow(ms, mine)
+  return { week, result: mine && other ? resultOf(mine.points, other.points) : null, mine: fig(mine?.points), theirs: fig(other?.points), opponent: maybeTeam(s, other?.roster_id) }
+}
 /** The next game past this week's, or this week's until the season is on: from the forecast where it is the coming week's, else the league's schedule. */
 const nextUp = (s: Session): WeekSlice['next'] => {
   if (s.me == null) return null
@@ -304,6 +317,7 @@ export const week = (s: Session): WeekSlice => {
     stakes: m && stakeOf(s, m.a.rosterId),
     next: nextUp(s),
     last: lastResult(s),
+    past: pastWeeks(s).map((x) => pastResult(s, x)),
     reveal,
     moves: once(s, 'moves', () => movesOf(s)),
     injuries: w.on ? injuriesOf(s) : [],
@@ -339,7 +353,75 @@ const benchOf = (s: Session, m: MatchupRead, team: number) =>
     .map((id) => slotSide(s, m, id))
     .sort((a, b) => (b.score.value.n ?? 0) - (a.score.value.n ?? 0) || (a.player?.name ?? '').localeCompare(b.player?.name ?? ''))
 
-export const matchup = (s: Session, arg: { a: string; b: string }): MatchupSlice | null => {
+// A week that is over, from the league's own scores: nothing in it is worked out again.
+const pastSide = (s: Session, m: SleeperMatchup): SideScore => {
+  const played = (m.starters ?? []).filter((id) => id && id !== '0').length
+  return { team: teamRef(s, m.roster_id), record: '', score: score('final', m.points), expect: fig(m.points), win: NONE, final: played, playing: 0, left: 0 }
+}
+const pastRow = (s: Session, a: SleeperMatchup, b: SleeperMatchup): MatchupRow => ({ a: pastSide(s, a), b: pastSide(s, b), started: true, over: true, close: false, round: null })
+const pastSlot = (s: Session, m: SleeperMatchup, id: string | null): SlotSide => ({
+  player: maybePlayer(s, id),
+  score: score('final', id ? (m.players_points?.[id] ?? 0) : 0),
+  proj: { ours: NONE, sleeper: NONE },
+  // His team may not be the one he was on, so whom it played isn't said.
+  game: null,
+  day: null,
+  clock: null,
+  line: null,
+})
+
+/** A week already played: your matchup and who started for you in it, and the league's others, closest first. */
+export const pastWeek = (s: Session, arg: { week: number }): PastWeekSlice | null => {
+  if (!pastWeeks(s).includes(arg.week)) return null
+  const ms = s.data.matchupsByWeek[arg.week]
+  const mine = ms.find((m) => m.roster_id === s.me)
+  const other = opponentRow(ms, mine)
+  // Each pair once, whoever won first.
+  const pairs = ms.flatMap((a) => {
+    const b = opponentRow(ms, a)
+    return b && a !== mine && b !== mine && (a.points > b.points || (a.points === b.points && a.roster_id < b.roster_id)) ? [{ a, b }] : []
+  })
+  return {
+    ...pastResult(s, arg.week),
+    matchup: mine && other ? pastRow(s, mine, other) : null,
+    starters: (mine?.starters ?? []).filter((id) => id && id !== '0').map((id) => pastSlot(s, mine!, id)),
+    others: pairs.sort((x, y) => x.a.points - x.b.points - (y.a.points - y.b.points) || x.a.roster_id - y.a.roster_id).map((x) => pastRow(s, x.a, x.b)),
+  }
+}
+
+const pastMatchup = (s: Session, week: number, x: number, y: number): MatchupSlice | null => {
+  const ms = s.data.matchupsByWeek[week]
+  const a = ms.find((m) => m.roster_id === x)
+  const b = opponentRow(ms, a)
+  if (!a || b?.roster_id !== y) return null
+  const slot = (m: SleeperMatchup, i: number) => pastSlot(s, m, m.starters?.[i] && m.starters[i] !== '0' ? m.starters[i] : null)
+  const bench = (m: SleeperMatchup) =>
+    (m.players ?? [])
+      .filter((id) => !m.starters?.includes(id))
+      .map((id) => pastSlot(s, m, id))
+      .sort((p, q) => (q.score.value.n ?? 0) - (p.score.value.n ?? 0) || (p.player?.name ?? '').localeCompare(q.player?.name ?? ''))
+  return {
+    week,
+    matchup: pastRow(s, a, b),
+    decidedBy: null,
+    stakesA: null,
+    stakesB: null,
+    pairs: s.analysis.slots.map((at, i) => {
+      const [l, r] = [slot(a, i), slot(b, i)]
+      return { slot: slotName(at.name), a: l, b: r, edge: signed((l.score.value.n ?? 0) - (r.score.value.n ?? 0)) }
+    }),
+    benchA: bench(a),
+    benchB: bench(b),
+    deciders: [],
+    thinA: [],
+    thinB: [],
+    days: [],
+  }
+}
+
+/** Without a `week` it is this one. */
+export const matchup = (s: Session, arg: { a: string; b: string; week: number | null }): MatchupSlice | null => {
+  if (arg.week != null && pastWeeks(s).includes(arg.week)) return pastMatchup(s, arg.week, rosterId(s, arg.a), rosterId(s, arg.b))
   const m = readOf(s, rosterId(s, arg.a), rosterId(s, arg.b))
   if (!m) return null
   const peers = peersAt(s.data, s.analysis, m.week)

@@ -106,6 +106,16 @@ public struct LastResult: Codable, Equatable, Sendable {
   @Nullable public var opponent: TeamRef?
 }
 
+/// One of the weeks already played, as it went for you. The rest is nil with no matchup of yours in it.
+public struct PastResult: Codable, Equatable, Sendable, Identifiable {
+  public var week: Int
+  @Nullable public var result: GameResult?
+  public var mine: Figure
+  public var theirs: Figure
+  @Nullable public var opponent: TeamRef?
+  public var id: Int { week }
+}
+
 public struct Stake: Codable, Equatable, Sendable {
   public var win: Figure
   public var loss: Figure
@@ -144,6 +154,8 @@ public struct WeekSlice: Codable, Equatable, Sendable {
   /// Your next game, when it is not this week's.
   @Nullable public var next: NextGame?
   @Nullable public var last: LastResult?
+  /// The weeks already played, first to last.
+  public var past: [PastResult]
   public var reveal: RevealCard
   public var moves: [MoveLine]
   public var injuries: [InjuryLine]
@@ -168,6 +180,20 @@ public struct SlotSide: Codable, Equatable, Sendable {
   @Nullable public var clock: String?
   /// "18/27, 245 yd, 2 TD".
   @Nullable public var line: String?
+}
+
+/// A week already played.
+public struct PastWeekSlice: Codable, Equatable, Sendable {
+  public var week: Int
+  @Nullable public var result: GameResult?
+  public var mine: Figure
+  public var theirs: Figure
+  @Nullable public var opponent: TeamRef?
+  @Nullable public var matchup: MatchupRow?
+  /// Yours, in their slots' order.
+  public var starters: [SlotSide]
+  /// Closest first.
+  public var others: [MatchupRow]
 }
 
 public struct SlotPair: Codable, Equatable, Sendable {

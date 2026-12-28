@@ -61,13 +61,15 @@ struct SettingsTray: View {
 
     private var notifications: some View {
         Panel("Notifications and Sounds") {
-            OnOff("Weekly Power Rank", "Sent when it comes out, usually Tuesday at 6 AM Eastern.", isOn: Binding { app.tellsReveal } set: { on in Task { await app.tellReveal(on) } })
-            if app.refused, let settings = URL(string: UIApplication.openNotificationSettingsURLString) {
-                Reasons([Reason("Notifications are off for CeeEmCee in iOS Settings.", .warn)]).padding(.vertical, 12)
-                Button("Open iOS Settings") { open(settings) }.contentAction()
+            VStack(alignment: .leading, spacing: 16) {
+                OnOff("Weekly Power Rank", "Sent when it comes out, usually Tuesday at 6 AM Eastern.", isOn: Binding { app.tellsReveal } set: { on in Task { await app.tellReveal(on) } })
+                if app.refused, let settings = URL(string: UIApplication.openNotificationSettingsURLString) {
+                    Reasons([Reason("Notifications are off for CeeEmCee in iOS Settings.", .warn)])
+                    Button("Open iOS Settings") { open(settings) }.contentAction()
+                }
+                SoftLine()
+                OnOff("Sounds", "Played for taps, choices and results. Silent mode turns them off too.", isOn: Binding { app.sounds } set: { app.sounds = $0 })
             }
-            SoftLine()
-            OnOff("Sounds", "Played for taps, choices and results. Silent mode turns them off too.", isOn: Binding { app.sounds } set: { app.sounds = $0 })
         }
     }
 
@@ -194,7 +196,6 @@ private struct OnOff: View {
             }
             .fixedSize(horizontal: false, vertical: true)
         }
-        .padding(.vertical, 10)
     }
 }
 

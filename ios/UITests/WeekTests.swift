@@ -204,6 +204,37 @@ final class WeekTests: XCTestCase {
         try look("game", "game/\(game)")
     }
 
+    /// Back to a week already played by the strip under the title, its matchup, and to this week again.
+    @MainActor func testEarlierWeek() throws {
+        continueAfterFailure = true
+        let app = try open("wk13")
+        let past = try Fixture.read("wk13", "pastWeek"), matchup = "\(Self.path(past.matchup))/12"
+        let title = app.staticTexts["title"].firstMatch
+        app.buttons["other weeks"].firstMatch.tap()
+        let week = app.buttons["week 12"].firstMatch
+        XCTAssertTrue(week.waitForExistence(timeout: 5), "There are no weeks to pick")
+        Thread.sleep(forTimeInterval: 1)
+        keep(app.screenshot(), as: "week-strip-light")
+        week.tap()
+        let mine = app.buttons["open \(matchup)"].firstMatch
+        XCTAssertTrue(mine.waitForExistence(timeout: 20), "Week 12 didn't open")
+        XCTAssertEqual(title.label, "Week 12")
+        for score in [past.mine, past.theirs] { XCTAssertTrue(mine.label.contains(score.string.isEmpty ? score.figure ?? "none" : score.string), "The matchup says \(mine.label)") }
+        Thread.sleep(forTimeInterval: 1)
+        keep(app.screenshot(), as: "week-past-light")
+        try auditScreen(app, XCUIAccessibilityAuditType.all.subtracting(.dynamicType), "week-past-light")
+        mine.tap()
+        XCTAssertTrue(app.staticTexts["shows \(matchup)"].waitForExistence(timeout: 10), "Its matchup didn't open")
+        Thread.sleep(forTimeInterval: 1)
+        keep(app.screenshot(), as: "week-past-matchup-light")
+        app.buttons["route \(matchup)"].tap()
+        let now = app.buttons["week now"].firstMatch
+        for _ in 0..<3 where !now.isHittable { Thread.sleep(forTimeInterval: 1) }
+        now.tap()
+        XCTAssertTrue(app.staticTexts["freshness"].firstMatch.waitForExistence(timeout: 10), "This week didn't come back")
+        XCTAssertEqual(title.label, "Week 13")
+    }
+
     /// The other colours, to be looked at: Week, and a player in his team's.
     @MainActor func testColors() throws {
         continueAfterFailure = true

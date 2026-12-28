@@ -59,10 +59,10 @@ struct ScenariosPage: View {
                 .accessibilityValue(WhatIfWords.luck(luck))
             }
         }
-        let top = WhatIfWords.top(slice), now = WhatIfWords.rows(slice, .playoffs).first { $0.line.team.mine }?.figure.n
+        let top = WhatIfWords.top(slice)
         if !top.isEmpty {
             GroupTitle("Key Games") { Text("Tap who wins") }
-            ForEach(top, id: \.key) { GamePick(game: $0, arg: arg, now: now) }
+            ForEach(top, id: \.key) { GamePick(game: $0, arg: arg) }
         }
         Onward("Simulate the Season", detail: "With your picks", to: .season)
         Panel("All Teams") {
@@ -80,7 +80,7 @@ struct ScenariosPage: View {
         }
         ForEach(WhatIfWords.weeks(slice), id: \.title) { week in
             GroupTitle(week.title)
-            ForEach(week.games, id: \.key) { GamePick(game: $0, arg: arg, now: now, titled: true) }
+            ForEach(week.games, id: \.key) { GamePick(game: $0, arg: arg, titled: true) }
         }
     }
 
@@ -151,8 +151,6 @@ private struct OddsHead: View {
 private struct GamePick: View {
     let game: WhatIfGame
     let arg: WhatIfArg
-    /// Your odds as they stand, which a row's colour is measured from.
-    let now: Double?
     /// Under a title of its own that says when it is.
     var titled = false
     @Environment(AppModel.self) private var app
@@ -196,7 +194,7 @@ private struct GamePick: View {
         return Button {
             app.whatIf = WhatIfWords.toggled(arg, game.key, winner: team.id)
         } label: {
-            WayRow(team: team, chance: chance, yours: yours, tone: Self.tone(yours, without), moved: Self.moved(yours, from: now), call: winner == nil ? .open : on ? .wins : .loses)
+            WayRow(team: team, chance: chance, yours: yours, tone: Self.tone(yours, without), call: winner == nil ? .open : on ? .wins : .loses)
         }
         .buttonStyle(.tile)
         .accessibilityLabel(
@@ -213,32 +211,26 @@ private struct GamePick: View {
         guard let yours, let without, yours.text != without.text, let a = yours.n, let b = without.n else { return .neutral }
         return a > b ? .pos : .neg
     }
-    private static func moved(_ yours: Slices.Figure?, from now: Double?) -> Double { yours?.n.flatMap { a in now.map { abs(a - $0) } } ?? 0 }
 }
 
-/// One way it can go. Its colour says whether that is good for you, and how strong it is by how much. Picked, it is solid, and
-/// the other steps back.
+/// One way it can go. The figure's colour and its arrow say whether that is good for you. Picked, the row is solid, and the
+/// other steps back.
 private struct WayRow: View {
     enum Call { case open, wins, loses }
     let team: TeamRef
     let chance: Slices.Figure
     let yours: Slices.Figure?
     let tone: Tone
-    let moved: Double
     let call: Call
     @Environment(\.dynamicTypeSize) private var size
-    @Environment(\.colorScheme) private var scheme
     @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 22, style: .continuous)
         switch call {
         case .open:
-            row.background {
-                if contrast != .increased, let ink = tone.ink { shape.fill(ink.opacity(Wash.stake(moved, dark: scheme == .dark))) } else { shape.fill(Ink.box) }
-            }
-            .clipShape(shape)
-            .overlay { if contrast == .increased { shape.strokeBorder(tone.ink ?? .words, lineWidth: 1) } }
+            row.background(Ink.box, in: shape)
+                .overlay { if contrast == .increased { shape.strokeBorder(Ink.words, lineWidth: 1) } }
         case .wins: row.ground(.hero, in: shape)
         case .loses: row.foregroundStyle(Ink.detail)
         }
@@ -252,8 +244,7 @@ private struct WayRow: View {
                     // Shortened in the middle, so that what becomes of a long name is always there.
                     Text(call == .open ? "If \(team.name) win" : "\(team.name) \(call == .wins ? "win" : "lose")").textRole(.body)
                         .lineLimit(size.isAccessibilitySize ? nil : 2).truncationMode(.middle)
-                    let tinted = call == .open && tone != .neutral
-                    Text("\(chance.text) likely").textRole(.detail).foregroundStyle(tinted ? AnyShapeStyle(Ink.words.opacity(Wash.second)) : AnyShapeStyle(Ink.detail))
+                    Text("\(chance.text) likely").detailed()
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -269,9 +260,10 @@ private struct WayRow: View {
         switch call {
         case .open:
             if let yours {
-                HStack(spacing: 4) {
-                    if tone != .neutral { IconImage(tone == .pos ? .rises : .falls, size: 18) }
-                    Text(yours.text).textRole(.large).contentTransition(.numericText())
+                // The arrows a place gained or lost has in the Power Rank.
+                HStack(alignment: .firstTextBaseline, spacing: 5) {
+                    if tone != .neutral { Text(tone == .pos ? "▲" : "▼").textRole(.smallFigure) }
+                    Text(yours.text).textRole(.figure).contentTransition(.numericText())
                 }
                 .toned(tone)
             }

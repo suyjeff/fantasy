@@ -76,29 +76,27 @@ private struct StartSitPage: View {
 
     /// Three or four: each at the head of his column.
     private func several(_ choices: [Choice]) -> some View {
-        Panel {
+        let isLong = choices.contains { $0.player.brief.count > (choices.count > 3 ? 7 : 10) }
+        return Panel {
             MeasureRow {
                 ForEach(choices) { choice in
                     Opens(.player(choice.id), said: choice.spoken, press: .tile) {
                         VStack(spacing: 4) {
-                            // Whom it comes down to is the larger, in a ring of your colour with the word on it.
-                            Face(player: choice.player, size: choice.picked ? 58 : 44, marked: !choice.picked)
+                            // Whom it comes down to is in a ring of your colour with the word on it, and otherwise as the rest are.
+                            Face(player: choice.player, size: choices.count > 3 ? 48 : 58, marked: !choice.picked)
                                 .overlay { if choice.picked { Circle().strokeBorder(Ink.hero, lineWidth: 3).padding(-5) } }
                                 .overlay(alignment: .bottom) { if choice.picked { StartTag().offset(y: 13) } }
-                                .frame(height: size.isAccessibilitySize ? nil : 68)
-                                .padding(.bottom, 10)
-                            Text(choice.player.brief).textRole(choice.picked ? .title : .detail).lineLimit(1).minimumScaleFactor(0.7)
+                                .padding(.top, 5)
+                                .padding(.bottom, 16)
+                            // Room for two lines under each once one needs them, so that all stay one size and level.
+                            Text(choice.player.brief).textRole(.title).lineLimit(isLong ? 2 : 1, reservesSpace: true).minimumScaleFactor(0.8).multilineTextAlignment(.center)
                             Text(choice.game).detailed().multilineTextAlignment(.center).lineLimit(2)
                         }
                         .frame(maxWidth: .infinity)
                     }
                 }
             } corner: {
-                if choices.contains(where: \.picked) {
-                    Color.clear.frame(height: 1)
-                } else {
-                    Text("No clear pick").textRole(.title).lineLimit(2).minimumScaleFactor(0.7).padding(.top, size.isAccessibilitySize ? 0 : 8)
-                }
+                Text(TeamWords.verdict(slice)).textRole(.title).lineLimit(2).minimumScaleFactor(0.7).padding(.top, size.isAccessibilitySize ? 0 : 12)
             }
             .padding(.bottom, 10)
             Comparison([row("Odds to score most", choices.map(\.option.top))] + rows(choices), names: choices.map(\.player.full))
@@ -122,8 +120,9 @@ private struct StartSitPage: View {
                 ? []
                 : [
                     row("Ceiling", facts.map(\.ceiling)), row("Floor", facts.map(\.floor)), row("Boom", facts.map(\.boom)), row("Bust", facts.map(\.bust), less: true),
-                    row("Odds to play", facts.map(\.play)),
                 ])
+            // Where nobody is in doubt there is nothing to weigh.
+            + (facts.count == choices.count && facts.contains { ($0.play.n ?? 0) < 0.995 } ? [row("Odds to play", facts.map(\.play))] : [])
     }
 
     /// The best is marked only where one is better than the rest.

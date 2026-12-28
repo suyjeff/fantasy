@@ -26,7 +26,7 @@ import { playGames, plays } from './screens/plays'
 import { player, players, search, settings } from './screens/players'
 import { freeAgents, lineup, roster, startSit, streamers, waiver, waivers } from './screens/team'
 import { compare, deal, dealRoster, editDeal, openTrade, shareTrade, targets, tradeDeal, tradeIdeas } from './screens/trades'
-import { game, matchup, week, widget } from './screens/week'
+import { game, matchup, pastWeek, week, widget } from './screens/week'
 import { acceptReader, build, extras, landed, load, pricer, readNews, readPlays, refresh, save, session, setGrades, setLive, setReads, type Session } from './session'
 import type { ChampionsSlice, DealArg, EspnFound, Grade, GradeWhy, JobKind, LiveArg, LiveFrom, LoadArg, LoadedSlice, PollSlice, RefreshSlice, TradeArg } from './types'
 
@@ -39,7 +39,8 @@ const NO_DEAL: DealArg = { teams: [], moves: [], faab: [] }
 
 const SCREENS = {
   week: screen(week, {}),
-  matchup: screen(matchup, { a: '', b: '' }),
+  pastWeek: screen(pastWeek, { week: 0 }),
+  matchup: screen(matchup, { a: '', b: '', week: null }),
   game: screen(game, { key: '' }),
   plays: screen(plays, {}),
   widget: screen(widget, {}),

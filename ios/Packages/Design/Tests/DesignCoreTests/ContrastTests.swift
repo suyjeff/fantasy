@@ -36,23 +36,6 @@ import Testing
     }
   }
 
-  /// The figure is large.
-  @Test("A way a game can go, however much rides on it", arguments: Theme.choices)
-  func stakes(_ theme: Theme) {
-    for look in Look.allCases where !look.isHigh {
-      for tone in [Ink.up, .down] {
-        for moved in [0, 0.1, 1] {
-          let behind = theme.color(tone, in: look).over(theme.color(.panel, in: look), Wash.stake(moved, dark: look.isDark))
-          let words = theme.color(.words, in: look)
-          for (color, least) in [(theme.color(tone, in: look), 3), (words, 4.5), (words.over(behind, Wash.second), 4.5)] {
-            let ratio = color.contrast(with: behind)
-            #expect(ratio >= least, "On \(tone), \(moved) in \(look): \(ratio):1")
-          }
-        }
-      }
-    }
-  }
-
   @Test("Words on a fill", arguments: themes)
   func fills(_ theme: Theme) {
     let pairs: [(Ink, Ink)] = [(.onHero, .hero), (.heroDetail, .hero), (.onHero, .heroBox), (.heroDetail, .heroBox), (.onRival, .rival), (.rivalDetail, .rival), (.onRival, .rivalBox), (.rivalDetail, .rivalBox), (.insight, .insightFill), (.caution, .cautionFill), (.onGold, .gold), (.accent, .accentFill), (.words, .accentFill)]
@@ -97,12 +80,18 @@ import Testing
   /// A dot on the drawn field is found by its fill or by its edge.
   @Test("Dots on the field", arguments: Theme.choices)
   func dots(_ theme: Theme) {
-    for look in Look.allCases {
-      let field = theme.color(.box, in: look)
-      for (fill, edge) in [(Ink.hero, Ink.onHero), (.rival, .onRival)] {
-        let seen = max(theme.color(fill, in: look).contrast(with: field), theme.color(edge, in: look).contrast(with: field))
-        #expect(seen >= 3, "\(look), \(fill): \(seen)")
+    for (grass, look) in [Grass.mown.0, Grass.mown.1].flatMap({ grass in Look.allCases.map { (grass, $0) } }) {
+      for ink in [Ink.hero, .rival] {
+        let fill = theme.color(ink, in: look), edge = Grass.edge(of: fill)
+        #expect(edge.contrast(with: grass) >= 3, "\(look), \(ink) on the grass: \(edge.contrast(with: grass))")
+        #expect(edge.contrast(with: fill) >= 3, "\(look), \(ink) with a play on it: \(edge.contrast(with: fill))")
       }
+    }
+  }
+  @Test func theFieldsNumbersAndPath() {
+    for grass in [Grass.mown.0, Grass.mown.1] {
+      #expect(RGB.white.contrast(with: grass) >= 4.5)
+      #expect(Grass.picked.contrast(with: grass) >= 3)
     }
   }
 

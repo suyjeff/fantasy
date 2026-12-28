@@ -111,6 +111,8 @@ export type RevealCard = {
   hold: Hold | null
 }
 export type LastResult = { week: number; result: 'W' | 'L' | 'T' | null; mine: Figure; theirs: Figure; opponent: TeamRef | null }
+/** One of the weeks already played, as it went for you. Null with no matchup of yours in it. */
+export type PastResult = { week: number; result: 'W' | 'L' | 'T' | null; mine: Figure; theirs: Figure; opponent: TeamRef | null }
 export type Stake = { win: Figure; loss: Figure; now: Figure; label: string }
 export type PlayoffHead = {
   heading: string
@@ -137,6 +139,8 @@ export type WeekSlice = {
   /** Your next game, when it is not this week's. */
   next: { week: number; opponent: TeamRef; win: Figure } | null
   last: LastResult | null
+  /** The weeks already played, first to last. */
+  past: PastResult[]
   reveal: RevealCard
   moves: MoveLine[]
   injuries: InjuryLine[]
@@ -162,6 +166,8 @@ export type SlotSide = {
   /** "18/27, 245 yd, 2 TD". */
   line: string | null
 }
+/** A week already played. `starters` are yours, in their slots' order. */
+export type PastWeekSlice = PastResult & { matchup: MatchupRow | null; starters: SlotSide[]; others: MatchupRow[] }
 export type SlotPair = { slot: string; a: SlotSide | null; b: SlotSide | null; edge: Figure }
 export type Decider = { player: PlayerRef; team: TeamRef; swing: Figure; game: string | null }
 export type WeakSpot = { slot: string; player: PlayerRef | null; text: string }

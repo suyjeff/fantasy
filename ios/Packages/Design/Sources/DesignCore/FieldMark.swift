@@ -11,13 +11,14 @@ public struct FieldMark: Identifiable, Hashable, Sendable {
   public let id: String
   /// Yours, in your side's colour; any other is in the other team's.
   public let isMine: Bool
-  /// A score's dot is larger.
+  /// What kind of play it was. A score has it on its dot, which is larger for it; a long gain only once it is picked.
+  public let icon: Icon
   public let isScore: Bool
   public let from: Place
   public let to: Place
 
-  public init(_ id: String, isMine: Bool, isScore: Bool, from: Place, to: Place) {
-    (self.id, self.isMine, self.isScore, self.from, self.to) = (id, isMine, isScore, from, to)
+  public init(_ id: String, isMine: Bool, isScore: Bool, icon: Icon, from: Place, to: Place) {
+    (self.id, self.isMine, self.isScore, self.icon, self.from, self.to) = (id, isMine, isScore, icon, from, to)
   }
 
   /// A football field with its end zones is 120 yards by 53⅓.
@@ -36,4 +37,16 @@ public struct FieldMark: Identifiable, Hashable, Sendable {
     guard let at = pile.firstIndex(where: { $0.id == picked }) else { return nearest }
     return pile[(at + 1) % pile.count]
   }
+}
+
+/// The drawn field's colours, grass and chalk in every theme.
+public enum Grass {
+  /// Its two mowings, by turns every ten yards.
+  public static let mown: (RGB, RGB) = (RGB(0x3A7058), RGB(0x417B61))
+  public static let chalk = RGB(0xD5EADF)
+  /// Round a dot, and what is drawn on it: near black on a pale one and white on a dark one, so that it stands out from the grass
+  /// in any side's colour.
+  public static func edge(of fill: RGB) -> RGB { fill.luminance > 0.18 ? RGB(0x06120D) : .white }
+  /// The play that is picked.
+  public static let picked = RGB(0xFFE36B)
 }

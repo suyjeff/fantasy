@@ -4,17 +4,18 @@ import Screens
 import Slices
 import SwiftUI
 
-/// Two teams this week: the score, what a win is worth, and their slots facing each other in pairs.
+/// Two teams this week, or in one already played: the score, what a win is worth, and their slots facing each other in pairs.
 struct MatchupTray: View {
     let a: TeamID
     let b: TeamID
+    var week: Int?
     let league: League
 
     var body: some View {
-        Asked(league, about: .matchup(a, b)) {
-            try await league.ask(.matchup, MatchupArg(a, b))
+        Asked(league, about: .matchup(a, b, week: week)) {
+            try await league.ask(.matchup, MatchupArg(a, b, week: week))
         } content: { slice in
-            TrayPage(slice.matchup.round ?? "Week \(slice.week) Matchup", shows: .matchup(slice.matchup.a.team.id, slice.matchup.b.team.id)) { MatchupPage(slice: slice) }
+            TrayPage(slice.matchup.round ?? "Week \(slice.week) Matchup", shows: .matchup(slice.matchup.a.team.id, slice.matchup.b.team.id, week: week)) { MatchupPage(slice: slice) }
         }
     }
 }
@@ -121,7 +122,7 @@ private struct SlotRow: View {
         if let side, let player = side.player {
             Opens(.player(player.id), said: spoken(side, player, team)) {
                 HStack(spacing: 8) {
-                    if !trails { Face(player: player, size: 36) }
+                    if !trails { face(side, player) }
                     VStack(alignment: trails ? .trailing : .leading, spacing: 0) {
                         Text(player.brief).textRole(.detail).lineLimit(size.isAccessibilitySize ? nil : 1).minimumScaleFactor(0.8)
                         // His score is next to him, and how far his game is gives way to it.
@@ -133,7 +134,7 @@ private struct SlotRow: View {
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: edge)
-                    if trails { Face(player: player, size: 36) }
+                    if trails { face(side, player) }
                 }
                 .frame(maxWidth: .infinity, alignment: edge)
             }
@@ -142,12 +143,14 @@ private struct SlotRow: View {
         }
     }
 
+    /// An injury is today's, so a week long played doesn't have it.
+    private func face(_ side: SlotSide, _ player: PlayerRef) -> some View { Face(player: player, size: 36, marked: side.game != nil) }
     /// All of it, whatever is beside it.
     private func score(_ side: SlotSide) -> some View { ScoreText(side.score, role: .smallFigure, dotted: false).fixedSize().layoutPriority(1) }
 
     /// How far his game is, or who it is against.
     @ViewBuilder private func state(_ side: SlotSide) -> some View {
-        if let words = side.clock ?? (side.score.kind == .final ? "Final" : side.game) { Text(words == "BYE" ? "Bye" : words).textRole(.detail).foregroundStyle(Ink.detail).lineLimit(1).minimumScaleFactor(0.8) }
+        if let words = side.clock ?? (side.score.kind == .final && side.game != nil ? "Final" : side.game) { Text(words == "BYE" ? "Bye" : words).textRole(.detail).foregroundStyle(Ink.detail).lineLimit(1).minimumScaleFactor(0.8) }
     }
 
     private func spoken(_ side: SlotSide, _ player: PlayerRef, _ team: TeamRef) -> String {

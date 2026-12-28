@@ -31,7 +31,7 @@ private struct PlaysPage: View {
     var body: some View {
         let plays = PlayWords.plays(slice, shown)
         Segments("Whose plays", selection: $shown, options: PlaysShown.allCases.map { (value: $0, title: $0.title) }).onPage()
-        Panel(inset: 16) { FieldAndPlay(slice: slice, shown: shown, picked: $picked) }
+        Panel { FieldAndPlay(slice: slice, shown: shown, picked: $picked) }
         list("Scores", PlayWords.scores(plays))
         list("Big Plays", PlayWords.big(plays))
     }
@@ -86,12 +86,13 @@ private struct FieldAndPlay: View {
     var body: some View {
         let plays = PlayWords.plays(slice, shown)
         if let play = plays.first(where: { $0.key == picked }) ?? plays.first {
-            VStack(spacing: 10) {
+            VStack(spacing: 12) {
                 if let theirs = slice.theirs, let mine = slice.mine { FieldKey(theirs: theirs.team.name, mine: mine.team.name) }
                 PlayField(plays.map(FieldMark.init), picked: Binding { play.key } set: { picked = $0 }, said: said)
                 PlayRow(play: play, team: (play.side == .mine ? slice.mine : slice.theirs)?.team)
+                    .padding(.horizontal, 12)
+                    .ground(.box, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
             }
-            .padding(.bottom, -4)
         } else {
             EmptyState("No Plays Yet", icon: .clock, detail: PlayWords.none(slice, shown))
         }
@@ -103,11 +104,24 @@ private struct FieldAndPlay: View {
 extension FieldMark {
     fileprivate init(_ play: ScoringPlay) {
         let (from, to) = (PlayWords.place(play.from, play.side), PlayWords.place(play.to, play.side))
-        self.init(play.key, isMine: play.side == .mine, isScore: PlayWords.isScore(play.kind), from: Place(from.x, from.y), to: Place(to.x, to.y))
+        self.init(play.key, isMine: play.side == .mine, isScore: PlayWords.isScore(play.kind), icon: play.kind.icon, from: Place(from.x, from.y), to: Place(to.x, to.y))
     }
 }
 
-/// Who made a play, what it was and what it was worth, his picture ringed in his side's colour.
+extension ScoringPlay.Kind {
+    /// A ball lost is a warning, whoever took it.
+    fileprivate var icon: Icon {
+        switch self {
+        case .td: .touchdown
+        case .fg: .fieldGoal
+        case .safety: .safety
+        case .big: .bigPlay
+        case .takeaway: .alert
+        }
+    }
+}
+
+/// Who made a play, what it was and what it was worth. His picture is ringed in his side's colour, with the kind of play on it.
 private struct PlayRow: View {
     let play: ScoringPlay
     let team: TeamRef?
@@ -118,13 +132,24 @@ private struct PlayRow: View {
                 ListRow(names, detail: PlayWords.detail(play)) {
                     Face(player: him, size: 36, marked: false)
                         .padding(4)
-                        .overlay { Circle().strokeBorder(play.side == .mine ? Ink.hero : .rival, lineWidth: 2) }
+                        .overlay { Circle().strokeBorder(side.fill, lineWidth: 2) }
+                        .overlay(alignment: .bottomTrailing) {
+                            IconImage(play.kind.icon, size: 14).foregroundStyle(side.words)
+                                .frame(width: 22, height: 22)
+                                .background(side.fill, in: .circle)
+                                .padding(2)
+                                .background(Behind(), in: .circle)
+                                .offset(x: 7, y: 4)
+                                .dynamicTypeSize(.large)
+                        }
                 } figures: {
                     RowFigures(play.points.text)
                 }
             }
         }
     }
+
+    private var side: (fill: Ink, words: Ink) { play.side == .mine ? (.hero, .onHero) : (.rival, .onRival) }
 
     /// "Goff and Williams", where one side has both ends of a pass.
     private var names: String { play.who.count == 1 ? play.who[0].player.full : play.who.map(\.player.brief).joined(separator: " and ") }
