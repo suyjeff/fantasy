@@ -150,13 +150,13 @@ public struct PullDrawing: View {
           var turned = whole
           turned.translateBy(x: PullArt.lie.x, y: PullArt.lie.y)
           turned.rotate(by: .degrees(PullArt.lie.turn))
-          for stroke in art.strokes where stroke.part == .line { whole.stroke(Path(stroke.path), with: .style(Ink.words), style: pen) }
-          for stroke in art.strokes where stroke.part == .ball { turned.stroke(Path(stroke.path), with: .style(Ink.words), style: pen) }
+          for stroke in art.strokes where stroke.part == .line { whole.stroke(Path(drawing: stroke.path), with: .style(Ink.words), style: pen) }
+          for stroke in art.strokes where stroke.part == .ball { turned.stroke(Path(drawing: stroke.path), with: .style(Ink.words), style: pen) }
         }
       }
       for stroke in art.strokes where stroke.part == .line || stroke.part == .ball {
         guard let shown = art.shown(stroke, at: now) else { continue }
-        (stroke.part == .ball ? ball : context).stroke(Path(stroke.path).trimmedPath(from: shown.lowerBound, to: shown.upperBound), with: .style(Ink.drawn), style: pen)
+        (stroke.part == .ball ? ball : context).stroke(Path(drawing: stroke.path).trimmedPath(from: shown.lowerBound, to: shown.upperBound), with: .style(Ink.drawn), style: pen)
       }
       if let laces = art.laces(at: now) {
         var path = Path()
@@ -180,10 +180,10 @@ public struct PullDrawing: View {
         up.rotate(by: .degrees(kick.turn))
         up.scaleBy(x: kick.scale, y: kick.scale)
         up.opacity = kick.opacity
-        let kicked = Path(PullArt.kicked.ball)
+        let kicked = Path(drawing: PullArt.kicked.ball)
         up.stroke(kicked, with: .style(Ink.page), style: StrokeStyle(lineWidth: 5, lineJoin: .round))
         up.fill(kicked, with: .style(Ink.drawn))
-        up.stroke(Path(PullArt.kicked.laces), with: .style(Ink.page), style: StrokeStyle(lineWidth: 2.6, lineCap: .round))
+        up.stroke(Path(drawing: PullArt.kicked.laces), with: .style(Ink.page), style: StrokeStyle(lineWidth: 2.6, lineCap: .round))
       }
     }
   }
@@ -191,7 +191,7 @@ public struct PullDrawing: View {
 
 extension Path {
   /// Of a drawing in DesignCore; empty for one it can't read.
-  fileprivate init(_ d: String) {
+  fileprivate init(drawing d: String) {
     self.init()
     for step in Sketch(d)?.steps ?? [] {
       switch step {
