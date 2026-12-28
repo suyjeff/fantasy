@@ -5,6 +5,7 @@
 import { modelKey } from '@/data/leagueMerge'
 import { isLines, loadLeagueData, refreshLeague, WEEK_READ, type LeagueData, type LoadOptions } from '@/data/loadLeague'
 import { loadNews, type NewsItem } from '@/data/news'
+import { loadPlays, type GamePlays } from '@/data/plays'
 import { newBody, pageVersion, saveLeague } from '@/data/savedLeague'
 import { clockMoved, loadKey, readAt as readWhen, readSaved } from '@/data/savedLoad'
 import { getWeekStatLines, listUses, purgeStaleCache, type CacheScope, type Uses } from '@/data/sleeper'
@@ -68,6 +69,8 @@ export type Session = {
   live: LiveMemo
   statLines: WeekStats | null
   news: Record<string, NewsItem[]>
+  /** The plays read of the week's games, by game. */
+  plays: Record<string, GamePlays>
   /** Your reads still in force, and your grades with what they teach. */
   reads: Adjustments
   grades: Grades
@@ -163,6 +166,7 @@ const open = (opts: LoadOptions, data: LeagueData, built: Built) => {
     live: same?.live ?? newMemo(readJson(MEMO_KEY(data), {})),
     statLines: same?.statLines ?? null,
     news: same?.news ?? {},
+    plays: same?.plays ?? {},
     reads: liveAdjustments(loadAdjustments(id), data.horizon[0]?.week ?? null),
     lessons: lessonsOf(data, models, grades),
     worked: before && before.built === built ? before.worked : nothingWorked(),
@@ -298,6 +302,16 @@ export const readNews = async (ids: string[]) => {
   const on = nowOf(s)
   if (!on) return
   on.news = { ...on.news, ...news }
+  on.memo.clear()
+}
+
+/** The plays of these games, for the field. One that can't be read keeps what it had. */
+export const readPlays = async (games: Parameters<typeof loadPlays>[0]) => {
+  const s = session()
+  const plays = await loadPlays(games)
+  const on = nowOf(s)
+  if (!on) return
+  on.plays = { ...on.plays, ...plays }
   on.memo.clear()
 }
 

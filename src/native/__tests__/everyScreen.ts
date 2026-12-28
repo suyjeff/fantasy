@@ -56,6 +56,7 @@ export const everyScreen = (engine: Engine, { me, teams, week: now }: League): R
   const pair = (m: MatchupRow | null | undefined) => m && { a: m.a.team.id, b: m.b.team.id }
   get('matchup', firsts(pair(week.matchup), pair(week.others[0])).slice(0, 2))
   get('game', firsts(week.games.find((g) => g.mine.length || g.theirs.length)?.key, week.games.find((g) => g.state !== 'pre')?.key, week.games.at(-1)?.key).slice(0, 2).map((key) => ({ key })))
+  get('plays')
   get('widget')
 
   const lineup = get<LineupSlice | null>('lineup')

@@ -11,7 +11,7 @@ import type { LiveArg } from '../types'
 const API = 'https://api.sleeper.app'
 const read = async <T>(path: string) => (await fetch(`${API}${path}`)).json() as Promise<T>
 /** A steady pseudo-random number in (0, 1) from a string. */
-const steady = (s: string) => {
+export const steady = (s: string) => {
   let h = 2166136261
   for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619)
   h ^= h >>> 15
@@ -40,7 +40,7 @@ const madeUp = async (data: LeagueData) => {
   const repliesAt = (at: number, playedOf: (g: ScheduleGame) => number, fix: (stats: WeekStats) => void = () => {}): LiveArg => {
     /** Share of each game played, by team. */
     const share = new Map<string, number>()
-    const events = games.map((g) => {
+    const events = games.map((g, n) => {
       const i = today.indexOf(g)
       const kickoff = kickoffOf(g)
       const played = playedOf(g)
@@ -50,6 +50,8 @@ const madeUp = async (data: LeagueData) => {
       const left = seconds % 900
       const pts = (team: string) => String(Math.round(played * (10 + 24 * steady(`${team}:score`))))
       return {
+        // As ESPN's: digits, and nobody else's.
+        id: `4019${week}${String(n).padStart(3, '0')}`,
         date: kickoff,
         competitions: [
           {

@@ -9,6 +9,7 @@ public protocol LeagueEngine: LiveEngine {
   func refresh() async throws -> RefreshSlice
   func extras() async throws
   func readNews(_ players: [PlayerID]) async throws
+  func readPlays() async throws
   func champions() async throws -> ChampionsSlice
   func save() async throws
   func ask<Arg, Slice>(_ screen: Screen<Arg, Slice>, _ arg: Arg) async throws -> Slice

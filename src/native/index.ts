@@ -22,11 +22,12 @@ import { saveAdjustments } from '@/yours/reads'
 import { cancel, start, step, type JobArgs } from './jobs'
 import { fig, maybeTeam } from './refs'
 import { bracket, method, paths, playSeason, power, race, reveal, roundRecap, standings, team, whatIf } from './screens/league'
+import { playGames, plays } from './screens/plays'
 import { player, players, search, settings } from './screens/players'
 import { freeAgents, lineup, roster, startSit, streamers, waiver, waivers } from './screens/team'
 import { compare, deal, dealRoster, editDeal, openTrade, shareTrade, targets, tradeDeal, tradeIdeas } from './screens/trades'
 import { game, matchup, week, widget } from './screens/week'
-import { acceptReader, build, extras, landed, load, pricer, readNews, refresh, save, session, setGrades, setLive, setReads, type Session } from './session'
+import { acceptReader, build, extras, landed, load, pricer, readNews, readPlays, refresh, save, session, setGrades, setLive, setReads, type Session } from './session'
 import type { ChampionsSlice, DealArg, EspnFound, Grade, GradeWhy, JobKind, LiveArg, LiveFrom, LoadArg, LoadedSlice, PollSlice, RefreshSlice, TradeArg } from './types'
 
 // ---------- Screens ----------
@@ -40,6 +41,7 @@ const SCREENS = {
   week: screen(week, {}),
   matchup: screen(matchup, { a: '', b: '' }),
   game: screen(game, { key: '' }),
+  plays: screen(plays, {}),
   widget: screen(widget, {}),
   lineup: screen(lineup, {}),
   startSit: screen(startSit, { mode: 'players', players: [], sets: [] }),
@@ -235,6 +237,8 @@ const engine = {
   save,
   extras,
   readNews: (ids: string) => readNews(JSON.parse(ids) as string[]),
+  /** Reads the plays of the games your matchup's starters have begun, for `plays`. */
+  readPlays: async () => readPlays(playGames(session())),
   champions,
   live,
   poll: () => json(poll()),

@@ -135,6 +135,24 @@ import Testing
     }
   }
 
+  @Test("Plays that are read have the screens ask again, unless another league was opened meanwhile") func plays() async throws {
+    try await withFolder { folder in
+      let engine = StandIn()
+      let league = League(engine: engine, saved: SavedSlices(folder))
+      league.open(Self.mine)
+      #expect(await soon { league.round == 2 })
+      try await league.readPlays()
+      #expect(league.round == 3)
+      await engine.hold("readPlays")
+      let reading = Task { try await league.readPlays() }
+      #expect(await soon { await engine.calls.filter { $0 == "readPlays" }.count == 2 })
+      league.open(Self.other)
+      await engine.go()
+      await #expect(throws: CancellationError.self) { try await reading.value }
+      #expect(await soon { league.round == 5 })
+    }
+  }
+
   @Test("Another league opened meanwhile is the one that lands") func overtaken() async throws {
     try await withFolder { folder in
       let (engine, clock) = (StandIn(), HandClock())

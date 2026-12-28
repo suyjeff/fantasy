@@ -70,6 +70,9 @@ public actor JSEngine {
   /// News on these players, for a tray.
   public func readNews(_ players: [PlayerID]) async throws { _ = try await later("readNews", [.text(Self.json(players))]) }
 
+  /// The plays of the games your matchup's starters have begun, for `.plays`. What it has is asked for again only when due.
+  public func readPlays() async throws { _ = try await later("readPlays") }
+
   /// The league's champions, from every season Sleeper still links to this one.
   public func champions() async throws -> ChampionsSlice { try Self.read(await later("champions")) }
 

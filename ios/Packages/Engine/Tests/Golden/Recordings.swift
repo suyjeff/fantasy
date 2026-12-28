@@ -20,6 +20,8 @@ public struct Recordings: Decodable, Sendable {
     public let schedule: String
     public let stats: String
     public let matchups: String
+    /// ESPN's summaries of its games by address, made up (src/native/__tests__/plays13.ts).
+    public let plays: [String: String]
 
     public var arg: LiveArg {
       func sent(_ text: String) -> Data { Data(text.utf8) }
@@ -130,6 +132,7 @@ public struct Recordings: Decodable, Sendable {
     let replies = all.leagues[league]!.replies
     // The recording has some addresses as they were typed, with characters a URL encodes.
     let address = request.url.absoluteString
+    if let plays = all.live.plays[address] { return FetchReply(status: 200, headers: ["Content-Type": "application/json"], body: Data(plays.utf8)) }
     guard let i = replies[address] ?? replies[address.removingPercentEncoding ?? address] else { return FetchReply(status: 404) }
     return FetchReply(status: 200, headers: ["Content-Type": "application/json"], body: Data(all.bodies[i].utf8))
   }

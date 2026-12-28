@@ -77,6 +77,7 @@ private struct TestEngine: LeagueEngine {
   }
   func extras() async throws { try await engine.extras() }
   func readNews(_ players: [PlayerID]) async throws {}
+  func readPlays() async throws { try await engine.readPlays() }
   /// The recordings have no seasons before theirs, so these two are made up.
   func champions() async throws -> ChampionsSlice { try JSONDecoder().decode(ChampionsSlice.self, from: Data(Self.titles.utf8)) }
   func save() async throws {}

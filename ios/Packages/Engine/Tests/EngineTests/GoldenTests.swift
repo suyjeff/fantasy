@@ -34,6 +34,7 @@ extension String {
       #expect(next.poll)
     }
     try await engine.extras()
+    try await engine.readPlays()
 
     struct Open: Encodable {
       let me: String

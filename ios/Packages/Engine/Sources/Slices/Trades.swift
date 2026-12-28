@@ -140,6 +140,7 @@ public struct LeverageRow: Codable, Equatable, Sendable {
   public var mine: Figure
   public var mineTitle: Figure
   public var theirs: Figure
+  public var theirsTitle: Figure
 }
 
 public struct DealSlice: Codable, Equatable, Sendable {

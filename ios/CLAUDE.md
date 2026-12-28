@@ -43,7 +43,7 @@ The built file is committed, so the app builds from Xcode with no Node. After an
 - `EngineHost` is what the app gives it: `fetch`, the two key stores, `files` for its caches, and `report` for what goes wrong where nobody is waiting.
 - `EngineTests` opens the golden leagues from `Tests/Golden/Recordings` in the simulator and compares every screen with `ios/Fixtures`. All but asgm11, which has no recorded replies.
 
-      npm run native:recordings                   # the recordings again, when scripts/golden/recordings.ts, live13.ts or everyScreen.ts changed
+      npm run native:recordings                   # the recordings again, when scripts/golden/recordings.ts, live13.ts, plays13.ts or everyScreen.ts changed
 
 ## The network and the files
 
@@ -55,6 +55,7 @@ The built file is committed, so the app builds from Xcode with no Node. After an
 - What a launch opens on is written by the engine too: `save` puts the league (`src/data/savedLeague.ts`) and its build (`src/engine/engineCache.ts`) in the same files, as JSON that keeps the links, sets and minus zeros it would drop (`src/data/plain.ts`). `load` opens on them only while the cache still holds every reply they were made from, and `EngineHost` gives them engine.js's own digest for a version. `saved.test.ts` compares every screen of a restored build with `ios/Fixtures`.
 - `League` (`Sources/LeagueModel`) is what screens watch: `open` draws Week from `SavedSlices` at once, marked with its age, then loads, builds, refreshes and replaces it. The rest ask again when `round` moves. Its age (`week.at`) moves only with a refresh that read everything, or that says how old what it missed is (`RefreshSlice.unread`); the scores' is `scored`. Its tests have a stand-in for the engine, so they run here.
 - `LiveWeek` (beside `League`, which runs it while `inFront`) reads the scores. The engine says when and from which addresses (`PollSlice`): change that in `src/native/index.ts`, never here. `GameDayTests` plays a made-up Sunday through it (`gameDay` in `live13.ts`), a round a minute on a clock of its own.
+- `.plays` (scores and big plays for the field) has only what `League.readPlays()` has read: ESPN's summary of each begun game, half a megabyte, so ask for it from the screen that shows it. Call it on `league.scored`, never on `league.round`, which it moves. The words are read in `src/data/plays.ts`, whose test has a real game against its box score; `live13`'s plays are made up (`plays13.ts`).
 - The tests that need the engine wait for the Mac. `RestoredTests` opens a league twice, the second time with no network. `LaunchTests` counts what a first launch and one an hour later ask for, over the recorded week 13 league and the site's `/data/` (`Recordings/site.json.deflate`).
 
 ## What the screens are told

@@ -12,6 +12,7 @@ import type { LoadedSlice, RefreshSlice, RosterSlice, WeekSlice } from '../types
 import { everyScreen, memoryHost, type League } from './everyScreen'
 import { FIXTURES } from './openLeague'
 import { liveReplies } from './live13'
+import { summaries } from './plays13'
 
 const OUT = join(resolve(__dirname, '../../..'), 'ios/Fixtures')
 const HOUR = 3600_000
@@ -102,11 +103,15 @@ describe('a league saved', () => {
     if (from) network(from)
     if (live) {
       const { session } = await import('../session')
-      const replies = await liveReplies(session().data as LeagueData)
+      const data = session().data as LeagueData
+      const replies = await liveReplies(data)
+      const made = summaries(data, replies)
+      network(from, (url) => made[url])
       vi.setSystemTime(replies.at)
       app.live(JSON.stringify(replies))
     }
     await app.extras()
+    await app.readPlays()
     const now: League = { me: league.me ?? '', teams: league.teams.map((t) => t.id), week: league.week }
     for (const [screen, cases] of Object.entries(everyScreen(app, now))) {
       // The one thing the fixture says of the weeks it has no moves for, which are here empty.

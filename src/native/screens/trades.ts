@@ -157,7 +157,7 @@ const leverageAt = (s: Session, d: Deal): Leverage | null | undefined => {
   return sides ? s.worked.leverage.get(leverageKey(sides)) : null
 }
 const points = (v: number) => said(v, `${fmtSigned(v * 100, 1)}%`)
-const leverageRow = (l: Leverage): LeverageRow => ({ mine: points(l.me.playoffs), mineTitle: points(l.me.title), theirs: points(l.partner.playoffs) })
+const leverageRow = (l: Leverage): LeverageRow => ({ mine: points(l.me.playoffs), mineTitle: points(l.me.title), theirs: points(l.partner.playoffs), theirsTitle: points(l.partner.title) })
 const index = (odds: number | null) => (odds == null ? null : oddsRead(Math.round(odds * 100)))
 
 const wordFor = (v: number | null) => (v == null ? '' : v >= 0.25 ? 'Better for you' : v <= -0.25 ? 'Worse for you' : 'About even for you')

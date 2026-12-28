@@ -17,6 +17,7 @@ import type { ScheduleGame } from '@/engine/context'
 import { revealGate } from '@/engine/recap'
 import { openBundle } from '../../src/native/__tests__/bare'
 import { gameDay, liveReplies } from '../../src/native/__tests__/live13'
+import { summaries } from '../../src/native/__tests__/plays13'
 import { ESPN_LEAGUE, espnRecording } from '../golden/espn'
 import { LEAGUES } from '../golden/leagues'
 import { RECORDINGS, type Recording } from '../golden/recordings'
@@ -30,8 +31,8 @@ const WRITE = !!process.env.NATIVE_RECORDINGS
 type File = {
   bodies: string[]
   leagues: Record<string, { username: string; leagueId: string; at: number; replies: Record<string, number> }>
-  /** The live Sunday's round of replies, as each server would send it. */
-  live: { league: string; week: number; at: number; board: string; schedule: string; stats: string; matchups: string }
+  /** The live Sunday's round of replies, as each server would send it, and ESPN's summaries of its games by address. */
+  live: { league: string; week: number; at: number; board: string; schedule: string; stats: string; matchups: string; plays: Record<string, string> }
   /** When each week's reveal unlocks, weeks 1 to 18. */
   gates: number[]
 }
@@ -87,6 +88,7 @@ const record = async (): Promise<File> => {
       schedule: JSON.stringify(live.schedule),
       stats: JSON.stringify(live.stats),
       matchups: JSON.stringify(live.matchups),
+      plays: summaries(data, live),
     },
     gates: Array.from({ length: 18 }, (_, i) => revealGate(games, i + 1)!.getTime()),
   }

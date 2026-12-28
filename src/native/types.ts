@@ -193,6 +193,47 @@ export type GameSlice = {
   players: { player: PlayerRef; team: TeamRef | null; score: Score; low: Figure; high: Figure; swing: Figure; line: string | null }[]
 }
 
+/** A place on the field, as the team that scored sees it. */
+export type FieldSpot = {
+  /** Yards from the scoring team's own goal line, 0 to 100; past 100 is the end zone it scored in. */
+  x: number
+  /** Across the field from that team's left, 0 to 1. */
+  y: number
+}
+export type ScoringPlay = {
+  /** ESPN's id for the play, and a count after it where one play is here more than once: your passer, their catcher. */
+  key: string
+  side: 'mine' | 'theirs'
+  /** A touchdown, a field goal, a gain of 20 yards or more, a ball a defense took away, or a safety. */
+  kind: 'td' | 'fg' | 'big' | 'takeaway' | 'safety'
+  /** That side's starters in it, most points first. */
+  who: { player: PlayerRef; points: Figure }[]
+  /** What it was worth to that side. */
+  points: Figure
+  /** "40-yd TD catch". */
+  what: string
+  /** The scorer's team, and the score after the play with his team first. */
+  game: { key: string; team: string; score: string }
+  /** "Q2 11:27". */
+  clock: string
+  at: number | null
+  /** Where the ball was snapped, or kicked from, and where the play ended: a touchdown ends past 100. */
+  from: FieldSpot
+  to: FieldSpot
+}
+/** `points` is what its plays here add up to; `scores` are touchdowns, field goals and safeties, and `big` the rest. */
+export type PlaysSide = { team: TeamRef; points: Figure; scores: number; big: number }
+export type PlaysSlice = {
+  week: number
+  /** Null when you have no matchup this week. */
+  mine: PlaysSide | null
+  theirs: PlaysSide | null
+  /** Newest first. */
+  plays: ScoringPlay[]
+  /** Games with starters that have begun, and whose plays aren't read yet or couldn't be. */
+  waiting: number
+}
+
 // ---------- Team ----------
 
 export type LineupRow = {
@@ -405,7 +446,7 @@ export type DealSideRow = {
   odds: OddsRead | null
   reasons: ReasonLine[]
 }
-export type LeverageRow = { mine: Figure; mineTitle: Figure; theirs: Figure }
+export type LeverageRow = { mine: Figure; mineTitle: Figure; theirs: Figure; theirsTitle: Figure }
 export type DealSlice = {
   deal: DealArg
   key: string

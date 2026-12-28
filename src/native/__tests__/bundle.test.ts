@@ -12,6 +12,7 @@ import { RECORDINGS } from '../../../scripts/golden/recordings'
 import { BUNDLE, openBundle } from './bare'
 import { everyScreen } from './everyScreen'
 import { liveReplies } from './live13'
+import { summaries, withSummaries } from './plays13'
 
 const ROOT = resolve(__dirname, '../../..')
 const built = async () => {
@@ -43,19 +44,24 @@ describe('engine.js', () => {
   // Preseason, the league least like the others, and a Sunday with games on; the Swift tests ask the same of it in JavaScriptCore.
   it.each(['preseason', 'superflex9', 'live13'] as const)('answers every screen of %s on its own, as ios/Fixtures has it', async (name) => {
     const live = name === 'live13'
-    const app = openBundle(RECORDINGS[live ? 'wk13' : name].read())
+    const from = RECORDINGS[live ? 'wk13' : name].read()
+    let made: Record<string, string> = {}
+    const app = openBundle({ ...from, reply: (url) => withSummaries(made, from.reply)(url) })
     expect(app.added).toEqual(['engine'])
     const league = await app.load()
     app.engine.build()
     if (live) {
       vi.useFakeTimers({ toFake: ['Date'] })
-      const replies = await liveReplies(await LEAGUES.wk13.load())
+      const data = await LEAGUES.wk13.load()
+      const replies = await liveReplies(data)
+      made = summaries(data, replies)
       vi.useRealTimers()
       vi.unstubAllGlobals()
       app.setClock(replies.at)
       app.engine.live(JSON.stringify(replies))
     }
     await app.engine.extras()
+    await app.engine.readPlays()
     const got = everyScreen(app.engine, league)
     expect(Object.keys(got).sort()).toEqual([...app.engine.screens].sort())
     const wrong = Object.entries(got).filter(([screen, cases]) => JSON.stringify(cases) !== JSON.stringify(JSON.parse(readFileSync(join(ROOT, 'ios/Fixtures', name, `${screen}.json`), 'utf8'))))

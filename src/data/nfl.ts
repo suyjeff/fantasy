@@ -44,8 +44,14 @@ export const scoreboardUrl = (season: string, week: number) => `https://site.api
 
 /** ESPN abbreviations that differ from Sleeper's. */
 const ESPN_TO_SLEEPER: Record<string, string> = { WSH: 'WAS', LA: 'LAR' }
+export const sleeperTeam = (espn: string | undefined) => ESPN_TO_SLEEPER[espn ?? ''] ?? espn ?? ''
+
+/** ESPN's summary of a game, for `parseSummary` (./plays). */
+export const summaryUrl = (event: string) => `https://site.api.espn.com/apis/site/v2/sports/football/nfl/summary?event=${encodeURIComponent(event)}`
 
 export type Broadcast = {
+  /** ESPN's id for the game, which its summary is asked for by. */
+  id?: string
   networks: string[]
   away?: number
   home?: number
@@ -77,7 +83,7 @@ export const parseScoreboard = (json: unknown): Record<string, Broadcast> => {
   const events = (json as { events?: unknown[] })?.events
   if (!Array.isArray(events)) return out
   for (const e of events) {
-    const ev = e as { date?: string }
+    const ev = e as { id?: string; date?: string }
     const c = (
       e as {
         competitions?: {
@@ -89,10 +95,7 @@ export const parseScoreboard = (json: unknown): Record<string, Broadcast> => {
     )?.competitions?.[0]
     if (!c?.competitors) continue
     const side = (k: 'home' | 'away') => c.competitors!.find((x) => x.homeAway === k)
-    const abbr = (x?: { team?: { abbreviation?: string } }) => {
-      const a = x?.team?.abbreviation ?? ''
-      return ESPN_TO_SLEEPER[a] ?? a
-    }
+    const abbr = (x?: { team?: { abbreviation?: string } }) => sleeperTeam(x?.team?.abbreviation)
     const home = side('home')
     const away = side('away')
     if (!home || !away) continue
@@ -111,6 +114,7 @@ export const parseScoreboard = (json: unknown): Record<string, Broadcast> => {
       state !== 'in' || !period ? undefined : half ? 'Half' : `${period > 4 ? 'OT' : `Q${period}`}${left != null ? ` ${c.status!.displayClock}` : ''}`
     const elapsed = state !== 'in' || !period ? undefined : half ? 0.5 : period > 4 ? 1 : Math.min(1, Math.max(0, ((period - 1) * 900 + (900 - (left ?? 450))) / 3600))
     out[`${abbr(away)}@${abbr(home)}`] = {
+      ...(ev.id ? { id: String(ev.id) } : {}),
       networks: [...new Set((c.broadcasts ?? []).flatMap((b) => b.names ?? []))],
       away: num(away.score),
       home: num(home.score),

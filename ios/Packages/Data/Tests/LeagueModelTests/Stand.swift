@@ -114,6 +114,7 @@ actor StandIn: LeagueEngine {
   }
   func extras() throws { try called("extras") }
   func readNews(_ players: [PlayerID]) throws { try called("readNews") }
+  func readPlays() async throws { try await waited("readPlays") }
   func champions() throws -> ChampionsSlice {
     try called("champions")
     return try JSONDecoder().decode(ChampionsSlice.self, from: Data(#"{"titles":[],"seeds":[]}"#.utf8))

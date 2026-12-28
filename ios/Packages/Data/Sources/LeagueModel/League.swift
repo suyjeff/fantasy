@@ -191,6 +191,14 @@ public final class League {
     _ = try await built()
     try await engine.readNews(players)
   }
+  /// The plays of your matchup's games, for `.plays`, which asks again after. On `scored`, so that each round of scores brings
+  /// them up to date; never on `round`, which this moves.
+  public func readPlays() async throws {
+    let turn = try await built()
+    try await engine.readPlays()
+    try check(turn)
+    round += 1
+  }
 
   /// Every champion the league has had: read when asked for, and kept by nobody.
   public func champions() async throws -> ChampionsSlice {
