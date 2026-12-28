@@ -20,6 +20,8 @@ public struct PullPage<Content: View>: View {
       .onScrollPhaseChange { old, new in
         if new == .interacting { pull.taken() } else if old == .interacting { pull.letGo(calm: reduceMotion, read: read) }
       }
+      // An element of its own, or every line on the page has the action, and counts as something to tap.
+      .accessibilityElement(children: .contain)
       .accessibilityAction(named: "Refresh") { Task { await read() } }
   }
 }
@@ -31,7 +33,9 @@ final class Pull {
   /// Far enough for the drawing to be whole, and where the page waits.
   static let (whole, wait): (CGFloat, CGFloat) = (72, 78)
 
-  private(set) var art = PullArt.allCases.randomElement()!
+  /// `-pull ball`: always this one, for a test's picture.
+  private static var one: PullArt? { UserDefaults.standard.string(forKey: "pull").flatMap(PullArt.init) }
+  private(set) var art = one ?? PullArt.allCases.randomElement()!
   private(set) var over: CGFloat = 0
   private(set) var held: CGFloat = 0
   private(set) var isWhole = false
@@ -43,7 +47,7 @@ final class Pull {
   func taken() {
     isTaken = true
     guard reading == nil, over < 4 else { return }
-    art = PullArt.allCases.filter { $0 != art }.randomElement()!
+    art = Self.one ?? PullArt.allCases.filter { $0 != art }.randomElement()!
   }
 
   func moved(to over: CGFloat) {

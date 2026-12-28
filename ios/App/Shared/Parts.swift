@@ -84,8 +84,14 @@ extension View {
     /// title doesn't get in its way.
     func overPage() -> some View {
         background {
-            Rectangle().fill(Ink.page.opacity(0.4))
-                .mask { LinearGradient(stops: [.init(color: .black, location: 0.75), .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom) }
+            Rectangle().fill(Ink.page.opacity(0.88))
+                .mask {
+                    VStack(spacing: 0) {
+                        Color.black
+                        LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: 14)
+                    }
+                }
+                .padding(.bottom, -6)
                 .ignoresSafeArea(edges: .top)
         }
     }

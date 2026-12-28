@@ -252,13 +252,15 @@ final class WeekTests: XCTestCase {
     /// Pulled down and let go, the page waits, is read again and is back where it was.
     @MainActor func testPull() throws {
         continueAfterFailure = true
-        for appearance in ["light", "dark"] {
-            let app = try open("live13", "-appearance", appearance)
+        for (art, appearance) in [("field", "light"), ("ball", "light"), ("post", "dark")] {
+            let app = try open("live13", "-appearance", appearance, "-pull", art)
             let matchup = app.buttons["open \(Self.path(try Fixture.read("live13", "week").matchup))"].firstMatch
             let top = matchup.frame.minY
             let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35)), to = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75))
             from.press(forDuration: 0.05, thenDragTo: to, withVelocity: .default, thenHoldForDuration: 0.2)
-            keep(app.screenshot(), as: "week-pulled-\(appearance)")
+            // What a person sees as it is read, a few moments of it.
+            let seen = (0..<6).map { _ in app.screenshot() }
+            for (n, picture) in seen.enumerated() { keep(picture, as: "week-pulled-\(art)-\(n + 1)") }
             Thread.sleep(forTimeInterval: 3)
             XCTAssertEqual(matchup.frame.minY, top, accuracy: 1, "The page isn't back at its top")
             XCTAssertTrue(app.staticTexts["freshness"].firstMatch.exists, "Week is gone")
