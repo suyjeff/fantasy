@@ -206,6 +206,11 @@ struct Asked<Slice: Sendable, Content: View>: View {
 }
 
 extension Route {
-    /// A matchup starts at the top of the screen: at half of it, it shows only the score that was tapped.
-    fileprivate var opensFull: Bool { if case .matchup = self { true } else { false } }
+    /// A matchup and its plays start at the top of the screen: at half of it, they show only the score or the field that was there.
+    fileprivate var opensFull: Bool {
+        switch self {
+        case .matchup, .plays: true
+        default: false
+        }
+    }
 }

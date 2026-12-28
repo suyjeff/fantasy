@@ -234,10 +234,11 @@ private struct WayRow: View {
         let shape = RoundedRectangle(cornerRadius: 22, style: .continuous)
         switch call {
         case .open:
-            row.background { shape.fill(Ink.box) }
-                .background { if contrast != .increased, let ink = tone.ink { shape.fill(Ink.panel).overlay { shape.fill(ink.opacity(Wash.stake(moved, dark: scheme == .dark))) } } }
-                .clipShape(shape)
-                .overlay { if contrast == .increased { shape.strokeBorder(tone.ink ?? .words, lineWidth: 1) } }
+            row.background {
+                if contrast != .increased, let ink = tone.ink { shape.fill(ink.opacity(Wash.stake(moved, dark: scheme == .dark))) } else { shape.fill(Ink.box) }
+            }
+            .clipShape(shape)
+            .overlay { if contrast == .increased { shape.strokeBorder(tone.ink ?? .words, lineWidth: 1) } }
         case .wins: row.ground(.hero, in: shape)
         case .loses: row.foregroundStyle(Ink.detail)
         }

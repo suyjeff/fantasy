@@ -38,12 +38,8 @@ public struct PlayField: View {
 
   private var chosen: FieldMark? { marks.first { $0.id == picked } }
 
-  /// In its side's colour, with an edge in what is written on that, which finds a pale one on a pale field.
   private func dot(_ mark: FieldMark, _ size: CGSize, picked: Bool = false) -> some View {
-    let across: CGFloat = picked ? 20 : mark.isScore ? 14 : 10
-    return Circle().fill(mark.ink)
-      .overlay { Circle().strokeBorder(mark.edge, lineWidth: picked ? 2.5 : 1.5) }
-      .frame(width: across, height: across)
+    Dot(ink: mark.ink, edge: mark.edge, across: picked ? 16 : mark.isScore ? 12 : 8, ring: picked ? 2.5 : 1.5)
       .position(x: mark.to.x * size.width, y: mark.to.y * size.height)
   }
 
@@ -57,6 +53,19 @@ public struct PlayField: View {
 extension FieldMark {
   fileprivate var ink: Ink { isMine ? .hero : .rival }
   fileprivate var edge: Ink { isMine ? .onHero : .onRival }
+}
+
+/// In its side's colour, with an edge round it in what is written on that, which finds a pale one on a pale field. The edge is
+/// outside, so that a white one doesn't make a dot smaller than a dark one does.
+private struct Dot: View {
+  let ink: Ink
+  let edge: Ink
+  let across: CGFloat
+  let ring: CGFloat
+
+  var body: some View {
+    Circle().fill(ink).frame(width: across, height: across).padding(ring).background { Circle().fill(edge) }
+  }
 }
 
 /// The field itself: a box with a line every ten yards, and an end zone in each side's colour.
@@ -76,7 +85,7 @@ private struct Turf: View {
         ForEach(1..<10, id: \.self) { ten in
           Text("\(ten <= 5 ? ten * 10 : (10 - ten) * 10)")
             .lettering(11)
-            .foregroundStyle(Ink.words.opacity(0.4))
+            .foregroundStyle(Ink.detail)
             .fixedSize()
             .position(x: CGFloat(10 + ten * 10) * yard, y: space.size.height - 11)
         }
@@ -134,13 +143,13 @@ public struct FieldKey: View {
   public var body: some View {
     HStack(spacing: 16) {
       HStack(spacing: 6) {
-        dot(.rival, .onRival)
+        Dot(ink: .rival, edge: .onRival, across: 10, ring: 1.5)
         Text(theirs)
       }
       .frame(maxWidth: .infinity, alignment: .leading)
       HStack(spacing: 6) {
         Text(mine)
-        dot(.hero, .onHero)
+        Dot(ink: .hero, edge: .onHero, across: 10, ring: 1.5)
       }
       .frame(maxWidth: .infinity, alignment: .trailing)
     }
@@ -148,9 +157,5 @@ public struct FieldKey: View {
     .foregroundStyle(Ink.words)
     .lineLimit(1)
     .accessibilityHidden(true)
-  }
-
-  private func dot(_ ink: Ink, _ edge: Ink) -> some View {
-    Circle().fill(ink).overlay { Circle().strokeBorder(edge, lineWidth: 1.5) }.frame(width: 12, height: 12)
   }
 }

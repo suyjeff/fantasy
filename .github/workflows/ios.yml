@@ -6,7 +6,7 @@ name: iPhone app
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened, closed]
+    types: [opened, synchronize, reopened, ready_for_review, closed]
     # The app runs the engine, so what goes into its bundle counts as the app's too.
     paths: ['ios/**', '.github/workflows/ios.yml', 'src/engine/**', 'src/data/**', 'src/yours/**', 'src/native/**']
 
@@ -70,22 +70,39 @@ jobs:
             { grep -h 'error:' build.log | sort -u; exit 1; }
           ls build/Build/Products/Debug-iphonesimulator/CeeEmCee.app/PlugIns/Widgets.appex/Info.plist
 
+      # All of the tests take over an hour. While something is being fixed, a line in the last commit's message runs only those it
+      # names: "Mac-Tests: WeekTests LeagueTests/testSeason". A pull request marked ready runs all of them, whatever it says.
+      - name: Choose the tests
+        id: choose
+        if: github.event.action != 'ready_for_review'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          MESSAGE=$(gh api "repos/$GITHUB_REPOSITORY/commits/$HEAD" --jq .commit.message)
+          ONLY=$(printf '%s\n' "$MESSAGE" | sed -n 's/^Mac-Tests: *//p' | tail -1 | tr -cd 'A-Za-z0-9/ ')
+          echo "only=$ONLY" >> "$GITHUB_OUTPUT"
+          [ -z "$ONLY" ] || echo "Only $ONLY" | tee -a versions.txt
+
       # In three parts, so that one that hangs or crashes costs only its own pictures. A new test file goes to the third by itself.
       # Without diagnostics: gathering them can hang for ten minutes.
       - name: Test the screens
         timeout-minutes: 130
+        env:
+          ONLY: ${{ steps.choose.outputs.only }}
         run: |
           set -o pipefail
           FIRST="GalleryTests LaunchTests"
           SECOND="LeagueTests RevealTests NamesTests SearchTests SetupTests"
           each() { for TEST in $2; do echo "-$1-testing:UITests/$TEST"; done; }
           FAILED=0
-          for PART in 1 2 3; do
+          for PART in $([ -n "$ONLY" ] && echo 1 || echo 1 2 3); do
             case $PART in
               1) TESTS=$(each only "$FIRST") ;;
               2) TESTS=$(each only "$SECOND") ;;
               3) TESTS=$(each skip "$FIRST $SECOND") ;;
             esac
+            [ -z "$ONLY" ] || TESTS=$(each only "$ONLY")
             # Interrupted, it still writes the pictures it has; stopped by the step's own limit, it leaves none.
             (sleep 2400; pkill -INT xcodebuild) > /dev/null 2>&1 &
             LIMIT=$!
@@ -99,7 +116,7 @@ jobs:
       # the golden leagues through the JavaScript host, what a launch asks the network for, and the design system's words,
       # layout and contrast.
       - name: Test the packages
-        if: (success() || failure()) && steps.build.outcome == 'success'
+        if: (success() || failure()) && steps.build.outcome == 'success' && steps.choose.outputs.only == ''
         timeout-minutes: 15
         run: |
           set -o pipefail
@@ -115,7 +132,7 @@ jobs:
       # What the speed test runs as on a phone (task 2.4): a release build with the test leagues in it. Only worth the time once
       # the rest passes.
       - name: Build the Timings configuration
-        if: success()
+        if: success() && steps.choose.outputs.only == ''
         timeout-minutes: 12
         run: |
           set -o pipefail

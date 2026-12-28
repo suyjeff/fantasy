@@ -38,7 +38,7 @@ private struct PlaysPage: View {
 
     @ViewBuilder private func list(_ title: String, _ plays: [ScoringPlay]) -> some View {
         if !plays.isEmpty {
-            Panel(title) { Text("pts").accessibilityHidden(true) } content: { Lines(plays) { PlayRow(play: $0, team: team($0)) } }
+            Panel(title) { Text("pts") } content: { Lines(plays) { PlayRow(play: $0, team: team($0)) } }
         }
     }
     private func team(_ play: ScoringPlay) -> TeamRef? { (play.side == .mine ? slice.mine : slice.theirs)?.team }

@@ -232,9 +232,7 @@ final class WeekTests: XCTestCase {
         let slider = app.sliders["your-read"]
         reach(slider, app)
         let read = "minus 25 percent"
-        slider.adjust(toNormalizedSliderPosition: 1.0 / 6)
-        Thread.sleep(forTimeInterval: 1)
-        // The tool aims a stop off now and then. From where the knob is to the stop itself, as a finger goes.
+        // From where the knob is to the stop itself, as a finger goes: the tool's own way asks more of a slider than a drawn one tells.
         let stops = ["minus 50", "minus 25", "minus 10", "Same", "plus 10", "plus 25", "plus 50"]
         for _ in 0..<3 where !said(slider.value as? String ?? "").contains(read) {
             let now = said(slider.value as? String ?? ""), width = slider.frame.width
