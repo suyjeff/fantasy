@@ -133,9 +133,12 @@ public struct PullDrawing: View {
 
   public init(_ art: PullArt, at now: PullArt.Moment) { (self.art, self.now) = (art, now) }
 
+  /// Round the box, for the tip of the ball and the start of the kick: a canvas cuts off what is past its edge.
+  private static let room = 14.0
+
   public var body: some View {
     Canvas { context, size in
-      let scale = min(size.width / PullArt.width, size.height / PullArt.height)
+      let scale = min((size.width - 2 * Self.room) / PullArt.width, (size.height - 2 * Self.room) / PullArt.height)
       context.translateBy(x: (size.width - PullArt.width * scale) / 2, y: (size.height - PullArt.height * scale) / 2)
       context.scaleBy(x: scale, y: scale)
       var ball = context
@@ -186,6 +189,7 @@ public struct PullDrawing: View {
         up.stroke(Path(drawing: PullArt.kicked.laces), with: .style(Ink.page), style: StrokeStyle(lineWidth: 2.6, lineCap: .round))
       }
     }
+    .padding(-Self.room)
   }
 }
 
