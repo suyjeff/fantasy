@@ -24,6 +24,8 @@ public enum PlayWords {
     case .theirs: slice.plays.filter { $0.side == .theirs }
     }
   }
+  /// For a card among others: the scores, and the newest play whatever it was.
+  public static func brief(_ slice: PlaysSlice) -> [ScoringPlay] { slice.plays.enumerated().filter { $0.offset == 0 || isScore($0.element.kind) }.map(\.element) }
   /// What puts points on the board, and not only on a fantasy team's.
   public static func scores(_ plays: [ScoringPlay]) -> [ScoringPlay] { plays.filter { isScore($0.kind) } }
   public static func big(_ plays: [ScoringPlay]) -> [ScoringPlay] { plays.filter { !isScore($0.kind) } }

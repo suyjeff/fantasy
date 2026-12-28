@@ -2,11 +2,12 @@ import Engine
 import Foundation
 
 /// Every request the app makes goes through here: the engine's (`fetch`), the live week's, and what goes to our worker. It
-/// sends at most six at once, shares one that is already on its way, asks a server only whether a reply it has still stands,
+/// sends a server at most sixteen at once, shares one that is already on its way, asks a server only whether a reply it has still stands,
 /// and leaves one that says "too many" alone for as long as it says.
 public actor Client {
-  /// Requests out at once.
-  public static let most = 6
+  /// Requests out at once to one server. They share a connection, so what more of them cost is only their server's patience, and
+  /// a first launch has a hundred to make.
+  public static let most = 16
   /// A kept reply nobody has asked for in this long is let go.
   static let kept: TimeInterval = 14 * 24 * 3600
 
@@ -24,8 +25,9 @@ public actor Client {
   private let now: @Sendable () -> Date
   private var shared: [URL: Shared] = [:]
   private var count = 0
-  private var out = 0
-  private var queue: [CheckedContinuation<Void, Never>] = []
+  /// Requests out, and those waiting for their turn, by server.
+  private var out: [String: Int] = [:]
+  private var queues: [String: [CheckedContinuation<Void, Never>]] = [:]
   /// Who asked to be left alone, and until when.
   private var resting: [Source: Date] = [:]
 
@@ -114,9 +116,10 @@ public actor Client {
 
   /// Once it is this request's turn.
   private func sent(_ request: Outgoing, to source: Source) async throws -> FetchReply {
-    if out < Self.most { out += 1 } else { await withCheckedContinuation { queue.append($0) } }
+    let server = request.url.host() ?? ""
+    if out[server, default: 0] < Self.most { out[server, default: 0] += 1 } else { await withCheckedContinuation { queues[server, default: []].append($0) } }
     // The place goes straight to whoever is next.
-    defer { if queue.isEmpty { out -= 1 } else { queue.removeFirst().resume() } }
+    defer { if queues[server, default: []].isEmpty { out[server, default: 0] -= 1 } else { queues[server]!.removeFirst().resume() } }
     try Task.checkCancellation()
     if let until = resting[source], until > now() { return FetchReply(status: 429) }
     let reply = try await send(request)

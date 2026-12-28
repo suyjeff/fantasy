@@ -17,6 +17,8 @@ public enum Feel: String, CaseIterable, Sendable {
   case discard, undo
   /// What was asked for is done, or can't be.
   case success, error
+  /// A page that was pulled down is back in its place.
+  case snap
   /// The reveal's: the ranking starts to roll in, and everyone is in.
   case count, ready
 
@@ -24,7 +26,7 @@ public enum Feel: String, CaseIterable, Sendable {
   var weight: Int {
     switch self {
     case .tick, .count: 1
-    case .toggle: 2
+    case .toggle, .snap: 2
     case .tap, .open, .close: 3
     case .ready: 4
     case .discard, .undo, .success, .error: 5
@@ -55,7 +57,7 @@ extension Feel {
     switch self {
     case .tick: UISelectionFeedbackGenerator().selectionChanged()
     case .toggle, .open: UIImpactFeedbackGenerator(style: .light).impactOccurred()
-    case .tap, .undo: UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+    case .tap, .undo, .snap: UIImpactFeedbackGenerator(style: .medium).impactOccurred()
     case .discard: UINotificationFeedbackGenerator().notificationOccurred(.warning)
     case .success: UINotificationFeedbackGenerator().notificationOccurred(.success)
     case .error: UINotificationFeedbackGenerator().notificationOccurred(.error)

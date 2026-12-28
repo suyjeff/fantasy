@@ -9,6 +9,7 @@ import {
   getDraftBoard,
   getLines,
   getScoredProjections,
+  readProjections,
   getSchedule,
   getSeasonGamesPlayed,
   getState,
@@ -205,6 +206,10 @@ export type LoadOptions = CommonOptions &
     | { provider: 'espn'; /** ESPN's league id, the number after leagueId= in its address bar. */ leagueId: string; teamId?: number | null }
   )
 
+/** What a load is on: words for it, and which part that is, for a host that draws it (ios LoadStep). */
+export type LoadStep = 'you' | 'league' | 'matchups' | 'stats' | 'ahead' | 'health' | 'history'
+export type OnProgress = (msg: string, step: LoadStep) => void
+
 /** What the ESPN branch hands the shared pipeline besides the league itself. */
 type EspnExtras = { transactions: SleeperTransaction[]; draft: DraftBoard | null; history: LeagueHistory | null }
 
@@ -290,11 +295,11 @@ const loadEspn = async (
   opts: Extract<LoadOptions, { provider: 'espn' }>,
   state: SleeperState,
   warnings: string[],
-  onProgress: (msg: string) => void,
+  onProgress: OnProgress,
   scope: CacheScope | null,
 ) => {
   const id = opts.leagueId.trim()
-  onProgress(`Loading ESPN league ${id}`)
+  onProgress(`Loading ESPN league ${id}`, 'league')
   const seasons = await nflSeasons(state)
   // Together, so a failure in either is handled (and the first one reported).
   const [found, players] = await Promise.all([findEspnLeague(id, opts.season, seasons, scope), getPlayers(scope)])
@@ -308,7 +313,7 @@ const loadEspn = async (
   const currentWeek = currentWeekOf(settings.league, state)
   const lineupWeeks = range(settings.league.settings?.start_week ?? 1, Math.min(currentWeek, MAX_WEEK))
   const prevSeason = Number(raw.season) - 1
-  onProgress('Loading ESPN lineups and last season')
+  onProgress('Loading ESPN lineups and last season', 'matchups')
   const [weekResults, prev] = await Promise.all([
     Promise.all(lineupWeeks.map((w) => one(getEspnWeek(id, season, w, w < currentWeek, scope)))),
     raw.previousSeasons.includes(prevSeason) ? one(getEspnLeague(id, String(prevSeason), scope)) : null,
@@ -427,6 +432,27 @@ const startRequests = (league: SleeperLeague, state: SleeperState, currentWeek: 
 
 type Requests = ReturnType<typeof startRequests>
 
+/**
+ * Reads what this season's leagues have in common, so the first one opened waits only for its own: for a host that knows a
+ * league is coming before it knows which (src/native). What fails is found again, and said, by the load that needs it.
+ */
+export const readAhead = async () => {
+  const state = await getState()
+  const { season, week, season_type } = state
+  const live = season_type === 'regular'
+  const before = live ? range(1, week - 1) : []
+  // As far as most leagues' playoffs go.
+  const ahead = live ? range(week, MAX_WEEK - 1) : []
+  await Promise.allSettled([
+    getPlayers(),
+    ...before.map((w) => getWeekStats(season, w)),
+    ...(live ? [getSchedule(season), getSeasonGamesPlayed(String(Number(season) - 1)), getSeasonGamesPlayed(String(Number(season) - 2)), getLines(reduceLines), getWeekStatLines(season, week), getTrendingAdds(24, 50)] : []),
+    getConsensusCsv(reduceConsensusCsv),
+    ...ahead.map((w) => readProjections(season, w, w - week <= 1)),
+    ...before.map((w) => readProjections(season, w, false, true)),
+  ])
+}
+
 /** A season's regular-season weeks when its league says nothing else: week 1 to the playoffs' usual start, 15. */
 const USUAL_WEEKS = range(1, 14)
 
@@ -467,7 +493,7 @@ export const leagueCore = (id: string, s: CacheScope | null = null) => ({
 /** Loads a league, every request in the cache `scope` (src/data/sleeper CacheScope) when one is given. */
 export const loadLeagueData = async (
   opts: LoadOptions,
-  onProgress: (msg: string) => void = () => {},
+  onProgress: OnProgress = () => {},
   scope: CacheScope | null = null,
 ): Promise<LeagueData> => {
   const warnings: string[] = []
@@ -486,7 +512,7 @@ export const loadLeagueData = async (
 
   if (opts.provider === 'espn') {
     // Sleeper's NFL calendar still says what week it is.
-    onProgress('Reading the NFL calendar')
+    onProgress('Reading the NFL calendar', 'you')
     state = await getState(scope)
     const src = await loadEspn(opts, state, warnings, onProgress, scope)
     ;({ me, league, users, rosters, players, matchupsByWeek, currentWeek } = src)
@@ -494,7 +520,7 @@ export const loadLeagueData = async (
     espn = src.extras
     req = startRequests(league, state, currentWeek, mode, true, scope)
   } else {
-    onProgress('Looking up user and NFL state')
+    onProgress('Looking up user and NFL state', 'you')
     // The league picked last time is asked for alongside the user, and its requests start as soon as it and the
     // calendar are in: the list of leagues only confirms it is still one of the user's.
     const guess = opts.leagueId ?? null
@@ -515,7 +541,7 @@ export const loadLeagueData = async (
 
     const currentSeason = state.league_season ?? state.season
     const season = opts.season ?? currentSeason
-    onProgress(`Loading ${season} leagues`)
+    onProgress(`Loading ${season} leagues`, 'you')
     leagues = await getUserLeagues(me.user_id, season, scope)
     // In spring Sleeper's leagues are a season ahead of its games, and `previous_season` is the one before those games.
     for (const last of opts.season ? [] : [state.season, state.previous_season]) {
@@ -531,12 +557,12 @@ export const loadLeagueData = async (
     const hit = !!started
     const core = hit ? early.core! : leagueCore(chosen.league_id, scope)
 
-    onProgress(`Loading ${chosen.name}`)
+    onProgress(`Loading ${chosen.name}`, 'league')
     ;[league, rosters, users, players] = await Promise.all([core.league, core.rosters, core.users, early.players])
     currentWeek = currentWeekOf(league, state)
     req = started ?? startRequests(league, state, currentWeek, mode, false, scope)
 
-    onProgress('Loading matchups')
+    onProgress('Loading matchups', 'matchups')
     const weeks = req.plan.weekList
     const matchupResults = await Promise.all(weeks.map((w) => req.matchups!.get(w)!))
     weeks.forEach((w, i) => {
@@ -560,7 +586,7 @@ export const loadLeagueData = async (
 
   const currentStats: { week: number; stats: WeekStats }[] = []
   if (playedWeeks.length) {
-    onProgress('Loading player stats')
+    onProgress('Loading player stats', 'stats')
     const statResults = await Promise.all(playedWeeks.map((w) => req.stats.get(w)!))
     playedWeeks.forEach((w, i) => {
       if (statResults[i]) currentStats.push({ week: w, stats: statResults[i]! })
@@ -583,7 +609,7 @@ export const loadLeagueData = async (
   } else {
     // Preseason: nothing scored yet. Use last season as a proxy for player value.
     const prevSeason = String(Number(league.season) - 1)
-    onProgress(`No games played yet; loading ${prevSeason} as a proxy`)
+    onProgress(`No games played yet; loading ${prevSeason} as a proxy`, 'stats')
     const proxyWeeks = Array.from({ length: 17 }, (_, i) => i + 1)
     const statResults = await Promise.all(proxyWeeks.map((w) => one(getWeekStats(prevSeason, w, scope))))
     const good = proxyWeeks.filter((_, i) => statResults[i] && Object.keys(statResults[i]!).length)
@@ -631,7 +657,7 @@ export const loadLeagueData = async (
   const playoffWeight = Math.max(0, opts.playoffWeight ?? DEFAULT_PLAYOFF_WEIGHT)
 
   if (horizonWeeks.length) {
-    onProgress(`Projecting weeks ${horizonWeeks[0]}–${horizonWeeks[horizonWeeks.length - 1]}`)
+    onProgress(`Projecting weeks ${horizonWeeks[0]}–${horizonWeeks[horizonWeeks.length - 1]}`, 'ahead')
     const projResults = await Promise.all(horizonWeeks.map((w) => req.projections.get(w)!))
     horizonWeeks.forEach((w, i) => {
       const raw = projResults[i]
@@ -655,7 +681,7 @@ export const loadLeagueData = async (
     // What the projections leave out: injury risk, designations they disagree
     // with, and where an absent player's work goes. None of it is essential,
     // so a failed request costs the adjustment, not the page.
-    onProgress('Reading injury history and depth charts')
+    onProgress('Reading injury history and depth charts', 'health')
     const season = Number(league.season)
     const lineWeek = rawHorizon[0].week
     const [sched, gpPrev, gpPrev2, lineRows, statLines, ranks] = await Promise.all([
@@ -731,7 +757,7 @@ export const loadLeagueData = async (
 
   // ---- League history and outside opinion ----
   // All optional: each one sharpens a model, none of them is needed to draw the page.
-  onProgress('Reading league history')
+  onProgress('Reading league history', 'history')
   const [txResults, projResults, consensusRows, draftResult, bracketResults] = await Promise.all([
     // An ESPN league's moves and draft came with its weekly payloads.
     espn ? Promise.resolve([espn.transactions]) : Promise.all([...req.transactions!.values()]),

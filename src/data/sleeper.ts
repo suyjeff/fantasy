@@ -15,6 +15,7 @@ import type {
   TrimmedPlayer,
   WeekStats,
 } from './types'
+import { fnv1a, host } from './host'
 import { idbClear, idbGet, idbMeta, idbPrune, idbSet, idbTouch, type Meta } from './idbCache'
 import type { Use } from './savedLeague'
 import { STALE_LOCAL, removeStored } from '@/shared/lib/storage'
@@ -89,11 +90,7 @@ const readData = async <T>(key: string): Promise<T | undefined> => {
 }
 
 /** A response's fingerprint: its length and a 32-bit FNV-1a hash of its text. */
-const fingerprint = (text: string) => {
-  let h = 0x811c9dc5
-  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193)
-  return `${text.length}:${(h >>> 0).toString(36)}`
-}
+const fingerprint = (text: string) => `${text.length}:${(host.hash ?? fnv1a)(text).toString(36)}`
 
 /** Stores a response; true when it differs from the copy it replaces. Memory-only entries always count as new. */
 const writeCache = (key: string, data: unknown, f: string | undefined, persist: boolean, old: Meta | undefined, at?: number) => {
@@ -434,6 +431,9 @@ const getProjectionLines = (season: string, week: number, ttl: number, final: bo
     snap: 'proj',
   })
 
+/** The same read ahead of the leagues that will score it: `near` and `final` as in getScoredProjections. */
+export const readProjections = (season: string, week: number, near: boolean, final = false) => getProjectionLines(season, week, projTtl(final, near), final)
+
 /**
  * When the lines a derived copy was made from were fetched from Sleeper (a snapshot's can be hours old): the derived
  * copy is kept with that time, so it is never fresher than its source.
@@ -492,7 +492,6 @@ export const getSchedule = (season: string, scope?: Scope) =>
   // Short-lived: the rows carry each game's status, which Gameday reads to know what is final.
   cachedGet<ScheduleGame[]>(`/schedule/nfl/regular/${season}`, 20 * MINUTE, { base: 'https://api.sleeper.app', scope })
 
-/** The schedule read again while games are on, for each game's status: memory only, kept for less than the poll's gap. */
 /** Where a week's live replies are, for a reader that fetches them itself (src/native). */
 export const liveUrls = (leagueId: string, season: string, week: number) => ({
   schedule: `https://api.sleeper.app/schedule/nfl/regular/${season}`,
@@ -500,6 +499,7 @@ export const liveUrls = (leagueId: string, season: string, week: number) => ({
   matchups: `${BASE}/league/${leagueId}/matchups/${week}`,
 })
 
+/** The schedule read again while games are on, for each game's status: memory only, kept for less than the poll's gap. */
 export const getLiveSchedule = (season: string) =>
   cachedGet<ScheduleGame[]>(`/schedule/nfl/regular/${season}`, 25_000, { base: 'https://api.sleeper.app', key: `live-schedule:${season}`, persist: false })
 

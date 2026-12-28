@@ -13,8 +13,8 @@ import Slices
 public final class League {
   public enum Stage: Equatable, Sendable {
     case closed
-    /// Reading the league: what it is on, empty at first.
-    case opening(String)
+    /// Reading the league, and which part of it; nil at first.
+    case opening(LoadStep?)
     case building
     case ready
     /// It didn't open, and why. `week` may still hold the last visit's.
@@ -101,7 +101,7 @@ public final class League {
     if let had = saved.read(.settings, of: league)?.slice { settings = had } else if !Self.alike(asked, league) { settings = nil }
     asked = league
     week = saved.read(.week, of: league)
-    (trouble, scored, refreshing, stage) = (nil, nil, false, .opening(""))
+    (trouble, scored, refreshing, stage) = (nil, nil, false, .opening(nil))
     let turn = turn
     let ready = Task { try await read(league, turn) }
     self.ready = ready
@@ -130,6 +130,8 @@ public final class League {
     inFront = false
     (asked, about, week, settings, trouble, scored, refreshing, stage) = (nil, nil, nil, nil, nil, nil, false, .closed)
   }
+  /// Reads what every league has in common while one is being picked, so that the first to open waits only for its own.
+  public func readAhead() async { try? await engine.readAhead() }
   /// A public ESPN league by its number, to pick a team in. Whatever is open stays open.
   public func findEspn(_ id: LeagueID) async throws -> EspnFound { try await engine.findEspn(id) }
 
@@ -157,7 +159,7 @@ public final class League {
     }
   }
   private func on(_ step: String, _ turn: Int) {
-    if turn == self.turn, case .opening = stage { stage = .opening(step) }
+    if turn == self.turn, case .opening = stage, let step = LoadStep(rawValue: step) { stage = .opening(step) }
   }
   private func check(_ turn: Int) throws { if turn != self.turn { throw CancellationError() } }
 

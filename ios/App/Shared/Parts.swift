@@ -3,7 +3,7 @@ import LeagueModel
 import Screens
 import SwiftUI
 
-/// A tab with more than one page. The control that switches them stays at the top while the page goes under it.
+/// A tab with more than one page. Its name and the control that switches them stay at the top while the page goes under them.
 struct PartedTab<Content: View>: View {
     let tab: TabName
     let part: TabPart
@@ -14,9 +14,14 @@ struct PartedTab<Content: View>: View {
         content
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .safeAreaBar(edge: .top, spacing: 0) {
-                Segments(tab.title, selection: Binding { part } set: { app.trail.open(.part($0)) }, options: TabPart.of(tab).map { (value: $0, title: $0.title) })
-                    .onPage()
+                VStack(spacing: 0) {
+                    TabHead(title: tab.title) {}
+                    Segments(tab.title, selection: Binding { part } set: { app.trail.open(.part($0)) }, options: TabPart.of(tab).map { (value: $0, title: $0.title) })
+                        .onPage()
+                }
+                .overPage()
             }
+            .scrollEdgeEffectStyle(.soft, for: .top)
             .background(Ink.page)
     }
 }
@@ -27,15 +32,13 @@ struct PartPage<Content: View>: View {
     @ViewBuilder let content: Content
 
     var body: some View {
-        ScrollView {
+        PullPage { await league.pulled() } content: {
             LazyVStack(spacing: 0) { content }
         }
-        .refreshable { await league.pull() }
     }
 }
 
-/// A tab that is one page: its name, large, and what stands at the other end. It stays while the
-/// page goes under it, blurred only as much as the system does it.
+/// A tab's name, large, and what stands at the other end.
 struct TabHead<Side: View>: View {
     let title: String
     /// Held or tapped, the title opens what else there is of this tab, over the page.
@@ -53,12 +56,6 @@ struct TabHead<Side: View>: View {
         .foregroundStyle(Ink.words)
         .motion(.move, value: isOpen?.wrappedValue)
         .onPage()
-        // A little of the page over the system's blur, so that what passes behind the title doesn't get in its way.
-        .background {
-            Rectangle().fill(Ink.page.opacity(0.4))
-                .mask { LinearGradient(stops: [.init(color: .black, location: 0.75), .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom) }
-                .ignoresSafeArea(edges: .top)
-        }
     }
 
     private var name: some View {
@@ -82,7 +79,24 @@ struct TabHead<Side: View>: View {
     }
 }
 
+extension View {
+    /// Stays at the top while the page goes under it: a little of the page over the system's blur, so that what passes behind a
+    /// title doesn't get in its way.
+    func overPage() -> some View {
+        background {
+            Rectangle().fill(Ink.page.opacity(0.4))
+                .mask { LinearGradient(stops: [.init(color: .black, location: 0.75), .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom) }
+                .ignoresSafeArea(edges: .top)
+        }
+    }
+}
+
 extension League {
+    /// Read again because the page was pulled down, whose way back says it went well.
+    func pulled() async {
+        await retry()
+        if trouble != nil { Feel.error.play() }
+    }
     /// Read again because somebody asked, who is told how it went.
     func pull() async {
         await retry()

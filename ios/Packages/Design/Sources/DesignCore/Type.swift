@@ -36,7 +36,7 @@ public enum FontFace: CaseIterable, Sendable {
 /// The type table: four sizes in two weights, and nothing else sets one. Each size has one job, so a new thing on a screen is one
 /// of these and not a size of its own. Letters drawn inside a shape (initials, an injury's letter, "vs") are part of the shape.
 public enum TypeRole: CaseIterable, Sendable {
-  /// 36: the one thing a screen is about. A page's name, a player's, a matchup's two scores, a champion.
+  /// 32: the one thing a screen is about. A page's name, a player's, a matchup's two scores, a champion.
   case hero
   /// 24: the number a card is about, where there are several cards.
   case large
@@ -62,7 +62,7 @@ public enum TypeRole: CaseIterable, Sendable {
 
   public var size: Double {
     switch self {
-    case .hero: 36
+    case .hero: 32
     case .large: 24
     case .title, .body, .figure: 17
     case .detail, .label, .smallFigure: 14

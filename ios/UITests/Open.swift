@@ -78,6 +78,22 @@ extension XCTestCase {
         for _ in 0..<10 where !element.isHittable { app.swipeUp(velocity: .slow) }
     }
 
+    /// Pictures of a page from its top to its end, each a part further down than the last.
+    @MainActor
+    func whole(_ app: XCUIApplication, _ name: String) {
+        var last = Data()
+        for part in 1...12 {
+            let picture = app.screenshot()
+            // The end doesn't move.
+            if picture.pngRepresentation == last { break }
+            last = picture.pngRepresentation
+            keep(picture, as: "\(name)-part\(part)")
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.78))
+                .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.3)), withVelocity: .slow, thenHoldForDuration: 0.3)
+            Thread.sleep(forTimeInterval: 1)
+        }
+    }
+
     /// Picks from one of a page's menus.
     @MainActor
     func pick(_ option: String, from menu: String, _ app: XCUIApplication) {

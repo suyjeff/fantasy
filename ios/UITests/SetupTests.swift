@@ -24,6 +24,7 @@ final class SetupTests: XCTestCase {
         keep(app.screenshot(), as: "setup-leagues-dark")
         try auditScreen(app, XCUIAccessibilityAuditType.all.subtracting(.dynamicType), "setup-leagues-dark")
         app.buttons["pick Fixture League 2"].tap()
+        keep(app.screenshot(), as: "setup-opening-dark")
         try opens(app, "Fixture League 2")
 
         // Another league, from the menu that holding the button opens. A tap opens Settings.

@@ -53,7 +53,7 @@ private struct TestEngine: LeagueEngine {
   func load(_ league: LoadArg, progress: (@Sendable (String) -> Void)?) async throws -> LoadedSlice {
     switch state {
     case .saved, .loading:
-      progress?("Reading rosters")
+      progress?("league")
       try await Task.sleep(for: .seconds(3600))
     case .failed: throw ScriptError("Sleeper didn’t answer.")
     case .trouble, nil: break

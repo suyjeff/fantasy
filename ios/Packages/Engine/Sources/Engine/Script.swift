@@ -146,10 +146,12 @@ final class Script {
     return try use(string)
   }
 
-  fileprivate static func text(_ value: JSValueRef?, in context: JSContextRef) -> String {
-    guard let value, let copy = JSValueToStringCopy(context, value, nil) else { return "" }
+  fileprivate static func text(_ value: JSValueRef?, in context: JSContextRef) -> String { units(value, in: context) { String(decoding: $0, as: UTF16.self) } }
+  /// A string's UTF-16 units, where they lie.
+  fileprivate static func units<T>(_ value: JSValueRef?, in context: JSContextRef, _ use: (UnsafeBufferPointer<UInt16>) -> T) -> T {
+    guard let value, let copy = JSValueToStringCopy(context, value, nil) else { return use(UnsafeBufferPointer(start: nil, count: 0)) }
     defer { JSStringRelease(copy) }
-    return String(decoding: UnsafeBufferPointer(start: JSStringGetCharactersPtr(copy), count: JSStringGetLength(copy)), as: UTF16.self)
+    return use(UnsafeBufferPointer(start: JSStringGetCharactersPtr(copy), count: JSStringGetLength(copy)))
   }
 
   private static func make(_ value: Value, in context: JSContextRef) -> JSValueRef? {
@@ -177,6 +179,7 @@ struct Arguments {
   private subscript(i: Int) -> JSValueRef? { i < count ? values?[i] : nil }
 
   func text(_ i: Int) -> String { Script.text(self[i], in: context) }
+  func units<T>(_ i: Int, _ use: (UnsafeBufferPointer<UInt16>) -> T) -> T { Script.units(self[i], in: context, use) }
   func number(_ i: Int) -> Double { self[i].map { JSValueToNumber(context, $0, nil) } ?? .nan }
   func int(_ i: Int) throws -> Int {
     guard let n = Int(exactly: number(i)) else { throw ScriptError("argument \(i) isn't a whole number") }

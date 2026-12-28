@@ -33,6 +33,7 @@ struct WeekScreen: View {
             TabHead(title: past.map { "Week \($0)" } ?? week.map(WeekWords.title) ?? "Week", isOpen: week.map(WeekWords.hasPast) == true ? $choosing : nil, finger: $finger) {
                 LeagueButton()
             }
+            .overPage()
             .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY } action: { under = $0 }
         }
         .scrollEdgeEffectStyle(.soft, for: .top)
@@ -63,7 +64,7 @@ struct WeekScreen: View {
     private func page(_ shown: Shown<WeekSlice>) -> some View {
         let fresh = Freshness(
             stage: league.stage, at: shown.at, current: shown.current, scored: league.scored, refreshing: league.refreshing, trouble: league.trouble, now: app.now())
-        return ScrollView {
+        return PullPage { await league.pulled() } content: {
             VStack(spacing: 0) {
                 // What is wrong or out of date comes before what it is about. Otherwise it is only good to know.
                 if fresh.retry || !shown.current { FreshnessLine(line: fresh, league: league) }
@@ -73,7 +74,6 @@ struct WeekScreen: View {
                 if !fresh.retry, shown.current { FreshnessLine(line: fresh, league: league) }
             }
         }
-        .refreshable { await league.pull() }
     }
 }
 
@@ -153,19 +153,12 @@ private struct Opening: View {
     let stage: League.Stage
 
     var body: some View {
-        VStack(spacing: 12) {
-            ProgressView()
-            Text(doing).detailed().multilineTextAlignment(.center)
+        VStack(spacing: 14) {
+            LoadingTile(stage.icon)
+            Text(stage.words).detailed().contentTransition(.opacity).motion(.fade, value: stage.words)
         }
         .padding(16)
-    }
-
-    private var doing: String {
-        switch stage {
-        case .opening(let step) where !step.isEmpty: step
-        case .building, .ready: "Working out the odds"
-        default: "Opening your league"
-        }
+        .accessibilityElement(children: .combine)
     }
 }
 

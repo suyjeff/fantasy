@@ -23,8 +23,8 @@ import Testing
       league.open(Self.mine)
       // Before anything has had a turn.
       #expect(league.week == Shown(was, at: then, current: false))
-      #expect(league.stage == .opening(""))
-      #expect(await soon { league.stage == .opening("Reading rosters") })
+      #expect(league.stage == .opening(nil))
+      #expect(await soon { league.stage == .opening(.league) })
       #expect(league.round == 0 && league.last(.week)?.slice == was)
       let asking = Task { try await league.ask(.standings) }
       await engine.go()

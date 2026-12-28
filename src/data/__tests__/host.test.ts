@@ -123,3 +123,9 @@ describe('another host', () => {
     expect(await cache.cachedBuild('k')).toBeNull()
   })
 })
+
+it('hashes as the iPhone does', async () => {
+  // As ios/Packages/Engine/Tests/EngineTests/EngineTests.swift has them.
+  const { fnv1a } = await import('../host')
+  expect(['', 'foobar', 'naïve 🏈'].map(fnv1a)).toEqual([2166136261, 3214735720, 527596192])
+})

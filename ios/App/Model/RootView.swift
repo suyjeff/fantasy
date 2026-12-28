@@ -11,12 +11,16 @@ struct RootView: View {
 
     var body: some View {
         Group {
-            if let league = app.league {
+            if let league = app.league, !app.isOpening {
                 Tabs(app: app, league: league)
             } else {
                 Onboarding()
             }
         }
+        // One page all along, on one ground: what is on it changes, and nothing comes over it.
+        .animation(.fade, value: app.league == nil || app.isOpening)
+        .background(Ink.page)
+        .onChange(of: app.isOpening) { _, isOpening in if !isOpening { app.arrived() } }
         .environment(app)
         .onOpenURL { app.follow($0) }
         .onChange(of: app.notice, initial: true) { app.setNotice() }

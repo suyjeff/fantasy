@@ -22,6 +22,15 @@ import Testing
     }
   }
 
+  @Test("A drawing is seen on the page, and is quieter than words", arguments: themes)
+  func drawings(_ theme: Theme) {
+    for look in Look.allCases {
+      let page = theme.color(.page, in: look), ratio = theme.color(.drawn, in: look).contrast(with: page)
+      #expect(ratio >= (look.isHigh ? 7 : 1.5), "\(ratio):1 in \(look)")
+      if !look.isHigh { #expect(ratio < theme.color(.detail, in: look).contrast(with: page) / 1.5) }
+    }
+  }
+
   /// Increase Contrast swaps the wash for an outline.
   @Test("Words in a pill", arguments: themes)
   func pills(_ theme: Theme) {

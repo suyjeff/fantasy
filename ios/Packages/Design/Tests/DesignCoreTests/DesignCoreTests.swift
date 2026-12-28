@@ -110,7 +110,7 @@ import Testing
   }
 
   @Test("Four sizes in two weights, and no more") func table() {
-    #expect(Set(TypeRole.allCases.map(\.size)) == [36, 24, 17, 14])
+    #expect(Set(TypeRole.allCases.map(\.size)) == [32, 24, 17, 14])
     #expect(Set(TypeRole.allCases.map(\.weight)) == [.regular, .semibold])
   }
 

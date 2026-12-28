@@ -13,7 +13,7 @@ import Testing
       zone: TimeZone(identifier: "America/New_York")!, locale: Locale(identifier: "en_US"))
   }
   @Test("How old Week is, and what is being done about it") func freshness() {
-    #expect(say(.opening(""), current: false).text == "Last updated 2h ago, updating")
+    #expect(say(.opening(nil), current: false).text == "Last updated 2h ago, updating")
     #expect(say(current: false).text == "Last updated 2h ago")
     #expect(say(.failed("No network."), current: false) == say(.failed("No network.")))
     #expect(say(.failed("No network.")).text == "Last updated 2h ago. No network.")

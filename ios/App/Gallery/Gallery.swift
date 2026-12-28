@@ -7,7 +7,7 @@ struct Gallery: View {
     @State var page: Page
 
     enum Page: Int, CaseIterable {
-        case type = 1, themes, cards, rows, pairs, figures, charts, words, pictures, controls, widgets
+        case type = 1, themes, cards, rows, pairs, figures, charts, words, pictures, controls, widgets, loading
 
         var title: String { rawValue == 1 ? "Type and Color" : "\(self)".capitalized }
     }
@@ -52,6 +52,7 @@ struct Gallery: View {
         case .pictures: PicturesPage()
         case .controls: ControlsPage()
         case .widgets: WidgetsPage()
+        case .loading: LoadingPage()
         }
     }
 }

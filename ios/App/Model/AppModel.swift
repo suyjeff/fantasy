@@ -131,7 +131,8 @@ final class AppModel {
     // ---------- Which league ----------
 
     /// Opens a league, and it is the one opened next time. The trays go, since what they show is the last one's.
-    func choose(_ asked: LoadArg) {
+    func choose(_ asked: LoadArg, arriving: Bool = false) {
+        isArriving = arriving
         var asked = asked
         if let now = league?.asked, now.username == asked.username, now.provider == asked.provider {
             picked[now.season ?? ""] = now.leagueId
@@ -162,6 +163,17 @@ final class AppModel {
 
     func leagues(of username: String) async throws -> [Finder.Found] { try await Finder(get: get).leagues(of: username) }
     func findEspn(_ id: LeagueID) async throws -> EspnFound { try await lived().findEspn(id) }
+    /// While a league is being picked.
+    func readAhead() async { await lived().readAhead() }
+
+    /// A first league has been picked: the page it was picked on stays until there is a week to show, or it fails.
+    private var isArriving = false
+    var isOpening: Bool {
+        guard isArriving, let league, league.week == nil else { return false }
+        if case .failed = league.stage { return false }
+        return true
+    }
+    func arrived() { isArriving = false }
 
     // ---------- The trade being built ----------
 

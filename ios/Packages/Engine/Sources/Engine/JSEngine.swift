@@ -44,10 +44,13 @@ public actor JSEngine {
   /// Reads the script, which takes a moment. The first call does it if this hasn't.
   public func open() throws { _ = try opened() }
 
-  /// Reads a league, saying what it is on as it goes. The one on screen stays until `build`.
+  /// Reads a league, saying which part it is on as it goes (`LoadStep`). The one on screen stays until `build`.
   public func load(_ league: LoadArg, progress: (@Sendable (String) -> Void)? = nil) async throws -> LoadedSlice {
     try Self.read(await later("load", [.text(Self.json(league))], progress: progress))
   }
+
+  /// Reads what every league has in common, before one is picked. Quiet: what fails is read again by `load`.
+  public func readAhead() async throws { _ = try await later("readAhead") }
 
   /// A public ESPN league by its number. Whatever league is open stays open.
   public func findEspn(_ id: LeagueID) async throws -> EspnFound { try Self.read(await later("findEspn", [.text(id.rawValue)])) }

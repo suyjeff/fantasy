@@ -3,7 +3,7 @@
 // half of each. Screens read it and change nothing; index.ts is what changes it.
 
 import { modelKey } from '@/data/leagueMerge'
-import { isLines, loadLeagueData, refreshLeague, WEEK_READ, type LeagueData, type LoadOptions } from '@/data/loadLeague'
+import { isLines, loadLeagueData, refreshLeague, WEEK_READ, type LeagueData, type LoadOptions, type OnProgress } from '@/data/loadLeague'
 import { loadNews, type NewsItem } from '@/data/news'
 import { loadPlays, type GamePlays } from '@/data/plays'
 import { newBody, pageVersion, saveLeague } from '@/data/savedLeague'
@@ -126,7 +126,7 @@ const keptBuild = async (data: LeagueData, link: { inputs: string; key: string }
  * from; else from the cache as it stands where it can. The one on screen stays until `build`. One that ends after a newer
  * load has begun is let go. `at` is when it was read: now, or when the oldest of its own copies was.
  */
-export const load = async (opts: LoadOptions, onProgress: (msg: string) => void = () => {}): Promise<{ data: LeagueData; at: number; saved: boolean }> => {
+export const load = async (opts: LoadOptions, onProgress: OnProgress = () => {}): Promise<{ data: LeagueData; at: number; saved: boolean }> => {
   const id = ++loads
   beginSnapshots()
   const uses: Uses = new Map()

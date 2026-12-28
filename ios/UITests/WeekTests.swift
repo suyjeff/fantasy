@@ -178,7 +178,7 @@ final class WeekTests: XCTestCase {
         // The field, and all that is on it, by what it says of each side.
         let field = try Fixture.read("live13", "plays")
         let all = app.buttons["open plays"].firstMatch
-        reach(all, app)
+        reach(app.staticTexts["field"].firstMatch, app)
         keep(app.screenshot(), as: "week-plays-\(appearance)")
         all.tap()
         XCTAssertTrue(app.staticTexts["shows plays"].waitForExistence(timeout: 10), "plays didn't open")
@@ -249,6 +249,30 @@ final class WeekTests: XCTestCase {
         XCTAssertEqual(title.label, "Week 13")
     }
 
+    /// Pulled down and let go, the page waits, is read again and is back where it was.
+    @MainActor func testPull() throws {
+        continueAfterFailure = true
+        for appearance in ["light", "dark"] {
+            let app = try open("live13", "-appearance", appearance)
+            let matchup = app.buttons["open \(Self.path(try Fixture.read("live13", "week").matchup))"].firstMatch
+            let top = matchup.frame.minY
+            let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35)), to = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75))
+            from.press(forDuration: 0.05, thenDragTo: to, withVelocity: .default, thenHoldForDuration: 0.2)
+            keep(app.screenshot(), as: "week-pulled-\(appearance)")
+            Thread.sleep(forTimeInterval: 3)
+            XCTAssertEqual(matchup.frame.minY, top, accuracy: 1, "The page isn't back at its top")
+            XCTAssertTrue(app.staticTexts["freshness"].firstMatch.exists, "Week is gone")
+        }
+    }
+
+    /// All of Week, a part at a time, to be put together and looked at.
+    @MainActor func testWhole() throws {
+        continueAfterFailure = true
+        for (league, appearance) in [("live13", "light"), ("wk13", "light"), ("live13", "dark")] {
+            whole(try open(league, "-appearance", appearance), "week-\(league)-\(appearance)")
+        }
+    }
+
     /// The other colours, to be looked at: Week, its weeks and its field, and a player in his team's.
     @MainActor func testColors() throws {
         continueAfterFailure = true
@@ -261,7 +285,7 @@ final class WeekTests: XCTestCase {
             keep(app.screenshot(), as: "colors-\(name)-\(appearance)-weeks")
             app.coordinate(withNormalizedOffset: .zero).withOffset(head).tap()
             Thread.sleep(forTimeInterval: 1)
-            reach(app.buttons["open plays"].firstMatch, app)
+            reach(app.staticTexts["field"].firstMatch, app)
             keep(app.screenshot(), as: "colors-\(name)-\(appearance)-field")
             for _ in 0..<3 { app.swipeDown(velocity: .fast) }
             Thread.sleep(forTimeInterval: 1)
@@ -332,7 +356,7 @@ final class WeekTests: XCTestCase {
         let first = try open("wk5")
         try check(first, "wk5")
         try auditScreen(first, .all, "week-wk5-light")
-        for (state, words) in [("saved", "Last updated 3h ago, updating"), ("loading", "Reading rosters"), ("failed", "Couldn’t Open Your League"), ("trouble", "Sleeper didn’t answer.")] {
+        for (state, words) in [("saved", "Last updated 3h ago, updating"), ("loading", "Teams and rosters"), ("failed", "Couldn’t Open Your League"), ("trouble", "Sleeper didn’t answer.")] {
             let app = XCUIApplication()
             app.launchArguments = ["-fixture", "wk5", "-state", state, "-appearance", "light"]
             app.launch()

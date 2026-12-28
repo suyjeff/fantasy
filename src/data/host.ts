@@ -19,6 +19,8 @@ export type Host = {
   readonly site: string | null
   /** The digest of the text's UTF-8 bytes, in lowercase hex. Rejects where there is none. */
   digest: (algorithm: 'SHA-1' | 'SHA-256', text: string) => Promise<string>
+  /** `fnv1a` below, from a host where JavaScript runs uncompiled: over every response it was half of a first load there. */
+  hash?: (text: string) => number
   /** Settings and marks that must stick. */
   kept: KeyStore
   /** Marks that last until the app is closed. */
@@ -63,4 +65,11 @@ export let host = browser
 /** Runs on another platform from here on. Called once, before anything loads. */
 export const setHost = (h: Host) => {
   host = h
+}
+
+/** The 32-bit FNV-1a hash of the text's UTF-16 units. */
+export const fnv1a = (text: string) => {
+  let h = 0x811c9dc5
+  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193)
+  return h >>> 0
 }

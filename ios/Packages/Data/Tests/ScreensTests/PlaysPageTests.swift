@@ -20,6 +20,9 @@ private func plays(_ league: String) throws -> PlaysSlice {
     let mine = PlayWords.plays(slice, .mine)
     #expect(PlayWords.scores(mine).count == slice.mine?.scores)
     #expect(PlayWords.big(mine).count == slice.mine?.big)
+    let brief = PlayWords.brief(slice)
+    #expect(brief.first?.clock == slice.plays[0].clock && brief.dropFirst().allSatisfy { PlayWords.isScore($0.kind) })
+    #expect(PlayWords.scores(brief).count == PlayWords.scores(slice.plays).count)
   }
   @Test("What a play and a side say") func words() throws {
     let slice = try plays("live13")

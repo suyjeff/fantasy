@@ -5,11 +5,13 @@ import SwiftUI
 public struct PlayField: View {
   private let marks: [FieldMark]
   private let said: String
+  private let isPlain: Bool
   @Binding private var picked: String?
 
-  /// `said` is the field in words.
-  public init(_ marks: [FieldMark], picked: Binding<String?>, said: String) {
+  /// `said` is the field in words. A plain one has a line every ten yards and no more, for a card among others.
+  public init(_ marks: [FieldMark], picked: Binding<String?>, isPlain: Bool = false, said: String) {
     self.marks = marks
+    self.isPlain = isPlain
     self.said = said
     _picked = picked
   }
@@ -18,7 +20,7 @@ public struct PlayField: View {
     GeometryReader { space in
       let lines = Self.lines(space.size)
       ZStack(alignment: .topLeading) {
-        Turf()
+        Turf(isPlain: isPlain)
         if let chosen {
           let path = PlayPath(from: on(chosen.from, lines), to: on(chosen.to, lines))
           path.stroke(Grass.picked.color, style: StrokeStyle(lineWidth: 2.5, lineCap: .round, dash: [5, 5]))
@@ -92,6 +94,7 @@ private struct Edge: ShapeStyle {
 
 /// The field itself, as it would be drawn: grass mown in stripes, chalk lines, and an end zone in each side's colour.
 private struct Turf: View {
+  let isPlain: Bool
   @Environment(\.theme) private var theme
 
   var body: some View {
@@ -112,9 +115,9 @@ private struct Turf: View {
         .frame(width: lines.width, height: lines.height)
         .clipShape(RoundedRectangle(cornerRadius: PlayField.radius - PlayField.verge, style: .continuous))
         .offset(x: lines.minX, y: lines.minY)
-        YardLines(lines: lines).stroke(chalk.opacity(0.5), lineWidth: 1)
+        YardLines(lines: lines, isPlain: isPlain).stroke(chalk.opacity(isPlain ? 0.32 : 0.5), lineWidth: 1)
         Border(lines: lines).stroke(chalk, style: StrokeStyle(lineWidth: 2, lineJoin: .round))
-        ForEach(1..<10, id: \.self) { ten in
+        ForEach(isPlain ? 0..<0 : 1..<10, id: \.self) { ten in
           Text("\(ten <= 5 ? ten * 10 : (10 - ten) * 10)")
             .lettering(11)
             .foregroundStyle(.white)
@@ -146,6 +149,7 @@ private struct Border: Shape {
 /// paints the hashes, 70 feet 9 inches in from each side of 160.
 private struct YardLines: Shape {
   let lines: CGRect
+  let isPlain: Bool
 
   func path(in _: CGRect) -> Path {
     var path = Path()
@@ -153,8 +157,8 @@ private struct YardLines: Shape {
       let x = lines.minX + CGFloat(10 + yard) * lines.width / 120
       if yard.isMultiple(of: 10) {
         path.move(to: CGPoint(x: x, y: lines.minY))
-        path.addLine(to: CGPoint(x: x, y: lines.maxY - 21))
-      } else if yard.isMultiple(of: 2) {
+        path.addLine(to: CGPoint(x: x, y: isPlain ? lines.maxY : lines.maxY - 21))
+      } else if yard.isMultiple(of: 2), !isPlain {
         for y in [lines.minY + 3, lines.minY + lines.height * 0.442 - 1.5, lines.minY + lines.height * 0.558 - 1.5] {
           path.move(to: CGPoint(x: x, y: y))
           path.addLine(to: CGPoint(x: x, y: y + 3))

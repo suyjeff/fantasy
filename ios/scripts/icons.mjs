@@ -14,7 +14,7 @@ const { icons } = JSON.parse(readFileSync(join(from, 'icons.json'), 'utf8'))
 const TABS = { week: 'whistle', team: 't-shirt', trades: 'transfer-3', league: 'trophy', search: 'search-2' }
 const OTHERS = {
   account: 'user-4-line', add: 'add-line', alert: 'alert-fill', back: 'left-line', balance: 'balance-fill', book: 'book-2-fill', bracket: 'git-merge-line', calendar: 'calendar-line', check: 'check-line', choose: 'selector-vertical-line', clock: 'time-fill',
-  close: 'close-line', coin: 'coin-2-fill', compare: 'columns-2-line', dice: 'random-line', down: 'down-line', edit: 'pencil-2-line', even: 'minus-circle-fill', forward: 'right-line', hurts: 'close-circle-fill', helps: 'check-circle-fill',
+  close: 'close-line', coin: 'coin-2-fill', compare: 'columns-2-line', dice: 'random-line', down: 'down-line', edit: 'pencil-2-line', even: 'minus-circle-fill', forward: 'right-line', health: 'bandage-fill', hurts: 'close-circle-fill', helps: 'check-circle-fill',
   info: 'information-fill', nobody: 'ghost-line', note: 'corner-down-right-line', offline: 'wifi-off-line', replay: 'refresh-anticlockwise-1-line', settings: 'settings-3-line', share: 'upload-line', strength: 'thumb-up-2-fill', swap: 'transfer-4-line',
   bigPlay: 'lightning-fill', fieldGoal: 'goalpost', safety: 'shield-shape-fill', touchdown: 'american-football-fill',
   timer: 'stopwatch-line', tip: 'bulb-fill', trash: 'delete-2-line', trophy: 'trophy-fill', unsure: 'question-line', warning: 'alert-line', weakness: 'thumb-down-2-fill',

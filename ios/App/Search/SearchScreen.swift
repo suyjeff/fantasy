@@ -19,7 +19,7 @@ struct SearchScreen: View {
                 }
                 .background(Ink.page)
                 .navigationTitle("Players")
-                .navigationBarTitleDisplayMode(.inline)
+                .toolbarTitleDisplayMode(.inlineLarge)
                 .searchable(text: $text, prompt: "Players, teams and screens")
                 .autocorrectionDisabled()
         }
@@ -61,7 +61,7 @@ private struct Rankings: View {
     }
 
     private func page(_ slice: PlayersSlice, _ reads: [SettingsSlice.Read]) -> some View {
-        ScrollView {
+        PullPage { await league.pulled() } content: {
             LazyVStack(spacing: 0) {
                 PageHead { filters(slice.positions) }
                 if !reads.isEmpty {
@@ -82,7 +82,6 @@ private struct Rankings: View {
                 if slice.rows.isEmpty { EmptyState("No Players Match", icon: .nobody, detail: "Change the position or the availability.").padding(.top, 60) }
             }
         }
-        .refreshable { await league.pull() }
     }
 
     private func filters(_ positions: [String]) -> some View {

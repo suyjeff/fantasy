@@ -44,8 +44,8 @@ private struct PlaysPage: View {
     private func team(_ play: ScoringPlay) -> TeamRef? { (play.side == .mine ? slice.mine : slice.theirs)?.team }
 }
 
-/// The same on Week, as the games are played: the field, the last play or the one you pick, and the way to all of them. It is
-/// there once there is a play to show.
+/// The same on Week, as the games are played: the scores and the last play on a plainer field, the one you pick under it, and the
+/// way to all of them. It is there once there is a play to show.
 struct PlaysPanel: View {
     let league: League
     @State private var slice: PlaysSlice?
@@ -56,11 +56,12 @@ struct PlaysPanel: View {
         Group {
             if let slice, !slice.plays.isEmpty {
                 Panel(PlayWords.title) {
-                    FieldAndPlay(slice: slice, picked: $picked)
-                    Button("See All \(slice.plays.count)") { app.trail.open(.plays) }
-                        .contentAction(wide: true).flatActions()
+                    Button { app.trail.open(.plays) } label: { Pill("See All", opens: true) }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("See All \(slice.plays.count)")
                         .accessibilityIdentifier("open plays")
-                        .padding(.top, 8)
+                } content: {
+                    FieldAndPlay(slice: slice, isBrief: true, picked: $picked)
                 }
             } else {
                 // Somewhere for the reading to hang on until there is one.
@@ -81,17 +82,18 @@ extension View {
 private struct FieldAndPlay: View {
     let slice: PlaysSlice
     var shown = PlaysShown.both
+    var isBrief = false
     @Binding var picked: String?
 
     var body: some View {
-        let plays = PlayWords.plays(slice, shown)
+        let plays = isBrief ? PlayWords.brief(slice) : PlayWords.plays(slice, shown)
         if let play = plays.first(where: { $0.key == picked }) ?? plays.first {
-            VStack(spacing: 12) {
-                if let theirs = slice.theirs, let mine = slice.mine { FieldKey(theirs: theirs.team.name, mine: mine.team.name) }
-                PlayField(plays.map(FieldMark.init), picked: Binding { play.key } set: { picked = $0 }, said: said)
-                PlayRow(play: play, team: (play.side == .mine ? slice.mine : slice.theirs)?.team)
-                    .padding(.horizontal, 12)
-                    .ground(.box, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            VStack(spacing: isBrief ? 6 : 12) {
+                if !isBrief, let theirs = slice.theirs, let mine = slice.mine { FieldKey(theirs: theirs.team.name, mine: mine.team.name) }
+                PlayField(plays.map(FieldMark.init), picked: Binding { play.key } set: { picked = $0 }, isPlain: isBrief, said: said)
+                let row = PlayRow(play: play, team: (play.side == .mine ? slice.mine : slice.theirs)?.team)
+                // A card's last row has its own room under it.
+                if isBrief { row.padding(.bottom, -8) } else { row.padding(.horizontal, 12).ground(.box, in: RoundedRectangle(cornerRadius: 18, style: .continuous)) }
             }
         } else {
             EmptyState("No Plays Yet", icon: .clock, detail: PlayWords.none(slice, shown))
