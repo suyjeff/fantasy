@@ -186,8 +186,13 @@ final class WeekTests: XCTestCase {
             XCTAssertTrue(said(app.staticTexts["field"].firstMatch.label).contains(said("\(side.team.name.string): \(side.scores.string) score")), "The field doesn't say \(side.team.name.string)")
         }
         app.buttons["Yours"].firstMatch.tap()
-        app.staticTexts["field"].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.2)).tap()
+        // The last is the tray's: Week has one too, behind it. A tap up the field picks another play than the newest, whose player
+        // then has one row fewer.
+        let newest = app.buttons.matching(identifier: "open player/\(field.plays.items[0].who.items[0].player.id.string)"), rows = newest.count
+        let fields = app.staticTexts.matching(identifier: "field")
+        fields.element(boundBy: max(0, fields.count - 1)).coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.2)).tap()
         Thread.sleep(forTimeInterval: 1)
+        XCTAssertEqual(newest.count, rows - 1, "The tap picked no other play")
         keep(app.screenshot(), as: "plays-yours-\(appearance)")
         app.buttons["Both"].firstMatch.tap()
         // Last, since the audit leaves the page where it scrolled it.

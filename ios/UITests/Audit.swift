@@ -42,8 +42,9 @@ extension XCTestCase {
             // The letters that stand in for a picture, on its colour: a square, whose round corners it measures too. A widget's,
             // like all its words, are one size.
             if [.contrast, .dynamicType].contains(issue.auditType), abs(frame.width - frame.height) < 2, issue.element?.label.wholeMatch(of: /\p{Lu}{1,3}|vs/) != nil { return true }
-            // The yard lines' numbers are part of the drawing of a field, which has one size. ContrastTests holds a jersey's number.
-            if issue.auditType == .dynamicType, frame.height < 14, ["10", "20", "30", "40", "50"].contains(issue.element?.label) { return true }
+            // The yard lines' numbers are part of the drawing of a field, which has one size, and it measures the lines beside them.
+            // ContrastTests holds white on the grass, and a jersey's number.
+            if [.contrast, .dynamicType].contains(issue.auditType), frame.height < 14, ["10", "20", "30", "40", "50"].contains(issue.element?.label) { return true }
             if issue.auditType == .contrast, abs(frame.width - frame.height) < 6, frame.height >= 24, issue.element?.label.wholeMatch(of: /\d{1,2}/) != nil { return true }
             // A trade's letter in its circle, which is one size like them.
             if issue.auditType == .dynamicType, ["A", "B", "C", "D"].contains(issue.element?.label), frame.height <= 26 { return true }
@@ -67,9 +68,9 @@ extension XCTestCase {
             // A button that can't be pressed yet is dimmed on purpose.
             if issue.auditType == .contrast, let element = issue.element, !element.isEnabled { return true }
             if issue.auditType == .sufficientElementDescription, issue.element?.label.isEmpty != false, system.contains(where: { $0.intersects(frame) }) { return true }
-            // A field's own text, a bar's title, and one with no element to look at: the pictures are looked at for those.
+            // A field's own text, a slider, which draws none, a bar's title, and one with no element to look at: the pictures are looked at for those.
             if issue.auditType == .textClipped {
-                guard let element = issue.element, ![.textField, .searchField].contains(element.elementType) else { return true }
+                guard let element = issue.element, ![.textField, .searchField, .slider].contains(element.elementType) else { return true }
                 if fixed.contains(where: { $0.contains(frame) }) { return true }
                 // A widget is one size, so the longest name there is cut at its end.
                 if name.hasPrefix("gallery-11"), element.label.count >= 30 { return true }
