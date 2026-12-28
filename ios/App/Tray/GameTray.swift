@@ -47,20 +47,19 @@ private struct GamePage: View {
         }
     }
 
-    /// Its city, and what it has scored or is expected to, which is lighter.
+    /// Its jersey beside what it has scored or is expected to, which is lighter, and under both its city.
     @ViewBuilder private func side(_ team: String, _ score: Int?, _ expected: Slices.Figure, won: Bool) -> some View {
-        Outward {
-            Jersey(team, size: 44).grows()
-            Text(TeamColor.name(team)).textRole(.label).lineLimit(2).minimumScaleFactor(0.8)
+        Outward(spacing: 12) {
+            Jersey(team, size: 58).grows()
+            Text(score.map(String.init) ?? expected.text)
+                .textRole(.hero, quiet: score == nil)
+                .foregroundStyle(score == nil ? Ink.detail : Ink.words)
+                .contentTransition(.numericText())
+                .lineLimit(1).minimumScaleFactor(0.6)
+                .accessibilityLabel(score.map { "\($0) points" } ?? "Projected \(Spoken.figure(expected.text))")
         }
-        Text(score.map(String.init) ?? expected.text)
-            .textRole(.hero, quiet: score == nil)
-            .foregroundStyle(score == nil ? Ink.detail : Ink.words)
-            .contentTransition(.numericText())
-            .lineLimit(1).minimumScaleFactor(0.6)
-            .padding(.top, 8)
-            .accessibilityLabel(score.map { "\($0) points" } ?? "Projected \(Spoken.figure(expected.text))")
-        if won { WonMark().padding(.top, 2) }
+        Text(TeamColor.name(team)).textRole(.title).lineLimit(1).minimumScaleFactor(0.8).padding(.top, 8)
+        if won { WonMark().padding(.top, 6) }
     }
 }
 

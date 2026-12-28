@@ -2,7 +2,7 @@ import Slices
 
 /// What Week shows, first to last, by what part of the week it is (plans/ios/PLAN.md, section 13).
 public enum WeekSection: String, Hashable, Sendable, CaseIterable {
-  case reveal, last, matchup, decision, playing, playoffs, stakes, moves, injuries, next, others, games, champion, warnings
+  case reveal, last, matchup, decision, playing, plays, playoffs, stakes, moves, injuries, next, others, games, champion, warnings
 
   public static func order(_ week: WeekSlice) -> [WeekSection] {
     let order: [WeekSection] =
@@ -10,8 +10,8 @@ public enum WeekSection: String, Hashable, Sendable, CaseIterable {
       // The decision is the first of the waiver moves, so it goes ahead of the next matchup and the rest after.
       case .reveal: [.reveal, .last, .decision, .matchup, .playoffs, .moves, .stakes, .injuries, .others, .games]
       case .before: [.matchup, .decision, .playoffs, .moves, .injuries, .stakes, .others, .games, .reveal]
-      case .live: [.matchup, .decision, .playing, .others, .stakes, .playoffs, .games, .moves, .injuries, .reveal]
-      case .settled: [.matchup, .stakes, .playoffs, .next, .decision, .others, .games, .moves, .injuries, .reveal]
+      case .live: [.matchup, .decision, .playing, .plays, .others, .stakes, .playoffs, .games, .moves, .injuries, .reveal]
+      case .settled: [.matchup, .plays, .stakes, .playoffs, .next, .decision, .others, .games, .moves, .injuries, .reveal]
       case .offseason: [.champion, .next, .decision, .moves, .injuries, .last]
       }
     return (order + [.warnings]).filter { $0.has(week) }
@@ -24,6 +24,8 @@ public enum WeekSection: String, Hashable, Sendable, CaseIterable {
     case .matchup: week.matchup != nil
     case .decision: true
     case .playing: !WeekWords.mine(week.playing).isEmpty
+    // Whether there are any is only known once they are read.
+    case .plays: week.matchup != nil
     case .playoffs: week.playoffs != nil
     case .stakes: !WeekWords.stakes(week.stakes).isEmpty
     case .moves: !WeekWords.moves(week.moves).rest.isEmpty

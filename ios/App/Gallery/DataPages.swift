@@ -36,7 +36,21 @@ struct ChartsPage: View {
         .map { WeekValue(week: $0 + 1, value: $1.0, projected: $1.1 == 0 ? nil : $1.1) }
     private let changes: [WeekValue] = [1.2, -0.8, 2.6, 0.4, -3.1, 1.9, -0.2, 3.3].enumerated().map { WeekValue(week: $0 + 10, value: $1) }
 
+    @State private var play: String? = "a"
+    /// You at the right end: a touchdown, two field goals through the same posts, and a long gain. Theirs at the left.
+    private let marks = [
+        FieldMark("a", isMine: true, isScore: true, from: .init(0.62, 0.45), to: .init(0.95, 0.3)), FieldMark("b", isMine: true, isScore: true, from: .init(0.8, 0.5), to: .init(0.96, 0.5)),
+        FieldMark("c", isMine: true, isScore: true, from: .init(0.76, 0.52), to: .init(0.96, 0.52)), FieldMark("d", isMine: true, isScore: false, from: .init(0.3, 0.55), to: .init(0.58, 0.2)),
+        FieldMark("e", isMine: false, isScore: true, from: .init(0.3, 0.5), to: .init(0.05, 0.7)), FieldMark("f", isMine: false, isScore: false, from: .init(0.7, 0.5), to: .init(0.42, 0.82)),
+    ]
+
     var body: some View {
+        Panel("Scores and Big Plays") {
+            VStack(spacing: 10) {
+                FieldKey(theirs: "Dot Grid", mine: "Dense Tables")
+                PlayField(marks, picked: $play, said: "Dense Tables: 3 scores and 1 big play. Dot Grid: 1 score and 1 big play")
+            }
+        }
         Panel("Points by Week") {
             WeekKey(scored)
         } content: {

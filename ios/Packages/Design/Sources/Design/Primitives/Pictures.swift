@@ -1,13 +1,15 @@
 import SwiftUI
 
 /// A fantasy team's picture, in a square with round corners where a player's is a circle, or its initials on a colour of its
-/// own. Its name is always beside it, so VoiceOver skips it.
+/// own, which on a side's colour is a shade of that: a third colour would be on neither side. Its name is always beside it, so VoiceOver skips it.
 public struct CrestPicture: View {
   private let url: URL?
   private let name: String
   private let id: String
   private let size: CGFloat
   @Environment(\.colorScheme) private var scheme
+  @Environment(\.theme) private var theme
+  @Environment(\.ground) private var ground
 
   /// `id` picks the colour, so that a team has the same one everywhere.
   public init(_ url: URL?, name: String, id: String, size: CGFloat = 36) {
@@ -19,8 +21,15 @@ public struct CrestPicture: View {
 
   public var body: some View {
     let color = CrestColor.of(id, dark: scheme == .dark)
-    Picture(url: url, initials: Initials.of(name), size: size, radius: size * 0.28, fill: color.fill.color, words: color.words.color).grows()
+    Picture(
+      url: url, initials: Initials.of(name), size: size, radius: size * 0.28, fill: ground.isFilled ? on(.heroBox) : color.fill.color, words: ground.isFilled ? on(.words) : color.words.color
+    )
+    .grows()
   }
+}
+
+extension CrestPicture {
+  private func on(_ ink: Ink) -> Color { ink.color(in: theme, Look(dark: scheme == .dark, high: false), on: ground) }
 }
 
 /// A player on his NFL team's colour, or a team's defense by its logo.
@@ -97,10 +106,10 @@ public struct TeamDisc: View {
   }
 
   public var body: some View {
-    let dark = scheme == .dark && ground != .hero
+    let dark = scheme == .dark && !ground.isFilled
     Picture(
       url: TeamColor.logo(team, dark: dark), initials: team, size: size, radius: size / 2,
-      fill: ground == .hero ? .white : TeamColor.disc(team, dark: dark).color, words: dark ? .white : .black, isLogo: true
+      fill: ground.isFilled ? .white : TeamColor.disc(team, dark: dark).color, words: dark ? .white : .black, isLogo: true
     )
     .grows()
   }

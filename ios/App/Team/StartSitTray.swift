@@ -81,24 +81,24 @@ private struct StartSitPage: View {
                 ForEach(choices) { choice in
                     Opens(.player(choice.id), said: choice.spoken, press: .tile) {
                         VStack(spacing: 4) {
-                            Face(player: choice.player, size: 44)
-                            Text(choice.player.brief).textRole(choice.picked ? .label : .detail).lineLimit(1).minimumScaleFactor(0.8)
+                            // Whom it comes down to is the larger, in a ring of your colour with the word on it.
+                            Face(player: choice.player, size: choice.picked ? 58 : 44, marked: !choice.picked)
+                                .overlay { if choice.picked { Circle().strokeBorder(Ink.hero, lineWidth: 3).padding(-5) } }
+                                .overlay(alignment: .bottom) { if choice.picked { StartTag().offset(y: 13) } }
+                                .frame(height: size.isAccessibilitySize ? nil : 68)
+                                .padding(.bottom, 10)
+                            Text(choice.player.brief).textRole(choice.picked ? .title : .detail).lineLimit(1).minimumScaleFactor(0.7)
                             Text(choice.game).detailed().multilineTextAlignment(.center).lineLimit(2)
                         }
                         .frame(maxWidth: .infinity)
                     }
                 }
             } corner: {
-                // Whom it comes down to, before the figures that say why.
-                VStack(alignment: .leading, spacing: 2) {
-                    if let pick = choices.first(where: \.picked) {
-                        Text("Start").detailed()
-                        Text(pick.player.brief).textRole(.title).lineLimit(2).minimumScaleFactor(0.7)
-                    } else {
-                        Text("No clear pick").textRole(.title).lineLimit(2).minimumScaleFactor(0.7)
-                    }
+                if choices.contains(where: \.picked) {
+                    Color.clear.frame(height: 1)
+                } else {
+                    Text("No clear pick").textRole(.title).lineLimit(2).minimumScaleFactor(0.7).padding(.top, size.isAccessibilitySize ? 0 : 8)
                 }
-                .padding(.top, size.isAccessibilitySize ? 0 : 8)
             }
             .padding(.bottom, 10)
             Comparison([row("Odds to score most", choices.map(\.option.top))] + rows(choices), names: choices.map(\.player.full))
@@ -144,6 +144,19 @@ private struct Faced: View {
         let word = matchup.tone == .pos ? "Easy" : matchup.tone == .neg ? "Tough" : "Average"
         ListRow(player.brief, detail: matchup.text) { Face(player: player, size: 36, marked: false) } figures: { Pill(word, tone: matchup.tone.drawn) }
             .said(Spoken.sentence([player.name, word, matchup.text]))
+    }
+}
+
+/// On the picture of whoever is picked.
+private struct StartTag: View {
+    var body: some View {
+        Text("Start").textRole(.label).foregroundStyle(Ink.onHero)
+            .padding(.horizontal, 10)
+            .frame(minHeight: 24)
+            .background(Ink.hero, in: .capsule)
+            .background { Capsule().fill(Ink.panel).padding(-2) }
+            .fixedSize()
+            .dynamicTypeSize(...DynamicTypeSize.large)
     }
 }
 

@@ -1,4 +1,5 @@
 import Design
+import LeagueModel
 import Screens
 import Slices
 import SwiftUI
@@ -7,6 +8,7 @@ import SwiftUI
 struct WeekSectionView: View {
     let section: WeekSection
     let week: WeekSlice
+    let league: League
     @Environment(AppModel.self) private var app
 
     var body: some View {
@@ -31,6 +33,7 @@ struct WeekSectionView: View {
             Panel("Your Starters") {
                 if let mine = [week.matchup?.a, week.matchup?.b].compactMap({ $0 }).first(where: \.team.mine) { StillOn(side: mine, over: week.matchup?.over == true) }
             } content: { Lines(WeekWords.mine(week.playing)) { PlayingRow(playing: $0) } }
+        case .plays: PlaysPanel(league: league)
         case .playoffs:
             if let playoffs = week.playoffs { PlayoffsPanel(playoffs: playoffs, hasGame: week.matchup != nil, hasStakes: !WeekWords.stakes(week.stakes).isEmpty) }
         case .stakes:
@@ -184,11 +187,7 @@ private struct MoveFaces: View {
 
     var body: some View {
         if let one = move.in, let other = move.out {
-            ZStack {
-                Face(player: other, size: 26, marked: false).frame(width: 44, height: 44, alignment: .topLeading)
-                Face(player: one, size: 32, marked: false).background { Circle().fill(Ink.panel).padding(-2) }.frame(width: 44, height: 44, alignment: .bottomTrailing)
-            }
-            .grows()
+            TwoFaces(front: one, back: other, size: 44)
         } else if let him = move.in ?? move.out {
             Face(player: him, size: 44)
         }

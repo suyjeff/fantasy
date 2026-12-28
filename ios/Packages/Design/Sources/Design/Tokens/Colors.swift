@@ -1,7 +1,14 @@
 import SwiftUI
 
 /// What something is drawn on, which decides how an ink is written there.
-public enum Ground: Sendable { case page, panel, box, hero }
+public enum Ground: Sendable {
+  case page, panel, box
+  /// Your side's colour, and that of the team against you.
+  case hero, rival
+
+  /// One of the two sides' colours, where a tone would not read.
+  public var isFilled: Bool { self == .hero || self == .rival }
+}
 
 /// An ink is written and filled with as it is: its theme, the look and what it is drawn on come from where it is drawn.
 extension Ink: ShapeStyle {
@@ -10,14 +17,16 @@ extension Ink: ShapeStyle {
   }
 
   func color(in theme: Theme, _ look: Look, on ground: Ground = .page) -> Color {
-    guard ground == .hero else { return theme.color(self, in: look).color }
-    return switch self {
+    guard ground.isFilled else { return theme.color(self, in: look).color }
+    let isRival = ground == .rival
+    let ink: Ink = switch self {
     // One colour reads there in every theme. A sign or a word carries what a tone would.
-    case .words, .accent, .up, .down, .warn, .insight, .onHero: theme.color(.onHero, in: look).color
-    case .detail, .heroDetail: theme.color(.heroDetail, in: look).color
-    case .page, .panel, .box, .accentFill, .heroBox: theme.color(.heroBox, in: look).color
-    default: theme.color(self, in: look).color
+    case .words, .accent, .up, .down, .warn, .insight, .onHero, .onRival: isRival ? .onRival : .onHero
+    case .detail, .heroDetail, .rivalDetail: isRival ? .rivalDetail : .heroDetail
+    case .page, .panel, .box, .accentFill, .heroBox, .rivalBox: isRival ? .rivalBox : .heroBox
+    default: self
     }
+    return theme.color(ink, in: look).color
   }
 
   /// For the few places that take a colour and no style, the system's bars among them.
@@ -40,6 +49,7 @@ struct Behind: ShapeStyle {
     case .panel: .panel
     case .box: .box
     case .hero: .hero
+    case .rival: .rival
     }
     return ink.color(in: environment.theme, Look(dark: environment.colorScheme == .dark, high: environment.colorSchemeContrast == .increased))
   }
@@ -79,8 +89,8 @@ private struct Grounded<S: InsettableShape>: ViewModifier {
   func body(content: Content) -> some View {
     content
       .foregroundStyle(Ink.words)
-      // A box on a hero is a lighter shade of it, and is written on as it is.
-      .environment(\.ground, ground == .box && under == .hero ? .hero : ground)
+      // A box on a side's colour is a lighter shade of it, and is written on as it is.
+      .environment(\.ground, ground == .box && under.isFilled ? under : ground)
       .background { shape.fill(ink) }
       .overlay { if contrast == .increased, ground != .page { shape.strokeBorder(Ink.words.opacity(0.5), lineWidth: 1).allowsHitTesting(false) } }
   }
@@ -91,6 +101,7 @@ private struct Grounded<S: InsettableShape>: ViewModifier {
     case .panel: .panel
     case .box: .box
     case .hero: .hero
+    case .rival: .rival
     }
   }
 }

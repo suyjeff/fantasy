@@ -135,3 +135,25 @@ import Testing
     #expect(MonkeArt.strokes.allSatisfy { Sketch($0.path) != nil } && Sketch(MonkeArt.crown) != nil)
   }
 }
+
+@Suite struct FieldMarks {
+  private let marks = [
+    FieldMark("td", isMine: true, isScore: true, from: .init(0.6, 0.5), to: .init(0.95, 0.2)), FieldMark("fg", isMine: true, isScore: true, from: .init(0.8, 0.5), to: .init(0.96, 0.5)),
+    FieldMark("again", isMine: true, isScore: true, from: .init(0.7, 0.5), to: .init(0.96, 0.52)),
+  ]
+  private func id(_ x: Double, _ y: Double, picked: String? = nil, isTap: Bool = true) -> String? {
+    FieldMark.nearest(marks, to: .init(x, y), picked: picked, isTap: isTap)?.id
+  }
+
+  @Test func theNearestDot() {
+    #expect(id(0.5, 0.1) == "td")
+    #expect(id(0.97, 0.49) == "fg")
+    #expect(FieldMark.nearest([], to: .init(0, 0), picked: nil, isTap: true) == nil)
+  }
+  @Test("A tap on a pile goes through it, and a drag doesn't") func pile() {
+    #expect(id(0.96, 0.5, picked: "fg") == "again")
+    #expect(id(0.96, 0.5, picked: "again") == "fg")
+    #expect(id(0.96, 0.5, picked: "fg", isTap: false) == "fg")
+    #expect(id(0.95, 0.2, picked: "td") == "td")
+  }
+}

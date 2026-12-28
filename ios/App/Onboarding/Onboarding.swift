@@ -57,6 +57,12 @@ struct Onboarding: View {
 
     private var head: some View {
         VStack(alignment: .leading, spacing: 4) {
+            IconImage(.league, size: 30).foregroundStyle(Ink.accent)
+                .frame(width: 60, height: 60)
+                .background(Ink.accentFill, in: .rect(cornerRadius: 20, style: .continuous))
+                .dynamicTypeSize(...DynamicTypeSize.large)
+                .padding(.bottom, 12)
+                .accessibilityHidden(true)
             Text("Find Your League").textRole(.hero).foregroundStyle(Ink.words).accessibilityAddTraits(.isHeader)
             Text(isEspn ? "Paste your ESPN league’s address or ID." : "Enter your Sleeper username.").textRole(.body).foregroundStyle(Ink.detail)
         }

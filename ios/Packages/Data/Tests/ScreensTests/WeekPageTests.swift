@@ -23,7 +23,7 @@ private func week(_ league: String) throws -> WeekSlice {
     slice.phase = .before
     #expect(Array(WeekSection.order(slice).prefix(2)) == [.matchup, .decision])
     slice.phase = .settled
-    #expect(Array(WeekSection.order(slice).prefix(3)) == [.matchup, .stakes, .next])
+    #expect(Array(WeekSection.order(slice).prefix(4)) == [.matchup, .plays, .stakes, .next])
   }
   @Test("The next decision is the first that is one; news isn't") func decision() throws {
     let (next, rest) = WeekWords.moves(try week("asgm11").moves)

@@ -156,12 +156,12 @@ private struct BracketCard: View {
     let before: BracketDraw.Round?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
+        VStack(alignment: .leading, spacing: 4) {
             BracketRow(side: game.a, game: game, before: before)
             BracketRow(side: game.b, game: game, before: before)
         }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 6)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
         .frame(maxWidth: .infinity, alignment: .leading)
         .ground(.panel, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
     }
@@ -182,20 +182,20 @@ private struct BracketRow: View {
                 .team(team.id),
                 said: Spoken.sentence([side.seed.map { "\(Figures.place($0)) seed" }, team.name, team.mine ? "your team" : nil, figure.map(Spoken.figure), game.state == .live ? "live" : nil, won ? "won" : game.winner == nil ? nil : "lost"])
             ) {
-                let layout = size.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 7))
-                layout {
-                    HStack(spacing: 7) {
-                        Crest(team: team, size: 24)
-                        Text(team.name).textRole(won || team.mine ? .label : .detail).lineLimit(size.isAccessibilitySize ? nil : 2).minimumScaleFactor(0.8)
+                HStack(spacing: 10) {
+                    Crest(team: team, size: 32)
+                    // Its name has the width of the card, and the figure a line of its own.
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(team.name).textRole(won || team.mine ? .label : .detail).nameLines(team.name, size.isAccessibilitySize ? 4 : 2).minimumScaleFactor(0.85)
+                        if let figure {
+                            HStack(spacing: 4) {
+                                if game.state == .live { LiveDot() }
+                                Text(figure).textRole(figure == "Bye" ? .detail : .smallFigure, quiet: !won).foregroundStyle(figure == "Bye" || game.state == .upcoming ? Ink.detail : .words)
+                            }
+                            .fixedSize()
+                        }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    if let figure {
-                        HStack(spacing: 4) {
-                            if game.state == .live { LiveDot() }
-                            Text(figure).textRole(figure == "Bye" ? .detail : .smallFigure, quiet: !won).foregroundStyle(figure == "Bye" ? Ink.detail : .words)
-                        }
-                        .fixedSize()
-                    }
                 }
                 .multilineTextAlignment(.leading)
                 .padding(.vertical, 4)
@@ -203,7 +203,7 @@ private struct BracketRow: View {
             }
         } else {
             let feeders = BracketWords.feeders(side, before)
-            HStack(spacing: 7) {
+            HStack(spacing: 10) {
                 if !feeders.isEmpty { Feeders(teams: feeders) }
                 Text(BracketWords.open(side)).detailed()
             }

@@ -8,6 +8,8 @@ struct SidewaysPan: UIGestureRecognizerRepresentable {
     /// Where the finger came down and where it is, across the view.
     let from: CGFloat
     let now: CGFloat
+    /// How far down the view it is.
+    let height: CGFloat
     let isOver: Bool
   }
 
@@ -23,8 +25,8 @@ struct SidewaysPan: UIGestureRecognizerRepresentable {
   }
   func updateUIGestureRecognizer(_ pan: UIPanGestureRecognizer, context: Context) { pan.isEnabled = isEnabled }
   func handleUIGestureRecognizerAction(_ pan: UIPanGestureRecognizer, context: Context) {
-    let now = context.converter.localLocation.x
-    moved(Drag(from: now - pan.translation(in: pan.view).x, now: now, isOver: ![.began, .changed].contains(pan.state)))
+    let at = context.converter.localLocation, now = at.x
+    moved(Drag(from: now - pan.translation(in: pan.view).x, now: now, height: at.y, isOver: ![.began, .changed].contains(pan.state)))
   }
 
   final class Judge: NSObject, UIGestureRecognizerDelegate {

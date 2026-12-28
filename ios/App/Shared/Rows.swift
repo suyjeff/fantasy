@@ -88,6 +88,30 @@ struct Face: View {
     }
 }
 
+/// Two players as one picture, as wide as one alone: the first over the second, from corner to corner.
+struct TwoFaces: View {
+    let front: PlayerRef
+    let back: PlayerRef
+    var size: CGFloat = 40
+
+    var body: some View { Corners(front: front, back: back, size: size).grows().accessibilityHidden(true) }
+
+    private struct Corners: View {
+        let front: PlayerRef
+        let back: PlayerRef
+        let size: CGFloat
+        @ScaledMetric(relativeTo: .body) private var scale = 1.0
+
+        var body: some View {
+            let side = size * scale
+            ZStack {
+                Face(player: back, size: size * 0.6, marked: false).frame(width: side, height: side, alignment: .topLeading)
+                Face(player: front, size: size * 0.7, marked: false).background { Circle().fill(Ink.panel).padding(-2) }.frame(width: side, height: side, alignment: .bottomTrailing)
+            }
+        }
+    }
+}
+
 struct Crest: View {
     let team: TeamRef
     var size: CGFloat = 36

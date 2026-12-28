@@ -66,7 +66,7 @@ public struct Comparison: View {
 
   private func figure(_ row: ComparisonRow, _ index: Int) -> some View {
     let isBest = row.best == index
-    return Text(row.figures[index]).textRole(.figure, quiet: !isBest)
+    return FigureOf(row.figures[index], quiet: !isBest)
       .toned(isBest || row.isChange ? tone(row, index) : .neutral, neutral: .detail)
       .lineLimit(1).minimumScaleFactor(0.7)
   }
@@ -74,6 +74,22 @@ public struct Comparison: View {
   private func spoken(_ row: ComparisonRow) -> String {
     let said = zip(names, row.figures).map { "\($0) \(Spoken.figure($1))" }
     return Spoken.sentence([row.label] + said + [row.best.flatMap { names.indices.contains($0) ? "\(names[$0]) is better" : nil }])
+  }
+}
+
+/// A figure, or two with a word between them: "3 of 5", whose "of" is written as words are.
+public struct FigureOf: View {
+  private let parts: [Substring]
+  private let quiet: Bool
+
+  public init(_ text: String, quiet: Bool = false) { (parts, self.quiet) = (text.split(separator: " "), quiet) }
+
+  public var body: some View {
+    HStack(alignment: .firstTextBaseline, spacing: 5) {
+      ForEach(Array(parts.enumerated()), id: \.offset) { _, part in
+        if part.allSatisfy(\.isLetter) { Text(part).textRole(.detail) } else { Text(part).textRole(.figure, quiet: quiet) }
+      }
+    }
   }
 }
 
@@ -114,7 +130,7 @@ public struct Facing<End: View>: View {
   public var body: some View {
     HStack(spacing: 3) {
       part(0)
-      Text(label).textRole(.detail).foregroundStyle(Ink.detail).multilineTextAlignment(.center)
+      Text(label).textRole(.label).foregroundStyle(Ink.detail).multilineTextAlignment(.center)
         .padding(.horizontal, 4).padding(.vertical, 3)
         .frame(width: labels).frame(maxHeight: .infinity)
         .modifier(BarPart(first: false, last: false))
@@ -148,7 +164,7 @@ public struct FactBar: View {
     HStack(spacing: 3) {
       HStack(spacing: 8) {
         if let icon { IconImage(icon, size: 18, relativeTo: .footnote) }
-        Text(label).textRole(.detail).fixedSize(horizontal: false, vertical: true)
+        Text(label).textRole(.label).foregroundStyle(Ink.detail).fixedSize(horizontal: false, vertical: true)
       }
       .padding(.horizontal, 12).padding(.vertical, 6)
       .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)

@@ -79,28 +79,20 @@ private struct GameLine: View {
     private func players(_ whose: String, _ players: [PlayerRef]) -> String? { players.isEmpty ? nil : "\(whose) \(WeekWords.names(players))" }
 }
 
-/// Two NFL teams and their score, with how far along it is between.
+/// Two NFL teams by their jerseys and their letters, each with its score once there is one, and how far along it is between.
 private struct GameScore: View {
     let game: GameRow
 
     var body: some View {
         HStack(spacing: 8) {
-            HStack(spacing: 10) {
-                Jersey(game.away, size: 40)
-                score(game.awayScore, of: game.away)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            side(game.away, game.awayScore, trails: false)
             HStack(spacing: 5) {
                 if game.state == .live { LiveDot() }
                 // "Sun" of "Sun, Dec 7": what follows is on the game's own page.
                 Text(WeekWords.when(game).split(separator: ",").first.map(String.init) ?? "").detailed()
             }
             .fixedSize()
-            HStack(spacing: 10) {
-                score(game.homeScore, of: game.home)
-                Jersey(game.home, size: 40)
-            }
-            .frame(maxWidth: .infinity, alignment: .trailing)
+            side(game.home, game.homeScore, trails: true)
         }
         .lineLimit(1)
         .frame(minHeight: 44)
@@ -109,8 +101,18 @@ private struct GameScore: View {
     }
 
     /// Once it is over the loser's is the quieter one.
-    @ViewBuilder private func score(_ score: Int?, of team: String) -> some View {
+    private func side(_ team: String, _ score: Int?, trails: Bool) -> some View {
         let lost = WeekWords.winner(game).map { $0 != team } ?? false
-        if let score { Text("\(score)").textRole(.large, quiet: lost).foregroundStyle(lost ? Ink.detail : .words).contentTransition(.numericText()) }
+        let parts = HStack(spacing: 8) {
+            if !trails { Jersey(team, size: 34) }
+            if trails, let score { figure(score, lost) }
+            Text(team).textRole(.title)
+            if !trails, let score { figure(score, lost) }
+            if trails { Jersey(team, size: 34) }
+        }
+        return parts.foregroundStyle(lost ? Ink.detail : .words).frame(maxWidth: .infinity, alignment: trails ? .trailing : .leading)
+    }
+    private func figure(_ score: Int, _ lost: Bool) -> some View {
+        Text("\(score)").textRole(.large, quiet: lost).contentTransition(.numericText())
     }
 }

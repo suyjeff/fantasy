@@ -48,13 +48,14 @@ struct GlanceView: View {
     }
 
     private func big(_ side: Glance.Side, quiet: Bool = false) -> some View {
-        // Theirs is the quieter of the two, and a projection is as quiet as it is anywhere.
+        // Theirs is the quieter of the two, and a projection is as quiet. By its colour alone: from across a room a thin figure
+        // is gone.
         let light = quiet || side.kind == .proj
         return HStack(spacing: 8) {
             Badge(side: side, size: 30)
             Spacer(minLength: 0)
             Text(side.score)
-                .textRole(.hero, quiet: light)
+                .textRole(.hero)
                 .foregroundStyle(light ? Ink.detail : .words)
                 .lineLimit(1).minimumScaleFactor(0.7)
         }
@@ -88,8 +89,16 @@ struct GlanceView: View {
         VStack(alignment: alignment, spacing: 0) {
             // One that shrinks to fit keeps the other's height, so the scores stay level.
             Text(side.name).textRole(.body).lineLimit(1).minimumScaleFactor(0.8).frame(height: 20)
-            ScoreText(side.score, kind(side), role: .hero).minimumScaleFactor(0.7)
-            if let left = side.left { Text(left).textRole(.detail).foregroundStyle(Ink.detail).lineLimit(1) }
+            HStack(spacing: 8) {
+                if alignment == .leading { Badge(side: side, size: 34) }
+                Text(side.score).textRole(.hero).foregroundStyle(side.kind == .proj ? Ink.detail : .words).lineLimit(1).minimumScaleFactor(0.7)
+                if alignment == .trailing { Badge(side: side, size: 34) }
+            }
+            .padding(.vertical, 2)
+            HStack(spacing: 5) {
+                if side.kind == .live { LiveDot() }
+                if let left = side.left { Text(left).textRole(.detail).foregroundStyle(Ink.detail).lineLimit(1) }
+            }
         }
         .frame(maxWidth: .infinity, alignment: Alignment(horizontal: alignment, vertical: .center))
     }

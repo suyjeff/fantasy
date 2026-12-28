@@ -46,7 +46,7 @@ import Testing
   @Test("What a trade comes to, and what it does for each side") func outcome() throws {
     var deal = try read("wk13", "deal", DealSlice.self)[0]
     #expect(TradeWords.outcome(deal) == "Better for you in 3 of 5 weeks")
-    #expect(TradeWords.changes(deal).map(\.title) == ["Pts/wk", "Playoff odds", "Expert value"])
+    #expect(TradeWords.changes(deal).map(\.title) == ["Pts/wk", "Playoff odds", "Title odds", "Expert value"])
     // Whoever gains more is ahead, and nobody where nobody gains.
     for row in TradeWords.changes(deal) { #expect(row.best.map { row.figures[$0].hasPrefix("+") } ?? true) }
     #expect(TradeWords.changes(deal)[0].best != nil)

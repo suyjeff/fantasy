@@ -41,27 +41,13 @@ public struct Pill: View {
     .padding(.leading, icon == nil ? 11 : 8).padding(.trailing, 11)
     .frame(minHeight: height)
     .background {
-      if contrast != .increased { Capsule().fill(ground == .hero ? AnyShapeStyle(Ink.heroBox) : AnyShapeStyle(ink.opacity(tone == .neutral ? 0.09 : Wash.pill))) }
+      if contrast != .increased { Capsule().fill(ground.isFilled ? AnyShapeStyle(Ink.heroBox) : AnyShapeStyle(ink.opacity(tone == .neutral ? 0.09 : Wash.pill))) }
     }
     .overlay { if contrast == .increased { Capsule().strokeBorder(ink, lineWidth: 1) } }
     .fixedSize()
     .accessibilityElement(children: .ignore)
     .accessibilityLabel(text)
     .accessibilityAddTraits(.isStaticText)
-  }
-}
-
-/// A figure on its own colour, where up or down is what it is there for.
-public struct WashedFigure: View {
-  private let text: String
-  private let tone: Tone
-
-  public init(_ text: String, tone: Tone) { (self.text, self.tone) = (text, tone) }
-
-  public var body: some View {
-    Text(text).textRole(.large).toned(tone).contentTransition(.numericText()).lineLimit(1).minimumScaleFactor(0.7)
-      .padding(.horizontal, 10).padding(.vertical, 1)
-      .background(tone == .neutral ? AnyShapeStyle(Ink.words.opacity(0.07)) : tone.wash, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
   }
 }
 
@@ -86,22 +72,22 @@ public struct TeamPill: View {
   }
 }
 
-/// What is left to bid with: money, in the colour of coins.
+/// What is left to bid with: money, in the colour of coins, as tall as the menu it stands beside.
 public struct MoneyPill: View {
   private let text: String
   private let said: String
-  @ScaledMetric(relativeTo: .body) private var height = 40.0
+  @ScaledMetric(relativeTo: .footnote) private var height = 32.0
 
   /// `said` names it for VoiceOver.
   public init(_ text: String, said: String) { (self.text, self.said) = (text, said) }
 
   public var body: some View {
-    HStack(spacing: 7) {
-      IconImage(.coin, size: 22)
-      Text(text).textRole(.figure)
+    HStack(spacing: 5) {
+      IconImage(.coin, size: 18, relativeTo: .footnote)
+      Text(text).textRole(.smallFigure)
     }
     .foregroundStyle(Ink.caution)
-    .padding(.leading, 9).padding(.trailing, 14)
+    .padding(.leading, 8).padding(.trailing, 12)
     .frame(minHeight: height)
     .background(Ink.cautionFill, in: Capsule())
     .fixedSize()

@@ -34,7 +34,7 @@ struct WeekScreen: View {
                 // What is wrong or out of date comes before what it is about. Otherwise it is only good to know.
                 if fresh.retry || !shown.current { FreshnessLine(line: fresh, league: league) }
                 ForEach(WeekSection.order(shown.slice), id: \.self) { section in
-                    WeekSectionView(section: section, week: shown.slice)
+                    WeekSectionView(section: section, week: shown.slice, league: league)
                 }
                 if !fresh.retry, shown.current { FreshnessLine(line: fresh, league: league) }
             }

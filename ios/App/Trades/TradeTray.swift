@@ -49,6 +49,7 @@ private struct TradePage: View {
                 Button { app.trail.open(.share(trade.key)) } label: { IconImage(.share, size: 24) }.roundAction("Share").accessibilityIdentifier("share this")
             }
         }
+        .flatActions()
         if !app.compared.isEmpty { Onward(CompareWords.open(app.compared.count), to: .compare) }
         if let mine, !mine.problems.isEmpty { Panel("Problems") { Reasons(mine.problems.map { Reason($0, .warn) }) } }
         WhatChanges(slice: slice)

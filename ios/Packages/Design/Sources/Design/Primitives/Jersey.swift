@@ -19,7 +19,7 @@ public struct Jersey: View {
         JerseyShape().fill(cloth.body.color)
         JerseyTrim(trim: cloth.trim.color).clipShape(JerseyShape())
         // Dark cloth on a dark card has an edge of its own, and so has any on its own team's colour.
-        if ground == .hero || scheme == .dark { JerseyShape().stroke(.white.opacity(ground == .hero ? 0.6 : 0.28), lineWidth: side / 48) }
+        if ground.isFilled || scheme == .dark { JerseyShape().stroke(.white.opacity(ground.isFilled ? 0.6 : 0.28), lineWidth: side / 48) }
       } else {
         JerseyShape().fill(Ink.words.opacity(0.12))
       }

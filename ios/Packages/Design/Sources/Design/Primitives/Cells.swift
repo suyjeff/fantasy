@@ -145,7 +145,8 @@ public struct WeekTile: Identifiable, Hashable, Sendable {
   }
 }
 
-/// The weeks left, each the jersey of the team he plays with the week for its number. More than fit scroll sideways.
+/// The weeks left, each the jersey of the team he plays with the week for its number. On a card, as wide as it: more than fit
+/// scroll sideways as far as its edges.
 public struct WeekTiles: View {
   private let weeks: [WeekTile]
   @ScaledMetric(relativeTo: .footnote) private var scale = 1.0
@@ -156,23 +157,23 @@ public struct WeekTiles: View {
   public var body: some View {
     ViewThatFits(in: .horizontal) {
       strip
-      ScrollView(.horizontal) { strip }.scrollIndicators(.hidden).scrollClipDisabled()
+      ScrollView(.horizontal) { strip }.scrollIndicators(.hidden).contentMargins(.horizontal, Card.inset, for: .scrollContent).padding(.horizontal, -Card.inset)
     }
   }
 
-  private var strip: some View { HStack(spacing: 6) { ForEach(weeks) { tile($0) } } }
+  private var strip: some View { HStack(spacing: 8) { ForEach(weeks) { tile($0) } } }
 
   private func tile(_ week: WeekTile) -> some View {
     VStack(spacing: 0) {
-      Jersey(week.opponent, number: "\(week.week)", size: 48).grows()
-      Text(week.opponent ?? "Bye").textRole(.detail).padding(.top, 3)
+      Jersey(week.opponent, number: "\(week.week)", size: 34).grows()
+      Text(week.opponent ?? "Bye").textRole(.detail).padding(.top, 8)
       Text(week.figure).textRole(.figure)
     }
     .lineLimit(1)
     .foregroundStyle(Ink.words)
-    .padding(.vertical, 10)
-    .padding(.horizontal, 3)
-    .frame(minWidth: 56 * scale, maxWidth: .infinity)
+    .padding(.vertical, 14)
+    .padding(.horizontal, 6)
+    .frame(minWidth: 57 * scale, maxWidth: .infinity)
     .background {
       let shape = RoundedRectangle(cornerRadius: 20, style: .continuous)
       if let opponent = week.opponent { shape.fill(TeamColor.of(opponent, dark: scheme == .dark).color.opacity(scheme == .dark ? 0.34 : 0.13)) } else { shape.fill(Ink.box) }

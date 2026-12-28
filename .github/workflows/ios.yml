@@ -20,22 +20,9 @@ permissions:
 jobs:
   simulator:
     if: github.event.action != 'closed'
-    # The screens' tests take most of two hours, so they are in three parts. A new test file goes to the third by itself. One
-    # part after another: there is seldom more than one Mac free, and GitHub drops a job that has waited fifteen minutes for one.
-    strategy:
-      fail-fast: false
-      max-parallel: 1
-      matrix:
-        include:
-          - part: 1
-            tests: -only-testing:UITests/GalleryTests -only-testing:UITests/LaunchTests
-          - part: 2
-            tests: -only-testing:UITests/LeagueTests -only-testing:UITests/RevealTests -only-testing:UITests/NamesTests -only-testing:UITests/SearchTests -only-testing:UITests/SetupTests
-          - part: 3
-            tests: -skip-testing:UITests/GalleryTests -skip-testing:UITests/LaunchTests -skip-testing:UITests/LeagueTests -skip-testing:UITests/RevealTests -skip-testing:UITests/NamesTests -skip-testing:UITests/SearchTests -skip-testing:UITests/SetupTests
-    name: simulator ${{ matrix.part }}
+    # One job, so one Mac: there is seldom a second one free, and GitHub drops a job that has waited fifteen minutes for one.
     runs-on: xcode-27
-    timeout-minutes: 80
+    timeout-minutes: 180
     # The runner's default is 27.1, where the tests crashed once, hung once and passed once, slowly. On 27.2 they take two minutes.
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
@@ -83,22 +70,36 @@ jobs:
             { grep -h 'error:' build.log | sort -u; exit 1; }
           ls build/Build/Products/Debug-iphonesimulator/CeeEmCee.app/PlugIns/Widgets.appex/Info.plist
 
+      # In three parts, so that one that hangs or crashes costs only its own pictures. A new test file goes to the third by itself.
       # Without diagnostics: gathering them can hang for ten minutes.
-      - name: Test
-        timeout-minutes: 45
+      - name: Test the screens
+        timeout-minutes: 130
         run: |
           set -o pipefail
-          # Interrupted, it still writes the pictures it has; stopped by the step's own limit, it leaves none.
-          (sleep 2400; pkill -INT xcodebuild) > /dev/null 2>&1 &
-          trap "kill $! || true" EXIT
-          xcodebuild test-without-building -project ios/CeeEmCee.xcodeproj -scheme CeeEmCee -destination "id=$SIMULATOR" \
-            -derivedDataPath build ${{ matrix.tests }} -resultBundlePath result.xcresult -collect-test-diagnostics never 2>&1 | tee test.log | tail -60
+          FIRST="GalleryTests LaunchTests"
+          SECOND="LeagueTests RevealTests NamesTests SearchTests SetupTests"
+          each() { for TEST in $2; do echo "-$1-testing:UITests/$TEST"; done; }
+          FAILED=0
+          for PART in 1 2 3; do
+            case $PART in
+              1) TESTS=$(each only "$FIRST") ;;
+              2) TESTS=$(each only "$SECOND") ;;
+              3) TESTS=$(each skip "$FIRST $SECOND") ;;
+            esac
+            # Interrupted, it still writes the pictures it has; stopped by the step's own limit, it leaves none.
+            (sleep 2400; pkill -INT xcodebuild) > /dev/null 2>&1 &
+            LIMIT=$!
+            xcodebuild test-without-building -project ios/CeeEmCee.xcodeproj -scheme CeeEmCee -destination "id=$SIMULATOR" \
+              -derivedDataPath build $TESTS -resultBundlePath "result-$PART.xcresult" -collect-test-diagnostics never 2>&1 | tee -a test.log | tail -60 || FAILED=1
+            kill $LIMIT || true
+          done
+          exit $FAILED
 
       # The Swift packages' own tests, unless the app didn't build, when its errors are what is waited for. In the same simulator: the season kernel's counts on Apple's compiler and math library,
       # the golden leagues through the JavaScript host, what a launch asks the network for, and the design system's words,
       # layout and contrast.
       - name: Test the packages
-        if: (success() || failure()) && steps.build.outcome == 'success' && matrix.part == 1
+        if: (success() || failure()) && steps.build.outcome == 'success'
         timeout-minutes: 15
         run: |
           set -o pipefail
@@ -114,7 +115,7 @@ jobs:
       # What the speed test runs as on a phone (task 2.4): a release build with the test leagues in it. Only worth the time once
       # the rest passes.
       - name: Build the Timings configuration
-        if: success() && matrix.part == 1
+        if: success()
         timeout-minutes: 12
         run: |
           set -o pipefail
@@ -124,36 +125,38 @@ jobs:
 
       - name: Collect what the tests saw
         if: always()
-        timeout-minutes: 3
+        timeout-minutes: 6
         run: |
           mkdir -p results
           cat versions.txt
-          cp versions.txt results/versions-${{ matrix.part }}.txt
+          cp versions.txt results/versions.txt
           # What matters first, then the ends of the logs.
           touch build.log test.log packages.log timings.log
-          { grep -hE 'error:|warning:|Test Case|\*\* |encountered' build.log test.log packages.log timings.log; echo; tail -100 build.log; echo; tail -200 test.log; echo; tail -60 packages.log; } > results/build-${{ matrix.part }}.txt || true
+          { grep -hE 'error:|warning:|Test Case|\*\* |encountered' build.log test.log packages.log timings.log; echo; tail -100 build.log; echo; tail -200 test.log; echo; tail -60 packages.log; } > results/build.txt || true
           grep -h 'error:' test.log packages.log | cut -c1-600 | sort -u || true
           # A test runner that crashed leaves its reason here.
-          for f in ~/Library/Logs/DiagnosticReports/*UITests*.ips; do [ -f "$f" ] && head -c 20000 "$f" > results/crash-${{ matrix.part }}.txt; done
-          [ -d result.xcresult ] || exit 0
-          xcrun xcresulttool export attachments --path result.xcresult --output-path attachments
+          for f in ~/Library/Logs/DiagnosticReports/*UITests*.ips; do [ -f "$f" ] && head -c 20000 "$f" > results/crash.txt; done
+          for PART in 1 2 3; do
+            [ ! -d "result-$PART.xcresult" ] || xcrun xcresulttool export attachments --path "result-$PART.xcresult" --output-path "attachments-$PART" || true
+          done
           python3 - <<'PY'
-          import json, re, shutil, subprocess
-          for test in json.load(open("attachments/manifest.json")):
+          import glob, json, re, shutil, subprocess
+          for folder in [m.rsplit("/", 1)[0] for m in glob.glob("attachments-*/manifest.json")]:
+            for test in json.load(open(folder + "/manifest.json")):
               for a in test["attachments"]:
                   # "week-light_0_<uuid>.png" is the name the test gave, then Xcode's own.
                   name = re.sub(r"_\d+_[0-9A-F-]{36}(?=\.)", "", a["suggestedHumanReadableName"])
-                  if name.endswith(".png"): shutil.copy("attachments/" + a["exportedFileName"], "results/" + name)
+                  if name.endswith(".png"): shutil.copy(folder + "/" + a["exportedFileName"], "results/" + name)
                   # What the screen was when a test failed, which Xcode keeps by itself: the picture, and every element in it.
                   failed = "results/failed-" + re.sub(r"\W+", "-", test["testIdentifier"]).strip("-")
-                  if name.startswith("UI Snapshot"): subprocess.run(["sips", "-s", "format", "png", "attachments/" + a["exportedFileName"], "--out", failed + ".png"], capture_output=True)
-                  if name.startswith("App UI hierarchy"): shutil.copy("attachments/" + a["exportedFileName"], failed + ".txt")
+                  if name.startswith("UI Snapshot"): subprocess.run(["sips", "-s", "format", "png", folder + "/" + a["exportedFileName"], "--out", failed + ".png"], capture_output=True)
+                  if name.startswith("App UI hierarchy"): shutil.copy(folder + "/" + a["exportedFileName"], failed + ".txt")
           PY
 
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: ios-results-${{ matrix.part }}
+          name: ios-results
           path: results
           retention-days: 7
 
@@ -167,8 +170,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          pattern: ios-results-*
-          merge-multiple: true
+          name: ios-results
           path: results
       - name: Put them on the results branch, over the last run's
         env:

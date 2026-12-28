@@ -131,7 +131,7 @@ private struct SidePanel: View {
             if let paid = slice.deal.faab.first(where: { $0.from == team.id }), paid.dollars > 0 {
                 FigureRow(isMany ? "FAAB to \(name(paid.to))" : "FAAB", "$\(paid.dollars)")
             }
-            Button(sends.isEmpty ? "Choose Players" : "Change Players", action: pick).contentAction(wide: true)
+            Button(sends.isEmpty ? "Choose Players" : "Change Players", action: pick).contentAction(wide: true).flatActions()
                 .accessibilityLabel("Choose players from \(team.mine ? "your team" : team.name)")
                 .accessibilityIdentifier("roster \(team.id)")
                 .padding(.top, 8)

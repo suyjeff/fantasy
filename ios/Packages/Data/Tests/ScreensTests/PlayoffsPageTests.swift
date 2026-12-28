@@ -90,11 +90,12 @@ import Testing
     #expect(tally.words == nil && !slice.stories.isEmpty && slice.standings.map(\.seed) == Array(1...slice.standings.count))
     let final = try #require(SeasonWords.final(slice))
     #expect(final.winner.name == "Terse Copy" && final.loser.name == "Plex Sans" && final.scores == ("105.5", "49.0"))
-    #expect(SeasonWords.games(slice).map(\.heading) == ["Week 13, close game", "Week 13, blowout", "Quarterfinals, upset", "Semifinals, upset"])
-    #expect(SeasonWords.notes(slice).map(\.kind) == [.bubble])
+    let moments = SeasonWords.moments(slice)
+    #expect(moments.map { "\($0.when): \($0.kind)" } == ["Week 13: Close game", "Week 13: Blowout", "Final standings: Last spot", "Quarterfinals: Upset", "Semifinals: Upset"])
+    #expect(moments.map { $0.game == nil } == [false, false, true, false, false])
+    #expect(moments[3].spoken == "Quarterfinals, Upset, Hairline Rules beat Square Corners, 94.1 to 79.5")
     tally.add(slice)
-    let (made, titles) = (slice.mine?.in == true ? 2 : 0, slice.champion?.mine == true ? 2 : 0)
-    #expect(tally.words == "In 2 simulations you made the playoffs \(made == 1 ? "once" : "\(made) times") and won \(titles == 0 ? "no titles" : titles == 1 ? "1 title" : "\(titles) titles").")
+    #expect(tally.words == "2 simulations so far: 2 playoff spots, no titles")
   }
   @Test("A champion's line says who they beat") func champions() throws {
     let slice = try JSONDecoder().decode(ChampionsSlice.self, from: Data(#"""

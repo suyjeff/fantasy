@@ -36,9 +36,26 @@ import Testing
     }
   }
 
+  /// The figure is large.
+  @Test("A way a game can go, however much rides on it", arguments: Theme.choices)
+  func stakes(_ theme: Theme) {
+    for look in Look.allCases where !look.isHigh {
+      for tone in [Ink.up, .down] {
+        for moved in [0, 0.1, 1] {
+          let behind = theme.color(tone, in: look).over(theme.color(.panel, in: look), Wash.stake(moved, dark: look.isDark))
+          let words = theme.color(.words, in: look)
+          for (color, least) in [(theme.color(tone, in: look), 3), (words, 4.5), (words.over(behind, Wash.second), 4.5)] {
+            let ratio = color.contrast(with: behind)
+            #expect(ratio >= least, "On \(tone), \(moved) in \(look): \(ratio):1")
+          }
+        }
+      }
+    }
+  }
+
   @Test("Words on a fill", arguments: themes)
   func fills(_ theme: Theme) {
-    let pairs: [(Ink, Ink)] = [(.onHero, .hero), (.heroDetail, .hero), (.onHero, .heroBox), (.heroDetail, .heroBox), (.insight, .insightFill), (.caution, .cautionFill), (.onGold, .gold), (.accent, .accentFill), (.words, .accentFill)]
+    let pairs: [(Ink, Ink)] = [(.onHero, .hero), (.heroDetail, .hero), (.onHero, .heroBox), (.heroDetail, .heroBox), (.onRival, .rival), (.rivalDetail, .rival), (.onRival, .rivalBox), (.rivalDetail, .rivalBox), (.insight, .insightFill), (.caution, .cautionFill), (.onGold, .gold), (.accent, .accentFill), (.words, .accentFill)]
     for look in Look.allCases {
       for (words, fill) in pairs {
         let ratio = theme.color(words, in: look).contrast(with: theme.color(fill, in: look))
@@ -63,6 +80,29 @@ import Testing
     for look in Look.allCases where !look.isHigh {
       let ratio = theme.color(.panel, in: look).contrast(with: theme.color(.page, in: look))
       #expect(ratio >= 1.15, "\(look) is \(ratio):1")
+    }
+  }
+
+  /// The two sides of your matchup are the two ends of one bar, so they have to differ to everybody too.
+  @Test("Your side beside the other", arguments: Theme.choices)
+  func sides(_ theme: Theme) {
+    for look in Look.allCases {
+      for sight in [{ $0 }, RGB.withoutRed, RGB.withoutGreen] {
+        let apart = sight(theme.color(.hero, in: look)).apart(from: sight(theme.color(.rival, in: look)))
+        #expect(apart >= 0.12, "\(look): \(apart)")
+      }
+    }
+  }
+
+  /// A dot on the drawn field is found by its fill or by its edge.
+  @Test("Dots on the field", arguments: Theme.choices)
+  func dots(_ theme: Theme) {
+    for look in Look.allCases {
+      let field = theme.color(.box, in: look)
+      for (fill, edge) in [(Ink.hero, Ink.onHero), (.rival, .onRival)] {
+        let seen = max(theme.color(fill, in: look).contrast(with: field), theme.color(edge, in: look).contrast(with: field))
+        #expect(seen >= 3, "\(look), \(fill): \(seen)")
+      }
     }
   }
 
@@ -93,8 +133,7 @@ import Testing
   func colorBlind(_ theme: Theme) {
     for look in Look.allCases where !look.isHigh {
       for sight in [RGB.withoutRed, RGB.withoutGreen] {
-        let (up, down) = (sight(theme.color(.up, in: look)), sight(theme.color(.down, in: look)))
-        let apart = hypot(hypot(up.r - down.r, up.g - down.g), up.b - down.b)
+        let apart = sight(theme.color(.up, in: look)).apart(from: sight(theme.color(.down, in: look)))
         #expect(apart >= 0.12, "\(look): \(apart)")
       }
     }
@@ -114,6 +153,8 @@ import Testing
 extension Look { var least: Double { isHigh ? 7 : 4.5 } }
 
 extension RGB {
+  func apart(from other: RGB) -> Double { hypot(hypot(r - other.r, g - other.g), b - other.b) }
+
   /// As seen without the long or the medium cones (Machado and others, 2009, in full).
   static let withoutRed: @Sendable (RGB) -> RGB = seen([0.152286, 1.052583, -0.204868, 0.114503, 0.786281, 0.099216, -0.003882, -0.048116, 1.051998])
   static let withoutGreen: @Sendable (RGB) -> RGB = seen([0.367322, 0.860646, -0.227968, 0.280085, 0.672501, 0.047413, -0.01182, 0.04294, 0.968881])

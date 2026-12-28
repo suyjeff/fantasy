@@ -1,8 +1,12 @@
 import SwiftUI
 
 extension View {
-  /// A button in the content: words on a capsule of tinted glass. `main` is the one a screen is for.
+  /// A button in the content: words on a capsule. `main` is the one a screen is for. Glass is for that one and for what
+  /// floats: a button on a card, or beside others in the page, is flat (`flatActions`).
   public func contentAction(main: Bool = false, wide: Bool = false) -> some View { buttonStyle(CapsuleButton(main: main, wide: wide)) }
+
+  /// The buttons in it are solid and not glass, as those are that stand on the page's own surfaces.
+  public func flatActions(_ isFlat: Bool = true) -> some View { environment(\.isFlat, isFlat) }
 
   /// The one action of a list that is always at hand, floating over it on glass. Only an icon goes in it, so `name` is what VoiceOver says.
   public func floatingAction(_ name: String) -> some View { buttonStyle(FloatingButton()).accessibilityLabel(name) }
@@ -74,20 +78,21 @@ struct TintedGlass<S: InsettableShape>: ViewModifier {
   }
 }
 
-private struct OnGlass: EnvironmentKey { static let defaultValue = false }
+private struct IsFlat: EnvironmentKey { static let defaultValue = false }
 
 extension EnvironmentValues {
-  /// Whether this is on a bar of glass, where a button is solid: glass doesn't show through glass.
-  fileprivate var onGlass: Bool {
-    get { self[OnGlass.self] }
-    set { self[OnGlass.self] = newValue }
+  /// Whether a button is a solid fill.
+  fileprivate var isFlat: Bool {
+    get { self[IsFlat.self] }
+    set { self[IsFlat.self] = newValue }
   }
 }
 
 extension View {
-  /// A bar that floats over the page, as round as a button and what is around it.
+  /// A bar that floats over the page, as round as a button and what is around it. Its buttons are solid, but for one that is
+  /// told otherwise: the way out.
   public func glassBar() -> some View {
-    environment(\.onGlass, true).glassEffect(.regular, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
+    flatActions().glassEffect(.regular, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
   }
 }
 
@@ -99,16 +104,16 @@ private struct ButtonFill<S: InsettableShape>: ViewModifier {
   @Environment(\.isEnabled) private var isEnabled
   @Environment(\.colorSchemeContrast) private var contrast
   @Environment(\.ground) private var ground
-  @Environment(\.onGlass) private var onGlass
+  @Environment(\.isFlat) private var isFlat
 
   func body(content: Content) -> some View {
-    let filled = main && isEnabled && ground != .hero
+    let filled = main && isEnabled && !ground.isFilled
     let fill = filled ? Ink.hero : ground == .page ? .panel : .accentFill
     let words = content.foregroundStyle(!isEnabled ? Ink.detail : filled ? .onHero : destroys ? .down : .accent)
     Group {
       if destroys, isEnabled, ground != .page {
         words.background(Ink.down.opacity(Wash.pill), in: shape)
-      } else if isEnabled, !onGlass {
+      } else if isEnabled, !isFlat {
         words.modifier(TintedGlass(tint: fill, shape: shape))
       } else {
         words.background(fill, in: shape)

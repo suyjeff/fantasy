@@ -58,7 +58,10 @@ private struct ComparePage: View {
     @Environment(\.dynamicTypeSize) private var size
 
     var body: some View {
-        if !slice.verdict.isEmpty { Banner(CompareWords.verdict(slice), icon: .trophy).onPage() }
+        if !slice.verdict.isEmpty {
+            let verdict = CompareWords.verdict(slice)
+            Banner(verdict.text, icon: .tip, stat: verdict.perWeek, unit: "pts/wk").onPage()
+        }
         ForEach(slice.columns.filter(\.out), id: \.letter) { column in
             Banner("Trade \(column.letter): a player changed teams or the FAAB is spent. Edit or remove this trade.", icon: .alert, urgent: true).onPage()
         }

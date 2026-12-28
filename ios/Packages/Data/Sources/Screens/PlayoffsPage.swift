@@ -56,6 +56,10 @@ public enum WhatIfWords {
   }
   public static func change(_ points: Int) -> String { points > 0 ? "+\(points)" : "−\(-points)" }
 
+  /// "Week 14, your game". Under a title that says the week, whose it is alone.
+  public static func when(_ game: WhatIfGame, titled: Bool) -> String? {
+    titled ? game.mine ? "Your game" : nil : "Week \(game.week)\(game.mine ? ", your game" : "")"
+  }
   /// The games that move your odds most, first to last.
   public static func top(_ slice: WhatIfSlice) -> [WhatIfGame] { slice.top.compactMap { key in slice.games.first { $0.key == key } } }
   public struct Week: Equatable, Sendable {
@@ -233,32 +237,37 @@ public enum SeasonWords {
     case .you: "You"
     }
   }
-  /// "Week 14, upset": when it was and what it is.
-  public static func heading(_ story: PlayedSeasonSlice.Story) -> String {
-    let kind = kind(story.kind)
-    let when = story.when == "standings" ? nil : story.when.prefix(1).uppercased() + story.when.dropFirst()
-    return when.map { "\($0), \(kind.lowercased())" } ?? kind
-  }
-  /// What happened on the way: the title and your own season have their own places.
-  public static func told(_ slice: PlayedSeasonSlice) -> [PlayedSeasonSlice.Story] { slice.stories.filter { $0.kind != .title && $0.kind != .you } }
+  /// "Week 14", "Semifinals".
+  public static func when(_ story: PlayedSeasonSlice.Story) -> String { story.when == "standings" ? "Final standings" : story.when.prefix(1).uppercased() + story.when.dropFirst() }
   /// A game retold: who won it, over whom, and the two scores as they are written in its sentence.
   public struct Game: Equatable, Sendable {
-    public var heading: String
     public var winner: TeamRef
     public var loser: TeamRef
     public var scores: (winner: String, loser: String)
 
-    public static func == (a: Game, b: Game) -> Bool { a.heading == b.heading && a.winner == b.winner && a.loser == b.loser && a.scores == b.scores }
+    public static func == (a: Game, b: Game) -> Bool { a.winner == b.winner && a.loser == b.loser && a.scores == b.scores }
   }
   public static func game(_ story: PlayedSeasonSlice.Story) -> Game? {
     guard let loser = story.b, let score = story.parts.lazy.compactMap({ $0.text.firstMatch(of: /([0-9]+(?:\.[0-9]+)?)–([0-9]+(?:\.[0-9]+)?)/) }).first, score.output.1.contains(".") else { return nil }
-    return Game(heading: heading(story), winner: story.a, loser: loser, scores: (String(score.output.1), String(score.output.2)))
+    return Game(winner: story.a, loser: loser, scores: (String(score.output.1), String(score.output.2)))
   }
   public static func final(_ slice: PlayedSeasonSlice) -> Game? { slice.stories.first { $0.kind == .title }.flatMap(game) }
-  /// The games among them that say it all by their scores, and what is left to tell in words. How the last spot was decided
-  /// is one of those.
-  public static func games(_ slice: PlayedSeasonSlice) -> [Game] { told(slice).filter { $0.kind != .bubble }.compactMap(game) }
-  public static func notes(_ slice: PlayedSeasonSlice) -> [PlayedSeasonSlice.Story] { told(slice).filter { $0.kind == .bubble || game($0) == nil } }
+  /// What happened on the way, first to last. The title and your own season have their own places.
+  public static func moments(_ slice: PlayedSeasonSlice) -> [Moment] {
+    slice.stories.filter { $0.kind != .title && $0.kind != .you }.map { Moment(story: $0, when: when($0), kind: kind($0.kind), game: $0.kind == .bubble ? nil : game($0)) }
+  }
+  public struct Moment: Equatable, Sendable {
+    public var story: PlayedSeasonSlice.Story
+    public var when: String
+    /// "Upset".
+    public var kind: String
+    /// One that says it all by its score. Without it there are the story's own words, as for how the last spot was decided.
+    public var game: Game?
+
+    public var spoken: String {
+      [when, kind, game.map { "\($0.winner.name) beat \($0.loser.name), \($0.scores.winner) to \($0.scores.loser)" } ?? WeekWords.text(story.parts)].joined(separator: ", ")
+    }
+  }
 
   /// How yours have gone, over the seasons played since the tray opened.
   public struct Tally: Equatable, Sendable {
@@ -271,7 +280,10 @@ public enum SeasonWords {
       if slice.mine?.in == true { made += 1 }
       if slice.champion?.mine == true { titles += 1 }
     }
-    /// "In 5 simulations you made the playoffs 3 times and won 1 title", once there is more than one.
-    public var words: String? { seasons > 1 ? "In \(seasons) simulations you made the playoffs \(made == 1 ? "once" : "\(made) times") and won \(titles == 0 ? "no titles" : titles == 1 ? "1 title" : "\(titles) titles")." : nil }
+    /// "5 simulations so far: 3 playoff spots, 1 title", once there is more than one.
+    public var words: String? {
+      func count(_ n: Int, _ one: String) -> String { "\(n == 0 ? "no" : "\(n)") \(one)\(n == 1 ? "" : "s")" }
+      return seasons > 1 ? "\(seasons) simulations so far: \(count(made, "playoff spot")), \(count(titles, "title"))" : nil
+    }
   }
 }

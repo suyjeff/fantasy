@@ -100,20 +100,16 @@ struct FactPanel: View {
     }
 }
 
-/// The first two behind it as one picture, or an icon where it is nobody's doing. All as wide as two, so the names line up.
+/// The first two behind it as one picture, or an icon where it is nobody's doing.
 private struct FactPicture: View {
     let fact: Fact
     let players: [PlayerRef]
-    @ScaledMetric(relativeTo: .body) private var width = 47.0
 
     var body: some View {
-        Group {
-            switch players.count {
-            case 0: IconDisc(fact.key == "luck" ? .dice : fact.key == "schedule" ? .calendar : fact.key == "efficiency" ? .team : .info)
-            case 1: Face(player: players[0], size: 36, marked: false)
-            default: Overlapped(Array(players.prefix(2))) { Face(player: $0, size: 28, marked: false) }
-            }
+        switch players.count {
+        case 0: IconDisc(fact.key == "luck" ? .dice : fact.key == "schedule" ? .calendar : fact.key == "efficiency" ? .team : .info, size: 40)
+        case 1: Face(player: players[0], marked: false)
+        default: TwoFaces(front: players[0], back: players[1])
         }
-        .frame(minWidth: width, alignment: .leading)
     }
 }

@@ -44,24 +44,24 @@ public struct Pair<Side: View>: View {
   private let mine: PairPlace?
   private let mark: PairMark
   private let themes: (Theme, Theme)?
-  private let share: CGFloat
+  private let isMatchup: Bool
   private let side: (PairPlace) -> Side
   @Environment(\.dynamicTypeSize) private var type
 
-  /// `mine` is the side that is filled. With `themes` both are, each in its own: two NFL teams. `share` is how much of the
-  /// width the first has.
-  public init(_ size: Size, mine: PairPlace? = nil, mark: PairMark = .versus, themes: (Theme, Theme)? = nil, share: CGFloat = 0.5, @ViewBuilder side: @escaping (PairPlace) -> Side) {
+  /// `mine` is the side that is filled, and in a `matchup` the other is too, in the colour of the team against you. With
+  /// `themes` both are, each in its own: two NFL teams.
+  public init(_ size: Size, mine: PairPlace? = nil, mark: PairMark = .versus, themes: (Theme, Theme)? = nil, matchup: Bool = false, @ViewBuilder side: @escaping (PairPlace) -> Side) {
     self.size = size
     self.mine = mine
     self.mark = mark
     self.themes = themes
-    self.share = share
+    isMatchup = matchup
     self.side = side
   }
 
   public var body: some View {
     let stacked = type.isAccessibilitySize
-    let layout = stacked ? AnyLayout(VStackLayout(spacing: size.gap)) : share == 0.5 ? AnyLayout(HStackLayout(spacing: size.gap)) : AnyLayout(Shares(first: share, gap: size.gap))
+    let layout = stacked ? AnyLayout(VStackLayout(spacing: size.gap)) : AnyLayout(HStackLayout(spacing: size.gap))
     layout {
       half(.first, stacked)
         // On the seam, however tall each side is.
@@ -93,31 +93,10 @@ public struct Pair<Side: View>: View {
       .padding(first ? .trailing : .leading, size.lists && !stacked && middle > 0 ? 8 : 0)
       .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: trails ? .topTrailing : .topLeading)
       .ground(
-        mine == place || themes != nil ? .hero : size.ground,
+        mine == place || themes != nil ? .hero : isMatchup && mine != nil ? .rival : size.ground,
         in: UnevenRoundedRectangle(
           topLeadingRadius: first ? out : seam, bottomLeadingRadius: first != stacked ? out : seam, bottomTrailingRadius: first ? seam : out,
           topTrailingRadius: first == stacked ? out : seam, style: .continuous))
-  }
-}
-
-/// Two side by side, the first with its share of the width, as tall as the taller.
-private struct Shares: Layout {
-  let first: CGFloat
-  let gap: CGFloat
-
-  private func widths(_ whole: CGFloat) -> [CGFloat] { [(whole - gap) * first, (whole - gap) * (1 - first)].map { max(0, $0) } }
-
-  func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-    let whole = proposal.replacingUnspecifiedDimensions(by: CGSize(width: 320, height: 0)).width
-    return CGSize(width: whole, height: zip(subviews, widths(whole)).map { $0.sizeThatFits(ProposedViewSize(width: $1, height: nil)).height }.max() ?? 0)
-  }
-
-  func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-    var x = bounds.minX
-    for (view, width) in zip(subviews, widths(bounds.width)) {
-      view.place(at: CGPoint(x: x, y: bounds.minY), proposal: ProposedViewSize(width: width, height: bounds.height))
-      x += width + gap
-    }
   }
 }
 
@@ -221,13 +200,13 @@ public struct ScorePair: View {
   public var body: some View {
     let isOver = first.kind == .final && second.kind == .final && !isTitled
     if isSmall, first.odds == nil, !isOver {
-      Pair(.small, mine: mine) { SmallHalf(side: $0 == .first ? first : second, isDecided: isDecided) }
+      Pair(.small, mine: mine, matchup: true) { SmallHalf(side: $0 == .first ? first : second, isDecided: isDecided) }
     } else {
       PairCard(small: isSmall) {
         if isSmall {
-          Pair(.condensed, mine: mine) { SmallHalf(side: $0 == .first ? first : second, isDecided: isDecided) }
+          Pair(.condensed, mine: mine, matchup: true) { SmallHalf(side: $0 == .first ? first : second, isDecided: isDecided) }
         } else {
-          Pair(.full, mine: mine) { FullHalf(side: $0 == .first ? first : second, isDecided: isDecided) }
+          Pair(.full, mine: mine, matchup: true) { FullHalf(side: $0 == .first ? first : second, isDecided: isDecided) }
         }
       } foot: {
         if let a = first.odds, let b = second.odds {
@@ -370,15 +349,14 @@ public struct WonMark: View {
   }
 }
 
-/// Two sides' chances as one bar, yours in your colour and another's in its crest's. The figures stand beside it.
+/// Two sides' chances as one bar, in the colours their halves have: yours and the one against you, or where neither is yours
+/// each crest's own. The figures stand beside it.
 public struct OddsBar: View {
   private let chance: Double?
   private let mine: PairPlace?
   private let teams: (String, String)
-  @Environment(\.theme) private var theme
-  @Environment(\.colorScheme) private var scheme
 
-  /// `teams` are the two by their ids, which their colours go by.
+  /// `teams` are the two by their ids, which their colours go by where neither is yours.
   public init(_ chance: Double?, mine: PairPlace?, teams: (String, String)) { (self.chance, self.mine, self.teams) = (chance, mine, teams) }
 
   public var body: some View {
@@ -396,10 +374,9 @@ public struct OddsBar: View {
   }
 
   private func style(_ place: PairPlace) -> AnyShapeStyle {
-    if mine == place { return AnyShapeStyle(Ink.hero) }
-    let team = place == .first ? teams.0 : teams.1
-    let other = mine != nil ? theme.color(.hero, in: Look(dark: scheme == .dark, high: false)) : place == .second ? CrestColor.bar(teams.0, beside: nil) : nil
-    return AnyShapeStyle(CrestColor.bar(team, beside: other).color)
+    if let mine { return AnyShapeStyle(mine == place ? Ink.hero : .rival) }
+    let first = CrestColor.bar(teams.0, beside: nil)
+    return AnyShapeStyle((place == .first ? first : CrestColor.bar(teams.1, beside: first)).color)
   }
 }
 

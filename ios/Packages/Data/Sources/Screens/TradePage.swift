@@ -81,8 +81,9 @@ public enum TradeWords {
   }
   /// What a trade does for every team in it, in the order of its sides. The playoffs only with two.
   public static func changes(_ slice: DealSlice) -> [CompareWords.Row] {
-    let odds: [Figure]? = slice.sides.count == 2 ? slice.leverage.map { [$0.mine, $0.theirs] } : nil
-    return [("Pts/wk", slice.sides.map(\.net)), ("Playoff odds", odds ?? []), ("Expert value", slice.sides.map(\.value))].compactMap { title, figures in
+    // Its figures are yours first, as its sides are.
+    let odds = slice.sides.count == 2 ? slice.leverage : nil
+    return [("Pts/wk", slice.sides.map(\.net)), ("Playoff odds", odds.map { [$0.mine, $0.theirs] } ?? []), ("Title odds", odds.map { [$0.mineTitle, $0.theirsTitle] } ?? []), ("Expert value", slice.sides.map(\.value))].compactMap { title, figures in
       figures.contains { !$0.isNone } ? .init(title: title, figures: figures.map(\.text), best: gainer(figures)) : nil
     }
   }
@@ -151,14 +152,17 @@ public enum CompareWords {
       reads ? row("Your projections", .yours) { ($0.yours ?? $0.lineup).text } : nil,
       row("Playoff odds", .playoffs) { $0.playoffs.text },
       // "4 of 7", which a third trade leaves no room for.
-      row("Weeks improved", .weeks) { slice.columns.count > 2 ? $0.weeks.replacing(" of ", with: "/") : $0.weeks },
+      row("Better weeks", .weeks) { slice.columns.count > 2 ? $0.weeks.replacing(" of ", with: "/") : $0.weeks },
       row("Expert value", .consensus) { $0.experts.text },
     ].compactMap { $0 }
   }
-  /// Which is best at what. One sentence by itself ends as every other banner does, without a full stop.
-  public static func verdict(_ slice: CompareSlice) -> String {
+  /// Which is best at what. One sentence by itself ends as every other banner does, without a full stop, and one about points
+  /// has them for its figure: "Trade A adds the most", "+2.0".
+  public static func verdict(_ slice: CompareSlice) -> (text: String, perWeek: String?) {
     let text = slice.verdict
-    return text.hasSuffix(".") && !text.dropLast().contains(". ") ? String(text.dropLast()) : text
+    guard text.hasSuffix("."), !text.dropLast().contains(". ") else { return (text, nil) }
+    if let points = text.wholeMatch(of: /(.+), ([0-9.]+) points a week\./) { return (String(points.output.1), "+\(points.output.2)") }
+    return (String(text.dropLast()), nil)
   }
   /// "Compare 2 Trades".
   public static func open(_ count: Int) -> String { count == 1 ? "Compare 1 Trade" : "Compare \(count) Trades" }

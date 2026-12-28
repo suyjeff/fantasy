@@ -17,11 +17,11 @@ struct LineupPart: View {
     }
 
     @ViewBuilder private func page(_ slice: LineupSlice) -> some View {
-        Pair(.small, mine: .first, mark: .none, share: 0.68) { place in
+        Pair(.small, mine: .first, mark: .none) { place in
             if place == .first {
                 HeadHalf(title: "Week \(slice.week) projection", value: slice.current.text, under: slice.current.isNone ? nil : slice.changes > 0 ? "Best possible \(slice.best.text)" : "Your best lineup")
             } else {
-                HeadHalf(title: "Rank", value: slice.rank.map(Figures.place) ?? "–", under: "of \(slice.teams)")
+                HeadHalf(title: "Lineup rank", value: slice.rank.map(Figures.place) ?? "–", under: "of \(slice.teams)")
             }
         }
         .onPage()

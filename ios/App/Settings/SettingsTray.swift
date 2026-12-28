@@ -28,6 +28,7 @@ struct SettingsTray: View {
             Button("Speed Test") { timing = true }.contentAction(wide: true).onPage()
             #endif
         }
+        .flatActions()
         .fullScreenCover(isPresented: $switching) { Onboarding { switching = false }.environment(app) }
         #if TEST_LEAGUES
         .fullScreenCover(isPresented: $timing) { TimingsScreen(close: { timing = false }) }

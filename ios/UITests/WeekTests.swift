@@ -175,6 +175,24 @@ final class WeekTests: XCTestCase {
         his.tap()
         try look("team", "team/\(team)")
         for route in ["team/\(team)", "player/\(player)", matchup] { app.buttons["route \(route)"].tap() }
+        // The field, and all that is on it, by what it says of each side.
+        let field = try Fixture.read("live13", "plays")
+        let all = app.buttons["open plays"].firstMatch
+        reach(all, app)
+        keep(app.screenshot(), as: "week-plays-\(appearance)")
+        all.tap()
+        try look("plays", "plays")
+        for side in [field.mine, field.theirs] {
+            XCTAssertTrue(said(app.staticTexts["field"].firstMatch.label).contains(said("\(side.team.name.string): \(side.scores.string) score")), "The field doesn't say \(side.team.name.string)")
+        }
+        app.buttons["Yours"].firstMatch.tap()
+        app.staticTexts["field"].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.2)).tap()
+        Thread.sleep(forTimeInterval: 1)
+        keep(app.screenshot(), as: "plays-yours-\(appearance)")
+        app.swipeUp()
+        Thread.sleep(forTimeInterval: 1)
+        keep(app.screenshot(), as: "plays-\(appearance)-2")
+        app.buttons["route plays"].tap()
         let game = week.games.items[0].key.string
         let row = app.buttons["open game/\(game)"].firstMatch
         reach(row, app)

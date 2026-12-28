@@ -111,7 +111,8 @@ struct WhatChanges: View {
                 heads.padding(.top, 4).padding(.bottom, 6).accessibilityHidden(true)
                 VStack(spacing: 5) {
                     Comparison(rows.map { ComparisonRow($0.title, $0.figures, best: $0.best, isChange: true) }, names: slice.sides.map { $0.team.mine ? "For you" : "For \($0.team.name)" })
-                    if let title = slice.leverage?.mineTitle, !title.isNone { FactBar("Your title odds", icon: .trophy, title.text, tone: .change(title.text)) }
+                    // With more than two there is no telling whose the other odds are.
+                    if slice.sides.count != 2, let title = slice.leverage?.mineTitle, !title.isNone { FactBar("Your title odds", icon: .trophy, title.text, tone: .change(title.text)) }
                     if let gain = slice.yours { FactBar("With your projections", gain.text, unit: "pts/wk", tone: .change(gain.text)) }
                 }
             }

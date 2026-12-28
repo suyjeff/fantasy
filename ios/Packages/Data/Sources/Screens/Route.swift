@@ -51,6 +51,8 @@ public enum Route: Codable, Hashable, Sendable {
   case trade(String)
   /// A trade as a picture and a link to send, by the same key.
   case share(String)
+  /// The week's scores and big plays in your matchup.
+  case plays
   /// The trades you have set side by side.
   case compare
   /// The playoff bracket.
@@ -79,7 +81,7 @@ public enum Route: Codable, Hashable, Sendable {
     switch self {
     case .tab, .part: .root
     case .player, .game, .waiver: .look
-    case .team, .matchup, .startSit, .trade, .share, .compare, .bracket, .recap, .champions, .season, .method, .paths, .settings: .read
+    case .team, .matchup, .plays, .startSit, .trade, .share, .compare, .bracket, .recap, .champions, .season, .method, .paths, .settings: .read
     }
   }
 
@@ -95,7 +97,7 @@ public enum Route: Codable, Hashable, Sendable {
     case .champions: "No Champion Yet"
     case .recap: "Round Not Over Yet"
     case .paths: "Regular Season Is Over"
-    case .matchup: "No Matchup This Week"
+    case .matchup, .plays: "No Matchup This Week"
     case .game: "Not on This Week’s Schedule"
     }
   }
@@ -118,6 +120,7 @@ public enum Route: Codable, Hashable, Sendable {
     case .waiver(let id): "waiver/\(id)"
     case .trade(let key): "trade/\(key)"
     case .share(let key): "share/\(key)"
+    case .plays: "plays"
     case .compare: "compare"
     case .bracket: "bracket"
     case .season: "season"
@@ -144,6 +147,7 @@ public enum Route: Codable, Hashable, Sendable {
     case ("share", 2):
       if TradeArg(key: parts[1]) == nil { return nil }
       self = .share(parts[1])
+    case ("plays", 1): self = .plays
     case ("compare", 1): self = .compare
     case ("bracket", 1): self = .bracket
     case ("season", 1): self = .season

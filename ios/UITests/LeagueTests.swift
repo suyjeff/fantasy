@@ -105,7 +105,7 @@ final class LeagueTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["shows season"].waitForExistence(timeout: 20), "No season was played")
         app.buttons["again"].firstMatch.tap()
         let tally = app.staticTexts["tally"].firstMatch
-        XCTAssertTrue(tally.waitForExistence(timeout: 20) && tally.label.hasPrefix("In 2 simulations"), "The second wasn't counted")
+        XCTAssertTrue(tally.waitForExistence(timeout: 20) && tally.label.hasPrefix("2 simulations"), "The second wasn't counted")
         Thread.sleep(forTimeInterval: 2)
         keep(app.screenshot(), as: "league-season-dark")
         try auditTray(app, "season", "league-season-dark")

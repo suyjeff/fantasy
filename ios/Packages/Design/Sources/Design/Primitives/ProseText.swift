@@ -47,6 +47,7 @@ public struct ProseText: View {
   /// A run takes a colour and no style, so what it is drawn on is worked out here.
   private func written(_ ink: Ink) -> Color {
     if ground == .hero { return (ink == .detail ? Ink.heroDetail : .onHero).color(in: theme) }
+    if ground == .rival { return (ink == .detail ? Ink.rivalDetail : .onRival).color(in: theme) }
     return ink.color(in: theme)
   }
 
