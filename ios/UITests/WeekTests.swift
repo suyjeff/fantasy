@@ -181,7 +181,7 @@ final class WeekTests: XCTestCase {
         reach(all, app)
         keep(app.screenshot(), as: "week-plays-\(appearance)")
         all.tap()
-        try look("plays", "plays")
+        XCTAssertTrue(app.staticTexts["shows plays"].waitForExistence(timeout: 10), "plays didn't open")
         for side in [field.mine, field.theirs] {
             XCTAssertTrue(said(app.staticTexts["field"].firstMatch.label).contains(said("\(side.team.name.string): \(side.scores.string) score")), "The field doesn't say \(side.team.name.string)")
         }
@@ -189,6 +189,9 @@ final class WeekTests: XCTestCase {
         app.staticTexts["field"].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.2)).tap()
         Thread.sleep(forTimeInterval: 1)
         keep(app.screenshot(), as: "plays-yours-\(appearance)")
+        app.buttons["Both"].firstMatch.tap()
+        // Last, since the audit leaves the page where it scrolled it.
+        try look("plays", "plays")
         app.swipeUp()
         Thread.sleep(forTimeInterval: 1)
         keep(app.screenshot(), as: "plays-\(appearance)-2")

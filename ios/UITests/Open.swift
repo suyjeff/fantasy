@@ -32,6 +32,12 @@ extension XCTestCase {
         let button = app.tabBars.buttons[tab].firstMatch
         // The bar shrinks on the way down a page, and its other tabs with it.
         for _ in 0..<3 where !button.exists { app.swipeDown() }
+        // Now and then the system leaves it small at the top of a page. A tap on what is left of it opens it, for a person too.
+        if !button.exists {
+            print("The tab bar stayed small")
+            app.tabBars.buttons.firstMatch.tap()
+            _ = button.waitForExistence(timeout: 5)
+        }
         button.tap()
         // At the largest type they are in a menu.
         if app.launchArguments.contains(where: { $0.contains("Accessibility") }) {

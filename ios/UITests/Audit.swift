@@ -42,6 +42,9 @@ extension XCTestCase {
             // The letters that stand in for a picture, on its colour: a square, whose round corners it measures too. A widget's,
             // like all its words, are one size.
             if [.contrast, .dynamicType].contains(issue.auditType), abs(frame.width - frame.height) < 2, issue.element?.label.wholeMatch(of: /\p{Lu}{1,3}|vs/) != nil { return true }
+            // The yard lines' numbers are part of the drawing of a field, which has one size. ContrastTests holds a jersey's number.
+            if issue.auditType == .dynamicType, frame.height < 14, ["10", "20", "30", "40", "50"].contains(issue.element?.label) { return true }
+            if issue.auditType == .contrast, abs(frame.width - frame.height) < 6, frame.height >= 24, issue.element?.label.wholeMatch(of: /\d{1,2}/) != nil { return true }
             // A trade's letter in its circle, which is one size like them.
             if issue.auditType == .dynamicType, ["A", "B", "C", "D"].contains(issue.element?.label), frame.height <= 26 { return true }
             // A button of glass, or one with a team's picture in it: it measures the light along the edge, and the picture. The words
@@ -50,9 +53,11 @@ extension XCTestCase {
                 let place = start.first { $0.type == .button && $0.label == UITests.said(button.label) && abs($0.frame.minX - frame.minX) < 1 && abs($0.frame.height - frame.height) < 1 }?.frame ?? frame
                 if self.contrast(in: place, of: picture, scale: CGFloat(picture.width) / app.frame.width) >= 4.5 { return true }
             }
-            // Words that it scrolled before it measured them, which may have been half under something: here where they stood.
+            // Words that it scrolled before it measured them, which may have been half under something, and those of a button: here
+            // where they stood.
             if issue.auditType == .contrast, let words = issue.element, words.elementType == .staticText, let picture,
-                let stood = start.first(where: { $0.type == .staticText && $0.label == UITests.said(words.label) })?.frame, abs(stood.minY - frame.minY) > 1,
+                let stood = start.first(where: { $0.type == .staticText && $0.label == UITests.said(words.label) })?.frame,
+                abs(stood.minY - frame.minY) > 1 || start.contains(where: { $0.type == .button && $0.frame == stood }),
                 self.contrast(in: stood, of: picture, scale: CGFloat(picture.width) / app.frame.width) >= 4.5
             { return true }
             // A slider has no words. ContrastTests holds its thumb, or the filled part that ends at it, to 3:1.
