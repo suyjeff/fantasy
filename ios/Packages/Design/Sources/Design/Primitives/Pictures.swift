@@ -157,7 +157,7 @@ private struct Picture: View {
   init(url: URL?, initials: String, size: CGFloat, radius: CGFloat, fill: Color, words: Color, isLogo: Bool = false) {
     (self.url, self.initials, self.size, self.radius, self.fill, self.words, self.isLogo) = (url, initials, size, radius, fill, words, isLogo)
     // One seen before is there from the first frame.
-    _image = State(initialValue: url.flatMap(Pictures.kept))
+    _image = State(initialValue: url.flatMap { Pictures.kept($0, .init(size)) ?? Pictures.kept($0, .row) })
   }
 
   var body: some View {
@@ -183,9 +183,16 @@ private struct Picture: View {
     .accessibilityHidden(true)
     .task(id: url) {
       guard let url else { return image = nil }
-      if let kept = Pictures.kept(url) { return image = kept }
-      let read = await Pictures.read(url)
-      if !Task.isCancelled { withAnimation(.fade) { image = read } }
+      let cut = Pictures.Cut(size)
+      if let kept = Pictures.kept(url, cut) { return image = kept }
+      // The row's, until the whole one is in.
+      let had = Pictures.kept(url, .row)
+      image = had
+      let start = ContinuousClock.now
+      let read = await Pictures.read(url, cut)
+      guard !Task.isCancelled, let read else { return }
+      // It fades in where its initials were seen. One read from the phone is there before they are.
+      if had != nil || ContinuousClock.now - start < .milliseconds(80) { image = read } else { withAnimation(.fade) { image = read } }
     }
   }
 }
@@ -195,7 +202,7 @@ private struct Picture: View {
   /// Waits for each to land or fail.
   public static func read(_ urls: [URL]) async {
     await withTaskGroup { group in
-      for url in Set(urls) where Pictures.kept(url) == nil { group.addTask { _ = await Pictures.read(url) } }
+      for url in Set(urls) where Pictures.kept(url, .whole) == nil { group.addTask { _ = await Pictures.read(url, .whole) } }
     }
   }
 }
@@ -203,18 +210,68 @@ private struct Picture: View {
 /// Pictures by address, for as long as the app runs. `AsyncImage` keeps none, and gives up on one whose row scrolls away
 /// while it is on its way.
 @MainActor private enum Pictures {
-  private static let images: NSCache<NSURL, UIImage> = {
-    let cache = NSCache<NSURL, UIImage>()
-    cache.countLimit = 400
+  /// As it came, or no larger than a row draws: a logo comes at sixteen times what a row has room for.
+  enum Cut: String {
+    case row, whole
+    /// The longest side, in pixels.
+    static let most: CGFloat = 240
+
+    /// For a picture this many points across.
+    init(_ size: CGFloat) { self = size > 66 ? .whole : .row }
+  }
+
+  private static let images: NSCache<NSString, UIImage> = {
+    let cache = NSCache<NSString, UIImage>()
+    cache.totalCostLimit = 80_000_000
     return cache
   }()
+  /// On their way, for whoever asks for the same one meanwhile.
+  private static var reading: [String: Task<UIImage?, Never>] = [:]
 
-  static func kept(_ url: URL) -> UIImage? { images.object(forKey: url as NSURL) }
+  /// The bytes stay in `URLCache`, which has room for a league's worth.
+  private nonisolated static let session: URLSession = {
+    URLCache.shared.diskCapacity = 150_000_000
+    let setup = URLSessionConfiguration.default
+    setup.urlCache = .shared
+    setup.httpMaximumConnectionsPerHost = 16
+    setup.httpShouldSetCookies = false
+    return URLSession(configuration: setup)
+  }()
+  /// How long one stands before it is asked for again, behind the one that is up.
+  private nonisolated static let stands: TimeInterval = 14 * 24 * 3600
 
-  /// The bytes stay in `URLCache`, by what the server says of them.
-  static func read(_ url: URL) async -> UIImage? {
-    guard let (data, _) = try? await URLSession.shared.data(from: url), let image = await UIImage(data: data)?.byPreparingForDisplay() else { return nil }
-    images.setObject(image, forKey: url as NSURL)
+  private static func name(_ url: URL, _ cut: Cut) -> String { "\(cut.rawValue) \(url.absoluteString)" }
+
+  /// A whole one does for a row too.
+  static func kept(_ url: URL, _ cut: Cut) -> UIImage? {
+    images.object(forKey: name(url, cut) as NSString) ?? (cut == .row ? images.object(forKey: name(url, .whole) as NSString) : nil)
+  }
+
+  static func read(_ url: URL, _ cut: Cut) async -> UIImage? {
+    let name = name(url, cut)
+    if let reading = reading[name] { return await reading.value }
+    let task = Task { await load(url, cut) }
+    reading[name] = task
+    let image = await task.value
+    reading[name] = nil
+    if let image { images.setObject(image, forKey: name as NSString, cost: Int(image.size.width * image.scale * image.size.height * image.scale) * 4) }
     return image
+  }
+
+  /// Read, cut and decoded off the main thread, so that a row that scrolls in only has to put it up.
+  @concurrent private nonisolated static func load(_ url: URL, _ cut: Cut) async -> UIImage? {
+    var request = URLRequest(url: url)
+    request.cachePolicy = .returnCacheDataElseLoad
+    guard let (data, response) = try? await session.data(for: request), let image = UIImage(data: data) else { return nil }
+    if let said = (response as? HTTPURLResponse)?.value(forHTTPHeaderField: "Date"), let at = try? Date(said, strategy: .http), at.timeIntervalSinceNow < -stands {
+      Task(priority: .background) {
+        request.cachePolicy = .reloadIgnoringLocalCacheData
+        _ = try? await session.data(for: request)
+      }
+    }
+    let longest = max(image.size.width, image.size.height) * image.scale
+    guard cut == .row, longest > Cut.most else { return await image.byPreparingForDisplay() }
+    let by = Cut.most / longest
+    return await image.byPreparingThumbnail(ofSize: CGSize(width: image.size.width * image.scale * by, height: image.size.height * image.scale * by))
   }
 }

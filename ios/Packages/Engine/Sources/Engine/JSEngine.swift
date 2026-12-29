@@ -65,7 +65,10 @@ public actor JSEngine {
   }
 
   /// Keeps the league and its build in the host's files, for the next `load` to open on. For a quiet moment.
-  public func save() async throws { _ = try await later("save") }
+  /// `quick` is for while the app is in use: a league that has moved on since it was built isn't built again for it, which would
+  /// hold every screen up. True when that was left, for one that isn't quick.
+  @discardableResult
+  public func save(quick: Bool = false) async throws -> Bool { try await later(quick ? "saveQuick" : "save") == "later" }
 
   /// The coming week's projected stat lines, and news on your players.
   public func extras() async throws { _ = try await later("extras") }

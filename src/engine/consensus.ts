@@ -36,26 +36,41 @@ export const parseCsv = (text: string): string[][] => {
   let row: string[] = []
   let field = ''
   let quoted = false
+  // A run of plain characters at a time: one by one is slow without a JIT.
+  const plain = /[^",\r\n]*/y
   for (let i = 0; i < text.length; i++) {
-    const c = text[i]
     if (quoted) {
-      if (c === '"') {
-        if (text[i + 1] === '"') {
-          field += '"'
-          i++
-        } else quoted = false
-      } else field += c
-    } else if (c === '"') quoted = true
-    else if (c === ',') {
-      row.push(field)
-      field = ''
-    } else if (c === '\n' || c === '\r') {
+      const end = text.indexOf('"', i)
+      if (end < 0) {
+        field += text.slice(i)
+        break
+      }
+      field += text.slice(i, end)
+      i = end
+      if (text[i + 1] === '"') {
+        field += '"'
+        i++
+      } else quoted = false
+      continue
+    }
+    plain.lastIndex = i
+    const run = plain.exec(text)![0]
+    if (run) {
+      field += run
+      i += run.length
+      if (i >= text.length) break
+    }
+    const c = text[i]
+    if (c === '"') quoted = true
+    else {
       if (c === '\r' && text[i + 1] === '\n') i++
       row.push(field)
-      rows.push(row)
-      row = []
       field = ''
-    } else field += c
+      if (c !== ',') {
+        rows.push(row)
+        row = []
+      }
+    }
   }
   if (field || row.length) {
     row.push(field)

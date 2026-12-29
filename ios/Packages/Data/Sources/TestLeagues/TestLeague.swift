@@ -31,7 +31,7 @@ public enum TestLeague {
     let now: @Sendable () -> Date = { state == .saved ? day.addingTimeInterval(3 * 3600) : day }
     let league = League(
       engine: TestEngine(engine: named ? Recordings.engine(on: from, edit: Names.put) : Recordings.engine(on: from), live: live, state: state), saved: SavedSlices(folder),
-      get: live ? { @Sendable url in reply(url) } : nil, now: now)
+      get: live ? { @Sendable url in reply(url) } : nil, looksAhead: state == nil, now: now)
     return (league, Recordings.arg(from), now)
   }
 
@@ -81,7 +81,7 @@ private struct TestEngine: LeagueEngine {
   func readPlays() async throws { try await engine.readPlays() }
   /// The recordings have no seasons before theirs, so these two are made up.
   func champions() async throws -> ChampionsSlice { try JSONDecoder().decode(ChampionsSlice.self, from: Data(Self.titles.utf8)) }
-  func save() async throws {}
+  func save(quick: Bool) async throws -> Bool { false }
   func ask<Arg, Slice>(_ screen: Screen<Arg, Slice>, _ arg: Arg) async throws -> Slice { try await engine.ask(screen, arg) }
   func run(_ job: Job, slice: Duration) -> AsyncThrowingStream<JobSlice, any Error> { engine.run(job, slice: slice) }
   func setRead(_ read: ReadArg) async throws { try await engine.setRead(read) }

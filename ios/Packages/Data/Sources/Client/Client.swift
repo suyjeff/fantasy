@@ -2,12 +2,12 @@ import Engine
 import Foundation
 
 /// Every request the app makes goes through here: the engine's (`fetch`), the live week's, and what goes to our worker. It
-/// sends a server at most sixteen at once, shares one that is already on its way, asks a server only whether a reply it has still stands,
+/// sends a server at most thirty-two at once, shares one that is already on its way, asks a server only whether a reply it has still stands,
 /// and leaves one that says "too many" alone for as long as it says.
 public actor Client {
   /// Requests out at once to one server. They share a connection, so what more of them cost is only their server's patience, and
   /// a first launch has a hundred to make.
-  public static let most = 16
+  public static let most = 32
   /// A kept reply nobody has asked for in this long is let go.
   static let kept: TimeInterval = 14 * 24 * 3600
 

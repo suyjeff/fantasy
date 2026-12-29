@@ -193,9 +193,10 @@ export const build = () => {
 let written: { data: LeagueData; body: string; uses: string; season: boolean } | null = null
 /**
  * Keeps the league and its build for the next visit, which then opens on them with nothing to put together. For a quiet
- * moment: it lets others have a turn, but for a league whose lines have moved on since it was drawn it builds the next one.
+ * moment: it lets others have a turn, but for a league whose lines have moved on since it was drawn it builds the next one,
+ * which holds everyone up. With `quick` that is left for later, and it says so.
  */
-export const save = async () => {
+export const save = async (quick = false): Promise<'later' | undefined> => {
   const v = pageVersion()
   const s = session()
   const from = loaded
@@ -208,6 +209,7 @@ export const save = async () => {
   let { built } = s
   let season = s.worked.season
   if (from.missed.size) {
+    if (quick) return 'later'
     // Scores save every minute: the next league is made once for what the cache holds, not each time.
     const ahead = JSON.stringify([held, [...from.missed]])
     if (from.ahead === ahead) return

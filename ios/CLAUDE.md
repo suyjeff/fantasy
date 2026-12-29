@@ -31,6 +31,7 @@ The built file is committed, so the app builds from Xcode with no Node. After an
     npm run native:build                        # engine.js again
     npm run native:fixtures                     # ios/Fixtures again, when what a screen says changed: look over the diff
     npm run native:times                        # milliseconds in JavaScriptCore with no JIT, as on a phone (needs Bun)
+    npm run native:stalls                       # how long the engine can't answer a tap while it loads, builds and saves (needs Bun)
 
 - Don't merge `engine.js` by hand: take either side and build it again.
 - A screen should answer in under 50 ms in `native:times`. What takes longer is a job (`src/native/jobs.ts`), stepped a few milliseconds at a time.
@@ -48,13 +49,15 @@ The built file is committed, so the app builds from Xcode with no Node. After an
 
 ## The network and the files
 
-`Packages/Data` is plain Swift, so it builds and tests here. `Client` is the one way out: at most sixteen requests at once to a server, one already on its way shared, and one place for what each provider asks (`Source.swift`).
+`Packages/Data` is plain Swift, so it builds and tests here. `Client` is the one way out: at most thirty-two requests at once to a server, one already on its way shared, and one place for what each provider asks (`Source.swift`).
 
     cd ios/Packages/Data && swift test
 
 - How long a reply keeps is decided once, by the engine's cache (`src/data/sleeper.ts`), which keeps its replies in `EngineHost.files` on the phone (`src/data/fileCache.ts`). `Client` never calls one fresh or stale. It only keeps the raw body beside its ETag, so what is due again comes back as a 304.
 - What a launch opens on is written by the engine too: `save` puts the league (`src/data/savedLeague.ts`) and its build (`src/engine/engineCache.ts`) in the same files, as JSON that keeps the links, sets and minus zeros it would drop (`src/data/plain.ts`). `load` opens on them only while the cache still holds every reply they were made from, and `EngineHost` gives them engine.js's own digest for a version. `saved.test.ts` compares every screen of a restored build with `ios/Fixtures`.
 - `League` (`Sources/LeagueModel`) is what screens watch: `open` draws Week from `SavedSlices` at once, marked with its age, then loads, builds, refreshes and replaces it. The rest ask again when `round` moves. Its age (`week.at`) moves only with a refresh that read everything, or that says how old what it missed is (`RefreshSlice.unread`); the scores' is `scored`. Its tests have a stand-in for the engine, so they run here.
+- A screen opens on an answer it already has. `League.answers` keeps what each place said last, by `Asked`'s `about` and `again`, so `again` has to hold everything the question turns on. In front, the league asks for the other tabs' pages once it is up (`lookAhead`) and then searches for trades; before that a tab has the last visit's (`recall`). `Opens` asks as the finger lands (`Shared/Ahead.swift`): give a new tray a line there when its question is only its route. Test leagues opened in a state of their own don't look ahead.
+- In front, `save(quick: true)` puts off the kind of save that would load the league again and hold up every tap for a second; it is made as the app is left.
 - `LiveWeek` (beside `League`, which runs it while `inFront`) reads the scores. The engine says when and from which addresses (`PollSlice`): change that in `src/native/index.ts`, never here. `GameDayTests` plays a made-up Sunday through it (`gameDay` in `live13.ts`), a round a minute on a clock of its own.
 - `.plays` (scores and big plays for the field) has only what `League.readPlays()` has read: ESPN's summary of each begun game, half a megabyte, so ask for it from the screen that shows it. Call it on `league.scored`, never on `league.round`, which it moves. The words are read in `src/data/plays.ts`, whose test has a real game against its box score; `live13`'s plays are made up (`plays13.ts`).
 - The tests that need the engine wait for the Mac. `RestoredTests` opens a league twice, the second time with no network. `LaunchTests` counts what a first launch and one an hour later ask for, over the recorded week 13 league and the site's `/data/` (`Recordings/site.json.deflate`).
@@ -106,6 +109,7 @@ The fixtures are the golden leagues' 76 runs, and written twice they are the sam
 `Screens` in `Packages/Data` is what a screen decides that isn't drawing, and is tested here: `Route` (every place in the app), `Trail` (a tab and the trays over it), a tray's height, and Week's order and words. `App/` draws it.
 
 - A control drawn by hand takes `.buttonStyle(.row)` or `.tile` (`Press.swift`), so it answers as the finger lands; `.plain` is only for what sits on the system's glass. A failed `Asked` offers Try Again itself. Facts joined by commas go through `Wrap`, so a short one never splits.
+- Nothing slow on the main thread: pictures are read, cut to a row's size and decoded off it (`Pictures.swift`), and sounds start off it (`Feel.swift`). A long list asks for its next rows twenty before the end (`SearchScreen`). `Asked` draws again only when the answer differs, so what it is given is `Equatable`.
 - Player pictures come from ESPN, cut out of their backgrounds, and from Sleeper's CDN for whoever ESPN doesn't have, in the test leagues too: nothing else is read there, and one that fails leaves his initials. This cloud environment can't reach either, but GitHub's Mac can.
 - To open something, wrap it in `Opens(route, said:)`. There is one sheet, `Tray`, and it shows the last route of the trail. A new tray is a case in `Route` and one in `Tray`.
 - A button that opens a route is `open <path>` to a test. A tray's leading button is `route <path>`, from the trail, and its title `shows <path>`, from what the engine answered: the test compares the two.

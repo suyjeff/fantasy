@@ -4,6 +4,10 @@ import SwiftUI
 public struct Press: ButtonStyle {
   enum Kind { case row, tile }
   let kind: Kind
+  var landed: (@MainActor () -> Void)?
+
+  /// Runs `landed` as the finger lands, a tenth of a second before the tap is one.
+  public func first(_ landed: @escaping @MainActor () -> Void) -> Press { Press(kind: kind, landed: landed) }
 
   public func makeBody(configuration: Configuration) -> some View {
     let pressed = configuration.isPressed
@@ -17,6 +21,7 @@ public struct Press: ButtonStyle {
       }
       .scaleEffect(pressed && kind == .tile ? 0.97 : 1)
       .animation(pressed ? nil : .easeOut(duration: 0.2), value: pressed)
+      .onChange(of: pressed) { _, now in if now { landed?() } }
   }
 }
 

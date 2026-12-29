@@ -120,7 +120,16 @@ actor StandIn: LeagueEngine {
     try called("champions")
     return try JSONDecoder().decode(ChampionsSlice.self, from: Data(#"{"titles":[],"seeds":[]}"#.utf8))
   }
-  func save() throws { try called("save") }
+  /// Whether a quick save leaves something out.
+  var leavesOut = false
+  /// How many saves weren't quick.
+  private(set) var wholes = 0
+  func leaveOut() { leavesOut = true }
+  func save(quick: Bool) throws -> Bool {
+    try called("save")
+    if !quick { wholes += 1 }
+    return quick && leavesOut
+  }
   func ask<Arg, Slice>(_ screen: Screen<Arg, Slice>, _ arg: Arg) throws -> Slice {
     // Asked with every week, as the widget's slice is.
     if screen.name != .settings { try called(screen.name.rawValue) }

@@ -10,7 +10,7 @@ struct StandingsPart: View {
     @Environment(AppModel.self) private var app
     @State private var picked: LeagueWords.Shown?
 
-    private struct Table: Sendable {
+    private struct Table: Equatable, Sendable {
         let standings: StandingsSlice
         let race: RaceSlice
     }

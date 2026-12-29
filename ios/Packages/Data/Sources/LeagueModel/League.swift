@@ -47,11 +47,17 @@ public final class League {
     }
   }
 
+  /// What its screens said last, to draw in their first frame.
+  @ObservationIgnored public let answers = Answers()
+
   @ObservationIgnored private let engine: any LeagueEngine
   @ObservationIgnored private let saved: SavedSlices
   @ObservationIgnored private let tidy: @Sendable () async -> Void
   @ObservationIgnored private let clock: any Clock<Duration>
   @ObservationIgnored private let now: @Sendable () -> Date
+
+  /// Whether it asks for what tabs open on before they are.
+  @ObservationIgnored private let looksAhead: Bool
 
   /// The scores, as they come; nil where there is nobody to ask for them.
   @ObservationIgnored private let live: LiveWeek?
@@ -69,6 +75,9 @@ public final class League {
   @ObservationIgnored private var watch: Task<Void, Never>?
   @ObservationIgnored private var reading: Task<Void, Never>?
   @ObservationIgnored private var saving: Task<Void, Never>?
+  @ObservationIgnored private var ahead: Task<Void, Never>?
+  /// A save left something out, which it can have once the app is out of sight.
+  @ObservationIgnored private var owed = false
   /// When what the engine has was read, and whether that was since the league was opened.
   @ObservationIgnored private var asOf = (at: Date.distantPast, current: false)
   /// Weeks asked for, and the newest on screen.
@@ -77,12 +86,13 @@ public final class League {
 
   public init(
     engine: any LeagueEngine, saved: SavedSlices, get: LiveWeek.Get? = nil, tidy: @escaping @Sendable () async -> Void = {},
-    clock: any Clock<Duration> = ContinuousClock(), now: @escaping @Sendable () -> Date = { Date() }
+    looksAhead: Bool = false, clock: any Clock<Duration> = ContinuousClock(), now: @escaping @Sendable () -> Date = { Date() }
   ) {
     self.engine = engine
     self.saved = saved
     live = get.map { LiveWeek(engine: engine, get: $0, clock: clock, now: now) }
     self.tidy = tidy
+    self.looksAhead = looksAhead
     self.clock = clock
     self.now = now
   }
@@ -92,12 +102,15 @@ public final class League {
   /// Opens a league in place of the one that is. Does nothing for the one that already is, unless it failed.
   public func open(_ league: LoadArg) {
     if league == asked, !failed { return }
-    for work in [launch, beat, watch, reading, saving] { work?.cancel() }
+    for work in [launch, beat, watch, reading, saving, ahead] { work?.cancel() }
     ready?.cancel()
-    (launch, beat, watch, reading, saving) = (nil, nil, nil, nil, nil)
+    (launch, beat, watch, reading, saving, ahead, owed) = (nil, nil, nil, nil, nil, nil, false)
     live?.forget()
     turn += 1
-    if league != asked { about = nil }
+    if league != asked {
+      about = nil
+      answers.forget()
+    }
     if let had = saved.read(.settings, of: league)?.slice { settings = had } else if !Self.alike(asked, league) { settings = nil }
     asked = league
     week = saved.read(.week, of: league)
@@ -105,6 +118,7 @@ public final class League {
     let turn = turn
     let ready = Task { try await read(league, turn) }
     self.ready = ready
+    if looksAhead { recall(league, turn) }
     launch = Task {
       guard (try? await ready.value) != nil, turn == self.turn else { return }
       // A first visit has nothing on screen. Any other keeps what it has until this week's stakes are in too.
@@ -123,9 +137,10 @@ public final class League {
 
   /// Shuts the league: whatever is under way lands nowhere, and nothing more is read or saved.
   public func close() {
-    for work in [launch, beat, watch, reading, saving] { work?.cancel() }
+    for work in [launch, beat, watch, reading, saving, ahead] { work?.cancel() }
     ready?.cancel()
-    (launch, beat, watch, reading, saving, ready) = (nil, nil, nil, nil, nil, nil)
+    (launch, beat, watch, reading, saving, ahead, ready, owed) = (nil, nil, nil, nil, nil, nil, nil, false)
+    answers.forget()
     turn += 1
     inFront = false
     (asked, about, week, settings, trouble, scored, refreshing, stage) = (nil, nil, nil, nil, nil, nil, false, .closed)
@@ -257,6 +272,54 @@ public final class League {
     do { for try await _ in engine.run(.season, slice: .milliseconds(8)) {} } catch {}
   }
 
+  // ---------- Ahead of the finger ----------
+
+  /// What the other tabs said on the last visit, for one opened before the engine is up.
+  private func recall(_ league: LoadArg, _ turn: Int) {
+    Task { [saved] in
+      @MainActor func old<Slice>(_ screen: Screen<NoArg, Slice>) async -> Slice? { await Self.read(screen, of: league, in: saved) }
+      @MainActor func expect<Slice: Sendable>(_ slice: Slice?) { if let slice, turn == self.turn { answers.expect(slice, old: true) } }
+      expect(await old(.lineup) ?? nil)
+      expect(await old(.power))
+      expect(await old(.waivers))
+      expect(await old(.roster) ?? nil)
+      expect(await old(.bracket).flatMap(Self.drawn))
+    }
+  }
+  @concurrent private nonisolated static func read<Slice>(_ screen: Screen<NoArg, Slice>, of league: LoadArg, in saved: SavedSlices) async -> Slice? {
+    saved.read(screen, of: league)?.slice
+  }
+  /// One with nothing in it is a page of its own.
+  private static func drawn(_ bracket: BracketSlice) -> BracketSlice? { bracket.winners == nil && bracket.losers == nil ? nil : bracket }
+
+  /// Asks for what the other tabs open on, one at a time so that a finger never waits for more than one of them, and then has
+  /// the trades searched for. The lists are asked for only so that the engine has worked out what they rest on.
+  private func lookAhead() {
+    guard looksAhead, inFront, stage == .ready else { return }
+    ahead?.cancel()
+    let turn = turn
+    ahead = Task(priority: .utility) {
+      @MainActor func expect<Slice: Sendable>(_ slice: Slice?) { if let slice, turn == self.turn { answers.expect(slice) } }
+      do {
+        expect(try await ask(.lineup))
+        expect(try await ask(.power))
+        expect(try await ask(.waivers))
+        expect(try await ask(.roster))
+        expect(Self.drawn(try await ask(.bracket)))
+        _ = try await ask(.standings)
+        _ = try await ask(.race)
+        // Not over a league about to be read again, which may start the search over.
+        await reading?.value
+        try Task.checkCancellation()
+        _ = try await ask(.players, PlayersArg(limit: 60))
+        _ = try await ask(.freeAgents, FreeAgentsArg(limit: 60))
+        for try await _ in try await run(.trades) {}
+      } catch {
+        // Each is asked for again by its own screen, which says what is wrong.
+      }
+    }
+  }
+
   // ---------- Keeping up ----------
 
   /// Reads what is due again. One at a time: whoever asks while it is being read waits for the same.
@@ -266,25 +329,30 @@ public final class League {
       let turn = turn
       refreshing = true
       reading = Task {
-        await readAgain(turn)
-        if turn == self.turn { (reading, refreshing) = (nil, false) }
+        let isNew = await readAgain(turn)
+        guard turn == self.turn else { return }
+        (reading, refreshing) = (nil, false)
+        if isNew { lookAhead() }
       }
     }
     await reading?.value
   }
 
-  private func readAgain(_ turn: Int) async {
+  /// Whether the model was built again, and what was worked out from the last one is gone.
+  private func readAgain(_ turn: Int) async -> Bool {
+    var isNew = false
     do {
       let read = try await engine.refresh()
       if read.change == .model {
-        guard turn == self.turn else { return }
+        guard turn == self.turn else { return false }
         try await engine.build()
-        guard turn == self.turn else { return }
+        guard turn == self.turn else { return false }
+        isNew = true
         await playSeason()
         // It may be another week.
         if watch != nil { watchScores() }
       }
-      guard turn == self.turn else { return }
+      guard turn == self.turn else { return isNew }
       if let old = read.unread {
         // As old as what is missing, though the rest is newer.
         (asOf.at, trouble) = (old.date, "Some of your league couldn’t be loaded.")
@@ -292,16 +360,18 @@ public final class League {
         (asOf, trouble) = ((now(), true), nil)
       }
       await show(turn)
-      guard turn == self.turn else { return }
+      guard turn == self.turn else { return isNew }
       try await engine.extras()
       await show(turn)
     } catch {
       if turn == self.turn { trouble = error.localizedDescription }
     }
+    return isNew
   }
 
   private func start() {
     guard inFront, stage == .ready, launch == nil, beat == nil else { return }
+    if ahead == nil { lookAhead() }
     watchScores()
     beat = Task { [weak self, clock] in
       while !Task.isCancelled {
@@ -325,9 +395,10 @@ public final class League {
   private func pause() {
     beat?.cancel()
     watch?.cancel()
-    (beat, watch) = (nil, nil)
+    ahead?.cancel()
+    (beat, watch, ahead) = (nil, nil, nil)
     // iOS gives an app moments from here.
-    if saving != nil { save() }
+    if saving != nil || owed { save() }
   }
 
   /// Keeps the league for the next launch once nothing has moved for a bit.
@@ -342,12 +413,17 @@ public final class League {
   private func save() {
     guard asked != nil else { return }
     saving?.cancel()
-    saving = nil
+    (saving, owed) = (nil, false)
+    let (turn, quick) = (turn, inFront)
     let first = !tidied
     tidied = true
     Task { [engine, tidy] in
       // Nothing is lost but time: the next launch reads the replies again.
-      try? await engine.save()
+      if (try? await engine.save(quick: quick)) == true, turn == self.turn {
+        owed = true
+        // It went out of sight meanwhile.
+        if !inFront { save() }
+      }
       if first { await tidy() }
     }
   }
@@ -360,7 +436,7 @@ extension League {
     let folder = home.folder
     let client = Client(folder: folder.appending(path: "http"))
     let host = EngineHost(kept: home.kept, files: FileStore.areas(in: folder.appending(path: "engine")), fetch: client.fetch, report: report)
-    self.init(engine: JSEngine(host), saved: SavedSlices(folder.appending(path: "slices")), get: { try await client.get($0) }, tidy: { await client.tidy() })
+    self.init(engine: JSEngine(host), saved: SavedSlices(folder.appending(path: "slices")), get: { try await client.get($0) }, tidy: { await client.tidy() }, looksAhead: true)
   }
 }
 #endif

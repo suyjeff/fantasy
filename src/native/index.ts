@@ -235,7 +235,9 @@ const engine = {
   /** Reads what is due again: "none", "figures" (ask your screens again) or "model" (build again). */
   refresh: async () => json((await refresh()) satisfies RefreshSlice),
   /** Keeps the league and its build for the next launch; for a quiet moment. */
-  save,
+  save: () => save(),
+  /** The same while the app is in use: what would hold everyone up is left for `save`. Answers "later" when something was. */
+  saveQuick: () => save(true),
   extras,
   /** Before a league is picked: reads what they all have in common. */
   readAhead,

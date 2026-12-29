@@ -40,8 +40,10 @@ private struct Rankings: View {
         var limit = Filter.page
 
         static let page = 60
+        /// How far from the end the next ones are asked for, so that they are there when it comes.
+        static let early = 20
     }
-    private struct Listing: Sendable {
+    private struct Listing: Equatable, Sendable {
         var players: PlayersSlice
         var reads: [SettingsSlice.Read]
     }
@@ -77,7 +79,7 @@ private struct Rankings: View {
                 ForEach(slice.rows, id: \.player.id) { row in
                     RankedPlayer(row: row, basis: slice.basis)
                         .cardRow(first: false, last: row.player.id == slice.rows.last?.player.id)
-                        .onAppear { if row.rank == slice.rows.count, slice.rows.count < slice.total { filter.limit = slice.rows.count + Filter.page } }
+                        .onAppear { if row.rank == slice.rows.count - Filter.early, slice.rows.count < slice.total { filter.limit = slice.rows.count + Filter.page } }
                 }
                 if slice.rows.isEmpty { EmptyState("No Players Match", icon: .nobody, detail: "Change the position or the availability.").padding(.top, 60) }
             }

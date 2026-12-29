@@ -15,7 +15,7 @@ struct RevealScreen: View {
 
     var body: some View {
         NavigationStack {
-            Asked(league, about: .part(.power), again: counted) {
+            Asked(league, about: .part(.power), again: [shown.week, counted]) {
                 try await league.ask(.reveal, RevealArg(week: shown.week))
             } content: { slice in
                 if slice.teams.isEmpty {

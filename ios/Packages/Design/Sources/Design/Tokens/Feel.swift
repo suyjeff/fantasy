@@ -44,34 +44,53 @@ extension Feel {
   /// Plays it. A second one from the same touch is left out unless it is heavier.
   @MainActor public func play() {
     let now = ContinuousClock.now
-    if let last = Player.last, now - last.at < wait, last.weight >= weight { return }
-    Player.last = (now, weight)
+    if let last = Touch.last, now - last.at < wait, last.weight >= weight { return }
+    Touch.last = (now, weight)
     touch()
-    if Self.isHeard { Player.play(self) }
+    if Self.isHeard { Task(priority: .high) { await Player.shared.play(self) } }
   }
 
-  /// Reads its sound, so that the first isn't late.
-  @MainActor public static func prepare() { for feel in allCases { _ = Player.player(feel) } }
+  /// Reads the sounds and wakes what is felt, so that the first isn't late.
+  @MainActor public static func prepare() {
+    Touch.tick.prepare()
+    Touch.medium.prepare()
+    if isHeard { Task(priority: .utility) { await Player.shared.prepare() } }
+  }
 
   @MainActor private func touch() {
     switch self {
-    case .tick: UISelectionFeedbackGenerator().selectionChanged()
-    case .toggle, .open: UIImpactFeedbackGenerator(style: .light).impactOccurred()
-    case .tap, .undo, .snap: UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-    case .discard: UINotificationFeedbackGenerator().notificationOccurred(.warning)
-    case .success: UINotificationFeedbackGenerator().notificationOccurred(.success)
-    case .error: UINotificationFeedbackGenerator().notificationOccurred(.error)
+    case .tick:
+      Touch.tick.selectionChanged()
+      // They come in runs.
+      Touch.tick.prepare()
+    case .toggle, .open: Touch.light.impactOccurred()
+    case .tap, .undo, .snap: Touch.medium.impactOccurred()
+    case .discard: Touch.notice.notificationOccurred(.warning)
+    case .success: Touch.notice.notificationOccurred(.success)
+    case .error: Touch.notice.notificationOccurred(.error)
     // The reveal has beats of its own, and a sheet that goes was already under the finger.
     case .close, .count, .ready: break
     }
   }
 }
 
-@MainActor private enum Player {
+/// What is felt. One of each for as long as the app runs: a new one has to wake the phone's motor first.
+@MainActor private enum Touch {
   static var last: (at: ContinuousClock.Instant, weight: Int)?
-  private static var players: [Feel: AVAudioPlayer] = [:]
+  static let tick = UISelectionFeedbackGenerator()
+  static let light = UIImpactFeedbackGenerator(style: .light)
+  static let medium = UIImpactFeedbackGenerator(style: .medium)
+  static let notice = UINotificationFeedbackGenerator()
+}
 
-  static func player(_ feel: Feel) -> AVAudioPlayer? {
+/// What is heard, off the main thread: starting a sound can take several frames.
+private actor Player {
+  static let shared = Player()
+  private var players: [Feel: AVAudioPlayer] = [:]
+
+  func prepare() { for feel in Feel.allCases { _ = player(feel) } }
+
+  private func player(_ feel: Feel) -> AVAudioPlayer? {
     if let player = players[feel] { return player }
     // With whatever else is playing, and under the silent switch.
     if players.isEmpty { try? AVAudioSession.sharedInstance().setCategory(.ambient) }
@@ -83,7 +102,7 @@ extension Feel {
   }
 
   /// One at a time: the next cuts off the last.
-  static func play(_ feel: Feel) {
+  func play(_ feel: Feel) {
     for player in players.values where player.isPlaying { player.stop() }
     guard let player = player(feel) else { return }
     player.currentTime = 0

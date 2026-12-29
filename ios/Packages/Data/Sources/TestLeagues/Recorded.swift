@@ -23,7 +23,7 @@ public enum Recorded {
     let folder = home.folder
     let client = Client(folder: folder.appending(path: "http"), transport: { reply($0.url) })
     let host = EngineHost(kept: home.kept, files: FileStore.areas(in: folder.appending(path: "engine")), fetch: client.fetch)
-    return League(engine: Recordings.engine(in: host), saved: SavedSlices(folder.appending(path: "slices")), now: { now })
+    return League(engine: Recordings.engine(in: host), saved: SavedSlices(folder.appending(path: "slices")), looksAhead: true, now: { now })
   }
 
   // The golden league, another just like it, and a manager in the first alone.

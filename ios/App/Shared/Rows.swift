@@ -25,7 +25,7 @@ struct Opens<Label: View>: View {
         } label: {
             label.frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(Rectangle())
         }
-        .buttonStyle(press)
+        .buttonStyle(press.first { app.league?.ahead(of: route) })
         .accessibilityLabel(said)
         .accessibilityIdentifier("open \(route.path)")
     }

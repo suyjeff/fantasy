@@ -154,28 +154,33 @@ struct TrayPage<Content: View>: View {
 }
 
 /// A tray's slice, or a tab's: asked for as it opens and whenever the league has something new, with the old one up meanwhile.
+/// What the same place said before (`League.answers`) is there in the first frame.
 ///
 /// `content` runs in here, so a state that only `content` reads doesn't draw its owner again when it moves before the first
 /// answer. Read such a state in the owner's body too.
-struct Asked<Slice: Sendable, Content: View>: View {
+struct Asked<Slice: Equatable & Sendable, Content: View>: View {
     private let league: League
     private let about: Route
     private let again: AnyHashable
     private let ask: @MainActor () async throws -> Slice?
     private let content: (Slice) -> Content
     @State private var slice: Slice?
+    /// Whether `slice` is from before it opened, and nothing has been answered since.
+    @State private var isOld = true
     @State private var trouble: String?
     /// Whether asking again could go better: it failed, and wasn't answered with nothing.
     @State private var failed = false
     @State private var tries = 0
 
-    /// Moving `again` asks again, as `round` does.
+    /// Moving `again` asks again, as `round` does. With `about` it is where the answer is kept, so it holds all that the
+    /// question turns on.
     init(_ league: League, about: Route, again: AnyHashable = 0, _ ask: @escaping @MainActor () async throws -> Slice?, @ViewBuilder content: @escaping (Slice) -> Content) {
         self.league = league
         self.about = about
         self.again = again
         self.ask = ask
         self.content = content
+        _slice = State(initialValue: league.answers.last(at: [about, again]))
     }
 
     var body: some View {
@@ -188,20 +193,41 @@ struct Asked<Slice: Sendable, Content: View>: View {
                     tries += 1
                 }
             } else {
-                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+                Waiting()
             }
         }
         .task(id: [AnyHashable(league.round), again, AnyHashable(tries)]) {
+            let place = [AnyHashable(about), again]
+            // A filter that is back where it was.
+            if let last: Slice = league.answers.last(at: place), last != slice { slice = last }
             do {
                 let new = try await ask()
-                slice = new
-                (trouble, failed) = (new == nil ? about.gone : nil, false)
+                try Task.checkCancellation()
+                league.answers.keep(new, at: place)
+                // Most rounds change nothing here, and then nothing is drawn again.
+                if new != slice { slice = new }
+                (isOld, trouble, failed) = (false, new == nil ? about.gone : nil, false)
             } catch is CancellationError {
                 // The tray closed, or the league is asked again.
             } catch {
+                if isOld { slice = nil }
                 (trouble, failed) = (error.localizedDescription, true)
             }
         }
+    }
+}
+
+/// A spinner, once there has been a wait: most answers are here before one would have turned.
+private struct Waiting: View {
+    @State private var isLong = false
+
+    var body: some View {
+        ProgressView()
+            .opacity(isLong ? 1 : 0)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .task {
+                if (try? await Task.sleep(for: .milliseconds(250))) != nil { isLong = true }
+            }
     }
 }
 

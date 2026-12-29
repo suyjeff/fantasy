@@ -275,7 +275,7 @@ export const cached = async <R>(key: string, ttl: number, load: () => Promise<R 
 const cachedGet = <T, R = T>(
   path: string,
   ttl: number,
-  opts: { persist?: boolean; transform?: (raw: T) => R; base?: string; key?: string; text?: boolean; scope?: Scope; snap?: SnapKind } = {},
+  opts: { persist?: boolean; transform?: (raw: T) => R; base?: string; key?: string; text?: boolean; scope?: Scope; snap?: SnapKind; /** The transform is the snapshot's own cut and no more. */ cut?: boolean } = {},
 ): Promise<R> => {
   const url = (opts.base ?? BASE) + path
   return cached<R>(
@@ -283,6 +283,8 @@ const cachedGet = <T, R = T>(
     ttl,
     async () => {
       const snap = opts.snap ? await snapshotFor(url, opts.snap, ttl) : null
+      // Cut already, and written as this would write it.
+      if (snap?.cut && opts.cut) return new Fetched(snap.raw as R, fingerprint(snap.text), snap.at)
       if (snap) return new Fetched((opts.transform ? opts.transform(snap.raw as T) : snap.raw) as R, opts.transform ? undefined : snap.hash, snap.at)
       const { raw, text } = await fetchShared<T>(url, opts.text)
       // A transform can depend on more than the body (a league's scoring): its output is what gets fingerprinted.
@@ -403,6 +405,7 @@ export const getWeekStats = (season: string, week: number, scope?: Scope) =>
     scope,
     key: `stats2:${season}:${week}`,
     transform: trimWeekStats,
+    cut: true,
     snap: 'stats',
   })
 
@@ -428,6 +431,7 @@ const getProjectionLines = (season: string, week: number, ttl: number, final: bo
     key: projLinesKey(season, week, final),
     persist: final,
     transform: trimProjectionLines,
+    cut: true,
     snap: 'proj',
   })
 
