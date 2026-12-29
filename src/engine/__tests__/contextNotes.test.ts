@@ -24,6 +24,12 @@ describe('a note as an assessment', () => {
     expect(covering(['a', 'b'])).toBe('Featured while Able and Baker are out (weeks 5–6 and 9), smaller after')
   })
 
+  it('takes a spike as a caution and a bigger role as good news', () => {
+    const usage = (last: number, lastSnaps: number) => read({ kind: 'usage', prior: 6, last, lastSnaps, carryover: 0.3, injury: null })
+    expect(usage(13, 0.5)).toMatchObject({ label: 'A spike, likely to cool', tone: 'warn', text: '13 carries and targets last game, about twice his usual' })
+    expect(usage(13, 0.8)).toMatchObject({ label: 'Role growing', tone: 'pos' })
+  })
+
   it('says a return week once', () => {
     expect(read({ kind: 'returns', week: 9 })).toMatchObject({ label: 'Out until week 9', text: '' })
     expect(read({ kind: 'returns', week: null })).toMatchObject({ label: 'Out, no return date', text: 'Not projected in the weeks ahead' })

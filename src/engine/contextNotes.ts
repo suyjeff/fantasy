@@ -93,6 +93,8 @@ const ORDER: ContextNote['kind'][] = ['returns', 'status', 'temporary', 'history
 /** The notes that matter most first. */
 export const sortedNotes = (context: PlayerContext) => [...context.notes].sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind))
 
+const SPIKE = 'A spike, likely to cool'
+
 /** How a game count compares with his usual, in words: "about twice", "about half". */
 const times = (r: number) =>
   r >= 2.6 ? 'about three times' : r >= 1.8 ? 'about twice' : r >= 1.3 ? 'well above' : r > 1 ? 'above' : r <= 0.4 ? 'under half' : r <= 0.65 ? 'about half' : 'below'
@@ -128,11 +130,12 @@ const explainNote = (note: ContextNote, players: PlayerMap): { tone: Tone; label
           ? 'Featured back now'
           : note.lastSnaps >= 0.75
             ? 'Role growing'
-            : 'A spike, likely to cool'
+            : SPIKE
         : note.injury
           ? 'Smaller role, maybe the injury'
           : 'Role shrinking'
-      return { tone: up ? 'good' : 'warn', label, text: `${note.last} carries and targets last game, ${times(r)} his usual` }
+      // One big game says little about the weeks to come.
+      return { tone: up && label !== SPIKE ? 'good' : 'warn', label, text: `${note.last} carries and targets last game, ${times(r)} his usual` }
     }
     case 'playoffs':
       return {

@@ -53,7 +53,6 @@ const F = (id: string, extra: Partial<Facts> = {}): Facts => ({
   oppTotal: null,
   day: null,
   dayOrder: null,
-  exposed: false,
   ...extra,
 })
 
@@ -339,14 +338,14 @@ describe('what would change a close call', () => {
     expect(forA).toContain('TEN falls behind and abandons the run')
   })
   it('keeps at most three a side, injuries first', () => {
-    const busy = F('X', { status: 'Questionable', play: 0.6, teammates: [{ name: 'T', status: 'Out' }], coveringFor: ['C'], snaps: { season: 0.6, recent: 0.8 }, teamTotal: 20, oppTotal: 30, exposed: true })
+    const busy = F('X', { status: 'Questionable', play: 0.6, teammates: [{ name: 'T', status: 'Out' }], coveringFor: ['C'], snaps: { season: 0.6, recent: 0.8 }, teamTotal: 20, oppTotal: 30 })
     const s = scenarios([
       { key: 'x', players: [busy] },
       { key: 'y', players: [F('Y', { pos: 'RB' })] },
     ])
     expect(s.filter((x) => x.toward === 'x')).toHaveLength(3)
     expect(s.filter((x) => x.toward === 'x')[0].kind).toBe('injury')
-    expect(s.filter((x) => x.toward === 'y').map((x) => x.kind)).toEqual(['injury', 'teammate', 'weather'])
+    expect(s.filter((x) => x.toward === 'y').map((x) => x.kind)).toEqual(['injury', 'teammate'])
   })
   it('suggests the flex for the later game', () => {
     const sun = F('Sun', { day: 'Sun', dayOrder: 1 })
@@ -383,13 +382,6 @@ describe('a defense in the prose', () => {
     const v = { pick: 'def', next: 'wr', pBeat: 0.47, dMean: 1, dWin: null, strength: 'toss-up' as const, close: true, basis: 'points' as const, lean: null }
     const s = summarize(sims.def, { boom: 15, bust: 4 })
     expect(whyClose(v, { def: s, wr: s }, (k) => k.toUpperCase(), () => null, (k) => pronouns(k === 'def' ? 'DEF' : 'WR'))).toBe('DEF projects more, but WR wins more weeks: DEF’s average leans on its big games.')
-  })
-  it('names wind and snow against a passer outdoors, for the side indoors', () => {
-    const s = scenarios([
-      { key: 'out', players: [F('Out', { exposed: true })] },
-      { key: 'in', players: [F('In', { team: 'DET' })] },
-    ])
-    expect(s).toContainEqual({ toward: 'in', kind: 'weather', text: 'Wind or snow at Out’s game' })
   })
 })
 

@@ -454,11 +454,9 @@ export type Facts = {
   /** The game's day ("Mon") and its order in the week, earliest first; null without a schedule. */
   day: string | null
   dayOrder: number | null
-  /** Played outdoors, in a month that brings wind and snow. */
-  exposed: boolean
 }
 
-export type Scenario = { toward: string; kind: 'injury' | 'teammate' | 'script' | 'usage' | 'weather'; text: string }
+export type Scenario = { toward: string; kind: 'injury' | 'teammate' | 'script' | 'usage'; text: string }
 
 const PASSING = new Set(['QB', 'WR', 'TE', 'K'])
 const designation = (s: string) => s.toLowerCase()
@@ -494,11 +492,9 @@ export const scenarios = (sides: { key: string; players: Facts[] }[]): Scenario[
         if (d >= 0.08) out.push({ toward: side.key, kind: 'usage', text: `His ${pct(f.snaps.recent)} snap share of the last two games holds` })
         else if (d <= -0.08) out.push({ toward: rival.key, kind: 'usage', text: `${f.name}’s snaps keep sliding (${pct(f.snaps.recent)} lately)` })
       }
-      if (f.exposed && PASSING.has(f.pos) && !rival.players.every((r) => r.exposed && PASSING.has(r.pos)))
-        out.push({ toward: rival.key, kind: 'weather', text: `Wind or snow at ${f.name}’s game` })
     }
   }
-  const order: Scenario['kind'][] = ['injury', 'teammate', 'script', 'usage', 'weather']
+  const order: Scenario['kind'][] = ['injury', 'teammate', 'script', 'usage']
   const kept: Scenario[] = []
   for (const s of out.sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind)))
     if (kept.filter((k) => k.toward === s.toward).length < 3 && !kept.some((k) => k.text === s.text)) kept.push(s)

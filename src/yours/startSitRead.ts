@@ -20,10 +20,6 @@ import { type Adjustments, readFactor, withReads } from './reads'
 
 export type Mode = 'players' | 'combos'
 
-/** Stadiums with a roof (fixed or, by December, mostly closed): no wind or snow there. */
-const ROOFED = new Set(['ARI', 'ATL', 'DAL', 'DET', 'HOU', 'IND', 'LV', 'LAR', 'LAC', 'MIN', 'NO'])
-/** From this week on, an outdoor game can bring wind and snow. */
-const WINTER_WEEK = 13
 const DAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 
 type GameState = 'pre' | 'live' | 'final'
@@ -238,7 +234,6 @@ const playerRead = (env: Env, id: string): PlayerRead | null => {
     oppTotal,
     day,
     dayOrder: date ? Number(date.replace(/-/g, '')) : null,
-    exposed: !!sg && !ROOFED.has(sg.home) && week >= WINTER_WEEK,
   }
   const lines = linesFor(analysis.horizonStarter[p.pos], p.pos)
   return {

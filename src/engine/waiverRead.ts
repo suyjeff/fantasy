@@ -6,7 +6,7 @@ import type { StatLine } from '@/data/types'
 import { compact, fmt } from '@/shared/lib/format'
 import { objectOf } from '@/shared/lib/pronoun'
 import type { Analysis } from './analysis'
-import { contextReasons } from './contextNotes'
+import { contextReasons, sortedNotes } from './contextNotes'
 import { suggestBid, type BidAdvice } from './faab'
 import type { Models } from './models'
 import type { WaiverPlan } from './waivers'
@@ -104,9 +104,10 @@ export const streamPicks = (r: StreamRow[]) => {
 /** The playoff weeks a gain is counted over: "wk 17", "wks 15–17". */
 export const weekSpan = (po: number[]) => (po.length === 1 ? `wk ${po[0]}` : `wks ${po[0]}–${po[po.length - 1]}`)
 
-/** The bid's basis in words, so a range of "$1-1" never has to explain itself. */
-export const bidNote = (b: BidAdvice, min: number) =>
-  b.tier === 'stream' ? 'the minimum: streamers turn over weekly' : b.low === b.high ? (b.bid <= min ? 'the league minimum' : `Players like him go for about $${b.low} here`) : `Players like him go for $${b.low}–${b.high} here`
+/** The bid's basis in words, so a range of "$1-1" never has to explain itself. Empty when it is a price and the league
+ *  has no bids on record (`bids`, Faab.going.n) to know one by. */
+export const bidNote = (b: BidAdvice, min: number, bids: number) =>
+  b.tier === 'stream' ? 'the minimum: streamers turn over weekly' : b.low === b.high && b.bid <= min ? 'the league minimum' : !bids ? '' : b.low === b.high ? `Players like him go for about $${b.low} here` : `Players like him go for $${b.low}–${b.high} here`
 
 /** " · wk 17 9.4": a playoff stream's projection in your later playoff weeks, to hold him through them. */
 export const laterText = (later?: { week: number; proj: number }[]) => (later?.length ? later.map((l) => ` · wk ${l.week} ${l.proj > 0 ? fmt(l.proj) : 'bye'}`).join('') : '')
@@ -151,9 +152,12 @@ export const holdFaab = (plan: Pick<WaiverPlan, 'upgrades'>) => plan.upgrades.le
 
 /** Why to stash him, in a line. */
 export const stashWhy = (data: LeagueData, s: WaiverPlan['stashes'][number]) => {
-  const ctx = contextReasons(data.context[s.id], data.players)[0]
+  const context = data.context[s.id]
+  const ctx = contextReasons(context, data.players)[0]
+  // "Missed 6 of 12 games this season" is one phrase; the others are a claim and what is behind it.
+  const join = ctx && sortedNotes(context)[0].kind === 'history' ? ' ' : ': '
   return ctx
-    ? `${ctx.label}${typeof ctx.text === 'string' && ctx.text ? `: ${ctx.text.charAt(0).toLowerCase()}${ctx.text.slice(1)}` : ''}`
+    ? `${ctx.label}${typeof ctx.text === 'string' && ctx.text ? `${join}${ctx.text.charAt(0).toLowerCase()}${ctx.text.slice(1)}` : ''}`
     : s.trend >= 1000
       ? `A hot add (${compact(s.trend)} today): grab ${objectOf(s.pos)} first`
       : `One of the best ${s.pos}s left; not a starter for you yet`

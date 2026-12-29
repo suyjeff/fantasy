@@ -101,7 +101,7 @@ const MoveCard = ({
           <div className="min-w-0 border-s border-ff-line px-3 py-2" title={bid?.title}>
             <dt className="ff-label">Bid</dt>
             <dd className={cx('num mt-1 text-20 font-medium leading-none', bid ? 'text-ff-text' : 'text-ff-muted')}>{bid ? `$${bid.amount}` : '–'}</dd>
-            <dd className="mt-1 text-11 leading-snug text-ff-muted first-letter:uppercase">{bid ? bid.note : 'no FAAB in this league'}</dd>
+            {bid?.note !== '' && <dd className="mt-1 text-11 leading-snug text-ff-muted first-letter:uppercase">{bid ? bid.note : 'no FAAB in this league'}</dd>}
             {ask && <dd className="mt-1.5">{ask}</dd>}
           </div>
         </dl>
@@ -237,8 +237,8 @@ const WaiverMoves = ({
     b && faab
       ? {
           amount: b.bid,
-          note: bidNote(b, faab.minBid),
-          title: `This league has paid $${b.low}–${b.high} for similar players. The bid is his worth to you or that price, whichever is lower, and never more than $1 over the richest rival.`,
+          note: bidNote(b, faab.minBid, faab.going.n),
+          title: !faab.going.n ? undefined : `This league has paid $${b.low}–${b.high} for similar players. The bid is his worth to you or that price, whichever is lower, and never more than $1 over the richest rival.`,
         }
       : null
   const { mine, richer, rich } = faabStanding(faab, me)
