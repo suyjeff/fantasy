@@ -71,7 +71,7 @@ jobs:
           ls build/Build/Products/Debug-iphonesimulator/CeeEmCee.app/PlugIns/Widgets.appex/Info.plist
 
       # All of the tests take over an hour. While something is being fixed, a line in the last commit's message runs only those it
-      # names: "Mac-Tests: WeekTests LeagueTests/testSeason". A pull request marked ready runs all of them, whatever it says.
+      # names: "Mac-Tests: WeekTests LeagueTests/testSeason", with the word Packages for the packages' own. A pull request marked ready runs all of them, whatever it says.
       - name: Choose the tests
         id: choose
         if: github.event.action != 'ready_for_review'
@@ -102,7 +102,7 @@ jobs:
               2) TESTS=$(each only "$SECOND") ;;
               3) TESTS=$(each skip "$FIRST $SECOND") ;;
             esac
-            [ -z "$ONLY" ] || TESTS=$(each only "$ONLY")
+            [ -z "$ONLY" ] || TESTS=$(each only "$(printf %s "$ONLY" | sed 's/Packages//')")
             # Interrupted, it still writes the pictures it has; stopped by the step's own limit, it leaves none.
             (sleep 2400; pkill -INT xcodebuild) > /dev/null 2>&1 &
             LIMIT=$!
@@ -116,7 +116,7 @@ jobs:
       # the golden leagues through the JavaScript host, what a launch asks the network for, and the design system's words,
       # layout and contrast.
       - name: Test the packages
-        if: (success() || failure()) && steps.build.outcome == 'success' && steps.choose.outputs.only == ''
+        if: (success() || failure()) && steps.build.outcome == 'success' && (steps.choose.outputs.only == '' || contains(steps.choose.outputs.only, 'Packages'))
         timeout-minutes: 15
         run: |
           set -o pipefail
