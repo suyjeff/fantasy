@@ -25,9 +25,10 @@ final class NamesTests: XCTestCase {
             }
         }
         app.buttons["open scenarios"].firstMatch.tap()
-        // The games that matter most are at the top once they are known, and until then every game is under the teams.
-        XCTAssertTrue(app.staticTexts["Biggest Games for You"].waitForExistence(timeout: 60), "No game matters")
+        XCTAssertTrue(weighed(app).waitForExistence(timeout: 60), "No game has odds")
         keep(app.screenshot(), as: "names-scenarios")
+        app.swipeUp()
+        keep(app.screenshot(), as: "names-scenarios-2")
     }
 
     @MainActor func testTrays() throws {

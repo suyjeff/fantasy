@@ -5,6 +5,9 @@ extension View {
   /// floats is: every other is flat.
   public func contentAction(main: Bool = false, wide: Bool = false) -> some View { buttonStyle(CapsuleButton(main: main, wide: wide)) }
 
+  /// The same beside a title, no taller than the title's line looks: a finger has more room than it draws.
+  public func smallAction() -> some View { buttonStyle(SmallButton()) }
+
   /// The main button in it is solid too, as on a surface that is glass itself.
   public func flatActions(_ isFlat: Bool = true) -> some View { environment(\.isFlat, isFlat) }
 
@@ -29,6 +32,25 @@ private struct CapsuleButton: ButtonStyle {
       .modifier(ButtonFill(main: main, destroys: configuration.role == .destructive, shape: RoundedRectangle(cornerRadius: 22, style: .continuous)))
       .pressed(configuration.isPressed)
       .feelsPress(configuration.isPressed)
+  }
+}
+
+private struct SmallButton: ButtonStyle {
+  @ScaledMetric(relativeTo: .footnote) private var height = 32.0
+  private static let reach: CGFloat = 6
+
+  func makeBody(configuration: Configuration) -> some View {
+    configuration.label
+      .textRole(.label)
+      .lineLimit(1)
+      .padding(.horizontal, 13)
+      .frame(minHeight: height)
+      .modifier(ButtonFill(main: false, destroys: false, shape: Capsule()))
+      .pressed(configuration.isPressed)
+      .feelsPress(configuration.isPressed)
+      .padding(.vertical, Self.reach)
+      .contentShape(Rectangle())
+      .padding(.vertical, -Self.reach)
   }
 }
 

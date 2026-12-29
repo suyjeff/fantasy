@@ -4,6 +4,8 @@ import SwiftUI
 extension Animation {
   /// Anything changing place or size.
   public static let move = Animation.spring(duration: 0.3, bounce: 0)
+  /// One drawing turning into another while something loads, slowly enough to be seen. Nothing waits for it.
+  static let swap = Animation.spring(duration: 0.45, bounce: 0)
   /// Bars, meters and reordered rows, where overshooting would misstate a value.
   public static let settle = Animation.spring(duration: 0.3, bounce: 0)
   /// Content with no counterpart in what replaces it.

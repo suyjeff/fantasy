@@ -57,7 +57,7 @@ public struct WeekMenu: View {
       if let row { rows(row) } else { ScrollView { rows(nil) }.frame(maxHeight: room) }
     }
     .padding(Self.inset)
-    .frame(width: size.isAccessibilitySize ? 300 : 196)
+    .frame(width: size.isAccessibilitySize ? 346 : 196)
     // The page shows through less than it does under a button, since these are words to read.
     .glassEffect(.regular.tint(Ink.panel.color(in: theme).opacity(0.55)), in: shape)
     .overlay { if contrast == .increased { shape.strokeBorder(Ink.words, lineWidth: 1) } }

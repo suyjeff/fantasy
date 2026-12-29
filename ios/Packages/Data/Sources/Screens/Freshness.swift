@@ -15,9 +15,7 @@ public struct Freshness: Equatable, Sendable {
     func say(_ date: Date) -> String {
       var calendar = Calendar(identifier: .gregorian)
       calendar.timeZone = zone
-      var style = Date.FormatStyle(locale: locale, calendar: calendar, timeZone: zone).hour().minute()
-      if !calendar.isDate(date, inSameDayAs: now) { style = style.month(.abbreviated).day() }
-      return date.formatted(style)
+      return date.formatted(Date.FormatStyle(locale: locale, calendar: calendar, timeZone: zone).month(.abbreviated).day().hour().minute())
     }
     let age = "Last updated \(Self.age(at, now))"
     if case .failed(let why) = stage {

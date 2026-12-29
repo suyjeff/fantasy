@@ -242,6 +242,17 @@ public struct ScorePair: View {
   private var isDecided: Bool { first.won != second.won }
 }
 
+/// A game that is behind you, among a card's own rows: the same two sides as a matchup, without its colours, so that it isn't
+/// taken for the one that is on.
+public struct PastPair: View {
+  private let first: ScoreSide
+  private let second: ScoreSide
+
+  public init(_ first: ScoreSide, _ second: ScoreSide) { (self.first, self.second) = (first, second) }
+
+  public var body: some View { Pair(.condensed) { SmallHalf(side: $0 == .first ? first : second, isDecided: first.won != second.won) } }
+}
+
 /// A pair on a card, over a line about the two of them.
 public struct PairCard<Halves: View, Foot: View>: View {
   private let isSmall: Bool

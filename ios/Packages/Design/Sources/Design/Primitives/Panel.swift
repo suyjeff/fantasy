@@ -58,18 +58,18 @@ public struct TitleBadge: Sendable {
 }
 
 /// A title and what stands at its other end, which goes under it where the two don't fit.
-struct CardHead<Side: View>: View {
+public struct CardHead<Side: View>: View {
   private let title: String?
   private let badge: TitleBadge?
   private let side: Side
 
-  init(_ title: String?, badge: TitleBadge? = nil, @ViewBuilder side: () -> Side) {
+  public init(_ title: String?, badge: TitleBadge? = nil, @ViewBuilder side: () -> Side) {
     self.title = title
     self.badge = badge
     self.side = side()
   }
 
-  var body: some View {
+  public var body: some View {
     ViewThatFits(in: .horizontal) {
       HStack(alignment: .firstTextBaseline, spacing: 12) {
         words.lineLimit(1)

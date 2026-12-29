@@ -74,6 +74,12 @@ extension XCTestCase {
         return all.element(boundBy: max(0, count - 1))
     }
 
+    /// Your week 13 game in Playoff Scenarios, once it says what a win makes your odds.
+    @MainActor
+    func weighed(_ app: XCUIApplication) -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "identifier == 'pick 13:4:8 4' AND label CONTAINS 'puts you at'")).firstMatch
+    }
+
     /// Scrolls until it can be tapped. A list's rows aren't there at all until they are near.
     @MainActor
     func reach(_ element: XCUIElement, _ app: XCUIApplication) {

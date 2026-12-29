@@ -90,8 +90,8 @@ private struct SeasonPage: View {
     }
 }
 
-/// The game for the title, on gold: the two who played it leaning into each other, whoever won larger, in front and with the cup,
-/// and under them how it went.
+/// The game for the title, on gold: the two who played it leaning into each other, whoever won larger and in front, and
+/// under them how it went, with the cup beside the score that took it.
 private struct FinalCard: View {
     let final: SeasonWords.Game
     @Environment(\.dynamicTypeSize) private var size
@@ -101,15 +101,7 @@ private struct FinalCard: View {
         VStack(spacing: 16) {
             Text("Championship").textRole(.title).accessibilityAddTraits(.isHeader)
             HStack(spacing: -10) {
-                crest(final.winner, 124, leaning: -9)
-                    .overlay(alignment: .topLeading) {
-                        IconImage(.trophy, size: 24).foregroundStyle(Ink.gold)
-                            .frame(width: 42, height: 42)
-                            .background(Ink.onGold, in: .circle)
-                            .background { Circle().fill(Ink.gold).padding(-4) }
-                            .offset(x: -14, y: -10)
-                    }
-                    .zIndex(1)
+                crest(final.winner, 124, leaning: -9).zIndex(1)
                 crest(final.loser, 88, leaning: 9)
             }
             .overlay(alignment: .leading) {
@@ -148,7 +140,10 @@ private struct FinalCard: View {
         Opens(.team(team.id), said: Spoken.sentence([team.name, won ? "champion" : "runner-up", "\(Spoken.figure(score)) points"]), press: .tile) {
             VStack(alignment: trails ? .trailing : .leading, spacing: 2) {
                 Text(team.name).textRole(won ? .title : .body).nameLines(team.name, size.isAccessibilitySize ? 4 : 2).minimumScaleFactor(0.8)
-                Text(score).textRole(won ? .hero : .large, quiet: !won).lineLimit(1).minimumScaleFactor(0.7)
+                HStack(spacing: 8) {
+                    Text(score).textRole(.hero, quiet: !won).lineLimit(1).minimumScaleFactor(0.7)
+                    if won { IconImage(.trophy, size: 26) }
+                }
             }
             .multilineTextAlignment(trails ? .trailing : .leading)
             .frame(maxWidth: .infinity, alignment: trails ? .topTrailing : .topLeading)

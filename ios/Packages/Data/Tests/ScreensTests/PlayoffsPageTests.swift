@@ -11,14 +11,13 @@ import Testing
 
   @Test("A side picked twice is left to chance again, and the other side takes it over") func toggles() {
     var arg = WhatIfArg()
-    #expect(WhatIfWords.untouched(arg) && WhatIfWords.count(arg) == "No results picked")
+    #expect(WhatIfWords.count(arg) == "No results picked")
     arg = WhatIfWords.toggled(arg, "13:4:8", winner: "4")
     #expect(WhatIfWords.picked(arg, "13:4:8") == "4" && WhatIfWords.count(arg) == "1 result picked")
     arg = WhatIfWords.toggled(arg, "13:4:8", winner: "8")
     #expect(arg.picks == [Pick("13:4:8", winner: "8")])
     arg = WhatIfWords.toggled(arg, "13:4:8", winner: "8")
-    #expect(WhatIfWords.untouched(arg))
-    #expect(WhatIfWords.count(WhatIfArg(luck: .chaos)) == "No results picked, chaos luck")
+    #expect(WhatIfWords.count(arg) == "No results picked")
   }
   @Test("Winning out is every game of yours, over what was picked") func out() throws {
     let slice = try read("wk13", "whatIf", WhatIfSlice.self)
@@ -32,11 +31,13 @@ import Testing
     #expect(WhatIfWords.rows(plain, .playoffs).allSatisfy { $0.change == nil })
     let mine = try #require(WhatIfWords.rows(picked, .playoffs).first { $0.line.team.mine })
     #expect((mine.change ?? 0) > 0)
-    // Every game is there once, among the ones that matter most or in its week.
-    let weeks = WhatIfWords.weeks(plain)
-    #expect(Set((WhatIfWords.top(plain) + weeks.flatMap(\.games)).map(\.key)).count == plain.games.count)
-    #expect(WhatIfWords.top(plain).count + weeks.flatMap(\.games).count == plain.games.count)
-    #expect(weeks.map(\.title) == ["Other Week 13 Games", "Other Week 14 Games"])
+    // Every game is there once, among yours or in its week.
+    let yours = WhatIfWords.mine(plain), weeks = WhatIfWords.others(plain)
+    let all = yours + weeks.flatMap(\.games)
+    #expect(all.count == plain.games.count && Set(all.map(\.key)) == Set(plain.games.map(\.key)))
+    #expect(yours.map(\.key) == ["13:4:8", "14:3:4"] && weeks.map(\.week) == [13, 14])
+    let arg = WhatIfArg(picks: [Pick("13:4:8", winner: "4"), Pick("13:6:10", winner: "6")])
+    #expect(weeks.map { WhatIfWords.picked(arg, in: $0) } == ["1 result picked", nil])
     #expect(WhatIfWords.change(12) == "+12" && WhatIfWords.change(-3) == "−3")
   }
   @Test("Each way in says what it takes") func paths() throws {

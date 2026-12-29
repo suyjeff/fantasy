@@ -17,7 +17,6 @@ public enum WhatIfWords {
     return WhatIfArg(picks: others + mine.map { Pick($0.key, winner: $0.a.mine == winning ? $0.a.id : $0.b.id) }, luck: arg.luck)
   }
   public static func picked(_ arg: WhatIfArg, _ game: MatchupID) -> TeamID? { arg.picks?.first { $0.key == game }?.winner }
-  public static func untouched(_ arg: WhatIfArg) -> Bool { (arg.picks ?? []).isEmpty && (arg.luck ?? .normal) == .normal }
 
   public static func luck(_ luck: Luck) -> String {
     switch luck {
@@ -33,11 +32,10 @@ public enum WhatIfWords {
     case .chaos: "50% more luck than usual"
     }
   }
-  /// "2 results picked", "1 result picked, chaos luck".
+  /// "2 results picked".
   public static func count(_ arg: WhatIfArg) -> String {
     let picks = arg.picks?.count ?? 0
-    let results = picks == 0 ? "No results picked" : "\(picks) \(picks == 1 ? "result" : "results") picked"
-    return [results, arg.luck.flatMap { $0 == .normal ? nil : "\(luck($0).lowercased()) luck" }].compactMap { $0 }.joined(separator: ", ")
+    return picks == 0 ? "No results picked" : "\(picks) \(picks == 1 ? "result" : "results") picked"
   }
 
   public struct Row: Equatable, Sendable {
@@ -56,23 +54,20 @@ public enum WhatIfWords {
   }
   public static func change(_ points: Int) -> String { points > 0 ? "+\(points)" : "−\(-points)" }
 
-  /// "Week 14, your game". Under a title that says the week, whose it is alone.
-  public static func when(_ game: WhatIfGame, titled: Bool) -> String? {
-    titled ? game.mine ? "Your game" : nil : "Week \(game.week)\(game.mine ? ", your game" : "")"
-  }
-  /// The games that move your odds most, first to last.
-  public static func top(_ slice: WhatIfSlice) -> [WhatIfGame] { slice.top.compactMap { key in slice.games.first { $0.key == key } } }
+  /// Yours, first to last.
+  public static func mine(_ slice: WhatIfSlice) -> [WhatIfGame] { slice.games.filter(\.mine).sorted { $0.week < $1.week } }
   public struct Week: Equatable, Sendable {
-    /// "Week 13 Games", or "Other Week 13 Games" where some of them are among the key ones.
-    public var title: String
+    public var week: Int
     public var games: [WhatIfGame]
   }
-  /// The rest, by week. No game is on the page twice.
-  public static func weeks(_ slice: WhatIfSlice) -> [Week] {
-    Dictionary(grouping: slice.games, by: \.week).sorted { $0.key < $1.key }.compactMap { week, games in
-      let rest = games.filter { !slice.top.contains($0.key) }
-      return rest.isEmpty ? nil : Week(title: "\(rest.count < games.count ? "Other " : "")Week \(week) Games", games: rest)
-    }
+  /// Everyone else's, by week.
+  public static func others(_ slice: WhatIfSlice) -> [Week] {
+    Dictionary(grouping: slice.games.filter { !$0.mine }, by: \.week).sorted { $0.key < $1.key }.map { Week(week: $0, games: $1) }
+  }
+  /// "2 results picked" in a week, or nothing with none.
+  public static func picked(_ arg: WhatIfArg, in week: Week) -> String? {
+    let picks = (arg.picks ?? []).filter { pick in week.games.contains { $0.key == pick.key } }
+    return picks.isEmpty ? nil : count(WhatIfArg(picks: picks))
   }
 }
 
